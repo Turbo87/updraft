@@ -47,7 +47,7 @@ uuid = "=1.29.0"
 webpki-roots = "=1.0.11"
 
 [dev-dependencies]
-approx = "=0.6.0-rc2"
+approx = "=0.7.0"
 claims = "=0.8.0"
 image-webp = "=0.2.4"
 insta = { version = "=1.49.0", features = ["json"] }

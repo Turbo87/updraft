@@ -13,14 +13,14 @@ geo-types = ["dep:geo-types"]
 serde = ["dep:serde", "updraft_units/serde"]
 
 [dependencies]
-approx = { version = "=0.6.0-rc2", features = ["derive"], optional = true }
+approx = { version = "=0.7.0", features = ["derive"], optional = true }
 geo-types = { version = "=0.7.20", optional = true }
 geographiclib-rs = { version = "=0.2.7", default-features = false }
 serde = { version = "=1.0.229", features = ["derive"], optional = true }
 updraft_units = { path = "../updraft_units" }
 
 [dev-dependencies]
-approx = { version = "=0.6.0-rc2", features = ["derive"] }
+approx = { version = "=0.7.0", features = ["derive"] }
 claims = "=0.8.0"
 criterion = "=0.8.2"
 insta = { version = "=1.49.0", features = ["json"] }

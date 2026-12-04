@@ -29,7 +29,7 @@ uuid = { version = "=1.29.0", features = ["serde"] }
 ts = ["dep:ts-rs", "updraft_flarmnet/ts"]
 
 [dev-dependencies]
-approx = "=0.6.0-rc2"
+approx = "=0.7.0"
 claims = "=0.8.0"
 criterion = "=0.8.2"
 igc = "=0.3.0"

@@ -17,7 +17,7 @@ updraft_geo = { path = "../updraft_geo" }
 updraft_units = { path = "../updraft_units" }
 
 [dev-dependencies]
-approx = { version = "=0.6.0-rc2", features = ["derive"] }
+approx = { version = "=0.7.0", features = ["derive"] }
 claims = "=0.8.0"
 criterion = "=0.8.2"
 insta = "=1.49.0"

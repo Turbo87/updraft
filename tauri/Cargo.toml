@@ -49,7 +49,7 @@ webpki-roots = "=1.0.11"
 [dev-dependencies]
 approx = "=0.6.0-rc2"
 claims = "=0.8.0"
-image-webp = "=0.2.4"
+image-webp = "=0.2.5"
 insta = { version = "=1.49.0", features = ["json"] }
 tauri = { version = "=2.12.5", features = ["test"] }
 tokio = { version = "=1.54.1", features = ["test-util"] }

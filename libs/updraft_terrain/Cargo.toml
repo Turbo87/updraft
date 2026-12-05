@@ -9,7 +9,7 @@ workspace = true
 
 [dependencies]
 anyhow = "=1.0.104"
-image-webp = "=0.2.4"
+image-webp = "=0.2.5"
 imagesize = "=0.15.0"
 moka = { version = "=0.12.16", features = ["sync"] }
 rusqlite = { version = "=0.41.1", features = ["bundled"] }

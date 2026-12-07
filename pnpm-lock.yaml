@@ -249,8 +249,8 @@ importers:
         version: 2.20.4(@internationalized/date@3.12.4)(@sveltejs/kit@3.1.1(@sveltejs/vite-plugin-svelte@7.3.1(svelte@5.57.3(@typescript-eslint/types@8.74.0))(vite@8.3.5(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)))(svelte@5.57.3(@typescript-eslint/types@8.74.0))(typescript@6.0.3)(vite@8.3.5(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)))(svelte@5.57.3(@typescript-eslint/types@8.74.0))
     devDependencies:
       '@iconify-json/circle-flags':
-        specifier: 1.2.14
-        version: 1.2.14
+        specifier: 1.2.15
+        version: 1.2.15
       '@iconify-json/mdi':
         specifier: 1.2.3
         version: 1.2.3
@@ -734,8 +734,8 @@ packages:
       prettier-plugin-ember-template-tag:
         optional: true
 
-  '@iconify-json/circle-flags@1.2.14':
-    resolution: {integrity: sha512-svZ6j9ZaHc69eWdO5cY0wiaEo0A9kiiXM8diPx/0JkcBmKhW6Mt5e3OBOSkGBhOOwqV3q6q7DBbDGIwg6Nzz8g==}
+  '@iconify-json/circle-flags@1.2.15':
+    resolution: {integrity: sha512-GvM4PJXNx3NPjL2FGLCe1VJR2oA07mF7FOJieqpX6XDOnjXd3si/HK1CZqdQXxsD7ibCKKWiV8ALSZlbai6V4w==}
 
   '@iconify-json/mdi@1.2.3':
     resolution: {integrity: sha512-O3cLwbDOK7NNDf2ihaQOH5F9JglnulNDFV7WprU2dSoZu3h3cWH//h74uQAB87brHmvFVxIOkuBX2sZSzYhScg==}
@@ -3559,7 +3559,7 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  '@iconify-json/circle-flags@1.2.14':
+  '@iconify-json/circle-flags@1.2.15':
     dependencies:
       '@iconify/types': 2.0.0
 

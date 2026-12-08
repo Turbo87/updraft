@@ -11,7 +11,7 @@ use tauri::utils::config::WindowConfig;
 #[cfg(target_os = "android")]
 pub fn attach_window(app: &tauri::AppHandle, activity_id: i32) {
     let windows = &app.config().app.windows;
-    let Some(config) = windows.iter().find(|config| config.create) else {
+    let Some(config) = windows.first() else {
         return;
     };
     let config = relaunched_window(config);

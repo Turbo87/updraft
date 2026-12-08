@@ -11,6 +11,7 @@
   "app": {
     "windows": [
       {
+        "create": false,
         "title": "Updraft",
         "width": 360,
         "height": 780,

@@ -300,6 +300,15 @@ pub fn run() {
             app.manage(data_import::DataImportState::default());
             app.manage(ipc::AirspaceCommandState::new(airspace_storage));
 
+            // Manage all state that commands and resource requests use before
+            // this point. Android can load the page while this closure runs.
+            // A request for missing state fails or panics, and the page does
+            // not retry its topic subscription. `"create": false` in
+            // `tauri.conf.json` stops Tauri from building the window earlier.
+            for config in &app.config().app.windows {
+                tauri::WebviewWindowBuilder::from_config(app.handle(), config)?.build()?;
+            }
+
             #[cfg(target_os = "android")]
             start_session(app.handle().clone(), fixes);
 
@@ -332,4 +341,25 @@ pub fn run() {
             }
             _ => {}
         });
+}
+
+// Tauri provides `App::run_iteration()` only on desktop.
+#[cfg(all(test, desktop))]
+mod tests {
+    use super::*;
+    use claims::assert_ok;
+
+    #[test]
+    #[expect(deprecated, reason = "`run()` does not return with the mock runtime")]
+    fn no_window_exists_before_setup() {
+        let (sender, receiver) = std::sync::mpsc::channel();
+        let builder = tauri::test::mock_builder().setup(move |app| {
+            sender.send(app.webview_windows().len())?;
+            Ok(())
+        });
+        let mut app = assert_ok!(builder.build(context()));
+        app.run_iteration(|_, _| {});
+
+        assert_eq!(assert_ok!(receiver.try_recv()), 0);
+    }
 }

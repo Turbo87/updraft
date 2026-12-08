@@ -92,6 +92,18 @@ attempts and emits one terminal outcome for each attempt.
 the activity is visible. It does not replace the partial wake lock that keeps
 the background session scheduled.
 
+The Rust shell builds the first webview window at the end of Tauri's `setup`
+closure. `setup` runs on the Rust event loop thread, and Android loads the page
+on other threads. A window that exists earlier can send requests before the
+shell manages the state that they need. Then commands fail and resource requests
+panic. The frontend does not retry the topic subscription, so the page shows no
+flight data until it reloads.
+
+By default, Tauri builds each configured window before it calls `setup`.
+`"create": false` in `tauri.conf.json` prevents this. A longer `setup` delays the
+page. To show a page during startup, first make every early command and resource
+request wait for its state.
+
 The foreground service can survive activity destruction. Tauri then emits
 `RunEvent::ActivityRequested` when a later launch creates an activity. The Rust
 shell builds the configured webview window on that activity.
@@ -108,8 +120,8 @@ workaround is necessary until Tauri handles Back in every activity.
 ## Validation limits
 
 Automated tests cover typed plugin messages, registry behavior, service-state
-transitions, rebuilt window labels, the generated MainActivity flag, and Back
-after activity recreation.
+transitions, the absence of a window before `setup`, rebuilt window labels, the
+generated MainActivity flag, and Back after activity recreation.
 Physical verification is still required for real background limits, Bluetooth
 hardware, manufacturer behavior, and release builds.
 

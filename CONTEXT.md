@@ -33,6 +33,13 @@ SeeYou waypoint/task file format.
 the short, display-only advance of an aircraft symbol from its latest received position along its ground speed, track, and turn rate.
 _Avoid_: projection, interpolation, animation
 
+**Debug recording**:
+a developer file with the data that devices and sensors exchanged with normal mode, and the time of each exchange. Not a flight recording.
+
+**Demo mode**:
+the overlay that simulates a flight under the control of the user.
+_Avoid_: simulator mode
+
 **Derived airspeed**:
 true airspeed that Updraft calculates from ground velocity and wind when no airspeed source supplies it.
 _Avoid_: inferred airspeed, estimated airspeed
@@ -66,7 +73,7 @@ pressure altitude in hundreds of feet referenced to 1013.25 hPa.
 the component that records the current flight into a flight recording.
 
 **Flight recording**:
-the stored, time-ordered fixes of one flight, with the values derived for each fix, produced by the flight recorder. Not a developer capture of core inputs.
+the stored, time-ordered fixes of one flight, with the values derived for each fix, produced by the flight recorder. Not a debug recording.
 
 **Flight View**:
 the primary in-flight UI containing the map, Situation Bar, infoboxes, and flight controls.
@@ -92,14 +99,24 @@ the UI opened by tapping the map to inspect a selected position and any nearby o
 **Main Menu**:
 the full-screen root for screens outside the Flight View, opened by the Flight View's Menu control.
 
+**Mode clock**:
+the clock of an overlay. It can pause and, in a replay, run faster than real time.
+
 **NMEA**:
 serial sentence protocol used by GPS and avionics devices, extended by vendors with proprietary `$P...` sentences.
+
+**Normal mode**:
+the live flight computer, which always runs.
+_Avoid_: live mode
 
 **OGN**:
 Open Glider Network, crowd-sourced ground-station network for glider position tracking via FLARM.
 
 **OpenAir**:
 de-facto standard airspace text format.
+
+**Overlay**:
+a replay or demo mode, shown in place of normal mode while normal mode keeps running. At most one is shown.
 
 **PMTiles**:
 single-file, HTTP-range-readable tile archive format.
@@ -118,6 +135,9 @@ local sea-level pressure setting. makes the altimeter read altitude AMSL.
 
 **Reach polygon**:
 area reachable in glide from current position, terrain-aware.
+
+**Replay**:
+the overlay that plays a recorded flight or a debug recording.
 
 **Screen**:
 a full-screen destination opened from Main Menu, such as Devices or Flight Review.

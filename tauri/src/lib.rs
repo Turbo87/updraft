@@ -4,6 +4,7 @@ use tracing_appender::non_blocking::WorkerGuard;
 use tracing_appender::rolling::Rotation;
 use tracing_subscriber::{EnvFilter, fmt, prelude::*};
 
+#[cfg(any(target_os = "android", test))]
 mod activity;
 mod airspace_resource;
 mod airspace_storage;
@@ -88,6 +89,10 @@ fn start_session<R: tauri::Runtime>(app: tauri::AppHandle<R>, fixes: tauri::ipc:
         Ok(()) => tracing::info!("Background session started"),
         Err(error) => tracing::error!(%error, "Failed to start the background session"),
     });
+}
+
+fn context<R: tauri::Runtime>() -> tauri::Context<R> {
+    tauri::generate_context!()
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -298,17 +303,19 @@ pub fn run() {
             #[cfg(target_os = "android")]
             start_session(app.handle().clone(), fixes);
 
-            activity::watch(app.handle().clone());
-
             Ok(())
         })
-        .build(tauri::generate_context!())
+        .build(context())
         .expect("error while building tauri application")
         .run(|_app, event| match event {
-            // Tauri does not report the first resume of an activity.
             #[cfg(target_os = "android")]
-            tauri::RunEvent::ActivityRequested { .. }
-            | tauri::RunEvent::WindowEvent {
+            tauri::RunEvent::ActivityRequested { activity_id, .. } => {
+                activity::attach_window(_app, activity_id);
+                // Tauri does not report the first resume of an activity.
+                _app.state::<Arc<flarmnet::FlarmnetService>>().check_due();
+            }
+            #[cfg(target_os = "android")]
+            tauri::RunEvent::WindowEvent {
                 event: tauri::WindowEvent::Resumed,
                 ..
             } => _app.state::<Arc<flarmnet::FlarmnetService>>().check_due(),

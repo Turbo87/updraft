@@ -34,11 +34,6 @@ struct CancelSppAttemptArgs {
 }
 
 #[derive(Serialize)]
-struct WatchActivitiesArgs {
-    activities: Channel,
-}
-
-#[derive(Serialize)]
 struct DocumentDisplayNameArgs<'a> {
     uri: &'a str,
 }
@@ -109,14 +104,6 @@ impl<R: Runtime> UpdraftMobile<R> {
     pub fn cancel_spp_attempt(&self, connection_id: crate::SppConnectionId) -> crate::Result<()> {
         self.0
             .run_mobile_plugin("cancelSppAttempt", CancelSppAttemptArgs { connection_id })
-            .map_err(Into::into)
-    }
-
-    /// Reports every activity lifecycle transition on `activities`, so the
-    /// caller learns about an activity the platform created behind its back.
-    pub fn watch_activities(&self, activities: Channel) -> crate::Result<()> {
-        self.0
-            .run_mobile_plugin("watchActivities", WatchActivitiesArgs { activities })
             .map_err(Into::into)
     }
 }

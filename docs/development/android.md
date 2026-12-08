@@ -92,18 +92,18 @@ attempts and emits one terminal outcome for each attempt.
 the activity is visible. It does not replace the partial wake lock that keeps
 the background session scheduled.
 
-The foreground service can survive activity destruction. A later activity
-reports its lifecycle through the plugin. The Rust shell rebuilds the configured
-webview window after the new activity reaches the started state.
+The foreground service can survive activity destruction. Tauri then emits
+`RunEvent::ActivityRequested` when a later launch creates an activity. The Rust
+shell builds the configured webview window on that activity.
 
-The rebuild uses bounded repeated offers because the Android event loop can
-lose the first wake during an activity transition. It stops when a window
-exists, the activity disappears, a build fails, or all offers are used.
+Each rebuilt window gets a new label. The new activity can exist before Android
+destroys the previous one, so the two windows cannot share a label. The default
+capability applies to all of these labels.
 
 ## Validation limits
 
 Automated tests cover typed plugin messages, registry behavior, service-state
-transitions, activity rebuild policy, and the generated MainActivity flag.
+transitions, rebuilt window labels, and the generated MainActivity flag.
 Physical verification is still required for real background limits, Bluetooth
 hardware, manufacturer behavior, and release builds.
 

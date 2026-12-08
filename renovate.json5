@@ -11,4 +11,12 @@
     ':automergeLinters',
     ':automergeTesters',
   ],
+  packageRules: [
+    {
+      // Tauri and its plugins must agree on native library versions.
+      // Separate updates can fail dependency resolution.
+      groupName: 'tauri monorepo',
+      matchPackageNames: ['tauri-plugin-*', '@tauri-apps/plugin-*'],
+    },
+  ],
 }

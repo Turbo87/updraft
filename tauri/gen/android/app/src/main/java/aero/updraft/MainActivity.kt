@@ -1,6 +1,7 @@
 package aero.updraft
 
 import android.os.Bundle
+import android.view.ViewGroup
 import android.view.WindowManager
 import android.webkit.JavascriptInterface
 import android.webkit.WebView
@@ -86,6 +87,34 @@ class MainActivity : TauriActivity() {
   override fun onWindowFocusChanged(hasFocus: Boolean) {
     super.onWindowFocusChanged(hasFocus)
     if (hasFocus) applySafeAreaInsets()
+  }
+
+  /**
+   * Destroys the webview together with the activity.
+   *
+   * This is a workaround for wry 0.58, which never destroys a webview. Wry
+   * registers a message listener on each webview to receive IPC messages. This
+   * listener keeps the webview in memory, and only [WebView.destroy] removes it.
+   * Without this workaround, each destroyed activity stays in memory with its
+   * webview and its page. The foreground service can keep the process alive for
+   * a whole flight, so these activities add up.
+   *
+   * The first activity of the process stays in memory even with this workaround,
+   * because Tauri's plugins keep a reference to it. Its page does not.
+   *
+   * The workaround becomes unnecessary when wry destroys the webview of a
+   * destroyed activity. [Tauri issue 16668](https://github.com/tauri-apps/tauri/issues/16668)
+   * tracks this. To test a wry update, remove this method and run
+   * `MainActivityTest`, which covers this behavior.
+   */
+  override fun onDestroy() {
+    super.onDestroy()
+    webView?.let {
+      // Android requires that a webview leaves the view hierarchy first.
+      (it.parent as? ViewGroup)?.removeView(it)
+      it.destroy()
+    }
+    webView = null
   }
 
   private fun applySafeAreaInsets() {

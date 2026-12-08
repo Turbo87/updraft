@@ -11,6 +11,7 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.rule.GrantPermissionRule
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -52,6 +53,19 @@ class MainActivityTest {
 
       scenario.onActivity { activity -> activity.onBackPressedDispatcher.onBackPressed() }
       awaitPage(scenario, "/")
+    }
+  }
+
+  @Test
+  fun recreationDestroysPreviousWebView() {
+    ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+      awaitPage(scenario, "/")
+      var previous: WebView? = null
+      scenario.onActivity { activity -> previous = findWebView(activity.window.decorView) }
+      scenario.recreate()
+
+      // A destroyed webview has no URL.
+      scenario.onActivity { assertNull(previous!!.url) }
     }
   }
 

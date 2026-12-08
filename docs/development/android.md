@@ -117,13 +117,17 @@ the app. Tauri 2.13 handles Back only in the first activity of the process.
 `MainActivity` therefore registers its own back callback in each activity. This
 workaround is necessary until Tauri handles Back in every activity.
 
+`MainActivity` destroys its webview when Android destroys the activity. wry 0.58
+does not do this, so each destroyed activity would stay in memory with its page.
+This workaround is necessary until wry destroys the webview.
+
 ## Validation limits
 
 Automated tests cover typed plugin messages, registry behavior, service-state
 transitions, the absence of a window before `setup`, rebuilt window labels, the
-generated MainActivity flag, and Back after activity recreation.
-Physical verification is still required for real background limits, Bluetooth
-hardware, manufacturer behavior, and release builds.
+generated MainActivity flag, and Back and webview destruction after activity
+recreation. Physical verification is still required for real background limits,
+Bluetooth hardware, manufacturer behavior, and release builds.
 
 The records under [verification](../verification/) are historical
 physical evidence. They do not extend this platform contract.

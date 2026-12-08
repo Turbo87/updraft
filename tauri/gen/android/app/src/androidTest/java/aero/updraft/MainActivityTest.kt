@@ -11,7 +11,6 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.rule.GrantPermissionRule
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -37,7 +36,7 @@ class MainActivityTest {
   }
 
   @Test
-  fun backAfterRecreationClosesActivity() {
+  fun backAfterRecreationReturnsToPreviousPage() {
     ActivityScenario.launch(MainActivity::class.java).use { scenario ->
       awaitPage(scenario, "/")
       scenario.recreate()
@@ -51,9 +50,8 @@ class MainActivityTest {
       }
       awaitPage(scenario, "/menu")
 
-      scenario.onActivity { activity ->
-        assertFalse(activity.onBackPressedDispatcher.hasEnabledCallbacks())
-      }
+      scenario.onActivity { activity -> activity.onBackPressedDispatcher.onBackPressed() }
+      awaitPage(scenario, "/")
     }
   }
 

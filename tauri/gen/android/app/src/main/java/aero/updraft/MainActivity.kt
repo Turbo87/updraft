@@ -4,6 +4,7 @@ import android.os.Bundle
 import android.view.WindowManager
 import android.webkit.JavascriptInterface
 import android.webkit.WebView
+import androidx.activity.OnBackPressedCallback
 import androidx.activity.enableEdgeToEdge
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
@@ -14,10 +15,40 @@ class MainActivity : TauriActivity() {
   private var webView: WebView? = null
   private val safeAreaBridge = SafeAreaBridge()
 
+  /**
+   * Returns the webview to the previous page when the pilot presses Back.
+   *
+   * This callback is a workaround for Tauri 2.13. Tauri's `AppPlugin` registers
+   * its own back callback only on the first activity of the process. Android
+   * removes that callback when it destroys the activity. Without this
+   * workaround, Back closes the app from every page of a later activity.
+   *
+   * Android creates a later activity in the same process in these cases, among
+   * others:
+   *
+   * - The pilot reopens the app while the foreground service keeps the process
+   *   alive.
+   * - The pilot changes the system font size.
+   *
+   * The callback is enabled only while the webview can go back. At other times,
+   * Android handles Back. An enabled callback would prevent the system animation
+   * that previews the home screen.
+   *
+   * The workaround becomes unnecessary when Tauri handles Back in every
+   * activity. `MainActivityTest` covers this behavior.
+   */
+  private val backCallback =
+    object : OnBackPressedCallback(false) {
+      override fun handleOnBackPressed() {
+        webView?.goBack()
+      }
+    }
+
   override fun onCreate(savedInstanceState: Bundle?) {
     enableEdgeToEdge()
     super.onCreate(savedInstanceState)
     window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+    onBackPressedDispatcher.addCallback(this, backCallback)
   }
 
   override fun onWebViewCreate(webView: WebView) {
@@ -45,6 +76,11 @@ class MainActivity : TauriActivity() {
       windowInsets
     }
     ViewCompat.requestApplyInsets(webView)
+  }
+
+  override fun onWebViewHistoryChanged(webView: WebView) {
+    super.onWebViewHistoryChanged(webView)
+    backCallback.isEnabled = webView.canGoBack()
   }
 
   override fun onWindowFocusChanged(hasFocus: Boolean) {

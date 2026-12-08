@@ -100,10 +100,16 @@ Each rebuilt window gets a new label. The new activity can exist before Android
 destroys the previous one, so the two windows cannot share a label. The default
 capability applies to all of these labels.
 
+Back returns to the previous page. If there is no previous page, Android closes
+the app. Tauri 2.13 handles Back only in the first activity of the process.
+`MainActivity` therefore registers its own back callback in each activity. This
+workaround is necessary until Tauri handles Back in every activity.
+
 ## Validation limits
 
 Automated tests cover typed plugin messages, registry behavior, service-state
-transitions, rebuilt window labels, and the generated MainActivity flag.
+transitions, rebuilt window labels, the generated MainActivity flag, and Back
+after activity recreation.
 Physical verification is still required for real background limits, Bluetooth
 hardware, manufacturer behavior, and release builds.
 

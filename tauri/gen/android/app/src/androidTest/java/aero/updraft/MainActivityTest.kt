@@ -55,6 +55,19 @@ class MainActivityTest {
     }
   }
 
+  @Test
+  fun previousWebViewSurvivesRecreation() {
+    ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+      awaitPage(scenario, "/")
+      var previous: WebView? = null
+      scenario.onActivity { activity -> previous = findWebView(activity.window.decorView) }
+      scenario.recreate()
+
+      // A destroyed webview has no URL.
+      scenario.onActivity { assertEquals("http://tauri.localhost/", previous!!.url) }
+    }
+  }
+
   private fun awaitPage(scenario: ActivityScenario<MainActivity>, path: String) {
     val deadline = SystemClock.uptimeMillis() + PAGE_TIMEOUT_MILLIS
     var current: String? = null

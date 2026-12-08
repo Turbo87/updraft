@@ -18,6 +18,7 @@ mod flight_recording;
 mod http;
 mod ipc;
 mod navigation;
+mod page;
 mod pinned_targets;
 mod settings;
 mod source_files;
@@ -295,6 +296,7 @@ pub fn run() {
             app.manage(flarmnet.clone());
             flarmnet.start(handle.clone())?;
             app.manage(handle);
+            app.manage(page::Pages::default());
             app.manage(waypoints::arrival_stream::ArrivalStreams::default());
             app.manage(file_picker);
             app.manage(data_import::DataImportState::default());

@@ -1,5 +1,8 @@
 use super::{arrival_resource::ArrivalResource, arrivals::ArrivalCalculator};
-use crate::driver::DriverHandle;
+use crate::{
+    driver::DriverHandle,
+    page::{Page, Pages},
+};
 use serde::Serialize;
 use std::{
     collections::BTreeMap,
@@ -38,6 +41,7 @@ impl ArrivalStreams {
         driver: DriverHandle,
         bounds: BoundingBox,
         channel: Channel<ArrivalNotification>,
+        page: Page,
     ) -> String {
         static NEXT_ID: AtomicU64 = AtomicU64::new(1);
         let id = NEXT_ID.fetch_add(1, Ordering::Relaxed).to_string();
@@ -67,7 +71,7 @@ impl ArrivalStreams {
                     generation: resource.generation,
                     revision,
                 };
-                if channel.send(update).is_err() {
+                if !page.is_current() || channel.send(update).is_err() {
                     break;
                 }
             }
@@ -132,14 +136,27 @@ fn viewport([west, south, east, north]: [f64; 4]) -> Result<BoundingBox, &'stati
     ))
 }
 
+/// Starts the arrival calculation for the current page and returns its ID.
+///
+/// The calculation stops when the frontend calls [`stop_arrivals`], or when a new
+/// page replaces the current one. See [`page`](crate::page) for the reason.
+///
+/// A page must call [`subscribe`](crate::ipc::subscribe) first. Otherwise, the
+/// calculation belongs to the previous page and stops too early.
+///
+/// # Errors
+///
+/// Returns an error if `bounds` is not a valid viewport.
 #[tauri::command]
 pub async fn start_arrivals(
     bounds: [f64; 4],
     channel: Channel<ArrivalNotification>,
     state: tauri::State<'_, ArrivalStreams>,
     driver: tauri::State<'_, DriverHandle>,
+    pages: tauri::State<'_, Pages>,
 ) -> Result<String, &'static str> {
-    Ok(state.start(driver.inner().clone(), viewport(bounds)?, channel))
+    let driver = driver.inner().clone();
+    Ok(state.start(driver, viewport(bounds)?, channel, pages.current()))
 }
 
 #[tauri::command]
@@ -174,7 +191,7 @@ mod tests {
     use super::*;
     use crate::driver::tests::spawn;
     use crate::test_support::invoke;
-    use claims::{assert_err, assert_ok, assert_some};
+    use claims::{assert_err, assert_none, assert_ok, assert_some};
     use serde_json::{Value, json};
     use std::time::Duration;
     use tauri::Manager;
@@ -191,6 +208,7 @@ mod tests {
         let app = tauri::test::mock_builder()
             .manage(ArrivalStreams::default())
             .manage(driver.handle.clone())
+            .manage(Pages::default())
             .invoke_handler(tauri::generate_handler![
                 start_arrivals,
                 update_arrival_viewport,
@@ -260,7 +278,8 @@ mod tests {
             Ok(())
         });
         let bounds = assert_ok!(viewport([0., 0., 1., 1.]));
-        let id = streams.start(driver.handle.clone(), bounds, channel);
+        let page = Pages::default().current();
+        let id = streams.start(driver.handle.clone(), bounds, channel, page);
         let update = assert_ok!(tokio::time::timeout(Duration::from_secs(5), updates.recv()).await);
         assert_eq!(
             assert_some!(update),
@@ -278,6 +297,33 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn new_page_stops_the_stream_of_the_previous_page() {
+        let driver = spawn(
+            SettingsSnapshot::default(),
+            Box::new(|_, _, _| unreachable!()),
+            Box::new(|_| {}),
+            Duration::from_secs(60),
+        );
+        let streams = ArrivalStreams::default();
+        let (sender, mut updates) = tokio::sync::mpsc::unbounded_channel();
+        let channel = Channel::new(move |_| {
+            sender.send(()).unwrap();
+            Ok(())
+        });
+        let bounds = assert_ok!(viewport([0., 0., 1., 1.]));
+        let pages = Pages::default();
+        let page = pages.start();
+        pages.start();
+        let id = streams.start(driver.handle.clone(), bounds, channel, page);
+
+        // The stream drops its channel when it stops.
+        let update = assert_ok!(tokio::time::timeout(Duration::from_secs(5), updates.recv()).await);
+        assert_none!(update);
+        assert_eq!(streams.response(&id).status(), StatusCode::NOT_FOUND);
+        driver.terminate().await;
+    }
+
+    #[tokio::test]
     #[tracing_test::traced_test]
     async fn worker_failure_notifies_the_subscriber_and_removes_the_resource() {
         let streams = ArrivalStreams::default();
@@ -287,7 +333,8 @@ mod tests {
             Ok(())
         });
         let bounds = assert_ok!(viewport([0., 0., 1., 1.]));
-        let id = streams.start(DriverHandle::stopped(), bounds, channel);
+        let page = Pages::default().current();
+        let id = streams.start(DriverHandle::stopped(), bounds, channel, page);
         let update = assert_ok!(tokio::time::timeout(Duration::from_secs(5), updates.recv()).await);
         assert_eq!(assert_some!(update), json!({"type":"failed"}));
         assert_eq!(streams.response(&id).status(), StatusCode::NOT_FOUND);

@@ -49,11 +49,9 @@ fn generate_spritesheet(svg_dir: &Path, output: &Path, pixel_ratio: u8) -> anyho
         })
         .collect::<anyhow::Result<BTreeMap<String, Sprite>>>()?;
 
-    let mut builder = Spritesheet::build();
-    builder.sprites(sprites);
-    builder.make_sdf();
-
-    let spritesheet = builder
+    let spritesheet = Spritesheet::build()
+        .sprites(sprites)
+        .make_sdf()
         .generate()
         .context("Failed to pack sprites into a spritesheet")?;
 

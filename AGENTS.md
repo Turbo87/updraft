@@ -93,6 +93,8 @@ Do not apply ASD-STE100 to creative or marketing copy.
 
 Document decisions, constraints, and behavior that could reasonably differ. Omit statements that only restate the implementation or describe unavoidable consequences.
 
+If the `write-docs` skill is available, load it before your first code edit, and follow its writing rules as you write. Before each commit, check the diff against them: each public item that the diff adds or changes, and each comment that the diff adds, changes, or makes false.
+
 Keep comments true in every commit. Update or remove a comment when the code changes the behavior that it describes.
 
 Keep committed documentation self-contained and safe for public review. Do not rely on host-local paths, unavailable artifacts, local plans, or unpushed branches. Redact credentials, personal identifiers, and unique device identifiers.

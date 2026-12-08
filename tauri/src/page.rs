@@ -43,6 +43,13 @@ impl Pages {
         let newest = self.0.clone();
         Page { newest, number }
     }
+
+    /// Returns the current page.
+    pub fn current(&self) -> Page {
+        let newest = self.0.clone();
+        let number = newest.load(Ordering::Relaxed);
+        Page { newest, number }
+    }
 }
 
 /// One page that the app has shown.

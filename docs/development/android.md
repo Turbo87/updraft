@@ -112,6 +112,11 @@ Each rebuilt window gets a new label. The new activity can exist before Android
 destroys the previous one, so the two windows cannot share a label. The default
 capability applies to all of these labels.
 
+A new activity loads a new page. Tauri 2.13 does not tell the Rust shell that the
+previous page is gone. A new topic subscription therefore ends the topic and
+arrival streams of the previous page. The `page` module implements this
+workaround and explains when it becomes unnecessary.
+
 Back returns to the previous page. If there is no previous page, Android closes
 the app. Tauri 2.13 handles Back only in the first activity of the process.
 `MainActivity` therefore registers its own back callback in each activity. This

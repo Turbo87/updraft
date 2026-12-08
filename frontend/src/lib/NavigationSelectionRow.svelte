@@ -25,8 +25,10 @@
             latitude: String(target.latitudeDegrees),
             longitude: String(target.longitudeDegrees),
           })
-        : href}>{label}</a
+        : href}
   >
+    {label}
+  </a>
   <NavigateButton {target} iconOnly />
   <PinTargetButton {target} iconOnly onFailure={onPinFailure} />
 </div>

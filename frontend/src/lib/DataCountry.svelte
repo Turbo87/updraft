@@ -216,21 +216,19 @@
             {#snippet description()}
               <span class="description">
                 <strong>{row.name}</strong>
-                <span
-                  >{new Intl.DateTimeFormat(getLocale(), {
+                <span>
+                  {new Intl.DateTimeFormat(getLocale(), {
                     dateStyle: 'medium',
                     timeZone: 'UTC',
-                  }).format(new Date(row.entry.publicationDate))} · {formatDataSize(
-                    row.entry.size,
-                  )}</span
-                >
+                  }).format(new Date(row.entry.publicationDate))} · {formatDataSize(row.entry.size)}
+                </span>
                 {#if row.transfer?.type === 'downloading'}
-                  <span
-                    >{m.data_downloading()} · {m.data_download_progress({
+                  <span>
+                    {m.data_downloading()} · {m.data_download_progress({
                       done: formatDataSize(row.transfer.downloaded),
                       total: formatDataSize(row.transfer.total),
-                    })}</span
-                  >
+                    })}
+                  </span>
                   <progress
                     value={row.transfer.downloaded}
                     max={row.transfer.total}
@@ -238,11 +236,11 @@
                   ></progress>
                 {:else if row.busy}<span>{m.data_queued()}</span>
                 {:else if row.update}<span>{m.data_update_available()}</span>
-                {:else if row.installed}<span
-                    >{updates === null && !checkError
+                {:else if row.installed}<span>
+                    {updates === null && !checkError
                       ? m.data_checking_updates()
-                      : m.data_installed()}</span
-                  >{/if}
+                      : m.data_installed()}
+                  </span>{/if}
               </span>
             {/snippet}
             {#if row.selectable}

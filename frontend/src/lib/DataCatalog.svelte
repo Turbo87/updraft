@@ -72,8 +72,10 @@
   <Button
     loading={importPending}
     onclick={(event) => onImport(event.currentTarget)}
-    style="width: 100%">{m.data_import_custom()}</Button
+    style="width: 100%"
   >
+    {m.data_import_custom()}
+  </Button>
 {/snippet}
 
 <ScreenScaffold
@@ -90,9 +92,9 @@
     <ResponsiveCard>
       <div class="notice" role="status">
         {#if status?.error}
-          <strong
-            >{status.cached ? m.data_enroute_unreachable() : m.data_catalog_unavailable()}</strong
-          >
+          <strong>
+            {status.cached ? m.data_enroute_unreachable() : m.data_catalog_unavailable()}
+          </strong>
           {#if status.cached}
             <p>
               {m.data_catalog_last_checked({
@@ -106,9 +108,9 @@
             <p>{m.data_enroute_unreachable()}</p>
             <p>{m.data_catalog_unavailable_hint()}</p>
           {/if}
-          <Button variant="secondary" disabled={status.refreshing || retryPending} onclick={retry}
-            >{m.retry()}</Button
-          >
+          <Button variant="secondary" disabled={status.refreshing || retryPending} onclick={retry}>
+            {m.retry()}
+          </Button>
         {:else if status === null || status.refreshing}
           <p>{m.data_catalog_loading()}</p>
         {:else}

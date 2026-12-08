@@ -3,7 +3,7 @@
   import type { ComponentProps } from 'svelte';
   import type { UnitSettings } from '#lib/protocol/generated/UnitSettings.js';
 
-  import { defineMeta } from '@storybook/addon-svelte-csf';
+  import { defineMeta } from '@storybook/sveltekit';
   import { expect, waitFor } from 'storybook/test';
 
   import { FakeClient } from '#lib/client/fake.js';

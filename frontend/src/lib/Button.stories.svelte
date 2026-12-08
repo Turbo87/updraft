@@ -1,6 +1,6 @@
 <script module lang="ts">
   import { createRawSnippet } from 'svelte';
-  import { defineMeta } from '@storybook/addon-svelte-csf';
+  import { defineMeta } from '@storybook/sveltekit';
 
   import Button from './Button.svelte';
 

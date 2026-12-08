@@ -32,7 +32,6 @@
     "@inlang/plugin-message-format": "4.6.3",
     "@storybook/addon-a11y": "11.0.2",
     "@storybook/addon-docs": "11.0.2",
-    "@storybook/addon-svelte-csf": "5.1.6",
     "@storybook/sveltekit": "11.0.2",
     "@sveltejs/adapter-static": "4.0.1",
     "@sveltejs/kit": "3.5.0",

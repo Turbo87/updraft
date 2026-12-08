@@ -44,8 +44,4 @@ impl<R: Runtime> UpdraftMobile<R> {
     pub fn cancel_spp_attempt(&self, _connection_id: crate::SppConnectionId) -> crate::Result<()> {
         Ok(())
     }
-
-    pub fn watch_activities(&self, _activities: Channel) -> crate::Result<()> {
-        Ok(())
-    }
 }

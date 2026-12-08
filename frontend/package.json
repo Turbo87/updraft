@@ -46,7 +46,7 @@
     "normalize.css": "8.0.1",
     "playwright": "1.65.2",
     "storybook": "10.6.10",
-    "svelte": "5.57.3",
+    "svelte": "5.60.2",
     "svelte-check": "4.7.9",
     "svelte-maplibre-gl": "2.2.1",
     "typescript": "6.0.3",

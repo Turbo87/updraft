@@ -1,6 +1,7 @@
 use crate::airspace_storage::AirspaceStorage;
 use crate::driver::DriverHandle;
 use crate::file_picker::PickedFileBytes;
+use crate::page::Pages;
 use serde::Serialize;
 use std::sync::Arc;
 use tauri::ipc::Channel;
@@ -417,14 +418,19 @@ pub async fn set_external_device_enabled(
         })
 }
 
-/// Registers the webview's channel as a subscriber.
+/// Sends every topic to a new page, starting with the current values.
 ///
-/// `Channel::send` fails once the webview is gone, which is exactly the
-/// signal the driver uses to prune the sink.
+/// Each page calls this once. The call ends the subscription of the previous
+/// page. See [`page`](crate::page) for the reason.
 #[tauri::command]
-pub fn subscribe(channel: Channel<Topic>, handle: tauri::State<'_, DriverHandle>) {
+pub fn subscribe(
+    channel: Channel<Topic>,
+    handle: tauri::State<'_, DriverHandle>,
+    pages: tauri::State<'_, Pages>,
+) {
+    let page = pages.start();
     handle.subscribe(Box::new(move |topic: &Topic| {
-        channel.send(topic.clone()).is_ok()
+        page.is_current() && channel.send(topic.clone()).is_ok()
     }));
 }
 
@@ -469,6 +475,7 @@ mod tests {
         let navigation_file = crate::navigation::NavigationFile::new(directory.path().to_owned());
         tauri::test::mock_builder()
             .manage(navigation_file)
+            .manage(Pages::default())
             .manage(directory)
             .manage(handle)
             .plugin(tauri_plugin_updraft::init())
@@ -707,6 +714,7 @@ mod tests {
         );
         let app = crate::test_support::capture_channels(move |body| sender.send(body).unwrap())
             .manage(handle.clone())
+            .manage(Pages::default())
             .invoke_handler(tauri::generate_handler![
                 subscribe,
                 start_new_flight,
@@ -749,7 +757,7 @@ mod tests {
     }
 
     #[tokio::test(flavor = "multi_thread")]
-    async fn previous_page_subscription_still_receives_topics() {
+    async fn new_page_subscription_replaces_the_previous_one() {
         let (sender, receiver) = std::sync::mpsc::channel();
         let handle = spawn_driver(
             SettingsSnapshot::default(),
@@ -761,6 +769,7 @@ mod tests {
                 true
             })
             .manage(handle.clone())
+            .manage(Pages::default())
             .invoke_handler(tauri::generate_handler![subscribe])
             .build(tauri::test::mock_context(tauri::test::noop_assets()))
             .expect("the IPC test app should build");
@@ -785,7 +794,7 @@ mod tests {
         claims::assert_ok!(handle.send(input).await);
 
         let channel_ids: BTreeSet<_> = receiver.try_iter().collect();
-        assert_eq!(channel_ids, BTreeSet::from([1, 2]));
+        assert_eq!(channel_ids, BTreeSet::from([2]));
     }
 
     #[tokio::test(flavor = "multi_thread")]

@@ -4,7 +4,7 @@
   import type { TrafficUpdate } from '#lib/protocol/generated/TrafficUpdate.js';
   import type { TrafficSubscriber } from '#lib/stores/traffic.svelte.js';
 
-  import { defineMeta } from '@storybook/addon-svelte-csf';
+  import { defineMeta } from '@storybook/sveltekit';
   import { fn } from 'storybook/test';
 
   import { instrumentsFixture } from '#lib/instruments.fixture.js';

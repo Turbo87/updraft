@@ -1,7 +1,7 @@
 <script module lang="ts">
   import type { PublishedExternalDevice } from '#lib/protocol/generated/PublishedExternalDevice.js';
 
-  import { defineMeta } from '@storybook/addon-svelte-csf';
+  import { defineMeta } from '@storybook/sveltekit';
   import { fn } from 'storybook/test';
 
   import DevicesScreen from './DevicesScreen.svelte';

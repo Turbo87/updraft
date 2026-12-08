@@ -3,7 +3,7 @@
   import type { GeoJSONSource, Map } from 'maplibre-gl';
   import type { ComponentProps } from 'svelte';
 
-  import { defineMeta } from '@storybook/addon-svelte-csf';
+  import { defineMeta } from '@storybook/sveltekit';
   import { fn } from 'storybook/test';
 
   import { AIRSPACE_BROWSER_FIXTURE } from '#lib/map/airspace.fixture.js';

@@ -1,5 +1,5 @@
 <script module lang="ts">
-  import { defineMeta } from '@storybook/addon-svelte-csf';
+  import { defineMeta } from '@storybook/sveltekit';
 
   import { defaultSettings } from '#lib/settings.js';
   import { waypointNavigation } from './navigation.fixture';

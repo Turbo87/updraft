@@ -1,7 +1,7 @@
 <script module lang="ts">
   import type { PinnedTarget } from '#lib/protocol/generated/PinnedTarget.js';
 
-  import { defineMeta } from '@storybook/addon-svelte-csf';
+  import { defineMeta } from '@storybook/sveltekit';
 
   import { settingsFixture } from '#lib/settings.fixture.js';
   import PinnedTargets from './PinnedTargets.svelte';

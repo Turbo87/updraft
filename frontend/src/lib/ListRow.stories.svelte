@@ -2,7 +2,7 @@
   import type { ComponentProps } from 'svelte';
 
   import { createRawSnippet } from 'svelte';
-  import { defineMeta } from '@storybook/addon-svelte-csf';
+  import { defineMeta } from '@storybook/sveltekit';
 
   import Card from './Card.svelte';
   import ListRow from './ListRow.svelte';

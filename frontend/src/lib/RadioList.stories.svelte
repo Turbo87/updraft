@@ -1,5 +1,5 @@
 <script module lang="ts">
-  import { defineMeta } from '@storybook/addon-svelte-csf';
+  import { defineMeta } from '@storybook/sveltekit';
 
   import RadioList from './RadioList.svelte';
   import ScreenScaffold from './ScreenScaffold.svelte';

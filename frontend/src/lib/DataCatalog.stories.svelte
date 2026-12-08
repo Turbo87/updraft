@@ -2,7 +2,7 @@
   import type { ComponentProps } from 'svelte';
   import type { EnrouteCatalogStatus } from './client';
 
-  import { defineMeta } from '@storybook/addon-svelte-csf';
+  import { defineMeta } from '@storybook/sveltekit';
   import { fn } from 'storybook/test';
 
   import DataCatalog from './DataCatalog.svelte';

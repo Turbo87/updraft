@@ -107,35 +107,42 @@
   <ol>
     {#each task.points as point, index (point.id)}
       <li aria-current={point.id === task.target ? 'step' : undefined}>
-        <span
-          >{index === 0
+        <span>
+          {index === 0
             ? m.task_start()
             : index === task.points.length - 1
               ? m.task_finish()
-              : m.task_turnpoint()} · 500 m</span
-        >
+              : m.task_turnpoint()} · 500 m
+        </span>
         <div class="point">
           <Button
             variant="secondary"
             onclick={() => change({ type: 'select', id: point.id })}
             disabled={busy || task.points.length < 2}
-            >{navigationLabel({ target: point.target, traffic: null })}</Button
           >
+            {navigationLabel({ target: point.target, traffic: null })}
+          </Button>
           <Button
             aria-label={m.task_up()}
             disabled={busy || index === 0}
-            onclick={() => change({ type: 'move', id: point.id, index: index - 1 })}>↑</Button
+            onclick={() => change({ type: 'move', id: point.id, index: index - 1 })}
           >
+            ↑
+          </Button>
           <Button
             aria-label={m.task_down()}
             disabled={busy || index === task.points.length - 1}
-            onclick={() => change({ type: 'move', id: point.id, index: index + 1 })}>↓</Button
+            onclick={() => change({ type: 'move', id: point.id, index: index + 1 })}
           >
+            ↓
+          </Button>
           <Button
             aria-label={m.task_remove()}
             disabled={busy}
-            onclick={() => change({ type: 'remove', id: point.id })}>×</Button
+            onclick={() => change({ type: 'remove', id: point.id })}
           >
+            ×
+          </Button>
         </div>
       </li>
     {/each}
@@ -149,21 +156,24 @@
       variant="secondary"
       disabled={busy}
       onclick={() => change({ type: 'add', target: waypointTarget(waypoint) })}
-      >{waypoint.properties.name}</Button
     >
+      {waypoint.properties.name}
+    </Button>
   {/each}
   {#if error || notSaved || navigation.taskSaveFailed}<p role="alert">{m.task_failed()}</p>{/if}
-  {#if notSaved || navigation.taskSaveFailed}<Button onclick={save} loading={busy}
-      >{m.retry()}</Button
-    >{/if}
+  {#if notSaved || navigation.taskSaveFailed}<Button onclick={save} loading={busy}>
+      {m.retry()}
+    </Button>{/if}
   {#snippet actions()}
     {#if task.points.length >= 2}<NavigateButton target={{ type: 'task' }} />{/if}
     {#if task.points.length}<PinTargetButton target={{ type: 'task' }} />{/if}
     {#if task.points.length}<Button
         variant="destructive-outline"
         onclick={() => (confirmingStop = true)}
-        disabled={busy}>{m.task_stop()}</Button
-      >{/if}
+        disabled={busy}
+      >
+        {m.task_stop()}
+      </Button>{/if}
   {/snippet}
 </ScreenScaffold>
 

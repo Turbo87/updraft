@@ -58,8 +58,8 @@
     </p>{/if}
   {#snippet actions()}
     {#if pin}<Button onclick={navigate} loading={busy}>{m.pins_navigate()}</Button>{/if}
-    {#if pin || error === 'pins'}<Button onclick={unpin} loading={busy}
-        >{error === 'pins' ? m.retry() : m.pins_unpin()}</Button
-      >{/if}
+    {#if pin || error === 'pins'}<Button onclick={unpin} loading={busy}>
+        {error === 'pins' ? m.retry() : m.pins_unpin()}
+      </Button>{/if}
   {/snippet}
 </ScreenScaffold>

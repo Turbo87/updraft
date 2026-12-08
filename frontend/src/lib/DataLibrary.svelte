@@ -466,10 +466,11 @@
           loading={updatePending}
           disabled={!idleUpdates.length || downloads === null || downloadError}
           onclick={() => startUpdates(idleUpdates.map((entry) => entry.path))}
-          >{m.data_update_all({
-            size: formatDataSize(idleUpdates.reduce((total, entry) => total + entry.size, 0)),
-          })}</Button
         >
+          {m.data_update_all({
+            size: formatDataSize(idleUpdates.reduce((total, entry) => total + entry.size, 0)),
+          })}
+        </Button>
       {:else}
         <Button
           class="add-data"
@@ -510,11 +511,11 @@
           }}
         >
           <span aria-hidden="true" class="i-mdi-arrow-down-circle-outline type-icon"></span>
-          <span class="description"
-            >{availableUpdates.length === 1
+          <span class="description">
+            {availableUpdates.length === 1
               ? m.data_update_one()
-              : m.data_updates_available({ count: availableUpdates.length })}</span
-          >
+              : m.data_updates_available({ count: availableUpdates.length })}
+          </span>
           <span aria-hidden="true" class="i-mdi-chevron-right type-icon"></span>
         </button>
       </ResponsiveCard>
@@ -584,8 +585,10 @@
                           <time
                             datetime={new Date(details.modifiedAt).toISOString()}
                             title={m.data_downloaded_at()}
-                            aria-label={`${m.data_downloaded_at()}: ${date}`}>{date}</time
+                            aria-label={`${m.data_downloaded_at()}: ${date}`}
                           >
+                            {date}
+                          </time>
                           · {formatDataSize(details.size)}
                         {:else if details === null}
                           {m.data_file_details_failed()}
@@ -602,8 +605,9 @@
                       <span
                         class="download-status"
                         class:active={row.download.type === 'downloading'}
-                        >{downloadStatus(row.download)}</span
                       >
+                        {downloadStatus(row.download)}
+                      </span>
                       {#if row.download.type === 'downloading'}
                         <progress
                           value={row.download.downloaded}
@@ -612,18 +616,18 @@
                         ></progress>
                       {/if}
                     {:else if update}
-                      <span class="download-status update-available"
-                        >{m.data_update_available()} · {new Intl.DateTimeFormat(getLocale(), {
+                      <span class="download-status update-available">
+                        {m.data_update_available()} · {new Intl.DateTimeFormat(getLocale(), {
                           dateStyle: 'medium',
                           timeZone: 'UTC',
-                        }).format(new Date(update.publicationDate))} · {formatDataSize(
-                          update.size,
-                        )}</span
-                      >
+                        }).format(new Date(update.publicationDate))} · {formatDataSize(update.size)}
+                      </span>
                     {/if}
                     {#if source && activation.hasError(group.type, source.sourceName)}<span
-                        class="error">{m.data_activation_failed()}</span
-                      >{/if}
+                        class="error"
+                      >
+                        {m.data_activation_failed()}
+                      </span>{/if}
                   </span>
                 {/snippet}
                 {#if source}
@@ -683,12 +687,12 @@
         <header>
           <span aria-hidden="true" class={[selectedGroup.icon, 'type-icon']}></span>
           <div class="description">
-            <Dialog.Title class="data-dialog-title" level={2}
-              >{displayName(selectedSource, selectedGroup.type)}</Dialog.Title
-            >
-            <Dialog.Description class="data-dialog-description"
-              >{selectedGroup.label}</Dialog.Description
-            >
+            <Dialog.Title class="data-dialog-title" level={2}>
+              {displayName(selectedSource, selectedGroup.type)}
+            </Dialog.Title>
+            <Dialog.Description class="data-dialog-description">
+              {selectedGroup.label}
+            </Dialog.Description>
           </div>
           <Dialog.Close class="data-dialog-close" aria-label={m.data_close()}>×</Dialog.Close>
         </header>
@@ -705,9 +709,9 @@
                 activation.setEnabled(selectedGroup.type, selectedSource.sourceName, enabled);
               }}
             />
-            <span class="activation-check" aria-hidden="true"
-              ><span class="i-mdi-check-bold"></span></span
-            >
+            <span class="activation-check" aria-hidden="true">
+              <span class="i-mdi-check-bold"></span>
+            </span>
           </span>
           <strong>{m.data_enabled()}</strong>
         </label>
@@ -782,10 +786,9 @@
             size="large"
             style="width: 100%; margin-block-end: var(--space-4)"
             onclick={() => startUpdates([selectedDownloadEntry.path])}
-            >{selectedSource.type === 'unavailable'
-              ? m.data_download_again()
-              : m.data_update()}</Button
           >
+            {selectedSource.type === 'unavailable' ? m.data_download_again() : m.data_update()}
+          </Button>
         {/if}
         <Button
           disabled={activation.pending}
@@ -796,8 +799,10 @@
             detailsOpen = false;
             error = '';
             removeOpen = true;
-          }}>{m.data_remove()}</Button
+          }}
         >
+          {m.data_remove()}
+        </Button>
       {/if}
     </Dialog.Content>
   </Dialog.Portal>

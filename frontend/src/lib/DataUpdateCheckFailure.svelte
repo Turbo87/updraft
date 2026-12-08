@@ -44,8 +44,9 @@
       </p>
       {#if error}<p role="alert">{m.data_catalog_refresh_failed()}</p>{/if}
     </div>
-    <Button variant="secondary" disabled={pending || refreshing} onclick={retry}>{m.retry()}</Button
-    >
+    <Button variant="secondary" disabled={pending || refreshing} onclick={retry}>
+      {m.retry()}
+    </Button>
   </div>
 </ResponsiveCard>
 

@@ -172,9 +172,9 @@
   });
 </script>
 
-{#snippet navigationAction()}<Button onclick={onNavigate} loading={navigating}
-    >{m.navigation_traffic()}</Button
-  >
+{#snippet navigationAction()}<Button onclick={onNavigate} loading={navigating}>
+    {m.navigation_traffic()}
+  </Button>
   {@render pinAction?.()}
 {/snippet}
 <ScreenScaffold

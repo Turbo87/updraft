@@ -49,13 +49,13 @@
             ? 'i-mdi-map-marker-outline'
             : 'i-mdi-rhombus-outline'}
     ></span>{/if}
-  <strong
-    >{navigationLabel(navigation)}
+  <strong>
+    {navigationLabel(navigation)}
     {#if navigation.target.type === 'traffic'}
       {#if !navigation.traffic}<small class="report-age">(n/a)</small>
-      {:else if navigation.traffic.stale}<small class="report-age"
-          >({formatReportAge(navigation.traffic.ageSeconds)})</small
-        >{/if}
+      {:else if navigation.traffic.stale}<small class="report-age">
+          ({formatReportAge(navigation.traffic.ageSeconds)})
+        </small>{/if}
     {/if}
   </strong>
   <span aria-label={relative == null ? m.navigation_true() : m.navigation_relative()}>
@@ -65,11 +65,11 @@
         {Math.round(Math.abs(relative))}° {relative >= 0 ? '▷' : ''}{/if}
     {:else}–{/if}
   </span>
-  <span
-    >{guidance
+  <span>
+    {guidance
       ? `${number.format(convertDistance(guidance.distanceMeters, units.distance))} ${units.distance}`
-      : '–'}</span
-  >
+      : '–'}
+  </span>
   {#if navigation.target.type === 'traffic'}
     <span
       aria-label={m.navigation_relative_altitude()}

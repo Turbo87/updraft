@@ -449,6 +449,7 @@ mod tests {
     use crate::test_support::{invoke, request, spawn_driver};
     use crate::waypoints::{commands::WaypointCommandState, storage::WaypointStorage};
     use serde_json::{Value, json};
+    use std::collections::BTreeSet;
     use std::time::Duration;
     use tauri::Manager;
     use tempfile::tempdir;
@@ -745,6 +746,46 @@ mod tests {
             .map(|message| message["value"].clone())
             .collect();
         insta::assert_json_snapshot!(questions);
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn previous_page_subscription_still_receives_topics() {
+        let (sender, receiver) = std::sync::mpsc::channel();
+        let handle = spawn_driver(
+            SettingsSnapshot::default(),
+            AirspaceState::none_at_startup(),
+        );
+        let app = tauri::test::mock_builder()
+            .channel_interceptor(move |_, channel_id, _, _| {
+                sender.send(channel_id.0).unwrap();
+                true
+            })
+            .manage(handle.clone())
+            .invoke_handler(tauri::generate_handler![subscribe])
+            .build(tauri::test::mock_context(tauri::test::noop_assets()))
+            .expect("the IPC test app should build");
+        for channel in ["__CHANNEL__:1", "__CHANNEL__:2"] {
+            let body = json!({ "channel": channel });
+            claims::assert_ok!(invoke(&app, "subscribe", body));
+        }
+
+        // The driver handles messages in order, so this waits until both
+        // channels have received the current topics.
+        claims::assert_ok!(handle.send(updraft_core::GetGlideSnapshot).await);
+        receiver.try_iter().for_each(drop);
+
+        let fix = updraft_core::Fix {
+            position: updraft_geo::LatLon::from_degrees(50., 6.),
+            altitude_ellipsoid: None,
+            track: None,
+            ground_speed: None,
+            fix_time: None,
+        };
+        let input = updraft_core::InternalGps::new(fix);
+        claims::assert_ok!(handle.send(input).await);
+
+        let channel_ids: BTreeSet<_> = receiver.try_iter().collect();
+        assert_eq!(channel_ids, BTreeSet::from([1, 2]));
     }
 
     #[tokio::test(flavor = "multi_thread")]

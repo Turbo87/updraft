@@ -305,6 +305,13 @@ pub fn run() {
         .build(tauri::generate_context!())
         .expect("error while building tauri application")
         .run(|_app, event| match event {
+            // Tauri does not report the first resume of an activity.
+            #[cfg(target_os = "android")]
+            tauri::RunEvent::ActivityRequested { .. }
+            | tauri::RunEvent::WindowEvent {
+                event: tauri::WindowEvent::Resumed,
+                ..
+            } => _app.state::<Arc<flarmnet::FlarmnetService>>().check_due(),
             #[cfg(target_os = "android")]
             tauri::RunEvent::ExitRequested {
                 code: None, api, ..

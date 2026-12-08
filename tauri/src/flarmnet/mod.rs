@@ -39,6 +39,7 @@ impl FlarmnetService {
         Ok(())
     }
 
+    #[cfg(target_os = "android")]
     pub fn check_due(&self) {
         self.wake.notify_one();
     }

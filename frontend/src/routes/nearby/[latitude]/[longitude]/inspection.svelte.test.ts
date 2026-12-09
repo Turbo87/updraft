@@ -10,6 +10,7 @@ import { AirspaceStore } from '#lib/stores/airspace.svelte.js';
 import { TrafficStore } from '#lib/stores/traffic.svelte.js';
 import { WaypointsStore } from '#lib/stores/waypoints.svelte.js';
 import { trafficTarget } from '#lib/traffic.fixture.js';
+import { WAYPOINT_KIND } from '#lib/waypoints.js';
 import { MapInspection } from './inspection.svelte';
 
 const POSITION: LatLon = { latitudeDegrees: 50.823, longitudeDegrees: 6.186 };
@@ -243,6 +244,12 @@ function waypointHit(id: string, name = id, position = POSITION): Hit {
   };
 }
 
+function landableHit(id: string, kind: number): Hit {
+  let hit = waypointHit(id);
+  hit.feature.properties = { id, kind };
+  return hit;
+}
+
 function waypointItem(id: string, name = id, position = POSITION) {
   return {
     type: 'Feature',
@@ -338,6 +345,27 @@ describe('waypoints', () => {
     map.addSource('waypoints', 'waypoint-hit');
     map.fire('idle');
     expect(inspection.waypoints).toEqual({ type: 'ready', items: [waypointItem('a:0')] });
+  });
+
+  it('lists landable waypoints first and keeps the hit order in each group', () => {
+    let { map, waypoints, mapState, inspection } = setup();
+    map.addSource('waypoints', 'waypoint-hit');
+    map.hits = [
+      landableHit('pass', WAYPOINT_KIND.MOUNTAIN_PASS),
+      landableHit('field', WAYPOINT_KIND.OUTLANDING),
+      landableHit('top', WAYPOINT_KIND.MOUNTAIN_TOP),
+      landableHit('airfield', WAYPOINT_KIND.GLIDING_AIRFIELD),
+    ];
+    mapState.waypointSourceStatus = 'ready';
+    activateWaypoints(waypoints);
+
+    let result = inspection.waypoints;
+    expect(result.type === 'ready' && result.items.map((item) => item.properties.id)).toEqual([
+      'field',
+      'airfield',
+      'pass',
+      'top',
+    ]);
   });
 
   it('queries again for a new waypoint generation', () => {

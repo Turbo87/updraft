@@ -10,6 +10,8 @@ import type { WaypointFeature } from '#lib/waypoints.js';
 
 import { untrack } from 'svelte';
 
+import { LANDABLE_WAYPOINT_KINDS } from '#lib/waypoints.js';
+
 /**
  * The airspace properties that a rendered hit feature keeps.
  *
@@ -169,7 +171,11 @@ export class MapInspection {
     };
   }
 
-  /** Queries the waypoints now and again each time the map is idle. */
+  /**
+   * Queries the waypoints now and again each time the map is idle.
+   *
+   * Landable waypoints come first. Each group keeps the hit order.
+   */
   #queryWaypoints(map: MapLibreMap, position: LatLon): () => void {
     let query = () => {
       if (!map.getLayer('waypoint-hit') || !map.isSourceLoaded('waypoints')) return;
@@ -187,7 +193,7 @@ export class MapInspection {
           } as WaypointFeature,
         ]),
       );
-      this.#waypoints = { type: 'ready', items: [...byId.values()] };
+      this.#waypoints = { type: 'ready', items: [...byId.values()].sort(compareLandableFirst) };
     };
 
     map.on('idle', query);
@@ -239,6 +245,14 @@ export class MapInspection {
       unsubscribe();
     };
   }
+}
+
+function compareLandableFirst(a: WaypointFeature, b: WaypointFeature): number {
+  return Number(isLandable(b)) - Number(isLandable(a));
+}
+
+function isLandable(waypoint: WaypointFeature): boolean {
+  return LANDABLE_WAYPOINT_KINDS.includes(waypoint.properties.kind);
 }
 
 function createRetainedTraffic(

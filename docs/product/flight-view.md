@@ -91,7 +91,8 @@ touch the screen, so the dock and controls do not apply the same inset twice.
 
 A normal map click opens
 `/nearby/[latitude]/[longitude]`. The route stores each coordinate with six
-decimal places.
+decimal places. A map click while the nearby route is open replaces its history
+entry, so one Back returns to the map.
 
 The nearby route suspends follow mode and centers the camera on the selected
 coordinate. A direct nearby URL also moves the camera. The flight view does not

@@ -435,6 +435,22 @@ test('resumes follow mode when the nearby page closes', async ({ page, app }) =>
   await expect(page.getByRole('button', { name: 'Return to position' })).not.toBeAttached();
 });
 
+test('replaces the nearby route for a new selection', async ({ page, app }) => {
+  await app.open('/');
+  await clickMapPosition(page, { latitudeDegrees: 50.82, longitudeDegrees: 6.182 });
+
+  // The nearby page covers the map, so the test fires the map click directly.
+  await page.evaluate(() => {
+    let map = window.__updraftApp?.mapState.map;
+    if (!map) throw new Error('Map is not available');
+    map.fire('click', { lngLat: { lat: 50.83, lng: 6.19 } });
+  });
+  await expect(page).toHaveURL('/nearby/50.830000/6.190000');
+
+  await page.goBack();
+  await expect(page).toHaveURL((url) => url.pathname === '/');
+});
+
 test('shows complete airspace details on direct visits and reloads', async ({ page, app }) => {
   await page.addInitScript((data) => {
     window.__updraftTestAirspaceData = data;

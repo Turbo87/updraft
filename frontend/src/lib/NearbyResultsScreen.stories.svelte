@@ -70,19 +70,24 @@
 {#snippet populatedWaypoints()}
   <NearbyWaypoints
     altitudeUnit="m"
-    sourceStatus="ready"
-    {position}
-    map={previewMap([
-      {
-        properties: {
-          id: 'club:0',
-          name: 'Bonn Hangelar',
-          kind: 2,
-          elevationMeters: 60,
-          frequency: '118.200',
+    result={{
+      type: 'ready',
+      items: [
+        {
+          type: 'Feature',
+          geometry: { type: 'Point', coordinates: [7.1636, 50.7686] },
+          properties: {
+            id: 'club:0',
+            sourceName: 'club.cup',
+            name: 'Bonn Hangelar',
+            kind: 2,
+            elevationMeters: 60,
+            frequency: '118.200',
+            notes: '',
+          },
         },
-      },
-    ])}
+      ],
+    }}
   />
 {/snippet}
 
@@ -102,7 +107,7 @@
 {/snippet}
 
 {#snippet emptyWaypoints()}
-  <NearbyWaypoints altitudeUnit="m" sourceStatus="ready" {position} map={previewMap([])} />
+  <NearbyWaypoints altitudeUnit="m" result={{ type: 'ready', items: [] }} />
 {/snippet}
 
 {#snippet emptyTraffic()}

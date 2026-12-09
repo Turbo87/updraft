@@ -45,9 +45,7 @@ describe('Nearby result cards', () => {
         });
         await render(NearbyWaypoints, {
           altitudeUnit: 'm',
-          sourceStatus: loading ? 'loading' : 'ready',
-          position,
-          map,
+          result: loading ? { type: 'loading' } : { type: 'ready', items: [] },
         });
         let messages = [...document.querySelectorAll('.empty-results')];
         expect(messages.map((message) => message.textContent)).toEqual(
@@ -81,11 +79,24 @@ describe('Nearby result cards', () => {
       });
       await render(NearbyWaypoints, {
         altitudeUnit: 'm',
-        sourceStatus: 'ready',
-        position,
-        map: previewMap([
-          { properties: { id: 'test:0', name: 'Test airfield', kind: 2, elevationMeters: 60 } },
-        ]),
+        result: {
+          type: 'ready',
+          items: [
+            {
+              type: 'Feature',
+              geometry: { type: 'Point', coordinates: [6.18, 50.82] },
+              properties: {
+                id: 'test:0',
+                sourceName: 'test.cup',
+                name: 'Test airfield',
+                kind: 2,
+                elevationMeters: 60,
+                frequency: '',
+                notes: '',
+              },
+            },
+          ],
+        },
       });
       let traffic = new TrafficStore();
       traffic.apply({

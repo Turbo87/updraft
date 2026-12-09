@@ -4,7 +4,9 @@ import type { LatLon } from '#lib/protocol/generated/LatLon.js';
 import { flushSync } from 'svelte';
 import { afterEach, describe, expect, it } from 'vitest';
 
+import { MapState } from '#lib/map-state.svelte.js';
 import { AirspaceStore } from '#lib/stores/airspace.svelte.js';
+import { WaypointsStore } from '#lib/stores/waypoints.svelte.js';
 import { MapInspection } from './inspection.svelte';
 
 const POSITION: LatLon = { latitudeDegrees: 50.823, longitudeDegrees: 6.186 };
@@ -84,6 +86,8 @@ afterEach(() => dispose?.());
 function setup() {
   let map = new FakeMap();
   let airspace = new AirspaceStore();
+  let waypoints = new WaypointsStore();
+  let mapState = new MapState();
   let inputs = $state<{ map: FakeMap | undefined; position: LatLon | null }>({
     map,
     position: POSITION,
@@ -94,10 +98,12 @@ function setup() {
       map: () => inputs.map as unknown as MapLibreMap | undefined,
       position: () => inputs.position,
       airspace,
+      waypoints,
+      waypointSourceStatus: () => mapState.waypointSourceStatus,
     });
   });
   flushSync();
-  return { map, airspace, inputs, inspection };
+  return { map, airspace, waypoints, mapState, inputs, inspection };
 }
 
 function airspaceHit(id: string, position = POSITION): Hit {
@@ -215,5 +221,134 @@ describe('airspaces', () => {
     flushSync();
     expect(inspection.airspaces).toEqual({ type: 'ready', items: [{ id: '1:0:1' }] });
     expect(map.listeners.get('sourcedata')?.size).toBe(1);
+  });
+});
+
+function waypointHit(id: string, name = id, position = POSITION): Hit {
+  return {
+    layer: 'waypoint-hit',
+    position,
+    feature: {
+      geometry: {
+        type: 'Point',
+        coordinates: [position.longitudeDegrees, position.latitudeDegrees],
+      },
+      properties: { id, name },
+    },
+  };
+}
+
+function waypointItem(id: string, name = id, position = POSITION) {
+  return {
+    type: 'Feature',
+    geometry: { type: 'Point', coordinates: [position.longitudeDegrees, position.latitudeDegrees] },
+    properties: { id, name },
+  };
+}
+
+function activateWaypoints(waypoints: WaypointsStore, generation = 1) {
+  waypoints.current = {
+    generation,
+    sources: [{ type: 'active', sourceName: 'waypoints.cup', waypointCount: 1, warnings: [] }],
+  };
+  waypoints.initialized = true;
+  flushSync();
+}
+
+describe('waypoints', () => {
+  it('waits for the waypoint store and the map', () => {
+    let { map, waypoints, mapState, inputs, inspection } = setup();
+    map.addSource('waypoints', 'waypoint-hit');
+    map.hits = [waypointHit('a:0')];
+    mapState.waypointSourceStatus = 'ready';
+    inputs.map = undefined;
+    activateWaypoints(waypoints);
+    expect(inspection.waypoints).toEqual({ type: 'loading' });
+
+    inputs.map = map;
+    flushSync();
+    expect(inspection.waypoints).toEqual({ type: 'ready', items: [waypointItem('a:0')] });
+  });
+
+  it('gives an empty result at once without an active source', () => {
+    let { waypoints, inspection } = setup();
+    waypoints.current = {
+      generation: 1,
+      sources: [{ type: 'disabled', sourceName: 'waypoints.cup' }],
+    };
+    waypoints.initialized = true;
+    flushSync();
+
+    expect(inspection.waypoints).toEqual({ type: 'ready', items: [] });
+  });
+
+  it('reports a failed waypoint source', () => {
+    let { waypoints, mapState, inspection } = setup();
+    activateWaypoints(waypoints);
+    mapState.waypointSourceStatus = 'failed';
+    flushSync();
+
+    expect(inspection.waypoints).toEqual({ type: 'failed' });
+  });
+
+  it('queries when the source is ready and again when the map is idle', () => {
+    let { map, waypoints, mapState, inspection } = setup();
+    map.addSource('waypoints', 'waypoint-hit');
+    map.hits = [waypointHit('a:0'), waypointHit('a:1', 'other', OTHER_POSITION)];
+    activateWaypoints(waypoints);
+    expect(inspection.waypoints).toEqual({ type: 'loading' });
+
+    mapState.waypointSourceStatus = 'ready';
+    flushSync();
+    expect(inspection.waypoints).toEqual({ type: 'ready', items: [waypointItem('a:0')] });
+
+    map.hits = [waypointHit('a:0'), waypointHit('a:2')];
+    map.fire('idle');
+    expect(inspection.waypoints).toEqual({
+      type: 'ready',
+      items: [waypointItem('a:0'), waypointItem('a:2')],
+    });
+  });
+
+  it('keeps one result for each waypoint', () => {
+    let { map, waypoints, mapState, inspection } = setup();
+    map.addSource('waypoints', 'waypoint-hit');
+    map.hits = [waypointHit('a:0'), waypointHit('a:1'), waypointHit('a:0', 'duplicate')];
+    mapState.waypointSourceStatus = 'ready';
+    activateWaypoints(waypoints);
+
+    expect(inspection.waypoints).toEqual({
+      type: 'ready',
+      items: [waypointItem('a:0', 'duplicate'), waypointItem('a:1')],
+    });
+  });
+
+  it('waits for the source and its hit layer', () => {
+    let { map, waypoints, mapState, inspection } = setup();
+    map.hits = [waypointHit('a:0')];
+    mapState.waypointSourceStatus = 'ready';
+    activateWaypoints(waypoints);
+    expect(inspection.waypoints).toEqual({ type: 'loading' });
+
+    map.addSource('waypoints', 'waypoint-hit');
+    map.fire('idle');
+    expect(inspection.waypoints).toEqual({ type: 'ready', items: [waypointItem('a:0')] });
+  });
+
+  it('queries again for a new waypoint generation', () => {
+    let { map, waypoints, mapState, inspection } = setup();
+    map.addSource('waypoints', 'waypoint-hit');
+    map.hits = [waypointHit('a:0')];
+    mapState.waypointSourceStatus = 'ready';
+    activateWaypoints(waypoints, 1);
+
+    map.sources.set('waypoints', false);
+    activateWaypoints(waypoints, 2);
+    expect(inspection.waypoints).toEqual({ type: 'loading' });
+
+    map.sources.set('waypoints', true);
+    map.hits = [waypointHit('b:0')];
+    map.fire('idle');
+    expect(inspection.waypoints).toEqual({ type: 'ready', items: [waypointItem('b:0')] });
   });
 });

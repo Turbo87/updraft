@@ -1,7 +1,10 @@
 import type { MapEventType, Map as MapLibreMap } from 'maplibre-gl';
 import type { AirspaceProperties } from '#lib/airspace.js';
+import type { MapState } from '#lib/map-state.svelte.js';
 import type { LatLon } from '#lib/protocol/generated/LatLon.js';
 import type { AirspaceStore } from '#lib/stores/airspace.svelte.js';
+import type { WaypointsStore } from '#lib/stores/waypoints.svelte.js';
+import type { WaypointFeature } from '#lib/waypoints.js';
 
 import { untrack } from 'svelte';
 
@@ -15,12 +18,17 @@ export type InspectedAirspace = Pick<AirspaceProperties, 'id' | 'name' | 'type' 
 /** The map features at the selected position, or `loading` until the query has run. */
 export type InspectionResult<T> = { type: 'loading' } | { type: 'ready'; items: T[] };
 
+/** The waypoint result. `failed` means that the map could not load the waypoint source. */
+export type WaypointInspectionResult = InspectionResult<WaypointFeature> | { type: 'failed' };
+
 type Inputs = {
   /** The map to query. `undefined` until the map shows the selected position. */
   map: () => MapLibreMap | undefined;
   /** The selected position. `null` for invalid route coordinates. */
   position: () => LatLon | null;
   airspace: AirspaceStore;
+  waypoints: WaypointsStore;
+  waypointSourceStatus: () => MapState['waypointSourceStatus'];
 };
 
 const LOADING = { type: 'loading' } as const;
@@ -33,8 +41,13 @@ const LOADING = { type: 'loading' } as const;
  */
 export class MapInspection {
   #airspaces = $state.raw<InspectionResult<InspectedAirspace>>(LOADING);
+  #waypoints = $state.raw<WaypointInspectionResult>(LOADING);
   #inputs: Inputs;
   #airspaceGeneration = $derived.by(() => this.#inputs.airspace.current.generation);
+  #waypointGeneration = $derived.by(() => this.#inputs.waypoints.current.generation);
+  #hasActiveWaypointSource = $derived.by(() =>
+    this.#inputs.waypoints.current.sources.some((source) => source.type === 'active'),
+  );
 
   constructor(inputs: Inputs) {
     this.#inputs = inputs;
@@ -47,6 +60,27 @@ export class MapInspection {
       if (!map || !position || !inputs.airspace.initialized) return;
       return untrack(() => this.#queryAirspaces(map, position, generation));
     });
+
+    $effect(() => {
+      let map = inputs.map();
+      let position = inputs.position();
+      let status = inputs.waypointSourceStatus();
+      void this.#waypointGeneration;
+      if (!map || !position || !inputs.waypoints.initialized) {
+        this.#waypoints = LOADING;
+      } else if (!this.#hasActiveWaypointSource) {
+        this.#waypoints = { type: 'ready', items: [] };
+      } else if (status === 'failed') {
+        this.#waypoints = { type: 'failed' };
+      } else {
+        this.#waypoints = LOADING;
+        if (status === 'ready') return untrack(() => this.#queryWaypoints(map, position));
+      }
+    });
+  }
+
+  get waypoints(): WaypointInspectionResult {
+    return this.#waypoints;
   }
 
   get airspaces(): InspectionResult<InspectedAirspace> {
@@ -105,5 +139,31 @@ export class MapInspection {
       map.off('sourcedata', handleSourceData);
       map.off('error', handleError);
     };
+  }
+
+  /** Queries the waypoints now and again each time the map is idle. */
+  #queryWaypoints(map: MapLibreMap, position: LatLon): () => void {
+    let query = () => {
+      if (!map.getLayer('waypoint-hit') || !map.isSourceLoaded('waypoints')) return;
+
+      let point = map.project([position.longitudeDegrees, position.latitudeDegrees]);
+      let hits = map.queryRenderedFeatures(point, { layers: ['waypoint-hit'] });
+      // eslint-disable-next-line svelte/prefer-svelte-reactivity -- Local, not rendered.
+      let byId = new Map(
+        hits.map((feature) => [
+          feature.properties.id,
+          {
+            type: 'Feature',
+            geometry: feature.geometry,
+            properties: feature.properties,
+          } as WaypointFeature,
+        ]),
+      );
+      this.#waypoints = { type: 'ready', items: [...byId.values()] };
+    };
+
+    map.on('idle', query);
+    query();
+    return () => map.off('idle', query);
   }
 }

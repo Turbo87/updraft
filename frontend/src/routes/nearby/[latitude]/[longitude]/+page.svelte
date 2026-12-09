@@ -35,6 +35,8 @@
     map: () => queryMap,
     position: () => selectedPosition,
     airspace,
+    waypoints,
+    waypointSourceStatus: () => mapState.waypointSourceStatus,
   });
 
   // Each selected position suspends follow mode and moves the camera to it.
@@ -120,24 +122,7 @@
   {/snippet}
 
   {#snippet waypointResults()}
-    {#if !waypoints.initialized || !queryMap}
-      <ResponsiveCard>
-        <p class="empty-results">{m.waypoint_loading()}</p>
-      </ResponsiveCard>
-    {:else if !waypoints.current.sources.some((source) => source.type === 'active')}
-      <ResponsiveCard>
-        <p class="empty-results">{m.waypoint_none_nearby()}</p>
-      </ResponsiveCard>
-    {:else}
-      {#key `${waypoints.current.generation}/${selectedPosition.latitudeDegrees}/${selectedPosition.longitudeDegrees}`}
-        <NearbyWaypoints
-          altitudeUnit={settings.current.units.altitude}
-          map={queryMap}
-          position={selectedPosition}
-          sourceStatus={mapState.waypointSourceStatus}
-        />
-      {/key}
-    {/if}
+    <NearbyWaypoints altitudeUnit={settings.current.units.altitude} result={inspection.waypoints} />
   {/snippet}
 
   {#snippet actions()}<Button loading={busy} onclick={navigate}>{m.navigation_here()}</Button>

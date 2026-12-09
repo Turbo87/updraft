@@ -1,10 +1,7 @@
 <script lang="ts">
-  import type { MapGeoJSONFeature, Map as MapLibreMap } from 'maplibre-gl';
-  import type { MapState } from '#lib/map-state.svelte.js';
-  import type { LatLon } from '#lib/protocol/generated/LatLon.js';
   import type { AltitudeUnit } from '#lib/units.js';
+  import type { WaypointInspectionResult } from './inspection.svelte';
 
-  import { onMount } from 'svelte';
   import { resolve } from '$app/paths';
 
   import { m } from '#lib/paraglide/messages.js';
@@ -12,50 +9,25 @@
   import { convertAltitude } from '#lib/units.js';
   import WaypointSymbol from '#lib/WaypointSymbol.svelte';
 
-  type Props = {
-    map: MapLibreMap;
-    position: LatLon;
-    sourceStatus: MapState['waypointSourceStatus'];
-    altitudeUnit: AltitudeUnit;
-  };
+  type Props = { altitudeUnit: AltitudeUnit; result: WaypointInspectionResult };
 
-  let { map, position, sourceStatus, altitudeUnit }: Props = $props();
-  let features = $state.raw<MapGeoJSONFeature[] | null>(null);
-
-  function query() {
-    if (
-      sourceStatus !== 'ready' ||
-      !map.getLayer('waypoint-hit') ||
-      !map.isSourceLoaded('waypoints')
-    )
-      return;
-    let point = map.project([position.longitudeDegrees, position.latitudeDegrees]);
-    let hits = map.queryRenderedFeatures(point, { layers: ['waypoint-hit'] });
-    features = [...new Map(hits.map((feature) => [feature.properties.id, feature])).values()];
-  }
-  $effect(query);
-  onMount(() => {
-    map.on('idle', query);
-    return () => {
-      map.off('idle', query);
-    };
-  });
+  let { altitudeUnit, result }: Props = $props();
 </script>
 
-{#if sourceStatus === 'failed'}
+{#if result.type === 'failed'}
   <p role="alert">{m.waypoint_load_failed()}</p>
-{:else if sourceStatus === 'loading' || features === null}
+{:else if result.type === 'loading'}
   <ResponsiveCard>
     <p class="empty-results">{m.waypoint_loading()}</p>
   </ResponsiveCard>
-{:else if features.length === 0}
+{:else if result.items.length === 0}
   <ResponsiveCard>
     <p class="empty-results">{m.waypoint_none_nearby()}</p>
   </ResponsiveCard>
 {:else}
   <ResponsiveCard>
     <ul>
-      {#each features as feature (feature.properties.id)}
+      {#each result.items as feature (feature.properties.id)}
         <li>
           <a href={resolve('/waypoints/[id]', { id: String(feature.properties.id) })}>
             <WaypointSymbol

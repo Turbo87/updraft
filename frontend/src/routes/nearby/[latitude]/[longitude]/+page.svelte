@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
   import { goto } from '$app/navigation';
   import { resolve } from '$app/paths';
   import { page } from '$app/state';
@@ -22,6 +23,29 @@
   const selectedPosition = $derived(
     parseNearbyRouteCoordinates(page.params.latitude, page.params.longitude),
   );
+  const positionKey = $derived(
+    selectedPosition && `${selectedPosition.latitudeDegrees}/${selectedPosition.longitudeDegrees}`,
+  );
+  /** The selected position that the map shows after the camera moved to it. */
+  let shownPositionKey = $state<string | null>(null);
+  /** The map for the hit queries. MapLibre queries only find features on the visible canvas. */
+  const queryMap = $derived(shownPositionKey === positionKey ? mapState.map : undefined);
+
+  // Each selected position suspends follow mode and moves the camera to it.
+  $effect.pre(() => {
+    let map = mapState.map;
+    let position = selectedPosition;
+    let key = positionKey;
+    if (!map || !position) return;
+    untrack(() => {
+      mapState.suspendFollow();
+      map.jumpTo({ center: [position.longitudeDegrees, position.latitudeDegrees] });
+    });
+    let show = () => (shownPositionKey = key);
+    map.once('idle', show);
+    return () => map.off('idle', show);
+  });
+
   let error = $state(false);
   let busy = $state(false);
   async function navigate() {
@@ -67,10 +91,10 @@
 
 {#if selectedPosition}
   {#snippet airspaces()}
-    {#if airspace.initialized && mapState.map}
+    {#if airspace.initialized && queryMap}
       {#key `${selectedPosition.latitudeDegrees}/${selectedPosition.longitudeDegrees}`}
         {#key airspace.current.generation}
-          <NearbyAirspaces {airspace} {locale} map={mapState.map} position={selectedPosition} />
+          <NearbyAirspaces {airspace} {locale} map={queryMap} position={selectedPosition} />
         {/key}
       {/key}
     {:else}
@@ -81,11 +105,11 @@
   {/snippet}
 
   {#snippet trafficResults()}
-    {#if traffic.initialized && mapState.map}
+    {#if traffic.initialized && queryMap}
       {#key `${selectedPosition.latitudeDegrees}/${selectedPosition.longitudeDegrees}`}
         <NearbyTraffic
           {locale}
-          map={mapState.map}
+          map={queryMap}
           ownship={instruments.current.gps}
           position={selectedPosition}
           {traffic}
@@ -100,7 +124,7 @@
   {/snippet}
 
   {#snippet waypointResults()}
-    {#if !waypoints.initialized || !mapState.map}
+    {#if !waypoints.initialized || !queryMap}
       <ResponsiveCard>
         <p class="empty-results">{m.waypoint_loading()}</p>
       </ResponsiveCard>
@@ -112,7 +136,7 @@
       {#key `${waypoints.current.generation}/${selectedPosition.latitudeDegrees}/${selectedPosition.longitudeDegrees}`}
         <NearbyWaypoints
           altitudeUnit={settings.current.units.altitude}
-          map={mapState.map}
+          map={queryMap}
           position={selectedPosition}
           sourceStatus={mapState.waypointSourceStatus}
         />

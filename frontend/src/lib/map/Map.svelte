@@ -188,6 +188,16 @@
     untrack(requestFrame);
   });
 
+  // Each change to follow mode eases back to the ownship.
+  let following = untrack(() => mapState.followMode);
+  $effect(() => {
+    let followMode = mapState.followMode;
+    untrack(() => {
+      if (followMode && !following) startReturn();
+      following = followMode;
+    });
+  });
+
   $effect(() => {
     if (!map) return;
     let container = map.getCanvasContainer();
@@ -294,6 +304,7 @@
 
   function enterManualMode() {
     mapState.followMode = false;
+    if (mapState.followSuspension) mapState.followSuspension.resume = false;
   }
 
   function handleDragStart(event: MapEventType['dragstart']) {
@@ -305,7 +316,8 @@
     if (!pinch) enterManualMode();
   }
 
-  function resumeFollowing() {
+  /** Starts the Return to position ease from the current camera center. */
+  function startReturn() {
     map?.stop();
     let center = map?.getCenter();
     returning =
@@ -315,8 +327,11 @@
             startedAt: performance.now(),
           }
         : null;
-    mapState.followMode = true;
     requestFrame();
+  }
+
+  function resumeFollowing() {
+    mapState.followMode = true;
   }
 
   function inspectMapPosition(event: MapMouseEvent) {
@@ -391,7 +406,7 @@
     {#if task}<TaskRoute {task} />{/if}
     {#if navigation?.position}<Navigation position={navigation.position} ownship={position} />{/if}
   </MapLibre>
-  {#if !mapState.followMode}
+  {#if !mapState.followMode && !mapState.followSuspension}
     <ReturnToPositionButton onClick={resumeFollowing} />
   {/if}
   <MapDebugOverlay {map} {instruments} {units} bind:showHitAreas />

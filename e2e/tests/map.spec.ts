@@ -418,6 +418,23 @@ test('centers the map on an off-screen nearby URL', async ({ page, app }) => {
   await expect(page.getByRole('button', { name: 'Return to position' })).not.toBeAttached();
 });
 
+test('finds off-screen traffic for a map selection', async ({ page, app }) => {
+  await app.open('/');
+  let target = { ...TRAFFIC_A, position: { latitudeDegrees: 0, longitudeDegrees: 0 } };
+  await app.emitTraffic({ type: 'snapshot', value: [target] });
+
+  // The selected position is off-screen, so the test fires the map click directly.
+  await page.evaluate(() => {
+    let map = window.__updraftApp?.mapState.map;
+    if (!map) throw new Error('Map is not available');
+    map.fire('click', { lngLat: { lat: 0, lng: 0 } });
+  });
+  await expect(page).toHaveURL('/nearby/0.000000/0.000000');
+
+  let traffic = page.getByRole('region', { name: 'Traffic' });
+  await expect(traffic.getByRole('listitem')).toHaveText([/Glider · FLARM 000001/]);
+});
+
 test('resumes follow mode when the nearby page closes', async ({ page, app }) => {
   await app.open('/');
   await app.emitInstruments(POSITION_A);

@@ -5,7 +5,7 @@
   import type { Snippet } from 'svelte';
   import type { AppContext } from '#lib/app-context.js';
 
-  import { onMount } from 'svelte';
+  import { onMount, untrack } from 'svelte';
   import { page } from '$app/state';
 
   import { setAppContext } from '#lib/app-context.js';
@@ -85,6 +85,11 @@
   setAppContext(appContext);
 
   onMount(() => enrouteCatalog.watchUpdates(client, basemaps, terrain));
+
+  // The map inspection suspends follow mode until the user returns to the map.
+  $effect(() => {
+    if (page.url.pathname === '/') untrack(() => mapState.resumeFollow());
+  });
 
   // Only test mode exposes application state and the fake client to browser automation.
   if (testMode) {

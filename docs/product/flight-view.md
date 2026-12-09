@@ -91,15 +91,23 @@ touch the screen, so the dock and controls do not apply the same inset twice.
 
 A normal map click opens
 `/nearby/[latitude]/[longitude]`. The route stores each coordinate with six
-decimal places. A direct nearby URL does not move the camera.
+decimal places.
+
+The nearby route suspends follow mode and centers the camera on the selected
+coordinate. A direct nearby URL also moves the camera. The flight view does not
+show the Return to position control while follow mode is suspended. When the
+user returns to the map, follow mode turns on again and the camera moves back to
+the ownship as for Return to position. Follow mode stays off if it was off
+before the nearby route opened, or if the user dragged the map in the meantime.
 
 The nearby page shows the selected coordinate and its distance and true bearing
 from the displayed ownship position. Invalid or non-finite route coordinates
 show an error.
 
 Airspace and traffic results come from MapLibre hit layers at the selected
-coordinate. The query waits for the required style, source, and layer. It does
-not move an off-screen position into view.
+coordinate. The query waits for the required style, source, and layer. It also
+waits until the map shows the selected coordinate, because MapLibre finds only
+features on the visible map.
 
 Airspace results refresh when the catalog or map source changes. A source
 error produces an empty result. Catalog changes invalidate old airspace detail
@@ -107,8 +115,8 @@ links. The traffic result keeps its initial target membership for the
 lifetime of the mounted nearby page. Traffic updates refresh the retained
 targets and mark removed targets unavailable.
 
-The nearby page links to airspace and traffic detail routes. Returning to the
-map preserves its camera and follow state.
+The nearby page links to airspace and traffic detail routes. Follow mode stays
+suspended while a detail route is open.
 
 ## Goto navigation
 

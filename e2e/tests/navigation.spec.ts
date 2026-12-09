@@ -52,7 +52,7 @@ for (let viewport of [
           follow: state.followMode,
         };
       }),
-    ).toEqual(camera);
+    ).toEqual({ ...camera, follow: true });
     let barBounds = await bar.boundingBox();
     let mapBounds = await page.locator('.maplibregl-canvas').boundingBox();
     expect(barBounds!.y + barBounds!.height).toBeLessThanOrEqual(mapBounds!.y + 1);

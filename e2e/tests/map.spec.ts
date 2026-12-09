@@ -9,6 +9,7 @@ import type { TestApp } from './app';
 import { expect } from '@playwright/test';
 
 import { AIRSPACE_BROWSER_FIXTURE } from '../../frontend/src/lib/map/airspace.fixture';
+import { waypointsFixture } from '../../frontend/src/lib/map/waypoint.fixture';
 import { test } from './app';
 
 type MapState = {
@@ -383,18 +384,55 @@ test('keeps nearby traffic membership while targets update', async ({ page, app 
   await expect(page.getByText('Traffic not found.')).toBeVisible();
 });
 
-test('does not move the map for an off-screen nearby URL', async ({ page, app }) => {
-  await page.addInitScript((data) => {
-    window.__updraftTestAirspaceData = data;
-  }, AIRSPACE_BROWSER_FIXTURE);
+test('centers the map on an off-screen nearby URL', async ({ page, app }) => {
+  let [point] = waypointsFixture.features;
+  let offScreenWaypoints: GeoJSON.FeatureCollection = {
+    type: 'FeatureCollection',
+    features: [{ ...point, geometry: { type: 'Point', coordinates: [0, 0] } }],
+  };
+  await page.addInitScript(
+    ({ airspace, waypoints }) => {
+      window.__updraftTestAirspaceData = airspace;
+      window.__updraftTestWaypointData = waypoints;
+    },
+    {
+      airspace: AIRSPACE_BROWSER_FIXTURE,
+      waypoints: offScreenWaypoints,
+    },
+  );
   await app.open('/nearby/0/0');
-  await expect.poll(() => readMapCenter(page)).toBeTruthy();
-  let initialCenter = await readMapCenter(page);
-
   await emitAirspace(app, { type: 'active', generation: 1 });
+  await app.emit({
+    topic: 'waypoints',
+    value: {
+      generation: 1,
+      sources: [{ type: 'active', sourceName: 'local.cup', waypointCount: 1, warnings: [] }],
+    },
+  });
+
+  let waypoints = page.getByRole('region', { name: 'Waypoints', exact: true });
+  await expect(waypoints.getByRole('link', { name: /Point 0/ })).toBeVisible();
   let airspaces = page.getByRole('region', { name: 'Airspaces' });
   await expect(airspaces.getByText('No airspace at this position.')).toBeVisible();
-  expect(await readMapCenter(page)).toEqual(initialCenter);
+  expect(await readMapCenter(page)).toEqual({ latitudeDegrees: 0, longitudeDegrees: 0 });
+  await expect(page.getByRole('button', { name: 'Return to position' })).not.toBeAttached();
+});
+
+test('resumes follow mode when the nearby page closes', async ({ page, app }) => {
+  await app.open('/');
+  await app.emitInstruments(POSITION_A);
+  await expectMapPosition(page, POSITION_A);
+
+  await clickMapPosition(page, { latitudeDegrees: 50.82, longitudeDegrees: 6.182 });
+  let [latitude, longitude] = new URL(page.url()).pathname.split('/').slice(2).map(Number);
+  let selectedCenter = { latitudeDegrees: latitude, longitudeDegrees: longitude };
+  await app.emitInstruments(POSITION_B);
+  await expectMapPosition(page, POSITION_B, selectedCenter);
+
+  await page.getByRole('link', { name: 'Back to map' }).click();
+  await expect(page).toHaveURL('/');
+  await expectMapPosition(page, POSITION_B);
+  await expect(page.getByRole('button', { name: 'Return to position' })).not.toBeAttached();
 });
 
 test('shows complete airspace details on direct visits and reloads', async ({ page, app }) => {

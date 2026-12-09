@@ -204,21 +204,15 @@ export class MapInspection {
   /**
    * Captures the traffic targets at the position once.
    *
-   * Later traffic updates refresh the captured targets but add no new targets.
+   * The capture waits for the next `idle` event, because the traffic map source
+   * gets a store update only after a delay. Until then, the source can report
+   * that it is loaded while it still holds the earlier targets. Later traffic
+   * updates refresh the captured targets but add no new targets.
    */
   #queryTraffic(map: MapLibreMap, position: LatLon): () => void {
     let { traffic } = this.#inputs;
     let query = () => {
-      if (this.#traffic.type === 'ready') return;
-
-      if (
-        !map.isStyleLoaded() ||
-        !map.getSource('traffic') ||
-        !map.isSourceLoaded('traffic') ||
-        !map.getLayer('traffic-hit')
-      ) {
-        return;
-      }
+      if (!map.getLayer('traffic-hit')) return;
 
       let point = map.project([position.longitudeDegrees, position.latitudeDegrees]);
       let ids = map.queryRenderedFeatures(point, { layers: ['traffic-hit'] }).map(({ id }) => {
@@ -226,10 +220,12 @@ export class MapInspection {
         return id;
       });
       this.#traffic = { type: 'ready', items: createRetainedTraffic(ids, traffic.current) };
+      map.off('idle', query);
     };
 
-    map.on('styledata', query);
-    map.on('sourcedata', query);
+    map.on('idle', query);
+    // A map that is already idle fires `idle` again only after a new frame.
+    map.triggerRepaint();
     let unsubscribe = traffic.subscribe((_update, currentTargets) => {
       if (this.#traffic.type === 'loading') return;
       this.#traffic = {
@@ -237,11 +233,9 @@ export class MapInspection {
         items: refreshRetainedTraffic(this.#traffic.items, currentTargets),
       };
     });
-    query();
 
     return () => {
-      map.off('styledata', query);
-      map.off('sourcedata', query);
+      map.off('idle', query);
       unsubscribe();
     };
   }

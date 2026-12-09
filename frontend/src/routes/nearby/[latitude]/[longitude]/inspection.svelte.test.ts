@@ -45,6 +45,13 @@ class FakeMap {
     flushSync();
   }
 
+  /** The number of `triggerRepaint()` calls. */
+  repaints = 0;
+
+  triggerRepaint() {
+    this.repaints += 1;
+  }
+
   isStyleLoaded() {
     return this.styleLoaded;
   }
@@ -416,6 +423,10 @@ describe('traffic', () => {
 
     inputs.map = map;
     flushSync();
+    expect(inspection.traffic).toEqual({ type: 'loading' });
+    expect(map.repaints).toBe(1);
+
+    map.fire('idle');
     expect(trafficSummary(inspection)).toEqual([
       { id: 'flarm:000001', altitude: 200, available: true },
     ]);
@@ -428,6 +439,7 @@ describe('traffic', () => {
       trafficHit(id),
     );
     sendSnapshot(traffic, [trafficTarget('flarm:000001'), trafficTarget('flarm:000002')]);
+    map.fire('idle');
 
     expect(trafficSummary(inspection)).toEqual([
       { id: 'flarm:000002', altitude: 200, available: true },
@@ -437,16 +449,30 @@ describe('traffic', () => {
     ]);
   });
 
-  it('queries after the last source finishes loading', () => {
+  it('captures the targets after the map shows the first traffic update', () => {
     let { map, traffic, inspection } = setup();
     map.addSource('traffic', 'traffic-hit');
-    map.hits = [trafficHit('flarm:000001'), trafficHit('flarm:000002', OTHER_POSITION)];
-    map.styleLoaded = false;
     sendSnapshot(traffic, [trafficTarget('flarm:000001')]);
+    map.fire('sourcedata', { sourceId: 'traffic' });
+    expect(inspection.traffic).toEqual({ type: 'loading' });
+    expect(map.repaints).toBe(1);
+
+    map.hits = [trafficHit('flarm:000001'), trafficHit('flarm:000002', OTHER_POSITION)];
+    map.fire('idle');
+    expect(trafficSummary(inspection)).toEqual([
+      { id: 'flarm:000001', altitude: 200, available: true },
+    ]);
+  });
+
+  it('waits for the traffic hit layer', () => {
+    let { map, traffic, inspection } = setup();
+    map.hits = [trafficHit('flarm:000001')];
+    sendSnapshot(traffic, [trafficTarget('flarm:000001')]);
+    map.fire('idle');
     expect(inspection.traffic).toEqual({ type: 'loading' });
 
-    map.styleLoaded = true;
-    map.fire('sourcedata', { sourceId: 'terrain' });
+    map.addSource('traffic', 'traffic-hit');
+    map.fire('idle');
     expect(trafficSummary(inspection)).toEqual([
       { id: 'flarm:000001', altitude: 200, available: true },
     ]);
@@ -457,13 +483,14 @@ describe('traffic', () => {
     map.addSource('traffic', 'traffic-hit');
     map.hits = [trafficHit('flarm:000001'), trafficHit('flarm:000002')];
     sendSnapshot(traffic, [trafficTarget('flarm:000001'), trafficTarget('flarm:000002')]);
+    map.fire('idle');
 
     map.hits.push(trafficHit('flarm:000003'));
     sendSnapshot(traffic, [
       trafficTarget('flarm:000001', { altitudeMslMeters: 300 }),
       trafficTarget('flarm:000003'),
     ]);
-    map.fire('sourcedata', { sourceId: 'traffic' });
+    map.fire('idle');
     expect(trafficSummary(inspection)).toEqual([
       { id: 'flarm:000001', altitude: 300, available: true },
       { id: 'flarm:000002', altitude: 200, available: false },
@@ -491,9 +518,11 @@ describe('traffic', () => {
     map.addSource('traffic', 'traffic-hit');
     map.hits = [trafficHit('flarm:000001'), trafficHit('flarm:000002', OTHER_POSITION)];
     sendSnapshot(traffic, [trafficTarget('flarm:000001'), trafficTarget('flarm:000002')]);
+    map.fire('idle');
 
     inputs.position = OTHER_POSITION;
     flushSync();
+    map.fire('idle');
     expect(trafficSummary(inspection)).toEqual([
       { id: 'flarm:000002', altitude: 200, available: true },
     ]);

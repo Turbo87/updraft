@@ -1,12 +1,15 @@
 import type { LngLatLike, MapGeoJSONFeature, Map as MapLibreMap } from 'maplibre-gl';
 import type { LatLon } from '#lib/protocol/generated/LatLon.js';
+import type { PublishedTrafficTarget } from '#lib/protocol/generated/PublishedTrafficTarget.js';
 
 import { flushSync } from 'svelte';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { MapState } from '#lib/map-state.svelte.js';
 import { AirspaceStore } from '#lib/stores/airspace.svelte.js';
+import { TrafficStore } from '#lib/stores/traffic.svelte.js';
 import { WaypointsStore } from '#lib/stores/waypoints.svelte.js';
+import { trafficTarget } from '#lib/traffic.fixture.js';
 import { MapInspection } from './inspection.svelte';
 
 const POSITION: LatLon = { latitudeDegrees: 50.823, longitudeDegrees: 6.186 };
@@ -88,6 +91,7 @@ function setup() {
   let airspace = new AirspaceStore();
   let waypoints = new WaypointsStore();
   let mapState = new MapState();
+  let traffic = new TrafficStore();
   let inputs = $state<{ map: FakeMap | undefined; position: LatLon | null }>({
     map,
     position: POSITION,
@@ -100,10 +104,11 @@ function setup() {
       airspace,
       waypoints,
       waypointSourceStatus: () => mapState.waypointSourceStatus,
+      traffic,
     });
   });
   flushSync();
-  return { map, airspace, waypoints, mapState, inputs, inspection };
+  return { map, airspace, waypoints, mapState, traffic, inputs, inspection };
 }
 
 function airspaceHit(id: string, position = POSITION): Hit {
@@ -350,5 +355,119 @@ describe('waypoints', () => {
     map.hits = [waypointHit('b:0')];
     map.fire('idle');
     expect(inspection.waypoints).toEqual({ type: 'ready', items: [waypointItem('b:0')] });
+  });
+});
+
+function trafficHit(id: string, position = POSITION): Hit {
+  return { layer: 'traffic-hit', position, feature: { id } };
+}
+
+function sendSnapshot(traffic: TrafficStore, targets: PublishedTrafficTarget[]) {
+  traffic.apply({ topic: 'traffic', value: { type: 'snapshot', value: targets } });
+  flushSync();
+}
+
+function trafficSummary(inspection: MapInspection) {
+  let result = inspection.traffic;
+  if (result.type === 'loading') return result;
+  return result.items.map(({ id, target, available }) => ({
+    id,
+    altitude: target?.altitudeMslMeters ?? null,
+    available,
+  }));
+}
+
+describe('traffic', () => {
+  it('waits for the traffic store and the map', () => {
+    let { map, traffic, inputs, inspection } = setup();
+    map.addSource('traffic', 'traffic-hit');
+    map.hits = [trafficHit('flarm:000001')];
+    inputs.map = undefined;
+    sendSnapshot(traffic, [trafficTarget('flarm:000001')]);
+    expect(inspection.traffic).toEqual({ type: 'loading' });
+
+    inputs.map = map;
+    flushSync();
+    expect(trafficSummary(inspection)).toEqual([
+      { id: 'flarm:000001', altitude: 200, available: true },
+    ]);
+  });
+
+  it('keeps the hit sequence, duplicates, and missing IDs', () => {
+    let { map, traffic, inspection } = setup();
+    map.addSource('traffic', 'traffic-hit');
+    map.hits = ['flarm:000002', 'flarm:000001', 'flarm:000002', 'flarm:000003'].map((id) =>
+      trafficHit(id),
+    );
+    sendSnapshot(traffic, [trafficTarget('flarm:000001'), trafficTarget('flarm:000002')]);
+
+    expect(trafficSummary(inspection)).toEqual([
+      { id: 'flarm:000002', altitude: 200, available: true },
+      { id: 'flarm:000001', altitude: 200, available: true },
+      { id: 'flarm:000002', altitude: 200, available: true },
+      { id: 'flarm:000003', altitude: null, available: false },
+    ]);
+  });
+
+  it('queries after the last source finishes loading', () => {
+    let { map, traffic, inspection } = setup();
+    map.addSource('traffic', 'traffic-hit');
+    map.hits = [trafficHit('flarm:000001'), trafficHit('flarm:000002', OTHER_POSITION)];
+    map.styleLoaded = false;
+    sendSnapshot(traffic, [trafficTarget('flarm:000001')]);
+    expect(inspection.traffic).toEqual({ type: 'loading' });
+
+    map.styleLoaded = true;
+    map.fire('sourcedata', { sourceId: 'terrain' });
+    expect(trafficSummary(inspection)).toEqual([
+      { id: 'flarm:000001', altitude: 200, available: true },
+    ]);
+  });
+
+  it('updates, retains, and recovers the captured targets without adding targets', () => {
+    let { map, traffic, inspection } = setup();
+    map.addSource('traffic', 'traffic-hit');
+    map.hits = [trafficHit('flarm:000001'), trafficHit('flarm:000002')];
+    sendSnapshot(traffic, [trafficTarget('flarm:000001'), trafficTarget('flarm:000002')]);
+
+    map.hits.push(trafficHit('flarm:000003'));
+    sendSnapshot(traffic, [
+      trafficTarget('flarm:000001', { altitudeMslMeters: 300 }),
+      trafficTarget('flarm:000003'),
+    ]);
+    map.fire('sourcedata', { sourceId: 'traffic' });
+    expect(trafficSummary(inspection)).toEqual([
+      { id: 'flarm:000001', altitude: 300, available: true },
+      { id: 'flarm:000002', altitude: 200, available: false },
+    ]);
+
+    traffic.apply({
+      topic: 'traffic',
+      value: {
+        type: 'delta',
+        value: {
+          upserts: [trafficTarget('flarm:000002', { altitudeMslMeters: 400 })],
+          removed: [],
+        },
+      },
+    });
+    flushSync();
+    expect(trafficSummary(inspection)).toEqual([
+      { id: 'flarm:000001', altitude: 300, available: true },
+      { id: 'flarm:000002', altitude: 400, available: true },
+    ]);
+  });
+
+  it('captures the targets again for a new position', () => {
+    let { map, traffic, inputs, inspection } = setup();
+    map.addSource('traffic', 'traffic-hit');
+    map.hits = [trafficHit('flarm:000001'), trafficHit('flarm:000002', OTHER_POSITION)];
+    sendSnapshot(traffic, [trafficTarget('flarm:000001'), trafficTarget('flarm:000002')]);
+
+    inputs.position = OTHER_POSITION;
+    flushSync();
+    expect(trafficSummary(inspection)).toEqual([
+      { id: 'flarm:000002', altitude: 200, available: true },
+    ]);
   });
 });

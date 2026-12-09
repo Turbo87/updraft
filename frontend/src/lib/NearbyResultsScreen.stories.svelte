@@ -4,30 +4,10 @@
   import NearbyAirspaces from '../routes/nearby/[latitude]/[longitude]/NearbyAirspaces.svelte';
   import NearbyTraffic from '../routes/nearby/[latitude]/[longitude]/NearbyTraffic.svelte';
   import NearbyWaypoints from '../routes/nearby/[latitude]/[longitude]/NearbyWaypoints.svelte';
-  import { previewMap } from './nearby-map.fixture';
   import NearbyResultsScreen from './NearbyResultsScreen.svelte';
-  import { TrafficStore } from './stores/traffic.svelte';
+  import { trafficTarget } from './traffic.fixture';
 
   const position = { latitudeDegrees: 50.82341, longitudeDegrees: 6.18604 };
-  const trafficStore = new TrafficStore();
-  trafficStore.apply({
-    topic: 'traffic',
-    value: {
-      type: 'snapshot',
-      value: [
-        {
-          id: 'flarm:ABC123',
-          position,
-          altitudeMslMeters: 1200,
-          trafficType: 'glider',
-          trackDegrees: 241,
-          alarmLevel: 'none',
-          stale: false,
-        },
-      ],
-    },
-  });
-
   const availableOwnshipRelation = {
     distance: { value: '4.2', unit: 'km' },
     bearing: { value: '063', unit: '°' },
@@ -94,11 +74,22 @@
 {#snippet populatedTraffic()}
   <NearbyTraffic
     locale="en"
-    {position}
-    traffic={trafficStore}
     ownship={null}
+    result={{
+      type: 'ready',
+      items: [
+        {
+          id: 'flarm:ABC123',
+          target: trafficTarget('flarm:ABC123', {
+            position,
+            altitudeMslMeters: 1200,
+            trackDegrees: 241,
+          }),
+          available: true,
+        },
+      ],
+    }}
     units={{ altitude: 'm', distance: 'km', speed: 'km/h', verticalSpeed: 'm/s' }}
-    map={previewMap([{ id: 'flarm:ABC123' }])}
   />
 {/snippet}
 
@@ -113,11 +104,9 @@
 {#snippet emptyTraffic()}
   <NearbyTraffic
     locale="en"
-    {position}
-    traffic={trafficStore}
     ownship={null}
+    result={{ type: 'ready', items: [] }}
     units={{ altitude: 'm', distance: 'km', speed: 'km/h', verticalSpeed: 'm/s' }}
-    map={previewMap([])}
   />
 {/snippet}
 

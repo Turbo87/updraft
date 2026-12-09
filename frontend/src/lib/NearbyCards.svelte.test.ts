@@ -9,8 +9,7 @@ import '../app.css';
 import NearbyAirspaces from '../routes/nearby/[latitude]/[longitude]/NearbyAirspaces.svelte';
 import NearbyTraffic from '../routes/nearby/[latitude]/[longitude]/NearbyTraffic.svelte';
 import NearbyWaypoints from '../routes/nearby/[latitude]/[longitude]/NearbyWaypoints.svelte';
-import { previewMap } from './nearby-map.fixture';
-import { TrafficStore } from './stores/traffic.svelte';
+import { trafficTarget } from './traffic.fixture';
 
 const position = { latitudeDegrees: 50.82, longitudeDegrees: 6.18 };
 
@@ -29,18 +28,14 @@ describe('Nearby result cards', () => {
         await page.viewport(width, 600);
         root.style.setProperty('--safe-area-left', '24px');
         root.style.setProperty('--safe-area-right', '12px');
-        let map = previewMap([]);
-        map.isStyleLoaded = () => !loading;
         await render(NearbyAirspaces, {
           locale: 'en',
           result: loading ? { type: 'loading' } : { type: 'ready', items: [] },
         });
         await render(NearbyTraffic, {
           locale: 'en',
-          position,
-          map,
           ownship: null,
-          traffic: new TrafficStore(),
+          result: loading ? { type: 'loading' } : { type: 'ready', items: [] },
           units: { altitude: 'm', distance: 'km', speed: 'km/h', verticalSpeed: 'm/s' },
         });
         await render(NearbyWaypoints, {
@@ -98,31 +93,20 @@ describe('Nearby result cards', () => {
           ],
         },
       });
-      let traffic = new TrafficStore();
-      traffic.apply({
-        topic: 'traffic',
-        value: {
-          type: 'snapshot',
-          value: [
+      await render(NearbyTraffic, {
+        locale: 'en',
+        ownship: null,
+        result: {
+          type: 'ready',
+          items: [
             {
               id: 'flarm:ABC123',
-              position,
-              altitudeMslMeters: 1200,
-              trafficType: 'glider',
-              trackDegrees: 0,
-              alarmLevel: 'none',
-              stale: false,
+              target: trafficTarget('flarm:ABC123', { position, altitudeMslMeters: 1200 }),
+              available: true,
             },
           ],
         },
-      });
-      await render(NearbyTraffic, {
-        locale: 'en',
-        position,
-        traffic,
-        ownship: null,
         units: { altitude: 'm', distance: 'km', speed: 'km/h', verticalSpeed: 'm/s' },
-        map: previewMap([{ id: 'flarm:ABC123' }]),
       });
       let lists = page.getByRole('list').all();
       expect(lists).toHaveLength(3);

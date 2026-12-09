@@ -2,7 +2,9 @@ import type { MapEventType, Map as MapLibreMap } from 'maplibre-gl';
 import type { AirspaceProperties } from '#lib/airspace.js';
 import type { MapState } from '#lib/map-state.svelte.js';
 import type { LatLon } from '#lib/protocol/generated/LatLon.js';
+import type { PublishedTrafficTarget } from '#lib/protocol/generated/PublishedTrafficTarget.js';
 import type { AirspaceStore } from '#lib/stores/airspace.svelte.js';
+import type { TrafficStore } from '#lib/stores/traffic.svelte.js';
 import type { WaypointsStore } from '#lib/stores/waypoints.svelte.js';
 import type { WaypointFeature } from '#lib/waypoints.js';
 
@@ -14,6 +16,18 @@ import { untrack } from 'svelte';
  * MapLibre returns nested properties, such as the limits, as JSON strings.
  */
 export type InspectedAirspace = Pick<AirspaceProperties, 'id' | 'name' | 'type' | 'icaoClass'>;
+
+/**
+ * A traffic target that the inspection found at the selected position.
+ *
+ * `target` keeps the last known state after the target leaves the traffic
+ * store. `available` tells whether the store still has the target.
+ */
+export type RetainedTraffic = {
+  id: string;
+  target: PublishedTrafficTarget | null;
+  available: boolean;
+};
 
 /** The map features at the selected position, or `loading` until the query has run. */
 export type InspectionResult<T> = { type: 'loading' } | { type: 'ready'; items: T[] };
@@ -29,6 +43,7 @@ type Inputs = {
   airspace: AirspaceStore;
   waypoints: WaypointsStore;
   waypointSourceStatus: () => MapState['waypointSourceStatus'];
+  traffic: TrafficStore;
 };
 
 const LOADING = { type: 'loading' } as const;
@@ -42,6 +57,7 @@ const LOADING = { type: 'loading' } as const;
 export class MapInspection {
   #airspaces = $state.raw<InspectionResult<InspectedAirspace>>(LOADING);
   #waypoints = $state.raw<WaypointInspectionResult>(LOADING);
+  #traffic = $state.raw<InspectionResult<RetainedTraffic>>(LOADING);
   #inputs: Inputs;
   #airspaceGeneration = $derived.by(() => this.#inputs.airspace.current.generation);
   #waypointGeneration = $derived.by(() => this.#inputs.waypoints.current.generation);
@@ -77,6 +93,18 @@ export class MapInspection {
         if (status === 'ready') return untrack(() => this.#queryWaypoints(map, position));
       }
     });
+
+    $effect(() => {
+      let map = inputs.map();
+      let position = inputs.position();
+      this.#traffic = LOADING;
+      if (!map || !position || !inputs.traffic.initialized) return;
+      return untrack(() => this.#queryTraffic(map, position));
+    });
+  }
+
+  get traffic(): InspectionResult<RetainedTraffic> {
+    return this.#traffic;
   }
 
   get waypoints(): WaypointInspectionResult {
@@ -166,4 +194,71 @@ export class MapInspection {
     query();
     return () => map.off('idle', query);
   }
+
+  /**
+   * Captures the traffic targets at the position once.
+   *
+   * Later traffic updates refresh the captured targets but add no new targets.
+   */
+  #queryTraffic(map: MapLibreMap, position: LatLon): () => void {
+    let { traffic } = this.#inputs;
+    let query = () => {
+      if (this.#traffic.type === 'ready') return;
+
+      if (
+        !map.isStyleLoaded() ||
+        !map.getSource('traffic') ||
+        !map.isSourceLoaded('traffic') ||
+        !map.getLayer('traffic-hit')
+      ) {
+        return;
+      }
+
+      let point = map.project([position.longitudeDegrees, position.latitudeDegrees]);
+      let ids = map.queryRenderedFeatures(point, { layers: ['traffic-hit'] }).map(({ id }) => {
+        if (typeof id !== 'string') throw new TypeError('Traffic hit feature has no string ID');
+        return id;
+      });
+      this.#traffic = { type: 'ready', items: createRetainedTraffic(ids, traffic.current) };
+    };
+
+    map.on('styledata', query);
+    map.on('sourcedata', query);
+    let unsubscribe = traffic.subscribe((_update, currentTargets) => {
+      if (this.#traffic.type === 'loading') return;
+      this.#traffic = {
+        type: 'ready',
+        items: refreshRetainedTraffic(this.#traffic.items, currentTargets),
+      };
+    });
+    query();
+
+    return () => {
+      map.off('styledata', query);
+      map.off('sourcedata', query);
+      unsubscribe();
+    };
+  }
+}
+
+function createRetainedTraffic(
+  ids: string[],
+  currentTargets: ReadonlyMap<string, PublishedTrafficTarget>,
+): RetainedTraffic[] {
+  return ids.map((id) => {
+    let target = currentTargets.get(id) ?? null;
+    return { id, target, available: target !== null };
+  });
+}
+
+function refreshRetainedTraffic(
+  retainedTraffic: RetainedTraffic[],
+  currentTargets: ReadonlyMap<string, PublishedTrafficTarget>,
+): RetainedTraffic[] {
+  return retainedTraffic.map((retained) => {
+    let target = currentTargets.get(retained.id);
+    return target
+      ? { id: retained.id, target, available: true }
+      : { ...retained, available: false };
+  });
 }

@@ -11,7 +11,6 @@
   import { m } from '#lib/paraglide/messages.js';
   import { getLocale } from '#lib/paraglide/runtime.js';
   import PinTargetButton from '#lib/PinTargetButton.svelte';
-  import ResponsiveCard from '#lib/ResponsiveCard.svelte';
   import ScreenScaffold from '#lib/ScreenScaffold.svelte';
   import { convertDistance } from '#lib/units.js';
   import { MapInspection } from './inspection.svelte';
@@ -37,6 +36,7 @@
     airspace,
     waypoints,
     waypointSourceStatus: () => mapState.waypointSourceStatus,
+    traffic,
   });
 
   // Each selected position suspends follow mode and moves the camera to it.
@@ -103,22 +103,12 @@
   {/snippet}
 
   {#snippet trafficResults()}
-    {#if traffic.initialized && queryMap}
-      {#key `${selectedPosition.latitudeDegrees}/${selectedPosition.longitudeDegrees}`}
-        <NearbyTraffic
-          {locale}
-          map={queryMap}
-          ownship={instruments.current.gps}
-          position={selectedPosition}
-          {traffic}
-          units={settings.current.units}
-        />
-      {/key}
-    {:else}
-      <ResponsiveCard>
-        <p class="empty-results">{m.loading_nearby_traffic()}</p>
-      </ResponsiveCard>
-    {/if}
+    <NearbyTraffic
+      {locale}
+      ownship={instruments.current.gps}
+      result={inspection.traffic}
+      units={settings.current.units}
+    />
   {/snippet}
 
   {#snippet waypointResults()}
@@ -147,14 +137,3 @@
     <p role="alert">{m.invalid_inspection()}</p>
   </ScreenScaffold>
 {/if}
-
-<style>
-  .empty-results {
-    margin: 0;
-    padding-block: var(--space-5);
-    padding-inline: calc(var(--space-5) + var(--card-safe-area-start))
-      calc(var(--space-5) + var(--card-safe-area-end));
-    color: var(--color-text-muted);
-    font: var(--text-body);
-  }
-</style>

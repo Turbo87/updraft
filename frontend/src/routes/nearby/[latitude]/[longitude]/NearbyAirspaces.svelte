@@ -44,9 +44,10 @@
     };
   }
 
+  // The style is not loaded while any source loads, so the query can only run
+  // after the last source finishes, which need not be the airspace source.
   function handleSourceData(event: MapEventType['sourcedata']) {
-    if (event.sourceId !== 'airspace') return;
-    queryState = { type: 'loading' };
+    if (event.sourceId === 'airspace') queryState = { type: 'loading' };
     queryAirspaces();
   }
 

@@ -14,6 +14,7 @@
   import ResponsiveCard from '#lib/ResponsiveCard.svelte';
   import ScreenScaffold from '#lib/ScreenScaffold.svelte';
   import { convertDistance } from '#lib/units.js';
+  import { MapInspection } from './inspection.svelte';
   import NearbyAirspaces from './NearbyAirspaces.svelte';
   import NearbyTraffic from './NearbyTraffic.svelte';
   import NearbyWaypoints from './NearbyWaypoints.svelte';
@@ -30,6 +31,11 @@
   let shownPositionKey = $state<string | null>(null);
   /** The map for the hit queries. MapLibre queries only find features on the visible canvas. */
   const queryMap = $derived(shownPositionKey === positionKey ? mapState.map : undefined);
+  const inspection = new MapInspection({
+    map: () => queryMap,
+    position: () => selectedPosition,
+    airspace,
+  });
 
   // Each selected position suspends follow mode and moves the camera to it.
   $effect.pre(() => {
@@ -91,17 +97,7 @@
 
 {#if selectedPosition}
   {#snippet airspaces()}
-    {#if airspace.initialized && queryMap}
-      {#key `${selectedPosition.latitudeDegrees}/${selectedPosition.longitudeDegrees}`}
-        {#key airspace.current.generation}
-          <NearbyAirspaces {airspace} {locale} map={queryMap} position={selectedPosition} />
-        {/key}
-      {/key}
-    {:else}
-      <ResponsiveCard>
-        <p class="empty-results">{m.loading_nearby_airspaces()}</p>
-      </ResponsiveCard>
-    {/if}
+    <NearbyAirspaces {locale} result={inspection.airspaces} />
   {/snippet}
 
   {#snippet trafficResults()}

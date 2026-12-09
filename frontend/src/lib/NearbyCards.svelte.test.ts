@@ -1,5 +1,3 @@
-import type { AirspaceStore } from './stores/airspace.svelte';
-
 import { describe, expect, it } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 import { page } from 'vitest/browser';
@@ -34,10 +32,8 @@ describe('Nearby result cards', () => {
         let map = previewMap([]);
         map.isStyleLoaded = () => !loading;
         await render(NearbyAirspaces, {
-          airspace: { current: { generation: 1, sources: [{ type: 'active' }] } } as AirspaceStore,
           locale: 'en',
-          position,
-          map,
+          result: loading ? { type: 'loading' } : { type: 'ready', items: [] },
         });
         await render(NearbyTraffic, {
           locale: 'en',
@@ -79,12 +75,9 @@ describe('Nearby result cards', () => {
   it.each([413, 915])('uses responsive surfaces around all three lists at %s px', async (width) => {
     await withViewport(async () => {
       await page.viewport(width, 600);
-      let airspace = { current: { generation: 1, sources: [{ type: 'active' }] } } as AirspaceStore;
       await render(NearbyAirspaces, {
-        airspace,
         locale: 'en',
-        position,
-        map: previewMap([{ id: '1:0', properties: { name: 'Test CTR', type: 4, icaoClass: 3 } }]),
+        result: { type: 'ready', items: [{ id: '1:0', name: 'Test CTR', type: 4, icaoClass: 3 }] },
       });
       await render(NearbyWaypoints, {
         altitudeUnit: 'm',

@@ -1,6 +1,4 @@
 <script module lang="ts">
-  import type { AirspaceStore } from './stores/airspace.svelte';
-
   import { defineMeta } from '@storybook/sveltekit';
 
   import NearbyAirspaces from '../routes/nearby/[latitude]/[longitude]/NearbyAirspaces.svelte';
@@ -11,7 +9,6 @@
   import { TrafficStore } from './stores/traffic.svelte';
 
   const position = { latitudeDegrees: 50.82341, longitudeDegrees: 6.18604 };
-  const airspace = { current: { generation: 1, sources: [{ type: 'active' }] } } as AirspaceStore;
   const trafficStore = new TrafficStore();
   trafficStore.apply({
     topic: 'traffic',
@@ -59,13 +56,14 @@
 
 {#snippet populatedAirspaces()}
   <NearbyAirspaces
-    {airspace}
     locale="en"
-    {position}
-    map={previewMap([
-      { id: '1:0', properties: { name: 'Köln Bonn CTR', type: 4, icaoClass: 3 } },
-      { id: '1:1', properties: { name: 'EDKB Segelfluggebiet', type: 21, icaoClass: 8 } },
-    ])}
+    result={{
+      type: 'ready',
+      items: [
+        { id: '1:0', name: 'Köln Bonn CTR', type: 4, icaoClass: 3 },
+        { id: '1:1', name: 'EDKB Segelfluggebiet', type: 21, icaoClass: 8 },
+      ],
+    }}
   />
 {/snippet}
 
@@ -100,7 +98,7 @@
 {/snippet}
 
 {#snippet emptyAirspaces()}
-  <NearbyAirspaces {airspace} locale="en" {position} map={previewMap([])} />
+  <NearbyAirspaces locale="en" result={{ type: 'ready', items: [] }} />
 {/snippet}
 
 {#snippet emptyWaypoints()}

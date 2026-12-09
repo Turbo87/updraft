@@ -304,6 +304,7 @@
 
   function enterManualMode() {
     mapState.followMode = false;
+    if (mapState.followSuspension) mapState.followSuspension.resume = false;
   }
 
   function handleDragStart(event: MapEventType['dragstart']) {
@@ -405,7 +406,7 @@
     {#if task}<TaskRoute {task} />{/if}
     {#if navigation?.position}<Navigation position={navigation.position} ownship={position} />{/if}
   </MapLibre>
-  {#if !mapState.followMode}
+  {#if !mapState.followMode && !mapState.followSuspension}
     <ReturnToPositionButton onClick={resumeFollowing} />
   {/if}
   <MapDebugOverlay {map} {instruments} {units} bind:showHitAreas />

@@ -737,6 +737,59 @@ it('eases to the ownship over 300 milliseconds when it returns to position', asy
   expectCenter(map, target);
 });
 
+it('suspends follow mode and resumes it with the return ease', async () => {
+  let { map, mapState } = await renderLoadedMap(positionInstruments);
+  let position = positionInstruments.gps.position;
+  let target: [number, number] = [position.longitudeDegrees, position.latitudeDegrees];
+  await vi.waitFor(() => expectCenter(map, target));
+  let returnButton = page.getByRole('button', { name: 'Return to position' });
+
+  mapState.suspendFollow();
+  mapState.suspendFollow();
+  expect(mapState.followMode).toBe(false);
+  map.jumpTo({ center: [7, 51] });
+  await useFakeFrames();
+  await vi.advanceTimersByTimeAsync(96);
+  expectCenter(map, [7, 51]);
+  await expect.element(returnButton).not.toBeInTheDocument();
+
+  mapState.resumeFollow();
+  expect(mapState.followMode).toBe(true);
+  await vi.advanceTimersByTimeAsync(144);
+  let eased = 1 - (1 - 144 / 300) ** 3;
+  expectCenter(map, [7 + (target[0] - 7) * eased, 51 + (target[1] - 51) * eased]);
+
+  await vi.advanceTimersByTimeAsync(200);
+  expectCenter(map, target);
+});
+
+it('does not resume follow mode after a drag during the suspension', async () => {
+  let { map, mapState } = await renderLoadedMap(positionInstruments);
+  let returnButton = page.getByRole('button', { name: 'Return to position' });
+
+  mapState.suspendFollow();
+  map.fire('dragstart', { originalEvent: new MouseEvent('mousedown') });
+  mapState.suspendFollow();
+  await expect.element(returnButton).not.toBeInTheDocument();
+
+  mapState.resumeFollow();
+  expect(mapState.followMode).toBe(false);
+  await expect.element(returnButton).toBeVisible();
+});
+
+it('keeps manual mode through a suspension', async () => {
+  let { map, mapState } = await renderLoadedMap(positionInstruments);
+  map.fire('dragstart', { originalEvent: new MouseEvent('mousedown') });
+
+  mapState.resumeFollow();
+  expect(mapState.followMode).toBe(false);
+
+  mapState.suspendFollow();
+  mapState.resumeFollow();
+  expect(mapState.followMode).toBe(false);
+  await expect.element(page.getByRole('button', { name: 'Return to position' })).toBeVisible();
+});
+
 it('keeps following during zoom and rotation and stops for a drag', async () => {
   let { map, mapState } = await renderLoadedMap(positionInstruments);
   let touch = (identifier: number) => new Touch({ identifier, target: map.getCanvas() });

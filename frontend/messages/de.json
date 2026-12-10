@@ -16,13 +16,9 @@
   "airspace_label": "Lufträume",
   "return_to_position": "Zur Position zurückkehren",
   "nearby_heading": "In der Nähe",
-  "nearby_position_unavailable": "Keine GPS-Position verfügbar. Werte relativ zur Eigenposition sind unbekannt.",
-  "arrival_height_label": "Ankunft",
-  "required_glide_ratio_label": "Erf. GZ",
+  "nearby_position_unavailable": "Keine GPS-Position verfügbar.",
   "terrain_elevation_label": "Geländehöhe",
   "airspaces_heading": "Lufträume",
-  "loading_nearby_airspaces": "Lufträume werden geladen…",
-  "no_nearby_airspaces": "Kein Luftraum an dieser Position.",
   "unnamed_airspace": "Unbenannter Luftraum",
   "airspace_details_loading": "Luftraum wird geladen…",
   "airspace_details_failed": "Der Luftraum konnte nicht geladen werden.",
@@ -138,8 +134,6 @@
   "sunset_value": "Sonnenuntergang",
   "unspecified_time_value": "Keine Zeit angegeben",
   "traffic_heading": "Verkehr",
-  "loading_nearby_traffic": "Verkehr wird geladen…",
-  "no_nearby_traffic": "Kein Verkehr an dieser Position.",
   "traffic_type_value": [
     {
       "match": {
@@ -347,7 +341,6 @@
   "waypoint_loading": "Wegpunkte werden geladen…",
   "waypoint_not_found": "Dieser Wegpunkt ist nicht mehr verfügbar.",
   "waypoint_load_failed": "Wegpunkte konnten nicht geladen werden.",
-  "waypoint_none_nearby": "Keine Wegpunkte in der Nähe.",
   "data_heading": "Daten",
   "data_imported": "Importiert",
   "data_disabled": "Deaktiviert",

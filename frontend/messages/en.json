@@ -16,13 +16,9 @@
   "airspace_label": "Airspace",
   "return_to_position": "Return to position",
   "nearby_heading": "Nearby",
-  "nearby_position_unavailable": "No GPS position is available. Values relative to ownship are unknown.",
-  "arrival_height_label": "Arrival",
-  "required_glide_ratio_label": "Req. L/D",
+  "nearby_position_unavailable": "No GPS position is available.",
   "terrain_elevation_label": "Elevation",
   "airspaces_heading": "Airspaces",
-  "loading_nearby_airspaces": "Loading airspaces…",
-  "no_nearby_airspaces": "No airspace at this position.",
   "unnamed_airspace": "Unnamed airspace",
   "airspace_details_loading": "Loading airspace…",
   "airspace_details_failed": "The airspace could not be loaded.",
@@ -138,8 +134,6 @@
   "sunset_value": "Sunset",
   "unspecified_time_value": "No specified time",
   "traffic_heading": "Traffic",
-  "loading_nearby_traffic": "Loading traffic…",
-  "no_nearby_traffic": "No traffic at this position.",
   "traffic_type_value": [
     {
       "match": {
@@ -347,7 +341,6 @@
   "waypoint_loading": "Loading waypoints…",
   "waypoint_not_found": "This waypoint is no longer available.",
   "waypoint_load_failed": "Could not load waypoints.",
-  "waypoint_none_nearby": "No nearby waypoints.",
   "data_heading": "Data",
   "data_imported": "Imported",
   "data_disabled": "Disabled",

@@ -50,19 +50,25 @@
   {#if showWaypoints}
     <section aria-labelledby={`${sectionId}-waypoints`}>
       <h2 id={`${sectionId}-waypoints`}>{m.waypoints_heading()}</h2>
-      <NearbyWaypoints altitudeUnit={units.altitude} result={waypoints} />
+      {#if waypoints.type === 'ready'}
+        <NearbyWaypoints altitudeUnit={units.altitude} items={waypoints.items} />
+      {:else}
+        <p class="error" role="alert">{m.waypoint_load_failed()}</p>
+      {/if}
     </section>
   {/if}
   {#if showAirspaces}
     <section aria-labelledby={`${sectionId}-airspaces`}>
       <h2 id={`${sectionId}-airspaces`}>{m.airspaces_heading()}</h2>
-      <NearbyAirspaces {locale} result={airspaces} />
+      {#if airspaces.type === 'ready'}<NearbyAirspaces {locale} items={airspaces.items} />{/if}
     </section>
   {/if}
   {#if showTraffic}
     <section aria-labelledby={`${sectionId}-traffic`}>
       <h2 id={`${sectionId}-traffic`}>{m.traffic_heading()}</h2>
-      <NearbyTraffic {locale} {ownship} result={traffic} {units} />
+      {#if traffic.type === 'ready'}
+        <NearbyTraffic {locale} {ownship} items={traffic.items} {units} />
+      {/if}
     </section>
   {/if}
 {/if}
@@ -86,6 +92,12 @@
     min-height: 100%;
     padding: var(--space-6) var(--space-4);
     text-align: center;
+  }
+
+  .error {
+    padding: 0 var(--space-4) var(--space-2);
+    color: var(--color-error-text);
+    font: var(--text-body);
   }
 
   .empty .status {

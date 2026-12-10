@@ -1,15 +1,14 @@
 <script lang="ts">
   import type { Locale } from '#lib/protocol/generated/Locale.js';
-  import type { InspectedAirspace, InspectionResult } from './inspection.svelte';
+  import type { InspectedAirspace } from './inspection.svelte';
 
   import { resolve } from '$app/paths';
 
   import { m } from '#lib/paraglide/messages.js';
-  import ResponsiveCard from '#lib/ResponsiveCard.svelte';
 
-  type Props = { locale: Locale; result: InspectionResult<InspectedAirspace> };
+  type Props = { locale: Locale; items: InspectedAirspace[] };
 
-  let { locale, result }: Props = $props();
+  let { locale, items }: Props = $props();
 
   function airspaceName(airspace: InspectedAirspace): string {
     let name = airspace.name;
@@ -24,31 +23,19 @@
   }
 </script>
 
-{#if result.type === 'loading'}
-  <ResponsiveCard>
-    <p class="empty-results">{m.loading_nearby_airspaces()}</p>
-  </ResponsiveCard>
-{:else if result.items.length === 0}
-  <ResponsiveCard>
-    <p class="empty-results">{m.no_nearby_airspaces()}</p>
-  </ResponsiveCard>
-{:else}
-  <ResponsiveCard>
-    <ul class="result-list">
-      {#each result.items as airspace (airspace)}
-        <li>
-          <a href={resolve('/airspaces/[id]', { id: airspace.id })}>
-            <span class="text">
-              <span class="name">{airspaceName(airspace)}</span>
-              <span class="detail">{airspaceDetail(airspace)}</span>
-            </span>
-            <span aria-hidden="true" class="i-mdi-chevron-right chevron"></span>
-          </a>
-        </li>
-      {/each}
-    </ul>
-  </ResponsiveCard>
-{/if}
+<ul class="result-list">
+  {#each items as airspace (airspace)}
+    <li>
+      <a href={resolve('/airspaces/[id]', { id: airspace.id })}>
+        <span class="text">
+          <span class="name">{airspaceName(airspace)}</span>
+          <span class="detail">{airspaceDetail(airspace)}</span>
+        </span>
+        <span aria-hidden="true" class="i-mdi-chevron-right chevron"></span>
+      </a>
+    </li>
+  {/each}
+</ul>
 
 <style>
   .result-list {
@@ -77,8 +64,7 @@
     min-width: 0;
     min-height: var(--target-flight);
     padding-block: var(--space-2);
-    padding-inline: calc(var(--space-5) + var(--card-safe-area-start))
-      calc(var(--space-4) + var(--card-safe-area-end));
+    padding-inline: var(--space-4);
     border: 0;
     border-radius: 0;
     color: var(--color-text);
@@ -124,15 +110,6 @@
     color: var(--color-text-muted);
     font-size: 1.75rem;
     line-height: 1;
-  }
-
-  .empty-results {
-    margin: 0;
-    padding-block: var(--space-5);
-    padding-inline: calc(var(--space-5) + var(--card-safe-area-start))
-      calc(var(--space-5) + var(--card-safe-area-end));
-    color: var(--color-text-muted);
-    font: var(--text-body);
   }
 
   @media (prefers-reduced-motion: reduce) {

@@ -2,13 +2,12 @@
   import type { GpsInstruments } from '#lib/protocol/generated/GpsInstruments.js';
   import type { Locale } from '#lib/protocol/generated/Locale.js';
   import type { UnitSettings } from '#lib/protocol/generated/UnitSettings.js';
-  import type { InspectionResult, RetainedTraffic } from './inspection.svelte';
+  import type { RetainedTraffic } from './inspection.svelte';
 
   import { resolve } from '$app/paths';
 
   import { calculateDistanceAndBearing } from '#lib/geographic-position.js';
   import { m } from '#lib/paraglide/messages.js';
-  import ResponsiveCard from '#lib/ResponsiveCard.svelte';
   import TrafficSymbol from '#lib/TrafficSymbol.svelte';
   import { convertAltitude, convertDistance } from '#lib/units.js';
   import { formatTrafficId, formatTrafficType } from './nearby-traffic';
@@ -16,11 +15,11 @@
   type Props = {
     locale: Locale;
     ownship: GpsInstruments | null;
-    result: InspectionResult<RetainedTraffic>;
+    items: RetainedTraffic[];
     units: UnitSettings;
   };
 
-  let { locale, ownship, result, units }: Props = $props();
+  let { locale, ownship, items, units }: Props = $props();
 
   function trafficLabel(retained: RetainedTraffic): string {
     let label = retained.target
@@ -58,38 +57,26 @@
   }
 </script>
 
-{#if result.type === 'loading'}
-  <ResponsiveCard>
-    <p class="empty-results">{m.loading_nearby_traffic()}</p>
-  </ResponsiveCard>
-{:else if result.items.length === 0}
-  <ResponsiveCard>
-    <p class="empty-results">{m.no_nearby_traffic()}</p>
-  </ResponsiveCard>
-{:else}
-  <ResponsiveCard>
-    <ul class="result-list">
-      {#each result.items as retained (retained)}
-        <li>
-          <a href={resolve('/traffic/[id]', { id: retained.id })}>
-            <TrafficSymbol
-              --traffic-symbol-size="2rem"
-              alarmLevel={retained.target?.alarmLevel}
-              stale={!retained.available || retained.target?.stale}
-              trackDegrees={retained.target?.trackDegrees}
-              trafficType={retained.target?.trafficType ?? 'unknown'}
-            />
-            <span class:stale={!retained.available || retained.target?.stale} class="text">
-              <span class="name">{trafficLabel(retained)}</span>
-              <span class="detail">{trafficDetail(retained)}</span>
-            </span>
-            <span aria-hidden="true" class="i-mdi-chevron-right chevron"></span>
-          </a>
-        </li>
-      {/each}
-    </ul>
-  </ResponsiveCard>
-{/if}
+<ul class="result-list">
+  {#each items as retained (retained)}
+    <li>
+      <a href={resolve('/traffic/[id]', { id: retained.id })}>
+        <TrafficSymbol
+          --traffic-symbol-size="2rem"
+          alarmLevel={retained.target?.alarmLevel}
+          stale={!retained.available || retained.target?.stale}
+          trackDegrees={retained.target?.trackDegrees}
+          trafficType={retained.target?.trafficType ?? 'unknown'}
+        />
+        <span class:stale={!retained.available || retained.target?.stale} class="text">
+          <span class="name">{trafficLabel(retained)}</span>
+          <span class="detail">{trafficDetail(retained)}</span>
+        </span>
+        <span aria-hidden="true" class="i-mdi-chevron-right chevron"></span>
+      </a>
+    </li>
+  {/each}
+</ul>
 
 <style>
   .result-list {
@@ -118,8 +105,7 @@
     min-width: 0;
     min-height: var(--target-flight);
     padding-block: var(--space-2);
-    padding-inline: calc(var(--space-5) + var(--card-safe-area-start))
-      calc(var(--space-4) + var(--card-safe-area-end));
+    padding-inline: var(--space-4);
     border: 0;
     border-radius: 0;
     color: var(--color-text);
@@ -175,15 +161,6 @@
     color: var(--color-text-muted);
     font-size: 1.75rem;
     line-height: 1;
-  }
-
-  .empty-results {
-    margin: 0;
-    padding-block: var(--space-5);
-    padding-inline: calc(var(--space-5) + var(--card-safe-area-start))
-      calc(var(--space-5) + var(--card-safe-area-end));
-    color: var(--color-text-muted);
-    font: var(--text-body);
   }
 
   @media (prefers-reduced-motion: reduce) {

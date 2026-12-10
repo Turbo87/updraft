@@ -21,8 +21,8 @@
      * list resizes the sheet.
      */
     children: Snippet;
-    /** The action bar at the bottom of the sheet. */
-    actions: Snippet;
+    /** The action bar at the bottom of the sheet. Without it, the sheet has no action bar. */
+    actions?: Snippet;
     /**
      * Receives the screen area that the sheet covers, in CSS pixels from the
      * bottom and the left edge of the screen. In portrait, the sheet covers
@@ -42,7 +42,11 @@
   let topHeight = $state(0);
   let actionsHeight = $state(0);
   const heights = $derived(
-    sheetHeights({ screen: screenHeight, limit: limitHeight, chrome: topHeight + actionsHeight }),
+    sheetHeights({
+      screen: screenHeight,
+      limit: limitHeight,
+      chrome: topHeight + (actions ? actionsHeight : 0),
+    }),
   );
 
   /** The sheet height during a drag, in CSS pixels. */
@@ -209,9 +213,11 @@
     >
       {@render children()}
     </div>
-    <div class="actions" bind:clientHeight={actionsHeight}>
-      {@render actions()}
-    </div>
+    {#if actions}
+      <div class="actions" bind:clientHeight={actionsHeight}>
+        {@render actions()}
+      </div>
+    {/if}
   </section>
 </div>
 

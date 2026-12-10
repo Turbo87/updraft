@@ -1,4 +1,7 @@
 <script lang="ts">
+  import type { Map as MapLibreMap, PaddingOptions } from 'maplibre-gl';
+  import type { SheetSize } from '#lib/sheet-sizes.js';
+
   import { untrack } from 'svelte';
   import { goto } from '$app/navigation';
   import { resolve } from '$app/paths';
@@ -7,16 +10,15 @@
   import { getAppContext } from '#lib/app-context.js';
   import Button from '#lib/Button.svelte';
   import { calculateDistanceAndBearing } from '#lib/geographic-position.js';
-  import NearbyResultsScreen from '#lib/NearbyResultsScreen.svelte';
+  import IconButton from '#lib/IconButton.svelte';
+  import InspectorSheet from '#lib/InspectorSheet.svelte';
   import { m } from '#lib/paraglide/messages.js';
   import { getLocale } from '#lib/paraglide/runtime.js';
   import PinTargetButton from '#lib/PinTargetButton.svelte';
-  import ScreenScaffold from '#lib/ScreenScaffold.svelte';
   import { convertDistance } from '#lib/units.js';
   import { MapInspection } from './inspection.svelte';
-  import NearbyAirspaces from './NearbyAirspaces.svelte';
-  import NearbyTraffic from './NearbyTraffic.svelte';
-  import NearbyWaypoints from './NearbyWaypoints.svelte';
+  import InspectorHeader from './InspectorHeader.svelte';
+  import InspectorResults from './InspectorResults.svelte';
   import { parseNearbyRouteCoordinates } from './params';
 
   const { client, airspace, instruments, mapState, settings, traffic, waypoints } = getAppContext();
@@ -39,7 +41,25 @@
     traffic,
   });
 
+  let size = $state<SheetSize>('half');
+  /** The screen area that the sheet covers, in CSS pixels from the bottom and the left edge. */
+  let sheetInset = $state({ bottom: 0, left: 0 });
+  /** Tells whether the user dragged the map after the last selection. */
+  let movedSinceSelection = false;
+
+  /** Converts the sheet inset to map padding, so that the visible map area excludes the sheet. */
+  function mapPadding(map: MapLibreMap): PaddingOptions {
+    let container = map.getContainer().getBoundingClientRect();
+    return {
+      top: 0,
+      right: 0,
+      bottom: Math.max(0, sheetInset.bottom - (window.innerHeight - container.bottom)),
+      left: Math.max(0, sheetInset.left - container.left),
+    };
+  }
+
   // Each selected position suspends follow mode and moves the camera to it.
+  // A new position while the sheet is at peek opens the sheet at half.
   $effect.pre(() => {
     let map = mapState.map;
     let position = selectedPosition;
@@ -47,11 +67,53 @@
     if (!map || !position) return;
     untrack(() => {
       mapState.suspendFollow();
-      map.jumpTo({ center: [position.longitudeDegrees, position.latitudeDegrees] });
+      movedSinceSelection = false;
+      if (size === 'peek') size = 'half';
+      map.jumpTo({
+        center: [position.longitudeDegrees, position.latitudeDegrees],
+        padding: mapPadding(map),
+      });
     });
     let show = () => (shownPositionKey = key);
     map.once('idle', show);
     return () => map.off('idle', show);
+  });
+
+  // A new sheet size keeps the selected position in the middle of the visible map area.
+  // At full size, the sheet covers almost all of the map, so the camera stays.
+  $effect(() => {
+    let map = mapState.map;
+    void sheetInset;
+    if (!map || size === 'full') return;
+    untrack(() => {
+      let position = selectedPosition;
+      map.easeTo({
+        padding: mapPadding(map),
+        ...(position &&
+          !movedSinceSelection && {
+            center: [position.longitudeDegrees, position.latitudeDegrees] as [number, number],
+          }),
+      });
+    });
+  });
+
+  $effect(() => {
+    let map = mapState.map;
+    if (!map) return;
+    let drag = (event: { originalEvent?: unknown }) => {
+      if (event.originalEvent) movedSinceSelection = true;
+    };
+    map.on('dragstart', drag);
+    return () => {
+      map.off('dragstart', drag);
+      // Removes the padding without a visible camera move. A return to the
+      // ownship would stop an animation.
+      let canvas = map.getCanvas();
+      map.jumpTo({
+        center: map.unproject([canvas.clientWidth / 2, canvas.clientHeight / 2]),
+        padding: { top: 0, right: 0, bottom: 0, left: 0 },
+      });
+    };
   });
 
   let error = $state(false);
@@ -72,68 +134,100 @@
       busy = false;
     }
   }
-  const locale = $derived(settings.current.locale ?? getLocale());
-  const ownshipRelation = $derived(
-    selectedPosition && instruments.current.gps?.position
-      ? calculateDistanceAndBearing(instruments.current.gps.position, selectedPosition)
-      : null,
-  );
-  const displayedOwnshipRelation = $derived.by(() => {
-    if (!ownshipRelation) return null;
 
+  function close() {
+    void goto(resolve('/'));
+  }
+
+  const locale = $derived(settings.current.locale ?? getLocale());
+  const relation = $derived.by(() => {
+    let ownship = instruments.current.gps?.position;
+    if (!selectedPosition || !ownship) return null;
+
+    let { distanceMeters, bearingDegrees } = calculateDistanceAndBearing(ownship, selectedPosition);
     let distanceUnit = settings.current.units.distance;
     return {
       distance: {
-        value: convertDistance(ownshipRelation.distanceMeters, distanceUnit).toFixed(1),
+        value: convertDistance(distanceMeters, distanceUnit).toFixed(1),
         unit: distanceUnit,
       },
-      bearing: { value: ownshipRelation.bearingDegrees.toFixed(0), unit: '°' },
+      bearing: bearingDegrees.toFixed(0),
     };
   });
-  const summary = {
-    arrivalHeight: { value: '—', stale: true },
-    requiredGlideRatio: { value: '—', stale: true },
-    terrainElevation: { value: '—', stale: true },
-  };
 </script>
 
-{#if selectedPosition}
-  {#snippet airspaces()}
-    <NearbyAirspaces {locale} result={inspection.airspaces} />
+<InspectorSheet
+  label={m.nearby_heading()}
+  bind:size
+  onCameraInset={(inset) => (sheetInset = inset)}
+  actions={selectedPosition ? actions : undefined}
+>
+  {#snippet header({ compact }: { compact: boolean })}
+    {#if selectedPosition}
+      <InspectorHeader {relation} {compact} onClose={close} />
+    {:else}
+      <div class="invalid-header">
+        <IconButton icon="i-mdi-close" label={m.back_to_map()} variant="plain" onclick={close} />
+      </div>
+    {/if}
   {/snippet}
-
-  {#snippet trafficResults()}
-    <NearbyTraffic
+  {#if selectedPosition}
+    <InspectorResults
+      waypoints={inspection.waypoints}
+      airspaces={inspection.airspaces}
+      traffic={inspection.traffic}
       {locale}
       ownship={instruments.current.gps}
-      result={inspection.traffic}
       units={settings.current.units}
     />
-  {/snippet}
+  {:else}
+    <p class="invalid" role="alert">{m.invalid_inspection()}</p>
+  {/if}
+</InspectorSheet>
 
-  {#snippet waypointResults()}
-    <NearbyWaypoints altitudeUnit={settings.current.units.altitude} result={inspection.waypoints} />
-  {/snippet}
-
-  {#snippet actions()}<Button loading={busy} onclick={navigate}>{m.navigation_here()}</Button>
-    {#if selectedPosition}<PinTargetButton
+{#snippet actions()}
+  {#if error}<p class="error" role="alert">{m.navigation_failed()}</p>{/if}
+  {#if selectedPosition}
+    <div class="action-row">
+      <Button class="navigate" loading={busy} onclick={navigate}>
+        <span aria-hidden="true" class="i-mdi-navigation-variant"></span>
+        {m.navigation_here()}
+      </Button>
+      <PinTargetButton
+        iconOnly
+        variant="secondary"
         target={{ type: 'mapPosition', ...selectedPosition }}
-      />{/if}
-  {/snippet}
-  <NearbyResultsScreen
-    {actions}
-    {error}
-    waypoints={waypointResults}
-    {airspaces}
-    backLabel={m.back_to_map()}
-    ownshipRelation={displayedOwnshipRelation}
-    position={selectedPosition}
-    {summary}
-    title={m.nearby_heading()}
-    traffic={trafficResults}
-  />
-{:else}
-  <ScreenScaffold backHref={resolve('/')} backLabel={m.back_to_map()} title={m.nearby_heading()}>
-    <p role="alert">{m.invalid_inspection()}</p>
-  </ScreenScaffold>
-{/if}
+      />
+    </div>
+  {/if}
+{/snippet}
+
+<style>
+  .invalid-header {
+    display: flex;
+    justify-content: flex-end;
+    padding: 0 var(--space-2) var(--space-2);
+  }
+
+  .invalid {
+    margin: 0;
+    padding: var(--space-5) var(--space-4);
+    font: var(--text-body);
+  }
+
+  .error {
+    margin: 0 0 var(--space-2);
+    color: var(--color-error-text);
+    font: var(--text-caption);
+  }
+
+  .action-row {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-2);
+  }
+
+  .action-row :global(.navigate) {
+    flex: 1;
+  }
+</style>

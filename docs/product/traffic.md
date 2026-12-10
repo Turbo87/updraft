@@ -254,7 +254,7 @@ overlay can make this hit area visible.
 
 ## Inspection and details
 
-A nearby page captures the target IDs that match the selected map point. That
+The map inspection captures the target IDs that match the selected map point. That
 membership stays fixed while the route remains mounted. Later topic updates
 refresh retained targets with the same ID.
 

@@ -86,6 +86,9 @@
 
   onMount(() => enrouteCatalog.watchUpdates(client, basemaps, terrain));
 
+  /** The map inspection shows above the map and does not block map input outside its sheet. */
+  const mapOverlay = $derived(page.route.id === '/nearby/[latitude]/[longitude]');
+
   // The map inspection suspends follow mode until the user returns to the map.
   $effect(() => {
     if (page.url.pathname === '/') untrack(() => mapState.resumeFollow());
@@ -219,7 +222,11 @@
     distanceUnit={settings.current.units.distance}
     {client}
   />
-  {#if page.url.pathname !== '/'}
+  {#if mapOverlay}
+    <div class="map-overlay">
+      {@render children()}
+    </div>
+  {:else if page.url.pathname !== '/'}
     <div class="route-content">
       {@render children()}
     </div>
@@ -228,8 +235,13 @@
 
 <style>
   .app,
-  .route-content {
+  .route-content,
+  .map-overlay {
     position: absolute;
     inset: 0;
+  }
+
+  .map-overlay {
+    pointer-events: none;
   }
 </style>

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { ComponentProps } from 'svelte';
   import type { NavigationTarget } from '#lib/protocol/generated/NavigationTarget.js';
 
   import { getAppContext } from '#lib/app-context.js';
@@ -9,9 +10,10 @@
   type Props = {
     target: NavigationTarget;
     iconOnly?: boolean;
+    variant?: ComponentProps<typeof Button>['variant'];
     onFailure?: (retry: () => Promise<boolean>) => void;
   };
-  let { target, iconOnly = false, onFailure }: Props = $props();
+  let { target, iconOnly = false, variant, onFailure }: Props = $props();
   const { client, navigation } = getAppContext();
   const pin = $derived(navigation.pins.find((pin) => targetsMatch(pin.navigation.target, target)));
   let busy = $state(false);
@@ -45,6 +47,7 @@
 <div>
   {#if pending}<p role="alert">{m.pins_save_failed()}</p>{/if}
   <Button
+    {variant}
     onclick={change}
     loading={busy}
     aria-label={pending ? m.retry() : pin ? m.pins_unpin() : m.pins_pin()}

@@ -12,7 +12,7 @@
   import { m } from '#lib/paraglide/messages.js';
   import NearbyAirspaces from './NearbyAirspaces.svelte';
   import NearbyTraffic from './NearbyTraffic.svelte';
-  import NearbyWaypoints from './NearbyWaypoints.svelte';
+  import WaypointRow from './WaypointRow.svelte';
 
   type Props = {
     waypoints: WaypointInspectionResult;
@@ -51,7 +51,11 @@
     <section aria-labelledby={`${sectionId}-waypoints`}>
       <h2 id={`${sectionId}-waypoints`}>{m.waypoints_heading()}</h2>
       {#if waypoints.type === 'ready'}
-        <NearbyWaypoints altitudeUnit={units.altitude} items={waypoints.items} />
+        <ul>
+          {#each waypoints.items as waypoint (waypoint.properties.id)}
+            <li><WaypointRow {waypoint} {ownship} {units} /></li>
+          {/each}
+        </ul>
       {:else}
         <p class="error" role="alert">{m.waypoint_load_failed()}</p>
       {/if}
@@ -116,6 +120,16 @@
 
   section {
     padding-block-start: var(--space-4);
+  }
+
+  ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  li + li {
+    border-block-start: 1px solid var(--color-separator);
   }
 
   h2 {

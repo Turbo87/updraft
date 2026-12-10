@@ -67,6 +67,11 @@ after the waypoint data changes. A later pan or zoom keeps the results.
 Landable waypoints come first. Each group keeps the map hit order. Each row shows elevation, frequency, and notes, in that order, and links to details.
 The waypoint kind appears when notes are empty.
 The distance from the ownship is on the right side of the row.
+A landable row shows the arrival height above the distance. The inspection
+has its own arrival subscription for the landables in the result, so the
+values stay current when the user pans the map. The value has the color of
+its arrival status. A stale value is grey. The symbol of the landable has the
+same color, and it is violet without an arrival.
 Details omit runway length and width when they are absent or zero.
 Details use the selected altitude unit for elevation. Runway dimensions remain
 in metres. Frequency and notes appear as source text.

@@ -17,6 +17,7 @@
   import { getLocale } from '#lib/paraglide/runtime.js';
   import PinTargetButton from '#lib/PinTargetButton.svelte';
   import { convertDistance } from '#lib/units.js';
+  import { InspectionArrivals } from './arrivals.svelte';
   import { MapInspection } from './inspection.svelte';
   import InspectorHeader from './InspectorHeader.svelte';
   import InspectorResults from './InspectorResults.svelte';
@@ -40,6 +41,11 @@
     waypoints,
     waypointSourceStatus: () => mapState.waypointSourceStatus,
     traffic,
+  });
+  const arrivals = new InspectionArrivals({
+    client,
+    waypoints: () => inspection.waypoints,
+    generation: () => waypoints.current.generation,
   });
 
   let size = $state<SheetSize>('half');
@@ -188,6 +194,7 @@
   {#if selectedPosition}
     <InspectorResults
       waypoints={inspection.waypoints}
+      arrivals={arrivals.current}
       airspaces={inspection.airspaces}
       traffic={inspection.traffic}
       {locale}

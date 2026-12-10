@@ -54,3 +54,11 @@ it('outlines the runway with a uniform ring in the symbol color', async () => {
   expect(parseFloat(shadow.slice(`${color} 0px 0px 0px `.length))).toBeGreaterThan(0);
   expect(getComputedStyle(runway).maskImage).toBe('none');
 });
+
+it('lets the parent set the color of a landable symbol', async () => {
+  await render(WaypointSymbol, { kind: WAYPOINT_KIND.AIRFIELD_SOLID });
+  let symbol = document.querySelector<HTMLElement>('.waypoint-symbol')!;
+  symbol.parentElement!.style.setProperty('--waypoint-symbol-color', 'rgb(1, 2, 3)');
+
+  expect(getComputedStyle(symbol).color).toBe('rgb(1, 2, 3)');
+});

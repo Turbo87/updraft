@@ -24,7 +24,7 @@
       docs: {
         description: {
           component:
-            'Use a waypoint symbol to illustrate a waypoint with the same sprite as the map. The symbol is hidden from assistive technology because the surrounding row owns the accessible text. Landable waypoints are violet. A landable waypoint with a runway direction shows the runway, rotated clockwise from north. An outline in the symbol color keeps the white runway visible on a light background. The symbol is one em square by default. Set `--waypoint-symbol-size` on the component or a parent when a composition needs an explicit size.',
+            'Use a waypoint symbol to illustrate a waypoint with the same sprite as the map. The symbol is hidden from assistive technology because the surrounding row owns the accessible text. Landable waypoints are violet. Set `--waypoint-symbol-color` on a parent to give a landable symbol another color, such as its arrival status. A landable waypoint with a runway direction shows the runway, rotated clockwise from north. An outline in the symbol color keeps the white runway visible on a light background. The symbol is one em square by default. Set `--waypoint-symbol-size` on the component or a parent when a composition needs an explicit size.',
         },
       },
     },

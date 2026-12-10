@@ -36,6 +36,7 @@ type Props = ComponentProps<typeof InspectorResults>;
 function renderResults(results: Pick<Props, 'waypoints' | 'airspaces' | 'traffic'>) {
   return render(InspectorResults, {
     ...results,
+    arrivals: new Map(),
     locale: 'en',
     ownship: null,
     units: { altitude: 'm', distance: 'km', speed: 'km/h', verticalSpeed: 'm/s' },

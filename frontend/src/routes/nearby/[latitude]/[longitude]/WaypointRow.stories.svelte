@@ -41,18 +41,31 @@
       docs: {
         description: {
           component:
-            'A waypoint row shows the waypoint symbol, the name, the elevation, the frequency and the notes or the waypoint type. The distance from the ownship is on the right. Without a GPS position, the row shows no distance. The row links to the waypoint details.',
+            'A waypoint row shows the waypoint symbol, the name, the elevation, the frequency and the notes or the waypoint type. The arrival height and the distance from the ownship are on the right. The arrival height has the color of its status: reachable, below the reserve or unreachable. A stale arrival height is grey. The symbol of a landable waypoint has the same color as its arrival height, and it is violet without an arrival. A waypoint without an arrival shows only the distance. Without a GPS position, the row shows no distance. The row links to the waypoint details.',
         },
       },
     },
     args: {
       waypoint: airfield,
       ownship: INFOBOX_INSTRUMENTS.gps,
+      arrival: { marginMeters: 412, status: 'reachable', stale: false },
       units: { altitude: 'm', distance: 'km', speed: 'km/h', verticalSpeed: 'm/s' },
     },
   });
 </script>
 
-<Story name="Landable" />
-<Story name="Other waypoint" args={{ waypoint: mountainTop }} />
-<Story name="Without position" args={{ ownship: null }} />
+<Story name="Reachable" />
+<Story
+  name="Below reserve"
+  args={{ arrival: { marginMeters: -85, status: 'belowReserve', stale: false } }}
+/>
+<Story
+  name="Unreachable"
+  args={{ arrival: { marginMeters: -640, status: 'unreachable', stale: false } }}
+/>
+<Story
+  name="Stale arrival"
+  args={{ arrival: { marginMeters: 412, status: 'reachable', stale: true } }}
+/>
+<Story name="Other waypoint" args={{ waypoint: mountainTop, arrival: undefined }} />
+<Story name="Without position" args={{ ownship: null, arrival: undefined }} />

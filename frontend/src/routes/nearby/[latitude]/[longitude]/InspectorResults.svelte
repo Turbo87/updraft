@@ -2,6 +2,7 @@
   import type { GpsInstruments } from '#lib/protocol/generated/GpsInstruments.js';
   import type { Locale } from '#lib/protocol/generated/Locale.js';
   import type { UnitSettings } from '#lib/protocol/generated/UnitSettings.js';
+  import type { WaypointArrival } from './arrivals.svelte';
   import type {
     InspectedAirspace,
     InspectionResult,
@@ -16,6 +17,8 @@
 
   type Props = {
     waypoints: WaypointInspectionResult;
+    /** The arrivals at the landable waypoints, by waypoint ID. */
+    arrivals: ReadonlyMap<string, WaypointArrival>;
     airspaces: InspectionResult<InspectedAirspace>;
     traffic: InspectionResult<RetainedTraffic>;
     locale: Locale;
@@ -23,7 +26,7 @@
     units: UnitSettings;
   };
 
-  let { waypoints, airspaces, traffic, locale, ownship, units }: Props = $props();
+  let { waypoints, arrivals, airspaces, traffic, locale, ownship, units }: Props = $props();
 
   const sectionId = $props.id();
 
@@ -53,7 +56,14 @@
       {#if waypoints.type === 'ready'}
         <ul>
           {#each waypoints.items as waypoint (waypoint.properties.id)}
-            <li><WaypointRow {waypoint} {ownship} {units} /></li>
+            <li>
+              <WaypointRow
+                {waypoint}
+                {ownship}
+                arrival={arrivals.get(String(waypoint.properties.id))}
+                {units}
+              />
+            </li>
           {/each}
         </ul>
       {:else}

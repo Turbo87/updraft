@@ -2,6 +2,7 @@
   import type { GpsInstruments } from '#lib/protocol/generated/GpsInstruments.js';
   import type { UnitSettings } from '#lib/protocol/generated/UnitSettings.js';
   import type { WaypointFeature } from '#lib/waypoints.js';
+  import type { WaypointArrival } from './arrivals.svelte';
 
   import { resolve } from '$app/paths';
 
@@ -14,10 +15,12 @@
     waypoint: WaypointFeature;
     /** The ownship for the distance. `null` without a GPS position. */
     ownship: GpsInstruments | null;
+    /** The arrival at a landable waypoint, or `undefined` without a value. */
+    arrival: WaypointArrival | undefined;
     units: UnitSettings;
   };
 
-  let { waypoint, ownship, units }: Props = $props();
+  let { waypoint, ownship, arrival, units }: Props = $props();
 
   const properties = $derived(waypoint.properties);
   const detail = $derived(
@@ -38,9 +41,17 @@
     });
     return `${convertDistance(distanceMeters, units.distance).toFixed(1)} ${units.distance}`;
   });
+  /** The color of the arrival height and the symbol: the arrival status, or grey when stale. */
+  const tone = $derived(arrival && (arrival.stale ? 'stale' : arrival.status));
+  /** The arrival height, rounded like the map label, with a sign. */
+  const arrivalHeight = $derived.by(() => {
+    if (!arrival) return null;
+    let height = Math.round(convertAltitude(arrival.marginMeters, units.altitude));
+    return height >= 0 ? `+${height}` : `−${Math.abs(height)}`;
+  });
 </script>
 
-<a href={resolve('/waypoints/[id]', { id: String(properties.id) })}>
+<a href={resolve('/waypoints/[id]', { id: String(properties.id) })} class={tone}>
   <span class="lead">
     <WaypointSymbol kind={properties.kind} runwayDirection={properties.runwayDirection} />
   </span>
@@ -48,9 +59,14 @@
     <span class="name">{properties.name}</span>
     <span class="detail">{detail}</span>
   </span>
-  {#if distance}
+  {#if arrival || distance}
     <span class="values">
-      <span class="sub">{distance}</span>
+      {#if arrival}
+        <span class="value">
+          {arrivalHeight}<small>{units.altitude}</small>
+        </span>
+      {/if}
+      {#if distance}<span class="sub">{distance}</span>{/if}
     </span>
   {/if}
 </a>
@@ -79,6 +95,7 @@
     flex: 0 0 2rem;
     justify-content: center;
     --waypoint-symbol-size: 1.5rem;
+    --waypoint-symbol-color: var(--tone);
   }
 
   .text {
@@ -110,6 +127,33 @@
     flex-direction: column;
     align-items: flex-end;
     font-variant-numeric: tabular-nums;
+  }
+
+  .value {
+    color: var(--tone);
+    font: var(--text-value-sm);
+  }
+
+  .value small {
+    margin-inline-start: 2px;
+    color: var(--color-text-muted);
+    font-size: 0.8125rem;
+  }
+
+  .reachable {
+    --tone: var(--color-success-text);
+  }
+
+  .belowReserve {
+    --tone: var(--color-caution-text);
+  }
+
+  .unreachable {
+    --tone: var(--color-error-text);
+  }
+
+  .stale {
+    --tone: var(--color-value-stale);
   }
 
   .sub {

@@ -26,7 +26,7 @@
     color: var(--color-text);
   }
   .landable {
-    color: var(--color-violet-700);
+    color: var(--waypoint-symbol-color, var(--color-violet-700));
   }
   .shape {
     position: absolute;

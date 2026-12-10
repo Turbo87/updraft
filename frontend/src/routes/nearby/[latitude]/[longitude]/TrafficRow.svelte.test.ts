@@ -40,10 +40,17 @@ function renderRow(props: Partial<ComponentProps<typeof TrafficRow>> = {}) {
     traffic: { id: ID, target, available: true },
     ownship,
     units: { altitude: 'm', distance: 'km', speed: 'km/h', verticalSpeed: 'm/s' },
+    climbAverageMethod: 'smoothed20s',
     locale: 'en',
     ...props,
   });
 }
+
+const glider = trafficTarget(ID, {
+  altitudeMslMeters: 1250,
+  trafficType: 'glider',
+  climb: { average20s: 0.4, average30s: 0.6, normalizedEma: 0.8, smoothed20s: 1.44 },
+});
 
 describe('TrafficRow.svelte', () => {
   it('links to the traffic details', async () => {
@@ -107,5 +114,67 @@ describe('TrafficRow.svelte', () => {
     await renderRow({ traffic: { id: ID, target: null, available: false } });
 
     await expect.element(page.getByRole('link')).toHaveTextContent(/FLARM ABC123\s*Unavailable/);
+  });
+
+  it('shows the average climb above the relative altitude for a glider', async () => {
+    await renderRow({ traffic: { id: ID, target: glider, available: true } });
+
+    let climb = page.getByText(/^\+1\.4\s*m\/s$/);
+    let relative = page.getByText('+250 m');
+    await expect.element(climb).toBeVisible();
+    await expect.element(relative).toBeVisible();
+    expect(climb.element().getBoundingClientRect().bottom).toBeLessThanOrEqual(
+      relative.element().getBoundingClientRect().top,
+    );
+    await expect.element(page.getByRole('link')).not.toHaveTextContent(/MSL/);
+  });
+
+  it('uses the climb average setting and the vertical speed unit', async () => {
+    await renderRow({
+      traffic: { id: ID, target: glider, available: true },
+      climbAverageMethod: 'normalizedEma',
+      units: { altitude: 'm', distance: 'km', speed: 'km/h', verticalSpeed: 'ft/min' },
+    });
+
+    await expect.element(page.getByText(/^\+157\s*ft\/min$/)).toBeVisible();
+  });
+
+  it('shows a sink with a minus sign', async () => {
+    let sinking = { ...glider, climb: { ...glider.climb!, smoothed20s: -0.83 } };
+    await renderRow({ traffic: { id: ID, target: sinking, available: true } });
+
+    await expect.element(page.getByText(/^−0\.8\s*m\/s$/)).toBeVisible();
+  });
+
+  it('shows no climb for an unavailable target', async () => {
+    await renderRow({ traffic: { id: ID, target: glider, available: false } });
+
+    await expect.element(page.getByText('1250 m MSL')).toBeVisible();
+    await expect.element(page.getByRole('link')).not.toHaveTextContent(/m\/s/);
+  });
+
+  it('shows the MSL altitude below the climb without an ownship altitude', async () => {
+    await renderRow({ traffic: { id: ID, target: glider, available: true }, ownship: null });
+
+    await expect.element(page.getByText('1250 m MSL')).toBeVisible();
+  });
+
+  it.each([
+    [1.44, '--color-success-text'],
+    [-0.83, '--color-error-text'],
+    [0.02, '--color-text'],
+  ])('colors a climb of %s m/s with %s', async (smoothed20s, token) => {
+    let target = { ...glider, climb: { ...glider.climb!, smoothed20s } };
+    await renderRow({ traffic: { id: ID, target, available: true } });
+
+    let probe = document.createElement('span');
+    probe.style.color = `var(${token})`;
+    document.body.append(probe);
+    try {
+      let climb = page.getByText(/^[+−]?\d\.\d\s*m\/s$/).element();
+      expect(getComputedStyle(climb).color).toBe(getComputedStyle(probe).color);
+    } finally {
+      probe.remove();
+    }
   });
 });

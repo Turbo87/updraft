@@ -28,7 +28,7 @@
       docs: {
         description: {
           component:
-            'A traffic row shows the callsign and the registration, then the pilot and the aircraft model. The altitude relative to the ownship is on the right, above the MSL altitude. Without an aircraft model, the row shows the traffic type. A stale or unavailable target is grey. The row links to the traffic details.',
+            'A traffic row shows the callsign and the registration, then the pilot and the aircraft model. Traffic that can climb in thermals shows its average climb on the right, with the method of the climb average setting, above the altitude relative to the ownship. A climb is green and a sink is red. Other traffic shows the relative altitude above the MSL altitude. Without an aircraft model, the row shows the traffic type. A stale or unavailable target is grey. The row links to the traffic details.',
         },
       },
     },
@@ -36,12 +36,40 @@
       traffic: { id: ID, target, available: true },
       ownship: INFOBOX_INSTRUMENTS.gps,
       units: { altitude: 'm', distance: 'km', speed: 'km/h', verticalSpeed: 'm/s' },
+      climbAverageMethod: 'smoothed20s',
       locale: 'en',
     },
   });
 </script>
 
 <Story name="Available" />
+<Story
+  name="Climbing glider"
+  args={{
+    traffic: {
+      id: ID,
+      target: trafficTarget(ID, {
+        altitudeMslMeters: 1620,
+        broadcastIdentity: { callsign: 'LS8', registration: 'D-1234', aircraftType: 'LS 8' },
+        climb: { average20s: 1.8, average30s: 1.6, normalizedEma: 1.7, smoothed20s: 2.1 },
+      }),
+      available: true,
+    },
+  }}
+/>
+<Story
+  name="Sinking glider"
+  args={{
+    traffic: {
+      id: ID,
+      target: trafficTarget(ID, {
+        altitudeMslMeters: 980,
+        climb: { average20s: -0.9, average30s: -1, normalizedEma: -0.9, smoothed20s: -1.2 },
+      }),
+      available: true,
+    },
+  }}
+/>
 <Story
   name="Without identity"
   args={{

@@ -201,6 +201,7 @@
       {locale}
       ownship={instruments.current.gps}
       units={settings.current.units}
+      climbAverageMethod={settings.current.climbAverageMethod}
     />
   {:else}
     <p class="invalid" role="alert">{m.invalid_inspection()}</p>

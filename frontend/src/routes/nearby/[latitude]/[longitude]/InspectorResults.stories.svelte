@@ -38,6 +38,7 @@
       locale: 'en',
       ownship: null,
       units: { altitude: 'm', distance: 'km', speed: 'km/h', verticalSpeed: 'm/s' },
+      climbAverageMethod: 'smoothed20s',
     },
   });
 </script>

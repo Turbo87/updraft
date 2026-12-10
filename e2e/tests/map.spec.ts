@@ -10,6 +10,7 @@ import { expect } from '@playwright/test';
 
 import { AIRSPACE_BROWSER_FIXTURE } from '../../frontend/src/lib/map/airspace.fixture';
 import { waypointsFixture } from '../../frontend/src/lib/map/waypoint.fixture';
+import { settingsFixture } from '../../frontend/src/lib/settings.fixture';
 import { test } from './app';
 
 type MapState = {
@@ -355,6 +356,25 @@ test('keeps nearby traffic membership while targets update', async ({ page, app 
   await traffic.getByRole('link', { name: /FLARM 000002.*Paraglider · Unavailable/ }).click();
   await expect(page).toHaveURL('/traffic/flarm:000002');
   await expect(page.getByText('Traffic not found.')).toBeVisible();
+});
+
+test('shows nearby traffic climb with the climb average setting', async ({ page, app }) => {
+  await app.open('/');
+  await app.emit({
+    topic: 'settings',
+    value: settingsFixture({ climbAverageMethod: 'average30s' }),
+  });
+  await app.emitInstruments(POSITION_A);
+  let climbing = {
+    ...TRAFFIC_A,
+    climb: { average20s: 1.2, average30s: 2.4, normalizedEma: 1.8, smoothed20s: 3.1 },
+  };
+  await app.emitTraffic({ type: 'snapshot', value: [climbing] });
+  await expect.poll(() => readTrafficIdsAt(page, climbing.position)).toEqual([climbing.id]);
+
+  await clickMapPosition(page, climbing.position);
+  let traffic = page.getByRole('region', { name: 'Traffic' });
+  await expect(traffic.getByRole('listitem')).toHaveText([/FLARM 000001\s*Glider\s*\+2\.4\s*m\/s/]);
 });
 
 test('centers the map on an off-screen nearby URL', async ({ page, app }) => {

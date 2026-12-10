@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { ClimbAverageMethod } from '#lib/protocol/generated/ClimbAverageMethod.js';
   import type { GpsInstruments } from '#lib/protocol/generated/GpsInstruments.js';
   import type { Locale } from '#lib/protocol/generated/Locale.js';
   import type { UnitSettings } from '#lib/protocol/generated/UnitSettings.js';
@@ -6,9 +7,10 @@
 
   import { resolve } from '$app/paths';
 
+  import { trafficClimb } from '#lib/map/traffic.js';
   import { m } from '#lib/paraglide/messages.js';
   import TrafficSymbol from '#lib/TrafficSymbol.svelte';
-  import { convertAltitude } from '#lib/units.js';
+  import { convertAltitude, convertVerticalSpeed } from '#lib/units.js';
   import { formatTrafficName, formatTrafficType } from './nearby-traffic';
 
   type Props = {
@@ -16,10 +18,11 @@
     /** The ownship for the relative altitude. `null` without a GPS position. */
     ownship: GpsInstruments | null;
     units: UnitSettings;
+    climbAverageMethod: ClimbAverageMethod;
     locale: Locale;
   };
 
-  let { traffic, ownship, units, locale }: Props = $props();
+  let { traffic, ownship, units, climbAverageMethod, locale }: Props = $props();
 
   const target = $derived(traffic.target);
   const stale = $derived(!traffic.available || (target?.stale ?? false));
@@ -44,8 +47,22 @@
   const relativeAltitude = $derived.by(() => {
     if (altitude === null || ownship?.altitudeMeters == null) return null;
     let height = Math.round(convertAltitude(altitude - ownship.altitudeMeters, units.altitude));
-    return height > 0 ? `+${height}` : height < 0 ? `−${Math.abs(height)}` : '0';
+    return signed(height.toFixed(0), height);
   });
+  /** The average climb, only for an available target that can climb in thermals. */
+  const climb = $derived.by(() => {
+    let climb = target && traffic.available ? trafficClimb(target, climbAverageMethod) : null;
+    if (climb === null) return null;
+    let value = convertVerticalSpeed(climb, units.verticalSpeed);
+    let text = signed(value.toFixed(units.verticalSpeed === 'ft/min' ? 0 : 1), value);
+    return { text, trend: text.startsWith('+') ? 'climb' : text.startsWith('−') ? 'sink' : null };
+  });
+
+  /** Adds a sign to a formatted value. A value that rounds to zero has no sign. */
+  function signed(text: string, value: number): string {
+    if (Number(text) === 0) return text.replace('-', '');
+    return value > 0 ? `+${text}` : `−${text.replace('-', '')}`;
+  }
 </script>
 
 <a href={resolve('/traffic/[id]', { id: traffic.id })} class:stale>
@@ -64,10 +81,17 @@
   </span>
   {#if altitude !== null}
     <span class="values">
-      {#if relativeAltitude !== null}
-        <span class="value">{relativeAltitude}<small>{units.altitude}</small></span>
+      {#if climb !== null}
+        <span class={['value', climb.trend]}>{climb.text}<small>{units.verticalSpeed}</small></span>
+        <span class="sub">
+          {relativeAltitude === null ? mslAltitude : `${relativeAltitude} ${units.altitude}`}
+        </span>
+      {:else}
+        {#if relativeAltitude !== null}
+          <span class="value">{relativeAltitude}<small>{units.altitude}</small></span>
+        {/if}
+        <span class="sub">{mslAltitude}</span>
       {/if}
-      <span class="sub">{mslAltitude}</span>
     </span>
   {/if}
 </a>
@@ -130,6 +154,14 @@
 
   .value {
     font: var(--text-value-sm);
+  }
+
+  .climb {
+    color: var(--color-success-text);
+  }
+
+  .sink {
+    color: var(--color-error-text);
   }
 
   .value small {

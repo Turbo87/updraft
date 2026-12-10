@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { ClimbAverageMethod } from '#lib/protocol/generated/ClimbAverageMethod.js';
   import type { GpsInstruments } from '#lib/protocol/generated/GpsInstruments.js';
   import type { LatLon } from '#lib/protocol/generated/LatLon.js';
   import type { Locale } from '#lib/protocol/generated/Locale.js';
@@ -27,10 +28,20 @@
     locale: Locale;
     ownship: GpsInstruments | null;
     units: UnitSettings;
+    climbAverageMethod: ClimbAverageMethod;
   };
 
-  let { position, waypoints, arrivals, airspaces, traffic, locale, ownship, units }: Props =
-    $props();
+  let {
+    position,
+    waypoints,
+    arrivals,
+    airspaces,
+    traffic,
+    locale,
+    ownship,
+    units,
+    climbAverageMethod,
+  }: Props = $props();
 
   const sectionId = $props.id();
 
@@ -93,7 +104,9 @@
       {#if traffic.type === 'ready'}
         <ul>
           {#each traffic.items as retained, index (index)}
-            <li><TrafficRow traffic={retained} {ownship} {units} {locale} /></li>
+            <li>
+              <TrafficRow traffic={retained} {ownship} {units} {climbAverageMethod} {locale} />
+            </li>
           {/each}
         </ul>
       {/if}

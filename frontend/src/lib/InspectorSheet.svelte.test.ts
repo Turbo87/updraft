@@ -11,7 +11,10 @@ import InspectorSheet from './InspectorSheet.svelte';
 const props = {
   label: 'Nearby',
   header: createRawSnippet(() => ({ render: () => '<h2>Header</h2>' })),
-  children: createRawSnippet(() => ({ render: () => '<p>Rows</p>' })),
+  children: createRawSnippet(() => ({
+    render: () =>
+      `<div>${Array.from({ length: 40 }, (_, row) => `<p>Row ${row + 1}</p>`).join('')}</div>`,
+  })),
   actions: createRawSnippet(() => ({ render: () => '<button type="button">Act</button>' })),
 };
 
@@ -35,8 +38,46 @@ function sheetHeight(): number {
   return page.getByRole('region', { name: 'Nearby' }).element().getBoundingClientRect().height;
 }
 
+function list(): HTMLElement {
+  return page.getByText('Row 1', { exact: true }).element().parentElement!.parentElement!;
+}
+
 function listHeight(): number {
-  return page.getByText('Rows').element().parentElement!.getBoundingClientRect().height;
+  return list().getBoundingClientRect().height;
+}
+
+/** Dispatches a one-finger touch event at `y` and returns it. */
+function touch(type: string, target: Element, y: number): TouchEvent {
+  let point = new Touch({ identifier: 1, target, clientX: 200, clientY: y });
+  let event = new TouchEvent(type, {
+    touches: type === 'touchend' ? [] : [point],
+    changedTouches: [point],
+    bubbles: true,
+    cancelable: true,
+  });
+  target.dispatchEvent(event);
+  return event;
+}
+
+/** Drags one finger from `from` to `to` and returns the last move event. */
+function touchDrag(target: Element, from: number, to: number): TouchEvent {
+  touch('touchstart', target, from);
+  touch('touchmove', target, from + Math.sign(to - from) * 10);
+  let move = touch('touchmove', target, to);
+  touch('touchend', target, to);
+  return move;
+}
+
+function mouse(type: string, target: EventTarget, y: number) {
+  target.dispatchEvent(
+    new PointerEvent(type, { pointerType: 'mouse', button: 0, clientY: y, bubbles: true }),
+  );
+}
+
+function wheel(target: Element, deltaY: number): WheelEvent {
+  let event = new WheelEvent('wheel', { deltaY, bubbles: true, cancelable: true });
+  target.dispatchEvent(event);
+  return event;
 }
 
 describe('InspectorSheet.svelte', () => {
@@ -64,6 +105,76 @@ describe('InspectorSheet.svelte', () => {
 
       await grabber.click();
       await expect.poll(sheetHeight).toBe(440);
+    });
+  });
+
+  it('resizes with a touch drag on the list below full height', async () => {
+    await renderSheet(async (onCameraInset) => {
+      await expect.poll(sheetHeight).toBe(440);
+
+      let move = touchDrag(page.getByText('Row 2', { exact: true }).element(), 600, 400);
+      expect(move.defaultPrevented).toBe(true);
+      await expect.poll(() => onCameraInset.mock.lastCall).toEqual([{ bottom: 756 }]);
+    });
+  });
+
+  it('scrolls the list at full height and collapses from the top of the list', async () => {
+    await renderSheet(async (onCameraInset, { rerender }) => {
+      await rerender({ size: 'full' });
+      await expect.poll(sheetHeight).toBe(756);
+      let row = page.getByText('Row 2', { exact: true }).element();
+
+      expect(touchDrag(row, 600, 400).defaultPrevented).toBe(false);
+
+      list().scrollTop = 100;
+      expect(touchDrag(row, 400, 600).defaultPrevented).toBe(false);
+
+      list().scrollTop = 0;
+      expect(touchDrag(row, 300, 700).defaultPrevented).toBe(true);
+      await expect.poll(() => onCameraInset.mock.lastCall).toEqual([{ bottom: 440 }]);
+    });
+  });
+
+  it('resizes with a mouse drag and ignores the click that ends it', async () => {
+    let onclick = vi.fn();
+    await renderSheet(async (onCameraInset, { rerender }) => {
+      await rerender({
+        actions: createRawSnippet(() => ({
+          render: () => '<button type="button">Act</button>',
+          setup: (button) => {
+            button.addEventListener('click', onclick);
+          },
+        })),
+      });
+      let button = page.getByRole('button', { name: 'Act' }).element();
+
+      mouse('pointerdown', button, 700);
+      mouse('pointermove', window, 690);
+      mouse('pointermove', window, 500);
+      mouse('pointerup', window, 500);
+      button.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+      await expect.poll(() => onCameraInset.mock.lastCall).toEqual([{ bottom: 756 }]);
+      expect(onclick).not.toHaveBeenCalled();
+
+      await page.getByRole('button', { name: 'Act' }).click();
+      expect(onclick).toHaveBeenCalledOnce();
+    });
+  });
+
+  it('changes the size with the mouse wheel before the list scrolls', async () => {
+    await renderSheet(async (onCameraInset) => {
+      await expect.poll(sheetHeight).toBe(440);
+      let row = page.getByText('Row 2', { exact: true }).element();
+
+      expect(wheel(row, 100).defaultPrevented).toBe(true);
+      await expect.poll(() => onCameraInset.mock.lastCall).toEqual([{ bottom: 756 }]);
+
+      list().scrollTop = 100;
+      expect(wheel(row, -100).defaultPrevented).toBe(false);
+
+      list().scrollTop = 0;
+      expect(wheel(row, -100).defaultPrevented).toBe(true);
+      await expect.poll(() => onCameraInset.mock.lastCall).toEqual([{ bottom: 440 }]);
     });
   });
 

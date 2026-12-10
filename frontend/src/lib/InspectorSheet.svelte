@@ -3,14 +3,22 @@
   import type { SheetSize } from './sheet-sizes.js';
 
   import { m } from '#lib/paraglide/messages.js';
-  import { nextSheetSize, sheetHeights } from './sheet-sizes.js';
+  import {
+    adjacentSheetSize,
+    nextSheetSize,
+    settledSheetSize,
+    sheetHeights,
+  } from './sheet-sizes.js';
 
   type Props = {
     /** The accessible name of the sheet. */
     label: string;
     size: SheetSize;
     header: Snippet;
-    /** The list. It scrolls only at full size. */
+    /**
+     * The list. It scrolls only at full size. Below full size, a drag on the
+     * list resizes the sheet.
+     */
     children: Snippet;
     /** The action bar at the bottom of the sheet. */
     actions: Snippet;
@@ -32,17 +40,127 @@
     sheetHeights({ screen: screenHeight, limit: limitHeight, chrome: topHeight + actionsHeight }),
   );
 
+  /** The sheet height during a drag, in CSS pixels. */
+  let dragHeight = $state<number | null>(null);
+  let list = $state<HTMLElement>();
+
   $effect(() => {
     if (screenHeight > 0) onCameraInset({ bottom: heights[size] });
   });
+
+  /** The vertical distance in CSS pixels before a touch or mouse movement becomes a drag. */
+  const DRAG_THRESHOLD = 8;
+
+  type Drag = { start: SheetSize; startY: number; active: boolean };
+  let drag: Drag | null = null;
+  let suppressClick = false;
+
+  function begin(y: number) {
+    drag = { start: size, startY: y, active: false };
+  }
+
+  /** Resizes the sheet, or ends the drag so that the list scrolls. */
+  function move(y: number, event: Event) {
+    if (!drag) return;
+    let grow = drag.startY - y;
+    if (!drag.active) {
+      if (Math.abs(grow) < DRAG_THRESHOLD) return;
+      // At full size, the list scrolls up, and it scrolls down until it reaches its top.
+      if (size === 'full' && (grow > 0 || (list?.scrollTop ?? 0) > 0)) {
+        drag = null;
+        return;
+      }
+      drag.active = true;
+      drag.startY = y;
+      grow = 0;
+    }
+    event.preventDefault();
+    let height = heights[drag.start] + grow;
+    dragHeight = Math.min(heights.full, Math.max(heights.peek, height));
+  }
+
+  function end() {
+    if (drag?.active && dragHeight !== null) {
+      size = settledSheetSize(heights, drag.start, dragHeight);
+      // The release of a mouse drag also fires a click on the element below the pointer.
+      suppressClick = true;
+      setTimeout(() => (suppressClick = false));
+    }
+    dragHeight = null;
+    drag = null;
+  }
+
+  /**
+   * Handles drags and the mouse wheel on the whole sheet.
+   *
+   * Touch input uses touch events, because only a `touchmove` listener can
+   * stop the native list scroll after the gesture has started. Mouse input
+   * uses pointer events, and the window gets the moves outside the sheet.
+   */
+  function gestures(sheet: HTMLElement) {
+    let touchStart = (event: TouchEvent) => begin(event.touches[0].clientY);
+    let touchMove = (event: TouchEvent) => move(event.touches[0].clientY, event);
+    let pointerDown = (event: PointerEvent) => {
+      if (event.pointerType === 'mouse' && event.button === 0) begin(event.clientY);
+    };
+    let pointerMove = (event: PointerEvent) => {
+      if (event.pointerType === 'mouse') move(event.clientY, event);
+    };
+    let pointerUp = (event: PointerEvent) => {
+      if (event.pointerType === 'mouse') end();
+    };
+    let click = (event: MouseEvent) => {
+      if (!suppressClick) return;
+      event.preventDefault();
+      event.stopPropagation();
+    };
+    // The wheel changes the size before the list scrolls, as a drag does.
+    let wheel = (event: WheelEvent) => {
+      let scrollTop = list?.scrollTop ?? 0;
+      if (size !== 'full' && event.deltaY > 0) {
+        event.preventDefault();
+        size = adjacentSheetSize(size, 1);
+      } else if (size === 'full' && event.deltaY < 0 && scrollTop <= 0) {
+        event.preventDefault();
+        size = adjacentSheetSize(size, -1);
+      }
+    };
+    // The native drag of a link or an image would cancel a mouse drag that starts on it.
+    let dragStart = (event: DragEvent) => event.preventDefault();
+
+    sheet.addEventListener('touchstart', touchStart, { passive: true });
+    sheet.addEventListener('touchmove', touchMove, { passive: false });
+    sheet.addEventListener('touchend', end);
+    sheet.addEventListener('touchcancel', end);
+    sheet.addEventListener('pointerdown', pointerDown);
+    window.addEventListener('pointermove', pointerMove);
+    window.addEventListener('pointerup', pointerUp);
+    sheet.addEventListener('click', click, true);
+    sheet.addEventListener('wheel', wheel, { passive: false });
+    sheet.addEventListener('dragstart', dragStart);
+    return () => {
+      sheet.removeEventListener('touchstart', touchStart);
+      sheet.removeEventListener('touchmove', touchMove);
+      sheet.removeEventListener('touchend', end);
+      sheet.removeEventListener('touchcancel', end);
+      sheet.removeEventListener('pointerdown', pointerDown);
+      window.removeEventListener('pointermove', pointerMove);
+      window.removeEventListener('pointerup', pointerUp);
+      sheet.removeEventListener('click', click, true);
+      sheet.removeEventListener('wheel', wheel);
+      sheet.removeEventListener('dragstart', dragStart);
+    };
+  }
 </script>
 
 <div class="screen" bind:clientHeight={screenHeight}>
   <div class="limit" bind:clientHeight={limitHeight}></div>
   <section
     class="sheet"
+    class:dragging={dragHeight !== null}
     aria-label={label}
-    style:height={screenHeight > 0 ? `${heights[size]}px` : null}
+    style:height={screenHeight > 0 ? `${dragHeight ?? heights[size]}px` : null}
+    {@attach gestures}
   >
     <div class="top" bind:clientHeight={topHeight}>
       <button
@@ -55,7 +173,7 @@
       </button>
       {@render header()}
     </div>
-    <div class="list" class:scrollable={size === 'full'}>
+    <div class="list" class:scrollable={size === 'full'} bind:this={list}>
       {@render children()}
     </div>
     <div class="actions" bind:clientHeight={actionsHeight}>
@@ -92,6 +210,13 @@
     color: var(--color-text);
     pointer-events: auto;
     transition: height var(--duration-base) var(--ease-standard);
+    /* A drag on the sheet must not select text. */
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  .sheet.dragging {
+    transition: none;
   }
 
   .top,

@@ -12,7 +12,7 @@
       docs: {
         description: {
           component:
-            'The inspector sheet shows map inspection results over the live map. It does not block the map outside the sheet. It has three fixed heights that do not depend on the content: peek shows only the header and the actions, half covers 55 percent of the screen, and full stops 24 pixels below the top safe area. The list scrolls only at full height. A tap on the grabber changes to the next height.',
+            'The inspector sheet shows map inspection results over the live map. It does not block the map outside the sheet. It has three fixed heights that do not depend on the content: peek shows only the header and the actions, half covers 55 percent of the screen, and full stops 24 pixels below the top safe area. A drag anywhere on the sheet, the list included, resizes the sheet first. The list scrolls only at full height, and a downward drag at the top of the list makes the sheet smaller. The mouse wheel changes the height in the same way. A tap on the grabber changes to the next height.',
         },
       },
     },

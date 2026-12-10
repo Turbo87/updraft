@@ -1,0 +1,439 @@
+//! Writes the data that devices and sensors send to debug recordings.
+//!
+//! A background thread owns the open file. Sources send their data to it
+//! through an unbounded queue, so a slow disk doesn't delay normal mode.
+
+use crate::driver::DriverHandle;
+use std::collections::BTreeMap;
+use std::fs::{File, OpenOptions};
+use std::io;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::{Arc, mpsc};
+use std::time::{Duration, Instant};
+use time::OffsetDateTime;
+use tokio::sync::oneshot;
+use updraft_core::{ConnectionSpec, Topic};
+use updraft_debug_recording::{Dissector, InterfaceId, PcapNgWriteError, Writer};
+
+#[cfg(test)]
+mod tests;
+
+/// The time between two flushes of the open file.
+///
+/// A file that is cut by a crash keeps the data up to the last flush.
+const FLUSH_INTERVAL: Duration = Duration::from_secs(5);
+
+const FILE_EXTENSION: &str = ".pcapng.gz";
+
+/// Returns the current time of the monotonic clock.
+///
+/// On Android, this is `CLOCK_MONOTONIC`, which Kotlin reads with
+/// `System.nanoTime()`. A time from Kotlin is therefore comparable with this
+/// value. `SystemClock.elapsedRealtimeNanos()` uses a different clock.
+pub fn monotonic_now() -> Duration {
+    #[cfg(target_os = "android")]
+    {
+        let time = rustix::time::clock_gettime(rustix::time::ClockId::Monotonic);
+        Duration::new(time.tv_sec as u64, time.tv_nsec as u32)
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        static ORIGIN: std::sync::OnceLock<Instant> = std::sync::OnceLock::new();
+        ORIGIN.get_or_init(Instant::now).elapsed()
+    }
+}
+
+/// Identifies one source for the lifetime of the recorder.
+type SourceKey = u64;
+
+enum Command {
+    Start {
+        utc: OffsetDateTime,
+        started_at: Duration,
+    },
+    Stop(oneshot::Sender<()>),
+    OpenSource {
+        source: SourceKey,
+        description: String,
+    },
+    CloseSource(SourceKey),
+    Packet {
+        source: SourceKey,
+        received_at: Duration,
+        data: Vec<u8>,
+    },
+}
+
+/// Starts and stops debug recordings and creates their sources.
+#[derive(Clone)]
+pub struct DebugRecorder {
+    commands: mpsc::Sender<Command>,
+    active: Arc<AtomicBool>,
+    next_source: Arc<AtomicU64>,
+}
+
+impl DebugRecorder {
+    /// Starts the background thread that writes debug recordings to
+    /// `directory`.
+    ///
+    /// `user_application` names the application in each file, for example
+    /// `Updraft 1.2.3`.
+    pub fn spawn(directory: PathBuf, user_application: String) -> io::Result<Self> {
+        Self::spawn_with_flush_interval(directory, user_application, FLUSH_INTERVAL)
+    }
+
+    fn spawn_with_flush_interval(
+        directory: PathBuf,
+        user_application: String,
+        flush_interval: Duration,
+    ) -> io::Result<Self> {
+        let (commands, receiver) = mpsc::channel();
+        let active = Arc::new(AtomicBool::new(false));
+        let worker = Worker {
+            directory,
+            user_application,
+            flush_interval,
+            active: active.clone(),
+            sources: BTreeMap::new(),
+            recording: None,
+        };
+        let span = tracing::Span::current();
+        std::thread::Builder::new()
+            .name("debug-recording".to_owned())
+            .spawn(move || span.in_scope(|| worker.run(receiver)))?;
+        Ok(Self {
+            commands,
+            active,
+            next_source: Arc::default(),
+        })
+    }
+
+    /// Starts a new file.
+    ///
+    /// A file that is open already is closed first. If the file can't be
+    /// created, the recording stops and the next call tries again.
+    pub fn start(&self) {
+        // The start time is taken here and not in the worker. Data that a
+        // source records after this call is never older than the file.
+        let started_at = monotonic_now();
+        let utc = OffsetDateTime::now_utc();
+        self.active.store(true, Ordering::Relaxed);
+        let _ = self.commands.send(Command::Start { utc, started_at });
+    }
+
+    /// Stops the recording.
+    ///
+    /// The recorder accepts no new data, writes the data that is already
+    /// queued, and closes the file. The returned receiver completes when the
+    /// file is closed.
+    pub fn stop(&self) -> oneshot::Receiver<()> {
+        self.active.store(false, Ordering::Relaxed);
+        let (done, receiver) = oneshot::channel();
+        let _ = self.commands.send(Command::Stop(done));
+        receiver
+    }
+
+    /// Starts and stops the recording when the `debugRecording` setting
+    /// changes.
+    ///
+    /// The driver sends the current settings when the subscription starts, so
+    /// a setting that is on at app start starts a new file.
+    pub fn follow_setting(&self, driver: &DriverHandle) {
+        let recorder = self.clone();
+        let enabled = AtomicBool::new(false);
+        driver.subscribe(Box::new(move |topic| {
+            if let Topic::Settings(settings) = topic {
+                let was_enabled = enabled.swap(settings.debug_recording, Ordering::Relaxed);
+                match (was_enabled, settings.debug_recording) {
+                    (false, true) => recorder.start(),
+                    (true, false) => drop(recorder.stop()),
+                    _ => {}
+                }
+            }
+            true
+        }));
+    }
+
+    #[cfg(test)]
+    fn is_active(&self) -> bool {
+        self.active.load(Ordering::Relaxed)
+    }
+
+    /// Adds a source for one connection to an external device.
+    ///
+    /// Each file gets an interface for the source while the source exists.
+    /// `position` is the index of the device in the device list, counted from
+    /// 0. A replay needs it, because the order sets the source priority. The
+    /// interface description contains no address, host, port, or device name.
+    pub fn external_device(&self, spec: &ConnectionSpec, position: usize) -> RecordingSource {
+        let transport = match spec {
+            ConnectionSpec::Tcp { .. } => "tcp",
+            ConnectionSpec::BluetoothSpp { .. } => "bluetooth",
+        };
+        let description = serde_json::json!({ "transport": transport, "position": position });
+        self.source(description.to_string())
+    }
+
+    fn source(&self, description: String) -> RecordingSource {
+        let key = self.next_source.fetch_add(1, Ordering::Relaxed);
+        let _ = self.commands.send(Command::OpenSource {
+            source: key,
+            description,
+        });
+        RecordingSource {
+            commands: self.commands.clone(),
+            active: self.active.clone(),
+            key,
+        }
+    }
+}
+
+/// Sends the data of one source to the debug recording.
+///
+/// Dropping the source removes it from the files that start later.
+pub struct RecordingSource {
+    commands: mpsc::Sender<Command>,
+    active: Arc<AtomicBool>,
+    key: SourceKey,
+}
+
+impl RecordingSource {
+    /// Records `data` with the current time.
+    pub fn record(&self, data: &[u8]) {
+        self.record_at(monotonic_now(), data);
+    }
+
+    /// Records `data` that arrived at `received_at` on the clock of
+    /// [`monotonic_now()`].
+    ///
+    /// The data is not copied while no recording is active.
+    pub fn record_at(&self, received_at: Duration, data: &[u8]) {
+        if !self.active.load(Ordering::Relaxed) {
+            return;
+        }
+        let _ = self.commands.send(Command::Packet {
+            source: self.key,
+            received_at,
+            data: data.to_vec(),
+        });
+    }
+}
+
+#[cfg(test)]
+impl RecordingSource {
+    /// Returns a source that records nothing.
+    pub fn detached() -> Self {
+        let (commands, _) = mpsc::channel();
+        Self {
+            commands,
+            active: Arc::default(),
+            key: 0,
+        }
+    }
+}
+
+impl Drop for RecordingSource {
+    fn drop(&mut self) {
+        let _ = self.commands.send(Command::CloseSource(self.key));
+    }
+}
+
+struct Worker {
+    directory: PathBuf,
+    user_application: String,
+    flush_interval: Duration,
+    active: Arc<AtomicBool>,
+    /// The interface description of each source that exists.
+    sources: BTreeMap<SourceKey, String>,
+    recording: Option<Recording>,
+}
+
+struct Recording {
+    writer: Writer<File>,
+    path: PathBuf,
+    /// The UTC at the start of the file, since the Unix epoch.
+    started_utc: Duration,
+    /// The monotonic time at the start of the file.
+    started_at: Duration,
+    interfaces: BTreeMap<SourceKey, InterfaceId>,
+    next_flush: Instant,
+}
+
+impl Worker {
+    fn run(mut self, receiver: mpsc::Receiver<Command>) {
+        loop {
+            let received = match &self.recording {
+                Some(recording) => {
+                    let timeout = recording
+                        .next_flush
+                        .saturating_duration_since(Instant::now());
+                    receiver.recv_timeout(timeout)
+                }
+                None => receiver
+                    .recv()
+                    .map_err(|_| mpsc::RecvTimeoutError::Disconnected),
+            };
+            match received {
+                Ok(command) => self.handle(command),
+                Err(mpsc::RecvTimeoutError::Timeout) => self.flush(),
+                Err(mpsc::RecvTimeoutError::Disconnected) => break,
+            }
+        }
+        self.finish();
+    }
+
+    fn handle(&mut self, command: Command) {
+        match command {
+            Command::Start { utc, started_at } => {
+                self.finish();
+                match self.begin(utc, started_at) {
+                    Ok(recording) => {
+                        let path = recording.path.display();
+                        tracing::info!(%path, "Debug recording started");
+                        self.recording = Some(recording);
+                        self.active.store(true, Ordering::Relaxed);
+                    }
+                    Err(error) => {
+                        let directory = self.directory.display();
+                        tracing::warn!(%error, %directory, "Could not start the debug recording");
+                        self.active.store(false, Ordering::Relaxed);
+                    }
+                }
+            }
+            Command::Stop(done) => {
+                self.finish();
+                self.active.store(false, Ordering::Relaxed);
+                let _ = done.send(());
+            }
+            Command::OpenSource {
+                source,
+                description,
+            } => {
+                if let Some(recording) = &mut self.recording {
+                    match recording.writer.add_interface(&description) {
+                        Ok(interface) => {
+                            recording.interfaces.insert(source, interface);
+                        }
+                        Err(error) => self.fail(error),
+                    }
+                }
+                self.sources.insert(source, description);
+            }
+            Command::CloseSource(source) => {
+                self.sources.remove(&source);
+            }
+            Command::Packet {
+                source,
+                received_at,
+                data,
+            } => {
+                let Some(recording) = &mut self.recording else {
+                    return;
+                };
+                let Some(&interface) = recording.interfaces.get(&source) else {
+                    return;
+                };
+                let timestamp =
+                    recording.started_utc + received_at.saturating_sub(recording.started_at);
+                let dissector = Dissector::Nmea0183Stream;
+                if let Err(error) = recording
+                    .writer
+                    .write_packet(interface, timestamp, dissector, &data)
+                {
+                    self.fail(error);
+                }
+            }
+        }
+    }
+
+    fn begin(
+        &self,
+        utc: OffsetDateTime,
+        started_at: Duration,
+    ) -> Result<Recording, PcapNgWriteError> {
+        std::fs::create_dir_all(&self.directory)?;
+        let started_utc = Duration::try_from(utc - OffsetDateTime::UNIX_EPOCH)
+            .map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error))?;
+        let (file, path) = create_recording_file(&self.directory, utc)?;
+
+        let mut writer = Writer::new(file, &self.user_application)?;
+        let mut interfaces = BTreeMap::new();
+        for (&source, description) in &self.sources {
+            interfaces.insert(source, writer.add_interface(description)?);
+        }
+        Ok(Recording {
+            writer,
+            path,
+            started_utc,
+            started_at,
+            interfaces,
+            next_flush: Instant::now() + self.flush_interval,
+        })
+    }
+
+    fn flush(&mut self) {
+        let Some(recording) = &mut self.recording else {
+            return;
+        };
+        match recording.writer.flush() {
+            Ok(()) => recording.next_flush = Instant::now() + self.flush_interval,
+            Err(error) => self.fail(error.into()),
+        }
+    }
+
+    fn finish(&mut self) {
+        let Some(recording) = self.recording.take() else {
+            return;
+        };
+        let path = recording.path.display();
+        match recording.writer.finish() {
+            Ok(_) => tracing::info!(%path, "Debug recording stopped"),
+            Err(error) => tracing::warn!(%error, %path, "Could not close the debug recording"),
+        }
+    }
+
+    /// Stops the recording after a write error. The file keeps the data up to
+    /// the last flush.
+    fn fail(&mut self, error: PcapNgWriteError) {
+        if let Some(recording) = self.recording.take() {
+            let path = recording.path.display();
+            tracing::warn!(%error, %path, "Could not write the debug recording");
+        }
+        self.active.store(false, Ordering::Relaxed);
+    }
+}
+
+/// Creates and locks a new file whose name contains `start` in UTC.
+///
+/// The name has a precision of one second. If the name exists, the function
+/// adds `-1`, `-2`, and so on. The lock tells retention in this and in a second
+/// app instance that the file is being written.
+fn create_recording_file(directory: &Path, start: OffsetDateTime) -> io::Result<(File, PathBuf)> {
+    let start = start.to_offset(time::UtcOffset::UTC);
+    let stem = format!(
+        "{:04}-{:02}-{:02}T{:02}-{:02}-{:02}Z",
+        start.year(),
+        u8::from(start.month()),
+        start.day(),
+        start.hour(),
+        start.minute(),
+        start.second(),
+    );
+    for suffix in 0_u32.. {
+        let name = match suffix {
+            0 => format!("{stem}{FILE_EXTENSION}"),
+            _ => format!("{stem}-{suffix}{FILE_EXTENSION}"),
+        };
+        let path = directory.join(name);
+        match OpenOptions::new().write(true).create_new(true).open(&path) {
+            Ok(file) => {
+                file.try_lock()?;
+                return Ok((file, path));
+            }
+            Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {}
+            Err(error) => return Err(error),
+        }
+    }
+    unreachable!("every `u32` suffix is taken")
+}

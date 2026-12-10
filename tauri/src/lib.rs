@@ -10,6 +10,7 @@ mod airspace_resource;
 mod airspace_storage;
 mod basemap;
 mod data_import;
+mod debug_recording;
 mod driver;
 pub mod enroute;
 mod file_picker;
@@ -197,8 +198,13 @@ pub fn run() {
             // so `tokio::spawn` inside the driver would panic. Enter Tauri's
             // runtime for the call rather than making the driver depend on
             // Tauri to spawn itself.
+            let recorder = debug_recording::DebugRecorder::spawn(
+                data_directory.join("debug-recordings"),
+                format!("Updraft {}", app.package_info().version),
+            )?;
             let handle = {
                 let app_handle = app.handle().clone();
+                let transport_recorder = recorder.clone();
                 let runtime = tauri::async_runtime::handle();
                 let _guard = runtime.inner().enter();
                 let persist = Box::new(settings_file.writer());
@@ -212,14 +218,16 @@ pub fn run() {
                     snapshot,
                     airspace,
                     recording,
-                    Box::new(move |device_id, spec, _position, handle| {
-                        transport::open(device_id, spec, handle, app_handle.clone())
+                    Box::new(move |device_id, spec, position, handle| {
+                        let app = app_handle.clone();
+                        transport::open(device_id, spec, position, handle, app, &transport_recorder)
                     }),
                     persist,
                     Box::new(record),
                     std::time::Duration::from_millis(100),
                 )
             };
+            recorder.follow_setting(&handle);
 
             let task_file = std::sync::Arc::new(task::TaskFile::new(app.path().app_config_dir()?));
             match task_file.load() {

@@ -3,6 +3,7 @@ mod reconnect;
 mod spp;
 pub mod tcp;
 
+use crate::debug_recording::DebugRecorder;
 use crate::driver::{DriverHandle, StopFn};
 use tauri::{AppHandle, Runtime};
 #[cfg(not(target_os = "android"))]
@@ -12,15 +13,21 @@ use updraft_core::{ConnectionSpec, ExternalDeviceId};
 /// Brings up the transport for one connection spec.
 ///
 /// The core names a link and how to reach it. Which socket type that
-/// implies, and everything about keeping it alive, stops here.
+/// implies, and everything about keeping it alive, stops here. `position` is
+/// the index of the device in the device list, for the debug recording.
 pub fn open<R: Runtime>(
     device_id: ExternalDeviceId,
     spec: ConnectionSpec,
+    position: usize,
     handle: DriverHandle,
     app: AppHandle<R>,
+    recorder: &DebugRecorder,
 ) -> StopFn {
     match spec {
-        ConnectionSpec::Tcp { host, port } => tcp::run(device_id, host, port, handle),
+        ConnectionSpec::Tcp { ref host, port } => {
+            let recording = recorder.external_device(&spec, position);
+            tcp::run(device_id, host.clone(), port, handle, recording)
+        }
         ConnectionSpec::BluetoothSpp {
             address,
             service_uuid,

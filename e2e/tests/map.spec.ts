@@ -198,11 +198,11 @@ test('opens a tapped map position and updates its ownship relation', async ({ pa
   let sheet = page.getByRole('region', { name: 'Nearby' });
   await expect(sheet.getByText('Distance')).toBeVisible();
   await expect(sheet.getByText('0.0km', { exact: true })).toBeVisible();
-  await expect(sheet.getByText('0°', { exact: true })).toBeVisible();
+  await expect(sheet.getByText('Bearing 0°')).toBeVisible();
 
   await app.emitInstruments(POSITION_B);
   await expect(sheet.getByText('0.1km', { exact: true })).toBeVisible();
-  await expect(sheet.getByText('212°', { exact: true })).toBeVisible();
+  await expect(sheet.getByText('Bearing 212°')).toBeVisible();
 
   await sheet.getByRole('button', { name: 'Back to map' }).click();
   await expect(page).toHaveURL('/');

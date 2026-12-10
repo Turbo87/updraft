@@ -26,9 +26,9 @@
           {relation.distance.value}<span class="unit">{relation.distance.unit}</span>
         </span>
       </p>
-      <p class="primary">
-        <span class="label">{m.bearing_label()}</span>
-        <span class="value">{relation.bearing}°</span>
+      <p class="secondary">
+        <span class="sr-only">{m.bearing_label()}</span>
+        {relation.bearing}°
       </p>
     </div>
   {:else}
@@ -100,6 +100,20 @@
     color: var(--color-text-muted);
     font-size: 0.5em;
     font-weight: 600;
+  }
+
+  .secondary {
+    margin-inline-start: auto;
+    padding-bottom: 2px;
+    color: var(--color-text-muted);
+    font: 600 0.9375rem / 1.25 var(--font-numeric);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    transition: font-size var(--duration-base) var(--ease-standard);
+  }
+
+  .compact .secondary {
+    font-size: 0.8125rem;
   }
 
   .notice {

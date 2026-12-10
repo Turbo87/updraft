@@ -10,7 +10,7 @@
       docs: {
         description: {
           component:
-            'The inspector header shows the distance and the true bearing from the ownship to the selected position. Both values are large with a small uppercase label, the bearing after the distance. Without a GPS position, a notice replaces the values. The close button returns to the map. While the list is scrolled, the header is compact: one 48-pixel row without labels and with smaller values.',
+            'The inspector header shows the distance and the true bearing from the ownship to the selected position. The distance is large with a small uppercase label. The bearing is smaller, on the right. Without a GPS position, a notice replaces the values. The close button returns to the map. While the list is scrolled, the header is compact: one 48-pixel row without labels and with smaller values.',
         },
       },
     },

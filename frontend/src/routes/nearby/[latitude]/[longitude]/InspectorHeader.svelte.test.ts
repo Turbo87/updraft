@@ -16,21 +16,22 @@ describe('InspectorHeader.svelte', () => {
     await expect.element(page.getByText('12.4')).toBeVisible();
     await expect.element(page.getByText('km')).toBeVisible();
     await expect.element(page.getByText('271°')).toBeVisible();
-    await expect.element(page.getByText('Bearing')).toBeVisible();
+    await expect.element(page.getByText('Bearing')).toBeInTheDocument();
     await expect.element(page.getByText(/No GPS position is available/)).not.toBeInTheDocument();
   });
 
-  it('shows the bearing after the distance in the same style', async () => {
+  it('shows the bearing smaller than the distance, at the end of the row', async () => {
     await render(InspectorHeader, { relation, compact: false, onClose: () => {} });
 
-    let distance = page.getByText('Distance').element();
-    let bearing = page.getByText('Bearing').element();
-    expect(bearing.getBoundingClientRect().left).toBeGreaterThan(
-      distance.getBoundingClientRect().right,
+    let distance = page.getByText('12.4').element();
+    let bearing = page.getByText('271°').element();
+    let close = page.getByRole('button', { name: 'Back to map' }).element();
+    expect(bearing.getBoundingClientRect().right).toBeCloseTo(
+      close.getBoundingClientRect().left - 8,
+      0,
     );
-    expect(bearing.getBoundingClientRect().top).toBe(distance.getBoundingClientRect().top);
-    expect(getComputedStyle(page.getByText('271°').element()).font).toBe(
-      getComputedStyle(page.getByText('12.4').element()).font,
+    expect(parseFloat(getComputedStyle(bearing).fontSize)).toBeLessThan(
+      parseFloat(getComputedStyle(distance).fontSize),
     );
   });
 
@@ -46,7 +47,6 @@ describe('InspectorHeader.svelte', () => {
 
     await expect.element(page.getByText('12.4')).toBeVisible();
     await expect.element(page.getByText('Distance')).not.toBeVisible();
-    await expect.element(page.getByText('Bearing')).not.toBeVisible();
     expect(page.getByRole('banner').element().getBoundingClientRect().height).toBe(48);
   });
 

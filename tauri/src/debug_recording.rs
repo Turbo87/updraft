@@ -26,6 +26,10 @@ const FLUSH_INTERVAL: Duration = Duration::from_secs(5);
 
 const FILE_EXTENSION: &str = ".pcapng.gz";
 
+/// The total size of all debug recordings above which retention removes the
+/// oldest ones, in bytes.
+pub const RETENTION_LIMIT_BYTES: u64 = 100_000_000;
+
 /// Returns the current time of the monotonic clock.
 ///
 /// On Android, this is `CLOCK_MONOTONIC`, which Kotlin reads with
@@ -436,4 +440,77 @@ fn create_recording_file(directory: &Path, start: OffsetDateTime) -> io::Result<
         }
     }
     unreachable!("every `u32` suffix is taken")
+}
+
+/// Removes the oldest debug recordings until all of them together are at most
+/// `max_bytes`.
+///
+/// A file that is locked is being written, also by a second app instance. It
+/// counts toward the total, but it is never removed. Other files in
+/// `directory` are ignored.
+pub fn remove_old_recordings(directory: &Path, max_bytes: u64) {
+    let entries = match std::fs::read_dir(directory) {
+        Ok(entries) => entries,
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return,
+        Err(error) => {
+            let directory = directory.display();
+            tracing::warn!(%error, %directory, "Could not list the debug recordings");
+            return;
+        }
+    };
+    let mut recordings: Vec<_> = entries
+        .filter_map(|entry| {
+            let entry = entry.ok()?;
+            let order = recording_order(entry.file_name().to_str()?)?;
+            let size = entry.metadata().ok()?.len();
+            Some((order, entry.path(), size))
+        })
+        .collect();
+    recordings.sort();
+
+    let mut total: u64 = recordings.iter().map(|(_, _, size)| size).sum();
+    for (_, path, size) in recordings {
+        if total <= max_bytes {
+            break;
+        }
+        match remove_unless_locked(&path) {
+            Ok(true) => {
+                total -= size;
+                let path = path.display();
+                tracing::info!(%path, size, "Removed an old debug recording");
+            }
+            Ok(false) => {}
+            Err(error) => {
+                let path = path.display();
+                tracing::warn!(%error, %path, "Could not remove an old debug recording");
+            }
+        }
+    }
+}
+
+/// Removes the file at `path` and returns `true`, or returns `false` if
+/// another file handle holds its lock.
+fn remove_unless_locked(path: &Path) -> io::Result<bool> {
+    let file = File::open(path)?;
+    match file.try_lock() {
+        Ok(()) => {}
+        Err(std::fs::TryLockError::WouldBlock) => return Ok(false),
+        Err(std::fs::TryLockError::Error(error)) => return Err(error),
+    }
+    drop(file);
+    std::fs::remove_file(path)?;
+    Ok(true)
+}
+
+/// Returns a key that sorts debug recording file names from the oldest to the
+/// newest, or `None` for another file name.
+///
+/// The key is the start time in the name and then the number that
+/// [`create_recording_file()`] adds after a name collision.
+fn recording_order(name: &str) -> Option<(String, u32)> {
+    let stem = name.strip_suffix(FILE_EXTENSION)?;
+    match stem.split_once("Z-") {
+        Some((start, number)) => Some((start.to_owned(), number.parse().ok()?)),
+        None => Some((stem.strip_suffix('Z')?.to_owned(), 0)),
+    }
 }

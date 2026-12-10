@@ -198,8 +198,13 @@ pub fn run() {
             // so `tokio::spawn` inside the driver would panic. Enter Tauri's
             // runtime for the call rather than making the driver depend on
             // Tauri to spawn itself.
+            let debug_recordings = data_directory.join("debug-recordings");
+            debug_recording::remove_old_recordings(
+                &debug_recordings,
+                debug_recording::RETENTION_LIMIT_BYTES,
+            );
             let recorder = debug_recording::DebugRecorder::spawn(
-                data_directory.join("debug-recordings"),
+                debug_recordings,
                 format!("Updraft {}", app.package_info().version),
             )?;
             let handle = {

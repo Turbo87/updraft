@@ -266,3 +266,65 @@ async fn the_setting_starts_and_stops_the_recording() {
         assert_ok!(PcapNgReader::new(pcapng.as_slice()));
     }
 }
+
+fn write_recording(directory: &Path, name: &str, bytes: usize) {
+    assert_ok!(std::fs::write(directory.join(name), vec![0; bytes]));
+}
+
+#[test]
+fn retention_keeps_recordings_up_to_the_limit() {
+    let directory = assert_ok!(tempfile::tempdir());
+    write_recording(directory.path(), "2026-12-09T10-00-00Z.pcapng.gz", 3);
+    write_recording(directory.path(), "2026-12-09T11-00-00Z.pcapng.gz", 3);
+
+    remove_old_recordings(directory.path(), 6);
+
+    assert_eq!(recording_names(directory.path()).len(), 2);
+}
+
+#[test]
+fn retention_removes_the_oldest_recordings_above_the_limit() {
+    let directory = assert_ok!(tempfile::tempdir());
+    write_recording(directory.path(), "2026-12-09T11-00-00Z.pcapng.gz", 3);
+    write_recording(directory.path(), "2026-12-09T10-00-00Z-1.pcapng.gz", 3);
+    write_recording(directory.path(), "2026-12-09T10-00-00Z.pcapng.gz", 3);
+    write_recording(directory.path(), "2026-12-09T12-00-00Z.pcapng.gz", 3);
+    write_recording(directory.path(), "unrelated.txt", 100);
+
+    remove_old_recordings(directory.path(), 7);
+
+    assert_eq!(
+        recording_names(directory.path()),
+        [
+            "2026-12-09T11-00-00Z.pcapng.gz",
+            "2026-12-09T12-00-00Z.pcapng.gz",
+            "unrelated.txt",
+        ]
+    );
+}
+
+#[test]
+fn retention_keeps_a_recording_that_is_being_written() {
+    let directory = assert_ok!(tempfile::tempdir());
+    let start = OffsetDateTime::new_utc(
+        time::macros::date!(2026 - 12 - 09),
+        time::macros::time!(10:00),
+    );
+    let (_locked, _) = assert_ok!(create_recording_file(directory.path(), start));
+    write_recording(directory.path(), "2026-12-09T11-00-00Z.pcapng.gz", 3);
+    write_recording(directory.path(), "2026-12-09T12-00-00Z.pcapng.gz", 3);
+
+    remove_old_recordings(directory.path(), 0);
+
+    assert_eq!(
+        recording_names(directory.path()),
+        ["2026-12-09T10-00-00Z.pcapng.gz"]
+    );
+}
+
+#[test]
+fn retention_accepts_a_missing_directory() {
+    let parent = assert_ok!(tempfile::tempdir());
+
+    remove_old_recordings(&parent.path().join("missing"), 0);
+}

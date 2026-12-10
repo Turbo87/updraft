@@ -191,6 +191,7 @@
   "unavailable_value": "Nicht verfügbar",
   "invalid_inspection": "Die ausgewählte Kartenposition ist ungültig.",
   "back_to_map": "Zurück zur Karte",
+  "inspector_resize": "Panelgröße ändern",
   "flight_view": "Flugansicht",
   "settings_heading": "Einstellungen",
   "map_settings_heading": "Karte",

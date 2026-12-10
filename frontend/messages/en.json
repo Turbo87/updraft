@@ -191,6 +191,7 @@
   "unavailable_value": "Unavailable",
   "invalid_inspection": "The selected map position is invalid.",
   "back_to_map": "Back to map",
+  "inspector_resize": "Resize panel",
   "flight_view": "Flight view",
   "settings_heading": "Settings",
   "map_settings_heading": "Map",

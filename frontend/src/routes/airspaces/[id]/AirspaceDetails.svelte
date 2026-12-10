@@ -7,6 +7,7 @@
 
   import { onMount } from 'svelte';
 
+  import { formatAirspaceLimit } from '#lib/airspace.js';
   import Button from '#lib/Button.svelte';
   import Card from '#lib/Card.svelte';
   import { m } from '#lib/paraglide/messages.js';
@@ -18,7 +19,6 @@
     formatAirspaceClass,
     formatAirspaceDateTime,
     formatAirspaceDay,
-    formatAirspaceLimit,
     formatAirspaceTime,
     formatAirspaceType,
   } from './airspace-format';

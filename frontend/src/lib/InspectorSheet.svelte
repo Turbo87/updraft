@@ -245,7 +245,7 @@
     overflow: hidden;
     border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
     background: var(--color-card-surface);
-    box-shadow: 0 -4px 24px rgb(0 0 0 / 22%);
+    box-shadow: var(--shadow-sheet);
     color: var(--color-text);
     pointer-events: auto;
     transition: height var(--duration-base) var(--ease-standard);
@@ -265,6 +265,7 @@
     left: calc(var(--space-2) + var(--safe-area-left));
     width: min(380px, 46%);
     border-radius: var(--radius-sheet);
+    box-shadow: var(--shadow-overlay);
   }
 
   .top,

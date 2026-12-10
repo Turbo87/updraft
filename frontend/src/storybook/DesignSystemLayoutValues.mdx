@@ -230,7 +230,8 @@ its top corners. A side panel and a dialog round all corners.
 
 Card groups use `--shadow-card` without an outer border. The shadow is subtle in light mode
 and transparent in dark mode. Internal row separators remain visible. Floating map overlays use
-`--shadow-overlay`. Modal dialogs use `--shadow-modal`.
+`--shadow-overlay`. A sheet at the bottom edge of a map uses `--shadow-sheet`, which casts the
+shadow upwards. Modal dialogs use `--shadow-modal`.
 
 <div style={{ display: 'grid', gap: '1.5rem', maxWidth: '34rem' }}>
   <div
@@ -252,6 +253,16 @@ and transparent in dark mode. Internal row separators remain visible. Floating m
     }}
   >
     {'Level 1 · floating map overlay'}
+  </div>
+  <div
+    style={{
+      padding: '1rem',
+      borderRadius: 'var(--radius-sheet) var(--radius-sheet) 0 0',
+      background: 'var(--color-card-surface)',
+      boxShadow: 'var(--shadow-sheet)',
+    }}
+  >
+    {'Level 1 · sheet at the bottom of a map'}
   </div>
   <div
     style={{

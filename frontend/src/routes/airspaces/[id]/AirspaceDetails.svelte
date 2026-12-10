@@ -85,10 +85,8 @@
 
   function limitSummary(limit: AirspaceLimit): { value: string; unit?: string } {
     let formatted = formatAirspaceLimit(limit, altitudeUnit);
-    let numericLimit = formatted.match(/^(-?\d+) (m|ft) (AGL|MSL)$/);
-    return numericLimit
-      ? { value: numericLimit[1], unit: `${numericLimit[2]} ${numericLimit[3]}` }
-      : { value: formatted };
+    let numericLimit = formatted.match(/^(-?\d+) (.+)$/);
+    return numericLimit ? { value: numericLimit[1], unit: numericLimit[2] } : { value: formatted };
   }
 
   onMount(() => {

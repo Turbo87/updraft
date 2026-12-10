@@ -62,7 +62,9 @@ export type AirspaceProperties = {
  * Formats an airspace limit in the selected altitude unit.
  *
  * Ground, flight levels, and unlimited limits use the short forms `GND`,
- * `FL 95`, and `UNL`. Other limits show a rounded height with `AGL` or `MSL`.
+ * `FL 95`, and `UNL`. Other limits show a rounded height. Heights above ground
+ * end with `AGL`. Heights above mean sea level have no suffix, as on
+ * aeronautical charts.
  */
 export function formatAirspaceLimit(limit: AirspaceLimit, altitudeUnit: AltitudeUnit): string {
   if ('unlimited' in limit) return 'UNL';
@@ -71,6 +73,5 @@ export function formatAirspaceLimit(limit: AirspaceLimit, altitudeUnit: Altitude
 
   let meters = limit.unit === 0 ? limit.value : limit.value * 0.3048;
   let value = Math.round(convertAltitude(meters, altitudeUnit));
-  let reference = limit.referenceDatum === 0 ? 'AGL' : 'MSL';
-  return `${value} ${altitudeUnit} ${reference}`;
+  return limit.referenceDatum === 0 ? `${value} ${altitudeUnit} AGL` : `${value} ${altitudeUnit}`;
 }

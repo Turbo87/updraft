@@ -81,7 +81,7 @@ describe('TrafficRow.svelte', () => {
     });
 
     let relative = page.getByText(/^\+820\s*ft$/);
-    let msl = page.getByText('4101 ft MSL');
+    let msl = page.getByText('4101 ft', { exact: true });
     await expect.element(relative).toBeVisible();
     await expect.element(msl).toBeVisible();
     expect(relative.element().getBoundingClientRect().bottom).toBeLessThanOrEqual(
@@ -100,7 +100,7 @@ describe('TrafficRow.svelte', () => {
   it('shows no relative altitude without an ownship altitude', async () => {
     await renderRow({ ownship: null });
 
-    await expect.element(page.getByText('1250 m MSL')).toBeVisible();
+    await expect.element(page.getByText('1250 m', { exact: true })).toBeVisible();
     await expect.element(page.getByRole('link')).not.toHaveTextContent(/[+−]\d/);
   });
 
@@ -126,7 +126,7 @@ describe('TrafficRow.svelte', () => {
     expect(climb.element().getBoundingClientRect().bottom).toBeLessThanOrEqual(
       relative.element().getBoundingClientRect().top,
     );
-    await expect.element(page.getByRole('link')).not.toHaveTextContent(/MSL/);
+    await expect.element(page.getByRole('link')).not.toHaveTextContent(/1250/);
   });
 
   it('uses the climb average setting and the vertical speed unit', async () => {
@@ -149,14 +149,14 @@ describe('TrafficRow.svelte', () => {
   it('shows no climb for an unavailable target', async () => {
     await renderRow({ traffic: { id: ID, target: glider, available: false } });
 
-    await expect.element(page.getByText('1250 m MSL')).toBeVisible();
+    await expect.element(page.getByText('1250 m', { exact: true })).toBeVisible();
     await expect.element(page.getByRole('link')).not.toHaveTextContent(/m\/s/);
   });
 
   it('shows the MSL altitude below the climb without an ownship altitude', async () => {
     await renderRow({ traffic: { id: ID, target: glider, available: true }, ownship: null });
 
-    await expect.element(page.getByText('1250 m MSL')).toBeVisible();
+    await expect.element(page.getByText('1250 m', { exact: true })).toBeVisible();
   });
 
   it.each([

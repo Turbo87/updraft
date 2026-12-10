@@ -22,8 +22,8 @@ describe('AirspaceLimits.svelte', () => {
       altitudeUnit: 'ft',
     });
 
-    await expect.element(page.getByText('5000 ft MSL')).toBeVisible();
-    expectAbove(page.getByText('5000 ft MSL'), page.getByText('GND'));
+    await expect.element(page.getByText('5000 ft', { exact: true })).toBeVisible();
+    expectAbove(page.getByText('5000 ft', { exact: true }), page.getByText('GND'));
   });
 
   it('uses the selected altitude unit', async () => {

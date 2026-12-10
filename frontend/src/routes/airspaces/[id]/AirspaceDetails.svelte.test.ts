@@ -64,3 +64,19 @@ it.each([413, 544, 915])('lays out airspace detail cards at width %s', async (wi
     ]);
   });
 });
+
+it('shows the unit of a numeric limit separately in the summary', async () => {
+  render(AirspaceDetails, {
+    altitudeUnit: 'm',
+    backLabel: 'Back',
+    id: '1:0:0',
+    locale: 'en',
+    map,
+    onBack: () => {},
+  });
+
+  await expect.element(page.getByText('Upper', { exact: true })).toBeVisible();
+  let upper = page.getByText('Upper', { exact: true }).element().closest('.value-tile')!;
+  await expect.element(upper.querySelector<HTMLElement>('.value')).toHaveTextContent(/^1524$/);
+  await expect.element(upper.querySelector<HTMLElement>('.unit')).toHaveTextContent(/^m$/);
+});

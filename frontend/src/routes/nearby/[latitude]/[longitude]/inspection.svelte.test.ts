@@ -301,6 +301,33 @@ describe('airspaces', () => {
     }
   });
 
+  it('sorts the airspaces by lower limit and keeps the hit order for equal limits', async () => {
+    let { map, airspace, inspection } = setup();
+    map.addSource('airspace', 'airspace-hit');
+    let limits = {
+      '1:0:0': { referenceDatum: 2, unit: 6, value: 65 },
+      '1:0:1': { referenceDatum: 1, unit: 1, value: 1000 },
+      '1:0:2': { referenceDatum: 0, unit: 0, value: 500 },
+      '1:0:3': { referenceDatum: 0, unit: 0, value: 0 },
+      '1:0:4': { referenceDatum: 1, unit: 0, value: 500 },
+    };
+    let features = Object.entries(limits).map(([id, lowerLimit]) => ({
+      ...airspaceFeature(id),
+      properties: { ...airspaceFeature(id).properties, lowerLimit },
+    }));
+    map.airspaceData = Promise.resolve({ type: 'FeatureCollection', features });
+    map.hits = Object.keys(limits).map((id) => airspaceHit(id));
+    activateAirspace(airspace);
+
+    await expect
+      .poll(() =>
+        inspection.airspaces.type === 'ready'
+          ? inspection.airspaces.items.map((item) => item.properties.id)
+          : null,
+      )
+      .toEqual(['1:0:3', '1:0:1', '1:0:2', '1:0:4', '1:0:0']);
+  });
+
   it('queries again for a new position and stops listening to the old one', async () => {
     let { map, airspace, inputs, inspection } = setup();
     map.addSource('airspace', 'airspace-hit');

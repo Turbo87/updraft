@@ -1,6 +1,6 @@
 import type { Feature, FeatureCollection } from 'geojson';
 import type { GeoJSONSource, MapEventType, Map as MapLibreMap } from 'maplibre-gl';
-import type { AirspaceProperties } from '#lib/airspace.js';
+import type { AirspaceLimit, AirspaceProperties } from '#lib/airspace.js';
 import type { MapState } from '#lib/map-state.svelte.js';
 import type { LatLon } from '#lib/protocol/generated/LatLon.js';
 import type { PublishedTrafficTarget } from '#lib/protocol/generated/PublishedTrafficTarget.js';
@@ -124,6 +124,9 @@ export class MapInspection {
    *
    * The result stays `loading` until the features load. A new query discards
    * the features of an earlier one.
+   *
+   * The airspaces are sorted by lower limit. Airspaces with equal lower limits
+   * keep the hit order.
    */
   #queryAirspaces(map: MapLibreMap, position: LatLon, generation: number): () => void {
     let { airspace } = this.#inputs;
@@ -175,7 +178,9 @@ export class MapInspection {
             );
             this.#airspaces = {
               type: 'ready',
-              items: ids.flatMap((id) => features.get(id) ?? []) as InspectedAirspace[],
+              items: (ids.flatMap((id) => features.get(id) ?? []) as InspectedAirspace[]).sort(
+                compareLowerLimits,
+              ),
             };
           },
           (error: unknown) => {
@@ -290,6 +295,26 @@ export class MapInspection {
     };
   }
 }
+
+function compareLowerLimits(a: InspectedAirspace, b: InspectedAirspace): number {
+  return limitMeters(a.properties.lowerLimit) - limitMeters(b.properties.lowerLimit);
+}
+
+/**
+ * Converts an airspace limit to meters for sorting.
+ *
+ * An AGL limit counts as if the ground were at 0 m MSL, because the terrain
+ * elevation at the position is not known here. A flight level counts as its
+ * pressure altitude.
+ */
+function limitMeters(limit: AirspaceLimit): number {
+  if ('unlimited' in limit) return Infinity;
+  return limit.unit === 0 ? limit.value : limit.value * FEET_PER_UNIT[limit.unit] * METERS_PER_FOOT;
+}
+
+const METERS_PER_FOOT = 0.3048;
+/** The feet in one limit unit: feet (`1`) or flight levels (`6`). */
+const FEET_PER_UNIT = { 1: 1, 6: 100 };
 
 function compareLandableFirst(a: WaypointFeature, b: WaypointFeature): number {
   return Number(isLandable(b)) - Number(isLandable(a));

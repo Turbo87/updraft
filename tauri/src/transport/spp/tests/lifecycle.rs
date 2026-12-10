@@ -1,5 +1,6 @@
 use super::super::supervisor::{maintain, spawn_maintained};
 use super::support::*;
+use crate::debug_recording::RecordingSource;
 use crate::driver::tests as driver_tests;
 use std::sync::Arc;
 use std::time::Duration;
@@ -22,6 +23,7 @@ async fn terminal_event_reconnects_after_the_current_delay_on_the_same_channel()
         ADDRESS.to_owned(),
         STANDARD_SPP_SERVICE_UUID,
         driver(),
+        RecordingSource::detached(),
         platform.clone(),
         stop_receiver,
     ));
@@ -60,6 +62,7 @@ async fn stopping_before_the_task_starts_does_not_acquire_the_platform() {
         ADDRESS.to_owned(),
         STANDARD_SPP_SERVICE_UUID,
         driver(),
+        RecordingSource::detached(),
         platform.clone(),
     );
 
@@ -81,6 +84,7 @@ async fn stopping_an_active_spp_attempt_cancels_and_waits_for_disconnection() {
         ADDRESS.to_owned(),
         STANDARD_SPP_SERVICE_UUID,
         driver(),
+        RecordingSource::detached(),
         platform.clone(),
     );
     tokio::task::yield_now().await;
@@ -121,6 +125,7 @@ async fn driver_termination_cancels_an_active_attempt_without_reconnecting() {
             ADDRESS.to_owned(),
             STANDARD_SPP_SERVICE_UUID,
             driver.handle.clone(),
+            RecordingSource::detached(),
             platform.clone(),
         );
         tokio::task::yield_now().await;
@@ -149,6 +154,7 @@ async fn intentional_stop_suppresses_terminal_disconnect_warning() {
         ADDRESS.to_owned(),
         STANDARD_SPP_SERVICE_UUID,
         driver(),
+        RecordingSource::detached(),
         platform.clone(),
     );
     tokio::task::yield_now().await;
@@ -179,6 +185,7 @@ async fn stopping_after_spp_start_rejection_does_not_cancel_another_attempt() {
         ADDRESS.to_owned(),
         STANDARD_SPP_SERVICE_UUID,
         driver(),
+        RecordingSource::detached(),
         platform.clone(),
     );
     tokio::task::yield_now().await;
@@ -204,6 +211,7 @@ async fn stopping_wins_when_a_terminal_spp_event_is_already_ready() {
         ADDRESS.to_owned(),
         STANDARD_SPP_SERVICE_UUID,
         driver(),
+        RecordingSource::detached(),
         platform.clone(),
     );
     tokio::task::yield_now().await;

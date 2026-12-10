@@ -34,7 +34,7 @@ fn stop(recorder: &DebugRecorder) {
     assert_ok!(recorder.stop().blocking_recv());
 }
 
-fn recording_names(directory: &Path) -> Vec<String> {
+pub(crate) fn recording_names(directory: &Path) -> Vec<String> {
     let mut names: Vec<_> = assert_ok!(std::fs::read_dir(directory))
         .map(|entry| assert_ok!(entry).file_name().into_string().unwrap())
         .collect();
@@ -62,7 +62,7 @@ fn decompress(path: &Path) -> Vec<u8> {
 ///
 /// Packet times are relative to the first packet, because the file starts at
 /// the current UTC.
-fn summarize(path: &Path) -> String {
+pub(crate) fn summarize(path: &Path) -> String {
     let pcapng = decompress(path);
     let mut reader = assert_ok!(PcapNgReader::new(pcapng.as_slice()));
     let mut summary = String::new();

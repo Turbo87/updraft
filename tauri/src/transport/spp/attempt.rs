@@ -1,6 +1,8 @@
+use crate::debug_recording::RecordingSource;
 use crate::driver::DriverHandle;
 use base64::{Engine as _, engine::general_purpose::STANDARD};
 use std::pin::Pin;
+use std::time::Duration;
 use tauri::ipc::{Channel, InvokeResponseBody};
 #[cfg(target_os = "android")]
 use tauri::{AppHandle, Runtime};
@@ -60,6 +62,7 @@ pub async fn run_attempt(
     address: &str,
     service_uuid: Uuid,
     handle: &DriverHandle,
+    recording: &RecordingSource,
     platform: &dyn SppPlatform,
     events: &Channel,
     receiver: &mut mpsc::UnboundedReceiver<InvokeResponseBody>,
@@ -163,8 +166,13 @@ pub async fn run_attempt(
                             return AttemptResult::DriverStopped;
                         }
                     }
-                    SppEvent::Bytes { data, .. } => match STANDARD.decode(data) {
+                    SppEvent::Bytes {
+                        data,
+                        received_at_nanos,
+                    } => match STANDARD.decode(data) {
                         Ok(bytes) => {
+                            let received_at = Duration::from_nanos(received_at_nanos);
+                            recording.record_at(received_at, &bytes);
                             delivered_bytes |= !bytes.is_empty();
                             let input = Bytes::new(device_id, bytes);
                             if handle.send(input).await.is_err() {

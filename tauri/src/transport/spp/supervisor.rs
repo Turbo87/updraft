@@ -2,6 +2,7 @@ use super::super::reconnect::ReconnectBackoff;
 #[cfg(target_os = "android")]
 use super::attempt::AndroidSppPlatform;
 use super::attempt::{AttemptResult, SppPlatform, run_attempt};
+use crate::debug_recording::RecordingSource;
 use crate::driver::{DriverHandle, StopFn};
 use std::{pin::Pin, sync::Arc};
 use tauri::ipc::{Channel, InvokeResponseBody};
@@ -17,6 +18,7 @@ pub fn run<R: Runtime>(
     address: String,
     service_uuid: Uuid,
     handle: DriverHandle,
+    recording: RecordingSource,
     app: AppHandle<R>,
 ) -> StopFn {
     let Maintained { stop, task: _task } = spawn_maintained(
@@ -24,6 +26,7 @@ pub fn run<R: Runtime>(
         address,
         service_uuid,
         handle,
+        recording,
         Arc::new(AndroidSppPlatform(app)),
     );
     stop
@@ -34,6 +37,7 @@ pub async fn maintain(
     address: String,
     service_uuid: Uuid,
     handle: DriverHandle,
+    recording: RecordingSource,
     platform: Arc<dyn SppPlatform>,
     stop_receiver: oneshot::Receiver<()>,
 ) {
@@ -48,6 +52,7 @@ pub async fn maintain(
         address,
         service_uuid,
         handle,
+        recording,
         platform,
         events,
         receiver,
@@ -62,6 +67,7 @@ pub async fn maintain_on_channel(
     address: String,
     service_uuid: Uuid,
     handle: DriverHandle,
+    recording: RecordingSource,
     platform: Arc<dyn SppPlatform>,
     events: Channel,
     mut receiver: mpsc::UnboundedReceiver<InvokeResponseBody>,
@@ -75,6 +81,7 @@ pub async fn maintain_on_channel(
             &address,
             service_uuid,
             &handle,
+            &recording,
             platform.as_ref(),
             &events,
             &mut receiver,
@@ -106,6 +113,7 @@ pub fn spawn_maintained(
     address: String,
     service_uuid: Uuid,
     handle: DriverHandle,
+    recording: RecordingSource,
     platform: Arc<dyn SppPlatform>,
 ) -> Maintained {
     let (stop_sender, stop_receiver) = oneshot::channel();
@@ -114,6 +122,7 @@ pub fn spawn_maintained(
         address,
         service_uuid,
         handle,
+        recording,
         platform,
         stop_receiver,
     ));

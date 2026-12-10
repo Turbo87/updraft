@@ -295,6 +295,25 @@ test('shows overlapping nearby airspaces in MapLibre order', async ({ page, app 
   );
 });
 
+test('sorts AGL airspace limits with the terrain elevation', async ({ page, app }) => {
+  let airspaceFixture: GeoJSON.FeatureCollection<GeoJSON.Polygon, AirspaceProperties> =
+    structuredClone(AIRSPACE_BROWSER_FIXTURE);
+  // Without terrain, 200 m AGL is below 1000 ft MSL. With 642 m terrain, it is above.
+  airspaceFixture.features[0].properties.lowerLimit = { referenceDatum: 0, unit: 0, value: 200 };
+  airspaceFixture.features[1].properties.lowerLimit = { referenceDatum: 1, unit: 1, value: 1000 };
+  await page.addInitScript((data) => {
+    window.__updraftTestAirspaceData = data;
+  }, airspaceFixture);
+  await app.open('/');
+  await app.setPositionInspection({ terrainElevationMeters: 642, glide: null });
+  await emitAirspace(app, { type: 'active', generation: 1 });
+  await expect.poll(() => readAirspaceMapState(page)).not.toBeNull();
+
+  await clickMapPosition(page, { latitudeDegrees: 50.82, longitudeDegrees: 6.182 });
+  let airspaces = page.getByRole('region', { name: 'Airspaces' });
+  await expect(airspaces.getByRole('listitem')).toHaveText([/Köln RMZ/, /Düsseldorf CTR/]);
+});
+
 test('shows a placeholder without rendered features', async ({ page, app }) => {
   await app.open('/nearby/50.82/6.15');
   let sheet = page.getByRole('region', { name: 'Nearby' });

@@ -147,9 +147,11 @@ and the primary frequency. An unclassified airspace shows no class. The upper
 and the lower limit are on the right. The rows use the full features of the
 airspace source, because rendered features are clipped to map tiles. An icon
 shows the outline of the airspace shape in its map color and marks the
-selected position. The rows are sorted by lower limit. An AGL limit counts as
-if the ground were at 0 m MSL. Rows with equal lower limits keep the map hit
-order.
+selected position. The rows are sorted by lower limit. An AGL limit counts
+from the terrain elevation at the selected position. Without terrain at the
+position, an AGL limit counts as if the ground were at 0 m MSL. The rows show
+after the terrain elevation is known, so that no row moves later. Rows with
+equal lower limits keep the map hit order.
 
 ## Excluded behavior
 

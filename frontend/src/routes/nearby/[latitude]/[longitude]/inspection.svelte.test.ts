@@ -108,15 +108,22 @@ function setup() {
   let waypoints = new WaypointsStore();
   let mapState = new MapState();
   let traffic = new TrafficStore();
-  let inputs = $state<{ map: FakeMap | undefined; position: LatLon | null }>({
+  let inputs = $state<{
+    map: FakeMap | undefined;
+    position: LatLon | null;
+    /** The position inspection, like the route page passes it. */
+    ground: { elevation: number | null } | undefined;
+  }>({
     map,
     position: POSITION,
+    ground: { elevation: null },
   });
   let inspection!: MapInspection;
   dispose = $effect.root(() => {
     inspection = new MapInspection({
       map: () => inputs.map as unknown as MapLibreMap | undefined,
       position: () => inputs.position,
+      groundElevation: () => inputs.ground?.elevation,
       airspace,
       waypoints,
       waypointSourceStatus: () => mapState.waypointSourceStatus,
@@ -301,9 +308,15 @@ describe('airspaces', () => {
     }
   });
 
-  it('sorts the airspaces by lower limit and keeps the hit order for equal limits', async () => {
-    let { map, airspace, inspection } = setup();
-    map.addSource('airspace', 'airspace-hit');
+  function sortedAirspaceIds(inspection: MapInspection) {
+    return inspection.airspaces.type === 'ready'
+      ? inspection.airspaces.items.map((item) => item.properties.id)
+      : null;
+  }
+
+  function setupLowerLimits() {
+    let context = setup();
+    context.map.addSource('airspace', 'airspace-hit');
     let limits = {
       '1:0:0': { referenceDatum: 2, unit: 6, value: 65 },
       '1:0:1': { referenceDatum: 1, unit: 1, value: 1000 },
@@ -315,17 +328,49 @@ describe('airspaces', () => {
       ...airspaceFeature(id),
       properties: { ...airspaceFeature(id).properties, lowerLimit },
     }));
-    map.airspaceData = Promise.resolve({ type: 'FeatureCollection', features });
-    map.hits = Object.keys(limits).map((id) => airspaceHit(id));
+    context.map.airspaceData = Promise.resolve({ type: 'FeatureCollection', features });
+    context.map.hits = Object.keys(limits).map((id) => airspaceHit(id));
+    return context;
+  }
+
+  it('sorts the airspaces by lower limit and keeps the hit order for equal limits', async () => {
+    let { airspace, inspection } = setupLowerLimits();
     activateAirspace(airspace);
 
     await expect
-      .poll(() =>
-        inspection.airspaces.type === 'ready'
-          ? inspection.airspaces.items.map((item) => item.properties.id)
-          : null,
-      )
+      .poll(() => sortedAirspaceIds(inspection))
       .toEqual(['1:0:3', '1:0:1', '1:0:2', '1:0:4', '1:0:0']);
+  });
+
+  it('counts AGL lower limits from the terrain elevation at the position', async () => {
+    let { airspace, inputs, inspection } = setupLowerLimits();
+    inputs.ground = { elevation: 400 };
+    activateAirspace(airspace);
+
+    await expect
+      .poll(() => sortedAirspaceIds(inspection))
+      .toEqual(['1:0:1', '1:0:3', '1:0:4', '1:0:2', '1:0:0']);
+  });
+
+  it('waits for the terrain elevation before it shows the airspaces', async () => {
+    let { airspace, inputs, inspection } = setupLowerLimits();
+    inputs.ground = undefined;
+    activateAirspace(airspace);
+    flushSync();
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(inspection.airspaces).toEqual({ type: 'loading' });
+
+    inputs.ground = { elevation: 400 };
+    flushSync();
+    await expect
+      .poll(() => sortedAirspaceIds(inspection))
+      .toEqual(['1:0:1', '1:0:3', '1:0:4', '1:0:2', '1:0:0']);
+
+    // A new inspection with the same elevation keeps the result.
+    let result = inspection.airspaces;
+    inputs.ground = { elevation: 400 };
+    flushSync();
+    expect(inspection.airspaces).toBe(result);
   });
 
   it('queries again for a new position and stops listening to the old one', async () => {

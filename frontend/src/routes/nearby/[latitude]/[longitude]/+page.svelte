@@ -34,18 +34,19 @@
   let shownPositionKey = $state<string | null>(null);
   /** The map for the hit queries. MapLibre queries only find features on the visible canvas. */
   const queryMap = $derived(shownPositionKey === positionKey ? mapState.map : undefined);
-  const inspection = new MapInspection({
-    map: () => queryMap,
-    position: () => selectedPosition,
-    airspace,
-    waypoints,
-    waypointSourceStatus: () => mapState.waypointSourceStatus,
-    traffic,
-  });
   const positionInspector = new PositionInspector({
     client,
     position: () => selectedPosition,
     instruments: () => instruments.current,
+  });
+  const inspection = new MapInspection({
+    map: () => queryMap,
+    position: () => selectedPosition,
+    groundElevation: () => positionInspector.current?.terrainElevationMeters,
+    airspace,
+    waypoints,
+    waypointSourceStatus: () => mapState.waypointSourceStatus,
+    traffic,
   });
   const arrivals = new InspectionArrivals({
     client,

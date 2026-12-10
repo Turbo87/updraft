@@ -176,7 +176,7 @@
 <ResizableSheet
   label={m.nearby_heading()}
   bind:size
-  onCameraInset={(inset) => (sheetInset = inset)}
+  onCoveredArea={(inset) => (sheetInset = inset)}
   actions={selectedPosition ? actions : undefined}
 >
   {#snippet header({ compact }: { compact: boolean })}

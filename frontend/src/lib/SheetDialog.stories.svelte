@@ -15,7 +15,7 @@
       docs: {
         description: {
           component:
-            'Use this modal dialog to show the details and the actions of one item, such as a file. It blocks the page below it until it closes. The header shows the title, an optional description and icon, and a close button. Focus stays inside the dialog and returns to the previous element when the dialog closes. The close button, Escape, and a tap on the scrim request a close through `onClose`, and the parent then closes the controlled dialog. The `dialog` layout always shows a centered dialog. The `adaptive` layout shows a bottom sheet in a window that is narrower than 48rem or lower than 36rem, and a centered dialog otherwise. The bottom sheet has a fixed height and no drag handle, because it cannot be resized. Use `ResizableSheet` for content that stays next to the map. Use `ConfirmDialog` to confirm one action.',
+            'Use this modal dialog to show the details and the actions of one item, such as a file. It blocks the page below it until it closes. The header shows the title, an optional description and icon, and a close button. Focus stays inside the dialog and returns to the previous element when the dialog closes. The close button, Escape, and a tap on the scrim request a close through `onClose`, and the parent then closes the controlled dialog. The `dialog` layout always shows a centered dialog. The `adaptive` layout shows a bottom sheet in a window that is narrower than 48rem or lower than 36rem, and a centered dialog otherwise. The bottom sheet has a fixed height and no grabber, because it cannot be resized. Use `ResizableSheet` for details that stay next to the map and do not block it. Use `ConfirmDialog` to confirm one action.',
         },
       },
     },

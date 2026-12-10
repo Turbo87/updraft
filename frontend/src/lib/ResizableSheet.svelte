@@ -13,6 +13,7 @@
   type Props = {
     /** The accessible name of the sheet. */
     label: string;
+    /** The height in portrait. A drag, the mouse wheel, and the grabber change it. */
     size: SheetSize;
     /** The header. It gets `compact` while the list is scrolled away from its top. */
     header: Snippet<[{ compact: boolean }]>;
@@ -29,10 +30,10 @@
      * the bottom. In landscape, the panel covers the left. It gets a new value
      * after each change of the size or the screen size.
      */
-    onCameraInset: (inset: { bottom: number; left: number }) => void;
+    onCoveredArea: (area: { bottom: number; left: number }) => void;
   };
 
-  let { label, size = $bindable(), header, children, actions, onCameraInset }: Props = $props();
+  let { label, size = $bindable(), header, children, actions, onCoveredArea }: Props = $props();
 
   let screenWidth = $state(0);
   let screenHeight = $state(0);
@@ -66,8 +67,8 @@
 
   $effect(() => {
     if (screenHeight === 0) return;
-    if (landscape) onCameraInset({ bottom: 0, left: (sheet?.offsetLeft ?? 0) + sheetWidth });
-    else onCameraInset({ bottom: heights[size], left: 0 });
+    if (landscape) onCoveredArea({ bottom: 0, left: (sheet?.offsetLeft ?? 0) + sheetWidth });
+    else onCoveredArea({ bottom: heights[size], left: 0 });
   });
 
   /** The list scroll distance in CSS pixels that makes the header compact. */
@@ -197,7 +198,7 @@
         <button
           class="grabber"
           type="button"
-          aria-label={m.inspector_resize()}
+          aria-label={m.sheet_resize()}
           onclick={() => (size = nextSheetSize(size))}
         >
           <span></span>

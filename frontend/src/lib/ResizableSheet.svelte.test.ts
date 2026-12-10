@@ -27,7 +27,7 @@ const props = {
  */
 async function renderSheet(
   run: (
-    onCameraInset: ReturnType<typeof vi.fn>,
+    onCoveredArea: ReturnType<typeof vi.fn>,
     rendered: Awaited<ReturnType<typeof render<typeof ResizableSheet>>>,
   ) => Promise<void>,
 ) {
@@ -35,9 +35,9 @@ async function renderSheet(
     await page.viewport(400, 800);
     root.style.setProperty('--safe-area-top', '20px');
     root.style.setProperty('--duration-base', '0s');
-    let onCameraInset = vi.fn();
-    let rendered = await render(ResizableSheet, { ...props, size: 'half', onCameraInset });
-    await run(onCameraInset, rendered);
+    let onCoveredArea = vi.fn();
+    let rendered = await render(ResizableSheet, { ...props, size: 'half', onCoveredArea });
+    await run(onCoveredArea, rendered);
   });
 }
 
@@ -89,24 +89,24 @@ function wheel(target: Element, deltaY: number): WheelEvent {
 
 describe('ResizableSheet.svelte', () => {
   it('opens at half of the screen and reports the covered map height', async () => {
-    await renderSheet(async (onCameraInset) => {
-      await expect.poll(() => onCameraInset.mock.lastCall).toEqual([{ bottom: 440, left: 0 }]);
+    await renderSheet(async (onCoveredArea) => {
+      await expect.poll(() => onCoveredArea.mock.lastCall).toEqual([{ bottom: 440, left: 0 }]);
       await expect.poll(sheetHeight).toBe(440);
     });
   });
 
   it('cycles the size with the grabber', async () => {
-    await renderSheet(async (onCameraInset) => {
+    await renderSheet(async (onCoveredArea) => {
       let grabber = page.getByRole('button', { name: 'Resize panel' });
 
       // Full stops 24 pixels below the top safe area.
       await grabber.click();
-      await expect.poll(() => onCameraInset.mock.lastCall).toEqual([{ bottom: 756, left: 0 }]);
+      await expect.poll(() => onCoveredArea.mock.lastCall).toEqual([{ bottom: 756, left: 0 }]);
       await expect.poll(sheetHeight).toBe(756);
 
       // Peek shows the header and the actions but no list.
       await grabber.click();
-      let peek = onCameraInset.mock.lastCall![0].bottom;
+      let peek = onCoveredArea.mock.lastCall![0].bottom;
       await expect.poll(sheetHeight).toBe(peek);
       expect(listHeight()).toBe(0);
 
@@ -116,17 +116,17 @@ describe('ResizableSheet.svelte', () => {
   });
 
   it('resizes with a touch drag on the list below full height', async () => {
-    await renderSheet(async (onCameraInset) => {
+    await renderSheet(async (onCoveredArea) => {
       await expect.poll(sheetHeight).toBe(440);
 
       let move = touchDrag(page.getByText('Row 2', { exact: true }).element(), 600, 400);
       expect(move.defaultPrevented).toBe(true);
-      await expect.poll(() => onCameraInset.mock.lastCall).toEqual([{ bottom: 756, left: 0 }]);
+      await expect.poll(() => onCoveredArea.mock.lastCall).toEqual([{ bottom: 756, left: 0 }]);
     });
   });
 
   it('scrolls the list at full height and collapses from the top of the list', async () => {
-    await renderSheet(async (onCameraInset, { rerender }) => {
+    await renderSheet(async (onCoveredArea, { rerender }) => {
       await rerender({ size: 'full' });
       await expect.poll(sheetHeight).toBe(756);
       let row = page.getByText('Row 2', { exact: true }).element();
@@ -138,13 +138,13 @@ describe('ResizableSheet.svelte', () => {
 
       list().scrollTop = 0;
       expect(touchDrag(row, 300, 700).defaultPrevented).toBe(true);
-      await expect.poll(() => onCameraInset.mock.lastCall).toEqual([{ bottom: 440, left: 0 }]);
+      await expect.poll(() => onCoveredArea.mock.lastCall).toEqual([{ bottom: 440, left: 0 }]);
     });
   });
 
   it('resizes with a mouse drag and ignores the click that ends it', async () => {
     let onclick = vi.fn();
-    await renderSheet(async (onCameraInset, { rerender }) => {
+    await renderSheet(async (onCoveredArea, { rerender }) => {
       await rerender({
         actions: createRawSnippet(() => ({
           render: () => '<button type="button">Act</button>',
@@ -160,7 +160,7 @@ describe('ResizableSheet.svelte', () => {
       mouse('pointermove', window, 500);
       mouse('pointerup', window, 500);
       button.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
-      await expect.poll(() => onCameraInset.mock.lastCall).toEqual([{ bottom: 756, left: 0 }]);
+      await expect.poll(() => onCoveredArea.mock.lastCall).toEqual([{ bottom: 756, left: 0 }]);
       expect(onclick).not.toHaveBeenCalled();
 
       await page.getByRole('button', { name: 'Act' }).click();
@@ -169,19 +169,19 @@ describe('ResizableSheet.svelte', () => {
   });
 
   it('changes the size with the mouse wheel before the list scrolls', async () => {
-    await renderSheet(async (onCameraInset) => {
+    await renderSheet(async (onCoveredArea) => {
       await expect.poll(sheetHeight).toBe(440);
       let row = page.getByText('Row 2', { exact: true }).element();
 
       expect(wheel(row, 100).defaultPrevented).toBe(true);
-      await expect.poll(() => onCameraInset.mock.lastCall).toEqual([{ bottom: 756, left: 0 }]);
+      await expect.poll(() => onCoveredArea.mock.lastCall).toEqual([{ bottom: 756, left: 0 }]);
 
       list().scrollTop = 100;
       expect(wheel(row, -100).defaultPrevented).toBe(false);
 
       list().scrollTop = 0;
       expect(wheel(row, -100).defaultPrevented).toBe(true);
-      await expect.poll(() => onCameraInset.mock.lastCall).toEqual([{ bottom: 440, left: 0 }]);
+      await expect.poll(() => onCoveredArea.mock.lastCall).toEqual([{ bottom: 440, left: 0 }]);
     });
   });
 
@@ -189,12 +189,12 @@ describe('ResizableSheet.svelte', () => {
     await withViewport(async (root) => {
       await page.viewport(800, 400);
       root.style.setProperty('--safe-area-left', '30px');
-      let onCameraInset = vi.fn();
-      await render(ResizableSheet, { ...props, size: 'peek', onCameraInset });
+      let onCoveredArea = vi.fn();
+      await render(ResizableSheet, { ...props, size: 'peek', onCoveredArea });
       let sheet = page.getByRole('region', { name: 'Nearby' });
 
       // The panel is 46 % of the screen wide and 8 pixels from the screen edges.
-      await expect.poll(() => onCameraInset.mock.lastCall).toEqual([{ bottom: 0, left: 406 }]);
+      await expect.poll(() => onCoveredArea.mock.lastCall).toEqual([{ bottom: 0, left: 406 }]);
       let bounds = sheet.element().getBoundingClientRect();
       expect([bounds.left, bounds.top, bounds.width, bounds.height]).toEqual([38, 8, 368, 384]);
       // The header keeps the space that the grabber takes in portrait.
@@ -210,7 +210,7 @@ describe('ResizableSheet.svelte', () => {
   });
 
   it('makes the header compact while the scrolled list is at full size', async () => {
-    await renderSheet(async (_onCameraInset, { rerender }) => {
+    await renderSheet(async (_onCoveredArea, { rerender }) => {
       await rerender({
         size: 'full',
         header: createRawSnippet((state: () => { compact: boolean }) => ({
@@ -235,11 +235,11 @@ describe('ResizableSheet.svelte', () => {
   });
 
   it('follows a size change from the parent', async () => {
-    await renderSheet(async (onCameraInset, { rerender }) => {
+    await renderSheet(async (onCoveredArea, { rerender }) => {
       await expect.poll(sheetHeight).toBe(440);
 
       await rerender({ size: 'full' });
-      await expect.poll(() => onCameraInset.mock.lastCall).toEqual([{ bottom: 756, left: 0 }]);
+      await expect.poll(() => onCoveredArea.mock.lastCall).toEqual([{ bottom: 756, left: 0 }]);
       await expect.poll(sheetHeight).toBe(756);
     });
   });

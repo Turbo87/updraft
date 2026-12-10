@@ -73,7 +73,8 @@ mod tests {
         "unixTimeMilliseconds": 1767268800000,
         "altitudeEllipsoidMeters": 247.0,
         "trackDegrees": 270.0,
-        "groundSpeedMetersPerSecond": 23.15
+        "groundSpeedMetersPerSecond": 23.15,
+        "receivedAtNanos": 1000000000
     }"#;
 
     /// `COMPLETE` with one optional field renamed, as a drifted
@@ -84,7 +85,8 @@ mod tests {
         "unixTimeMilliseconds": 1767268800000,
         "altitudeEllipsoidMeters": 247.0,
         "trackDegreesss": 270.0,
-        "groundSpeedMetersPerSecond": 23.15
+        "groundSpeedMetersPerSecond": 23.15,
+        "receivedAtNanos": 1000000000
     }"#;
 
     /// What the platform reports while the receiver has a position but no
@@ -95,7 +97,8 @@ mod tests {
         "unixTimeMilliseconds": 1767268801000,
         "altitudeEllipsoidMeters": null,
         "trackDegrees": null,
-        "groundSpeedMetersPerSecond": null
+        "groundSpeedMetersPerSecond": null,
+        "receivedAtNanos": 1000000000
     }"#;
 
     fn driver() -> DriverHandle {
@@ -128,6 +131,7 @@ mod tests {
             track_degrees: None,
             ground_speed_meters_per_second: None,
             unix_time_milliseconds: 1_767_268_800_000,
+            received_at_nanos: 1_000_000_000,
         });
 
         assert_some_eq!(

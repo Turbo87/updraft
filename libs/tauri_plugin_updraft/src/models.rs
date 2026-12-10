@@ -48,6 +48,9 @@ pub struct Fix {
     pub altitude_ellipsoid_meters: Option<f64>,
     pub track_degrees: Option<f64>,
     pub ground_speed_meters_per_second: Option<f64>,
+    /// The time at which the app received the fix, in nanoseconds of the
+    /// Android `CLOCK_MONOTONIC` clock.
+    pub received_at_nanos: u64,
 }
 
 /// One event from an Android Bluetooth SPP connection attempt.

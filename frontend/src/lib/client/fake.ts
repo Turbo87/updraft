@@ -21,6 +21,7 @@ import type {
   EnrouteDownloadStatus,
   EnrouteDownloadSubscription,
   ManagedFileDetails,
+  PositionInspection,
   SelectedDataFile,
   TerrainStatus,
   TerrainSubscription,
@@ -115,6 +116,17 @@ export class FakeClient implements UpdraftClient {
   }
   async setNavigationTarget(target: NavigationTarget | null): Promise<boolean> {
     return this.#reply(['setNavigationTarget', target]);
+  }
+
+  #positionInspection: PositionInspection = { terrainElevationMeters: null, glide: null };
+
+  /** Returns the inspection that `setPositionInspection()` set, for every position. */
+  async inspectPosition(): Promise<PositionInspection> {
+    return this.#positionInspection;
+  }
+
+  setPositionInspection(inspection: PositionInspection): void {
+    this.#positionInspection = inspection;
   }
 
   #basemaps: BasemapStatus = { generation: 0, sources: [] };

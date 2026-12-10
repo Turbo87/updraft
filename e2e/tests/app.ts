@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 import type { GeoJSONSourceSpecification } from 'maplibre-gl';
 import type { AppContext } from '#lib/app-context';
-import type { BasemapStatus, TerrainStatus } from '#lib/client';
+import type { BasemapStatus, PositionInspection, TerrainStatus } from '#lib/client';
 import type {
   DataFileCommand,
   ExternalDeviceCommand,
@@ -86,6 +86,9 @@ function createApp(page: Page) {
     },
     async emitTerrain(value: TerrainStatus) {
       await page.evaluate((value) => window.__updraftFake!.emitTerrain(value), value);
+    },
+    async setPositionInspection(value: PositionInspection) {
+      await page.evaluate((value) => window.__updraftFake!.setPositionInspection(value), value);
     },
     async emitNavigation(target: NavigationTarget | null) {
       await this.emit({ topic: 'navigation', value: target && targetNavigation(target) });

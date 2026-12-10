@@ -135,6 +135,25 @@ describe('FakeClient', () => {
 
     await expect(client.getBondedBluetoothDevices()).resolves.toEqual(bondedBluetoothDevices);
   });
+
+  it('returns no inspection values until a test sets them', async () => {
+    let client = new FakeClient();
+    await expect(client.inspectPosition()).resolves.toEqual({
+      terrainElevationMeters: null,
+      glide: null,
+    });
+
+    let inspection = {
+      terrainElevationMeters: 642,
+      glide: {
+        arrival: { marginMeters: 410, status: 'reachable' as const },
+        requiredGlideRatio: 24,
+        stale: false,
+      },
+    };
+    client.setPositionInspection(inspection);
+    await expect(client.inspectPosition()).resolves.toEqual(inspection);
+  });
 });
 
 it.each([

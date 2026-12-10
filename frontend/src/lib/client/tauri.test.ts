@@ -35,6 +35,14 @@ it('forwards a typed settings change', async () => {
   expect(mocks.invoke).toHaveBeenCalledExactlyOnceWith('change_setting', { change });
 });
 
+it('inspects a position and returns the inspection', async () => {
+  let inspection = { terrainElevationMeters: 642, glide: null };
+  mocks.invoke.mockResolvedValue(inspection);
+  let position = { latitudeDegrees: 50.5, longitudeDegrees: 6.25 };
+  expect(await new TauriClient().inspectPosition(position)).toEqual(inspection);
+  expect(mocks.invoke).toHaveBeenCalledExactlyOnceWith('inspect_position', position);
+});
+
 it.each([
   ['setAirspaceEnabled', 'set_airspace_enabled'],
   ['setWaypointsEnabled', 'set_waypoints_enabled'],

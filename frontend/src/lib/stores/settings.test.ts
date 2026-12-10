@@ -26,6 +26,7 @@ describe('SettingsStore', () => {
       trailLength: 300,
       trailDriftCompensation: true,
       ownshipDeadReckoning: false,
+      debugRecording: false,
       units: { altitude: 'ft', distance: 'nm', speed: 'kt', verticalSpeed: 'ft/min' },
     });
     store.apply({ topic: 'settings', value: structuredClone(value) });
@@ -51,6 +52,7 @@ describe('SettingsStore', () => {
       trailLength: 60,
       trailDriftCompensation: false,
       ownshipDeadReckoning: true,
+      debugRecording: false,
       energyCompensation: true,
       flarmPositionCorrection: true,
       units: { altitude: 'm', distance: 'km', speed: 'km/h', verticalSpeed: 'm/s' },

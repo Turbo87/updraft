@@ -12,4 +12,9 @@ export type Settings = { flarmPositionCorrection: boolean, energyCompensation: b
 /**
  * Whether the map advances the ownship symbol between GPS fixes.
  */
-ownshipDeadReckoning: boolean, locale: Locale | null, polar: PolarId, arrivalReserve: ArrivalReserve, units: UnitSettings, };
+ownshipDeadReckoning: boolean, 
+/**
+ * Whether the shell writes the data from devices and sensors to a debug
+ * recording. The core doesn't use this value.
+ */
+debugRecording: boolean, locale: Locale | null, polar: PolarId, arrivalReserve: ArrivalReserve, units: UnitSettings, };

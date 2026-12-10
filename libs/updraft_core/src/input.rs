@@ -134,6 +134,9 @@ pub enum ChangeSetting {
     OwnshipDeadReckoning {
         enabled: bool,
     },
+    DebugRecording {
+        enabled: bool,
+    },
 }
 
 /// Selects the persisted glide polar.

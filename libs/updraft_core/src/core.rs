@@ -797,6 +797,7 @@ impl Input for ChangeSetting {
             Self::OwnshipDeadReckoning { enabled } => {
                 core.settings.ownship_dead_reckoning = enabled;
             }
+            Self::DebugRecording { enabled } => core.settings.debug_recording = enabled,
         }
         if core.settings == previous {
             return Update::empty();

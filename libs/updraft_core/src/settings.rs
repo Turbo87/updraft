@@ -128,6 +128,10 @@ pub struct Settings {
     /// Whether the map advances the ownship symbol between GPS fixes.
     #[serde(default = "ownship_dead_reckoning_default")]
     pub ownship_dead_reckoning: bool,
+    /// Whether the shell writes the data from devices and sensors to a debug
+    /// recording. The core doesn't use this value.
+    #[serde(default)]
+    pub debug_recording: bool,
     pub locale: Option<Locale>,
     #[serde(default)]
     pub polar: PolarId,
@@ -160,6 +164,7 @@ impl Default for Settings {
             trail_length: TrailLength::default(),
             trail_drift_compensation: false,
             ownship_dead_reckoning: ownship_dead_reckoning_default(),
+            debug_recording: false,
             locale: None,
             polar: PolarId::default(),
             arrival_reserve: ArrivalReserve::default(),

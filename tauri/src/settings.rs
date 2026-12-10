@@ -256,6 +256,7 @@ mod tests {
                 trail_length: assert_ok!(updraft_core::TrailLength::try_from(300)),
                 trail_drift_compensation: true,
                 ownship_dead_reckoning: false,
+                debug_recording: true,
                 flarm_position_correction: false,
                 climb_average_method: updraft_core::ClimbAverageMethod::Average30s,
                 energy_compensation: false,

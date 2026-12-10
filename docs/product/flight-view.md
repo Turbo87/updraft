@@ -94,7 +94,10 @@ coordinate with six decimal places. A marker shows the selected position on
 the map. The map inspection shows as a sheet above the flight view. The sheet does not block map input outside the sheet, so a map
 tap while the sheet is open selects a new position. A new selection replaces
 the history entry of the route, so one Back returns to the map. Back and the
-close button close the sheet.
+close button close the sheet. The close button and Navigate here add no history
+entry, so a later Back does not open the sheet again. After a map tap, they go
+back to the map entry. For a route that did not open from the map, the map
+replaces the route entry.
 
 In portrait, the sheet is at the bottom and covers the infobox dock. It has
 three fixed heights that do not depend on its content. Peek shows only the

@@ -205,7 +205,7 @@ test('opens a tapped map position and updates its ownship relation', async ({ pa
   await expect(sheet.getByText('Bearing 212°')).toBeVisible();
 
   await sheet.getByRole('button', { name: 'Back to map' }).click();
-  await expect(page).toHaveURL('/');
+  await expect(page).toHaveURL((url) => url.pathname === '/');
   await expect(sheet).not.toBeAttached();
 
   await app.open('/nearby/91/6.186');
@@ -492,30 +492,29 @@ test('resumes follow mode when the nearby page closes', async ({ page, app }) =>
   await expectMapPosition(page, POSITION_B, selectedCenter);
 
   await page.getByRole('button', { name: 'Back to map' }).click();
-  await expect(page).toHaveURL('/');
+  await expect(page).toHaveURL((url) => url.pathname === '/');
   await expectMapPosition(page, POSITION_B);
   await expect(page.getByRole('button', { name: 'Return to position' })).not.toBeAttached();
 });
 
-test('adds a map history entry when the inspector opened from the map closes', async ({
+test('returns to the map history entry when the inspector opened from the map closes', async ({
   page,
   app,
 }) => {
   await app.open('/');
   await clickMapPosition(page, { latitudeDegrees: 50.82, longitudeDegrees: 6.182 });
-  let nearbyUrl = page.url();
   let sheet = page.getByRole('region', { name: 'Nearby' });
 
   await sheet.getByRole('button', { name: 'Back to map' }).click();
   await expect(page).toHaveURL((url) => url.pathname === '/');
   await expect(sheet).not.toBeAttached();
 
+  // The map entry is the first entry, so Back leaves the application.
   await page.goBack();
-  await expect(page).toHaveURL(nearbyUrl);
-  await expect(sheet).toBeVisible();
+  await expect(page).toHaveURL('about:blank');
 });
 
-test('adds a map history entry when a direct nearby URL navigates', async ({ page, app }) => {
+test('replaces the history entry of a direct nearby URL with the map', async ({ page, app }) => {
   await app.open('/nearby/50.823/6.186');
   let sheet = page.getByRole('region', { name: 'Nearby' });
 
@@ -524,8 +523,7 @@ test('adds a map history entry when a direct nearby URL navigates', async ({ pag
   await expect(sheet).not.toBeAttached();
 
   await page.goBack();
-  await expect(page).toHaveURL((url) => url.pathname === '/nearby/50.823/6.186');
-  await expect(sheet).toBeVisible();
+  await expect(page).toHaveURL('about:blank');
 });
 
 test('keeps follow mode off after a map drag while the inspector is open', async ({
@@ -547,7 +545,7 @@ test('keeps follow mode off after a map drag while the inspector is open', async
   await page.mouse.up();
 
   await page.getByRole('button', { name: 'Back to map' }).click();
-  await expect(page).toHaveURL('/');
+  await expect(page).toHaveURL((url) => url.pathname === '/');
   await expect(page.getByRole('button', { name: 'Return to position' })).toBeVisible();
   await page.waitForFunction(() => !window.__updraftApp!.mapState.map!.isMoving());
   let draggedCenter = await readMapCenter(page);

@@ -1,9 +1,22 @@
+<script module lang="ts">
+  // Detail pages unmount the inspection, so the origin outlives this component.
+  let openedFromMap = false;
+
+  /** The routes that the inspection links to, and the inspection itself for a new selection. */
+  const INSPECTION_ROUTES = new Set([
+    '/nearby/[latitude]/[longitude]',
+    '/airspaces/[id]',
+    '/traffic/[id]',
+    '/waypoints/[id]',
+  ]);
+</script>
+
 <script lang="ts">
   import type { Map as MapLibreMap, PaddingOptions } from 'maplibre-gl';
   import type { SheetSize } from '#lib/sheet-sizes.js';
 
   import { untrack } from 'svelte';
-  import { goto } from '$app/navigation';
+  import { afterNavigate, goto } from '$app/navigation';
   import { resolve } from '$app/paths';
   import { page } from '$app/state';
   import { Marker } from 'maplibre-gl';
@@ -150,7 +163,7 @@
     error = false;
     try {
       if (await client.setNavigationTarget({ type: 'mapPosition', ...selectedPosition })) {
-        await goto(resolve('/'));
+        await returnToMap();
       } else {
         error = true;
       }
@@ -161,8 +174,25 @@
     }
   }
 
+  afterNavigate(({ from, type }) => {
+    let route = from?.route.id ?? null;
+    if (type === 'enter') openedFromMap = false;
+    else if (route === '/') openedFromMap = true;
+    else if (route === null || !INSPECTION_ROUTES.has(route)) openedFromMap = false;
+  });
+
+  /**
+   * Returns to the map without a new history entry, so that Back does not open
+   * the inspection again. After a map selection, the map entry is the previous
+   * entry. Otherwise, the map replaces the inspection entry.
+   */
+  async function returnToMap() {
+    if (openedFromMap) history.back();
+    else await goto(resolve('/'), { replaceState: true });
+  }
+
   function close() {
-    void goto(resolve('/'));
+    void returnToMap();
   }
 
   const locale = $derived(settings.current.locale ?? getLocale());

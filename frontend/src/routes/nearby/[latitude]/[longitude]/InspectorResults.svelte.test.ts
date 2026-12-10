@@ -6,6 +6,7 @@ import { page } from 'vitest/browser';
 
 import '../../../../app.css';
 
+import { AIRSPACE_BROWSER_FIXTURE } from '#lib/map/airspace.fixture.js';
 import { trafficTarget } from '#lib/traffic.fixture.js';
 import InspectorResults from './InspectorResults.svelte';
 
@@ -23,7 +24,7 @@ const waypoint = {
     notes: '',
   },
 };
-const airspace = { id: '1:0', name: 'Test CTR', type: 4, icaoClass: 3 };
+const airspace = AIRSPACE_BROWSER_FIXTURE.features[0];
 const traffic = {
   id: 'flarm:ABC123',
   target: trafficTarget('flarm:ABC123', { position, altitudeMslMeters: 1200 }),
@@ -36,9 +37,12 @@ type Props = ComponentProps<typeof InspectorResults>;
 function renderResults(results: Pick<Props, 'waypoints' | 'airspaces' | 'traffic'>) {
   return render(InspectorResults, {
     ...results,
+    arrivals: new Map(),
+    position,
     locale: 'en',
     ownship: null,
     units: { altitude: 'm', distance: 'km', speed: 'km/h', verticalSpeed: 'm/s' },
+    climbAverageMethod: 'smoothed20s',
   });
 }
 

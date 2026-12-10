@@ -262,6 +262,16 @@ A removed target remains in that mounted result as unavailable. A later update
 for the same ID restores it. `/traffic/[id]` supports direct visits and the same
 live or unavailable behavior.
 
+Each traffic row in the map inspection shows the callsign and the registration,
+from the same sources as the details. Without both, the row shows the FLARM
+ID. Below are the pilot and the aircraft model, or the traffic type without a
+model. The altitude relative to the ownship is on the right, above the MSL
+altitude. Stale and unavailable rows are grey. Gliders, hang gliders,
+paragliders, and unknown traffic show the average climb with the shared climb
+averaging method instead. A climb is green and a sink is red. The relative
+altitude moves below the climb, or the MSL altitude without an ownship
+altitude. Stale and unavailable targets show no climb.
+
 Traffic details show callsign, registration, aircraft model, and pilot from
 broadcast identity when available. United FlarmNet supplies missing values and
 adds airfield, frequency, and FLARM ID. Empty fields are hidden. The identity

@@ -1,20 +1,6 @@
-import type { AirspaceLimit } from '#lib/airspace.js';
-import type { AltitudeUnit } from '#lib/protocol/generated/AltitudeUnit.js';
 import type { Locale } from '#lib/protocol/generated/Locale.js';
 
 import { m } from '#lib/paraglide/messages.js';
-import { convertAltitude } from '#lib/units.js';
-
-export function formatAirspaceLimit(limit: AirspaceLimit, altitudeUnit: AltitudeUnit): string {
-  if ('unlimited' in limit) return 'UNL';
-  if (limit.unit === 0 && limit.referenceDatum === 0 && limit.value === 0) return 'GND';
-  if (limit.unit === 6 && limit.referenceDatum === 2) return `FL ${limit.value}`;
-
-  let meters = limit.unit === 0 ? limit.value : limit.value * 0.3048;
-  let value = Math.round(convertAltitude(meters, altitudeUnit));
-  let reference = limit.referenceDatum === 0 ? 'AGL' : 'MSL';
-  return `${value} ${altitudeUnit} ${reference}`;
-}
 
 export function formatAirspaceDateTime(value: string, locale: Locale): string {
   return new Intl.DateTimeFormat(locale, {

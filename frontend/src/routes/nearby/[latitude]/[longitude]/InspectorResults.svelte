@@ -1,7 +1,10 @@
 <script lang="ts">
+  import type { ClimbAverageMethod } from '#lib/protocol/generated/ClimbAverageMethod.js';
   import type { GpsInstruments } from '#lib/protocol/generated/GpsInstruments.js';
+  import type { LatLon } from '#lib/protocol/generated/LatLon.js';
   import type { Locale } from '#lib/protocol/generated/Locale.js';
   import type { UnitSettings } from '#lib/protocol/generated/UnitSettings.js';
+  import type { WaypointArrival } from './arrivals.svelte';
   import type {
     InspectedAirspace,
     InspectionResult,
@@ -10,20 +13,35 @@
   } from './inspection.svelte';
 
   import { m } from '#lib/paraglide/messages.js';
-  import NearbyAirspaces from './NearbyAirspaces.svelte';
-  import NearbyTraffic from './NearbyTraffic.svelte';
-  import NearbyWaypoints from './NearbyWaypoints.svelte';
+  import AirspaceRow from './AirspaceRow.svelte';
+  import TrafficRow from './TrafficRow.svelte';
+  import WaypointRow from './WaypointRow.svelte';
 
   type Props = {
+    /** The selected position. */
+    position: LatLon;
     waypoints: WaypointInspectionResult;
+    /** The arrivals at the landable waypoints, by waypoint ID. */
+    arrivals: ReadonlyMap<string, WaypointArrival>;
     airspaces: InspectionResult<InspectedAirspace>;
     traffic: InspectionResult<RetainedTraffic>;
     locale: Locale;
     ownship: GpsInstruments | null;
     units: UnitSettings;
+    climbAverageMethod: ClimbAverageMethod;
   };
 
-  let { waypoints, airspaces, traffic, locale, ownship, units }: Props = $props();
+  let {
+    position,
+    waypoints,
+    arrivals,
+    airspaces,
+    traffic,
+    locale,
+    ownship,
+    units,
+    climbAverageMethod,
+  }: Props = $props();
 
   const sectionId = $props.id();
 
@@ -51,7 +69,18 @@
     <section aria-labelledby={`${sectionId}-waypoints`}>
       <h2 id={`${sectionId}-waypoints`}>{m.waypoints_heading()}</h2>
       {#if waypoints.type === 'ready'}
-        <NearbyWaypoints altitudeUnit={units.altitude} items={waypoints.items} />
+        <ul>
+          {#each waypoints.items as waypoint (waypoint.properties.id)}
+            <li>
+              <WaypointRow
+                {waypoint}
+                {ownship}
+                arrival={arrivals.get(String(waypoint.properties.id))}
+                {units}
+              />
+            </li>
+          {/each}
+        </ul>
       {:else}
         <p class="error" role="alert">{m.waypoint_load_failed()}</p>
       {/if}
@@ -60,14 +89,26 @@
   {#if showAirspaces}
     <section aria-labelledby={`${sectionId}-airspaces`}>
       <h2 id={`${sectionId}-airspaces`}>{m.airspaces_heading()}</h2>
-      {#if airspaces.type === 'ready'}<NearbyAirspaces {locale} items={airspaces.items} />{/if}
+      {#if airspaces.type === 'ready'}
+        <ul>
+          {#each airspaces.items as airspace (airspace.properties.id)}
+            <li><AirspaceRow {airspace} {position} altitudeUnit={units.altitude} {locale} /></li>
+          {/each}
+        </ul>
+      {/if}
     </section>
   {/if}
   {#if showTraffic}
     <section aria-labelledby={`${sectionId}-traffic`}>
       <h2 id={`${sectionId}-traffic`}>{m.traffic_heading()}</h2>
       {#if traffic.type === 'ready'}
-        <NearbyTraffic {locale} {ownship} items={traffic.items} {units} />
+        <ul>
+          {#each traffic.items as retained, index (index)}
+            <li>
+              <TrafficRow traffic={retained} {ownship} {units} {climbAverageMethod} {locale} />
+            </li>
+          {/each}
+        </ul>
       {/if}
     </section>
   {/if}
@@ -116,6 +157,16 @@
 
   section {
     padding-block-start: var(--space-4);
+  }
+
+  ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  li + li {
+    border-block-start: 1px solid var(--color-separator);
   }
 
   h2 {

@@ -10,6 +10,7 @@ import { expect } from '@playwright/test';
 
 import { AIRSPACE_BROWSER_FIXTURE } from '../../frontend/src/lib/map/airspace.fixture';
 import { waypointsFixture } from '../../frontend/src/lib/map/waypoint.fixture';
+import { settingsFixture } from '../../frontend/src/lib/settings.fixture';
 import { test } from './app';
 
 type MapState = {
@@ -250,9 +251,9 @@ test('shows overlapping nearby airspaces in MapLibre order', async ({ page, app 
       .toEqual(['hidden', 'ellipsis', 'nowrap']);
   }
   let rowBox = await firstRow.boundingBox();
-  let chevronBox = await firstRow.locator('.chevron').boundingBox();
-  if (!rowBox || !chevronBox) throw new Error('Airspace row is not visible');
-  expect(chevronBox.x + chevronBox.width).toBeLessThanOrEqual(rowBox.x + rowBox.width);
+  let limitBox = await firstRow.getByText('UNL').boundingBox();
+  if (!rowBox || !limitBox) throw new Error('Airspace row is not visible');
+  expect(limitBox.x + limitBox.width).toBeLessThanOrEqual(rowBox.x + rowBox.width);
   await expect(firstRow.getByRole('link')).toHaveCSS('border-width', '0px');
   let sheet = page.getByRole('region', { name: 'Nearby' });
   expect(await sheet.evaluate((element) => element.scrollWidth)).toBe(
@@ -311,17 +312,17 @@ test('keeps nearby traffic membership while targets update', async ({ page, app 
   await clickMapPosition(page, selectedPosition);
   let traffic = page.getByRole('region', { name: 'Traffic' });
   await expect(traffic.getByRole('listitem')).toHaveText([
-    /Tow plane · FLARM 000002\s+500 m MSL · \+100 m · 0\.0 km/,
-    /Glider · FLARM 000001\s+400 m MSL · 0 m · 0\.0 km/,
+    /FLARM 000002\s*Tow plane\s*\+100\s*m\s*500 m MSL/,
+    /FLARM 000001\s*Glider\s*0\s*m\s*400 m MSL/,
   ]);
   let firstTrafficRow = traffic.getByRole('listitem').first();
-  let trafficLabel = firstTrafficRow.getByText('Tow plane · FLARM 000002');
-  let trafficDetail = firstTrafficRow.getByText('500 m MSL · +100 m · 0.0 km');
+  let trafficLabel = firstTrafficRow.getByText('FLARM 000002');
+  let trafficDetail = firstTrafficRow.getByText('Tow plane');
   let trafficLabelBox = await trafficLabel.boundingBox();
   let trafficDetailBox = await trafficDetail.boundingBox();
   if (!trafficLabelBox || !trafficDetailBox) throw new Error('Traffic row text is not visible');
   expect(trafficDetailBox.y).toBeGreaterThanOrEqual(trafficLabelBox.y + trafficLabelBox.height);
-  await expect(firstTrafficRow.locator('.traffic-symbol')).toHaveCSS('width', '32px');
+  await expect(firstTrafficRow.locator('.traffic-symbol')).toHaveCSS('width', '40px');
 
   let updated = {
     ...TRAFFIC_A,
@@ -334,8 +335,8 @@ test('keeps nearby traffic membership while targets update', async ({ page, app 
     value: { upserts: [updated, unrelated], removed: [TRAFFIC_B.id] },
   });
   await expect(traffic.getByRole('listitem')).toHaveText([
-    /Tow plane · FLARM 000002 · Unavailable\s+500 m MSL · \+100 m · 0\.0 km/,
-    /Balloon · FLARM 000001/,
+    /FLARM 000002\s*Tow plane · Unavailable\s*\+100\s*m\s*500 m MSL/,
+    /FLARM 000001\s*Balloon/,
   ]);
 
   let recovered = { ...TRAFFIC_B, trafficType: 'paraglider' as const };
@@ -344,17 +345,36 @@ test('keeps nearby traffic membership while targets update', async ({ page, app 
     value: { upserts: [recovered], removed: [] },
   });
   await expect(traffic.getByRole('listitem')).toHaveText([
-    /Paraglider · FLARM 000002\s+500 m MSL · \+100 m · 0\.0 km/,
-    /Balloon · FLARM 000001/,
+    /FLARM 000002\s*Paraglider\s*\+100\s*m\s*500 m MSL/,
+    /FLARM 000001\s*Balloon/,
   ]);
 
   await app.emitTraffic({
     type: 'delta',
     value: { upserts: [], removed: [TRAFFIC_B.id] },
   });
-  await traffic.getByRole('link', { name: /Paraglider · FLARM 000002 · Unavailable/ }).click();
+  await traffic.getByRole('link', { name: /FLARM 000002.*Paraglider · Unavailable/ }).click();
   await expect(page).toHaveURL('/traffic/flarm:000002');
   await expect(page.getByText('Traffic not found.')).toBeVisible();
+});
+
+test('shows nearby traffic climb with the climb average setting', async ({ page, app }) => {
+  await app.open('/');
+  await app.emit({
+    topic: 'settings',
+    value: settingsFixture({ climbAverageMethod: 'average30s' }),
+  });
+  await app.emitInstruments(POSITION_A);
+  let climbing = {
+    ...TRAFFIC_A,
+    climb: { average20s: 1.2, average30s: 2.4, normalizedEma: 1.8, smoothed20s: 3.1 },
+  };
+  await app.emitTraffic({ type: 'snapshot', value: [climbing] });
+  await expect.poll(() => readTrafficIdsAt(page, climbing.position)).toEqual([climbing.id]);
+
+  await clickMapPosition(page, climbing.position);
+  let traffic = page.getByRole('region', { name: 'Traffic' });
+  await expect(traffic.getByRole('listitem')).toHaveText([/FLARM 000001\s*Glider\s*\+2\.4\s*m\/s/]);
 });
 
 test('centers the map on an off-screen nearby URL', async ({ page, app }) => {
@@ -404,7 +424,7 @@ test('finds off-screen traffic for a map selection', async ({ page, app }) => {
   await expect(page).toHaveURL('/nearby/0.000000/0.000000');
 
   let traffic = page.getByRole('region', { name: 'Traffic' });
-  await expect(traffic.getByRole('listitem')).toHaveText([/Glider · FLARM 000001/]);
+  await expect(traffic.getByRole('listitem')).toHaveText([/FLARM 000001\s*Glider/]);
 });
 
 test('resumes follow mode when the nearby page closes', async ({ page, app }) => {
@@ -760,17 +780,15 @@ test('opens inspector details and requeries the map after browser Back', async (
     /Köln RMZ\s+Radio mandatory zone · Class E/,
     /Düsseldorf CTR\s+Control zone · Class D/,
   ]);
-  await expect(traffic.getByRole('listitem')).toHaveText(
-    /Glider · FLARM 000001\s+400 m MSL · — · —/,
-  );
+  await expect(traffic.getByRole('listitem')).toHaveText(/FLARM 000001\s*Glider\s*400 m MSL/);
 
   await airspaces.getByRole('link', { name: 'Köln RMZ' }).click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Köln RMZ');
   await page.getByRole('button', { name: 'Back' }).click();
   await expect(page).toHaveURL(nearbyUrl);
-  await expect(traffic.getByRole('link', { name: /^Glider · FLARM 000001/ })).toBeVisible();
+  await expect(traffic.getByRole('link', { name: /^FLARM 000001/ })).toBeVisible();
 
-  await traffic.getByRole('link', { name: /^Glider · FLARM 000001/ }).click();
+  await traffic.getByRole('link', { name: /^FLARM 000001/ }).click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('FLARM 000001');
   await app.emitTraffic({
     type: 'delta',

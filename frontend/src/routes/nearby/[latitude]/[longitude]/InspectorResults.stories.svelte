@@ -1,6 +1,7 @@
 <script module lang="ts">
   import { defineMeta } from '@storybook/sveltekit';
 
+  import { AIRSPACE_BROWSER_FIXTURE } from '#lib/map/airspace.fixture.js';
   import { trafficTarget } from '#lib/traffic.fixture.js';
   import InspectorResults from './InspectorResults.svelte';
 
@@ -32,9 +33,12 @@
       },
     },
     args: {
+      arrivals: new Map(),
+      position,
       locale: 'en',
       ownship: null,
       units: { altitude: 'm', distance: 'km', speed: 'km/h', verticalSpeed: 'm/s' },
+      climbAverageMethod: 'smoothed20s',
     },
   });
 </script>
@@ -43,7 +47,7 @@
   name="All kinds"
   args={{
     waypoints: { type: 'ready', items: [waypoint] },
-    airspaces: { type: 'ready', items: [{ id: '1:0', name: 'Aachen CTR', type: 4, icaoClass: 3 }] },
+    airspaces: { type: 'ready', items: [AIRSPACE_BROWSER_FIXTURE.features[0]] },
     traffic: {
       type: 'ready',
       items: [

@@ -142,6 +142,15 @@ one feature from the current rendered dataset. Every import, removal, or activat
 change invalidates old detail links, including links to unchanged sources. A direct or stale ID produces an explicit not-found state
 when it does not identify a current feature.
 
+Each airspace row in the map inspection shows the name, the type, the class,
+and the primary frequency. An unclassified airspace shows no class. The upper
+and the lower limit are on the right. The rows use the full features of the
+airspace source, because rendered features are clipped to map tiles. An icon
+shows the outline of the airspace shape in its map color and marks the
+selected position. The rows are sorted by lower limit. An AGL limit counts as
+if the ground were at 0 m MSL. Rows with equal lower limits keep the map hit
+order.
+
 ## Excluded behavior
 
 The current contract does not include per-file enable/disable controls, an OpenAIP

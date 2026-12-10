@@ -1,0 +1,42 @@
+<script module lang="ts">
+  import { defineMeta } from '@storybook/sveltekit';
+
+  import { AIRSPACE_BROWSER_FIXTURE } from '#lib/map/airspace.fixture.js';
+  import AirspaceRow from './AirspaceRow.svelte';
+
+  const [controlZone, radioZone] = AIRSPACE_BROWSER_FIXTURE.features;
+
+  const { Story } = defineMeta({
+    title: 'Map inspector/AirspaceRow',
+    component: AirspaceRow,
+    parameters: {
+      docs: {
+        description: {
+          component:
+            'An airspace row shows an outline of the airspace shape in its map color, with the selected position marked. Next to it are the name, the type, the class and the primary frequency. The upper and the lower limit are on the right, with the upper limit on top. An unclassified airspace shows no class. The row links to the airspace details.',
+        },
+      },
+    },
+    args: {
+      airspace: controlZone,
+      position: { latitudeDegrees: 50.82, longitudeDegrees: 6.17 },
+      altitudeUnit: 'ft',
+      locale: 'en',
+    },
+  });
+</script>
+
+<Story name="With frequency" />
+<Story
+  name="Unlimited, without frequency"
+  args={{ airspace: radioZone, position: { latitudeDegrees: 50.82, longitudeDegrees: 6.19 } }}
+/>
+<Story
+  name="Unnamed and unclassified"
+  args={{
+    airspace: {
+      ...controlZone,
+      properties: { ...controlZone.properties, name: undefined, icaoClass: 8 },
+    },
+  }}
+/>

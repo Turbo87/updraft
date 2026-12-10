@@ -42,3 +42,23 @@ it.each([
   expect(symbol).not.toHaveClass('landable');
   expect(symbol.querySelector('.runway')).toBeNull();
 });
+
+it('outlines the runway with a uniform ring in the symbol color', async () => {
+  await render(WaypointSymbol, { kind: WAYPOINT_KIND.AIRFIELD_SOLID, runwayDirection: 80 });
+  let symbol = document.querySelector<HTMLElement>('.waypoint-symbol')!;
+  let runway = symbol.querySelector<HTMLElement>('.runway')!;
+
+  let shadow = getComputedStyle(runway).boxShadow;
+  let color = getComputedStyle(symbol).color;
+  expect(shadow.startsWith(`${color} 0px 0px 0px `)).toBe(true);
+  expect(parseFloat(shadow.slice(`${color} 0px 0px 0px `.length))).toBeGreaterThan(0);
+  expect(getComputedStyle(runway).maskImage).toBe('none');
+});
+
+it('lets the parent set the color of a landable symbol', async () => {
+  await render(WaypointSymbol, { kind: WAYPOINT_KIND.AIRFIELD_SOLID });
+  let symbol = document.querySelector<HTMLElement>('.waypoint-symbol')!;
+  symbol.parentElement!.style.setProperty('--waypoint-symbol-color', 'rgb(1, 2, 3)');
+
+  expect(getComputedStyle(symbol).color).toBe('rgb(1, 2, 3)');
+});

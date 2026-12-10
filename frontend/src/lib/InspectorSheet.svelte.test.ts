@@ -202,6 +202,31 @@ describe('InspectorSheet.svelte', () => {
     });
   });
 
+  it('makes the header compact while the scrolled list is at full size', async () => {
+    await renderSheet(async (_onCameraInset, { rerender }) => {
+      await rerender({
+        size: 'full',
+        header: createRawSnippet((state: () => { compact: boolean }) => ({
+          render: () => '<h2></h2>',
+          setup: (heading) => {
+            $effect(() => {
+              heading.textContent = state().compact ? 'Compact header' : 'Header';
+            });
+          },
+        })),
+      });
+      await expect.poll(sheetHeight).toBe(756);
+
+      list().scrollTop = 100;
+      await expect.element(page.getByText('Compact header')).toBeInTheDocument();
+
+      // Leaving full size scrolls the list back to its top.
+      await rerender({ size: 'half' });
+      await expect.element(page.getByText('Header', { exact: true })).toBeInTheDocument();
+      expect(list().scrollTop).toBe(0);
+    });
+  });
+
   it('follows a size change from the parent', async () => {
     await renderSheet(async (onCameraInset, { rerender }) => {
       await expect.poll(sheetHeight).toBe(440);

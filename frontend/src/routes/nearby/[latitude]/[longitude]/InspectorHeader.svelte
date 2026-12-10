@@ -9,13 +9,15 @@
       /** The bearing in whole degrees. */
       bearing: string;
     } | null;
+    /** Shows one 48-pixel row without labels, while the list is scrolled. */
+    compact: boolean;
     onClose: () => void;
   };
 
-  let { relation, onClose }: Props = $props();
+  let { relation, compact, onClose }: Props = $props();
 </script>
 
-<header>
+<header class:compact>
   {#if relation}
     <div class="values">
       <p class="primary">
@@ -41,6 +43,12 @@
     align-items: center;
     gap: var(--space-2);
     padding: 0 var(--space-2) var(--space-2) var(--space-4);
+    transition: padding var(--duration-base) var(--ease-standard);
+  }
+
+  /* The close button sets the height of the compact header. */
+  header.compact {
+    padding-bottom: 0;
   }
 
   p {
@@ -61,15 +69,30 @@
   }
 
   .label {
+    max-height: 1.2em;
+    overflow: hidden;
     color: var(--color-text-muted);
     font: 700 0.6875rem / 1.2 var(--font-ui);
     letter-spacing: 0.08em;
     text-transform: uppercase;
+    transition:
+      max-height var(--duration-base) var(--ease-standard),
+      opacity var(--duration-base) var(--ease-standard);
+  }
+
+  .compact .label {
+    max-height: 0;
+    opacity: 0;
   }
 
   .value {
     font: var(--text-value-md);
     font-variant-numeric: tabular-nums;
+    transition: font-size var(--duration-base) var(--ease-standard);
+  }
+
+  .compact .value {
+    font-size: 1.5rem;
   }
 
   .unit {
@@ -86,6 +109,11 @@
     font: 600 0.9375rem / 1.25 var(--font-numeric);
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
+    transition: font-size var(--duration-base) var(--ease-standard);
+  }
+
+  .compact .secondary {
+    font-size: 0.8125rem;
   }
 
   .notice {

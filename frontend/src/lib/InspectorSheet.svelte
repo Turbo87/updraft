@@ -14,7 +14,8 @@
     /** The accessible name of the sheet. */
     label: string;
     size: SheetSize;
-    header: Snippet;
+    /** The header. It gets `compact` while the list is scrolled away from its top. */
+    header: Snippet<[{ compact: boolean }]>;
     /**
      * The list. It scrolls only at full size. Below full size, a drag on the
      * list resizes the sheet.
@@ -50,12 +51,23 @@
 
   /** Shows a full-height side panel on the left instead of a bottom sheet. */
   const landscape = $derived(screenWidth > screenHeight);
+  const scrollable = $derived(landscape || size === 'full');
+  let scrolled = $state(false);
+
+  $effect(() => {
+    if (scrollable || !list) return;
+    list.scrollTop = 0;
+    scrolled = false;
+  });
 
   $effect(() => {
     if (screenHeight === 0) return;
     if (landscape) onCameraInset({ bottom: 0, left: (sheet?.offsetLeft ?? 0) + sheetWidth });
     else onCameraInset({ bottom: heights[size], left: 0 });
   });
+
+  /** The list scroll distance in CSS pixels that makes the header compact. */
+  const SCROLLED_THRESHOLD = 8;
 
   /** The vertical distance in CSS pixels before a touch or mouse movement becomes a drag. */
   const DRAG_THRESHOLD = 8;
@@ -187,9 +199,14 @@
           <span></span>
         </button>
       {/if}
-      {@render header()}
+      {@render header({ compact: scrolled && scrollable })}
     </div>
-    <div class="list" class:scrollable={landscape || size === 'full'} bind:this={list}>
+    <div
+      class="list"
+      class:scrollable
+      bind:this={list}
+      onscroll={() => (scrolled = (list?.scrollTop ?? 0) > SCROLLED_THRESHOLD)}
+    >
       {@render children()}
     </div>
     <div class="actions" bind:clientHeight={actionsHeight}>

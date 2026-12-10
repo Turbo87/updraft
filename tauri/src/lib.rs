@@ -328,6 +328,7 @@ pub fn run() {
             app.manage(file_picker);
             app.manage(data_import::DataImportState::default());
             app.manage(ipc::AirspaceCommandState::new(airspace_storage));
+            app.manage(quit::Quit::default());
 
             // Manage all state that commands and resource requests use before
             // this point. Android can load the page while this closure runs.

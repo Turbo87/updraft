@@ -4,6 +4,7 @@ use crate::file_picker::PickedFileBytes;
 use crate::page::Pages;
 use serde::Serialize;
 use std::sync::Arc;
+use tauri::Manager as _;
 use tauri::ipc::Channel;
 use tauri_plugin_updraft::{BondedBluetoothDevices, UpdraftMobileExt};
 use tokio::sync::Mutex;
@@ -234,7 +235,8 @@ pub fn bonded_bluetooth_devices<R: tauri::Runtime>(
 #[tauri::command]
 pub async fn quit<R: tauri::Runtime>(app: tauri::AppHandle<R>) {
     tracing::info!("Quitting at the pilot's request");
-    crate::quit::run(crate::quit::shut_down(&app), || {
+    let quit = app.state::<crate::quit::Quit>();
+    quit.run(crate::quit::shut_down(&app), || {
         if let Err(error) = app.updraft_mobile().quit() {
             tracing::error!(%error, "Could not quit");
         }

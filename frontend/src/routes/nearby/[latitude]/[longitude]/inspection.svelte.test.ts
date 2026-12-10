@@ -310,7 +310,7 @@ describe('waypoints', () => {
     expect(inspection.waypoints).toEqual({ type: 'failed' });
   });
 
-  it('queries when the source is ready and again when the map is idle', () => {
+  it('queries once when the source is ready and keeps the result when the map moves', () => {
     let { map, waypoints, mapState, inspection } = setup();
     map.addSource('waypoints', 'waypoint-hit');
     map.hits = [waypointHit('a:0'), waypointHit('a:1', 'other', OTHER_POSITION)];
@@ -321,12 +321,9 @@ describe('waypoints', () => {
     flushSync();
     expect(inspection.waypoints).toEqual({ type: 'ready', items: [waypointItem('a:0')] });
 
-    map.hits = [waypointHit('a:0'), waypointHit('a:2')];
+    map.hits = [waypointHit('a:2')];
     map.fire('idle');
-    expect(inspection.waypoints).toEqual({
-      type: 'ready',
-      items: [waypointItem('a:0'), waypointItem('a:2')],
-    });
+    expect(inspection.waypoints).toEqual({ type: 'ready', items: [waypointItem('a:0')] });
   });
 
   it('keeps one result for each waypoint', () => {

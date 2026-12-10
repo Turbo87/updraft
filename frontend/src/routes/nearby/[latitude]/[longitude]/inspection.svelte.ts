@@ -172,7 +172,11 @@ export class MapInspection {
   }
 
   /**
-   * Queries the waypoints now and again each time the map is idle.
+   * Queries the waypoints once, when the source and its hit layer are loaded.
+   *
+   * A later pan or zoom keeps the result. A pan can move the position off the
+   * visible map, and the hit circle has a fixed size in pixels, so a zoom
+   * changes the area that it covers.
    *
    * Landable waypoints come first. Each group keeps the hit order.
    */
@@ -194,6 +198,7 @@ export class MapInspection {
         ]),
       );
       this.#waypoints = { type: 'ready', items: [...byId.values()].sort(compareLandableFirst) };
+      map.off('idle', query);
     };
 
     map.on('idle', query);

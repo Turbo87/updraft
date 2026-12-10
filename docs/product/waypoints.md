@@ -62,8 +62,9 @@ fixed position below the symbol. Other labels can move above or below the symbol
 A landable with a runway direction shows an oriented runway.
 
 A map tap opens the Nearby page. Waypoint results include symbols within a
-24-pixel hit radius. Landable waypoints come first. Each group keeps the map
-hit order. Each row shows elevation, frequency, and notes, in that order, and links to details.
+24-pixel hit radius. The query runs once for each selected position and again
+after the waypoint data changes. A later pan or zoom keeps the results.
+Landable waypoints come first. Each group keeps the map hit order. Each row shows elevation, frequency, and notes, in that order, and links to details.
 The waypoint kind appears when notes are empty.
 Details omit runway length and width when they are absent or zero.
 Details use the selected altitude unit for elevation. Runway dimensions remain

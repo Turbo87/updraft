@@ -236,7 +236,7 @@
     padding-block: var(--space-4) calc(var(--space-5) + var(--safe-area-bottom));
     padding-inline: calc(var(--space-5) + var(--safe-area-left))
       calc(var(--space-5) + var(--safe-area-right));
-    border-radius: var(--radius-card) var(--radius-card) 0 0;
+    border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
     background: var(--color-card-surface);
     box-shadow: var(--shadow-modal);
     color: var(--color-text);
@@ -381,7 +381,7 @@
       bottom: auto;
       width: min(calc(100% - 2 * var(--space-5)), 30rem);
       padding: var(--space-6);
-      border-radius: var(--radius-card);
+      border-radius: var(--radius-dialog);
       translate: 0 -50%;
     }
   }

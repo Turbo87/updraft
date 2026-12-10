@@ -157,8 +157,11 @@ destructive action is separated from frequent actions by `--space-6` and a separ
 
 ## Radius
 
-Controls, cards, and screen panels each use one radius. Circular indicators and controls use 50%
-instead of a radius token.
+Controls, cards, screen panels, sheets, and dialogs each use one radius. Circular indicators and
+controls use 50% instead of a radius token.
+
+Sheets and dialogs use separate tokens with the same value. A sheet at the bottom edge rounds only
+its top corners. A side panel and a dialog round all corners.
 
 <div style={{ display: 'flex', alignItems: 'end', gap: '1.5rem', flexWrap: 'wrap' }}>
   <div>
@@ -196,6 +199,30 @@ instead of a radius token.
       }}
     />
     <code>--radius-screen · 1.5rem</code>
+  </div>
+  <div>
+    <div
+      style={{
+        width: '5rem',
+        height: '3rem',
+        border: '1px solid var(--color-border-strong)',
+        borderRadius: 'var(--radius-sheet) var(--radius-sheet) 0 0',
+        background: 'var(--color-card-surface)',
+      }}
+    />
+    <code>--radius-sheet · 1rem</code>
+  </div>
+  <div>
+    <div
+      style={{
+        width: '5rem',
+        height: '3rem',
+        border: '1px solid var(--color-border-strong)',
+        borderRadius: 'var(--radius-dialog)',
+        background: 'var(--color-card-surface)',
+      }}
+    />
+    <code>--radius-dialog · 1rem</code>
   </div>
 </div>
 

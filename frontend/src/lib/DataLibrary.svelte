@@ -1006,7 +1006,7 @@
     max-height: calc(100dvh - 48px);
     overflow-y: auto;
     padding: 20px 24px 24px;
-    border-radius: 16px;
+    border-radius: var(--radius-dialog);
     background: var(--color-card-surface);
     color: var(--color-text);
     box-shadow: var(--shadow-modal);

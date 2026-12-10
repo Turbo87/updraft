@@ -657,6 +657,27 @@ pub fn delete_recording(directory: &Path, name: &str) -> Result<(), RecordingFil
     }
 }
 
+/// Returns the path of the debug recording `name` in `directory` if no app
+/// instance writes it.
+///
+/// # Errors
+///
+/// Fails with [`RecordingFileError::UnknownFile`] if `name` is not the name
+/// of a debug recording, with [`RecordingFileError::BeingWritten`] if this or
+/// a second app instance writes the file, and with the I/O error if the file
+/// can't be opened.
+pub fn closed_recording(directory: &Path, name: &str) -> Result<PathBuf, RecordingFileError> {
+    if recording_start(name).is_none() {
+        return Err(RecordingFileError::UnknownFile);
+    }
+    let path = directory.join(name);
+    match File::open(&path)?.try_lock() {
+        Ok(()) => Ok(path),
+        Err(std::fs::TryLockError::WouldBlock) => Err(RecordingFileError::BeingWritten),
+        Err(std::fs::TryLockError::Error(error)) => Err(error.into()),
+    }
+}
+
 /// Returns the UTC start time in a debug recording file name, or `None` for
 /// another file name.
 fn recording_start(name: &str) -> Option<OffsetDateTime> {

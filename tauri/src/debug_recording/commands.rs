@@ -90,6 +90,38 @@ pub async fn delete_debug_recording(
         })
 }
 
+/// Shows a closed debug recording in the file manager on desktop, or opens
+/// the share sheet for it on Android.
+#[tauri::command]
+pub async fn share_debug_recording<R: tauri::Runtime>(
+    name: String,
+    app: tauri::AppHandle<R>,
+    recorder: tauri::State<'_, DebugRecorder>,
+) -> Result<(), &'static str> {
+    let directory = recorder.directory().to_owned();
+    let file = name.clone();
+    tauri::async_runtime::spawn_blocking(move || -> anyhow::Result<()> {
+        let path = super::closed_recording(&directory, &file)?;
+        #[cfg(desktop)]
+        {
+            use tauri_plugin_opener::OpenerExt;
+            app.opener().reveal_item_in_dir(path)?;
+        }
+        #[cfg(mobile)]
+        {
+            use tauri_plugin_updraft::UpdraftMobileExt;
+            app.updraft_mobile().share_file(&path, "application/gzip")?;
+        }
+        Ok(())
+    })
+    .await
+    .unwrap_or_else(|error| Err(error.into()))
+    .map_err(|error| {
+        tracing::warn!(%error, name, "Could not share the debug recording");
+        "Could not share the debug recording"
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -192,5 +224,35 @@ mod tests {
           }
         ]
         "#);
+    }
+
+    #[test]
+    fn a_recording_that_is_being_written_is_not_shared_through_ipc() {
+        let directory = assert_ok!(tempfile::tempdir());
+        let recorder = assert_ok!(DebugRecorder::spawn(
+            directory.path().to_owned(),
+            "Updraft".to_owned()
+        ));
+        let mut status = recorder.status();
+        recorder.start();
+        let runtime = assert_ok!(tokio::runtime::Runtime::new());
+        let active = runtime.block_on(status.wait_for(|status| status.active_file.is_some()));
+        let name = assert_ok!(active).active_file.clone().unwrap();
+        let app = tauri::test::mock_builder()
+            .manage(recorder.clone())
+            .invoke_handler(tauri::generate_handler![share_debug_recording])
+            .build(tauri::test::mock_context(tauri::test::noop_assets()))
+            .unwrap();
+
+        let error = claims::assert_err!(invoke(
+            &app,
+            "share_debug_recording",
+            json!({ "name": name })
+        ));
+        assert_ok!(recorder.stop().blocking_recv());
+
+        assert_eq!(error, "Could not share the debug recording");
+        let logs = tracing_test::internal::global_buf().lock().unwrap().clone();
+        assert!(String::from_utf8_lossy(&logs).contains("the debug recording is being written"));
     }
 }

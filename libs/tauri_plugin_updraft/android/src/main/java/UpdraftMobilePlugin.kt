@@ -96,6 +96,7 @@ class ShareFileArgs {
 @InvokeArg
 class StartSessionArgs {
     lateinit var fixes: Channel
+    lateinit var quitRequests: Channel
 }
 
 @InvokeArg
@@ -312,8 +313,14 @@ class UpdraftMobilePlugin(activity: Activity) : Plugin(activity) {
     }
 
     private fun startService(invoke: Invoke, sources: SourcePermissions) {
-        val fixes = invoke.parseArgs(StartSessionArgs::class.java).fixes
-        SessionService.start(application, fixes, sources.location, sources.spp) { failure ->
+        val args = invoke.parseArgs(StartSessionArgs::class.java)
+        SessionService.start(
+            application,
+            args.fixes,
+            args.quitRequests,
+            sources.location,
+            sources.spp
+        ) { failure ->
             if (failure == null) {
                 invoke.resolve()
             } else {

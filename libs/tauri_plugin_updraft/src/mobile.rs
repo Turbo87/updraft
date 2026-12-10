@@ -15,8 +15,10 @@ pub fn init<R: Runtime, C: DeserializeOwned>(
 }
 
 #[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
 struct StartSessionArgs {
     fixes: Channel,
+    quit_requests: Channel,
 }
 
 #[derive(Serialize)]
@@ -92,9 +94,19 @@ impl<R: Runtime> UpdraftMobile<R> {
 
     /// Starts a session, which reports every [`crate::Fix`] its receiver
     /// produces on `fixes` until the session is stopped.
-    pub fn start_session(&self, fixes: Channel) -> crate::Result<()> {
+    ///
+    /// The Quit action of the session notification sends a message on
+    /// `quit_requests`. The platform then expects the caller to run its quit
+    /// sequence and to call [`Self::quit()`].
+    pub fn start_session(&self, fixes: Channel, quit_requests: Channel) -> crate::Result<()> {
         self.0
-            .run_mobile_plugin("startSession", StartSessionArgs { fixes })
+            .run_mobile_plugin(
+                "startSession",
+                StartSessionArgs {
+                    fixes,
+                    quit_requests,
+                },
+            )
             .map_err(Into::into)
     }
 

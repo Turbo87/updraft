@@ -42,7 +42,7 @@
   const mslAltitude = $derived(
     altitude === null
       ? null
-      : `${Math.round(convertAltitude(altitude, units.altitude))} ${units.altitude} MSL`,
+      : `${Math.round(convertAltitude(altitude, units.altitude))} ${units.altitude}`,
   );
   const relativeAltitude = $derived.by(() => {
     if (altitude === null || ownship?.altitudeMeters == null) return null;

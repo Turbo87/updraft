@@ -312,8 +312,8 @@ test('keeps nearby traffic membership while targets update', async ({ page, app 
   await clickMapPosition(page, selectedPosition);
   let traffic = page.getByRole('region', { name: 'Traffic' });
   await expect(traffic.getByRole('listitem')).toHaveText([
-    /FLARM 000002\s*Tow plane\s*\+100\s*m\s*500 m MSL/,
-    /FLARM 000001\s*Glider\s*0\s*m\s*400 m MSL/,
+    /FLARM 000002\s*Tow plane\s*\+100\s*m\s*500 m/,
+    /FLARM 000001\s*Glider\s*0\s*m\s*400 m/,
   ]);
   let firstTrafficRow = traffic.getByRole('listitem').first();
   let trafficLabel = firstTrafficRow.getByText('FLARM 000002');
@@ -335,7 +335,7 @@ test('keeps nearby traffic membership while targets update', async ({ page, app 
     value: { upserts: [updated, unrelated], removed: [TRAFFIC_B.id] },
   });
   await expect(traffic.getByRole('listitem')).toHaveText([
-    /FLARM 000002\s*Tow plane · Unavailable\s*\+100\s*m\s*500 m MSL/,
+    /FLARM 000002\s*Tow plane · Unavailable\s*\+100\s*m\s*500 m/,
     /FLARM 000001\s*Balloon/,
   ]);
 
@@ -345,7 +345,7 @@ test('keeps nearby traffic membership while targets update', async ({ page, app 
     value: { upserts: [recovered], removed: [] },
   });
   await expect(traffic.getByRole('listitem')).toHaveText([
-    /FLARM 000002\s*Paraglider\s*\+100\s*m\s*500 m MSL/,
+    /FLARM 000002\s*Paraglider\s*\+100\s*m\s*500 m/,
     /FLARM 000001\s*Balloon/,
   ]);
 
@@ -780,7 +780,7 @@ test('opens inspector details and requeries the map after browser Back', async (
     /Köln RMZ\s+Radio mandatory zone · Class E/,
     /Düsseldorf CTR\s+Control zone · Class D/,
   ]);
-  await expect(traffic.getByRole('listitem')).toHaveText(/FLARM 000001\s*Glider\s*400 m MSL/);
+  await expect(traffic.getByRole('listitem')).toHaveText(/FLARM 000001\s*Glider\s*400 m/);
 
   await airspaces.getByRole('link', { name: 'Köln RMZ' }).click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Köln RMZ');

@@ -4,6 +4,7 @@
 //! through an unbounded queue, so a slow disk doesn't delay normal mode.
 
 use crate::driver::DriverHandle;
+use serde::Serialize;
 use std::collections::BTreeMap;
 use std::fs::{File, OpenOptions};
 use std::io;
@@ -12,10 +13,11 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, mpsc};
 use std::time::{Duration, Instant};
 use time::OffsetDateTime;
-use tokio::sync::oneshot;
+use tokio::sync::{oneshot, watch};
 use updraft_core::{ConnectionSpec, Topic};
 use updraft_debug_recording::{Dissector, InterfaceId, PcapNgWriteError, Writer};
 
+pub mod commands;
 #[cfg(test)]
 pub(crate) mod tests;
 
@@ -73,12 +75,25 @@ enum Command {
     },
 }
 
+/// The state of the debug recording that the page shows.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DebugRecordingStatus {
+    /// The name of the file that is being written.
+    pub active_file: Option<String>,
+    /// The error that prevented or stopped the last recording. It stays
+    /// until the next start.
+    pub last_error: Option<String>,
+}
+
 /// Starts and stops debug recordings and creates their sources.
 #[derive(Clone)]
 pub struct DebugRecorder {
     commands: mpsc::Sender<Command>,
     active: Arc<AtomicBool>,
     next_source: Arc<AtomicU64>,
+    status: watch::Receiver<DebugRecordingStatus>,
+    directory: Arc<Path>,
 }
 
 impl DebugRecorder {
@@ -98,13 +113,15 @@ impl DebugRecorder {
     ) -> io::Result<Self> {
         let (commands, receiver) = mpsc::channel();
         let active = Arc::new(AtomicBool::new(false));
+        let (status_sender, status) = watch::channel(DebugRecordingStatus::default());
         let worker = Worker {
-            directory,
+            directory: directory.clone(),
             user_application,
             flush_interval,
             active: active.clone(),
             sources: BTreeMap::new(),
             recording: None,
+            status: status_sender,
         };
         let span = tracing::Span::current();
         std::thread::Builder::new()
@@ -114,6 +131,8 @@ impl DebugRecorder {
             commands,
             active,
             next_source: Arc::default(),
+            status,
+            directory: directory.into(),
         })
     }
 
@@ -179,6 +198,16 @@ impl DebugRecorder {
             }
             true
         }));
+    }
+
+    /// Returns the directory that contains the debug recordings.
+    pub fn directory(&self) -> &Path {
+        &self.directory
+    }
+
+    /// Returns a receiver for the status of the recording.
+    pub fn status(&self) -> watch::Receiver<DebugRecordingStatus> {
+        self.status.clone()
     }
 
     #[cfg(test)]
@@ -286,6 +315,7 @@ struct Worker {
     /// The interface description of each source that exists.
     sources: BTreeMap<SourceKey, String>,
     recording: Option<Recording>,
+    status: watch::Sender<DebugRecordingStatus>,
 }
 
 struct Recording {
@@ -330,19 +360,36 @@ impl Worker {
                     Ok(recording) => {
                         let path = recording.path.display();
                         tracing::info!(%path, "Debug recording started");
+                        let active_file = recording
+                            .path
+                            .file_name()
+                            .map(|name| name.to_string_lossy().into_owned());
                         self.recording = Some(recording);
                         self.active.store(true, Ordering::Relaxed);
+                        self.publish(DebugRecordingStatus {
+                            active_file,
+                            last_error: None,
+                        });
                     }
                     Err(error) => {
                         let directory = self.directory.display();
                         tracing::warn!(%error, %directory, "Could not start the debug recording");
                         self.active.store(false, Ordering::Relaxed);
+                        self.publish(DebugRecordingStatus {
+                            active_file: None,
+                            last_error: Some(error.to_string()),
+                        });
                     }
                 }
             }
             Command::Stop(done) => {
                 self.finish();
                 self.active.store(false, Ordering::Relaxed);
+                let last_error = self.status.borrow().last_error.clone();
+                self.publish(DebugRecordingStatus {
+                    active_file: None,
+                    last_error,
+                });
                 let _ = done.send(());
             }
             Command::OpenSource {
@@ -440,6 +487,18 @@ impl Worker {
             tracing::warn!(%error, %path, "Could not write the debug recording");
         }
         self.active.store(false, Ordering::Relaxed);
+        self.publish(DebugRecordingStatus {
+            active_file: None,
+            last_error: Some(error.to_string()),
+        });
+    }
+
+    fn publish(&self, status: DebugRecordingStatus) {
+        self.status.send_if_modified(|current| {
+            let modified = *current != status;
+            *current = status;
+            modified
+        });
     }
 }
 
@@ -521,6 +580,111 @@ pub fn remove_old_recordings(directory: &Path, max_bytes: u64) {
             }
         }
     }
+}
+
+/// A debug recording file.
+#[derive(Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RecordingFile {
+    pub name: String,
+    /// The UTC start time from the file name, in milliseconds since the Unix
+    /// epoch.
+    pub started_at: i64,
+    /// The size of the file, in bytes.
+    pub size: u64,
+}
+
+/// Lists the debug recordings in `directory`, newest first.
+///
+/// Other files are ignored. A missing directory has no recordings.
+///
+/// # Errors
+///
+/// Returns the I/O error if `directory` or the metadata of a recording can't
+/// be read.
+pub fn list_recordings(directory: &Path) -> io::Result<Vec<RecordingFile>> {
+    let entries = match std::fs::read_dir(directory) {
+        Ok(entries) => entries,
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(Vec::new()),
+        Err(error) => return Err(error),
+    };
+    let mut recordings = Vec::new();
+    for entry in entries {
+        let entry = entry?;
+        let Some(name) = entry.file_name().to_str().map(str::to_owned) else {
+            continue;
+        };
+        let (Some(order), Some(start)) = (recording_order(&name), recording_start(&name)) else {
+            continue;
+        };
+        let file = RecordingFile {
+            name,
+            started_at: start.unix_timestamp() * 1000,
+            size: entry.metadata()?.len(),
+        };
+        recordings.push((order, file));
+    }
+    recordings.sort_by(|(a, _), (b, _)| b.cmp(a));
+    Ok(recordings.into_iter().map(|(_, file)| file).collect())
+}
+
+/// The reasons why a debug recording file is not available.
+#[derive(Debug, thiserror::Error)]
+pub enum RecordingFileError {
+    #[error("the name is not the name of a debug recording")]
+    UnknownFile,
+    #[error("the debug recording is being written")]
+    BeingWritten,
+    #[error(transparent)]
+    Io(#[from] io::Error),
+}
+
+/// Removes the debug recording `name` from `directory`.
+///
+/// # Errors
+///
+/// Fails with [`RecordingFileError::UnknownFile`] if `name` is not the name
+/// of a debug recording, so a name can't reach another file. Fails with
+/// [`RecordingFileError::BeingWritten`] if this or a second app instance
+/// writes the file, and with the I/O error if the file can't be removed.
+pub fn delete_recording(directory: &Path, name: &str) -> Result<(), RecordingFileError> {
+    if recording_start(name).is_none() {
+        return Err(RecordingFileError::UnknownFile);
+    }
+    match remove_unless_locked(&directory.join(name))? {
+        true => Ok(()),
+        false => Err(RecordingFileError::BeingWritten),
+    }
+}
+
+/// Returns the path of the debug recording `name` in `directory` if no app
+/// instance writes it.
+///
+/// # Errors
+///
+/// Fails with [`RecordingFileError::UnknownFile`] if `name` is not the name
+/// of a debug recording, with [`RecordingFileError::BeingWritten`] if this or
+/// a second app instance writes the file, and with the I/O error if the file
+/// can't be opened.
+pub fn closed_recording(directory: &Path, name: &str) -> Result<PathBuf, RecordingFileError> {
+    if recording_start(name).is_none() {
+        return Err(RecordingFileError::UnknownFile);
+    }
+    let path = directory.join(name);
+    match File::open(&path)?.try_lock() {
+        Ok(()) => Ok(path),
+        Err(std::fs::TryLockError::WouldBlock) => Err(RecordingFileError::BeingWritten),
+        Err(std::fs::TryLockError::Error(error)) => Err(error.into()),
+    }
+}
+
+/// Returns the UTC start time in a debug recording file name, or `None` for
+/// another file name.
+fn recording_start(name: &str) -> Option<OffsetDateTime> {
+    let format = time::macros::format_description!("[year]-[month]-[day]T[hour]-[minute]-[second]");
+    let (start, _) = recording_order(name)?;
+    let start = time::PrimitiveDateTime::parse(&start, format).ok()?;
+    Some(start.assume_utc())
 }
 
 /// Removes the file at `path` and returns `true`, or returns `false` if

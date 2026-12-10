@@ -152,6 +152,11 @@ pub fn run() {
             ipc::reorder_external_devices,
             ipc::edit_external_device,
             ipc::set_external_device_enabled,
+            debug_recording::commands::list_debug_recordings,
+            debug_recording::commands::delete_debug_recording,
+            debug_recording::commands::share_debug_recording,
+            debug_recording::commands::subscribe_debug_recording_status,
+            debug_recording::commands::unsubscribe_debug_recording_status,
             ipc::subscribe,
             ipc::quit,
         ])
@@ -235,6 +240,9 @@ pub fn run() {
             recorder.follow_setting(&handle);
             #[cfg(target_os = "android")]
             let gps_recording = recorder.internal_gps();
+            app.manage(debug_recording::commands::StatusChannels::follow(
+                recorder.status(),
+            ));
             app.manage(recorder);
 
             let task_file = std::sync::Arc::new(task::TaskFile::new(app.path().app_config_dir()?));

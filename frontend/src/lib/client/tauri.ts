@@ -13,6 +13,9 @@ import type {
   ArrivalViewport,
   BasemapStatus,
   BasemapSubscription,
+  DebugRecordingFile,
+  DebugRecordingStatus,
+  DebugRecordingSubscription,
   EnrouteCatalogStatus,
   EnrouteCatalogSubscription,
   EnrouteDownloadStatus,
@@ -227,6 +230,30 @@ export class TauriClient implements UpdraftClient {
 
   removeBasemap(sourceName: string): Promise<void> {
     return invoke('remove_basemap', { sourceName });
+  }
+
+  subscribeDebugRecordingStatus(
+    onUpdate: (status: DebugRecordingStatus) => void,
+    onError: (error: unknown) => void,
+  ): DebugRecordingSubscription {
+    return subscribeStatus(
+      'subscribe_debug_recording_status',
+      'unsubscribe_debug_recording_status',
+      onUpdate,
+      onError,
+    );
+  }
+
+  listDebugRecordings(): Promise<DebugRecordingFile[]> {
+    return invoke('list_debug_recordings');
+  }
+
+  deleteDebugRecording(name: string): Promise<void> {
+    return invoke('delete_debug_recording', { name });
+  }
+
+  shareDebugRecording(name: string): Promise<void> {
+    return invoke('share_debug_recording', { name });
   }
 
   quit(): Promise<void> {

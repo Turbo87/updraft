@@ -1,0 +1,174 @@
+import type { ComponentProps } from 'svelte';
+
+import { describe, expect, it, vi } from 'vitest';
+import { render } from 'vitest-browser-svelte';
+import { page } from 'vitest/browser';
+
+import '../app.css';
+
+import DebugRecordingsScreen from './DebugRecordingsScreen.svelte';
+
+const active = {
+  name: '2026-12-10T08-00-00Z.pcapng.gz',
+  startedAt: 1796889600000,
+  size: 6_400_000,
+};
+const closed = {
+  name: '2026-12-09T14-03-27Z.pcapng.gz',
+  startedAt: 1796825007000,
+  size: 38_200_000,
+};
+
+// The page shows local time, so the expected labels follow the time zone of the test browser.
+const start = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short' });
+
+function screenProps() {
+  return {
+    enabled: true,
+    status: { activeFile: active.name, lastError: null },
+    recordings: [active, closed],
+    listFailed: false,
+    shareAction: 'share',
+    locale: 'en-GB',
+    onEnabledChange: vi.fn(async () => {}),
+    onShare: vi.fn(async () => {}),
+    onDelete: vi.fn(async () => {}),
+  } satisfies ComponentProps<typeof DebugRecordingsScreen>;
+}
+
+describe('DebugRecordingsScreen.svelte', () => {
+  it('lists the recordings and marks the one that is being written', async () => {
+    render(DebugRecordingsScreen, screenProps());
+
+    await expect.element(page.getByRole('switch', { name: 'Record debug data' })).toBeChecked();
+    await expect.element(page.getByRole('heading', { name: 'Files', exact: true })).toBeVisible();
+    let rows = page.getByRole('listitem').all();
+    expect(rows.map((row) => row.element().textContent?.replace(/\s+/g, ' ').trim())).toEqual([
+      `${start.format(active.startedAt)} Recording`,
+      `${start.format(closed.startedAt)} 38.2 MB`,
+    ]);
+    expect(rows[1].getByRole('button').element().getBoundingClientRect().height).toBe(48);
+    await expect
+      .element(page.getByText('Files contain your positions and the FLARM IDs of nearby aircraft.'))
+      .toBeVisible();
+  });
+
+  it('shows the error that stopped the recording', async () => {
+    render(DebugRecordingsScreen, {
+      ...screenProps(),
+      status: { activeFile: null, lastError: 'No space left on device' },
+    });
+
+    await expect
+      .element(page.getByRole('alert'))
+      .toHaveTextContent(
+        'The debug recording stopped: No space left on device. Turn it off and on to try again.',
+      );
+  });
+
+  it('changes the setting and reports a failure', async () => {
+    let props = screenProps();
+    props.onEnabledChange.mockRejectedValueOnce(new Error('settings failed'));
+    render(DebugRecordingsScreen, props);
+
+    await page.getByRole('switch', { name: 'Record debug data' }).click();
+
+    expect(props.onEnabledChange).toHaveBeenCalledExactlyOnceWith(false);
+    await expect
+      .element(page.getByRole('alert'))
+      .toHaveTextContent('Could not change the debug recording.');
+  });
+
+  it.each([
+    ['share', 'Share'],
+    ['showInFolder', 'Show in folder'],
+  ] as const)('shares a closed recording with the %s action', async (shareAction, label) => {
+    let props = { ...screenProps(), shareAction };
+    render(DebugRecordingsScreen, props);
+
+    await page.getByRole('button', { name: /9 Dec 2026/ }).click();
+    let sheet = page.getByRole('dialog', { name: start.format(closed.startedAt) });
+    await expect.element(sheet.getByText(closed.name)).toBeVisible();
+    let share = sheet.getByRole('button', { name: label });
+    expect(share.element().getBoundingClientRect().height).toBe(48);
+    await share.click();
+
+    expect(props.onShare).toHaveBeenCalledExactlyOnceWith(closed.name);
+  });
+
+  it('reports a failed share in the sheet', async () => {
+    let props = screenProps();
+    props.onShare.mockRejectedValueOnce(new Error('share failed'));
+    render(DebugRecordingsScreen, props);
+
+    await page.getByRole('button', { name: /9 Dec 2026/ }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Share' }).click();
+
+    await expect
+      .element(page.getByRole('dialog').getByRole('alert'))
+      .toHaveTextContent('Could not share the file.');
+  });
+
+  it('offers to stop the recording instead of sharing the active file', async () => {
+    let props = screenProps();
+    render(DebugRecordingsScreen, props);
+
+    await page.getByRole('button', { name: /10 Dec 2026/ }).click();
+    let sheet = page.getByRole('dialog');
+    await expect
+      .element(sheet.getByText('Updraft is writing to this file.', { exact: false }))
+      .toBeVisible();
+    await expect.element(sheet.getByRole('button', { name: 'Share' })).not.toBeInTheDocument();
+    await expect.element(sheet.getByRole('button', { name: 'Delete' })).not.toBeInTheDocument();
+    await sheet.getByRole('button', { name: 'Stop recording' }).click();
+
+    expect(props.onEnabledChange).toHaveBeenCalledExactlyOnceWith(false);
+  });
+
+  it('deletes a recording after confirmation', async () => {
+    let props = screenProps();
+    render(DebugRecordingsScreen, props);
+
+    await page.getByRole('button', { name: /9 Dec 2026/ }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click();
+    let confirm = page.getByRole('alertdialog', { name: 'Delete debug recording?' });
+    await confirm.getByRole('button', { name: 'Delete' }).click();
+
+    expect(props.onDelete).toHaveBeenCalledExactlyOnceWith(closed.name);
+    await expect.element(confirm).not.toBeInTheDocument();
+    await expect.element(page.getByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('keeps the confirmation open when the delete fails', async () => {
+    let props = screenProps();
+    props.onDelete.mockRejectedValueOnce(new Error('delete failed'));
+    render(DebugRecordingsScreen, props);
+
+    await page.getByRole('button', { name: /9 Dec 2026/ }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click();
+    let confirm = page.getByRole('alertdialog');
+    await confirm.getByRole('button', { name: 'Delete' }).click();
+
+    await expect.element(confirm).toHaveTextContent('Could not delete the debug recording.');
+  });
+
+  it.each([
+    [undefined, false, 'Loading debug recordings…'],
+    [undefined, true, 'Could not load the debug recordings.'],
+    [[], false, 'No debug recordings'],
+  ] as const)('shows the state of the list %#', async (recordings, listFailed, text) => {
+    render(DebugRecordingsScreen, {
+      ...screenProps(),
+      enabled: false,
+      status: { activeFile: null, lastError: null },
+      recordings,
+      listFailed,
+    });
+
+    await expect.element(page.getByText(text)).toBeVisible();
+    await expect.element(page.getByRole('switch')).not.toBeChecked();
+    await expect
+      .element(page.getByRole('heading', { name: 'Files', exact: true }))
+      .not.toBeInTheDocument();
+  });
+});

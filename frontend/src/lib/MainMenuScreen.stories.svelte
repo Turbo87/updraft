@@ -11,7 +11,7 @@
       docs: {
         description: {
           component:
-            'Use the Main Menu as the direct entry from the Flight View. One card groups the flight pages. One card opens Settings and About. Show the build date. Keep it visible as an em dash when its data is unavailable. Show the New flight action only while a recording exists.',
+            'Use the Main Menu as the direct entry from the Flight View. One card groups the flight pages. One card opens Settings, Debug recordings, and About. Show the build date. Keep it visible as an em dash when its data is unavailable. Show the New flight action only while a recording exists.',
         },
       },
     },

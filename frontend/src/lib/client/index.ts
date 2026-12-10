@@ -54,6 +54,20 @@ export type EnrouteDownloadStatus =
   | { path: string; type: 'downloading'; downloaded: number; total: number }
   | { path: string; type: 'failed' };
 export type EnrouteDownloadSubscription = { close(): Promise<void> };
+export type DebugRecordingStatus = {
+  /** The name of the file that is being written. */
+  activeFile: string | null;
+  /** The error that prevented or stopped the last recording, until the next start. */
+  lastError: string | null;
+};
+export type DebugRecordingSubscription = { close(): Promise<void> };
+export type DebugRecordingFile = {
+  name: string;
+  /** UTC start time in Unix milliseconds. */
+  startedAt: number;
+  /** File size in bytes. */
+  size: number;
+};
 export type SelectedDataFile = {
   selectionId: string;
   sourceName: string;
@@ -155,6 +169,20 @@ export interface UpdraftClient {
   setTerrainEnabled(sourceName: string, enabled: boolean): Promise<void>;
   removeBasemap(sourceName: string): Promise<void>;
   removeTerrain(sourceName: string): Promise<void>;
+  /** Delivers the debug recording status. Reports registration failures through onError. */
+  subscribeDebugRecordingStatus(
+    onUpdate: (status: DebugRecordingStatus) => void,
+    onError: (error: unknown) => void,
+  ): DebugRecordingSubscription;
+  /** Lists the debug recordings, newest first. */
+  listDebugRecordings(): Promise<DebugRecordingFile[]>;
+  /** Deletes a debug recording. Rejects for a file that is being written. */
+  deleteDebugRecording(name: string): Promise<void>;
+  /**
+   * Opens the share sheet on Android or shows the file in the file manager on
+   * desktop. Rejects for a file that is being written.
+   */
+  shareDebugRecording(name: string): Promise<void>;
   /**
    * Stops the platform session and ends the app.
    *

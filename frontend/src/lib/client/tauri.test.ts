@@ -189,6 +189,12 @@ describe.each([
     'unsubscribe_enroute_catalog',
     { cached: null, refreshing: true, error: false },
   ],
+  [
+    'subscribeDebugRecordingStatus',
+    'subscribe_debug_recording_status',
+    'unsubscribe_debug_recording_status',
+    { activeFile: '2026-12-09T14-03-27Z.pcapng.gz', lastError: null },
+  ],
 ] as const)('%s', (method, subscribe, unsubscribe, status) => {
   it('delivers status and closes native registration after pending startup', async () => {
     let start = Promise.withResolvers<void>();
@@ -237,6 +243,30 @@ describe.each([
     let subscription = new TauriClient()[method](vi.fn(), vi.fn());
     await expect(subscription.close()).rejects.toThrow('unsubscribe failed');
   });
+});
+
+it('lists debug recordings and propagates failures', async () => {
+  let client = new TauriClient();
+  let recordings = [{ name: '2026-12-09T14-03-27Z.pcapng.gz', startedAt: 1796825007000, size: 3 }];
+  mocks.invoke.mockResolvedValueOnce(recordings).mockRejectedValueOnce(new Error('list failed'));
+  expect(await client.listDebugRecordings()).toEqual(recordings);
+  await expect(client.listDebugRecordings()).rejects.toThrow('list failed');
+  expect(mocks.invoke.mock.calls).toEqual([['list_debug_recordings'], ['list_debug_recordings']]);
+});
+
+it.each([
+  ['deleteDebugRecording', 'delete_debug_recording'],
+  ['shareDebugRecording', 'share_debug_recording'],
+] as const)('forwards %s and propagates failures', async (method, command) => {
+  let client = new TauriClient();
+  let name = '2026-12-09T14-03-27Z.pcapng.gz';
+  mocks.invoke.mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error('file failed'));
+  await client[method](name);
+  await expect(client[method](name)).rejects.toThrow('file failed');
+  expect(mocks.invoke.mock.calls).toEqual([
+    [command, { name }],
+    [command, { name }],
+  ]);
 });
 
 it('forwards terrain removal and propagates failures', async () => {

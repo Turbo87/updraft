@@ -88,6 +88,12 @@ class DocumentDisplayNameArgs {
 }
 
 @InvokeArg
+class ShareFileArgs {
+    lateinit var path: String
+    lateinit var mimeType: String
+}
+
+@InvokeArg
 class StartSessionArgs {
     lateinit var fixes: Channel
 }
@@ -147,6 +153,25 @@ class UpdraftMobilePlugin(activity: Activity) : Plugin(activity) {
         } catch (error: Exception) {
             invoke.reject("Could not read document display name", error)
         }
+    }
+
+    /**
+     * Opens the share sheet for the file at `path`.
+     *
+     * Resolves when the share sheet opens. The copy runs on a background
+     * thread, because a file can have many megabytes.
+     */
+    @Command
+    fun shareFile(invoke: Invoke) {
+        val args = invoke.parseArgs(ShareFileArgs::class.java)
+        Thread({
+            try {
+                shareFile(application, java.io.File(args.path), args.mimeType)
+                invoke.resolve()
+            } catch (error: Exception) {
+                invoke.reject("Could not share the file", error)
+            }
+        }, "updraft-share-file").start()
     }
 
     /** Returns the current bonded Bluetooth devices without starting discovery. */

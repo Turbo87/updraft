@@ -1,5 +1,5 @@
 use super::*;
-use claims::{assert_ok, assert_ok_eq};
+use claims::{assert_ok, assert_ok_eq, assert_some};
 use flate2::read::GzDecoder;
 use pcap_file::pcapng::blocks::interface_description::InterfaceDescriptionOption;
 use pcap_file::pcapng::{Block, PcapNgReader};
@@ -377,10 +377,200 @@ async fn stop_before_exit_gives_up_when_the_worker_does_not_respond() {
         commands,
         active: Arc::default(),
         next_source: Arc::default(),
+        status: watch::channel(DebugRecordingStatus::default()).1,
+        directory: Path::new("debug-recordings").into(),
     };
 
     assert!(!recorder.stop_within(Duration::from_millis(10)).await);
     assert!(logs_contain(
         "Debug recording did not close before the exit"
     ));
+}
+
+async fn next_status(
+    status: &mut tokio::sync::watch::Receiver<DebugRecordingStatus>,
+) -> DebugRecordingStatus {
+    let changed = tokio::time::timeout(Duration::from_secs(5), status.changed()).await;
+    assert_ok!(assert_ok!(changed));
+    status.borrow_and_update().clone()
+}
+
+#[tokio::test]
+async fn status_names_the_file_that_is_being_written() {
+    let directory = assert_ok!(tempfile::tempdir());
+    let recorder = recorder(directory.path());
+    let mut status = recorder.status();
+    assert_eq!(*status.borrow_and_update(), DebugRecordingStatus::default());
+
+    recorder.start();
+    let started = next_status(&mut status).await;
+    assert_ok!(recorder.stop().await);
+    let stopped = next_status(&mut status).await;
+
+    let names = recording_names(directory.path());
+    assert_eq!(names.len(), 1);
+    let expected = DebugRecordingStatus {
+        active_file: Some(names[0].clone()),
+        last_error: None,
+    };
+    assert_eq!(started, expected);
+    assert_eq!(stopped, DebugRecordingStatus::default());
+}
+
+#[tokio::test]
+#[traced_test]
+async fn status_keeps_a_start_error_until_the_next_start() {
+    let parent = assert_ok!(tempfile::tempdir());
+    let directory = parent.path().join("debug-recordings");
+    assert_ok!(std::fs::write(&directory, b"not a directory"));
+    let recorder = recorder(&directory);
+    let mut status = recorder.status();
+
+    recorder.start();
+    let failed = next_status(&mut status).await;
+    assert_ok!(recorder.stop().await);
+    let stopped = status.borrow_and_update().clone();
+    assert_ok!(std::fs::remove_file(&directory));
+    recorder.start();
+    let started = next_status(&mut status).await;
+    assert_ok!(recorder.stop().await);
+
+    assert_eq!(failed.active_file, None);
+    assert_some!(&failed.last_error);
+    assert_eq!(stopped, failed);
+    assert_some!(started.active_file);
+    assert_eq!(started.last_error, None);
+}
+
+#[test]
+fn list_contains_the_recordings_newest_first() {
+    let directory = assert_ok!(tempfile::tempdir());
+    write_recording(directory.path(), "2026-12-09T14-03-27Z.pcapng.gz", 3);
+    write_recording(directory.path(), "2026-12-10T08-00-00Z.pcapng.gz", 5);
+    write_recording(directory.path(), "2026-12-10T08-00-00Z-1.pcapng.gz", 7);
+    write_recording(directory.path(), "notes.txt", 11);
+
+    insta::assert_json_snapshot!(assert_ok!(list_recordings(directory.path())), @r#"
+    [
+      {
+        "name": "2026-12-10T08-00-00Z-1.pcapng.gz",
+        "startedAt": 1796889600000,
+        "size": 7
+      },
+      {
+        "name": "2026-12-10T08-00-00Z.pcapng.gz",
+        "startedAt": 1796889600000,
+        "size": 5
+      },
+      {
+        "name": "2026-12-09T14-03-27Z.pcapng.gz",
+        "startedAt": 1796825007000,
+        "size": 3
+      }
+    ]
+    "#);
+}
+
+#[test]
+fn list_of_a_missing_directory_is_empty() {
+    let directory = assert_ok!(tempfile::tempdir());
+
+    let recordings = assert_ok!(list_recordings(&directory.path().join("missing")));
+
+    assert_eq!(recordings, []);
+}
+
+#[test]
+fn delete_removes_a_recording() {
+    let directory = assert_ok!(tempfile::tempdir());
+    write_recording(directory.path(), "2026-12-09T14-03-27Z.pcapng.gz", 3);
+    write_recording(directory.path(), "2026-12-10T08-00-00Z.pcapng.gz", 5);
+
+    assert_ok!(delete_recording(
+        directory.path(),
+        "2026-12-09T14-03-27Z.pcapng.gz"
+    ));
+
+    let names = recording_names(directory.path());
+    assert_eq!(names, ["2026-12-10T08-00-00Z.pcapng.gz"]);
+}
+
+#[test]
+fn delete_keeps_a_recording_that_is_being_written() {
+    let directory = assert_ok!(tempfile::tempdir());
+    let start = OffsetDateTime::new_utc(
+        time::macros::date!(2026 - 12 - 09),
+        time::macros::time!(14:03:27),
+    );
+    let (_file, path) = assert_ok!(create_recording_file(directory.path(), start));
+    let name = path.file_name().unwrap().to_str().unwrap();
+
+    std::assert_matches!(
+        delete_recording(directory.path(), name),
+        Err(RecordingFileError::BeingWritten)
+    );
+    assert_eq!(recording_names(directory.path()), [name]);
+}
+
+#[test]
+fn delete_rejects_other_files() {
+    let parent = assert_ok!(tempfile::tempdir());
+    let directory = parent.path().join("debug-recordings");
+    assert_ok!(std::fs::create_dir(&directory));
+    write_recording(parent.path(), "2026-12-09T14-03-27Z.pcapng.gz", 3);
+
+    for name in ["../2026-12-09T14-03-27Z.pcapng.gz", "notes.txt"] {
+        std::assert_matches!(
+            delete_recording(&directory, name),
+            Err(RecordingFileError::UnknownFile)
+        );
+    }
+    assert_eq!(
+        recording_names(parent.path()),
+        ["2026-12-09T14-03-27Z.pcapng.gz", "debug-recordings"]
+    );
+}
+
+#[test]
+fn closed_recording_returns_the_path_of_a_closed_recording() {
+    let directory = assert_ok!(tempfile::tempdir());
+    write_recording(directory.path(), "2026-12-09T14-03-27Z.pcapng.gz", 3);
+
+    let path = assert_ok!(closed_recording(
+        directory.path(),
+        "2026-12-09T14-03-27Z.pcapng.gz"
+    ));
+
+    assert_eq!(
+        path,
+        directory.path().join("2026-12-09T14-03-27Z.pcapng.gz")
+    );
+}
+
+#[test]
+fn closed_recording_rejects_a_recording_that_is_being_written() {
+    let directory = assert_ok!(tempfile::tempdir());
+    let start = OffsetDateTime::new_utc(
+        time::macros::date!(2026 - 12 - 09),
+        time::macros::time!(14:03:27),
+    );
+    let (_file, path) = assert_ok!(create_recording_file(directory.path(), start));
+    let name = path.file_name().unwrap().to_str().unwrap();
+
+    std::assert_matches!(
+        closed_recording(directory.path(), name),
+        Err(RecordingFileError::BeingWritten)
+    );
+}
+
+#[test]
+fn closed_recording_rejects_other_files() {
+    let parent = assert_ok!(tempfile::tempdir());
+    let directory = parent.path().join("debug-recordings");
+    write_recording(parent.path(), "2026-12-09T14-03-27Z.pcapng.gz", 3);
+
+    std::assert_matches!(
+        closed_recording(&directory, "../2026-12-09T14-03-27Z.pcapng.gz"),
+        Err(RecordingFileError::UnknownFile)
+    );
 }

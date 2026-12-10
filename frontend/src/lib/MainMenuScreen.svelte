@@ -47,6 +47,12 @@
           size="large"
         />
         <ListRow
+          href={resolve('/debug-recordings')}
+          icon="i-mdi-bug-outline"
+          label={m.debug_recordings_heading()}
+          size="large"
+        />
+        <ListRow
           href={resolve('/about')}
           icon="i-mdi-information-outline"
           label={m.about_heading()}

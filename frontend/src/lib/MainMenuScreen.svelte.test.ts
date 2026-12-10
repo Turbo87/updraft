@@ -26,11 +26,14 @@ describe('MainMenuScreen.svelte', () => {
       .element(page.getByRole('link', { name: 'Settings' }))
       .toHaveAttribute('href', '/settings');
     await expect
+      .element(page.getByRole('link', { name: 'Debug recordings' }))
+      .toHaveAttribute('href', '/debug-recordings');
+    await expect
       .element(page.getByRole('link', { name: 'About 15 Aug 2026' }))
       .toHaveAttribute('href', '/about');
     expect(
       page.getByRole('navigation', { name: 'Main menu' }).element().querySelectorAll('a'),
-    ).toHaveLength(4);
+    ).toHaveLength(5);
   });
 
   it('keeps an unavailable build date visible as an unknown value', async () => {

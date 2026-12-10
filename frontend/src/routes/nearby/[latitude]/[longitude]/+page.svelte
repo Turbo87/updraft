@@ -6,6 +6,7 @@
   import { goto } from '$app/navigation';
   import { resolve } from '$app/paths';
   import { page } from '$app/state';
+  import { Marker } from 'maplibre-gl';
 
   import { getAppContext } from '#lib/app-context.js';
   import Button from '#lib/Button.svelte';
@@ -116,6 +117,19 @@
     };
   });
 
+  // Marks the selected position on the map.
+  $effect(() => {
+    let map = mapState.map;
+    let position = selectedPosition;
+    if (!map || !position) return;
+    let element = document.createElement('div');
+    element.className = 'selection-marker';
+    let marker = new Marker({ element })
+      .setLngLat([position.longitudeDegrees, position.latitudeDegrees])
+      .addTo(map);
+    return () => marker.remove();
+  });
+
   let error = $state(false);
   let busy = $state(false);
   async function navigate() {
@@ -203,6 +217,20 @@
 {/snippet}
 
 <style>
+  /* The marker lets map taps through, so that a tap on it selects its position again. */
+  :global(.selection-marker) {
+    width: 34px;
+    height: 34px;
+    border: 3px solid white;
+    border-radius: 50%;
+    background:
+      radial-gradient(circle, rgb(192 38 211) 0 5px, transparent 6px), rgb(192 38 211 / 18%);
+    box-shadow:
+      0 0 0 2px rgb(192 38 211),
+      0 2px 6px rgb(0 0 0 / 35%);
+    pointer-events: none;
+  }
+
   .invalid-header {
     display: flex;
     justify-content: flex-end;

@@ -481,6 +481,27 @@ for (let viewport of [
   });
 }
 
+test('marks the selected position on the map', async ({ page, app }) => {
+  await app.open('/nearby/50.82/6.15');
+  await expect(page.getByText('Nothing at this point')).toBeVisible();
+
+  let marker = page.locator('.selection-marker');
+  await expect(marker).toHaveCSS('pointer-events', 'none');
+  let selected = await page.evaluate(() => {
+    let map = window.__updraftApp!.mapState.map!;
+    let point = map.project([6.15, 50.82]);
+    let canvas = map.getCanvas().getBoundingClientRect();
+    return { x: canvas.x + point.x, y: canvas.y + point.y };
+  });
+  let box = await marker.boundingBox();
+  if (!box) throw new Error('Selection marker is not visible');
+  expect(box.x + box.width / 2).toBeCloseTo(selected.x, 0);
+  expect(box.y + box.height / 2).toBeCloseTo(selected.y, 0);
+
+  await page.getByRole('button', { name: 'Back to map' }).click();
+  await expect(marker).not.toBeAttached();
+});
+
 test('replaces the nearby route for a map tap beside the sheet', async ({ page, app }) => {
   await page.setViewportSize({ width: 360, height: 780 });
   await app.open('/');

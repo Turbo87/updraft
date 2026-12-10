@@ -90,8 +90,8 @@ touch the screen, so the dock and controls do not apply the same inset twice.
 ## Map inspection
 
 A normal map tap opens `/nearby/[latitude]/[longitude]`. The route stores each
-coordinate with six decimal places. The map inspection shows as a sheet above
-the flight view. The sheet does not block map input outside the sheet, so a map
+coordinate with six decimal places. A marker shows the selected position on
+the map. The map inspection shows as a sheet above the flight view. The sheet does not block map input outside the sheet, so a map
 tap while the sheet is open selects a new position. A new selection replaces
 the history entry of the route, so one Back returns to the map. Back and the
 close button close the sheet.

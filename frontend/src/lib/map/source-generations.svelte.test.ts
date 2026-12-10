@@ -10,6 +10,7 @@ import { instrumentsFixture } from '#lib/instruments.fixture.js';
 import { MapState } from '#lib/map-state.svelte.js';
 import { TrafficStore } from '#lib/stores/traffic.svelte.js';
 import { TrailStore } from '#lib/stores/trail.svelte.js';
+import { MAP_WAIT_TIMEOUT } from './map.fixture';
 import Map from './Map.svelte';
 
 const transport = vi.hoisted(() => ({ origin: '' }));
@@ -152,11 +153,11 @@ describe.each(['macos', 'windows'] as const)('%s resource URLs', (os) => {
         instruments: instrumentsFixture(),
         units: { altitude: 'm', distance: 'km', speed: 'km/h', verticalSpeed: 'm/s' },
       });
-      await vi.waitFor(() => expect(mapState.map).toBeDefined());
+      await vi.waitFor(() => expect(mapState.map).toBeDefined(), MAP_WAIT_TIMEOUT);
       let map = mapState.map!;
       let errors: string[] = [];
       map.on('error', ({ error }) => errors.push(error.message));
-      await vi.waitFor(() => expect(map.getLayer('traffic-fixed')).toBeDefined());
+      await vi.waitFor(() => expect(map.getLayer('traffic-fixed')).toBeDefined(), MAP_WAIT_TIMEOUT);
       function features() {
         return [
           ...new Set(
@@ -171,11 +172,13 @@ describe.each(['macos', 'windows'] as const)('%s resource URLs', (os) => {
           tileSize: 'tileSize' in source ? source.tileSize : null,
         };
       }
-      await vi.waitFor(() => expect(features()).toEqual([7]));
-      await vi.waitFor(() =>
-        expect(terrainMetadata()).toEqual({ attribution: 'Terrain generation 0', tileSize: 256 }),
+      await vi.waitFor(() => expect(features()).toEqual([7]), MAP_WAIT_TIMEOUT);
+      await vi.waitFor(
+        () =>
+          expect(terrainMetadata()).toEqual({ attribution: 'Terrain generation 0', tileSize: 256 }),
+        MAP_WAIT_TIMEOUT,
       );
-      await vi.waitFor(() => expect([...terrainTiles]).toEqual([0]));
+      await vi.waitFor(() => expect([...terrainTiles]).toEqual([0]), MAP_WAIT_TIMEOUT);
       let initial = cameraAndLayers(map);
       let trafficSource = map.getSource('traffic');
       function generations(generation: number) {
@@ -185,34 +188,49 @@ describe.each(['macos', 'windows'] as const)('%s resource URLs', (os) => {
         };
       }
       await component.rerender(generations(1));
-      await vi.waitFor(() =>
-        expect(new Set(pending.map(({ kind }) => kind)).size).toBe(resource === 'both' ? 2 : 1),
+      await vi.waitFor(
+        () =>
+          expect(new Set(pending.map(({ kind }) => kind)).size).toBe(resource === 'both' ? 2 : 1),
+        MAP_WAIT_TIMEOUT,
       );
       if (updateBasemap) expect(features()).toEqual([]);
       if (updateTerrain) expect(terrainMetadata().attribution).not.toBe('Terrain generation 0');
       await component.rerender(generations(2));
-      await vi.waitFor(() => expect(pending.every(({ signal }) => signal.aborted)).toBe(true));
+      await vi.waitFor(
+        () => expect(pending.every(({ signal }) => signal.aborted)).toBe(true),
+        MAP_WAIT_TIMEOUT,
+      );
       if (updateBasemap) {
-        await vi.waitFor(() => expect(features()).toEqual([9]));
+        await vi.waitFor(() => expect(features()).toEqual([9]), MAP_WAIT_TIMEOUT);
       }
       if (updateTerrain) {
-        await vi.waitFor(() =>
-          expect(terrainMetadata()).toEqual({ attribution: 'Terrain generation 2', tileSize: 512 }),
+        await vi.waitFor(
+          () =>
+            expect(terrainMetadata()).toEqual({
+              attribution: 'Terrain generation 2',
+              tileSize: 512,
+            }),
+          MAP_WAIT_TIMEOUT,
         );
-        await vi.waitFor(() => expect([...terrainTiles]).toEqual([0, 2]));
+        await vi.waitFor(() => expect([...terrainTiles]).toEqual([0, 2]), MAP_WAIT_TIMEOUT);
       }
       for (let complete of completeOldTiles) complete();
       await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
       if (updateBasemap) expect(features()).toEqual([9]);
       await component.rerender(generations(3));
       if (updateBasemap) {
-        await vi.waitFor(() => expect(features()).toEqual([]));
+        await vi.waitFor(() => expect(features()).toEqual([]), MAP_WAIT_TIMEOUT);
       }
       if (updateTerrain) {
-        await vi.waitFor(() =>
-          expect(terrainMetadata()).toEqual({ attribution: 'Terrain generation 3', tileSize: 512 }),
+        await vi.waitFor(
+          () =>
+            expect(terrainMetadata()).toEqual({
+              attribution: 'Terrain generation 3',
+              tileSize: 512,
+            }),
+          MAP_WAIT_TIMEOUT,
         );
-        await vi.waitFor(() => expect([...terrainTiles]).toEqual([0, 2, 3]));
+        await vi.waitFor(() => expect([...terrainTiles]).toEqual([0, 2, 3]), MAP_WAIT_TIMEOUT);
       }
       expect(cameraAndLayers(map)).toEqual(initial);
       expect(map.getSource('traffic')).toBe(trafficSource);

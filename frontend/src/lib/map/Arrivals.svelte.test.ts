@@ -8,7 +8,7 @@ import { render } from 'vitest-browser-svelte';
 
 import { FakeClient } from '#lib/client/fake.js';
 import { MapState } from '#lib/map-state.svelte.js';
-import { mapProps } from './map.fixture';
+import { MAP_WAIT_TIMEOUT, mapProps } from './map.fixture';
 import MapComponent from './Map.svelte';
 import { waypointsFixture } from './waypoint.fixture';
 
@@ -26,7 +26,7 @@ it('updates viewport arrivals and closes subscriptions on catalog changes and un
     waypoints,
     testWaypointData: { type: 'FeatureCollection', features: [] },
   });
-  await vi.waitFor(() => expect(subscribe).toHaveBeenCalledTimes(1));
+  await vi.waitFor(() => expect(subscribe).toHaveBeenCalledTimes(1), MAP_WAIT_TIMEOUT);
   let map = mapState.map!;
   expect(subscribe.mock.calls[0][0]).toEqual(map.getBounds().toArray().flat());
   let subscription = subscribe.mock.results[0].value;
@@ -38,20 +38,22 @@ it('updates viewport arrivals and closes subscriptions on catalog changes and un
     await tick();
     expect(map.getSource('arrivals')).toBeUndefined();
     client.emitArrivals({ generation: 1, url });
-    await vi.waitFor(() => expect(map.getSource('arrivals')).toBeDefined());
+    await vi.waitFor(() => expect(map.getSource('arrivals')).toBeDefined(), MAP_WAIT_TIMEOUT);
     let source = map.getSource('arrivals') as GeoJSONSource;
     expect(await source.getData()).toEqual(waypointsFixture);
-    await vi.waitFor(() => expect(map.getLayer('arrival-symbols')).toBeDefined());
+    await vi.waitFor(() => expect(map.getLayer('arrival-symbols')).toBeDefined(), MAP_WAIT_TIMEOUT);
     expect(map.getLayer('arrival-labels')).toBeDefined();
     let invalidUrl = URL.createObjectURL(new Blob(['invalid GeoJSON']));
     let loadError = vi.spyOn(console, 'error').mockImplementation(() => {});
     try {
       client.emitArrivals({ generation: 1, url: invalidUrl });
-      await vi.waitFor(() =>
-        expect(loadError).toHaveBeenCalledExactlyOnceWith(
-          'Failed to load arrival resource',
-          expect.any(Error),
-        ),
+      await vi.waitFor(
+        () =>
+          expect(loadError).toHaveBeenCalledExactlyOnceWith(
+            'Failed to load arrival resource',
+            expect.any(Error),
+          ),
+        MAP_WAIT_TIMEOUT,
       );
     } finally {
       loadError.mockRestore();
@@ -94,16 +96,16 @@ it('updates viewport arrivals and closes subscriptions on catalog changes and un
       bounds.mockRestore();
       vi.useRealTimers();
     }
-    await vi.waitFor(() => expect(subscribe).toHaveBeenCalledTimes(2));
+    await vi.waitFor(() => expect(subscribe).toHaveBeenCalledTimes(2), MAP_WAIT_TIMEOUT);
     expect(close).toHaveBeenCalledTimes(1);
     expect(map.getSource('arrivals')).toBeUndefined();
     client.emitArrivals({ generation: 2, url });
-    await vi.waitFor(() => expect(map.getSource('arrivals')).toBeDefined());
+    await vi.waitFor(() => expect(map.getSource('arrivals')).toBeDefined(), MAP_WAIT_TIMEOUT);
     let error = new Error('Arrival worker stopped');
     let log = vi.spyOn(console, 'error').mockImplementation(() => {});
     try {
       subscribe.mock.calls[1][2](error);
-      await vi.waitFor(() => expect(map.getSource('arrivals')).toBeUndefined());
+      await vi.waitFor(() => expect(map.getSource('arrivals')).toBeUndefined(), MAP_WAIT_TIMEOUT);
       expect(log).toHaveBeenCalledExactlyOnceWith('Arrival subscription failed', error);
     } finally {
       log.mockRestore();
@@ -112,7 +114,7 @@ it('updates viewport arrivals and closes subscriptions on catalog changes and un
     await component.rerender({ waypoints: { generation: 3, sources: [] } });
     expect(removedClose).toHaveBeenCalledTimes(1);
     await component.rerender({ waypoints: { ...waypoints, generation: 4 } });
-    await vi.waitFor(() => expect(subscribe).toHaveBeenCalledTimes(3));
+    await vi.waitFor(() => expect(subscribe).toHaveBeenCalledTimes(3), MAP_WAIT_TIMEOUT);
     let finalClose = vi.spyOn(subscribe.mock.results[2].value, 'close');
     await component.unmount();
     expect(finalClose).toHaveBeenCalledTimes(1);

@@ -556,7 +556,7 @@ test('shows complete airspace details on direct visits and reloads', async ({ pa
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Düsseldorf CTR');
   await expect(page.getByRole('button', { name: 'Back' })).toBeVisible();
   await expect(page.locator('main > div')).toMatchAriaSnapshot(`
-    - text: Upper 1524 m MSL Lower GND Class D
+    - text: Upper 1524 m Lower GND Class D
     - heading "Classification" [level=2]
     - term: Type
     - definition: Control zone
@@ -566,7 +566,7 @@ test('shows complete airspace details on direct visits and reloads', async ({ pa
     - definition: Hang gliding or paragliding
     - heading "Vertical limits" [level=2]
     - term: Upper limit
-    - definition: 1524 m MSL (max. FL 120)
+    - definition: 1524 m (max. FL 120)
     - term: Lower limit
     - definition: GND (min. 152 m AGL)
     - heading "Countries" [level=2]

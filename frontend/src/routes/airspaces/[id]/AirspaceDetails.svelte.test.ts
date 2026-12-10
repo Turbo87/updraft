@@ -78,5 +78,5 @@ it('shows the unit of a numeric limit separately in the summary', async () => {
   await expect.element(page.getByText('Upper', { exact: true })).toBeVisible();
   let upper = page.getByText('Upper', { exact: true }).element().closest('.value-tile')!;
   await expect.element(upper.querySelector<HTMLElement>('.value')).toHaveTextContent(/^1524$/);
-  await expect.element(upper.querySelector<HTMLElement>('.unit')).toHaveTextContent(/^m MSL$/);
+  await expect.element(upper.querySelector<HTMLElement>('.unit')).toHaveTextContent(/^m$/);
 });

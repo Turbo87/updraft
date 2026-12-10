@@ -14,6 +14,6 @@ describe('formatAirspaceLimit', () => {
 
     expect(formatAirspaceLimit(limit, 'ft')).toBe('500 ft AGL');
     expect(formatAirspaceLimit(limit, 'm')).toBe('152 m AGL');
-    expect(formatAirspaceLimit({ ...limit, referenceDatum: 1 }, 'm')).toBe('152 m MSL');
+    expect(formatAirspaceLimit({ ...limit, referenceDatum: 1 }, 'm')).toBe('152 m');
   });
 });

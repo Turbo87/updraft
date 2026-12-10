@@ -77,7 +77,7 @@ describe('AirspaceRow.svelte', () => {
   it('shows the vertical limits', async () => {
     await renderRow({ altitudeUnit: 'ft' });
 
-    await expect.element(page.getByText('5000 ft MSL')).toBeVisible();
+    await expect.element(page.getByText('5000 ft', { exact: true })).toBeVisible();
     await expect.element(page.getByText('GND')).toBeVisible();
   });
 

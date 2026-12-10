@@ -13,7 +13,7 @@
 
   import { m } from '#lib/paraglide/messages.js';
   import AirspaceRow from './AirspaceRow.svelte';
-  import NearbyTraffic from './NearbyTraffic.svelte';
+  import TrafficRow from './TrafficRow.svelte';
   import WaypointRow from './WaypointRow.svelte';
 
   type Props = {
@@ -91,7 +91,11 @@
     <section aria-labelledby={`${sectionId}-traffic`}>
       <h2 id={`${sectionId}-traffic`}>{m.traffic_heading()}</h2>
       {#if traffic.type === 'ready'}
-        <NearbyTraffic {locale} {ownship} items={traffic.items} {units} />
+        <ul>
+          {#each traffic.items as retained, index (index)}
+            <li><TrafficRow traffic={retained} {ownship} {units} {locale} /></li>
+          {/each}
+        </ul>
       {/if}
     </section>
   {/if}

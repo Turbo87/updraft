@@ -1,4 +1,5 @@
 import type { Locale } from '#lib/protocol/generated/Locale.js';
+import type { PublishedTrafficTarget } from '#lib/protocol/generated/PublishedTrafficTarget.js';
 import type { TrafficAlarmLevel } from '#lib/protocol/generated/TrafficAlarmLevel.js';
 import type { TrafficType } from '#lib/protocol/generated/TrafficType.js';
 
@@ -9,6 +10,18 @@ export function formatTrafficId(id: string): string {
   return separator === -1
     ? id
     : `${id.slice(0, separator).toUpperCase()} ${id.slice(separator + 1)}`;
+}
+
+/**
+ * Names a traffic target by its callsign and its registration.
+ *
+ * Each field comes from the broadcast identity, else from FlarmNet. Without
+ * both fields, or without a target, the name is the formatted traffic ID.
+ */
+export function formatTrafficName(id: string, target: PublishedTrafficTarget | null): string {
+  let callsign = target?.broadcastIdentity?.callsign || target?.flarmnet?.callSign;
+  let registration = target?.broadcastIdentity?.registration || target?.flarmnet?.registration;
+  return [callsign, registration].filter(Boolean).join(' · ') || formatTrafficId(id);
 }
 
 export function formatTrafficType(trafficType: TrafficType, locale: Locale): string {

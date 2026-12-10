@@ -1,0 +1,67 @@
+<script module lang="ts">
+  import { defineMeta } from '@storybook/sveltekit';
+
+  import { trafficTarget } from '#lib/traffic.fixture.js';
+  import InspectorResults from './InspectorResults.svelte';
+
+  const position = { latitudeDegrees: 50.82, longitudeDegrees: 6.18 };
+  const waypoint = {
+    type: 'Feature' as const,
+    geometry: { type: 'Point' as const, coordinates: [6.18, 50.82] },
+    properties: {
+      id: 'story:0',
+      sourceName: 'story.cup',
+      name: 'Aachen Merzbrueck',
+      kind: 5,
+      elevationMeters: 189,
+      frequency: '122.875',
+      notes: '',
+    },
+  };
+  const empty = { type: 'ready' as const, items: [] };
+
+  const { Story } = defineMeta({
+    title: 'Map inspector/InspectorResults',
+    component: InspectorResults,
+    parameters: {
+      docs: {
+        description: {
+          component:
+            'The inspector results list the waypoints, airspaces and traffic at the selected position, in this order. A kind without results has no section. One loading line shows until all three results are ready, so that no row moves while the user taps it. When nothing is at the position, a centered placeholder shows.',
+        },
+      },
+    },
+    args: {
+      locale: 'en',
+      ownship: null,
+      units: { altitude: 'm', distance: 'km', speed: 'km/h', verticalSpeed: 'm/s' },
+    },
+  });
+</script>
+
+<Story
+  name="All kinds"
+  args={{
+    waypoints: { type: 'ready', items: [waypoint] },
+    airspaces: { type: 'ready', items: [{ id: '1:0', name: 'Aachen CTR', type: 4, icaoClass: 3 }] },
+    traffic: {
+      type: 'ready',
+      items: [
+        {
+          id: 'flarm:ABC123',
+          target: trafficTarget('flarm:ABC123', { position, altitudeMslMeters: 1200 }),
+          available: true,
+        },
+      ],
+    },
+  }}
+/>
+<Story
+  name="Loading"
+  args={{ waypoints: { type: 'loading' }, airspaces: empty, traffic: { type: 'loading' } }}
+/>
+<Story name="Nothing found" args={{ waypoints: empty, airspaces: empty, traffic: empty }} />
+<Story
+  name="Waypoint load failure"
+  args={{ waypoints: { type: 'failed' }, airspaces: empty, traffic: empty }}
+/>

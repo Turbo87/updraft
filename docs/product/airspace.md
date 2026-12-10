@@ -136,7 +136,7 @@ Airspace interiors remain transparent.
 The catalog generation changes the resource URL after an import, removal, or
 activation change.
 
-A normal map tap can select rendered airspace features. The nearby page refreshes
+A normal map tap can select rendered airspace features. The map inspection refreshes
 its selected features when the catalog or map source changes. `/airspaces/[id]` displays
 one feature from the current rendered dataset. Every import, removal, or activation
 change invalidates old detail links, including links to unchanged sources. A direct or stale ID produces an explicit not-found state

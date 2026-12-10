@@ -11,7 +11,7 @@
       docs: {
         description: {
           component:
-            'Use a round 48-pixel icon button for a familiar action. Supply an accessible label. Use it inside list rows. It uses the raised control surface. The component forwards native button attributes and defaults to type="button".',
+            'Use a round 48-pixel icon button for a familiar action. Supply an accessible label. Use it inside list rows. It uses the raised control surface. The plain variant has no surface until it is pressed. Use it where the button sits on a card surface, such as a close button in a sheet header. The component forwards native button attributes and defaults to type="button".',
         },
       },
     },
@@ -27,6 +27,7 @@
   </div>
 </Story>
 <Story name="Disabled" args={{ disabled: true }} />
+<Story name="Plain" args={{ icon: 'i-mdi-close', label: 'Close', variant: 'plain' }} />
 
 <style>
   .row {

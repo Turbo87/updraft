@@ -1,7 +1,11 @@
 import type { StorybookConfig } from '@storybook/sveltekit';
 
 const config: StorybookConfig = {
-  stories: ['../src/lib/**/*.stories.svelte', '../src/storybook/**/*.{stories.svelte,mdx}'],
+  stories: [
+    '../src/lib/**/*.stories.svelte',
+    '../src/routes/**/*.stories.svelte',
+    '../src/storybook/**/*.{stories.svelte,mdx}',
+  ],
   addons: ['@storybook/addon-a11y', '@storybook/addon-docs'],
   features: {
     backgrounds: false,

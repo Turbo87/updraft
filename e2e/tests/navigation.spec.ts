@@ -94,7 +94,7 @@ test('reports navigation changes that were not saved', async ({ page, app }) => 
     'A previous target can return after restart.',
   );
   await app.emitNavigation(mapPosition);
-  await page.getByRole('link', { name: 'Back to map' }).click();
+  await page.getByRole('button', { name: 'Back to map' }).click();
   await page.getByRole('link', { name: 'Target details' }).click();
   await app.queueNavigationReplies(false);
   await page.getByRole('button', { name: 'Stop navigation' }).click();

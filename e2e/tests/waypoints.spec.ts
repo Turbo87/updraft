@@ -75,7 +75,7 @@ for (let notes of ['Notes', '']) {
     await app.emit({ topic: 'waypoints', value: { generation: 2, sources: [] } });
     await expect(page.getByText('This waypoint is no longer available.')).toBeVisible();
     await page.goBack();
-    await expect(page.getByText('No nearby waypoints.')).toBeVisible();
+    await expect(page.getByText('Nothing at this point')).toBeVisible();
   });
 }
 

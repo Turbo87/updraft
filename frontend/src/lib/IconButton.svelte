@@ -4,12 +4,21 @@
   type Props = Omit<HTMLButtonAttributes, 'children' | 'aria-label' | 'aria-labelledby'> & {
     icon: string;
     label: string;
+    /** `plain` shows no surface until the button is pressed. */
+    variant?: 'raised' | 'plain';
   };
 
-  let { icon, label, class: className, type = 'button', ...attributes }: Props = $props();
+  let {
+    icon,
+    label,
+    variant = 'raised',
+    class: className,
+    type = 'button',
+    ...attributes
+  }: Props = $props();
 </script>
 
-<button {...attributes} {type} aria-label={label} class={className}>
+<button {...attributes} {type} aria-label={label} class={[variant, className]}>
   <span aria-hidden="true" class={[icon, 'icon']}></span>
 </button>
 
@@ -33,6 +42,14 @@
 
   button:active:not(:disabled) {
     background: var(--color-control-surface-raised-pressed);
+  }
+
+  .plain {
+    background: transparent;
+  }
+
+  .plain:active:not(:disabled) {
+    background: var(--color-control-surface-pressed);
   }
 
   button:focus-visible {

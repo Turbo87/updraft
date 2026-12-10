@@ -16,7 +16,7 @@ The current base map uses the OpenFreeMap Positron style. Updraft adds local
 airspace data and live ownship and traffic layers after the MapLibre style and
 Updraft sprite set are ready.
 
-Opening the Main Menu, settings, nearby results, or detail routes keeps the map
+Opening the Main Menu, settings, the map inspection, or detail routes keeps the map
 and camera state alive. A new application session creates a new map state.
 
 ## Ownship dead reckoning
@@ -89,21 +89,49 @@ touch the screen, so the dock and controls do not apply the same inset twice.
 
 ## Map inspection
 
-A normal map click opens
-`/nearby/[latitude]/[longitude]`. The route stores each coordinate with six
-decimal places. A map click while the nearby route is open replaces its history
-entry, so one Back returns to the map.
+A normal map tap opens `/nearby/[latitude]/[longitude]`. The route stores each
+coordinate with six decimal places. A marker shows the selected position on
+the map. The map inspection shows as a sheet above the flight view. The sheet does not block map input outside the sheet, so a map
+tap while the sheet is open selects a new position. A new selection replaces
+the history entry of the route, so one Back returns to the map. Back and the
+close button close the sheet.
 
-The nearby route suspends follow mode and centers the camera on the selected
-coordinate. A direct nearby URL also moves the camera. The flight view does not
-show the Return to position control while follow mode is suspended. When the
-user returns to the map, follow mode turns on again and the camera moves back to
-the ownship as for Return to position. Follow mode stays off if it was off
-before the nearby route opened, or if the user dragged the map in the meantime.
+In portrait, the sheet is at the bottom and covers the infobox dock. It has
+three fixed heights that do not depend on its content. Peek shows only the
+header and the action bar. Half covers 55 % of the screen. Full stops 24 pixels
+below the top safe area. The sheet opens at half, and a new selection at peek
+opens it at half again. A tap on the grabber changes to the next height. A drag
+anywhere on the sheet changes its height before the list scrolls. The list
+scrolls only at full height, and a downward drag at the top of the list makes
+the sheet smaller. The mouse wheel changes the height in the same way. In
+landscape, the sheet is a full-height panel on the left, and its list always
+scrolls.
 
-The nearby page shows the selected coordinate and its distance and true bearing
-from the displayed ownship position. Invalid or non-finite route coordinates
-show an error.
+The header shows the distance and the true bearing from the displayed ownship
+position. Without a GPS position, a notice replaces them. While the list is
+scrolled, the header shrinks to one row. Invalid or non-finite route
+coordinates show an error.
+
+The action bar has Navigate here and Pin. Navigate here sets the selected
+position as the navigation target and closes the sheet. If the target cannot
+be saved, the sheet stays open and shows an error. Pin does not close the
+sheet.
+
+The results show waypoints, airspaces, and traffic, in this order. A kind
+without results has no section. One loading line shows until all results are
+ready, so that no row moves while the user taps it. When nothing is at the
+position, a placeholder shows.
+
+The nearby route suspends follow mode and moves the camera so that the selected
+position is in the middle of the map area that the sheet does not cover. A
+direct nearby URL also moves the camera. When the sheet changes its height, the
+camera keeps the position in the middle of that area, unless the user dragged
+the map after the selection. At full height, the camera does not move. The
+flight view does not show the Return to position control while follow mode is
+suspended. When the user returns to the map, follow mode turns on again and the
+camera moves back to the ownship as for Return to position. Follow mode stays
+off if it was off before the nearby route opened, or if the user dragged the
+map in the meantime.
 
 Airspace and traffic results come from MapLibre hit layers at the selected
 coordinate. The query waits for the required style, source, and layer. It also
@@ -113,11 +141,13 @@ features on the visible map.
 Airspace results refresh when the catalog or map source changes. A source
 error produces an empty result. Catalog changes invalidate old airspace detail
 links. The traffic result keeps its initial target membership for the
-lifetime of the mounted nearby page. Traffic updates refresh the retained
+lifetime of the mounted nearby route. Traffic updates refresh the retained
 targets and mark removed targets unavailable.
 
-The nearby page links to airspace and traffic detail routes. Follow mode stays
-suspended while a detail route is open.
+The results link to waypoint, airspace, and traffic detail routes. Follow mode
+stays suspended while a detail route is open. A detail route covers the map.
+When the user goes back, the sheet shows again and the camera moves to the
+selected position again.
 
 ## Goto navigation
 

@@ -1,0 +1,239 @@
+import { createRawSnippet } from 'svelte';
+import { describe, expect, it, vi } from 'vitest';
+import { render } from 'vitest-browser-svelte';
+import { page } from 'vitest/browser';
+
+import '../app.css';
+
+import { withViewport } from '#lib/viewport.fixture.js';
+import InspectorSheet from './InspectorSheet.svelte';
+
+const props = {
+  label: 'Nearby',
+  header: createRawSnippet(() => ({ render: () => '<h2 style="margin: 0">Header</h2>' })),
+  children: createRawSnippet(() => ({
+    render: () =>
+      `<div>${Array.from({ length: 40 }, (_, row) => `<p>Row ${row + 1}</p>`).join('')}</div>`,
+  })),
+  actions: createRawSnippet(() => ({ render: () => '<button type="button">Act</button>' })),
+};
+
+/** Renders the sheet on a 400×800 screen with a 20-pixel top safe area. */
+async function renderSheet(
+  run: (
+    onCameraInset: ReturnType<typeof vi.fn>,
+    rendered: Awaited<ReturnType<typeof render<typeof InspectorSheet>>>,
+  ) => Promise<void>,
+) {
+  await withViewport(async (root) => {
+    await page.viewport(400, 800);
+    root.style.setProperty('--safe-area-top', '20px');
+    let onCameraInset = vi.fn();
+    let rendered = await render(InspectorSheet, { ...props, size: 'half', onCameraInset });
+    await run(onCameraInset, rendered);
+  });
+}
+
+function sheetHeight(): number {
+  return page.getByRole('region', { name: 'Nearby' }).element().getBoundingClientRect().height;
+}
+
+function list(): HTMLElement {
+  return page.getByText('Row 1', { exact: true }).element().parentElement!.parentElement!;
+}
+
+function listHeight(): number {
+  return list().getBoundingClientRect().height;
+}
+
+/** Dispatches a one-finger touch event at `y` and returns it. */
+function touch(type: string, target: Element, y: number): TouchEvent {
+  let point = new Touch({ identifier: 1, target, clientX: 200, clientY: y });
+  let event = new TouchEvent(type, {
+    touches: type === 'touchend' ? [] : [point],
+    changedTouches: [point],
+    bubbles: true,
+    cancelable: true,
+  });
+  target.dispatchEvent(event);
+  return event;
+}
+
+/** Drags one finger from `from` to `to` and returns the last move event. */
+function touchDrag(target: Element, from: number, to: number): TouchEvent {
+  touch('touchstart', target, from);
+  touch('touchmove', target, from + Math.sign(to - from) * 10);
+  let move = touch('touchmove', target, to);
+  touch('touchend', target, to);
+  return move;
+}
+
+function mouse(type: string, target: EventTarget, y: number) {
+  target.dispatchEvent(
+    new PointerEvent(type, { pointerType: 'mouse', button: 0, clientY: y, bubbles: true }),
+  );
+}
+
+function wheel(target: Element, deltaY: number): WheelEvent {
+  let event = new WheelEvent('wheel', { deltaY, bubbles: true, cancelable: true });
+  target.dispatchEvent(event);
+  return event;
+}
+
+describe('InspectorSheet.svelte', () => {
+  it('opens at half of the screen and reports the covered map height', async () => {
+    await renderSheet(async (onCameraInset) => {
+      await expect.poll(() => onCameraInset.mock.lastCall).toEqual([{ bottom: 440, left: 0 }]);
+      await expect.poll(sheetHeight).toBe(440);
+    });
+  });
+
+  it('cycles the size with the grabber', async () => {
+    await renderSheet(async (onCameraInset) => {
+      let grabber = page.getByRole('button', { name: 'Resize panel' });
+
+      // Full stops 24 pixels below the top safe area.
+      await grabber.click();
+      await expect.poll(() => onCameraInset.mock.lastCall).toEqual([{ bottom: 756, left: 0 }]);
+      await expect.poll(sheetHeight).toBe(756);
+
+      // Peek shows the header and the actions but no list.
+      await grabber.click();
+      let peek = onCameraInset.mock.lastCall![0].bottom;
+      await expect.poll(sheetHeight).toBe(peek);
+      expect(listHeight()).toBe(0);
+
+      await grabber.click();
+      await expect.poll(sheetHeight).toBe(440);
+    });
+  });
+
+  it('resizes with a touch drag on the list below full height', async () => {
+    await renderSheet(async (onCameraInset) => {
+      await expect.poll(sheetHeight).toBe(440);
+
+      let move = touchDrag(page.getByText('Row 2', { exact: true }).element(), 600, 400);
+      expect(move.defaultPrevented).toBe(true);
+      await expect.poll(() => onCameraInset.mock.lastCall).toEqual([{ bottom: 756, left: 0 }]);
+    });
+  });
+
+  it('scrolls the list at full height and collapses from the top of the list', async () => {
+    await renderSheet(async (onCameraInset, { rerender }) => {
+      await rerender({ size: 'full' });
+      await expect.poll(sheetHeight).toBe(756);
+      let row = page.getByText('Row 2', { exact: true }).element();
+
+      expect(touchDrag(row, 600, 400).defaultPrevented).toBe(false);
+
+      list().scrollTop = 100;
+      expect(touchDrag(row, 400, 600).defaultPrevented).toBe(false);
+
+      list().scrollTop = 0;
+      expect(touchDrag(row, 300, 700).defaultPrevented).toBe(true);
+      await expect.poll(() => onCameraInset.mock.lastCall).toEqual([{ bottom: 440, left: 0 }]);
+    });
+  });
+
+  it('resizes with a mouse drag and ignores the click that ends it', async () => {
+    let onclick = vi.fn();
+    await renderSheet(async (onCameraInset, { rerender }) => {
+      await rerender({
+        actions: createRawSnippet(() => ({
+          render: () => '<button type="button">Act</button>',
+          setup: (button) => {
+            button.addEventListener('click', onclick);
+          },
+        })),
+      });
+      let button = page.getByRole('button', { name: 'Act' }).element();
+
+      mouse('pointerdown', button, 700);
+      mouse('pointermove', window, 690);
+      mouse('pointermove', window, 500);
+      mouse('pointerup', window, 500);
+      button.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+      await expect.poll(() => onCameraInset.mock.lastCall).toEqual([{ bottom: 756, left: 0 }]);
+      expect(onclick).not.toHaveBeenCalled();
+
+      await page.getByRole('button', { name: 'Act' }).click();
+      expect(onclick).toHaveBeenCalledOnce();
+    });
+  });
+
+  it('changes the size with the mouse wheel before the list scrolls', async () => {
+    await renderSheet(async (onCameraInset) => {
+      await expect.poll(sheetHeight).toBe(440);
+      let row = page.getByText('Row 2', { exact: true }).element();
+
+      expect(wheel(row, 100).defaultPrevented).toBe(true);
+      await expect.poll(() => onCameraInset.mock.lastCall).toEqual([{ bottom: 756, left: 0 }]);
+
+      list().scrollTop = 100;
+      expect(wheel(row, -100).defaultPrevented).toBe(false);
+
+      list().scrollTop = 0;
+      expect(wheel(row, -100).defaultPrevented).toBe(true);
+      await expect.poll(() => onCameraInset.mock.lastCall).toEqual([{ bottom: 440, left: 0 }]);
+    });
+  });
+
+  it('shows a full-height side panel in landscape', async () => {
+    await withViewport(async (root) => {
+      await page.viewport(800, 400);
+      root.style.setProperty('--safe-area-left', '30px');
+      let onCameraInset = vi.fn();
+      await render(InspectorSheet, { ...props, size: 'peek', onCameraInset });
+      let sheet = page.getByRole('region', { name: 'Nearby' });
+
+      // The panel is 46 % of the screen wide and 8 pixels from the screen edges.
+      await expect.poll(() => onCameraInset.mock.lastCall).toEqual([{ bottom: 0, left: 406 }]);
+      let bounds = sheet.element().getBoundingClientRect();
+      expect([bounds.left, bounds.top, bounds.width, bounds.height]).toEqual([38, 8, 368, 384]);
+      // The header keeps the space that the grabber takes in portrait.
+      expect(page.getByText('Header').element().getBoundingClientRect().top).toBe(16);
+      await expect
+        .element(page.getByRole('button', { name: 'Resize panel' }))
+        .not.toBeInTheDocument();
+
+      let row = page.getByText('Row 2', { exact: true }).element();
+      expect(touchDrag(row, 300, 100).defaultPrevented).toBe(false);
+      expect(wheel(row, 100).defaultPrevented).toBe(false);
+    });
+  });
+
+  it('makes the header compact while the scrolled list is at full size', async () => {
+    await renderSheet(async (_onCameraInset, { rerender }) => {
+      await rerender({
+        size: 'full',
+        header: createRawSnippet((state: () => { compact: boolean }) => ({
+          render: () => '<h2></h2>',
+          setup: (heading) => {
+            $effect(() => {
+              heading.textContent = state().compact ? 'Compact header' : 'Header';
+            });
+          },
+        })),
+      });
+      await expect.poll(sheetHeight).toBe(756);
+
+      list().scrollTop = 100;
+      await expect.element(page.getByText('Compact header')).toBeInTheDocument();
+
+      // Leaving full size scrolls the list back to its top.
+      await rerender({ size: 'half' });
+      await expect.element(page.getByText('Header', { exact: true })).toBeInTheDocument();
+      expect(list().scrollTop).toBe(0);
+    });
+  });
+
+  it('follows a size change from the parent', async () => {
+    await renderSheet(async (onCameraInset, { rerender }) => {
+      await expect.poll(sheetHeight).toBe(440);
+
+      await rerender({ size: 'full' });
+      await expect.poll(() => onCameraInset.mock.lastCall).toEqual([{ bottom: 756, left: 0 }]);
+      await expect.poll(sheetHeight).toBe(756);
+    });
+  });
+});

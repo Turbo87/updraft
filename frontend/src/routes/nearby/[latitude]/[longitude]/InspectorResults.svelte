@@ -1,0 +1,128 @@
+<script lang="ts">
+  import type { GpsInstruments } from '#lib/protocol/generated/GpsInstruments.js';
+  import type { Locale } from '#lib/protocol/generated/Locale.js';
+  import type { UnitSettings } from '#lib/protocol/generated/UnitSettings.js';
+  import type {
+    InspectedAirspace,
+    InspectionResult,
+    RetainedTraffic,
+    WaypointInspectionResult,
+  } from './inspection.svelte';
+
+  import { m } from '#lib/paraglide/messages.js';
+  import NearbyAirspaces from './NearbyAirspaces.svelte';
+  import NearbyTraffic from './NearbyTraffic.svelte';
+  import NearbyWaypoints from './NearbyWaypoints.svelte';
+
+  type Props = {
+    waypoints: WaypointInspectionResult;
+    airspaces: InspectionResult<InspectedAirspace>;
+    traffic: InspectionResult<RetainedTraffic>;
+    locale: Locale;
+    ownship: GpsInstruments | null;
+    units: UnitSettings;
+  };
+
+  let { waypoints, airspaces, traffic, locale, ownship, units }: Props = $props();
+
+  const sectionId = $props.id();
+
+  // All results appear together, so that no row moves while the user taps it.
+  const loading = $derived(
+    waypoints.type === 'loading' || airspaces.type === 'loading' || traffic.type === 'loading',
+  );
+  const showWaypoints = $derived(
+    waypoints.type === 'failed' || (waypoints.type === 'ready' && waypoints.items.length > 0),
+  );
+  const showAirspaces = $derived(airspaces.type === 'ready' && airspaces.items.length > 0);
+  const showTraffic = $derived(traffic.type === 'ready' && traffic.items.length > 0);
+</script>
+
+{#if loading}
+  <p class="status">{m.inspector_loading()}</p>
+{:else if !showWaypoints && !showAirspaces && !showTraffic}
+  <div class="empty">
+    <span aria-hidden="true" class="i-mdi-map-marker-off-outline empty-icon"></span>
+    <p class="empty-title">{m.inspector_empty_title()}</p>
+    <p class="status">{m.inspector_empty_detail()}</p>
+  </div>
+{:else}
+  {#if showWaypoints}
+    <section aria-labelledby={`${sectionId}-waypoints`}>
+      <h2 id={`${sectionId}-waypoints`}>{m.waypoints_heading()}</h2>
+      {#if waypoints.type === 'ready'}
+        <NearbyWaypoints altitudeUnit={units.altitude} items={waypoints.items} />
+      {:else}
+        <p class="error" role="alert">{m.waypoint_load_failed()}</p>
+      {/if}
+    </section>
+  {/if}
+  {#if showAirspaces}
+    <section aria-labelledby={`${sectionId}-airspaces`}>
+      <h2 id={`${sectionId}-airspaces`}>{m.airspaces_heading()}</h2>
+      {#if airspaces.type === 'ready'}<NearbyAirspaces {locale} items={airspaces.items} />{/if}
+    </section>
+  {/if}
+  {#if showTraffic}
+    <section aria-labelledby={`${sectionId}-traffic`}>
+      <h2 id={`${sectionId}-traffic`}>{m.traffic_heading()}</h2>
+      {#if traffic.type === 'ready'}
+        <NearbyTraffic {locale} {ownship} items={traffic.items} {units} />
+      {/if}
+    </section>
+  {/if}
+{/if}
+
+<style>
+  p {
+    margin: 0;
+  }
+
+  .status {
+    padding: var(--space-5) var(--space-4);
+    color: var(--color-text-muted);
+    font: var(--text-body);
+  }
+
+  .empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 100%;
+    padding: var(--space-6) var(--space-4);
+    text-align: center;
+  }
+
+  .error {
+    padding: 0 var(--space-4) var(--space-2);
+    color: var(--color-error-text);
+    font: var(--text-body);
+  }
+
+  .empty .status {
+    padding: 0;
+  }
+
+  .empty-icon {
+    margin-bottom: var(--space-2);
+    color: var(--color-text-faint);
+    font-size: 2.5rem;
+  }
+
+  .empty-title {
+    font: var(--text-row-label);
+  }
+
+  section {
+    padding-block-start: var(--space-4);
+  }
+
+  h2 {
+    margin: 0 var(--space-4) var(--space-2);
+    color: var(--color-text-muted);
+    font: var(--text-section-title);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+</style>

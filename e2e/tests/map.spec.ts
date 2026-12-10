@@ -194,31 +194,23 @@ test('opens a tapped map position and updates its ownship relation', async ({ pa
 
   await page.mouse.click(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
   await expect(page).toHaveURL('/nearby/50.823000/6.186000');
-  await expect(page.getByRole('heading', { name: 'Nearby' })).toBeVisible();
-  await expect(page.getByRole('main').getByText('50.82300° N, 6.18600° E')).toBeVisible();
-  await expect(page.getByRole('main').getByText('0.0', { exact: true })).toBeVisible();
-  await expect(page.getByRole('main').getByText('km', { exact: true })).toBeVisible();
-  await expect(page.getByRole('main').getByText('0', { exact: true })).toBeVisible();
-  await expect(page.getByRole('main').getByText('°', { exact: true })).toBeVisible();
-  await expect(page.getByRole('main').getByText('Arrival')).toBeVisible();
-  await expect(page.getByRole('main').getByText('Req. L/D')).toBeVisible();
-  await expect(page.getByRole('main').getByText('Elevation')).toBeVisible();
-  await expect(page.getByRole('main').getByText('—', { exact: true })).toHaveCount(3);
+  let sheet = page.getByRole('region', { name: 'Nearby' });
+  await expect(sheet.getByText('Distance')).toBeVisible();
+  await expect(sheet.getByText('0.0km', { exact: true })).toBeVisible();
+  await expect(sheet.getByText('0°', { exact: true })).toBeVisible();
 
   await app.emitInstruments(POSITION_B);
-  await expect(page.getByRole('main').getByText('0.1', { exact: true })).toBeVisible();
-  await expect(page.getByRole('main').getByText('212', { exact: true })).toBeVisible();
+  await expect(sheet.getByText('0.1km', { exact: true })).toBeVisible();
+  await expect(sheet.getByText('212°', { exact: true })).toBeVisible();
 
-  await page.getByRole('link', { name: 'Back to map' }).click();
+  await sheet.getByRole('button', { name: 'Back to map' }).click();
   await expect(page).toHaveURL('/');
+  await expect(sheet).not.toBeAttached();
 
   await app.open('/nearby/91/6.186');
-  await expect(page.getByRole('heading', { name: 'Nearby' })).toBeVisible();
-  await expect(
-    page.getByRole('main').getByText('The selected map position is invalid.'),
-  ).toBeVisible();
-  await expect(page.getByRole('main')).not.toContainText('Back to map');
-  await page.getByRole('link', { name: 'Back to map' }).click();
+  await expect(sheet.getByText('The selected map position is invalid.')).toBeVisible();
+  await expect(sheet.getByRole('button', { name: 'Navigate here' })).not.toBeAttached();
+  await sheet.getByRole('button', { name: 'Back to map' }).click();
   await expect(page).toHaveURL('/');
 });
 
@@ -262,45 +254,25 @@ test('shows overlapping nearby airspaces in MapLibre order', async ({ page, app 
   if (!rowBox || !chevronBox) throw new Error('Airspace row is not visible');
   expect(chevronBox.x + chevronBox.width).toBeLessThanOrEqual(rowBox.x + rowBox.width);
   await expect(firstRow.getByRole('link')).toHaveCSS('border-width', '0px');
-  let scrollingRegion = page.getByRole('main');
-  expect(await scrollingRegion.evaluate((element) => element.scrollWidth)).toBe(
-    await scrollingRegion.evaluate((element) => element.clientWidth),
+  let sheet = page.getByRole('region', { name: 'Nearby' });
+  expect(await sheet.evaluate((element) => element.scrollWidth)).toBe(
+    await sheet.evaluate((element) => element.clientWidth),
   );
 });
 
-test('shows empty states without rendered features', async ({ page, app }) => {
+test('shows a placeholder without rendered features', async ({ page, app }) => {
   await app.open('/nearby/50.82/6.15');
-  await expect(
-    page.getByText('No GPS position is available. Values relative to ownship are unknown.'),
-  ).toBeVisible();
-  let airspaces = page.getByRole('region', { name: 'Airspaces' });
-  await expect(airspaces.getByText('No airspace at this position.')).toBeVisible();
-  let traffic = page.getByRole('region', { name: 'Traffic' });
-  await expect(traffic.getByText('No traffic at this position.')).toBeVisible();
-  let waypointEmpty = page.getByText('No nearby waypoints.');
-  await expect(waypointEmpty).toBeVisible();
-  for (let property of [
-    'padding',
-    'border',
-    'border-radius',
-    'background-color',
-    'color',
-    'font',
-  ]) {
-    let expected = await traffic
-      .getByText('No traffic at this position.')
-      .evaluate(
-        (element, property) => getComputedStyle(element).getPropertyValue(property),
-        property,
-      );
-    await expect(waypointEmpty).toHaveCSS(property, expected);
-  }
+  let sheet = page.getByRole('region', { name: 'Nearby' });
+  await expect(sheet.getByText('No GPS position is available.', { exact: true })).toBeVisible();
+  await expect(sheet.getByText('Nothing at this point')).toBeVisible();
+  await expect(sheet.getByText('No airspace, waypoints, or traffic here.')).toBeVisible();
+  await expect(sheet.getByRole('heading')).toHaveCount(0);
 
-  await page.getByRole('link', { name: 'Back to map' }).click();
+  await sheet.getByRole('button', { name: 'Back to map' }).click();
   await expect(page).toHaveURL('/');
   await emitAirspace(app, { type: 'unavailable' });
   await clickMapPosition(page, { latitudeDegrees: 50.82, longitudeDegrees: 6.15 });
-  await expect(airspaces.getByText('No airspace at this position.')).toBeVisible();
+  await expect(sheet.getByText('Nothing at this point')).toBeVisible();
 });
 
 test('invalidates nearby airspaces when the catalog changes', async ({ page, app }) => {
@@ -322,7 +294,8 @@ test('invalidates nearby airspaces when the catalog changes', async ({ page, app
   );
 
   await emitAirspace(app, { type: 'unavailable' });
-  await expect(airspaces.getByText('No airspace at this position.')).toBeVisible();
+  await expect(page.getByText('Nothing at this point')).toBeVisible();
+  await expect(airspaces).not.toBeAttached();
 });
 
 test('keeps nearby traffic membership while targets update', async ({ page, app }) => {
@@ -412,8 +385,7 @@ test('centers the map on an off-screen nearby URL', async ({ page, app }) => {
 
   let waypoints = page.getByRole('region', { name: 'Waypoints', exact: true });
   await expect(waypoints.getByRole('link', { name: /Point 0/ })).toBeVisible();
-  let airspaces = page.getByRole('region', { name: 'Airspaces' });
-  await expect(airspaces.getByText('No airspace at this position.')).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Airspaces' })).not.toBeAttached();
   expect(await readMapCenter(page)).toEqual({ latitudeDegrees: 0, longitudeDegrees: 0 });
   await expect(page.getByRole('button', { name: 'Return to position' })).not.toBeAttached();
 });
@@ -446,26 +418,112 @@ test('resumes follow mode when the nearby page closes', async ({ page, app }) =>
   await app.emitInstruments(POSITION_B);
   await expectMapPosition(page, POSITION_B, selectedCenter);
 
-  await page.getByRole('link', { name: 'Back to map' }).click();
+  await page.getByRole('button', { name: 'Back to map' }).click();
   await expect(page).toHaveURL('/');
   await expectMapPosition(page, POSITION_B);
   await expect(page.getByRole('button', { name: 'Return to position' })).not.toBeAttached();
 });
 
-test('replaces the nearby route for a new selection', async ({ page, app }) => {
+test('keeps follow mode off after a map drag while the inspector is open', async ({
+  page,
+  app,
+}) => {
+  await app.open('/');
+  await app.emitInstruments(POSITION_A);
+  await expectMapPosition(page, POSITION_A);
+  await clickMapPosition(page, { latitudeDegrees: 50.82, longitudeDegrees: 6.182 });
+  await expect(page.getByRole('region', { name: 'Nearby' })).toBeVisible();
+
+  let bounds = await page.locator('.maplibregl-canvas').boundingBox();
+  if (!bounds) throw new Error('Map canvas is not visible');
+  let start = { x: bounds.x + bounds.width * 0.75, y: bounds.y + bounds.height * 0.25 };
+  await page.mouse.move(start.x, start.y);
+  await page.mouse.down();
+  await page.mouse.move(start.x - 100, start.y + 50, { steps: 5 });
+  await page.mouse.up();
+
+  await page.getByRole('button', { name: 'Back to map' }).click();
+  await expect(page).toHaveURL('/');
+  await expect(page.getByRole('button', { name: 'Return to position' })).toBeVisible();
+  await page.waitForFunction(() => !window.__updraftApp!.mapState.map!.isMoving());
+  let draggedCenter = await readMapCenter(page);
+  await app.emitInstruments(POSITION_B);
+  expect(await page.evaluate(() => window.__updraftApp!.mapState.followMode)).toBe(false);
+  expect(await readMapCenter(page)).toEqual(draggedCenter);
+});
+
+for (let viewport of [
+  { width: 360, height: 780 },
+  { width: 844, height: 390 },
+]) {
+  test(`shows the selected position beside the sheet at ${viewport.width}x${viewport.height}`, async ({
+    page,
+    app,
+  }) => {
+    await page.setViewportSize(viewport);
+    await app.open('/nearby/50.82/6.15');
+    let sheet = page.getByRole('region', { name: 'Nearby' });
+    await expect(sheet.getByText('Nothing at this point')).toBeVisible();
+
+    let selected = await page.evaluate(() => {
+      let map = window.__updraftApp!.mapState.map!;
+      let point = map.project([6.15, 50.82]);
+      let canvas = map.getCanvas().getBoundingClientRect();
+      return { x: canvas.x + point.x, y: canvas.y + point.y };
+    });
+    let sheetBox = await sheet.boundingBox();
+    if (!sheetBox) throw new Error('Sheet is not visible');
+    if (viewport.width > viewport.height) {
+      expect(selected.x).toBeGreaterThan(sheetBox.x + sheetBox.width);
+    } else {
+      expect(selected.y).toBeLessThan(sheetBox.y);
+    }
+  });
+}
+
+test('marks the selected position on the map', async ({ page, app }) => {
+  await app.open('/nearby/50.82/6.15');
+  await expect(page.getByText('Nothing at this point')).toBeVisible();
+
+  let marker = page.locator('.selection-marker');
+  await expect(marker).toHaveCSS('pointer-events', 'none');
+  let selected = await page.evaluate(() => {
+    let map = window.__updraftApp!.mapState.map!;
+    let point = map.project([6.15, 50.82]);
+    let canvas = map.getCanvas().getBoundingClientRect();
+    return { x: canvas.x + point.x, y: canvas.y + point.y };
+  });
+  let box = await marker.boundingBox();
+  if (!box) throw new Error('Selection marker is not visible');
+  expect(box.x + box.width / 2).toBeCloseTo(selected.x, 0);
+  expect(box.y + box.height / 2).toBeCloseTo(selected.y, 0);
+
+  await page.getByRole('button', { name: 'Back to map' }).click();
+  await expect(marker).not.toBeAttached();
+});
+
+test('replaces the nearby route for a map tap beside the sheet', async ({ page, app }) => {
+  await page.setViewportSize({ width: 360, height: 780 });
   await app.open('/');
   await clickMapPosition(page, { latitudeDegrees: 50.82, longitudeDegrees: 6.182 });
+  let sheet = page.getByRole('region', { name: 'Nearby' });
+  await expect(sheet.getByText('Nothing at this point')).toBeVisible();
+  let halfHeight = (await sheet.boundingBox())?.height;
 
-  // The nearby page covers the map, so the test fires the map click directly.
-  await page.evaluate(() => {
-    let map = window.__updraftApp?.mapState.map;
-    if (!map) throw new Error('Map is not available');
-    map.fire('click', { lngLat: { lat: 50.83, lng: 6.19 } });
-  });
-  await expect(page).toHaveURL('/nearby/50.830000/6.190000');
+  // Full, then peek.
+  let grabber = sheet.getByRole('button', { name: 'Resize panel' });
+  await grabber.click();
+  await grabber.click();
+  await expect.poll(async () => (await sheet.boundingBox())?.height).toBeLessThan(halfHeight!);
+
+  let firstUrl = page.url();
+  await clickMapPosition(page, { latitudeDegrees: 50.83, longitudeDegrees: 6.19 });
+  await expect(page).not.toHaveURL(firstUrl);
+  await expect.poll(async () => (await sheet.boundingBox())?.height).toBe(halfHeight);
 
   await page.goBack();
   await expect(page).toHaveURL((url) => url.pathname === '/');
+  await expect(sheet).not.toBeAttached();
 });
 
 test('shows complete airspace details on direct visits and reloads', async ({ page, app }) => {
@@ -725,7 +783,7 @@ test('opens inspector details and requeries the map after browser Back', async (
 
   await page.getByRole('button', { name: 'Back' }).click();
   await expect(page).toHaveURL(nearbyUrl);
-  await expect(traffic.getByText('No traffic at this position.')).toBeVisible();
+  await expect(traffic).not.toBeAttached();
   await expect(airspaces.getByRole('listitem')).toHaveText([
     /Köln RMZ\s+Radio mandatory zone · Class E/,
     /Düsseldorf CTR\s+Control zone · Class D/,

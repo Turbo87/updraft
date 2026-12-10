@@ -1,36 +1,13 @@
 <script module lang="ts">
-  import type { AirspaceStore } from './stores/airspace.svelte';
-
   import { defineMeta } from '@storybook/sveltekit';
 
   import NearbyAirspaces from '../routes/nearby/[latitude]/[longitude]/NearbyAirspaces.svelte';
   import NearbyTraffic from '../routes/nearby/[latitude]/[longitude]/NearbyTraffic.svelte';
   import NearbyWaypoints from '../routes/nearby/[latitude]/[longitude]/NearbyWaypoints.svelte';
-  import { previewMap } from './nearby-map.fixture';
   import NearbyResultsScreen from './NearbyResultsScreen.svelte';
-  import { TrafficStore } from './stores/traffic.svelte';
+  import { trafficTarget } from './traffic.fixture';
 
   const position = { latitudeDegrees: 50.82341, longitudeDegrees: 6.18604 };
-  const airspace = { current: { generation: 1, sources: [{ type: 'active' }] } } as AirspaceStore;
-  const trafficStore = new TrafficStore();
-  trafficStore.apply({
-    topic: 'traffic',
-    value: {
-      type: 'snapshot',
-      value: [
-        {
-          id: 'flarm:ABC123',
-          position,
-          altitudeMslMeters: 1200,
-          trafficType: 'glider',
-          trackDegrees: 241,
-          alarmLevel: 'none',
-          stale: false,
-        },
-      ],
-    },
-  });
-
   const availableOwnshipRelation = {
     distance: { value: '4.2', unit: 'km' },
     bearing: { value: '063', unit: '°' },
@@ -59,62 +36,77 @@
 
 {#snippet populatedAirspaces()}
   <NearbyAirspaces
-    {airspace}
     locale="en"
-    {position}
-    map={previewMap([
-      { id: '1:0', properties: { name: 'Köln Bonn CTR', type: 4, icaoClass: 3 } },
-      { id: '1:1', properties: { name: 'EDKB Segelfluggebiet', type: 21, icaoClass: 8 } },
-    ])}
+    result={{
+      type: 'ready',
+      items: [
+        { id: '1:0', name: 'Köln Bonn CTR', type: 4, icaoClass: 3 },
+        { id: '1:1', name: 'EDKB Segelfluggebiet', type: 21, icaoClass: 8 },
+      ],
+    }}
   />
 {/snippet}
 
 {#snippet populatedWaypoints()}
   <NearbyWaypoints
     altitudeUnit="m"
-    sourceStatus="ready"
-    {position}
-    map={previewMap([
-      {
-        properties: {
-          id: 'club:0',
-          name: 'Bonn Hangelar',
-          kind: 2,
-          elevationMeters: 60,
-          frequency: '118.200',
+    result={{
+      type: 'ready',
+      items: [
+        {
+          type: 'Feature',
+          geometry: { type: 'Point', coordinates: [7.1636, 50.7686] },
+          properties: {
+            id: 'club:0',
+            sourceName: 'club.cup',
+            name: 'Bonn Hangelar',
+            kind: 2,
+            elevationMeters: 60,
+            frequency: '118.200',
+            notes: '',
+          },
         },
-      },
-    ])}
+      ],
+    }}
   />
 {/snippet}
 
 {#snippet populatedTraffic()}
   <NearbyTraffic
     locale="en"
-    {position}
-    traffic={trafficStore}
     ownship={null}
+    result={{
+      type: 'ready',
+      items: [
+        {
+          id: 'flarm:ABC123',
+          target: trafficTarget('flarm:ABC123', {
+            position,
+            altitudeMslMeters: 1200,
+            trackDegrees: 241,
+          }),
+          available: true,
+        },
+      ],
+    }}
     units={{ altitude: 'm', distance: 'km', speed: 'km/h', verticalSpeed: 'm/s' }}
-    map={previewMap([{ id: 'flarm:ABC123' }])}
   />
 {/snippet}
 
 {#snippet emptyAirspaces()}
-  <NearbyAirspaces {airspace} locale="en" {position} map={previewMap([])} />
+  <NearbyAirspaces locale="en" result={{ type: 'ready', items: [] }} />
 {/snippet}
 
 {#snippet emptyWaypoints()}
-  <NearbyWaypoints altitudeUnit="m" sourceStatus="ready" {position} map={previewMap([])} />
+  <NearbyWaypoints altitudeUnit="m" result={{ type: 'ready', items: [] }} />
 {/snippet}
 
 {#snippet emptyTraffic()}
   <NearbyTraffic
     locale="en"
-    {position}
-    traffic={trafficStore}
     ownship={null}
+    result={{ type: 'ready', items: [] }}
     units={{ altitude: 'm', distance: 'km', speed: 'km/h', verticalSpeed: 'm/s' }}
-    map={previewMap([])}
   />
 {/snippet}
 

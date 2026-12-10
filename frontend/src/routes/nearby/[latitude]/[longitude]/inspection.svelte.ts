@@ -1,0 +1,272 @@
+import type { MapEventType, Map as MapLibreMap } from 'maplibre-gl';
+import type { AirspaceProperties } from '#lib/airspace.js';
+import type { MapState } from '#lib/map-state.svelte.js';
+import type { LatLon } from '#lib/protocol/generated/LatLon.js';
+import type { PublishedTrafficTarget } from '#lib/protocol/generated/PublishedTrafficTarget.js';
+import type { AirspaceStore } from '#lib/stores/airspace.svelte.js';
+import type { TrafficStore } from '#lib/stores/traffic.svelte.js';
+import type { WaypointsStore } from '#lib/stores/waypoints.svelte.js';
+import type { WaypointFeature } from '#lib/waypoints.js';
+
+import { untrack } from 'svelte';
+
+import { LANDABLE_WAYPOINT_KINDS } from '#lib/waypoints.js';
+
+/**
+ * The airspace properties that a rendered hit feature keeps.
+ *
+ * MapLibre returns nested properties, such as the limits, as JSON strings.
+ */
+export type InspectedAirspace = Pick<AirspaceProperties, 'id' | 'name' | 'type' | 'icaoClass'>;
+
+/**
+ * A traffic target that the inspection found at the selected position.
+ *
+ * `target` keeps the last known state after the target leaves the traffic
+ * store. `available` tells whether the store still has the target.
+ */
+export type RetainedTraffic = {
+  id: string;
+  target: PublishedTrafficTarget | null;
+  available: boolean;
+};
+
+/** The map features at the selected position, or `loading` until the query has run. */
+export type InspectionResult<T> = { type: 'loading' } | { type: 'ready'; items: T[] };
+
+/** The waypoint result. `failed` means that the map could not load the waypoint source. */
+export type WaypointInspectionResult = InspectionResult<WaypointFeature> | { type: 'failed' };
+
+type Inputs = {
+  /** The map to query. `undefined` until the map shows the selected position. */
+  map: () => MapLibreMap | undefined;
+  /** The selected position. `null` for invalid route coordinates. */
+  position: () => LatLon | null;
+  airspace: AirspaceStore;
+  waypoints: WaypointsStore;
+  waypointSourceStatus: () => MapState['waypointSourceStatus'];
+  traffic: TrafficStore;
+};
+
+const LOADING = { type: 'loading' } as const;
+
+/**
+ * Queries the MapLibre hit layers at one selected map position.
+ *
+ * Create it during component initialization. Its effects run the queries again
+ * when the map, the position or a data generation changes.
+ */
+export class MapInspection {
+  #airspaces = $state.raw<InspectionResult<InspectedAirspace>>(LOADING);
+  #waypoints = $state.raw<WaypointInspectionResult>(LOADING);
+  #traffic = $state.raw<InspectionResult<RetainedTraffic>>(LOADING);
+  #inputs: Inputs;
+  #airspaceGeneration = $derived.by(() => this.#inputs.airspace.current.generation);
+  #waypointGeneration = $derived.by(() => this.#inputs.waypoints.current.generation);
+  #hasActiveWaypointSource = $derived.by(() =>
+    this.#inputs.waypoints.current.sources.some((source) => source.type === 'active'),
+  );
+
+  constructor(inputs: Inputs) {
+    this.#inputs = inputs;
+
+    $effect(() => {
+      let map = inputs.map();
+      let position = inputs.position();
+      let generation = this.#airspaceGeneration;
+      this.#airspaces = LOADING;
+      if (!map || !position || !inputs.airspace.initialized) return;
+      return untrack(() => this.#queryAirspaces(map, position, generation));
+    });
+
+    $effect(() => {
+      let map = inputs.map();
+      let position = inputs.position();
+      let status = inputs.waypointSourceStatus();
+      void this.#waypointGeneration;
+      if (!map || !position || !inputs.waypoints.initialized) {
+        this.#waypoints = LOADING;
+      } else if (!this.#hasActiveWaypointSource) {
+        this.#waypoints = { type: 'ready', items: [] };
+      } else if (status === 'failed') {
+        this.#waypoints = { type: 'failed' };
+      } else {
+        this.#waypoints = LOADING;
+        if (status === 'ready') return untrack(() => this.#queryWaypoints(map, position));
+      }
+    });
+
+    $effect(() => {
+      let map = inputs.map();
+      let position = inputs.position();
+      this.#traffic = LOADING;
+      if (!map || !position || !inputs.traffic.initialized) return;
+      return untrack(() => this.#queryTraffic(map, position));
+    });
+  }
+
+  get traffic(): InspectionResult<RetainedTraffic> {
+    return this.#traffic;
+  }
+
+  get waypoints(): WaypointInspectionResult {
+    return this.#waypoints;
+  }
+
+  get airspaces(): InspectionResult<InspectedAirspace> {
+    return this.#airspaces;
+  }
+
+  #queryAirspaces(map: MapLibreMap, position: LatLon, generation: number): () => void {
+    let { airspace } = this.#inputs;
+    let query = () => {
+      if (this.#airspaces.type === 'ready') return;
+
+      if (!airspace.current.sources.some((source) => source.type === 'active')) {
+        this.#airspaces = { type: 'ready', items: [] };
+        return;
+      }
+
+      if (
+        !map.isStyleLoaded() ||
+        !map.getSource('airspace') ||
+        !map.isSourceLoaded('airspace') ||
+        !map.getLayer('airspace-hit')
+      ) {
+        return;
+      }
+
+      let point = map.project([position.longitudeDegrees, position.latitudeDegrees]);
+      this.#airspaces = {
+        type: 'ready',
+        items: map
+          .queryRenderedFeatures(point, { layers: ['airspace-hit'] })
+          .filter((feature) => String(feature.id).startsWith(`${generation}:`))
+          .map((feature) => feature.properties as InspectedAirspace),
+      };
+    };
+
+    // The style is not loaded while any source loads, so the query can only run
+    // after the last source finishes, which need not be the airspace source.
+    let handleSourceData = (event: MapEventType['sourcedata']) => {
+      if (event.sourceId === 'airspace') this.#airspaces = LOADING;
+      query();
+    };
+
+    let handleError = (event: MapEventType['error']) => {
+      if ('sourceId' in event && event.sourceId === 'airspace') {
+        this.#airspaces = { type: 'ready', items: [] };
+      }
+    };
+
+    map.on('styledata', query);
+    map.on('sourcedata', handleSourceData);
+    map.on('error', handleError);
+    query();
+
+    return () => {
+      map.off('styledata', query);
+      map.off('sourcedata', handleSourceData);
+      map.off('error', handleError);
+    };
+  }
+
+  /**
+   * Queries the waypoints now and again each time the map is idle.
+   *
+   * Landable waypoints come first. Each group keeps the hit order.
+   */
+  #queryWaypoints(map: MapLibreMap, position: LatLon): () => void {
+    let query = () => {
+      if (!map.getLayer('waypoint-hit') || !map.isSourceLoaded('waypoints')) return;
+
+      let point = map.project([position.longitudeDegrees, position.latitudeDegrees]);
+      let hits = map.queryRenderedFeatures(point, { layers: ['waypoint-hit'] });
+      // eslint-disable-next-line svelte/prefer-svelte-reactivity -- Local, not rendered.
+      let byId = new Map(
+        hits.map((feature) => [
+          feature.properties.id,
+          {
+            type: 'Feature',
+            geometry: feature.geometry,
+            properties: feature.properties,
+          } as WaypointFeature,
+        ]),
+      );
+      this.#waypoints = { type: 'ready', items: [...byId.values()].sort(compareLandableFirst) };
+    };
+
+    map.on('idle', query);
+    query();
+    return () => map.off('idle', query);
+  }
+
+  /**
+   * Captures the traffic targets at the position once.
+   *
+   * The capture waits for the next `idle` event, because the traffic map source
+   * gets a store update only after a delay. Until then, the source can report
+   * that it is loaded while it still holds the earlier targets. Later traffic
+   * updates refresh the captured targets but add no new targets.
+   */
+  #queryTraffic(map: MapLibreMap, position: LatLon): () => void {
+    let { traffic } = this.#inputs;
+    let query = () => {
+      if (!map.getLayer('traffic-hit')) return;
+
+      let point = map.project([position.longitudeDegrees, position.latitudeDegrees]);
+      let ids = map.queryRenderedFeatures(point, { layers: ['traffic-hit'] }).map(({ id }) => {
+        if (typeof id !== 'string') throw new TypeError('Traffic hit feature has no string ID');
+        return id;
+      });
+      this.#traffic = { type: 'ready', items: createRetainedTraffic(ids, traffic.current) };
+      map.off('idle', query);
+    };
+
+    map.on('idle', query);
+    // A map that is already idle fires `idle` again only after a new frame.
+    map.triggerRepaint();
+    let unsubscribe = traffic.subscribe((_update, currentTargets) => {
+      if (this.#traffic.type === 'loading') return;
+      this.#traffic = {
+        type: 'ready',
+        items: refreshRetainedTraffic(this.#traffic.items, currentTargets),
+      };
+    });
+
+    return () => {
+      map.off('idle', query);
+      unsubscribe();
+    };
+  }
+}
+
+function compareLandableFirst(a: WaypointFeature, b: WaypointFeature): number {
+  return Number(isLandable(b)) - Number(isLandable(a));
+}
+
+function isLandable(waypoint: WaypointFeature): boolean {
+  return LANDABLE_WAYPOINT_KINDS.includes(waypoint.properties.kind);
+}
+
+function createRetainedTraffic(
+  ids: string[],
+  currentTargets: ReadonlyMap<string, PublishedTrafficTarget>,
+): RetainedTraffic[] {
+  return ids.map((id) => {
+    let target = currentTargets.get(id) ?? null;
+    return { id, target, available: target !== null };
+  });
+}
+
+function refreshRetainedTraffic(
+  retainedTraffic: RetainedTraffic[],
+  currentTargets: ReadonlyMap<string, PublishedTrafficTarget>,
+): RetainedTraffic[] {
+  return retainedTraffic.map((retained) => {
+    let target = currentTargets.get(retained.id);
+    return target
+      ? { id: retained.id, target, available: true }
+      : { ...retained, available: false };
+  });
+}

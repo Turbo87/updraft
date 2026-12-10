@@ -1,5 +1,3 @@
-import type { AirspaceStore } from './stores/airspace.svelte';
-
 import { describe, expect, it } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 import { page } from 'vitest/browser';
@@ -11,8 +9,7 @@ import '../app.css';
 import NearbyAirspaces from '../routes/nearby/[latitude]/[longitude]/NearbyAirspaces.svelte';
 import NearbyTraffic from '../routes/nearby/[latitude]/[longitude]/NearbyTraffic.svelte';
 import NearbyWaypoints from '../routes/nearby/[latitude]/[longitude]/NearbyWaypoints.svelte';
-import { previewMap } from './nearby-map.fixture';
-import { TrafficStore } from './stores/traffic.svelte';
+import { trafficTarget } from './traffic.fixture';
 
 const position = { latitudeDegrees: 50.82, longitudeDegrees: 6.18 };
 
@@ -31,27 +28,19 @@ describe('Nearby result cards', () => {
         await page.viewport(width, 600);
         root.style.setProperty('--safe-area-left', '24px');
         root.style.setProperty('--safe-area-right', '12px');
-        let map = previewMap([]);
-        map.isStyleLoaded = () => !loading;
         await render(NearbyAirspaces, {
-          airspace: { current: { generation: 1, sources: [{ type: 'active' }] } } as AirspaceStore,
           locale: 'en',
-          position,
-          map,
+          result: loading ? { type: 'loading' } : { type: 'ready', items: [] },
         });
         await render(NearbyTraffic, {
           locale: 'en',
-          position,
-          map,
           ownship: null,
-          traffic: new TrafficStore(),
+          result: loading ? { type: 'loading' } : { type: 'ready', items: [] },
           units: { altitude: 'm', distance: 'km', speed: 'km/h', verticalSpeed: 'm/s' },
         });
         await render(NearbyWaypoints, {
           altitudeUnit: 'm',
-          sourceStatus: loading ? 'loading' : 'ready',
-          position,
-          map,
+          result: loading ? { type: 'loading' } : { type: 'ready', items: [] },
         });
         let messages = [...document.querySelectorAll('.empty-results')];
         expect(messages.map((message) => message.textContent)).toEqual(
@@ -79,46 +68,45 @@ describe('Nearby result cards', () => {
   it.each([413, 915])('uses responsive surfaces around all three lists at %s px', async (width) => {
     await withViewport(async () => {
       await page.viewport(width, 600);
-      let airspace = { current: { generation: 1, sources: [{ type: 'active' }] } } as AirspaceStore;
       await render(NearbyAirspaces, {
-        airspace,
         locale: 'en',
-        position,
-        map: previewMap([{ id: '1:0', properties: { name: 'Test CTR', type: 4, icaoClass: 3 } }]),
+        result: { type: 'ready', items: [{ id: '1:0', name: 'Test CTR', type: 4, icaoClass: 3 }] },
       });
       await render(NearbyWaypoints, {
         altitudeUnit: 'm',
-        sourceStatus: 'ready',
-        position,
-        map: previewMap([
-          { properties: { id: 'test:0', name: 'Test airfield', kind: 2, elevationMeters: 60 } },
-        ]),
-      });
-      let traffic = new TrafficStore();
-      traffic.apply({
-        topic: 'traffic',
-        value: {
-          type: 'snapshot',
-          value: [
+        result: {
+          type: 'ready',
+          items: [
             {
-              id: 'flarm:ABC123',
-              position,
-              altitudeMslMeters: 1200,
-              trafficType: 'glider',
-              trackDegrees: 0,
-              alarmLevel: 'none',
-              stale: false,
+              type: 'Feature',
+              geometry: { type: 'Point', coordinates: [6.18, 50.82] },
+              properties: {
+                id: 'test:0',
+                sourceName: 'test.cup',
+                name: 'Test airfield',
+                kind: 2,
+                elevationMeters: 60,
+                frequency: '',
+                notes: '',
+              },
             },
           ],
         },
       });
       await render(NearbyTraffic, {
         locale: 'en',
-        position,
-        traffic,
         ownship: null,
+        result: {
+          type: 'ready',
+          items: [
+            {
+              id: 'flarm:ABC123',
+              target: trafficTarget('flarm:ABC123', { position, altitudeMslMeters: 1200 }),
+              available: true,
+            },
+          ],
+        },
         units: { altitude: 'm', distance: 'km', speed: 'km/h', verticalSpeed: 'm/s' },
-        map: previewMap([{ id: 'flarm:ABC123' }]),
       });
       let lists = page.getByRole('list').all();
       expect(lists).toHaveLength(3);

@@ -165,6 +165,34 @@ it.each([
   },
 );
 
+it('delivers the debug recording status until the subscription closes', async () => {
+  let client = new FakeClient();
+  let update = vi.fn();
+  let subscription = client.subscribeDebugRecordingStatus(update);
+  let status = { activeFile: '2026-12-09T14-03-27Z.pcapng.gz', lastError: null };
+  client.emitDebugRecordingStatus(status);
+  await subscription.close();
+  client.emitDebugRecordingStatus({ activeFile: null, lastError: null });
+
+  expect(update.mock.calls).toEqual([[{ activeFile: null, lastError: null }], [status]]);
+});
+
+it('lists, shares, and deletes debug recordings', async () => {
+  let newer = { name: '2026-12-10T08-00-00Z.pcapng.gz', startedAt: 1796889600000, size: 5 };
+  let older = { name: '2026-12-09T14-03-27Z.pcapng.gz', startedAt: 1796825007000, size: 3 };
+  let client = new FakeClient();
+  client.setDebugRecordings([newer, older]);
+
+  await client.shareDebugRecording(older.name);
+  await client.deleteDebugRecording(newer.name);
+
+  expect(await client.listDebugRecordings()).toEqual([older]);
+  expect(client.sharedDebugRecordings).toEqual([older.name]);
+  await expect(client.deleteDebugRecording(newer.name)).rejects.toThrow(
+    'Debug recording does not exist',
+  );
+});
+
 it('keeps terrain and basemap subscriptions independent', async () => {
   let client = new FakeClient();
   let basemaps = vi.fn();

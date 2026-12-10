@@ -13,6 +13,9 @@ import type {
   ArrivalViewport,
   BasemapStatus,
   BasemapSubscription,
+  DebugRecordingFile,
+  DebugRecordingStatus,
+  DebugRecordingSubscription,
   EnrouteCatalogStatus,
   EnrouteCatalogSubscription,
   EnrouteDownloadStatus,
@@ -125,6 +128,12 @@ export class FakeClient implements UpdraftClient {
 
   #terrain: TerrainStatus = { generation: 0, sources: [] };
   #terrainListeners = new Set<(status: TerrainStatus) => void>();
+
+  #debugRecordingStatus: DebugRecordingStatus = { activeFile: null, lastError: null };
+  #debugRecordingListeners = new Set<(status: DebugRecordingStatus) => void>();
+  #debugRecordings: DebugRecordingFile[] = [];
+  /** The names of the debug recordings that were shared, in order. */
+  readonly sharedDebugRecordings: string[] = [];
 
   #arrivalListeners = new Set<(update: ArrivalUpdate) => void>();
   #listeners = new Set<TopicListener>();
@@ -308,6 +317,37 @@ export class FakeClient implements UpdraftClient {
   }
 
   /** Browser development has no session and no process to end. */
+  subscribeDebugRecordingStatus(
+    onUpdate: (status: DebugRecordingStatus) => void,
+  ): DebugRecordingSubscription {
+    return subscribeStatus(this.#debugRecordingStatus, this.#debugRecordingListeners, onUpdate);
+  }
+
+  emitDebugRecordingStatus(status: DebugRecordingStatus): void {
+    this.#debugRecordingStatus = status;
+    for (let listener of this.#debugRecordingListeners) listener(status);
+  }
+
+  /** Replaces the debug recordings that `listDebugRecordings()` returns. */
+  setDebugRecordings(recordings: DebugRecordingFile[]): void {
+    this.#debugRecordings = [...recordings];
+  }
+
+  async listDebugRecordings(): Promise<DebugRecordingFile[]> {
+    return [...this.#debugRecordings];
+  }
+
+  async deleteDebugRecording(name: string): Promise<void> {
+    if (!this.#debugRecordings.some((recording) => recording.name === name)) {
+      throw new Error('Debug recording does not exist');
+    }
+    this.#debugRecordings = this.#debugRecordings.filter((recording) => recording.name !== name);
+  }
+
+  async shareDebugRecording(name: string): Promise<void> {
+    this.sharedDebugRecordings.push(name);
+  }
+
   async quit(): Promise<void> {}
 
   subscribe(onTopic: TopicListener): () => void {

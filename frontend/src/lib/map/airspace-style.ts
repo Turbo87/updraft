@@ -61,3 +61,11 @@ export const outlineColor: ExpressionSpecification = [
   ...otherOutlineColors.flat(),
   DEFAULT_OUTLINE_COLOR,
 ];
+
+/** Gives the outline color of an airspace type, as the map layer draws it. */
+export function airspaceOutlineColor(type: number): string {
+  let entry = OUTLINE_COLORS.find(([types]) =>
+    Array.isArray(types) ? types.includes(type) : types === type,
+  );
+  return entry?.[1] ?? DEFAULT_OUTLINE_COLOR;
+}

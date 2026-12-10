@@ -174,3 +174,22 @@ type OutlineCap = 'butt' | 'round';
 export function airspaceOutlineColor(type: number): string {
   return valueOfType(OUTLINE_COLORS, type) ?? DEFAULT_OUTLINE_COLOR;
 }
+
+/** The band of an airspace on the map. */
+export type AirspaceBand = {
+  color: string;
+  opacity: number;
+};
+
+/**
+ * Gives the band of an airspace, as the map layer draws it. Airspaces without a
+ * band on the map give `null`.
+ */
+export function airspaceBand(type: number, icaoClass: number): AirspaceBand | null {
+  if (!bandTypes.includes(type) && !BAND_ICAO_CLASSES.includes(icaoClass)) return null;
+
+  return {
+    color: valueOfType(BAND_COLORS, type) ?? airspaceOutlineColor(type),
+    opacity: valueOfType(BAND_OPACITIES, type) ?? DEFAULT_BAND_OPACITY,
+  };
+}

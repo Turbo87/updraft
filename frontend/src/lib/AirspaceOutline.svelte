@@ -3,29 +3,32 @@
   import type { LatLon } from '#lib/protocol/generated/LatLon.js';
 
   import { airspaceOutline } from '#lib/airspace-outline.js';
-  import { airspaceOutlineColor } from '#lib/map/airspace-style.js';
+  import { airspaceBand, airspaceOutlineColor } from '#lib/map/airspace-style.js';
 
   type Props = {
     /** The full airspace geometry. Only polygons and multipolygons have an outline. */
     geometry: Geometry;
-    /** The airspace type, which selects the map outline color. */
+    /** The airspace type, which selects the map outline and band. */
     type: number;
+    /** The ICAO class of the airspace, which selects whether the map draws a band. */
+    icaoClass: number;
     /** The selected position, which the icon marks. */
     position: LatLon;
   };
 
-  let { geometry, type, position }: Props = $props();
+  let { geometry, type, icaoClass, position }: Props = $props();
 
   const outline = $derived(airspaceOutline(geometry, position));
   const color = $derived(airspaceOutlineColor(type));
+  const band = $derived(airspaceBand(type, icaoClass));
 </script>
 
 {#if outline}
   <svg class="airspace-outline" aria-hidden="true" viewBox="0 0 100 100">
     <path
       d={outline.path}
-      fill={color}
-      fill-opacity="0.15"
+      fill={band?.color ?? 'none'}
+      fill-opacity={band?.opacity}
       stroke={color}
       stroke-linejoin="round"
       stroke-width="7"

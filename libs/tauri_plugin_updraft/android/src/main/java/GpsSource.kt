@@ -68,7 +68,10 @@ class GpsSource(private val context: Context, private val fixes: Channel) : Loca
     }
 
     override fun onLocationChanged(location: Location) {
-        val fix = location.toFix()
+        // Rust reads CLOCK_MONOTONIC for debug recording timestamps. System.nanoTime() uses the
+        // same clock. Location.getElapsedRealtimeNanos() does not, because it also counts deep
+        // sleep.
+        val fix = location.toFix(receivedAtNanos = System.nanoTime())
         Logger.debug(TAG, "Fix $fix")
         fixes.send(fix)
     }
@@ -105,13 +108,14 @@ class GpsSource(private val context: Context, private val fixes: Channel) : Loca
  * explicit: the correction to mean sea level is a domain conversion and
  * belongs to the core, not here.
  */
-private fun Location.toFix(): JSObject = JSObject()
+private fun Location.toFix(receivedAtNanos: Long): JSObject = JSObject()
     .put("latitudeDegrees", latitude)
     .put("longitudeDegrees", longitude)
     .put("unixTimeMilliseconds", time)
     .put("altitudeEllipsoidMeters", orNull(hasAltitude(), altitude))
     .put("trackDegrees", orNull(hasBearing(), bearing.toDouble()))
     .put("groundSpeedMetersPerSecond", orNull(hasSpeed(), speed.toDouble()))
+    .put("receivedAtNanos", receivedAtNanos)
 
 /**
  * `Location` reports 0.0 rather than nothing for a value it does not have, so

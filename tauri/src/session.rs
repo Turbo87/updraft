@@ -1,4 +1,6 @@
+use crate::debug_recording::RecordingSource;
 use crate::driver::DriverHandle;
+use std::time::Duration;
 use tauri::ipc::{Channel, InvokeResponseBody};
 use tauri_plugin_updraft::Fix as ReportedFix;
 use tokio::sync::mpsc;
@@ -12,7 +14,10 @@ use updraft_units::{Angle, EllipsoidAltitude, Length, Speed};
 /// core never learns what a platform fix looks like. Unlike a byte transport
 /// there is no framing to defer to the core: the platform already delivers
 /// structure.
-pub fn fix_channel(handle: DriverHandle) -> Channel {
+///
+/// Each fix also goes to `recording` as the platform sent it. A fix that
+/// cannot be read is recorded too, with the current time.
+pub fn fix_channel(handle: DriverHandle, recording: RecordingSource) -> Channel {
     let (sender, mut receiver) = mpsc::unbounded_channel();
     tauri::async_runtime::spawn(async move {
         while let Some(fix) = receiver.recv().await {
@@ -24,13 +29,22 @@ pub fn fix_channel(handle: DriverHandle) -> Channel {
     });
 
     Channel::new(move |body: InvokeResponseBody| {
-        match body.deserialize::<ReportedFix>() {
+        let json = match body {
+            InvokeResponseBody::Json(json) => json.into_bytes(),
+            InvokeResponseBody::Raw(raw) => raw,
+        };
+        match serde_json::from_slice::<ReportedFix>(&json) {
             Ok(reported) => {
+                let received_at = Duration::from_nanos(reported.received_at_nanos);
+                recording.record_at(received_at, &json);
                 let _ = sender.send(fix(reported));
             }
             // A fix that cannot be read is a map that stops moving, which
             // looks exactly like a receiver with no signal.
-            Err(error) => tracing::error!(%error, "Discarded an unreadable GNSS fix"),
+            Err(error) => {
+                recording.record(&json);
+                tracing::error!(%error, "Discarded an unreadable GNSS fix");
+            }
         }
         Ok(())
     })
@@ -56,9 +70,11 @@ fn fix(reported: ReportedFix) -> CoreFix {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::debug_recording::tests::{recording_names, summarize};
+    use crate::debug_recording::{DebugRecorder, monotonic_now};
     use crate::test_support::spawn_driver;
     use approx::assert_abs_diff_eq;
-    use claims::{assert_some, assert_some_eq};
+    use claims::{assert_ok, assert_some, assert_some_eq};
     use std::time::Duration;
     use tokio::sync::mpsc;
     use tokio::time::{Instant, timeout, timeout_at};
@@ -73,7 +89,8 @@ mod tests {
         "unixTimeMilliseconds": 1767268800000,
         "altitudeEllipsoidMeters": 247.0,
         "trackDegrees": 270.0,
-        "groundSpeedMetersPerSecond": 23.15
+        "groundSpeedMetersPerSecond": 23.15,
+        "receivedAtNanos": 1000000000
     }"#;
 
     /// `COMPLETE` with one optional field renamed, as a drifted
@@ -84,7 +101,8 @@ mod tests {
         "unixTimeMilliseconds": 1767268800000,
         "altitudeEllipsoidMeters": 247.0,
         "trackDegreesss": 270.0,
-        "groundSpeedMetersPerSecond": 23.15
+        "groundSpeedMetersPerSecond": 23.15,
+        "receivedAtNanos": 1000000000
     }"#;
 
     /// What the platform reports while the receiver has a position but no
@@ -95,7 +113,8 @@ mod tests {
         "unixTimeMilliseconds": 1767268801000,
         "altitudeEllipsoidMeters": null,
         "trackDegrees": null,
-        "groundSpeedMetersPerSecond": null
+        "groundSpeedMetersPerSecond": null,
+        "receivedAtNanos": 1000000000
     }"#;
 
     fn driver() -> DriverHandle {
@@ -119,6 +138,64 @@ mod tests {
             .expect("the channel accepts the payload");
     }
 
+    /// Returns a fix that the app received at `received_at`.
+    fn fix_received_at(received_at: Duration) -> String {
+        let nanos = received_at.as_nanos();
+        format!(
+            r#"{{"latitudeDegrees":50.823,"longitudeDegrees":6.186,"unixTimeMilliseconds":1767268800000,"altitudeEllipsoidMeters":null,"trackDegrees":null,"groundSpeedMetersPerSecond":null,"receivedAtNanos":{nanos}}}"#
+        )
+    }
+
+    /// Reports each payload on a fix channel and returns the summary of the
+    /// debug recording.
+    async fn record(payloads: &[&str]) -> String {
+        let directory = assert_ok!(tempfile::tempdir());
+        let recorder = assert_ok!(DebugRecorder::spawn(
+            directory.path().to_owned(),
+            "Updraft".to_owned()
+        ));
+        let channel = fix_channel(driver(), recorder.internal_gps());
+        recorder.start();
+        for payload in payloads {
+            report(&channel, payload);
+        }
+        assert_ok!(recorder.stop().await);
+
+        let names = recording_names(directory.path());
+        assert_eq!(names.len(), 1);
+        summarize(&directory.path().join(&names[0]))
+    }
+
+    #[tokio::test]
+    async fn fixes_reach_the_debug_recording_with_their_receive_time() {
+        // The recorder clamps a time before the start of the file to the start.
+        let received_at = monotonic_now() + Duration::from_secs(1);
+        let later = received_at + Duration::from_millis(1_500);
+
+        let summary = record(&[&fix_received_at(received_at), &fix_received_at(later)]).await;
+
+        let summary = summary
+            .replace(&later.as_nanos().to_string(), "SECOND")
+            .replace(&received_at.as_nanos().to_string(), "FIRST");
+        insta::assert_snapshot!(summary, @r#"
+        interface {"sensor":"gps","transport":"internal"}
+        packet interface=0 dissector=json after=0ns data="{\"latitudeDegrees\":50.823,\"longitudeDegrees\":6.186,\"unixTimeMilliseconds\":1767268800000,\"altitudeEllipsoidMeters\":null,\"trackDegrees\":null,\"groundSpeedMetersPerSecond\":null,\"receivedAtNanos\":FIRST}"
+        packet interface=0 dissector=json after=1.5s data="{\"latitudeDegrees\":50.823,\"longitudeDegrees\":6.186,\"unixTimeMilliseconds\":1767268800000,\"altitudeEllipsoidMeters\":null,\"trackDegrees\":null,\"groundSpeedMetersPerSecond\":null,\"receivedAtNanos\":SECOND}"
+        "#);
+    }
+
+    #[tokio::test]
+    #[traced_test]
+    async fn unreadable_fixes_reach_the_debug_recording() {
+        let summary = record(&[r#"{"latitudeDegrees":"north"}"#]).await;
+
+        insta::assert_snapshot!(summary, @r#"
+        interface {"sensor":"gps","transport":"internal"}
+        packet interface=0 dissector=json after=0ns data="{\"latitudeDegrees\":\"north\"}"
+        "#);
+        assert!(logs_contain("Discarded an unreadable GNSS fix"));
+    }
+
     #[test]
     fn reported_epoch_time_becomes_core_fix_time() {
         let converted = fix(ReportedFix {
@@ -128,6 +205,7 @@ mod tests {
             track_degrees: None,
             ground_speed_meters_per_second: None,
             unix_time_milliseconds: 1_767_268_800_000,
+            received_at_nanos: 1_000_000_000,
         });
 
         assert_some_eq!(
@@ -180,7 +258,7 @@ mod tests {
         let handle = driver();
         let mut topics = topic_stream(&handle);
 
-        report(&fix_channel(handle), COMPLETE);
+        report(&fix_channel(handle, RecordingSource::detached()), COMPLETE);
 
         let instruments = instruments_at(&mut topics, 50.823).await;
         let gps = assert_some!(instruments.gps);
@@ -200,7 +278,7 @@ mod tests {
     async fn absent_values_leave_the_previous_reading_alone() {
         let handle = driver();
         let mut topics = topic_stream(&handle);
-        let channel = fix_channel(handle);
+        let channel = fix_channel(handle, RecordingSource::detached());
 
         report(&channel, COMPLETE);
         let flying = instruments_at(&mut topics, 50.823).await;
@@ -222,7 +300,7 @@ mod tests {
     async fn back_to_back_reported_fixes_preserve_channel_order() {
         let handle = driver();
         let mut topics = topic_stream(&handle);
-        let channel = fix_channel(handle);
+        let channel = fix_channel(handle, RecordingSource::detached());
 
         report(&channel, COMPLETE);
         report(&channel, POSITION_ONLY);
@@ -239,7 +317,7 @@ mod tests {
     async fn payloads_that_are_not_fixes_reach_nothing() {
         let handle = driver();
         let mut topics = topic_stream(&handle);
-        let channel = fix_channel(handle);
+        let channel = fix_channel(handle, RecordingSource::detached());
 
         let onboarding = timeout(PATIENCE, topics.recv())
             .await
@@ -272,7 +350,7 @@ mod tests {
     async fn renamed_optional_field_is_rejected_rather_than_dropped() {
         let handle = driver();
         let mut topics = topic_stream(&handle);
-        let channel = fix_channel(handle);
+        let channel = fix_channel(handle, RecordingSource::detached());
 
         let onboarding = timeout(PATIENCE, topics.recv())
             .await

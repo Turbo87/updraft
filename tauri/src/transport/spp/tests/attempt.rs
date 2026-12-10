@@ -100,8 +100,8 @@ async fn bytes_reach_the_debug_recording_with_their_read_time() {
     assert_eq!(names.len(), 1);
     insta::assert_snapshot!(summarize(&directory.path().join(&names[0])), @r#"
     interface {"position":0,"transport":"bluetooth"}
-    packet interface=0 after=0ns data="$PFLAU,0"
-    packet interface=0 after=1.5s data="$PFLAU,1"
+    packet interface=0 dissector=nmea0183_stream after=0ns data="$PFLAU,0"
+    packet interface=0 dissector=nmea0183_stream after=1.5s data="$PFLAU,1"
     "#);
 }
 

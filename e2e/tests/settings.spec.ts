@@ -400,7 +400,7 @@ test('the Data library handles live statuses, file details, and removal', async 
   await expect(page).toHaveURL(/\/settings\/data$/);
   await row.click();
   await expect(dialog).toBeVisible();
-  await page.locator('.data-dialog-overlay').click({ position: { x: 8, y: 100 } });
+  await page.locator('[data-dialog-overlay]').click({ position: { x: 8, y: 100 } });
   await expect(dialog).not.toBeVisible();
   await row.click();
   await page.getByRole('button', { name: 'Remove from device' }).click();

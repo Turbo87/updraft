@@ -1,5 +1,4 @@
 <script lang="ts">
-  import runway from '../../../libs/updraft_sprites/sprites/runway.svg?url';
   import { waypointSymbols } from './waypoint-symbols';
   import { LANDABLE_WAYPOINT_KINDS } from './waypoints';
 
@@ -13,11 +12,7 @@
 <span class="waypoint-symbol" class:landable aria-hidden="true">
   <span class="shape" style:mask-image={`url("${symbol.image}")`}></span>
   {#if landable && runwayDirection !== undefined}
-    <span
-      class="runway"
-      style:mask-image={`url("${runway}")`}
-      style:transform={`rotate(${runwayDirection}deg)`}
-    ></span>
+    <span class="runway" style:transform={`rotate(${runwayDirection}deg)`}></span>
   {/if}
 </span>
 
@@ -33,8 +28,7 @@
   .landable {
     color: var(--color-violet-700);
   }
-  .shape,
-  .runway {
+  .shape {
     position: absolute;
     inset: 0;
     background: currentcolor;
@@ -42,8 +36,17 @@
     mask-size: contain;
     mask-repeat: no-repeat;
   }
+  /* The runway is a plain rectangle like the map runway sprite, five times as
+     long as it is wide. A ring in the symbol color, like the map halo, keeps
+     the runway ends visible outside the symbol shape. */
   .runway {
-    inset: 4.76% 0;
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 18.1%;
+    height: 90.5%;
+    translate: -50% -50%;
     background: white;
+    box-shadow: 0 0 0 calc(var(--waypoint-symbol-size, 1em) * 0.035) currentcolor;
   }
 </style>

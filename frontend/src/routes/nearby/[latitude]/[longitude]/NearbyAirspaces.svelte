@@ -10,23 +10,23 @@
 
   let { locale, items }: Props = $props();
 
-  function airspaceName(airspace: InspectedAirspace): string {
-    let name = airspace.name;
+  function airspaceName({ properties }: InspectedAirspace): string {
+    let name = properties.name;
     return typeof name === 'string' && name !== '' ? name : m.unnamed_airspace();
   }
 
-  function airspaceDetail(airspace: InspectedAirspace): string {
-    let type = m.airspace_type_value({ type: airspace.type }, { locale });
-    return airspace.icaoClass === 8
+  function airspaceDetail({ properties }: InspectedAirspace): string {
+    let type = m.airspace_type_value({ type: properties.type }, { locale });
+    return properties.icaoClass === 8
       ? type
-      : `${type} · ${m.icao_class_value({ icaoClass: airspace.icaoClass }, { locale })}`;
+      : `${type} · ${m.icao_class_value({ icaoClass: properties.icaoClass }, { locale })}`;
   }
 </script>
 
 <ul class="result-list">
   {#each items as airspace (airspace)}
     <li>
-      <a href={resolve('/airspaces/[id]', { id: airspace.id })}>
+      <a href={resolve('/airspaces/[id]', { id: airspace.properties.id })}>
         <span class="text">
           <span class="name">{airspaceName(airspace)}</span>
           <span class="detail">{airspaceDetail(airspace)}</span>

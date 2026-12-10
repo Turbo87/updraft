@@ -1,4 +1,5 @@
-import type { MapEventType, Map as MapLibreMap } from 'maplibre-gl';
+import type { Feature, FeatureCollection } from 'geojson';
+import type { GeoJSONSource, MapEventType, Map as MapLibreMap } from 'maplibre-gl';
 import type { AirspaceProperties } from '#lib/airspace.js';
 import type { MapState } from '#lib/map-state.svelte.js';
 import type { LatLon } from '#lib/protocol/generated/LatLon.js';
@@ -13,11 +14,12 @@ import { untrack } from 'svelte';
 import { LANDABLE_WAYPOINT_KINDS } from '#lib/waypoints.js';
 
 /**
- * The airspace properties that a rendered hit feature keeps.
+ * An airspace that the inspection found, as the full feature of the airspace source.
  *
- * MapLibre returns nested properties, such as the limits, as JSON strings.
+ * Rendered hit features are clipped to tiles and keep nested properties, such
+ * as the limits, only as JSON strings.
  */
-export type InspectedAirspace = Pick<AirspaceProperties, 'id' | 'name' | 'type' | 'icaoClass'>;
+export type InspectedAirspace = Feature<Feature['geometry'], AirspaceProperties>;
 
 /**
  * A traffic target that the inspection found at the selected position.
@@ -117,10 +119,18 @@ export class MapInspection {
     return this.#airspaces;
   }
 
+  /**
+   * Queries the airspace hits and loads their full features from the source.
+   *
+   * The result stays `loading` until the features load. A new query discards
+   * the features of an earlier one.
+   */
   #queryAirspaces(map: MapLibreMap, position: LatLon, generation: number): () => void {
     let { airspace } = this.#inputs;
+    let request = 0;
+    let loadingRequest: number | undefined;
     let query = () => {
-      if (this.#airspaces.type === 'ready') return;
+      if (this.#airspaces.type === 'ready' || loadingRequest === request) return;
 
       if (!airspace.current.sources.some((source) => source.type === 'active')) {
         this.#airspaces = { type: 'ready', items: [] };
@@ -137,24 +147,58 @@ export class MapInspection {
       }
 
       let point = map.project([position.longitudeDegrees, position.latitudeDegrees]);
-      this.#airspaces = {
-        type: 'ready',
-        items: map
-          .queryRenderedFeatures(point, { layers: ['airspace-hit'] })
-          .filter((feature) => String(feature.id).startsWith(`${generation}:`))
-          .map((feature) => feature.properties as InspectedAirspace),
-      };
+      let ids = [
+        // eslint-disable-next-line svelte/prefer-svelte-reactivity -- Local, not rendered.
+        ...new Set(
+          map
+            .queryRenderedFeatures(point, { layers: ['airspace-hit'] })
+            .map((feature) => String(feature.id))
+            .filter((id) => id.startsWith(`${generation}:`)),
+        ),
+      ];
+      if (ids.length === 0) {
+        this.#airspaces = { type: 'ready', items: [] };
+        return;
+      }
+
+      let current = request;
+      loadingRequest = current;
+      map
+        .getSource<GeoJSONSource>('airspace')!
+        .getData()
+        .then(
+          (data) => {
+            if (current !== request) return;
+            // eslint-disable-next-line svelte/prefer-svelte-reactivity -- Local, not rendered.
+            let features = new Map(
+              (data as FeatureCollection).features.map((feature) => [String(feature.id), feature]),
+            );
+            this.#airspaces = {
+              type: 'ready',
+              items: ids.flatMap((id) => features.get(id) ?? []) as InspectedAirspace[],
+            };
+          },
+          (error: unknown) => {
+            if (current !== request) return;
+            console.warn('Failed to load the inspected airspaces', error);
+            this.#airspaces = { type: 'ready', items: [] };
+          },
+        );
     };
 
     // The style is not loaded while any source loads, so the query can only run
     // after the last source finishes, which need not be the airspace source.
     let handleSourceData = (event: MapEventType['sourcedata']) => {
-      if (event.sourceId === 'airspace') this.#airspaces = LOADING;
+      if (event.sourceId === 'airspace') {
+        request += 1;
+        this.#airspaces = LOADING;
+      }
       query();
     };
 
     let handleError = (event: MapEventType['error']) => {
       if ('sourceId' in event && event.sourceId === 'airspace') {
+        request += 1;
         this.#airspaces = { type: 'ready', items: [] };
       }
     };
@@ -165,6 +209,7 @@ export class MapInspection {
     query();
 
     return () => {
+      request += 1;
       map.off('styledata', query);
       map.off('sourcedata', handleSourceData);
       map.off('error', handleError);

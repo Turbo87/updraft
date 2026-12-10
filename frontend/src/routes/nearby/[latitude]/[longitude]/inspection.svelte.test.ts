@@ -1,9 +1,10 @@
+import type { FeatureCollection } from 'geojson';
 import type { LngLatLike, MapGeoJSONFeature, Map as MapLibreMap } from 'maplibre-gl';
 import type { LatLon } from '#lib/protocol/generated/LatLon.js';
 import type { PublishedTrafficTarget } from '#lib/protocol/generated/PublishedTrafficTarget.js';
 
 import { flushSync } from 'svelte';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { MapState } from '#lib/map-state.svelte.js';
 import { AirspaceStore } from '#lib/stores/airspace.svelte.js';
@@ -15,6 +16,10 @@ import { MapInspection } from './inspection.svelte';
 
 const POSITION: LatLon = { latitudeDegrees: 50.823, longitudeDegrees: 6.186 };
 const OTHER_POSITION: LatLon = { latitudeDegrees: 50.83, longitudeDegrees: 6.19 };
+const AIRSPACE_DATA: FeatureCollection = {
+  type: 'FeatureCollection',
+  features: ['1:0:0', '1:0:1', '2:0:0', '12:0:0'].map(airspaceFeature),
+};
 
 type Listener = (event: object) => void;
 type Hit = { layer: string; position: LatLon; feature: Partial<MapGeoJSONFeature> };
@@ -27,6 +32,8 @@ class FakeMap {
   sources = new Map<string, boolean>();
   layers = new Set<string>();
   hits: Hit[] = [];
+  /** The data that `getData()` of the airspace source gives. */
+  airspaceData: Promise<FeatureCollection> = Promise.resolve(AIRSPACE_DATA);
 
   on(type: string, listener: Listener) {
     let listeners = this.listeners.get(type) ?? new Set();
@@ -57,7 +64,8 @@ class FakeMap {
   }
 
   getSource(id: string) {
-    return this.sources.has(id) ? {} : undefined;
+    if (!this.sources.has(id)) return undefined;
+    return { getData: () => (id === 'airspace' ? this.airspaceData : Promise.reject()) };
   }
 
   isSourceLoaded(id: string) {
@@ -119,8 +127,31 @@ function setup() {
   return { map, airspace, waypoints, mapState, traffic, inputs, inspection };
 }
 
+function airspaceFeature(id: string) {
+  return {
+    type: 'Feature' as const,
+    id,
+    geometry: {
+      type: 'Polygon' as const,
+      coordinates: [
+        [
+          [6, 50],
+          [7, 50],
+          [7, 51],
+          [6, 50],
+        ],
+      ],
+    },
+    properties: { id, name: `Airspace ${id}`, lowerLimit: { unlimited: true } },
+  };
+}
+
 function airspaceHit(id: string, position = POSITION): Hit {
   return { layer: 'airspace-hit', position, feature: { id, properties: { id } } };
+}
+
+function ready(...ids: string[]) {
+  return { type: 'ready', items: ids.map(airspaceFeature) };
 }
 
 function activateAirspace(airspace: AirspaceStore, generation = 1) {
@@ -133,7 +164,7 @@ function activateAirspace(airspace: AirspaceStore, generation = 1) {
 }
 
 describe('airspaces', () => {
-  it('waits for the airspace store and the map', () => {
+  it('waits for the airspace store and the map', async () => {
     let { map, airspace, inputs, inspection } = setup();
     map.addSource('airspace', 'airspace-hit');
     map.hits = [airspaceHit('1:0:0')];
@@ -143,7 +174,7 @@ describe('airspaces', () => {
 
     inputs.map = map;
     flushSync();
-    expect(inspection.airspaces).toEqual({ type: 'ready', items: [{ id: '1:0:0' }] });
+    await expect.poll(() => inspection.airspaces).toEqual(ready('1:0:0'));
   });
 
   it('gives an empty result at once without an active source', () => {
@@ -158,7 +189,7 @@ describe('airspaces', () => {
     expect(inspection.airspaces).toEqual({ type: 'ready', items: [] });
   });
 
-  it('queries after the last source finishes loading', () => {
+  it('queries after the last source finishes loading', async () => {
     let { map, airspace, inspection } = setup();
     map.addSource('airspace', 'airspace-hit');
     map.hits = [airspaceHit('1:0:0'), airspaceHit('1:0:1', OTHER_POSITION)];
@@ -168,19 +199,19 @@ describe('airspaces', () => {
 
     map.styleLoaded = true;
     map.fire('sourcedata', { sourceId: 'terrain' });
-    expect(inspection.airspaces).toEqual({ type: 'ready', items: [{ id: '1:0:0' }] });
+    await expect.poll(() => inspection.airspaces).toEqual(ready('1:0:0'));
   });
 
-  it('keeps only hits of the current catalog generation', () => {
+  it('keeps only hits of the current catalog generation', async () => {
     let { map, airspace, inspection } = setup();
     map.addSource('airspace', 'airspace-hit');
     map.hits = [airspaceHit('1:0:0'), airspaceHit('2:0:0'), airspaceHit('12:0:0')];
     activateAirspace(airspace, 2);
 
-    expect(inspection.airspaces).toEqual({ type: 'ready', items: [{ id: '2:0:0' }] });
+    await expect.poll(() => inspection.airspaces).toEqual(ready('2:0:0'));
   });
 
-  it('queries again when the airspace source data changes', () => {
+  it('queries again when the airspace source data changes', async () => {
     let { map, airspace, inspection } = setup();
     map.addSource('airspace', 'airspace-hit');
     map.hits = [airspaceHit('1:0:0')];
@@ -193,7 +224,7 @@ describe('airspaces', () => {
     map.sources.set('airspace', true);
     map.hits = [airspaceHit('1:0:1')];
     map.fire('sourcedata', { sourceId: 'airspace' });
-    expect(inspection.airspaces).toEqual({ type: 'ready', items: [{ id: '1:0:1' }] });
+    await expect.poll(() => inspection.airspaces).toEqual(ready('1:0:1'));
   });
 
   it('gives an empty result for an airspace source error', () => {
@@ -209,7 +240,7 @@ describe('airspaces', () => {
     expect(inspection.airspaces).toEqual({ type: 'ready', items: [] });
   });
 
-  it('queries again for a new catalog generation', () => {
+  it('queries again for a new catalog generation', async () => {
     let { map, airspace, inspection } = setup();
     map.addSource('airspace', 'airspace-hit');
     map.hits = [airspaceHit('1:0:0'), airspaceHit('2:0:0')];
@@ -221,10 +252,56 @@ describe('airspaces', () => {
 
     map.sources.set('airspace', true);
     map.fire('sourcedata', { sourceId: 'airspace' });
-    expect(inspection.airspaces).toEqual({ type: 'ready', items: [{ id: '2:0:0' }] });
+    await expect.poll(() => inspection.airspaces).toEqual(ready('2:0:0'));
   });
 
-  it('queries again for a new position and stops listening to the old one', () => {
+  it('keeps loading until the full features load', async () => {
+    let { map, airspace, inspection } = setup();
+    map.addSource('airspace', 'airspace-hit');
+    map.hits = [airspaceHit('1:0:1'), airspaceHit('1:0:0'), airspaceHit('1:0:1')];
+    let load = Promise.withResolvers<FeatureCollection>();
+    map.airspaceData = load.promise;
+    activateAirspace(airspace);
+    expect(inspection.airspaces).toEqual({ type: 'loading' });
+
+    load.resolve(AIRSPACE_DATA);
+    await expect.poll(() => inspection.airspaces).toEqual(ready('1:0:1', '1:0:0'));
+  });
+
+  it('ignores features that load after the source data changes', async () => {
+    let { map, airspace, inspection } = setup();
+    map.addSource('airspace', 'airspace-hit');
+    map.hits = [airspaceHit('1:0:0')];
+    let load = Promise.withResolvers<FeatureCollection>();
+    map.airspaceData = load.promise;
+    activateAirspace(airspace);
+
+    map.sources.set('airspace', false);
+    map.fire('sourcedata', { sourceId: 'airspace' });
+    load.resolve(AIRSPACE_DATA);
+    await load.promise;
+    flushSync();
+    expect(inspection.airspaces).toEqual({ type: 'loading' });
+  });
+
+  it('gives an empty result and a warning when the features do not load', async () => {
+    let { map, airspace, inspection } = setup();
+    map.addSource('airspace', 'airspace-hit');
+    map.hits = [airspaceHit('1:0:0')];
+    let error = new Error('Invalid GeoJSON');
+    map.airspaceData = Promise.reject(error);
+    let warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      activateAirspace(airspace);
+
+      await expect.poll(() => inspection.airspaces).toEqual({ type: 'ready', items: [] });
+      expect(warn).toHaveBeenCalledExactlyOnceWith('Failed to load the inspected airspaces', error);
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  it('queries again for a new position and stops listening to the old one', async () => {
     let { map, airspace, inputs, inspection } = setup();
     map.addSource('airspace', 'airspace-hit');
     map.hits = [airspaceHit('1:0:0'), airspaceHit('1:0:1', OTHER_POSITION)];
@@ -232,7 +309,7 @@ describe('airspaces', () => {
 
     inputs.position = OTHER_POSITION;
     flushSync();
-    expect(inspection.airspaces).toEqual({ type: 'ready', items: [{ id: '1:0:1' }] });
+    await expect.poll(() => inspection.airspaces).toEqual(ready('1:0:1'));
     expect(map.listeners.get('sourcedata')?.size).toBe(1);
   });
 });

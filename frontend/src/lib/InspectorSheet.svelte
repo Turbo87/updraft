@@ -23,16 +23,20 @@
     /** The action bar at the bottom of the sheet. */
     actions: Snippet;
     /**
-     * Receives the height of the screen area that the sheet covers, in CSS
-     * pixels from the bottom edge of the screen. It gets a new value after
-     * each change of the size or the screen height.
+     * Receives the screen area that the sheet covers, in CSS pixels from the
+     * bottom and the left edge of the screen. In portrait, the sheet covers
+     * the bottom. In landscape, the panel covers the left. It gets a new value
+     * after each change of the size or the screen size.
      */
-    onCameraInset: (inset: { bottom: number }) => void;
+    onCameraInset: (inset: { bottom: number; left: number }) => void;
   };
 
   let { label, size = $bindable(), header, children, actions, onCameraInset }: Props = $props();
 
+  let screenWidth = $state(0);
   let screenHeight = $state(0);
+  let sheetWidth = $state(0);
+  let sheet = $state<HTMLElement>();
   let limitHeight = $state(0);
   let topHeight = $state(0);
   let actionsHeight = $state(0);
@@ -44,8 +48,13 @@
   let dragHeight = $state<number | null>(null);
   let list = $state<HTMLElement>();
 
+  /** Shows a full-height side panel on the left instead of a bottom sheet. */
+  const landscape = $derived(screenWidth > screenHeight);
+
   $effect(() => {
-    if (screenHeight > 0) onCameraInset({ bottom: heights[size] });
+    if (screenHeight === 0) return;
+    if (landscape) onCameraInset({ bottom: 0, left: (sheet?.offsetLeft ?? 0) + sheetWidth });
+    else onCameraInset({ bottom: heights[size], left: 0 });
   });
 
   /** The vertical distance in CSS pixels before a touch or mouse movement becomes a drag. */
@@ -56,6 +65,7 @@
   let suppressClick = false;
 
   function begin(y: number) {
+    if (landscape) return;
     drag = { start: size, startY: y, active: false };
   }
 
@@ -116,6 +126,7 @@
     };
     // The wheel changes the size before the list scrolls, as a drag does.
     let wheel = (event: WheelEvent) => {
+      if (landscape) return;
       let scrollTop = list?.scrollTop ?? 0;
       if (size !== 'full' && event.deltaY > 0) {
         event.preventDefault();
@@ -153,27 +164,32 @@
   }
 </script>
 
-<div class="screen" bind:clientHeight={screenHeight}>
+<div class="screen" bind:clientWidth={screenWidth} bind:clientHeight={screenHeight}>
   <div class="limit" bind:clientHeight={limitHeight}></div>
   <section
     class="sheet"
     class:dragging={dragHeight !== null}
+    class:landscape
     aria-label={label}
-    style:height={screenHeight > 0 ? `${dragHeight ?? heights[size]}px` : null}
+    style:height={screenHeight > 0 && !landscape ? `${dragHeight ?? heights[size]}px` : null}
+    bind:this={sheet}
+    bind:offsetWidth={sheetWidth}
     {@attach gestures}
   >
     <div class="top" bind:clientHeight={topHeight}>
-      <button
-        class="grabber"
-        type="button"
-        aria-label={m.inspector_resize()}
-        onclick={() => (size = nextSheetSize(size))}
-      >
-        <span></span>
-      </button>
+      {#if !landscape}
+        <button
+          class="grabber"
+          type="button"
+          aria-label={m.inspector_resize()}
+          onclick={() => (size = nextSheetSize(size))}
+        >
+          <span></span>
+        </button>
+      {/if}
       {@render header()}
     </div>
-    <div class="list" class:scrollable={size === 'full'} bind:this={list}>
+    <div class="list" class:scrollable={landscape || size === 'full'} bind:this={list}>
       {@render children()}
     </div>
     <div class="actions" bind:clientHeight={actionsHeight}>
@@ -219,6 +235,15 @@
     transition: none;
   }
 
+  .sheet.landscape {
+    top: calc(var(--space-2) + var(--safe-area-top));
+    right: auto;
+    bottom: calc(var(--space-2) + var(--safe-area-bottom));
+    left: calc(var(--space-2) + var(--safe-area-left));
+    width: min(380px, 46%);
+    border-radius: 16px;
+  }
+
   .top,
   .actions {
     flex: 0 0 auto;
@@ -226,6 +251,11 @@
 
   .top {
     border-bottom: 1px solid var(--color-separator);
+  }
+
+  /* The panel has no grabber above the header. */
+  .landscape .top {
+    padding-top: var(--space-2);
   }
 
   .grabber {
@@ -261,5 +291,10 @@
   .actions {
     padding: var(--space-2) var(--space-4) calc(var(--space-2) + var(--safe-area-bottom));
     border-top: 1px solid var(--color-separator);
+  }
+
+  /* The panel already keeps clear of the bottom safe area. */
+  .landscape .actions {
+    padding-bottom: var(--space-2);
   }
 </style>

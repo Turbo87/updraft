@@ -10,7 +10,7 @@ import InspectorSheet from './InspectorSheet.svelte';
 
 const props = {
   label: 'Nearby',
-  header: createRawSnippet(() => ({ render: () => '<h2>Header</h2>' })),
+  header: createRawSnippet(() => ({ render: () => '<h2 style="margin: 0">Header</h2>' })),
   children: createRawSnippet(() => ({
     render: () =>
       `<div>${Array.from({ length: 40 }, (_, row) => `<p>Row ${row + 1}</p>`).join('')}</div>`,
@@ -83,7 +83,7 @@ function wheel(target: Element, deltaY: number): WheelEvent {
 describe('InspectorSheet.svelte', () => {
   it('opens at half of the screen and reports the covered map height', async () => {
     await renderSheet(async (onCameraInset) => {
-      await expect.poll(() => onCameraInset.mock.lastCall).toEqual([{ bottom: 440 }]);
+      await expect.poll(() => onCameraInset.mock.lastCall).toEqual([{ bottom: 440, left: 0 }]);
       await expect.poll(sheetHeight).toBe(440);
     });
   });
@@ -94,7 +94,7 @@ describe('InspectorSheet.svelte', () => {
 
       // Full stops 24 pixels below the top safe area.
       await grabber.click();
-      await expect.poll(() => onCameraInset.mock.lastCall).toEqual([{ bottom: 756 }]);
+      await expect.poll(() => onCameraInset.mock.lastCall).toEqual([{ bottom: 756, left: 0 }]);
       await expect.poll(sheetHeight).toBe(756);
 
       // Peek shows the header and the actions but no list.
@@ -114,7 +114,7 @@ describe('InspectorSheet.svelte', () => {
 
       let move = touchDrag(page.getByText('Row 2', { exact: true }).element(), 600, 400);
       expect(move.defaultPrevented).toBe(true);
-      await expect.poll(() => onCameraInset.mock.lastCall).toEqual([{ bottom: 756 }]);
+      await expect.poll(() => onCameraInset.mock.lastCall).toEqual([{ bottom: 756, left: 0 }]);
     });
   });
 
@@ -131,7 +131,7 @@ describe('InspectorSheet.svelte', () => {
 
       list().scrollTop = 0;
       expect(touchDrag(row, 300, 700).defaultPrevented).toBe(true);
-      await expect.poll(() => onCameraInset.mock.lastCall).toEqual([{ bottom: 440 }]);
+      await expect.poll(() => onCameraInset.mock.lastCall).toEqual([{ bottom: 440, left: 0 }]);
     });
   });
 
@@ -153,7 +153,7 @@ describe('InspectorSheet.svelte', () => {
       mouse('pointermove', window, 500);
       mouse('pointerup', window, 500);
       button.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
-      await expect.poll(() => onCameraInset.mock.lastCall).toEqual([{ bottom: 756 }]);
+      await expect.poll(() => onCameraInset.mock.lastCall).toEqual([{ bottom: 756, left: 0 }]);
       expect(onclick).not.toHaveBeenCalled();
 
       await page.getByRole('button', { name: 'Act' }).click();
@@ -167,14 +167,38 @@ describe('InspectorSheet.svelte', () => {
       let row = page.getByText('Row 2', { exact: true }).element();
 
       expect(wheel(row, 100).defaultPrevented).toBe(true);
-      await expect.poll(() => onCameraInset.mock.lastCall).toEqual([{ bottom: 756 }]);
+      await expect.poll(() => onCameraInset.mock.lastCall).toEqual([{ bottom: 756, left: 0 }]);
 
       list().scrollTop = 100;
       expect(wheel(row, -100).defaultPrevented).toBe(false);
 
       list().scrollTop = 0;
       expect(wheel(row, -100).defaultPrevented).toBe(true);
-      await expect.poll(() => onCameraInset.mock.lastCall).toEqual([{ bottom: 440 }]);
+      await expect.poll(() => onCameraInset.mock.lastCall).toEqual([{ bottom: 440, left: 0 }]);
+    });
+  });
+
+  it('shows a full-height side panel in landscape', async () => {
+    await withViewport(async (root) => {
+      await page.viewport(800, 400);
+      root.style.setProperty('--safe-area-left', '30px');
+      let onCameraInset = vi.fn();
+      await render(InspectorSheet, { ...props, size: 'peek', onCameraInset });
+      let sheet = page.getByRole('region', { name: 'Nearby' });
+
+      // The panel is 46 % of the screen wide and 8 pixels from the screen edges.
+      await expect.poll(() => onCameraInset.mock.lastCall).toEqual([{ bottom: 0, left: 406 }]);
+      let bounds = sheet.element().getBoundingClientRect();
+      expect([bounds.left, bounds.top, bounds.width, bounds.height]).toEqual([38, 8, 368, 384]);
+      // The header keeps the space that the grabber takes in portrait.
+      expect(page.getByText('Header').element().getBoundingClientRect().top).toBe(16);
+      await expect
+        .element(page.getByRole('button', { name: 'Resize panel' }))
+        .not.toBeInTheDocument();
+
+      let row = page.getByText('Row 2', { exact: true }).element();
+      expect(touchDrag(row, 300, 100).defaultPrevented).toBe(false);
+      expect(wheel(row, 100).defaultPrevented).toBe(false);
     });
   });
 
@@ -183,7 +207,7 @@ describe('InspectorSheet.svelte', () => {
       await expect.poll(sheetHeight).toBe(440);
 
       await rerender({ size: 'full' });
-      await expect.poll(() => onCameraInset.mock.lastCall).toEqual([{ bottom: 756 }]);
+      await expect.poll(() => onCameraInset.mock.lastCall).toEqual([{ bottom: 756, left: 0 }]);
       await expect.poll(sheetHeight).toBe(756);
     });
   });

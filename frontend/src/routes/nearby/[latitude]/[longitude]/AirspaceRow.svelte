@@ -41,7 +41,12 @@
 
 <a href={resolve('/airspaces/[id]', { id: properties.id })}>
   <span class="lead">
-    <AirspaceOutline geometry={airspace.geometry} type={properties.type} {position} />
+    <AirspaceOutline
+      geometry={airspace.geometry}
+      type={properties.type}
+      icaoClass={properties.icaoClass}
+      {position}
+    />
   </span>
   <span class="text">
     <span class="name">{properties.name || m.unnamed_airspace()}</span>

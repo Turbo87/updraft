@@ -2,7 +2,14 @@ import type { ExpressionSpecification } from 'maplibre-gl';
 
 import { expect, it } from 'vitest';
 
-import { airspaceOutlineColor, outlineColor } from './airspace-style';
+import {
+  airspaceOutlineStyle,
+  outlineCap,
+  outlineColor,
+  outlineDashArray,
+  outlineOpacity,
+  outlineWidth,
+} from './airspace-style';
 
 /** Evaluates a `match` expression on the `type` property, as MapLibre does. */
 function evaluateMatch(expression: ExpressionSpecification, type: number): unknown {
@@ -18,8 +25,13 @@ function evaluateMatch(expression: ExpressionSpecification, type: number): unkno
   return fallback;
 }
 
-it('gives the outline color of the map layer for each airspace type', () => {
+it('gives the outline of the map layer for each airspace type', () => {
   for (let type = 0; type <= 40; type += 1) {
-    expect(airspaceOutlineColor(type), `type ${type}`).toBe(evaluateMatch(outlineColor, type));
+    let { color, width, opacity, dashes, cap } = airspaceOutlineStyle(type);
+    expect([color, width, opacity, ['literal', dashes ?? [1, 0]], cap], `type ${type}`).toEqual(
+      [outlineColor, outlineWidth, outlineOpacity, outlineDashArray, outlineCap].map((expression) =>
+        evaluateMatch(expression, type),
+      ),
+    );
   }
 });

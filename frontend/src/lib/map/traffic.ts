@@ -24,6 +24,23 @@ export type TrafficFeatureProperties = {
   label: string | null;
 };
 
+/** The traffic types that can climb in thermals. */
+const THERMAL_TRAFFIC_TYPES: TrafficType[] = ['unknown', 'glider', 'hangGlider', 'paraglider'];
+
+/**
+ * Gives the average climb of a traffic target with the selected method, in m/s.
+ *
+ * Only traffic that can climb in thermals has a value. A stale target and a
+ * target without an estimate for the method give `null`.
+ */
+export function trafficClimb(
+  target: PublishedTrafficTarget,
+  method: ClimbAverageMethod,
+): number | null {
+  if (target.stale || !THERMAL_TRAFFIC_TYPES.includes(target.trafficType)) return null;
+  return target.climb?.[method] ?? null;
+}
+
 export function trafficFeature(
   target: PublishedTrafficTarget,
   altitudeUnit: AltitudeUnit,
@@ -40,16 +57,13 @@ export function trafficFeature(
     target.broadcastIdentity?.registration ||
     target.flarmnet?.callSign ||
     target.flarmnet?.registration;
-  let thermalTraffic = ['unknown', 'glider', 'hangGlider', 'paraglider'].includes(
-    target.trafficType,
-  );
-  let climb = target.climb?.[method];
+  let climb = trafficClimb(target, method);
   let climbValue =
-    thermalTraffic && !target.stale && climb !== undefined
-      ? convertVerticalSpeed(climb, verticalSpeedUnit).toFixed(
+    climb === null
+      ? null
+      : convertVerticalSpeed(climb, verticalSpeedUnit).toFixed(
           verticalSpeedUnit === 'ft/min' ? 0 : 1,
-        )
-      : null;
+        );
   let climbLabel =
     climbValue !== null && Number(climbValue) > 0 ? `+${climbValue} ${verticalSpeedUnit}` : null;
   let label = [name, altitudeLabel, climbLabel].filter(Boolean).join('\n') || null;

@@ -233,6 +233,8 @@ pub fn run() {
                 )
             };
             recorder.follow_setting(&handle);
+            #[cfg(target_os = "android")]
+            let gps_recording = recorder.internal_gps();
             app.manage(recorder);
 
             let task_file = std::sync::Arc::new(task::TaskFile::new(app.path().app_config_dir()?));
@@ -286,7 +288,7 @@ pub fn run() {
             app.manage(pins_file);
 
             #[cfg(target_os = "android")]
-            let fixes = session::fix_channel(handle.clone());
+            let fixes = session::fix_channel(handle.clone(), gps_recording);
 
             let file_picker: file_picker::FileBytesPickerState =
                 Box::new(file_picker::TauriFileBytesPicker::new(app.handle().clone()));

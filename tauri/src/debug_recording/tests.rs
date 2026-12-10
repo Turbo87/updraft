@@ -128,6 +128,29 @@ fn recording_contains_open_sources_and_their_packets() {
 }
 
 #[test]
+fn internal_gps_packets_use_the_json_dissector() {
+    let directory = assert_ok!(tempfile::tempdir());
+    let recorder = recorder(directory.path());
+    let gps = recorder.internal_gps();
+    let tcp = recorder.external_device(&tcp(), 0);
+
+    recorder.start();
+    let now = monotonic_now();
+    gps.record_at(now, br#"{"latitudeDegrees":50.823}"#);
+    tcp.record_at(now + Duration::from_secs(1), b"$GPGGA,1");
+    stop(&recorder);
+
+    let names = recording_names(directory.path());
+    assert_eq!(names.len(), 1);
+    insta::assert_snapshot!(summarize(&directory.path().join(&names[0])), @r#"
+    interface {"sensor":"gps","transport":"internal"}
+    interface {"position":0,"transport":"tcp"}
+    packet interface=0 dissector=json after=0ns data="{\"latitudeDegrees\":50.823}"
+    packet interface=1 dissector=nmea0183_stream after=1s data="$GPGGA,1"
+    "#);
+}
+
+#[test]
 fn each_start_writes_a_new_file_with_the_open_sources() {
     let directory = assert_ok!(tempfile::tempdir());
     let recorder = recorder(directory.path());

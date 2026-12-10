@@ -68,6 +68,7 @@ enum Command {
     Packet {
         source: SourceKey,
         received_at: Duration,
+        dissector: Dissector,
         data: Vec<u8>,
     },
 }
@@ -197,10 +198,19 @@ impl DebugRecorder {
             ConnectionSpec::BluetoothSpp { .. } => "bluetooth",
         };
         let description = serde_json::json!({ "transport": transport, "position": position });
-        self.source(description.to_string())
+        self.source(description.to_string(), Dissector::Nmea0183Stream)
     }
 
-    fn source(&self, description: String) -> RecordingSource {
+    /// Adds the source for the fixes of the internal GPS receiver.
+    ///
+    /// Each packet holds one fix as JSON.
+    #[cfg(any(target_os = "android", test))]
+    pub fn internal_gps(&self) -> RecordingSource {
+        let description = serde_json::json!({ "transport": "internal", "sensor": "gps" });
+        self.source(description.to_string(), Dissector::Json)
+    }
+
+    fn source(&self, description: String, dissector: Dissector) -> RecordingSource {
         let key = self.next_source.fetch_add(1, Ordering::Relaxed);
         let _ = self.commands.send(Command::OpenSource {
             source: key,
@@ -210,6 +220,7 @@ impl DebugRecorder {
             commands: self.commands.clone(),
             active: self.active.clone(),
             key,
+            dissector,
         }
     }
 }
@@ -221,6 +232,7 @@ pub struct RecordingSource {
     commands: mpsc::Sender<Command>,
     active: Arc<AtomicBool>,
     key: SourceKey,
+    dissector: Dissector,
 }
 
 impl RecordingSource {
@@ -240,6 +252,7 @@ impl RecordingSource {
         let _ = self.commands.send(Command::Packet {
             source: self.key,
             received_at,
+            dissector: self.dissector,
             data: data.to_vec(),
         });
     }
@@ -254,6 +267,7 @@ impl RecordingSource {
             commands,
             active: Arc::default(),
             key: 0,
+            dissector: Dissector::Nmea0183Stream,
         }
     }
 }
@@ -351,6 +365,7 @@ impl Worker {
             Command::Packet {
                 source,
                 received_at,
+                dissector,
                 data,
             } => {
                 let Some(recording) = &mut self.recording else {
@@ -361,7 +376,6 @@ impl Worker {
                 };
                 let timestamp =
                     recording.started_utc + received_at.saturating_sub(recording.started_at);
-                let dissector = Dissector::Nmea0183Stream;
                 if let Err(error) = recording
                     .writer
                     .write_packet(interface, timestamp, dissector, &data)

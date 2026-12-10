@@ -11,10 +11,12 @@ import { AIRSPACE_BROWSER_FIXTURE } from '#lib/map/airspace.fixture.js';
 import AirspaceRow from './AirspaceRow.svelte';
 
 const [CONTROL_ZONE] = AIRSPACE_BROWSER_FIXTURE.features;
+const POSITION = { latitudeDegrees: 50.82, longitudeDegrees: 6.17 };
 
 function renderRow(props: Partial<ComponentProps<typeof AirspaceRow>> = {}) {
   return render(AirspaceRow, {
     airspace: CONTROL_ZONE,
+    position: POSITION,
     altitudeUnit: 'm',
     locale: 'en',
     ...props,
@@ -77,5 +79,11 @@ describe('AirspaceRow.svelte', () => {
 
     await expect.element(page.getByText('5000 ft MSL')).toBeVisible();
     await expect.element(page.getByText('GND')).toBeVisible();
+  });
+
+  it('shows the airspace outline', async () => {
+    let { container } = await renderRow();
+
+    expect(container.querySelector('svg path')).toBeInTheDocument();
   });
 });

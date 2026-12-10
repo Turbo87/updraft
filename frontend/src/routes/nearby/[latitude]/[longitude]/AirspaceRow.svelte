@@ -1,11 +1,13 @@
 <script lang="ts">
   import type { AltitudeUnit } from '#lib/protocol/generated/AltitudeUnit.js';
+  import type { LatLon } from '#lib/protocol/generated/LatLon.js';
   import type { Locale } from '#lib/protocol/generated/Locale.js';
   import type { InspectedAirspace } from './inspection.svelte';
 
   import { resolve } from '$app/paths';
 
   import AirspaceLimits from '#lib/AirspaceLimits.svelte';
+  import AirspaceOutline from '#lib/AirspaceOutline.svelte';
   import { m } from '#lib/paraglide/messages.js';
   import { formatAirspaceClass, formatAirspaceType } from '../../../airspaces/[id]/airspace-format';
 
@@ -14,11 +16,13 @@
 
   type Props = {
     airspace: InspectedAirspace;
+    /** The selected position, which the outline icon marks. */
+    position: LatLon;
     altitudeUnit: AltitudeUnit;
     locale: Locale;
   };
 
-  let { airspace, altitudeUnit, locale }: Props = $props();
+  let { airspace, position, altitudeUnit, locale }: Props = $props();
 
   const properties = $derived(airspace.properties);
   const frequency = $derived(
@@ -36,6 +40,9 @@
 </script>
 
 <a href={resolve('/airspaces/[id]', { id: properties.id })}>
+  <span class="lead">
+    <AirspaceOutline geometry={airspace.geometry} type={properties.type} {position} />
+  </span>
   <span class="text">
     <span class="name">{properties.name || m.unnamed_airspace()}</span>
     <span class="detail">{detail}</span>
@@ -60,6 +67,13 @@
 
   a:focus-visible {
     outline-offset: -2px;
+  }
+
+  .lead {
+    display: flex;
+    flex: 0 0 2rem;
+    justify-content: center;
+    --airspace-outline-size: 2rem;
   }
 
   .text {

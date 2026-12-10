@@ -13,16 +13,24 @@
       docs: {
         description: {
           component:
-            'An airspace row shows the name, the type, the class and the primary frequency of an airspace. The upper and the lower limit are on the right, with the upper limit on top. An unclassified airspace shows no class. The row links to the airspace details.',
+            'An airspace row shows an outline of the airspace shape in its map color, with the selected position marked. Next to it are the name, the type, the class and the primary frequency. The upper and the lower limit are on the right, with the upper limit on top. An unclassified airspace shows no class. The row links to the airspace details.',
         },
       },
     },
-    args: { airspace: controlZone, altitudeUnit: 'ft', locale: 'en' },
+    args: {
+      airspace: controlZone,
+      position: { latitudeDegrees: 50.82, longitudeDegrees: 6.17 },
+      altitudeUnit: 'ft',
+      locale: 'en',
+    },
   });
 </script>
 
 <Story name="With frequency" />
-<Story name="Unlimited, without frequency" args={{ airspace: radioZone }} />
+<Story
+  name="Unlimited, without frequency"
+  args={{ airspace: radioZone, position: { latitudeDegrees: 50.82, longitudeDegrees: 6.19 } }}
+/>
 <Story
   name="Unnamed and unclassified"
   args={{

@@ -145,7 +145,9 @@ when it does not identify a current feature.
 Each airspace row in the map inspection shows the name, the type, the class,
 and the primary frequency. An unclassified airspace shows no class. The upper
 and the lower limit are on the right. The rows use the full features of the
-airspace source, because rendered features are clipped to map tiles.
+airspace source, because rendered features are clipped to map tiles. An icon
+shows the outline of the airspace shape in its map color and marks the
+selected position.
 
 ## Excluded behavior
 

@@ -193,6 +193,7 @@
   {/snippet}
   {#if selectedPosition}
     <InspectorResults
+      position={selectedPosition}
       waypoints={inspection.waypoints}
       arrivals={arrivals.current}
       airspaces={inspection.airspaces}

@@ -38,6 +38,7 @@ function renderResults(results: Pick<Props, 'waypoints' | 'airspaces' | 'traffic
   return render(InspectorResults, {
     ...results,
     arrivals: new Map(),
+    position,
     locale: 'en',
     ownship: null,
     units: { altitude: 'm', distance: 'km', speed: 'km/h', verticalSpeed: 'm/s' },

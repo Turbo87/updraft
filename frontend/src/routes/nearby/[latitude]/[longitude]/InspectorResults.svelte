@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { GpsInstruments } from '#lib/protocol/generated/GpsInstruments.js';
+  import type { LatLon } from '#lib/protocol/generated/LatLon.js';
   import type { Locale } from '#lib/protocol/generated/Locale.js';
   import type { UnitSettings } from '#lib/protocol/generated/UnitSettings.js';
   import type { WaypointArrival } from './arrivals.svelte';
@@ -16,6 +17,8 @@
   import WaypointRow from './WaypointRow.svelte';
 
   type Props = {
+    /** The selected position. */
+    position: LatLon;
     waypoints: WaypointInspectionResult;
     /** The arrivals at the landable waypoints, by waypoint ID. */
     arrivals: ReadonlyMap<string, WaypointArrival>;
@@ -26,7 +29,8 @@
     units: UnitSettings;
   };
 
-  let { waypoints, arrivals, airspaces, traffic, locale, ownship, units }: Props = $props();
+  let { position, waypoints, arrivals, airspaces, traffic, locale, ownship, units }: Props =
+    $props();
 
   const sectionId = $props.id();
 
@@ -77,7 +81,7 @@
       {#if airspaces.type === 'ready'}
         <ul>
           {#each airspaces.items as airspace (airspace.properties.id)}
-            <li><AirspaceRow {airspace} altitudeUnit={units.altitude} {locale} /></li>
+            <li><AirspaceRow {airspace} {position} altitudeUnit={units.altitude} {locale} /></li>
           {/each}
         </ul>
       {/if}

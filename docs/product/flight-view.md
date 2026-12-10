@@ -117,7 +117,9 @@ and the arrival reserve. Values above 99 show as "99+". At or below the reserve
 height, no glide ratio reaches the position, so the L/D also shows "99+". The
 arrival uses the status colors of the waypoint arrivals. A stale GPS position or
 altitude shows the arrival and the L/D in grey. The app calculates the values
-again when the ownship position or altitude changes.
+again when the ownship position or altitude changes. When the values do not fit
+in one row, the bearing and the L/D hide first. If the row still does not fit,
+the large values become smaller until they fit.
 
 A dash replaces a value that is not available: all terrain values without
 active terrain at the position, after a terrain read failure, or before the

@@ -5,6 +5,7 @@
   import IconButton from '#lib/IconButton.svelte';
   import { m } from '#lib/paraglide/messages.js';
   import { convertAltitude } from '#lib/units.js';
+  import { fitRow } from './fit-row';
   import { formatArrivalHeight, formatInspectorDistance } from './format';
 
   type Props = {
@@ -55,7 +56,7 @@
 
 <header class:compact>
   {#if ownship}
-    <div class="values">
+    <div class="values" {@attach fitRow}>
       <p class="primary">
         <span class="label">{m.distance_label()}</span>
         <span class="value">
@@ -121,11 +122,23 @@
     align-items: flex-end;
     gap: var(--space-4);
     min-width: 0;
+    overflow: hidden;
   }
 
   .primary {
     display: flex;
     flex-direction: column;
+    white-space: nowrap;
+    zoom: var(--fit-zoom, 1);
+  }
+
+  /* `fitRow()` sets these classes, so the compiler cannot see them. */
+  .values:global(.without-secondary) .secondary {
+    display: none;
+  }
+
+  .values:global(.fitting) * {
+    transition: none;
   }
 
   .label {

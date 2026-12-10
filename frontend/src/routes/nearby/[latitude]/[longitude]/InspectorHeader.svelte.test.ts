@@ -191,4 +191,101 @@ describe('InspectorHeader.svelte', () => {
     await page.getByRole('button', { name: 'Back to map' }).click();
     expect(onClose).toHaveBeenCalledOnce();
   });
+
+  describe('width fitting', () => {
+    async function renderAtWidth(width: number, props: Partial<Props> = {}) {
+      let view = await renderHeader(props);
+      let header = view.container.querySelector('header')!;
+      header.style.width = `${width}px`;
+      await document.fonts.ready;
+      let row = header.querySelector<HTMLElement>('.values')!;
+      let distance = row.querySelector<HTMLElement>('.primary')!;
+      return { header, row, distance };
+    }
+
+    function zoom(element: HTMLElement): number {
+      return parseFloat(getComputedStyle(element).zoom);
+    }
+
+    function fits(row: HTMLElement): boolean {
+      return row.scrollWidth <= row.clientWidth;
+    }
+
+    /** The header width that fits the large values without the right column. */
+    async function widthWithoutRightColumn(): Promise<number> {
+      let { header, row } = await renderAtWidth(800);
+      let primaries = row.querySelectorAll<HTMLElement>('.primary');
+      let last = primaries[primaries.length - 1].getBoundingClientRect().right;
+      let right = page.getByRole('button', { name: 'Back to map' }).element();
+      let { left } = header.getBoundingClientRect();
+      let width =
+        last -
+        left +
+        (header.getBoundingClientRect().right - right.getBoundingClientRect().left) +
+        8;
+      document.body.innerHTML = '';
+      return Math.ceil(width) + 4;
+    }
+
+    it('shows all values when the row fits', async () => {
+      let { row, distance } = await renderAtWidth(800);
+
+      await expect.element(page.getByText('271°')).toBeVisible();
+      await expect.element(page.getByText('L/D')).toBeVisible();
+      expect(zoom(distance)).toBe(1);
+      expect(fits(row)).toBe(true);
+    });
+
+    it('hides the bearing and the L/D before it scales the values', async () => {
+      let width = await widthWithoutRightColumn();
+      let { row, distance } = await renderAtWidth(width);
+
+      await expect.element(page.getByText('271°')).not.toBeVisible();
+      await expect.element(page.getByText('L/D')).not.toBeVisible();
+      expect(zoom(distance)).toBe(1);
+      expect(fits(row)).toBe(true);
+    });
+
+    it('scales the values down when the row still does not fit', async () => {
+      let { row, distance } = await renderAtWidth(240);
+
+      await expect.element(page.getByText('271°')).not.toBeVisible();
+      await expect.poll(() => fits(row)).toBe(true);
+      expect(zoom(distance)).toBeLessThan(1);
+    });
+
+    it('fits the row again after a value or the width changes', async () => {
+      let { header, row, distance } = await renderAtWidth(800);
+
+      header.style.width = '240px';
+      await expect.poll(() => zoom(distance)).toBeLessThan(1);
+      expect(fits(row)).toBe(true);
+
+      header.style.width = '800px';
+      await expect.poll(() => zoom(distance)).toBe(1);
+      await expect.element(page.getByText('271°')).toBeVisible();
+    });
+
+    it('fits the row after a longer value appears', async () => {
+      let width = await widthWithoutRightColumn();
+      let view = await renderHeader({ inspection: undefined });
+      let header = view.container.querySelector('header')!;
+      header.style.width = `${width}px`;
+      let row = header.querySelector<HTMLElement>('.values')!;
+      await expect.element(page.getByText('271°')).toBeVisible();
+
+      await view.rerender({
+        inspection: glide({ arrival: { marginMeters: -1234, status: 'unreachable' } }),
+      });
+      await expect.element(page.getByText('271°')).not.toBeVisible();
+      await expect.poll(() => fits(row)).toBe(true);
+    });
+
+    it('fits the compact row', async () => {
+      let { row } = await renderAtWidth(240, { compact: true });
+
+      await expect.poll(() => fits(row)).toBe(true);
+      expect(page.getByRole('banner').element().getBoundingClientRect().height).toBe(48);
+    });
+  });
 });

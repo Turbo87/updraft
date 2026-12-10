@@ -8,8 +8,9 @@
 
   import { calculateDistanceAndBearing } from '#lib/geographic-position.js';
   import { m } from '#lib/paraglide/messages.js';
-  import { convertAltitude, convertDistance } from '#lib/units.js';
+  import { convertAltitude } from '#lib/units.js';
   import WaypointSymbol from '#lib/WaypointSymbol.svelte';
+  import { formatArrivalHeight, formatInspectorDistance } from './format';
 
   type Props = {
     waypoint: WaypointFeature;
@@ -39,16 +40,14 @@
       latitudeDegrees,
       longitudeDegrees,
     });
-    return `${convertDistance(distanceMeters, units.distance).toFixed(1)} ${units.distance}`;
+    return `${formatInspectorDistance(distanceMeters, units.distance)} ${units.distance}`;
   });
   /** The color of the arrival height and the symbol: the arrival status, or grey when stale. */
   const tone = $derived(arrival && (arrival.stale ? 'stale' : arrival.status));
   /** The arrival height, rounded like the map label, with a sign. */
-  const arrivalHeight = $derived.by(() => {
-    if (!arrival) return null;
-    let height = Math.round(convertAltitude(arrival.marginMeters, units.altitude));
-    return height >= 0 ? `+${height}` : `−${Math.abs(height)}`;
-  });
+  const arrivalHeight = $derived(
+    arrival && formatArrivalHeight(arrival.marginMeters, units.altitude),
+  );
 </script>
 
 <a href={resolve('/waypoints/[id]', { id: String(properties.id) })} class={tone}>

@@ -1,8 +1,10 @@
 import type { ChangeSetting } from '#lib/protocol/generated/ChangeSetting.js';
 import type { ConnectionSpec } from '#lib/protocol/generated/ConnectionSpec.js';
 import type { ExternalDeviceId } from '#lib/protocol/generated/ExternalDeviceId.js';
+import type { LatLon } from '#lib/protocol/generated/LatLon.js';
 import type { NavigationTarget } from '#lib/protocol/generated/NavigationTarget.js';
 import type { PolarId } from '#lib/protocol/generated/PolarId.js';
+import type { PositionGlide } from '#lib/protocol/generated/PositionGlide.js';
 import type { TaskCommand } from '#lib/protocol/generated/TaskCommand.js';
 import type { Topic } from '#lib/protocol/generated/Topic.js';
 import type { TrailSample } from '#lib/protocol/generated/TrailSample.js';
@@ -31,6 +33,13 @@ export type TerrainStatus = {
   sources: { sourceName: string; type: 'active' | 'disabled' | 'unavailable' }[];
 };
 export type TerrainSubscription = { close(): Promise<void> };
+/** Terrain and glide values at a selected map position. */
+export type PositionInspection = {
+  /** The terrain elevation in meters MSL, or `null` without active terrain at the position. */
+  terrainElevationMeters: number | null;
+  /** The glide values, or `null` without a terrain elevation, a GPS position, or a fused altitude. */
+  glide: PositionGlide | null;
+};
 export type EnrouteCatalogEntry = {
   path: string;
   countryCode: string;
@@ -91,6 +100,8 @@ export interface UpdraftClient {
   unpinTarget(id: number): Promise<boolean>;
   /** Applies the target. Returns false if persistence fails. */
   setNavigationTarget(target: NavigationTarget | null): Promise<boolean>;
+  /** Samples the terrain at a position and calculates the glide from the current ownship state. */
+  inspectPosition(position: LatLon): Promise<PositionInspection>;
   /** Delivers the initial inventory and later changes. Reports registration failures through onError. */
   subscribeBasemaps(
     onUpdate: (status: BasemapStatus) => void,

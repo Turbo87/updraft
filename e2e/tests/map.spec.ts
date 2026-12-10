@@ -198,11 +198,11 @@ test('opens a tapped map position and updates its ownship relation', async ({ pa
   let sheet = page.getByRole('region', { name: 'Nearby' });
   await expect(sheet.getByText('Distance')).toBeVisible();
   await expect(sheet.getByText('0.0km', { exact: true })).toBeVisible();
-  await expect(sheet.getByText('0°', { exact: true })).toBeVisible();
+  await expect(sheet.getByText('Bearing 0°')).toBeVisible();
 
   await app.emitInstruments(POSITION_B);
   await expect(sheet.getByText('0.1km', { exact: true })).toBeVisible();
-  await expect(sheet.getByText('212°', { exact: true })).toBeVisible();
+  await expect(sheet.getByText('Bearing 212°')).toBeVisible();
 
   await sheet.getByRole('button', { name: 'Back to map' }).click();
   await expect(page).toHaveURL('/');
@@ -213,6 +213,40 @@ test('opens a tapped map position and updates its ownship relation', async ({ pa
   await expect(sheet.getByRole('button', { name: 'Navigate here' })).not.toBeAttached();
   await sheet.getByRole('button', { name: 'Back to map' }).click();
   await expect(page).toHaveURL('/');
+});
+
+test('shows the terrain and glide values of the selected position', async ({ page, app }) => {
+  // A portrait sheet that fits the bearing and the L/D next to the large values.
+  await page.setViewportSize({ width: 430, height: 932 });
+  await app.open('/nearby/50.823000/6.186000');
+  let sheet = page.getByRole('region', { name: 'Nearby' });
+  await expect(sheet.getByText('No GPS position is available.')).toBeVisible();
+
+  // A new ownship position requests the values again.
+  await app.setPositionInspection({
+    terrainElevationMeters: 642,
+    glide: {
+      arrival: { marginMeters: 410, status: 'reachable' },
+      requiredGlideRatio: 24.2,
+      stale: false,
+    },
+  });
+  await app.emitInstruments(POSITION_A);
+  await expect(sheet.getByText('642m', { exact: true })).toBeVisible();
+  await expect(sheet.getByText('+410m', { exact: true })).toBeVisible();
+  await expect(sheet.getByText('24', { exact: true })).toBeVisible();
+
+  await app.setPositionInspection({
+    terrainElevationMeters: 642,
+    glide: {
+      arrival: { marginMeters: -50, status: 'belowReserve' },
+      requiredGlideRatio: null,
+      stale: false,
+    },
+  });
+  await app.emitInstruments(POSITION_B);
+  await expect(sheet.getByText('−50m', { exact: true })).toBeVisible();
+  await expect(sheet.getByText('99+', { exact: true })).toBeVisible();
 });
 
 test('shows overlapping nearby airspaces in MapLibre order', async ({ page, app }) => {
@@ -259,6 +293,25 @@ test('shows overlapping nearby airspaces in MapLibre order', async ({ page, app 
   expect(await sheet.evaluate((element) => element.scrollWidth)).toBe(
     await sheet.evaluate((element) => element.clientWidth),
   );
+});
+
+test('sorts AGL airspace limits with the terrain elevation', async ({ page, app }) => {
+  let airspaceFixture: GeoJSON.FeatureCollection<GeoJSON.Polygon, AirspaceProperties> =
+    structuredClone(AIRSPACE_BROWSER_FIXTURE);
+  // Without terrain, 200 m AGL is below 1000 ft MSL. With 642 m terrain, it is above.
+  airspaceFixture.features[0].properties.lowerLimit = { referenceDatum: 0, unit: 0, value: 200 };
+  airspaceFixture.features[1].properties.lowerLimit = { referenceDatum: 1, unit: 1, value: 1000 };
+  await page.addInitScript((data) => {
+    window.__updraftTestAirspaceData = data;
+  }, airspaceFixture);
+  await app.open('/');
+  await app.setPositionInspection({ terrainElevationMeters: 642, glide: null });
+  await emitAirspace(app, { type: 'active', generation: 1 });
+  await expect.poll(() => readAirspaceMapState(page)).not.toBeNull();
+
+  await clickMapPosition(page, { latitudeDegrees: 50.82, longitudeDegrees: 6.182 });
+  let airspaces = page.getByRole('region', { name: 'Airspaces' });
+  await expect(airspaces.getByRole('listitem')).toHaveText([/Köln RMZ/, /Düsseldorf CTR/]);
 });
 
 test('shows a placeholder without rendered features', async ({ page, app }) => {

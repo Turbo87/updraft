@@ -1,6 +1,7 @@
 import type { ChangeSetting } from '#lib/protocol/generated/ChangeSetting.js';
 import type { ConnectionSpec } from '#lib/protocol/generated/ConnectionSpec.js';
 import type { ExternalDeviceId } from '#lib/protocol/generated/ExternalDeviceId.js';
+import type { LatLon } from '#lib/protocol/generated/LatLon.js';
 import type { NavigationTarget } from '#lib/protocol/generated/NavigationTarget.js';
 import type { PolarId } from '#lib/protocol/generated/PolarId.js';
 import type { TaskCommand } from '#lib/protocol/generated/TaskCommand.js';
@@ -21,6 +22,7 @@ import type {
   EnrouteDownloadStatus,
   EnrouteDownloadSubscription,
   ManagedFileDetails,
+  PositionInspection,
   SelectedDataFile,
   TerrainStatus,
   TerrainSubscription,
@@ -49,6 +51,10 @@ export class TauriClient implements UpdraftClient {
   }
   setNavigationTarget(target: NavigationTarget | null): Promise<boolean> {
     return invoke('set_navigation_target', { target });
+  }
+
+  inspectPosition(position: LatLon): Promise<PositionInspection> {
+    return invoke('inspect_position', { ...position });
   }
 
   subscribeBasemaps(

@@ -17,6 +17,7 @@ mod file_picker;
 mod flarmnet;
 mod flight_recording;
 mod http;
+mod inspection;
 mod ipc;
 mod navigation;
 mod page;
@@ -135,6 +136,7 @@ pub fn run() {
             ipc::change_setting,
             ipc::get_polars,
             ipc::set_navigation_target,
+            inspection::inspect_position,
             task::change_task,
             task::save_task,
             pinned_targets::pin_target,

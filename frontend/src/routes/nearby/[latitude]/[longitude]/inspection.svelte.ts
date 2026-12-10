@@ -44,6 +44,11 @@ type Inputs = {
   map: () => MapLibreMap | undefined;
   /** The selected position. `null` for invalid route coordinates. */
   position: () => LatLon | null;
+  /**
+   * The terrain elevation at the selected position in meters MSL, `null`
+   * without terrain, or `undefined` until it is known.
+   */
+  groundElevation: () => number | null | undefined;
   airspace: AirspaceStore;
   waypoints: WaypointsStore;
   waypointSourceStatus: () => MapState['waypointSourceStatus'];
@@ -64,6 +69,8 @@ export class MapInspection {
   #traffic = $state.raw<InspectionResult<RetainedTraffic>>(LOADING);
   #inputs: Inputs;
   #airspaceGeneration = $derived.by(() => this.#inputs.airspace.current.generation);
+  // A derived value changes only for a new elevation, not for each new inspection.
+  #groundElevation = $derived.by(() => this.#inputs.groundElevation());
   #waypointGeneration = $derived.by(() => this.#inputs.waypoints.current.generation);
   #hasActiveWaypointSource = $derived.by(() =>
     this.#inputs.waypoints.current.sources.some((source) => source.type === 'active'),
@@ -76,9 +83,11 @@ export class MapInspection {
       let map = inputs.map();
       let position = inputs.position();
       let generation = this.#airspaceGeneration;
+      let groundElevation = this.#groundElevation;
       this.#airspaces = LOADING;
-      if (!map || !position || !inputs.airspace.initialized) return;
-      return untrack(() => this.#queryAirspaces(map, position, generation));
+      if (!map || !position || !inputs.airspace.initialized || groundElevation === undefined)
+        return;
+      return untrack(() => this.#queryAirspaces(map, position, generation, groundElevation));
     });
 
     $effect(() => {
@@ -128,7 +137,12 @@ export class MapInspection {
    * The airspaces are sorted by lower limit. Airspaces with equal lower limits
    * keep the hit order.
    */
-  #queryAirspaces(map: MapLibreMap, position: LatLon, generation: number): () => void {
+  #queryAirspaces(
+    map: MapLibreMap,
+    position: LatLon,
+    generation: number,
+    groundElevation: number | null,
+  ): () => void {
     let { airspace } = this.#inputs;
     let request = 0;
     let loadingRequest: number | undefined;
@@ -179,7 +193,9 @@ export class MapInspection {
             this.#airspaces = {
               type: 'ready',
               items: (ids.flatMap((id) => features.get(id) ?? []) as InspectedAirspace[]).sort(
-                compareLowerLimits,
+                (a, b) =>
+                  limitMeters(a.properties.lowerLimit, groundElevation) -
+                  limitMeters(b.properties.lowerLimit, groundElevation),
               ),
             };
           },
@@ -296,21 +312,22 @@ export class MapInspection {
   }
 }
 
-function compareLowerLimits(a: InspectedAirspace, b: InspectedAirspace): number {
-  return limitMeters(a.properties.lowerLimit) - limitMeters(b.properties.lowerLimit);
+/**
+ * Converts an airspace limit to meters MSL for sorting.
+ *
+ * An AGL limit counts from the terrain elevation at the selected position.
+ * Without terrain, it counts as if the ground were at 0 m MSL. A flight level
+ * counts as its pressure altitude.
+ */
+function limitMeters(limit: AirspaceLimit, groundElevation: number | null): number {
+  if ('unlimited' in limit) return Infinity;
+  let meters =
+    limit.unit === 0 ? limit.value : limit.value * FEET_PER_UNIT[limit.unit] * METERS_PER_FOOT;
+  return limit.referenceDatum === AGL ? meters + (groundElevation ?? 0) : meters;
 }
 
-/**
- * Converts an airspace limit to meters for sorting.
- *
- * An AGL limit counts as if the ground were at 0 m MSL, because the terrain
- * elevation at the position is not known here. A flight level counts as its
- * pressure altitude.
- */
-function limitMeters(limit: AirspaceLimit): number {
-  if ('unlimited' in limit) return Infinity;
-  return limit.unit === 0 ? limit.value : limit.value * FEET_PER_UNIT[limit.unit] * METERS_PER_FOOT;
-}
+/** The `referenceDatum` of a limit above ground level. */
+const AGL = 0;
 
 const METERS_PER_FOOT = 0.3048;
 /** The feet in one limit unit: feet (`1`) or flight levels (`6`). */

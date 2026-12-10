@@ -1,4 +1,8 @@
-use crate::{ArrivalReserve, MacCready, WaypointSnapshot, WaypointSource, topic::Instruments};
+use crate::{
+    ArrivalReserve, DerivedAltitudeInstruments, MacCready, WaypointSnapshot, WaypointSource,
+    topic::Instruments,
+};
+use serde::Serialize;
 use updraft_geo::{BoundingBox, LatLon};
 use updraft_polar::GlidePolar;
 use updraft_units::{Angle, Length, Speed};
@@ -19,7 +23,21 @@ pub struct GlideSnapshot {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct WaypointArrival {
     pub margin: Length,
+    pub status: ArrivalStatus,
     pub stale: bool,
+}
+
+/// Tells whether an arrival keeps the arrival reserve.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(rename_all = "camelCase")]
+pub enum ArrivalStatus {
+    /// The arrival height is at or above the reserve.
+    Reachable,
+    /// The arrival height is below the reserve, but above the destination elevation.
+    BelowReserve,
+    /// The arrival height is at or below the destination elevation.
+    Unreachable,
 }
 
 /// Results for selected landables, identified within one catalog generation.
@@ -34,6 +52,30 @@ pub struct WaypointArrivalEntry {
     pub source_index: usize,
     pub waypoint_index: usize,
     pub arrival: Option<WaypointArrival>,
+}
+
+/// The glide values from the ownship to a selected position.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(rename_all = "camelCase")]
+pub struct PositionGlide {
+    /// The arrival, or `None` when the glide has no solution.
+    pub arrival: Option<GlideArrival>,
+    /// The distance divided by the height above the position elevation and the reserve.
+    /// `None` when that height is zero or less, because then no glide ratio reaches the position.
+    pub required_glide_ratio: Option<f64>,
+    /// Tells whether the GPS position or the fused altitude is stale.
+    pub stale: bool,
+}
+
+/// The arrival at a selected position.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(rename_all = "camelCase")]
+pub struct GlideArrival {
+    /// The arrival height above the position elevation and the reserve, in meters.
+    pub margin_meters: f64,
+    pub status: ArrivalStatus,
 }
 
 impl GlideSnapshot {
@@ -78,6 +120,28 @@ impl GlideSnapshot {
         self.arrival_at_position(waypoint.position, waypoint.elevation.into_inner())
     }
 
+    /// Calculates the arrival and the required glide ratio to a position with a known elevation.
+    /// Returns `None` for a missing position or fused altitude.
+    pub fn glide_at_position(
+        &self,
+        destination: LatLon,
+        elevation: Length,
+    ) -> Option<PositionGlide> {
+        let (position, altitude) = self.ownship()?;
+        let height =
+            altitude.altitude_msl_meters - elevation.as_meters() - self.arrival_reserve.meters();
+        let distance = position.distance(destination);
+        let arrival = self.arrival_at_position(destination, elevation);
+        Some(PositionGlide {
+            arrival: arrival.map(|arrival| GlideArrival {
+                margin_meters: arrival.margin.as_meters(),
+                status: arrival.status,
+            }),
+            required_glide_ratio: (height > 0.).then(|| distance.as_meters() / height),
+            stale: self.instruments.gps.is_some_and(|gps| gps.stale) || altitude.stale,
+        })
+    }
+
     pub fn arrival_at_position(
         &self,
         destination: LatLon,
@@ -85,11 +149,7 @@ impl GlideSnapshot {
     ) -> Option<WaypointArrival> {
         let gps = self.instruments.gps?;
         let derived = self.instruments.derived.as_ref()?;
-        let altitude = derived.altitude?;
-        let position = LatLon::from_degrees(
-            gps.position.latitude_degrees,
-            gps.position.longitude_degrees,
-        );
+        let (position, altitude) = self.ownship()?;
         let (distance, bearing) = position.distance_bearing(destination);
         let (tailwind, crosswind) = derived.wind.map_or((0., 0.), |wind| {
             let angle = wind.direction_degrees.to_radians() - bearing.as_radians();
@@ -103,14 +163,33 @@ impl GlideSnapshot {
             Speed::from_meters_per_second(tailwind),
             Speed::from_meters_per_second(crosswind),
         )?;
+        let reserve = self.arrival_reserve.meters();
         let margin = altitude.altitude_msl_meters
             - glide.height_loss.as_meters()
             - elevation.as_meters()
-            - self.arrival_reserve.meters();
+            - reserve;
+        let status = if margin >= 0. {
+            ArrivalStatus::Reachable
+        } else if margin + reserve > 0. {
+            ArrivalStatus::BelowReserve
+        } else {
+            ArrivalStatus::Unreachable
+        };
         Some(WaypointArrival {
             margin: Length::from_meters(margin),
+            status,
             stale: gps.stale || altitude.stale,
         })
+    }
+
+    fn ownship(&self) -> Option<(LatLon, DerivedAltitudeInstruments)> {
+        let gps = self.instruments.gps?;
+        let altitude = self.instruments.derived.as_ref()?.altitude?;
+        let position = LatLon::from_degrees(
+            gps.position.latitude_degrees,
+            gps.position.longitude_degrees,
+        );
+        Some((position, altitude))
     }
 }
 
@@ -142,7 +221,7 @@ mod tests {
     use crate::topic::{DerivedAltitudeInstruments, DerivedInstruments, DerivedWindInstruments};
     use crate::{Core, Fix, GetGlideSnapshot, InternalGps, SettingsSnapshot, Timestamp};
     use approx::assert_abs_diff_eq;
-    use claims::{assert_none, assert_ok, assert_some};
+    use claims::{assert_none, assert_ok, assert_some, assert_some_eq};
     use updraft_units::MslAltitude;
     use updraft_waypoint::WaypointDataset;
 
@@ -275,6 +354,95 @@ mod tests {
             stale: false,
         });
         assert_none!(impossible.arrival_at(&waypoint));
+    }
+
+    #[test]
+    fn position_glide_has_the_arrival_and_the_required_glide_ratio() {
+        let snapshot = snapshot();
+        let position = LatLon::from_degrees(0., 0.1);
+        let elevation = Length::from_meters(100.);
+        let glide = assert_some!(snapshot.glide_at_position(position, elevation));
+        let arrival = assert_some!(snapshot.arrival_at_position(position, elevation));
+        let distance = LatLon::from_degrees(0., 0.).distance(position);
+        assert_eq!(
+            glide,
+            PositionGlide {
+                arrival: Some(GlideArrival {
+                    margin_meters: arrival.margin.as_meters(),
+                    status: ArrivalStatus::Reachable,
+                }),
+                required_glide_ratio: Some(distance.as_meters() / (1000. - 100. - 200.)),
+                stale: false,
+            }
+        );
+    }
+
+    #[test]
+    fn position_glide_at_or_below_the_reserve_has_no_required_glide_ratio() {
+        let snapshot = snapshot();
+        let position = LatLon::from_degrees(0., 0.1);
+        for elevation in [800., 801., 2000.] {
+            let glide = snapshot.glide_at_position(position, Length::from_meters(elevation));
+            let glide = assert_some!(glide);
+            assert_none!(glide.required_glide_ratio);
+            assert_eq!(
+                assert_some!(glide.arrival).status,
+                ArrivalStatus::Unreachable
+            );
+        }
+        let glide = snapshot.glide_at_position(position, Length::from_meters(799.));
+        assert_some!(assert_some!(glide).required_glide_ratio);
+    }
+
+    #[test]
+    fn position_glide_over_the_ownship_has_a_required_glide_ratio_of_zero() {
+        let snapshot = snapshot();
+        let position = LatLon::from_degrees(0., 0.);
+        let glide = snapshot.glide_at_position(position, Length::from_meters(100.));
+        assert_some_eq!(assert_some!(glide).required_glide_ratio, 0.);
+    }
+
+    #[test]
+    fn position_glide_is_stale_with_a_stale_position_or_altitude() {
+        let position = LatLon::from_degrees(0., 0.1);
+        let elevation = Length::from_meters(100.);
+        for (position_stale, altitude_stale) in [(true, false), (false, true)] {
+            let mut snapshot = snapshot();
+            assert_some!(snapshot.instruments.gps.as_mut()).stale = position_stale;
+            let derived = assert_some!(snapshot.instruments.derived.as_mut());
+            assert_some!(derived.altitude.as_mut()).stale = altitude_stale;
+            let glide = assert_some!(snapshot.glide_at_position(position, elevation));
+            assert!(glide.stale);
+        }
+    }
+
+    #[test]
+    fn position_glide_needs_the_position_and_the_fused_altitude() {
+        let position = LatLon::from_degrees(0., 0.1);
+        let elevation = Length::from_meters(100.);
+        let mut missing_position = snapshot();
+        missing_position.instruments.gps = None;
+        assert_none!(missing_position.glide_at_position(position, elevation));
+        let mut missing_altitude = snapshot();
+        let derived = assert_some!(missing_altitude.instruments.derived.as_mut());
+        derived.altitude = None;
+        assert_none!(missing_altitude.glide_at_position(position, elevation));
+    }
+
+    #[test]
+    fn position_glide_with_impossible_wind_has_only_the_required_glide_ratio() {
+        let mut snapshot = snapshot();
+        let derived = assert_some!(snapshot.instruments.derived.as_mut());
+        derived.wind = Some(DerivedWindInstruments {
+            direction_degrees: 90.,
+            speed_meters_per_second: 120.,
+            stale: false,
+        });
+        let position = LatLon::from_degrees(0., 0.1);
+        let glide = snapshot.glide_at_position(position, Length::from_meters(100.));
+        let glide = assert_some!(glide);
+        assert_none!(glide.arrival);
+        assert_some!(glide.required_glide_ratio);
     }
 
     #[test]

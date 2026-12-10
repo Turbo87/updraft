@@ -1,0 +1,15 @@
+---
+source: tauri/src/inspection.rs
+expression: rounded(inspect(&app))
+---
+{
+  "glide": {
+    "arrival": {
+      "marginMeters": 457.138527,
+      "status": "reachable"
+    },
+    "requiredGlideRatio": 13.037229,
+    "stale": false
+  },
+  "terrainElevationMeters": 100.0
+}

@@ -16,12 +16,12 @@
   import { m } from '#lib/paraglide/messages.js';
   import { getLocale } from '#lib/paraglide/runtime.js';
   import PinTargetButton from '#lib/PinTargetButton.svelte';
-  import { convertDistance } from '#lib/units.js';
   import { InspectionArrivals } from './arrivals.svelte';
   import { MapInspection } from './inspection.svelte';
   import InspectorHeader from './InspectorHeader.svelte';
   import InspectorResults from './InspectorResults.svelte';
   import { parseNearbyRouteCoordinates } from './params';
+  import { PositionInspector } from './position-inspection.svelte';
 
   const { client, airspace, instruments, mapState, settings, traffic, waypoints } = getAppContext();
   const selectedPosition = $derived(
@@ -34,9 +34,15 @@
   let shownPositionKey = $state<string | null>(null);
   /** The map for the hit queries. MapLibre queries only find features on the visible canvas. */
   const queryMap = $derived(shownPositionKey === positionKey ? mapState.map : undefined);
+  const positionInspector = new PositionInspector({
+    client,
+    position: () => selectedPosition,
+    instruments: () => instruments.current,
+  });
   const inspection = new MapInspection({
     map: () => queryMap,
     position: () => selectedPosition,
+    groundElevation: () => positionInspector.current?.terrainElevationMeters,
     airspace,
     waypoints,
     waypointSourceStatus: () => mapState.waypointSourceStatus,
@@ -160,19 +166,10 @@
   }
 
   const locale = $derived(settings.current.locale ?? getLocale());
-  const relation = $derived.by(() => {
-    let ownship = instruments.current.gps?.position;
-    if (!selectedPosition || !ownship) return null;
-
-    let { distanceMeters, bearingDegrees } = calculateDistanceAndBearing(ownship, selectedPosition);
-    let distanceUnit = settings.current.units.distance;
-    return {
-      distance: {
-        value: convertDistance(distanceMeters, distanceUnit).toFixed(1),
-        unit: distanceUnit,
-      },
-      bearing: bearingDegrees.toFixed(0),
-    };
+  const ownship = $derived.by(() => {
+    let position = instruments.current.gps?.position;
+    if (!selectedPosition || !position) return null;
+    return calculateDistanceAndBearing(position, selectedPosition);
   });
 </script>
 
@@ -184,7 +181,13 @@
 >
   {#snippet header({ compact }: { compact: boolean })}
     {#if selectedPosition}
-      <InspectorHeader {relation} {compact} onClose={close} />
+      <InspectorHeader
+        {ownship}
+        inspection={positionInspector.current}
+        units={settings.current.units}
+        {compact}
+        onClose={close}
+      />
     {:else}
       <div class="invalid-header">
         <IconButton icon="i-mdi-close" label={m.back_to_map()} variant="plain" onclick={close} />

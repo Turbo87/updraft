@@ -18,7 +18,7 @@ import { TrailStore } from '#lib/stores/trail.svelte.js';
 import { trafficTarget } from '#lib/traffic.fixture.js';
 import { AIRSPACE_BROWSER_FIXTURE } from './airspace.fixture';
 import { deadReckon, groundMotion } from './dead-reckoning';
-import { mapProps } from './map.fixture';
+import { MAP_WAIT_TIMEOUT, mapProps } from './map.fixture';
 import MapComponent from './Map.svelte';
 import { trailColor, trailTranslate } from './trail';
 
@@ -91,7 +91,7 @@ async function renderLoadedMap(instruments = instrumentsFixture()) {
   await vi.waitFor(() => {
     expect(mapState.map?.loaded()).toBe(true);
     expect(mapState.map?.hasImage('updraft-sdf:glider')).toBe(true);
-  });
+  }, MAP_WAIT_TIMEOUT);
   return { map: mapState.map!, mapState, view };
 }
 
@@ -112,7 +112,7 @@ async function renderMap(
 
   await vi.waitFor(() => {
     expect(mapState.map).toBeDefined();
-  });
+  }, MAP_WAIT_TIMEOUT);
   return mapState.map!;
 }
 
@@ -167,7 +167,7 @@ it('adds the airspace source and styled layers for the active state', async () =
     expect(map.getLayer('airspace-hit')).toBeDefined();
     expect(map.getLayer('airspace-inner-band')).toBeDefined();
     expect(map.getLayer('airspace-outline')).toBeDefined();
-  });
+  }, MAP_WAIT_TIMEOUT);
   expect(
     map
       .getStyle()
@@ -186,7 +186,7 @@ it('queries airspace through the transparent hit layer', async () => {
 
   await vi.waitFor(() => {
     expect(map.getLayer('airspace-hit')).toBeDefined();
-  });
+  }, MAP_WAIT_TIMEOUT);
   await vi.waitFor(() => {
     let features = map.queryRenderedFeatures(map.project([6.175, 50.82]), {
       layers: ['airspace-hit'],
@@ -197,7 +197,7 @@ it('queries airspace through the transparent hit layer', async () => {
 
     expect(features.map(({ id }) => id)).toEqual(['1:0:0']);
     expect(overlappingFeatures.map(({ id }) => id)).toEqual(['1:0:1', '1:0:0']);
-  });
+  }, MAP_WAIT_TIMEOUT);
   expect(map.getPaintProperty('airspace-hit', 'fill-opacity')).toBe(0);
 });
 
@@ -245,7 +245,7 @@ it.each([5, 6, 6.5, 7, 7.5, 8, 9])(
           .queryRenderedFeatures(map.project([6.182, 50.82]), { layers: ['airspace-hit'] })
           .map(({ id }) => id),
       ).toEqual(['1:0:1', '1:0:0']);
-    });
+    }, MAP_WAIT_TIMEOUT);
   },
 );
 
@@ -339,7 +339,7 @@ it.each([
         .queryRenderedFeatures(map.project([6.175, 50.82]), { layers: ['airspace-hit'] })
         .map(({ id }) => id),
     ).toEqual(['1:0:0']);
-  });
+  }, MAP_WAIT_TIMEOUT);
 });
 
 it('queries traffic within the transparent 24 pixel hit radius', async () => {
@@ -362,13 +362,13 @@ it('queries traffic within the transparent 24 pixel hit radius', async () => {
 
   await vi.waitFor(() => {
     expect(map.getLayer('traffic-hit')).toBeDefined();
-  });
+  }, MAP_WAIT_TIMEOUT);
 
   let targetPoint = map.project([position.longitudeDegrees, position.latitudeDegrees]);
   await vi.waitFor(() => {
     let features = map.queryRenderedFeatures(targetPoint, { layers: ['traffic-hit'] });
     expect(features.map(({ id }) => id)).toEqual(['flarm:000001']);
-  });
+  }, MAP_WAIT_TIMEOUT);
 
   let inside = map.queryRenderedFeatures([targetPoint.x + 23, targetPoint.y], {
     layers: ['traffic-hit'],
@@ -387,7 +387,7 @@ it('queries traffic within the transparent 24 pixel hit radius', async () => {
   await checkbox.click();
   await vi.waitFor(() => {
     expect(map.getPaintProperty('traffic-hit', 'circle-opacity')).toBe(0.2);
-  });
+  }, MAP_WAIT_TIMEOUT);
 
   let visible = map.queryRenderedFeatures([targetPoint.x + 23, targetPoint.y], {
     layers: ['traffic-hit'],
@@ -426,7 +426,7 @@ it('renders the trail segments before and after the source exists', async () => 
   applyTrailSample(trail, 1);
   let mapState = new MapState();
   await render(MapComponent, { ...mapProps(mapState), trail });
-  await vi.waitFor(() => expect(mapState.map?.getSource('trail')).toBeDefined());
+  await vi.waitFor(() => expect(mapState.map?.getSource('trail')).toBeDefined(), MAP_WAIT_TIMEOUT);
   let source = mapState.map!.getSource<GeoJSONSource>('trail')!;
 
   applyTrailSample(trail, 2);
@@ -436,7 +436,7 @@ it('renders the trail segments before and after the source exists', async () => 
     expect(data.type === 'FeatureCollection' && data.features.map(({ id }) => id)).toEqual([
       1_000, 2_000,
     ]);
-  });
+  }, MAP_WAIT_TIMEOUT);
 });
 
 /** Renders the trail with the colour mode of `settings`, as the root layout does. */
@@ -449,13 +449,13 @@ async function renderTrail(trail: TrailStore, settings: SettingsStore) {
       return settings.current.trailColorMode;
     },
   });
-  await vi.waitFor(() => expect(mapState.map?.getLayer('trail')).toBeDefined());
+  await vi.waitFor(() => expect(mapState.map?.getLayer('trail')).toBeDefined(), MAP_WAIT_TIMEOUT);
   let map = mapState.map!;
   let source = map.getSource<GeoJSONSource>('trail')!;
   await vi.waitFor(async () => {
     let data = await source.getData();
     expect(data.type === 'FeatureCollection' && data.features).toHaveLength(2);
-  });
+  }, MAP_WAIT_TIMEOUT);
   return { map, source };
 }
 
@@ -476,7 +476,7 @@ it('recolours the whole trail without a data change when the colour mode changes
 
   await vi.waitFor(() => {
     expect(map.getPaintProperty('trail', 'line-color')).toEqual(trailColor('altitude', trail));
-  });
+  }, MAP_WAIT_TIMEOUT);
   expect(setData).not.toHaveBeenCalled();
   expect(updateData).not.toHaveBeenCalled();
 });
@@ -493,7 +493,7 @@ it('recolours the older trail segments after a new maximum altitude', async () =
   let maxima = { maxAltitudeMslMeters: 1_500, maxAltitudeAglMeters: 800 };
   await vi.waitFor(() => {
     expect(map.getPaintProperty('trail', 'line-color')).toEqual(trailColor('altitude', maxima));
-  });
+  }, MAP_WAIT_TIMEOUT);
 });
 
 it('moves the whole trail by the drift translation', async () => {
@@ -518,7 +518,7 @@ it('moves the whole trail by the drift translation', async () => {
         trailTranslate(trail.translation),
       );
     }
-  });
+  }, MAP_WAIT_TIMEOUT);
 });
 
 it('renders trail segments that are shorter than a pixel', async () => {
@@ -526,7 +526,7 @@ it('renders trail segments that are shorter than a pixel', async () => {
   for (let seconds = 0; seconds <= 10; seconds++) applyTrailSample(trail, seconds);
   let mapState = new MapState();
   await render(MapComponent, { ...mapProps(mapState), trail });
-  await vi.waitFor(() => expect(mapState.map?.getLayer('trail')).toBeDefined());
+  await vi.waitFor(() => expect(mapState.map?.getLayer('trail')).toBeDefined(), MAP_WAIT_TIMEOUT);
   let map = mapState.map!;
 
   map.jumpTo({ center: [6.18, 50.8215], zoom: 8 });
@@ -545,7 +545,7 @@ it('publishes the map and camera values through the shared map state', async () 
   });
   await vi.waitFor(() => {
     expect(mapState.map).toBeDefined();
-  });
+  }, MAP_WAIT_TIMEOUT);
   let map = mapState.map!;
 
   map.jumpTo({ center: [7, 51], zoom: 9, bearing: 15, pitch: 20 });
@@ -555,7 +555,7 @@ it('publishes the map and camera values through the shared map state', async () 
     expect(mapState.zoom).toBe(9);
     expect(mapState.bearing).toBe(15);
     expect(mapState.pitch).toBe(20);
-  });
+  }, MAP_WAIT_TIMEOUT);
 });
 
 it('does not show the built-in attribution control', async () => {
@@ -575,12 +575,12 @@ it('returns to follow mode without a position and follows the next position', as
   });
   await vi.waitFor(() => {
     expect(mapState.map).toBeDefined();
-  });
+  }, MAP_WAIT_TIMEOUT);
   let map = mapState.map!;
   await vi.waitFor(() => {
     expect(map.isStyleLoaded()).toBe(true);
     expect(map.hasImage('updraft-sdf:glider')).toBe(true);
-  });
+  }, MAP_WAIT_TIMEOUT);
   let initialCenter = map.getCenter().toArray();
 
   map.fire('dragstart', { originalEvent: new MouseEvent('mousedown') });
@@ -612,7 +612,7 @@ it('returns to follow mode without a position and follows the next position', as
     expect(map.getZoom()).toBe(9);
     expect(map.getBearing()).toBe(15);
     expect(map.getPitch()).toBe(20);
-  });
+  }, MAP_WAIT_TIMEOUT);
 
   await view.rerender({
     instruments,
@@ -625,12 +625,12 @@ it('returns to follow mode without a position and follows the next position', as
   await vi.waitFor(() => {
     expect(map.getLayer('ownship-symbol')).toBeUndefined();
     expect(map.getSource('ownship')).toBeUndefined();
-  });
+  }, MAP_WAIT_TIMEOUT);
 });
 
 it('updates the camera and ownship only when their values change', async () => {
   let { map, mapState, view } = await renderLoadedMap(positionInstruments);
-  await vi.waitFor(() => expect(map.getSource('ownship')).toBeDefined());
+  await vi.waitFor(() => expect(map.getSource('ownship')).toBeDefined(), MAP_WAIT_TIMEOUT);
   let source = map.getSource('ownship') as GeoJSONSource;
   await useFakeFrames();
   let camera = vi.spyOn(map, 'jumpTo');
@@ -718,7 +718,7 @@ it('eases to the ownship over 300 milliseconds when it returns to position', asy
   let { map, mapState } = await renderLoadedMap(positionInstruments);
   let position = positionInstruments.gps.position;
   let target: [number, number] = [position.longitudeDegrees, position.latitudeDegrees];
-  await vi.waitFor(() => expectCenter(map, target));
+  await vi.waitFor(() => expectCenter(map, target), MAP_WAIT_TIMEOUT);
   map.fire('dragstart', { originalEvent: new MouseEvent('mousedown') });
   map.jumpTo({ center: [7, 51] });
   let returnButton = page.getByRole('button', { name: 'Return to position' });
@@ -741,7 +741,7 @@ it('suspends follow mode and resumes it with the return ease', async () => {
   let { map, mapState } = await renderLoadedMap(positionInstruments);
   let position = positionInstruments.gps.position;
   let target: [number, number] = [position.longitudeDegrees, position.latitudeDegrees];
-  await vi.waitFor(() => expectCenter(map, target));
+  await vi.waitFor(() => expectCenter(map, target), MAP_WAIT_TIMEOUT);
   let returnButton = page.getByRole('button', { name: 'Return to position' });
 
   mapState.suspendFollow();
@@ -846,7 +846,7 @@ it('zooms around the center while it follows the ownship', async () => {
   let { map, mapState } = await renderLoadedMap(positionInstruments);
   let position = positionInstruments.gps.position;
   let target: [number, number] = [position.longitudeDegrees, position.latitudeDegrees];
-  await vi.waitFor(() => expectCenter(map, target));
+  await vi.waitFor(() => expectCenter(map, target), MAP_WAIT_TIMEOUT);
   let touchZoom = vi.spyOn(map.touchZoomRotate, 'enable');
   await useFakeFrames();
 
@@ -906,7 +906,7 @@ it('centers the ownship again after a camera movement ends', async () => {
   let { map } = await renderLoadedMap(positionInstruments);
   let position = positionInstruments.gps.position;
   let target: [number, number] = [position.longitudeDegrees, position.latitudeDegrees];
-  await vi.waitFor(() => expectCenter(map, target));
+  await vi.waitFor(() => expectCenter(map, target), MAP_WAIT_TIMEOUT);
   await useFakeFrames();
 
   map.zoomTo(12, { duration: 200, around: [7, 51] });

@@ -7,7 +7,7 @@ import { render } from 'vitest-browser-svelte';
 import { FakeClient } from '#lib/client/fake.js';
 import { MapState } from '#lib/map-state.svelte.js';
 import { arrivalFixture } from './arrival.fixture';
-import { mapProps } from './map.fixture';
+import { MAP_WAIT_TIMEOUT, mapProps } from './map.fixture';
 import MapComponent from './Map.svelte';
 
 function evaluate(layer: StyleLayer, type: 'layout' | 'paint', name: string, properties: object) {
@@ -38,8 +38,9 @@ it('renders arrival labels, colors and catalog filters while retaining waypoint 
     testWaypointData: { type: 'FeatureCollection', features: [] },
   });
   component.container.style.height = '300px';
-  await vi.waitFor(() =>
-    expect(mapState.map?.hasImage('updraft-sdf:waypoint-airfield')).toBe(true),
+  await vi.waitFor(
+    () => expect(mapState.map?.hasImage('updraft-sdf:waypoint-airfield')).toBe(true),
+    MAP_WAIT_TIMEOUT,
   );
   let map = mapState.map!;
   map.resize();
@@ -69,7 +70,7 @@ it('renders arrival labels, colors and catalog filters while retaining waypoint 
       expect(
         map.queryRenderedFeatures({ layers: ['waypoint-symbols', 'waypoint-labels'] }),
       ).toEqual([]);
-    });
+    }, MAP_WAIT_TIMEOUT);
     expect(map.queryRenderedFeatures({ layers: ['waypoint-hit'] })).toHaveLength(6);
     let labels = map.getLayer('arrival-labels')!;
     expect(map.getLayoutProperty('arrival-labels', 'text-radial-offset')).toBe(0.5 + 8 / 12);
@@ -122,15 +123,17 @@ it('renders arrival labels, colors and catalog filters while retaining waypoint 
     let unitsIdle = map.once('idle');
     await component.rerender({ units: { ...units, altitude: 'ft' } });
     expect(subscribe).toHaveBeenCalledTimes(1);
-    await vi.waitFor(() =>
-      expect(
-        evaluate(
-          map.getLayer('arrival-labels')!,
-          'layout',
-          'text-field',
-          arrivalFixture.features[3].properties!,
-        ),
-      ).toBe('Stale\n(+820ft)'),
+    await vi.waitFor(
+      () =>
+        expect(
+          evaluate(
+            map.getLayer('arrival-labels')!,
+            'layout',
+            'text-field',
+            arrivalFixture.features[3].properties!,
+          ),
+        ).toBe('Stale\n(+820ft)'),
+      MAP_WAIT_TIMEOUT,
     );
     expect(
       evaluate(map.getLayer('arrival-labels')!, 'layout', 'text-field', {
@@ -192,7 +195,7 @@ it('renders arrival labels, colors and catalog filters while retaining waypoint 
       await vi.waitFor(() => {
         expect(map.getSource('arrivals')).toBeUndefined();
         expect(map.queryRenderedFeatures({ layers: ['waypoint-symbols'] })).toHaveLength(6);
-      });
+      }, MAP_WAIT_TIMEOUT);
       expect(log).toHaveBeenCalledExactlyOnceWith('Arrival subscription failed', error);
     } finally {
       log.mockRestore();

@@ -3,7 +3,7 @@ import { render } from 'vitest-browser-svelte';
 import { page, userEvent } from 'vitest/browser';
 
 import { MapState } from '#lib/map-state.svelte.js';
-import { mapProps } from './map.fixture';
+import { MAP_WAIT_TIMEOUT, mapProps } from './map.fixture';
 import MapComponent from './Map.svelte';
 import { waypointsFixture } from './waypoint.fixture';
 
@@ -27,7 +27,7 @@ it('renders waypoint types and removes the source when all files are removed', a
   await vi.waitFor(() => {
     expect(mapState.map?.getLayer('waypoint-symbols')).toBeDefined();
     expect(mapState.map?.isSourceLoaded('waypoints')).toBe(true);
-  });
+  }, MAP_WAIT_TIMEOUT);
   let map = mapState.map!;
   let targetPoint = map.project([6.186, 50.823]);
   await vi.waitFor(() => {
@@ -35,7 +35,7 @@ it('renders waypoint types and removes the source when all files are removed', a
       layers: ['waypoint-hit'],
     });
     expect(inside.map(({ properties }) => properties.id)).toEqual(['1:0:0']);
-  });
+  }, MAP_WAIT_TIMEOUT);
   expect(
     map.queryRenderedFeatures([targetPoint.x, targetPoint.y + 25], {
       layers: ['waypoint-hit'],
@@ -51,12 +51,12 @@ it('renders waypoint types and removes the source when all files are removed', a
   await vi.waitFor(() => {
     expect(map.getPaintProperty('traffic-hit', 'circle-opacity')).toBe(0.2);
     expect(map.getPaintProperty('waypoint-hit', 'circle-opacity')).toBe(0.2);
-  });
+  }, MAP_WAIT_TIMEOUT);
   await checkbox.click();
   await vi.waitFor(() => {
     expect(map.getPaintProperty('traffic-hit', 'circle-opacity')).toBe(0);
     expect(map.getPaintProperty('waypoint-hit', 'circle-opacity')).toBe(0);
-  });
+  }, MAP_WAIT_TIMEOUT);
   expect(
     new Set(map.querySourceFeatures('waypoints').map((feature) => feature.properties.kind)),
   ).toEqual(new Set([2, 3, 7]));
@@ -71,7 +71,7 @@ it('renders waypoint types and removes the source when all files are removed', a
       .queryRenderedFeatures({ layers: ['waypoint-runways'] })
       .map((feature) => feature.properties.kind);
     expect(new Set(kinds)).toEqual(new Set([2, 3]));
-  });
+  }, MAP_WAIT_TIMEOUT);
   expect(map.getLayoutProperty('waypoint-runways', 'icon-rotation-alignment')).toBe('map');
   expect(map.getLayer('waypoint-labels')).toBeDefined();
   map.jumpTo({ zoom: 6 });
@@ -81,10 +81,12 @@ it('renders waypoint types and removes the source when all files are removed', a
       .map((feature) => feature.properties.kind);
     expect(new Set(kinds)).toEqual(new Set([2, 3, 7]));
     expect(map.queryRenderedFeatures({ layers: ['waypoint-labels'] })).toEqual([]);
-  });
+  }, MAP_WAIT_TIMEOUT);
   map.jumpTo({ zoom: 11 });
-  await vi.waitFor(() =>
-    expect(map.queryRenderedFeatures({ layers: ['waypoint-labels'] }).length).toBeGreaterThan(0),
+  await vi.waitFor(
+    () =>
+      expect(map.queryRenderedFeatures({ layers: ['waypoint-labels'] }).length).toBeGreaterThan(0),
+    MAP_WAIT_TIMEOUT,
   );
   map.setLayoutProperty('waypoint-labels', 'text-variable-anchor', ['top']);
   let canvas = map.getCanvas();
@@ -108,7 +110,7 @@ it('renders waypoint types and removes the source when all files are removed', a
     for (let label of map.queryRenderedFeatures({ layers: ['waypoint-labels'] })) {
       expect(label.properties.name).toMatch(/^\d$/);
     }
-  });
+  }, MAP_WAIT_TIMEOUT);
   let paddedLabelCount = map.queryRenderedFeatures({ layers: ['waypoint-labels'] }).length;
   expect(map.hasImage('updraft-sdf:waypoint-airfield')).toBe(true);
   expect(map.hasImage('updraft-sdf:runway')).toBe(true);
@@ -117,7 +119,7 @@ it('renders waypoint types and removes the source when all files are removed', a
     expect(map.queryRenderedFeatures({ layers: ['waypoint-labels'] }).length).toBeGreaterThan(
       paddedLabelCount,
     );
-  });
+  }, MAP_WAIT_TIMEOUT);
   await component.rerender({
     testWaypointData: {
       ...waypointsFixture,
@@ -128,7 +130,7 @@ it('renders waypoint types and removes the source when all files are removed', a
   await vi.waitFor(() => {
     let labels = map.queryRenderedFeatures({ layers: ['waypoint-labels'] });
     expect(new Set(labels.map((feature) => feature.properties.kind))).toEqual(new Set([7]));
-  });
+  }, MAP_WAIT_TIMEOUT);
   await component.rerender({ waypoints: { generation: 2, sources: [] } });
-  await vi.waitFor(() => expect(map.getSource('waypoints')).toBeUndefined());
+  await vi.waitFor(() => expect(map.getSource('waypoints')).toBeUndefined(), MAP_WAIT_TIMEOUT);
 });

@@ -123,7 +123,7 @@ async fn invalid_base64_cancels_and_waits_for_the_terminal_event() {
     let attempt = spawn_attempt(platform.clone(), handle.clone());
     tokio::task::yield_now().await;
 
-    platform.send(r#"{"type":"bytes","data":"do-not-log!"}"#);
+    platform.send(r#"{"type":"bytes","data":"do-not-log!","receivedAtNanos":0}"#);
     tokio::task::yield_now().await;
 
     assert_eq!(platform.cancellations(), 1);

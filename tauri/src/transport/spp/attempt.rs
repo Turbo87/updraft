@@ -163,7 +163,7 @@ pub async fn run_attempt(
                             return AttemptResult::DriverStopped;
                         }
                     }
-                    SppEvent::Bytes { data } => match STANDARD.decode(data) {
+                    SppEvent::Bytes { data, .. } => match STANDARD.decode(data) {
                         Ok(bytes) => {
                             delivered_bytes |= !bytes.is_empty();
                             let input = Bytes::new(device_id, bytes);

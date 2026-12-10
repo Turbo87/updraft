@@ -19,7 +19,7 @@ internal class SppSource(
     private val readerFactory: (
         serviceUuid: String,
         onConnected: () -> Unit,
-        onBytes: (ByteArray) -> Unit
+        onBytes: (bytes: ByteArray, receivedAtNanos: Long) -> Unit
     ) -> SppReader,
     private val encoder: (ByteArray) -> String
 ) : SppAttempt {
@@ -47,11 +47,12 @@ internal class SppSource(
             val assigned = readerFactory(
                 serviceUuid,
                 { send(mapOf("type" to "connected")) },
-                { bytes ->
+                { bytes, receivedAtNanos ->
                     send(
                         mapOf(
                             "type" to "bytes",
-                            "data" to encoder(bytes)
+                            "data" to encoder(bytes),
+                            "receivedAtNanos" to receivedAtNanos
                         )
                     )
                 }
@@ -76,7 +77,7 @@ internal class SppSource(
         return assigned?.stop()
     }
 
-    private fun send(event: Map<String, String>) {
+    private fun send(event: Map<String, Any>) {
         synchronized(lock) {
             if (!terminal) {
                 events.sendObject(event)

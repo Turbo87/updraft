@@ -17,13 +17,17 @@ class SppReaderTest {
         val socket = FakeSppSocket(input)
         val events = mutableListOf<String>()
         val chunks = mutableListOf<ByteArray>()
+        val times = mutableListOf<Long>()
+        val clock = ArrayDeque(listOf(100L, 200L))
         val reader = SppReader(
             socket,
             onConnected = { events += "connected" },
-            onBytes = {
+            onBytes = { bytes, receivedAtNanos ->
                 events += "bytes"
-                chunks += it
-            }
+                chunks += bytes
+                times += receivedAtNanos
+            },
+            clock = clock::removeFirst
         )
 
         val failure = reader.run()
@@ -32,6 +36,7 @@ class SppReaderTest {
         assertEquals(listOf("connected", "bytes", "bytes"), events)
         assertArrayEquals(byteArrayOf(1, 2), chunks[0])
         assertArrayEquals(byteArrayOf(3), chunks[1])
+        assertEquals(listOf(100L, 200L), times)
         assertEquals(listOf(4096, 4096, 4096), input.readLengths)
         assertTrue(socket.closed)
     }
@@ -40,7 +45,7 @@ class SppReaderTest {
     fun `connect failure is returned and closes`() {
         val failure = IOException("connect failed")
         val socket = FakeSppSocket(ChunkedInputStream(), connectFailure = failure)
-        val reader = SppReader(socket, {}, {})
+        val reader = SppReader(socket, {}, { _, _ -> })
 
         assertSame(failure, reader.run())
         assertTrue(socket.closed)
@@ -50,7 +55,7 @@ class SppReaderTest {
     fun `read failure is returned and closes`() {
         val failure = IOException("read failed")
         val socket = FakeSppSocket(FailingInputStream(failure))
-        val reader = SppReader(socket, {}, {})
+        val reader = SppReader(socket, {}, { _, _ -> })
 
         assertSame(failure, reader.run())
         assertTrue(socket.closed)
@@ -59,7 +64,7 @@ class SppReaderTest {
     @Test
     fun `stop closes the socket`() {
         val socket = FakeSppSocket(ChunkedInputStream())
-        val reader = SppReader(socket, {}, {})
+        val reader = SppReader(socket, {}, { _, _ -> })
 
         assertNull(reader.stop())
         assertTrue(socket.closed)
@@ -71,7 +76,7 @@ class SppReaderTest {
         val reader = SppReader(
             FakeSppSocket(ChunkedInputStream(byteArrayOf(7), byteArrayOf(8))),
             {},
-            chunks::add
+            { bytes, _ -> chunks += bytes }
         )
 
         assertNull(reader.run())
@@ -87,7 +92,7 @@ class SppReaderTest {
         val reader = SppReader(
             FakeSppSocket(ChunkedInputStream(), closeFailure = failure),
             {},
-            {}
+            { _, _ -> }
         )
 
         assertSame(failure, reader.run())
@@ -103,7 +108,7 @@ class SppReaderTest {
                 closeFailure = IOException("close failed")
             ),
             {},
-            {}
+            { _, _ -> }
         )
 
         assertSame(connectFailure, reader.run())
@@ -118,7 +123,7 @@ class SppReaderTest {
                 closeFailure = IOException("close failed")
             ),
             {},
-            {}
+            { _, _ -> }
         )
 
         assertSame(readFailure, reader.run())
@@ -130,7 +135,7 @@ class SppReaderTest {
         val reader = SppReader(
             FakeSppSocket(ChunkedInputStream(), closeFailure = failure),
             {},
-            {}
+            { _, _ -> }
         )
 
         assertSame(failure, reader.stop())

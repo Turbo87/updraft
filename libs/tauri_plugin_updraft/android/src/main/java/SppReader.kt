@@ -11,7 +11,10 @@ internal interface SppSocket {
 internal class SppReader(
     private val socket: SppSocket,
     private val onConnected: () -> Unit,
-    private val onBytes: (ByteArray) -> Unit
+    private val onBytes: (bytes: ByteArray, receivedAtNanos: Long) -> Unit,
+    // Rust reads CLOCK_MONOTONIC for debug recording timestamps. System.nanoTime() uses the same
+    // clock. SystemClock.elapsedRealtimeNanos() does not, because it also counts deep sleep.
+    private val clock: () -> Long = System::nanoTime
 ) {
     fun run(): Exception? {
         var failure: Exception? = null
@@ -26,7 +29,7 @@ internal class SppReader(
                     break
                 }
                 if (count > 0) {
-                    onBytes(buffer.copyOf(count))
+                    onBytes(buffer.copyOf(count), clock())
                 }
             }
         } catch (e: Exception) {

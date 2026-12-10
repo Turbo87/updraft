@@ -3,16 +3,16 @@
 
   import { defineMeta } from '@storybook/sveltekit';
 
-  import InspectorSheet from './InspectorSheet.svelte';
+  import ResizableSheet from './ResizableSheet.svelte';
 
   const { Story } = defineMeta({
-    title: 'Map inspector/InspectorSheet',
-    component: InspectorSheet,
+    title: 'Components/ResizableSheet',
+    component: ResizableSheet,
     parameters: {
       docs: {
         description: {
           component:
-            'The inspector sheet shows map inspection results over the live map. It does not block the map outside the sheet. It has three fixed heights that do not depend on the content: peek shows only the header and the actions, half covers 55 percent of the screen, and full stops 24 pixels below the top safe area. On a screen that is wider than it is high, the sheet is a full-height side panel on the left, and the list always scrolls. A drag anywhere on the sheet, the list included, resizes the sheet first. The list scrolls only at full height, and a downward drag at the top of the list makes the sheet smaller. The mouse wheel changes the height in the same way. A tap on the grabber changes to the next height.',
+            'Use this sheet to show details next to a map, such as the inspection of a map position. It does not block the page: the map outside the sheet stays usable, and the sheet has no close action of its own. `onCoveredArea` reports the screen area that the sheet covers, so that the page can keep the map content visible. In portrait, the sheet is at the bottom edge and has three fixed heights that do not depend on the content: peek shows only the header and the actions, half covers 55 percent of the screen, and full stops 24 pixels below the top safe area. A drag anywhere on the sheet, the list included, resizes the sheet first. The list scrolls only at full height, and a downward drag at the top of the list makes the sheet smaller. The mouse wheel changes the height in the same way. A tap on the grabber changes to the next height. On a screen that is wider than it is high, the sheet is a full-height side panel on the left, and the list always scrolls. Use `SheetDialog` for details that block the page until the user closes them.',
         },
       },
     },
@@ -21,11 +21,11 @@
 
 {#snippet sheet(size: SheetSize, landscape = false)}
   <div class="map-placeholder" class:landscape>
-    <InspectorSheet label="Nearby" {size} onCameraInset={() => {}}>
+    <ResizableSheet label="Nearby" {size} onCoveredArea={() => {}}>
       {#snippet header()}<p class="placeholder header">Header</p>{/snippet}
       {#each { length: 20 }, row (row)}<p class="placeholder">Row {row + 1}</p>{/each}
       {#snippet actions()}<p class="placeholder">Actions</p>{/snippet}
-    </InspectorSheet>
+    </ResizableSheet>
   </div>
 {/snippet}
 

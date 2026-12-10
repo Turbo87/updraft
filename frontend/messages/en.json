@@ -186,7 +186,7 @@
   "unavailable_value": "Unavailable",
   "invalid_inspection": "The selected map position is invalid.",
   "back_to_map": "Back to map",
-  "inspector_resize": "Resize panel",
+  "sheet_resize": "Resize panel",
   "inspector_loading": "Loading results…",
   "inspector_empty_title": "Nothing at this point",
   "inspector_empty_detail": "No airspace, waypoints, or traffic here.",

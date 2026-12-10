@@ -1,4 +1,4 @@
-/** A fixed height of the inspector sheet. The height does not depend on the sheet content. */
+/** A fixed height of `ResizableSheet` in portrait. The height does not depend on the sheet content. */
 export type SheetSize = 'peek' | 'half' | 'full';
 
 const SIZES: SheetSize[] = ['peek', 'half', 'full'];

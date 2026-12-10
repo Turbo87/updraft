@@ -25,10 +25,10 @@
   import Button from '#lib/Button.svelte';
   import { calculateDistanceAndBearing } from '#lib/geographic-position.js';
   import IconButton from '#lib/IconButton.svelte';
-  import InspectorSheet from '#lib/InspectorSheet.svelte';
   import { m } from '#lib/paraglide/messages.js';
   import { getLocale } from '#lib/paraglide/runtime.js';
   import PinTargetButton from '#lib/PinTargetButton.svelte';
+  import ResizableSheet from '#lib/ResizableSheet.svelte';
   import { InspectionArrivals } from './arrivals.svelte';
   import { MapInspection } from './inspection.svelte';
   import InspectorHeader from './InspectorHeader.svelte';
@@ -203,10 +203,10 @@
   });
 </script>
 
-<InspectorSheet
+<ResizableSheet
   label={m.nearby_heading()}
   bind:size
-  onCameraInset={(inset) => (sheetInset = inset)}
+  onCoveredArea={(inset) => (sheetInset = inset)}
   actions={selectedPosition ? actions : undefined}
 >
   {#snippet header({ compact }: { compact: boolean })}
@@ -239,7 +239,7 @@
   {:else}
     <p class="invalid" role="alert">{m.invalid_inspection()}</p>
   {/if}
-</InspectorSheet>
+</ResizableSheet>
 
 {#snippet actions()}
   {#if error}<p class="error" role="alert">{m.navigation_failed()}</p>{/if}

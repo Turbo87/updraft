@@ -79,10 +79,14 @@ pub(crate) fn summarize(path: &Path) -> String {
             Block::EnhancedPacket(packet) => {
                 let first = *first_packet.get_or_insert(packet.timestamp);
                 let name_len = usize::from(u16::from_be_bytes([packet.data[2], packet.data[3]]));
+                let name = &packet.data[4..4 + name_len];
+                let dissector = String::from_utf8_lossy(name)
+                    .trim_end_matches('\0')
+                    .to_owned();
                 let data = &packet.data[4 + name_len + 4..];
                 writeln!(
                     summary,
-                    "packet interface={} after={:?} data={:?}",
+                    "packet interface={} dissector={dissector} after={:?} data={:?}",
                     packet.interface_id,
                     packet.timestamp - first,
                     String::from_utf8_lossy(data),
@@ -117,9 +121,9 @@ fn recording_contains_open_sources_and_their_packets() {
     insta::assert_snapshot!(summarize(&directory.path().join(&names[0])), @r#"
     interface {"position":0,"transport":"tcp"}
     interface {"position":1,"transport":"bluetooth"}
-    packet interface=0 after=0ns data="$GPGGA,1"
-    packet interface=1 after=1.5ms data="$PFLAU,0"
-    packet interface=0 after=2s data="$GPGGA,2"
+    packet interface=0 dissector=nmea0183_stream after=0ns data="$GPGGA,1"
+    packet interface=1 dissector=nmea0183_stream after=1.5ms data="$PFLAU,0"
+    packet interface=0 dissector=nmea0183_stream after=2s data="$GPGGA,2"
     "#);
 }
 
@@ -145,7 +149,7 @@ fn each_start_writes_a_new_file_with_the_open_sources() {
         .collect();
     insta::assert_debug_snapshot!(summaries, @r#"
     [
-        "interface {\"position\":0,\"transport\":\"tcp\"}\npacket interface=0 after=0ns data=\"second\"\n",
+        "interface {\"position\":0,\"transport\":\"tcp\"}\npacket interface=0 dissector=nmea0183_stream after=0ns data=\"second\"\n",
         "interface {\"position\":0,\"transport\":\"tcp\"}\ninterface {\"position\":1,\"transport\":\"bluetooth\"}\n",
     ]
     "#);

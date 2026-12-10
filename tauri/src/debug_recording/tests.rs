@@ -328,3 +328,32 @@ fn retention_accepts_a_missing_directory() {
 
     remove_old_recordings(&parent.path().join("missing"), 0);
 }
+
+#[tokio::test]
+async fn stop_before_exit_waits_until_the_file_is_closed() {
+    let directory = assert_ok!(tempfile::tempdir());
+    let recorder = recorder(directory.path());
+    recorder.start();
+
+    assert!(recorder.stop_within(Duration::from_secs(5)).await);
+    let names = recording_names(directory.path());
+    let mut pcapng = Vec::new();
+    let compressed = assert_ok!(std::fs::read(directory.path().join(&names[0])));
+    assert_ok!(GzDecoder::new(compressed.as_slice()).read_to_end(&mut pcapng));
+}
+
+#[tokio::test]
+#[traced_test]
+async fn stop_before_exit_gives_up_when_the_worker_does_not_respond() {
+    let (commands, _unread) = mpsc::channel();
+    let recorder = DebugRecorder {
+        commands,
+        active: Arc::default(),
+        next_source: Arc::default(),
+    };
+
+    assert!(!recorder.stop_within(Duration::from_millis(10)).await);
+    assert!(logs_contain(
+        "Debug recording did not close before the exit"
+    ));
+}

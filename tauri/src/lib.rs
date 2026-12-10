@@ -233,6 +233,7 @@ pub fn run() {
                 )
             };
             recorder.follow_setting(&handle);
+            app.manage(recorder);
 
             let task_file = std::sync::Arc::new(task::TaskFile::new(app.path().app_config_dir()?));
             match task_file.load() {
@@ -353,6 +354,12 @@ pub fn run() {
                 // A deliberate quit ends the process through the platform
                 // instead, which this arm never sees. See `ipc::quit`.
                 api.prevent_exit();
+            }
+            tauri::RunEvent::Exit => {
+                if let Some(recorder) = _app.try_state::<debug_recording::DebugRecorder>() {
+                    let recorder = recorder.inner().clone();
+                    tauri::async_runtime::block_on(recorder.stop_before_exit());
+                }
             }
             _ => {}
         });

@@ -26,6 +26,9 @@ const FLUSH_INTERVAL: Duration = Duration::from_secs(5);
 
 const FILE_EXTENSION: &str = ".pcapng.gz";
 
+/// The longest time that an app exit waits for the debug recording to close.
+const EXIT_TIMEOUT: Duration = Duration::from_secs(2);
+
 /// The total size of all debug recordings above which retention removes the
 /// oldest ones, in bytes.
 pub const RETENTION_LIMIT_BYTES: u64 = 100_000_000;
@@ -136,6 +139,24 @@ impl DebugRecorder {
         let (done, receiver) = oneshot::channel();
         let _ = self.commands.send(Command::Stop(done));
         receiver
+    }
+
+    /// Stops the recording before the app exits.
+    ///
+    /// Waits at most 2 s for the file to close, so a slow disk doesn't stop
+    /// the exit. A file that doesn't close in time keeps the data up to the
+    /// last flush.
+    pub async fn stop_before_exit(&self) {
+        self.stop_within(EXIT_TIMEOUT).await;
+    }
+
+    /// Returns `true` if the file closed within `limit`.
+    async fn stop_within(&self, limit: Duration) -> bool {
+        let closed = tokio::time::timeout(limit, self.stop()).await.is_ok();
+        if !closed {
+            tracing::warn!(?limit, "Debug recording did not close before the exit");
+        }
+        closed
     }
 
     /// Starts and stops the recording when the `debugRecording` setting

@@ -1,11 +1,9 @@
 use crate::airspace_storage::AirspaceStorage;
-use crate::debug_recording::DebugRecorder;
 use crate::driver::DriverHandle;
 use crate::file_picker::PickedFileBytes;
 use crate::page::Pages;
 use serde::Serialize;
 use std::sync::Arc;
-use tauri::Manager as _;
 use tauri::ipc::Channel;
 use tauri_plugin_updraft::{BondedBluetoothDevices, UpdraftMobileExt};
 use tokio::sync::Mutex;
@@ -231,13 +229,12 @@ pub fn bonded_bluetooth_devices<R: tauri::Runtime>(
 
 /// Ends the app at the pilot's request.
 ///
-/// The debug recording closes first. On Android, the platform ends the process
+/// The shutdown steps run first. On Android, the platform ends the process
 /// and Rust gets no exit event.
 #[tauri::command]
 pub async fn quit<R: tauri::Runtime>(app: tauri::AppHandle<R>) {
     tracing::info!("Quitting at the pilot's request");
-    let recorder = app.state::<DebugRecorder>().inner().clone();
-    recorder.stop_before_exit().await;
+    crate::quit::shut_down(&app).await;
     if let Err(error) = app.updraft_mobile().quit() {
         tracing::error!(%error, "Could not quit");
     }

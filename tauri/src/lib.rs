@@ -22,6 +22,7 @@ mod ipc;
 mod navigation;
 mod page;
 mod pinned_targets;
+mod quit;
 mod settings;
 mod source_files;
 mod task;
@@ -367,12 +368,7 @@ pub fn run() {
                 // instead, which this arm never sees. See `ipc::quit`.
                 api.prevent_exit();
             }
-            tauri::RunEvent::Exit => {
-                if let Some(recorder) = _app.try_state::<debug_recording::DebugRecorder>() {
-                    let recorder = recorder.inner().clone();
-                    tauri::async_runtime::block_on(recorder.stop_before_exit());
-                }
-            }
+            tauri::RunEvent::Exit => tauri::async_runtime::block_on(quit::shut_down(_app)),
             _ => {}
         });
 }

@@ -157,8 +157,11 @@ destructive action is separated from frequent actions by `--space-6` and a separ
 
 ## Radius
 
-Controls, cards, and screen panels each use one radius. Circular indicators and controls use 50%
-instead of a radius token.
+Controls, cards, screen panels, sheets, and dialogs each use one radius. Circular indicators and
+controls use 50% instead of a radius token.
+
+Sheets and dialogs use separate tokens with the same value. A sheet at the bottom edge rounds only
+its top corners. A side panel and a dialog round all corners.
 
 <div style={{ display: 'flex', alignItems: 'end', gap: '1.5rem', flexWrap: 'wrap' }}>
   <div>
@@ -197,13 +200,38 @@ instead of a radius token.
     />
     <code>--radius-screen · 1.5rem</code>
   </div>
+  <div>
+    <div
+      style={{
+        width: '5rem',
+        height: '3rem',
+        border: '1px solid var(--color-border-strong)',
+        borderRadius: 'var(--radius-sheet) var(--radius-sheet) 0 0',
+        background: 'var(--color-card-surface)',
+      }}
+    />
+    <code>--radius-sheet · 1rem</code>
+  </div>
+  <div>
+    <div
+      style={{
+        width: '5rem',
+        height: '3rem',
+        border: '1px solid var(--color-border-strong)',
+        borderRadius: 'var(--radius-dialog)',
+        background: 'var(--color-card-surface)',
+      }}
+    />
+    <code>--radius-dialog · 1rem</code>
+  </div>
 </div>
 
 ## Elevation
 
 Card groups use `--shadow-card` without an outer border. The shadow is subtle in light mode
 and transparent in dark mode. Internal row separators remain visible. Floating map overlays use
-`--shadow-overlay`. Modal dialogs use `--shadow-modal`.
+`--shadow-overlay`. A sheet at the bottom edge of a map uses `--shadow-sheet`, which casts the
+shadow upwards. Modal dialogs use `--shadow-modal`.
 
 <div style={{ display: 'grid', gap: '1.5rem', maxWidth: '34rem' }}>
   <div
@@ -225,6 +253,16 @@ and transparent in dark mode. Internal row separators remain visible. Floating m
     }}
   >
     {'Level 1 · floating map overlay'}
+  </div>
+  <div
+    style={{
+      padding: '1rem',
+      borderRadius: 'var(--radius-sheet) var(--radius-sheet) 0 0',
+      background: 'var(--color-card-surface)',
+      boxShadow: 'var(--shadow-sheet)',
+    }}
+  >
+    {'Level 1 · sheet at the bottom of a map'}
   </div>
   <div
     style={{

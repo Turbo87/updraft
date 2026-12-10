@@ -111,7 +111,7 @@
     overflow-y: auto;
     overflow-wrap: anywhere;
     padding: var(--space-6);
-    border-radius: var(--radius-card);
+    border-radius: var(--radius-dialog);
     background: var(--color-card-surface);
     box-shadow: var(--shadow-modal);
     color: var(--color-text);

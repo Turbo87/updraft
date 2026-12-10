@@ -3,6 +3,7 @@
 use crate::debug_recording::DebugRecorder;
 use std::sync::atomic::{AtomicBool, Ordering};
 use tauri::Manager as _;
+use tauri_plugin_updraft::UpdraftMobileExt as _;
 
 /// Runs the steps that must finish before the app exits.
 ///
@@ -12,6 +13,19 @@ pub async fn shut_down<R: tauri::Runtime>(app: &tauri::AppHandle<R>) {
         let recorder = recorder.inner().clone();
         recorder.stop_before_exit().await;
     }
+}
+
+/// Ends the app after the shutdown steps.
+///
+/// On Android, the platform ends the process and Rust gets no exit event.
+pub async fn end_app<R: tauri::Runtime>(app: &tauri::AppHandle<R>) {
+    let quit = app.state::<Quit>();
+    quit.run(shut_down(app), || {
+        if let Err(error) = app.updraft_mobile().quit() {
+            tracing::error!(%error, "Could not quit");
+        }
+    })
+    .await;
 }
 
 /// Ends the app once, after the shutdown steps.

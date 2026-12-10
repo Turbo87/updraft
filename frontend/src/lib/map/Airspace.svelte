@@ -1,23 +1,10 @@
 <script lang="ts">
-  import type {
-    ExpressionSpecification,
-    GeoJSONSourceSpecification,
-    LineLayerSpecification,
-  } from 'maplibre-gl';
+  import type { GeoJSONSourceSpecification, LineLayerSpecification } from 'maplibre-gl';
 
   import { FillLayer, GeoJSONSource, LineLayer } from 'svelte-maplibre-gl';
 
-  import {
-    COLOR_BLUE_600,
-    COLOR_BLUE_700,
-    COLOR_GREEN_700,
-    COLOR_RED_600,
-    COLOR_RED_700,
-    COLOR_SLATE_600,
-    COLOR_SLATE_700,
-    COLOR_YELLOW_400,
-    COLOR_YELLOW_600,
-  } from './colors.generated';
+  import { AIRSPACE_TYPE, informationTypes, outlineColor, restrictedTypes } from './airspace-style';
+  import { COLOR_BLUE_600, COLOR_RED_600, COLOR_YELLOW_400 } from './colors.generated';
 
   type Props = {
     data: GeoJSONSourceSpecification['data'];
@@ -26,36 +13,6 @@
 
   let { data, beforeId }: Props = $props();
 
-  const AIRSPACE_TYPE = {
-    RESTRICTED: 1,
-    DANGER: 2,
-    PROHIBITED: 3,
-    CONTROLLED_TOWER_REGION: 4,
-    TRANSPONDER_MANDATORY_ZONE: 5,
-    RADIO_MANDATORY_ZONE: 6,
-    FLIGHT_INFORMATION_REGION: 10,
-    UPPER_FLIGHT_INFORMATION_REGION: 11,
-    AIRPORT_TRAFFIC_ZONE: 13,
-    PROTECTED_AREA: 19,
-    GLIDING_SECTOR: 21,
-    TRAFFIC_INFORMATION_ZONE: 23,
-    TRAFFIC_INFORMATION_AREA: 24,
-    MILITARY_TRAINING_AREA: 25,
-    LOW_ALTITUDE_OVERFLIGHT_RESTRICTION: 29,
-    FIS_SECTOR: 33,
-  } as const;
-
-  const restrictedTypes = [
-    AIRSPACE_TYPE.RESTRICTED,
-    AIRSPACE_TYPE.DANGER,
-    AIRSPACE_TYPE.PROHIBITED,
-    AIRSPACE_TYPE.LOW_ALTITUDE_OVERFLIGHT_RESTRICTION,
-  ];
-  const informationTypes = [
-    AIRSPACE_TYPE.FLIGHT_INFORMATION_REGION,
-    AIRSPACE_TYPE.UPPER_FLIGHT_INFORMATION_REGION,
-    AIRSPACE_TYPE.FIS_SECTOR,
-  ];
   const blueZoneTypes = [
     AIRSPACE_TYPE.RADIO_MANDATORY_ZONE,
     AIRSPACE_TYPE.AIRPORT_TRAFFIC_ZONE,
@@ -71,21 +28,6 @@
   const restrictedBandTypes = [...restrictedTypes, AIRSPACE_TYPE.PROTECTED_AREA];
   const dottedTypes = [AIRSPACE_TYPE.FIS_SECTOR, AIRSPACE_TYPE.MILITARY_TRAINING_AREA];
   const longDashTypes = [...restrictedTypes, AIRSPACE_TYPE.CONTROLLED_TOWER_REGION];
-  const outlineColor: ExpressionSpecification = [
-    'match',
-    ['get', 'type'],
-    restrictedTypes,
-    COLOR_RED_700,
-    AIRSPACE_TYPE.TRANSPONDER_MANDATORY_ZONE,
-    COLOR_SLATE_700,
-    AIRSPACE_TYPE.GLIDING_SECTOR,
-    COLOR_YELLOW_600,
-    AIRSPACE_TYPE.MILITARY_TRAINING_AREA,
-    COLOR_SLATE_600,
-    [AIRSPACE_TYPE.PROTECTED_AREA, ...informationTypes],
-    COLOR_GREEN_700,
-    COLOR_BLUE_700,
-  ];
   const outlinePaint: NonNullable<LineLayerSpecification['paint']> = {
     'line-color': outlineColor,
     'line-width': ['match', ['get', 'type'], informationTypes, 1.5, 2],

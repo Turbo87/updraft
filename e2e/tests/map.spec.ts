@@ -497,6 +497,37 @@ test('resumes follow mode when the nearby page closes', async ({ page, app }) =>
   await expect(page.getByRole('button', { name: 'Return to position' })).not.toBeAttached();
 });
 
+test('adds a map history entry when the inspector opened from the map closes', async ({
+  page,
+  app,
+}) => {
+  await app.open('/');
+  await clickMapPosition(page, { latitudeDegrees: 50.82, longitudeDegrees: 6.182 });
+  let nearbyUrl = page.url();
+  let sheet = page.getByRole('region', { name: 'Nearby' });
+
+  await sheet.getByRole('button', { name: 'Back to map' }).click();
+  await expect(page).toHaveURL((url) => url.pathname === '/');
+  await expect(sheet).not.toBeAttached();
+
+  await page.goBack();
+  await expect(page).toHaveURL(nearbyUrl);
+  await expect(sheet).toBeVisible();
+});
+
+test('adds a map history entry when a direct nearby URL navigates', async ({ page, app }) => {
+  await app.open('/nearby/50.823/6.186');
+  let sheet = page.getByRole('region', { name: 'Nearby' });
+
+  await sheet.getByRole('button', { name: 'Navigate here' }).click();
+  await expect(page).toHaveURL((url) => url.pathname === '/');
+  await expect(sheet).not.toBeAttached();
+
+  await page.goBack();
+  await expect(page).toHaveURL((url) => url.pathname === '/nearby/50.823/6.186');
+  await expect(sheet).toBeVisible();
+});
+
 test('keeps follow mode off after a map drag while the inspector is open', async ({
   page,
   app,

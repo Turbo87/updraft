@@ -11,7 +11,7 @@
   } from './inspection.svelte';
 
   import { m } from '#lib/paraglide/messages.js';
-  import NearbyAirspaces from './NearbyAirspaces.svelte';
+  import AirspaceRow from './AirspaceRow.svelte';
   import NearbyTraffic from './NearbyTraffic.svelte';
   import WaypointRow from './WaypointRow.svelte';
 
@@ -74,7 +74,13 @@
   {#if showAirspaces}
     <section aria-labelledby={`${sectionId}-airspaces`}>
       <h2 id={`${sectionId}-airspaces`}>{m.airspaces_heading()}</h2>
-      {#if airspaces.type === 'ready'}<NearbyAirspaces {locale} items={airspaces.items} />{/if}
+      {#if airspaces.type === 'ready'}
+        <ul>
+          {#each airspaces.items as airspace (airspace.properties.id)}
+            <li><AirspaceRow {airspace} altitudeUnit={units.altitude} {locale} /></li>
+          {/each}
+        </ul>
+      {/if}
     </section>
   {/if}
   {#if showTraffic}

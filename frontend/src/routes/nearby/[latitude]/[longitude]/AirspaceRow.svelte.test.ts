@@ -1,0 +1,81 @@
+import type { ComponentProps } from 'svelte';
+import type { InspectedAirspace } from './inspection.svelte';
+
+import { describe, expect, it } from 'vitest';
+import { render } from 'vitest-browser-svelte';
+import { page } from 'vitest/browser';
+
+import '../../../../app.css';
+
+import { AIRSPACE_BROWSER_FIXTURE } from '#lib/map/airspace.fixture.js';
+import AirspaceRow from './AirspaceRow.svelte';
+
+const [CONTROL_ZONE] = AIRSPACE_BROWSER_FIXTURE.features;
+
+function renderRow(props: Partial<ComponentProps<typeof AirspaceRow>> = {}) {
+  return render(AirspaceRow, {
+    airspace: CONTROL_ZONE,
+    altitudeUnit: 'm',
+    locale: 'en',
+    ...props,
+  });
+}
+
+function withProperties(properties: Partial<InspectedAirspace['properties']>): InspectedAirspace {
+  return { ...CONTROL_ZONE, properties: { ...CONTROL_ZONE.properties, ...properties } };
+}
+
+describe('AirspaceRow.svelte', () => {
+  it('links to the airspace details', async () => {
+    await renderRow();
+
+    await expect
+      .element(page.getByRole('link', { name: /Düsseldorf CTR/ }))
+      .toHaveAttribute('href', '/airspaces/1:0:0');
+  });
+
+  it('shows the type, the class and the primary frequency', async () => {
+    await renderRow({
+      airspace: withProperties({
+        frequencies: [
+          { unit: 2, value: '121.500' },
+          { unit: 2, value: '123.450', primary: true },
+        ],
+      }),
+    });
+
+    await expect.element(page.getByText('Control zone · Class D · 123.450 MHz')).toBeVisible();
+  });
+
+  it('shows the first frequency without a primary frequency', async () => {
+    await renderRow({
+      airspace: withProperties({
+        frequencies: [
+          { unit: 2, value: '121.500' },
+          { unit: 2, value: '123.450' },
+        ],
+      }),
+    });
+
+    await expect.element(page.getByText('Control zone · Class D · 121.500 MHz')).toBeVisible();
+  });
+
+  it('shows no class for an unclassified airspace and no frequency without one', async () => {
+    await renderRow({ airspace: withProperties({ icaoClass: 8, frequencies: undefined }) });
+
+    await expect.element(page.getByText('Control zone', { exact: true })).toBeVisible();
+  });
+
+  it('shows a placeholder name for an unnamed airspace', async () => {
+    await renderRow({ airspace: withProperties({ name: undefined }) });
+
+    await expect.element(page.getByText('Unnamed airspace')).toBeVisible();
+  });
+
+  it('shows the vertical limits', async () => {
+    await renderRow({ altitudeUnit: 'ft' });
+
+    await expect.element(page.getByText('5000 ft MSL')).toBeVisible();
+    await expect.element(page.getByText('GND')).toBeVisible();
+  });
+});

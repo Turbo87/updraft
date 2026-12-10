@@ -250,9 +250,9 @@ test('shows overlapping nearby airspaces in MapLibre order', async ({ page, app 
       .toEqual(['hidden', 'ellipsis', 'nowrap']);
   }
   let rowBox = await firstRow.boundingBox();
-  let chevronBox = await firstRow.locator('.chevron').boundingBox();
-  if (!rowBox || !chevronBox) throw new Error('Airspace row is not visible');
-  expect(chevronBox.x + chevronBox.width).toBeLessThanOrEqual(rowBox.x + rowBox.width);
+  let limitBox = await firstRow.getByText('UNL').boundingBox();
+  if (!rowBox || !limitBox) throw new Error('Airspace row is not visible');
+  expect(limitBox.x + limitBox.width).toBeLessThanOrEqual(rowBox.x + rowBox.width);
   await expect(firstRow.getByRole('link')).toHaveCSS('border-width', '0px');
   let sheet = page.getByRole('region', { name: 'Nearby' });
   expect(await sheet.evaluate((element) => element.scrollWidth)).toBe(

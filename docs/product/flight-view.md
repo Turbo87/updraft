@@ -107,10 +107,23 @@ the sheet smaller. The mouse wheel changes the height in the same way. In
 landscape, the sheet is a full-height panel on the left, and its list always
 scrolls.
 
-The header shows the distance and the true bearing from the displayed ownship
-position. Without a GPS position, a notice replaces them. While the list is
-scrolled, the header shrinks to one row. Invalid or non-finite route
-coordinates show an error.
+The header shows the distance from the displayed ownship position, the terrain
+elevation, and the arrival at the selected position. The true bearing and the
+required L/D are smaller, on the right. The arrival and the required L/D use the
+same calculation as the arrival of a navigation target to a map position. The
+required L/D is the distance divided by the height above the terrain elevation
+and the arrival reserve. Values above 99 show as "99+". At or below the reserve
+height, no glide ratio reaches the position, so the L/D also shows "99+". The
+arrival uses the status colors of the waypoint arrivals. A stale GPS position or
+altitude shows the arrival and the L/D in grey. The app calculates the values
+again when the ownship position or altitude changes.
+
+A dash replaces a value that is not available: all terrain values without
+active terrain at the position, after a terrain read failure, or before the
+first result, and the arrival and the L/D without a fused altitude. Without a GPS position, a notice replaces the
+distance, the arrival, and the L/D. The elevation stays when terrain is
+available. While the list is scrolled, the header shrinks to one row. Invalid
+or non-finite route coordinates show an error.
 
 The action bar has Navigate here and Pin. Navigate here sets the selected
 position as the navigation target and closes the sheet. If the target cannot

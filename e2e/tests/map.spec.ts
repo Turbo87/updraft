@@ -215,6 +215,40 @@ test('opens a tapped map position and updates its ownship relation', async ({ pa
   await expect(page).toHaveURL('/');
 });
 
+test('shows the terrain and glide values of the selected position', async ({ page, app }) => {
+  // A portrait sheet that fits the bearing and the L/D next to the large values.
+  await page.setViewportSize({ width: 430, height: 932 });
+  await app.open('/nearby/50.823000/6.186000');
+  let sheet = page.getByRole('region', { name: 'Nearby' });
+  await expect(sheet.getByText('No GPS position is available.')).toBeVisible();
+
+  // A new ownship position requests the values again.
+  await app.setPositionInspection({
+    terrainElevationMeters: 642,
+    glide: {
+      arrival: { marginMeters: 410, status: 'reachable' },
+      requiredGlideRatio: 24.2,
+      stale: false,
+    },
+  });
+  await app.emitInstruments(POSITION_A);
+  await expect(sheet.getByText('642m', { exact: true })).toBeVisible();
+  await expect(sheet.getByText('+410m', { exact: true })).toBeVisible();
+  await expect(sheet.getByText('24', { exact: true })).toBeVisible();
+
+  await app.setPositionInspection({
+    terrainElevationMeters: 642,
+    glide: {
+      arrival: { marginMeters: -50, status: 'belowReserve' },
+      requiredGlideRatio: null,
+      stale: false,
+    },
+  });
+  await app.emitInstruments(POSITION_B);
+  await expect(sheet.getByText('−50m', { exact: true })).toBeVisible();
+  await expect(sheet.getByText('99+', { exact: true })).toBeVisible();
+});
+
 test('shows overlapping nearby airspaces in MapLibre order', async ({ page, app }) => {
   await page.setViewportSize({ width: 360, height: 780 });
   let airspaceFixture = structuredClone(AIRSPACE_BROWSER_FIXTURE);

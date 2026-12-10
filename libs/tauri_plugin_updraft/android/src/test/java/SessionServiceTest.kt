@@ -3,6 +3,8 @@ package aero.updraft.mobile
 import android.app.Service
 import android.content.pm.ServiceInfo
 import android.os.Build
+import app.tauri.plugin.Channel
+import com.fasterxml.jackson.databind.ObjectMapper
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -41,6 +43,35 @@ class SessionServiceTest {
         assertTrue(isQuitRequest(ACTION_QUIT))
         assertFalse(isQuitRequest(ACTION_SPP_ATTEMPT))
         assertFalse(isQuitRequest(null))
+    }
+
+    @Test
+    fun `quits at once without a quit request channel`() {
+        var quits = 0
+        val fallbacks = mutableListOf<() -> Unit>()
+
+        requestQuit(quitRequests = null, quit = { quits++ }, scheduleFallback = { fallbacks += it })
+
+        assertEquals(1, quits)
+        assertTrue(fallbacks.isEmpty())
+    }
+
+    @Test
+    fun `forwards a quit request to Rust and schedules a fallback quit`() {
+        val sent = mutableListOf<String>()
+        val quitRequests = Channel(1, { sent += it }, ObjectMapper())
+        var quits = 0
+        val fallbacks = mutableListOf<() -> Unit>()
+
+        requestQuit(quitRequests, quit = { quits++ }, scheduleFallback = { fallbacks += it })
+
+        assertEquals(listOf("{}"), sent)
+        assertEquals(0, quits)
+        assertEquals(1, fallbacks.size)
+
+        fallbacks.single()()
+
+        assertEquals(1, quits)
     }
 
     @Test

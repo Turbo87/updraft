@@ -81,6 +81,9 @@ fn init_tracing<R: tauri::Runtime>(app: &tauri::AppHandle<R>) -> Option<WorkerGu
 /// access on the way. The session reports every fix its receiver produces on
 /// `fixes`.
 ///
+/// The Quit action of the session notification runs the same quit sequence
+/// as the `quit` command.
+///
 /// Android only allows a foreground service to start while an activity is
 /// visible, which is why this runs from `setup` rather than from wherever the
 /// first fix is needed. The call blocks until the pilot has answered the
@@ -89,9 +92,18 @@ fn init_tracing<R: tauri::Runtime>(app: &tauri::AppHandle<R>) -> Option<WorkerGu
 fn start_session<R: tauri::Runtime>(app: tauri::AppHandle<R>, fixes: tauri::ipc::Channel) {
     use tauri_plugin_updraft::UpdraftMobileExt;
 
-    tauri::async_runtime::spawn_blocking(move || match app.updraft_mobile().start_session(fixes) {
-        Ok(()) => tracing::info!("Background session started"),
-        Err(error) => tracing::error!(%error, "Failed to start the background session"),
+    let quit_app = app.clone();
+    let quit_requests = tauri::ipc::Channel::new(move |_| {
+        tracing::info!("Quitting at the pilot's request from the notification");
+        let app = quit_app.clone();
+        tauri::async_runtime::spawn(async move { quit::end_app(&app).await });
+        Ok(())
+    });
+    tauri::async_runtime::spawn_blocking(move || {
+        match app.updraft_mobile().start_session(fixes, quit_requests) {
+            Ok(()) => tracing::info!("Background session started"),
+            Err(error) => tracing::error!(%error, "Failed to start the background session"),
+        }
     });
 }
 

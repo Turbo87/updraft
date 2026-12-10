@@ -11,7 +11,9 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Build
+import android.os.Handler
 import android.os.IBinder
+import android.os.Looper
 import android.os.PowerManager
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
@@ -27,6 +29,26 @@ internal const val ACTION_SPP_ATTEMPT = "aero.updraft.mobile.SPP_ATTEMPT"
 internal const val ACTION_QUIT = "aero.updraft.mobile.QUIT"
 
 internal fun isQuitRequest(action: String?): Boolean = action == ACTION_QUIT
+
+/**
+ * Asks Rust on [quitRequests] to run its quit sequence.
+ *
+ * Without a channel, no Rust session exists that can quit, so [quit] runs at
+ * once. With a channel, [scheduleFallback] receives [quit]. The notification
+ * action must end the app even when Rust does not.
+ */
+internal fun requestQuit(
+    quitRequests: Channel?,
+    quit: () -> Unit,
+    scheduleFallback: (() -> Unit) -> Unit
+) {
+    if (quitRequests == null) {
+        quit()
+        return
+    }
+    quitRequests.sendObject(emptyMap<String, Any>())
+    scheduleFallback(quit)
+}
 
 internal fun sppAttemptConnectionId(
     action: String?,
@@ -90,7 +112,11 @@ class SessionService : Service() {
         }
 
         if (isQuitRequest(intent.action)) {
-            quit(this)
+            Logger.info(TAG, "Quit requested from the notification")
+            requestQuit(quitRequests, { quit(applicationContext) }) { fallback ->
+                Handler(Looper.getMainLooper()).postDelayed(fallback, QUIT_FALLBACK_DELAY_MS)
+            }
+            return START_STICKY
         }
 
         val connectionId = sppAttemptConnectionId(
@@ -337,6 +363,15 @@ class SessionService : Service() {
         private const val WAKE_LOCK_TAG = "updraft:session"
 
         /**
+         * The time after a notification quit request at which the service
+         * ends the process without Rust, in milliseconds.
+         *
+         * The Rust quit sequence waits up to 2 s for the debug recording. The
+         * rest is a margin for later shutdown steps.
+         */
+        private const val QUIT_FALLBACK_DELAY_MS = 5_000L
+
+        /**
          * Reports the outcome of the pending start back to the plugin.
          *
          * `startForegroundService` returns before the service has had a chance
@@ -355,10 +390,20 @@ class SessionService : Service() {
         @Volatile
         private var fixes: Channel? = null
 
+        /**
+         * The channel on which the notification asks Rust to quit.
+         *
+         * Rust reads it for the life of the process, so the service never
+         * clears it.
+         */
+        @Volatile
+        private var quitRequests: Channel? = null
+
         private val sppAttemptRegistry = SppAttemptRegistry()
 
         /**
-         * Starts a session that reports every fix on [fixes], calling
+         * Starts a session that reports every fix on [fixes] and each quit
+         * request from the notification on [quitRequests], calling
          * [onStarted] with null once the service is in the foreground and its
          * permitted Location source has started, or with the reason it could
          * not get there. The SPP flag reserves foreground support while
@@ -367,12 +412,14 @@ class SessionService : Service() {
         fun start(
             context: Context,
             fixes: Channel,
+            quitRequests: Channel,
             location: Boolean,
             spp: Boolean,
             onStarted: (Exception?) -> Unit
         ) {
             startListener = onStarted
             this.fixes = fixes
+            this.quitRequests = quitRequests
 
             val intent = Intent(context, SessionService::class.java)
                 .setAction(ACTION_START)

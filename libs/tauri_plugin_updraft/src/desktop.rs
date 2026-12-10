@@ -18,7 +18,7 @@ impl<R: Runtime> UpdraftMobile<R> {
         Ok(crate::BondedBluetoothDevices::Unsupported)
     }
 
-    pub fn start_session(&self, _fixes: Channel) -> crate::Result<()> {
+    pub fn start_session(&self, _fixes: Channel, _quit_requests: Channel) -> crate::Result<()> {
         Ok(())
     }
 

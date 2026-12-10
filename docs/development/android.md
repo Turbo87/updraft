@@ -39,9 +39,16 @@ A quit stops `SessionService`, removes the application task from Recents, and
 ends the process. Android owns the exit because Rust cannot wake its event loop
 after Android removes the window.
 
-The Rust `quit` command and the Quit action of the session notification use
-the same exit. The notification action sends its quit request to
-`SessionService` and does not pass through Rust.
+The Rust `quit` command and the Quit action of the session notification run
+the same Rust quit sequence. This sequence runs the shutdown steps, for
+example the debug recording drain, before the platform exit. Only the first
+quit request runs the sequence.
+
+The notification action sends its quit request to `SessionService`. The
+service forwards the request to Rust on a channel that the session receives
+when it starts. Without that channel, the service quits at once. If the
+process still runs 5 s after the request, the service quits without Rust.
+The notification action must always end the app.
 
 ## Permissions
 

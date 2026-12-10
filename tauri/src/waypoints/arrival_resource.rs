@@ -1,5 +1,5 @@
 use serde::Serialize;
-use updraft_core::{GlideSnapshot, WaypointSource};
+use updraft_core::{ArrivalStatus, GlideSnapshot, WaypointSource};
 use updraft_geo::BoundingBox;
 
 /// Serialized map data built from the same catalog and inputs as its arrivals.
@@ -23,20 +23,10 @@ impl ArrivalResource {
                 "{}:{}:{}",
                 arrivals.generation, entry.source_index, entry.waypoint_index
             );
-            let arrival = entry.arrival.map(|arrival| {
-                let margin = arrival.margin.as_meters();
-                let status = if margin >= 0. {
-                    "reachable"
-                } else if margin + snapshot.arrival_reserve.meters() > 0. {
-                    "belowReserve"
-                } else {
-                    "unreachable"
-                };
-                Arrival {
-                    arrival_margin_meters: margin,
-                    arrival_stale: arrival.stale,
-                    arrival_status: status,
-                }
+            let arrival = entry.arrival.map(|arrival| Arrival {
+                arrival_margin_meters: arrival.margin.as_meters(),
+                arrival_stale: arrival.stale,
+                arrival_status: arrival.status,
             });
             features.push(Feature {
                 geometry: Geometry {
@@ -102,7 +92,7 @@ struct Properties<'a> {
 struct Arrival {
     arrival_margin_meters: f64,
     arrival_stale: bool,
-    arrival_status: &'static str,
+    arrival_status: ArrivalStatus,
 }
 
 #[cfg(test)]

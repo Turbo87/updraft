@@ -1,4 +1,5 @@
 use crate::{ArrivalReserve, MacCready, WaypointSnapshot, WaypointSource, topic::Instruments};
+use serde::Serialize;
 use updraft_geo::{BoundingBox, LatLon};
 use updraft_polar::GlidePolar;
 use updraft_units::{Angle, Length, Speed};
@@ -19,7 +20,21 @@ pub struct GlideSnapshot {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct WaypointArrival {
     pub margin: Length,
+    pub status: ArrivalStatus,
     pub stale: bool,
+}
+
+/// Tells whether an arrival keeps the arrival reserve.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(rename_all = "camelCase")]
+pub enum ArrivalStatus {
+    /// The arrival height is at or above the reserve.
+    Reachable,
+    /// The arrival height is below the reserve, but above the destination elevation.
+    BelowReserve,
+    /// The arrival height is at or below the destination elevation.
+    Unreachable,
 }
 
 /// Results for selected landables, identified within one catalog generation.
@@ -103,12 +118,21 @@ impl GlideSnapshot {
             Speed::from_meters_per_second(tailwind),
             Speed::from_meters_per_second(crosswind),
         )?;
+        let reserve = self.arrival_reserve.meters();
         let margin = altitude.altitude_msl_meters
             - glide.height_loss.as_meters()
             - elevation.as_meters()
-            - self.arrival_reserve.meters();
+            - reserve;
+        let status = if margin >= 0. {
+            ArrivalStatus::Reachable
+        } else if margin + reserve > 0. {
+            ArrivalStatus::BelowReserve
+        } else {
+            ArrivalStatus::Unreachable
+        };
         Some(WaypointArrival {
             margin: Length::from_meters(margin),
+            status,
             stale: gps.stale || altitude.stale,
         })
     }

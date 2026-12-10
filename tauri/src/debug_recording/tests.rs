@@ -1,0 +1,359 @@
+use super::*;
+use claims::{assert_ok, assert_ok_eq};
+use flate2::read::GzDecoder;
+use pcap_file::pcapng::blocks::interface_description::InterfaceDescriptionOption;
+use pcap_file::pcapng::{Block, PcapNgReader};
+use std::fmt::Write as _;
+use std::io::Read as _;
+use std::path::Path;
+use tracing_test::traced_test;
+use updraft_core::{AirspaceState, ChangeSetting, Settings, SettingsSnapshot};
+
+fn tcp() -> ConnectionSpec {
+    ConnectionSpec::Tcp {
+        host: "192.168.1.1".to_owned(),
+        port: 4353,
+    }
+}
+
+fn bluetooth() -> ConnectionSpec {
+    ConnectionSpec::BluetoothSpp {
+        address: "00:11:22:33:44:55".to_owned(),
+        service_uuid: updraft_core::STANDARD_SPP_SERVICE_UUID,
+    }
+}
+
+fn recorder(directory: &Path) -> DebugRecorder {
+    assert_ok!(DebugRecorder::spawn(
+        directory.to_owned(),
+        "Updraft 1.2.3".to_owned()
+    ))
+}
+
+fn stop(recorder: &DebugRecorder) {
+    assert_ok!(recorder.stop().blocking_recv());
+}
+
+fn recording_names(directory: &Path) -> Vec<String> {
+    let mut names: Vec<_> = assert_ok!(std::fs::read_dir(directory))
+        .map(|entry| assert_ok!(entry).file_name().into_string().unwrap())
+        .collect();
+    names.sort();
+    names
+}
+
+/// Decompresses a gzip member, also one without a trailer.
+fn decompress(path: &Path) -> Vec<u8> {
+    let compressed = assert_ok!(std::fs::read(path));
+    let mut decoder = GzDecoder::new(compressed.as_slice());
+    let mut pcapng = Vec::new();
+    let mut buffer = [0; 1024];
+    loop {
+        match decoder.read(&mut buffer) {
+            Ok(0) => return pcapng,
+            Ok(read) => pcapng.extend_from_slice(&buffer[..read]),
+            Err(error) if error.kind() == std::io::ErrorKind::UnexpectedEof => return pcapng,
+            Err(error) => panic!("debug recording cannot be decompressed: {error}"),
+        }
+    }
+}
+
+/// Describes the interfaces and packets of a debug recording, one per line.
+///
+/// Packet times are relative to the first packet, because the file starts at
+/// the current UTC.
+fn summarize(path: &Path) -> String {
+    let pcapng = decompress(path);
+    let mut reader = assert_ok!(PcapNgReader::new(pcapng.as_slice()));
+    let mut summary = String::new();
+    let mut first_packet = None;
+    while let Some(block) = reader.next_block() {
+        match assert_ok!(block).0 {
+            Block::InterfaceDescription(interface) => {
+                for option in &interface.options {
+                    if let InterfaceDescriptionOption::IfDescription(text) = option {
+                        writeln!(summary, "interface {text}").unwrap();
+                    }
+                }
+            }
+            Block::EnhancedPacket(packet) => {
+                let first = *first_packet.get_or_insert(packet.timestamp);
+                let name_len = usize::from(u16::from_be_bytes([packet.data[2], packet.data[3]]));
+                let data = &packet.data[4 + name_len + 4..];
+                writeln!(
+                    summary,
+                    "packet interface={} after={:?} data={:?}",
+                    packet.interface_id,
+                    packet.timestamp - first,
+                    String::from_utf8_lossy(data),
+                )
+                .unwrap();
+            }
+            block => panic!("unexpected block: {block:?}"),
+        }
+    }
+    summary
+}
+
+#[test]
+fn recording_contains_open_sources_and_their_packets() {
+    let directory = assert_ok!(tempfile::tempdir());
+    let recorder = recorder(directory.path());
+    let tcp = recorder.external_device(&tcp(), 0);
+    tcp.record(b"before start");
+
+    recorder.start();
+    let bluetooth = recorder.external_device(&bluetooth(), 1);
+    let now = monotonic_now();
+    tcp.record_at(now, b"$GPGGA,1");
+    bluetooth.record_at(now + Duration::from_micros(1_500), b"$PFLAU,0");
+    tcp.record_at(now + Duration::from_secs(2), b"$GPGGA,2");
+    stop(&recorder);
+    tcp.record(b"after stop");
+    stop(&recorder);
+
+    let names = recording_names(directory.path());
+    assert_eq!(names.len(), 1);
+    insta::assert_snapshot!(summarize(&directory.path().join(&names[0])), @r#"
+    interface {"position":0,"transport":"tcp"}
+    interface {"position":1,"transport":"bluetooth"}
+    packet interface=0 after=0ns data="$GPGGA,1"
+    packet interface=1 after=1.5ms data="$PFLAU,0"
+    packet interface=0 after=2s data="$GPGGA,2"
+    "#);
+}
+
+#[test]
+fn each_start_writes_a_new_file_with_the_open_sources() {
+    let directory = assert_ok!(tempfile::tempdir());
+    let recorder = recorder(directory.path());
+    let tcp = recorder.external_device(&tcp(), 0);
+    let bluetooth = recorder.external_device(&bluetooth(), 1);
+
+    recorder.start();
+    stop(&recorder);
+    drop(bluetooth);
+    recorder.start();
+    tcp.record(b"second");
+    stop(&recorder);
+
+    let names = recording_names(directory.path());
+    assert_eq!(names.len(), 2);
+    let summaries: Vec<_> = names
+        .iter()
+        .map(|name| summarize(&directory.path().join(name)))
+        .collect();
+    insta::assert_debug_snapshot!(summaries, @r#"
+    [
+        "interface {\"position\":0,\"transport\":\"tcp\"}\npacket interface=0 after=0ns data=\"second\"\n",
+        "interface {\"position\":0,\"transport\":\"tcp\"}\ninterface {\"position\":1,\"transport\":\"bluetooth\"}\n",
+    ]
+    "#);
+}
+
+#[test]
+fn file_names_contain_the_utc_start_time_and_are_unique() {
+    let directory = assert_ok!(tempfile::tempdir());
+    let start = OffsetDateTime::new_utc(
+        time::macros::date!(2026 - 12 - 09),
+        time::macros::time!(14:03:27.5),
+    );
+
+    let first = assert_ok!(create_recording_file(directory.path(), start));
+    let second = assert_ok!(create_recording_file(directory.path(), start));
+
+    assert_eq!(
+        first.1.file_name().unwrap(),
+        "2026-12-09T14-03-27Z.pcapng.gz"
+    );
+    assert_eq!(
+        second.1.file_name().unwrap(),
+        "2026-12-09T14-03-27Z-1.pcapng.gz"
+    );
+}
+
+#[test]
+#[traced_test]
+fn a_file_that_cannot_be_created_stops_the_recording_until_the_next_start() {
+    let parent = assert_ok!(tempfile::tempdir());
+    let directory = parent.path().join("debug-recordings");
+    assert_ok!(std::fs::write(&directory, b"not a directory"));
+    let recorder = recorder(&directory);
+    let tcp = recorder.external_device(&tcp(), 0);
+
+    recorder.start();
+    tcp.record(b"lost");
+    stop(&recorder);
+    assert!(!recorder.is_active());
+    assert!(logs_contain("Could not start the debug recording"));
+
+    assert_ok!(std::fs::remove_file(&directory));
+    recorder.start();
+    assert!(recorder.is_active());
+    tcp.record(b"kept");
+    stop(&recorder);
+
+    let names = recording_names(&directory);
+    assert_eq!(names.len(), 1);
+    assert!(summarize(&directory.join(&names[0])).contains(r#"data="kept""#));
+}
+
+#[test]
+fn recording_is_flushed_while_it_runs() {
+    let directory = assert_ok!(tempfile::tempdir());
+    let recorder = assert_ok!(DebugRecorder::spawn_with_flush_interval(
+        directory.path().to_owned(),
+        "Updraft".to_owned(),
+        Duration::from_millis(10),
+    ));
+    let tcp = recorder.external_device(&tcp(), 0);
+    recorder.start();
+    tcp.record(b"flushed");
+
+    let deadline = std::time::Instant::now() + Duration::from_secs(5);
+    loop {
+        let names = recording_names(directory.path());
+        if let [name] = names.as_slice()
+            && decompress(&directory.path().join(name))
+                .windows(b"flushed".len())
+                .any(|window| window == b"flushed")
+        {
+            break;
+        }
+        assert!(
+            std::time::Instant::now() < deadline,
+            "packet was not flushed"
+        );
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    stop(&recorder);
+}
+
+#[test]
+fn stop_without_recording_completes() {
+    let directory = assert_ok!(tempfile::tempdir());
+    let recorder = recorder(directory.path());
+
+    assert_ok_eq!(recorder.stop().blocking_recv(), ());
+    assert_eq!(recording_names(directory.path()), Vec::<String>::new());
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_setting_starts_and_stops_the_recording() {
+    let directory = assert_ok!(tempfile::tempdir());
+    let recorder = recorder(directory.path());
+    let snapshot = SettingsSnapshot {
+        settings: Settings {
+            debug_recording: true,
+            ..Settings::default()
+        },
+        ..SettingsSnapshot::default()
+    };
+    let driver = crate::test_support::spawn_driver(snapshot, AirspaceState::default());
+
+    recorder.follow_setting(&driver);
+    let disable = ChangeSetting::DebugRecording { enabled: false };
+    assert_ok!(driver.send(disable).await);
+    let enable = ChangeSetting::DebugRecording { enabled: true };
+    assert_ok!(driver.send(enable).await);
+    assert_ok!(driver.send(disable).await);
+    assert_ok!(recorder.stop().await);
+
+    let names = recording_names(directory.path());
+    assert_eq!(names.len(), 2);
+    for name in names {
+        let pcapng = decompress(&directory.path().join(name));
+        assert_ok!(PcapNgReader::new(pcapng.as_slice()));
+    }
+}
+
+fn write_recording(directory: &Path, name: &str, bytes: usize) {
+    assert_ok!(std::fs::write(directory.join(name), vec![0; bytes]));
+}
+
+#[test]
+fn retention_keeps_recordings_up_to_the_limit() {
+    let directory = assert_ok!(tempfile::tempdir());
+    write_recording(directory.path(), "2026-12-09T10-00-00Z.pcapng.gz", 3);
+    write_recording(directory.path(), "2026-12-09T11-00-00Z.pcapng.gz", 3);
+
+    remove_old_recordings(directory.path(), 6);
+
+    assert_eq!(recording_names(directory.path()).len(), 2);
+}
+
+#[test]
+fn retention_removes_the_oldest_recordings_above_the_limit() {
+    let directory = assert_ok!(tempfile::tempdir());
+    write_recording(directory.path(), "2026-12-09T11-00-00Z.pcapng.gz", 3);
+    write_recording(directory.path(), "2026-12-09T10-00-00Z-1.pcapng.gz", 3);
+    write_recording(directory.path(), "2026-12-09T10-00-00Z.pcapng.gz", 3);
+    write_recording(directory.path(), "2026-12-09T12-00-00Z.pcapng.gz", 3);
+    write_recording(directory.path(), "unrelated.txt", 100);
+
+    remove_old_recordings(directory.path(), 7);
+
+    assert_eq!(
+        recording_names(directory.path()),
+        [
+            "2026-12-09T11-00-00Z.pcapng.gz",
+            "2026-12-09T12-00-00Z.pcapng.gz",
+            "unrelated.txt",
+        ]
+    );
+}
+
+#[test]
+fn retention_keeps_a_recording_that_is_being_written() {
+    let directory = assert_ok!(tempfile::tempdir());
+    let start = OffsetDateTime::new_utc(
+        time::macros::date!(2026 - 12 - 09),
+        time::macros::time!(10:00),
+    );
+    let (_locked, _) = assert_ok!(create_recording_file(directory.path(), start));
+    write_recording(directory.path(), "2026-12-09T11-00-00Z.pcapng.gz", 3);
+    write_recording(directory.path(), "2026-12-09T12-00-00Z.pcapng.gz", 3);
+
+    remove_old_recordings(directory.path(), 0);
+
+    assert_eq!(
+        recording_names(directory.path()),
+        ["2026-12-09T10-00-00Z.pcapng.gz"]
+    );
+}
+
+#[test]
+fn retention_accepts_a_missing_directory() {
+    let parent = assert_ok!(tempfile::tempdir());
+
+    remove_old_recordings(&parent.path().join("missing"), 0);
+}
+
+#[tokio::test]
+async fn stop_before_exit_waits_until_the_file_is_closed() {
+    let directory = assert_ok!(tempfile::tempdir());
+    let recorder = recorder(directory.path());
+    recorder.start();
+
+    assert!(recorder.stop_within(Duration::from_secs(5)).await);
+    let names = recording_names(directory.path());
+    let mut pcapng = Vec::new();
+    let compressed = assert_ok!(std::fs::read(directory.path().join(&names[0])));
+    assert_ok!(GzDecoder::new(compressed.as_slice()).read_to_end(&mut pcapng));
+}
+
+#[tokio::test]
+#[traced_test]
+async fn stop_before_exit_gives_up_when_the_worker_does_not_respond() {
+    let (commands, _unread) = mpsc::channel();
+    let recorder = DebugRecorder {
+        commands,
+        active: Arc::default(),
+        next_source: Arc::default(),
+    };
+
+    assert!(!recorder.stop_within(Duration::from_millis(10)).await);
+    assert!(logs_contain(
+        "Debug recording did not close before the exit"
+    ));
+}

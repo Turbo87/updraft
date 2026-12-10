@@ -17,9 +17,13 @@ pub type StopFn = Box<dyn FnOnce() + Send>;
 
 /// Brings up the transport for a connection the core asked for.
 ///
+/// The `usize` is the index of the device in the device list when the
+/// transport opens, counted from 0.
+///
 /// Injected rather than called directly so the driver carries no
 /// dependency on the transport layer and can be tested with a stub.
-pub type OpenFn = Box<dyn Fn(ExternalDeviceId, ConnectionSpec, DriverHandle) -> StopFn + Send>;
+pub type OpenFn =
+    Box<dyn Fn(ExternalDeviceId, ConnectionSpec, usize, DriverHandle) -> StopFn + Send>;
 
 pub type PersistFn = Box<dyn Fn(SettingsSnapshot) + Send>;
 
@@ -35,12 +39,13 @@ impl ActiveTransports {
         &mut self,
         device_id: ExternalDeviceId,
         spec: ConnectionSpec,
+        position: usize,
         handle: DriverHandle,
         open: &OpenFn,
     ) {
         self.close(device_id);
         self.workers
-            .insert(device_id, open(device_id, spec, handle));
+            .insert(device_id, open(device_id, spec, position, handle));
     }
 
     fn close(&mut self, device_id: ExternalDeviceId) {
@@ -135,8 +140,13 @@ impl DriverState {
             Effect::Emit(topic) => self.sinks.retain(|sink| sink(&topic)),
             Effect::PersistSettings(snapshot) => (self.persist)(snapshot),
             Effect::OpenConnection { device_id, spec } => {
+                let position = self
+                    .core
+                    .external_device_position(device_id)
+                    .expect("the core opens only listed devices");
+                let handle = self.handle.clone();
                 self.transports
-                    .open(device_id, spec, self.handle.clone(), &self.open);
+                    .open(device_id, spec, position, handle, &self.open);
             }
             Effect::CloseConnection { device_id } => self.transports.close(device_id),
             Effect::StartRecording(sample) => (self.record)(RecordingWrite::StartRecording(sample)),

@@ -443,6 +443,7 @@ mod tests {
             "trailLength": 60,
             "trailDriftCompensation": false,
             "ownshipDeadReckoning": true,
+            "debugRecording": false,
             "locale": "de",
             "polar": "LS 8",
             "arrivalReserve": 200.0,

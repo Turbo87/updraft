@@ -11,6 +11,7 @@ export function settingsFixture(overrides: Partial<Settings> = {}): Settings {
     trailLength: 60,
     trailDriftCompensation: false,
     ownshipDeadReckoning: true,
+    debugRecording: false,
     energyCompensation: true,
     flarmPositionCorrection: true,
     ...overrides,

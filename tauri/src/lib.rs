@@ -10,6 +10,7 @@ mod airspace_resource;
 mod airspace_storage;
 mod basemap;
 mod data_import;
+mod debug_recording;
 mod driver;
 pub mod enroute;
 mod file_picker;
@@ -197,8 +198,18 @@ pub fn run() {
             // so `tokio::spawn` inside the driver would panic. Enter Tauri's
             // runtime for the call rather than making the driver depend on
             // Tauri to spawn itself.
+            let debug_recordings = data_directory.join("debug-recordings");
+            debug_recording::remove_old_recordings(
+                &debug_recordings,
+                debug_recording::RETENTION_LIMIT_BYTES,
+            );
+            let recorder = debug_recording::DebugRecorder::spawn(
+                debug_recordings,
+                format!("Updraft {}", app.package_info().version),
+            )?;
             let handle = {
                 let app_handle = app.handle().clone();
+                let transport_recorder = recorder.clone();
                 let runtime = tauri::async_runtime::handle();
                 let _guard = runtime.inner().enter();
                 let persist = Box::new(settings_file.writer());
@@ -212,14 +223,17 @@ pub fn run() {
                     snapshot,
                     airspace,
                     recording,
-                    Box::new(move |device_id, spec, handle| {
-                        transport::open(device_id, spec, handle, app_handle.clone())
+                    Box::new(move |device_id, spec, position, handle| {
+                        let app = app_handle.clone();
+                        transport::open(device_id, spec, position, handle, app, &transport_recorder)
                     }),
                     persist,
                     Box::new(record),
                     std::time::Duration::from_millis(100),
                 )
             };
+            recorder.follow_setting(&handle);
+            app.manage(recorder);
 
             let task_file = std::sync::Arc::new(task::TaskFile::new(app.path().app_config_dir()?));
             match task_file.load() {
@@ -340,6 +354,12 @@ pub fn run() {
                 // A deliberate quit ends the process through the platform
                 // instead, which this arm never sees. See `ipc::quit`.
                 api.prevent_exit();
+            }
+            tauri::RunEvent::Exit => {
+                if let Some(recorder) = _app.try_state::<debug_recording::DebugRecorder>() {
+                    let recorder = recorder.inner().clone();
+                    tauri::async_runtime::block_on(recorder.stop_before_exit());
+                }
             }
             _ => {}
         });

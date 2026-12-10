@@ -1,4 +1,5 @@
 use super::reconnect::ReconnectBackoff;
+use crate::debug_recording::RecordingSource;
 use crate::driver::{DriverHandle, StopFn};
 #[cfg(test)]
 use std::time::Duration;
@@ -13,8 +14,14 @@ const READ_BUFFER_BYTES: usize = 4_096;
 ///
 /// The core asked for this link to exist, so reconnection and backoff are
 /// this task's business, not the core's. The core only learns the current
-/// state through [`ConnectionChanged`].
-pub fn run(device_id: ExternalDeviceId, host: String, port: u16, handle: DriverHandle) -> StopFn {
+/// state through [`ConnectionChanged`]. Each read also goes to `recording`.
+pub fn run(
+    device_id: ExternalDeviceId,
+    host: String,
+    port: u16,
+    handle: DriverHandle,
+    recording: RecordingSource,
+) -> StopFn {
     let (stop_sender, mut stop_receiver) = oneshot::channel();
 
     tokio::spawn(async move {
@@ -43,7 +50,16 @@ pub fn run(device_id: ExternalDeviceId, host: String, port: u16, handle: DriverH
                     if handle.send(input).await.is_err() {
                         return;
                     }
-                    match pump(device_id, &host, port, stream, &handle, &mut stop_receiver).await {
+                    let pumped = pump(
+                        device_id,
+                        &host,
+                        port,
+                        stream,
+                        &handle,
+                        &recording,
+                        &mut stop_receiver,
+                    );
+                    match pumped.await {
                         PumpResult::Disconnected { delivered_bytes } => delivered_bytes,
                         PumpResult::Stopped => {
                             let input =
@@ -92,6 +108,7 @@ async fn pump(
     port: u16,
     mut stream: TcpStream,
     handle: &DriverHandle,
+    recording: &RecordingSource,
     stop_receiver: &mut oneshot::Receiver<()>,
 ) -> PumpResult {
     let mut buffer = vec![0_u8; READ_BUFFER_BYTES];
@@ -111,6 +128,7 @@ async fn pump(
             }
             Ok(read) => {
                 received = true;
+                recording.record(&buffer[..read]);
                 let input = Bytes::new(device_id, &buffer[..read]);
                 if handle.send(input).await.is_err() {
                     return PumpResult::DriverStopped;
@@ -129,8 +147,10 @@ async fn pump(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::debug_recording::DebugRecorder;
     use crate::test_support::spawn_driver;
     use claims::{assert_none, assert_some};
+    use std::io::Read as _;
     use tokio::io::AsyncWriteExt as _;
     use tokio::net::TcpListener;
     use tokio::sync::mpsc;
@@ -179,7 +199,13 @@ mod tests {
         drop(listener);
         let device_id = ExternalDeviceId(1);
 
-        let _stop = run(device_id, "127.0.0.1".to_owned(), port, driver());
+        let _stop = run(
+            device_id,
+            "127.0.0.1".to_owned(),
+            port,
+            driver(),
+            RecordingSource::detached(),
+        );
 
         timeout(PATIENCE, async {
             while !logs_contain("TCP connect failed") {
@@ -225,6 +251,7 @@ mod tests {
                 port,
                 client,
                 &handle,
+                &RecordingSource::detached(),
                 &mut stop_receiver,
             ),
         )
@@ -237,6 +264,53 @@ mod tests {
             };
             assert_warning_context(line, device_id, port)
         });
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn bytes_from_a_peer_reach_the_debug_recording() {
+        let directory = tempfile::tempdir().expect("creates a directory");
+        let recorder = DebugRecorder::spawn(directory.path().to_owned(), "Updraft".to_owned())
+            .expect("spawns the recorder");
+        let spec = ConnectionSpec::tcp("127.0.0.1", 4353);
+        let source = recorder.external_device(&spec, 0);
+        recorder.start();
+
+        let listener = TcpListener::bind("127.0.0.1:0").await.expect("binds");
+        let port = listener.local_addr().expect("has an address").port();
+        let (client, accepted) =
+            tokio::join!(TcpStream::connect(("127.0.0.1", port)), listener.accept());
+        let mut peer = accepted.expect("accepts").0;
+        peer.write_all(b"$PFLAU,0,1,1,1").await.expect("writes");
+        drop(peer);
+
+        let driver = driver();
+        let (_stop_sender, mut stop_receiver) = oneshot::channel();
+        let pumped = pump(
+            ExternalDeviceId(1),
+            "127.0.0.1",
+            port,
+            client.expect("connects"),
+            &driver,
+            &source,
+            &mut stop_receiver,
+        );
+        timeout(PATIENCE, pumped)
+            .await
+            .expect("a disconnect within the timeout");
+        recorder.stop().await.expect("the recorder closes the file");
+
+        let file = std::fs::read_dir(directory.path())
+            .expect("lists the directory")
+            .next()
+            .expect("a debug recording")
+            .expect("reads the entry");
+        let mut pcapng = Vec::new();
+        let compressed = std::fs::read(file.path()).expect("reads the file");
+        flate2::read::GzDecoder::new(compressed.as_slice())
+            .read_to_end(&mut pcapng)
+            .expect("decompresses the file");
+        let data: &[u8] = b"$PFLAU,0,1,1,1";
+        assert!(pcapng.windows(data.len()).any(|window| window == data));
     }
 
     #[tokio::test]
@@ -268,7 +342,13 @@ mod tests {
             };
             break devices[0].device_id;
         };
-        let _stop = run(device_id, "127.0.0.1".to_owned(), port, handle.clone());
+        let _stop = run(
+            device_id,
+            "127.0.0.1".to_owned(),
+            port,
+            handle.clone(),
+            RecordingSource::detached(),
+        );
 
         let (mut stream, _) = listener.accept().await.expect("accepts");
         stream
@@ -293,7 +373,13 @@ mod tests {
     async fn stopping_tcp_drops_the_active_socket_and_prevents_reconnect() {
         let listener = TcpListener::bind("127.0.0.1:0").await.expect("binds");
         let port = listener.local_addr().expect("has an address").port();
-        let stop = run(ExternalDeviceId(1), "127.0.0.1".to_owned(), port, driver());
+        let stop = run(
+            ExternalDeviceId(1),
+            "127.0.0.1".to_owned(),
+            port,
+            driver(),
+            RecordingSource::detached(),
+        );
         let (mut peer, _) = timeout(PATIENCE, listener.accept())
             .await
             .expect("a connection within the timeout")
@@ -331,12 +417,14 @@ mod tests {
             "127.0.0.1".to_owned(),
             first_port,
             handle.clone(),
+            RecordingSource::detached(),
         );
         let stop_second = run(
             ExternalDeviceId(2),
             "127.0.0.1".to_owned(),
             second_port,
             handle,
+            RecordingSource::detached(),
         );
 
         let (first_result, second_result) = timeout(PATIENCE, async {
@@ -355,7 +443,13 @@ mod tests {
     async fn stopping_at_the_reconnect_boundary_prevents_another_tcp_attempt() {
         let listener = TcpListener::bind("127.0.0.1:0").await.expect("binds");
         let port = listener.local_addr().expect("has an address").port();
-        let stop = run(ExternalDeviceId(1), "127.0.0.1".to_owned(), port, driver());
+        let stop = run(
+            ExternalDeviceId(1),
+            "127.0.0.1".to_owned(),
+            port,
+            driver(),
+            RecordingSource::detached(),
+        );
         let (peer, _) = listener.accept().await.expect("accepts");
         drop(peer);
         tokio::task::yield_now().await;
@@ -375,7 +469,13 @@ mod tests {
     async fn stopping_before_tcp_connect_prevents_an_attempt() {
         let listener = TcpListener::bind("127.0.0.1:0").await.expect("binds");
         let port = listener.local_addr().expect("has an address").port();
-        let stop = run(ExternalDeviceId(1), "127.0.0.1".to_owned(), port, driver());
+        let stop = run(
+            ExternalDeviceId(1),
+            "127.0.0.1".to_owned(),
+            port,
+            driver(),
+            RecordingSource::detached(),
+        );
 
         stop();
         tokio::task::yield_now().await;
@@ -416,7 +516,13 @@ mod tests {
             };
             break devices[0].device_id;
         };
-        let stop = run(device_id, "127.0.0.1".to_owned(), port, handle.clone());
+        let stop = run(
+            device_id,
+            "127.0.0.1".to_owned(),
+            port,
+            handle.clone(),
+            RecordingSource::detached(),
+        );
         let (peer, _) = listener.accept().await.expect("accepts");
 
         peer.writable().await.expect("peer becomes writable");

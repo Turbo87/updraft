@@ -112,7 +112,7 @@ async fn driver_termination_cancels_an_active_attempt_without_reconnecting() {
                     spec: ConnectionSpec::bluetooth_spp(ADDRESS),
                 }],
             },
-            Box::new(|_, _, _| Box::new(|| {})),
+            Box::new(|_, _, _, _| Box::new(|| {})),
             Box::new(|_| {}),
             Duration::from_secs(60),
         );

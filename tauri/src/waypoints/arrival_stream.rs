@@ -201,7 +201,7 @@ mod tests {
     async fn viewport_validation_uses_the_ipc_boundary() {
         let driver = spawn(
             SettingsSnapshot::default(),
-            Box::new(|_, _, _| unreachable!()),
+            Box::new(|_, _, _, _| unreachable!()),
             Box::new(|_| {}),
             Duration::from_secs(60),
         );
@@ -267,7 +267,7 @@ mod tests {
     async fn notification_resource_and_stop_share_one_subscription() {
         let driver = spawn(
             SettingsSnapshot::default(),
-            Box::new(|_, _, _| unreachable!()),
+            Box::new(|_, _, _, _| unreachable!()),
             Box::new(|_| {}),
             Duration::from_secs(60),
         );
@@ -300,7 +300,7 @@ mod tests {
     async fn new_page_stops_the_stream_of_the_previous_page() {
         let driver = spawn(
             SettingsSnapshot::default(),
-            Box::new(|_, _, _| unreachable!()),
+            Box::new(|_, _, _, _| unreachable!()),
             Box::new(|_| {}),
             Duration::from_secs(60),
         );

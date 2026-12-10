@@ -99,6 +99,7 @@ describe('TrafficStore', () => {
         trailLength: 60,
         trailDriftCompensation: false,
         ownshipDeadReckoning: true,
+        debugRecording: false,
         energyCompensation: true,
         flarmPositionCorrection: true,
         units: { altitude: 'm', distance: 'km', speed: 'km/h', verticalSpeed: 'm/s' },

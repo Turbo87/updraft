@@ -40,6 +40,7 @@ exports[`FakeClient > delivers onboarding topics when a subscriber connects 1`] 
     "value": {
       "arrivalReserve": 200,
       "climbAverageMethod": "smoothed20s",
+      "debugRecording": false,
       "energyCompensation": true,
       "flarmPositionCorrection": true,
       "hillshadeDirection": "fixed",

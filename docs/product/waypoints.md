@@ -66,7 +66,8 @@ A map tap opens the map inspection. Waypoint results include symbols within a
 after the waypoint data changes. A later pan or zoom keeps the results.
 Landable waypoints come first. Each group keeps the map hit order. Each row shows elevation, frequency, and notes, in that order, and links to details.
 The waypoint kind appears when notes are empty.
-The distance from the ownship is on the right side of the row.
+The distance from the ownship is on the right side of the row. A distance of 10
+or more in the selected unit has no decimal.
 A landable row shows the arrival height above the distance. The inspection
 has its own arrival subscription for the landables in the result, so the
 values stay current when the user pans the map. The value has the color of

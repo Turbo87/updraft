@@ -4,8 +4,8 @@
 
   import IconButton from '#lib/IconButton.svelte';
   import { m } from '#lib/paraglide/messages.js';
-  import { convertAltitude, convertDistance } from '#lib/units.js';
-  import { formatArrivalHeight } from './format';
+  import { convertAltitude } from '#lib/units.js';
+  import { formatArrivalHeight, formatInspectorDistance } from './format';
 
   type Props = {
     /** The distance in meters and the true bearing in degrees from the ownship, or `null` without a GPS position. */
@@ -59,7 +59,7 @@
       <p class="primary">
         <span class="label">{m.distance_label()}</span>
         <span class="value">
-          {convertDistance(ownship.distanceMeters, units.distance).toFixed(1)}<span class="unit">
+          {formatInspectorDistance(ownship.distanceMeters, units.distance)}<span class="unit">
             {units.distance}
           </span>
         </span>

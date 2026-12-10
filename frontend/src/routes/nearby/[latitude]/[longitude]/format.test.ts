@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { formatArrivalHeight } from './format';
+import { formatArrivalHeight, formatInspectorDistance } from './format';
 
 describe('formatArrivalHeight()', () => {
   it.each([
@@ -11,5 +11,19 @@ describe('formatArrivalHeight()', () => {
     [100, 'ft', '+328'],
   ] as const)('formats %d in %s as %s', (meters, unit, expected) => {
     expect(formatArrivalHeight(meters, unit)).toBe(expected);
+  });
+});
+
+describe('formatInspectorDistance()', () => {
+  it.each([
+    [0, 'km', '0.0'],
+    [9_940, 'km', '9.9'],
+    [9_960, 'km', '10'],
+    [12_400, 'km', '12'],
+    [152_600, 'km', '153'],
+    [18_520, 'nm', '10'],
+    [12_400, 'nm', '6.7'],
+  ] as const)('formats %d m in %s as %s', (meters, unit, expected) => {
+    expect(formatInspectorDistance(meters, unit)).toBe(expected);
   });
 });

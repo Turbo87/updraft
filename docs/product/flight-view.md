@@ -108,7 +108,8 @@ landscape, the sheet is a full-height panel on the left, and its list always
 scrolls.
 
 The header shows the distance from the displayed ownship position, the terrain
-elevation, and the arrival at the selected position. The true bearing and the
+elevation, and the arrival at the selected position. A distance of 10 or more in
+the selected unit has no decimal. The true bearing and the
 required L/D are smaller, on the right. The arrival and the required L/D use the
 same calculation as the arrival of a navigation target to a map position. The
 required L/D is the distance divided by the height above the terrain elevation

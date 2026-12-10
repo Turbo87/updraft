@@ -66,6 +66,12 @@ describe('WaypointRow.svelte', () => {
     await expect.element(page.getByText('6.0 nm')).toBeVisible();
   });
 
+  it('shows a distance of 10 or more without a decimal', async () => {
+    await renderRow();
+
+    await expect.element(page.getByText('11 km', { exact: true })).toBeVisible();
+  });
+
   it('shows the arrival height', async () => {
     await renderRow({
       arrival: { marginMeters: 250.4, status: 'reachable', stale: false },

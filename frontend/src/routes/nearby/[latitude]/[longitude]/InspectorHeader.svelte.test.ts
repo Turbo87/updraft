@@ -56,7 +56,7 @@ describe('InspectorHeader.svelte', () => {
     await renderHeader();
 
     await expect.element(page.getByText('Distance')).toBeVisible();
-    await expect.element(page.getByText(/^12\.4\s*km$/)).toBeVisible();
+    await expect.element(page.getByText(/^12\s*km$/)).toBeVisible();
     await expect.element(page.getByText('Elevation')).toBeVisible();
     await expect.element(page.getByText(/^642\s*m$/)).toBeVisible();
     await expect.element(page.getByText('Arrival')).toBeVisible();
@@ -79,7 +79,7 @@ describe('InspectorHeader.svelte', () => {
   it('shows the bearing and the L/D smaller than the distance, at the end of the row', async () => {
     await renderHeader();
 
-    let distance = page.getByText(/^12\.4\s*km$/).element();
+    let distance = page.getByText(/^12\s*km$/).element();
     let bearing = page.getByText('271°').element();
     let ratio = page.getByText('L/D').element().parentElement!;
     let close = page.getByRole('button', { name: 'Back to map' }).element();
@@ -101,7 +101,7 @@ describe('InspectorHeader.svelte', () => {
   ])('shows placeholders for the terrain values %s', async (_, inspection) => {
     await renderHeader({ inspection });
 
-    await expect.element(page.getByText(/^12\.4\s*km$/)).toBeVisible();
+    await expect.element(page.getByText(/^12\s*km$/)).toBeVisible();
     await expect.element(page.getByText('Elevation')).toBeVisible();
     await expect.element(page.getByText('Arrival')).toBeVisible();
     expect(page.getByText('—', { exact: true }).elements()).toHaveLength(3);
@@ -178,7 +178,7 @@ describe('InspectorHeader.svelte', () => {
   it('shrinks to one 48-pixel row without labels in compact mode', async () => {
     await renderHeader({ compact: true });
 
-    await expect.element(page.getByText(/^12\.4\s*km$/)).toBeVisible();
+    await expect.element(page.getByText(/^12\s*km$/)).toBeVisible();
     await expect.element(page.getByText('Distance')).not.toBeVisible();
     await expect.element(page.getByText('Elevation')).not.toBeVisible();
     expect(page.getByRole('banner').element().getBoundingClientRect().height).toBe(48);

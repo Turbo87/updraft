@@ -1,0 +1,170 @@
+<script lang="ts">
+  import type { Snippet } from 'svelte';
+
+  import { Dialog } from 'bits-ui';
+
+  import IconButton from './IconButton.svelte';
+  import { m } from './paraglide/messages.js';
+
+  type SheetDialogProps = {
+    /** Shows the dialog. The parent controls it, and `onClose` only requests a close. */
+    open: boolean;
+    /** The heading and the accessible name of the dialog. */
+    title: string;
+    /** A line below the title. It is also the accessible description of the dialog. */
+    description?: string;
+    /** An icon class, such as `i-mdi-file`, that shows before the title. */
+    icon?: string;
+    /**
+     * `dialog` always shows a centered dialog. `adaptive` shows a bottom sheet
+     * when the window is narrower than 48rem or lower than 36rem, and a
+     * centered dialog otherwise.
+     */
+    layout?: 'dialog' | 'adaptive';
+    children: Snippet;
+    /**
+     * Requests a close after the close button, Escape, or a tap on the scrim.
+     * The dialog stays open until the parent sets `open` to `false`.
+     */
+    onClose: () => void;
+    /**
+     * Runs when focus is about to move back after the dialog closes. Call
+     * `event.preventDefault()` to move the focus yourself.
+     */
+    onCloseAutoFocus?: (event: Event) => void;
+  };
+
+  let {
+    open,
+    title,
+    description,
+    icon,
+    layout = 'dialog',
+    children,
+    onClose,
+    onCloseAutoFocus,
+  }: SheetDialogProps = $props();
+</script>
+
+<Dialog.Root
+  bind:open={
+    () => open,
+    (next) => {
+      if (!next) onClose();
+    }
+  }
+>
+  <Dialog.Portal>
+    <Dialog.Overlay class="sheet-dialog-overlay" />
+    <Dialog.Content class={['sheet-dialog-content', layout]} {onCloseAutoFocus}>
+      <div class="header">
+        {#if icon}
+          <span aria-hidden="true" class={[icon, 'icon']}></span>
+        {/if}
+        <div class="heading">
+          <Dialog.Title class="sheet-dialog-title" level={2}>{title}</Dialog.Title>
+          {#if description}
+            <Dialog.Description class="sheet-dialog-description">
+              {description}
+            </Dialog.Description>
+          {/if}
+        </div>
+        <Dialog.Close>
+          {#snippet child({ props })}
+            <IconButton
+              {...props}
+              class="sheet-dialog-close"
+              icon="i-mdi-close"
+              label={m.close()}
+              variant="plain"
+            />
+          {/snippet}
+        </Dialog.Close>
+      </div>
+      {@render children()}
+    </Dialog.Content>
+  </Dialog.Portal>
+</Dialog.Root>
+
+<style>
+  /* `ConfirmDialog` uses 100 and 101, so that a confirmation shows above this dialog. */
+  :global(.sheet-dialog-overlay) {
+    position: fixed;
+    z-index: 90;
+    inset: 0;
+    background: var(--color-scrim);
+  }
+
+  :global(.sheet-dialog-content) {
+    position: fixed;
+    z-index: 91;
+    top: 50%;
+    left: 50%;
+    box-sizing: border-box;
+    width: min(calc(100% - 2 * var(--space-6)), 34rem);
+    max-height: calc(100dvh - 2 * var(--space-6));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: var(--space-6);
+    border-radius: var(--radius-dialog);
+    background: var(--color-card-surface);
+    box-shadow: var(--shadow-modal);
+    color: var(--color-text);
+    translate: -50% -50%;
+  }
+
+  @media not all and (min-width: 48rem) and (min-height: 36rem) {
+    :global(.sheet-dialog-content.adaptive) {
+      top: auto;
+      right: 0;
+      bottom: 0;
+      left: 0;
+      width: min(100%, 34rem);
+      max-height: calc(100dvh - var(--safe-area-top) - var(--space-4));
+      margin-inline: auto;
+      padding-block: var(--space-4) calc(var(--space-5) + var(--safe-area-bottom));
+      padding-inline: calc(var(--space-5) + var(--safe-area-left))
+        calc(var(--space-5) + var(--safe-area-right));
+      border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
+      translate: none;
+    }
+  }
+
+  .header {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-3);
+    margin-block-end: var(--space-4);
+  }
+
+  .icon {
+    flex: 0 0 auto;
+    /* Centers the icon on the first line of the title, which is 1.2 times the icon size. */
+    margin-block-start: calc(var(--space-1) + 0.15rem);
+    color: var(--color-text-muted);
+    font-size: 1.5rem;
+  }
+
+  .heading {
+    min-width: 0;
+    flex: 1 1 auto;
+    padding-block-start: var(--space-1);
+  }
+
+  :global(.sheet-dialog-title) {
+    margin: 0;
+    font: var(--text-screen-title);
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+  }
+
+  :global(.sheet-dialog-description) {
+    margin: 0;
+    color: var(--color-text-muted);
+  }
+
+  /* The button keeps its full touch target, but its icon aligns with the content edge. */
+  .header :global(.sheet-dialog-close) {
+    margin: calc(-1 * var(--space-2)) calc(-1 * var(--space-2)) 0 0;
+  }
+</style>

@@ -51,7 +51,8 @@ pub use external_device::{
 };
 pub use fix::{Fix, FixTime, UtcInstant, UtcTime};
 pub use glide::{
-    ArrivalStatus, GlideSnapshot, WaypointArrival, WaypointArrivalEntry, WaypointArrivals,
+    ArrivalStatus, GlideArrival, GlideSnapshot, PositionGlide, WaypointArrival,
+    WaypointArrivalEntry, WaypointArrivals,
 };
 pub use glide_performance::{
     Ballast, Bugs, GlidePerformance, InvalidBallast, InvalidBugs, InvalidMacCready, MacCready,

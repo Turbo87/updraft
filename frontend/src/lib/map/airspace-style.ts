@@ -170,9 +170,26 @@ export const bandOpacity = matchType(BAND_OPACITIES, DEFAULT_BAND_OPACITY);
 /** The line cap at the ends of the dashes of an outline. */
 type OutlineCap = 'butt' | 'round';
 
-/** Gives the outline color of an airspace type, as the map layer draws it. */
-export function airspaceOutlineColor(type: number): string {
-  return valueOfType(OUTLINE_COLORS, type) ?? DEFAULT_OUTLINE_COLOR;
+/** The outline of an airspace on the map. */
+export type AirspaceOutlineStyle = {
+  color: string;
+  /** The line width, in pixels. */
+  width: number;
+  opacity: number;
+  /** The dash pattern, in multiples of the line width. A solid outline has no pattern. */
+  dashes: number[] | undefined;
+  cap: OutlineCap;
+};
+
+/** Gives the outline of an airspace type, as the map layer draws it. */
+export function airspaceOutlineStyle(type: number): AirspaceOutlineStyle {
+  return {
+    color: valueOfType(OUTLINE_COLORS, type) ?? DEFAULT_OUTLINE_COLOR,
+    width: valueOfType(OUTLINE_WIDTHS, type) ?? DEFAULT_OUTLINE_WIDTH,
+    opacity: valueOfType(OUTLINE_OPACITIES, type) ?? 1,
+    dashes: valueOfType(OUTLINE_DASHES, type),
+    cap: valueOfType(OUTLINE_CAPS, type) ?? 'butt',
+  };
 }
 
 /** The band of an airspace on the map. */
@@ -189,7 +206,7 @@ export function airspaceBand(type: number, icaoClass: number): AirspaceBand | nu
   if (!bandTypes.includes(type) && !BAND_ICAO_CLASSES.includes(icaoClass)) return null;
 
   return {
-    color: valueOfType(BAND_COLORS, type) ?? airspaceOutlineColor(type),
+    color: valueOfType(BAND_COLORS, type) ?? airspaceOutlineStyle(type).color,
     opacity: valueOfType(BAND_OPACITIES, type) ?? DEFAULT_BAND_OPACITY,
   };
 }

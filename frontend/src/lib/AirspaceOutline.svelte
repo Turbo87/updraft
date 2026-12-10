@@ -3,7 +3,7 @@
   import type { LatLon } from '#lib/protocol/generated/LatLon.js';
 
   import { airspaceOutline } from '#lib/airspace-outline.js';
-  import { airspaceBand, airspaceOutlineColor } from '#lib/map/airspace-style.js';
+  import { airspaceBand, airspaceOutlineStyle } from '#lib/map/airspace-style.js';
 
   type Props = {
     /** The full airspace geometry. Only polygons and multipolygons have an outline. */
@@ -16,10 +16,23 @@
     position: LatLon;
   };
 
+  /** The view box stroke width for each pixel of map line width. */
+  const STROKE_WIDTH_PER_PIXEL = 3.5;
+  /**
+   * The dash length relative to the map. The icon is much smaller than the
+   * airspace on the map, and dashes as long as on the map hide the narrow parts
+   * of the shape.
+   */
+  const DASH_SCALE = 0.5;
+
   let { geometry, type, icaoClass, position }: Props = $props();
 
   const outline = $derived(airspaceOutline(geometry, position));
-  const color = $derived(airspaceOutlineColor(type));
+  const style = $derived(airspaceOutlineStyle(type));
+  const strokeWidth = $derived(style.width * STROKE_WIDTH_PER_PIXEL);
+  const dashArray = $derived(
+    style.dashes?.map((length) => length * strokeWidth * DASH_SCALE).join(' '),
+  );
   const band = $derived(airspaceBand(type, icaoClass));
 </script>
 
@@ -29,9 +42,12 @@
       d={outline.path}
       fill={band?.color ?? 'none'}
       fill-opacity={band?.opacity}
-      stroke={color}
+      stroke={style.color}
+      stroke-opacity={style.opacity}
+      stroke-dasharray={dashArray}
+      stroke-linecap={style.cap}
       stroke-linejoin="round"
-      stroke-width="7"
+      stroke-width={strokeWidth}
     />
     <circle class="point" cx={outline.point[0]} cy={outline.point[1]} r="9" />
   </svg>

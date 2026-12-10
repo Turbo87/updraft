@@ -29,12 +29,20 @@ pub fn open<R: Runtime>(
             tcp::run(device_id, host.clone(), port, handle, recording)
         }
         ConnectionSpec::BluetoothSpp {
-            address,
+            ref address,
             service_uuid,
         } => {
             #[cfg(target_os = "android")]
             {
-                spp::run(device_id, address, service_uuid, handle, app)
+                let recording = recorder.external_device(&spec, position);
+                spp::run(
+                    device_id,
+                    address.clone(),
+                    service_uuid,
+                    handle,
+                    recording,
+                    app,
+                )
             }
             #[cfg(not(target_os = "android"))]
             {

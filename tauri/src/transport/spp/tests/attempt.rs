@@ -1,14 +1,16 @@
 use super::super::attempt::{AttemptResult, run_attempt};
 use super::super::supervisor::{maintain, maintain_on_channel};
 use super::support::*;
-use claims::{assert_none, assert_some};
+use crate::debug_recording::tests::{recording_names, summarize};
+use crate::debug_recording::{DebugRecorder, RecordingSource, monotonic_now};
+use claims::{assert_none, assert_ok, assert_some};
 use std::sync::Arc;
 use std::time::Duration;
 use tauri::ipc::{Channel, InvokeResponseBody};
 use tokio::sync::{mpsc, oneshot};
 use tokio::time::timeout;
 use tracing_test::traced_test;
-use updraft_core::{STANDARD_SPP_SERVICE_UUID, Topic};
+use updraft_core::{ConnectionSpec, STANDARD_SPP_SERVICE_UUID, Topic};
 
 #[tokio::test]
 async fn connected_bytes_reach_the_existing_nmea_path() {
@@ -38,6 +40,7 @@ async fn connected_bytes_reach_the_existing_nmea_path() {
         ADDRESS,
         STANDARD_SPP_SERVICE_UUID,
         &handle,
+        &RecordingSource::detached(),
         &platform,
         &events,
         &mut receiver,
@@ -55,6 +58,54 @@ async fn connected_bytes_reach_the_existing_nmea_path() {
 }
 
 #[tokio::test]
+async fn bytes_reach_the_debug_recording_with_their_read_time() {
+    let directory = assert_ok!(tempfile::tempdir());
+    let recorder = assert_ok!(DebugRecorder::spawn(
+        directory.path().to_owned(),
+        "Updraft".to_owned()
+    ));
+    let spec = ConnectionSpec::BluetoothSpp {
+        address: ADDRESS.to_owned(),
+        service_uuid: STANDARD_SPP_SERVICE_UUID,
+    };
+    let recording = recorder.external_device(&spec, 0);
+    recorder.start();
+    let read_at = monotonic_now();
+    let platform = FakePlatform::with_events(vec![
+        r#"{"type":"connected"}"#,
+        bytes_event(b"$PFLAU,0", read_at),
+        bytes_event(b"$PFLAU,1", read_at + Duration::from_millis(1_500)),
+        r#"{"type":"disconnected"}"#,
+    ]);
+    let handle = driver();
+    let (events, mut receiver) = event_stream();
+    let (_stop_sender, stop_receiver) = oneshot::channel();
+    tokio::pin!(stop_receiver);
+
+    run_attempt(
+        DEVICE_ID,
+        ADDRESS,
+        STANDARD_SPP_SERVICE_UUID,
+        &handle,
+        &recording,
+        &platform,
+        &events,
+        &mut receiver,
+        stop_receiver.as_mut(),
+    )
+    .await;
+    assert_ok!(recorder.stop().await);
+
+    let names = recording_names(directory.path());
+    assert_eq!(names.len(), 1);
+    insta::assert_snapshot!(summarize(&directory.path().join(&names[0])), @r#"
+    interface {"position":0,"transport":"bluetooth"}
+    packet interface=0 after=0ns data="$PFLAU,0"
+    packet interface=0 after=1.5s data="$PFLAU,1"
+    "#);
+}
+
+#[tokio::test]
 async fn attempt_passes_the_service_uuid_to_the_platform() {
     let platform = FakePlatform::with_events(vec![r#"{"type":"disconnected"}"#]);
     let (events, mut receiver) = event_stream();
@@ -66,6 +117,7 @@ async fn attempt_passes_the_service_uuid_to_the_platform() {
         ADDRESS,
         CUSTOM_UUID,
         &driver(),
+        &RecordingSource::detached(),
         &platform,
         &events,
         &mut receiver,
@@ -123,7 +175,7 @@ async fn invalid_base64_cancels_and_waits_for_the_terminal_event() {
     let attempt = spawn_attempt(platform.clone(), handle.clone());
     tokio::task::yield_now().await;
 
-    platform.send(r#"{"type":"bytes","data":"do-not-log!"}"#);
+    platform.send(r#"{"type":"bytes","data":"do-not-log!","receivedAtNanos":0}"#);
     tokio::task::yield_now().await;
 
     assert_eq!(platform.cancellations(), 1);
@@ -165,6 +217,7 @@ async fn synchronous_start_failure_logs_connection_address_and_reason() {
         ADDRESS,
         STANDARD_SPP_SERVICE_UUID,
         &driver(),
+        &RecordingSource::detached(),
         &platform,
         &events,
         &mut receiver,
@@ -201,6 +254,7 @@ async fn disconnect_error_logs_connection_address_and_reason() {
         ADDRESS,
         STANDARD_SPP_SERVICE_UUID,
         &driver(),
+        &RecordingSource::detached(),
         &platform,
         &events,
         &mut receiver,
@@ -227,6 +281,7 @@ async fn failed_cancellation_does_not_start_another_attempt() {
         ADDRESS.to_owned(),
         STANDARD_SPP_SERVICE_UUID,
         driver(),
+        RecordingSource::detached(),
         platform.clone(),
         stop_receiver,
     ));
@@ -272,6 +327,7 @@ async fn receiver_closure_stops_the_supervisor() {
             ADDRESS.to_owned(),
             STANDARD_SPP_SERVICE_UUID,
             driver(),
+            RecordingSource::detached(),
             platform.clone(),
             events,
             receiver,

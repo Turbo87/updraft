@@ -20,7 +20,8 @@ class SppSourceTest {
             SppReader(
                 FakeSppSocket(ChunkedInputStream(byteArrayOf(1, 2), byteArrayOf(3))),
                 connected,
-                bytes
+                bytes,
+                clock = ArrayDeque(listOf(100L, 200L))::removeFirst
             )
         }
 
@@ -34,6 +35,7 @@ class SppSourceTest {
             ),
             events.values("data")
         )
+        assertEquals(listOf(100L, 200L), events.longs("receivedAtNanos"))
         assertTrue(events.last()["error"].isNull)
     }
 
@@ -93,7 +95,7 @@ class SppSourceTest {
         val events = EventCollector()
         lateinit var source: SppSource
         lateinit var connected: () -> Unit
-        lateinit var bytes: (ByteArray) -> Unit
+        lateinit var bytes: (ByteArray, Long) -> Unit
         source = source(events) { _, reportConnected, reportBytes ->
             connected = reportConnected
             bytes = reportBytes
@@ -114,7 +116,7 @@ class SppSourceTest {
         source.run()
         val terminalEvents = events.size
         connected()
-        bytes(byteArrayOf(9))
+        bytes(byteArrayOf(9), 0)
 
         assertEquals(listOf("connected", "disconnected"), events.types())
         assertEquals(terminalEvents, events.size)
@@ -159,7 +161,7 @@ class SppSourceTest {
         readerFactory: (
             serviceUuid: String,
             onConnected: () -> Unit,
-            onBytes: (ByteArray) -> Unit
+            onBytes: (ByteArray, Long) -> Unit
         ) -> SppReader
     ): SppSource = SppSource(
         serviceUuid,
@@ -179,6 +181,9 @@ class SppSourceTest {
 
         fun values(field: String): List<String> =
             events.mapNotNull { event -> event[field]?.takeUnless(JsonNode::isNull)?.asText() }
+
+        fun longs(field: String): List<Long> =
+            events.mapNotNull { event -> event[field]?.takeIf(JsonNode::isIntegralNumber)?.longValue() }
 
         fun last(): JsonNode = events.last()
     }

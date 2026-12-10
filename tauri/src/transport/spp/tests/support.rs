@@ -1,5 +1,7 @@
 use super::super::attempt::{AttemptResult, SppPlatform, run_attempt};
+use crate::debug_recording::RecordingSource;
 use crate::driver::{Driver, DriverHandle};
+use base64::Engine as _;
 use claims::assert_some;
 use std::assert_matches;
 use std::sync::{
@@ -22,8 +24,8 @@ pub const SECOND_ADDRESS: &str = "00:11:22:33:44:66";
 pub const CUSTOM_UUID: Uuid = uuid!("e56617bf-f548-4f7c-9cef-4a26eec19b04");
 pub const DEVICE_ID: ExternalDeviceId = ExternalDeviceId(1);
 pub const PATIENCE: Duration = Duration::from_secs(5);
-pub const RMC_EVENT: &str = r#"{"type":"bytes","data":"JEdQUk1DLDEyMDAwMC4wMCxBLDUwNDkuMzgsTiwwMDYxMS4xNixFLDQ1LjAsMjcwLjAsMDEwMTI2LCwsQQ0K"}"#;
-pub const SECOND_RMC_EVENT: &str = r#"{"type":"bytes","data":"JEdQUk1DLDEyMDAwMC4wMCxBLDUxNDkuMzgsTiwwMDYxMS4xNixFLDQ1LjAsMjcwLjAsMDEwMTI2LCwsQQ0K"}"#;
+pub const RMC_EVENT: &str = r#"{"type":"bytes","data":"JEdQUk1DLDEyMDAwMC4wMCxBLDUwNDkuMzgsTiwwMDYxMS4xNixFLDQ1LjAsMjcwLjAsMDEwMTI2LCwsQQ0K","receivedAtNanos":0}"#;
+pub const SECOND_RMC_EVENT: &str = r#"{"type":"bytes","data":"JEdQUk1DLDEyMDAwMC4wMCxBLDUxNDkuMzgsTiwwMDYxMS4xNixFLDQ1LjAsMjcwLjAsMDEwMTI2LCwsQQ0K","receivedAtNanos":0}"#;
 
 pub struct FakePlatform {
     events: Vec<&'static str>,
@@ -191,6 +193,7 @@ pub fn spawn_attempt(
             ADDRESS,
             STANDARD_SPP_SERVICE_UUID,
             &handle,
+            &RecordingSource::detached(),
             platform.as_ref(),
             &events,
             &mut receiver,
@@ -198,6 +201,13 @@ pub fn spawn_attempt(
         )
         .await
     })
+}
+
+/// Returns a `bytes` event for `data` that Kotlin read at `read_at`.
+pub fn bytes_event(data: &[u8], read_at: Duration) -> &'static str {
+    let data = base64::engine::general_purpose::STANDARD.encode(data);
+    let nanos = read_at.as_nanos();
+    format!(r#"{{"type":"bytes","data":"{data}","receivedAtNanos":{nanos}}}"#).leak()
 }
 
 pub fn driver() -> DriverHandle {

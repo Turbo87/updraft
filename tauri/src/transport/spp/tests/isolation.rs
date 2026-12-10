@@ -1,5 +1,6 @@
 use super::super::supervisor::spawn_maintained;
 use super::support::*;
+use crate::debug_recording::RecordingSource;
 use std::sync::Arc;
 use tokio::time::timeout;
 use tracing_test::traced_test;
@@ -15,6 +16,7 @@ async fn two_active_spp_connections_deliver_bytes_to_their_own_device_ids() {
         ADDRESS.to_owned(),
         STANDARD_SPP_SERVICE_UUID,
         handle.clone(),
+        RecordingSource::detached(),
         platform.clone(),
     );
     tokio::task::yield_now().await;
@@ -23,6 +25,7 @@ async fn two_active_spp_connections_deliver_bytes_to_their_own_device_ids() {
         SECOND_ADDRESS.to_owned(),
         STANDARD_SPP_SERVICE_UUID,
         handle.clone(),
+        RecordingSource::detached(),
         platform.clone(),
     );
     tokio::task::yield_now().await;
@@ -66,6 +69,7 @@ async fn stopping_one_of_two_active_spp_connections_cancels_only_its_channel() {
         ADDRESS.to_owned(),
         STANDARD_SPP_SERVICE_UUID,
         driver(),
+        RecordingSource::detached(),
         platform.clone(),
     );
     tokio::task::yield_now().await;
@@ -76,6 +80,7 @@ async fn stopping_one_of_two_active_spp_connections_cancels_only_its_channel() {
         SECOND_ADDRESS.to_owned(),
         STANDARD_SPP_SERVICE_UUID,
         driver(),
+        RecordingSource::detached(),
         platform.clone(),
     );
     tokio::task::yield_now().await;
@@ -117,6 +122,7 @@ async fn malformed_event_on_one_spp_connection_does_not_cancel_the_other() {
         ADDRESS.to_owned(),
         STANDARD_SPP_SERVICE_UUID,
         driver(),
+        RecordingSource::detached(),
         platform.clone(),
     );
     tokio::task::yield_now().await;
@@ -125,6 +131,7 @@ async fn malformed_event_on_one_spp_connection_does_not_cancel_the_other() {
         SECOND_ADDRESS.to_owned(),
         STANDARD_SPP_SERVICE_UUID,
         driver(),
+        RecordingSource::detached(),
         platform.clone(),
     );
     tokio::task::yield_now().await;

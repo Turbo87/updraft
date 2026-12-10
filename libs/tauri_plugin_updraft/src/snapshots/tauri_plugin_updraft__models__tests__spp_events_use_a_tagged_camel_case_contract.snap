@@ -8,7 +8,8 @@ expression: events
   },
   {
     "type": "bytes",
-    "data": "JEc="
+    "data": "JEc=",
+    "receivedAtNanos": 123456789
   },
   {
     "type": "disconnected",

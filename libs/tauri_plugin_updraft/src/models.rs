@@ -52,11 +52,23 @@ pub struct Fix {
 
 /// One event from an Android Bluetooth SPP connection attempt.
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
-#[serde(tag = "type", rename_all = "camelCase", deny_unknown_fields)]
+#[serde(
+    tag = "type",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase",
+    deny_unknown_fields
+)]
 pub enum SppEvent {
     Connected,
-    Bytes { data: String },
-    Disconnected { error: Option<String> },
+    Bytes {
+        data: String,
+        /// The time of the read, in nanoseconds of the Android
+        /// `CLOCK_MONOTONIC` clock.
+        received_at_nanos: u64,
+    },
+    Disconnected {
+        error: Option<String>,
+    },
 }
 
 /// Identifies one maintained Bluetooth SPP connection by its Tauri channel.
@@ -116,7 +128,7 @@ mod tests {
     fn spp_events_use_a_tagged_camel_case_contract() {
         let events = [
             event(r#"{"type":"connected"}"#),
-            event(r#"{"type":"bytes","data":"JEc="}"#),
+            event(r#"{"type":"bytes","data":"JEc=","receivedAtNanos":123456789}"#),
             event(r#"{"type":"disconnected","error":"socket closed"}"#),
             event(r#"{"type":"disconnected"}"#),
         ];
@@ -127,7 +139,8 @@ mod tests {
     #[test]
     fn spp_events_reject_unknown_fields() {
         let result = InvokeResponseBody::Json(
-            r#"{"type":"bytes","data":"JEc=","unexpected":true}"#.to_owned(),
+            r#"{"type":"bytes","data":"JEc=","receivedAtNanos":123456789,"unexpected":true}"#
+                .to_owned(),
         )
         .deserialize::<SppEvent>();
 

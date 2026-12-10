@@ -17,7 +17,7 @@ use updraft_core::{ConnectionSpec, Topic};
 use updraft_debug_recording::{Dissector, InterfaceId, PcapNgWriteError, Writer};
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
 
 /// The time between two flushes of the open file.
 ///

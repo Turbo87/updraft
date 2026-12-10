@@ -152,6 +152,8 @@ pub fn run() {
             ipc::reorder_external_devices,
             ipc::edit_external_device,
             ipc::set_external_device_enabled,
+            debug_recording::commands::list_debug_recordings,
+            debug_recording::commands::delete_debug_recording,
             debug_recording::commands::subscribe_debug_recording_status,
             debug_recording::commands::unsubscribe_debug_recording_status,
             ipc::subscribe,

@@ -1,4 +1,4 @@
-use super::DebugRecordingStatus;
+use super::{DebugRecorder, DebugRecordingStatus, RecordingFile};
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use tauri::ipc::Channel;
@@ -60,10 +60,39 @@ pub fn unsubscribe_debug_recording_status(
     state.subscribers.lock().unwrap().remove(&channel_id);
 }
 
+#[tauri::command]
+pub async fn list_debug_recordings(
+    recorder: tauri::State<'_, DebugRecorder>,
+) -> Result<Vec<RecordingFile>, &'static str> {
+    let directory = recorder.directory().to_owned();
+    tauri::async_runtime::spawn_blocking(move || super::list_recordings(&directory))
+        .await
+        .unwrap_or_else(|error| Err(std::io::Error::other(error)))
+        .map_err(|error| {
+            tracing::warn!(%error, "Could not list the debug recordings");
+            "Could not list the debug recordings"
+        })
+}
+
+#[tauri::command]
+pub async fn delete_debug_recording(
+    name: String,
+    recorder: tauri::State<'_, DebugRecorder>,
+) -> Result<(), &'static str> {
+    let directory = recorder.directory().to_owned();
+    let file = name.clone();
+    tauri::async_runtime::spawn_blocking(move || super::delete_recording(&directory, &file))
+        .await
+        .unwrap_or_else(|error| Err(std::io::Error::other(error).into()))
+        .map_err(|error| {
+            tracing::warn!(%error, name, "Could not delete the debug recording");
+            "Could not delete the debug recording"
+        })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::debug_recording::DebugRecorder;
     use crate::test_support::{capture_channels, invoke};
     use claims::assert_ok;
     use serde_json::{Value, json};
@@ -120,5 +149,48 @@ mod tests {
             ]
         );
         assert_eq!(messages.lock().unwrap().len(), 2);
+    }
+
+    #[test]
+    #[tracing_test::traced_test]
+    fn recordings_are_listed_and_deleted_through_ipc() {
+        let directory = assert_ok!(tempfile::tempdir());
+        for name in [
+            "2026-12-09T14-03-27Z.pcapng.gz",
+            "2026-12-10T08-00-00Z.pcapng.gz",
+        ] {
+            assert_ok!(std::fs::write(directory.path().join(name), b"pcapng"));
+        }
+        let recorder = assert_ok!(DebugRecorder::spawn(
+            directory.path().to_owned(),
+            "Updraft".to_owned()
+        ));
+        let app = tauri::test::mock_builder()
+            .manage(recorder)
+            .invoke_handler(tauri::generate_handler![
+                list_debug_recordings,
+                delete_debug_recording
+            ])
+            .build(tauri::test::mock_context(tauri::test::noop_assets()))
+            .unwrap();
+
+        let name = json!({ "name": "2026-12-09T14-03-27Z.pcapng.gz" });
+        assert_ok!(invoke(&app, "delete_debug_recording", name));
+        let unknown = json!({ "name": "../state.sqlite" });
+        let error = claims::assert_err!(invoke(&app, "delete_debug_recording", unknown));
+        let recordings = assert_ok!(invoke(&app, "list_debug_recordings", json!({})));
+
+        assert_eq!(error, "Could not delete the debug recording");
+        let logs = tracing_test::internal::global_buf().lock().unwrap().clone();
+        assert!(String::from_utf8_lossy(&logs).contains("Could not delete the debug recording"));
+        insta::assert_json_snapshot!(recordings, @r#"
+        [
+          {
+            "name": "2026-12-10T08-00-00Z.pcapng.gz",
+            "size": 6,
+            "startedAt": 1796889600000
+          }
+        ]
+        "#);
     }
 }

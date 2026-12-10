@@ -93,6 +93,7 @@ pub struct DebugRecorder {
     active: Arc<AtomicBool>,
     next_source: Arc<AtomicU64>,
     status: watch::Receiver<DebugRecordingStatus>,
+    directory: Arc<Path>,
 }
 
 impl DebugRecorder {
@@ -114,7 +115,7 @@ impl DebugRecorder {
         let active = Arc::new(AtomicBool::new(false));
         let (status_sender, status) = watch::channel(DebugRecordingStatus::default());
         let worker = Worker {
-            directory,
+            directory: directory.clone(),
             user_application,
             flush_interval,
             active: active.clone(),
@@ -131,6 +132,7 @@ impl DebugRecorder {
             active,
             next_source: Arc::default(),
             status,
+            directory: directory.into(),
         })
     }
 
@@ -196,6 +198,11 @@ impl DebugRecorder {
             }
             true
         }));
+    }
+
+    /// Returns the directory that contains the debug recordings.
+    pub fn directory(&self) -> &Path {
+        &self.directory
     }
 
     /// Returns a receiver for the status of the recording.
@@ -573,6 +580,90 @@ pub fn remove_old_recordings(directory: &Path, max_bytes: u64) {
             }
         }
     }
+}
+
+/// A debug recording file.
+#[derive(Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RecordingFile {
+    pub name: String,
+    /// The UTC start time from the file name, in milliseconds since the Unix
+    /// epoch.
+    pub started_at: i64,
+    /// The size of the file, in bytes.
+    pub size: u64,
+}
+
+/// Lists the debug recordings in `directory`, newest first.
+///
+/// Other files are ignored. A missing directory has no recordings.
+///
+/// # Errors
+///
+/// Returns the I/O error if `directory` or the metadata of a recording can't
+/// be read.
+pub fn list_recordings(directory: &Path) -> io::Result<Vec<RecordingFile>> {
+    let entries = match std::fs::read_dir(directory) {
+        Ok(entries) => entries,
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(Vec::new()),
+        Err(error) => return Err(error),
+    };
+    let mut recordings = Vec::new();
+    for entry in entries {
+        let entry = entry?;
+        let Some(name) = entry.file_name().to_str().map(str::to_owned) else {
+            continue;
+        };
+        let (Some(order), Some(start)) = (recording_order(&name), recording_start(&name)) else {
+            continue;
+        };
+        let file = RecordingFile {
+            name,
+            started_at: start.unix_timestamp() * 1000,
+            size: entry.metadata()?.len(),
+        };
+        recordings.push((order, file));
+    }
+    recordings.sort_by(|(a, _), (b, _)| b.cmp(a));
+    Ok(recordings.into_iter().map(|(_, file)| file).collect())
+}
+
+/// The reasons why a debug recording file is not available.
+#[derive(Debug, thiserror::Error)]
+pub enum RecordingFileError {
+    #[error("the name is not the name of a debug recording")]
+    UnknownFile,
+    #[error("the debug recording is being written")]
+    BeingWritten,
+    #[error(transparent)]
+    Io(#[from] io::Error),
+}
+
+/// Removes the debug recording `name` from `directory`.
+///
+/// # Errors
+///
+/// Fails with [`RecordingFileError::UnknownFile`] if `name` is not the name
+/// of a debug recording, so a name can't reach another file. Fails with
+/// [`RecordingFileError::BeingWritten`] if this or a second app instance
+/// writes the file, and with the I/O error if the file can't be removed.
+pub fn delete_recording(directory: &Path, name: &str) -> Result<(), RecordingFileError> {
+    if recording_start(name).is_none() {
+        return Err(RecordingFileError::UnknownFile);
+    }
+    match remove_unless_locked(&directory.join(name))? {
+        true => Ok(()),
+        false => Err(RecordingFileError::BeingWritten),
+    }
+}
+
+/// Returns the UTC start time in a debug recording file name, or `None` for
+/// another file name.
+fn recording_start(name: &str) -> Option<OffsetDateTime> {
+    let format = time::macros::format_description!("[year]-[month]-[day]T[hour]-[minute]-[second]");
+    let (start, _) = recording_order(name)?;
+    let start = time::PrimitiveDateTime::parse(&start, format).ok()?;
+    Some(start.assume_utc())
 }
 
 /// Removes the file at `path` and returns `true`, or returns `false` if

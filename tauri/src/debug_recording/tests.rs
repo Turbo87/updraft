@@ -378,6 +378,7 @@ async fn stop_before_exit_gives_up_when_the_worker_does_not_respond() {
         active: Arc::default(),
         next_source: Arc::default(),
         status: watch::channel(DebugRecordingStatus::default()).1,
+        directory: Path::new("debug-recordings").into(),
     };
 
     assert!(!recorder.stop_within(Duration::from_millis(10)).await);
@@ -439,4 +440,93 @@ async fn status_keeps_a_start_error_until_the_next_start() {
     assert_eq!(stopped, failed);
     assert_some!(started.active_file);
     assert_eq!(started.last_error, None);
+}
+
+#[test]
+fn list_contains_the_recordings_newest_first() {
+    let directory = assert_ok!(tempfile::tempdir());
+    write_recording(directory.path(), "2026-12-09T14-03-27Z.pcapng.gz", 3);
+    write_recording(directory.path(), "2026-12-10T08-00-00Z.pcapng.gz", 5);
+    write_recording(directory.path(), "2026-12-10T08-00-00Z-1.pcapng.gz", 7);
+    write_recording(directory.path(), "notes.txt", 11);
+
+    insta::assert_json_snapshot!(assert_ok!(list_recordings(directory.path())), @r#"
+    [
+      {
+        "name": "2026-12-10T08-00-00Z-1.pcapng.gz",
+        "startedAt": 1796889600000,
+        "size": 7
+      },
+      {
+        "name": "2026-12-10T08-00-00Z.pcapng.gz",
+        "startedAt": 1796889600000,
+        "size": 5
+      },
+      {
+        "name": "2026-12-09T14-03-27Z.pcapng.gz",
+        "startedAt": 1796825007000,
+        "size": 3
+      }
+    ]
+    "#);
+}
+
+#[test]
+fn list_of_a_missing_directory_is_empty() {
+    let directory = assert_ok!(tempfile::tempdir());
+
+    let recordings = assert_ok!(list_recordings(&directory.path().join("missing")));
+
+    assert_eq!(recordings, []);
+}
+
+#[test]
+fn delete_removes_a_recording() {
+    let directory = assert_ok!(tempfile::tempdir());
+    write_recording(directory.path(), "2026-12-09T14-03-27Z.pcapng.gz", 3);
+    write_recording(directory.path(), "2026-12-10T08-00-00Z.pcapng.gz", 5);
+
+    assert_ok!(delete_recording(
+        directory.path(),
+        "2026-12-09T14-03-27Z.pcapng.gz"
+    ));
+
+    let names = recording_names(directory.path());
+    assert_eq!(names, ["2026-12-10T08-00-00Z.pcapng.gz"]);
+}
+
+#[test]
+fn delete_keeps_a_recording_that_is_being_written() {
+    let directory = assert_ok!(tempfile::tempdir());
+    let start = OffsetDateTime::new_utc(
+        time::macros::date!(2026 - 12 - 09),
+        time::macros::time!(14:03:27),
+    );
+    let (_file, path) = assert_ok!(create_recording_file(directory.path(), start));
+    let name = path.file_name().unwrap().to_str().unwrap();
+
+    std::assert_matches!(
+        delete_recording(directory.path(), name),
+        Err(RecordingFileError::BeingWritten)
+    );
+    assert_eq!(recording_names(directory.path()), [name]);
+}
+
+#[test]
+fn delete_rejects_other_files() {
+    let parent = assert_ok!(tempfile::tempdir());
+    let directory = parent.path().join("debug-recordings");
+    assert_ok!(std::fs::create_dir(&directory));
+    write_recording(parent.path(), "2026-12-09T14-03-27Z.pcapng.gz", 3);
+
+    for name in ["../2026-12-09T14-03-27Z.pcapng.gz", "notes.txt"] {
+        std::assert_matches!(
+            delete_recording(&directory, name),
+            Err(RecordingFileError::UnknownFile)
+        );
+    }
+    assert_eq!(
+        recording_names(parent.path()),
+        ["2026-12-09T14-03-27Z.pcapng.gz", "debug-recordings"]
+    );
 }

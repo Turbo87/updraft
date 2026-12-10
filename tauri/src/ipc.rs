@@ -234,10 +234,12 @@ pub fn bonded_bluetooth_devices<R: tauri::Runtime>(
 #[tauri::command]
 pub async fn quit<R: tauri::Runtime>(app: tauri::AppHandle<R>) {
     tracing::info!("Quitting at the pilot's request");
-    crate::quit::shut_down(&app).await;
-    if let Err(error) = app.updraft_mobile().quit() {
-        tracing::error!(%error, "Could not quit");
-    }
+    crate::quit::run(crate::quit::shut_down(&app), || {
+        if let Err(error) = app.updraft_mobile().quit() {
+            tracing::error!(%error, "Could not quit");
+        }
+    })
+    .await;
 }
 
 #[tauri::command]

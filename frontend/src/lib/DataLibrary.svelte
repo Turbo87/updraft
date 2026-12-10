@@ -694,7 +694,7 @@
               {selectedGroup.label}
             </Dialog.Description>
           </div>
-          <Dialog.Close class="data-dialog-close" aria-label={m.data_close()}>×</Dialog.Close>
+          <Dialog.Close class="data-dialog-close" aria-label={m.close()}>×</Dialog.Close>
         </header>
         <label class="activation">
           <span class="activation-control">

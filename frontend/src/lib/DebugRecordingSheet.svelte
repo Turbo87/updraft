@@ -115,7 +115,7 @@
           <div class="heading">
             <Dialog.Title class="debug-recording-sheet-title" level={2}>{title}</Dialog.Title>
           </div>
-          <Dialog.Close class="debug-recording-sheet-close" aria-label={m.data_close()}>
+          <Dialog.Close class="debug-recording-sheet-close" aria-label={m.close()}>
             <span aria-hidden="true" class="i-mdi-close"></span>
           </Dialog.Close>
         </div>

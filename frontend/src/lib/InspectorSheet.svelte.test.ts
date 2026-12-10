@@ -18,7 +18,13 @@ const props = {
   actions: createRawSnippet(() => ({ render: () => '<button type="button">Act</button>' })),
 };
 
-/** Renders the sheet on a 400×800 screen with a 20-pixel top safe area. */
+/**
+ * Renders the sheet on a 400×800 screen with a 20-pixel top safe area.
+ *
+ * The sheet has no height transition, so each size change shows in the next
+ * layout. A transition needs animation frames, and the browser can skip them
+ * for a second or more when the CPU is busy.
+ */
 async function renderSheet(
   run: (
     onCameraInset: ReturnType<typeof vi.fn>,
@@ -28,6 +34,7 @@ async function renderSheet(
   await withViewport(async (root) => {
     await page.viewport(400, 800);
     root.style.setProperty('--safe-area-top', '20px');
+    root.style.setProperty('--duration-base', '0s');
     let onCameraInset = vi.fn();
     let rendered = await render(InspectorSheet, { ...props, size: 'half', onCameraInset });
     await run(onCameraInset, rendered);

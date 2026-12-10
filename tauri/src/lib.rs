@@ -212,7 +212,7 @@ pub fn run() {
                     snapshot,
                     airspace,
                     recording,
-                    Box::new(move |device_id, spec, handle| {
+                    Box::new(move |device_id, spec, _position, handle| {
                         transport::open(device_id, spec, handle, app_handle.clone())
                     }),
                     persist,

@@ -61,7 +61,7 @@ pub fn stop_after_next_input(core: Core) -> DriverHandle {
         core,
         sinks: Vec::new(),
         transports: ActiveTransports::default(),
-        open: Box::new(|_, _, _| Box::new(|| {})),
+        open: Box::new(|_, _, _, _| Box::new(|| {})),
         persist: Box::new(|_| {}),
         record: Box::new(|_| {}),
         handle: handle.clone(),
@@ -286,7 +286,7 @@ async fn locale_changes_reach_subscribers_and_persistence() {
         snapshot(),
         no_airspace(),
         Default::default(),
-        Box::new(|_, _, _| Box::new(|| {})),
+        Box::new(|_, _, _, _| Box::new(|| {})),
         Box::new(move |snapshot| {
             let _ = persisted_tx.send(snapshot);
         }),
@@ -342,7 +342,7 @@ async fn replay_writes_one_flight_recording_row_for_each_fix() {
         snapshot(),
         no_airspace(),
         Default::default(),
-        Box::new(|_, _, _| Box::new(|| {})),
+        Box::new(|_, _, _, _| Box::new(|| {})),
         Box::new(|_| {}),
         Box::new(record),
         Duration::from_secs(60),
@@ -405,7 +405,7 @@ async fn driver_restores_the_recording_before_it_starts_transports() {
             }],
             stored_utc: Some(UtcInstant::from_unix_milliseconds(0)),
         },
-        Box::new(move |_, _, _| {
+        Box::new(move |_, _, _, _| {
             let _ = opened.send("open transport".to_owned());
             Box::new(|| {})
         }),
@@ -437,7 +437,7 @@ async fn relaunch_empties_a_recording_that_the_shell_stored_more_than_3_hours_ag
         snapshot(),
         no_airspace(),
         stored,
-        Box::new(|_, _, _| Box::new(|| {})),
+        Box::new(|_, _, _, _| Box::new(|| {})),
         Box::new(|_| {}),
         Box::new(record),
         Duration::from_secs(60),
@@ -465,7 +465,7 @@ async fn start_asks_for_a_transport_per_configured_connection() {
         snapshot(),
         no_airspace(),
         Default::default(),
-        Box::new(move |device_id, spec, _handle| {
+        Box::new(move |device_id, spec, _position, _handle| {
             let _ = sender.send((device_id, spec));
             Box::new(|| {})
         }),
@@ -486,13 +486,60 @@ async fn start_asks_for_a_transport_per_configured_connection() {
 }
 
 #[tokio::test]
+async fn transports_receive_the_position_of_their_device() {
+    let snapshot = SettingsSnapshot {
+        settings: Default::default(),
+        external_devices: vec![
+            ExternalDeviceConfig {
+                enabled: true,
+                spec: ConnectionSpec::tcp("127.0.0.1", 4353),
+            },
+            ExternalDeviceConfig {
+                enabled: true,
+                spec: ConnectionSpec::tcp("127.0.0.1", 2000),
+            },
+        ],
+    };
+    let (sender, mut receiver) = mpsc::unbounded_channel();
+    let handle = Driver::spawn(
+        snapshot,
+        no_airspace(),
+        Default::default(),
+        Box::new(move |_device_id, spec, position, _handle| {
+            let _ = sender.send((spec, position));
+            Box::new(|| {})
+        }),
+        Box::new(|_| {}),
+        Box::new(|_| {}),
+        Duration::from_millis(100),
+    );
+
+    let input = AddExternalDevice::new(ConnectionSpec::tcp("127.0.0.1", 4000));
+    assert_ok!(handle.send(input).await);
+
+    let mut opened = Vec::new();
+    for _ in 0..3 {
+        let request = timeout(PATIENCE, receiver.recv()).await;
+        opened.push(assert_some!(assert_ok!(request)));
+    }
+    assert_eq!(
+        opened,
+        [
+            (ConnectionSpec::tcp("127.0.0.1", 4353), 0),
+            (ConnectionSpec::tcp("127.0.0.1", 2000), 1),
+            (ConnectionSpec::tcp("127.0.0.1", 4000), 2),
+        ]
+    );
+}
+
+#[tokio::test]
 async fn admitted_input_survives_a_dropped_response_receiver() {
     let (persisted_tx, mut persisted_rx) = mpsc::unbounded_channel();
     let handle = Driver::spawn(
         snapshot(),
         no_airspace(),
         Default::default(),
-        Box::new(|_, _, _| Box::new(|| {})),
+        Box::new(|_, _, _, _| Box::new(|| {})),
         Box::new(move |snapshot| {
             let _ = persisted_tx.send(snapshot);
         }),
@@ -545,7 +592,7 @@ async fn external_device_mutations_drive_one_worker_and_complete_snapshots() {
         SettingsSnapshot::default(),
         no_airspace(),
         Default::default(),
-        Box::new(move |device_id, spec, _handle| {
+        Box::new(move |device_id, spec, _position, _handle| {
             open_count.fetch_add(1, Ordering::SeqCst);
             let _ = opened_tx.send((device_id, spec));
             let stops = stop_count.clone();
@@ -685,7 +732,7 @@ fn active_transports_opening_the_same_id_stops_and_replaces_its_worker() {
         first_stops.clone(),
         second_stops.clone(),
     ]));
-    let open: OpenFn = Box::new(move |_, _, _| {
+    let open: OpenFn = Box::new(move |_, _, _, _| {
         let stops = next_stops.lock().expect("stop counters lock").remove(0);
         Box::new(move || {
             stops.fetch_add(1, Ordering::SeqCst);
@@ -696,8 +743,8 @@ fn active_transports_opening_the_same_id_stops_and_replaces_its_worker() {
     let spec = ConnectionSpec::tcp("127.0.0.1", 4353);
     let handle = inactive_driver_handle();
 
-    transports.open(device_id, spec.clone(), handle.clone(), &open);
-    transports.open(device_id, spec, handle, &open);
+    transports.open(device_id, spec.clone(), 0, handle.clone(), &open);
+    transports.open(device_id, spec, 0, handle, &open);
 
     assert_eq!(first_stops.load(Ordering::SeqCst), 1);
     assert_eq!(second_stops.load(Ordering::SeqCst), 0);
@@ -712,7 +759,7 @@ fn active_transports_opening_the_same_id_stops_and_replaces_its_worker() {
 fn active_transports_closing_an_active_id_stops_and_removes_its_worker() {
     let stops = Arc::new(AtomicUsize::new(0));
     let open_stops = stops.clone();
-    let open: OpenFn = Box::new(move |_, _, _| {
+    let open: OpenFn = Box::new(move |_, _, _, _| {
         let stops = open_stops.clone();
         Box::new(move || {
             stops.fetch_add(1, Ordering::SeqCst);
@@ -725,6 +772,7 @@ fn active_transports_closing_an_active_id_stops_and_removes_its_worker() {
     transports.open(
         device_id,
         ConnectionSpec::tcp("127.0.0.1", 4353),
+        0,
         handle,
         &open,
     );
@@ -738,7 +786,7 @@ fn active_transports_closing_an_active_id_stops_and_removes_its_worker() {
 fn active_transports_closing_an_unknown_id_is_a_no_op() {
     let stops = Arc::new(AtomicUsize::new(0));
     let open_stops = stops.clone();
-    let open: OpenFn = Box::new(move |_, _, _| {
+    let open: OpenFn = Box::new(move |_, _, _, _| {
         let stops = open_stops.clone();
         Box::new(move || {
             stops.fetch_add(1, Ordering::SeqCst);
@@ -750,6 +798,7 @@ fn active_transports_closing_an_unknown_id_is_a_no_op() {
     transports.open(
         device_id,
         ConnectionSpec::tcp("127.0.0.1", 4353),
+        0,
         inactive_driver_handle(),
         &open,
     );

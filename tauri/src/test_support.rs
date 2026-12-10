@@ -51,7 +51,7 @@ pub fn spawn_driver(snapshot: SettingsSnapshot, airspace: AirspaceState) -> Driv
         snapshot,
         airspace,
         Default::default(),
-        Box::new(|_, _, _| Box::new(|| {})),
+        Box::new(|_, _, _, _| Box::new(|| {})),
         Box::new(|_| {}),
         Box::new(|_| {}),
         Duration::from_millis(100),

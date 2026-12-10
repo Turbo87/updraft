@@ -980,7 +980,7 @@ async fn worker_publishes_elevation_without_a_map() {
     let terrain = Arc::new(Mutex::new(assert_ok!(Terrain::load(directory.path()))));
     let driver = crate::driver::tests::spawn(
         Default::default(),
-        Box::new(|_, _, _| Box::new(|| {})),
+        Box::new(|_, _, _, _| Box::new(|| {})),
         Box::new(|_| {}),
         Duration::from_millis(100),
     );
@@ -1048,7 +1048,7 @@ async fn worker_retries_failed_reads_without_a_position_change() {
         .unwrap();
     let driver = crate::driver::tests::spawn(
         Default::default(),
-        Box::new(|_, _, _| Box::new(|| {})),
+        Box::new(|_, _, _, _| Box::new(|| {})),
         Box::new(|_| {}),
         Duration::from_millis(100),
     );
@@ -1132,7 +1132,7 @@ async fn target_elevation_follows_terrain_activation(pinned: bool) {
     let terrain = Arc::new(Mutex::new(assert_ok!(Terrain::load(directory.path()))));
     let driver = crate::driver::tests::spawn(
         Default::default(),
-        Box::new(|_, _, _| Box::new(|| {})),
+        Box::new(|_, _, _, _| Box::new(|| {})),
         Box::new(|_| {}),
         Duration::from_millis(100),
     );

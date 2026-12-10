@@ -241,6 +241,16 @@ impl Core {
         pins
     }
 
+    /// Returns the index of a device in the device list, counted from 0.
+    ///
+    /// The order sets the source priority. Returns `None` for an unknown
+    /// device.
+    pub fn external_device_position(&self, device_id: ExternalDeviceId) -> Option<usize> {
+        self.external_devices
+            .iter()
+            .position(|device| device.device_id == device_id)
+    }
+
     /// The current value of every topic, for a client that has just
     /// subscribed and holds no state yet.
     pub fn topics(&self) -> Vec<Topic> {

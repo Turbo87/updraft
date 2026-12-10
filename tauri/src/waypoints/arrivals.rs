@@ -117,7 +117,7 @@ mod tests {
     async fn worker_throttles_updates_and_retains_the_last_result() {
         let driver = spawn(
             SettingsSnapshot::default(),
-            Box::new(|_, _, _| unreachable!()),
+            Box::new(|_, _, _, _| unreachable!()),
             Box::new(|_| {}),
             Duration::from_secs(60),
         );

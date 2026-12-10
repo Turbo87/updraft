@@ -6,7 +6,7 @@ import { page } from 'vitest/browser';
 import '../app.css';
 
 import { withViewport } from '#lib/viewport.fixture.js';
-import InspectorSheet from './InspectorSheet.svelte';
+import ResizableSheet from './ResizableSheet.svelte';
 
 const props = {
   label: 'Nearby',
@@ -28,7 +28,7 @@ const props = {
 async function renderSheet(
   run: (
     onCameraInset: ReturnType<typeof vi.fn>,
-    rendered: Awaited<ReturnType<typeof render<typeof InspectorSheet>>>,
+    rendered: Awaited<ReturnType<typeof render<typeof ResizableSheet>>>,
   ) => Promise<void>,
 ) {
   await withViewport(async (root) => {
@@ -36,7 +36,7 @@ async function renderSheet(
     root.style.setProperty('--safe-area-top', '20px');
     root.style.setProperty('--duration-base', '0s');
     let onCameraInset = vi.fn();
-    let rendered = await render(InspectorSheet, { ...props, size: 'half', onCameraInset });
+    let rendered = await render(ResizableSheet, { ...props, size: 'half', onCameraInset });
     await run(onCameraInset, rendered);
   });
 }
@@ -87,7 +87,7 @@ function wheel(target: Element, deltaY: number): WheelEvent {
   return event;
 }
 
-describe('InspectorSheet.svelte', () => {
+describe('ResizableSheet.svelte', () => {
   it('opens at half of the screen and reports the covered map height', async () => {
     await renderSheet(async (onCameraInset) => {
       await expect.poll(() => onCameraInset.mock.lastCall).toEqual([{ bottom: 440, left: 0 }]);
@@ -190,7 +190,7 @@ describe('InspectorSheet.svelte', () => {
       await page.viewport(800, 400);
       root.style.setProperty('--safe-area-left', '30px');
       let onCameraInset = vi.fn();
-      await render(InspectorSheet, { ...props, size: 'peek', onCameraInset });
+      await render(ResizableSheet, { ...props, size: 'peek', onCameraInset });
       let sheet = page.getByRole('region', { name: 'Nearby' });
 
       // The panel is 46 % of the screen wide and 8 pixels from the screen edges.

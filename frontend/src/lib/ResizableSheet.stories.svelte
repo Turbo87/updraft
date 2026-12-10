@@ -3,11 +3,11 @@
 
   import { defineMeta } from '@storybook/sveltekit';
 
-  import InspectorSheet from './InspectorSheet.svelte';
+  import ResizableSheet from './ResizableSheet.svelte';
 
   const { Story } = defineMeta({
-    title: 'Map inspector/InspectorSheet',
-    component: InspectorSheet,
+    title: 'Components/ResizableSheet',
+    component: ResizableSheet,
     parameters: {
       docs: {
         description: {
@@ -21,11 +21,11 @@
 
 {#snippet sheet(size: SheetSize, landscape = false)}
   <div class="map-placeholder" class:landscape>
-    <InspectorSheet label="Nearby" {size} onCameraInset={() => {}}>
+    <ResizableSheet label="Nearby" {size} onCameraInset={() => {}}>
       {#snippet header()}<p class="placeholder header">Header</p>{/snippet}
       {#each { length: 20 }, row (row)}<p class="placeholder">Row {row + 1}</p>{/each}
       {#snippet actions()}<p class="placeholder">Actions</p>{/snippet}
-    </InspectorSheet>
+    </ResizableSheet>
   </div>
 {/snippet}
 

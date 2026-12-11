@@ -1,6 +1,7 @@
 use claims::assert_ok;
 use updraft_airspace::{Airspace, AirspaceClass, AirspaceDataset};
 use updraft_geo::LatLon;
+use updraft_units::Length;
 
 const AIRSPACES: &str = "\
 AC D
@@ -88,4 +89,43 @@ fn containing_skips_the_airspaces_that_the_filter_rejects() {
     let position = LatLon::from_degrees(50.05, 10.05);
     let not_class_c = |airspace: &Airspace| airspace.class != AirspaceClass::C;
     assert_eq!(names(dataset.containing(position, not_class_c)), ["Outer"]);
+}
+
+#[test]
+fn within_lists_the_airspaces_whose_boundary_is_within_the_radius() {
+    let dataset = dataset();
+    // The position is about 950 m east of the boundary of "Outer".
+    let position = LatLon::from_degrees(50.05, 10.18);
+    let within = |meters| names(dataset.within(position, Length::from_meters(meters), any));
+    assert_eq!(within(1000.), ["Outer"]);
+    assert_eq!(within(900.), Vec::<&str>::new());
+}
+
+#[test]
+fn within_includes_the_airspaces_that_contain_the_position() {
+    let dataset = dataset();
+    let position = LatLon::from_degrees(50.05, 10.05);
+    let within = dataset.within(position, Length::ZERO, any);
+    assert_eq!(names(within), ["Outer", "Inner"]);
+}
+
+#[test]
+fn within_supports_airspaces_across_the_antimeridian() {
+    let dataset = dataset();
+    // Each position is about 1.8 km from the boundary of "Antimeridian".
+    for longitude in [179.9, -179.9] {
+        let position = LatLon::from_degrees(10.08, longitude);
+        let within = |meters| names(dataset.within(position, Length::from_meters(meters), any));
+        assert_eq!(within(2000.), ["Antimeridian"]);
+        assert_eq!(within(1700.), Vec::<&str>::new());
+    }
+}
+
+#[test]
+fn within_skips_the_airspaces_that_the_filter_rejects() {
+    let dataset = dataset();
+    let position = LatLon::from_degrees(50.05, 10.05);
+    let not_class_c = |airspace: &Airspace| airspace.class != AirspaceClass::C;
+    let within = dataset.within(position, Length::ZERO, not_class_c);
+    assert_eq!(names(within), ["Outer"]);
 }

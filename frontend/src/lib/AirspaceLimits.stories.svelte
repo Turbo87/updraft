@@ -41,3 +41,11 @@
     altitudeUnit: 'm',
   }}
 />
+<Story
+  name="Large"
+  args={{
+    upper: { referenceDatum: 0, unit: 1, value: 5000 },
+    lower: { referenceDatum: 1, unit: 1, value: 2500 },
+    large: true,
+  }}
+/>

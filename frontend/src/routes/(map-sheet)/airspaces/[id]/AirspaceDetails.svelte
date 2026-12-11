@@ -7,6 +7,7 @@
 
   import { onMount } from 'svelte';
 
+  import AirspaceLimits from '#lib/AirspaceLimits.svelte';
   import Button from '#lib/Button.svelte';
   import { m } from '#lib/paraglide/messages.js';
   import AirspaceReference from './AirspaceReference.svelte';
@@ -100,17 +101,37 @@
   {:else if queryState.type === 'notFound'}
     <p class="status">{m.airspace_not_found()}</p>
   {:else}
-    <AirspaceReference properties={queryState.airspace.properties} {altitudeUnit} {qnh} {locale} />
+    {@const properties = queryState.airspace.properties}
+    <div class="limits">
+      <AirspaceLimits
+        upper={properties.upperLimit}
+        lower={properties.lowerLimit}
+        {altitudeUnit}
+        large
+      />
+    </div>
+    <AirspaceReference {properties} {altitudeUnit} {qnh} {locale} />
   {/if}
 </div>
 
 <style>
   .details {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
     padding: var(--space-3) var(--space-4) var(--space-6);
   }
 
   p {
     margin: 0;
+  }
+
+  .limits {
+    display: flex;
+    justify-content: center;
+    padding: var(--space-2) var(--space-3);
+    border-radius: var(--radius-card);
+    background: var(--color-control-surface-raised);
   }
 
   .status {

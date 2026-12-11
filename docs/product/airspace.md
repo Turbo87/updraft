@@ -186,6 +186,9 @@ later. Rows with equal lower limits keep the map hit order.
 The header of the details shows the name on one line, then the class badge and
 the type. While the details are scrolled, the header shows only the name.
 
+The upper and the lower limit show in the display unit in large type above the
+reference section.
+
 The reference section shows the data of the airspace as the source publishes
 it. It starts with the full name, because the header can cut off a long name.
 It shows a field only if the source has it. Activation flags that are false and

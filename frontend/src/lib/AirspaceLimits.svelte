@@ -9,12 +9,14 @@
     upper: AirspaceLimit;
     lower: AirspaceLimit;
     altitudeUnit: AltitudeUnit;
+    /** Uses large type, for the airspace details. */
+    large?: boolean;
   };
 
-  let { upper, lower, altitudeUnit }: Props = $props();
+  let { upper, lower, altitudeUnit, large = false }: Props = $props();
 </script>
 
-<span class="airspace-limits">
+<span class="airspace-limits" class:large>
   <span>
     <span class="sr-only">{m.upper_limit_label()}</span>
     <span>{formatAirspaceLimit(upper, altitudeUnit)}</span>
@@ -37,10 +39,21 @@
     text-align: center;
   }
 
+  .large {
+    min-width: 5.5rem;
+    font: 700 1.25rem / 1.25 var(--font-numeric);
+    font-variant-numeric: tabular-nums;
+  }
+
   .rule {
     align-self: stretch;
     height: 1px;
     margin-block: 2px;
     background: var(--color-border-strong);
+  }
+
+  .large .rule {
+    height: 2px;
+    background: var(--color-text-muted);
   }
 </style>

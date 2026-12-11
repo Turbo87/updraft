@@ -1,0 +1,56 @@
+<script module lang="ts">
+  import type * as GeoJSON from 'geojson';
+  import type { GeoJSONSource, Map } from 'maplibre-gl';
+
+  import { defineMeta } from '@storybook/sveltekit';
+
+  import { AIRSPACE_BROWSER_FIXTURE } from '#lib/map/airspace.fixture.js';
+  import AirspaceDetails from './AirspaceDetails.svelte';
+
+  function createMap({ data, error }: { data?: GeoJSON.FeatureCollection; error?: Error }): Map {
+    let source = data
+      ? {
+          async getData() {
+            if (error) throw error;
+            return data;
+          },
+        }
+      : undefined;
+
+    return {
+      getSource: () => source as GeoJSONSource | undefined,
+      isSourceLoaded: () => source !== undefined,
+      off: () => {},
+      on: () => {},
+    } as unknown as Map;
+  }
+
+  const { Story } = defineMeta({
+    title: 'Airspace details/AirspaceDetails',
+    component: AirspaceDetails,
+    args: {
+      altitudeUnit: 'm',
+      qnh: 1008,
+      id: '1:0:0',
+      locale: 'en',
+      map: createMap({ data: AIRSPACE_BROWSER_FIXTURE }),
+    },
+    parameters: {
+      docs: {
+        description: {
+          component:
+            'The airspace details query the MapLibre airspace source by feature ID and show the reference section. Loading remains visible until the source is ready. A failed source offers a retry action. An unknown feature ID shows the not-found state.',
+        },
+      },
+    },
+  });
+</script>
+
+<Story name="Loading" args={{ map: createMap({}) }} />
+
+<Story
+  name="Load failure"
+  args={{ map: createMap({ data: AIRSPACE_BROWSER_FIXTURE, error: new Error('Load failed') }) }}
+/>
+
+<Story name="Not found" args={{ id: '1:0:999' }} />

@@ -2,7 +2,6 @@
   import { page } from '$app/state';
 
   import { getAppContext } from '#lib/app-context.js';
-  import Card from '#lib/Card.svelte';
   import { canGoBackToList, goBackToList, returnToMap } from '#lib/map-sheet-history.svelte.js';
   import { m } from '#lib/paraglide/messages.js';
   import { getLocale } from '#lib/paraglide/runtime.js';
@@ -11,7 +10,7 @@
   import AirspaceDetails from './AirspaceDetails.svelte';
   import AirspaceHeader from './AirspaceHeader.svelte';
 
-  const { airspace, mapState, settings } = getAppContext();
+  const { airspace, mapState, qnh, settings } = getAppContext();
   const sheet = getMapSheet();
   const airspaceId = $derived(
     page.params.id && /^\d+:\d+:\d+$/.test(page.params.id) ? page.params.id : null,
@@ -34,45 +33,30 @@
       onClose={returnToMap}
     />
   {/snippet}
-  <div class="content">
-    {#if airspaceId !== null && airspace.initialized && currentId && mapState.map}
-      {#key airspaceId}
-        <AirspaceDetails
-          altitudeUnit={settings.current.units.altitude}
-          id={airspaceId}
-          {locale}
-          map={mapState.map}
-          bind:airspace={mapState.selectedAirspace}
-        />
-      {/key}
-    {:else}
-      <div class="message">
-        <Card>
-          <p class="empty-state">
-            {airspaceId === null || (airspace.initialized && !currentId)
-              ? m.airspace_not_found()
-              : m.airspace_details_loading()}
-          </p>
-        </Card>
-      </div>
-    {/if}
-  </div>
+  {#if airspaceId !== null && airspace.initialized && currentId && mapState.map}
+    {#key airspaceId}
+      <AirspaceDetails
+        altitudeUnit={settings.current.units.altitude}
+        qnh={qnh.current}
+        id={airspaceId}
+        {locale}
+        map={mapState.map}
+        bind:airspace={mapState.selectedAirspace}
+      />
+    {/key}
+  {:else}
+    <p class="status">
+      {airspaceId === null || (airspace.initialized && !currentId)
+        ? m.airspace_not_found()
+        : m.airspace_details_loading()}
+    </p>
+  {/if}
 </ResizableSheet>
 
 <style>
-  /* The cards have the color of the sheet. */
-  .content {
-    min-height: 100%;
-    background: var(--color-screen-surface-sunken);
-  }
-
-  .message {
-    padding: var(--space-4) var(--space-5);
-  }
-
-  .empty-state {
+  .status {
     margin: 0;
-    padding: var(--space-5);
+    padding: var(--space-3) var(--space-4) var(--space-6);
     color: var(--color-text-muted);
     font: var(--text-body);
   }

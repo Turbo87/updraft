@@ -28,18 +28,9 @@
   "airspace_not_found": "Airspace not found.",
   "airspace_back": "Back",
   "retry": "Retry",
-  "classification_heading": "Classification",
-  "airspace_upper_summary_label": "Upper",
-  "airspace_lower_summary_label": "Lower",
-  "airspace_class_summary_label": "Class",
-  "vertical_limits_heading": "Vertical limits",
-  "countries_heading": "Countries",
-  "communications_heading": "Communications",
-  "activation_heading": "Activation",
-  "operating_hours_heading": "Operating hours",
-  "remarks_heading": "Remarks",
+  "activation_label": "Activation",
+  "operating_hours_label": "Operating hours",
   "remarks_label": "Remarks",
-  "airspace_type_label": "Type",
   "airspace_type_value": [
     {
       "match": {
@@ -84,7 +75,6 @@
       }
     }
   ],
-  "icao_class_label": "ICAO class",
   "icao_class_value": [
     {
       "match": {
@@ -100,11 +90,12 @@
       }
     }
   ],
+  "airspace_name_label": "Name",
+  "airspace_source": "Source: {file}",
   "activity_label": "Activity",
   "airspace_activity_value": [
     {
       "match": {
-        "activity=0": "No specific activity",
         "activity=1": "Parachuting",
         "activity=2": "Aerobatics",
         "activity=3": "Aeroclub and aerial work",
@@ -116,11 +107,10 @@
   ],
   "lower_limit_label": "Lower limit",
   "upper_limit_label": "Upper limit",
-  "airspace_limit_minimum": "{limit} (min. {minimum})",
-  "airspace_limit_maximum": "{limit} (max. {maximum})",
+  "airspace_limit_minimum": "min. {limit}",
+  "airspace_limit_maximum": "max. {limit}",
   "frequency_label": "Frequency",
-  "transponder_code_label": "Transponder code",
-  "primary_label": "Primary",
+  "transponder_label": "Transponder",
   "on_demand_label": "On demand",
   "on_request_label": "On request",
   "by_notam_label": "By NOTAM",
@@ -128,14 +118,9 @@
   "request_compliance_label": "Compliance requested",
   "active_from_label": "Active from",
   "active_until_label": "Active until",
-  "start_time_label": "Start",
-  "end_time_label": "End",
   "public_holidays_excluded_label": "Public holidays excluded",
-  "yes_value": "Yes",
-  "no_value": "No",
   "sunrise_value": "Sunrise",
   "sunset_value": "Sunset",
-  "unspecified_time_value": "No specified time",
   "traffic_heading": "Traffic",
   "traffic_type_value": [
     {

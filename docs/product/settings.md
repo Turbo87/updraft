@@ -65,8 +65,9 @@ new waypoint arrival calculations.
 QNH specifies the local sea-level pressure in hPa. It defaults to standard
 pressure, 1013.25 hPa, and accepts values from 850 hPa to 1100 hPa. An invalid
 value shows an error and keeps the current QNH. QNH resets to the default on
-restart. The core publishes it through the separate `qnh` topic. No calculation
-uses it yet.
+restart. The core publishes it through the separate `qnh` topic. The
+[airspace details](airspace.md#map-and-details) use it to convert flight levels
+to altitudes above mean sea level.
 
 ## Ownership and updates
 

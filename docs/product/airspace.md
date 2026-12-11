@@ -186,6 +186,17 @@ later. Rows with equal lower limits keep the map hit order.
 The header of the details shows the name on one line, then the class badge and
 the type. While the details are scrolled, the header shows only the name.
 
+The reference section shows the data of the airspace as the source publishes
+it. It starts with the full name, because the header can cut off a long name.
+It shows a field only if the source has it. Activation flags that are false and
+an activity value that means no activity do not show. It also leaves out the
+country and the primary flags of frequencies and transponder codes.
+
+A limit shows in the unit of the source, then in the display unit if it
+differs. A flight level also shows its approximate altitude above mean sea
+level and the QNH that it uses. An AGL limit shows no altitude above mean sea
+level.
+
 ## Excluded behavior
 
 The current contract does not include per-file enable/disable controls, an OpenAIP

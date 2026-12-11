@@ -215,6 +215,10 @@ squawk. The header of the frequency is the station name, or "Frequency" if there
 is no name or no frequency. A missing value shows "–". The box lists at most two
 other frequencies in small type, and then the number of the remaining ones.
 
+The action bar has buttons to ignore the warnings of the airspace for 5 minutes,
+today, or always. They are disabled, because the app has no airspace warnings
+yet.
+
 The reference section shows the data of the airspace as the source publishes
 it. It starts with the full name, because the header can cut off a long name.
 It shows a field only if the source has it. Activation flags that are false and

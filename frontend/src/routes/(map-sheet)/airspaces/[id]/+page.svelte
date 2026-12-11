@@ -9,6 +9,7 @@
   import { getMapSheet } from '../../map-sheet';
   import AirspaceDetails from './AirspaceDetails.svelte';
   import AirspaceHeader from './AirspaceHeader.svelte';
+  import AirspaceIgnoreBar from './AirspaceIgnoreBar.svelte';
 
   const { airspace, instruments, mapState, qnh, settings } = getAppContext();
   const sheet = getMapSheet();
@@ -32,6 +33,10 @@
       onBack={canGoBackToList() ? goBackToList : undefined}
       onClose={returnToMap}
     />
+  {/snippet}
+  {#snippet actions()}
+    <!-- TODO: Ignore the warnings (https://github.com/Turbo87/updraft/issues/679). -->
+    <AirspaceIgnoreBar disabled {locale} />
   {/snippet}
   {#if airspaceId !== null && airspace.initialized && currentId && mapState.map}
     {#key airspaceId}

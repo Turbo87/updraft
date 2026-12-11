@@ -1,5 +1,6 @@
-use crate::LatLon;
 use crate::cheap_ruler::wrap;
+use crate::{CheapRuler, LatLon, PointOnLine};
+use updraft_units::Length;
 
 /// One canonical exterior ring without a repeated closing vertex.
 #[derive(Clone, Debug, PartialEq)]
@@ -74,6 +75,37 @@ impl Polygon {
         inside
     }
 
+    /// The point on the ring that is closest to `point`.
+    ///
+    /// The search also measures from a point inside the ring. Create `ruler`
+    /// at the latitude of `point`. The [`PointOnLine::index`] of the result
+    /// is the index of the first vertex of the closest edge. The last index
+    /// is the closing edge from the last vertex back to the first vertex.
+    /// The longitude of the result is not normalized.
+    pub fn closest_boundary_point(&self, ruler: &CheapRuler, point: LatLon) -> PointOnLine {
+        let next_vertices = self.vertices.iter().cycle().skip(1);
+        let edges = self.vertices.iter().zip(next_vertices).enumerate();
+
+        // Squared distances have the same order and skip a square root for
+        // each edge.
+        let mut closest = (point, 0, 0., f64::INFINITY);
+        for (index, (&a, &b)) in edges {
+            let (candidate, t) = ruler.closest_point_on_segment(point, a, b);
+            let squared_distance = ruler.squared_distance(point, candidate);
+            if squared_distance < closest.3 {
+                closest = (candidate, index, t, squared_distance);
+            }
+        }
+
+        let (point, index, t, squared_distance) = closest;
+        PointOnLine {
+            point,
+            index,
+            t: t.clamp(0., 1.),
+            distance: Length::from_meters(squared_distance.sqrt()),
+        }
+    }
+
     /// Convert the polygon to GeoJSON coordinates with a repeated closing vertex.
     pub fn to_geojson_coordinates(&self) -> Vec<[f64; 2]> {
         self.vertices
@@ -88,7 +120,9 @@ impl Polygon {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use approx::assert_relative_eq;
     use claims::{assert_none, assert_some};
+    use updraft_units::Angle;
 
     const A: LatLon = LatLon::from_degrees(50., 10.);
     const B: LatLon = LatLon::from_degrees(50., 11.);
@@ -184,5 +218,69 @@ mod tests {
         assert!(!contains(&polygon, 50.5, 178.5));
         assert!(!contains(&polygon, 50.5, -178.5));
         assert!(!contains(&polygon, 50.5, 0.));
+    }
+
+    fn closest(polygon: &Polygon, latitude: f64, longitude: f64) -> (LatLon, PointOnLine) {
+        let point = LatLon::from_degrees(latitude, longitude);
+        let ruler = CheapRuler::new(point.latitude());
+        (point, polygon.closest_boundary_point(&ruler, point))
+    }
+
+    fn assert_closest(polygon: &Polygon, point: (f64, f64), expected: (f64, f64), index: usize) {
+        let (point, closest) = closest(polygon, point.0, point.1);
+        let expected = LatLon::from_degrees(expected.0, expected.1);
+        let ruler = CheapRuler::new(point.latitude());
+        assert_eq!(closest.index, index);
+        assert_relative_eq!(
+            ruler.distance(closest.point, expected).as_meters(),
+            0.,
+            epsilon = 1e-6
+        );
+        assert_relative_eq!(
+            closest.distance.as_meters(),
+            ruler.distance(point, expected).as_meters(),
+            epsilon = 1e-6
+        );
+    }
+
+    #[test]
+    fn closest_boundary_point_from_outside() {
+        let square = polygon(&[(50., 10.), (50., 11.), (51., 11.), (51., 10.)]);
+        assert_closest(&square, (50.5, 12.), (50.5, 11.), 1);
+        assert_closest(&square, (52., 10.5), (51., 10.5), 2);
+        assert_closest(&square, (52., 12.), (51., 11.), 1);
+    }
+
+    #[test]
+    fn closest_boundary_point_on_the_closing_edge() {
+        let square = polygon(&[(50., 10.), (50., 11.), (51., 11.), (51., 10.)]);
+        let (_, closest) = closest(&square, 50.5, 9.);
+        assert_eq!(closest.index, 3);
+        assert_relative_eq!(closest.t, 0.5, epsilon = 1e-12);
+        assert_closest(&square, (50.5, 9.), (50.5, 10.), 3);
+    }
+
+    #[test]
+    fn closest_boundary_point_from_inside() {
+        let square = polygon(&[(50., 10.), (50., 11.), (51., 11.), (51., 10.)]);
+        assert_closest(&square, (50.5, 10.1), (50.5, 10.), 3);
+        let (_, closest) = closest(&square, 50.5, 10.1);
+        let ruler = CheapRuler::new(Angle::from_degrees(50.5));
+        let expected = ruler.distance(
+            LatLon::from_degrees(50.5, 10.),
+            LatLon::from_degrees(50.5, 10.1),
+        );
+        assert_relative_eq!(
+            closest.distance.as_meters(),
+            expected.as_meters(),
+            epsilon = 1e-6
+        );
+    }
+
+    #[test]
+    fn closest_boundary_point_across_the_antimeridian() {
+        let polygon = polygon(&[(50., 179.), (50., 181.), (51., -179.), (51., 179.)]);
+        assert_closest(&polygon, (50.5, 178.), (50.5, 179.), 3);
+        assert_closest(&polygon, (50.5, -178.), (50.5, -179.), 1);
     }
 }

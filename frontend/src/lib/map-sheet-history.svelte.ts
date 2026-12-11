@@ -8,19 +8,6 @@ import { page } from '$app/state';
 const NEARBY_ROUTE = '/(map-sheet)/nearby/[latitude]/[longitude]';
 const AIRSPACE_ROUTE = '/(map-sheet)/airspaces/[id]';
 
-/**
- * The routes that keep `openedFromMap` when the user goes from them to the map inspector.
- *
- * A detail page leads back to the map inspector. The map inspector leads to
- * itself for a new selection.
- */
-const INSPECTION_ROUTES = new Set([
-  NEARBY_ROUTE,
-  AIRSPACE_ROUTE,
-  '/traffic/[id]',
-  '/waypoints/[id]',
-]);
-
 /** Tells whether the map inspector opened from the map. */
 let openedFromMap = false;
 
@@ -39,9 +26,8 @@ export function recordNavigation({ from, to, type }: AfterNavigate) {
     openedFromMap = false;
     detailsOpenedFromList = false;
   } else {
+    // A return from another screen, such as the menu, keeps both values.
     if (route === '/') openedFromMap = true;
-    else if (route === null || !INSPECTION_ROUTES.has(route)) openedFromMap = false;
-    // A return from another screen, such as the menu, keeps the value.
     if (route === NEARBY_ROUTE && to?.route.id === AIRSPACE_ROUTE) detailsOpenedFromList = true;
   }
 

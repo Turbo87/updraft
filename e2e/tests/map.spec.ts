@@ -1215,9 +1215,9 @@ test('closes the sheet after a detour from the airspace details', async ({ page,
   await page.goForward();
   await page.getByRole('button', { name: 'Back to map' }).click();
   await expect(page).toHaveURL((url) => url.pathname === '/');
-  await page.goBack();
-  await expect(page).toHaveURL((url) => url.pathname === '/');
   await expect(list).not.toBeAttached();
+  await page.goBack();
+  await expect(page).toHaveURL('about:blank');
 });
 
 for (let screen of ['list', 'details']) {
@@ -1237,8 +1237,6 @@ for (let screen of ['list', 'details']) {
     await expect(page).toHaveURL(sheetUrl);
 
     await page.getByRole('button', { name: 'Back to map' }).click();
-    await expect(page).toHaveURL((url) => url.pathname === '/');
-    await page.goBack();
     await expect(page).toHaveURL((url) => url.pathname === '/');
     await page.goBack();
     await expect(page).toHaveURL('about:blank');

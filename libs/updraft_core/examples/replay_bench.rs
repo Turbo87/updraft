@@ -37,8 +37,9 @@
 //! recorded flights can hold personal data.
 
 use igcfile::{
-    EngineNoiseLevel, ExtensionRecord, GroundSpeed, HValue, Policy, Reader, Record, Tlc,
-    TotalEnergyVario, TrueAirspeed, TrueTrack, WindDirection, WindSpeed,
+    EngineNoiseLevel, ExtensionRecord, ExtensionValue, GroundSpeed, HValue, InvalidExtensionValue,
+    Policy, Reader, Record, Tlc, TotalEnergyVario, TrueAirspeed, TrueTrack, WindDirection,
+    WindSpeed,
 };
 use std::collections::BTreeMap;
 use std::fmt;
@@ -216,9 +217,34 @@ impl fmt::Display for Exclusion {
     }
 }
 
-/// The `WSP` extension of LXNAV recorders: the wind speed in hundredths of a
-/// km/h.
-const WSP: Tlc = Tlc::new(*b"WSP");
+/// The wind speed (`WSP`) that LXNAV recorders write, in km/h.
+///
+/// The extension holds hundredths of a km/h, like `WVE`. `igcfile` has no type
+/// for this extension.
+struct LxnavWindSpeed;
+
+impl ExtensionValue for LxnavWindSpeed {
+    const CODE: Tlc = Tlc::new(*b"WSP");
+    type Value = f64;
+
+    fn decode(bytes: &[u8]) -> Option<f64> {
+        decimal_digits(bytes).map(|value| f64::from(value) / 100.)
+    }
+
+    /// The bench never writes IGC files.
+    fn encode(_value: f64, _field: &mut [u8]) -> Result<(), InvalidExtensionValue> {
+        Err(InvalidExtensionValue)
+    }
+}
+
+/// Returns the number that `bytes` spell, or `None` when a byte is not an
+/// ASCII digit or the number does not fit in a `u32`.
+fn decimal_digits(bytes: &[u8]) -> Option<u32> {
+    if bytes.is_empty() || !bytes.iter().all(u8::is_ascii_digit) {
+        return None;
+    }
+    std::str::from_utf8(bytes).ok()?.parse().ok()
+}
 
 /// Checks that a B record layout declares the extensions that the bench
 /// needs.
@@ -291,9 +317,7 @@ fn parse(recording: Vec<u8>) -> Result<Flight, Exclusion> {
             (Record::K(record), _) => {
                 let extensions = &record.extensions;
                 let speed = extensions
-                    .get_bytes(WSP)
-                    .and_then(|bytes| std::str::from_utf8(bytes).ok()?.parse::<f64>().ok())
-                    .map(|value| value / 100.)
+                    .get::<LxnavWindSpeed>()
                     .or_else(|| extensions.get::<WindSpeed>());
                 if let (Some(sample), Some(direction), Some(speed)) =
                     (samples.last_mut(), extensions.get::<WindDirection>(), speed)

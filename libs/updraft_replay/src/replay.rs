@@ -1,10 +1,11 @@
 use bytes::Bytes;
 use igcfile::{
-    BRecord, ExtensionValue, Extensions, GroundSpeed, HValue, OutsideAirTemperature, Policy,
-    Reader, Record, Tlc, TotalEnergyVario, TrueAirspeed, TrueTrack, WindDirection, WindSpeed,
+    BRecord, ExtensionValue, Extensions, GroundSpeed, HValue, InvalidExtensionValue,
+    OutsideAirTemperature, Policy, Reader, Record, Tlc, TotalEnergyVario, TrueAirspeed, TrueTrack,
+    WindDirection, WindSpeed,
 };
 use indicatif::ProgressStyle;
-use std::{str::FromStr, time::Duration};
+use std::time::Duration;
 use thiserror::Error;
 use time::UtcDateTime;
 use tokio::sync::broadcast;
@@ -215,7 +216,7 @@ impl IgcEventBuilder {
             utc_time: Some(time),
             position: Some(position),
             fix_quality,
-            satellites_used: untyped_extension_value(extensions, SIU, line_number, warnings),
+            satellites_used: extension_value::<SatellitesInUse>(extensions, line_number, warnings),
             hdop: None,
             altitude,
             geoid_separation,
@@ -480,8 +481,7 @@ impl Replay {
                         extension_value::<WindDirection>(extensions, line_number, &mut warnings)
                             .map(|direction| Angle::from_degrees(f64::from(direction)));
                     let wind_speed =
-                        untyped_extension_value::<f64>(extensions, WSP, line_number, &mut warnings)
-                            .map(|value| value / 100.0)
+                        extension_value::<LxnavWindSpeed>(extensions, line_number, &mut warnings)
                             .or_else(|| {
                                 extension_value::<WindSpeed>(extensions, line_number, &mut warnings)
                             })
@@ -757,11 +757,53 @@ fn omit_invalid_igc_identification_field(
     warnings.push(format!("IGC line {line_number}: invalid {field} field"));
 }
 
-/// The `SIU` extension of LXNAV recorders: the number of satellites in use.
-const SIU: Tlc = Tlc::new(*b"SIU");
-/// The `WSP` extension of LXNAV recorders: the wind speed in hundredths of a
-/// km/h.
-const WSP: Tlc = Tlc::new(*b"WSP");
+/// The number of satellites in use (`SIU`), which LXNAV recorders write.
+///
+/// `igcfile` has no type for this extension.
+struct SatellitesInUse;
+
+impl ExtensionValue for SatellitesInUse {
+    const CODE: Tlc = Tlc::new(*b"SIU");
+    type Value = u8;
+
+    fn decode(bytes: &[u8]) -> Option<u8> {
+        u8::try_from(decimal_digits(bytes)?).ok()
+    }
+
+    /// The replay never writes IGC files.
+    fn encode(_value: u8, _field: &mut [u8]) -> Result<(), InvalidExtensionValue> {
+        Err(InvalidExtensionValue)
+    }
+}
+
+/// The wind speed (`WSP`) that LXNAV recorders write, in km/h.
+///
+/// The extension holds hundredths of a km/h, like `WVE`. `igcfile` has no type
+/// for this extension.
+struct LxnavWindSpeed;
+
+impl ExtensionValue for LxnavWindSpeed {
+    const CODE: Tlc = Tlc::new(*b"WSP");
+    type Value = f64;
+
+    fn decode(bytes: &[u8]) -> Option<f64> {
+        decimal_digits(bytes).map(|value| f64::from(value) / 100.)
+    }
+
+    /// The replay never writes IGC files.
+    fn encode(_value: f64, _field: &mut [u8]) -> Result<(), InvalidExtensionValue> {
+        Err(InvalidExtensionValue)
+    }
+}
+
+/// Returns the number that `bytes` spell, or `None` when a byte is not an
+/// ASCII digit or the number does not fit in a `u32`.
+fn decimal_digits(bytes: &[u8]) -> Option<u32> {
+    if bytes.is_empty() || !bytes.iter().all(u8::is_ascii_digit) {
+        return None;
+    }
+    str::from_utf8(bytes).ok()?.parse().ok()
+}
 
 /// Reads the typed value of one extension that the layout declares.
 ///
@@ -773,22 +815,6 @@ fn extension_value<T: ExtensionValue>(
 ) -> Option<T::Value> {
     let value = extensions.get::<T>();
     declared_extension_value(extensions, T::CODE, value, line_number, warnings)
-}
-
-/// Reads one numeric extension without a type in `igcfile`.
-///
-/// See [`declared_extension_value()`] for the warnings.
-fn untyped_extension_value<T: FromStr>(
-    extensions: &Extensions,
-    code: Tlc,
-    line_number: usize,
-    warnings: &mut Vec<String>,
-) -> Option<T> {
-    let value = extensions
-        .get_bytes(code)
-        .and_then(|bytes| str::from_utf8(bytes).ok())
-        .and_then(|value| value.parse().ok());
-    declared_extension_value(extensions, code, value, line_number, warnings)
 }
 
 /// Returns the value of the extension `code`, and warns when the layout

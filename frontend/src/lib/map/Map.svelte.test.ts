@@ -375,17 +375,24 @@ it('highlights the selected airspace and dims the others', async () => {
     );
   expect(opacities()).toEqual([undefined, undefined]);
 
-  mapState.selectedAirspace = AIRSPACE_BROWSER_FIXTURE.features[1];
+  mapState.selectedAirspace = AIRSPACE_BROWSER_FIXTURE.features[0];
   await vi.waitFor(() => {
     expect(drawn()).toEqual(
       new Set([
-        'selected-airspace-outline 1:0:1',
-        'selected-airspace-halo 1:0:1',
-        'selected-airspace-fill 1:0:1',
+        'selected-airspace-outline 1:0:0',
+        'selected-airspace-halo 1:0:0',
+        'selected-airspace-fill 1:0:0',
       ]),
     );
     expect(opacities()).toEqual([0.3, 0.3]);
   }, MAP_WAIT_TIMEOUT);
+  let [highlight] = map.queryRenderedFeatures({ layers: ['selected-airspace-fill'] });
+  if (highlight.layer.type !== 'fill') throw new Error('Airspace highlight is not a fill');
+  expect(highlight.layer.paint?.['fill-color']).toMatchObject({
+    r: 20 / 255,
+    g: 71 / 255,
+    b: 230 / 255,
+  });
   let layers = map.getStyle().layers.map(({ id }) => id);
   expect(layers.slice(layers.indexOf('airspace-hit'), layers.indexOf('trail-halo') + 1)).toEqual([
     'airspace-hit',

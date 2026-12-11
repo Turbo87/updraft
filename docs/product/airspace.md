@@ -136,11 +136,12 @@ Airspace interiors remain transparent, except for the selected airspace.
 
 While the details of an airspace are open, the map highlights this airspace. It
 has a solid four-pixel outline on a white halo and a fill with 18% opacity. The
-outline and the fill have the boundary color of the airspace type. The
-highlight does not show the dash pattern of the type. The boundaries and bands
-of all airspaces dim to 30% opacity below the highlight. The highlight is below
-the trail, the traffic, and the ownship. It ends when the details close or when
-the detail link becomes invalid.
+outline has the boundary color of the airspace type. The fill has the band
+color, or the boundary color if the airspace has no band. The highlight does not
+show the dash pattern of the type. The boundaries and bands of all airspaces dim
+to 30% opacity below the highlight. The highlight is below the trail, the
+traffic, and the ownship. It ends when the details close or when the detail link
+becomes invalid.
 
 The catalog generation changes the resource URL after an import, removal, or
 activation change.

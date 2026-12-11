@@ -39,12 +39,14 @@
       docs: {
         description: {
           component:
-            'The airspace details query the MapLibre airspace source by feature ID and show the reference section. Loading remains visible until the source is ready. A failed source offers a retry action. An unknown feature ID shows the not-found state.',
+            'The airspace details query the MapLibre airspace source by feature ID and show the limits in the display unit and the radio box above the reference section. Loading remains visible until the source is ready. A failed source offers a retry action. An unknown feature ID shows the not-found state.',
         },
       },
     },
   });
 </script>
+
+<Story name="Ready" />
 
 <Story name="Loading" args={{ map: createMap({}) }} />
 

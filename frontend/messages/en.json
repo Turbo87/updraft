@@ -110,6 +110,8 @@
   "airspace_limit_minimum": "min. {limit}",
   "airspace_limit_maximum": "max. {limit}",
   "frequency_label": "Frequency",
+  "airspace_more_frequencies": "+{count} more",
+  "squawk_label": "Squawk",
   "transponder_label": "Transponder",
   "on_demand_label": "On demand",
   "on_request_label": "On request",

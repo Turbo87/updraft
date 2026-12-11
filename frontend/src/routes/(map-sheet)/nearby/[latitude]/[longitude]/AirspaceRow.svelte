@@ -6,6 +6,7 @@
 
   import { resolve } from '$app/paths';
 
+  import { findPrimary } from '#lib/airspace.js';
   import AirspaceClassBadge from '#lib/AirspaceClassBadge.svelte';
   import AirspaceLimits from '#lib/AirspaceLimits.svelte';
   import AirspaceOutline from '#lib/AirspaceOutline.svelte';
@@ -23,9 +24,7 @@
   let { airspace, position, altitudeUnit, locale }: Props = $props();
 
   const properties = $derived(airspace.properties);
-  const frequency = $derived(
-    properties.frequencies?.find((frequency) => frequency.primary) ?? properties.frequencies?.[0],
-  );
+  const frequency = $derived(findPrimary(properties.frequencies));
   const detail = $derived(
     [formatAirspaceType(properties.type, locale), frequency && `${frequency.value} MHz`]
       .filter(Boolean)

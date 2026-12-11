@@ -29,3 +29,19 @@ it('shows the reference section of the airspace with the ID', async () => {
   await expect.element(page.getByText('≈ 3614 m (QNH 1008)')).toBeVisible();
   await expect.element(page.getByText('Köln RMZ')).not.toBeInTheDocument();
 });
+
+it('shows the limits in the display unit and the radio box above the reference section', async () => {
+  let { container } = await render(AirspaceDetails, {
+    altitudeUnit: 'm',
+    qnh: 1008,
+    id: '1:0:0',
+    locale: 'en',
+    map,
+  });
+
+  await expect.element(page.getByText('Düsseldorf CTR')).toBeVisible();
+  let text = container.textContent.replace(/\s+/g, ' ').trim();
+  expect(text).toMatch(
+    /^Upper limit 1524 m Lower limit GND TOWER 123.450 MHz 121.500 Squawk 0123 Name /,
+  );
+});

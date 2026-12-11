@@ -70,6 +70,11 @@ export type AirspaceProperties = {
  */
 export type AirspaceFeature = Feature<Geometry, AirspaceProperties>;
 
+/** Finds the primary item, or the first item if none is primary. */
+export function findPrimary<T extends { primary?: boolean }>(items: T[] = []): T | undefined {
+  return items.find((item) => item.primary) ?? items[0];
+}
+
 /**
  * Formats an airspace limit in the selected altitude unit.
  *

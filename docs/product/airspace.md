@@ -187,9 +187,15 @@ The header of the details shows the name on one line, then the class badge and
 the type. While the details are scrolled, the header shows only the name.
 
 A row of boxes shows the position of the ownship relative to the airspace, an
-altitude bar, and the upper and the lower limit. The limits show in the display unit. The
-horizontal distance shows "–", because the app does not calculate it yet. The
-vertical distance is the height of the ownship above the upper limit or below
+altitude bar, and the upper and the lower limit. The limits show in the display unit.
+
+The horizontal distance is the distance from the GPS position to the closest
+point on the boundary of the airspace. Inside the airspace, the box shows
+"Inside". The backend measures the distance again after each change of the GPS
+position. The distance shows "–" without a GPS position or a measurement. It
+uses the stale-value color while the GPS position is stale.
+
+The vertical distance is the height of the ownship above the upper limit or below
 the lower limit. Between the limits, the box shows "Inside".
 
 The vertical distance compares each limit with a value of the ownship:

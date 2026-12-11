@@ -695,6 +695,27 @@ test('shows airspace details on direct visits and reloads', async ({ page, app }
   await expect(page.getByText('Airspace not found.')).toBeVisible();
 });
 
+test('shows the horizontal distance to the airspace', async ({ page, app }) => {
+  await page.addInitScript((data) => {
+    window.__updraftTestAirspaceData = data;
+  }, AIRSPACE_BROWSER_FIXTURE);
+  await app.open('/airspaces/1:0:0');
+  await emitAirspace(app, { type: 'active', generation: 1 });
+  let horizontal = page
+    .getByRole('region', { name: 'Airspace', exact: true })
+    .locator('dl > div')
+    .filter({ hasText: 'Horizontal' });
+  await expect(horizontal).toHaveText(/–/);
+
+  await app.setAirspaceDistance({ inside: false, distanceMeters: 3210 });
+  await app.emitInstruments(POSITION_A);
+  await expect(horizontal).toHaveText(/3\.2\s*km/);
+
+  await app.setAirspaceDistance({ inside: true, distanceMeters: 800 });
+  await app.emitInstruments(POSITION_B);
+  await expect(horizontal).toHaveText(/Inside/);
+});
+
 test('shows airspace not found for unavailable data and missing IDs', async ({ page, app }) => {
   await page.addInitScript((data) => {
     window.__updraftTestAirspaceData = data;

@@ -3,6 +3,7 @@
 mod frequency;
 mod openair;
 mod operating_hours;
+mod query;
 mod transponder;
 mod types;
 
@@ -10,6 +11,7 @@ pub use frequency::{AirspaceFrequency, AirspaceFrequencyUnit, AirspaceFrequencyV
 pub use operating_hours::{
     AirspaceOperatingHours, AirspaceOperatingPeriod, AirspaceOperatingSchedule,
 };
+pub use query::AirspaceBoundaryDistance;
 pub use transponder::{AirspaceTransponderCode, AirspaceTransponderSetting};
 pub use types::{
     Airspace, AirspaceActivity, AirspaceAltitude, AirspaceClass, AirspaceDataset,

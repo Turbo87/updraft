@@ -18,4 +18,9 @@ updraft_units = { path = "../updraft_units" }
 [dev-dependencies]
 approx = "=0.7.0"
 claims = "=0.8.0"
+criterion = "=0.8.2"
 insta = { version = "=1.49.0", features = ["json"] }
+
+[[bench]]
+name = "queries"
+harness = false

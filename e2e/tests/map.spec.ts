@@ -907,6 +907,31 @@ test('fits the camera to the airspace beside the sheet in landscape', async ({ p
   }).toPass();
 });
 
+test('keeps the camera at full height in portrait and moves it in landscape', async ({
+  page,
+  app,
+}) => {
+  let list = await openAirspaceList(page, app, 1, WIDE_AIRSPACE);
+  let listCamera = await readCamera(page);
+  await list.getByRole('button', { name: 'Resize panel' }).click();
+  await waitForSheet(list);
+  await page.setViewportSize({ width: 844, height: 390 });
+  await expect.poll(async () => (await list.boundingBox())!.x).toBe(8);
+  expect(await readCamera(page)).toEqual(listCamera);
+  let details = await openFirstAirspace(page, list);
+  expect(await readCamera(page)).toEqual(listCamera);
+
+  await page.setViewportSize({ width: 360, height: 780 });
+  await expect.poll(async () => (await details.boundingBox())!.y).toBe(24);
+  expect(await readCamera(page)).toEqual(listCamera);
+
+  await details.getByRole('button', { name: 'Back', exact: true }).click();
+  await expect(list).toBeVisible();
+  expect(await readCamera(page)).toEqual(listCamera);
+  await openFirstAirspace(page, list);
+  expect(await readCamera(page)).toEqual(listCamera);
+});
+
 test('keeps the bearing for the airspace fit', async ({ page, app }) => {
   let list = await openAirspaceList(page, app, 1, WIDE_AIRSPACE);
   await page.evaluate(() => window.__updraftApp!.mapState.map!.setBearing(30));

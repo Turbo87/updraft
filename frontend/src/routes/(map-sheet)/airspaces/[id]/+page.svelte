@@ -40,10 +40,13 @@
   {/snippet}
   {#if airspaceId !== null && airspace.initialized && currentId && mapState.map}
     {#key airspaceId}
+      <!-- TODO: Pass the horizontal distance (https://github.com/Turbo87/updraft/issues/679). -->
+      <!-- TODO: Pass the warning level (https://github.com/Turbo87/updraft/issues/679). -->
       <AirspaceDetails
         units={settings.current.units}
         instruments={instruments.current}
         qnh={qnh.current}
+        horizontalDistance={null}
         id={airspaceId}
         {locale}
         map={mapState.map}

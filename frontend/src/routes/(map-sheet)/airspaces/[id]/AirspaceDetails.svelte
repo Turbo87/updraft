@@ -1,6 +1,7 @@
 <script lang="ts">
   import type * as GeoJSON from 'geojson';
   import type { GeoJSONSource, Map, MapEventType } from 'maplibre-gl';
+  import type { WarningLevel } from '#lib/airspace-warning.js';
   import type { AirspaceFeature } from '#lib/airspace.js';
   import type { Instruments } from '#lib/protocol/generated/Instruments.js';
   import type { Locale } from '#lib/protocol/generated/Locale.js';
@@ -29,6 +30,10 @@
     instruments: Instruments;
     /** The QNH in hPa. */
     qnh: number;
+    /** The distance to the airspace in meters. It is 0 inside and `null` if it is unknown. */
+    horizontalDistance: number | null;
+    /** The warning level of the airspace. It is not set if there is no warning. */
+    warning?: WarningLevel;
     id: string;
     locale: Locale;
     map: Map;
@@ -36,7 +41,17 @@
     airspace?: AirspaceFeature;
   };
 
-  let { units, instruments, qnh, id, locale, map, airspace = $bindable() }: Props = $props();
+  let {
+    units,
+    instruments,
+    qnh,
+    horizontalDistance,
+    warning,
+    id,
+    locale,
+    map,
+    airspace = $bindable(),
+  }: Props = $props();
   let queryState = $state.raw<QueryState>({ type: 'loading' });
   let activeRequest = 0;
   let querying = false;
@@ -112,13 +127,12 @@
     {@const limits = relativeLimits(properties.lowerLimit, properties.upperLimit, instruments, qnh)}
     {@const outlineColor = airspaceOutlineStyle(properties.type).color}
     <div class="overview">
-      <!-- TODO: Show the horizontal distance (https://github.com/Turbo87/updraft/issues/674). -->
-      <!-- TODO: Show the warning level (https://github.com/Turbo87/updraft/issues/679). -->
       <AirspaceRelation
-        horizontalDistance={null}
+        {horizontalDistance}
         vertical={verticalRelation(limits)}
         altitudeUnit={units.altitude}
         distanceUnit={units.distance}
+        {warning}
       />
       <AltitudeBar
         {limits}

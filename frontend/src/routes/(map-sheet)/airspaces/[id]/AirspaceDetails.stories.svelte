@@ -33,6 +33,7 @@
       units: { altitude: 'm', distance: 'km', speed: 'km/h', verticalSpeed: 'm/s' },
       instruments: INFOBOX_INSTRUMENTS,
       qnh: 1008,
+      horizontalDistance: 3210,
       id: '1:0:0',
       locale: 'en',
       map: createMap({ data: AIRSPACE_BROWSER_FIXTURE }),

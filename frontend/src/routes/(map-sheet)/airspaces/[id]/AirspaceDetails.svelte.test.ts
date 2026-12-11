@@ -25,6 +25,7 @@ it('shows the reference section of the airspace with the ID', async () => {
     units: UNITS,
     instruments: EMPTY_INSTRUMENTS,
     qnh: 1008,
+    horizontalDistance: null,
     id: '1:0:0',
     locale: 'en',
     map,
@@ -47,6 +48,8 @@ it('shows the relation, the altitude bar, the limits, and the radio box above th
       },
     },
     qnh: 1008,
+    horizontalDistance: 3210,
+    warning: 'near',
     id: '1:0:0',
     locale: 'en',
     map,
@@ -55,7 +58,7 @@ it('shows the relation, the altitude bar, the limits, and the radio box above th
   await expect.element(page.getByText('Düsseldorf CTR')).toBeVisible();
   let text = container.textContent.replace(/\s+/g, ' ').trim();
   expect(text).toMatch(
-    /^Horizontal – Unavailable Vertical 76 m above Upper limit 1524 m Lower limit GND TOWER 123.450 MHz 121.500 Squawk 0123 Name /,
+    /^Airspace warning: near Horizontal 3.2 km Vertical 76 m above Upper limit 1524 m Lower limit GND TOWER 123.450 MHz 121.500 Squawk 0123 Name /,
   );
   expect(container.querySelector('.bar .ground')).not.toBeNull();
 });

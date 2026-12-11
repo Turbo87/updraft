@@ -2,6 +2,8 @@
   import type { Snippet } from 'svelte';
   import type { SheetSize } from './sheet-sizes.js';
 
+  import { tick } from 'svelte';
+
   import { m } from '#lib/paraglide/messages.js';
   import {
     adjacentSheetSize,
@@ -31,9 +33,23 @@
      * after each change of the size or the screen size.
      */
     onCoveredArea: (area: { bottom: number; left: number }) => void;
+    /**
+     * The scroll position of the list, in CSS pixels from its top. A new sheet
+     * starts at this position, and a scroll changes it. A sheet whose list does
+     * not scroll resets it to 0.
+     */
+    scrollTop?: number;
   };
 
-  let { label, size = $bindable(), header, children, actions, onCoveredArea }: Props = $props();
+  let {
+    label,
+    size = $bindable(),
+    header,
+    children,
+    actions,
+    onCoveredArea,
+    scrollTop = $bindable(0),
+  }: Props = $props();
 
   let screenWidth = $state(0);
   let screenHeight = $state(0);
@@ -41,12 +57,13 @@
   let sheet = $state<HTMLElement>();
   let limitHeight = $state(0);
   let topHeight = $state(0);
+  /** The height of the action bar, or of the bottom safe area without an action bar. */
   let actionsHeight = $state(0);
   const heights = $derived(
     sheetHeights({
       screen: screenHeight,
       limit: limitHeight,
-      chrome: topHeight + (actions ? actionsHeight : 0),
+      chrome: topHeight + actionsHeight,
     }),
   );
 
@@ -57,12 +74,14 @@
   /** Shows a full-height side panel on the left instead of a bottom sheet. */
   const landscape = $derived(screenWidth > screenHeight);
   const scrollable = $derived(landscape || size === 'full');
-  let scrolled = $state(false);
 
   $effect(() => {
-    if (scrollable || !list) return;
-    list.scrollTop = 0;
-    scrolled = false;
+    // Before the first measurement, `landscape` is unknown.
+    if (!list || screenHeight === 0) return;
+    if (!scrollable) scrollTop = 0;
+    let element = list;
+    // The list scrolls only after the DOM has the new sheet height.
+    void tick().then(() => (element.scrollTop = scrollTop));
   });
 
   $effect(() => {
@@ -144,11 +163,10 @@
     // The wheel changes the size before the list scrolls, as a drag does.
     let wheel = (event: WheelEvent) => {
       if (landscape) return;
-      let scrollTop = list?.scrollTop ?? 0;
       if (size !== 'full' && event.deltaY > 0) {
         event.preventDefault();
         size = adjacentSheetSize(size, 1);
-      } else if (size === 'full' && event.deltaY < 0 && scrollTop <= 0) {
+      } else if (size === 'full' && event.deltaY < 0 && (list?.scrollTop ?? 0) <= 0) {
         event.preventDefault();
         size = adjacentSheetSize(size, -1);
       }
@@ -204,13 +222,13 @@
           <span></span>
         </button>
       {/if}
-      {@render header({ compact: scrolled && scrollable })}
+      {@render header({ compact: scrollTop > SCROLLED_THRESHOLD && scrollable })}
     </div>
     <div
       class="list"
       class:scrollable
       bind:this={list}
-      onscroll={() => (scrolled = (list?.scrollTop ?? 0) > SCROLLED_THRESHOLD)}
+      onscroll={() => (scrollTop = list?.scrollTop ?? 0)}
     >
       {@render children()}
     </div>
@@ -218,6 +236,8 @@
       <div class="actions" bind:clientHeight={actionsHeight}>
         {@render actions()}
       </div>
+    {:else}
+      <div class="safe-area" bind:clientHeight={actionsHeight}></div>
     {/if}
   </section>
 </div>
@@ -318,8 +338,17 @@
     border-top: 1px solid var(--color-separator);
   }
 
+  .safe-area {
+    flex: 0 0 auto;
+    height: var(--safe-area-bottom);
+  }
+
   /* The panel already keeps clear of the bottom safe area. */
   .landscape .actions {
     padding-bottom: var(--space-2);
+  }
+
+  .landscape .safe-area {
+    height: 0;
   }
 </style>

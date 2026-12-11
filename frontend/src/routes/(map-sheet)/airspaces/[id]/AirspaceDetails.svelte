@@ -12,7 +12,6 @@
   import Card from '#lib/Card.svelte';
   import { m } from '#lib/paraglide/messages.js';
   import ResponsiveCard from '#lib/ResponsiveCard.svelte';
-  import ScreenScaffold from '#lib/ScreenScaffold.svelte';
   import ValueTile from '#lib/ValueTile.svelte';
   import {
     formatAirspaceActivity,
@@ -31,17 +30,24 @@
 
   type Props = {
     altitudeUnit: AltitudeUnit;
-    backLabel: string;
     id: string;
     locale: Locale;
     map: Map;
-    onBack: (event: MouseEvent) => void;
+    /** Receives the name of the airspace, or `undefined` until the airspace is loaded. */
+    name?: string;
   };
 
-  let { altitudeUnit, backLabel, id, locale, map, onBack }: Props = $props();
+  let { altitudeUnit, id, locale, map, name = $bindable() }: Props = $props();
   let queryState = $state.raw<QueryState>({ type: 'loading' });
   let activeRequest = 0;
   let querying = false;
+
+  $effect.pre(() => {
+    name =
+      queryState.type === 'ready'
+        ? (queryState.properties.name ?? m.unnamed_airspace())
+        : undefined;
+  });
 
   async function queryAirspace() {
     if (queryState.type !== 'loading' || querying) return;
@@ -100,17 +106,12 @@
       map.off('styledata', queryAirspace);
       map.off('sourcedata', queryAirspace);
       map.off('error', handleMapError);
+      name = undefined;
     };
   });
 </script>
 
-<ScreenScaffold
-  {backLabel}
-  {onBack}
-  title={queryState.type === 'ready'
-    ? (queryState.properties.name ?? m.unnamed_airspace())
-    : m.airspace_label()}
->
+<div class="details">
   {#if queryState.type === 'loading'}
     <Card>
       <p class="empty-state">{m.airspace_details_loading()}</p>
@@ -399,9 +400,18 @@
       </section>
     {/if}
   {/if}
-</ScreenScaffold>
+</div>
 
 <style>
+  .details {
+    --content-inset-start: var(--space-5);
+    --content-inset-end: var(--space-5);
+    box-sizing: border-box;
+    width: min(100%, 34rem);
+    margin-inline: auto;
+    padding: var(--space-4) var(--space-5) var(--space-6);
+  }
+
   .empty-state {
     margin: 0;
     padding: var(--space-5);

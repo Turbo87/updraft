@@ -3,6 +3,7 @@
   import Button from '#lib/Button.svelte';
   import { calculateDistanceAndBearing } from '#lib/geographic-position.js';
   import IconButton from '#lib/IconButton.svelte';
+  import { returnToMap } from '#lib/map-sheet-history.svelte.js';
   import { m } from '#lib/paraglide/messages.js';
   import { getLocale } from '#lib/paraglide/runtime.js';
   import PinTargetButton from '#lib/PinTargetButton.svelte';
@@ -22,7 +23,7 @@
     error = false;
     try {
       if (await client.setNavigationTarget({ type: 'mapPosition', ...sheet.position })) {
-        await sheet.returnToMap();
+        await returnToMap();
       } else {
         error = true;
       }
@@ -44,6 +45,7 @@
 <ResizableSheet
   label={m.nearby_heading()}
   bind:size={sheet.size}
+  bind:scrollTop={sheet.listScrollTop}
   onCoveredArea={sheet.setInset}
   actions={sheet.position ? actions : undefined}
 >
@@ -54,7 +56,7 @@
         inspection={sheet.positionInspector.current}
         units={settings.current.units}
         {compact}
-        onClose={sheet.returnToMap}
+        onClose={returnToMap}
       />
     {:else}
       <div class="invalid-header">
@@ -62,7 +64,7 @@
           icon="i-mdi-close"
           label={m.back_to_map()}
           variant="plain"
-          onclick={sheet.returnToMap}
+          onclick={returnToMap}
         />
       </div>
     {/if}

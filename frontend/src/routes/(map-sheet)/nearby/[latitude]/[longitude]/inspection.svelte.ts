@@ -210,7 +210,8 @@ export class MapInspection {
     // The style is not loaded while any source loads, so the query can only run
     // after the last source finishes, which need not be the airspace source.
     let handleSourceData = (event: MapEventType['sourcedata']) => {
-      if (event.sourceId === 'airspace') {
+      // Only a `content` event means new data. A camera move sends the other events.
+      if (event.sourceId === 'airspace' && event.sourceDataType === 'content') {
         request += 1;
         this.#airspaces = LOADING;
       }

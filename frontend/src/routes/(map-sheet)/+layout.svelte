@@ -8,40 +8,18 @@ because a page cannot pass header and action bar snippets to a layout. Pages
 get the state from `getMapSheet()`.
 -->
 
-<script module lang="ts">
-  /**
-   * Tells whether the map inspector opened from the map.
-   *
-   * Full-screen detail pages unmount the layout, so this value outlives the component.
-   */
-  let openedFromMap = false;
-
-  /**
-   * The routes that keep `openedFromMap` when the user goes from them to the map inspector.
-   *
-   * A detail page leads back to the map inspector. The map inspector leads to
-   * itself for a new selection.
-   */
-  const INSPECTION_ROUTES = new Set([
-    '/(map-sheet)/nearby/[latitude]/[longitude]',
-    '/airspaces/[id]',
-    '/traffic/[id]',
-    '/waypoints/[id]',
-  ]);
-</script>
-
 <script lang="ts">
   import type { Map as MapLibreMap, PaddingOptions } from 'maplibre-gl';
   import type { Snippet } from 'svelte';
   import type { SheetSize } from '#lib/sheet-sizes.js';
 
   import { untrack } from 'svelte';
-  import { afterNavigate, goto } from '$app/navigation';
-  import { resolve } from '$app/paths';
+  import { afterNavigate } from '$app/navigation';
   import { page } from '$app/state';
   import { Marker } from 'maplibre-gl';
 
   import { getAppContext } from '#lib/app-context.js';
+  import { recordNavigation } from '#lib/map-sheet-history.svelte.js';
   import { setMapSheet } from './map-sheet';
   import { InspectionArrivals } from './nearby/[latitude]/[longitude]/arrivals.svelte';
   import { MapInspection } from './nearby/[latitude]/[longitude]/inspection.svelte';
@@ -55,13 +33,23 @@ get the state from `getMapSheet()`.
   let { children }: Props = $props();
 
   const { client, airspace, instruments, mapState, traffic, waypoints } = getAppContext();
-  const selectedPosition = $derived(
-    parseNearbyRouteCoordinates(page.params.latitude, page.params.longitude),
-  );
-  /** The selected position as text, so that equal positions compare as equal. */
-  const positionKey = $derived(
-    selectedPosition && `${selectedPosition.latitudeDegrees}/${selectedPosition.longitudeDegrees}`,
-  );
+  let lastPositionKey: string | null = null;
+  /**
+   * The coordinates of the last nearby route as text, so that equal positions
+   * compare as equal. The airspace details have no coordinates and keep the
+   * last ones.
+   */
+  const positionKey = $derived.by(() => {
+    let { latitude, longitude } = page.params;
+    if (latitude !== undefined && longitude !== undefined) {
+      lastPositionKey = `${latitude}/${longitude}`;
+    }
+    return lastPositionKey;
+  });
+  const selectedPosition = $derived.by(() => {
+    let [latitude, longitude] = positionKey?.split('/') ?? [];
+    return parseNearbyRouteCoordinates(latitude, longitude);
+  });
   /** The `positionKey` of the last position that the map showed after a camera move. */
   let shownPositionKey = $state<string | null>(null);
   /**
@@ -92,9 +80,18 @@ get the state from `getMapSheet()`.
 
   let size = $state<SheetSize>('half');
   /** The screen area that the sheet covers, in CSS pixels from the bottom and the left edge. */
-  let sheetInset = $state({ bottom: 0, left: 0 });
+  let sheetInset = $state.raw({ bottom: 0, left: 0 });
+  let listScrollTop = $state(0);
   /** Tells whether the user dragged the map after the last selection. */
   let movedSinceSelection = false;
+
+  /**
+   * Ignores an equal inset. Each page has its own sheet, which always reports
+   * its inset, and a new inset moves the camera.
+   */
+  function setInset(inset: { bottom: number; left: number }) {
+    if (inset.bottom !== sheetInset.bottom || inset.left !== sheetInset.left) sheetInset = inset;
+  }
 
   /**
    * Converts the sheet inset to map padding in CSS pixels, so that the visible
@@ -113,7 +110,9 @@ get the state from `getMapSheet()`.
     };
   }
 
-  // Each selected position suspends follow mode and moves the camera to it.
+  $effect.pre(() => untrack(() => mapState.suspendFollow()));
+
+  // Each selected position moves the camera to it.
   // A new position while the sheet is at peek opens the sheet at half.
   $effect.pre(() => {
     let map = mapState.map;
@@ -121,7 +120,6 @@ get the state from `getMapSheet()`.
     let key = positionKey;
     if (!map || !position) return;
     untrack(() => {
-      mapState.suspendFollow();
       movedSinceSelection = false;
       if (size === 'peek') size = 'half';
       map.jumpTo({
@@ -185,26 +183,7 @@ get the state from `getMapSheet()`.
     return () => marker.remove();
   });
 
-  afterNavigate(({ from, type }) => {
-    let route = from?.route.id ?? null;
-    // The first page load can be a reload or a direct URL, so the origin is unknown.
-    if (type === 'enter') openedFromMap = false;
-    else if (route === '/') openedFromMap = true;
-    else if (route === null || !INSPECTION_ROUTES.has(route)) openedFromMap = false;
-  });
-
-  /**
-   * Returns to the map without a new history entry, so that Back does not open
-   * the map inspector again. If the map inspector opened from the map, the map
-   * is the previous history entry. Otherwise, the map replaces the current
-   * entry.
-   *
-   * After `history.back()`, the promise resolves before the navigation ends.
-   */
-  async function returnToMap() {
-    if (openedFromMap) history.back();
-    else await goto(resolve('/'), { replaceState: true });
-  }
+  afterNavigate(recordNavigation);
 
   setMapSheet({
     get size() {
@@ -213,14 +192,19 @@ get the state from `getMapSheet()`.
     set size(value) {
       size = value;
     },
+    get listScrollTop() {
+      return listScrollTop;
+    },
+    set listScrollTop(value) {
+      listScrollTop = value;
+    },
     get position() {
       return selectedPosition;
     },
     positionInspector,
     inspection,
     arrivals,
-    setInset: (inset) => (sheetInset = inset),
-    returnToMap,
+    setInset,
   });
 </script>
 

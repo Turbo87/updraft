@@ -225,13 +225,29 @@ describe('airspaces', () => {
     activateAirspace(airspace);
 
     map.sources.set('airspace', false);
-    map.fire('sourcedata', { sourceId: 'airspace' });
+    map.fire('sourcedata', { sourceId: 'airspace', sourceDataType: 'content' });
     expect(inspection.airspaces).toEqual({ type: 'loading' });
 
     map.sources.set('airspace', true);
     map.hits = [airspaceHit('1:0:1')];
     map.fire('sourcedata', { sourceId: 'airspace' });
     await expect.poll(() => inspection.airspaces).toEqual(ready('1:0:1'));
+  });
+
+  it('keeps the result when the airspace source loads tiles without new data', async () => {
+    let { map, airspace, inspection } = setup();
+    map.addSource('airspace', 'airspace-hit');
+    map.hits = [airspaceHit('1:0:0')];
+    activateAirspace(airspace);
+    await expect.poll(() => inspection.airspaces).toEqual(ready('1:0:0'));
+
+    // A camera move takes the position off the screen and loads new tiles.
+    map.hits = [];
+    map.sources.set('airspace', false);
+    map.fire('sourcedata', { sourceId: 'airspace' });
+    map.sources.set('airspace', true);
+    map.fire('sourcedata', { sourceId: 'airspace', sourceDataType: 'idle' });
+    expect(inspection.airspaces).toEqual(ready('1:0:0'));
   });
 
   it('gives an empty result for an airspace source error', () => {
@@ -284,7 +300,7 @@ describe('airspaces', () => {
     activateAirspace(airspace);
 
     map.sources.set('airspace', false);
-    map.fire('sourcedata', { sourceId: 'airspace' });
+    map.fire('sourcedata', { sourceId: 'airspace', sourceDataType: 'content' });
     load.resolve(AIRSPACE_DATA);
     await load.promise;
     flushSync();

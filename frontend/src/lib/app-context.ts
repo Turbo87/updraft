@@ -9,6 +9,7 @@ import type { ExternalDevicesStore } from '#lib/stores/external-devices.svelte.j
 import type { GlidePerformanceStore } from '#lib/stores/glide-performance.svelte.js';
 import type { InstrumentsStore } from '#lib/stores/instruments.svelte.js';
 import type { NavigationStore } from '#lib/stores/navigation.svelte.js';
+import type { QnhStore } from '#lib/stores/qnh.svelte.js';
 import type { SettingsStore } from '#lib/stores/settings.svelte.js';
 import type { TerrainStore } from '#lib/stores/terrain.svelte.js';
 import type { TrafficStore } from '#lib/stores/traffic.svelte.js';
@@ -32,6 +33,7 @@ export type AppContext = {
   mapState: MapState;
   settings: SettingsStore;
   glidePerformance: GlidePerformanceStore;
+  qnh: QnhStore;
   traffic: TrafficStore;
   trail: TrailStore;
 };

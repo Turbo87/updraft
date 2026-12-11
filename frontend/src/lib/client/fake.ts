@@ -48,7 +48,7 @@ export type NavigationCommand =
   | ['setNavigationTarget', NavigationTarget | null];
 
 /**
- * A settings or glide performance command call that the fake client records.
+ * A settings, glide performance, or QNH command call that the fake client records.
  * The fake client does not validate, change state, or emit topics for these commands.
  */
 export type SettingsCommand =
@@ -58,7 +58,8 @@ export type SettingsCommand =
   | ['setFlarmPositionCorrection', boolean]
   | ['setMacCready', number]
   | ['setBugs', number]
-  | ['setBallast', number];
+  | ['setBallast', number]
+  | ['setQnh', number];
 
 /**
  * An external device command call that the fake client records.
@@ -172,6 +173,7 @@ export class FakeClient implements UpdraftClient {
       { topic: 'pinnedTargets', value: [] },
       { topic: 'settings', value: defaultSettings() },
       { topic: 'glidePerformance', value: { macCready: 0, bugs: 0, ballast: 0 } },
+      { topic: 'qnh', value: 1013.25 },
       { topic: 'externalDevices', value: [] },
       { topic: 'airspace', value: { generation: 0, sources: [] } },
       { topic: 'waypoints', value: { generation: 0, sources: [] } },
@@ -436,6 +438,10 @@ export class FakeClient implements UpdraftClient {
 
   async setBallast(ballast: number): Promise<void> {
     this.settingsCommands.push(['setBallast', ballast]);
+  }
+
+  async setQnh(qnh: number): Promise<void> {
+    this.settingsCommands.push(['setQnh', qnh]);
   }
 
   async startNewFlight(): Promise<void> {

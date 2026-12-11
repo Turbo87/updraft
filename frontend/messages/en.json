@@ -235,6 +235,8 @@
   "ballast_hint": "Litres of water added to the polar's reference mass.",
   "ballast_invalid": "Enter a nonnegative ballast value.",
   "ballast_save_failed": "Could not change ballast.",
+  "qnh_invalid": "Enter a QNH from 850 hPa to 1100 hPa.",
+  "qnh_save_failed": "Could not change the QNH.",
   "arrival_reserve_label": "Arrival reserve",
   "arrival_reserve_invalid": "Enter a nonnegative arrival reserve.",
   "arrival_reserve_save_failed": "Could not change the arrival reserve.",

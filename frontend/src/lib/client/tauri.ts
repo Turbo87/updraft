@@ -306,6 +306,10 @@ export class TauriClient implements UpdraftClient {
     return invoke('set_ballast', { ballast });
   }
 
+  setQnh(qnh: number): Promise<void> {
+    return invoke('set_qnh', { qnh });
+  }
+
   subscribe(onTopic: TopicListener): () => void {
     let channel = new Channel<Topic>();
     channel.onmessage = onTopic;

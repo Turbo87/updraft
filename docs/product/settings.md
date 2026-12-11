@@ -62,6 +62,12 @@ restart. It adjusts the active polar and netto. Changing the selected polar
 retains the current ballast value. MC, bugs, and ballast changes also request
 new waypoint arrival calculations.
 
+QNH specifies the local sea-level pressure in hPa. It defaults to standard
+pressure, 1013.25 hPa, and accepts values from 850 hPa to 1100 hPa. An invalid
+value shows an error and keeps the current QNH. QNH resets to the default on
+restart. The core publishes it through the separate `qnh` topic. No calculation
+uses it yet.
+
 ## Ownership and updates
 
 The core owns the active locale, display units, hillshade direction, trail

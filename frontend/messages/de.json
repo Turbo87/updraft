@@ -235,6 +235,8 @@
   "ballast_hint": "Liter Wasser zusätzlich zur Referenzmasse der Polare.",
   "ballast_invalid": "Der Wasserballast darf nicht negativ sein.",
   "ballast_save_failed": "Wasserballast konnte nicht geändert werden.",
+  "qnh_invalid": "Das QNH muss zwischen 850 hPa und 1100 hPa liegen.",
+  "qnh_save_failed": "Das QNH konnte nicht geändert werden.",
   "arrival_reserve_label": "Ankunftsreserve",
   "arrival_reserve_invalid": "Die Ankunftsreserve darf nicht negativ sein.",
   "arrival_reserve_save_failed": "Die Ankunftsreserve konnte nicht geändert werden.",

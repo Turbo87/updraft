@@ -169,6 +169,8 @@ export interface UpdraftClient {
   continueFlight(): Promise<void>;
   setBugs(bugs: number): Promise<void>;
   setBallast(ballast: number): Promise<void>;
+  /** Sets the QNH in hPa. Rejects a value outside 850 hPa to 1100 hPa. */
+  setQnh(qnh: number): Promise<void>;
   selectDataFile(): Promise<SelectedDataFile | null>;
   importDataFile(selectionId: string): Promise<SelectedDataFile>;
   discardDataFile(selectionId: string): Promise<void>;

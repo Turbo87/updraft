@@ -27,6 +27,7 @@
   import { GlidePerformanceStore } from '#lib/stores/glide-performance.svelte.js';
   import { InstrumentsStore } from '#lib/stores/instruments.svelte.js';
   import { NavigationStore } from '#lib/stores/navigation.svelte.js';
+  import { QnhStore } from '#lib/stores/qnh.svelte.js';
   import { SettingsStore } from '#lib/stores/settings.svelte.js';
   import { TerrainStore } from '#lib/stores/terrain.svelte.js';
   import { TrafficStore } from '#lib/stores/traffic.svelte.js';
@@ -55,6 +56,7 @@
   const mapState = new MapState();
   const settings = new SettingsStore();
   const glidePerformance = new GlidePerformanceStore();
+  const qnh = new QnhStore();
   const traffic = new TrafficStore();
   const navigation = new NavigationStore();
   const flightBoundaryQuestion = new FlightBoundaryQuestionStore();
@@ -78,6 +80,7 @@
     mapState,
     settings,
     glidePerformance,
+    qnh,
     traffic,
     trail,
   } satisfies AppContext;
@@ -110,6 +113,7 @@
       dataActivation.apply(topic);
       settings.apply(topic);
       glidePerformance.apply(topic);
+      qnh.apply(topic);
       traffic.apply(topic);
       trail.apply(topic);
       navigation.apply(topic);

@@ -30,13 +30,19 @@ async function renderSheet(
     onCoveredArea: ReturnType<typeof vi.fn>,
     rendered: Awaited<ReturnType<typeof render<typeof ResizableSheet>>>,
   ) => Promise<void>,
+  extraProps: { scrollTop?: number } = {},
 ) {
   await withViewport(async (root) => {
     await page.viewport(400, 800);
     root.style.setProperty('--safe-area-top', '20px');
     root.style.setProperty('--duration-base', '0s');
     let onCoveredArea = vi.fn();
-    let rendered = await render(ResizableSheet, { ...props, size: 'half', onCoveredArea });
+    let rendered = await render(ResizableSheet, {
+      ...props,
+      ...extraProps,
+      size: 'half',
+      onCoveredArea,
+    });
     await run(onCoveredArea, rendered);
   });
 }
@@ -232,6 +238,42 @@ describe('ResizableSheet.svelte', () => {
       await expect.element(page.getByText('Header', { exact: true })).toBeInTheDocument();
       expect(list().scrollTop).toBe(0);
     });
+  });
+
+  it('starts a new sheet at the given scroll position', async () => {
+    let header = createRawSnippet((state: () => { compact: boolean }) => ({
+      render: () => `<h2>${state().compact ? 'Compact header' : 'Header'}</h2>`,
+    }));
+    await withViewport(async () => {
+      for (let [width, height] of [
+        [400, 800],
+        [800, 400],
+      ]) {
+        await page.viewport(width, height);
+        let { unmount } = await render(ResizableSheet, {
+          ...props,
+          header,
+          size: 'full',
+          scrollTop: 100,
+          onCoveredArea: () => {},
+        });
+        await expect.poll(() => list().scrollTop).toBe(100);
+        await expect.element(page.getByText('Compact header')).toBeInTheDocument();
+        await unmount();
+      }
+    });
+  });
+
+  it('starts a new sheet below full size at the top', async () => {
+    await renderSheet(
+      async () => {
+        await expect.poll(sheetHeight).toBe(440);
+        await page.getByRole('button', { name: 'Resize panel' }).click();
+        await expect.poll(sheetHeight).toBe(756);
+        expect(list().scrollTop).toBe(0);
+      },
+      { scrollTop: 100 },
+    );
   });
 
   it('follows a size change from the parent', async () => {

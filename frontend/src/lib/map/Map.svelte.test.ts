@@ -940,22 +940,28 @@ it('zooms around the center while it follows the ownship', async () => {
   expect(touchZoom).toHaveBeenLastCalledWith({ around: 'center' });
 });
 
-it('does not reset a gesture before it starts', async () => {
-  let { map, view } = await renderLoadedMap();
+it('follows the ownship while a pointer is down and stops for the drag', async () => {
+  let { map, mapState, view } = await renderLoadedMap();
   await useFakeFrames();
   await view.rerender({ instruments: movingInstruments });
   await vi.advanceTimersByTimeAsync(16);
-  let camera = vi.spyOn(map, 'jumpTo');
 
-  map
-    .getCanvasContainer()
-    .dispatchEvent(new PointerEvent('pointerdown', { pointerId: 1, bubbles: true }));
-  await vi.advanceTimersByTimeAsync(200);
-  expect(camera).not.toHaveBeenCalled();
+  let canvas = map.getCanvas();
+  let { left, top } = canvas.getBoundingClientRect();
+  let mouse = { clientX: left + 50, clientY: top + 50, buttons: 1, bubbles: true };
+  canvas.dispatchEvent(new PointerEvent('pointerdown', { ...mouse, pointerId: 1 }));
+  canvas.dispatchEvent(new MouseEvent('mousedown', mouse));
+  await vi.advanceTimersByTimeAsync(480);
+  expectCenter(map, reckonedCenter(0.496));
 
-  window.dispatchEvent(new PointerEvent('pointerup', { pointerId: 1 }));
-  await vi.advanceTimersByTimeAsync(16);
-  expect(camera).toHaveBeenCalled();
+  canvas.dispatchEvent(new MouseEvent('mousemove', { ...mouse, clientX: left + 80 }));
+  await vi.advanceTimersByTimeAsync(32);
+  expect(map.isMoving()).toBe(true);
+  expect(mapState.followMode).toBe(false);
+  expect(map.getCenter().lng).toBeLessThan(reckonedCenter(0.496)[0]);
+
+  canvas.dispatchEvent(new PointerEvent('pointerup', { ...mouse, buttons: 0, pointerId: 1 }));
+  canvas.dispatchEvent(new MouseEvent('mouseup', { ...mouse, buttons: 0 }));
 });
 
 it('keeps the dead-reckoned ownship when the position becomes stale', async () => {

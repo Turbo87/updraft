@@ -42,10 +42,8 @@ positions.
 The map starts in follow mode. On each animation frame, follow mode centers the
 map on the ownship symbol. The camera keeps the current zoom, bearing, and
 pitch. While a gesture, its inertia, or a zoom animation moves the map, the
-camera does not change. It also does not change while a pointer is down on the
-map, because a camera change resets a gesture that has not started yet. The
-camera centers the map again when the movement ends. Scroll zoom and touch zoom
-keep the map center while follow mode is on.
+camera does not change. The camera centers the map again when the movement ends.
+Scroll zoom and touch zoom keep the map center while follow mode is on.
 
 Dragging the map stops follow mode. The two-finger pan of a pinch zoom does not
 stop it. The flight view then shows the Return to position control. This

@@ -126,8 +126,6 @@
   /** The start of the Return to position ease. */
   let returning: { center: LatLon; zoom: ZoomChange | null; startedAt: number } | null = null;
   let frame: number | undefined;
-  /** Pointers that are down on the map and can start a gesture. */
-  let pressedPointers: number[] = [];
   const mapStyle = $derived(getBasemapStyle(testMode, window.location.origin, basemapGeneration));
   const inlineAirspaceData = $derived(
     testMode ? (testAirspaceData ?? (window as TestWindow).__updraftTestAirspaceData) : undefined,
@@ -201,27 +199,6 @@
     });
   });
 
-  $effect(() => {
-    if (!map) return;
-    let container = map.getCanvasContainer();
-    function press(event: PointerEvent) {
-      pressedPointers.push(event.pointerId);
-    }
-    function release(event: PointerEvent) {
-      pressedPointers = pressedPointers.filter((pointer) => pointer !== event.pointerId);
-      requestFrame();
-    }
-    container.addEventListener('pointerdown', press);
-    window.addEventListener('pointerup', release);
-    window.addEventListener('pointercancel', release);
-    return () => {
-      container.removeEventListener('pointerdown', press);
-      window.removeEventListener('pointerup', release);
-      window.removeEventListener('pointercancel', release);
-      pressedPointers = [];
-    };
-  });
-
   $effect(() => () => {
     if (frame !== undefined) cancelAnimationFrame(frame);
   });
@@ -277,12 +254,12 @@
   /**
    * Centers the map on the ownship and returns whether the camera needs more frames.
    *
-   * `jumpTo()` stops inertia and zoom animations. The camera waits while the
-   * map moves or a pointer is down.
+   * `jumpTo()` stops inertia and zoom animations. The camera waits while the map
+   * moves.
    */
   function follow(ownship: LatLon, now: number): boolean {
     if (!map || !mapState.followMode) return false;
-    if (map.isMoving() || pressedPointers.length > 0) {
+    if (map.isMoving()) {
       // A zoom by the user replaces the zoom of the return.
       if (returning) returning.zoom = null;
       return true;

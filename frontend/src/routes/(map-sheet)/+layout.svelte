@@ -211,9 +211,11 @@ get the state from `getMapSheet()`.
       // The open details end after this effect and restore the camera.
       if (cameraBeforeDetails) cameraBeforeDetails.center = center;
     });
+    // The first frame after the jump shows the position. Tiles that it lacks
+    // are loading then, and the queries wait for their own sources.
     let show = () => (shownPositionKey = key);
-    map.once('idle', show);
-    return () => map.off('idle', show);
+    map.once('render', show);
+    return () => map.off('render', show);
   });
 
   // Fits the camera to the airspace when its details open, and restores the camera when they close.

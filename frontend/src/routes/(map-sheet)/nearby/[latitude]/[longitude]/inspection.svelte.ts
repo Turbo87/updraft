@@ -52,6 +52,11 @@ const LOADING = { type: 'loading' } as const;
 /**
  * Queries the MapLibre hit layers at one selected map position.
  *
+ * Each query runs on a rendered frame after its own source has loaded. It
+ * does not wait for the map `idle` event, because camera animations, symbol
+ * fades, and other sources delay that event, and a moving ownship prevents
+ * it.
+ *
  * Create it during component initialization. Its effects run the queries again
  * when the map, the position or a data generation changes.
  */
@@ -147,7 +152,6 @@ export class MapInspection {
       }
 
       if (
-        !map.isStyleLoaded() ||
         !map.getSource('airspace') ||
         !map.isSourceLoaded('airspace') ||
         !map.getLayer('airspace-hit')
@@ -199,15 +203,14 @@ export class MapInspection {
         );
     };
 
-    // The style is not loaded while any source loads, so the query can only run
-    // after the last source finishes, which need not be the airspace source.
+    // The query runs on the next frame, because the tiles of new data can
+    // still be loading during this event.
     let handleSourceData = (event: MapEventType['sourcedata']) => {
       // Only a `content` event means new data. A camera move sends the other events.
       if (event.sourceId === 'airspace' && event.sourceDataType === 'content') {
         request += 1;
         this.#airspaces = LOADING;
       }
-      query();
     };
 
     let handleError = (event: MapEventType['error']) => {
@@ -217,14 +220,14 @@ export class MapInspection {
       }
     };
 
-    map.on('styledata', query);
+    map.on('render', query);
     map.on('sourcedata', handleSourceData);
     map.on('error', handleError);
     query();
 
     return () => {
       request += 1;
-      map.off('styledata', query);
+      map.off('render', query);
       map.off('sourcedata', handleSourceData);
       map.off('error', handleError);
     };
@@ -257,26 +260,27 @@ export class MapInspection {
         ]),
       );
       this.#waypoints = { type: 'ready', items: [...byId.values()].sort(compareLandableFirst) };
-      map.off('idle', query);
+      map.off('render', query);
     };
 
-    map.on('idle', query);
+    map.on('render', query);
     query();
-    return () => map.off('idle', query);
+    return () => map.off('render', query);
   }
 
   /**
    * Captures the traffic targets at the position once.
    *
-   * The capture waits for the next `idle` event, because the traffic map source
-   * gets a store update only after a delay. Until then, the source can report
-   * that it is loaded while it still holds the earlier targets. Later traffic
-   * updates refresh the captured targets but add no new targets.
+   * The capture waits for the next frame with a loaded traffic source, because
+   * the traffic map source gets a store update only after a delay. Until then,
+   * the source can report that it is loaded while it still holds the earlier
+   * targets. Later traffic updates refresh the captured targets but add no new
+   * targets.
    */
   #queryTraffic(map: MapLibreMap, position: LatLon): () => void {
     let { traffic } = this.#inputs;
     let query = () => {
-      if (!map.getLayer('traffic-hit')) return;
+      if (!map.getLayer('traffic-hit') || !map.isSourceLoaded('traffic')) return;
 
       let point = map.project([position.longitudeDegrees, position.latitudeDegrees]);
       let ids = map.queryRenderedFeatures(point, { layers: ['traffic-hit'] }).map(({ id }) => {
@@ -284,11 +288,11 @@ export class MapInspection {
         return id;
       });
       this.#traffic = { type: 'ready', items: createRetainedTraffic(ids, traffic.current) };
-      map.off('idle', query);
+      map.off('render', query);
     };
 
-    map.on('idle', query);
-    // A map that is already idle fires `idle` again only after a new frame.
+    map.on('render', query);
+    // A map without changes renders no new frame.
     map.triggerRepaint();
     let unsubscribe = traffic.subscribe((_update, currentTargets) => {
       if (this.#traffic.type === 'loading') return;
@@ -299,7 +303,7 @@ export class MapInspection {
     });
 
     return () => {
-      map.off('idle', query);
+      map.off('render', query);
       unsubscribe();
     };
   }

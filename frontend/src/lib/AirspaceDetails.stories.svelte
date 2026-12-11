@@ -7,7 +7,7 @@
   import { fn } from 'storybook/test';
 
   import { AIRSPACE_BROWSER_FIXTURE } from '#lib/map/airspace.fixture.js';
-  import AirspaceDetails from '../routes/airspaces/[id]/AirspaceDetails.svelte';
+  import AirspaceDetails from '../routes/(map-sheet)/airspaces/[id]/AirspaceDetails.svelte';
 
   function createMap({ data, error }: { data?: GeoJSON.FeatureCollection; error?: Error }): Map {
     let source = data

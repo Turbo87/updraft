@@ -24,7 +24,7 @@ get the state from `getMapSheet()`.
    */
   const INSPECTION_ROUTES = new Set([
     '/(map-sheet)/nearby/[latitude]/[longitude]',
-    '/airspaces/[id]',
+    '/(map-sheet)/airspaces/[id]',
     '/traffic/[id]',
     '/waypoints/[id]',
   ]);

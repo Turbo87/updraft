@@ -4,7 +4,7 @@
 
   /** The routes that the inspection links to, and the inspection itself for a new selection. */
   const INSPECTION_ROUTES = new Set([
-    '/nearby/[latitude]/[longitude]',
+    '/(map-sheet)/nearby/[latitude]/[longitude]',
     '/airspaces/[id]',
     '/traffic/[id]',
     '/waypoints/[id]',

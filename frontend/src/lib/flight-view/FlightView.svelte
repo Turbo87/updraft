@@ -74,12 +74,14 @@
   const infoboxes = $derived(flightInfoboxes(instruments, units));
 
   function openNearbyRoute(position: LatLon) {
-    let path = resolve('/nearby/[latitude]/[longitude]', {
+    let path = resolve('/(map-sheet)/nearby/[latitude]/[longitude]', {
       latitude: position.latitudeDegrees.toFixed(6),
       longitude: position.longitudeDegrees.toFixed(6),
     });
     // A new selection replaces the open inspection, so one Back closes it.
-    void goto(path, { replaceState: page.route.id === '/nearby/[latitude]/[longitude]' });
+    void goto(path, {
+      replaceState: page.route.id === '/(map-sheet)/nearby/[latitude]/[longitude]',
+    });
   }
 </script>
 

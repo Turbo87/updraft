@@ -1,5 +1,8 @@
 use bytes::Bytes;
-use igcfile::{BRecord, Extensions, HValue, Policy, Reader, Record, Tlc};
+use igcfile::{
+    BRecord, ExtensionValue, Extensions, GroundSpeed, HValue, OutsideAirTemperature, Policy,
+    Reader, Record, Tlc, TotalEnergyVario, TrueAirspeed, TrueTrack, WindDirection, WindSpeed,
+};
 use indicatif::ProgressStyle;
 use std::{str::FromStr, time::Duration};
 use thiserror::Error;
@@ -175,16 +178,16 @@ impl IgcEventBuilder {
             )
         };
 
-        let speed_over_ground = extension_value::<f64>(extensions, Tlc::GSP, line_number, warnings)
-            .map(|value| Speed::from_kilometers_per_hour(value / 100.0));
+        let speed_over_ground = extension_value::<GroundSpeed>(extensions, line_number, warnings)
+            .map(Speed::from_kilometers_per_hour);
         let rmc = Rmc {
             talker: Talker::Gps,
             utc_time: Some(time),
             status: rmc_status,
             position: Some(position),
             speed_over_ground,
-            course_over_ground: extension_value(extensions, Tlc::TRT, line_number, warnings)
-                .map(Angle::from_degrees),
+            course_over_ground: extension_value::<TrueTrack>(extensions, line_number, warnings)
+                .map(|track| Angle::from_degrees(f64::from(track))),
             date: Some(date),
             magnetic_variation: None,
             mode: None,
@@ -212,7 +215,7 @@ impl IgcEventBuilder {
             utc_time: Some(time),
             position: Some(position),
             fix_quality,
-            satellites_used: extension_value(extensions, SIU, line_number, warnings),
+            satellites_used: untyped_extension_value(extensions, SIU, line_number, warnings),
             hdop: None,
             altitude,
             geoid_separation,
@@ -242,10 +245,10 @@ impl IgcEventBuilder {
             );
         }
 
-        let true_airspeed = extension_value::<f64>(extensions, Tlc::TAS, line_number, warnings)
-            .map(|value| Speed::from_kilometers_per_hour(value / 100.0));
-        let vario = extension_value::<f64>(extensions, Tlc::VAT, line_number, warnings)
-            .map(|value| Speed::from_meters_per_second(value / 100.0));
+        let true_airspeed = extension_value::<TrueAirspeed>(extensions, line_number, warnings)
+            .map(Speed::from_kilometers_per_hour);
+        let vario = extension_value::<TotalEnergyVario>(extensions, line_number, warnings)
+            .map(Speed::from_meters_per_second);
         if true_airspeed.is_some() || vario.is_some() || self.lxwp0.is_some() {
             let lxwp0 = self.lxwp0.get_or_insert_with(empty_lxwp0);
             lxwp0.true_airspeed = true_airspeed;
@@ -255,12 +258,12 @@ impl IgcEventBuilder {
         }
 
         if let Some(outside_air_temperature) =
-            extension_value::<f64>(extensions, Tlc::OAT, line_number, warnings)
+            extension_value::<OutsideAirTemperature>(extensions, line_number, warnings)
         {
             append_igc_sentence(
                 &mut self.payload,
                 Vec::<u8>::try_from(&Plxvs {
-                    outside_air_temperature: Some(outside_air_temperature / 10.0),
+                    outside_air_temperature: Some(outside_air_temperature),
                     mode: None,
                     supply_voltage: None,
                     igc_pressure_altitude: self.pressure_altitude,
@@ -472,24 +475,17 @@ impl Replay {
                     );
                 }
                 (Record::K(record), Some(timestamp)) => {
-                    let wind_direction = extension_value::<f64>(
-                        &record.extensions,
-                        Tlc::WDI,
-                        line_number,
-                        &mut warnings,
-                    )
-                    .map(Angle::from_degrees);
-                    let wind_speed = [WSP, Tlc::WVE]
-                        .into_iter()
-                        .find_map(|code| {
-                            extension_value::<f64>(
-                                &record.extensions,
-                                code,
-                                line_number,
-                                &mut warnings,
-                            )
-                        })
-                        .map(|value| Speed::from_kilometers_per_hour(value / 100.0));
+                    let extensions = &record.extensions;
+                    let wind_direction =
+                        extension_value::<WindDirection>(extensions, line_number, &mut warnings)
+                            .map(|direction| Angle::from_degrees(f64::from(direction)));
+                    let wind_speed =
+                        untyped_extension_value::<f64>(extensions, WSP, line_number, &mut warnings)
+                            .map(|value| value / 100.0)
+                            .or_else(|| {
+                                extension_value::<WindSpeed>(extensions, line_number, &mut warnings)
+                            })
+                            .map(Speed::from_kilometers_per_hour);
                     if wind_direction.is_none() && wind_speed.is_none() {
                         continue;
                     }
@@ -767,14 +763,43 @@ const SIU: Tlc = Tlc::new(*b"SIU");
 /// km/h.
 const WSP: Tlc = Tlc::new(*b"WSP");
 
-/// Reads one numeric extension that the layout declares.
+/// Reads the typed value of one extension that the layout declares.
 ///
-/// Returns `None` without a warning when the layout does not declare `code`.
-/// Returns `None` with a warning when the record length differs from the
-/// layout or the value does not parse.
-fn extension_value<T: FromStr>(
+/// See [`declared_extension_value()`] for the warnings.
+fn extension_value<T: ExtensionValue>(
+    extensions: &Extensions,
+    line_number: usize,
+    warnings: &mut Vec<String>,
+) -> Option<T::Value> {
+    let value = extensions.get::<T>();
+    declared_extension_value(extensions, T::CODE, value, line_number, warnings)
+}
+
+/// Reads one numeric extension without a type in `igcfile`.
+///
+/// See [`declared_extension_value()`] for the warnings.
+fn untyped_extension_value<T: FromStr>(
     extensions: &Extensions,
     code: Tlc,
+    line_number: usize,
+    warnings: &mut Vec<String>,
+) -> Option<T> {
+    let value = extensions
+        .get_bytes(code)
+        .and_then(|bytes| str::from_utf8(bytes).ok())
+        .and_then(|value| value.parse().ok());
+    declared_extension_value(extensions, code, value, line_number, warnings)
+}
+
+/// Returns the value of the extension `code`, and warns when the layout
+/// declares `code` but the record holds no value for it.
+///
+/// The record holds no value when its length differs from the layout or when
+/// the bytes do not decode.
+fn declared_extension_value<T>(
+    extensions: &Extensions,
+    code: Tlc,
+    value: Option<T>,
     line_number: usize,
     warnings: &mut Vec<String>,
 ) -> Option<T> {
@@ -783,23 +808,13 @@ fn extension_value<T: FromStr>(
         .entries()
         .iter()
         .any(|entry| entry.code == code);
-    if !declared {
-        return None;
+    if declared && value.is_none() {
+        warnings.push(format!(
+            "IGC line {line_number}: invalid {code} extension",
+            code = code.as_str()
+        ));
     }
-    match extensions
-        .get_bytes(code)
-        .and_then(|bytes| str::from_utf8(bytes).ok())
-        .and_then(|value| value.parse().ok())
-    {
-        Some(value) => Some(value),
-        None => {
-            warnings.push(format!(
-                "IGC line {line_number}: invalid {code} extension",
-                code = code.as_str()
-            ));
-            None
-        }
-    }
+    value
 }
 
 fn replay_span(duration: Duration, position: Duration) -> Span {
@@ -910,6 +925,28 @@ mod tests {
         assert_some_eq!(
             rmc.course_over_ground.map(|track| track.as_degrees()),
             271.0
+        );
+    }
+
+    #[test]
+    fn maps_a_three_digit_igc_gsp_extension_in_whole_kilometers_per_hour() {
+        let replay = assert_ok!(Replay::from_igc(
+            "HFDTE040726\nI013638GSP\nB1347495200000N00700000EA0304801000185\n"
+        ));
+
+        let speed = assert_some!(first_rmc(&replay.events()[0]).speed_over_ground);
+        assert_abs_diff_eq!(speed.as_kilometers_per_hour(), 185.0, epsilon = 1e-12);
+    }
+
+    #[test]
+    fn maps_a_four_digit_igc_vat_extension_in_tenths() {
+        let replay = assert_ok!(Replay::from_igc(
+            "HFDTE040726\nI013639VAT\nB1347495200000N00700000EA0304801000-012\n"
+        ));
+
+        assert_eq!(
+            first_lxwp0(&replay.events()[0]).vario_samples,
+            [Speed::from_meters_per_second(-1.2)]
         );
     }
 

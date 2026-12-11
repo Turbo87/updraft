@@ -360,7 +360,7 @@ fn interpolate(a: LatLon, b: LatLon, t: f64) -> LatLon {
 }
 
 /// Normalizes a longitude difference in radians into `[-π, π]`.
-fn wrap(radians: f64) -> f64 {
+pub(crate) fn wrap(radians: f64) -> f64 {
     // Most differences are already in range. The early return makes them
     // faster in scalar code.
     if radians.abs() < PI {

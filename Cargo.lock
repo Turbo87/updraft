@@ -2207,15 +2207,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "igc"
-version = "0.3.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "edbf5f99fdf09455902436c6fb6150da421d97da6297d0305bd46c59ea7aa559"
-dependencies = [
- "thiserror 2.0.21",
-]
-
-[[package]]
 name = "igcfile"
 version = "0.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5602,7 +5593,7 @@ dependencies = [
  "approx 0.7.0",
  "claims",
  "criterion",
- "igc",
+ "igcfile",
  "insta",
  "serde",
  "serde_json",

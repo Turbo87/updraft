@@ -36,7 +36,10 @@
 //! The output holds only aggregate values, because a collection of
 //! recorded flights can hold personal data.
 
-use igc::records::{Extendable, Extension, Record};
+use igcfile::{
+    EngineNoiseLevel, ExtensionRecord, GroundSpeed, HValue, Policy, Reader, Record, Tlc,
+    TotalEnergyVario, TrueAirspeed, TrueTrack, WindDirection, WindSpeed,
+};
 use std::collections::BTreeMap;
 use std::fmt;
 use std::ops::Range;
@@ -59,8 +62,6 @@ const ENGINE_SETTLING: Duration = Duration::from_secs(60);
 /// How far above the lowest pressure altitude so far the glider counts as
 /// airborne.
 const AIRBORNE_ALTITUDE_GAIN: Length = Length::from_meters(100.);
-
-const DAY: Duration = Duration::from_secs(24 * 60 * 60);
 
 /// Glider types that recorders write differently from the polar store.
 const GLIDER_TYPE_ALIASES: [(&str, &str); 3] = [
@@ -215,114 +216,91 @@ impl fmt::Display for Exclusion {
     }
 }
 
-/// The B record extensions that the bench reads.
-struct FixLayout<'a> {
-    true_airspeed: Extension<'a>,
-    ground_speed: Extension<'a>,
-    track: Extension<'a>,
-    engine_noise: Option<Extension<'a>>,
-    vario: Option<Extension<'a>>,
-}
+/// The `WSP` extension of LXNAV recorders: the wind speed in hundredths of a
+/// km/h.
+const WSP: Tlc = Tlc::new(*b"WSP");
 
-impl<'a> FixLayout<'a> {
-    fn new(extensions: &[Extension<'a>]) -> Result<Self, Exclusion> {
-        let find = |mnemonic| {
-            extensions
-                .iter()
-                .find(|extension| extension.mnemonic == mnemonic)
-                .cloned()
-        };
-        Ok(Self {
-            true_airspeed: find("TAS").ok_or(Exclusion::NoTrueAirspeed)?,
-            ground_speed: find("GSP").ok_or(Exclusion::NoGroundVelocity)?,
-            track: find("TRT").ok_or(Exclusion::NoGroundVelocity)?,
-            engine_noise: find("ENL"),
-            vario: find("VAT"),
-        })
+/// Checks that a B record layout declares the extensions that the bench
+/// needs.
+fn check_fix_layout(layout: &ExtensionRecord) -> Result<(), Exclusion> {
+    let declares = |code| layout.entries().iter().any(|entry| entry.code == code);
+    if !declares(Tlc::TAS) {
+        return Err(Exclusion::NoTrueAirspeed);
     }
+    if !declares(Tlc::GSP) || !declares(Tlc::TRT) {
+        return Err(Exclusion::NoGroundVelocity);
+    }
+    Ok(())
 }
 
 /// Reads the samples of one recording.
 ///
-/// The bench reads the LXNAV units: hundredths of a kilometre per hour for
-/// speeds and centimetres per second for the vario. It skips B records
-/// with an unreadable extension.
-fn parse(recording: &str) -> Result<Flight, Exclusion> {
+/// The IGC reader dates the B records. The bench skips B records with an
+/// unreadable extension.
+fn parse(recording: Vec<u8>) -> Result<Flight, Exclusion> {
     let mut layout = Err(Exclusion::NoTrueAirspeed);
-    let mut wind_extensions = Vec::new();
     let mut samples = Vec::<Sample>::new();
     let mut glider_type = None;
-    let mut day = Duration::ZERO;
     let mut soaring = SoaringWindow::default();
 
-    for line in recording.lines() {
-        match Record::parse_line(line) {
-            Ok(Record::H(header)) if header.mnemonic == "GTY" => {
-                glider_type = Some(header.data.trim().to_owned());
+    for line in Reader::new(recording, Policy::lenient()) {
+        let Ok(line) = line else {
+            continue;
+        };
+        match (line.record, line.timestamp) {
+            (Record::H(header), _) => {
+                if let HValue::GliderType(text) = header.value {
+                    glider_type = Some(text.decode().trim().to_owned());
+                }
             }
-            Ok(Record::I(definition)) => layout = FixLayout::new(&definition.0.extensions),
-            Ok(Record::J(definition)) => wind_extensions = definition.0.extensions,
-            Ok(Record::B(record)) => {
-                let layout = layout.as_ref().map_err(|exclusion| *exclusion)?;
-                let value = |extension: &Extension<'_>| -> Option<f64> {
-                    record.get_extension(extension).ok()?.trim().parse().ok()
-                };
+            (Record::I(definition), _) => layout = check_fix_layout(&definition),
+            (Record::B(record), Some(timestamp)) => {
+                layout?;
+                let extensions = &record.extensions;
                 let (Some(true_airspeed), Some(ground_speed), Some(track)) = (
-                    value(&layout.true_airspeed),
-                    value(&layout.ground_speed),
-                    value(&layout.track),
+                    extensions.get::<TrueAirspeed>(),
+                    extensions.get::<GroundSpeed>(),
+                    extensions.get::<TrueTrack>(),
                 ) else {
                     continue;
                 };
 
-                let mut time =
-                    day + Duration::from_secs(record.timestamp.seconds_since_midnight().into());
-                if samples
-                    .last()
-                    .is_some_and(|last| time < last.time.since_start())
-                {
-                    day += DAY;
-                    time += DAY;
-                }
-                let pressure_altitude = Length::from_meters(f64::from(record.pressure_alt));
-                let engine_noise = layout.engine_noise.as_ref().and_then(value);
-                let position = LatLon::from_degrees(record.pos.lat.into(), record.pos.lon.into());
+                let time = Duration::from_nanos(timestamp.nanoseconds.try_into().unwrap());
+                let pressure_altitude = Length::from_meters(f64::from(record.pressure_altitude));
+                let engine_noise = extensions.get::<EngineNoiseLevel>().map(f64::from);
+                let position = LatLon::from_degrees(record.lat(), record.lon());
                 // A zero GNSS altitude means the recorder had no fix.
-                let gnss_altitude = (record.gps_alt != 0).then(|| {
-                    let altitude = Length::from_meters(f64::from(record.gps_alt));
+                let gnss_altitude = (record.gnss_altitude != 0).then(|| {
+                    let altitude = Length::from_meters(f64::from(record.gnss_altitude));
                     updraft_egm96::ellipsoidal_to_msl(position, EllipsoidAltitude::new(altitude))
                 });
                 samples.push(Sample {
                     time: Timestamp::from_millis(time.as_millis().try_into().unwrap()),
                     position,
-                    track: Angle::from_degrees(track),
-                    ground_speed: hundredths_kmh(ground_speed),
-                    true_airspeed: hundredths_kmh(true_airspeed),
+                    track: Angle::from_degrees(f64::from(track)),
+                    ground_speed: Speed::from_kilometers_per_hour(ground_speed),
+                    true_airspeed: Speed::from_kilometers_per_hour(true_airspeed),
                     pressure_altitude: PressureAltitude::new(pressure_altitude),
                     gnss_altitude,
-                    recorded_vario: layout
-                        .vario
-                        .as_ref()
-                        .and_then(value)
-                        .map(|vario| vario / 100.),
+                    recorded_vario: extensions.get::<TotalEnergyVario>(),
                     recorded_wind: None,
                     scored: soaring.observe(time, pressure_altitude, engine_noise),
                     phase: Phase::Cruise,
                 });
             }
-            Ok(Record::K(record)) => {
-                let value = |mnemonic| -> Option<f64> {
-                    let extension = wind_extensions
-                        .iter()
-                        .find(|extension| extension.mnemonic == mnemonic)?;
-                    record.get_extension(extension).ok()?.trim().parse().ok()
-                };
-                let speed = value("WSP").or_else(|| value("WVE"));
+            (Record::K(record), _) => {
+                let extensions = &record.extensions;
+                let speed = extensions
+                    .get_bytes(WSP)
+                    .and_then(|bytes| std::str::from_utf8(bytes).ok()?.parse::<f64>().ok())
+                    .map(|value| value / 100.)
+                    .or_else(|| extensions.get::<WindSpeed>());
                 if let (Some(sample), Some(direction), Some(speed)) =
-                    (samples.last_mut(), value("WDI"), speed)
+                    (samples.last_mut(), extensions.get::<WindDirection>(), speed)
                 {
-                    let direction = Angle::from_degrees(direction);
-                    sample.recorded_wind = Some(Wind::new(direction, hundredths_kmh(speed)));
+                    let direction = Angle::from_degrees(f64::from(direction));
+                    let speed = Speed::from_kilometers_per_hour(speed);
+                    sample.recorded_wind = Some(Wind::new(direction, speed));
                 }
             }
             _ => {}
@@ -469,10 +447,6 @@ impl SoaringWindow {
             .is_some_and(|since| time.saturating_sub(since) >= ENGINE_SETTLING)
             && altitude >= lowest + AIRBORNE_ALTITUDE_GAIN
     }
-}
-
-fn hundredths_kmh(value: f64) -> Speed {
-    Speed::from_kilometers_per_hour(value / 100.)
 }
 
 /// The wind vector in m/s towards east and north.
@@ -852,7 +826,7 @@ struct Bench {
 impl Bench {
     fn add_file(&mut self, path: &Path) {
         let recording = std::fs::read(path).expect("the recording is readable");
-        match parse(&String::from_utf8_lossy(&recording)) {
+        match parse(recording) {
             Ok(flight) => {
                 self.included += 1;
                 self.without_polar += usize::from(flight.polar.is_none());

@@ -32,7 +32,7 @@
 //! The output holds only aggregate values, because a collection of
 //! recorded flights can hold personal data.
 
-use igc::records::Record;
+use igcfile::{Policy, Reader, Record};
 use std::collections::{BTreeMap, BTreeSet};
 use std::f64::consts::TAU;
 use std::fmt;
@@ -116,8 +116,7 @@ fn main() {
     }
     for path in &paths {
         if has_extension(path, "igc") {
-            let bytes = std::fs::read(path).expect("the IGC file is readable");
-            bench.add_igc(&String::from_utf8_lossy(&bytes));
+            bench.add_igc(std::fs::read(path).expect("the IGC file is readable"));
         }
     }
     print!("{bench}");
@@ -248,14 +247,22 @@ fn replay(recording: &[u8], correction: bool) -> (Vec<Fix>, BTreeMap<String, Vec
 }
 
 /// Reads the B record positions of an IGC file.
-fn igc_path(recording: &str) -> Vec<(f64, LatLon)> {
-    recording
-        .lines()
-        .filter_map(|line| match Record::parse_line(line) {
-            Ok(Record::B(record)) => Some((
-                f64::from(record.timestamp.seconds_since_midnight()),
-                LatLon::from_degrees(record.pos.lat.into(), record.pos.lon.into()),
-            )),
+///
+/// The times are seconds since midnight UTC, like the NMEA times of the bench.
+fn igc_path(recording: Vec<u8>) -> Vec<(f64, LatLon)> {
+    Reader::new(recording, Policy::lenient())
+        .filter_map(|line| match line.ok()?.record {
+            Record::B(record) => {
+                let time = record.time();
+                let seconds = u32::from(time.hour()) * 3600
+                    + u32::from(time.minute()) * 60
+                    + u32::from(time.second());
+                let fraction = f64::from(time.nanosecond()) / 1e9;
+                Some((
+                    f64::from(seconds) + fraction,
+                    LatLon::from_degrees(record.lat(), record.lon()),
+                ))
+            }
             _ => None,
         })
         .collect()
@@ -826,7 +833,7 @@ impl Bench {
     ///
     /// The match uses the corrected positions. A target matches at most one
     /// IGC file.
-    fn add_igc(&mut self, recording: &str) {
+    fn add_igc(&mut self, recording: Vec<u8>) {
         let path = igc_path(recording);
         let matched = self
             .corrected

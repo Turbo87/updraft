@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { AirspaceFeature } from '#lib/airspace.js';
   import type { ClimbAverageMethod } from '#lib/protocol/generated/ClimbAverageMethod.js';
   import type { GpsInstruments } from '#lib/protocol/generated/GpsInstruments.js';
   import type { LatLon } from '#lib/protocol/generated/LatLon.js';
@@ -6,7 +7,6 @@
   import type { UnitSettings } from '#lib/protocol/generated/UnitSettings.js';
   import type { WaypointArrival } from './arrivals.svelte';
   import type {
-    InspectedAirspace,
     InspectionResult,
     RetainedTraffic,
     WaypointInspectionResult,
@@ -23,7 +23,7 @@
     waypoints: WaypointInspectionResult;
     /** The arrivals at the landable waypoints, by waypoint ID. */
     arrivals: ReadonlyMap<string, WaypointArrival>;
-    airspaces: InspectionResult<InspectedAirspace>;
+    airspaces: InspectionResult<AirspaceFeature>;
     traffic: InspectionResult<RetainedTraffic>;
     locale: Locale;
     ownship: GpsInstruments | null;

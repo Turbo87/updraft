@@ -811,6 +811,44 @@ test('does not reload the list when the map moves behind the airspace details', 
   expect(await readMapCenter(page)).toEqual({ latitudeDegrees: 0, longitudeDegrees: 0 });
 });
 
+test('highlights the airspace only while its details are open', async ({ page, app }) => {
+  let list = await openAirspaceList(page, app, 2);
+  let row = list.getByRole('link', { name: /Airspace 2/ });
+  expect(await readHighlightedAirspaceIds(page)).toEqual([]);
+
+  let menuLink = page.getByRole('link', { name: 'Main menu' });
+  let backToMap = page.getByRole('button', { name: 'Back to map' });
+  let closeDetails = [
+    () => page.getByRole('button', { name: 'Back', exact: true }).click(),
+    async () => {
+      await menuLink.click();
+      await expect(page).toHaveURL('/menu');
+      await expect.poll(() => readHighlightedAirspaceIds(page)).toEqual([]);
+      await page.goBack();
+      await expect.poll(() => readHighlightedAirspaceIds(page)).toEqual(['1:0:1']);
+      await page.goBack();
+    },
+    () => clickMapPosition(page, { latitudeDegrees: 50.82, longitudeDegrees: 6.17 }),
+    () => backToMap.click(),
+  ];
+  for (let close of closeDetails) {
+    await row.click();
+    await expect.poll(() => readHighlightedAirspaceIds(page)).toEqual(['1:0:1']);
+    await close();
+    await expect.poll(() => readHighlightedAirspaceIds(page)).toEqual([]);
+  }
+});
+
+test('removes the airspace highlight when the catalog changes', async ({ page, app }) => {
+  let details = await openDirectAirspaceDetails(page, app);
+  await expect.poll(() => readHighlightedAirspaceIds(page)).toEqual(['1:0:0']);
+
+  await emitAirspace(app, { type: 'active', generation: 2 });
+  await expect(details.getByText('Airspace not found.')).toBeVisible();
+  await expect(details.getByRole('heading', { level: 1 })).toHaveText('Airspace');
+  await expect.poll(() => readHighlightedAirspaceIds(page)).toEqual([]);
+});
+
 test('removes the list and the airspace details from the history on close', async ({
   page,
   app,
@@ -1223,6 +1261,16 @@ async function readAirspaceMapState(page: Page): Promise<AirspaceMapState | null
       layerOrder,
       renderedLayerIds,
     };
+  });
+}
+
+/** Reads the IDs of the airspaces that the map draws with a highlight. */
+async function readHighlightedAirspaceIds(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    let map = window.__updraftApp?.mapState.map;
+    if (!map?.getLayer('selected-airspace-outline')) return [];
+    let features = map.queryRenderedFeatures({ layers: ['selected-airspace-outline'] });
+    return [...new Set(features.map(({ properties }) => properties.id as string))];
   });
 }
 

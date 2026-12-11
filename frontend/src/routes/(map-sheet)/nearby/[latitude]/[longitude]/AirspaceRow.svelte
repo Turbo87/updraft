@@ -1,8 +1,8 @@
 <script lang="ts">
+  import type { AirspaceFeature } from '#lib/airspace.js';
   import type { AltitudeUnit } from '#lib/protocol/generated/AltitudeUnit.js';
   import type { LatLon } from '#lib/protocol/generated/LatLon.js';
   import type { Locale } from '#lib/protocol/generated/Locale.js';
-  import type { InspectedAirspace } from './inspection.svelte';
 
   import { resolve } from '$app/paths';
 
@@ -13,7 +13,7 @@
   import { formatAirspaceType } from '../../../airspaces/[id]/airspace-format';
 
   type Props = {
-    airspace: InspectedAirspace;
+    airspace: AirspaceFeature;
     /** The selected position, which the outline icon marks. */
     position: LatLon;
     altitudeUnit: AltitudeUnit;

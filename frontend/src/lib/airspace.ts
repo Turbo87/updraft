@@ -1,3 +1,4 @@
+import type { Feature, Geometry } from 'geojson';
 import type { AltitudeUnit } from '#lib/protocol/generated/AltitudeUnit.js';
 
 import { convertAltitude } from '#lib/units.js';
@@ -57,6 +58,15 @@ export type AirspaceProperties = {
   lowerLimitMin?: AirspaceLimit;
   upperLimitMax?: AirspaceLimit;
 };
+
+/**
+ * A full feature of the `airspace` map source.
+ *
+ * The features of a MapLibre hit query are not full features. They are clipped
+ * to map tiles, and they keep nested properties, such as the limits, only as
+ * JSON strings.
+ */
+export type AirspaceFeature = Feature<Geometry, AirspaceProperties>;
 
 /**
  * Formats an airspace limit in the selected altitude unit.

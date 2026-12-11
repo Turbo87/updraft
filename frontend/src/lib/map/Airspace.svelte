@@ -23,10 +23,15 @@
   type Props = {
     data: GeoJSONSourceSpecification['data'];
     beforeId: string;
+    /** Makes the airspaces fainter, so that the selected airspace stands out. */
+    dimmed: boolean;
   };
 
-  let { data, beforeId }: Props = $props();
+  let { data, beforeId, dimmed }: Props = $props();
 
+  const dimPaint = $derived<NonNullable<LineLayerSpecification['paint']>>(
+    dimmed ? { 'line-layer-opacity': 0.3 } : {},
+  );
   const outlinePaint: NonNullable<LineLayerSpecification['paint']> = {
     'line-color': outlineColor,
     'line-width': outlineWidth,
@@ -66,7 +71,7 @@
     layout={{
       'line-sort-key': ['match', ['get', 'type'], restrictedBandTypes, 2, zoneBandTypes, 0, 1],
     }}
-    paint={bandPaint}
+    paint={{ ...bandPaint, ...dimPaint }}
   />
   <LineLayer
     id="airspace-outline"
@@ -87,6 +92,6 @@
         0,
       ],
     }}
-    paint={outlinePaint}
+    paint={{ ...outlinePaint, ...dimPaint }}
   />
 </GeoJSONSource>

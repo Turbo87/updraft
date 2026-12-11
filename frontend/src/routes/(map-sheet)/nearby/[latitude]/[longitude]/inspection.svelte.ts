@@ -1,6 +1,6 @@
-import type { Feature, FeatureCollection } from 'geojson';
+import type { FeatureCollection } from 'geojson';
 import type { GeoJSONSource, MapEventType, Map as MapLibreMap } from 'maplibre-gl';
-import type { AirspaceLimit, AirspaceProperties } from '#lib/airspace.js';
+import type { AirspaceFeature, AirspaceLimit } from '#lib/airspace.js';
 import type { MapState } from '#lib/map-state.svelte.js';
 import type { LatLon } from '#lib/protocol/generated/LatLon.js';
 import type { PublishedTrafficTarget } from '#lib/protocol/generated/PublishedTrafficTarget.js';
@@ -12,14 +12,6 @@ import type { WaypointFeature } from '#lib/waypoints.js';
 import { untrack } from 'svelte';
 
 import { LANDABLE_WAYPOINT_KINDS } from '#lib/waypoints.js';
-
-/**
- * An airspace that the inspection found, as the full feature of the airspace source.
- *
- * Rendered hit features are clipped to tiles and keep nested properties, such
- * as the limits, only as JSON strings.
- */
-export type InspectedAirspace = Feature<Feature['geometry'], AirspaceProperties>;
 
 /**
  * A traffic target that the inspection found at the selected position.
@@ -64,7 +56,7 @@ const LOADING = { type: 'loading' } as const;
  * when the map, the position or a data generation changes.
  */
 export class MapInspection {
-  #airspaces = $state.raw<InspectionResult<InspectedAirspace>>(LOADING);
+  #airspaces = $state.raw<InspectionResult<AirspaceFeature>>(LOADING);
   #waypoints = $state.raw<WaypointInspectionResult>(LOADING);
   #traffic = $state.raw<InspectionResult<RetainedTraffic>>(LOADING);
   #inputs: Inputs;
@@ -124,7 +116,7 @@ export class MapInspection {
     return this.#waypoints;
   }
 
-  get airspaces(): InspectionResult<InspectedAirspace> {
+  get airspaces(): InspectionResult<AirspaceFeature> {
     return this.#airspaces;
   }
 
@@ -192,7 +184,7 @@ export class MapInspection {
             );
             this.#airspaces = {
               type: 'ready',
-              items: (ids.flatMap((id) => features.get(id) ?? []) as InspectedAirspace[]).sort(
+              items: (ids.flatMap((id) => features.get(id) ?? []) as AirspaceFeature[]).sort(
                 (a, b) =>
                   limitMeters(a.properties.lowerLimit, groundElevation) -
                   limitMeters(b.properties.lowerLimit, groundElevation),

@@ -26,6 +26,8 @@ declare global {
     __updraftFake?: FakeClient;
     __updraftTestAirspaceData?: GeoJSONSourceSpecification['data'];
     __updraftTestWaypointData?: GeoJSONSourceSpecification['data'];
+    /** The map zooms that a test records. */
+    __zooms?: number[];
   }
 }
 

@@ -143,6 +143,25 @@ to 30% opacity below the highlight. The highlight is below the trail, the
 traffic, and the ownship. It ends when the details close or when the detail link
 becomes invalid.
 
+When the details open, the camera shows the whole airspace in the map area that
+the sheet does not cover. A margin of 32 pixels stays around the airspace. The
+camera fits the airspace again when the sheet changes between peek and half. It
+does not move at full height. The fit keeps the bearing of the map. It does not
+zoom in closer than zoom 12, so that the surroundings of a small airspace stay
+visible. An airspace that is too large for the minimum zoom 6 does not fit. The
+camera then shows the tapped position in the middle. Without a tapped position,
+it shows the center of the airspace.
+
+When the details end, the camera moves back to its earlier center and zoom. In
+follow mode, the map uses the ownship as the center. After a map tap, the new
+position is the center, and the camera jumps to it. The details end when the user goes back, closes the
+sheet, taps the map, or opens another screen, and when the detail link becomes
+invalid.
+
+When the user drags, zooms, rotates, or tilts the map while the details are
+open, the camera neither fits the airspace again nor returns. The next details
+that open fit their airspace again.
+
 The catalog generation changes the resource URL after an import, removal, or
 activation change.
 

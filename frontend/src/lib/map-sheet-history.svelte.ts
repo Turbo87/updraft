@@ -26,6 +26,8 @@ let openedFromMap = false;
 
 let detailsOpenedFromList = $state(false);
 
+let selectingPosition = false;
+
 /** Resolves the promise of `goBackToList()`. */
 let finishBack: (() => void) | undefined;
 
@@ -65,6 +67,11 @@ export async function goBackToList() {
   await finished;
 }
 
+/** Tells whether `openNearby()` is on its way to the new position. */
+export function isSelectingPosition(): boolean {
+  return selectingPosition;
+}
+
 /**
  * Opens the map inspector at a position.
  *
@@ -72,6 +79,15 @@ export async function goBackToList() {
  * From the airspace details, it also removes the entry of the details.
  */
 export async function openNearby(position: LatLon) {
+  selectingPosition = true;
+  try {
+    await goToNearby(position);
+  } finally {
+    selectingPosition = false;
+  }
+}
+
+async function goToNearby(position: LatLon) {
   if (page.route.id === AIRSPACE_ROUTE) {
     if (detailsOpenedFromList) await goBackToList();
     // Puts the map below the map inspector.

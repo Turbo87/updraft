@@ -1,13 +1,16 @@
+import type { AirspaceOperatingPeriod } from '#lib/airspace.js';
+
 import { describe, expect, it } from 'vitest';
 
 import {
   formatAirspaceActivity,
   formatAirspaceDateTime,
-  formatAirspaceDay,
+  formatAirspaceDays,
   formatAirspaceType,
   formatLimitConversion,
   formatOfficialLimit,
   formatOperatingTime,
+  groupOperatingPeriods,
 } from './airspace-format';
 
 it('formats airspace dates for the selected locale', () => {
@@ -41,11 +44,90 @@ describe('formatOperatingTime', () => {
   });
 });
 
-it('formats types, activities, and operating days for the selected locale', () => {
+it('formats types and activities for the selected locale', () => {
   expect(formatAirspaceType(4, 'en')).toBe('Control zone');
   expect(formatAirspaceType(4, 'de')).toBe('Kontrollzone');
   expect(formatAirspaceActivity(5, 'en')).toBe('Hang gliding or paragliding');
-  expect(formatAirspaceDay(6, 'de')).toBe('Sonntag');
+});
+
+describe('formatAirspaceDays', () => {
+  it('formats consecutive days as a range', () => {
+    expect(formatAirspaceDays([0, 1, 2, 3, 4], 'en')).toBe('Mon–Fri');
+    expect(formatAirspaceDays([0, 1, 2, 3, 4], 'de')).toBe('Mo–Fr');
+    expect(formatAirspaceDays([0, 1, 2, 3, 4, 5, 6], 'en')).toBe('Mon–Sun');
+  });
+
+  it('lists separate days', () => {
+    expect(formatAirspaceDays([5], 'en')).toBe('Sat');
+    expect(formatAirspaceDays([0, 1, 2, 4], 'en')).toBe('Mon–Wed, Fri');
+    expect(formatAirspaceDays([0, 6], 'en')).toBe('Mon, Sun');
+  });
+});
+
+describe('groupOperatingPeriods', () => {
+  let period = {
+    byNotam: false,
+    dayOfWeek: 0,
+    publicHolidaysExcluded: false,
+    startTime: '07:00',
+    endTime: '16:00',
+    sunrise: false,
+    sunset: false,
+  };
+
+  /** Groups the periods and returns the days and the time of each group. */
+  function group(...periods: Partial<AirspaceOperatingPeriod>[]) {
+    let groups = groupOperatingPeriods(periods.map((values) => ({ ...period, ...values })));
+    return groups.map(({ days, period }) => [days, formatOperatingTime(period)]);
+  }
+
+  it('groups days that differ only in the day', () => {
+    expect(group({}, { dayOfWeek: 1 }, { dayOfWeek: 3 })).toEqual([[[0, 1, 3], '07:00–16:00']]);
+  });
+
+  it('ignores zero seconds', () => {
+    expect(group({}, { dayOfWeek: 1, startTime: '07:00:00' })).toEqual([[[0, 1], '07:00–16:00']]);
+  });
+
+  it.each<[string, Partial<AirspaceOperatingPeriod>]>([
+    ['time', { startTime: '08:00' }],
+    ['sunset', { endTime: undefined, sunset: true }],
+    ['absent time', { startTime: undefined, endTime: undefined }],
+    ['public holidays', { publicHolidaysExcluded: true }],
+    ['NOTAM flag', { byNotam: true }],
+    ['remarks', { remarks: 'GLIDING ONLY' }],
+  ])('separates days with a different %s', (_, values) => {
+    let groups = group({}, { ...values, dayOfWeek: 1 }, { dayOfWeek: 2 });
+
+    expect(groups.map(([days]) => days)).toEqual([[0, 2], [1]]);
+  });
+
+  it('groups each of several periods on one day', () => {
+    let morning = { endTime: '12:00' };
+    let afternoon = { startTime: '13:00' };
+
+    expect(
+      group(morning, afternoon, { ...morning, dayOfWeek: 1 }, { ...afternoon, dayOfWeek: 1 }),
+    ).toEqual([
+      [[0, 1], '07:00–12:00'],
+      [[0, 1], '13:00–16:00'],
+    ]);
+  });
+
+  it('merges equal periods on one day', () => {
+    expect(group({}, {})).toEqual([[[0], '07:00–16:00']]);
+  });
+
+  it('sorts the groups by day', () => {
+    let weekend = { startTime: '09:00' };
+
+    expect(
+      group({ ...weekend, dayOfWeek: 6 }, {}, { ...weekend, dayOfWeek: 5 }, { dayOfWeek: 1 }),
+    ).toEqual([
+      [[0, 1], '07:00–16:00'],
+      [[5, 6], '09:00–16:00'],
+    ]);
+  });
 });
 
 it('formats limits in their official unit', () => {

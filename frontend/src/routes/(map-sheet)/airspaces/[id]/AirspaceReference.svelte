@@ -7,10 +7,11 @@
   import {
     formatAirspaceActivity,
     formatAirspaceDateTime,
-    formatAirspaceDay,
+    formatAirspaceDays,
     formatLimitConversion,
     formatOfficialLimit,
     formatOperatingTime,
+    groupOperatingPeriods,
   } from './airspace-format';
 
   type Props = {
@@ -83,9 +84,9 @@
     <div>
       <dt>{m.operating_hours_label()}</dt>
       <dd>
-        {#each hours.operatingHours as period (period)}
+        {#each groupOperatingPeriods(hours.operatingHours) as { days, period } (period)}
           <span class="value">
-            <span>{formatAirspaceDay(period.dayOfWeek, locale)}</span>
+            <span>{formatAirspaceDays(days, locale)}</span>
             <span class="numeric">{formatOperatingTime(period)}</span>
           </span>
           {#if period.byNotam && !properties.byNotam}
@@ -96,7 +97,7 @@
           {/if}
           {@render secondary(period.remarks)}
         {/each}
-        {@render secondary(hours.remarks)}
+        {#if hours.remarks}<span class="secondary hours-remarks">{hours.remarks}</span>{/if}
       </dd>
     </div>
   {/if}
@@ -212,6 +213,11 @@
     color: var(--color-text-muted);
     font-size: 0.9375rem;
     font-weight: 500;
+  }
+
+  /* The gap separates the remarks of all periods from the notes of the last period. */
+  .hours-remarks {
+    margin-top: var(--space-2);
   }
 
   /* The space of the numeric font is too narrow before a parenthesis. */

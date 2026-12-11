@@ -85,7 +85,7 @@ describe('AirspaceReference.svelte', () => {
           ],
           [
             "Operating hours",
-            "Sunday Sunrise–Sunset Public holidays excluded DAYLIGHT HOURS LOCAL TIME",
+            "Sun Sunrise–Sunset Public holidays excluded DAYLIGHT HOURS LOCAL TIME",
           ],
           [
             "Activation",
@@ -168,22 +168,10 @@ describe('AirspaceReference.svelte', () => {
       }),
     ).toMatchInlineSnapshot(`
       [
-        "Monday 07:00–16:00",
+        "Mon–Fri 07:00–16:00",
         "Public holidays excluded",
         "ACTIVE FOR GLIDING",
-        "Tuesday 07:00–16:00",
-        "Public holidays excluded",
-        "ACTIVE FOR GLIDING",
-        "Wednesday 07:00–16:00",
-        "Public holidays excluded",
-        "ACTIVE FOR GLIDING",
-        "Thursday 07:00–16:00",
-        "Public holidays excluded",
-        "ACTIVE FOR GLIDING",
-        "Friday 07:00–16:00",
-        "Public holidays excluded",
-        "ACTIVE FOR GLIDING",
-        "Saturday 08:00–12:00",
+        "Sat 08:00–12:00",
         "Public holidays excluded",
         "LOCAL TIME",
       ]
@@ -209,8 +197,8 @@ describe('AirspaceReference.svelte', () => {
 
     expect(await hoursLines(hoursOfOperation, { byNotam: true })).toMatchInlineSnapshot(`
       [
-        "Friday 07:00–16:00",
-        "Saturday",
+        "Fri 07:00–16:00",
+        "Sat",
       ]
     `);
   });

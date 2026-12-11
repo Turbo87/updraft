@@ -47,7 +47,7 @@
     "storybook": "11.0.3",
     "svelte": "5.60.2",
     "svelte-check": "4.7.9",
-    "svelte-maplibre-gl": "2.2.1",
+    "svelte-maplibre-gl": "2.3.0",
     "typescript": "6.0.3",
     "unocss": "66.14.0",
     "vite": "8.4.2",

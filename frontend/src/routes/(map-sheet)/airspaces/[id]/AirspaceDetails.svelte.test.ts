@@ -35,11 +35,12 @@ it('shows the reference section of the airspace with the ID', async () => {
   await expect.element(page.getByText('Köln RMZ')).not.toBeInTheDocument();
 });
 
-it('shows the relation, the limits, and the radio box above the reference section', async () => {
+it('shows the relation, the altitude bar, the limits, and the radio box above the reference section', async () => {
   let { container } = await render(AirspaceDetails, {
     units: UNITS,
     instruments: {
       ...EMPTY_INSTRUMENTS,
+      altitudeAgl: { meters: 1500, stale: false },
       derived: {
         ...EMPTY_DERIVED_INSTRUMENTS,
         altitude: { altitudeMslMeters: 1600, stale: false },
@@ -56,4 +57,5 @@ it('shows the relation, the limits, and the radio box above the reference sectio
   expect(text).toMatch(
     /^Horizontal – Unavailable Vertical 76 m above Upper limit 1524 m Lower limit GND TOWER 123.450 MHz 121.500 Squawk 0123 Name /,
   );
+  expect(container.querySelector('.bar .ground')).not.toBeNull();
 });

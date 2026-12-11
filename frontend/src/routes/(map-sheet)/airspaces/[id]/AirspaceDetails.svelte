@@ -10,11 +10,13 @@
 
   import AirspaceLimits from '#lib/AirspaceLimits.svelte';
   import Button from '#lib/Button.svelte';
+  import { airspaceBand, airspaceOutlineStyle } from '#lib/map/airspace-style.js';
   import { m } from '#lib/paraglide/messages.js';
   import { relativeLimits, verticalRelation } from './airspace-relation';
   import AirspaceRadio from './AirspaceRadio.svelte';
   import AirspaceReference from './AirspaceReference.svelte';
   import AirspaceRelation from './AirspaceRelation.svelte';
+  import AltitudeBar from './AltitudeBar.svelte';
 
   type QueryState =
     | { type: 'loading' }
@@ -108,6 +110,7 @@
   {:else}
     {@const properties = queryState.airspace.properties}
     {@const limits = relativeLimits(properties.lowerLimit, properties.upperLimit, instruments, qnh)}
+    {@const outlineColor = airspaceOutlineStyle(properties.type).color}
     <div class="overview">
       <!-- TODO: Show the horizontal distance (https://github.com/Turbo87/updraft/issues/674). -->
       <AirspaceRelation
@@ -115,6 +118,12 @@
         vertical={verticalRelation(limits)}
         altitudeUnit={units.altitude}
         distanceUnit={units.distance}
+      />
+      <AltitudeBar
+        {limits}
+        altitudeAgl={instruments.altitudeAgl}
+        {outlineColor}
+        fillColor={airspaceBand(properties.type, properties.icaoClass)?.color ?? outlineColor}
       />
       <div class="limits">
         <AirspaceLimits

@@ -186,8 +186,8 @@ later. Rows with equal lower limits keep the map hit order.
 The header of the details shows the name on one line, then the class badge and
 the type. While the details are scrolled, the header shows only the name.
 
-A row of boxes shows the position of the ownship relative to the airspace and
-the upper and the lower limit. The limits show in the display unit. The
+A row of boxes shows the position of the ownship relative to the airspace, an
+altitude bar, and the upper and the lower limit. The limits show in the display unit. The
 horizontal distance shows "–", because the app does not calculate it yet. The
 vertical distance is the height of the ownship above the upper limit or below
 the lower limit. Between the limits, the box shows "Inside".
@@ -203,6 +203,12 @@ The vertical distance compares each limit with a value of the ownship:
 
 The vertical distance shows "–" if it depends on an unknown value. It uses the
 stale-value color if it depends on a stale value.
+
+The altitude bar shows the airspace in its map colors and the ownship altitude
+as a line. It shows the ground if it is less than 600 m below the lower limit.
+The line uses the stale-value color if the bar depends on a stale value. The bar
+shows "–" if it cannot place a limit. It needs the terrain elevation below the
+ownship to place the ground as a limit.
 
 A box below the row shows the primary frequency and the primary
 squawk. The header of the frequency is the station name, or "Frequency" if there

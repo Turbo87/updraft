@@ -1,14 +1,14 @@
 //! Checks physical estimator properties against a recorded flight.
 
 use claims::{assert_ge, assert_le};
-use igc::records::Record;
+use igcfile::{GroundSpeed, Policy, Reader, Record, TrueAirspeed, TrueTrack};
 use std::time::Duration;
 use updraft_geo::LatLon;
 use updraft_polar::{GlidePolar, POLAR_STORE};
-use updraft_units::{Angle, EllipsoidAltitude, Length, PressureAltitude};
+use updraft_units::{Angle, EllipsoidAltitude, Length, PressureAltitude, Speed};
 
 use super::estimator::{Estimate, Estimator, Fix};
-use super::recording_support::{extension, hundredths_kmh, seconds};
+use super::recording_support::{elapsed, extension};
 use super::sample::SampleAcceptance::Accepted;
 
 const RECORDING: &str = include_str!("../../../../testdata/weglide_1141558.igc");
@@ -25,42 +25,37 @@ struct Sample {
 fn replay() -> Vec<Sample> {
     let mut estimator = Estimator::new();
     estimator.set_polar(polar());
-    let mut extensions = Vec::new();
     let mut samples = Vec::new();
 
-    for line in RECORDING.lines() {
-        match Record::parse_line(line) {
-            Ok(Record::I(definition)) => extensions = definition.0.extensions,
-            Ok(Record::B(record)) => {
-                let value = |mnemonic| extension(&record, &extensions, mnemonic);
-                let time = seconds(&record.timestamp);
-                let air_speed = hundredths_kmh(value("TAS"));
-                assert_eq!(estimator.air_speed(time, air_speed), Accepted);
-                estimator.position(LatLon::from_degrees(
-                    f64::from(record.pos.lat),
-                    f64::from(record.pos.lon),
-                ));
-                let _ = estimator.fix(
+    for line in Reader::new(RECORDING, Policy::lenient()) {
+        let line = line.expect("the recording has only valid lines");
+        if let (Record::B(record), Some(timestamp)) = (line.record, line.timestamp) {
+            let extensions = &record.extensions;
+            let time = elapsed(timestamp);
+            let air_speed = Speed::from_kilometers_per_hour(extension::<TrueAirspeed>(extensions));
+            assert_eq!(estimator.air_speed(time, air_speed), Accepted);
+            estimator.position(LatLon::from_degrees(record.lat(), record.lon()));
+            let _ = estimator.fix(
+                time,
+                &Fix {
+                    track: Angle::from_degrees(f64::from(extension::<TrueTrack>(extensions))),
+                    ground_speed: Speed::from_kilometers_per_hour(extension::<GroundSpeed>(
+                        extensions,
+                    )),
+                },
+            );
+            if record.gnss_altitude != 0 {
+                let _ = estimator.gnss_altitude(
                     time,
-                    &Fix {
-                        track: Angle::from_degrees(value("TRT")),
-                        ground_speed: hundredths_kmh(value("GSP")),
-                    },
+                    EllipsoidAltitude::new(Length::from_meters(f64::from(record.gnss_altitude))),
                 );
-                if record.gps_alt != 0 {
-                    let _ = estimator.gnss_altitude(
-                        time,
-                        EllipsoidAltitude::new(Length::from_meters(f64::from(record.gps_alt))),
-                    );
-                }
-                let _ = estimator.pressure_altitude(
-                    time,
-                    PressureAltitude::new(Length::from_meters(f64::from(record.pressure_alt))),
-                );
-                let state = estimator.estimate();
-                samples.push(Sample { time, state });
             }
-            _ => {}
+            let _ = estimator.pressure_altitude(
+                time,
+                PressureAltitude::new(Length::from_meters(f64::from(record.pressure_altitude))),
+            );
+            let state = estimator.estimate();
+            samples.push(Sample { time, state });
         }
     }
     samples

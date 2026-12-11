@@ -1,7 +1,7 @@
 //! Task detection cost over a synthetic task for a recorded flight.
 
 use criterion::{Criterion, criterion_group, criterion_main};
-use igc::records::Record;
+use igcfile::{Policy, Reader, Record};
 use std::hint::black_box;
 use updraft_core::{
     ChangeTask, Core, Fix, GetTask, InternalGps, NavigationTarget, SettingsSnapshot, TaskCommand,
@@ -24,12 +24,14 @@ const TURNPOINTS: [(&str, f64, f64); 4] = [
 
 fn fixes() -> Vec<(Timestamp, Fix)> {
     let mut fixes = Vec::new();
-    for line in RECORDING.lines() {
-        if let Ok(Record::B(record)) = Record::parse_line(line) {
-            let seconds = record.timestamp.seconds_since_midnight();
-            let at = Timestamp::from_millis(u64::from(seconds) * 1000);
+    for line in Reader::new(RECORDING, Policy::lenient()) {
+        if let Ok(line) = line
+            && let (Record::B(record), Some(timestamp)) = (line.record, line.timestamp)
+        {
+            let millis = u64::try_from(timestamp.nanoseconds / 1_000_000).unwrap();
+            let at = Timestamp::from_millis(millis);
             let fix = Fix {
-                position: LatLon::from_degrees(record.pos.lat.into(), record.pos.lon.into()),
+                position: LatLon::from_degrees(record.lat(), record.lon()),
                 altitude_ellipsoid: None,
                 track: None,
                 ground_speed: None,

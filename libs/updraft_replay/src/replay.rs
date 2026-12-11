@@ -1,8 +1,13 @@
 use bytes::Bytes;
-use igc::records::{BRecord, Extendable, Extension, FixValid, Record};
+use igcfile::{
+    BRecord, ExtensionValue, Extensions, GroundSpeed, HValue, InvalidExtensionValue,
+    OutsideAirTemperature, Policy, Reader, Record, Tlc, TotalEnergyVario, TrueAirspeed, TrueTrack,
+    WindDirection, WindSpeed,
+};
 use indicatif::ProgressStyle;
-use std::{str::FromStr, time::Duration};
+use std::time::Duration;
 use thiserror::Error;
+use time::UtcDateTime;
 use tokio::sync::broadcast;
 use tracing::{Instrument as _, Span, info, info_span};
 use tracing_indicatif::span_ext::IndicatifSpanExt as _;
@@ -13,8 +18,8 @@ use updraft_nmea::{
 };
 use updraft_units::{Angle, EllipsoidAltitude, Length, Speed};
 
-const DAY_MILLIS: u64 = 24 * 60 * 60 * 1_000;
-const HALF_DAY_MILLIS: u64 = 12 * 60 * 60 * 1_000;
+const DAY_MILLIS: i64 = 24 * 60 * 60 * 1_000;
+const HALF_DAY_MILLIS: i64 = 12 * 60 * 60 * 1_000;
 
 #[derive(Clone, Debug)]
 pub struct ReplayEvent {
@@ -43,82 +48,76 @@ pub struct Replay {
     warnings: Vec<String>,
 }
 
-/// Builds one monotonic replay timeline from UTC times that have no date.
+/// Builds one monotonic replay timeline from UTC timestamps.
 ///
-/// [`ReplayTimeline::schedule_timestamp()`] processes timestamps in input order:
+/// [`ReplayTimeline::schedule()`] processes timestamps in input order:
 ///
-/// 1. It compares the raw time of day with the previous raw time. A backward
-///    jump of more than 12 hours crosses midnight and adds one day.
-/// 2. It adds the day offset to the raw time. This produces a day-extended
-///    source timestamp. IGC uses it to decide whether B and K records have the
-///    same recorded time.
-/// 3. It clamps a smaller backward jump to the last scheduled timestamp. This
-///    keeps replay event times monotonic.
-/// 4. It subtracts the first scheduled timestamp. This makes the first event
+/// 1. It clamps a backward jump to the last scheduled timestamp. This keeps
+///    replay event times monotonic.
+/// 2. It subtracts the first scheduled timestamp. This makes the first event
 ///    replay position zero.
 ///
-/// [`TimelinePoint`] returns both the source timestamp and the replay position.
-/// `current_igc_event_builder()` groups record data by the source timestamp.
-/// `push_or_merge_igc_event()` later combines finished payloads that have the
-/// same replay position. Thus, a regression can deliver two source times in one
-/// replay event without merging their data into one generated sentence.
+/// NMEA times have no date. [`ReplayTimeline::schedule_time_of_day()`] first
+/// adds one day for each midnight crossing. The IGC reader dates IGC records
+/// itself.
 #[derive(Default)]
 struct ReplayTimeline {
-    /// The previous raw time of day. Midnight detection uses this unclamped value.
-    previous_clock_millis: Option<u64>,
-    /// One day for each midnight crossing detected in input order.
-    day_offset_millis: u64,
-    /// The last day-extended source timestamp after regression clamping.
-    scheduled_absolute_millis: Option<u64>,
+    /// The previous raw NMEA time of day. Midnight detection uses this
+    /// unclamped value.
+    previous_clock_millis: Option<i64>,
+    /// One day for each midnight crossing detected in NMEA input order.
+    day_offset_millis: i64,
+    /// The last scheduled timestamp after regression clamping.
+    scheduled_millis: Option<i64>,
     /// The first scheduled timestamp. Subtracting it produces replay positions.
-    origin_absolute_millis: Option<u64>,
+    origin_millis: Option<i64>,
     /// Whether the timeline has clamped at least one backward jump.
     has_timestamp_regression: bool,
 }
 
-/// Contains the source identity and delivery position for one input timestamp.
+/// Contains the delivery position for one input timestamp.
 struct TimelinePoint {
-    /// The day-extended raw time. IGC uses this value to group B and K records.
-    source_absolute_millis: u64,
     /// The monotonic elapsed time that schedules delivery of the replay event.
     at: Duration,
-    /// Whether this timestamp added one day to the source timeline.
-    crossed_midnight: bool,
     /// Whether this timestamp caused the first clamped backward jump.
     first_timestamp_regression: bool,
 }
 
 impl ReplayTimeline {
-    /// Applies the next input timestamp and advances all timeline state.
-    fn schedule_timestamp(&mut self, time: Time) -> TimelinePoint {
-        let clock_millis = u64::from(time.milliseconds_since_midnight());
+    /// Schedules an NMEA time of day.
+    ///
+    /// A backward jump of more than 12 hours from the previous raw time of day
+    /// crosses midnight and adds one day.
+    fn schedule_time_of_day(&mut self, time: Time) -> TimelinePoint {
+        let clock_millis = i64::from(time.milliseconds_since_midnight());
         let crossed_midnight = self.previous_clock_millis.is_some_and(|previous| {
             previous > clock_millis && previous - clock_millis > HALF_DAY_MILLIS
         });
         if crossed_midnight {
             self.day_offset_millis += DAY_MILLIS;
         }
+        self.previous_clock_millis = Some(clock_millis);
 
-        let source_absolute_millis = self.day_offset_millis + clock_millis;
+        self.schedule(self.day_offset_millis + clock_millis)
+    }
+
+    /// Schedules a timestamp in milliseconds and advances the timeline state.
+    fn schedule(&mut self, millis: i64) -> TimelinePoint {
         let had_timestamp_regression = self.has_timestamp_regression;
-        let scheduled_absolute_millis = match self.scheduled_absolute_millis {
-            Some(current) if source_absolute_millis < current => {
+        let scheduled_millis = match self.scheduled_millis {
+            Some(current) if millis < current => {
                 self.has_timestamp_regression = true;
                 current
             }
-            _ => source_absolute_millis,
+            _ => millis,
         };
-        let origin_absolute_millis = *self
-            .origin_absolute_millis
-            .get_or_insert(scheduled_absolute_millis);
+        let origin_millis = *self.origin_millis.get_or_insert(scheduled_millis);
+        self.scheduled_millis = Some(scheduled_millis);
 
-        self.previous_clock_millis = Some(clock_millis);
-        self.scheduled_absolute_millis = Some(scheduled_absolute_millis);
-
+        let elapsed_millis = u64::try_from(scheduled_millis - origin_millis)
+            .expect("clamping keeps scheduled timestamps at or after the origin");
         TimelinePoint {
-            source_absolute_millis,
-            at: Duration::from_millis(scheduled_absolute_millis - origin_absolute_millis),
-            crossed_midnight,
+            at: Duration::from_millis(elapsed_millis),
             first_timestamp_regression: !had_timestamp_regression && self.has_timestamp_regression,
         }
     }
@@ -130,7 +129,13 @@ impl ReplayTimeline {
 }
 
 struct IgcEventBuilder {
-    absolute: u64,
+    /// The IGC timestamp in milliseconds since the Unix epoch. B and K
+    /// records with the same timestamp share one builder.
+    ///
+    /// A clamped timestamp regression can give two builders the same replay
+    /// position. `push_or_merge_igc_event()` then joins their payloads, but
+    /// their data stays in separate sentences.
+    source_millis: i64,
     at: Duration,
     payload: Vec<u8>,
     pressure_altitude: Option<Length>,
@@ -139,9 +144,9 @@ struct IgcEventBuilder {
 }
 
 impl IgcEventBuilder {
-    fn new(absolute: u64, at: Duration) -> Self {
+    fn new(source_millis: i64, at: Duration) -> Self {
         Self {
-            absolute,
+            source_millis,
             at,
             payload: Vec::new(),
             pressure_altitude: None,
@@ -152,39 +157,39 @@ impl IgcEventBuilder {
 
     fn add_fix(
         &mut self,
-        fix: &BRecord<'_>,
-        extensions: &[Extension<'_>],
+        fix: &BRecord,
         line_number: usize,
         warnings: &mut Vec<String>,
         time: Time,
-        date: Option<Date>,
+        date: Date,
     ) {
-        let position = LatLon::from_degrees(f64::from(fix.pos.lat), f64::from(fix.pos.lon));
-        let (rmc_status, fix_quality, fix_dimension) = match fix.fix_valid {
-            FixValid::Valid => (
+        let extensions = &fix.extensions;
+        let position = LatLon::from_degrees(fix.lat(), fix.lon());
+        let (rmc_status, fix_quality, fix_dimension) = if fix.valid {
+            (
                 RmcStatus::Active,
                 GgaFixQuality::Gps,
                 PgrmzFixDimension::ThreeDimensional,
-            ),
-            FixValid::NavWarning => (
+            )
+        } else {
+            (
                 RmcStatus::Void,
                 GgaFixQuality::Invalid,
                 PgrmzFixDimension::NoFix,
-            ),
+            )
         };
 
-        let speed_over_ground =
-            extension_value::<f64>(fix, extensions, "GSP", line_number, warnings)
-                .map(|value| Speed::from_kilometers_per_hour(value / 100.0));
+        let speed_over_ground = extension_value::<GroundSpeed>(extensions, line_number, warnings)
+            .map(Speed::from_kilometers_per_hour);
         let rmc = Rmc {
             talker: Talker::Gps,
             utc_time: Some(time),
             status: rmc_status,
             position: Some(position),
             speed_over_ground,
-            course_over_ground: extension_value(fix, extensions, "TRT", line_number, warnings)
-                .map(Angle::from_degrees),
-            date,
+            course_over_ground: extension_value::<TrueTrack>(extensions, line_number, warnings)
+                .map(|track| Angle::from_degrees(f64::from(track))),
+            date: Some(date),
             magnetic_variation: None,
             mode: None,
         };
@@ -196,11 +201,11 @@ impl IgcEventBuilder {
             warnings,
         );
 
-        let (altitude, geoid_separation) = if fix.gps_alt == 0 {
+        let (altitude, geoid_separation) = if fix.gnss_altitude == 0 {
             (None, None)
         } else {
             let ellipsoid_altitude =
-                EllipsoidAltitude::new(Length::from_meters(f64::from(fix.gps_alt)));
+                EllipsoidAltitude::new(Length::from_meters(f64::from(fix.gnss_altitude)));
             (
                 Some(updraft_egm96::ellipsoidal_to_msl(position, ellipsoid_altitude).into_inner()),
                 Some(updraft_egm96::undulation(position)),
@@ -211,7 +216,7 @@ impl IgcEventBuilder {
             utc_time: Some(time),
             position: Some(position),
             fix_quality,
-            satellites_used: extension_value(fix, extensions, "SIU", line_number, warnings),
+            satellites_used: extension_value::<SatellitesInUse>(extensions, line_number, warnings),
             hdop: None,
             altitude,
             geoid_separation,
@@ -226,8 +231,8 @@ impl IgcEventBuilder {
             warnings,
         );
 
-        self.pressure_altitude =
-            (fix.pressure_alt != 0).then(|| Length::from_meters(f64::from(fix.pressure_alt)));
+        self.pressure_altitude = (fix.pressure_altitude != 0)
+            .then(|| Length::from_meters(f64::from(fix.pressure_altitude)));
         if let Some(pressure_altitude) = self.pressure_altitude {
             append_igc_sentence(
                 &mut self.payload,
@@ -241,10 +246,10 @@ impl IgcEventBuilder {
             );
         }
 
-        let true_airspeed = extension_value::<f64>(fix, extensions, "TAS", line_number, warnings)
-            .map(|value| Speed::from_kilometers_per_hour(value / 100.0));
-        let vario = extension_value::<f64>(fix, extensions, "VAT", line_number, warnings)
-            .map(|value| Speed::from_meters_per_second(value / 100.0));
+        let true_airspeed = extension_value::<TrueAirspeed>(extensions, line_number, warnings)
+            .map(Speed::from_kilometers_per_hour);
+        let vario = extension_value::<TotalEnergyVario>(extensions, line_number, warnings)
+            .map(Speed::from_meters_per_second);
         if true_airspeed.is_some() || vario.is_some() || self.lxwp0.is_some() {
             let lxwp0 = self.lxwp0.get_or_insert_with(empty_lxwp0);
             lxwp0.true_airspeed = true_airspeed;
@@ -254,12 +259,12 @@ impl IgcEventBuilder {
         }
 
         if let Some(outside_air_temperature) =
-            extension_value::<f64>(fix, extensions, "OAT", line_number, warnings)
+            extension_value::<OutsideAirTemperature>(extensions, line_number, warnings)
         {
             append_igc_sentence(
                 &mut self.payload,
                 Vec::<u8>::try_from(&Plxvs {
-                    outside_air_temperature: Some(outside_air_temperature / 10.0),
+                    outside_air_temperature: Some(outside_air_temperature),
                     mode: None,
                     supply_voltage: None,
                     igc_pressure_altitude: self.pressure_altitude,
@@ -339,7 +344,7 @@ impl Replay {
             };
 
             if let Some(time) = time {
-                let anchor_time = timeline.schedule_timestamp(time).at;
+                let anchor_time = timeline.schedule_time_of_day(time).at;
 
                 match event_time {
                     None => event_time = Some(anchor_time),
@@ -374,22 +379,32 @@ impl Replay {
         })
     }
 
-    pub fn from_igc(input: &str) -> Result<Self, ReplayError> {
+    pub fn from_igc(input: impl Into<Bytes>) -> Result<Self, ReplayError> {
         let mut events = Vec::<ReplayEvent>::new();
         let mut event_builder = None;
         let mut timeline = ReplayTimeline::default();
-        let mut current_date = None;
-        let mut fix_extensions = Vec::new();
-        let mut wind_extensions = Vec::new();
         let mut identification = empty_lxwp1();
         let mut has_fix = false;
         let mut warnings = Vec::new();
 
-        for (line_index, line) in input.lines().enumerate() {
-            let line_number = line_index + 1;
-            match Record::parse_line(line) {
-                Ok(Record::A(record)) => {
-                    identification.serial = nonempty_text(record.unique_id);
+        for line in Reader::new(input, Policy::lenient()) {
+            let line = match line {
+                Ok(line) => line,
+                Err(error) => {
+                    if let Some(record_type) = error.record_type.filter(is_mapped_igc_record_type) {
+                        warnings.push(format!(
+                            "IGC line {}: invalid {} record",
+                            error.line_number,
+                            char::from(record_type)
+                        ));
+                    }
+                    continue;
+                }
+            };
+            let line_number = line.number;
+            match (line.record, line.timestamp) {
+                (Record::A(record), _) => {
+                    identification.serial = nonempty_text(&record.serial.decode());
                     omit_invalid_igc_identification_field(
                         &mut identification,
                         "A",
@@ -397,21 +412,13 @@ impl Replay {
                         &mut warnings,
                     );
                 }
-                Ok(Record::H(header)) => match header.mnemonic {
-                    "DTE" => {
-                        let date = header
-                            .data
-                            .split(',')
-                            .next()
-                            .and_then(|date| Date::parse_ddmmyy(date.as_bytes()));
-                        if date.is_none() {
-                            warnings.push(format!("IGC line {line_number}: invalid DTE field"));
-                        }
-                        current_date = current_date.or(date);
+                (Record::H(header), _) => match header.value {
+                    HValue::Other { code: Tlc::DTE, .. } => {
+                        warnings.push(format!("IGC line {line_number}: invalid DTE field"));
                     }
-                    "FTY" => {
+                    HValue::RecorderType(text) => {
                         identification.product =
-                            header.data.rsplit(',').next().and_then(nonempty_text);
+                            text.decode().rsplit(',').next().and_then(nonempty_text);
                         omit_invalid_igc_identification_field(
                             &mut identification,
                             "FTY",
@@ -419,8 +426,8 @@ impl Replay {
                             &mut warnings,
                         );
                     }
-                    "RFW" => {
-                        identification.software_version = nonempty_text(header.data);
+                    HValue::FirmwareVersion(text) => {
+                        identification.software_version = nonempty_text(&text.decode());
                         omit_invalid_igc_identification_field(
                             &mut identification,
                             "RFW",
@@ -428,8 +435,8 @@ impl Replay {
                             &mut warnings,
                         );
                     }
-                    "RHW" => {
-                        identification.hardware_version = nonempty_text(header.data);
+                    HValue::HardwareVersion(text) => {
+                        identification.hardware_version = nonempty_text(&text.decode());
                         omit_invalid_igc_identification_field(
                             &mut identification,
                             "RHW",
@@ -439,24 +446,16 @@ impl Replay {
                     }
                     _ => {}
                 },
-                Ok(Record::I(definition)) => fix_extensions = definition.0.extensions,
-                Ok(Record::J(definition)) => wind_extensions = definition.0.extensions,
-                Ok(Record::B(fix)) => {
-                    let Some(time) = Time::from_hms_millis(
-                        fix.timestamp.hours,
-                        fix.timestamp.minutes,
-                        fix.timestamp.seconds,
-                        0,
-                    ) else {
+                (Record::B(fix), Some(timestamp)) => {
+                    let Some(timestamp) = IgcTimestamp::new(timestamp) else {
                         warnings.push(format!("IGC line {line_number}: invalid B record"));
                         continue;
                     };
                     has_fix = true;
 
-                    let timestamp = schedule_igc_timestamp(
+                    let at = schedule_igc_timestamp(
                         &mut timeline,
-                        time,
-                        &mut current_date,
+                        timestamp.millis,
                         line_number,
                         &mut warnings,
                     );
@@ -464,57 +463,40 @@ impl Replay {
                     current_igc_event_builder(
                         &mut events,
                         &mut event_builder,
-                        timestamp.source_absolute_millis,
-                        timestamp.at,
+                        timestamp.millis,
+                        at,
                         &mut warnings,
                     )
                     .add_fix(
                         &fix,
-                        &fix_extensions,
                         line_number,
                         &mut warnings,
-                        time,
-                        current_date,
+                        timestamp.time,
+                        timestamp.date,
                     );
                 }
-                Ok(Record::K(record)) => {
-                    let wind_direction = extension_value::<f64>(
-                        &record,
-                        &wind_extensions,
-                        "WDI",
-                        line_number,
-                        &mut warnings,
-                    )
-                    .map(Angle::from_degrees);
-                    let wind_speed = ["WSP", "WVE"]
-                        .into_iter()
-                        .find_map(|mnemonic| {
-                            extension_value::<f64>(
-                                &record,
-                                &wind_extensions,
-                                mnemonic,
-                                line_number,
-                                &mut warnings,
-                            )
-                        })
-                        .map(|value| Speed::from_kilometers_per_hour(value / 100.0));
+                (Record::K(record), Some(timestamp)) => {
+                    let extensions = &record.extensions;
+                    let wind_direction =
+                        extension_value::<WindDirection>(extensions, line_number, &mut warnings)
+                            .map(|direction| Angle::from_degrees(f64::from(direction)));
+                    let wind_speed =
+                        extension_value::<LxnavWindSpeed>(extensions, line_number, &mut warnings)
+                            .or_else(|| {
+                                extension_value::<WindSpeed>(extensions, line_number, &mut warnings)
+                            })
+                            .map(Speed::from_kilometers_per_hour);
                     if wind_direction.is_none() && wind_speed.is_none() {
                         continue;
                     }
-                    let Some(time) = Time::from_hms_millis(
-                        record.time.hours,
-                        record.time.minutes,
-                        record.time.seconds,
-                        0,
-                    ) else {
+                    let Some(timestamp) = IgcTimestamp::new(timestamp) else {
                         warnings.push(format!("IGC line {line_number}: invalid K record"));
                         continue;
                     };
 
-                    let timestamp = schedule_igc_timestamp(
+                    let at = schedule_igc_timestamp(
                         &mut timeline,
-                        time,
-                        &mut current_date,
+                        timestamp.millis,
                         line_number,
                         &mut warnings,
                     );
@@ -522,18 +504,11 @@ impl Replay {
                     current_igc_event_builder(
                         &mut events,
                         &mut event_builder,
-                        timestamp.source_absolute_millis,
-                        timestamp.at,
+                        timestamp.millis,
+                        at,
                         &mut warnings,
                     )
                     .add_wind(wind_direction, wind_speed, line_number);
-                }
-                Err(_) => {
-                    if let Some(record_type) = mapped_igc_record_type(line) {
-                        warnings.push(format!(
-                            "IGC line {line_number}: invalid {record_type} record"
-                        ));
-                    }
                 }
                 _ => {}
             }
@@ -625,35 +600,63 @@ impl Replay {
     }
 }
 
+/// The calendar date and time of one IGC record, which NMEA sentences need.
+struct IgcTimestamp {
+    /// The milliseconds since the Unix epoch, which order the records.
+    millis: i64,
+    date: Date,
+    time: Time,
+}
+
+impl IgcTimestamp {
+    /// Converts a timestamp of the IGC reader to a calendar date and time.
+    ///
+    /// The time keeps milliseconds and drops smaller fractions of a second.
+    ///
+    /// Returns `None` for a timestamp outside the range of the `time` crate.
+    fn new(timestamp: igcfile::Timestamp) -> Option<Self> {
+        let date_time = UtcDateTime::try_from(timestamp).ok()?;
+        let millis = i64::try_from(date_time.unix_timestamp_nanos() / 1_000_000).ok()?;
+        let date = Date::new(
+            u16::try_from(date_time.year()).ok()?,
+            u8::from(date_time.month()),
+            date_time.day(),
+        );
+        let time = Time::from_hms_millis(
+            date_time.hour(),
+            date_time.minute(),
+            date_time.second(),
+            date_time.millisecond(),
+        )?;
+        Some(Self { millis, date, time })
+    }
+}
+
 fn schedule_igc_timestamp(
     timeline: &mut ReplayTimeline,
-    time: Time,
-    current_date: &mut Option<Date>,
+    millis: i64,
     line_number: usize,
     warnings: &mut Vec<String>,
-) -> TimelinePoint {
-    let timestamp = timeline.schedule_timestamp(time);
-    if timestamp.first_timestamp_regression {
+) -> Duration {
+    let point = timeline.schedule(millis);
+    if point.first_timestamp_regression {
         warnings.push(format!("IGC line {line_number}: timestamp moved backward"));
     }
-    if timestamp.crossed_midnight {
-        *current_date = current_date.map(next_date);
-    }
-    timestamp
+    point.at
 }
 
 fn current_igc_event_builder<'a>(
     events: &mut Vec<ReplayEvent>,
     current: &'a mut Option<IgcEventBuilder>,
-    absolute: u64,
+    source_millis: i64,
     at: Duration,
     warnings: &mut Vec<String>,
 ) -> &'a mut IgcEventBuilder {
-    if let Some(event) = current.take_if(|event| event.absolute != absolute) {
+    if let Some(event) = current.take_if(|event| event.source_millis != source_millis) {
         push_or_merge_igc_event(events, event.finish(warnings));
     }
 
-    current.get_or_insert_with(|| IgcEventBuilder::new(absolute, at))
+    current.get_or_insert_with(|| IgcEventBuilder::new(source_millis, at))
 }
 
 fn push_or_merge_igc_event(events: &mut Vec<ReplayEvent>, event: ReplayEvent) {
@@ -704,12 +707,8 @@ fn insert_periodic_igc_identification(
     }
 }
 
-fn mapped_igc_record_type(line: &str) -> Option<char> {
-    line.as_bytes()
-        .first()
-        .copied()
-        .filter(|record_type| matches!(record_type, b'A' | b'H' | b'I' | b'J' | b'B' | b'K'))
-        .map(char::from)
+fn is_mapped_igc_record_type(record_type: &u8) -> bool {
+    matches!(record_type, b'A' | b'H' | b'I' | b'J' | b'B' | b'K')
 }
 
 fn empty_lxwp0() -> Lxwp0 {
@@ -758,42 +757,90 @@ fn omit_invalid_igc_identification_field(
     warnings.push(format!("IGC line {line_number}: invalid {field} field"));
 }
 
-fn extension_value<T: FromStr>(
-    record: &impl Extendable,
-    extensions: &[Extension<'_>],
-    mnemonic: &str,
-    line_number: usize,
-    warnings: &mut Vec<String>,
-) -> Option<T> {
-    let extension = extensions
-        .iter()
-        .find(|extension| extension.mnemonic == mnemonic)?;
-    match record
-        .get_extension(extension)
-        .ok()
-        .and_then(|value| value.parse().ok())
-    {
-        Some(value) => Some(value),
-        None => {
-            warnings.push(format!(
-                "IGC line {line_number}: invalid {mnemonic} extension"
-            ));
-            None
-        }
+/// The number of satellites in use (`SIU`), which LXNAV recorders write.
+///
+/// `igcfile` has no type for this extension.
+struct SatellitesInUse;
+
+impl ExtensionValue for SatellitesInUse {
+    const CODE: Tlc = Tlc::new(*b"SIU");
+    type Value = u8;
+
+    fn decode(bytes: &[u8]) -> Option<u8> {
+        u8::try_from(decimal_digits(bytes)?).ok()
+    }
+
+    /// The replay never writes IGC files.
+    fn encode(_value: u8, _field: &mut [u8]) -> Result<(), InvalidExtensionValue> {
+        Err(InvalidExtensionValue)
     }
 }
 
-fn next_date(date: Date) -> Date {
-    let month = time::Month::try_from(date.month).expect("NMEA dates contain valid months");
-    let days_in_month = month.length(i32::from(date.year));
+/// The wind speed (`WSP`) that LXNAV recorders write, in km/h.
+///
+/// The extension holds hundredths of a km/h, like `WVE`. `igcfile` has no type
+/// for this extension.
+struct LxnavWindSpeed;
 
-    if date.day < days_in_month {
-        Date::new(date.year, date.month, date.day + 1)
-    } else if date.month < 12 {
-        Date::new(date.year, date.month + 1, 1)
-    } else {
-        Date::new(date.year + 1, 1, 1)
+impl ExtensionValue for LxnavWindSpeed {
+    const CODE: Tlc = Tlc::new(*b"WSP");
+    type Value = f64;
+
+    fn decode(bytes: &[u8]) -> Option<f64> {
+        decimal_digits(bytes).map(|value| f64::from(value) / 100.)
     }
+
+    /// The replay never writes IGC files.
+    fn encode(_value: f64, _field: &mut [u8]) -> Result<(), InvalidExtensionValue> {
+        Err(InvalidExtensionValue)
+    }
+}
+
+/// Returns the number that `bytes` spell, or `None` when a byte is not an
+/// ASCII digit or the number does not fit in a `u32`.
+fn decimal_digits(bytes: &[u8]) -> Option<u32> {
+    if bytes.is_empty() || !bytes.iter().all(u8::is_ascii_digit) {
+        return None;
+    }
+    str::from_utf8(bytes).ok()?.parse().ok()
+}
+
+/// Reads the typed value of one extension that the layout declares.
+///
+/// See [`declared_extension_value()`] for the warnings.
+fn extension_value<T: ExtensionValue>(
+    extensions: &Extensions,
+    line_number: usize,
+    warnings: &mut Vec<String>,
+) -> Option<T::Value> {
+    let value = extensions.get::<T>();
+    declared_extension_value(extensions, T::CODE, value, line_number, warnings)
+}
+
+/// Returns the value of the extension `code`, and warns when the layout
+/// declares `code` but the record holds no value for it.
+///
+/// The record holds no value when its length differs from the layout or when
+/// the bytes do not decode.
+fn declared_extension_value<T>(
+    extensions: &Extensions,
+    code: Tlc,
+    value: Option<T>,
+    line_number: usize,
+    warnings: &mut Vec<String>,
+) -> Option<T> {
+    let declared = extensions
+        .layout()
+        .entries()
+        .iter()
+        .any(|entry| entry.code == code);
+    if declared && value.is_none() {
+        warnings.push(format!(
+            "IGC line {line_number}: invalid {code} extension",
+            code = code.as_str()
+        ));
+    }
+    value
 }
 
 fn replay_span(duration: Duration, position: Duration) -> Span {
@@ -872,9 +919,21 @@ mod tests {
     }
 
     #[test]
+    fn reads_igc_input_with_windows_1252_text() {
+        let replay = assert_ok!(Replay::from_igc(
+            &b"HFDTE040726\n\
+               HFPLTPILOTINCHARGE:M\xfcller\n\
+               B1347495200000N00700000EA0304801000\n"[..]
+        ));
+
+        first_rmc(&replay.events()[0]);
+        assert!(replay.warnings().is_empty());
+    }
+
+    #[test]
     fn maps_igc_siu_extension_to_gga() {
         let replay = assert_ok!(Replay::from_igc(
-            "I023638FXA3940SIU\nB1347495200000N00700000EA030480100012309\n"
+            "HFDTE040726\nI023638FXA3940SIU\nB1347495200000N00700000EA030480100012309\n"
         ));
 
         assert_some_eq!(first_gga(&replay.events()[0]).satellites_used, 9);
@@ -883,7 +942,7 @@ mod tests {
     #[test]
     fn maps_igc_gsp_and_trt_extensions_to_rmc() {
         let replay = assert_ok!(Replay::from_igc(
-            "I023640GSP4143TRT\nB1347495200000N00700000EA030480100018520271\n"
+            "HFDTE040726\nI023640GSP4143TRT\nB1347495200000N00700000EA030480100018520271\n"
         ));
         let rmc = first_rmc(&replay.events()[0]);
 
@@ -896,9 +955,31 @@ mod tests {
     }
 
     #[test]
+    fn maps_a_three_digit_igc_gsp_extension_in_whole_kilometers_per_hour() {
+        let replay = assert_ok!(Replay::from_igc(
+            "HFDTE040726\nI013638GSP\nB1347495200000N00700000EA0304801000185\n"
+        ));
+
+        let speed = assert_some!(first_rmc(&replay.events()[0]).speed_over_ground);
+        assert_abs_diff_eq!(speed.as_kilometers_per_hour(), 185.0, epsilon = 1e-12);
+    }
+
+    #[test]
+    fn maps_a_four_digit_igc_vat_extension_in_tenths() {
+        let replay = assert_ok!(Replay::from_igc(
+            "HFDTE040726\nI013639VAT\nB1347495200000N00700000EA0304801000-012\n"
+        ));
+
+        assert_eq!(
+            first_lxwp0(&replay.events()[0]).vario_samples,
+            [Speed::from_meters_per_second(-1.2)]
+        );
+    }
+
+    #[test]
     fn maps_igc_tas_and_vat_extensions_to_lxwp0() {
         let replay = assert_ok!(Replay::from_igc(
-            "I023640TAS4145VAT\nB1347495200000N00700000EA03048010003600000123\n"
+            "HFDTE040726\nI023640TAS4145VAT\nB1347495200000N00700000EA03048010003600000123\n"
         ));
         let lxwp0 = first_lxwp0(&replay.events()[0]);
 
@@ -915,7 +996,7 @@ mod tests {
     #[test]
     fn maps_igc_oat_extension_to_plxvs() {
         let replay = assert_ok!(Replay::from_igc(
-            "I013639OAT\nB1347495200000N00700000EA0304801000-123\n"
+            "HFDTE040726\nI013639OAT\nB1347495200000N00700000EA0304801000-123\n"
         ));
         let plxvs = first_plxvs(&replay.events()[0]);
 
@@ -926,7 +1007,7 @@ mod tests {
     #[test]
     fn leaves_zero_pressure_altitude_empty_in_extension_sentences() {
         let replay = assert_ok!(Replay::from_igc(
-            "I023640TAS4144OAT\nB1347495200000N00700000EA000000100036000-123\n"
+            "HFDTE040726\nI023640TAS4144OAT\nB1347495200000N00700000EA000000100036000-123\n"
         ));
         let event = &replay.events()[0];
 
@@ -937,7 +1018,7 @@ mod tests {
     #[test]
     fn ignores_igc_extension_bytes_without_an_i_definition() {
         let replay = assert_ok!(Replay::from_igc(
-            "B1347495200000N00700000EA030480100009185202713600000123-123\n"
+            "HFDTE040726\nB1347495200000N00700000EA030480100009185202713600000123-123\n"
         ));
         let event = &replay.events()[0];
 
@@ -963,6 +1044,7 @@ mod tests {
     fn maps_igc_recorder_identification_to_lxwp1() {
         let replay = assert_ok!(Replay::from_igc(
             "ALXV123\n\
+             HFDTE040726\n\
              HFFTYFRTYPE:LXNAV,LX9070PF\n\
              HFRFWFIRMWAREVERSION:9.54\n\
              HFRHWHARDWAREVERSION:38\n\
@@ -974,7 +1056,9 @@ mod tests {
 
     #[test]
     fn emits_lxwp1_with_empty_recorder_identification() {
-        let replay = assert_ok!(Replay::from_igc("B1347495200000N00700000EA0304801000\n"));
+        let replay = assert_ok!(Replay::from_igc(
+            "HFDTE040726\nB1347495200000N00700000EA0304801000\n"
+        ));
 
         insta::assert_debug_snapshot!(first_lxwp1(&replay.events()[0]));
     }
@@ -982,7 +1066,8 @@ mod tests {
     #[test]
     fn repeats_lxwp1_every_minute_through_the_replay_duration() {
         let replay = assert_ok!(Replay::from_igc(
-            "B1347495200000N00700000EA0304801000\n\
+            "HFDTE040726\n\
+             B1347495200000N00700000EA0304801000\n\
              B1349495200000N00700000EA0304801000\n"
         ));
 
@@ -1002,7 +1087,8 @@ mod tests {
     #[tokio::test(start_paused = true)]
     async fn restarts_lxwp1_cadence_at_time_zero_when_replay_loops() {
         let replay = assert_ok!(Replay::from_igc(
-            "B1347495200000N00700000EA0304801000\n\
+            "HFDTE040726\n\
+             B1347495200000N00700000EA0304801000\n\
              B1347505200000N00700000EA0304801000\n"
         ));
         let (sender, mut receiver) = broadcast::channel(4);
@@ -1024,7 +1110,8 @@ mod tests {
     #[test]
     fn maps_j_defined_wind_extensions_from_an_unmatched_k_record() {
         let replay = assert_ok!(Replay::from_igc(
-            "J020810WDI1115WSP\n\
+            "HFDTE040726\n\
+             J020810WDI1115WSP\n\
              K13474927118520\n\
              B1347505200000N00700000EA0304801000\n"
         ));
@@ -1047,7 +1134,8 @@ mod tests {
     #[test]
     fn maps_wve_to_lxwp0_wind_speed() {
         let replay = assert_ok!(Replay::from_igc(
-            "J010812WVE\n\
+            "HFDTE040726\n\
+             J010812WVE\n\
              K13474918520\n\
              B1347505200000N00700000EA0304801000\n"
         ));
@@ -1062,7 +1150,8 @@ mod tests {
     #[test]
     fn merges_equal_time_b_and_k_values_into_one_lxwp0_sentence() {
         let replay = assert_ok!(Replay::from_igc(
-            "I013640TAS\n\
+            "HFDTE040726\n\
+             I013640TAS\n\
              J020810WDI1115WSP\n\
              B1347495200000N00700000EA030480100036000\n\
              K13474927118520\n"
@@ -1106,7 +1195,8 @@ mod tests {
     #[test]
     fn does_not_carry_igc_wind_into_a_later_fix() {
         let replay = assert_ok!(Replay::from_igc(
-            "I013640TAS\n\
+            "HFDTE040726\n\
+             I013640TAS\n\
              J020810WDI1115WSP\n\
              B1347495200000N00700000EA030480100036000\n\
              K13474927118520\n\
@@ -1124,14 +1214,15 @@ mod tests {
     #[test]
     fn does_not_merge_wind_from_a_different_clamped_timestamp() {
         let replay = assert_ok!(Replay::from_igc(
-            "I013640TAS\n\
+            "HFDTE040726\n\
+             I013640TAS\n\
              J020810WDI1115WSP\n\
              B1347505200000N00700000EA030480100036000\n\
              K13474927118520\n"
         ));
 
         assert_eq!(replay.events().len(), 1);
-        assert_eq!(replay.warnings(), ["IGC line 4: timestamp moved backward"]);
+        assert_eq!(replay.warnings(), ["IGC line 5: timestamp moved backward"]);
         let flight_data = lxwp0_messages(&replay.events()[0]);
         assert_eq!(flight_data.len(), 2);
         assert_none!(flight_data[0].wind_direction);
@@ -1150,11 +1241,13 @@ mod tests {
     }
 
     #[test]
-    fn emits_rmc_without_an_igc_date() {
-        let replay = assert_ok!(Replay::from_igc("B1347495200000N00700000EA0304801000\n"));
+    fn rejects_igc_fixes_before_the_date_header() {
+        let error = Replay::from_igc(
+            "B1347495200000N00700000EA0304801000\n\
+             HFDTE040726\n",
+        );
 
-        assert_none!(first_rmc(&replay.events()[0]).date);
-        insta::assert_snapshot!(payload_text(&replay.events()[0]));
+        assert_matches!(error, Err(ReplayError::MissingFix));
     }
 
     #[test]
@@ -1178,7 +1271,7 @@ mod tests {
                  B2359595200000N00700000EA0304801000\n\
                  B0000005200000N00700000EA0304801000\n"
             );
-            let replay = assert_ok!(Replay::from_igc(&input));
+            let replay = assert_ok!(Replay::from_igc(input));
 
             assert_eq!(
                 event_times(&replay),
@@ -1189,7 +1282,7 @@ mod tests {
     }
 
     #[test]
-    fn wind_records_advance_the_igc_date_at_midnight() {
+    fn dates_wind_records_after_midnight() {
         let replay = assert_ok!(Replay::from_igc(
             "HFDTE311223\n\
              J010810WDI\n\
@@ -1222,7 +1315,8 @@ mod tests {
     #[test]
     fn clamps_a_small_igc_timestamp_regression() {
         let replay = assert_ok!(Replay::from_igc(
-            "B1347505200000N00700000EA0304801000\n\
+            "HFDTE040726\n\
+             B1347505200000N00700000EA0304801000\n\
              B1347495200000N00700000EA0304801000\n\
              B1347515200000N00700000EA0304801000\n"
         ));
@@ -1231,7 +1325,7 @@ mod tests {
             event_times(&replay),
             [Duration::ZERO, Duration::from_secs(1)]
         );
-        assert_eq!(replay.warnings(), ["IGC line 2: timestamp moved backward"]);
+        assert_eq!(replay.warnings(), ["IGC line 3: timestamp moved backward"]);
     }
 
     #[test]
@@ -1244,18 +1338,20 @@ mod tests {
     #[test]
     fn warns_and_continues_after_a_malformed_mapped_record() {
         let replay = assert_ok!(Replay::from_igc(
-            "Binvalid\n\
+            "HFDTE040726\n\
+             Binvalid\n\
              B1347495200000N00700000EA0304801000\n"
         ));
 
-        assert_eq!(replay.warnings(), ["IGC line 1: invalid B record"]);
+        assert_eq!(replay.warnings(), ["IGC line 2: invalid B record"]);
         first_rmc(&replay.events()[0]);
     }
 
     #[test]
     fn ignores_unsupported_igc_records_without_warnings() {
         let replay = assert_ok!(Replay::from_igc(
-            "Zunsupported\n\
+            "HFDTE040726\n\
+             Zunsupported\n\
              B1347495200000N00700000EA0304801000\n"
         ));
 
@@ -1265,34 +1361,37 @@ mod tests {
     #[test]
     fn warns_and_omits_a_malformed_mapped_extension() {
         let replay = assert_ok!(Replay::from_igc(
-            "I013640GSP\n\
+            "HFDTE040726\n\
+             I013640GSP\n\
              B1347495200000N00700000EA0304801000abcde\n"
         ));
 
-        assert_eq!(replay.warnings(), ["IGC line 2: invalid GSP extension"]);
+        assert_eq!(replay.warnings(), ["IGC line 3: invalid GSP extension"]);
         assert_none!(first_rmc(&replay.events()[0]).speed_over_ground);
     }
 
     #[test]
-    fn warns_about_a_malformed_date_and_preserves_rmc() {
+    fn warns_about_a_malformed_date_and_uses_the_next_date() {
         let replay = assert_ok!(Replay::from_igc(
             "HFDTEinvalid\n\
+             HFDTE040726\n\
              B1347495200000N00700000EA0304801000\n"
         ));
 
         assert_eq!(replay.warnings(), ["IGC line 1: invalid DTE field"]);
-        assert_none!(first_rmc(&replay.events()[0]).date);
+        assert_some_eq!(first_rmc(&replay.events()[0]).date, Date::new(2026, 7, 4));
     }
 
     #[test]
     fn warns_and_omits_only_the_invalid_recorder_field() {
         let replay = assert_ok!(Replay::from_igc(
-            "HFFTYFRTYPE:LXNAV,LX9070PF\n\
+            "HFDTE040726\n\
+             HFFTYFRTYPE:LXNAV,LX9070PF\n\
              HFRFWFIRMWAREVERSION:9*54\n\
              B1347495200000N00700000EA0304801000\n"
         ));
 
-        assert_eq!(replay.warnings(), ["IGC line 2: invalid RFW field"]);
+        assert_eq!(replay.warnings(), ["IGC line 3: invalid RFW field"]);
         let identification = first_lxwp1(&replay.events()[0]);
         assert_some_eq!(identification.product, "LX9070PF".into());
         assert_none!(identification.software_version);
@@ -1301,12 +1400,13 @@ mod tests {
     #[test]
     fn a_malformed_k_record_does_not_remove_its_matching_b_record() {
         let replay = assert_ok!(Replay::from_igc(
-            "J020810WDI1115WSP\n\
+            "HFDTE040726\n\
+             J020810WDI1115WSP\n\
              B1347495200000N00700000EA0304801000\n\
              Kinvalid\n"
         ));
 
-        assert_eq!(replay.warnings(), ["IGC line 3: invalid K record"]);
+        assert_eq!(replay.warnings(), ["IGC line 4: invalid K record"]);
         first_rmc(&replay.events()[0]);
         assert!(lxwp0_messages(&replay.events()[0]).is_empty());
     }
@@ -1314,17 +1414,16 @@ mod tests {
     #[test]
     fn skips_only_a_generated_sentence_that_cannot_be_encoded() {
         let replay = assert_ok!(Replay::from_igc(
-            "HFDTE311299\n\
-             B2359595200000N00700000EA0304801000\n\
-             B0000005200000N00700000EA0304801000\n"
+            "HFDTE311298\n\
+             B2359595200000N00700000EA0304801000\n"
         ));
 
         assert_eq!(
             replay.warnings(),
-            ["IGC line 3: RMC sentence cannot be encoded"]
+            ["IGC line 2: RMC sentence cannot be encoded"]
         );
-        assert!(rmc_messages(&replay.events()[1]).is_empty());
-        first_gga(&replay.events()[1]);
+        assert!(rmc_messages(&replay.events()[0]).is_empty());
+        first_gga(&replay.events()[0]);
     }
 
     #[test]

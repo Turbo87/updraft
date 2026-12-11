@@ -45,16 +45,17 @@ replay position and produces one warning.
 ## IGC input
 
 An `.igc` file converts supported IGC records and extensions to NMEA sentences.
-The file must contain at least one usable B record. The first usable timestamp
-defines replay time zero.
+The file must contain at least one usable B record after a valid `DTE` header.
+B and K records before the first valid `DTE` header are invalid. The first
+usable timestamp defines replay time zero.
 
 The conversion can produce RMC, GGA, PGRMZ, LXWP0, LXWP1, and PLXVS sentences.
 Available IGC fields determine which values appear. Unsupported records do not
 produce replay data. Invalid mapped records and fields produce warnings when a
 usable replay can continue.
 
-IGC playback uses the same monotonic timeline rules as NMEA playback. It also
-updates the RMC date across midnight when the IGC input supplies a date.
+The IGC reader dates each B and K record from the `DTE` header, also after
+midnight UTC. IGC playback then clamps backward time steps like NMEA playback.
 
 ## Excluded behavior
 

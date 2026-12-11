@@ -32,7 +32,7 @@ ts = ["dep:ts-rs", "updraft_flarmnet/ts"]
 approx = "=0.7.0"
 claims = "=0.8.0"
 criterion = "=0.8.2"
-igc = "=0.3.0"
+igcfile = "=0.1.0"
 insta = { version = "=1.49.0", features = ["filters", "json"] }
 tempfile = "=3.27.0"
 tracing-test = "=0.2.6"

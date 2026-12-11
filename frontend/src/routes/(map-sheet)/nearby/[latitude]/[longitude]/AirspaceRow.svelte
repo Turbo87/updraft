@@ -10,7 +10,7 @@
   import AirspaceLimits from '#lib/AirspaceLimits.svelte';
   import AirspaceOutline from '#lib/AirspaceOutline.svelte';
   import { m } from '#lib/paraglide/messages.js';
-  import { formatAirspaceType } from '../../../airspaces/[id]/airspace-format';
+  import { formatAirspaceType } from '../../../../airspaces/[id]/airspace-format';
 
   type Props = {
     airspace: InspectedAirspace;

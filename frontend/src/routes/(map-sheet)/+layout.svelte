@@ -1,10 +1,29 @@
+<!--
+@component
+Owns the state that the pages of the map sheet share, and controls the map
+while the sheet is open.
+
+The layout renders only the page. Each page renders its own `ResizableSheet`,
+because a page cannot pass header and action bar snippets to a layout. Pages
+get the state from `getMapSheet()`.
+-->
+
 <script module lang="ts">
-  // Detail pages unmount the inspection, so the origin outlives this component.
+  /**
+   * Tells whether the map inspector opened from the map.
+   *
+   * Full-screen detail pages unmount the layout, so this value outlives the component.
+   */
   let openedFromMap = false;
 
-  /** The routes that the inspection links to, and the inspection itself for a new selection. */
+  /**
+   * The routes that keep `openedFromMap` when the user goes from them to the map inspector.
+   *
+   * A detail page leads back to the map inspector. The map inspector leads to
+   * itself for a new selection.
+   */
   const INSPECTION_ROUTES = new Set([
-    '/nearby/[latitude]/[longitude]',
+    '/(map-sheet)/nearby/[latitude]/[longitude]',
     '/airspaces/[id]',
     '/traffic/[id]',
     '/waypoints/[id]',
@@ -13,6 +32,7 @@
 
 <script lang="ts">
   import type { Map as MapLibreMap, PaddingOptions } from 'maplibre-gl';
+  import type { Snippet } from 'svelte';
   import type { SheetSize } from '#lib/sheet-sizes.js';
 
   import { untrack } from 'svelte';
@@ -22,30 +42,33 @@
   import { Marker } from 'maplibre-gl';
 
   import { getAppContext } from '#lib/app-context.js';
-  import Button from '#lib/Button.svelte';
-  import { calculateDistanceAndBearing } from '#lib/geographic-position.js';
-  import IconButton from '#lib/IconButton.svelte';
-  import { m } from '#lib/paraglide/messages.js';
-  import { getLocale } from '#lib/paraglide/runtime.js';
-  import PinTargetButton from '#lib/PinTargetButton.svelte';
-  import ResizableSheet from '#lib/ResizableSheet.svelte';
-  import { InspectionArrivals } from './arrivals.svelte';
-  import { MapInspection } from './inspection.svelte';
-  import InspectorHeader from './InspectorHeader.svelte';
-  import InspectorResults from './InspectorResults.svelte';
-  import { parseNearbyRouteCoordinates } from './params';
-  import { PositionInspector } from './position-inspection.svelte';
+  import { setMapSheet } from './map-sheet';
+  import { InspectionArrivals } from './nearby/[latitude]/[longitude]/arrivals.svelte';
+  import { MapInspection } from './nearby/[latitude]/[longitude]/inspection.svelte';
+  import { parseNearbyRouteCoordinates } from './nearby/[latitude]/[longitude]/params';
+  import { PositionInspector } from './nearby/[latitude]/[longitude]/position-inspection.svelte';
 
-  const { client, airspace, instruments, mapState, settings, traffic, waypoints } = getAppContext();
+  type Props = {
+    children: Snippet;
+  };
+
+  let { children }: Props = $props();
+
+  const { client, airspace, instruments, mapState, traffic, waypoints } = getAppContext();
   const selectedPosition = $derived(
     parseNearbyRouteCoordinates(page.params.latitude, page.params.longitude),
   );
+  /** The selected position as text, so that equal positions compare as equal. */
   const positionKey = $derived(
     selectedPosition && `${selectedPosition.latitudeDegrees}/${selectedPosition.longitudeDegrees}`,
   );
-  /** The selected position that the map shows after the camera moved to it. */
+  /** The `positionKey` of the last position that the map showed after a camera move. */
   let shownPositionKey = $state<string | null>(null);
-  /** The map for the hit queries. MapLibre queries only find features on the visible canvas. */
+  /**
+   * The map for the hit queries, or `undefined` until it shows the selected position.
+   *
+   * MapLibre queries find only features on the visible canvas.
+   */
   const queryMap = $derived(shownPositionKey === positionKey ? mapState.map : undefined);
   const positionInspector = new PositionInspector({
     client,
@@ -73,7 +96,13 @@
   /** Tells whether the user dragged the map after the last selection. */
   let movedSinceSelection = false;
 
-  /** Converts the sheet inset to map padding, so that the visible map area excludes the sheet. */
+  /**
+   * Converts the sheet inset to map padding in CSS pixels, so that the visible
+   * map area excludes the sheet.
+   *
+   * The inset counts from the screen edges, but the padding counts from the
+   * edges of the map container.
+   */
   function mapPadding(map: MapLibreMap): PaddingOptions {
     let container = map.getContainer().getBoundingClientRect();
     return {
@@ -126,6 +155,7 @@
   $effect(() => {
     let map = mapState.map;
     if (!map) return;
+    // Only a camera move by the user has an `originalEvent`.
     let drag = (event: { originalEvent?: unknown }) => {
       if (event.originalEvent) movedSinceSelection = true;
     };
@@ -155,27 +185,9 @@
     return () => marker.remove();
   });
 
-  let error = $state(false);
-  let busy = $state(false);
-  async function navigate() {
-    if (!selectedPosition) return;
-    busy = true;
-    error = false;
-    try {
-      if (await client.setNavigationTarget({ type: 'mapPosition', ...selectedPosition })) {
-        await returnToMap();
-      } else {
-        error = true;
-      }
-    } catch {
-      error = true;
-    } finally {
-      busy = false;
-    }
-  }
-
   afterNavigate(({ from, type }) => {
     let route = from?.route.id ?? null;
+    // The first page load can be a reload or a direct URL, so the origin is unknown.
     if (type === 'enter') openedFromMap = false;
     else if (route === '/') openedFromMap = true;
     else if (route === null || !INSPECTION_ROUTES.has(route)) openedFromMap = false;
@@ -183,80 +195,36 @@
 
   /**
    * Returns to the map without a new history entry, so that Back does not open
-   * the inspection again. After a map selection, the map entry is the previous
-   * entry. Otherwise, the map replaces the inspection entry.
+   * the map inspector again. If the map inspector opened from the map, the map
+   * is the previous history entry. Otherwise, the map replaces the current
+   * entry.
+   *
+   * After `history.back()`, the promise resolves before the navigation ends.
    */
   async function returnToMap() {
     if (openedFromMap) history.back();
     else await goto(resolve('/'), { replaceState: true });
   }
 
-  function close() {
-    void returnToMap();
-  }
-
-  const locale = $derived(settings.current.locale ?? getLocale());
-  const ownship = $derived.by(() => {
-    let position = instruments.current.gps?.position;
-    if (!selectedPosition || !position) return null;
-    return calculateDistanceAndBearing(position, selectedPosition);
+  setMapSheet({
+    get size() {
+      return size;
+    },
+    set size(value) {
+      size = value;
+    },
+    get position() {
+      return selectedPosition;
+    },
+    positionInspector,
+    inspection,
+    arrivals,
+    setInset: (inset) => (sheetInset = inset),
+    returnToMap,
   });
 </script>
 
-<ResizableSheet
-  label={m.nearby_heading()}
-  bind:size
-  onCoveredArea={(inset) => (sheetInset = inset)}
-  actions={selectedPosition ? actions : undefined}
->
-  {#snippet header({ compact }: { compact: boolean })}
-    {#if selectedPosition}
-      <InspectorHeader
-        {ownship}
-        inspection={positionInspector.current}
-        units={settings.current.units}
-        {compact}
-        onClose={close}
-      />
-    {:else}
-      <div class="invalid-header">
-        <IconButton icon="i-mdi-close" label={m.back_to_map()} variant="plain" onclick={close} />
-      </div>
-    {/if}
-  {/snippet}
-  {#if selectedPosition}
-    <InspectorResults
-      position={selectedPosition}
-      waypoints={inspection.waypoints}
-      arrivals={arrivals.current}
-      airspaces={inspection.airspaces}
-      traffic={inspection.traffic}
-      {locale}
-      ownship={instruments.current.gps}
-      units={settings.current.units}
-      climbAverageMethod={settings.current.climbAverageMethod}
-    />
-  {:else}
-    <p class="invalid" role="alert">{m.invalid_inspection()}</p>
-  {/if}
-</ResizableSheet>
-
-{#snippet actions()}
-  {#if error}<p class="error" role="alert">{m.navigation_failed()}</p>{/if}
-  {#if selectedPosition}
-    <div class="action-row">
-      <Button class="navigate" loading={busy} onclick={navigate}>
-        <span aria-hidden="true" class="i-mdi-navigation-variant"></span>
-        {m.navigation_here()}
-      </Button>
-      <PinTargetButton
-        iconOnly
-        variant="secondary"
-        target={{ type: 'mapPosition', ...selectedPosition }}
-      />
-    </div>
-  {/if}
-{/snippet}
+{@render children()}
 
 <style>
   /* The marker lets map taps through, so that a tap on it selects its position again. */
@@ -271,33 +239,5 @@
       0 0 0 2px rgb(192 38 211),
       0 2px 6px rgb(0 0 0 / 35%);
     pointer-events: none;
-  }
-
-  .invalid-header {
-    display: flex;
-    justify-content: flex-end;
-    padding: 0 var(--space-2) var(--space-2);
-  }
-
-  .invalid {
-    margin: 0;
-    padding: var(--space-5) var(--space-4);
-    font: var(--text-body);
-  }
-
-  .error {
-    margin: 0 0 var(--space-2);
-    color: var(--color-error-text);
-    font: var(--text-caption);
-  }
-
-  .action-row {
-    display: flex;
-    align-items: flex-start;
-    gap: var(--space-2);
-  }
-
-  .action-row :global(.navigate) {
-    flex: 1;
   }
 </style>

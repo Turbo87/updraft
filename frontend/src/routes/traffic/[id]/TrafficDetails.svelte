@@ -23,7 +23,7 @@
     formatTrafficAlarmLevel,
     formatTrafficId,
     formatTrafficType,
-  } from '../../nearby/[latitude]/[longitude]/nearby-traffic';
+  } from '../../(map-sheet)/nearby/[latitude]/[longitude]/nearby-traffic';
 
   type RetainedTarget = { target: PublishedTrafficTarget; available: boolean } | null;
   type StatusTone = 'normal' | 'caution' | 'success' | 'warning' | 'danger';

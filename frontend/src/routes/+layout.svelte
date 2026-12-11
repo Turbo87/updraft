@@ -90,7 +90,7 @@
   onMount(() => enrouteCatalog.watchUpdates(client, basemaps, terrain));
 
   /** The map inspection shows above the map and does not block map input outside its sheet. */
-  const mapOverlay = $derived(page.route.id === '/nearby/[latitude]/[longitude]');
+  const mapOverlay = $derived(page.route.id === '/(map-sheet)/nearby/[latitude]/[longitude]');
 
   // The map inspection suspends follow mode until the user returns to the map.
   $effect(() => {

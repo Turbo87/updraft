@@ -115,6 +115,8 @@
       : null,
   );
 
+  /** The first and the last zoom of an animation. */
+  type ZoomChange = { from: number; to: number };
   type OwnshipSymbol = { position: LatLon; trackDegrees: number | null };
   type ReceivedOwnship = OwnshipSymbol & { motion: GroundMotion | null; receivedAt: number };
   /** The latest received ownship position and its frontend receive time. */
@@ -122,7 +124,7 @@
   /** The dead-reckoned ownship that the map shows. */
   let displayed = $state.raw<OwnshipSymbol | null>(null);
   /** The start of the Return to position ease. */
-  let returning: { center: LatLon; startedAt: number } | null = null;
+  let returning: { center: LatLon; zoom: ZoomChange | null; startedAt: number } | null = null;
   let frame: number | undefined;
   /** Pointers that are down on the map and can start a gesture. */
   let pressedPointers: number[] = [];
@@ -281,13 +283,21 @@
    */
   function follow(ownship: LatLon, now: number): boolean {
     if (!map || !mapState.followMode) return false;
-    if (map.isMoving() || pressedPointers.length > 0) return true;
+    if (map.isMoving() || pressedPointers.length > 0) {
+      // A zoom by the user replaces the zoom of the return.
+      if (returning) returning.zoom = null;
+      return true;
+    }
 
     let center = ownship;
+    let zoom = returning?.zoom?.to;
     let progress = returning ? (now - returning.startedAt) / RETURN_DURATION_MS : 1;
     if (returning && progress < 1) {
       let eased = 1 - (1 - progress) ** 3;
       let { latitudeDegrees, longitudeDegrees } = returning.center;
+      if (returning.zoom) {
+        zoom = returning.zoom.from + (returning.zoom.to - returning.zoom.from) * eased;
+      }
       center = {
         latitudeDegrees: latitudeDegrees + (ownship.latitudeDegrees - latitudeDegrees) * eased,
         longitudeDegrees: longitudeDegrees + (ownship.longitudeDegrees - longitudeDegrees) * eased,
@@ -297,8 +307,12 @@
     }
 
     let current = map.getCenter();
-    if (current.lat !== center.latitudeDegrees || current.lng !== center.longitudeDegrees) {
-      map.jumpTo({ center: positionCoordinates(center) });
+    if (
+      current.lat !== center.latitudeDegrees ||
+      current.lng !== center.longitudeDegrees ||
+      (zoom !== undefined && map.getZoom() !== zoom)
+    ) {
+      map.jumpTo({ center: positionCoordinates(center), zoom });
     }
     return returning !== null;
   }
@@ -319,12 +333,18 @@
 
   /** Starts the Return to position ease from the current camera center. */
   function startReturn() {
-    map?.stop();
-    let center = map?.getCenter();
+    let zoom = mapState.returnZoom;
+    mapState.returnZoom = null;
+    // Without a position, the animation of a closing map sheet restores the zoom.
+    if (received || zoom === null) map?.stop();
     returning =
-      center && received
+      map && received
         ? {
-            center: { latitudeDegrees: center.lat, longitudeDegrees: center.lng },
+            center: {
+              latitudeDegrees: map.getCenter().lat,
+              longitudeDegrees: map.getCenter().lng,
+            },
+            zoom: zoom === null ? null : { from: map.getZoom(), to: zoom },
             startedAt: performance.now(),
           }
         : null;

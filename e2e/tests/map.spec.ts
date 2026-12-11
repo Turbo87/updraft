@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import type * as GeoJSON from 'geojson';
 import type { GeoJSONSource } from 'maplibre-gl';
 import type { AirspaceProperties } from '#lib/airspace';
@@ -728,8 +728,16 @@ test('shows airspace not found for unavailable data and missing IDs', async ({ p
   await expect(page.getByText('Airspace not found.')).toBeVisible();
 });
 
+/** The position that `openAirspaceList()` taps. */
+const TAP_POINT: MapCenter = { latitudeDegrees: 50.82, longitudeDegrees: 6.17 };
+
 /** Opens the map inspector from the map at a position inside `count` airspaces. */
-async function openAirspaceList(page: Page, app: TestApp, count = 1) {
+async function openAirspaceList(
+  page: Page,
+  app: TestApp,
+  count = 1,
+  geometry: GeoJSON.Polygon = AIRSPACE_BROWSER_FIXTURE.features[0].geometry,
+) {
   await page.setViewportSize({ width: 360, height: 780 });
   await page.addInitScript(
     (data) => {
@@ -741,14 +749,14 @@ async function openAirspaceList(page: Page, app: TestApp, count = 1) {
         let [feature] = AIRSPACE_BROWSER_FIXTURE.features;
         let id = `1:0:${index}`;
         let name = `Airspace ${index + 1}`;
-        return { ...feature, id, properties: { ...feature.properties, id, name } };
+        return { ...feature, id, geometry, properties: { ...feature.properties, id, name } };
       }),
     },
   );
   await app.open('/');
   await emitAirspace(app, { type: 'active', generation: 1 });
   await expect.poll(() => readAirspaceMapState(page)).not.toBeNull();
-  await clickMapPosition(page, { latitudeDegrees: 50.82, longitudeDegrees: 6.17 });
+  await clickMapPosition(page, TAP_POINT);
   let list = page.getByRole('region', { name: 'Nearby' });
   await expect(list.getByRole('link')).toHaveCount(count);
   return list;
@@ -797,7 +805,6 @@ test('does not reload the list when the map moves behind the airspace details', 
   await list.getByRole('link').click();
   let details = page.getByRole('region', { name: 'Airspace', exact: true });
   await expect(details.getByRole('heading', { level: 1 })).toHaveText('Airspace 1');
-  expect(await readMapCenter(page)).toEqual(center);
 
   // The selected position is off the screen, so a new query would not find the airspace.
   await page.evaluate(async () => {
@@ -808,8 +815,356 @@ test('does not reload the list when the map moves behind the airspace details', 
   await details.getByRole('button', { name: 'Back', exact: true }).click();
   await expect(details).not.toBeAttached();
   await expect(list.getByRole('link')).toHaveText(/Airspace 1/);
-  expect(await readMapCenter(page)).toEqual({ latitudeDegrees: 0, longitudeDegrees: 0 });
+  await expect
+    .poll(() => readMapCenter(page))
+    .toEqual({
+      latitudeDegrees: expect.closeTo(center.latitudeDegrees, 6),
+      longitudeDegrees: expect.closeTo(center.longitudeDegrees, 6),
+    });
 });
+
+/** Creates a polygon around the bounds of an airspace in degrees. */
+function airspaceBox(west: number, south: number, east: number, north: number): GeoJSON.Polygon {
+  return {
+    type: 'Polygon',
+    coordinates: [
+      [
+        [west, south],
+        [east, south],
+        [east, north],
+        [west, north],
+        [west, south],
+      ],
+    ],
+  };
+}
+
+/** An airspace that fits into the visible map area at a zoom between 8 and 11. */
+const WIDE_AIRSPACE = airspaceBox(6.1, 50.75, 6.5, 50.9);
+
+type Box = { left: number; top: number; right: number; bottom: number };
+
+/** Reads the screen position of `WIDE_AIRSPACE`, in CSS pixels. */
+async function readWideAirspaceBox(page: Page): Promise<Box> {
+  await waitForCamera(page);
+  return page.evaluate(() => {
+    let map = window.__updraftApp!.mapState.map!;
+    let canvas = map.getCanvas().getBoundingClientRect();
+    let { x: left, y: top } = map.project([6.1, 50.9]);
+    let { x: right, y: bottom } = map.project([6.5, 50.75]);
+    return {
+      left: canvas.left + left,
+      top: canvas.top + top,
+      right: canvas.left + right,
+      bottom: canvas.top + bottom,
+    };
+  });
+}
+
+/** Expects that `WIDE_AIRSPACE` is in the middle of `visible` and 32 px from its side edges. */
+async function expectWideAirspaceFit(page: Page, visible: Box) {
+  let box = await readWideAirspaceBox(page);
+  expect(box.left).toBeCloseTo(visible.left + 32, 0);
+  expect(box.right).toBeCloseTo(visible.right - 32, 0);
+  expect((box.top + box.bottom) / 2).toBeCloseTo((visible.top + visible.bottom) / 2, 0);
+}
+
+async function readCamera(page: Page) {
+  await waitForCamera(page);
+  let zoom = await page.evaluate(() => window.__updraftApp!.mapState.map!.getZoom());
+  return { ...(await readMapCenter(page)), zoom };
+}
+
+async function openFirstAirspace(page: Page, list: Locator) {
+  await list.getByRole('link').click();
+  let details = page.getByRole('region', { name: 'Airspace', exact: true });
+  await expect(details.getByRole('heading', { level: 1 })).toHaveText('Airspace 1');
+  // The fit starts after the sheet shows the name.
+  await page.waitForFunction(() =>
+    window.__updraftApp!.mapState.map!.getLayer('selected-airspace-outline'),
+  );
+  return details;
+}
+
+test('fits the camera to the airspace while its details are open', async ({ page, app }) => {
+  let list = await openAirspaceList(page, app, 1, WIDE_AIRSPACE);
+  let camera = await readCamera(page);
+  let details = await openFirstAirspace(page, list);
+
+  let sheetTop = async () => (await details.boundingBox())!.y;
+  let halfTop = await sheetTop();
+  await expectWideAirspaceFit(page, { left: 0, top: 0, right: 360, bottom: halfTop });
+  let halfCamera = await readCamera(page);
+
+  // Full, then peek.
+  let grabber = details.getByRole('button', { name: 'Resize panel' });
+  await grabber.click();
+  await expect.poll(sheetTop).toBe(24);
+  expect(await readCamera(page)).toEqual(halfCamera);
+  await grabber.click();
+  let dockTop = (await page.locator('.maplibregl-canvas').boundingBox())!.height;
+  await expect.poll(sheetTop).toBeGreaterThan(halfTop);
+  await expectWideAirspaceFit(page, { left: 0, top: 0, right: 360, bottom: dockTop });
+  await grabber.click();
+  await expect.poll(sheetTop).toBe(halfTop);
+  await expectWideAirspaceFit(page, { left: 0, top: 0, right: 360, bottom: halfTop });
+
+  await details.getByRole('button', { name: 'Back', exact: true }).click();
+  await expect(list).toBeVisible();
+  await expect
+    .poll(() => readCamera(page))
+    .toEqual({
+      latitudeDegrees: expect.closeTo(camera.latitudeDegrees, 6),
+      longitudeDegrees: expect.closeTo(camera.longitudeDegrees, 6),
+      zoom: 11,
+    });
+});
+
+test('fits the camera to the airspace beside the sheet in landscape', async ({ page, app }) => {
+  let list = await openAirspaceList(page, app, 1, WIDE_AIRSPACE);
+  let details = await openFirstAirspace(page, list);
+  await page.setViewportSize({ width: 844, height: 390 });
+  let canvas = page.locator('.maplibregl-canvas');
+
+  await expect.poll(async () => (await details.boundingBox())!.x).toBe(8);
+  let sheet = (await details.boundingBox())!;
+  let map = (await canvas.boundingBox())!;
+  await expect(async () => {
+    await expectWideAirspaceFit(page, {
+      left: sheet.x + sheet.width,
+      top: 0,
+      right: map.x + map.width,
+      bottom: map.height,
+    });
+  }).toPass();
+});
+
+test('keeps the bearing for the airspace fit', async ({ page, app }) => {
+  let list = await openAirspaceList(page, app, 1, WIDE_AIRSPACE);
+  await page.evaluate(() => window.__updraftApp!.mapState.map!.setBearing(30));
+  await openFirstAirspace(page, list);
+  let { zoom } = await readCamera(page);
+  expect(zoom).toBeLessThan(10);
+  expect(await page.evaluate(() => window.__updraftApp!.mapState.map!.getBearing())).toBe(30);
+});
+
+test('keeps the tap point in the middle for an airspace that is too large', async ({
+  page,
+  app,
+}) => {
+  let list = await openAirspaceList(page, app, 1, airspaceBox(6, 48, 20, 58));
+  await openFirstAirspace(page, list);
+  let [latitude, longitude] = [TAP_POINT.latitudeDegrees, TAP_POINT.longitudeDegrees];
+  await expect
+    .poll(() => readCamera(page))
+    .toEqual({
+      latitudeDegrees: expect.closeTo(latitude, 2),
+      longitudeDegrees: expect.closeTo(longitude, 2),
+      zoom: 6,
+    });
+});
+
+test('limits the zoom for a small airspace', async ({ page, app }) => {
+  let list = await openAirspaceList(page, app, 1, airspaceBox(6.168, 50.818, 6.172, 50.822));
+  await openFirstAirspace(page, list);
+  await expect
+    .poll(() => readCamera(page))
+    .toEqual({
+      latitudeDegrees: expect.closeTo(50.82, 4),
+      longitudeDegrees: expect.closeTo(6.17, 4),
+      zoom: 12,
+    });
+});
+
+/** Records the zoom of each camera move that follows. */
+async function recordZooms(page: Page) {
+  await page.evaluate(() => {
+    let map = window.__updraftApp!.mapState.map!;
+    let zooms = (window.__zooms = [] as number[]);
+    map.on('zoom', () => zooms.push(map.getZoom()));
+  });
+}
+
+/** Expects that the recorded zooms end at the initial zoom and contain steps of an animation. */
+async function expectAnimatedZoomRestore(page: Page) {
+  await expect.poll(() => page.evaluate(() => window.__zooms!.at(-1))).toBeCloseTo(11, 6);
+  let zooms = await page.evaluate(() => window.__zooms!);
+  expect(zooms.filter((zoom) => zoom > 9.1 && zoom < 10.9)).not.toEqual([]);
+}
+
+test('animates the camera back to the list', async ({ page, app }) => {
+  let list = await openAirspaceList(page, app, 1, WIDE_AIRSPACE);
+  let details = await openFirstAirspace(page, list);
+  // Full, then peek. At peek, the list has a different height than the details.
+  let grabber = details.getByRole('button', { name: 'Resize panel' });
+  await grabber.click();
+  await grabber.click();
+  await waitForCamera(page);
+  await recordZooms(page);
+
+  await details.getByRole('button', { name: 'Back', exact: true }).click();
+  await expectAnimatedZoomRestore(page);
+});
+
+test('opens the airspace details again while the camera returns', async ({ page, app }) => {
+  let list = await openAirspaceList(page, app, 1, WIDE_AIRSPACE);
+  let details = await openFirstAirspace(page, list);
+  await waitForCamera(page);
+  await details.getByRole('button', { name: 'Back', exact: true }).click();
+  await list.getByRole('link').click();
+  await expect.poll(() => readHighlightedAirspaceIds(page)).toEqual(['1:0:0']);
+  await details.getByRole('button', { name: 'Back', exact: true }).click();
+  await expect.poll(async () => (await readCamera(page)).zoom).toBe(11);
+});
+
+test('restores the zoom and follows the ownship when the airspace details close', async ({
+  page,
+  app,
+}) => {
+  let list = await openAirspaceList(page, app, 1, WIDE_AIRSPACE);
+  await app.emitInstruments(POSITION_B);
+  await openFirstAirspace(page, list);
+  await waitForCamera(page);
+  await recordZooms(page);
+
+  await page.getByRole('button', { name: 'Back to map' }).click();
+  await expect(page).toHaveURL((url) => url.pathname === '/');
+  await expectAnimatedZoomRestore(page);
+  await expectMapPosition(page, POSITION_B);
+});
+
+test('restores the zoom when the airspace details close without a GPS position', async ({
+  page,
+  app,
+}) => {
+  let list = await openAirspaceList(page, app, 1, WIDE_AIRSPACE);
+  await openFirstAirspace(page, list);
+  await waitForCamera(page);
+  await recordZooms(page);
+
+  await page.getByRole('button', { name: 'Back to map' }).click();
+  await expect(page).toHaveURL((url) => url.pathname === '/');
+  await expectAnimatedZoomRestore(page);
+});
+
+test('restores the camera without follow mode when the airspace details close', async ({
+  page,
+  app,
+}) => {
+  let list = await openAirspaceList(page, app, 1, WIDE_AIRSPACE);
+  await app.emitInstruments(POSITION_B);
+  await page.evaluate(() => (window.__updraftApp!.mapState.followSuspension!.resume = false));
+  let camera = await readCamera(page);
+  await openFirstAirspace(page, list);
+  await waitForCamera(page);
+  await recordZooms(page);
+
+  await page.getByRole('button', { name: 'Back to map' }).click();
+  await expect(page).toHaveURL((url) => url.pathname === '/');
+  await expectAnimatedZoomRestore(page);
+  let { latitudeDegrees, longitudeDegrees } = await readCamera(page);
+  expect(latitudeDegrees).toBeCloseTo(camera.latitudeDegrees, 6);
+  expect(longitudeDegrees).toBeCloseTo(camera.longitudeDegrees, 6);
+});
+
+test('restores the zoom for a map tap beside direct airspace details', async ({ page, app }) => {
+  await openDirectAirspaceDetails(page, app);
+  await app.emitInstruments(POSITION_B);
+  await expect.poll(async () => (await readCamera(page)).zoom).toBe(12);
+
+  await clickMapPosition(page, { latitudeDegrees: 50.82, longitudeDegrees: 6.17 });
+  let list = page.getByRole('region', { name: 'Nearby' });
+  await expect(list.getByRole('link')).toHaveText(/Düsseldorf CTR/);
+  expect((await readCamera(page)).zoom).toBe(11);
+});
+
+test('restores the zoom for a map tap beside the airspace details', async ({ page, app }) => {
+  let list = await openAirspaceList(page, app, 1, WIDE_AIRSPACE);
+  await openFirstAirspace(page, list);
+  await expect.poll(async () => (await readCamera(page)).zoom).not.toBe(11);
+
+  await clickMapPosition(page, { latitudeDegrees: 50.85, longitudeDegrees: 6.4 });
+  await expect(list.getByRole('link')).toHaveText(/Airspace 1/);
+  expect(await readCamera(page)).toEqual({
+    latitudeDegrees: expect.closeTo(50.85, 2),
+    longitudeDegrees: expect.closeTo(6.4, 2),
+    zoom: 11,
+  });
+});
+
+test('restores the zoom at the tap point after a detour from the airspace details', async ({
+  page,
+  app,
+}) => {
+  let list = await openAirspaceList(page, app, 1, WIDE_AIRSPACE);
+  let camera = await readCamera(page);
+  await openFirstAirspace(page, list);
+  await expect.poll(async () => (await readCamera(page)).zoom).not.toBe(11);
+  await page.getByRole('link', { name: 'Main menu' }).click();
+  await expect(page).toHaveURL('/menu');
+  await page.goBack();
+  await expect.poll(async () => (await readCamera(page)).zoom).not.toBe(11);
+
+  await page.getByRole('button', { name: 'Back', exact: true }).click();
+  await expect(list).toBeVisible();
+  await expect
+    .poll(() => readCamera(page))
+    .toEqual({
+      latitudeDegrees: expect.closeTo(camera.latitudeDegrees, 5),
+      longitudeDegrees: expect.closeTo(camera.longitudeDegrees, 5),
+      zoom: 11,
+    });
+});
+
+for (let gesture of ['drag', 'zoom']) {
+  test(`keeps the camera after a ${gesture} while the airspace details are open`, async ({
+    page,
+    app,
+  }) => {
+    let list = await openAirspaceList(page, app, 1, WIDE_AIRSPACE);
+    let details = await openFirstAirspace(page, list);
+    let fitted = await readCamera(page);
+
+    await page.mouse.move(180, 150);
+    if (gesture === 'drag') {
+      await page.mouse.down();
+      await page.mouse.move(240, 200, { steps: 5 });
+      await page.mouse.up();
+    } else {
+      await page.mouse.wheel(0, -300);
+    }
+    await expect.poll(() => readCamera(page)).not.toEqual(fitted);
+    let moved = await readWideAirspaceBox(page);
+
+    // Full, then peek, then half.
+    let grabber = details.getByRole('button', { name: 'Resize panel' });
+    for (let size = 0; size < 3; size++) {
+      await grabber.click();
+      expect(await readWideAirspaceBox(page)).toEqual({
+        left: expect.closeTo(moved.left, 2),
+        top: expect.closeTo(moved.top, 2),
+        right: expect.closeTo(moved.right, 2),
+        bottom: expect.closeTo(moved.bottom, 2),
+      });
+    }
+
+    let { zoom } = await readCamera(page);
+    await details.getByRole('button', { name: 'Back', exact: true }).click();
+    await expect(list).toBeVisible();
+    expect(await readCamera(page)).toMatchObject({ zoom });
+    expect((await readWideAirspaceBox(page)).left).toBeCloseTo(moved.left, 2);
+
+    // The details fit the airspace again when they open again.
+    await openFirstAirspace(page, list);
+    await expect
+      .poll(() => readCamera(page))
+      .toEqual({
+        latitudeDegrees: expect.closeTo(fitted.latitudeDegrees, 6),
+        longitudeDegrees: expect.closeTo(fitted.longitudeDegrees, 6),
+        zoom: expect.closeTo(fitted.zoom, 6),
+      });
+  });
+}
 
 test('highlights the airspace only while its details are open', async ({ page, app }) => {
   let list = await openAirspaceList(page, app, 2);
@@ -867,7 +1222,7 @@ test('selects a new position for a map tap beside the airspace details', async (
   let list = await openAirspaceList(page, app);
   let firstListUrl = page.url();
   await list.getByRole('link').click();
-  await expect(list).not.toBeAttached();
+  await expect.poll(() => readHighlightedAirspaceIds(page)).toEqual(['1:0:0']);
   await clickMapPosition(page, { latitudeDegrees: 50.825, longitudeDegrees: 6.19 });
   await expect(list.getByText('Nothing at this point')).toBeVisible();
   await expect(page).not.toHaveURL(firstListUrl);
@@ -912,7 +1267,8 @@ test('replaces direct airspace details with the map on close', async ({ page, ap
 
 test('returns to the map after a map tap beside direct airspace details', async ({ page, app }) => {
   await openDirectAirspaceDetails(page, app);
-  await clickMapPosition(page, { latitudeDegrees: 50.825, longitudeDegrees: 6.22 });
+  await expect.poll(() => readHighlightedAirspaceIds(page)).toEqual(['1:0:0']);
+  await clickMapPosition(page, { latitudeDegrees: 50.838, longitudeDegrees: 6.17 });
   let list = page.getByRole('region', { name: 'Nearby' });
   await expect(list.getByText('Nothing at this point')).toBeVisible();
 
@@ -1129,6 +1485,7 @@ async function emitAirspace(
 }
 
 async function clickMapPosition(page: Page, position: MapCenter) {
+  await waitForCamera(page);
   let point = await page.evaluate(({ latitudeDegrees, longitudeDegrees }) => {
     let map = window.__updraftApp?.mapState.map;
     if (!map) throw new Error('Map is not available');
@@ -1139,6 +1496,10 @@ async function clickMapPosition(page: Page, position: MapCenter) {
 
   await page.mouse.click(bounds.x + point.x, bounds.y + point.y);
   await expect(page).toHaveURL(/\/nearby\//);
+}
+
+async function waitForCamera(page: Page) {
+  await page.waitForFunction(() => !window.__updraftApp!.mapState.map!.isMoving());
 }
 
 async function expectMapPosition(

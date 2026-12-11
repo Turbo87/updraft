@@ -21,11 +21,18 @@ export class MapState {
   followSuspension = $state<{ resume: boolean } | null>(null);
 
   /**
+   * The zoom that the next return to the ownship animates to, or `null` to
+   * keep the current zoom.
+   */
+  returnZoom: number | null = null;
+
+  /**
    * Turns follow mode off until `resumeFollow()`.
    *
    * Only the first call of a suspension records whether follow mode was on.
    */
   suspendFollow() {
+    this.returnZoom = null;
     this.followSuspension ??= { resume: this.followMode };
     this.followMode = false;
   }
@@ -37,6 +44,7 @@ export class MapState {
   resumeFollow() {
     if (!this.followSuspension) return;
     this.followMode = this.followSuspension.resume;
+    if (!this.followMode) this.returnZoom = null;
     this.followSuspension = null;
   }
 }

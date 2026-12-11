@@ -9,22 +9,34 @@ get the state from `getMapSheet()`.
 -->
 
 <script lang="ts">
-  import type { Map as MapLibreMap, PaddingOptions } from 'maplibre-gl';
+  import type { LngLatLike, Map as MapLibreMap } from 'maplibre-gl';
   import type { Snippet } from 'svelte';
+  import type { AirspaceFeature } from '#lib/airspace.js';
   import type { SheetSize } from '#lib/sheet-sizes.js';
 
   import { untrack } from 'svelte';
-  import { afterNavigate } from '$app/navigation';
+  import { afterNavigate, onNavigate } from '$app/navigation';
   import { page } from '$app/state';
-  import { Marker } from 'maplibre-gl';
+  import { LngLatBounds, Marker } from 'maplibre-gl';
 
+  import { outerRings } from '#lib/airspace-outline.js';
   import { getAppContext } from '#lib/app-context.js';
-  import { recordNavigation } from '#lib/map-sheet-history.svelte.js';
+  import { isSelectingPosition, recordNavigation } from '#lib/map-sheet-history.svelte.js';
   import { setMapSheet } from './map-sheet';
   import { InspectionArrivals } from './nearby/[latitude]/[longitude]/arrivals.svelte';
   import { MapInspection } from './nearby/[latitude]/[longitude]/inspection.svelte';
   import { parseNearbyRouteCoordinates } from './nearby/[latitude]/[longitude]/params';
   import { PositionInspector } from './nearby/[latitude]/[longitude]/position-inspection.svelte';
+
+  /** The space between a fitted airspace and the edge of the visible map area, in CSS pixels. */
+  const FIT_MARGIN = 32;
+  /** The largest zoom of a fit. It keeps the surroundings of a small airspace visible. */
+  const FIT_MAX_ZOOM = 12;
+
+  /** Space at the edges of the map container, in CSS pixels. */
+  type Padding = Record<'top' | 'right' | 'bottom' | 'left', number>;
+
+  type Camera = { center: LngLatLike; zoom: number };
 
   type Props = {
     children: Snippet;
@@ -84,6 +96,14 @@ get the state from `getMapSheet()`.
   let listScrollTop = $state(0);
   /** Tells whether the user dragged the map after the last selection. */
   let movedSinceSelection = false;
+  /** The camera before the airspace details opened, or `null` while none are loaded. */
+  let cameraBeforeDetails: Camera | null = null;
+  /** The camera at the end of the running animation that restores it, or `null` without one. */
+  let restoring: Camera | null = null;
+  /** Tells whether the last navigation goes to the map. An effect cleanup reads the old `page`. */
+  let closingToMap = false;
+  /** Tells whether the user moved the map in any way after the airspace details opened. */
+  let movedSinceDetails = false;
 
   /**
    * Ignores an equal inset. Each page has its own sheet, which always reports
@@ -100,7 +120,7 @@ get the state from `getMapSheet()`.
    * The inset counts from the screen edges, but the padding counts from the
    * edges of the map container.
    */
-  function mapPadding(map: MapLibreMap): PaddingOptions {
+  function mapPadding(map: MapLibreMap): Padding {
     let container = map.getContainer().getBoundingClientRect();
     return {
       top: 0,
@@ -108,6 +128,65 @@ get the state from `getMapSheet()`.
       bottom: Math.max(0, sheetInset.bottom - (window.innerHeight - container.bottom)),
       left: Math.max(0, sheetInset.left - container.left),
     };
+  }
+
+  /** Sets the map padding without a visible camera move. */
+  function setPaddingInPlace(map: MapLibreMap, padding: Padding) {
+    let { left, right, top, bottom } = padding;
+    let canvas = map.getCanvas();
+    map.jumpTo({
+      center: map.unproject([
+        (left + canvas.clientWidth - right) / 2,
+        (top + canvas.clientHeight - bottom) / 2,
+      ]),
+      padding,
+    });
+  }
+
+  /**
+   * Shows the whole airspace in the visible map area.
+   *
+   * An airspace that is too large for the minimum zoom shows around the
+   * selected position, or around its center without a selected position.
+   */
+  function fitAirspace(map: MapLibreMap, airspace: AirspaceFeature) {
+    let points = outerRings(airspace.geometry)?.flat();
+    if (!points) return;
+    let bounds = new LngLatBounds();
+    for (let [longitude, latitude] of points) bounds.extend([longitude, latitude]);
+
+    let padding = mapPadding(map);
+    let camera = map.cameraForBounds(bounds, {
+      bearing: map.getBearing(),
+      maxZoom: FIT_MAX_ZOOM,
+      absolutePadding: true,
+      padding: {
+        top: padding.top + FIT_MARGIN,
+        right: padding.right + FIT_MARGIN,
+        bottom: padding.bottom + FIT_MARGIN,
+        left: padding.left + FIT_MARGIN,
+      },
+    });
+    // Without space for the margins, no camera fits the airspace.
+    if (camera?.zoom === undefined) return;
+
+    let tooLarge = camera.zoom < map.getMinZoom();
+    map.easeTo({
+      center:
+        tooLarge && selectedPosition
+          ? [selectedPosition.longitudeDegrees, selectedPosition.latitudeDegrees]
+          : camera.center,
+      zoom: camera.zoom,
+      padding,
+    });
+  }
+
+  /** Animates the map to a camera from before the airspace details. */
+  function restoreCamera(map: MapLibreMap, camera: Camera, padding = map.getPadding()) {
+    map.easeTo({ ...camera, padding });
+    // An animation that a new one replaces has already sent its `moveend`.
+    restoring = camera;
+    map.once('moveend', () => (restoring = null));
   }
 
   $effect.pre(() => untrack(() => mapState.suspendFollow()));
@@ -122,23 +201,55 @@ get the state from `getMapSheet()`.
     untrack(() => {
       movedSinceSelection = false;
       if (size === 'peek') size = 'half';
-      map.jumpTo({
-        center: [position.longitudeDegrees, position.latitudeDegrees],
-        padding: mapPadding(map),
-      });
+      let center: LngLatLike = [position.longitudeDegrees, position.latitudeDegrees];
+      map.jumpTo({ center, zoom: restoring?.zoom, padding: mapPadding(map) });
+      // The open details end after this effect and restore the camera.
+      if (cameraBeforeDetails) cameraBeforeDetails.center = center;
     });
     let show = () => (shownPositionKey = key);
     map.once('idle', show);
     return () => map.off('idle', show);
   });
 
-  // A new sheet size keeps the selected position in the middle of the visible map area.
+  // Fits the camera to the airspace when its details open, and restores the camera when they close.
+  $effect(() => {
+    let map = mapState.map;
+    let airspace = mapState.selectedAirspace;
+    if (!map || !airspace) return;
+    untrack(() => {
+      cameraBeforeDetails = restoring ?? { center: map.getCenter(), zoom: map.getZoom() };
+      movedSinceDetails = false;
+      if (size !== 'full') fitAirspace(map, airspace);
+    });
+    return () => {
+      if (movedSinceDetails) movedSinceSelection = true;
+      else if (cameraBeforeDetails) {
+        // The selected position stops an animation.
+        if (isSelectingPosition()) map.jumpTo(cameraBeforeDetails);
+        else restoreCamera(map, cameraBeforeDetails);
+      }
+      cameraBeforeDetails = null;
+    };
+  });
+
+  // A new sheet size fits the open airspace again. Without one, it keeps the
+  // selected position in the middle of the visible map area.
   // At full size, the sheet covers almost all of the map, so the camera stays.
   $effect(() => {
     let map = mapState.map;
     void sheetInset;
     if (!map || size === 'full') return;
     untrack(() => {
+      let airspace = mapState.selectedAirspace;
+      if (airspace) {
+        if (movedSinceDetails) setPaddingInPlace(map, mapPadding(map));
+        else fitAirspace(map, airspace);
+        return;
+      }
+      if (restoring) {
+        restoreCamera(map, restoring, mapPadding(map));
+        return;
+      }
       let position = selectedPosition;
       map.easeTo({
         padding: mapPadding(map),
@@ -157,16 +268,28 @@ get the state from `getMapSheet()`.
     let drag = (event: { originalEvent?: unknown }) => {
       if (event.originalEvent) movedSinceSelection = true;
     };
+    let move = (event: { originalEvent?: unknown }) => {
+      if (event.originalEvent) movedSinceDetails = true;
+    };
     map.on('dragstart', drag);
+    map.on('move', move);
+    // The zoom of a single wheel step has no `originalEvent`.
+    map.on('wheel', move);
     return () => {
       map.off('dragstart', drag);
-      // Removes the padding without a visible camera move. A return to the
-      // ownship would stop an animation.
-      let canvas = map.getCanvas();
-      map.jumpTo({
-        center: map.unproject([canvas.clientWidth / 2, canvas.clientHeight / 2]),
-        padding: { top: 0, right: 0, bottom: 0, left: 0 },
-      });
+      map.off('move', move);
+      map.off('wheel', move);
+      let camera = restoring;
+      // A return to the ownship would stop an animation of the padding.
+      setPaddingInPlace(map, { top: 0, right: 0, bottom: 0, left: 0 });
+      if (!camera) return;
+      if (closingToMap) {
+        map.easeTo(camera);
+        mapState.returnZoom = camera.zoom;
+      } else {
+        // The map sheet can open again before an animation ends.
+        map.jumpTo(camera);
+      }
     };
   });
 
@@ -183,6 +306,9 @@ get the state from `getMapSheet()`.
     return () => marker.remove();
   });
 
+  onNavigate(({ to }) => {
+    closingToMap = to?.route.id === '/';
+  });
   afterNavigate(recordNavigation);
 
   setMapSheet({

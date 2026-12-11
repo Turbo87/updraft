@@ -28,18 +28,9 @@
   "airspace_not_found": "Luftraum nicht gefunden.",
   "airspace_back": "Zurück",
   "retry": "Erneut versuchen",
-  "classification_heading": "Klassifizierung",
-  "airspace_upper_summary_label": "Obergrenze",
-  "airspace_lower_summary_label": "Untergrenze",
-  "airspace_class_summary_label": "Klasse",
-  "vertical_limits_heading": "Höhengrenzen",
-  "countries_heading": "Länder",
-  "communications_heading": "Kommunikation",
-  "activation_heading": "Aktivierung",
-  "operating_hours_heading": "Betriebszeiten",
-  "remarks_heading": "Anmerkungen",
+  "activation_label": "Aktivierung",
+  "operating_hours_label": "Betriebszeiten",
   "remarks_label": "Anmerkungen",
-  "airspace_type_label": "Typ",
   "airspace_type_value": [
     {
       "match": {
@@ -84,7 +75,6 @@
       }
     }
   ],
-  "icao_class_label": "ICAO-Klasse",
   "icao_class_value": [
     {
       "match": {
@@ -100,11 +90,12 @@
       }
     }
   ],
+  "airspace_name_label": "Name",
+  "airspace_source": "Quelle: {file}",
   "activity_label": "Aktivität",
   "airspace_activity_value": [
     {
       "match": {
-        "activity=0": "Keine besondere Aktivität",
         "activity=1": "Fallschirmspringen",
         "activity=2": "Kunstflug",
         "activity=3": "Luftsportverein und Luftarbeit",
@@ -116,11 +107,10 @@
   ],
   "lower_limit_label": "Untergrenze",
   "upper_limit_label": "Obergrenze",
-  "airspace_limit_minimum": "{limit} (min. {minimum})",
-  "airspace_limit_maximum": "{limit} (max. {maximum})",
+  "airspace_limit_minimum": "min. {limit}",
+  "airspace_limit_maximum": "max. {limit}",
   "frequency_label": "Frequenz",
-  "transponder_code_label": "Transpondercode",
-  "primary_label": "Primär",
+  "transponder_label": "Transponder",
   "on_demand_label": "Bei Bedarf",
   "on_request_label": "Auf Anfrage",
   "by_notam_label": "Per NOTAM",
@@ -128,14 +118,9 @@
   "request_compliance_label": "Einhaltung erbeten",
   "active_from_label": "Aktiv ab",
   "active_until_label": "Aktiv bis",
-  "start_time_label": "Beginn",
-  "end_time_label": "Ende",
   "public_holidays_excluded_label": "Feiertage ausgenommen",
-  "yes_value": "Ja",
-  "no_value": "Nein",
   "sunrise_value": "Sonnenaufgang",
   "sunset_value": "Sonnenuntergang",
-  "unspecified_time_value": "Keine Zeit angegeben",
   "traffic_heading": "Verkehr",
   "traffic_type_value": [
     {

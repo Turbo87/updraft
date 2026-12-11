@@ -3,6 +3,8 @@ import type { AltitudeUnit } from '#lib/protocol/generated/AltitudeUnit.js';
 
 import { convertAltitude } from '#lib/units.js';
 
+const STANDARD_PRESSURE_HPA = 1013.25;
+
 export type AirspaceLimit =
   { unlimited: true } | { referenceDatum: 0 | 1 | 2; unit: 0 | 1 | 6; value: number };
 
@@ -84,4 +86,17 @@ export function formatAirspaceLimit(limit: AirspaceLimit, altitudeUnit: Altitude
   let meters = limit.unit === 0 ? limit.value : limit.value * 0.3048;
   let value = Math.round(convertAltitude(meters, altitudeUnit));
   return limit.referenceDatum === 0 ? `${value} ${altitudeUnit} AGL` : `${value} ${altitudeUnit}`;
+}
+
+/**
+ * Converts a flight level to the altitude in meters above mean sea level that
+ * an altimeter set to the QNH shows there.
+ *
+ * Both altitudes differ by the altitude of the QNH pressure level in the ICAO
+ * standard atmosphere.
+ */
+export function flightLevelAltitude(flightLevel: number, qnhHpa: number): number {
+  let pressureAltitude = flightLevel * 100 * 0.3048;
+  let qnhAltitude = 44_330.769 * (1 - (qnhHpa / STANDARD_PRESSURE_HPA) ** 0.190263);
+  return pressureAltitude - qnhAltitude;
 }

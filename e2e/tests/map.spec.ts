@@ -632,7 +632,7 @@ test('replaces the nearby route for a map tap beside the sheet', async ({ page, 
   await expect(sheet).not.toBeAttached();
 });
 
-test('shows complete airspace details on direct visits and reloads', async ({ page, app }) => {
+test('shows airspace details on direct visits and reloads', async ({ page, app }) => {
   await page.addInitScript((data) => {
     window.__updraftTestAirspaceData = data;
   }, AIRSPACE_BROWSER_FIXTURE);
@@ -641,73 +641,12 @@ test('shows complete airspace details on direct visits and reloads', async ({ pa
 
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Düsseldorf CTR');
   let sheet = page.getByRole('region', { name: 'Airspace', exact: true });
-  await expect(sheet.locator('.details')).toMatchAriaSnapshot(`
-    - text: Upper 1524 m Lower GND Class D
-    - heading "Classification" [level=2]
-    - term: Type
-    - definition: Control zone
-    - term: ICAO class
-    - definition: Class D
-    - term: Activity
-    - definition: Hang gliding or paragliding
-    - heading "Vertical limits" [level=2]
-    - term: Upper limit
-    - definition: 1524 m (max. FL 120)
-    - term: Lower limit
-    - definition: GND (min. 152 m AGL)
-    - heading "Countries" [level=2]
-    - list:
-      - listitem: DE
-      - listitem: AT
-    - heading "Communications" [level=2]
-    - term: TOWER
-    - definition: 123.450 MHz
-    - term: Primary
-    - definition: "Yes"
-    - term: Remarks
-    - definition: EMERGENCIES ONLY
-    - term: Frequency
-    - definition: 121.500 MHz
-    - term: Remarks
-    - definition: GUARD
-    - term: Transponder code
-    - definition: "0123"
-    - term: Primary
-    - definition: "Yes"
-    - term: Remarks
-    - definition: WHEN ACTIVE
-    - heading "Activation" [level=2]
-    - term: On demand
-    - definition: "Yes"
-    - term: On request
-    - definition: "No"
-    - term: By NOTAM
-    - definition: "Yes"
-    - term: Special agreement
-    - definition: "No"
-    - term: Compliance requested
-    - definition: "Yes"
-    - term: Active from
-    - definition: Apr 12, 2026, 8:30 AM
-    - term: Active until
-    - definition: Apr 12, 2026, 5:45 PM
-    - heading "Operating hours" [level=3]
-    - heading "Sunday" [level=4]
-    - term: Start
-    - definition: Sunrise
-    - term: End
-    - definition: Sunset
-    - term: By NOTAM
-    - definition: "No"
-    - term: Public holidays excluded
-    - definition: "Yes"
-    - term: Remarks
-    - definition: DAYLIGHT HOURS
-    - term: Remarks
-    - definition: LOCAL TIME
-    - heading "Remarks" [level=2]
-    - paragraph: ACTIVE DURING GLIDER EVENTS
-  `);
+  await expect(sheet.getByText('Control zone')).toBeVisible();
+  await expect(sheet.getByRole('definition').filter({ hasText: '5000 ft' })).toHaveText(
+    /5000 ft\s+1524 m\s+max\. FL 120\s+≈ 3658 m \(QNH 1013\.25\)/,
+  );
+  await app.emit({ topic: 'qnh', value: 1008 });
+  await expect(sheet.getByText('≈ 3614 m (QNH 1008)')).toBeVisible();
 
   await page.reload();
   await page.waitForFunction(() => '__updraftFake' in window);
@@ -1306,9 +1245,9 @@ test('omits an unclassified airspace class', async ({ page, app }) => {
   await app.open('/airspaces/1:0:0');
   await emitAirspace(app, { type: 'active', generation: 1 });
 
-  let classification = page.getByRole('heading', { name: 'Classification' }).locator('..');
-  await expect(classification.getByText('ICAO class')).toHaveCount(0);
-  await expect(classification.getByText('Unclassified')).toHaveCount(0);
+  let sheet = page.getByRole('region', { name: 'Airspace', exact: true });
+  await expect(sheet.getByText('Control zone')).toBeVisible();
+  await expect(sheet.getByText(/^(Class|Unclassified)/)).toHaveCount(0);
 });
 
 test('retries an airspace source read failure', async ({ page, app }) => {

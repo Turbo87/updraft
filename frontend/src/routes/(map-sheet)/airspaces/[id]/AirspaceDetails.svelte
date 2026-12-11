@@ -113,6 +113,7 @@
     {@const outlineColor = airspaceOutlineStyle(properties.type).color}
     <div class="overview">
       <!-- TODO: Show the horizontal distance (https://github.com/Turbo87/updraft/issues/674). -->
+      <!-- TODO: Show the warning level (https://github.com/Turbo87/updraft/issues/679). -->
       <AirspaceRelation
         horizontalDistance={null}
         vertical={verticalRelation(limits)}

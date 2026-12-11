@@ -36,6 +36,15 @@ describe('AirspaceRow.svelte', () => {
       .toHaveAttribute('href', '/airspaces/1:0:0');
   });
 
+  it('names the warning level', async () => {
+    let { rerender } = await renderRow({ warning: 'approaching' });
+    let link = page.getByRole('link');
+    await expect.element(link).toHaveTextContent(/^Airspace warning: approaching/);
+
+    await rerender({ warning: undefined });
+    await expect.element(link).not.toHaveTextContent('warning');
+  });
+
   it('shows the class, the type and the primary frequency', async () => {
     await renderRow({
       airspace: withProperties({

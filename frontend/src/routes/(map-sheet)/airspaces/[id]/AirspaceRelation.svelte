@@ -1,8 +1,10 @@
 <script lang="ts">
+  import type { WarningLevel } from '#lib/airspace-warning.js';
   import type { AltitudeUnit } from '#lib/protocol/generated/AltitudeUnit.js';
   import type { DistanceUnit } from '#lib/protocol/generated/DistanceUnit.js';
   import type { VerticalRelation } from './airspace-relation';
 
+  import { WARNING_LABELS } from '#lib/airspace-warning.js';
   import { m } from '#lib/paraglide/messages.js';
   import { convertAltitude } from '#lib/units.js';
   import { formatInspectorDistance } from '../../nearby/[latitude]/[longitude]/format';
@@ -14,9 +16,11 @@
     vertical: VerticalRelation | null;
     altitudeUnit: AltitudeUnit;
     distanceUnit: DistanceUnit;
+    /** The warning level, which colors the box. Without a level, the box is neutral. */
+    warning?: WarningLevel;
   };
 
-  let { horizontalDistance, vertical, altitudeUnit, distanceUnit }: Props = $props();
+  let { horizontalDistance, vertical, altitudeUnit, distanceUnit, warning }: Props = $props();
 
   const POSITION_LABELS = {
     above: m.airspace_relation_above,
@@ -31,7 +35,8 @@
   </dd>
 {/snippet}
 
-<dl>
+{#if warning}<p class="sr-only">{WARNING_LABELS[warning]()}</p>{/if}
+<dl data-warning={warning}>
   <div>
     <dt>
       <span class="icon i-mdi-arrow-left-right" aria-hidden="true"></span>
@@ -134,5 +139,29 @@
   .stale,
   .stale .unit {
     color: var(--color-value-stale);
+  }
+
+  dl[data-warning='inside'] {
+    background: var(--color-warning-inside-surface);
+    color: var(--color-warning-inside-text);
+  }
+
+  dl[data-warning='near'] {
+    background: var(--color-warning-near-surface);
+    color: var(--color-warning-near-text);
+  }
+
+  dl[data-warning='approaching'] {
+    background: var(--color-warning-approaching-surface);
+    color: var(--color-warning-approaching-text);
+  }
+
+  dl[data-warning] :is(.icon, .unit, .unavailable, .stale) {
+    color: inherit;
+  }
+
+  /* The usual stale color is hard to read on the warning colors. */
+  dl[data-warning] .stale {
+    opacity: 0.7;
   }
 </style>

@@ -825,6 +825,13 @@ async function openFirstAirspace(page: Page, list: Locator) {
   return details;
 }
 
+/** Waits until the sheet has reached its new height. */
+async function waitForSheet(sheet: Locator) {
+  await sheet.evaluate((element) =>
+    Promise.all(element.getAnimations().map((animation) => animation.finished)),
+  );
+}
+
 test('fits the camera to the airspace while its details are open', async ({ page, app }) => {
   let list = await openAirspaceList(page, app, 1, WIDE_AIRSPACE);
   let camera = await readCamera(page);
@@ -841,9 +848,10 @@ test('fits the camera to the airspace while its details are open', async ({ page
   await expect.poll(sheetTop).toBe(24);
   expect(await readCamera(page)).toEqual(halfCamera);
   await grabber.click();
-  let dockTop = (await page.locator('.maplibregl-canvas').boundingBox())!.height;
-  await expect.poll(sheetTop).toBeGreaterThan(halfTop);
-  await expectWideAirspaceFit(page, { left: 0, top: 0, right: 360, bottom: dockTop });
+  await waitForSheet(details);
+  let peekTop = await sheetTop();
+  expect(peekTop).toBeGreaterThan(halfTop);
+  await expectWideAirspaceFit(page, { left: 0, top: 0, right: 360, bottom: peekTop });
   await grabber.click();
   await expect.poll(sheetTop).toBe(halfTop);
   await expectWideAirspaceFit(page, { left: 0, top: 0, right: 360, bottom: halfTop });
@@ -857,6 +865,27 @@ test('fits the camera to the airspace while its details are open', async ({ page
       longitudeDegrees: expect.closeTo(camera.longitudeDegrees, 6),
       zoom: 11,
     });
+});
+
+test('keeps the sheet height at peek between the airspace details and the list', async ({
+  page,
+  app,
+}) => {
+  let list = await openAirspaceList(page, app);
+  await list.getByRole('link').click();
+  let details = page.getByRole('region', { name: 'Airspace', exact: true });
+  await expect(details.getByRole('button', { name: 'Today' })).toBeDisabled();
+
+  // Full, then peek.
+  let grabber = details.getByRole('button', { name: 'Resize panel' });
+  await grabber.click();
+  await grabber.click();
+  await waitForSheet(details);
+  let detailsTop = (await details.boundingBox())!.y;
+
+  await details.getByRole('button', { name: 'Back', exact: true }).click();
+  await expect(list).toBeVisible();
+  expect((await list.boundingBox())!.y).toBe(detailsTop);
 });
 
 test('fits the camera to the airspace beside the sheet in landscape', async ({ page, app }) => {

@@ -57,4 +57,25 @@ describe('AirspaceRelation.svelte', () => {
     );
     expect(stale).toEqual(['320 m below Stale']);
   });
+
+  it('names the warning level', async () => {
+    let { container, rerender } = await render(AirspaceRelation, { ...PROPS, warning: 'near' });
+    expect(container).toHaveTextContent(/^Airspace warning: near/);
+
+    await rerender({ warning: undefined });
+    expect(container).not.toHaveTextContent('warning');
+  });
+
+  it('shows all parts of a warning in the text color of the level', async () => {
+    let { container } = await render(AirspaceRelation, {
+      ...PROPS,
+      horizontalDistance: null,
+      vertical: { position: 'below', meters: 320, stale: true },
+      warning: 'near',
+    });
+    let parts = [...container.querySelectorAll('.icon, .unavailable, .stale, .unit, .position')];
+    expect(parts).toHaveLength(6);
+    let color = getComputedStyle(container.querySelector('dl')!).color;
+    for (let part of parts) expect(part).toHaveStyle({ color });
+  });
 });

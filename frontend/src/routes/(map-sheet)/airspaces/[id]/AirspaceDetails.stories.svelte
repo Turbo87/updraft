@@ -4,6 +4,7 @@
 
   import { defineMeta } from '@storybook/sveltekit';
 
+  import { INFOBOX_INSTRUMENTS } from '#lib/flight-view/infobox/instruments.fixture.js';
   import { AIRSPACE_BROWSER_FIXTURE } from '#lib/map/airspace.fixture.js';
   import AirspaceDetails from './AirspaceDetails.svelte';
 
@@ -29,7 +30,8 @@
     title: 'Airspace details/AirspaceDetails',
     component: AirspaceDetails,
     args: {
-      altitudeUnit: 'm',
+      units: { altitude: 'm', distance: 'km', speed: 'km/h', verticalSpeed: 'm/s' },
+      instruments: INFOBOX_INSTRUMENTS,
       qnh: 1008,
       id: '1:0:0',
       locale: 'en',
@@ -39,7 +41,7 @@
       docs: {
         description: {
           component:
-            'The airspace details query the MapLibre airspace source by feature ID and show the limits in the display unit and the radio box above the reference section. Loading remains visible until the source is ready. A failed source offers a retry action. An unknown feature ID shows the not-found state.',
+            'The airspace details query the MapLibre airspace source by feature ID and show the relation box, the limits in the display unit, and the radio box above the reference section. Loading remains visible until the source is ready. A failed source offers a retry action. An unknown feature ID shows the not-found state.',
         },
       },
     },

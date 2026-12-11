@@ -1,0 +1,60 @@
+import type { ComponentProps } from 'svelte';
+
+import { describe, expect, it } from 'vitest';
+import { render } from 'vitest-browser-svelte';
+
+import '../../../../app.css';
+
+import AirspaceRelation from './AirspaceRelation.svelte';
+
+const PROPS: ComponentProps<typeof AirspaceRelation> = {
+  horizontalDistance: 3210,
+  vertical: { position: 'below', meters: 320.4, stale: false },
+  altitudeUnit: 'm',
+  distanceUnit: 'km',
+};
+
+/** Renders the box and returns the text of its horizontal and vertical values. */
+async function values(props: Partial<typeof PROPS> = {}) {
+  let { container } = await render(AirspaceRelation, { ...PROPS, ...props });
+  return [...container.querySelectorAll('dl > div')].map((row) =>
+    row.textContent.replace(/\s+/g, ' ').trim(),
+  );
+}
+
+describe('AirspaceRelation.svelte', () => {
+  it('shows the distances in the selected units', async () => {
+    expect(await values()).toEqual(['Horizontal 3.2 km', 'Vertical 320 m below']);
+    expect(
+      await values({
+        altitudeUnit: 'ft',
+        distanceUnit: 'nm',
+        vertical: { position: 'above', meters: 320.4, stale: false },
+      }),
+    ).toEqual(['Horizontal 1.7 nm', 'Vertical 1051 ft above']);
+  });
+
+  it('shows that the ownship is inside', async () => {
+    expect(
+      await values({ horizontalDistance: 0, vertical: { position: 'inside', stale: false } }),
+    ).toEqual(['Horizontal Inside', 'Vertical Inside']);
+  });
+
+  it('shows unknown values as unavailable', async () => {
+    expect(await values({ horizontalDistance: null, vertical: null })).toEqual([
+      'Horizontal – Unavailable',
+      'Vertical – Unavailable',
+    ]);
+  });
+
+  it('marks a stale vertical relation', async () => {
+    let { container } = await render(AirspaceRelation, {
+      ...PROPS,
+      vertical: { position: 'below', meters: 320, stale: true },
+    });
+    let stale = [...container.querySelectorAll('.stale')].map((value) =>
+      value.textContent.replace(/\s+/g, ' ').trim(),
+    );
+    expect(stale).toEqual(['320 m below Stale']);
+  });
+});

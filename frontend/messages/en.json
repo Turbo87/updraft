@@ -105,6 +105,11 @@
       }
     }
   ],
+  "airspace_relation_horizontal": "Horizontal",
+  "airspace_relation_vertical": "Vertical",
+  "airspace_relation_above": "above",
+  "airspace_relation_below": "below",
+  "airspace_relation_inside": "Inside",
   "lower_limit_label": "Lower limit",
   "upper_limit_label": "Upper limit",
   "airspace_limit_minimum": "min. {limit}",

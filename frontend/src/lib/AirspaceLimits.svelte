@@ -54,6 +54,7 @@
 
   .large .rule {
     height: 2px;
+    margin-inline: var(--space-2);
     background: var(--color-text-muted);
   }
 </style>

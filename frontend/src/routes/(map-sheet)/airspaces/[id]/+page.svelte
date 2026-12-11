@@ -10,7 +10,7 @@
   import AirspaceDetails from './AirspaceDetails.svelte';
   import AirspaceHeader from './AirspaceHeader.svelte';
 
-  const { airspace, mapState, qnh, settings } = getAppContext();
+  const { airspace, instruments, mapState, qnh, settings } = getAppContext();
   const sheet = getMapSheet();
   const airspaceId = $derived(
     page.params.id && /^\d+:\d+:\d+$/.test(page.params.id) ? page.params.id : null,
@@ -36,7 +36,8 @@
   {#if airspaceId !== null && airspace.initialized && currentId && mapState.map}
     {#key airspaceId}
       <AirspaceDetails
-        altitudeUnit={settings.current.units.altitude}
+        units={settings.current.units}
+        instruments={instruments.current}
         qnh={qnh.current}
         id={airspaceId}
         {locale}

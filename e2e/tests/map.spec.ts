@@ -1220,6 +1220,46 @@ test('closes the sheet after a detour from the airspace details', async ({ page,
   await expect(list).not.toBeAttached();
 });
 
+for (let screen of ['list', 'details']) {
+  test(`removes the ${screen} from the history on close after a detour`, async ({ page, app }) => {
+    let list = await openAirspaceList(page, app);
+    if (screen === 'details') {
+      await list.getByRole('link').click();
+      await expect(list).not.toBeAttached();
+    }
+    let sheetUrl = page.url();
+    await page.getByRole('link', { name: 'Main menu' }).click();
+    await page.getByRole('link', { name: 'Settings' }).click();
+    await expect(page).toHaveURL('/settings');
+    await page.goBack();
+    await expect(page).toHaveURL('/menu');
+    await page.goBack();
+    await expect(page).toHaveURL(sheetUrl);
+
+    await page.getByRole('button', { name: 'Back to map' }).click();
+    await expect(page).toHaveURL((url) => url.pathname === '/');
+    await page.goBack();
+    await expect(page).toHaveURL((url) => url.pathname === '/');
+    await page.goBack();
+    await expect(page).toHaveURL('about:blank');
+  });
+}
+
+test('replaces direct airspace details with the map on close after a detour', async ({
+  page,
+  app,
+}) => {
+  let details = await openDirectAirspaceDetails(page, app);
+  await page.getByRole('link', { name: 'Main menu' }).click();
+  await expect(page).toHaveURL('/menu');
+  await page.goBack();
+  await details.getByRole('button', { name: 'Back to map' }).click();
+  await expect(page).toHaveURL((url) => url.pathname === '/');
+
+  await page.goBack();
+  await expect(page).toHaveURL('about:blank');
+});
+
 test('replaces direct airspace details with the map on close', async ({ page, app }) => {
   let details = await openDirectAirspaceDetails(page, app);
   await expect(details.getByRole('button', { name: 'Back', exact: true })).not.toBeAttached();

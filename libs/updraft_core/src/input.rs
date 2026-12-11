@@ -170,6 +170,11 @@ pub struct SetBallast {
     pub ballast: crate::Ballast,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct SetQnh {
+    pub qnh: crate::Qnh,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct AddExternalDevice {
     pub spec: ConnectionSpec,
@@ -253,6 +258,7 @@ impl private::Sealed for SetFlarmPositionCorrection {}
 impl private::Sealed for SetMacCready {}
 impl private::Sealed for SetBugs {}
 impl private::Sealed for SetBallast {}
+impl private::Sealed for SetQnh {}
 impl private::Sealed for AddExternalDevice {}
 impl private::Sealed for DeleteExternalDevice {}
 impl private::Sealed for ReorderExternalDevices {}

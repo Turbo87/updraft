@@ -159,6 +159,7 @@ pub fn run() {
             ipc::continue_flight,
             ipc::set_bugs,
             ipc::set_ballast,
+            ipc::set_qnh,
             ipc::set_energy_compensation,
             ipc::set_flarm_position_correction,
             ipc::set_polar,

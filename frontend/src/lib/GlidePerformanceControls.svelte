@@ -15,9 +15,13 @@
     setBugs: (value: number) => Promise<void>;
     ballast: number;
     setBallast: (value: number) => Promise<void>;
+    /** The QNH in hPa. */
+    qnh: number;
+    setQnh: (value: number) => Promise<void>;
   };
 
-  let { macCready, unit, setMacCready, bugs, setBugs, ballast, setBallast }: Props = $props();
+  let { macCready, unit, setMacCready, bugs, setBugs, ballast, setBallast, qnh, setQnh }: Props =
+    $props();
 
   let saving = $state(false);
   let error = $state<'invalid' | 'failed' | null>(null);
@@ -25,6 +29,8 @@
   let bugsError = $state<'invalid' | 'failed' | null>(null);
   let ballastSaving = $state(false);
   let ballastError = $state<'invalid' | 'failed' | null>(null);
+  let qnhSaving = $state(false);
+  let qnhError = $state<'invalid' | 'failed' | null>(null);
   let displayedMC = $derived(
     convertVerticalSpeed(macCready, unit).toFixed(unit === 'ft/min' ? 0 : 1),
   );
@@ -85,6 +91,25 @@
       ballastSaving = false;
     }
   }
+
+  async function changeQnh(event: Event & { currentTarget: HTMLInputElement }) {
+    let input = event.currentTarget;
+    let value = input.valueAsNumber;
+    if (!Number.isFinite(value) || value < 850 || value > 1100) {
+      qnhError = 'invalid';
+      return;
+    }
+    qnhSaving = true;
+    qnhError = null;
+    try {
+      await setQnh(value);
+    } catch {
+      qnhError = 'failed';
+    } finally {
+      input.value = String(qnh);
+      qnhSaving = false;
+    }
+  }
 </script>
 
 <ScreenScaffold
@@ -142,11 +167,30 @@
       {ballastError === 'invalid' ? m.ballast_invalid() : m.ballast_save_failed()}
     </p>
   {/if}
+  <label class="qnh">
+    <span>QNH (hPa)</span>
+    <input
+      type="number"
+      min="850"
+      max="1100"
+      step="any"
+      value={qnh}
+      readonly={qnhSaving}
+      aria-invalid={qnhError ? 'true' : undefined}
+      onchange={changeQnh}
+    />
+  </label>
+  {#if qnhError}
+    <p role="alert">
+      {qnhError === 'invalid' ? m.qnh_invalid() : m.qnh_save_failed()}
+    </p>
+  {/if}
 </ScreenScaffold>
 
 <style>
   .bugs,
-  .ballast {
+  .ballast,
+  .qnh {
     margin-block-start: var(--space-6);
   }
   p {

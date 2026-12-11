@@ -330,7 +330,7 @@ test('keeps MC during navigation', async ({ page, app }) => {
   await expect(mc).toHaveValue('1.5');
 });
 
-test('keeps bugs and ballast during navigation', async ({ page, app }) => {
+test('keeps bugs, ballast, and QNH during navigation', async ({ page, app }) => {
   await app.open('/flight-controls');
   let bugs = page.getByRole('spinbutton', { name: 'Bugs (%)', exact: true });
   await expect(bugs).toHaveValue('0');
@@ -340,18 +340,25 @@ test('keeps bugs and ballast during navigation', async ({ page, app }) => {
   await expect(ballast).toHaveValue('0');
   await ballast.fill('100.5');
   await page.getByRole('heading').click();
+  let qnh = page.getByRole('spinbutton', { name: 'QNH (hPa)', exact: true });
+  await expect(qnh).toHaveValue('1013.25');
+  await qnh.fill('1008');
+  await page.getByRole('heading').click();
   expect(await app.settingsCommands()).toEqual([
     ['setBugs', 10.5],
     ['setBallast', 100.5],
+    ['setQnh', 1008],
   ]);
   await app.emit({
     topic: 'glidePerformance',
     value: { macCready: 0, bugs: 10.5, ballast: 100.5 },
   });
+  await app.emit({ topic: 'qnh', value: 1008 });
   await page.getByRole('link', { name: 'Back to main menu' }).click();
   await page.getByRole('link', { name: 'Flight controls', exact: true }).click();
   await expect(bugs).toHaveValue('10.5');
   await expect(ballast).toHaveValue('100.5');
+  await expect(qnh).toHaveValue('1008');
 });
 
 test('the Data library handles live statuses, file details, and removal', async ({ page, app }) => {

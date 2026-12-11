@@ -45,6 +45,7 @@ pub fn describe(effect: &Effect) -> String {
             )
         }
         Effect::Emit(Topic::Settings(settings)) => format!("settings {settings:?}"),
+        Effect::Emit(Topic::Qnh(qnh)) => format!("QNH {qnh:?}"),
         Effect::Emit(Topic::GlidePerformance(performance)) => {
             format!("glide performance {performance:?}")
         }

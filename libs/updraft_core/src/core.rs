@@ -7,7 +7,7 @@ use crate::input::{
     AddExternalDevice, Bytes, ChangeSetting, ConnectionChanged, DeleteExternalDevice,
     EditExternalDevice, GetAirspaceSnapshot, Input, InternalGps, ReorderExternalDevices,
     SetBallast, SetBugs, SetEnergyCompensation, SetExternalDeviceEnabled,
-    SetFlarmPositionCorrection, SetMacCready, SetPolar, Start, Tick, Update, UtcTick,
+    SetFlarmPositionCorrection, SetMacCready, SetPolar, SetQnh, Start, Tick, Update, UtcTick,
 };
 use crate::ownship::{
     DomainState, GpsCandidate, GpsSnapshot, SourceId, Timed, select_gps_candidate,
@@ -22,7 +22,7 @@ use crate::traffic::{
     target_from_pflaa,
 };
 use crate::{AirspaceSnapshot, AirspaceState, ReplaceAirspaceCatalog};
-use crate::{GlidePerformance, ReplaceFlarmnetDatabase};
+use crate::{GlidePerformance, Qnh, ReplaceFlarmnetDatabase};
 use std::sync::Arc;
 use updraft_egm96::ellipsoidal_to_msl;
 use updraft_flarmnet::FlarmnetDatabase;
@@ -51,6 +51,7 @@ pub struct Core {
     trail: Option<crate::Trail>,
     settings: Settings,
     glide_performance: GlidePerformance,
+    qnh: Qnh,
     external_devices: ExternalDevices,
     airspace: AirspaceState,
     waypoints: Arc<crate::WaypointCatalog>,
@@ -97,6 +98,7 @@ impl Core {
             navigation_at: Timestamp::default(),
             settings,
             glide_performance,
+            qnh: Qnh::default(),
             external_devices: ExternalDevices::from_device_configs(external_devices),
             airspace,
             waypoints: Arc::default(),
@@ -269,6 +271,7 @@ impl Core {
             Topic::Task(self.task.snapshot()),
             Topic::TaskSaveFailed(self.task_save_failed),
             Topic::FlightBoundaryQuestion(self.flight_boundary_question),
+            Topic::Qnh(self.qnh),
             Topic::GlidePerformance(self.glide_performance),
         ]
     }
@@ -935,6 +938,18 @@ impl Input for SetBallast {
             effects.push(Effect::emit(after.as_topic()));
         }
         Update::effects(effects)
+    }
+}
+
+impl Input for SetQnh {
+    type Response = ();
+
+    fn apply_to(self, core: &mut Core, _: Timestamp) -> Update<()> {
+        if core.qnh == self.qnh {
+            return Update::empty();
+        }
+        core.qnh = self.qnh;
+        Update::effects(vec![Effect::emit(Topic::Qnh(self.qnh))])
     }
 }
 

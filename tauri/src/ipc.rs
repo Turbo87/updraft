@@ -275,6 +275,17 @@ pub async fn set_ballast(
 }
 
 #[tauri::command]
+pub async fn set_qnh(
+    qnh: updraft_core::Qnh,
+    handle: tauri::State<'_, DriverHandle>,
+) -> Result<(), DriverCommandError> {
+    handle
+        .send(updraft_core::SetQnh { qnh })
+        .await
+        .map_err(|_| DriverCommandError::DriverStopped)
+}
+
+#[tauri::command]
 pub async fn set_mac_cready(
     mac_cready: updraft_core::MacCready,
     handle: tauri::State<'_, DriverHandle>,
@@ -487,6 +498,7 @@ mod tests {
                 set_mac_cready,
                 set_bugs,
                 set_ballast,
+                set_qnh,
                 set_energy_compensation,
                 set_flarm_position_correction,
                 set_polar,
@@ -973,6 +985,19 @@ mod tests {
         }
         for ballast in [json!(-1), json!(null), json!("100")] {
             let result = invoke(&app, "set_ballast", json!({ "ballast": ballast }));
+            claims::assert_err!(result);
+        }
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn qnh_command_validates_hectopascals() {
+        let app = app();
+        for qnh in [1008.0, 1013.25] {
+            let result = invoke(&app, "set_qnh", json!({ "qnh": qnh }));
+            claims::assert_ok!(result);
+        }
+        for qnh in [json!(29.92), json!(null), json!("1013")] {
+            let result = invoke(&app, "set_qnh", json!({ "qnh": qnh }));
             claims::assert_err!(result);
         }
     }

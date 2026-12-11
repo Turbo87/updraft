@@ -325,6 +325,7 @@ it('records settings commands without validating or publishing', async () => {
   await client.setMacCready(NaN);
   await client.setBugs(100);
   await client.setBallast(-1);
+  await client.setQnh(0);
 
   expect(client.settingsCommands).toEqual([
     ['changeSetting', { type: 'arrivalReserve', reserve: -1 }],
@@ -334,6 +335,7 @@ it('records settings commands without validating or publishing', async () => {
     ['setMacCready', NaN],
     ['setBugs', 100],
     ['setBallast', -1],
+    ['setQnh', 0],
   ]);
   expect(onTopic).not.toHaveBeenCalled();
 });

@@ -23,6 +23,7 @@ mod ownship;
 mod pinned_targets;
 mod polar;
 mod position_jump;
+mod qnh;
 mod recording;
 mod sensor_fusion;
 mod settings;
@@ -62,12 +63,13 @@ pub use input::{
     EditExternalDevice, GetAirspaceSnapshot, GetGlideSnapshot, GetWaypointCatalog,
     GetWaypointSnapshot, Input, InternalGps, ReorderExternalDevices, ReplaceAirspaceCatalog,
     ReplaceFlarmnetDatabase, ReplaceWaypointCatalog, SetBallast, SetBugs, SetEnergyCompensation,
-    SetExternalDeviceEnabled, SetFlarmPositionCorrection, SetMacCready, SetPolar, Start,
+    SetExternalDeviceEnabled, SetFlarmPositionCorrection, SetMacCready, SetPolar, SetQnh, Start,
     TerrainElevation, Tick, Update, UtcTick,
 };
 pub use ownship::{DomainState, GpsSnapshot, Selected, SourceId, Timed};
 pub use polar::{PolarId, UnknownPolar};
 pub use position_jump::PositionJumpCheck;
+pub use qnh::{InvalidQnh, Qnh};
 pub use recording::{FlightBoundaryQuestion, Sample, StoredSample};
 pub use sensor_fusion::{FusionInputs, SensorFusion};
 pub use settings::{

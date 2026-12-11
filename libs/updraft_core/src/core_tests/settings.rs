@@ -9,10 +9,11 @@ use crate::settings::{
 };
 use crate::topic::Instruments;
 use crate::{
-    ArrivalReserve, Ballast, Bugs, ChangeSetting, GlidePerformance, MacCready, SetBallast, SetBugs,
-    SetMacCready,
+    ArrivalReserve, Ballast, Bugs, ChangeSetting, GlidePerformance, MacCready, Qnh, SetBallast,
+    SetBugs, SetMacCready, SetQnh,
 };
-use claims::assert_some_eq;
+use claims::{assert_ok, assert_some_eq};
+use updraft_units::Pressure;
 
 #[test]
 fn maccready_is_published_but_not_persisted_and_resets_on_restart() {
@@ -64,6 +65,22 @@ fn maccready_is_published_but_not_persisted_and_resets_on_restart() {
 }
 
 #[test]
+fn qnh_is_published_and_resets_on_restart() {
+    let mut core = Core::new(SettingsSnapshot::default());
+    let initial = Topic::Qnh(Qnh::default());
+    assert!(core.topics().contains(&initial));
+
+    let qnh = assert_ok!(Qnh::try_from(Pressure::from_hectopascals(1008.0)));
+    let effects = core.apply(SetQnh { qnh }, at(0)).effects;
+    assert_eq!(effects, vec![Effect::emit(Topic::Qnh(qnh))]);
+    assert!(core.topics().contains(&Topic::Qnh(qnh)));
+    assert_eq!(core.apply(SetQnh { qnh }, at(1)).effects, vec![]);
+
+    let restarted = Core::new(core.settings_snapshot());
+    assert!(restarted.topics().contains(&initial));
+}
+
+#[test]
 fn topics_include_settings_and_external_devices() {
     let settings = Settings {
         locale: Some(Locale::De),
@@ -86,7 +103,7 @@ fn topics_include_settings_and_external_devices() {
     });
 
     let topics = core.topics();
-    assert_eq!(topics.len(), 14);
+    assert_eq!(topics.len(), 15);
     assert_eq!(topics[0], Topic::Instruments(Instruments::default()));
     assert_eq!(topics[1], Topic::Settings(settings));
     let Topic::ExternalDevices(devices) = &topics[2] else {
@@ -130,6 +147,7 @@ fn setting_locale_updates_the_topic_and_requests_persistence() {
             Topic::Task(Default::default()),
             Topic::TaskSaveFailed(false),
             Topic::FlightBoundaryQuestion(None),
+            Topic::Qnh(Qnh::default()),
             Topic::GlidePerformance(GlidePerformance::default()),
         ]
     );
@@ -188,6 +206,7 @@ fn setting_units_updates_the_topic_and_requests_persistence() {
             Topic::Task(Default::default()),
             Topic::TaskSaveFailed(false),
             Topic::FlightBoundaryQuestion(None),
+            Topic::Qnh(Qnh::default()),
             Topic::GlidePerformance(GlidePerformance::default()),
         ]
     );

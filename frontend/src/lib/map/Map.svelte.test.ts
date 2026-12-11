@@ -342,6 +342,71 @@ it.each([
   }, MAP_WAIT_TIMEOUT);
 });
 
+it('highlights the selected airspace and dims the others', async () => {
+  let consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+  let mapState = new MapState();
+  await render(MapComponent, {
+    ...mapProps(mapState),
+    airspace: {
+      generation: 1,
+      sources: [{ type: 'active', sourceName: 'browser-fixture.txt', airspaceCount: 2 }],
+    },
+    testAirspaceData: AIRSPACE_BROWSER_FIXTURE,
+  });
+  await vi.waitFor(() => {
+    expect(mapState.map?.getLayer('airspace-outline')).toBeDefined();
+    expect(mapState.map?.loaded()).toBe(true);
+  }, MAP_WAIT_TIMEOUT);
+  let map = mapState.map!;
+  let sourceChanges = 0;
+  map.on('sourcedata', ({ sourceId, sourceDataType, tile }) => {
+    if (sourceId === 'airspace' && (sourceDataType === 'content' || tile)) sourceChanges += 1;
+  });
+  let opacities = () =>
+    ['airspace-inner-band', 'airspace-outline'].map((id) =>
+      map.getPaintProperty(id, 'line-layer-opacity'),
+    );
+  let drawn = () =>
+    new Set(
+      map
+        .queryRenderedFeatures()
+        .filter(({ source }) => source === 'selected-airspace')
+        .map(({ layer, properties }) => `${layer.id} ${properties.id}`),
+    );
+  expect(opacities()).toEqual([undefined, undefined]);
+
+  mapState.selectedAirspace = AIRSPACE_BROWSER_FIXTURE.features[1];
+  await vi.waitFor(() => {
+    expect(drawn()).toEqual(
+      new Set([
+        'selected-airspace-outline 1:0:1',
+        'selected-airspace-halo 1:0:1',
+        'selected-airspace-fill 1:0:1',
+      ]),
+    );
+    expect(opacities()).toEqual([0.3, 0.3]);
+  }, MAP_WAIT_TIMEOUT);
+  let layers = map.getStyle().layers.map(({ id }) => id);
+  expect(layers.slice(layers.indexOf('airspace-hit'), layers.indexOf('trail-halo') + 1)).toEqual([
+    'airspace-hit',
+    'airspace-inner-band',
+    'airspace-outline',
+    'selected-airspace-fill',
+    'selected-airspace-halo',
+    'selected-airspace-outline',
+    'trail-halo',
+  ]);
+
+  mapState.selectedAirspace = undefined;
+  await vi.waitFor(() => {
+    expect(opacities()).toEqual([undefined, undefined]);
+    expect(map.getSource('selected-airspace')).toBeUndefined();
+    expect(map.loaded()).toBe(true);
+  }, MAP_WAIT_TIMEOUT);
+  expect(sourceChanges).toBe(0);
+  expect(consoleError).not.toHaveBeenCalled();
+});
+
 it('queries traffic within the transparent 24 pixel hit radius', async () => {
   let traffic = new TrafficStore();
   let position = { latitudeDegrees: 50.823, longitudeDegrees: 6.186 };

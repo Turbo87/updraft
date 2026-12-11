@@ -33,6 +33,7 @@
   import { positionCoordinates } from './ownship';
   import Ownship from './Ownship.svelte';
   import ReturnToPositionButton from './ReturnToPositionButton.svelte';
+  import SelectedAirspace from './SelectedAirspace.svelte';
   import TaskRoute from './TaskRoute.svelte';
   import Terrain from './Terrain.svelte';
   import Traffic from './Traffic.svelte';
@@ -388,7 +389,14 @@
         <Ownship position={displayed.position} trackDegrees={displayed.trackDegrees} />
       {/if}
       {#if airspaceData}
-        <Airspace data={airspaceData} beforeId="trail-halo" />
+        <Airspace
+          data={airspaceData}
+          beforeId="trail-halo"
+          dimmed={mapState.selectedAirspace !== undefined}
+        />
+        {#if mapState.selectedAirspace}
+          <SelectedAirspace airspace={mapState.selectedAirspace} beforeId="trail-halo" />
+        {/if}
       {/if}
       {#if waypointData}
         <Waypoints data={waypointData} {showHitAreas} showLandables={!arrivalsReady} />

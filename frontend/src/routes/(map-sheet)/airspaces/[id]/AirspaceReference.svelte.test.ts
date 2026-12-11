@@ -199,6 +199,7 @@ describe('AirspaceReference.svelte', () => {
       [
         "Fri 07:00–16:00",
         "Sat",
+        "By NOTAM",
       ]
     `);
   });

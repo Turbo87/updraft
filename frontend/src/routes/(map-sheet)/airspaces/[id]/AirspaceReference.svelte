@@ -25,6 +25,10 @@
   let { properties, altitudeUnit, qnh, locale }: Props = $props();
 
   const hours = $derived(properties.hoursOfOperation);
+  /** Whether the activation flag already states that every period is by NOTAM. */
+  const allByNotam = $derived(
+    properties.byNotam && hours?.operatingHours.every((period) => period.byNotam),
+  );
   /** The activation flags that are true. */
   const conditions = $derived(
     [
@@ -89,7 +93,7 @@
             <span>{formatAirspaceDays(days, locale)}</span>
             <span class="numeric">{formatOperatingTime(period)}</span>
           </span>
-          {#if period.byNotam && !properties.byNotam}
+          {#if period.byNotam && !allByNotam}
             {@render secondary(m.by_notam_label())}
           {/if}
           {#if period.publicHolidaysExcluded}

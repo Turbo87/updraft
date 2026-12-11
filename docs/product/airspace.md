@@ -145,10 +145,10 @@ becomes invalid.
 
 When the details open, the camera shows the whole airspace in the map area that
 the sheet does not cover. A margin of 32 pixels stays around the airspace. The
-camera fits the airspace again when the sheet changes between peek and half. It
-does not move at full height. The fit keeps the bearing of the map. It does not
-zoom in closer than zoom 12, so that the surroundings of a small airspace stay
-visible. An airspace that is too large for the minimum zoom 6 does not fit. The
+camera fits the airspace again when the sheet changes between peek and half or
+when the device rotates. At full height in portrait, the camera does not move.
+The fit keeps the bearing of the map. It does not zoom in closer than zoom 12,
+so that the surroundings of a small airspace stay visible. An airspace that is too large for the minimum zoom 6 does not fit. The
 camera then shows the tapped position in the middle. Without a tapped position,
 it shows the center of the airspace.
 

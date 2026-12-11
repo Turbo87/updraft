@@ -93,6 +93,11 @@ get the state from `getMapSheet()`.
   let size = $state<SheetSize>('half');
   /** The screen area that the sheet covers, in CSS pixels from the bottom and the left edge. */
   let sheetInset = $state.raw({ bottom: 0, left: 0 });
+  /**
+   * Tells whether the sheet covers almost all of the map, as at full size in
+   * portrait. In landscape, the sheet covers only the left side of the map.
+   */
+  const mapCovered = $derived(size === 'full' && sheetInset.left === 0);
   let listScrollTop = $state(0);
   /** Tells whether the user dragged the map after the last selection. */
   let movedSinceSelection = false;
@@ -219,7 +224,7 @@ get the state from `getMapSheet()`.
     untrack(() => {
       cameraBeforeDetails = restoring ?? { center: map.getCenter(), zoom: map.getZoom() };
       movedSinceDetails = false;
-      if (size !== 'full') fitAirspace(map, airspace);
+      if (!mapCovered) fitAirspace(map, airspace);
     });
     return () => {
       if (movedSinceDetails) movedSinceSelection = true;
@@ -232,13 +237,13 @@ get the state from `getMapSheet()`.
     };
   });
 
-  // A new sheet size fits the open airspace again. Without one, it keeps the
+  // A new sheet inset fits the open airspace again. Without one, it keeps the
   // selected position in the middle of the visible map area.
-  // At full size, the sheet covers almost all of the map, so the camera stays.
+  // While the sheet covers almost all of the map, the camera stays.
   $effect(() => {
     let map = mapState.map;
     void sheetInset;
-    if (!map || size === 'full') return;
+    if (!map || mapCovered) return;
     untrack(() => {
       let airspace = mapState.selectedAirspace;
       if (airspace) {

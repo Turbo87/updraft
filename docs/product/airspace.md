@@ -225,6 +225,12 @@ It shows a field only if the source has it. Activation flags that are false and
 an activity value that means no activity do not show. It also leaves out the
 country and the primary flags of frequencies and transponder codes.
 
+The operating hours show one line for all days with the same times and the same
+notes. The notes are the NOTAM flag, the exclusion of public holidays, and the
+remarks of a period. They show below each line that they apply to. The remarks
+of all operating hours show at the end. If the airspace and all its periods are
+by NOTAM, only the activation shows it.
+
 A limit shows in the unit of the source, then in the display unit if it
 differs. A flight level also shows its approximate altitude above mean sea
 level and the QNH that it uses. An AGL limit shows no altitude above mean sea

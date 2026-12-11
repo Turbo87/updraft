@@ -1,5 +1,5 @@
 import type { ComponentProps } from 'svelte';
-import type { AirspaceProperties } from '#lib/airspace.js';
+import type { AirspaceOperatingPeriod, AirspaceProperties } from '#lib/airspace.js';
 
 import { describe, expect, it } from 'vitest';
 import { render } from 'vitest-browser-svelte';
@@ -32,6 +32,40 @@ async function rows(
   };
 }
 
+/** Returns an operating period from 07:00 to 16:00, or with other values from `values`. */
+function operatingPeriod(
+  dayOfWeek: number,
+  values: Partial<AirspaceOperatingPeriod> = { startTime: '07:00', endTime: '16:00' },
+): AirspaceOperatingPeriod {
+  return {
+    byNotam: false,
+    dayOfWeek,
+    publicHolidaysExcluded: false,
+    sunrise: false,
+    sunset: false,
+    ...values,
+  };
+}
+
+/** Renders the section and returns the lines of the operating hours. */
+async function hoursLines(
+  hoursOfOperation: AirspaceProperties['hoursOfOperation'],
+  properties: Partial<AirspaceProperties> = {},
+) {
+  let { container } = await render(AirspaceReference, {
+    properties: { ...minimal, ...properties, hoursOfOperation },
+    altitudeUnit: 'm',
+    qnh: 1008,
+    locale: 'en',
+  });
+  let label = [...container.querySelectorAll('dt')].find(
+    (element) => element.textContent === 'Operating hours',
+  )!;
+  return [...label.nextElementSibling!.children].map((line) =>
+    line.textContent.replace(/\s+/g, ' ').trim(),
+  );
+}
+
 describe('AirspaceReference.svelte', () => {
   it('shows every field of a complete airspace', async () => {
     expect(await rows(complete)).toMatchInlineSnapshot(`
@@ -51,7 +85,7 @@ describe('AirspaceReference.svelte', () => {
           ],
           [
             "Operating hours",
-            "Sunday Sunrise–Sunset Public holidays excluded DAYLIGHT HOURS LOCAL TIME",
+            "Sun Sunrise–Sunset Public holidays excluded DAYLIGHT HOURS LOCAL TIME",
           ],
           [
             "Activation",
@@ -115,6 +149,35 @@ describe('AirspaceReference.svelte', () => {
     expect(result.map(([label]) => label)).not.toContain('Activity');
   });
 
+  it('shows the operating hours of several days', async () => {
+    let weekday = {
+      startTime: '07:00',
+      endTime: '16:00',
+      publicHolidaysExcluded: true,
+      remarks: 'ACTIVE FOR GLIDING',
+    };
+    let saturday = { startTime: '08:00', endTime: '12:00', publicHolidaysExcluded: true };
+
+    expect(
+      await hoursLines({
+        operatingHours: [
+          ...[0, 1, 2, 3, 4].map((day) => operatingPeriod(day, weekday)),
+          operatingPeriod(5, saturday),
+        ],
+        remarks: 'LOCAL TIME',
+      }),
+    ).toMatchInlineSnapshot(`
+      [
+        "Mon–Fri 07:00–16:00",
+        "Public holidays excluded",
+        "ACTIVE FOR GLIDING",
+        "Sat 08:00–12:00",
+        "Public holidays excluded",
+        "LOCAL TIME",
+      ]
+    `);
+  });
+
   it('shows the by-NOTAM flag of the airspace only once', async () => {
     let period = { ...complete.hoursOfOperation!.operatingHours[0], byNotam: true };
     let hoursOfOperation = { operatingHours: [period] };
@@ -125,6 +188,20 @@ describe('AirspaceReference.svelte', () => {
 
     let withoutFlag = await rows({ ...minimal, hoursOfOperation });
     expect(JSON.stringify(withoutFlag.rows).match(/By NOTAM/g)).toHaveLength(1);
+  });
+
+  it('shows which operating periods are by NOTAM', async () => {
+    let hoursOfOperation = {
+      operatingHours: [operatingPeriod(4), operatingPeriod(5, { byNotam: true })],
+    };
+
+    expect(await hoursLines(hoursOfOperation, { byNotam: true })).toMatchInlineSnapshot(`
+      [
+        "Fri 07:00–16:00",
+        "Sat",
+        "By NOTAM",
+      ]
+    `);
   });
 
   it('fits a narrow screen', async () => {

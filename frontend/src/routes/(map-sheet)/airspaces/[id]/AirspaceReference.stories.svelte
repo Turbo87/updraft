@@ -39,3 +39,41 @@
     },
   }}
 />
+<Story
+  name="Operating hours"
+  args={{
+    properties: {
+      ...minimal.properties,
+      hoursOfOperation: {
+        operatingHours: [
+          ...[0, 1, 2, 3, 4].map((dayOfWeek) => ({
+            byNotam: false,
+            dayOfWeek,
+            publicHolidaysExcluded: true,
+            startTime: '07:00',
+            endTime: '16:00',
+            sunrise: false,
+            sunset: false,
+          })),
+          {
+            byNotam: false,
+            dayOfWeek: 5,
+            publicHolidaysExcluded: true,
+            remarks: 'GLIDING ONLY',
+            startTime: '08:00',
+            sunrise: false,
+            sunset: true,
+          },
+          {
+            byNotam: true,
+            dayOfWeek: 6,
+            publicHolidaysExcluded: false,
+            sunrise: false,
+            sunset: false,
+          },
+        ],
+        remarks: 'LOCAL TIME',
+      },
+    },
+  }}
+/>

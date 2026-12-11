@@ -22,7 +22,6 @@
       airspace.current.sources.some((source) => source.type === 'active'),
   );
   const locale = $derived(settings.current.locale ?? getLocale());
-  let name = $state<string>();
 </script>
 
 <ResizableSheet label={m.airspace_label()} bind:size={sheet.size} onCoveredArea={sheet.setInset}>
@@ -36,7 +35,11 @@
           onclick={goBackToList}
         />
       {/if}
-      <h1>{name ?? m.airspace_label()}</h1>
+      <h1>
+        {mapState.selectedAirspace
+          ? (mapState.selectedAirspace.properties.name ?? m.unnamed_airspace())
+          : m.airspace_label()}
+      </h1>
       <IconButton
         icon="i-mdi-close"
         label={m.back_to_map()}
@@ -53,7 +56,7 @@
           id={airspaceId}
           {locale}
           map={mapState.map}
-          bind:name
+          bind:airspace={mapState.selectedAirspace}
         />
       {/key}
     {:else}

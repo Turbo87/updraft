@@ -1,7 +1,7 @@
 <script lang="ts">
   import type * as GeoJSON from 'geojson';
   import type { GeoJSONSource, Map, MapEventType } from 'maplibre-gl';
-  import type { AirspaceLimit, AirspaceProperties } from '#lib/airspace.js';
+  import type { AirspaceFeature, AirspaceLimit } from '#lib/airspace.js';
   import type { AltitudeUnit } from '#lib/protocol/generated/AltitudeUnit.js';
   import type { Locale } from '#lib/protocol/generated/Locale.js';
 
@@ -26,27 +26,24 @@
     | { type: 'loading' }
     | { type: 'failed' }
     | { type: 'notFound' }
-    | { type: 'ready'; properties: AirspaceProperties };
+    | { type: 'ready'; airspace: AirspaceFeature };
 
   type Props = {
     altitudeUnit: AltitudeUnit;
     id: string;
     locale: Locale;
     map: Map;
-    /** Receives the name of the airspace, or `undefined` until the airspace is loaded. */
-    name?: string;
+    /** Receives the airspace while it is loaded. `undefined` otherwise. */
+    airspace?: AirspaceFeature;
   };
 
-  let { altitudeUnit, id, locale, map, name = $bindable() }: Props = $props();
+  let { altitudeUnit, id, locale, map, airspace = $bindable() }: Props = $props();
   let queryState = $state.raw<QueryState>({ type: 'loading' });
   let activeRequest = 0;
   let querying = false;
 
   $effect.pre(() => {
-    name =
-      queryState.type === 'ready'
-        ? (queryState.properties.name ?? m.unnamed_airspace())
-        : undefined;
+    airspace = queryState.type === 'ready' ? queryState.airspace : undefined;
   });
 
   async function queryAirspace() {
@@ -63,7 +60,7 @@
 
       let feature = data.features.find((candidate) => candidate.id === id);
       queryState = feature
-        ? { type: 'ready', properties: feature.properties as AirspaceProperties }
+        ? { type: 'ready', airspace: feature as AirspaceFeature }
         : { type: 'notFound' };
     } catch {
       if (request === activeRequest) queryState = { type: 'failed' };
@@ -106,7 +103,7 @@
       map.off('styledata', queryAirspace);
       map.off('sourcedata', queryAirspace);
       map.off('error', handleMapError);
-      name = undefined;
+      airspace = undefined;
     };
   });
 </script>
@@ -128,7 +125,7 @@
       <p class="empty-state">{m.airspace_not_found()}</p>
     </Card>
   {:else}
-    {let properties = queryState.properties}
+    {let properties = queryState.airspace.properties}
     {let countries = Array.isArray(properties.country)
       ? properties.country
       : properties.country

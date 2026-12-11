@@ -27,7 +27,6 @@ type Hit = { layer: string; position: LatLon; feature: Partial<MapGeoJSONFeature
 /** Implements the part of the MapLibre map that the inspection uses. */
 class FakeMap {
   listeners = new Map<string, Set<Listener>>();
-  styleLoaded = true;
   /** The loaded state of each source on the map. */
   sources = new Map<string, boolean>();
   layers = new Set<string>();
@@ -57,10 +56,6 @@ class FakeMap {
 
   triggerRepaint() {
     this.repaints += 1;
-  }
-
-  isStyleLoaded() {
-    return this.styleLoaded;
   }
 
   getSource(id: string) {
@@ -196,16 +191,17 @@ describe('airspaces', () => {
     expect(inspection.airspaces).toEqual({ type: 'ready', items: [] });
   });
 
-  it('queries after the last source finishes loading', async () => {
+  it('queries after the airspace source finishes loading', async () => {
     let { map, airspace, inspection } = setup();
     map.addSource('airspace', 'airspace-hit');
     map.hits = [airspaceHit('1:0:0'), airspaceHit('1:0:1', OTHER_POSITION)];
-    map.styleLoaded = false;
+    map.sources.set('airspace', false);
     activateAirspace(airspace);
+    map.fire('render');
     expect(inspection.airspaces).toEqual({ type: 'loading' });
 
-    map.styleLoaded = true;
-    map.fire('sourcedata', { sourceId: 'terrain' });
+    map.sources.set('airspace', true);
+    map.fire('render');
     await expect.poll(() => inspection.airspaces).toEqual(ready('1:0:0'));
   });
 
@@ -230,7 +226,7 @@ describe('airspaces', () => {
 
     map.sources.set('airspace', true);
     map.hits = [airspaceHit('1:0:1')];
-    map.fire('sourcedata', { sourceId: 'airspace' });
+    map.fire('render');
     await expect.poll(() => inspection.airspaces).toEqual(ready('1:0:1'));
   });
 
@@ -247,6 +243,7 @@ describe('airspaces', () => {
     map.fire('sourcedata', { sourceId: 'airspace' });
     map.sources.set('airspace', true);
     map.fire('sourcedata', { sourceId: 'airspace', sourceDataType: 'idle' });
+    map.fire('render');
     expect(inspection.airspaces).toEqual(ready('1:0:0'));
   });
 
@@ -274,7 +271,7 @@ describe('airspaces', () => {
     expect(inspection.airspaces).toEqual({ type: 'loading' });
 
     map.sources.set('airspace', true);
-    map.fire('sourcedata', { sourceId: 'airspace' });
+    map.fire('render');
     await expect.poll(() => inspection.airspaces).toEqual(ready('2:0:0'));
   });
 
@@ -399,6 +396,7 @@ describe('airspaces', () => {
     flushSync();
     await expect.poll(() => inspection.airspaces).toEqual(ready('1:0:1'));
     expect(map.listeners.get('sourcedata')?.size).toBe(1);
+    expect(map.listeners.get('render')?.size).toBe(1);
   });
 });
 
@@ -487,7 +485,7 @@ describe('waypoints', () => {
     expect(inspection.waypoints).toEqual({ type: 'ready', items: [waypointItem('a:0')] });
 
     map.hits = [waypointHit('a:2')];
-    map.fire('idle');
+    map.fire('render');
     expect(inspection.waypoints).toEqual({ type: 'ready', items: [waypointItem('a:0')] });
   });
 
@@ -512,7 +510,7 @@ describe('waypoints', () => {
     expect(inspection.waypoints).toEqual({ type: 'loading' });
 
     map.addSource('waypoints', 'waypoint-hit');
-    map.fire('idle');
+    map.fire('render');
     expect(inspection.waypoints).toEqual({ type: 'ready', items: [waypointItem('a:0')] });
   });
 
@@ -550,7 +548,7 @@ describe('waypoints', () => {
 
     map.sources.set('waypoints', true);
     map.hits = [waypointHit('b:0')];
-    map.fire('idle');
+    map.fire('render');
     expect(inspection.waypoints).toEqual({ type: 'ready', items: [waypointItem('b:0')] });
   });
 });
@@ -588,7 +586,7 @@ describe('traffic', () => {
     expect(inspection.traffic).toEqual({ type: 'loading' });
     expect(map.repaints).toBe(1);
 
-    map.fire('idle');
+    map.fire('render');
     expect(trafficSummary(inspection)).toEqual([
       { id: 'flarm:000001', altitude: 200, available: true },
     ]);
@@ -601,7 +599,7 @@ describe('traffic', () => {
       trafficHit(id),
     );
     sendSnapshot(traffic, [trafficTarget('flarm:000001'), trafficTarget('flarm:000002')]);
-    map.fire('idle');
+    map.fire('render');
 
     expect(trafficSummary(inspection)).toEqual([
       { id: 'flarm:000002', altitude: 200, available: true },
@@ -615,12 +613,16 @@ describe('traffic', () => {
     let { map, traffic, inspection } = setup();
     map.addSource('traffic', 'traffic-hit');
     sendSnapshot(traffic, [trafficTarget('flarm:000001')]);
-    map.fire('sourcedata', { sourceId: 'traffic' });
+    map.sources.set('traffic', false);
     expect(inspection.traffic).toEqual({ type: 'loading' });
     expect(map.repaints).toBe(1);
 
+    map.fire('render');
+    expect(inspection.traffic).toEqual({ type: 'loading' });
+
+    map.sources.set('traffic', true);
     map.hits = [trafficHit('flarm:000001'), trafficHit('flarm:000002', OTHER_POSITION)];
-    map.fire('idle');
+    map.fire('render');
     expect(trafficSummary(inspection)).toEqual([
       { id: 'flarm:000001', altitude: 200, available: true },
     ]);
@@ -630,11 +632,11 @@ describe('traffic', () => {
     let { map, traffic, inspection } = setup();
     map.hits = [trafficHit('flarm:000001')];
     sendSnapshot(traffic, [trafficTarget('flarm:000001')]);
-    map.fire('idle');
+    map.fire('render');
     expect(inspection.traffic).toEqual({ type: 'loading' });
 
     map.addSource('traffic', 'traffic-hit');
-    map.fire('idle');
+    map.fire('render');
     expect(trafficSummary(inspection)).toEqual([
       { id: 'flarm:000001', altitude: 200, available: true },
     ]);
@@ -645,14 +647,14 @@ describe('traffic', () => {
     map.addSource('traffic', 'traffic-hit');
     map.hits = [trafficHit('flarm:000001'), trafficHit('flarm:000002')];
     sendSnapshot(traffic, [trafficTarget('flarm:000001'), trafficTarget('flarm:000002')]);
-    map.fire('idle');
+    map.fire('render');
 
     map.hits.push(trafficHit('flarm:000003'));
     sendSnapshot(traffic, [
       trafficTarget('flarm:000001', { altitudeMslMeters: 300 }),
       trafficTarget('flarm:000003'),
     ]);
-    map.fire('idle');
+    map.fire('render');
     expect(trafficSummary(inspection)).toEqual([
       { id: 'flarm:000001', altitude: 300, available: true },
       { id: 'flarm:000002', altitude: 200, available: false },
@@ -680,11 +682,11 @@ describe('traffic', () => {
     map.addSource('traffic', 'traffic-hit');
     map.hits = [trafficHit('flarm:000001'), trafficHit('flarm:000002', OTHER_POSITION)];
     sendSnapshot(traffic, [trafficTarget('flarm:000001'), trafficTarget('flarm:000002')]);
-    map.fire('idle');
+    map.fire('render');
 
     inputs.position = OTHER_POSITION;
     flushSync();
-    map.fire('idle');
+    map.fire('render');
     expect(trafficSummary(inspection)).toEqual([
       { id: 'flarm:000002', altitude: 200, available: true },
     ]);

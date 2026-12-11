@@ -415,6 +415,47 @@ test('keeps nearby traffic membership while targets update', async ({ page, app 
   await expect(page.getByText('Traffic not found.')).toBeVisible();
 });
 
+test('shows nearby results while the ownship moves', async ({ page, app }) => {
+  await page.addInitScript((data) => {
+    window.__updraftTestAirspaceData = data;
+  }, AIRSPACE_BROWSER_FIXTURE);
+  await app.open('/');
+  await app.emitInstruments(POSITION_A);
+  await emitAirspace(app, { type: 'active', generation: 1 });
+  await expect.poll(() => readAirspaceMapState(page)).not.toBeNull();
+  let target = {
+    ...TRAFFIC_A,
+    position: { latitudeDegrees: 50.82, longitudeDegrees: 6.182 },
+  };
+  await app.emitTraffic({ type: 'snapshot', value: [target] });
+  await expect.poll(() => readTrafficIdsAt(page, target.position)).toEqual([target.id]);
+
+  // Repeated positions keep the dead reckoning running, so the map never becomes idle.
+  await page.evaluate((gps) => {
+    let fixes = 0;
+    setInterval(() => {
+      fixes += 1;
+      let position = {
+        ...gps.position,
+        latitudeDegrees: gps.position.latitudeDegrees + fixes * 1e-5,
+      };
+      let { instruments } = window.__updraftApp!;
+      window.__updraftFake!.emit({
+        topic: 'instruments',
+        value: {
+          ...instruments.current,
+          gps: { ...gps, position, trackDegrees: 0, groundSpeedMetersPerSecond: 10 },
+        },
+      });
+    }, 100);
+  }, POSITION_A);
+
+  await clickMapPosition(page, target.position);
+  let sheet = page.getByRole('region', { name: 'Nearby' });
+  await expect(sheet.getByRole('link', { name: /FLARM 000001/ })).toBeVisible();
+  await expect(sheet.getByRole('link', { name: /Düsseldorf CTR/ })).toBeVisible();
+});
+
 test('shows nearby traffic climb with the climb average setting', async ({ page, app }) => {
   await app.open('/');
   await app.emit({

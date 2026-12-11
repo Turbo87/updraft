@@ -170,9 +170,10 @@ off if it was off before the sheet opened, or if the user dragged the
 map in the meantime.
 
 Airspace and traffic results come from MapLibre hit layers at the selected
-coordinate. The query waits for the required style, source, and layer. It also
-waits until the map shows the selected coordinate, because MapLibre finds only
-features on the visible map.
+coordinate. Each query waits for its own source and layer. It also waits until
+the map shows the selected coordinate, because MapLibre finds only features on
+the visible map. It does not wait for other sources or for camera and symbol
+animations, so the results show while the map moves.
 
 Airspace results refresh when the catalog or the data of the map source changes.
 A camera move does not refresh them. A source

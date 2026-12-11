@@ -14,6 +14,13 @@ export type AirspaceOutline = {
   point: [number, number];
 };
 
+/** Gets the outer rings of a polygon geometry, or `null` for other geometry types. */
+export function outerRings(geometry: Geometry): Position[][] | null {
+  if (geometry.type === 'Polygon') return [geometry.coordinates[0]];
+  if (geometry.type === 'MultiPolygon') return geometry.coordinates.map((polygon) => polygon[0]);
+  return null;
+}
+
 /**
  * Projects the outer rings of an airspace polygon and the selected position
  * into a square view box, with north up.
@@ -24,14 +31,8 @@ export type AirspaceOutline = {
  * Holes are not drawn. Other geometry types give `null`.
  */
 export function airspaceOutline(geometry: Geometry, position: LatLon): AirspaceOutline | null {
-  let rings: Position[][];
-  if (geometry.type === 'Polygon') {
-    rings = [geometry.coordinates[0]];
-  } else if (geometry.type === 'MultiPolygon') {
-    rings = geometry.coordinates.map((polygon) => polygon[0]);
-  } else {
-    return null;
-  }
+  let rings = outerRings(geometry);
+  if (!rings) return null;
 
   let scale = Math.cos((position.latitudeDegrees * Math.PI) / 180);
   let points = rings.flat();

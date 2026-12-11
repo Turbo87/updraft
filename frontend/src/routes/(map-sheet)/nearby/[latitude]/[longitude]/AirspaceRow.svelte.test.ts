@@ -1,5 +1,5 @@
 import type { ComponentProps } from 'svelte';
-import type { InspectedAirspace } from './inspection.svelte';
+import type { AirspaceFeature } from '#lib/airspace.js';
 
 import { describe, expect, it } from 'vitest';
 import { render } from 'vitest-browser-svelte';
@@ -23,7 +23,7 @@ function renderRow(props: Partial<ComponentProps<typeof AirspaceRow>> = {}) {
   });
 }
 
-function withProperties(properties: Partial<InspectedAirspace['properties']>): InspectedAirspace {
+function withProperties(properties: Partial<AirspaceFeature['properties']>): AirspaceFeature {
   return { ...CONTROL_ZONE, properties: { ...CONTROL_ZONE.properties, ...properties } };
 }
 

@@ -166,6 +166,24 @@ impl BoundingBox {
         let offset = (point.longitude().as_degrees() - west).rem_euclid(360.);
         offset <= span_degrees(west, self.east.as_degrees())
     }
+
+    /// Whether this box and `other` share at least one point.
+    ///
+    /// Boxes that only touch at an edge or a corner intersect. The test
+    /// supports boxes that cross the antimeridian.
+    pub fn intersects(self, other: Self) -> bool {
+        if self.south > other.north || other.south > self.north {
+            return false;
+        }
+
+        // Two eastward spans share a point exactly when one of them
+        // contains the western edge of the other.
+        let starts_within = |a: Self, b: Self| {
+            let offset = (b.west.as_degrees() - a.west.as_degrees()).rem_euclid(360.);
+            offset <= span_degrees(a.west.as_degrees(), a.east.as_degrees())
+        };
+        starts_within(self, other) || starts_within(other, self)
+    }
 }
 
 fn is_finite(point: LatLon) -> bool {
@@ -330,6 +348,59 @@ mod tests {
         assert!(!bbox.contains(LatLon::from_degrees(f64::NAN, f64::NAN)));
         assert!(!bbox.contains(LatLon::from_degrees(f64::INFINITY, 10.)));
         assert!(!bbox.contains(LatLon::from_degrees(50., f64::INFINITY)));
+    }
+
+    #[test]
+    fn intersects_overlapping_and_touching_boxes() {
+        let bbox = degrees(47., 52., 6., 14.);
+        for other in [
+            degrees(50., 55., 10., 20.),
+            degrees(48., 49., 8., 9.),
+            degrees(40., 60., 0., 20.),
+            degrees(52., 55., 14., 20.),
+            degrees(40., 47., 0., 6.),
+        ] {
+            assert!(bbox.intersects(other));
+            assert!(other.intersects(bbox));
+        }
+    }
+
+    #[test]
+    fn intersects_rejects_separate_boxes() {
+        let bbox = degrees(47., 52., 6., 14.);
+        for other in [
+            degrees(52.1, 55., 6., 14.),
+            degrees(40., 46.9, 6., 14.),
+            degrees(47., 52., 14.1, 20.),
+            degrees(47., 52., 0., 5.9),
+            degrees(47., 52., 170., -170.),
+        ] {
+            assert!(!bbox.intersects(other));
+            assert!(!other.intersects(bbox));
+        }
+    }
+
+    #[test]
+    fn intersects_across_antimeridian() {
+        let bbox = degrees(-40., -35., 170., -170.);
+        for other in [
+            degrees(-38., -30., 175., 179.),
+            degrees(-38., -30., -175., -160.),
+            degrees(-38., -30., 160., -175.),
+            degrees(-38., -30., 175., -175.),
+            degrees(-38., -30., -180., 180.),
+        ] {
+            assert!(bbox.intersects(other));
+            assert!(other.intersects(bbox));
+        }
+        for other in [
+            degrees(-38., -30., 150., 169.9),
+            degrees(-38., -30., -169.9, 0.),
+            degrees(-34.9, -30., 175., -175.),
+        ] {
+            assert!(!bbox.intersects(other));
+            assert!(!other.intersects(bbox));
+        }
     }
 
     #[test]

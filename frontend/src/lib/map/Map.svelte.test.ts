@@ -940,26 +940,24 @@ it('zooms around the center while it follows the ownship', async () => {
   expect(touchZoom).toHaveBeenLastCalledWith({ around: 'center' });
 });
 
-it('waits for the end of a scroll zoom to follow the ownship again', async () => {
+it('follows the ownship during a scroll zoom', async () => {
   let { map, view } = await renderLoadedMap();
   await useFakeFrames();
   await view.rerender({ instruments: movingInstruments });
   await vi.advanceTimersByTimeAsync(16);
-  let camera = vi.spyOn(map, 'jumpTo');
 
   map.getCanvas().dispatchEvent(new WheelEvent('wheel', { deltaY: -200, bubbles: true }));
   await vi.advanceTimersByTimeAsync(96);
   expect(map.isZooming()).toBe(true);
   expect(map.getZoom()).toBeGreaterThan(11);
-  expect(camera).not.toHaveBeenCalled();
+  expectCenter(map, reckonedCenter(0.112));
 });
 
-it('waits for the end of a pinch zoom to follow the ownship again', async () => {
+it('follows the ownship during a pinch zoom', async () => {
   let { map, view } = await renderLoadedMap();
   await useFakeFrames();
   await view.rerender({ instruments: movingInstruments });
   await vi.advanceTimersByTimeAsync(16);
-  let camera = vi.spyOn(map, 'jumpTo');
 
   let canvas = map.getCanvas();
   let { left, top } = canvas.getBoundingClientRect();
@@ -979,8 +977,9 @@ it('waits for the end of a pinch zoom to follow the ownship again', async () => 
     await vi.advanceTimersByTimeAsync(16);
   }
   expect(map.isZooming()).toBe(true);
-  expect(map.getZoom()).toBeGreaterThan(11);
-  expect(camera).not.toHaveBeenCalled();
+  // The distance of the touches grows from 40 to 90 pixels.
+  expect(map.getZoom()).toBeCloseTo(11 + Math.log2(90 / 40), 9);
+  expectCenter(map, reckonedCenter(0.096));
 
   dispatchTouches('touchend', []);
 });

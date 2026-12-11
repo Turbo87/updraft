@@ -254,15 +254,16 @@
   /**
    * Centers the map on the ownship and returns whether the camera needs more frames.
    *
-   * `jumpTo()` stops inertia and zoom animations. The camera waits while the map
-   * moves.
+   * `jumpTo()` stops inertia and other animations, so the camera waits for their
+   * end. It also waits during a drag, because a drag turns follow mode off.
    */
   function follow(ownship: LatLon, now: number): boolean {
     if (!map || !mapState.followMode) return false;
     if (map.isMoving()) {
       // A zoom by the user replaces the zoom of the return.
       if (returning) returning.zoom = null;
-      return true;
+      let gestures = [map.scrollZoom, map.touchZoomRotate, map.dragRotate, map.touchPitch];
+      if (!gestures.some((gesture) => gesture.isActive())) return true;
     }
 
     let center = ownship;

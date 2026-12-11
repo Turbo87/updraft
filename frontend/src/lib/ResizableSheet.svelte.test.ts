@@ -276,6 +276,22 @@ describe('ResizableSheet.svelte', () => {
     );
   });
 
+  it('keeps the header above the bottom safe area without an action bar', async () => {
+    await withViewport(async (root) => {
+      await page.viewport(400, 800);
+      root.style.setProperty('--safe-area-bottom', '30px');
+      root.style.setProperty('--duration-base', '0s');
+      await render(ResizableSheet, {
+        ...props,
+        actions: undefined,
+        size: 'peek',
+        onCoveredArea: () => {},
+      });
+      let header = page.getByText('Header').element();
+      await expect.poll(() => header.getBoundingClientRect().bottom).toBe(770);
+    });
+  });
+
   it('follows a size change from the parent', async () => {
     await renderSheet(async (onCoveredArea, { rerender }) => {
       await expect.poll(sheetHeight).toBe(440);

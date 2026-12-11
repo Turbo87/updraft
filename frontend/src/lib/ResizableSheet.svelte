@@ -57,12 +57,13 @@
   let sheet = $state<HTMLElement>();
   let limitHeight = $state(0);
   let topHeight = $state(0);
+  /** The height of the action bar, or of the bottom safe area without an action bar. */
   let actionsHeight = $state(0);
   const heights = $derived(
     sheetHeights({
       screen: screenHeight,
       limit: limitHeight,
-      chrome: topHeight + (actions ? actionsHeight : 0),
+      chrome: topHeight + actionsHeight,
     }),
   );
 
@@ -235,6 +236,8 @@
       <div class="actions" bind:clientHeight={actionsHeight}>
         {@render actions()}
       </div>
+    {:else}
+      <div class="safe-area" bind:clientHeight={actionsHeight}></div>
     {/if}
   </section>
 </div>
@@ -335,8 +338,17 @@
     border-top: 1px solid var(--color-separator);
   }
 
+  .safe-area {
+    flex: 0 0 auto;
+    height: var(--safe-area-bottom);
+  }
+
   /* The panel already keeps clear of the bottom safe area. */
   .landscape .actions {
     padding-bottom: var(--space-2);
+  }
+
+  .landscape .safe-area {
+    height: 0;
   }
 </style>

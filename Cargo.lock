@@ -5574,6 +5574,7 @@ version = "0.0.0"
 dependencies = [
  "approx 0.7.0",
  "claims",
+ "criterion",
  "insta",
  "openair",
  "serde_json",

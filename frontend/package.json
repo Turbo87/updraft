@@ -41,7 +41,7 @@
     "@vitest/browser-playwright": "4.1.12",
     "colorjs.io": "0.7.1",
     "lightningcss": "1.33.0",
-    "maplibre-gl": "6.16.0",
+    "maplibre-gl": "6.18.0",
     "normalize.css": "8.0.1",
     "playwright": "1.65.2",
     "storybook": "11.0.3",

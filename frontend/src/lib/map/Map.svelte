@@ -277,9 +277,8 @@
   /**
    * Centers the map on the ownship and returns whether the camera needs more frames.
    *
-   * `jumpTo()` stops gestures, inertia, and zoom animations, and it resets a
-   * gesture that has not started yet. The camera waits while the map moves or
-   * a pointer is down.
+   * `jumpTo()` stops inertia and zoom animations. The camera waits while the
+   * map moves or a pointer is down.
    */
   function follow(ownship: LatLon, now: number): boolean {
     if (!map || !mapState.followMode) return false;

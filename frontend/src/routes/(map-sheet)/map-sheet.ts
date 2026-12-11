@@ -25,11 +25,6 @@ export type MapSheet = {
   readonly arrivals: InspectionArrivals;
   /** Sets the screen area that the sheet covers, in CSS pixels from the bottom and the left edge. */
   readonly setInset: (inset: { bottom: number; left: number }) => void;
-  /**
-   * Returns to the map without a new history entry, so that Back does not open
-   * the sheet again.
-   */
-  readonly returnToMap: () => Promise<void>;
 };
 
 export const [getMapSheet, setMapSheet] = createContext<MapSheet>();

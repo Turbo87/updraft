@@ -5,7 +5,6 @@
   import type { ClimbAverageMethod } from '#lib/protocol/generated/ClimbAverageMethod.js';
   import type { HillshadeDirection } from '#lib/protocol/generated/HillshadeDirection.js';
   import type { Instruments } from '#lib/protocol/generated/Instruments.js';
-  import type { LatLon } from '#lib/protocol/generated/LatLon.js';
   import type { Navigation as NavigationState } from '#lib/protocol/generated/Navigation.js';
   import type { PinnedTarget } from '#lib/protocol/generated/PinnedTarget.js';
   import type { Task } from '#lib/protocol/generated/Task.js';
@@ -15,10 +14,9 @@
   import type { TrafficStore } from '#lib/stores/traffic.svelte.js';
   import type { TrailStore } from '#lib/stores/trail.svelte.js';
 
-  import { goto } from '$app/navigation';
   import { resolve } from '$app/paths';
-  import { page } from '$app/state';
 
+  import { openNearby } from '#lib/map-sheet-history.svelte.js';
   import Map from '#lib/map/Map.svelte';
   import MapOverlayControl from '#lib/MapOverlayControl.svelte';
   import { m } from '#lib/paraglide/messages.js';
@@ -72,17 +70,6 @@
   }: Props = $props();
 
   const infoboxes = $derived(flightInfoboxes(instruments, units));
-
-  function openNearbyRoute(position: LatLon) {
-    let path = resolve('/(map-sheet)/nearby/[latitude]/[longitude]', {
-      latitude: position.latitudeDegrees.toFixed(6),
-      longitude: position.longitudeDegrees.toFixed(6),
-    });
-    // A new selection replaces the open inspection, so one Back closes it.
-    void goto(path, {
-      replaceState: page.route.id === '/(map-sheet)/nearby/[latitude]/[longitude]',
-    });
-  }
 </script>
 
 <section class="flight-view" aria-label={m.flight_view()}>
@@ -109,7 +96,7 @@
         {ownshipDeadReckoning}
         {units}
         {testMode}
-        onInspect={openNearbyRoute}
+        onInspect={openNearby}
       />
       <div class="overlay">
         <MapOverlayControl

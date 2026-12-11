@@ -8,40 +8,18 @@ because a page cannot pass header and action bar snippets to a layout. Pages
 get the state from `getMapSheet()`.
 -->
 
-<script module lang="ts">
-  /**
-   * Tells whether the map inspector opened from the map.
-   *
-   * Full-screen detail pages unmount the layout, so this value outlives the component.
-   */
-  let openedFromMap = false;
-
-  /**
-   * The routes that keep `openedFromMap` when the user goes from them to the map inspector.
-   *
-   * A detail page leads back to the map inspector. The map inspector leads to
-   * itself for a new selection.
-   */
-  const INSPECTION_ROUTES = new Set([
-    '/(map-sheet)/nearby/[latitude]/[longitude]',
-    '/(map-sheet)/airspaces/[id]',
-    '/traffic/[id]',
-    '/waypoints/[id]',
-  ]);
-</script>
-
 <script lang="ts">
   import type { Map as MapLibreMap, PaddingOptions } from 'maplibre-gl';
   import type { Snippet } from 'svelte';
   import type { SheetSize } from '#lib/sheet-sizes.js';
 
   import { untrack } from 'svelte';
-  import { afterNavigate, goto } from '$app/navigation';
-  import { resolve } from '$app/paths';
+  import { afterNavigate } from '$app/navigation';
   import { page } from '$app/state';
   import { Marker } from 'maplibre-gl';
 
   import { getAppContext } from '#lib/app-context.js';
+  import { recordNavigation } from '#lib/map-sheet-history.svelte.js';
   import { setMapSheet } from './map-sheet';
   import { InspectionArrivals } from './nearby/[latitude]/[longitude]/arrivals.svelte';
   import { MapInspection } from './nearby/[latitude]/[longitude]/inspection.svelte';
@@ -185,26 +163,7 @@ get the state from `getMapSheet()`.
     return () => marker.remove();
   });
 
-  afterNavigate(({ from, type }) => {
-    let route = from?.route.id ?? null;
-    // The first page load can be a reload or a direct URL, so the origin is unknown.
-    if (type === 'enter') openedFromMap = false;
-    else if (route === '/') openedFromMap = true;
-    else if (route === null || !INSPECTION_ROUTES.has(route)) openedFromMap = false;
-  });
-
-  /**
-   * Returns to the map without a new history entry, so that Back does not open
-   * the map inspector again. If the map inspector opened from the map, the map
-   * is the previous history entry. Otherwise, the map replaces the current
-   * entry.
-   *
-   * After `history.back()`, the promise resolves before the navigation ends.
-   */
-  async function returnToMap() {
-    if (openedFromMap) history.back();
-    else await goto(resolve('/'), { replaceState: true });
-  }
+  afterNavigate(recordNavigation);
 
   setMapSheet({
     get size() {
@@ -220,7 +179,6 @@ get the state from `getMapSheet()`.
     inspection,
     arrivals,
     setInset: (inset) => (sheetInset = inset),
-    returnToMap,
   });
 </script>
 

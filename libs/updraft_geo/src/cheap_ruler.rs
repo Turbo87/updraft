@@ -303,7 +303,12 @@ impl CheapRuler {
 
     /// The point on the segment from `a` to `b` that is closest to `point`,
     /// and the unclamped position of the projection on the segment.
-    fn closest_point_on_segment(&self, point: LatLon, a: LatLon, b: LatLon) -> (LatLon, f64) {
+    pub(crate) fn closest_point_on_segment(
+        &self,
+        point: LatLon,
+        a: LatLon,
+        b: LatLon,
+    ) -> (LatLon, f64) {
         let (dx, dy) = self.delta(a, b);
         if dx == 0. && dy == 0. {
             return (a, 0.);
@@ -322,7 +327,7 @@ impl CheapRuler {
     }
 
     /// The squared distance in square meters from `a` to `b`.
-    fn squared_distance(&self, a: LatLon, b: LatLon) -> f64 {
+    pub(crate) fn squared_distance(&self, a: LatLon, b: LatLon) -> f64 {
         let (dx, dy) = self.delta(a, b);
         dx * dx + dy * dy
     }
@@ -360,7 +365,7 @@ fn interpolate(a: LatLon, b: LatLon, t: f64) -> LatLon {
 }
 
 /// Normalizes a longitude difference in radians into `[-π, π]`.
-fn wrap(radians: f64) -> f64 {
+pub(crate) fn wrap(radians: f64) -> f64 {
     // Most differences are already in range. The early return makes them
     // faster in scalar code.
     if radians.abs() < PI {

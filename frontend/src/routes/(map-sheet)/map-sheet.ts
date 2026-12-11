@@ -15,7 +15,12 @@ import { createContext } from 'svelte';
 export type MapSheet = {
   /** The size of the sheet. */
   size: SheetSize;
-  /** The selected position, or `null` for invalid route coordinates. */
+  /** The scroll position of the list on the nearby page, in CSS pixels. */
+  listScrollTop: number;
+  /**
+   * The position of the last nearby page. `null` before the first one, and for
+   * invalid route coordinates.
+   */
   readonly position: LatLon | null;
   /** The terrain and the glide at the selected position. */
   readonly positionInspector: PositionInspector;

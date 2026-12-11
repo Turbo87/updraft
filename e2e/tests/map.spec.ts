@@ -640,8 +640,8 @@ test('shows complete airspace details on direct visits and reloads', async ({ pa
   await emitAirspace(app, { type: 'active', generation: 1 });
 
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Düsseldorf CTR');
-  await expect(page.getByRole('button', { name: 'Back' })).toBeVisible();
-  await expect(page.locator('main > div')).toMatchAriaSnapshot(`
+  let sheet = page.getByRole('region', { name: 'Airspace', exact: true });
+  await expect(sheet.locator('.details')).toMatchAriaSnapshot(`
     - text: Upper 1524 m Lower GND Class D
     - heading "Classification" [level=2]
     - term: Type
@@ -726,6 +726,178 @@ test('shows airspace not found for unavailable data and missing IDs', async ({ p
   await app.open('/airspaces/1:0:999');
   await emitAirspace(app, { type: 'active', generation: 1 });
   await expect(page.getByText('Airspace not found.')).toBeVisible();
+});
+
+/** Opens the map inspector from the map at a position inside `count` airspaces. */
+async function openAirspaceList(page: Page, app: TestApp, count = 1) {
+  await page.setViewportSize({ width: 360, height: 780 });
+  await page.addInitScript(
+    (data) => {
+      window.__updraftTestAirspaceData = data;
+    },
+    {
+      ...AIRSPACE_BROWSER_FIXTURE,
+      features: Array.from({ length: count }, (_, index) => {
+        let [feature] = AIRSPACE_BROWSER_FIXTURE.features;
+        let id = `1:0:${index}`;
+        let name = `Airspace ${index + 1}`;
+        return { ...feature, id, properties: { ...feature.properties, id, name } };
+      }),
+    },
+  );
+  await app.open('/');
+  await emitAirspace(app, { type: 'active', generation: 1 });
+  await expect.poll(() => readAirspaceMapState(page)).not.toBeNull();
+  await clickMapPosition(page, { latitudeDegrees: 50.82, longitudeDegrees: 6.17 });
+  let list = page.getByRole('region', { name: 'Nearby' });
+  await expect(list.getByRole('link')).toHaveCount(count);
+  return list;
+}
+
+async function openDirectAirspaceDetails(page: Page, app: TestApp) {
+  await page.setViewportSize({ width: 360, height: 780 });
+  await page.addInitScript((data) => {
+    window.__updraftTestAirspaceData = data;
+  }, AIRSPACE_BROWSER_FIXTURE);
+  await app.open('/airspaces/1:0:0');
+  await emitAirspace(app, { type: 'active', generation: 1 });
+  let details = page.getByRole('region', { name: 'Airspace', exact: true });
+  await expect(details.getByRole('heading', { level: 1 })).toHaveText('Düsseldorf CTR');
+  return details;
+}
+
+test('keeps the list while the airspace details are open in the sheet', async ({ page, app }) => {
+  let list = await openAirspaceList(page, app, 20);
+  let listUrl = page.url();
+  await list.getByRole('button', { name: 'Resize panel' }).click();
+  let row = list.getByRole('link', { name: /Airspace 18/ });
+  await row.scrollIntoViewIfNeeded();
+  let rowBox = await row.boundingBox();
+
+  for (let back of ['header', 'system']) {
+    await row.click();
+    let details = page.getByRole('region', { name: 'Airspace', exact: true });
+    await expect(details.getByRole('heading', { level: 1 })).toHaveText('Airspace 18');
+    await expect(list).not.toBeAttached();
+
+    if (back === 'header') await details.getByRole('button', { name: 'Back', exact: true }).click();
+    else await page.goBack();
+    await expect(page).toHaveURL(listUrl);
+    await expect(details).not.toBeAttached();
+    await expect.poll(() => row.boundingBox()).toEqual(rowBox);
+  }
+});
+
+test('does not reload the list when the map moves behind the airspace details', async ({
+  page,
+  app,
+}) => {
+  let list = await openAirspaceList(page, app);
+  let center = await readMapCenter(page);
+  await list.getByRole('link').click();
+  let details = page.getByRole('region', { name: 'Airspace', exact: true });
+  await expect(details.getByRole('heading', { level: 1 })).toHaveText('Airspace 1');
+  expect(await readMapCenter(page)).toEqual(center);
+
+  // The selected position is off the screen, so a new query would not find the airspace.
+  await page.evaluate(async () => {
+    let map = window.__updraftApp!.mapState.map!;
+    map.jumpTo({ center: [0, 0] });
+    await map.once('idle');
+  });
+  await details.getByRole('button', { name: 'Back', exact: true }).click();
+  await expect(details).not.toBeAttached();
+  await expect(list.getByRole('link')).toHaveText(/Airspace 1/);
+  expect(await readMapCenter(page)).toEqual({ latitudeDegrees: 0, longitudeDegrees: 0 });
+});
+
+test('removes the list and the airspace details from the history on close', async ({
+  page,
+  app,
+}) => {
+  let list = await openAirspaceList(page, app);
+  await list.getByRole('link').click();
+  await page.getByRole('button', { name: 'Back to map' }).click();
+  await expect(page).toHaveURL((url) => url.pathname === '/');
+  await expect(page.getByRole('button', { name: 'Back to map' })).not.toBeAttached();
+
+  await page.goBack();
+  await expect(page).toHaveURL('about:blank');
+});
+
+test('selects a new position for a map tap beside the airspace details', async ({ page, app }) => {
+  let list = await openAirspaceList(page, app);
+  let firstListUrl = page.url();
+  await list.getByRole('link').click();
+  await expect(list).not.toBeAttached();
+  await clickMapPosition(page, { latitudeDegrees: 50.825, longitudeDegrees: 6.19 });
+  await expect(list.getByText('Nothing at this point')).toBeVisible();
+  await expect(page).not.toHaveURL(firstListUrl);
+
+  await page.goBack();
+  await expect(page).toHaveURL((url) => url.pathname === '/');
+  await expect(list).not.toBeAttached();
+  await page.goBack();
+  await expect(page).toHaveURL('about:blank');
+});
+
+test('closes the sheet after a detour from the airspace details', async ({ page, app }) => {
+  let list = await openAirspaceList(page, app);
+  let listUrl = page.url();
+  await list.getByRole('link').click();
+  await page.getByRole('link', { name: 'Main menu' }).click();
+  await expect(page).toHaveURL('/menu');
+  await page.goBack();
+
+  await page.getByRole('button', { name: 'Back', exact: true }).click();
+  await expect(page).toHaveURL(listUrl);
+  await page.goForward();
+  await page.getByRole('button', { name: 'Back to map' }).click();
+  await expect(page).toHaveURL((url) => url.pathname === '/');
+  await page.goBack();
+  await expect(page).toHaveURL((url) => url.pathname === '/');
+  await expect(list).not.toBeAttached();
+});
+
+test('replaces direct airspace details with the map on close', async ({ page, app }) => {
+  let details = await openDirectAirspaceDetails(page, app);
+  await expect(details.getByRole('button', { name: 'Back', exact: true })).not.toBeAttached();
+  await expect(page.getByRole('button', { name: 'Return to position' })).not.toBeAttached();
+  expect(await page.evaluate(() => window.__updraftApp!.mapState.followMode)).toBe(false);
+  await details.getByRole('button', { name: 'Back to map' }).click();
+  await expect(page).toHaveURL((url) => url.pathname === '/');
+  await expect(details).not.toBeAttached();
+
+  await page.goBack();
+  await expect(page).toHaveURL('about:blank');
+});
+
+test('returns to the map after a map tap beside direct airspace details', async ({ page, app }) => {
+  await openDirectAirspaceDetails(page, app);
+  await clickMapPosition(page, { latitudeDegrees: 50.825, longitudeDegrees: 6.22 });
+  let list = page.getByRole('region', { name: 'Nearby' });
+  await expect(list.getByText('Nothing at this point')).toBeVisible();
+
+  await page.goBack();
+  await expect(page).toHaveURL((url) => url.pathname === '/');
+  await expect(list).not.toBeAttached();
+  await page.goBack();
+  await expect(page).toHaveURL('about:blank');
+});
+
+test('treats reloaded airspace details as a direct entry', async ({ page, app }) => {
+  let list = await openAirspaceList(page, app);
+  let listUrl = page.url();
+  await list.getByRole('link').click();
+  await expect(page.getByRole('button', { name: 'Back', exact: true })).toBeVisible();
+
+  // The link drops the test mode, which the app needs outside Tauri.
+  await page.evaluate(() => history.replaceState(history.state, '', '?testMode=1'));
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'Back to map' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Back', exact: true })).not.toBeAttached();
+  await page.goBack();
+  await expect(page).toHaveURL(listUrl);
 });
 
 test('omits an unclassified airspace class', async ({ page, app }) => {
@@ -870,7 +1042,7 @@ test('opens inspector details and requeries the map after browser Back', async (
 
   await airspaces.getByRole('link', { name: 'Köln RMZ' }).click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Köln RMZ');
-  await page.getByRole('button', { name: 'Back' }).click();
+  await page.getByRole('button', { name: 'Back', exact: true }).click();
   await expect(page).toHaveURL(nearbyUrl);
   await expect(traffic.getByRole('link', { name: /^FLARM 000001/ })).toBeVisible();
 

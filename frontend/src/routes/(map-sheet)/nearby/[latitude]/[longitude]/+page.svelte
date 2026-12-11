@@ -45,6 +45,7 @@
 <ResizableSheet
   label={m.nearby_heading()}
   bind:size={sheet.size}
+  bind:scrollTop={sheet.listScrollTop}
   onCoveredArea={sheet.setInset}
   actions={sheet.position ? actions : undefined}
 >

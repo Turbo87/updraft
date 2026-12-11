@@ -24,13 +24,11 @@ it.each([413, 544, 915])('lays out airspace detail cards at width %s', async (wi
     root.style.setProperty('--safe-area-right', '12px');
     render(AirspaceDetails, {
       altitudeUnit: 'm',
-      backLabel: 'Back',
       id: '1:0:0',
       locale: 'en',
       map,
-      onBack: () => {},
     });
-    await expect.element(page.getByRole('heading', { name: 'Düsseldorf CTR' })).toBeVisible();
+    await expect.element(page.getByRole('heading', { name: 'Classification' })).toBeVisible();
     let lists = [...document.querySelectorAll('dl.detail-card, ul.country-card')];
     expect(lists).toHaveLength(7);
     for (let list of lists) {
@@ -68,11 +66,9 @@ it.each([413, 544, 915])('lays out airspace detail cards at width %s', async (wi
 it('shows the unit of a numeric limit separately in the summary', async () => {
   render(AirspaceDetails, {
     altitudeUnit: 'm',
-    backLabel: 'Back',
     id: '1:0:0',
     locale: 'en',
     map,
-    onBack: () => {},
   });
 
   await expect.element(page.getByText('Upper', { exact: true })).toBeVisible();

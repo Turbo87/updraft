@@ -4,7 +4,6 @@
   import type { ComponentProps } from 'svelte';
 
   import { defineMeta } from '@storybook/sveltekit';
-  import { fn } from 'storybook/test';
 
   import { AIRSPACE_BROWSER_FIXTURE } from '#lib/map/airspace.fixture.js';
   import AirspaceDetails from '../routes/(map-sheet)/airspaces/[id]/AirspaceDetails.svelte';
@@ -35,11 +34,9 @@
     component: AirspaceDetails,
     args: {
       altitudeUnit: 'm',
-      backLabel: 'Back',
       id: '1:0:0',
       locale: 'en',
       map: loadedMap,
-      onBack: fn(),
     },
     parameters: {
       layout: 'fullscreen',
@@ -75,6 +72,7 @@
 
 <style>
   .airspace-details-story {
-    height: 100vh;
+    min-height: 100vh;
+    background: var(--color-screen-surface-sunken);
   }
 </style>

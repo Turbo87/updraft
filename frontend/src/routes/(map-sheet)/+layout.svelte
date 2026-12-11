@@ -33,13 +33,23 @@ get the state from `getMapSheet()`.
   let { children }: Props = $props();
 
   const { client, airspace, instruments, mapState, traffic, waypoints } = getAppContext();
-  const selectedPosition = $derived(
-    parseNearbyRouteCoordinates(page.params.latitude, page.params.longitude),
-  );
-  /** The selected position as text, so that equal positions compare as equal. */
-  const positionKey = $derived(
-    selectedPosition && `${selectedPosition.latitudeDegrees}/${selectedPosition.longitudeDegrees}`,
-  );
+  let lastPositionKey: string | null = null;
+  /**
+   * The coordinates of the last nearby route as text, so that equal positions
+   * compare as equal. The airspace details have no coordinates and keep the
+   * last ones.
+   */
+  const positionKey = $derived.by(() => {
+    let { latitude, longitude } = page.params;
+    if (latitude !== undefined && longitude !== undefined) {
+      lastPositionKey = `${latitude}/${longitude}`;
+    }
+    return lastPositionKey;
+  });
+  const selectedPosition = $derived.by(() => {
+    let [latitude, longitude] = positionKey?.split('/') ?? [];
+    return parseNearbyRouteCoordinates(latitude, longitude);
+  });
   /** The `positionKey` of the last position that the map showed after a camera move. */
   let shownPositionKey = $state<string | null>(null);
   /**
@@ -70,9 +80,18 @@ get the state from `getMapSheet()`.
 
   let size = $state<SheetSize>('half');
   /** The screen area that the sheet covers, in CSS pixels from the bottom and the left edge. */
-  let sheetInset = $state({ bottom: 0, left: 0 });
+  let sheetInset = $state.raw({ bottom: 0, left: 0 });
+  let listScrollTop = $state(0);
   /** Tells whether the user dragged the map after the last selection. */
   let movedSinceSelection = false;
+
+  /**
+   * Ignores an equal inset. Each page has its own sheet, which always reports
+   * its inset, and a new inset moves the camera.
+   */
+  function setInset(inset: { bottom: number; left: number }) {
+    if (inset.bottom !== sheetInset.bottom || inset.left !== sheetInset.left) sheetInset = inset;
+  }
 
   /**
    * Converts the sheet inset to map padding in CSS pixels, so that the visible
@@ -91,7 +110,9 @@ get the state from `getMapSheet()`.
     };
   }
 
-  // Each selected position suspends follow mode and moves the camera to it.
+  $effect.pre(() => untrack(() => mapState.suspendFollow()));
+
+  // Each selected position moves the camera to it.
   // A new position while the sheet is at peek opens the sheet at half.
   $effect.pre(() => {
     let map = mapState.map;
@@ -99,7 +120,6 @@ get the state from `getMapSheet()`.
     let key = positionKey;
     if (!map || !position) return;
     untrack(() => {
-      mapState.suspendFollow();
       movedSinceSelection = false;
       if (size === 'peek') size = 'half';
       map.jumpTo({
@@ -172,13 +192,19 @@ get the state from `getMapSheet()`.
     set size(value) {
       size = value;
     },
+    get listScrollTop() {
+      return listScrollTop;
+    },
+    set listScrollTop(value) {
+      listScrollTop = value;
+    },
     get position() {
       return selectedPosition;
     },
     positionInspector,
     inspection,
     arrivals,
-    setInset: (inset) => (sheetInset = inset),
+    setInset,
   });
 </script>
 

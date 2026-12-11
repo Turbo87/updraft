@@ -6,13 +6,11 @@
 
   import { resolve } from '$app/paths';
 
+  import AirspaceClassBadge from '#lib/AirspaceClassBadge.svelte';
   import AirspaceLimits from '#lib/AirspaceLimits.svelte';
   import AirspaceOutline from '#lib/AirspaceOutline.svelte';
   import { m } from '#lib/paraglide/messages.js';
-  import { formatAirspaceClass, formatAirspaceType } from '../../../airspaces/[id]/airspace-format';
-
-  /** The ICAO class value of an airspace without a class. */
-  const UNCLASSIFIED = 8;
+  import { formatAirspaceType } from '../../../airspaces/[id]/airspace-format';
 
   type Props = {
     airspace: InspectedAirspace;
@@ -29,11 +27,7 @@
     properties.frequencies?.find((frequency) => frequency.primary) ?? properties.frequencies?.[0],
   );
   const detail = $derived(
-    [
-      formatAirspaceType(properties.type, locale),
-      properties.icaoClass !== UNCLASSIFIED && formatAirspaceClass(properties.icaoClass, locale),
-      frequency && `${frequency.value} MHz`,
-    ]
+    [formatAirspaceType(properties.type, locale), frequency && `${frequency.value} MHz`]
       .filter(Boolean)
       .join(' · '),
   );
@@ -50,7 +44,10 @@
   </span>
   <span class="text">
     <span class="name">{properties.name || m.unnamed_airspace()}</span>
-    <span class="detail">{detail}</span>
+    <span class="detail">
+      <AirspaceClassBadge icaoClass={properties.icaoClass} {locale} />
+      <span class="detail-text">{detail}</span>
+    </span>
   </span>
   <AirspaceLimits upper={properties.upperLimit} lower={properties.lowerLimit} {altitudeUnit} />
 </a>
@@ -89,7 +86,7 @@
   }
 
   .name,
-  .detail {
+  .detail-text {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -100,7 +97,19 @@
   }
 
   .detail {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    /* Keeps the full line height, because `text-box` trims the text to its cap height. */
+    min-height: 1lh;
     color: var(--color-text-muted);
     font: var(--text-row-detail);
+  }
+
+  .detail-text {
+    min-width: 0;
+    /* Does not cut off descenders, which `text-box` leaves outside the box. */
+    overflow: clip visible;
+    text-box: trim-both cap alphabetic;
   }
 </style>

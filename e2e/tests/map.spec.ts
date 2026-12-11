@@ -264,8 +264,8 @@ test('shows overlapping nearby airspaces in MapLibre order', async ({ page, app 
   await clickMapPosition(page, { latitudeDegrees: 50.82, longitudeDegrees: 6.182 });
   let airspaces = page.getByRole('region', { name: 'Airspaces' });
   await expect(airspaces.getByRole('listitem')).toHaveText([
-    /SIV MARSEILLE NORD 1 EXTENDED AIRSPACE\s+Low-altitude overflight restriction · Class E/,
-    /Düsseldorf CTR\s+Control zone · Class D/,
+    /SIV MARSEILLE NORD 1 EXTENDED AIRSPACE\s+E\s+Class E\s+Low-altitude overflight restriction/,
+    /Düsseldorf CTR\s+D\s+Class D\s+Control zone/,
   ]);
   let firstRow = airspaces.getByRole('listitem').first();
   let name = airspaces.getByText('SIV MARSEILLE NORD 1 EXTENDED AIRSPACE');
@@ -274,7 +274,10 @@ test('shows overlapping nearby airspaces in MapLibre order', async ({ page, app 
   let detailBox = await detail.boundingBox();
   if (!nameBox || !detailBox) throw new Error('Airspace row text is not visible');
   expect(detailBox.y).toBeGreaterThanOrEqual(nameBox.y + nameBox.height);
-  for (let value of [name, detail]) {
+  for (let [value, overflow] of [
+    [name, 'hidden'],
+    [detail, 'clip visible'],
+  ] as const) {
     await expect
       .poll(() =>
         value.evaluate((element) => {
@@ -282,11 +285,12 @@ test('shows overlapping nearby airspaces in MapLibre order', async ({ page, app 
           return [style.overflow, style.textOverflow, style.whiteSpace];
         }),
       )
-      .toEqual(['hidden', 'ellipsis', 'nowrap']);
+      .toEqual([overflow, 'ellipsis', 'nowrap']);
   }
   let rowBox = await firstRow.boundingBox();
   let limitBox = await firstRow.getByText('UNL').boundingBox();
   if (!rowBox || !limitBox) throw new Error('Airspace row is not visible');
+  expect(detailBox.x + detailBox.width).toBeLessThanOrEqual(limitBox.x);
   expect(limitBox.x + limitBox.width).toBeLessThanOrEqual(rowBox.x + rowBox.width);
   await expect(firstRow.getByRole('link')).toHaveCSS('border-width', '0px');
   let sheet = page.getByRole('region', { name: 'Nearby' });
@@ -340,7 +344,7 @@ test('invalidates nearby airspaces when the catalog changes', async ({ page, app
   await clickMapPosition(page, { latitudeDegrees: 50.82, longitudeDegrees: 6.19 });
   let airspaces = page.getByRole('region', { name: 'Airspaces' });
   await expect(airspaces.getByRole('listitem')).toHaveText(
-    /Köln RMZ\s+Radio mandatory zone · Class E/,
+    /Köln RMZ\s+E\s+Class E\s+Radio mandatory zone/,
   );
   await expect(airspaces.getByRole('link', { name: 'Köln RMZ' })).toHaveAttribute(
     'href',
@@ -859,8 +863,8 @@ test('opens inspector details and requeries the map after browser Back', async (
   let airspaces = page.getByRole('region', { name: 'Airspaces' });
   let traffic = page.getByRole('region', { name: 'Traffic' });
   await expect(airspaces.getByRole('listitem')).toHaveText([
-    /Köln RMZ\s+Radio mandatory zone · Class E/,
-    /Düsseldorf CTR\s+Control zone · Class D/,
+    /Köln RMZ\s+E\s+Class E\s+Radio mandatory zone/,
+    /Düsseldorf CTR\s+D\s+Class D\s+Control zone/,
   ]);
   await expect(traffic.getByRole('listitem')).toHaveText(/FLARM 000001\s*Glider\s*400 m/);
 
@@ -885,8 +889,8 @@ test('opens inspector details and requeries the map after browser Back', async (
   await expect(page).toHaveURL(nearbyUrl);
   await expect(traffic).not.toBeAttached();
   await expect(airspaces.getByRole('listitem')).toHaveText([
-    /Köln RMZ\s+Radio mandatory zone · Class E/,
-    /Düsseldorf CTR\s+Control zone · Class D/,
+    /Köln RMZ\s+E\s+Class E\s+Radio mandatory zone/,
+    /Düsseldorf CTR\s+D\s+Class D\s+Control zone/,
   ]);
 });
 

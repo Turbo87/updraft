@@ -8,6 +8,7 @@ import type { Topic } from '#lib/protocol/generated/Topic.js';
 import type { TrailSample } from '#lib/protocol/generated/TrailSample.js';
 import type { BondedBluetoothDevices } from './bonded-bluetooth-devices';
 import type {
+  AirspaceDistance,
   ArrivalSubscription,
   ArrivalUpdate,
   ArrivalViewport,
@@ -128,6 +129,17 @@ export class FakeClient implements UpdraftClient {
 
   setPositionInspection(inspection: PositionInspection): void {
     this.#positionInspection = inspection;
+  }
+
+  #airspaceDistance: AirspaceDistance | null = null;
+
+  /** Returns the distance that `setAirspaceDistance()` set, for every airspace and position. */
+  async airspaceDistance(): Promise<AirspaceDistance | null> {
+    return this.#airspaceDistance;
+  }
+
+  setAirspaceDistance(distance: AirspaceDistance | null): void {
+    this.#airspaceDistance = distance;
   }
 
   #basemaps: BasemapStatus = { generation: 0, sources: [] };

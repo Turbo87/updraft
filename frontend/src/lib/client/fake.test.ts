@@ -154,6 +154,15 @@ describe('FakeClient', () => {
     client.setPositionInspection(inspection);
     await expect(client.inspectPosition()).resolves.toEqual(inspection);
   });
+
+  it('returns no airspace distance until a test sets one', async () => {
+    let client = new FakeClient();
+    await expect(client.airspaceDistance()).resolves.toBeNull();
+
+    let distance = { inside: false, distanceMeters: 3210 };
+    client.setAirspaceDistance(distance);
+    await expect(client.airspaceDistance()).resolves.toEqual(distance);
+  });
 });
 
 it.each([

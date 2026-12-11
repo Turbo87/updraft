@@ -82,10 +82,10 @@ async fn load_replay(path: &Path) -> Result<Replay> {
             .with_context(|| format!("failed to read {}", path.display()))?;
         Ok(Replay::from_nmea(bytes)?)
     } else {
-        let input = tokio::fs::read_to_string(path)
+        let bytes = tokio::fs::read(path)
             .await
             .with_context(|| format!("failed to read {}", path.display()))?;
-        Ok(Replay::from_igc(&input)?)
+        Ok(Replay::from_igc(bytes)?)
     }
 }
 

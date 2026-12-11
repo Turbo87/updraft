@@ -48,7 +48,7 @@ it('shows the relation, the altitude bar, the limits, and the radio box above th
       },
     },
     qnh: 1008,
-    horizontalDistance: 3210,
+    horizontalDistance: { meters: 3210, stale: false },
     warning: 'near',
     id: '1:0:0',
     locale: 'en',

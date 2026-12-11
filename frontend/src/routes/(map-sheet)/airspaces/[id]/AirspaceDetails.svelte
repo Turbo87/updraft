@@ -6,6 +6,7 @@
   import type { Instruments } from '#lib/protocol/generated/Instruments.js';
   import type { Locale } from '#lib/protocol/generated/Locale.js';
   import type { UnitSettings } from '#lib/protocol/generated/UnitSettings.js';
+  import type { HorizontalDistance } from './airspace-relation';
 
   import { onMount } from 'svelte';
 
@@ -30,8 +31,8 @@
     instruments: Instruments;
     /** The QNH in hPa. */
     qnh: number;
-    /** The distance to the airspace in meters. It is 0 inside and `null` if it is unknown. */
-    horizontalDistance: number | null;
+    /** `null` if the distance is unknown. */
+    horizontalDistance: HorizontalDistance | null;
     /** The warning level of the airspace. It is not set if there is no warning. */
     warning?: WarningLevel;
     id: string;

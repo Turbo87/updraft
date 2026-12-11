@@ -2,7 +2,7 @@
   import type { WarningLevel } from '#lib/airspace-warning.js';
   import type { AltitudeUnit } from '#lib/protocol/generated/AltitudeUnit.js';
   import type { DistanceUnit } from '#lib/protocol/generated/DistanceUnit.js';
-  import type { VerticalRelation } from './airspace-relation';
+  import type { HorizontalDistance, VerticalRelation } from './airspace-relation';
 
   import { WARNING_LABELS } from '#lib/airspace-warning.js';
   import { m } from '#lib/paraglide/messages.js';
@@ -10,8 +10,8 @@
   import { formatInspectorDistance } from '../../nearby/[latitude]/[longitude]/format';
 
   type Props = {
-    /** The distance to the airspace in meters. It is 0 inside and `null` if it is unknown. */
-    horizontalDistance: number | null;
+    /** `null` if the distance is unknown. */
+    horizontalDistance: HorizontalDistance | null;
     /** `null` if the relation is unknown. */
     vertical: VerticalRelation | null;
     altitudeUnit: AltitudeUnit;
@@ -44,12 +44,16 @@
     </dt>
     {#if horizontalDistance === null}
       {@render unavailable()}
-    {:else if horizontalDistance === 0}
-      <dd class="value inside">{m.airspace_relation_inside()}</dd>
     {:else}
-      <dd class="value">
-        {formatInspectorDistance(horizontalDistance, distanceUnit)}
-        <span class="unit">{distanceUnit}</span>
+      {@const inside = horizontalDistance.meters === 0}
+      <dd class={['value', { inside, stale: horizontalDistance.stale }]}>
+        {#if inside}
+          {m.airspace_relation_inside()}
+        {:else}
+          {formatInspectorDistance(horizontalDistance.meters, distanceUnit)}
+          <span class="unit">{distanceUnit}</span>
+        {/if}
+        {#if horizontalDistance.stale}<span class="sr-only">{m.stale_value()}</span>{/if}
       </dd>
     {/if}
   </div>

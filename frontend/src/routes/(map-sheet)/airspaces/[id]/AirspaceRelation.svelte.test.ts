@@ -8,7 +8,7 @@ import '../../../../app.css';
 import AirspaceRelation from './AirspaceRelation.svelte';
 
 const PROPS: ComponentProps<typeof AirspaceRelation> = {
-  horizontalDistance: 3210,
+  horizontalDistance: { meters: 3210, stale: false },
   vertical: { position: 'below', meters: 320.4, stale: false },
   altitudeUnit: 'm',
   distanceUnit: 'km',
@@ -36,7 +36,10 @@ describe('AirspaceRelation.svelte', () => {
 
   it('shows that the ownship is inside', async () => {
     expect(
-      await values({ horizontalDistance: 0, vertical: { position: 'inside', stale: false } }),
+      await values({
+        horizontalDistance: { meters: 0, stale: false },
+        vertical: { position: 'inside', stale: false },
+      }),
     ).toEqual(['Horizontal Inside', 'Vertical Inside']);
   });
 
@@ -47,15 +50,27 @@ describe('AirspaceRelation.svelte', () => {
     ]);
   });
 
-  it('marks a stale vertical relation', async () => {
+  it('marks stale values', async () => {
     let { container } = await render(AirspaceRelation, {
       ...PROPS,
+      horizontalDistance: { meters: 3210, stale: true },
       vertical: { position: 'below', meters: 320, stale: true },
     });
     let stale = [...container.querySelectorAll('.stale')].map((value) =>
       value.textContent.replace(/\s+/g, ' ').trim(),
     );
-    expect(stale).toEqual(['320 m below Stale']);
+    expect(stale).toEqual(['3.2 km Stale', '320 m below Stale']);
+  });
+
+  it('marks a stale inside value', async () => {
+    let { container } = await render(AirspaceRelation, {
+      ...PROPS,
+      horizontalDistance: { meters: 0, stale: true },
+    });
+    let stale = [...container.querySelectorAll('.stale')].map((value) =>
+      value.textContent.replace(/\s+/g, ' ').trim(),
+    );
+    expect(stale).toEqual(['Inside Stale']);
   });
 
   it('names the warning level', async () => {

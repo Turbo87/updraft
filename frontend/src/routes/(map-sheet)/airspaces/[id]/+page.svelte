@@ -3,13 +3,13 @@
 
   import { getAppContext } from '#lib/app-context.js';
   import Card from '#lib/Card.svelte';
-  import IconButton from '#lib/IconButton.svelte';
   import { canGoBackToList, goBackToList, returnToMap } from '#lib/map-sheet-history.svelte.js';
   import { m } from '#lib/paraglide/messages.js';
   import { getLocale } from '#lib/paraglide/runtime.js';
   import ResizableSheet from '#lib/ResizableSheet.svelte';
   import { getMapSheet } from '../../map-sheet';
   import AirspaceDetails from './AirspaceDetails.svelte';
+  import AirspaceHeader from './AirspaceHeader.svelte';
 
   const { airspace, mapState, settings } = getAppContext();
   const sheet = getMapSheet();
@@ -25,28 +25,14 @@
 </script>
 
 <ResizableSheet label={m.airspace_label()} bind:size={sheet.size} onCoveredArea={sheet.setInset}>
-  {#snippet header()}
-    <header>
-      {#if canGoBackToList()}
-        <IconButton
-          icon="i-mdi-arrow-left"
-          label={m.airspace_back()}
-          variant="plain"
-          onclick={goBackToList}
-        />
-      {/if}
-      <h1>
-        {mapState.selectedAirspace
-          ? (mapState.selectedAirspace.properties.name ?? m.unnamed_airspace())
-          : m.airspace_label()}
-      </h1>
-      <IconButton
-        icon="i-mdi-close"
-        label={m.back_to_map()}
-        variant="plain"
-        onclick={returnToMap}
-      />
-    </header>
+  {#snippet header({ compact }: { compact: boolean })}
+    <AirspaceHeader
+      airspace={mapState.selectedAirspace}
+      {locale}
+      {compact}
+      onBack={canGoBackToList() ? goBackToList : undefined}
+      onClose={returnToMap}
+    />
   {/snippet}
   <div class="content">
     {#if airspaceId !== null && airspace.initialized && currentId && mapState.map}
@@ -74,22 +60,6 @@
 </ResizableSheet>
 
 <style>
-  header {
-    display: flex;
-    align-items: center;
-    padding: 0 var(--space-2) var(--space-2);
-  }
-
-  h1 {
-    flex: 1;
-    min-width: 0;
-    margin: 0 var(--space-2);
-    overflow: hidden;
-    font: var(--text-row-label);
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
   /* The cards have the color of the sheet. */
   .content {
     min-height: 100%;

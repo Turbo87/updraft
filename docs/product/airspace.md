@@ -183,6 +183,9 @@ Without terrain at the position, an AGL limit counts as if the ground were at 0
 m MSL. The rows show after the terrain elevation is known, so that no row moves
 later. Rows with equal lower limits keep the map hit order.
 
+The header of the details shows the name on one line, then the class badge and
+the type. While the details are scrolled, the header shows only the name.
+
 ## Excluded behavior
 
 The current contract does not include per-file enable/disable controls, an OpenAIP

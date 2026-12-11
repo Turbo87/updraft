@@ -3,6 +3,7 @@
 mod frequency;
 mod openair;
 mod operating_hours;
+mod query;
 mod transponder;
 mod types;
 

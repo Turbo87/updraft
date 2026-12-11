@@ -4,7 +4,7 @@ use crate::{
 };
 use serde_json::json;
 use time::{OffsetDateTime, Time, format_description::well_known::Rfc3339};
-use updraft_geo::Polygon;
+use updraft_geo::{BoundingBox, Polygon};
 use updraft_units::{Length, MslAltitude, PressureAltitude};
 
 /// A stable sequence number within one parsed airspace dataset.
@@ -391,15 +391,34 @@ impl Airspace {
 }
 
 /// A complete canonical dataset parsed from one OpenAir source.
+///
+/// The dataset keeps the bounding box of each airspace. The spatial queries,
+/// such as [`Self::containing()`], test the bounding box before the polygon.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct AirspaceDataset {
     airspaces: Vec<Airspace>,
+    /// The bounding box of each airspace, at the index of the airspace.
+    pub(crate) bounding_boxes: Vec<BoundingBox>,
 }
 
 impl AirspaceDataset {
     /// Creates a canonical dataset from airspaces in parser order.
+    ///
+    /// # Panics
+    ///
+    /// Panics if a polygon vertex has a coordinate that is not finite.
     pub fn from_airspaces(airspaces: Vec<Airspace>) -> Self {
-        Self { airspaces }
+        let bounding_boxes = airspaces
+            .iter()
+            .map(|airspace| {
+                let vertices = airspace.polygon.vertices().iter().copied();
+                BoundingBox::from_points(vertices).expect("airspace vertices must be finite")
+            })
+            .collect();
+        Self {
+            airspaces,
+            bounding_boxes,
+        }
     }
 
     /// Returns every airspace in parser order.

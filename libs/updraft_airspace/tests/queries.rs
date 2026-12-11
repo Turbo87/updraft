@@ -1,0 +1,91 @@
+use claims::assert_ok;
+use updraft_airspace::{Airspace, AirspaceClass, AirspaceDataset};
+use updraft_geo::LatLon;
+
+const AIRSPACES: &str = "\
+AC D
+AN Outer
+AL GND
+AH 5000 FT
+DP 50:00:00 N 010:00:00 E
+DP 50:00:00 N 010:10:00 E
+DP 50:10:00 N 010:10:00 E
+DP 50:10:00 N 010:00:00 E
+AC C
+AN Inner
+AL GND
+AH 5000 FT
+DP 50:02:00 N 010:02:00 E
+DP 50:02:00 N 010:04:00 E
+DP 50:04:00 N 010:04:00 E
+DP 50:04:00 N 010:02:00 E
+AC E
+AN Triangle
+AL GND
+AH 5000 FT
+DP 49:00:00 N 010:00:00 E
+DP 49:00:00 N 010:10:00 E
+DP 49:10:00 N 010:00:00 E
+AC E
+AN Antimeridian
+AL GND
+AH 5000 FT
+DP 10:00:00 N 179:55:00 E
+DP 10:00:00 N 179:55:00 W
+DP 10:10:00 N 179:55:00 W
+DP 10:10:00 N 179:55:00 E
+";
+
+fn dataset() -> AirspaceDataset {
+    assert_ok!(AirspaceDataset::from_openair(AIRSPACES.as_bytes()))
+}
+
+fn names<'a>(airspaces: impl Iterator<Item = &'a Airspace>) -> Vec<&'a str> {
+    airspaces
+        .map(|airspace| airspace.name.as_deref().unwrap())
+        .collect()
+}
+
+fn any(_: &Airspace) -> bool {
+    true
+}
+
+#[test]
+fn containing_lists_the_airspaces_that_contain_the_position() {
+    let dataset = dataset();
+    let inside_both = LatLon::from_degrees(50.05, 10.05);
+    assert_eq!(
+        names(dataset.containing(inside_both, any)),
+        ["Outer", "Inner"]
+    );
+    let inside_outer = LatLon::from_degrees(50.15, 10.15);
+    assert_eq!(names(dataset.containing(inside_outer, any)), ["Outer"]);
+    let outside = LatLon::from_degrees(51., 10.1);
+    assert_eq!(names(dataset.containing(outside, any)), Vec::<&str>::new());
+}
+
+#[test]
+fn containing_checks_the_polygon_inside_the_bounding_box() {
+    let dataset = dataset();
+    let inside = LatLon::from_degrees(49.03, 10.03);
+    assert_eq!(names(dataset.containing(inside, any)), ["Triangle"]);
+    let outside = LatLon::from_degrees(49.15, 10.15);
+    assert_eq!(names(dataset.containing(outside, any)), Vec::<&str>::new());
+}
+
+#[test]
+fn containing_supports_airspaces_across_the_antimeridian() {
+    let dataset = dataset();
+    for longitude in [179.97, 180., -179.97] {
+        let position = LatLon::from_degrees(10.08, longitude);
+        assert_eq!(names(dataset.containing(position, any)), ["Antimeridian"]);
+    }
+}
+
+#[test]
+fn containing_skips_the_airspaces_that_the_filter_rejects() {
+    let dataset = dataset();
+    let position = LatLon::from_degrees(50.05, 10.05);
+    let not_class_c = |airspace: &Airspace| airspace.class != AirspaceClass::C;
+    assert_eq!(names(dataset.containing(position, not_class_c)), ["Outer"]);
+}

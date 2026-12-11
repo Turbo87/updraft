@@ -3,7 +3,7 @@ import type { AltitudeUnit } from '#lib/protocol/generated/AltitudeUnit.js';
 
 import { convertAltitude } from '#lib/units.js';
 
-const STANDARD_PRESSURE_HPA = 1013.25;
+export const STANDARD_PRESSURE_HPA = 1013.25;
 
 export type AirspaceLimit =
   { unlimited: true } | { referenceDatum: 0 | 1 | 2; unit: 0 | 1 | 6; value: number };

@@ -1,4 +1,5 @@
 import type { Map } from 'maplibre-gl';
+import type { UnitSettings } from '#lib/protocol/generated/UnitSettings.js';
 
 import { expect, it } from 'vitest';
 import { render } from 'vitest-browser-svelte';
@@ -7,7 +8,10 @@ import { page } from 'vitest/browser';
 import '../../../../app.css';
 
 import { AIRSPACE_BROWSER_FIXTURE } from '#lib/map/airspace.fixture.js';
+import { EMPTY_DERIVED_INSTRUMENTS, EMPTY_INSTRUMENTS } from '#lib/stores/instruments.svelte.js';
 import AirspaceDetails from './AirspaceDetails.svelte';
+
+const UNITS: UnitSettings = { altitude: 'm', distance: 'km', speed: 'km/h', verticalSpeed: 'm/s' };
 
 const map = {
   on() {},
@@ -18,7 +22,8 @@ const map = {
 
 it('shows the reference section of the airspace with the ID', async () => {
   await render(AirspaceDetails, {
-    altitudeUnit: 'm',
+    units: UNITS,
+    instruments: EMPTY_INSTRUMENTS,
     qnh: 1008,
     id: '1:0:0',
     locale: 'en',
@@ -30,9 +35,17 @@ it('shows the reference section of the airspace with the ID', async () => {
   await expect.element(page.getByText('Köln RMZ')).not.toBeInTheDocument();
 });
 
-it('shows the limits in the display unit and the radio box above the reference section', async () => {
+it('shows the relation, the altitude bar, the limits, and the radio box above the reference section', async () => {
   let { container } = await render(AirspaceDetails, {
-    altitudeUnit: 'm',
+    units: UNITS,
+    instruments: {
+      ...EMPTY_INSTRUMENTS,
+      altitudeAgl: { meters: 1500, stale: false },
+      derived: {
+        ...EMPTY_DERIVED_INSTRUMENTS,
+        altitude: { altitudeMslMeters: 1600, stale: false },
+      },
+    },
     qnh: 1008,
     id: '1:0:0',
     locale: 'en',
@@ -42,6 +55,7 @@ it('shows the limits in the display unit and the radio box above the reference s
   await expect.element(page.getByText('Düsseldorf CTR')).toBeVisible();
   let text = container.textContent.replace(/\s+/g, ' ').trim();
   expect(text).toMatch(
-    /^Upper limit 1524 m Lower limit GND TOWER 123.450 MHz 121.500 Squawk 0123 Name /,
+    /^Horizontal – Unavailable Vertical 76 m above Upper limit 1524 m Lower limit GND TOWER 123.450 MHz 121.500 Squawk 0123 Name /,
   );
+  expect(container.querySelector('.bar .ground')).not.toBeNull();
 });

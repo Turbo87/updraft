@@ -2,16 +2,21 @@
   import type * as GeoJSON from 'geojson';
   import type { GeoJSONSource, Map, MapEventType } from 'maplibre-gl';
   import type { AirspaceFeature } from '#lib/airspace.js';
-  import type { AltitudeUnit } from '#lib/protocol/generated/AltitudeUnit.js';
+  import type { Instruments } from '#lib/protocol/generated/Instruments.js';
   import type { Locale } from '#lib/protocol/generated/Locale.js';
+  import type { UnitSettings } from '#lib/protocol/generated/UnitSettings.js';
 
   import { onMount } from 'svelte';
 
   import AirspaceLimits from '#lib/AirspaceLimits.svelte';
   import Button from '#lib/Button.svelte';
+  import { airspaceBand, airspaceOutlineStyle } from '#lib/map/airspace-style.js';
   import { m } from '#lib/paraglide/messages.js';
+  import { relativeLimits, verticalRelation } from './airspace-relation';
   import AirspaceRadio from './AirspaceRadio.svelte';
   import AirspaceReference from './AirspaceReference.svelte';
+  import AirspaceRelation from './AirspaceRelation.svelte';
+  import AltitudeBar from './AltitudeBar.svelte';
 
   type QueryState =
     | { type: 'loading' }
@@ -20,7 +25,8 @@
     | { type: 'ready'; airspace: AirspaceFeature };
 
   type Props = {
-    altitudeUnit: AltitudeUnit;
+    units: UnitSettings;
+    instruments: Instruments;
     /** The QNH in hPa. */
     qnh: number;
     id: string;
@@ -30,7 +36,7 @@
     airspace?: AirspaceFeature;
   };
 
-  let { altitudeUnit, qnh, id, locale, map, airspace = $bindable() }: Props = $props();
+  let { units, instruments, qnh, id, locale, map, airspace = $bindable() }: Props = $props();
   let queryState = $state.raw<QueryState>({ type: 'loading' });
   let activeRequest = 0;
   let querying = false;
@@ -103,19 +109,36 @@
     <p class="status">{m.airspace_not_found()}</p>
   {:else}
     {@const properties = queryState.airspace.properties}
-    <div class="limits">
-      <AirspaceLimits
-        upper={properties.upperLimit}
-        lower={properties.lowerLimit}
-        {altitudeUnit}
-        large
+    {@const limits = relativeLimits(properties.lowerLimit, properties.upperLimit, instruments, qnh)}
+    {@const outlineColor = airspaceOutlineStyle(properties.type).color}
+    <div class="overview">
+      <!-- TODO: Show the horizontal distance (https://github.com/Turbo87/updraft/issues/674). -->
+      <AirspaceRelation
+        horizontalDistance={null}
+        vertical={verticalRelation(limits)}
+        altitudeUnit={units.altitude}
+        distanceUnit={units.distance}
       />
+      <AltitudeBar
+        {limits}
+        altitudeAgl={instruments.altitudeAgl}
+        {outlineColor}
+        fillColor={airspaceBand(properties.type, properties.icaoClass)?.color ?? outlineColor}
+      />
+      <div class="limits">
+        <AirspaceLimits
+          upper={properties.upperLimit}
+          lower={properties.lowerLimit}
+          altitudeUnit={units.altitude}
+          large
+        />
+      </div>
     </div>
     <AirspaceRadio
       frequencies={properties.frequencies}
       transponderSettings={properties.transponderSettings}
     />
-    <AirspaceReference {properties} {altitudeUnit} {qnh} {locale} />
+    <AirspaceReference {properties} altitudeUnit={units.altitude} {qnh} {locale} />
   {/if}
 </div>
 
@@ -131,10 +154,16 @@
     margin: 0;
   }
 
+  .overview {
+    display: flex;
+    gap: var(--space-2);
+  }
+
   .limits {
     display: flex;
-    justify-content: center;
-    padding: var(--space-2) var(--space-3);
+    flex: none;
+    align-items: center;
+    padding-inline: var(--space-1);
     border-radius: var(--radius-card);
     background: var(--color-control-surface-raised);
   }

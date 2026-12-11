@@ -6,6 +6,7 @@ use tracing_subscriber::{EnvFilter, fmt, prelude::*};
 
 #[cfg(any(target_os = "android", test))]
 mod activity;
+mod airspace_distance;
 mod airspace_resource;
 mod airspace_storage;
 mod basemap;
@@ -150,6 +151,7 @@ pub fn run() {
             ipc::get_polars,
             ipc::set_navigation_target,
             inspection::inspect_position,
+            airspace_distance::airspace_distance,
             task::change_task,
             task::save_task,
             pinned_targets::pin_target,

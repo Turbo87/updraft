@@ -1,4 +1,4 @@
-use crate::{Airspace, AirspaceDataset};
+use crate::{Airspace, AirspaceDataset, AirspaceId};
 use updraft_geo::{BoundingBox, CheapRuler, LatLon, PointOnLine};
 use updraft_units::Length;
 
@@ -11,6 +11,16 @@ pub struct AirspaceBoundaryDistance<'a> {
     pub inside: bool,
     /// The closest point on the boundary and its distance from the position.
     pub closest: PointOnLine,
+}
+
+impl<'a> AirspaceBoundaryDistance<'a> {
+    fn measure(airspace: &'a Airspace, ruler: &CheapRuler, position: LatLon) -> Self {
+        Self {
+            airspace,
+            inside: airspace.polygon.contains(position),
+            closest: airspace.polygon.closest_boundary_point(ruler, position),
+        }
+    }
 }
 
 impl AirspaceDataset {
@@ -77,15 +87,25 @@ impl AirspaceDataset {
         let ruler = CheapRuler::new(position.latitude());
         self.candidates_near(&ruler, position, radius)
             .filter(move |airspace| filter(airspace))
-            .filter_map(move |airspace| {
-                let inside = airspace.polygon.contains(position);
-                let closest = airspace.polygon.closest_boundary_point(&ruler, position);
-                (inside || closest.distance <= radius).then_some(AirspaceBoundaryDistance {
-                    airspace,
-                    inside,
-                    closest,
-                })
-            })
+            .map(move |airspace| AirspaceBoundaryDistance::measure(airspace, &ruler, position))
+            .filter(move |result| result.inside || result.closest.distance <= radius)
+    }
+
+    /// Returns the boundary distance of the airspace `id` from `position`,
+    /// or `None` if the dataset has no airspace with this ID.
+    ///
+    /// The query has no radius. It measures the airspace at any distance and
+    /// skips the bounding-box test.
+    pub fn boundary_distance(
+        &self,
+        id: AirspaceId,
+        position: LatLon,
+    ) -> Option<AirspaceBoundaryDistance<'_>> {
+        let airspace = self.airspaces().get(usize::try_from(id.0).ok()?)?;
+        let ruler = CheapRuler::new(position.latitude());
+        Some(AirspaceBoundaryDistance::measure(
+            airspace, &ruler, position,
+        ))
     }
 
     /// Returns the airspaces whose bounding box is within `radius` of

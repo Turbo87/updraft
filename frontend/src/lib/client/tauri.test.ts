@@ -43,6 +43,17 @@ it('inspects a position and returns the inspection', async () => {
   expect(mocks.invoke).toHaveBeenCalledExactlyOnceWith('inspect_position', position);
 });
 
+it('measures an airspace distance and returns the result', async () => {
+  let distance = { inside: false, distanceMeters: 3210 };
+  mocks.invoke.mockResolvedValue(distance);
+  let position = { latitudeDegrees: 50.5, longitudeDegrees: 6.25 };
+  expect(await new TauriClient().airspaceDistance('1:0:2', position)).toEqual(distance);
+  expect(mocks.invoke).toHaveBeenCalledExactlyOnceWith('airspace_distance', {
+    id: '1:0:2',
+    ...position,
+  });
+});
+
 it.each([
   ['setAirspaceEnabled', 'set_airspace_enabled'],
   ['setWaypointsEnabled', 'set_waypoints_enabled'],

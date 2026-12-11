@@ -40,6 +40,13 @@ export type PositionInspection = {
   /** The glide values, or `null` without a terrain elevation, a GPS position, or a fused altitude. */
   glide: PositionGlide | null;
 };
+/** The horizontal distance from a position to the boundary of one airspace. */
+export type AirspaceDistance = {
+  /** Whether the airspace contains the position. */
+  inside: boolean;
+  /** The distance to the closest boundary point in meters. */
+  distanceMeters: number;
+};
 export type EnrouteCatalogEntry = {
   path: string;
   countryCode: string;
@@ -102,6 +109,12 @@ export interface UpdraftClient {
   setNavigationTarget(target: NavigationTarget | null): Promise<boolean>;
   /** Samples the terrain at a position and calculates the glide from the current ownship state. */
   inspectPosition(position: LatLon): Promise<PositionInspection>;
+  /**
+   * Measures the distance from a position to the airspace with a GeoJSON ID of
+   * the airspace resource. Resolves to `null` if the ID does not identify an
+   * airspace of the current catalog generation.
+   */
+  airspaceDistance(id: string, position: LatLon): Promise<AirspaceDistance | null>;
   /** Delivers the initial inventory and later changes. Reports registration failures through onError. */
   subscribeBasemaps(
     onUpdate: (status: BasemapStatus) => void,

@@ -7,7 +7,7 @@
     title: 'Airspace details/AirspaceRelation',
     component: AirspaceRelation,
     args: {
-      horizontalDistance: 3210,
+      horizontalDistance: { meters: 3210, stale: false },
       vertical: { position: 'below', meters: 320, stale: false },
       altitudeUnit: 'm',
       distanceUnit: 'km',
@@ -30,19 +30,31 @@
 />
 <Story
   name="Inside"
-  args={{ horizontalDistance: 0, vertical: { position: 'inside', stale: false } }}
+  args={{
+    horizontalDistance: { meters: 0, stale: false },
+    vertical: { position: 'inside', stale: false },
+  }}
 />
-<Story name="Stale" args={{ vertical: { position: 'below', meters: 320, stale: true } }} />
+<Story
+  name="Stale"
+  args={{
+    horizontalDistance: { meters: 3210, stale: true },
+    vertical: { position: 'below', meters: 320, stale: true },
+  }}
+/>
 <Story name="No data" args={{ horizontalDistance: null, vertical: null }} />
 <Story
   name="Warning: inside"
   args={{
-    horizontalDistance: 0,
+    horizontalDistance: { meters: 0, stale: false },
     vertical: { position: 'inside', stale: false },
     warning: 'inside',
   }}
 />
-<Story name="Warning: near" args={{ horizontalDistance: 0, warning: 'near' }} />
+<Story
+  name="Warning: near"
+  args={{ horizontalDistance: { meters: 0, stale: false }, warning: 'near' }}
+/>
 <Story name="Warning: approaching" args={{ warning: 'approaching' }} />
 <Story
   name="Warning: stale"

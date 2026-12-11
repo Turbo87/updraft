@@ -9,6 +9,7 @@ import type { Topic } from '#lib/protocol/generated/Topic.js';
 import type { TrailSample } from '#lib/protocol/generated/TrailSample.js';
 import type { BondedBluetoothDevices } from './bonded-bluetooth-devices';
 import type {
+  AirspaceDistance,
   ArrivalSubscription,
   ArrivalUpdate,
   ArrivalViewport,
@@ -55,6 +56,10 @@ export class TauriClient implements UpdraftClient {
 
   inspectPosition(position: LatLon): Promise<PositionInspection> {
     return invoke('inspect_position', { ...position });
+  }
+
+  airspaceDistance(id: string, position: LatLon): Promise<AirspaceDistance | null> {
+    return invoke('airspace_distance', { id, ...position });
   }
 
   subscribeBasemaps(

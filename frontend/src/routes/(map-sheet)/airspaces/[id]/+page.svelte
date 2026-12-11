@@ -10,8 +10,9 @@
   import AirspaceDetails from './AirspaceDetails.svelte';
   import AirspaceHeader from './AirspaceHeader.svelte';
   import AirspaceIgnoreBar from './AirspaceIgnoreBar.svelte';
+  import { OwnshipDistance } from './ownship-distance.svelte';
 
-  const { airspace, instruments, mapState, qnh, settings } = getAppContext();
+  const { airspace, client, instruments, mapState, qnh, settings } = getAppContext();
   const sheet = getMapSheet();
   const airspaceId = $derived(
     page.params.id && /^\d+:\d+:\d+$/.test(page.params.id) ? page.params.id : null,
@@ -22,6 +23,11 @@
       airspace.current.sources.some((source) => source.type === 'active'),
   );
   const locale = $derived(settings.current.locale ?? getLocale());
+  const distance = new OwnshipDistance({
+    client,
+    id: () => airspaceId,
+    instruments: () => instruments.current,
+  });
 </script>
 
 <ResizableSheet label={m.airspace_label()} bind:size={sheet.size} onCoveredArea={sheet.setInset}>
@@ -40,13 +46,12 @@
   {/snippet}
   {#if airspaceId !== null && airspace.initialized && currentId && mapState.map}
     {#key airspaceId}
-      <!-- TODO: Pass the horizontal distance (https://github.com/Turbo87/updraft/issues/679). -->
       <!-- TODO: Pass the warning level (https://github.com/Turbo87/updraft/issues/679). -->
       <AirspaceDetails
         units={settings.current.units}
         instruments={instruments.current}
         qnh={qnh.current}
-        horizontalDistance={null}
+        horizontalDistance={distance.current}
         id={airspaceId}
         {locale}
         map={mapState.map}

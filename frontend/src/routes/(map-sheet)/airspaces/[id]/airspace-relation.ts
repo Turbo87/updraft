@@ -18,6 +18,13 @@ export type RelativeLimits = {
   upper: AltitudeInstrument | null;
 };
 
+/** The horizontal distance from the ownship to an airspace. */
+export type HorizontalDistance = {
+  /** The distance to the boundary in meters. It is 0 inside. */
+  meters: number;
+  stale: boolean;
+};
+
 /** The vertical position of the ownship relative to an airspace. */
 export type VerticalRelation =
   | { position: 'inside'; stale: boolean }

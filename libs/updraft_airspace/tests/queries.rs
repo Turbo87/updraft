@@ -1,6 +1,6 @@
 use approx::assert_abs_diff_eq;
-use claims::assert_ok;
-use updraft_airspace::{Airspace, AirspaceClass, AirspaceDataset};
+use claims::{assert_none, assert_ok, assert_some};
+use updraft_airspace::{Airspace, AirspaceClass, AirspaceDataset, AirspaceId};
 use updraft_geo::{CheapRuler, LatLon};
 use updraft_units::Length;
 
@@ -193,4 +193,37 @@ fn boundary_distances_skip_the_airspaces_that_the_filter_rejects() {
     let results = dataset.boundary_distances(position, Length::ZERO, not_class_c);
     let names = names(results.map(|result| result.airspace));
     assert_eq!(names, ["Outer"]);
+}
+
+#[test]
+fn boundary_distance_measures_one_airspace_at_any_distance() {
+    let dataset = dataset();
+    // The position is about 100 km north of the boundary of "Outer".
+    let position = LatLon::from_degrees(51.07, 10.05);
+    let result = assert_some!(dataset.boundary_distance(AirspaceId(0), position));
+    assert_eq!(result.airspace.name.as_deref(), Some("Outer"));
+    assert!(!result.inside);
+    assert_position(result.closest.point, 50. + 10. / 60., 10.05);
+    let ruler = CheapRuler::new(position.latitude());
+    assert_eq!(
+        result.closest.distance,
+        ruler.distance(position, result.closest.point)
+    );
+}
+
+#[test]
+fn boundary_distance_measures_an_airspace_that_contains_the_position() {
+    let dataset = dataset();
+    let position = LatLon::from_degrees(50.05, 10.04);
+    let result = assert_some!(dataset.boundary_distance(AirspaceId(1), position));
+    assert_eq!(result.airspace.name.as_deref(), Some("Inner"));
+    assert!(result.inside);
+    assert_position(result.closest.point, 50.05, 10. + 2. / 60.);
+}
+
+#[test]
+fn boundary_distance_returns_none_for_an_unknown_id() {
+    let dataset = dataset();
+    let position = LatLon::from_degrees(50.05, 10.04);
+    assert_none!(dataset.boundary_distance(AirspaceId(4), position));
 }

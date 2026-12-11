@@ -23,6 +23,19 @@ impl<'a> AirspaceBoundaryDistance<'a> {
     }
 }
 
+/// One part of a line that is inside an airspace.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct AirspaceCrossing<'a> {
+    /// The crossed airspace.
+    pub airspace: &'a Airspace,
+    /// The distance along the line where it enters the airspace, or `None`
+    /// when the line starts inside.
+    pub entry: Option<Length>,
+    /// The distance along the line where it leaves the airspace, or `None`
+    /// when the line ends inside.
+    pub exit: Option<Length>,
+}
+
 impl AirspaceDataset {
     /// Returns the airspaces that contain `position` and that `filter`
     /// accepts, in dataset order.
@@ -106,6 +119,45 @@ impl AirspaceDataset {
         Some(AirspaceBoundaryDistance::measure(
             airspace, &ruler, position,
         ))
+    }
+
+    /// Returns the parts of `line` inside the airspaces that `filter`
+    /// accepts, in order of their entry along the line.
+    ///
+    /// A line that leaves an airspace and enters it again gives one result
+    /// for each part. Parts that start at the same distance keep the dataset
+    /// order. The distances along the line use a [`CheapRuler`] at the first
+    /// point of `line`. A line with a non-finite coordinate has no
+    /// crossings. The query is horizontal only and follows
+    /// [`Polygon::crossings()`].
+    ///
+    /// [`Polygon::crossings()`]: updraft_geo::Polygon::crossings
+    pub fn crossings<F>(&self, line: &[LatLon], filter: F) -> Vec<AirspaceCrossing<'_>>
+    where
+        F: Fn(&Airspace) -> bool,
+    {
+        let Some(range) = BoundingBox::from_points(line.iter().copied()) else {
+            return Vec::new();
+        };
+        let ruler = CheapRuler::new(line[0].latitude());
+        let mut crossings: Vec<_> = self
+            .candidates(|bounding_box| bounding_box.intersects(range))
+            .filter(|airspace| filter(airspace))
+            .flat_map(|airspace| {
+                let crossings = airspace.polygon.crossings(&ruler, line);
+                crossings.into_iter().map(move |crossing| AirspaceCrossing {
+                    airspace,
+                    entry: crossing.entry,
+                    exit: crossing.exit,
+                })
+            })
+            .collect();
+        crossings.sort_by(|a, b| {
+            let entry =
+                |crossing: &AirspaceCrossing<'_>| crossing.entry.map_or(0., Length::as_meters);
+            entry(a).total_cmp(&entry(b))
+        });
+        crossings
     }
 
     /// Returns the airspaces whose bounding box is within `radius` of

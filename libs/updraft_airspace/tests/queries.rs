@@ -227,3 +227,79 @@ fn boundary_distance_returns_none_for_an_unknown_id() {
     let position = LatLon::from_degrees(50.05, 10.04);
     assert_none!(dataset.boundary_distance(AirspaceId(4), position));
 }
+
+/// Returns the name and the entry and exit distances in whole meters of
+/// each crossing.
+fn crossings<'a>(
+    dataset: &'a AirspaceDataset,
+    line: &[(f64, f64)],
+) -> Vec<(&'a str, Option<i64>, Option<i64>)> {
+    let line: Vec<_> = line
+        .iter()
+        .map(|&(latitude, longitude)| LatLon::from_degrees(latitude, longitude))
+        .collect();
+    let meters = |length: Length| length.as_meters().round() as i64;
+    dataset
+        .crossings(&line, any)
+        .into_iter()
+        .map(|crossing| {
+            let name = crossing.airspace.name.as_deref().unwrap();
+            (name, crossing.entry.map(meters), crossing.exit.map(meters))
+        })
+        .collect()
+}
+
+#[test]
+fn crossings_list_each_part_inside_an_airspace_in_order_along_the_line() {
+    let dataset = dataset();
+    // The line passes "Outer" and "Inner" to the east, then passes "Outer"
+    // again to the west.
+    let line = [(50.05, 9.95), (50.05, 10.2), (50.12, 10.2), (50.12, 9.95)];
+    assert_eq!(
+        crossings(&dataset, &line),
+        [
+            ("Outer", Some(3581), Some(15518)),
+            ("Inner", Some(5968), Some(8356)),
+            ("Outer", Some(28079), Some(40016)),
+        ]
+    );
+}
+
+#[test]
+fn crossings_have_no_entry_in_the_airspaces_that_contain_the_start() {
+    let dataset = dataset();
+    let line = [(50.05, 10.05), (50.05, 10.2)];
+    assert_eq!(
+        crossings(&dataset, &line),
+        [("Outer", None, Some(8356)), ("Inner", None, Some(1194))]
+    );
+}
+
+#[test]
+fn crossings_support_airspaces_across_the_antimeridian() {
+    let dataset = dataset();
+    let line = [(10.08, 179.9), (10.08, -179.9)];
+    assert_eq!(
+        crossings(&dataset, &line),
+        [("Antimeridian", Some(1827), Some(20096))]
+    );
+}
+
+#[test]
+fn crossings_of_an_empty_line_are_empty() {
+    let dataset = dataset();
+    assert_eq!(crossings(&dataset, &[]), []);
+}
+
+#[test]
+fn crossings_skip_the_airspaces_that_the_filter_rejects() {
+    let dataset = dataset();
+    let line = [
+        LatLon::from_degrees(50.05, 10.05),
+        LatLon::from_degrees(50.05, 10.2),
+    ];
+    let not_class_c = |airspace: &Airspace| airspace.class != AirspaceClass::C;
+    let crossings = dataset.crossings(&line, not_class_c);
+    let names = names(crossings.iter().map(|crossing| crossing.airspace));
+    assert_eq!(names, ["Outer"]);
+}

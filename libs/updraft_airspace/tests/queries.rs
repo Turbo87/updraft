@@ -1,6 +1,7 @@
+use approx::assert_abs_diff_eq;
 use claims::assert_ok;
 use updraft_airspace::{Airspace, AirspaceClass, AirspaceDataset};
-use updraft_geo::LatLon;
+use updraft_geo::{CheapRuler, LatLon};
 use updraft_units::Length;
 
 const AIRSPACES: &str = "\
@@ -128,4 +129,68 @@ fn within_skips_the_airspaces_that_the_filter_rejects() {
     let not_class_c = |airspace: &Airspace| airspace.class != AirspaceClass::C;
     let within = dataset.within(position, Length::ZERO, not_class_c);
     assert_eq!(names(within), ["Outer"]);
+}
+
+/// Returns the name, inside flag, and closest boundary point of each result.
+fn boundary_distances(
+    dataset: &AirspaceDataset,
+    position: LatLon,
+    radius: Length,
+) -> Vec<(&str, bool, LatLon)> {
+    let ruler = CheapRuler::new(position.latitude());
+    dataset
+        .boundary_distances(position, radius, any)
+        .map(|result| {
+            assert_eq!(
+                result.closest.distance,
+                ruler.distance(position, result.closest.point)
+            );
+            let name = result.airspace.name.as_deref().unwrap();
+            (name, result.inside, result.closest.point)
+        })
+        .collect()
+}
+
+fn assert_position(actual: LatLon, latitude: f64, longitude: f64) {
+    assert_abs_diff_eq!(actual.latitude().as_degrees(), latitude, epsilon = 1e-9);
+    assert_abs_diff_eq!(actual.longitude().as_degrees(), longitude, epsilon = 1e-9);
+}
+
+#[test]
+fn boundary_distances_measure_the_airspaces_within_the_radius() {
+    let dataset = dataset();
+    // The position is about 950 m east of the boundary of "Outer".
+    let position = LatLon::from_degrees(50.05, 10.18);
+    let results = boundary_distances(&dataset, position, Length::from_meters(1000.));
+    let [(name, inside, closest)] = results[..] else {
+        panic!("expected one result: {results:?}");
+    };
+    assert_eq!((name, inside), ("Outer", false));
+    assert_position(closest, 50.05, 10. + 10. / 60.);
+
+    let results = boundary_distances(&dataset, position, Length::from_meters(900.));
+    assert_eq!(results, []);
+}
+
+#[test]
+fn boundary_distances_measure_the_airspaces_that_contain_the_position() {
+    let dataset = dataset();
+    // The boundaries of both airspaces are more than 400 m away.
+    let position = LatLon::from_degrees(50.05, 10.04);
+    let results = boundary_distances(&dataset, position, Length::ZERO);
+    let [("Outer", true, outer), ("Inner", true, inner)] = results[..] else {
+        panic!("expected two inside results: {results:?}");
+    };
+    assert_position(outer, 50.05, 10.);
+    assert_position(inner, 50.05, 10. + 2. / 60.);
+}
+
+#[test]
+fn boundary_distances_skip_the_airspaces_that_the_filter_rejects() {
+    let dataset = dataset();
+    let position = LatLon::from_degrees(50.05, 10.04);
+    let not_class_c = |airspace: &Airspace| airspace.class != AirspaceClass::C;
+    let results = dataset.boundary_distances(position, Length::ZERO, not_class_c);
+    let names = names(results.map(|result| result.airspace));
+    assert_eq!(names, ["Outer"]);
 }

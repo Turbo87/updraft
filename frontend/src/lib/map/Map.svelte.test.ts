@@ -389,9 +389,9 @@ it('highlights the selected airspace and dims the others', async () => {
   let [highlight] = map.queryRenderedFeatures({ layers: ['selected-airspace-fill'] });
   if (highlight.layer.type !== 'fill') throw new Error('Airspace highlight is not a fill');
   expect(highlight.layer.paint?.['fill-color']).toMatchObject({
-    r: 20 / 255,
-    g: 71 / 255,
-    b: 230 / 255,
+    r: 231 / 255,
+    g: 0,
+    b: 11 / 255,
   });
   let layers = map.getStyle().layers.map(({ id }) => id);
   expect(layers.slice(layers.indexOf('airspace-hit'), layers.indexOf('trail-halo') + 1)).toEqual([

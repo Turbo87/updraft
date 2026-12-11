@@ -9,7 +9,7 @@ fill.
 
   import { FillLayer, GeoJSONSource, LineLayer } from 'svelte-maplibre-gl';
 
-  import { outlineColor } from './airspace-style';
+  import { bandColor, outlineColor } from './airspace-style';
   import { COLOR_WHITE } from './colors.generated';
 
   type Props = {
@@ -26,7 +26,7 @@ fill.
   <FillLayer
     id="selected-airspace-fill"
     {beforeId}
-    paint={{ 'fill-color': outlineColor, 'fill-opacity': 0.18 }}
+    paint={{ 'fill-color': bandColor, 'fill-opacity': 0.18 }}
   />
   <LineLayer
     id="selected-airspace-halo"

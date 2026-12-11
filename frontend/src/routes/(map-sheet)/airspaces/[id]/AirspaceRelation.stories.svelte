@@ -16,7 +16,7 @@
       docs: {
         description: {
           component:
-            'The relation box shows the horizontal distance from the ownship to an airspace and the height of the ownship above or below it. "Inside" replaces a distance if the ownship is inside. An unknown value shows a dash.',
+            'The relation box shows the horizontal distance from the ownship to an airspace and the height of the ownship above or below it. "Inside" replaces a distance if the ownship is inside. An unknown value shows a dash. A warning level colors the whole box, and a stale value is then translucent instead of gray.',
         },
       },
     },
@@ -34,3 +34,18 @@
 />
 <Story name="Stale" args={{ vertical: { position: 'below', meters: 320, stale: true } }} />
 <Story name="No data" args={{ horizontalDistance: null, vertical: null }} />
+<Story
+  name="Warning: inside"
+  args={{
+    horizontalDistance: 0,
+    vertical: { position: 'inside', stale: false },
+    warning: 'inside',
+  }}
+/>
+<Story name="Warning: near" args={{ horizontalDistance: 0, warning: 'near' }} />
+<Story name="Warning: approaching" args={{ warning: 'approaching' }} />
+<Story
+  name="Warning: stale"
+  args={{ vertical: { position: 'below', meters: 320, stale: true }, warning: 'near' }}
+/>
+<Story name="Warning: no data" args={{ horizontalDistance: null, warning: 'near' }} />

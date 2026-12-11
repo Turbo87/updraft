@@ -33,6 +33,12 @@
   --color-caution-text: light-dark(var(--color-amber-700), var(--color-amber-300));
   --color-warning-surface: var(--color-amber-500);
   --color-warning-text: var(--color-slate-900);
+  --color-warning-inside-surface: light-dark(var(--color-red-800), var(--color-red-700));
+  --color-warning-inside-text: var(--color-white);
+  --color-warning-near-surface: var(--color-orange-700);
+  --color-warning-near-text: var(--color-white);
+  --color-warning-approaching-surface: var(--color-yellow-400);
+  --color-warning-approaching-text: var(--color-slate-900);
   --color-danger-surface: var(--color-red-600);
   --color-danger-text: var(--color-white);
   --color-danger-subtle-surface: light-dark(var(--color-red-100), var(--color-red-950));

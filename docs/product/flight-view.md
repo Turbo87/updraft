@@ -159,11 +159,11 @@ The map sheet suspends follow mode. The nearby route moves the camera so that th
 selected position is in the middle of the map area that the sheet does not cover. A
 direct nearby URL also moves the camera. The
 [airspace details](airspace.md#map-and-details) fit the camera to the airspace.
-While the results are open and the sheet changes its height, the
-camera keeps the position in the middle of that area, unless the user dragged
-the map after the selection. At full height, the camera does not move. The
-flight view does not show the Return to position control while follow mode is
-suspended. When the user returns to the map, follow mode turns on again and the
+While the results are open and the sheet changes its height or the device
+rotates, the camera keeps the position in the middle of that area, unless the
+user dragged the map after the selection. At full height in portrait, the camera
+does not move. The flight view does not show the Return to position control
+while follow mode is suspended. When the user returns to the map, follow mode turns on again and the
 camera moves back to the ownship as for Return to position. Follow mode stays
 off if it was off before the sheet opened, or if the user dragged the
 map in the meantime.

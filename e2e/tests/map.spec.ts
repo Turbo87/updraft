@@ -808,6 +808,19 @@ async function expectWideAirspaceFit(page: Page, visible: Box) {
   expect((box.top + box.bottom) / 2).toBeCloseTo((visible.top + visible.bottom) / 2, 0);
 }
 
+/** Reads the map area beside the sheet in landscape, in CSS pixels. */
+async function readVisibleMapArea(page: Page, sheet: Locator): Promise<Box> {
+  let sheetBox = (await sheet.boundingBox())!;
+  let map = (await page.locator('.maplibregl-canvas').boundingBox())!;
+  expect(sheetBox.x).toBe(8);
+  return {
+    left: sheetBox.x + sheetBox.width,
+    top: map.y,
+    right: map.x + map.width,
+    bottom: map.y + map.height,
+  };
+}
+
 async function readCamera(page: Page) {
   await waitForCamera(page);
   let zoom = await page.evaluate(() => window.__updraftApp!.mapState.map!.getZoom());
@@ -911,25 +924,43 @@ test('keeps the camera at full height in portrait and moves it in landscape', as
   page,
   app,
 }) => {
+  let portrait = { width: 360, height: 780 };
+  let landscape = { width: 844, height: 390 };
   let list = await openAirspaceList(page, app, 1, WIDE_AIRSPACE);
   let listCamera = await readCamera(page);
   await list.getByRole('button', { name: 'Resize panel' }).click();
   await waitForSheet(list);
-  await page.setViewportSize({ width: 844, height: 390 });
-  await expect.poll(async () => (await list.boundingBox())!.x).toBe(8);
-  expect(await readCamera(page)).toEqual(listCamera);
-  let details = await openFirstAirspace(page, list);
-  expect(await readCamera(page)).toEqual(listCamera);
+  await page.setViewportSize(landscape);
+  await expect(async () => {
+    let visible = await readVisibleMapArea(page, list);
+    let marker = (await page.locator('.selection-marker').boundingBox())!;
+    expect(marker.x + marker.width / 2).toBeCloseTo((visible.left + visible.right) / 2, 0);
+    expect(marker.y + marker.height / 2).toBeCloseTo((visible.top + visible.bottom) / 2, 0);
+  }).toPass();
 
-  await page.setViewportSize({ width: 360, height: 780 });
+  let details = await openFirstAirspace(page, list);
+  await expectWideAirspaceFit(page, await readVisibleMapArea(page, details));
+  let detailsCamera = await readCamera(page);
+
+  await page.setViewportSize(portrait);
   await expect.poll(async () => (await details.boundingBox())!.y).toBe(24);
-  expect(await readCamera(page)).toEqual(listCamera);
+  expect(await readCamera(page)).toEqual(detailsCamera);
 
   await details.getByRole('button', { name: 'Back', exact: true }).click();
   await expect(list).toBeVisible();
-  expect(await readCamera(page)).toEqual(listCamera);
+  let closeToListCamera = {
+    latitudeDegrees: expect.closeTo(listCamera.latitudeDegrees, 6),
+    longitudeDegrees: expect.closeTo(listCamera.longitudeDegrees, 6),
+    zoom: listCamera.zoom,
+  };
+  await expect.poll(() => readCamera(page)).toEqual(closeToListCamera);
   await openFirstAirspace(page, list);
-  expect(await readCamera(page)).toEqual(listCamera);
+  expect(await readCamera(page)).toEqual(closeToListCamera);
+
+  await page.setViewportSize(landscape);
+  await expect(async () => {
+    await expectWideAirspaceFit(page, await readVisibleMapArea(page, details));
+  }).toPass();
 });
 
 test('keeps the bearing for the airspace fit', async ({ page, app }) => {

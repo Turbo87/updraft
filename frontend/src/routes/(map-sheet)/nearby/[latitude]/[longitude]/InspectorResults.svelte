@@ -92,6 +92,7 @@
       {#if airspaces.type === 'ready'}
         <ul>
           {#each airspaces.items as airspace (airspace.properties.id)}
+            <!-- TODO: Show the warning level (https://github.com/Turbo87/updraft/issues/679). -->
             <li><AirspaceRow {airspace} {position} altitudeUnit={units.altitude} {locale} /></li>
           {/each}
         </ul>

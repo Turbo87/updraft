@@ -36,7 +36,7 @@ describe('AirspaceRow.svelte', () => {
       .toHaveAttribute('href', '/airspaces/1:0:0');
   });
 
-  it('shows the type, the class and the primary frequency', async () => {
+  it('shows the class, the type and the primary frequency', async () => {
     await renderRow({
       airspace: withProperties({
         frequencies: [
@@ -46,7 +46,10 @@ describe('AirspaceRow.svelte', () => {
       }),
     });
 
-    await expect.element(page.getByText('Control zone · Class D · 123.450 MHz')).toBeVisible();
+    await expect.element(page.getByText('D', { exact: true })).toBeVisible();
+    await expect
+      .element(page.getByText('Control zone · 123.450 MHz', { exact: true }))
+      .toBeVisible();
   });
 
   it('shows the first frequency without a primary frequency', async () => {
@@ -59,13 +62,17 @@ describe('AirspaceRow.svelte', () => {
       }),
     });
 
-    await expect.element(page.getByText('Control zone · Class D · 121.500 MHz')).toBeVisible();
+    await expect
+      .element(page.getByText('Control zone · 121.500 MHz', { exact: true }))
+      .toBeVisible();
   });
 
   it('shows no class for an unclassified airspace and no frequency without one', async () => {
     await renderRow({ airspace: withProperties({ icaoClass: 8, frequencies: undefined }) });
 
-    await expect.element(page.getByText('Control zone', { exact: true })).toBeVisible();
+    await expect
+      .element(page.getByRole('link'))
+      .toHaveAccessibleName(/^Düsseldorf CTR Control zone Upper/);
   });
 
   it('shows a placeholder name for an unnamed airspace', async () => {

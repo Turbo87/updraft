@@ -13,7 +13,7 @@
       docs: {
         description: {
           component:
-            'An airspace row shows an outline of the airspace shape in its map color, with the selected position marked. Next to it are the name, the type, the class and the primary frequency. The upper and the lower limit are on the right, with the upper limit on top. An unclassified airspace shows no class. The row links to the airspace details.',
+            'An airspace row shows an outline of the airspace shape in its map color, with the selected position marked. Next to it are the name, a badge with the class letter, the type and the primary frequency. The upper and the lower limit are on the right, with the upper limit on top. An unclassified airspace has no badge. The row links to the airspace details.',
         },
       },
     },

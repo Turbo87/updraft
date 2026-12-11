@@ -187,7 +187,10 @@ The header of the details shows the name on one line, then the class badge and
 the type. While the details are scrolled, the header shows only the name.
 
 The upper and the lower limit show in the display unit in large type above the
-reference section.
+reference section. A box below them shows the primary frequency and the primary
+squawk. The header of the frequency is the station name, or "Frequency" if there
+is no name or no frequency. A missing value shows "–". The box lists at most two
+other frequencies in small type, and then the number of the remaining ones.
 
 The reference section shows the data of the airspace as the source publishes
 it. It starts with the full name, because the header can cut off a long name.

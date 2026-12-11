@@ -10,6 +10,7 @@
   import AirspaceLimits from '#lib/AirspaceLimits.svelte';
   import Button from '#lib/Button.svelte';
   import { m } from '#lib/paraglide/messages.js';
+  import AirspaceRadio from './AirspaceRadio.svelte';
   import AirspaceReference from './AirspaceReference.svelte';
 
   type QueryState =
@@ -110,6 +111,10 @@
         large
       />
     </div>
+    <AirspaceRadio
+      frequencies={properties.frequencies}
+      transponderSettings={properties.transponderSettings}
+    />
     <AirspaceReference {properties} {altitudeUnit} {qnh} {locale} />
   {/if}
 </div>

@@ -103,7 +103,8 @@ history is never deeper than the map, the results, and the details:
 
 - The back button in the header and the system Back return to the results. The
   sheet keeps its height, and the results keep their scroll position and do not
-  load again.
+  load again. A visit to another screen, such as the menu, resets the height and
+  the scroll position, and the results load again.
 - The close button returns to the map. A later Back opens neither the details
   nor the results.
 - A map tap shows the results at the new position. Back then returns to the map.

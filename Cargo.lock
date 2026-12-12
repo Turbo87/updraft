@@ -5576,6 +5576,9 @@ name = "updraft_aircraft_presets"
 version = "0.0.0"
 dependencies = [
  "approx 0.7.0",
+ "claims",
+ "insta",
+ "updraft_polar",
  "updraft_units",
 ]
 

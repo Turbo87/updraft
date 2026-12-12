@@ -2,7 +2,8 @@
 //!
 //! An aircraft preset supplies the known values of an aircraft type, so that
 //! a pilot enters only the values that differ. The presets are constant data.
-//! Each family of aircraft has its own module.
+//! Each family of aircraft has its own module, and [`FAMILIES`] lists all of
+//! them.
 //!
 //! # Families, presets, and configurations
 //!
@@ -178,6 +179,7 @@
 //! ```
 
 mod configuration;
+mod families;
 mod preset;
 pub mod units;
 
@@ -185,4 +187,5 @@ pub use configuration::{
     CenterOfGravityLimits, CenterOfGravityRange, FlapSetting, Flaps, Polar, PresetConfiguration,
     StallSpeed, Vne, WaterTank,
 };
+pub use families::FAMILIES;
 pub use preset::{Drive, Engine, Equipment, Family, Fuel, Preset, Seats, TrimBallast};

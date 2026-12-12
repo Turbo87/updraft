@@ -1,0 +1,18 @@
+use crate::units::{kg, m2};
+use crate::{Family, Polar, Preset, PresetConfiguration};
+
+pub(crate) const FAMILY: Family = Family {
+    name: "IS-28",
+    presets: &[Preset {
+        id: "is-28b2",
+        name: "IS-28B2",
+        configurations: &[PresetConfiguration {
+            id: "default",
+            polar: Some(Polar::from_coefficients((2.57, -4.24, 2.53), kg(620.))),
+            wing_area: Some(m2(18.24)),
+            max_takeoff_mass: Some(kg(590.)),
+            ..PresetConfiguration::EMPTY
+        }],
+        ..Preset::EMPTY
+    }],
+};

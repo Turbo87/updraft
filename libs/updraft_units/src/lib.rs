@@ -27,6 +27,7 @@ mod macros;
 mod mass;
 mod pressure;
 mod speed;
+mod volume;
 
 pub use altitude::{EllipsoidAltitude, MslAltitude, PressureAltitude};
 pub use angle::Angle;
@@ -35,3 +36,4 @@ pub use length::Length;
 pub use mass::Mass;
 pub use pressure::Pressure;
 pub use speed::Speed;
+pub use volume::Volume;

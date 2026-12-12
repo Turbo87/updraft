@@ -1,0 +1,18 @@
+[package]
+name = "updraft_aircraft_presets"
+version = "0.0.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+
+[lints]
+workspace = true
+
+[dependencies]
+updraft_units = { path = "../updraft_units" }
+
+[dev-dependencies]
+approx = "=0.7.0"
+claims = "=0.8.0"
+insta = "=1.49.0"
+updraft_polar = { path = "../updraft_polar" }
+updraft_units = { path = "../updraft_units", features = ["approx"] }

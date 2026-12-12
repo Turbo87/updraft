@@ -10,8 +10,11 @@ Assigned Area Task (competition task type with area turnpoints).
 **AGL**:
 height Above Ground Level.
 
+**Aircraft family**:
+a group of aircraft presets that pilots know under one name, such as Discus 2. It does not follow the type certificate.
+
 **Aircraft preset**:
-a read-only, built-in catalogue entry for an aircraft type (polar, masses, wingspans, handicap). Not a device config.
+a read-only, built-in catalogue entry for one airframe variant (fuselage and engine), with one or more preset configurations. Not a device config.
 
 **Aircraft profile**:
 a specific user aircraft (registration, callsign) created from a preset or from scratch, with per-field overrides. Only one active at a time.
@@ -126,6 +129,9 @@ a navigation target kept visible in a compact readout below the Situation Bar wh
 
 **Position jump**:
 a confirmed change of position of the selected GPS that no glider can fly.
+
+**Preset configuration**:
+one state of the wing of an aircraft preset, such as 15 m tips, 18 m tips, or neo winglets, with its polar, masses, and limits.
 
 **QNE**:
 standard pressure reference (1013.25 hPa). basis for flight levels.

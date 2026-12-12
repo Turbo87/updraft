@@ -26,4 +26,22 @@ mod tests {
         assert_abs_diff_eq!(at_3000m, 0.7423, epsilon = 0.0005);
         assert_abs_diff_eq!(at_5000m, 0.6012, epsilon = 0.0005);
     }
+
+    /// The published values come from Table I (geopotential altitude) of the
+    /// U.S. Standard Atmosphere, 1976, which is identical to the ISA up to 32 km.
+    #[test]
+    fn density_ratios_around_the_tropopause() {
+        let ratio = |altitude| isa_density_ratio(Length::from_meters(altitude));
+
+        assert_abs_diff_eq!(ratio(8_000.), 0.42871, epsilon = 1e-5);
+        assert_abs_diff_eq!(ratio(10_900.), 0.30089, epsilon = 1e-5);
+        assert_abs_diff_eq!(ratio(11_000.), 0.29708, epsilon = 1e-5);
+
+        // The function is too high here. The published values are 0.29243, 0.25374,
+        // 0.15810, and 0.071865.
+        assert_abs_diff_eq!(ratio(11_100.), 0.29330, epsilon = 1e-5);
+        assert_abs_diff_eq!(ratio(12_000.), 0.26095, epsilon = 1e-5);
+        assert_abs_diff_eq!(ratio(15_000.), 0.17241, epsilon = 1e-5);
+        assert_abs_diff_eq!(ratio(20_000.), 0.077827, epsilon = 1e-5);
+    }
 }

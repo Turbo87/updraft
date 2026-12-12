@@ -86,11 +86,11 @@
 //!     }),
 //!     // Page 4-12
 //!     flaps: Some(Flaps::Settings {
-//!         mass: Some(kg(450.)),
+//!         reference_mass: Some(kg(450.)),
 //!         settings: &[
-//!             FlapSetting { name: "1", min_speed: Some(kmh(150.)), max_speed: Some(kmh(280.)) },
-//!             FlapSetting { name: "2", min_speed: Some(kmh(100.)), max_speed: Some(kmh(160.)) },
-//!             FlapSetting { name: "L", min_speed: None, max_speed: Some(kmh(140.)) },
+//!             FlapSetting { name: "1", switch_speed: Some(kmh(150.)), max_speed: Some(kmh(280.)) },
+//!             FlapSetting { name: "2", switch_speed: Some(kmh(100.)), max_speed: Some(kmh(200.)) },
+//!             FlapSetting { name: "L", switch_speed: None, max_speed: Some(kmh(140.)) },
 //!         ],
 //!     }),
 //!     // Page 2-6

@@ -178,24 +178,41 @@ pub enum Flaps {
     None,
     /// The wing has flaps with these settings.
     Settings {
-        /// The total mass at which the speeds are valid. `None` means that
+        /// The total mass of the aircraft at which the
+        /// [`FlapSetting::switch_speed`] values are valid. `None` means that
         /// the source does not give the mass. Use the reference mass of the
         /// polar in this case.
-        mass: Option<Mass>,
+        reference_mass: Option<Mass>,
         /// The settings, from the setting for the highest speed to the
         /// setting for the landing.
         settings: &'static [FlapSetting],
     },
 }
 
-/// The speed range of one flap setting.
+/// One position of the flap lever and its speeds.
+///
+/// The two speeds have different purposes. [`Self::switch_speed`] is a
+/// recommendation for the best performance and depends on the mass.
+/// [`Self::max_speed`] protects the structure and is the same for all masses.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FlapSetting {
     /// The label of the setting in the cockpit, for example "+1" or "L".
     pub name: &'static str,
-    /// The lowest speed for this setting.
-    pub min_speed: Option<Speed>,
-    /// The highest speed for this setting.
+    /// The lowest speed at which this setting gives the best performance.
+    ///
+    /// Below this speed, the next setting in the list is better. This setting
+    /// is the best one up to the switch speed of the previous setting in the
+    /// list.
+    ///
+    /// The speed is valid at the reference mass of the flaps. For another
+    /// mass, multiply it by the square root of the actual mass divided by the
+    /// reference mass.
+    ///
+    /// `None` means that the source does not give the speed.
+    pub switch_speed: Option<Speed>,
+    /// The highest permitted speed with this setting.
+    ///
+    /// Flight manuals call it V<sub>FE</sub>. Do not scale it with the mass.
     pub max_speed: Option<Speed>,
 }
 

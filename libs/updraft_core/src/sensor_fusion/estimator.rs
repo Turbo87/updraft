@@ -579,22 +579,14 @@ mod tests {
     use super::SampleAcceptance::{Accepted, Ignored};
     use super::*;
     use crate::sensor_fusion::circling::FULL_CIRCLE_VARIANCE;
+    use crate::sensor_fusion::polar_support::polar;
     use approx::assert_abs_diff_eq;
     use claims::{assert_gt, assert_lt, assert_none, assert_some, assert_some_eq};
     use updraft_polar::isa_density_ratio;
     use updraft_units::{Length, Mass};
 
-    const GLIDER_TYPE: &str = "JS-3-18m";
     const LEVEL_SPEED: Speed = Speed::from_kilometers_per_hour(108.);
     const POSITION: LatLon = LatLon::from_degrees(50.8, 6.2);
-
-    fn polar() -> GlidePolar {
-        updraft_polar::POLAR_STORE
-            .iter()
-            .find(|entry| entry.name == GLIDER_TYPE)
-            .expect("the built-in store has this glider type")
-            .glide_polar()
-    }
 
     fn estimator_with_polar(polar: GlidePolar) -> Estimator {
         let mut estimator = Estimator::new();

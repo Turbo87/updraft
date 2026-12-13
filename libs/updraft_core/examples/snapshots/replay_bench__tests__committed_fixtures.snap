@@ -68,10 +68,10 @@ gps only            relative vario           circling  100.0%    6444  -0.01   0
 gps only            relative vario           all        99.9%   17572  -0.00   0.82   0.82   0.82
 gps only            estimated netto          cruise    100.0%    9631  -0.01   1.55   1.55   1.55
 gps only            estimated netto          circling  100.0%    6444  +0.14   1.18   1.18   1.18
-gps only            estimated netto          all       100.0%   17581  -0.01   1.50   1.50   1.50
+gps only            estimated netto          all       100.0%   17581  -0.01   1.51   1.51   1.51
 gps only            estimated relative vario cruise    100.0%    9631  -0.02   1.55   1.55   1.55
 gps only            estimated relative vario circling  100.0%    6444  +0.13   1.17   1.17   1.17
-gps only            estimated relative vario all       100.0%   17581  -0.01   1.50   1.50   1.50
+gps only            estimated relative vario all       100.0%   17581  -0.01   1.51   1.51   1.51
 gps only            derived airspeed         cruise     78.7%   11967  -0.66   2.86   1.81   5.31
 gps only            derived airspeed         circling  100.0%    6515  -0.23   1.34   1.30   3.48
 gps only            derived airspeed         all        86.1%   20008  -0.50   2.38   1.63   5.25

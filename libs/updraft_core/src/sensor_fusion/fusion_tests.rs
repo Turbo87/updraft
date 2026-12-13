@@ -2,6 +2,7 @@ use claims::{assert_none, assert_some};
 use updraft_geo::LatLon;
 use updraft_units::{Angle, Length, MslAltitude, PressureAltitude, Speed};
 
+use super::polar_support::polar;
 use super::{FusionInputs, SensorFusion};
 use crate::ExternalDeviceId;
 use crate::climb::Velocity;
@@ -25,13 +26,8 @@ fn selected_from<T>(source: SourceId, millis: u64, value: T) -> Selected<T> {
 }
 
 fn fusion_with_current_netto() -> (SensorFusion, Selected<Speed>, Selected<PressureAltitude>) {
-    let polar = updraft_polar::POLAR_STORE
-        .iter()
-        .find(|entry| entry.name == "JS-3-18m")
-        .expect("the built-in store has this glider type")
-        .glide_polar();
     let mut fusion = SensorFusion::default();
-    fusion.set_polar(Some(polar));
+    fusion.set_polar(Some(polar()));
 
     for second in 0..60 {
         let millis = second * 1_000;
@@ -249,12 +245,7 @@ fn inferred_airspeed_produces_vario_through_sensor_fusion() {
 #[test]
 fn inferred_airspeed_stays_current_between_gps_samples() {
     let mut fusion = SensorFusion::default();
-    let polar = updraft_polar::POLAR_STORE
-        .iter()
-        .find(|entry| entry.name == "JS-3-18m")
-        .expect("the built-in store has this glider type")
-        .glide_polar();
-    fusion.set_polar(Some(polar));
+    fusion.set_polar(Some(polar()));
 
     fly_circling_climb(&mut fusion, 0..=70);
 
@@ -527,12 +518,7 @@ fn estimated_netto_follows_the_vertical_speed() {
     }
     assert_none!(assert_some!(fusion.instruments()).estimated_netto);
 
-    let polar = updraft_polar::POLAR_STORE
-        .iter()
-        .find(|entry| entry.name == "JS-3-18m")
-        .expect("the built-in store has this glider type")
-        .glide_polar();
-    fusion.set_polar(Some(polar));
+    fusion.set_polar(Some(polar()));
 
     let current = assert_some!(fusion.instruments());
     assert_none!(current.netto);

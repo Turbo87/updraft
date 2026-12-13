@@ -6,12 +6,14 @@
   import type { AppContext } from '#lib/app-context.js';
 
   import { onMount, untrack } from 'svelte';
+  import { beforeNavigate } from '$app/navigation';
   import { page } from '$app/state';
 
   import { setAppContext } from '#lib/app-context.js';
   import favicon from '#lib/assets/favicon.svg';
   import { FakeClient } from '#lib/client/fake.js';
   import { TauriClient } from '#lib/client/tauri.js';
+  import { closeTopmostLayer } from '#lib/close-on-back.svelte.js';
   import FlightBoundaryDialog from '#lib/flight-view/FlightBoundaryDialog.svelte';
   import FlightView from '#lib/flight-view/FlightView.svelte';
   import { applyLocaleSetting } from '#lib/i18n.svelte.js';
@@ -89,6 +91,8 @@
   } satisfies AppContext;
 
   setAppContext(appContext);
+
+  beforeNavigate(closeTopmostLayer);
 
   onMount(() => enrouteCatalog.watchUpdates(client, basemaps, terrain));
 

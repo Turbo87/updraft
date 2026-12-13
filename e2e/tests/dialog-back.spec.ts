@@ -9,6 +9,25 @@ async function pressBack(page: Page) {
   await page.evaluate(() => history.back());
 }
 
+/**
+ * Goes back and waits until the app has stopped the navigation.
+ *
+ * A stopped navigation has two `popstate` events: the step back, and the step
+ * that undoes it.
+ */
+async function pressBlockedBack(page: Page) {
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        let events = 0;
+        window.addEventListener('popstate', () => {
+          if (++events === 2) resolve();
+        });
+        history.back();
+      }),
+  );
+}
+
 test('closes the debug recording sheet and its confirmation one after the other', async ({
   page,
   app,
@@ -70,7 +89,7 @@ test('closes the import question before the data catalog', async ({ page, app })
   await expect(page).toHaveURL(/\/settings\?/);
 });
 
-test('leaves the Main Menu while its confirmation is open', async ({ page, app }) => {
+test('cancels a confirmation in the Main Menu', async ({ page, app }) => {
   await app.open('/');
   await page.getByRole('link', { name: 'Main menu' }).click();
   await page.getByRole('button', { name: 'Quit Updraft' }).click();
@@ -78,11 +97,14 @@ test('leaves the Main Menu while its confirmation is open', async ({ page, app }
   await expect(confirmation).toBeVisible();
 
   await pressBack(page);
-  await expect(page).toHaveURL(/\/\?/);
   await expect(confirmation).toBeHidden();
+  await expect(page).toHaveURL(/\/menu/);
+
+  await pressBack(page);
+  await expect(page).toHaveURL(/\/\?/);
 });
 
-test('changes the page below an open flight boundary question', async ({ page, app }) => {
+test('does nothing while the flight boundary question is open', async ({ page, app }) => {
   await app.open('/');
   await page.getByRole('link', { name: 'Main menu' }).click();
   await app.emit({
@@ -92,8 +114,33 @@ test('changes the page below an open flight boundary question', async ({ page, a
   let question = page.getByRole('alertdialog');
   await expect(question).toBeVisible();
 
+  await pressBlockedBack(page);
+  await expect(question).toBeVisible();
+  await expect(page).toHaveURL(/\/menu/);
+  expect(await app.flightCommands()).toEqual([]);
+
+  await question.getByRole('button', { name: 'Continue flight' }).click();
+  await app.emit({ topic: 'flightBoundaryQuestion', value: null });
+  await expect(question).toBeHidden();
   await pressBack(page);
   await expect(page).toHaveURL(/\/\?/);
-  await expect(question).toBeVisible();
-  expect(await app.flightCommands()).toEqual([]);
+});
+
+test('keeps a confirmation open while its action runs', async ({ page, app }) => {
+  await app.open('/menu');
+  await page.getByRole('link', { name: 'Debug recordings' }).click();
+  await page.evaluate(() => {
+    let fake = window.__updraftFake!;
+    fake.deleteDebugRecording = () => new Promise(() => {});
+    fake.setDebugRecordings([{ name: '2026.pcapng.gz', startedAt: 0, size: 6_400_000 }]);
+    fake.emitDebugRecordingStatus({ activeFile: null, lastError: null });
+  });
+  await page.getByRole('listitem').getByRole('button').click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click();
+  let confirmation = page.getByRole('alertdialog');
+  await confirmation.getByRole('button', { name: 'Delete' }).click();
+
+  await pressBlockedBack(page);
+  await expect(confirmation).toBeVisible();
+  await expect(page).toHaveURL(/\/debug-recordings/);
 });

@@ -40,19 +40,6 @@
   let open = $derived(recording !== null);
   let showInFolder = $derived(shareAction === 'showInFolder');
 
-  /** Closes the topmost overlay. Returns `false` when nothing was open. */
-  export function handleBack(): boolean {
-    if (confirmOpen) {
-      if (!deletePending) confirmOpen = false;
-      return true;
-    }
-    if (open) {
-      close();
-      return true;
-    }
-    return false;
-  }
-
   function close(): void {
     if (deletePending) return;
     shareFailed = false;

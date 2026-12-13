@@ -38,17 +38,11 @@
   let switchPending = $state(false);
   let switchFailed = $state(false);
   let selectedName = $state<string | null>(null);
-  let sheet = $state<{ handleBack(): boolean }>();
 
   let selected = $derived(recordings?.find((recording) => recording.name === selectedName) ?? null);
   let startFormat = $derived(
     new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }),
   );
-
-  /** Closes the topmost overlay. Returns `false` when nothing was open. */
-  export function handleBack(): boolean {
-    return sheet?.handleBack() ?? false;
-  }
 
   async function changeEnabled(next: boolean): Promise<void> {
     switchFailed = false;
@@ -167,7 +161,6 @@
 </ScreenScaffold>
 
 <DebugRecordingSheet
-  bind:this={sheet}
   recording={selected}
   active={selected !== null && selected.name === status.activeFile}
   title={selected ? startFormat.format(selected.startedAt) : ''}

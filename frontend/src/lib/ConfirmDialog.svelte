@@ -2,6 +2,7 @@
   import { AlertDialog } from 'bits-ui';
 
   import Button from './Button.svelte';
+  import { closeOnBack } from './close-on-back.svelte.js';
 
   type Props = {
     open: boolean;
@@ -11,7 +12,14 @@
     confirmLabel: string;
     pending?: boolean;
     error?: string;
+    /** Runs after the cancel button and Escape, but not while `pending` is `true`. */
     onCancel: () => void;
+    /**
+     * Runs after the system Back, but not while `pending` is `true`. The default
+     * is `onCancel`. Set it when the cancel button gives an answer that Back
+     * must not give.
+     */
+    onBack?: () => void;
     onConfirm: () => void;
   };
 
@@ -24,8 +32,16 @@
     pending = false,
     error,
     onCancel,
+    onBack,
     onConfirm,
   }: Props = $props();
+
+  closeOnBack(
+    () => open,
+    () => {
+      if (!pending) (onBack ?? onCancel)();
+    },
+  );
 
   let cancelButton = $state<HTMLButtonElement | null>(null);
 

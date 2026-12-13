@@ -3,6 +3,7 @@
 
   import { Dialog } from 'bits-ui';
 
+  import { closeOnBack } from './close-on-back.svelte.js';
   import IconButton from './IconButton.svelte';
   import { m } from './paraglide/messages.js';
 
@@ -23,7 +24,7 @@
     layout?: 'dialog' | 'adaptive';
     children: Snippet;
     /**
-     * Requests a close after the close button, Escape, or a tap on the scrim.
+     * Requests a close after the close button, Escape, the system Back, or a tap on the scrim.
      * The dialog stays open until the parent sets `open` to `false`.
      */
     onClose: () => void;
@@ -44,6 +45,11 @@
     onClose,
     onCloseAutoFocus,
   }: SheetDialogProps = $props();
+
+  closeOnBack(
+    () => open,
+    () => onClose(),
+  );
 </script>
 
 <Dialog.Root

@@ -29,7 +29,8 @@ current recording continues until the pilot answers. Updraft records no fix
 with a UTC before the last sample.
 
 Every connected client shows the question as a modal dialog. The dialog blocks
-the Flight View until the pilot answers. It has no timeout. It states the cause,
+the Flight View until the pilot answers. The system Back does not answer the
+question and does not change the page. The dialog has no timeout. It states the cause,
 for example "Position jumped 120 km" or "GPS time jumped back 3 days". An answer
 from one client closes the dialog on all clients. The core does not store the
 open question. After a restart, the position jump check opens it again when

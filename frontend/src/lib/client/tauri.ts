@@ -1,11 +1,14 @@
 import type { AircraftConfigurationId } from '#lib/protocol/generated/AircraftConfigurationId.js';
 import type { AircraftId } from '#lib/protocol/generated/AircraftId.js';
+import type { AircraftPresetFamily } from '#lib/protocol/generated/AircraftPresetFamily.js';
 import type { AircraftPresetOption } from '#lib/protocol/generated/AircraftPresetOption.js';
+import type { AircraftSuggestions } from '#lib/protocol/generated/AircraftSuggestions.js';
 import type { ChangeSetting } from '#lib/protocol/generated/ChangeSetting.js';
 import type { ConnectionSpec } from '#lib/protocol/generated/ConnectionSpec.js';
 import type { ExternalDeviceId } from '#lib/protocol/generated/ExternalDeviceId.js';
 import type { LatLon } from '#lib/protocol/generated/LatLon.js';
 import type { NavigationTarget } from '#lib/protocol/generated/NavigationTarget.js';
+import type { NewAircraft } from '#lib/protocol/generated/NewAircraft.js';
 import type { TaskCommand } from '#lib/protocol/generated/TaskCommand.js';
 import type { Topic } from '#lib/protocol/generated/Topic.js';
 import type { TrailSample } from '#lib/protocol/generated/TrailSample.js';
@@ -283,6 +286,18 @@ export class TauriClient implements UpdraftClient {
 
   setAircraftPreset(presetId: string, configurationId: string): Promise<void> {
     return invoke('set_aircraft_preset', { presetId, configurationId });
+  }
+
+  getAircraftPresetFamilies(): Promise<AircraftPresetFamily[]> {
+    return invoke('get_aircraft_preset_families');
+  }
+
+  suggestAircraft(registration: string): Promise<AircraftSuggestions> {
+    return invoke('suggest_aircraft', { registration });
+  }
+
+  addAircraft(aircraft: NewAircraft): Promise<AircraftId> {
+    return invoke('add_aircraft', { aircraft });
   }
 
   selectAircraft(aircraftId: AircraftId, configurationId: AircraftConfigurationId): Promise<void> {

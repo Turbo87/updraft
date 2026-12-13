@@ -16,6 +16,8 @@ declare global {
        * the map inspector. Only the Main Menu and the control sheets set it.
        */
       openedFromMap?: boolean;
+      /** The number of history entries since the first page for adding an aircraft. */
+      addAircraftDepth?: number;
     }
     // interface Platform {}
   }

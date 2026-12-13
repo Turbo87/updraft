@@ -3,6 +3,7 @@
 
   import { resolve } from '$app/paths';
 
+  import Button from '#lib/Button.svelte';
   import { m } from '#lib/paraglide/messages.js';
   import ScreenScaffold from '#lib/ScreenScaffold.svelte';
   import AircraftCard from './AircraftCard.svelte';
@@ -11,9 +12,10 @@
     /** `null` until the first topic arrives. */
     aircraft: PublishedAircraftProfiles | null;
     onSelect: (aircraftId: string, configurationId: string) => Promise<void>;
+    onAdd: () => void;
   };
 
-  let { aircraft, onSelect }: Props = $props();
+  let { aircraft, onSelect, onAdd }: Props = $props();
 
   let failed = $state(false);
 
@@ -44,6 +46,10 @@
           onSelect={(configurationId) => void select(entry.id, configurationId)}
         />
       {/each}
+      <Button size="large" variant="secondary" onclick={onAdd}>
+        <span aria-hidden="true" class="i-mdi-plus"></span>
+        {m.add_aircraft()}
+      </Button>
     </div>
   {/if}
 </ScreenScaffold>

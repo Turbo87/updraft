@@ -1,5 +1,6 @@
 import { expect } from '@playwright/test';
 
+import { ls8SuggestionsFixture } from '../../frontend/src/lib/aircraft-presets.fixture';
 import { fleetFixture } from '../../frontend/src/lib/aircraft.fixture';
 import { test } from './app';
 
@@ -38,4 +39,63 @@ test('selects and removes an aircraft', async ({ page, app }) => {
   await expect(page).toHaveURL(/\/aircraft$/);
   await page.goBack();
   await expect(page).toHaveURL(/\/menu/);
+});
+
+test('adds an aircraft from a preset', async ({ page, app }) => {
+  await app.open('/menu');
+  await page.evaluate(
+    (suggestions) => window.__updraftFake!.setAircraftSuggestions(suggestions),
+    ls8SuggestionsFixture(),
+  );
+  await page.getByRole('link', { name: 'Aircraft D-1234' }).click();
+  await page.getByRole('button', { name: 'Add aircraft' }).click();
+  await page.getByRole('textbox', { name: 'Registration' }).fill('d-0008');
+  await page.keyboard.press('Enter');
+  await page.getByRole('button', { name: 'LS 8 15 m, 15 m neo winglets, 18 m' }).click();
+  await page.getByRole('checkbox', { name: '18 m' }).click();
+
+  // Back keeps the answers.
+  await page.goBack();
+  await page.getByRole('button', { name: 'Back', exact: true }).click();
+  await expect(page.getByRole('textbox', { name: 'Registration' })).toHaveValue('d-0008');
+  await page.getByRole('button', { name: 'Next' }).click();
+  await page.getByRole('button', { name: 'LS 8 15 m, 15 m neo winglets, 18 m' }).click();
+  await expect(page.getByRole('checkbox', { name: '18 m' })).toBeChecked();
+
+  await page.getByRole('button', { name: 'Next' }).click();
+  await page.getByRole('button', { name: 'FlarmNet: 4X' }).click();
+  await page.getByRole('button', { name: 'Next', exact: true }).click();
+  await page.getByRole('checkbox', { name: /DD0008/ }).click();
+  await page.getByRole('button', { name: 'Next', exact: true }).click();
+  await page.getByRole('button', { name: 'Yes' }).click();
+
+  await expect(page).toHaveURL(/\/aircraft\/00000000-0000-4000-8000-000000000099$/);
+  expect(await app.settingsCommands()).toEqual([
+    [
+      'addAircraft',
+      {
+        registration: 'D-0008',
+        competitionId: '4X',
+        radioIds: ['DD0008'],
+        presetId: 'ls-8',
+        presetConfigurationIds: ['18m'],
+        flyPresetConfigurationId: '18m',
+      },
+    ],
+  ]);
+
+  // Back skips all pages of the flow.
+  await page.goBack();
+  await expect(page).toHaveURL(/\/aircraft$/);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/menu/);
+});
+
+test('starts again when the answers are gone', async ({ page, app }) => {
+  await app.open('/aircraft/add/fly');
+
+  await expect(page.getByRole('heading', { name: 'What is the registration?' })).toBeVisible();
+  await expect(page).toHaveURL(/\/aircraft\/add$/);
+  await page.getByRole('button', { name: 'Back', exact: true }).click();
+  await expect(page).toHaveURL(/\/aircraft$/);
 });

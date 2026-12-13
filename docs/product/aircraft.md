@@ -33,8 +33,36 @@ identity and the radio IDs. The pilot can remove the aircraft there after a
 confirmation. The core rejects the removal of the active aircraft, so one
 aircraft always remains.
 
+A button at the end of the list [adds an aircraft](#adding-an-aircraft).
+
 The example aircraft shows the registration D-1234 and the word "example"
 behind its type. Updraft does not store this registration.
+
+## Adding an aircraft
+
+Several pages below `/aircraft/add` ask one question each. Bars at the top count
+the pages that the aircraft needs. Back keeps the answers.
+
+1. **Registration:** Updraft searches the FlarmNet database on the device while
+   the pilot types, and shows the types and competition IDs that it finds. The
+   search ignores case and punctuation. Updraft stores the registration in
+   capital letters. A registration that is already in the list causes a hint.
+2. **Type:** Updraft suggests all variants of each family that matches a type in
+   FlarmNet. The variants that match the spelling come first. The pilot can also
+   open the list of all types. Without a suggestion, this page shows the list
+   directly and says why. It gives no reason when the device has no FlarmNet
+   database. Each aircraft needs a preset.
+3. **Configurations:** only when the preset has more than one. The pilot selects
+   at least one.
+4. **Competition ID:** the pilot enters an ID, uses one from FlarmNet, or
+   continues without one.
+5. **Radio IDs:** only when FlarmNet has records for the registration. The pilot
+   selects each address or continues without one.
+6. **Fly it now:** each answer adds the aircraft. An answer with a configuration
+   also makes it active.
+
+Updraft then opens the page of the new aircraft. Back returns to the list and
+skips the questions. A reload discards the answers, and the pilot starts again.
 
 ## Polar
 

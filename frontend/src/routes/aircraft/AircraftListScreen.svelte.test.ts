@@ -11,7 +11,7 @@ const [ls8, ask21] = fleet.aircraft;
 describe('AircraftListScreen.svelte', () => {
   it('selects an aircraft together with one of its configurations', async () => {
     let onSelect = vi.fn().mockResolvedValue(undefined);
-    render(AircraftListScreen, { aircraft: fleet, onSelect });
+    render(AircraftListScreen, { aircraft: fleet, onSelect, onAdd: vi.fn() });
 
     let active = page.getByRole('button', { name: 'Fly D-0008, 15 m' });
     await expect.element(active).toHaveAttribute('aria-pressed', 'true');
@@ -26,7 +26,7 @@ describe('AircraftListScreen.svelte', () => {
   });
 
   it('hides the choice of an active aircraft with one configuration', async () => {
-    render(AircraftListScreen, { aircraft: aircraftFixture(), onSelect: vi.fn() });
+    render(AircraftListScreen, { aircraft: aircraftFixture(), onSelect: vi.fn(), onAdd: vi.fn() });
 
     let card = page.getByRole('group', { name: 'D-1234' });
     await expect.element(card).toHaveAttribute('aria-current', 'true');
@@ -40,7 +40,7 @@ describe('AircraftListScreen.svelte', () => {
   it('reports a rejected selection and allows another attempt', async () => {
     let onSelect = vi.fn().mockRejectedValueOnce(new Error('driver stopped'));
     onSelect.mockResolvedValueOnce(undefined);
-    render(AircraftListScreen, { aircraft: fleet, onSelect });
+    render(AircraftListScreen, { aircraft: fleet, onSelect, onAdd: vi.fn() });
 
     let other = page.getByRole('button', { name: 'Fly D-0008, 18 m' });
     await other.click();

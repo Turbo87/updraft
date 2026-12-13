@@ -22,18 +22,18 @@ The radio IDs have no effect yet.
 
 ## Aircraft list
 
-The Main Menu opens the aircraft list at `/aircraft`. Each aircraft shows its
-tail fin, registration, and type, and its configurations as buttons. One tap
-selects the aircraft and the configuration together. With one configuration,
-the list shows no configuration name. Instead, one button selects the aircraft,
-and the active aircraft has no button.
+The Main Menu opens the aircraft list at `/aircraft`. The list is sorted by
+registration. Each aircraft shows its tail fin, registration, and type, and its
+configurations as buttons. One tap selects the aircraft and the configuration
+together. With one configuration, the list shows no configuration name.
+Instead, one button selects the aircraft, and the active aircraft has no button.
 
 The edit button opens the page of the aircraft at `/aircraft/<id>`. It shows the
 identity and the radio IDs. The pilot can remove the aircraft there after a
 confirmation. The core rejects the removal of the active aircraft, so one
 aircraft always remains.
 
-A button at the end of the list [adds an aircraft](#adding-an-aircraft).
+A button below the list [adds an aircraft](#adding-an-aircraft).
 
 The example aircraft shows the registration D-1234 and the word "example"
 behind its type. Updraft does not store this registration.

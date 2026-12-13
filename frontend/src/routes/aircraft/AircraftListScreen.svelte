@@ -3,6 +3,7 @@
 
   import { resolve } from '$app/paths';
 
+  import { aircraftRegistration } from '#lib/aircraft-label.js';
   import Button from '#lib/Button.svelte';
   import { m } from '#lib/paraglide/messages.js';
   import ScreenScaffold from '#lib/ScreenScaffold.svelte';
@@ -18,6 +19,11 @@
   let { aircraft, onSelect, onAdd }: Props = $props();
 
   let failed = $state(false);
+  let sorted = $derived(
+    [...(aircraft?.aircraft ?? [])].sort((a, b) =>
+      aircraftRegistration(a).localeCompare(aircraftRegistration(b)),
+    ),
+  );
 
   async function select(aircraftId: string, configurationId: string): Promise<void> {
     failed = false;
@@ -37,7 +43,7 @@
   {#if failed}<p role="alert">{m.aircraft_select_failed()}</p>{/if}
   {#if aircraft}
     <div class="list">
-      {#each aircraft.aircraft as entry (entry.id)}
+      {#each sorted as entry (entry.id)}
         <AircraftCard
           aircraft={entry}
           activeConfigurationId={entry.id === aircraft.activeAircraftId

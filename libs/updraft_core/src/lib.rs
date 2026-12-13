@@ -4,6 +4,7 @@
 //! It performs no I/O, spawns no threads, and reads no clocks.
 
 mod aircraft;
+mod aircraft_suggestions;
 mod airspace;
 mod arrival_reserve;
 #[cfg(feature = "ts")]
@@ -41,6 +42,10 @@ pub use aircraft::{
     PublishedAircraftProfiles, RadioId, RemoveAircraftError, UnknownAircraft,
     UnknownAircraftPreset,
 };
+pub use aircraft_suggestions::{
+    AircraftPreset, AircraftPresetConfiguration, AircraftPresetFamily, AircraftSuggestionRecord,
+    AircraftSuggestions,
+};
 pub use airspace::{
     AirspaceCatalog, AirspaceLoadError, AirspaceSnapshot, AirspaceSource, AirspaceSourceStatus,
     AirspaceState, AirspaceStatus,
@@ -67,12 +72,12 @@ pub use glide_performance::{
 };
 pub use input::{
     AddExternalDevice, Bytes, ChangeSetting, ConnectionChanged, DeleteExternalDevice,
-    EditExternalDevice, GetAirspaceSnapshot, GetGlideSnapshot, GetWaypointCatalog,
-    GetWaypointSnapshot, Input, InternalGps, RemoveAircraft, ReorderExternalDevices,
-    ReplaceAircraft, ReplaceAirspaceCatalog, ReplaceFlarmnetDatabase, ReplaceWaypointCatalog,
-    SelectAircraft, SetBallast, SetBugs, SetEnergyCompensation, SetExternalDeviceEnabled,
-    SetFlarmPositionCorrection, SetMacCready, SetQnh, Start, TerrainElevation, Tick, Update,
-    UtcTick,
+    EditExternalDevice, GetAirspaceSnapshot, GetFlarmnetDatabase, GetGlideSnapshot,
+    GetWaypointCatalog, GetWaypointSnapshot, Input, InternalGps, RemoveAircraft,
+    ReorderExternalDevices, ReplaceAircraft, ReplaceAirspaceCatalog, ReplaceFlarmnetDatabase,
+    ReplaceWaypointCatalog, SelectAircraft, SetBallast, SetBugs, SetEnergyCompensation,
+    SetExternalDeviceEnabled, SetFlarmPositionCorrection, SetMacCready, SetQnh, Start,
+    TerrainElevation, Tick, Update, UtcTick,
 };
 pub use ownship::{DomainState, GpsSnapshot, Selected, SourceId, Timed};
 pub use position_jump::PositionJumpCheck;

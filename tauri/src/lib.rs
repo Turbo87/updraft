@@ -152,6 +152,8 @@ pub fn run() {
             ipc::set_airspace_enabled,
             ipc::change_setting,
             aircraft::get_aircraft_presets,
+            aircraft::get_aircraft_preset_families,
+            aircraft::suggest_aircraft,
             aircraft::set_aircraft_preset,
             aircraft::select_aircraft,
             aircraft::remove_aircraft,

@@ -3,8 +3,9 @@ use std::fs::File;
 use std::io::{BufReader, ErrorKind};
 use std::path::PathBuf;
 use updraft_core::{
-    AircraftConfigurationId, AircraftId, AircraftPresetOption, AircraftProfiles, RemoveAircraft,
-    ReplaceAircraft, SelectAircraft,
+    AircraftConfigurationId, AircraftId, AircraftPresetFamily, AircraftPresetOption,
+    AircraftProfiles, AircraftSuggestions, GetFlarmnetDatabase, RemoveAircraft, ReplaceAircraft,
+    SelectAircraft,
 };
 use uuid::Uuid;
 
@@ -88,6 +89,27 @@ pub fn get_aircraft_presets() -> Vec<AircraftPresetOption> {
     AircraftPresetOption::all().collect()
 }
 
+/// Returns all aircraft presets that the pilot can select, grouped by family.
+#[tauri::command]
+pub fn get_aircraft_preset_families() -> Vec<AircraftPresetFamily> {
+    AircraftPresetFamily::all().collect()
+}
+
+/// Returns the values that FlarmNet suggests for a registration.
+///
+/// # Errors
+///
+/// Returns an error if the driver stopped.
+#[tauri::command]
+pub async fn suggest_aircraft(
+    registration: String,
+    handle: tauri::State<'_, DriverHandle>,
+) -> Result<AircraftSuggestions, String> {
+    let database = handle.send(GetFlarmnetDatabase).await;
+    let database = database.map_err(|error| error.to_string())?;
+    Ok(AircraftSuggestions::new(&database, &registration))
+}
+
 /// Replaces all aircraft with a new aircraft from a preset configuration.
 ///
 /// # Errors
@@ -158,14 +180,16 @@ mod tests {
     use super::*;
     use crate::driver::{Callbacks, Driver};
     use crate::json_file;
-    use crate::test_support::{example_aircraft, invoke};
+    use crate::test_support::{example_aircraft, invoke, spawn_driver};
     use claims::{assert_err, assert_ok, assert_some};
     use serde_json::json;
     use std::path::Path;
+    use std::sync::Arc;
     use std::time::Duration;
     use tempfile::tempdir;
     use tracing_test::traced_test;
-    use updraft_core::{AirspaceState, SettingsSnapshot};
+    use updraft_core::{AirspaceState, ReplaceFlarmnetDatabase, SettingsSnapshot};
+    use updraft_flarmnet::FlarmnetDatabase;
 
     /// Returns the only aircraft as `preset/configuration`.
     fn only_preset(profiles: &AircraftProfiles) -> String {
@@ -363,6 +387,45 @@ mod tests {
         assert_ok!(invoke(&app, "remove_aircraft", inactive));
         let persisted = assert_some!(persisted_rx.recv().await);
         assert_eq!(only_aircraft_id(&persisted), ls_8);
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn suggestions_use_the_flarmnet_database_of_the_core() {
+        let handle = spawn_driver(
+            SettingsSnapshot::default(),
+            AirspaceState::none_at_startup(),
+        );
+        let json =
+            json!([{ "flarm_id": "DD0007", "registration": "D-0007", "plane_type": "LS-7" }]);
+        let database = FlarmnetDatabase::from_json(json.to_string().as_bytes());
+        let replace = ReplaceFlarmnetDatabase(Arc::new(assert_ok!(database)));
+        assert_ok!(handle.send(replace).await);
+        let app = tauri::test::mock_builder()
+            .manage(handle)
+            .invoke_handler(tauri::generate_handler![
+                get_aircraft_preset_families,
+                suggest_aircraft
+            ])
+            .build(tauri::test::mock_context(tauri::test::noop_assets()))
+            .expect("the mock app should build");
+
+        let suggestions = invoke(&app, "suggest_aircraft", json!({ "registration": "d0007" }));
+        let suggestions = assert_ok!(suggestions);
+        assert_eq!(suggestions["presetIds"], json!(["ls-7"]));
+
+        let families = assert_ok!(invoke(&app, "get_aircraft_preset_families", json!({})));
+        let families = assert_some!(families.as_array());
+        let family = assert_some!(families.iter().find(|family| family["name"] == "ASK 23"));
+        let expected = json!({
+            "name": "ASK 23",
+            "presets": [{
+                "id": "ask-23",
+                "name": "ASK 23",
+                "alternativeNames": [],
+                "configurations": [{ "id": "default", "name": null }],
+            }],
+        });
+        assert_eq!(*family, expected);
     }
 
     fn only_aircraft_id(profiles: &AircraftProfiles) -> Uuid {

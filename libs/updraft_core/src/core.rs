@@ -1135,6 +1135,14 @@ impl Input for crate::ReplaceWaypointCatalog {
     }
 }
 
+impl Input for crate::GetFlarmnetDatabase {
+    type Response = Arc<FlarmnetDatabase>;
+
+    fn apply_to(self, core: &mut Core, _: Timestamp) -> Update<Self::Response> {
+        Update::empty().with_response(core.flarmnet.clone())
+    }
+}
+
 impl Input for crate::GetWaypointCatalog {
     type Response = Arc<crate::WaypointCatalog>;
 

@@ -318,6 +318,11 @@ impl private::Sealed for TerrainElevation {}
 pub struct ReplaceFlarmnetDatabase(pub Arc<updraft_flarmnet::FlarmnetDatabase>);
 impl private::Sealed for ReplaceFlarmnetDatabase {}
 
+/// Returns the traffic identity records without a copy.
+#[derive(Clone, Copy, Debug)]
+pub struct GetFlarmnetDatabase;
+impl private::Sealed for GetFlarmnetDatabase {}
+
 #[derive(Clone, Debug)]
 pub struct SetNavigationTarget(pub Option<crate::NavigationTarget>);
 impl private::Sealed for SetNavigationTarget {}

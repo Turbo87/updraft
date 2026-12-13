@@ -17,7 +17,7 @@ a group of aircraft presets that pilots know under one name, such as Discus 2. I
 a read-only, built-in catalogue entry for one airframe variant (fuselage and engine), with one or more preset configurations. Not a device config.
 
 **Aircraft profile**:
-a specific user aircraft (registration, callsign) created from a preset or from scratch, with per-field overrides. Only one active at a time.
+a specific user aircraft (registration, competition ID) created from a preset or from scratch, with per-field overrides. Only one active at a time.
 
 **Airspeed source**:
 a device that supplies measured true or indicated airspeed.
@@ -28,6 +28,9 @@ Bluetooth Low Energy.
 
 **Client**:
 a frontend connected to the core (local Tauri webview, browser, or secondary client on another phone/tablet). Never a connected instrument.
+
+**Competition ID**:
+the letters and digits on the tail fin of a glider, such as AB. FlarmNet calls it the call sign.
 
 **Control sheet**:
 a sheet over the Flight View with a few controls for the flight, such as the QNH, opened by the Main Menu.
@@ -141,6 +144,9 @@ standard pressure reference (1013.25 hPa). basis for flight levels.
 
 **QNH**:
 local sea-level pressure setting. makes the altimeter read altitude AMSL.
+
+**Radio ID**:
+the address with six hexadecimal digits that a FLARM device or a transponder of the aircraft transmits.
 
 **Reach polygon**:
 area reachable in glide from current position, terrain-aware.

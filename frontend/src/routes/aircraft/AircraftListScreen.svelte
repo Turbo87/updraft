@@ -1,0 +1,62 @@
+<script lang="ts">
+  import type { PublishedAircraftProfiles } from '#lib/protocol/generated/PublishedAircraftProfiles.js';
+
+  import { resolve } from '$app/paths';
+
+  import { m } from '#lib/paraglide/messages.js';
+  import ScreenScaffold from '#lib/ScreenScaffold.svelte';
+  import AircraftCard from './AircraftCard.svelte';
+
+  type Props = {
+    /** `null` until the first topic arrives. */
+    aircraft: PublishedAircraftProfiles | null;
+    onSelect: (aircraftId: string, configurationId: string) => Promise<void>;
+  };
+
+  let { aircraft, onSelect }: Props = $props();
+
+  let failed = $state(false);
+
+  async function select(aircraftId: string, configurationId: string): Promise<void> {
+    failed = false;
+    try {
+      await onSelect(aircraftId, configurationId);
+    } catch {
+      failed = true;
+    }
+  }
+</script>
+
+<ScreenScaffold
+  backHref={resolve('/menu')}
+  backLabel={m.back_to_main_menu()}
+  title={m.aircraft_heading()}
+>
+  {#if failed}<p role="alert">{m.aircraft_select_failed()}</p>{/if}
+  {#if aircraft}
+    <div class="list">
+      {#each aircraft.aircraft as entry (entry.id)}
+        <AircraftCard
+          aircraft={entry}
+          activeConfigurationId={entry.id === aircraft.activeAircraftId
+            ? aircraft.activeConfigurationId
+            : null}
+          onSelect={(configurationId) => void select(entry.id, configurationId)}
+        />
+      {/each}
+    </div>
+  {/if}
+</ScreenScaffold>
+
+<style>
+  .list {
+    display: grid;
+    gap: var(--space-4);
+  }
+
+  p {
+    margin: 0 0 var(--space-4);
+    color: var(--color-error-text);
+    font: var(--text-row-detail);
+  }
+</style>

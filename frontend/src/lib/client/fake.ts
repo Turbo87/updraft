@@ -1,3 +1,5 @@
+import type { AircraftConfigurationId } from '#lib/protocol/generated/AircraftConfigurationId.js';
+import type { AircraftId } from '#lib/protocol/generated/AircraftId.js';
 import type { AircraftPresetOption } from '#lib/protocol/generated/AircraftPresetOption.js';
 import type { ChangeSetting } from '#lib/protocol/generated/ChangeSetting.js';
 import type { ConnectionSpec } from '#lib/protocol/generated/ConnectionSpec.js';
@@ -56,6 +58,8 @@ export type NavigationCommand =
 export type SettingsCommand =
   | ['changeSetting', ChangeSetting]
   | ['setAircraftPreset', string, string]
+  | ['selectAircraft', AircraftId, AircraftConfigurationId]
+  | ['removeAircraft', AircraftId]
   | ['setEnergyCompensation', boolean]
   | ['setFlarmPositionCorrection', boolean]
   | ['setMacCready', number]
@@ -435,6 +439,17 @@ export class FakeClient implements UpdraftClient {
 
   async setAircraftPreset(presetId: string, configurationId: string): Promise<void> {
     this.settingsCommands.push(['setAircraftPreset', presetId, configurationId]);
+  }
+
+  async selectAircraft(
+    aircraftId: AircraftId,
+    configurationId: AircraftConfigurationId,
+  ): Promise<void> {
+    this.settingsCommands.push(['selectAircraft', aircraftId, configurationId]);
+  }
+
+  async removeAircraft(aircraftId: AircraftId): Promise<void> {
+    this.settingsCommands.push(['removeAircraft', aircraftId]);
   }
 
   async setEnergyCompensation(enabled: boolean): Promise<void> {

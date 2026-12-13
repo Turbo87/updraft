@@ -1,4 +1,4 @@
-use serde::{Deserialize, Deserializer, Serialize};
+use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use updraft_aircraft_presets::{FAMILIES, Preset, PresetConfiguration};
 use updraft_polar::{GlidePolar, PolarCoefficients};
 use uuid::Uuid;
@@ -13,12 +13,49 @@ pub struct AircraftId(pub Uuid);
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct AircraftConfigurationId(pub Uuid);
 
+/// The address that a transponder or a FLARM device transmits for an aircraft.
+///
+/// The serialized form has six hexadecimal digits, for example `DD1234`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(type = "string"))]
+pub struct RadioId(u32);
+
+impl TryFrom<&str> for RadioId {
+    type Error = InvalidRadioId;
+
+    /// Parses six hexadecimal digits in uppercase or lowercase.
+    fn try_from(id: &str) -> Result<Self, InvalidRadioId> {
+        if id.len() != 6 || !id.bytes().all(|byte| byte.is_ascii_hexdigit()) {
+            return Err(InvalidRadioId);
+        }
+        u32::from_str_radix(id, 16)
+            .map(Self)
+            .map_err(|_| InvalidRadioId)
+    }
+}
+
+impl Serialize for RadioId {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.collect_str(&format_args!("{:06X}", self.0))
+    }
+}
+
+impl<'de> Deserialize<'de> for RadioId {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let id = String::deserialize(deserializer)?;
+        Self::try_from(id.as_str()).map_err(serde::de::Error::custom)
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
+#[error("Radio ID must have six hexadecimal digits")]
+pub struct InvalidRadioId;
+
 /// All aircraft of the pilot and the selection of the active one.
 ///
 /// The active configuration always belongs to the active aircraft, and both
 /// exist. Deserialization fails for a selection that breaks this rule.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
-#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct AircraftProfiles {
     active_aircraft_id: AircraftId,
@@ -28,10 +65,19 @@ pub struct AircraftProfiles {
 
 /// One aircraft of the pilot, created from an aircraft preset.
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize)]
-#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct Aircraft {
     pub id: AircraftId,
+    /// The registration, for example "D-1234". Only the example aircraft of a
+    /// new installation has none.
+    #[serde(default)]
+    pub registration: Option<String>,
+    /// The ID on the tail fin, for example "AB".
+    #[serde(default)]
+    pub competition_id: Option<String>,
+    /// The addresses of the devices that are installed in the aircraft.
+    #[serde(default)]
+    pub radio_ids: Vec<RadioId>,
     /// The permanent ID of the preset. This version of Updraft does not always
     /// know the preset, for example after a downgrade.
     pub preset_id: String,
@@ -40,7 +86,6 @@ pub struct Aircraft {
 
 /// One state of the wing of an [`Aircraft`], for example with 18 m tips.
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize)]
-#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct AircraftConfiguration {
     pub id: AircraftConfigurationId,
@@ -72,6 +117,9 @@ impl AircraftProfiles {
             active_configuration_id: configuration_id,
             aircraft: vec![Aircraft {
                 id,
+                registration: None,
+                competition_id: None,
+                radio_ids: Vec::new(),
                 preset_id,
                 configurations: vec![configuration],
             }],
@@ -99,15 +147,63 @@ impl AircraftProfiles {
         GlidePolar::new(coefficients, preset.polar.reference_mass)
     }
 
+    /// Returns the profiles with the names from the presets.
+    pub fn published(&self) -> PublishedAircraftProfiles {
+        PublishedAircraftProfiles {
+            active_aircraft_id: self.active_aircraft_id,
+            active_configuration_id: self.active_configuration_id,
+            aircraft: self.aircraft.iter().map(Aircraft::published).collect(),
+        }
+    }
+
+    /// Makes a configuration of an aircraft the active one.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the aircraft does not exist, or if it does not have
+    /// this configuration.
+    pub fn select(
+        &mut self,
+        aircraft_id: AircraftId,
+        configuration_id: AircraftConfigurationId,
+    ) -> Result<(), UnknownAircraft> {
+        self.configuration(aircraft_id, configuration_id)
+            .ok_or(UnknownAircraft)?;
+        self.active_aircraft_id = aircraft_id;
+        self.active_configuration_id = configuration_id;
+        Ok(())
+    }
+
+    /// Removes an aircraft.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the aircraft is active or does not exist.
+    pub fn remove(&mut self, id: AircraftId) -> Result<(), RemoveAircraftError> {
+        if id == self.active_aircraft_id {
+            return Err(RemoveAircraftError::Active);
+        }
+        let mut aircraft = self.aircraft.iter();
+        let index = aircraft
+            .position(|aircraft| aircraft.id == id)
+            .ok_or(RemoveAircraftError::Unknown)?;
+        self.aircraft.remove(index);
+        Ok(())
+    }
+
     fn active(&self) -> Option<(&Aircraft, &AircraftConfiguration)> {
-        let aircraft = self
-            .aircraft
-            .iter()
-            .find(|aircraft| aircraft.id == self.active_aircraft_id)?;
-        let configuration = aircraft
-            .configurations
-            .iter()
-            .find(|configuration| configuration.id == self.active_configuration_id)?;
+        self.configuration(self.active_aircraft_id, self.active_configuration_id)
+    }
+
+    fn configuration(
+        &self,
+        aircraft_id: AircraftId,
+        id: AircraftConfigurationId,
+    ) -> Option<(&Aircraft, &AircraftConfiguration)> {
+        let mut aircraft = self.aircraft.iter();
+        let aircraft = aircraft.find(|aircraft| aircraft.id == aircraft_id)?;
+        let mut configurations = aircraft.configurations.iter();
+        let configuration = configurations.find(|configuration| configuration.id == id)?;
         Some((aircraft, configuration))
     }
 }
@@ -146,18 +242,82 @@ impl Aircraft {
     ) -> Option<&'static PresetConfiguration> {
         preset_configuration(&self.preset_id, &configuration.preset_configuration_id)
     }
+
+    fn published(&self) -> PublishedAircraft {
+        let configurations = self.configurations.iter();
+        PublishedAircraft {
+            id: self.id,
+            registration: self.registration.clone(),
+            competition_id: self.competition_id.clone(),
+            radio_ids: self.radio_ids.clone(),
+            preset_id: self.preset_id.clone(),
+            type_name: preset(&self.preset_id).map(|preset| preset.name),
+            configurations: configurations
+                .map(|configuration| PublishedAircraftConfiguration {
+                    id: configuration.id,
+                    preset_configuration_id: configuration.preset_configuration_id.clone(),
+                    name: self
+                        .preset_configuration(configuration)
+                        .and_then(|preset| preset.name),
+                })
+                .collect(),
+        }
+    }
+}
+
+/// The projection of [`AircraftProfiles`] for clients.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(rename_all = "camelCase")]
+pub struct PublishedAircraftProfiles {
+    pub active_aircraft_id: AircraftId,
+    pub active_configuration_id: AircraftConfigurationId,
+    pub aircraft: Vec<PublishedAircraft>,
+}
+
+/// An [`Aircraft`] with the names from its preset.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(rename_all = "camelCase")]
+pub struct PublishedAircraft {
+    pub id: AircraftId,
+    /// The registration, or `null` for the example aircraft.
+    pub registration: Option<String>,
+    pub competition_id: Option<String>,
+    pub radio_ids: Vec<RadioId>,
+    pub preset_id: String,
+    /// The name of the preset, for example "LS 8", or `null` if this version of
+    /// Updraft does not know the preset.
+    pub type_name: Option<&'static str>,
+    pub configurations: Vec<PublishedAircraftConfiguration>,
+}
+
+/// An [`AircraftConfiguration`] with the name from its preset.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(rename_all = "camelCase")]
+pub struct PublishedAircraftConfiguration {
+    pub id: AircraftConfigurationId,
+    pub preset_configuration_id: String,
+    /// The name, for example "18 m", or `null` if the preset does not name its
+    /// only configuration. It is also `null` if this version of Updraft does not
+    /// know the configuration.
+    pub name: Option<&'static str>,
 }
 
 fn presets() -> impl Iterator<Item = &'static Preset> {
     FAMILIES.iter().flat_map(|family| family.presets)
 }
 
+fn preset(id: &str) -> Option<&'static Preset> {
+    presets().find(|preset| preset.id == id)
+}
+
 fn preset_configuration(
     preset_id: &str,
     configuration_id: &str,
 ) -> Option<&'static PresetConfiguration> {
-    presets()
-        .find(|preset| preset.id == preset_id)?
+    preset(preset_id)?
         .configurations
         .iter()
         .find(|configuration| configuration.id == configuration_id)
@@ -166,6 +326,18 @@ fn preset_configuration(
 #[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
 #[error("Unknown aircraft preset")]
 pub struct UnknownAircraftPreset;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
+#[error("Unknown aircraft or aircraft configuration")]
+pub struct UnknownAircraft;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
+pub enum RemoveAircraftError {
+    #[error("Unknown aircraft")]
+    Unknown,
+    #[error("The active aircraft cannot be removed")]
+    Active,
+}
 
 /// One configuration of an aircraft preset that the pilot can select.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
@@ -226,6 +398,9 @@ mod tests {
           "aircraft": [
             {
               "id": "00000000-0000-0000-0000-000000000001",
+              "registration": null,
+              "competitionId": null,
+              "radioIds": [],
               "presetId": "ls-8",
               "configurations": [
                 {
@@ -241,6 +416,55 @@ mod tests {
         let json = assert_ok!(serde_json::to_string(&profiles));
         let restored: AircraftProfiles = assert_ok!(serde_json::from_str(&json));
         assert_eq!(restored, profiles);
+    }
+
+    #[test]
+    fn identity_serializes_to_json_and_back() {
+        let mut json = assert_ok!(serde_json::to_value(AircraftProfiles::example(
+            AIRCRAFT,
+            CONFIGURATION,
+        )));
+        json["aircraft"][0]["registration"] = json!("D-1234");
+        json["aircraft"][0]["competitionId"] = json!("aB");
+        json["aircraft"][0]["radioIds"] = json!(["DD1234", "00000F"]);
+
+        let profiles: AircraftProfiles = assert_ok!(serde_json::from_value(json.clone()));
+        let [aircraft] = profiles.aircraft() else {
+            panic!("expected one aircraft");
+        };
+        claims::assert_some_eq!(&aircraft.registration, "D-1234");
+        claims::assert_some_eq!(&aircraft.competition_id, "aB");
+        assert_eq!(aircraft.radio_ids, [RadioId(0xDD1234), RadioId(0xF)]);
+        assert_eq!(assert_ok!(serde_json::to_value(profiles)), json);
+    }
+
+    #[test]
+    fn published_profiles_have_the_names_from_the_presets() {
+        let names = |preset_id: &str, configuration_id: &str| {
+            let mut json = assert_ok!(serde_json::to_value(AircraftProfiles::example(
+                AIRCRAFT,
+                CONFIGURATION,
+            )));
+            json["aircraft"][0]["presetId"] = json!(preset_id);
+            let configuration = &mut json["aircraft"][0]["configurations"][0];
+            configuration["presetConfigurationId"] = json!(configuration_id);
+            let profiles: AircraftProfiles = assert_ok!(serde_json::from_value(json));
+            let aircraft = profiles.published().aircraft.remove(0);
+            (aircraft.type_name, aircraft.configurations[0].name)
+        };
+
+        assert_eq!(names("ls-8", "18m"), (Some("LS 8"), Some("18 m")));
+        assert_eq!(names("ask-21", "default"), (Some("ASK 21"), None));
+        assert_eq!(names("ls-8", "unknown"), (Some("LS 8"), None));
+        assert_eq!(names("unknown", "18m"), (None, None));
+    }
+
+    #[test]
+    fn radio_ids_have_six_hexadecimal_digits() {
+        assert_eq!(assert_ok!(RadioId::try_from("dd1234")), RadioId(0xDD1234));
+        for id in ["", "DD123", "DD12345", "GG1234", "+D1234"] {
+            assert_err_eq!(RadioId::try_from(id), InvalidRadioId);
+        }
     }
 
     #[test]
@@ -298,7 +522,10 @@ mod tests {
             });
             let profiles: AircraftProfiles = assert_ok!(serde_json::from_value(json.clone()));
             assert_none!(profiles.active_polar());
-            assert_eq!(assert_ok!(serde_json::to_value(profiles)), json);
+            let stored = assert_ok!(serde_json::to_value(profiles));
+            for pointer in ["/aircraft/0/presetId", "/aircraft/0/configurations"] {
+                assert_eq!(stored.pointer(pointer), json.pointer(pointer));
+            }
         }
     }
 

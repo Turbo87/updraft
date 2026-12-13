@@ -36,7 +36,9 @@ mod waypoints;
 
 pub use aircraft::{
     Aircraft, AircraftConfiguration, AircraftConfigurationId, AircraftId, AircraftPresetOption,
-    AircraftProfiles, UnknownAircraftPreset,
+    AircraftProfiles, InvalidRadioId, PublishedAircraft, PublishedAircraftConfiguration,
+    PublishedAircraftProfiles, RadioId, RemoveAircraftError, UnknownAircraft,
+    UnknownAircraftPreset,
 };
 pub use airspace::{
     AirspaceCatalog, AirspaceLoadError, AirspaceSnapshot, AirspaceSource, AirspaceSourceStatus,
@@ -65,10 +67,11 @@ pub use glide_performance::{
 pub use input::{
     AddExternalDevice, Bytes, ChangeSetting, ConnectionChanged, DeleteExternalDevice,
     EditExternalDevice, GetAirspaceSnapshot, GetGlideSnapshot, GetWaypointCatalog,
-    GetWaypointSnapshot, Input, InternalGps, ReorderExternalDevices, ReplaceAircraft,
-    ReplaceAirspaceCatalog, ReplaceFlarmnetDatabase, ReplaceWaypointCatalog, SetBallast, SetBugs,
-    SetEnergyCompensation, SetExternalDeviceEnabled, SetFlarmPositionCorrection, SetMacCready,
-    SetQnh, Start, TerrainElevation, Tick, Update, UtcTick,
+    GetWaypointSnapshot, Input, InternalGps, RemoveAircraft, ReorderExternalDevices,
+    ReplaceAircraft, ReplaceAirspaceCatalog, ReplaceFlarmnetDatabase, ReplaceWaypointCatalog,
+    SelectAircraft, SetBallast, SetBugs, SetEnergyCompensation, SetExternalDeviceEnabled,
+    SetFlarmPositionCorrection, SetMacCready, SetQnh, Start, TerrainElevation, Tick, Update,
+    UtcTick,
 };
 pub use ownship::{DomainState, GpsSnapshot, Selected, SourceId, Timed};
 pub use position_jump::PositionJumpCheck;

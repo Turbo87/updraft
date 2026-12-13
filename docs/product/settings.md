@@ -12,6 +12,7 @@ The Flight View Menu control opens the Main Menu at `/menu`. It links to these
 pages:
 
 - `/navigation`
+- `/aircraft`, the [aircraft list](aircraft.md#aircraft-list)
 - `/flight-controls`
 - `/qnh`, the [control sheet](flight-view.md#control-sheets) for the QNH
 - `/settings`
@@ -37,8 +38,8 @@ pages:
 - `/settings/data`
 - `/settings/devices`
 
-Each category page links back to `/settings`. The Flight controls and About
-pages and `/settings` link back to `/menu`. Navigation links back to the
+Each category page links back to `/settings`. The aircraft list, the Flight
+controls and About pages, and `/settings` link back to `/menu`. Navigation links back to the
 screen that opened it, the Main Menu or the Flight View. Its detail pages keep
 this origin. Device creation and editing use routes below `/settings/devices`.
 

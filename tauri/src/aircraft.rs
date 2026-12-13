@@ -3,7 +3,8 @@ use std::fs::File;
 use std::io::{BufReader, ErrorKind};
 use std::path::PathBuf;
 use updraft_core::{
-    AircraftConfigurationId, AircraftId, AircraftPresetOption, AircraftProfiles, ReplaceAircraft,
+    AircraftConfigurationId, AircraftId, AircraftPresetOption, AircraftProfiles, RemoveAircraft,
+    ReplaceAircraft, SelectAircraft,
 };
 use uuid::Uuid;
 
@@ -110,6 +111,45 @@ pub async fn set_aircraft_preset(
     handle
         .send(ReplaceAircraft(aircraft))
         .await
+        .map_err(|error| error.to_string())
+}
+
+/// Makes a configuration of an aircraft the active one.
+///
+/// # Errors
+///
+/// Returns an error if the aircraft does not have this configuration, or if the
+/// driver stopped.
+#[tauri::command]
+pub async fn select_aircraft(
+    aircraft_id: AircraftId,
+    configuration_id: AircraftConfigurationId,
+    handle: tauri::State<'_, DriverHandle>,
+) -> Result<(), String> {
+    let select = SelectAircraft {
+        aircraft_id,
+        configuration_id,
+    };
+    let result = handle.send(select).await;
+    result
+        .map_err(|error| error.to_string())?
+        .map_err(|error| error.to_string())
+}
+
+/// Removes an aircraft.
+///
+/// # Errors
+///
+/// Returns an error if the aircraft is active or unknown, or if the driver
+/// stopped.
+#[tauri::command]
+pub async fn remove_aircraft(
+    aircraft_id: AircraftId,
+    handle: tauri::State<'_, DriverHandle>,
+) -> Result<(), String> {
+    let result = handle.send(RemoveAircraft { aircraft_id }).await;
+    result
+        .map_err(|error| error.to_string())?
         .map_err(|error| error.to_string())
 }
 
@@ -256,5 +296,77 @@ mod tests {
         assert_ok!(invoke(&app, "set_aircraft_preset", known));
         let persisted = assert_some!(persisted_rx.recv().await);
         assert_eq!(only_preset(&persisted), "ls-8/18m");
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn list_commands_select_and_remove_aircraft() {
+        let [ls_8, ls_8_15m, ls_8_18m, ask_21, ask_21_default] =
+            std::array::from_fn(|_| Uuid::new_v4());
+        let profiles = assert_ok!(serde_json::from_value(json!({
+            "activeAircraftId": ls_8,
+            "activeConfigurationId": ls_8_15m,
+            "aircraft": [
+                {
+                    "id": ls_8,
+                    "presetId": "ls-8",
+                    "configurations": [
+                        { "id": ls_8_15m, "presetConfigurationId": "15m" },
+                        { "id": ls_8_18m, "presetConfigurationId": "18m" },
+                    ],
+                },
+                {
+                    "id": ask_21,
+                    "presetId": "ask-21",
+                    "configurations": [
+                        { "id": ask_21_default, "presetConfigurationId": "default" },
+                    ],
+                },
+            ],
+        })));
+        let (persisted_tx, mut persisted_rx) = tokio::sync::mpsc::unbounded_channel();
+        let handle = Driver::spawn(
+            SettingsSnapshot::default(),
+            profiles,
+            AirspaceState::none_at_startup(),
+            Default::default(),
+            Callbacks {
+                persist_aircraft: Box::new(move |aircraft| {
+                    assert_ok!(persisted_tx.send(aircraft));
+                }),
+                ..Callbacks::default()
+            },
+            Duration::from_secs(60),
+        );
+        let app = tauri::test::mock_builder()
+            .manage(handle)
+            .invoke_handler(tauri::generate_handler![select_aircraft, remove_aircraft])
+            .build(tauri::test::mock_context(tauri::test::noop_assets()))
+            .expect("the mock app should build");
+
+        let unknown = json!({ "aircraftId": ls_8, "configurationId": ask_21_default });
+        let error = assert_err!(invoke(&app, "select_aircraft", unknown));
+        assert_eq!(error, json!("Unknown aircraft or aircraft configuration"));
+
+        let known = json!({ "aircraftId": ls_8, "configurationId": ls_8_18m });
+        assert_ok!(invoke(&app, "select_aircraft", known));
+        let persisted = assert_some!(persisted_rx.recv().await);
+        let persisted = assert_ok!(serde_json::to_value(persisted));
+        assert_eq!(persisted["activeConfigurationId"], json!(ls_8_18m));
+
+        let active = json!({ "aircraftId": ls_8 });
+        let error = assert_err!(invoke(&app, "remove_aircraft", active));
+        assert_eq!(error, json!("The active aircraft cannot be removed"));
+
+        let inactive = json!({ "aircraftId": ask_21 });
+        assert_ok!(invoke(&app, "remove_aircraft", inactive));
+        let persisted = assert_some!(persisted_rx.recv().await);
+        assert_eq!(only_aircraft_id(&persisted), ls_8);
+    }
+
+    fn only_aircraft_id(profiles: &AircraftProfiles) -> Uuid {
+        let [aircraft] = profiles.aircraft() else {
+            panic!("expected one aircraft");
+        };
+        aircraft.id.0
     }
 }

@@ -6,7 +6,7 @@ import '../app.css';
 
 import MainMenuScreen from './MainMenuScreen.svelte';
 
-const props = { qnh: 1013, onOpenQnh: () => {} };
+const props = { aircraft: 'D-0008', qnh: 1013, onOpenQnh: () => {} };
 
 describe('MainMenuScreen.svelte', () => {
   it('links to every menu section and back to the Flight View', async () => {
@@ -22,6 +22,9 @@ describe('MainMenuScreen.svelte', () => {
       .element(page.getByRole('link', { name: 'Navigation' }))
       .toHaveAttribute('href', '/navigation');
     await expect
+      .element(page.getByRole('link', { name: 'Aircraft D-0008' }))
+      .toHaveAttribute('href', '/aircraft');
+    await expect
       .element(page.getByRole('link', { name: 'Flight controls' }))
       .toHaveAttribute('href', '/flight-controls');
     await expect
@@ -35,7 +38,7 @@ describe('MainMenuScreen.svelte', () => {
       .toHaveAttribute('href', '/about');
     expect(
       page.getByRole('navigation', { name: 'Main menu' }).element().querySelectorAll('a'),
-    ).toHaveLength(6);
+    ).toHaveLength(7);
   });
 
   it('keeps an unavailable build date visible as an unknown value', async () => {

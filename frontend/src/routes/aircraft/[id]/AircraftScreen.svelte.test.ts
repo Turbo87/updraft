@@ -1,0 +1,57 @@
+import { describe, expect, it, vi } from 'vitest';
+import { render } from 'vitest-browser-svelte';
+import { page } from 'vitest/browser';
+
+import { fleetFixture } from '#lib/aircraft.fixture.js';
+import AircraftScreen from './AircraftScreen.svelte';
+
+const aircraft = fleetFixture();
+const [ls8, ask21] = aircraft.aircraft;
+const removeButton = page.getByRole('button', { name: 'Remove aircraft' });
+const confirmation = page.getByRole('alertdialog', { name: 'Remove D-0021?' });
+
+describe('AircraftScreen.svelte', () => {
+  it('shows the identity of the aircraft', async () => {
+    render(AircraftScreen, { aircraft: ls8!, active: true, onRemove: vi.fn() });
+
+    await expect.element(page.getByText('D-0008')).toBeVisible();
+    await expect.element(page.getByText('LS 8', { exact: true })).toBeVisible();
+    let radioIds = page.getByRole('list', { name: 'Radio IDs' }).getByRole('listitem');
+    expect(radioIds.elements().map((item) => item.textContent)).toEqual(['DD0008', '3E0008']);
+  });
+
+  it('does not offer to remove the active aircraft', async () => {
+    render(AircraftScreen, { aircraft: ls8!, active: true, onRemove: vi.fn() });
+
+    await expect
+      .element(page.getByText('To remove this aircraft, select another one first.'))
+      .toBeVisible();
+    await expect.element(removeButton).not.toBeInTheDocument();
+  });
+
+  it('asks before it removes the aircraft', async () => {
+    let onRemove = vi.fn().mockResolvedValue(undefined);
+    render(AircraftScreen, { aircraft: ask21!, active: false, onRemove });
+
+    await removeButton.click();
+    await confirmation.getByRole('button', { name: 'Cancel' }).click();
+    await expect.element(confirmation).not.toBeInTheDocument();
+    expect(onRemove).not.toHaveBeenCalled();
+
+    await removeButton.click();
+    await confirmation.getByRole('button', { name: 'Remove aircraft' }).click();
+    expect(onRemove).toHaveBeenCalledOnce();
+  });
+
+  it('keeps the confirmation open when the removal fails', async () => {
+    let onRemove = vi.fn().mockRejectedValue(new Error('driver stopped'));
+    render(AircraftScreen, { aircraft: ask21!, active: false, onRemove });
+
+    await removeButton.click();
+    await confirmation.getByRole('button', { name: 'Remove aircraft' }).click();
+
+    await expect
+      .element(confirmation.getByRole('alert'))
+      .toHaveTextContent('Could not remove the aircraft. Try again.');
+  });
+});

@@ -81,6 +81,7 @@ mod mosquito;
 mod nimbus_2;
 mod nimbus_3;
 mod nimbus_4;
+mod nimbus_4d;
 mod orlik;
 mod pegase;
 mod perkoz;
@@ -201,6 +202,7 @@ pub const FAMILIES: &[Family] = &[
     nimbus_2::FAMILY,
     nimbus_3::FAMILY,
     nimbus_4::FAMILY,
+    nimbus_4d::FAMILY,
     orlik::FAMILY,
     pegase::FAMILY,
     perkoz::FAMILY,

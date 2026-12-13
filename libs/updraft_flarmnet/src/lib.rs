@@ -1,4 +1,5 @@
-//! United FlarmNet records, JSON validation, and lookup by aircraft address.
+//! United FlarmNet records, JSON validation, and lookup by aircraft address or
+//! registration.
 
 use serde::de::Error as _;
 use serde::{Deserialize, Serialize};
@@ -62,4 +63,25 @@ impl FlarmnetDatabase {
     pub fn lookup(&self, address: u32) -> Option<&FlarmnetRecord> {
         self.records.get(&address)
     }
+
+    /// Returns the records with this registration, sorted by address.
+    ///
+    /// The comparison uses only letters and digits and ignores case, because
+    /// FlarmNet contains both `D-1234` and `d1234`. A registration can have
+    /// several records. The result is empty for a registration without letters
+    /// or digits.
+    pub fn lookup_registration(&self, registration: &str) -> impl Iterator<Item = &FlarmnetRecord> {
+        let key: String = registration_key(registration).collect();
+        self.records.values().filter(move |record| {
+            !key.is_empty() && registration_key(&record.registration).eq(key.chars())
+        })
+    }
+}
+
+/// The letters and digits of a registration in lowercase, for comparisons.
+fn registration_key(registration: &str) -> impl Iterator<Item = char> {
+    registration
+        .chars()
+        .filter(char::is_ascii_alphanumeric)
+        .map(|character| character.to_ascii_lowercase())
 }

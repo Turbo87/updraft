@@ -19,7 +19,6 @@ describe('SettingsStore', () => {
 
     let value = settingsFixture({
       locale: 'de',
-      polar: 'LS 8-18',
       climbAverageMethod: 'normalizedEma',
       hillshadeDirection: 'wind',
       trailColorMode: 'altitude',
@@ -44,7 +43,6 @@ describe('SettingsStore', () => {
 
     expect(store.current).toEqual({
       locale: null,
-      polar: 'LS 8',
       arrivalReserve: 200,
       climbAverageMethod: 'smoothed20s',
       hillshadeDirection: 'fixed',

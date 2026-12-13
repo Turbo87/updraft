@@ -143,12 +143,6 @@ pub enum ChangeSetting {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ReplaceAircraft(pub crate::AircraftProfiles);
 
-/// Selects the persisted glide polar.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct SetPolar {
-    pub polar: crate::PolarId,
-}
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct SetFlarmPositionCorrection {
     pub enabled: bool,
@@ -257,7 +251,6 @@ impl private::Sealed for ConnectionChanged {}
 impl private::Sealed for InternalGps {}
 impl private::Sealed for ChangeSetting {}
 impl private::Sealed for ReplaceAircraft {}
-impl private::Sealed for SetPolar {}
 impl private::Sealed for SetEnergyCompensation {}
 impl private::Sealed for SetFlarmPositionCorrection {}
 impl private::Sealed for SetMacCready {}

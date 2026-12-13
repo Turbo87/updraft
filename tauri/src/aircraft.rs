@@ -1,7 +1,10 @@
+use crate::driver::DriverHandle;
 use std::fs::File;
 use std::io::{BufReader, ErrorKind};
 use std::path::PathBuf;
-use updraft_core::{AircraftConfigurationId, AircraftId, AircraftProfiles};
+use updraft_core::{
+    AircraftConfigurationId, AircraftId, AircraftPresetOption, AircraftProfiles, ReplaceAircraft,
+};
 use uuid::Uuid;
 
 const FILE_NAME: &str = "aircraft.json";
@@ -79,15 +82,50 @@ pub fn new_ids() -> (AircraftId, AircraftConfigurationId) {
     )
 }
 
+#[tauri::command]
+pub fn get_aircraft_presets() -> Vec<AircraftPresetOption> {
+    AircraftPresetOption::all().collect()
+}
+
+/// Replaces all aircraft with a new aircraft from a preset configuration.
+///
+/// # Errors
+///
+/// Returns an error if the preset or its configuration does not exist, or if
+/// the driver stopped.
+#[tauri::command]
+pub async fn set_aircraft_preset(
+    preset_id: String,
+    configuration_id: String,
+    handle: tauri::State<'_, DriverHandle>,
+) -> Result<(), String> {
+    let (aircraft_id, aircraft_configuration_id) = new_ids();
+    let aircraft = AircraftProfiles::from_preset(
+        aircraft_id,
+        aircraft_configuration_id,
+        preset_id,
+        configuration_id,
+    )
+    .map_err(|error| error.to_string())?;
+    handle
+        .send(ReplaceAircraft(aircraft))
+        .await
+        .map_err(|error| error.to_string())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::driver::{Callbacks, Driver};
     use crate::json_file;
-    use claims::assert_ok;
+    use crate::test_support::{example_aircraft, invoke};
+    use claims::{assert_err, assert_ok, assert_some};
     use serde_json::json;
     use std::path::Path;
+    use std::time::Duration;
     use tempfile::tempdir;
     use tracing_test::traced_test;
+    use updraft_core::{AirspaceState, SettingsSnapshot};
 
     /// Returns the only aircraft as `preset/configuration`.
     fn only_preset(profiles: &AircraftProfiles) -> String {
@@ -179,5 +217,44 @@ mod tests {
         assert_eq!(only_preset(&profiles), "unknown/15m");
         assert_eq!(file_names(directory.path()), ["aircraft.json"]);
         assert!(logs_contain("Aircraft preset is unknown"));
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn preset_commands_select_a_listed_preset() {
+        let (persisted_tx, mut persisted_rx) = tokio::sync::mpsc::unbounded_channel();
+        let handle = Driver::spawn(
+            SettingsSnapshot::default(),
+            example_aircraft(),
+            AirspaceState::none_at_startup(),
+            Default::default(),
+            Callbacks {
+                persist_aircraft: Box::new(move |aircraft| {
+                    assert_ok!(persisted_tx.send(aircraft));
+                }),
+                ..Callbacks::default()
+            },
+            Duration::from_secs(60),
+        );
+        let app = tauri::test::mock_builder()
+            .manage(handle)
+            .invoke_handler(tauri::generate_handler![
+                get_aircraft_presets,
+                set_aircraft_preset
+            ])
+            .build(tauri::test::mock_context(tauri::test::noop_assets()))
+            .expect("the mock app should build");
+
+        let presets = assert_ok!(invoke(&app, "get_aircraft_presets", json!({})));
+        let option = json!({ "presetId": "ls-8", "configurationId": "18m", "name": "LS 8, 18 m" });
+        assert!(assert_some!(presets.as_array()).contains(&option));
+
+        let unknown = json!({ "presetId": "ls-8", "configurationId": "unknown" });
+        let error = assert_err!(invoke(&app, "set_aircraft_preset", unknown));
+        assert_eq!(error, json!("Unknown aircraft preset"));
+
+        let known = json!({ "presetId": "ls-8", "configurationId": "18m" });
+        assert_ok!(invoke(&app, "set_aircraft_preset", known));
+        let persisted = assert_some!(persisted_rx.recv().await);
+        assert_eq!(only_preset(&persisted), "ls-8/18m");
     }
 }

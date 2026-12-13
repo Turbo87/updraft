@@ -1,6 +1,7 @@
 <script lang="ts">
+  import type { AircraftPresetOption } from '#lib/protocol/generated/AircraftPresetOption.js';
+  import type { AircraftProfiles } from '#lib/protocol/generated/AircraftProfiles.js';
   import type { AltitudeUnit } from '#lib/protocol/generated/AltitudeUnit.js';
-  import type { PolarId } from '#lib/protocol/generated/PolarId.js';
 
   import { onMount } from 'svelte';
   import { resolve } from '$app/paths';
@@ -11,18 +12,31 @@
   import { convertAltitude } from './units';
 
   type Props = {
-    polar: PolarId;
-    getPolars: () => Promise<PolarId[]>;
-    setPolar: (polar: PolarId) => Promise<void>;
+    aircraft: AircraftProfiles | null;
+    getPresets: () => Promise<AircraftPresetOption[]>;
+    setPreset: (presetId: string, configurationId: string) => Promise<void>;
     arrivalReserve: number;
     altitudeUnit: AltitudeUnit;
     setArrivalReserve: (reserve: number) => Promise<void>;
   };
 
-  let { polar, getPolars, setPolar, arrivalReserve, altitudeUnit, setArrivalReserve }: Props =
+  let { aircraft, getPresets, setPreset, arrivalReserve, altitudeUnit, setArrivalReserve }: Props =
     $props();
 
-  let catalog = $state.raw<PolarId[] | null>(null);
+  let presets = $state.raw<AircraftPresetOption[] | null>(null);
+  /** The index of the active configuration in `presets`, or -1 for an unknown preset. */
+  let activeIndex = $derived.by(() => {
+    let active = aircraft?.aircraft.find(({ id }) => id === aircraft.activeAircraftId);
+    let configuration = active?.configurations.find(
+      ({ id }) => id === aircraft?.activeConfigurationId,
+    );
+    return (
+      presets?.findIndex(
+        ({ presetId, configurationId }) =>
+          presetId === active?.presetId && configurationId === configuration?.presetConfigurationId,
+      ) ?? -1
+    );
+  });
   let loadingFailed = $state(false);
   let saving = $state(false);
   let saveFailed = $state(false);
@@ -50,28 +64,30 @@
   }
 
   onMount(() => {
-    void loadPolars();
+    void loadPresets();
   });
 
-  async function loadPolars() {
+  async function loadPresets() {
     loadingFailed = false;
     try {
-      catalog = await getPolars();
+      presets = await getPresets();
     } catch {
       loadingFailed = true;
     }
   }
 
-  async function selectPolar(event: Event & { currentTarget: HTMLSelectElement }) {
+  async function selectPreset(event: Event & { currentTarget: HTMLSelectElement }) {
     let select = event.currentTarget;
+    let preset = presets?.[select.selectedIndex];
+    if (!preset) return;
     saving = true;
     saveFailed = false;
     try {
-      await setPolar(select.value);
+      await setPreset(preset.presetId, preset.configurationId);
     } catch {
       saveFailed = true;
     } finally {
-      select.value = polar;
+      select.selectedIndex = activeIndex;
       saving = false;
     }
   }
@@ -84,13 +100,13 @@
 >
   {#if loadingFailed}
     <p role="alert">{m.polars_load_failed()}</p>
-    <Button onclick={loadPolars}>{m.retry()}</Button>
-  {:else if catalog}
+    <Button onclick={loadPresets}>{m.retry()}</Button>
+  {:else if presets}
     <label>
       <span>{m.polar_label()}</span>
-      <select value={polar} disabled={saving} onchange={selectPolar}>
-        {#each catalog as name (name)}
-          <option value={name}>{name}</option>
+      <select value={activeIndex} disabled={saving} onchange={selectPreset}>
+        {#each presets as { name }, index (index)}
+          <option value={index}>{name}</option>
         {/each}
       </select>
     </label>

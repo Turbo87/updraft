@@ -95,7 +95,7 @@ Symbol and runway-outline colours use the unrounded result:
 - Amber means arrival above field elevation but below the reserve.
 - Red means arrival below the reserve and at or below field elevation.
 
-The calculation uses fused MSL altitude, the selected polar with current bugs
+The calculation uses fused MSL altitude, the active polar with current bugs
 and ballast, and the selected MacCready value. GNSS altitude alone can supply
 the fused altitude. The last known wind remains usable after it becomes stale
 or its estimator resets. When no wind estimate exists, the calculation assumes
@@ -110,9 +110,9 @@ separate MC-0 or safety-MC result.
 
 Stale position or altitude retains the last input and encloses the margin in
 parentheses, such as `(+250m)`. Symbol colours remain active. Stale wind alone
-does not add parentheses. Missing position or altitude, or wind that prevents
-forward progress at any allowed speed, gives a violet symbol and a name-only
-label. Negative margins remain valid results.
+does not add parentheses. Missing position, altitude, or polar, or wind that
+prevents forward progress at any allowed speed, gives a violet symbol and a
+name-only label. Negative margins remain valid results.
 
 Arrival labels allow overlap and use a fixed anchor so changing values do not
 restart label fading or wait for collision placement. Their offset includes

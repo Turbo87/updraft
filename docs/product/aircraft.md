@@ -10,6 +10,18 @@ An aircraft stores the permanent IDs of its preset and of the preset
 configurations. It does not store a copy of the preset values. A corrected
 preset value therefore reaches each stored aircraft after an update.
 
+## Polar
+
+Sensor fusion and arrival calculations use the polar of the active
+configuration with the current bugs and ballast. A change of the aircraft
+updates both immediately and keeps the bugs and the ballast.
+
+Without a polar, Updraft shows no netto, no relative vario, and no arrival
+heights. This occurs only for a preset that Updraft does not know.
+
+The Glide page selects the active configuration, see
+[Glide settings](settings.md#glide-settings).
+
 ## Ownership and updates
 
 The core owns all aircraft and the active selection. The `aircraft` topic

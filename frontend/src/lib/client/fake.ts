@@ -1,8 +1,8 @@
+import type { AircraftPresetOption } from '#lib/protocol/generated/AircraftPresetOption.js';
 import type { ChangeSetting } from '#lib/protocol/generated/ChangeSetting.js';
 import type { ConnectionSpec } from '#lib/protocol/generated/ConnectionSpec.js';
 import type { ExternalDeviceId } from '#lib/protocol/generated/ExternalDeviceId.js';
 import type { NavigationTarget } from '#lib/protocol/generated/NavigationTarget.js';
-import type { PolarId } from '#lib/protocol/generated/PolarId.js';
 import type { TaskCommand } from '#lib/protocol/generated/TaskCommand.js';
 import type { Topic } from '#lib/protocol/generated/Topic.js';
 import type { TrailSample } from '#lib/protocol/generated/TrailSample.js';
@@ -50,12 +50,12 @@ export type NavigationCommand =
   | ['setNavigationTarget', NavigationTarget | null];
 
 /**
- * A settings, glide performance, or QNH command call that the fake client records.
+ * A settings, aircraft, glide performance, or QNH command call that the fake client records.
  * The fake client does not validate, change state, or emit topics for these commands.
  */
 export type SettingsCommand =
   | ['changeSetting', ChangeSetting]
-  | ['setPolar', PolarId]
+  | ['setAircraftPreset', string, string]
   | ['setEnergyCompensation', boolean]
   | ['setFlarmPositionCorrection', boolean]
   | ['setMacCready', number]
@@ -426,12 +426,15 @@ export class FakeClient implements UpdraftClient {
     this.settingsCommands.push(['changeSetting', change]);
   }
 
-  async getPolars(): Promise<PolarId[]> {
-    return ['LS 8', 'LS 8-18'];
+  async getAircraftPresets(): Promise<AircraftPresetOption[]> {
+    return [
+      { presetId: 'ls-8', configurationId: '15m', name: 'LS 8, 15 m' },
+      { presetId: 'ls-8', configurationId: '18m', name: 'LS 8, 18 m' },
+    ];
   }
 
-  async setPolar(polar: PolarId): Promise<void> {
-    this.settingsCommands.push(['setPolar', polar]);
+  async setAircraftPreset(presetId: string, configurationId: string): Promise<void> {
+    this.settingsCommands.push(['setAircraftPreset', presetId, configurationId]);
   }
 
   async setEnergyCompensation(enabled: boolean): Promise<void> {

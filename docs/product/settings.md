@@ -53,12 +53,12 @@ Settings writes exclude these session controls.
 Bugs specifies the percentage of clean performance lost. Zero means clean,
 and 10% means a 10% loss. Fractional percentages are accepted. Values must be
 at least zero and less than 100%. Bugs resets to zero on restart. It adjusts
-the active polar and updates netto immediately. Changing the selected polar
-retains the current bugs value.
+the active polar and updates netto immediately. Changing the aircraft retains
+the current bugs value.
 
-Ballast specifies litres of water added to the selected polar's reference mass,
+Ballast specifies litres of water added to the active polar's reference mass,
 at 1 kg per litre. It accepts finite, nonnegative values and resets to zero on
-restart. It adjusts the active polar and netto. Changing the selected polar
+restart. It adjusts the active polar and netto. Changing the aircraft
 retains the current ballast value. MC, bugs, and ballast changes also request
 new waypoint arrival calculations.
 
@@ -73,11 +73,10 @@ to altitudes above mean sea level.
 
 The core owns the active locale, display units, hillshade direction, trail
 colour mode, trail length, trail drift compensation, ownship dead reckoning,
-glide polar, arrival reserve, and external-device configuration. The `Settings`
-topic contains the active locale, units, hillshade direction, trail colour mode,
-trail length, trail drift compensation, ownship dead reckoning, polar, and
-arrival reserve. The `ExternalDevices`
-topic publishes the separate device projection.
+arrival reserve, and external-device configuration. The `Settings` topic
+contains the active locale, units, hillshade direction, trail colour mode, trail
+length, trail drift compensation, ownship dead reckoning, and arrival reserve.
+The `ExternalDevices` topic publishes the separate device projection.
 
 The frontend can show an optimistic control value while a command is pending.
 The next topic remains authoritative. A rejected command clears the optimistic
@@ -91,7 +90,7 @@ topic and requests persistence of the complete snapshot.
 The Tauri shell stores `settings.json` in the application configuration
 directory. The file contains the locale, unit selections, hillshade direction,
 trail colour mode, trail length, trail drift compensation, ownship dead
-reckoning, glide polar, arrival reserve, and external-device configuration.
+reckoning, arrival reserve, and external-device configuration.
 
 A missing file loads defaults and remains absent until a setting changes. A
 malformed or unreadable file produces a warning and loads defaults. Updraft
@@ -179,21 +178,18 @@ restarts, and a settings file without this field uses the default.
 
 ## Glide settings
 
-The Glide page selects a polar from the built-in catalog. The default is the
-15 m LS8, listed as `LS 8`. The selected catalog name is saved across restarts.
-A settings file without a polar uses the default. An unknown polar name makes
-the settings snapshot invalid.
-
-Sensor fusion uses the selected polar to calculate netto vario. Direct-glide
-arrival calculations use the same polar with current bugs and ballast. A polar change
-updates the derived instruments immediately when the required inputs are available.
+The Glide page lists the configurations of all aircraft presets under Polar. A
+selection replaces the stored aircraft with a new aircraft that has only this
+configuration. The list has no selection when Updraft does not know the preset
+of the active aircraft. See [Aircraft](aircraft.md) for the default and the
+storage.
 
 The arrival reserve defaults to 200 m and is saved across restarts. The control
 uses the selected altitude unit. It displays whole units and accepts fractional
 values. Opening the page does not change the stored precision. The core stores
 metres and accepts only finite, nonnegative values. A settings file without a
 reserve uses the default.
-Polar and reserve changes request new waypoint arrival calculations.
+Aircraft and reserve changes request new waypoint arrival calculations.
 
 ## Climb averaging
 

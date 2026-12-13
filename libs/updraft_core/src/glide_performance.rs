@@ -1,4 +1,6 @@
+use crate::AircraftProfiles;
 use serde::{Deserialize, Serialize};
+use updraft_polar::GlidePolar;
 use updraft_units::Mass;
 
 /// Water ballast in litres, added to the polar's reference mass at 1 kg/litre.
@@ -105,34 +107,35 @@ pub struct GlidePerformance {
 }
 
 impl GlidePerformance {
-    pub fn glide_polar(self, polar: crate::PolarId) -> updraft_polar::GlidePolar {
-        let polar = polar.glide_polar();
+    /// Returns the polar of the active configuration with the current ballast and bugs.
+    ///
+    /// Returns `None` if the active configuration has no polar.
+    pub fn glide_polar(self, aircraft: &AircraftProfiles) -> Option<GlidePolar> {
+        let polar = aircraft.active_polar()?;
         let mass = polar.reference_mass() + Mass::from_kilograms(self.ballast.0);
-        polar.with_total_mass(mass).with_bugs(self.bugs.0 / 100.0)
+        Some(polar.with_total_mass(mass).with_bugs(self.bugs.0 / 100.0))
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use claims::{assert_err, assert_ok};
+    use claims::{assert_err, assert_ok, assert_some};
+
+    fn example_aircraft() -> AircraftProfiles {
+        let id = uuid::Uuid::nil();
+        AircraftProfiles::example(crate::AircraftId(id), crate::AircraftConfigurationId(id))
+    }
 
     #[test]
-    fn ballast_adds_water_mass_to_each_selected_polar() {
+    fn ballast_adds_water_mass_to_the_reference_mass() {
         let performance = GlidePerformance {
             ballast: assert_ok!(Ballast::try_from(100.5)),
-            bugs: assert_ok!(Bugs::try_from(10.0)),
             ..GlidePerformance::default()
         };
-        for id in crate::PolarId::all() {
-            let dry = id.glide_polar();
-            let loaded = performance.glide_polar(id);
-            let expected_mass = dry.reference_mass().as_kilograms() + 100.5;
-            assert_eq!(loaded.total_mass().as_kilograms(), expected_mass);
-            assert_eq!(loaded.bugs(), 0.1);
-            let expected_ratio = dry.best_glide_ratio() * 0.9;
-            approx::assert_abs_diff_eq!(loaded.best_glide_ratio(), expected_ratio, epsilon = 1e-10);
-        }
+        let polar = assert_some!(performance.glide_polar(&example_aircraft()));
+        assert_eq!(polar.reference_mass().as_kilograms(), 346.5);
+        assert_eq!(polar.total_mass().as_kilograms(), 447.);
     }
 
     #[test]
@@ -147,15 +150,15 @@ mod tests {
     }
 
     #[test]
-    fn bugs_reduce_the_selected_polars_performance() {
-        let id = crate::PolarId::default();
-        let clean = GlidePerformance::default().glide_polar(id);
+    fn bugs_reduce_the_performance() {
+        let aircraft = example_aircraft();
+        let clean = assert_some!(GlidePerformance::default().glide_polar(&aircraft));
         assert_eq!(clean.bugs(), 0.0);
         let performance = GlidePerformance {
             bugs: assert_ok!(Bugs::try_from(10.0)),
             ..GlidePerformance::default()
         };
-        let dirty = performance.glide_polar(id);
+        let dirty = assert_some!(performance.glide_polar(&aircraft));
         approx::assert_abs_diff_eq!(
             dirty.best_glide_ratio(),
             clean.best_glide_ratio() * 0.9,

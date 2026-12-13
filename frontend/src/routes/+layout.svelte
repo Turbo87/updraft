@@ -17,6 +17,7 @@
   import { applyLocaleSetting } from '#lib/i18n.svelte.js';
   import { MapState } from '#lib/map-state.svelte.js';
   import { getLocale } from '#lib/paraglide/runtime.js';
+  import { AircraftStore } from '#lib/stores/aircraft.svelte.js';
   import { AirspaceStore } from '#lib/stores/airspace.svelte.js';
   import { BasemapsStore } from '#lib/stores/basemaps.svelte.js';
   import { DataActivation } from '#lib/stores/data-activation.svelte.js';
@@ -55,6 +56,7 @@
   const waypoints = new WaypointsStore();
   const mapState = new MapState();
   const settings = new SettingsStore();
+  const aircraft = new AircraftStore();
   const glidePerformance = new GlidePerformanceStore();
   const qnh = new QnhStore();
   const traffic = new TrafficStore();
@@ -79,6 +81,7 @@
     instruments,
     mapState,
     settings,
+    aircraft,
     glidePerformance,
     qnh,
     traffic,
@@ -112,6 +115,7 @@
       waypoints.apply(topic);
       dataActivation.apply(topic);
       settings.apply(topic);
+      aircraft.apply(topic);
       glidePerformance.apply(topic);
       qnh.apply(topic);
       traffic.apply(topic);

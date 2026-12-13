@@ -228,7 +228,6 @@ mod tests {
                 climb_average_method: updraft_core::ClimbAverageMethod::Average30s,
                 energy_compensation: false,
                 locale: Some(Locale::De),
-                polar: assert_ok!(updraft_core::PolarId::try_from("LS 8-18".to_owned())),
                 arrival_reserve: assert_ok!(updraft_core::ArrivalReserve::try_from(304.8)),
                 units: UnitSettings {
                     altitude: AltitudeUnit::Feet,

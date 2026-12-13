@@ -22,7 +22,6 @@ mod input;
 mod navigation;
 mod ownship;
 mod pinned_targets;
-mod polar;
 mod position_jump;
 mod qnh;
 mod recording;
@@ -69,10 +68,9 @@ pub use input::{
     GetWaypointSnapshot, Input, InternalGps, ReorderExternalDevices, ReplaceAircraft,
     ReplaceAirspaceCatalog, ReplaceFlarmnetDatabase, ReplaceWaypointCatalog, SetBallast, SetBugs,
     SetEnergyCompensation, SetExternalDeviceEnabled, SetFlarmPositionCorrection, SetMacCready,
-    SetPolar, SetQnh, Start, TerrainElevation, Tick, Update, UtcTick,
+    SetQnh, Start, TerrainElevation, Tick, Update, UtcTick,
 };
 pub use ownship::{DomainState, GpsSnapshot, Selected, SourceId, Timed};
-pub use polar::{PolarId, UnknownPolar};
 pub use position_jump::PositionJumpCheck;
 pub use qnh::{InvalidQnh, Qnh};
 pub use recording::{FlightBoundaryQuestion, Sample, StoredSample};

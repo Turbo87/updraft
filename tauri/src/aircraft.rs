@@ -139,6 +139,7 @@ pub async fn add_aircraft(
         registration: Some(aircraft.registration),
         competition_id: aircraft.competition_id,
         radio_ids: aircraft.radio_ids,
+        type_name: None,
         preset_id: aircraft.preset_id,
         configurations,
     };

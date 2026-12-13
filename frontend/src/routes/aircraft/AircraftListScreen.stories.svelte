@@ -17,7 +17,13 @@
       name: ['Standard tips', '18 m competition winglets'][index]!,
     })),
   };
-  const unknown = { ...ask21!, id: 'unknown', registration: 'D-0099', typeName: null };
+  const unknown = {
+    ...ask21!,
+    id: 'unknown',
+    registration: 'D-0099',
+    typeName: null,
+    presetTypeName: null,
+  };
 
   const { Story } = defineMeta({
     title: 'Screens/Aircraft list',

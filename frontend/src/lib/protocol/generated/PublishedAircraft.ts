@@ -12,7 +12,12 @@ export type PublishedAircraft = { id: AircraftId,
  */
 registration: string | null, competitionId: string | null, radioIds: Array<RadioId>, 
 /**
- * The name of the preset, for example "LS 8", or `null` if this version of
- * Updraft does not know the preset.
+ * The name of the type, for example "LS 8". It is the name that the pilot
+ * entered or the name from the preset, or `null` without both.
  */
-typeName: string | null, configurations: Array<PublishedAircraftConfiguration>, };
+typeName: string | null, 
+/**
+ * The name from the preset, or `null` if this version of Updraft does not
+ * know the preset.
+ */
+presetTypeName: string | null, configurations: Array<PublishedAircraftConfiguration>, };

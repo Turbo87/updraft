@@ -170,8 +170,8 @@ impl Estimator {
         }
     }
 
-    pub fn set_polar(&mut self, polar: GlidePolar) {
-        self.polar = Some(polar);
+    pub fn set_polar(&mut self, polar: Option<GlidePolar>) {
+        self.polar = polar;
     }
     /// Takes a barometric altitude against the 1013.25 hPa datum.
     pub fn pressure_altitude(
@@ -598,7 +598,7 @@ mod tests {
 
     fn estimator_with_polar(polar: GlidePolar) -> Estimator {
         let mut estimator = Estimator::new();
-        estimator.set_polar(polar);
+        estimator.set_polar(Some(polar));
         estimator
     }
 
@@ -1675,7 +1675,7 @@ mod tests {
         fly_level(&mut estimator, Some(LEVEL_SPEED));
         let ballasted = assert_some!(estimator.estimate().netto);
 
-        estimator.set_polar(light);
+        estimator.set_polar(Some(light));
         let dumped = assert_some!(estimator.estimate().netto);
 
         assert_lt!(dumped, ballasted);

@@ -787,7 +787,7 @@ impl Results {
         let mut fusions = SCENARIOS.map(|_| SensorFusion::default());
         if let Some(polar) = flight.polar {
             for fusion in &mut fusions {
-                fusion.set_polar(polar);
+                fusion.set_polar(Some(polar));
             }
         }
         for sample in &flight.samples {

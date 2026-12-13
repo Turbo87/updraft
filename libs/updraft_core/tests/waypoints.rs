@@ -23,7 +23,7 @@ fn glide_snapshot_keeps_the_catalog_flight_state_and_performance_from_one_query(
     assert_eq!(before.mac_cready, MacCready::default());
     assert_eq!(before.arrival_reserve.meters(), 200.);
     assert_eq!(before.waypoints.generation, 0);
-    assert_eq!(before.polar.total_mass().as_kilograms(), 336.);
+    assert_eq!(assert_some!(before.polar).total_mass().as_kilograms(), 336.);
     assert_none!(before.instruments.gps);
 
     let bytes = b"name,code,country,lat,lon,elev,style\nField,,,5000.000N,00600.000E,100m,2\n";
@@ -65,10 +65,10 @@ fn glide_snapshot_keeps_the_catalog_flight_state_and_performance_from_one_query(
     let gps = assert_some!(after.instruments.gps);
     assert_eq!(gps.position, expected_position);
     assert_eq!(after.arrival_reserve, reserve);
-    assert_eq!(after.polar.total_mass().as_kilograms(), 638.);
-    assert_eq!(after.polar.bugs(), 0.1);
+    assert_eq!(assert_some!(after.polar).total_mass().as_kilograms(), 638.);
+    assert_eq!(assert_some!(after.polar).bugs(), 0.1);
     assert_eq!(before.waypoints.catalog.sources.len(), 0);
-    assert_eq!(before.polar.total_mass().as_kilograms(), 336.);
+    assert_eq!(assert_some!(before.polar).total_mass().as_kilograms(), 336.);
     assert_none!(before.instruments.gps);
     assert_eq!(before.arrival_reserve.meters(), 200.);
 }

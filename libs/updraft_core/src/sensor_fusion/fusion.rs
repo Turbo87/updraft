@@ -54,8 +54,15 @@ pub struct SensorFusion {
 }
 
 impl SensorFusion {
-    pub fn set_polar(&mut self, polar: GlidePolar) {
+    /// Without a polar, netto and relative vario are unavailable and not stale.
+    pub fn set_polar(&mut self, polar: Option<GlidePolar>) {
         self.estimator.set_polar(polar);
+        if polar.is_none() {
+            self.netto = SignalState::Unavailable;
+            self.relative_vario = SignalState::Unavailable;
+            self.estimated_netto = SignalState::Unavailable;
+            self.estimated_relative_vario = SignalState::Unavailable;
+        }
         self.update_netto();
         if matches!(self.vertical_speed, SignalState::Current(_)) {
             self.update_estimated_netto();

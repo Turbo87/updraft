@@ -81,7 +81,7 @@ impl Core {
         } = snapshot;
         let glide_performance = GlidePerformance::default();
         let mut sensor_fusion = SensorFusion::default();
-        sensor_fusion.set_polar(glide_performance.glide_polar(settings.polar));
+        sensor_fusion.set_polar(Some(glide_performance.glide_polar(settings.polar)));
         Self {
             pinned_targets: Default::default(),
             recent_targets: Vec::new(),
@@ -832,7 +832,7 @@ impl Input for SetPolar {
         let before = core.instruments();
         core.settings.polar = self.polar;
         let polar = core.glide_performance.glide_polar(self.polar);
-        core.sensor_fusion.set_polar(polar);
+        core.sensor_fusion.set_polar(Some(polar));
         let mut effects = vec![
             Effect::emit(core.settings.as_topic()),
             Effect::persist_settings(core.settings_snapshot()),
@@ -909,7 +909,7 @@ impl Input for SetBugs {
         let before = core.instruments();
         core.glide_performance.bugs = self.bugs;
         let polar = core.glide_performance.glide_polar(core.settings.polar);
-        core.sensor_fusion.set_polar(polar);
+        core.sensor_fusion.set_polar(Some(polar));
         let topic = Topic::GlidePerformance(core.glide_performance);
         let mut effects = vec![Effect::emit(topic)];
         let after = core.instruments();
@@ -930,7 +930,7 @@ impl Input for SetBallast {
         let before = core.instruments();
         core.glide_performance.ballast = self.ballast;
         let polar = core.glide_performance.glide_polar(core.settings.polar);
-        core.sensor_fusion.set_polar(polar);
+        core.sensor_fusion.set_polar(Some(polar));
         let topic = Topic::GlidePerformance(core.glide_performance);
         let mut effects = vec![Effect::emit(topic)];
         let after = core.instruments();
@@ -1163,7 +1163,7 @@ impl Core {
                 catalog: self.waypoints.clone(),
             },
             instruments: self.instruments(),
-            polar: self.glide_performance.glide_polar(self.settings.polar),
+            polar: Some(self.glide_performance.glide_polar(self.settings.polar)),
             mac_cready: self.glide_performance.mac_cready,
             arrival_reserve: self.settings.arrival_reserve,
         }

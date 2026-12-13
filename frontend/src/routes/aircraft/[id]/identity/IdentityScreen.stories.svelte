@@ -1,0 +1,31 @@
+<script module lang="ts">
+  import { defineMeta } from '@storybook/sveltekit';
+
+  import { ls8SuggestionsFixture } from '#lib/aircraft-presets.fixture.js';
+  import { aircraftFixture, fleetFixture } from '#lib/aircraft.fixture.js';
+  import IdentityScreen from './IdentityScreen.svelte';
+
+  const ls8 = fleetFixture().aircraft[0]!;
+
+  const { Story } = defineMeta({
+    title: 'Screens/Aircraft identity',
+    component: IdentityScreen,
+    parameters: { layout: 'fullscreen' },
+    args: {
+      aircraft: ls8,
+      otherRegistrations: ['D-0021'],
+      records: [],
+      onChange: async () => {},
+    },
+  });
+</script>
+
+<Story name="Complete" />
+<Story name="Example aircraft" args={{ aircraft: aircraftFixture().aircraft[0]! }} />
+<Story
+  name="Suggestions and an own type"
+  args={{
+    aircraft: { ...ls8, typeName: 'LS 8-a', radioIds: ['3E0008'] },
+    records: ls8SuggestionsFixture().records,
+  }}
+/>

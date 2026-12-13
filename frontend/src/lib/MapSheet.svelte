@@ -70,6 +70,7 @@
   /** The sheet height during a drag, in CSS pixels. */
   let dragHeight = $state<number | null>(null);
   let list = $state<HTMLElement>();
+  let listHeight = $state(0);
 
   /** Shows a full-height side panel on the left instead of a bottom sheet. */
   const landscape = $derived(screenWidth > screenHeight);
@@ -92,6 +93,14 @@
 
   /** The list scroll distance in CSS pixels that makes the header compact. */
   const SCROLLED_THRESHOLD = 8;
+  const compact = $derived(scrollTop > SCROLLED_THRESHOLD && scrollable);
+  /** The last height of the header area while it was not compact. */
+  let expandedTopHeight = $state(0);
+  $effect(() => {
+    if (!compact) expandedTopHeight = topHeight;
+  });
+  /** The height that the list area has while the header is not compact. */
+  const expandedListHeight = $derived(topHeight + listHeight - expandedTopHeight);
 
   /** The vertical distance in CSS pixels before a touch or mouse movement becomes a drag. */
   const DRAG_THRESHOLD = 8;
@@ -222,15 +231,19 @@
           <span></span>
         </button>
       {/if}
-      {@render header({ compact: scrollTop > SCROLLED_THRESHOLD && scrollable })}
+      {@render header({ compact })}
     </div>
     <div
       class="list"
       class:scrollable
+      bind:clientHeight={listHeight}
       bind:this={list}
       onscroll={() => (scrollTop = list?.scrollTop ?? 0)}
     >
       {@render children()}
+      {#if compact}
+        <div class="end-space" style:height={`calc(100% - ${expandedListHeight}px)`}></div>
+      {/if}
     </div>
     {#if actions}
       <div class="actions" bind:clientHeight={actionsHeight}>
@@ -323,6 +336,7 @@
   }
 
   .list {
+    position: relative;
     flex: 1 1 auto;
     min-height: 0;
     overflow: hidden;
@@ -331,6 +345,17 @@
   .list.scrollable {
     overflow-y: auto;
     overscroll-behavior: contain;
+  }
+
+  /*
+   * Follows the content and is as high as the part that the compact header lost,
+   * so the scroll range stays the same. Otherwise, a list with a small overflow
+   * would fit completely and scroll back to its top, and the header would grow
+   * again. A height from a measurement would come one frame too late.
+   */
+  .end-space {
+    position: absolute;
+    width: 1px;
   }
 
   .actions {

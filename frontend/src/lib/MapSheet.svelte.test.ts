@@ -47,6 +47,11 @@ async function renderSheet(
   });
 }
 
+/** Waits until size observers and scroll events had time to run several times. */
+function settle(): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, 200));
+}
+
 function sheetHeight(): number {
   return page.getByRole('region', { name: 'Nearby' }).element().getBoundingClientRect().height;
 }
@@ -240,14 +245,14 @@ describe('MapSheet.svelte', () => {
     });
   });
 
-  it('scrolls back to the top at the end of a list that overflows by less than the header shrinks', async () => {
+  it('keeps the header compact at the end of a list that overflows by less than the header shrinks', async () => {
     let compactChanges: boolean[] = [];
     await withViewport(async () => {
       await page.viewport(800, 400);
       await render(MapSheet, {
         ...props,
         header: createRawSnippet((state: () => { compact: boolean }) => ({
-          render: () => '<div></div>',
+          render: () => '<div style="height: 88px"></div>',
           setup: (element) => {
             $effect(() => {
               let { compact } = state();
@@ -268,10 +273,12 @@ describe('MapSheet.svelte', () => {
       let list = content.parentElement!;
       await expect.poll(() => list.scrollHeight - list.clientHeight).toBe(23);
 
+      // The sheet gets the measured heights of the header and the list in the next frames.
+      await settle();
       list.scrollTop = list.scrollHeight;
-      await new Promise((resolve) => setTimeout(resolve, 300));
-      expect(compactChanges).toEqual([false, true, false]);
-      expect(list.scrollTop).toBe(0);
+      await settle();
+      expect(compactChanges).toEqual([false, true]);
+      expect(list.scrollTop).toBe(23);
     });
   });
 

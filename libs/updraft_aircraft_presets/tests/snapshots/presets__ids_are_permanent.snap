@@ -318,9 +318,12 @@ ventus-2cm/18m
 ventus-2cxm/15m
 ventus-2cxm/18m
 ventus-2cxa-fes/18m
-ventus-3-fes/default
-ventus-3m/default
 ventus-3t/default
+ventus-3t-performance/default
+ventus-3m/default
+ventus-3-fes/default
+ventus-3e/default
+ventus-3e-performance/default
 versvs/13-5m
 vso-10b-rg/default
 vso-10c-rg/default

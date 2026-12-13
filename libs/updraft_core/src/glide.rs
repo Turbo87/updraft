@@ -14,7 +14,8 @@ use updraft_waypoint::{Waypoint, WaypointKind};
 pub struct GlideSnapshot {
     pub waypoints: WaypointSnapshot,
     pub instruments: Instruments,
-    pub polar: GlidePolar,
+    /// The polar with the current ballast and bugs, or `None` when the aircraft has no polar.
+    pub polar: Option<GlidePolar>,
     pub mac_cready: MacCready,
     pub arrival_reserve: ArrivalReserve,
 }
@@ -115,7 +116,7 @@ impl GlideSnapshot {
 
     /// Calculates a direct arrival using fused altitude and the available wind, or calm air.
     /// Stale position or altitude marks the result stale. Stale wind remains usable.
-    /// Returns `None` for missing position or fused altitude, or an unsolvable glide.
+    /// Returns `None` for a missing position, fused altitude, or polar, or an unsolvable glide.
     pub fn arrival_at(&self, waypoint: &Waypoint) -> Option<WaypointArrival> {
         self.arrival_at_position(waypoint.position, waypoint.elevation.into_inner())
     }
@@ -156,7 +157,7 @@ impl GlideSnapshot {
             let speed = wind.speed_meters_per_second;
             (-speed * angle.cos(), speed * angle.sin())
         });
-        let glide = self.polar.solve_glide(
+        let glide = self.polar?.solve_glide(
             distance,
             Length::from_meters(altitude.altitude_msl_meters),
             Speed::from_meters_per_second(self.mac_cready.meters_per_second()),
@@ -269,7 +270,7 @@ mod tests {
         let mut snapshot = snapshot();
         let mut waypoint = waypoint();
         let distance = LatLon::from_degrees(0., 0.).distance(waypoint.position);
-        let loss = distance.as_meters() / snapshot.polar.best_glide_ratio();
+        let loss = distance.as_meters() / assert_some!(snapshot.polar).best_glide_ratio();
         let arrival = assert_some!(snapshot.arrival_at(&waypoint));
         assert_abs_diff_eq!(
             arrival.margin.as_meters(),
@@ -298,7 +299,7 @@ mod tests {
                 speed_meters_per_second: 10.,
                 stale: true,
             });
-            let expected = snapshot.polar.solve_glide(
+            let expected = assert_some!(snapshot.polar).solve_glide(
                 distance,
                 Length::from_meters(1000.),
                 Speed::from_meters_per_second(2.),
@@ -438,6 +439,17 @@ mod tests {
             speed_meters_per_second: 120.,
             stale: false,
         });
+        let position = LatLon::from_degrees(0., 0.1);
+        let glide = snapshot.glide_at_position(position, Length::from_meters(100.));
+        let glide = assert_some!(glide);
+        assert_none!(glide.arrival);
+        assert_some!(glide.required_glide_ratio);
+    }
+
+    #[test]
+    fn position_glide_without_a_polar_has_only_the_required_glide_ratio() {
+        let mut snapshot = snapshot();
+        snapshot.polar = None;
         let position = LatLon::from_degrees(0., 0.1);
         let glide = snapshot.glide_at_position(position, Length::from_meters(100.));
         let glide = assert_some!(glide);

@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::external_device::ExternalDeviceConfig;
-use crate::{ArrivalReserve, PolarId, Topic, TrailLength};
+use crate::{ArrivalReserve, Topic, TrailLength};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
@@ -134,8 +134,6 @@ pub struct Settings {
     pub debug_recording: bool,
     pub locale: Option<Locale>,
     #[serde(default)]
-    pub polar: PolarId,
-    #[serde(default)]
     pub arrival_reserve: ArrivalReserve,
     #[serde(default)]
     pub units: UnitSettings,
@@ -166,7 +164,6 @@ impl Default for Settings {
             ownship_dead_reckoning: ownship_dead_reckoning_default(),
             debug_recording: false,
             locale: None,
-            polar: PolarId::default(),
             arrival_reserve: ArrivalReserve::default(),
             units: UnitSettings::default(),
         }

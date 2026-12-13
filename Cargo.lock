@@ -5615,6 +5615,7 @@ dependencies = [
  "tracing",
  "tracing-test",
  "ts-rs",
+ "updraft_aircraft_presets",
  "updraft_airspace",
  "updraft_egm96",
  "updraft_flarmnet",

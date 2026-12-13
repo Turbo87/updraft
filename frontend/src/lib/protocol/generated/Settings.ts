@@ -3,7 +3,6 @@ import type { ArrivalReserve } from "./ArrivalReserve";
 import type { ClimbAverageMethod } from "./ClimbAverageMethod";
 import type { HillshadeDirection } from "./HillshadeDirection";
 import type { Locale } from "./Locale";
-import type { PolarId } from "./PolarId";
 import type { TrailColorMode } from "./TrailColorMode";
 import type { TrailLength } from "./TrailLength";
 import type { UnitSettings } from "./UnitSettings";
@@ -17,4 +16,4 @@ ownshipDeadReckoning: boolean,
  * Whether the shell writes the data from devices and sensors to a debug
  * recording. The core doesn't use this value.
  */
-debugRecording: boolean, locale: Locale | null, polar: PolarId, arrivalReserve: ArrivalReserve, units: UnitSettings, };
+debugRecording: boolean, locale: Locale | null, arrivalReserve: ArrivalReserve, units: UnitSettings, };

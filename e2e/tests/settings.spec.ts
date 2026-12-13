@@ -4,6 +4,7 @@ import { execFileSync } from 'node:child_process';
 
 import { expect } from '@playwright/test';
 
+import { aircraftFixture } from '../../frontend/src/lib/aircraft.fixture';
 import { settingsFixture } from '../../frontend/src/lib/settings.fixture';
 import { test } from './app';
 
@@ -276,14 +277,15 @@ test('selects a glide polar and keeps it when revisiting settings', async ({ pag
   await app.open('/settings');
   await page.getByRole('link', { name: 'Glide', exact: true }).click();
   let polar = page.getByRole('combobox', { name: 'Polar', exact: true });
-  await expect(polar).toHaveValue('LS 8');
-  await polar.selectOption('LS 8-18');
-  expect(await app.settingsCommands()).toEqual([['setPolar', 'LS 8-18']]);
-  await app.emit({ topic: 'settings', value: settingsFixture({ polar: 'LS 8-18' }) });
-  await expect(polar).toHaveValue('LS 8-18');
+  let selected = polar.locator('option:checked');
+  await expect(selected).toHaveText('LS 8, 15 m');
+  await polar.selectOption('LS 8, 18 m');
+  expect(await app.settingsCommands()).toEqual([['setAircraftPreset', 'ls-8', '18m']]);
+  await app.emit({ topic: 'aircraft', value: aircraftFixture('ls-8', '18m') });
+  await expect(selected).toHaveText('LS 8, 18 m');
   await page.getByRole('link', { name: 'Back to settings' }).click();
   await page.getByRole('link', { name: 'Glide', exact: true }).click();
-  await expect(polar).toHaveValue('LS 8-18');
+  await expect(selected).toHaveText('LS 8, 18 m');
 });
 
 test('keeps the arrival reserve when revisiting settings', async ({ page, app }) => {

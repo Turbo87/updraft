@@ -1,9 +1,9 @@
+import type { AircraftPresetOption } from '#lib/protocol/generated/AircraftPresetOption.js';
 import type { ChangeSetting } from '#lib/protocol/generated/ChangeSetting.js';
 import type { ConnectionSpec } from '#lib/protocol/generated/ConnectionSpec.js';
 import type { ExternalDeviceId } from '#lib/protocol/generated/ExternalDeviceId.js';
 import type { LatLon } from '#lib/protocol/generated/LatLon.js';
 import type { NavigationTarget } from '#lib/protocol/generated/NavigationTarget.js';
-import type { PolarId } from '#lib/protocol/generated/PolarId.js';
 import type { PositionGlide } from '#lib/protocol/generated/PositionGlide.js';
 import type { TaskCommand } from '#lib/protocol/generated/TaskCommand.js';
 import type { Topic } from '#lib/protocol/generated/Topic.js';
@@ -171,8 +171,10 @@ export interface UpdraftClient {
   /** Reads the flight recording samples with a UTC at or after `since` in Unix milliseconds. */
   getTrail(since: number): Promise<TrailSample[]>;
   changeSetting(change: ChangeSetting): Promise<void>;
-  getPolars(): Promise<PolarId[]>;
-  setPolar(polar: PolarId): Promise<void>;
+  /** Lists the configurations of all aircraft presets. */
+  getAircraftPresets(): Promise<AircraftPresetOption[]>;
+  /** Replaces the stored aircraft with a new one. Rejects an unknown preset. */
+  setAircraftPreset(presetId: string, configurationId: string): Promise<void>;
   setEnergyCompensation(enabled: boolean): Promise<void>;
   setFlarmPositionCorrection(enabled: boolean): Promise<void>;
   setMacCready(macCready: number): Promise<void>;

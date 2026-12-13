@@ -3,6 +3,7 @@
 //! The core owns shared application state and the decisions based on it.
 //! It performs no I/O, spawns no threads, and reads no clocks.
 
+mod aircraft;
 mod airspace;
 mod arrival_reserve;
 #[cfg(feature = "ts")]
@@ -21,7 +22,6 @@ mod input;
 mod navigation;
 mod ownship;
 mod pinned_targets;
-mod polar;
 mod position_jump;
 mod qnh;
 mod recording;
@@ -34,6 +34,10 @@ mod traffic;
 mod trail_length;
 mod waypoints;
 
+pub use aircraft::{
+    Aircraft, AircraftConfiguration, AircraftConfigurationId, AircraftId, AircraftPresetOption,
+    AircraftProfiles, UnknownAircraftPreset,
+};
 pub use airspace::{
     AirspaceCatalog, AirspaceLoadError, AirspaceSnapshot, AirspaceSource, AirspaceSourceStatus,
     AirspaceState, AirspaceStatus,
@@ -61,13 +65,12 @@ pub use glide_performance::{
 pub use input::{
     AddExternalDevice, Bytes, ChangeSetting, ConnectionChanged, DeleteExternalDevice,
     EditExternalDevice, GetAirspaceSnapshot, GetGlideSnapshot, GetWaypointCatalog,
-    GetWaypointSnapshot, Input, InternalGps, ReorderExternalDevices, ReplaceAirspaceCatalog,
-    ReplaceFlarmnetDatabase, ReplaceWaypointCatalog, SetBallast, SetBugs, SetEnergyCompensation,
-    SetExternalDeviceEnabled, SetFlarmPositionCorrection, SetMacCready, SetPolar, SetQnh, Start,
-    TerrainElevation, Tick, Update, UtcTick,
+    GetWaypointSnapshot, Input, InternalGps, ReorderExternalDevices, ReplaceAircraft,
+    ReplaceAirspaceCatalog, ReplaceFlarmnetDatabase, ReplaceWaypointCatalog, SetBallast, SetBugs,
+    SetEnergyCompensation, SetExternalDeviceEnabled, SetFlarmPositionCorrection, SetMacCready,
+    SetQnh, Start, TerrainElevation, Tick, Update, UtcTick,
 };
 pub use ownship::{DomainState, GpsSnapshot, Selected, SourceId, Timed};
-pub use polar::{PolarId, UnknownPolar};
 pub use position_jump::PositionJumpCheck;
 pub use qnh::{InvalidQnh, Qnh};
 pub use recording::{FlightBoundaryQuestion, Sample, StoredSample};

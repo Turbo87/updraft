@@ -103,10 +103,10 @@ fn topics_include_settings_and_external_devices() {
     });
 
     let topics = core.topics();
-    assert_eq!(topics.len(), 15);
+    assert_eq!(topics.len(), 16);
     assert_eq!(topics[0], Topic::Instruments(Instruments::default()));
     assert_eq!(topics[1], Topic::Settings(settings));
-    let Topic::ExternalDevices(devices) = &topics[2] else {
+    let Topic::ExternalDevices(devices) = &topics[3] else {
         panic!("the configured external devices topic should be published");
     };
     assert_eq!(devices.len(), 2);
@@ -136,6 +136,7 @@ fn setting_locale_updates_the_topic_and_requests_persistence() {
         vec![
             Topic::Instruments(Instruments::default()),
             Topic::Settings(settings),
+            Topic::Aircraft(core.aircraft.clone()),
             Topic::ExternalDevices(Vec::new()),
             Topic::Airspace(AirspaceStatus::default()),
             Topic::Waypoints(crate::WaypointStatus::default()),
@@ -195,6 +196,7 @@ fn setting_units_updates_the_topic_and_requests_persistence() {
         vec![
             Topic::Instruments(Instruments::default()),
             Topic::Settings(settings),
+            Topic::Aircraft(core.aircraft.clone()),
             Topic::ExternalDevices(Vec::new()),
             Topic::Airspace(AirspaceStatus::default()),
             Topic::Waypoints(crate::WaypointStatus::default()),
@@ -233,22 +235,6 @@ fn setting_the_active_unit_selections_is_a_no_op() {
 }
 
 #[test]
-fn setting_polar_updates_settings_and_requests_persistence() {
-    let mut core = Core::new(SettingsSnapshot::default());
-    let polar = claims::assert_ok!(crate::PolarId::try_from("LS 8-18".to_owned()));
-    let settings = Settings {
-        polar,
-        ..Settings::default()
-    };
-
-    assert_eq!(
-        core.apply(SetPolar { polar }, at(0)).effects,
-        settings_effects(settings)
-    );
-    assert_eq!(core.apply(SetPolar { polar }, at(1)).effects, vec![]);
-}
-
-#[test]
 fn arrival_reserve_publishes_and_persists_only_changes() {
     let mut core = Core::new(SettingsSnapshot::default());
     let reserve = claims::assert_ok!(ArrivalReserve::try_from(304.8));
@@ -261,61 +247,6 @@ fn arrival_reserve_publishes_and_persists_only_changes() {
     assert_eq!(effects, settings_effects(settings));
     let repeated = core.apply(change, at(1));
     assert_eq!(repeated.effects, vec![]);
-}
-
-#[test]
-fn loaded_and_changed_polars_drive_netto() {
-    use claims::{assert_ok, assert_some, assert_some_eq};
-    let polar = assert_ok!(crate::PolarId::try_from("LS 8-18".to_owned()));
-    let snapshot = SettingsSnapshot {
-        settings: Settings {
-            polar,
-            ..Settings::default()
-        },
-        ..SettingsSnapshot::default()
-    };
-    let mut loaded = Core::new(snapshot);
-    let mut changed = Core::new(SettingsSnapshot::default());
-    let input = b"$LXWP0,Y,108,1000,1,1,1,1,1,1,239,174,10\r\n$PGRMZ,1000,m,2\r\n";
-    for core in [&mut loaded, &mut changed] {
-        let connection = ConnectionSpec::tcp("127.0.0.1", 4353);
-        let add_device = AddExternalDevice::new(connection);
-        let device = core.apply(add_device, at(0)).response;
-        core.apply(Bytes::new(device, input), at(0));
-        core.apply(Bytes::new(device, input), at(1_000));
-    }
-    let expected = assert_some!(loaded.instruments().derived);
-    let before = assert_some!(changed.instruments().derived);
-    assert_ne!(assert_some!(before.netto), assert_some!(expected.netto));
-    assert_ne!(
-        assert_some!(before.relative_vario),
-        assert_some!(expected.relative_vario),
-    );
-
-    let effects = changed.apply(SetPolar { polar }, at(1_000)).effects;
-    assert_some_eq!(changed.instruments().derived, expected);
-    let instruments = Effect::emit(changed.instruments().as_topic());
-    assert_some_eq!(effects.last(), &instruments);
-
-    let bugs = assert_ok!(Bugs::try_from(10.0));
-    let clean = changed.instruments();
-    let effects = changed.apply(SetBugs { bugs }, at(1_000)).effects;
-    assert_ne!(changed.instruments(), clean);
-    let instruments = Effect::emit(changed.instruments().as_topic());
-    assert_some_eq!(effects.last(), &instruments);
-
-    let polar = crate::PolarId::default();
-    let ballast = assert_ok!(Ballast::try_from(100.5));
-    let dry = changed.instruments();
-    let effects = changed.apply(SetBallast { ballast }, at(1_000)).effects;
-    assert_ne!(changed.instruments(), dry);
-    let instruments = Effect::emit(changed.instruments().as_topic());
-    assert_some_eq!(effects.last(), &instruments);
-    changed.apply(SetPolar { polar }, at(1_000));
-    loaded.apply(SetPolar { polar }, at(1_000));
-    loaded.apply(SetBugs { bugs }, at(1_000));
-    loaded.apply(SetBallast { ballast }, at(1_000));
-    assert_eq!(changed.instruments(), loaded.instruments());
 }
 
 #[test]

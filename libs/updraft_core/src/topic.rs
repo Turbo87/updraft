@@ -274,6 +274,7 @@ pub enum Topic {
     RecentTargets(Vec<crate::NavigationTarget>),
     Instruments(Instruments),
     Settings(Settings),
+    Aircraft(crate::AircraftProfiles),
     ExternalDevices(Vec<PublishedExternalDevice>),
     Airspace(AirspaceStatus),
     Waypoints(crate::WaypointStatus),
@@ -446,7 +447,6 @@ mod tests {
             "ownshipDeadReckoning": true,
             "debugRecording": false,
             "locale": "de",
-            "polar": "LS 8",
             "arrivalReserve": 200.0,
             "units": {
               "altitude": "m",

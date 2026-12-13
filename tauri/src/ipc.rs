@@ -10,7 +10,7 @@ use tokio::sync::Mutex;
 use updraft_core::{
     AddExternalDevice, AirspaceCatalog, ChangeSetting, ConnectionSpec, DeleteExternalDevice,
     EditExternalDevice, ExternalDeviceId, GetAirspaceSnapshot, InvalidExternalDeviceOrder,
-    ReorderExternalDevices, ReplaceAirspaceCatalog, SetExternalDeviceEnabled, SetPolar, Topic,
+    ReorderExternalDevices, ReplaceAirspaceCatalog, SetExternalDeviceEnabled, Topic,
     UnknownExternalDevice,
 };
 
@@ -248,11 +248,6 @@ pub async fn change_setting(
 }
 
 #[tauri::command]
-pub fn get_polars() -> Vec<updraft_core::PolarId> {
-    updraft_core::PolarId::all().collect()
-}
-
-#[tauri::command]
 pub async fn set_bugs(
     bugs: updraft_core::Bugs,
     handle: tauri::State<'_, DriverHandle>,
@@ -336,17 +331,6 @@ pub async fn set_flarm_position_correction(
 ) -> Result<(), DriverCommandError> {
     handle
         .send(updraft_core::SetFlarmPositionCorrection { enabled })
-        .await
-        .map_err(|_| DriverCommandError::DriverStopped)
-}
-
-#[tauri::command]
-pub async fn set_polar(
-    polar: updraft_core::PolarId,
-    handle: tauri::State<'_, DriverHandle>,
-) -> Result<(), DriverCommandError> {
-    handle
-        .send(SetPolar { polar })
         .await
         .map_err(|_| DriverCommandError::DriverStopped)
 }
@@ -463,7 +447,7 @@ mod tests {
         FileBytesPicker, FileBytesPickerError, FileBytesPickerFuture, FileBytesPickerState,
         PickedFileBytes,
     };
-    use crate::test_support::{invoke, request, spawn_driver};
+    use crate::test_support::{invoke, spawn_driver};
     use crate::waypoints::{commands::WaypointCommandState, storage::WaypointStorage};
     use serde_json::{Value, json};
     use std::collections::BTreeSet;
@@ -493,7 +477,6 @@ mod tests {
             .invoke_handler(tauri::generate_handler![
                 bonded_bluetooth_devices,
                 change_setting,
-                get_polars,
                 set_navigation_target,
                 set_mac_cready,
                 set_bugs,
@@ -501,7 +484,6 @@ mod tests {
                 set_qnh,
                 set_energy_compensation,
                 set_flarm_position_correction,
-                set_polar,
                 add_external_device,
                 delete_external_device,
                 reorder_external_devices,
@@ -1000,25 +982,6 @@ mod tests {
             let result = invoke(&app, "set_qnh", json!({ "qnh": qnh }));
             claims::assert_err!(result);
         }
-    }
-
-    #[tokio::test(flavor = "multi_thread")]
-    async fn polar_commands_validate_catalog_names() {
-        let app = app();
-        let webview = tauri::WebviewWindowBuilder::new(&app, "main", Default::default())
-            .build()
-            .expect("the IPC test webview should build");
-        let catalog = tauri::test::get_ipc_response(&webview, request("get_polars", json!({})))
-            .expect("polar catalog should be available")
-            .deserialize::<Vec<String>>()
-            .unwrap();
-        assert!(catalog.contains(&"LS 8".to_owned()));
-        assert!(catalog.contains(&"LS 8-18".to_owned()));
-        let valid = request("set_polar", json!({ "polar": "LS 8-18" }));
-        claims::assert_ok!(tauri::test::get_ipc_response(&webview, valid));
-        let invalid = request("set_polar", json!({ "polar": "Unknown glider" }));
-        let error = claims::assert_err!(tauri::test::get_ipc_response(&webview, invalid));
-        assert!(error.as_str().unwrap().contains("Unknown polar"));
     }
 
     #[tokio::test(flavor = "multi_thread")]
@@ -1556,7 +1519,11 @@ mod tests {
             }
             let mut expected = assert_ok!(storage.load());
             let airspace = AirspaceState::at_startup(expected.clone());
-            let core = Core::with_airspace(SettingsSnapshot::default(), airspace);
+            let core = Core::with_stored_state(
+                SettingsSnapshot::default(),
+                crate::test_support::example_aircraft(),
+                airspace,
+            );
             let app = airspace_app(
                 command_state(storage.clone()),
                 stop_after_next_input(core),

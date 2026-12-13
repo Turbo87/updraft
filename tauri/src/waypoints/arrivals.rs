@@ -23,6 +23,7 @@ impl ArrivalCalculator {
                 topic,
                 Topic::Instruments(_)
                     | Topic::Settings(_)
+                    | Topic::Aircraft(_)
                     | Topic::GlidePerformance(_)
                     | Topic::Waypoints(_)
             ) {
@@ -77,12 +78,13 @@ impl ArrivalCalculator {
 mod tests {
     use super::*;
     use crate::driver::tests::spawn;
+    use approx::assert_abs_diff_eq;
     use claims::{assert_err, assert_lt, assert_none, assert_ok, assert_some};
     use std::{collections::BTreeMap, sync::Arc};
     use updraft_core::{
-        ChangeSetting, Fix, Input, InternalGps, MacCready, PolarId, ReplaceWaypointCatalog,
-        SetBallast, SetBugs, SetMacCready, SetPolar, SettingsSnapshot, WaypointCatalog,
-        WaypointSource,
+        AircraftProfiles, ChangeSetting, Fix, Input, InternalGps, MacCready, ReplaceAircraft,
+        ReplaceWaypointCatalog, SetBallast, SetBugs, SetMacCready, SettingsSnapshot,
+        WaypointCatalog, WaypointSource,
     };
     use updraft_geo::LatLon;
     use updraft_units::{Angle, EllipsoidAltitude, Length};
@@ -165,13 +167,20 @@ mod tests {
         let ballast_margin =
             updated_margin(&driver.handle, &mut results, SetBallast { ballast }).await;
         assert_ne!(ballast_margin, bugs_margin);
-        let polar = assert_ok!(PolarId::try_from("JS-3-18m".to_owned()));
-        let polar_margin = updated_margin(&driver.handle, &mut results, SetPolar { polar }).await;
+        let (id, configuration_id) = crate::aircraft::new_ids();
+        let aircraft = assert_ok!(AircraftProfiles::from_preset(
+            id,
+            configuration_id,
+            "js3".into(),
+            "18m".into(),
+        ));
+        let replace = ReplaceAircraft(aircraft);
+        let polar_margin = updated_margin(&driver.handle, &mut results, replace).await;
         assert_ne!(polar_margin, ballast_margin);
         let reserve = assert_ok!(300.0.try_into());
         let change = ChangeSetting::ArrivalReserve { reserve };
         let reserve_margin = updated_margin(&driver.handle, &mut results, change).await;
-        assert_eq!(reserve_margin, polar_margin - 100.);
+        assert_abs_diff_eq!(reserve_margin, polar_margin - 100., epsilon = 1e-9);
         let disabled = Arc::new(WaypointCatalog {
             sources: BTreeMap::from([("field.cup".into(), WaypointSource::Disabled)]),
         });

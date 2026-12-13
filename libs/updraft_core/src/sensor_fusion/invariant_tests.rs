@@ -24,7 +24,7 @@ struct Sample {
 
 fn replay() -> Vec<Sample> {
     let mut estimator = Estimator::new();
-    estimator.set_polar(polar());
+    estimator.set_polar(Some(polar()));
     let mut samples = Vec::new();
 
     for line in Reader::new(RECORDING, Policy::lenient()) {

@@ -91,7 +91,6 @@ describe('TrafficStore', () => {
       topic: 'settings',
       value: {
         locale: 'de',
-        polar: 'LS 8',
         arrivalReserve: 200,
         climbAverageMethod: 'normalizedEma',
         hillshadeDirection: 'fixed',

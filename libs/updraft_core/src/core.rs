@@ -6,8 +6,8 @@ use crate::fix::{Fix, FixTime, UtcInstant, UtcTime};
 use crate::input::{
     AddExternalDevice, Bytes, ChangeSetting, ConnectionChanged, DeleteExternalDevice,
     EditExternalDevice, GetAirspaceSnapshot, Input, InternalGps, ReorderExternalDevices,
-    SetBallast, SetBugs, SetEnergyCompensation, SetExternalDeviceEnabled,
-    SetFlarmPositionCorrection, SetMacCready, SetPolar, SetQnh, Start, Tick, Update, UtcTick,
+    ReplaceAircraft, SetBallast, SetBugs, SetEnergyCompensation, SetExternalDeviceEnabled,
+    SetFlarmPositionCorrection, SetMacCready, SetQnh, Start, Tick, Update, UtcTick,
 };
 use crate::ownship::{
     DomainState, GpsCandidate, GpsSnapshot, SourceId, Timed, select_gps_candidate,
@@ -21,12 +21,16 @@ use crate::traffic::{
     FlarmCorrection, TrafficChanges, TrafficMotion, TrafficState, TrafficTargetId, TrafficUpdate,
     target_from_pflaa,
 };
-use crate::{AirspaceSnapshot, AirspaceState, ReplaceAirspaceCatalog};
+use crate::{
+    AircraftConfigurationId, AircraftId, AircraftProfiles, AirspaceSnapshot, AirspaceState,
+    ReplaceAirspaceCatalog,
+};
 use crate::{GlidePerformance, Qnh, ReplaceFlarmnetDatabase};
 use std::sync::Arc;
 use updraft_egm96::ellipsoidal_to_msl;
 use updraft_flarmnet::FlarmnetDatabase;
 use updraft_nmea::{GgaFixQuality, Message, PositioningMode, RmcStatus};
+use updraft_polar::GlidePolar;
 use updraft_units::{Length, MslAltitude, PressureAltitude, Speed};
 
 /// The deterministic application core.
@@ -50,6 +54,7 @@ pub struct Core {
     position_jump_check: crate::position_jump::PositionJumpCheck,
     trail: Option<crate::Trail>,
     settings: Settings,
+    aircraft: AircraftProfiles,
     glide_performance: GlidePerformance,
     qnh: Qnh,
     external_devices: ExternalDevices,
@@ -69,19 +74,28 @@ pub struct Core {
 }
 
 impl Core {
+    /// Creates the core with the example aircraft and without airspace.
+    ///
+    /// The example aircraft has nil IDs, because the core does not create IDs.
     pub fn new(snapshot: SettingsSnapshot) -> Self {
-        Self::with_airspace(snapshot, AirspaceState::none_at_startup())
+        let nil = uuid::Uuid::nil();
+        let aircraft = AircraftProfiles::example(AircraftId(nil), AircraftConfigurationId(nil));
+        Self::with_stored_state(snapshot, aircraft, AirspaceState::none_at_startup())
     }
 
-    /// Creates the core with an explicit process-local airspace state.
-    pub fn with_airspace(snapshot: SettingsSnapshot, airspace: AirspaceState) -> Self {
+    /// Creates the core with the state that the shell loaded.
+    pub fn with_stored_state(
+        snapshot: SettingsSnapshot,
+        aircraft: AircraftProfiles,
+        airspace: AirspaceState,
+    ) -> Self {
         let SettingsSnapshot {
             settings,
             external_devices,
         } = snapshot;
         let glide_performance = GlidePerformance::default();
         let mut sensor_fusion = SensorFusion::default();
-        sensor_fusion.set_polar(glide_performance.glide_polar(settings.polar));
+        sensor_fusion.set_polar(glide_performance.glide_polar(&aircraft));
         Self {
             pinned_targets: Default::default(),
             recent_targets: Vec::new(),
@@ -97,6 +111,7 @@ impl Core {
             navigation_report: None,
             navigation_at: Timestamp::default(),
             settings,
+            aircraft,
             glide_performance,
             qnh: Qnh::default(),
             external_devices: ExternalDevices::from_device_configs(external_devices),
@@ -260,6 +275,7 @@ impl Core {
         vec![
             self.instruments().as_topic(),
             self.settings.as_topic(),
+            Topic::Aircraft(self.aircraft.clone()),
             self.external_devices.as_topic(),
             Topic::Airspace(self.airspace.status()),
             Topic::Waypoints(self.waypoints.status(self.waypoint_generation)),
@@ -822,20 +838,16 @@ impl Input for ChangeSetting {
     }
 }
 
-impl Input for SetPolar {
+impl Input for ReplaceAircraft {
     type Response = ();
 
     fn apply_to(self, core: &mut Core, _: Timestamp) -> Update<()> {
-        if core.settings.polar == self.polar {
-            return Update::empty();
-        }
         let before = core.instruments();
-        core.settings.polar = self.polar;
-        let polar = core.glide_performance.glide_polar(self.polar);
-        core.sensor_fusion.set_polar(polar);
+        core.aircraft = self.0;
+        core.sensor_fusion.set_polar(core.glide_polar());
         let mut effects = vec![
-            Effect::emit(core.settings.as_topic()),
-            Effect::persist_settings(core.settings_snapshot()),
+            Effect::emit(Topic::Aircraft(core.aircraft.clone())),
+            Effect::PersistAircraft(core.aircraft.clone()),
         ];
         let after = core.instruments();
         if after != before {
@@ -908,8 +920,7 @@ impl Input for SetBugs {
         }
         let before = core.instruments();
         core.glide_performance.bugs = self.bugs;
-        let polar = core.glide_performance.glide_polar(core.settings.polar);
-        core.sensor_fusion.set_polar(polar);
+        core.sensor_fusion.set_polar(core.glide_polar());
         let topic = Topic::GlidePerformance(core.glide_performance);
         let mut effects = vec![Effect::emit(topic)];
         let after = core.instruments();
@@ -929,8 +940,7 @@ impl Input for SetBallast {
         }
         let before = core.instruments();
         core.glide_performance.ballast = self.ballast;
-        let polar = core.glide_performance.glide_polar(core.settings.polar);
-        core.sensor_fusion.set_polar(polar);
+        core.sensor_fusion.set_polar(core.glide_polar());
         let topic = Topic::GlidePerformance(core.glide_performance);
         let mut effects = vec![Effect::emit(topic)];
         let after = core.instruments();
@@ -1156,6 +1166,10 @@ impl Input for ReplaceFlarmnetDatabase {
 }
 
 impl Core {
+    fn glide_polar(&self) -> Option<GlidePolar> {
+        self.glide_performance.glide_polar(&self.aircraft)
+    }
+
     fn glide_snapshot(&self) -> crate::GlideSnapshot {
         crate::GlideSnapshot {
             waypoints: crate::WaypointSnapshot {
@@ -1163,7 +1177,7 @@ impl Core {
                 catalog: self.waypoints.clone(),
             },
             instruments: self.instruments(),
-            polar: self.glide_performance.glide_polar(self.settings.polar),
+            polar: self.glide_polar(),
             mac_cready: self.glide_performance.mac_cready,
             arrival_reserve: self.settings.arrival_reserve,
         }

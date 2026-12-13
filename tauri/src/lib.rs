@@ -6,6 +6,7 @@ use tracing_subscriber::{EnvFilter, fmt, prelude::*};
 
 #[cfg(any(target_os = "android", test))]
 mod activity;
+mod aircraft;
 mod airspace_distance;
 mod airspace_resource;
 mod airspace_storage;
@@ -20,6 +21,7 @@ mod flight_recording;
 mod http;
 mod inspection;
 mod ipc;
+mod json_file;
 mod navigation;
 mod page;
 mod pinned_targets;
@@ -148,7 +150,8 @@ pub fn run() {
             ipc::remove_airspace,
             ipc::set_airspace_enabled,
             ipc::change_setting,
-            ipc::get_polars,
+            aircraft::get_aircraft_presets,
+            aircraft::set_aircraft_preset,
             ipc::set_navigation_target,
             inspection::inspect_position,
             airspace_distance::airspace_distance,
@@ -164,7 +167,6 @@ pub fn run() {
             ipc::set_qnh,
             ipc::set_energy_compensation,
             ipc::set_flarm_position_correction,
-            ipc::set_polar,
             ipc::add_external_device,
             ipc::delete_external_device,
             ipc::reorder_external_devices,
@@ -195,6 +197,8 @@ pub fn run() {
             tauri::async_runtime::spawn(async move { catalog.refresh().await });
             let settings_file = settings::SettingsFile::new(app.path().app_config_dir()?);
             let snapshot = settings_file.load();
+            let aircraft_file = aircraft::AircraftFile::new(app.path().app_config_dir()?);
+            let aircraft = aircraft_file.load();
             let airspace_storage =
                 airspace_storage::AirspaceStorage::new(app.path().app_data_dir()?);
             let airspace = updraft_core::AirspaceState::at_startup(airspace_storage.load()?);
@@ -235,7 +239,6 @@ pub fn run() {
                 let transport_recorder = recorder.clone();
                 let runtime = tauri::async_runtime::handle();
                 let _guard = runtime.inner().enter();
-                let persist = Box::new(settings_file.writer());
                 let recording_path = data_directory.join("state.sqlite");
                 let (recording, record) = flight_recording::load(
                     recording_path.clone(),
@@ -244,14 +247,25 @@ pub fn run() {
                 app.manage(flight_recording::FlightRecordingPath(recording_path));
                 driver::Driver::spawn(
                     snapshot,
+                    aircraft,
                     airspace,
                     recording,
-                    Box::new(move |device_id, spec, position, handle| {
-                        let app = app_handle.clone();
-                        transport::open(device_id, spec, position, handle, app, &transport_recorder)
-                    }),
-                    persist,
-                    Box::new(record),
+                    driver::Callbacks {
+                        open: Box::new(move |device_id, spec, position, handle| {
+                            let app = app_handle.clone();
+                            transport::open(
+                                device_id,
+                                spec,
+                                position,
+                                handle,
+                                app,
+                                &transport_recorder,
+                            )
+                        }),
+                        persist_settings: Box::new(settings_file.writer()),
+                        persist_aircraft: Box::new(aircraft_file.writer()),
+                        record: Box::new(record),
+                    },
                     std::time::Duration::from_millis(100),
                 )
             };

@@ -26,6 +26,8 @@ is delivered.
 
 - [Settings](product/settings.md) defines current navigation, ownership,
   persistence, and presentation behavior.
+- [Aircraft](product/aircraft.md) defines the stored aircraft, the active
+  configuration, and persistence.
 - [External devices](product/devices.md) defines supported connections,
   lifecycle, ordering, and Settings behavior.
 - [Flight data](product/flight-data.md) defines source priority, freshness,

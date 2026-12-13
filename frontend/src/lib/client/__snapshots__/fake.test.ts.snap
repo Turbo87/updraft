@@ -46,7 +46,6 @@ exports[`FakeClient > delivers onboarding topics when a subscriber connects 1`] 
       "hillshadeDirection": "fixed",
       "locale": null,
       "ownshipDeadReckoning": true,
-      "polar": "LS 8",
       "trailColorMode": "relativeVario",
       "trailDriftCompensation": false,
       "trailLength": 60,
@@ -56,6 +55,25 @@ exports[`FakeClient > delivers onboarding topics when a subscriber connects 1`] 
         "speed": "km/h",
         "verticalSpeed": "m/s",
       },
+    },
+  },
+  {
+    "topic": "aircraft",
+    "value": {
+      "activeAircraftId": "00000000-0000-4000-8000-000000000001",
+      "activeConfigurationId": "00000000-0000-4000-8000-000000000002",
+      "aircraft": [
+        {
+          "configurations": [
+            {
+              "id": "00000000-0000-4000-8000-000000000002",
+              "presetConfigurationId": "15m",
+            },
+          ],
+          "id": "00000000-0000-4000-8000-000000000001",
+          "presetId": "ls-8",
+        },
+      ],
     },
   },
   {

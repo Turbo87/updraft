@@ -5,8 +5,8 @@ use std::{
 };
 use tokio::sync::{mpsc, oneshot};
 use updraft_core::{
-    AirspaceState, ConnectionSpec, Core, Effect, ExternalDeviceId, Input, RestoreRecording,
-    SettingsSnapshot, Timestamp, Topic, Update, UtcInstant, UtcTick,
+    AircraftProfiles, AirspaceState, ConnectionSpec, Core, Effect, ExternalDeviceId, Input,
+    RestoreRecording, SettingsSnapshot, Timestamp, Topic, Update, UtcInstant, UtcTick,
 };
 
 /// Receives every emitted topic. Returns `false` once its consumer is
@@ -25,9 +25,32 @@ pub type StopFn = Box<dyn FnOnce() + Send>;
 pub type OpenFn =
     Box<dyn Fn(ExternalDeviceId, ConnectionSpec, usize, DriverHandle) -> StopFn + Send>;
 
-pub type PersistFn = Box<dyn Fn(SettingsSnapshot) + Send>;
+pub type PersistSettingsFn = Box<dyn Fn(SettingsSnapshot) + Send>;
+
+pub type PersistAircraftFn = Box<dyn Fn(AircraftProfiles) + Send>;
 
 pub type RecordFn = Box<dyn Fn(RecordingWrite) + Send>;
+
+/// The I/O that the driver does for the effects of the core.
+pub struct Callbacks {
+    pub open: OpenFn,
+    pub persist_settings: PersistSettingsFn,
+    pub persist_aircraft: PersistAircraftFn,
+    pub record: RecordFn,
+}
+
+#[cfg(test)]
+impl Default for Callbacks {
+    /// Ignores all effects.
+    fn default() -> Self {
+        Self {
+            open: Box::new(|_, _, _, _| Box::new(|| {})),
+            persist_settings: Box::new(|_| {}),
+            persist_aircraft: Box::new(|_| {}),
+            record: Box::new(|_| {}),
+        }
+    }
+}
 
 #[derive(Default)]
 struct ActiveTransports {
@@ -114,9 +137,7 @@ struct DriverState {
     core: Core,
     sinks: Vec<Sink>,
     transports: ActiveTransports,
-    open: OpenFn,
-    persist: PersistFn,
-    record: RecordFn,
+    callbacks: Callbacks,
     handle: DriverHandle,
 }
 
@@ -138,7 +159,8 @@ impl DriverState {
     fn dispatch(&mut self, effect: Effect) {
         match effect {
             Effect::Emit(topic) => self.sinks.retain(|sink| sink(&topic)),
-            Effect::PersistSettings(snapshot) => (self.persist)(snapshot),
+            Effect::PersistSettings(snapshot) => (self.callbacks.persist_settings)(snapshot),
+            Effect::PersistAircraft(aircraft) => (self.callbacks.persist_aircraft)(aircraft),
             Effect::OpenConnection { device_id, spec } => {
                 let position = self
                     .core
@@ -146,12 +168,16 @@ impl DriverState {
                     .expect("the core opens only listed devices");
                 let handle = self.handle.clone();
                 self.transports
-                    .open(device_id, spec, position, handle, &self.open);
+                    .open(device_id, spec, position, handle, &self.callbacks.open);
             }
             Effect::CloseConnection { device_id } => self.transports.close(device_id),
-            Effect::StartRecording(sample) => (self.record)(RecordingWrite::StartRecording(sample)),
-            Effect::RecordSample(sample) => (self.record)(RecordingWrite::RecordSample(sample)),
-            Effect::DiscardRecording => (self.record)(RecordingWrite::DiscardRecording),
+            Effect::StartRecording(sample) => {
+                (self.callbacks.record)(RecordingWrite::StartRecording(sample))
+            }
+            Effect::RecordSample(sample) => {
+                (self.callbacks.record)(RecordingWrite::RecordSample(sample))
+            }
+            Effect::DiscardRecording => (self.callbacks.record)(RecordingWrite::DiscardRecording),
         }
     }
 }
@@ -174,20 +200,18 @@ impl Driver {
     /// Restores `recording` before the core starts any transport.
     pub fn spawn(
         snapshot: SettingsSnapshot,
+        aircraft: AircraftProfiles,
         airspace: AirspaceState,
         recording: StoredRecording,
-        open: OpenFn,
-        persist: PersistFn,
-        record: RecordFn,
+        callbacks: Callbacks,
         tick_interval: Duration,
     ) -> DriverHandle {
         Self::spawn_task(
             snapshot,
+            aircraft,
             airspace,
             recording,
-            open,
-            persist,
-            record,
+            callbacks,
             tick_interval,
         )
         .0
@@ -195,11 +219,10 @@ impl Driver {
 
     fn spawn_task(
         snapshot: SettingsSnapshot,
+        aircraft: AircraftProfiles,
         airspace: AirspaceState,
         recording: StoredRecording,
-        open: OpenFn,
-        persist: PersistFn,
-        record: RecordFn,
+        callbacks: Callbacks,
         tick_interval: Duration,
     ) -> (DriverHandle, tokio::task::JoinHandle<()>) {
         let (sender, mut receiver) = mpsc::unbounded_channel();
@@ -209,12 +232,10 @@ impl Driver {
         let task = tokio::spawn(async move {
             let started = Instant::now();
             let mut state = DriverState {
-                core: Core::with_airspace(snapshot, airspace),
+                core: Core::with_stored_state(snapshot, aircraft, airspace),
                 sinks: Vec::new(),
                 transports: ActiveTransports::default(),
-                open,
-                persist,
-                record,
+                callbacks,
                 handle: driver_handle,
             };
             let mut ticker = tokio::time::interval(tick_interval);

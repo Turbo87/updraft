@@ -1,0 +1,327 @@
+use serde::{Deserialize, Deserializer, Serialize};
+use updraft_aircraft_presets::{FAMILIES, Preset, PresetConfiguration};
+use updraft_polar::{GlidePolar, PolarCoefficients};
+use uuid::Uuid;
+
+/// The permanent ID of an [`Aircraft`]. The shell creates it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct AircraftId(pub Uuid);
+
+/// The permanent ID of an [`AircraftConfiguration`]. The shell creates it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct AircraftConfigurationId(pub Uuid);
+
+/// All aircraft of the pilot and the selection of the active one.
+///
+/// The active configuration always belongs to the active aircraft, and both
+/// exist. Deserialization fails for a selection that breaks this rule.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(rename_all = "camelCase")]
+pub struct AircraftProfiles {
+    active_aircraft_id: AircraftId,
+    active_configuration_id: AircraftConfigurationId,
+    aircraft: Vec<Aircraft>,
+}
+
+/// One aircraft of the pilot, created from an aircraft preset.
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(rename_all = "camelCase")]
+pub struct Aircraft {
+    pub id: AircraftId,
+    /// The permanent ID of the preset. This version of Updraft does not always
+    /// know the preset, for example after a downgrade.
+    pub preset_id: String,
+    pub configurations: Vec<AircraftConfiguration>,
+}
+
+/// One state of the wing of an [`Aircraft`], for example with 18 m tips.
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(rename_all = "camelCase")]
+pub struct AircraftConfiguration {
+    pub id: AircraftConfigurationId,
+    /// The permanent ID of the configuration within the preset of the aircraft.
+    pub preset_configuration_id: String,
+}
+
+impl AircraftProfiles {
+    /// Creates the profiles with one aircraft that has one configuration.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if no preset has these IDs.
+    pub fn from_preset(
+        id: AircraftId,
+        configuration_id: AircraftConfigurationId,
+        preset_id: String,
+        preset_configuration_id: String,
+    ) -> Result<Self, UnknownAircraftPreset> {
+        if preset_configuration(&preset_id, &preset_configuration_id).is_none() {
+            return Err(UnknownAircraftPreset);
+        }
+        let configuration = AircraftConfiguration {
+            id: configuration_id,
+            preset_configuration_id,
+        };
+        Ok(Self {
+            active_aircraft_id: id,
+            active_configuration_id: configuration_id,
+            aircraft: vec![Aircraft {
+                id,
+                preset_id,
+                configurations: vec![configuration],
+            }],
+        })
+    }
+
+    /// Creates the profiles of a new installation, with an LS 8 with 15 m tips
+    /// as the example aircraft.
+    pub fn example(id: AircraftId, configuration_id: AircraftConfigurationId) -> Self {
+        Self::from_preset(id, configuration_id, "ls-8".into(), "15m".into())
+            .expect("the preset of the example aircraft is built in")
+    }
+
+    pub fn aircraft(&self) -> &[Aircraft] {
+        &self.aircraft
+    }
+
+    /// Returns the polar of the active configuration at its reference mass.
+    ///
+    /// Returns `None` if this version of Updraft does not know the preset.
+    pub fn active_polar(&self) -> Option<GlidePolar> {
+        let (aircraft, configuration) = self.active()?;
+        let preset = aircraft.preset_configuration(configuration)?;
+        let coefficients = PolarCoefficients::from_points(preset.polar.points)?;
+        GlidePolar::new(coefficients, preset.polar.reference_mass)
+    }
+
+    fn active(&self) -> Option<(&Aircraft, &AircraftConfiguration)> {
+        let aircraft = self
+            .aircraft
+            .iter()
+            .find(|aircraft| aircraft.id == self.active_aircraft_id)?;
+        let configuration = aircraft
+            .configurations
+            .iter()
+            .find(|configuration| configuration.id == self.active_configuration_id)?;
+        Some((aircraft, configuration))
+    }
+}
+
+impl<'de> Deserialize<'de> for AircraftProfiles {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        #[derive(Deserialize)]
+        #[serde(rename_all = "camelCase")]
+        struct Fields {
+            active_aircraft_id: AircraftId,
+            active_configuration_id: AircraftConfigurationId,
+            aircraft: Vec<Aircraft>,
+        }
+
+        let fields = Fields::deserialize(deserializer)?;
+        let profiles = Self {
+            active_aircraft_id: fields.active_aircraft_id,
+            active_configuration_id: fields.active_configuration_id,
+            aircraft: fields.aircraft,
+        };
+        match profiles.active() {
+            Some(_) => Ok(profiles),
+            None => Err(serde::de::Error::custom(
+                "the active aircraft configuration does not exist",
+            )),
+        }
+    }
+}
+
+impl Aircraft {
+    /// Returns the preset of a configuration of this aircraft, or `None` if
+    /// this version of Updraft does not know it.
+    pub fn preset_configuration(
+        &self,
+        configuration: &AircraftConfiguration,
+    ) -> Option<&'static PresetConfiguration> {
+        preset_configuration(&self.preset_id, &configuration.preset_configuration_id)
+    }
+}
+
+fn presets() -> impl Iterator<Item = &'static Preset> {
+    FAMILIES.iter().flat_map(|family| family.presets)
+}
+
+fn preset_configuration(
+    preset_id: &str,
+    configuration_id: &str,
+) -> Option<&'static PresetConfiguration> {
+    presets()
+        .find(|preset| preset.id == preset_id)?
+        .configurations
+        .iter()
+        .find(|configuration| configuration.id == configuration_id)
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
+#[error("Unknown aircraft preset")]
+pub struct UnknownAircraftPreset;
+
+/// One configuration of an aircraft preset that the pilot can select.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(rename_all = "camelCase")]
+pub struct AircraftPresetOption {
+    pub preset_id: &'static str,
+    pub configuration_id: &'static str,
+    /// The name of the preset. It includes the name of the configuration when
+    /// the preset has more than one, for example "LS 8, 18 m".
+    pub name: String,
+}
+
+impl AircraftPresetOption {
+    /// Returns the configurations of all presets, in the order of the families.
+    pub fn all() -> impl Iterator<Item = Self> {
+        presets().flat_map(|preset| {
+            preset.configurations.iter().map(|configuration| Self {
+                preset_id: preset.id,
+                configuration_id: configuration.id,
+                name: match configuration.name {
+                    Some(name) if preset.configurations.len() > 1 => {
+                        format!("{}, {name}", preset.name)
+                    }
+                    _ => preset.name.to_owned(),
+                },
+            })
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use claims::{assert_err, assert_err_eq, assert_none, assert_ok, assert_some};
+    use serde_json::json;
+
+    const AIRCRAFT: AircraftId = AircraftId(Uuid::from_u128(1));
+    const CONFIGURATION: AircraftConfigurationId = AircraftConfigurationId(Uuid::from_u128(2));
+
+    fn from_preset(preset_id: &str, configuration_id: &str) -> Option<AircraftProfiles> {
+        let (preset_id, configuration_id) = (preset_id.into(), configuration_id.into());
+        AircraftProfiles::from_preset(AIRCRAFT, CONFIGURATION, preset_id, configuration_id).ok()
+    }
+
+    fn reference_mass(profiles: &AircraftProfiles) -> f64 {
+        let polar = assert_some!(profiles.active_polar());
+        polar.reference_mass().as_kilograms()
+    }
+
+    #[test]
+    fn profiles_serialize_to_json_and_back() {
+        let profiles = AircraftProfiles::example(AIRCRAFT, CONFIGURATION);
+        insta::assert_json_snapshot!(profiles, @r#"
+        {
+          "activeAircraftId": "00000000-0000-0000-0000-000000000001",
+          "activeConfigurationId": "00000000-0000-0000-0000-000000000002",
+          "aircraft": [
+            {
+              "id": "00000000-0000-0000-0000-000000000001",
+              "presetId": "ls-8",
+              "configurations": [
+                {
+                  "id": "00000000-0000-0000-0000-000000000002",
+                  "presetConfigurationId": "15m"
+                }
+              ]
+            }
+          ]
+        }
+        "#);
+
+        let json = assert_ok!(serde_json::to_string(&profiles));
+        let restored: AircraftProfiles = assert_ok!(serde_json::from_str(&json));
+        assert_eq!(restored, profiles);
+    }
+
+    #[test]
+    fn active_polar_is_the_polar_of_the_active_configuration() {
+        let ls_8 = AircraftProfiles::example(AIRCRAFT, CONFIGURATION);
+        assert_eq!(reference_mass(&ls_8), 33. * 10.5);
+
+        let mut profiles = ls_8;
+        profiles.aircraft[0]
+            .configurations
+            .push(AircraftConfiguration {
+                id: AircraftConfigurationId(Uuid::from_u128(3)),
+                preset_configuration_id: "18m".into(),
+            });
+        assert_eq!(reference_mass(&profiles), 33. * 10.5);
+
+        profiles.active_configuration_id = AircraftConfigurationId(Uuid::from_u128(3));
+        assert_eq!(reference_mass(&profiles), 33. * 11.4);
+    }
+
+    #[test]
+    fn each_preset_option_gives_a_polar() {
+        for option in AircraftPresetOption::all() {
+            let profiles = from_preset(option.preset_id, option.configuration_id);
+            assert_some!(assert_some!(profiles).active_polar(), "{}", option.name);
+        }
+    }
+
+    #[test]
+    fn unknown_presets_have_no_profiles() {
+        for (preset, configuration) in [("unknown", "15m"), ("ls-8", "unknown")] {
+            let result = AircraftProfiles::from_preset(
+                AIRCRAFT,
+                CONFIGURATION,
+                preset.into(),
+                configuration.into(),
+            );
+            assert_err_eq!(result, UnknownAircraftPreset);
+        }
+    }
+
+    #[test]
+    fn stored_unknown_presets_have_no_polar_and_keep_their_ids() {
+        for (preset, configuration) in [("unknown", "15m"), ("ls-8", "unknown")] {
+            let json = json!({
+                "activeAircraftId": AIRCRAFT,
+                "activeConfigurationId": CONFIGURATION,
+                "aircraft": [{
+                    "id": AIRCRAFT,
+                    "presetId": preset,
+                    "configurations": [
+                        { "id": CONFIGURATION, "presetConfigurationId": configuration },
+                    ],
+                }],
+            });
+            let profiles: AircraftProfiles = assert_ok!(serde_json::from_value(json.clone()));
+            assert_none!(profiles.active_polar());
+            assert_eq!(assert_ok!(serde_json::to_value(profiles)), json);
+        }
+    }
+
+    #[test]
+    fn missing_active_aircraft_or_configuration_is_rejected() {
+        let profiles = AircraftProfiles::example(AIRCRAFT, CONFIGURATION);
+        for field in ["activeAircraftId", "activeConfigurationId"] {
+            let mut json = assert_ok!(serde_json::to_value(&profiles));
+            json[field] = json!(Uuid::from_u128(3));
+            assert_err!(serde_json::from_value::<AircraftProfiles>(json));
+        }
+    }
+
+    #[test]
+    fn preset_options_name_the_configuration_only_when_the_preset_has_several() {
+        let name = |preset_id, configuration_id| {
+            AircraftPresetOption::all()
+                .find(|option| {
+                    (option.preset_id, option.configuration_id) == (preset_id, configuration_id)
+                })
+                .map(|option| option.name)
+        };
+        claims::assert_some_eq!(name("ls-8", "18m"), "LS 8, 18 m");
+        claims::assert_some_eq!(name("ask-21", "default"), "ASK 21");
+    }
+}

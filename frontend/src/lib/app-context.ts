@@ -1,5 +1,6 @@
 import type { UpdraftClient } from '#lib/client/index.js';
 import type { MapState } from '#lib/map-state.svelte.js';
+import type { AircraftStore } from '#lib/stores/aircraft.svelte.js';
 import type { AirspaceStore } from '#lib/stores/airspace.svelte.js';
 import type { BasemapsStore } from '#lib/stores/basemaps.svelte.js';
 import type { DataActivation } from '#lib/stores/data-activation.svelte.js';
@@ -32,6 +33,7 @@ export type AppContext = {
   instruments: InstrumentsStore;
   mapState: MapState;
   settings: SettingsStore;
+  aircraft: AircraftStore;
   glidePerformance: GlidePerformanceStore;
   qnh: QnhStore;
   traffic: TrafficStore;

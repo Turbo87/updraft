@@ -31,7 +31,7 @@ fn fusion_with_current_netto() -> (SensorFusion, Selected<Speed>, Selected<Press
         .expect("the built-in store has this glider type")
         .glide_polar();
     let mut fusion = SensorFusion::default();
-    fusion.set_polar(polar);
+    fusion.set_polar(Some(polar));
 
     for second in 0..60 {
         let millis = second * 1_000;
@@ -254,7 +254,7 @@ fn inferred_airspeed_stays_current_between_gps_samples() {
         .find(|entry| entry.name == "JS-3-18m")
         .expect("the built-in store has this glider type")
         .glide_polar();
-    fusion.set_polar(polar);
+    fusion.set_polar(Some(polar));
 
     fly_circling_climb(&mut fusion, 0..=70);
 
@@ -532,7 +532,7 @@ fn estimated_netto_follows_the_vertical_speed() {
         .find(|entry| entry.name == "JS-3-18m")
         .expect("the built-in store has this glider type")
         .glide_polar();
-    fusion.set_polar(polar);
+    fusion.set_polar(Some(polar));
 
     let current = assert_some!(fusion.instruments());
     assert_none!(current.netto);
@@ -568,6 +568,20 @@ fn fly_circling_climb(fusion: &mut SensorFusion, seconds: std::ops::RangeInclusi
             pressure_altitude: DomainState::Current(selected(millis, altitude)),
         });
     }
+}
+
+#[test]
+fn removing_the_polar_removes_netto_and_relative_vario() {
+    let (mut fusion, _, _) = fusion_with_current_netto();
+
+    fusion.set_polar(None);
+
+    let instruments = assert_some!(fusion.instruments());
+    assert_some!(instruments.vario);
+    assert_none!(instruments.netto);
+    assert_none!(instruments.relative_vario);
+    assert_none!(instruments.estimated_netto);
+    assert_none!(instruments.estimated_relative_vario);
 }
 
 #[test]

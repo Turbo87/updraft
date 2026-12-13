@@ -44,6 +44,7 @@ pub fn describe(effect: &Effect) -> String {
                 number(instruments.gps.and_then(|gps| gps.altitude_meters), 1),
             )
         }
+        Effect::Emit(Topic::Aircraft(aircraft)) => format!("emit aircraft {aircraft:?}"),
         Effect::Emit(Topic::Settings(settings)) => format!("settings {settings:?}"),
         Effect::Emit(Topic::Qnh(qnh)) => format!("QNH {qnh:?}"),
         Effect::Emit(Topic::GlidePerformance(performance)) => {
@@ -61,6 +62,7 @@ pub fn describe(effect: &Effect) -> String {
         }
         Effect::OpenConnection { device_id, spec } => format!("open {device_id:?} {spec:?}"),
         Effect::CloseConnection { device_id } => format!("close {device_id:?}"),
+        Effect::PersistAircraft(aircraft) => format!("persist aircraft {aircraft:?}"),
         Effect::PersistSettings(settings) => format!("persist settings {settings:?}"),
         Effect::StartRecording(sample) => format!("start recording {:?}", sample.utc),
         Effect::RecordSample(sample) => format!("record sample {:?}", sample.utc),

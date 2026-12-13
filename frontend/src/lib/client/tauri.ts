@@ -1,9 +1,9 @@
+import type { AircraftPresetOption } from '#lib/protocol/generated/AircraftPresetOption.js';
 import type { ChangeSetting } from '#lib/protocol/generated/ChangeSetting.js';
 import type { ConnectionSpec } from '#lib/protocol/generated/ConnectionSpec.js';
 import type { ExternalDeviceId } from '#lib/protocol/generated/ExternalDeviceId.js';
 import type { LatLon } from '#lib/protocol/generated/LatLon.js';
 import type { NavigationTarget } from '#lib/protocol/generated/NavigationTarget.js';
-import type { PolarId } from '#lib/protocol/generated/PolarId.js';
 import type { TaskCommand } from '#lib/protocol/generated/TaskCommand.js';
 import type { Topic } from '#lib/protocol/generated/Topic.js';
 import type { TrailSample } from '#lib/protocol/generated/TrailSample.js';
@@ -275,12 +275,12 @@ export class TauriClient implements UpdraftClient {
     return invoke('change_setting', { change });
   }
 
-  getPolars(): Promise<PolarId[]> {
-    return invoke('get_polars');
+  getAircraftPresets(): Promise<AircraftPresetOption[]> {
+    return invoke('get_aircraft_presets');
   }
 
-  setPolar(polar: PolarId): Promise<void> {
-    return invoke('set_polar', { polar });
+  setAircraftPreset(presetId: string, configurationId: string): Promise<void> {
+    return invoke('set_aircraft_preset', { presetId, configurationId });
   }
 
   setFlarmPositionCorrection(enabled: boolean): Promise<void> {

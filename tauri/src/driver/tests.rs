@@ -1,6 +1,6 @@
 use super::*;
 use crate::flight_recording::{self, FlightRecording};
-use crate::test_support::spawn_driver;
+use crate::test_support::{example_aircraft, spawn_driver};
 use approx::assert_abs_diff_eq;
 use claims::{assert_ok, assert_some, assert_some_eq};
 use std::{
@@ -38,16 +38,19 @@ impl TestDriver {
 pub fn spawn(
     snapshot: SettingsSnapshot,
     open: OpenFn,
-    persist: PersistFn,
+    persist: PersistSettingsFn,
     tick_interval: Duration,
 ) -> TestDriver {
     let (handle, task) = Driver::spawn_task(
         snapshot,
+        example_aircraft(),
         AirspaceState::none_at_startup(),
         Default::default(),
-        open,
-        persist,
-        Box::new(|_| {}),
+        Callbacks {
+            open,
+            persist_settings: persist,
+            ..Callbacks::default()
+        },
         tick_interval,
     );
     TestDriver { handle, task }
@@ -61,9 +64,7 @@ pub fn stop_after_next_input(core: Core) -> DriverHandle {
         core,
         sinks: Vec::new(),
         transports: ActiveTransports::default(),
-        open: Box::new(|_, _, _, _| Box::new(|| {})),
-        persist: Box::new(|_| {}),
-        record: Box::new(|_| {}),
+        callbacks: Callbacks::default(),
         handle: handle.clone(),
     };
     tokio::spawn(async move {
@@ -284,13 +285,15 @@ async fn locale_changes_reach_subscribers_and_persistence() {
     let (persisted_tx, mut persisted_rx) = mpsc::unbounded_channel();
     let handle = Driver::spawn(
         snapshot(),
+        example_aircraft(),
         no_airspace(),
         Default::default(),
-        Box::new(|_, _, _, _| Box::new(|| {})),
-        Box::new(move |snapshot| {
-            let _ = persisted_tx.send(snapshot);
-        }),
-        Box::new(|_| {}),
+        Callbacks {
+            persist_settings: Box::new(move |snapshot| {
+                let _ = persisted_tx.send(snapshot);
+            }),
+            ..Callbacks::default()
+        },
         Duration::from_millis(100),
     );
     let mut topics = topic_stream(&handle);
@@ -340,11 +343,13 @@ async fn replay_writes_one_flight_recording_row_for_each_fix() {
     let (_, record) = flight_recording::load(path.clone(), Default::default());
     let handle = Driver::spawn(
         snapshot(),
+        example_aircraft(),
         no_airspace(),
         Default::default(),
-        Box::new(|_, _, _, _| Box::new(|| {})),
-        Box::new(|_| {}),
-        Box::new(record),
+        Callbacks {
+            record: Box::new(record),
+            ..Callbacks::default()
+        },
         Duration::from_secs(60),
     );
     let mut topics = topic_stream(&handle);
@@ -397,6 +402,7 @@ async fn driver_restores_the_recording_before_it_starts_transports() {
     let opened = sender.clone();
     let _handle = Driver::spawn(
         snapshot(),
+        example_aircraft(),
         no_airspace(),
         StoredRecording {
             samples: vec![updraft_core::StoredSample {
@@ -405,14 +411,16 @@ async fn driver_restores_the_recording_before_it_starts_transports() {
             }],
             stored_utc: Some(UtcInstant::from_unix_milliseconds(0)),
         },
-        Box::new(move |_, _, _, _| {
-            let _ = opened.send("open transport".to_owned());
-            Box::new(|| {})
-        }),
-        Box::new(|_| {}),
-        Box::new(move |write| {
-            let _ = sender.send(format!("{write:?}"));
-        }),
+        Callbacks {
+            open: Box::new(move |_, _, _, _| {
+                let _ = opened.send("open transport".to_owned());
+                Box::new(|| {})
+            }),
+            record: Box::new(move |write| {
+                let _ = sender.send(format!("{write:?}"));
+            }),
+            ..Callbacks::default()
+        },
         Duration::from_secs(60),
     );
 
@@ -435,11 +443,13 @@ async fn relaunch_empties_a_recording_that_the_shell_stored_more_than_3_hours_ag
     assert_eq!(stored.samples.len(), 1);
     let _handle = Driver::spawn(
         snapshot(),
+        example_aircraft(),
         no_airspace(),
         stored,
-        Box::new(|_, _, _, _| Box::new(|| {})),
-        Box::new(|_| {}),
-        Box::new(record),
+        Callbacks {
+            record: Box::new(record),
+            ..Callbacks::default()
+        },
         Duration::from_secs(60),
     );
 
@@ -463,14 +473,16 @@ async fn start_asks_for_a_transport_per_configured_connection() {
     let (sender, mut receiver) = mpsc::unbounded_channel();
     let handle = Driver::spawn(
         snapshot(),
+        example_aircraft(),
         no_airspace(),
         Default::default(),
-        Box::new(move |device_id, spec, _position, _handle| {
-            let _ = sender.send((device_id, spec));
-            Box::new(|| {})
-        }),
-        Box::new(|_| {}),
-        Box::new(|_| {}),
+        Callbacks {
+            open: Box::new(move |device_id, spec, _position, _handle| {
+                let _ = sender.send((device_id, spec));
+                Box::new(|| {})
+            }),
+            ..Callbacks::default()
+        },
         Duration::from_millis(100),
     );
     let mut topics = topic_stream(&handle);
@@ -503,14 +515,16 @@ async fn transports_receive_the_position_of_their_device() {
     let (sender, mut receiver) = mpsc::unbounded_channel();
     let handle = Driver::spawn(
         snapshot,
+        example_aircraft(),
         no_airspace(),
         Default::default(),
-        Box::new(move |_device_id, spec, position, _handle| {
-            let _ = sender.send((spec, position));
-            Box::new(|| {})
-        }),
-        Box::new(|_| {}),
-        Box::new(|_| {}),
+        Callbacks {
+            open: Box::new(move |_device_id, spec, position, _handle| {
+                let _ = sender.send((spec, position));
+                Box::new(|| {})
+            }),
+            ..Callbacks::default()
+        },
         Duration::from_millis(100),
     );
 
@@ -537,13 +551,15 @@ async fn admitted_input_survives_a_dropped_response_receiver() {
     let (persisted_tx, mut persisted_rx) = mpsc::unbounded_channel();
     let handle = Driver::spawn(
         snapshot(),
+        example_aircraft(),
         no_airspace(),
         Default::default(),
-        Box::new(|_, _, _, _| Box::new(|| {})),
-        Box::new(move |snapshot| {
-            let _ = persisted_tx.send(snapshot);
-        }),
-        Box::new(|_| {}),
+        Callbacks {
+            persist_settings: Box::new(move |snapshot| {
+                let _ = persisted_tx.send(snapshot);
+            }),
+            ..Callbacks::default()
+        },
         Duration::from_millis(100),
     );
     let (reply, response) = oneshot::channel();
@@ -590,20 +606,23 @@ async fn external_device_mutations_drive_one_worker_and_complete_snapshots() {
     let stop_count = stops.clone();
     let handle = Driver::spawn(
         SettingsSnapshot::default(),
+        example_aircraft(),
         no_airspace(),
         Default::default(),
-        Box::new(move |device_id, spec, _position, _handle| {
-            open_count.fetch_add(1, Ordering::SeqCst);
-            let _ = opened_tx.send((device_id, spec));
-            let stops = stop_count.clone();
-            Box::new(move || {
-                stops.fetch_add(1, Ordering::SeqCst);
-            })
-        }),
-        Box::new(move |snapshot| {
-            let _ = persisted_tx.send(snapshot);
-        }),
-        Box::new(|_| {}),
+        Callbacks {
+            open: Box::new(move |device_id, spec, _position, _handle| {
+                open_count.fetch_add(1, Ordering::SeqCst);
+                let _ = opened_tx.send((device_id, spec));
+                let stops = stop_count.clone();
+                Box::new(move || {
+                    stops.fetch_add(1, Ordering::SeqCst);
+                })
+            }),
+            persist_settings: Box::new(move |snapshot| {
+                let _ = persisted_tx.send(snapshot);
+            }),
+            ..Callbacks::default()
+        },
         Duration::from_millis(100),
     );
     let mut topics = topic_stream(&handle);

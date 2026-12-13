@@ -47,10 +47,10 @@ expression: effects
             netto: None,
             relative_vario: None,
             estimated_netto: Some(
-                0.6954602907022154 m/s,
+                0.6969788000787306 m/s,
             ),
             estimated_relative_vario: Some(
-                0.057558714587614856 m/s,
+                0.08330624737637482 m/s,
             ),
             wind: None,
         },

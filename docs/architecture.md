@@ -33,8 +33,8 @@ Each input declares its response type. `Core::apply()` returns that response and
 a list of `Effect` values.
 
 Effects request external work. The current effects publish a topic, open or
-close a transport, persist settings, or start, append to, or discard the flight
-recording. The shell matches effects exhaustively. Pure calculations stay in
+close a transport, persist settings or aircraft, or start, append to, or discard
+the flight recording. The shell matches effects exhaustively. Pure calculations stay in
 the core.
 
 The core owns the flight recording rules. It keeps the UTC of the first and the
@@ -89,7 +89,7 @@ The shell owns work that crosses a process or platform boundary. This includes:
 
 - TCP and Android Bluetooth SPP connections
 - Android foreground execution and internal GNSS
-- application settings and airspace-source storage
+- application settings, aircraft, and airspace-source storage
 - native file selection
 - Tauri commands and channels
 - custom resource responses
@@ -109,7 +109,7 @@ connection attempts, cancellation, retries, and platform APIs.
 The frontend uses one `UpdraftClient` interface. The production implementation
 uses concrete Tauri commands. Browser tests and Storybook use a fake client.
 The fake client does not copy core rules for navigation, pinned targets,
-recent targets, tasks, settings, glide performance, QNH, and external
+recent targets, tasks, settings, aircraft, glide performance, QNH, and external
 devices. It also does not copy the shell rules for airspace and waypoint files.
 It records these commands, and tests emit the resulting topics.
 Components do not import a client implementation directly.
@@ -237,7 +237,7 @@ inventory, including after a deletion failure. Failed removals remain retryable.
 Shared domain state has one owner:
 
 - The core owns flight instruments, selected source state, traffic, airspace
-  status, application settings, and configured external devices.
+  status, application settings, aircraft, and configured external devices.
 - The shell owns platform handles, files, sockets, retries, and subscriber
   delivery.
 - The frontend owns temporary presentation state, such as map position,

@@ -1,10 +1,12 @@
 import type { AircraftConfigurationId } from '#lib/protocol/generated/AircraftConfigurationId.js';
 import type { AircraftId } from '#lib/protocol/generated/AircraftId.js';
-import type { AircraftPresetOption } from '#lib/protocol/generated/AircraftPresetOption.js';
+import type { AircraftPresetFamily } from '#lib/protocol/generated/AircraftPresetFamily.js';
+import type { AircraftSuggestions } from '#lib/protocol/generated/AircraftSuggestions.js';
 import type { ChangeSetting } from '#lib/protocol/generated/ChangeSetting.js';
 import type { ConnectionSpec } from '#lib/protocol/generated/ConnectionSpec.js';
 import type { ExternalDeviceId } from '#lib/protocol/generated/ExternalDeviceId.js';
 import type { NavigationTarget } from '#lib/protocol/generated/NavigationTarget.js';
+import type { NewAircraft } from '#lib/protocol/generated/NewAircraft.js';
 import type { TaskCommand } from '#lib/protocol/generated/TaskCommand.js';
 import type { Topic } from '#lib/protocol/generated/Topic.js';
 import type { TrailSample } from '#lib/protocol/generated/TrailSample.js';
@@ -32,6 +34,7 @@ import type {
   UpdraftClient,
 } from './index';
 
+import { presetFamiliesFixture, suggestionsFixture } from '#lib/aircraft-presets.fixture.js';
 import { aircraftFixture } from '#lib/aircraft.fixture.js';
 import { defaultSettings } from '#lib/settings.js';
 
@@ -57,7 +60,7 @@ export type NavigationCommand =
  */
 export type SettingsCommand =
   | ['changeSetting', ChangeSetting]
-  | ['setAircraftPreset', string, string]
+  | ['addAircraft', NewAircraft]
   | ['selectAircraft', AircraftId, AircraftConfigurationId]
   | ['removeAircraft', AircraftId]
   | ['setEnergyCompensation', boolean]
@@ -430,15 +433,24 @@ export class FakeClient implements UpdraftClient {
     this.settingsCommands.push(['changeSetting', change]);
   }
 
-  async getAircraftPresets(): Promise<AircraftPresetOption[]> {
-    return [
-      { presetId: 'ls-8', configurationId: '15m', name: 'LS 8, 15 m' },
-      { presetId: 'ls-8', configurationId: '18m', name: 'LS 8, 18 m' },
-    ];
+  async getAircraftPresets(): Promise<AircraftPresetFamily[]> {
+    return presetFamiliesFixture();
   }
 
-  async setAircraftPreset(presetId: string, configurationId: string): Promise<void> {
-    this.settingsCommands.push(['setAircraftPreset', presetId, configurationId]);
+  #aircraftSuggestions = suggestionsFixture();
+
+  /** Returns the suggestions that `setAircraftSuggestions()` set, for every registration. */
+  async suggestAircraft(): Promise<AircraftSuggestions> {
+    return this.#aircraftSuggestions;
+  }
+
+  setAircraftSuggestions(suggestions: AircraftSuggestions): void {
+    this.#aircraftSuggestions = suggestions;
+  }
+
+  async addAircraft(aircraft: NewAircraft): Promise<AircraftId> {
+    this.settingsCommands.push(['addAircraft', aircraft]);
+    return '00000000-0000-4000-8000-000000000099';
   }
 
   async selectAircraft(

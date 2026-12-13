@@ -207,11 +207,8 @@ restarts, and a settings file without this field uses the default.
 
 ## Glide settings
 
-The Glide page lists the configurations of all aircraft presets under Polar. A
-selection replaces the stored aircraft with a new aircraft that has only this
-configuration. The list has no selection when Updraft does not know the preset
-of the active aircraft. See [Aircraft](aircraft.md) for the default and the
-storage.
+The Glide page sets the arrival reserve. The polar comes from the active
+[aircraft](aircraft.md#polar).
 
 The arrival reserve defaults to 200 m and is saved across restarts. The control
 uses the selected altitude unit. It displays whole units and accepts fractional

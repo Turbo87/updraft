@@ -59,6 +59,12 @@ impl FlarmnetDatabase {
         Ok(database)
     }
 
+    /// Returns whether the database has no records. Only the default database is
+    /// empty, because [`Self::from_json()`] rejects an empty list.
+    pub fn is_empty(&self) -> bool {
+        self.records.is_empty()
+    }
+
     /// Returns the record for a 24-bit aircraft address, or `None` if absent.
     pub fn lookup(&self, address: u32) -> Option<&FlarmnetRecord> {
         self.records.get(&address)

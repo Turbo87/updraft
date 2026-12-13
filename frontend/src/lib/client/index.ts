@@ -1,11 +1,13 @@
 import type { AircraftConfigurationId } from '#lib/protocol/generated/AircraftConfigurationId.js';
 import type { AircraftId } from '#lib/protocol/generated/AircraftId.js';
-import type { AircraftPresetOption } from '#lib/protocol/generated/AircraftPresetOption.js';
+import type { AircraftPresetFamily } from '#lib/protocol/generated/AircraftPresetFamily.js';
+import type { AircraftSuggestions } from '#lib/protocol/generated/AircraftSuggestions.js';
 import type { ChangeSetting } from '#lib/protocol/generated/ChangeSetting.js';
 import type { ConnectionSpec } from '#lib/protocol/generated/ConnectionSpec.js';
 import type { ExternalDeviceId } from '#lib/protocol/generated/ExternalDeviceId.js';
 import type { LatLon } from '#lib/protocol/generated/LatLon.js';
 import type { NavigationTarget } from '#lib/protocol/generated/NavigationTarget.js';
+import type { NewAircraft } from '#lib/protocol/generated/NewAircraft.js';
 import type { PositionGlide } from '#lib/protocol/generated/PositionGlide.js';
 import type { TaskCommand } from '#lib/protocol/generated/TaskCommand.js';
 import type { Topic } from '#lib/protocol/generated/Topic.js';
@@ -173,10 +175,12 @@ export interface UpdraftClient {
   /** Reads the flight recording samples with a UTC at or after `since` in Unix milliseconds. */
   getTrail(since: number): Promise<TrailSample[]>;
   changeSetting(change: ChangeSetting): Promise<void>;
-  /** Lists the configurations of all aircraft presets. */
-  getAircraftPresets(): Promise<AircraftPresetOption[]>;
-  /** Replaces the stored aircraft with a new one. Rejects an unknown preset. */
-  setAircraftPreset(presetId: string, configurationId: string): Promise<void>;
+  /** Lists all aircraft presets, grouped by family. */
+  getAircraftPresets(): Promise<AircraftPresetFamily[]>;
+  /** Searches the registration in the FlarmNet database on the device. */
+  suggestAircraft(registration: string): Promise<AircraftSuggestions>;
+  /** Adds an aircraft and returns its ID. Rejects incomplete values. */
+  addAircraft(aircraft: NewAircraft): Promise<AircraftId>;
   /** Makes a configuration of an aircraft the active one. Rejects an unknown configuration. */
   selectAircraft(aircraftId: AircraftId, configurationId: AircraftConfigurationId): Promise<void>;
   /** Removes an aircraft. Rejects the active aircraft. */

@@ -6,7 +6,7 @@ use crate::fix::{Fix, FixTime, UtcInstant, UtcTime};
 use crate::input::{
     AddExternalDevice, Bytes, ChangeSetting, ConnectionChanged, DeleteExternalDevice,
     EditExternalDevice, GetAirspaceSnapshot, Input, InternalGps, ReorderExternalDevices,
-    ReplaceAircraft, SetBallast, SetBugs, SetEnergyCompensation, SetExternalDeviceEnabled,
+    SetBallast, SetBugs, SetEnergyCompensation, SetExternalDeviceEnabled,
     SetFlarmPositionCorrection, SetMacCready, SetQnh, Start, Tick, Update, UtcTick,
 };
 use crate::ownship::{
@@ -22,11 +22,14 @@ use crate::traffic::{
     target_from_pflaa,
 };
 use crate::{
+    AddAircraft, AddAircraftError, RemoveAircraft, RemoveAircraftError, SelectAircraft,
+    UnknownAircraft,
+};
+use crate::{
     AircraftConfigurationId, AircraftId, AircraftProfiles, AirspaceSnapshot, AirspaceState,
     ReplaceAirspaceCatalog,
 };
 use crate::{GlidePerformance, Qnh, ReplaceFlarmnetDatabase, ValuesOfTheDay};
-use crate::{RemoveAircraft, RemoveAircraftError, SelectAircraft, UnknownAircraft};
 use std::sync::Arc;
 use updraft_egm96::ellipsoidal_to_msl;
 use updraft_flarmnet::FlarmnetDatabase;
@@ -842,11 +845,15 @@ impl Input for ChangeSetting {
     }
 }
 
-impl Input for ReplaceAircraft {
-    type Response = ();
+impl Input for AddAircraft {
+    type Response = Result<(), AddAircraftError>;
 
-    fn apply_to(self, core: &mut Core, _: Timestamp) -> Update<()> {
-        replace_aircraft(core, self.0)
+    fn apply_to(self, core: &mut Core, _: Timestamp) -> Update<Self::Response> {
+        let mut aircraft = core.aircraft.clone();
+        match aircraft.add(self.aircraft, self.fly) {
+            Ok(()) => replace_aircraft(core, aircraft).with_response(Ok(())),
+            Err(error) => Update::empty().with_response(Err(error)),
+        }
     }
 }
 
@@ -1132,6 +1139,14 @@ impl Input for crate::ReplaceWaypointCatalog {
         core.waypoint_generation += 1;
         let status = core.waypoints.status(core.waypoint_generation);
         Update::effects(vec![Effect::emit(Topic::Waypoints(status))])
+    }
+}
+
+impl Input for crate::GetFlarmnetDatabase {
+    type Response = Arc<FlarmnetDatabase>;
+
+    fn apply_to(self, core: &mut Core, _: Timestamp) -> Update<Self::Response> {
+        Update::empty().with_response(core.flarmnet.clone())
     }
 }
 

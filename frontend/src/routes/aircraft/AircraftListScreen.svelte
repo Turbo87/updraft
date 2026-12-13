@@ -3,6 +3,8 @@
 
   import { resolve } from '$app/paths';
 
+  import { aircraftRegistration } from '#lib/aircraft-label.js';
+  import Button from '#lib/Button.svelte';
   import { m } from '#lib/paraglide/messages.js';
   import ScreenScaffold from '#lib/ScreenScaffold.svelte';
   import AircraftCard from './AircraftCard.svelte';
@@ -11,11 +13,17 @@
     /** `null` until the first topic arrives. */
     aircraft: PublishedAircraftProfiles | null;
     onSelect: (aircraftId: string, configurationId: string) => Promise<void>;
+    onAdd: () => void;
   };
 
-  let { aircraft, onSelect }: Props = $props();
+  let { aircraft, onSelect, onAdd }: Props = $props();
 
   let failed = $state(false);
+  let sorted = $derived(
+    [...(aircraft?.aircraft ?? [])].sort((a, b) =>
+      aircraftRegistration(a).localeCompare(aircraftRegistration(b)),
+    ),
+  );
 
   async function select(aircraftId: string, configurationId: string): Promise<void> {
     failed = false;
@@ -35,7 +43,7 @@
   {#if failed}<p role="alert">{m.aircraft_select_failed()}</p>{/if}
   {#if aircraft}
     <div class="list">
-      {#each aircraft.aircraft as entry (entry.id)}
+      {#each sorted as entry (entry.id)}
         <AircraftCard
           aircraft={entry}
           activeConfigurationId={entry.id === aircraft.activeAircraftId
@@ -44,6 +52,10 @@
           onSelect={(configurationId) => void select(entry.id, configurationId)}
         />
       {/each}
+      <Button size="large" variant="secondary" onclick={onAdd}>
+        <span aria-hidden="true" class="i-mdi-plus"></span>
+        {m.add_aircraft()}
+      </Button>
     </div>
   {/if}
 </ScreenScaffold>

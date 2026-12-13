@@ -73,7 +73,6 @@ exports[`FakeClient > delivers onboarding topics when a subscriber connects 1`] 
             },
           ],
           "id": "00000000-0000-4000-8000-000000000001",
-          "presetId": "ls-8",
           "radioIds": [],
           "registration": null,
           "typeName": "LS 8",

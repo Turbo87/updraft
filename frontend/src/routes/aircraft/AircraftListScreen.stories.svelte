@@ -23,7 +23,7 @@
     title: 'Screens/Aircraft list',
     component: AircraftListScreen,
     parameters: { layout: 'fullscreen' },
-    args: { aircraft: fleet, onSelect: async () => {} },
+    args: { aircraft: fleet, onSelect: async () => {}, onAdd: () => {} },
   });
 </script>
 

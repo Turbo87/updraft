@@ -1,24 +1,40 @@
 use super::super::*;
 use super::support::{at, fly};
 use crate::{
-    Ballast, Bugs, GetGlideSnapshot, RemoveAircraftError, StartNewFlight, UnknownAircraft,
+    AddAircraftError, Aircraft, Ballast, Bugs, GetGlideSnapshot, RemoveAircraftError,
+    StartNewFlight, UnknownAircraft,
 };
 use claims::{assert_err_eq, assert_none, assert_ok, assert_some, assert_some_eq};
 use uuid::Uuid;
 
-fn profiles(preset_id: &str, configuration_id: &str) -> AircraftProfiles {
-    assert_ok!(AircraftProfiles::from_preset(
-        AircraftId(Uuid::from_u128(1)),
-        AircraftConfigurationId(Uuid::from_u128(2)),
-        preset_id.into(),
-        configuration_id.into(),
-    ))
+/// Returns an aircraft with one configuration. All its IDs are `id`.
+fn aircraft(id: u128, preset_id: &str, configuration_id: &str) -> Aircraft {
+    assert_ok!(serde_json::from_value(serde_json::json!({
+        "id": Uuid::from_u128(id),
+        "registration": "D-1111",
+        "presetId": preset_id,
+        "configurations": [{
+            "id": Uuid::from_u128(id),
+            "presetConfigurationId": configuration_id,
+        }],
+    })))
 }
 
-/// Returns profiles with an ID that no preset has.
-fn unknown_profiles() -> AircraftProfiles {
-    let json = assert_ok!(serde_json::to_string(&profiles("ls-8", "15m")));
-    assert_ok!(serde_json::from_str(&json.replace("ls-8", "unknown")))
+fn profiles(preset_id: &str, configuration_id: &str) -> AircraftProfiles {
+    let id = Uuid::from_u128(10);
+    assert_ok!(serde_json::from_value(serde_json::json!({
+        "activeAircraftId": id,
+        "activeConfigurationId": id,
+        "aircraft": [aircraft(10, preset_id, configuration_id)],
+    })))
+}
+
+/// Adds an aircraft and makes it active.
+fn add_and_fly(preset_id: &str, configuration_id: &str) -> AddAircraft {
+    AddAircraft {
+        aircraft: aircraft(11, preset_id, configuration_id),
+        fly: Some(AircraftConfigurationId(Uuid::from_u128(11))),
+    }
 }
 
 const LS_8: AircraftId = AircraftId(Uuid::from_u128(1));
@@ -87,22 +103,6 @@ fn stored_aircraft_is_published() {
 }
 
 #[test]
-fn replacing_the_aircraft_publishes_and_persists_it() {
-    let mut core = Core::new(SettingsSnapshot::default());
-    let aircraft = profiles("ls-8", "18m");
-
-    let effects = core.apply(ReplaceAircraft(aircraft.clone()), at(0)).effects;
-
-    let topic = Topic::Aircraft(aircraft.published());
-    let expected = vec![
-        Effect::emit(topic),
-        Effect::PersistAircraft(aircraft.clone()),
-    ];
-    assert_eq!(effects, expected);
-    assert_eq!(published_aircraft(&core), aircraft.published());
-}
-
-#[test]
 fn polar_of_the_active_configuration_drives_netto() {
     let mut loaded = core_with(profiles("ls-8", "18m"));
     let mut changed = core_with(profiles("ls-8", "15m"));
@@ -116,8 +116,7 @@ fn polar_of_the_active_configuration_drives_netto() {
         assert_some!(expected.relative_vario),
     );
 
-    let replace = ReplaceAircraft(profiles("ls-8", "18m"));
-    let effects = changed.apply(replace, at(1_000)).effects;
+    let effects = changed.apply(add_and_fly("ls-8", "18m"), at(1_000)).effects;
     assert_some_eq!(changed.instruments().derived, expected);
     let instruments = Effect::emit(changed.instruments().as_topic());
     assert_some_eq!(effects.last(), &instruments);
@@ -142,7 +141,7 @@ fn changed_aircraft_keeps_bugs_and_ballast() {
     let instruments = Effect::emit(core.instruments().as_topic());
     assert_some_eq!(effects.last(), &instruments);
 
-    core.apply(ReplaceAircraft(profiles("ls-8", "18m")), at(1_000));
+    core.apply(add_and_fly("ls-8", "18m"), at(1_000));
     let mut expected = core_with(profiles("ls-8", "18m"));
     fly(&mut expected);
     expected.apply(SetBugs { bugs }, at(1_000));
@@ -167,11 +166,19 @@ fn new_flight_removes_bugs_and_ballast_from_netto() {
 
 #[test]
 fn aircraft_with_an_unknown_preset_has_no_values_from_a_polar() {
-    let mut loaded = core_with(unknown_profiles());
-    let mut changed = core_with(profiles("ls-8", "15m"));
+    let mut loaded = core_with(profiles("unknown", "15m"));
+    let mut changed = core_with(assert_ok!(serde_json::from_value(serde_json::json!({
+        "activeAircraftId": Uuid::from_u128(12),
+        "activeConfigurationId": Uuid::from_u128(12),
+        "aircraft": [aircraft(12, "ls-8", "15m"), aircraft(13, "unknown", "15m")],
+    }))));
     fly(&mut loaded);
     fly(&mut changed);
-    changed.apply(ReplaceAircraft(unknown_profiles()), at(1_000));
+    let select = SelectAircraft {
+        aircraft_id: AircraftId(Uuid::from_u128(13)),
+        configuration_id: AircraftConfigurationId(Uuid::from_u128(13)),
+    };
+    assert_ok!(changed.apply(select, at(1_000)).response);
 
     for core in [&mut loaded, &mut changed] {
         let bugs = assert_ok!(Bugs::try_from(10.0));
@@ -263,4 +270,75 @@ fn removal_keeps_the_active_aircraft() {
     let update = core.apply(remove, at(0));
     assert_err_eq!(update.response, RemoveAircraftError::Unknown);
     assert_eq!(update.effects, []);
+}
+
+#[test]
+fn added_aircraft_can_become_active() {
+    let mut core = core_with(profiles("ls-8", "15m"));
+    let first = aircraft(10, "ls-8", "15m");
+    let ask_21 = fleet().aircraft()[1].clone();
+
+    let add = AddAircraft {
+        aircraft: ask_21.clone(),
+        fly: None,
+    };
+    let update = core.apply(add, at(0));
+    assert_ok!(update.response);
+    let added = published_and_persisted(&update.effects);
+    assert_eq!(added.published().active_aircraft_id, first.id);
+    assert_eq!(added.aircraft(), [first, ask_21]);
+
+    let mut other = fleet().aircraft()[0].clone();
+    other.id = AircraftId(Uuid::from_u128(6));
+    let add = AddAircraft {
+        aircraft: other.clone(),
+        fly: Some(LS_8_18M),
+    };
+    let update = core.apply(add, at(0));
+    assert_ok!(update.response);
+    let published = published_and_persisted(&update.effects).published();
+    assert_eq!(published.aircraft.len(), 3);
+    assert_eq!(published.active_aircraft_id, other.id);
+    assert_eq!(published.active_configuration_id, LS_8_18M);
+    let polar = assert_some!(core.apply(GetGlideSnapshot, at(0)).response.polar);
+    assert_eq!(polar.reference_mass().as_kilograms(), 33. * 11.4);
+}
+
+#[test]
+fn incomplete_aircraft_is_not_added() {
+    let valid = fleet().aircraft()[1].clone();
+    let blank = Aircraft {
+        registration: Some(" ".into()),
+        ..valid.clone()
+    };
+    let unregistered = Aircraft {
+        registration: None,
+        ..valid.clone()
+    };
+    let unconfigured = Aircraft {
+        configurations: Vec::new(),
+        ..valid.clone()
+    };
+    let unknown = Aircraft {
+        preset_id: "unknown".into(),
+        ..valid.clone()
+    };
+    for (aircraft, fly, error) in [
+        (blank, None, AddAircraftError::MissingRegistration),
+        (unregistered, None, AddAircraftError::MissingRegistration),
+        (unconfigured, None, AddAircraftError::MissingConfiguration),
+        (unknown, None, AddAircraftError::UnknownPreset),
+        (
+            valid,
+            Some(LS_8_18M),
+            AddAircraftError::UnknownConfiguration,
+        ),
+    ] {
+        let mut core = core_with(profiles("ls-8", "15m"));
+        let update = core.apply(AddAircraft { aircraft, fly }, at(0));
+        assert_err_eq!(update.response, error);
+        assert_eq!(update.effects, []);
+        let unchanged = profiles("ls-8", "15m").published();
+        assert_eq!(published_aircraft(&core), unchanged);
+    }
 }

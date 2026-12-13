@@ -1,0 +1,364 @@
+<script lang="ts">
+  import type { AircraftPreset } from '#lib/protocol/generated/AircraftPreset.js';
+  import type { AddAircraftPage, AircraftDraft, Step } from './draft.svelte.js';
+
+  import { untrack } from 'svelte';
+
+  import Button from '#lib/Button.svelte';
+  import { m } from '#lib/paraglide/messages.js';
+  import TextField from '#lib/TextField.svelte';
+  import TailFin from '../TailFin.svelte';
+  import AnswerCard from './AnswerCard.svelte';
+  import { configurationNames } from './configuration-names.js';
+  import { comparisonKey } from './preset-search.js';
+  import PresetList from './PresetList.svelte';
+  import WalkFrame from './WalkFrame.svelte';
+
+  type Props = {
+    draft: AircraftDraft;
+    page: AddAircraftPage;
+    /** The registrations in the aircraft list. */
+    knownRegistrations: string[];
+    /** Whether the catalog of the presets could not load. */
+    loadingFailed: boolean;
+    onRetry: () => void;
+    onBack: () => void;
+    onOpen: (page: AddAircraftPage) => void;
+    /** Adds the aircraft. `configurationId` becomes active, and `null` keeps the active aircraft. */
+    onAdd: (configurationId: string | null) => Promise<void>;
+  };
+
+  let { draft, page, knownRegistrations, loadingFailed, onRetry, onBack, onOpen, onAdd }: Props =
+    $props();
+
+  let pending = $state(false);
+  let failed = $state(false);
+
+  /** Only an empty field takes the focus, so that the keyboard stays closed after Back. */
+  const focusRegistration = untrack(() => draft.registration === '');
+
+  let step = $derived<Step>(page === 'types' ? 'type' : page);
+  let frame = $derived({ index: draft.steps.indexOf(step), count: draft.steps.length, onBack });
+  let records = $derived(draft.suggestions?.records ?? []);
+  let recordTypes = $derived(distinct(records.map(({ typeName }) => typeName)));
+  let recordCompetitionIds = $derived(distinct(records.map(({ competitionId }) => competitionId)));
+  let competitionId = $derived(draft.competitionId.trim());
+  let known = $derived(
+    draft.name !== '' &&
+      knownRegistrations.some((entry) => comparisonKey(entry) === comparisonKey(draft.name)),
+  );
+  let typeTitle = $derived.by(() => {
+    let registration = draft.name;
+    let [first, ...others] = draft.suggestedFamilies;
+    return first && first.presets.length > 1 && others.length === 0
+      ? m.aircraft_variant_question({ family: first.name, registration })
+      : m.aircraft_type_question({ registration });
+  });
+  let missingTypeHint = $derived.by(() => {
+    if (!draft.suggestions?.databaseAvailable) return undefined;
+    let types = draft.suggestions.unknownTypes.join(', ');
+    if (types) return m.flarmnet_unknown_types({ types });
+    return records.length === 0 ? m.flarmnet_no_entry() : undefined;
+  });
+
+  function distinct(values: (string | null)[]): string[] {
+    return values.filter(
+      (value, index): value is string => value !== null && values.indexOf(value) === index,
+    );
+  }
+
+  function openNext(): void {
+    let next = draft.steps[draft.steps.indexOf(step) + 1];
+    if (next) onOpen(next);
+  }
+
+  function select(preset: AircraftPreset): void {
+    draft.selectPreset(preset);
+    openNext();
+  }
+
+  function submitRegistration(event: SubmitEvent): void {
+    event.preventDefault();
+    if (draft.name) openNext();
+  }
+
+  function submitCompetitionId(event: SubmitEvent): void {
+    event.preventDefault();
+    if (competitionId) openNext();
+  }
+
+  async function add(configurationId: string | null): Promise<void> {
+    pending = true;
+    failed = false;
+    try {
+      await onAdd(configurationId);
+    } catch {
+      failed = true;
+    } finally {
+      pending = false;
+    }
+  }
+</script>
+
+<!-- The key resets the scroll position for each page. -->
+{#key page}
+  {#if page === 'registration'}
+    <WalkFrame {...frame} title={m.aircraft_registration_question()}>
+      <form onsubmit={submitRegistration}>
+        <TextField
+          label={m.registration_label()}
+          placeholder="D-1234"
+          hint={known ? m.aircraft_already_listed({ registration: draft.name }) : undefined}
+          autofocus={focusRegistration}
+          autocapitalize="characters"
+          autocomplete="off"
+          enterkeyhint="next"
+          spellcheck={false}
+          bind:value={draft.registration}
+        />
+        <Button type="submit" size="large" disabled={!draft.name}>{m.next()}</Button>
+      </form>
+      <p class="found" role="status">
+        {#if records.length > 0}
+          <span aria-hidden="true" class="i-mdi-check-circle"></span>
+          <span>
+            FlarmNet: {[...recordTypes, ...recordCompetitionIds].join(', ') || draft.name}
+          </span>
+        {/if}
+      </p>
+    </WalkFrame>
+  {:else if loadingFailed && step === 'type'}
+    <WalkFrame
+      {...frame}
+      title={m.aircraft_type_question({ registration: draft.name })}
+      registration={draft.name}
+    >
+      <p class="error" role="alert">{m.aircraft_types_load_failed()}</p>
+      <Button size="large" onclick={onRetry}>{m.retry()}</Button>
+    </WalkFrame>
+  {:else if page === 'type' && draft.suggestedPresets.length > 0}
+    <WalkFrame
+      {...frame}
+      title={typeTitle}
+      registration={draft.name}
+      hint={m.flarmnet_types({ types: recordTypes.join(', ') })}
+    >
+      {#each draft.suggestedPresets as preset (preset.id)}
+        <AnswerCard
+          label={preset.name}
+          detail={configurationNames(preset)}
+          selected={draft.preset?.id === preset.id}
+          onclick={() => select(preset)}
+        />
+      {/each}
+      <Button size="large" variant="secondary" onclick={() => onOpen('types')}>
+        {m.other_aircraft_type()}
+      </Button>
+    </WalkFrame>
+  {:else if step === 'type'}
+    <WalkFrame
+      {...frame}
+      title={m.aircraft_type_question({ registration: draft.name })}
+      registration={draft.name}
+      hint={page === 'types' ? undefined : missingTypeHint}
+    >
+      {#if draft.families}
+        <PresetList
+          families={draft.families}
+          bind:search={draft.typeSearch}
+          onSelect={(preset) => select(preset)}
+        />
+      {/if}
+    </WalkFrame>
+  {:else if page === 'configurations'}
+    <WalkFrame
+      {...frame}
+      title={m.aircraft_configurations_question()}
+      hint={m.aircraft_configurations_hint()}
+    >
+      {#each draft.preset?.configurations ?? [] as { id, name } (id)}
+        <AnswerCard
+          kind="check"
+          label={name ?? id}
+          selected={draft.configurationIds.includes(id)}
+          onclick={() => draft.toggleConfiguration(id)}
+        />
+      {/each}
+      <Button size="large" disabled={draft.configurationIds.length === 0} onclick={openNext}>
+        {m.next()}
+      </Button>
+    </WalkFrame>
+  {:else if page === 'competition-id'}
+    <WalkFrame {...frame} title={m.competition_id_question()}>
+      <form onsubmit={submitCompetitionId}>
+        <div class="fin">
+          <TailFin {competitionId} />
+          <TextField
+            label={m.competition_id_label()}
+            placeholder="AB"
+            autocapitalize="characters"
+            autocomplete="off"
+            enterkeyhint="next"
+            spellcheck={false}
+            bind:value={draft.competitionId}
+          />
+        </div>
+        {#if recordCompetitionIds.length > 0}
+          <div class="suggestions">
+            {#each recordCompetitionIds as id (id)}
+              <Button
+                size="large"
+                variant="secondary"
+                aria-pressed={id === competitionId}
+                onclick={() => (draft.competitionId = id)}
+              >
+                FlarmNet: {id}
+              </Button>
+            {/each}
+          </div>
+        {/if}
+        <Button type="submit" size="large" disabled={!competitionId}>{m.next()}</Button>
+        <Button
+          size="large"
+          variant="secondary"
+          onclick={() => {
+            draft.competitionId = '';
+            openNext();
+          }}
+        >
+          {m.no_competition_id()}
+        </Button>
+      </form>
+    </WalkFrame>
+  {:else if page === 'radio-ids'}
+    <WalkFrame
+      {...frame}
+      title={m.radio_ids_question({ registration: draft.name })}
+      registration={draft.name}
+      hint={m.radio_ids_hint()}
+    >
+      {#each records as { radioId, typeName, competitionId } (radioId)}
+        {@const detail = [typeName, competitionId].filter(Boolean).join(', ')}
+        <AnswerCard
+          kind="check"
+          label={radioId}
+          detail={detail && `FlarmNet: ${detail}`}
+          selected={draft.radioIds.includes(radioId)}
+          onclick={() => draft.toggleRadioId(radioId)}
+        />
+      {/each}
+      <Button size="large" disabled={draft.radioIds.length === 0} onclick={openNext}>
+        {m.next()}
+      </Button>
+      <Button
+        size="large"
+        variant="secondary"
+        onclick={() => {
+          draft.radioIds = [];
+          openNext();
+        }}
+      >
+        {m.no_radio_ids()}
+      </Button>
+    </WalkFrame>
+  {:else}
+    {@const configurations = draft.selectedConfigurations}
+    <WalkFrame
+      {...frame}
+      title={m.fly_now_question({ registration: draft.name })}
+      registration={draft.name}
+      hint={m.fly_now_hint()}
+    >
+      {#if failed}<p class="error" role="alert">{m.add_aircraft_failed()}</p>{/if}
+      {#each configurations as { id, name } (id)}
+        <AnswerCard
+          primary
+          disabled={pending}
+          label={configurations.length > 1
+            ? m.fly_now_with({ configuration: name ?? id })
+            : m.fly_now_yes()}
+          onclick={() => void add(id)}
+        />
+      {/each}
+      <AnswerCard disabled={pending} label={m.fly_now_no()} onclick={() => void add(null)} />
+    </WalkFrame>
+  {/if}
+{/key}
+
+<style>
+  form {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-4);
+  }
+
+  form :global(input) {
+    height: 4.5rem;
+    font: 700 2.25rem / 1 var(--font-numeric);
+  }
+
+  .found {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    margin: 0;
+    font: var(--text-row-label);
+    overflow-wrap: anywhere;
+  }
+
+  .found [class^='i-'] {
+    flex: 0 0 auto;
+    color: var(--color-success-text);
+    font-size: 1.625rem;
+  }
+
+  .error {
+    margin: 0;
+    color: var(--color-error-text);
+    font: var(--text-row-detail);
+  }
+
+  .fin {
+    --tail-fin-width: 11rem;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--space-2);
+  }
+
+  .fin > :global(label) {
+    width: 100%;
+  }
+
+  /* With the open keyboard, a small fin beside the field keeps the buttons visible. */
+  @media (max-height: 36rem) {
+    .fin {
+      --tail-fin-width: 5rem;
+      flex-direction: row;
+      align-items: flex-end;
+      gap: var(--space-4);
+    }
+
+    .fin > :global(label) {
+      flex: 1;
+      min-width: 0;
+    }
+  }
+
+  .suggestions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-3);
+  }
+
+  /* The selection does not change the width, so the buttons keep their rows. */
+  .suggestions > :global(button) {
+    flex: 1 1 auto;
+    white-space: nowrap;
+  }
+
+  .suggestions > :global(button[aria-pressed='true']) {
+    background: light-dark(var(--color-blue-100), var(--color-blue-950));
+    box-shadow: inset 0 0 0 2px var(--color-action-primary-surface);
+  }
+</style>

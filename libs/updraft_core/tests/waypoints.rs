@@ -10,9 +10,9 @@ use updraft_waypoint::WaypointDataset;
 fn glide_snapshot_keeps_the_catalog_flight_state_and_performance_from_one_query() {
     use claims::{assert_none, assert_some};
     use updraft_core::{
-        AircraftConfigurationId, AircraftId, AircraftProfiles, ArrivalReserve, Ballast, Bugs,
-        ChangeSetting, Fix, GetGlideSnapshot, InternalGps, MacCready, ReplaceAircraft, SetBallast,
-        SetBugs, SetMacCready,
+        AddAircraft, Aircraft, AircraftConfigurationId, ArrivalReserve, Ballast, Bugs,
+        ChangeSetting, Fix, GetGlideSnapshot, InternalGps, MacCready, SetBallast, SetBugs,
+        SetMacCready,
     };
     use updraft_geo::LatLon;
 
@@ -45,13 +45,15 @@ fn glide_snapshot_keeps_the_catalog_flight_state_and_performance_from_one_query(
         fix_time: None,
     };
     core.apply(InternalGps::new(fix), at);
-    let aircraft = assert_ok!(AircraftProfiles::from_preset(
-        AircraftId(uuid::Uuid::nil()),
-        AircraftConfigurationId(uuid::Uuid::nil()),
-        "ask-21".into(),
-        "default".into(),
-    ));
-    core.apply(ReplaceAircraft(aircraft), at);
+    let id = uuid::Uuid::from_u128(1);
+    let aircraft: Aircraft = assert_ok!(serde_json::from_value(serde_json::json!({
+        "id": id,
+        "registration": "D-0021",
+        "presetId": "ask-21",
+        "configurations": [{ "id": id, "presetConfigurationId": "default" }],
+    })));
+    let fly = Some(AircraftConfigurationId(id));
+    assert_ok!(core.apply(AddAircraft { aircraft, fly }, at).response);
     let reserve = assert_ok!(ArrivalReserve::try_from(300.));
     core.apply(ChangeSetting::ArrivalReserve { reserve }, at);
     let mac_cready = assert_ok!(MacCready::try_from(1.5));

@@ -328,7 +328,15 @@ it('records settings commands without validating or publishing', async () => {
   let onTopic = observeTopicChanges(client);
 
   await client.changeSetting({ type: 'arrivalReserve', reserve: -1 });
-  await client.setAircraftPreset('unknown', 'unknown');
+  let newAircraft = {
+    registration: '',
+    competitionId: null,
+    radioIds: [],
+    presetId: 'unknown',
+    presetConfigurationIds: [],
+    flyPresetConfigurationId: null,
+  };
+  await client.addAircraft(newAircraft);
   await client.selectAircraft('unknown', 'unknown');
   await client.removeAircraft('unknown');
   await client.setEnergyCompensation(false);
@@ -340,7 +348,7 @@ it('records settings commands without validating or publishing', async () => {
 
   expect(client.settingsCommands).toEqual([
     ['changeSetting', { type: 'arrivalReserve', reserve: -1 }],
-    ['setAircraftPreset', 'unknown', 'unknown'],
+    ['addAircraft', newAircraft],
     ['selectAircraft', 'unknown', 'unknown'],
     ['removeAircraft', 'unknown'],
     ['setEnergyCompensation', false],

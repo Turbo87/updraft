@@ -11,7 +11,7 @@ const [ls8, ask21] = fleet.aircraft;
 describe('AircraftListScreen.svelte', () => {
   it('selects an aircraft together with one of its configurations', async () => {
     let onSelect = vi.fn().mockResolvedValue(undefined);
-    render(AircraftListScreen, { aircraft: fleet, onSelect });
+    render(AircraftListScreen, { aircraft: fleet, onSelect, onAdd: vi.fn() });
 
     let active = page.getByRole('button', { name: 'Fly D-0008, 15 m' });
     await expect.element(active).toHaveAttribute('aria-pressed', 'true');
@@ -26,7 +26,7 @@ describe('AircraftListScreen.svelte', () => {
   });
 
   it('hides the choice of an active aircraft with one configuration', async () => {
-    render(AircraftListScreen, { aircraft: aircraftFixture(), onSelect: vi.fn() });
+    render(AircraftListScreen, { aircraft: aircraftFixture(), onSelect: vi.fn(), onAdd: vi.fn() });
 
     let card = page.getByRole('group', { name: 'D-1234' });
     await expect.element(card).toHaveAttribute('aria-current', 'true');
@@ -37,10 +37,26 @@ describe('AircraftListScreen.svelte', () => {
       .toHaveAttribute('href', `/aircraft/${aircraftFixture().aircraft[0]!.id}`);
   });
 
+  it('sorts the aircraft by the registration that they show', async () => {
+    let [example] = aircraftFixture().aircraft;
+    let glider = { ...ask21!, id: 'glider', registration: 'D-KXXL' };
+    let aircraft = { ...fleet, aircraft: [glider, example!, ask21!, ls8!] };
+    render(AircraftListScreen, { aircraft, onSelect: vi.fn(), onAdd: vi.fn() });
+
+    await expect.element(page.getByRole('group', { name: 'D-KXXL' })).toBeVisible();
+    let names = page.getByRole('group').elements();
+    expect(names.map((card) => card.getAttribute('aria-label'))).toEqual([
+      'D-0008',
+      'D-0021',
+      'D-1234',
+      'D-KXXL',
+    ]);
+  });
+
   it('reports a rejected selection and allows another attempt', async () => {
     let onSelect = vi.fn().mockRejectedValueOnce(new Error('driver stopped'));
     onSelect.mockResolvedValueOnce(undefined);
-    render(AircraftListScreen, { aircraft: fleet, onSelect });
+    render(AircraftListScreen, { aircraft: fleet, onSelect, onAdd: vi.fn() });
 
     let other = page.getByRole('button', { name: 'Fly D-0008, 18 m' });
     await other.click();

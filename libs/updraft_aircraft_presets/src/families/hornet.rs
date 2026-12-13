@@ -142,6 +142,9 @@ pub(crate) const FAMILY: Family = Family {
                         aft: mm(375.),
                     },
                 )),
+                // The manual was not available. The wing has the same geometry as the
+                // wing of the Hornet.
+                polar: HORNET.polar,
                 ..PresetConfiguration::EMPTY
             }],
             ..Preset::EMPTY

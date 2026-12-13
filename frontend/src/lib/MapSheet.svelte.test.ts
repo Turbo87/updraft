@@ -245,7 +245,10 @@ describe('MapSheet.svelte', () => {
     });
   });
 
-  it('keeps the header compact at the end of a list that overflows by less than the header shrinks', async () => {
+  it.each([
+    { name: 'with a size', size: 'half' as const },
+    { name: 'without a size', size: undefined },
+  ])('keeps the header compact at the end of a short list $name', async ({ size }) => {
     let compactChanges: boolean[] = [];
     await withViewport(async () => {
       await page.viewport(800, 400);
@@ -261,12 +264,12 @@ describe('MapSheet.svelte', () => {
             });
           },
         })),
-        // The height of the panel is 384 pixels, and 287 of them remain for the list.
+        // The list is 287 pixels high. It overflows by less than the 40 pixels that the header loses.
         children: createRawSnippet(() => ({
           render: () => '<div style="height: 310px">Content</div>',
         })),
         actions: undefined,
-        size: 'half',
+        size,
         onCoveredArea: () => {},
       });
       let content = page.getByText('Content').element();
@@ -279,6 +282,7 @@ describe('MapSheet.svelte', () => {
       await settle();
       expect(compactChanges).toEqual([false, true]);
       expect(list.scrollTop).toBe(23);
+      expect(sheetHeight()).toBe(384);
     });
   });
 
@@ -341,6 +345,99 @@ describe('MapSheet.svelte', () => {
       await rerender({ size: 'full' });
       await expect.poll(() => onCoveredArea.mock.lastCall).toEqual([{ bottom: 756, left: 0 }]);
       await expect.poll(sheetHeight).toBe(756);
+    });
+  });
+
+  describe('without a size', () => {
+    /** Renders a sheet whose list content has the given height, in CSS pixels. */
+    async function renderContentSheet(
+      [width, height]: [number, number],
+      contentHeight: number,
+      run: (
+        onCoveredArea: ReturnType<typeof vi.fn>,
+        rerender: (contentHeight: number) => Promise<void>,
+      ) => Promise<void>,
+    ) {
+      let children = (contentHeight: number) =>
+        createRawSnippet(() => ({
+          render: () => `<div style="height: ${contentHeight}px">Content</div>`,
+        }));
+      await withViewport(async (root) => {
+        await page.viewport(width, height);
+        root.style.setProperty('--safe-area-top', '20px');
+        root.style.setProperty('--safe-area-bottom', '10px');
+        let onCoveredArea = vi.fn();
+        let { rerender } = await render(MapSheet, {
+          label: props.label,
+          header: createRawSnippet(() => ({ render: () => '<div style="height: 49px"></div>' })),
+          children: children(contentHeight),
+          onCoveredArea,
+        });
+        await run(onCoveredArea, (contentHeight) =>
+          rerender({ children: children(contentHeight) }),
+        );
+      });
+    }
+
+    function bounds(): number[] {
+      let sheet = page.getByRole('region', { name: 'Nearby' }).element();
+      let { left, top, width, height } = sheet.getBoundingClientRect();
+      return [left, top, width, height];
+    }
+
+    it('is as high as its content at the bottom in portrait', async () => {
+      await renderContentSheet([400, 800], 200, async (onCoveredArea, rerender) => {
+        // 8 pixels above the header, the header with its line, the content, and the safe area.
+        await expect.poll(bounds).toEqual([0, 532, 400, 268]);
+        await expect.poll(() => onCoveredArea.mock.lastCall).toEqual([{ bottom: 268, left: 0 }]);
+        await expect
+          .element(page.getByRole('button', { name: 'Resize panel' }))
+          .not.toBeInTheDocument();
+
+        await rerender(300);
+        await expect.poll(bounds).toEqual([0, 432, 400, 368]);
+        await expect.poll(() => onCoveredArea.mock.lastCall).toEqual([{ bottom: 368, left: 0 }]);
+      });
+    });
+
+    it('stops below the top safe area and scrolls the rest of its content', async () => {
+      await renderContentSheet([400, 800], 1000, async (onCoveredArea) => {
+        await expect.poll(bounds).toEqual([0, 44, 400, 756]);
+        await expect.poll(() => onCoveredArea.mock.lastCall).toEqual([{ bottom: 756, left: 0 }]);
+
+        let list = page.getByText('Content').element().parentElement!;
+        list.scrollTop = 5000;
+        expect(list.scrollTop).toBe(1000 - list.clientHeight);
+      });
+    });
+
+    it('does not resize with a drag or the mouse wheel', async () => {
+      await renderContentSheet([400, 800], 200, async () => {
+        await expect.poll(bounds).toEqual([0, 532, 400, 268]);
+        let content = page.getByText('Content').element();
+
+        expect(touchDrag(content, 700, 500).defaultPrevented).toBe(false);
+        expect(wheel(content, 100).defaultPrevented).toBe(false);
+        expect(bounds()).toEqual([0, 532, 400, 268]);
+      });
+    });
+
+    it('is a panel on the left of a low screen in landscape', async () => {
+      await renderContentSheet([800, 400], 200, async (onCoveredArea, rerender) => {
+        // The panel is 8 pixels above the bottom safe area, and has 8 pixels above its header.
+        await expect.poll(bounds).toEqual([8, 124, 368, 258]);
+        await expect.poll(() => onCoveredArea.mock.lastCall).toEqual([{ bottom: 0, left: 376 }]);
+
+        await rerender(1000);
+        await expect.poll(bounds).toEqual([8, 28, 368, 354]);
+      });
+    });
+
+    it('stays at the bottom center of a high screen in landscape', async () => {
+      await renderContentSheet([1280, 800], 200, async (onCoveredArea) => {
+        await expect.poll(bounds).toEqual([368, 532, 544, 268]);
+        await expect.poll(() => onCoveredArea.mock.lastCall).toEqual([{ bottom: 268, left: 0 }]);
+      });
     });
   });
 });

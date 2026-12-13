@@ -19,6 +19,8 @@ use crate::{
 //   2009, revision 1, August 2020. Later revisions were not available.
 // - "DG-303 leaflet": DG-303 ELAN, AMS-Flight, file of March 2001. The
 //   leaflet has no date and no page numbers, so the page numbers count the pages.
+// - "French DG-400 manual": Manuel de vol DG 400, edition 1, with the pages of
+//   technical note 826/24, August 1991
 // - "EASA.A.239": Type certificate data sheet EASA.A.239, issue 11, November 2025
 // - "DMSt": DAeC Indexliste DMSt 2027
 // - "OLC": OLC handicap list of 2026-12-13, which has no page numbers
@@ -164,10 +166,10 @@ const CLUB_POLAR: Polar = Polar::from_points(
 );
 
 /// DG-300 manual, page 13. Two smaller bags of 65 L are also possible.
-const DG_300_TANKS: &[WaterTank] = &[wing(2. * 95., 317), TAIL];
+const DG_300_TANKS: &[WaterTank] = &[wing(2. * 95., 158), TAIL];
 
 /// DG-303 leaflet, page 3. Wing tanks of 190 L are an option.
-const DG_303_TANKS: &[WaterTank] = &[wing(130., 217), TAIL];
+const DG_303_TANKS: &[WaterTank] = &[wing(130., 108), TAIL];
 
 /// Club ACRO manual, page 14. The tanks are an option. Page 4 of the same manual
 /// gives 190 kg in the edition of April 2007, but 130 kg in the edition of May 1992.
@@ -176,12 +178,12 @@ const DG_303_TANKS: &[WaterTank] = &[wing(130., 217), TAIL];
 /// It is not in the list, because the loading instructions in the Club ACRO manual
 /// do not contain it, and maintenance manual, page 1.10, describes it only for the
 /// other variants.
-const CLUB_TANKS: &[WaterTank] = &[wing(2. * 65., 217)];
+const CLUB_TANKS: &[WaterTank] = &[wing(2. * 65., 108)];
 
-/// - Dump time: the capacity divided by the rate of 0.6 L/s from the DG-300
-///   manual, page 25, and the Club ACRO manual, page 32. The manuals do not say if
-///   this is the rate of one tank or of both tanks. The preset uses the longer
-///   time.
+/// - Dump time: the capacity divided by the rate of 0.6 L/s for each of the two
+///   tanks, from the DG-300 manual, page 25, and the Club ACRO manual, page 32.
+///   These manuals do not say if this is the rate of one tank or of both tanks. The
+///   French DG-400 manual, page 4.11, gives the same rate for each tank.
 /// - Arm: maintenance manual, page 5.2
 const fn wing(capacity: f64, dump_time: u64) -> WaterTank {
     WaterTank {

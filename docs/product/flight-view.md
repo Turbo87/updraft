@@ -187,6 +187,29 @@ stays suspended while a detail route is open. The waypoint and traffic details
 cover the map. When the user goes back from them, the sheet shows again, the
 results load again, and the camera moves to the selected position again.
 
+## Control sheets
+
+A control sheet shows a few controls above the flight view. The QNH is the only
+control sheet. The Main Menu shows the [QNH](settings.md#navigation) and opens
+its sheet at `/qnh`. The sheet changes the QNH in steps of 1 hPa and 5 hPa, and
+each tap applies immediately.
+
+The sheet is as high as its content. On a phone in landscape, it is a panel on
+the left, and the infoboxes stay visible. On all other screens, it is at the
+bottom center and covers the content below it.
+
+The map continues to follow the ownship, also when a map inspection was open
+before. The ownship stays in the middle of the map area that the sheet does not
+cover. When follow mode is off, the map does not move. While the sheet is open,
+the user cannot drag or zoom the map. A tap outside the sheet closes it and has
+no other effect.
+
+The sheet replaces the Main Menu in the history. The close button, a tap outside
+the sheet, and the system Back return to the screen that opened the Main Menu:
+the flight view or the map inspection. They return to the flight view when the
+user opened the Main Menu from another screen, such as the settings. For a
+direct URL or a reload, the flight view replaces the entry on close.
+
 ## Goto navigation
 
 The target bar reserves space above the map when a primary target is active.

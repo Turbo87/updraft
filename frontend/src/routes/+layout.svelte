@@ -96,12 +96,13 @@
 
   onMount(() => enrouteCatalog.watchUpdates(client, basemaps, terrain));
 
-  /** The map inspector shows above the map and does not block map input outside the sheet. */
-  const mapOverlay = $derived(page.route.id?.startsWith('/(map-inspector)/'));
+  const controlSheet = $derived(page.route.id?.startsWith('/(control-sheet)/'));
+  /** The map inspector and the control sheets show above the map. */
+  const mapOverlay = $derived(controlSheet || page.route.id?.startsWith('/(map-inspector)/'));
 
-  // The map inspector suspends follow mode until the user returns to the map.
+  // The map inspector suspends follow mode until the user returns to the map or opens a control sheet.
   $effect(() => {
-    if (page.url.pathname === '/') untrack(() => mapState.resumeFollow());
+    if (page.url.pathname === '/' || controlSheet) untrack(() => mapState.resumeFollow());
   });
 
   // Only test mode exposes application state and the fake client to browser automation.

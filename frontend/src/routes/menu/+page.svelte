@@ -1,11 +1,16 @@
 <script lang="ts">
+  import { afterNavigate } from '$app/navigation';
+
   import { getAppContext } from '#lib/app-context.js';
   import ConfirmDialog from '#lib/ConfirmDialog.svelte';
+  import { openControlSheet, recordMenuOrigin } from '#lib/control-sheet-history.js';
   import MainMenuScreen from '#lib/MainMenuScreen.svelte';
   import { m } from '#lib/paraglide/messages.js';
   import { getLocale } from '#lib/paraglide/runtime.js';
 
-  const { client, settings, trail } = getAppContext();
+  const { client, qnh, settings, trail } = getAppContext();
+
+  afterNavigate(recordMenuOrigin);
 
   let newFlightDialogOpen = $state(false);
   let newFlightPending = $state(false);
@@ -44,6 +49,8 @@
 </script>
 
 <MainMenuScreen
+  qnh={qnh.current}
+  onOpenQnh={() => void openControlSheet('/(control-sheet)/qnh')}
   {buildDate}
   onNewFlight={trail.hasRecording ? openNewFlightDialog : undefined}
   onQuit={() => (quitDialogOpen = true)}

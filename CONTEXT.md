@@ -29,6 +29,9 @@ Bluetooth Low Energy.
 **Client**:
 a frontend connected to the core (local Tauri webview, browser, or secondary client on another phone/tablet). Never a connected instrument.
 
+**Control sheet**:
+a sheet over the Flight View with a few controls for the flight, such as the QNH, opened by the Main Menu.
+
 **CUP**:
 SeeYou waypoint/task file format.
 

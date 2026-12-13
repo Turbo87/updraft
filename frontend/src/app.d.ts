@@ -10,7 +10,13 @@ declare global {
     // interface Error {}
     // interface Locals {}
     // interface PageData {}
-    // interface PageState {}
+    interface PageState {
+      /**
+       * Tells whether the history entry before this one is the Flight View or
+       * the map inspector. Only the Main Menu and the control sheets set it.
+       */
+      openedFromMap?: boolean;
+    }
     // interface Platform {}
   }
 }

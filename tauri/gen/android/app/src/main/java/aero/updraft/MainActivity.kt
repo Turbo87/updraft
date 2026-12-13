@@ -9,6 +9,7 @@ import androidx.activity.OnBackPressedCallback
 import androidx.activity.enableEdgeToEdge
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.updateLayoutParams
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 
@@ -65,12 +66,16 @@ class MainActivity : TauriActivity() {
         windowInsets.getInsets(
           WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout(),
         )
+      // The webview ends above the on-screen keyboard. The page can then scroll
+      // the focused field into view.
+      val keyboardHeight = windowInsets.getInsets(WindowInsetsCompat.Type.ime()).bottom
+      webView.updateLayoutParams<ViewGroup.MarginLayoutParams> { bottomMargin = keyboardHeight }
       val density = resources.displayMetrics.density
       safeAreaBridge.insets =
         SafeAreaInsets(
           top = insets.top / density,
           right = insets.right / density,
-          bottom = insets.bottom / density,
+          bottom = (insets.bottom - keyboardHeight).coerceAtLeast(0) / density,
           left = insets.left / density,
         )
       applySafeAreaInsets()

@@ -7,6 +7,9 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
 import android.webkit.WebView
+import androidx.core.graphics.Insets
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.rule.GrantPermissionRule
@@ -67,6 +70,26 @@ class MainActivityTest {
       // A destroyed webview has no URL.
       scenario.onActivity { assertNull(previous!!.url) }
     }
+  }
+
+  @Test
+  fun webViewEndsAboveKeyboard() {
+    ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+      scenario.onActivity { activity ->
+        val webView = checkNotNull(findWebView(activity.window.decorView))
+        assertEquals(600, bottomMarginWithKeyboard(webView, height = 600))
+        assertEquals(0, bottomMarginWithKeyboard(webView, height = 0))
+      }
+    }
+  }
+
+  private fun bottomMarginWithKeyboard(webView: WebView, height: Int): Int {
+    val insets =
+      WindowInsetsCompat.Builder()
+        .setInsets(WindowInsetsCompat.Type.ime(), Insets.of(0, 0, 0, height))
+        .build()
+    ViewCompat.dispatchApplyWindowInsets(webView, insets)
+    return (webView.layoutParams as ViewGroup.MarginLayoutParams).bottomMargin
   }
 
   private fun awaitPage(scenario: ActivityScenario<MainActivity>, path: String) {

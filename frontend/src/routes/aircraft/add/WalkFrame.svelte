@@ -159,7 +159,7 @@
     gap: var(--space-3);
   }
 
-  @media (max-height: 36rem) {
+  @media (max-height: 40rem) {
     h1 {
       font-size: 1.625rem;
     }
@@ -169,7 +169,8 @@
     }
   }
 
-  @media (orientation: landscape) and (max-height: 31rem) {
+  /* An open keyboard can make a window in portrait wider than high, so the width also matters. */
+  @media (orientation: landscape) and (min-width: 36rem) and (max-height: 31rem) {
     .content {
       --content-inset-start: 0px;
       --content-inset-end: 0px;

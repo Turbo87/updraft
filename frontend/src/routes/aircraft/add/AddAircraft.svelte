@@ -297,6 +297,13 @@
     font: 700 2.25rem / 1 var(--font-numeric);
   }
 
+  /* In landscape, the open keyboard leaves space for little more than the field. */
+  @media (max-height: 20rem) {
+    form :global(input) {
+      height: 3rem;
+    }
+  }
+
   .found {
     display: flex;
     align-items: center;
@@ -331,7 +338,7 @@
   }
 
   /* With the open keyboard, a small fin beside the field keeps the buttons visible. */
-  @media (max-height: 36rem) {
+  @media (max-height: 40rem) {
     .fin {
       --tail-fin-width: 5rem;
       flex-direction: row;

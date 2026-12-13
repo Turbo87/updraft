@@ -117,6 +117,8 @@
     flex-direction: column;
     width: 100%;
     height: 100%;
+    /* The infoboxes do not fit above an open on-screen keyboard. They must not show below the page. */
+    overflow: hidden;
   }
 
   .main {

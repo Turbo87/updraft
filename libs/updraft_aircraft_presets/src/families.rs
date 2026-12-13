@@ -74,6 +74,7 @@ mod ls_4;
 mod ls_6;
 mod ls_7;
 mod ls_8;
+mod mini_lak;
 mod mini_nimbus;
 mod mistral;
 mod mosquito;
@@ -193,6 +194,7 @@ pub const FAMILIES: &[Family] = &[
     ls_6::FAMILY,
     ls_7::FAMILY,
     ls_8::FAMILY,
+    mini_lak::FAMILY,
     mini_nimbus::FAMILY,
     mistral::FAMILY,
     mosquito::FAMILY,

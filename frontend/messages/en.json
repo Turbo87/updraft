@@ -227,7 +227,7 @@
   "ownship_dead_reckoning_change_failed": "Could not change ownship dead reckoning.",
   "glide_heading": "Glide",
   "flight_controls_heading": "Flight controls",
-  "flight_controls_reset_hint": "These values reset when Updraft restarts or when you start a new flight.",
+  "flight_controls_reset_hint": "These values reset when you start a new flight, or when Updraft was off for 3 hours or more.",
   "mc_invalid": "Enter a nonnegative MC value.",
   "mc_save_failed": "Could not change MC.",
   "bugs_label": "Bugs",

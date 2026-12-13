@@ -1,9 +1,10 @@
+use serde::{Deserialize, Serialize};
 use updraft_geo::LatLon;
 use updraft_nmea::{Date as NmeaDate, Time as NmeaTime};
 use updraft_units::{Angle, EllipsoidAltitude, Speed};
 
 /// A UTC instant stored as Unix epoch milliseconds.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize)]
 pub struct UtcInstant(i64);
 
 impl UtcInstant {

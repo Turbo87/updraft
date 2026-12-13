@@ -32,6 +32,7 @@ mod time;
 mod topic;
 mod traffic;
 mod trail_length;
+mod values_of_the_day;
 mod waypoints;
 
 pub use aircraft::{
@@ -95,6 +96,7 @@ pub use traffic::{
     TrafficUpdate, target_from_pflaa,
 };
 pub use trail_length::{InvalidTrailLength, TrailLength};
+pub use values_of_the_day::{RestoreValuesOfTheDay, ValuesOfTheDay};
 pub use waypoints::{
     WaypointCatalog, WaypointDiagnostic, WaypointLoadError, WaypointSnapshot, WaypointSource,
     WaypointSourceStatus, WaypointStatus,

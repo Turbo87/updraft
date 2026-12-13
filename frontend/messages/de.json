@@ -227,7 +227,7 @@
   "ownship_dead_reckoning_change_failed": "Die Koppelnavigation des eigenen Flugzeugs konnte nicht geändert werden.",
   "glide_heading": "Gleitflug",
   "flight_controls_heading": "Flugparameter",
-  "flight_controls_reset_hint": "Diese Werte werden beim Neustart von Updraft und bei einem neuen Flug zurückgesetzt.",
+  "flight_controls_reset_hint": "Diese Werte werden bei einem neuen Flug zurückgesetzt, oder wenn Updraft mindestens 3 Stunden aus war.",
   "mc_invalid": "Der MC-Wert darf nicht negativ sein.",
   "mc_save_failed": "MC konnte nicht geändert werden.",
   "bugs_label": "Verschmutzung",

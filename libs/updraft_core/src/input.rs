@@ -404,3 +404,5 @@ pub struct RestoreRecording {
     pub utc: crate::UtcInstant,
 }
 impl private::Sealed for RestoreRecording {}
+
+impl private::Sealed for crate::RestoreValuesOfTheDay {}

@@ -98,8 +98,8 @@ pub struct InvalidBugs;
 
 /// The values of the day that change the glide performance.
 ///
-/// They reset when the core starts and with [`crate::StartNewFlight`].
-#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize)]
+/// [`crate::ValuesOfTheDay`] stores them across a restart.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Deserialize, Serialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct GlidePerformance {

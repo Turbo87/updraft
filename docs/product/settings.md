@@ -46,11 +46,11 @@ this origin. Device creation and editing use routes below `/settings/devices`.
 The root layout keeps the Flight View and map mounted while the Main Menu or a
 Settings route is open. A return to the Flight View therefore keeps temporary map state.
 
-The Flight controls page contains the session controls. Its MacCready control
+The Flight controls page contains MC, bugs, and ballast. Its MacCready control
 uses the selected vertical-speed unit. MC defaults to 0.0 m/s and accepts finite,
 nonnegative values. It remains active during navigation. The core publishes it
 through the separate `GlidePerformance` topic.
-Settings writes exclude these session controls.
+Settings writes exclude the [values of the day](#values-of-the-day).
 
 Bugs specifies the percentage of clean performance lost. Zero means clean,
 and 10% means a 10% loss. Fractional percentages are accepted. Values must be
@@ -73,9 +73,30 @@ to altitudes above mean sea level.
 
 ## Values of the day
 
-MC, bugs, ballast, and the QNH are the values of the day. A restart and a
-[new flight](flight-recording.md#recording) reset them to their defaults. Nothing
-else resets them. They stay when a new recording starts automatically.
+MC, bugs, ballast, and the QNH are the values of the day. Two events reset them
+to their defaults:
+
+- Updraft starts 3 or more hours after it last ran.
+- The pilot starts a [new flight](flight-recording.md#recording).
+
+Nothing else resets them. They stay when a new recording starts automatically.
+They also stay when the operating system suspends Updraft and resumes it later
+without a restart.
+
+The Tauri shell stores the values and the time when Updraft last ran in
+`values-of-the-day.json`, beside `settings.json`. It uses the same atomic
+background writes as for the [settings](#persistence). The core requests a write
+after each change of a value. It also requests a write once per minute while
+Updraft runs, because Android can kill the process without notice. After such a
+kill, the stored time is up to one minute old.
+
+The 3 hours use the system clock. When the stored time is in the future, the
+clock moved back, and the values stay. Updraft cannot detect a clock that moved
+forward.
+
+A missing file loads the defaults. An unreadable or malformed file causes a
+warning and also loads the defaults. The next write replaces that file, because
+the pilot can enter the values again quickly.
 
 ## Ownership and updates
 

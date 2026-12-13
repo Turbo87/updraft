@@ -25,7 +25,7 @@ use crate::{
     AircraftConfigurationId, AircraftId, AircraftProfiles, AirspaceSnapshot, AirspaceState,
     ReplaceAirspaceCatalog,
 };
-use crate::{GlidePerformance, Qnh, ReplaceFlarmnetDatabase};
+use crate::{GlidePerformance, Qnh, ReplaceFlarmnetDatabase, ValuesOfTheDay};
 use crate::{RemoveAircraft, RemoveAircraftError, SelectAircraft, UnknownAircraft};
 use std::sync::Arc;
 use updraft_egm96::ellipsoidal_to_msl;
@@ -58,6 +58,7 @@ pub struct Core {
     aircraft: AircraftProfiles,
     glide_performance: GlidePerformance,
     qnh: Qnh,
+    persisted_values_of_the_day: Option<ValuesOfTheDay>,
     external_devices: ExternalDevices,
     airspace: AirspaceState,
     waypoints: Arc<crate::WaypointCatalog>,
@@ -115,6 +116,7 @@ impl Core {
             aircraft,
             glide_performance,
             qnh: Qnh::default(),
+            persisted_values_of_the_day: None,
             external_devices: ExternalDevices::from_device_configs(external_devices),
             airspace,
             waypoints: Arc::default(),
@@ -185,6 +187,7 @@ impl Core {
             update.effects.push(Effect::Emit(topic));
         }
         update.effects.extend(self.recording_effects());
+        update.effects.extend(self.persist_values_of_the_day());
         update
     }
 
@@ -1196,6 +1199,23 @@ impl Input for ReplaceFlarmnetDatabase {
 }
 
 impl Core {
+    /// Persists the values of the day after a change, and regularly so that
+    /// the stored time stays current.
+    fn persist_values_of_the_day(&mut self) -> Option<Effect> {
+        let values = ValuesOfTheDay {
+            last_ran: self.device_utc?.value,
+            glide_performance: self.glide_performance,
+            qnh: self.qnh,
+        };
+        if let Some(persisted) = &self.persisted_values_of_the_day
+            && !values.must_replace(persisted)
+        {
+            return None;
+        }
+        self.persisted_values_of_the_day = Some(values);
+        Some(Effect::PersistValuesOfTheDay(values))
+    }
+
     /// Resets the values of the day and returns the topics that changed.
     fn reset_values_of_the_day(&mut self) -> Vec<Effect> {
         let mut effects = Vec::new();
@@ -1528,6 +1548,17 @@ impl Input for crate::RestoreRecording {
         }
         core.position_jump_check
             .observe(last.sample.utc, last.sample.position);
+        Update::empty()
+    }
+}
+impl Input for crate::RestoreValuesOfTheDay {
+    type Response = ();
+    fn apply_to(self, core: &mut Core, _: Timestamp) -> Update<()> {
+        if self.values.survive_a_start_at(self.utc) {
+            core.glide_performance = self.values.glide_performance;
+            core.qnh = self.values.qnh;
+            core.sensor_fusion.set_polar(core.glide_polar());
+        }
         Update::empty()
     }
 }

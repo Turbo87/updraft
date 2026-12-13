@@ -16,7 +16,7 @@ use claims::{assert_ok, assert_some_eq};
 use updraft_units::Pressure;
 
 #[test]
-fn maccready_is_published_but_not_persisted_and_resets_on_restart() {
+fn glide_performance_is_published_and_is_not_a_setting() {
     let mut core = Core::new(SettingsSnapshot::default());
     let initial = Topic::GlidePerformance(GlidePerformance::default());
     assert_some_eq!(core.topics().last(), &initial);
@@ -60,12 +60,10 @@ fn maccready_is_published_but_not_persisted_and_resets_on_restart() {
         panic!("settings must be saved")
     };
     insta::assert_json_snapshot!(snapshot);
-    let restarted = Core::new(snapshot.clone());
-    assert_some_eq!(restarted.topics().last(), &initial);
 }
 
 #[test]
-fn qnh_is_published_and_resets_on_restart() {
+fn qnh_is_published() {
     let mut core = Core::new(SettingsSnapshot::default());
     let initial = Topic::Qnh(Qnh::default());
     assert!(core.topics().contains(&initial));
@@ -75,9 +73,6 @@ fn qnh_is_published_and_resets_on_restart() {
     assert_eq!(effects, vec![Effect::emit(Topic::Qnh(qnh))]);
     assert!(core.topics().contains(&Topic::Qnh(qnh)));
     assert_eq!(core.apply(SetQnh { qnh }, at(1)).effects, vec![]);
-
-    let restarted = Core::new(core.settings_snapshot());
-    assert!(restarted.topics().contains(&initial));
 }
 
 #[test]

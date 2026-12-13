@@ -39,6 +39,7 @@ mod trail_resource;
 mod session;
 mod transport;
 mod updraft_uri;
+mod values_of_the_day;
 pub mod waypoints;
 
 /// Installs the process-wide `tracing` subscriber for the Tauri host.
@@ -201,6 +202,9 @@ pub fn run() {
             let snapshot = settings_file.load();
             let aircraft_file = aircraft::AircraftFile::new(app.path().app_config_dir()?);
             let aircraft = aircraft_file.load();
+            let values_of_the_day_file =
+                values_of_the_day::ValuesOfTheDayFile::new(app.path().app_config_dir()?);
+            let values_of_the_day = values_of_the_day_file.load();
             let airspace_storage =
                 airspace_storage::AirspaceStorage::new(app.path().app_data_dir()?);
             let airspace = updraft_core::AirspaceState::at_startup(airspace_storage.load()?);
@@ -251,6 +255,7 @@ pub fn run() {
                     snapshot,
                     aircraft,
                     airspace,
+                    values_of_the_day,
                     recording,
                     driver::Callbacks {
                         open: Box::new(move |device_id, spec, position, handle| {
@@ -266,6 +271,7 @@ pub fn run() {
                         }),
                         persist_settings: Box::new(settings_file.writer()),
                         persist_aircraft: Box::new(aircraft_file.writer()),
+                        persist_values_of_the_day: Box::new(values_of_the_day_file.writer()),
                         record: Box::new(record),
                     },
                     std::time::Duration::from_millis(100),

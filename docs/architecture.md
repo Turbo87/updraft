@@ -33,8 +33,8 @@ Each input declares its response type. `Core::apply()` returns that response and
 a list of `Effect` values.
 
 Effects request external work. The current effects publish a topic, open or
-close a transport, persist settings or aircraft, or start, append to, or discard
-the flight recording. The shell matches effects exhaustively. Pure calculations stay in
+close a transport, persist settings, aircraft, or the values of the day, or
+start, append to, or discard the flight recording. The shell matches effects exhaustively. Pure calculations stay in
 the core.
 
 The core owns the flight recording rules. It keeps the UTC of the first and the
@@ -238,7 +238,8 @@ inventory, including after a deletion failure. Failed removals remain retryable.
 Shared domain state has one owner:
 
 - The core owns flight instruments, selected source state, traffic, airspace
-  status, application settings, aircraft, and configured external devices.
+  status, application settings, aircraft, the values of the day, and configured
+  external devices.
 - The shell owns platform handles, files, sockets, retries, and subscriber
   delivery.
 - The frontend owns temporary presentation state, such as map position,

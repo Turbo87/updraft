@@ -6,6 +6,6 @@ import type { MacCready } from "./MacCready";
 /**
  * The values of the day that change the glide performance.
  *
- * They reset when the core starts and with [`crate::StartNewFlight`].
+ * [`crate::ValuesOfTheDay`] stores them across a restart.
  */
 export type GlidePerformance = { macCready: MacCready, bugs: Bugs, ballast: Ballast, };

@@ -338,6 +338,7 @@ it('records settings commands without validating or publishing', async () => {
   };
   await client.addAircraft(newAircraft);
   await client.selectAircraft('unknown', 'unknown');
+  await client.changeAircraft('unknown', { type: 'registration', registration: '' });
   await client.removeAircraft('unknown');
   await client.setEnergyCompensation(false);
   await client.setFlarmPositionCorrection(false);
@@ -350,6 +351,7 @@ it('records settings commands without validating or publishing', async () => {
     ['changeSetting', { type: 'arrivalReserve', reserve: -1 }],
     ['addAircraft', newAircraft],
     ['selectAircraft', 'unknown', 'unknown'],
+    ['changeAircraft', 'unknown', { type: 'registration', registration: '' }],
     ['removeAircraft', 'unknown'],
     ['setEnergyCompensation', false],
     ['setFlarmPositionCorrection', false],

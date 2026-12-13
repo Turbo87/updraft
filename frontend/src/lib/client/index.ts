@@ -1,3 +1,4 @@
+import type { AircraftChange } from '#lib/protocol/generated/AircraftChange.js';
 import type { AircraftConfigurationId } from '#lib/protocol/generated/AircraftConfigurationId.js';
 import type { AircraftId } from '#lib/protocol/generated/AircraftId.js';
 import type { AircraftPresetFamily } from '#lib/protocol/generated/AircraftPresetFamily.js';
@@ -183,6 +184,8 @@ export interface UpdraftClient {
   addAircraft(aircraft: NewAircraft): Promise<AircraftId>;
   /** Makes a configuration of an aircraft the active one. Rejects an unknown configuration. */
   selectAircraft(aircraftId: AircraftId, configurationId: AircraftConfigurationId): Promise<void>;
+  /** Changes one value of an aircraft. Rejects a blank registration. */
+  changeAircraft(aircraftId: AircraftId, change: AircraftChange): Promise<void>;
   /** Removes an aircraft. Rejects the active aircraft. */
   removeAircraft(aircraftId: AircraftId): Promise<void>;
   setEnergyCompensation(enabled: boolean): Promise<void>;

@@ -194,6 +194,48 @@ impl AircraftProfiles {
         Ok(())
     }
 
+    /// Changes one value of an aircraft.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the aircraft does not exist, or if the new
+    /// registration is blank.
+    pub fn change(
+        &mut self,
+        id: AircraftId,
+        change: AircraftChange,
+    ) -> Result<(), ChangeAircraftError> {
+        let mut aircraft = self.aircraft.iter_mut();
+        let aircraft = aircraft
+            .find(|aircraft| aircraft.id == id)
+            .ok_or(ChangeAircraftError::Unknown)?;
+        match change {
+            AircraftChange::Registration { registration } => {
+                if registration.trim().is_empty() {
+                    return Err(ChangeAircraftError::MissingRegistration);
+                }
+                aircraft.registration = Some(registration);
+            }
+            AircraftChange::CompetitionId { competition_id } => {
+                aircraft.competition_id = competition_id;
+            }
+            AircraftChange::TypeName { type_name } => {
+                let preset_type_name = preset(&aircraft.preset_id).map(|preset| preset.name);
+                aircraft.type_name =
+                    type_name.filter(|name| Some(name.as_str()) != preset_type_name);
+            }
+            AircraftChange::AddRadioId { radio_id } => {
+                if !aircraft.radio_ids.contains(&radio_id) {
+                    aircraft.radio_ids.push(radio_id);
+                }
+            }
+            AircraftChange::RemoveRadioId { radio_id } => {
+                aircraft.radio_ids.retain(|id| *id != radio_id);
+            }
+        }
+        Ok(())
+    }
+
     /// Removes an aircraft.
     ///
     /// # Errors
@@ -303,6 +345,36 @@ pub struct NewAircraft {
     pub fly_preset_configuration_id: Option<String>,
 }
 
+/// A new value for an [`Aircraft`].
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(
+    tag = "type",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase"
+)]
+pub enum AircraftChange {
+    Registration {
+        registration: String,
+    },
+    CompetitionId {
+        competition_id: Option<String>,
+    },
+    /// Replaces the name from the preset. `null` or the same name restores the
+    /// name from the preset.
+    TypeName {
+        type_name: Option<String>,
+    },
+    /// Adds an address to the end of the list. An address that the list already
+    /// contains changes nothing.
+    AddRadioId {
+        radio_id: RadioId,
+    },
+    RemoveRadioId {
+        radio_id: RadioId,
+    },
+}
+
 /// The projection of [`AircraftProfiles`] for clients.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
@@ -378,6 +450,14 @@ pub enum AddAircraftError {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
 #[error("Unknown aircraft or aircraft configuration")]
 pub struct UnknownAircraft;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
+pub enum ChangeAircraftError {
+    #[error("Unknown aircraft")]
+    Unknown,
+    #[error("The aircraft has no registration")]
+    MissingRegistration,
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum RemoveAircraftError {

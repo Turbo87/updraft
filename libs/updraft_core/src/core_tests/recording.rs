@@ -1,13 +1,13 @@
 use super::super::*;
 use super::support::*;
 use crate::{
-    ChangeTask, ContinueFlight, FlightBoundaryQuestion, NavigationTarget, RestoreRecording,
-    RestoreTask, Sample, StartNewFlight, StoredSample, Task, TaskCommand, TaskPoint, TaskTime,
-    Velocity,
+    Ballast, Bugs, ChangeTask, ContinueFlight, FlightBoundaryQuestion, MacCready, NavigationTarget,
+    RestoreRecording, RestoreTask, Sample, StartNewFlight, StoredSample, Task, TaskCommand,
+    TaskPoint, TaskTime, Velocity,
 };
 use claims::{assert_none, assert_ok, assert_some, assert_some_eq};
 use updraft_geo::LatLon;
-use updraft_units::Speed;
+use updraft_units::{Pressure, Speed};
 
 /// 2026-01-01T12:00:00Z
 const UTC: i64 = 1_767_268_800_000;
@@ -144,6 +144,52 @@ fn new_flight_resets_the_wind() {
         instruments(&core).derived.and_then(|derived| derived.wind),
         None
     );
+}
+
+/// Sets MC, bugs, ballast, and the QNH to values that are not the defaults.
+fn set_values_of_the_day(core: &mut Core) {
+    let mac_cready = assert_ok!(MacCready::try_from(1.5));
+    core.apply(SetMacCready { mac_cready }, at(0));
+    let bugs = assert_ok!(Bugs::try_from(10.0));
+    core.apply(SetBugs { bugs }, at(0));
+    let ballast = assert_ok!(Ballast::try_from(100.5));
+    core.apply(SetBallast { ballast }, at(0));
+    let qnh = assert_ok!(Qnh::try_from(Pressure::from_hectopascals(1008.0)));
+    core.apply(SetQnh { qnh }, at(0));
+}
+
+/// Returns the topics with MC, bugs, ballast, and the QNH.
+fn values_of_the_day(core: &Core) -> Vec<Topic> {
+    let mut topics = core.topics();
+    topics.retain(|topic| matches!(topic, Topic::GlidePerformance(_) | Topic::Qnh(_)));
+    topics
+}
+
+#[test]
+fn new_flight_keeps_the_values_of_the_day() {
+    let mut core = Core::new(SettingsSnapshot::default());
+    set_values_of_the_day(&mut core);
+    let before = values_of_the_day(&core);
+
+    core.apply(StartNewFlight, at(1_000));
+
+    assert_eq!(values_of_the_day(&core), before);
+}
+
+#[test]
+fn new_recording_keeps_the_values_of_the_day() {
+    let mut core = Core::new(SettingsSnapshot::default());
+    set_values_of_the_day(&mut core);
+    let before = values_of_the_day(&core);
+
+    shell_utc(&mut core, UTC, 0);
+    assert_eq!(starts(record(&mut core, UTC, 0)), [true]);
+    assert_eq!(values_of_the_day(&core), before);
+
+    // A resume after a suspend of more than 3 h starts a new recording.
+    shell_utc(&mut core, UTC + 3 * HOURS + 1_000, 1_000);
+    assert_eq!(starts(record(&mut core, UTC + 4 * HOURS, 1_000)), [true]);
+    assert_eq!(values_of_the_day(&core), before);
 }
 
 /// Returns `true` for each recorded fix that starts a recording.

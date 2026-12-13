@@ -20,6 +20,7 @@ mod flight_recording;
 mod http;
 mod inspection;
 mod ipc;
+mod json_file;
 mod navigation;
 mod page;
 mod pinned_targets;

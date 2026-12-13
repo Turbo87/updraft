@@ -1,7 +1,6 @@
 use std::fs::File;
-use std::io::{BufReader, Write};
+use std::io::BufReader;
 use std::path::PathBuf;
-use tempfile::NamedTempFile;
 use updraft_core::SettingsSnapshot;
 
 const FILE_NAME: &str = "settings.json";
@@ -36,47 +35,15 @@ impl SettingsFile {
         })
     }
 
-    fn write(&self, snapshot: SettingsSnapshot) -> std::io::Result<()> {
-        let directory = self
-            .path
-            .parent()
-            .expect("settings path always includes its configuration directory");
-        std::fs::create_dir_all(directory)?;
-
-        let mut temporary = NamedTempFile::new_in(directory)?;
-        serde_json::to_writer_pretty(&mut temporary, &snapshot).map_err(std::io::Error::other)?;
-        writeln!(temporary)?;
-        temporary.persist(&self.path).map_err(|error| error.error)?;
-
-        Ok(())
-    }
-
     pub fn writer(self) -> impl Fn(SettingsSnapshot) + Send + 'static {
-        let (sender, receiver) = std::sync::mpsc::channel();
-
-        tauri::async_runtime::spawn_blocking(move || {
-            for snapshot in receiver {
-                if let Err(error) = self.write(snapshot) {
-                    tracing::warn!(
-                        path = %self.path.display(),
-                        %error,
-                        "Could not persist settings"
-                    );
-                }
-            }
-        });
-
-        move |snapshot| {
-            if sender.send(snapshot).is_err() {
-                tracing::warn!("Could not queue settings persistence");
-            }
-        }
+        crate::json_file::writer(self.path, "settings")
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::json_file;
     use claims::{assert_err, assert_ok};
     use tempfile::tempdir;
     use tracing_test::traced_test;
@@ -289,7 +256,7 @@ mod tests {
             ],
         };
 
-        assert_ok!(file.write(snapshot.clone()));
+        assert_ok!(json_file::write(&file.path, &snapshot));
         let contents = assert_ok!(std::fs::read_to_string(config_dir.join("settings.json")));
         insta::assert_snapshot!(contents);
         assert_eq!(file.load(), snapshot);
@@ -300,23 +267,29 @@ mod tests {
         let directory = assert_ok!(tempdir());
         let file = SettingsFile::new(directory.path());
 
-        assert_ok!(file.write(SettingsSnapshot {
-            settings: Settings {
-                locale: Some(Locale::De),
-                ..Settings::default()
-            },
-            external_devices: vec![ExternalDeviceConfig {
-                enabled: true,
-                spec: ConnectionSpec::tcp("127.0.0.1", 4353),
-            }],
-        }));
-        assert_ok!(file.write(SettingsSnapshot {
-            settings: Settings {
-                locale: Some(Locale::En),
-                ..Settings::default()
-            },
-            external_devices: Vec::new(),
-        }));
+        assert_ok!(json_file::write(
+            &file.path,
+            &SettingsSnapshot {
+                settings: Settings {
+                    locale: Some(Locale::De),
+                    ..Settings::default()
+                },
+                external_devices: vec![ExternalDeviceConfig {
+                    enabled: true,
+                    spec: ConnectionSpec::tcp("127.0.0.1", 4353),
+                }],
+            }
+        ));
+        assert_ok!(json_file::write(
+            &file.path,
+            &SettingsSnapshot {
+                settings: Settings {
+                    locale: Some(Locale::En),
+                    ..Settings::default()
+                },
+                external_devices: Vec::new(),
+            }
+        ));
 
         assert_eq!(
             file.load(),
@@ -337,6 +310,6 @@ mod tests {
         assert_ok!(std::fs::write(&config_dir, b"file"));
         let file = SettingsFile::new(config_dir);
 
-        assert_err!(file.write(SettingsSnapshot::default()));
+        assert_err!(json_file::write(&file.path, &SettingsSnapshot::default()));
     }
 }

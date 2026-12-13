@@ -1,7 +1,7 @@
-use crate::Sample;
 use crate::connection::{ConnectionSpec, ExternalDeviceId};
 use crate::settings::SettingsSnapshot;
 use crate::topic::Topic;
+use crate::{AircraftProfiles, Sample};
 
 /// A request for work that crosses the process boundary.
 ///
@@ -23,6 +23,7 @@ pub enum Effect {
         device_id: ExternalDeviceId,
     },
     PersistSettings(SettingsSnapshot),
+    PersistAircraft(AircraftProfiles),
     /// Replace the flight recording with a new recording that contains
     /// only this sample.
     StartRecording(Sample),

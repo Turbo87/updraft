@@ -6,7 +6,7 @@ use crate::fix::{Fix, FixTime, UtcInstant, UtcTime};
 use crate::input::{
     AddExternalDevice, Bytes, ChangeSetting, ConnectionChanged, DeleteExternalDevice,
     EditExternalDevice, GetAirspaceSnapshot, Input, InternalGps, ReorderExternalDevices,
-    SetBallast, SetBugs, SetEnergyCompensation, SetExternalDeviceEnabled,
+    ReplaceAircraft, SetBallast, SetBugs, SetEnergyCompensation, SetExternalDeviceEnabled,
     SetFlarmPositionCorrection, SetMacCready, SetPolar, SetQnh, Start, Tick, Update, UtcTick,
 };
 use crate::ownship::{
@@ -21,7 +21,10 @@ use crate::traffic::{
     FlarmCorrection, TrafficChanges, TrafficMotion, TrafficState, TrafficTargetId, TrafficUpdate,
     target_from_pflaa,
 };
-use crate::{AirspaceSnapshot, AirspaceState, ReplaceAirspaceCatalog};
+use crate::{
+    AircraftConfigurationId, AircraftId, AircraftProfiles, AirspaceSnapshot, AirspaceState,
+    ReplaceAirspaceCatalog,
+};
 use crate::{GlidePerformance, Qnh, ReplaceFlarmnetDatabase};
 use std::sync::Arc;
 use updraft_egm96::ellipsoidal_to_msl;
@@ -50,6 +53,7 @@ pub struct Core {
     position_jump_check: crate::position_jump::PositionJumpCheck,
     trail: Option<crate::Trail>,
     settings: Settings,
+    aircraft: AircraftProfiles,
     glide_performance: GlidePerformance,
     qnh: Qnh,
     external_devices: ExternalDevices,
@@ -69,12 +73,21 @@ pub struct Core {
 }
 
 impl Core {
+    /// Creates the core with the example aircraft and without airspace.
+    ///
+    /// The example aircraft has nil IDs, because the core does not create IDs.
     pub fn new(snapshot: SettingsSnapshot) -> Self {
-        Self::with_airspace(snapshot, AirspaceState::none_at_startup())
+        let nil = uuid::Uuid::nil();
+        let aircraft = AircraftProfiles::example(AircraftId(nil), AircraftConfigurationId(nil));
+        Self::with_stored_state(snapshot, aircraft, AirspaceState::none_at_startup())
     }
 
-    /// Creates the core with an explicit process-local airspace state.
-    pub fn with_airspace(snapshot: SettingsSnapshot, airspace: AirspaceState) -> Self {
+    /// Creates the core with the state that the shell loaded.
+    pub fn with_stored_state(
+        snapshot: SettingsSnapshot,
+        aircraft: AircraftProfiles,
+        airspace: AirspaceState,
+    ) -> Self {
         let SettingsSnapshot {
             settings,
             external_devices,
@@ -97,6 +110,7 @@ impl Core {
             navigation_report: None,
             navigation_at: Timestamp::default(),
             settings,
+            aircraft,
             glide_performance,
             qnh: Qnh::default(),
             external_devices: ExternalDevices::from_device_configs(external_devices),
@@ -260,6 +274,7 @@ impl Core {
         vec![
             self.instruments().as_topic(),
             self.settings.as_topic(),
+            Topic::Aircraft(self.aircraft.clone()),
             self.external_devices.as_topic(),
             Topic::Airspace(self.airspace.status()),
             Topic::Waypoints(self.waypoints.status(self.waypoint_generation)),
@@ -818,6 +833,18 @@ impl Input for ChangeSetting {
         Update::effects(vec![
             Effect::emit(core.settings.as_topic()),
             Effect::persist_settings(core.settings_snapshot()),
+        ])
+    }
+}
+
+impl Input for ReplaceAircraft {
+    type Response = ();
+
+    fn apply_to(self, core: &mut Core, _: Timestamp) -> Update<()> {
+        core.aircraft = self.0;
+        Update::effects(vec![
+            Effect::emit(Topic::Aircraft(core.aircraft.clone())),
+            Effect::PersistAircraft(core.aircraft.clone()),
         ])
     }
 }

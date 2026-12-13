@@ -6,6 +6,7 @@ use tracing_subscriber::{EnvFilter, fmt, prelude::*};
 
 #[cfg(any(target_os = "android", test))]
 mod activity;
+mod aircraft;
 mod airspace_distance;
 mod airspace_resource;
 mod airspace_storage;
@@ -196,6 +197,8 @@ pub fn run() {
             tauri::async_runtime::spawn(async move { catalog.refresh().await });
             let settings_file = settings::SettingsFile::new(app.path().app_config_dir()?);
             let snapshot = settings_file.load();
+            let aircraft_file = aircraft::AircraftFile::new(app.path().app_config_dir()?);
+            let aircraft = aircraft_file.load();
             let airspace_storage =
                 airspace_storage::AirspaceStorage::new(app.path().app_data_dir()?);
             let airspace = updraft_core::AirspaceState::at_startup(airspace_storage.load()?);
@@ -236,7 +239,6 @@ pub fn run() {
                 let transport_recorder = recorder.clone();
                 let runtime = tauri::async_runtime::handle();
                 let _guard = runtime.inner().enter();
-                let persist = Box::new(settings_file.writer());
                 let recording_path = data_directory.join("state.sqlite");
                 let (recording, record) = flight_recording::load(
                     recording_path.clone(),
@@ -245,6 +247,7 @@ pub fn run() {
                 app.manage(flight_recording::FlightRecordingPath(recording_path));
                 driver::Driver::spawn(
                     snapshot,
+                    aircraft,
                     airspace,
                     recording,
                     driver::Callbacks {
@@ -259,7 +262,8 @@ pub fn run() {
                                 &transport_recorder,
                             )
                         }),
-                        persist,
+                        persist_settings: Box::new(settings_file.writer()),
+                        persist_aircraft: Box::new(aircraft_file.writer()),
                         record: Box::new(record),
                     },
                     std::time::Duration::from_millis(100),

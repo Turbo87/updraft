@@ -1,6 +1,6 @@
 use super::*;
 use crate::flight_recording::{self, FlightRecording};
-use crate::test_support::spawn_driver;
+use crate::test_support::{example_aircraft, spawn_driver};
 use approx::assert_abs_diff_eq;
 use claims::{assert_ok, assert_some, assert_some_eq};
 use std::{
@@ -38,16 +38,17 @@ impl TestDriver {
 pub fn spawn(
     snapshot: SettingsSnapshot,
     open: OpenFn,
-    persist: PersistFn,
+    persist: PersistSettingsFn,
     tick_interval: Duration,
 ) -> TestDriver {
     let (handle, task) = Driver::spawn_task(
         snapshot,
+        example_aircraft(),
         AirspaceState::none_at_startup(),
         Default::default(),
         Callbacks {
             open,
-            persist,
+            persist_settings: persist,
             ..Callbacks::default()
         },
         tick_interval,
@@ -284,10 +285,11 @@ async fn locale_changes_reach_subscribers_and_persistence() {
     let (persisted_tx, mut persisted_rx) = mpsc::unbounded_channel();
     let handle = Driver::spawn(
         snapshot(),
+        example_aircraft(),
         no_airspace(),
         Default::default(),
         Callbacks {
-            persist: Box::new(move |snapshot| {
+            persist_settings: Box::new(move |snapshot| {
                 let _ = persisted_tx.send(snapshot);
             }),
             ..Callbacks::default()
@@ -341,6 +343,7 @@ async fn replay_writes_one_flight_recording_row_for_each_fix() {
     let (_, record) = flight_recording::load(path.clone(), Default::default());
     let handle = Driver::spawn(
         snapshot(),
+        example_aircraft(),
         no_airspace(),
         Default::default(),
         Callbacks {
@@ -399,6 +402,7 @@ async fn driver_restores_the_recording_before_it_starts_transports() {
     let opened = sender.clone();
     let _handle = Driver::spawn(
         snapshot(),
+        example_aircraft(),
         no_airspace(),
         StoredRecording {
             samples: vec![updraft_core::StoredSample {
@@ -439,6 +443,7 @@ async fn relaunch_empties_a_recording_that_the_shell_stored_more_than_3_hours_ag
     assert_eq!(stored.samples.len(), 1);
     let _handle = Driver::spawn(
         snapshot(),
+        example_aircraft(),
         no_airspace(),
         stored,
         Callbacks {
@@ -468,6 +473,7 @@ async fn start_asks_for_a_transport_per_configured_connection() {
     let (sender, mut receiver) = mpsc::unbounded_channel();
     let handle = Driver::spawn(
         snapshot(),
+        example_aircraft(),
         no_airspace(),
         Default::default(),
         Callbacks {
@@ -509,6 +515,7 @@ async fn transports_receive_the_position_of_their_device() {
     let (sender, mut receiver) = mpsc::unbounded_channel();
     let handle = Driver::spawn(
         snapshot,
+        example_aircraft(),
         no_airspace(),
         Default::default(),
         Callbacks {
@@ -544,10 +551,11 @@ async fn admitted_input_survives_a_dropped_response_receiver() {
     let (persisted_tx, mut persisted_rx) = mpsc::unbounded_channel();
     let handle = Driver::spawn(
         snapshot(),
+        example_aircraft(),
         no_airspace(),
         Default::default(),
         Callbacks {
-            persist: Box::new(move |snapshot| {
+            persist_settings: Box::new(move |snapshot| {
                 let _ = persisted_tx.send(snapshot);
             }),
             ..Callbacks::default()
@@ -598,6 +606,7 @@ async fn external_device_mutations_drive_one_worker_and_complete_snapshots() {
     let stop_count = stops.clone();
     let handle = Driver::spawn(
         SettingsSnapshot::default(),
+        example_aircraft(),
         no_airspace(),
         Default::default(),
         Callbacks {
@@ -609,7 +618,7 @@ async fn external_device_mutations_drive_one_worker_and_complete_snapshots() {
                     stops.fetch_add(1, Ordering::SeqCst);
                 })
             }),
-            persist: Box::new(move |snapshot| {
+            persist_settings: Box::new(move |snapshot| {
                 let _ = persisted_tx.send(snapshot);
             }),
             ..Callbacks::default()

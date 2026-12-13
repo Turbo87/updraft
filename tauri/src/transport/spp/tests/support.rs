@@ -1,6 +1,7 @@
 use super::super::attempt::{AttemptResult, SppPlatform, run_attempt};
 use crate::debug_recording::RecordingSource;
 use crate::driver::{Callbacks, Driver, DriverHandle};
+use crate::test_support::example_aircraft;
 use base64::Engine as _;
 use claims::assert_some;
 use std::assert_matches;
@@ -226,6 +227,7 @@ pub fn driver_with_spp_addresses(addresses: &[&str]) -> DriverHandle {
                 })
                 .collect(),
         },
+        example_aircraft(),
         AirspaceState::none_at_startup(),
         Default::default(),
         Callbacks::default(),

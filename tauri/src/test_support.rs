@@ -1,7 +1,7 @@
 use crate::driver::{Callbacks, Driver, DriverHandle};
 use serde_json::Value;
 use std::time::Duration;
-use updraft_core::{AirspaceState, SettingsSnapshot};
+use updraft_core::{AircraftProfiles, AirspaceState, SettingsSnapshot};
 
 pub fn request(command: &str, body: Value) -> tauri::webview::InvokeRequest {
     tauri::webview::InvokeRequest {
@@ -46,9 +46,15 @@ pub fn capture_channels(
     })
 }
 
+pub fn example_aircraft() -> AircraftProfiles {
+    let (id, configuration_id) = crate::aircraft::new_ids();
+    AircraftProfiles::example(id, configuration_id)
+}
+
 pub fn spawn_driver(snapshot: SettingsSnapshot, airspace: AirspaceState) -> DriverHandle {
     Driver::spawn(
         snapshot,
+        example_aircraft(),
         airspace,
         Default::default(),
         Callbacks::default(),

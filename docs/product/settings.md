@@ -283,7 +283,7 @@ text and links. The page does not render source-provided HTML.
 
 ## Planned settings
 
-The current settings model does not include named pilot, aircraft, device, or
-display profiles. It also does not include a persisted theme or map-orientation
+The current settings model does not include named pilot, device, or display
+profiles. It also does not include a persisted theme or map-orientation
 selection. These functions remain product-scope items until they have an
 accepted focused design.

@@ -512,6 +512,7 @@ fn internal_gps_altitude_is_converted_to_msl() {
     let [
         Topic::Instruments(instruments),
         Topic::Settings(_),
+        Topic::Aircraft(_),
         Topic::ExternalDevices(_),
         Topic::Airspace(_),
         Topic::Waypoints(_),

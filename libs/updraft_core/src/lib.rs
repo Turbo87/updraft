@@ -66,10 +66,10 @@ pub use glide_performance::{
 pub use input::{
     AddExternalDevice, Bytes, ChangeSetting, ConnectionChanged, DeleteExternalDevice,
     EditExternalDevice, GetAirspaceSnapshot, GetGlideSnapshot, GetWaypointCatalog,
-    GetWaypointSnapshot, Input, InternalGps, ReorderExternalDevices, ReplaceAirspaceCatalog,
-    ReplaceFlarmnetDatabase, ReplaceWaypointCatalog, SetBallast, SetBugs, SetEnergyCompensation,
-    SetExternalDeviceEnabled, SetFlarmPositionCorrection, SetMacCready, SetPolar, SetQnh, Start,
-    TerrainElevation, Tick, Update, UtcTick,
+    GetWaypointSnapshot, Input, InternalGps, ReorderExternalDevices, ReplaceAircraft,
+    ReplaceAirspaceCatalog, ReplaceFlarmnetDatabase, ReplaceWaypointCatalog, SetBallast, SetBugs,
+    SetEnergyCompensation, SetExternalDeviceEnabled, SetFlarmPositionCorrection, SetMacCready,
+    SetPolar, SetQnh, Start, TerrainElevation, Tick, Update, UtcTick,
 };
 pub use ownship::{DomainState, GpsSnapshot, Selected, SourceId, Timed};
 pub use polar::{PolarId, UnknownPolar};

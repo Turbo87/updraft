@@ -1556,7 +1556,11 @@ mod tests {
             }
             let mut expected = assert_ok!(storage.load());
             let airspace = AirspaceState::at_startup(expected.clone());
-            let core = Core::with_airspace(SettingsSnapshot::default(), airspace);
+            let core = Core::with_stored_state(
+                SettingsSnapshot::default(),
+                crate::test_support::example_aircraft(),
+                airspace,
+            );
             let app = airspace_app(
                 command_state(storage.clone()),
                 stop_after_next_input(core),

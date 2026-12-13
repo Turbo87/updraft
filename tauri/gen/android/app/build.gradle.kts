@@ -34,6 +34,7 @@ android {
     buildTypes {
         getByName("debug") {
             applicationIdSuffix = ".debug"
+            manifestPlaceholders["updraftApplicationLabel"] = "Updraft Dev"
             manifestPlaceholders["usesCleartextTraffic"] = "true"
             isDebuggable = true
             isJniDebuggable = true
@@ -48,6 +49,7 @@ android {
             if (isUpdraftNightly) {
                 applicationIdSuffix = ".nightly"
                 manifestPlaceholders["updraftApplicationLabel"] = "Updraft Nightly"
+                sourceSets.getByName("release").res.srcDir("src/nightly/res")
             }
             isMinifyEnabled = true
             proguardFiles(

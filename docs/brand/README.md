@@ -22,6 +22,9 @@ the mark above the sky. The monochrome and notification icons are flat.
 | ------------------------------- | --------------------------------------------------- |
 | `icon-foreground.svg`           | Android adaptive icon foreground, 108 x 108 units   |
 | `icon-background.svg`           | Android adaptive icon background, 108 x 108 units   |
+| `icon-foreground-dev.svg`       | Foreground for Android debug builds                 |
+| `icon-background-dev.svg`       | Background for Android debug builds                 |
+| `icon-background-nightly.svg`   | Background for Android nightly builds               |
 | `icon-monochrome.svg`           | Android themed icon layer, 108 x 108 units          |
 | `icon-android-legacy.svg`       | Android 7 launcher icon, 38 dp square keyline       |
 | `icon-android-legacy-round.svg` | Android 7 round launcher icon, 44 dp circle keyline |
@@ -39,6 +42,14 @@ including the notification icon in
 same geometry. `tauri icon` generates
 the files in `tauri/icons` from a 1024 px render of `icon-square.svg`, except
 `icon.icns`, which it generates from a 1024 px render of `icon-macos.svg`.
+
+Android debug and nightly builds replace adaptive icon layers, so that they
+are easy to tell apart from the release build. The debug icon shows the outline
+of the mark on a blueprint grid. The nightly icon shows the mark in front of a
+starry sky. The replacement layers are vector drawables in
+`tauri/gen/android/app/src/debug/res` and
+`tauri/gen/android/app/src/nightly/res`. All builds use the same themed and
+Android 7 icons.
 
 The platform files follow each platform's icon grid. The macOS icon is an
 824 px continuous-corner tile on a 1024 px canvas with a soft drop shadow.

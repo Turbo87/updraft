@@ -1,4 +1,4 @@
-use serde::{Deserialize, Deserializer, Serialize};
+use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use updraft_aircraft_presets::{FAMILIES, Preset, PresetConfiguration};
 use updraft_polar::{GlidePolar, PolarCoefficients};
 use uuid::Uuid;
@@ -12,6 +12,44 @@ pub struct AircraftId(pub Uuid);
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct AircraftConfigurationId(pub Uuid);
+
+/// The address that a transponder or a FLARM device transmits for an aircraft.
+///
+/// The serialized form has six hexadecimal digits, for example `DD1234`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(type = "string"))]
+pub struct RadioId(u32);
+
+impl TryFrom<&str> for RadioId {
+    type Error = InvalidRadioId;
+
+    /// Parses six hexadecimal digits in uppercase or lowercase.
+    fn try_from(id: &str) -> Result<Self, InvalidRadioId> {
+        if id.len() != 6 || !id.bytes().all(|byte| byte.is_ascii_hexdigit()) {
+            return Err(InvalidRadioId);
+        }
+        u32::from_str_radix(id, 16)
+            .map(Self)
+            .map_err(|_| InvalidRadioId)
+    }
+}
+
+impl Serialize for RadioId {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.collect_str(&format_args!("{:06X}", self.0))
+    }
+}
+
+impl<'de> Deserialize<'de> for RadioId {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let id = String::deserialize(deserializer)?;
+        Self::try_from(id.as_str()).map_err(serde::de::Error::custom)
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
+#[error("Radio ID must have six hexadecimal digits")]
+pub struct InvalidRadioId;
 
 /// All aircraft of the pilot and the selection of the active one.
 ///
@@ -32,6 +70,16 @@ pub struct AircraftProfiles {
 #[serde(rename_all = "camelCase")]
 pub struct Aircraft {
     pub id: AircraftId,
+    /// The registration, for example "D-1234". Only the example aircraft of a
+    /// new installation has none.
+    #[serde(default)]
+    pub registration: Option<String>,
+    /// The ID on the tail fin, for example "AB".
+    #[serde(default)]
+    pub competition_id: Option<String>,
+    /// The addresses of the devices that are installed in the aircraft.
+    #[serde(default)]
+    pub radio_ids: Vec<RadioId>,
     /// The permanent ID of the preset. This version of Updraft does not always
     /// know the preset, for example after a downgrade.
     pub preset_id: String,
@@ -72,6 +120,9 @@ impl AircraftProfiles {
             active_configuration_id: configuration_id,
             aircraft: vec![Aircraft {
                 id,
+                registration: None,
+                competition_id: None,
+                radio_ids: Vec::new(),
                 preset_id,
                 configurations: vec![configuration],
             }],
@@ -226,6 +277,9 @@ mod tests {
           "aircraft": [
             {
               "id": "00000000-0000-0000-0000-000000000001",
+              "registration": null,
+              "competitionId": null,
+              "radioIds": [],
               "presetId": "ls-8",
               "configurations": [
                 {
@@ -241,6 +295,34 @@ mod tests {
         let json = assert_ok!(serde_json::to_string(&profiles));
         let restored: AircraftProfiles = assert_ok!(serde_json::from_str(&json));
         assert_eq!(restored, profiles);
+    }
+
+    #[test]
+    fn identity_serializes_to_json_and_back() {
+        let mut json = assert_ok!(serde_json::to_value(AircraftProfiles::example(
+            AIRCRAFT,
+            CONFIGURATION,
+        )));
+        json["aircraft"][0]["registration"] = json!("D-1234");
+        json["aircraft"][0]["competitionId"] = json!("aB");
+        json["aircraft"][0]["radioIds"] = json!(["DD1234", "00000F"]);
+
+        let profiles: AircraftProfiles = assert_ok!(serde_json::from_value(json.clone()));
+        let [aircraft] = profiles.aircraft() else {
+            panic!("expected one aircraft");
+        };
+        claims::assert_some_eq!(&aircraft.registration, "D-1234");
+        claims::assert_some_eq!(&aircraft.competition_id, "aB");
+        assert_eq!(aircraft.radio_ids, [RadioId(0xDD1234), RadioId(0xF)]);
+        assert_eq!(assert_ok!(serde_json::to_value(profiles)), json);
+    }
+
+    #[test]
+    fn radio_ids_have_six_hexadecimal_digits() {
+        assert_eq!(assert_ok!(RadioId::try_from("dd1234")), RadioId(0xDD1234));
+        for id in ["", "DD123", "DD12345", "GG1234", "+D1234"] {
+            assert_err_eq!(RadioId::try_from(id), InvalidRadioId);
+        }
     }
 
     #[test]
@@ -298,7 +380,10 @@ mod tests {
             });
             let profiles: AircraftProfiles = assert_ok!(serde_json::from_value(json.clone()));
             assert_none!(profiles.active_polar());
-            assert_eq!(assert_ok!(serde_json::to_value(profiles)), json);
+            let stored = assert_ok!(serde_json::to_value(profiles));
+            for pointer in ["/aircraft/0/presetId", "/aircraft/0/configurations"] {
+                assert_eq!(stored.pointer(pointer), json.pointer(pointer));
+            }
         }
     }
 

@@ -13,6 +13,9 @@ export function aircraftFixture(
     aircraft: [
       {
         id: activeAircraftId,
+        registration: null,
+        competitionId: null,
+        radioIds: [],
         presetId,
         configurations: [{ id: activeConfigurationId, presetConfigurationId }],
       },

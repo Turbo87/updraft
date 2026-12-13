@@ -10,6 +10,16 @@ An aircraft stores the permanent IDs of its preset and of the preset
 configurations. It does not store a copy of the preset values. A corrected
 preset value therefore reaches each stored aircraft after an update.
 
+## Identity
+
+Updraft stores these values with each aircraft:
+
+- The registration. Only the example aircraft has none.
+- The optional competition ID. It keeps the case that the pilot enters.
+- A list of [radio IDs](../../CONTEXT.md), without the kind of each address.
+
+The radio IDs have no effect yet.
+
 ## Polar
 
 Sensor fusion and arrival calculations use the polar of the active
@@ -42,7 +52,8 @@ pilot changes the aircraft.
 Updraft renames an unreadable or malformed file to `aircraft.json.broken`, logs
 a warning, and loads the example aircraft. The next write therefore does not
 destroy the stored data. A later broken file replaces the renamed one. A file
-without a valid active selection is malformed.
+without a valid active selection is malformed. A file without the registration,
+the competition ID, or the radio IDs is valid.
 
 A file can contain a preset ID that Updraft does not know, for example after a
 downgrade. Updraft then logs a warning and keeps the aircraft without preset

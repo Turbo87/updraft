@@ -123,18 +123,11 @@ const POLAR_18M_MIDDLE: Polar = Polar::from_points(
     kg(36. * 16.72),
 );
 
+// The aircraft can also have end plates instead of wing tips, for a span of
+// 17.2 m. They have no configuration, because the manuals give no polar for them.
+
 // The wing areas of all spans come from page 1.5. The maximum masses come from
 // the S manual, page 2.5, and page 2.7 of the other manuals.
-
-/// End plates instead of wing tips. The manuals have no polar for this span. They
-/// say only that the best glide ratio is 1.5 points lower than with 18 m.
-const SPAN_17_2M: PresetConfiguration = PresetConfiguration {
-    id: "17-2m",
-    name: Some("17.2 m"),
-    wing_area: Some(m2(16.3)),
-    max_takeoff_mass: Some(kg(750.)),
-    ..BASE
-};
 
 const SPAN_18M: PresetConfiguration = PresetConfiguration {
     id: "18m",
@@ -207,10 +200,10 @@ const fn stall_speed(speed: f64, mass: f64) -> Option<StallSpeed> {
 const fn glider(
     configuration: PresetConfiguration,
     stall_speed_at_500kg: f64,
-    polar: Option<Polar>,
+    polar: Polar,
 ) -> PresetConfiguration {
     PresetConfiguration {
-        polar,
+        polar: Some(polar),
         stall_speed: stall_speed(stall_speed_at_500kg, 500.),
         // Page 2.4
         min_approach_speed: Some(kmh(100.)),
@@ -220,11 +213,10 @@ const fn glider(
     }
 }
 
-const GLIDER_17_2M: PresetConfiguration = glider(SPAN_17_2M, 67.2, None);
-const GLIDER_18M: PresetConfiguration = glider(SPAN_18M, 66.4, Some(POLAR_18M_LOW));
-const GLIDER_18M_NEO: PresetConfiguration = glider(SPAN_18M_NEO, 64.1, Some(POLAR_18M_LOW));
-const GLIDER_20M: PresetConfiguration = glider(SPAN_20M, 64.9, Some(POLAR_20M_LOW));
-const GLIDER_20M_NEO: PresetConfiguration = glider(SPAN_20M_NEO, 64.9, Some(POLAR_20M_LOW));
+const GLIDER_18M: PresetConfiguration = glider(SPAN_18M, 66.4, POLAR_18M_LOW);
+const GLIDER_18M_NEO: PresetConfiguration = glider(SPAN_18M_NEO, 64.1, POLAR_18M_LOW);
+const GLIDER_20M: PresetConfiguration = glider(SPAN_20M, 64.9, POLAR_20M_LOW);
+const GLIDER_20M_NEO: PresetConfiguration = glider(SPAN_20M_NEO, 64.9, POLAR_20M_LOW);
 
 const fn turbo(configuration: PresetConfiguration) -> PresetConfiguration {
     PresetConfiguration {
@@ -258,10 +250,10 @@ const fn self_launcher(configuration: PresetConfiguration) -> PresetConfiguratio
 const fn electric(
     configuration: PresetConfiguration,
     stall_speed_at_600kg: f64,
-    polar: Option<Polar>,
+    polar: Polar,
 ) -> PresetConfiguration {
     PresetConfiguration {
-        polar,
+        polar: Some(polar),
         stall_speed: stall_speed(stall_speed_at_600kg, 600.),
         // E manual, page 2.5
         min_approach_speed: Some(kmh(110.)),
@@ -319,7 +311,6 @@ pub(crate) const FAMILY: Family = Family {
             name: "DG-1000S",
             alternative_names: &["DG-1000", "DG-1001", "DG-1001S"],
             configurations: &[
-                GLIDER_17_2M,
                 PresetConfiguration {
                     weglide_id: Some(355),
                     ..GLIDER_18M
@@ -348,10 +339,6 @@ pub(crate) const FAMILY: Family = Family {
             id: "dg-1001-club",
             name: "DG-1001 Club",
             configurations: &[
-                PresetConfiguration {
-                    max_landing_gear_speed: None,
-                    ..GLIDER_17_2M
-                },
                 PresetConfiguration {
                     weglide_id: Some(360),
                     max_landing_gear_speed: None,
@@ -398,7 +385,6 @@ pub(crate) const FAMILY: Family = Family {
                 arm: Some(mm(573.)),
             }),
             configurations: &[
-                turbo(GLIDER_17_2M),
                 PresetConfiguration {
                     weglide_id: Some(356),
                     ..turbo(GLIDER_18M)
@@ -456,8 +442,8 @@ pub(crate) const FAMILY: Family = Family {
             // battery in the fin (page 2.13).
             //
             // The weighing report has two empty masses (page 6.8). The one for 20 m
-            // includes the FES batteries. The one for 17.2 m and 18 m includes the
-            // battery in the fin. The preset shows both items, so the empty mass
+            // includes the FES batteries. The one for 18 m includes the battery in
+            // the fin. The preset shows both items, so the empty mass
             // must be without them.
             //
             // Aircraft without technical note 1000/48 can have other FES
@@ -474,28 +460,27 @@ pub(crate) const FAMILY: Family = Family {
             // E manual, page 1.5
             engine: Some(Engine::Sustainer(Drive::Electric)),
             configurations: &[
-                electric(SPAN_17_2M, 73.6, None),
                 PresetConfiguration {
                     // The DMSt list and the OLC list have the DG-1001E only with
                     // neo winglets.
                     dmst_index: None,
                     olc_handicap: None,
                     // The E manual has no stall speed for these tips. This is the
-                    // value of the T manual for the same wing. The stall speeds for
-                    // 17.2 m and with winglets are the same in both manuals.
-                    ..electric(SPAN_18M, 72.8, Some(POLAR_18M_MIDDLE))
+                    // value of the T manual for the same wing. The stall speeds
+                    // with winglets are the same in both manuals.
+                    ..electric(SPAN_18M, 72.8, POLAR_18M_MIDDLE)
                 },
                 PresetConfiguration {
                     weglide_id: Some(551),
                     // OLC
                     olc_handicap: Some(107.),
-                    ..electric(SPAN_18M_NEO, 70.2, Some(POLAR_18M_MIDDLE))
+                    ..electric(SPAN_18M_NEO, 70.2, POLAR_18M_MIDDLE)
                 },
                 PresetConfiguration {
                     weglide_id: Some(550),
                     // OLC
                     olc_handicap: Some(111.),
-                    ..electric(SPAN_20M_NEO, 71.1, Some(POLAR_20M_MIDDLE))
+                    ..electric(SPAN_20M_NEO, 71.1, POLAR_20M_MIDDLE)
                 },
             ],
             ..LOADING

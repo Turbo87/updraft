@@ -97,21 +97,6 @@ const M_FLAPS: &[FlapSetting] = &[
     flap("L", None, 140.),
 ];
 
-/// The maximum speeds of the EB with 27 m and the EB 28. EASA.A.076, pages A-3
-/// and B-3, and LBA 858, page 3. No available source gives the switch speeds for
-/// these spans.
-const EB_LONG_SPAN_FLAPS: Flaps = Flaps::Settings {
-    reference_mass: None,
-    settings: &[
-        flap("1", None, 280.),
-        flap("2", None, 230.),
-        flap("3", None, 230.),
-        flap("4", None, 160.),
-        flap("5", None, 160.),
-        flap("L", None, 140.),
-    ],
-};
-
 const fn center_of_gravity_limits(forward: f64, aft: f64) -> Option<CenterOfGravityLimits> {
     Some(CenterOfGravityLimits::AllMasses(CenterOfGravityRange {
         forward: mm(forward),
@@ -215,9 +200,10 @@ const ASH_25_M: PresetConfiguration = PresetConfiguration {
     ..PresetConfiguration::EMPTY
 };
 
-/// The values that the EB and the EB 28 share with all spans.
+/// The limits of the EB.
 const ASH_25_EB: PresetConfiguration = PresetConfiguration {
-    // EASA.A.076, pages A-3 and B-3
+    polar: Some(POLAR),
+    // EASA.A.076, page A-3
     vra: Some(kmh(185.)),
     va: Some(kmh(185.)),
     vne: Some(Vne {
@@ -228,8 +214,7 @@ const ASH_25_EB: PresetConfiguration = PresetConfiguration {
     max_winch_launch_speed: Some(kmh(130.)),
     max_aerotow_speed: Some(kmh(160.)),
     max_landing_gear_speed: Some(kmh(185.)),
-    flaps: Some(EB_LONG_SPAN_FLAPS),
-    // EASA.A.076, pages A-3 and B-4
+    flaps: Some(flaps(FLAPS)),
     center_of_gravity_limits: center_of_gravity_limits(250., 400.),
     ..PresetConfiguration::EMPTY
 };
@@ -491,8 +476,11 @@ pub(crate) const FAMILY: Family = Family {
             ],
             ..LOADING
         },
-        // The flight manuals of the EB and the EB 28 were not available. Their
-        // limits come from the type certificates.
+        // The flight manual of the EB was not available. Its limits come from the
+        // type certificate.
+        //
+        // The EB with 27 m has no configuration and the EB 28 has no preset, because
+        // no available source gives a polar for these spans.
         Preset {
             id: "ash-25-eb",
             name: "ASH 25 EB",
@@ -508,58 +496,19 @@ pub(crate) const FAMILY: Family = Family {
                 consumption_per_hour: None,
                 arm: None,
             }),
-            configurations: &[
-                PresetConfiguration {
-                    // The polar, the wing area, the switch speeds of the flaps, the
-                    // stall speed, and the approach speed come from the E. The EB uses
-                    // the drawings of the E (EASA.A.076, page A-2) and has the same
-                    // span and the same maximum mass.
-                    polar: Some(POLAR),
-                    flaps: Some(flaps(FLAPS)),
-                    stall_speed: ASH_25_E.stall_speed,
-                    min_approach_speed: ASH_25_E.min_approach_speed,
-                    // The DMSt list and the OLC list do not name the EB.
-                    dmst_index: None,
-                    olc_handicap: None,
-                    // EASA.A.076, page A-3
-                    max_takeoff_mass: Some(kg(750.)),
-                    ..span_25m(ASH_25_EB)
-                },
-                PresetConfiguration {
-                    id: "27m",
-                    name: Some("27 m"),
-                    // EASA.A.076, page A-3
-                    max_takeoff_mass: Some(kg(750.)),
-                    ..ASH_25_EB
-                },
-            ],
-            ..Preset::EMPTY
-        },
-        Preset {
-            id: "ash-25-eb-28",
-            name: "ASH 25 EB 28",
-            // EASA.A.076, pages B-2 and B-4
-            seats: Some(Seats::Two {
-                front_arm: None,
-                rear_arm: None,
-            }),
-            engine: Some(Engine::SelfLaunch(Drive::Petrol)),
-            fuel: Some(Fuel {
-                // EASA.A.076, page B-3: total minus unusable fuel
-                capacity: Some(liters(48. - 2.8)),
-                consumption_per_hour: None,
-                arm: None,
-            }),
             configurations: &[PresetConfiguration {
-                id: "default",
-                weglide_id: Some(384),
-                // DMSt, page 1
-                dmst_index: Some(123.),
-                // OLC
-                olc_handicap: Some(123.),
-                // EASA.A.076, page B-4
-                max_takeoff_mass: Some(kg(810.)),
-                ..ASH_25_EB
+                // The polar, the wing area, the switch speeds of the flaps, the
+                // stall speed, and the approach speed come from the E. The EB uses
+                // the drawings of the E (EASA.A.076, page A-2) and has the same
+                // span and the same maximum mass.
+                stall_speed: ASH_25_E.stall_speed,
+                min_approach_speed: ASH_25_E.min_approach_speed,
+                // The DMSt list and the OLC list do not name the EB.
+                dmst_index: None,
+                olc_handicap: None,
+                // EASA.A.076, page A-3
+                max_takeoff_mass: Some(kg(750.)),
+                ..span_25m(ASH_25_EB)
             }],
             ..Preset::EMPTY
         },

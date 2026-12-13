@@ -279,6 +279,8 @@ describe('MapSheet.svelte', () => {
       // The sheet gets the measured heights of the header and the list in the next frames.
       await settle();
       list.scrollTop = list.scrollHeight;
+      // The scroll event waits for an animation frame, which can take longer than `settle()`.
+      await expect.poll(() => compactChanges).toEqual([false, true]);
       await settle();
       expect(compactChanges).toEqual([false, true]);
       expect(list.scrollTop).toBe(23);

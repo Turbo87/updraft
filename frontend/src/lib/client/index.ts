@@ -1,3 +1,5 @@
+import type { AircraftConfigurationId } from '#lib/protocol/generated/AircraftConfigurationId.js';
+import type { AircraftId } from '#lib/protocol/generated/AircraftId.js';
 import type { AircraftPresetOption } from '#lib/protocol/generated/AircraftPresetOption.js';
 import type { ChangeSetting } from '#lib/protocol/generated/ChangeSetting.js';
 import type { ConnectionSpec } from '#lib/protocol/generated/ConnectionSpec.js';
@@ -175,6 +177,10 @@ export interface UpdraftClient {
   getAircraftPresets(): Promise<AircraftPresetOption[]>;
   /** Replaces the stored aircraft with a new one. Rejects an unknown preset. */
   setAircraftPreset(presetId: string, configurationId: string): Promise<void>;
+  /** Makes a configuration of an aircraft the active one. Rejects an unknown configuration. */
+  selectAircraft(aircraftId: AircraftId, configurationId: AircraftConfigurationId): Promise<void>;
+  /** Removes an aircraft. Rejects the active aircraft. */
+  removeAircraft(aircraftId: AircraftId): Promise<void>;
   setEnergyCompensation(enabled: boolean): Promise<void>;
   setFlarmPositionCorrection(enabled: boolean): Promise<void>;
   setMacCready(macCready: number): Promise<void>;

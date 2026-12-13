@@ -8,6 +8,8 @@
   import ScreenScaffold from './ScreenScaffold.svelte';
 
   type Props = {
+    /** The registration of the active aircraft. */
+    aircraft?: string;
     /** The QNH in hPa. */
     qnh: number;
     onOpenQnh: () => void;
@@ -16,7 +18,7 @@
     onQuit?: () => void;
   };
 
-  let { qnh, onOpenQnh, buildDate, onNewFlight, onQuit }: Props = $props();
+  let { aircraft, qnh, onOpenQnh, buildDate, onNewFlight, onQuit }: Props = $props();
 
   function openQnh(event: MouseEvent): void {
     event.preventDefault();
@@ -37,6 +39,13 @@
           icon="i-mdi-navigation"
           label={m.navigation_heading()}
           size="large"
+        />
+        <ListRow
+          href={resolve('/aircraft')}
+          icon="i-mdi-airplane"
+          label={m.aircraft_heading()}
+          size="large"
+          value={aircraft ?? ''}
         />
         <ListRow
           href={resolve('/flight-controls')}

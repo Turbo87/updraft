@@ -1,6 +1,7 @@
 <script lang="ts">
   import { afterNavigate } from '$app/navigation';
 
+  import { aircraftRegistration } from '#lib/aircraft-label.js';
   import { getAppContext } from '#lib/app-context.js';
   import ConfirmDialog from '#lib/ConfirmDialog.svelte';
   import { openControlSheet, recordMenuOrigin } from '#lib/control-sheet-history.js';
@@ -8,7 +9,7 @@
   import { m } from '#lib/paraglide/messages.js';
   import { getLocale } from '#lib/paraglide/runtime.js';
 
-  const { client, qnh, settings, trail } = getAppContext();
+  const { aircraft, client, qnh, settings, trail } = getAppContext();
 
   afterNavigate(recordMenuOrigin);
 
@@ -17,6 +18,9 @@
   let newFlightFailed = $state(false);
   let quitDialogOpen = $state(false);
 
+  const activeAircraft = $derived(
+    aircraft.current?.aircraft.find(({ id }) => id === aircraft.current?.activeAircraftId),
+  );
   const buildDate = $derived(
     new Intl.DateTimeFormat(settings.current.locale ?? getLocale(), { dateStyle: 'medium' }).format(
       new Date(__BUILD_TIMESTAMP__),
@@ -49,6 +53,7 @@
 </script>
 
 <MainMenuScreen
+  aircraft={activeAircraft && aircraftRegistration(activeAircraft)}
   qnh={qnh.current}
   onOpenQnh={() => void openControlSheet('/(control-sheet)/qnh')}
   {buildDate}

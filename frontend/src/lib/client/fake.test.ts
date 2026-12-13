@@ -329,6 +329,8 @@ it('records settings commands without validating or publishing', async () => {
 
   await client.changeSetting({ type: 'arrivalReserve', reserve: -1 });
   await client.setAircraftPreset('unknown', 'unknown');
+  await client.selectAircraft('unknown', 'unknown');
+  await client.removeAircraft('unknown');
   await client.setEnergyCompensation(false);
   await client.setFlarmPositionCorrection(false);
   await client.setMacCready(NaN);
@@ -339,6 +341,8 @@ it('records settings commands without validating or publishing', async () => {
   expect(client.settingsCommands).toEqual([
     ['changeSetting', { type: 'arrivalReserve', reserve: -1 }],
     ['setAircraftPreset', 'unknown', 'unknown'],
+    ['selectAircraft', 'unknown', 'unknown'],
+    ['removeAircraft', 'unknown'],
     ['setEnergyCompensation', false],
     ['setFlarmPositionCorrection', false],
     ['setMacCready', NaN],

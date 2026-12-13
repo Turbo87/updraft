@@ -3,26 +3,26 @@
   import Button from '#lib/Button.svelte';
   import { calculateDistanceAndBearing } from '#lib/geographic-position.js';
   import IconButton from '#lib/IconButton.svelte';
-  import { returnToMap } from '#lib/map-sheet-history.svelte.js';
+  import { returnToMap } from '#lib/map-inspector-history.svelte.js';
   import { m } from '#lib/paraglide/messages.js';
   import { getLocale } from '#lib/paraglide/runtime.js';
   import PinTargetButton from '#lib/PinTargetButton.svelte';
   import ResizableSheet from '#lib/ResizableSheet.svelte';
-  import { getMapSheet } from '../../../map-sheet';
+  import { getMapInspector } from '../../../map-inspector';
   import InspectorHeader from './InspectorHeader.svelte';
   import InspectorResults from './InspectorResults.svelte';
 
   const { client, instruments, settings } = getAppContext();
-  const sheet = getMapSheet();
+  const inspector = getMapInspector();
 
   let error = $state(false);
   let busy = $state(false);
   async function navigate() {
-    if (!sheet.position) return;
+    if (!inspector.position) return;
     busy = true;
     error = false;
     try {
-      if (await client.setNavigationTarget({ type: 'mapPosition', ...sheet.position })) {
+      if (await client.setNavigationTarget({ type: 'mapPosition', ...inspector.position })) {
         await returnToMap();
       } else {
         error = true;
@@ -37,23 +37,23 @@
   const locale = $derived(settings.current.locale ?? getLocale());
   const ownship = $derived.by(() => {
     let position = instruments.current.gps?.position;
-    if (!sheet.position || !position) return null;
-    return calculateDistanceAndBearing(position, sheet.position);
+    if (!inspector.position || !position) return null;
+    return calculateDistanceAndBearing(position, inspector.position);
   });
 </script>
 
 <ResizableSheet
   label={m.nearby_heading()}
-  bind:size={sheet.size}
-  bind:scrollTop={sheet.listScrollTop}
-  onCoveredArea={sheet.setInset}
-  actions={sheet.position ? actions : undefined}
+  bind:size={inspector.size}
+  bind:scrollTop={inspector.listScrollTop}
+  onCoveredArea={inspector.setInset}
+  actions={inspector.position ? actions : undefined}
 >
   {#snippet header({ compact }: { compact: boolean })}
-    {#if sheet.position}
+    {#if inspector.position}
       <InspectorHeader
         {ownship}
-        inspection={sheet.positionInspector.current}
+        inspection={inspector.positionInspector.current}
         units={settings.current.units}
         {compact}
         onClose={returnToMap}
@@ -69,13 +69,13 @@
       </div>
     {/if}
   {/snippet}
-  {#if sheet.position}
+  {#if inspector.position}
     <InspectorResults
-      position={sheet.position}
-      waypoints={sheet.inspection.waypoints}
-      arrivals={sheet.arrivals.current}
-      airspaces={sheet.inspection.airspaces}
-      traffic={sheet.inspection.traffic}
+      position={inspector.position}
+      waypoints={inspector.inspection.waypoints}
+      arrivals={inspector.arrivals.current}
+      airspaces={inspector.inspection.airspaces}
+      traffic={inspector.inspection.traffic}
       {locale}
       ownship={instruments.current.gps}
       units={settings.current.units}
@@ -88,7 +88,7 @@
 
 {#snippet actions()}
   {#if error}<p class="error" role="alert">{m.navigation_failed()}</p>{/if}
-  {#if sheet.position}
+  {#if inspector.position}
     <div class="action-row">
       <Button class="navigate" loading={busy} onclick={navigate}>
         <span aria-hidden="true" class="i-mdi-navigation-variant"></span>
@@ -97,7 +97,7 @@
       <PinTargetButton
         iconOnly
         variant="secondary"
-        target={{ type: 'mapPosition', ...sheet.position }}
+        target={{ type: 'mapPosition', ...inspector.position }}
       />
     </div>
   {/if}

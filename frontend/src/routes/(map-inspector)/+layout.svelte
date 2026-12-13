@@ -1,11 +1,11 @@
 <!--
 @component
-Owns the state that the pages of the map sheet share, and controls the map
+Owns the state that the pages of the map inspector share, and controls the map
 while the sheet is open.
 
 The layout renders only the page. Each page renders its own `ResizableSheet`,
 because a page cannot pass header and action bar snippets to a layout. Pages
-get the state from `getMapSheet()`.
+get the state from `getMapInspector()`.
 -->
 
 <script lang="ts">
@@ -21,8 +21,8 @@ get the state from `getMapSheet()`.
 
   import { outerRings } from '#lib/airspace-outline.js';
   import { getAppContext } from '#lib/app-context.js';
-  import { isSelectingPosition, recordNavigation } from '#lib/map-sheet-history.svelte.js';
-  import { setMapSheet } from './map-sheet';
+  import { isSelectingPosition, recordNavigation } from '#lib/map-inspector-history.svelte.js';
+  import { setMapInspector } from './map-inspector';
   import { InspectionArrivals } from './nearby/[latitude]/[longitude]/arrivals.svelte';
   import { MapInspection } from './nearby/[latitude]/[longitude]/inspection.svelte';
   import { parseNearbyRouteCoordinates } from './nearby/[latitude]/[longitude]/params';
@@ -294,7 +294,7 @@ get the state from `getMapSheet()`.
         map.easeTo(camera);
         mapState.returnZoom = camera.zoom;
       } else {
-        // The map sheet can open again before an animation ends.
+        // The map inspector can open again before an animation ends.
         map.jumpTo(camera);
       }
     };
@@ -318,7 +318,7 @@ get the state from `getMapSheet()`.
   });
   afterNavigate(recordNavigation);
 
-  setMapSheet({
+  setMapInspector({
     get size() {
       return size;
     },

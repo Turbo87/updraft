@@ -16,7 +16,7 @@
 
   import { resolve } from '$app/paths';
 
-  import { openNearby } from '#lib/map-sheet-history.svelte.js';
+  import { openNearby } from '#lib/map-inspector-history.svelte.js';
   import Map from '#lib/map/Map.svelte';
   import MapOverlayControl from '#lib/MapOverlayControl.svelte';
   import { m } from '#lib/paraglide/messages.js';

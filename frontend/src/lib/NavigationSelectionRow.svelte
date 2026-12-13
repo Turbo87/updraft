@@ -21,7 +21,7 @@
     href={target.type === 'traffic'
       ? resolve('/traffic/[id]', { id: target.id })
       : target.type === 'mapPosition'
-        ? resolve('/(map-sheet)/nearby/[latitude]/[longitude]', {
+        ? resolve('/(map-inspector)/nearby/[latitude]/[longitude]', {
             latitude: String(target.latitudeDegrees),
             longitude: String(target.longitudeDegrees),
           })

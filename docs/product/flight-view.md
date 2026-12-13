@@ -90,7 +90,7 @@ touch the screen, so the dock and controls do not apply the same inset twice.
 
 A normal map tap opens `/nearby/[latitude]/[longitude]`. The route stores each
 coordinate with six decimal places. A marker shows the selected position on
-the map. The map inspection shows as a sheet above the flight view, the map sheet. The sheet does not block map input outside the sheet, so a map
+the map. The map inspection shows as a sheet above the flight view, the map inspector. The sheet does not block map input outside the sheet, so a map
 tap while the sheet is open selects a new position. A new selection replaces
 the history entry of the route, so one Back returns to the map. Back and the
 close button close the sheet. The close button and Navigate here add no history
@@ -156,7 +156,7 @@ without results has no section. One loading line shows until all results are
 ready, so that no row moves while the user taps it. When nothing is at the
 position, a placeholder shows.
 
-The map sheet suspends follow mode. The nearby route moves the camera so that the
+The map inspector suspends follow mode. The nearby route moves the camera so that the
 selected position is in the middle of the map area that the sheet does not cover. A
 direct nearby URL also moves the camera. The
 [airspace details](airspace.md#map-and-details) fit the camera to the airspace.
@@ -179,7 +179,7 @@ Airspace results refresh when the catalog or the data of the map source changes.
 A camera move does not refresh them. A source
 error produces an empty result. Catalog changes invalidate old airspace detail
 links. The traffic result keeps its initial target membership for the
-lifetime of the map sheet at one position. Traffic updates refresh the retained
+lifetime of the map inspector at one position. Traffic updates refresh the retained
 targets and mark removed targets unavailable.
 
 The results link to waypoint, airspace, and traffic detail routes. Follow mode

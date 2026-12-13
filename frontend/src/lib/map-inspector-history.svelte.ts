@@ -5,8 +5,8 @@ import { goto } from '$app/navigation';
 import { resolve } from '$app/paths';
 import { page } from '$app/state';
 
-const NEARBY_ROUTE = '/(map-sheet)/nearby/[latitude]/[longitude]';
-const AIRSPACE_ROUTE = '/(map-sheet)/airspaces/[id]';
+const NEARBY_ROUTE = '/(map-inspector)/nearby/[latitude]/[longitude]';
+const AIRSPACE_ROUTE = '/(map-inspector)/airspaces/[id]';
 
 /** Tells whether the map inspector opened from the map. */
 let openedFromMap = false;
@@ -18,7 +18,7 @@ let selectingPosition = false;
 /** Resolves the promise of `goBackToList()`. */
 let finishBack: (() => void) | undefined;
 
-/** Records a navigation that ended on a page of the map sheet. */
+/** Records a navigation that ended on a page of the map inspector. */
 export function recordNavigation({ from, to, type }: AfterNavigate) {
   let route = from?.route.id ?? null;
   // The first page load can be a reload or a direct URL, so the origin is unknown.

@@ -7,12 +7,12 @@ import type { PositionInspector } from './nearby/[latitude]/[longitude]/position
 import { createContext } from 'svelte';
 
 /**
- * The state of the map sheet, which the layout of the route group owns.
+ * The state of the map inspector, which the layout of the route group owns.
  *
  * Each page in the group renders its own `ResizableSheet` and connects it to
  * this state.
  */
-export type MapSheet = {
+export type MapInspector = {
   /** The size of the sheet. */
   size: SheetSize;
   /** The scroll position of the list on the nearby page, in CSS pixels. */
@@ -32,4 +32,4 @@ export type MapSheet = {
   readonly setInset: (inset: { bottom: number; left: number }) => void;
 };
 
-export const [getMapSheet, setMapSheet] = createContext<MapSheet>();
+export const [getMapInspector, setMapInspector] = createContext<MapInspector>();

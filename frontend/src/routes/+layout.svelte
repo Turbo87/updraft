@@ -96,10 +96,10 @@
 
   onMount(() => enrouteCatalog.watchUpdates(client, basemaps, terrain));
 
-  /** The map sheet shows above the map and does not block map input outside the sheet. */
-  const mapOverlay = $derived(page.route.id?.startsWith('/(map-sheet)/'));
+  /** The map inspector shows above the map and does not block map input outside the sheet. */
+  const mapOverlay = $derived(page.route.id?.startsWith('/(map-inspector)/'));
 
-  // The map sheet suspends follow mode until the user returns to the map.
+  // The map inspector suspends follow mode until the user returns to the map.
   $effect(() => {
     if (page.url.pathname === '/') untrack(() => mapState.resumeFollow());
   });

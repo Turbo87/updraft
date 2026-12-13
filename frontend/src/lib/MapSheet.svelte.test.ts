@@ -433,6 +433,13 @@ describe('MapSheet.svelte', () => {
       });
     });
 
+    it('reports only the area of the panel while it opens', async () => {
+      await renderContentSheet([800, 400], 200, async (onCoveredArea) => {
+        await settle();
+        for (let [area] of onCoveredArea.mock.calls) expect(area).toEqual({ bottom: 0, left: 376 });
+      });
+    });
+
     it('stays at the bottom center of a high screen in landscape', async () => {
       await renderContentSheet([1280, 800], 200, async (onCoveredArea) => {
         await expect.poll(bounds).toEqual([368, 532, 544, 268]);

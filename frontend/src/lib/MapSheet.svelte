@@ -108,8 +108,18 @@
 
   $effect(() => {
     if (screenHeight === 0) return;
-    if (panel) onCoveredArea({ bottom: 0, left: (sheet?.offsetLeft ?? 0) + sheetWidth });
-    else onCoveredArea({ bottom: size ? heights[size] : sheetHeight, left: 0 });
+    void [sheetWidth, sheetHeight];
+    let height = size && heights[size];
+    let side = panel;
+    let current = true;
+    // The sheet moves to its place only after the DOM update that follows the
+    // first measurement, so `sheetWidth` and `sheetHeight` can be too old here.
+    void tick().then(() => {
+      if (!current || !sheet) return;
+      if (side) onCoveredArea({ bottom: 0, left: sheet.offsetLeft + sheet.offsetWidth });
+      else onCoveredArea({ bottom: height ?? sheet.offsetHeight, left: 0 });
+    });
+    return () => (current = false);
   });
 
   /** The list scroll distance in CSS pixels that makes the header compact. */

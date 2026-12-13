@@ -153,6 +153,26 @@
     margin-inline-start: auto;
   }
 
+  /* The open on-screen keyboard leaves this little height in landscape. The actions then scroll
+     with the content, because they would otherwise cover the focused field. */
+  @media (max-height: 19rem) {
+    .screen-scaffold {
+      display: block;
+      overflow-y: auto;
+      scroll-padding-block-start: calc(var(--button-height-flight) + var(--safe-area-top));
+    }
+
+    header {
+      position: sticky;
+      z-index: 1;
+      top: 0;
+    }
+
+    main {
+      overflow-y: visible;
+    }
+  }
+
   @media (min-width: 545px) {
     .header-actions {
       display: flex;

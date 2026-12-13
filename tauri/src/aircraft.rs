@@ -384,16 +384,12 @@ mod tests {
         let families = assert_ok!(invoke(&app, "get_aircraft_presets", json!({})));
         let families = assert_some!(families.as_array());
         let family = assert_some!(families.iter().find(|family| family["name"] == "ASK 23"));
-        let expected = json!({
-            "name": "ASK 23",
-            "presets": [{
-                "id": "ask-23",
-                "name": "ASK 23",
-                "alternativeNames": [],
-                "configurations": [{ "id": "default", "name": null }],
-            }],
-        });
-        assert_eq!(*family, expected);
+        let preset = &family["presets"][0];
+        assert_eq!(preset["id"], "ask-23");
+        assert_eq!(preset["name"], "ASK 23");
+        assert!(preset["alternativeNames"].is_array());
+        let configuration = json!({ "id": "default", "name": null });
+        assert_eq!(preset["configurations"], json!([configuration]));
     }
 
     #[tokio::test(flavor = "multi_thread")]

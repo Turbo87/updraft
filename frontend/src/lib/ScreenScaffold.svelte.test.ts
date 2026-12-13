@@ -6,6 +6,7 @@ import { page } from 'vitest/browser';
 import '../app.css';
 
 import ScreenScaffold from './ScreenScaffold.svelte';
+import { withViewport } from './viewport.fixture.js';
 
 const children = createRawSnippet(() => ({ render: () => '<p>Screen content</p>' }));
 const actions = createRawSnippet(() => ({ render: () => '<button>Save changes</button>' }));
@@ -47,6 +48,36 @@ describe('ScreenScaffold.svelte', () => {
       }
     },
   );
+
+  it('scrolls the actions with the content above an open keyboard in landscape', async () => {
+    await withViewport(async () => {
+      await page.viewport(800, 150);
+      render(ScreenScaffold, {
+        actions,
+        backHref: '/settings',
+        backLabel: 'Back to settings',
+        children: createRawSnippet(() => ({
+          render: () =>
+            '<div><div style="height: 300px"></div><input aria-label="Port" style="height: 48px" /></div>',
+        })),
+        title: 'Settings',
+      });
+      let scaffold = page.getByRole('main').element().parentElement!;
+      scaffold.style.height = '150px';
+
+      let field = page.getByRole('textbox', { name: 'Port' }).element();
+      field.scrollIntoView({ block: 'nearest' });
+      expect(field.getBoundingClientRect().bottom).toBeLessThanOrEqual(150);
+      let { left, top, bottom } = field.getBoundingClientRect();
+      for (let y of [top + 2, bottom - 2]) {
+        expect(document.elementFromPoint(left + 20, y)).toBe(field);
+      }
+
+      let save = page.getByRole('button', { name: 'Save changes' }).element();
+      save.scrollIntoView({ block: 'nearest' });
+      expect(save.getBoundingClientRect().bottom).toBeLessThanOrEqual(150);
+    });
+  });
 
   it('renders a link return control and a scrolling content region', async () => {
     render(ScreenScaffold, {

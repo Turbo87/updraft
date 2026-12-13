@@ -46,12 +46,13 @@ use std::fmt;
 use std::ops::Range;
 use std::path::Path;
 use std::time::Duration;
+use updraft_aircraft_presets::match_type_name;
 use updraft_core::{
     DomainState, FusionInputs, GpsSnapshot, PositionJumpCheck, Selected, SensorFusion, SourceId,
     SpeedInstrument, Timed, Timestamp, UtcInstant,
 };
 use updraft_geo::LatLon;
-use updraft_polar::{GlidePolar, POLAR_STORE, PolarStoreEntry};
+use updraft_polar::{GlidePolar, PolarCoefficients};
 use updraft_units::{Angle, EllipsoidAltitude, Length, MslAltitude, PressureAltitude, Speed};
 
 /// Engine noise level above which the engine counts as running.
@@ -63,13 +64,6 @@ const ENGINE_SETTLING: Duration = Duration::from_secs(60);
 /// How far above the lowest pressure altitude so far the glider counts as
 /// airborne.
 const AIRBORNE_ALTITUDE_GAIN: Length = Length::from_meters(100.);
-
-/// Glider types that recorders write differently from the polar store.
-const GLIDER_TYPE_ALIASES: [(&str, &str); 3] = [
-    ("ASH 25m", "ASH 25E"),
-    ("DG-800B", "DG800/18m"),
-    ("Duo Discus XLT", "Duo Discus"),
-];
 
 /// The wind age buckets by their upper limit.
 const WIND_AGE_BUCKETS: [(&str, Duration); 6] = [
@@ -371,23 +365,25 @@ struct Scope {
     netto: bool,
 }
 
-/// Finds the polar after it normalizes case, spaces, and hyphens.
+/// Finds the aircraft preset for a glider type and returns its polar.
+///
+/// Recorders often write the span behind the type, for example "JS-3-18m". This
+/// selects the configuration. Otherwise, the first configuration applies.
 fn find_polar(glider_type: &str) -> Option<GlidePolar> {
-    let normalized = |name: &str| -> String {
-        name.chars()
-            .filter(|character| !matches!(character, ' ' | '-'))
-            .flat_map(char::to_lowercase)
-            .collect()
-    };
-    let glider_type = normalized(glider_type);
-    let name = GLIDER_TYPE_ALIASES
+    let result = match_type_name(glider_type)?;
+    let mut presets = result.presets.into_iter().chain(result.family.presets);
+    let configurations = presets.next()?.configurations;
+    let glider_type = glider_type.replace(' ', "").to_lowercase();
+    let configuration = configurations
         .iter()
-        .find(|(alias, _)| normalized(alias) == glider_type)
-        .map_or(glider_type, |(_, name)| normalized(name));
-    POLAR_STORE
-        .iter()
-        .find(|entry| normalized(entry.name) == name)
-        .map(PolarStoreEntry::glide_polar)
+        .find(|configuration| {
+            let name = configuration.name.unwrap_or_default().replace(' ', "");
+            !name.is_empty() && glider_type.contains(&name.to_lowercase())
+        })
+        .or(configurations.first())?;
+    let polar = configuration.polar;
+    let coefficients = PolarCoefficients::from_points(polar.points)?;
+    GlidePolar::new(coefficients, polar.reference_mass)
 }
 
 /// Labels each sample inside a turn in one direction that reaches
@@ -932,6 +928,14 @@ impl fmt::Display for Bench {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn glider_type_selects_the_configuration_with_its_span() {
+        let polar = |glider_type| find_polar(glider_type).expect("a preset has this type");
+        assert_ne!(polar("JS-3-18m"), polar("JS-3-15m"));
+        assert_eq!(polar("JS3 18 m"), polar("JS-3-18m"));
+        assert!(find_polar("Cessna 172").is_none());
+    }
 
     #[test]
     fn committed_fixtures() {

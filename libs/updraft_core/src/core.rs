@@ -275,7 +275,7 @@ impl Core {
         vec![
             self.instruments().as_topic(),
             self.settings.as_topic(),
-            Topic::Aircraft(self.aircraft.clone()),
+            Topic::Aircraft(self.aircraft.published()),
             self.external_devices.as_topic(),
             Topic::Airspace(self.airspace.status()),
             Topic::Waypoints(self.waypoints.status(self.waypoint_generation)),
@@ -846,7 +846,7 @@ impl Input for ReplaceAircraft {
         core.aircraft = self.0;
         core.sensor_fusion.set_polar(core.glide_polar());
         let mut effects = vec![
-            Effect::emit(Topic::Aircraft(core.aircraft.clone())),
+            Effect::emit(Topic::Aircraft(core.aircraft.published())),
             Effect::PersistAircraft(core.aircraft.clone()),
         ];
         let after = core.instruments();

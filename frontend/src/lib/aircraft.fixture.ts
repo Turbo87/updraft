@@ -1,10 +1,10 @@
-import type { AircraftProfiles } from '#lib/protocol/generated/AircraftProfiles.js';
+import type { PublishedAircraftProfiles } from '#lib/protocol/generated/PublishedAircraftProfiles.js';
 
 /** Returns profiles with one aircraft. The default is the example aircraft. */
 export function aircraftFixture(
   presetId = 'ls-8',
   presetConfigurationId = '15m',
-): AircraftProfiles {
+): PublishedAircraftProfiles {
   let activeAircraftId = '00000000-0000-4000-8000-000000000001';
   let activeConfigurationId = '00000000-0000-4000-8000-000000000002';
   return {
@@ -17,7 +17,8 @@ export function aircraftFixture(
         competitionId: null,
         radioIds: [],
         presetId,
-        configurations: [{ id: activeConfigurationId, presetConfigurationId }],
+        typeName: 'LS 8',
+        configurations: [{ id: activeConfigurationId, presetConfigurationId, name: '15 m' }],
       },
     ],
   };

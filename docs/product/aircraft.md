@@ -35,7 +35,8 @@ The Glide page selects the active configuration, see
 ## Ownership and updates
 
 The core owns all aircraft and the active selection. The `aircraft` topic
-publishes them. Each change publishes the topic and requests persistence.
+publishes them with the names of their types and configurations. Each change
+publishes the topic and requests persistence.
 
 The shell creates the IDs of aircraft and configurations, because the core is
 deterministic. These IDs are UUIDs.

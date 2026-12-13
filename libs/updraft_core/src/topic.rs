@@ -274,7 +274,7 @@ pub enum Topic {
     RecentTargets(Vec<crate::NavigationTarget>),
     Instruments(Instruments),
     Settings(Settings),
-    Aircraft(crate::AircraftProfiles),
+    Aircraft(crate::PublishedAircraftProfiles),
     ExternalDevices(Vec<PublishedExternalDevice>),
     Airspace(AirspaceStatus),
     Waypoints(crate::WaypointStatus),

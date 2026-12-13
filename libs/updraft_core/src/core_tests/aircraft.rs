@@ -35,7 +35,7 @@ fn fly(core: &mut Core) {
     core.apply(Bytes::new(device, input), at(1_000));
 }
 
-fn published_aircraft(core: &Core) -> AircraftProfiles {
+fn published_aircraft(core: &Core) -> crate::PublishedAircraftProfiles {
     let aircraft = core.topics().into_iter().find_map(|topic| match topic {
         Topic::Aircraft(aircraft) => Some(aircraft),
         _ => None,
@@ -47,7 +47,7 @@ fn published_aircraft(core: &Core) -> AircraftProfiles {
 fn stored_aircraft_is_published() {
     let stored = profiles("ls-8", "18m");
     let core = core_with(stored.clone());
-    assert_eq!(published_aircraft(&core), stored);
+    assert_eq!(published_aircraft(&core), stored.published());
 }
 
 #[test]
@@ -57,13 +57,13 @@ fn replacing_the_aircraft_publishes_and_persists_it() {
 
     let effects = core.apply(ReplaceAircraft(aircraft.clone()), at(0)).effects;
 
-    let topic = Topic::Aircraft(aircraft.clone());
+    let topic = Topic::Aircraft(aircraft.published());
     let expected = vec![
         Effect::emit(topic),
         Effect::PersistAircraft(aircraft.clone()),
     ];
     assert_eq!(effects, expected);
-    assert_eq!(published_aircraft(&core), aircraft);
+    assert_eq!(published_aircraft(&core), aircraft.published());
 }
 
 #[test]

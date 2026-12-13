@@ -56,7 +56,6 @@ pub struct InvalidRadioId;
 /// The active configuration always belongs to the active aircraft, and both
 /// exist. Deserialization fails for a selection that breaks this rule.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
-#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct AircraftProfiles {
     active_aircraft_id: AircraftId,
@@ -66,7 +65,6 @@ pub struct AircraftProfiles {
 
 /// One aircraft of the pilot, created from an aircraft preset.
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize)]
-#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct Aircraft {
     pub id: AircraftId,
@@ -88,7 +86,6 @@ pub struct Aircraft {
 
 /// One state of the wing of an [`Aircraft`], for example with 18 m tips.
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize)]
-#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct AircraftConfiguration {
     pub id: AircraftConfigurationId,
@@ -150,6 +147,15 @@ impl AircraftProfiles {
         GlidePolar::new(coefficients, preset.polar.reference_mass)
     }
 
+    /// Returns the profiles with the names from the presets.
+    pub fn published(&self) -> PublishedAircraftProfiles {
+        PublishedAircraftProfiles {
+            active_aircraft_id: self.active_aircraft_id,
+            active_configuration_id: self.active_configuration_id,
+            aircraft: self.aircraft.iter().map(Aircraft::published).collect(),
+        }
+    }
+
     fn active(&self) -> Option<(&Aircraft, &AircraftConfiguration)> {
         let aircraft = self
             .aircraft
@@ -197,18 +203,82 @@ impl Aircraft {
     ) -> Option<&'static PresetConfiguration> {
         preset_configuration(&self.preset_id, &configuration.preset_configuration_id)
     }
+
+    fn published(&self) -> PublishedAircraft {
+        let configurations = self.configurations.iter();
+        PublishedAircraft {
+            id: self.id,
+            registration: self.registration.clone(),
+            competition_id: self.competition_id.clone(),
+            radio_ids: self.radio_ids.clone(),
+            preset_id: self.preset_id.clone(),
+            type_name: preset(&self.preset_id).map(|preset| preset.name),
+            configurations: configurations
+                .map(|configuration| PublishedAircraftConfiguration {
+                    id: configuration.id,
+                    preset_configuration_id: configuration.preset_configuration_id.clone(),
+                    name: self
+                        .preset_configuration(configuration)
+                        .and_then(|preset| preset.name),
+                })
+                .collect(),
+        }
+    }
+}
+
+/// The projection of [`AircraftProfiles`] for clients.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(rename_all = "camelCase")]
+pub struct PublishedAircraftProfiles {
+    pub active_aircraft_id: AircraftId,
+    pub active_configuration_id: AircraftConfigurationId,
+    pub aircraft: Vec<PublishedAircraft>,
+}
+
+/// An [`Aircraft`] with the names from its preset.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(rename_all = "camelCase")]
+pub struct PublishedAircraft {
+    pub id: AircraftId,
+    /// The registration, or `null` for the example aircraft.
+    pub registration: Option<String>,
+    pub competition_id: Option<String>,
+    pub radio_ids: Vec<RadioId>,
+    pub preset_id: String,
+    /// The name of the preset, for example "LS 8", or `null` if this version of
+    /// Updraft does not know the preset.
+    pub type_name: Option<&'static str>,
+    pub configurations: Vec<PublishedAircraftConfiguration>,
+}
+
+/// An [`AircraftConfiguration`] with the name from its preset.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(rename_all = "camelCase")]
+pub struct PublishedAircraftConfiguration {
+    pub id: AircraftConfigurationId,
+    pub preset_configuration_id: String,
+    /// The name, for example "18 m", or `null` if the preset does not name its
+    /// only configuration. It is also `null` if this version of Updraft does not
+    /// know the configuration.
+    pub name: Option<&'static str>,
 }
 
 fn presets() -> impl Iterator<Item = &'static Preset> {
     FAMILIES.iter().flat_map(|family| family.presets)
 }
 
+fn preset(id: &str) -> Option<&'static Preset> {
+    presets().find(|preset| preset.id == id)
+}
+
 fn preset_configuration(
     preset_id: &str,
     configuration_id: &str,
 ) -> Option<&'static PresetConfiguration> {
-    presets()
-        .find(|preset| preset.id == preset_id)?
+    preset(preset_id)?
         .configurations
         .iter()
         .find(|configuration| configuration.id == configuration_id)
@@ -315,6 +385,27 @@ mod tests {
         claims::assert_some_eq!(&aircraft.competition_id, "aB");
         assert_eq!(aircraft.radio_ids, [RadioId(0xDD1234), RadioId(0xF)]);
         assert_eq!(assert_ok!(serde_json::to_value(profiles)), json);
+    }
+
+    #[test]
+    fn published_profiles_have_the_names_from_the_presets() {
+        let names = |preset_id: &str, configuration_id: &str| {
+            let mut json = assert_ok!(serde_json::to_value(AircraftProfiles::example(
+                AIRCRAFT,
+                CONFIGURATION,
+            )));
+            json["aircraft"][0]["presetId"] = json!(preset_id);
+            let configuration = &mut json["aircraft"][0]["configurations"][0];
+            configuration["presetConfigurationId"] = json!(configuration_id);
+            let profiles: AircraftProfiles = assert_ok!(serde_json::from_value(json));
+            let aircraft = profiles.published().aircraft.remove(0);
+            (aircraft.type_name, aircraft.configurations[0].name)
+        };
+
+        assert_eq!(names("ls-8", "18m"), (Some("LS 8"), Some("18 m")));
+        assert_eq!(names("ask-21", "default"), (Some("ASK 21"), None));
+        assert_eq!(names("ls-8", "unknown"), (Some("LS 8"), None));
+        assert_eq!(names("unknown", "18m"), (None, None));
     }
 
     #[test]

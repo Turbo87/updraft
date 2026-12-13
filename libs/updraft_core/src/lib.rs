@@ -36,7 +36,8 @@ mod waypoints;
 
 pub use aircraft::{
     Aircraft, AircraftConfiguration, AircraftConfigurationId, AircraftId, AircraftPresetOption,
-    AircraftProfiles, InvalidRadioId, RadioId, UnknownAircraftPreset,
+    AircraftProfiles, InvalidRadioId, PublishedAircraft, PublishedAircraftConfiguration,
+    PublishedAircraftProfiles, RadioId, UnknownAircraftPreset,
 };
 pub use airspace::{
     AirspaceCatalog, AirspaceLoadError, AirspaceSnapshot, AirspaceSource, AirspaceSourceStatus,

@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { AircraftPresetOption } from '#lib/protocol/generated/AircraftPresetOption.js';
-  import type { AircraftProfiles } from '#lib/protocol/generated/AircraftProfiles.js';
   import type { AltitudeUnit } from '#lib/protocol/generated/AltitudeUnit.js';
+  import type { PublishedAircraftProfiles } from '#lib/protocol/generated/PublishedAircraftProfiles.js';
 
   import { onMount } from 'svelte';
   import { resolve } from '$app/paths';
@@ -12,7 +12,7 @@
   import { convertAltitude } from './units';
 
   type Props = {
-    aircraft: AircraftProfiles | null;
+    aircraft: PublishedAircraftProfiles | null;
     getPresets: () => Promise<AircraftPresetOption[]>;
     setPreset: (presetId: string, configurationId: string) => Promise<void>;
     arrivalReserve: number;

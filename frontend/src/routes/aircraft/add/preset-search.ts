@@ -1,15 +1,6 @@
 import type { AircraftPresetFamily } from '#lib/protocol/generated/AircraftPresetFamily.js';
 
-/**
- * Returns the letters and digits of a name or a registration, for comparisons
- * that ignore case, hyphens, spaces, and accents.
- */
-export function comparisonKey(text: string): string {
-  return text
-    .normalize('NFD')
-    .toLowerCase()
-    .replaceAll(/[^a-z0-9]/g, '');
-}
+import { comparisonKey } from '../comparison-key.js';
 
 /**
  * Returns the families and variants that contain the text. A match of the family

@@ -3,7 +3,8 @@ import type { AircraftPresetFamily } from '#lib/protocol/generated/AircraftPrese
 import type { AircraftSuggestions } from '#lib/protocol/generated/AircraftSuggestions.js';
 import type { NewAircraft } from '#lib/protocol/generated/NewAircraft.js';
 
-import { comparisonKey } from './preset-search.js';
+import { comparisonKey } from '../comparison-key.js';
+import { FlarmnetSearch } from '../flarmnet-search.svelte.js';
 
 /** The questions in their order. The progress bars count them. */
 const STEPS = [
@@ -25,12 +26,10 @@ export function isAddAircraftPage(value: string): value is AddAircraftPage {
 
 /** The answers of the pilot until Updraft adds the aircraft. */
 export class AircraftDraft {
-  #suggest: (registration: string) => Promise<AircraftSuggestions>;
+  #search: FlarmnetSearch;
   #registration = $state('');
   /** `null` until the catalog arrives. */
   families = $state.raw<AircraftPresetFamily[] | null>(null);
-  /** `null` until the first search result arrives. */
-  suggestions = $state.raw<AircraftSuggestions | null>(null);
   preset = $state.raw<AircraftPreset | null>(null);
   configurationIds = $state.raw<string[]>([]);
   competitionId = $state('');
@@ -39,7 +38,7 @@ export class AircraftDraft {
   typeSearch = $state('');
 
   constructor(suggest: (registration: string) => Promise<AircraftSuggestions>) {
-    this.#suggest = suggest;
+    this.#search = new FlarmnetSearch(suggest);
   }
 
   /** The text in the field. `name` is the registration that Updraft stores. */
@@ -51,7 +50,12 @@ export class AircraftDraft {
     // An address belongs to one registration.
     if (comparisonKey(value) !== comparisonKey(this.#registration)) this.radioIds = [];
     this.#registration = value;
-    void this.#search(value);
+    void this.#search.run(value);
+  }
+
+  /** `null` until the first search result arrives. */
+  get suggestions(): AircraftSuggestions | null {
+    return this.#search.suggestions;
   }
 
   get name(): string {
@@ -129,17 +133,6 @@ export class AircraftDraft {
   #mayHaveConfigurationChoice(): boolean {
     let presets = this.preset ? [this.preset] : this.suggestedPresets;
     return presets.some((preset) => preset.configurations.length > 1);
-  }
-
-  async #search(registration: string): Promise<void> {
-    let suggestions: AircraftSuggestions;
-    try {
-      suggestions = await this.#suggest(registration);
-    } catch (error) {
-      console.error('Could not search FlarmNet', error);
-      suggestions = { databaseAvailable: false, records: [], presetIds: [], unknownTypes: [] };
-    }
-    if (registration === this.#registration) this.suggestions = suggestions;
   }
 }
 

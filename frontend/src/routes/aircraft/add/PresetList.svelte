@@ -7,8 +7,9 @@
   import Card from '#lib/Card.svelte';
   import { m } from '#lib/paraglide/messages.js';
   import TextField from '#lib/TextField.svelte';
+  import { comparisonKey } from '../comparison-key.js';
   import { configurationNames } from './configuration-names.js';
-  import { comparisonKey, searchPresets } from './preset-search.js';
+  import { searchPresets } from './preset-search.js';
 
   type Props = {
     families: AircraftPresetFamily[];

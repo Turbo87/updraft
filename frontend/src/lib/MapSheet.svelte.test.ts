@@ -240,6 +240,41 @@ describe('MapSheet.svelte', () => {
     });
   });
 
+  it('scrolls back to the top at the end of a list that overflows by less than the header shrinks', async () => {
+    let compactChanges: boolean[] = [];
+    await withViewport(async () => {
+      await page.viewport(800, 400);
+      await render(MapSheet, {
+        ...props,
+        header: createRawSnippet((state: () => { compact: boolean }) => ({
+          render: () => '<div></div>',
+          setup: (element) => {
+            $effect(() => {
+              let { compact } = state();
+              compactChanges.push(compact);
+              (element as HTMLElement).style.height = compact ? '48px' : '88px';
+            });
+          },
+        })),
+        // The height of the panel is 384 pixels, and 287 of them remain for the list.
+        children: createRawSnippet(() => ({
+          render: () => '<div style="height: 310px">Content</div>',
+        })),
+        actions: undefined,
+        size: 'half',
+        onCoveredArea: () => {},
+      });
+      let content = page.getByText('Content').element();
+      let list = content.parentElement!;
+      await expect.poll(() => list.scrollHeight - list.clientHeight).toBe(23);
+
+      list.scrollTop = list.scrollHeight;
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      expect(compactChanges).toEqual([false, true, false]);
+      expect(list.scrollTop).toBe(0);
+    });
+  });
+
   it('starts a new sheet at the given scroll position', async () => {
     let header = createRawSnippet((state: () => { compact: boolean }) => ({
       render: () => `<h2>${state().compact ? 'Compact header' : 'Header'}</h2>`,

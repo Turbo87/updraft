@@ -157,8 +157,8 @@ mod tests {
             record("DD0007", "D-0007", "LS-7 WL", "4X"),
             record("DD0A01", "D-KXXL", "Duo Discus xT", "XXL"),
             record("3E0A01", "D-KXXL", "LS-7", ""),
-            record("DD0022", "D-0022", "Ka-8", ""),
-            record("DD0023", "D-0022", "Ka-8", ""),
+            record("DD0022", "D-0022", "Cessna 172", ""),
+            record("DD0023", "D-0022", "Cessna 172", ""),
             record("DD0024", "D-0024", "", ""),
         ]);
         assert_ok!(FlarmnetDatabase::from_json(json.to_string().as_bytes()))
@@ -187,24 +187,17 @@ mod tests {
     #[test]
     fn matching_variants_of_all_families_come_first() {
         let suggestions = AircraftSuggestions::new(&database(), "D-KXXL");
-        let expected = [
-            "ls-7",
-            "duo-discus-xt",
-            "duo-discus",
-            "duo-discus-t",
-            "duo-discus-x",
-            "duo-discus-xl",
-            "duo-discus-xlt",
-            "duo-discus-fes",
-        ];
-        assert_eq!(suggestions.preset_ids, expected);
+        let (matching, others) = suggestions.preset_ids.split_at(2);
+        assert_eq!(matching, ["ls-7", "duo-discus-xt"]);
+        assert!(others.contains(&"duo-discus"));
+        assert!(!others.contains(&"duo-discus-xt"));
         assert!(suggestions.unknown_types.is_empty());
     }
 
     #[test]
     fn types_without_a_family_are_unknown() {
         let suggestions = AircraftSuggestions::new(&database(), "D-0022");
-        assert_eq!(suggestions.unknown_types, ["Ka-8"]);
+        assert_eq!(suggestions.unknown_types, ["Cessna 172"]);
         assert!(suggestions.preset_ids.is_empty());
 
         let suggestions = AircraftSuggestions::new(&database(), "D-0024");

@@ -8,10 +8,12 @@ pub(crate) const FAMILY: Family = Family {
         name: "Diana 2",
         configurations: &[PresetConfiguration {
             id: "default",
-            polar: Some(Polar::from_coefficients((1.57, -2.32, 1.33), kg(242.))),
             wing_area: Some(m2(8.66)),
             max_takeoff_mass: Some(kg(500.)),
-            ..PresetConfiguration::EMPTY
+            ..PresetConfiguration::with_polar(Polar::from_coefficients(
+                (1.57, -2.32, 1.33),
+                kg(242.),
+            ))
         }],
         ..Preset::EMPTY
     }],

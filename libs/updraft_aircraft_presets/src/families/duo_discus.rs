@@ -36,44 +36,50 @@ use updraft_units::{PressureAltitude, Speed};
 // value.
 
 /// The values that all variants with a flight manual share.
-const BASE: PresetConfiguration = PresetConfiguration {
-    id: "default",
-    // Page 1.4.3
-    wing_area: Some(m2(16.4)),
-    // Page 4.5.6.1 (capacity and dump time of the wing tanks), page 4.5.6.3
-    // (capacity of the tail tank), page 4.5.6.4 (dump time of the tail tank),
-    // page 6.2.5 (arm of the wing tanks), and page 6.2.8 (arm of the tail tank).
-    // The tail tank is an option.
-    water_tanks: Some(&[
-        WaterTank {
-            name: "Wing",
-            capacity: liters(2. * 99.),
-            dump_time: Some(seconds(300)),
-            arm: Some(mm(65.)),
-        },
-        WaterTank {
-            name: "Tail",
-            capacity: liters(11.),
-            dump_time: Some(seconds(120)),
-            arm: Some(mm(5320.)),
-        },
-    ]),
-    // Page 2.2, and page 2.2.1 of the manuals with an engine
-    vra: Some(kmh(180.)),
-    va: Some(kmh(180.)),
-    max_winch_launch_speed: Some(kmh(150.)),
-    max_aerotow_speed: Some(kmh(180.)),
-    max_landing_gear_speed: Some(kmh(180.)),
-    // The flaps of the X, XT, XL, and XLT move only together with the airbrakes
-    // (page 1.4.1), so the pilot has no flap settings.
-    flaps: Some(Flaps::None),
-    // Page 2.7
-    center_of_gravity_limits: Some(CenterOfGravityLimits::AllMasses(CenterOfGravityRange {
-        forward: mm(45.),
-        aft: mm(250.),
-    })),
-    ..PresetConfiguration::EMPTY
-};
+const fn base(polar: Polar) -> PresetConfiguration {
+    PresetConfiguration {
+        id: "default",
+        // Page 1.4.3
+        wing_area: Some(m2(16.4)),
+        // Page 4.5.6.1 (capacity and dump time of the wing tanks), page 4.5.6.3
+        // (capacity of the tail tank), page 4.5.6.4 (dump time of the tail tank),
+        // page 6.2.5 (arm of the wing tanks), and page 6.2.8 (arm of the tail tank).
+        // The tail tank is an option.
+        water_tanks: Some(
+            const {
+                &[
+                    WaterTank {
+                        name: "Wing",
+                        capacity: liters(2. * 99.),
+                        dump_time: Some(seconds(300)),
+                        arm: Some(mm(65.)),
+                    },
+                    WaterTank {
+                        name: "Tail",
+                        capacity: liters(11.),
+                        dump_time: Some(seconds(120)),
+                        arm: Some(mm(5320.)),
+                    },
+                ]
+            },
+        ),
+        // Page 2.2, and page 2.2.1 of the manuals with an engine
+        vra: Some(kmh(180.)),
+        va: Some(kmh(180.)),
+        max_winch_launch_speed: Some(kmh(150.)),
+        max_aerotow_speed: Some(kmh(180.)),
+        max_landing_gear_speed: Some(kmh(180.)),
+        // The flaps of the X, XT, XL, and XLT move only together with the airbrakes
+        // (page 1.4.1), so the pilot has no flap settings.
+        flaps: Some(Flaps::None),
+        // Page 2.7
+        center_of_gravity_limits: Some(CenterOfGravityLimits::AllMasses(CenterOfGravityRange {
+            forward: mm(45.),
+            aft: mm(250.),
+        })),
+        ..PresetConfiguration::with_polar(polar)
+    }
+}
 
 /// The polar curves for 500 kg and 700 kg. Page 5.3.2.2 of all flight manuals
 /// shows the same curve for 700 kg. The manuals of the Duo Discus, X, and XL
@@ -124,15 +130,17 @@ const VNE_250_TABLE: [(PressureAltitude, Speed); 9] = [
 
 /// The Duo Discus and the X. Page 4.5.7.1 (V<sub>NE</sub>) and page 4.5.3.2
 /// (airbrakes).
-const VNE_250: PresetConfiguration = PresetConfiguration {
-    vne: Some(Vne {
-        speed: kmh(250.),
-        constant_up_to: Some(meters(2000.)),
-        table: &VNE_250_TABLE,
-    }),
-    max_airbrake_speed: Some(kmh(250.)),
-    ..BASE
-};
+const fn vne_250(polar: Polar) -> PresetConfiguration {
+    PresetConfiguration {
+        vne: Some(Vne {
+            speed: kmh(250.),
+            constant_up_to: Some(meters(2000.)),
+            table: &VNE_250_TABLE,
+        }),
+        max_airbrake_speed: Some(kmh(250.)),
+        ..base(polar)
+    }
+}
 
 /// The T and the XT. The same pages, but their table ends at 10,000 m.
 const TURBO_VNE_250: Option<Vne> = Some(Vne {
@@ -142,18 +150,20 @@ const TURBO_VNE_250: Option<Vne> = Some(Vne {
 });
 
 /// The wing without the flaps of the later variants.
-const DUO_DISCUS: PresetConfiguration = PresetConfiguration {
-    name: Some("Standard tips"),
-    // DMSt, page 8
-    dmst_index: Some(112.),
-    // OLC
-    olc_handicap: Some(110.),
-    // Page 2.6
-    max_takeoff_mass: Some(kg(700.)),
-    // The upper end of the range from 58 to 60 km/h
-    stall_speed: stall_speed(60., 700.),
-    ..VNE_250
-};
+const fn duo_discus(polar: Polar) -> PresetConfiguration {
+    PresetConfiguration {
+        name: Some("Standard tips"),
+        // DMSt, page 8
+        dmst_index: Some(112.),
+        // OLC
+        olc_handicap: Some(110.),
+        // Page 2.6
+        max_takeoff_mass: Some(kg(700.)),
+        // The upper end of the range from 58 to 60 km/h
+        stall_speed: stall_speed(60., 700.),
+        ..vne_250(polar)
+    }
+}
 
 /// Adds the winglets to a configuration with standard tips.
 ///
@@ -176,21 +186,19 @@ const fn winglets(configuration: PresetConfiguration) -> PresetConfiguration {
 }
 
 const DUO_DISCUS_UNPOWERED: PresetConfiguration = PresetConfiguration {
-    polar: Some(POLAR_500KG),
     // Page 2.2. The limit is 150 km/h without technical note 396-5 or
     // modification bulletin 396-10 (EASA.A.025, pages 6 and 7).
     max_aerotow_speed: Some(kmh(180.)),
     // Page 2.3
     min_approach_speed: Some(kmh(100.)),
-    ..DUO_DISCUS
+    ..duo_discus(POLAR_500KG)
 };
 
 const DUO_DISCUS_T: PresetConfiguration = PresetConfiguration {
-    polar: Some(POLAR_700KG),
     vne: TURBO_VNE_250,
     // Page 2.3
     min_approach_speed: Some(kmh(105.)),
-    ..DUO_DISCUS
+    ..duo_discus(POLAR_700KG)
 };
 
 /// The loading of the variants with the fuselage of 8.62 m.
@@ -235,48 +243,53 @@ const TURBO_FUEL: Option<Fuel> = Some(Fuel {
 
 /// The values that the X and the XT share. Their wing has winglets, and flaps
 /// that move with the airbrakes.
-const DUO_DISCUS_X: PresetConfiguration = PresetConfiguration {
-    // DMSt, page 8
-    dmst_index: Some(113.),
-    // OLC
-    olc_handicap: Some(112.),
-    ..VNE_250
-};
+const fn duo_discus_x(polar: Polar) -> PresetConfiguration {
+    PresetConfiguration {
+        // DMSt, page 8
+        dmst_index: Some(113.),
+        // OLC
+        olc_handicap: Some(112.),
+        ..vne_250(polar)
+    }
+}
 
 /// The values that the XL and the XLT share.
-const DUO_DISCUS_XL: PresetConfiguration = PresetConfiguration {
-    // DMSt, page 8
-    dmst_index: Some(113.),
-    // OLC
-    olc_handicap: Some(112.),
-    // Page 2.6
-    max_takeoff_mass: Some(kg(750.)),
-    stall_speed: stall_speed(72., 750.),
-    // Page 4.5.7.1
-    vne: Some(Vne {
-        speed: kmh(262.8),
-        constant_up_to: Some(meters(2000.)),
-        table: &[
-            (meters(3000.), kmh(253.)),
-            (meters(4000.), kmh(241.)),
-            (meters(5000.), kmh(228.)),
-            (meters(6000.), kmh(215.)),
-            (meters(7000.), kmh(204.)),
-            (meters(8000.), kmh(192.)),
-            (meters(9000.), kmh(180.)),
-            (meters(10000.), kmh(170.)),
-        ],
-    }),
-    // Page 4.5.3.2
-    max_airbrake_speed: Some(kmh(262.8)),
-    ..BASE
-};
+const fn duo_discus_xl(polar: Polar) -> PresetConfiguration {
+    PresetConfiguration {
+        // DMSt, page 8
+        dmst_index: Some(113.),
+        // OLC
+        olc_handicap: Some(112.),
+        // Page 2.6
+        max_takeoff_mass: Some(kg(750.)),
+        stall_speed: stall_speed(72., 750.),
+        // Page 4.5.7.1
+        vne: Some(Vne {
+            speed: kmh(262.8),
+            constant_up_to: Some(meters(2000.)),
+            table: const {
+                &[
+                    (meters(3000.), kmh(253.)),
+                    (meters(4000.), kmh(241.)),
+                    (meters(5000.), kmh(228.)),
+                    (meters(6000.), kmh(215.)),
+                    (meters(7000.), kmh(204.)),
+                    (meters(8000.), kmh(192.)),
+                    (meters(9000.), kmh(180.)),
+                    (meters(10000.), kmh(170.)),
+                ]
+            },
+        }),
+        // Page 4.5.3.2
+        max_airbrake_speed: Some(kmh(262.8)),
+        ..base(polar)
+    }
+}
 
 const DUO_DISCUS_XLT: PresetConfiguration = PresetConfiguration {
-    polar: Some(POLAR_700KG),
     // Page 2.3
     min_approach_speed: Some(kmh(100.)),
-    ..DUO_DISCUS_XL
+    ..duo_discus_xl(POLAR_700KG)
 };
 
 /// The loading of the variants with the fuselage of 8.73 m. XL maintenance
@@ -335,7 +348,6 @@ pub(crate) const FAMILY: Family = Family {
             name: "Duo Discus X",
             configurations: &[PresetConfiguration {
                 weglide_id: Some(510),
-                polar: Some(POLAR_500KG),
                 // EASA.A.025, pages 6 and 7. The certificate is newer than the X
                 // manual, which permits only 700 kg (pages 2.6 and 2.15).
                 // The certificate does not say which serial numbers have the
@@ -344,7 +356,7 @@ pub(crate) const FAMILY: Family = Family {
                 stall_speed: stall_speed(70., 700.),
                 // Page 2.3
                 min_approach_speed: Some(kmh(95.)),
-                ..DUO_DISCUS_X
+                ..duo_discus_x(POLAR_500KG)
             }],
             ..LOADING
         },
@@ -355,7 +367,6 @@ pub(crate) const FAMILY: Family = Family {
             fuel: TURBO_FUEL,
             configurations: &[PresetConfiguration {
                 weglide_id: Some(511),
-                polar: Some(POLAR_700KG),
                 // Page 2.6. This limit is standard from serial number 172 and an
                 // option for 147, 150, and 151 to 171 (page 0.1.4). It is 700 kg
                 // for the other aircraft.
@@ -364,7 +375,7 @@ pub(crate) const FAMILY: Family = Family {
                 vne: TURBO_VNE_250,
                 // Page 2.3
                 min_approach_speed: Some(kmh(100.)),
-                ..DUO_DISCUS_X
+                ..duo_discus_x(POLAR_700KG)
             }],
             ..LOADING
         },
@@ -375,10 +386,9 @@ pub(crate) const FAMILY: Family = Family {
             baggage_arm: Some(mm(1000.)),
             configurations: &[PresetConfiguration {
                 weglide_id: Some(342),
-                polar: Some(POLAR_500KG),
                 // Page 2.3
                 min_approach_speed: Some(kmh(95.)),
-                ..DUO_DISCUS_XL
+                ..duo_discus_xl(POLAR_500KG)
             }],
             ..LONG_FUSELAGE_LOADING
         },

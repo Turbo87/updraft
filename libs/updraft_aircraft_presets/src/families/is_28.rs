@@ -8,10 +8,12 @@ pub(crate) const FAMILY: Family = Family {
         name: "IS-28B2",
         configurations: &[PresetConfiguration {
             id: "default",
-            polar: Some(Polar::from_coefficients((2.57, -4.24, 2.53), kg(620.))),
             wing_area: Some(m2(18.24)),
             max_takeoff_mass: Some(kg(590.)),
-            ..PresetConfiguration::EMPTY
+            ..PresetConfiguration::with_polar(Polar::from_coefficients(
+                (2.57, -4.24, 2.53),
+                kg(620.),
+            ))
         }],
         ..Preset::EMPTY
     }],

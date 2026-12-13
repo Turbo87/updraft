@@ -26,24 +26,26 @@ use crate::{
 // the standard 15 m winglets.
 
 /// The speeds and limits that all variants with a flight manual share.
-const BASE: PresetConfiguration = PresetConfiguration {
-    // Page 2-3 of the three flight manuals
-    vne: Some(Vne {
-        speed: kmh(280.),
-        constant_up_to: Some(meters(2000.)),
-        table: &[],
-    }),
-    max_winch_launch_speed: Some(kmh(140.)),
-    max_landing_gear_speed: Some(kmh(280.)),
-    max_airbrake_speed: Some(kmh(280.)),
-    flaps: Some(Flaps::None),
-    // LS 8 manual and LS 8-s manual, page 2-7, and LS 8-st manual, page 2-9
-    center_of_gravity_limits: Some(CenterOfGravityLimits::AllMasses(CenterOfGravityRange {
-        forward: mm(280.),
-        aft: mm(400.),
-    })),
-    ..PresetConfiguration::EMPTY
-};
+const fn base(polar: Polar) -> PresetConfiguration {
+    PresetConfiguration {
+        // Page 2-3 of the three flight manuals
+        vne: Some(Vne {
+            speed: kmh(280.),
+            constant_up_to: Some(meters(2000.)),
+            table: &[],
+        }),
+        max_winch_launch_speed: Some(kmh(140.)),
+        max_landing_gear_speed: Some(kmh(280.)),
+        max_airbrake_speed: Some(kmh(280.)),
+        flaps: Some(Flaps::None),
+        // LS 8 manual and LS 8-s manual, page 2-7, and LS 8-st manual, page 2-9
+        center_of_gravity_limits: Some(CenterOfGravityLimits::AllMasses(CenterOfGravityRange {
+            forward: mm(280.),
+            aft: mm(400.),
+        })),
+        ..PresetConfiguration::with_polar(polar)
+    }
+}
 
 /// The polar curves for the wing loading of 33 kg/m². The three flight manuals
 /// contain the same diagram: LS 8 manual, page 5-4, LS 8-s manual, page 5-6,
@@ -69,7 +71,6 @@ const SPAN_15M: PresetConfiguration = PresetConfiguration {
     id: "15m",
     name: Some("15 m"),
     weglide_id: Some(458),
-    polar: Some(POLAR_15M),
     // Page 1-4 of the three flight manuals
     wing_area: Some(m2(10.5)),
     // DMSt, page 4
@@ -78,7 +79,7 @@ const SPAN_15M: PresetConfiguration = PresetConfiguration {
     olc_handicap: Some(108.),
     // LS 8 manual and LS 8-s manual, page 2-5, and LS 8-st manual, page 2-7
     max_takeoff_mass: Some(kg(525.)),
-    ..BASE
+    ..base(POLAR_15M)
 };
 
 const SPAN_15M_NEO: PresetConfiguration = PresetConfiguration {
@@ -96,7 +97,6 @@ const SPAN_18M: PresetConfiguration = PresetConfiguration {
     id: "18m",
     name: Some("18 m"),
     weglide_id: Some(112),
-    polar: Some(POLAR_18M),
     // Page 1-4 of the three flight manuals
     wing_area: Some(m2(11.4)),
     // DMSt, page 2
@@ -107,7 +107,7 @@ const SPAN_18M: PresetConfiguration = PresetConfiguration {
     // and the LS 8-e have this limit only with the 5-inch wheel. It is 525 kg
     // with the 4-inch wheel.
     max_takeoff_mass: Some(kg(575.)),
-    ..BASE
+    ..base(POLAR_18M)
 };
 
 /// Adds the values that the LS 8 and the LS 8-b share.

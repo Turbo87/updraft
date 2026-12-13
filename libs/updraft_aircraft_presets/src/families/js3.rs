@@ -143,34 +143,37 @@ const RES_TRIM_BOTTOM: WaterTank = WaterTank {
 
 /// The values of the JS3 that do not depend on the span. They are also valid
 /// for the jet, because the jet supplement does not change them.
-const JS3: PresetConfiguration = PresetConfiguration {
-    // Manual, page 2-4
-    min_approach_speed: Some(kmh(101.)),
-    // Manual, page 2-2
-    vra: Some(kmh(207.)),
-    va: Some(kmh(207.)),
-    max_winch_launch_speed: Some(kmh(150.)),
-    max_aerotow_speed: Some(kmh(180.)),
-    max_landing_gear_speed: Some(kmh(180.)),
-    // Manual, page 4-31
-    vne: Some(Vne {
-        speed: kmh(280.),
-        constant_up_to: Some(meters(4500.)),
-        table: &[
-            (meters(6000.), kmh(265.)),
-            (meters(7500.), kmh(243.)),
-            (meters(9000.), kmh(222.)),
-        ],
-    }),
-    // Manual, page 2-18
-    max_airbrake_speed: Some(kmh(280.)),
-    ..PresetConfiguration::EMPTY
-};
+const fn js3(polar: Polar) -> PresetConfiguration {
+    PresetConfiguration {
+        // Manual, page 2-4
+        min_approach_speed: Some(kmh(101.)),
+        // Manual, page 2-2
+        vra: Some(kmh(207.)),
+        va: Some(kmh(207.)),
+        max_winch_launch_speed: Some(kmh(150.)),
+        max_aerotow_speed: Some(kmh(180.)),
+        max_landing_gear_speed: Some(kmh(180.)),
+        // Manual, page 4-31
+        vne: Some(Vne {
+            speed: kmh(280.),
+            constant_up_to: Some(meters(4500.)),
+            table: const {
+                &[
+                    (meters(6000.), kmh(265.)),
+                    (meters(7500.), kmh(243.)),
+                    (meters(9000.), kmh(222.)),
+                ]
+            },
+        }),
+        // Manual, page 2-18
+        max_airbrake_speed: Some(kmh(280.)),
+        ..PresetConfiguration::with_polar(polar)
+    }
+}
 
 const JS3_15M: PresetConfiguration = PresetConfiguration {
     id: "15m",
     name: Some("15 m"),
-    polar: Some(POLAR_15M),
     // Manual, page 1-4
     wing_area: Some(m2(8.75)),
     // DMSt, page 3
@@ -187,13 +190,12 @@ const JS3_15M: PresetConfiguration = PresetConfiguration {
     }),
     flaps: Some(flaps(8.75, FLAPS)),
     center_of_gravity_limits: Some(CENTER_OF_GRAVITY_LIMITS_15M),
-    ..JS3
+    ..js3(POLAR_15M)
 };
 
 const JS3_18M: PresetConfiguration = PresetConfiguration {
     id: "18m",
     name: Some("18 m"),
-    polar: Some(POLAR_18M),
     // Manual, page 1-4
     wing_area: Some(m2(9.95)),
     // DMSt, page 2
@@ -210,29 +212,31 @@ const JS3_18M: PresetConfiguration = PresetConfiguration {
     }),
     flaps: Some(flaps(9.95, FLAPS)),
     center_of_gravity_limits: Some(CENTER_OF_GRAVITY_LIMITS_18M),
-    ..JS3
+    ..js3(POLAR_18M)
 };
 
 /// The values of the RES that do not depend on the span.
-const RES: PresetConfiguration = PresetConfiguration {
-    // RES manual, page 2-4
-    min_approach_speed: Some(kmh(110.)),
-    // RES manual, page 2-2
-    vra: Some(kmh(195.)),
-    va: Some(kmh(195.)),
-    max_winch_launch_speed: Some(kmh(150.)),
-    max_aerotow_speed: Some(kmh(180.)),
-    max_landing_gear_speed: Some(kmh(180.)),
-    // RES manual, page 4-30
-    vne: Some(Vne {
-        speed: kmh(270.),
-        constant_up_to: Some(meters(3000.)),
-        table: &[],
-    }),
-    // RES manual, page 2-18
-    max_airbrake_speed: Some(kmh(270.)),
-    ..PresetConfiguration::EMPTY
-};
+const fn res(polar: Polar) -> PresetConfiguration {
+    PresetConfiguration {
+        // RES manual, page 2-4
+        min_approach_speed: Some(kmh(110.)),
+        // RES manual, page 2-2
+        vra: Some(kmh(195.)),
+        va: Some(kmh(195.)),
+        max_winch_launch_speed: Some(kmh(150.)),
+        max_aerotow_speed: Some(kmh(180.)),
+        max_landing_gear_speed: Some(kmh(180.)),
+        // RES manual, page 4-30
+        vne: Some(Vne {
+            speed: kmh(270.),
+            constant_up_to: Some(meters(3000.)),
+            table: &[],
+        }),
+        // RES manual, page 2-18
+        max_airbrake_speed: Some(kmh(270.)),
+        ..PresetConfiguration::with_polar(polar)
+    }
+}
 
 const JS3_PRESET: Preset = Preset {
     // Manual, page 6-5
@@ -341,7 +345,6 @@ pub(crate) const FAMILY: Family = Family {
                     id: "15m",
                     name: Some("15 m"),
                     weglide_id: Some(3),
-                    polar: Some(POLAR_15M),
                     // RES manual, page 1-4
                     wing_area: Some(m2(8.75)),
                     // DMSt, page 3
@@ -359,13 +362,12 @@ pub(crate) const FAMILY: Family = Family {
                     }),
                     flaps: Some(flaps(8.75, RES_FLAPS)),
                     center_of_gravity_limits: Some(CENTER_OF_GRAVITY_LIMITS_15M),
-                    ..RES
+                    ..res(POLAR_15M)
                 },
                 PresetConfiguration {
                     id: "18m",
                     name: Some("18 m"),
                     weglide_id: Some(64),
-                    polar: Some(POLAR_18M),
                     // RES manual, page 1-4
                     wing_area: Some(m2(9.95)),
                     // DMSt, page 2
@@ -383,7 +385,7 @@ pub(crate) const FAMILY: Family = Family {
                     }),
                     flaps: Some(flaps(9.95, RES_FLAPS)),
                     center_of_gravity_limits: Some(CENTER_OF_GRAVITY_LIMITS_18M),
-                    ..RES
+                    ..res(POLAR_18M)
                 },
             ],
         },

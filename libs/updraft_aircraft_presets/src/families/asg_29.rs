@@ -21,84 +21,94 @@ use crate::{
 // A page number without the name of a manual is valid for both flight manuals.
 
 /// The values that all variants and both spans share.
-const BASE: PresetConfiguration = PresetConfiguration {
-    // Page 4.30 (capacities), page 4.32 (dump times), and page 4.33 (arms). The
-    // arm of the wing tank is valid for a full tank. The tail tank is an option.
-    // The manuals say only that it empties in less than half the time of the wing
-    // tanks, so its dump time is this upper limit.
-    //
-    // The ASG 29 can also have a fuselage tank of 32 L with an arm of 487 mm and
-    // its own lever. It is not in the list.
-    water_tanks: Some(&[
-        WaterTank {
-            name: "Wing",
-            capacity: liters(2. * 85.),
-            dump_time: Some(seconds(240)),
-            arm: Some(mm(206.)),
-        },
-        WaterTank {
-            name: "Tail",
-            capacity: liters(5.),
-            dump_time: Some(seconds(240 / 2)),
-            arm: Some(mm(4280.)),
-        },
-    ]),
-    // Page 2.4
-    min_approach_speed: Some(kmh(100.)),
-    // Pages 2.2 and 2.3
-    vra: Some(kmh(210.)),
-    va: Some(kmh(210.)),
-    max_winch_launch_speed: Some(kmh(140.)),
-    max_aerotow_speed: Some(kmh(170.)),
-    max_landing_gear_speed: Some(kmh(200.)),
-    // Page 4.34
-    vne: Some(Vne {
-        speed: kmh(270.),
-        constant_up_to: Some(meters(3500.)),
-        table: &[],
-    }),
-    // Page 2.10, as the speed for the load factors with extended airbrakes
-    max_airbrake_speed: Some(kmh(270.)),
-    ..PresetConfiguration::EMPTY
-};
+const fn base(polar: Polar) -> PresetConfiguration {
+    PresetConfiguration {
+        // Page 4.30 (capacities), page 4.32 (dump times), and page 4.33 (arms). The
+        // arm of the wing tank is valid for a full tank. The tail tank is an option.
+        // The manuals say only that it empties in less than half the time of the wing
+        // tanks, so its dump time is this upper limit.
+        //
+        // The ASG 29 can also have a fuselage tank of 32 L with an arm of 487 mm and
+        // its own lever. It is not in the list.
+        water_tanks: Some(
+            const {
+                &[
+                    WaterTank {
+                        name: "Wing",
+                        capacity: liters(2. * 85.),
+                        dump_time: Some(seconds(240)),
+                        arm: Some(mm(206.)),
+                    },
+                    WaterTank {
+                        name: "Tail",
+                        capacity: liters(5.),
+                        dump_time: Some(seconds(240 / 2)),
+                        arm: Some(mm(4280.)),
+                    },
+                ]
+            },
+        ),
+        // Page 2.4
+        min_approach_speed: Some(kmh(100.)),
+        // Pages 2.2 and 2.3
+        vra: Some(kmh(210.)),
+        va: Some(kmh(210.)),
+        max_winch_launch_speed: Some(kmh(140.)),
+        max_aerotow_speed: Some(kmh(170.)),
+        max_landing_gear_speed: Some(kmh(200.)),
+        // Page 4.34
+        vne: Some(Vne {
+            speed: kmh(270.),
+            constant_up_to: Some(meters(3500.)),
+            table: &[],
+        }),
+        // Page 2.10, as the speed for the load factors with extended airbrakes
+        max_airbrake_speed: Some(kmh(270.)),
+        ..PresetConfiguration::with_polar(polar)
+    }
+}
 
-const SPAN_15M: PresetConfiguration = PresetConfiguration {
-    id: "15m",
-    name: Some("15 m"),
-    // Page 1.4
-    wing_area: Some(m2(9.22)),
-    // DMSt, page 3
-    dmst_index: Some(114.),
-    // OLC
-    olc_handicap: Some(114.),
-    // Page 2.8
-    max_takeoff_mass: Some(kg(550.)),
-    // Page 2.9
-    center_of_gravity_limits: Some(CenterOfGravityLimits::AllMasses(CenterOfGravityRange {
-        forward: mm(213.),
-        aft: mm(335.),
-    })),
-    ..BASE
-};
+const fn span_15m(polar: Polar) -> PresetConfiguration {
+    PresetConfiguration {
+        id: "15m",
+        name: Some("15 m"),
+        // Page 1.4
+        wing_area: Some(m2(9.22)),
+        // DMSt, page 3
+        dmst_index: Some(114.),
+        // OLC
+        olc_handicap: Some(114.),
+        // Page 2.8
+        max_takeoff_mass: Some(kg(550.)),
+        // Page 2.9
+        center_of_gravity_limits: Some(CenterOfGravityLimits::AllMasses(CenterOfGravityRange {
+            forward: mm(213.),
+            aft: mm(335.),
+        })),
+        ..base(polar)
+    }
+}
 
-const SPAN_18M: PresetConfiguration = PresetConfiguration {
-    id: "18m",
-    name: Some("18 m"),
-    // Page 1.4
-    wing_area: Some(m2(10.5)),
-    // DMSt, page 2
-    dmst_index: Some(121.),
-    // OLC
-    olc_handicap: Some(120.),
-    // Page 2.8
-    max_takeoff_mass: Some(kg(600.)),
-    // Page 2.9
-    center_of_gravity_limits: Some(CenterOfGravityLimits::AllMasses(CenterOfGravityRange {
-        forward: mm(217.),
-        aft: mm(330.),
-    })),
-    ..BASE
-};
+const fn span_18m(polar: Polar) -> PresetConfiguration {
+    PresetConfiguration {
+        id: "18m",
+        name: Some("18 m"),
+        // Page 1.4
+        wing_area: Some(m2(10.5)),
+        // DMSt, page 2
+        dmst_index: Some(121.),
+        // OLC
+        olc_handicap: Some(120.),
+        // Page 2.8
+        max_takeoff_mass: Some(kg(600.)),
+        // Page 2.9
+        center_of_gravity_limits: Some(CenterOfGravityLimits::AllMasses(CenterOfGravityRange {
+            forward: mm(217.),
+            aft: mm(330.),
+        })),
+        ..base(polar)
+    }
+}
 
 /// The flap settings. Page 2.3 (maximum speeds).
 ///
@@ -134,15 +144,6 @@ const fn flap_settings(switch_speeds: [f64; 4]) -> [FlapSetting; 7] {
 const ASG_29_CONFIGURATIONS: &[PresetConfiguration] = &[
     PresetConfiguration {
         weglide_id: Some(9),
-        // ASG 29 manual, page 5.8
-        polar: Some(Polar::from_points(
-            [
-                (kmh(90.), mps(0.54)),
-                (kmh(130.), mps(0.94)),
-                (kmh(170.), mps(1.80)),
-            ],
-            kg(345.),
-        )),
         // ASG 29 manual, page 5.4, flap L
         stall_speed: Some(StallSpeed {
             speed: kmh(65.),
@@ -152,19 +153,18 @@ const ASG_29_CONFIGURATIONS: &[PresetConfiguration] = &[
             reference_mass: Some(kg(350.)),
             settings: &flap_settings([168., 133., 101., 88.]),
         }),
-        ..SPAN_15M
+        // ASG 29 manual, page 5.8
+        ..span_15m(Polar::from_points(
+            [
+                (kmh(90.), mps(0.54)),
+                (kmh(130.), mps(0.94)),
+                (kmh(170.), mps(1.80)),
+            ],
+            kg(345.),
+        ))
     },
     PresetConfiguration {
         weglide_id: Some(70),
-        // ASG 29 manual, page 5.7
-        polar: Some(Polar::from_points(
-            [
-                (kmh(90.), mps(0.47)),
-                (kmh(130.), mps(0.93)),
-                (kmh(170.), mps(1.75)),
-            ],
-            kg(355.),
-        )),
         // ASG 29 manual, page 5.4, flap L
         stall_speed: Some(StallSpeed {
             speed: kmh(60.),
@@ -174,7 +174,15 @@ const ASG_29_CONFIGURATIONS: &[PresetConfiguration] = &[
             reference_mass: Some(kg(360.)),
             settings: &flap_settings([171., 126., 96., 84.]),
         }),
-        ..SPAN_18M
+        // ASG 29 manual, page 5.7
+        ..span_18m(Polar::from_points(
+            [
+                (kmh(90.), mps(0.47)),
+                (kmh(130.), mps(0.93)),
+                (kmh(170.), mps(1.75)),
+            ],
+            kg(355.),
+        ))
     },
 ];
 
@@ -185,15 +193,6 @@ const ASG_29_CONFIGURATIONS: &[PresetConfiguration] = &[
 /// speeds are valid for the same mass. It is also the maximum mass without water
 /// (maintenance manual, page 1.6).
 const E_15M: PresetConfiguration = PresetConfiguration {
-    // E manual, page 5.7
-    polar: Some(Polar::from_points(
-        [
-            (kmh(90.), mps(0.57)),
-            (kmh(130.), mps(0.83)),
-            (kmh(170.), mps(1.54)),
-        ],
-        kg(440.),
-    )),
     // E manual, page 5.4, flap L
     stall_speed: Some(StallSpeed {
         speed: kmh(76.),
@@ -203,18 +202,17 @@ const E_15M: PresetConfiguration = PresetConfiguration {
         reference_mass: Some(kg(440.)),
         settings: &flap_settings([188., 150., 116., 99.]),
     }),
-    ..SPAN_15M
+    // E manual, page 5.7
+    ..span_15m(Polar::from_points(
+        [
+            (kmh(90.), mps(0.57)),
+            (kmh(130.), mps(0.83)),
+            (kmh(170.), mps(1.54)),
+        ],
+        kg(440.),
+    ))
 };
 const E_18M: PresetConfiguration = PresetConfiguration {
-    // E manual, page 5.7
-    polar: Some(Polar::from_points(
-        [
-            (kmh(90.), mps(0.48)),
-            (kmh(130.), mps(0.78)),
-            (kmh(170.), mps(1.49)),
-        ],
-        kg(450.),
-    )),
     // E manual, page 5.4, flap L
     stall_speed: Some(StallSpeed {
         speed: kmh(71.),
@@ -224,7 +222,15 @@ const E_18M: PresetConfiguration = PresetConfiguration {
         reference_mass: Some(kg(450.)),
         settings: &flap_settings([180., 143., 110., 94.]),
     }),
-    ..SPAN_18M
+    // E manual, page 5.7
+    ..span_18m(Polar::from_points(
+        [
+            (kmh(90.), mps(0.48)),
+            (kmh(130.), mps(0.78)),
+            (kmh(170.), mps(1.49)),
+        ],
+        kg(450.),
+    ))
 };
 
 /// The loading of all variants.

@@ -133,7 +133,6 @@ const WATER_TANKS: &[WaterTank] = &[WaterTank {
 
 /// The values that the ASH 25 and the E share with both spans.
 const ASH_25: PresetConfiguration = PresetConfiguration {
-    polar: Some(POLAR),
     water_tanks: Some(WATER_TANKS),
     // ASH 25 manual, page 2.6 (TN 6), and E manual, page 2.6 (TN 10)
     min_approach_speed: Some(kmh(90.)),
@@ -156,13 +155,12 @@ const ASH_25: PresetConfiguration = PresetConfiguration {
     // removable winglets. The E manual, page 2.5 (TN 10), gives only 185 km/h.
     max_landing_gear_speed: Some(kmh(180.)),
     flaps: Some(flaps(FLAPS)),
-    ..PresetConfiguration::EMPTY
+    ..PresetConfiguration::with_polar(POLAR)
 };
 
 /// The values that the M and the Mi share with both spans. The page numbers are
 /// valid for both manuals.
 const ASH_25_M: PresetConfiguration = PresetConfiguration {
-    polar: Some(POLAR),
     // Page 2.8. The limit is 777 kg without water and without fuel in the wing.
     max_takeoff_mass: Some(kg(790.)),
     water_tanks: Some(WATER_TANKS),
@@ -197,12 +195,11 @@ const ASH_25_M: PresetConfiguration = PresetConfiguration {
     flaps: Some(flaps(M_FLAPS)),
     // Page 2.8
     center_of_gravity_limits: center_of_gravity_limits(220., 400.),
-    ..PresetConfiguration::EMPTY
+    ..PresetConfiguration::with_polar(POLAR)
 };
 
 /// The limits of the EB.
 const ASH_25_EB: PresetConfiguration = PresetConfiguration {
-    polar: Some(POLAR),
     // EASA.A.076, page A-3
     vra: Some(kmh(185.)),
     va: Some(kmh(185.)),
@@ -216,7 +213,7 @@ const ASH_25_EB: PresetConfiguration = PresetConfiguration {
     max_landing_gear_speed: Some(kmh(185.)),
     flaps: Some(flaps(FLAPS)),
     center_of_gravity_limits: center_of_gravity_limits(250., 400.),
-    ..PresetConfiguration::EMPTY
+    ..PresetConfiguration::with_polar(POLAR)
 };
 
 /// The configuration without winglets.

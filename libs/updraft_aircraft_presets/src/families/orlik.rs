@@ -9,10 +9,12 @@ pub(crate) const FAMILY: Family = Family {
             name: "VT-16 Orlik",
             configurations: &[PresetConfiguration {
                 id: "default",
-                polar: Some(Polar::from_coefficients((3.01, -4.11, 2.13), kg(335.))),
                 wing_area: Some(m2(12.8)),
                 max_takeoff_mass: Some(kg(345.)),
-                ..PresetConfiguration::EMPTY
+                ..PresetConfiguration::with_polar(Polar::from_coefficients(
+                    (3.01, -4.11, 2.13),
+                    kg(335.),
+                ))
             }],
             ..Preset::EMPTY
         },
@@ -21,10 +23,12 @@ pub(crate) const FAMILY: Family = Family {
             name: "VT-16 Orlik II",
             configurations: &[PresetConfiguration {
                 id: "default",
-                polar: Some(Polar::from_coefficients((2.51, -3.11, 1.61), kg(335.))),
                 wing_area: Some(m2(12.8)),
                 max_takeoff_mass: Some(kg(345.)),
-                ..PresetConfiguration::EMPTY
+                ..PresetConfiguration::with_polar(Polar::from_coefficients(
+                    (2.51, -3.11, 1.61),
+                    kg(335.),
+                ))
             }],
             ..Preset::EMPTY
         },

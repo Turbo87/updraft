@@ -8,10 +8,12 @@ pub(crate) const FAMILY: Family = Family {
         name: "Mosquito",
         configurations: &[PresetConfiguration {
             id: "default",
-            polar: Some(Polar::from_coefficients((1.13, -1.28, 0.83), kg(335.))),
             wing_area: Some(m2(9.85)),
             max_takeoff_mass: Some(kg(450.)),
-            ..PresetConfiguration::EMPTY
+            ..PresetConfiguration::with_polar(Polar::from_coefficients(
+                (1.13, -1.28, 0.83),
+                kg(335.),
+            ))
         }],
         ..Preset::EMPTY
     }],

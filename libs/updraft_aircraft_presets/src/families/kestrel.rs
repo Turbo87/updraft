@@ -9,10 +9,12 @@ pub(crate) const FAMILY: Family = Family {
             name: "Kestrel",
             configurations: &[PresetConfiguration {
                 id: "default",
-                polar: Some(Polar::from_coefficients((1.66, -2.73, 1.72), kg(340.))),
                 wing_area: Some(m2(11.6)),
                 max_takeoff_mass: Some(kg(400.)),
-                ..PresetConfiguration::EMPTY
+                ..PresetConfiguration::with_polar(Polar::from_coefficients(
+                    (1.66, -2.73, 1.72),
+                    kg(340.),
+                ))
             }],
             ..Preset::EMPTY
         },
@@ -21,10 +23,12 @@ pub(crate) const FAMILY: Family = Family {
             name: "Kestrel 17m",
             configurations: &[PresetConfiguration {
                 id: "default",
-                polar: Some(Polar::from_coefficients((1.56, -2.53, 1.61), kg(383.))),
                 wing_area: Some(m2(11.6)),
                 max_takeoff_mass: Some(kg(400.)),
-                ..PresetConfiguration::EMPTY
+                ..PresetConfiguration::with_polar(Polar::from_coefficients(
+                    (1.56, -2.53, 1.61),
+                    kg(383.),
+                ))
             }],
             ..Preset::EMPTY
         },

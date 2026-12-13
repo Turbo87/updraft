@@ -9,10 +9,12 @@ pub(crate) const FAMILY: Family = Family {
             name: "Phoebus A",
             configurations: &[PresetConfiguration {
                 id: "default",
-                polar: Some(Polar::from_coefficients((1.28, -1.43, 1.35), kg(395.))),
                 wing_area: Some(m2(13.16)),
                 max_takeoff_mass: Some(kg(350.)),
-                ..PresetConfiguration::EMPTY
+                ..PresetConfiguration::with_polar(Polar::from_coefficients(
+                    (1.28, -1.43, 1.35),
+                    kg(395.),
+                ))
             }],
             ..Preset::EMPTY
         },
@@ -21,10 +23,12 @@ pub(crate) const FAMILY: Family = Family {
             name: "Phoebus B",
             configurations: &[PresetConfiguration {
                 id: "default",
-                polar: Some(Polar::from_coefficients((1.34, -2.16, 1.39), kg(327.))),
                 wing_area: Some(m2(13.1)),
                 max_takeoff_mass: Some(kg(350.)),
-                ..PresetConfiguration::EMPTY
+                ..PresetConfiguration::with_polar(Polar::from_coefficients(
+                    (1.34, -2.16, 1.39),
+                    kg(327.),
+                ))
             }],
             ..Preset::EMPTY
         },
@@ -33,10 +37,12 @@ pub(crate) const FAMILY: Family = Family {
             name: "Phoebus C",
             configurations: &[PresetConfiguration {
                 id: "default",
-                polar: Some(Polar::from_coefficients((1.28, -1.43, 0.85), kg(337.))),
                 wing_area: Some(m2(14.06)),
                 max_takeoff_mass: Some(kg(350.)),
-                ..PresetConfiguration::EMPTY
+                ..PresetConfiguration::with_polar(Polar::from_coefficients(
+                    (1.28, -1.43, 0.85),
+                    kg(337.),
+                ))
             }],
             ..Preset::EMPTY
         },

@@ -25,39 +25,32 @@ use crate::{
 // airbrake speed, and altitude for the constant V_NE with the Es.
 
 /// The values that both variants and both spans share.
-const BASE: PresetConfiguration = PresetConfiguration {
-    // Pages 2.2 and 2.3, and EASA.A.656, pages 6 and 13. The oldest Es have a V_NE
-    // of 220 km/h and no permission for winch launches without technical note 1
-    // (EASA.A.656, page 9). These are the serial numbers 33001 to 33009 and 33015
-    // (technical note 1 of the AS 33 Es, March 2021).
-    vra: Some(kmh(200.)),
-    va: Some(kmh(200.)),
-    max_winch_launch_speed: Some(kmh(140.)),
-    max_aerotow_speed: Some(kmh(180.)),
-    max_landing_gear_speed: Some(kmh(200.)),
-    // Page 4.33
-    vne: Some(Vne {
-        speed: kmh(270.),
-        constant_up_to: Some(meters(3000.)),
-        table: &[],
-    }),
-    // Page 2.11, as the speed for the load factors with extended airbrakes
-    max_airbrake_speed: Some(kmh(270.)),
-    ..PresetConfiguration::EMPTY
-};
+const fn base(polar: Polar) -> PresetConfiguration {
+    PresetConfiguration {
+        // Pages 2.2 and 2.3, and EASA.A.656, pages 6 and 13. The oldest Es have a V_NE
+        // of 220 km/h and no permission for winch launches without technical note 1
+        // (EASA.A.656, page 9). These are the serial numbers 33001 to 33009 and 33015
+        // (technical note 1 of the AS 33 Es, March 2021).
+        vra: Some(kmh(200.)),
+        va: Some(kmh(200.)),
+        max_winch_launch_speed: Some(kmh(140.)),
+        max_aerotow_speed: Some(kmh(180.)),
+        max_landing_gear_speed: Some(kmh(200.)),
+        // Page 4.33
+        vne: Some(Vne {
+            speed: kmh(270.),
+            constant_up_to: Some(meters(3000.)),
+            table: &[],
+        }),
+        // Page 2.11, as the speed for the load factors with extended airbrakes
+        max_airbrake_speed: Some(kmh(270.)),
+        ..PresetConfiguration::with_polar(polar)
+    }
+}
 
 const SPAN_15M: PresetConfiguration = PresetConfiguration {
     id: "15m",
     name: Some("15 m"),
-    // Page 5.10
-    polar: Some(Polar::from_points(
-        [
-            (kmh(90.), mps(0.59)),
-            (kmh(130.), mps(0.75)),
-            (kmh(170.), mps(1.21)),
-        ],
-        kg(400.),
-    )),
     // Page 1.5, and EASA.A.656, pages 5 and 11
     wing_area: Some(m2(8.8)),
     // DMSt, page 3
@@ -77,21 +70,20 @@ const SPAN_15M: PresetConfiguration = PresetConfiguration {
         reference_mass: Some(kg(400.)),
         settings: &flap_settings([175., 153., 124., 110., 93.]),
     }),
-    ..BASE
+    // Page 5.10
+    ..base(Polar::from_points(
+        [
+            (kmh(90.), mps(0.59)),
+            (kmh(130.), mps(0.75)),
+            (kmh(170.), mps(1.21)),
+        ],
+        kg(400.),
+    ))
 };
 
 const SPAN_18M: PresetConfiguration = PresetConfiguration {
     id: "18m",
     name: Some("18 m"),
-    // Page 5.9
-    polar: Some(Polar::from_points(
-        [
-            (kmh(90.), mps(0.48)),
-            (kmh(130.), mps(0.71)),
-            (kmh(170.), mps(1.23)),
-        ],
-        kg(400.),
-    )),
     // Page 1.5, and EASA.A.656, pages 5 and 11
     wing_area: Some(m2(10.)),
     // DMSt, page 2
@@ -110,7 +102,15 @@ const SPAN_18M: PresetConfiguration = PresetConfiguration {
         reference_mass: Some(kg(400.)),
         settings: &flap_settings([166., 143., 116., 99., 86.]),
     }),
-    ..BASE
+    // Page 5.9
+    ..base(Polar::from_points(
+        [
+            (kmh(90.), mps(0.48)),
+            (kmh(130.), mps(0.71)),
+            (kmh(170.), mps(1.23)),
+        ],
+        kg(400.),
+    ))
 };
 
 /// The flap settings. Page 2.3, and EASA.A.656, pages 6 and 13 (maximum speeds).

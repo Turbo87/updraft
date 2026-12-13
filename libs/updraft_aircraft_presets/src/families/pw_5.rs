@@ -8,10 +8,12 @@ pub(crate) const FAMILY: Family = Family {
         name: "PW-5 Smyk",
         configurations: &[PresetConfiguration {
             id: "default",
-            polar: Some(Polar::from_coefficients((2.51, -3.22, 1.68), kg(296.))),
             wing_area: Some(m2(10.2)),
             max_takeoff_mass: Some(kg(300.)),
-            ..PresetConfiguration::EMPTY
+            ..PresetConfiguration::with_polar(Polar::from_coefficients(
+                (2.51, -3.22, 1.68),
+                kg(296.),
+            ))
         }],
         ..Preset::EMPTY
     }],

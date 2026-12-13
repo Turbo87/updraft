@@ -10,10 +10,12 @@ pub(crate) const FAMILY: Family = Family {
             configurations: &[PresetConfiguration {
                 id: "18m",
                 name: Some("18 m"),
-                polar: Some(Polar::from_coefficients((2.3, -3.46, 1.9), kg(378.))),
                 wing_area: Some(m2(12.6)),
                 max_takeoff_mass: Some(kg(400.)),
-                ..PresetConfiguration::EMPTY
+                ..PresetConfiguration::with_polar(Polar::from_coefficients(
+                    (2.3, -3.46, 1.9),
+                    kg(378.),
+                ))
             }],
             ..Preset::EMPTY
         },
@@ -22,10 +24,12 @@ pub(crate) const FAMILY: Family = Family {
             name: "Cirrus L265",
             configurations: &[PresetConfiguration {
                 id: "default",
-                polar: Some(Polar::from_coefficients((1.29, -1.36, 0.77), kg(378.))),
                 wing_area: Some(m2(12.6)),
                 max_takeoff_mass: Some(kg(400.)),
-                ..PresetConfiguration::EMPTY
+                ..PresetConfiguration::with_polar(Polar::from_coefficients(
+                    (1.29, -1.36, 0.77),
+                    kg(378.),
+                ))
             }],
             ..Preset::EMPTY
         },

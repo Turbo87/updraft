@@ -38,14 +38,16 @@ use crate::{
 //   (2a/2b manual, page 0.1.4, and 2c manual, page 0.1.2)
 
 /// The values that all variants share.
-const BASE: PresetConfiguration = PresetConfiguration {
-    // Page 2.2, which is page 2.2.1 in the 2T manual and the 2cT manual
-    max_winch_launch_speed: Some(kmh(150.)),
-    max_aerotow_speed: Some(kmh(180.)),
-    max_landing_gear_speed: Some(kmh(180.)),
-    flaps: Some(Flaps::None),
-    ..PresetConfiguration::EMPTY
-};
+const fn base(polar: Polar) -> PresetConfiguration {
+    PresetConfiguration {
+        // Page 2.2, which is page 2.2.1 in the 2T manual and the 2cT manual
+        max_winch_launch_speed: Some(kmh(150.)),
+        max_aerotow_speed: Some(kmh(180.)),
+        max_landing_gear_speed: Some(kmh(180.)),
+        flaps: Some(Flaps::None),
+        ..PresetConfiguration::with_polar(polar)
+    }
+}
 
 /// The polar curves come from the FES manual, pages 5.3.2.3 (15 m) and 5.3.2.2
 /// (18 m). The other manuals have no curve.
@@ -102,7 +104,6 @@ const fn stall_speed(speed: f64, mass: f64) -> Option<StallSpeed> {
 /// not distinguish them.
 const TWO_PIECE_WING: PresetConfiguration = PresetConfiguration {
     id: "default",
-    polar: Some(POLAR_15M),
     // Page 1.4.3
     wing_area: Some(m2(10.16)),
     // DMSt, page 4
@@ -131,31 +132,32 @@ const TWO_PIECE_WING: PresetConfiguration = PresetConfiguration {
     }),
     // Page 4.5.3.2
     max_airbrake_speed: Some(kmh(250.)),
-    ..BASE
+    ..base(POLAR_15M)
 };
 
 /// The wing of the 2c, 2cT, and FES, which has tips for 15 m and 18 m.
-const FOUR_PIECE_WING: PresetConfiguration = PresetConfiguration {
-    // Page 2.2, which is page 2.2.1 in the 2cT manual
-    vra: Some(kmh(190.)),
-    va: Some(kmh(190.)),
-    // Page 4.5.7.1
-    vne: Some(Vne {
-        speed: kmh(280.),
-        constant_up_to: Some(meters(2000.)),
-        table: &[],
-    }),
-    // Page 4.5.3.2
-    max_airbrake_speed: Some(kmh(280.)),
-    // Page 2.7
-    center_of_gravity_limits: center_of_gravity_limits(280., 420.),
-    ..BASE
-};
+const fn four_piece_wing(polar: Polar) -> PresetConfiguration {
+    PresetConfiguration {
+        // Page 2.2, which is page 2.2.1 in the 2cT manual
+        vra: Some(kmh(190.)),
+        va: Some(kmh(190.)),
+        // Page 4.5.7.1
+        vne: Some(Vne {
+            speed: kmh(280.),
+            constant_up_to: Some(meters(2000.)),
+            table: &[],
+        }),
+        // Page 4.5.3.2
+        max_airbrake_speed: Some(kmh(280.)),
+        // Page 2.7
+        center_of_gravity_limits: center_of_gravity_limits(280., 420.),
+        ..base(polar)
+    }
+}
 
 const SPAN_15M: PresetConfiguration = PresetConfiguration {
     id: "15m",
     name: Some("15 m"),
-    polar: Some(POLAR_15M),
     // Page 1.4.3. EASA.A.049, page 31, gives 10.58 m² for the 2c.
     wing_area: Some(m2(10.16)),
     // DMSt, page 4
@@ -165,13 +167,12 @@ const SPAN_15M: PresetConfiguration = PresetConfiguration {
     // Page 2.6
     max_takeoff_mass: Some(kg(525.)),
     stall_speed: stall_speed(70., 525.),
-    ..FOUR_PIECE_WING
+    ..four_piece_wing(POLAR_15M)
 };
 
 const SPAN_18M: PresetConfiguration = PresetConfiguration {
     id: "18m",
     name: Some("18 m"),
-    polar: Some(POLAR_18M),
     // Page 1.4.3
     wing_area: Some(m2(11.39)),
     // DMSt, page 2
@@ -181,7 +182,7 @@ const SPAN_18M: PresetConfiguration = PresetConfiguration {
     // Page 2.6
     max_takeoff_mass: Some(kg(565.)),
     stall_speed: stall_speed(75., 565.),
-    ..FOUR_PIECE_WING
+    ..four_piece_wing(POLAR_18M)
 };
 
 const fn center_of_gravity_limits(forward: f64, aft: f64) -> Option<CenterOfGravityLimits> {

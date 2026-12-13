@@ -8,10 +8,12 @@ pub(crate) const FAMILY: Family = Family {
         name: "T.49B Capstan",
         configurations: &[PresetConfiguration {
             id: "default",
-            polar: Some(Polar::from_coefficients((2.97, -3.59, 1.71), kg(566.))),
             wing_area: Some(m2(20.43)),
             max_takeoff_mass: Some(kg(567.)),
-            ..PresetConfiguration::EMPTY
+            ..PresetConfiguration::with_polar(Polar::from_coefficients(
+                (2.97, -3.59, 1.71),
+                kg(566.),
+            ))
         }],
         ..Preset::EMPTY
     }],

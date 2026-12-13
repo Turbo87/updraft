@@ -9,10 +9,12 @@ pub(crate) const FAMILY: Family = Family {
         name: "L-23 Super Blanik",
         configurations: &[PresetConfiguration {
             id: "default",
-            polar: Some(Polar::from_coefficients((2.45, -3.14, 1.75), kg(491.))),
             wing_area: Some(m2(19.2)),
             max_takeoff_mass: Some(kg(530.)),
-            ..PresetConfiguration::EMPTY
+            ..PresetConfiguration::with_polar(Polar::from_coefficients(
+                (2.45, -3.14, 1.75),
+                kg(491.),
+            ))
         }],
         ..Preset::EMPTY
     }],

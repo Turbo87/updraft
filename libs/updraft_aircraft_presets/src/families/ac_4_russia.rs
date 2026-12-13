@@ -8,9 +8,11 @@ pub(crate) const FAMILY: Family = Family {
         name: "AC-4C Russia",
         configurations: &[PresetConfiguration {
             id: "default",
-            polar: Some(Polar::from_coefficients((2.07, -2.98, 1.73), kg(254.))),
             wing_area: Some(m2(7.7)),
-            ..PresetConfiguration::EMPTY
+            ..PresetConfiguration::with_polar(Polar::from_coefficients(
+                (2.07, -2.98, 1.73),
+                kg(254.),
+            ))
         }],
         ..Preset::EMPTY
     }],

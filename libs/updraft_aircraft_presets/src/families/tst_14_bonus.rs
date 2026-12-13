@@ -8,10 +8,12 @@ pub(crate) const FAMILY: Family = Family {
         name: "TST-14 Bonus",
         configurations: &[PresetConfiguration {
             id: "default",
-            polar: Some(Polar::from_coefficients((2.2, -3.65, 2.26), kg(467.))),
             wing_area: Some(m2(12.01)),
             max_takeoff_mass: Some(kg(472.)),
-            ..PresetConfiguration::EMPTY
+            ..PresetConfiguration::with_polar(Polar::from_coefficients(
+                (2.2, -3.65, 2.26),
+                kg(467.),
+            ))
         }],
         ..Preset::EMPTY
     }],

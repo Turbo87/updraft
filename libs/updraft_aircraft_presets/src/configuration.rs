@@ -18,7 +18,7 @@ pub struct PresetConfiguration {
     /// each span.
     pub weglide_id: Option<u32>,
     /// The glide polar with a clean wing.
-    pub polar: Option<Polar>,
+    pub polar: Polar,
     /// The wing area.
     pub wing_area: Option<Area>,
     /// The index of the German gliding championship (DMSt). WeGlide uses the
@@ -56,29 +56,32 @@ pub struct PresetConfiguration {
 }
 
 impl PresetConfiguration {
-    /// A configuration without any values, as the base of a struct update.
-    pub const EMPTY: Self = Self {
-        id: "",
-        name: None,
-        weglide_id: None,
-        polar: None,
-        wing_area: None,
-        dmst_index: None,
-        olc_handicap: None,
-        max_takeoff_mass: None,
-        water_tanks: None,
-        stall_speed: None,
-        min_approach_speed: None,
-        vra: None,
-        va: None,
-        vne: None,
-        max_winch_launch_speed: None,
-        max_aerotow_speed: None,
-        max_landing_gear_speed: None,
-        max_airbrake_speed: None,
-        flaps: None,
-        center_of_gravity_limits: None,
-    };
+    /// Creates a configuration that has only a polar, as the base of a struct
+    /// update.
+    pub const fn with_polar(polar: Polar) -> Self {
+        Self {
+            id: "",
+            name: None,
+            weglide_id: None,
+            polar,
+            wing_area: None,
+            dmst_index: None,
+            olc_handicap: None,
+            max_takeoff_mass: None,
+            water_tanks: None,
+            stall_speed: None,
+            min_approach_speed: None,
+            vra: None,
+            va: None,
+            vne: None,
+            max_winch_launch_speed: None,
+            max_aerotow_speed: None,
+            max_landing_gear_speed: None,
+            max_airbrake_speed: None,
+            flaps: None,
+            center_of_gravity_limits: None,
+        }
+    }
 }
 
 /// A glide polar, given by three points at a reference mass.

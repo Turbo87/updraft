@@ -32,27 +32,29 @@ use crate::{
 // all variants that use the value.
 
 /// The values that all variants share.
-const BASE: PresetConfiguration = PresetConfiguration {
-    // Page 2.3. The M manual and the E manual have the table for
-    // V<sub>NE</sub> on page 2.4. The calculation repeats this table up to its
-    // end at 8000 m.
-    vne: Some(Vne {
-        speed: kmh(270.),
-        constant_up_to: Some(meters(3000.)),
-        table: &[],
-    }),
-    vra: Some(kmh(185.)),
-    va: Some(kmh(185.)),
-    max_winch_launch_speed: Some(kmh(150.)),
-    max_aerotow_speed: Some(kmh(185.)),
-    max_landing_gear_speed: Some(kmh(185.)),
-    // S manual, page 2.7, and page 2.9 of the other manuals. The table of the
-    // load factors permits extended airbrakes at V<sub>NE</sub>.
-    max_airbrake_speed: Some(kmh(270.)),
-    flaps: Some(Flaps::None),
-    water_tanks: Some(&[WING_TANK, TAIL_TANK]),
-    ..PresetConfiguration::EMPTY
-};
+const fn base(polar: Polar) -> PresetConfiguration {
+    PresetConfiguration {
+        // Page 2.3. The M manual and the E manual have the table for
+        // V<sub>NE</sub> on page 2.4. The calculation repeats this table up to its
+        // end at 8000 m.
+        vne: Some(Vne {
+            speed: kmh(270.),
+            constant_up_to: Some(meters(3000.)),
+            table: &[],
+        }),
+        vra: Some(kmh(185.)),
+        va: Some(kmh(185.)),
+        max_winch_launch_speed: Some(kmh(150.)),
+        max_aerotow_speed: Some(kmh(185.)),
+        max_landing_gear_speed: Some(kmh(185.)),
+        // S manual, page 2.7, and page 2.9 of the other manuals. The table of the
+        // load factors permits extended airbrakes at V<sub>NE</sub>.
+        max_airbrake_speed: Some(kmh(270.)),
+        flaps: Some(Flaps::None),
+        water_tanks: Some(&[WING_TANK, TAIL_TANK]),
+        ..PresetConfiguration::with_polar(polar)
+    }
+}
 
 /// - Capacity: page 6.5
 /// - Dump time: the capacity divided by the rate of 0.5 L/s from the S manual,
@@ -129,56 +131,64 @@ const POLAR_18M_MIDDLE: Polar = Polar::from_points(
 // The wing areas of all spans come from page 1.5. The maximum masses come from
 // the S manual, page 2.5, and page 2.7 of the other manuals.
 
-const SPAN_18M: PresetConfiguration = PresetConfiguration {
-    id: "18m",
-    name: Some("18 m"),
-    wing_area: Some(m2(16.72)),
-    max_takeoff_mass: Some(kg(750.)),
-    // DMSt, page 8
-    dmst_index: Some(106.),
-    // OLC
-    olc_handicap: Some(106.),
-    ..BASE
-};
+const fn span_18m(polar: Polar) -> PresetConfiguration {
+    PresetConfiguration {
+        id: "18m",
+        name: Some("18 m"),
+        wing_area: Some(m2(16.72)),
+        max_takeoff_mass: Some(kg(750.)),
+        // DMSt, page 8
+        dmst_index: Some(106.),
+        // OLC
+        olc_handicap: Some(106.),
+        ..base(polar)
+    }
+}
 
 /// The 18 m tips with winglets. The manuals have no own polar curve for them, so
 /// the polar is the one without winglets. The best glide ratio is 0.5 points
 /// higher with winglets (S manual, page 5.5).
-const SPAN_18M_NEO: PresetConfiguration = PresetConfiguration {
-    id: "18m-neo",
-    name: Some("18 m neo"),
-    // DMSt, page 8
-    dmst_index: Some(107.),
-    olc_handicap: None,
-    ..SPAN_18M
-};
+const fn span_18m_neo(polar: Polar) -> PresetConfiguration {
+    PresetConfiguration {
+        id: "18m-neo",
+        name: Some("18 m neo"),
+        // DMSt, page 8
+        dmst_index: Some(107.),
+        olc_handicap: None,
+        ..span_18m(polar)
+    }
+}
 
 /// The tips up to serial number 10-275. They also have winglets.
-const SPAN_20M: PresetConfiguration = PresetConfiguration {
-    id: "20m",
-    name: Some("20 m"),
-    wing_area: Some(m2(17.53)),
-    // The DG-1000S and the DG-1000T had a limit of 750 kg before technical note
-    // 1000/45. The note applies to all of them, with a deadline in September 2022.
-    max_takeoff_mass: Some(kg(790.)),
-    // DMSt, page 8
-    dmst_index: Some(111.),
-    // OLC
-    olc_handicap: Some(110.),
-    ..BASE
-};
+const fn span_20m(polar: Polar) -> PresetConfiguration {
+    PresetConfiguration {
+        id: "20m",
+        name: Some("20 m"),
+        wing_area: Some(m2(17.53)),
+        // The DG-1000S and the DG-1000T had a limit of 750 kg before technical note
+        // 1000/45. The note applies to all of them, with a deadline in September 2022.
+        max_takeoff_mass: Some(kg(790.)),
+        // DMSt, page 8
+        dmst_index: Some(111.),
+        // OLC
+        olc_handicap: Some(110.),
+        ..base(polar)
+    }
+}
 
 /// The tips from serial number 10-276, which also fit the older aircraft (S
 /// manual, page 1.4). The manuals give the same limits, stall speeds, and polar
 /// for both tips.
-const SPAN_20M_NEO: PresetConfiguration = PresetConfiguration {
-    id: "20m-neo",
-    name: Some("20 m neo"),
-    // DMSt, page 8
-    dmst_index: Some(112.),
-    olc_handicap: None,
-    ..SPAN_20M
-};
+const fn span_20m_neo(polar: Polar) -> PresetConfiguration {
+    PresetConfiguration {
+        id: "20m-neo",
+        name: Some("20 m neo"),
+        // DMSt, page 8
+        dmst_index: Some(112.),
+        olc_handicap: None,
+        ..span_20m(polar)
+    }
+}
 
 const fn center_of_gravity_limits(forward: f64) -> Option<CenterOfGravityLimits> {
     Some(CenterOfGravityLimits::AllMasses(CenterOfGravityRange {
@@ -200,10 +210,8 @@ const fn stall_speed(speed: f64, mass: f64) -> Option<StallSpeed> {
 const fn glider(
     configuration: PresetConfiguration,
     stall_speed_at_500kg: f64,
-    polar: Polar,
 ) -> PresetConfiguration {
     PresetConfiguration {
-        polar: Some(polar),
         stall_speed: stall_speed(stall_speed_at_500kg, 500.),
         // Page 2.4
         min_approach_speed: Some(kmh(100.)),
@@ -213,10 +221,10 @@ const fn glider(
     }
 }
 
-const GLIDER_18M: PresetConfiguration = glider(SPAN_18M, 66.4, POLAR_18M_LOW);
-const GLIDER_18M_NEO: PresetConfiguration = glider(SPAN_18M_NEO, 64.1, POLAR_18M_LOW);
-const GLIDER_20M: PresetConfiguration = glider(SPAN_20M, 64.9, POLAR_20M_LOW);
-const GLIDER_20M_NEO: PresetConfiguration = glider(SPAN_20M_NEO, 64.9, POLAR_20M_LOW);
+const GLIDER_18M: PresetConfiguration = glider(span_18m(POLAR_18M_LOW), 66.4);
+const GLIDER_18M_NEO: PresetConfiguration = glider(span_18m_neo(POLAR_18M_LOW), 64.1);
+const GLIDER_20M: PresetConfiguration = glider(span_20m(POLAR_20M_LOW), 64.9);
+const GLIDER_20M_NEO: PresetConfiguration = glider(span_20m_neo(POLAR_20M_LOW), 64.9);
 
 const fn turbo(configuration: PresetConfiguration) -> PresetConfiguration {
     PresetConfiguration {
@@ -230,7 +238,6 @@ const fn turbo(configuration: PresetConfiguration) -> PresetConfiguration {
 /// the span of 20 m.
 const fn self_launcher(configuration: PresetConfiguration) -> PresetConfiguration {
     PresetConfiguration {
-        polar: Some(POLAR_20M_MIDDLE),
         // Page 5.5
         stall_speed: stall_speed(69.7, 600.),
         // Page 2.4
@@ -250,10 +257,8 @@ const fn self_launcher(configuration: PresetConfiguration) -> PresetConfiguratio
 const fn electric(
     configuration: PresetConfiguration,
     stall_speed_at_600kg: f64,
-    polar: Polar,
 ) -> PresetConfiguration {
     PresetConfiguration {
-        polar: Some(polar),
         stall_speed: stall_speed(stall_speed_at_600kg, 600.),
         // E manual, page 2.5
         min_approach_speed: Some(kmh(110.)),
@@ -424,11 +429,11 @@ pub(crate) const FAMILY: Family = Family {
                 PresetConfiguration {
                     id: "default",
                     weglide_id: Some(345),
-                    ..self_launcher(SPAN_20M)
+                    ..self_launcher(span_20m(POLAR_20M_MIDDLE))
                 },
                 PresetConfiguration {
                     weglide_id: Some(584),
-                    ..self_launcher(SPAN_20M_NEO)
+                    ..self_launcher(span_20m_neo(POLAR_20M_MIDDLE))
                 },
             ],
             ..LOADING
@@ -468,19 +473,19 @@ pub(crate) const FAMILY: Family = Family {
                     // The E manual has no stall speed for these tips. This is the
                     // value of the T manual for the same wing. The stall speeds
                     // with winglets are the same in both manuals.
-                    ..electric(SPAN_18M, 72.8, POLAR_18M_MIDDLE)
+                    ..electric(span_18m(POLAR_18M_MIDDLE), 72.8)
                 },
                 PresetConfiguration {
                     weglide_id: Some(551),
                     // OLC
                     olc_handicap: Some(107.),
-                    ..electric(SPAN_18M_NEO, 70.2, POLAR_18M_MIDDLE)
+                    ..electric(span_18m_neo(POLAR_18M_MIDDLE), 70.2)
                 },
                 PresetConfiguration {
                     weglide_id: Some(550),
                     // OLC
                     olc_handicap: Some(111.),
-                    ..electric(SPAN_20M_NEO, 71.1, POLAR_20M_MIDDLE)
+                    ..electric(span_20m_neo(POLAR_20M_MIDDLE), 71.1)
                 },
             ],
             ..LOADING

@@ -32,7 +32,13 @@
 //!
 //! # Missing values
 //!
-//! A preset can be incomplete. `None` means that the value is not known. A
+//! Each configuration has a polar, because Updraft cannot calculate netto,
+//! arrival heights, or performance values without it. Leave out a configuration
+//! without a polar, and a preset without any configuration. The comment in the
+//! module names them and the reason. The [conventions](#polar) say when a
+//! configuration can use the polar of another one.
+//!
+//! The other values can be missing. `None` means that the value is not known. A
 //! flight manual can also say that an aircraft does not have a part. Use
 //! [`Engine::None`], [`Flaps::None`], or an empty list of water tanks for
 //! this case.
@@ -47,8 +53,8 @@
 //! the value, or above a group of values from the same page, names the
 //! document, the edition, and the page. When a family uses several documents,
 //! a list at the top of its module gives each document a short name, and the
-//! comments use this name. Leave a value without a source empty. Do not add
-//! the documents to the repository.
+//! comments use this name. Leave a value without a source empty. Only the polar
+//! cannot be empty. Do not add the documents to the repository.
 //!
 //! Enter each value in the unit of its source, with the helpers in [`units`].
 //!
@@ -94,6 +100,11 @@
 //!
 //! When the manual gives a wing loading instead of a mass, multiply it by the
 //! wing area in the code, for example `kg(33. * 10.5)`.
+//!
+//! When no source gives a polar, use the polar of another variant with the same
+//! wing geometry, and say so in the comment. Do not estimate a polar, and do not
+//! use the polar of another span. Only [winglets](#winglets-and-tips) can use the
+//! polar of the standard tips.
 //!
 //! ## Stall speed
 //!
@@ -176,7 +187,9 @@
 //! # Examples
 //!
 //! This fictional preset uses all values of the format. The two
-//! configurations share their values through `BASE`:
+//! configurations share their values through `base()`. It takes the polar as a
+//! parameter, because each span has its own polar. Inside such a function, a list
+//! that calls the unit helpers needs a `const` block:
 //!
 //! ```
 //! use updraft_aircraft_presets::units::*;
@@ -188,52 +201,54 @@
 //!
 //! // Flight manual Example 1T, edition May 2020
 //!
-//! const BASE: PresetConfiguration = PresetConfiguration {
-//!     // Page 2-3
-//!     min_approach_speed: Some(kmh(95.)),
-//!     vra: Some(kmh(190.)),
-//!     va: Some(kmh(200.)),
-//!     max_winch_launch_speed: Some(kmh(140.)),
-//!     max_aerotow_speed: Some(kmh(180.)),
-//!     max_landing_gear_speed: Some(kmh(190.)),
-//!     max_airbrake_speed: Some(kmh(280.)),
-//!     // Page 5-4
-//!     vne: Some(Vne {
-//!         speed: kmh(280.),
-//!         constant_up_to: Some(meters(3000.)),
-//!         table: &[(meters(4000.), kmh(266.)), (meters(5000.), kmh(252.))],
-//!     }),
-//!     // Page 4-12
-//!     flaps: Some(Flaps::Settings {
-//!         reference_mass: Some(kg(450.)),
-//!         settings: &[
-//!             FlapSetting { name: "1", switch_speed: Some(kmh(150.)), max_speed: Some(kmh(280.)) },
-//!             FlapSetting { name: "2", switch_speed: Some(kmh(100.)), max_speed: Some(kmh(200.)) },
-//!             FlapSetting { name: "L", switch_speed: None, max_speed: Some(kmh(140.)) },
-//!         ],
-//!     }),
-//!     // Page 2-6
-//!     center_of_gravity_limits: Some(CenterOfGravityLimits::ByMass(&[
-//!         (kg(400.), CenterOfGravityRange { forward: mm(250.), aft: mm(400.) }),
-//!         (kg(550.), CenterOfGravityRange { forward: mm(280.), aft: mm(380.) }),
-//!     ])),
-//!     // Page 7-9
-//!     water_tanks: Some(&[
-//!         WaterTank {
-//!             name: "Wing",
-//!             capacity: liters(160.),
-//!             dump_time: Some(seconds(240)),
-//!             arm: Some(mm(200.)),
-//!         },
-//!         WaterTank {
-//!             name: "Tail",
-//!             capacity: liters(5.),
-//!             dump_time: None,
-//!             arm: Some(mm(4100.)),
-//!         },
-//!     ]),
-//!     ..PresetConfiguration::EMPTY
-//! };
+//! const fn base(polar: Polar) -> PresetConfiguration {
+//!     PresetConfiguration {
+//!         // Page 2-3
+//!         min_approach_speed: Some(kmh(95.)),
+//!         vra: Some(kmh(190.)),
+//!         va: Some(kmh(200.)),
+//!         max_winch_launch_speed: Some(kmh(140.)),
+//!         max_aerotow_speed: Some(kmh(180.)),
+//!         max_landing_gear_speed: Some(kmh(190.)),
+//!         max_airbrake_speed: Some(kmh(280.)),
+//!         // Page 5-4
+//!         vne: Some(Vne {
+//!             speed: kmh(280.),
+//!             constant_up_to: Some(meters(3000.)),
+//!             table: const { &[(meters(4000.), kmh(266.)), (meters(5000.), kmh(252.))] },
+//!         }),
+//!         // Page 4-12
+//!         flaps: Some(Flaps::Settings {
+//!             reference_mass: Some(kg(450.)),
+//!             settings: const { &[
+//!                 FlapSetting { name: "1", switch_speed: Some(kmh(150.)), max_speed: Some(kmh(280.)) },
+//!                 FlapSetting { name: "2", switch_speed: Some(kmh(100.)), max_speed: Some(kmh(200.)) },
+//!                 FlapSetting { name: "L", switch_speed: None, max_speed: Some(kmh(140.)) },
+//!             ] },
+//!         }),
+//!         // Page 2-6
+//!         center_of_gravity_limits: Some(CenterOfGravityLimits::ByMass(const { &[
+//!             (kg(400.), CenterOfGravityRange { forward: mm(250.), aft: mm(400.) }),
+//!             (kg(550.), CenterOfGravityRange { forward: mm(280.), aft: mm(380.) }),
+//!         ] })),
+//!         // Page 7-9
+//!         water_tanks: Some(const { &[
+//!             WaterTank {
+//!                 name: "Wing",
+//!                 capacity: liters(160.),
+//!                 dump_time: Some(seconds(240)),
+//!                 arm: Some(mm(200.)),
+//!             },
+//!             WaterTank {
+//!                 name: "Tail",
+//!                 capacity: liters(5.),
+//!                 dump_time: None,
+//!                 arm: Some(mm(4100.)),
+//!             },
+//!         ] }),
+//!         ..PresetConfiguration::with_polar(polar)
+//!     }
+//! }
 //!
 //! const FAMILY: Family = Family {
 //!     name: "Example",
@@ -267,11 +282,6 @@
 //!                 id: "15m",
 //!                 name: Some("15 m"),
 //!                 weglide_id: Some(1),
-//!                 // Page 5-8
-//!                 polar: Some(Polar::from_points(
-//!                     [(kmh(90.), mps(0.6)), (kmh(130.), mps(0.9)), (kmh(180.), mps(2.))],
-//!                     kg(350.),
-//!                 )),
 //!                 // Page 1-5
 //!                 wing_area: Some(m2(10.)),
 //!                 max_takeoff_mass: Some(kg(525.)),
@@ -281,7 +291,11 @@
 //!                 dmst_index: Some(112.),
 //!                 // OLC handicap list 2026, page 2
 //!                 olc_handicap: Some(110.),
-//!                 ..BASE
+//!                 // Page 5-8
+//!                 ..base(Polar::from_points(
+//!                     [(kmh(90.), mps(0.6)), (kmh(130.), mps(0.9)), (kmh(180.), mps(2.))],
+//!                     kg(350.),
+//!                 ))
 //!             },
 //!             PresetConfiguration {
 //!                 id: "18m",
@@ -289,7 +303,11 @@
 //!                 // Page 1-5
 //!                 wing_area: Some(m2(11.)),
 //!                 max_takeoff_mass: Some(kg(550.)),
-//!                 ..BASE
+//!                 // Page 5-9
+//!                 ..base(Polar::from_points(
+//!                     [(kmh(90.), mps(0.5)), (kmh(130.), mps(0.8)), (kmh(180.), mps(2.))],
+//!                     kg(360.),
+//!                 ))
 //!             },
 //!         ],
 //!     }],

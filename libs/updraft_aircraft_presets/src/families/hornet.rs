@@ -22,15 +22,6 @@ use crate::{
 ///
 /// The serial numbers 1, 2, and 89 have lower limits (EASA.A.241, page 51).
 const HORNET: PresetConfiguration = PresetConfiguration {
-    // Manual, page 52
-    polar: Some(Polar::from_points(
-        [
-            (kmh(90.0), mps(0.660)),
-            (kmh(130.8), mps(1.159)),
-            (kmh(173.5), mps(2.251)),
-        ],
-        kg(350.),
-    )),
     // Manual, page 7
     wing_area: Some(m2(9.8)),
     // Manual, page 13
@@ -74,7 +65,15 @@ const HORNET: PresetConfiguration = PresetConfiguration {
         forward: mm(250.),
         aft: mm(375.),
     })),
-    ..PresetConfiguration::EMPTY
+    // Manual, page 52
+    ..PresetConfiguration::with_polar(Polar::from_points(
+        [
+            (kmh(90.0), mps(0.660)),
+            (kmh(130.8), mps(1.159)),
+            (kmh(173.5), mps(2.251)),
+        ],
+        kg(350.),
+    ))
 };
 
 pub(crate) const FAMILY: Family = Family {
@@ -144,8 +143,7 @@ pub(crate) const FAMILY: Family = Family {
                 )),
                 // The manual was not available. The wing has the same geometry as the
                 // wing of the Hornet.
-                polar: HORNET.polar,
-                ..PresetConfiguration::EMPTY
+                ..PresetConfiguration::with_polar(HORNET.polar)
             }],
             ..Preset::EMPTY
         },

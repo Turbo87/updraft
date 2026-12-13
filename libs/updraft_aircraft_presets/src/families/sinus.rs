@@ -8,10 +8,12 @@ pub(crate) const FAMILY: Family = Family {
         name: "Sinus",
         configurations: &[PresetConfiguration {
             id: "default",
-            polar: Some(Polar::from_coefficients((2.48, -3.85, 2.38), kg(450.))),
             wing_area: Some(m2(12.26)),
             max_takeoff_mass: Some(kg(450.)),
-            ..PresetConfiguration::EMPTY
+            ..PresetConfiguration::with_polar(Polar::from_coefficients(
+                (2.48, -3.85, 2.38),
+                kg(450.),
+            ))
         }],
         ..Preset::EMPTY
     }],

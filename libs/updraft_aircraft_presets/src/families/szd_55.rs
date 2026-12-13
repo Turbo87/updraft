@@ -8,10 +8,12 @@ pub(crate) const FAMILY: Family = Family {
         name: "SZD-55",
         configurations: &[PresetConfiguration {
             id: "default",
-            polar: Some(Polar::from_coefficients((1.58, -2.46, 1.54), kg(288.))),
             wing_area: Some(m2(9.6)),
             max_takeoff_mass: Some(kg(500.)),
-            ..PresetConfiguration::EMPTY
+            ..PresetConfiguration::with_polar(Polar::from_coefficients(
+                (1.58, -2.46, 1.54),
+                kg(288.),
+            ))
         }],
         ..Preset::EMPTY
     }],

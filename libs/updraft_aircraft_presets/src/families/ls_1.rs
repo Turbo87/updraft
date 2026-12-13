@@ -28,25 +28,16 @@ use crate::{
 // sources above give no separate limits for it.
 
 /// The values that all variants share.
-const BASE: PresetConfiguration = PresetConfiguration {
-    id: "default",
-    flaps: Some(Flaps::None),
-    ..PresetConfiguration::EMPTY
-};
+const fn base(polar: Polar) -> PresetConfiguration {
+    PresetConfiguration {
+        id: "default",
+        flaps: Some(Flaps::None),
+        ..PresetConfiguration::with_polar(polar)
+    }
+}
 
 /// The values that the LS 1-0 to -e share.
 const LS_1_0_TO_E: PresetConfiguration = PresetConfiguration {
-    // LS 1-d manual, page 32, for the wing loading of 30 kg/m². The diagram is
-    // from December 1970 and has the title "LS1", so it is older than the LS 1-d.
-    // All these variants have the same span and the same wing area.
-    polar: Some(Polar::from_points(
-        [
-            (kmh(90.), mps(0.7)),
-            (kmh(130.), mps(1.28)),
-            (kmh(170.), mps(2.57)),
-        ],
-        kg(30. * 9.74),
-    )),
     // EASA.A.095, pages 8, 11, 14, 17, 21, and 25
     wing_area: Some(m2(9.74)),
     // EASA.A.095, pages 8, 11, 14, 17, and 22. The aft limit of the LS 1-e is
@@ -55,7 +46,17 @@ const LS_1_0_TO_E: PresetConfiguration = PresetConfiguration {
         forward: mm(210.),
         aft: mm(350.),
     })),
-    ..BASE
+    // LS 1-d manual, page 32, for the wing loading of 30 kg/m². The diagram is
+    // from December 1970 and has the title "LS1", so it is older than the LS 1-d.
+    // All these variants have the same span and the same wing area.
+    ..base(Polar::from_points(
+        [
+            (kmh(90.), mps(0.7)),
+            (kmh(130.), mps(1.28)),
+            (kmh(170.), mps(2.57)),
+        ],
+        kg(30. * 9.74),
+    ))
 };
 
 /// The values that the LS 1-0, -a, -b, and -c share.
@@ -133,15 +134,6 @@ const LS_1_D: PresetConfiguration = PresetConfiguration {
 const LS_1_F: PresetConfiguration = PresetConfiguration {
     name: Some("Standard tips"),
     weglide_id: Some(271),
-    // LS 1-f manual, page 5.3, for the wing loading of 30 kg/m²
-    polar: Some(Polar::from_points(
-        [
-            (kmh(90.), mps(0.69)),
-            (kmh(130.), mps(1.29)),
-            (kmh(170.), mps(2.57)),
-        ],
-        kg(30. * 9.75),
-    )),
     // LS 1-f manual, page 1.3
     wing_area: Some(m2(9.75)),
     // DMSt, page 5
@@ -190,7 +182,15 @@ const LS_1_F: PresetConfiguration = PresetConfiguration {
         forward: mm(220.),
         aft: mm(420.),
     })),
-    ..BASE
+    // LS 1-f manual, page 5.3, for the wing loading of 30 kg/m²
+    ..base(Polar::from_points(
+        [
+            (kmh(90.), mps(0.69)),
+            (kmh(130.), mps(1.29)),
+            (kmh(170.), mps(2.57)),
+        ],
+        kg(30. * 9.75),
+    ))
 };
 
 /// The wing tanks, which dump in about 2 minutes in both variants.

@@ -8,10 +8,12 @@ pub(crate) const FAMILY: Family = Family {
         name: "Stemme S10-VT",
         configurations: &[PresetConfiguration {
             id: "default",
-            polar: Some(Polar::from_coefficients((1.41, -2.25, 1.4), kg(711.))),
             wing_area: Some(m2(18.7)),
             max_takeoff_mass: Some(kg(850.)),
-            ..PresetConfiguration::EMPTY
+            ..PresetConfiguration::with_polar(Polar::from_coefficients(
+                (1.41, -2.25, 1.4),
+                kg(711.),
+            ))
         }],
         ..Preset::EMPTY
     }],

@@ -8,10 +8,12 @@ pub(crate) const FAMILY: Family = Family {
         name: "GP 14 SE Velo",
         configurations: &[PresetConfiguration {
             id: "default",
-            polar: Some(Polar::from_coefficients((1.24, -1.51, 0.92), kg(245.))),
             wing_area: Some(m2(7.)),
             max_takeoff_mass: Some(kg(425.)),
-            ..PresetConfiguration::EMPTY
+            ..PresetConfiguration::with_polar(Polar::from_coefficients(
+                (1.24, -1.51, 0.92),
+                kg(245.),
+            ))
         }],
         ..Preset::EMPTY
     }],

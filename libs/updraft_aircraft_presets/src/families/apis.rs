@@ -10,10 +10,12 @@ pub(crate) const FAMILY: Family = Family {
             configurations: &[PresetConfiguration {
                 id: "13m",
                 name: Some("13 m"),
-                polar: Some(Polar::from_coefficients((1.71, -2.43, 1.46), kg(207.))),
                 wing_area: Some(m2(10.36)),
                 max_takeoff_mass: Some(kg(245.)),
-                ..PresetConfiguration::EMPTY
+                ..PresetConfiguration::with_polar(Polar::from_coefficients(
+                    (1.71, -2.43, 1.46),
+                    kg(207.),
+                ))
             }],
             ..Preset::EMPTY
         },
@@ -22,10 +24,12 @@ pub(crate) const FAMILY: Family = Family {
             name: "Apis Bee",
             configurations: &[PresetConfiguration {
                 id: "default",
-                polar: Some(Polar::from_coefficients((1.73, -2.8, 1.73), kg(318.))),
                 wing_area: Some(m2(12.24)),
                 max_takeoff_mass: Some(kg(350.)),
-                ..PresetConfiguration::EMPTY
+                ..PresetConfiguration::with_polar(Polar::from_coefficients(
+                    (1.73, -2.8, 1.73),
+                    kg(318.),
+                ))
             }],
             ..Preset::EMPTY
         },

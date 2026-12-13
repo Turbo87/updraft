@@ -32,24 +32,23 @@ use crate::{
 const BASE: PresetConfiguration = PresetConfiguration {
     id: "default",
     name: Some("Standard tips"),
+    // EASA.A.095, pages 49, 53, and 57
+    wing_area: Some(m2(10.5)),
+    // DMSt, page 4
+    dmst_index: Some(104.),
+    flaps: Some(Flaps::None),
     // LS 4-a US manual, page 5-1, and LS 4-b tail tank manual, page 5-4, for the
     // wing loading of 33 kg/m². The LS 4-b manual, page 5-2, shows the same curve
     // for 35 kg/m². The LS 4 manual has no polar. The LS 4 has the same span and
     // the same wing area.
-    polar: Some(Polar::from_points(
+    ..PresetConfiguration::with_polar(Polar::from_points(
         [
             (kmh(90.), mps(0.64)),
             (kmh(130.), mps(1.07)),
             (kmh(170.), mps(2.1)),
         ],
         kg(33. * 10.5),
-    )),
-    // EASA.A.095, pages 49, 53, and 57
-    wing_area: Some(m2(10.5)),
-    // DMSt, page 4
-    dmst_index: Some(104.),
-    flaps: Some(Flaps::None),
-    ..PresetConfiguration::EMPTY
+    ))
 };
 
 /// The values that the LS 4, -a, and -b share.

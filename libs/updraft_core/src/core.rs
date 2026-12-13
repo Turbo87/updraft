@@ -6,7 +6,7 @@ use crate::fix::{Fix, FixTime, UtcInstant, UtcTime};
 use crate::input::{
     AddExternalDevice, Bytes, ChangeSetting, ConnectionChanged, DeleteExternalDevice,
     EditExternalDevice, GetAirspaceSnapshot, Input, InternalGps, ReorderExternalDevices,
-    ReplaceAircraft, SetBallast, SetBugs, SetEnergyCompensation, SetExternalDeviceEnabled,
+    SetBallast, SetBugs, SetEnergyCompensation, SetExternalDeviceEnabled,
     SetFlarmPositionCorrection, SetMacCready, SetQnh, Start, Tick, Update, UtcTick,
 };
 use crate::ownship::{
@@ -842,14 +842,6 @@ impl Input for ChangeSetting {
             Effect::emit(core.settings.as_topic()),
             Effect::persist_settings(core.settings_snapshot()),
         ])
-    }
-}
-
-impl Input for ReplaceAircraft {
-    type Response = ();
-
-    fn apply_to(self, core: &mut Core, _: Timestamp) -> Update<()> {
-        replace_aircraft(core, self.0)
     }
 }
 

@@ -10,7 +10,7 @@ export type PublishedAircraft = { id: AircraftId,
 /**
  * The registration, or `null` for the example aircraft.
  */
-registration: string | null, competitionId: string | null, radioIds: Array<RadioId>, presetId: string, 
+registration: string | null, competitionId: string | null, radioIds: Array<RadioId>, 
 /**
  * The name of the preset, for example "LS 8", or `null` if this version of
  * Updraft does not know the preset.

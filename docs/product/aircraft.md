@@ -73,9 +73,6 @@ updates both immediately and keeps the bugs and the ballast.
 Without a polar, Updraft shows no netto, no relative vario, and no arrival
 heights. This occurs only for a preset that Updraft does not know.
 
-The Glide page selects the active configuration, see
-[Glide settings](settings.md#glide-settings).
-
 ## Ownership and updates
 
 The core owns all aircraft and the active selection. The `aircraft` topic

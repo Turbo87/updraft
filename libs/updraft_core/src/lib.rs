@@ -38,9 +38,9 @@ mod waypoints;
 
 pub use aircraft::{
     AddAircraftError, Aircraft, AircraftConfiguration, AircraftConfigurationId, AircraftId,
-    AircraftPresetOption, AircraftProfiles, InvalidRadioId, NewAircraft, PublishedAircraft,
+    AircraftProfiles, InvalidRadioId, NewAircraft, PublishedAircraft,
     PublishedAircraftConfiguration, PublishedAircraftProfiles, RadioId, RemoveAircraftError,
-    UnknownAircraft, UnknownAircraftPreset,
+    UnknownAircraft,
 };
 pub use aircraft_suggestions::{
     AircraftPreset, AircraftPresetConfiguration, AircraftPresetFamily, AircraftSuggestionRecord,
@@ -74,7 +74,7 @@ pub use input::{
     AddAircraft, AddExternalDevice, Bytes, ChangeSetting, ConnectionChanged, DeleteExternalDevice,
     EditExternalDevice, GetAirspaceSnapshot, GetFlarmnetDatabase, GetGlideSnapshot,
     GetWaypointCatalog, GetWaypointSnapshot, Input, InternalGps, RemoveAircraft,
-    ReorderExternalDevices, ReplaceAircraft, ReplaceAirspaceCatalog, ReplaceFlarmnetDatabase,
+    ReorderExternalDevices, ReplaceAirspaceCatalog, ReplaceFlarmnetDatabase,
     ReplaceWaypointCatalog, SelectAircraft, SetBallast, SetBugs, SetEnergyCompensation,
     SetExternalDeviceEnabled, SetFlarmPositionCorrection, SetMacCready, SetQnh, Start,
     TerrainElevation, Tick, Update, UtcTick,

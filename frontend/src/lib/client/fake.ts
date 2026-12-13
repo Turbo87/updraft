@@ -1,7 +1,6 @@
 import type { AircraftConfigurationId } from '#lib/protocol/generated/AircraftConfigurationId.js';
 import type { AircraftId } from '#lib/protocol/generated/AircraftId.js';
 import type { AircraftPresetFamily } from '#lib/protocol/generated/AircraftPresetFamily.js';
-import type { AircraftPresetOption } from '#lib/protocol/generated/AircraftPresetOption.js';
 import type { AircraftSuggestions } from '#lib/protocol/generated/AircraftSuggestions.js';
 import type { ChangeSetting } from '#lib/protocol/generated/ChangeSetting.js';
 import type { ConnectionSpec } from '#lib/protocol/generated/ConnectionSpec.js';
@@ -61,7 +60,6 @@ export type NavigationCommand =
  */
 export type SettingsCommand =
   | ['changeSetting', ChangeSetting]
-  | ['setAircraftPreset', string, string]
   | ['addAircraft', NewAircraft]
   | ['selectAircraft', AircraftId, AircraftConfigurationId]
   | ['removeAircraft', AircraftId]
@@ -435,18 +433,7 @@ export class FakeClient implements UpdraftClient {
     this.settingsCommands.push(['changeSetting', change]);
   }
 
-  async getAircraftPresets(): Promise<AircraftPresetOption[]> {
-    return [
-      { presetId: 'ls-8', configurationId: '15m', name: 'LS 8, 15 m' },
-      { presetId: 'ls-8', configurationId: '18m', name: 'LS 8, 18 m' },
-    ];
-  }
-
-  async setAircraftPreset(presetId: string, configurationId: string): Promise<void> {
-    this.settingsCommands.push(['setAircraftPreset', presetId, configurationId]);
-  }
-
-  async getAircraftPresetFamilies(): Promise<AircraftPresetFamily[]> {
+  async getAircraftPresets(): Promise<AircraftPresetFamily[]> {
     return presetFamiliesFixture();
   }
 

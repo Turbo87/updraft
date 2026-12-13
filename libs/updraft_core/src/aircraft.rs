@@ -94,25 +94,10 @@ pub struct AircraftConfiguration {
 }
 
 impl AircraftProfiles {
-    /// Creates the profiles with one aircraft that has one configuration.
-    ///
-    /// # Errors
-    ///
-    /// Returns an error if no preset has these IDs.
-    pub fn from_preset(
-        id: AircraftId,
-        configuration_id: AircraftConfigurationId,
-        preset_id: String,
-        preset_configuration_id: String,
-    ) -> Result<Self, UnknownAircraftPreset> {
-        if preset_configuration(&preset_id, &preset_configuration_id).is_none() {
-            return Err(UnknownAircraftPreset);
-        }
-        let configuration = AircraftConfiguration {
-            id: configuration_id,
-            preset_configuration_id,
-        };
-        Ok(Self {
+    /// Creates the profiles of a new installation, with an LS 8 with 15 m tips
+    /// as the example aircraft.
+    pub fn example(id: AircraftId, configuration_id: AircraftConfigurationId) -> Self {
+        Self {
             active_aircraft_id: id,
             active_configuration_id: configuration_id,
             aircraft: vec![Aircraft {
@@ -120,17 +105,13 @@ impl AircraftProfiles {
                 registration: None,
                 competition_id: None,
                 radio_ids: Vec::new(),
-                preset_id,
-                configurations: vec![configuration],
+                preset_id: "ls-8".into(),
+                configurations: vec![AircraftConfiguration {
+                    id: configuration_id,
+                    preset_configuration_id: "15m".into(),
+                }],
             }],
-        })
-    }
-
-    /// Creates the profiles of a new installation, with an LS 8 with 15 m tips
-    /// as the example aircraft.
-    pub fn example(id: AircraftId, configuration_id: AircraftConfigurationId) -> Self {
-        Self::from_preset(id, configuration_id, "ls-8".into(), "15m".into())
-            .expect("the preset of the example aircraft is built in")
+        }
     }
 
     pub fn aircraft(&self) -> &[Aircraft] {
@@ -285,7 +266,6 @@ impl Aircraft {
             registration: self.registration.clone(),
             competition_id: self.competition_id.clone(),
             radio_ids: self.radio_ids.clone(),
-            preset_id: self.preset_id.clone(),
             type_name: preset(&self.preset_id).map(|preset| preset.name),
             configurations: configurations
                 .map(|configuration| PublishedAircraftConfiguration {
@@ -336,7 +316,6 @@ pub struct PublishedAircraft {
     pub registration: Option<String>,
     pub competition_id: Option<String>,
     pub radio_ids: Vec<RadioId>,
-    pub preset_id: String,
     /// The name of the preset, for example "LS 8", or `null` if this version of
     /// Updraft does not know the preset.
     pub type_name: Option<&'static str>,
@@ -375,10 +354,6 @@ fn preset_configuration(
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
-#[error("Unknown aircraft preset")]
-pub struct UnknownAircraftPreset;
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum AddAircraftError {
     #[error("The aircraft has no registration")]
     MissingRegistration,
@@ -402,36 +377,6 @@ pub enum RemoveAircraftError {
     Active,
 }
 
-/// One configuration of an aircraft preset that the pilot can select.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
-#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
-#[serde(rename_all = "camelCase")]
-pub struct AircraftPresetOption {
-    pub preset_id: &'static str,
-    pub configuration_id: &'static str,
-    /// The name of the preset. It includes the name of the configuration when
-    /// the preset has more than one, for example "LS 8, 18 m".
-    pub name: String,
-}
-
-impl AircraftPresetOption {
-    /// Returns the configurations of all presets, in the order of the families.
-    pub fn all() -> impl Iterator<Item = Self> {
-        presets().flat_map(|preset| {
-            preset.configurations.iter().map(|configuration| Self {
-                preset_id: preset.id,
-                configuration_id: configuration.id,
-                name: match configuration.name {
-                    Some(name) if preset.configurations.len() > 1 => {
-                        format!("{}, {name}", preset.name)
-                    }
-                    _ => preset.name.to_owned(),
-                },
-            })
-        })
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -440,11 +385,6 @@ mod tests {
 
     const AIRCRAFT: AircraftId = AircraftId(Uuid::from_u128(1));
     const CONFIGURATION: AircraftConfigurationId = AircraftConfigurationId(Uuid::from_u128(2));
-
-    fn from_preset(preset_id: &str, configuration_id: &str) -> Option<AircraftProfiles> {
-        let (preset_id, configuration_id) = (preset_id.into(), configuration_id.into());
-        AircraftProfiles::from_preset(AIRCRAFT, CONFIGURATION, preset_id, configuration_id).ok()
-    }
 
     fn reference_mass(profiles: &AircraftProfiles) -> f64 {
         let polar = assert_some!(profiles.active_polar());
@@ -549,23 +489,20 @@ mod tests {
     }
 
     #[test]
-    fn each_preset_option_gives_a_polar() {
-        for option in AircraftPresetOption::all() {
-            let profiles = from_preset(option.preset_id, option.configuration_id);
-            assert_some!(assert_some!(profiles).active_polar(), "{}", option.name);
-        }
-    }
-
-    #[test]
-    fn unknown_presets_have_no_profiles() {
-        for (preset, configuration) in [("unknown", "15m"), ("ls-8", "unknown")] {
-            let result = AircraftProfiles::from_preset(
-                AIRCRAFT,
-                CONFIGURATION,
-                preset.into(),
-                configuration.into(),
-            );
-            assert_err_eq!(result, UnknownAircraftPreset);
+    fn each_preset_configuration_gives_a_polar() {
+        for preset in presets() {
+            for configuration in preset.configurations {
+                let mut profiles = AircraftProfiles::example(AIRCRAFT, CONFIGURATION);
+                let aircraft = &mut profiles.aircraft[0];
+                aircraft.preset_id = preset.id.into();
+                aircraft.configurations[0].preset_configuration_id = configuration.id.into();
+                assert_some!(
+                    profiles.active_polar(),
+                    "{}/{}",
+                    preset.id,
+                    configuration.id
+                );
+            }
         }
     }
 
@@ -600,18 +537,5 @@ mod tests {
             json[field] = json!(Uuid::from_u128(3));
             assert_err!(serde_json::from_value::<AircraftProfiles>(json));
         }
-    }
-
-    #[test]
-    fn preset_options_name_the_configuration_only_when_the_preset_has_several() {
-        let name = |preset_id, configuration_id| {
-            AircraftPresetOption::all()
-                .find(|option| {
-                    (option.preset_id, option.configuration_id) == (preset_id, configuration_id)
-                })
-                .map(|option| option.name)
-        };
-        claims::assert_some_eq!(name("ls-8", "18m"), "LS 8, 18 m");
-        claims::assert_some_eq!(name("ask-21", "default"), "ASK 21");
     }
 }

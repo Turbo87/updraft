@@ -82,8 +82,8 @@ mod tests {
     use claims::{assert_err, assert_lt, assert_none, assert_ok, assert_some};
     use std::{collections::BTreeMap, sync::Arc};
     use updraft_core::{
-        AircraftProfiles, ChangeSetting, Fix, Input, InternalGps, MacCready, ReplaceAircraft,
-        ReplaceWaypointCatalog, SetBallast, SetBugs, SetMacCready, SettingsSnapshot,
+        AddAircraft, Aircraft, AircraftConfigurationId, ChangeSetting, Fix, Input, InternalGps,
+        MacCready, ReplaceWaypointCatalog, SetBallast, SetBugs, SetMacCready, SettingsSnapshot,
         WaypointCatalog, WaypointSource,
     };
     use updraft_geo::LatLon;
@@ -107,7 +107,7 @@ mod tests {
     async fn updated_margin(
         driver: &DriverHandle,
         results: &mut watch::Receiver<Option<ArrivalResource>>,
-        input: impl Input<Response = ()>,
+        input: impl Input,
     ) -> f64 {
         assert_ok!(driver.send(input).await);
         let changed = tokio::time::timeout(Duration::from_secs(2), results.changed()).await;
@@ -167,15 +167,16 @@ mod tests {
         let ballast_margin =
             updated_margin(&driver.handle, &mut results, SetBallast { ballast }).await;
         assert_ne!(ballast_margin, bugs_margin);
-        let (id, configuration_id) = crate::aircraft::new_ids();
-        let aircraft = assert_ok!(AircraftProfiles::from_preset(
-            id,
-            configuration_id,
-            "js3".into(),
-            "18m".into(),
-        ));
-        let replace = ReplaceAircraft(aircraft);
-        let polar_margin = updated_margin(&driver.handle, &mut results, replace).await;
+        let id = uuid::Uuid::nil();
+        let aircraft: Aircraft = assert_ok!(serde_json::from_value(serde_json::json!({
+            "id": id,
+            "registration": "D-0003",
+            "presetId": "js3",
+            "configurations": [{ "id": id, "presetConfigurationId": "18m" }],
+        })));
+        let fly = Some(AircraftConfigurationId(id));
+        let add = AddAircraft { aircraft, fly };
+        let polar_margin = updated_margin(&driver.handle, &mut results, add).await;
         assert_ne!(polar_margin, ballast_margin);
         let reserve = assert_ok!(300.0.try_into());
         let change = ChangeSetting::ArrivalReserve { reserve };

@@ -45,7 +45,7 @@
   async function loadFamilies(): Promise<void> {
     loadingFailed = false;
     try {
-      draft.families = await client.getAircraftPresetFamilies();
+      draft.families = await client.getAircraftPresets();
     } catch (error) {
       console.error('Could not load aircraft presets', error);
       loadingFailed = true;

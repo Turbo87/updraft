@@ -634,6 +634,7 @@ test('marks the selected position on the map', async ({ page, app }) => {
 
   let marker = page.locator('.selection-marker');
   await expect(marker).toHaveCSS('pointer-events', 'none');
+  await waitForCamera(page);
   let selected = await page.evaluate(() => {
     let map = window.__updraftApp!.mapState.map!;
     let point = map.project([6.15, 50.82]);

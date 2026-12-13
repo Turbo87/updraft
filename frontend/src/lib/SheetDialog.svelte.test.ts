@@ -5,6 +5,7 @@ import { page, userEvent } from 'vitest/browser';
 
 import '../app.css';
 
+import { withViewport } from '#lib/viewport.fixture.js';
 import SheetDialog from './SheetDialog.svelte';
 
 const props = {
@@ -49,4 +50,22 @@ describe('SheetDialog.svelte', () => {
 
     await expect.element(page.getByRole('dialog')).toBeInTheDocument();
   });
+
+  it.each([
+    { width: 780, left: 52, right: 20 },
+    { width: 570, left: 52, right: 20 },
+    { width: 500, left: 52, right: 20 },
+  ])(
+    'pads the content by the left safe area at a width of $width pixels',
+    async ({ width, left, right }) => {
+      await withViewport(async (root) => {
+        await page.viewport(width, 360);
+        root.style.setProperty('--safe-area-left', '32px');
+        await render(SheetDialog, { ...props, layout: 'adaptive' });
+
+        let style = getComputedStyle(page.getByRole('dialog').element());
+        expect([style.paddingLeft, style.paddingRight]).toEqual([`${left}px`, `${right}px`]);
+      });
+    },
+  );
 });

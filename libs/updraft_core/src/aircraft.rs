@@ -156,6 +156,41 @@ impl AircraftProfiles {
         }
     }
 
+    /// Adds an aircraft to the end of the list, and makes its configuration `fly`
+    /// the active one.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the aircraft has no registration or no configuration,
+    /// if no preset has its IDs, or if it does not have the configuration `fly`.
+    pub fn add(
+        &mut self,
+        aircraft: Aircraft,
+        fly: Option<AircraftConfigurationId>,
+    ) -> Result<(), AddAircraftError> {
+        let registration = aircraft.registration.as_deref().unwrap_or_default();
+        if registration.trim().is_empty() {
+            return Err(AddAircraftError::MissingRegistration);
+        }
+        let mut configurations = aircraft.configurations.iter();
+        if configurations.len() == 0 {
+            return Err(AddAircraftError::MissingConfiguration);
+        }
+        if configurations.any(|entry| aircraft.preset_configuration(entry).is_none()) {
+            return Err(AddAircraftError::UnknownPreset);
+        }
+        if let Some(fly) = fly {
+            let mut configurations = aircraft.configurations.iter();
+            if !configurations.any(|configuration| configuration.id == fly) {
+                return Err(AddAircraftError::UnknownConfiguration);
+            }
+            self.active_aircraft_id = aircraft.id;
+            self.active_configuration_id = fly;
+        }
+        self.aircraft.push(aircraft);
+        Ok(())
+    }
+
     /// Makes a configuration of an aircraft the active one.
     ///
     /// # Errors
@@ -265,6 +300,22 @@ impl Aircraft {
     }
 }
 
+/// The values that the pilot enters to add an aircraft.
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(rename_all = "camelCase")]
+pub struct NewAircraft {
+    pub registration: String,
+    pub competition_id: Option<String>,
+    pub radio_ids: Vec<RadioId>,
+    pub preset_id: String,
+    /// The IDs of the configurations within the preset, at least one.
+    pub preset_configuration_ids: Vec<String>,
+    /// The ID within the preset of the configuration that the pilot flies now,
+    /// or `null` to keep the active aircraft.
+    pub fly_preset_configuration_id: Option<String>,
+}
+
 /// The projection of [`AircraftProfiles`] for clients.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
@@ -326,6 +377,18 @@ fn preset_configuration(
 #[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
 #[error("Unknown aircraft preset")]
 pub struct UnknownAircraftPreset;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
+pub enum AddAircraftError {
+    #[error("The aircraft has no registration")]
+    MissingRegistration,
+    #[error("The aircraft has no configuration")]
+    MissingConfiguration,
+    #[error("Unknown aircraft preset")]
+    UnknownPreset,
+    #[error("The aircraft does not have the active configuration")]
+    UnknownConfiguration,
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
 #[error("Unknown aircraft or aircraft configuration")]

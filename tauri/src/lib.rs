@@ -155,6 +155,7 @@ pub fn run() {
             aircraft::get_aircraft_preset_families,
             aircraft::suggest_aircraft,
             aircraft::set_aircraft_preset,
+            aircraft::add_aircraft,
             aircraft::select_aircraft,
             aircraft::remove_aircraft,
             ipc::set_navigation_target,

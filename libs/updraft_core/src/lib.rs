@@ -37,10 +37,10 @@ mod values_of_the_day;
 mod waypoints;
 
 pub use aircraft::{
-    Aircraft, AircraftConfiguration, AircraftConfigurationId, AircraftId, AircraftPresetOption,
-    AircraftProfiles, InvalidRadioId, PublishedAircraft, PublishedAircraftConfiguration,
-    PublishedAircraftProfiles, RadioId, RemoveAircraftError, UnknownAircraft,
-    UnknownAircraftPreset,
+    AddAircraftError, Aircraft, AircraftConfiguration, AircraftConfigurationId, AircraftId,
+    AircraftPresetOption, AircraftProfiles, InvalidRadioId, NewAircraft, PublishedAircraft,
+    PublishedAircraftConfiguration, PublishedAircraftProfiles, RadioId, RemoveAircraftError,
+    UnknownAircraft, UnknownAircraftPreset,
 };
 pub use aircraft_suggestions::{
     AircraftPreset, AircraftPresetConfiguration, AircraftPresetFamily, AircraftSuggestionRecord,
@@ -71,7 +71,7 @@ pub use glide_performance::{
     Ballast, Bugs, GlidePerformance, InvalidBallast, InvalidBugs, InvalidMacCready, MacCready,
 };
 pub use input::{
-    AddExternalDevice, Bytes, ChangeSetting, ConnectionChanged, DeleteExternalDevice,
+    AddAircraft, AddExternalDevice, Bytes, ChangeSetting, ConnectionChanged, DeleteExternalDevice,
     EditExternalDevice, GetAirspaceSnapshot, GetFlarmnetDatabase, GetGlideSnapshot,
     GetWaypointCatalog, GetWaypointSnapshot, Input, InternalGps, RemoveAircraft,
     ReorderExternalDevices, ReplaceAircraft, ReplaceAirspaceCatalog, ReplaceFlarmnetDatabase,

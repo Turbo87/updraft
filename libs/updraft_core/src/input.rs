@@ -143,6 +143,15 @@ pub enum ChangeSetting {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ReplaceAircraft(pub crate::AircraftProfiles);
 
+/// Adds an aircraft to the end of the list.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct AddAircraft {
+    pub aircraft: crate::Aircraft,
+    /// The configuration of the new aircraft that becomes active, or `None` to
+    /// keep the active aircraft.
+    pub fly: Option<crate::AircraftConfigurationId>,
+}
+
 /// Makes a configuration of an aircraft the active one. The bugs and the ballast
 /// stay the same.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -266,6 +275,7 @@ impl private::Sealed for ConnectionChanged {}
 impl private::Sealed for InternalGps {}
 impl private::Sealed for ChangeSetting {}
 impl private::Sealed for ReplaceAircraft {}
+impl private::Sealed for AddAircraft {}
 impl private::Sealed for SelectAircraft {}
 impl private::Sealed for RemoveAircraft {}
 impl private::Sealed for SetEnergyCompensation {}

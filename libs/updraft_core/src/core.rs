@@ -22,11 +22,14 @@ use crate::traffic::{
     target_from_pflaa,
 };
 use crate::{
+    AddAircraft, AddAircraftError, RemoveAircraft, RemoveAircraftError, SelectAircraft,
+    UnknownAircraft,
+};
+use crate::{
     AircraftConfigurationId, AircraftId, AircraftProfiles, AirspaceSnapshot, AirspaceState,
     ReplaceAirspaceCatalog,
 };
 use crate::{GlidePerformance, Qnh, ReplaceFlarmnetDatabase, ValuesOfTheDay};
-use crate::{RemoveAircraft, RemoveAircraftError, SelectAircraft, UnknownAircraft};
 use std::sync::Arc;
 use updraft_egm96::ellipsoidal_to_msl;
 use updraft_flarmnet::FlarmnetDatabase;
@@ -847,6 +850,18 @@ impl Input for ReplaceAircraft {
 
     fn apply_to(self, core: &mut Core, _: Timestamp) -> Update<()> {
         replace_aircraft(core, self.0)
+    }
+}
+
+impl Input for AddAircraft {
+    type Response = Result<(), AddAircraftError>;
+
+    fn apply_to(self, core: &mut Core, _: Timestamp) -> Update<Self::Response> {
+        let mut aircraft = core.aircraft.clone();
+        match aircraft.add(self.aircraft, self.fly) {
+            Ok(()) => replace_aircraft(core, aircraft).with_response(Ok(())),
+            Err(error) => Update::empty().with_response(Err(error)),
+        }
     }
 }
 

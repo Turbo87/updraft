@@ -3,9 +3,9 @@ use std::fs::File;
 use std::io::{BufReader, ErrorKind};
 use std::path::PathBuf;
 use updraft_core::{
-    AircraftConfigurationId, AircraftId, AircraftPresetFamily, AircraftPresetOption,
-    AircraftProfiles, AircraftSuggestions, GetFlarmnetDatabase, RemoveAircraft, ReplaceAircraft,
-    SelectAircraft,
+    AddAircraft, AddAircraftError, Aircraft, AircraftConfiguration, AircraftConfigurationId,
+    AircraftId, AircraftPresetFamily, AircraftPresetOption, AircraftProfiles, AircraftSuggestions,
+    GetFlarmnetDatabase, NewAircraft, RemoveAircraft, ReplaceAircraft, SelectAircraft,
 };
 use uuid::Uuid;
 
@@ -134,6 +134,50 @@ pub async fn set_aircraft_preset(
         .send(ReplaceAircraft(aircraft))
         .await
         .map_err(|error| error.to_string())
+}
+
+/// Adds an aircraft from a preset and returns its ID.
+///
+/// # Errors
+///
+/// Returns an error if the registration or the configurations are missing, if
+/// the preset does not exist, or if the driver stopped.
+#[tauri::command]
+pub async fn add_aircraft(
+    aircraft: NewAircraft,
+    handle: tauri::State<'_, DriverHandle>,
+) -> Result<AircraftId, String> {
+    let preset_ids = aircraft.preset_configuration_ids.into_iter();
+    let configurations: Vec<_> = preset_ids
+        .map(|preset_configuration_id| AircraftConfiguration {
+            id: AircraftConfigurationId(Uuid::new_v4()),
+            preset_configuration_id,
+        })
+        .collect();
+    let fly = match aircraft.fly_preset_configuration_id {
+        Some(id) => {
+            let mut configurations = configurations.iter();
+            let configuration = configurations.find(|entry| entry.preset_configuration_id == id);
+            let configuration =
+                configuration.ok_or_else(|| AddAircraftError::UnknownConfiguration.to_string())?;
+            Some(configuration.id)
+        }
+        None => None,
+    };
+    let id = AircraftId(Uuid::new_v4());
+    let aircraft = Aircraft {
+        id,
+        registration: Some(aircraft.registration),
+        competition_id: aircraft.competition_id,
+        radio_ids: aircraft.radio_ids,
+        preset_id: aircraft.preset_id,
+        configurations,
+    };
+    let result = handle.send(AddAircraft { aircraft, fly }).await;
+    result
+        .map_err(|error| error.to_string())?
+        .map_err(|error| error.to_string())?;
+    Ok(id)
 }
 
 /// Makes a configuration of an aircraft the active one.
@@ -426,6 +470,74 @@ mod tests {
             }],
         });
         assert_eq!(*family, expected);
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn add_command_creates_an_aircraft_from_a_preset() {
+        let (persisted_tx, mut persisted_rx) = tokio::sync::mpsc::unbounded_channel();
+        let handle = Driver::spawn(
+            SettingsSnapshot::default(),
+            example_aircraft(),
+            AirspaceState::none_at_startup(),
+            None,
+            Default::default(),
+            Callbacks {
+                persist_aircraft: Box::new(move |aircraft| {
+                    assert_ok!(persisted_tx.send(aircraft));
+                }),
+                ..Callbacks::default()
+            },
+            Duration::from_secs(60),
+        );
+        let app = tauri::test::mock_builder()
+            .manage(handle)
+            .invoke_handler(tauri::generate_handler![add_aircraft])
+            .build(tauri::test::mock_context(tauri::test::noop_assets()))
+            .expect("the mock app should build");
+        let new_aircraft = json!({
+            "registration": "D-0008",
+            "competitionId": "aB",
+            "radioIds": ["DD0008"],
+            "presetId": "ls-8",
+            "presetConfigurationIds": ["15m", "18m"],
+            "flyPresetConfigurationId": "18m",
+        });
+
+        let added = invoke(&app, "add_aircraft", json!({ "aircraft": new_aircraft }));
+        let id = assert_ok!(added);
+        let persisted = assert_some!(persisted_rx.recv().await);
+        let persisted = assert_ok!(serde_json::to_value(persisted));
+        let aircraft = &persisted["aircraft"][1];
+        assert_eq!(aircraft["id"], id);
+        assert_eq!(aircraft["registration"], "D-0008");
+        assert_eq!(aircraft["competitionId"], "aB");
+        assert_eq!(aircraft["radioIds"], json!(["DD0008"]));
+        assert_eq!(aircraft["presetId"], "ls-8");
+        let [first, second] = [0, 1].map(|index| &aircraft["configurations"][index]);
+        assert_eq!(first["presetConfigurationId"], "15m");
+        assert_eq!(second["presetConfigurationId"], "18m");
+        assert_ne!(first["id"], second["id"]);
+        assert_eq!(persisted["activeAircraftId"], id);
+        assert_eq!(persisted["activeConfigurationId"], second["id"]);
+
+        for (field, value, message) in [
+            (
+                "registration",
+                json!(""),
+                "The aircraft has no registration",
+            ),
+            ("presetId", json!("unknown"), "Unknown aircraft preset"),
+            (
+                "flyPresetConfigurationId",
+                json!("unknown"),
+                "The aircraft does not have the active configuration",
+            ),
+        ] {
+            let mut invalid = new_aircraft.clone();
+            invalid[field] = value;
+            let error = invoke(&app, "add_aircraft", json!({ "aircraft": invalid }));
+            assert_eq!(assert_err!(error), json!(message));
+        }
     }
 
     fn only_aircraft_id(profiles: &AircraftProfiles) -> Uuid {

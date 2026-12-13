@@ -6,6 +6,7 @@ pub(crate) const FAMILY: Family = Family {
     presets: &[Preset {
         id: "l-13-blanik",
         name: "L-13 Blanik",
+        alternative_names: &["Blanik"],
         configurations: &[PresetConfiguration {
             id: "default",
             wing_area: Some(m2(19.15)),

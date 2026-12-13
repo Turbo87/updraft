@@ -183,7 +183,7 @@
 //! [`match_type_name()`] uses these names to find the preset for a type from
 //! FlarmNet. Add the names from the type certificate and the common names in
 //! FlarmNet. Skip spellings that differ only in case, spaces, or hyphens, and
-//! names that only add the span or the winglets.
+//! names that only add the span or the winglets to the name of the family.
 //!
 //! # Examples
 //!

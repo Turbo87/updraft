@@ -7,6 +7,7 @@ pub(crate) const FAMILY: Family = Family {
         Preset {
             id: "dg-500-trainer",
             name: "DG-500 Trainer",
+            alternative_names: &["DG-505"],
             configurations: &[PresetConfiguration {
                 id: "default",
                 wing_area: Some(m2(16.6)),
@@ -21,6 +22,7 @@ pub(crate) const FAMILY: Family = Family {
         Preset {
             id: "dg-500-20",
             name: "DG-500/20",
+            alternative_names: &["DG-505"],
             configurations: &[PresetConfiguration {
                 id: "default",
                 wing_area: Some(m2(17.6)),
@@ -35,6 +37,7 @@ pub(crate) const FAMILY: Family = Family {
         Preset {
             id: "dg-500-22",
             name: "DG-500/22",
+            alternative_names: &["DG-505"],
             configurations: &[PresetConfiguration {
                 id: "default",
                 wing_area: Some(m2(18.29)),
@@ -49,6 +52,7 @@ pub(crate) const FAMILY: Family = Family {
         Preset {
             id: "dg-500m",
             name: "DG-500M",
+            alternative_names: &["DG-505"],
             configurations: &[PresetConfiguration {
                 id: "default",
                 wing_area: Some(m2(18.3)),

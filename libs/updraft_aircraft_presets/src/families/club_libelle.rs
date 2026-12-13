@@ -6,6 +6,7 @@ pub(crate) const FAMILY: Family = Family {
     presets: &[Preset {
         id: "h-205-club-libelle",
         name: "H 205 Club Libelle",
+        alternative_names: &["Libelle Club", "H 205 Libelle"],
         configurations: &[PresetConfiguration {
             id: "default",
             wing_area: Some(m2(9.8)),

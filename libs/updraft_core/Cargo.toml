@@ -15,6 +15,7 @@ time = "=0.3.55"
 tracing = "=0.1.44"
 ts-rs = { version = "=12.0.1", features = ["uuid-impl"], optional = true }
 updraft_waypoint = { path = "../updraft_waypoint" }
+updraft_aircraft_presets = { path = "../updraft_aircraft_presets" }
 updraft_airspace = { path = "../updraft_airspace" }
 updraft_egm96 = { path = "../updraft_egm96" }
 updraft_flarmnet = { path = "../updraft_flarmnet" }

@@ -72,6 +72,16 @@
 //! - Mention a conflict in the comment only when a reader can otherwise think
 //!   that the value is wrong.
 //!
+//! ## Different limits within one variant
+//!
+//! Aircraft of the same variant can have different limits. The preset has one
+//! value, and a comment names the other one and the aircraft that have it.
+//!
+//! - When the manufacturer changed a limit during the production, use the limit
+//!   of the newer aircraft.
+//! - When a limit depends on an option, for example a modification or removable
+//!   winglets, use the lower limit.
+//!
 //! # Conventions
 //!
 //! ## Polar
@@ -89,7 +99,22 @@
 //!
 //! Use the speed with retracted airbrakes, and with the landing setting of the
 //! flaps. When the manual gives several masses, use the one that is closest to
-//! the reference mass of the polar.
+//! the reference mass of the polar. When it gives a range of speeds, use the
+//! upper end.
+//!
+//! - The stall speed increases with the square root of the mass. The printed
+//!   speed at a low mass is often too low for the speed at a high mass, because
+//!   the airspeed indication oscillates. In this case, use the speed at the high
+//!   mass and say so in the comment.
+//! - Some manuals give the landing setting only with extended airbrakes. In this
+//!   case, use another setting that the manual permits for the landing, and name
+//!   it in the comment.
+//!
+//! ## V<sub>NE</sub> by altitude
+//!
+//! Some manuals have a table with steps, where one speed is the limit for a range
+//! of altitudes. Store each speed with the upper end of its range, and describe
+//! the steps in the comment.
 //!
 //! ## Flaps
 //!
@@ -110,6 +135,8 @@
 //!   in all configurations.
 //! - When the manual gives one dump time for all tanks, each tank has this
 //!   dump time.
+//! - When the manual gives only an upper limit for the dump time of a tail tank,
+//!   use this limit and say so in the comment.
 //! - When the arm changes with the amount of water, use the arm of the full
 //!   tank.
 //!
@@ -123,6 +150,12 @@
 //! - When a part has optional sizes, the preset has the standard size. A
 //!   comment names the other sizes.
 //! - When the manual gives a range for a mass, use the highest value.
+//! - When the arm of the pilot depends on the mass of the pilot, use the printed
+//!   arm for the aft limit at the mass that is closest to 85 kg, the planned
+//!   default mass of a pilot. Describe the other values in the comment.
+//! - When the aircraft has several holders for trim ballast, the preset has the
+//!   main holder. A comment names the other ones.
+//! - The format intentionally has no maximum mass without water.
 //! - Removable equipment contains only items with a mass in the manual.
 //! - The fuel capacity excludes the unusable fuel. The arm of several fuel tanks
 //!   is the mean of the full tanks, weighted by their capacities.

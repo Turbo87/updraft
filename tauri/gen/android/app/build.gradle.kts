@@ -49,6 +49,7 @@ android {
             if (isUpdraftNightly) {
                 applicationIdSuffix = ".nightly"
                 manifestPlaceholders["updraftApplicationLabel"] = "Updraft Nightly"
+                sourceSets.getByName("release").res.srcDir("src/nightly/res")
             }
             isMinifyEnabled = true
             proguardFiles(

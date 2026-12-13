@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path android:pathData="M0 0H108V108H0Z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear" android:startX="54" android:startY="108" android:endX="54" android:endY="0">
+                <item android:offset="0" android:color="#FF2B2A6B" />
+                <item android:offset="0.35" android:color="#FF1A1B4F" />
+                <item android:offset="1" android:color="#FF0B0D2E" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path android:fillColor="#05061C" android:fillAlpha="0.6" android:pathData="M-2 80C2 79.42 13.33 77.83 22 76.5C30.67 75.17 41.33 73.33 50 72C58.67 70.67 67.67 69.25 74 68.5C80.33 67.75 83.67 67.42 88 67.5C92.33 67.58 96.33 68.33 100 69C103.67 69.67 108.33 71.08 110 71.5V110H-2Z" />
+    <path android:fillColor="#03041A" android:fillAlpha="0.75" android:pathData="M-2 77C0 76.83 5.67 75.83 10 76C14.33 76.17 18 76.92 24 78C30 79.08 38.33 81.5 46 82.5C53.67 83.5 59.33 83.58 70 84C80.67 84.42 103.33 84.83 110 85V110H-2Z" />
+    <group>
+        <clip-path android:pathData="M-2 80C2 79.42 13.33 77.83 22 76.5C30.67 75.17 41.33 73.33 50 72C58.67 70.67 67.67 69.25 74 68.5C80.33 67.75 83.67 67.42 88 67.5C92.33 67.58 96.33 68.33 100 69C103.67 69.67 108.33 71.08 110 71.5V-10H-2Z" />
+        <path android:strokeColor="#FFFFFF" android:strokeAlpha="0.1" android:strokeWidth="0.55" android:strokeLineCap="round" android:pathData="M-22 116C-22 74 37 68 43 -8M0 116C0 76 45 63 50 -8M22 116C22 78 53 60 57 -8M44 116C44 79 61 57 64 -8M66 116C66 79 69 57 71 -8M88 116C88 78 77 60 78 -8M110 116C110 76 85 63 85 -8M132 116C132 74 93 68 92 -8" />
+    </group>
+    <path android:fillColor="#FFFFFF" android:fillAlpha="0.9" android:pathData="M28.1 47a0.9 0.9 0 1 0 1.8 0a0.9 0.9 0 1 0 -1.8 0ZM34.9 31a1.1 1.1 0 1 0 2.2 0a1.1 1.1 0 1 0 -2.2 0ZM46.3 25a0.7 0.7 0 1 0 1.4 0a0.7 0.7 0 1 0 -1.4 0ZM55.1 29a0.9 0.9 0 1 0 1.8 0a0.9 0.9 0 1 0 -1.8 0ZM30.4 60a0.6 0.6 0 1 0 1.2 0a0.6 0.6 0 1 0 -1.2 0ZM79.2 46a0.8 0.8 0 1 0 1.6 0a0.8 0.8 0 1 0 -1.6 0ZM81.3 58a0.7 0.7 0 1 0 1.4 0a0.7 0.7 0 1 0 -1.4 0ZM75 32a1 1 0 1 0 2 0a1 1 0 1 0 -2 0ZM49.4 45a0.6 0.6 0 1 0 1.2 0a0.6 0.6 0 1 0 -1.2 0ZM63.4 23a0.6 0.6 0 1 0 1.2 0a0.6 0.6 0 1 0 -1.2 0ZM40.5 40a0.5 0.5 0 1 0 1 0a0.5 0.5 0 1 0 -1 0Z" />
+</vector>

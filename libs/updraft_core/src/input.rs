@@ -143,6 +143,21 @@ pub enum ChangeSetting {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ReplaceAircraft(pub crate::AircraftProfiles);
 
+/// Makes a configuration of an aircraft the active one. The bugs and the ballast
+/// stay the same.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct SelectAircraft {
+    pub aircraft_id: crate::AircraftId,
+    pub configuration_id: crate::AircraftConfigurationId,
+}
+
+/// Removes an aircraft with all its configurations. The active aircraft cannot
+/// be removed, so one aircraft always remains.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct RemoveAircraft {
+    pub aircraft_id: crate::AircraftId,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct SetFlarmPositionCorrection {
     pub enabled: bool,
@@ -251,6 +266,8 @@ impl private::Sealed for ConnectionChanged {}
 impl private::Sealed for InternalGps {}
 impl private::Sealed for ChangeSetting {}
 impl private::Sealed for ReplaceAircraft {}
+impl private::Sealed for SelectAircraft {}
+impl private::Sealed for RemoveAircraft {}
 impl private::Sealed for SetEnergyCompensation {}
 impl private::Sealed for SetFlarmPositionCorrection {}
 impl private::Sealed for SetMacCready {}

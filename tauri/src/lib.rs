@@ -152,6 +152,8 @@ pub fn run() {
             ipc::change_setting,
             aircraft::get_aircraft_presets,
             aircraft::set_aircraft_preset,
+            aircraft::select_aircraft,
+            aircraft::remove_aircraft,
             ipc::set_navigation_target,
             inspection::inspect_position,
             airspace_distance::airspace_distance,

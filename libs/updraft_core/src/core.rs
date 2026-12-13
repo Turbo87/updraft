@@ -26,6 +26,7 @@ use crate::{
     ReplaceAirspaceCatalog,
 };
 use crate::{GlidePerformance, Qnh, ReplaceFlarmnetDatabase};
+use crate::{RemoveAircraft, RemoveAircraftError, SelectAircraft, UnknownAircraft};
 use std::sync::Arc;
 use updraft_egm96::ellipsoidal_to_msl;
 use updraft_flarmnet::FlarmnetDatabase;
@@ -842,19 +843,48 @@ impl Input for ReplaceAircraft {
     type Response = ();
 
     fn apply_to(self, core: &mut Core, _: Timestamp) -> Update<()> {
-        let before = core.instruments();
-        core.aircraft = self.0;
-        core.sensor_fusion.set_polar(core.glide_polar());
-        let mut effects = vec![
-            Effect::emit(Topic::Aircraft(core.aircraft.published())),
-            Effect::PersistAircraft(core.aircraft.clone()),
-        ];
-        let after = core.instruments();
-        if after != before {
-            effects.push(Effect::emit(after.as_topic()));
-        }
-        Update::effects(effects)
+        replace_aircraft(core, self.0)
     }
+}
+
+impl Input for SelectAircraft {
+    type Response = Result<(), UnknownAircraft>;
+
+    fn apply_to(self, core: &mut Core, _: Timestamp) -> Update<Self::Response> {
+        let mut aircraft = core.aircraft.clone();
+        match aircraft.select(self.aircraft_id, self.configuration_id) {
+            Ok(()) if aircraft == core.aircraft => Update::empty().with_response(Ok(())),
+            Ok(()) => replace_aircraft(core, aircraft).with_response(Ok(())),
+            Err(error) => Update::empty().with_response(Err(error)),
+        }
+    }
+}
+
+impl Input for RemoveAircraft {
+    type Response = Result<(), RemoveAircraftError>;
+
+    fn apply_to(self, core: &mut Core, _: Timestamp) -> Update<Self::Response> {
+        let mut aircraft = core.aircraft.clone();
+        match aircraft.remove(self.aircraft_id) {
+            Ok(()) => replace_aircraft(core, aircraft).with_response(Ok(())),
+            Err(error) => Update::empty().with_response(Err(error)),
+        }
+    }
+}
+
+fn replace_aircraft(core: &mut Core, aircraft: AircraftProfiles) -> Update<()> {
+    let before = core.instruments();
+    core.aircraft = aircraft;
+    core.sensor_fusion.set_polar(core.glide_polar());
+    let mut effects = vec![
+        Effect::emit(Topic::Aircraft(core.aircraft.published())),
+        Effect::PersistAircraft(core.aircraft.clone()),
+    ];
+    let after = core.instruments();
+    if after != before {
+        effects.push(Effect::emit(after.as_topic()));
+    }
+    Update::effects(effects)
 }
 
 impl Input for SetFlarmPositionCorrection {

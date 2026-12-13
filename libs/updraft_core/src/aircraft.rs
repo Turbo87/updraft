@@ -156,15 +156,54 @@ impl AircraftProfiles {
         }
     }
 
+    /// Makes a configuration of an aircraft the active one.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the aircraft does not exist, or if it does not have
+    /// this configuration.
+    pub fn select(
+        &mut self,
+        aircraft_id: AircraftId,
+        configuration_id: AircraftConfigurationId,
+    ) -> Result<(), UnknownAircraft> {
+        self.configuration(aircraft_id, configuration_id)
+            .ok_or(UnknownAircraft)?;
+        self.active_aircraft_id = aircraft_id;
+        self.active_configuration_id = configuration_id;
+        Ok(())
+    }
+
+    /// Removes an aircraft.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the aircraft is active or does not exist.
+    pub fn remove(&mut self, id: AircraftId) -> Result<(), RemoveAircraftError> {
+        if id == self.active_aircraft_id {
+            return Err(RemoveAircraftError::Active);
+        }
+        let mut aircraft = self.aircraft.iter();
+        let index = aircraft
+            .position(|aircraft| aircraft.id == id)
+            .ok_or(RemoveAircraftError::Unknown)?;
+        self.aircraft.remove(index);
+        Ok(())
+    }
+
     fn active(&self) -> Option<(&Aircraft, &AircraftConfiguration)> {
-        let aircraft = self
-            .aircraft
-            .iter()
-            .find(|aircraft| aircraft.id == self.active_aircraft_id)?;
-        let configuration = aircraft
-            .configurations
-            .iter()
-            .find(|configuration| configuration.id == self.active_configuration_id)?;
+        self.configuration(self.active_aircraft_id, self.active_configuration_id)
+    }
+
+    fn configuration(
+        &self,
+        aircraft_id: AircraftId,
+        id: AircraftConfigurationId,
+    ) -> Option<(&Aircraft, &AircraftConfiguration)> {
+        let mut aircraft = self.aircraft.iter();
+        let aircraft = aircraft.find(|aircraft| aircraft.id == aircraft_id)?;
+        let mut configurations = aircraft.configurations.iter();
+        let configuration = configurations.find(|configuration| configuration.id == id)?;
         Some((aircraft, configuration))
     }
 }
@@ -287,6 +326,18 @@ fn preset_configuration(
 #[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
 #[error("Unknown aircraft preset")]
 pub struct UnknownAircraftPreset;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
+#[error("Unknown aircraft or aircraft configuration")]
+pub struct UnknownAircraft;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
+pub enum RemoveAircraftError {
+    #[error("Unknown aircraft")]
+    Unknown,
+    #[error("The active aircraft cannot be removed")]
+    Active,
+}
 
 /// One configuration of an aircraft preset that the pilot can select.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]

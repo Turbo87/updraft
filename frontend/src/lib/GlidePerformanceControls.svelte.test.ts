@@ -12,11 +12,9 @@ function controlProps() {
     unit: 'm/s',
     bugs: 0,
     ballast: 0,
-    qnh: 1013.25,
     setMacCready: vi.fn(),
     setBugs: vi.fn(),
     setBallast: vi.fn(),
-    setQnh: vi.fn(),
   } satisfies ComponentProps<typeof GlidePerformanceControls>;
 }
 
@@ -24,7 +22,6 @@ it.each([
   ['MC (m/s)', 'macCready', 0],
   ['Bugs (%)', 'bugs', 0],
   ['Ballast (L)', 'ballast', 0],
-  ['QNH (hPa)', 'qnh', 1013.25],
 ])('keeps %s focused across an arrow-key save', async (name, field, initial) => {
   let pending = Promise.withResolvers<void>();
   let save = vi.fn().mockReturnValueOnce(pending.promise).mockResolvedValue(undefined);
@@ -33,7 +30,6 @@ it.each([
     setMacCready: save,
     setBugs: save,
     setBallast: save,
-    setQnh: save,
   });
   let input = page.getByRole('spinbutton', { name, exact: true });
   await input.click();
@@ -140,27 +136,4 @@ it('rejects invalid ballast and restores the current litres after a failed comma
   await expect.element(input).toHaveValue(100);
   await expect.element(input).not.toHaveAttribute('readonly');
   expect(setBallast).toHaveBeenCalledExactlyOnceWith(100.5);
-});
-
-it('rejects invalid QNH and restores the current value after a failed command', async () => {
-  let setQnh = vi.fn().mockRejectedValue(new Error('driver stopped'));
-  render(GlidePerformanceControls, {
-    ...controlProps(),
-    setQnh,
-  });
-  let input = page.getByRole('spinbutton', { name: 'QNH (hPa)', exact: true });
-  for (let value of ['', '849.9', '1100.1']) {
-    await input.fill(value);
-    await page.getByRole('heading').click();
-    await expect
-      .element(page.getByRole('alert'))
-      .toHaveTextContent('Enter a QNH from 850 hPa to 1100 hPa.');
-  }
-  expect(setQnh).not.toHaveBeenCalled();
-  await input.fill('1008.5');
-  await page.getByRole('heading').click();
-  await expect.element(page.getByRole('alert')).toHaveTextContent('Could not change the QNH.');
-  await expect.element(input).toHaveValue(1013.25);
-  await expect.element(input).not.toHaveAttribute('readonly');
-  expect(setQnh).toHaveBeenCalledExactlyOnceWith(1008.5);
 });

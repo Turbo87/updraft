@@ -8,12 +8,20 @@
   import ScreenScaffold from './ScreenScaffold.svelte';
 
   type Props = {
+    /** The QNH in hPa. */
+    qnh: number;
+    onOpenQnh: () => void;
     buildDate?: string;
     onNewFlight?: () => void;
     onQuit?: () => void;
   };
 
-  let { buildDate, onNewFlight, onQuit }: Props = $props();
+  let { qnh, onOpenQnh, buildDate, onNewFlight, onQuit }: Props = $props();
+
+  function openQnh(event: MouseEvent): void {
+    event.preventDefault();
+    onOpenQnh();
+  }
 </script>
 
 <ScreenScaffold
@@ -35,6 +43,14 @@
           icon="i-mdi-tune"
           label={m.flight_controls_heading()}
           size="large"
+        />
+        <ListRow
+          href={resolve('/(control-sheet)/qnh')}
+          icon="i-mdi-gauge"
+          label="QNH"
+          size="large"
+          value={`${qnh} hPa`}
+          onclick={openQnh}
         />
       </div>
     </Card>

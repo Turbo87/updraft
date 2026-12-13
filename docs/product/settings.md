@@ -13,6 +13,7 @@ pages:
 
 - `/navigation`
 - `/flight-controls`
+- `/qnh`, the [control sheet](flight-view.md#control-sheets) for the QNH
 - `/settings`
 - `/about`
 
@@ -62,12 +63,12 @@ restart. It adjusts the active polar and netto. Changing the aircraft
 retains the current ballast value. MC, bugs, and ballast changes also request
 new waypoint arrival calculations.
 
-QNH specifies the local sea-level pressure in hPa. It defaults to standard
-pressure, 1013.25 hPa, and accepts values from 850 hPa to 1100 hPa. An invalid
-value shows an error and keeps the current QNH. QNH resets to the default on
-restart. The core publishes it through the separate `qnh` topic. The
-[airspace details](airspace.md#map-and-details) use it to convert flight levels
-to altitudes above mean sea level.
+QNH specifies the local sea-level pressure in hPa. It defaults to 1013 hPa, the
+standard pressure without its fraction, and accepts values from 850 hPa to
+1100 hPa. The [control sheet](flight-view.md#control-sheets) for the QNH changes
+it. QNH resets to the default on restart. The core publishes it through the
+separate `qnh` topic. The [airspace details](airspace.md#map-and-details) use it
+to convert flight levels to altitudes above mean sea level.
 
 ## Ownership and updates
 

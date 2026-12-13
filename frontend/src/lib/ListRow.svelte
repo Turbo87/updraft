@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { ResolvedPathname } from '$app/types';
   import type { Snippet } from 'svelte';
+  import type { MouseEventHandler } from 'svelte/elements';
 
   type Detail =
     | { value: string; numeric?: boolean; trailing?: never }
@@ -15,7 +16,15 @@
   };
 
   type Props = BaseProps &
-    ({ href: ResolvedPathname; size: 'large' } | { href?: never; size?: 'standard' | 'large' });
+    (
+      | {
+          href: ResolvedPathname;
+          size: 'large';
+          /** Runs before the navigation to `href`. `preventDefault()` stops the navigation. */
+          onclick?: MouseEventHandler<HTMLAnchorElement>;
+        }
+      | { href?: never; size?: 'standard' | 'large'; onclick?: never }
+    );
 
   let {
     label,
@@ -24,6 +33,7 @@
     numeric = false,
     trailing,
     href,
+    onclick,
     size = 'standard',
     disabled = false,
     class: className,
@@ -52,7 +62,7 @@
 {/snippet}
 
 {#if href && !disabled}
-  <a {href} class={['list-row', size, className]}>
+  <a {href} {onclick} class={['list-row', size, className]}>
     {@render content()}
   </a>
 {:else}

@@ -17,10 +17,10 @@ impl<'de> Deserialize<'de> for Qnh {
     }
 }
 
-/// Standard pressure, 1013.25 hPa.
+/// 1013 hPa, the standard pressure as a whole number.
 impl Default for Qnh {
     fn default() -> Self {
-        Self(Pressure::from_hectopascals(1013.25))
+        Self(Pressure::from_hectopascals(1013.0))
     }
 }
 
@@ -47,9 +47,9 @@ mod tests {
     use claims::{assert_err, assert_ok, assert_ok_eq};
 
     #[test]
-    fn default_is_standard_pressure() {
+    fn default_is_1013_hectopascals() {
         let json = assert_ok!(serde_json::to_string(&Qnh::default()));
-        assert_eq!(json, "1013.25");
+        assert_eq!(json, "1013.0");
     }
 
     #[test]

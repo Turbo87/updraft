@@ -6,9 +6,11 @@ import '../app.css';
 
 import MainMenuScreen from './MainMenuScreen.svelte';
 
+const props = { qnh: 1013, onOpenQnh: () => {} };
+
 describe('MainMenuScreen.svelte', () => {
   it('links to every menu section and back to the Flight View', async () => {
-    render(MainMenuScreen, { buildDate: '15 Aug 2026' });
+    render(MainMenuScreen, { ...props, buildDate: '15 Aug 2026' });
 
     await expect
       .element(page.getByRole('heading', { name: 'Main menu', exact: true }))
@@ -33,18 +35,29 @@ describe('MainMenuScreen.svelte', () => {
       .toHaveAttribute('href', '/about');
     expect(
       page.getByRole('navigation', { name: 'Main menu' }).element().querySelectorAll('a'),
-    ).toHaveLength(5);
+    ).toHaveLength(6);
   });
 
   it('keeps an unavailable build date visible as an unknown value', async () => {
-    render(MainMenuScreen, {});
+    render(MainMenuScreen, props);
 
     await expect.element(page.getByRole('link', { name: 'About —' })).toBeVisible();
   });
 
+  it('calls the QNH handler instead of following the link', async () => {
+    let onOpenQnh = vi.fn();
+    render(MainMenuScreen, { ...props, onOpenQnh });
+    let link = page.getByRole('link', { name: 'QNH 1013 hPa' });
+    await expect.element(link).toHaveAttribute('href', '/qnh');
+
+    await link.click();
+
+    expect(onOpenQnh).toHaveBeenCalledOnce();
+  });
+
   it('calls the quit handler from the quit action', async () => {
     let onQuit = vi.fn();
-    render(MainMenuScreen, { onQuit });
+    render(MainMenuScreen, { ...props, onQuit });
 
     await page.getByRole('button', { name: 'Quit Updraft' }).click();
 
@@ -53,7 +66,7 @@ describe('MainMenuScreen.svelte', () => {
 
   it('calls the new flight handler from the new flight action', async () => {
     let onNewFlight = vi.fn();
-    render(MainMenuScreen, { onNewFlight });
+    render(MainMenuScreen, { ...props, onNewFlight });
 
     await page.getByRole('button', { name: 'New flight' }).click();
 
@@ -61,7 +74,7 @@ describe('MainMenuScreen.svelte', () => {
   });
 
   it('hides the new flight action without a handler', async () => {
-    render(MainMenuScreen, {});
+    render(MainMenuScreen, props);
 
     await expect.element(page.getByRole('heading', { name: 'Main menu' })).toBeVisible();
     await expect.element(page.getByRole('button', { name: 'New flight' })).not.toBeInTheDocument();

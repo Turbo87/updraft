@@ -19,7 +19,8 @@
      * The height of a bottom sheet. A drag, the mouse wheel, and the grabber change it.
      *
      * Without a size, the sheet is as high as its content, up to the height of
-     * `full`, and the user cannot resize it.
+     * `full`, and the user cannot resize it. The line below the header then
+     * shows only when the content is too high for the sheet and scrolls.
      */
     size?: SheetSize;
     /** The header. It gets `compact` while the list is scrolled away from its top. */
@@ -61,6 +62,7 @@
   let sheetWidth = $state(0);
   let sheetHeight = $state(0);
   let sheet = $state<HTMLElement>();
+  /** The largest height of the sheet. */
   let limitHeight = $state(0);
   let topHeight = $state(0);
   /** The height of the action bar, or of the bottom safe area without an action bar. */
@@ -108,8 +110,18 @@
 
   $effect(() => {
     if (screenHeight === 0) return;
-    if (panel) onCoveredArea({ bottom: 0, left: (sheet?.offsetLeft ?? 0) + sheetWidth });
-    else onCoveredArea({ bottom: size ? heights[size] : sheetHeight, left: 0 });
+    void [sheetWidth, sheetHeight];
+    let height = size && heights[size];
+    let side = panel;
+    let current = true;
+    // The sheet moves to its place only after the DOM update that follows the
+    // first measurement, so `sheetWidth` and `sheetHeight` can be too old here.
+    void tick().then(() => {
+      if (!current || !sheet) return;
+      if (side) onCoveredArea({ bottom: 0, left: sheet.offsetLeft + sheet.offsetWidth });
+      else onCoveredArea({ bottom: height ?? sheet.offsetHeight, left: 0 });
+    });
+    return () => (current = false);
   });
 
   /** The list scroll distance in CSS pixels that makes the header compact. */
@@ -230,7 +242,7 @@
 </script>
 
 <div class="screen" bind:clientWidth={screenWidth} bind:clientHeight={screenHeight}>
-  <div class="limit" bind:clientHeight={limitHeight}></div>
+  <div class="limit" class:panel={panel && !size} bind:clientHeight={limitHeight}></div>
   <section
     class="sheet"
     class:dragging={dragHeight !== null}
@@ -244,7 +256,12 @@
     bind:offsetHeight={sheetHeight}
     {@attach gestures}
   >
-    <div class="top" class:without-grabber={panel || !size} bind:clientHeight={topHeight}>
+    <div
+      class="top"
+      class:without-grabber={panel || !size}
+      class:without-line={!size && sheetHeight < limitHeight}
+      bind:clientHeight={topHeight}
+    >
       {#if size && !panel}
         <button
           class="grabber"
@@ -285,15 +302,22 @@
   .screen {
     /* Keeps a strip of the map visible below the top safe area. */
     --full-height: calc(100% - var(--safe-area-top) - 24px);
+    --panel-height: calc(
+      100% - 2 * var(--space-2) - var(--safe-area-top) - var(--safe-area-bottom)
+    );
     position: absolute;
     inset: 0;
     pointer-events: none;
   }
 
-  /* Measures the full height. */
+  /* Measures the largest height of the sheet. */
   .limit {
     position: absolute;
     height: var(--full-height);
+  }
+
+  .limit.panel {
+    height: var(--panel-height);
   }
 
   .sheet {
@@ -339,7 +363,8 @@
     right: auto;
     bottom: calc(var(--space-2) + var(--safe-area-bottom));
     left: calc(var(--space-2) + var(--safe-area-left));
-    width: min(380px, 46%);
+    /* `--panel-width` makes the panel narrower for short content. */
+    width: min(var(--panel-width, 380px), 46%);
     margin: 0;
     border-radius: var(--radius-sheet);
     box-shadow: var(--shadow-overlay);
@@ -347,7 +372,7 @@
 
   .sheet.panel.content-height {
     top: auto;
-    --max-height: calc(100% - 2 * var(--space-2) - var(--safe-area-top) - var(--safe-area-bottom));
+    --max-height: var(--panel-height);
   }
 
   .top,
@@ -357,6 +382,11 @@
 
   .top {
     border-bottom: 1px solid var(--color-separator);
+  }
+
+  /* Keeps the space of the line, so that the header does not move. */
+  .without-line {
+    border-bottom-color: transparent;
   }
 
   .without-grabber {

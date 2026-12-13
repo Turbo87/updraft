@@ -187,7 +187,7 @@ export class FakeClient implements UpdraftClient {
       { topic: 'settings', value: defaultSettings() },
       { topic: 'aircraft', value: aircraftFixture() },
       { topic: 'glidePerformance', value: { macCready: 0, bugs: 0, ballast: 0 } },
-      { topic: 'qnh', value: 1013.25 },
+      { topic: 'qnh', value: 1013 },
       { topic: 'externalDevices', value: [] },
       { topic: 'airspace', value: { generation: 0, sources: [] } },
       { topic: 'waypoints', value: { generation: 0, sources: [] } },

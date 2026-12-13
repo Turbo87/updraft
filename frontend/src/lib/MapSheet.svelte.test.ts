@@ -279,6 +279,8 @@ describe('MapSheet.svelte', () => {
       // The sheet gets the measured heights of the header and the list in the next frames.
       await settle();
       list.scrollTop = list.scrollHeight;
+      // The scroll event waits for an animation frame, which can take longer than `settle()`.
+      await expect.poll(() => compactChanges).toEqual([false, true]);
       await settle();
       expect(compactChanges).toEqual([false, true]);
       expect(list.scrollTop).toBe(23);
@@ -411,6 +413,24 @@ describe('MapSheet.svelte', () => {
       });
     });
 
+    it.each([
+      ['portrait', [400, 800]],
+      ['landscape', [800, 400]],
+    ] as [string, [number, number]][])(
+      'shows the line below the header only when the content scrolls in %s',
+      async (_name, viewport) => {
+        await renderContentSheet(viewport, 200, async (_onCoveredArea, rerender) => {
+          let top = page.getByText('Content').element().parentElement!.previousElementSibling!;
+          let lineColor = () => getComputedStyle(top).borderBottomColor;
+          await expect.poll(lineColor).toBe('rgba(0, 0, 0, 0)');
+          await rerender(1000);
+          await expect.poll(lineColor).not.toBe('rgba(0, 0, 0, 0)');
+          await rerender(200);
+          await expect.poll(lineColor).toBe('rgba(0, 0, 0, 0)');
+        });
+      },
+    );
+
     it('does not resize with a drag or the mouse wheel', async () => {
       await renderContentSheet([400, 800], 200, async () => {
         await expect.poll(bounds).toEqual([0, 532, 400, 268]);
@@ -430,6 +450,13 @@ describe('MapSheet.svelte', () => {
 
         await rerender(1000);
         await expect.poll(bounds).toEqual([8, 28, 368, 354]);
+      });
+    });
+
+    it('reports only the area of the panel while it opens', async () => {
+      await renderContentSheet([800, 400], 200, async (onCoveredArea) => {
+        await settle();
+        for (let [area] of onCoveredArea.mock.calls) expect(area).toEqual({ bottom: 0, left: 376 });
       });
     });
 

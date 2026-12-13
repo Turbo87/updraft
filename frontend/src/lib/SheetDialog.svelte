@@ -102,7 +102,7 @@
     left: 50%;
     box-sizing: border-box;
     width: min(calc(100% - 2 * var(--space-6)), 34rem);
-    max-height: calc(100dvh - 2 * var(--space-6));
+    max-height: calc(100% - 2 * var(--space-6));
     overflow-y: auto;
     overscroll-behavior: contain;
     padding: var(--space-6);
@@ -110,7 +110,7 @@
     background: var(--color-card-surface);
     box-shadow: var(--shadow-modal);
     color: var(--color-text);
-    translate: -50% -50%;
+    transform: translate(-50%, -50%);
   }
 
   @media not all and (min-width: 48rem) and (min-height: 36rem) {
@@ -120,7 +120,7 @@
       bottom: 0;
       left: 0;
       width: min(100%, 34rem);
-      max-height: calc(100dvh - var(--safe-area-top) - var(--space-4));
+      max-height: calc(100% - var(--safe-area-top) - var(--space-4));
       margin-inline: auto;
       padding-block: var(--space-4) calc(var(--space-5) + var(--safe-area-bottom));
       /* The space between the sheet and each side of the screen. The sheet does not cover it. */
@@ -128,7 +128,7 @@
       padding-inline: calc(var(--space-5) + max(0px, var(--safe-area-left) - var(--side-gap)))
         calc(var(--space-5) + max(0px, var(--safe-area-right) - var(--side-gap)));
       border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
-      translate: none;
+      transform: none;
     }
   }
 

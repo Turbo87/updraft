@@ -107,7 +107,7 @@
     left: 50%;
     display: grid;
     width: min(calc(100% - 2 * var(--space-5)), 28rem);
-    max-height: calc(100dvh - 2 * var(--space-5));
+    max-height: calc(100% - 2 * var(--space-5));
     overflow-y: auto;
     overflow-wrap: anywhere;
     padding: var(--space-6);
@@ -115,7 +115,7 @@
     background: var(--color-card-surface);
     box-shadow: var(--shadow-modal);
     color: var(--color-text);
-    translate: -50% -50%;
+    transform: translate(-50%, -50%);
   }
 
   :global(.confirm-dialog-title) {

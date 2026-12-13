@@ -22,6 +22,7 @@ get the state from `getMapInspector()`.
   import { outerRings } from '#lib/airspace-outline.js';
   import { getAppContext } from '#lib/app-context.js';
   import { isSelectingPosition, recordNavigation } from '#lib/map-inspector-history.svelte.js';
+  import { mapPadding, setPaddingInPlace } from '#lib/map-padding.js';
   import { setMapInspector } from './map-inspector';
   import { InspectionArrivals } from './nearby/[latitude]/[longitude]/arrivals.svelte';
   import { MapInspection } from './nearby/[latitude]/[longitude]/inspection.svelte';
@@ -32,9 +33,6 @@ get the state from `getMapInspector()`.
   const FIT_MARGIN = 32;
   /** The largest zoom of a fit. It keeps the surroundings of a small airspace visible. */
   const FIT_MAX_ZOOM = 12;
-
-  /** Space at the edges of the map container, in CSS pixels. */
-  type Padding = Record<'top' | 'right' | 'bottom' | 'left', number>;
 
   type Camera = { center: LngLatLike; zoom: number };
 
@@ -119,36 +117,6 @@ get the state from `getMapInspector()`.
   }
 
   /**
-   * Converts the sheet inset to map padding in CSS pixels, so that the visible
-   * map area excludes the sheet.
-   *
-   * The inset counts from the screen edges, but the padding counts from the
-   * edges of the map container.
-   */
-  function mapPadding(map: MapLibreMap): Padding {
-    let container = map.getContainer().getBoundingClientRect();
-    return {
-      top: 0,
-      right: 0,
-      bottom: Math.max(0, sheetInset.bottom - (window.innerHeight - container.bottom)),
-      left: Math.max(0, sheetInset.left - container.left),
-    };
-  }
-
-  /** Sets the map padding without a visible camera move. */
-  function setPaddingInPlace(map: MapLibreMap, padding: Padding) {
-    let { left, right, top, bottom } = padding;
-    let canvas = map.getCanvas();
-    map.jumpTo({
-      center: map.unproject([
-        (left + canvas.clientWidth - right) / 2,
-        (top + canvas.clientHeight - bottom) / 2,
-      ]),
-      padding,
-    });
-  }
-
-  /**
    * Shows the whole airspace in the visible map area.
    *
    * An airspace that is too large for the minimum zoom shows around the
@@ -160,7 +128,7 @@ get the state from `getMapInspector()`.
     let bounds = new LngLatBounds();
     for (let [longitude, latitude] of points) bounds.extend([longitude, latitude]);
 
-    let padding = mapPadding(map);
+    let padding = mapPadding(map, sheetInset);
     let camera = map.cameraForBounds(bounds, {
       bearing: map.getBearing(),
       maxZoom: FIT_MAX_ZOOM,
@@ -207,7 +175,7 @@ get the state from `getMapInspector()`.
       movedSinceSelection = false;
       if (size === 'peek') size = 'half';
       let center: LngLatLike = [position.longitudeDegrees, position.latitudeDegrees];
-      map.jumpTo({ center, zoom: restoring?.zoom, padding: mapPadding(map) });
+      map.jumpTo({ center, zoom: restoring?.zoom, padding: mapPadding(map, sheetInset) });
       // The open details end after this effect and restore the camera.
       if (cameraBeforeDetails) cameraBeforeDetails.center = center;
     });
@@ -249,17 +217,17 @@ get the state from `getMapInspector()`.
     untrack(() => {
       let airspace = mapState.selectedAirspace;
       if (airspace) {
-        if (movedSinceDetails) setPaddingInPlace(map, mapPadding(map));
+        if (movedSinceDetails) setPaddingInPlace(map, mapPadding(map, sheetInset));
         else fitAirspace(map, airspace);
         return;
       }
       if (restoring) {
-        restoreCamera(map, restoring, mapPadding(map));
+        restoreCamera(map, restoring, mapPadding(map, sheetInset));
         return;
       }
       let position = selectedPosition;
       map.easeTo({
-        padding: mapPadding(map),
+        padding: mapPadding(map, sheetInset),
         ...(position &&
           !movedSinceSelection && {
             center: [position.longitudeDegrees, position.latitudeDegrees] as [number, number],

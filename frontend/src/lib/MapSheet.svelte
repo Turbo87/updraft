@@ -19,7 +19,8 @@
      * The height of a bottom sheet. A drag, the mouse wheel, and the grabber change it.
      *
      * Without a size, the sheet is as high as its content, up to the height of
-     * `full`, and the user cannot resize it.
+     * `full`, and the user cannot resize it. The line below the header then
+     * shows only when the content is too high for the sheet and scrolls.
      */
     size?: SheetSize;
     /** The header. It gets `compact` while the list is scrolled away from its top. */
@@ -61,6 +62,7 @@
   let sheetWidth = $state(0);
   let sheetHeight = $state(0);
   let sheet = $state<HTMLElement>();
+  /** The largest height of the sheet. */
   let limitHeight = $state(0);
   let topHeight = $state(0);
   /** The height of the action bar, or of the bottom safe area without an action bar. */
@@ -240,7 +242,7 @@
 </script>
 
 <div class="screen" bind:clientWidth={screenWidth} bind:clientHeight={screenHeight}>
-  <div class="limit" bind:clientHeight={limitHeight}></div>
+  <div class="limit" class:panel={panel && !size} bind:clientHeight={limitHeight}></div>
   <section
     class="sheet"
     class:dragging={dragHeight !== null}
@@ -254,7 +256,12 @@
     bind:offsetHeight={sheetHeight}
     {@attach gestures}
   >
-    <div class="top" class:without-grabber={panel || !size} bind:clientHeight={topHeight}>
+    <div
+      class="top"
+      class:without-grabber={panel || !size}
+      class:without-line={!size && sheetHeight < limitHeight}
+      bind:clientHeight={topHeight}
+    >
       {#if size && !panel}
         <button
           class="grabber"
@@ -295,15 +302,22 @@
   .screen {
     /* Keeps a strip of the map visible below the top safe area. */
     --full-height: calc(100% - var(--safe-area-top) - 24px);
+    --panel-height: calc(
+      100% - 2 * var(--space-2) - var(--safe-area-top) - var(--safe-area-bottom)
+    );
     position: absolute;
     inset: 0;
     pointer-events: none;
   }
 
-  /* Measures the full height. */
+  /* Measures the largest height of the sheet. */
   .limit {
     position: absolute;
     height: var(--full-height);
+  }
+
+  .limit.panel {
+    height: var(--panel-height);
   }
 
   .sheet {
@@ -357,7 +371,7 @@
 
   .sheet.panel.content-height {
     top: auto;
-    --max-height: calc(100% - 2 * var(--space-2) - var(--safe-area-top) - var(--safe-area-bottom));
+    --max-height: var(--panel-height);
   }
 
   .top,
@@ -367,6 +381,11 @@
 
   .top {
     border-bottom: 1px solid var(--color-separator);
+  }
+
+  /* Keeps the space of the line, so that the header does not move. */
+  .without-line {
+    border-bottom-color: transparent;
   }
 
   .without-grabber {

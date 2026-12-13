@@ -411,6 +411,24 @@ describe('MapSheet.svelte', () => {
       });
     });
 
+    it.each([
+      ['portrait', [400, 800]],
+      ['landscape', [800, 400]],
+    ] as [string, [number, number]][])(
+      'shows the line below the header only when the content scrolls in %s',
+      async (_name, viewport) => {
+        await renderContentSheet(viewport, 200, async (_onCoveredArea, rerender) => {
+          let top = page.getByText('Content').element().parentElement!.previousElementSibling!;
+          let lineColor = () => getComputedStyle(top).borderBottomColor;
+          await expect.poll(lineColor).toBe('rgba(0, 0, 0, 0)');
+          await rerender(1000);
+          await expect.poll(lineColor).not.toBe('rgba(0, 0, 0, 0)');
+          await rerender(200);
+          await expect.poll(lineColor).toBe('rgba(0, 0, 0, 0)');
+        });
+      },
+    );
+
     it('does not resize with a drag or the mouse wheel', async () => {
       await renderContentSheet([400, 800], 200, async () => {
         await expect.poll(bounds).toEqual([0, 532, 400, 268]);

@@ -11,7 +11,7 @@
       docs: {
         description: {
           component:
-            'Use the Main Menu as the direct entry from the Flight View. One card groups the flight pages, the aircraft, and the QNH, which opens a sheet over the Flight View. One card opens Settings, Debug recordings, and About. Show the build date. Keep it visible as an em dash when its data is unavailable. Show the New flight action only while a recording exists.',
+            'Use the Main Menu as the direct entry from the Flight View. One card groups the flight pages, the aircraft, and the QNH, which opens a sheet over the Flight View. One card opens Settings, Debug recordings, and About. Show the build date. Keep it visible as an em dash when its data is unavailable. New flight is always available, because it also resets the values of the day.',
         },
       },
     },
@@ -32,7 +32,7 @@
 </Story>
 <Story name="Unknown values" asChild>
   <div class="main-menu-story">
-    <MainMenuScreen qnh={1013} onOpenQnh={() => {}} />
+    <MainMenuScreen qnh={1013} onOpenQnh={() => {}} onNewFlight={() => {}} />
   </div>
 </Story>
 

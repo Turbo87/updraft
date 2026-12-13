@@ -14,7 +14,7 @@
     qnh: number;
     onOpenQnh: () => void;
     buildDate?: string;
-    onNewFlight?: () => void;
+    onNewFlight: () => void;
     onQuit?: () => void;
   };
 
@@ -87,15 +87,13 @@
       </div>
     </Card>
   </nav>
-  {#if onNewFlight}
-    <section class="action">
-      <p>{m.new_flight_hint()}</p>
-      <Button size="large" style="width: 100%" variant="destructive-outline" onclick={onNewFlight}>
-        <span aria-hidden="true" class="i-mdi-restart action-icon"></span>
-        {m.new_flight()}
-      </Button>
-    </section>
-  {/if}
+  <section class="action">
+    <p>{m.new_flight_hint()}</p>
+    <Button size="large" style="width: 100%" variant="destructive-outline" onclick={onNewFlight}>
+      <span aria-hidden="true" class="i-mdi-restart action-icon"></span>
+      {m.new_flight()}
+    </Button>
+  </section>
   {#if onQuit}
     <section class="action">
       <p>{m.quit_app_hint()}</p>

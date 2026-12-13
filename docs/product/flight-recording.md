@@ -42,9 +42,9 @@ resets the wind, the other fused values, and the
 flight** keeps the current recording. See
 [The wall clock starts a new recording, and data jumps ask the pilot](../adr/0005-the-wall-clock-starts-a-new-recording-and-data-jumps-ask-the-pilot.md).
 
-While a recording exists, the Main Menu has a **New flight** action. The
-action asks for a confirmation, because it deletes the current recording.
-After the confirmation, it has the same effect as the answer **New flight**.
+The Main Menu always has a **New flight** action, because the pilot can set
+values of the day without a recording. The action asks for a confirmation. After
+the confirmation, it has the same effect as the answer **New flight**.
 
 Updraft keeps only the current recording. It commits each sample in a separate
 transaction. A committed sample survives an app crash and an Android process

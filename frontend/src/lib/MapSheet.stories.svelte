@@ -3,11 +3,11 @@
 
   import { defineMeta } from '@storybook/sveltekit';
 
-  import ResizableSheet from './ResizableSheet.svelte';
+  import MapSheet from './MapSheet.svelte';
 
   const { Story } = defineMeta({
-    title: 'Components/ResizableSheet',
-    component: ResizableSheet,
+    title: 'Components/MapSheet',
+    component: MapSheet,
     parameters: {
       docs: {
         description: {
@@ -21,11 +21,11 @@
 
 {#snippet sheet(size: SheetSize, landscape = false)}
   <div class="map-placeholder" class:landscape>
-    <ResizableSheet label="Nearby" {size} onCoveredArea={() => {}}>
+    <MapSheet label="Nearby" {size} onCoveredArea={() => {}}>
       {#snippet header()}<p class="placeholder header">Header</p>{/snippet}
       {#each { length: 20 }, row (row)}<p class="placeholder">Row {row + 1}</p>{/each}
       {#snippet actions()}<p class="placeholder">Actions</p>{/snippet}
-    </ResizableSheet>
+    </MapSheet>
   </div>
 {/snippet}
 

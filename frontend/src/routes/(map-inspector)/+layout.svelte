@@ -3,7 +3,7 @@
 Owns the state that the pages of the map inspector share, and controls the map
 while the sheet is open.
 
-The layout renders only the page. Each page renders its own `ResizableSheet`,
+The layout renders only the page. Each page renders its own `MapSheet`,
 because a page cannot pass header and action bar snippets to a layout. Pages
 get the state from `getMapInspector()`.
 -->

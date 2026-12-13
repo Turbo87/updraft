@@ -4,10 +4,10 @@
   import { calculateDistanceAndBearing } from '#lib/geographic-position.js';
   import IconButton from '#lib/IconButton.svelte';
   import { returnToMap } from '#lib/map-inspector-history.svelte.js';
+  import MapSheet from '#lib/MapSheet.svelte';
   import { m } from '#lib/paraglide/messages.js';
   import { getLocale } from '#lib/paraglide/runtime.js';
   import PinTargetButton from '#lib/PinTargetButton.svelte';
-  import ResizableSheet from '#lib/ResizableSheet.svelte';
   import { getMapInspector } from '../../../map-inspector';
   import InspectorHeader from './InspectorHeader.svelte';
   import InspectorResults from './InspectorResults.svelte';
@@ -42,7 +42,7 @@
   });
 </script>
 
-<ResizableSheet
+<MapSheet
   label={m.nearby_heading()}
   bind:size={inspector.size}
   bind:scrollTop={inspector.listScrollTop}
@@ -84,7 +84,7 @@
   {:else}
     <p class="invalid" role="alert">{m.invalid_inspection()}</p>
   {/if}
-</ResizableSheet>
+</MapSheet>
 
 {#snippet actions()}
   {#if error}<p class="error" role="alert">{m.navigation_failed()}</p>{/if}

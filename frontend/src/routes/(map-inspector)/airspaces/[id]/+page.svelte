@@ -3,9 +3,9 @@
 
   import { getAppContext } from '#lib/app-context.js';
   import { canGoBackToList, goBackToList, returnToMap } from '#lib/map-inspector-history.svelte.js';
+  import MapSheet from '#lib/MapSheet.svelte';
   import { m } from '#lib/paraglide/messages.js';
   import { getLocale } from '#lib/paraglide/runtime.js';
-  import ResizableSheet from '#lib/ResizableSheet.svelte';
   import { getMapInspector } from '../../map-inspector';
   import AirspaceDetails from './AirspaceDetails.svelte';
   import AirspaceHeader from './AirspaceHeader.svelte';
@@ -30,11 +30,7 @@
   });
 </script>
 
-<ResizableSheet
-  label={m.airspace_label()}
-  bind:size={inspector.size}
-  onCoveredArea={inspector.setInset}
->
+<MapSheet label={m.airspace_label()} bind:size={inspector.size} onCoveredArea={inspector.setInset}>
   {#snippet header({ compact }: { compact: boolean })}
     <AirspaceHeader
       airspace={mapState.selectedAirspace}
@@ -69,7 +65,7 @@
         : m.airspace_details_loading()}
     </p>
   {/if}
-</ResizableSheet>
+</MapSheet>
 
 <style>
   .status {

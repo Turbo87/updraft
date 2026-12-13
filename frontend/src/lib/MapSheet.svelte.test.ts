@@ -6,7 +6,7 @@ import { page } from 'vitest/browser';
 import '../app.css';
 
 import { withViewport } from '#lib/viewport.fixture.js';
-import ResizableSheet from './ResizableSheet.svelte';
+import MapSheet from './MapSheet.svelte';
 
 const props = {
   label: 'Nearby',
@@ -28,7 +28,7 @@ const props = {
 async function renderSheet(
   run: (
     onCoveredArea: ReturnType<typeof vi.fn>,
-    rendered: Awaited<ReturnType<typeof render<typeof ResizableSheet>>>,
+    rendered: Awaited<ReturnType<typeof render<typeof MapSheet>>>,
   ) => Promise<void>,
   extraProps: { scrollTop?: number } = {},
 ) {
@@ -37,7 +37,7 @@ async function renderSheet(
     root.style.setProperty('--safe-area-top', '20px');
     root.style.setProperty('--duration-base', '0s');
     let onCoveredArea = vi.fn();
-    let rendered = await render(ResizableSheet, {
+    let rendered = await render(MapSheet, {
       ...props,
       ...extraProps,
       size: 'half',
@@ -93,7 +93,7 @@ function wheel(target: Element, deltaY: number): WheelEvent {
   return event;
 }
 
-describe('ResizableSheet.svelte', () => {
+describe('MapSheet.svelte', () => {
   it('opens at half of the screen and reports the covered map height', async () => {
     await renderSheet(async (onCoveredArea) => {
       await expect.poll(() => onCoveredArea.mock.lastCall).toEqual([{ bottom: 440, left: 0 }]);
@@ -196,7 +196,7 @@ describe('ResizableSheet.svelte', () => {
       await page.viewport(800, 400);
       root.style.setProperty('--safe-area-left', '30px');
       let onCoveredArea = vi.fn();
-      await render(ResizableSheet, { ...props, size: 'peek', onCoveredArea });
+      await render(MapSheet, { ...props, size: 'peek', onCoveredArea });
       let sheet = page.getByRole('region', { name: 'Nearby' });
 
       // The panel is 46 % of the screen wide and 8 pixels from the screen edges.
@@ -250,7 +250,7 @@ describe('ResizableSheet.svelte', () => {
         [800, 400],
       ]) {
         await page.viewport(width, height);
-        let { unmount } = await render(ResizableSheet, {
+        let { unmount } = await render(MapSheet, {
           ...props,
           header,
           size: 'full',
@@ -281,7 +281,7 @@ describe('ResizableSheet.svelte', () => {
       await page.viewport(400, 800);
       root.style.setProperty('--safe-area-bottom', '30px');
       root.style.setProperty('--duration-base', '0s');
-      await render(ResizableSheet, {
+      await render(MapSheet, {
         ...props,
         actions: undefined,
         size: 'peek',

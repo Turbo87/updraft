@@ -9,7 +9,7 @@ import { createContext } from 'svelte';
 /**
  * The state of the map inspector, which the layout of the route group owns.
  *
- * Each page in the group renders its own `ResizableSheet` and connects it to
+ * Each page in the group renders its own `MapSheet` and connects it to
  * this state.
  */
 export type MapInspector = {

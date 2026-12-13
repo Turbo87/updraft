@@ -378,8 +378,11 @@ impl private::Sealed for RestoreNavigationTarget {}
 pub struct SetTaskSaveFailed(pub bool);
 impl private::Sealed for SetTaskSaveFailed {}
 
-/// Answers the flight boundary question with New flight. The next fix
-/// starts a new recording.
+/// Starts a new flight at the request of the pilot, also as the answer to
+/// the flight boundary question.
+///
+/// This resets the values of the day and the fused values immediately. The
+/// next fix starts a new recording.
 #[derive(Debug)]
 pub struct StartNewFlight;
 impl private::Sealed for StartNewFlight {}

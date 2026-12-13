@@ -48,28 +48,34 @@ Settings route is open. A return to the Flight View therefore keeps temporary ma
 
 The Flight controls page contains the session controls. Its MacCready control
 uses the selected vertical-speed unit. MC defaults to 0.0 m/s and accepts finite,
-nonnegative values. It remains active during navigation and resets when Updraft
-restarts. The core publishes it through the separate `GlidePerformance` topic.
+nonnegative values. It remains active during navigation. The core publishes it
+through the separate `GlidePerformance` topic.
 Settings writes exclude these session controls.
 
 Bugs specifies the percentage of clean performance lost. Zero means clean,
 and 10% means a 10% loss. Fractional percentages are accepted. Values must be
-at least zero and less than 100%. Bugs resets to zero on restart. It adjusts
-the active polar and updates netto immediately. Changing the aircraft retains
-the current bugs value.
+at least zero and less than 100%. Bugs defaults to zero. It adjusts the active
+polar and updates netto immediately. Changing the aircraft retains the current
+bugs value.
 
 Ballast specifies litres of water added to the active polar's reference mass,
-at 1 kg per litre. It accepts finite, nonnegative values and resets to zero on
-restart. It adjusts the active polar and netto. Changing the aircraft
+at 1 kg per litre. It accepts finite, nonnegative values and defaults to zero.
+It adjusts the active polar and netto. Changing the aircraft
 retains the current ballast value. MC, bugs, and ballast changes also request
 new waypoint arrival calculations.
 
 QNH specifies the local sea-level pressure in hPa. It defaults to 1013 hPa, the
 standard pressure without its fraction, and accepts values from 850 hPa to
 1100 hPa. The [control sheet](flight-view.md#control-sheets) for the QNH changes
-it. QNH resets to the default on restart. The core publishes it through the
-separate `qnh` topic. The [airspace details](airspace.md#map-and-details) use it
-to convert flight levels to altitudes above mean sea level.
+it. The core publishes it through the separate `qnh` topic. The
+[airspace details](airspace.md#map-and-details) use it to convert flight levels
+to altitudes above mean sea level.
+
+## Values of the day
+
+MC, bugs, ballast, and the QNH are the values of the day. A restart and a
+[new flight](flight-recording.md#recording) reset them to their defaults. Nothing
+else resets them. They stay when a new recording starts automatically.
 
 ## Ownership and updates
 

@@ -96,7 +96,9 @@ impl TryFrom<f64> for Bugs {
 #[error("Bugs must be between 0% and less than 100%")]
 pub struct InvalidBugs;
 
-/// Session controls that reset when the core starts.
+/// The values of the day that change the glide performance.
+///
+/// They reset when the core starts and with [`crate::StartNewFlight`].
 #[derive(Clone, Copy, Debug, Default, PartialEq, Serialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]

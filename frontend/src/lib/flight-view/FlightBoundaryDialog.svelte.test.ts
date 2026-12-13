@@ -34,7 +34,9 @@ describe('FlightBoundaryDialog.svelte', () => {
     await expect.element(dialog).toBeVisible();
     await expect
       .element(dialog)
-      .toHaveAccessibleDescription(`${cause} New flight deletes the current flight recording.`);
+      .toHaveAccessibleDescription(
+        `${cause} New flight resets MC, bugs, ballast, and QNH, and deletes the current flight recording.`,
+      );
     await expect.element(page.getByRole('button', { name: 'Continue flight' })).toHaveFocus();
   });
 

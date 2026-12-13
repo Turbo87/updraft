@@ -1,7 +1,8 @@
 use super::super::*;
 use super::support::at;
 use crate::{
-    Ballast, Bugs, ConnectionSpec, GetGlideSnapshot, RemoveAircraftError, UnknownAircraft,
+    Ballast, Bugs, ConnectionSpec, GetGlideSnapshot, RemoveAircraftError, StartNewFlight,
+    UnknownAircraft,
 };
 use claims::{assert_err_eq, assert_none, assert_ok, assert_some, assert_some_eq};
 use uuid::Uuid;
@@ -158,6 +159,21 @@ fn changed_aircraft_keeps_bugs_and_ballast() {
     fly(&mut expected);
     expected.apply(SetBugs { bugs }, at(1_000));
     expected.apply(SetBallast { ballast }, at(1_000));
+    assert_eq!(core.instruments(), expected.instruments());
+}
+
+#[test]
+fn new_flight_removes_bugs_and_ballast_from_netto() {
+    let mut core = core_with(profiles("ls-8", "15m"));
+    let bugs = assert_ok!(Bugs::try_from(10.0));
+    core.apply(SetBugs { bugs }, at(0));
+    let ballast = assert_ok!(Ballast::try_from(100.5));
+    core.apply(SetBallast { ballast }, at(0));
+    core.apply(StartNewFlight, at(0));
+    fly(&mut core);
+
+    let mut expected = core_with(profiles("ls-8", "15m"));
+    fly(&mut expected);
     assert_eq!(core.instruments(), expected.instruments());
 }
 

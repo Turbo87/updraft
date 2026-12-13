@@ -166,14 +166,17 @@ fn values_of_the_day(core: &Core) -> Vec<Topic> {
 }
 
 #[test]
-fn new_flight_keeps_the_values_of_the_day() {
+fn new_flight_resets_the_values_of_the_day() {
     let mut core = Core::new(SettingsSnapshot::default());
+    let defaults = values_of_the_day(&core);
     set_values_of_the_day(&mut core);
-    let before = values_of_the_day(&core);
 
-    core.apply(StartNewFlight, at(1_000));
+    let effects = core.apply(StartNewFlight, at(1_000)).effects;
 
-    assert_eq!(values_of_the_day(&core), before);
+    let expected: Vec<_> = defaults.iter().cloned().map(Effect::Emit).collect();
+    assert_eq!(effects, expected);
+    assert_eq!(values_of_the_day(&core), defaults);
+    assert_eq!(core.apply(StartNewFlight, at(2_000)).effects, []);
 }
 
 #[test]

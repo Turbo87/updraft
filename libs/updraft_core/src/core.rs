@@ -1196,6 +1196,22 @@ impl Input for ReplaceFlarmnetDatabase {
 }
 
 impl Core {
+    /// Resets the values of the day and returns the topics that changed.
+    fn reset_values_of_the_day(&mut self) -> Vec<Effect> {
+        let mut effects = Vec::new();
+        if self.qnh != Qnh::default() {
+            self.qnh = Qnh::default();
+            effects.push(Effect::emit(Topic::Qnh(self.qnh)));
+        }
+        if self.glide_performance != GlidePerformance::default() {
+            self.glide_performance = GlidePerformance::default();
+            self.sensor_fusion.set_polar(self.glide_polar());
+            let topic = Topic::GlidePerformance(self.glide_performance);
+            effects.push(Effect::emit(topic));
+        }
+        effects
+    }
+
     fn glide_polar(&self) -> Option<GlidePolar> {
         self.glide_performance.glide_polar(&self.aircraft)
     }
@@ -1522,11 +1538,12 @@ impl Input for crate::StartNewFlight {
         core.flight_boundary_question = None;
         core.recorder.start_new_flight();
         core.sensor_fusion.reset();
+        let mut effects = core.reset_values_of_the_day();
         let after = core.instruments();
-        if after == before {
-            return Update::empty();
+        if after != before {
+            effects.push(Effect::emit(after.as_topic()));
         }
-        Update::effects(vec![Effect::emit(after.as_topic())])
+        Update::effects(effects)
     }
 }
 impl Input for crate::ContinueFlight {

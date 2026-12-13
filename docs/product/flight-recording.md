@@ -36,8 +36,9 @@ from one client closes the dialog on all clients. The core does not store the
 open question. After a restart, the position jump check opens it again when
 the position is still far from the last restored sample.
 
-The answer **New flight** starts a new recording at the next fix and resets the
-wind and the other fused values. The task route stays. The answer **Continue
+The answer **New flight** starts a new recording at the next fix. It immediately
+resets the wind, the other fused values, and the
+[values of the day](settings.md#values-of-the-day). The task route stays. The answer **Continue
 flight** keeps the current recording. See
 [The wall clock starts a new recording, and data jumps ask the pilot](../adr/0005-the-wall-clock-starts-a-new-recording-and-data-jumps-ask-the-pilot.md).
 

@@ -169,6 +169,9 @@ the reached task points and the start and finish times, derived from the flight 
 **Trail**:
 the map rendering of the current flight recording. Also called snail trail.
 
+**Values of the day**:
+the values that the pilot sets for one flight, such as MC, bugs, ballast, and the QNH. They do not belong to the aircraft.
+
 **Vario**:
 the total-energy vertical speed. It excludes altitude changes that come from airspeed changes. Also called compensated vario.
 _Avoid_: TE vario

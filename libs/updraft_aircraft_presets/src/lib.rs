@@ -180,9 +180,10 @@
 //!
 //! ## Alternative names
 //!
-//! Add the names from the type certificate and the common names in FlarmNet.
-//! Skip spellings that differ only in case, spaces, or hyphens, and names that
-//! only add the span or the winglets.
+//! [`match_type_name()`] uses these names to find the preset for a type from
+//! FlarmNet. Add the names from the type certificate and the common names in
+//! FlarmNet. Skip spellings that differ only in case, spaces, or hyphens, and
+//! names that only add the span or the winglets.
 //!
 //! # Examples
 //!
@@ -318,6 +319,7 @@
 mod configuration;
 mod families;
 mod preset;
+mod type_name;
 pub mod units;
 
 pub use configuration::{
@@ -326,3 +328,4 @@ pub use configuration::{
 };
 pub use families::FAMILIES;
 pub use preset::{Drive, Engine, Equipment, Family, Fuel, Preset, Seats, TrimBallast};
+pub use type_name::{TypeNameMatch, match_type_name};

@@ -56,6 +56,7 @@ pub fn spawn_driver(snapshot: SettingsSnapshot, airspace: AirspaceState) -> Driv
         snapshot,
         example_aircraft(),
         airspace,
+        None,
         Default::default(),
         Callbacks::default(),
         Duration::from_millis(100),

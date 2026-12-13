@@ -5,9 +5,10 @@ use crate::ownship::Selected;
 use crate::settings::SettingsSnapshot;
 use crate::topic::{GpsInstruments, Instruments};
 use crate::traffic::{PublishedTrafficTarget, TrafficDelta, TrafficUpdate};
-use claims::assert_some;
+use crate::{Ballast, Bugs, MacCready};
+use claims::{assert_ok, assert_some};
 use updraft_geo::LatLon;
-use updraft_units::{Angle, EllipsoidAltitude, Length, Speed};
+use updraft_units::{Angle, EllipsoidAltitude, Length, Pressure, Speed};
 
 pub const RMC: &[u8] = b"$GPRMC,120000.00,A,5049.38,N,00611.16,E,45.0,270.0,010126,,,A\r\n";
 pub const RMC_SECOND_DEVICE: &[u8] =
@@ -156,6 +157,36 @@ pub fn last_known_selection<T: std::fmt::Debug>(state: DomainState<T>) -> Select
         panic!("expected a last-known selection, got {state:?}");
     };
     selected
+}
+
+/// Sets MC, bugs, ballast, and the QNH to values that are not the defaults.
+pub fn set_values_of_the_day(core: &mut Core) {
+    let mac_cready = assert_ok!(MacCready::try_from(1.5));
+    core.apply(SetMacCready { mac_cready }, at(0));
+    let bugs = assert_ok!(Bugs::try_from(10.0));
+    core.apply(SetBugs { bugs }, at(0));
+    let ballast = assert_ok!(Ballast::try_from(100.5));
+    core.apply(SetBallast { ballast }, at(0));
+    let qnh = assert_ok!(Qnh::try_from(Pressure::from_hectopascals(1008.0)));
+    core.apply(SetQnh { qnh }, at(0));
+}
+
+/// Returns the topics with MC, bugs, ballast, and the QNH.
+pub fn values_of_the_day(core: &Core) -> Vec<Topic> {
+    let mut topics = core.topics();
+    topics.retain(|topic| matches!(topic, Topic::GlidePerformance(_) | Topic::Qnh(_)));
+    topics
+}
+
+/// Adds a device that supplies airspeed, vario, and pressure altitude for 1 s.
+pub fn fly(core: &mut Core) {
+    let input = b"$LXWP0,Y,108,1000,1,1,1,1,1,1,239,174,10\r\n$PGRMZ,1000,m,2\r\n";
+    let connection = ConnectionSpec::tcp("127.0.0.1", 4353);
+    let device = core
+        .apply(AddExternalDevice::new(connection), at(0))
+        .response;
+    core.apply(Bytes::new(device, input), at(0));
+    core.apply(Bytes::new(device, input), at(1_000));
 }
 
 /// Returns the topic emissions without the trail topic, which follows each

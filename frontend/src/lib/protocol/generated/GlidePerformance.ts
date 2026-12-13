@@ -4,6 +4,8 @@ import type { Bugs } from "./Bugs";
 import type { MacCready } from "./MacCready";
 
 /**
- * Session controls that reset when the core starts.
+ * The values of the day that change the glide performance.
+ *
+ * [`crate::ValuesOfTheDay`] stores them across a restart.
  */
 export type GlidePerformance = { macCready: MacCready, bugs: Bugs, ballast: Ballast, };

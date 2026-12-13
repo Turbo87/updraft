@@ -229,6 +229,7 @@ pub fn driver_with_spp_addresses(addresses: &[&str]) -> DriverHandle {
         },
         example_aircraft(),
         AirspaceState::none_at_startup(),
+        None,
         Default::default(),
         Callbacks::default(),
         Duration::from_secs(60),

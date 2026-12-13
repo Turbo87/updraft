@@ -266,6 +266,7 @@ mod tests {
             SettingsSnapshot::default(),
             example_aircraft(),
             AirspaceState::none_at_startup(),
+            None,
             Default::default(),
             Callbacks {
                 persist_aircraft: Box::new(move |aircraft| {
@@ -328,6 +329,7 @@ mod tests {
             SettingsSnapshot::default(),
             profiles,
             AirspaceState::none_at_startup(),
+            None,
             Default::default(),
             Callbacks {
                 persist_aircraft: Box::new(move |aircraft| {

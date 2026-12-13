@@ -46,30 +46,57 @@ this origin. Device creation and editing use routes below `/settings/devices`.
 The root layout keeps the Flight View and map mounted while the Main Menu or a
 Settings route is open. A return to the Flight View therefore keeps temporary map state.
 
-The Flight controls page contains the session controls. Its MacCready control
+The Flight controls page contains MC, bugs, and ballast. Its MacCready control
 uses the selected vertical-speed unit. MC defaults to 0.0 m/s and accepts finite,
-nonnegative values. It remains active during navigation and resets when Updraft
-restarts. The core publishes it through the separate `GlidePerformance` topic.
-Settings writes exclude these session controls.
+nonnegative values. It remains active during navigation. The core publishes it
+through the separate `GlidePerformance` topic.
+Settings writes exclude the [values of the day](#values-of-the-day).
 
 Bugs specifies the percentage of clean performance lost. Zero means clean,
 and 10% means a 10% loss. Fractional percentages are accepted. Values must be
-at least zero and less than 100%. Bugs resets to zero on restart. It adjusts
-the active polar and updates netto immediately. Changing the aircraft retains
-the current bugs value.
+at least zero and less than 100%. Bugs defaults to zero. It adjusts the active
+polar and updates netto immediately. Changing the aircraft retains the current
+bugs value.
 
 Ballast specifies litres of water added to the active polar's reference mass,
-at 1 kg per litre. It accepts finite, nonnegative values and resets to zero on
-restart. It adjusts the active polar and netto. Changing the aircraft
+at 1 kg per litre. It accepts finite, nonnegative values and defaults to zero.
+It adjusts the active polar and netto. Changing the aircraft
 retains the current ballast value. MC, bugs, and ballast changes also request
 new waypoint arrival calculations.
 
 QNH specifies the local sea-level pressure in hPa. It defaults to 1013 hPa, the
 standard pressure without its fraction, and accepts values from 850 hPa to
 1100 hPa. The [control sheet](flight-view.md#control-sheets) for the QNH changes
-it. QNH resets to the default on restart. The core publishes it through the
-separate `qnh` topic. The [airspace details](airspace.md#map-and-details) use it
-to convert flight levels to altitudes above mean sea level.
+it. The core publishes it through the separate `qnh` topic. The
+[airspace details](airspace.md#map-and-details) use it to convert flight levels
+to altitudes above mean sea level.
+
+## Values of the day
+
+MC, bugs, ballast, and the QNH are the values of the day. Two events reset them
+to their defaults:
+
+- Updraft starts 3 or more hours after it last ran.
+- The pilot starts a [new flight](flight-recording.md#recording).
+
+Nothing else resets them. They stay when a new recording starts automatically.
+They also stay when the operating system suspends Updraft and resumes it later
+without a restart.
+
+The Tauri shell stores the values and the time when Updraft last ran in
+`values-of-the-day.json`, beside `settings.json`. It uses the same atomic
+background writes as for the [settings](#persistence). The core requests a write
+after each change of a value. It also requests a write once per minute while
+Updraft runs, because Android can kill the process without notice. After such a
+kill, the stored time is up to one minute old.
+
+The 3 hours use the system clock. When the stored time is in the future, the
+clock moved back, and the values stay. Updraft cannot detect a clock that moved
+forward.
+
+A missing file loads the defaults. An unreadable or malformed file causes a
+warning and also loads the defaults. The next write replaces that file, because
+the pilot can enter the values again quickly.
 
 ## Ownership and updates
 

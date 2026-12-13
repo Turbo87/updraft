@@ -1,6 +1,7 @@
 use super::*;
 use crate::flight_recording::{self, FlightRecording};
 use crate::test_support::{example_aircraft, spawn_driver};
+use crate::values_of_the_day::ValuesOfTheDayFile;
 use approx::assert_abs_diff_eq;
 use claims::{assert_ok, assert_some, assert_some_eq};
 use std::{
@@ -45,6 +46,7 @@ pub fn spawn(
         snapshot,
         example_aircraft(),
         AirspaceState::none_at_startup(),
+        None,
         Default::default(),
         Callbacks {
             open,
@@ -287,6 +289,7 @@ async fn locale_changes_reach_subscribers_and_persistence() {
         snapshot(),
         example_aircraft(),
         no_airspace(),
+        None,
         Default::default(),
         Callbacks {
             persist_settings: Box::new(move |snapshot| {
@@ -345,6 +348,7 @@ async fn replay_writes_one_flight_recording_row_for_each_fix() {
         snapshot(),
         example_aircraft(),
         no_airspace(),
+        None,
         Default::default(),
         Callbacks {
             record: Box::new(record),
@@ -404,6 +408,7 @@ async fn driver_restores_the_recording_before_it_starts_transports() {
         snapshot(),
         example_aircraft(),
         no_airspace(),
+        None,
         StoredRecording {
             samples: vec![updraft_core::StoredSample {
                 sample: stale_sample(),
@@ -445,6 +450,7 @@ async fn relaunch_empties_a_recording_that_the_shell_stored_more_than_3_hours_ag
         snapshot(),
         example_aircraft(),
         no_airspace(),
+        None,
         stored,
         Callbacks {
             record: Box::new(record),
@@ -475,6 +481,7 @@ async fn start_asks_for_a_transport_per_configured_connection() {
         snapshot(),
         example_aircraft(),
         no_airspace(),
+        None,
         Default::default(),
         Callbacks {
             open: Box::new(move |device_id, spec, _position, _handle| {
@@ -517,6 +524,7 @@ async fn transports_receive_the_position_of_their_device() {
         snapshot,
         example_aircraft(),
         no_airspace(),
+        None,
         Default::default(),
         Callbacks {
             open: Box::new(move |_device_id, spec, position, _handle| {
@@ -553,6 +561,7 @@ async fn admitted_input_survives_a_dropped_response_receiver() {
         snapshot(),
         example_aircraft(),
         no_airspace(),
+        None,
         Default::default(),
         Callbacks {
             persist_settings: Box::new(move |snapshot| {
@@ -608,6 +617,7 @@ async fn external_device_mutations_drive_one_worker_and_complete_snapshots() {
         SettingsSnapshot::default(),
         example_aircraft(),
         no_airspace(),
+        None,
         Default::default(),
         Callbacks {
             open: Box::new(move |device_id, spec, _position, _handle| {
@@ -826,4 +836,60 @@ fn active_transports_closing_an_unknown_id_is_a_no_op() {
 
     transports.close(device_id);
     assert_eq!(stops.load(Ordering::SeqCst), 1);
+}
+
+#[tokio::test]
+async fn relaunch_restores_the_values_of_the_day_and_persists_them_with_a_new_time() {
+    let directory = tempfile::tempdir().unwrap();
+    let file = ValuesOfTheDayFile::new(directory.path());
+    let spawn = || {
+        Driver::spawn(
+            snapshot(),
+            example_aircraft(),
+            no_airspace(),
+            file.load(),
+            Default::default(),
+            Callbacks {
+                persist_values_of_the_day: Box::new(file.clone().writer()),
+                ..Callbacks::default()
+            },
+            Duration::from_secs(60),
+        )
+    };
+    let first = spawn();
+    let pressure = updraft_units::Pressure::from_hectopascals(1008.0);
+    let qnh = assert_ok!(updraft_core::Qnh::try_from(pressure));
+    assert_ok!(first.send(updraft_core::SetQnh { qnh }).await);
+    let stored = timeout(PATIENCE, async {
+        loop {
+            if let Some(values) = file.load()
+                && values.qnh == qnh
+            {
+                return values;
+            }
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    })
+    .await
+    .expect("the stored QNH within the timeout");
+
+    let mut topics = topic_stream(&spawn());
+
+    let restored = timeout(PATIENCE, async {
+        loop {
+            if let Topic::Qnh(qnh) = assert_some!(topics.recv().await) {
+                return qnh;
+            }
+        }
+    })
+    .await
+    .expect("the QNH topic within the timeout");
+    assert_eq!(restored, qnh);
+    timeout(PATIENCE, async {
+        while assert_some!(file.load()).last_ran == stored.last_ran {
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    })
+    .await
+    .expect("a new time of the last run within the timeout");
 }

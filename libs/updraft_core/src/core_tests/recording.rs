@@ -146,6 +146,36 @@ fn new_flight_resets_the_wind() {
     );
 }
 
+#[test]
+fn new_flight_resets_the_values_of_the_day() {
+    let mut core = Core::new(SettingsSnapshot::default());
+    let defaults = values_of_the_day(&core);
+    set_values_of_the_day(&mut core);
+
+    let effects = core.apply(StartNewFlight, at(1_000)).effects;
+
+    let expected: Vec<_> = defaults.iter().cloned().map(Effect::Emit).collect();
+    assert_eq!(effects, expected);
+    assert_eq!(values_of_the_day(&core), defaults);
+    assert_eq!(core.apply(StartNewFlight, at(2_000)).effects, []);
+}
+
+#[test]
+fn new_recording_keeps_the_values_of_the_day() {
+    let mut core = Core::new(SettingsSnapshot::default());
+    set_values_of_the_day(&mut core);
+    let before = values_of_the_day(&core);
+
+    shell_utc(&mut core, UTC, 0);
+    assert_eq!(starts(record(&mut core, UTC, 0)), [true]);
+    assert_eq!(values_of_the_day(&core), before);
+
+    // A resume after a suspend of more than 3 h starts a new recording.
+    shell_utc(&mut core, UTC + 3 * HOURS + 1_000, 1_000);
+    assert_eq!(starts(record(&mut core, UTC + 4 * HOURS, 1_000)), [true]);
+    assert_eq!(values_of_the_day(&core), before);
+}
+
 /// Returns `true` for each recorded fix that starts a recording.
 fn starts(effects: Vec<Effect>) -> Vec<bool> {
     recording_effects(effects)

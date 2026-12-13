@@ -9,7 +9,7 @@
   import { m } from '#lib/paraglide/messages.js';
   import { getLocale } from '#lib/paraglide/runtime.js';
 
-  const { aircraft, client, qnh, settings, trail } = getAppContext();
+  const { aircraft, client, qnh, settings } = getAppContext();
 
   afterNavigate(recordMenuOrigin);
 
@@ -57,7 +57,7 @@
   qnh={qnh.current}
   onOpenQnh={() => void openControlSheet('/(control-sheet)/qnh')}
   {buildDate}
-  onNewFlight={trail.hasRecording ? openNewFlightDialog : undefined}
+  onNewFlight={openNewFlightDialog}
   onQuit={() => (quitDialogOpen = true)}
 />
 

@@ -1,7 +1,7 @@
 use super::super::*;
-use super::support::at;
+use super::support::{at, fly};
 use crate::{
-    Ballast, Bugs, ConnectionSpec, GetGlideSnapshot, RemoveAircraftError, UnknownAircraft,
+    Ballast, Bugs, GetGlideSnapshot, RemoveAircraftError, StartNewFlight, UnknownAircraft,
 };
 use claims::{assert_err_eq, assert_none, assert_ok, assert_some, assert_some_eq};
 use uuid::Uuid;
@@ -69,17 +69,6 @@ fn published_and_persisted(effects: &[Effect]) -> AircraftProfiles {
 fn core_with(aircraft: AircraftProfiles) -> Core {
     let airspace = AirspaceState::none_at_startup();
     Core::with_stored_state(SettingsSnapshot::default(), aircraft, airspace)
-}
-
-/// Adds a device that supplies airspeed, vario, and pressure altitude for 1 s.
-fn fly(core: &mut Core) {
-    let input = b"$LXWP0,Y,108,1000,1,1,1,1,1,1,239,174,10\r\n$PGRMZ,1000,m,2\r\n";
-    let connection = ConnectionSpec::tcp("127.0.0.1", 4353);
-    let device = core
-        .apply(AddExternalDevice::new(connection), at(0))
-        .response;
-    core.apply(Bytes::new(device, input), at(0));
-    core.apply(Bytes::new(device, input), at(1_000));
 }
 
 fn published_aircraft(core: &Core) -> crate::PublishedAircraftProfiles {
@@ -158,6 +147,21 @@ fn changed_aircraft_keeps_bugs_and_ballast() {
     fly(&mut expected);
     expected.apply(SetBugs { bugs }, at(1_000));
     expected.apply(SetBallast { ballast }, at(1_000));
+    assert_eq!(core.instruments(), expected.instruments());
+}
+
+#[test]
+fn new_flight_removes_bugs_and_ballast_from_netto() {
+    let mut core = core_with(profiles("ls-8", "15m"));
+    let bugs = assert_ok!(Bugs::try_from(10.0));
+    core.apply(SetBugs { bugs }, at(0));
+    let ballast = assert_ok!(Ballast::try_from(100.5));
+    core.apply(SetBallast { ballast }, at(0));
+    core.apply(StartNewFlight, at(0));
+    fly(&mut core);
+
+    let mut expected = core_with(profiles("ls-8", "15m"));
+    fly(&mut expected);
     assert_eq!(core.instruments(), expected.instruments());
 }
 

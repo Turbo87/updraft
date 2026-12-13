@@ -6,7 +6,7 @@ import '../app.css';
 
 import MainMenuScreen from './MainMenuScreen.svelte';
 
-const props = { aircraft: 'D-0008', qnh: 1013, onOpenQnh: () => {} };
+const props = { aircraft: 'D-0008', qnh: 1013, onOpenQnh: () => {}, onNewFlight: () => {} };
 
 describe('MainMenuScreen.svelte', () => {
   it('links to every menu section and back to the Flight View', async () => {
@@ -74,12 +74,5 @@ describe('MainMenuScreen.svelte', () => {
     await page.getByRole('button', { name: 'New flight' }).click();
 
     expect(onNewFlight).toHaveBeenCalledOnce();
-  });
-
-  it('hides the new flight action without a handler', async () => {
-    render(MainMenuScreen, props);
-
-    await expect.element(page.getByRole('heading', { name: 'Main menu' })).toBeVisible();
-    await expect.element(page.getByRole('button', { name: 'New flight' })).not.toBeInTheDocument();
   });
 });

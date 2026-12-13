@@ -6,7 +6,8 @@ use std::{
 use tokio::sync::{mpsc, oneshot};
 use updraft_core::{
     AircraftProfiles, AirspaceState, ConnectionSpec, Core, Effect, ExternalDeviceId, Input,
-    RestoreRecording, SettingsSnapshot, Timestamp, Topic, Update, UtcInstant, UtcTick,
+    RestoreRecording, RestoreValuesOfTheDay, SettingsSnapshot, Timestamp, Topic, Update,
+    UtcInstant, UtcTick, ValuesOfTheDay,
 };
 
 /// Receives every emitted topic. Returns `false` once its consumer is
@@ -29,6 +30,8 @@ pub type PersistSettingsFn = Box<dyn Fn(SettingsSnapshot) + Send>;
 
 pub type PersistAircraftFn = Box<dyn Fn(AircraftProfiles) + Send>;
 
+pub type PersistValuesOfTheDayFn = Box<dyn Fn(ValuesOfTheDay) + Send>;
+
 pub type RecordFn = Box<dyn Fn(RecordingWrite) + Send>;
 
 /// The I/O that the driver does for the effects of the core.
@@ -36,6 +39,7 @@ pub struct Callbacks {
     pub open: OpenFn,
     pub persist_settings: PersistSettingsFn,
     pub persist_aircraft: PersistAircraftFn,
+    pub persist_values_of_the_day: PersistValuesOfTheDayFn,
     pub record: RecordFn,
 }
 
@@ -47,6 +51,7 @@ impl Default for Callbacks {
             open: Box::new(|_, _, _, _| Box::new(|| {})),
             persist_settings: Box::new(|_| {}),
             persist_aircraft: Box::new(|_| {}),
+            persist_values_of_the_day: Box::new(|_| {}),
             record: Box::new(|_| {}),
         }
     }
@@ -161,6 +166,9 @@ impl DriverState {
             Effect::Emit(topic) => self.sinks.retain(|sink| sink(&topic)),
             Effect::PersistSettings(snapshot) => (self.callbacks.persist_settings)(snapshot),
             Effect::PersistAircraft(aircraft) => (self.callbacks.persist_aircraft)(aircraft),
+            Effect::PersistValuesOfTheDay(values) => {
+                (self.callbacks.persist_values_of_the_day)(values)
+            }
             Effect::OpenConnection { device_id, spec } => {
                 let position = self
                     .core
@@ -197,11 +205,13 @@ impl DriverState {
 pub struct Driver;
 
 impl Driver {
-    /// Restores `recording` before the core starts any transport.
+    /// Restores `values_of_the_day` and `recording` before the core starts
+    /// any transport.
     pub fn spawn(
         snapshot: SettingsSnapshot,
         aircraft: AircraftProfiles,
         airspace: AirspaceState,
+        values_of_the_day: Option<ValuesOfTheDay>,
         recording: StoredRecording,
         callbacks: Callbacks,
         tick_interval: Duration,
@@ -210,6 +220,7 @@ impl Driver {
             snapshot,
             aircraft,
             airspace,
+            values_of_the_day,
             recording,
             callbacks,
             tick_interval,
@@ -221,6 +232,7 @@ impl Driver {
         snapshot: SettingsSnapshot,
         aircraft: AircraftProfiles,
         airspace: AirspaceState,
+        values_of_the_day: Option<ValuesOfTheDay>,
         recording: StoredRecording,
         callbacks: Callbacks,
         tick_interval: Duration,
@@ -243,6 +255,9 @@ impl Driver {
 
             let at = Timestamp::from_millis(0);
             let utc = UtcInstant::from_offset_date_time(time::OffsetDateTime::now_utc());
+            if let Some(values) = values_of_the_day {
+                state.apply(RestoreValuesOfTheDay { values, utc }, at);
+            }
             state.apply(UtcTick::new(utc), at);
             let restore = RestoreRecording {
                 samples: recording.samples,

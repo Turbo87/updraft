@@ -123,8 +123,10 @@
       max-height: calc(100dvh - var(--safe-area-top) - var(--space-4));
       margin-inline: auto;
       padding-block: var(--space-4) calc(var(--space-5) + var(--safe-area-bottom));
-      padding-inline: calc(var(--space-5) + var(--safe-area-left))
-        calc(var(--space-5) + var(--safe-area-right));
+      /* The space between the sheet and each side of the screen. The sheet does not cover it. */
+      --side-gap: max(0px, (100% - 34rem) / 2);
+      padding-inline: calc(var(--space-5) + max(0px, var(--safe-area-left) - var(--side-gap)))
+        calc(var(--space-5) + max(0px, var(--safe-area-right) - var(--side-gap)));
       border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
       translate: none;
     }

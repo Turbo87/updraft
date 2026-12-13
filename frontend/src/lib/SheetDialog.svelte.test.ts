@@ -52,11 +52,13 @@ describe('SheetDialog.svelte', () => {
   });
 
   it.each([
-    { width: 780, left: 52, right: 20 },
-    { width: 570, left: 52, right: 20 },
+    // The sheet is 544 pixels wide, so it starts 118 pixels from each side.
+    { width: 780, left: 20, right: 20 },
+    // The sheet starts 13 pixels from each side, so it covers 19 pixels of the safe area.
+    { width: 570, left: 39, right: 20 },
     { width: 500, left: 52, right: 20 },
   ])(
-    'pads the content by the left safe area at a width of $width pixels',
+    'pads only the covered part of the left safe area at a width of $width pixels',
     async ({ width, left, right }) => {
       await withViewport(async (root) => {
         await page.viewport(width, 360);

@@ -1,0 +1,99 @@
+import type { Page } from '@playwright/test';
+
+import { expect } from '@playwright/test';
+
+import { test } from './app';
+
+/** Goes back without a wait for a navigation, because an open dialog can stop it. */
+async function pressBack(page: Page) {
+  await page.evaluate(() => history.back());
+}
+
+test('closes the debug recording sheet and its confirmation one after the other', async ({
+  page,
+  app,
+}) => {
+  await app.open('/menu');
+  await page.getByRole('link', { name: 'Debug recordings' }).click();
+  await page.evaluate(() => {
+    let fake = window.__updraftFake!;
+    fake.setDebugRecordings([{ name: '2026.pcapng.gz', startedAt: 0, size: 6_400_000 }]);
+    fake.emitDebugRecordingStatus({ activeFile: null, lastError: null });
+  });
+  await page.getByRole('listitem').getByRole('button').click();
+  let sheet = page.getByRole('dialog');
+  await sheet.getByRole('button', { name: 'Delete' }).click();
+  let confirmation = page.getByRole('alertdialog');
+  await expect(confirmation).toBeVisible();
+
+  await pressBack(page);
+  await expect(confirmation).toBeHidden();
+  await expect(sheet).toBeVisible();
+
+  await pressBack(page);
+  await expect(sheet).toBeHidden();
+  await expect(page).toHaveURL(/\/debug-recordings/);
+
+  await pressBack(page);
+  await expect(page).toHaveURL(/\/menu/);
+});
+
+test('closes the import question before the data catalog', async ({ page, app }) => {
+  await app.open('/settings');
+  await page.getByRole('link', { name: 'Data', exact: true }).click();
+  await app.emit({
+    topic: 'airspace',
+    value: { generation: 1, sources: [{ type: 'disabled', sourceName: 'local.txt' }] },
+  });
+  await page.evaluate(() => {
+    window.__updraftApp!.client.selectDataFile = async () => ({
+      selectionId: '1',
+      sourceName: 'local.txt',
+      dataType: 'airspace',
+    });
+  });
+  await page.getByRole('button', { name: 'Add data' }).click();
+  let importFile = page.getByRole('button', { name: 'Import custom file…', exact: true });
+  await importFile.click();
+  let question = page.getByRole('alertdialog');
+  await expect(question).toBeVisible();
+
+  await pressBack(page);
+  await expect(question).toBeHidden();
+  await expect(importFile).toBeVisible();
+
+  await pressBack(page);
+  await expect(importFile).toBeHidden();
+  await expect(page).toHaveURL(/\/settings\/data/);
+
+  await pressBack(page);
+  await expect(page).toHaveURL(/\/settings\?/);
+});
+
+test('leaves the Main Menu while its confirmation is open', async ({ page, app }) => {
+  await app.open('/');
+  await page.getByRole('link', { name: 'Main menu' }).click();
+  await page.getByRole('button', { name: 'Quit Updraft' }).click();
+  let confirmation = page.getByRole('alertdialog');
+  await expect(confirmation).toBeVisible();
+
+  await pressBack(page);
+  await expect(page).toHaveURL(/\/\?/);
+  await expect(confirmation).toBeHidden();
+});
+
+test('changes the page below an open flight boundary question', async ({ page, app }) => {
+  await app.open('/');
+  await page.getByRole('link', { name: 'Main menu' }).click();
+  await app.emit({
+    topic: 'flightBoundaryQuestion',
+    value: { cause: 'positionJump', meters: 120_400 },
+  });
+  let question = page.getByRole('alertdialog');
+  await expect(question).toBeVisible();
+
+  await pressBack(page);
+  await expect(page).toHaveURL(/\/\?/);
+  await expect(question).toBeVisible();
+  expect(await app.flightCommands()).toEqual([]);
+});

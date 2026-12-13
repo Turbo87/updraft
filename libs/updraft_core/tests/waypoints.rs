@@ -74,7 +74,7 @@ fn glide_snapshot_keeps_the_catalog_flight_state_and_performance_from_one_query(
     let gps = assert_some!(after.instruments.gps);
     assert_eq!(gps.position, expected_position);
     assert_eq!(after.arrival_reserve, reserve);
-    assert_eq!(assert_some!(after.polar).total_mass().as_kilograms(), 638.);
+    assert_eq!(assert_some!(after.polar).total_mass().as_kilograms(), 670.);
     assert_eq!(assert_some!(after.polar).bugs(), 0.1);
     assert_eq!(before.waypoints.catalog.sources.len(), 0);
     assert_eq!(

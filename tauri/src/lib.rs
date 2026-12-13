@@ -246,12 +246,21 @@ pub fn run() {
                     snapshot,
                     airspace,
                     recording,
-                    Box::new(move |device_id, spec, position, handle| {
-                        let app = app_handle.clone();
-                        transport::open(device_id, spec, position, handle, app, &transport_recorder)
-                    }),
-                    persist,
-                    Box::new(record),
+                    driver::Callbacks {
+                        open: Box::new(move |device_id, spec, position, handle| {
+                            let app = app_handle.clone();
+                            transport::open(
+                                device_id,
+                                spec,
+                                position,
+                                handle,
+                                app,
+                                &transport_recorder,
+                            )
+                        }),
+                        persist,
+                        record: Box::new(record),
+                    },
                     std::time::Duration::from_millis(100),
                 )
             };

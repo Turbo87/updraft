@@ -1,4 +1,4 @@
-use crate::driver::{Driver, DriverHandle};
+use crate::driver::{Callbacks, Driver, DriverHandle};
 use serde_json::Value;
 use std::time::Duration;
 use updraft_core::{AirspaceState, SettingsSnapshot};
@@ -51,9 +51,7 @@ pub fn spawn_driver(snapshot: SettingsSnapshot, airspace: AirspaceState) -> Driv
         snapshot,
         airspace,
         Default::default(),
-        Box::new(|_, _, _, _| Box::new(|| {})),
-        Box::new(|_| {}),
-        Box::new(|_| {}),
+        Callbacks::default(),
         Duration::from_millis(100),
     )
 }

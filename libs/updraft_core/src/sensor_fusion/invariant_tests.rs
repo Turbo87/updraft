@@ -4,15 +4,14 @@ use claims::{assert_ge, assert_le};
 use igcfile::{GroundSpeed, Policy, Reader, Record, TrueAirspeed, TrueTrack};
 use std::time::Duration;
 use updraft_geo::LatLon;
-use updraft_polar::{GlidePolar, POLAR_STORE};
 use updraft_units::{Angle, EllipsoidAltitude, Length, PressureAltitude, Speed};
 
 use super::estimator::{Estimate, Estimator, Fix};
+use super::polar_support::polar;
 use super::recording_support::{elapsed, extension};
 use super::sample::SampleAcceptance::Accepted;
 
 const RECORDING: &str = include_str!("../../../../testdata/weglide_1141558.igc");
-const GLIDER_TYPE: &str = "JS-3-18m";
 
 /// Bank angle above which a sample counts as circling, in degrees.
 const CIRCLING_BANK: f64 = 20.;
@@ -169,12 +168,4 @@ fn raw_vertical_speed_integrates_to_reported_altitude() {
     let (end, closing) = last.expect("the recording reports an altitude");
     assert_eq!(end, recording_end);
     assert_le!(closing.abs(), 5.);
-}
-
-fn polar() -> GlidePolar {
-    POLAR_STORE
-        .iter()
-        .find(|entry| entry.name == GLIDER_TYPE)
-        .expect("the built-in store has the recording's glider type")
-        .glide_polar()
 }

@@ -2,12 +2,12 @@
   import { getAppContext } from '#lib/app-context.js';
   import Button from '#lib/Button.svelte';
   import { calculateDistanceAndBearing } from '#lib/geographic-position.js';
-  import IconButton from '#lib/IconButton.svelte';
   import { returnToMap } from '#lib/map-inspector-history.svelte.js';
   import MapSheet from '#lib/MapSheet.svelte';
   import { m } from '#lib/paraglide/messages.js';
   import { getLocale } from '#lib/paraglide/runtime.js';
   import PinTargetButton from '#lib/PinTargetButton.svelte';
+  import SheetHeader from '#lib/SheetHeader.svelte';
   import { getMapInspector } from '../../../map-inspector';
   import InspectorHeader from './InspectorHeader.svelte';
   import InspectorResults from './InspectorResults.svelte';
@@ -59,14 +59,7 @@
         onClose={returnToMap}
       />
     {:else}
-      <div class="invalid-header">
-        <IconButton
-          icon="i-mdi-close"
-          label={m.back_to_map()}
-          variant="plain"
-          onclick={returnToMap}
-        />
-      </div>
+      <SheetHeader {compact} onClose={returnToMap} />
     {/if}
   {/snippet}
   {#if inspector.position}
@@ -104,12 +97,6 @@
 {/snippet}
 
 <style>
-  .invalid-header {
-    display: flex;
-    justify-content: flex-end;
-    padding: 0 var(--space-2) var(--space-2);
-  }
-
   .invalid {
     margin: 0;
     padding: var(--space-5) var(--space-4);

@@ -685,7 +685,7 @@ test('shows airspace details on direct visits and reloads', async ({ page, app }
   let sheet = page.getByRole('region', { name: 'Airspace', exact: true });
   await expect(sheet.getByText('Control zone')).toBeVisible();
   await expect(sheet.getByRole('definition').filter({ hasText: '5000 ft' })).toHaveText(
-    /5000 ft\s+1524 m\s+max\. FL 120\s+≈ 3658 m \(QNH 1013\.25\)/,
+    /5000 ft\s+1524 m\s+max\. FL 120\s+≈ 3656 m \(QNH 1013\)/,
   );
   await app.emit({ topic: 'qnh', value: 1008 });
   await expect(sheet.getByText('≈ 3614 m (QNH 1008)')).toBeVisible();

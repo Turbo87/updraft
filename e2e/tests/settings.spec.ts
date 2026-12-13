@@ -343,7 +343,7 @@ test('keeps bugs, ballast, and QNH during navigation', async ({ page, app }) => 
   await ballast.fill('100.5');
   await page.getByRole('heading').click();
   let qnh = page.getByRole('spinbutton', { name: 'QNH (hPa)', exact: true });
-  await expect(qnh).toHaveValue('1013.25');
+  await expect(qnh).toHaveValue('1013');
   await qnh.fill('1008');
   await page.getByRole('heading').click();
   expect(await app.settingsCommands()).toEqual([

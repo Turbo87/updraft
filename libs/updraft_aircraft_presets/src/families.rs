@@ -60,6 +60,7 @@ mod js1;
 mod js3;
 mod junior;
 mod ka_6;
+mod ka_8;
 mod kestrel;
 mod l_13_blanik;
 mod l_23_super_blanik;
@@ -180,6 +181,7 @@ pub const FAMILIES: &[Family] = &[
     js3::FAMILY,
     junior::FAMILY,
     ka_6::FAMILY,
+    ka_8::FAMILY,
     kestrel::FAMILY,
     l_13_blanik::FAMILY,
     l_23_super_blanik::FAMILY,

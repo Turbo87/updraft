@@ -3,8 +3,8 @@
   import type { Locale } from '#lib/protocol/generated/Locale.js';
 
   import AirspaceClassBadge from '#lib/AirspaceClassBadge.svelte';
-  import IconButton from '#lib/IconButton.svelte';
   import { m } from '#lib/paraglide/messages.js';
+  import SheetHeader from '#lib/SheetHeader.svelte';
   import { formatAirspaceType } from './airspace-format';
 
   type Props = {
@@ -23,15 +23,7 @@
   const properties = $derived(airspace?.properties);
 </script>
 
-<header class:compact class:with-back={onBack}>
-  {#if onBack}
-    <IconButton
-      icon="i-mdi-arrow-left"
-      label={m.airspace_back()}
-      variant="plain"
-      onclick={onBack}
-    />
-  {/if}
+<SheetHeader {compact} back={onBack && { label: m.airspace_back(), onclick: onBack }} {onClose}>
   <div class="identity">
     <h1>{properties ? properties.name || m.unnamed_airspace() : m.airspace_label()}</h1>
     {#if properties && !compact}
@@ -41,27 +33,9 @@
       </p>
     {/if}
   </div>
-  <IconButton icon="i-mdi-close" label={m.back_to_map()} variant="plain" onclick={onClose} />
-</header>
+</SheetHeader>
 
 <style>
-  header {
-    display: flex;
-    align-items: center;
-    gap: var(--space-1);
-    padding: 0 var(--space-2) var(--space-2) var(--space-4);
-    transition: padding var(--duration-base) var(--ease-standard);
-  }
-
-  header.with-back {
-    padding-inline-start: var(--space-1);
-  }
-
-  /* The close button sets the height of the compact header. */
-  header.compact {
-    padding-bottom: 0;
-  }
-
   .identity {
     flex: 1;
     min-width: 0;

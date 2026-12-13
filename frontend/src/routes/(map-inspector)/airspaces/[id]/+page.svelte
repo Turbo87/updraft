@@ -2,18 +2,18 @@
   import { page } from '$app/state';
 
   import { getAppContext } from '#lib/app-context.js';
-  import { canGoBackToList, goBackToList, returnToMap } from '#lib/map-sheet-history.svelte.js';
+  import { canGoBackToList, goBackToList, returnToMap } from '#lib/map-inspector-history.svelte.js';
+  import MapSheet from '#lib/MapSheet.svelte';
   import { m } from '#lib/paraglide/messages.js';
   import { getLocale } from '#lib/paraglide/runtime.js';
-  import ResizableSheet from '#lib/ResizableSheet.svelte';
-  import { getMapSheet } from '../../map-sheet';
+  import { getMapInspector } from '../../map-inspector';
   import AirspaceDetails from './AirspaceDetails.svelte';
   import AirspaceHeader from './AirspaceHeader.svelte';
   import AirspaceIgnoreBar from './AirspaceIgnoreBar.svelte';
   import { OwnshipDistance } from './ownship-distance.svelte';
 
   const { airspace, client, instruments, mapState, qnh, settings } = getAppContext();
-  const sheet = getMapSheet();
+  const inspector = getMapInspector();
   const airspaceId = $derived(
     page.params.id && /^\d+:\d+:\d+$/.test(page.params.id) ? page.params.id : null,
   );
@@ -30,7 +30,7 @@
   });
 </script>
 
-<ResizableSheet label={m.airspace_label()} bind:size={sheet.size} onCoveredArea={sheet.setInset}>
+<MapSheet label={m.airspace_label()} bind:size={inspector.size} onCoveredArea={inspector.setInset}>
   {#snippet header({ compact }: { compact: boolean })}
     <AirspaceHeader
       airspace={mapState.selectedAirspace}
@@ -65,7 +65,7 @@
         : m.airspace_details_loading()}
     </p>
   {/if}
-</ResizableSheet>
+</MapSheet>
 
 <style>
   .status {

@@ -2,8 +2,8 @@
   import type { PositionInspection } from '#lib/client/index.js';
   import type { UnitSettings } from '#lib/protocol/generated/UnitSettings.js';
 
-  import IconButton from '#lib/IconButton.svelte';
   import { m } from '#lib/paraglide/messages.js';
+  import SheetHeader from '#lib/SheetHeader.svelte';
   import { convertAltitude } from '#lib/units.js';
   import { fitRow } from './fit-row';
   import { formatArrivalHeight, formatInspectorDistance } from './format';
@@ -54,9 +54,9 @@
   </p>
 {/snippet}
 
-<header class:compact>
+<SheetHeader {compact} {onClose}>
   {#if ownship}
-    <div class="values" {@attach fitRow}>
+    <div class="values" class:compact {@attach fitRow}>
       <p class="primary">
         <span class="label">{m.distance_label()}</span>
         <span class="value">
@@ -90,28 +90,14 @@
       </div>
     </div>
   {:else}
-    <div class="values">
+    <div class="values" class:compact>
       {#if elevation !== null}{@render elevationValue()}{/if}
       <p class="notice">{m.nearby_position_unavailable()}</p>
     </div>
   {/if}
-  <IconButton icon="i-mdi-close" label={m.back_to_map()} variant="plain" onclick={onClose} />
-</header>
+</SheetHeader>
 
 <style>
-  header {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-    padding: 0 var(--space-2) var(--space-2) var(--space-4);
-    transition: padding var(--duration-base) var(--ease-standard);
-  }
-
-  /* The close button sets the height of the compact header. */
-  header.compact {
-    padding-bottom: 0;
-  }
-
   p {
     margin: 0;
   }
@@ -122,6 +108,7 @@
     align-items: flex-end;
     gap: var(--space-4);
     min-width: 0;
+    margin-inline-end: var(--space-1);
     overflow: hidden;
   }
 

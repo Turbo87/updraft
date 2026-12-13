@@ -281,6 +281,16 @@ describe('InspectorHeader.svelte', () => {
       await expect.poll(() => fits(row)).toBe(true);
     });
 
+    it('keeps the fitted row when the header becomes compact', async () => {
+      let width = await widthWithoutRightColumn();
+      let view = await renderHeader();
+      view.container.querySelector('header')!.style.width = `${width}px`;
+      await expect.element(page.getByText('271°')).not.toBeVisible();
+
+      await view.rerender({ compact: true });
+      expect(view.container.querySelector('.values')).toHaveClass('without-secondary');
+    });
+
     it('fits the compact row', async () => {
       let { row } = await renderAtWidth(240, { compact: true });
 

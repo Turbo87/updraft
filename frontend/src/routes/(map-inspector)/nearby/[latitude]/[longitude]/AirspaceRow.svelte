@@ -36,7 +36,7 @@
   );
 </script>
 
-<a href={resolve('/(map-sheet)/airspaces/[id]', { id: properties.id })} data-warning={warning}>
+<a href={resolve('/(map-inspector)/airspaces/[id]', { id: properties.id })} data-warning={warning}>
   {#if warning}<span class="sr-only">{WARNING_LABELS[warning]()}</span>{/if}
   <span class="lead">
     <AirspaceOutline

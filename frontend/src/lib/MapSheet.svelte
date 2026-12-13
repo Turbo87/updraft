@@ -15,22 +15,27 @@
   type Props = {
     /** The accessible name of the sheet. */
     label: string;
-    /** The height in portrait. A drag, the mouse wheel, and the grabber change it. */
-    size: SheetSize;
+    /**
+     * The height of a bottom sheet. A drag, the mouse wheel, and the grabber change it.
+     *
+     * Without a size, the sheet is as high as its content, up to the height of
+     * `full`, and the user cannot resize it.
+     */
+    size?: SheetSize;
     /** The header. It gets `compact` while the list is scrolled away from its top. */
     header: Snippet<[{ compact: boolean }]>;
     /**
-     * The list. It scrolls only at full size. Below full size, a drag on the
-     * list resizes the sheet.
+     * The list. In a bottom sheet with a size, it scrolls only at full size.
+     * Below full size, a drag on the list resizes the sheet.
      */
     children: Snippet;
     /** The action bar at the bottom of the sheet. Without it, the sheet has no action bar. */
     actions?: Snippet;
     /**
      * Receives the screen area that the sheet covers, in CSS pixels from the
-     * bottom and the left edge of the screen. In portrait, the sheet covers
-     * the bottom. In landscape, the panel covers the left. It gets a new value
-     * after each change of the size or the screen size.
+     * bottom and the left edge of the screen. A bottom sheet covers the bottom,
+     * and a side panel covers the left. It gets a new value after each change
+     * of the sheet height or the screen size.
      */
     onCoveredArea: (area: { bottom: number; left: number }) => void;
     /**
@@ -54,6 +59,7 @@
   let screenWidth = $state(0);
   let screenHeight = $state(0);
   let sheetWidth = $state(0);
+  let sheetHeight = $state(0);
   let sheet = $state<HTMLElement>();
   let limitHeight = $state(0);
   let topHeight = $state(0);
@@ -70,13 +76,29 @@
   /** The sheet height during a drag, in CSS pixels. */
   let dragHeight = $state<number | null>(null);
   let list = $state<HTMLElement>();
+  let listHeight = $state(0);
 
-  /** Shows a full-height side panel on the left instead of a bottom sheet. */
-  const landscape = $derived(screenWidth > screenHeight);
-  const scrollable = $derived(landscape || size === 'full');
+  /**
+   * The screen height in CSS pixels below which a sheet without a size is a side
+   * panel in landscape. It is the 36rem limit of the `adaptive` layout of
+   * `SheetDialog`.
+   */
+  const LOW_SCREEN_HEIGHT = 576;
+
+  /**
+   * Shows a side panel on the left instead of a bottom sheet.
+   *
+   * A sheet with a size has long content and uses the full height of each
+   * landscape screen. A sheet without a size needs less height, so it is a
+   * panel only on a low screen.
+   */
+  const panel = $derived(
+    screenWidth > screenHeight && (size !== undefined || screenHeight < LOW_SCREEN_HEIGHT),
+  );
+  const scrollable = $derived(panel || size === undefined || size === 'full');
 
   $effect(() => {
-    // Before the first measurement, `landscape` is unknown.
+    // Before the first measurement, `panel` is unknown.
     if (!list || screenHeight === 0) return;
     if (!scrollable) scrollTop = 0;
     let element = list;
@@ -86,12 +108,20 @@
 
   $effect(() => {
     if (screenHeight === 0) return;
-    if (landscape) onCoveredArea({ bottom: 0, left: (sheet?.offsetLeft ?? 0) + sheetWidth });
-    else onCoveredArea({ bottom: heights[size], left: 0 });
+    if (panel) onCoveredArea({ bottom: 0, left: (sheet?.offsetLeft ?? 0) + sheetWidth });
+    else onCoveredArea({ bottom: size ? heights[size] : sheetHeight, left: 0 });
   });
 
   /** The list scroll distance in CSS pixels that makes the header compact. */
   const SCROLLED_THRESHOLD = 8;
+  const compact = $derived(scrollTop > SCROLLED_THRESHOLD && scrollable);
+  /** The last height of the header area while it was not compact. */
+  let expandedTopHeight = $state(0);
+  $effect(() => {
+    if (!compact) expandedTopHeight = topHeight;
+  });
+  /** The height that the list area has while the header is not compact. */
+  const expandedListHeight = $derived(topHeight + listHeight - expandedTopHeight);
 
   /** The vertical distance in CSS pixels before a touch or mouse movement becomes a drag. */
   const DRAG_THRESHOLD = 8;
@@ -101,7 +131,7 @@
   let suppressClick = false;
 
   function begin(y: number) {
-    if (landscape) return;
+    if (panel || !size) return;
     drag = { start: size, startY: y, active: false };
   }
 
@@ -162,7 +192,7 @@
     };
     // The wheel changes the size before the list scrolls, as a drag does.
     let wheel = (event: WheelEvent) => {
-      if (landscape) return;
+      if (panel || !size) return;
       if (size !== 'full' && event.deltaY > 0) {
         event.preventDefault();
         size = adjacentSheetSize(size, 1);
@@ -204,33 +234,42 @@
   <section
     class="sheet"
     class:dragging={dragHeight !== null}
-    class:landscape
+    class:panel
+    class:content-height={!size}
+    class:compact
     aria-label={label}
-    style:height={screenHeight > 0 && !landscape ? `${dragHeight ?? heights[size]}px` : null}
+    style:height={screenHeight > 0 && !panel && size ? `${dragHeight ?? heights[size]}px` : null}
     bind:this={sheet}
     bind:offsetWidth={sheetWidth}
+    bind:offsetHeight={sheetHeight}
     {@attach gestures}
   >
-    <div class="top" bind:clientHeight={topHeight}>
-      {#if !landscape}
+    <div class="top" class:without-grabber={panel || !size} bind:clientHeight={topHeight}>
+      {#if size && !panel}
         <button
           class="grabber"
           type="button"
           aria-label={m.sheet_resize()}
-          onclick={() => (size = nextSheetSize(size))}
+          onclick={() => {
+            if (size) size = nextSheetSize(size);
+          }}
         >
           <span></span>
         </button>
       {/if}
-      {@render header({ compact: scrollTop > SCROLLED_THRESHOLD && scrollable })}
+      {@render header({ compact })}
     </div>
     <div
       class="list"
       class:scrollable
+      bind:clientHeight={listHeight}
       bind:this={list}
       onscroll={() => (scrollTop = list?.scrollTop ?? 0)}
     >
       {@render children()}
+      {#if compact}
+        <div class="end-space" style:height={`calc(100% - ${expandedListHeight}px)`}></div>
+      {/if}
     </div>
     {#if actions}
       <div class="actions" bind:clientHeight={actionsHeight}>
@@ -244,16 +283,17 @@
 
 <style>
   .screen {
+    /* Keeps a strip of the map visible below the top safe area. */
+    --full-height: calc(100% - var(--safe-area-top) - 24px);
     position: absolute;
     inset: 0;
     pointer-events: none;
   }
 
-  /* Sets the full height. It keeps a strip of the map visible below the top safe area. */
+  /* Measures the full height. */
   .limit {
     position: absolute;
-    top: calc(var(--safe-area-top) + 24px);
-    bottom: 0;
+    height: var(--full-height);
   }
 
   .sheet {
@@ -279,14 +319,35 @@
     transition: none;
   }
 
-  .sheet.landscape {
+  .sheet.content-height {
+    --max-height: var(--full-height);
+    width: min(100%, 34rem);
+    max-height: var(--max-height);
+    margin-inline: auto;
+  }
+
+  /*
+   * Only a sheet at its largest height scrolls. It keeps this height when the
+   * compact header makes the content low enough for a smaller sheet.
+   */
+  .sheet.content-height.compact {
+    height: var(--max-height);
+  }
+
+  .sheet.panel {
     top: calc(var(--space-2) + var(--safe-area-top));
     right: auto;
     bottom: calc(var(--space-2) + var(--safe-area-bottom));
     left: calc(var(--space-2) + var(--safe-area-left));
     width: min(380px, 46%);
+    margin: 0;
     border-radius: var(--radius-sheet);
     box-shadow: var(--shadow-overlay);
+  }
+
+  .sheet.panel.content-height {
+    top: auto;
+    --max-height: calc(100% - 2 * var(--space-2) - var(--safe-area-top) - var(--safe-area-bottom));
   }
 
   .top,
@@ -298,8 +359,7 @@
     border-bottom: 1px solid var(--color-separator);
   }
 
-  /* The panel has no grabber above the header. */
-  .landscape .top {
+  .without-grabber {
     padding-top: var(--space-2);
   }
 
@@ -323,6 +383,7 @@
   }
 
   .list {
+    position: relative;
     flex: 1 1 auto;
     min-height: 0;
     overflow: hidden;
@@ -331,6 +392,17 @@
   .list.scrollable {
     overflow-y: auto;
     overscroll-behavior: contain;
+  }
+
+  /*
+   * Follows the content and is as high as the part that the compact header lost,
+   * so the scroll range stays the same. Otherwise, a list with a small overflow
+   * would fit completely and scroll back to its top, and the header would grow
+   * again. A height from a measurement would come one frame too late.
+   */
+  .end-space {
+    position: absolute;
+    width: 1px;
   }
 
   .actions {
@@ -344,11 +416,11 @@
   }
 
   /* The panel already keeps clear of the bottom safe area. */
-  .landscape .actions {
+  .panel .actions {
     padding-bottom: var(--space-2);
   }
 
-  .landscape .safe-area {
+  .panel .safe-area {
     height: 0;
   }
 </style>

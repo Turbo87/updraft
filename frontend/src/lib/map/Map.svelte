@@ -312,7 +312,7 @@
   function startReturn() {
     let zoom = mapState.returnZoom;
     mapState.returnZoom = null;
-    // Without a position, the animation of a closing map sheet restores the zoom.
+    // Without a position, the animation of a closing map inspector restores the zoom.
     if (received || zoom === null) map?.stop();
     returning =
       map && received

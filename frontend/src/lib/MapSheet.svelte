@@ -363,7 +363,8 @@
     right: auto;
     bottom: calc(var(--space-2) + var(--safe-area-bottom));
     left: calc(var(--space-2) + var(--safe-area-left));
-    width: min(380px, 46%);
+    /* `--panel-width` makes the panel narrower for short content. */
+    width: min(var(--panel-width, 380px), 46%);
     margin: 0;
     border-radius: var(--radius-sheet);
     box-shadow: var(--shadow-overlay);

@@ -16,6 +16,7 @@
   import { resolve } from '$app/paths';
 
   import Button from './Button.svelte';
+  import { closeOnBack } from './close-on-back.svelte.js';
   import ConfirmDialog from './ConfirmDialog.svelte';
   import { formatDataSize } from './data-size';
   import DataCatalog from './DataCatalog.svelte';
@@ -152,10 +153,10 @@
   onDestroy(() => dataImport.destroy());
 
   let libraryContainer: HTMLDivElement;
-  export function handleBack(): boolean {
-    if (dataImport.selection) void dataImport.cancelImport();
-    else if (detailsOpen) detailsOpen = false;
-    else if (catalogCountry) {
+
+  /** Returns from the country, the catalog, or the updates to the screen before it. */
+  function leaveScreen() {
+    if (catalogCountry) {
       catalogCountry = undefined;
       acceptedDownloads = null;
     } else if (catalogOpen) {
@@ -174,9 +175,10 @@
           preventScroll: true,
         });
       });
-    } else return false;
-    return true;
+    }
   }
+  closeOnBack(() => catalogOpen || updatesOpen, leaveScreen);
+
   async function returnAfterImport() {
     if (!dataImport.scrollTarget) return;
     catalogOpen = false;
@@ -436,7 +438,7 @@
       (terrainError && countryEntries.some((entry) => entry.path.endsWith('.terrain')))}
     awaitingLibrary={acceptedDownloads !== null}
     client={downloadClient}
-    onBack={handleBack}
+    onBack={leaveScreen}
     onDownloaded={() => (acceptedDownloads = requestedDownloads)}
   />
 {:else if catalogOpen}
@@ -448,12 +450,12 @@
     onImport={selectImport}
     onRetry={onRetryCatalog}
     onCountry={(country) => (catalogCountry = country)}
-    onBack={handleBack}
+    onBack={leaveScreen}
   />
 {/if}
 <div class="data-library" hidden={catalogOpen} bind:this={libraryContainer} style="height: 100%">
   <ScreenScaffold
-    {...updatesOpen ? { onBack: handleBack } : { backHref: resolve('/settings') }}
+    {...updatesOpen ? { onBack: leaveScreen } : { backHref: resolve('/settings') }}
     backLabel={updatesOpen ? m.back_to_data() : m.back_to_settings()}
     title={updatesOpen ? m.data_updates_heading() : m.data_heading()}
     responsiveActions

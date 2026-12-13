@@ -68,7 +68,10 @@
 </script>
 
 {#if question}
-  <!-- The core closes the question, so a local close has no effect. -->
+  <!--
+    The core closes the question, so a local close has no effect. Back gives no
+    answer, because the pilot must choose between the two.
+  -->
   <ConfirmDialog
     bind:open={() => true, () => {}}
     title={m.flight_boundary_title()}
@@ -78,6 +81,7 @@
     {pending}
     error={failed ? m.flight_boundary_answer_failed() : undefined}
     onCancel={() => void answer(() => client.continueFlight())}
+    onBack={() => {}}
     onConfirm={() => void answer(() => client.startNewFlight())}
   />
 {/if}

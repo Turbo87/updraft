@@ -1,6 +1,4 @@
 <script lang="ts">
-  import { beforeNavigate } from '$app/navigation';
-
   import { getAppContext } from '#lib/app-context.js';
   import DataLibrary from '#lib/DataLibrary.svelte';
 
@@ -14,11 +12,6 @@
     enrouteCatalog,
     enrouteDownloads,
   } = getAppContext();
-  let library: { handleBack(): boolean };
-
-  beforeNavigate((navigation) => {
-    if (navigation.type === 'popstate' && library.handleBack()) navigation.cancel();
-  });
 </script>
 
 <DataLibrary
@@ -43,7 +36,6 @@
   activation={dataActivation}
   airspace={airspace.current}
   waypoints={waypoints.current}
-  bind:this={library}
   onRemove={(type, name) =>
     type === 'terrain'
       ? client.removeTerrain(name)

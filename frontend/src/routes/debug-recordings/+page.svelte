@@ -2,7 +2,6 @@
   import type { DebugRecordingFile, DebugRecordingStatus } from '#lib/client/index.js';
 
   import { onMount } from 'svelte';
-  import { beforeNavigate } from '$app/navigation';
 
   import { getAppContext } from '#lib/app-context.js';
   import DebugRecordingsScreen from '#lib/DebugRecordingsScreen.svelte';
@@ -14,13 +13,8 @@
   let status = $state.raw<DebugRecordingStatus>({ activeFile: null, lastError: null });
   let recordings = $state.raw<DebugRecordingFile[]>();
   let listFailed = $state(false);
-  let screen: { handleBack(): boolean };
 
   const locale = $derived(settings.current.locale ?? getLocale());
-
-  beforeNavigate((navigation) => {
-    if (navigation.type === 'popstate' && screen.handleBack()) navigation.cancel();
-  });
 
   async function loadRecordings(): Promise<void> {
     try {
@@ -53,7 +47,6 @@
 </script>
 
 <DebugRecordingsScreen
-  bind:this={screen}
   enabled={settings.current.debugRecording}
   {status}
   {recordings}

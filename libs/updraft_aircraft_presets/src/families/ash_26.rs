@@ -37,16 +37,6 @@ use crate::{
 /// The values that both variants share.
 const BASE: PresetConfiguration = PresetConfiguration {
     id: "default",
-    // E manual, page 5.12, the calculated curve for 34.6 kg/m². The diagram in the
-    // German edition has the name ASH 26.
-    polar: Some(Polar::from_points(
-        [
-            (kmh(90.), mps(0.49)),
-            (kmh(130.), mps(0.82)),
-            (kmh(170.), mps(1.56)),
-        ],
-        kg(34.6 * 11.68),
-    )),
     // ASH 26 manual, page 1.5 (TN 4), and E manual, page 1.5
     wing_area: Some(m2(11.68)),
     // DMSt, page 2
@@ -106,7 +96,16 @@ const BASE: PresetConfiguration = PresetConfiguration {
             flap("L", None, 140.),
         ],
     }),
-    ..PresetConfiguration::EMPTY
+    // E manual, page 5.12, the calculated curve for 34.6 kg/m². The diagram in the
+    // German edition has the name ASH 26.
+    ..PresetConfiguration::with_polar(Polar::from_points(
+        [
+            (kmh(90.), mps(0.49)),
+            (kmh(130.), mps(0.82)),
+            (kmh(170.), mps(1.56)),
+        ],
+        kg(34.6 * 11.68),
+    ))
 };
 
 const fn flap(name: &'static str, switch_speed: Option<f64>, max_speed: f64) -> FlapSetting {

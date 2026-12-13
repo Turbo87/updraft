@@ -8,10 +8,12 @@ pub(crate) const FAMILY: Family = Family {
         name: "ASW 17",
         configurations: &[PresetConfiguration {
             id: "default",
-            polar: Some(Polar::from_coefficients((1.27, -1.94, 1.3), kg(444.))),
             wing_area: Some(m2(14.8)),
             max_takeoff_mass: Some(kg(610.)),
-            ..PresetConfiguration::EMPTY
+            ..PresetConfiguration::with_polar(Polar::from_coefficients(
+                (1.27, -1.94, 1.3),
+                kg(444.),
+            ))
         }],
         ..Preset::EMPTY
     }],

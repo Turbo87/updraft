@@ -9,10 +9,12 @@ pub(crate) const FAMILY: Family = Family {
             name: "HpH 304 S",
             configurations: &[PresetConfiguration {
                 id: "default",
-                polar: Some(Polar::from_coefficients((1.97, -3.22, 1.78), kg(400.))),
                 wing_area: Some(m2(11.8)),
                 max_takeoff_mass: Some(kg(600.)),
-                ..PresetConfiguration::EMPTY
+                ..PresetConfiguration::with_polar(Polar::from_coefficients(
+                    (1.97, -3.22, 1.78),
+                    kg(400.),
+                ))
             }],
             ..Preset::EMPTY
         },
@@ -21,10 +23,12 @@ pub(crate) const FAMILY: Family = Family {
             name: "HpH 304 SJ",
             configurations: &[PresetConfiguration {
                 id: "default",
-                polar: Some(Polar::from_coefficients((1.97, -3.22, 1.78), kg(400.))),
                 wing_area: Some(m2(11.8)),
                 max_takeoff_mass: Some(kg(600.)),
-                ..PresetConfiguration::EMPTY
+                ..PresetConfiguration::with_polar(Polar::from_coefficients(
+                    (1.97, -3.22, 1.78),
+                    kg(400.),
+                ))
             }],
             ..Preset::EMPTY
         },
@@ -33,10 +37,12 @@ pub(crate) const FAMILY: Family = Family {
             name: "HpH 304 M",
             configurations: &[PresetConfiguration {
                 id: "default",
-                polar: Some(Polar::from_coefficients((1.97, -3.22, 1.78), kg(400.))),
                 wing_area: Some(m2(11.8)),
                 max_takeoff_mass: Some(kg(600.)),
-                ..PresetConfiguration::EMPTY
+                ..PresetConfiguration::with_polar(Polar::from_coefficients(
+                    (1.97, -3.22, 1.78),
+                    kg(400.),
+                ))
             }],
             ..Preset::EMPTY
         },
@@ -45,10 +51,12 @@ pub(crate) const FAMILY: Family = Family {
             name: "HpH 304 eS",
             configurations: &[PresetConfiguration {
                 id: "default",
-                polar: Some(Polar::from_coefficients((1.59, -2.68, 1.68), kg(425.))),
                 wing_area: Some(m2(11.8)),
                 max_takeoff_mass: Some(kg(600.)),
-                ..PresetConfiguration::EMPTY
+                ..PresetConfiguration::with_polar(Polar::from_coefficients(
+                    (1.59, -2.68, 1.68),
+                    kg(425.),
+                ))
             }],
             ..Preset::EMPTY
         },

@@ -41,38 +41,44 @@ use crate::{
 // manual was not available.
 
 /// The values that all variants and both spans share.
-const BASE: PresetConfiguration = PresetConfiguration {
-    // Page 2.3
-    vra: Some(kmh(190.)),
-    va: Some(kmh(190.)),
-    max_winch_launch_speed: Some(kmh(150.)),
-    max_aerotow_speed: Some(kmh(190.)),
-    max_landing_gear_speed: Some(kmh(190.)),
-    // A manual, B manual, and C manual, page 2.8, and S manual and 808S manual,
-    // page 2.6, as the speed for the load factor with extended airbrakes
-    max_airbrake_speed: Some(kmh(270.)),
-    ..PresetConfiguration::EMPTY
-};
+const fn base(polar: Polar) -> PresetConfiguration {
+    PresetConfiguration {
+        // Page 2.3
+        vra: Some(kmh(190.)),
+        va: Some(kmh(190.)),
+        max_winch_launch_speed: Some(kmh(150.)),
+        max_aerotow_speed: Some(kmh(190.)),
+        max_landing_gear_speed: Some(kmh(190.)),
+        // A manual, B manual, and C manual, page 2.8, and S manual and 808S manual,
+        // page 2.6, as the speed for the load factor with extended airbrakes
+        max_airbrake_speed: Some(kmh(270.)),
+        ..PresetConfiguration::with_polar(polar)
+    }
+}
 
-const SPAN_15M: PresetConfiguration = PresetConfiguration {
-    id: "15m",
-    name: Some("15 m"),
-    // Page 1.5
-    wing_area: Some(m2(10.68)),
-    // DMSt, page 3
-    dmst_index: Some(113.),
-    // OLC, which gives this value for the DG-800, DG-800S, DG-808, and DG-808S
-    olc_handicap: Some(113.),
-    ..BASE
-};
+const fn span_15m(polar: Polar) -> PresetConfiguration {
+    PresetConfiguration {
+        id: "15m",
+        name: Some("15 m"),
+        // Page 1.5
+        wing_area: Some(m2(10.68)),
+        // DMSt, page 3
+        dmst_index: Some(113.),
+        // OLC, which gives this value for the DG-800, DG-800S, DG-808, and DG-808S
+        olc_handicap: Some(113.),
+        ..base(polar)
+    }
+}
 
-const SPAN_18M: PresetConfiguration = PresetConfiguration {
-    id: "18m",
-    name: Some("18 m"),
-    // Page 1.5
-    wing_area: Some(m2(11.81)),
-    ..BASE
-};
+const fn span_18m(polar: Polar) -> PresetConfiguration {
+    PresetConfiguration {
+        id: "18m",
+        name: Some("18 m"),
+        // Page 1.5
+        wing_area: Some(m2(11.81)),
+        ..base(polar)
+    }
+}
 
 /// The V<sub>NE</sub> of the DG-800A and the DG-800S. A manual, page 4.24, and S
 /// manual, page 4.14.
@@ -187,14 +193,30 @@ const fn glider_flaps(switch_speeds: [f64; 5]) -> [FlapSetting; 7] {
     ]
 }
 
-const POWERED_15M: PresetConfiguration =
-    powered(SPAN_15M, &powered_flaps([160., 135., 100., 90., 80.]));
-const POWERED_18M: PresetConfiguration =
-    powered(SPAN_18M, &powered_flaps([153., 129., 95., 86., 76.]));
-const GLIDER_15M: PresetConfiguration =
-    glider(SPAN_15M, &glider_flaps([148., 125., 92., 83., 74.]));
-const GLIDER_18M: PresetConfiguration =
-    glider(SPAN_18M, &glider_flaps([141., 119., 88., 79., 70.]));
+const fn powered_15m(polar: Polar) -> PresetConfiguration {
+    powered(
+        span_15m(polar),
+        const { &powered_flaps([160., 135., 100., 90., 80.]) },
+    )
+}
+const fn powered_18m(polar: Polar) -> PresetConfiguration {
+    powered(
+        span_18m(polar),
+        const { &powered_flaps([153., 129., 95., 86., 76.]) },
+    )
+}
+const fn glider_15m(polar: Polar) -> PresetConfiguration {
+    glider(
+        span_15m(polar),
+        const { &glider_flaps([148., 125., 92., 83., 74.]) },
+    )
+}
+const fn glider_18m(polar: Polar) -> PresetConfiguration {
+    glider(
+        span_18m(polar),
+        const { &glider_flaps([141., 119., 88., 79., 70.]) },
+    )
+}
 
 const fn stall_speed(speed: f64, mass: f64) -> Option<StallSpeed> {
     Some(StallSpeed {
@@ -205,35 +227,25 @@ const fn stall_speed(speed: f64, mass: f64) -> Option<StallSpeed> {
 
 const DG_800A_15M: PresetConfiguration = PresetConfiguration {
     weglide_id: Some(21),
-    // A manual, page 5.9
-    polar: Some(Polar::from_points(
-        [
-            (kmh(90.), mps(0.59)),
-            (kmh(130.), mps(0.91)),
-            (kmh(170.), mps(1.61)),
-        ],
-        kg(38. * 10.68),
-    )),
     // A manual, page 2.7
     max_takeoff_mass: Some(kg(525.)),
     water_tanks: DG_800A_TANKS,
     // A manual, page 5.5
     stall_speed: stall_speed(69., 400.),
     vne: Some(VNE_2000M),
-    ..POWERED_15M
+    // A manual, page 5.9
+    ..powered_15m(Polar::from_points(
+        [
+            (kmh(90.), mps(0.59)),
+            (kmh(130.), mps(0.91)),
+            (kmh(170.), mps(1.61)),
+        ],
+        kg(38. * 10.68),
+    ))
 };
 
 const DG_800A_18M: PresetConfiguration = PresetConfiguration {
     weglide_id: Some(77),
-    // A manual, page 5.9. The curve ends at about 167 km/h.
-    polar: Some(Polar::from_points(
-        [
-            (kmh(90.), mps(0.52)),
-            (kmh(130.), mps(0.88)),
-            (kmh(165.), mps(1.47)),
-        ],
-        kg(36. * 11.81),
-    )),
     // DMSt, page 2
     dmst_index: Some(119.),
     // OLC
@@ -244,75 +256,71 @@ const DG_800A_18M: PresetConfiguration = PresetConfiguration {
     // A manual, page 5.4
     stall_speed: stall_speed(69., 440.),
     vne: Some(VNE_2000M),
-    ..POWERED_18M
+    // A manual, page 5.9. The curve ends at about 167 km/h.
+    ..powered_18m(Polar::from_points(
+        [
+            (kmh(90.), mps(0.52)),
+            (kmh(130.), mps(0.88)),
+            (kmh(165.), mps(1.47)),
+        ],
+        kg(36. * 11.81),
+    ))
 };
 
 /// The DG-800B and the DG-808C with 15 m. Both manuals contain the same polar.
 const B_AND_C_15M: PresetConfiguration = PresetConfiguration {
+    // B manual, page 5.5, and C manual, page 5.4
+    stall_speed: stall_speed(73., 440.),
+    vne: Some(VNE_3000M),
     // B manual and C manual, page 5.9
-    polar: Some(Polar::from_points(
+    ..powered_15m(Polar::from_points(
         [
             (kmh(90.), mps(0.61)),
             (kmh(130.), mps(0.87)),
             (kmh(170.), mps(1.46)),
         ],
         kg(40. * 10.68),
-    )),
-    // B manual, page 5.5, and C manual, page 5.4
-    stall_speed: stall_speed(73., 440.),
-    vne: Some(VNE_3000M),
-    ..POWERED_15M
+    ))
 };
 
 /// The DG-800B and the DG-808C with 18 m. Both manuals contain the same polar.
 const B_AND_C_18M: PresetConfiguration = PresetConfiguration {
+    // B manual, page 5.4, and C manual, page 5.5
+    stall_speed: stall_speed(66., 400.),
+    vne: Some(VNE_3000M),
     // B manual and C manual, page 5.10
-    polar: Some(Polar::from_points(
+    ..powered_18m(Polar::from_points(
         [
             (kmh(90.), mps(0.51)),
             (kmh(130.), mps(0.85)),
             (kmh(170.), mps(1.54)),
         ],
         kg(35. * 11.81),
-    )),
-    // B manual, page 5.4, and C manual, page 5.5
-    stall_speed: stall_speed(66., 400.),
-    vne: Some(VNE_3000M),
-    ..POWERED_18M
+    ))
 };
 
 /// Both versions of the DG-808S with 15 m.
 const DG_808S_15M: PresetConfiguration = PresetConfiguration {
     weglide_id: Some(589),
+    // 808S manual, page 2.5
+    max_takeoff_mass: Some(kg(570.)),
+    // 808S manual, page 5.4
+    stall_speed: stall_speed(65., 340.),
+    vne: Some(VNE_3000M),
     // 808S manual, page 5.6
-    polar: Some(Polar::from_points(
+    ..glider_15m(Polar::from_points(
         [
             (kmh(90.), mps(0.57)),
             (kmh(130.), mps(0.96)),
             (kmh(170.), mps(1.74)),
         ],
         kg(32. * 10.68),
-    )),
-    // 808S manual, page 2.5
-    max_takeoff_mass: Some(kg(570.)),
-    // 808S manual, page 5.4
-    stall_speed: stall_speed(65., 340.),
-    vne: Some(VNE_3000M),
-    ..GLIDER_15M
+    ))
 };
 
 /// Both versions of the DG-808S with 18 m.
 const DG_808S_18M: PresetConfiguration = PresetConfiguration {
     weglide_id: Some(593),
-    // 808S manual, page 5.7
-    polar: Some(Polar::from_points(
-        [
-            (kmh(90.), mps(0.51)),
-            (kmh(130.), mps(0.93)),
-            (kmh(170.), mps(1.76)),
-        ],
-        kg(30. * 11.81),
-    )),
     // DMSt, page 2
     dmst_index: Some(120.),
     // OLC
@@ -322,7 +330,15 @@ const DG_808S_18M: PresetConfiguration = PresetConfiguration {
     // 808S manual, page 5.5
     stall_speed: stall_speed(62., 340.),
     vne: Some(VNE_3000M),
-    ..GLIDER_18M
+    // 808S manual, page 5.7
+    ..glider_18m(Polar::from_points(
+        [
+            (kmh(90.), mps(0.51)),
+            (kmh(130.), mps(0.93)),
+            (kmh(170.), mps(1.76)),
+        ],
+        kg(30. * 11.81),
+    ))
 };
 
 const fn tank(name: &'static str, capacity: f64, dump_time: u64, arm: f64) -> WaterTank {
@@ -550,34 +566,24 @@ pub(crate) const FAMILY: Family = Family {
             configurations: &[
                 PresetConfiguration {
                     weglide_id: Some(22),
-                    // S manual, page 5.7
-                    polar: Some(Polar::from_points(
-                        [
-                            (kmh(90.), mps(0.58)),
-                            (kmh(130.), mps(0.99)),
-                            (kmh(170.), mps(1.7)),
-                        ],
-                        kg(34. * 10.68),
-                    )),
                     // S manual, page 2.5
                     max_takeoff_mass: Some(kg(525.)),
                     water_tanks: DG_800S_TANKS,
                     // S manual, page 5.5
                     stall_speed: stall_speed(67., 370.),
                     vne: Some(VNE_2000M),
-                    ..GLIDER_15M
+                    // S manual, page 5.7
+                    ..glider_15m(Polar::from_points(
+                        [
+                            (kmh(90.), mps(0.58)),
+                            (kmh(130.), mps(0.99)),
+                            (kmh(170.), mps(1.7)),
+                        ],
+                        kg(34. * 10.68),
+                    ))
                 },
                 PresetConfiguration {
                     weglide_id: Some(78),
-                    // S manual, page 5.7. The curve ends at about 168 km/h.
-                    polar: Some(Polar::from_points(
-                        [
-                            (kmh(90.), mps(0.5)),
-                            (kmh(130.), mps(0.91)),
-                            (kmh(165.), mps(1.49)),
-                        ],
-                        kg(33. * 11.81),
-                    )),
                     // DMSt, page 2
                     dmst_index: Some(119.),
                     // OLC
@@ -588,7 +594,15 @@ pub(crate) const FAMILY: Family = Family {
                     // S manual, page 5.4
                     stall_speed: stall_speed(66., 400.),
                     vne: Some(VNE_2000M),
-                    ..GLIDER_18M
+                    // S manual, page 5.7. The curve ends at about 168 km/h.
+                    ..glider_18m(Polar::from_points(
+                        [
+                            (kmh(90.), mps(0.5)),
+                            (kmh(130.), mps(0.91)),
+                            (kmh(165.), mps(1.49)),
+                        ],
+                        kg(33. * 11.81),
+                    ))
                 },
             ],
             ..GLIDER_LOADING

@@ -8,10 +8,12 @@ pub(crate) const FAMILY: Family = Family {
         name: "Jantar 2B",
         configurations: &[PresetConfiguration {
             id: "default",
-            polar: Some(Polar::from_coefficients((1.57, -2.36, 1.35), kg(427.))),
             wing_area: Some(m2(14.25)),
             max_takeoff_mass: Some(kg(476.)),
-            ..PresetConfiguration::EMPTY
+            ..PresetConfiguration::with_polar(Polar::from_coefficients(
+                (1.57, -2.36, 1.35),
+                kg(427.),
+            ))
         }],
         ..Preset::EMPTY
     }],

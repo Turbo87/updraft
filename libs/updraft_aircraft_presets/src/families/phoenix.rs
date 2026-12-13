@@ -8,10 +8,12 @@ pub(crate) const FAMILY: Family = Family {
         name: "Phoenix U-15",
         configurations: &[PresetConfiguration {
             id: "default",
-            polar: Some(Polar::from_coefficients((2.99, -4.77, 2.66), kg(420.))),
             wing_area: Some(m2(12.36)),
             max_takeoff_mass: Some(kg(600.)),
-            ..PresetConfiguration::EMPTY
+            ..PresetConfiguration::with_polar(Polar::from_coefficients(
+                (2.99, -4.77, 2.66),
+                kg(420.),
+            ))
         }],
         ..Preset::EMPTY
     }],

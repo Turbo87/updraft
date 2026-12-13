@@ -8,10 +8,12 @@ pub(crate) const FAMILY: Family = Family {
         name: "Reiher",
         configurations: &[PresetConfiguration {
             id: "default",
-            polar: Some(Polar::from_coefficients((3.37, -3.51, 1.42), kg(420.))),
             wing_area: Some(m2(19.)),
             max_takeoff_mass: Some(kg(450.)),
-            ..PresetConfiguration::EMPTY
+            ..PresetConfiguration::with_polar(Polar::from_coefficients(
+                (3.37, -3.51, 1.42),
+                kg(420.),
+            ))
         }],
         ..Preset::EMPTY
     }],

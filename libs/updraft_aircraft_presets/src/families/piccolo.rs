@@ -8,10 +8,12 @@ pub(crate) const FAMILY: Family = Family {
         name: "Piccolo B",
         configurations: &[PresetConfiguration {
             id: "default",
-            polar: Some(Polar::from_coefficients((5.57, -7.4, 3.37), kg(297.))),
             wing_area: Some(m2(10.6)),
             max_takeoff_mass: Some(kg(297.)),
-            ..PresetConfiguration::EMPTY
+            ..PresetConfiguration::with_polar(Polar::from_coefficients(
+                (5.57, -7.4, 3.37),
+                kg(297.),
+            ))
         }],
         ..Preset::EMPTY
     }],

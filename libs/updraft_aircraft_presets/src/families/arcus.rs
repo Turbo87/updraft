@@ -35,14 +35,13 @@ use crate::{
 /// The Arcus E and the Arcus J have the same wing with another drive.
 const SAME_WING: PresetConfiguration = PresetConfiguration {
     id: "default",
-    polar: Some(Polar::from_coefficients((0.91, -1.43, 1.12), kg(700.))),
     // EASA.A.532, pages 5, 11, and 16
     wing_area: Some(m2(15.59)),
     // DMSt, page 8
     dmst_index: Some(120.),
     // OLC
     olc_handicap: Some(119.),
-    ..PresetConfiguration::EMPTY
+    ..PresetConfiguration::with_polar(Polar::from_coefficients((0.91, -1.43, 1.12), kg(700.)))
 };
 
 /// The values that the Arcus, the Arcus T, and the Arcus M share.

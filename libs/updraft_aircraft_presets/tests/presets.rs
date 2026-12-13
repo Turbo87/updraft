@@ -103,23 +103,22 @@ fn values_are_plausible() {
     for (id, configuration) in configurations() {
         let id = id.as_str();
 
-        if let Some(polar) = configuration.polar {
-            let reference_mass = polar.reference_mass;
-            assert_in_range(reference_mass.as_kilograms(), 200., 850., id);
+        let polar = configuration.polar;
+        let reference_mass = polar.reference_mass;
+        assert_in_range(reference_mass.as_kilograms(), 200., 850., id);
 
-            let coefficients = assert_some!(PolarCoefficients::from_points(polar.points), "{id}");
-            let polar = assert_some!(GlidePolar::new(coefficients, reference_mass), "{id}");
-            let min_sink_speed = polar.min_sink_speed();
-            let best_glide_speed = polar.best_glide_speed();
+        let coefficients = assert_some!(PolarCoefficients::from_points(polar.points), "{id}");
+        let polar = assert_some!(GlidePolar::new(coefficients, reference_mass), "{id}");
+        let min_sink_speed = polar.min_sink_speed();
+        let best_glide_speed = polar.best_glide_speed();
 
-            // The quadratic model is not valid below the stall speed. The
-            // calculated speed of minimum sink can be below the stall speed.
-            assert_in_range(min_sink_speed.as_kilometers_per_hour(), 40., 110., id);
-            assert_in_range(polar.min_sink_rate().as_meters_per_second(), 0.25, 1.2, id);
-            assert_in_range(best_glide_speed.as_kilometers_per_hour(), 60., 130., id);
-            assert_in_range(polar.best_glide_ratio(), 20., 80., id);
-            assert_gt!(best_glide_speed, min_sink_speed, "{id}");
-        }
+        // The quadratic model is not valid below the stall speed. The
+        // calculated speed of minimum sink can be below the stall speed.
+        assert_in_range(min_sink_speed.as_kilometers_per_hour(), 40., 110., id);
+        assert_in_range(polar.min_sink_rate().as_meters_per_second(), 0.25, 1.2, id);
+        assert_in_range(best_glide_speed.as_kilometers_per_hour(), 60., 130., id);
+        assert_in_range(polar.best_glide_ratio(), 20., 80., id);
+        assert_gt!(best_glide_speed, min_sink_speed, "{id}");
 
         if let Some(wing_area) = configuration.wing_area {
             assert_in_range(wing_area.as_square_meters(), 5., 25., id);

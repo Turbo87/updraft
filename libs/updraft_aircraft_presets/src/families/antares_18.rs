@@ -9,10 +9,12 @@ pub(crate) const FAMILY: Family = Family {
             name: "Antares 18S",
             configurations: &[PresetConfiguration {
                 id: "default",
-                polar: Some(Polar::from_coefficients((2.06, -4.09, 2.57), kg(351.))),
                 wing_area: Some(m2(10.97)),
                 max_takeoff_mass: Some(kg(600.)),
-                ..PresetConfiguration::EMPTY
+                ..PresetConfiguration::with_polar(Polar::from_coefficients(
+                    (2.06, -4.09, 2.57),
+                    kg(351.),
+                ))
             }],
             ..Preset::EMPTY
         },
@@ -21,10 +23,12 @@ pub(crate) const FAMILY: Family = Family {
             name: "Antares 18T",
             configurations: &[PresetConfiguration {
                 id: "default",
-                polar: Some(Polar::from_coefficients((1.24, -1.96, 1.26), kg(395.))),
                 wing_area: Some(m2(10.97)),
                 max_takeoff_mass: Some(kg(600.)),
-                ..PresetConfiguration::EMPTY
+                ..PresetConfiguration::with_polar(Polar::from_coefficients(
+                    (1.24, -1.96, 1.26),
+                    kg(395.),
+                ))
             }],
             ..Preset::EMPTY
         },

@@ -11,18 +11,22 @@ pub(crate) const FAMILY: Family = Family {
                 PresetConfiguration {
                     id: "15m",
                     name: Some("15 m"),
-                    polar: Some(Polar::from_coefficients((1.28, -2.21, 1.53), kg(338.))),
                     wing_area: Some(m2(9.67)),
                     max_takeoff_mass: Some(kg(525.)),
-                    ..PresetConfiguration::EMPTY
+                    ..PresetConfiguration::with_polar(Polar::from_coefficients(
+                        (1.28, -2.21, 1.53),
+                        kg(338.),
+                    ))
                 },
                 PresetConfiguration {
                     id: "18m",
                     name: Some("18 m"),
-                    polar: Some(Polar::from_coefficients((1.05, -1.42, 0.93), kg(375.))),
                     wing_area: Some(m2(11.03)),
                     max_takeoff_mass: Some(kg(600.)),
-                    ..PresetConfiguration::EMPTY
+                    ..PresetConfiguration::with_polar(Polar::from_coefficients(
+                        (1.05, -1.42, 0.93),
+                        kg(375.),
+                    ))
                 },
             ],
             ..Preset::EMPTY
@@ -33,10 +37,12 @@ pub(crate) const FAMILY: Family = Family {
             configurations: &[PresetConfiguration {
                 id: "18m",
                 name: Some("18 m"),
-                polar: Some(Polar::from_coefficients((0.99, -1.42, 0.98), kg(430.))),
                 wing_area: Some(m2(11.03)),
                 max_takeoff_mass: Some(kg(600.)),
-                ..PresetConfiguration::EMPTY
+                ..PresetConfiguration::with_polar(Polar::from_coefficients(
+                    (0.99, -1.42, 0.98),
+                    kg(430.),
+                ))
             }],
             ..Preset::EMPTY
         },
@@ -46,10 +52,12 @@ pub(crate) const FAMILY: Family = Family {
             configurations: &[PresetConfiguration {
                 id: "18m",
                 name: Some("18 m"),
-                polar: Some(Polar::from_coefficients((1.7, -2.98, 1.86), kg(430.))),
                 wing_area: Some(m2(11.03)),
                 max_takeoff_mass: Some(kg(600.)),
-                ..PresetConfiguration::EMPTY
+                ..PresetConfiguration::with_polar(Polar::from_coefficients(
+                    (1.7, -2.98, 1.86),
+                    kg(430.),
+                ))
             }],
             ..Preset::EMPTY
         },
@@ -59,10 +67,12 @@ pub(crate) const FAMILY: Family = Family {
             configurations: &[PresetConfiguration {
                 id: "18m",
                 name: Some("18 m"),
-                polar: Some(Polar::from_coefficients((1.19, -1.78, 1.15), kg(455.))),
                 wing_area: Some(m2(11.03)),
                 max_takeoff_mass: Some(kg(600.)),
-                ..PresetConfiguration::EMPTY
+                ..PresetConfiguration::with_polar(Polar::from_coefficients(
+                    (1.19, -1.78, 1.15),
+                    kg(455.),
+                ))
             }],
             ..Preset::EMPTY
         },

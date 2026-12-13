@@ -6,6 +6,7 @@ pub(crate) const FAMILY: Family = Family {
     presets: &[Preset {
         id: "ac-4c-russia",
         name: "AC-4C Russia",
+        alternative_names: &["AC-4", "AC-4C"],
         configurations: &[PresetConfiguration {
             id: "default",
             wing_area: Some(m2(7.7)),

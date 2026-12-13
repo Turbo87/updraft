@@ -13,6 +13,29 @@ fn normalizes_records_and_looks_up_addresses() {
 }
 
 #[test]
+fn looks_up_registrations_without_case_and_punctuation() {
+    let json = br#"[
+        {"flarm_id":"000001","registration":"D-1234"},
+        {"flarm_id":"000002","registration":"d1234"},
+        {"flarm_id":"000003","registration":"D-12345"},
+        {"flarm_id":"000004","registration":"-"},
+        {"flarm_id":"000005"}
+    ]"#;
+    let database = assert_ok!(FlarmnetDatabase::from_json(json));
+    let addresses = |registration: &str| -> Vec<String> {
+        let records = database.lookup_registration(registration);
+        records.map(|record| record.flarm_id.clone()).collect()
+    };
+
+    for registration in ["D-1234", "d1234", " D 1234 "] {
+        assert_eq!(addresses(registration), ["000001", "000002"]);
+    }
+    for registration in ["D-123", "", "-"] {
+        assert!(addresses(registration).is_empty(), "{registration}");
+    }
+}
+
+#[test]
 fn accepts_missing_fields_and_ignores_unknown_fields() {
     let json = br#"[{"flarm_id":"000001","call_sign":"  ","future_field":true}]"#;
     let database = assert_ok!(FlarmnetDatabase::from_json(json));

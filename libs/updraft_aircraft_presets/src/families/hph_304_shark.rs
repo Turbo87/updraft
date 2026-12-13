@@ -7,6 +7,7 @@ pub(crate) const FAMILY: Family = Family {
         Preset {
             id: "hph-304-s",
             name: "HpH 304 S",
+            alternative_names: &["HPH 304S Shark"],
             configurations: &[PresetConfiguration {
                 id: "default",
                 wing_area: Some(m2(11.8)),
@@ -35,6 +36,7 @@ pub(crate) const FAMILY: Family = Family {
         Preset {
             id: "hph-304-m",
             name: "HpH 304 M",
+            alternative_names: &["HPH 304 MS"],
             configurations: &[PresetConfiguration {
                 id: "default",
                 wing_area: Some(m2(11.8)),

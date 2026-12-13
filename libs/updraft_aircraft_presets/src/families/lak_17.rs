@@ -86,6 +86,7 @@ pub(crate) const FAMILY: Family = Family {
         Preset {
             id: "lak-17-mini-fes",
             name: "LAK-17 mini FES",
+            alternative_names: &["miniLAK FES", "miniLAK"],
             configurations: &[PresetConfiguration {
                 id: "default",
                 wing_area: Some(m2(8.41)),

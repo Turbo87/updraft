@@ -7,6 +7,7 @@ pub(crate) const FAMILY: Family = Family {
         Preset {
             id: "h-304",
             name: "H 304",
+            alternative_names: &["Glasflugel 304", "Glasfluegel 304"],
             configurations: &[PresetConfiguration {
                 id: "default",
                 wing_area: Some(m2(9.9)),
@@ -21,6 +22,7 @@ pub(crate) const FAMILY: Family = Family {
         Preset {
             id: "hph-304-c",
             name: "HpH 304 C",
+            alternative_names: &["HPH 304C Wasp"],
             configurations: &[PresetConfiguration {
                 id: "default",
                 wing_area: Some(m2(9.9)),
@@ -35,6 +37,7 @@ pub(crate) const FAMILY: Family = Family {
         Preset {
             id: "hph-304-cz",
             name: "HpH 304 CZ",
+            alternative_names: &["HPH 304CZ-17", "304 CZ"],
             configurations: &[
                 PresetConfiguration {
                     id: "15m",

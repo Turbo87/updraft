@@ -26,6 +26,8 @@ use crate::{
 // - "Johnson report": R. H. Johnson, A Flight Test Evaluation of the LS-3/17,
 //   Soaring, June 1980
 // - "EASA.A.095": Type certificate data sheet EASA.A.095, issue 13, March 2026
+// - "G37EU": FAA type certificate data sheet G37EU for the LS 3 and the LS 3-a,
+//   revision 4, February 2023
 // - "DMSt": DAeC Indexliste DMSt 2027
 // - "OLC": OLC handicap list of 2026-12-13, which has no page numbers
 //
@@ -98,12 +100,12 @@ const LIMITS_15M: PresetConfiguration = PresetConfiguration {
     // EASA.A.095, pages 36, 40, and 46
     max_takeoff_mass: Some(kg(472.)),
     // LS 3 manual and LS 3-a manual, page 3.6. The dump time is the upper end of the
-    // range from 2 to 3 minutes.
+    // range from 2 to 3 minutes. Arm: G37EU, page 2.
     water_tanks: Some(&[WaterTank {
         name: "Wing",
         capacity: liters(2. * 75.),
         dump_time: Some(seconds(180)),
-        arm: None,
+        arm: Some(mm(250.)),
     }]),
     // LS 3 manual and LS 3-a manual, page 3.9
     min_approach_speed: Some(kmh(90.)),
@@ -272,7 +274,8 @@ const WINGLETS: PresetConfiguration = PresetConfiguration {
 ///
 /// EASA.A.095, pages 36, 37, 40, and 41, gives lower values for V<sub>NE</sub>, the
 /// landing gear, the flap settings -7° and 0°, and the maximum takeoff mass. The
-/// other limits of the certificate stay the same. TN 3056, page 1, gives the water.
+/// other limits of the certificate stay the same. TN 3056, page 1, gives the water,
+/// but no arm for the smaller amount.
 ///
 /// TN 3056 changes the pages with the V<sub>NE</sub> table, the airbrake speed, and
 /// the dump time, but the new pages were not available. These values are empty. The
@@ -314,11 +317,17 @@ const fn with_neo_winglets(
     }
 }
 
-/// The loading of the LS 3.
-const LS_3_LOADING: Preset = Preset {
-    // The LS 3 manual does not give the arm of the pilot. The fuselage is shorter than
-    // the one of the LS 3-a (EASA.A.095, pages 36 and 40).
-    seats: Some(Seats::One { arm: None }),
+/// The loading of all variants.
+///
+/// The arms come from G37EU, page 2, which gives the same values for the LS 3 and the
+/// LS 3-a. They are also valid for the LS 3-17, which is an LS 3-a with removable tips.
+const LOADING: Preset = Preset {
+    // The French LS 3-a manual, page 2.2, gives -550 mm for the LS 3-a. No manual gives an
+    // arm for the LS 3, so the presets use the sheet for all variants.
+    seats: Some(Seats::One {
+        arm: Some(mm(-590.)),
+    }),
+    baggage_arm: Some(mm(200.)),
     // LS 3 manual, page 1.7, LS 3-a manual, page 1.9 (mass of one weight), and French
     // LS 3-a manual, page 2.3 (number of weights). All variants have the same holder
     // (TN 3033).
@@ -326,20 +335,10 @@ const LS_3_LOADING: Preset = Preset {
         name: "Nose",
         max_mass: kg(3. * 2.45),
         piece_mass: Some(kg(2.45)),
-        arm: None,
+        arm: Some(mm(-1690.)),
     }),
     engine: Some(Engine::None),
     ..Preset::EMPTY
-};
-
-/// The loading of the LS 3-a and the LS 3-17. Their fuselages have the same length
-/// (EASA.A.095, pages 40 and 45).
-const LS_3_A_LOADING: Preset = Preset {
-    // French LS 3-a manual, page 2.2
-    seats: Some(Seats::One {
-        arm: Some(mm(-550.)),
-    }),
-    ..LS_3_LOADING
 };
 
 pub(crate) const FAMILY: Family = Family {
@@ -356,7 +355,7 @@ pub(crate) const FAMILY: Family = Family {
                     &[flap("-7", 260.), flap("0", 260.), flap("+10", 190.)],
                 ),
             ],
-            ..LS_3_LOADING
+            ..LOADING
         },
         Preset {
             id: "ls-3-a",
@@ -375,13 +374,13 @@ pub(crate) const FAMILY: Family = Family {
                     ],
                 ),
             ],
-            ..LS_3_A_LOADING
+            ..LOADING
         },
         Preset {
             id: "ls-3-17",
             name: "LS 3-17",
             configurations: &[LS_3_17_15M, LS_3_17_17M],
-            ..LS_3_A_LOADING
+            ..LOADING
         },
     ],
 };

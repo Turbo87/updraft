@@ -3,10 +3,10 @@ use std::fs::File;
 use std::io::{BufReader, ErrorKind};
 use std::path::PathBuf;
 use updraft_core::{
-    AddAircraft, AddAircraftError, Aircraft, AircraftChange, AircraftConfiguration,
-    AircraftConfigurationId, AircraftId, AircraftPresetFamily, AircraftProfiles,
-    AircraftSuggestions, ChangeAircraft, GetFlarmnetDatabase, NewAircraft, PolarPreview,
-    PolarValues, RemoveAircraft, SelectAircraft,
+    AddAircraft, AddAircraftConfiguration, AddAircraftError, Aircraft, AircraftChange,
+    AircraftConfiguration, AircraftConfigurationId, AircraftConfigurationSource, AircraftId,
+    AircraftPresetFamily, AircraftProfiles, AircraftSuggestions, ChangeAircraft,
+    GetFlarmnetDatabase, NewAircraft, PolarPreview, PolarValues, RemoveAircraft, SelectAircraft,
 };
 use uuid::Uuid;
 
@@ -150,6 +150,33 @@ pub async fn add_aircraft(
         .map_err(|error| error.to_string())?
         .map_err(|error| error.to_string())?;
     Ok(id)
+}
+
+/// Adds a configuration to an aircraft and returns its ID.
+///
+/// # Errors
+///
+/// Returns an error if the aircraft or the source is unknown, if the
+/// configuration cannot have this name, or if the driver stopped.
+#[tauri::command]
+pub async fn add_aircraft_configuration(
+    aircraft_id: AircraftId,
+    name: String,
+    source: AircraftConfigurationSource,
+    handle: tauri::State<'_, DriverHandle>,
+) -> Result<AircraftConfigurationId, String> {
+    let configuration_id = AircraftConfigurationId(Uuid::new_v4());
+    let add = AddAircraftConfiguration {
+        aircraft_id,
+        configuration_id,
+        name,
+        source,
+    };
+    let result = handle.send(add).await;
+    result
+        .map_err(|error| error.to_string())?
+        .map_err(|error| error.to_string())?;
+    Ok(configuration_id)
 }
 
 /// Makes a configuration of an aircraft the active one.
@@ -652,6 +679,60 @@ mod tests {
         let preview = |polar| assert_ok!(invoke(&app, "preview_polar", json!({ "polar": polar })));
         assert!(preview(polar)["evaluation"]["bestGlideRatio"].is_f64());
         assert_eq!(preview(invalid)["evaluation"], json!(null));
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn configuration_command_adds_configurations() {
+        let profiles = example_aircraft();
+        let id = only_aircraft_id(&profiles);
+        let configuration_id = profiles.aircraft()[0].configurations[0].id;
+        let (persisted_tx, mut persisted_rx) = tokio::sync::mpsc::unbounded_channel();
+        let handle = Driver::spawn(
+            SettingsSnapshot::default(),
+            profiles,
+            AirspaceState::none_at_startup(),
+            None,
+            Default::default(),
+            Callbacks {
+                persist_aircraft: Box::new(move |aircraft| {
+                    assert_ok!(persisted_tx.send(aircraft));
+                }),
+                ..Callbacks::default()
+            },
+            Duration::from_secs(60),
+        );
+        let app = tauri::test::mock_builder()
+            .manage(handle)
+            .invoke_handler(tauri::generate_handler![add_aircraft_configuration])
+            .build(tauri::test::mock_context(tauri::test::noop_assets()))
+            .expect("the mock app should build");
+        let add = |name, source| {
+            let arguments = json!({ "aircraftId": id, "name": name, "source": source });
+            invoke(&app, "add_aircraft_configuration", arguments)
+        };
+        let copy = json!({ "type": "copy", "configurationId": configuration_id });
+        let preset = json!({ "type": "preset", "presetConfigurationId": "18m" });
+
+        let copied = assert_ok!(add("Competition", copy.clone()));
+        assert_some!(persisted_rx.recv().await);
+        let added = assert_ok!(add("18 m", preset));
+        let persisted = assert_some!(persisted_rx.recv().await);
+        let persisted = assert_ok!(serde_json::to_value(persisted));
+        let [_, second, third] = assert_some!(
+            persisted["aircraft"][0]["configurations"]
+                .as_array()
+                .map(Vec::as_slice)
+        ) else {
+            panic!("expected three configurations");
+        };
+        assert_eq!(second["id"], copied);
+        assert_eq!(second["name"], "Competition");
+        assert_eq!(third["id"], added);
+        assert_eq!(third["presetConfigurationId"], "18m");
+
+        let error = assert_err!(add("18 M", copy));
+        let message = "Another configuration of the aircraft has this name";
+        assert_eq!(error, json!(message));
     }
 
     fn only_aircraft_id(profiles: &AircraftProfiles) -> Uuid {

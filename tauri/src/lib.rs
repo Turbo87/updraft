@@ -154,6 +154,7 @@ pub fn run() {
             aircraft::get_aircraft_presets,
             aircraft::suggest_aircraft,
             aircraft::add_aircraft,
+            aircraft::add_aircraft_configuration,
             aircraft::select_aircraft,
             aircraft::change_aircraft,
             aircraft::preview_polar,

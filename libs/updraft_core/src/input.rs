@@ -148,6 +148,17 @@ pub struct AddAircraft {
     pub fly: Option<crate::AircraftConfigurationId>,
 }
 
+/// Adds a configuration to the end of the list of an aircraft. The active
+/// configuration stays the same.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct AddAircraftConfiguration {
+    pub aircraft_id: crate::AircraftId,
+    /// The ID of the new configuration.
+    pub configuration_id: crate::AircraftConfigurationId,
+    pub name: String,
+    pub source: crate::AircraftConfigurationSource,
+}
+
 /// Makes a configuration of an aircraft the active one. The bugs and the ballast
 /// stay the same.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -278,6 +289,7 @@ impl private::Sealed for ConnectionChanged {}
 impl private::Sealed for InternalGps {}
 impl private::Sealed for ChangeSetting {}
 impl private::Sealed for AddAircraft {}
+impl private::Sealed for AddAircraftConfiguration {}
 impl private::Sealed for SelectAircraft {}
 impl private::Sealed for ChangeAircraft {}
 impl private::Sealed for RemoveAircraft {}

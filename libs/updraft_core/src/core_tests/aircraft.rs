@@ -1,8 +1,9 @@
 use super::super::*;
 use super::support::{at, fly};
 use crate::{
-    AddAircraftError, Aircraft, AircraftChange, AircraftConfiguration, AircraftPolar, Ballast,
-    Bugs, ChangeAircraft, ChangeAircraftError, ConfigurationNameError, GetGlideSnapshot, RadioId,
+    AddAircraftConfiguration, AddAircraftError, AddConfigurationError, Aircraft, AircraftChange,
+    AircraftConfiguration, AircraftConfigurationSource, AircraftPolar, Ballast, Bugs,
+    ChangeAircraft, ChangeAircraftError, ConfigurationNameError, GetGlideSnapshot, RadioId,
     RemoveAircraftError, StartNewFlight, UnknownAircraft, WingArea,
 };
 use claims::{assert_err_eq, assert_none, assert_ok, assert_some, assert_some_eq};
@@ -676,6 +677,109 @@ fn name_from_the_preset_is_not_restored_while_another_configuration_uses_it() {
     }
     let update = core.apply(rename_configuration(LS_8, LS_8_18M, None), at(0));
     assert_err_eq!(update.response, ConfigurationNameError::Used.into());
+}
+
+const NEW: AircraftConfigurationId = AircraftConfigurationId(Uuid::from_u128(20));
+
+fn add_configuration(
+    aircraft_id: AircraftId,
+    name: &str,
+    source: AircraftConfigurationSource,
+) -> AddAircraftConfiguration {
+    AddAircraftConfiguration {
+        aircraft_id,
+        configuration_id: NEW,
+        name: name.into(),
+        source,
+    }
+}
+
+#[test]
+fn copied_configuration_keeps_the_preset_and_the_own_values() {
+    let mut core = core_with(fleet());
+    let change = change_polar(LS_8_18M, Some(own_polar()));
+    assert_ok!(core.apply(change, at(0)).response);
+
+    let source = AircraftConfigurationSource::Copy {
+        configuration_id: LS_8_18M,
+    };
+    let update = core.apply(add_configuration(LS_8, "Competition", source), at(0));
+    assert_ok!(update.response);
+    let added = published_and_persisted(&update.effects);
+    let [first, second, copy] = added.aircraft()[0].configurations.as_slice() else {
+        panic!("expected three configurations");
+    };
+    assert_eq!(first, &fleet().aircraft()[0].configurations[0]);
+    let expected = AircraftConfiguration {
+        id: NEW,
+        name: Some("Competition".into()),
+        ..second.clone()
+    };
+    assert_eq!(copy, &expected);
+    assert_some_eq!(copy.polar, own_polar());
+    assert_none!(copy.wing_area);
+    assert_eq!(added.published().active_configuration_id, LS_8_15M);
+}
+
+#[test]
+fn configuration_of_the_preset_is_added_with_its_name() {
+    let mut core = core_with(fleet());
+    let source = AircraftConfigurationSource::Preset {
+        preset_configuration_id: "15m-neo".into(),
+    };
+    let add = add_configuration(LS_8, "15 m neo", source);
+    let update = core.apply(add, at(0));
+    assert_ok!(update.response);
+    let added = published_and_persisted(&update.effects);
+    let expected = AircraftConfiguration::from_preset(NEW, "15m-neo".into());
+    assert_some_eq!(added.aircraft()[0].configurations.last(), &expected);
+}
+
+#[test]
+fn invalid_configuration_is_not_added() {
+    let copy = |configuration_id| AircraftConfigurationSource::Copy { configuration_id };
+    let preset = |id: &str| AircraftConfigurationSource::Preset {
+        preset_configuration_id: id.into(),
+    };
+    let unknown = AircraftId(Uuid::from_u128(9));
+    let mut core = core_with(fleet());
+    for (aircraft_id, name, source, error) in [
+        (
+            unknown,
+            "New",
+            copy(LS_8_15M),
+            AddConfigurationError::UnknownAircraft,
+        ),
+        (
+            LS_8,
+            "New",
+            copy(ASK_21_DEFAULT),
+            AddConfigurationError::UnknownConfiguration,
+        ),
+        (
+            LS_8,
+            "New",
+            preset("unknown"),
+            AddConfigurationError::UnknownPreset,
+        ),
+        (
+            LS_8,
+            " ",
+            copy(LS_8_15M),
+            ConfigurationNameError::Missing.into(),
+        ),
+        (
+            LS_8,
+            "18 M",
+            copy(LS_8_15M),
+            ConfigurationNameError::Used.into(),
+        ),
+    ] {
+        let update = core.apply(add_configuration(aircraft_id, name, source), at(0));
+        assert_err_eq!(update.response, error);
+        assert_eq!(update.effects, []);
+    }
+    assert_eq!(published_aircraft(&core), fleet().published());
 }
 
 /// Returns an aircraft with one configuration without values.

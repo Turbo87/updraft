@@ -212,6 +212,53 @@ impl AircraftProfiles {
         Ok(())
     }
 
+    /// Adds a configuration to the end of the list of an aircraft. The active
+    /// configuration stays the same.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the aircraft or the source does not exist, or if the
+    /// configuration cannot have this name.
+    pub fn add_configuration(
+        &mut self,
+        aircraft_id: AircraftId,
+        id: AircraftConfigurationId,
+        name: String,
+        source: AircraftConfigurationSource,
+    ) -> Result<(), AddConfigurationError> {
+        let mut aircraft = self.aircraft.iter_mut();
+        let aircraft = aircraft
+            .find(|aircraft| aircraft.id == aircraft_id)
+            .ok_or(AddConfigurationError::UnknownAircraft)?;
+        let configuration = match source {
+            AircraftConfigurationSource::Copy { configuration_id } => {
+                let mut configurations = aircraft.configurations.iter();
+                let source = configurations
+                    .find(|configuration| configuration.id == configuration_id)
+                    .ok_or(AddConfigurationError::UnknownConfiguration)?;
+                AircraftConfiguration {
+                    id,
+                    ..source.clone()
+                }
+            }
+            AircraftConfigurationSource::Preset {
+                preset_configuration_id,
+            } => {
+                let configuration = AircraftConfiguration::from_preset(id, preset_configuration_id);
+                if aircraft.has_unknown_preset(&configuration) {
+                    return Err(AddConfigurationError::UnknownPreset);
+                }
+                configuration
+            }
+        };
+        let name = aircraft.own_configuration_name(&configuration, Some(name))?;
+        aircraft.configurations.push(AircraftConfiguration {
+            name,
+            ..configuration
+        });
+        Ok(())
+    }
+
     /// Makes a configuration of an aircraft the active one.
     ///
     /// # Errors
@@ -505,6 +552,24 @@ pub struct NewAircraft {
     pub fly_configuration: Option<usize>,
 }
 
+/// The configuration that a new [`AircraftConfiguration`] starts from.
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(
+    tag = "type",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase"
+)]
+pub enum AircraftConfigurationSource {
+    /// Copies another configuration of the same aircraft. The copy refers to the
+    /// same preset and has the same own values.
+    Copy {
+        configuration_id: AircraftConfigurationId,
+    },
+    /// Uses the values of a configuration from the preset of the aircraft.
+    Preset { preset_configuration_id: String },
+}
+
 /// A new value for an [`Aircraft`].
 #[derive(Clone, Debug, PartialEq, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
@@ -664,6 +729,18 @@ pub enum ConfigurationNameError {
     Missing,
     #[error("Another configuration of the aircraft has this name")]
     Used,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
+pub enum AddConfigurationError {
+    #[error("Unknown aircraft")]
+    UnknownAircraft,
+    #[error("Unknown aircraft configuration")]
+    UnknownConfiguration,
+    #[error("Unknown aircraft preset")]
+    UnknownPreset,
+    #[error(transparent)]
+    Name(#[from] ConfigurationNameError),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]

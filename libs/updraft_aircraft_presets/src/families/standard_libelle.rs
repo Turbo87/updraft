@@ -80,6 +80,8 @@ const STANDARD_TIPS: PresetConfiguration = PresetConfiguration {
         constant_up_to: None,
         table: &[],
     }),
+    // G12EU, page 2, which gives 135 kt for the airbrakes and for VNE
+    max_airbrake_speed: Some(kmh(250.)),
     // EASA.A.241, page 33. Landing flaps are possible as a later modification (page
     // 35).
     flaps: Some(Flaps::None),

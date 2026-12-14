@@ -9,6 +9,8 @@ import type { ExternalDeviceId } from '#lib/protocol/generated/ExternalDeviceId.
 import type { LatLon } from '#lib/protocol/generated/LatLon.js';
 import type { NavigationTarget } from '#lib/protocol/generated/NavigationTarget.js';
 import type { NewAircraft } from '#lib/protocol/generated/NewAircraft.js';
+import type { PolarPreview } from '#lib/protocol/generated/PolarPreview.js';
+import type { PolarValues } from '#lib/protocol/generated/PolarValues.js';
 import type { TaskCommand } from '#lib/protocol/generated/TaskCommand.js';
 import type { Topic } from '#lib/protocol/generated/Topic.js';
 import type { TrailSample } from '#lib/protocol/generated/TrailSample.js';
@@ -298,6 +300,10 @@ export class TauriClient implements UpdraftClient {
 
   changeAircraft(aircraftId: AircraftId, change: AircraftChange): Promise<void> {
     return invoke('change_aircraft', { aircraftId, change });
+  }
+
+  previewPolar(polar: PolarValues): Promise<PolarPreview> {
+    return invoke('preview_polar', { polar });
   }
 
   removeAircraft(aircraftId: AircraftId): Promise<void> {

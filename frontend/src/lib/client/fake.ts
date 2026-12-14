@@ -8,6 +8,8 @@ import type { ConnectionSpec } from '#lib/protocol/generated/ConnectionSpec.js';
 import type { ExternalDeviceId } from '#lib/protocol/generated/ExternalDeviceId.js';
 import type { NavigationTarget } from '#lib/protocol/generated/NavigationTarget.js';
 import type { NewAircraft } from '#lib/protocol/generated/NewAircraft.js';
+import type { PolarPreview } from '#lib/protocol/generated/PolarPreview.js';
+import type { PolarValues } from '#lib/protocol/generated/PolarValues.js';
 import type { TaskCommand } from '#lib/protocol/generated/TaskCommand.js';
 import type { Topic } from '#lib/protocol/generated/Topic.js';
 import type { TrailSample } from '#lib/protocol/generated/TrailSample.js';
@@ -37,6 +39,7 @@ import type {
 
 import { presetFamiliesFixture, suggestionsFixture } from '#lib/aircraft-presets.fixture.js';
 import { aircraftFixture } from '#lib/aircraft.fixture.js';
+import { previewPolarFixture } from '#lib/polar.fixture.js';
 import { defaultSettings } from '#lib/settings.js';
 
 /** Initial platform state for browser development. */
@@ -464,6 +467,10 @@ export class FakeClient implements UpdraftClient {
 
   async changeAircraft(aircraftId: AircraftId, change: AircraftChange): Promise<void> {
     this.settingsCommands.push(['changeAircraft', aircraftId, change]);
+  }
+
+  async previewPolar(polar: PolarValues): Promise<PolarPreview> {
+    return previewPolarFixture(polar);
   }
 
   async removeAircraft(aircraftId: AircraftId): Promise<void> {

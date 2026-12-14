@@ -39,6 +39,18 @@ impl PolarCoefficients {
     /// distinct or the resulting parabola is not a valid polar (e.g.
     /// the points curve the wrong way).
     pub fn from_points(points: [(Speed, Speed); 3]) -> Option<Self> {
+        let [a, b, c] = Self::interpolate(points)?;
+        Self::new(a, b, c)
+    }
+
+    /// Returns the coefficients `[a, b, c]` of the quadratic through three
+    /// `(airspeed, sink rate)` points, also if they do not describe a valid
+    /// polar.
+    ///
+    /// Use this to show the curve of points that [`Self::from_points()`]
+    /// rejects. Returns `None` if the speeds are not distinct or a value is not
+    /// finite.
+    pub fn interpolate(points: [(Speed, Speed); 3]) -> Option<[f64; 3]> {
         let [v1, v2, v3] = points.map(|(v, _)| v.as_meters_per_second());
         let [w1, w2, w3] = points.map(|(_, w)| w.as_meters_per_second());
 
@@ -49,7 +61,10 @@ impl PolarCoefficients {
         let b = d1 - a * (v1 + v2);
         let c = w1 - (a * v1 + b) * v1;
 
-        Self::new(a, b, c)
+        [a, b, c]
+            .iter()
+            .all(|value| value.is_finite())
+            .then_some([a, b, c])
     }
 
     /// The `v²` coefficient (s/m).
@@ -150,6 +165,7 @@ mod tests {
             (kmh(185.), mps(2.5)),
         ];
         assert_none!(PolarCoefficients::from_points(duplicate));
+        assert_none!(PolarCoefficients::interpolate(duplicate));
 
         // Sink flattening out at high speed curves the wrong way (a < 0).
         let concave = [
@@ -158,6 +174,12 @@ mod tests {
             (kmh(180.), mps(1.8)),
         ];
         assert_none!(PolarCoefficients::from_points(concave));
+        let [a, b, c] = assert_some!(PolarCoefficients::interpolate(concave));
+        for (speed, sink) in concave {
+            let speed = speed.as_meters_per_second();
+            let curve = (a * speed + b) * speed + c;
+            assert_abs_diff_eq!(curve, sink.as_meters_per_second(), epsilon = 1e-12);
+        }
 
         // Published polar files quote sink as negative vertical speed.
         // Passing those values unnegated must not produce a "climbing"

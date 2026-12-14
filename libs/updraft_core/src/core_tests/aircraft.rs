@@ -1,8 +1,9 @@
 use super::super::*;
 use super::support::{at, fly};
 use crate::{
-    AddAircraftError, Aircraft, AircraftChange, Ballast, Bugs, ChangeAircraft, ChangeAircraftError,
-    GetGlideSnapshot, RadioId, RemoveAircraftError, StartNewFlight, UnknownAircraft,
+    AddAircraftError, Aircraft, AircraftChange, AircraftPolar, Ballast, Bugs, ChangeAircraft,
+    ChangeAircraftError, GetGlideSnapshot, RadioId, RemoveAircraftError, StartNewFlight,
+    UnknownAircraft, WingArea,
 };
 use claims::{assert_err_eq, assert_none, assert_ok, assert_some, assert_some_eq};
 use uuid::Uuid;
@@ -461,4 +462,139 @@ fn invalid_change_of_an_aircraft_is_rejected() {
         assert_eq!(update.effects, []);
     }
     assert_eq!(published_aircraft(&core), fleet().published());
+}
+
+/// Returns a polar that no preset has.
+fn own_polar() -> AircraftPolar {
+    assert_ok!(serde_json::from_value(serde_json::json!({
+        "points": [
+            { "speedMetersPerSecond": 25.0, "sinkMetersPerSecond": 0.8 },
+            { "speedMetersPerSecond": 35.0, "sinkMetersPerSecond": 1.3 },
+            { "speedMetersPerSecond": 45.0, "sinkMetersPerSecond": 2.6 },
+        ],
+        "referenceMassKilograms": 333.0,
+    })))
+}
+
+fn change_polar(
+    configuration_id: AircraftConfigurationId,
+    polar: Option<AircraftPolar>,
+) -> ChangeAircraft {
+    ChangeAircraft {
+        aircraft_id: LS_8,
+        change: AircraftChange::Polar {
+            configuration_id,
+            polar,
+        },
+    }
+}
+
+#[test]
+fn own_polar_replaces_the_polar_from_the_preset() {
+    let mut core = core_with(fleet());
+    fly(&mut core);
+    let with_preset = core.instruments();
+
+    let update = core.apply(change_polar(LS_8_15M, Some(own_polar())), at(1_000));
+    assert_ok!(update.response);
+    let polar = assert_some!(core.apply(GetGlideSnapshot, at(1_000)).response.polar);
+    assert_eq!(polar.reference_mass().as_kilograms(), 333.);
+    assert_ne!(core.instruments(), with_preset);
+    let instruments = Effect::emit(core.instruments().as_topic());
+    assert_some_eq!(update.effects.last(), &instruments);
+
+    let changed = published_and_persisted(&update.effects);
+    let [first, second] = changed.aircraft()[0].configurations.as_slice() else {
+        panic!("expected two configurations");
+    };
+    assert_some_eq!(first.polar, own_polar());
+    assert_none!(second.polar);
+    let published = &changed.published().aircraft[0].configurations[0];
+    let preset = &fleet().published().aircraft[0].configurations[0];
+    assert_some_eq!(published.polar, own_polar().published());
+    assert_eq!(published.preset_polar, preset.polar);
+
+    let json = assert_ok!(serde_json::to_value(&changed));
+    assert_eq!(
+        assert_ok!(serde_json::from_value::<AircraftProfiles>(json)),
+        changed
+    );
+
+    assert_ok!(core.apply(change_polar(LS_8_15M, None), at(1_000)).response);
+    assert_eq!(core.instruments(), with_preset);
+    assert_eq!(published_aircraft(&core), fleet().published());
+}
+
+#[test]
+fn values_of_the_preset_are_not_stored() {
+    let mut core = core_with(fleet());
+    let preset = fleet().published().aircraft[1].configurations[0].clone();
+    let values = assert_some!(preset.polar).values;
+    let changes = [
+        AircraftChange::Polar {
+            configuration_id: ASK_21_DEFAULT,
+            polar: Some(assert_ok!(AircraftPolar::try_from(values))),
+        },
+        AircraftChange::WingArea {
+            configuration_id: ASK_21_DEFAULT,
+            wing_area: preset.wing_area,
+        },
+    ];
+    for change in changes {
+        let change = ChangeAircraft {
+            aircraft_id: ASK_21,
+            change,
+        };
+        let update = core.apply(change, at(0));
+        assert_ok!(update.response);
+        assert_eq!(update.effects, []);
+    }
+}
+
+#[test]
+fn own_wing_area_replaces_the_wing_area_from_the_preset() {
+    let mut core = core_with(fleet());
+    let preset = fleet().published().aircraft[1].configurations[0].wing_area;
+    let change = |wing_area| AircraftChange::WingArea {
+        configuration_id: ASK_21_DEFAULT,
+        wing_area,
+    };
+    let own = assert_ok!(WingArea::try_from(18.5));
+
+    let changed = change_ask_21(&mut core, change(Some(own)));
+    assert_some_eq!(changed.configurations[0].wing_area, own);
+    let published = &published_aircraft(&core).aircraft[1].configurations[0];
+    assert_some_eq!(published.wing_area, own);
+    assert_eq!(published.preset_wing_area, preset);
+
+    let restored = change_ask_21(&mut core, change(None));
+    assert_none!(restored.configurations[0].wing_area);
+    assert_eq!(published_aircraft(&core), fleet().published());
+}
+
+#[test]
+fn aircraft_with_an_unknown_preset_can_have_an_own_polar() {
+    let mut core = core_with(profiles("unknown", "15m"));
+    let id = Uuid::from_u128(10);
+    let change = ChangeAircraft {
+        aircraft_id: AircraftId(id),
+        ..change_polar(AircraftConfigurationId(id), Some(own_polar()))
+    };
+    let update = core.apply(change, at(0));
+    assert_ok!(update.response);
+    assert_some!(core.apply(GetGlideSnapshot, at(0)).response.polar);
+
+    let changed = published_and_persisted(&update.effects);
+    assert_eq!(changed.aircraft()[0].preset_id, "unknown");
+    let published = &changed.published().aircraft[0].configurations[0];
+    assert_some_eq!(published.polar, own_polar().published());
+    assert_none!(published.preset_polar);
+}
+
+#[test]
+fn polar_of_an_unknown_configuration_is_rejected() {
+    let mut core = core_with(fleet());
+    let update = core.apply(change_polar(ASK_21_DEFAULT, Some(own_polar())), at(0));
+    assert_err_eq!(update.response, ChangeAircraftError::UnknownConfiguration);
+    assert_eq!(update.effects, []);
 }

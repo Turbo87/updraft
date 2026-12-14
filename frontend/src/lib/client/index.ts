@@ -9,6 +9,8 @@ import type { ExternalDeviceId } from '#lib/protocol/generated/ExternalDeviceId.
 import type { LatLon } from '#lib/protocol/generated/LatLon.js';
 import type { NavigationTarget } from '#lib/protocol/generated/NavigationTarget.js';
 import type { NewAircraft } from '#lib/protocol/generated/NewAircraft.js';
+import type { PolarPreview } from '#lib/protocol/generated/PolarPreview.js';
+import type { PolarValues } from '#lib/protocol/generated/PolarValues.js';
 import type { PositionGlide } from '#lib/protocol/generated/PositionGlide.js';
 import type { TaskCommand } from '#lib/protocol/generated/TaskCommand.js';
 import type { Topic } from '#lib/protocol/generated/Topic.js';
@@ -184,8 +186,10 @@ export interface UpdraftClient {
   addAircraft(aircraft: NewAircraft): Promise<AircraftId>;
   /** Makes a configuration of an aircraft the active one. Rejects an unknown configuration. */
   selectAircraft(aircraftId: AircraftId, configurationId: AircraftConfigurationId): Promise<void>;
-  /** Changes one value of an aircraft. Rejects a blank registration. */
+  /** Changes one value of an aircraft. Rejects a blank registration and an unusable polar. */
   changeAircraft(aircraftId: AircraftId, change: AircraftChange): Promise<void>;
+  /** Returns the curve and the performance values of a polar before the pilot saves it. */
+  previewPolar(polar: PolarValues): Promise<PolarPreview>;
   /** Removes an aircraft. Rejects the active aircraft. */
   removeAircraft(aircraftId: AircraftId): Promise<void>;
   setEnergyCompensation(enabled: boolean): Promise<void>;

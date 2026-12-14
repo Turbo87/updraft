@@ -5,8 +5,8 @@ use std::path::PathBuf;
 use updraft_core::{
     AddAircraft, AddAircraftError, Aircraft, AircraftChange, AircraftConfiguration,
     AircraftConfigurationId, AircraftId, AircraftPresetFamily, AircraftProfiles,
-    AircraftSuggestions, ChangeAircraft, GetFlarmnetDatabase, NewAircraft, RemoveAircraft,
-    SelectAircraft,
+    AircraftSuggestions, ChangeAircraft, GetFlarmnetDatabase, NewAircraft, PolarPreview,
+    PolarValues, RemoveAircraft, SelectAircraft,
 };
 use uuid::Uuid;
 
@@ -119,9 +119,9 @@ pub async fn add_aircraft(
 ) -> Result<AircraftId, String> {
     let preset_ids = aircraft.preset_configuration_ids.into_iter();
     let configurations: Vec<_> = preset_ids
-        .map(|preset_configuration_id| AircraftConfiguration {
-            id: AircraftConfigurationId(Uuid::new_v4()),
-            preset_configuration_id,
+        .map(|preset_configuration_id| {
+            let id = AircraftConfigurationId(Uuid::new_v4());
+            AircraftConfiguration::from_preset(id, preset_configuration_id)
         })
         .collect();
     let fly = match aircraft.fly_preset_configuration_id {
@@ -173,12 +173,19 @@ pub async fn select_aircraft(
         .map_err(|error| error.to_string())
 }
 
+/// Returns the curve and the performance values of a polar before the pilot
+/// saves it.
+#[tauri::command]
+pub fn preview_polar(polar: PolarValues) -> PolarPreview {
+    polar.preview()
+}
+
 /// Changes one value of an aircraft.
 ///
 /// # Errors
 ///
-/// Returns an error if the aircraft is unknown, if the new registration is
-/// blank, or if the driver stopped.
+/// Returns an error if the aircraft or the configuration is unknown, if the new
+/// registration is blank, or if the driver stopped.
 #[tauri::command]
 pub async fn change_aircraft(
     aircraft_id: AircraftId,
@@ -552,6 +559,65 @@ mod tests {
             json!("The aircraft has no registration")
         );
         assert_err!(change(json!({ "type": "addRadioId", "radioId": "DD00" })));
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn change_command_changes_the_values_of_a_configuration() {
+        let profiles = example_aircraft();
+        let id = only_aircraft_id(&profiles);
+        let configuration_id = profiles.aircraft()[0].configurations[0].id;
+        let (persisted_tx, mut persisted_rx) = tokio::sync::mpsc::unbounded_channel();
+        let handle = Driver::spawn(
+            SettingsSnapshot::default(),
+            profiles,
+            AirspaceState::none_at_startup(),
+            None,
+            Default::default(),
+            Callbacks {
+                persist_aircraft: Box::new(move |aircraft| {
+                    assert_ok!(persisted_tx.send(aircraft));
+                }),
+                ..Callbacks::default()
+            },
+            Duration::from_secs(60),
+        );
+        let app = tauri::test::mock_builder()
+            .manage(handle)
+            .invoke_handler(tauri::generate_handler![change_aircraft, preview_polar])
+            .build(tauri::test::mock_context(tauri::test::noop_assets()))
+            .expect("the mock app should build");
+        let change = |mut change: serde_json::Value| {
+            change["configurationId"] = json!(configuration_id);
+            let arguments = json!({ "aircraftId": id, "change": change });
+            invoke(&app, "change_aircraft", arguments)
+        };
+        let polar = json!({
+            "points": [
+                { "speedMetersPerSecond": 25.0, "sinkMetersPerSecond": 0.8 },
+                { "speedMetersPerSecond": 35.0, "sinkMetersPerSecond": 1.3 },
+                { "speedMetersPerSecond": 45.0, "sinkMetersPerSecond": 2.6 },
+            ],
+            "referenceMassKilograms": 333.0,
+        });
+        let mut invalid = polar.clone();
+        invalid["points"][1]["speedMetersPerSecond"] = json!(25.0);
+
+        for (value, field) in [
+            (json!({ "type": "polar", "polar": polar }), "polar"),
+            (json!({ "type": "wingArea", "wingArea": 10.9 }), "wingArea"),
+        ] {
+            assert_ok!(change(value.clone()));
+            let persisted = assert_some!(persisted_rx.recv().await);
+            let persisted = assert_ok!(serde_json::to_value(persisted));
+            let configuration = &persisted["aircraft"][0]["configurations"][0];
+            assert_eq!(configuration[field], value[field]);
+        }
+        assert_err!(change(json!({ "type": "polar", "polar": invalid })));
+        assert_err!(change(json!({ "type": "wingArea", "wingArea": 0.0 })));
+
+        let preview = |polar| assert_ok!(invoke(&app, "preview_polar", json!({ "polar": polar })));
+        assert!(preview(polar)["evaluation"]["bestGlideRatio"].is_f64());
+        assert_eq!(preview(invalid)["evaluation"], json!(null));
     }
 
     fn only_aircraft_id(profiles: &AircraftProfiles) -> Uuid {

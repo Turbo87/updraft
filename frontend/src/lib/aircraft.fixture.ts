@@ -1,4 +1,27 @@
+import type { PublishedAircraftConfiguration } from '#lib/protocol/generated/PublishedAircraftConfiguration.js';
 import type { PublishedAircraftProfiles } from '#lib/protocol/generated/PublishedAircraftProfiles.js';
+import type { PublishedPolar } from '#lib/protocol/generated/PublishedPolar.js';
+
+import { ASK21_POLAR, LS8_15M_POLAR, LS8_18M_POLAR } from './polar.fixture.js';
+
+/** Returns a configuration with the values from its preset. */
+function presetConfiguration(
+  id: string,
+  presetConfigurationId: string,
+  name: string | null,
+  polar: PublishedPolar,
+  wingArea: number,
+): PublishedAircraftConfiguration {
+  return {
+    id,
+    presetConfigurationId,
+    name,
+    polar,
+    presetPolar: polar,
+    wingArea,
+    presetWingArea: wingArea,
+  };
+}
 
 /** Returns the profiles of a new installation, with the example aircraft. */
 export function aircraftFixture(): PublishedAircraftProfiles {
@@ -15,7 +38,9 @@ export function aircraftFixture(): PublishedAircraftProfiles {
         radioIds: [],
         typeName: 'LS 8',
         presetTypeName: 'LS 8',
-        configurations: [{ id: activeConfigurationId, presetConfigurationId: '15m', name: '15 m' }],
+        configurations: [
+          presetConfiguration(activeConfigurationId, '15m', '15 m', LS8_15M_POLAR, 10.5),
+        ],
       },
     ],
   };
@@ -37,12 +62,14 @@ export function fleetFixture(): PublishedAircraftProfiles {
         typeName: 'LS 8',
         presetTypeName: 'LS 8',
         configurations: [
-          { id: ls815m, presetConfigurationId: '15m', name: '15 m' },
-          {
-            id: '00000000-0000-4000-8000-000000000012',
-            presetConfigurationId: '18m',
-            name: '18 m',
-          },
+          presetConfiguration(ls815m, '15m', '15 m', LS8_15M_POLAR, 10.5),
+          presetConfiguration(
+            '00000000-0000-4000-8000-000000000012',
+            '18m',
+            '18 m',
+            LS8_18M_POLAR,
+            11.4,
+          ),
         ],
       },
       {
@@ -53,11 +80,13 @@ export function fleetFixture(): PublishedAircraftProfiles {
         typeName: 'ASK 21',
         presetTypeName: 'ASK 21',
         configurations: [
-          {
-            id: '00000000-0000-4000-8000-000000000021',
-            presetConfigurationId: 'default',
-            name: null,
-          },
+          presetConfiguration(
+            '00000000-0000-4000-8000-000000000021',
+            'default',
+            null,
+            ASK21_POLAR,
+            17.95,
+          ),
         ],
       },
     ],

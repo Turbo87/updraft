@@ -1,6 +1,7 @@
+use crate::{AircraftPolar, PublishedPolar, WingArea};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use updraft_aircraft_presets::{FAMILIES, Preset, PresetConfiguration};
-use updraft_polar::{GlidePolar, PolarCoefficients};
+use updraft_polar::GlidePolar;
 use uuid::Uuid;
 
 /// The permanent ID of an [`Aircraft`]. The shell creates it.
@@ -55,7 +56,7 @@ pub struct InvalidRadioId;
 ///
 /// The active configuration always belongs to the active aircraft, and both
 /// exist. Deserialization fails for a selection that breaks this rule.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AircraftProfiles {
     active_aircraft_id: AircraftId,
@@ -64,7 +65,7 @@ pub struct AircraftProfiles {
 }
 
 /// One aircraft of the pilot, created from an aircraft preset.
-#[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize)]
+#[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Aircraft {
     pub id: AircraftId,
@@ -88,12 +89,30 @@ pub struct Aircraft {
 }
 
 /// One state of the wing of an [`Aircraft`], for example with 18 m tips.
-#[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize)]
+#[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AircraftConfiguration {
     pub id: AircraftConfigurationId,
     /// The permanent ID of the configuration within the preset of the aircraft.
     pub preset_configuration_id: String,
+    /// The polar that replaces the polar from the preset.
+    #[serde(default)]
+    pub polar: Option<AircraftPolar>,
+    /// The wing area that replaces the wing area from the preset.
+    #[serde(default)]
+    pub wing_area: Option<WingArea>,
+}
+
+impl AircraftConfiguration {
+    /// Creates a configuration with the values from the preset.
+    pub fn from_preset(id: AircraftConfigurationId, preset_configuration_id: String) -> Self {
+        Self {
+            id,
+            preset_configuration_id,
+            polar: None,
+            wing_area: None,
+        }
+    }
 }
 
 impl AircraftProfiles {
@@ -110,10 +129,10 @@ impl AircraftProfiles {
                 radio_ids: Vec::new(),
                 type_name: None,
                 preset_id: "ls-8".into(),
-                configurations: vec![AircraftConfiguration {
-                    id: configuration_id,
-                    preset_configuration_id: "15m".into(),
-                }],
+                configurations: vec![AircraftConfiguration::from_preset(
+                    configuration_id,
+                    "15m".into(),
+                )],
             }],
         }
     }
@@ -124,12 +143,11 @@ impl AircraftProfiles {
 
     /// Returns the polar of the active configuration at its reference mass.
     ///
-    /// Returns `None` if this version of Updraft does not know the preset.
+    /// Returns `None` if the configuration has no polar.
     pub fn active_polar(&self) -> Option<GlidePolar> {
         let (aircraft, configuration) = self.active()?;
-        let preset = aircraft.preset_configuration(configuration)?;
-        let coefficients = PolarCoefficients::from_points(preset.polar.points)?;
-        GlidePolar::new(coefficients, preset.polar.reference_mass)
+        let polar = aircraft.polar(configuration)?;
+        Some(polar.glide_polar())
     }
 
     /// Returns the profiles with the names from the presets.
@@ -198,8 +216,8 @@ impl AircraftProfiles {
     ///
     /// # Errors
     ///
-    /// Returns an error if the aircraft does not exist, or if the new
-    /// registration is blank.
+    /// Returns an error if the aircraft or the configuration does not exist, or
+    /// if the new registration is blank.
     pub fn change(
         &mut self,
         id: AircraftId,
@@ -231,6 +249,22 @@ impl AircraftProfiles {
             }
             AircraftChange::RemoveRadioId { radio_id } => {
                 aircraft.radio_ids.retain(|id| *id != radio_id);
+            }
+            AircraftChange::Polar {
+                configuration_id,
+                polar,
+            } => {
+                let (configuration, preset) = aircraft.configuration_mut(configuration_id)?;
+                let preset_polar = preset.and_then(preset_polar);
+                configuration.polar = polar.filter(|polar| Some(*polar) != preset_polar);
+            }
+            AircraftChange::WingArea {
+                configuration_id,
+                wing_area,
+            } => {
+                let (configuration, preset) = aircraft.configuration_mut(configuration_id)?;
+                let preset_wing_area = preset.and_then(preset_wing_area);
+                configuration.wing_area = wing_area.filter(|area| Some(*area) != preset_wing_area);
             }
         }
         Ok(())
@@ -305,6 +339,51 @@ impl Aircraft {
         preset_configuration(&self.preset_id, &configuration.preset_configuration_id)
     }
 
+    /// Returns the own polar of a configuration, or the polar from the preset.
+    fn polar(&self, configuration: &AircraftConfiguration) -> Option<AircraftPolar> {
+        let preset = self.preset_configuration(configuration);
+        configuration
+            .polar
+            .or_else(|| preset.and_then(preset_polar))
+    }
+
+    /// Returns a configuration of this aircraft and its preset.
+    fn configuration_mut(
+        &mut self,
+        id: AircraftConfigurationId,
+    ) -> Result<
+        (
+            &mut AircraftConfiguration,
+            Option<&'static PresetConfiguration>,
+        ),
+        ChangeAircraftError,
+    > {
+        let mut configurations = self.configurations.iter_mut();
+        let configuration = configurations
+            .find(|configuration| configuration.id == id)
+            .ok_or(ChangeAircraftError::UnknownConfiguration)?;
+        let preset = preset_configuration(&self.preset_id, &configuration.preset_configuration_id);
+        Ok((configuration, preset))
+    }
+
+    fn published_configuration(
+        &self,
+        configuration: &AircraftConfiguration,
+    ) -> PublishedAircraftConfiguration {
+        let preset = self.preset_configuration(configuration);
+        let preset_polar = preset.and_then(preset_polar);
+        let preset_wing_area = preset.and_then(preset_wing_area);
+        PublishedAircraftConfiguration {
+            id: configuration.id,
+            preset_configuration_id: configuration.preset_configuration_id.clone(),
+            name: preset.and_then(|preset| preset.name),
+            polar: self.polar(configuration).map(|polar| polar.published()),
+            preset_polar: preset_polar.map(|polar| polar.published()),
+            wing_area: configuration.wing_area.or(preset_wing_area),
+            preset_wing_area,
+        }
+    }
+
     fn published(&self) -> PublishedAircraft {
         let configurations = self.configurations.iter();
         let preset_type_name = preset(&self.preset_id).map(|preset| preset.name);
@@ -317,13 +396,7 @@ impl Aircraft {
             type_name: type_name.map(Into::into),
             preset_type_name,
             configurations: configurations
-                .map(|configuration| PublishedAircraftConfiguration {
-                    id: configuration.id,
-                    preset_configuration_id: configuration.preset_configuration_id.clone(),
-                    name: self
-                        .preset_configuration(configuration)
-                        .and_then(|preset| preset.name),
-                })
+                .map(|configuration| self.published_configuration(configuration))
                 .collect(),
         }
     }
@@ -346,7 +419,7 @@ pub struct NewAircraft {
 }
 
 /// A new value for an [`Aircraft`].
-#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(
     tag = "type",
@@ -373,10 +446,23 @@ pub enum AircraftChange {
     RemoveRadioId {
         radio_id: RadioId,
     },
+    /// Replaces the polar from the preset. `null` or the same polar restores the
+    /// polar from the preset.
+    Polar {
+        configuration_id: AircraftConfigurationId,
+        #[cfg_attr(feature = "ts", ts(as = "Option<crate::PolarValues>"))]
+        polar: Option<AircraftPolar>,
+    },
+    /// Replaces the wing area from the preset. `null` or the same wing area
+    /// restores the wing area from the preset.
+    WingArea {
+        configuration_id: AircraftConfigurationId,
+        wing_area: Option<WingArea>,
+    },
 }
 
 /// The projection of [`AircraftProfiles`] for clients.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Serialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct PublishedAircraftProfiles {
@@ -386,7 +472,7 @@ pub struct PublishedAircraftProfiles {
 }
 
 /// An [`Aircraft`] with the names from its preset.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Serialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct PublishedAircraft {
@@ -404,8 +490,8 @@ pub struct PublishedAircraft {
     pub configurations: Vec<PublishedAircraftConfiguration>,
 }
 
-/// An [`AircraftConfiguration`] with the name from its preset.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+/// An [`AircraftConfiguration`] with the values from its preset.
+#[derive(Clone, Debug, PartialEq, Serialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct PublishedAircraftConfiguration {
@@ -415,6 +501,17 @@ pub struct PublishedAircraftConfiguration {
     /// only configuration. It is also `null` if this version of Updraft does not
     /// know the configuration.
     pub name: Option<&'static str>,
+    /// The polar that the pilot entered or the polar from the preset.
+    pub polar: Option<PublishedPolar>,
+    /// The polar from the preset, or `null` if this version of Updraft does not
+    /// know the configuration.
+    pub preset_polar: Option<PublishedPolar>,
+    /// The wing area that the pilot entered or the wing area from the preset.
+    pub wing_area: Option<WingArea>,
+    /// The wing area from the preset, or `null` if the preset does not have it.
+    /// It is also `null` if this version of Updraft does not know the
+    /// configuration.
+    pub preset_wing_area: Option<WingArea>,
 }
 
 fn presets() -> impl Iterator<Item = &'static Preset> {
@@ -433,6 +530,14 @@ fn preset_configuration(
         .configurations
         .iter()
         .find(|configuration| configuration.id == configuration_id)
+}
+
+fn preset_polar(preset: &PresetConfiguration) -> Option<AircraftPolar> {
+    AircraftPolar::try_from(preset.polar).ok()
+}
+
+fn preset_wing_area(preset: &PresetConfiguration) -> Option<WingArea> {
+    WingArea::try_from(preset.wing_area?.as_square_meters()).ok()
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
@@ -455,6 +560,8 @@ pub struct UnknownAircraft;
 pub enum ChangeAircraftError {
     #[error("Unknown aircraft")]
     Unknown,
+    #[error("Unknown aircraft configuration")]
+    UnknownConfiguration,
     #[error("The aircraft has no registration")]
     MissingRegistration,
 }
@@ -499,7 +606,9 @@ mod tests {
               "configurations": [
                 {
                   "id": "00000000-0000-0000-0000-000000000002",
-                  "presetConfigurationId": "15m"
+                  "presetConfigurationId": "15m",
+                  "polar": null,
+                  "wingArea": null
                 }
               ]
             }
@@ -592,10 +701,10 @@ mod tests {
         let mut profiles = ls_8;
         profiles.aircraft[0]
             .configurations
-            .push(AircraftConfiguration {
-                id: AircraftConfigurationId(Uuid::from_u128(3)),
-                preset_configuration_id: "18m".into(),
-            });
+            .push(AircraftConfiguration::from_preset(
+                AircraftConfigurationId(Uuid::from_u128(3)),
+                "18m".into(),
+            ));
         assert_eq!(reference_mass(&profiles), 33. * 10.5);
 
         profiles.active_configuration_id = AircraftConfigurationId(Uuid::from_u128(3));
@@ -637,7 +746,10 @@ mod tests {
             let profiles: AircraftProfiles = assert_ok!(serde_json::from_value(json.clone()));
             assert_none!(profiles.active_polar());
             let stored = assert_ok!(serde_json::to_value(profiles));
-            for pointer in ["/aircraft/0/presetId", "/aircraft/0/configurations"] {
+            for pointer in [
+                "/aircraft/0/presetId",
+                "/aircraft/0/configurations/0/presetConfigurationId",
+            ] {
                 assert_eq!(stored.pointer(pointer), json.pointer(pointer));
             }
         }

@@ -7,6 +7,7 @@
   import Button from '#lib/Button.svelte';
   import { m } from '#lib/paraglide/messages.js';
   import TextField from '#lib/TextField.svelte';
+  import AircraftDatabaseValue from '../AircraftDatabaseValue.svelte';
   import { comparisonKey } from '../comparison-key.js';
   import { distinctValues } from '../flarmnet-search.svelte.js';
   import TailFin from '../TailFin.svelte';
@@ -58,8 +59,8 @@
   let missingTypeHint = $derived.by(() => {
     if (!draft.suggestions?.databaseAvailable) return undefined;
     let types = draft.suggestions.unknownTypes.join(', ');
-    if (types) return m.flarmnet_unknown_types({ types });
-    return records.length === 0 ? m.flarmnet_no_entry() : undefined;
+    if (types) return m.aircraft_database_unknown_types({ types });
+    return records.length === 0 ? m.aircraft_database_no_entry() : undefined;
   });
 
   function openNext(): void {
@@ -117,7 +118,8 @@
         {#if records.length > 0}
           <span aria-hidden="true" class="i-mdi-check-circle"></span>
           <span>
-            FlarmNet: {[...recordTypes, ...recordCompetitionIds].join(', ') || draft.name}
+            <span class="sr-only">{m.aircraft_database_label()}:</span>
+            {[...recordTypes, ...recordCompetitionIds].join(', ') || draft.name}
           </span>
         {/if}
       </p>
@@ -136,7 +138,7 @@
       {...frame}
       title={typeTitle}
       registration={draft.name}
-      hint={m.flarmnet_types({ types: recordTypes.join(', ') })}
+      hint={m.aircraft_database_types({ types: recordTypes.join(', ') })}
     >
       {#each draft.suggestedPresets as preset (preset.id)}
         <AnswerCard
@@ -207,7 +209,7 @@
                 aria-pressed={id === competitionId}
                 onclick={() => (draft.competitionId = id)}
               >
-                FlarmNet: {id}
+                <AircraftDatabaseValue value={id} />
               </Button>
             {/each}
           </div>
@@ -237,7 +239,8 @@
         <AnswerCard
           kind="check"
           label={radioId}
-          detail={detail && `FlarmNet: ${detail}`}
+          {detail}
+          detailFromDatabase
           selected={draft.radioIds.includes(radioId)}
           onclick={() => draft.toggleRadioId(radioId)}
         />

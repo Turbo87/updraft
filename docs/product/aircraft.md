@@ -61,33 +61,34 @@ field again.
   IDs of installed devices only, because the ID of a portable device does not
   belong to the aircraft.
 
-Updraft searches FlarmNet for the stored registration. The page offers the
-competition IDs and the radio IDs that it finds and that the aircraft does not
-have. One tap adds a value. The type in FlarmNet shows only beside a radio ID,
-because the aircraft keeps the values of its preset.
+Updraft searches the [aircraft database](../../CONTEXT.md) for the stored
+registration. The page offers the competition IDs and the radio IDs that it
+finds and that the aircraft does not have. One tap adds a value. The type in the
+aircraft database shows only beside a radio ID, because the aircraft keeps the
+values of its preset. An icon marks each value from the aircraft database.
 
 ## Adding an aircraft
 
 Several pages below `/aircraft/add` ask one question each. Bars at the top count
 the pages that the aircraft needs. Back keeps the answers.
 
-1. **Registration:** Updraft searches the FlarmNet database on the device while
+1. **Registration:** Updraft searches the aircraft database on the device while
    the pilot types, and shows the types and competition IDs that it finds. The
    search ignores case and punctuation. It starts at four letters and digits,
-   because FlarmNet contains incomplete registrations such as "D". Updraft
+   because the database contains incomplete registrations such as "D". Updraft
    stores the registration in capital letters. A registration that is already in
    the list causes a hint.
 2. **Type:** Updraft suggests all variants of each family that matches a type in
-   FlarmNet. The variants that match the spelling come first. The pilot can also
-   open the list of all types. Without a suggestion, this page shows the list
-   directly and says why. It gives no reason when the device has no FlarmNet
-   database. Each aircraft needs a preset.
+   the aircraft database. The variants that match the spelling come first. The
+   pilot can also open the list of all types. Without a suggestion, this page
+   shows the list directly and says why. It gives no reason when the device has
+   no aircraft database. Each aircraft needs a preset.
 3. **Configurations:** only when the preset has more than one. The pilot selects
    at least one.
-4. **Competition ID:** the pilot enters an ID, uses one from FlarmNet, or
-   continues without one.
-5. **Radio IDs:** only when FlarmNet has records for the registration. The pilot
-   selects each address or continues without one.
+4. **Competition ID:** the pilot enters an ID, uses one from the aircraft
+   database, or continues without one.
+5. **Radio IDs:** only when the aircraft database has records for the
+   registration. The pilot selects each address or continues without one.
 6. **Fly it now:** each answer adds the aircraft. An answer with a configuration
    also makes it active.
 

@@ -63,7 +63,7 @@ test('adds an aircraft from a preset', async ({ page, app }) => {
   await expect(page.getByRole('checkbox', { name: '18 m' })).toBeChecked();
 
   await page.getByRole('button', { name: 'Next' }).click();
-  await page.getByRole('button', { name: 'FlarmNet: 4X' }).click();
+  await page.getByRole('button', { name: 'Aircraft database: 4X' }).click();
   await page.getByRole('button', { name: 'Next', exact: true }).click();
   await page.getByRole('checkbox', { name: /DD0008/ }).click();
   await page.getByRole('button', { name: 'Next', exact: true }).click();

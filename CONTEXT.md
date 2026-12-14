@@ -10,6 +10,9 @@ Assigned Area Task (competition task type with area turnpoints).
 **AGL**:
 height Above Ground Level.
 
+**Aircraft database**:
+the United FlarmNet file on the device. It combines the records of FlarmNet, the OGN device database, and the WeGlide device database, and gives the registration, the type, and the competition ID for a radio ID.
+
 **Aircraft family**:
 a group of aircraft presets that pilots know under one name, such as Discus 2. It does not follow the type certificate.
 

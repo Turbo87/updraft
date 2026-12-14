@@ -141,19 +141,19 @@ describe('IdentityScreen.svelte', () => {
     await expect.element(restore).not.toBeInTheDocument();
   });
 
-  it('offers the other competition IDs from FlarmNet', async () => {
+  it('offers the other competition IDs from the aircraft database', async () => {
     let { onChange } = renderScreen({}, { withRecords: true });
-    await expect.element(button('FlarmNet: L8')).not.toBeInTheDocument();
-    await button('FlarmNet: 4X').click();
+    await expect.element(button('Aircraft database: L8')).not.toBeInTheDocument();
+    await button('Aircraft database: 4X').click();
     expect(onChange).toHaveBeenCalledExactlyOnceWith({
       type: 'competitionId',
       competitionId: '4X',
     });
   });
 
-  it('adds a radio ID from FlarmNet with one tap', async () => {
+  it('adds a radio ID from the aircraft database with one tap', async () => {
     let { onChange } = renderScreen({ radioIds: ['3E0008'] }, { withRecords: true });
-    await expect.element(page.getByText('FlarmNet: LS-8, 4X')).toBeVisible();
+    await expect.element(page.getByText('Aircraft database: LS-8, 4X')).toBeVisible();
     await expect.element(button('Add 3E0008')).not.toBeInTheDocument();
     await button('Add DD0008').click();
     expect(onChange).toHaveBeenCalledExactlyOnceWith({ type: 'addRadioId', radioId: 'DD0008' });

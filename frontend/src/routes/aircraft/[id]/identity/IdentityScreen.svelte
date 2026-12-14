@@ -11,6 +11,7 @@
   import { m } from '#lib/paraglide/messages.js';
   import ScreenScaffold from '#lib/ScreenScaffold.svelte';
   import TextField from '#lib/TextField.svelte';
+  import AircraftDatabaseValue from '../../AircraftDatabaseValue.svelte';
   import { comparisonKey } from '../../comparison-key.js';
   import { distinctValues } from '../../flarmnet-search.svelte.js';
   import SavedTextField from '../SavedTextField.svelte';
@@ -19,7 +20,7 @@
     aircraft: PublishedAircraft;
     /** The registrations of the other aircraft in the list. */
     otherRegistrations: string[];
-    /** The FlarmNet records for the registration. */
+    /** The records in the aircraft database for the registration. */
     records: AircraftSuggestionRecord[];
     onChange: (change: AircraftChange) => Promise<void>;
   };
@@ -125,7 +126,7 @@
           <div class="suggestions">
             {#each suggestedCompetitionIds as id (id)}
               <Button variant="secondary" onclick={() => competitionIdField?.replace(id)}>
-                FlarmNet: {id}
+                <AircraftDatabaseValue value={id} />
               </Button>
             {/each}
           </div>
@@ -152,9 +153,9 @@
             <li class="suggestion">
               <div>
                 <span class="radio-id">{radioId}</span>
-                <span class="detail">
-                  {detail ? `FlarmNet: ${detail}` : 'FlarmNet'}
-                </span>
+                {#if detail}
+                  <span class="detail"><AircraftDatabaseValue value={detail} /></span>
+                {/if}
               </div>
               <IconButton
                 icon="i-mdi-plus"

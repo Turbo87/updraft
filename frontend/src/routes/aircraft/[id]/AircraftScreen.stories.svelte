@@ -15,10 +15,15 @@
       aircraft: ls8!,
       active: true,
       units: metricUnits,
+      presetConfigurations: [{ id: '15m-neo', name: '15 m neo winglets' }],
+      onAddConfiguration: async () => {},
       onRemove: async () => {},
     },
   });
 </script>
 
 <Story name="Several configurations" />
-<Story name="One configuration" args={{ aircraft: ask21!, active: false }} />
+<Story
+  name="One configuration"
+  args={{ aircraft: ask21!, active: false, presetConfigurations: [] }}
+/>

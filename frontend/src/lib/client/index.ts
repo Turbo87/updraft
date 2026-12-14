@@ -1,5 +1,6 @@
 import type { AircraftChange } from '#lib/protocol/generated/AircraftChange.js';
 import type { AircraftConfigurationId } from '#lib/protocol/generated/AircraftConfigurationId.js';
+import type { AircraftConfigurationSource } from '#lib/protocol/generated/AircraftConfigurationSource.js';
 import type { AircraftId } from '#lib/protocol/generated/AircraftId.js';
 import type { AircraftPresetFamily } from '#lib/protocol/generated/AircraftPresetFamily.js';
 import type { AircraftSuggestions } from '#lib/protocol/generated/AircraftSuggestions.js';
@@ -184,6 +185,15 @@ export interface UpdraftClient {
   suggestAircraft(registration: string): Promise<AircraftSuggestions>;
   /** Adds an aircraft and returns its ID. Rejects incomplete values. */
   addAircraft(aircraft: NewAircraft): Promise<AircraftId>;
+  /**
+   * Adds a configuration to an aircraft and returns its ID. Rejects a blank name and the name of
+   * another configuration.
+   */
+  addAircraftConfiguration(
+    aircraftId: AircraftId,
+    name: string,
+    source: AircraftConfigurationSource,
+  ): Promise<AircraftConfigurationId>;
   /** Makes a configuration of an aircraft the active one. Rejects an unknown configuration. */
   selectAircraft(aircraftId: AircraftId, configurationId: AircraftConfigurationId): Promise<void>;
   /** Changes one value of an aircraft. Rejects a blank registration and an unusable polar. */

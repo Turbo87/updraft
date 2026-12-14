@@ -12,8 +12,8 @@ configurations. Of the other values, it stores only those that differ from the
 preset. A corrected preset value therefore reaches each stored aircraft that
 does not have an own value.
 
-An aircraft without a preset stores all its values. It has one configuration
-without a name. The polar and the wing area are empty until the pilot enters
+An aircraft without a preset stores all its values. Its first configuration has no
+name. The polar and the wing area are empty until the pilot enters
 them.
 
 The name of a configuration can replace the name from the preset. All
@@ -45,8 +45,9 @@ the [identity page](#identity-page) and to the [page for the polar and the wing
 area](#polar-and-wing-area). With several configurations, it lists them instead,
 and the [page of each configuration](#configuration-page) has this link. Both
 show the best glide ratio with its speed and the wing area, for example
-"44 @ 102 km/h, 10.5 m²". The pilot can remove the aircraft there after a
-confirmation. The core rejects the removal of the active aircraft, so one
+"44 @ 102 km/h, 10.5 m²". A button below them [adds a
+configuration](#adding-a-configuration). The pilot can remove the aircraft there
+after a confirmation. The core rejects the removal of the active aircraft, so one
 aircraft always remains.
 
 A button below the list [adds an aircraft](#adding-an-aircraft).
@@ -173,6 +174,29 @@ the pages that the aircraft needs. Back keeps the answers.
 
 Updraft then opens the page of the new aircraft. Back returns to the list and
 skips the questions. A reload discards the answers, and the pilot starts again.
+
+## Adding a configuration
+
+The button on the page of the aircraft opens a dialog. The new configuration starts
+in one of two ways:
+
+- As a copy of another configuration of the aircraft. The copy refers to the same
+  preset configuration and has the same own values, so a corrected preset value
+  also reaches the copy.
+- As a configuration of the preset that the aircraft does not have yet, for
+  example after the pilot buys new wing tips. A configuration that refers to the
+  preset configuration counts, also with another name.
+
+The dialog selects nothing in advance, so that the pilot does not get the values of
+the wrong wing by mistake. With only one possible start, it does not ask.
+
+The new configuration needs a name that no other configuration of the aircraft has.
+The dialog fills in the name from the preset, but keeps a name that the pilot
+entered. The other configurations keep their names. Nothing is stored before the
+pilot taps **Add**.
+
+Updraft then opens the page of the new configuration. The active configuration stays
+the same, so the polar in use does not change.
 
 ## Polar
 

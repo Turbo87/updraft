@@ -22,6 +22,15 @@ describe('TextField.svelte', () => {
     await expect.element(input).toHaveAttribute('aria-describedby', hint.element().id);
   });
 
+  it('keeps a hidden label and the unit in the accessible name', async () => {
+    render(TextField, { label: 'Speed of point 1', labelHidden: true, unit: 'km/h', value: '90' });
+
+    let input = page.getByRole('textbox', { name: 'Speed of point 1 km/h' });
+    await expect.element(input).toHaveValue('90');
+    await expect.element(page.getByText('km/h')).toBeVisible();
+    expect(page.getByText('Speed of point 1').element().clientWidth).toBeLessThanOrEqual(1);
+  });
+
   it('replaces the hint with an accessible error', async () => {
     render(TextField, {
       label: 'Port',

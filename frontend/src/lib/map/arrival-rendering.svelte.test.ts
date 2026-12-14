@@ -6,6 +6,7 @@ import { render } from 'vitest-browser-svelte';
 
 import { FakeClient } from '#lib/client/fake.js';
 import { MapState } from '#lib/map-state.svelte.js';
+import { metricUnits } from '#lib/settings.fixture.js';
 import { arrivalFixture } from './arrival.fixture';
 import { MAP_WAIT_TIMEOUT, mapProps } from './map.fixture';
 import MapComponent from './Map.svelte';
@@ -21,12 +22,7 @@ it('renders arrival labels, colors and catalog filters while retaining waypoint 
   let client = new FakeClient();
   let subscribe = vi.spyOn(client as UpdraftClient, 'subscribeArrivals');
   let mapState = new MapState();
-  let units = {
-    altitude: 'm' as const,
-    distance: 'km' as const,
-    speed: 'km/h' as const,
-    verticalSpeed: 'm/s' as const,
-  };
+  let units = metricUnits;
   let component = await render(MapComponent, {
     ...mapProps(mapState),
     client,

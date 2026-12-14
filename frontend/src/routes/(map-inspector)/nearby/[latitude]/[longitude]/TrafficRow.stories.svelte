@@ -2,6 +2,7 @@
   import { defineMeta } from '@storybook/sveltekit';
 
   import { INFOBOX_INSTRUMENTS } from '#lib/flight-view/infobox/instruments.fixture.js';
+  import { metricUnits } from '#lib/settings.fixture.js';
   import { trafficTarget } from '#lib/traffic.fixture.js';
   import TrafficRow from './TrafficRow.svelte';
 
@@ -35,7 +36,7 @@
     args: {
       traffic: { id: ID, target, available: true },
       ownship: INFOBOX_INSTRUMENTS.gps,
-      units: { altitude: 'm', distance: 'km', speed: 'km/h', verticalSpeed: 'm/s' },
+      units: metricUnits,
       climbAverageMethod: 'smoothed20s',
       locale: 'en',
     },

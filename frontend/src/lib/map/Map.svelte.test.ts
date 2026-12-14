@@ -10,7 +10,7 @@ import { page, userEvent } from 'vitest/browser';
 import { FakeClient } from '#lib/client/fake.js';
 import { instrumentsFixture } from '#lib/instruments.fixture.js';
 import { MapState } from '#lib/map-state.svelte.js';
-import { settingsFixture } from '#lib/settings.fixture.js';
+import { metricUnits, settingsFixture } from '#lib/settings.fixture.js';
 import { EMPTY_DERIVED_INSTRUMENTS } from '#lib/stores/instruments.svelte.js';
 import { SettingsStore } from '#lib/stores/settings.svelte.js';
 import { TrafficStore } from '#lib/stores/traffic.svelte.js';
@@ -48,12 +48,7 @@ const movingInstruments = {
   },
 };
 
-const units = {
-  altitude: 'm' as const,
-  distance: 'km' as const,
-  speed: 'km/h' as const,
-  verticalSpeed: 'm/s' as const,
-};
+const units = metricUnits;
 
 afterEach(() => {
   vi.useRealTimers();

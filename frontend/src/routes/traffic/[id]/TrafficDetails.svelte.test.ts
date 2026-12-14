@@ -2,6 +2,8 @@ import { expect, it } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 import { page } from 'vitest/browser';
 
+import { metricUnits } from '#lib/settings.fixture.js';
+
 import '../../../app.css';
 
 import { InstrumentsStore } from '#lib/stores/instruments.svelte.js';
@@ -36,7 +38,7 @@ it.each([413, 544, 915])('lays out traffic detail cards at width %s', async (wid
       onBack: () => {},
       instruments: new InstrumentsStore(),
       traffic,
-      units: { altitude: 'm', distance: 'km', speed: 'km/h', verticalSpeed: 'm/s' },
+      units: metricUnits,
     });
     let lists = [...document.querySelectorAll('dl')];
     expect(lists).toHaveLength(2);
@@ -89,7 +91,7 @@ it('shows available identity fields and follows database replacements', async ()
     onBack: () => {},
     instruments: new InstrumentsStore(),
     traffic,
-    units: { altitude: 'm', distance: 'km', speed: 'km/h', verticalSpeed: 'm/s' },
+    units: metricUnits,
   });
   let region = page.getByRole('region', { name: 'Identity' });
   await expect.element(region).toBeVisible();
@@ -155,7 +157,7 @@ it('prefers broadcast identity fields and uses FlarmNet for missing fields', asy
     onBack: () => {},
     instruments: new InstrumentsStore(),
     traffic,
-    units: { altitude: 'm', distance: 'km', speed: 'km/h', verticalSpeed: 'm/s' },
+    units: metricUnits,
   });
 
   let region = page.getByRole('region', { name: 'Identity' });
@@ -190,18 +192,18 @@ it('shows all signed climb estimates and updates their units and availability', 
     onBack: () => {},
     instruments: new InstrumentsStore(),
     traffic,
-    units: { altitude: 'm', distance: 'km', speed: 'km/h', verticalSpeed: 'm/s' },
+    units: metricUnits,
   });
   function values() {
     return [...document.querySelectorAll('.climb')].map((row) => row.textContent?.trim());
   }
   await expect.poll(values).toEqual(['+2.0 m/s', '0.0 m/s', '-1.0 m/s', '+1.0 m/s']);
   await screen.rerender({
-    units: { altitude: 'm', distance: 'km', speed: 'km/h', verticalSpeed: 'ft/min' },
+    units: { ...metricUnits, verticalSpeed: 'ft/min' },
   });
   await expect.poll(values).toEqual(['+394 ft/min', '0 ft/min', '-197 ft/min', '+197 ft/min']);
   await screen.rerender({
-    units: { altitude: 'm', distance: 'km', speed: 'km/h', verticalSpeed: 'kt' },
+    units: { ...metricUnits, verticalSpeed: 'kt' },
   });
   traffic.apply({
     topic: 'traffic',

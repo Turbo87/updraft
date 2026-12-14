@@ -6,6 +6,8 @@ import { describe, expect, it } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 import { page } from 'vitest/browser';
 
+import { metricUnits } from '#lib/settings.fixture.js';
+
 import '../../../../../app.css';
 
 import WaypointRow from './WaypointRow.svelte';
@@ -38,7 +40,7 @@ function renderRow(props: Partial<ComponentProps<typeof WaypointRow>> = {}) {
     waypoint,
     ownship,
     arrival: undefined,
-    units: { altitude: 'm', distance: 'km', speed: 'km/h', verticalSpeed: 'm/s' },
+    units: metricUnits,
     ...props,
   });
 }
@@ -60,7 +62,7 @@ describe('WaypointRow.svelte', () => {
 
   it('shows the distance from the ownship', async () => {
     await renderRow({
-      units: { altitude: 'ft', distance: 'nm', speed: 'kt', verticalSpeed: 'kt' },
+      units: { ...metricUnits, altitude: 'ft', distance: 'nm', speed: 'kt', verticalSpeed: 'kt' },
     });
 
     await expect.element(page.getByText('6.0 nm')).toBeVisible();
@@ -75,7 +77,7 @@ describe('WaypointRow.svelte', () => {
   it('shows the arrival height', async () => {
     await renderRow({
       arrival: { marginMeters: 250.4, status: 'reachable', stale: false },
-      units: { altitude: 'ft', distance: 'km', speed: 'km/h', verticalSpeed: 'm/s' },
+      units: { ...metricUnits, altitude: 'ft' },
     });
 
     await expect.element(page.getByRole('link')).toHaveTextContent(/\+822\s*ft/);

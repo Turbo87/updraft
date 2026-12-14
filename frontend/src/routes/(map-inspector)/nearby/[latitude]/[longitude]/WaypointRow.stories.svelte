@@ -4,6 +4,7 @@
   import { defineMeta } from '@storybook/sveltekit';
 
   import { INFOBOX_INSTRUMENTS } from '#lib/flight-view/infobox/instruments.fixture.js';
+  import { metricUnits } from '#lib/settings.fixture.js';
   import WaypointRow from './WaypointRow.svelte';
 
   const airfield: WaypointFeature = {
@@ -49,7 +50,7 @@
       waypoint: airfield,
       ownship: INFOBOX_INSTRUMENTS.gps,
       arrival: { marginMeters: 412, status: 'reachable', stale: false },
-      units: { altitude: 'm', distance: 'km', speed: 'km/h', verticalSpeed: 'm/s' },
+      units: metricUnits,
     },
   });
 </script>

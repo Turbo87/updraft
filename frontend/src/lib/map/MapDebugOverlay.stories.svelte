@@ -5,6 +5,7 @@
 
   import { defineMeta } from '@storybook/sveltekit';
 
+  import { metricUnits } from '#lib/settings.fixture.js';
   import { EMPTY_DERIVED_INSTRUMENTS, EMPTY_INSTRUMENTS } from '#lib/stores/instruments.svelte.js';
   import MapDebugOverlay from './MapDebugOverlay.svelte';
 
@@ -50,19 +51,13 @@
     },
   } satisfies Instruments;
 
-  const metricUnits = {
-    altitude: 'm',
-    distance: 'km',
-    speed: 'km/h',
-    verticalSpeed: 'm/s',
-  } satisfies UnitSettings;
-
-  const aviationUnits = {
+  const aviationUnits: UnitSettings = {
+    ...metricUnits,
     altitude: 'ft',
     distance: 'nm',
     speed: 'kt',
     verticalSpeed: 'ft/min',
-  } satisfies UnitSettings;
+  };
 
   const map = {
     getZoom: () => 11.25,

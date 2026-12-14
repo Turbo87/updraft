@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
+import { metricUnits } from '#lib/settings.fixture.js';
 import { trafficTarget } from '#lib/traffic.fixture.js';
 import { TrafficStore } from './traffic.svelte';
 
@@ -101,7 +102,7 @@ describe('TrafficStore', () => {
         debugRecording: false,
         energyCompensation: true,
         flarmPositionCorrection: true,
-        units: { altitude: 'm', distance: 'km', speed: 'km/h', verticalSpeed: 'm/s' },
+        units: metricUnits,
       },
     });
 

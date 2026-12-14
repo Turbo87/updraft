@@ -4,10 +4,11 @@ import type { UnitSettings } from '#lib/protocol/generated/UnitSettings.js';
 import { describe, expect, it } from 'vitest';
 
 import { m } from '#lib/paraglide/messages.js';
+import { metricUnits } from '#lib/settings.fixture.js';
 import { EMPTY_DERIVED_INSTRUMENTS, EMPTY_INSTRUMENTS } from '#lib/stores/instruments.svelte.js';
 import { flightInfoboxes } from './fields';
 
-const units: UnitSettings = { altitude: 'm', distance: 'km', speed: 'km/h', verticalSpeed: 'm/s' };
+const units: UnitSettings = metricUnits;
 const direct = { metersPerSecond: 30, stale: false };
 const derived = { metersPerSecond: 40, stale: false };
 const staleDirect = { ...direct, stale: true };
@@ -118,7 +119,7 @@ describe('flightInfoboxes', () => {
           wind: { directionDegrees: 248, speedMetersPerSecond: 5, stale: true },
         },
       },
-      { altitude: 'ft', speed: 'kt', distance: 'nm', verticalSpeed: 'ft/min' },
+      { ...metricUnits, altitude: 'ft', distance: 'nm', speed: 'kt', verticalSpeed: 'ft/min' },
     );
     expect(fields.map((field) => field.id)).toEqual([
       'altitude',

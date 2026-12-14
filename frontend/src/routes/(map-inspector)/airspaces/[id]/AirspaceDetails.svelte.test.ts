@@ -5,13 +5,15 @@ import { expect, it } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 import { page } from 'vitest/browser';
 
+import { metricUnits } from '#lib/settings.fixture.js';
+
 import '../../../../app.css';
 
 import { AIRSPACE_BROWSER_FIXTURE } from '#lib/map/airspace.fixture.js';
 import { EMPTY_DERIVED_INSTRUMENTS, EMPTY_INSTRUMENTS } from '#lib/stores/instruments.svelte.js';
 import AirspaceDetails from './AirspaceDetails.svelte';
 
-const UNITS: UnitSettings = { altitude: 'm', distance: 'km', speed: 'km/h', verticalSpeed: 'm/s' };
+const UNITS: UnitSettings = metricUnits;
 
 const map = {
   on() {},

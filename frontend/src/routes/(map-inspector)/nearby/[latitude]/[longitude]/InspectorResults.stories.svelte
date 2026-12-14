@@ -2,6 +2,7 @@
   import { defineMeta } from '@storybook/sveltekit';
 
   import { AIRSPACE_BROWSER_FIXTURE } from '#lib/map/airspace.fixture.js';
+  import { metricUnits } from '#lib/settings.fixture.js';
   import { trafficTarget } from '#lib/traffic.fixture.js';
   import InspectorResults from './InspectorResults.svelte';
 
@@ -37,7 +38,7 @@
       position,
       locale: 'en',
       ownship: null,
-      units: { altitude: 'm', distance: 'km', speed: 'km/h', verticalSpeed: 'm/s' },
+      units: metricUnits,
       climbAverageMethod: 'smoothed20s',
     },
   });

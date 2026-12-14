@@ -8,6 +8,7 @@
   import { fn } from 'storybook/test';
 
   import { instrumentsFixture } from '#lib/instruments.fixture.js';
+  import { metricUnits } from '#lib/settings.fixture.js';
   import { InstrumentsStore } from '#lib/stores/instruments.svelte.js';
   import { TrafficStore } from '#lib/stores/traffic.svelte.js';
   import { trafficTarget } from '#lib/traffic.fixture.js';
@@ -90,7 +91,7 @@
       locale: 'en',
       onBack: fn(),
       traffic: createTrafficStore(target),
-      units: { altitude: 'm', distance: 'km', speed: 'km/h', verticalSpeed: 'm/s' },
+      units: metricUnits,
     },
     parameters: {
       layout: 'fullscreen',

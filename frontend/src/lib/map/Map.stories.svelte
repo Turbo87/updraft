@@ -1,7 +1,6 @@
 <script module lang="ts">
   import type { GeoJSONSource } from 'maplibre-gl';
   import type { ComponentProps } from 'svelte';
-  import type { UnitSettings } from '#lib/protocol/generated/UnitSettings.js';
 
   import { defineMeta } from '@storybook/sveltekit';
   import { expect, waitFor } from 'storybook/test';
@@ -9,6 +8,7 @@
   import { FakeClient } from '#lib/client/fake.js';
   import { instrumentsFixture } from '#lib/instruments.fixture.js';
   import { MapState } from '#lib/map-state.svelte.js';
+  import { metricUnits } from '#lib/settings.fixture.js';
   import { TrafficStore } from '#lib/stores/traffic.svelte.js';
   import { trafficTarget } from '#lib/traffic.fixture.js';
   import { AIRSPACE_BROWSER_FIXTURE } from './airspace.fixture';
@@ -33,12 +33,7 @@
     },
   });
 
-  const units = {
-    altitude: 'm',
-    distance: 'km',
-    speed: 'km/h',
-    verticalSpeed: 'm/s',
-  } satisfies UnitSettings;
+  const units = metricUnits;
 
   const traffic = new TrafficStore();
   const testMapState = new MapState();

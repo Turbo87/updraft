@@ -6,12 +6,11 @@ import { render } from 'vitest-browser-svelte';
 import { page, userEvent } from 'vitest/browser';
 
 import { instrumentsFixture } from '#lib/instruments.fixture.js';
-import { settingsFixture } from '#lib/settings.fixture.js';
+import { metricUnits } from '#lib/settings.fixture.js';
 import { EMPTY_DERIVED_INSTRUMENTS, EMPTY_INSTRUMENTS } from '#lib/stores/instruments.svelte.js';
 import MapDebugOverlay from './MapDebugOverlay.svelte';
 
 const emptyInstruments = instrumentsFixture();
-const metricUnits = settingsFixture().units;
 
 function text(element: Element): string {
   return element.textContent.replace(/\s+/g, ' ').trim();
@@ -236,6 +235,7 @@ describe('MapDebugOverlay.svelte', () => {
       derived: null,
     };
     let units: UnitSettings = {
+      ...metricUnits,
       altitude: 'ft',
       distance: 'nm',
       speed: 'kt',

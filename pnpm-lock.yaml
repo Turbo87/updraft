@@ -334,8 +334,8 @@ importers:
         specifier: 4.7.9
         version: 4.7.9(picomatch@4.0.7)(svelte@5.60.2(@typescript-eslint/types@8.75.0))(typescript@6.0.3)
       svelte-maplibre-gl:
-        specifier: 2.3.0
-        version: 2.3.0(maplibre-gl@6.18.0)(svelte@5.60.2(@typescript-eslint/types@8.75.0))
+        specifier: 2.4.0
+        version: 2.4.0(maplibre-gl@6.18.0)(svelte@5.60.2(@typescript-eslint/types@8.75.0))
       typescript:
         specifier: 6.0.3
         version: 6.0.3
@@ -2731,10 +2731,10 @@ packages:
       svelte:
         optional: true
 
-  svelte-maplibre-gl@2.3.0:
-    resolution: {integrity: sha512-IekzLbPMGGAvj2UlxN+jE+fowVrzMdeyvtdte8MZ4X30B7cK2E5/gT3w7Knez3J7I4R3vnZnRyVngjScvgVKbg==}
+  svelte-maplibre-gl@2.4.0:
+    resolution: {integrity: sha512-YSLTJS7SSvlB2a6ao5OhcnC18gwXQEPxnzU8WpYYZ5SF2gaSC6kWa+ItqbxD0KDqXGjmkDhUkfGyv0ZqOfMJGA==}
     peerDependencies:
-      maplibre-gl: ^5.19.0 || >=6.0.0 <6.19.0
+      maplibre-gl: ^5.19.0 || ^6.0.0
       svelte: '>=5.0.0'
 
   svelte-toolbelt@0.10.7:
@@ -5169,7 +5169,7 @@ snapshots:
     optionalDependencies:
       svelte: 5.60.2(@typescript-eslint/types@8.75.0)
 
-  svelte-maplibre-gl@2.3.0(maplibre-gl@6.18.0)(svelte@5.60.2(@typescript-eslint/types@8.75.0)):
+  svelte-maplibre-gl@2.4.0(maplibre-gl@6.18.0)(svelte@5.60.2(@typescript-eslint/types@8.75.0)):
     dependencies:
       maplibre-gl: 6.18.0
       svelte: 5.60.2(@typescript-eslint/types@8.75.0)

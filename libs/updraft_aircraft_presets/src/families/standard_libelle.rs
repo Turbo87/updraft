@@ -15,6 +15,8 @@ use crate::{
 // - "Glasfaser-Flugzeug-Service": the page about the Standard Libelle on the website
 //   of Glasfaser-Flugzeug-Service, which supports the type, retrieved 2026-12-13
 // - "EASA.A.241": Type certificate data sheet EASA.A.241, issue 06, October 2025
+// - "G12EU": FAA type certificate data sheet G12EU for the Standard Libelle and the
+//   Standard Libelle 201 B, revision 5, September 1975
 // - "DMSt": DAeC Indexliste DMSt 2027
 // - "OLC": OLC handicap list of 2026-12-13, which has no page numbers
 //
@@ -121,10 +123,11 @@ pub(crate) const FAMILY: Family = Family {
             "Libelle 201 B",
             "H 201 B",
         ],
-        // English manual, page E6. The arm of the pilot is between -11.8 in and -15.75
-        // in and depends on the position of the seat. The manual gives no typical
-        // value.
-        seats: Some(Seats::One { arm: None }),
+        // G12EU, page 2. The English manual, page E6, gives only a range from -11.8 in
+        // to -15.75 in, which depends on the position of the seat.
+        seats: Some(Seats::One {
+            arm: Some(mm(-14. * 25.4)),
+        }),
         engine: Some(Engine::None),
         configurations: &[STANDARD_TIPS, WINGLETS],
         ..Preset::EMPTY

@@ -10,6 +10,7 @@ workspace = true
 
 [dependencies]
 anyhow = "=1.0.105"
+oxipng = { version = "=10.2.1", default-features = false, features = ["parallel", "zopfli"] }
 spreet = { version = "=0.14.0", default-features = false }
 
 [dev-dependencies]

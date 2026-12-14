@@ -354,6 +354,9 @@ mini-nimbus-b/default
 mini-nimbus-c/default
 mistral/default
 mosquito/default
+mosquito/winglets
+mosquito-b/default
+mosquito-b/winglets
 nimbus-2/default
 nimbus-2c/default
 nimbus-3/default

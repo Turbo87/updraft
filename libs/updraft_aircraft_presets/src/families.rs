@@ -1,6 +1,7 @@
 mod ac_4_russia;
 mod antares_18;
-mod antares_20_23;
+mod antares_20;
+mod antares_23;
 mod apis;
 mod arcus;
 mod as_33;
@@ -122,7 +123,8 @@ use crate::Family;
 pub const FAMILIES: &[Family] = &[
     ac_4_russia::FAMILY,
     antares_18::FAMILY,
-    antares_20_23::FAMILY,
+    antares_20::FAMILY,
+    antares_23::FAMILY,
     apis::FAMILY,
     arcus::FAMILY,
     as_33::FAMILY,

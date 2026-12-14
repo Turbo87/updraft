@@ -12,6 +12,8 @@
     backLabel: string;
     children: Snippet;
     title: string;
+    /** Shows below the title, for example the aircraft that the screen belongs to. */
+    subtitle?: string;
   };
 
   let {
@@ -22,6 +24,7 @@
     children,
     onBack,
     title,
+    subtitle,
   }: Props = $props();
 </script>
 
@@ -36,7 +39,10 @@
         <span aria-hidden="true" class="i-mdi-arrow-left"></span>
       </button>
     {/if}
-    <h1>{title}</h1>
+    <div class="titles">
+      <h1>{title}</h1>
+      {#if subtitle}<p>{subtitle}</p>{/if}
+    </div>
     {#if responsiveActions && actions}
       <div class="header-actions">{@render actions()}</div>
     {/if}
@@ -112,6 +118,19 @@
     color: var(--color-text);
     font: var(--text-screen-title);
     letter-spacing: -0.01em;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .titles {
+    min-width: 0;
+  }
+
+  .titles p {
+    margin: 0;
+    overflow: hidden;
+    color: var(--color-text-muted);
+    font: var(--text-row-detail);
     text-overflow: ellipsis;
     white-space: nowrap;
   }

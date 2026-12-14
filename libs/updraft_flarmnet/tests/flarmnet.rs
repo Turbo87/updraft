@@ -36,6 +36,21 @@ fn looks_up_registrations_without_case_and_punctuation() {
 }
 
 #[test]
+fn ignores_registrations_with_less_than_four_characters() {
+    let json = br#"[
+        {"flarm_id":"000001","registration":"D"},
+        {"flarm_id":"000002","registration":"D-12"},
+        {"flarm_id":"000003","registration":"N826"}
+    ]"#;
+    let database = assert_ok!(FlarmnetDatabase::from_json(json));
+    let count = |registration: &str| database.lookup_registration(registration).count();
+
+    assert_eq!(count("D"), 0);
+    assert_eq!(count("D-12"), 0);
+    assert_eq!(count("N826"), 1);
+}
+
+#[test]
 fn accepts_missing_fields_and_ignores_unknown_fields() {
     let json = br#"[{"flarm_id":"000001","call_sign":"  ","future_field":true}]"#;
     let database = assert_ok!(FlarmnetDatabase::from_json(json));

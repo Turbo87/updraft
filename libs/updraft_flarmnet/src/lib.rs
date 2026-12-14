@@ -74,15 +74,20 @@ impl FlarmnetDatabase {
     ///
     /// The comparison uses only letters and digits and ignores case, because
     /// FlarmNet contains both `D-1234` and `d1234`. A registration can have
-    /// several records. The result is empty for a registration without letters
-    /// or digits.
+    /// several records. The result is empty for a registration with less than
+    /// four letters and digits. FlarmNet contains incomplete registrations such
+    /// as `D` or `SP-`, and some real registrations have only four characters.
     pub fn lookup_registration(&self, registration: &str) -> impl Iterator<Item = &FlarmnetRecord> {
         let key: String = registration_key(registration).collect();
         self.records.values().filter(move |record| {
-            !key.is_empty() && registration_key(&record.registration).eq(key.chars())
+            key.len() >= MIN_REGISTRATION_LENGTH
+                && registration_key(&record.registration).eq(key.chars())
         })
     }
 }
+
+/// The minimum number of letters and digits for a registration lookup.
+const MIN_REGISTRATION_LENGTH: usize = 4;
 
 /// The letters and digits of a registration in lowercase, for comparisons.
 fn registration_key(registration: &str) -> impl Iterator<Item = char> {

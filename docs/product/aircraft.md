@@ -45,8 +45,10 @@ the pages that the aircraft needs. Back keeps the answers.
 
 1. **Registration:** Updraft searches the FlarmNet database on the device while
    the pilot types, and shows the types and competition IDs that it finds. The
-   search ignores case and punctuation. Updraft stores the registration in
-   capital letters. A registration that is already in the list causes a hint.
+   search ignores case and punctuation. It starts at four letters and digits,
+   because FlarmNet contains incomplete registrations such as "D". Updraft
+   stores the registration in capital letters. A registration that is already in
+   the list causes a hint.
 2. **Type:** Updraft suggests all variants of each family that matches a type in
    FlarmNet. The variants that match the spelling come first. The pilot can also
    open the list of all types. Without a suggestion, this page shows the list

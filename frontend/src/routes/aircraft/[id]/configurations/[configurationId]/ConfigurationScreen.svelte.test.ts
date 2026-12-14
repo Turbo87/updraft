@@ -8,13 +8,21 @@ import ConfigurationScreen from './ConfigurationScreen.svelte';
 
 const [ls8] = fleetFixture().aircraft;
 const [ls815m, ls818m] = ls8!.configurations;
+const removeButton = page.getByRole('button', { name: 'Remove configuration' });
 const name = page.getByRole('textbox', { name: 'Name' });
 
 function renderScreen(configuration: Partial<typeof ls815m> = {}) {
   let onChange = vi.fn().mockResolvedValue(undefined);
   let changed = { ...ls818m!, ...configuration };
   let aircraft = { ...ls8!, configurations: [ls815m!, changed] };
-  render(ConfigurationScreen, { aircraft, configuration: changed, units: metricUnits, onChange });
+  render(ConfigurationScreen, {
+    aircraft,
+    configuration: changed,
+    active: false,
+    units: metricUnits,
+    onChange,
+    onRemove: vi.fn(),
+  });
   return onChange;
 }
 
@@ -60,6 +68,56 @@ it('rejects an empty field only without a name from the preset', async () => {
 
   await expect.element(page.getByRole('alert')).toHaveTextContent('Enter a name.');
   expect(onChange).not.toHaveBeenCalled();
+});
+
+it('asks before it removes the configuration', async () => {
+  let onRemove = vi.fn().mockResolvedValue(undefined);
+  render(ConfigurationScreen, {
+    aircraft: ls8!,
+    configuration: ls818m!,
+    active: false,
+    units: metricUnits,
+    onChange: vi.fn(),
+    onRemove,
+  });
+
+  await removeButton.click();
+  expect(onRemove).not.toHaveBeenCalled();
+  await page
+    .getByRole('alertdialog', { name: 'Remove 18 m?' })
+    .getByRole('button', { name: 'Remove configuration' })
+    .click();
+  expect(onRemove).toHaveBeenCalledOnce();
+});
+
+it('does not offer to remove the active configuration', async () => {
+  render(ConfigurationScreen, {
+    aircraft: ls8!,
+    configuration: ls815m!,
+    active: true,
+    units: metricUnits,
+    onChange: vi.fn(),
+    onRemove: vi.fn(),
+  });
+
+  await expect
+    .element(page.getByText('To remove this configuration, activate another one first.'))
+    .toBeVisible();
+  await expect.element(removeButton).not.toBeInTheDocument();
+});
+
+it('does not offer to remove the last configuration', async () => {
+  render(ConfigurationScreen, {
+    aircraft: { ...ls8!, configurations: [ls818m!] },
+    configuration: ls818m!,
+    active: false,
+    units: metricUnits,
+    onChange: vi.fn(),
+    onRemove: vi.fn(),
+  });
+
+  await expect.element(name).toBeVisible();
+  await expect.element(removeButton).not.toBeInTheDocument();
 });
 
 it('shows a name for a configuration without one', async () => {

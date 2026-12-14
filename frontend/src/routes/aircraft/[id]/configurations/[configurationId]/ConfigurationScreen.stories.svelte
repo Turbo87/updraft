@@ -23,13 +23,16 @@
     args: {
       aircraft: ls8,
       configuration: ls818m!,
+      active: false,
       units: metricUnits,
       onChange: async () => {},
+      onRemove: async () => {},
     },
   });
 </script>
 
 <Story name="Name from the preset" />
+<Story name="Active" args={{ configuration: ls815m!, active: true }} />
 <Story
   name="Own name"
   args={{ aircraft: { ...ls8, configurations: [ls815m!, renamed] }, configuration: renamed }}

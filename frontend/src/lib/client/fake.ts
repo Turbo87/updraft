@@ -68,6 +68,7 @@ export type SettingsCommand =
   | ['selectAircraft', AircraftId, AircraftConfigurationId]
   | ['changeAircraft', AircraftId, AircraftChange]
   | ['removeAircraft', AircraftId]
+  | ['removeAircraftConfiguration', AircraftId, AircraftConfigurationId]
   | ['setEnergyCompensation', boolean]
   | ['setFlarmPositionCorrection', boolean]
   | ['setMacCready', number]
@@ -475,6 +476,13 @@ export class FakeClient implements UpdraftClient {
 
   async removeAircraft(aircraftId: AircraftId): Promise<void> {
     this.settingsCommands.push(['removeAircraft', aircraftId]);
+  }
+
+  async removeAircraftConfiguration(
+    aircraftId: AircraftId,
+    configurationId: AircraftConfigurationId,
+  ): Promise<void> {
+    this.settingsCommands.push(['removeAircraftConfiguration', aircraftId, configurationId]);
   }
 
   async setEnergyCompensation(enabled: boolean): Promise<void> {

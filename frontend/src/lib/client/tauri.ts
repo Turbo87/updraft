@@ -310,6 +310,13 @@ export class TauriClient implements UpdraftClient {
     return invoke('remove_aircraft', { aircraftId });
   }
 
+  removeAircraftConfiguration(
+    aircraftId: AircraftId,
+    configurationId: AircraftConfigurationId,
+  ): Promise<void> {
+    return invoke('remove_aircraft_configuration', { aircraftId, configurationId });
+  }
+
   setFlarmPositionCorrection(enabled: boolean): Promise<void> {
     return invoke('set_flarm_position_correction', { enabled });
   }

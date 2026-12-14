@@ -192,6 +192,11 @@ export interface UpdraftClient {
   previewPolar(polar: PolarValues): Promise<PolarPreview>;
   /** Removes an aircraft. Rejects the active aircraft. */
   removeAircraft(aircraftId: AircraftId): Promise<void>;
+  /** Removes a configuration of an aircraft. Rejects the active and the last one. */
+  removeAircraftConfiguration(
+    aircraftId: AircraftId,
+    configurationId: AircraftConfigurationId,
+  ): Promise<void>;
   setEnergyCompensation(enabled: boolean): Promise<void>;
   setFlarmPositionCorrection(enabled: boolean): Promise<void>;
   setMacCready(macCready: number): Promise<void>;

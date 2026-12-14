@@ -17,15 +17,19 @@
   } from '../../../configuration-label.js';
   import ConfigurationRows from '../../ConfigurationRows.svelte';
   import PresetTextField from '../../PresetTextField.svelte';
+  import RemoveButton from '../../RemoveButton.svelte';
 
   type Props = {
     aircraft: PublishedAircraft;
     configuration: PublishedAircraftConfiguration;
+    /** The pilot cannot remove the active configuration, and not the last one of an aircraft. */
+    active: boolean;
     units: UnitSettings;
     onChange: (change: AircraftChange) => Promise<void>;
+    onRemove: () => Promise<void>;
   };
 
-  let { aircraft, configuration, units, onChange }: Props = $props();
+  let { aircraft, configuration, active, units, onChange, onRemove }: Props = $props();
 
   let others = $derived(aircraft.configurations.filter(({ id }) => id !== configuration.id));
 </script>
@@ -54,6 +58,17 @@
         />
       </div>
     </Card>
+    {#if active}
+      <p>{m.remove_active_configuration_hint()}</p>
+    {:else if others.length > 0}
+      <RemoveButton
+        label={m.remove_configuration()}
+        question={m.remove_configuration_confirm_title({ name: configurationName(configuration) })}
+        description={m.remove_configuration_hint()}
+        error={m.remove_configuration_failed()}
+        {onRemove}
+      />
+    {/if}
   </div>
 </ScreenScaffold>
 
@@ -65,5 +80,11 @@
 
   .name {
     padding: var(--space-4) var(--space-5) var(--space-5);
+  }
+
+  p {
+    margin: 0;
+    color: var(--color-text-muted);
+    font: var(--text-body);
   }
 </style>

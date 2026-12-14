@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { beforeNavigate } from '$app/navigation';
+  import { beforeNavigate, goto } from '$app/navigation';
   import { resolve } from '$app/paths';
   import { page } from '$app/state';
 
@@ -19,14 +19,21 @@
   beforeNavigate(() => {
     if (document.activeElement instanceof HTMLInputElement) document.activeElement.blur();
   });
+
+  async function remove(id: string, configurationId: string): Promise<void> {
+    await client.removeAircraftConfiguration(id, configurationId);
+    await goto(resolve('/aircraft/[id]', { id }), { replaceState: true });
+  }
 </script>
 
 {#if current && configuration}
   <ConfigurationScreen
     aircraft={current}
     {configuration}
+    active={configuration.id === aircraft.current?.activeConfigurationId}
     units={settings.current.units}
     onChange={(change) => client.changeAircraft(current.id, change)}
+    onRemove={() => remove(current.id, configuration.id)}
   />
 {:else}
   <ScreenScaffold

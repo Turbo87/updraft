@@ -341,6 +341,7 @@ it('records settings commands without validating or publishing', async () => {
   await client.selectAircraft('unknown', 'unknown');
   await client.changeAircraft('unknown', { type: 'registration', registration: '' });
   await client.removeAircraft('unknown');
+  await client.removeAircraftConfiguration('unknown', 'unknown');
   await client.setEnergyCompensation(false);
   await client.setFlarmPositionCorrection(false);
   await client.setMacCready(NaN);
@@ -354,6 +355,7 @@ it('records settings commands without validating or publishing', async () => {
     ['selectAircraft', 'unknown', 'unknown'],
     ['changeAircraft', 'unknown', { type: 'registration', registration: '' }],
     ['removeAircraft', 'unknown'],
+    ['removeAircraftConfiguration', 'unknown', 'unknown'],
     ['setEnergyCompensation', false],
     ['setFlarmPositionCorrection', false],
     ['setMacCready', NaN],

@@ -96,6 +96,10 @@ configuration of the aircraft has. An empty field or the button beside it restor
 the name from the preset. Without a name from the preset, Updraft does not save an
 empty field.
 
+The pilot can remove the configuration here after a confirmation. The core rejects
+the removal of the active configuration, so the polar in use does not change. It
+also rejects the removal of the last configuration of an aircraft.
+
 A configuration without a name shows as "Standard" beside other configurations.
 Updraft does not store this name.
 

@@ -64,7 +64,7 @@ pub struct AircraftProfiles {
     aircraft: Vec<Aircraft>,
 }
 
-/// One aircraft of the pilot, created from an aircraft preset.
+/// One aircraft of the pilot, created from an aircraft preset or without one.
 #[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Aircraft {
@@ -82,9 +82,10 @@ pub struct Aircraft {
     /// The name of the type that replaces the name from the preset.
     #[serde(default)]
     pub type_name: Option<String>,
-    /// The permanent ID of the preset. This version of Updraft does not always
-    /// know the preset, for example after a downgrade.
-    pub preset_id: String,
+    /// The permanent ID of the preset, or `None` for an aircraft without a
+    /// preset. This version of Updraft does not always know the preset, for
+    /// example after a downgrade.
+    pub preset_id: Option<String>,
     pub configurations: Vec<AircraftConfiguration>,
 }
 
@@ -93,8 +94,9 @@ pub struct Aircraft {
 #[serde(rename_all = "camelCase")]
 pub struct AircraftConfiguration {
     pub id: AircraftConfigurationId,
-    /// The permanent ID of the configuration within the preset of the aircraft.
-    pub preset_configuration_id: String,
+    /// The permanent ID of the configuration within the preset of the aircraft,
+    /// or `None` for an aircraft without a preset.
+    pub preset_configuration_id: Option<String>,
     /// The polar that replaces the polar from the preset.
     #[serde(default)]
     pub polar: Option<AircraftPolar>,
@@ -108,7 +110,17 @@ impl AircraftConfiguration {
     pub fn from_preset(id: AircraftConfigurationId, preset_configuration_id: String) -> Self {
         Self {
             id,
-            preset_configuration_id,
+            preset_configuration_id: Some(preset_configuration_id),
+            polar: None,
+            wing_area: None,
+        }
+    }
+
+    /// Creates a configuration without values for an aircraft without a preset.
+    pub fn without_preset(id: AircraftConfigurationId) -> Self {
+        Self {
+            id,
+            preset_configuration_id: None,
             polar: None,
             wing_area: None,
         }
@@ -128,7 +140,7 @@ impl AircraftProfiles {
                 competition_id: None,
                 radio_ids: Vec::new(),
                 type_name: None,
-                preset_id: "ls-8".into(),
+                preset_id: Some("ls-8".into()),
                 configurations: vec![AircraftConfiguration::from_preset(
                     configuration_id,
                     "15m".into(),
@@ -165,7 +177,8 @@ impl AircraftProfiles {
     /// # Errors
     ///
     /// Returns an error if the aircraft has no registration or no configuration,
-    /// if no preset has its IDs, or if it does not have the configuration `fly`.
+    /// if it has preset IDs that no preset has, or if it does not have the
+    /// configuration `fly`.
     pub fn add(
         &mut self,
         aircraft: Aircraft,
@@ -179,7 +192,7 @@ impl AircraftProfiles {
         if configurations.len() == 0 {
             return Err(AddAircraftError::MissingConfiguration);
         }
-        if configurations.any(|entry| aircraft.preset_configuration(entry).is_none()) {
+        if configurations.any(|configuration| aircraft.has_unknown_preset(configuration)) {
             return Err(AddAircraftError::UnknownPreset);
         }
         if let Some(fly) = fly {
@@ -238,7 +251,7 @@ impl AircraftProfiles {
                 aircraft.competition_id = competition_id;
             }
             AircraftChange::TypeName { type_name } => {
-                let preset_type_name = preset(&aircraft.preset_id).map(|preset| preset.name);
+                let preset_type_name = aircraft.preset().map(|preset| preset.name);
                 aircraft.type_name =
                     type_name.filter(|name| Some(name.as_str()) != preset_type_name);
             }
@@ -330,13 +343,23 @@ impl<'de> Deserialize<'de> for AircraftProfiles {
 }
 
 impl Aircraft {
-    /// Returns the preset of a configuration of this aircraft, or `None` if
-    /// this version of Updraft does not know it.
-    pub fn preset_configuration(
+    /// Returns whether a configuration refers to a preset that this version of
+    /// Updraft does not know.
+    pub fn has_unknown_preset(&self, configuration: &AircraftConfiguration) -> bool {
+        let refers_to_preset =
+            self.preset_id.is_some() || configuration.preset_configuration_id.is_some();
+        refers_to_preset && self.preset_configuration(configuration).is_none()
+    }
+
+    fn preset(&self) -> Option<&'static Preset> {
+        preset(self.preset_id.as_deref()?)
+    }
+
+    fn preset_configuration(
         &self,
         configuration: &AircraftConfiguration,
     ) -> Option<&'static PresetConfiguration> {
-        preset_configuration(&self.preset_id, &configuration.preset_configuration_id)
+        preset_configuration(self.preset(), configuration)
     }
 
     /// Returns the own polar of a configuration, or the polar from the preset.
@@ -358,11 +381,12 @@ impl Aircraft {
         ),
         ChangeAircraftError,
     > {
+        let preset = self.preset();
         let mut configurations = self.configurations.iter_mut();
         let configuration = configurations
             .find(|configuration| configuration.id == id)
             .ok_or(ChangeAircraftError::UnknownConfiguration)?;
-        let preset = preset_configuration(&self.preset_id, &configuration.preset_configuration_id);
+        let preset = preset_configuration(preset, configuration);
         Ok((configuration, preset))
     }
 
@@ -386,7 +410,7 @@ impl Aircraft {
 
     fn published(&self) -> PublishedAircraft {
         let configurations = self.configurations.iter();
-        let preset_type_name = preset(&self.preset_id).map(|preset| preset.name);
+        let preset_type_name = self.preset().map(|preset| preset.name);
         let type_name = self.type_name.as_deref().or(preset_type_name);
         PublishedAircraft {
             id: self.id,
@@ -394,6 +418,7 @@ impl Aircraft {
             competition_id: self.competition_id.clone(),
             radio_ids: self.radio_ids.clone(),
             type_name: type_name.map(Into::into),
+            preset_id: self.preset_id.clone(),
             preset_type_name,
             configurations: configurations
                 .map(|configuration| self.published_configuration(configuration))
@@ -410,12 +435,16 @@ pub struct NewAircraft {
     pub registration: String,
     pub competition_id: Option<String>,
     pub radio_ids: Vec<RadioId>,
-    pub preset_id: String,
-    /// The IDs of the configurations within the preset, at least one.
+    /// The name of the type that replaces the name from the preset.
+    pub type_name: Option<String>,
+    /// The ID of the preset, or `null` for an aircraft without a preset.
+    pub preset_id: Option<String>,
+    /// The IDs of the configurations within the preset, at least one. An
+    /// aircraft without a preset has no IDs and gets one configuration.
     pub preset_configuration_ids: Vec<String>,
-    /// The ID within the preset of the configuration that the pilot flies now,
-    /// or `null` to keep the active aircraft.
-    pub fly_preset_configuration_id: Option<String>,
+    /// The index of the configuration that the pilot flies now, or `null` to
+    /// keep the active aircraft.
+    pub fly_configuration: Option<usize>,
 }
 
 /// A new value for an [`Aircraft`].
@@ -484,8 +513,10 @@ pub struct PublishedAircraft {
     /// The name of the type, for example "LS 8". It is the name that the pilot
     /// entered or the name from the preset, or `null` without both.
     pub type_name: Option<String>,
-    /// The name from the preset, or `null` if this version of Updraft does not
-    /// know the preset.
+    /// The ID of the preset, or `null` for an aircraft without a preset.
+    pub preset_id: Option<String>,
+    /// The name from the preset, or `null` without a preset or if this version of
+    /// Updraft does not know the preset.
     pub preset_type_name: Option<&'static str>,
     pub configurations: Vec<PublishedAircraftConfiguration>,
 }
@@ -496,21 +527,22 @@ pub struct PublishedAircraft {
 #[serde(rename_all = "camelCase")]
 pub struct PublishedAircraftConfiguration {
     pub id: AircraftConfigurationId,
-    pub preset_configuration_id: String,
+    /// The ID within the preset, or `null` for an aircraft without a preset.
+    pub preset_configuration_id: Option<String>,
     /// The name, for example "18 m", or `null` if the preset does not name its
-    /// only configuration. It is also `null` if this version of Updraft does not
-    /// know the configuration.
+    /// only configuration. It is also `null` without a preset, or if this version
+    /// of Updraft does not know the configuration.
     pub name: Option<&'static str>,
     /// The polar that the pilot entered or the polar from the preset.
     pub polar: Option<PublishedPolar>,
-    /// The polar from the preset, or `null` if this version of Updraft does not
-    /// know the configuration.
+    /// The polar from the preset, or `null` without a preset or if this version of
+    /// Updraft does not know the configuration.
     pub preset_polar: Option<PublishedPolar>,
     /// The wing area that the pilot entered or the wing area from the preset.
     pub wing_area: Option<WingArea>,
     /// The wing area from the preset, or `null` if the preset does not have it.
-    /// It is also `null` if this version of Updraft does not know the
-    /// configuration.
+    /// It is also `null` without a preset, or if this version of Updraft does not
+    /// know the configuration.
     pub preset_wing_area: Option<WingArea>,
 }
 
@@ -523,13 +555,14 @@ fn preset(id: &str) -> Option<&'static Preset> {
 }
 
 fn preset_configuration(
-    preset_id: &str,
-    configuration_id: &str,
+    preset: Option<&'static Preset>,
+    configuration: &AircraftConfiguration,
 ) -> Option<&'static PresetConfiguration> {
-    preset(preset_id)?
+    let id = configuration.preset_configuration_id.as_deref()?;
+    preset?
         .configurations
         .iter()
-        .find(|configuration| configuration.id == configuration_id)
+        .find(|configuration| configuration.id == id)
 }
 
 fn preset_polar(preset: &PresetConfiguration) -> Option<AircraftPolar> {
@@ -717,8 +750,8 @@ mod tests {
             for configuration in preset.configurations {
                 let mut profiles = AircraftProfiles::example(AIRCRAFT, CONFIGURATION);
                 let aircraft = &mut profiles.aircraft[0];
-                aircraft.preset_id = preset.id.into();
-                aircraft.configurations[0].preset_configuration_id = configuration.id.into();
+                aircraft.preset_id = Some(preset.id.into());
+                aircraft.configurations[0].preset_configuration_id = Some(configuration.id.into());
                 assert_some!(
                     profiles.active_polar(),
                     "{}/{}",

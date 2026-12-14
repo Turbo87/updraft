@@ -17,7 +17,11 @@ registration: string | null, competitionId: string | null, radioIds: Array<Radio
  */
 typeName: string | null, 
 /**
- * The name from the preset, or `null` if this version of Updraft does not
- * know the preset.
+ * The ID of the preset, or `null` for an aircraft without a preset.
+ */
+presetId: string | null, 
+/**
+ * The name from the preset, or `null` without a preset or if this version of
+ * Updraft does not know the preset.
  */
 presetTypeName: string | null, configurations: Array<PublishedAircraftConfiguration>, };

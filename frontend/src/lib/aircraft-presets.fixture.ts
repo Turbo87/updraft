@@ -52,6 +52,14 @@ export function suggestionsFixture(values: Partial<AircraftSuggestions> = {}): A
   return { databaseAvailable: true, records: [], presetIds: [], unknownTypes: [], ...values };
 }
 
+/** Returns suggestions from a record with a type that has no preset. */
+export function ka8SuggestionsFixture(): AircraftSuggestions {
+  return suggestionsFixture({
+    records: [{ radioId: 'DD0022', competitionId: null, typeName: 'Ka-8' }],
+    unknownTypes: ['Ka-8'],
+  });
+}
+
 /** Returns suggestions from two records that name the family LS 8. */
 export function ls8SuggestionsFixture(): AircraftSuggestions {
   return suggestionsFixture({

@@ -182,7 +182,7 @@
 
 <ScreenScaffold {backLabel} onBack={leave} title={m.polar_and_wing_area_heading()} {subtitle}>
   <div class="sections">
-    {#if preset === null}
+    {#if preset === null && configuration.presetConfigurationId !== null}
       <p class="hint">{m.preset_unknown_hint()}</p>
     {/if}
     <section aria-labelledby={headingId}>

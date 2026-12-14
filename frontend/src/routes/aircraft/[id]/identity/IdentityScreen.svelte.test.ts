@@ -141,6 +141,19 @@ describe('IdentityScreen.svelte', () => {
     await expect.element(restore).not.toBeInTheDocument();
   });
 
+  it('suggests the type only for an aircraft without a preset', async () => {
+    let { screen } = renderScreen({}, { withRecords: true });
+    await expect.element(button('Aircraft database: LS-8')).not.toBeInTheDocument();
+    await (await screen).unmount();
+
+    let { onChange } = renderScreen(
+      { presetId: null, presetTypeName: null, typeName: null },
+      { withRecords: true },
+    );
+    await button('Aircraft database: LS-8').click();
+    expect(onChange).toHaveBeenCalledExactlyOnceWith({ type: 'typeName', typeName: 'LS-8' });
+  });
+
   it('offers the other competition IDs from the aircraft database', async () => {
     let { onChange } = renderScreen({}, { withRecords: true });
     await expect.element(button('Aircraft database: L8')).not.toBeInTheDocument();

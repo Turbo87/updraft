@@ -1,9 +1,9 @@
 use super::super::*;
 use super::support::{at, fly};
 use crate::{
-    AddAircraftError, Aircraft, AircraftChange, AircraftPolar, Ballast, Bugs, ChangeAircraft,
-    ChangeAircraftError, GetGlideSnapshot, RadioId, RemoveAircraftError, StartNewFlight,
-    UnknownAircraft, WingArea,
+    AddAircraftError, Aircraft, AircraftChange, AircraftConfiguration, AircraftPolar, Ballast,
+    Bugs, ChangeAircraft, ChangeAircraftError, GetGlideSnapshot, RadioId, RemoveAircraftError,
+    StartNewFlight, UnknownAircraft, WingArea,
 };
 use claims::{assert_err_eq, assert_none, assert_ok, assert_some, assert_some_eq};
 use uuid::Uuid;
@@ -321,7 +321,7 @@ fn incomplete_aircraft_is_not_added() {
         ..valid.clone()
     };
     let unknown = Aircraft {
-        preset_id: "unknown".into(),
+        preset_id: Some("unknown".into()),
         ..valid.clone()
     };
     for (aircraft, fly, error) in [
@@ -585,7 +585,7 @@ fn aircraft_with_an_unknown_preset_can_have_an_own_polar() {
     assert_some!(core.apply(GetGlideSnapshot, at(0)).response.polar);
 
     let changed = published_and_persisted(&update.effects);
-    assert_eq!(changed.aircraft()[0].preset_id, "unknown");
+    assert_some_eq!(&changed.aircraft()[0].preset_id, "unknown");
     let published = &changed.published().aircraft[0].configurations[0];
     assert_some_eq!(published.polar, own_polar().published());
     assert_none!(published.preset_polar);
@@ -597,4 +597,75 @@ fn polar_of_an_unknown_configuration_is_rejected() {
     let update = core.apply(change_polar(ASK_21_DEFAULT, Some(own_polar())), at(0));
     assert_err_eq!(update.response, ChangeAircraftError::UnknownConfiguration);
     assert_eq!(update.effects, []);
+}
+
+/// Returns an aircraft with one configuration without values.
+fn aircraft_without_preset() -> Aircraft {
+    Aircraft {
+        type_name: Some("Ka 8".into()),
+        preset_id: None,
+        configurations: vec![AircraftConfiguration::without_preset(LS_8_18M)],
+        ..aircraft(6, "ls-8", "15m")
+    }
+}
+
+#[test]
+fn aircraft_without_a_preset_stores_all_its_values() {
+    let mut core = core_with(profiles("ls-8", "15m"));
+    fly(&mut core);
+    let add = AddAircraft {
+        aircraft: aircraft_without_preset(),
+        fly: Some(LS_8_18M),
+    };
+    let update = core.apply(add, at(1_000));
+    assert_ok!(update.response);
+    let added = published_and_persisted(&update.effects);
+    let published = &added.published().aircraft[1];
+    assert_some_eq!(&published.type_name, "Ka 8");
+    assert_none!(&published.preset_id);
+    assert_none!(published.preset_type_name);
+    let configuration = &published.configurations[0];
+    assert_none!(&configuration.preset_configuration_id);
+    assert_none!(configuration.polar);
+    assert_none!(configuration.wing_area);
+    assert_none!(core.apply(GetGlideSnapshot, at(1_000)).response.polar);
+    assert_none!(assert_some!(core.instruments().derived).netto);
+
+    let json = assert_ok!(serde_json::to_value(&added));
+    let restored = assert_ok!(serde_json::from_value::<AircraftProfiles>(json));
+    assert_eq!(restored, added);
+
+    let change = ChangeAircraft {
+        aircraft_id: AircraftId(Uuid::from_u128(6)),
+        ..change_polar(LS_8_18M, Some(own_polar()))
+    };
+    assert_ok!(core.apply(change, at(1_000)).response);
+    assert_some!(core.apply(GetGlideSnapshot, at(1_000)).response.polar);
+    assert_some!(assert_some!(core.instruments().derived).netto);
+}
+
+#[test]
+fn aircraft_with_a_part_of_the_preset_ids_is_not_added() {
+    let without_preset = aircraft_without_preset();
+    let with_preset = aircraft(6, "ls-8", "15m");
+    for aircraft in [
+        Aircraft {
+            preset_id: Some("ls-8".into()),
+            ..without_preset
+        },
+        Aircraft {
+            preset_id: None,
+            ..with_preset
+        },
+    ] {
+        let mut core = core_with(fleet());
+        let update = core.apply(
+            AddAircraft {
+                aircraft,
+                fly: None,
+            },
+            at(0),
+        );
+        assert_err_eq!(update.response, AddAircraftError::UnknownPreset);
+    }
 }

@@ -15,6 +15,11 @@
   let { presetValue, onSave, ...props }: Props = $props();
 
   let field = $state<SavedTextField>();
+
+  /** Replaces the text and saves it. */
+  export function replace(replacement: string): void {
+    field?.replace(replacement);
+  }
 </script>
 
 <!-- A field with a button that restores the value of the preset. -->
@@ -29,7 +34,7 @@
       <IconButton
         icon="i-mdi-undo-variant"
         label={m.restore_preset_value({ value: presetValue })}
-        onclick={() => field?.replace(presetValue)}
+        onclick={() => replace(presetValue)}
       />
     </div>
   {/if}

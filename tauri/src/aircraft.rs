@@ -61,10 +61,10 @@ impl AircraftFile {
     fn warn_about_unknown_presets(&self, profiles: &AircraftProfiles) {
         for aircraft in profiles.aircraft() {
             for configuration in &aircraft.configurations {
-                if aircraft.preset_configuration(configuration).is_none() {
+                if aircraft.has_unknown_preset(configuration) {
                     tracing::warn!(
-                        preset_id = aircraft.preset_id,
-                        configuration_id = configuration.preset_configuration_id,
+                        preset_id = aircraft.preset_id.as_deref(),
+                        configuration_id = configuration.preset_configuration_id.as_deref(),
                         "Aircraft preset is unknown"
                     );
                 }
@@ -106,7 +106,7 @@ pub async fn suggest_aircraft(
     Ok(AircraftSuggestions::new(&database, &registration))
 }
 
-/// Adds an aircraft from a preset and returns its ID.
+/// Adds an aircraft and returns its ID.
 ///
 /// # Errors
 ///
@@ -117,17 +117,18 @@ pub async fn add_aircraft(
     aircraft: NewAircraft,
     handle: tauri::State<'_, DriverHandle>,
 ) -> Result<AircraftId, String> {
-    let preset_ids = aircraft.preset_configuration_ids.into_iter();
-    let configurations: Vec<_> = preset_ids
-        .map(|preset_configuration_id| {
-            let id = AircraftConfigurationId(Uuid::new_v4());
-            AircraftConfiguration::from_preset(id, preset_configuration_id)
-        })
-        .collect();
-    let fly = match aircraft.fly_preset_configuration_id {
-        Some(id) => {
-            let mut configurations = configurations.iter();
-            let configuration = configurations.find(|entry| entry.preset_configuration_id == id);
+    let new_id = || AircraftConfigurationId(Uuid::new_v4());
+    let configurations: Vec<_> = if aircraft.preset_id.is_none() {
+        vec![AircraftConfiguration::without_preset(new_id())]
+    } else {
+        let preset_ids = aircraft.preset_configuration_ids.into_iter();
+        preset_ids
+            .map(|preset_id| AircraftConfiguration::from_preset(new_id(), preset_id))
+            .collect()
+    };
+    let fly = match aircraft.fly_configuration {
+        Some(index) => {
+            let configuration = configurations.get(index);
             let configuration =
                 configuration.ok_or_else(|| AddAircraftError::UnknownConfiguration.to_string())?;
             Some(configuration.id)
@@ -140,7 +141,7 @@ pub async fn add_aircraft(
         registration: Some(aircraft.registration),
         competition_id: aircraft.competition_id,
         radio_ids: aircraft.radio_ids,
-        type_name: None,
+        type_name: aircraft.type_name,
         preset_id: aircraft.preset_id,
         configurations,
     };
@@ -243,8 +244,9 @@ mod tests {
         let [configuration] = aircraft.configurations.as_slice() else {
             panic!("expected one configuration");
         };
-        let configuration_id = &configuration.preset_configuration_id;
-        format!("{}/{configuration_id}", aircraft.preset_id)
+        let preset_id = assert_some!(aircraft.preset_id.as_deref());
+        let configuration_id = assert_some!(configuration.preset_configuration_id.as_deref());
+        format!("{preset_id}/{configuration_id}")
     }
 
     fn file_names(directory: &Path) -> Vec<String> {
@@ -424,7 +426,7 @@ mod tests {
     }
 
     #[tokio::test(flavor = "multi_thread")]
-    async fn add_command_creates_an_aircraft_from_a_preset() {
+    async fn add_command_creates_an_aircraft() {
         let (persisted_tx, mut persisted_rx) = tokio::sync::mpsc::unbounded_channel();
         let handle = Driver::spawn(
             SettingsSnapshot::default(),
@@ -449,9 +451,10 @@ mod tests {
             "registration": "D-0008",
             "competitionId": "aB",
             "radioIds": ["DD0008"],
+            "typeName": null,
             "presetId": "ls-8",
             "presetConfigurationIds": ["15m", "18m"],
-            "flyPresetConfigurationId": "18m",
+            "flyConfiguration": 1,
         });
 
         let added = invoke(&app, "add_aircraft", json!({ "aircraft": new_aircraft }));
@@ -479,8 +482,8 @@ mod tests {
             ),
             ("presetId", json!("unknown"), "Unknown aircraft preset"),
             (
-                "flyPresetConfigurationId",
-                json!("unknown"),
+                "flyConfiguration",
+                json!(2),
                 "The aircraft does not have the active configuration",
             ),
         ] {
@@ -489,6 +492,27 @@ mod tests {
             let error = invoke(&app, "add_aircraft", json!({ "aircraft": invalid }));
             assert_eq!(assert_err!(error), json!(message));
         }
+
+        let without_preset = json!({
+            "registration": "D-0022",
+            "competitionId": null,
+            "radioIds": [],
+            "typeName": "Ka 8",
+            "presetId": null,
+            "presetConfigurationIds": [],
+            "flyConfiguration": 0,
+        });
+        let added = invoke(&app, "add_aircraft", json!({ "aircraft": without_preset }));
+        let id = assert_ok!(added);
+        let persisted = assert_some!(persisted_rx.recv().await);
+        let persisted = assert_ok!(serde_json::to_value(persisted));
+        let aircraft = &persisted["aircraft"][2];
+        assert_eq!(aircraft["typeName"], "Ka 8");
+        assert_eq!(aircraft["presetId"], json!(null));
+        let configuration = &aircraft["configurations"][0];
+        assert_eq!(configuration["presetConfigurationId"], json!(null));
+        assert_eq!(persisted["activeAircraftId"], id);
+        assert_eq!(persisted["activeConfigurationId"], configuration["id"]);
     }
 
     #[tokio::test(flavor = "multi_thread")]

@@ -26,8 +26,11 @@
     onRetry: () => void;
     onBack: () => void;
     onOpen: (page: AddAircraftPage) => void;
-    /** Adds the aircraft. `configurationId` becomes active, and `null` keeps the active aircraft. */
-    onAdd: (configurationId: string | null) => Promise<void>;
+    /**
+     * Adds the aircraft. `fly` is the index of the configuration that becomes active, and `null` keeps
+     * the active aircraft.
+     */
+    onAdd: (fly: number | null) => Promise<void>;
   };
 
   let { draft, page, knownRegistrations, loadingFailed, onRetry, onBack, onOpen, onAdd }: Props =
@@ -73,6 +76,16 @@
     openNext();
   }
 
+  function skipPreset(): void {
+    draft.skipPreset();
+    openNext();
+  }
+
+  function submitTypeName(event: SubmitEvent): void {
+    event.preventDefault();
+    openNext();
+  }
+
   function submitRegistration(event: SubmitEvent): void {
     event.preventDefault();
     if (draft.name) openNext();
@@ -83,11 +96,11 @@
     if (competitionId) openNext();
   }
 
-  async function add(configurationId: string | null): Promise<void> {
+  async function add(fly: number | null): Promise<void> {
     pending = true;
     failed = false;
     try {
-      await onAdd(configurationId);
+      await onAdd(fly);
     } catch {
       failed = true;
     } finally {
@@ -95,6 +108,12 @@
     }
   }
 </script>
+
+{#snippet withoutPreset()}
+  <Button size="large" variant="secondary" onclick={skipPreset}>
+    {m.continue_without_preset()}
+  </Button>
+{/snippet}
 
 <!-- The key resets the scroll position for each page. -->
 {#key page}
@@ -151,6 +170,7 @@
       <Button size="large" variant="secondary" onclick={() => onOpen('types')}>
         {m.other_aircraft_type()}
       </Button>
+      {@render withoutPreset()}
     </WalkFrame>
   {:else if step === 'type'}
     <WalkFrame
@@ -159,6 +179,7 @@
       registration={draft.name}
       hint={page === 'types' ? undefined : missingTypeHint}
     >
+      {@render withoutPreset()}
       {#if draft.families}
         <PresetList
           families={draft.families}
@@ -166,6 +187,33 @@
           onSelect={(preset) => select(preset)}
         />
       {/if}
+    </WalkFrame>
+  {:else if page === 'type-name'}
+    <WalkFrame
+      {...frame}
+      title={m.aircraft_type_name_question()}
+      hint={m.aircraft_type_name_hint()}
+    >
+      <form onsubmit={submitTypeName}>
+        <TextField
+          label={m.aircraft_type_label()}
+          autocomplete="off"
+          enterkeyhint="next"
+          spellcheck={false}
+          bind:value={draft.typeName}
+        />
+        <!-- The field already contains a single suggestion. -->
+        {#if draft.suggestedTypeNames.length > 1}
+          <SuggestionButtons
+            values={draft.suggestedTypeNames}
+            selected={draft.typeName}
+            onSelect={(name) => (draft.typeName = name)}
+          />
+        {/if}
+        <Button type="submit" size="large">
+          {draft.typeName.trim() ? m.next() : m.skip()}
+        </Button>
+      </form>
     </WalkFrame>
   {:else if page === 'configurations'}
     <WalkFrame
@@ -251,7 +299,7 @@
       </Button>
     </WalkFrame>
   {:else}
-    {@const configurations = draft.selectedConfigurations}
+    {@const configurations = draft.configurationNames}
     <WalkFrame
       {...frame}
       title={m.fly_now_question({ registration: draft.name })}
@@ -259,14 +307,14 @@
       hint={m.fly_now_hint()}
     >
       {#if failed}<p class="error" role="alert">{m.add_aircraft_failed()}</p>{/if}
-      {#each configurations as { id, name } (id)}
+      {#each configurations as name, index (index)}
         <AnswerCard
           primary
           disabled={pending}
-          label={configurations.length > 1
-            ? m.fly_now_with({ configuration: name ?? id })
+          label={name !== null && configurations.length > 1
+            ? m.fly_now_with({ configuration: name })
             : m.fly_now_yes()}
-          onclick={() => void add(id)}
+          onclick={() => void add(index)}
         />
       {/each}
       <AnswerCard disabled={pending} label={m.fly_now_no()} onclick={() => void add(null)} />

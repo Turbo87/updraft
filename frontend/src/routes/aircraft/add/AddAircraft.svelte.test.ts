@@ -1,10 +1,11 @@
 import type { AddAircraftPage } from './draft.svelte.js';
 
 import { describe, expect, it, vi } from 'vitest';
-import { render } from 'vitest-browser-svelte';
+import { cleanup, render } from 'vitest-browser-svelte';
 import { page } from 'vitest/browser';
 
 import {
+  ka8SuggestionsFixture,
   ls8SuggestionsFixture,
   presetFamiliesFixture,
   suggestionsFixture,
@@ -174,9 +175,40 @@ describe('AddAircraft.svelte', () => {
     props.draft.toggleConfiguration('18m');
 
     await button('Yes, with 18 m').click();
-    expect(props.onAdd).toHaveBeenLastCalledWith('18m');
+    expect(props.onAdd).toHaveBeenLastCalledWith(1);
     await button('Not now').click();
     expect(props.onAdd).toHaveBeenLastCalledWith(null);
+  });
+
+  it('continues without a preset from the suggestions and from the list', async () => {
+    for (let suggestions of [ls8SuggestionsFixture(), ka8SuggestionsFixture()]) {
+      let props = await renderPage('type', { suggestions });
+      await button('Continue without a preset').click();
+      expect(props.draft.withoutPreset).toBe(true);
+      expect(props.onOpen).toHaveBeenCalledExactlyOnceWith('type-name');
+      await cleanup();
+    }
+  });
+
+  it('asks for the optional name of the type', async () => {
+    let props = await renderPage('type-name', { suggestions: ka8SuggestionsFixture() });
+    props.draft.skipPreset();
+    let field = page.getByRole('textbox', { name: 'Type' });
+    await expect.element(field).toHaveValue('Ka-8');
+    await expect.element(button('Skip')).not.toBeInTheDocument();
+    await button('Next').click();
+    expect(props.onOpen).toHaveBeenLastCalledWith('competition-id');
+
+    await field.fill('');
+    await button('Skip').click();
+    expect(props.onOpen).toHaveBeenCalledTimes(2);
+  });
+
+  it('flies an aircraft without a preset', async () => {
+    let props = await renderPage('fly');
+    props.draft.skipPreset();
+    await button('Yes').click();
+    expect(props.onAdd).toHaveBeenLastCalledWith(0);
   });
 
   it('adds the aircraft only once and reports a failure', async () => {

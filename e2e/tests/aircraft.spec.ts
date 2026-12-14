@@ -1,6 +1,9 @@
 import { expect } from '@playwright/test';
 
-import { ls8SuggestionsFixture } from '../../frontend/src/lib/aircraft-presets.fixture';
+import {
+  ka8SuggestionsFixture,
+  ls8SuggestionsFixture,
+} from '../../frontend/src/lib/aircraft-presets.fixture';
 import { fleetFixture } from '../../frontend/src/lib/aircraft.fixture';
 import { test } from './app';
 
@@ -77,9 +80,10 @@ test('adds an aircraft from a preset', async ({ page, app }) => {
         registration: 'D-0008',
         competitionId: '4X',
         radioIds: ['DD0008'],
+        typeName: null,
         presetId: 'ls-8',
         presetConfigurationIds: ['18m'],
-        flyPresetConfigurationId: '18m',
+        flyConfiguration: 0,
       },
     ],
   ]);
@@ -89,6 +93,39 @@ test('adds an aircraft from a preset', async ({ page, app }) => {
   await expect(page).toHaveURL(/\/aircraft$/);
   await page.goBack();
   await expect(page).toHaveURL(/\/menu/);
+});
+
+test('adds an aircraft without a preset', async ({ page, app }) => {
+  await app.open('/aircraft');
+  await page.evaluate(
+    (suggestions) => window.__updraftFake!.setAircraftSuggestions(suggestions),
+    ka8SuggestionsFixture(),
+  );
+  await page.getByRole('button', { name: 'Add aircraft' }).click();
+  await page.getByRole('textbox', { name: 'Registration' }).fill('D-0022');
+  await page.keyboard.press('Enter');
+  await page.getByRole('button', { name: 'Continue without a preset' }).click();
+  await expect(page.getByRole('textbox', { name: 'Type' })).toHaveValue('Ka-8');
+  await page.getByRole('button', { name: 'Next' }).click();
+  await page.getByRole('button', { name: 'It does not have one' }).click();
+  await page.getByRole('button', { name: 'None of these' }).click();
+  await page.getByRole('button', { name: 'Yes' }).click();
+
+  await expect(page).toHaveURL(/\/aircraft\/00000000-0000-4000-8000-000000000099$/);
+  expect(await app.settingsCommands()).toEqual([
+    [
+      'addAircraft',
+      {
+        registration: 'D-0022',
+        competitionId: null,
+        radioIds: [],
+        typeName: 'Ka-8',
+        presetId: null,
+        presetConfigurationIds: [],
+        flyConfiguration: 0,
+      },
+    ],
+  ]);
 });
 
 test('changes the identity of an aircraft', async ({ page, app }) => {

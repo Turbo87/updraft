@@ -28,10 +28,13 @@ use crate::{
 //
 // The datum of all arms is the leading edge of the wing at the root rib.
 //
-// The manuals give no maximum speed for the landing gear or the airbrakes. No source gives
-// the arm of the trim weights or the water. The ASW 20 has the same fuselage with a changed
-// wing root (ASW 20 web page). The presets do not use its arms, because its pilot arm of
-// -592 mm does not agree with the one of the ASW 19.
+// No source gives the maximum speed for the landing gear, or the arm of the trim weights
+// or the water. The manuals also give no maximum speed for the airbrakes, so this limit
+// comes from G36EU.
+//
+// The ASW 20 has the same fuselage with a changed wing root (ASW 20 web page). The presets
+// do not use its arms, because its pilot arm of -592 mm does not agree with the one of the
+// ASW 19.
 //
 // The ASW 19 B-S is not in the presets. It is a single modified aircraft with another
 // airfoil (accident report 85108 of the Austrian safety investigation authority).
@@ -90,6 +93,8 @@ const ASW_19: PresetConfiguration = PresetConfiguration {
     water_tanks: Some(&[wing_tanks(2. * 60.)]),
     // ASW 19 manual, page 5
     vne: vne(250.),
+    // G36EU, page 1, which gives 135 kt for the airbrakes and for VNE
+    max_airbrake_speed: Some(kmh(250.)),
     ..BASE
 };
 
@@ -107,13 +112,15 @@ const ASW_19_B: PresetConfiguration = PresetConfiguration {
     water_tanks: Some(&[wing_tanks(2. * 50.)]),
     // B manual, page 5
     vne: vne(255.),
+    // G36EU, page 2, which gives 138 kt for the airbrakes and for VNE
+    max_airbrake_speed: Some(kmh(255.)),
     ..BASE
 };
 
 /// TN 14 permits the conversion of both variants and does not change their speed limits
 /// (sheet 2). This configuration has the limits of the B. A converted ASW 19 has an
-/// approach speed of 85 km/h, a limit of 120 km/h for the winch launch, and a
-/// V<sub>NE</sub> of 250 km/h.
+/// approach speed of 85 km/h, a limit of 120 km/h for the winch launch, and a limit of
+/// 250 km/h for V<sub>NE</sub> and the airbrakes.
 const ASW_19_CLUB: PresetConfiguration = PresetConfiguration {
     name: None,
     weglide_id: Some(136),

@@ -85,8 +85,8 @@ pub use qnh::{InvalidQnh, Qnh};
 pub use recording::{FlightBoundaryQuestion, Sample, StoredSample};
 pub use sensor_fusion::{FusionInputs, SensorFusion};
 pub use settings::{
-    AltitudeUnit, ClimbAverageMethod, DistanceUnit, HillshadeDirection, Locale, Settings,
-    SettingsSnapshot, SpeedUnit, TrailColorMode, UnitSettings, VerticalSpeedUnit,
+    AltitudeUnit, ClimbAverageMethod, DistanceUnit, HillshadeDirection, Locale, MassUnit, Settings,
+    SettingsSnapshot, SpeedUnit, TrailColorMode, UnitSettings, VerticalSpeedUnit, WingLoadingUnit,
 };
 pub use signal_state::SignalState;
 pub use time::Timestamp;

@@ -6,6 +6,8 @@ export const metricUnits: UnitSettings = {
   distance: 'km',
   speed: 'km/h',
   verticalSpeed: 'm/s',
+  mass: 'kg',
+  wingLoading: 'kg/m²',
 };
 
 export function settingsFixture(overrides: Partial<Settings> = {}): Settings {

@@ -13,6 +13,8 @@
   "bearing_label": "Peilung",
   "speed_label": "Geschwindigkeit",
   "vertical_speed_label": "Steigen",
+  "mass_label": "Masse",
+  "wing_loading_and_area_label": "Flächenbelastung und Flügelfläche",
   "airspace_label": "Lufträume",
   "return_to_position": "Zur Position zurückkehren",
   "nearby_heading": "In der Nähe",

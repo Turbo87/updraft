@@ -13,6 +13,13 @@ export function defaultSettings(): Settings {
     trailDriftCompensation: false,
     ownshipDeadReckoning: true,
     debugRecording: false,
-    units: { altitude: 'm', distance: 'km', speed: 'km/h', verticalSpeed: 'm/s' },
+    units: {
+      altitude: 'm',
+      distance: 'km',
+      speed: 'km/h',
+      verticalSpeed: 'm/s',
+      mass: 'kg',
+      wingLoading: 'kg/m²',
+    },
   };
 }

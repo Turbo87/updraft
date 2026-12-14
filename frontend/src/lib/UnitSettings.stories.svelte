@@ -26,6 +26,8 @@
       distance: 'km',
       speed: 'km/h',
       verticalSpeed: 'm/s',
+      mass: 'kg',
+      wingLoading: 'kg/m²',
     },
     onUnitsChange: () => {},
   }}
@@ -39,6 +41,8 @@
       distance: 'nm',
       speed: 'kt',
       verticalSpeed: 'ft/min',
+      mass: 'lb',
+      wingLoading: 'lb/ft²',
     },
     onUnitsChange: () => {},
   }}

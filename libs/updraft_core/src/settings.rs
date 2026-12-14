@@ -61,6 +61,29 @@ pub enum VerticalSpeedUnit {
     FeetPerMinute,
 }
 
+/// The unit used to display mass values.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub enum MassUnit {
+    #[default]
+    #[serde(rename = "kg")]
+    Kilograms,
+    #[serde(rename = "lb")]
+    Pounds,
+}
+
+/// The unit used to display wing loadings. It also selects the unit of the wing
+/// area, in m² or ft².
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub enum WingLoadingUnit {
+    #[default]
+    #[serde(rename = "kg/m²")]
+    KilogramsPerSquareMeter,
+    #[serde(rename = "lb/ft²")]
+    PoundsPerSquareFoot,
+}
+
 /// The application-wide display-unit selections.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize, Serialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
@@ -70,6 +93,8 @@ pub struct UnitSettings {
     pub distance: DistanceUnit,
     pub speed: SpeedUnit,
     pub vertical_speed: VerticalSpeedUnit,
+    pub mass: MassUnit,
+    pub wing_loading: WingLoadingUnit,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize, Serialize)]
@@ -198,6 +223,8 @@ mod tests {
                 distance: DistanceUnit::Kilometers,
                 speed: SpeedUnit::KilometersPerHour,
                 vertical_speed: VerticalSpeedUnit::MetersPerSecond,
+                mass: MassUnit::Kilograms,
+                wing_loading: WingLoadingUnit::KilogramsPerSquareMeter,
             }
         );
     }

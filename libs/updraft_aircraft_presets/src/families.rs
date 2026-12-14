@@ -91,6 +91,7 @@ mod phoebus;
 mod phoenix;
 mod piccolo;
 mod pik_20;
+mod pik_30;
 mod pilatus_b4;
 mod pirat;
 mod puchacz;
@@ -214,6 +215,7 @@ pub const FAMILIES: &[Family] = &[
     phoenix::FAMILY,
     piccolo::FAMILY,
     pik_20::FAMILY,
+    pik_30::FAMILY,
     pilatus_b4::FAMILY,
     pirat::FAMILY,
     puchacz::FAMILY,

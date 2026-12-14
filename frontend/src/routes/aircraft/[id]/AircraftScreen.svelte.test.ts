@@ -32,7 +32,7 @@ describe('AircraftScreen.svelte', () => {
     render(AircraftScreen, { aircraft: ls8!, active: true, onRemove: vi.fn() });
 
     await expect
-      .element(page.getByText('To remove this aircraft, select another one first.'))
+      .element(page.getByText('To remove this aircraft, activate another one first.'))
       .toBeVisible();
     await expect.element(removeButton).not.toBeInTheDocument();
   });

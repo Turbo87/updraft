@@ -6,12 +6,34 @@ import { m } from '#lib/paraglide/messages.js';
 import { formatQuantity, wingAreaQuantity } from '#lib/quantity.js';
 import { convertSpeed } from '#lib/units.js';
 
-/**
- * Returns the name, or the ID from the preset if this version does not know the name. The name is empty
- * for an aircraft without a preset, which has only one configuration.
- */
+/** Returns the name that the pilot sees. Each configuration has one, also without a stored name. */
 export function configurationName(configuration: PublishedAircraftConfiguration): string {
-  return configuration.name ?? configuration.presetConfigurationId ?? '';
+  return configuration.name ?? defaultConfigurationName(configuration);
+}
+
+/**
+ * Returns the name of a configuration without an own name. It is the name from the preset, or the ID
+ * from the preset if this version does not know the configuration.
+ */
+export function defaultConfigurationName({
+  presetName,
+  presetPolar,
+  presetConfigurationId,
+}: PublishedAircraftConfiguration): string {
+  // Each known configuration of a preset has a polar.
+  let unknownId = presetPolar ? null : presetConfigurationId;
+  return presetName ?? unknownId ?? m.default_configuration_name();
+}
+
+/** Returns why a configuration cannot have a name beside the other configurations of its aircraft. */
+export function configurationNameProblem(
+  name: string,
+  others: PublishedAircraftConfiguration[],
+): string | undefined {
+  if (!name) return m.configuration_name_missing();
+  let key = name.toLowerCase();
+  let used = others.some((other) => configurationName(other).toLowerCase() === key);
+  return used ? m.configuration_name_used() : undefined;
 }
 
 /**

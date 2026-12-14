@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { beforeNavigate } from '$app/navigation';
   import { resolve } from '$app/paths';
   import { page } from '$app/state';
 
@@ -7,16 +8,26 @@
   import ScreenScaffold from '#lib/ScreenScaffold.svelte';
   import ConfigurationScreen from './ConfigurationScreen.svelte';
 
-  const { aircraft, settings } = getAppContext();
+  const { aircraft, client, settings } = getAppContext();
 
   const current = $derived(aircraft.current?.aircraft.find(({ id }) => id === page.params.id));
   const configuration = $derived(
     current?.configurations.find(({ id }) => id === page.params.configurationId),
   );
+
+  // The system Back button does not take the focus from a field. Without this, the name is lost.
+  beforeNavigate(() => {
+    if (document.activeElement instanceof HTMLInputElement) document.activeElement.blur();
+  });
 </script>
 
 {#if current && configuration}
-  <ConfigurationScreen aircraft={current} {configuration} units={settings.current.units} />
+  <ConfigurationScreen
+    aircraft={current}
+    {configuration}
+    units={settings.current.units}
+    onChange={(change) => client.changeAircraft(current.id, change)}
+  />
 {:else}
   <ScreenScaffold
     backHref={resolve('/aircraft')}

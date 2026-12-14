@@ -43,9 +43,9 @@ stays and shows "Active", so that the list does not move after a selection.
 The edit button opens the page of the aircraft at `/aircraft/<id>`. It links to
 the [identity page](#identity-page) and to the [page for the polar and the wing
 area](#polar-and-wing-area). With several configurations, it lists them instead,
-and the page of each configuration at `/aircraft/<id>/configurations/<id>` has
-this link. Both show the best glide ratio with its speed and the wing area, for
-example "44 @ 102 km/h, 10.5 m²". The pilot can remove the aircraft there after a
+and the [page of each configuration](#configuration-page) has this link. Both
+show the best glide ratio with its speed and the wing area, for example
+"44 @ 102 km/h, 10.5 m²". The pilot can remove the aircraft there after a
 confirmation. The core rejects the removal of the active aircraft, so one
 aircraft always remains.
 
@@ -82,6 +82,22 @@ finds and that the aircraft does not have. One tap adds a value. The type in the
 aircraft database shows only beside a radio ID when the aircraft has a preset,
 because the aircraft keeps the values of its preset. An icon marks each value
 from the aircraft database.
+
+## Configuration page
+
+With several configurations, each one has a page at
+`/aircraft/<id>/configurations/<id>`. It links to the [page for the polar and the
+wing area](#polar-and-wing-area). With one configuration, its name does not
+matter, so no page links here.
+
+The pilot changes the name here. Updraft saves it when the pilot leaves the field,
+like a text on the identity page. It does not save a name that another
+configuration of the aircraft has. An empty field or the button beside it restores
+the name from the preset. Without a name from the preset, Updraft does not save an
+empty field.
+
+A configuration without a name shows as "Standard" beside other configurations.
+Updraft does not store this name.
 
 ## Polar and wing area
 

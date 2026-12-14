@@ -277,8 +277,8 @@ importers:
         specifier: 3.5.0
         version: 3.5.0(eslint@10.16.0(jiti@2.7.0))(typescript@6.0.3)(vite@8.4.2(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0))
       '@inlang/plugin-m-function-matcher':
-        specifier: 2.4.5
-        version: 2.4.5(@typescript-eslint/types@8.75.0)
+        specifier: 2.4.6
+        version: 2.4.6(@typescript-eslint/types@8.75.0)
       '@inlang/plugin-message-format':
         specifier: 4.6.4
         version: 4.6.4
@@ -758,8 +758,8 @@ packages:
       vite:
         optional: true
 
-  '@inlang/plugin-m-function-matcher@2.4.5':
-    resolution: {integrity: sha512-7CsgoaVRDx4d6YHMwcUdAxhRSNqdEfVvK2O9WBEdxX53VhIpZH87dniRN3nQmkNXk7hoQDeAgx47Mn2jVKxkGw==}
+  '@inlang/plugin-m-function-matcher@2.4.6':
+    resolution: {integrity: sha512-LcjtBqDXBmU8RjaPHXQpkCS6FJIjJtRjlb+giORYFxM6AzWXQQLygjO92yppJ0Saro0GMBWqtBp3zK8MssVCpA==}
 
   '@inlang/plugin-message-format@4.6.4':
     resolution: {integrity: sha512-A/F719Epcf0FUqt8t5TNP7ohsAgJbadNvgrP+C47gz22mmREHDogt0dzJYlCn3OgwaHteyvXrVGQFWpiEWvm6A==}
@@ -3355,10 +3355,10 @@ snapshots:
     transitivePeerDependencies:
       - typescript
 
-  '@inlang/plugin-m-function-matcher@2.4.5(@typescript-eslint/types@8.75.0)':
+  '@inlang/plugin-m-function-matcher@2.4.6(@typescript-eslint/types@8.75.0)':
     dependencies:
       '@babel/parser': 7.29.17
-      '@inlang/sdk': 4.3.1
+      '@inlang/sdk': 4.3.2
       svelte: 5.60.2(@typescript-eslint/types@8.75.0)
     transitivePeerDependencies:
       - '@typescript-eslint/types'

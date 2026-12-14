@@ -66,7 +66,8 @@ field again.
   hint, but is permitted.
 - **Type:** an empty field restores the name from the preset. A button beside
   the field does the same. It shows only while the names differ. The name does
-  not change the preset.
+  not change the preset. Without a preset, the page offers the types that the
+  aircraft database has for the registration.
 - **Radio IDs:** the pilot enters six hexadecimal digits. The page asks for the
   IDs of installed devices only, because the ID of a portable device does not
   belong to the aircraft.
@@ -74,8 +75,9 @@ field again.
 Updraft searches the [aircraft database](../../CONTEXT.md) for the stored
 registration. The page offers the competition IDs and the radio IDs that it
 finds and that the aircraft does not have. One tap adds a value. The type in the
-aircraft database shows only beside a radio ID, because the aircraft keeps the
-values of its preset. An icon marks each value from the aircraft database.
+aircraft database shows only beside a radio ID when the aircraft has a preset,
+because the aircraft keeps the values of its preset. An icon marks each value
+from the aircraft database.
 
 ## Polar and wing area
 

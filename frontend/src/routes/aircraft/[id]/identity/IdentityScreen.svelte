@@ -31,10 +31,17 @@
   let { aircraft, otherRegistrations, records, onChange }: Props = $props();
 
   let competitionIdField = $state<SavedTextField>();
+  let typeNameField = $state<PresetTextField>();
   let otherRadioId = $state('');
   let radioIdProblem = $state<string>();
   let radioIdsFailed = $state(false);
 
+  /** The name of another type would not match the values of a preset. */
+  let suggestedTypeNames = $derived(
+    aircraft.presetId === null
+      ? distinctValues(records, 'typeName').filter((name) => name !== aircraft.typeName)
+      : [],
+  );
   let suggestedCompetitionIds = $derived(
     distinctValues(records, 'competitionId').filter((id) => id !== aircraft.competitionId),
   );
@@ -91,12 +98,17 @@
           onSave={(registration) => onChange({ type: 'registration', registration })}
         />
         <PresetTextField
+          bind:this={typeNameField}
           label={m.aircraft_type_label()}
           placeholder={aircraft.presetTypeName ?? undefined}
           spellcheck={false}
           value={aircraft.typeName ?? ''}
           presetValue={aircraft.presetTypeName}
           onSave={(typeName) => onChange({ type: 'typeName', typeName })}
+        />
+        <SuggestionButtons
+          values={suggestedTypeNames}
+          onSelect={(name) => typeNameField?.replace(name)}
         />
         <SavedTextField
           bind:this={competitionIdField}

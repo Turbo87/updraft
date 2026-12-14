@@ -12,8 +12,12 @@ use crate::{
 //   December 2011
 // - "LS 8-st manual": Flight Manual LS 8-st, April 2005
 // - "EASA.A.047": Type certificate data sheet EASA.A.047, issue 12, March 2026
+// - "G14CE": FAA type certificate data sheet G14CE for the LS 8-a and the LS 8-18,
+//   revision 3, February 2023
 // - "DMSt": DAeC Indexliste DMSt 2027
 // - "OLC": OLC handicap list of 2026-12-12, which has no page numbers
+//
+// All arms have the same datum: the leading edge of the wing at the root rib.
 //
 // The DMSt list, the OLC list, and WeGlide do not distinguish the LS 8, -a,
 // -18, -b, -s, and -sb.
@@ -165,11 +169,13 @@ const fn ls_8_s(
 ///   manual, page 2-8
 /// - Dump time of all tanks: LS 8 manual, page 4-21, LS 8-s manual, page 4-26,
 ///   and LS 8-st manual, page 4-41
+/// - Arm: G14CE, page 2, for the LS 8-a and the LS 8-18. The tanks of the other
+///   variants have the same capacity.
 const WING: WaterTank = WaterTank {
     name: "Wing",
     capacity: liters(190.),
     dump_time: Some(seconds(180)),
-    arm: None,
+    arm: Some(mm(195.)),
 };
 
 /// LS 8 manual, page 2-6.
@@ -199,8 +205,16 @@ const fn tail(capacity: f64) -> WaterTank {
 }
 
 /// The loading of all variants with a flight manual.
+///
+/// The arms of the pilot and the baggage come from G14CE, page 2, for the LS 8-a and
+/// the LS 8-18. The fuselages of the other variants have the same length (EASA.A.047,
+/// pages 4, 9, 14, 19, 25, 29, and 35).
 const LOADING: Preset = Preset {
-    seats: Some(Seats::One { arm: None }),
+    // The middle of the printed range, which is -495 to -580 mm
+    seats: Some(Seats::One {
+        arm: Some(mm(-(495. + 580.) / 2.)),
+    }),
+    baggage_arm: Some(mm(200.)),
     // LS 8 manual, page 6-4, LS 8-s manual and LS 8-st manual, page 6-5. These
     // are the possible positions of a battery. The fin battery of the LS 8 needs
     // the tail tank with the battery box.
@@ -294,6 +308,9 @@ pub(crate) const FAMILY: Family = Family {
             id: "ls-8-st",
             name: "LS 8-st",
             alternative_names: &["LS 8-t", "LS 8-tc", "LS 8-18 st", "LS 8-18 T"],
+            // The main fuel tank is in the baggage compartment (LS 8-st manual, page
+            // 7-16). No source gives the arm of the baggage with this tank.
+            baggage_arm: None,
             // LS 8-st manual, page 1-4
             engine: Some(Engine::Sustainer(Drive::Petrol)),
             fuel: Some(Fuel {
@@ -324,7 +341,9 @@ pub(crate) const FAMILY: Family = Family {
             id: "ls-8-e",
             name: "LS 8-e",
             // EASA.A.047, page 40. The batteries and trim weights of the other
-            // variants are not in the preset, because the motor is in the nose.
+            // variants are not in the preset, because the motor is in the nose. The
+            // arms of the pilot and the baggage are empty, because the fuselage is
+            // longer (page 41).
             seats: Some(Seats::One { arm: None }),
             engine: Some(Engine::Sustainer(Drive::Electric)),
             configurations: &[

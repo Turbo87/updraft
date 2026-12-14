@@ -20,10 +20,14 @@ use crate::{
 // - "Maintenance manual": Maintenance Manual LS 4, LS 4-a, LS 4-b, May 2011,
 //   amendment 1, February 2019
 // - "EASA.A.095": Type certificate data sheet EASA.A.095, issue 13, March 2026
+// - "G45EU": FAA type certificate data sheet G45EU for the LS 4 and the LS 4-a,
+//   revision 4, February 2023
 // - "EASA STC 10080554": Supplemental type certificate for the LS 4 Jet,
 //   November 2022
 // - "DMSt": DAeC Indexliste DMSt 2027
 // - "OLC": OLC handicap list of 2026-12-12, which has no page numbers
+//
+// All arms have the same datum: the leading edge of the wing at the root rib.
 //
 // The DMSt list, the OLC list, and WeGlide do not distinguish the LS 4, -a, and
 // -b.
@@ -150,12 +154,27 @@ const LS_4_B: PresetConfiguration = PresetConfiguration {
     ..LS_4_A_AND_B
 };
 
+/// The arm comes from G45EU, page 2, which gives the same value for the water bags
+/// with 2 × 70 L and 2 × 85 L.
+///
+/// The sheet does not contain the LS 4-b, but this variant can have the same bags
+/// with 2 × 70 L (maintenance manual, pages 1-6 and 1-7). The preset assumes the same
+/// arm for its other bags, because the arm in the sheet does not depend on the size.
 const fn wing(capacity: f64, dump_time: u64) -> WaterTank {
     WaterTank {
         name: "Wing",
         capacity: liters(capacity),
         dump_time: Some(seconds(dump_time)),
+        arm: Some(mm(180.)),
+    }
+}
+
+/// The water bags for the neo winglets. They are 0.75 m farther outboard than the
+/// standard bags (technical note 4047, March 2003), and no source gives their arm.
+const fn neo_wing(capacity: f64, dump_time: u64) -> WaterTank {
+    WaterTank {
         arm: None,
+        ..wing(capacity, dump_time)
     }
 }
 
@@ -232,16 +251,24 @@ const fn neo(
 /// The arm of the pilot. LS 4-a US manual, page 6-6.
 ///
 /// The arm depends on the mass and the size of the pilot. This value is valid
-/// for 85 kg and the aft limit. The arm for the forward limit is -587 mm. The
-/// manuals of the LS 4 and the LS 4-b give no arm, but all variants have the same
-/// loading table (maintenance manual, page 2-6).
+/// for 85 kg and the aft limit. The arm for the forward limit is -587 mm. G45EU,
+/// pages 1 and 2, gives -615 mm without a pilot mass. The manuals of the LS 4 and
+/// the LS 4-b give no arm, but all variants have the same loading table
+/// (maintenance manual, page 2-6).
 const SEATS: Option<Seats> = Some(Seats::One {
     arm: Some(mm(-527.)),
 });
 
 /// The loading of the LS 4, -a, and -b.
+///
+/// The arms of the baggage and the trim ballast come from G45EU, pages 1 and 2.
+/// The sheet does not contain the LS 4-b, but its fuselage has the same length
+/// (EASA.A.095, pages 49, 53, and 57). In all variants, one trim weight in front of
+/// the rudder pedals replaces 5 kg of pilot mass (LS 4 manual, page 1-5, and LS 4-b
+/// manual, page 4-6).
 const LOADING: Preset = Preset {
     seats: SEATS,
+    baggage_arm: Some(mm(200.)),
     // Maintenance manual, page 2-1, for all variants. The older LS 4-a US manual,
     // page 9-3, gives 2.7 kg.
     removable_equipment: &[Equipment {
@@ -256,7 +283,7 @@ const LOADING: Preset = Preset {
         name: "Nose",
         max_mass: kg(3. * 2.45),
         piece_mass: Some(kg(2.45)),
-        arm: None,
+        arm: Some(mm(-1715.)),
     }),
     engine: Some(Engine::None),
     ..Preset::EMPTY
@@ -271,7 +298,7 @@ pub(crate) const FAMILY: Family = Family {
             configurations: &[
                 LS_4,
                 winglets(LS_4, 462., &[wing(100., 100)]),
-                neo(LS_4, 472., &[wing(112., 112)]),
+                neo(LS_4, 472., &[neo_wing(112., 112)]),
             ],
             ..LOADING
         },
@@ -281,7 +308,7 @@ pub(crate) const FAMILY: Family = Family {
             configurations: &[
                 LS_4_A,
                 winglets(LS_4_A, 515., &[wing(100., 100)]),
-                neo(LS_4_A, 505., &[wing(112., 112)]),
+                neo(LS_4_A, 505., &[neo_wing(112., 112)]),
             ],
             ..LOADING
         },
@@ -291,7 +318,7 @@ pub(crate) const FAMILY: Family = Family {
             configurations: &[
                 LS_4_B,
                 winglets(LS_4_B, 515., &[wing(100., 150), tail(150)]),
-                neo(LS_4_B, 505., &[wing(112., 168), tail(168)]),
+                neo(LS_4_B, 505., &[neo_wing(112., 168), tail(168)]),
             ],
             ..LOADING
         },

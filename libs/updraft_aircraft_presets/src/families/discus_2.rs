@@ -17,9 +17,13 @@ use crate::{
 //   revisions were not available.
 // - "2a/2b maintenance manual": Maintenance Manual Discus-2a and Discus-2b,
 //   October 1998, page 6.6.2 without a revision
+// - "2T maintenance manual": Maintenance Manual Discus-2T, June 2001, revision 6,
+//   January 2004, German edition
 // - "FES maintenance manual": Maintenance Manual Discus-2cFES, January 2016
 // - "EASA.A.049": Type certificate data sheet EASA.A.049, issue 03, March 2017
 // - "EASA.A.050": Type certificate data sheet EASA.A.050, issue 05, March 2023
+// - "G22CE": FAA type certificate data sheet G22CE for the Discus-2cT, revision 0,
+//   January 2009
 // - "DMSt": DAeC Indexliste DMSt 2027
 // - "OLC": OLC handicap list of 2026-12-12, which has no page numbers
 //
@@ -236,11 +240,11 @@ const fn fes(configuration: PresetConfiguration, weglide_id: u32) -> PresetConfi
 
 /// The loading of the variants with the fuselage of the 2b.
 ///
-/// 2a/2b maintenance manual, page 6.6.2, gives the arm of the seat for the 2b,
-/// and the FES maintenance manual, page 6.6.2, gives the same arm. The
-/// maintenance manuals of the 2T, 2c, and 2cT were not available. Their
-/// fuselages have the same width and height as the 2b (page 1.4.3) and the same
-/// arm of the trim ballast.
+/// 2a/2b maintenance manual, page 6.6.2, gives the arm of the seat for the 2b. Page
+/// 6.6.2 of the 2T maintenance manual and the FES maintenance manual and G22CE, page
+/// 3, give the same arm. The maintenance manual of the 2c was not available. Its
+/// fuselage has the same width and height as the 2b (page 1.4.3) and the same arm
+/// of the trim ballast.
 const LOADING: Preset = Preset {
     seats: Some(Seats::One {
         arm: Some(mm(-500.)),
@@ -262,13 +266,15 @@ const fn trim_ballast(piece_mass: f64, arm: f64) -> TrimBallast {
 
 /// The 2T and the 2cT have the same engine and the same fuel capacity.
 const TURBO_ENGINE: Option<Engine> = Some(Engine::Sustainer(Drive::Petrol));
-const TURBO_FUEL: Option<Fuel> = Some(Fuel {
-    // Page 2.4: total minus unusable fuel
-    capacity: Some(liters(13.5 - 0.5)),
-    // Page 5.3.2.3, in level flight. It is 8 L/h in a climb.
-    consumption_per_hour: Some(liters(9.5)),
-    arm: None,
-});
+const fn turbo_fuel(arm: f64) -> Option<Fuel> {
+    Some(Fuel {
+        // Page 2.4: total minus unusable fuel
+        capacity: Some(liters(13.5 - 0.5)),
+        // Page 5.3.2.3, in level flight. It is 8 L/h in a climb.
+        consumption_per_hour: Some(liters(9.5)),
+        arm: Some(mm(arm)),
+    })
+}
 
 pub(crate) const FAMILY: Family = Family {
     name: "Discus 2",
@@ -314,7 +320,8 @@ pub(crate) const FAMILY: Family = Family {
             id: "discus-2t",
             name: "Discus 2T",
             engine: TURBO_ENGINE,
-            fuel: TURBO_FUEL,
+            // Arm: 2T maintenance manual, page 6.6.2
+            fuel: turbo_fuel(363.),
             configurations: &[PresetConfiguration {
                 weglide_id: Some(450),
                 // Page 2.3
@@ -351,7 +358,8 @@ pub(crate) const FAMILY: Family = Family {
             id: "discus-2ct",
             name: "Discus 2cT",
             engine: TURBO_ENGINE,
-            fuel: TURBO_FUEL,
+            // Arm: G22CE, page 3
+            fuel: turbo_fuel(365.),
             configurations: &[
                 PresetConfiguration {
                     weglide_id: Some(456),

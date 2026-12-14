@@ -365,6 +365,35 @@ impl AircraftProfiles {
         Ok(())
     }
 
+    /// Removes a configuration of an aircraft.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the configuration is active, if the aircraft has no
+    /// other configuration, or if the aircraft does not have this configuration.
+    pub fn remove_configuration(
+        &mut self,
+        aircraft_id: AircraftId,
+        id: AircraftConfigurationId,
+    ) -> Result<(), RemoveConfigurationError> {
+        if id == self.active_configuration_id {
+            return Err(RemoveConfigurationError::Active);
+        }
+        let mut aircraft = self.aircraft.iter_mut();
+        let aircraft = aircraft
+            .find(|aircraft| aircraft.id == aircraft_id)
+            .ok_or(RemoveConfigurationError::Unknown)?;
+        let mut configurations = aircraft.configurations.iter();
+        let index = configurations
+            .position(|configuration| configuration.id == id)
+            .ok_or(RemoveConfigurationError::Unknown)?;
+        if aircraft.configurations.len() == 1 {
+            return Err(RemoveConfigurationError::Last);
+        }
+        aircraft.configurations.remove(index);
+        Ok(())
+    }
+
     fn active(&self) -> Option<(&Aircraft, &AircraftConfiguration)> {
         self.configuration(self.active_aircraft_id, self.active_configuration_id)
     }
@@ -761,6 +790,16 @@ pub enum RemoveAircraftError {
     Unknown,
     #[error("The active aircraft cannot be removed")]
     Active,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
+pub enum RemoveConfigurationError {
+    #[error("Unknown aircraft or aircraft configuration")]
+    Unknown,
+    #[error("The active aircraft configuration cannot be removed")]
+    Active,
+    #[error("The last configuration of an aircraft cannot be removed")]
+    Last,
 }
 
 #[cfg(test)]

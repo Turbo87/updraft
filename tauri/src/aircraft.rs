@@ -6,7 +6,8 @@ use updraft_core::{
     AddAircraft, AddAircraftConfiguration, AddAircraftError, Aircraft, AircraftChange,
     AircraftConfiguration, AircraftConfigurationId, AircraftConfigurationSource, AircraftId,
     AircraftPresetFamily, AircraftProfiles, AircraftSuggestions, ChangeAircraft,
-    GetFlarmnetDatabase, NewAircraft, PolarPreview, PolarValues, RemoveAircraft, SelectAircraft,
+    GetFlarmnetDatabase, NewAircraft, PolarPreview, PolarValues, RemoveAircraft,
+    RemoveAircraftConfiguration, SelectAircraft,
 };
 use uuid::Uuid;
 
@@ -243,6 +244,28 @@ pub async fn remove_aircraft(
     handle: tauri::State<'_, DriverHandle>,
 ) -> Result<(), String> {
     let result = handle.send(RemoveAircraft { aircraft_id }).await;
+    result
+        .map_err(|error| error.to_string())?
+        .map_err(|error| error.to_string())
+}
+
+/// Removes a configuration of an aircraft.
+///
+/// # Errors
+///
+/// Returns an error if the configuration is active, unknown, or the last one of
+/// the aircraft, or if the driver stopped.
+#[tauri::command]
+pub async fn remove_aircraft_configuration(
+    aircraft_id: AircraftId,
+    configuration_id: AircraftConfigurationId,
+    handle: tauri::State<'_, DriverHandle>,
+) -> Result<(), String> {
+    let remove = RemoveAircraftConfiguration {
+        aircraft_id,
+        configuration_id,
+    };
+    let result = handle.send(remove).await;
     result
         .map_err(|error| error.to_string())?
         .map_err(|error| error.to_string())
@@ -682,7 +705,7 @@ mod tests {
     }
 
     #[tokio::test(flavor = "multi_thread")]
-    async fn configuration_command_adds_configurations() {
+    async fn configuration_commands_add_and_remove_configurations() {
         let profiles = example_aircraft();
         let id = only_aircraft_id(&profiles);
         let configuration_id = profiles.aircraft()[0].configurations[0].id;
@@ -703,7 +726,10 @@ mod tests {
         );
         let app = tauri::test::mock_builder()
             .manage(handle)
-            .invoke_handler(tauri::generate_handler![add_aircraft_configuration])
+            .invoke_handler(tauri::generate_handler![
+                add_aircraft_configuration,
+                remove_aircraft_configuration
+            ])
             .build(tauri::test::mock_context(tauri::test::noop_assets()))
             .expect("the mock app should build");
         let add = |name, source| {
@@ -732,6 +758,17 @@ mod tests {
 
         let error = assert_err!(add("18 M", copy));
         let message = "Another configuration of the aircraft has this name";
+        assert_eq!(error, json!(message));
+
+        let remove = |configuration_id| {
+            let arguments = json!({ "aircraftId": id, "configurationId": configuration_id });
+            invoke(&app, "remove_aircraft_configuration", arguments)
+        };
+        assert_ok!(remove(copied));
+        let persisted = assert_some!(persisted_rx.recv().await);
+        assert_eq!(persisted.aircraft()[0].configurations.len(), 2);
+        let error = assert_err!(remove(json!(configuration_id)));
+        let message = "The active aircraft configuration cannot be removed";
         assert_eq!(error, json!(message));
     }
 

@@ -181,6 +181,14 @@ pub struct RemoveAircraft {
     pub aircraft_id: crate::AircraftId,
 }
 
+/// Removes a configuration of an aircraft. The active configuration and the last
+/// one of an aircraft cannot be removed.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct RemoveAircraftConfiguration {
+    pub aircraft_id: crate::AircraftId,
+    pub configuration_id: crate::AircraftConfigurationId,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct SetFlarmPositionCorrection {
     pub enabled: bool,
@@ -293,6 +301,7 @@ impl private::Sealed for AddAircraftConfiguration {}
 impl private::Sealed for SelectAircraft {}
 impl private::Sealed for ChangeAircraft {}
 impl private::Sealed for RemoveAircraft {}
+impl private::Sealed for RemoveAircraftConfiguration {}
 impl private::Sealed for SetEnergyCompensation {}
 impl private::Sealed for SetFlarmPositionCorrection {}
 impl private::Sealed for SetMacCready {}

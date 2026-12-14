@@ -159,6 +159,7 @@ pub fn run() {
             aircraft::change_aircraft,
             aircraft::preview_polar,
             aircraft::remove_aircraft,
+            aircraft::remove_aircraft_configuration,
             ipc::set_navigation_target,
             inspection::inspect_position,
             airspace_distance::airspace_distance,

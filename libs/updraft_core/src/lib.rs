@@ -42,7 +42,7 @@ pub use aircraft::{
     AircraftConfigurationId, AircraftConfigurationSource, AircraftId, AircraftProfiles,
     ChangeAircraftError, ConfigurationNameError, InvalidRadioId, NewAircraft, PublishedAircraft,
     PublishedAircraftConfiguration, PublishedAircraftProfiles, RadioId, RemoveAircraftError,
-    UnknownAircraft,
+    RemoveConfigurationError, UnknownAircraft,
 };
 pub use aircraft_polar::{
     AircraftPolar, InvalidPolar, InvalidWingArea, PolarEvaluation, PolarPoint, PolarPreview,
@@ -80,10 +80,11 @@ pub use input::{
     AddAircraft, AddAircraftConfiguration, AddExternalDevice, Bytes, ChangeAircraft, ChangeSetting,
     ConnectionChanged, DeleteExternalDevice, EditExternalDevice, GetAirspaceSnapshot,
     GetFlarmnetDatabase, GetGlideSnapshot, GetWaypointCatalog, GetWaypointSnapshot, Input,
-    InternalGps, RemoveAircraft, ReorderExternalDevices, ReplaceAirspaceCatalog,
-    ReplaceFlarmnetDatabase, ReplaceWaypointCatalog, SelectAircraft, SetBallast, SetBugs,
-    SetEnergyCompensation, SetExternalDeviceEnabled, SetFlarmPositionCorrection, SetMacCready,
-    SetQnh, Start, TerrainElevation, Tick, Update, UtcTick,
+    InternalGps, RemoveAircraft, RemoveAircraftConfiguration, ReorderExternalDevices,
+    ReplaceAirspaceCatalog, ReplaceFlarmnetDatabase, ReplaceWaypointCatalog, SelectAircraft,
+    SetBallast, SetBugs, SetEnergyCompensation, SetExternalDeviceEnabled,
+    SetFlarmPositionCorrection, SetMacCready, SetQnh, Start, TerrainElevation, Tick, Update,
+    UtcTick,
 };
 pub use ownship::{DomainState, GpsSnapshot, Selected, SourceId, Timed};
 pub use position_jump::PositionJumpCheck;

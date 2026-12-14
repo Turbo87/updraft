@@ -23,7 +23,8 @@ use crate::traffic::{
 };
 use crate::{
     AddAircraft, AddAircraftConfiguration, AddAircraftError, AddConfigurationError, ChangeAircraft,
-    ChangeAircraftError, RemoveAircraft, RemoveAircraftError, SelectAircraft, UnknownAircraft,
+    ChangeAircraftError, RemoveAircraft, RemoveAircraftConfiguration, RemoveAircraftError,
+    RemoveConfigurationError, SelectAircraft, UnknownAircraft,
 };
 use crate::{
     AircraftConfigurationId, AircraftId, AircraftProfiles, AirspaceSnapshot, AirspaceState,
@@ -907,6 +908,18 @@ impl Input for RemoveAircraft {
     fn apply_to(self, core: &mut Core, _: Timestamp) -> Update<Self::Response> {
         let mut aircraft = core.aircraft.clone();
         match aircraft.remove(self.aircraft_id) {
+            Ok(()) => replace_aircraft(core, aircraft).with_response(Ok(())),
+            Err(error) => Update::empty().with_response(Err(error)),
+        }
+    }
+}
+
+impl Input for RemoveAircraftConfiguration {
+    type Response = Result<(), RemoveConfigurationError>;
+
+    fn apply_to(self, core: &mut Core, _: Timestamp) -> Update<Self::Response> {
+        let mut aircraft = core.aircraft.clone();
+        match aircraft.remove_configuration(self.aircraft_id, self.configuration_id) {
             Ok(()) => replace_aircraft(core, aircraft).with_response(Ok(())),
             Err(error) => Update::empty().with_response(Err(error)),
         }

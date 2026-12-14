@@ -4,7 +4,8 @@ use crate::{
     AddAircraftConfiguration, AddAircraftError, AddConfigurationError, Aircraft, AircraftChange,
     AircraftConfiguration, AircraftConfigurationSource, AircraftPolar, Ballast, Bugs,
     ChangeAircraft, ChangeAircraftError, ConfigurationNameError, GetGlideSnapshot, RadioId,
-    RemoveAircraftError, StartNewFlight, UnknownAircraft, WingArea,
+    RemoveAircraftConfiguration, RemoveAircraftError, RemoveConfigurationError, StartNewFlight,
+    UnknownAircraft, WingArea,
 };
 use claims::{assert_err_eq, assert_none, assert_ok, assert_some, assert_some_eq};
 use uuid::Uuid;
@@ -780,6 +781,38 @@ fn invalid_configuration_is_not_added() {
         assert_eq!(update.effects, []);
     }
     assert_eq!(published_aircraft(&core), fleet().published());
+}
+
+#[test]
+fn removal_keeps_the_active_and_the_last_configuration() {
+    let mut core = core_with(fleet());
+    let remove = |aircraft_id, configuration_id| RemoveAircraftConfiguration {
+        aircraft_id,
+        configuration_id,
+    };
+    for (aircraft_id, configuration_id, error) in [
+        (LS_8, LS_8_15M, RemoveConfigurationError::Active),
+        (ASK_21, ASK_21_DEFAULT, RemoveConfigurationError::Last),
+        (ASK_21, LS_8_18M, RemoveConfigurationError::Unknown),
+    ] {
+        let update = core.apply(remove(aircraft_id, configuration_id), at(0));
+        assert_err_eq!(update.response, error);
+        assert_eq!(update.effects, []);
+    }
+
+    let update = core.apply(remove(LS_8, LS_8_18M), at(0));
+    assert_ok!(update.response);
+    let remaining = published_and_persisted(&update.effects);
+    let [ls_8, ask_21] = remaining.aircraft() else {
+        panic!("expected two aircraft");
+    };
+    let before = fleet();
+    assert_eq!(
+        ls_8.configurations,
+        before.aircraft()[0].configurations[..1]
+    );
+    assert_eq!(ask_21, &before.aircraft()[1]);
+    assert_eq!(published_aircraft(&core), remaining.published());
 }
 
 /// Returns an aircraft with one configuration without values.

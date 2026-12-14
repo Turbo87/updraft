@@ -258,6 +258,7 @@
   "unknown_aircraft_type": "Unbekanntes Muster",
   "edit_aircraft": "{registration} bearbeiten",
   "fly_this_aircraft": "Dieses fliegen",
+  "active_aircraft": "Aktiv",
   "fly_aircraft_configuration": "{registration}, {configuration} fliegen",
   "aircraft_select_failed": "Das Flugzeug konnte nicht gewechselt werden. Versuche es erneut.",
   "radio_ids_label": "Radio-IDs",

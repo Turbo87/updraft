@@ -10,6 +10,8 @@
 
   type BaseProps = Detail & {
     label: string;
+    /** A text of any length below the label. */
+    detail?: string;
     icon?: string;
     disabled?: boolean;
     class?: string;
@@ -28,6 +30,7 @@
 
   let {
     label,
+    detail,
     icon,
     value,
     numeric = false,
@@ -46,7 +49,10 @@
   {#if icon}
     <span aria-hidden="true" class={[icon, 'icon']}></span>
   {/if}
-  <span class="label">{label}</span>
+  <span class="text">
+    <span class="label">{label}</span>
+    {#if detail}<span class="detail">{detail}</span>{/if}
+  </span>
   {#if value || trailing || (navigates && !disabled)}
     <span class="end">
       {#if value}
@@ -118,9 +124,18 @@
     line-height: 1;
   }
 
-  .label {
+  .text {
+    display: grid;
     min-width: 0;
+  }
+
+  .label {
     font: var(--text-row-label);
+  }
+
+  .detail {
+    color: var(--color-text-muted);
+    font: var(--text-row-detail);
   }
 
   .end {
@@ -144,6 +159,7 @@
     font-variant-numeric: tabular-nums;
   }
 
+  .disabled .detail,
   .disabled .value,
   .disabled .icon {
     color: inherit;

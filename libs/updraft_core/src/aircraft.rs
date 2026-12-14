@@ -78,6 +78,9 @@ pub struct Aircraft {
     /// The addresses of the devices that are installed in the aircraft.
     #[serde(default)]
     pub radio_ids: Vec<RadioId>,
+    /// The name of the type that replaces the name from the preset.
+    #[serde(default)]
+    pub type_name: Option<String>,
     /// The permanent ID of the preset. This version of Updraft does not always
     /// know the preset, for example after a downgrade.
     pub preset_id: String,
@@ -105,6 +108,7 @@ impl AircraftProfiles {
                 registration: None,
                 competition_id: None,
                 radio_ids: Vec::new(),
+                type_name: None,
                 preset_id: "ls-8".into(),
                 configurations: vec![AircraftConfiguration {
                     id: configuration_id,
@@ -190,6 +194,48 @@ impl AircraftProfiles {
         Ok(())
     }
 
+    /// Changes one value of an aircraft.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the aircraft does not exist, or if the new
+    /// registration is blank.
+    pub fn change(
+        &mut self,
+        id: AircraftId,
+        change: AircraftChange,
+    ) -> Result<(), ChangeAircraftError> {
+        let mut aircraft = self.aircraft.iter_mut();
+        let aircraft = aircraft
+            .find(|aircraft| aircraft.id == id)
+            .ok_or(ChangeAircraftError::Unknown)?;
+        match change {
+            AircraftChange::Registration { registration } => {
+                if registration.trim().is_empty() {
+                    return Err(ChangeAircraftError::MissingRegistration);
+                }
+                aircraft.registration = Some(registration);
+            }
+            AircraftChange::CompetitionId { competition_id } => {
+                aircraft.competition_id = competition_id;
+            }
+            AircraftChange::TypeName { type_name } => {
+                let preset_type_name = preset(&aircraft.preset_id).map(|preset| preset.name);
+                aircraft.type_name =
+                    type_name.filter(|name| Some(name.as_str()) != preset_type_name);
+            }
+            AircraftChange::AddRadioId { radio_id } => {
+                if !aircraft.radio_ids.contains(&radio_id) {
+                    aircraft.radio_ids.push(radio_id);
+                }
+            }
+            AircraftChange::RemoveRadioId { radio_id } => {
+                aircraft.radio_ids.retain(|id| *id != radio_id);
+            }
+        }
+        Ok(())
+    }
+
     /// Removes an aircraft.
     ///
     /// # Errors
@@ -261,12 +307,15 @@ impl Aircraft {
 
     fn published(&self) -> PublishedAircraft {
         let configurations = self.configurations.iter();
+        let preset_type_name = preset(&self.preset_id).map(|preset| preset.name);
+        let type_name = self.type_name.as_deref().or(preset_type_name);
         PublishedAircraft {
             id: self.id,
             registration: self.registration.clone(),
             competition_id: self.competition_id.clone(),
             radio_ids: self.radio_ids.clone(),
-            type_name: preset(&self.preset_id).map(|preset| preset.name),
+            type_name: type_name.map(Into::into),
+            preset_type_name,
             configurations: configurations
                 .map(|configuration| PublishedAircraftConfiguration {
                     id: configuration.id,
@@ -296,6 +345,36 @@ pub struct NewAircraft {
     pub fly_preset_configuration_id: Option<String>,
 }
 
+/// A new value for an [`Aircraft`].
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(
+    tag = "type",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase"
+)]
+pub enum AircraftChange {
+    Registration {
+        registration: String,
+    },
+    CompetitionId {
+        competition_id: Option<String>,
+    },
+    /// Replaces the name from the preset. `null` or the same name restores the
+    /// name from the preset.
+    TypeName {
+        type_name: Option<String>,
+    },
+    /// Adds an address to the end of the list. An address that the list already
+    /// contains changes nothing.
+    AddRadioId {
+        radio_id: RadioId,
+    },
+    RemoveRadioId {
+        radio_id: RadioId,
+    },
+}
+
 /// The projection of [`AircraftProfiles`] for clients.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
@@ -316,9 +395,12 @@ pub struct PublishedAircraft {
     pub registration: Option<String>,
     pub competition_id: Option<String>,
     pub radio_ids: Vec<RadioId>,
-    /// The name of the preset, for example "LS 8", or `null` if this version of
-    /// Updraft does not know the preset.
-    pub type_name: Option<&'static str>,
+    /// The name of the type, for example "LS 8". It is the name that the pilot
+    /// entered or the name from the preset, or `null` without both.
+    pub type_name: Option<String>,
+    /// The name from the preset, or `null` if this version of Updraft does not
+    /// know the preset.
+    pub preset_type_name: Option<&'static str>,
     pub configurations: Vec<PublishedAircraftConfiguration>,
 }
 
@@ -370,6 +452,14 @@ pub enum AddAircraftError {
 pub struct UnknownAircraft;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
+pub enum ChangeAircraftError {
+    #[error("Unknown aircraft")]
+    Unknown,
+    #[error("The aircraft has no registration")]
+    MissingRegistration,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum RemoveAircraftError {
     #[error("Unknown aircraft")]
     Unknown,
@@ -404,6 +494,7 @@ mod tests {
               "registration": null,
               "competitionId": null,
               "radioIds": [],
+              "typeName": null,
               "presetId": "ls-8",
               "configurations": [
                 {
@@ -453,13 +544,36 @@ mod tests {
             configuration["presetConfigurationId"] = json!(configuration_id);
             let profiles: AircraftProfiles = assert_ok!(serde_json::from_value(json));
             let aircraft = profiles.published().aircraft.remove(0);
-            (aircraft.type_name, aircraft.configurations[0].name)
+            assert_eq!(aircraft.type_name.as_deref(), aircraft.preset_type_name);
+            (aircraft.preset_type_name, aircraft.configurations[0].name)
         };
 
         assert_eq!(names("ls-8", "18m"), (Some("LS 8"), Some("18 m")));
         assert_eq!(names("ask-21", "default"), (Some("ASK 21"), None));
         assert_eq!(names("ls-8", "unknown"), (Some("LS 8"), None));
         assert_eq!(names("unknown", "18m"), (None, None));
+    }
+
+    #[test]
+    fn own_type_name_replaces_the_name_from_the_preset() {
+        let names = |preset_id: &str, type_name: &str| {
+            let mut json = assert_ok!(serde_json::to_value(AircraftProfiles::example(
+                AIRCRAFT,
+                CONFIGURATION,
+            )));
+            json["aircraft"][0]["presetId"] = json!(preset_id);
+            json["aircraft"][0]["typeName"] = json!(type_name);
+            let profiles: AircraftProfiles = assert_ok!(serde_json::from_value(json.clone()));
+            assert_eq!(assert_ok!(serde_json::to_value(&profiles)), json);
+            let aircraft = profiles.published().aircraft.remove(0);
+            (aircraft.type_name, aircraft.preset_type_name)
+        };
+
+        assert_eq!(
+            names("ls-8", "LS 8-a"),
+            (Some("LS 8-a".into()), Some("LS 8"))
+        );
+        assert_eq!(names("unknown", "LS 8-a"), (Some("LS 8-a".into()), None));
     }
 
     #[test]

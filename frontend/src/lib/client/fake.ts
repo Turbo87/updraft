@@ -1,3 +1,4 @@
+import type { AircraftChange } from '#lib/protocol/generated/AircraftChange.js';
 import type { AircraftConfigurationId } from '#lib/protocol/generated/AircraftConfigurationId.js';
 import type { AircraftId } from '#lib/protocol/generated/AircraftId.js';
 import type { AircraftPresetFamily } from '#lib/protocol/generated/AircraftPresetFamily.js';
@@ -62,6 +63,7 @@ export type SettingsCommand =
   | ['changeSetting', ChangeSetting]
   | ['addAircraft', NewAircraft]
   | ['selectAircraft', AircraftId, AircraftConfigurationId]
+  | ['changeAircraft', AircraftId, AircraftChange]
   | ['removeAircraft', AircraftId]
   | ['setEnergyCompensation', boolean]
   | ['setFlarmPositionCorrection', boolean]
@@ -458,6 +460,10 @@ export class FakeClient implements UpdraftClient {
     configurationId: AircraftConfigurationId,
   ): Promise<void> {
     this.settingsCommands.push(['selectAircraft', aircraftId, configurationId]);
+  }
+
+  async changeAircraft(aircraftId: AircraftId, change: AircraftChange): Promise<void> {
+    this.settingsCommands.push(['changeAircraft', aircraftId, change]);
   }
 
   async removeAircraft(aircraftId: AircraftId): Promise<void> {

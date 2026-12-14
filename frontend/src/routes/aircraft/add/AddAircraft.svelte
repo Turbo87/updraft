@@ -7,10 +7,11 @@
   import Button from '#lib/Button.svelte';
   import { m } from '#lib/paraglide/messages.js';
   import TextField from '#lib/TextField.svelte';
+  import { comparisonKey } from '../comparison-key.js';
+  import { distinctValues } from '../flarmnet-search.svelte.js';
   import TailFin from '../TailFin.svelte';
   import AnswerCard from './AnswerCard.svelte';
   import { configurationNames } from './configuration-names.js';
-  import { comparisonKey } from './preset-search.js';
   import PresetList from './PresetList.svelte';
   import WalkFrame from './WalkFrame.svelte';
 
@@ -40,8 +41,8 @@
   let step = $derived<Step>(page === 'types' ? 'type' : page);
   let frame = $derived({ index: draft.steps.indexOf(step), count: draft.steps.length, onBack });
   let records = $derived(draft.suggestions?.records ?? []);
-  let recordTypes = $derived(distinct(records.map(({ typeName }) => typeName)));
-  let recordCompetitionIds = $derived(distinct(records.map(({ competitionId }) => competitionId)));
+  let recordTypes = $derived(distinctValues(records, 'typeName'));
+  let recordCompetitionIds = $derived(distinctValues(records, 'competitionId'));
   let competitionId = $derived(draft.competitionId.trim());
   let known = $derived(
     draft.name !== '' &&
@@ -60,12 +61,6 @@
     if (types) return m.flarmnet_unknown_types({ types });
     return records.length === 0 ? m.flarmnet_no_entry() : undefined;
   });
-
-  function distinct(values: (string | null)[]): string[] {
-    return values.filter(
-      (value, index): value is string => value !== null && values.indexOf(value) === index,
-    );
-  }
 
   function openNext(): void {
     let next = draft.steps[draft.steps.indexOf(step) + 1];

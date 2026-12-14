@@ -35,6 +35,15 @@ describe('ListRow.svelte', () => {
     expect(link.element().querySelector('.i-mdi-chevron-right')).not.toBeNull();
   });
 
+  it('shows a detail below the label', () => {
+    render(ListRow, { href: '/settings/data', label: 'Data', detail: 'Germany', size: 'large' });
+
+    let label = page.getByText('Data').element().getBoundingClientRect();
+    let detail = page.getByText('Germany').element().getBoundingClientRect();
+    expect(detail.top).toBeGreaterThanOrEqual(label.bottom);
+    expect(detail.left).toBe(label.left);
+  });
+
   it('renders a read-only value in a 48-pixel row without a chevron', () => {
     render(ListRow, { label: 'Altitude', numeric: true, value: '1245 m MSL' });
 

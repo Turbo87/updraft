@@ -156,6 +156,13 @@ pub struct SelectAircraft {
     pub configuration_id: crate::AircraftConfigurationId,
 }
 
+/// Changes one value of an aircraft.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ChangeAircraft {
+    pub aircraft_id: crate::AircraftId,
+    pub change: crate::AircraftChange,
+}
+
 /// Removes an aircraft with all its configurations. The active aircraft cannot
 /// be removed, so one aircraft always remains.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -272,6 +279,7 @@ impl private::Sealed for InternalGps {}
 impl private::Sealed for ChangeSetting {}
 impl private::Sealed for AddAircraft {}
 impl private::Sealed for SelectAircraft {}
+impl private::Sealed for ChangeAircraft {}
 impl private::Sealed for RemoveAircraft {}
 impl private::Sealed for SetEnergyCompensation {}
 impl private::Sealed for SetFlarmPositionCorrection {}

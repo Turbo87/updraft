@@ -22,8 +22,8 @@ use crate::traffic::{
     target_from_pflaa,
 };
 use crate::{
-    AddAircraft, AddAircraftError, RemoveAircraft, RemoveAircraftError, SelectAircraft,
-    UnknownAircraft,
+    AddAircraft, AddAircraftError, ChangeAircraft, ChangeAircraftError, RemoveAircraft,
+    RemoveAircraftError, SelectAircraft, UnknownAircraft,
 };
 use crate::{
     AircraftConfigurationId, AircraftId, AircraftProfiles, AirspaceSnapshot, AirspaceState,
@@ -863,6 +863,19 @@ impl Input for SelectAircraft {
     fn apply_to(self, core: &mut Core, _: Timestamp) -> Update<Self::Response> {
         let mut aircraft = core.aircraft.clone();
         match aircraft.select(self.aircraft_id, self.configuration_id) {
+            Ok(()) if aircraft == core.aircraft => Update::empty().with_response(Ok(())),
+            Ok(()) => replace_aircraft(core, aircraft).with_response(Ok(())),
+            Err(error) => Update::empty().with_response(Err(error)),
+        }
+    }
+}
+
+impl Input for ChangeAircraft {
+    type Response = Result<(), ChangeAircraftError>;
+
+    fn apply_to(self, core: &mut Core, _: Timestamp) -> Update<Self::Response> {
+        let mut aircraft = core.aircraft.clone();
+        match aircraft.change(self.aircraft_id, self.change) {
             Ok(()) if aircraft == core.aircraft => Update::empty().with_response(Ok(())),
             Ok(()) => replace_aircraft(core, aircraft).with_response(Ok(())),
             Err(error) => Update::empty().with_response(Err(error)),

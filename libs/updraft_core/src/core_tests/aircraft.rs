@@ -1,8 +1,8 @@
 use super::super::*;
 use super::support::{at, fly};
 use crate::{
-    AddAircraftError, Aircraft, Ballast, Bugs, GetGlideSnapshot, RemoveAircraftError,
-    StartNewFlight, UnknownAircraft,
+    AddAircraftError, Aircraft, AircraftChange, Ballast, Bugs, ChangeAircraft, ChangeAircraftError,
+    GetGlideSnapshot, RadioId, RemoveAircraftError, StartNewFlight, UnknownAircraft,
 };
 use claims::{assert_err_eq, assert_none, assert_ok, assert_some, assert_some_eq};
 use uuid::Uuid;
@@ -341,4 +341,124 @@ fn incomplete_aircraft_is_not_added() {
         let unchanged = profiles("ls-8", "15m").published();
         assert_eq!(published_aircraft(&core), unchanged);
     }
+}
+
+/// Applies a change to the ASK 21 and returns the changed aircraft.
+#[track_caller]
+fn change_ask_21(core: &mut Core, change: AircraftChange) -> Aircraft {
+    let change = ChangeAircraft {
+        aircraft_id: ASK_21,
+        change,
+    };
+    let update = core.apply(change, at(0));
+    assert_ok!(update.response);
+    let changed = published_and_persisted(&update.effects);
+    assert_eq!(changed.aircraft()[0], fleet().aircraft()[0]);
+    assert_eq!(published_aircraft(core), changed.published());
+    changed.aircraft()[1].clone()
+}
+
+#[test]
+fn identity_of_an_aircraft_can_change() {
+    let mut core = core_with(fleet());
+    let mut expected = fleet().aircraft()[1].clone();
+
+    let registration = String::from("D-0022");
+    expected.registration = Some(registration.clone());
+    let change = AircraftChange::Registration { registration };
+    assert_eq!(change_ask_21(&mut core, change), expected);
+
+    for competition_id in [Some(String::from("aB")), None] {
+        expected.competition_id = competition_id.clone();
+        let change = AircraftChange::CompetitionId { competition_id };
+        assert_eq!(change_ask_21(&mut core, change), expected);
+    }
+
+    let [first, second] = ["DD0021", "3E0021"].map(|id| assert_ok!(RadioId::try_from(id)));
+    for (change, radio_ids) in [
+        (AircraftChange::AddRadioId { radio_id: first }, vec![first]),
+        (
+            AircraftChange::AddRadioId { radio_id: second },
+            vec![first, second],
+        ),
+        (
+            AircraftChange::RemoveRadioId { radio_id: first },
+            vec![second],
+        ),
+    ] {
+        expected.radio_ids = radio_ids;
+        assert_eq!(change_ask_21(&mut core, change), expected);
+    }
+}
+
+#[test]
+fn type_name_of_the_preset_is_not_stored() {
+    let type_name = |name: &str| AircraftChange::TypeName {
+        type_name: Some(name.into()),
+    };
+    for restore in [
+        type_name("ASK 21"),
+        AircraftChange::TypeName { type_name: None },
+    ] {
+        let mut core = core_with(fleet());
+        let changed = change_ask_21(&mut core, type_name("ASK 21 B"));
+        assert_some_eq!(changed.type_name, "ASK 21 B");
+        assert_none!(change_ask_21(&mut core, restore).type_name);
+    }
+}
+
+#[test]
+fn unchanged_identity_has_no_effects() {
+    let mut core = core_with(fleet());
+    let radio_id = assert_ok!(RadioId::try_from("DD0021"));
+    change_ask_21(&mut core, AircraftChange::AddRadioId { radio_id });
+
+    let unknown = assert_ok!(RadioId::try_from("3E0021"));
+    for change in [
+        AircraftChange::Registration {
+            registration: "D-0021".into(),
+        },
+        AircraftChange::AddRadioId { radio_id },
+        AircraftChange::RemoveRadioId { radio_id: unknown },
+    ] {
+        let change = ChangeAircraft {
+            aircraft_id: ASK_21,
+            change,
+        };
+        let update = core.apply(change, at(0));
+        assert_ok!(update.response);
+        assert_eq!(update.effects, []);
+    }
+}
+
+#[test]
+fn invalid_change_of_an_aircraft_is_rejected() {
+    let mut core = core_with(fleet());
+    let registration = |registration: &str| AircraftChange::Registration {
+        registration: registration.into(),
+    };
+    let unknown = AircraftId(Uuid::from_u128(9));
+    for (aircraft_id, change, error) in [
+        (
+            ASK_21,
+            registration(" "),
+            ChangeAircraftError::MissingRegistration,
+        ),
+        (
+            unknown,
+            registration("D-0022"),
+            ChangeAircraftError::Unknown,
+        ),
+    ] {
+        let update = core.apply(
+            ChangeAircraft {
+                aircraft_id,
+                change,
+            },
+            at(0),
+        );
+        assert_err_eq!(update.response, error);
+        assert_eq!(update.effects, []);
+    }
+    assert_eq!(published_aircraft(&core), fleet().published());
 }

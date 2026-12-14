@@ -3,9 +3,10 @@ use std::fs::File;
 use std::io::{BufReader, ErrorKind};
 use std::path::PathBuf;
 use updraft_core::{
-    AddAircraft, AddAircraftError, Aircraft, AircraftConfiguration, AircraftConfigurationId,
-    AircraftId, AircraftPresetFamily, AircraftProfiles, AircraftSuggestions, GetFlarmnetDatabase,
-    NewAircraft, RemoveAircraft, SelectAircraft,
+    AddAircraft, AddAircraftError, Aircraft, AircraftChange, AircraftConfiguration,
+    AircraftConfigurationId, AircraftId, AircraftPresetFamily, AircraftProfiles,
+    AircraftSuggestions, ChangeAircraft, GetFlarmnetDatabase, NewAircraft, RemoveAircraft,
+    SelectAircraft,
 };
 use uuid::Uuid;
 
@@ -139,6 +140,7 @@ pub async fn add_aircraft(
         registration: Some(aircraft.registration),
         competition_id: aircraft.competition_id,
         radio_ids: aircraft.radio_ids,
+        type_name: None,
         preset_id: aircraft.preset_id,
         configurations,
     };
@@ -166,6 +168,28 @@ pub async fn select_aircraft(
         configuration_id,
     };
     let result = handle.send(select).await;
+    result
+        .map_err(|error| error.to_string())?
+        .map_err(|error| error.to_string())
+}
+
+/// Changes one value of an aircraft.
+///
+/// # Errors
+///
+/// Returns an error if the aircraft is unknown, if the new registration is
+/// blank, or if the driver stopped.
+#[tauri::command]
+pub async fn change_aircraft(
+    aircraft_id: AircraftId,
+    change: AircraftChange,
+    handle: tauri::State<'_, DriverHandle>,
+) -> Result<(), String> {
+    let change = ChangeAircraft {
+        aircraft_id,
+        change,
+    };
+    let result = handle.send(change).await;
     result
         .map_err(|error| error.to_string())?
         .map_err(|error| error.to_string())
@@ -458,6 +482,76 @@ mod tests {
             let error = invoke(&app, "add_aircraft", json!({ "aircraft": invalid }));
             assert_eq!(assert_err!(error), json!(message));
         }
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn change_command_changes_one_value_of_an_aircraft() {
+        let profiles = example_aircraft();
+        let id = only_aircraft_id(&profiles);
+        let (persisted_tx, mut persisted_rx) = tokio::sync::mpsc::unbounded_channel();
+        let handle = Driver::spawn(
+            SettingsSnapshot::default(),
+            profiles,
+            AirspaceState::none_at_startup(),
+            None,
+            Default::default(),
+            Callbacks {
+                persist_aircraft: Box::new(move |aircraft| {
+                    assert_ok!(persisted_tx.send(aircraft));
+                }),
+                ..Callbacks::default()
+            },
+            Duration::from_secs(60),
+        );
+        let app = tauri::test::mock_builder()
+            .manage(handle)
+            .invoke_handler(tauri::generate_handler![change_aircraft])
+            .build(tauri::test::mock_context(tauri::test::noop_assets()))
+            .expect("the mock app should build");
+        let change = |change| {
+            let arguments = json!({ "aircraftId": id, "change": change });
+            invoke(&app, "change_aircraft", arguments)
+        };
+
+        for (value, field, expected) in [
+            (
+                json!({ "type": "registration", "registration": "D-0008" }),
+                "registration",
+                json!("D-0008"),
+            ),
+            (
+                json!({ "type": "competitionId", "competitionId": "aB" }),
+                "competitionId",
+                json!("aB"),
+            ),
+            (
+                json!({ "type": "typeName", "typeName": "LS 8-a" }),
+                "typeName",
+                json!("LS 8-a"),
+            ),
+            (
+                json!({ "type": "addRadioId", "radioId": "dd0008" }),
+                "radioIds",
+                json!(["DD0008"]),
+            ),
+            (
+                json!({ "type": "removeRadioId", "radioId": "DD0008" }),
+                "radioIds",
+                json!([]),
+            ),
+        ] {
+            assert_ok!(change(value));
+            let persisted = assert_some!(persisted_rx.recv().await);
+            let persisted = assert_ok!(serde_json::to_value(persisted));
+            assert_eq!(persisted["aircraft"][0][field], expected);
+        }
+
+        let blank = change(json!({ "type": "registration", "registration": "" }));
+        assert_eq!(
+            assert_err!(blank),
+            json!("The aircraft has no registration")
+        );
+        assert_err!(change(json!({ "type": "addRadioId", "radioId": "DD00" })));
     }
 
     fn only_aircraft_id(profiles: &AircraftProfiles) -> Uuid {

@@ -16,15 +16,23 @@ describe('AircraftScreen.svelte', () => {
 
     await expect.element(page.getByText('D-0008')).toBeVisible();
     await expect.element(page.getByText('LS 8', { exact: true })).toBeVisible();
-    let radioIds = page.getByRole('list', { name: 'Radio IDs' }).getByRole('listitem');
-    expect(radioIds.elements().map((item) => item.textContent)).toEqual(['DD0008', '3E0008']);
+    let identity = page.getByRole('link', { name: 'Identity L8, DD0008, 3E0008' });
+    await expect.element(identity).toHaveAttribute('href', `/aircraft/${ls8!.id}/identity`);
+  });
+
+  it('says that the aircraft has no IDs', async () => {
+    render(AircraftScreen, { aircraft: ask21!, active: true, onRemove: vi.fn() });
+
+    await expect
+      .element(page.getByRole('link', { name: 'Identity No competition ID or radio IDs' }))
+      .toBeVisible();
   });
 
   it('does not offer to remove the active aircraft', async () => {
     render(AircraftScreen, { aircraft: ls8!, active: true, onRemove: vi.fn() });
 
     await expect
-      .element(page.getByText('To remove this aircraft, select another one first.'))
+      .element(page.getByText('To remove this aircraft, activate another one first.'))
       .toBeVisible();
     await expect.element(removeButton).not.toBeInTheDocument();
   });

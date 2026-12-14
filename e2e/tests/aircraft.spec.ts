@@ -91,6 +91,33 @@ test('adds an aircraft from a preset', async ({ page, app }) => {
   await expect(page).toHaveURL(/\/menu/);
 });
 
+test('changes the identity of an aircraft', async ({ page, app }) => {
+  let fleet = fleetFixture();
+  let ls8 = fleet.aircraft[0]!;
+  await app.open('/aircraft');
+  await page.evaluate(
+    (suggestions) => window.__updraftFake!.setAircraftSuggestions(suggestions),
+    ls8SuggestionsFixture(),
+  );
+  await app.emit({
+    topic: 'aircraft',
+    value: { ...fleet, aircraft: [{ ...ls8, radioIds: [] }, ...fleet.aircraft.slice(1)] },
+  });
+  await page.getByRole('link', { name: 'Edit D-0008' }).click();
+  await page.getByRole('link', { name: 'Identity L8' }).click();
+
+  await page.getByRole('button', { name: 'Add DD0008' }).click();
+  await page.getByRole('textbox', { name: 'Competition ID' }).fill('aB');
+
+  // The system Back button also saves the text.
+  await page.goBack();
+  await expect(page.getByRole('link', { name: 'Identity L8' })).toBeVisible();
+  expect(await app.settingsCommands()).toEqual([
+    ['changeAircraft', ls8.id, { type: 'addRadioId', radioId: 'DD0008' }],
+    ['changeAircraft', ls8.id, { type: 'competitionId', competitionId: 'aB' }],
+  ]);
+});
+
 test('starts again when the answers are gone', async ({ page, app }) => {
   await app.open('/aircraft/add/fly');
 

@@ -7,6 +7,7 @@
   import Button from '#lib/Button.svelte';
   import Card from '#lib/Card.svelte';
   import ConfirmDialog from '#lib/ConfirmDialog.svelte';
+  import ListRow from '#lib/ListRow.svelte';
   import { m } from '#lib/paraglide/messages.js';
   import ScreenScaffold from '#lib/ScreenScaffold.svelte';
   import Nameplate from '../Nameplate.svelte';
@@ -18,9 +19,11 @@
     onRemove: () => Promise<void>;
   };
 
-  const radioIdsLabel = $props.id();
-
   let { aircraft, active, onRemove }: Props = $props();
+
+  let identity = $derived(
+    [aircraft.competitionId, ...aircraft.radioIds].filter(Boolean).join(', '),
+  );
 
   let confirming = $state(false);
   let pending = $state(false);
@@ -51,16 +54,15 @@
 >
   <div class="sections">
     <Nameplate {aircraft} size="large" />
-    {#if aircraft.radioIds.length > 0}
-      <Card>
-        <div class="radio-ids">
-          <span id={radioIdsLabel}>{m.radio_ids_label()}</span>
-          <ul aria-labelledby={radioIdsLabel}>
-            {#each aircraft.radioIds as radioId (radioId)}<li>{radioId}</li>{/each}
-          </ul>
-        </div>
-      </Card>
-    {/if}
+    <Card>
+      <ListRow
+        href={resolve('/aircraft/[id]/identity', { id: aircraft.id })}
+        icon="i-mdi-card-account-details-outline"
+        label={m.identity_heading()}
+        detail={identity || m.identity_empty()}
+        size="large"
+      />
+    </Card>
     {#if active}
       <p>{m.remove_active_aircraft_hint()}</p>
     {:else}
@@ -87,32 +89,6 @@
   .sections {
     display: grid;
     gap: var(--space-6);
-  }
-
-  /* The IDs move below the label when they do not fit beside it. No text breaks. */
-  .radio-ids {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--space-1) var(--space-4);
-    box-sizing: border-box;
-    min-height: var(--target-flight);
-    padding: var(--space-3) var(--space-5);
-    font: var(--text-row-label);
-    white-space: nowrap;
-  }
-
-  ul {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-1) var(--space-4);
-    margin: 0;
-    padding: 0;
-    color: var(--color-value-text);
-    font: var(--text-row-value);
-    font-variant-numeric: tabular-nums;
-    list-style: none;
   }
 
   p {

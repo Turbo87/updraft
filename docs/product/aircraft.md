@@ -17,6 +17,7 @@ Updraft stores these values with each aircraft:
 - The registration. Only the example aircraft has none.
 - The optional competition ID. It keeps the case that the pilot enters.
 - A list of [radio IDs](../../CONTEXT.md), without the kind of each address.
+- The optional name of the type. It replaces the name from the preset.
 
 The radio IDs have no effect yet.
 
@@ -28,15 +29,41 @@ configurations as buttons. One tap selects the aircraft and the configuration
 together. With one configuration, the list shows no configuration name.
 Instead, one button selects the aircraft, and the active aircraft has no button.
 
-The edit button opens the page of the aircraft at `/aircraft/<id>`. It shows the
-identity and the radio IDs. The pilot can remove the aircraft there after a
-confirmation. The core rejects the removal of the active aircraft, so one
+The edit button opens the page of the aircraft at `/aircraft/<id>`. It links to
+the [identity page](#identity-page). The pilot can remove the aircraft there
+after a confirmation. The core rejects the removal of the active aircraft, so one
 aircraft always remains.
 
 A button below the list [adds an aircraft](#adding-an-aircraft).
 
 The example aircraft shows the registration D-1234 and the word "example"
 behind its type. Updraft does not store this registration.
+
+## Identity page
+
+The page at `/aircraft/<id>/identity` changes the registration, the name of the
+type, the competition ID, and the radio IDs.
+
+Updraft saves a text when the pilot leaves the field, presses Enter, or leaves
+the page. It saves an added or removed radio ID immediately. If a change fails,
+the text stays in the field, and Updraft tries again when the pilot leaves the
+field again.
+
+- **Registration:** Updraft stores it in capital letters. It does not save an
+  empty registration. The example aircraft becomes a normal aircraft with its
+  first registration. The registration of another aircraft in the list causes a
+  hint, but is permitted.
+- **Type:** an empty field restores the name from the preset. A button beside
+  the field does the same. It shows only while the names differ. The name does
+  not change the preset.
+- **Radio IDs:** the pilot enters six hexadecimal digits. The page asks for the
+  IDs of installed devices only, because the ID of a portable device does not
+  belong to the aircraft.
+
+Updraft searches FlarmNet for the stored registration. The page offers the
+competition IDs and the radio IDs that it finds and that the aircraft does not
+have. One tap adds a value. The type in FlarmNet shows only beside a radio ID,
+because the aircraft keeps the values of its preset.
 
 ## Adding an aircraft
 
@@ -95,7 +122,7 @@ Updraft renames an unreadable or malformed file to `aircraft.json.broken`, logs
 a warning, and loads the example aircraft. The next write therefore does not
 destroy the stored data. A later broken file replaces the renamed one. A file
 without a valid active selection is malformed. A file without the registration,
-the competition ID, or the radio IDs is valid.
+the competition ID, the radio IDs, or the name of the type is valid.
 
 A file can contain a preset ID that Updraft does not know, for example after a
 downgrade. Updraft then logs a warning and keeps the aircraft without preset

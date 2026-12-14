@@ -1,0 +1,290 @@
+<script lang="ts">
+  import type { AircraftChange } from '#lib/protocol/generated/AircraftChange.js';
+  import type { AircraftSuggestionRecord } from '#lib/protocol/generated/AircraftSuggestionRecord.js';
+  import type { PublishedAircraft } from '#lib/protocol/generated/PublishedAircraft.js';
+
+  import { resolve } from '$app/paths';
+
+  import Button from '#lib/Button.svelte';
+  import Card from '#lib/Card.svelte';
+  import IconButton from '#lib/IconButton.svelte';
+  import { m } from '#lib/paraglide/messages.js';
+  import ScreenScaffold from '#lib/ScreenScaffold.svelte';
+  import TextField from '#lib/TextField.svelte';
+  import { comparisonKey } from '../../comparison-key.js';
+  import { distinctValues } from '../../flarmnet-search.svelte.js';
+  import SavedTextField from '../SavedTextField.svelte';
+
+  type Props = {
+    aircraft: PublishedAircraft;
+    /** The registrations of the other aircraft in the list. */
+    otherRegistrations: string[];
+    /** The FlarmNet records for the registration. */
+    records: AircraftSuggestionRecord[];
+    onChange: (change: AircraftChange) => Promise<void>;
+  };
+
+  const radioIdsHeading = $props.id();
+
+  let { aircraft, otherRegistrations, records, onChange }: Props = $props();
+
+  let competitionIdField = $state<SavedTextField>();
+  let typeNameField = $state<SavedTextField>();
+  let otherRadioId = $state('');
+  let radioIdProblem = $state<string>();
+  let radioIdsFailed = $state(false);
+
+  let suggestedCompetitionIds = $derived(
+    distinctValues(records, 'competitionId').filter((id) => id !== aircraft.competitionId),
+  );
+  let suggestedRadioIds = $derived(
+    records.filter(({ radioId }) => !aircraft.radioIds.includes(radioId)),
+  );
+
+  function registrationHint(registration: string): string | undefined {
+    let key = comparisonKey(registration);
+    if (key && otherRegistrations.some((entry) => comparisonKey(entry) === key)) {
+      return m.aircraft_already_listed({ registration });
+    }
+    return aircraft.registration === null ? m.example_aircraft_hint() : undefined;
+  }
+
+  async function changeRadioIds(change: AircraftChange): Promise<void> {
+    radioIdsFailed = false;
+    try {
+      await onChange(change);
+    } catch {
+      radioIdsFailed = true;
+    }
+  }
+
+  async function addOtherRadioId(event: SubmitEvent): Promise<void> {
+    event.preventDefault();
+    let radioId = otherRadioId.trim().toUpperCase();
+    if (!/^[0-9A-F]{6}$/.test(radioId)) {
+      radioIdProblem = m.radio_id_invalid();
+      return;
+    }
+    await changeRadioIds({ type: 'addRadioId', radioId });
+    if (!radioIdsFailed) otherRadioId = '';
+  }
+</script>
+
+<ScreenScaffold
+  backHref={resolve('/aircraft/[id]', { id: aircraft.id })}
+  backLabel={m.back_to_aircraft()}
+  title={m.identity_heading()}
+>
+  <div class="sections">
+    <Card>
+      <div class="fields">
+        <SavedTextField
+          label={m.registration_label()}
+          placeholder="D-1234"
+          autocapitalize="characters"
+          spellcheck={false}
+          value={aircraft.registration ?? ''}
+          normalize={(text) => text.trim().toUpperCase()}
+          validate={(text) => (text ? undefined : m.registration_missing())}
+          hint={registrationHint}
+          onSave={(registration) => onChange({ type: 'registration', registration })}
+        />
+        <div class="type">
+          <SavedTextField
+            bind:this={typeNameField}
+            label={m.aircraft_type_label()}
+            placeholder={aircraft.presetTypeName ?? undefined}
+            spellcheck={false}
+            value={aircraft.typeName ?? ''}
+            onSave={(text) =>
+              onChange({
+                type: 'typeName',
+                typeName: text && text !== aircraft.presetTypeName ? text : null,
+              })}
+          />
+          {#if aircraft.presetTypeName !== null && aircraft.typeName !== aircraft.presetTypeName}
+            {@const value = aircraft.presetTypeName}
+            <div class="action">
+              <IconButton
+                icon="i-mdi-undo-variant"
+                label={m.restore_preset_value({ value })}
+                onclick={() => typeNameField?.replace(value)}
+              />
+            </div>
+          {/if}
+        </div>
+        <SavedTextField
+          bind:this={competitionIdField}
+          label={m.competition_id_label()}
+          autocapitalize="characters"
+          spellcheck={false}
+          value={aircraft.competitionId ?? ''}
+          onSave={(text) => onChange({ type: 'competitionId', competitionId: text || null })}
+        />
+        {#if suggestedCompetitionIds.length > 0}
+          <div class="suggestions">
+            {#each suggestedCompetitionIds as id (id)}
+              <Button variant="secondary" onclick={() => competitionIdField?.replace(id)}>
+                FlarmNet: {id}
+              </Button>
+            {/each}
+          </div>
+        {/if}
+      </div>
+    </Card>
+
+    <section aria-labelledby={radioIdsHeading}>
+      <h2 id={radioIdsHeading}>{m.radio_ids_label()}</h2>
+      <Card>
+        <ul>
+          {#each aircraft.radioIds as radioId (radioId)}
+            <li>
+              <span class="radio-id">{radioId}</span>
+              <IconButton
+                icon="i-mdi-delete-outline"
+                label={m.remove_radio_id({ id: radioId })}
+                onclick={() => void changeRadioIds({ type: 'removeRadioId', radioId })}
+              />
+            </li>
+          {/each}
+          {#each suggestedRadioIds as { radioId, typeName, competitionId } (radioId)}
+            {@const detail = [typeName, competitionId].filter(Boolean).join(', ')}
+            <li class="suggestion">
+              <div>
+                <span class="radio-id">{radioId}</span>
+                <span class="detail">
+                  {detail ? `FlarmNet: ${detail}` : 'FlarmNet'}
+                </span>
+              </div>
+              <IconButton
+                icon="i-mdi-plus"
+                label={m.add_radio_id({ id: radioId })}
+                onclick={() => void changeRadioIds({ type: 'addRadioId', radioId })}
+              />
+            </li>
+          {/each}
+        </ul>
+        <form onsubmit={(event) => void addOtherRadioId(event)}>
+          <TextField
+            label={m.other_radio_id_label()}
+            error={radioIdProblem ?? (radioIdsFailed ? m.aircraft_change_failed() : undefined)}
+            maxlength={6}
+            autocapitalize="characters"
+            autocomplete="off"
+            enterkeyhint="done"
+            spellcheck={false}
+            oninput={() => (radioIdProblem = undefined)}
+            bind:value={otherRadioId}
+          />
+          <div class="action">
+            <IconButton icon="i-mdi-plus" label={m.other_radio_id_add()} type="submit" />
+          </div>
+        </form>
+      </Card>
+      <p>{m.radio_ids_device_hint()}</p>
+    </section>
+  </div>
+</ScreenScaffold>
+
+<style>
+  .sections {
+    display: grid;
+    gap: var(--space-6);
+  }
+
+  .fields {
+    display: grid;
+    gap: var(--space-4);
+    padding: var(--space-4) var(--space-5) var(--space-5);
+  }
+
+  .suggestions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-3);
+  }
+
+  .suggestions > :global(button) {
+    flex: 1 1 auto;
+    white-space: nowrap;
+  }
+
+  .type,
+  form {
+    display: flex;
+    gap: var(--space-3);
+  }
+
+  .type > :global(:first-child),
+  form > :global(:first-child) {
+    flex: 1;
+    min-width: 0;
+  }
+
+  /* The margin is the height of the label above the field. */
+  .action {
+    margin-block-start: calc(1lh + 0.375rem);
+    font: var(--text-row-label);
+  }
+
+  h2 {
+    margin: 0 var(--space-1) var(--space-2);
+    color: var(--color-text-muted);
+    font: var(--text-section-title);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  p {
+    margin: var(--space-2) var(--space-1) 0;
+    color: var(--color-text-muted);
+    font: var(--text-caption);
+  }
+
+  ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  li {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    box-sizing: border-box;
+    min-height: var(--target-flight);
+    padding: var(--space-2) var(--space-5);
+    border-block-end: 1px solid var(--color-separator);
+  }
+
+  .suggestion {
+    background: light-dark(var(--color-blue-50), var(--color-blue-950));
+  }
+
+  /* The normal surface of the button is almost the same colour as this row. */
+  .suggestion > :global(button:not(:active)) {
+    background: var(--color-card-surface);
+  }
+
+  .suggestion > div {
+    display: grid;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .radio-id {
+    color: var(--color-value-text);
+    font: var(--text-row-value);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .detail {
+    color: var(--color-text-muted);
+    font: var(--text-row-detail);
+  }
+
+  form {
+    padding: var(--space-4) var(--space-5) var(--space-5);
+  }
+</style>

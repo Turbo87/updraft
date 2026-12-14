@@ -27,6 +27,8 @@ use crate::{
 //   -c18, and -18w
 // - "TN 6043": Technical note 6043, June 2021, neo winglets for the LS 6-b
 // - "EASA.A.095": Type certificate data sheet EASA.A.095, issue 13, March 2026
+// - "G83EU": FAA type certificate data sheet G83EU for the LS 6-c, revision 3,
+//   February 2023
 // - "LBA 357": German type certificate data sheet 357, variant LS 6-c, issue 2,
 //   August 2001
 // - "DMSt": DAeC Indexliste DMSt 2027
@@ -267,8 +269,11 @@ const LS_6_C: PresetConfiguration = PresetConfiguration {
     water_tanks: Some(&[
         // TN 6024, page 1-1 of the maintenance manual. Wing tanks with 2 × 50 L are an
         // option. The tail tank is also an option, with 5.5 L or with 4 L and a battery
-        // box.
-        tank("Wing", 2. * 75., None),
+        // box. Arm of the wing tanks: G83EU, page 2.
+        WaterTank {
+            arm: Some(mm(210.)),
+            ..tank("Wing", 2. * 75., None)
+        },
         LS_6_C_TAIL_TANK,
     ]),
     // TN 6027, page 2-3
@@ -365,16 +370,20 @@ const LS_6_B_WATER_TANKS: &[WaterTank] = &[tank("Wing", 160., None), tank("Tail"
 /// conversion into the other two variants does not change this tank.
 const LS_6_C_TAIL_TANK: WaterTank = tank("Tail", 5.5, Some(90));
 
-/// TN 6031 (wing tanks). The tail tank is an option.
+/// TN 6031 (wing tanks). The tail tank is an option. The wing tanks are not the ones
+/// of the LS 6-c, so the arm in G83EU is not valid here.
 const LS_6_C18_WATER_TANKS: &[WaterTank] = &[tank("Wing", 2. * 50., None), LS_6_C_TAIL_TANK];
 
 /// 18w manual, page 4.17 (wing tanks) and page 4.21 (capacity of the tail tank).
 ///
 /// The tail tank is an option. A tank with 4.1 L and a battery box is another
 /// option. An LS 6-c that was converted into an LS 6-18w has smaller wing tanks with
-/// about 2 × 70 L (TN 6032).
+/// about 2 × 70 L (TN 6032). The arm in G83EU is only valid for the wing tanks of the
+/// LS 6-c.
 const LS_6_18W_WATER_TANKS: &[WaterTank] = &[tank("Wing", 150., Some(240)), LS_6_C_TAIL_TANK];
 
+/// The LS 6, -a, and -b have no arms. G83EU does not contain them, and their fuselage
+/// is 0.14 m shorter than the one of the LS 6-c (EASA.A.095, pages 61, 65, 69, and 73).
 const SAILPLANE: Preset = Preset {
     // EASA.A.095, pages 60, 64, 68, 72, 77, and 81
     seats: Some(Seats::One { arm: None }),
@@ -382,23 +391,35 @@ const SAILPLANE: Preset = Preset {
     ..Preset::EMPTY
 };
 
+/// The loading of the LS 6-c, -c18, and -18w.
+///
+/// The arms come from G83EU, page 1, for the LS 6-c. The conversion into the other two
+/// variants does not change the fuselage (TN 6031 and TN 6032).
+const LS_6_C_LOADING: Preset = Preset {
+    seats: Some(Seats::One {
+        arm: Some(mm(-615.)),
+    }),
+    baggage_arm: Some(mm(200.)),
+    // 18w manual, pages 2.12 and 4.14 (mass and number)
+    trim_ballast: Some(TrimBallast {
+        arm: Some(mm(-1650.)),
+        ..trim_ballast(2.45)
+    }),
+    ..SAILPLANE
+};
+
 /// Three weights in front of the rudder pedals.
-const fn trim_ballast(piece_mass: f64) -> Option<TrimBallast> {
-    Some(TrimBallast {
+const fn trim_ballast(piece_mass: f64) -> TrimBallast {
+    TrimBallast {
         name: "Nose",
         max_mass: kg(3. * piece_mass),
         piece_mass: Some(kg(piece_mass)),
         arm: None,
-    })
+    }
 }
 
 /// TN 6015, page 2-4 of the flight manuals LS 6 and LS 6-a
-const LS_6_TRIM_BALLAST: Option<TrimBallast> = trim_ballast(2.5);
-
-/// 18w manual, pages 2.12 and 4.14. The conversion of the LS 6-c does not change
-/// the fuselage nose, so the weights are also valid for the LS 6-c and the LS
-/// 6-c18.
-const LS_6_C_TRIM_BALLAST: Option<TrimBallast> = trim_ballast(2.45);
+const LS_6_TRIM_BALLAST: Option<TrimBallast> = Some(trim_ballast(2.5));
 
 pub(crate) const FAMILY: Family = Family {
     name: "LS 6",
@@ -432,33 +453,30 @@ pub(crate) const FAMILY: Family = Family {
         Preset {
             id: "ls-6-c",
             name: "LS 6-c",
-            trim_ballast: LS_6_C_TRIM_BALLAST,
             configurations: &[LS_6_C, with_neo_winglets(LS_6_C), with_17_5m_tips(LS_6_C)],
-            ..SAILPLANE
+            ..LS_6_C_LOADING
         },
         Preset {
             id: "ls-6-c18",
             name: "LS 6-c18",
-            trim_ballast: LS_6_C_TRIM_BALLAST,
             configurations: &[
                 ls_6_18(LS_6_C18_WATER_TANKS),
                 with_neo_winglets(ls_6_18(LS_6_C18_WATER_TANKS)),
                 with_18m_tips(ls_6_18(LS_6_C18_WATER_TANKS)),
             ],
-            ..SAILPLANE
+            ..LS_6_C_LOADING
         },
         Preset {
             id: "ls-6-18w",
             name: "LS 6-18w",
             alternative_names: &["LS 6-c18w"],
-            trim_ballast: LS_6_C_TRIM_BALLAST,
             configurations: &[
                 ls_6_18(LS_6_18W_WATER_TANKS),
                 with_winglets(ls_6_18(LS_6_18W_WATER_TANKS)),
                 with_neo_winglets(ls_6_18(LS_6_18W_WATER_TANKS)),
                 with_18m_tips(ls_6_18(LS_6_18W_WATER_TANKS)),
             ],
-            ..SAILPLANE
+            ..LS_6_C_LOADING
         },
     ],
 };

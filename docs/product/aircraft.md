@@ -2,14 +2,19 @@
 
 Status: Current behavior
 
-An aircraft refers to an [aircraft preset](../../CONTEXT.md) and has one or more
-configurations, for example 15 m and 18 m. One configuration of one aircraft is
-active. A new installation has an LS 8 with 15 m as the example aircraft.
+An aircraft refers to an [aircraft preset](../../CONTEXT.md) or has no preset. It
+has one or more configurations, for example 15 m and 18 m. One configuration of
+one aircraft is active. A new installation has an LS 8 with 15 m as the example
+aircraft.
 
 An aircraft stores the permanent IDs of its preset and of the preset
 configurations. Of the other values, it stores only those that differ from the
 preset. A corrected preset value therefore reaches each stored aircraft that
 does not have an own value.
+
+An aircraft without a preset stores all its values. It has one configuration
+without a name. The polar and the wing area are empty until the pilot enters
+them.
 
 ## Identity
 
@@ -108,9 +113,10 @@ Updraft saves the wing area when the pilot leaves the field, like a text on the
 identity page. An empty field or the button beside it restores the value of the
 preset.
 
-For an [unknown preset](#persistence), the page says that this version does not
-know it. The pilot can enter own values. They stay when a later version knows the
-preset again.
+Without a preset, no button restores a value. Empty fields remove the polar or
+the wing area. For an [unknown preset](#persistence), the page also says that
+this version does not know it. The pilot can enter own values. They stay when a
+later version knows the preset again.
 
 ## Adding an aircraft
 
@@ -127,14 +133,16 @@ the pages that the aircraft needs. Back keeps the answers.
    the aircraft database. The variants that match the spelling come first. The
    pilot can also open the list of all types. Without a suggestion, this page
    shows the list directly and says why. It gives no reason when the device has
-   no aircraft database. Each aircraft needs a preset.
-3. **Configurations:** only when the preset has more than one. The pilot selects
+   no aircraft database. The pilot can also continue without a preset.
+3. **Name of the type:** only without a preset. The type from the aircraft
+   database is filled in. The name is optional.
+4. **Configurations:** only when the preset has more than one. The pilot selects
    at least one.
-4. **Competition ID:** the pilot enters an ID, uses one from the aircraft
+5. **Competition ID:** the pilot enters an ID, uses one from the aircraft
    database, or continues without one.
-5. **Radio IDs:** only when the aircraft database has records for the
+6. **Radio IDs:** only when the aircraft database has records for the
    registration. The pilot selects each address or continues without one.
-6. **Fly it now:** each answer adds the aircraft. An answer with a configuration
+7. **Fly it now:** each answer adds the aircraft. An answer with a configuration
    also makes it active.
 
 Updraft then opens the page of the new aircraft. Back returns to the list and
@@ -147,8 +155,8 @@ configuration with the current bugs and ballast. A change of the aircraft
 updates both immediately and keeps the bugs and the ballast.
 
 Without a polar, Updraft shows no netto, no relative vario, and no arrival
-heights. This occurs only for a preset that Updraft does not know, until the
-pilot enters a polar.
+heights. This occurs for an aircraft without a preset and for a preset that
+Updraft does not know, until the pilot enters a polar.
 
 ## Ownership and updates
 

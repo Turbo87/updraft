@@ -4,12 +4,13 @@ import type { AircraftSuggestions } from '#lib/protocol/generated/AircraftSugges
 import type { NewAircraft } from '#lib/protocol/generated/NewAircraft.js';
 
 import { comparisonKey } from '../comparison-key.js';
-import { FlarmnetSearch } from '../flarmnet-search.svelte.js';
+import { distinctValues, FlarmnetSearch } from '../flarmnet-search.svelte.js';
 
 /** The questions in their order. The progress bars count them. */
 const STEPS = [
   'registration',
   'type',
+  'type-name',
   'configurations',
   'competition-id',
   'radio-ids',
@@ -31,6 +32,9 @@ export class AircraftDraft {
   /** `null` until the catalog arrives. */
   families = $state.raw<AircraftPresetFamily[] | null>(null);
   preset = $state.raw<AircraftPreset | null>(null);
+  /** Whether the pilot continues without a preset. */
+  withoutPreset = $state(false);
+  #typeName = $state<string | null>(null);
   configurationIds = $state.raw<string[]>([]);
   competitionId = $state('');
   radioIds = $state.raw<string[]>([]);
@@ -77,6 +81,25 @@ export class AircraftDraft {
     );
   }
 
+  /** The name of the type without a preset. The aircraft database supplies the first text. */
+  get typeName(): string {
+    return this.#typeName ?? this.suggestedTypeNames[0] ?? '';
+  }
+
+  set typeName(value: string) {
+    this.#typeName = value;
+  }
+
+  get suggestedTypeNames(): string[] {
+    return distinctValues(this.suggestions?.records ?? [], 'typeName');
+  }
+
+  /** The names of the configurations that the new aircraft gets. */
+  get configurationNames(): (string | null)[] {
+    if (this.withoutPreset) return [null];
+    return this.selectedConfigurations.map(({ id, name }) => name ?? id);
+  }
+
   get selectedConfigurations() {
     let configurations = this.preset?.configurations ?? [];
     return configurations.filter(({ id }) => this.configurationIds.includes(id));
@@ -85,6 +108,7 @@ export class AircraftDraft {
   /** The questions for this aircraft. */
   get steps(): Step[] {
     return STEPS.filter((step) => {
+      if (step === 'type-name') return this.withoutPreset;
       if (step === 'configurations') return this.#mayHaveConfigurationChoice();
       if (step === 'radio-ids') return (this.suggestions?.records.length ?? 0) > 0;
       return true;
@@ -96,16 +120,24 @@ export class AircraftDraft {
     if (page === 'registration') return true;
     if (this.name === '') return false;
     if (page === 'type' || page === 'types') return true;
+    if (page === 'type-name') return this.withoutPreset;
     if (page === 'configurations') return this.preset !== null;
-    return this.configurationIds.length > 0;
+    return this.withoutPreset || this.configurationIds.length > 0;
   }
 
   selectPreset(preset: AircraftPreset): void {
+    this.withoutPreset = false;
     if (this.preset?.id === preset.id) return;
     this.preset = preset;
     // The pilot selects the configurations. A single one needs no choice.
     let [first, ...others] = preset.configurations;
     this.configurationIds = first && others.length === 0 ? [first.id] : [];
+  }
+
+  skipPreset(): void {
+    this.preset = null;
+    this.configurationIds = [];
+    this.withoutPreset = true;
   }
 
   toggleConfiguration(id: string): void {
@@ -116,21 +148,22 @@ export class AircraftDraft {
     this.radioIds = toggle(this.radioIds, id);
   }
 
-  /** Returns the values of the new aircraft. `fly` is the configuration that becomes active. */
-  newAircraft(fly: string | null): NewAircraft {
-    if (!this.preset) throw new Error('The new aircraft has no preset');
+  /** Returns the values of the new aircraft. `fly` is the index of the configuration that becomes active. */
+  newAircraft(fly: number | null): NewAircraft {
     return {
       registration: this.name,
       competitionId: this.competitionId.trim() || null,
       radioIds: this.radioIds,
-      presetId: this.preset.id,
+      typeName: (this.withoutPreset && this.typeName.trim()) || null,
+      presetId: this.preset?.id ?? null,
       presetConfigurationIds: this.selectedConfigurations.map(({ id }) => id),
-      flyPresetConfigurationId: fly,
+      flyConfiguration: fly,
     };
   }
 
   /** Guesses until the pilot selects the preset, so that the number of bars rarely changes. */
   #mayHaveConfigurationChoice(): boolean {
+    if (this.withoutPreset) return false;
     let presets = this.preset ? [this.preset] : this.suggestedPresets;
     return presets.some((preset) => preset.configurations.length > 1);
   }

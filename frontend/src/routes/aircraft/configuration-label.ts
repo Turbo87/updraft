@@ -6,9 +6,12 @@ import { m } from '#lib/paraglide/messages.js';
 import { formatQuantity, wingAreaQuantity } from '#lib/quantity.js';
 import { convertSpeed } from '#lib/units.js';
 
-/** Returns the name, or the ID from the preset if this version does not know the name. */
+/**
+ * Returns the name, or the ID from the preset if this version does not know the name. The name is empty
+ * for an aircraft without a preset, which has only one configuration.
+ */
 export function configurationName(configuration: PublishedAircraftConfiguration): string {
-  return configuration.name ?? configuration.presetConfigurationId;
+  return configuration.name ?? configuration.presetConfigurationId ?? '';
 }
 
 /**

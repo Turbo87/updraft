@@ -4,13 +4,22 @@ import type { RadioId } from "./RadioId";
 /**
  * The values that the pilot enters to add an aircraft.
  */
-export type NewAircraft = { registration: string, competitionId: string | null, radioIds: Array<RadioId>, presetId: string, 
+export type NewAircraft = { registration: string, competitionId: string | null, radioIds: Array<RadioId>, 
 /**
- * The IDs of the configurations within the preset, at least one.
+ * The name of the type that replaces the name from the preset.
+ */
+typeName: string | null, 
+/**
+ * The ID of the preset, or `null` for an aircraft without a preset.
+ */
+presetId: string | null, 
+/**
+ * The IDs of the configurations within the preset, at least one. An
+ * aircraft without a preset has no IDs and gets one configuration.
  */
 presetConfigurationIds: Array<string>, 
 /**
- * The ID within the preset of the configuration that the pilot flies now,
- * or `null` to keep the active aircraft.
+ * The index of the configuration that the pilot flies now, or `null` to
+ * keep the active aircraft.
  */
-flyPresetConfigurationId: string | null, };
+flyConfiguration: number | null, };

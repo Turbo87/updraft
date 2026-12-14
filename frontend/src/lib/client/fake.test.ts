@@ -332,9 +332,10 @@ it('records settings commands without validating or publishing', async () => {
     registration: '',
     competitionId: null,
     radioIds: [],
+    typeName: null,
     presetId: 'unknown',
     presetConfigurationIds: [],
-    flyPresetConfigurationId: null,
+    flyConfiguration: null,
   };
   await client.addAircraft(newAircraft);
   await client.selectAircraft('unknown', 'unknown');

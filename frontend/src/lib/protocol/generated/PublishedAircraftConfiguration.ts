@@ -6,11 +6,15 @@ import type { WingArea } from "./WingArea";
 /**
  * An [`AircraftConfiguration`] with the values from its preset.
  */
-export type PublishedAircraftConfiguration = { id: AircraftConfigurationId, presetConfigurationId: string, 
+export type PublishedAircraftConfiguration = { id: AircraftConfigurationId, 
+/**
+ * The ID within the preset, or `null` for an aircraft without a preset.
+ */
+presetConfigurationId: string | null, 
 /**
  * The name, for example "18 m", or `null` if the preset does not name its
- * only configuration. It is also `null` if this version of Updraft does not
- * know the configuration.
+ * only configuration. It is also `null` without a preset, or if this version
+ * of Updraft does not know the configuration.
  */
 name: string | null, 
 /**
@@ -18,8 +22,8 @@ name: string | null,
  */
 polar: PublishedPolar | null, 
 /**
- * The polar from the preset, or `null` if this version of Updraft does not
- * know the configuration.
+ * The polar from the preset, or `null` without a preset or if this version of
+ * Updraft does not know the configuration.
  */
 presetPolar: PublishedPolar | null, 
 /**
@@ -28,7 +32,7 @@ presetPolar: PublishedPolar | null,
 wingArea: WingArea | null, 
 /**
  * The wing area from the preset, or `null` if the preset does not have it.
- * It is also `null` if this version of Updraft does not know the
- * configuration.
+ * It is also `null` without a preset, or if this version of Updraft does not
+ * know the configuration.
  */
 presetWingArea: WingArea | null, };

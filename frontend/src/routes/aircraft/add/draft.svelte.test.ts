@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import {
+  ka8SuggestionsFixture,
   ls8SuggestionsFixture,
   presetFamiliesFixture,
   suggestionsFixture,
@@ -61,13 +62,14 @@ describe('AircraftDraft', () => {
     draft.competitionId = ' aB ';
     draft.toggleRadioId('DD0008');
 
-    expect(draft.newAircraft('18m')).toEqual({
+    expect(draft.newAircraft(1)).toEqual({
       registration: 'D-0008',
       competitionId: 'aB',
       radioIds: ['DD0008'],
+      typeName: null,
       presetId: 'ls-8',
       presetConfigurationIds: ['15m', '18m'],
-      flyPresetConfigurationId: '18m',
+      flyConfiguration: 1,
     });
   });
 
@@ -79,10 +81,57 @@ describe('AircraftDraft', () => {
       registration: 'D-0008',
       competitionId: null,
       radioIds: [],
+      typeName: null,
       presetId: 'ask-21',
       presetConfigurationIds: ['default'],
-      flyPresetConfigurationId: null,
+      flyConfiguration: null,
     });
+  });
+
+  it('asks for the name of the type without a preset', async () => {
+    let draft = await draftWith(ka8SuggestionsFixture());
+    expect(draft.steps).not.toContain('type-name');
+    expect(draft.permits('type-name')).toBe(false);
+
+    draft.selectPreset(ls8);
+    draft.toggleConfiguration('18m');
+    draft.skipPreset();
+    expect(draft.steps).toEqual([
+      'registration',
+      'type',
+      'type-name',
+      'competition-id',
+      'radio-ids',
+      'fly',
+    ]);
+    expect(draft.permits('type-name')).toBe(true);
+    expect(draft.permits('configurations')).toBe(false);
+    expect(draft.permits('fly')).toBe(true);
+    expect(draft.configurationNames).toEqual([null]);
+    expect(draft.newAircraft(0)).toEqual({
+      registration: 'D-0008',
+      competitionId: null,
+      radioIds: [],
+      typeName: 'Ka-8',
+      presetId: null,
+      presetConfigurationIds: [],
+      flyConfiguration: 0,
+    });
+
+    draft.selectPreset(ls8);
+    expect(draft.steps).not.toContain('type-name');
+    expect(draft.newAircraft(null).typeName).toBeNull();
+  });
+
+  it('fills in the name of the type until the pilot changes it', async () => {
+    let draft = await draftWith(ka8SuggestionsFixture());
+    expect(draft.typeName).toBe('Ka-8');
+    draft.typeName = '';
+    draft.skipPreset();
+    expect(draft.typeName).toBe('');
+    expect(draft.newAircraft(null).typeName).toBeNull();
+    draft.typeName = ' Ka 8 B ';
+    expect(draft.newAircraft(null).typeName).toBe('Ka 8 B');
   });
 
   it('keeps the configurations when the pilot selects the same preset again', async () => {

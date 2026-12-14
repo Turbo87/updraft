@@ -37,6 +37,7 @@ export function aircraftFixture(): PublishedAircraftProfiles {
         competitionId: null,
         radioIds: [],
         typeName: 'LS 8',
+        presetId: 'ls-8',
         presetTypeName: 'LS 8',
         configurations: [
           presetConfiguration(activeConfigurationId, '15m', '15 m', LS8_15M_POLAR, 10.5),
@@ -60,6 +61,7 @@ export function fleetFixture(): PublishedAircraftProfiles {
         competitionId: 'L8',
         radioIds: ['DD0008', '3E0008'],
         typeName: 'LS 8',
+        presetId: 'ls-8',
         presetTypeName: 'LS 8',
         configurations: [
           presetConfiguration(ls815m, '15m', '15 m', LS8_15M_POLAR, 10.5),
@@ -78,6 +80,7 @@ export function fleetFixture(): PublishedAircraftProfiles {
         competitionId: null,
         radioIds: [],
         typeName: 'ASK 21',
+        presetId: 'ask-21',
         presetTypeName: 'ASK 21',
         configurations: [
           presetConfiguration(

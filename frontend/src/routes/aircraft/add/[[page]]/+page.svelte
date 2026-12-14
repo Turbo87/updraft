@@ -62,8 +62,8 @@
     else void goto(resolve('/aircraft'), { replaceState: true });
   }
 
-  async function add(configurationId: string | null): Promise<void> {
-    let id = await client.addAircraft(draft.newAircraft(configurationId));
+  async function add(fly: number | null): Promise<void> {
+    let id = await client.addAircraft(draft.newAircraft(fly));
     leaving = true;
     // The page of the aircraft replaces all pages of this flow, so Back returns to the list.
     let depth = page.state.addAircraftDepth ?? 0;

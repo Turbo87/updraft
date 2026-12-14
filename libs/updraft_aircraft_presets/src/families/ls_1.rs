@@ -15,11 +15,15 @@ use crate::{
 // - "TN 64": Technical note 64-LS, August 2023, for the LS 1-0 to -d. The changed
 //   manual pages were not available.
 // - "EASA.A.095": Type certificate data sheet EASA.A.095, issue 13, March 2026
+// - "G35EU": FAA type certificate data sheet G35EU for the LS 1-f, revision 2,
+//   February 2023
 // - "LBA 262": German type certificate data sheet 262, variant LS 1-c, issue 9,
 //   February 2002
 // - "DMSt": DAeC Indexliste DMSt 2027
 // - "OLC": OLC handicap list of 2026-12-13, which has no page numbers. It does
 //   not contain the neo winglets of the LS 1-c and the LS 1-d.
+//
+// All arms have the same datum: the leading edge of the wing at the root rib.
 //
 // The LS 1-f (45) is not a preset. It is an LS 1-f with larger water tanks, and
 // the certificate covers only two aircraft (EASA.A.095, page 33).
@@ -142,8 +146,12 @@ const LS_1_F: PresetConfiguration = PresetConfiguration {
     olc_handicap: Some(100.),
     // LS 1-f manual, page 2.4
     max_takeoff_mass: Some(kg(390.)),
-    // LS 1-f manual, page 2.4 (45 kg in each wing) and page 4.3 (dump time)
-    water_tanks: Some(&[wing_tank(90.)]),
+    // LS 1-f manual, page 2.4 (45 kg in each wing) and page 4.3 (dump time), and G35EU,
+    // page 1 (arm)
+    water_tanks: Some(&[WaterTank {
+        arm: Some(mm(174.)),
+        ..wing_tank(90.)
+    }]),
     // LS 1-f manual, page 5.2. This is the upper end of the range from 65 to
     // 70 km/h without water.
     stall_speed: Some(StallSpeed {
@@ -339,10 +347,13 @@ pub(crate) const FAMILY: Family = Family {
             name: "LS 1-f",
             alternative_names: &["LS 1"],
             // TN 63, page 2.2 of the maintenance manual. This arm is valid for the
-            // minimum cockpit load and the aft limit.
+            // minimum cockpit load and the aft limit. G35EU, page 1, gives "590 mm (+23.62
+            // in.)", but 23.62 in are 600 mm.
             seats: Some(Seats::One {
                 arm: Some(mm(-600.)),
             }),
+            // G35EU, page 1
+            baggage_arm: Some(mm(174.)),
             engine: Some(Engine::None),
             // TN 63, pages 2.2 and 2.4, gives the same maximum mass, speeds, and
             // center of gravity limits for the neo winglets. The table on page 4.13

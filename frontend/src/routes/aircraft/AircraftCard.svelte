@@ -53,15 +53,18 @@
         </button>
       {/each}
     </div>
-  {:else if !active}
+  {:else}
+    {@const label = active ? m.active_aircraft() : m.fly_this_aircraft()}
     {#each aircraft.configurations as configuration (configuration.id)}
       <div class="configurations">
         <button
           type="button"
-          aria-label={`${m.fly_this_aircraft()}: ${registration}`}
+          aria-pressed={active}
+          aria-label={`${label}: ${registration}`}
           onclick={() => onSelect(configuration.id)}
         >
-          {m.fly_this_aircraft()}
+          {#if active}<span aria-hidden="true" class="i-mdi-check-bold"></span>{/if}
+          {label}
         </button>
       </div>
     {/each}

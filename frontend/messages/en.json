@@ -258,6 +258,7 @@
   "unknown_aircraft_type": "Unknown type",
   "edit_aircraft": "Edit {registration}",
   "fly_this_aircraft": "Fly this one",
+  "active_aircraft": "Active",
   "fly_aircraft_configuration": "Fly {registration}, {configuration}",
   "aircraft_select_failed": "Could not change the aircraft. Try again.",
   "radio_ids_label": "Radio IDs",

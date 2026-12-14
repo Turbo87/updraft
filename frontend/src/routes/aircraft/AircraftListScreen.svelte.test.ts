@@ -25,13 +25,15 @@ describe('AircraftListScreen.svelte', () => {
     expect(onSelect).toHaveBeenLastCalledWith(ask21!.id, ask21!.configurations[0]!.id);
   });
 
-  it('hides the choice of an active aircraft with one configuration', async () => {
+  it('shows an active aircraft with one configuration as selected', async () => {
     render(AircraftListScreen, { aircraft: aircraftFixture(), onSelect: vi.fn(), onAdd: vi.fn() });
 
     let card = page.getByRole('group', { name: 'D-1234' });
     await expect.element(card).toHaveAttribute('aria-current', 'true');
     await expect.element(card).toHaveTextContent('LS 8, example');
-    expect(card.getByRole('button').elements()).toEqual([]);
+    await expect
+      .element(card.getByRole('button', { name: 'Active: D-1234' }))
+      .toHaveAttribute('aria-pressed', 'true');
     await expect
       .element(card.getByRole('link', { name: 'Edit D-1234' }))
       .toHaveAttribute('href', `/aircraft/${aircraftFixture().aircraft[0]!.id}`);

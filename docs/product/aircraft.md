@@ -26,7 +26,8 @@ The Main Menu opens the aircraft list at `/aircraft`. The list is sorted by
 registration. Each aircraft shows its tail fin, registration, and type, and its
 configurations as buttons. One tap selects the aircraft and the configuration
 together. With one configuration, the list shows no configuration name.
-Instead, one button selects the aircraft, and the active aircraft has no button.
+Instead, one button selects the aircraft. On the active aircraft, this button
+stays and shows "Active", so that the list does not move after a selection.
 
 The edit button opens the page of the aircraft at `/aircraft/<id>`. It shows the
 identity and the radio IDs. The pilot can remove the aircraft there after a

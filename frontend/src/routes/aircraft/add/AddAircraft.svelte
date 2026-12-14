@@ -7,9 +7,9 @@
   import Button from '#lib/Button.svelte';
   import { m } from '#lib/paraglide/messages.js';
   import TextField from '#lib/TextField.svelte';
-  import AircraftDatabaseValue from '../AircraftDatabaseValue.svelte';
   import { comparisonKey } from '../comparison-key.js';
   import { distinctValues } from '../flarmnet-search.svelte.js';
+  import SuggestionButtons from '../SuggestionButtons.svelte';
   import TailFin from '../TailFin.svelte';
   import AnswerCard from './AnswerCard.svelte';
   import { configurationNames } from './configuration-names.js';
@@ -200,20 +200,11 @@
             bind:value={draft.competitionId}
           />
         </div>
-        {#if recordCompetitionIds.length > 0}
-          <div class="suggestions">
-            {#each recordCompetitionIds as id (id)}
-              <Button
-                size="large"
-                variant="secondary"
-                aria-pressed={id === competitionId}
-                onclick={() => (draft.competitionId = id)}
-              >
-                <AircraftDatabaseValue value={id} />
-              </Button>
-            {/each}
-          </div>
-        {/if}
+        <SuggestionButtons
+          values={recordCompetitionIds}
+          selected={competitionId}
+          onSelect={(id) => (draft.competitionId = id)}
+        />
         <Button type="submit" size="large" disabled={!competitionId}>{m.next()}</Button>
         <Button
           size="large"
@@ -348,22 +339,5 @@
       flex: 1;
       min-width: 0;
     }
-  }
-
-  .suggestions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-3);
-  }
-
-  /* The selection does not change the width, so the buttons keep their rows. */
-  .suggestions > :global(button) {
-    flex: 1 1 auto;
-    white-space: nowrap;
-  }
-
-  .suggestions > :global(button[aria-pressed='true']) {
-    background: light-dark(var(--color-blue-100), var(--color-blue-950));
-    box-shadow: inset 0 0 0 2px var(--color-action-primary-surface);
   }
 </style>

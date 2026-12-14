@@ -5,7 +5,6 @@
 
   import { resolve } from '$app/paths';
 
-  import Button from '#lib/Button.svelte';
   import Card from '#lib/Card.svelte';
   import IconButton from '#lib/IconButton.svelte';
   import { m } from '#lib/paraglide/messages.js';
@@ -14,6 +13,7 @@
   import AircraftDatabaseValue from '../../AircraftDatabaseValue.svelte';
   import { comparisonKey } from '../../comparison-key.js';
   import { distinctValues } from '../../flarmnet-search.svelte.js';
+  import SuggestionButtons from '../../SuggestionButtons.svelte';
   import SavedTextField from '../SavedTextField.svelte';
 
   type Props = {
@@ -122,15 +122,10 @@
           value={aircraft.competitionId ?? ''}
           onSave={(text) => onChange({ type: 'competitionId', competitionId: text || null })}
         />
-        {#if suggestedCompetitionIds.length > 0}
-          <div class="suggestions">
-            {#each suggestedCompetitionIds as id (id)}
-              <Button variant="secondary" onclick={() => competitionIdField?.replace(id)}>
-                <AircraftDatabaseValue value={id} />
-              </Button>
-            {/each}
-          </div>
-        {/if}
+        <SuggestionButtons
+          values={suggestedCompetitionIds}
+          onSelect={(id) => competitionIdField?.replace(id)}
+        />
       </div>
     </Card>
 
@@ -197,17 +192,6 @@
     display: grid;
     gap: var(--space-4);
     padding: var(--space-4) var(--space-5) var(--space-5);
-  }
-
-  .suggestions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-3);
-  }
-
-  .suggestions > :global(button) {
-    flex: 1 1 auto;
-    white-space: nowrap;
   }
 
   .type,

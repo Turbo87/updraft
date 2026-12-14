@@ -13,7 +13,7 @@ serde = ["dep:serde"]
 
 [dependencies]
 approx = { version = "=0.7.0", features = ["derive"], optional = true }
-serde = { version = "=1.0.229", features = ["derive"], optional = true }
+serde = { version = "=1.0.230", features = ["derive"], optional = true }
 
 [dev-dependencies]
 approx = { version = "=0.7.0", features = ["derive"] }

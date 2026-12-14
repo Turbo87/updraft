@@ -296,6 +296,8 @@ const LS_6_C: PresetConfiguration = PresetConfiguration {
     }),
     // LBA 357, and EASA.A.095, page 73
     max_landing_gear_speed: Some(kmh(270.)),
+    // G83EU, page 1
+    max_airbrake_speed: Some(kmh(270.)),
     ..with_stall_speed(with_common_limits(span_15m()))
 };
 

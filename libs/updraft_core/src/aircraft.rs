@@ -97,6 +97,9 @@ pub struct AircraftConfiguration {
     /// The permanent ID of the configuration within the preset of the aircraft,
     /// or `None` for an aircraft without a preset.
     pub preset_configuration_id: Option<String>,
+    /// The name that replaces the name from the preset.
+    #[serde(default)]
+    pub name: Option<String>,
     /// The polar that replaces the polar from the preset.
     #[serde(default)]
     pub polar: Option<AircraftPolar>,
@@ -111,6 +114,7 @@ impl AircraftConfiguration {
         Self {
             id,
             preset_configuration_id: Some(preset_configuration_id),
+            name: None,
             polar: None,
             wing_area: None,
         }
@@ -121,6 +125,7 @@ impl AircraftConfiguration {
         Self {
             id,
             preset_configuration_id: None,
+            name: None,
             polar: None,
             wing_area: None,
         }
@@ -229,8 +234,9 @@ impl AircraftProfiles {
     ///
     /// # Errors
     ///
-    /// Returns an error if the aircraft or the configuration does not exist, or
-    /// if the new registration is blank.
+    /// Returns an error if the aircraft or the configuration does not exist, if
+    /// the new registration is blank, or if the configuration cannot have the new
+    /// name.
     pub fn change(
         &mut self,
         id: AircraftId,
@@ -262,6 +268,18 @@ impl AircraftProfiles {
             }
             AircraftChange::RemoveRadioId { radio_id } => {
                 aircraft.radio_ids.retain(|id| *id != radio_id);
+            }
+            AircraftChange::ConfigurationName {
+                configuration_id,
+                name,
+            } => {
+                let mut configurations = aircraft.configurations.iter();
+                let index = configurations
+                    .position(|configuration| configuration.id == configuration_id)
+                    .ok_or(ChangeAircraftError::UnknownConfiguration)?;
+                let name =
+                    aircraft.own_configuration_name(&aircraft.configurations[index], name)?;
+                aircraft.configurations[index].name = name;
             }
             AircraftChange::Polar {
                 configuration_id,
@@ -362,6 +380,45 @@ impl Aircraft {
         preset_configuration(self.preset(), configuration)
     }
 
+    /// Returns the own name of a configuration, or the name from the preset.
+    fn configuration_name<'a>(&self, configuration: &'a AircraftConfiguration) -> Option<&'a str> {
+        let preset = self.preset_configuration(configuration);
+        let name = configuration.name.as_deref();
+        name.or_else(|| preset.and_then(|preset| preset.name))
+    }
+
+    /// Returns the own name that a configuration stores for a new name. `None` is
+    /// the name from the preset.
+    ///
+    /// Names that differ only in uppercase and lowercase are the same name,
+    /// because the pilot must be able to tell the configurations apart.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the name is blank, or if another configuration of this
+    /// aircraft has it.
+    fn own_configuration_name(
+        &self,
+        configuration: &AircraftConfiguration,
+        name: Option<String>,
+    ) -> Result<Option<String>, ConfigurationNameError> {
+        let preset = self.preset_configuration(configuration);
+        let preset_name = preset.and_then(|preset| preset.name);
+        let name = name.filter(|name| Some(name.as_str()) != preset_name);
+
+        let key = |name: &str| name.trim().to_lowercase();
+        let new = key(name.as_deref().or(preset_name).unwrap_or_default());
+        if new.is_empty() {
+            return Err(ConfigurationNameError::Missing);
+        }
+        let configurations = self.configurations.iter();
+        let mut others = configurations.filter(|other| other.id != configuration.id);
+        if others.any(|other| self.configuration_name(other).map(key).as_ref() == Some(&new)) {
+            return Err(ConfigurationNameError::Used);
+        }
+        Ok(name)
+    }
+
     /// Returns the own polar of a configuration, or the polar from the preset.
     fn polar(&self, configuration: &AircraftConfiguration) -> Option<AircraftPolar> {
         let preset = self.preset_configuration(configuration);
@@ -400,7 +457,8 @@ impl Aircraft {
         PublishedAircraftConfiguration {
             id: configuration.id,
             preset_configuration_id: configuration.preset_configuration_id.clone(),
-            name: preset.and_then(|preset| preset.name),
+            name: self.configuration_name(configuration).map(Into::into),
+            preset_name: preset.and_then(|preset| preset.name),
             polar: self.polar(configuration).map(|polar| polar.published()),
             preset_polar: preset_polar.map(|polar| polar.published()),
             wing_area: configuration.wing_area.or(preset_wing_area),
@@ -475,6 +533,13 @@ pub enum AircraftChange {
     RemoveRadioId {
         radio_id: RadioId,
     },
+    /// Replaces the name from the preset. `null` or the same name restores the
+    /// name from the preset. Each configuration of an aircraft has a different
+    /// name.
+    ConfigurationName {
+        configuration_id: AircraftConfigurationId,
+        name: Option<String>,
+    },
     /// Replaces the polar from the preset. `null` or the same polar restores the
     /// polar from the preset.
     Polar {
@@ -529,10 +594,13 @@ pub struct PublishedAircraftConfiguration {
     pub id: AircraftConfigurationId,
     /// The ID within the preset, or `null` for an aircraft without a preset.
     pub preset_configuration_id: Option<String>,
-    /// The name, for example "18 m", or `null` if the preset does not name its
-    /// only configuration. It is also `null` without a preset, or if this version
-    /// of Updraft does not know the configuration.
-    pub name: Option<&'static str>,
+    /// The name, for example "18 m". It is the name that the pilot entered or the
+    /// name from the preset, or `null` without both.
+    pub name: Option<String>,
+    /// The name from the preset, or `null` if the preset does not name its only
+    /// configuration. It is also `null` without a preset, or if this version of
+    /// Updraft does not know the configuration.
+    pub preset_name: Option<&'static str>,
     /// The polar that the pilot entered or the polar from the preset.
     pub polar: Option<PublishedPolar>,
     /// The polar from the preset, or `null` without a preset or if this version of
@@ -589,6 +657,15 @@ pub enum AddAircraftError {
 #[error("Unknown aircraft or aircraft configuration")]
 pub struct UnknownAircraft;
 
+/// The reason why an [`AircraftConfiguration`] cannot have a name.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
+pub enum ConfigurationNameError {
+    #[error("The aircraft configuration has no name")]
+    Missing,
+    #[error("Another configuration of the aircraft has this name")]
+    Used,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum ChangeAircraftError {
     #[error("Unknown aircraft")]
@@ -597,6 +674,8 @@ pub enum ChangeAircraftError {
     UnknownConfiguration,
     #[error("The aircraft has no registration")]
     MissingRegistration,
+    #[error(transparent)]
+    ConfigurationName(#[from] ConfigurationNameError),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
@@ -640,6 +719,7 @@ mod tests {
                 {
                   "id": "00000000-0000-0000-0000-000000000002",
                   "presetConfigurationId": "15m",
+                  "name": null,
                   "polar": null,
                   "wingArea": null
                 }
@@ -687,7 +767,9 @@ mod tests {
             let profiles: AircraftProfiles = assert_ok!(serde_json::from_value(json));
             let aircraft = profiles.published().aircraft.remove(0);
             assert_eq!(aircraft.type_name.as_deref(), aircraft.preset_type_name);
-            (aircraft.preset_type_name, aircraft.configurations[0].name)
+            let configuration = &aircraft.configurations[0];
+            assert_eq!(configuration.name.as_deref(), configuration.preset_name);
+            (aircraft.preset_type_name, configuration.preset_name)
         };
 
         assert_eq!(names("ls-8", "18m"), (Some("LS 8"), Some("18 m")));

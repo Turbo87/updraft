@@ -39,9 +39,9 @@ mod waypoints;
 
 pub use aircraft::{
     AddAircraftError, Aircraft, AircraftChange, AircraftConfiguration, AircraftConfigurationId,
-    AircraftId, AircraftProfiles, ChangeAircraftError, InvalidRadioId, NewAircraft,
-    PublishedAircraft, PublishedAircraftConfiguration, PublishedAircraftProfiles, RadioId,
-    RemoveAircraftError, UnknownAircraft,
+    AircraftId, AircraftProfiles, ChangeAircraftError, ConfigurationNameError, InvalidRadioId,
+    NewAircraft, PublishedAircraft, PublishedAircraftConfiguration, PublishedAircraftProfiles,
+    RadioId, RemoveAircraftError, UnknownAircraft,
 };
 pub use aircraft_polar::{
     AircraftPolar, InvalidPolar, InvalidWingArea, PolarEvaluation, PolarPoint, PolarPreview,

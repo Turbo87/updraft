@@ -12,11 +12,16 @@ export type PublishedAircraftConfiguration = { id: AircraftConfigurationId,
  */
 presetConfigurationId: string | null, 
 /**
- * The name, for example "18 m", or `null` if the preset does not name its
- * only configuration. It is also `null` without a preset, or if this version
- * of Updraft does not know the configuration.
+ * The name, for example "18 m". It is the name that the pilot entered or the
+ * name from the preset, or `null` without both.
  */
 name: string | null, 
+/**
+ * The name from the preset, or `null` if the preset does not name its only
+ * configuration. It is also `null` without a preset, or if this version of
+ * Updraft does not know the configuration.
+ */
+presetName: string | null, 
 /**
  * The polar that the pilot entered or the polar from the preset.
  */

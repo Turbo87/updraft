@@ -186,7 +186,8 @@ pub fn preview_polar(polar: PolarValues) -> PolarPreview {
 /// # Errors
 ///
 /// Returns an error if the aircraft or the configuration is unknown, if the new
-/// registration is blank, or if the driver stopped.
+/// registration is blank, if the configuration cannot have the new name, or if
+/// the driver stopped.
 #[tauri::command]
 pub async fn change_aircraft(
     aircraft_id: AircraftId,
@@ -627,6 +628,10 @@ mod tests {
         invalid["points"][1]["speedMetersPerSecond"] = json!(25.0);
 
         for (value, field) in [
+            (
+                json!({ "type": "configurationName", "name": "Competition" }),
+                "name",
+            ),
             (json!({ "type": "polar", "polar": polar }), "polar"),
             (json!({ "type": "wingArea", "wingArea": 10.9 }), "wingArea"),
         ] {
@@ -638,6 +643,11 @@ mod tests {
         }
         assert_err!(change(json!({ "type": "polar", "polar": invalid })));
         assert_err!(change(json!({ "type": "wingArea", "wingArea": 0.0 })));
+        let blank = change(json!({ "type": "configurationName", "name": "" }));
+        assert_eq!(
+            assert_err!(blank),
+            json!("The aircraft configuration has no name")
+        );
 
         let preview = |polar| assert_ok!(invoke(&app, "preview_polar", json!({ "polar": polar })));
         assert!(preview(polar)["evaluation"]["bestGlideRatio"].is_f64());

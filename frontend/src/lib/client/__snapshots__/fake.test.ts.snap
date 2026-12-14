@@ -102,6 +102,7 @@ exports[`FakeClient > delivers onboarding topics when a subscriber connects 1`] 
                 },
               },
               "presetConfigurationId": "15m",
+              "presetName": "15 m",
               "presetPolar": {
                 "evaluation": {
                   "bestGlideRatio": 43.5830896686882,

@@ -2,8 +2,8 @@ use super::super::*;
 use super::support::{at, fly};
 use crate::{
     AddAircraftError, Aircraft, AircraftChange, AircraftConfiguration, AircraftPolar, Ballast,
-    Bugs, ChangeAircraft, ChangeAircraftError, GetGlideSnapshot, RadioId, RemoveAircraftError,
-    StartNewFlight, UnknownAircraft, WingArea,
+    Bugs, ChangeAircraft, ChangeAircraftError, ConfigurationNameError, GetGlideSnapshot, RadioId,
+    RemoveAircraftError, StartNewFlight, UnknownAircraft, WingArea,
 };
 use claims::{assert_err_eq, assert_none, assert_ok, assert_some, assert_some_eq};
 use uuid::Uuid;
@@ -597,6 +597,85 @@ fn polar_of_an_unknown_configuration_is_rejected() {
     let update = core.apply(change_polar(ASK_21_DEFAULT, Some(own_polar())), at(0));
     assert_err_eq!(update.response, ChangeAircraftError::UnknownConfiguration);
     assert_eq!(update.effects, []);
+}
+
+fn rename_configuration(
+    aircraft_id: AircraftId,
+    configuration_id: AircraftConfigurationId,
+    name: Option<&str>,
+) -> ChangeAircraft {
+    ChangeAircraft {
+        aircraft_id,
+        change: AircraftChange::ConfigurationName {
+            configuration_id,
+            name: name.map(Into::into),
+        },
+    }
+}
+
+#[test]
+fn own_configuration_name_replaces_the_name_from_the_preset() {
+    for restore in [Some("18 m"), None] {
+        let mut core = core_with(fleet());
+        let rename = rename_configuration(LS_8, LS_8_18M, Some("Competition"));
+        let update = core.apply(rename, at(0));
+        assert_ok!(update.response);
+        let renamed = published_and_persisted(&update.effects);
+        let stored = &renamed.aircraft()[0].configurations[1];
+        assert_some_eq!(&stored.name, "Competition");
+        let published = &renamed.published().aircraft[0].configurations[1];
+        assert_some_eq!(&published.name, "Competition");
+        assert_some_eq!(published.preset_name, "18 m");
+
+        let update = core.apply(rename_configuration(LS_8, LS_8_18M, restore), at(0));
+        assert_ok!(update.response);
+        assert_eq!(published_and_persisted(&update.effects), fleet());
+    }
+}
+
+#[test]
+fn configuration_name_can_change_its_case() {
+    let mut core = core_with(fleet());
+    let update = core.apply(rename_configuration(LS_8, LS_8_18M, Some("18 M")), at(0));
+    assert_ok!(update.response);
+    let renamed = published_and_persisted(&update.effects);
+    assert_some_eq!(&renamed.aircraft()[0].configurations[1].name, "18 M");
+}
+
+#[test]
+fn missing_or_used_configuration_name_is_rejected() {
+    let mut core = core_with(fleet());
+    let rename = rename_configuration(LS_8, LS_8_15M, Some("Ärmel"));
+    assert_ok!(core.apply(rename, at(0)).response);
+    let before = published_aircraft(&core);
+
+    for (aircraft_id, configuration_id, name, error) in [
+        (LS_8, LS_8_18M, Some(" "), ConfigurationNameError::Missing),
+        (
+            ASK_21,
+            ASK_21_DEFAULT,
+            None,
+            ConfigurationNameError::Missing,
+        ),
+        (LS_8, LS_8_18M, Some("ärmel "), ConfigurationNameError::Used),
+    ] {
+        let rename = rename_configuration(aircraft_id, configuration_id, name);
+        let update = core.apply(rename, at(0));
+        assert_err_eq!(update.response, error.into());
+        assert_eq!(update.effects, []);
+    }
+    assert_eq!(published_aircraft(&core), before);
+}
+
+#[test]
+fn name_from_the_preset_is_not_restored_while_another_configuration_uses_it() {
+    let mut core = core_with(fleet());
+    for (configuration_id, name) in [(LS_8_18M, "Competition"), (LS_8_15M, "18 m")] {
+        let rename = rename_configuration(LS_8, configuration_id, Some(name));
+        assert_ok!(core.apply(rename, at(0)).response);
+    }
+    let update = core.apply(rename_configuration(LS_8, LS_8_18M, None), at(0));
+    assert_err_eq!(update.response, ConfigurationNameError::Used.into());
 }
 
 /// Returns an aircraft with one configuration without values.

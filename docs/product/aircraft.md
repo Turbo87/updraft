@@ -16,6 +16,10 @@ An aircraft without a preset stores all its values. It has one configuration
 without a name. The polar and the wing area are empty until the pilot enters
 them.
 
+The name of a configuration can replace the name from the preset. All
+configurations of an aircraft have different names. Uppercase and lowercase
+letters make no difference here.
+
 ## Identity
 
 Updraft stores these values with each aircraft:
@@ -183,7 +187,7 @@ a warning, and loads the example aircraft. The next write therefore does not
 destroy the stored data. A later broken file replaces the renamed one. A file
 without a valid active selection or with an unusable polar is malformed. A file
 without the registration, the competition ID, the radio IDs, the name of the
-type, the polar, or the wing area is valid.
+type, the name of a configuration, the polar, or the wing area is valid.
 
 A file can contain a preset ID that Updraft does not know, for example after a
 downgrade. Updraft then logs a warning and keeps the aircraft without preset

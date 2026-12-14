@@ -2,6 +2,13 @@
 resolver = "3"
 members = ["libs/*", "tauri"]
 
+# The spritesheet test needs more than 30 seconds when these crates are not
+# optimized.
+[profile.dev.package]
+sdf_glyph_renderer.opt-level = 3
+spreet.opt-level = 3
+tiny-skia.opt-level = 3
+
 [workspace.lints.rust]
 future_incompatible = "warn"
 nonstandard_style = "warn"

@@ -14,6 +14,7 @@
   import { comparisonKey } from '../../comparison-key.js';
   import { distinctValues } from '../../flarmnet-search.svelte.js';
   import SuggestionButtons from '../../SuggestionButtons.svelte';
+  import PresetTextField from '../PresetTextField.svelte';
   import SavedTextField from '../SavedTextField.svelte';
 
   type Props = {
@@ -30,7 +31,6 @@
   let { aircraft, otherRegistrations, records, onChange }: Props = $props();
 
   let competitionIdField = $state<SavedTextField>();
-  let typeNameField = $state<SavedTextField>();
   let otherRadioId = $state('');
   let radioIdProblem = $state<string>();
   let radioIdsFailed = $state(false);
@@ -90,30 +90,14 @@
           hint={registrationHint}
           onSave={(registration) => onChange({ type: 'registration', registration })}
         />
-        <div class="type">
-          <SavedTextField
-            bind:this={typeNameField}
-            label={m.aircraft_type_label()}
-            placeholder={aircraft.presetTypeName ?? undefined}
-            spellcheck={false}
-            value={aircraft.typeName ?? ''}
-            onSave={(text) =>
-              onChange({
-                type: 'typeName',
-                typeName: text && text !== aircraft.presetTypeName ? text : null,
-              })}
-          />
-          {#if aircraft.presetTypeName !== null && aircraft.typeName !== aircraft.presetTypeName}
-            {@const value = aircraft.presetTypeName}
-            <div class="action">
-              <IconButton
-                icon="i-mdi-undo-variant"
-                label={m.restore_preset_value({ value })}
-                onclick={() => typeNameField?.replace(value)}
-              />
-            </div>
-          {/if}
-        </div>
+        <PresetTextField
+          label={m.aircraft_type_label()}
+          placeholder={aircraft.presetTypeName ?? undefined}
+          spellcheck={false}
+          value={aircraft.typeName ?? ''}
+          presetValue={aircraft.presetTypeName}
+          onSave={(typeName) => onChange({ type: 'typeName', typeName })}
+        />
         <SavedTextField
           bind:this={competitionIdField}
           label={m.competition_id_label()}
@@ -194,13 +178,11 @@
     padding: var(--space-4) var(--space-5) var(--space-5);
   }
 
-  .type,
   form {
     display: flex;
     gap: var(--space-3);
   }
 
-  .type > :global(:first-child),
   form > :global(:first-child) {
     flex: 1;
     min-width: 0;

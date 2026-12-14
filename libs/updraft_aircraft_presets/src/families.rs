@@ -82,6 +82,7 @@ mod mistral;
 mod mosquito;
 mod nimbus_2;
 mod nimbus_3;
+mod nimbus_3d;
 mod nimbus_4;
 mod nimbus_4d;
 mod orlik;
@@ -206,6 +207,7 @@ pub const FAMILIES: &[Family] = &[
     mosquito::FAMILY,
     nimbus_2::FAMILY,
     nimbus_3::FAMILY,
+    nimbus_3d::FAMILY,
     nimbus_4::FAMILY,
     nimbus_4d::FAMILY,
     orlik::FAMILY,

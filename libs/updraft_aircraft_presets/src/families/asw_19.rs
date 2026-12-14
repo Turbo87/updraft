@@ -18,19 +18,20 @@ use crate::{
 // - "ASW 20 web page": ASW 20 series, Alexander Schleicher, retrieved on 2026-12-13
 // - "LBA 308": German type certificate data sheet 308, issue 7, February 1999. The ASW
 //   19 and the ASW 19 B have separate sheets with the same page numbers.
+// - "G36EU": FAA type certificate data sheet G36EU for the ASW 19 and the ASW 19 B,
+//   revision 2, February 2022
 // - "DMSt": DAeC Indexliste DMSt 2027
 // - "OLC": OLC handicap list of 2026-12-13, which has no page numbers
 //
 // A page number without the name of a document is valid for the ASW 19 manual and the B
 // manual.
 //
-// The datum is the leading edge of the wing at the root rib.
+// The datum of all arms is the leading edge of the wing at the root rib.
 //
-// The manuals give no maximum speed for the landing gear or the airbrakes. They also give
-// no arm of the pilot, the baggage, the trim weights, or the water. The ASW 20 has the
-// same fuselage with a changed wing root (ASW 20 web page). The presets do not use its
-// arms, because its pilot arm of -592 mm does not agree with the center of gravity diagram
-// on page 33. The diagram results in about -562 mm for a pilot of 85 kg.
+// The manuals give no maximum speed for the landing gear or the airbrakes. No source gives
+// the arm of the trim weights or the water. The ASW 20 has the same fuselage with a changed
+// wing root (ASW 20 web page). The presets do not use its arms, because its pilot arm of
+// -592 mm does not agree with the one of the ASW 19.
 //
 // The ASW 19 B-S is not in the presets. It is a single modified aircraft with another
 // airfoil (accident report 85108 of the Austrian safety investigation authority).
@@ -183,8 +184,13 @@ const fn wing_tanks(capacity: f64) -> WaterTank {
 
 /// The loading of all variants.
 const LOADING: Preset = Preset {
-    // LBA 308, page 3
-    seats: Some(Seats::One { arm: None }),
+    // G36EU, pages 1 and 2. The center of gravity diagram on page 33 results in about
+    // -562 mm for a pilot of 85 kg, which confirms the arm. TN 14 changes only the
+    // landing gear and the water bags, so the arms are also valid for the Club.
+    seats: Some(Seats::One {
+        arm: Some(mm(-22. * 25.4)),
+    }),
+    baggage_arm: Some(mm(6. * 25.4)),
     // Page 9. The weights are in front of the rudder pedals.
     trim_ballast: Some(TrimBallast {
         name: "Nose",

@@ -43,7 +43,7 @@
     "lightningcss": "1.33.0",
     "maplibre-gl": "6.18.0",
     "normalize.css": "8.0.1",
-    "playwright": "1.65.2",
+    "playwright": "1.66.0",
     "storybook": "11.0.3",
     "svelte": "5.60.2",
     "svelte-check": "4.7.9",

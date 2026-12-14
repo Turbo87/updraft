@@ -11,14 +11,20 @@ use crate::{
 //   changes only the page about engine problems.
 // - "French manual": Manuel de vol DG 400, edition 1, with the pages of technical
 //   note 826/24, August 1991
+// - "Maintenance manual of the DG-200": Maintenance Manual DG-200, January 1978, with page
+//   2 of November 1979
 // - "EASA.A.239": Type certificate data sheet EASA.A.239, issue 11, November 2025
+// - "G52EU": FAA type certificate data sheet G52EU, revision 3, February 2023
 // - "DMSt": DAeC Indexliste DMSt 2027
 // - "OLC": OLC handicap list of 2026-12-13, which has no page numbers
 //
 // A page number without the name of a document is valid for the DG-400 manual.
 //
-// The maintenance manual was not available. The flight manuals do not give the
-// arms of the water, the fuel, the baggage, and the battery.
+// All arms have the same datum: the leading edge of the wing at the root rib.
+//
+// The maintenance manual of the DG-400 was not available. The flight manuals do not give the
+// arms of the water, the fuel, the baggage, and the battery. The arms of the first
+// three come from G52EU, page 2.
 //
 // The DG-400 has no configuration with winglets, because the wing is not strong
 // enough for them (leaflet of DG Flugzeugbau, Japanese edition, file of April 2003).
@@ -27,6 +33,13 @@ use crate::{
 /// Page 4, and EASA.A.239, page 60.
 const AREA_15M: f64 = 10.;
 const AREA_17M: f64 = 10.57;
+
+/// The arm of the wing water and the fuel in mm. G52EU, page 2.
+///
+/// The sheet gives "11 in. (230 mm)", but 11 in are 279 mm. The value in mm is probably the
+/// original one. The sheet also gives 560 mm for the pilot and 180 mm for the baggage, and
+/// the maintenance manual of the DG-200, page 2, has 560 to 580 mm and 180 mm.
+const WATER_AND_FUEL_ARM: f64 = 230.;
 
 /// The values that both spans share.
 const fn base(polar: Polar, wing_area: f64) -> PresetConfiguration {
@@ -41,7 +54,7 @@ const fn base(polar: Polar, wing_area: f64) -> PresetConfiguration {
                     name: "Wing",
                     capacity: liters(2. * 45.),
                     dump_time: Some(seconds(75)),
-                    arm: None,
+                    arm: Some(mm(WATER_AND_FUEL_ARM)),
                 }]
             },
         ),
@@ -138,10 +151,12 @@ pub(crate) const FAMILY: Family = Family {
     presets: &[Preset {
         id: "dg-400",
         name: "DG-400",
-        // French manual, page 1.7
+        // French manual, page 1.7. G52EU, page 2, gives -560 mm.
         seats: Some(Seats::One {
             arm: Some(mm(-526.)),
         }),
+        // G52EU, page 2
+        baggage_arm: Some(mm(180.)),
         // Page 60. This battery replaces the engine batteries for the flight without
         // the engine. That flight also needs a tail weight of 1.5 kg.
         removable_equipment: &[Equipment {
@@ -155,13 +170,14 @@ pub(crate) const FAMILY: Family = Family {
         trim_ballast: None,
         // Page 4
         engine: Some(Engine::SelfLaunch(Drive::Petrol)),
-        // The fuselage tank. Two wing tanks with 15 L each are an option.
+        // The fuselage tank. Two wing tanks with 15 L each are an option. They have the
+        // same arm.
         fuel: Some(Fuel {
             // Page 6: usable fuel
             capacity: Some(liters(20.)),
             // Page 44. The consumption is 18 to 19 L/h in cruise flight (page 38).
             consumption_per_hour: Some(liters(20.)),
-            arm: None,
+            arm: Some(mm(WATER_AND_FUEL_ARM)),
         }),
         configurations: &[
             PresetConfiguration {

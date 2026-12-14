@@ -53,7 +53,9 @@ describe('AddAircraft.svelte', () => {
     await expect.element(button('Next')).toBeDisabled();
 
     await field.fill('d0818');
-    await expect.element(page.getByRole('status')).toHaveTextContent('FlarmNet: LS-8, L8, 4X');
+    await expect
+      .element(page.getByRole('status'))
+      .toHaveTextContent('Aircraft database: LS-8, L8, 4X');
     await expect.element(page.getByText('D0818 is already in your list.')).toBeVisible();
     await button('Next').click();
     expect(props.onOpen).toHaveBeenCalledExactlyOnceWith('type');
@@ -65,7 +67,7 @@ describe('AddAircraft.svelte', () => {
     await expect
       .element(page.getByRole('heading', { name: 'Which LS 8 is D-0008?' }))
       .toBeVisible();
-    await expect.element(page.getByText('FlarmNet says LS-8.')).toBeVisible();
+    await expect.element(page.getByText('The aircraft database says LS-8.')).toBeVisible();
     await button('Another type').click();
     expect(props.onOpen).toHaveBeenLastCalledWith('types');
 
@@ -77,7 +79,9 @@ describe('AddAircraft.svelte', () => {
   it('opens a family in the list of all types', async () => {
     let props = await renderPage('type');
 
-    await expect.element(page.getByText('FlarmNet has no entry for it.')).toBeVisible();
+    await expect
+      .element(page.getByText('The aircraft database has no entry for it.'))
+      .toBeVisible();
     await button('ASK 23').click();
     expect(props.draft.preset!.id).toBe('ask-23');
     expect(props.onOpen).toHaveBeenLastCalledWith('competition-id');
@@ -97,15 +101,15 @@ describe('AddAircraft.svelte', () => {
     });
 
     await expect
-      .element(page.getByText('FlarmNet says Ka-8. Updraft has no preset for it.'))
+      .element(page.getByText('The aircraft database says Ka-8. Updraft has no preset for it.'))
       .toBeVisible();
   });
 
-  it('does not mention FlarmNet without a database', async () => {
+  it('does not mention the aircraft database when the device has none', async () => {
     await renderPage('type', { suggestions: suggestionsFixture({ databaseAvailable: false }) });
 
     await expect.element(button('ASK 23')).toBeVisible();
-    await expect.element(page.getByText(/FlarmNet/)).not.toBeInTheDocument();
+    await expect.element(page.getByText(/aircraft database/i)).not.toBeInTheDocument();
   });
 
   it('allows another attempt when the types do not load', async () => {
@@ -131,13 +135,13 @@ describe('AddAircraft.svelte', () => {
     expect(props.onOpen).toHaveBeenCalledExactlyOnceWith('competition-id');
   });
 
-  it('uses a competition ID from FlarmNet or keeps the case of the entered one', async () => {
+  it('uses a competition ID from the aircraft database or keeps the case of the entered one', async () => {
     let props = await renderPage('competition-id', { suggestions: ls8SuggestionsFixture() });
     let field = page.getByRole('textbox', { name: 'Competition ID' });
     await expect.element(field).toHaveAttribute('autocapitalize', 'characters');
     await expect.element(button('Next')).toBeDisabled();
 
-    await button('FlarmNet: 4X').click();
+    await button('Aircraft database: 4X').click();
     await expect.element(field).toHaveValue('4X');
     await field.fill('aB');
     await button('Next').click();
@@ -153,7 +157,7 @@ describe('AddAircraft.svelte', () => {
     let props = await renderPage('radio-ids', { suggestions: ls8SuggestionsFixture() });
     await expect.element(button('Next')).toBeDisabled();
 
-    await page.getByRole('checkbox', { name: 'DD0008 FlarmNet: LS-8, 4X' }).click();
+    await page.getByRole('checkbox', { name: 'DD0008 Aircraft database: LS-8, 4X' }).click();
     expect(props.draft.radioIds).toEqual(['DD0008']);
     await button('Next').click();
     expect(props.onOpen).toHaveBeenLastCalledWith('fly');

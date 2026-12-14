@@ -9,6 +9,7 @@
   import TextField from '#lib/TextField.svelte';
   import { comparisonKey } from '../comparison-key.js';
   import { distinctValues } from '../flarmnet-search.svelte.js';
+  import SuggestionButtons from '../SuggestionButtons.svelte';
   import TailFin from '../TailFin.svelte';
   import AnswerCard from './AnswerCard.svelte';
   import { configurationNames } from './configuration-names.js';
@@ -58,8 +59,8 @@
   let missingTypeHint = $derived.by(() => {
     if (!draft.suggestions?.databaseAvailable) return undefined;
     let types = draft.suggestions.unknownTypes.join(', ');
-    if (types) return m.flarmnet_unknown_types({ types });
-    return records.length === 0 ? m.flarmnet_no_entry() : undefined;
+    if (types) return m.aircraft_database_unknown_types({ types });
+    return records.length === 0 ? m.aircraft_database_no_entry() : undefined;
   });
 
   function openNext(): void {
@@ -117,7 +118,8 @@
         {#if records.length > 0}
           <span aria-hidden="true" class="i-mdi-check-circle"></span>
           <span>
-            FlarmNet: {[...recordTypes, ...recordCompetitionIds].join(', ') || draft.name}
+            <span class="sr-only">{m.aircraft_database_label()}:</span>
+            {[...recordTypes, ...recordCompetitionIds].join(', ') || draft.name}
           </span>
         {/if}
       </p>
@@ -136,7 +138,7 @@
       {...frame}
       title={typeTitle}
       registration={draft.name}
-      hint={m.flarmnet_types({ types: recordTypes.join(', ') })}
+      hint={m.aircraft_database_types({ types: recordTypes.join(', ') })}
     >
       {#each draft.suggestedPresets as preset (preset.id)}
         <AnswerCard
@@ -198,20 +200,11 @@
             bind:value={draft.competitionId}
           />
         </div>
-        {#if recordCompetitionIds.length > 0}
-          <div class="suggestions">
-            {#each recordCompetitionIds as id (id)}
-              <Button
-                size="large"
-                variant="secondary"
-                aria-pressed={id === competitionId}
-                onclick={() => (draft.competitionId = id)}
-              >
-                FlarmNet: {id}
-              </Button>
-            {/each}
-          </div>
-        {/if}
+        <SuggestionButtons
+          values={recordCompetitionIds}
+          selected={competitionId}
+          onSelect={(id) => (draft.competitionId = id)}
+        />
         <Button type="submit" size="large" disabled={!competitionId}>{m.next()}</Button>
         <Button
           size="large"
@@ -237,7 +230,8 @@
         <AnswerCard
           kind="check"
           label={radioId}
-          detail={detail && `FlarmNet: ${detail}`}
+          {detail}
+          detailFromDatabase
           selected={draft.radioIds.includes(radioId)}
           onclick={() => draft.toggleRadioId(radioId)}
         />
@@ -345,22 +339,5 @@
       flex: 1;
       min-width: 0;
     }
-  }
-
-  .suggestions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-3);
-  }
-
-  /* The selection does not change the width, so the buttons keep their rows. */
-  .suggestions > :global(button) {
-    flex: 1 1 auto;
-    white-space: nowrap;
-  }
-
-  .suggestions > :global(button[aria-pressed='true']) {
-    background: light-dark(var(--color-blue-100), var(--color-blue-950));
-    box-shadow: inset 0 0 0 2px var(--color-action-primary-surface);
   }
 </style>

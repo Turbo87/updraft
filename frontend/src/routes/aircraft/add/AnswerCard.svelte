@@ -1,7 +1,11 @@
 <script lang="ts">
+  import AircraftDatabaseValue from '../AircraftDatabaseValue.svelte';
+
   type Props = {
     label: string;
     detail?: string;
+    /** Marks the detail as a value from the aircraft database. */
+    detailFromDatabase?: boolean;
     onclick: () => void;
     /** `next` answers the question at once. `check` permits several answers. */
     kind?: 'next' | 'check';
@@ -13,6 +17,7 @@
   let {
     label,
     detail,
+    detailFromDatabase = false,
     onclick,
     kind = 'next',
     selected = false,
@@ -38,7 +43,11 @@
   {/if}
   <span class="text">
     <strong>{label}</strong>
-    {#if detail}<span>{detail}</span>{/if}
+    {#if detail}
+      <span>
+        {#if detailFromDatabase}<AircraftDatabaseValue value={detail} />{:else}{detail}{/if}
+      </span>
+    {/if}
   </span>
   {#if kind === 'next'}
     <span aria-hidden="true" class="icon i-mdi-arrow-right"></span>

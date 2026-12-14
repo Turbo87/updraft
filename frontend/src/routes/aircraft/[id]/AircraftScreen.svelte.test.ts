@@ -3,16 +3,18 @@ import { render } from 'vitest-browser-svelte';
 import { page } from 'vitest/browser';
 
 import { fleetFixture } from '#lib/aircraft.fixture.js';
+import { metricUnits } from '#lib/settings.fixture.js';
 import AircraftScreen from './AircraftScreen.svelte';
 
 const aircraft = fleetFixture();
 const [ls8, ask21] = aircraft.aircraft;
 const removeButton = page.getByRole('button', { name: 'Remove aircraft' });
+const configurations = page.getByRole('region', { name: 'Configurations' });
 const confirmation = page.getByRole('alertdialog', { name: 'Remove D-0021?' });
 
 describe('AircraftScreen.svelte', () => {
   it('shows the identity of the aircraft', async () => {
-    render(AircraftScreen, { aircraft: ls8!, active: true, onRemove: vi.fn() });
+    render(AircraftScreen, { aircraft: ls8!, active: true, units: metricUnits, onRemove: vi.fn() });
 
     await expect.element(page.getByText('D-0008')).toBeVisible();
     await expect.element(page.getByText('LS 8', { exact: true })).toBeVisible();
@@ -21,15 +23,49 @@ describe('AircraftScreen.svelte', () => {
   });
 
   it('says that the aircraft has no IDs', async () => {
-    render(AircraftScreen, { aircraft: ask21!, active: true, onRemove: vi.fn() });
+    render(AircraftScreen, {
+      aircraft: ask21!,
+      active: true,
+      units: metricUnits,
+      onRemove: vi.fn(),
+    });
 
     await expect
       .element(page.getByRole('link', { name: 'Identity No competition ID or radio IDs' }))
       .toBeVisible();
   });
 
+  it('links to the values of the only configuration', async () => {
+    render(AircraftScreen, {
+      aircraft: ask21!,
+      active: true,
+      units: metricUnits,
+      onRemove: vi.fn(),
+    });
+
+    let link = page.getByRole('link', { name: 'Polar and wing area 33 @ 95 km/h, 17.95 m²' });
+    let { id } = ask21!.configurations[0]!;
+    let path = `/aircraft/${ask21!.id}/configurations/${id}/polar`;
+    await expect.element(link).toHaveAttribute('href', path);
+    await expect.element(configurations).not.toBeInTheDocument();
+  });
+
+  it('lists several configurations', async () => {
+    render(AircraftScreen, { aircraft: ls8!, active: true, units: metricUnits, onRemove: vi.fn() });
+
+    let [first, second] = ls8!.configurations;
+    for (let [name, id] of [
+      ['15 m 44 @ 102 km/h, 10.5 m²', first!.id],
+      ['18 m 48 @ 99 km/h, 11.4 m²', second!.id],
+    ]) {
+      await expect
+        .element(configurations.getByRole('link', { name }))
+        .toHaveAttribute('href', `/aircraft/${ls8!.id}/configurations/${id}`);
+    }
+  });
+
   it('does not offer to remove the active aircraft', async () => {
-    render(AircraftScreen, { aircraft: ls8!, active: true, onRemove: vi.fn() });
+    render(AircraftScreen, { aircraft: ls8!, active: true, units: metricUnits, onRemove: vi.fn() });
 
     await expect
       .element(page.getByText('To remove this aircraft, activate another one first.'))
@@ -39,7 +75,7 @@ describe('AircraftScreen.svelte', () => {
 
   it('asks before it removes the aircraft', async () => {
     let onRemove = vi.fn().mockResolvedValue(undefined);
-    render(AircraftScreen, { aircraft: ask21!, active: false, onRemove });
+    render(AircraftScreen, { aircraft: ask21!, active: false, units: metricUnits, onRemove });
 
     await removeButton.click();
     await confirmation.getByRole('button', { name: 'Cancel' }).click();
@@ -53,7 +89,7 @@ describe('AircraftScreen.svelte', () => {
 
   it('keeps the confirmation open when the removal fails', async () => {
     let onRemove = vi.fn().mockRejectedValue(new Error('driver stopped'));
-    render(AircraftScreen, { aircraft: ask21!, active: false, onRemove });
+    render(AircraftScreen, { aircraft: ask21!, active: false, units: metricUnits, onRemove });
 
     await removeButton.click();
     await confirmation.getByRole('button', { name: 'Remove aircraft' }).click();

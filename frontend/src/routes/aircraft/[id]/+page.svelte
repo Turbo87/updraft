@@ -8,7 +8,7 @@
   import ScreenScaffold from '#lib/ScreenScaffold.svelte';
   import AircraftScreen from './AircraftScreen.svelte';
 
-  const { aircraft, client } = getAppContext();
+  const { aircraft, client, settings } = getAppContext();
 
   const current = $derived(aircraft.current?.aircraft.find(({ id }) => id === page.params.id));
 
@@ -22,6 +22,7 @@
   <AircraftScreen
     aircraft={current}
     active={current.id === aircraft.current?.activeAircraftId}
+    units={settings.current.units}
     onRemove={() => remove(current.id)}
   />
 {:else}

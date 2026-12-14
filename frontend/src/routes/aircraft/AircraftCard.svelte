@@ -1,11 +1,11 @@
 <script lang="ts">
   import type { PublishedAircraft } from '#lib/protocol/generated/PublishedAircraft.js';
-  import type { PublishedAircraftConfiguration } from '#lib/protocol/generated/PublishedAircraftConfiguration.js';
 
   import { resolve } from '$app/paths';
 
   import { aircraftRegistration } from '#lib/aircraft-label.js';
   import { m } from '#lib/paraglide/messages.js';
+  import { configurationName } from './configuration-label.js';
   import Nameplate from './Nameplate.svelte';
 
   type Props = {
@@ -20,10 +20,6 @@
   let active = $derived(activeConfigurationId !== null);
   let registration = $derived(aircraftRegistration(aircraft));
   let hasChoice = $derived(aircraft.configurations.length > 1);
-
-  function configurationName(configuration: PublishedAircraftConfiguration): string {
-    return configuration.name ?? configuration.presetConfigurationId;
-  }
 </script>
 
 <div role="group" aria-label={registration} aria-current={active || undefined} class={{ active }}>

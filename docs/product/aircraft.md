@@ -7,8 +7,9 @@ configurations, for example 15 m and 18 m. One configuration of one aircraft is
 active. A new installation has an LS 8 with 15 m as the example aircraft.
 
 An aircraft stores the permanent IDs of its preset and of the preset
-configurations. It does not store a copy of the preset values. A corrected
-preset value therefore reaches each stored aircraft after an update.
+configurations. Of the other values, it stores only those that differ from the
+preset. A corrected preset value therefore reaches each stored aircraft that
+does not have an own value.
 
 ## Identity
 
@@ -31,8 +32,12 @@ Instead, one button selects the aircraft. On the active aircraft, this button
 stays and shows "Active", so that the list does not move after a selection.
 
 The edit button opens the page of the aircraft at `/aircraft/<id>`. It links to
-the [identity page](#identity-page). The pilot can remove the aircraft there
-after a confirmation. The core rejects the removal of the active aircraft, so one
+the [identity page](#identity-page) and to the [page for the polar and the wing
+area](#polar-and-wing-area). With several configurations, it lists them instead,
+and the page of each configuration at `/aircraft/<id>/configurations/<id>` has
+this link. Both show the best glide ratio with its speed and the wing area, for
+example "44 @ 102 km/h, 10.5 m²". The pilot can remove the aircraft there after a
+confirmation. The core rejects the removal of the active aircraft, so one
 aircraft always remains.
 
 A button below the list [adds an aircraft](#adding-an-aircraft).
@@ -66,6 +71,46 @@ registration. The page offers the competition IDs and the radio IDs that it
 finds and that the aircraft does not have. One tap adds a value. The type in the
 aircraft database shows only beside a radio ID, because the aircraft keeps the
 values of its preset. An icon marks each value from the aircraft database.
+
+## Polar and wing area
+
+The page at `/aircraft/<id>/configurations/<id>/polar` changes the polar and the
+wing area of one configuration. Speeds, sink, the mass, and the area use the
+[display units](settings.md#display-units).
+
+The polar has three points of speed and sink, and the reference mass at which
+they are valid. The fields accept a positive or a negative sink, and a decimal
+point or a decimal comma. The points can have any order.
+
+**Save** stores the four parts together. Updraft uses the old polar until then,
+because a polar with only a part of the new numbers can look correct and give
+wrong arrival heights. The curve follows the fields. It also shows the best
+glide and the minimum sink at the reference mass.
+
+- **Discard changes** goes back to the saved polar. It shows only while the
+  fields differ from the saved polar. The Back button then asks before it
+  discards the changes.
+- **Use preset** fills in the polar of the preset, and the pilot saves it like
+  other values. It shows only while the saved polar differs from the preset and
+  nothing is unsaved.
+
+Only one of these buttons shows at a time. A dashed line shows the polar that
+this button goes back to, and a legend names both lines.
+
+The glide calculation cannot use each polar. The page then says so and shows the
+points and their curve in red. The pilot cannot save such a polar:
+
+- Two points have the same speed, or the reference mass is not above zero.
+- The curve has no positive minimum of the sink at a positive speed.
+- The sink decreases up to the fastest point.
+
+Updraft saves the wing area when the pilot leaves the field, like a text on the
+identity page. An empty field or the button beside it restores the value of the
+preset.
+
+For an [unknown preset](#persistence), the page says that this version does not
+know it. The pilot can enter own values. They stay when a later version knows the
+preset again.
 
 ## Adding an aircraft
 
@@ -102,7 +147,8 @@ configuration with the current bugs and ballast. A change of the aircraft
 updates both immediately and keeps the bugs and the ballast.
 
 Without a polar, Updraft shows no netto, no relative vario, and no arrival
-heights. This occurs only for a preset that Updraft does not know.
+heights. This occurs only for a preset that Updraft does not know, until the
+pilot enters a polar.
 
 ## Ownership and updates
 
@@ -125,8 +171,9 @@ pilot changes the aircraft.
 Updraft renames an unreadable or malformed file to `aircraft.json.broken`, logs
 a warning, and loads the example aircraft. The next write therefore does not
 destroy the stored data. A later broken file replaces the renamed one. A file
-without a valid active selection is malformed. A file without the registration,
-the competition ID, the radio IDs, or the name of the type is valid.
+without a valid active selection or with an unusable polar is malformed. A file
+without the registration, the competition ID, the radio IDs, the name of the
+type, the polar, or the wing area is valid.
 
 A file can contain a preset ID that Updraft does not know, for example after a
 downgrade. Updraft then logs a warning and keeps the aircraft without preset

@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { PublishedAircraft } from '#lib/protocol/generated/PublishedAircraft.js';
+  import type { UnitSettings } from '#lib/protocol/generated/UnitSettings.js';
 
   import { resolve } from '$app/paths';
 
@@ -10,16 +11,24 @@
   import ListRow from '#lib/ListRow.svelte';
   import { m } from '#lib/paraglide/messages.js';
   import ScreenScaffold from '#lib/ScreenScaffold.svelte';
+  import { configurationName, configurationSummary } from '../configuration-label.js';
   import Nameplate from '../Nameplate.svelte';
+  import ConfigurationRows from './ConfigurationRows.svelte';
 
   type Props = {
     aircraft: PublishedAircraft;
     /** The pilot cannot remove the active aircraft. */
     active: boolean;
+    units: UnitSettings;
     onRemove: () => Promise<void>;
   };
 
-  let { aircraft, active, onRemove }: Props = $props();
+  let { aircraft, active, units, onRemove }: Props = $props();
+
+  const configurationsHeading = $props.id();
+
+  /** With one configuration, its rows show here, without a name. */
+  let [configuration, ...otherConfigurations] = $derived(aircraft.configurations);
 
   let identity = $derived(
     [aircraft.competitionId, ...aircraft.radioIds].filter(Boolean).join(', '),
@@ -62,7 +71,30 @@
         detail={identity || m.identity_empty()}
         size="large"
       />
+      {#if configuration && otherConfigurations.length === 0}
+        <div class="separator"></div>
+        <ConfigurationRows aircraftId={aircraft.id} {configuration} {units} />
+      {/if}
     </Card>
+    {#if otherConfigurations.length > 0}
+      <section aria-labelledby={configurationsHeading}>
+        <h2 id={configurationsHeading}>{m.aircraft_configurations_heading()}</h2>
+        <Card>
+          {#each aircraft.configurations as configuration, index (configuration.id)}
+            {#if index > 0}<div class="separator"></div>{/if}
+            <ListRow
+              href={resolve('/aircraft/[id]/configurations/[configurationId]', {
+                id: aircraft.id,
+                configurationId: configuration.id,
+              })}
+              label={configurationName(configuration)}
+              detail={configurationSummary(configuration, units)}
+              size="large"
+            />
+          {/each}
+        </Card>
+      </section>
+    {/if}
     {#if active}
       <p>{m.remove_active_aircraft_hint()}</p>
     {:else}
@@ -89,6 +121,18 @@
   .sections {
     display: grid;
     gap: var(--space-6);
+  }
+
+  .separator {
+    border-block-start: 1px solid var(--color-separator);
+  }
+
+  h2 {
+    margin: 0 var(--space-1) var(--space-2);
+    color: var(--color-text-muted);
+    font: var(--text-section-title);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
   }
 
   p {

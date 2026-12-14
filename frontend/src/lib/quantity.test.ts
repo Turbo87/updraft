@@ -1,0 +1,51 @@
+import { describe, expect, it } from 'vitest';
+
+import {
+  formatQuantity,
+  massQuantity,
+  parseQuantity,
+  sinkQuantity,
+  speedQuantity,
+  wingAreaQuantity,
+} from './quantity.js';
+
+describe('formatQuantity', () => {
+  it('rounds a value for its unit', () => {
+    expect(formatQuantity(25, speedQuantity('km/h'))).toBe('90');
+    expect(formatQuantity(25, speedQuantity('kt'))).toBe('48.6');
+    expect(formatQuantity(0.6, sinkQuantity('m/s'))).toBe('0.60');
+    expect(formatQuantity(0.6536, sinkQuantity('m/s'))).toBe('0.654');
+    expect(formatQuantity(0.6, sinkQuantity('kt'))).toBe('1.17');
+    expect(formatQuantity(0.6, sinkQuantity('ft/min'))).toBe('118');
+    expect(formatQuantity(346.5, massQuantity('kg'))).toBe('346.5');
+    expect(formatQuantity(346.5, massQuantity('lb'))).toBe('763.9');
+    expect(formatQuantity(10.5, wingAreaQuantity('kg/m²'))).toBe('10.5');
+    expect(formatQuantity(10.5, wingAreaQuantity('lb/ft²'))).toBe('113.02');
+  });
+
+  it('shows a value again as the pilot entered it', () => {
+    for (let [text, quantity] of [
+      ['97.2', speedQuantity('kt')],
+      ['0.655', sinkQuantity('m/s')],
+      ['1.25', sinkQuantity('kt')],
+      ['763.9', massQuantity('lb')],
+      ['113.5', wingAreaQuantity('lb/ft²')],
+    ] as const) {
+      expect(formatQuantity(parseQuantity(text, quantity)!, quantity)).toBe(text);
+    }
+  });
+});
+
+describe('parseQuantity', () => {
+  it('accepts a decimal comma, a decimal point, and spaces', () => {
+    let quantity = massQuantity('kg');
+    expect(parseQuantity(' 346,5 ', quantity)).toBe(346.5);
+    expect(parseQuantity('346.5', quantity)).toBe(346.5);
+  });
+
+  it('rejects an empty text and a text that is not a number', () => {
+    for (let text of ['', ' ', 'abc', '1.2.3', '1e3', 'Infinity', '0x10']) {
+      expect(parseQuantity(text, massQuantity('kg'))).toBeNull();
+    }
+  });
+});

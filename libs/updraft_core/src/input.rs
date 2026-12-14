@@ -140,7 +140,7 @@ pub enum ChangeSetting {
 }
 
 /// Adds an aircraft to the end of the list.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct AddAircraft {
     pub aircraft: crate::Aircraft,
     /// The configuration of the new aircraft that becomes active, or `None` to
@@ -157,7 +157,7 @@ pub struct SelectAircraft {
 }
 
 /// Changes one value of an aircraft.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct ChangeAircraft {
     pub aircraft_id: crate::AircraftId,
     pub change: crate::AircraftChange,

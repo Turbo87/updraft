@@ -452,7 +452,9 @@ mod tests {
               "altitude": "m",
               "distance": "km",
               "speed": "km/h",
-              "verticalSpeed": "m/s"
+              "verticalSpeed": "m/s",
+              "mass": "kg",
+              "wingLoading": "kg/m²"
             }
           }
         }

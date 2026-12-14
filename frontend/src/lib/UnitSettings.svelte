@@ -1,9 +1,11 @@
 <script lang="ts">
   import type { AltitudeUnit } from '#lib/protocol/generated/AltitudeUnit.js';
   import type { DistanceUnit } from '#lib/protocol/generated/DistanceUnit.js';
+  import type { MassUnit } from '#lib/protocol/generated/MassUnit.js';
   import type { SpeedUnit } from '#lib/protocol/generated/SpeedUnit.js';
   import type { UnitSettings } from '#lib/protocol/generated/UnitSettings.js';
   import type { VerticalSpeedUnit } from '#lib/protocol/generated/VerticalSpeedUnit.js';
+  import type { WingLoadingUnit } from '#lib/protocol/generated/WingLoadingUnit.js';
 
   import InlineChoiceGroup from '#lib/InlineChoiceGroup.svelte';
   import { m } from '#lib/paraglide/messages.js';
@@ -37,6 +39,16 @@
     { value: 'kt', label: 'kt' },
     { value: 'ft/min', label: 'ft/min' },
   ] satisfies ReadonlyArray<{ value: VerticalSpeedUnit; label: string }>;
+
+  const massOptions = [
+    { value: 'kg', label: 'kg' },
+    { value: 'lb', label: 'lb' },
+  ] satisfies ReadonlyArray<{ value: MassUnit; label: string }>;
+
+  const wingLoadingOptions = [
+    { value: 'kg/m²', label: 'kg/m², m²' },
+    { value: 'lb/ft²', label: 'lb/ft², ft²' },
+  ] satisfies ReadonlyArray<{ value: WingLoadingUnit; label: string }>;
 </script>
 
 <div class="selections">
@@ -67,6 +79,20 @@
     options={verticalSpeedOptions}
     value={units.verticalSpeed}
     onChange={(verticalSpeed) => onUnitsChange({ ...units, verticalSpeed })}
+  />
+  <InlineChoiceGroup
+    name="mass"
+    legend={m.mass_label()}
+    options={massOptions}
+    value={units.mass}
+    onChange={(mass) => onUnitsChange({ ...units, mass })}
+  />
+  <InlineChoiceGroup
+    name="wingLoading"
+    legend={m.wing_loading_and_area_label()}
+    options={wingLoadingOptions}
+    value={units.wingLoading}
+    onChange={(wingLoading) => onUnitsChange({ ...units, wingLoading })}
   />
 </div>
 

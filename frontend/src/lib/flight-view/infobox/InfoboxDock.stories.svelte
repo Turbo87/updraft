@@ -3,12 +3,13 @@
 
   import { defineMeta } from '@storybook/sveltekit';
 
+  import { metricUnits } from '#lib/settings.fixture.js';
   import { EMPTY_INSTRUMENTS } from '#lib/stores/instruments.svelte.js';
   import { flightInfoboxes } from './fields';
   import InfoboxDock from './InfoboxDock.svelte';
   import { INFOBOX_INSTRUMENTS } from './instruments.fixture';
 
-  const units = { altitude: 'm', distance: 'km', speed: 'km/h', verticalSpeed: 'm/s' } as const;
+  const units = metricUnits;
   const { Story } = defineMeta({
     title: 'Flight View/InfoboxDock',
     component: InfoboxDock,

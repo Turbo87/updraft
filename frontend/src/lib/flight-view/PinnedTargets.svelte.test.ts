@@ -4,7 +4,7 @@ import { expect, it } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 import { page } from 'vitest/browser';
 
-import { settingsFixture } from '#lib/settings.fixture.js';
+import { metricUnits, settingsFixture } from '#lib/settings.fixture.js';
 import PinnedTargets from './PinnedTargets.svelte';
 
 it('displays pin guidance with units and updates missing and stale values', async () => {
@@ -31,7 +31,7 @@ it('displays pin guidance with units and updates missing and stale values', asyn
     },
   };
   let units = settingsFixture({
-    units: { altitude: 'ft', distance: 'nm', speed: 'kt', verticalSpeed: 'ft/min' },
+    units: { ...metricUnits, altitude: 'ft', distance: 'nm', speed: 'kt', verticalSpeed: 'ft/min' },
   }).units;
   let screen = await render(PinnedTargets, { pins: [pin], units, hasPrimary: false });
   await expect.element(page.getByRole('link')).toHaveAttribute('href', '/pinned-targets/5');

@@ -52,8 +52,10 @@ exports[`FakeClient > delivers onboarding topics when a subscriber connects 1`] 
       "units": {
         "altitude": "m",
         "distance": "km",
+        "mass": "kg",
         "speed": "km/h",
         "verticalSpeed": "m/s",
+        "wingLoading": "kg/m²",
       },
     },
   },
@@ -69,7 +71,69 @@ exports[`FakeClient > delivers onboarding topics when a subscriber connects 1`] 
             {
               "id": "00000000-0000-4000-8000-000000000002",
               "name": "15 m",
+              "polar": {
+                "evaluation": {
+                  "bestGlideRatio": 43.5830896686882,
+                  "bestGlideSpeedMetersPerSecond": 28.351357800717697,
+                  "coefficients": [
+                    0.0023489999999999982,
+                    -0.11024999999999986,
+                    1.8881249999999974,
+                  ],
+                  "minSinkMetersPerSecond": 0.5944827586206893,
+                  "minSinkSpeedMetersPerSecond": 23.467432950191558,
+                },
+                "values": {
+                  "points": [
+                    {
+                      "sinkMetersPerSecond": 0.6,
+                      "speedMetersPerSecond": 25,
+                    },
+                    {
+                      "sinkMetersPerSecond": 0.97,
+                      "speedMetersPerSecond": 36.11111111111111,
+                    },
+                    {
+                      "sinkMetersPerSecond": 1.92,
+                      "speedMetersPerSecond": 47.22222222222222,
+                    },
+                  ],
+                  "referenceMassKilograms": 346.5,
+                },
+              },
               "presetConfigurationId": "15m",
+              "presetPolar": {
+                "evaluation": {
+                  "bestGlideRatio": 43.5830896686882,
+                  "bestGlideSpeedMetersPerSecond": 28.351357800717697,
+                  "coefficients": [
+                    0.0023489999999999982,
+                    -0.11024999999999986,
+                    1.8881249999999974,
+                  ],
+                  "minSinkMetersPerSecond": 0.5944827586206893,
+                  "minSinkSpeedMetersPerSecond": 23.467432950191558,
+                },
+                "values": {
+                  "points": [
+                    {
+                      "sinkMetersPerSecond": 0.6,
+                      "speedMetersPerSecond": 25,
+                    },
+                    {
+                      "sinkMetersPerSecond": 0.97,
+                      "speedMetersPerSecond": 36.11111111111111,
+                    },
+                    {
+                      "sinkMetersPerSecond": 1.92,
+                      "speedMetersPerSecond": 47.22222222222222,
+                    },
+                  ],
+                  "referenceMassKilograms": 346.5,
+                },
+              },
+              "presetWingArea": 10.5,
+              "wingArea": 10.5,
             },
           ],
           "id": "00000000-0000-4000-8000-000000000001",

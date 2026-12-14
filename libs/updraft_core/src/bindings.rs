@@ -24,6 +24,7 @@ pub fn generate(output_dir: &Path) -> std::io::Result<()> {
     crate::AircraftSuggestions::export_all(&config).map_err(std::io::Error::other)?;
     crate::ChangeSetting::export_all(&config).map_err(std::io::Error::other)?;
     crate::NewAircraft::export_all(&config).map_err(std::io::Error::other)?;
+    crate::PolarPreview::export_all(&config).map_err(std::io::Error::other)?;
     crate::PositionGlide::export_all(&config).map_err(std::io::Error::other)?;
     crate::Task::export_all(&config).map_err(std::io::Error::other)?;
     crate::TaskCommand::export_all(&config).map_err(std::io::Error::other)?;

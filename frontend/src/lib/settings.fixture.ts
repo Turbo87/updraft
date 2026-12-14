@@ -1,4 +1,14 @@
 import type { Settings } from '#lib/protocol/generated/Settings.js';
+import type { UnitSettings } from '#lib/protocol/generated/UnitSettings.js';
+
+export const metricUnits: UnitSettings = {
+  altitude: 'm',
+  distance: 'km',
+  speed: 'km/h',
+  verticalSpeed: 'm/s',
+  mass: 'kg',
+  wingLoading: 'kg/m²',
+};
 
 export function settingsFixture(overrides: Partial<Settings> = {}): Settings {
   return {
@@ -14,12 +24,6 @@ export function settingsFixture(overrides: Partial<Settings> = {}): Settings {
     energyCompensation: true,
     flarmPositionCorrection: true,
     ...overrides,
-    units: {
-      altitude: 'm',
-      distance: 'km',
-      speed: 'km/h',
-      verticalSpeed: 'm/s',
-      ...overrides.units,
-    },
+    units: { ...metricUnits, ...overrides.units },
   };
 }

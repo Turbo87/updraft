@@ -150,6 +150,9 @@ Unit settings are independent selections for:
 - distance: kilometres, miles, or nautical miles
 - horizontal speed: kilometres per hour, knots, or miles per hour
 - vertical speed: metres per second, knots, or feet per minute
+- mass: kilograms or pounds
+- wing loading: kg/m² or lb/ft². This selection also sets the unit of the wing
+  area, m² or ft².
 
 The core and protocol retain canonical SI values. Frontend presentation code
 converts and formats values with the active unit settings.

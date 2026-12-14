@@ -4,6 +4,8 @@ import { describe, expect, it } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 import { page } from 'vitest/browser';
 
+import { metricUnits } from '#lib/settings.fixture.js';
+
 import '../../../../../app.css';
 
 import { AIRSPACE_BROWSER_FIXTURE } from '#lib/map/airspace.fixture.js';
@@ -41,7 +43,7 @@ function renderResults(results: Pick<Props, 'waypoints' | 'airspaces' | 'traffic
     position,
     locale: 'en',
     ownship: null,
-    units: { altitude: 'm', distance: 'km', speed: 'km/h', verticalSpeed: 'm/s' },
+    units: metricUnits,
     climbAverageMethod: 'smoothed20s',
   });
 }

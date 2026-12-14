@@ -18,7 +18,9 @@ expression: contents
     "altitude": "ft",
     "distance": "nm",
     "speed": "kt",
-    "verticalSpeed": "ft/min"
+    "verticalSpeed": "ft/min",
+    "mass": "lb",
+    "wingLoading": "lb/ft²"
   },
   "externalDevices": [
     {

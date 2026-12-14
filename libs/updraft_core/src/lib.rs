@@ -4,6 +4,7 @@
 //! It performs no I/O, spawns no threads, and reads no clocks.
 
 mod aircraft;
+mod aircraft_polar;
 mod aircraft_suggestions;
 mod airspace;
 mod arrival_reserve;
@@ -41,6 +42,10 @@ pub use aircraft::{
     AircraftId, AircraftProfiles, ChangeAircraftError, InvalidRadioId, NewAircraft,
     PublishedAircraft, PublishedAircraftConfiguration, PublishedAircraftProfiles, RadioId,
     RemoveAircraftError, UnknownAircraft,
+};
+pub use aircraft_polar::{
+    AircraftPolar, InvalidPolar, InvalidWingArea, PolarEvaluation, PolarPoint, PolarPreview,
+    PolarValues, PublishedPolar, WingArea,
 };
 pub use aircraft_suggestions::{
     AircraftPreset, AircraftPresetConfiguration, AircraftPresetFamily, AircraftSuggestionRecord,
@@ -85,8 +90,8 @@ pub use qnh::{InvalidQnh, Qnh};
 pub use recording::{FlightBoundaryQuestion, Sample, StoredSample};
 pub use sensor_fusion::{FusionInputs, SensorFusion};
 pub use settings::{
-    AltitudeUnit, ClimbAverageMethod, DistanceUnit, HillshadeDirection, Locale, Settings,
-    SettingsSnapshot, SpeedUnit, TrailColorMode, UnitSettings, VerticalSpeedUnit,
+    AltitudeUnit, ClimbAverageMethod, DistanceUnit, HillshadeDirection, Locale, MassUnit, Settings,
+    SettingsSnapshot, SpeedUnit, TrailColorMode, UnitSettings, VerticalSpeedUnit, WingLoadingUnit,
 };
 pub use signal_state::SignalState;
 pub use time::Timestamp;

@@ -118,6 +118,43 @@ test('changes the identity of an aircraft', async ({ page, app }) => {
   ]);
 });
 
+test('changes the polar of a configuration', async ({ page, app }) => {
+  let fleet = fleetFixture();
+  let ls8 = fleet.aircraft[0]!;
+  let configuration = ls8.configurations[1]!;
+  await app.open('/aircraft');
+  await app.emit({ topic: 'aircraft', value: fleet });
+  await page.getByRole('link', { name: 'Edit D-0008' }).click();
+  await page.getByRole('link', { name: '18 m' }).click();
+  await page.getByRole('link', { name: 'Polar and wing area' }).click();
+
+  // Enter goes to the next field.
+  await page.getByRole('textbox', { name: 'Sink of point 3' }).fill('1.9');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('380');
+  await expect(page.getByRole('textbox', { name: 'Reference mass' })).toHaveValue('380');
+
+  // The system Back button asks before it discards the changes.
+  await page.goBack();
+  let question = page.getByRole('alertdialog', { name: 'Discard the changes?' });
+  await expect(question).toBeVisible();
+  await page.goBack();
+  await expect(question).toBeHidden();
+  await expect(page.getByRole('textbox', { name: 'Reference mass' })).toHaveValue('380');
+
+  await page.getByRole('button', { name: 'Save' }).click();
+  let polar = {
+    points: configuration.polar!.values.points.with(2, {
+      ...configuration.polar!.values.points[2],
+      sinkMetersPerSecond: 1.9,
+    }),
+    referenceMassKilograms: 380,
+  };
+  expect(await app.settingsCommands()).toEqual([
+    ['changeAircraft', ls8.id, { type: 'polar', configurationId: configuration.id, polar }],
+  ]);
+});
+
 test('starts again when the answers are gone', async ({ page, app }) => {
   await app.open('/aircraft/add/fly');
 

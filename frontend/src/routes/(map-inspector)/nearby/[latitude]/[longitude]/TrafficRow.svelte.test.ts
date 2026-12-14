@@ -5,6 +5,8 @@ import { describe, expect, it } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 import { page } from 'vitest/browser';
 
+import { metricUnits } from '#lib/settings.fixture.js';
+
 import '../../../../../app.css';
 
 import { trafficTarget } from '#lib/traffic.fixture.js';
@@ -39,7 +41,7 @@ function renderRow(props: Partial<ComponentProps<typeof TrafficRow>> = {}) {
   return render(TrafficRow, {
     traffic: { id: ID, target, available: true },
     ownship,
-    units: { altitude: 'm', distance: 'km', speed: 'km/h', verticalSpeed: 'm/s' },
+    units: metricUnits,
     climbAverageMethod: 'smoothed20s',
     locale: 'en',
     ...props,
@@ -77,7 +79,7 @@ describe('TrafficRow.svelte', () => {
 
   it('shows the relative altitude above the MSL altitude', async () => {
     await renderRow({
-      units: { altitude: 'ft', distance: 'km', speed: 'km/h', verticalSpeed: 'kt' },
+      units: { ...metricUnits, altitude: 'ft', verticalSpeed: 'kt' },
     });
 
     let relative = page.getByText(/^\+820\s*ft$/);
@@ -133,7 +135,7 @@ describe('TrafficRow.svelte', () => {
     await renderRow({
       traffic: { id: ID, target: glider, available: true },
       climbAverageMethod: 'normalizedEma',
-      units: { altitude: 'm', distance: 'km', speed: 'km/h', verticalSpeed: 'ft/min' },
+      units: { ...metricUnits, verticalSpeed: 'ft/min' },
     });
 
     await expect.element(page.getByText(/^\+157\s*ft\/min$/)).toBeVisible();

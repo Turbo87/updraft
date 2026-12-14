@@ -26,7 +26,14 @@ describe('SettingsStore', () => {
       trailDriftCompensation: true,
       ownshipDeadReckoning: false,
       debugRecording: false,
-      units: { altitude: 'ft', distance: 'nm', speed: 'kt', verticalSpeed: 'ft/min' },
+      units: {
+        altitude: 'ft',
+        distance: 'nm',
+        speed: 'kt',
+        verticalSpeed: 'ft/min',
+        mass: 'lb',
+        wingLoading: 'lb/ft²',
+      },
     });
     store.apply({ topic: 'settings', value: structuredClone(value) });
 
@@ -53,7 +60,14 @@ describe('SettingsStore', () => {
       debugRecording: false,
       energyCompensation: true,
       flarmPositionCorrection: true,
-      units: { altitude: 'm', distance: 'km', speed: 'km/h', verticalSpeed: 'm/s' },
+      units: {
+        altitude: 'm',
+        distance: 'km',
+        speed: 'km/h',
+        verticalSpeed: 'm/s',
+        mass: 'kg',
+        wingLoading: 'kg/m²',
+      },
     });
   });
 });

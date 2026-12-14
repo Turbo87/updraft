@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process';
 
 import { expect } from '@playwright/test';
 
-import { settingsFixture } from '../../frontend/src/lib/settings.fixture';
+import { metricUnits, settingsFixture } from '../../frontend/src/lib/settings.fixture';
 import { test } from './app';
 
 const EXPECTED_BUILD_COMMIT_SHA = execFileSync('git', ['rev-parse', 'HEAD'], {
@@ -45,7 +45,7 @@ test.describe('with an unsupported browser language', () => {
     let altitude = page.getByRole('group', { name: 'Höhe', exact: true });
     await expect(altitude.getByRole('radio', { name: 'm', exact: true })).toBeChecked();
     await altitude.getByText('ft', { exact: true }).click();
-    let units = { altitude: 'ft', distance: 'km', speed: 'km/h', verticalSpeed: 'm/s' } as const;
+    let units = { ...metricUnits, altitude: 'ft' as const };
     expect(await app.settingsCommands()).toEqual([
       ['changeSetting', { type: 'locale', locale: 'de' }],
       ['changeSetting', { type: 'units', units }],

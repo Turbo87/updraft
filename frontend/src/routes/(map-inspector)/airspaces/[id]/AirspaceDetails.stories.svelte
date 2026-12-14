@@ -6,6 +6,7 @@
 
   import { INFOBOX_INSTRUMENTS } from '#lib/flight-view/infobox/instruments.fixture.js';
   import { AIRSPACE_BROWSER_FIXTURE } from '#lib/map/airspace.fixture.js';
+  import { metricUnits } from '#lib/settings.fixture.js';
   import AirspaceDetails from './AirspaceDetails.svelte';
 
   function createMap({ data, error }: { data?: GeoJSON.FeatureCollection; error?: Error }): Map {
@@ -30,7 +31,7 @@
     title: 'Airspace details/AirspaceDetails',
     component: AirspaceDetails,
     args: {
-      units: { altitude: 'm', distance: 'km', speed: 'km/h', verticalSpeed: 'm/s' },
+      units: metricUnits,
       instruments: INFOBOX_INSTRUMENTS,
       qnh: 1008,
       horizontalDistance: { meters: 3210, stale: false },

@@ -79,7 +79,8 @@ export type SettingsCommand =
   | ['setFlarmPositionCorrection', boolean]
   | ['setMacCready', number]
   | ['setBugs', number]
-  | ['setBallast', number]
+  | ['setWater', number, Record<string, number>]
+  | ['setTankWater', string, number]
   | ['setQnh', number];
 
 /**
@@ -520,8 +521,12 @@ export class FakeClient implements UpdraftClient {
     this.settingsCommands.push(['setBugs', bugs]);
   }
 
-  async setBallast(ballast: number): Promise<void> {
-    this.settingsCommands.push(['setBallast', ballast]);
+  async setWater(total: number, start: Record<string, number>): Promise<void> {
+    this.settingsCommands.push(['setWater', total, start]);
+  }
+
+  async setTankWater(tank: string, liters: number): Promise<void> {
+    this.settingsCommands.push(['setTankWater', tank, liters]);
   }
 
   async setQnh(qnh: number): Promise<void> {

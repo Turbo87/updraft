@@ -16,6 +16,8 @@
     macCready: DisplayValue;
     /** The bugs in percent. */
     bugs: number;
+    /** The water in all tanks, or `null` to hide it. */
+    water: DisplayValue | null;
     onOpenPerformance: () => void;
     /** The QNH in hPa. */
     qnh: number;
@@ -29,6 +31,7 @@
     aircraft,
     macCready,
     bugs,
+    water,
     onOpenPerformance,
     qnh,
     onOpenQnh,
@@ -66,6 +69,7 @@
         <div class="values">
           {@render flightValue('MC', macCready)}
           {@render flightValue(m.bugs_label(), { value: bugs.toFixed(0), unit: '%' })}
+          {#if water}{@render flightValue(m.water_label(), water)}{/if}
         </div>
         <ListRow
           href={resolve('/(control-sheet)/qnh')}
@@ -91,12 +95,6 @@
           label={m.aircraft_heading()}
           size="large"
           value={aircraft ?? ''}
-        />
-        <ListRow
-          href={resolve('/flight-controls')}
-          icon="i-mdi-tune"
-          label={m.flight_controls_heading()}
-          size="large"
         />
       </div>
     </Card>

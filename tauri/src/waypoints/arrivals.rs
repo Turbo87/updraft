@@ -83,8 +83,8 @@ mod tests {
     use std::{collections::BTreeMap, sync::Arc};
     use updraft_core::{
         AddAircraft, Aircraft, AircraftConfigurationId, ChangeSetting, Fix, Input, InternalGps,
-        MacCready, ReplaceWaypointCatalog, SetBallast, SetBugs, SetMacCready, SettingsSnapshot,
-        WaypointCatalog, WaypointSource,
+        MacCready, ReplaceWaypointCatalog, SetBugs, SetMacCready, SetWater, SettingsSnapshot,
+        Water, WaypointCatalog, WaypointSource,
     };
     use updraft_geo::LatLon;
     use updraft_units::{Angle, EllipsoidAltitude, Length};
@@ -163,10 +163,11 @@ mod tests {
         let bugs = assert_ok!(10.0.try_into());
         let bugs_margin = updated_margin(&driver.handle, &mut results, SetBugs { bugs }).await;
         assert_lt!(bugs_margin, mc_margin);
-        let ballast = assert_ok!(100.0.try_into());
-        let ballast_margin =
-            updated_margin(&driver.handle, &mut results, SetBallast { ballast }).await;
-        assert_ne!(ballast_margin, bugs_margin);
+        let total = assert_ok!(100.0.try_into());
+        let start = Water::default();
+        let water_margin =
+            updated_margin(&driver.handle, &mut results, SetWater { total, start }).await;
+        assert_ne!(water_margin, bugs_margin);
         let id = uuid::Uuid::nil();
         let aircraft: Aircraft = assert_ok!(serde_json::from_value(serde_json::json!({
             "id": id,
@@ -177,7 +178,7 @@ mod tests {
         let fly = Some(AircraftConfigurationId(id));
         let add = AddAircraft { aircraft, fly };
         let polar_margin = updated_margin(&driver.handle, &mut results, add).await;
-        assert_ne!(polar_margin, ballast_margin);
+        assert_ne!(polar_margin, water_margin);
         let reserve = assert_ok!(300.0.try_into());
         let change = ChangeSetting::ArrivalReserve { reserve };
         let reserve_margin = updated_margin(&driver.handle, &mut results, change).await;

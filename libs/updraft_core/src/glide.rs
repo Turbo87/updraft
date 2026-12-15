@@ -14,7 +14,7 @@ use updraft_waypoint::{Waypoint, WaypointKind};
 pub struct GlideSnapshot {
     pub waypoints: WaypointSnapshot,
     pub instruments: Instruments,
-    /// The polar with the current ballast and bugs, or `None` when the aircraft has no polar.
+    /// The polar with the current water and bugs, or `None` when the aircraft has no polar.
     pub polar: Option<GlidePolar>,
     pub mac_cready: MacCready,
     pub arrival_reserve: ArrivalReserve,

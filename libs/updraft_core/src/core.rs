@@ -5,9 +5,9 @@ use crate::external_device::{ExternalDevices, InvalidExternalDeviceOrder, Unknow
 use crate::fix::{Fix, FixTime, UtcInstant, UtcTime};
 use crate::input::{
     AddExternalDevice, Bytes, ChangeSetting, ConnectionChanged, DeleteExternalDevice,
-    EditExternalDevice, GetAirspaceSnapshot, Input, InternalGps, ReorderExternalDevices,
-    SetBallast, SetBugs, SetEnergyCompensation, SetExternalDeviceEnabled,
-    SetFlarmPositionCorrection, SetMacCready, SetQnh, Start, Tick, Update, UtcTick,
+    EditExternalDevice, GetAirspaceSnapshot, Input, InternalGps, ReorderExternalDevices, SetBugs,
+    SetEnergyCompensation, SetExternalDeviceEnabled, SetFlarmPositionCorrection, SetMacCready,
+    SetQnh, SetTankWater, SetWater, Start, Tick, Update, UtcTick,
 };
 use crate::ownship::{
     DomainState, GpsCandidate, GpsSnapshot, SourceId, Timed, select_gps_candidate,
@@ -996,12 +996,23 @@ impl Input for SetBugs {
     }
 }
 
-impl Input for SetBallast {
+impl Input for SetWater {
+    type Response = ();
+
+    fn apply_to(self, core: &mut Core, _: Timestamp) -> Update<()> {
+        let tanks = core.aircraft.active_water_tanks();
+        Update::effects(core.change_glide_performance(|core| {
+            core.glide_performance.water = self.start.with_total(self.total, &tanks);
+        }))
+    }
+}
+
+impl Input for SetTankWater {
     type Response = ();
 
     fn apply_to(self, core: &mut Core, _: Timestamp) -> Update<()> {
         Update::effects(core.change_glide_performance(|core| {
-            core.glide_performance.ballast = self.ballast;
+            core.glide_performance.water.set(&self.tank, self.amount);
         }))
     }
 }
@@ -1234,7 +1245,7 @@ impl Core {
     fn persist_values_of_the_day(&mut self) -> Option<Effect> {
         let values = ValuesOfTheDay {
             last_ran: self.device_utc?.value,
-            glide_performance: self.glide_performance,
+            glide_performance: self.glide_performance.clone(),
             qnh: self.qnh,
         };
         if let Some(persisted) = &self.persisted_values_of_the_day
@@ -1242,7 +1253,7 @@ impl Core {
         {
             return None;
         }
-        self.persisted_values_of_the_day = Some(values);
+        self.persisted_values_of_the_day = Some(values.clone());
         Some(Effect::PersistValuesOfTheDay(values))
     }
 
@@ -1252,7 +1263,7 @@ impl Core {
         let topic = self.glide_performance_topic();
         let instruments = self.instruments();
         change(self);
-        self.sensor_fusion.set_polar(self.glide_polar());
+        self.apply_glide_performance();
         let mut effects = Vec::new();
         let changed = self.glide_performance_topic();
         if changed != topic {
@@ -1263,6 +1274,15 @@ impl Core {
             effects.push(Effect::emit(changed.as_topic()));
         }
         effects
+    }
+
+    /// Reduces the water to the tanks of the active configuration, and passes the
+    /// polar to the sensor fusion.
+    fn apply_glide_performance(&mut self) {
+        let tanks = self.aircraft.active_water_tanks();
+        let water = &mut self.glide_performance.water;
+        *water = water.reduced_to_fit(&tanks);
+        self.sensor_fusion.set_polar(self.glide_polar());
     }
 
     fn glide_performance_topic(&self) -> Topic {
@@ -1594,7 +1614,7 @@ impl Input for crate::RestoreValuesOfTheDay {
         if self.values.survive_a_start_at(self.utc) {
             core.glide_performance = self.values.glide_performance;
             core.qnh = self.values.qnh;
-            core.sensor_fusion.set_polar(core.glide_polar());
+            core.apply_glide_performance();
         }
         Update::empty()
     }

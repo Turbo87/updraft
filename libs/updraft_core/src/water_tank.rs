@@ -13,6 +13,12 @@ use std::num::NonZeroU32;
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct WaterTanks(Vec<WaterTank>);
 
+impl WaterTanks {
+    pub fn iter(&self) -> std::slice::Iter<'_, WaterTank> {
+        self.0.iter()
+    }
+}
+
 /// A water tank, or a group of tanks that the pilot fills and dumps together.
 #[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
@@ -23,6 +29,20 @@ pub struct WaterTank {
     /// How the tank dumps in flight, or `null` if the pilot cannot dump it in
     /// flight.
     pub dump: Option<WaterTankDump>,
+}
+
+impl WaterTank {
+    /// Returns the form of the name that identifies the same tank in all
+    /// configurations.
+    pub(crate) fn key(&self) -> String {
+        Self::key_of(&self.name)
+    }
+
+    /// Returns the form of `name` that [`WaterTank::key()`] returns for a tank with
+    /// this name.
+    pub(crate) fn key_of(name: &str) -> String {
+        name.trim().to_lowercase()
+    }
 }
 
 /// The dump of a [`WaterTank`] in flight.
@@ -48,7 +68,7 @@ impl TryFrom<Vec<WaterTank>> for WaterTanks {
     fn try_from(tanks: Vec<WaterTank>) -> Result<Self, InvalidWaterTanks> {
         let mut names = HashSet::new();
         for tank in &tanks {
-            let name = tank.name.trim().to_lowercase();
+            let name = tank.key();
             if name.is_empty() {
                 return Err(InvalidWaterTanks::MissingName);
             }

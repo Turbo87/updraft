@@ -222,7 +222,13 @@ export interface UpdraftClient {
   /** Answers the flight boundary question with Continue flight. */
   continueFlight(): Promise<void>;
   setBugs(bugs: number): Promise<void>;
-  setBallast(ballast: number): Promise<void>;
+  /**
+   * Sets the water in all tanks together, in liters. `start` has the liters in each tank
+   * by its name and gives the ratio between the tanks.
+   */
+  setWater(total: number, start: Record<string, number>): Promise<void>;
+  /** Sets the water in the tank with this name, in liters. */
+  setTankWater(tank: string, liters: number): Promise<void>;
   /** Sets the QNH in hPa. Rejects a value outside 850 hPa to 1100 hPa. */
   setQnh(qnh: number): Promise<void>;
   selectDataFile(): Promise<SelectedDataFile | null>;

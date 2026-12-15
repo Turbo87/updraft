@@ -13,6 +13,8 @@
   units={settings.current.units}
   setMacCready={(value) => client.setMacCready(value)}
   setBugs={(value) => client.setBugs(value)}
+  setWater={(total, start) => client.setWater(total, start)}
+  setTankWater={(tank, liters) => client.setTankWater(tank, liters)}
   onCoveredArea={setCoveredArea}
   onClose={closeControlSheet}
 />

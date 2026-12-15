@@ -2,7 +2,7 @@ import type { ComponentProps } from 'svelte';
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { render } from 'vitest-browser-svelte';
-import { page } from 'vitest/browser';
+import { page, userEvent } from 'vitest/browser';
 
 import { glidePerformanceFixture } from '#lib/glide-performance.fixture.js';
 import { applyLocaleSetting } from '#lib/i18n.svelte.js';
@@ -17,6 +17,8 @@ function props() {
     units: metricUnits,
     setMacCready: vi.fn().mockResolvedValue(undefined),
     setBugs: vi.fn().mockResolvedValue(undefined),
+    setWater: vi.fn().mockResolvedValue(undefined),
+    setTankWater: vi.fn().mockResolvedValue(undefined),
     onCoveredArea: () => {},
     onClose: () => {},
   } satisfies ComponentProps<typeof PerformanceSheet>;
@@ -34,12 +36,20 @@ describe('PerformanceSheet.svelte', () => {
     let performance = glidePerformanceFixture({
       macCready: 1.3,
       wingLoadingKilogramsPerSquareMeter: 46.54,
+      water: [
+        { name: 'Flügel', capacityLiters: 175.5, liters: 100 },
+        { name: 'Heck', capacityLiters: 5.2, liters: 2.8 },
+      ],
     });
     render(PerformanceSheet, { ...props(), performance });
     let region = page.getByRole('region', { name: 'Flugleistung' });
     await expect.element(region).toHaveTextContent('MC 1,3 m/s');
     await expect.element(region).toHaveTextContent('46,5 kg/m²');
+    await expect.element(region).toHaveTextContent('/ 180,7 L');
     await expect.element(button('MC um 0,1 m/s erhöhen')).toBeVisible();
+    await button('Einzelne Tanks').click();
+    await expect.element(region).toHaveTextContent('Heck 2,8 / 5,2 L');
+    await expect.element(button('Heck um 0,5 L erhöhen')).toBeVisible();
   });
 
   it.each([
@@ -124,5 +134,128 @@ describe('PerformanceSheet.svelte', () => {
     render(PerformanceSheet, { ...props(), [command]: fail });
     await button(name).click();
     await expect.element(page.getByRole('alert')).toHaveTextContent(message);
+  });
+
+  describe('water', () => {
+    let water = [
+      { name: 'Wing', capacityLiters: 150, liters: 100 },
+      { name: 'Outer wing', capacityLiters: 40, liters: 10 },
+      { name: 'Tail', capacityLiters: 5.8, liters: 3 },
+    ];
+    let bar = page.getByRole('slider', { name: 'Water' });
+
+    /** Moves the pointer to each of `changes`, in liters from the start of the drag. */
+    function drag(element: Element, capacity: number, changes: number[]) {
+      let { left, top, width } = element.getBoundingClientRect();
+      let start = left + width / 2;
+      let send = (type: string, clientX: number) =>
+        element.dispatchEvent(
+          new PointerEvent(type, { clientX, clientY: top + 10, pointerId: 1, bubbles: true }),
+        );
+      element.setPointerCapture = () => {};
+      send('pointerdown', start);
+      // The first movement only starts the drag.
+      let origin = start + 10;
+      send('pointermove', origin);
+      for (let change of changes) send('pointermove', origin + (change / capacity) * width);
+      send('pointerup', origin);
+    }
+
+    it('changes all tanks from the water at the start of the drag', async () => {
+      let performance = glidePerformanceFixture({ water });
+      let { setWater, ...others } = props();
+      let view = await render(PerformanceSheet, { ...others, performance, setWater });
+      await expect.element(bar).toHaveTextContent('Water 113 / 195.8 L');
+
+      let start = { Wing: 100, 'Outer wing': 10, Tail: 3 };
+      drag(bar.element(), 195.8, [-13]);
+      await vi.waitFor(() => expect(setWater).toHaveBeenLastCalledWith(100, start));
+      await expect.element(bar).toHaveTextContent('100 / 195.8 L');
+
+      let emptied = water.map((tank) => ({ ...tank, liters: 0 }));
+      drag(bar.element(), 195.8, [-200]);
+      await vi.waitFor(() => expect(setWater).toHaveBeenLastCalledWith(0, start));
+      await view.rerender({ performance: glidePerformanceFixture({ water: emptied }) });
+      drag(bar.element(), 195.8, [300]);
+      let empty = { Wing: 0, 'Outer wing': 0, Tail: 0 };
+      await vi.waitFor(() => expect(setWater).toHaveBeenLastCalledWith(195.8, empty));
+    });
+
+    it('does not change the water with a tap', async () => {
+      let { setWater, ...others } = props();
+      let performance = glidePerformanceFixture({ water });
+      render(PerformanceSheet, { ...others, performance, setWater });
+      await bar.click();
+      expect(setWater).not.toHaveBeenCalled();
+    });
+
+    it('changes the water with the keyboard', async () => {
+      let { setWater, ...others } = props();
+      let performance = glidePerformanceFixture({ water });
+      render(PerformanceSheet, { ...others, performance, setWater });
+      (bar.element() as HTMLElement).focus();
+      await userEvent.keyboard('{ArrowRight}');
+      expect(setWater).toHaveBeenLastCalledWith(114, expect.anything());
+      await userEvent.keyboard('{End}');
+      expect(setWater).toHaveBeenLastCalledWith(195.8, expect.anything());
+    });
+
+    it('corrects each tank', async () => {
+      let { setTankWater, ...others } = props();
+      let performance = glidePerformanceFixture({ water });
+      render(PerformanceSheet, { ...others, performance, setTankWater });
+      await expect.element(page.getByRole('slider', { name: 'Wing' })).not.toBeInTheDocument();
+      await button('Each tank').click();
+
+      await button('Increase Wing by 5 L').click();
+      expect(setTankWater).toHaveBeenLastCalledWith('Wing', 105);
+      await button('Decrease Outer wing by 1 L').click();
+      expect(setTankWater).toHaveBeenLastCalledWith('Outer wing', 9);
+      let tail = page.getByRole('slider', { name: 'Tail' });
+      await button('Increase Tail by 0.5 L').click();
+      expect(setTankWater).toHaveBeenLastCalledWith('Tail', 3.5);
+      drag(tail.element(), 5.8, [10]);
+      await vi.waitFor(() => expect(setTankWater).toHaveBeenLastCalledWith('Tail', 5.8));
+      await expect.element(tail).toHaveTextContent('Tail 5.8 / 5.8 L');
+      await expect.element(button('Increase Tail by 0.5 L')).toBeDisabled();
+    });
+
+    it('uses the display unit', async () => {
+      let { setTankWater, ...others } = props();
+      let performance = glidePerformanceFixture({ water });
+      let units = { ...metricUnits, volume: 'US gal' } as const;
+      render(PerformanceSheet, { ...others, performance, units, setTankWater });
+      await expect.element(bar).toHaveTextContent('Water 29.9 / 51.7 US gal');
+      await button('Each tank').click();
+      await button('Increase Wing by 1 US gal').click();
+      let liters = expect.closeTo(27.4 * 3.785411784, 9);
+      expect(setTankWater).toHaveBeenLastCalledWith('Wing', liters);
+    });
+
+    it('shows only the bar with one tank', async () => {
+      let performance = glidePerformanceFixture({ water: water.slice(0, 1) });
+      render(PerformanceSheet, { ...props(), performance });
+      await expect.element(bar).toBeVisible();
+      await expect.element(button('Each tank')).not.toBeInTheDocument();
+    });
+
+    it('is hidden without tanks', async () => {
+      let performance = glidePerformanceFixture({ water: [] });
+      render(PerformanceSheet, { ...props(), performance });
+      await expect.element(button('Increase Bugs by 5 %')).toBeVisible();
+      await expect.element(bar).not.toBeInTheDocument();
+    });
+
+    it('shows an error after a failed change', async () => {
+      let fail = vi.fn().mockRejectedValue(new Error('driver stopped'));
+      let performance = glidePerformanceFixture({ water });
+      render(PerformanceSheet, { ...props(), performance, setWater: fail });
+      (bar.element() as HTMLElement).focus();
+      await userEvent.keyboard('{ArrowRight}');
+      await expect
+        .element(page.getByRole('alert'))
+        .toHaveTextContent('Could not change the water.');
+      await expect.element(bar).toHaveTextContent('113 / 195.8 L');
+    });
   });
 });

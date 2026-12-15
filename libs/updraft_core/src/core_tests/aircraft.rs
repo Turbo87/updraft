@@ -1,11 +1,11 @@
 use super::super::*;
-use super::support::{at, fly};
+use super::support::{at, fill, fly};
 use crate::{
     AddAircraftConfiguration, AddAircraftError, AddConfigurationError, Aircraft, AircraftChange,
-    AircraftConfiguration, AircraftConfigurationSource, AircraftPolar, Ballast, Bugs,
-    ChangeAircraft, ChangeAircraftError, ConfigurationNameError, GetGlideSnapshot, RadioId,
-    RemoveAircraftConfiguration, RemoveAircraftError, RemoveConfigurationError, StartNewFlight,
-    UnknownAircraft, WaterTanks, WingArea,
+    AircraftConfiguration, AircraftConfigurationSource, AircraftPolar, Bugs, ChangeAircraft,
+    ChangeAircraftError, ConfigurationNameError, GetGlideSnapshot, RadioId,
+    RemoveAircraftConfiguration, RemoveAircraftError, RemoveConfigurationError, SetTankWater,
+    StartNewFlight, UnknownAircraft, WaterTanks, WingArea,
 };
 use claims::{assert_err_eq, assert_none, assert_ok, assert_some, assert_some_eq};
 use uuid::Uuid;
@@ -126,7 +126,7 @@ fn polar_of_the_active_configuration_drives_netto() {
 }
 
 #[test]
-fn changed_aircraft_keeps_bugs_and_ballast() {
+fn changed_aircraft_keeps_bugs_and_water() {
     let mut core = core_with(profiles("ls-8", "15m"));
     fly(&mut core);
 
@@ -137,9 +137,8 @@ fn changed_aircraft_keeps_bugs_and_ballast() {
     let instruments = Effect::emit(core.instruments().as_topic());
     assert_some_eq!(effects.last(), &instruments);
 
-    let ballast = assert_ok!(Ballast::try_from(100.5));
     let dry = core.instruments();
-    let effects = core.apply(SetBallast { ballast }, at(1_000)).effects;
+    let effects = core.apply(fill(100.5), at(1_000)).effects;
     assert_ne!(core.instruments(), dry);
     let instruments = Effect::emit(core.instruments().as_topic());
     assert_some_eq!(effects.last(), &instruments);
@@ -148,7 +147,7 @@ fn changed_aircraft_keeps_bugs_and_ballast() {
     let mut expected = core_with(profiles("ls-8", "18m"));
     fly(&mut expected);
     expected.apply(SetBugs { bugs }, at(1_000));
-    expected.apply(SetBallast { ballast }, at(1_000));
+    expected.apply(fill(100.5), at(1_000));
     assert_eq!(core.instruments(), expected.instruments());
 }
 
@@ -200,13 +199,89 @@ fn changed_aircraft_publishes_the_glide_performance() {
     assert!(topics.all(|effect| matches!(effect, Effect::Emit(Topic::Aircraft(_)))));
 }
 
+/// Returns the name and the liters of each tank of the active configuration.
+fn water_in_tanks(core: &Core) -> Vec<(String, f64)> {
+    let water = core.topics().into_iter().find_map(|topic| match topic {
+        Topic::GlidePerformance(performance) => Some(performance.water),
+        _ => None,
+    });
+    let tanks = assert_some!(water).into_iter();
+    tanks.map(|tank| (tank.name, tank.liters)).collect()
+}
+
+fn set_tank(tank: &str, liters: f64) -> SetTankWater {
+    SetTankWater {
+        tank: tank.into(),
+        amount: assert_ok!(liters.try_into()),
+    }
+}
+
 #[test]
-fn new_flight_removes_bugs_and_ballast_from_netto() {
+fn water_of_one_tank_stops_at_its_capacity() {
+    let mut core = core_with(profiles("js3", "15m"));
+    let tanks = |wing, tail, trim| {
+        let tanks = [("Wing", wing), ("Tail", tail), ("Trim", trim)];
+        tanks.map(|(name, liters)| (String::from(name), liters))
+    };
+    core.apply(set_tank("Wing", 100.), at(0));
+    core.apply(set_tank("Trim", 20.), at(0));
+    assert_eq!(water_in_tanks(&core), tanks(100., 0., 8.9));
+
+    let effects = core.apply(set_tank("Outer wing", 20.), at(0)).effects;
+    assert_eq!(effects, vec![]);
+    assert_eq!(water_in_tanks(&core), tanks(100., 0., 8.9));
+}
+
+#[test]
+fn changed_water_tanks_reduce_the_water_to_fit() {
+    let mut core = core_with(profiles("js3", "15m"));
+    core.apply(set_tank("Wing", 100.), at(0));
+    core.apply(set_tank("Tail", 5.), at(0));
+    let own = water_tanks(serde_json::json!([
+        { "name": "wing", "capacityLiters": 80.0, "dump": null },
+        { "name": "Aft", "capacityLiters": 5.0, "dump": null },
+    ]));
+    assert_ok!(core.apply(change_water_tanks(Some(own)), at(0)).response);
+    let expected = [("wing".into(), 80.), ("Aft".into(), 0.)];
+    assert_eq!(water_in_tanks(&core), expected);
+    let polar = assert_some!(core.apply(GetGlideSnapshot, at(0)).response.polar);
+    let water = polar.total_mass() - polar.reference_mass();
+    assert_eq!(water.as_kilograms(), 80.);
+
+    // The preset has the tail tank again, but its water is lost.
+    assert_ok!(core.apply(change_water_tanks(None), at(0)).response);
+    let expected = [
+        ("Wing".into(), 80.),
+        ("Tail".into(), 0.),
+        ("Trim".into(), 0.),
+    ];
+    assert_eq!(water_in_tanks(&core), expected);
+}
+
+#[test]
+fn aircraft_without_water_tanks_loses_the_water() {
+    let mut core = core_with(fleet());
+    core.apply(fill(100.), at(0));
+    let select = |aircraft_id, configuration_id| SelectAircraft {
+        aircraft_id,
+        configuration_id,
+    };
+    assert_ok!(core.apply(select(ASK_21, ASK_21_DEFAULT), at(0)).response);
+    assert_eq!(water_in_tanks(&core), []);
+    assert_ok!(core.apply(select(LS_8, LS_8_15M), at(0)).response);
+    assert!(
+        water_in_tanks(&core)
+            .iter()
+            .all(|(_, liters)| *liters == 0.)
+    );
+}
+
+#[test]
+fn new_flight_removes_bugs_and_water_from_netto() {
     let mut core = core_with(profiles("ls-8", "15m"));
     let bugs = assert_ok!(Bugs::try_from(10.0));
     core.apply(SetBugs { bugs }, at(0));
-    let ballast = assert_ok!(Ballast::try_from(100.5));
-    core.apply(SetBallast { ballast }, at(0));
+    core.apply(fill(100.5), at(0));
     core.apply(StartNewFlight, at(0));
     fly(&mut core);
 

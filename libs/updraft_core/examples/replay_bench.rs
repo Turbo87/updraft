@@ -340,7 +340,7 @@ fn parse(recording: Vec<u8>) -> Result<Flight, Exclusion> {
 
 struct Flight {
     /// The polar of the recorded glider type at reference mass, without
-    /// ballast and bugs.
+    /// water and bugs.
     polar: Option<GlidePolar>,
     /// Whether the median fix interval is one second.
     one_hertz: bool,

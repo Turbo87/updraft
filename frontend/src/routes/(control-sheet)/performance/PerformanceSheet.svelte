@@ -1,7 +1,7 @@
 <!--
 @component
-The sheet that changes MC and bugs. Its header shows the figures that follow from
-them: the speed to fly (STF), the glide ratio (L/D), and the wing loading (Load).
+The sheet that changes MC, bugs, and the water. Its header shows the figures that
+follow from them: the speed to fly (STF), the glide ratio (L/D), and the wing loading (Load).
 -->
 
 <script lang="ts">
@@ -22,6 +22,9 @@ them: the speed to fly (STF), the glide ratio (L/D), and the wing loading (Load)
   import SheetHeader from '#lib/SheetHeader.svelte';
   import StepButtons from '#lib/StepButtons.svelte';
   import { convertSpeed } from '#lib/units.js';
+  import { formatCapacity, formatWater } from '#lib/water.js';
+  import TankWaterRow from './TankWaterRow.svelte';
+  import WaterBar from './WaterBar.svelte';
 
   type Props = {
     performance: PublishedGlidePerformance;
@@ -30,13 +33,30 @@ them: the speed to fly (STF), the glide ratio (L/D), and the wing loading (Load)
     setMacCready: (metersPerSecond: number) => Promise<void>;
     /** Sets the bugs in percent. Rejects if the change failed. */
     setBugs: (percent: number) => Promise<void>;
+    /**
+     * Sets the water in all tanks together, in liters. `start` has the liters in each
+     * tank by its name and gives the ratio between the tanks. Rejects if the change
+     * failed.
+     */
+    setWater: (total: number, start: Record<string, number>) => Promise<void>;
+    /** Sets the water in the tank with this name, in liters. Rejects if the change failed. */
+    setTankWater: (tank: string, liters: number) => Promise<void>;
     /** Receives the screen area that the sheet covers. See `MapSheet`. */
     onCoveredArea: ComponentProps<typeof MapSheet>['onCoveredArea'];
     /** Runs after the close button. */
     onClose: () => void;
   };
 
-  let { performance, units, setMacCready, setBugs, onCoveredArea, onClose }: Props = $props();
+  let {
+    performance,
+    units,
+    setMacCready,
+    setBugs,
+    setWater,
+    setTankWater,
+    onCoveredArea,
+    onClose,
+  }: Props = $props();
 
   /** The small and the large step of MC in the display unit. */
   const MAC_CREADY_STEPS = { 'm/s': [0.1, 0.5], kt: [0.2, 1], 'ft/min': [20, 100] };
@@ -51,6 +71,17 @@ them: the speed to fly (STF), the glide ratio (L/D), and the wing loading (Load)
     () => performance.bugs,
     (value) => setBugs(value),
   );
+
+  const capacity = $derived(
+    performance.water.reduce((total, tank) => total + tank.capacityLiters, 0),
+  );
+  /** The liters in each tank at the start of the current drag. */
+  let waterAtStart: Record<string, number> = {};
+  const water = new SelectedValue(
+    () => performance.water.reduce((total, tank) => total + tank.liters, 0),
+    (total) => setWater(total, waterAtStart),
+  );
+  let tanksOpen = $state(false);
 
   const macCreadyUnit = $derived(macCreadyQuantity(units.verticalSpeed));
   const macCreadySteps = $derived.by(() => {
@@ -71,6 +102,10 @@ them: the speed to fly (STF), the glide ratio (L/D), and the wing loading (Load)
 
   function stepBugs(step: number) {
     void bugs.select(Math.min(MAX_BUGS, Math.max(0, bugs.shown + step)));
+  }
+
+  function startWaterChange() {
+    waterAtStart = Object.fromEntries(performance.water.map(({ name, liters }) => [name, liters]));
   }
 
   function stepLabel(name: string, unit: string): (step: number) => string {
@@ -157,6 +192,51 @@ them: the speed to fly (STF), the glide ratio (L/D), and the wing loading (Load)
       </div>
     </div>
     {#if bugs.failed}<p class="error" role="alert">{m.bugs_save_failed()}</p>{/if}
+    {#if performance.water.length > 0}
+      <WaterBar
+        label={m.water_label()}
+        liters={water.shown}
+        capacityLiters={capacity}
+        unit={units.volume}
+        onStart={startWaterChange}
+        onChange={(liters) => void water.select(liters)}
+      >
+        <div class="water">
+          <span class="name">{m.water_label()}</span>
+          <span class="value">
+            <strong>{formatWater(water.shown, capacity, units.volume)}</strong>
+            <small>/ {formatCapacity(capacity, units.volume)} {units.volume}</small>
+          </span>
+        </div>
+      </WaterBar>
+      {#if water.failed}<p class="error" role="alert">{m.water_save_failed()}</p>{/if}
+    {/if}
+    <!-- With one tank, the bar above already changes this tank. -->
+    {#if performance.water.length > 1}
+      <button
+        class="toggle"
+        type="button"
+        aria-expanded={tanksOpen}
+        onclick={() => (tanksOpen = !tanksOpen)}
+      >
+        {m.each_water_tank()}
+        <span aria-hidden="true" class={tanksOpen ? 'i-mdi-chevron-up' : 'i-mdi-chevron-down'}
+        ></span>
+      </button>
+      {#if tanksOpen}
+        <ul {@attach (list) => list.scrollIntoView({ block: 'nearest' })}>
+          {#each performance.water as tank (tank.name)}
+            <li>
+              <TankWaterRow
+                {tank}
+                unit={units.volume}
+                setLiters={(liters) => setTankWater(tank.name, liters)}
+              />
+            </li>
+          {/each}
+        </ul>
+      {/if}
+    {/if}
   </div>
 </MapSheet>
 
@@ -259,6 +339,68 @@ them: the speed to fly (STF), the glide ratio (L/D), and the wing loading (Load)
     font-size: 1.125rem;
   }
 
+  /* With large text, the water wraps below the name. */
+  .water {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 3.5rem;
+    padding-inline: var(--space-4);
+  }
+
+  .water .value {
+    margin-inline-start: auto;
+    white-space: nowrap;
+  }
+
+  .water strong {
+    font: 700 2rem / 1 var(--font-numeric);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .water small {
+    font-size: 1.125rem;
+  }
+
+  .toggle {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-1);
+    min-height: 3rem;
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius-control);
+    background: var(--color-control-surface-raised);
+    color: var(--color-text);
+    font: var(--text-button-large);
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+
+  .toggle:active {
+    background: var(--color-action-secondary-surface-pressed);
+  }
+
+  .toggle:focus-visible {
+    outline: 2px solid var(--color-focus-ring);
+    outline-offset: 2px;
+  }
+
+  .toggle span {
+    font-size: 1.5rem;
+  }
+
+  ul {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
   .error {
     margin: 0;
     color: var(--color-error-text);
@@ -274,6 +416,10 @@ them: the speed to fly (STF), the glide ratio (L/D), and the wing loading (Load)
 
     .reading strong {
       font-size: 2.125rem;
+    }
+
+    .water {
+      min-height: 3rem;
     }
   }
 </style>

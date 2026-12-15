@@ -1,36 +1,7 @@
-use crate::AircraftProfiles;
+use crate::{AircraftProfiles, Water};
 use serde::{Deserialize, Serialize};
 use updraft_polar::GlidePolar;
 use updraft_units::{Mass, Speed};
-
-/// Water ballast in litres, added to the polar's reference mass at 1 kg/litre.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize)]
-#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
-pub struct Ballast(f64);
-
-impl<'de> Deserialize<'de> for Ballast {
-    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        f64::deserialize(deserializer)?
-            .try_into()
-            .map_err(serde::de::Error::custom)
-    }
-}
-
-impl TryFrom<f64> for Ballast {
-    type Error = InvalidBallast;
-
-    fn try_from(litres: f64) -> Result<Self, Self::Error> {
-        if litres.is_finite() && litres >= 0.0 {
-            Ok(Self(litres))
-        } else {
-            Err(InvalidBallast)
-        }
-    }
-}
-
-#[derive(Debug, thiserror::Error)]
-#[error("Ballast must be finite and nonnegative")]
-pub struct InvalidBallast;
 
 /// A finite, nonnegative MacCready value in metres per second.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Serialize)]
@@ -99,26 +70,28 @@ pub struct InvalidBugs;
 /// The values of the day that change the glide performance.
 ///
 /// [`crate::ValuesOfTheDay`] stores them across a restart.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Deserialize, Serialize)]
+#[derive(Clone, Debug, Default, PartialEq, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct GlidePerformance {
     pub mac_cready: MacCready,
     pub bugs: Bugs,
-    pub ballast: Ballast,
+    pub water: Water,
 }
 
 impl GlidePerformance {
-    /// Returns the polar of the active configuration with the current ballast and bugs.
+    /// Returns the polar of the active configuration with the current water and bugs.
+    ///
+    /// One liter of water has a mass of 1 kg.
     ///
     /// Returns `None` if the active configuration has no polar.
-    pub fn glide_polar(self, aircraft: &AircraftProfiles) -> Option<GlidePolar> {
+    pub fn glide_polar(&self, aircraft: &AircraftProfiles) -> Option<GlidePolar> {
         let polar = aircraft.active_polar()?;
-        let mass = polar.reference_mass() + Mass::from_kilograms(self.ballast.0);
+        let mass = polar.reference_mass() + Mass::from_kilograms(self.water.total());
         Some(polar.with_total_mass(mass).with_bugs(self.bugs.0 / 100.0))
     }
 
     /// Returns the values with the figures that they give for the active configuration.
-    pub fn published(self, aircraft: &AircraftProfiles) -> PublishedGlidePerformance {
+    pub fn published(&self, aircraft: &AircraftProfiles) -> PublishedGlidePerformance {
         let polar = self.glide_polar(aircraft);
         let mac_cready = Speed::from_meters_per_second(self.mac_cready.0);
         let cruise = polar.map(|polar| {
@@ -128,10 +101,16 @@ impl GlidePerformance {
         let wing_loading = polar
             .zip(aircraft.active_wing_area())
             .map(|(polar, area)| polar.total_mass().as_kilograms() / area.square_meters());
+        let tanks = aircraft.active_water_tanks();
+        let water = tanks.iter().map(|tank| PublishedTankWater {
+            name: tank.name.clone(),
+            capacity_liters: tank.capacity_liters,
+            liters: self.water.in_tank(tank),
+        });
         PublishedGlidePerformance {
             mac_cready: self.mac_cready,
             bugs: self.bugs,
-            ballast: self.ballast,
+            water: water.collect(),
             speed_to_fly_meters_per_second: cruise.map(|(speed, _)| speed.as_meters_per_second()),
             glide_ratio: cruise.map(|(_, glide_ratio)| glide_ratio),
             wing_loading_kilograms_per_square_meter: wing_loading,
@@ -142,22 +121,34 @@ impl GlidePerformance {
 /// The [`GlidePerformance`] as the core publishes it, with the figures for the
 /// active configuration.
 ///
-/// The figures use the polar with the current ballast and bugs, in still air. They
+/// The figures use the polar with the current water and bugs, in still air. They
 /// are `null` if the active configuration has no polar.
-#[derive(Clone, Copy, Debug, PartialEq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Serialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct PublishedGlidePerformance {
     pub mac_cready: MacCready,
     pub bugs: Bugs,
-    pub ballast: Ballast,
+    /// The water in each tank of the active configuration. It is empty if the
+    /// configuration has no tanks, or if its tanks are not known.
+    pub water: Vec<PublishedTankWater>,
     /// The MacCready speed to fly.
     pub speed_to_fly_meters_per_second: Option<f64>,
     /// The glide ratio at the speed to fly.
     pub glide_ratio: Option<f64>,
-    /// The reference mass of the polar plus the ballast, divided by the wing area.
+    /// The reference mass of the polar plus the water, divided by the wing area.
     /// It is also `null` if the active configuration has no wing area.
     pub wing_loading_kilograms_per_square_meter: Option<f64>,
+}
+
+/// The water in one tank of the active configuration.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(rename_all = "camelCase")]
+pub struct PublishedTankWater {
+    pub name: String,
+    pub capacity_liters: f64,
+    pub liters: f64,
 }
 
 #[cfg(test)]
@@ -170,8 +161,14 @@ mod tests {
         AircraftProfiles::example(crate::AircraftId(id), crate::AircraftConfigurationId(id))
     }
 
+    fn water(liters: f64) -> Water {
+        assert_ok!(serde_json::from_value(
+            serde_json::json!({ "wing": liters })
+        ))
+    }
+
     #[test]
-    fn published_figures_follow_mac_cready_bugs_and_ballast() {
+    fn published_figures_follow_mac_cready_bugs_and_water() {
         let aircraft = example_aircraft();
         let dry = GlidePerformance::default().published(&aircraft);
         let polar = assert_some!(GlidePerformance::default().glide_polar(&aircraft));
@@ -185,7 +182,7 @@ mod tests {
         let performance = GlidePerformance {
             mac_cready: assert_ok!(MacCready::try_from(1.5)),
             bugs: assert_ok!(Bugs::try_from(10.0)),
-            ballast: assert_ok!(Ballast::try_from(100.5)),
+            water: water(100.5),
         };
         let published = performance.published(&aircraft);
         let polar = assert_some!(performance.glide_polar(&aircraft));
@@ -239,25 +236,14 @@ mod tests {
     }
 
     #[test]
-    fn ballast_adds_water_mass_to_the_reference_mass() {
+    fn water_adds_its_mass_to_the_reference_mass() {
         let performance = GlidePerformance {
-            ballast: assert_ok!(Ballast::try_from(100.5)),
+            water: water(100.5),
             ..GlidePerformance::default()
         };
         let polar = assert_some!(performance.glide_polar(&example_aircraft()));
         assert_eq!(polar.reference_mass().as_kilograms(), 346.5);
         assert_eq!(polar.total_mass().as_kilograms(), 447.);
-    }
-
-    #[test]
-    fn ballast_accepts_only_finite_nonnegative_litres() {
-        assert_eq!(Ballast::default().0, 0.0);
-        for value in [0.0, 100.5, f64::MAX] {
-            assert_eq!(assert_ok!(Ballast::try_from(value)).0, value);
-        }
-        for value in [-1.0, f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
-            assert_err!(Ballast::try_from(value));
-        }
     }
 
     #[test]

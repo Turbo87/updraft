@@ -216,8 +216,8 @@ direct URL or a reload, the flight view replaces the entry on close.
 
 ### Performance sheet
 
-The performance sheet changes MC and bugs. Both rows of the Main Menu open the same
-sheet.
+The performance sheet changes MC, bugs, and the water. All three rows of the Main Menu
+open the same sheet.
 
 MC has a small and a large step in the [display unit](settings.md#display-units):
 0.1 and 0.5 m/s, 0.2 and 1 kt, or 20 and 100 ft/min. Bugs has steps of 5 % and
@@ -228,11 +228,38 @@ The header shows three figures instead of a title. They follow each change:
 - **STF:** the MacCready speed to fly in still air
 - **L/D:** the glide ratio at this speed in still air
 - **Load:** the wing loading. Its mass is the reference mass of the polar plus the
-  ballast.
+  water.
 
 The core calculates them with the polar of the active configuration. A dash
 replaces each figure without a polar. Without a wing area, a dash replaces only the
 wing loading.
+
+The water bar shows the water in all tanks together. The pilot drags it to change the
+total. The drag is relative to its start, so a tap changes nothing:
+
+- The ratio between the tanks stays the same. When a tank is full, the rest goes to
+  the other tanks in their ratio.
+- Empty tanks fill to the same share of their capacity. If only some tanks are empty,
+  they get water after all other tanks are full.
+- Each step of a drag uses the water at the start of the drag. A drag to empty or full
+  and back therefore restores the ratio. After the release at empty or full, the old
+  ratio is lost.
+
+**Each tank** shows a bar for each tank, with a button on each side for small
+corrections. The button shows only with two or more tanks. The step depends on the
+capacity of the tank:
+
+| Capacity | Step in L | Step in US gal |
+| --- | --- | --- |
+| 10 L or less | 0.5 | 0.1 |
+| More than 10 L | 1 | 0.2 |
+| 50 L or more | 5 | 1 |
+
+A drag changes a tank of 10 L or less in steps of 0.1 L, and a larger tank in steps of
+1 L. With US gallons, the steps are always 0.1 US gal.
+
+The sheet and the Main Menu hide the water if the active configuration has no tanks, or
+if Updraft does not know its tanks.
 
 While the content is scrolled, the header is lower and hides the names of the
 figures, except L/D, because this figure has no unit.

@@ -11,15 +11,23 @@
     throw new Error('Could not change the value');
   }
 
+  const water = [
+    { name: 'Wing', capacityLiters: 150, liters: 100 },
+    { name: 'Outer wing', capacityLiters: 38, liters: 25 },
+    { name: 'Tail', capacityLiters: 5.8, liters: 3 },
+  ];
+
   const { Story } = defineMeta({
     title: 'Components/PerformanceSheet',
     component: PerformanceSheet,
     render: template,
     args: {
-      performance: glidePerformanceFixture({ macCready: 1.5, bugs: 10 }),
+      performance: glidePerformanceFixture({ macCready: 1.5, bugs: 10, water }),
       units: metricUnits,
       setMacCready: async () => {},
       setBugs: async () => {},
+      setWater: async () => {},
+      setTankWater: async () => {},
       onCoveredArea: () => {},
       onClose: () => {},
     },
@@ -32,9 +40,20 @@
 
 <Story name="Default" />
 <Story
+  name="One tank"
+  args={{ performance: glidePerformanceFixture({ water: water.slice(0, 1) }) }}
+/>
+<Story name="Without tanks" args={{ performance: glidePerformanceFixture({ water: [] }) }} />
+<Story
   name="Other units"
   args={{
-    units: { ...metricUnits, speed: 'kt', verticalSpeed: 'ft/min', wingLoading: 'lb/ft²' },
+    units: {
+      ...metricUnits,
+      speed: 'kt',
+      verticalSpeed: 'ft/min',
+      wingLoading: 'lb/ft²',
+      volume: 'US gal',
+    },
   }}
 />
 <Story
@@ -47,7 +66,10 @@
     }),
   }}
 />
-<Story name="Failed change" args={{ setMacCready: fail, setBugs: fail }} />
+<Story
+  name="Failed change"
+  args={{ setMacCready: fail, setBugs: fail, setWater: fail, setTankWater: fail }}
+/>
 
 <style>
   .map-placeholder {

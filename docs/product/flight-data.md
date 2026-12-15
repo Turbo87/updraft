@@ -157,10 +157,10 @@ this value as Avg. vario.
 ## Netto and relative vario
 
 The core calculates netto from energy-compensated vario and the active polar's
-sink rate. The sink rate includes ballast, bugs, ISA density, and turn load.
+sink rate. The sink rate includes water, bugs, ISA density, and turn load.
 
 Relative vario (super netto) subtracts the active polar's minimum sink rate
-from netto. This minimum sink rate includes ballast, bugs, and the same ISA
+from netto. This minimum sink rate includes water, bugs, and the same ISA
 density estimate as netto. It uses straight flight, independent of the current
 bank angle. The value estimates potential climb at minimum sink, not actual
 climb while circling. Positive values mean climbing.
@@ -174,7 +174,7 @@ Estimated netto does not need an airspeed. It adds the active polar's sink rate
 at an assumed airspeed to the smoothed vertical speed. The assumed airspeed is
 the ground speed in every flight phase. Its lower limit is the minimum-sink
 airspeed, with the same ISA density correction. Without a ground speed, the
-core uses the minimum-sink airspeed. The sink rate includes ballast, bugs, ISA
+core uses the minimum-sink airspeed. The sink rate includes water, bugs, ISA
 density, and turn load, as for netto. Estimated relative vario subtracts the
 same minimum sink rate as relative vario. Both values require the vertical
 speed and a polar. They become stale with the vertical speed.

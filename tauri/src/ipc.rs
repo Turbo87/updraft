@@ -259,12 +259,25 @@ pub async fn set_bugs(
 }
 
 #[tauri::command]
-pub async fn set_ballast(
-    ballast: updraft_core::Ballast,
+pub async fn set_water(
+    total: updraft_core::WaterAmount,
+    start: updraft_core::Water,
     handle: tauri::State<'_, DriverHandle>,
 ) -> Result<(), DriverCommandError> {
     handle
-        .send(updraft_core::SetBallast { ballast })
+        .send(updraft_core::SetWater { total, start })
+        .await
+        .map_err(|_| DriverCommandError::DriverStopped)
+}
+
+#[tauri::command]
+pub async fn set_tank_water(
+    tank: String,
+    amount: updraft_core::WaterAmount,
+    handle: tauri::State<'_, DriverHandle>,
+) -> Result<(), DriverCommandError> {
+    handle
+        .send(updraft_core::SetTankWater { tank, amount })
         .await
         .map_err(|_| DriverCommandError::DriverStopped)
 }
@@ -480,7 +493,8 @@ mod tests {
                 set_navigation_target,
                 set_mac_cready,
                 set_bugs,
-                set_ballast,
+                set_water,
+                set_tank_water,
                 set_qnh,
                 set_energy_compensation,
                 set_flarm_position_correction,
@@ -959,15 +973,21 @@ mod tests {
     }
 
     #[tokio::test(flavor = "multi_thread")]
-    async fn ballast_command_validates_litres() {
+    async fn water_commands_validate_liters() {
         let app = app();
-        for ballast in [0.0, 100.5] {
-            let result = invoke(&app, "set_ballast", json!({ "ballast": ballast }));
-            claims::assert_ok!(result);
+        for liters in [0.0, 100.5] {
+            let args = json!({ "total": liters, "start": { "Wing": liters } });
+            claims::assert_ok!(invoke(&app, "set_water", args));
+            let args = json!({ "tank": "Wing", "amount": liters });
+            claims::assert_ok!(invoke(&app, "set_tank_water", args));
         }
-        for ballast in [json!(-1), json!(null), json!("100")] {
-            let result = invoke(&app, "set_ballast", json!({ "ballast": ballast }));
-            claims::assert_err!(result);
+        for liters in [json!(-1), json!(null), json!("100")] {
+            let args = json!({ "total": liters, "start": {} });
+            claims::assert_err!(invoke(&app, "set_water", args));
+            let args = json!({ "total": 100.5, "start": { "Wing": liters } });
+            claims::assert_err!(invoke(&app, "set_water", args));
+            let args = json!({ "tank": "Wing", "amount": liters });
+            claims::assert_err!(invoke(&app, "set_tank_water", args));
         }
     }
 

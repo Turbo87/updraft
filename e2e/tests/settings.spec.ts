@@ -4,7 +4,6 @@ import { execFileSync } from 'node:child_process';
 
 import { expect } from '@playwright/test';
 
-import { glidePerformanceFixture } from '../../frontend/src/lib/glide-performance.fixture';
 import { metricUnits, settingsFixture } from '../../frontend/src/lib/settings.fixture';
 import { test } from './app';
 
@@ -72,7 +71,6 @@ test('shows a main menu with dedicated routes and top back links', async ({ page
   ).toBeVisible();
 
   let routes = [
-    ['Flight controls', '/flight-controls'],
     ['Settings', '/settings'],
     ['About', '/about'],
   ] as const;
@@ -300,22 +298,6 @@ test('keeps the sun hillshade direction when revisiting map settings', async ({ 
   await page.getByRole('link', { name: 'Back to settings' }).click();
   await page.getByRole('link', { name: 'Map', exact: true }).click();
   await expect(sun).toBeChecked();
-});
-
-test('keeps ballast during navigation', async ({ page, app }) => {
-  await app.open('/flight-controls');
-  let ballast = page.getByRole('spinbutton', { name: 'Ballast (L)', exact: true });
-  await expect(ballast).toHaveValue('0');
-  await ballast.fill('100.5');
-  await page.getByRole('heading').click();
-  expect(await app.settingsCommands()).toEqual([['setBallast', 100.5]]);
-  await app.emit({
-    topic: 'glidePerformance',
-    value: glidePerformanceFixture({ ballast: 100.5 }),
-  });
-  await page.getByRole('link', { name: 'Back to main menu' }).click();
-  await page.getByRole('link', { name: 'Flight controls', exact: true }).click();
-  await expect(ballast).toHaveValue('100.5');
 });
 
 test('the Data library handles live statuses, file details, and removal', async ({ page, app }) => {

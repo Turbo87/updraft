@@ -186,6 +186,14 @@ impl AircraftProfiles {
         aircraft.wing_area(configuration)
     }
 
+    /// Returns the water tanks of the active configuration. Unknown tanks count as
+    /// no tanks.
+    pub fn active_water_tanks(&self) -> WaterTanks {
+        self.active()
+            .and_then(|(aircraft, configuration)| aircraft.water_tanks(configuration))
+            .unwrap_or_default()
+    }
+
     /// Returns the profiles with the names from the presets.
     pub fn published(&self) -> PublishedAircraftProfiles {
         PublishedAircraftProfiles {
@@ -569,6 +577,14 @@ impl Aircraft {
             .or_else(|| preset.and_then(preset_wing_area))
     }
 
+    /// Returns the own water tanks of a configuration, or the tanks from the preset.
+    /// `None` means that they are not known.
+    fn water_tanks(&self, configuration: &AircraftConfiguration) -> Option<WaterTanks> {
+        let preset = self.preset_configuration(configuration);
+        let own = configuration.water_tanks.clone();
+        own.or_else(|| preset.and_then(preset_water_tanks))
+    }
+
     /// Returns a configuration of this aircraft and its preset.
     fn configuration_mut(
         &mut self,
@@ -595,8 +611,6 @@ impl Aircraft {
     ) -> PublishedAircraftConfiguration {
         let preset = self.preset_configuration(configuration);
         let preset_polar = preset.and_then(preset_polar);
-        let preset_water_tanks = preset.and_then(preset_water_tanks);
-        let water_tanks = configuration.water_tanks.as_ref();
         let preset_speeds = preset.map(AircraftSpeeds::from).unwrap_or_default();
         PublishedAircraftConfiguration {
             id: configuration.id,
@@ -607,8 +621,8 @@ impl Aircraft {
             preset_polar: preset_polar.map(|polar| polar.published()),
             wing_area: self.wing_area(configuration),
             preset_wing_area: preset.and_then(preset_wing_area),
-            water_tanks: water_tanks.or(preset_water_tanks.as_ref()).cloned(),
-            preset_water_tanks,
+            water_tanks: self.water_tanks(configuration),
+            preset_water_tanks: preset.and_then(preset_water_tanks),
             speeds: configuration.speeds.clone().or(preset_speeds.clone()),
             preset_speeds,
         }

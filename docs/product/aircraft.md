@@ -153,8 +153,9 @@ later version knows the preset again.
 
 The page at `/aircraft/<id>/configurations/<id>/water-ballast` lists the water tanks
 of one configuration with their total capacity. Volumes use the [display
-units](settings.md#display-units). The page does not change the water in the tanks.
-The ballast on the Flight controls page does not use the tanks.
+units](settings.md#display-units). The [performance
+sheet](flight-view.md#performance-sheet) changes the water in the tanks of the active
+configuration.
 
 A tap on a tank opens a sheet with its values. **Save** stores them together.
 **Remove tank** removes the tank without a confirmation. **Add tank** opens an empty
@@ -186,6 +187,16 @@ tanks:
 
 For an [unknown preset](#persistence), the page also says that this version does not
 know it, like the page for the polar.
+
+### Water in the tanks
+
+Updraft stores the water of the active configuration only, by the name of each tank. A
+change of the aircraft, the configuration, or its tanks reduces the water to fit,
+without a question:
+
+- A tank with the same name keeps its water, up to the new capacity.
+- The water in all other tanks is lost. It does not come back after a change back to
+  the old configuration.
 
 ## Speeds
 
@@ -302,8 +313,9 @@ the same, so the polar in use does not change.
 ## Polar
 
 Sensor fusion and arrival calculations use the polar of the active
-configuration with the current bugs and ballast. A change of the aircraft
-updates both immediately and keeps the bugs and the ballast.
+configuration with the current bugs and water. A change of the aircraft updates
+both immediately. It keeps the bugs and the [water that
+fits](#water-in-the-tanks).
 
 Without a polar, Updraft shows no netto, no relative vario, and no arrival
 heights. This occurs for an aircraft without a preset and for a preset that

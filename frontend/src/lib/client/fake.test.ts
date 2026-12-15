@@ -350,7 +350,8 @@ it('records settings commands without validating or publishing', async () => {
   await client.setFlarmPositionCorrection(false);
   await client.setMacCready(NaN);
   await client.setBugs(100);
-  await client.setBallast(-1);
+  await client.setWater(-1, { Wing: -1 });
+  await client.setTankWater('unknown', -1);
   await client.setQnh(0);
 
   expect(client.settingsCommands).toEqual([
@@ -365,7 +366,8 @@ it('records settings commands without validating or publishing', async () => {
     ['setFlarmPositionCorrection', false],
     ['setMacCready', NaN],
     ['setBugs', 100],
-    ['setBallast', -1],
+    ['setWater', -1, { Wing: -1 }],
+    ['setTankWater', 'unknown', -1],
     ['setQnh', 0],
   ]);
   expect(onTopic).not.toHaveBeenCalled();

@@ -9,6 +9,7 @@
   import { m } from '#lib/paraglide/messages.js';
   import { getLocale } from '#lib/paraglide/runtime.js';
   import { formatDisplayQuantity, macCreadyQuantity } from '#lib/quantity.js';
+  import { formatWater } from '#lib/water.js';
 
   const { aircraft, client, glidePerformance, qnh, settings } = getAppContext();
 
@@ -28,6 +29,14 @@
       value: formatDisplayQuantity(glidePerformance.current.macCready, quantity),
       unit: quantity.unit,
     };
+  });
+  const water = $derived.by(() => {
+    let unit = settings.current.units.volume;
+    let tanks = glidePerformance.current.water;
+    if (tanks.length === 0) return null;
+    let liters = tanks.reduce((total, tank) => total + tank.liters, 0);
+    let capacity = tanks.reduce((total, tank) => total + tank.capacityLiters, 0);
+    return { value: formatWater(liters, capacity, unit), unit };
   });
   const buildDate = $derived(
     new Intl.DateTimeFormat(settings.current.locale ?? getLocale(), { dateStyle: 'medium' }).format(
@@ -64,6 +73,7 @@
   aircraft={activeAircraft && aircraftRegistration(activeAircraft)}
   {macCready}
   bugs={glidePerformance.current.bugs}
+  {water}
   onOpenPerformance={() => void openControlSheet('/(control-sheet)/performance')}
   qnh={qnh.current}
   onOpenQnh={() => void openControlSheet('/(control-sheet)/qnh')}

@@ -10,6 +10,7 @@ const props = {
   aircraft: 'D-0008',
   macCready: { value: '1.5', unit: 'm/s' },
   bugs: 10,
+  water: { value: '128', unit: 'L' },
   onOpenPerformance: () => {},
   qnh: 1013,
   onOpenQnh: () => {},
@@ -32,9 +33,6 @@ describe('MainMenuScreen.svelte', () => {
     await expect
       .element(page.getByRole('link', { name: 'Aircraft D-0008' }))
       .toHaveAttribute('href', '/aircraft');
-    await expect
-      .element(page.getByRole('link', { name: 'Flight controls' }))
-      .toHaveAttribute('href', '/flight-controls');
     await expect
       .element(page.getByRole('link', { name: 'Settings' }))
       .toHaveAttribute('href', '/settings');
@@ -66,7 +64,7 @@ describe('MainMenuScreen.svelte', () => {
     expect(onOpenQnh).toHaveBeenCalledOnce();
   });
 
-  it.each(['MC 1.5 m/s', 'Bugs 10 %'])(
+  it.each(['MC 1.5 m/s', 'Bugs 10 %', 'Water 128 L'])(
     'calls the performance handler from "%s" instead of following the link',
     async (name) => {
       let onOpenPerformance = vi.fn();
@@ -79,6 +77,12 @@ describe('MainMenuScreen.svelte', () => {
       expect(onOpenPerformance).toHaveBeenCalledOnce();
     },
   );
+
+  it('hides the water without tanks', async () => {
+    render(MainMenuScreen, { ...props, water: null });
+    await expect.element(page.getByRole('link', { name: 'Bugs' })).toBeVisible();
+    await expect.element(page.getByRole('link', { name: 'Water' })).not.toBeInTheDocument();
+  });
 
   it('calls the quit handler from the quit action', async () => {
     let onQuit = vi.fn();

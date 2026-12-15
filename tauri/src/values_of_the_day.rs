@@ -68,7 +68,7 @@ mod tests {
         let file = ValuesOfTheDayFile::new(directory.path());
         let values: ValuesOfTheDay = assert_ok!(serde_json::from_value(json!({
             "lastRan": 1_767_268_800_000_i64,
-            "glidePerformance": { "macCready": 1.5, "bugs": 10.0, "ballast": 100.5 },
+            "glidePerformance": { "macCready": 1.5, "bugs": 10.0, "water": { "wing": 100.5 } },
             "qnh": 1008.0,
         })));
 

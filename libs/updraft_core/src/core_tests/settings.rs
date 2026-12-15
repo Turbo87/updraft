@@ -1,5 +1,5 @@
 use super::super::*;
-use super::support::at;
+use super::support::{at, fill};
 use crate::AirspaceStatus;
 use crate::connection::ConnectionSpec;
 use crate::external_device::ExternalDeviceConfig;
@@ -9,8 +9,8 @@ use crate::settings::{
 };
 use crate::topic::Instruments;
 use crate::{
-    ArrivalReserve, Ballast, Bugs, ChangeSetting, GlidePerformance, MacCready, Qnh, SetBallast,
-    SetBugs, SetMacCready, SetQnh,
+    ArrivalReserve, Bugs, ChangeSetting, GlidePerformance, MacCready, Qnh, SetBugs, SetMacCready,
+    SetQnh,
 };
 use claims::{assert_ok, assert_some_eq};
 use updraft_units::Pressure;
@@ -20,8 +20,8 @@ fn glide_performance_is_published_and_is_not_a_setting() {
     let mut core = Core::new(SettingsSnapshot::default());
     let aircraft = core.aircraft.clone();
     let topic =
-        |performance: GlidePerformance| Topic::GlidePerformance(performance.published(&aircraft));
-    let initial = topic(GlidePerformance::default());
+        |performance: &GlidePerformance| Topic::GlidePerformance(performance.published(&aircraft));
+    let initial = topic(&GlidePerformance::default());
     assert_some_eq!(core.topics().last(), &initial);
     let mac_cready = claims::assert_ok!(MacCready::try_from(1.5));
     let performance = GlidePerformance {
@@ -29,8 +29,8 @@ fn glide_performance_is_published_and_is_not_a_setting() {
         ..GlidePerformance::default()
     };
     let effects = core.apply(SetMacCready { mac_cready }, at(0)).effects;
-    assert_eq!(effects, vec![Effect::emit(topic(performance))]);
-    assert_some_eq!(core.topics().last(), &topic(performance));
+    assert_eq!(effects, vec![Effect::emit(topic(&performance))]);
+    assert_some_eq!(core.topics().last(), &topic(&performance));
     let repeated = core.apply(SetMacCready { mac_cready }, at(1));
     assert_eq!(repeated.effects, vec![]);
 
@@ -40,18 +40,19 @@ fn glide_performance_is_published_and_is_not_a_setting() {
         ..performance
     };
     let effects = core.apply(SetBugs { bugs }, at(1)).effects;
-    assert_eq!(effects, vec![Effect::emit(topic(performance))]);
+    assert_eq!(effects, vec![Effect::emit(topic(&performance))]);
     let repeated = core.apply(SetBugs { bugs }, at(1));
     assert_eq!(repeated.effects, vec![]);
 
-    let ballast = claims::assert_ok!(Ballast::try_from(100.5));
+    let set = fill(100.5);
+    let tanks = aircraft.active_water_tanks();
     let performance = GlidePerformance {
-        ballast,
+        water: set.start.with_total(set.total, &tanks),
         ..performance
     };
-    let effects = core.apply(SetBallast { ballast }, at(1)).effects;
-    assert_eq!(effects, vec![Effect::emit(topic(performance))]);
-    assert_eq!(core.apply(SetBallast { ballast }, at(1)).effects, vec![]);
+    let effects = core.apply(set.clone(), at(1)).effects;
+    assert_eq!(effects, vec![Effect::emit(topic(&performance))]);
+    assert_eq!(core.apply(set, at(1)).effects, vec![]);
 
     let change = ChangeSetting::Locale { locale: Locale::De };
     let effects = core.apply(change, at(2)).effects;

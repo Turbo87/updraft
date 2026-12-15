@@ -67,6 +67,31 @@ fn restart_with_a_clock_that_moved_back_keeps_the_values() {
 }
 
 #[test]
+fn restart_reduces_the_water_to_the_tanks_of_the_aircraft() {
+    let stored = claims::assert_ok!(serde_json::from_value(serde_json::json!({
+        "lastRan": UTC,
+        "glidePerformance": {
+            "macCready": 0.0,
+            "bugs": 0.0,
+            "water": { "wing": 5_000.0, "unknown": 10.0 },
+        },
+        "qnh": 1013.0,
+    })));
+    let mut core = Core::new(SettingsSnapshot::default());
+    let restore = RestoreValuesOfTheDay {
+        values: stored,
+        utc: UtcInstant::from_unix_milliseconds(UTC),
+    };
+    core.apply(restore, at(0));
+    let values = assert_some!(tick(&mut core, UTC));
+    insta::assert_json_snapshot!(values.glide_performance.water, @r#"
+    {
+      "wing": 190.0
+    }
+    "#);
+}
+
+#[test]
 fn restart_persists_the_new_time_at_the_first_tick() {
     let mut core = restart_at(UTC + HOURS);
     let utc = UTC + HOURS;
@@ -121,7 +146,10 @@ fn stored_values_round_trip_as_json() {
       "glidePerformance": {
         "macCready": 1.5,
         "bugs": 10.0,
-        "ballast": 100.5
+        "water": {
+          "tail": 2.8273657289002556,
+          "wing": 97.67263427109974
+        }
       },
       "qnh": 1008.0
     }

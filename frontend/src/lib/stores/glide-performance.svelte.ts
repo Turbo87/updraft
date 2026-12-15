@@ -5,7 +5,7 @@ export class GlidePerformanceStore {
   current = $state.raw<PublishedGlidePerformance>({
     macCready: 0,
     bugs: 0,
-    ballast: 0,
+    water: [],
     speedToFlyMetersPerSecond: null,
     glideRatio: null,
     wingLoadingKilogramsPerSquareMeter: null,

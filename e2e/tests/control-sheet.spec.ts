@@ -127,6 +127,34 @@ test('changes MC and bugs in one sheet over the Flight View', async ({ page, app
   await expect(sheet).toBeVisible();
 });
 
+test('changes the water in all tanks and in one tank', async ({ page, app }) => {
+  await app.open('/performance');
+  let sheet = page.getByRole('region', { name: 'Performance' });
+  let water = [
+    { name: 'Wing', capacityLiters: 150, liters: 100 },
+    { name: 'Tail', capacityLiters: 6, liters: 2 },
+  ];
+  await app.emit({ topic: 'glidePerformance', value: glidePerformanceFixture({ water }) });
+
+  let bar = sheet.getByRole('slider', { name: 'Water' });
+  let box = await bar.boundingBox();
+  if (!box) throw new Error('The water bar is not visible');
+  let y = box.y + box.height / 2;
+  await page.mouse.move(box.x + 100, y);
+  await page.mouse.down();
+  await page.mouse.move(box.x + 95, y);
+  await page.mouse.move(box.x - 200, y);
+  await page.mouse.up();
+  let start = { Wing: 100, Tail: 2 };
+  await expect
+    .poll(() => app.settingsCommands())
+    .toEqual([['setWater', expect.any(Number), start]]);
+
+  await sheet.getByRole('button', { name: 'Each tank' }).click();
+  await sheet.getByRole('button', { name: 'Increase Tail by 0.5 L' }).click();
+  expect((await app.settingsCommands()).at(-1)).toEqual(['setTankWater', 'Tail', 2.5]);
+});
+
 test.describe('history', () => {
   for (let [way, leave] of [
     ['Close', (page: Page) => page.getByRole('button', { name: 'Back to map' }).click()],

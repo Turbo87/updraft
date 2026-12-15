@@ -140,10 +140,21 @@ pub struct WaterTank {
     /// The capacity of the tank.
     pub capacity: Volume,
     /// The time to dump a full tank. `None` means that the pilot cannot dump
-    /// the tank in flight, or that the time is not known.
+    /// the tank in flight, or that the time is not known. See
+    /// [`Self::can_dump_in_flight()`].
     pub dump_time: Option<Duration>,
     /// The arm of the water.
     pub arm: Option<Length>,
+}
+
+impl WaterTank {
+    /// Returns whether the pilot can dump the tank in flight.
+    ///
+    /// Only tanks with a name that starts with "Trim" cannot dump in flight. See
+    /// the [conventions](crate#water-tanks).
+    pub fn can_dump_in_flight(&self) -> bool {
+        !self.name.starts_with("Trim")
+    }
 }
 
 /// The stall speed and the mass at which it is valid.
@@ -240,7 +251,7 @@ pub struct CenterOfGravityRange {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::units::{kg, kmh, mps};
+    use crate::units::{kg, kmh, liters, mps};
     use approx::assert_relative_eq;
 
     #[test]
@@ -254,6 +265,24 @@ mod tests {
         {
             assert_eq!(speed, kmh(expected_speed));
             assert_relative_eq!(sink, mps(expected_sink), max_relative = 1e-14);
+        }
+    }
+
+    #[test]
+    fn only_trim_tanks_cannot_dump_in_flight() {
+        for (name, expected) in [
+            ("Wing", true),
+            ("Tail", true),
+            ("Trim", false),
+            ("Trim top", false),
+        ] {
+            let tank = WaterTank {
+                name,
+                capacity: liters(5.),
+                dump_time: None,
+                arm: None,
+            };
+            assert_eq!(tank.can_dump_in_flight(), expected, "{name}");
         }
     }
 }

@@ -35,6 +35,7 @@ mod topic;
 mod traffic;
 mod trail_length;
 mod values_of_the_day;
+mod water_tank;
 mod waypoints;
 
 pub use aircraft::{
@@ -93,7 +94,8 @@ pub use recording::{FlightBoundaryQuestion, Sample, StoredSample};
 pub use sensor_fusion::{FusionInputs, SensorFusion};
 pub use settings::{
     AltitudeUnit, ClimbAverageMethod, DistanceUnit, HillshadeDirection, Locale, MassUnit, Settings,
-    SettingsSnapshot, SpeedUnit, TrailColorMode, UnitSettings, VerticalSpeedUnit, WingLoadingUnit,
+    SettingsSnapshot, SpeedUnit, TrailColorMode, UnitSettings, VerticalSpeedUnit, VolumeUnit,
+    WingLoadingUnit,
 };
 pub use signal_state::SignalState;
 pub use time::Timestamp;
@@ -109,6 +111,7 @@ pub use traffic::{
 };
 pub use trail_length::{InvalidTrailLength, TrailLength};
 pub use values_of_the_day::{RestoreValuesOfTheDay, ValuesOfTheDay};
+pub use water_tank::{InvalidWaterTanks, WaterTank, WaterTankDump, WaterTanks};
 pub use waypoints::{
     WaypointCatalog, WaypointDiagnostic, WaypointLoadError, WaypointSnapshot, WaypointSource,
     WaypointSourceStatus, WaypointStatus,

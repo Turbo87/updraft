@@ -6,6 +6,7 @@ import {
   parseQuantity,
   sinkQuantity,
   speedQuantity,
+  volumeQuantity,
   wingAreaQuantity,
 } from './quantity.js';
 
@@ -21,6 +22,8 @@ describe('formatQuantity', () => {
     expect(formatQuantity(346.5, massQuantity('lb'))).toBe('763.9');
     expect(formatQuantity(10.5, wingAreaQuantity('kg/m²'))).toBe('10.5');
     expect(formatQuantity(10.5, wingAreaQuantity('lb/ft²'))).toBe('113.02');
+    expect(formatQuantity(5.5, volumeQuantity('L'))).toBe('5.5');
+    expect(formatQuantity(5.5, volumeQuantity('US gal'))).toBe('1.45');
   });
 
   it('shows a value again as the pilot entered it', () => {
@@ -30,6 +33,7 @@ describe('formatQuantity', () => {
       ['1.25', sinkQuantity('kt')],
       ['763.9', massQuantity('lb')],
       ['113.5', wingAreaQuantity('lb/ft²')],
+      ['1.45', volumeQuantity('US gal')],
     ] as const) {
       expect(formatQuantity(parseQuantity(text, quantity)!, quantity)).toBe(text);
     }

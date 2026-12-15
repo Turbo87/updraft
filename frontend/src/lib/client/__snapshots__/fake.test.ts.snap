@@ -55,6 +55,7 @@ exports[`FakeClient > delivers onboarding topics when a subscriber connects 1`] 
         "mass": "kg",
         "speed": "km/h",
         "verticalSpeed": "m/s",
+        "volume": "L",
         "wingLoading": "kg/m²",
       },
     },
@@ -133,7 +134,39 @@ exports[`FakeClient > delivers onboarding topics when a subscriber connects 1`] 
                   "referenceMassKilograms": 346.5,
                 },
               },
+              "presetWaterTanks": [
+                {
+                  "capacityLiters": 190,
+                  "dump": {
+                    "timeSeconds": 180,
+                  },
+                  "name": "Wing",
+                },
+                {
+                  "capacityLiters": 5.5,
+                  "dump": {
+                    "timeSeconds": 180,
+                  },
+                  "name": "Tail",
+                },
+              ],
               "presetWingArea": 10.5,
+              "waterTanks": [
+                {
+                  "capacityLiters": 190,
+                  "dump": {
+                    "timeSeconds": 180,
+                  },
+                  "name": "Wing",
+                },
+                {
+                  "capacityLiters": 5.5,
+                  "dump": {
+                    "timeSeconds": 180,
+                  },
+                  "name": "Tail",
+                },
+              ],
               "wingArea": 10.5,
             },
           ],

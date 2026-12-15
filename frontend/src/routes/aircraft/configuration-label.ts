@@ -1,9 +1,10 @@
 import type { PolarEvaluation } from '#lib/protocol/generated/PolarEvaluation.js';
 import type { PublishedAircraftConfiguration } from '#lib/protocol/generated/PublishedAircraftConfiguration.js';
 import type { UnitSettings } from '#lib/protocol/generated/UnitSettings.js';
+import type { WaterTanks } from '#lib/protocol/generated/WaterTanks.js';
 
 import { m } from '#lib/paraglide/messages.js';
-import { formatQuantity, wingAreaQuantity } from '#lib/quantity.js';
+import { formatQuantity, volumeQuantity, wingAreaQuantity } from '#lib/quantity.js';
 import { convertSpeed } from '#lib/units.js';
 
 /** Returns the name that the pilot sees. Each configuration has one, also without a stored name. */
@@ -49,6 +50,21 @@ export function configurationSummary(
     parts.push(`${formatQuantity(wingArea, area)}\u00a0${area.unit}`);
   }
   return parts.join(', ');
+}
+
+/**
+ * Returns the number of tanks with their total capacity, for example "2 tanks, 195.5 L". `null` means
+ * that the tanks are not known.
+ */
+export function waterTanksSummary(tanks: WaterTanks | null, units: UnitSettings): string {
+  if (tanks === null) return m.water_tanks_unknown();
+  if (tanks.length === 0) return m.water_tanks_none();
+  let total = tanks.reduce((sum, { capacityLiters }) => sum + capacityLiters, 0);
+  let quantity = volumeQuantity(units.volume);
+  let volume = `${formatQuantity(total, quantity)}\u00a0${quantity.unit}`;
+  return tanks.length === 1
+    ? m.water_tanks_one({ volume })
+    : m.water_tanks_count({ count: tanks.length, volume });
 }
 
 /** The spaces that do not break keep each number with its unit. */

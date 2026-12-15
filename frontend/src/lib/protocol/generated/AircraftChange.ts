@@ -2,9 +2,10 @@
 import type { AircraftConfigurationId } from "./AircraftConfigurationId";
 import type { PolarValues } from "./PolarValues";
 import type { RadioId } from "./RadioId";
+import type { WaterTanks } from "./WaterTanks";
 import type { WingArea } from "./WingArea";
 
 /**
  * A new value for an [`Aircraft`].
  */
-export type AircraftChange = { "type": "registration", registration: string, } | { "type": "competitionId", competitionId: string | null, } | { "type": "typeName", typeName: string | null, } | { "type": "addRadioId", radioId: RadioId, } | { "type": "removeRadioId", radioId: RadioId, } | { "type": "configurationName", configurationId: AircraftConfigurationId, name: string | null, } | { "type": "polar", configurationId: AircraftConfigurationId, polar: PolarValues | null, } | { "type": "wingArea", configurationId: AircraftConfigurationId, wingArea: WingArea | null, };
+export type AircraftChange = { "type": "registration", registration: string, } | { "type": "competitionId", competitionId: string | null, } | { "type": "typeName", typeName: string | null, } | { "type": "addRadioId", radioId: RadioId, } | { "type": "removeRadioId", radioId: RadioId, } | { "type": "configurationName", configurationId: AircraftConfigurationId, name: string | null, } | { "type": "polar", configurationId: AircraftConfigurationId, polar: PolarValues | null, } | { "type": "wingArea", configurationId: AircraftConfigurationId, wingArea: WingArea | null, } | { "type": "waterTanks", configurationId: AircraftConfigurationId, waterTanks: WaterTanks | null, };

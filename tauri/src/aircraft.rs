@@ -676,6 +676,11 @@ mod tests {
         });
         let mut invalid = polar.clone();
         invalid["points"][1]["speedMetersPerSecond"] = json!(25.0);
+        let tank = json!({
+            "name": "Wing",
+            "capacityLiters": 150.0,
+            "dump": { "timeSeconds": 270 },
+        });
 
         for (value, field) in [
             (
@@ -684,6 +689,10 @@ mod tests {
             ),
             (json!({ "type": "polar", "polar": polar }), "polar"),
             (json!({ "type": "wingArea", "wingArea": 10.9 }), "wingArea"),
+            (
+                json!({ "type": "waterTanks", "waterTanks": [tank] }),
+                "waterTanks",
+            ),
         ] {
             assert_ok!(change(value.clone()));
             let persisted = assert_some!(persisted_rx.recv().await);
@@ -693,6 +702,8 @@ mod tests {
         }
         assert_err!(change(json!({ "type": "polar", "polar": invalid })));
         assert_err!(change(json!({ "type": "wingArea", "wingArea": 0.0 })));
+        let duplicate = json!({ "type": "waterTanks", "waterTanks": [tank, tank] });
+        assert_err!(change(duplicate));
         let blank = change(json!({ "type": "configurationName", "name": "" }));
         assert_eq!(
             assert_err!(blank),

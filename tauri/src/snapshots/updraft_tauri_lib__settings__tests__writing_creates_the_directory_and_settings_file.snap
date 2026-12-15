@@ -20,7 +20,8 @@ expression: contents
     "speed": "kt",
     "verticalSpeed": "ft/min",
     "mass": "lb",
-    "wingLoading": "lb/ft²"
+    "wingLoading": "lb/ft²",
+    "volume": "US gal"
   },
   "externalDevices": [
     {

@@ -153,6 +153,8 @@ Unit settings are independent selections for:
 - mass: kilograms or pounds
 - wing loading: kg/m² or lb/ft². This selection also sets the unit of the wing
   area, m² or ft².
+- volume: litres or US gallons. The [water tanks](aircraft.md#water-ballast) of an
+  aircraft use it. The ballast on the Flight controls page always uses litres.
 
 The core and protocol retain canonical SI values. Frontend presentation code
 converts and formats values with the active unit settings.

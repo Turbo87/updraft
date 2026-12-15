@@ -13,8 +13,8 @@ preset. A corrected preset value therefore reaches each stored aircraft that
 does not have an own value.
 
 An aircraft without a preset stores all its values. Its first configuration has no
-name. The polar and the wing area are empty until the pilot enters
-them.
+name. The polar, the wing area, and the water tanks are empty until the pilot
+enters them.
 
 The name of a configuration can replace the name from the preset. All
 configurations of an aircraft have different names. Uppercase and lowercase
@@ -41,11 +41,13 @@ Instead, one button selects the aircraft. On the active aircraft, this button
 stays and shows "Active", so that the list does not move after a selection.
 
 The edit button opens the page of the aircraft at `/aircraft/<id>`. It links to
-the [identity page](#identity-page) and to the [page for the polar and the wing
-area](#polar-and-wing-area). With several configurations, it lists them instead,
-and the [page of each configuration](#configuration-page) has this link. Both
-show the best glide ratio with its speed and the wing area, for example
-"44 @ 102 km/h, 10.5 m²". A button below them [adds a
+the [identity page](#identity-page), to the [page for the polar and the wing
+area](#polar-and-wing-area), and to the [page for the water
+ballast](#water-ballast). With several configurations, it lists them instead of the
+last two links, and the [page of each configuration](#configuration-page) has these
+links. The list and the link to the polar show the best glide ratio with its speed
+and the wing area, for example "44 @ 102 km/h, 10.5 m²". The link to the water
+ballast shows the tanks, for example "2 tanks, 195.5 L". A button below them [adds a
 configuration](#adding-a-configuration). The pilot can remove the aircraft there
 after a confirmation. The core rejects the removal of the active aircraft, so one
 aircraft always remains.
@@ -88,7 +90,8 @@ from the aircraft database.
 
 With several configurations, each one has a page at
 `/aircraft/<id>/configurations/<id>`. It links to the [page for the polar and the
-wing area](#polar-and-wing-area). With one configuration, its name does not
+wing area](#polar-and-wing-area) and to the [page for the water
+ballast](#water-ballast). With one configuration, its name does not
 matter, so no page links here.
 
 The pilot changes the name here. Updraft saves it when the pilot leaves the field,
@@ -144,6 +147,44 @@ Without a preset, no button restores a value. Empty fields remove the polar or
 the wing area. For an [unknown preset](#persistence), the page also says that
 this version does not know it. The pilot can enter own values. They stay when a
 later version knows the preset again.
+
+## Water ballast
+
+The page at `/aircraft/<id>/configurations/<id>/water-ballast` lists the water tanks
+of one configuration with their total capacity. Volumes use the [display
+units](settings.md#display-units). The page does not change the water in the tanks.
+The ballast on the Flight controls page does not use the tanks.
+
+A tap on a tank opens a sheet with its values. **Save** stores them together.
+**Remove tank** removes the tank without a confirmation. **Add tank** opens an empty
+sheet, and the new tank goes to the end of the list.
+
+- **Name:** each tank of a configuration has a different name, because the name
+  identifies the same tank in all configurations. Uppercase and lowercase letters
+  make no difference.
+- **Capacity:** it must be above zero.
+- **Can dump in flight:** for example, the pilot can empty some trim tanks only on
+  the ground.
+- **Time from full to empty:** minutes and seconds, only for a tank that can dump in
+  flight. The field adds the colon, because the number keyboard of many phones has
+  none. The last two digits are the seconds, so `430` becomes `4:30`. The time is
+  optional, because many flight manuals do not give it. The list then shows "Dump
+  time unknown".
+
+A configuration stores the complete list when one tank differs from the preset. A
+corrected preset value then no longer reaches its tanks. A button beside the total
+capacity restores all tanks of the preset. It shows only while the lists differ.
+
+The page distinguishes an aircraft without tanks from an aircraft with unknown
+tanks:
+
+- **No tanks:** the preset says so, or the pilot removed all tanks of the preset.
+- **Not set:** the preset does not say whether the aircraft has tanks, or the aircraft
+  has no known preset. The page says that Updraft does not know it. After the pilot
+  removes the last own tank, the tanks are not set again.
+
+For an [unknown preset](#persistence), the page also says that this version does not
+know it, like the page for the polar.
 
 ## Adding an aircraft
 
@@ -229,9 +270,10 @@ pilot changes the aircraft.
 Updraft renames an unreadable or malformed file to `aircraft.json.broken`, logs
 a warning, and loads the example aircraft. The next write therefore does not
 destroy the stored data. A later broken file replaces the renamed one. A file
-without a valid active selection or with an unusable polar is malformed. A file
-without the registration, the competition ID, the radio IDs, the name of the
-type, the name of a configuration, the polar, or the wing area is valid.
+without a valid active selection, with an unusable polar, or with invalid water
+tanks is malformed. A file without the registration, the competition ID, the radio
+IDs, the name of the type, the name of a configuration, the polar, the wing area,
+or the water tanks is valid.
 
 A file can contain a preset ID that Updraft does not know, for example after a
 downgrade. Updraft then logs a warning and keeps the aircraft without preset

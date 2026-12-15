@@ -40,10 +40,15 @@ describe('AircraftScreen.svelte', () => {
   it('links to the values of the only configuration', async () => {
     render(AircraftScreen, { ...props, aircraft: ask21!, active: true });
 
-    let link = page.getByRole('link', { name: 'Polar and wing area 33 @ 95 km/h, 17.95 m²' });
-    let { id } = ask21!.configurations[0]!;
-    let path = `/aircraft/${ask21!.id}/configurations/${id}/polar`;
-    await expect.element(link).toHaveAttribute('href', path);
+    let path = `/aircraft/${ask21!.id}/configurations/${ask21!.configurations[0]!.id}`;
+    for (let [name, target] of [
+      ['Polar and wing area 33 @ 95 km/h, 17.95 m²', 'polar'],
+      ['Water ballast No tanks', 'water-ballast'],
+    ]) {
+      await expect
+        .element(page.getByRole('link', { name }))
+        .toHaveAttribute('href', `${path}/${target}`);
+    }
     await expect.element(configurations).not.toBeInTheDocument();
   });
 

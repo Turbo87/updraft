@@ -12,6 +12,14 @@ The plugin has a minimum SDK of 24 and compiles against SDK 37. The generated
 application and plugin use Java 8 bytecode. CI builds one debug APK for the
 `aarch64` target and runs the plugin unit tests.
 
+## Nightly release
+
+The `nightly-android-apk.yml` workflow builds and signs the nightly APK once per
+day. GitHub can start a scheduled run many hours late, or skip it. A run on
+`main` replaces the APK in the `nightly` prerelease and moves the `nightly` tag
+to the commit of the build. The download URL of the APK does not change. Runs on
+other branches keep the APK only as a workflow artifact.
+
 The Tauri and Android dependency versions are pinned. An upgrade must repeat
 the lifecycle and generated-project checks that depend on those versions.
 

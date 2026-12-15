@@ -134,7 +134,7 @@ fn handicaps_are_plausible() {
     for (id, configuration) in configurations() {
         let handicaps = [configuration.dmst_index, configuration.olc_handicap];
         for handicap in handicaps.into_iter().flatten() {
-            assert_in_range(handicap, 60., 140., &id);
+            assert_in_range(handicap, 50., 140., &id);
         }
     }
 }

@@ -102,6 +102,7 @@ mod sf_26;
 mod sf_27;
 mod sf_34;
 mod sgs_1_26;
+mod sgs_2_33;
 mod silent_2;
 mod sinus;
 mod speed_astir;
@@ -227,6 +228,7 @@ pub const FAMILIES: &[Family] = &[
     sf_27::FAMILY,
     sf_34::FAMILY,
     sgs_1_26::FAMILY,
+    sgs_2_33::FAMILY,
     silent_2::FAMILY,
     sinus::FAMILY,
     speed_astir::FAMILY,

@@ -96,3 +96,34 @@ jobs:
           if-no-files-found: error
           retention-days: 14
           archive: false
+
+  publish-nightly-release:
+    needs: build-nightly-android-apk
+    if: ${{ github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: updraft-nightly-arm64.apk
+          # An APK is a ZIP file. The action must not extract it.
+          skip-decompress: true
+
+      - name: Publish APK to the `nightly` release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          APK=updraft-nightly-arm64.apk
+          NOTES="Automated development build of commit $GITHUB_SHA."
+
+          if gh release view nightly > /dev/null; then
+            gh api --method PATCH "repos/$GH_REPO/git/refs/tags/nightly" \
+              -f sha="$GITHUB_SHA" -F force=true
+            gh release edit nightly --notes "$NOTES"
+            gh release upload nightly "$APK" --clobber
+          else
+            gh release create nightly "$APK" --prerelease --target "$GITHUB_SHA" \
+              --title "Updraft Nightly" --notes "$NOTES"
+          fi

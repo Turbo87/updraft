@@ -7,7 +7,7 @@
 
   import ListRow from '#lib/ListRow.svelte';
   import { m } from '#lib/paraglide/messages.js';
-  import { configurationSummary } from '../configuration-label.js';
+  import { configurationSummary, waterTanksSummary } from '../configuration-label.js';
 
   type Props = {
     aircraftId: AircraftId;
@@ -16,16 +16,29 @@
   };
 
   let { aircraftId, configuration, units }: Props = $props();
+
+  let parameters = $derived({ id: aircraftId, configurationId: configuration.id });
 </script>
 
 <!-- One row for each page with values of the configuration. -->
 <ListRow
-  href={resolve('/aircraft/[id]/configurations/[configurationId]/polar', {
-    id: aircraftId,
-    configurationId: configuration.id,
-  })}
+  href={resolve('/aircraft/[id]/configurations/[configurationId]/polar', parameters)}
   icon="i-updraft-polar"
   label={m.polar_and_wing_area_heading()}
   detail={configurationSummary(configuration, units)}
   size="large"
 />
+<div class="separator"></div>
+<ListRow
+  href={resolve('/aircraft/[id]/configurations/[configurationId]/water-ballast', parameters)}
+  icon="i-mdi-water"
+  label={m.water_ballast_heading()}
+  detail={waterTanksSummary(configuration.waterTanks, units)}
+  size="large"
+/>
+
+<style>
+  .separator {
+    border-block-start: 1px solid var(--color-separator);
+  }
+</style>

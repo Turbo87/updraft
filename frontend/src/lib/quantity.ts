@@ -1,4 +1,5 @@
 import type { MassUnit } from '#lib/protocol/generated/MassUnit.js';
+import type { VolumeUnit } from '#lib/protocol/generated/VolumeUnit.js';
 import type { WingLoadingUnit } from '#lib/protocol/generated/WingLoadingUnit.js';
 import type { SpeedUnit, VerticalSpeedUnit } from './units.js';
 
@@ -6,11 +7,12 @@ import { convertSpeed, convertVerticalSpeed } from './units.js';
 
 const KILOGRAMS_PER_POUND = 0.45359237;
 const SQUARE_METERS_PER_SQUARE_FOOT = 0.3048 ** 2;
+const LITERS_PER_US_GALLON = 3.785411784;
 
-/** How a field shows an SI value and reads it back. */
+/** How a field shows a value in SI units or liters and reads it back. */
 export type Quantity = {
   unit: string;
-  /** The number of displayed units in one SI unit. */
+  /** The number of displayed units in one SI unit or one liter. */
   factor: number;
   /** The limits for the number of decimals. */
   decimals: { min: number; max: number };
@@ -45,6 +47,13 @@ export function wingAreaQuantity(unit: WingLoadingUnit): Quantity {
     : { unit: 'ft²', factor: 1 / SQUARE_METERS_PER_SQUARE_FOOT, decimals };
 }
 
+/** Returns the quantity for a volume in liters. */
+export function volumeQuantity(unit: VolumeUnit): Quantity {
+  return unit === 'L'
+    ? { unit, factor: 1, decimals: { min: 0, max: 1 } }
+    : { unit, factor: 1 / LITERS_PER_US_GALLON, decimals: { min: 0, max: 2 } };
+}
+
 /** Returns the rounded number without its unit. */
 export function formatQuantity(value: number, { factor, decimals }: Quantity): string {
   let text = (value * factor).toFixed(decimals.max);
@@ -53,7 +62,7 @@ export function formatQuantity(value: number, { factor, decimals }: Quantity): s
   return text.endsWith('.') ? text.slice(0, -1) : text;
 }
 
-/** Returns the SI value, or `null` if the text is not a number. */
+/** Returns the value in SI units or liters, or `null` if the text is not a number. */
 export function parseQuantity(text: string, { factor }: Quantity): number | null {
   let normalized = text.trim().replace(',', '.');
   return /^-?(\d+\.?\d*|\.\d+)$/.test(normalized) ? Number(normalized) / factor : null;

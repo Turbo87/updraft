@@ -192,6 +192,43 @@ test('changes the polar of a configuration', async ({ page, app }) => {
   ]);
 });
 
+test('changes the water tanks of a configuration', async ({ page, app }) => {
+  let fleet = fleetFixture();
+  let ls8 = fleet.aircraft[0]!;
+  let configuration = ls8.configurations[1]!;
+  let [wing, tail] = configuration.waterTanks!;
+  await app.open('/aircraft');
+  await app.emit({ topic: 'aircraft', value: fleet });
+  await page.getByRole('link', { name: 'Edit D-0008' }).click();
+  await page.getByRole('link', { name: '18 m' }).click();
+  await page.getByRole('link', { name: 'Water ballast 2 tanks, 195.5 L' }).click();
+
+  // The system Back button closes only the sheet.
+  await page.getByRole('button', { name: 'Tail' }).click();
+  let sheet = page.getByRole('dialog', { name: 'Tail' });
+  await expect(sheet).toBeVisible();
+  await page.goBack();
+  await expect(sheet).toBeHidden();
+  await expect(page.getByRole('heading', { name: 'Water ballast' })).toBeVisible();
+
+  // Enter goes to the next field and saves on the last one.
+  await page.getByRole('button', { name: 'Tail' }).click();
+  await sheet.getByRole('textbox', { name: 'Capacity' }).fill('7.5');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('430');
+  await page.keyboard.press('Enter');
+  await expect(sheet).toBeHidden();
+
+  let waterTanks = [wing, { ...tail, capacityLiters: 7.5, dump: { timeSeconds: 270 } }];
+  expect(await app.settingsCommands()).toEqual([
+    [
+      'changeAircraft',
+      ls8.id,
+      { type: 'waterTanks', configurationId: configuration.id, waterTanks },
+    ],
+  ]);
+});
+
 test('adds, renames, and removes a configuration', async ({ page, app }) => {
   let fleet = fleetFixture();
   let [ls8, ask21] = fleet.aircraft;

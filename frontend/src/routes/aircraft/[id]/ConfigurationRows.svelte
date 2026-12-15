@@ -24,7 +24,7 @@
     id: aircraftId,
     configurationId: configuration.id,
   })}
-  icon="i-mdi-chart-bell-curve"
+  icon="i-updraft-polar"
   label={m.polar_and_wing_area_heading()}
   detail={configurationSummary(configuration, units)}
   size="large"

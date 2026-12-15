@@ -43,7 +43,7 @@ updraft_flarmnet = { path = "../libs/updraft_flarmnet" }
 updraft_geo = { path = "../libs/updraft_geo" }
 updraft_terrain = { path = "../libs/updraft_terrain" }
 updraft_units = { path = "../libs/updraft_units" }
-tokio = { version = "=1.54.1", features = ["macros", "net", "rt-multi-thread", "sync", "time", "io-util"] }
+tokio = { version = "=1.54.2", features = ["macros", "net", "rt-multi-thread", "sync", "time", "io-util"] }
 uuid = { version = "=1.29.3", features = ["v4"] }
 webpki-roots = "=1.0.12"
 
@@ -57,5 +57,5 @@ image-webp = "=0.2.5"
 insta = { version = "=1.49.0", features = ["json"] }
 pcap-file = "=3.0.0"
 tauri = { version = "=2.13.0", features = ["test"] }
-tokio = { version = "=1.54.1", features = ["test-util"] }
+tokio = { version = "=1.54.2", features = ["test-util"] }
 tracing-test = "=0.2.6"

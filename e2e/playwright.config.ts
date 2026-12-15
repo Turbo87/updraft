@@ -6,6 +6,9 @@ const BASE_URL = `http://${HOST}:${PORT}`;
 
 export default defineConfig({
   testDir: './tests',
+  fullyParallel: true,
+  // The default is half of the CPU cores.
+  ...(process.env.CI && { workers: '100%' }),
   use: {
     baseURL: BASE_URL,
     screenshot: 'only-on-failure',

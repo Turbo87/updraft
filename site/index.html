@@ -1,0 +1,485 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <title>Updraft Nightly</title>
+    <meta name="color-scheme" content="dark" />
+    <link rel="icon" href="icon-circle.svg" />
+    <meta
+      name="description"
+      content="Download the latest nightly build of Updraft, a flight computer for glider pilots."
+    />
+    <style>
+      @font-face {
+        font-family: Barlow;
+        font-weight: 400;
+        font-display: swap;
+        src: url(fonts/barlow-latin-400-normal.woff2) format('woff2');
+      }
+      @font-face {
+        font-family: Barlow;
+        font-weight: 500;
+        font-display: swap;
+        src: url(fonts/barlow-latin-500-normal.woff2) format('woff2');
+      }
+      @font-face {
+        font-family: Barlow;
+        font-weight: 700;
+        font-display: swap;
+        src: url(fonts/barlow-latin-700-normal.woff2) format('woff2');
+      }
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+      }
+      html {
+        -webkit-text-size-adjust: 100%;
+      }
+      html,
+      body {
+        margin: 0;
+        overscroll-behavior-y: none;
+      }
+      body {
+        font-family: Barlow, system-ui, sans-serif;
+        line-height: 1.5;
+      }
+      h1,
+      h2,
+      h3,
+      p,
+      ol,
+      ul {
+        margin: 0;
+      }
+      h1,
+      h2,
+      h3 {
+        text-wrap: balance;
+      }
+      :focus-visible {
+        outline: 3px solid currentColor;
+        outline-offset: 3px;
+      }
+
+      button {
+        font: inherit;
+        color: inherit;
+      }
+      :root {
+        color-scheme: dark;
+        --ink: #f1f5f9;
+        --soft: #b9bde6;
+      }
+      body {
+        background: #1a1b4f;
+        color: var(--ink);
+      }
+      .scene {
+        position: fixed;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        z-index: -1;
+      }
+      .air path {
+        stroke-dasharray: 90 26;
+        animation: rise 14s linear infinite;
+      }
+      @keyframes rise {
+        to {
+          stroke-dashoffset: -464;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .air path {
+          animation: none;
+          stroke-dasharray: none;
+        }
+      }
+      .page {
+        min-height: 100svh;
+        display: grid;
+        grid-template-rows: auto 1fr auto;
+        padding: calc(20px + env(safe-area-inset-top)) max(24px, env(safe-area-inset-right))
+          calc(20px + env(safe-area-inset-bottom)) max(24px, env(safe-area-inset-left));
+      }
+      header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+      }
+      header img {
+        height: 36px;
+        display: block;
+      }
+      header a {
+        min-width: 44px;
+        justify-content: flex-end;
+      }
+      header a,
+      .more button {
+        min-height: 44px;
+        display: inline-flex;
+        align-items: center;
+        color: var(--ink);
+      }
+      main {
+        align-self: end;
+        max-width: 34rem;
+        padding-top: 32px;
+      }
+      .icon {
+        width: 88px;
+        height: 88px;
+        border-radius: 26px;
+        overflow: hidden;
+        position: relative;
+        box-shadow:
+          0 0 0 1px #ffffff2e,
+          0 18px 40px #05061c99;
+      }
+      .icon img {
+        position: absolute;
+        width: 150%;
+        height: 150%;
+        left: -25%;
+        top: -25%;
+      }
+      h1 {
+        font-size: clamp(2.75rem, 1.9rem + 4vw, 5rem);
+        line-height: 1;
+        letter-spacing: -0.02em;
+        margin: 24px 0 14px;
+      }
+      .lead {
+        font-size: clamp(1.125rem, 1rem + 0.5vw, 1.375rem);
+        line-height: 1.45;
+        color: #dfe2f7;
+      }
+      .get {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 12px;
+        margin-top: 28px;
+        min-height: 64px;
+        padding: 0 20px;
+        border-radius: 16px;
+        background: #fff;
+        color: #14154a;
+        font-weight: 700;
+        font-size: clamp(1.125rem, 0.8rem + 1.6vw, 1.25rem);
+        text-decoration: none;
+      }
+      .get:hover {
+        background: #dfe8ff;
+      }
+      .get svg {
+        width: 24px;
+        flex: none;
+      }
+      .warn {
+        margin-top: 12px;
+        font-weight: 700;
+        font-size: 1.125rem;
+      }
+      .meta {
+        margin-top: 12px;
+        color: var(--soft);
+        font-weight: 500;
+      }
+      .more {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0 28px;
+        margin-top: 8px;
+      }
+      .more button {
+        background: none;
+        border: 0;
+        padding: 0;
+        text-decoration: underline;
+        text-underline-offset: 4px;
+        text-decoration-color: #ffffff66;
+        cursor: pointer;
+        font-size: 1.0625rem;
+        font-weight: 500;
+      }
+      .qr {
+        display: none;
+      }
+      dialog {
+        border: 0;
+        padding: 0;
+        color: #0b0d2e;
+        background: #fff;
+        color-scheme: light;
+        width: 100%;
+        max-width: none;
+        margin: auto 0 0;
+        border-radius: 24px 24px 0 0;
+        max-height: 85svh;
+        overscroll-behavior: contain;
+      }
+      dialog::backdrop {
+        background: #05061cb3;
+      }
+      dialog > div {
+        padding: 24px 24px calc(24px + env(safe-area-inset-bottom));
+      }
+      dialog h2 {
+        font-size: 1.5rem;
+        line-height: 1.2;
+        margin-bottom: 16px;
+      }
+      dialog ol {
+        margin-bottom: 20px;
+        padding-left: 1.4em;
+        display: grid;
+        gap: 12px;
+        font-size: 1.0625rem;
+      }
+      dialog ol::marker {
+        font-weight: 700;
+      }
+      dialog p {
+        font-size: 1.0625rem;
+        margin-bottom: 12px;
+      }
+      dialog button {
+        margin-top: 24px;
+        width: 100%;
+        min-height: 52px;
+        border: 0;
+        border-radius: 14px;
+        background: #e6e8fa;
+        color: #14154a;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      @media (min-width: 700px) {
+        dialog {
+          width: min(30rem, 90vw);
+          margin: auto;
+          border-radius: 24px;
+        }
+        dialog > div {
+          padding: 32px;
+        }
+      }
+      @media (min-width: 900px) {
+        .page {
+          padding: 36px clamp(48px, 6vw, 112px) 56px;
+        }
+        header img {
+          height: 44px;
+        }
+        .bottom {
+          align-self: end;
+          display: flex;
+          justify-content: space-between;
+          align-items: end;
+          gap: 64px;
+        }
+        .get {
+          display: inline-flex;
+        }
+        .qr {
+          display: block;
+          width: 172px;
+          flex: none;
+          color: #dfe2f7;
+        }
+        .qr img {
+          display: block;
+          width: 100%;
+          border-radius: 14px;
+          margin-bottom: 12px;
+        }
+      }
+      @media (max-height: 480px) and (max-width: 899px) {
+        .icon {
+          display: none;
+        }
+        h1 {
+          margin-top: 8px;
+          font-size: 2.5rem;
+        }
+        .get {
+          margin-top: 16px;
+          min-height: 52px;
+        }
+        main {
+          padding-top: 8px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <svg
+      class="scene"
+      viewBox="0 0 1440 900"
+      preserveAspectRatio="xMidYMax slice"
+      aria-hidden="true"
+    >
+      <defs>
+        <linearGradient id="n" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#0b0d2e" />
+          <stop offset=".65" stop-color="#1a1b4f" />
+          <stop offset="1" stop-color="#37358a" />
+        </linearGradient>
+        <linearGradient id="f" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#fff" stop-opacity="0" />
+          <stop offset=".35" stop-color="#fff" stop-opacity=".2" />
+          <stop offset="1" stop-color="#fff" stop-opacity=".1" />
+        </linearGradient>
+      </defs>
+      <path fill="url(#n)" d="M0 0h1440v900H0z" />
+      <g stroke="#fff" stroke-linecap="round">
+        <path
+          stroke-width="1.6"
+          opacity="0.5"
+          d="M0 534h0M416 67h0M1050 248h0M474 402h0M1087 255h0M1328 444h0M176 235h0M1329 355h0M927 278h0M1313 524h0M1050 499h0M84 97h0M807 232h0M606 59h0M1308 10h0M478 247h0M884 78h0M1305 200h0M1242 317h0M913 237h0M1144 499h0M159 453h0M111 170h0M221 16h0M1434 72h0M1096 98h0M15 85h0M109 0h0M888 77h0M1067 220h0M917 535h0M30 517h0M270 573h0M814 349h0M383 73h0M188 355h0M1285 5h0M1271 486h0M1429 561h0M1101 177h0M1058 129h0M1044 179h0M286 117h0M1419 595h0M910 495h0M643 48h0M954 241h0M808 231h0M1090 144h0M1081 3h0"
+        />
+        <path
+          stroke-width="2.6"
+          opacity="0.65"
+          d="M985 318h0M1176 82h0M538 369h0M536 129h0M1205 128h0M219 109h0M526 134h0M956 537h0M741 48h0M727 356h0M1352 164h0M1019 86h0M910 39h0M658 288h0M198 535h0M990 80h0M1270 79h0M538 513h0M300 269h0M75 415h0M1009 374h0M357 384h0M1270 165h0M338 169h0M1322 62h0M929 36h0M716 264h0M430 254h0M291 380h0M418 79h0"
+        />
+        <path
+          stroke-width="3.8"
+          opacity="0.85"
+          d="M1005 10h0M984 207h0M616 108h0M1349 264h0M584 102h0M524 180h0M845 138h0M476 161h0M1273 510h0M1274 523h0M170 220h0M4 528h0M717 5h0M158 533h0M1277 265h0M506 308h0M1110 554h0M694 57h0M949 183h0M108 418h0"
+        />
+      </g>
+      <g class="air" fill="none" stroke="url(#f)" stroke-width="2" stroke-linecap="round">
+        <path d="M180 900C230 690 660 640 736 -10" />
+        <path d="M360 900C400 720 700 620 762 -10" />
+        <path d="M540 900C570 730 742 600 786 -10" />
+        <path d="M720 900C730 740 790 590 810 -10" />
+        <path d="M900 900C890 740 838 590 834 -10" />
+        <path d="M1080 900C1050 730 886 600 858 -10" />
+        <path d="M1260 900C1220 720 928 620 884 -10" />
+        <path d="M1440 900C1390 690 968 640 910 -10" />
+      </g>
+      <path
+        fill="#10113c"
+        d="M0 700C110 690 190 640 300 652S470 705 590 668 760 560 860 572s150 92 260 80 200-84 320-70v318H0z"
+      />
+      <path fill="#07081f" d="M0 800C160 742 300 760 440 796s300 22 440-18 340-70 560-10v132H0z" />
+    </svg>
+    <div class="page">
+      <header>
+        <img src="logo-horizontal-dark.svg" alt="Updraft" /><a
+          href="https://github.com/Turbo87/updraft"
+          aria-label="Updraft on GitHub"
+          ><svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true">
+            <path
+              fill="currentColor"
+              d="M12 2A10 10 0 0 0 2 12c0 4.42 2.87 8.17 6.84 9.5c.5.08.66-.23.66-.5v-1.69c-2.77.6-3.36-1.34-3.36-1.34c-.46-1.16-1.11-1.47-1.11-1.47c-.91-.62.07-.6.07-.6c1 .07 1.53 1.03 1.53 1.03c.87 1.52 2.34 1.07 2.91.83c.09-.65.35-1.09.63-1.34c-2.22-.25-4.55-1.11-4.55-4.92c0-1.11.38-2 1.03-2.71c-.1-.25-.45-1.29.1-2.64c0 0 .84-.27 2.75 1.02c.79-.22 1.65-.33 2.5-.33s1.71.11 2.5.33c1.91-1.29 2.75-1.02 2.75-1.02c.55 1.35.2 2.39.1 2.64c.65.71 1.03 1.6 1.03 2.71c0 3.82-2.34 4.66-4.57 4.91c.36.31.69.92.69 1.85V21c0 .27.16.59.67.5C19.14 20.16 22 16.42 22 12A10 10 0 0 0 12 2"
+            /></svg
+        ></a>
+      </header>
+      <span></span>
+      <div class="bottom">
+        <main>
+          <div class="icon" aria-hidden="true">
+            <img src="icon-background-nightly.svg" alt="" /><img src="icon-foreground.svg" alt="" />
+          </div>
+          <h1>Updraft Nightly</h1>
+          <p class="lead">
+            A flight computer for glider pilots. This is an early test version, so expect bugs and
+            missing features.
+          </p>
+          <p class="warn">Not for use as your only flight computer.</p>
+          <a
+            class="get"
+            href="https://github.com/Turbo87/updraft/releases/download/nightly/updraft-nightly-arm64.apk"
+            ><svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.5"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M12 4v11m-5-5 5 5 5-5M5 20h14" /></svg
+            >Download for Android</a
+          >
+          <p class="meta" id="build">&nbsp;</p>
+          <div class="more">
+            <button data-open="install">How to install</button
+            ><button data-open="know">Before you fly</button>
+          </div>
+        </main>
+        <div class="qr">
+          <img src="qr.svg" alt="QR code that opens this page" />Scan to open this page on your
+          phone
+        </div>
+      </div>
+    </div>
+    <dialog id="install" aria-labelledby="t1">
+      <div>
+        <h2 id="t1">How to install</h2>
+        <ol>
+          <li>Download the APK on your Android device.</li>
+          <li>Open the file. If Android asks, allow your browser to install apps.</li>
+          <li>
+            Open Updraft Nightly. Go to Settings, then Data, and download the map for your country.
+          </li>
+        </ol>
+        <p>
+          To update, download the newest build and install it over the old one. Your data stays.
+        </p>
+        <p>Tested on Android 15 and 16.</p>
+        <form method="dialog"><button>Close</button></form>
+      </div>
+    </dialog>
+    <dialog id="know" aria-labelledby="t2">
+      <div>
+        <h2 id="t2">Before you fly</h2>
+        <p>
+          Updraft is in early development. Values can be wrong, and the app can stop during a
+          flight.
+        </p>
+        <p>
+          Do not rely on it for navigation, terrain, airspace, or traffic. Always carry a proven
+          system.
+        </p>
+        <form method="dialog"><button>Close</button></form>
+      </div>
+    </dialog>
+    <script type="module">
+      for (const button of document.querySelectorAll('[data-open]')) {
+        button.addEventListener('click', () =>
+          document.getElementById(button.dataset.open).showModal(),
+        );
+      }
+      for (const dialog of document.querySelectorAll('dialog')) {
+        dialog.addEventListener('click', (event) => {
+          if (event.target === dialog) dialog.close();
+        });
+      }
+
+      // The download link works without these details, so a failed request leaves the line empty.
+      const response = await fetch(
+        'https://api.github.com/repos/Turbo87/updraft/releases/tags/nightly',
+      );
+      if (response.ok) {
+        const release = await response.json();
+        const apk = release.assets.find(({ name }) => name === 'updraft-nightly-arm64.apk');
+        if (apk) {
+          const date = new Intl.DateTimeFormat('en-GB', { dateStyle: 'long' }).format(
+            new Date(apk.updated_at),
+          );
+          document.getElementById('build').textContent =
+            `Built ${date} · ${(apk.size / 1e6).toFixed(1)} MB`;
+        }
+      }
+    </script>
+  </body>
+</html>

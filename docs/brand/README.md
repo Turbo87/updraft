@@ -72,7 +72,8 @@ name changes between themes.
 
 The About screen shows the horizontal logo. `frontend/src/lib/Logo.svelte`
 contains the same name path, and `frontend/src/lib/assets/icon-circle.svg` is
-a copy of `icon-circle.svg`. The repository README shows the stacked logo.
+a copy of `icon-circle.svg`. The repository README shows the stacked logo. The
+`site` directory contains copies of the assets that the website shows.
 
 ## Colours
 

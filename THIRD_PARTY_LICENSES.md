@@ -68,6 +68,13 @@ The sheets use the [Maki](https://github.com/mapbox/maki) POI icon set under the
 [CC0 1.0 license](https://creativecommons.org/publicdomain/zero/1.0/). The
 right-arrow icon is in the public domain.
 
+## Website fonts
+
+`site/fonts` contains the Latin subsets of Barlow Regular, Medium, and Bold from
+[Fontsource](https://fontsource.org/fonts/barlow). Barlow is copyright 2017 The
+Barlow Project Authors and uses the SIL Open Font License, Version 1.1. The
+license is in `site/fonts/LICENSE`.
+
 ## Outfit typeface
 
 The Updraft logo in `docs/brand` and `frontend/src/lib/Logo.svelte` contains

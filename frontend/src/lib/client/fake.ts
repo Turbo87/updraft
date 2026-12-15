@@ -14,6 +14,8 @@ import type { PolarValues } from '#lib/protocol/generated/PolarValues.js';
 import type { TaskCommand } from '#lib/protocol/generated/TaskCommand.js';
 import type { Topic } from '#lib/protocol/generated/Topic.js';
 import type { TrailSample } from '#lib/protocol/generated/TrailSample.js';
+import type { Vne } from '#lib/protocol/generated/Vne.js';
+import type { VneLimit } from '#lib/protocol/generated/VneLimit.js';
 import type { BondedBluetoothDevices } from './bonded-bluetooth-devices';
 import type {
   AirspaceDistance,
@@ -42,6 +44,7 @@ import { presetFamiliesFixture, suggestionsFixture } from '#lib/aircraft-presets
 import { aircraftFixture } from '#lib/aircraft.fixture.js';
 import { previewPolarFixture } from '#lib/polar.fixture.js';
 import { defaultSettings } from '#lib/settings.js';
+import { calculateVneTableFixture } from '#lib/vne.fixture.js';
 
 /** Initial platform state for browser development. */
 export type FakeClientOptions = {
@@ -483,6 +486,10 @@ export class FakeClient implements UpdraftClient {
 
   async previewPolar(polar: PolarValues): Promise<PolarPreview> {
     return previewPolarFixture(polar);
+  }
+
+  async calculateVneTable(vne: Vne, altitudesMeters: number[]): Promise<VneLimit[]> {
+    return calculateVneTableFixture(vne, altitudesMeters);
   }
 
   async removeAircraft(aircraftId: AircraftId): Promise<void> {

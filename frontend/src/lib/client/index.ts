@@ -16,6 +16,8 @@ import type { PositionGlide } from '#lib/protocol/generated/PositionGlide.js';
 import type { TaskCommand } from '#lib/protocol/generated/TaskCommand.js';
 import type { Topic } from '#lib/protocol/generated/Topic.js';
 import type { TrailSample } from '#lib/protocol/generated/TrailSample.js';
+import type { Vne } from '#lib/protocol/generated/Vne.js';
+import type { VneLimit } from '#lib/protocol/generated/VneLimit.js';
 import type { BondedBluetoothDevices } from './bonded-bluetooth-devices';
 
 export type TopicListener = (topic: Topic) => void;
@@ -200,6 +202,11 @@ export interface UpdraftClient {
   changeAircraft(aircraftId: AircraftId, change: AircraftChange): Promise<void>;
   /** Returns the curve and the performance values of a polar before the pilot saves it. */
   previewPolar(polar: PolarValues): Promise<PolarPreview>;
+  /**
+   * Returns the never-exceed speed for a constant true airspeed, without the own table. The result
+   * contains only the altitudes above the altitude of the constant speed.
+   */
+  calculateVneTable(vne: Vne, altitudesMeters: number[]): Promise<VneLimit[]>;
   /** Removes an aircraft. Rejects the active aircraft. */
   removeAircraft(aircraftId: AircraftId): Promise<void>;
   /** Removes a configuration of an aircraft. Rejects the active and the last one. */

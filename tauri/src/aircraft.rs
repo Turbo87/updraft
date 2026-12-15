@@ -7,7 +7,7 @@ use updraft_core::{
     AircraftConfiguration, AircraftConfigurationId, AircraftConfigurationSource, AircraftId,
     AircraftPresetFamily, AircraftProfiles, AircraftSuggestions, ChangeAircraft,
     GetFlarmnetDatabase, NewAircraft, PolarPreview, PolarValues, RemoveAircraft,
-    RemoveAircraftConfiguration, SelectAircraft,
+    RemoveAircraftConfiguration, SelectAircraft, Vne, VneLimit,
 };
 use uuid::Uuid;
 
@@ -207,6 +207,13 @@ pub async fn select_aircraft(
 #[tauri::command]
 pub fn preview_polar(polar: PolarValues) -> PolarPreview {
     polar.preview()
+}
+
+/// Returns the never-exceed speed at these altitudes for a constant true
+/// airspeed, before or after the pilot saves the values.
+#[tauri::command]
+pub fn calculate_vne_table(vne: Vne, altitudes_meters: Vec<f64>) -> Vec<VneLimit> {
+    vne.calculated_table(&altitudes_meters)
 }
 
 /// Changes one value of an aircraft.
@@ -658,7 +665,11 @@ mod tests {
         );
         let app = tauri::test::mock_builder()
             .manage(handle)
-            .invoke_handler(tauri::generate_handler![change_aircraft, preview_polar])
+            .invoke_handler(tauri::generate_handler![
+                change_aircraft,
+                calculate_vne_table,
+                preview_polar
+            ])
             .build(tauri::test::mock_context(tauri::test::noop_assets()))
             .expect("the mock app should build");
         let change = |mut change: serde_json::Value| {
@@ -682,6 +693,13 @@ mod tests {
             "dump": { "timeSeconds": 270 },
         });
 
+        let stall_speed = json!({ "speedMetersPerSecond": 20.0, "massKilograms": 350.0 });
+        let vne = json!({
+            "speedMetersPerSecond": 70.0,
+            "constantUpToMeters": 3000.0,
+            "table": [{ "altitudeMeters": 4000.0, "speedMetersPerSecond": 66.0 }],
+        });
+
         for (value, field) in [
             (
                 json!({ "type": "configurationName", "name": "Competition" }),
@@ -693,17 +711,31 @@ mod tests {
                 json!({ "type": "waterTanks", "waterTanks": [tank] }),
                 "waterTanks",
             ),
+            (
+                json!({ "type": "speed", "kind": "vra", "speed": 50.0 }),
+                "speeds/vra",
+            ),
+            (
+                json!({ "type": "stallSpeed", "stallSpeed": stall_speed }),
+                "speeds/stallSpeed",
+            ),
+            (json!({ "type": "vne", "vne": vne }), "speeds/vne"),
         ] {
             assert_ok!(change(value.clone()));
             let persisted = assert_some!(persisted_rx.recv().await);
             let persisted = assert_ok!(serde_json::to_value(persisted));
             let configuration = &persisted["aircraft"][0]["configurations"][0];
-            assert_eq!(configuration[field], value[field]);
+            let name = field.rsplit('/').next().unwrap_or(field);
+            let expected = value.get(name).unwrap_or(&value["speed"]);
+            assert_eq!(configuration.pointer(&format!("/{field}")), Some(expected));
         }
         assert_err!(change(json!({ "type": "polar", "polar": invalid })));
         assert_err!(change(json!({ "type": "wingArea", "wingArea": 0.0 })));
         let duplicate = json!({ "type": "waterTanks", "waterTanks": [tank, tank] });
         assert_err!(change(duplicate));
+        assert_err!(change(
+            json!({ "type": "speed", "kind": "vra", "speed": 0.0 })
+        ));
         let blank = change(json!({ "type": "configurationName", "name": "" }));
         assert_eq!(
             assert_err!(blank),
@@ -713,6 +745,12 @@ mod tests {
         let preview = |polar| assert_ok!(invoke(&app, "preview_polar", json!({ "polar": polar })));
         assert!(preview(polar)["evaluation"]["bestGlideRatio"].is_f64());
         assert_eq!(preview(invalid)["evaluation"], json!(null));
+
+        let arguments = json!({ "vne": vne, "altitudesMeters": [2000.0, 3000.0, 5000.0] });
+        let table = assert_ok!(invoke(&app, "calculate_vne_table", arguments));
+        assert_eq!(table[0]["altitudeMeters"], 5000.0);
+        assert!(table[0]["speedMetersPerSecond"].is_f64());
+        assert_eq!(table[1], json!(null));
     }
 
     #[tokio::test(flavor = "multi_thread")]

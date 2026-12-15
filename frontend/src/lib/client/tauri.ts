@@ -15,6 +15,8 @@ import type { PolarValues } from '#lib/protocol/generated/PolarValues.js';
 import type { TaskCommand } from '#lib/protocol/generated/TaskCommand.js';
 import type { Topic } from '#lib/protocol/generated/Topic.js';
 import type { TrailSample } from '#lib/protocol/generated/TrailSample.js';
+import type { Vne } from '#lib/protocol/generated/Vne.js';
+import type { VneLimit } from '#lib/protocol/generated/VneLimit.js';
 import type { BondedBluetoothDevices } from './bonded-bluetooth-devices';
 import type {
   AirspaceDistance,
@@ -313,6 +315,10 @@ export class TauriClient implements UpdraftClient {
 
   previewPolar(polar: PolarValues): Promise<PolarPreview> {
     return invoke('preview_polar', { polar });
+  }
+
+  calculateVneTable(vne: Vne, altitudesMeters: number[]): Promise<VneLimit[]> {
+    return invoke('calculate_vne_table', { vne, altitudesMeters });
   }
 
   removeAircraft(aircraftId: AircraftId): Promise<void> {

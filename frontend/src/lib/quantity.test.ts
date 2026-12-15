@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  altitudeQuantity,
   formatQuantity,
   massQuantity,
   parseQuantity,
@@ -22,6 +23,8 @@ describe('formatQuantity', () => {
     expect(formatQuantity(346.5, massQuantity('lb'))).toBe('763.9');
     expect(formatQuantity(10.5, wingAreaQuantity('kg/m²'))).toBe('10.5');
     expect(formatQuantity(10.5, wingAreaQuantity('lb/ft²'))).toBe('113.02');
+    expect(formatQuantity(3048, altitudeQuantity('m'))).toBe('3048');
+    expect(formatQuantity(2000, altitudeQuantity('ft'))).toBe('6562');
     expect(formatQuantity(5.5, volumeQuantity('L'))).toBe('5.5');
     expect(formatQuantity(5.5, volumeQuantity('US gal'))).toBe('1.45');
   });

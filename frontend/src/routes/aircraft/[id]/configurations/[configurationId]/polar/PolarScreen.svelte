@@ -11,6 +11,7 @@
   import Card from '#lib/Card.svelte';
   import { closeOnBack } from '#lib/close-on-back.svelte.js';
   import ConfirmDialog from '#lib/ConfirmDialog.svelte';
+  import { selectText } from '#lib/field-focus.js';
   import { m } from '#lib/paraglide/messages.js';
   import {
     formatQuantity,
@@ -169,10 +170,6 @@
     let next = fields[fields.findIndex((field) => field === event.target) + 1];
     if (next) next.focus();
     else if (event.target instanceof HTMLElement) event.target.blur();
-  }
-
-  function selectText(event: FocusEvent & { currentTarget: HTMLInputElement }): void {
-    event.currentTarget.select();
   }
 
   function wingAreaText(value: number | null): string | null {

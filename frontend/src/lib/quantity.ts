@@ -1,9 +1,9 @@
 import type { MassUnit } from '#lib/protocol/generated/MassUnit.js';
 import type { VolumeUnit } from '#lib/protocol/generated/VolumeUnit.js';
 import type { WingLoadingUnit } from '#lib/protocol/generated/WingLoadingUnit.js';
-import type { SpeedUnit, VerticalSpeedUnit } from './units.js';
+import type { AltitudeUnit, SpeedUnit, VerticalSpeedUnit } from './units.js';
 
-import { convertSpeed, convertVerticalSpeed } from './units.js';
+import { convertAltitude, convertSpeed, convertVerticalSpeed } from './units.js';
 
 const KILOGRAMS_PER_POUND = 0.45359237;
 const SQUARE_METERS_PER_SQUARE_FOOT = 0.3048 ** 2;
@@ -17,6 +17,10 @@ export type Quantity = {
   /** The limits for the number of decimals. */
   decimals: { min: number; max: number };
 };
+
+export function altitudeQuantity(unit: AltitudeUnit): Quantity {
+  return { unit, factor: convertAltitude(1, unit), decimals: { min: 0, max: 0 } };
+}
 
 export function speedQuantity(unit: SpeedUnit): Quantity {
   return { unit, factor: convertSpeed(1, unit), decimals: { min: 0, max: 1 } };

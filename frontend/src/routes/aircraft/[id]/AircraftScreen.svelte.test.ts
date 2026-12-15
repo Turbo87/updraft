@@ -44,6 +44,7 @@ describe('AircraftScreen.svelte', () => {
     for (let [name, target] of [
       ['Polar and wing area 33 @ 95 km/h, 17.95 m²', 'polar'],
       ['Water ballast No tanks', 'water-ballast'],
+      ['Speeds No VNE', 'speeds'],
     ]) {
       await expect
         .element(page.getByRole('link', { name }))

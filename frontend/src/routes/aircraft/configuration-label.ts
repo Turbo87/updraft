@@ -1,10 +1,11 @@
+import type { AircraftSpeeds } from '#lib/protocol/generated/AircraftSpeeds.js';
 import type { PolarEvaluation } from '#lib/protocol/generated/PolarEvaluation.js';
 import type { PublishedAircraftConfiguration } from '#lib/protocol/generated/PublishedAircraftConfiguration.js';
 import type { UnitSettings } from '#lib/protocol/generated/UnitSettings.js';
 import type { WaterTanks } from '#lib/protocol/generated/WaterTanks.js';
 
 import { m } from '#lib/paraglide/messages.js';
-import { formatQuantity, volumeQuantity, wingAreaQuantity } from '#lib/quantity.js';
+import { formatQuantity, speedQuantity, volumeQuantity, wingAreaQuantity } from '#lib/quantity.js';
 import { convertSpeed } from '#lib/units.js';
 
 /** Returns the name that the pilot sees. Each configuration has one, also without a stored name. */
@@ -65,6 +66,16 @@ export function waterTanksSummary(tanks: WaterTanks | null, units: UnitSettings)
   return tanks.length === 1
     ? m.water_tanks_one({ volume })
     : m.water_tanks_count({ count: tanks.length, volume });
+}
+
+/** Returns VNE and the stall speed, for example "VNE 280 km/h, VS 69 km/h". */
+export function speedsSummary({ vne, stallSpeed }: AircraftSpeeds, units: UnitSettings): string {
+  let quantity = speedQuantity(units.speed);
+  let text = ({ speedMetersPerSecond }: { speedMetersPerSecond: number }) =>
+    `${formatQuantity(speedMetersPerSecond, quantity)}\u00a0${quantity.unit}`;
+  let parts = [vne ? m.speeds_summary_vne({ speed: text(vne) }) : m.speeds_summary_no_vne()];
+  if (stallSpeed) parts.push(m.speeds_summary_stall({ speed: text(stallSpeed) }));
+  return parts.join(', ');
 }
 
 /** The spaces that do not break keep each number with its unit. */

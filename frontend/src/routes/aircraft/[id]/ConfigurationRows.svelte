@@ -7,7 +7,12 @@
 
   import ListRow from '#lib/ListRow.svelte';
   import { m } from '#lib/paraglide/messages.js';
-  import { configurationSummary, waterTanksSummary } from '../configuration-label.js';
+  import SpeedSymbols from '#lib/SpeedSymbols.svelte';
+  import {
+    configurationSummary,
+    speedsSummary,
+    waterTanksSummary,
+  } from '../configuration-label.js';
 
   type Props = {
     aircraftId: AircraftId;
@@ -19,6 +24,8 @@
 
   let parameters = $derived({ id: aircraftId, configurationId: configuration.id });
 </script>
+
+{#snippet symbols(text: string)}<SpeedSymbols {text} />{/snippet}
 
 <!-- One row for each page with values of the configuration. -->
 <ListRow
@@ -34,6 +41,15 @@
   icon="i-mdi-water"
   label={m.water_ballast_heading()}
   detail={waterTanksSummary(configuration.waterTanks, units)}
+  size="large"
+/>
+<div class="separator"></div>
+<ListRow
+  href={resolve('/aircraft/[id]/configurations/[configurationId]/speeds', parameters)}
+  icon="i-mdi-speedometer"
+  label={m.speeds_heading()}
+  detail={speedsSummary(configuration.speeds, units)}
+  formatDetail={symbols}
   size="large"
 />
 

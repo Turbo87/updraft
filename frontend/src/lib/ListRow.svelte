@@ -12,6 +12,8 @@
     label: string;
     /** A text of any length below the label. */
     detail?: string;
+    /** Renders the detail with a format, for example with subscripts. */
+    formatDetail?: Snippet<[string]>;
     icon?: string;
     disabled?: boolean;
     class?: string;
@@ -31,6 +33,7 @@
   let {
     label,
     detail,
+    formatDetail,
     icon,
     value,
     numeric = false,
@@ -51,7 +54,11 @@
   {/if}
   <span class="text">
     <span class="label">{label}</span>
-    {#if detail}<span class="detail">{detail}</span>{/if}
+    {#if detail}
+      <span class="detail">
+        {#if formatDetail}{@render formatDetail(detail)}{:else}{detail}{/if}
+      </span>
+    {/if}
   </span>
   {#if value || trailing || (navigates && !disabled)}
     <span class="end">

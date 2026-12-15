@@ -670,6 +670,98 @@ fn removed_own_water_tanks_are_unknown_without_tanks_from_the_preset() {
     assert_none!(&changed.aircraft()[0].configurations[0].water_tanks);
 }
 
+/// Changes a value of the only configuration of [`profiles()`].
+fn change_configuration(mut change: serde_json::Value) -> ChangeAircraft {
+    let id = Uuid::from_u128(10);
+    change["configurationId"] = serde_json::json!(id);
+    ChangeAircraft {
+        aircraft_id: AircraftId(id),
+        change: assert_ok!(serde_json::from_value(change)),
+    }
+}
+
+#[test]
+fn published_speeds_come_from_the_preset() {
+    let core = core_with(profiles("js3", "15m"));
+    let published = published_aircraft(&core).aircraft.remove(0);
+    let configuration = &published.configurations[0];
+    assert_eq!(configuration.speeds, configuration.preset_speeds);
+    insta::assert_json_snapshot!(configuration.speeds);
+}
+
+#[test]
+fn own_speeds_replace_single_speeds_from_the_preset() {
+    let speed =
+        |kind: &str, speed| serde_json::json!({ "type": "speed", "kind": kind, "speed": speed });
+    let stall_speed = |stall_speed: serde_json::Value| serde_json::json!({ "type": "stallSpeed", "stallSpeed": stall_speed });
+    let vne = |vne: serde_json::Value| serde_json::json!({ "type": "vne", "vne": vne });
+
+    let stored = profiles("js3", "15m");
+    let preset = stored.published().aircraft[0].configurations[0]
+        .preset_speeds
+        .clone();
+    let json = assert_ok!(serde_json::to_value(&preset));
+    let own_stall_speed =
+        serde_json::json!({ "speedMetersPerSecond": 20.0, "massKilograms": null });
+    let own_vne = serde_json::json!({
+        "speedMetersPerSecond": 75.0,
+        "constantUpToMeters": null,
+        "table": [],
+    });
+    let mut changes = vec![
+        (
+            "stallSpeed",
+            stall_speed(own_stall_speed),
+            stall_speed(json["stallSpeed"].clone()),
+            stall_speed(serde_json::Value::Null),
+        ),
+        (
+            "vne",
+            vne(own_vne),
+            vne(json["vne"].clone()),
+            vne(serde_json::Value::Null),
+        ),
+    ];
+    for kind in [
+        "minApproach",
+        "vra",
+        "va",
+        "maxWinchLaunch",
+        "maxAerotow",
+        "maxLandingGear",
+        "maxAirbrake",
+    ] {
+        changes.push((
+            kind,
+            speed(kind, Some(30.)),
+            speed(kind, json[kind].as_f64()),
+            speed(kind, None),
+        ));
+    }
+
+    let mut core = core_with(stored.clone());
+    for (field, own, same_as_preset, restore) in changes {
+        for restore in [same_as_preset, restore] {
+            let update = core.apply(change_configuration(own.clone()), at(0));
+            assert_ok!(update.response);
+            published_and_persisted(&update.effects);
+
+            let published = &published_aircraft(&core).aircraft[0].configurations[0];
+            let mut expected = json.clone();
+            expected[field] = own.get(field).unwrap_or(&own["speed"]).clone();
+            assert_eq!(
+                assert_ok!(serde_json::to_value(&published.speeds)),
+                expected
+            );
+            assert_eq!(published.preset_speeds, preset);
+
+            let update = core.apply(change_configuration(restore), at(0));
+            assert_ok!(update.response);
+            assert_eq!(published_and_persisted(&update.effects), stored);
+        }
+    }
+}
+
 #[test]
 fn aircraft_with_an_unknown_preset_can_have_an_own_polar() {
     let mut core = core_with(profiles("unknown", "15m"));

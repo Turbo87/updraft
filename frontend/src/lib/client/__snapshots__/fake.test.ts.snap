@@ -134,6 +134,24 @@ exports[`FakeClient > delivers onboarding topics when a subscriber connects 1`] 
                   "referenceMassKilograms": 346.5,
                 },
               },
+              "presetSpeeds": {
+                "maxAerotow": 52.77777777777778,
+                "maxAirbrake": 77.77777777777777,
+                "maxLandingGear": 77.77777777777777,
+                "maxWinchLaunch": 38.888888888888886,
+                "minApproach": 25,
+                "stallSpeed": {
+                  "massKilograms": 384,
+                  "speedMetersPerSecond": 19.166666666666668,
+                },
+                "va": 52.77777777777778,
+                "vne": {
+                  "constantUpToMeters": 2000,
+                  "speedMetersPerSecond": 77.77777777777777,
+                  "table": [],
+                },
+                "vra": 52.77777777777778,
+              },
               "presetWaterTanks": [
                 {
                   "capacityLiters": 190,
@@ -151,6 +169,24 @@ exports[`FakeClient > delivers onboarding topics when a subscriber connects 1`] 
                 },
               ],
               "presetWingArea": 10.5,
+              "speeds": {
+                "maxAerotow": 52.77777777777778,
+                "maxAirbrake": 77.77777777777777,
+                "maxLandingGear": 77.77777777777777,
+                "maxWinchLaunch": 38.888888888888886,
+                "minApproach": 25,
+                "stallSpeed": {
+                  "massKilograms": 384,
+                  "speedMetersPerSecond": 19.166666666666668,
+                },
+                "va": 52.77777777777778,
+                "vne": {
+                  "constantUpToMeters": 2000,
+                  "speedMetersPerSecond": 77.77777777777777,
+                  "table": [],
+                },
+                "vra": 52.77777777777778,
+              },
               "waterTanks": [
                 {
                   "capacityLiters": 190,

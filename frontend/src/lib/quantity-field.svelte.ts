@@ -1,0 +1,23 @@
+import type { Quantity } from './quantity.js';
+
+import { formatQuantity, parseQuantity } from './quantity.js';
+
+/** The text of a field for one number in a display unit. */
+export class QuantityField {
+  #filled = $state.raw<{ value: number; text: string } | null>(null);
+  text = $state('');
+
+  constructor(readonly quantity: Quantity) {}
+
+  /** The value in SI units or liters, or `null` if the text is not a number. */
+  get value(): number | null {
+    // The text is rounded. An unchanged text keeps the exact value.
+    if (this.#filled?.text === this.text) return this.#filled.value;
+    return parseQuantity(this.text, this.quantity);
+  }
+
+  fill(value: number | null | undefined): void {
+    this.#filled = value == null ? null : { value, text: formatQuantity(value, this.quantity) };
+    this.text = this.#filled?.text ?? '';
+  }
+}

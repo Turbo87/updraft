@@ -13,8 +13,8 @@ preset. A corrected preset value therefore reaches each stored aircraft that
 does not have an own value.
 
 An aircraft without a preset stores all its values. Its first configuration has no
-name. The polar, the wing area, and the water tanks are empty until the pilot
-enters them.
+name. The polar, the wing area, the water tanks, and the speeds are empty until the
+pilot enters them.
 
 The name of a configuration can replace the name from the preset. All
 configurations of an aircraft have different names. Uppercase and lowercase
@@ -42,13 +42,14 @@ stays and shows "Active", so that the list does not move after a selection.
 
 The edit button opens the page of the aircraft at `/aircraft/<id>`. It links to
 the [identity page](#identity-page), to the [page for the polar and the wing
-area](#polar-and-wing-area), and to the [page for the water
-ballast](#water-ballast). With several configurations, it lists them instead of the
-last two links, and the [page of each configuration](#configuration-page) has these
-links. The list and the link to the polar show the best glide ratio with its speed
-and the wing area, for example "44 @ 102 km/h, 10.5 m²". The link to the water
-ballast shows the tanks, for example "2 tanks, 195.5 L". A button below them [adds a
-configuration](#adding-a-configuration). The pilot can remove the aircraft there
+area](#polar-and-wing-area), to the [page for the water ballast](#water-ballast), and
+to the [page for the speeds](#speeds). With several configurations, it lists them
+instead of the last three links, and the [page of each
+configuration](#configuration-page) has these links. The list and the link to the
+polar show the best glide ratio with its speed and the wing area, for example "44 @
+102 km/h, 10.5 m²". The link to the water ballast shows the tanks, for example "2
+tanks, 195.5 L". The link to the speeds shows VNE and the stall speed. A button below
+them [adds a configuration](#adding-a-configuration). The pilot can remove the aircraft there
 after a confirmation. The core rejects the removal of the active aircraft, so one
 aircraft always remains.
 
@@ -90,8 +91,8 @@ from the aircraft database.
 
 With several configurations, each one has a page at
 `/aircraft/<id>/configurations/<id>`. It links to the [page for the polar and the
-wing area](#polar-and-wing-area) and to the [page for the water
-ballast](#water-ballast). With one configuration, its name does not
+wing area](#polar-and-wing-area), to the [page for the water
+ballast](#water-ballast), and to the [page for the speeds](#speeds). With one configuration, its name does not
 matter, so no page links here.
 
 The pilot changes the name here. Updraft saves it when the pilot leaves the field,
@@ -186,6 +187,65 @@ tanks:
 For an [unknown preset](#persistence), the page also says that this version does not
 know it, like the page for the polar.
 
+## Speeds
+
+The page at `/aircraft/<id>/configurations/<id>/speeds` shows the limits and the other
+speeds of one configuration. Speeds, altitudes, and the mass use the [display
+units](settings.md#display-units). No other part of Updraft uses these speeds yet.
+
+A scale shows the markings of the airspeed indicator. Each marking shows one value of
+the page:
+
+- The green arc goes from the stall speed to VRA. A real airspeed indicator starts it
+  at a higher speed, because it uses the maximum mass and neutral flaps.
+- The yellow arc goes from VRA to VNE.
+- The red line is VNE, and the yellow triangle is the approach speed.
+
+Each row shows the same marking before the name of its speed. VA has no marking. The
+symbols have a subscript, as in a flight manual.
+
+A tap on a speed opens a sheet. **Save** stores the values of the sheet together. An
+empty speed uses the value of the preset. Without a value from the preset, the page
+shows "Not set". Without a VA, the page shows VRA as VA.
+
+Each speed replaces only the same speed of the preset. The values that the pilot
+entered have more contrast than the other values. When a speed differs from the preset, **Use preset** in its sheet fills in the value of the preset, and the
+pilot saves it like another value. Two groups of values change only together:
+
+- **Stall speed:** the speed and the optional mass at which it is valid.
+- **VNE:** the speed, the altitude, and the table, because the table of the preset does
+  not fit another VNE.
+
+### VNE by altitude
+
+VNE is constant up to an altitude that the pilot can change. An empty altitude means
+2000 m. Above this altitude, the page shows VNE for several altitudes from one of two
+sources:
+
+- **Calculated:** the true airspeed stays constant. The core calculates the speeds with
+  the density of the ISA. The altitudes have steps of 1000 m or 5000 ft.
+- **Own table:** the pilot enters pairs of altitude and speed. The table starts with the
+  calculated values. Updraft sorts it by altitude and ignores empty rows. An empty
+  table is the same as the calculated values.
+
+A preset has a table when the calculation does not repeat the table of the flight
+manual.
+
+### Contradictions
+
+The pilot cannot save a speed or a mass that is not above zero, an altitude below zero,
+the same altitude twice, or an altitude in the table that is not above the altitude of
+the constant VNE.
+
+The page only warns when speeds contradict each other, because the pilot changes them
+one at a time:
+
+- A speed is higher than VNE.
+- The approach speed is not higher than the stall speed.
+- The table has a higher speed at a higher altitude.
+
+A VA below VRA causes no warning, because some flight manuals contain it.
+
 ## Adding an aircraft
 
 Several pages below `/aircraft/add` ask one question each. Bars at the top count
@@ -270,10 +330,10 @@ pilot changes the aircraft.
 Updraft renames an unreadable or malformed file to `aircraft.json.broken`, logs
 a warning, and loads the example aircraft. The next write therefore does not
 destroy the stored data. A later broken file replaces the renamed one. A file
-without a valid active selection, with an unusable polar, or with invalid water
-tanks is malformed. A file without the registration, the competition ID, the radio
-IDs, the name of the type, the name of a configuration, the polar, the wing area,
-or the water tanks is valid.
+without a valid active selection, with an unusable polar, with invalid water tanks,
+or with invalid speeds is malformed. A file without the registration, the
+competition ID, the radio IDs, the name of the type, the name of a configuration, the
+polar, the wing area, the water tanks, or the speeds is valid.
 
 A file can contain a preset ID that Updraft does not know, for example after a
 downgrade. Updraft then logs a warning and keeps the aircraft without preset

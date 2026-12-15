@@ -1,3 +1,4 @@
+import type { AircraftSpeeds } from '#lib/protocol/generated/AircraftSpeeds.js';
 import type { PublishedAircraftConfiguration } from '#lib/protocol/generated/PublishedAircraftConfiguration.js';
 import type { PublishedAircraftProfiles } from '#lib/protocol/generated/PublishedAircraftProfiles.js';
 import type { PublishedPolar } from '#lib/protocol/generated/PublishedPolar.js';
@@ -10,6 +11,30 @@ const LS8_WATER_TANKS: WaterTanks = [
   { name: 'Tail', capacityLiters: 5.5, dump: { timeSeconds: 180 } },
 ];
 
+export const NO_SPEEDS: AircraftSpeeds = {
+  stallSpeed: null,
+  minApproach: null,
+  vra: null,
+  va: null,
+  vne: null,
+  maxWinchLaunch: null,
+  maxAerotow: null,
+  maxLandingGear: null,
+  maxAirbrake: null,
+};
+
+export const LS8_SPEEDS: AircraftSpeeds = {
+  stallSpeed: { speedMetersPerSecond: 69 / 3.6, massKilograms: 384 },
+  minApproach: 90 / 3.6,
+  vra: 190 / 3.6,
+  va: 190 / 3.6,
+  vne: { speedMetersPerSecond: 280 / 3.6, constantUpToMeters: 2000, table: [] },
+  maxWinchLaunch: 140 / 3.6,
+  maxAerotow: 190 / 3.6,
+  maxLandingGear: 280 / 3.6,
+  maxAirbrake: 280 / 3.6,
+};
+
 /** Returns a configuration with the values from its preset. */
 function presetConfiguration(
   id: string,
@@ -18,6 +43,7 @@ function presetConfiguration(
   polar: PublishedPolar,
   wingArea: number,
   waterTanks: WaterTanks,
+  speeds: AircraftSpeeds,
 ): PublishedAircraftConfiguration {
   return {
     id,
@@ -30,6 +56,8 @@ function presetConfiguration(
     presetWingArea: wingArea,
     waterTanks,
     presetWaterTanks: waterTanks,
+    speeds,
+    presetSpeeds: speeds,
   };
 }
 
@@ -57,6 +85,7 @@ export function aircraftFixture(): PublishedAircraftProfiles {
             LS8_15M_POLAR,
             10.5,
             LS8_WATER_TANKS,
+            LS8_SPEEDS,
           ),
         ],
       },
@@ -81,7 +110,15 @@ export function fleetFixture(): PublishedAircraftProfiles {
         presetId: 'ls-8',
         presetTypeName: 'LS 8',
         configurations: [
-          presetConfiguration(ls815m, '15m', '15 m', LS8_15M_POLAR, 10.5, LS8_WATER_TANKS),
+          presetConfiguration(
+            ls815m,
+            '15m',
+            '15 m',
+            LS8_15M_POLAR,
+            10.5,
+            LS8_WATER_TANKS,
+            LS8_SPEEDS,
+          ),
           presetConfiguration(
             '00000000-0000-4000-8000-000000000012',
             '18m',
@@ -89,6 +126,7 @@ export function fleetFixture(): PublishedAircraftProfiles {
             LS8_18M_POLAR,
             11.4,
             LS8_WATER_TANKS,
+            LS8_SPEEDS,
           ),
         ],
       },
@@ -108,6 +146,7 @@ export function fleetFixture(): PublishedAircraftProfiles {
             ASK21_POLAR,
             17.95,
             [],
+            NO_SPEEDS,
           ),
         ],
       },

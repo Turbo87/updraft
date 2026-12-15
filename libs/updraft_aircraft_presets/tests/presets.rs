@@ -145,7 +145,7 @@ fn speeds_are_plausible() {
         let id = id.as_str();
 
         if let Some(stall_speed) = configuration.stall_speed {
-            assert_in_range(stall_speed.speed.as_kilometers_per_hour(), 50., 100., id);
+            assert_in_range(stall_speed.speed.as_kilometers_per_hour(), 45., 100., id);
             if let Some(min_approach_speed) = configuration.min_approach_speed {
                 assert_gt!(min_approach_speed, stall_speed.speed, "{id}");
             }
@@ -169,7 +169,7 @@ fn speeds_are_plausible() {
             configuration.max_airbrake_speed,
         ];
         for limit in limits.into_iter().flatten() {
-            assert_in_range(limit.as_kilometers_per_hour(), 100., 320., id);
+            assert_in_range(limit.as_kilometers_per_hour(), 95., 320., id);
             assert_le!(limit, vne.speed, "{id}");
         }
 

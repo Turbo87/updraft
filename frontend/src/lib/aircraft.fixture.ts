@@ -16,6 +16,7 @@ function presetConfiguration(
     id,
     presetConfigurationId,
     name,
+    presetName: name,
     polar,
     presetPolar: polar,
     wingArea,

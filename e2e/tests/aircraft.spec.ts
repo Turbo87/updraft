@@ -192,6 +192,69 @@ test('changes the polar of a configuration', async ({ page, app }) => {
   ]);
 });
 
+test('adds, renames, and removes a configuration', async ({ page, app }) => {
+  let fleet = fleetFixture();
+  let [ls8, ask21] = fleet.aircraft;
+  let added = {
+    ...ls8!.configurations[0]!,
+    id: '00000000-0000-4000-8000-000000000098',
+    presetConfigurationId: '15m-neo',
+    name: '15 m neo winglets',
+    presetName: '15 m neo winglets',
+  };
+  await app.open('/aircraft');
+  await app.emit({ topic: 'aircraft', value: fleet });
+  await page.getByRole('link', { name: 'Edit D-0008' }).click();
+
+  // The system Back button closes only the dialog.
+  await page.getByRole('button', { name: 'Add configuration' }).click();
+  let dialog = page.getByRole('dialog', { name: 'Add configuration' });
+  await expect(dialog).toBeVisible();
+  await page.goBack();
+  await expect(dialog).toBeHidden();
+  await expect(page).toHaveURL(new RegExp(`/aircraft/${ls8!.id}$`));
+
+  // The preset also has 15 m and 18 m, but the aircraft has them already.
+  await page.getByRole('button', { name: 'Add configuration' }).click();
+  await expect(dialog.getByRole('radio')).toHaveCount(3);
+  await dialog.getByRole('radio', { name: '15 m neo winglets' }).click();
+  await dialog.getByRole('button', { name: 'Add' }).click();
+  await app.emit({
+    topic: 'aircraft',
+    value: {
+      ...fleet,
+      aircraft: [{ ...ls8!, configurations: [...ls8!.configurations, added] }, ask21!],
+    },
+  });
+  await expect(page.getByRole('heading', { name: '15 m neo winglets' })).toBeVisible();
+
+  // The system Back button also saves the name.
+  await page.getByRole('textbox', { name: 'Name' }).fill('Competition');
+  await page.goBack();
+  await page.getByRole('link', { name: '15 m neo winglets' }).click();
+  await page.getByRole('button', { name: 'Remove configuration' }).click();
+  await page
+    .getByRole('alertdialog', { name: 'Remove 15 m neo winglets?' })
+    .getByRole('button', { name: 'Remove configuration' })
+    .click();
+  await expect(page).toHaveURL(new RegExp(`/aircraft/${ls8!.id}$`));
+
+  expect(await app.settingsCommands()).toEqual([
+    [
+      'addAircraftConfiguration',
+      ls8!.id,
+      '15 m neo winglets',
+      { type: 'preset', presetConfigurationId: '15m-neo' },
+    ],
+    [
+      'changeAircraft',
+      ls8!.id,
+      { type: 'configurationName', configurationId: added.id, name: 'Competition' },
+    ],
+    ['removeAircraftConfiguration', ls8!.id, added.id],
+  ]);
+});
+
 test('starts again when the answers are gone', async ({ page, app }) => {
   await app.open('/aircraft/add/fly');
 

@@ -20,6 +20,7 @@ pub fn generate(output_dir: &Path) -> std::io::Result<()> {
     let config = ts_rs::Config::new().with_out_dir(output_dir);
     ConnectionSpec::export_all(&config).map_err(std::io::Error::other)?;
     crate::AircraftChange::export_all(&config).map_err(std::io::Error::other)?;
+    crate::AircraftConfigurationSource::export_all(&config).map_err(std::io::Error::other)?;
     crate::AircraftPresetFamily::export_all(&config).map_err(std::io::Error::other)?;
     crate::AircraftSuggestions::export_all(&config).map_err(std::io::Error::other)?;
     crate::ChangeSetting::export_all(&config).map_err(std::io::Error::other)?;

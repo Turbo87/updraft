@@ -12,9 +12,16 @@ const removeButton = page.getByRole('button', { name: 'Remove aircraft' });
 const configurations = page.getByRole('region', { name: 'Configurations' });
 const confirmation = page.getByRole('alertdialog', { name: 'Remove D-0021?' });
 
+const props = {
+  units: metricUnits,
+  presetConfigurations: [],
+  onAddConfiguration: vi.fn(),
+  onRemove: vi.fn(),
+};
+
 describe('AircraftScreen.svelte', () => {
   it('shows the identity of the aircraft', async () => {
-    render(AircraftScreen, { aircraft: ls8!, active: true, units: metricUnits, onRemove: vi.fn() });
+    render(AircraftScreen, { ...props, aircraft: ls8!, active: true });
 
     await expect.element(page.getByText('D-0008')).toBeVisible();
     await expect.element(page.getByText('LS 8', { exact: true })).toBeVisible();
@@ -23,12 +30,7 @@ describe('AircraftScreen.svelte', () => {
   });
 
   it('says that the aircraft has no IDs', async () => {
-    render(AircraftScreen, {
-      aircraft: ask21!,
-      active: true,
-      units: metricUnits,
-      onRemove: vi.fn(),
-    });
+    render(AircraftScreen, { ...props, aircraft: ask21!, active: true });
 
     await expect
       .element(page.getByRole('link', { name: 'Identity No competition ID or radio IDs' }))
@@ -36,12 +38,7 @@ describe('AircraftScreen.svelte', () => {
   });
 
   it('links to the values of the only configuration', async () => {
-    render(AircraftScreen, {
-      aircraft: ask21!,
-      active: true,
-      units: metricUnits,
-      onRemove: vi.fn(),
-    });
+    render(AircraftScreen, { ...props, aircraft: ask21!, active: true });
 
     let link = page.getByRole('link', { name: 'Polar and wing area 33 @ 95 km/h, 17.95 m²' });
     let { id } = ask21!.configurations[0]!;
@@ -51,7 +48,7 @@ describe('AircraftScreen.svelte', () => {
   });
 
   it('lists several configurations', async () => {
-    render(AircraftScreen, { aircraft: ls8!, active: true, units: metricUnits, onRemove: vi.fn() });
+    render(AircraftScreen, { ...props, aircraft: ls8!, active: true });
 
     let [first, second] = ls8!.configurations;
     for (let [name, id] of [
@@ -64,8 +61,24 @@ describe('AircraftScreen.svelte', () => {
     }
   });
 
+  it('adds a configuration in a dialog', async () => {
+    let onAddConfiguration = vi.fn().mockResolvedValue(undefined);
+    render(AircraftScreen, { ...props, aircraft: ask21!, active: true, onAddConfiguration });
+
+    await page.getByRole('button', { name: 'Add configuration' }).click();
+    let dialog = page.getByRole('dialog', { name: 'Add configuration' });
+    await dialog.getByRole('textbox', { name: 'Name' }).fill('Club');
+    await dialog.getByRole('button', { name: 'Close' }).click();
+    await expect.element(dialog).not.toBeInTheDocument();
+    expect(onAddConfiguration).not.toHaveBeenCalled();
+
+    // The dialog does not keep the old name.
+    await page.getByRole('button', { name: 'Add configuration' }).click();
+    await expect.element(dialog.getByRole('textbox', { name: 'Name' })).toHaveValue('');
+  });
+
   it('does not offer to remove the active aircraft', async () => {
-    render(AircraftScreen, { aircraft: ls8!, active: true, units: metricUnits, onRemove: vi.fn() });
+    render(AircraftScreen, { ...props, aircraft: ls8!, active: true });
 
     await expect
       .element(page.getByText('To remove this aircraft, activate another one first.'))
@@ -75,7 +88,7 @@ describe('AircraftScreen.svelte', () => {
 
   it('asks before it removes the aircraft', async () => {
     let onRemove = vi.fn().mockResolvedValue(undefined);
-    render(AircraftScreen, { aircraft: ask21!, active: false, units: metricUnits, onRemove });
+    render(AircraftScreen, { ...props, aircraft: ask21!, active: false, onRemove });
 
     await removeButton.click();
     await confirmation.getByRole('button', { name: 'Cancel' }).click();
@@ -89,7 +102,7 @@ describe('AircraftScreen.svelte', () => {
 
   it('keeps the confirmation open when the removal fails', async () => {
     let onRemove = vi.fn().mockRejectedValue(new Error('driver stopped'));
-    render(AircraftScreen, { aircraft: ask21!, active: false, units: metricUnits, onRemove });
+    render(AircraftScreen, { ...props, aircraft: ask21!, active: false, onRemove });
 
     await removeButton.click();
     await confirmation.getByRole('button', { name: 'Remove aircraft' }).click();

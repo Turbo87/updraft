@@ -1,5 +1,6 @@
 import type { AircraftChange } from '#lib/protocol/generated/AircraftChange.js';
 import type { AircraftConfigurationId } from '#lib/protocol/generated/AircraftConfigurationId.js';
+import type { AircraftConfigurationSource } from '#lib/protocol/generated/AircraftConfigurationSource.js';
 import type { AircraftId } from '#lib/protocol/generated/AircraftId.js';
 import type { AircraftPresetFamily } from '#lib/protocol/generated/AircraftPresetFamily.js';
 import type { AircraftSuggestions } from '#lib/protocol/generated/AircraftSuggestions.js';
@@ -65,9 +66,11 @@ export type NavigationCommand =
 export type SettingsCommand =
   | ['changeSetting', ChangeSetting]
   | ['addAircraft', NewAircraft]
+  | ['addAircraftConfiguration', AircraftId, string, AircraftConfigurationSource]
   | ['selectAircraft', AircraftId, AircraftConfigurationId]
   | ['changeAircraft', AircraftId, AircraftChange]
   | ['removeAircraft', AircraftId]
+  | ['removeAircraftConfiguration', AircraftId, AircraftConfigurationId]
   | ['setEnergyCompensation', boolean]
   | ['setFlarmPositionCorrection', boolean]
   | ['setMacCready', number]
@@ -458,6 +461,15 @@ export class FakeClient implements UpdraftClient {
     return '00000000-0000-4000-8000-000000000099';
   }
 
+  async addAircraftConfiguration(
+    aircraftId: AircraftId,
+    name: string,
+    source: AircraftConfigurationSource,
+  ): Promise<AircraftConfigurationId> {
+    this.settingsCommands.push(['addAircraftConfiguration', aircraftId, name, source]);
+    return '00000000-0000-4000-8000-000000000098';
+  }
+
   async selectAircraft(
     aircraftId: AircraftId,
     configurationId: AircraftConfigurationId,
@@ -475,6 +487,13 @@ export class FakeClient implements UpdraftClient {
 
   async removeAircraft(aircraftId: AircraftId): Promise<void> {
     this.settingsCommands.push(['removeAircraft', aircraftId]);
+  }
+
+  async removeAircraftConfiguration(
+    aircraftId: AircraftId,
+    configurationId: AircraftConfigurationId,
+  ): Promise<void> {
+    this.settingsCommands.push(['removeAircraftConfiguration', aircraftId, configurationId]);
   }
 
   async setEnergyCompensation(enabled: boolean): Promise<void> {

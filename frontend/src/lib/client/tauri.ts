@@ -1,5 +1,6 @@
 import type { AircraftChange } from '#lib/protocol/generated/AircraftChange.js';
 import type { AircraftConfigurationId } from '#lib/protocol/generated/AircraftConfigurationId.js';
+import type { AircraftConfigurationSource } from '#lib/protocol/generated/AircraftConfigurationSource.js';
 import type { AircraftId } from '#lib/protocol/generated/AircraftId.js';
 import type { AircraftPresetFamily } from '#lib/protocol/generated/AircraftPresetFamily.js';
 import type { AircraftSuggestions } from '#lib/protocol/generated/AircraftSuggestions.js';
@@ -294,6 +295,14 @@ export class TauriClient implements UpdraftClient {
     return invoke('add_aircraft', { aircraft });
   }
 
+  addAircraftConfiguration(
+    aircraftId: AircraftId,
+    name: string,
+    source: AircraftConfigurationSource,
+  ): Promise<AircraftConfigurationId> {
+    return invoke('add_aircraft_configuration', { aircraftId, name, source });
+  }
+
   selectAircraft(aircraftId: AircraftId, configurationId: AircraftConfigurationId): Promise<void> {
     return invoke('select_aircraft', { aircraftId, configurationId });
   }
@@ -308,6 +317,13 @@ export class TauriClient implements UpdraftClient {
 
   removeAircraft(aircraftId: AircraftId): Promise<void> {
     return invoke('remove_aircraft', { aircraftId });
+  }
+
+  removeAircraftConfiguration(
+    aircraftId: AircraftId,
+    configurationId: AircraftConfigurationId,
+  ): Promise<void> {
+    return invoke('remove_aircraft_configuration', { aircraftId, configurationId });
   }
 
   setFlarmPositionCorrection(enabled: boolean): Promise<void> {

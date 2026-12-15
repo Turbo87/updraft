@@ -38,10 +38,11 @@ mod values_of_the_day;
 mod waypoints;
 
 pub use aircraft::{
-    AddAircraftError, Aircraft, AircraftChange, AircraftConfiguration, AircraftConfigurationId,
-    AircraftId, AircraftProfiles, ChangeAircraftError, InvalidRadioId, NewAircraft,
-    PublishedAircraft, PublishedAircraftConfiguration, PublishedAircraftProfiles, RadioId,
-    RemoveAircraftError, UnknownAircraft,
+    AddAircraftError, AddConfigurationError, Aircraft, AircraftChange, AircraftConfiguration,
+    AircraftConfigurationId, AircraftConfigurationSource, AircraftId, AircraftProfiles,
+    ChangeAircraftError, ConfigurationNameError, InvalidRadioId, NewAircraft, PublishedAircraft,
+    PublishedAircraftConfiguration, PublishedAircraftProfiles, RadioId, RemoveAircraftError,
+    RemoveConfigurationError, UnknownAircraft,
 };
 pub use aircraft_polar::{
     AircraftPolar, InvalidPolar, InvalidWingArea, PolarEvaluation, PolarPoint, PolarPreview,
@@ -76,13 +77,14 @@ pub use glide_performance::{
     Ballast, Bugs, GlidePerformance, InvalidBallast, InvalidBugs, InvalidMacCready, MacCready,
 };
 pub use input::{
-    AddAircraft, AddExternalDevice, Bytes, ChangeAircraft, ChangeSetting, ConnectionChanged,
-    DeleteExternalDevice, EditExternalDevice, GetAirspaceSnapshot, GetFlarmnetDatabase,
-    GetGlideSnapshot, GetWaypointCatalog, GetWaypointSnapshot, Input, InternalGps, RemoveAircraft,
-    ReorderExternalDevices, ReplaceAirspaceCatalog, ReplaceFlarmnetDatabase,
-    ReplaceWaypointCatalog, SelectAircraft, SetBallast, SetBugs, SetEnergyCompensation,
-    SetExternalDeviceEnabled, SetFlarmPositionCorrection, SetMacCready, SetQnh, Start,
-    TerrainElevation, Tick, Update, UtcTick,
+    AddAircraft, AddAircraftConfiguration, AddExternalDevice, Bytes, ChangeAircraft, ChangeSetting,
+    ConnectionChanged, DeleteExternalDevice, EditExternalDevice, GetAirspaceSnapshot,
+    GetFlarmnetDatabase, GetGlideSnapshot, GetWaypointCatalog, GetWaypointSnapshot, Input,
+    InternalGps, RemoveAircraft, RemoveAircraftConfiguration, ReorderExternalDevices,
+    ReplaceAirspaceCatalog, ReplaceFlarmnetDatabase, ReplaceWaypointCatalog, SelectAircraft,
+    SetBallast, SetBugs, SetEnergyCompensation, SetExternalDeviceEnabled,
+    SetFlarmPositionCorrection, SetMacCready, SetQnh, Start, TerrainElevation, Tick, Update,
+    UtcTick,
 };
 pub use ownship::{DomainState, GpsSnapshot, Selected, SourceId, Timed};
 pub use position_jump::PositionJumpCheck;

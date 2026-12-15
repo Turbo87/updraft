@@ -3,3 +3,8 @@ packages:
   - frontend
 allowBuilds:
   esbuild: true
+# The SDF symbol shader of MapLibre calculates the edge widths at medium
+# precision. Some mobile GPUs round these widths to zero for map-aligned icons,
+# and the icon edges then have no antialiasing.
+patchedDependencies:
+  maplibre-gl@6.22.0: patches/maplibre-gl@6.22.0.patch

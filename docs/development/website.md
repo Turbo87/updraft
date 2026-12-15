@@ -15,6 +15,11 @@ nightly build does not need a new deployment.
 The logo and icon files are copies from [`docs/brand`](../brand/README.md).
 `qr.svg` contains the URL of the page. Replace it when the URL changes.
 
+`og-image.png` is the image that link previews show. Its size is 1200 x 630
+pixels. It does not name the release channel, because "Nightly" is not part of
+the brand name. The `og:url` and `og:image` tags in `index.html` need absolute
+URLs. Update them when the URL changes.
+
 Use a local HTTP server to preview the page:
 
 ```console

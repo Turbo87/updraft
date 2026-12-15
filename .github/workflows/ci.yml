@@ -160,8 +160,10 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: Run Clippy for Android
         env:
-          CC_aarch64_linux_android: ${{ env.ANDROID_HOME }}/ndk/${{ env.NDK_VERSION }}/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android24-clang
-          AR_aarch64_linux_android: ${{ env.ANDROID_HOME }}/ndk/${{ env.NDK_VERSION }}/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-ar
+          # Tauri sets the same variables. With different variables, Cargo builds the
+          # native dependencies again for each command.
+          TARGET_CC: ${{ env.ANDROID_HOME }}/ndk/${{ env.NDK_VERSION }}/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android24-clang
+          TARGET_AR: ${{ env.ANDROID_HOME }}/ndk/${{ env.NDK_VERSION }}/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-ar
         run: |
           cargo clippy -p updraft_tauri --target aarch64-linux-android --all-targets --all-features -- -D warnings
           cargo clippy -p tauri-plugin-updraft --target aarch64-linux-android --all-targets --all-features -- -D warnings

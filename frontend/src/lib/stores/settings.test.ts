@@ -33,6 +33,7 @@ describe('SettingsStore', () => {
         verticalSpeed: 'ft/min',
         mass: 'lb',
         wingLoading: 'lb/ft²',
+        volume: 'US gal',
       },
     });
     store.apply({ topic: 'settings', value: structuredClone(value) });
@@ -67,6 +68,7 @@ describe('SettingsStore', () => {
         verticalSpeed: 'm/s',
         mass: 'kg',
         wingLoading: 'kg/m²',
+        volume: 'L',
       },
     });
   });

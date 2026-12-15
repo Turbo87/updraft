@@ -50,7 +50,7 @@ mod tests {
     use updraft_core::{
         AltitudeUnit, ConnectionSpec, DistanceUnit, ExternalDeviceConfig, Locale, MassUnit,
         STANDARD_SPP_SERVICE_UUID, Settings, SettingsSnapshot, SpeedUnit, UnitSettings,
-        VerticalSpeedUnit, WingLoadingUnit,
+        VerticalSpeedUnit, VolumeUnit, WingLoadingUnit,
     };
     use uuid::uuid;
 
@@ -236,6 +236,7 @@ mod tests {
                     vertical_speed: VerticalSpeedUnit::FeetPerMinute,
                     mass: MassUnit::Pounds,
                     wing_loading: WingLoadingUnit::PoundsPerSquareFoot,
+                    volume: VolumeUnit::UsGallons,
                 },
             },
             external_devices: vec![

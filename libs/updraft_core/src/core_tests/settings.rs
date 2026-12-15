@@ -5,7 +5,7 @@ use crate::connection::ConnectionSpec;
 use crate::external_device::ExternalDeviceConfig;
 use crate::settings::{
     AltitudeUnit, DistanceUnit, Locale, MassUnit, SettingsSnapshot, SpeedUnit, UnitSettings,
-    VerticalSpeedUnit, WingLoadingUnit,
+    VerticalSpeedUnit, VolumeUnit, WingLoadingUnit,
 };
 use crate::topic::Instruments;
 use crate::{
@@ -179,6 +179,7 @@ fn setting_units_updates_the_topic_and_requests_persistence() {
         vertical_speed: VerticalSpeedUnit::FeetPerMinute,
         mass: MassUnit::Pounds,
         wing_loading: WingLoadingUnit::PoundsPerSquareFoot,
+        volume: VolumeUnit::UsGallons,
     };
     let settings = Settings {
         locale: Some(Locale::De),
@@ -220,6 +221,7 @@ fn setting_the_active_unit_selections_is_a_no_op() {
         vertical_speed: VerticalSpeedUnit::FeetPerMinute,
         mass: MassUnit::Pounds,
         wing_loading: WingLoadingUnit::PoundsPerSquareFoot,
+        volume: VolumeUnit::UsGallons,
     };
     let mut core = Core::new(SettingsSnapshot {
         settings: Settings {

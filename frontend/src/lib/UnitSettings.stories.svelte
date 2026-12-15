@@ -28,6 +28,7 @@
       verticalSpeed: 'm/s',
       mass: 'kg',
       wingLoading: 'kg/m²',
+      volume: 'L',
     },
     onUnitsChange: () => {},
   }}
@@ -43,6 +44,7 @@
       verticalSpeed: 'ft/min',
       mass: 'lb',
       wingLoading: 'lb/ft²',
+      volume: 'US gal',
     },
     onUnitsChange: () => {},
   }}

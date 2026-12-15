@@ -4,9 +4,10 @@ import type { DistanceUnit } from "./DistanceUnit";
 import type { MassUnit } from "./MassUnit";
 import type { SpeedUnit } from "./SpeedUnit";
 import type { VerticalSpeedUnit } from "./VerticalSpeedUnit";
+import type { VolumeUnit } from "./VolumeUnit";
 import type { WingLoadingUnit } from "./WingLoadingUnit";
 
 /**
  * The application-wide display-unit selections.
  */
-export type UnitSettings = { altitude: AltitudeUnit, distance: DistanceUnit, speed: SpeedUnit, verticalSpeed: VerticalSpeedUnit, mass: MassUnit, wingLoading: WingLoadingUnit, };
+export type UnitSettings = { altitude: AltitudeUnit, distance: DistanceUnit, speed: SpeedUnit, verticalSpeed: VerticalSpeedUnit, mass: MassUnit, wingLoading: WingLoadingUnit, volume: VolumeUnit, };

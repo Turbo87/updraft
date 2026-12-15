@@ -84,6 +84,17 @@ pub enum WingLoadingUnit {
     PoundsPerSquareFoot,
 }
 
+/// The unit used to display volumes of water and fuel.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub enum VolumeUnit {
+    #[default]
+    #[serde(rename = "L")]
+    Liters,
+    #[serde(rename = "US gal")]
+    UsGallons,
+}
+
 /// The application-wide display-unit selections.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize, Serialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
@@ -95,6 +106,7 @@ pub struct UnitSettings {
     pub vertical_speed: VerticalSpeedUnit,
     pub mass: MassUnit,
     pub wing_loading: WingLoadingUnit,
+    pub volume: VolumeUnit,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize, Serialize)]
@@ -225,6 +237,7 @@ mod tests {
                 vertical_speed: VerticalSpeedUnit::MetersPerSecond,
                 mass: MassUnit::Kilograms,
                 wing_loading: WingLoadingUnit::KilogramsPerSquareMeter,
+                volume: VolumeUnit::Liters,
             }
         );
     }

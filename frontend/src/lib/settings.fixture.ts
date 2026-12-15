@@ -8,6 +8,7 @@ export const metricUnits: UnitSettings = {
   verticalSpeed: 'm/s',
   mass: 'kg',
   wingLoading: 'kg/m²',
+  volume: 'L',
 };
 
 export function settingsFixture(overrides: Partial<Settings> = {}): Settings {

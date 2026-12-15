@@ -5,6 +5,7 @@
   import type { SpeedUnit } from '#lib/protocol/generated/SpeedUnit.js';
   import type { UnitSettings } from '#lib/protocol/generated/UnitSettings.js';
   import type { VerticalSpeedUnit } from '#lib/protocol/generated/VerticalSpeedUnit.js';
+  import type { VolumeUnit } from '#lib/protocol/generated/VolumeUnit.js';
   import type { WingLoadingUnit } from '#lib/protocol/generated/WingLoadingUnit.js';
 
   import InlineChoiceGroup from '#lib/InlineChoiceGroup.svelte';
@@ -49,6 +50,11 @@
     { value: 'kg/m²', label: 'kg/m², m²' },
     { value: 'lb/ft²', label: 'lb/ft², ft²' },
   ] satisfies ReadonlyArray<{ value: WingLoadingUnit; label: string }>;
+
+  const volumeOptions = [
+    { value: 'L', label: 'L' },
+    { value: 'US gal', label: 'US gal' },
+  ] satisfies ReadonlyArray<{ value: VolumeUnit; label: string }>;
 </script>
 
 <div class="selections">
@@ -93,6 +99,13 @@
     options={wingLoadingOptions}
     value={units.wingLoading}
     onChange={(wingLoading) => onUnitsChange({ ...units, wingLoading })}
+  />
+  <InlineChoiceGroup
+    name="volume"
+    legend={m.volume_label()}
+    options={volumeOptions}
+    value={units.volume}
+    onChange={(volume) => onUnitsChange({ ...units, volume })}
   />
 </div>
 

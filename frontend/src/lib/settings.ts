@@ -20,6 +20,7 @@ export function defaultSettings(): Settings {
       verticalSpeed: 'm/s',
       mass: 'kg',
       wingLoading: 'kg/m²',
+      volume: 'L',
     },
   };
 }

@@ -1266,7 +1266,7 @@ impl Core {
     }
 
     fn glide_performance_topic(&self) -> Topic {
-        Topic::GlidePerformance(self.glide_performance)
+        Topic::GlidePerformance(self.glide_performance.published(&self.aircraft))
     }
 
     fn glide_polar(&self) -> Option<GlidePolar> {

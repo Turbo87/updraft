@@ -4,6 +4,7 @@ import { execFileSync } from 'node:child_process';
 
 import { expect } from '@playwright/test';
 
+import { glidePerformanceFixture } from '../../frontend/src/lib/glide-performance.fixture';
 import { metricUnits, settingsFixture } from '../../frontend/src/lib/settings.fixture';
 import { test } from './app';
 
@@ -310,7 +311,7 @@ test('keeps MC during navigation', async ({ page, app }) => {
   await mc.fill('1.5');
   await page.getByRole('heading', { name: 'Flight controls', exact: true }).click();
   expect(await app.settingsCommands()).toEqual([['setMacCready', 1.5]]);
-  await app.emit({ topic: 'glidePerformance', value: { macCready: 1.5, bugs: 0, ballast: 0 } });
+  await app.emit({ topic: 'glidePerformance', value: glidePerformanceFixture({ macCready: 1.5 }) });
   await page.getByRole('link', { name: 'Back to main menu' }).click();
   await page.getByRole('link', { name: 'Flight controls', exact: true }).click();
   await expect(mc).toHaveValue('1.5');
@@ -332,7 +333,7 @@ test('keeps bugs and ballast during navigation', async ({ page, app }) => {
   ]);
   await app.emit({
     topic: 'glidePerformance',
-    value: { macCready: 0, bugs: 10.5, ballast: 100.5 },
+    value: glidePerformanceFixture({ bugs: 10.5, ballast: 100.5 }),
   });
   await page.getByRole('link', { name: 'Back to main menu' }).click();
   await page.getByRole('link', { name: 'Flight controls', exact: true }).click();

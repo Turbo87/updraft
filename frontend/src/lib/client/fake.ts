@@ -42,6 +42,7 @@ import type {
 
 import { presetFamiliesFixture, suggestionsFixture } from '#lib/aircraft-presets.fixture.js';
 import { aircraftFixture } from '#lib/aircraft.fixture.js';
+import { glidePerformanceFixture } from '#lib/glide-performance.fixture.js';
 import { previewPolarFixture } from '#lib/polar.fixture.js';
 import { defaultSettings } from '#lib/settings.js';
 import { calculateVneTableFixture } from '#lib/vne.fixture.js';
@@ -204,7 +205,7 @@ export class FakeClient implements UpdraftClient {
       { topic: 'pinnedTargets', value: [] },
       { topic: 'settings', value: defaultSettings() },
       { topic: 'aircraft', value: aircraftFixture() },
-      { topic: 'glidePerformance', value: { macCready: 0, bugs: 0, ballast: 0 } },
+      { topic: 'glidePerformance', value: glidePerformanceFixture() },
       { topic: 'qnh', value: 1013 },
       { topic: 'externalDevices', value: [] },
       { topic: 'airspace', value: { generation: 0, sources: [] } },

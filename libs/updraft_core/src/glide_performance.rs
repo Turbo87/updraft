@@ -1,7 +1,7 @@
 use crate::AircraftProfiles;
 use serde::{Deserialize, Serialize};
 use updraft_polar::GlidePolar;
-use updraft_units::Mass;
+use updraft_units::{Mass, Speed};
 
 /// Water ballast in litres, added to the polar's reference mass at 1 kg/litre.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Serialize)]
@@ -100,7 +100,6 @@ pub struct InvalidBugs;
 ///
 /// [`crate::ValuesOfTheDay`] stores them across a restart.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Deserialize, Serialize)]
-#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct GlidePerformance {
     pub mac_cready: MacCready,
@@ -117,16 +116,126 @@ impl GlidePerformance {
         let mass = polar.reference_mass() + Mass::from_kilograms(self.ballast.0);
         Some(polar.with_total_mass(mass).with_bugs(self.bugs.0 / 100.0))
     }
+
+    /// Returns the values with the figures that they give for the active configuration.
+    pub fn published(self, aircraft: &AircraftProfiles) -> PublishedGlidePerformance {
+        let polar = self.glide_polar(aircraft);
+        let mac_cready = Speed::from_meters_per_second(self.mac_cready.0);
+        let cruise = polar.map(|polar| {
+            let speed = polar.speed_to_fly(mac_cready, Speed::ZERO, Speed::ZERO);
+            (speed, polar.glide_ratio(speed))
+        });
+        let wing_loading = polar
+            .zip(aircraft.active_wing_area())
+            .map(|(polar, area)| polar.total_mass().as_kilograms() / area.square_meters());
+        PublishedGlidePerformance {
+            mac_cready: self.mac_cready,
+            bugs: self.bugs,
+            ballast: self.ballast,
+            speed_to_fly_meters_per_second: cruise.map(|(speed, _)| speed.as_meters_per_second()),
+            glide_ratio: cruise.map(|(_, glide_ratio)| glide_ratio),
+            wing_loading_kilograms_per_square_meter: wing_loading,
+        }
+    }
+}
+
+/// The [`GlidePerformance`] as the core publishes it, with the figures for the
+/// active configuration.
+///
+/// The figures use the polar with the current ballast and bugs, in still air. They
+/// are `null` if the active configuration has no polar.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(rename_all = "camelCase")]
+pub struct PublishedGlidePerformance {
+    pub mac_cready: MacCready,
+    pub bugs: Bugs,
+    pub ballast: Ballast,
+    /// The MacCready speed to fly.
+    pub speed_to_fly_meters_per_second: Option<f64>,
+    /// The glide ratio at the speed to fly.
+    pub glide_ratio: Option<f64>,
+    /// The reference mass of the polar plus the ballast, divided by the wing area.
+    /// It is also `null` if the active configuration has no wing area.
+    pub wing_loading_kilograms_per_square_meter: Option<f64>,
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use claims::{assert_err, assert_ok, assert_some};
+    use claims::{assert_err, assert_none, assert_ok, assert_some, assert_some_eq};
 
     fn example_aircraft() -> AircraftProfiles {
         let id = uuid::Uuid::nil();
         AircraftProfiles::example(crate::AircraftId(id), crate::AircraftConfigurationId(id))
+    }
+
+    #[test]
+    fn published_figures_follow_mac_cready_bugs_and_ballast() {
+        let aircraft = example_aircraft();
+        let dry = GlidePerformance::default().published(&aircraft);
+        let polar = assert_some!(GlidePerformance::default().glide_polar(&aircraft));
+        assert_some_eq!(
+            dry.speed_to_fly_meters_per_second,
+            polar.best_glide_speed().as_meters_per_second()
+        );
+        assert_some_eq!(dry.glide_ratio, polar.best_glide_ratio());
+        assert_some_eq!(dry.wing_loading_kilograms_per_square_meter, 346.5 / 10.5);
+
+        let performance = GlidePerformance {
+            mac_cready: assert_ok!(MacCready::try_from(1.5)),
+            bugs: assert_ok!(Bugs::try_from(10.0)),
+            ballast: assert_ok!(Ballast::try_from(100.5)),
+        };
+        let published = performance.published(&aircraft);
+        let polar = assert_some!(performance.glide_polar(&aircraft));
+        let speed =
+            polar.speed_to_fly(Speed::from_meters_per_second(1.5), Speed::ZERO, Speed::ZERO);
+        assert_some_eq!(
+            published.speed_to_fly_meters_per_second,
+            speed.as_meters_per_second()
+        );
+        assert_some_eq!(published.glide_ratio, polar.glide_ratio(speed));
+        assert_some_eq!(
+            published.wing_loading_kilograms_per_square_meter,
+            447. / 10.5
+        );
+    }
+
+    #[test]
+    fn missing_polar_or_wing_area_leaves_out_the_published_figures() {
+        let id = uuid::Uuid::nil();
+        let mut aircraft = serde_json::json!({
+            "activeAircraftId": id,
+            "activeConfigurationId": id,
+            "aircraft": [{
+                "id": id,
+                "registration": "D-1111",
+                "presetId": null,
+                "configurations": [{
+                    "id": id,
+                    "presetConfigurationId": null,
+                    "wingArea": 10.5,
+                }],
+            }],
+        });
+        let profiles: AircraftProfiles = assert_ok!(serde_json::from_value(aircraft.clone()));
+        let published = GlidePerformance::default().published(&profiles);
+        assert_none!(published.speed_to_fly_meters_per_second);
+        assert_none!(published.glide_ratio);
+        assert_none!(published.wing_loading_kilograms_per_square_meter);
+
+        let configuration = &mut aircraft["aircraft"][0]["configurations"][0];
+        configuration["wingArea"] = serde_json::Value::Null;
+        configuration["polar"] = assert_ok!(serde_json::to_value(assert_some!(
+            example_aircraft().published().aircraft[0].configurations[0].polar
+        )))["values"]
+            .clone();
+        let profiles: AircraftProfiles = assert_ok!(serde_json::from_value(aircraft));
+        let published = GlidePerformance::default().published(&profiles);
+        assert_some!(published.speed_to_fly_meters_per_second);
+        assert_some!(published.glide_ratio);
+        assert_none!(published.wing_loading_kilograms_per_square_meter);
     }
 
     #[test]

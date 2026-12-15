@@ -221,7 +221,10 @@ exports[`FakeClient > delivers onboarding topics when a subscriber connects 1`] 
     "value": {
       "ballast": 0,
       "bugs": 0,
+      "glideRatio": 43.8,
       "macCready": 0,
+      "speedToFlyMetersPerSecond": 28.3,
+      "wingLoadingKilogramsPerSquareMeter": 33,
     },
   },
   {

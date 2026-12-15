@@ -153,6 +153,54 @@ fn changed_aircraft_keeps_bugs_and_ballast() {
 }
 
 #[test]
+fn changed_aircraft_publishes_the_glide_performance() {
+    let mut core = core_with(fleet());
+    let glide_performance = |core: &Core| {
+        let topic = core.topics().into_iter().find_map(|topic| match topic {
+            Topic::GlidePerformance(performance) => Some(performance),
+            _ => None,
+        });
+        assert_some!(topic)
+    };
+    let before = glide_performance(&core);
+
+    let select = SelectAircraft {
+        aircraft_id: ASK_21,
+        configuration_id: ASK_21_DEFAULT,
+    };
+    let effects = core.apply(select, at(0)).effects;
+    let after = glide_performance(&core);
+    assert_ne!(after.glide_ratio, before.glide_ratio);
+    assert!(effects.contains(&Effect::emit(Topic::GlidePerformance(after))));
+
+    let wing_area = AircraftChange::WingArea {
+        configuration_id: ASK_21_DEFAULT,
+        wing_area: Some(assert_ok!(WingArea::try_from(20.))),
+    };
+    let change = ChangeAircraft {
+        aircraft_id: ASK_21,
+        change: wing_area,
+    };
+    let effects = core.apply(change, at(0)).effects;
+    let changed = glide_performance(&core);
+    assert_some_eq!(changed.wing_loading_kilograms_per_square_meter, 28.5);
+    assert!(effects.contains(&Effect::emit(Topic::GlidePerformance(changed))));
+
+    let name = AircraftChange::TypeName {
+        type_name: Some("K 21".into()),
+    };
+    let change = ChangeAircraft {
+        aircraft_id: ASK_21,
+        change: name,
+    };
+    let effects = core.apply(change, at(0)).effects;
+    let mut topics = effects
+        .iter()
+        .filter(|effect| matches!(effect, Effect::Emit(_)));
+    assert!(topics.all(|effect| matches!(effect, Effect::Emit(Topic::Aircraft(_)))));
+}
+
+#[test]
 fn new_flight_removes_bugs_and_ballast_from_netto() {
     let mut core = core_with(profiles("ls-8", "15m"));
     let bugs = assert_ok!(Bugs::try_from(10.0));

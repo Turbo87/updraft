@@ -280,7 +280,7 @@ pub enum Topic {
     Waypoints(crate::WaypointStatus),
     Traffic(TrafficUpdate),
     Qnh(crate::Qnh),
-    GlidePerformance(crate::GlidePerformance),
+    GlidePerformance(crate::PublishedGlidePerformance),
     /// `None` when no flight recording exists.
     Trail(Option<Trail>),
 }

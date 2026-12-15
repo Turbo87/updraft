@@ -1,8 +1,14 @@
 import type { PublishedAircraftConfiguration } from '#lib/protocol/generated/PublishedAircraftConfiguration.js';
 import type { PublishedAircraftProfiles } from '#lib/protocol/generated/PublishedAircraftProfiles.js';
 import type { PublishedPolar } from '#lib/protocol/generated/PublishedPolar.js';
+import type { WaterTanks } from '#lib/protocol/generated/WaterTanks.js';
 
 import { ASK21_POLAR, LS8_15M_POLAR, LS8_18M_POLAR } from './polar.fixture.js';
+
+const LS8_WATER_TANKS: WaterTanks = [
+  { name: 'Wing', capacityLiters: 190, dump: { timeSeconds: 180 } },
+  { name: 'Tail', capacityLiters: 5.5, dump: { timeSeconds: 180 } },
+];
 
 /** Returns a configuration with the values from its preset. */
 function presetConfiguration(
@@ -11,6 +17,7 @@ function presetConfiguration(
   name: string | null,
   polar: PublishedPolar,
   wingArea: number,
+  waterTanks: WaterTanks,
 ): PublishedAircraftConfiguration {
   return {
     id,
@@ -21,6 +28,8 @@ function presetConfiguration(
     presetPolar: polar,
     wingArea,
     presetWingArea: wingArea,
+    waterTanks,
+    presetWaterTanks: waterTanks,
   };
 }
 
@@ -41,7 +50,14 @@ export function aircraftFixture(): PublishedAircraftProfiles {
         presetId: 'ls-8',
         presetTypeName: 'LS 8',
         configurations: [
-          presetConfiguration(activeConfigurationId, '15m', '15 m', LS8_15M_POLAR, 10.5),
+          presetConfiguration(
+            activeConfigurationId,
+            '15m',
+            '15 m',
+            LS8_15M_POLAR,
+            10.5,
+            LS8_WATER_TANKS,
+          ),
         ],
       },
     ],
@@ -65,13 +81,14 @@ export function fleetFixture(): PublishedAircraftProfiles {
         presetId: 'ls-8',
         presetTypeName: 'LS 8',
         configurations: [
-          presetConfiguration(ls815m, '15m', '15 m', LS8_15M_POLAR, 10.5),
+          presetConfiguration(ls815m, '15m', '15 m', LS8_15M_POLAR, 10.5, LS8_WATER_TANKS),
           presetConfiguration(
             '00000000-0000-4000-8000-000000000012',
             '18m',
             '18 m',
             LS8_18M_POLAR,
             11.4,
+            LS8_WATER_TANKS,
           ),
         ],
       },
@@ -90,6 +107,7 @@ export function fleetFixture(): PublishedAircraftProfiles {
             null,
             ASK21_POLAR,
             17.95,
+            [],
           ),
         ],
       },

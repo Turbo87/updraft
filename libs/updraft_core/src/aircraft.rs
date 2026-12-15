@@ -1,4 +1,4 @@
-use crate::{AircraftPolar, PublishedPolar, WingArea};
+use crate::{AircraftPolar, PublishedPolar, WaterTanks, WingArea};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use updraft_aircraft_presets::{FAMILIES, Preset, PresetConfiguration};
 use updraft_polar::GlidePolar;
@@ -106,6 +106,9 @@ pub struct AircraftConfiguration {
     /// The wing area that replaces the wing area from the preset.
     #[serde(default)]
     pub wing_area: Option<WingArea>,
+    /// The water tanks that replace all water tanks from the preset.
+    #[serde(default)]
+    pub water_tanks: Option<WaterTanks>,
 }
 
 impl AircraftConfiguration {
@@ -117,6 +120,7 @@ impl AircraftConfiguration {
             name: None,
             polar: None,
             wing_area: None,
+            water_tanks: None,
         }
     }
 
@@ -128,6 +132,7 @@ impl AircraftConfiguration {
             name: None,
             polar: None,
             wing_area: None,
+            water_tanks: None,
         }
     }
 }
@@ -344,6 +349,17 @@ impl AircraftProfiles {
                 let preset_wing_area = preset.and_then(preset_wing_area);
                 configuration.wing_area = wing_area.filter(|area| Some(*area) != preset_wing_area);
             }
+            AircraftChange::WaterTanks {
+                configuration_id,
+                water_tanks,
+            } => {
+                let (configuration, preset) = aircraft.configuration_mut(configuration_id)?;
+                // Without tanks from the preset, an empty list does not say more than
+                // no list.
+                let preset_water_tanks = preset.and_then(preset_water_tanks).unwrap_or_default();
+                configuration.water_tanks =
+                    water_tanks.filter(|tanks| *tanks != preset_water_tanks);
+            }
         }
         Ok(())
     }
@@ -530,6 +546,8 @@ impl Aircraft {
         let preset = self.preset_configuration(configuration);
         let preset_polar = preset.and_then(preset_polar);
         let preset_wing_area = preset.and_then(preset_wing_area);
+        let preset_water_tanks = preset.and_then(preset_water_tanks);
+        let water_tanks = configuration.water_tanks.as_ref();
         PublishedAircraftConfiguration {
             id: configuration.id,
             preset_configuration_id: configuration.preset_configuration_id.clone(),
@@ -539,6 +557,8 @@ impl Aircraft {
             preset_polar: preset_polar.map(|polar| polar.published()),
             wing_area: configuration.wing_area.or(preset_wing_area),
             preset_wing_area,
+            water_tanks: water_tanks.or(preset_water_tanks.as_ref()).cloned(),
+            preset_water_tanks,
         }
     }
 
@@ -647,6 +667,13 @@ pub enum AircraftChange {
         configuration_id: AircraftConfigurationId,
         wing_area: Option<WingArea>,
     },
+    /// Replaces all water tanks from the preset. `null` or the same tanks restore
+    /// the water tanks from the preset. If the preset does not say whether the
+    /// aircraft has tanks, an empty list also removes the own tanks.
+    WaterTanks {
+        configuration_id: AircraftConfigurationId,
+        water_tanks: Option<WaterTanks>,
+    },
 }
 
 /// The projection of [`AircraftProfiles`] for clients.
@@ -706,6 +733,14 @@ pub struct PublishedAircraftConfiguration {
     /// It is also `null` without a preset, or if this version of Updraft does not
     /// know the configuration.
     pub preset_wing_area: Option<WingArea>,
+    /// The water tanks that the pilot entered or the water tanks from the preset.
+    /// An empty list means that the configuration has no tanks. `null` means that
+    /// this is not known.
+    pub water_tanks: Option<WaterTanks>,
+    /// The water tanks from the preset, or `null` if the preset does not say
+    /// whether the aircraft has tanks. It is also `null` without a preset, or if
+    /// this version of Updraft does not know the configuration.
+    pub preset_water_tanks: Option<WaterTanks>,
 }
 
 fn presets() -> impl Iterator<Item = &'static Preset> {
@@ -733,6 +768,10 @@ fn preset_polar(preset: &PresetConfiguration) -> Option<AircraftPolar> {
 
 fn preset_wing_area(preset: &PresetConfiguration) -> Option<WingArea> {
     WingArea::try_from(preset.wing_area?.as_square_meters()).ok()
+}
+
+fn preset_water_tanks(preset: &PresetConfiguration) -> Option<WaterTanks> {
+    WaterTanks::try_from(preset.water_tanks?).ok()
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
@@ -837,7 +876,8 @@ mod tests {
                   "presetConfigurationId": "15m",
                   "name": null,
                   "polar": null,
-                  "wingArea": null
+                  "wingArea": null,
+                  "waterTanks": null
                 }
               ]
             }

@@ -5,7 +5,7 @@ use crate::{
     AircraftConfiguration, AircraftConfigurationSource, AircraftPolar, Ballast, Bugs,
     ChangeAircraft, ChangeAircraftError, ConfigurationNameError, GetGlideSnapshot, RadioId,
     RemoveAircraftConfiguration, RemoveAircraftError, RemoveConfigurationError, StartNewFlight,
-    UnknownAircraft, WingArea,
+    UnknownAircraft, WaterTanks, WingArea,
 };
 use claims::{assert_err_eq, assert_none, assert_ok, assert_some, assert_some_eq};
 use uuid::Uuid;
@@ -572,6 +572,102 @@ fn own_wing_area_replaces_the_wing_area_from_the_preset() {
     let restored = change_ask_21(&mut core, change(None));
     assert_none!(restored.configurations[0].wing_area);
     assert_eq!(published_aircraft(&core), fleet().published());
+}
+
+fn water_tanks(tanks: serde_json::Value) -> WaterTanks {
+    assert_ok!(serde_json::from_value(tanks))
+}
+
+/// Changes the water tanks of the only configuration of [`profiles()`].
+fn change_water_tanks(water_tanks: Option<WaterTanks>) -> ChangeAircraft {
+    let id = Uuid::from_u128(10);
+    ChangeAircraft {
+        aircraft_id: AircraftId(id),
+        change: AircraftChange::WaterTanks {
+            configuration_id: AircraftConfigurationId(id),
+            water_tanks,
+        },
+    }
+}
+
+#[test]
+fn own_water_tanks_replace_all_tanks_from_the_preset() {
+    let stored = profiles("js3", "15m");
+    let mut core = core_with(stored.clone());
+    let preset = published_aircraft(&core).aircraft[0].configurations[0].clone();
+    assert_eq!(preset.water_tanks, preset.preset_water_tanks);
+    insta::assert_json_snapshot!(preset.water_tanks, @r#"
+    [
+      {
+        "name": "Wing",
+        "capacityLiters": 156.0,
+        "dump": {
+          "timeSeconds": 300
+        }
+      },
+      {
+        "name": "Tail",
+        "capacityLiters": 5.8,
+        "dump": {
+          "timeSeconds": 300
+        }
+      },
+      {
+        "name": "Trim",
+        "capacityLiters": 8.9,
+        "dump": null
+      }
+    ]
+    "#);
+
+    let wing = water_tanks(serde_json::json!([
+        { "name": "Wing", "capacityLiters": 150.0, "dump": { "timeSeconds": null } },
+    ]));
+    for own in [wing, WaterTanks::default()] {
+        let update = core.apply(change_water_tanks(Some(own.clone())), at(0));
+        assert_ok!(update.response);
+        let changed = published_and_persisted(&update.effects);
+        assert_some_eq!(&changed.aircraft()[0].configurations[0].water_tanks, &own);
+        let published = &published_aircraft(&core).aircraft[0].configurations[0];
+        assert_some_eq!(&published.water_tanks, &own);
+        assert_eq!(published.preset_water_tanks, preset.water_tanks);
+
+        for restore in [None, preset.water_tanks.clone()] {
+            assert_ok!(
+                core.apply(change_water_tanks(Some(own.clone())), at(0))
+                    .response
+            );
+            let update = core.apply(change_water_tanks(restore), at(0));
+            assert_ok!(update.response);
+            assert_eq!(published_and_persisted(&update.effects), stored);
+        }
+    }
+}
+
+#[test]
+fn unknown_water_tanks_differ_from_no_water_tanks() {
+    let published = |preset_id, configuration_id| {
+        let core = core_with(profiles(preset_id, configuration_id));
+        let configuration = published_aircraft(&core).aircraft[0].configurations[0].clone();
+        assert_eq!(configuration.water_tanks, configuration.preset_water_tanks);
+        configuration.water_tanks
+    };
+    assert_some_eq!(published("ask-21", "default"), WaterTanks::default());
+    assert_none!(published("unknown", "default"));
+}
+
+#[test]
+fn removed_own_water_tanks_are_unknown_without_tanks_from_the_preset() {
+    let mut core = core_with(profiles("unknown", "default"));
+    let own = water_tanks(serde_json::json!([
+        { "name": "Wing", "capacityLiters": 150.0, "dump": null },
+    ]));
+    assert_ok!(core.apply(change_water_tanks(Some(own)), at(0)).response);
+
+    let update = core.apply(change_water_tanks(Some(WaterTanks::default())), at(0));
+    assert_ok!(update.response);
+    let changed = published_and_persisted(&update.effects);
+    assert_none!(&changed.aircraft()[0].configurations[0].water_tanks);
 }
 
 #[test]

@@ -229,9 +229,10 @@ pilot changes the aircraft.
 Updraft renames an unreadable or malformed file to `aircraft.json.broken`, logs
 a warning, and loads the example aircraft. The next write therefore does not
 destroy the stored data. A later broken file replaces the renamed one. A file
-without a valid active selection or with an unusable polar is malformed. A file
-without the registration, the competition ID, the radio IDs, the name of the
-type, the name of a configuration, the polar, or the wing area is valid.
+without a valid active selection, with an unusable polar, or with invalid water
+tanks is malformed. A file without the registration, the competition ID, the radio
+IDs, the name of the type, the name of a configuration, the polar, the wing area,
+or the water tanks is valid.
 
 A file can contain a preset ID that Updraft does not know, for example after a
 downgrade. Updraft then logs a warning and keeps the aircraft without preset

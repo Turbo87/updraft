@@ -780,6 +780,7 @@ test('keeps the list while the airspace details are open in the sheet', async ({
   let list = await openAirspaceList(page, app, 20);
   let listUrl = page.url();
   await list.getByRole('button', { name: 'Resize panel' }).click();
+  await waitForSheet(list);
   let row = list.getByRole('link', { name: /Airspace 18/ });
   await row.scrollIntoViewIfNeeded();
   let rowBox = await row.boundingBox();

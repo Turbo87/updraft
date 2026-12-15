@@ -138,7 +138,7 @@ jobs:
     permissions:
       contents: read
     env:
-      NDK_VERSION: 28.1.13356709
+      NDK_VERSION: 30.0.16248370
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -150,9 +150,14 @@ jobs:
           java-version: 25.0.5+100000002.0.LTS
           cache: gradle
 
-      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
-        with:
-          packages: platform-tools platforms;android-36 platforms;android-37.0 build-tools;36.0.0 ndk;28.1.13356709
+      - name: Set up the Android NDK
+        run: |
+          # The runner image contains the other Android SDK packages.
+          NDK_HOME="$ANDROID_HOME/ndk/$NDK_VERSION"
+          if [[ ! -d "$NDK_HOME" ]]; then
+            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;$NDK_VERSION"
+          fi
+          echo "NDK_HOME=$NDK_HOME" >> "$GITHUB_ENV"
 
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         id: rust-cache
@@ -171,17 +176,14 @@ jobs:
       - run: rustup target add aarch64-linux-android
       - run: pnpm install --frozen-lockfile
       - name: Run Clippy for Android
-        env:
+        run: |
           # Tauri sets the same variables. With different variables, Cargo builds the
           # native dependencies again for each command.
-          TARGET_CC: ${{ env.ANDROID_HOME }}/ndk/${{ env.NDK_VERSION }}/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android24-clang
-          TARGET_AR: ${{ env.ANDROID_HOME }}/ndk/${{ env.NDK_VERSION }}/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-ar
-        run: |
+          export TARGET_CC="$NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android24-clang"
+          export TARGET_AR="$NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-ar"
           cargo clippy -p updraft_tauri --target aarch64-linux-android --all-targets --all-features -- -D warnings
           cargo clippy -p tauri-plugin-updraft --target aarch64-linux-android --all-targets --all-features -- -D warnings
       - run: pnpm tauri android build --target aarch64 --apk --debug
-        env:
-          NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/${{ env.NDK_VERSION }}
       - run: ./gradlew :tauri-plugin-updraft:testDebugUnitTest
         working-directory: tauri/gen/android
       - run: .github/scripts/target-usage.sh prune

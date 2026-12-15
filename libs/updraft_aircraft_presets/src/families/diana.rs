@@ -2,7 +2,7 @@ use crate::units::{kg, m2};
 use crate::{Family, Polar, Preset, PresetConfiguration};
 
 pub(crate) const FAMILY: Family = Family {
-    name: "Diana 2",
+    name: "Diana",
     presets: &[Preset {
         id: "diana-2",
         name: "Diana 2",

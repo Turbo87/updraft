@@ -268,6 +268,7 @@ fn loads_are_plausible() {
             assert_in_range(tank.capacity.as_liters(), 1., 400., &id);
             assert_plausible_arm(tank.arm, &id);
             if let Some(dump_time) = tank.dump_time {
+                assert!(tank.can_dump_in_flight(), "{id}: {}", tank.name);
                 assert_in_range(dump_time.as_secs_f64(), 10., 900., &id);
             }
         }

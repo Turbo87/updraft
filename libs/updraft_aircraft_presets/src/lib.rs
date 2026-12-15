@@ -144,6 +144,8 @@
 //!   is a tail tank that the pilot cannot dump in flight. With two of them, the
 //!   names are "Trim top" and "Trim bottom". Use the same name for the same tank
 //!   in all configurations.
+//! - [`WaterTank::can_dump_in_flight()`] uses these names. Do not use a name that
+//!   starts with "Trim" for a tank that the pilot can dump in flight.
 //! - When the manual gives one dump time for all tanks, each tank has this
 //!   dump time.
 //! - When the manual gives only an upper limit for the dump time of a tail tank,

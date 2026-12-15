@@ -12,6 +12,8 @@
     open: boolean;
     /** The heading and the accessible name of the dialog. */
     title: string;
+    /** Renders the title with a format, for example with subscripts. */
+    formatTitle?: Snippet<[string]>;
     /** A line below the title. It is also the accessible description of the dialog. */
     description?: string;
     /** An icon class, such as `i-mdi-file`, that shows before the title. */
@@ -38,6 +40,7 @@
   let {
     open,
     title,
+    formatTitle,
     description,
     icon,
     layout = 'dialog',
@@ -68,7 +71,9 @@
           <span aria-hidden="true" class={[icon, 'icon']}></span>
         {/if}
         <div class="heading">
-          <Dialog.Title class="sheet-dialog-title" level={2}>{title}</Dialog.Title>
+          <Dialog.Title class="sheet-dialog-title" level={2}>
+            {#if formatTitle}{@render formatTitle(title)}{:else}{title}{/if}
+          </Dialog.Title>
           {#if description}
             <Dialog.Description class="sheet-dialog-description">
               {description}

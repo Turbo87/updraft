@@ -229,6 +229,30 @@ test('changes the water tanks of a configuration', async ({ page, app }) => {
   ]);
 });
 
+test('changes the VNE of a configuration', async ({ page, app }) => {
+  let fleet = fleetFixture();
+  let ls8 = fleet.aircraft[0]!;
+  let configuration = ls8.configurations[1]!;
+  await app.open('/aircraft');
+  await app.emit({ topic: 'aircraft', value: fleet });
+  await page.getByRole('link', { name: 'Edit D-0008' }).click();
+  await page.getByRole('link', { name: '18 m' }).click();
+  await page.getByRole('link', { name: 'Speeds VNE 280 km/h, VS 69 km/h' }).click();
+  await expect(page.getByRole('term').first()).toHaveText('3000 m');
+
+  await page.getByRole('button', { name: 'VNE' }).click();
+  let sheet = page.getByRole('dialog', { name: 'VNE' });
+  await sheet.getByRole('textbox', { name: 'Up to' }).fill('3000');
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Enter');
+  await expect(sheet).toBeHidden();
+
+  let vne = { ...configuration.speeds.vne, constantUpToMeters: 3000 };
+  expect(await app.settingsCommands()).toEqual([
+    ['changeAircraft', ls8.id, { type: 'vne', configurationId: configuration.id, vne }],
+  ]);
+});
+
 test('adds, renames, and removes a configuration', async ({ page, app }) => {
   let fleet = fleetFixture();
   let [ls8, ask21] = fleet.aircraft;

@@ -1,47 +1,20 @@
 import type { PolarPoint } from '#lib/protocol/generated/PolarPoint.js';
 import type { PolarValues } from '#lib/protocol/generated/PolarValues.js';
 import type { UnitSettings } from '#lib/protocol/generated/UnitSettings.js';
-import type { Quantity } from '#lib/quantity.js';
 
-import {
-  formatQuantity,
-  massQuantity,
-  parseQuantity,
-  sinkQuantity,
-  speedQuantity,
-} from '#lib/quantity.js';
-
-/** One number of the polar as the pilot sees it. */
-class PolarField {
-  #filled = $state.raw<{ value: number; text: string } | null>(null);
-  text = $state('');
-
-  constructor(readonly quantity: Quantity) {}
-
-  /** The SI value, or `null` if the text is not a number. */
-  get value(): number | null {
-    // The text is rounded. An unchanged text keeps the exact value.
-    if (this.#filled?.text === this.text) return this.#filled.value;
-    return parseQuantity(this.text, this.quantity);
-  }
-
-  fill(value: number | undefined): void {
-    this.#filled =
-      value === undefined ? null : { value, text: formatQuantity(value, this.quantity) };
-    this.text = this.#filled?.text ?? '';
-  }
-}
+import { QuantityField } from '#lib/quantity-field.svelte.js';
+import { massQuantity, sinkQuantity, speedQuantity } from '#lib/quantity.js';
 
 /** The values in the fields, until the pilot saves them together. */
 export class PolarDraft {
   readonly points: [PolarPointFields, PolarPointFields, PolarPointFields];
-  readonly mass: PolarField;
+  readonly mass: QuantityField;
   #saved: PolarValues | null;
 
   constructor(saved: PolarValues | null, units: UnitSettings) {
     this.#saved = saved;
     this.points = [pointFields(units), pointFields(units), pointFields(units)];
-    this.mass = new PolarField(massQuantity(units.mass));
+    this.mass = new QuantityField(massQuantity(units.mass));
     this.fill(saved);
   }
 
@@ -79,12 +52,12 @@ export class PolarDraft {
   }
 }
 
-type PolarPointFields = { speed: PolarField; sink: PolarField };
+type PolarPointFields = { speed: QuantityField; sink: QuantityField };
 
 function pointFields(units: UnitSettings): PolarPointFields {
   return {
-    speed: new PolarField(speedQuantity(units.speed)),
-    sink: new PolarField(sinkQuantity(units.verticalSpeed)),
+    speed: new QuantityField(speedQuantity(units.speed)),
+    sink: new QuantityField(sinkQuantity(units.verticalSpeed)),
   };
 }
 

@@ -5,8 +5,10 @@
   import { untrack } from 'svelte';
 
   import Button from '#lib/Button.svelte';
+  import { focusNextField, selectText } from '#lib/field-focus.js';
   import { m } from '#lib/paraglide/messages.js';
-  import { formatQuantity, parseQuantity, volumeQuantity } from '#lib/quantity.js';
+  import { QuantityField } from '#lib/quantity-field.svelte.js';
+  import { volumeQuantity } from '#lib/quantity.js';
   import TextField from '#lib/TextField.svelte';
   import { completeDumpTime, formatDumpTime, parseDumpTime } from './dump-time.js';
 
@@ -21,21 +23,19 @@
 
   let { tank, otherTanks, unit, onSave, onRemove }: Props = $props();
 
-  let quantity = $derived(volumeQuantity(unit));
-
   // The fields keep the texts of the pilot when the stored tank changes.
   const initial = untrack(() => {
     let time = tank?.dump?.timeSeconds ?? null;
     return {
       name: tank?.name ?? '',
-      capacity: tank ? formatQuantity(tank.capacityLiters, quantity) : '',
       canDump: !tank || tank.dump !== null,
       dumpTime: time === null ? '' : formatDumpTime(time),
     };
   });
 
   let name = $state(initial.name);
-  let capacity = $state(initial.capacity);
+  const capacity = untrack(() => new QuantityField(volumeQuantity(unit)));
+  capacity.fill(untrack(() => tank?.capacityLiters));
   let canDump = $state(initial.canDump);
   let dumpTime = $state(initial.dumpTime);
 
@@ -54,11 +54,7 @@
       nameProblem = m.water_tank_name_used();
     }
 
-    // The rounded text of another unit must not change the stored capacity.
-    let capacityLiters =
-      tank && capacity === initial.capacity
-        ? tank.capacityLiters
-        : (parseQuantity(capacity, quantity) ?? 0);
+    let capacityLiters = capacity.value ?? 0;
     capacityProblem = capacityLiters > 0 ? undefined : m.wing_area_invalid();
 
     if (nameProblem || capacityProblem) return undefined;
@@ -84,26 +80,11 @@
     let newTank = validate();
     if (newTank) void run('save', () => onSave(newTank));
   }
-
-  /** Enter goes to the next text field, and submits the form on the last one. */
-  function leaveField(event: KeyboardEvent): void {
-    if (event.key !== 'Enter' || !(event.currentTarget instanceof HTMLElement)) return;
-    let fields = [...event.currentTarget.querySelectorAll<HTMLInputElement>('input[type=text]')];
-    let index = fields.findIndex((field) => field === event.target);
-    let next = index < 0 ? undefined : fields[index + 1];
-    if (!next) return;
-    event.preventDefault();
-    next.focus();
-  }
-
-  function selectText(event: FocusEvent & { currentTarget: HTMLInputElement }): void {
-    event.currentTarget.select();
-  }
 </script>
 
 <!-- The fields handle Enter, so the form needs no keyboard access of its own. -->
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-<form onsubmit={save} onkeydown={leaveField}>
+<form onsubmit={save} onkeydown={focusNextField}>
   <TextField
     type="text"
     label={m.water_tank_name_label()}
@@ -116,14 +97,14 @@
   <TextField
     type="text"
     label={m.water_tank_capacity_label()}
-    unit={quantity.unit}
+    unit={capacity.quantity.unit}
     inputmode="decimal"
     autocomplete="off"
     enterkeyhint={canDump ? 'next' : 'done'}
     error={capacityProblem}
     onfocus={selectText}
     oninput={() => (capacityProblem = undefined)}
-    bind:value={capacity}
+    bind:value={capacity.text}
   />
   <label class="switch">
     <span>{m.water_tank_dump_label()}</span>

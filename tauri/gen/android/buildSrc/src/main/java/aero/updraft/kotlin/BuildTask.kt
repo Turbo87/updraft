@@ -19,6 +19,12 @@ abstract class BuildTask : DefaultTask() {
     @Input
     var release: Boolean? = null
 
+    init {
+        // `tauri android build` compiles the Rust library before it starts Gradle.
+        // CI sets this property because the second build compiles many crates again.
+        onlyIf { !project.hasProperty("updraftSkipRustBuild") }
+    }
+
     @TaskAction
     fun assemble() {
         val executable = """pnpm""";

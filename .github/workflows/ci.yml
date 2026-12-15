@@ -182,6 +182,7 @@ jobs:
       - run: pnpm tauri android build --target aarch64 --apk --debug
         env:
           NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/${{ env.NDK_VERSION }}
+          ORG_GRADLE_PROJECT_updraftSkipRustBuild: 'true'
       - run: ./gradlew :tauri-plugin-updraft:testDebugUnitTest
         working-directory: tauri/gen/android
       - run: .github/scripts/target-usage.sh prune

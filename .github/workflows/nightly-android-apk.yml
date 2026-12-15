@@ -59,6 +59,7 @@ jobs:
         env:
           NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/${{ env.NDK_VERSION }}
           ORG_GRADLE_PROJECT_updraftNightly: 'true'
+          ORG_GRADLE_PROJECT_updraftSkipRustBuild: 'true'
 
       - name: Sign release APK
         env:

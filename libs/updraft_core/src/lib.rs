@@ -5,6 +5,7 @@
 
 mod aircraft;
 mod aircraft_polar;
+mod aircraft_speeds;
 mod aircraft_suggestions;
 mod airspace;
 mod arrival_reserve;
@@ -48,6 +49,9 @@ pub use aircraft::{
 pub use aircraft_polar::{
     AircraftPolar, InvalidPolar, InvalidWingArea, PolarEvaluation, PolarPoint, PolarPreview,
     PolarValues, PublishedPolar, WingArea,
+};
+pub use aircraft_speeds::{
+    AircraftSpeeds, IndicatedSpeed, InvalidSpeeds, SpeedKind, StallSpeed, Vne, VneLimit,
 };
 pub use aircraft_suggestions::{
     AircraftPreset, AircraftPresetConfiguration, AircraftPresetFamily, AircraftSuggestionRecord,

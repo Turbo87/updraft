@@ -1,0 +1,35 @@
+---
+source: libs/updraft_core/src/core_tests/aircraft.rs
+expression: configuration.speeds
+---
+{
+  "stallSpeed": {
+    "speedMetersPerSecond": 21.666666666666668,
+    "massKilograms": 415.0
+  },
+  "minApproach": 28.055555555555557,
+  "vra": 57.5,
+  "va": 57.5,
+  "vne": {
+    "speedMetersPerSecond": 77.77777777777779,
+    "constantUpToMeters": 4500.0,
+    "table": [
+      {
+        "altitudeMeters": 6000.0,
+        "speedMetersPerSecond": 73.61111111111111
+      },
+      {
+        "altitudeMeters": 7500.0,
+        "speedMetersPerSecond": 67.5
+      },
+      {
+        "altitudeMeters": 9000.0,
+        "speedMetersPerSecond": 61.66666666666667
+      }
+    ]
+  },
+  "maxWinchLaunch": 41.66666666666667,
+  "maxAerotow": 50.0,
+  "maxLandingGear": 50.0,
+  "maxAirbrake": 77.77777777777779
+}

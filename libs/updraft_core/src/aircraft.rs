@@ -1,4 +1,7 @@
-use crate::{AircraftPolar, PublishedPolar, WaterTanks, WingArea};
+use crate::{
+    AircraftPolar, AircraftSpeeds, IndicatedSpeed, PublishedPolar, SpeedKind, StallSpeed, Vne,
+    WaterTanks, WingArea,
+};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use updraft_aircraft_presets::{FAMILIES, Preset, PresetConfiguration};
 use updraft_polar::GlidePolar;
@@ -109,6 +112,9 @@ pub struct AircraftConfiguration {
     /// The water tanks that replace all water tanks from the preset.
     #[serde(default)]
     pub water_tanks: Option<WaterTanks>,
+    /// The speeds that replace single speeds from the preset.
+    #[serde(default)]
+    pub speeds: AircraftSpeeds,
 }
 
 impl AircraftConfiguration {
@@ -121,6 +127,7 @@ impl AircraftConfiguration {
             polar: None,
             wing_area: None,
             water_tanks: None,
+            speeds: AircraftSpeeds::default(),
         }
     }
 
@@ -133,6 +140,7 @@ impl AircraftConfiguration {
             polar: None,
             wing_area: None,
             water_tanks: None,
+            speeds: AircraftSpeeds::default(),
         }
     }
 }
@@ -360,6 +368,34 @@ impl AircraftProfiles {
                 configuration.water_tanks =
                     water_tanks.filter(|tanks| *tanks != preset_water_tanks);
             }
+            AircraftChange::StallSpeed {
+                configuration_id,
+                stall_speed,
+            } => {
+                let (configuration, preset) = aircraft.configuration_mut(configuration_id)?;
+                let preset = preset.map(AircraftSpeeds::from).unwrap_or_default();
+                let own = stall_speed.filter(|speed| Some(*speed) != preset.stall_speed);
+                configuration.speeds.stall_speed = own;
+            }
+            AircraftChange::Vne {
+                configuration_id,
+                vne,
+            } => {
+                let (configuration, preset) = aircraft.configuration_mut(configuration_id)?;
+                let preset = preset.map(AircraftSpeeds::from).unwrap_or_default();
+                configuration.speeds.vne = vne.filter(|vne| Some(vne) != preset.vne.as_ref());
+            }
+            AircraftChange::Speed {
+                configuration_id,
+                kind,
+                speed,
+            } => {
+                let (configuration, preset) = aircraft.configuration_mut(configuration_id)?;
+                let mut preset = preset.map(AircraftSpeeds::from).unwrap_or_default();
+                let preset = *preset.speed_mut(kind);
+                *configuration.speeds.speed_mut(kind) =
+                    speed.filter(|speed| Some(*speed) != preset);
+            }
         }
         Ok(())
     }
@@ -548,6 +584,7 @@ impl Aircraft {
         let preset_wing_area = preset.and_then(preset_wing_area);
         let preset_water_tanks = preset.and_then(preset_water_tanks);
         let water_tanks = configuration.water_tanks.as_ref();
+        let preset_speeds = preset.map(AircraftSpeeds::from).unwrap_or_default();
         PublishedAircraftConfiguration {
             id: configuration.id,
             preset_configuration_id: configuration.preset_configuration_id.clone(),
@@ -559,6 +596,8 @@ impl Aircraft {
             preset_wing_area,
             water_tanks: water_tanks.or(preset_water_tanks.as_ref()).cloned(),
             preset_water_tanks,
+            speeds: configuration.speeds.clone().or(preset_speeds.clone()),
+            preset_speeds,
         }
     }
 
@@ -674,6 +713,25 @@ pub enum AircraftChange {
         configuration_id: AircraftConfigurationId,
         water_tanks: Option<WaterTanks>,
     },
+    /// Replaces the stall speed and its mass from the preset. `null` or the same
+    /// values restore the values from the preset.
+    StallSpeed {
+        configuration_id: AircraftConfigurationId,
+        stall_speed: Option<StallSpeed>,
+    },
+    /// Replaces the never-exceed speed for all altitudes from the preset. `null` or
+    /// the same values restore the values from the preset.
+    Vne {
+        configuration_id: AircraftConfigurationId,
+        vne: Option<Vne>,
+    },
+    /// Replaces one of the other speeds from the preset. `null` or the same speed
+    /// restores the speed from the preset.
+    Speed {
+        configuration_id: AircraftConfigurationId,
+        kind: SpeedKind,
+        speed: Option<IndicatedSpeed>,
+    },
 }
 
 /// The projection of [`AircraftProfiles`] for clients.
@@ -741,6 +799,11 @@ pub struct PublishedAircraftConfiguration {
     /// whether the aircraft has tanks. It is also `null` without a preset, or if
     /// this version of Updraft does not know the configuration.
     pub preset_water_tanks: Option<WaterTanks>,
+    /// Each speed that the pilot entered or that the preset has.
+    pub speeds: AircraftSpeeds,
+    /// The speeds from the preset. All of them are `null` without a preset, or if
+    /// this version of Updraft does not know the configuration.
+    pub preset_speeds: AircraftSpeeds,
 }
 
 fn presets() -> impl Iterator<Item = &'static Preset> {
@@ -877,7 +940,18 @@ mod tests {
                   "name": null,
                   "polar": null,
                   "wingArea": null,
-                  "waterTanks": null
+                  "waterTanks": null,
+                  "speeds": {
+                    "stallSpeed": null,
+                    "minApproach": null,
+                    "vra": null,
+                    "va": null,
+                    "vne": null,
+                    "maxWinchLaunch": null,
+                    "maxAerotow": null,
+                    "maxLandingGear": null,
+                    "maxAirbrake": null
+                  }
                 }
               ]
             }

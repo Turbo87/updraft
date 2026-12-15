@@ -682,6 +682,13 @@ mod tests {
             "dump": { "timeSeconds": 270 },
         });
 
+        let stall_speed = json!({ "speedMetersPerSecond": 20.0, "massKilograms": 350.0 });
+        let vne = json!({
+            "speedMetersPerSecond": 70.0,
+            "constantUpToMeters": 3000.0,
+            "table": [{ "altitudeMeters": 4000.0, "speedMetersPerSecond": 66.0 }],
+        });
+
         for (value, field) in [
             (
                 json!({ "type": "configurationName", "name": "Competition" }),
@@ -693,17 +700,31 @@ mod tests {
                 json!({ "type": "waterTanks", "waterTanks": [tank] }),
                 "waterTanks",
             ),
+            (
+                json!({ "type": "speed", "kind": "vra", "speed": 50.0 }),
+                "speeds/vra",
+            ),
+            (
+                json!({ "type": "stallSpeed", "stallSpeed": stall_speed }),
+                "speeds/stallSpeed",
+            ),
+            (json!({ "type": "vne", "vne": vne }), "speeds/vne"),
         ] {
             assert_ok!(change(value.clone()));
             let persisted = assert_some!(persisted_rx.recv().await);
             let persisted = assert_ok!(serde_json::to_value(persisted));
             let configuration = &persisted["aircraft"][0]["configurations"][0];
-            assert_eq!(configuration[field], value[field]);
+            let name = field.rsplit('/').next().unwrap_or(field);
+            let expected = value.get(name).unwrap_or(&value["speed"]);
+            assert_eq!(configuration.pointer(&format!("/{field}")), Some(expected));
         }
         assert_err!(change(json!({ "type": "polar", "polar": invalid })));
         assert_err!(change(json!({ "type": "wingArea", "wingArea": 0.0 })));
         let duplicate = json!({ "type": "waterTanks", "waterTanks": [tank, tank] });
         assert_err!(change(duplicate));
+        assert_err!(change(
+            json!({ "type": "speed", "kind": "vra", "speed": 0.0 })
+        ));
         let blank = change(json!({ "type": "configurationName", "name": "" }));
         assert_eq!(
             assert_err!(blank),

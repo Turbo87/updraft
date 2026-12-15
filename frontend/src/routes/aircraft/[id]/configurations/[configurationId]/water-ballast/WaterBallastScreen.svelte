@@ -13,6 +13,7 @@
   import ScreenScaffold from '#lib/ScreenScaffold.svelte';
   import SheetDialog from '#lib/SheetDialog.svelte';
   import { waterTanksSummary } from '../../../../configuration-label.js';
+  import ValueRow from '../ValueRow.svelte';
   import { formatDumpTime } from './dump-time.js';
   import WaterTankForm from './WaterTankForm.svelte';
 
@@ -70,6 +71,10 @@
     }
   }
 
+  function capacityText({ capacityLiters }: WaterTank): string {
+    return `${formatQuantity(capacityLiters, quantity)}\u00a0${quantity.unit}`;
+  }
+
   function dumpText({ dump }: WaterTank): string {
     if (dump === null) return m.water_tank_no_dump();
     if (dump.timeSeconds === null) return m.water_tank_dump_time_unknown();
@@ -98,18 +103,12 @@
       {#if restoreFailed}<p class="error" role="alert">{m.aircraft_change_failed()}</p>{/if}
       <Card>
         {#each tanks as tank, index (tank.name)}
-          <button type="button" class="tank" aria-haspopup="dialog" onclick={() => edit(index)}>
-            <span class="values">
-              <span class="text">
-                <span class="name">{tank.name}</span>
-                <span class="detail">{dumpText(tank)}</span>
-              </span>
-              <span class="capacity">
-                {formatQuantity(tank.capacityLiters, quantity)}&nbsp;{quantity.unit}
-              </span>
-            </span>
-            <span aria-hidden="true" class="i-mdi-chevron-right chevron"></span>
-          </button>
+          <ValueRow
+            label={tank.name}
+            detail={dumpText(tank)}
+            value={capacityText(tank)}
+            onclick={() => edit(index)}
+          />
         {:else}
           <p class="empty">
             {waterTanks === null ? m.water_tanks_unknown_hint() : m.water_tanks_none_hint()}
@@ -180,73 +179,5 @@
   .empty {
     padding: var(--space-5);
     font: var(--text-body);
-  }
-
-  .tank {
-    box-sizing: border-box;
-    display: flex;
-    align-items: center;
-    gap: var(--space-4);
-    width: 100%;
-    min-height: var(--target-flight);
-    padding: var(--space-2) var(--space-5);
-    border: 0;
-    background: none;
-    color: var(--color-text);
-    text-align: start;
-    cursor: pointer;
-  }
-
-  .tank + .tank {
-    border-block-start: 1px solid var(--color-separator);
-  }
-
-  .tank:active {
-    background: var(--color-control-surface-pressed);
-  }
-
-  .tank:focus-visible {
-    outline: 2px solid var(--color-focus-ring);
-    outline-offset: -2px;
-  }
-
-  /* With large text, the capacity moves below the name. */
-  .values {
-    display: flex;
-    flex: 1;
-    flex-wrap: wrap;
-    align-items: center;
-    column-gap: var(--space-4);
-    min-width: 0;
-  }
-
-  .text {
-    display: grid;
-    flex: 1 1 7rem;
-    min-width: 0;
-  }
-
-  .name {
-    overflow-wrap: anywhere;
-    font: var(--text-row-label);
-  }
-
-  .detail {
-    color: var(--color-text-muted);
-    font: var(--text-row-detail);
-  }
-
-  .capacity {
-    color: var(--color-value-text);
-    font: var(--text-row-value);
-    font-variant-numeric: tabular-nums;
-    white-space: nowrap;
-  }
-
-  .chevron {
-    flex: 0 0 auto;
-    color: var(--color-text-muted);
-    font-size: 1.75rem;
-    line-height: 1;
   }
 </style>

@@ -3,12 +3,14 @@ import { describe, expect, it } from 'vitest';
 import {
   altitudeQuantity,
   formatQuantity,
+  macCreadyQuantity,
   massQuantity,
   parseQuantity,
   sinkQuantity,
   speedQuantity,
   volumeQuantity,
   wingAreaQuantity,
+  wingLoadingQuantity,
 } from './quantity.js';
 
 describe('formatQuantity', () => {
@@ -21,6 +23,10 @@ describe('formatQuantity', () => {
     expect(formatQuantity(0.6, sinkQuantity('ft/min'))).toBe('118');
     expect(formatQuantity(346.5, massQuantity('kg'))).toBe('346.5');
     expect(formatQuantity(346.5, massQuantity('lb'))).toBe('763.9');
+    expect(formatQuantity(33, wingLoadingQuantity('kg/m²'))).toBe('33.0');
+    expect(formatQuantity(33, wingLoadingQuantity('lb/ft²'))).toBe('6.76');
+    expect(formatQuantity(1.5, macCreadyQuantity('kt'))).toBe('2.9');
+    expect(formatQuantity(1.5, macCreadyQuantity('ft/min'))).toBe('295');
     expect(formatQuantity(10.5, wingAreaQuantity('kg/m²'))).toBe('10.5');
     expect(formatQuantity(10.5, wingAreaQuantity('lb/ft²'))).toBe('113.02');
     expect(formatQuantity(3048, altitudeQuantity('m'))).toBe('3048');

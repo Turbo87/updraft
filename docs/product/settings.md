@@ -14,9 +14,14 @@ pages:
 - `/navigation`
 - `/aircraft`, the [aircraft list](aircraft.md#aircraft-list)
 - `/flight-controls`
+- `/performance`, the [performance sheet](flight-view.md#performance-sheet) for MC
+  and bugs
 - `/qnh`, the [control sheet](flight-view.md#control-sheets) for the QNH
 - `/settings`
 - `/about`
+
+The first card shows the current MC and bugs beside each other, and the QNH below
+them. The values open their control sheets.
 
 The Main Menu also contains a quit action. It asks for confirmation, stops the
 platform session, and closes the application.
@@ -46,11 +51,13 @@ this origin. Device creation and editing use routes below `/settings/devices`.
 The root layout keeps the Flight View and map mounted while the Main Menu or a
 Settings route is open. A return to the Flight View therefore keeps temporary map state.
 
-The Flight controls page contains MC, bugs, and ballast. Its MacCready control
-uses the selected vertical-speed unit. MC defaults to 0.0 m/s and accepts finite,
-nonnegative values. It remains active during navigation. The core publishes it
-through the separate `GlidePerformance` topic.
-Settings writes exclude the [values of the day](#values-of-the-day).
+The [performance sheet](flight-view.md#performance-sheet) changes MC and bugs, and
+the Flight controls page changes the ballast. The core publishes the three values
+through the separate `glidePerformance` topic. Settings writes exclude the [values
+of the day](#values-of-the-day).
+
+MC defaults to 0.0 m/s and accepts finite, nonnegative values. It remains active
+during navigation.
 
 Bugs specifies the percentage of clean performance lost. Zero means clean,
 and 10% means a 10% loss. Fractional percentages are accepted. Values must be

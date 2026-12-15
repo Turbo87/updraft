@@ -7,9 +7,16 @@
   import { m } from './paraglide/messages.js';
   import ScreenScaffold from './ScreenScaffold.svelte';
 
+  /** A formatted number with its unit. */
+  type DisplayValue = { value: string; unit: string };
+
   type Props = {
     /** The registration of the active aircraft. */
     aircraft?: string;
+    macCready: DisplayValue;
+    /** The bugs in percent. */
+    bugs: number;
+    onOpenPerformance: () => void;
     /** The QNH in hPa. */
     qnh: number;
     onOpenQnh: () => void;
@@ -18,7 +25,22 @@
     onQuit?: () => void;
   };
 
-  let { aircraft, qnh, onOpenQnh, buildDate, onNewFlight, onQuit }: Props = $props();
+  let {
+    aircraft,
+    macCready,
+    bugs,
+    onOpenPerformance,
+    qnh,
+    onOpenQnh,
+    buildDate,
+    onNewFlight,
+    onQuit,
+  }: Props = $props();
+
+  function openPerformance(event: MouseEvent): void {
+    event.preventDefault();
+    onOpenPerformance();
+  }
 
   function openQnh(event: MouseEvent): void {
     event.preventDefault();
@@ -26,12 +48,35 @@
   }
 </script>
 
+{#snippet flightValue(name: string, { value, unit }: DisplayValue)}
+  <a href={resolve('/(control-sheet)/performance')} onclick={openPerformance}>
+    <span class="name">{name}</span>
+    <span class="value"><strong>{value}</strong> <small>{unit}</small></span>
+  </a>
+{/snippet}
+
 <ScreenScaffold
   backHref={resolve('/')}
   backLabel={m.back_to_flight_view()}
   title={m.main_menu_heading()}
 >
   <nav aria-label={m.main_menu_heading()}>
+    <Card>
+      <div class="group">
+        <div class="values">
+          {@render flightValue('MC', macCready)}
+          {@render flightValue(m.bugs_label(), { value: bugs.toFixed(0), unit: '%' })}
+        </div>
+        <ListRow
+          href={resolve('/(control-sheet)/qnh')}
+          icon="i-mdi-gauge"
+          label="QNH"
+          size="large"
+          value={`${qnh} hPa`}
+          onclick={openQnh}
+        />
+      </div>
+    </Card>
     <Card>
       <div class="group">
         <ListRow
@@ -52,14 +97,6 @@
           icon="i-mdi-tune"
           label={m.flight_controls_heading()}
           size="large"
-        />
-        <ListRow
-          href={resolve('/(control-sheet)/qnh')}
-          icon="i-mdi-gauge"
-          label="QNH"
-          size="large"
-          value={`${qnh} hPa`}
-          onclick={openQnh}
         />
       </div>
     </Card>
@@ -115,8 +152,54 @@
     border-radius: 0;
   }
 
-  .group > :global(.list-row + .list-row) {
+  .group > :global(* + .list-row) {
     border-block-start: 1px solid var(--color-separator);
+  }
+
+  .values {
+    display: grid;
+    grid-auto-columns: minmax(0, 1fr);
+    grid-auto-flow: column;
+  }
+
+  .values a {
+    display: grid;
+    gap: 0.125rem;
+    align-content: center;
+    min-height: 4.25rem;
+    padding: var(--space-2) var(--space-3) var(--space-2) var(--space-5);
+    color: var(--color-text);
+    text-decoration: none;
+  }
+
+  .values a + a {
+    border-inline-start: 1px solid var(--color-separator);
+  }
+
+  .values a:active {
+    background: var(--color-control-surface-pressed);
+  }
+
+  .values a:focus-visible {
+    outline: 2px solid var(--color-focus-ring);
+    outline-offset: -2px;
+  }
+
+  .name {
+    color: var(--color-text-muted);
+    font: 600 1rem / 1.25 var(--font-ui);
+  }
+
+  /* A long unit wraps below the value. */
+  .value {
+    font: var(--text-value-sm);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .value small {
+    color: var(--color-text-muted);
+    font: 600 1rem / 1 var(--font-numeric);
+    white-space: nowrap;
   }
 
   .action {

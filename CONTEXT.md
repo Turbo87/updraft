@@ -36,7 +36,7 @@ a frontend connected to the core (local Tauri webview, browser, or secondary cli
 the letters and digits on the tail fin of a glider, such as AB. FlarmNet calls it the call sign.
 
 **Control sheet**:
-a sheet over the Flight View with a few controls for the flight, such as the QNH, opened by the Main Menu.
+a sheet over the Flight View with a few controls for the flight, such as MC or the QNH, opened by the Main Menu.
 
 **CUP**:
 SeeYou waypoint/task file format.

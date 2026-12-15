@@ -8,8 +8,9 @@
   import MainMenuScreen from '#lib/MainMenuScreen.svelte';
   import { m } from '#lib/paraglide/messages.js';
   import { getLocale } from '#lib/paraglide/runtime.js';
+  import { formatDisplayQuantity, macCreadyQuantity } from '#lib/quantity.js';
 
-  const { aircraft, client, qnh, settings } = getAppContext();
+  const { aircraft, client, glidePerformance, qnh, settings } = getAppContext();
 
   afterNavigate(recordMenuOrigin);
 
@@ -21,6 +22,13 @@
   const activeAircraft = $derived(
     aircraft.current?.aircraft.find(({ id }) => id === aircraft.current?.activeAircraftId),
   );
+  const macCready = $derived.by(() => {
+    let quantity = macCreadyQuantity(settings.current.units.verticalSpeed);
+    return {
+      value: formatDisplayQuantity(glidePerformance.current.macCready, quantity),
+      unit: quantity.unit,
+    };
+  });
   const buildDate = $derived(
     new Intl.DateTimeFormat(settings.current.locale ?? getLocale(), { dateStyle: 'medium' }).format(
       new Date(__BUILD_TIMESTAMP__),
@@ -54,6 +62,9 @@
 
 <MainMenuScreen
   aircraft={activeAircraft && aircraftRegistration(activeAircraft)}
+  {macCready}
+  bugs={glidePerformance.current.bugs}
+  onOpenPerformance={() => void openControlSheet('/(control-sheet)/performance')}
   qnh={qnh.current}
   onOpenQnh={() => void openControlSheet('/(control-sheet)/qnh')}
   {buildDate}

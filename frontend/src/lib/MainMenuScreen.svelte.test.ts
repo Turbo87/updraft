@@ -6,7 +6,15 @@ import '../app.css';
 
 import MainMenuScreen from './MainMenuScreen.svelte';
 
-const props = { aircraft: 'D-0008', qnh: 1013, onOpenQnh: () => {}, onNewFlight: () => {} };
+const props = {
+  aircraft: 'D-0008',
+  macCready: { value: '1.5', unit: 'm/s' },
+  bugs: 10,
+  onOpenPerformance: () => {},
+  qnh: 1013,
+  onOpenQnh: () => {},
+  onNewFlight: () => {},
+};
 
 describe('MainMenuScreen.svelte', () => {
   it('links to every menu section and back to the Flight View', async () => {
@@ -38,7 +46,7 @@ describe('MainMenuScreen.svelte', () => {
       .toHaveAttribute('href', '/about');
     expect(
       page.getByRole('navigation', { name: 'Main menu' }).element().querySelectorAll('a'),
-    ).toHaveLength(7);
+    ).toHaveLength(9);
   });
 
   it('keeps an unavailable build date visible as an unknown value', async () => {
@@ -57,6 +65,20 @@ describe('MainMenuScreen.svelte', () => {
 
     expect(onOpenQnh).toHaveBeenCalledOnce();
   });
+
+  it.each(['MC 1.5 m/s', 'Bugs 10 %'])(
+    'calls the performance handler from "%s" instead of following the link',
+    async (name) => {
+      let onOpenPerformance = vi.fn();
+      render(MainMenuScreen, { ...props, onOpenPerformance });
+      let link = page.getByRole('link', { name });
+      await expect.element(link).toHaveAttribute('href', '/performance');
+
+      await link.click();
+
+      expect(onOpenPerformance).toHaveBeenCalledOnce();
+    },
+  );
 
   it('calls the quit handler from the quit action', async () => {
     let onQuit = vi.fn();

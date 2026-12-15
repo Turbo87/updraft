@@ -4,6 +4,7 @@ import type { TestApp } from './app';
 
 import { expect } from '@playwright/test';
 
+import { glidePerformanceFixture } from '../../frontend/src/lib/glide-performance.fixture';
 import { test } from './app';
 
 const OWNSHIP: GpsInstruments = {
@@ -100,6 +101,30 @@ test('changes the QNH over the Flight View', async ({ page, app }) => {
   await expect(page).toHaveURL((url) => url.pathname === '/');
   await page.getByRole('link', { name: 'Main menu' }).click();
   await expect(page.getByRole('link', { name: 'QNH 1015 hPa' })).toBeVisible();
+});
+
+test('changes MC and bugs in one sheet over the Flight View', async ({ page, app }) => {
+  await app.open('/');
+  await page.getByRole('link', { name: 'Main menu' }).click();
+  await page.getByRole('link', { name: 'Bugs 0 %' }).click();
+
+  let sheet = page.getByRole('region', { name: 'Performance' });
+  await sheet.getByRole('button', { name: 'Increase Bugs by 5 %' }).click();
+  await sheet.getByRole('button', { name: 'Increase MC by 0.5 m/s' }).click();
+  expect(await app.settingsCommands()).toEqual([
+    ['setBugs', 5],
+    ['setMacCready', 0.5],
+  ]);
+  let value = glidePerformanceFixture({ macCready: 0.5, bugs: 5, glideRatio: 41 });
+  await app.emit({ topic: 'glidePerformance', value });
+  await expect(sheet).toContainText(/L\/D\s*41/);
+
+  await sheet.getByRole('button', { name: 'Back to map' }).click();
+  await expect(page).toHaveURL((url) => url.pathname === '/');
+  await page.getByRole('link', { name: 'Main menu' }).click();
+  await expect(page.getByRole('link', { name: 'Bugs 5 %' })).toBeVisible();
+  await page.getByRole('link', { name: 'MC 0.5 m/s' }).click();
+  await expect(sheet).toBeVisible();
 });
 
 test.describe('history', () => {

@@ -189,10 +189,14 @@ results load again, and the camera moves to the selected position again.
 
 ## Control sheets
 
-A control sheet shows a few controls above the flight view. The QNH is the only
-control sheet. The Main Menu shows the [QNH](settings.md#navigation) and opens
-its sheet at `/qnh`. The sheet changes the QNH in steps of 1 hPa and 5 hPa, and
-each tap applies immediately.
+A control sheet shows a few controls above the flight view. The Main Menu shows
+the current values and opens the sheets:
+
+- `/performance`, the [performance sheet](#performance-sheet)
+- `/qnh`, which changes the [QNH](settings.md#navigation) in steps of 1 hPa and
+  5 hPa
+
+Each change applies immediately.
 
 The sheet is as high as its content. On a phone in landscape, it is a panel on
 the left, and the infoboxes stay visible. On all other screens, it is at the
@@ -209,6 +213,29 @@ the sheet, and the system Back return to the screen that opened the Main Menu:
 the flight view or the map inspection. They return to the flight view when the
 user opened the Main Menu from another screen, such as the settings. For a
 direct URL or a reload, the flight view replaces the entry on close.
+
+### Performance sheet
+
+The performance sheet changes MC and bugs. Both rows of the Main Menu open the same
+sheet.
+
+MC has a small and a large step in the [display unit](settings.md#display-units):
+0.1 and 0.5 m/s, 0.2 and 1 kt, or 20 and 100 ft/min. Bugs has steps of 5 % and
+stops at 50 %.
+
+The header shows three figures instead of a title. They follow each change:
+
+- **STF:** the MacCready speed to fly in still air
+- **L/D:** the glide ratio at this speed in still air
+- **Load:** the wing loading. Its mass is the reference mass of the polar plus the
+  ballast.
+
+The core calculates them with the polar of the active configuration. A dash
+replaces each figure without a polar. Without a wing area, a dash replaces only the
+wing loading.
+
+While the content is scrolled, the header is lower and hides the names of the
+figures, except L/D, because this figure has no unit.
 
 ## Goto navigation
 

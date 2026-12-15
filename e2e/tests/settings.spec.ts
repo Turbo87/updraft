@@ -302,42 +302,19 @@ test('keeps the sun hillshade direction when revisiting map settings', async ({ 
   await expect(sun).toBeChecked();
 });
 
-test('keeps MC during navigation', async ({ page, app }) => {
-  await app.open('/menu');
-  await expect(page.getByRole('spinbutton')).toHaveCount(0);
-  await page.getByRole('link', { name: 'Flight controls', exact: true }).click();
-  let mc = page.getByRole('spinbutton', { name: 'MC (m/s)' });
-  await expect(mc).toHaveValue('0.0');
-  await mc.fill('1.5');
-  await page.getByRole('heading', { name: 'Flight controls', exact: true }).click();
-  expect(await app.settingsCommands()).toEqual([['setMacCready', 1.5]]);
-  await app.emit({ topic: 'glidePerformance', value: glidePerformanceFixture({ macCready: 1.5 }) });
-  await page.getByRole('link', { name: 'Back to main menu' }).click();
-  await page.getByRole('link', { name: 'Flight controls', exact: true }).click();
-  await expect(mc).toHaveValue('1.5');
-});
-
-test('keeps bugs and ballast during navigation', async ({ page, app }) => {
+test('keeps ballast during navigation', async ({ page, app }) => {
   await app.open('/flight-controls');
-  let bugs = page.getByRole('spinbutton', { name: 'Bugs (%)', exact: true });
-  await expect(bugs).toHaveValue('0');
-  await bugs.fill('10.5');
-  await page.getByRole('heading').click();
   let ballast = page.getByRole('spinbutton', { name: 'Ballast (L)', exact: true });
   await expect(ballast).toHaveValue('0');
   await ballast.fill('100.5');
   await page.getByRole('heading').click();
-  expect(await app.settingsCommands()).toEqual([
-    ['setBugs', 10.5],
-    ['setBallast', 100.5],
-  ]);
+  expect(await app.settingsCommands()).toEqual([['setBallast', 100.5]]);
   await app.emit({
     topic: 'glidePerformance',
-    value: glidePerformanceFixture({ bugs: 10.5, ballast: 100.5 }),
+    value: glidePerformanceFixture({ ballast: 100.5 }),
   });
   await page.getByRole('link', { name: 'Back to main menu' }).click();
   await page.getByRole('link', { name: 'Flight controls', exact: true }).click();
-  await expect(bugs).toHaveValue('10.5');
   await expect(ballast).toHaveValue('100.5');
 });
 

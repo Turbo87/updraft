@@ -128,7 +128,7 @@ jobs:
       - run: cargo clippy -p tauri-plugin-updraft --all-targets --all-features -- -D warnings
       - run: cargo doc -p tauri-plugin-updraft --no-deps --all-features
       - run: cargo doc -p updraft_tauri --no-deps --all-features
-      - run: pnpm tauri build --no-bundle
+      - run: pnpm tauri build --debug --no-bundle
       - run: .github/scripts/target-usage.sh prune
         # `rust-cache` only saves a new cache after an inexact match.
         if: ${{ steps.rust-cache.outputs.cache-hit != 'true' }}

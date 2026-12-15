@@ -1,5 +1,6 @@
 use serde::{Deserialize, Deserializer, Serialize};
 use updraft_aircraft_presets::PresetConfiguration;
+use updraft_polar::isa_density_ratio;
 use updraft_units::{Length, PressureAltitude, Speed};
 
 /// The altitude up to which the never-exceed speed is constant when no other
@@ -206,6 +207,27 @@ struct VneFields {
 }
 
 impl Vne {
+    /// Calculates the speeds at these altitudes, without the own table.
+    ///
+    /// The true airspeed stays constant above the altitude of the constant speed.
+    /// The calculation uses the density of the ISA. The result contains only the
+    /// altitudes above the altitude of the constant speed.
+    pub fn calculated_table(&self, altitudes_meters: &[f64]) -> Vec<VneLimit> {
+        let constant_up_to = Self::constant_up_to(self.constant_up_to_meters);
+        let density = isa_density_ratio(constant_up_to);
+        let altitudes = altitudes_meters.iter().copied();
+        let altitudes = altitudes.filter(|altitude| *altitude > constant_up_to.as_meters());
+        let limits = altitudes.map(|altitude_meters| {
+            let density = isa_density_ratio(Length::from_meters(altitude_meters)) / density;
+            let speed = self.speed_meters_per_second.0 * density.sqrt();
+            VneLimit {
+                altitude_meters,
+                speed_meters_per_second: IndicatedSpeed(speed),
+            }
+        });
+        limits.collect()
+    }
+
     fn constant_up_to(constant_up_to_meters: Option<f64>) -> Length {
         match constant_up_to_meters {
             Some(meters) => Length::from_meters(meters),
@@ -324,6 +346,39 @@ mod tests {
                 "{pointer}"
             );
         }
+    }
+
+    fn vne(constant_up_to_meters: Option<f64>) -> Vne {
+        assert_ok!(serde_json::from_value(json!({
+            "speedMetersPerSecond": 270.0 / 3.6,
+            "constantUpToMeters": constant_up_to_meters,
+            "table": [],
+        })))
+    }
+
+    /// Returns the altitudes in meters and the rounded speeds in km/h.
+    fn calculated_table(vne: &Vne, altitudes: &[f64]) -> Vec<(f64, f64)> {
+        let table = vne.calculated_table(altitudes).into_iter();
+        table
+            .map(|limit| {
+                let speed = Speed::from_meters_per_second(limit.speed_meters_per_second.0);
+                (
+                    limit.altitude_meters,
+                    speed.as_kilometers_per_hour().round(),
+                )
+            })
+            .collect()
+    }
+
+    #[test]
+    fn calculated_vne_has_a_constant_true_airspeed() {
+        // The density in the ICAO standard atmosphere is 1.00655 kg/m³ at 2000 m and
+        // 0.66011 kg/m³ at 6000 m. The square root of their ratio is 0.8098.
+        let altitudes = [1000., 2000., 3000., 4000., 5000., 6000.];
+        let expected = [(3000., 257.), (4000., 244.), (5000., 231.), (6000., 219.)];
+        assert_eq!(calculated_table(&vne(Some(2000.)), &altitudes), expected);
+        assert_eq!(calculated_table(&vne(None), &altitudes), expected);
+        assert_eq!(calculated_table(&vne(Some(6000.)), &altitudes), []);
     }
 
     #[test]

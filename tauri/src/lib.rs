@@ -158,6 +158,7 @@ pub fn run() {
             aircraft::select_aircraft,
             aircraft::change_aircraft,
             aircraft::preview_polar,
+            aircraft::calculate_vne_table,
             aircraft::remove_aircraft,
             aircraft::remove_aircraft_configuration,
             ipc::set_navigation_target,

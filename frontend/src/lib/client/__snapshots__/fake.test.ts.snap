@@ -70,6 +70,10 @@ exports[`FakeClient > delivers onboarding topics when a subscriber connects 1`] 
           "competitionId": null,
           "configurations": [
             {
+              "flaps": {
+                "referenceMassKilograms": null,
+                "settings": [],
+              },
               "id": "00000000-0000-4000-8000-000000000002",
               "name": "15 m",
               "polar": {
@@ -103,6 +107,10 @@ exports[`FakeClient > delivers onboarding topics when a subscriber connects 1`] 
                 },
               },
               "presetConfigurationId": "15m",
+              "presetFlaps": {
+                "referenceMassKilograms": null,
+                "settings": [],
+              },
               "presetName": "15 m",
               "presetPolar": {
                 "evaluation": {

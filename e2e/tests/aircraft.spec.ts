@@ -4,7 +4,7 @@ import {
   ka8SuggestionsFixture,
   ls8SuggestionsFixture,
 } from '../../frontend/src/lib/aircraft-presets.fixture';
-import { fleetFixture } from '../../frontend/src/lib/aircraft.fixture';
+import { fleetFixture, JS3_FLAPS } from '../../frontend/src/lib/aircraft.fixture';
 import { test } from './app';
 
 test('selects and removes an aircraft', async ({ page, app }) => {
@@ -250,6 +250,32 @@ test('changes the VNE of a configuration', async ({ page, app }) => {
   let vne = { ...configuration.speeds.vne, constantUpToMeters: 3000 };
   expect(await app.settingsCommands()).toEqual([
     ['changeAircraft', ls8.id, { type: 'vne', configurationId: configuration.id, vne }],
+  ]);
+});
+
+test('changes a flap setting of a configuration', async ({ page, app }) => {
+  let fleet = fleetFixture();
+  let ls8 = fleet.aircraft[0]!;
+  let configuration = ls8.configurations[1]!;
+  configuration.flaps = JS3_FLAPS;
+  await app.open('/aircraft');
+  await app.emit({ topic: 'aircraft', value: fleet });
+  await page.getByRole('link', { name: 'Edit D-0008' }).click();
+  await page.getByRole('link', { name: '18 m' }).click();
+  await page.getByRole('link', { name: 'Flaps 6 settings' }).click();
+
+  await page.getByRole('button', { name: '3 Best 110–120 max. 230' }).click();
+  let sheet = page.getByRole('dialog', { name: 'Flap setting 3' });
+  await sheet.getByRole('textbox', { name: 'Maximum speed' }).fill('225');
+  await page.keyboard.press('Enter');
+  await expect(sheet).toBeHidden();
+
+  let settings = JS3_FLAPS.settings.map((setting) =>
+    setting.name === '3' ? { ...setting, maxMetersPerSecond: 225 / 3.6 } : setting,
+  );
+  let flaps = { ...JS3_FLAPS, settings };
+  expect(await app.settingsCommands()).toEqual([
+    ['changeAircraft', ls8.id, { type: 'flaps', configurationId: configuration.id, flaps }],
   ]);
 });
 

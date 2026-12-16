@@ -1,4 +1,5 @@
 import type { AircraftSpeeds } from '#lib/protocol/generated/AircraftSpeeds.js';
+import type { Flaps } from '#lib/protocol/generated/Flaps.js';
 import type { PublishedAircraftConfiguration } from '#lib/protocol/generated/PublishedAircraftConfiguration.js';
 import type { PublishedAircraftProfiles } from '#lib/protocol/generated/PublishedAircraftProfiles.js';
 import type { PublishedPolar } from '#lib/protocol/generated/PublishedPolar.js';
@@ -35,6 +36,20 @@ export const LS8_SPEEDS: AircraftSpeeds = {
   maxAirbrake: 280 / 3.6,
 };
 
+export const NO_FLAPS: Flaps = { referenceMassKilograms: null, settings: [] };
+
+export const JS3_FLAPS: Flaps = {
+  referenceMassKilograms: 448,
+  settings: [
+    { name: '1', bestFromMetersPerSecond: 180 / 3.6, maxMetersPerSecond: 280 / 3.6 },
+    { name: '2', bestFromMetersPerSecond: 120 / 3.6, maxMetersPerSecond: 280 / 3.6 },
+    { name: '3', bestFromMetersPerSecond: 110 / 3.6, maxMetersPerSecond: 230 / 3.6 },
+    { name: '4', bestFromMetersPerSecond: 90 / 3.6, maxMetersPerSecond: 165 / 3.6 },
+    { name: '5', bestFromMetersPerSecond: null, maxMetersPerSecond: 165 / 3.6 },
+    { name: 'L', bestFromMetersPerSecond: null, maxMetersPerSecond: 160 / 3.6 },
+  ],
+};
+
 /** Returns a configuration with the values from its preset. */
 function presetConfiguration(
   id: string,
@@ -58,6 +73,8 @@ function presetConfiguration(
     presetWaterTanks: waterTanks,
     speeds,
     presetSpeeds: speeds,
+    flaps: NO_FLAPS,
+    presetFlaps: NO_FLAPS,
   };
 }
 

@@ -4,6 +4,7 @@
 //! It performs no I/O, spawns no threads, and reads no clocks.
 
 mod aircraft;
+mod aircraft_flaps;
 mod aircraft_polar;
 mod aircraft_speeds;
 mod aircraft_suggestions;
@@ -47,6 +48,7 @@ pub use aircraft::{
     PublishedAircraftConfiguration, PublishedAircraftProfiles, RadioId, RemoveAircraftError,
     RemoveConfigurationError, UnknownAircraft,
 };
+pub use aircraft_flaps::{FlapSetting, Flaps, InvalidFlaps};
 pub use aircraft_polar::{
     AircraftPolar, InvalidPolar, InvalidWingArea, PolarEvaluation, PolarPoint, PolarPreview,
     PolarValues, PublishedPolar, WingArea,

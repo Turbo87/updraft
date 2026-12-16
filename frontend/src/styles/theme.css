@@ -30,7 +30,7 @@
   --color-normal-surface: light-dark(var(--color-slate-100), var(--color-slate-700));
   --color-normal-text: light-dark(var(--color-slate-600), var(--color-slate-300));
   --color-caution-surface: light-dark(var(--color-amber-100), var(--color-amber-950));
-  --color-caution-text: light-dark(var(--color-amber-700), var(--color-amber-300));
+  --color-caution-text: light-dark(var(--color-amber-700), var(--color-amber-500));
   --color-warning-surface: var(--color-amber-500);
   --color-warning-text: var(--color-slate-900);
   --color-warning-inside-surface: light-dark(var(--color-red-800), var(--color-red-700));

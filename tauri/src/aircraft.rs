@@ -699,6 +699,12 @@ mod tests {
             "constantUpToMeters": 3000.0,
             "table": [{ "altitudeMeters": 4000.0, "speedMetersPerSecond": 66.0 }],
         });
+        let flaps = json!({
+            "referenceMassKilograms": 350.0,
+            "settings": [
+                { "name": "0", "bestFromMetersPerSecond": 30.0, "maxMetersPerSecond": 70.0 },
+            ],
+        });
 
         for (value, field) in [
             (
@@ -720,6 +726,7 @@ mod tests {
                 "speeds/stallSpeed",
             ),
             (json!({ "type": "vne", "vne": vne }), "speeds/vne"),
+            (json!({ "type": "flaps", "flaps": flaps }), "flaps"),
         ] {
             assert_ok!(change(value.clone()));
             let persisted = assert_some!(persisted_rx.recv().await);
@@ -733,6 +740,9 @@ mod tests {
         assert_err!(change(json!({ "type": "wingArea", "wingArea": 0.0 })));
         let duplicate = json!({ "type": "waterTanks", "waterTanks": [tank, tank] });
         assert_err!(change(duplicate));
+        let mut unordered = flaps.clone();
+        unordered["settings"][0]["maxMetersPerSecond"] = json!(30.0);
+        assert_err!(change(json!({ "type": "flaps", "flaps": unordered })));
         assert_err!(change(
             json!({ "type": "speed", "kind": "vra", "speed": 0.0 })
         ));

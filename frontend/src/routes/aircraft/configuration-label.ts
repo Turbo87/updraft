@@ -1,4 +1,5 @@
 import type { AircraftSpeeds } from '#lib/protocol/generated/AircraftSpeeds.js';
+import type { Flaps } from '#lib/protocol/generated/Flaps.js';
 import type { PolarEvaluation } from '#lib/protocol/generated/PolarEvaluation.js';
 import type { PublishedAircraftConfiguration } from '#lib/protocol/generated/PublishedAircraftConfiguration.js';
 import type { UnitSettings } from '#lib/protocol/generated/UnitSettings.js';
@@ -81,6 +82,14 @@ export function speedsSummary({ vne, stallSpeed }: AircraftSpeeds, units: UnitSe
   let parts = [vne ? m.speeds_summary_vne({ speed: text(vne) }) : m.speeds_summary_no_vne()];
   if (stallSpeed) parts.push(m.speeds_summary_stall({ speed: text(stallSpeed) }));
   return parts.join(', ');
+}
+
+/** Returns the number of flap settings, for example "6 settings". `null` means that it is not known. */
+export function flapsSummary(flaps: Flaps | null): string {
+  if (flaps === null) return m.flaps_unknown();
+  let count = flaps.settings.length;
+  if (count === 0) return m.flaps_none();
+  return count === 1 ? m.flaps_one() : m.flaps_count({ count });
 }
 
 /** The spaces that do not break keep each number with its unit. */

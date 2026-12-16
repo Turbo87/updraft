@@ -28,6 +28,7 @@ export function vneWarning({ speedMetersPerSecond, table }: Vne): string | undef
   return increases ? m.vne_table_increases() : undefined;
 }
 
-function isHigher(speed: number, other: number): boolean {
+/** Returns whether a speed in m/s is higher than another one, without rounding errors. */
+export function isHigher(speed: number, other: number): boolean {
   return speed > other + TOLERANCE_METERS_PER_SECOND;
 }

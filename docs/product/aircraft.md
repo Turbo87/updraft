@@ -13,8 +13,8 @@ preset. A corrected preset value therefore reaches each stored aircraft that
 does not have an own value.
 
 An aircraft without a preset stores all its values. Its first configuration has no
-name. The polar, the wing area, the water tanks, and the speeds are empty until the
-pilot enters them.
+name. The polar, the wing area, the water tanks, the speeds, and the flap settings are
+empty until the pilot enters them.
 
 The name of a configuration can replace the name from the preset. All
 configurations of an aircraft have different names. Uppercase and lowercase
@@ -42,13 +42,14 @@ stays and shows "Active", so that the list does not move after a selection.
 
 The edit button opens the page of the aircraft at `/aircraft/<id>`. It links to
 the [identity page](#identity-page), to the [page for the polar and the wing
-area](#polar-and-wing-area), to the [page for the water ballast](#water-ballast), and
-to the [page for the speeds](#speeds). With several configurations, it lists them
-instead of the last three links, and the [page of each
+area](#polar-and-wing-area), to the [page for the water ballast](#water-ballast), to
+the [page for the speeds](#speeds), and to the [page for the flaps](#flaps). With
+several configurations, it lists them instead of the last four links, and the [page of each
 configuration](#configuration-page) has these links. The list and the link to the
 polar show the best glide ratio with its speed and the wing area, for example "44 @
 102 km/h, 10.5 m²". The link to the water ballast shows the tanks, for example "2
-tanks, 195.5 L". The link to the speeds shows VNE and the stall speed. A button below
+tanks, 195.5 L". The link to the speeds shows VNE and the stall speed. The link to the flaps shows the
+number of settings. A button below
 them [adds a configuration](#adding-a-configuration). The pilot can remove the aircraft there
 after a confirmation. The core rejects the removal of the active aircraft, so one
 aircraft always remains.
@@ -92,7 +93,8 @@ from the aircraft database.
 With several configurations, each one has a page at
 `/aircraft/<id>/configurations/<id>`. It links to the [page for the polar and the
 wing area](#polar-and-wing-area), to the [page for the water
-ballast](#water-ballast), and to the [page for the speeds](#speeds). With one configuration, its name does not
+ballast](#water-ballast), to the [page for the speeds](#speeds), and to the [page for
+the flaps](#flaps). With one configuration, its name does not
 matter, so no page links here.
 
 The pilot changes the name here. Updraft saves it when the pilot leaves the field,
@@ -258,6 +260,55 @@ one at a time:
 
 A VA below VRA causes no warning, because some flight manuals contain it.
 
+## Flaps
+
+The page at `/aircraft/<id>/configurations/<id>/flaps` lists the flap settings of one
+configuration. A preset lists them from the setting for the highest speed to the setting
+for the landing. A new setting goes to the end of the list, and a changed setting keeps
+its place. The ranges of the settings do not depend on this order. Speeds and the mass
+use the [display units](settings.md#display-units). No other part of Updraft uses the
+flap settings yet.
+
+Each setting has a name and two optional speeds:
+
+- **Best from:** the lowest speed at which the setting gives the best performance. The
+  setting is the best one up to the speed at which a faster setting starts. These
+  speeds are valid at the reference mass, which has its own row below the list. The
+  page does not convert them to another mass.
+- **Maximum speed:** the highest permitted speed, which flight manuals call VFE. It is
+  the same for all masses.
+
+A bar in each row shows these speeds on the same scale. The green part is the range in
+which the setting is the best one. The gray part shows where the setting is permitted,
+but another one is better. It shows where the setting overlaps the faster settings. A
+red line marks VNE, and the part of a bar above VNE is red. An end of the bar fades when
+its speed is not known.
+
+A tap on a setting opens a sheet with its values. **Save** stores them together.
+**Remove setting** removes the setting without a confirmation. **Add flap setting**
+opens an empty sheet. Each setting needs a name. The maximum speed must be higher than
+the speed from which the setting is the best one.
+
+### Warnings
+
+The page only warns about these contradictions, because the pilot changes the values one
+at a time:
+
+- A speed is higher than VNE.
+- Two settings have the same name. Uppercase and lowercase letters make no difference.
+- Two settings are the best ones from the same speed.
+
+### Preset and missing flaps
+
+A configuration stores the complete list with its mass when one value differs from the
+preset. A corrected preset value then no longer reaches its flap settings. A button above
+the list restores all settings and the mass of the preset. It shows only while they
+differ.
+
+The page distinguishes an aircraft without flaps from an aircraft with unknown flaps, in
+the same way as for the [water tanks](#water-ballast). For an [unknown
+preset](#persistence), the page also says that this version does not know it.
+
 ## Adding an aircraft
 
 Several pages below `/aircraft/add` ask one question each. Bars at the top count
@@ -344,9 +395,10 @@ Updraft renames an unreadable or malformed file to `aircraft.json.broken`, logs
 a warning, and loads the example aircraft. The next write therefore does not
 destroy the stored data. A later broken file replaces the renamed one. A file
 without a valid active selection, with an unusable polar, with invalid water tanks,
-or with invalid speeds is malformed. A file without the registration, the
-competition ID, the radio IDs, the name of the type, the name of a configuration, the
-polar, the wing area, the water tanks, or the speeds is valid.
+with invalid speeds, or with invalid flap settings is malformed. A file without the
+registration, the competition ID, the radio IDs, the name of the type, the name of a
+configuration, the polar, the wing area, the water tanks, the speeds, or the flap
+settings is valid.
 
 A file can contain a preset ID that Updraft does not know, for example after a
 downgrade. Updraft then logs a warning and keeps the aircraft without preset

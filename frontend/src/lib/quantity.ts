@@ -78,7 +78,7 @@ export function volumeQuantity(unit: VolumeUnit): Quantity {
     : { unit, factor: 1 / LITERS_PER_US_GALLON, decimals: { min: 0, max: 2 } };
 }
 
-/** Returns the rounded number without its unit for a text, in the format of the current locale. */
+/** Returns the rounded number without its unit, in the format of the current locale. */
 export function formatDisplayQuantity(value: number, { factor, decimals }: Quantity): string {
   return formatDisplayNumber(value * factor, decimals);
 }
@@ -92,7 +92,7 @@ export function formatDisplayNumber(value: number, decimals: Quantity['decimals'
   }).format(value);
 }
 
-/** Returns the rounded number without its unit for a number field, with a decimal point. */
+/** Returns the rounded number with a decimal point, so that `Number()` can read it. */
 export function formatQuantity(value: number, { factor, decimals }: Quantity): string {
   let text = (value * factor).toFixed(decimals.max);
   let removable = decimals.max - decimals.min;

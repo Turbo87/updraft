@@ -74,6 +74,23 @@ describe('PolarScreen.svelte', () => {
       .toBeVisible();
   });
 
+  it('uses the decimal comma in the fields in German', async () => {
+    applyLocaleSetting('de');
+    let { onChange } = await renderScreen({ ...preset, wingArea: 10.9 });
+
+    await expect.element(field('Sinken von Punkt 3')).toHaveValue('1,92');
+    await expect.element(field('Bezugsmasse')).toHaveValue('346,5');
+    await expect.element(button('Speichern')).not.toBeInTheDocument();
+    await expect.element(field('Flügelfläche')).toHaveValue('10,9');
+
+    await button('„10,5“ aus der Vorlage verwenden').click();
+    expect(onChange).toHaveBeenCalledExactlyOnceWith({
+      type: 'wingArea',
+      configurationId: preset.id,
+      wingArea: null,
+    });
+  });
+
   it('saves the polar only with the button', async () => {
     let { onChange, props, rerender } = await renderScreen(preset);
 

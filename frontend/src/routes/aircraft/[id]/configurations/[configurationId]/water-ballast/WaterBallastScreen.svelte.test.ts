@@ -87,6 +87,18 @@ describe('WaterBallastScreen.svelte', () => {
     expect(onChange).toHaveBeenCalledExactlyOnceWith(changeTo([{ ...wing!, dump: null }, tail!]));
   });
 
+  it('keeps the exact capacity with a decimal comma in the field', async () => {
+    applyLocaleSetting('de');
+    let onChange = renderScreen(preset, { ...metricUnits, volume: 'US gal' });
+
+    await button(/^Wing/).click();
+    await expect.element(field('Fassungsvermögen')).toHaveValue('50,19');
+    await page.getByRole('switch').click();
+    await button('Speichern').click();
+
+    expect(onChange).toHaveBeenCalledExactlyOnceWith(changeTo([{ ...wing!, dump: null }, tail!]));
+  });
+
   it('puts the colon into the dump time while the pilot types', async () => {
     let onChange = renderScreen(preset);
     await button(/^Wing/).click();

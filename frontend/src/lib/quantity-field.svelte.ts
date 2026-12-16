@@ -1,6 +1,6 @@
 import type { Quantity } from './quantity.js';
 
-import { formatQuantity, parseQuantity } from './quantity.js';
+import { formatDisplayQuantity, parseQuantity } from './quantity.js';
 
 /** The text of a field for one number in a display unit. */
 export class QuantityField {
@@ -17,7 +17,8 @@ export class QuantityField {
   }
 
   fill(value: number | null | undefined): void {
-    this.#filled = value == null ? null : { value, text: formatQuantity(value, this.quantity) };
+    this.#filled =
+      value == null ? null : { value, text: formatDisplayQuantity(value, this.quantity) };
     this.text = this.#filled?.text ?? '';
   }
 }

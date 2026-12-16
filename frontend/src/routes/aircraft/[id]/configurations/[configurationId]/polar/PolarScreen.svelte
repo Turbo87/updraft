@@ -15,7 +15,6 @@
   import { m } from '#lib/paraglide/messages.js';
   import {
     formatDisplayQuantity,
-    formatQuantity,
     parseQuantity,
     sinkQuantity,
     speedQuantity,
@@ -178,7 +177,7 @@
   }
 
   function wingAreaText(value: number | null): string | null {
-    return value === null ? null : formatQuantity(value, area);
+    return value === null ? null : formatDisplayQuantity(value, area);
   }
 </script>
 

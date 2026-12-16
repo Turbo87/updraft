@@ -91,6 +91,20 @@ describe('SpeedsScreen.svelte', () => {
     await expect.element(page.getByRole('definition')).toHaveTextContent('230,5 km/h');
   });
 
+  it('uses the decimal comma for the placeholders in German', async () => {
+    applyLocaleSetting('de');
+    let vne = { ...LS8_SPEEDS.vne!, speedMetersPerSecond: 280.5 / 3.6 };
+    renderScreen(NO_SPEEDS, { ...LS8_SPEEDS, vra: 190.5 / 3.6, vne });
+
+    await button(/^Starke Turbulenz/).click();
+    await expect.element(sheet.getByRole('textbox')).toHaveAttribute('placeholder', '190,5');
+    await button('Schließen').click();
+    await expect.element(sheet).not.toBeInTheDocument();
+
+    await button(/^VNE/).click();
+    await expect.element(sheet.getByRole('textbox').last()).toHaveAttribute('placeholder', '280,5');
+  });
+
   it('shows missing speeds and uses VRA for VA', async () => {
     renderScreen({ ...NO_SPEEDS, vra: 50 });
 

@@ -86,6 +86,9 @@ asw-20-f/default
 asw-20-fl/default
 asw-20-fl/winglets
 asw-20-fl/16m
+asw-20-j/default
+asw-20-j/winglets
+asw-20-j/16m
 asw-22/22m
 asw-22/24m
 asw-22-m/22m
@@ -104,6 +107,7 @@ asw-24-e/default
 asw-24-e/winglets
 asw-27/default
 asw-27-b/default
+asw-27-j/default
 asw-28/default
 asw-28-b/default
 asw-28-18/15m
@@ -378,6 +382,9 @@ ls-8-st/18m
 ls-8-e/15m
 ls-8-e/15m-neo
 ls-8-e/18m
+ls-8-jet/15m
+ls-8-jet/15m-neo
+ls-8-jet/18m
 mini-lak/default
 mini-lak-fes/default
 mini-nimbus-hs-7/default

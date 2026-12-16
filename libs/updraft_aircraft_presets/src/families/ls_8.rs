@@ -14,6 +14,13 @@ use crate::{
 // - "EASA.A.047": Type certificate data sheet EASA.A.047, issue 12, March 2026
 // - "G14CE": FAA type certificate data sheet G14CE for the LS 8-a and the LS 8-18,
 //   revision 3, February 2023
+// - "Jet bulletin": M&D Flugzeugbau, Service Bulletin SB-MD20-001, LS8 Jet
+//   Sustainer Installation (STC), August 2026
+// - "Jet price list": M&D Flugzeugbau, Preisliste LS-8 Get the Jet, July 2026
+// - "Jet web page" and "MD-TJ42 web page": M&D Flugzeugbau, retrieved on
+//   2026-12-16
+// - "EASA.E.099": Type certificate data sheet EASA.E.099 for the MD-TJ42 engine,
+//   issue 2, May 2019
 // - "DMSt": DAeC Indexliste DMSt 2027
 // - "OLC": OLC handicap list of 2026-12-12, which has no page numbers
 //
@@ -259,6 +266,23 @@ const fn ls_8_e(configuration: PresetConfiguration, stall_speed: f64) -> PresetC
     ls_8_s(configuration, stall_speed, TANKS_7_5)
 }
 
+/// Keeps only the values of a regular variant that the jet retrofit does not
+/// change. The retracted engine does not change the aerodynamics.
+///
+/// The OLC list does not contain the LS 8 Jet.
+const fn jet(configuration: PresetConfiguration, weglide_id: u32) -> PresetConfiguration {
+    PresetConfiguration {
+        id: configuration.id,
+        name: configuration.name,
+        weglide_id: Some(weglide_id),
+        wing_area: configuration.wing_area,
+        dmst_index: configuration.dmst_index,
+        stall_speed: configuration.stall_speed,
+        flaps: configuration.flaps,
+        ..PresetConfiguration::with_polar(configuration.polar)
+    }
+}
+
 pub(crate) const FAMILY: Family = Family {
     name: "LS 8",
     presets: &[
@@ -362,6 +386,32 @@ pub(crate) const FAMILY: Family = Family {
                     weglide_id: Some(576),
                     ..ls_8_e(SPAN_18M, 70.)
                 },
+            ],
+            ..Preset::EMPTY
+        },
+        // A conversion of the LS 8-a or the LS 8-18 (EASA STC 10090600, jet bulletin,
+        // pages 1 and 2). The flight manual supplement was not available, so the
+        // masses, speed limits, and center of gravity limits are empty. The water
+        // tanks are also empty, because the fuel bags are inside them (jet web page).
+        Preset {
+            id: "ls-8-jet",
+            name: "LS 8 Jet",
+            seats: LOADING.seats,
+            engine: Some(Engine::Sustainer(Drive::Jet)),
+            fuel: Some(Fuel {
+                // The sources give only approximate values: 30 to 40 L (jet price list)
+                // and up to 35 L (jet web page).
+                capacity: None,
+                // MD-TJ42 web page: 1.15 L/min at full load. The page prints the unit as
+                // "l/mi". Full load is limited to 5 minutes (EASA.E.099, page 6). No
+                // source gives the consumption at maximum continuous thrust.
+                consumption_per_hour: Some(liters(1.15 * 60.)),
+                arm: None,
+            }),
+            configurations: &[
+                jet(ls_8(SPAN_15M, 69., LS_8_TANKS), 737),
+                jet(ls_8(SPAN_15M_NEO, 69., LS_8_TANKS), 736),
+                jet(ls_8(SPAN_18M, 66., LS_8_TANKS), 735),
             ],
             ..Preset::EMPTY
         },

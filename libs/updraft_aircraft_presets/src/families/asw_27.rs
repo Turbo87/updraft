@@ -1,7 +1,8 @@
 use crate::units::*;
 use crate::{
-    CenterOfGravityLimits, CenterOfGravityRange, Engine, Equipment, Family, FlapSetting, Flaps,
-    Polar, Preset, PresetConfiguration, Seats, StallSpeed, TrimBallast, Vne, WaterTank,
+    CenterOfGravityLimits, CenterOfGravityRange, Drive, Engine, Equipment, Family, FlapSetting,
+    Flaps, Fuel, Polar, Preset, PresetConfiguration, Seats, StallSpeed, TrimBallast, Vne,
+    WaterTank,
 };
 
 // Sources:
@@ -15,6 +16,10 @@ use crate::{
 //   pages were available only in German. The complete maintenance manual was not
 //   available.
 // - "Web page": ASW 27 / ASW 27 B, Alexander Schleicher, retrieved on 2026-12-13
+// - "PSR description": PSR Jet System, PSR T01 KS engine and PSR R01 retraction
+//   system, Draline, March 2015
+// - "ASW 27-J installation": Einbau des PSR Jet Systems in die ASW27-J, Draline,
+//   October 2013
 // - "DMSt": DAeC Indexliste DMSt 2027
 // - "OLC": OLC handicap list of 2026-12-13, which has no page numbers
 //
@@ -27,8 +32,7 @@ use crate::{
 // same for all of them. The DMSt list, the OLC list, and WeGlide do not distinguish
 // the ASW 27 and the B. They do not distinguish the three types of winglets either.
 //
-// The ASW 27-J with a jet engine is not in the presets, because no certificate
-// or manual was available. The ASW 27-18 is the ASG 29.
+// The ASW 27-18 is the ASG 29.
 
 /// The values that the ASW 27 and the B share. The page numbers without another
 /// source are pages of the flight manual.
@@ -230,6 +234,42 @@ pub(crate) const FAMILY: Family = Family {
             name: "ASW 27 B",
             configurations: &[ASW_27_B],
             ..LOADING
+        },
+        // A conversion of the ASW 27 with the Draline PSR T01 engine (EASA STC
+        // 10072596). The B is not a variant in the certificate. The flight manual
+        // supplement was not available, so the masses, speed limits, and center of
+        // gravity limits are empty. The flaps and the water tanks are also empty,
+        // because the ASW 27 and the B have different ones.
+        Preset {
+            id: "asw-27-j",
+            name: "ASW 27-J",
+            seats: LOADING.seats,
+            engine: Some(Engine::Sustainer(Drive::Jet)),
+            fuel: Some(Fuel {
+                // "ASW 27-J installation", page 2, for the first aircraft: two tanks of
+                // 15 L in the fuselage, which replace the optional water tank of 35 L.
+                // The document does not give the unusable fuel.
+                capacity: Some(liters(2. * 15.)),
+                // PSR description, pages 2 and 3: 480 g/min at maximum continuous speed.
+                // The density of 0.8 kg/L comes from "ASW 27-J installation", page 2. The
+                // consumption is 48 L/h at maximum speed, which is limited to 5 minutes.
+                consumption_per_hour: Some(liters(0.48 * 60. / 0.8)),
+                arm: None,
+            }),
+            // The retracted engine does not change the aerodynamics, so the polar and
+            // the stall speed are the ones of the ASW 27.
+            configurations: &[PresetConfiguration {
+                id: BASE.id,
+                weglide_id: Some(569),
+                wing_area: BASE.wing_area,
+                // DMSt, page 3
+                dmst_index: Some(114.),
+                // OLC
+                olc_handicap: Some(114.),
+                stall_speed: BASE.stall_speed,
+                ..PresetConfiguration::with_polar(BASE.polar)
+            }],
+            ..Preset::EMPTY
         },
     ],
 };

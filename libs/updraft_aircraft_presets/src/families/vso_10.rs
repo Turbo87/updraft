@@ -1,5 +1,5 @@
 use crate::units::{kg, m2};
-use crate::{Family, Polar, Preset, PresetConfiguration};
+use crate::{Family, Polar, Preset, PresetConfiguration, Seats};
 
 pub(crate) const FAMILY: Family = Family {
     name: "VSO 10",
@@ -7,6 +7,8 @@ pub(crate) const FAMILY: Family = Family {
         Preset {
             id: "vso-10b-rg",
             name: "VSO 10B RG",
+            // Type certificate data sheet EASA.A.442, issue 02, September 2021, page 4
+            seats: Some(Seats::One { arm: None }),
             configurations: &[PresetConfiguration {
                 id: "default",
                 wing_area: Some(m2(12.)),
@@ -21,6 +23,9 @@ pub(crate) const FAMILY: Family = Family {
         Preset {
             id: "vso-10c-rg",
             name: "VSO 10C RG",
+            // Type certificate data sheet EASA.A.442, issue 02, September 2021, page 4.
+            // The VSO 10 C differs only by its landing gear (page 5).
+            seats: Some(Seats::One { arm: None }),
             configurations: &[PresetConfiguration {
                 id: "default",
                 wing_area: Some(m2(12.)),

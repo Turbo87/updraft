@@ -1,11 +1,14 @@
 use crate::units::{kg, m2};
-use crate::{Family, Polar, Preset, PresetConfiguration};
+use crate::{Family, Polar, Preset, PresetConfiguration, Seats};
 
 pub(crate) const FAMILY: Family = Family {
     name: "SF 26",
     presets: &[Preset {
         id: "sf-26",
         name: "SF 26",
+        // Type certificate data sheet EASA.A.103, issue 03, September 2012, pages 4 and
+        // 5
+        seats: Some(Seats::One { arm: None }),
         configurations: &[PresetConfiguration {
             id: "default",
             wing_area: Some(m2(12.3)),

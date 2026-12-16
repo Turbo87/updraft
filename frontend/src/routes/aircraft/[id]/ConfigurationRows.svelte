@@ -10,6 +10,7 @@
   import SpeedSymbols from '#lib/SpeedSymbols.svelte';
   import {
     configurationSummary,
+    flapsSummary,
     speedsSummary,
     waterTanksSummary,
   } from '../configuration-label.js';
@@ -50,6 +51,14 @@
   label={m.speeds_heading()}
   detail={speedsSummary(configuration.speeds, units)}
   formatDetail={symbols}
+  size="large"
+/>
+<div class="separator"></div>
+<ListRow
+  href={resolve('/aircraft/[id]/configurations/[configurationId]/flaps', parameters)}
+  icon="i-updraft-flaps"
+  label={m.flaps_heading()}
+  detail={flapsSummary(configuration.flaps)}
   size="large"
 />
 

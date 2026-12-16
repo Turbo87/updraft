@@ -51,6 +51,7 @@ pub fn describe(effect: &Effect) -> String {
         Effect::Emit(Topic::GlidePerformance(performance)) => {
             format!("glide performance {performance:?}")
         }
+        Effect::Emit(Topic::Load(load)) => format!("load {load:?}"),
         Effect::Emit(Topic::ExternalDevices(devices)) => {
             format!("external devices {devices:?}")
         }

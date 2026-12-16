@@ -99,7 +99,9 @@ fn change_tanks(water_tanks: serde_json::Value) -> ChangeAircraft {
 
 /// Returns the liters in each tank.
 fn water(core: &Core) -> Vec<f64> {
-    let performance = core.glide_performance.published(&core.aircraft, false);
+    let performance = core
+        .glide_performance
+        .published(&core.aircraft, None, false);
     performance.water.iter().map(|tank| tank.liters).collect()
 }
 

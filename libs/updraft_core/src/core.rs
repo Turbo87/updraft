@@ -30,7 +30,7 @@ use crate::{
     AircraftConfigurationId, AircraftId, AircraftProfiles, AirspaceSnapshot, AirspaceState,
     ReplaceAirspaceCatalog,
 };
-use crate::{ChangePilot, PilotId, Pilots, UnknownPilot};
+use crate::{ChangeLoad, ChangePilot, Load, PilotId, Pilots, TakeoffMass, UnknownPilot};
 use crate::{GlidePerformance, Qnh, ReplaceFlarmnetDatabase, ValuesOfTheDay};
 use std::sync::Arc;
 use updraft_egm96::ellipsoidal_to_msl;
@@ -63,6 +63,7 @@ pub struct Core {
     aircraft: AircraftProfiles,
     pilots: Pilots,
     glide_performance: GlidePerformance,
+    load: Load,
     /// The time up to which the running dump has reduced the water, or `None`
     /// without a dump.
     water_dumped_until: Option<Timestamp>,
@@ -109,8 +110,12 @@ impl Core {
             external_devices,
         } = snapshot;
         let glide_performance = GlidePerformance::default();
+        let load = Load::default();
+        let takeoff_mass =
+            TakeoffMass::new(&aircraft, pilots.active(), &load, &glide_performance.water);
+        let takeoff_mass = takeoff_mass.map(|mass| mass.total());
         let mut sensor_fusion = SensorFusion::default();
-        sensor_fusion.set_polar(glide_performance.glide_polar(&aircraft));
+        sensor_fusion.set_polar(glide_performance.glide_polar(&aircraft, takeoff_mass));
         Self {
             pinned_targets: Default::default(),
             recent_targets: Vec::new(),
@@ -129,6 +134,7 @@ impl Core {
             aircraft,
             pilots,
             glide_performance,
+            load,
             water_dumped_until: None,
             qnh: Qnh::default(),
             persisted_values_of_the_day: None,
@@ -308,6 +314,7 @@ impl Core {
             Topic::TaskSaveFailed(self.task_save_failed),
             Topic::FlightBoundaryQuestion(self.flight_boundary_question),
             Topic::Qnh(self.qnh),
+            self.load_topic(),
             self.glide_performance_topic(),
         ]
     }
@@ -950,12 +957,12 @@ impl Input for ChangePilot {
         if pilots == core.pilots {
             return Update::empty().with_response(Ok(()));
         }
-        core.pilots = pilots.clone();
-        Update::effects(vec![
+        let mut effects = vec![
             Effect::emit(Topic::Pilots(pilots.clone())),
-            Effect::PersistPilots(pilots),
-        ])
-        .with_response(Ok(()))
+            Effect::PersistPilots(pilots.clone()),
+        ];
+        effects.extend(core.change_glide_performance(|core| core.pilots = pilots));
+        Update::effects(effects).with_response(Ok(()))
     }
 }
 
@@ -1030,6 +1037,16 @@ impl Input for SetBugs {
     fn apply_to(self, core: &mut Core, _: Timestamp) -> Update<()> {
         Update::effects(core.change_glide_performance(|core| {
             core.glide_performance.bugs = self.bugs;
+        }))
+    }
+}
+
+impl Input for ChangeLoad {
+    type Response = ();
+
+    fn apply_to(self, core: &mut Core, _: Timestamp) -> Update<()> {
+        Update::effects(core.change_glide_performance(|core| {
+            core.load = core.load.with(self.change, core.pilots.active());
         }))
     }
 }
@@ -1298,6 +1315,7 @@ impl Core {
             last_ran: self.device_utc?.value,
             glide_performance: self.glide_performance.clone(),
             qnh: self.qnh,
+            load: self.load,
         };
         if let Some(persisted) = &self.persisted_values_of_the_day
             && !values.must_replace(persisted)
@@ -1308,16 +1326,21 @@ impl Core {
         Some(Effect::PersistValuesOfTheDay(values))
     }
 
-    /// Runs a change of the glide performance or the aircraft, and returns the
-    /// topics that it changed.
+    /// Runs a change of the glide performance, the load, the pilot, or the aircraft, and
+    /// returns the topics that it changed.
     fn change_glide_performance(&mut self, change: impl FnOnce(&mut Self)) -> Vec<Effect> {
         let topic = self.glide_performance_topic();
+        let load = self.load_topic();
         let instruments = self.instruments();
         change(self);
         self.apply_glide_performance();
         let mut effects = Vec::new();
         let changed = self.glide_performance_topic();
         if changed != topic {
+            effects.push(Effect::emit(changed));
+        }
+        let changed = self.load_topic();
+        if changed != load {
             effects.push(Effect::emit(changed));
         }
         let changed = self.instruments();
@@ -1349,12 +1372,14 @@ impl Core {
         })
     }
 
-    /// Reduces the water to the tanks of the active configuration, ends a dump
-    /// without water to dump, and passes the polar to the sensor fusion.
+    /// Reduces the water to the tanks of the active configuration and the load to its
+    /// seats, ends a dump without water to dump, and passes the polar to the sensor
+    /// fusion.
     fn apply_glide_performance(&mut self) {
         let tanks = self.aircraft.active_water_tanks();
         let water = &mut self.glide_performance.water;
         *water = water.reduced_to_fit(&tanks);
+        self.load = self.load.reduced_to_fit(self.aircraft.active_seats());
         if water.remaining_dump_seconds(&tanks).unwrap_or_default() == 0. {
             self.water_dumped_until = None;
         }
@@ -1364,11 +1389,30 @@ impl Core {
     fn glide_performance_topic(&self) -> Topic {
         let performance = &self.glide_performance;
         let dump_running = self.water_dumped_until.is_some();
-        Topic::GlidePerformance(performance.published(&self.aircraft, dump_running))
+        Topic::GlidePerformance(performance.published(
+            &self.aircraft,
+            self.takeoff_mass().map(|mass| mass.total()),
+            dump_running,
+        ))
+    }
+
+    fn load_topic(&self) -> Topic {
+        Topic::Load(self.load.published(self.takeoff_mass()))
+    }
+
+    fn takeoff_mass(&self) -> Option<TakeoffMass> {
+        TakeoffMass::new(
+            &self.aircraft,
+            self.pilots.active(),
+            &self.load,
+            &self.glide_performance.water,
+        )
     }
 
     fn glide_polar(&self) -> Option<GlidePolar> {
-        self.glide_performance.glide_polar(&self.aircraft)
+        let takeoff_mass = self.takeoff_mass().map(|mass| mass.total());
+        self.glide_performance
+            .glide_polar(&self.aircraft, takeoff_mass)
     }
 
     fn glide_snapshot(&self) -> crate::GlideSnapshot {
@@ -1692,6 +1736,7 @@ impl Input for crate::RestoreValuesOfTheDay {
         if self.values.survive_a_start_at(self.utc) {
             core.glide_performance = self.values.glide_performance;
             core.qnh = self.values.qnh;
+            core.load = self.values.load;
             core.apply_glide_performance();
         }
         Update::empty()
@@ -1710,6 +1755,7 @@ impl Input for crate::StartNewFlight {
         effects.extend(core.change_glide_performance(|core| {
             core.sensor_fusion.reset();
             core.glide_performance = GlidePerformance::default();
+            core.load = Load::default();
         }));
         Update::effects(effects)
     }

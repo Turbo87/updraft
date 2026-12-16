@@ -2,6 +2,7 @@ mod aircraft;
 mod airspace;
 mod external_devices;
 mod flarm_reference;
+mod load;
 mod navigation;
 mod ownship;
 mod pilot;

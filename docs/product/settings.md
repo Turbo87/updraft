@@ -67,8 +67,8 @@ bugs value.
 
 The water is a separate amount for each [tank](aircraft.md#water-ballast) of the
 active configuration, from zero to the capacity of the tank. All tanks are empty by
-default. Updraft adds the water to the reference mass of the active polar, at 1 kg
-per litre, and updates netto immediately. A change of the aircraft can [reduce the
+default. Updraft adds the water to the [takeoff mass](flight-setup.md#takeoff-mass) and
+updates netto immediately. A change of the aircraft can [reduce the
 water](aircraft.md#water-in-the-tanks). A change of MC, bugs, or the water also
 requests new waypoint arrival calculations.
 
@@ -81,8 +81,8 @@ to altitudes above mean sea level.
 
 ## Values of the day
 
-MC, bugs, the water, and the QNH are the values of the day. Two events reset them
-to their defaults:
+MC, bugs, the water, the QNH, the second person, and the baggage are the values of the
+day. Two events reset them to their defaults:
 
 - Updraft starts 3 or more hours after it last ran.
 - The pilot starts a [new flight](flight-recording.md#recording).

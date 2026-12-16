@@ -239,12 +239,13 @@ The header shows three figures instead of a title. They follow each change:
 
 - **STF:** the MacCready speed to fly in still air
 - **L/D:** the glide ratio at this speed in still air
-- **Load:** the wing loading. Its mass is the reference mass of the polar plus the
-  water.
+- **Load:** the wing loading. Its mass is the [takeoff
+  mass](flight-setup.md#takeoff-mass). Without a takeoff mass, it is the reference mass
+  of the polar plus the water.
 
 The core calculates them with the polar of the active configuration. A dash
-replaces each figure without a polar. Without a wing area, a dash replaces only the
-wing loading.
+replaces each figure without a polar, but a known takeoff mass still gives the wing
+loading. Without a wing area, a dash replaces only the wing loading.
 
 The water bar shows the water in all tanks together. The pilot drags it to change the
 total. The drag is relative to its start, so a tap changes nothing:

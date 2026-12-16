@@ -221,6 +221,26 @@ impl AircraftProfiles {
         aircraft.wing_area(configuration)
     }
 
+    /// Returns the empty mass of the active configuration, or `None` if it has none.
+    pub fn active_empty_mass(&self) -> Option<PositiveMass> {
+        let (_, configuration) = self.active()?;
+        configuration.empty_mass
+    }
+
+    /// Returns the maximum takeoff mass of the active configuration, or `None` if it has
+    /// none.
+    pub fn active_max_takeoff_mass(&self) -> Option<PositiveMass> {
+        let (aircraft, configuration) = self.active()?;
+        aircraft.max_takeoff_mass(configuration)
+    }
+
+    /// Returns the seats of the active aircraft. Unknown seats count as one seat.
+    pub fn active_seats(&self) -> SeatLayout {
+        self.active()
+            .and_then(|(aircraft, _)| aircraft.seats())
+            .unwrap_or(SeatLayout::One)
+    }
+
     /// Returns the water tanks of the active configuration. Unknown tanks count as
     /// no tanks.
     pub fn active_water_tanks(&self) -> WaterTanks {
@@ -663,6 +683,21 @@ impl Aircraft {
             .or_else(|| preset.and_then(preset_wing_area))
     }
 
+    /// Returns the own maximum takeoff mass of a configuration, or the mass from the
+    /// preset.
+    fn max_takeoff_mass(&self, configuration: &AircraftConfiguration) -> Option<PositiveMass> {
+        let preset = self.preset_configuration(configuration);
+        configuration
+            .max_takeoff_mass
+            .or_else(|| preset.and_then(preset_max_takeoff_mass))
+    }
+
+    /// Returns the own seats, or the seats from the preset. `None` means that they are
+    /// not known.
+    fn seats(&self) -> Option<SeatLayout> {
+        self.seats.or(self.preset_seats())
+    }
+
     /// Returns the own water tanks of a configuration, or the tanks from the preset.
     /// `None` means that they are not known.
     fn water_tanks(&self, configuration: &AircraftConfiguration) -> Option<WaterTanks> {
@@ -701,7 +736,6 @@ impl Aircraft {
         let preset_flaps = preset.and_then(preset_flaps);
         let preset_dmst_index = preset.and_then(preset_dmst_index);
         let preset_olc_handicap = preset.and_then(preset_olc_handicap);
-        let preset_max_takeoff_mass = preset.and_then(preset_max_takeoff_mass);
         PublishedAircraftConfiguration {
             id: configuration.id,
             preset_configuration_id: configuration.preset_configuration_id.clone(),
@@ -722,8 +756,8 @@ impl Aircraft {
             olc_handicap: configuration.olc_handicap.or(preset_olc_handicap),
             preset_olc_handicap,
             empty_mass: configuration.empty_mass,
-            max_takeoff_mass: configuration.max_takeoff_mass.or(preset_max_takeoff_mass),
-            preset_max_takeoff_mass,
+            max_takeoff_mass: self.max_takeoff_mass(configuration),
+            preset_max_takeoff_mass: preset.and_then(preset_max_takeoff_mass),
         }
     }
 
@@ -739,7 +773,7 @@ impl Aircraft {
             type_name: type_name.map(Into::into),
             preset_id: self.preset_id.clone(),
             preset_type_name,
-            seats: self.seats.or(self.preset_seats()),
+            seats: self.seats(),
             preset_seats: self.preset_seats(),
             configurations: configurations
                 .map(|configuration| self.published_configuration(configuration))

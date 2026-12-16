@@ -30,6 +30,8 @@ is delivered.
   configuration, and persistence.
 - [Pilot](product/pilot.md) defines the name and the masses of the pilot, and their
   persistence.
+- [Flight setup](product/flight-setup.md) defines the persons and the baggage on board,
+  and the takeoff mass.
 - [External devices](product/devices.md) defines supported connections,
   lifecycle, ordering, and Settings behavior.
 - [Flight data](product/flight-data.md) defines source priority, freshness,

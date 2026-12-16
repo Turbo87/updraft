@@ -24,6 +24,7 @@ mod glide;
 mod glide_performance;
 mod handicap;
 mod input;
+mod load;
 mod mass;
 mod navigation;
 mod ownship;
@@ -91,14 +92,18 @@ pub use glide_performance::{
 };
 pub use handicap::{Handicap, InvalidHandicap};
 pub use input::{
-    AddAircraft, AddAircraftConfiguration, AddExternalDevice, Bytes, ChangeAircraft, ChangePilot,
-    ChangeSetting, ConnectionChanged, DeleteExternalDevice, EditExternalDevice,
+    AddAircraft, AddAircraftConfiguration, AddExternalDevice, Bytes, ChangeAircraft, ChangeLoad,
+    ChangePilot, ChangeSetting, ConnectionChanged, DeleteExternalDevice, EditExternalDevice,
     GetAirspaceSnapshot, GetFlarmnetDatabase, GetGlideSnapshot, GetWaypointCatalog,
     GetWaypointSnapshot, Input, InternalGps, RemoveAircraft, RemoveAircraftConfiguration,
     ReorderExternalDevices, ReplaceAirspaceCatalog, ReplaceFlarmnetDatabase,
     ReplaceWaypointCatalog, SelectAircraft, SetBugs, SetEnergyCompensation,
     SetExternalDeviceEnabled, SetFlarmPositionCorrection, SetMacCready, SetQnh, SetTankWater,
     SetWater, SetWaterDump, Start, TerrainElevation, Tick, Update, UtcTick,
+};
+pub use load::{
+    BaggageMass, InvalidBaggageMass, Load, LoadChange, MassItem, MassPart, PublishedLoad,
+    SecondPerson, TakeoffMass,
 };
 pub use mass::{InvalidPositiveMass, PositiveMass};
 pub use ownship::{DomainState, GpsSnapshot, Selected, SourceId, Timed};

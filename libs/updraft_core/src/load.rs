@@ -1,0 +1,232 @@
+use crate::{AircraftProfiles, Pilot, PositiveMass, SeatLayout, Water};
+use serde::{Deserialize, Deserializer, Serialize};
+use updraft_units::Mass;
+
+/// The second person and the baggage on board, which the pilot sets for one flight.
+///
+/// The pilot is always on board. [`Pilot::mass`] has the mass of the pilot.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Load {
+    /// `None` if the pilot flies alone.
+    pub second_person: Option<SecondPerson>,
+    pub baggage: BaggageMass,
+}
+
+/// The second person in an aircraft with two seats.
+#[derive(Clone, Copy, Debug, PartialEq, Deserialize, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(rename_all = "camelCase")]
+pub struct SecondPerson {
+    /// The mass with the parachute.
+    pub mass: PositiveMass,
+    /// Whether this person has the front seat and the pilot the rear seat. It is
+    /// always `false` without tandem seats.
+    pub in_front: bool,
+}
+
+/// A change of the [`Load`].
+#[derive(Clone, Copy, Debug, PartialEq, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(
+    tag = "type",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase"
+)]
+pub enum LoadChange {
+    /// Moves the pilot to the front or the rear seat. With the pilot in the rear seat,
+    /// a second person is always on board.
+    PilotSeat {
+        rear: bool,
+    },
+    /// A new second person has the usual mass from [`Pilot::second_person_mass`].
+    /// Without a second person, the pilot has the front seat.
+    SecondPersonOnBoard {
+        on_board: bool,
+    },
+    /// Changes nothing without a second person on board.
+    SecondPersonMass {
+        mass: PositiveMass,
+    },
+    Baggage {
+        baggage: BaggageMass,
+    },
+}
+
+impl Load {
+    /// Returns the load after a change.
+    pub fn with(mut self, change: LoadChange, pilot: &Pilot) -> Self {
+        let second_person = self.second_person.unwrap_or(SecondPerson {
+            mass: pilot.second_person_mass,
+            in_front: false,
+        });
+        match change {
+            LoadChange::PilotSeat { rear: true } => {
+                self.second_person = Some(SecondPerson {
+                    in_front: true,
+                    ..second_person
+                });
+            }
+            LoadChange::PilotSeat { rear: false } => {
+                if let Some(second_person) = &mut self.second_person {
+                    second_person.in_front = false;
+                }
+            }
+            LoadChange::SecondPersonOnBoard { on_board } => {
+                self.second_person = on_board.then_some(second_person);
+            }
+            LoadChange::SecondPersonMass { mass } => {
+                if let Some(second_person) = &mut self.second_person {
+                    second_person.mass = mass;
+                }
+            }
+            LoadChange::Baggage { baggage } => self.baggage = baggage,
+        }
+        self
+    }
+
+    /// Returns the load that fits the seats. With one seat, nobody else is on board.
+    pub fn reduced_to_fit(mut self, seats: SeatLayout) -> Self {
+        match seats {
+            SeatLayout::One => self.second_person = None,
+            SeatLayout::Tandem => {}
+            SeatLayout::SideBySide => {
+                if let Some(second_person) = &mut self.second_person {
+                    second_person.in_front = false;
+                }
+            }
+        }
+        self
+    }
+
+    /// Returns the load with the takeoff mass.
+    pub fn published(&self, takeoff_mass: Option<TakeoffMass>) -> PublishedLoad {
+        PublishedLoad {
+            second_person: self.second_person,
+            baggage: self.baggage,
+            takeoff_mass,
+        }
+    }
+}
+
+/// The [`Load`] as the core publishes it, with the takeoff mass.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(rename_all = "camelCase")]
+pub struct PublishedLoad {
+    /// `null` if the pilot flies alone.
+    pub second_person: Option<SecondPerson>,
+    pub baggage: BaggageMass,
+    /// `null` if the active configuration has no empty mass.
+    pub takeoff_mass: Option<TakeoffMass>,
+}
+
+/// The mass of the active aircraft with everything on board.
+///
+/// It follows the water in flight.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(rename_all = "camelCase")]
+pub struct TakeoffMass {
+    /// The empty aircraft, the pilot, and all other parts that are not empty.
+    pub items: Vec<MassItem>,
+    pub total_kilograms: f64,
+    /// The maximum takeoff mass, or `null` if the active configuration has none.
+    pub max: Option<PositiveMass>,
+}
+
+/// One part of the [`TakeoffMass`].
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(rename_all = "camelCase")]
+pub struct MassItem {
+    pub part: MassPart,
+    pub kilograms: f64,
+}
+
+/// The part that a [`MassItem`] belongs to.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(tag = "type", rename_all = "camelCase")]
+pub enum MassPart {
+    EmptyAircraft,
+    Pilot,
+    SecondPerson,
+    Baggage,
+    /// The water in the tank with this name.
+    Water {
+        tank: String,
+    },
+}
+
+impl TakeoffMass {
+    /// Adds up the masses of the active configuration.
+    ///
+    /// One liter of water has a mass of 1 kg.
+    ///
+    /// Returns `None` if the configuration has no empty mass.
+    pub fn new(
+        aircraft: &AircraftProfiles,
+        pilot: &Pilot,
+        load: &Load,
+        water: &Water,
+    ) -> Option<Self> {
+        let item = |part, kilograms| MassItem { part, kilograms };
+        let second_person = load.second_person;
+        let tanks = aircraft.active_water_tanks();
+        let water = tanks.iter().map(|tank| {
+            let name = tank.name.clone();
+            item(MassPart::Water { tank: name }, water.in_tank(tank))
+        });
+
+        let mut items = vec![
+            item(MassPart::EmptyAircraft, aircraft.active_empty_mass()?.0),
+            item(MassPart::Pilot, pilot.mass.0),
+        ];
+        items.extend(second_person.map(|person| item(MassPart::SecondPerson, person.mass.0)));
+        items.push(item(MassPart::Baggage, load.baggage.0));
+        items.extend(water);
+        items.retain(|item| item.kilograms > 0.);
+
+        Some(Self {
+            total_kilograms: items.iter().map(|item| item.kilograms).sum(),
+            items,
+            max: aircraft.active_max_takeoff_mass(),
+        })
+    }
+
+    /// Returns the mass of all parts together.
+    pub fn total(&self) -> Mass {
+        Mass::from_kilograms(self.total_kilograms)
+    }
+}
+
+/// A finite, nonnegative mass of the baggage in kilograms. Deserialization fails for
+/// other numbers.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct BaggageMass(f64);
+
+impl<'de> Deserialize<'de> for BaggageMass {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        f64::deserialize(deserializer)?
+            .try_into()
+            .map_err(serde::de::Error::custom)
+    }
+}
+
+impl TryFrom<f64> for BaggageMass {
+    type Error = InvalidBaggageMass;
+
+    fn try_from(kilograms: f64) -> Result<Self, InvalidBaggageMass> {
+        if kilograms.is_finite() && kilograms >= 0. {
+            Ok(Self(kilograms))
+        } else {
+            Err(InvalidBaggageMass)
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
+#[error("The mass of the baggage must be finite and nonnegative")]
+pub struct InvalidBaggageMass;

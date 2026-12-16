@@ -29,6 +29,7 @@
   import { FlightBoundaryQuestionStore } from '#lib/stores/flight-boundary-question.svelte.js';
   import { GlidePerformanceStore } from '#lib/stores/glide-performance.svelte.js';
   import { InstrumentsStore } from '#lib/stores/instruments.svelte.js';
+  import { LoadStore } from '#lib/stores/load.svelte.js';
   import { NavigationStore } from '#lib/stores/navigation.svelte.js';
   import { PilotsStore } from '#lib/stores/pilots.svelte.js';
   import { QnhStore } from '#lib/stores/qnh.svelte.js';
@@ -62,6 +63,7 @@
   const aircraft = new AircraftStore();
   const pilots = new PilotsStore();
   const glidePerformance = new GlidePerformanceStore();
+  const load = new LoadStore();
   const qnh = new QnhStore();
   const traffic = new TrafficStore();
   const navigation = new NavigationStore();
@@ -88,6 +90,7 @@
     aircraft,
     pilots,
     glidePerformance,
+    load,
     qnh,
     traffic,
     trail,
@@ -126,6 +129,7 @@
       aircraft.apply(topic);
       pilots.apply(topic);
       glidePerformance.apply(topic);
+      load.apply(topic);
       qnh.apply(topic);
       traffic.apply(topic);
       trail.apply(topic);

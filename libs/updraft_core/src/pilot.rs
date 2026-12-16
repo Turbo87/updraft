@@ -64,6 +64,14 @@ impl Pilots {
         }
     }
 
+    /// Returns the active pilot.
+    pub fn active(&self) -> &Pilot {
+        let mut pilots = self.pilots.iter();
+        pilots
+            .find(|pilot| pilot.id == self.active_pilot_id)
+            .expect("the active pilot exists")
+    }
+
     /// Changes one value of a pilot.
     ///
     /// # Errors

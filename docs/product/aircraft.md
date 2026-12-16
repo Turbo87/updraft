@@ -428,9 +428,9 @@ the same, so the polar in use does not change.
 ## Polar
 
 Sensor fusion and arrival calculations use the polar of the active
-configuration with the current bugs and water. A change of the aircraft updates
-both immediately. It keeps the bugs and the [water that
-fits](#water-in-the-tanks).
+configuration with the current bugs and the [takeoff
+mass](flight-setup.md#takeoff-mass). A change of the aircraft updates both immediately. It keeps the bugs and the [water that
+fits](#water-in-the-tanks). It also keeps the [load that fits](flight-setup.md#load).
 
 Without a polar, Updraft shows no netto, no relative vario, and no arrival
 heights. This occurs for an aircraft without a preset and for a preset that

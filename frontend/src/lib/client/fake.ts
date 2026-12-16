@@ -7,6 +7,7 @@ import type { AircraftSuggestions } from '#lib/protocol/generated/AircraftSugges
 import type { ChangeSetting } from '#lib/protocol/generated/ChangeSetting.js';
 import type { ConnectionSpec } from '#lib/protocol/generated/ConnectionSpec.js';
 import type { ExternalDeviceId } from '#lib/protocol/generated/ExternalDeviceId.js';
+import type { LoadChange } from '#lib/protocol/generated/LoadChange.js';
 import type { NavigationTarget } from '#lib/protocol/generated/NavigationTarget.js';
 import type { NewAircraft } from '#lib/protocol/generated/NewAircraft.js';
 import type { PilotChange } from '#lib/protocol/generated/PilotChange.js';
@@ -45,6 +46,7 @@ import type {
 import { presetFamiliesFixture, suggestionsFixture } from '#lib/aircraft-presets.fixture.js';
 import { aircraftFixture } from '#lib/aircraft.fixture.js';
 import { glidePerformanceFixture } from '#lib/glide-performance.fixture.js';
+import { loadFixture } from '#lib/load.fixture.js';
 import { pilotsFixture } from '#lib/pilots.fixture.js';
 import { previewPolarFixture } from '#lib/polar.fixture.js';
 import { defaultSettings } from '#lib/settings.js';
@@ -67,7 +69,7 @@ export type NavigationCommand =
   | ['setNavigationTarget', NavigationTarget | null];
 
 /**
- * A settings, aircraft, pilot, glide performance, or QNH command call that the fake client records.
+ * A settings, aircraft, pilot, glide performance, load, or QNH command call that the fake client records.
  * The fake client does not validate, change state, or emit topics for these commands.
  */
 export type SettingsCommand =
@@ -86,6 +88,7 @@ export type SettingsCommand =
   | ['setWater', number, Record<string, number>]
   | ['setTankWater', string, number]
   | ['setWaterDump', boolean]
+  | ['changeLoad', LoadChange]
   | ['setQnh', number];
 
 /**
@@ -213,6 +216,7 @@ export class FakeClient implements UpdraftClient {
       { topic: 'aircraft', value: aircraftFixture() },
       { topic: 'pilots', value: pilotsFixture() },
       { topic: 'glidePerformance', value: glidePerformanceFixture() },
+      { topic: 'load', value: loadFixture() },
       { topic: 'qnh', value: 1013 },
       { topic: 'externalDevices', value: [] },
       { topic: 'airspace', value: { generation: 0, sources: [] } },
@@ -541,6 +545,10 @@ export class FakeClient implements UpdraftClient {
 
   async setWaterDump(running: boolean): Promise<void> {
     this.settingsCommands.push(['setWaterDump', running]);
+  }
+
+  async changeLoad(change: LoadChange): Promise<void> {
+    this.settingsCommands.push(['changeLoad', change]);
   }
 
   async setQnh(qnh: number): Promise<void> {

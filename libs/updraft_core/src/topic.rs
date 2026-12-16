@@ -282,6 +282,7 @@ pub enum Topic {
     Traffic(TrafficUpdate),
     Qnh(crate::Qnh),
     GlidePerformance(crate::PublishedGlidePerformance),
+    Load(crate::PublishedLoad),
     /// `None` when no flight recording exists.
     Trail(Option<Trail>),
 }

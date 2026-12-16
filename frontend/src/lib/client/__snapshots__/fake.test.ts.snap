@@ -274,6 +274,14 @@ exports[`FakeClient > delivers onboarding topics when a subscriber connects 1`] 
     },
   },
   {
+    "topic": "load",
+    "value": {
+      "baggage": 0,
+      "secondPerson": null,
+      "takeoffMass": null,
+    },
+  },
+  {
     "topic": "qnh",
     "value": 1013,
   },

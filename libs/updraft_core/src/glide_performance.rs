@@ -79,34 +79,55 @@ pub struct GlidePerformance {
 }
 
 impl GlidePerformance {
-    /// Returns the polar of the active configuration with the current water and bugs.
+    /// Returns the polar of the active configuration with the current mass and bugs.
+    ///
+    /// `takeoff_mass` is `None` if it is not known. [`Self::flying_mass()`] then
+    /// estimates the mass.
+    ///
+    /// Returns `None` if the active configuration has no polar.
+    pub fn glide_polar(
+        &self,
+        aircraft: &AircraftProfiles,
+        takeoff_mass: Option<Mass>,
+    ) -> Option<GlidePolar> {
+        let polar = aircraft.active_polar()?;
+        let mass = self.flying_mass(Some(polar), takeoff_mass)?;
+        Some(polar.with_total_mass(mass).with_bugs(self.bugs.0 / 100.0))
+    }
+
+    /// Returns the takeoff mass. Without it, this returns the reference mass of the polar
+    /// plus the water.
     ///
     /// One liter of water has a mass of 1 kg.
     ///
-    /// Returns `None` if the active configuration has no polar.
-    pub fn glide_polar(&self, aircraft: &AircraftProfiles) -> Option<GlidePolar> {
-        let polar = aircraft.active_polar()?;
-        let mass = polar.reference_mass() + Mass::from_kilograms(self.water.total());
-        Some(polar.with_total_mass(mass).with_bugs(self.bugs.0 / 100.0))
+    /// Returns `None` without a takeoff mass and a polar.
+    fn flying_mass(&self, polar: Option<GlidePolar>, takeoff_mass: Option<Mass>) -> Option<Mass> {
+        takeoff_mass.or_else(|| {
+            let water = Mass::from_kilograms(self.water.total());
+            Some(polar?.reference_mass() + water)
+        })
     }
 
     /// Returns the values with the figures that they give for the active configuration.
     ///
-    /// `dump_running` tells whether a dump reduces the water.
+    /// `takeoff_mass` is `None` if it is not known. `dump_running` tells whether a dump
+    /// reduces the water.
     pub fn published(
         &self,
         aircraft: &AircraftProfiles,
+        takeoff_mass: Option<Mass>,
         dump_running: bool,
     ) -> PublishedGlidePerformance {
-        let polar = self.glide_polar(aircraft);
+        let polar = self.glide_polar(aircraft, takeoff_mass);
         let mac_cready = Speed::from_meters_per_second(self.mac_cready.0);
         let cruise = polar.map(|polar| {
             let speed = polar.speed_to_fly(mac_cready, Speed::ZERO, Speed::ZERO);
             (speed, polar.glide_ratio(speed))
         });
-        let wing_loading = polar
+        let wing_loading = self
+            .flying_mass(aircraft.active_polar(), takeoff_mass)
             .zip(aircraft.active_wing_area())
-            .map(|(polar, area)| polar.total_mass().as_kilograms() / area.square_meters());
+            .map(|(mass, area)| mass.as_kilograms() / area.square_meters());
         let tanks = aircraft.active_water_tanks();
         let water = tanks.iter().map(|tank| PublishedTankWater {
             name: tank.name.clone(),
@@ -132,7 +153,7 @@ impl GlidePerformance {
 /// The [`GlidePerformance`] as the core publishes it, with the figures for the
 /// active configuration.
 ///
-/// The figures use the polar with the current water and bugs, in still air. They
+/// The figures use the polar with the current mass and bugs, in still air. They
 /// are `null` if the active configuration has no polar.
 #[derive(Clone, Debug, PartialEq, Serialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
@@ -150,8 +171,9 @@ pub struct PublishedGlidePerformance {
     pub speed_to_fly_meters_per_second: Option<f64>,
     /// The glide ratio at the speed to fly.
     pub glide_ratio: Option<f64>,
-    /// The reference mass of the polar plus the water, divided by the wing area.
-    /// It is also `null` if the active configuration has no wing area.
+    /// The takeoff mass divided by the wing area. Without a takeoff mass, it uses the
+    /// reference mass of the polar plus the water, and is `null` without a polar. It is
+    /// also `null` without a wing area.
     pub wing_loading_kilograms_per_square_meter: Option<f64>,
 }
 
@@ -195,8 +217,8 @@ mod tests {
     #[test]
     fn published_figures_follow_mac_cready_bugs_and_water() {
         let aircraft = example_aircraft();
-        let dry = GlidePerformance::default().published(&aircraft, false);
-        let polar = assert_some!(GlidePerformance::default().glide_polar(&aircraft));
+        let dry = GlidePerformance::default().published(&aircraft, None, false);
+        let polar = assert_some!(GlidePerformance::default().glide_polar(&aircraft, None));
         assert_some_eq!(
             dry.speed_to_fly_meters_per_second,
             polar.best_glide_speed().as_meters_per_second()
@@ -209,8 +231,8 @@ mod tests {
             bugs: assert_ok!(Bugs::try_from(10.0)),
             water: water(100.5),
         };
-        let published = performance.published(&aircraft, false);
-        let polar = assert_some!(performance.glide_polar(&aircraft));
+        let published = performance.published(&aircraft, None, false);
+        let polar = assert_some!(performance.glide_polar(&aircraft, None));
         let speed =
             polar.speed_to_fly(Speed::from_meters_per_second(1.5), Speed::ZERO, Speed::ZERO);
         assert_some_eq!(
@@ -242,10 +264,14 @@ mod tests {
             }],
         });
         let profiles: AircraftProfiles = assert_ok!(serde_json::from_value(aircraft.clone()));
-        let published = GlidePerformance::default().published(&profiles, false);
+        let published = GlidePerformance::default().published(&profiles, None, false);
         assert_none!(published.speed_to_fly_meters_per_second);
         assert_none!(published.glide_ratio);
         assert_none!(published.wing_loading_kilograms_per_square_meter);
+        let mass = Some(Mass::from_kilograms(420.));
+        let published = GlidePerformance::default().published(&profiles, mass, false);
+        assert_none!(published.glide_ratio);
+        assert_some_eq!(published.wing_loading_kilograms_per_square_meter, 40.);
 
         let configuration = &mut aircraft["aircraft"][0]["configurations"][0];
         configuration["wingArea"] = serde_json::Value::Null;
@@ -254,7 +280,7 @@ mod tests {
         )))["values"]
             .clone();
         let profiles: AircraftProfiles = assert_ok!(serde_json::from_value(aircraft));
-        let published = GlidePerformance::default().published(&profiles, false);
+        let published = GlidePerformance::default().published(&profiles, None, false);
         assert_some!(published.speed_to_fly_meters_per_second);
         assert_some!(published.glide_ratio);
         assert_none!(published.wing_loading_kilograms_per_square_meter);
@@ -266,7 +292,7 @@ mod tests {
             water: water(100.5),
             ..GlidePerformance::default()
         };
-        let polar = assert_some!(performance.glide_polar(&example_aircraft()));
+        let polar = assert_some!(performance.glide_polar(&example_aircraft(), None));
         assert_eq!(polar.reference_mass().as_kilograms(), 346.5);
         assert_eq!(polar.total_mass().as_kilograms(), 447.);
     }
@@ -274,13 +300,13 @@ mod tests {
     #[test]
     fn bugs_reduce_the_performance() {
         let aircraft = example_aircraft();
-        let clean = assert_some!(GlidePerformance::default().glide_polar(&aircraft));
+        let clean = assert_some!(GlidePerformance::default().glide_polar(&aircraft, None));
         assert_eq!(clean.bugs(), 0.0);
         let performance = GlidePerformance {
             bugs: assert_ok!(Bugs::try_from(10.0)),
             ..GlidePerformance::default()
         };
-        let dirty = assert_some!(performance.glide_polar(&aircraft));
+        let dirty = assert_some!(performance.glide_polar(&aircraft, None));
         approx::assert_abs_diff_eq!(
             dirty.best_glide_ratio(),
             clean.best_glide_ratio() * 0.9,

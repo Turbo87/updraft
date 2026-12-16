@@ -58,6 +58,7 @@ mod jantar_2;
 mod jantar_standard;
 mod janus;
 mod js1;
+mod js2;
 mod js3;
 mod junior;
 mod ka_6;
@@ -184,6 +185,7 @@ pub const FAMILIES: &[Family] = &[
     jantar_standard::FAMILY,
     janus::FAMILY,
     js1::FAMILY,
+    js2::FAMILY,
     js3::FAMILY,
     junior::FAMILY,
     ka_6::FAMILY,

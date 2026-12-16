@@ -1,7 +1,9 @@
 //! Storage of application state in JSON files.
 
 use serde::Serialize;
-use std::io::{Error, Result, Write};
+use serde::de::DeserializeOwned;
+use std::fs::File;
+use std::io::{BufReader, Error, ErrorKind, Result, Write};
 use std::path::{Path, PathBuf};
 use tempfile::NamedTempFile;
 
@@ -18,6 +20,27 @@ pub fn write(path: &Path, value: &impl Serialize) -> Result<()> {
     temporary.persist(path).map_err(|error| error.error)?;
 
     Ok(())
+}
+
+/// Loads a value that the pilot entered, or returns `None` without a usable file.
+///
+/// This renames an unusable file to the same name with `.broken` at the end, so that the
+/// next write does not destroy the data. The warning names the `subject`, for example
+/// "aircraft".
+pub fn load_or_rename<T: DeserializeOwned>(path: &Path, subject: &'static str) -> Option<T> {
+    let read = || -> Result<T> { Ok(serde_json::from_reader(BufReader::new(File::open(path)?))?) };
+    match read() {
+        Ok(value) => Some(value),
+        Err(error) if error.kind() == ErrorKind::NotFound => None,
+        Err(error) => {
+            tracing::warn!(path = %path.display(), %error, "Could not load {subject}");
+            let broken = path.with_added_extension("broken");
+            if let Err(error) = std::fs::rename(path, &broken) {
+                tracing::warn!(path = %broken.display(), %error, "Could not rename {subject} file");
+            }
+            None
+        }
+    }
 }
 
 /// Returns a function that queues values for the file at `path`.

@@ -1,6 +1,4 @@
 use crate::driver::DriverHandle;
-use std::fs::File;
-use std::io::{BufReader, ErrorKind};
 use std::path::PathBuf;
 use updraft_core::{
     AddAircraft, AddAircraftConfiguration, AddAircraftError, Aircraft, AircraftChange,
@@ -32,31 +30,12 @@ impl AircraftFile {
     /// This renames an unreadable file to `aircraft.json.broken`, so that the
     /// next write does not destroy the data that the pilot entered.
     pub fn load(&self) -> AircraftProfiles {
-        match self.read() {
-            Ok(Some(profiles)) => {
-                self.warn_about_unknown_presets(&profiles);
-                return profiles;
-            }
-            Ok(None) => {}
-            Err(error) => {
-                tracing::warn!(path = %self.path.display(), %error, "Could not load aircraft");
-                let broken = self.path.with_added_extension("broken");
-                if let Err(error) = std::fs::rename(&self.path, &broken) {
-                    tracing::warn!(path = %broken.display(), %error, "Could not rename aircraft file");
-                }
-            }
+        if let Some(profiles) = crate::json_file::load_or_rename(&self.path, "aircraft") {
+            self.warn_about_unknown_presets(&profiles);
+            return profiles;
         }
         let (id, configuration_id) = new_ids();
         AircraftProfiles::example(id, configuration_id)
-    }
-
-    fn read(&self) -> std::io::Result<Option<AircraftProfiles>> {
-        let file = match File::open(&self.path) {
-            Ok(file) => file,
-            Err(error) if error.kind() == ErrorKind::NotFound => return Ok(None),
-            Err(error) => return Err(error),
-        };
-        Ok(Some(serde_json::from_reader(BufReader::new(file))?))
     }
 
     fn warn_about_unknown_presets(&self, profiles: &AircraftProfiles) {

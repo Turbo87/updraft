@@ -86,6 +86,17 @@ Landscape adds the right inset to its width and protects content with the top
 and bottom insets. The map controls use only the insets for edges that still
 touch the screen, so the dock and controls do not apply the same inset twice.
 
+## Water dump
+
+During a [water dump](#performance-sheet), a control at the bottom center of the map shows
+the water in all tanks, the remaining time, and Stop. A tap on Stop stops the dump. A tap
+anywhere else on the control opens the [performance sheet](#performance-sheet), and Back
+returns to the map. The total includes the water in tanks that a dump does not reduce.
+
+The map inspector and the [control sheets](#control-sheets) hide the control, because they
+cover this part of the map. The dump continues. The performance sheet has its own Stop
+button.
+
 ## Map inspection
 
 A normal map tap opens `/nearby/[latitude]/[longitude]`. The route stores each
@@ -211,6 +222,7 @@ no other effect.
 The sheet replaces the Main Menu in the history. The close button, a tap outside
 the sheet, and the system Back return to the screen that opened the Main Menu:
 the flight view or the map inspection. They return to the flight view when the
+[water dump](#water-dump) on the map opened the performance sheet, and when the
 user opened the Main Menu from another screen, such as the settings. For a
 direct URL or a reload, the flight view replaces the entry on close.
 

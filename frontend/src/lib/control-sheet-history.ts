@@ -34,6 +34,11 @@ export async function openControlSheet(route: ControlSheetRoute) {
   await goto(resolve(route), { replace: openedFromMap, state: { openedFromMap: true } });
 }
 
+/** Opens the performance sheet from the Flight View. One Back returns to the Flight View. */
+export async function openPerformanceFromMap() {
+  await goto(resolve('/(control-sheet)/performance'), { state: { openedFromMap: true } });
+}
+
 /**
  * Closes the control sheet and returns to the entry below it. After a direct
  * URL or a reload, that entry is unknown, and the Flight View replaces the

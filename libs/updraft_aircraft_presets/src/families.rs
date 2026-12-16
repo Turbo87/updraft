@@ -46,6 +46,7 @@ mod discus_2;
 mod duo_discus;
 mod eb_28;
 mod eb_29;
+mod eta;
 mod genesis;
 mod glasfluegel_304;
 mod gp_14_velo;
@@ -177,6 +178,7 @@ pub const FAMILIES: &[Family] = &[
     duo_discus::FAMILY,
     eb_28::FAMILY,
     eb_29::FAMILY,
+    eta::FAMILY,
     genesis::FAMILY,
     glasfluegel_304::FAMILY,
     gp_14_velo::FAMILY,

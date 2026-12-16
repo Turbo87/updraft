@@ -7,6 +7,7 @@
 
   import Button from '#lib/Button.svelte';
   import Card from '#lib/Card.svelte';
+  import { formatDumpTime } from '#lib/dump-time.js';
   import IconButton from '#lib/IconButton.svelte';
   import { m } from '#lib/paraglide/messages.js';
   import { formatDisplayQuantity, volumeQuantity } from '#lib/quantity.js';
@@ -14,7 +15,6 @@
   import SheetDialog from '#lib/SheetDialog.svelte';
   import { waterTanksSummary } from '../../../../configuration-label.js';
   import ValueRow from '../ValueRow.svelte';
-  import { formatDumpTime } from './dump-time.js';
   import WaterTankForm from './WaterTankForm.svelte';
 
   type Props = {

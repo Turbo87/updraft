@@ -5,12 +5,12 @@
   import { untrack } from 'svelte';
 
   import Button from '#lib/Button.svelte';
+  import { completeDumpTime, formatDumpTime, parseDumpTime } from '#lib/dump-time.js';
   import { focusNextField, selectText } from '#lib/field-focus.js';
   import { m } from '#lib/paraglide/messages.js';
   import { QuantityField } from '#lib/quantity-field.svelte.js';
   import { volumeQuantity } from '#lib/quantity.js';
   import TextField from '#lib/TextField.svelte';
-  import { completeDumpTime, formatDumpTime, parseDumpTime } from './dump-time.js';
 
   type Props = {
     /** The stored tank, or `undefined` for a new tank. */

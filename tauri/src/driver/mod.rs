@@ -34,6 +34,30 @@ pub type PersistValuesOfTheDayFn = Box<dyn Fn(ValuesOfTheDay) + Send>;
 
 pub type RecordFn = Box<dyn Fn(RecordingWrite) + Send>;
 
+/// The state that the shell loaded before the driver starts.
+pub struct StoredState {
+    pub settings: SettingsSnapshot,
+    pub aircraft: AircraftProfiles,
+    pub airspace: AirspaceState,
+    /// `None` without usable stored values.
+    pub values_of_the_day: Option<ValuesOfTheDay>,
+    pub recording: StoredRecording,
+}
+
+#[cfg(test)]
+impl Default for StoredState {
+    /// The state of a new installation.
+    fn default() -> Self {
+        Self {
+            settings: SettingsSnapshot::default(),
+            aircraft: crate::test_support::example_aircraft(),
+            airspace: AirspaceState::none_at_startup(),
+            values_of_the_day: None,
+            recording: StoredRecording::default(),
+        }
+    }
+}
+
 /// The I/O that the driver does for the effects of the core.
 pub struct Callbacks {
     pub open: OpenFn,
@@ -205,38 +229,27 @@ impl DriverState {
 pub struct Driver;
 
 impl Driver {
-    /// Restores `values_of_the_day` and `recording` before the core starts
-    /// any transport.
+    /// Restores the stored state before the core starts any transport.
     pub fn spawn(
-        snapshot: SettingsSnapshot,
-        aircraft: AircraftProfiles,
-        airspace: AirspaceState,
-        values_of_the_day: Option<ValuesOfTheDay>,
-        recording: StoredRecording,
+        state: StoredState,
         callbacks: Callbacks,
         tick_interval: Duration,
     ) -> DriverHandle {
-        Self::spawn_task(
-            snapshot,
+        Self::spawn_task(state, callbacks, tick_interval).0
+    }
+
+    fn spawn_task(
+        state: StoredState,
+        callbacks: Callbacks,
+        tick_interval: Duration,
+    ) -> (DriverHandle, tokio::task::JoinHandle<()>) {
+        let StoredState {
+            settings,
             aircraft,
             airspace,
             values_of_the_day,
             recording,
-            callbacks,
-            tick_interval,
-        )
-        .0
-    }
-
-    fn spawn_task(
-        snapshot: SettingsSnapshot,
-        aircraft: AircraftProfiles,
-        airspace: AirspaceState,
-        values_of_the_day: Option<ValuesOfTheDay>,
-        recording: StoredRecording,
-        callbacks: Callbacks,
-        tick_interval: Duration,
-    ) -> (DriverHandle, tokio::task::JoinHandle<()>) {
+        } = state;
         let (sender, mut receiver) = mpsc::unbounded_channel();
         let handle = DriverHandle { messages: sender };
         let driver_handle = handle.clone();
@@ -244,7 +257,7 @@ impl Driver {
         let task = tokio::spawn(async move {
             let started = Instant::now();
             let mut state = DriverState {
-                core: Core::with_stored_state(snapshot, aircraft, airspace),
+                core: Core::with_stored_state(settings, aircraft, airspace),
                 sinks: Vec::new(),
                 transports: ActiveTransports::default(),
                 callbacks,

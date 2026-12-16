@@ -282,7 +282,7 @@ pub async fn remove_aircraft_configuration(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::driver::{Callbacks, Driver};
+    use crate::driver::{Callbacks, Driver, StoredState};
     use crate::json_file;
     use crate::test_support::{example_aircraft, invoke, spawn_driver};
     use claims::{assert_err, assert_ok, assert_some};
@@ -410,11 +410,10 @@ mod tests {
         })));
         let (persisted_tx, mut persisted_rx) = tokio::sync::mpsc::unbounded_channel();
         let handle = Driver::spawn(
-            SettingsSnapshot::default(),
-            profiles,
-            AirspaceState::none_at_startup(),
-            None,
-            Default::default(),
+            StoredState {
+                aircraft: profiles,
+                ..StoredState::default()
+            },
             Callbacks {
                 persist_aircraft: Box::new(move |aircraft| {
                     assert_ok!(persisted_tx.send(aircraft));
@@ -488,11 +487,7 @@ mod tests {
     async fn add_command_creates_an_aircraft() {
         let (persisted_tx, mut persisted_rx) = tokio::sync::mpsc::unbounded_channel();
         let handle = Driver::spawn(
-            SettingsSnapshot::default(),
-            example_aircraft(),
-            AirspaceState::none_at_startup(),
-            None,
-            Default::default(),
+            StoredState::default(),
             Callbacks {
                 persist_aircraft: Box::new(move |aircraft| {
                     assert_ok!(persisted_tx.send(aircraft));
@@ -580,11 +575,10 @@ mod tests {
         let id = only_aircraft_id(&profiles);
         let (persisted_tx, mut persisted_rx) = tokio::sync::mpsc::unbounded_channel();
         let handle = Driver::spawn(
-            SettingsSnapshot::default(),
-            profiles,
-            AirspaceState::none_at_startup(),
-            None,
-            Default::default(),
+            StoredState {
+                aircraft: profiles,
+                ..StoredState::default()
+            },
             Callbacks {
                 persist_aircraft: Box::new(move |aircraft| {
                     assert_ok!(persisted_tx.send(aircraft));
@@ -656,11 +650,10 @@ mod tests {
         let configuration_id = profiles.aircraft()[0].configurations[0].id;
         let (persisted_tx, mut persisted_rx) = tokio::sync::mpsc::unbounded_channel();
         let handle = Driver::spawn(
-            SettingsSnapshot::default(),
-            profiles,
-            AirspaceState::none_at_startup(),
-            None,
-            Default::default(),
+            StoredState {
+                aircraft: profiles,
+                ..StoredState::default()
+            },
             Callbacks {
                 persist_aircraft: Box::new(move |aircraft| {
                     assert_ok!(persisted_tx.send(aircraft));
@@ -800,11 +793,10 @@ mod tests {
         let configuration_id = profiles.aircraft()[0].configurations[0].id;
         let (persisted_tx, mut persisted_rx) = tokio::sync::mpsc::unbounded_channel();
         let handle = Driver::spawn(
-            SettingsSnapshot::default(),
-            profiles,
-            AirspaceState::none_at_startup(),
-            None,
-            Default::default(),
+            StoredState {
+                aircraft: profiles,
+                ..StoredState::default()
+            },
             Callbacks {
                 persist_aircraft: Box::new(move |aircraft| {
                     assert_ok!(persisted_tx.send(aircraft));

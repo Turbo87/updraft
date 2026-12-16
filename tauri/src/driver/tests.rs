@@ -1,6 +1,6 @@
 use super::*;
 use crate::flight_recording::{self, FlightRecording};
-use crate::test_support::{example_aircraft, spawn_driver};
+use crate::test_support::spawn_driver;
 use crate::values_of_the_day::ValuesOfTheDayFile;
 use approx::assert_abs_diff_eq;
 use claims::{assert_ok, assert_some, assert_some_eq};
@@ -43,11 +43,10 @@ pub fn spawn(
     tick_interval: Duration,
 ) -> TestDriver {
     let (handle, task) = Driver::spawn_task(
-        snapshot,
-        example_aircraft(),
-        AirspaceState::none_at_startup(),
-        None,
-        Default::default(),
+        StoredState {
+            settings: snapshot,
+            ..StoredState::default()
+        },
         Callbacks {
             open,
             persist_settings: persist,
@@ -286,11 +285,10 @@ async fn subscription_includes_a_traffic_snapshot() {
 async fn locale_changes_reach_subscribers_and_persistence() {
     let (persisted_tx, mut persisted_rx) = mpsc::unbounded_channel();
     let handle = Driver::spawn(
-        snapshot(),
-        example_aircraft(),
-        no_airspace(),
-        None,
-        Default::default(),
+        StoredState {
+            settings: snapshot(),
+            ..StoredState::default()
+        },
         Callbacks {
             persist_settings: Box::new(move |snapshot| {
                 let _ = persisted_tx.send(snapshot);
@@ -345,11 +343,10 @@ async fn replay_writes_one_flight_recording_row_for_each_fix() {
     let path = directory.path().join("state.sqlite");
     let (_, record) = flight_recording::load(path.clone(), Default::default());
     let handle = Driver::spawn(
-        snapshot(),
-        example_aircraft(),
-        no_airspace(),
-        None,
-        Default::default(),
+        StoredState {
+            settings: snapshot(),
+            ..StoredState::default()
+        },
         Callbacks {
             record: Box::new(record),
             ..Callbacks::default()
@@ -405,16 +402,16 @@ async fn driver_restores_the_recording_before_it_starts_transports() {
     let (sender, mut receiver) = mpsc::unbounded_channel();
     let opened = sender.clone();
     let _handle = Driver::spawn(
-        snapshot(),
-        example_aircraft(),
-        no_airspace(),
-        None,
-        StoredRecording {
-            samples: vec![updraft_core::StoredSample {
-                sample: stale_sample(),
-                terrain_elevation_meters: None,
-            }],
-            stored_utc: Some(UtcInstant::from_unix_milliseconds(0)),
+        StoredState {
+            settings: snapshot(),
+            recording: StoredRecording {
+                samples: vec![updraft_core::StoredSample {
+                    sample: stale_sample(),
+                    terrain_elevation_meters: None,
+                }],
+                stored_utc: Some(UtcInstant::from_unix_milliseconds(0)),
+            },
+            ..StoredState::default()
         },
         Callbacks {
             open: Box::new(move |_, _, _, _| {
@@ -447,11 +444,11 @@ async fn relaunch_empties_a_recording_that_the_shell_stored_more_than_3_hours_ag
     let (stored, record) = flight_recording::load(path.clone(), Default::default());
     assert_eq!(stored.samples.len(), 1);
     let _handle = Driver::spawn(
-        snapshot(),
-        example_aircraft(),
-        no_airspace(),
-        None,
-        stored,
+        StoredState {
+            settings: snapshot(),
+            recording: stored,
+            ..StoredState::default()
+        },
         Callbacks {
             record: Box::new(record),
             ..Callbacks::default()
@@ -478,11 +475,10 @@ async fn relaunch_empties_a_recording_that_the_shell_stored_more_than_3_hours_ag
 async fn start_asks_for_a_transport_per_configured_connection() {
     let (sender, mut receiver) = mpsc::unbounded_channel();
     let handle = Driver::spawn(
-        snapshot(),
-        example_aircraft(),
-        no_airspace(),
-        None,
-        Default::default(),
+        StoredState {
+            settings: snapshot(),
+            ..StoredState::default()
+        },
         Callbacks {
             open: Box::new(move |device_id, spec, _position, _handle| {
                 let _ = sender.send((device_id, spec));
@@ -521,11 +517,10 @@ async fn transports_receive_the_position_of_their_device() {
     };
     let (sender, mut receiver) = mpsc::unbounded_channel();
     let handle = Driver::spawn(
-        snapshot,
-        example_aircraft(),
-        no_airspace(),
-        None,
-        Default::default(),
+        StoredState {
+            settings: snapshot,
+            ..StoredState::default()
+        },
         Callbacks {
             open: Box::new(move |_device_id, spec, position, _handle| {
                 let _ = sender.send((spec, position));
@@ -558,11 +553,10 @@ async fn transports_receive_the_position_of_their_device() {
 async fn admitted_input_survives_a_dropped_response_receiver() {
     let (persisted_tx, mut persisted_rx) = mpsc::unbounded_channel();
     let handle = Driver::spawn(
-        snapshot(),
-        example_aircraft(),
-        no_airspace(),
-        None,
-        Default::default(),
+        StoredState {
+            settings: snapshot(),
+            ..StoredState::default()
+        },
         Callbacks {
             persist_settings: Box::new(move |snapshot| {
                 let _ = persisted_tx.send(snapshot);
@@ -614,11 +608,7 @@ async fn external_device_mutations_drive_one_worker_and_complete_snapshots() {
     let open_count = opens.clone();
     let stop_count = stops.clone();
     let handle = Driver::spawn(
-        SettingsSnapshot::default(),
-        example_aircraft(),
-        no_airspace(),
-        None,
-        Default::default(),
+        StoredState::default(),
         Callbacks {
             open: Box::new(move |device_id, spec, _position, _handle| {
                 open_count.fetch_add(1, Ordering::SeqCst);
@@ -844,11 +834,11 @@ async fn relaunch_restores_the_values_of_the_day_and_persists_them_with_a_new_ti
     let file = ValuesOfTheDayFile::new(directory.path());
     let spawn = || {
         Driver::spawn(
-            snapshot(),
-            example_aircraft(),
-            no_airspace(),
-            file.load(),
-            Default::default(),
+            StoredState {
+                settings: snapshot(),
+                values_of_the_day: file.load(),
+                ..StoredState::default()
+            },
             Callbacks {
                 persist_values_of_the_day: Box::new(file.clone().writer()),
                 ..Callbacks::default()

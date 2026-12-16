@@ -266,11 +266,13 @@ pub fn run() {
                 );
                 app.manage(flight_recording::FlightRecordingPath(recording_path));
                 driver::Driver::spawn(
-                    snapshot,
-                    aircraft,
-                    airspace,
-                    values_of_the_day,
-                    recording,
+                    driver::StoredState {
+                        settings: snapshot,
+                        aircraft,
+                        airspace,
+                        values_of_the_day,
+                        recording,
+                    },
                     driver::Callbacks {
                         open: Box::new(move |device_id, spec, position, handle| {
                             let app = app_handle.clone();

@@ -1,7 +1,6 @@
 use super::super::attempt::{AttemptResult, SppPlatform, run_attempt};
 use crate::debug_recording::RecordingSource;
-use crate::driver::{Callbacks, Driver, DriverHandle};
-use crate::test_support::example_aircraft;
+use crate::driver::{Callbacks, Driver, DriverHandle, StoredState};
 use base64::Engine as _;
 use claims::assert_some;
 use std::assert_matches;
@@ -15,7 +14,7 @@ use tauri_plugin_updraft::SppConnectionId;
 use tokio::sync::{mpsc, oneshot};
 use tokio::time::timeout;
 use updraft_core::{
-    AirspaceState, ConnectionSpec, ExternalDeviceConfig, ExternalDeviceId, Instruments, LatLon,
+    ConnectionSpec, ExternalDeviceConfig, ExternalDeviceId, Instruments, LatLon,
     STANDARD_SPP_SERVICE_UUID, SettingsSnapshot, Topic,
 };
 use uuid::{Uuid, uuid};
@@ -217,20 +216,19 @@ pub fn driver() -> DriverHandle {
 
 pub fn driver_with_spp_addresses(addresses: &[&str]) -> DriverHandle {
     Driver::spawn(
-        SettingsSnapshot {
-            settings: Default::default(),
-            external_devices: addresses
-                .iter()
-                .map(|address| ExternalDeviceConfig {
-                    enabled: true,
-                    spec: ConnectionSpec::bluetooth_spp(*address),
-                })
-                .collect(),
+        StoredState {
+            settings: SettingsSnapshot {
+                settings: Default::default(),
+                external_devices: addresses
+                    .iter()
+                    .map(|address| ExternalDeviceConfig {
+                        enabled: true,
+                        spec: ConnectionSpec::bluetooth_spp(*address),
+                    })
+                    .collect(),
+            },
+            ..StoredState::default()
         },
-        example_aircraft(),
-        AirspaceState::none_at_startup(),
-        None,
-        Default::default(),
         Callbacks::default(),
         Duration::from_secs(60),
     )

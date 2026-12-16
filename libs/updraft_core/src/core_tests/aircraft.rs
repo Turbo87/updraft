@@ -874,6 +874,47 @@ fn removed_own_flaps_are_unknown_without_flaps_from_the_preset() {
 }
 
 #[test]
+fn own_handicaps_replace_single_handicaps_from_the_preset() {
+    let dmst = |index| {
+        change_configuration(serde_json::json!({ "type": "dmstIndex", "dmstIndex": index }))
+    };
+    let olc = |handicap| {
+        change_configuration(serde_json::json!({ "type": "olcHandicap", "olcHandicap": handicap }))
+    };
+    let stored = profiles("js3", "15m");
+    let mut core = core_with(stored.clone());
+    let preset = stored.published();
+
+    // `dmstIndex`, `presetDmstIndex`, `olcHandicap`, and `presetOlcHandicap`
+    let mut apply = |change| {
+        let update = core.apply(change, at(0));
+        assert_ok!(update.response);
+        let persisted = published_and_persisted(&update.effects);
+        let published = persisted.published();
+        let json = assert_ok!(serde_json::to_value(
+            &published.aircraft[0].configurations[0]
+        ));
+        let values = [
+            "dmstIndex",
+            "presetDmstIndex",
+            "olcHandicap",
+            "presetOlcHandicap",
+        ];
+        (persisted, values.map(|name| json[name].as_f64()))
+    };
+    let (_, values) = apply(dmst(Some(113.5)));
+    assert_eq!(values, [Some(113.5), Some(116.), Some(116.), Some(116.)]);
+    let (_, values) = apply(olc(Some(112.)));
+    assert_eq!(values, [Some(113.5), Some(116.), Some(112.), Some(116.)]);
+
+    let (_, values) = apply(dmst(None));
+    assert_eq!(values, [Some(116.), Some(116.), Some(112.), Some(116.)]);
+    let (restored, _) = apply(olc(Some(116.)));
+    assert_eq!(restored, stored);
+    assert_eq!(restored.published(), preset);
+}
+
+#[test]
 fn published_speeds_come_from_the_preset() {
     let core = core_with(profiles("js3", "15m"));
     let published = published_aircraft(&core).aircraft.remove(0);

@@ -1,6 +1,6 @@
 use crate::{
     AircraftPolar, AircraftSpeeds, Flaps, Handicap, IndicatedSpeed, PositiveMass, PublishedPolar,
-    SpeedKind, StallSpeed, Vne, WaterTanks, WingArea,
+    SeatLayout, SpeedKind, StallSpeed, Vne, WaterTanks, WingArea,
 };
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use updraft_aircraft_presets::{FAMILIES, Preset, PresetConfiguration};
@@ -89,6 +89,9 @@ pub struct Aircraft {
     /// preset. This version of Updraft does not always know the preset, for
     /// example after a downgrade.
     pub preset_id: Option<String>,
+    /// The seats that replace the seats from the preset.
+    #[serde(default)]
+    pub seats: Option<SeatLayout>,
     pub configurations: Vec<AircraftConfiguration>,
 }
 
@@ -185,6 +188,7 @@ impl AircraftProfiles {
                 radio_ids: Vec::new(),
                 type_name: None,
                 preset_id: Some("ls-8".into()),
+                seats: None,
                 configurations: vec![AircraftConfiguration::from_preset(
                     configuration_id,
                     "15m".into(),
@@ -365,6 +369,10 @@ impl AircraftProfiles {
                 let preset_type_name = aircraft.preset().map(|preset| preset.name);
                 aircraft.type_name =
                     type_name.filter(|name| Some(name.as_str()) != preset_type_name);
+            }
+            AircraftChange::Seats { seats } => {
+                let preset = aircraft.preset_seats();
+                aircraft.seats = seats.filter(|seats| Some(*seats) != preset);
             }
             AircraftChange::AddRadioId { radio_id } => {
                 if !aircraft.radio_ids.contains(&radio_id) {
@@ -589,6 +597,10 @@ impl Aircraft {
         preset(self.preset_id.as_deref()?)
     }
 
+    fn preset_seats(&self) -> Option<SeatLayout> {
+        self.preset()?.seats.map(SeatLayout::from)
+    }
+
     fn preset_configuration(
         &self,
         configuration: &AircraftConfiguration,
@@ -727,6 +739,8 @@ impl Aircraft {
             type_name: type_name.map(Into::into),
             preset_id: self.preset_id.clone(),
             preset_type_name,
+            seats: self.seats.or(self.preset_seats()),
+            preset_seats: self.preset_seats(),
             configurations: configurations
                 .map(|configuration| self.published_configuration(configuration))
                 .collect(),
@@ -791,6 +805,11 @@ pub enum AircraftChange {
     /// name from the preset.
     TypeName {
         type_name: Option<String>,
+    },
+    /// Replaces the seats from the preset. `null` or the same seats restore the seats
+    /// from the preset.
+    Seats {
+        seats: Option<SeatLayout>,
     },
     /// Adds an address to the end of the list. An address that the list already
     /// contains changes nothing.
@@ -906,6 +925,13 @@ pub struct PublishedAircraft {
     /// The name from the preset, or `null` without a preset or if this version of
     /// Updraft does not know the preset.
     pub preset_type_name: Option<&'static str>,
+    /// The seats that the pilot selected or the seats from the preset. `null` means that
+    /// they are not known.
+    pub seats: Option<SeatLayout>,
+    /// The seats from the preset, or `null` if the preset does not have them. They are
+    /// also `null` without a preset, or if this version of Updraft does not know the
+    /// preset.
+    pub preset_seats: Option<SeatLayout>,
     pub configurations: Vec<PublishedAircraftConfiguration>,
 }
 
@@ -1125,6 +1151,7 @@ mod tests {
               "radioIds": [],
               "typeName": null,
               "presetId": "ls-8",
+              "seats": null,
               "configurations": [
                 {
                   "id": "00000000-0000-0000-0000-000000000002",

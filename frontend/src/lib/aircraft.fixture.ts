@@ -103,6 +103,8 @@ export function aircraftFixture(): PublishedAircraftProfiles {
         typeName: 'LS 8',
         presetId: 'ls-8',
         presetTypeName: 'LS 8',
+        seats: 'one',
+        presetSeats: 'one',
         configurations: [
           presetConfiguration(
             activeConfigurationId,
@@ -137,6 +139,8 @@ export function fleetFixture(): PublishedAircraftProfiles {
         typeName: 'LS 8',
         presetId: 'ls-8',
         presetTypeName: 'LS 8',
+        seats: 'one',
+        presetSeats: 'one',
         configurations: [
           presetConfiguration(
             ls815m,
@@ -170,6 +174,8 @@ export function fleetFixture(): PublishedAircraftProfiles {
         typeName: 'ASK 21',
         presetId: 'ask-21',
         presetTypeName: 'ASK 21',
+        seats: 'tandem',
+        presetSeats: 'tandem',
         configurations: [
           presetConfiguration(
             '00000000-0000-4000-8000-000000000021',

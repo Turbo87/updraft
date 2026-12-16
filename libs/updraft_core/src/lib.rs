@@ -31,6 +31,7 @@ mod pinned_targets;
 mod position_jump;
 mod qnh;
 mod recording;
+mod seat_layout;
 mod sensor_fusion;
 mod settings;
 mod signal_state;
@@ -103,6 +104,7 @@ pub use ownship::{DomainState, GpsSnapshot, Selected, SourceId, Timed};
 pub use position_jump::PositionJumpCheck;
 pub use qnh::{InvalidQnh, Qnh};
 pub use recording::{FlightBoundaryQuestion, Sample, StoredSample};
+pub use seat_layout::SeatLayout;
 pub use sensor_fusion::{FusionInputs, SensorFusion};
 pub use settings::{
     AltitudeUnit, ClimbAverageMethod, DistanceUnit, HillshadeDirection, Locale, MassUnit, Settings,

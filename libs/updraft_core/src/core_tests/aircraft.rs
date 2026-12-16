@@ -949,6 +949,46 @@ fn own_masses_replace_the_maximum_takeoff_mass_from_the_preset() {
 }
 
 #[test]
+fn own_seats_replace_the_seats_from_the_preset() {
+    let seats = |seats: serde_json::Value| {
+        let change = serde_json::json!({ "type": "seats", "seats": seats });
+        ChangeAircraft {
+            aircraft_id: AircraftId(Uuid::from_u128(10)),
+            change: assert_ok!(serde_json::from_value(change)),
+        }
+    };
+    for (preset_id, configuration_id, preset_seats) in [
+        ("ls-8", "15m", serde_json::json!("one")),
+        ("ask-21", "default", serde_json::json!("tandem")),
+        ("stemme-s12", "25m", serde_json::json!("sideBySide")),
+    ] {
+        let stored = profiles(preset_id, configuration_id);
+        let mut core = core_with(stored.clone());
+        let mut apply = |value: &serde_json::Value| {
+            let update = core.apply(seats(value.clone()), at(0));
+            assert_ok!(update.response);
+            published_and_persisted(&update.effects)
+        };
+        let published = |aircraft: &AircraftProfiles| {
+            let aircraft = assert_ok!(serde_json::to_value(&aircraft.published().aircraft[0]));
+            (aircraft["seats"].clone(), aircraft["presetSeats"].clone())
+        };
+        assert_eq!(
+            published(&stored),
+            (preset_seats.clone(), preset_seats.clone()),
+            "{preset_id}"
+        );
+
+        let own = serde_json::json!(match preset_id {
+            "ask-21" => "sideBySide",
+            _ => "tandem",
+        });
+        assert_eq!(published(&apply(&own)), (own, preset_seats.clone()));
+        assert_eq!(apply(&preset_seats), stored);
+    }
+}
+
+#[test]
 fn published_speeds_come_from_the_preset() {
     let core = core_with(profiles("js3", "15m"));
     let published = published_aircraft(&core).aircraft.remove(0);

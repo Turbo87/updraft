@@ -2,6 +2,7 @@
 import type { AircraftId } from "./AircraftId";
 import type { PublishedAircraftConfiguration } from "./PublishedAircraftConfiguration";
 import type { RadioId } from "./RadioId";
+import type { SeatLayout } from "./SeatLayout";
 
 /**
  * An [`Aircraft`] with the names from its preset.
@@ -24,4 +25,15 @@ presetId: string | null,
  * The name from the preset, or `null` without a preset or if this version of
  * Updraft does not know the preset.
  */
-presetTypeName: string | null, configurations: Array<PublishedAircraftConfiguration>, };
+presetTypeName: string | null, 
+/**
+ * The seats that the pilot selected or the seats from the preset. `null` means that
+ * they are not known.
+ */
+seats: SeatLayout | null, 
+/**
+ * The seats from the preset, or `null` if the preset does not have them. They are
+ * also `null` without a preset, or if this version of Updraft does not know the
+ * preset.
+ */
+presetSeats: SeatLayout | null, configurations: Array<PublishedAircraftConfiguration>, };

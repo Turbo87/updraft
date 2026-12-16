@@ -144,6 +144,7 @@ pub async fn add_aircraft(
         radio_ids: aircraft.radio_ids,
         type_name: aircraft.type_name,
         preset_id: aircraft.preset_id,
+        seats: None,
         configurations,
     };
     let result = handle.send(AddAircraft { aircraft, fly }).await;
@@ -617,6 +618,11 @@ mod tests {
                 json!({ "type": "typeName", "typeName": "LS 8-a" }),
                 "typeName",
                 json!("LS 8-a"),
+            ),
+            (
+                json!({ "type": "seats", "seats": "sideBySide" }),
+                "seats",
+                json!("sideBySide"),
             ),
             (
                 json!({ "type": "addRadioId", "radioId": "dd0008" }),

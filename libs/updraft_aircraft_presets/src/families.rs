@@ -60,6 +60,7 @@ mod janus;
 mod js1;
 mod js2;
 mod js3;
+mod js5;
 mod junior;
 mod ka_6;
 mod ka_8;
@@ -187,6 +188,7 @@ pub const FAMILIES: &[Family] = &[
     js1::FAMILY,
     js2::FAMILY,
     js3::FAMILY,
+    js5::FAMILY,
     junior::FAMILY,
     ka_6::FAMILY,
     ka_8::FAMILY,

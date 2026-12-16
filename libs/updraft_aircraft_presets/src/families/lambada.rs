@@ -1,11 +1,17 @@
 use crate::units::{kg, m2};
-use crate::{Family, Polar, Preset, PresetConfiguration};
+use crate::{Family, Polar, Preset, PresetConfiguration, Seats};
 
 pub(crate) const FAMILY: Family = Family {
     name: "Lambada",
     presets: &[Preset {
         id: "ufm-13-lambada",
         name: "UFM-13 Lambada",
+        // DAeC data sheets 61180, issue 2, June 2003, for the UFM 13, and 61180.1-2,
+        // issue 8, March 2023, for the UFM 13/15, page 1 of each
+        seats: Some(Seats::Two {
+            front_arm: None,
+            rear_arm: None,
+        }),
         configurations: &[
             PresetConfiguration {
                 id: "13m",

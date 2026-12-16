@@ -6,7 +6,16 @@ import '../app.css';
 
 import MainMenuScreen from './MainMenuScreen.svelte';
 
-const props = { aircraft: 'D-0008', qnh: 1013, onOpenQnh: () => {}, onNewFlight: () => {} };
+const props = {
+  aircraft: 'D-0008',
+  macCready: { value: '1.5', unit: 'm/s' },
+  bugs: 10,
+  water: { value: '128', unit: 'L' },
+  onOpenPerformance: () => {},
+  qnh: 1013,
+  onOpenQnh: () => {},
+  onNewFlight: () => {},
+};
 
 describe('MainMenuScreen.svelte', () => {
   it('links to every menu section and back to the Flight View', async () => {
@@ -25,9 +34,6 @@ describe('MainMenuScreen.svelte', () => {
       .element(page.getByRole('link', { name: 'Aircraft D-0008' }))
       .toHaveAttribute('href', '/aircraft');
     await expect
-      .element(page.getByRole('link', { name: 'Flight controls' }))
-      .toHaveAttribute('href', '/flight-controls');
-    await expect
       .element(page.getByRole('link', { name: 'Settings' }))
       .toHaveAttribute('href', '/settings');
     await expect
@@ -38,7 +44,7 @@ describe('MainMenuScreen.svelte', () => {
       .toHaveAttribute('href', '/about');
     expect(
       page.getByRole('navigation', { name: 'Main menu' }).element().querySelectorAll('a'),
-    ).toHaveLength(7);
+    ).toHaveLength(9);
   });
 
   it('keeps an unavailable build date visible as an unknown value', async () => {
@@ -56,6 +62,26 @@ describe('MainMenuScreen.svelte', () => {
     await link.click();
 
     expect(onOpenQnh).toHaveBeenCalledOnce();
+  });
+
+  it.each(['MC 1.5 m/s', 'Bugs 10 %', 'Water 128 L'])(
+    'calls the performance handler from "%s" instead of following the link',
+    async (name) => {
+      let onOpenPerformance = vi.fn();
+      render(MainMenuScreen, { ...props, onOpenPerformance });
+      let link = page.getByRole('link', { name });
+      await expect.element(link).toHaveAttribute('href', '/performance');
+
+      await link.click();
+
+      expect(onOpenPerformance).toHaveBeenCalledOnce();
+    },
+  );
+
+  it('hides the water without tanks', async () => {
+    render(MainMenuScreen, { ...props, water: null });
+    await expect.element(page.getByRole('link', { name: 'Bugs' })).toBeVisible();
+    await expect.element(page.getByRole('link', { name: 'Water' })).not.toBeInTheDocument();
   });
 
   it('calls the quit handler from the quit action', async () => {

@@ -393,6 +393,14 @@
     padding-top: var(--space-2);
   }
 
+  .content-height .without-grabber {
+    transition: padding-top var(--duration-base) var(--ease-standard);
+  }
+
+  .content-height.compact .without-grabber {
+    padding-top: 0;
+  }
+
   .grabber {
     display: flex;
     align-items: center;

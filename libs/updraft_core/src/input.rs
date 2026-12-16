@@ -159,8 +159,10 @@ pub struct AddAircraftConfiguration {
     pub source: crate::AircraftConfigurationSource,
 }
 
-/// Makes a configuration of an aircraft the active one. The bugs and the ballast
-/// stay the same.
+/// Makes a configuration of an aircraft the active one. The bugs stay the same,
+/// and [`Water::reduced_to_fit()`] limits the water to the new tanks.
+///
+/// [`Water::reduced_to_fit()`]: crate::Water::reduced_to_fit
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct SelectAircraft {
     pub aircraft_id: crate::AircraftId,
@@ -209,9 +211,25 @@ pub struct SetBugs {
     pub bugs: crate::Bugs,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct SetBallast {
-    pub ballast: crate::Ballast,
+/// Changes the water in all tanks together, see [`Water::with_total()`].
+///
+/// [`Water::with_total()`]: crate::Water::with_total
+#[derive(Clone, Debug, PartialEq)]
+pub struct SetWater {
+    pub total: crate::WaterAmount,
+    /// The water that gives the ratio between the tanks. During a drag, this is the
+    /// water at the start of the drag. A drag to empty or full tanks and back then
+    /// keeps the ratio.
+    pub start: crate::Water,
+}
+
+/// Changes the water in one tank, up to its capacity.
+///
+/// Nothing changes if the active configuration has no tank with this name.
+#[derive(Clone, Debug, PartialEq)]
+pub struct SetTankWater {
+    pub tank: String,
+    pub amount: crate::WaterAmount,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -306,7 +324,8 @@ impl private::Sealed for SetEnergyCompensation {}
 impl private::Sealed for SetFlarmPositionCorrection {}
 impl private::Sealed for SetMacCready {}
 impl private::Sealed for SetBugs {}
-impl private::Sealed for SetBallast {}
+impl private::Sealed for SetWater {}
+impl private::Sealed for SetTankWater {}
 impl private::Sealed for SetQnh {}
 impl private::Sealed for AddExternalDevice {}
 impl private::Sealed for DeleteExternalDevice {}

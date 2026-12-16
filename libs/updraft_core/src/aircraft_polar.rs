@@ -177,6 +177,12 @@ pub struct PublishedPolar {
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct WingArea(f64);
 
+impl WingArea {
+    pub fn square_meters(self) -> f64 {
+        self.0
+    }
+}
+
 impl<'de> Deserialize<'de> for WingArea {
     fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         f64::deserialize(deserializer)?

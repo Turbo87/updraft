@@ -10,9 +10,8 @@ use updraft_waypoint::WaypointDataset;
 fn glide_snapshot_keeps_the_catalog_flight_state_and_performance_from_one_query() {
     use claims::{assert_none, assert_some};
     use updraft_core::{
-        AddAircraft, Aircraft, AircraftConfigurationId, ArrivalReserve, Ballast, Bugs,
-        ChangeSetting, Fix, GetGlideSnapshot, InternalGps, MacCready, SetBallast, SetBugs,
-        SetMacCready,
+        AddAircraft, Aircraft, AircraftConfigurationId, ArrivalReserve, Bugs, ChangeSetting, Fix,
+        GetGlideSnapshot, InternalGps, MacCready, SetBugs, SetMacCready, SetWater, Water,
     };
     use updraft_geo::LatLon;
 
@@ -48,9 +47,9 @@ fn glide_snapshot_keeps_the_catalog_flight_state_and_performance_from_one_query(
     let id = uuid::Uuid::from_u128(1);
     let aircraft: Aircraft = assert_ok!(serde_json::from_value(serde_json::json!({
         "id": id,
-        "registration": "D-0021",
-        "presetId": "ask-21",
-        "configurations": [{ "id": id, "presetConfigurationId": "default" }],
+        "registration": "D-0003",
+        "presetId": "js3",
+        "configurations": [{ "id": id, "presetConfigurationId": "15m" }],
     })));
     let fly = Some(AircraftConfigurationId(id));
     assert_ok!(core.apply(AddAircraft { aircraft, fly }, at).response);
@@ -60,8 +59,9 @@ fn glide_snapshot_keeps_the_catalog_flight_state_and_performance_from_one_query(
     core.apply(SetMacCready { mac_cready }, at);
     let bugs = assert_ok!(Bugs::try_from(10.));
     core.apply(SetBugs { bugs }, at);
-    let ballast = assert_ok!(Ballast::try_from(100.));
-    core.apply(SetBallast { ballast }, at);
+    let total = assert_ok!(100.0.try_into());
+    let start = Water::default();
+    core.apply(SetWater { total, start }, at);
 
     let after = core.apply(GetGlideSnapshot, at);
     assert_eq!(after.effects, vec![]);
@@ -76,7 +76,7 @@ fn glide_snapshot_keeps_the_catalog_flight_state_and_performance_from_one_query(
     let gps = assert_some!(after.instruments.gps);
     assert_eq!(gps.position, expected_position);
     assert_eq!(after.arrival_reserve, reserve);
-    assert_eq!(assert_some!(after.polar).total_mass().as_kilograms(), 670.);
+    assert_eq!(assert_some!(after.polar).total_mass().as_kilograms(), 550.);
     assert_eq!(assert_some!(after.polar).bugs(), 0.1);
     assert_eq!(before.waypoints.catalog.sources.len(), 0);
     assert_eq!(

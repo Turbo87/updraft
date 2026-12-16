@@ -36,6 +36,7 @@ mod topic;
 mod traffic;
 mod trail_length;
 mod values_of_the_day;
+mod water;
 mod water_tank;
 mod waypoints;
 
@@ -79,7 +80,8 @@ pub use glide::{
     WaypointArrivalEntry, WaypointArrivals,
 };
 pub use glide_performance::{
-    Ballast, Bugs, GlidePerformance, InvalidBallast, InvalidBugs, InvalidMacCready, MacCready,
+    Bugs, GlidePerformance, InvalidBugs, InvalidMacCready, MacCready, PublishedGlidePerformance,
+    PublishedTankWater,
 };
 pub use input::{
     AddAircraft, AddAircraftConfiguration, AddExternalDevice, Bytes, ChangeAircraft, ChangeSetting,
@@ -87,9 +89,8 @@ pub use input::{
     GetFlarmnetDatabase, GetGlideSnapshot, GetWaypointCatalog, GetWaypointSnapshot, Input,
     InternalGps, RemoveAircraft, RemoveAircraftConfiguration, ReorderExternalDevices,
     ReplaceAirspaceCatalog, ReplaceFlarmnetDatabase, ReplaceWaypointCatalog, SelectAircraft,
-    SetBallast, SetBugs, SetEnergyCompensation, SetExternalDeviceEnabled,
-    SetFlarmPositionCorrection, SetMacCready, SetQnh, Start, TerrainElevation, Tick, Update,
-    UtcTick,
+    SetBugs, SetEnergyCompensation, SetExternalDeviceEnabled, SetFlarmPositionCorrection,
+    SetMacCready, SetQnh, SetTankWater, SetWater, Start, TerrainElevation, Tick, Update, UtcTick,
 };
 pub use ownship::{DomainState, GpsSnapshot, Selected, SourceId, Timed};
 pub use position_jump::PositionJumpCheck;
@@ -115,6 +116,7 @@ pub use traffic::{
 };
 pub use trail_length::{InvalidTrailLength, TrailLength};
 pub use values_of_the_day::{RestoreValuesOfTheDay, ValuesOfTheDay};
+pub use water::{InvalidWaterAmount, Water, WaterAmount};
 pub use water_tank::{InvalidWaterTanks, WaterTank, WaterTankDump, WaterTanks};
 pub use waypoints::{
     WaypointCatalog, WaypointDiagnostic, WaypointLoadError, WaypointSnapshot, WaypointSource,

@@ -8,7 +8,7 @@ test('starts a new flight from the Main Menu after a confirmation', async ({ pag
 
   let dialog = page.getByRole('alertdialog', { name: 'Start a new flight?' });
   await expect(dialog).toContainText(
-    'This resets MC, bugs, ballast, and QNH, and deletes the current flight recording.',
+    'This resets MC, bugs, water, and QNH, and deletes the current flight recording.',
   );
   await dialog.getByRole('button', { name: 'New flight' }).click();
 

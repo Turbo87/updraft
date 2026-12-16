@@ -71,7 +71,6 @@ test('shows a main menu with dedicated routes and top back links', async ({ page
   ).toBeVisible();
 
   let routes = [
-    ['Flight controls', '/flight-controls'],
     ['Settings', '/settings'],
     ['About', '/about'],
   ] as const;
@@ -299,45 +298,6 @@ test('keeps the sun hillshade direction when revisiting map settings', async ({ 
   await page.getByRole('link', { name: 'Back to settings' }).click();
   await page.getByRole('link', { name: 'Map', exact: true }).click();
   await expect(sun).toBeChecked();
-});
-
-test('keeps MC during navigation', async ({ page, app }) => {
-  await app.open('/menu');
-  await expect(page.getByRole('spinbutton')).toHaveCount(0);
-  await page.getByRole('link', { name: 'Flight controls', exact: true }).click();
-  let mc = page.getByRole('spinbutton', { name: 'MC (m/s)' });
-  await expect(mc).toHaveValue('0.0');
-  await mc.fill('1.5');
-  await page.getByRole('heading', { name: 'Flight controls', exact: true }).click();
-  expect(await app.settingsCommands()).toEqual([['setMacCready', 1.5]]);
-  await app.emit({ topic: 'glidePerformance', value: { macCready: 1.5, bugs: 0, ballast: 0 } });
-  await page.getByRole('link', { name: 'Back to main menu' }).click();
-  await page.getByRole('link', { name: 'Flight controls', exact: true }).click();
-  await expect(mc).toHaveValue('1.5');
-});
-
-test('keeps bugs and ballast during navigation', async ({ page, app }) => {
-  await app.open('/flight-controls');
-  let bugs = page.getByRole('spinbutton', { name: 'Bugs (%)', exact: true });
-  await expect(bugs).toHaveValue('0');
-  await bugs.fill('10.5');
-  await page.getByRole('heading').click();
-  let ballast = page.getByRole('spinbutton', { name: 'Ballast (L)', exact: true });
-  await expect(ballast).toHaveValue('0');
-  await ballast.fill('100.5');
-  await page.getByRole('heading').click();
-  expect(await app.settingsCommands()).toEqual([
-    ['setBugs', 10.5],
-    ['setBallast', 100.5],
-  ]);
-  await app.emit({
-    topic: 'glidePerformance',
-    value: { macCready: 0, bugs: 10.5, ballast: 100.5 },
-  });
-  await page.getByRole('link', { name: 'Back to main menu' }).click();
-  await page.getByRole('link', { name: 'Flight controls', exact: true }).click();
-  await expect(bugs).toHaveValue('10.5');
-  await expect(ballast).toHaveValue('100.5');
 });
 
 test('the Data library handles live statuses, file details, and removal', async ({ page, app }) => {

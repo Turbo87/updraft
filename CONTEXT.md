@@ -36,7 +36,7 @@ a frontend connected to the core (local Tauri webview, browser, or secondary cli
 the letters and digits on the tail fin of a glider, such as AB. FlarmNet calls it the call sign.
 
 **Control sheet**:
-a sheet over the Flight View with a few controls for the flight, such as the QNH, opened by the Main Menu.
+a sheet over the Flight View with a few controls for the flight, such as MC or the QNH, opened by the Main Menu.
 
 **CUP**:
 SeeYou waypoint/task file format.
@@ -173,7 +173,7 @@ the reached task points and the start and finish times, derived from the flight 
 the map rendering of the current flight recording. Also called snail trail.
 
 **Values of the day**:
-the values that the pilot sets for one flight, such as MC, bugs, ballast, and the QNH. They do not belong to the aircraft.
+the values that the pilot sets for one flight, such as MC, bugs, the water in each tank, and the QNH. They do not belong to the aircraft.
 
 **Vario**:
 the total-energy vertical speed. It excludes altitude changes that come from airspeed changes. Also called compensated vario.

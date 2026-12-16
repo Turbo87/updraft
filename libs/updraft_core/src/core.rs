@@ -5,9 +5,9 @@ use crate::external_device::{ExternalDevices, InvalidExternalDeviceOrder, Unknow
 use crate::fix::{Fix, FixTime, UtcInstant, UtcTime};
 use crate::input::{
     AddExternalDevice, Bytes, ChangeSetting, ConnectionChanged, DeleteExternalDevice,
-    EditExternalDevice, GetAirspaceSnapshot, Input, InternalGps, ReorderExternalDevices,
-    SetBallast, SetBugs, SetEnergyCompensation, SetExternalDeviceEnabled,
-    SetFlarmPositionCorrection, SetMacCready, SetQnh, Start, Tick, Update, UtcTick,
+    EditExternalDevice, GetAirspaceSnapshot, Input, InternalGps, ReorderExternalDevices, SetBugs,
+    SetEnergyCompensation, SetExternalDeviceEnabled, SetFlarmPositionCorrection, SetMacCready,
+    SetQnh, SetTankWater, SetWater, Start, Tick, Update, UtcTick,
 };
 use crate::ownship::{
     DomainState, GpsCandidate, GpsSnapshot, SourceId, Timed, select_gps_candidate,
@@ -296,7 +296,7 @@ impl Core {
             Topic::TaskSaveFailed(self.task_save_failed),
             Topic::FlightBoundaryQuestion(self.flight_boundary_question),
             Topic::Qnh(self.qnh),
-            Topic::GlidePerformance(self.glide_performance),
+            self.glide_performance_topic(),
         ]
     }
 
@@ -927,17 +927,11 @@ impl Input for RemoveAircraftConfiguration {
 }
 
 fn replace_aircraft(core: &mut Core, aircraft: AircraftProfiles) -> Update<()> {
-    let before = core.instruments();
-    core.aircraft = aircraft;
-    core.sensor_fusion.set_polar(core.glide_polar());
     let mut effects = vec![
-        Effect::emit(Topic::Aircraft(core.aircraft.published())),
-        Effect::PersistAircraft(core.aircraft.clone()),
+        Effect::emit(Topic::Aircraft(aircraft.published())),
+        Effect::PersistAircraft(aircraft.clone()),
     ];
-    let after = core.instruments();
-    if after != before {
-        effects.push(Effect::emit(after.as_topic()));
-    }
+    effects.extend(core.change_glide_performance(|core| core.aircraft = aircraft));
     Update::effects(effects)
 }
 
@@ -986,12 +980,9 @@ impl Input for SetMacCready {
     type Response = ();
 
     fn apply_to(self, core: &mut Core, _: Timestamp) -> Update<()> {
-        if core.glide_performance.mac_cready == self.mac_cready {
-            return Update::empty();
-        }
-        core.glide_performance.mac_cready = self.mac_cready;
-        let topic = Topic::GlidePerformance(core.glide_performance);
-        Update::effects(vec![Effect::emit(topic)])
+        Update::effects(core.change_glide_performance(|core| {
+            core.glide_performance.mac_cready = self.mac_cready;
+        }))
     }
 }
 
@@ -999,39 +990,30 @@ impl Input for SetBugs {
     type Response = ();
 
     fn apply_to(self, core: &mut Core, _: Timestamp) -> Update<()> {
-        if core.glide_performance.bugs == self.bugs {
-            return Update::empty();
-        }
-        let before = core.instruments();
-        core.glide_performance.bugs = self.bugs;
-        core.sensor_fusion.set_polar(core.glide_polar());
-        let topic = Topic::GlidePerformance(core.glide_performance);
-        let mut effects = vec![Effect::emit(topic)];
-        let after = core.instruments();
-        if after != before {
-            effects.push(Effect::emit(after.as_topic()));
-        }
-        Update::effects(effects)
+        Update::effects(core.change_glide_performance(|core| {
+            core.glide_performance.bugs = self.bugs;
+        }))
     }
 }
 
-impl Input for SetBallast {
+impl Input for SetWater {
     type Response = ();
 
     fn apply_to(self, core: &mut Core, _: Timestamp) -> Update<()> {
-        if core.glide_performance.ballast == self.ballast {
-            return Update::empty();
-        }
-        let before = core.instruments();
-        core.glide_performance.ballast = self.ballast;
-        core.sensor_fusion.set_polar(core.glide_polar());
-        let topic = Topic::GlidePerformance(core.glide_performance);
-        let mut effects = vec![Effect::emit(topic)];
-        let after = core.instruments();
-        if after != before {
-            effects.push(Effect::emit(after.as_topic()));
-        }
-        Update::effects(effects)
+        let tanks = core.aircraft.active_water_tanks();
+        Update::effects(core.change_glide_performance(|core| {
+            core.glide_performance.water = self.start.with_total(self.total, &tanks);
+        }))
+    }
+}
+
+impl Input for SetTankWater {
+    type Response = ();
+
+    fn apply_to(self, core: &mut Core, _: Timestamp) -> Update<()> {
+        Update::effects(core.change_glide_performance(|core| {
+            core.glide_performance.water.set(&self.tank, self.amount);
+        }))
     }
 }
 
@@ -1263,7 +1245,7 @@ impl Core {
     fn persist_values_of_the_day(&mut self) -> Option<Effect> {
         let values = ValuesOfTheDay {
             last_ran: self.device_utc?.value,
-            glide_performance: self.glide_performance,
+            glide_performance: self.glide_performance.clone(),
             qnh: self.qnh,
         };
         if let Some(persisted) = &self.persisted_values_of_the_day
@@ -1271,24 +1253,40 @@ impl Core {
         {
             return None;
         }
-        self.persisted_values_of_the_day = Some(values);
+        self.persisted_values_of_the_day = Some(values.clone());
         Some(Effect::PersistValuesOfTheDay(values))
     }
 
-    /// Resets the values of the day and returns the topics that changed.
-    fn reset_values_of_the_day(&mut self) -> Vec<Effect> {
+    /// Runs a change of the glide performance or the aircraft, and returns the
+    /// topics that it changed.
+    fn change_glide_performance(&mut self, change: impl FnOnce(&mut Self)) -> Vec<Effect> {
+        let topic = self.glide_performance_topic();
+        let instruments = self.instruments();
+        change(self);
+        self.apply_glide_performance();
         let mut effects = Vec::new();
-        if self.qnh != Qnh::default() {
-            self.qnh = Qnh::default();
-            effects.push(Effect::emit(Topic::Qnh(self.qnh)));
+        let changed = self.glide_performance_topic();
+        if changed != topic {
+            effects.push(Effect::emit(changed));
         }
-        if self.glide_performance != GlidePerformance::default() {
-            self.glide_performance = GlidePerformance::default();
-            self.sensor_fusion.set_polar(self.glide_polar());
-            let topic = Topic::GlidePerformance(self.glide_performance);
-            effects.push(Effect::emit(topic));
+        let changed = self.instruments();
+        if changed != instruments {
+            effects.push(Effect::emit(changed.as_topic()));
         }
         effects
+    }
+
+    /// Reduces the water to the tanks of the active configuration, and passes the
+    /// polar to the sensor fusion.
+    fn apply_glide_performance(&mut self) {
+        let tanks = self.aircraft.active_water_tanks();
+        let water = &mut self.glide_performance.water;
+        *water = water.reduced_to_fit(&tanks);
+        self.sensor_fusion.set_polar(self.glide_polar());
+    }
+
+    fn glide_performance_topic(&self) -> Topic {
+        Topic::GlidePerformance(self.glide_performance.published(&self.aircraft))
     }
 
     fn glide_polar(&self) -> Option<GlidePolar> {
@@ -1616,7 +1614,7 @@ impl Input for crate::RestoreValuesOfTheDay {
         if self.values.survive_a_start_at(self.utc) {
             core.glide_performance = self.values.glide_performance;
             core.qnh = self.values.qnh;
-            core.sensor_fusion.set_polar(core.glide_polar());
+            core.apply_glide_performance();
         }
         Update::empty()
     }
@@ -1624,15 +1622,17 @@ impl Input for crate::RestoreValuesOfTheDay {
 impl Input for crate::StartNewFlight {
     type Response = ();
     fn apply_to(self, core: &mut Core, _: Timestamp) -> Update<()> {
-        let before = core.instruments();
         core.flight_boundary_question = None;
         core.recorder.start_new_flight();
-        core.sensor_fusion.reset();
-        let mut effects = core.reset_values_of_the_day();
-        let after = core.instruments();
-        if after != before {
-            effects.push(Effect::emit(after.as_topic()));
+        let mut effects = Vec::new();
+        if core.qnh != Qnh::default() {
+            core.qnh = Qnh::default();
+            effects.push(Effect::emit(Topic::Qnh(core.qnh)));
         }
+        effects.extend(core.change_glide_performance(|core| {
+            core.sensor_fusion.reset();
+            core.glide_performance = GlidePerformance::default();
+        }));
         Update::effects(effects)
     }
 }

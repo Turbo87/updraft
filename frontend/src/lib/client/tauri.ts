@@ -356,8 +356,12 @@ export class TauriClient implements UpdraftClient {
     return invoke('continue_flight');
   }
 
-  setBallast(ballast: number): Promise<void> {
-    return invoke('set_ballast', { ballast });
+  setWater(total: number, start: Record<string, number>): Promise<void> {
+    return invoke('set_water', { total, start });
+  }
+
+  setTankWater(tank: string, liters: number): Promise<void> {
+    return invoke('set_tank_water', { tank, amount: liters });
   }
 
   setQnh(qnh: number): Promise<void> {

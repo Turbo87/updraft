@@ -4,7 +4,7 @@ import { goto } from '$app/navigation';
 import { resolve } from '$app/paths';
 import { page } from '$app/state';
 
-type ControlSheetRoute = '/(control-sheet)/qnh';
+type ControlSheetRoute = '/(control-sheet)/performance' | '/(control-sheet)/qnh';
 
 /**
  * Records in the history entry of the Main Menu whether the entry before it is

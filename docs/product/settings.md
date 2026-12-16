@@ -13,10 +13,14 @@ pages:
 
 - `/navigation`
 - `/aircraft`, the [aircraft list](aircraft.md#aircraft-list)
-- `/flight-controls`
+- `/performance`, the [performance sheet](flight-view.md#performance-sheet) for MC,
+  bugs, and the water
 - `/qnh`, the [control sheet](flight-view.md#control-sheets) for the QNH
 - `/settings`
 - `/about`
+
+The first card shows the current MC, bugs, and water beside each other, and the QNH
+below them. The values open their control sheets.
 
 The Main Menu also contains a quit action. It asks for confirmation, stops the
 platform session, and closes the application.
@@ -38,19 +42,21 @@ pages:
 - `/settings/data`
 - `/settings/devices`
 
-Each category page links back to `/settings`. The aircraft list, the Flight
-controls and About pages, and `/settings` link back to `/menu`. Navigation links back to the
+Each category page links back to `/settings`. The aircraft list, the About
+page, and `/settings` link back to `/menu`. Navigation links back to the
 screen that opened it, the Main Menu or the Flight View. Its detail pages keep
 this origin. Device creation and editing use routes below `/settings/devices`.
 
 The root layout keeps the Flight View and map mounted while the Main Menu or a
 Settings route is open. A return to the Flight View therefore keeps temporary map state.
 
-The Flight controls page contains MC, bugs, and ballast. Its MacCready control
-uses the selected vertical-speed unit. MC defaults to 0.0 m/s and accepts finite,
-nonnegative values. It remains active during navigation. The core publishes it
-through the separate `GlidePerformance` topic.
-Settings writes exclude the [values of the day](#values-of-the-day).
+The [performance sheet](flight-view.md#performance-sheet) changes MC, bugs, and the
+water. The core publishes the three values through the separate `glidePerformance`
+topic. Settings writes exclude the [values
+of the day](#values-of-the-day).
+
+MC defaults to 0.0 m/s and accepts finite, nonnegative values. It remains active
+during navigation.
 
 Bugs specifies the percentage of clean performance lost. Zero means clean,
 and 10% means a 10% loss. Fractional percentages are accepted. Values must be
@@ -58,11 +64,12 @@ at least zero and less than 100%. Bugs defaults to zero. It adjusts the active
 polar and updates netto immediately. Changing the aircraft retains the current
 bugs value.
 
-Ballast specifies litres of water added to the active polar's reference mass,
-at 1 kg per litre. It accepts finite, nonnegative values and defaults to zero.
-It adjusts the active polar and netto. Changing the aircraft
-retains the current ballast value. MC, bugs, and ballast changes also request
-new waypoint arrival calculations.
+The water is a separate amount for each [tank](aircraft.md#water-ballast) of the
+active configuration, from zero to the capacity of the tank. All tanks are empty by
+default. Updraft adds the water to the reference mass of the active polar, at 1 kg
+per litre, and updates netto immediately. A change of the aircraft can [reduce the
+water](aircraft.md#water-in-the-tanks). A change of MC, bugs, or the water also
+requests new waypoint arrival calculations.
 
 QNH specifies the local sea-level pressure in hPa. It defaults to 1013 hPa, the
 standard pressure without its fraction, and accepts values from 850 hPa to
@@ -73,7 +80,7 @@ to altitudes above mean sea level.
 
 ## Values of the day
 
-MC, bugs, ballast, and the QNH are the values of the day. Two events reset them
+MC, bugs, the water, and the QNH are the values of the day. Two events reset them
 to their defaults:
 
 - Updraft starts 3 or more hours after it last ran.
@@ -154,7 +161,7 @@ Unit settings are independent selections for:
 - wing loading: kg/m² or lb/ft². This selection also sets the unit of the wing
   area, m² or ft².
 - volume: litres or US gallons. The [water tanks](aircraft.md#water-ballast) of an
-  aircraft use it. The ballast on the Flight controls page always uses litres.
+  aircraft and the water in them use it.
 
 The core and protocol retain canonical SI values. Frontend presentation code
 converts and formats values with the active unit settings.

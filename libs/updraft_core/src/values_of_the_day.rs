@@ -8,7 +8,7 @@ const MAX_GAP_MILLISECONDS: i64 = 3 * 60 * 60 * 1000;
 const PERSIST_INTERVAL_MILLISECONDS: u64 = 60 * 1000;
 
 /// The values that the pilot sets for one flight, as the shell stores them.
-#[derive(Clone, Copy, Debug, PartialEq, Deserialize, Serialize)]
+#[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ValuesOfTheDay {
     /// The shell UTC at which Updraft last ran.
@@ -38,7 +38,9 @@ impl ValuesOfTheDay {
             .last_ran
             .unix_milliseconds()
             .abs_diff(last_ran.unix_milliseconds());
-        age >= PERSIST_INTERVAL_MILLISECONDS || Self { last_ran, ..*self } != *persisted
+        age >= PERSIST_INTERVAL_MILLISECONDS
+            || self.glide_performance != persisted.glide_performance
+            || self.qnh != persisted.qnh
     }
 }
 
@@ -49,7 +51,7 @@ impl ValuesOfTheDay {
 /// core persists its current values at that input.
 ///
 /// [`UtcTick`]: crate::UtcTick
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Debug)]
 pub struct RestoreValuesOfTheDay {
     pub values: ValuesOfTheDay,
     /// The shell UTC at startup.

@@ -96,7 +96,7 @@ Symbol and runway-outline colours use the unrounded result:
 - Red means arrival below the reserve and at or below field elevation.
 
 The calculation uses fused MSL altitude, the active polar with current bugs
-and ballast, and the selected MacCready value. GNSS altitude alone can supply
+and water, and the selected MacCready value. GNSS altitude alone can supply
 the fused altitude. The last known wind remains usable after it becomes stale
 or its estimator resets. When no wind estimate exists, the calculation assumes
 zero wind.

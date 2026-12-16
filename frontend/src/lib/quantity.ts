@@ -3,6 +3,7 @@ import type { VolumeUnit } from '#lib/protocol/generated/VolumeUnit.js';
 import type { WingLoadingUnit } from '#lib/protocol/generated/WingLoadingUnit.js';
 import type { AltitudeUnit, SpeedUnit, VerticalSpeedUnit } from './units.js';
 
+import { getLocale } from './paraglide/runtime.js';
 import { convertAltitude, convertSpeed, convertVerticalSpeed } from './units.js';
 
 const KILOGRAMS_PER_POUND = 0.45359237;
@@ -35,6 +36,15 @@ export function sinkQuantity(unit: VerticalSpeedUnit): Quantity {
   return { unit, factor: convertVerticalSpeed(1, unit), decimals: decimals[unit] };
 }
 
+export function macCreadyQuantity(unit: VerticalSpeedUnit): Quantity {
+  let decimals = unit === 'ft/min' ? 0 : 1;
+  return {
+    unit,
+    factor: convertVerticalSpeed(1, unit),
+    decimals: { min: decimals, max: decimals },
+  };
+}
+
 export function massQuantity(unit: MassUnit): Quantity {
   return {
     unit,
@@ -51,6 +61,16 @@ export function wingAreaQuantity(unit: WingLoadingUnit): Quantity {
     : { unit: 'ft²', factor: 1 / SQUARE_METERS_PER_SQUARE_FOOT, decimals };
 }
 
+export function wingLoadingQuantity(unit: WingLoadingUnit): Quantity {
+  return unit === 'kg/m²'
+    ? { unit, factor: 1, decimals: { min: 1, max: 1 } }
+    : {
+        unit,
+        factor: SQUARE_METERS_PER_SQUARE_FOOT / KILOGRAMS_PER_POUND,
+        decimals: { min: 2, max: 2 },
+      };
+}
+
 /** Returns the quantity for a volume in liters. */
 export function volumeQuantity(unit: VolumeUnit): Quantity {
   return unit === 'L'
@@ -58,7 +78,21 @@ export function volumeQuantity(unit: VolumeUnit): Quantity {
     : { unit, factor: 1 / LITERS_PER_US_GALLON, decimals: { min: 0, max: 2 } };
 }
 
-/** Returns the rounded number without its unit. */
+/** Returns the rounded number without its unit for a text, in the format of the current locale. */
+export function formatDisplayQuantity(value: number, { factor, decimals }: Quantity): string {
+  return formatDisplayNumber(value * factor, decimals);
+}
+
+/** Returns the rounded number in the format of the current locale. */
+export function formatDisplayNumber(value: number, decimals: Quantity['decimals']): string {
+  return new Intl.NumberFormat(getLocale(), {
+    minimumFractionDigits: decimals.min,
+    maximumFractionDigits: decimals.max,
+    useGrouping: false,
+  }).format(value);
+}
+
+/** Returns the rounded number without its unit for a number field, with a decimal point. */
 export function formatQuantity(value: number, { factor, decimals }: Quantity): string {
   let text = (value * factor).toFixed(decimals.max);
   let removable = decimals.max - decimals.min;

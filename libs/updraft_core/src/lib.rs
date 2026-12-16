@@ -49,9 +49,9 @@ mod waypoints;
 pub use aircraft::{
     AddAircraftError, AddConfigurationError, Aircraft, AircraftChange, AircraftConfiguration,
     AircraftConfigurationId, AircraftConfigurationSource, AircraftId, AircraftProfiles,
-    ChangeAircraftError, ConfigurationNameError, InvalidRadioId, NewAircraft, PublishedAircraft,
-    PublishedAircraftConfiguration, PublishedAircraftProfiles, RadioId, RemoveAircraftError,
-    RemoveConfigurationError, UnknownAircraft,
+    ChangeAircraftError, ConfigurationNameError, EmptyMass, InvalidRadioId, NewAircraft,
+    PublishedAircraft, PublishedAircraftConfiguration, PublishedAircraftProfiles, RadioId,
+    RemoveAircraftError, RemoveConfigurationError, UnknownAircraft,
 };
 pub use aircraft_flaps::{FlapSetting, Flaps, InvalidFlaps};
 pub use aircraft_polar::{

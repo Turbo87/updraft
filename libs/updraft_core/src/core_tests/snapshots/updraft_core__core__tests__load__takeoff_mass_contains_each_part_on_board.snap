@@ -9,6 +9,7 @@ expression: load(&core)
     "mass": 85.0
   },
   "takeoffMass": {
+    "emptyMassFromPreset": false,
     "items": [
       {
         "kilograms": 370.0,

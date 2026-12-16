@@ -3,6 +3,7 @@ source: libs/updraft_core/src/core_tests/load.rs
 expression: "load(&core)[\"takeoffMass\"]"
 ---
 {
+  "emptyMassFromPreset": false,
   "items": [
     {
       "kilograms": 262.5,

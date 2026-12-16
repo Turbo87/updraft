@@ -128,7 +128,7 @@ pub struct AircraftConfiguration {
     #[serde(default)]
     pub olc_handicap: Option<Handicap>,
     /// The mass from the weighing report, without removable equipment and trim
-    /// ballast. No preset has it.
+    /// ballast. It replaces the typical mass from the preset.
     #[serde(default)]
     pub empty_mass: Option<PositiveMass>,
     /// The maximum takeoff mass that replaces the mass from the preset.
@@ -222,9 +222,13 @@ impl AircraftProfiles {
     }
 
     /// Returns the empty mass of the active configuration, or `None` if it has none.
-    pub fn active_empty_mass(&self) -> Option<PositiveMass> {
-        let (_, configuration) = self.active()?;
-        configuration.empty_mass
+    pub fn active_empty_mass(&self) -> Option<EmptyMass> {
+        let (aircraft, configuration) = self.active()?;
+        let own = configuration.empty_mass;
+        Some(EmptyMass {
+            mass: own.or_else(|| aircraft.preset_empty_mass())?,
+            from_preset: own.is_none(),
+        })
     }
 
     /// Returns the maximum takeoff mass of the active configuration, or `None` if it has
@@ -500,8 +504,9 @@ impl AircraftProfiles {
                 configuration_id,
                 empty_mass,
             } => {
+                let preset = aircraft.preset_empty_mass();
                 let (configuration, _) = aircraft.configuration_mut(configuration_id)?;
-                configuration.empty_mass = empty_mass;
+                configuration.empty_mass = empty_mass.filter(|mass| Some(*mass) != preset);
             }
             AircraftChange::MaxTakeoffMass {
                 configuration_id,
@@ -615,6 +620,12 @@ impl Aircraft {
 
     fn preset(&self) -> Option<&'static Preset> {
         preset(self.preset_id.as_deref()?)
+    }
+
+    /// Returns the typical empty mass from the preset. All its configurations have the same.
+    fn preset_empty_mass(&self) -> Option<PositiveMass> {
+        let empty_mass = self.preset()?.typical_empty_mass?;
+        PositiveMass::try_from(empty_mass.as_kilograms()).ok()
     }
 
     fn preset_seats(&self) -> Option<SeatLayout> {
@@ -755,7 +766,8 @@ impl Aircraft {
             preset_dmst_index,
             olc_handicap: configuration.olc_handicap.or(preset_olc_handicap),
             preset_olc_handicap,
-            empty_mass: configuration.empty_mass,
+            empty_mass: configuration.empty_mass.or(self.preset_empty_mass()),
+            preset_empty_mass: self.preset_empty_mass(),
             max_takeoff_mass: self.max_takeoff_mass(configuration),
             preset_max_takeoff_mass: preset.and_then(preset_max_takeoff_mass),
         }
@@ -780,6 +792,15 @@ impl Aircraft {
                 .collect(),
         }
     }
+}
+
+/// The empty mass of the active configuration.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct EmptyMass {
+    pub mass: PositiveMass,
+    /// Whether this is the typical mass from the preset. The mass of the real aircraft is
+    /// then not known.
+    pub from_preset: bool,
 }
 
 /// The values that the pilot enters to add an aircraft.
@@ -918,7 +939,8 @@ pub enum AircraftChange {
         configuration_id: AircraftConfigurationId,
         olc_handicap: Option<Handicap>,
     },
-    /// Sets the empty mass. `null` removes it.
+    /// Replaces the typical empty mass from the preset. `null` or the same mass restores
+    /// the mass from the preset.
     EmptyMass {
         configuration_id: AircraftConfigurationId,
         empty_mass: Option<PositiveMass>,
@@ -1030,9 +1052,13 @@ pub struct PublishedAircraftConfiguration {
     /// is also `null` without a preset, or if this version of Updraft does not know the
     /// configuration.
     pub preset_olc_handicap: Option<Handicap>,
-    /// The mass from the weighing report, without removable equipment and trim
-    /// ballast, or `null` if the pilot did not enter it.
+    /// The empty mass that the pilot entered or the typical mass from the preset. It
+    /// excludes removable equipment and trim ballast.
     pub empty_mass: Option<PositiveMass>,
+    /// The typical empty mass from the preset, or `null` if the preset does not have it.
+    /// It is also `null` without a preset, or if this version of Updraft does not know
+    /// the preset.
+    pub preset_empty_mass: Option<PositiveMass>,
     /// The maximum takeoff mass, with water, that the pilot entered or the mass from
     /// the preset.
     pub max_takeoff_mass: Option<PositiveMass>,

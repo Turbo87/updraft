@@ -47,6 +47,13 @@
   }}
 />
 <Story
+  name="Typical empty mass"
+  args={{
+    performance: glidePerformanceFixture({ wingLoadingKilogramsPerSquareMeter: 33.1 }),
+    load: loadFixture({ takeoffMass: { ...takeoffMassFixture(), emptyMassFromPreset: true } }),
+  }}
+/>
+<Story
   name="Too heavy"
   args={{
     performance,

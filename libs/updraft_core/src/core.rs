@@ -1335,12 +1335,12 @@ impl Core {
         change(self);
         self.apply_glide_performance();
         let mut effects = Vec::new();
-        let changed = self.glide_performance_topic();
-        if changed != topic {
-            effects.push(Effect::emit(changed));
-        }
         let changed = self.load_topic();
         if changed != load {
+            effects.push(Effect::emit(changed));
+        }
+        let changed = self.glide_performance_topic();
+        if changed != topic {
             effects.push(Effect::emit(changed));
         }
         let changed = self.instruments();

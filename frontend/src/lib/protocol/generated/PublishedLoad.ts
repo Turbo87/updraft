@@ -12,6 +12,6 @@ export type PublishedLoad = {
  */
 secondPerson: SecondPerson | null, baggage: BaggageMass, 
 /**
- * `null` if the active configuration has no empty mass.
+ * `null` if neither the pilot nor the preset supplies the empty mass.
  */
 takeoffMass: TakeoffMass | null, };

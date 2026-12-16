@@ -102,10 +102,16 @@ olcHandicap: Handicap | null,
  */
 presetOlcHandicap: Handicap | null, 
 /**
- * The mass from the weighing report, without removable equipment and trim
- * ballast, or `null` if the pilot did not enter it.
+ * The empty mass that the pilot entered or the typical mass from the preset. It
+ * excludes removable equipment and trim ballast.
  */
 emptyMass: PositiveMass | null, 
+/**
+ * The typical empty mass from the preset, or `null` if the preset does not have it.
+ * It is also `null` without a preset, or if this version of Updraft does not know
+ * the preset.
+ */
+presetEmptyMass: PositiveMass | null, 
 /**
  * The maximum takeoff mass, with water, that the pilot entered or the mass from
  * the preset.

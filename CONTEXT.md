@@ -60,7 +60,7 @@ _Avoid_: inferred airspeed, estimated airspeed
 a connected instrument (GPS, vario, FLARM). Never a phone/tablet running the app, which is a client.
 
 **Empty mass**:
-the mass from the weighing report of an aircraft, without removable equipment and trim ballast.
+the mass from the weighing report of an aircraft, without removable equipment and trim ballast. A preset has only a typical empty mass.
 
 **Emergency mode**:
 the navigation-target mode that shows up to three suitable landables and highlights the one currently selected.

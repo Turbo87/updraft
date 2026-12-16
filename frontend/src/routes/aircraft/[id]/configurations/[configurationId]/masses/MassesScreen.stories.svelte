@@ -24,6 +24,10 @@
 
 <Story name="Preset" />
 <Story
+  name="Not in the preset"
+  args={{ configuration: { ...configuration, emptyMass: null, presetEmptyMass: null } }}
+/>
+<Story
   name="Own values"
   args={{ configuration: { ...configuration, emptyMass: 262.5, maxTakeoffMass: 500 } }}
 />

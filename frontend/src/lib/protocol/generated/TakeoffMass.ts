@@ -11,7 +11,12 @@ export type TakeoffMass = {
 /**
  * The empty aircraft, the pilot, and all other parts that are not empty.
  */
-items: Array<MassItem>, totalKilograms: number, 
+items: Array<MassItem>, 
+/**
+ * Whether the empty mass is the typical mass from the preset. The takeoff mass is then
+ * an estimate.
+ */
+emptyMassFromPreset: boolean, totalKilograms: number, 
 /**
  * The maximum takeoff mass, or `null` if the active configuration has none.
  */

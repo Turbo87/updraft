@@ -14,5 +14,10 @@ export function takeoffMassFixture(items: MassItem[] = [], max: number | null = 
     { part: { type: 'pilot' }, kilograms: 85 },
     ...items,
   ];
-  return { items: all, totalKilograms: all.reduce((sum, item) => sum + item.kilograms, 0), max };
+  return {
+    items: all,
+    emptyMassFromPreset: false,
+    totalKilograms: all.reduce((sum, item) => sum + item.kilograms, 0),
+    max,
+  };
 }

@@ -17,7 +17,7 @@ tap lists its parts. Without an empty mass, it asks for this mass instead.
   import MassBar from './MassBar.svelte';
 
   type Props = {
-    /** `null` if the active configuration has no empty mass. */
+    /** `null` if neither the pilot nor the preset supplies the empty mass. */
     takeoffMass: TakeoffMass | null;
     /** The wing loading in kg/m², or `null` without a wing area. */
     wingLoading: number | null;
@@ -71,11 +71,23 @@ tap lists its parts. Without an empty mass, it asks for this mass instead.
       {#each takeoffMass.items as { part, kilograms } (part)}
         <li>
           <span aria-hidden="true" class="color" style:background={partColor(part)}></span>
-          <span class="label">{partLabel(part)}</span>
+          <span class="label">
+            {partLabel(part)}
+            {#if part.type === 'emptyAircraft' && takeoffMass.emptyMassFromPreset}
+              <small>{m.mass_typical()}</small>
+            {/if}
+          </span>
           <strong>{formatDisplayQuantity(kilograms, mass)}&nbsp;{mass.unit}</strong>
         </li>
       {/each}
     </ul>
+    {#if takeoffMass.emptyMassFromPreset}
+      <div class="enter">
+        <Button size="large" variant="secondary" onclick={onEnterEmptyMass}>
+          {m.enter_own_empty_mass()}
+        </Button>
+      </div>
+    {/if}
   {/if}
 </SheetDialog>
 
@@ -169,6 +181,17 @@ tap lists its parts. Without an empty mass, it asks for this mass instead.
     flex: 1;
     min-width: 0;
     overflow-wrap: anywhere;
+  }
+
+  small {
+    display: block;
+    color: var(--color-text-muted);
+    font: var(--text-caption);
+  }
+
+  .enter {
+    display: grid;
+    margin-block-start: var(--space-4);
   }
 
   strong {

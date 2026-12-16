@@ -184,7 +184,7 @@ fn changed_aircraft_publishes_the_glide_performance() {
     };
     let effects = core.apply(change, at(0)).effects;
     let changed = glide_performance(&core);
-    assert_some_eq!(changed.wing_loading_kilograms_per_square_meter, 28.5);
+    assert_some_eq!(changed.wing_loading_kilograms_per_square_meter, 22.25);
     assert!(effects.contains(&Effect::emit(Topic::GlidePerformance(changed))));
 
     let name = AircraftChange::TypeName {
@@ -247,8 +247,8 @@ fn changed_water_tanks_reduce_the_water_to_fit() {
     let expected = [("wing".into(), 80.), ("Aft".into(), 0.)];
     assert_eq!(water_in_tanks(&core), expected);
     let polar = assert_some!(core.apply(GetGlideSnapshot, at(0)).response.polar);
-    let water = polar.total_mass() - polar.reference_mass();
-    assert_eq!(water.as_kilograms(), 80.);
+    // The empty aircraft, the pilot, and the water
+    assert_eq!(polar.total_mass().as_kilograms(), 290. + 85. + 80.);
 
     // The preset has the tail tank again, but its water is lost.
     assert_ok!(core.apply(change_water_tanks(None), at(0)).response);
@@ -916,7 +916,7 @@ fn own_handicaps_replace_single_handicaps_from_the_preset() {
 }
 
 #[test]
-fn own_masses_replace_the_maximum_takeoff_mass_from_the_preset() {
+fn own_masses_replace_single_masses_from_the_preset() {
     let empty =
         |mass| change_configuration(serde_json::json!({ "type": "emptyMass", "emptyMass": mass }));
     let max = |mass| {
@@ -927,7 +927,7 @@ fn own_masses_replace_the_maximum_takeoff_mass_from_the_preset() {
     let stored = profiles("ls-8", "15m");
     let mut core = core_with(stored.clone());
 
-    // `emptyMass`, `maxTakeoffMass`, and `presetMaxTakeoffMass`
+    // `emptyMass`, `presetEmptyMass`, `maxTakeoffMass`, and `presetMaxTakeoffMass`
     let mut apply = |change| {
         let update = core.apply(change, at(0));
         assert_ok!(update.response);
@@ -935,16 +935,21 @@ fn own_masses_replace_the_maximum_takeoff_mass_from_the_preset() {
         let json = assert_ok!(serde_json::to_value(
             &persisted.published().aircraft[0].configurations[0]
         ));
-        let values = ["emptyMass", "maxTakeoffMass", "presetMaxTakeoffMass"];
+        let values = [
+            "emptyMass",
+            "presetEmptyMass",
+            "maxTakeoffMass",
+            "presetMaxTakeoffMass",
+        ];
         (persisted, values.map(|name| json[name].as_f64()))
     };
     let (_, values) = apply(empty(Some(262.5)));
-    assert_eq!(values, [Some(262.5), Some(525.), Some(525.)]);
+    assert_eq!(values, [Some(262.5), Some(270.), Some(525.), Some(525.)]);
     let (_, values) = apply(max(Some(500.)));
-    assert_eq!(values, [Some(262.5), Some(500.), Some(525.)]);
+    assert_eq!(values, [Some(262.5), Some(270.), Some(500.), Some(525.)]);
 
     let (_, values) = apply(empty(None));
-    assert_eq!(values, [None, Some(500.), Some(525.)]);
+    assert_eq!(values, [Some(270.), Some(270.), Some(500.), Some(525.)]);
     let (restored, _) = apply(max(Some(525.)));
     assert_eq!(restored, stored);
 }

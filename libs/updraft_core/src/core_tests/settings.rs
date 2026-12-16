@@ -13,14 +13,16 @@ use crate::{
     SetQnh,
 };
 use claims::{assert_ok, assert_some_eq};
-use updraft_units::Pressure;
+use updraft_units::{Mass, Pressure};
 
 #[test]
 fn glide_performance_is_published_and_is_not_a_setting() {
     let mut core = Core::new(SettingsSnapshot::default());
     let aircraft = core.aircraft.clone();
     let topic = |performance: &GlidePerformance| {
-        Topic::GlidePerformance(performance.published(&aircraft, None, false))
+        // The empty aircraft, the pilot, and the water
+        let mass = Mass::from_kilograms(270. + 85. + performance.water.total());
+        Topic::GlidePerformance(performance.published(&aircraft, Some(mass), false))
     };
     let initial = topic(&GlidePerformance::default());
     assert_some_eq!(core.topics().last(), &initial);
@@ -52,7 +54,9 @@ fn glide_performance_is_published_and_is_not_a_setting() {
         ..performance
     };
     let effects = core.apply(set.clone(), at(1)).effects;
-    assert_eq!(effects, vec![Effect::emit(topic(&performance))]);
+    // The water also changes the takeoff mass.
+    assert_eq!(effects[0], Effect::emit(core.load_topic()));
+    assert_eq!(effects[1..], [Effect::emit(topic(&performance))]);
     assert_eq!(core.apply(set, at(1)).effects, vec![]);
 
     let change = ChangeSetting::Locale { locale: Locale::De };
@@ -146,12 +150,8 @@ fn setting_locale_updates_the_topic_and_requests_persistence() {
             Topic::TaskSaveFailed(false),
             Topic::FlightBoundaryQuestion(None),
             Topic::Qnh(Qnh::default()),
-            Topic::Load(crate::Load::default().published(None)),
-            Topic::GlidePerformance(GlidePerformance::default().published(
-                &core.aircraft,
-                None,
-                false
-            )),
+            core.load_topic(),
+            core.glide_performance_topic(),
         ]
     );
 }
@@ -215,12 +215,8 @@ fn setting_units_updates_the_topic_and_requests_persistence() {
             Topic::TaskSaveFailed(false),
             Topic::FlightBoundaryQuestion(None),
             Topic::Qnh(Qnh::default()),
-            Topic::Load(crate::Load::default().published(None)),
-            Topic::GlidePerformance(GlidePerformance::default().published(
-                &core.aircraft,
-                None,
-                false
-            )),
+            core.load_topic(),
+            core.glide_performance_topic(),
         ]
     );
 }

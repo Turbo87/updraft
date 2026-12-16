@@ -23,7 +23,8 @@
   let { configuration, subtitle, units, backHref, backLabel, onChange }: Props = $props();
 
   let configurationId = $derived(configuration.id);
-  let { emptyMass, maxTakeoffMass, presetMaxTakeoffMass } = $derived(configuration);
+  let { emptyMass, presetEmptyMass, maxTakeoffMass, presetMaxTakeoffMass } =
+    $derived(configuration);
   let quantity = $derived(massQuantity(units.mass));
 
   function massText(value: number | null): string | null {
@@ -52,8 +53,11 @@
           placeholder={m.mass_unknown()}
           inputmode="decimal"
           value={massText(emptyMass) ?? ''}
-          presetValue={null}
-          hint={() => m.empty_mass_hint()}
+          presetValue={massText(presetEmptyMass)}
+          hint={() =>
+            presetEmptyMass !== null && emptyMass === presetEmptyMass
+              ? m.typical_empty_mass_hint()
+              : m.empty_mass_hint()}
           {validate}
           onSave={(text) =>
             onChange({ type: 'emptyMass', configurationId, emptyMass: parseMass(text) })}

@@ -71,7 +71,7 @@ exports[`FakeClient > delivers onboarding topics when a subscriber connects 1`] 
           "configurations": [
             {
               "dmstIndex": 108,
-              "emptyMass": null,
+              "emptyMass": 270,
               "flaps": {
                 "referenceMassKilograms": null,
                 "settings": [],
@@ -112,6 +112,7 @@ exports[`FakeClient > delivers onboarding topics when a subscriber connects 1`] 
               },
               "presetConfigurationId": "15m",
               "presetDmstIndex": 108,
+              "presetEmptyMass": 270,
               "presetFlaps": {
                 "referenceMassKilograms": null,
                 "settings": [],

@@ -27,6 +27,21 @@ test('asks for the empty mass and returns to the flight setup', async ({ page, a
   await expect(page.getByRole('button', { name: 'Takeoff mass' })).toContainText('348 of 525 kg');
 });
 
+test('replaces the typical empty mass from the details', async ({ page, app }) => {
+  await app.open('/flight-setup');
+  let takeoffMass = { ...takeoffMassFixture(), emptyMassFromPreset: true };
+  await app.emit({ topic: 'load', value: loadFixture({ takeoffMass }) });
+  await page.getByRole('button', { name: 'Takeoff mass' }).click();
+  await page.getByRole('button', { name: 'Enter your empty mass' }).click();
+
+  await expect(page.getByRole('dialog')).toBeHidden();
+  await expect(page.getByRole('textbox', { name: 'Empty mass' })).toHaveValue('270');
+  // The system Back button returns to the flight setup, without the details.
+  await page.goBack();
+  await expect(page).toHaveURL(/\/flight-setup\?/);
+  await expect(page.getByRole('dialog')).toBeHidden();
+});
+
 test('changes the crew and the water', async ({ page, app }) => {
   let pilot = pilotsFixture().activePilotId;
   let fleet = fleetFixture();

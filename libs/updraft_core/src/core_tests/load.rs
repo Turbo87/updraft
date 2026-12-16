@@ -125,8 +125,13 @@ fn takeoff_mass_replaces_the_reference_mass_of_the_polar() {
 }
 
 #[test]
-fn missing_empty_mass_leaves_the_reference_mass_of_the_polar() {
+fn preset_supplies_a_typical_empty_mass() {
     let mut core = core_with(LS_8);
+    assert_eq!(
+        load(&core)["takeoffMass"]["emptyMassFromPreset"],
+        json!(false)
+    );
+
     let empty_mass = crate::AircraftChange::EmptyMass {
         configuration_id: AircraftConfigurationId(LS_8),
         empty_mass: None,
@@ -136,11 +141,31 @@ fn missing_empty_mass_leaves_the_reference_mass_of_the_polar() {
         change: empty_mass,
     };
     assert_ok!(core.apply(remove, at(0)).response);
-    core.apply(fill(100.), at(0));
+    assert_eq!(
+        load(&core)["takeoffMass"]["emptyMassFromPreset"],
+        json!(true)
+    );
+    assert_eq!(flying_mass(&mut core), 355.);
+}
+
+#[test]
+fn missing_empty_mass_leaves_the_reference_mass_of_the_polar() {
+    let mut core = core_with(LS_8);
+    // The preset of the LS 8 Jet has no empty mass.
+    let profiles = json!({
+        "activeAircraftId": LS_8,
+        "activeConfigurationId": LS_8,
+        "aircraft": [{
+            "id": LS_8,
+            "presetId": "ls-8-jet",
+            "configurations": [{ "id": LS_8, "presetConfigurationId": "15m" }],
+        }],
+    });
+    core.aircraft = assert_ok!(serde_json::from_value(profiles));
     change(&mut core, json!({ "type": "baggage", "baggage": 5. }));
 
     assert_eq!(load(&core)["takeoffMass"], json!(null));
-    assert_eq!(flying_mass(&mut core), 446.5);
+    assert_eq!(flying_mass(&mut core), 346.5);
 }
 
 #[test]

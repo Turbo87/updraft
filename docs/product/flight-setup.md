@@ -21,7 +21,11 @@ maximum uses the rounded numbers.
 A takeoff mass above the maximum causes a warning on the card and in the Main Menu. It does
 not block the pilot. Without a maximum takeoff mass, the card shows only the mass.
 
-Without an [empty mass](aircraft.md#masses), the card says that the takeoff mass is not
+With the [typical empty mass](aircraft.md#masses) of the preset, the takeoff mass is an
+estimate. Only the list of the masses asks the pilot to check the value. It has a button for
+the mass from the weighing report.
+
+Without an empty mass, the card says that the takeoff mass is not
 known. It shows no wing loading, because this value does not follow the crew and the
 baggage. A button opens the page with the masses of the active configuration. Back returns
 to the flight setup.
@@ -76,7 +80,8 @@ The takeoff mass is the sum of these masses:
 The takeoff mass follows the water, so it decreases during a [water
 dump](flight-view.md#water-dump).
 
-Updraft knows the takeoff mass only with an [empty mass](aircraft.md#masses). Without it,
+Updraft knows the takeoff mass only with an empty mass, which the pilot entered or the
+preset supplies. Some presets and an aircraft without a preset have none. Without it,
 Updraft uses the reference mass of the polar plus the water for all calculations. The load
 then has no effect.
 

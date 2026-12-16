@@ -52,7 +52,7 @@ describe('AircraftScreen.svelte', () => {
       ['Water ballast No tanks', 'water-ballast'],
       ['Speeds No VNE', 'speeds'],
       ['Flaps No flaps', 'flaps'],
-      ['Masses No empty mass, max. 600 kg', 'masses'],
+      ['Masses Empty 360 kg, max. 600 kg', 'masses'],
       ['Handicaps DMSt 92, OLC 92', 'handicaps'],
     ]) {
       await expect

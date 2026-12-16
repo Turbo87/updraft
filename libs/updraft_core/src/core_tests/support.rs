@@ -178,10 +178,15 @@ pub fn fill(liters: f64) -> SetWater {
     }
 }
 
-/// Returns the topics with MC, bugs, water, and the QNH.
+/// Returns the topics with MC, bugs, water, the load, and the QNH.
 pub fn values_of_the_day(core: &Core) -> Vec<Topic> {
     let mut topics = core.topics();
-    topics.retain(|topic| matches!(topic, Topic::GlidePerformance(_) | Topic::Qnh(_)));
+    topics.retain(|topic| {
+        matches!(
+            topic,
+            Topic::GlidePerformance(_) | Topic::Load(_) | Topic::Qnh(_)
+        )
+    });
     topics
 }
 

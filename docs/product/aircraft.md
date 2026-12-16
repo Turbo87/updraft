@@ -14,9 +14,7 @@ does not have an own value.
 
 An aircraft without a preset stores all its values. Its first configuration has no
 name. The polar, the wing area, the water tanks, the speeds, the flap settings, the
-handicaps, the maximum takeoff mass, and the seats are empty until the pilot enters them.
-
-No preset has an empty mass, because it comes from the weighing report of each aircraft.
+handicaps, the masses, and the seats are empty until the pilot enters them.
 
 The name of a configuration can replace the name from the preset. All
 configurations of an aircraft have different names. Uppercase and lowercase
@@ -339,12 +337,14 @@ The page at `/aircraft/<id>/configurations/<id>/masses` changes the two masses o
 configuration. They use the [display units](settings.md#display-units).
 
 - **Empty mass:** the mass from the weighing report, without removable equipment and trim
-  ballast. No preset has it.
+  ballast. Many presets have a typical mass of the type. The real mass differs, for example
+  because of the instruments. The page therefore asks for it while it shows the typical
+  mass.
 - **Maximum takeoff mass:** the mass with water.
 
 Updraft saves each value when the pilot leaves the field, like a text on the identity
-page. Each mass must be above zero. An empty field removes the empty mass. For the maximum
-takeoff mass, an empty field or the button beside it restores the value of the preset.
+page. Each mass must be above zero. An empty field or the button beside it restores the
+value of the preset. Without a value from the preset, an empty field shows "Not set".
 
 The page only warns when the empty mass is not below the maximum takeoff mass, because the
 pilot changes the values one at a time.

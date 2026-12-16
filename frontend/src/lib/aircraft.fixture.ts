@@ -60,6 +60,7 @@ function presetConfiguration(
   waterTanks: WaterTanks,
   speeds: AircraftSpeeds,
   handicap: number,
+  emptyMass: number,
   maxTakeoffMass: number,
 ): PublishedAircraftConfiguration {
   return {
@@ -81,7 +82,8 @@ function presetConfiguration(
     presetDmstIndex: handicap,
     olcHandicap: handicap,
     presetOlcHandicap: handicap,
-    emptyMass: null,
+    emptyMass,
+    presetEmptyMass: emptyMass,
     maxTakeoffMass,
     presetMaxTakeoffMass: maxTakeoffMass,
   };
@@ -115,6 +117,7 @@ export function aircraftFixture(): PublishedAircraftProfiles {
             LS8_WATER_TANKS,
             LS8_SPEEDS,
             108,
+            270,
             525,
           ),
         ],
@@ -151,6 +154,7 @@ export function fleetFixture(): PublishedAircraftProfiles {
             LS8_WATER_TANKS,
             LS8_SPEEDS,
             108,
+            270,
             525,
           ),
           presetConfiguration(
@@ -162,6 +166,7 @@ export function fleetFixture(): PublishedAircraftProfiles {
             LS8_WATER_TANKS,
             LS8_SPEEDS,
             114,
+            270,
             575,
           ),
         ],
@@ -186,6 +191,7 @@ export function fleetFixture(): PublishedAircraftProfiles {
             [],
             NO_SPEEDS,
             92,
+            360,
             600,
           ),
         ],

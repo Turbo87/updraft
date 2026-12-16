@@ -117,7 +117,7 @@ pub struct PublishedLoad {
     /// `null` if the pilot flies alone.
     pub second_person: Option<SecondPerson>,
     pub baggage: BaggageMass,
-    /// `null` if the active configuration has no empty mass.
+    /// `null` if neither the pilot nor the preset supplies the empty mass.
     pub takeoff_mass: Option<TakeoffMass>,
 }
 
@@ -130,6 +130,9 @@ pub struct PublishedLoad {
 pub struct TakeoffMass {
     /// The empty aircraft, the pilot, and all other parts that are not empty.
     pub items: Vec<MassItem>,
+    /// Whether the empty mass is the typical mass from the preset. The takeoff mass is then
+    /// an estimate.
+    pub empty_mass_from_preset: bool,
     pub total_kilograms: f64,
     /// The maximum takeoff mass, or `null` if the active configuration has none.
     pub max: Option<PositiveMass>,
@@ -179,8 +182,9 @@ impl TakeoffMass {
             item(MassPart::Water { tank: name }, water.in_tank(tank))
         });
 
+        let empty_mass = aircraft.active_empty_mass()?;
         let mut items = vec![
-            item(MassPart::EmptyAircraft, aircraft.active_empty_mass()?.0),
+            item(MassPart::EmptyAircraft, empty_mass.mass.0),
             item(MassPart::Pilot, pilot.mass.0),
         ];
         items.extend(second_person.map(|person| item(MassPart::SecondPerson, person.mass.0)));
@@ -191,6 +195,7 @@ impl TakeoffMass {
         Some(Self {
             total_kilograms: items.iter().map(|item| item.kilograms).sum(),
             items,
+            empty_mass_from_preset: empty_mass.from_preset,
             max: aircraft.active_max_takeoff_mass(),
         })
     }

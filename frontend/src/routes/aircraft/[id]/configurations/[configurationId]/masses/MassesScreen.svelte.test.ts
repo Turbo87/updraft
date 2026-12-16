@@ -37,19 +37,27 @@ async function renderScreen(
 afterEach(() => applyLocaleSetting('en'));
 
 describe('MassesScreen.svelte', () => {
-  it('has no empty mass from the preset', async () => {
+  it('shows the masses of the preset and asks for the mass from the weighing report', async () => {
     await renderScreen();
 
-    await expect.element(empty).toHaveValue('');
-    await expect.element(empty).toHaveAttribute('placeholder', 'Not set');
+    await expect.element(empty).toHaveValue('270');
     await expect.element(max).toHaveValue('525');
+    await expect.element(empty).toHaveAccessibleDescription(/^Default, please check/);
     await expect
       .element(page.getByRole('button', { name: /from the preset/ }))
       .not.toBeInTheDocument();
   });
 
+  it('shows that the empty mass is not known', async () => {
+    await renderScreen({ emptyMass: null, presetEmptyMass: null });
+
+    await expect.element(empty).toHaveValue('');
+    await expect.element(empty).toHaveAttribute('placeholder', 'Not set');
+    await expect.element(empty).toHaveAccessibleDescription(/^From the weighing report/);
+  });
+
   it('saves each mass alone', async () => {
-    let onChange = await renderScreen({ emptyMass: 270 });
+    let onChange = await renderScreen();
 
     await empty.fill('262,5');
     await userEvent.keyboard('{Enter}');
@@ -67,6 +75,16 @@ describe('MassesScreen.svelte', () => {
       configurationId,
       emptyMass: null,
     });
+  });
+
+  it('restores the empty mass of the preset', async () => {
+    let onChange = await renderScreen({ emptyMass: 262.5 });
+
+    await expect.element(empty).toHaveAccessibleDescription(/^From the weighing report/);
+    await page.getByRole('button', { name: 'Use “270” from the preset' }).click();
+    expect(onChange.mock.calls).toEqual([
+      [{ type: 'emptyMass', configurationId, emptyMass: null }],
+    ]);
   });
 
   it('restores the maximum takeoff mass of the preset', async () => {

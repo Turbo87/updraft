@@ -5,7 +5,12 @@ import type { UnitSettings } from '#lib/protocol/generated/UnitSettings.js';
 import type { WaterTanks } from '#lib/protocol/generated/WaterTanks.js';
 
 import { m } from '#lib/paraglide/messages.js';
-import { formatQuantity, speedQuantity, volumeQuantity, wingAreaQuantity } from '#lib/quantity.js';
+import {
+  formatDisplayQuantity,
+  speedQuantity,
+  volumeQuantity,
+  wingAreaQuantity,
+} from '#lib/quantity.js';
 import { convertSpeed } from '#lib/units.js';
 
 /** Returns the name that the pilot sees. Each configuration has one, also without a stored name. */
@@ -48,7 +53,7 @@ export function configurationSummary(
   let parts = [polar ? bestGlide(polar.evaluation, units) : m.polar_missing()];
   if (wingArea !== null) {
     let area = wingAreaQuantity(units.wingLoading);
-    parts.push(`${formatQuantity(wingArea, area)}\u00a0${area.unit}`);
+    parts.push(`${formatDisplayQuantity(wingArea, area)}\u00a0${area.unit}`);
   }
   return parts.join(', ');
 }
@@ -62,7 +67,7 @@ export function waterTanksSummary(tanks: WaterTanks | null, units: UnitSettings)
   if (tanks.length === 0) return m.water_tanks_none();
   let total = tanks.reduce((sum, { capacityLiters }) => sum + capacityLiters, 0);
   let quantity = volumeQuantity(units.volume);
-  let volume = `${formatQuantity(total, quantity)}\u00a0${quantity.unit}`;
+  let volume = `${formatDisplayQuantity(total, quantity)}\u00a0${quantity.unit}`;
   return tanks.length === 1
     ? m.water_tanks_one({ volume })
     : m.water_tanks_count({ count: tanks.length, volume });
@@ -72,7 +77,7 @@ export function waterTanksSummary(tanks: WaterTanks | null, units: UnitSettings)
 export function speedsSummary({ vne, stallSpeed }: AircraftSpeeds, units: UnitSettings): string {
   let quantity = speedQuantity(units.speed);
   let text = ({ speedMetersPerSecond }: { speedMetersPerSecond: number }) =>
-    `${formatQuantity(speedMetersPerSecond, quantity)}\u00a0${quantity.unit}`;
+    `${formatDisplayQuantity(speedMetersPerSecond, quantity)}\u00a0${quantity.unit}`;
   let parts = [vne ? m.speeds_summary_vne({ speed: text(vne) }) : m.speeds_summary_no_vne()];
   if (stallSpeed) parts.push(m.speeds_summary_stall({ speed: text(stallSpeed) }));
   return parts.join(', ');

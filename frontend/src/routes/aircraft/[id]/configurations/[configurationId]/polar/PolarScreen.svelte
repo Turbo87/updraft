@@ -14,6 +14,7 @@
   import { selectText } from '#lib/field-focus.js';
   import { m } from '#lib/paraglide/messages.js';
   import {
+    formatDisplayQuantity,
     formatQuantity,
     parseQuantity,
     sinkQuantity,
@@ -96,7 +97,11 @@
     let sink = sinkQuantity(units.verticalSpeed);
     // A value and its unit stay on one line.
     let speedText = (value: number) => `${Math.round(value * speed.factor)}\u00a0${speed.unit}`;
-    let minSink = (evaluation.minSinkMetersPerSecond * sink.factor).toFixed(sink.decimals.min);
+    let { min } = sink.decimals;
+    let minSink = formatDisplayQuantity(evaluation.minSinkMetersPerSecond, {
+      ...sink,
+      decimals: { min, max: min },
+    });
     return [
       m.polar_best_glide({
         ratio: Math.round(evaluation.bestGlideRatio),

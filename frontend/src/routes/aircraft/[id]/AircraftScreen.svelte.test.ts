@@ -1,8 +1,9 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 import { page } from 'vitest/browser';
 
-import { fleetFixture } from '#lib/aircraft.fixture.js';
+import { fleetFixture, LS8_SPEEDS } from '#lib/aircraft.fixture.js';
+import { applyLocaleSetting } from '#lib/i18n.svelte.js';
 import { metricUnits } from '#lib/settings.fixture.js';
 import AircraftScreen from './AircraftScreen.svelte';
 
@@ -18,6 +19,8 @@ const props = {
   onAddConfiguration: vi.fn(),
   onRemove: vi.fn(),
 };
+
+afterEach(() => applyLocaleSetting('en'));
 
 describe('AircraftScreen.svelte', () => {
   it('shows the identity of the aircraft', async () => {
@@ -51,6 +54,28 @@ describe('AircraftScreen.svelte', () => {
         .toHaveAttribute('href', `${path}/${target}`);
     }
     await expect.element(configurations).not.toBeInTheDocument();
+  });
+
+  it('uses the decimal comma in German', async () => {
+    applyLocaleSetting('de');
+    let configuration = {
+      ...ls8!.configurations[0]!,
+      speeds: {
+        ...LS8_SPEEDS,
+        stallSpeed: { speedMetersPerSecond: 68.5 / 3.6, massKilograms: null },
+        vne: { ...LS8_SPEEDS.vne!, speedMetersPerSecond: 280.5 / 3.6 },
+      },
+    };
+    let aircraft = { ...ls8!, configurations: [configuration] };
+    render(AircraftScreen, { ...props, aircraft, active: true });
+
+    for (let name of [
+      'Polare und Flügelfläche 44 @ 102 km/h, 10,5 m²',
+      'Wasserballast 2 Tanks, 195,5 L',
+      'Geschwindigkeiten VNE 280,5 km/h, VS 68,5 km/h',
+    ]) {
+      await expect.element(page.getByRole('link', { name })).toBeVisible();
+    }
   });
 
   it('lists several configurations', async () => {

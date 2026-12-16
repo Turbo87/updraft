@@ -1,11 +1,12 @@
 import type { AircraftSpeeds } from '#lib/protocol/generated/AircraftSpeeds.js';
 import type { Vne } from '#lib/protocol/generated/Vne.js';
 
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 import { page, userEvent } from 'vitest/browser';
 
 import { fleetFixture, LS8_SPEEDS, NO_SPEEDS } from '#lib/aircraft.fixture.js';
+import { applyLocaleSetting } from '#lib/i18n.svelte.js';
 import { metricUnits } from '#lib/settings.fixture.js';
 import { calculateVneTableFixture } from '#lib/vne.fixture.js';
 import SpeedsScreen from './SpeedsScreen.svelte';
@@ -55,6 +56,8 @@ function vneChange(vne: unknown) {
   return { type: 'vne', configurationId: configuration.id, vne };
 }
 
+afterEach(() => applyLocaleSetting('en'));
+
 describe('SpeedsScreen.svelte', () => {
   it('shows the speeds of the preset as values that the pilot did not enter', async () => {
     renderScreen(LS8_SPEEDS);
@@ -76,6 +79,16 @@ describe('SpeedsScreen.svelte', () => {
       .element(page.getByRole('img', { name: 'Markings of the airspeed indicator' }))
       .toBeVisible();
     await expect.element(button(/Own value/)).not.toBeInTheDocument();
+  });
+
+  it('uses the decimal comma in German', async () => {
+    applyLocaleSetting('de');
+    let stallSpeed = { speedMetersPerSecond: 68.5 / 3.6, massKilograms: 346.5 };
+    let table = [{ altitudeMeters: 6000, speedMetersPerSecond: 230.5 / 3.6 }];
+    renderScreen({ ...LS8_SPEEDS, stallSpeed, vne: { ...ownTable, table } });
+
+    await expect.element(button('Überziehen bei 346,5 kg 68,5 km/h')).toBeVisible();
+    await expect.element(page.getByRole('definition')).toHaveTextContent('230,5 km/h');
   });
 
   it('shows missing speeds and uses VRA for VA', async () => {

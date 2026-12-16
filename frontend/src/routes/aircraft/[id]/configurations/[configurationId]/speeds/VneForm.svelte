@@ -274,7 +274,7 @@
       {m.vne_add_row()}
     </Button>
   {/if}
-  {#if failed}<p class="error" role="alert">{m.aircraft_change_failed()}</p>{/if}
+  {#if failed}<p class="error" role="alert">{m.change_failed()}</p>{/if}
   <div class="buttons">
     {#if changed}
       <Button size="large" variant="secondary" onclick={() => fill(presetVne)}>

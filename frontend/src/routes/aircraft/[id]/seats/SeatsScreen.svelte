@@ -62,7 +62,7 @@
     {options}
     value={selected}
     disabled={pending !== null}
-    {...failed && { error: m.aircraft_change_failed() }}
+    {...failed && { error: m.change_failed() }}
     onChange={(seats) => void select(seats)}
   />
   {#if aircraft.seats === null}<p>{m.seats_unknown_hint()}</p>{/if}

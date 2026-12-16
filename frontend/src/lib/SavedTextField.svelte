@@ -46,7 +46,7 @@
       try {
         await onSave(saved);
       } catch {
-        problem = m.aircraft_change_failed();
+        problem = m.change_failed();
         return;
       }
     }

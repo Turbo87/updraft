@@ -272,7 +272,7 @@
   "registration_missing": "Gib ein Kennzeichen ein.",
   "aircraft_type_label": "Muster",
   "restore_preset_value": "„{value}“ aus der Vorlage verwenden",
-  "aircraft_change_failed": "Die Änderung konnte nicht gespeichert werden. Versuche es erneut.",
+  "change_failed": "Die Änderung konnte nicht gespeichert werden. Versuche es erneut.",
   "add_radio_id": "{id} hinzufügen",
   "remove_radio_id": "{id} entfernen",
   "other_radio_id_label": "Andere ID",

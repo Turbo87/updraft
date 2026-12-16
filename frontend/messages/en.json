@@ -272,7 +272,7 @@
   "registration_missing": "Enter a registration.",
   "aircraft_type_label": "Type",
   "restore_preset_value": "Use “{value}” from the preset",
-  "aircraft_change_failed": "Could not save the change. Try again.",
+  "change_failed": "Could not save the change. Try again.",
   "add_radio_id": "Add {id}",
   "remove_radio_id": "Remove {id}",
   "other_radio_id_label": "Other ID",

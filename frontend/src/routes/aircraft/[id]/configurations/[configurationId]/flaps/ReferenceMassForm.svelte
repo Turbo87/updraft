@@ -58,7 +58,7 @@
     oninput={() => (problem = undefined)}
     bind:value={field.text}
   />
-  {#if failed}<p class="error" role="alert">{m.aircraft_change_failed()}</p>{/if}
+  {#if failed}<p class="error" role="alert">{m.change_failed()}</p>{/if}
   <Button type="submit" size="large" disabled={pending} loading={pending}>{m.save()}</Button>
 </form>
 

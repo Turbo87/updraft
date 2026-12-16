@@ -36,10 +36,8 @@ use crate::{
 // and WeGlide do not distinguish them. They do not change the span and the limits
 // (winglet supplement, pages 2, 3, and 7).
 //
-// The S12 is on the same type certificate, but it has another wing with 25 m. It
-// has no preset, because its flight manual of August 2016, amendment 5 (page
-// 5-18), has only the polar of the S10 and says that the evaluation for the S12 is
-// pending.
+// The S12 is on the same type certificate, but it has another wing and its own
+// family.
 
 const fn flap(name: &'static str, switch_speed: Option<f64>, max_speed: f64) -> FlapSetting {
     FlapSetting {

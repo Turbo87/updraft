@@ -115,6 +115,7 @@ mod speed_astir;
 mod standard_cirrus;
 mod standard_libelle;
 mod stemme_s10;
+mod stemme_s12;
 mod szd_55;
 mod taurus;
 mod tst_10_atlas;
@@ -248,6 +249,7 @@ pub const FAMILIES: &[Family] = &[
     standard_cirrus::FAMILY,
     standard_libelle::FAMILY,
     stemme_s10::FAMILY,
+    stemme_s12::FAMILY,
     szd_55::FAMILY,
     taurus::FAMILY,
     tst_10_atlas::FAMILY,

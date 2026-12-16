@@ -51,6 +51,7 @@ the [identity page](#identity-page) and to one page for each group of values:
   195.5 L".
 - The [speeds](#speeds). The link shows VNE and the stall speed.
 - The [flaps](#flaps). The link shows the number of settings.
+- The [masses](#masses). The link shows the empty mass and the maximum takeoff mass.
 - The [handicaps](#handicaps). The link shows the known values, for example "DMSt 108,
   OLC 108".
 
@@ -100,7 +101,7 @@ from the aircraft database.
 
 With several configurations, each one has a page at
 `/aircraft/<id>/configurations/<id>`. It links to the pages for the polar and the wing
-area, the water ballast, the speeds, the flaps, and the handicaps, as the [page of the
+area, the water ballast, the speeds, the flaps, the masses, and the handicaps, as the [page of the
 aircraft](#aircraft-list) does with one configuration. With one configuration, its name
 does not matter, so no page links here.
 
@@ -315,6 +316,25 @@ differ.
 The page distinguishes an aircraft without flaps from an aircraft with unknown flaps, in
 the same way as for the [water tanks](#water-ballast). For an [unknown
 preset](#persistence), the page also says that this version does not know it.
+
+## Masses
+
+The page at `/aircraft/<id>/configurations/<id>/masses` changes the two masses of one
+configuration. They use the [display units](settings.md#display-units).
+
+- **Empty mass:** the mass from the weighing report, without removable equipment and trim
+  ballast. No preset has it.
+- **Maximum takeoff mass:** the mass with water.
+
+Updraft saves each value when the pilot leaves the field, like a text on the identity
+page. Each mass must be above zero. An empty field removes the empty mass. For the maximum
+takeoff mass, an empty field or the button beside it restores the value of the preset.
+
+The page only warns when the empty mass is not below the maximum takeoff mass, because the
+pilot changes the values one at a time.
+
+For an [unknown preset](#persistence), the page also says that this version does not
+know it.
 
 ## Handicaps
 

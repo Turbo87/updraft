@@ -12,6 +12,7 @@
     configurationSummary,
     flapsSummary,
     handicapsSummary,
+    massesSummary,
     speedsSummary,
     waterTanksSummary,
   } from '../configuration-label.js';
@@ -60,6 +61,14 @@
   icon="i-updraft-flaps"
   label={m.flaps_heading()}
   detail={flapsSummary(configuration.flaps)}
+  size="large"
+/>
+<div class="separator"></div>
+<ListRow
+  href={resolve('/aircraft/[id]/configurations/[configurationId]/masses', parameters)}
+  icon="i-mdi-weight-kilogram"
+  label={m.masses_heading()}
+  detail={massesSummary(configuration, units)}
   size="large"
 />
 <div class="separator"></div>

@@ -380,8 +380,15 @@
     flex: 0 0 auto;
   }
 
+  /*
+   * The padding is the space above a header without a grabber. A sheet with a
+   * grabber has it too, because the layout is unknown before the first
+   * measurement. Otherwise, the padding would animate when a side panel opens.
+   */
   .top {
+    padding-top: var(--space-2);
     border-bottom: 1px solid var(--color-separator);
+    transition: padding-top var(--duration-base) var(--ease-standard);
   }
 
   /* Keeps the space of the line, so that the header does not move. */
@@ -389,15 +396,7 @@
     border-bottom-color: transparent;
   }
 
-  .without-grabber {
-    padding-top: var(--space-2);
-  }
-
-  .content-height .without-grabber {
-    transition: padding-top var(--duration-base) var(--ease-standard);
-  }
-
-  .content-height.compact .without-grabber {
+  .compact .without-grabber {
     padding-top: 0;
   }
 
@@ -407,6 +406,8 @@
     justify-content: center;
     width: 100%;
     height: 32px;
+    /* Covers the space above the header. */
+    margin-top: calc(-1 * var(--space-2));
     padding: 0;
     border: 0;
     background: transparent;

@@ -246,52 +246,49 @@ describe('MapSheet.svelte', () => {
   });
 
   it.each([
-    { name: 'with a size', size: 'half' as const, compactHeight: 56 },
-    // The space above the header collapses too.
-    { name: 'without a size', size: undefined, compactHeight: 48 },
-  ])(
-    'keeps the header compact at the end of a short list $name',
-    async ({ size, compactHeight }) => {
-      let compactChanges: boolean[] = [];
-      await withViewport(async () => {
-        await page.viewport(800, 400);
-        await render(MapSheet, {
-          ...props,
-          header: createRawSnippet((state: () => { compact: boolean }) => ({
-            render: () => '<div style="height: 88px"></div>',
-            setup: (element) => {
-              $effect(() => {
-                let { compact } = state();
-                compactChanges.push(compact);
-                (element as HTMLElement).style.height = compact ? '48px' : '88px';
-              });
-            },
-          })),
-          // The list is 287 pixels high. It overflows by less than the 40 pixels that the header loses.
-          children: createRawSnippet(() => ({
-            render: () => '<div style="height: 310px">Content</div>',
-          })),
-          actions: undefined,
-          size,
-          onCoveredArea: () => {},
-        });
-        let content = page.getByText('Content').element();
-        let list = content.parentElement!;
-        await expect.poll(() => list.scrollHeight - list.clientHeight).toBe(23);
-
-        // The sheet gets the measured heights of the header and the list in the next frames.
-        await settle();
-        list.scrollTop = list.scrollHeight;
-        // The scroll event waits for an animation frame, which can take longer than `settle()`.
-        await expect.poll(() => compactChanges).toEqual([false, true]);
-        await settle();
-        expect(compactChanges).toEqual([false, true]);
-        expect(list.scrollTop).toBe(23);
-        await expect.poll(() => list.previousElementSibling!.clientHeight).toBe(compactHeight);
-        expect(sheetHeight()).toBe(384);
+    { name: 'with a size', size: 'half' as const },
+    { name: 'without a size', size: undefined },
+  ])('keeps the header compact at the end of a short list $name', async ({ size }) => {
+    let compactChanges: boolean[] = [];
+    await withViewport(async () => {
+      await page.viewport(800, 400);
+      await render(MapSheet, {
+        ...props,
+        header: createRawSnippet((state: () => { compact: boolean }) => ({
+          render: () => '<div style="height: 88px"></div>',
+          setup: (element) => {
+            $effect(() => {
+              let { compact } = state();
+              compactChanges.push(compact);
+              (element as HTMLElement).style.height = compact ? '48px' : '88px';
+            });
+          },
+        })),
+        // The list is 287 pixels high. It overflows by less than the 40 pixels that the header loses.
+        children: createRawSnippet(() => ({
+          render: () => '<div style="height: 310px">Content</div>',
+        })),
+        actions: undefined,
+        size,
+        onCoveredArea: () => {},
       });
-    },
-  );
+      let content = page.getByText('Content').element();
+      let list = content.parentElement!;
+      await expect.poll(() => list.scrollHeight - list.clientHeight).toBe(23);
+
+      // The sheet gets the measured heights of the header and the list in the next frames.
+      await settle();
+      list.scrollTop = list.scrollHeight;
+      // The scroll event waits for an animation frame, which can take longer than `settle()`.
+      await expect.poll(() => compactChanges).toEqual([false, true]);
+      await settle();
+      expect(compactChanges).toEqual([false, true]);
+      expect(list.scrollTop).toBe(23);
+      // The space above the header collapses too.
+      await expect.poll(() => list.previousElementSibling!.clientHeight).toBe(48);
+      expect(sheetHeight()).toBe(384);
+    });
+  });
 
   it('starts a new sheet at the given scroll position', async () => {
     let header = createRawSnippet((state: () => { compact: boolean }) => ({

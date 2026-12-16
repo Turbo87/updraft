@@ -41,18 +41,24 @@ Instead, one button selects the aircraft. On the active aircraft, this button
 stays and shows "Active", so that the list does not move after a selection.
 
 The edit button opens the page of the aircraft at `/aircraft/<id>`. It links to
-the [identity page](#identity-page), to the [page for the polar and the wing
-area](#polar-and-wing-area), to the [page for the water ballast](#water-ballast), to
-the [page for the speeds](#speeds), and to the [page for the flaps](#flaps). With
-several configurations, it lists them instead of the last four links, and the [page of each
-configuration](#configuration-page) has these links. The list and the link to the
-polar show the best glide ratio with its speed and the wing area, for example "44 @
-102 km/h, 10.5 m²". The link to the water ballast shows the tanks, for example "2
-tanks, 195.5 L". The link to the speeds shows VNE and the stall speed. The link to the flaps shows the
-number of settings. A button below
-them [adds a configuration](#adding-a-configuration). The pilot can remove the aircraft there
-after a confirmation. The core rejects the removal of the active aircraft, so one
-aircraft always remains.
+the [identity page](#identity-page) and to one page for each group of values:
+
+- The [polar and the wing area](#polar-and-wing-area). The link shows the best glide
+  ratio with its speed and the wing area, for example "44 @ 102 km/h, 10.5 m²".
+- The [water ballast](#water-ballast). The link shows the tanks, for example "2 tanks,
+  195.5 L".
+- The [speeds](#speeds). The link shows VNE and the stall speed.
+- The [flaps](#flaps). The link shows the number of settings.
+- The [handicaps](#handicaps). The link shows the known values, for example "DMSt 108,
+  OLC 108".
+
+With several configurations, the page lists them instead of the links to these groups.
+The list shows the same values as the link to the polar. The [page of each
+configuration](#configuration-page) then has these links.
+
+A button below them [adds a configuration](#adding-a-configuration). The pilot can
+remove the aircraft there after a confirmation. The core rejects the removal of the
+active aircraft, so one aircraft always remains.
 
 A button below the list [adds an aircraft](#adding-an-aircraft).
 
@@ -91,11 +97,10 @@ from the aircraft database.
 ## Configuration page
 
 With several configurations, each one has a page at
-`/aircraft/<id>/configurations/<id>`. It links to the [page for the polar and the
-wing area](#polar-and-wing-area), to the [page for the water
-ballast](#water-ballast), to the [page for the speeds](#speeds), and to the [page for
-the flaps](#flaps). With one configuration, its name does not
-matter, so no page links here.
+`/aircraft/<id>/configurations/<id>`. It links to the pages for the polar and the wing
+area, the water ballast, the speeds, the flaps, and the handicaps, as the [page of the
+aircraft](#aircraft-list) does with one configuration. With one configuration, its name
+does not matter, so no page links here.
 
 The pilot changes the name here. Updraft saves it when the pilot leaves the field,
 like a text on the identity page. It does not save a name that another
@@ -308,6 +313,26 @@ differ.
 The page distinguishes an aircraft without flaps from an aircraft with unknown flaps, in
 the same way as for the [water tanks](#water-ballast). For an [unknown
 preset](#persistence), the page also says that this version does not know it.
+
+## Handicaps
+
+The page at `/aircraft/<id>/configurations/<id>/handicaps` changes the two handicaps of
+one configuration. No other part of Updraft uses them yet.
+
+- **DMSt index:** the index of the German gliding championship. WeGlide uses the same
+  index.
+- **OLC handicap:** the handicap of the Online Contest.
+
+The presets have the values of the official lists. The lists can change each year, so a
+new version of Updraft can contain other values. An own value stays the same.
+
+Updraft saves each value when the pilot leaves the field, like a text on the identity
+page. It accepts any number above zero. The page shows two decimals, with a decimal
+point or a decimal comma. An empty field or the button beside it restores the value of
+the preset. Without a value from the preset, an empty field shows "Not set".
+
+For an [unknown preset](#persistence), the page also says that this version does not
+know it.
 
 ## Adding an aircraft
 

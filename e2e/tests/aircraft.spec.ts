@@ -279,6 +279,28 @@ test('changes a flap setting of a configuration', async ({ page, app }) => {
   ]);
 });
 
+test('changes a handicap of a configuration with the Back button', async ({ page, app }) => {
+  let fleet = fleetFixture();
+  let ls8 = fleet.aircraft[0]!;
+  let configuration = ls8.configurations[1]!;
+  await app.open('/aircraft');
+  await app.emit({ topic: 'aircraft', value: fleet });
+  await page.getByRole('link', { name: 'Edit D-0008' }).click();
+  await page.getByRole('link', { name: '18 m' }).click();
+  await page.getByRole('link', { name: 'Handicaps DMSt 114, OLC 114' }).click();
+
+  await page.getByRole('textbox', { name: 'OLC handicap' }).fill('113');
+  await page.goBack();
+  await expect(page.getByRole('link', { name: 'Handicaps' })).toBeVisible();
+  expect(await app.settingsCommands()).toEqual([
+    [
+      'changeAircraft',
+      ls8.id,
+      { type: 'olcHandicap', configurationId: configuration.id, olcHandicap: 113 },
+    ],
+  ]);
+});
+
 test('adds, renames, and removes a configuration', async ({ page, app }) => {
   let fleet = fleetFixture();
   let [ls8, ask21] = fleet.aircraft;

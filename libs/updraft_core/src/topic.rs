@@ -275,6 +275,7 @@ pub enum Topic {
     Instruments(Instruments),
     Settings(Settings),
     Aircraft(crate::PublishedAircraftProfiles),
+    Pilots(crate::Pilots),
     ExternalDevices(Vec<PublishedExternalDevice>),
     Airspace(AirspaceStatus),
     Waypoints(crate::WaypointStatus),

@@ -88,7 +88,8 @@ fn published_and_persisted(effects: &[Effect]) -> AircraftProfiles {
 
 fn core_with(aircraft: AircraftProfiles) -> Core {
     let airspace = AirspaceState::none_at_startup();
-    Core::with_stored_state(SettingsSnapshot::default(), aircraft, airspace)
+    let pilots = Pilots::new_installation(PilotId(Uuid::nil()));
+    Core::with_stored_state(SettingsSnapshot::default(), aircraft, pilots, airspace)
 }
 
 fn published_aircraft(core: &Core) -> crate::PublishedAircraftProfiles {

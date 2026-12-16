@@ -44,6 +44,7 @@ pub fn describe(effect: &Effect) -> String {
                 number(instruments.gps.and_then(|gps| gps.altitude_meters), 1),
             )
         }
+        Effect::Emit(Topic::Pilots(pilots)) => format!("emit pilots {pilots:?}"),
         Effect::Emit(Topic::Aircraft(aircraft)) => format!("emit aircraft {aircraft:?}"),
         Effect::Emit(Topic::Settings(settings)) => format!("settings {settings:?}"),
         Effect::Emit(Topic::Qnh(qnh)) => format!("QNH {qnh:?}"),
@@ -62,6 +63,7 @@ pub fn describe(effect: &Effect) -> String {
         }
         Effect::OpenConnection { device_id, spec } => format!("open {device_id:?} {spec:?}"),
         Effect::CloseConnection { device_id } => format!("close {device_id:?}"),
+        Effect::PersistPilots(pilots) => format!("persist pilots {pilots:?}"),
         Effect::PersistAircraft(aircraft) => format!("persist aircraft {aircraft:?}"),
         Effect::PersistValuesOfTheDay(values) => format!("persist values of the day {values:?}"),
         Effect::PersistSettings(settings) => format!("persist settings {settings:?}"),

@@ -30,6 +30,7 @@ use crate::{
     AircraftConfigurationId, AircraftId, AircraftProfiles, AirspaceSnapshot, AirspaceState,
     ReplaceAirspaceCatalog,
 };
+use crate::{ChangePilot, PilotId, Pilots, UnknownPilot};
 use crate::{GlidePerformance, Qnh, ReplaceFlarmnetDatabase, ValuesOfTheDay};
 use std::sync::Arc;
 use updraft_egm96::ellipsoidal_to_msl;
@@ -60,6 +61,7 @@ pub struct Core {
     trail: Option<crate::Trail>,
     settings: Settings,
     aircraft: AircraftProfiles,
+    pilots: Pilots,
     glide_performance: GlidePerformance,
     /// The time up to which the running dump has reduced the water, or `None`
     /// without a dump.
@@ -83,19 +85,23 @@ pub struct Core {
 }
 
 impl Core {
-    /// Creates the core with the example aircraft and without airspace.
+    /// Creates the core of a new installation, with the example aircraft, one pilot,
+    /// and no airspace.
     ///
-    /// The example aircraft has nil IDs, because the core does not create IDs.
+    /// The aircraft and the pilot have nil IDs, because the core does not create IDs.
     pub fn new(snapshot: SettingsSnapshot) -> Self {
         let nil = uuid::Uuid::nil();
         let aircraft = AircraftProfiles::example(AircraftId(nil), AircraftConfigurationId(nil));
-        Self::with_stored_state(snapshot, aircraft, AirspaceState::none_at_startup())
+        let pilots = Pilots::new_installation(PilotId(nil));
+        let airspace = AirspaceState::none_at_startup();
+        Self::with_stored_state(snapshot, aircraft, pilots, airspace)
     }
 
     /// Creates the core with the state that the shell loaded.
     pub fn with_stored_state(
         snapshot: SettingsSnapshot,
         aircraft: AircraftProfiles,
+        pilots: Pilots,
         airspace: AirspaceState,
     ) -> Self {
         let SettingsSnapshot {
@@ -121,6 +127,7 @@ impl Core {
             navigation_at: Timestamp::default(),
             settings,
             aircraft,
+            pilots,
             glide_performance,
             water_dumped_until: None,
             qnh: Qnh::default(),
@@ -288,6 +295,7 @@ impl Core {
             self.instruments().as_topic(),
             self.settings.as_topic(),
             Topic::Aircraft(self.aircraft.published()),
+            Topic::Pilots(self.pilots.clone()),
             self.external_devices.as_topic(),
             Topic::Airspace(self.airspace.status()),
             Topic::Waypoints(self.waypoints.status(self.waypoint_generation)),
@@ -928,6 +936,26 @@ impl Input for RemoveAircraftConfiguration {
             Ok(()) => replace_aircraft(core, aircraft).with_response(Ok(())),
             Err(error) => Update::empty().with_response(Err(error)),
         }
+    }
+}
+
+impl Input for ChangePilot {
+    type Response = Result<(), UnknownPilot>;
+
+    fn apply_to(self, core: &mut Core, _: Timestamp) -> Update<Self::Response> {
+        let mut pilots = core.pilots.clone();
+        if let Err(error) = pilots.change(self.pilot_id, self.change) {
+            return Update::empty().with_response(Err(error));
+        }
+        if pilots == core.pilots {
+            return Update::empty().with_response(Ok(()));
+        }
+        core.pilots = pilots.clone();
+        Update::effects(vec![
+            Effect::emit(Topic::Pilots(pilots.clone())),
+            Effect::PersistPilots(pilots),
+        ])
+        .with_response(Ok(()))
     }
 }
 

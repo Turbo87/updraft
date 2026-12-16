@@ -1567,6 +1567,7 @@ mod tests {
             let core = Core::with_stored_state(
                 SettingsSnapshot::default(),
                 crate::test_support::example_aircraft(),
+                updraft_core::Pilots::new_installation(updraft_core::PilotId(uuid::Uuid::nil())),
                 airspace,
             );
             let app = airspace_app(

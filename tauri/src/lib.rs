@@ -24,6 +24,7 @@ mod ipc;
 mod json_file;
 mod navigation;
 mod page;
+mod pilots;
 mod pinned_targets;
 mod quit;
 mod settings;
@@ -167,6 +168,7 @@ pub fn run() {
             aircraft::calculate_vne_table,
             aircraft::remove_aircraft,
             aircraft::remove_aircraft_configuration,
+            pilots::change_pilot,
             ipc::set_navigation_target,
             inspection::inspect_position,
             airspace_distance::airspace_distance,
@@ -216,6 +218,8 @@ pub fn run() {
             let snapshot = settings_file.load();
             let aircraft_file = aircraft::AircraftFile::new(app.path().app_config_dir()?);
             let aircraft = aircraft_file.load();
+            let pilots_file = pilots::PilotsFile::new(app.path().app_config_dir()?);
+            let pilots = pilots_file.load();
             let values_of_the_day_file =
                 values_of_the_day::ValuesOfTheDayFile::new(app.path().app_config_dir()?);
             let values_of_the_day = values_of_the_day_file.load();
@@ -269,6 +273,7 @@ pub fn run() {
                     driver::StoredState {
                         settings: snapshot,
                         aircraft,
+                        pilots,
                         airspace,
                         values_of_the_day,
                         recording,
@@ -287,6 +292,7 @@ pub fn run() {
                         }),
                         persist_settings: Box::new(settings_file.writer()),
                         persist_aircraft: Box::new(aircraft_file.writer()),
+                        persist_pilots: Box::new(pilots_file.writer()),
                         persist_values_of_the_day: Box::new(values_of_the_day_file.writer()),
                         record: Box::new(record),
                     },

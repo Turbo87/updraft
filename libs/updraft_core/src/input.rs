@@ -191,6 +191,13 @@ pub struct RemoveAircraftConfiguration {
     pub configuration_id: crate::AircraftConfigurationId,
 }
 
+/// Changes one value of a pilot.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ChangePilot {
+    pub pilot_id: crate::PilotId,
+    pub change: crate::PilotChange,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct SetFlarmPositionCorrection {
     pub enabled: bool,
@@ -330,6 +337,7 @@ impl private::Sealed for SelectAircraft {}
 impl private::Sealed for ChangeAircraft {}
 impl private::Sealed for RemoveAircraft {}
 impl private::Sealed for RemoveAircraftConfiguration {}
+impl private::Sealed for ChangePilot {}
 impl private::Sealed for SetEnergyCompensation {}
 impl private::Sealed for SetFlarmPositionCorrection {}
 impl private::Sealed for SetMacCready {}

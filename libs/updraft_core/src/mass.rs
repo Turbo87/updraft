@@ -5,7 +5,7 @@ use updraft_units::Mass;
 /// numbers.
 #[derive(Clone, Copy, Debug, PartialEq, PartialOrd, Serialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
-pub struct PositiveMass(f64);
+pub struct PositiveMass(pub(crate) f64);
 
 impl From<PositiveMass> for Mass {
     fn from(mass: PositiveMass) -> Self {

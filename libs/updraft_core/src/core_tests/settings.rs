@@ -99,10 +99,10 @@ fn topics_include_settings_and_external_devices() {
     });
 
     let topics = core.topics();
-    assert_eq!(topics.len(), 16);
+    assert_eq!(topics.len(), 17);
     assert_eq!(topics[0], Topic::Instruments(Instruments::default()));
     assert_eq!(topics[1], Topic::Settings(settings));
-    let Topic::ExternalDevices(devices) = &topics[3] else {
+    let Topic::ExternalDevices(devices) = &topics[4] else {
         panic!("the configured external devices topic should be published");
     };
     assert_eq!(devices.len(), 2);
@@ -133,6 +133,7 @@ fn setting_locale_updates_the_topic_and_requests_persistence() {
             Topic::Instruments(Instruments::default()),
             Topic::Settings(settings),
             Topic::Aircraft(core.aircraft.published()),
+            Topic::Pilots(core.pilots.clone()),
             Topic::ExternalDevices(Vec::new()),
             Topic::Airspace(AirspaceStatus::default()),
             Topic::Waypoints(crate::WaypointStatus::default()),
@@ -196,6 +197,7 @@ fn setting_units_updates_the_topic_and_requests_persistence() {
             Topic::Instruments(Instruments::default()),
             Topic::Settings(settings),
             Topic::Aircraft(core.aircraft.published()),
+            Topic::Pilots(core.pilots.clone()),
             Topic::ExternalDevices(Vec::new()),
             Topic::Airspace(AirspaceStatus::default()),
             Topic::Waypoints(crate::WaypointStatus::default()),

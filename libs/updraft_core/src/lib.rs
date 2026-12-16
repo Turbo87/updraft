@@ -27,6 +27,7 @@ mod input;
 mod mass;
 mod navigation;
 mod ownship;
+mod pilot;
 mod pinned_targets;
 mod position_jump;
 mod qnh;
@@ -90,14 +91,14 @@ pub use glide_performance::{
 };
 pub use handicap::{Handicap, InvalidHandicap};
 pub use input::{
-    AddAircraft, AddAircraftConfiguration, AddExternalDevice, Bytes, ChangeAircraft, ChangeSetting,
-    ConnectionChanged, DeleteExternalDevice, EditExternalDevice, GetAirspaceSnapshot,
-    GetFlarmnetDatabase, GetGlideSnapshot, GetWaypointCatalog, GetWaypointSnapshot, Input,
-    InternalGps, RemoveAircraft, RemoveAircraftConfiguration, ReorderExternalDevices,
-    ReplaceAirspaceCatalog, ReplaceFlarmnetDatabase, ReplaceWaypointCatalog, SelectAircraft,
-    SetBugs, SetEnergyCompensation, SetExternalDeviceEnabled, SetFlarmPositionCorrection,
-    SetMacCready, SetQnh, SetTankWater, SetWater, SetWaterDump, Start, TerrainElevation, Tick,
-    Update, UtcTick,
+    AddAircraft, AddAircraftConfiguration, AddExternalDevice, Bytes, ChangeAircraft, ChangePilot,
+    ChangeSetting, ConnectionChanged, DeleteExternalDevice, EditExternalDevice,
+    GetAirspaceSnapshot, GetFlarmnetDatabase, GetGlideSnapshot, GetWaypointCatalog,
+    GetWaypointSnapshot, Input, InternalGps, RemoveAircraft, RemoveAircraftConfiguration,
+    ReorderExternalDevices, ReplaceAirspaceCatalog, ReplaceFlarmnetDatabase,
+    ReplaceWaypointCatalog, SelectAircraft, SetBugs, SetEnergyCompensation,
+    SetExternalDeviceEnabled, SetFlarmPositionCorrection, SetMacCready, SetQnh, SetTankWater,
+    SetWater, SetWaterDump, Start, TerrainElevation, Tick, Update, UtcTick,
 };
 pub use mass::{InvalidPositiveMass, PositiveMass};
 pub use ownship::{DomainState, GpsSnapshot, Selected, SourceId, Timed};
@@ -137,6 +138,7 @@ pub use input::SetNavigationTarget;
 pub use navigation::{Navigation, NavigationGuidance, NavigationTarget};
 
 pub use input::{PinTarget, RestorePinnedTargets, UnpinTarget};
+pub use pilot::{Pilot, PilotChange, PilotId, Pilots, UnknownPilot};
 pub use pinned_targets::{PinnedTarget, SavedPinnedTarget};
 
 pub use input::PinnedTargetElevation;

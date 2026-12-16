@@ -10,6 +10,8 @@ import type { ExternalDeviceId } from '#lib/protocol/generated/ExternalDeviceId.
 import type { LatLon } from '#lib/protocol/generated/LatLon.js';
 import type { NavigationTarget } from '#lib/protocol/generated/NavigationTarget.js';
 import type { NewAircraft } from '#lib/protocol/generated/NewAircraft.js';
+import type { PilotChange } from '#lib/protocol/generated/PilotChange.js';
+import type { PilotId } from '#lib/protocol/generated/PilotId.js';
 import type { PolarPreview } from '#lib/protocol/generated/PolarPreview.js';
 import type { PolarValues } from '#lib/protocol/generated/PolarValues.js';
 import type { PositionGlide } from '#lib/protocol/generated/PositionGlide.js';
@@ -207,6 +209,8 @@ export interface UpdraftClient {
    * contains only the altitudes above the altitude of the constant speed.
    */
   calculateVneTable(vne: Vne, altitudesMeters: number[]): Promise<VneLimit[]>;
+  /** Changes one value of a pilot. Rejects a mass that is not above zero. */
+  changePilot(pilotId: PilotId, change: PilotChange): Promise<void>;
   /** Removes an aircraft. Rejects the active aircraft. */
   removeAircraft(aircraftId: AircraftId): Promise<void>;
   /** Removes a configuration of an aircraft. Rejects the active and the last one. */

@@ -57,6 +57,7 @@ fn core() -> Core {
     Core::with_stored_state(
         SettingsSnapshot::default(),
         profiles,
+        Pilots::new_installation(PilotId(Uuid::nil())),
         AirspaceState::none_at_startup(),
     )
 }

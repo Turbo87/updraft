@@ -9,6 +9,8 @@ import type { ConnectionSpec } from '#lib/protocol/generated/ConnectionSpec.js';
 import type { ExternalDeviceId } from '#lib/protocol/generated/ExternalDeviceId.js';
 import type { NavigationTarget } from '#lib/protocol/generated/NavigationTarget.js';
 import type { NewAircraft } from '#lib/protocol/generated/NewAircraft.js';
+import type { PilotChange } from '#lib/protocol/generated/PilotChange.js';
+import type { PilotId } from '#lib/protocol/generated/PilotId.js';
 import type { PolarPreview } from '#lib/protocol/generated/PolarPreview.js';
 import type { PolarValues } from '#lib/protocol/generated/PolarValues.js';
 import type { TaskCommand } from '#lib/protocol/generated/TaskCommand.js';
@@ -43,6 +45,7 @@ import type {
 import { presetFamiliesFixture, suggestionsFixture } from '#lib/aircraft-presets.fixture.js';
 import { aircraftFixture } from '#lib/aircraft.fixture.js';
 import { glidePerformanceFixture } from '#lib/glide-performance.fixture.js';
+import { pilotsFixture } from '#lib/pilots.fixture.js';
 import { previewPolarFixture } from '#lib/polar.fixture.js';
 import { defaultSettings } from '#lib/settings.js';
 import { calculateVneTableFixture } from '#lib/vne.fixture.js';
@@ -64,7 +67,7 @@ export type NavigationCommand =
   | ['setNavigationTarget', NavigationTarget | null];
 
 /**
- * A settings, aircraft, glide performance, or QNH command call that the fake client records.
+ * A settings, aircraft, pilot, glide performance, or QNH command call that the fake client records.
  * The fake client does not validate, change state, or emit topics for these commands.
  */
 export type SettingsCommand =
@@ -73,6 +76,7 @@ export type SettingsCommand =
   | ['addAircraftConfiguration', AircraftId, string, AircraftConfigurationSource]
   | ['selectAircraft', AircraftId, AircraftConfigurationId]
   | ['changeAircraft', AircraftId, AircraftChange]
+  | ['changePilot', PilotId, PilotChange]
   | ['removeAircraft', AircraftId]
   | ['removeAircraftConfiguration', AircraftId, AircraftConfigurationId]
   | ['setEnergyCompensation', boolean]
@@ -207,6 +211,7 @@ export class FakeClient implements UpdraftClient {
       { topic: 'pinnedTargets', value: [] },
       { topic: 'settings', value: defaultSettings() },
       { topic: 'aircraft', value: aircraftFixture() },
+      { topic: 'pilots', value: pilotsFixture() },
       { topic: 'glidePerformance', value: glidePerformanceFixture() },
       { topic: 'qnh', value: 1013 },
       { topic: 'externalDevices', value: [] },
@@ -493,6 +498,10 @@ export class FakeClient implements UpdraftClient {
 
   async calculateVneTable(vne: Vne, altitudesMeters: number[]): Promise<VneLimit[]> {
     return calculateVneTableFixture(vne, altitudesMeters);
+  }
+
+  async changePilot(pilotId: PilotId, change: PilotChange): Promise<void> {
+    this.settingsCommands.push(['changePilot', pilotId, change]);
   }
 
   async removeAircraft(aircraftId: AircraftId): Promise<void> {

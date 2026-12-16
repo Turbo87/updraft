@@ -7,7 +7,7 @@
   import { focusNextField, selectText } from '#lib/field-focus.js';
   import { m } from '#lib/paraglide/messages.js';
   import { QuantityField } from '#lib/quantity-field.svelte.js';
-  import { formatQuantity, massQuantity, speedQuantity } from '#lib/quantity.js';
+  import { formatDisplayQuantity, massQuantity, speedQuantity } from '#lib/quantity.js';
   import TextField from '#lib/TextField.svelte';
 
   type Props = {
@@ -75,7 +75,9 @@
     label={hasMass ? m.speed_label() : label}
     labelHidden={!hasMass}
     unit={speedField.quantity.unit}
-    placeholder={fallback === null ? undefined : formatQuantity(fallback, speedField.quantity)}
+    placeholder={fallback === null
+      ? undefined
+      : formatDisplayQuantity(fallback, speedField.quantity)}
     inputmode="decimal"
     autocomplete="off"
     enterkeyhint={hasMass ? 'next' : 'done'}

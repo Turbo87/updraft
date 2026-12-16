@@ -1,11 +1,12 @@
 import type { PublishedAircraftConfiguration } from '#lib/protocol/generated/PublishedAircraftConfiguration.js';
 import type { WaterTank } from '#lib/protocol/generated/WaterTank.js';
 
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 import { page, userEvent } from 'vitest/browser';
 
 import { fleetFixture } from '#lib/aircraft.fixture.js';
+import { applyLocaleSetting } from '#lib/i18n.svelte.js';
 import { metricUnits } from '#lib/settings.fixture.js';
 import WaterBallastScreen from './WaterBallastScreen.svelte';
 
@@ -37,6 +38,8 @@ function changeTo(waterTanks: WaterTank[] | null) {
   return { type: 'waterTanks', configurationId: preset.id, waterTanks };
 }
 
+afterEach(() => applyLocaleSetting('en'));
+
 describe('WaterBallastScreen.svelte', () => {
   it('lists the tanks of the preset without a button that restores them', async () => {
     let untimed = { ...tail!, dump: { timeSeconds: null } };
@@ -48,6 +51,14 @@ describe('WaterBallastScreen.svelte', () => {
     await expect.element(button('Tail Dump time unknown 5.5 L')).toBeVisible();
     await expect.element(button('Trim Cannot dump in flight 6.2 L')).toBeVisible();
     await expect.element(button(/from the preset/)).not.toBeInTheDocument();
+  });
+
+  it('uses the decimal comma in German', async () => {
+    applyLocaleSetting('de');
+    renderScreen(preset);
+
+    await expect.element(page.getByText('2 Tanks, 195,5 L')).toBeVisible();
+    await expect.element(button('Tail Leer in 3:00 min 5,5 L')).toBeVisible();
   });
 
   it('saves a changed tank as a part of the complete list', async () => {
@@ -72,6 +83,18 @@ describe('WaterBallastScreen.svelte', () => {
     await expect.element(field('Capacity')).toHaveValue('50.19');
     await canDump.click();
     await button('Save').click();
+
+    expect(onChange).toHaveBeenCalledExactlyOnceWith(changeTo([{ ...wing!, dump: null }, tail!]));
+  });
+
+  it('keeps the exact capacity with a decimal comma in the field', async () => {
+    applyLocaleSetting('de');
+    let onChange = renderScreen(preset, { ...metricUnits, volume: 'US gal' });
+
+    await button(/^Wing/).click();
+    await expect.element(field('Fassungsvermögen')).toHaveValue('50,19');
+    await page.getByRole('switch').click();
+    await button('Speichern').click();
 
     expect(onChange).toHaveBeenCalledExactlyOnceWith(changeTo([{ ...wing!, dump: null }, tail!]));
   });

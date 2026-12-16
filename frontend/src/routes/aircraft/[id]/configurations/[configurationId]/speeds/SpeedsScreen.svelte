@@ -9,7 +9,12 @@
 
   import Card from '#lib/Card.svelte';
   import { m } from '#lib/paraglide/messages.js';
-  import { altitudeQuantity, formatQuantity, massQuantity, speedQuantity } from '#lib/quantity.js';
+  import {
+    altitudeQuantity,
+    formatDisplayQuantity,
+    massQuantity,
+    speedQuantity,
+  } from '#lib/quantity.js';
   import ScreenScaffold from '#lib/ScreenScaffold.svelte';
   import SheetDialog from '#lib/SheetDialog.svelte';
   import SpeedSymbols from '#lib/SpeedSymbols.svelte';
@@ -69,20 +74,20 @@
   function speedText(speed: number | null): string {
     if (speed === null) return m.speed_missing();
     let quantity = speedQuantity(units.speed);
-    return `${formatQuantity(speed, quantity)}\u00a0${quantity.unit}`;
+    return `${formatDisplayQuantity(speed, quantity)}\u00a0${quantity.unit}`;
   }
 
   function detail(kind: Kind): string | undefined {
     if (kind === 'stallSpeed' && speeds.stallSpeed?.massKilograms != null) {
       let quantity = massQuantity(units.mass);
-      let mass = formatQuantity(speeds.stallSpeed.massKilograms, quantity);
+      let mass = formatDisplayQuantity(speeds.stallSpeed.massKilograms, quantity);
       return m.stall_speed_mass({ mass: `${mass}\u00a0${quantity.unit}` });
     }
     if (kind === 'va' && speeds.va === null && speeds.vra !== null) return m.va_same_as_vra();
     if (kind === 'vne' && speeds.vne) {
       let quantity = altitudeQuantity(units.altitude);
       let constantUpTo = speeds.vne.constantUpToMeters ?? DEFAULT_CONSTANT_VNE_ALTITUDE_METERS;
-      let altitude = `${formatQuantity(constantUpTo, quantity)}\u00a0${quantity.unit}`;
+      let altitude = `${formatDisplayQuantity(constantUpTo, quantity)}\u00a0${quantity.unit}`;
       return m.vne_up_to({ altitude });
     }
     return undefined;

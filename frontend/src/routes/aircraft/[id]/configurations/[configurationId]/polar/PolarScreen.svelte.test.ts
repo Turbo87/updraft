@@ -1,7 +1,7 @@
 import type { PolarValues } from '#lib/protocol/generated/PolarValues.js';
 import type { PublishedAircraftConfiguration } from '#lib/protocol/generated/PublishedAircraftConfiguration.js';
 
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 import { page } from 'vitest/browser';
 
@@ -9,6 +9,7 @@ import '../../../../../../app.css';
 import 'virtual:uno.css';
 
 import { fleetFixture } from '#lib/aircraft.fixture.js';
+import { applyLocaleSetting } from '#lib/i18n.svelte.js';
 import { LS8_15M_POLAR, LS8_18M_POLAR, previewPolarFixture } from '#lib/polar.fixture.js';
 import { metricUnits } from '#lib/settings.fixture.js';
 import PolarScreen from './PolarScreen.svelte';
@@ -43,6 +44,8 @@ async function renderScreen(configuration: PublishedAircraftConfiguration) {
   return { ...props, props, ...(await render(PolarScreen, props)) };
 }
 
+afterEach(() => applyLocaleSetting('en'));
+
 describe('PolarScreen.svelte', () => {
   it('shows the polar of the preset without a button', async () => {
     await renderScreen(preset);
@@ -60,6 +63,32 @@ describe('PolarScreen.svelte', () => {
     for (let name of ['Use preset', 'Discard changes', 'Save']) {
       await expect.element(button(name)).not.toBeInTheDocument();
     }
+  });
+
+  it('uses the decimal comma for the minimum sink in German', async () => {
+    applyLocaleSetting('de');
+    await renderScreen(preset);
+
+    await expect
+      .element(page.getByText('Geringstes Sinken 0,59 m/s bei 84 km/h', { exact: true }))
+      .toBeVisible();
+  });
+
+  it('uses the decimal comma in the fields in German', async () => {
+    applyLocaleSetting('de');
+    let { onChange } = await renderScreen({ ...preset, wingArea: 10.9 });
+
+    await expect.element(field('Sinken von Punkt 3')).toHaveValue('1,92');
+    await expect.element(field('Bezugsmasse')).toHaveValue('346,5');
+    await expect.element(button('Speichern')).not.toBeInTheDocument();
+    await expect.element(field('Flügelfläche')).toHaveValue('10,9');
+
+    await button('„10,5“ aus der Vorlage verwenden').click();
+    expect(onChange).toHaveBeenCalledExactlyOnceWith({
+      type: 'wingArea',
+      configurationId: preset.id,
+      wingArea: null,
+    });
   });
 
   it('saves the polar only with the button', async () => {

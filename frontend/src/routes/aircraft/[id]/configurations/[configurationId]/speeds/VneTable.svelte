@@ -4,7 +4,7 @@
   import type { VneLimit } from '#lib/protocol/generated/VneLimit.js';
 
   import { m } from '#lib/paraglide/messages.js';
-  import { altitudeQuantity, formatQuantity, speedQuantity } from '#lib/quantity.js';
+  import { altitudeQuantity, formatDisplayQuantity, speedQuantity } from '#lib/quantity.js';
   import { vneTableAltitudes } from './vne-altitudes.js';
 
   type Props = {
@@ -38,7 +38,7 @@
   function speedText(metersPerSecond: number): string {
     let number = calculates
       ? Math.round(metersPerSecond * speed.factor)
-      : formatQuantity(metersPerSecond, speed);
+      : formatDisplayQuantity(metersPerSecond, speed);
     return `${number}\u00a0${speed.unit}`;
   }
 </script>
@@ -49,7 +49,7 @@
     <dl>
       {#each calculates ? calculated : vne.table as limit (limit.altitudeMeters)}
         <div>
-          <dt>{formatQuantity(limit.altitudeMeters, altitude)}&nbsp;{altitude.unit}</dt>
+          <dt>{formatDisplayQuantity(limit.altitudeMeters, altitude)}&nbsp;{altitude.unit}</dt>
           <dd>{speedText(limit.speedMetersPerSecond)}</dd>
         </div>
       {/each}

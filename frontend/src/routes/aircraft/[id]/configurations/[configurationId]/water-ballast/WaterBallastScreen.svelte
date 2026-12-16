@@ -9,7 +9,7 @@
   import Card from '#lib/Card.svelte';
   import IconButton from '#lib/IconButton.svelte';
   import { m } from '#lib/paraglide/messages.js';
-  import { formatQuantity, volumeQuantity } from '#lib/quantity.js';
+  import { formatDisplayQuantity, volumeQuantity } from '#lib/quantity.js';
   import ScreenScaffold from '#lib/ScreenScaffold.svelte';
   import SheetDialog from '#lib/SheetDialog.svelte';
   import { waterTanksSummary } from '../../../../configuration-label.js';
@@ -72,7 +72,7 @@
   }
 
   function capacityText({ capacityLiters }: WaterTank): string {
-    return `${formatQuantity(capacityLiters, quantity)}\u00a0${quantity.unit}`;
+    return `${formatDisplayQuantity(capacityLiters, quantity)}\u00a0${quantity.unit}`;
   }
 
   function dumpText({ dump }: WaterTank): string {

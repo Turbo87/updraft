@@ -11,7 +11,7 @@
   import InlineChoiceGroup from '#lib/InlineChoiceGroup.svelte';
   import { m } from '#lib/paraglide/messages.js';
   import { QuantityField } from '#lib/quantity-field.svelte.js';
-  import { altitudeQuantity, formatQuantity, speedQuantity } from '#lib/quantity.js';
+  import { altitudeQuantity, formatDisplayQuantity, speedQuantity } from '#lib/quantity.js';
   import TextField from '#lib/TextField.svelte';
   import { DEFAULT_CONSTANT_VNE_ALTITUDE_METERS, vneTableAltitudes } from './vne-altitudes.js';
   import VneTable from './VneTable.svelte';
@@ -127,7 +127,7 @@
       let { value } = row.altitude;
       row.altitudeProblem = undefined;
       if (value === null || value <= lowest) {
-        let limit = `${formatQuantity(lowest, altitude)}\u00a0${altitude.unit}`;
+        let limit = `${formatDisplayQuantity(lowest, altitude)}\u00a0${altitude.unit}`;
         row.altitudeProblem = m.vne_row_altitude_too_low({ altitude: limit });
       } else if (filled.slice(0, index).some((other) => other.altitude.value === value)) {
         row.altitudeProblem = m.vne_row_altitude_used();
@@ -187,7 +187,7 @@
       type="text"
       label={m.vne_up_to_label()}
       unit={altitude.unit}
-      placeholder={formatQuantity(DEFAULT_CONSTANT_VNE_ALTITUDE_METERS, altitude)}
+      placeholder={formatDisplayQuantity(DEFAULT_CONSTANT_VNE_ALTITUDE_METERS, altitude)}
       inputmode="decimal"
       autocomplete="off"
       enterkeyhint="next"
@@ -201,7 +201,7 @@
       label={m.speed_label()}
       unit={speed.quantity.unit}
       placeholder={presetVne
-        ? formatQuantity(presetVne.speedMetersPerSecond, speed.quantity)
+        ? formatDisplayQuantity(presetVne.speedMetersPerSecond, speed.quantity)
         : undefined}
       inputmode="decimal"
       autocomplete="off"

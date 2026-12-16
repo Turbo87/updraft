@@ -7,7 +7,7 @@ use crate::input::{
     AddExternalDevice, Bytes, ChangeSetting, ConnectionChanged, DeleteExternalDevice,
     EditExternalDevice, GetAirspaceSnapshot, Input, InternalGps, ReorderExternalDevices, SetBugs,
     SetEnergyCompensation, SetExternalDeviceEnabled, SetFlarmPositionCorrection, SetMacCready,
-    SetQnh, SetTankWater, SetWater, Start, Tick, Update, UtcTick,
+    SetQnh, SetTankWater, SetWater, SetWaterDump, Start, Tick, Update, UtcTick,
 };
 use crate::ownship::{
     DomainState, GpsCandidate, GpsSnapshot, SourceId, Timed, select_gps_candidate,
@@ -61,6 +61,9 @@ pub struct Core {
     settings: Settings,
     aircraft: AircraftProfiles,
     glide_performance: GlidePerformance,
+    /// The time up to which the running dump has reduced the water, or `None`
+    /// without a dump.
+    water_dumped_until: Option<Timestamp>,
     qnh: Qnh,
     persisted_values_of_the_day: Option<ValuesOfTheDay>,
     external_devices: ExternalDevices,
@@ -119,6 +122,7 @@ impl Core {
             settings,
             aircraft,
             glide_performance,
+            water_dumped_until: None,
             qnh: Qnh::default(),
             persisted_values_of_the_day: None,
             external_devices: ExternalDevices::from_device_configs(external_devices),
@@ -777,6 +781,7 @@ fn apply_tick(core: &mut Core, at: Timestamp, utc: Option<UtcInstant>) -> Update
     if let Some(delta) = core.traffic.published_delta(changes, &core.flarmnet) {
         effects.push(Effect::emit(Topic::Traffic(TrafficUpdate::Delta(delta))));
     }
+    effects.extend(core.dump_water(at));
     Update::effects(effects)
 }
 
@@ -931,7 +936,12 @@ fn replace_aircraft(core: &mut Core, aircraft: AircraftProfiles) -> Update<()> {
         Effect::emit(Topic::Aircraft(aircraft.published())),
         Effect::PersistAircraft(aircraft.clone()),
     ];
-    effects.extend(core.change_glide_performance(|core| core.aircraft = aircraft));
+    effects.extend(core.change_glide_performance(|core| {
+        if aircraft.active_aircraft_id() != core.aircraft.active_aircraft_id() {
+            core.water_dumped_until = None;
+        }
+        core.aircraft = aircraft;
+    }));
     Update::effects(effects)
 }
 
@@ -1013,6 +1023,19 @@ impl Input for SetTankWater {
     fn apply_to(self, core: &mut Core, _: Timestamp) -> Update<()> {
         Update::effects(core.change_glide_performance(|core| {
             core.glide_performance.water.set(&self.tank, self.amount);
+        }))
+    }
+}
+
+impl Input for SetWaterDump {
+    type Response = ();
+
+    fn apply_to(self, core: &mut Core, at: Timestamp) -> Update<()> {
+        Update::effects(core.change_glide_performance(|core| {
+            core.water_dumped_until = match self.running {
+                true => core.water_dumped_until.or(Some(at)),
+                false => None,
+            };
         }))
     }
 }
@@ -1276,17 +1299,44 @@ impl Core {
         effects
     }
 
-    /// Reduces the water to the tanks of the active configuration, and passes the
-    /// polar to the sensor fusion.
+    /// Reduces the water by the running dump up to `at`, and returns the topics that
+    /// it changed.
+    ///
+    /// The water changes in steps of full seconds, so that the core does not publish
+    /// and persist it at each tick.
+    fn dump_water(&mut self, at: Timestamp) -> Vec<Effect> {
+        let Some(dumped_until) = self.water_dumped_until else {
+            return Vec::new();
+        };
+        let seconds = at.saturating_since(dumped_until).as_secs();
+        if seconds == 0 {
+            return Vec::new();
+        }
+        self.change_glide_performance(|core| {
+            let until = dumped_until.as_millis() + seconds * 1_000;
+            core.water_dumped_until = Some(Timestamp::from_millis(until));
+            let tanks = core.aircraft.active_water_tanks();
+            let water = &mut core.glide_performance.water;
+            *water = water.after_dump(seconds as f64, &tanks);
+        })
+    }
+
+    /// Reduces the water to the tanks of the active configuration, ends a dump
+    /// without water to dump, and passes the polar to the sensor fusion.
     fn apply_glide_performance(&mut self) {
         let tanks = self.aircraft.active_water_tanks();
         let water = &mut self.glide_performance.water;
         *water = water.reduced_to_fit(&tanks);
+        if water.remaining_dump_seconds(&tanks).unwrap_or_default() == 0. {
+            self.water_dumped_until = None;
+        }
         self.sensor_fusion.set_polar(self.glide_polar());
     }
 
     fn glide_performance_topic(&self) -> Topic {
-        Topic::GlidePerformance(self.glide_performance.published(&self.aircraft))
+        let performance = &self.glide_performance;
+        let dump_running = self.water_dumped_until.is_some();
+        Topic::GlidePerformance(performance.published(&self.aircraft, dump_running))
     }
 
     fn glide_polar(&self) -> Option<GlidePolar> {

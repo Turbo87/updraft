@@ -43,6 +43,14 @@ impl WaterTank {
     pub(crate) fn key_of(name: &str) -> String {
         name.trim().to_lowercase()
     }
+
+    /// Returns the seconds from full to empty for a dump in flight.
+    ///
+    /// Returns `None` if the pilot cannot dump the tank in flight, or if the time is
+    /// not known.
+    pub(crate) fn dump_time_seconds(&self) -> Option<f64> {
+        Some(self.dump?.time_seconds?.get().into())
+    }
 }
 
 /// The dump of a [`WaterTank`] in flight.

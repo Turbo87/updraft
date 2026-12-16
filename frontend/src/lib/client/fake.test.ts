@@ -352,6 +352,7 @@ it('records settings commands without validating or publishing', async () => {
   await client.setBugs(100);
   await client.setWater(-1, { Wing: -1 });
   await client.setTankWater('unknown', -1);
+  await client.setWaterDump(true);
   await client.setQnh(0);
 
   expect(client.settingsCommands).toEqual([
@@ -368,6 +369,7 @@ it('records settings commands without validating or publishing', async () => {
     ['setBugs', 100],
     ['setWater', -1, { Wing: -1 }],
     ['setTankWater', 'unknown', -1],
+    ['setWaterDump', true],
     ['setQnh', 0],
   ]);
   expect(onTopic).not.toHaveBeenCalled();

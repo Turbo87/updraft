@@ -81,6 +81,7 @@ export type SettingsCommand =
   | ['setBugs', number]
   | ['setWater', number, Record<string, number>]
   | ['setTankWater', string, number]
+  | ['setWaterDump', boolean]
   | ['setQnh', number];
 
 /**
@@ -527,6 +528,10 @@ export class FakeClient implements UpdraftClient {
 
   async setTankWater(tank: string, liters: number): Promise<void> {
     this.settingsCommands.push(['setTankWater', tank, liters]);
+  }
+
+  async setWaterDump(running: boolean): Promise<void> {
+    this.settingsCommands.push(['setWaterDump', running]);
   }
 
   async setQnh(qnh: number): Promise<void> {

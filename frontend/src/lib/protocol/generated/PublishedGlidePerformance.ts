@@ -2,6 +2,7 @@
 import type { Bugs } from "./Bugs";
 import type { MacCready } from "./MacCready";
 import type { PublishedTankWater } from "./PublishedTankWater";
+import type { PublishedWaterDump } from "./PublishedWaterDump";
 
 /**
  * The [`GlidePerformance`] as the core publishes it, with the figures for the
@@ -16,6 +17,11 @@ export type PublishedGlidePerformance = { macCready: MacCready, bugs: Bugs,
  * configuration has no tanks, or if its tanks are not known.
  */
 water: Array<PublishedTankWater>, 
+/**
+ * The dump of the water in flight, or `null` if no tank of the active
+ * configuration has a dump time.
+ */
+dump: PublishedWaterDump | null, 
 /**
  * The MacCready speed to fly.
  */

@@ -232,6 +232,16 @@ pub struct SetTankWater {
     pub amount: crate::WaterAmount,
 }
 
+/// Starts or stops the estimated dump of the water in flight.
+///
+/// A dump reduces the water in each tank of the active configuration that has a dump
+/// time. It ends when the last of these tanks is empty, and when another aircraft
+/// becomes active. It does not start if all these tanks are empty.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct SetWaterDump {
+    pub running: bool,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct SetQnh {
     pub qnh: crate::Qnh,
@@ -326,6 +336,7 @@ impl private::Sealed for SetMacCready {}
 impl private::Sealed for SetBugs {}
 impl private::Sealed for SetWater {}
 impl private::Sealed for SetTankWater {}
+impl private::Sealed for SetWaterDump {}
 impl private::Sealed for SetQnh {}
 impl private::Sealed for AddExternalDevice {}
 impl private::Sealed for DeleteExternalDevice {}

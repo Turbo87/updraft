@@ -11,6 +11,7 @@ export function glidePerformanceFixture(
       { name: 'Wing', capacityLiters: 190, liters: 0 },
       { name: 'Tail', capacityLiters: 5.5, liters: 0 },
     ],
+    dump: { running: false, remainingSeconds: 0 },
     speedToFlyMetersPerSecond: 28.3,
     glideRatio: 43.8,
     wingLoadingKilogramsPerSquareMeter: 33,

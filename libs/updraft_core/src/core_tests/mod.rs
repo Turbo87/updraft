@@ -16,3 +16,4 @@ mod trail;
 mod transport;
 mod true_airspeed;
 mod values_of_the_day;
+mod water_dump;

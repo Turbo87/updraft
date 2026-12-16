@@ -73,6 +73,7 @@ export default defineConfig({
             provider: playwright(),
             instances: [{ browser: 'chromium', headless: true }],
           },
+          setupFiles: ['./src/hide-error-overlay.ts'],
           include: ['src/**/*.svelte.{test,spec}.{js,ts}'],
           exclude: ['src/lib/server/**'],
         },

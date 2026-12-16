@@ -1,7 +1,7 @@
 use crate::units::*;
 use crate::{
-    CenterOfGravityLimits, CenterOfGravityRange, Engine, Family, FlapSetting, Flaps, Polar, Preset,
-    PresetConfiguration, Seats, StallSpeed, TrimBallast, Vne, WaterTank,
+    CenterOfGravityLimits, CenterOfGravityRange, Drive, Engine, Family, FlapSetting, Flaps, Fuel,
+    Polar, Preset, PresetConfiguration, Seats, StallSpeed, TrimBallast, Vne, WaterTank,
 };
 
 // Sources:
@@ -34,6 +34,10 @@ use crate::{
 // - "Web page": ASW 20 series, Alexander Schleicher, retrieved on 2026-12-13
 // - "LBA 314": Type certificate data sheet LBA 314, issue 13, February 1997. Each
 //   variant has its own sheet with its own page numbers.
+// - "PSR description": PSR Jet System, PSR T01 KS engine and PSR R01 retraction
+//   system, Draline, March 2015
+// - "ASW 27-J installation": Einbau des PSR Jet Systems in die ASW27-J, Draline,
+//   October 2013
 // - "DMSt": DAeC Indexliste DMSt 2027
 // - "OLC": OLC handicap list of 2026-12-13, which has no page numbers
 //
@@ -50,8 +54,7 @@ use crate::{
 //
 // - The variants with the removable TOP engine, because no source gives a polar
 //   with the engine
-// - The ASW 20-J with a jet engine, and the F with winglets, because no
-//   certificate or manual was available
+// - The F with winglets, because no certificate or manual was available
 
 /// The polar of the ASW 20 with 15 m for the wing loading of 34 kg/m². Web page.
 /// The F and the FL are licensed versions with the same wing.
@@ -525,6 +528,25 @@ const ASW_20_FL_16M: PresetConfiguration = PresetConfiguration {
     ..asw_20_fl(span_16m(11.0514))
 };
 
+/// Keeps only the values of a regular variant that the jet retrofit does not
+/// change. The retracted engine does not change the aerodynamics.
+const fn jet(
+    configuration: PresetConfiguration,
+    weglide_id: u32,
+    olc_handicap: f64,
+) -> PresetConfiguration {
+    PresetConfiguration {
+        id: configuration.id,
+        name: configuration.name,
+        weglide_id: Some(weglide_id),
+        wing_area: configuration.wing_area,
+        dmst_index: configuration.dmst_index,
+        olc_handicap: Some(olc_handicap),
+        stall_speed: configuration.stall_speed,
+        ..PresetConfiguration::with_polar(configuration.polar)
+    }
+}
+
 /// The loading of all variants.
 const LOADING: Preset = Preset {
     // B maintenance manual and BL maintenance manual, page 30, for a load of 87 kg.
@@ -606,6 +628,36 @@ pub(crate) const FAMILY: Family = Family {
             name: "ASW 20 FL",
             configurations: &[ASW_20_FL_15M, ASW_20_FL_WINGLETS, ASW_20_FL_16M],
             ..LOADING
+        },
+        // A conversion of the L, B, BL, C, or CL (EASA STC 10059265). The flight
+        // manual supplement was not available. The masses, speed limits, flaps, water
+        // tanks, and center of gravity limits are empty, because they depend on the
+        // converted variant and the supplement.
+        //
+        // The 15 m polar is the one of the ASW 20 and the L, because the OLC list gives
+        // the jet the handicap of the ASW 20 and not the higher one of the B and the C.
+        // For the same reason, the wing area with 16.6 m is the one of the L.
+        Preset {
+            id: "asw-20-j",
+            name: "ASW 20-J",
+            alternative_names: &["ASW 20 BL-J", "ASW 20 CL-J"],
+            seats: LOADING.seats,
+            engine: Some(Engine::Sustainer(Drive::Jet)),
+            fuel: Some(Fuel {
+                capacity: None,
+                // PSR description, pages 2 and 3: 480 g/min at maximum continuous speed.
+                // The density of 0.8 kg/L comes from "ASW 27-J installation", page 2. The
+                // consumption is 48 L/h at maximum speed, which is limited to 5 minutes.
+                consumption_per_hour: Some(liters(0.48 * 60. / 0.8)),
+                arm: None,
+            }),
+            // OLC
+            configurations: &[
+                jet(ASW_20_15M, 529, 110.),
+                jet(winglets(ASW_20_15M, 111.), 530, 111.),
+                jet(ASW_20_16M, 564, 112.),
+            ],
+            ..Preset::EMPTY
         },
     ],
 };

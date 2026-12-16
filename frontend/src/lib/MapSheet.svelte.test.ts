@@ -314,6 +314,35 @@ describe('MapSheet.svelte', () => {
     });
   });
 
+  it('starts with a compact header without an animation in landscape', async () => {
+    let transitions: string[] = [];
+    let record = (event: TransitionEvent) => transitions.push(event.propertyName);
+    document.addEventListener('transitionrun', record);
+    try {
+      await withViewport(async (root) => {
+        await page.viewport(800, 400);
+        root.style.setProperty('--duration-base', '50ms');
+        await render(MapSheet, {
+          ...props,
+          size: 'half',
+          scrollTop: 100,
+          onCoveredArea: () => {},
+        });
+        let padding = () => getComputedStyle(list().previousElementSibling!).paddingTop;
+        await expect.poll(padding).toBe('0px');
+        await settle();
+        expect(transitions).toEqual([]);
+
+        // The header still animates when the user scrolls.
+        list().scrollTop = 0;
+        await expect.poll(padding).toBe('8px');
+        expect(transitions).toEqual(['padding-top']);
+      });
+    } finally {
+      document.removeEventListener('transitionrun', record);
+    }
+  });
+
   it('starts a new sheet below full size at the top', async () => {
     await renderSheet(
       async () => {

@@ -124,6 +124,18 @@
     return () => (current = false);
   });
 
+  /** Tells whether the sheet shows the layout that follows from the first measurement. */
+  let placed = $state(false);
+  $effect(() => {
+    if (!sheet || screenHeight === 0) return;
+    let element = sheet;
+    void tick().then(() => {
+      // Applies the new layout while the transitions are still off.
+      void element.offsetHeight;
+      placed = true;
+    });
+  });
+
   /** The list scroll distance in CSS pixels that makes the header compact. */
   const SCROLLED_THRESHOLD = 8;
   const compact = $derived(scrollTop > SCROLLED_THRESHOLD && scrollable);
@@ -249,6 +261,7 @@
     class:panel
     class:content-height={!size}
     class:compact
+    class:placed
     aria-label={label}
     style:height={screenHeight > 0 && !panel && size ? `${dragHeight ?? heights[size]}px` : null}
     bind:this={sheet}
@@ -343,6 +356,12 @@
     transition: none;
   }
 
+  /* The change from the unmeasured layout must not animate, also in the header content. */
+  .sheet:not(.placed),
+  .sheet:not(.placed) :global(*) {
+    transition: none;
+  }
+
   .sheet.content-height {
     --max-height: var(--full-height);
     width: min(100%, 34rem);
@@ -382,8 +401,8 @@
 
   /*
    * The padding is the space above a header without a grabber. A sheet with a
-   * grabber has it too, because the layout is unknown before the first
-   * measurement. Otherwise, the padding would animate when a side panel opens.
+   * grabber has it too. Otherwise, the padding would animate when a rotation of
+   * the screen changes a bottom sheet to a side panel.
    */
   .top {
     padding-top: var(--space-2);

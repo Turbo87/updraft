@@ -3,6 +3,7 @@ import type { AircraftConfigurationId } from "./AircraftConfigurationId";
 import type { AircraftSpeeds } from "./AircraftSpeeds";
 import type { Flaps } from "./Flaps";
 import type { Handicap } from "./Handicap";
+import type { PositiveMass } from "./PositiveMass";
 import type { PublishedPolar } from "./PublishedPolar";
 import type { WaterTanks } from "./WaterTanks";
 import type { WingArea } from "./WingArea";
@@ -99,4 +100,20 @@ olcHandicap: Handicap | null,
  * is also `null` without a preset, or if this version of Updraft does not know the
  * configuration.
  */
-presetOlcHandicap: Handicap | null, };
+presetOlcHandicap: Handicap | null, 
+/**
+ * The mass from the weighing report, without removable equipment and trim
+ * ballast, or `null` if the pilot did not enter it.
+ */
+emptyMass: PositiveMass | null, 
+/**
+ * The maximum takeoff mass, with water, that the pilot entered or the mass from
+ * the preset.
+ */
+maxTakeoffMass: PositiveMass | null, 
+/**
+ * The maximum takeoff mass from the preset, or `null` if the preset does not have
+ * it. It is also `null` without a preset, or if this version of Updraft does not
+ * know the configuration.
+ */
+presetMaxTakeoffMass: PositiveMass | null, };

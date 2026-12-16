@@ -24,6 +24,7 @@ mod glide;
 mod glide_performance;
 mod handicap;
 mod input;
+mod mass;
 mod navigation;
 mod ownship;
 mod pinned_targets;
@@ -97,6 +98,7 @@ pub use input::{
     SetMacCready, SetQnh, SetTankWater, SetWater, SetWaterDump, Start, TerrainElevation, Tick,
     Update, UtcTick,
 };
+pub use mass::{InvalidPositiveMass, PositiveMass};
 pub use ownship::{DomainState, GpsSnapshot, Selected, SourceId, Timed};
 pub use position_jump::PositionJumpCheck;
 pub use qnh::{InvalidQnh, Qnh};

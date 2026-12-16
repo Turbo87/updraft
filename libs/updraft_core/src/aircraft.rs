@@ -1,6 +1,6 @@
 use crate::{
-    AircraftPolar, AircraftSpeeds, Flaps, Handicap, IndicatedSpeed, PublishedPolar, SpeedKind,
-    StallSpeed, Vne, WaterTanks, WingArea,
+    AircraftPolar, AircraftSpeeds, Flaps, Handicap, IndicatedSpeed, PositiveMass, PublishedPolar,
+    SpeedKind, StallSpeed, Vne, WaterTanks, WingArea,
 };
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use updraft_aircraft_presets::{FAMILIES, Preset, PresetConfiguration};
@@ -124,6 +124,13 @@ pub struct AircraftConfiguration {
     /// The OLC handicap that replaces the handicap from the preset.
     #[serde(default)]
     pub olc_handicap: Option<Handicap>,
+    /// The mass from the weighing report, without removable equipment and trim
+    /// ballast. No preset has it.
+    #[serde(default)]
+    pub empty_mass: Option<PositiveMass>,
+    /// The maximum takeoff mass that replaces the mass from the preset.
+    #[serde(default)]
+    pub max_takeoff_mass: Option<PositiveMass>,
 }
 
 impl AircraftConfiguration {
@@ -140,6 +147,8 @@ impl AircraftConfiguration {
             flaps: None,
             dmst_index: None,
             olc_handicap: None,
+            empty_mass: None,
+            max_takeoff_mass: None,
         }
     }
 
@@ -156,6 +165,8 @@ impl AircraftConfiguration {
             flaps: None,
             dmst_index: None,
             olc_handicap: None,
+            empty_mass: None,
+            max_takeoff_mass: None,
         }
     }
 }
@@ -457,6 +468,22 @@ impl AircraftProfiles {
                 configuration.olc_handicap =
                     olc_handicap.filter(|handicap| Some(*handicap) != preset);
             }
+            AircraftChange::EmptyMass {
+                configuration_id,
+                empty_mass,
+            } => {
+                let (configuration, _) = aircraft.configuration_mut(configuration_id)?;
+                configuration.empty_mass = empty_mass;
+            }
+            AircraftChange::MaxTakeoffMass {
+                configuration_id,
+                max_takeoff_mass,
+            } => {
+                let (configuration, preset) = aircraft.configuration_mut(configuration_id)?;
+                let preset = preset.and_then(preset_max_takeoff_mass);
+                configuration.max_takeoff_mass =
+                    max_takeoff_mass.filter(|mass| Some(*mass) != preset);
+            }
         }
         Ok(())
     }
@@ -662,6 +689,7 @@ impl Aircraft {
         let preset_flaps = preset.and_then(preset_flaps);
         let preset_dmst_index = preset.and_then(preset_dmst_index);
         let preset_olc_handicap = preset.and_then(preset_olc_handicap);
+        let preset_max_takeoff_mass = preset.and_then(preset_max_takeoff_mass);
         PublishedAircraftConfiguration {
             id: configuration.id,
             preset_configuration_id: configuration.preset_configuration_id.clone(),
@@ -681,6 +709,9 @@ impl Aircraft {
             preset_dmst_index,
             olc_handicap: configuration.olc_handicap.or(preset_olc_handicap),
             preset_olc_handicap,
+            empty_mass: configuration.empty_mass,
+            max_takeoff_mass: configuration.max_takeoff_mass.or(preset_max_takeoff_mass),
+            preset_max_takeoff_mass,
         }
     }
 
@@ -834,6 +865,17 @@ pub enum AircraftChange {
         configuration_id: AircraftConfigurationId,
         olc_handicap: Option<Handicap>,
     },
+    /// Sets the empty mass. `null` removes it.
+    EmptyMass {
+        configuration_id: AircraftConfigurationId,
+        empty_mass: Option<PositiveMass>,
+    },
+    /// Replaces the maximum takeoff mass from the preset. `null` or the same mass
+    /// restores the mass from the preset.
+    MaxTakeoffMass {
+        configuration_id: AircraftConfigurationId,
+        max_takeoff_mass: Option<PositiveMass>,
+    },
 }
 
 /// The projection of [`AircraftProfiles`] for clients.
@@ -928,6 +970,16 @@ pub struct PublishedAircraftConfiguration {
     /// is also `null` without a preset, or if this version of Updraft does not know the
     /// configuration.
     pub preset_olc_handicap: Option<Handicap>,
+    /// The mass from the weighing report, without removable equipment and trim
+    /// ballast, or `null` if the pilot did not enter it.
+    pub empty_mass: Option<PositiveMass>,
+    /// The maximum takeoff mass, with water, that the pilot entered or the mass from
+    /// the preset.
+    pub max_takeoff_mass: Option<PositiveMass>,
+    /// The maximum takeoff mass from the preset, or `null` if the preset does not have
+    /// it. It is also `null` without a preset, or if this version of Updraft does not
+    /// know the configuration.
+    pub preset_max_takeoff_mass: Option<PositiveMass>,
 }
 
 fn presets() -> impl Iterator<Item = &'static Preset> {
@@ -971,6 +1023,10 @@ fn preset_dmst_index(preset: &PresetConfiguration) -> Option<Handicap> {
 
 fn preset_olc_handicap(preset: &PresetConfiguration) -> Option<Handicap> {
     Handicap::try_from(preset.olc_handicap?).ok()
+}
+
+fn preset_max_takeoff_mass(preset: &PresetConfiguration) -> Option<PositiveMass> {
+    PositiveMass::try_from(preset.max_takeoff_mass?.as_kilograms()).ok()
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
@@ -1090,7 +1146,9 @@ mod tests {
                   },
                   "flaps": null,
                   "dmstIndex": null,
-                  "olcHandicap": null
+                  "olcHandicap": null,
+                  "emptyMass": null,
+                  "maxTakeoffMass": null
                 }
               ]
             }

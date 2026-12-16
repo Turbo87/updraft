@@ -915,6 +915,40 @@ fn own_handicaps_replace_single_handicaps_from_the_preset() {
 }
 
 #[test]
+fn own_masses_replace_the_maximum_takeoff_mass_from_the_preset() {
+    let empty =
+        |mass| change_configuration(serde_json::json!({ "type": "emptyMass", "emptyMass": mass }));
+    let max = |mass| {
+        change_configuration(
+            serde_json::json!({ "type": "maxTakeoffMass", "maxTakeoffMass": mass }),
+        )
+    };
+    let stored = profiles("ls-8", "15m");
+    let mut core = core_with(stored.clone());
+
+    // `emptyMass`, `maxTakeoffMass`, and `presetMaxTakeoffMass`
+    let mut apply = |change| {
+        let update = core.apply(change, at(0));
+        assert_ok!(update.response);
+        let persisted = published_and_persisted(&update.effects);
+        let json = assert_ok!(serde_json::to_value(
+            &persisted.published().aircraft[0].configurations[0]
+        ));
+        let values = ["emptyMass", "maxTakeoffMass", "presetMaxTakeoffMass"];
+        (persisted, values.map(|name| json[name].as_f64()))
+    };
+    let (_, values) = apply(empty(Some(262.5)));
+    assert_eq!(values, [Some(262.5), Some(525.), Some(525.)]);
+    let (_, values) = apply(max(Some(500.)));
+    assert_eq!(values, [Some(262.5), Some(500.), Some(525.)]);
+
+    let (_, values) = apply(empty(None));
+    assert_eq!(values, [None, Some(500.), Some(525.)]);
+    let (restored, _) = apply(max(Some(525.)));
+    assert_eq!(restored, stored);
+}
+
+#[test]
 fn published_speeds_come_from_the_preset() {
     let core = core_with(profiles("js3", "15m"));
     let published = published_aircraft(&core).aircraft.remove(0);

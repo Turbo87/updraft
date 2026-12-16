@@ -13,8 +13,10 @@ preset. A corrected preset value therefore reaches each stored aircraft that
 does not have an own value.
 
 An aircraft without a preset stores all its values. Its first configuration has no
-name. The polar, the wing area, the water tanks, the speeds, the flap settings, and the
-handicaps are empty until the pilot enters them.
+name. The polar, the wing area, the water tanks, the speeds, the flap settings, the
+handicaps, and the maximum takeoff mass are empty until the pilot enters them.
+
+No preset has an empty mass, because it comes from the weighing report of each aircraft.
 
 The name of a configuration can replace the name from the preset. All
 configurations of an aircraft have different names. Uppercase and lowercase
@@ -420,10 +422,10 @@ Updraft renames an unreadable or malformed file to `aircraft.json.broken`, logs
 a warning, and loads the example aircraft. The next write therefore does not
 destroy the stored data. A later broken file replaces the renamed one. A file
 without a valid active selection, with an unusable polar, with invalid water tanks,
-with invalid speeds, with invalid flap settings, or with an invalid handicap is
-malformed. A file without the registration, the competition ID, the radio IDs, the name
+with invalid speeds, with invalid flap settings, with an invalid handicap, or with an
+invalid mass is malformed. A file without the registration, the competition ID, the radio IDs, the name
 of the type, the name of a configuration, the polar, the wing area, the water tanks, the
-speeds, the flap settings, or the handicaps is valid.
+speeds, the flap settings, the handicaps, or the masses is valid.
 
 A file can contain a preset ID that Updraft does not know, for example after a
 downgrade. Updraft then logs a warning and keeps the aircraft without preset

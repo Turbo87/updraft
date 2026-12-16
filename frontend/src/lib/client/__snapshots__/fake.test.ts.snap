@@ -71,11 +71,13 @@ exports[`FakeClient > delivers onboarding topics when a subscriber connects 1`] 
           "configurations": [
             {
               "dmstIndex": 108,
+              "emptyMass": null,
               "flaps": {
                 "referenceMassKilograms": null,
                 "settings": [],
               },
               "id": "00000000-0000-4000-8000-000000000002",
+              "maxTakeoffMass": 525,
               "name": "15 m",
               "olcHandicap": 108,
               "polar": {
@@ -114,6 +116,7 @@ exports[`FakeClient > delivers onboarding topics when a subscriber connects 1`] 
                 "referenceMassKilograms": null,
                 "settings": [],
               },
+              "presetMaxTakeoffMass": 525,
               "presetName": "15 m",
               "presetOlcHandicap": 108,
               "presetPolar": {

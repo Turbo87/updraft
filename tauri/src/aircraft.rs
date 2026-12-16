@@ -735,6 +735,14 @@ mod tests {
                 json!({ "type": "olcHandicap", "olcHandicap": 106.0 }),
                 "olcHandicap",
             ),
+            (
+                json!({ "type": "emptyMass", "emptyMass": 262.5 }),
+                "emptyMass",
+            ),
+            (
+                json!({ "type": "maxTakeoffMass", "maxTakeoffMass": 500.0 }),
+                "maxTakeoffMass",
+            ),
         ] {
             assert_ok!(change(value.clone()));
             let persisted = assert_some!(persisted_rx.recv().await);
@@ -749,6 +757,10 @@ mod tests {
         assert_err!(change(json!({ "type": "dmstIndex", "dmstIndex": 0.0 })));
         assert_err!(change(
             json!({ "type": "olcHandicap", "olcHandicap": -1.0 })
+        ));
+        assert_err!(change(json!({ "type": "emptyMass", "emptyMass": 0.0 })));
+        assert_err!(change(
+            json!({ "type": "maxTakeoffMass", "maxTakeoffMass": -1.0 })
         ));
         let duplicate = json!({ "type": "waterTanks", "waterTanks": [tank, tank] });
         assert_err!(change(duplicate));

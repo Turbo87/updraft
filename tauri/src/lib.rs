@@ -117,6 +117,12 @@ fn context<R: tauri::Runtime>() -> tauri::Context<R> {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    // `reqwest` is built without a default TLS provider. Each client without its
+    // own TLS configuration, including clients in dependencies, uses the
+    // process-wide provider and panics if there is none. An error here means
+    // that a provider is already installed, which is sufficient.
+    let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
+
     tauri::Builder::default()
         .register_asynchronous_uri_scheme_protocol("updraft", updraft_uri::handle_updraft_uri)
         .invoke_handler(tauri::generate_handler![

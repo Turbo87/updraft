@@ -208,7 +208,7 @@ const DUO_DISCUS_T: PresetConfiguration = PresetConfiguration {
 /// fuselages have the same length as the T (page 1.4.3) and the same arms of the
 /// trim ballast.
 const LOADING: Preset = Preset {
-    seats: Some(Seats::Two {
+    seats: Some(Seats::Tandem {
         front_arm: Some(mm(-1400.)),
         rear_arm: Some(mm(-290.)),
     }),
@@ -295,7 +295,7 @@ const DUO_DISCUS_XLT: PresetConfiguration = PresetConfiguration {
 /// The loading of the variants with the fuselage of 8.73 m. XL maintenance
 /// manual and XLT maintenance manual, page 6.6.2.
 const LONG_FUSELAGE_LOADING: Preset = Preset {
-    seats: Some(Seats::Two {
+    seats: Some(Seats::Tandem {
         front_arm: Some(mm(-1440.)),
         rear_arm: Some(mm(-280.)),
     }),

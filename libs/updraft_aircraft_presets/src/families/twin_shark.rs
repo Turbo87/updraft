@@ -104,7 +104,7 @@ const fn flap(
     }
 }
 
-const SEATS: Option<Seats> = Some(Seats::Two {
+const SEATS: Option<Seats> = Some(Seats::Tandem {
     front_arm: None,
     rear_arm: None,
 });

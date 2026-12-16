@@ -376,7 +376,7 @@ const LOADING: Preset = Preset {
     // The values for a pilot of 85 kg and the aft limit of the center of gravity.
     // The arms are from -1362 to -1295 mm (front) and from -290 to -232 mm (rear)
     // for 55 to 110 kg and both limits.
-    seats: Some(Seats::Two {
+    seats: Some(Seats::Tandem {
         front_arm: Some(mm(-1301.)),
         rear_arm: Some(mm(-237.)),
     }),

@@ -259,7 +259,7 @@ pub(crate) const FAMILY: Family = Family {
         Preset {
             id: "eb-29d",
             name: "EB 29D",
-            seats: Some(Seats::Two {
+            seats: Some(Seats::Tandem {
                 front_arm: None,
                 rear_arm: None,
             }),
@@ -299,7 +299,7 @@ pub(crate) const FAMILY: Family = Family {
         Preset {
             id: "eb-29dr",
             name: "EB 29DR",
-            seats: Some(Seats::Two {
+            seats: Some(Seats::Tandem {
                 front_arm: None,
                 rear_arm: None,
             }),

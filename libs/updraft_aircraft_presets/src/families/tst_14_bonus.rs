@@ -8,7 +8,7 @@ pub(crate) const FAMILY: Family = Family {
         name: "TST-14 Bonus",
         // Aircraft Operating Instructions TST-14 Bonus M, November 2006, English
         // edition, pages 10 and 20. The datum is the nose of the fuselage.
-        seats: Some(Seats::Two {
+        seats: Some(Seats::Tandem {
             front_arm: Some(mm(1370.)),
             rear_arm: Some(mm(2595.)),
         }),

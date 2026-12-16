@@ -192,7 +192,7 @@ const POWERED: PresetConfiguration = PresetConfiguration {
 ///   takes three more plates with the same mass and the same arm. Both holders are
 ///   options.
 const LOADING: Preset = Preset {
-    seats: Some(Seats::Two {
+    seats: Some(Seats::Tandem {
         front_arm: Some(mm(-1463.)),
         rear_arm: Some(mm(-353.)),
     }),

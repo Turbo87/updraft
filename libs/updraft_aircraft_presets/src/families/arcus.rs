@@ -152,7 +152,7 @@ const ARCUS_T: PresetConfiguration = PresetConfiguration {
 const LOADING: Preset = Preset {
     // T maintenance manual and M maintenance manual, page 6.6.2. The fuselage of
     // the Arcus has the same length (EASA.A.532, pages 5, 11, and 16).
-    seats: Some(Seats::Two {
+    seats: Some(Seats::Tandem {
         front_arm: Some(mm(-1468.)),
         rear_arm: Some(mm(-308.)),
     }),
@@ -170,7 +170,7 @@ const LOADING: Preset = Preset {
 };
 
 /// The seats of the variants without a source for the arms.
-const SEATS: Option<Seats> = Some(Seats::Two {
+const SEATS: Option<Seats> = Some(Seats::Tandem {
     front_arm: None,
     rear_arm: None,
 });

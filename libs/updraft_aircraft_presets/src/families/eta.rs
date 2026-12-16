@@ -126,7 +126,7 @@ pub(crate) const FAMILY: Family = Family {
         Preset {
             id: "eta",
             name: "Eta",
-            seats: Some(Seats::Two {
+            seats: Some(Seats::Tandem {
                 front_arm: None,
                 rear_arm: None,
             }),

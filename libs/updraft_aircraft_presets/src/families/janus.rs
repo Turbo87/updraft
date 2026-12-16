@@ -290,7 +290,7 @@ const fn retractable_gear(configuration: PresetConfiguration) -> PresetConfigura
 /// Janus manual and B manual, page 20, C manual, page 9, and Ce maintenance manual,
 /// page 6.6.2. The CM and the CT use these arms too, because their fuselage also fits
 /// the C.
-const SEATS: Option<Seats> = Some(Seats::Two {
+const SEATS: Option<Seats> = Some(Seats::Tandem {
     front_arm: Some(mm(-1300.)),
     rear_arm: Some(mm(-190.)),
 });

@@ -135,7 +135,7 @@ pub(crate) const FAMILY: Family = Family {
         // of 85 kg. It is -1180 mm up to 70 kg and -1210 mm from 95 kg. The formula in the
         // Manual mixes inches and millimeters. The rear arm is the value for the rearmost
         // position of the seat. It is -110, -135, and -160 mm for the other positions.
-        seats: Some(Seats::Two {
+        seats: Some(Seats::Tandem {
             front_arm: Some(mm(-(1180. + 1.2 * (85. - 70.)))),
             rear_arm: Some(mm(-85.)),
         }),

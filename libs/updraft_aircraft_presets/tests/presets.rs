@@ -229,8 +229,8 @@ fn loads_are_plausible() {
 
         match preset.seats {
             None => {}
-            Some(Seats::One { arm }) => assert_plausible_arm(arm, id),
-            Some(Seats::Two {
+            Some(Seats::One { arm } | Seats::SideBySide { arm }) => assert_plausible_arm(arm, id),
+            Some(Seats::Tandem {
                 front_arm,
                 rear_arm,
             }) => {

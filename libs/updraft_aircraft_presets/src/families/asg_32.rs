@@ -126,7 +126,7 @@ const fn flap(name: &'static str, switch_speed: Option<f64>, max_speed: f64) -> 
 const LOADING: Preset = Preset {
     // The middle of the printed ranges, which are -1430 to -1550 mm for the front seat
     // and -450 to -480 mm for the rear seat
-    seats: Some(Seats::Two {
+    seats: Some(Seats::Tandem {
         front_arm: Some(mm(-(1430. + 1550.) / 2.)),
         rear_arm: Some(mm(-(450. + 480.) / 2.)),
     }),

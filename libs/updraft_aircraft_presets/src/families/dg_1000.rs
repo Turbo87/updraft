@@ -275,7 +275,7 @@ const LOADING: Preset = Preset {
     // The arms are from -1395 to -1335 mm (front) and from -323 to -272 mm (rear)
     // for 85 to 110 kg and both limits. Lighter pilots sit up to 7 mm further
     // forward.
-    seats: Some(Seats::Two {
+    seats: Some(Seats::Tandem {
         front_arm: Some(mm(-1341.)),
         rear_arm: Some(mm(-277.)),
     }),

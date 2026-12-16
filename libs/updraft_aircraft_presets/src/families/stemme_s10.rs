@@ -134,9 +134,8 @@ const LOADING: Preset = Preset {
     // aircraft at a minimum load of 70 kg (S10 maintenance manual, page 10 and
     // figure 6.3.b). G58EU, pages 2 and 3, and G06CE, page 2, give -597 mm without
     // the position of the seat.
-    seats: Some(Seats::Two {
-        front_arm: Some(mm(-545.)),
-        rear_arm: Some(mm(-545.)),
+    seats: Some(Seats::SideBySide {
+        arm: Some(mm(-545.)),
     }),
     // G58EU, pages 2 and 3, and G06CE, page 2
     baggage_arm: Some(mm(93.)),

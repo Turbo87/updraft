@@ -41,7 +41,7 @@ pub(crate) const FAMILY: Family = Family {
         name: "ASH 30 Mi",
         alternative_names: &["ASH 30"],
         // EASA.A.213, pages 30 and 31
-        seats: Some(Seats::Two {
+        seats: Some(Seats::Tandem {
             front_arm: None,
             rear_arm: None,
         }),

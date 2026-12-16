@@ -120,7 +120,7 @@ const STALL_SPEED: Option<StallSpeed> = Some(StallSpeed {
 /// The values that both variants share.
 const PRESET: Preset = Preset {
     // EASA.A.512, pages 5 to 7 for the EB 28 and pages 11 to 13 for the EB 28 edition
-    seats: Some(Seats::Two {
+    seats: Some(Seats::Tandem {
         front_arm: None,
         rear_arm: None,
     }),

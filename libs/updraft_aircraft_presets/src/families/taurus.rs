@@ -128,9 +128,8 @@ const BASE: PresetConfiguration = PresetConfiguration {
 /// page 59).
 const LOADING: Preset = Preset {
     // This is the arm of a pilot without a passenger. It is -541 mm for two persons.
-    seats: Some(Seats::Two {
-        front_arm: Some(mm(-550.)),
-        rear_arm: Some(mm(-550.)),
+    seats: Some(Seats::SideBySide {
+        arm: Some(mm(-550.)),
     }),
     baggage_arm: Some(mm(150.)),
     // A removable water reservoir

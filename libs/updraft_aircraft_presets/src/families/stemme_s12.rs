@@ -41,9 +41,8 @@ pub(crate) const FAMILY: Family = Family {
         alternative_names: &["S12"],
         // Maintenance manual, page 6-5, and G06CE, page 5: the rearmost position of the
         // seats. The arm is -700 mm in the foremost position (Manual, page 6-10).
-        seats: Some(Seats::Two {
-            front_arm: Some(mm(-640.)),
-            rear_arm: Some(mm(-640.)),
+        seats: Some(Seats::SideBySide {
+            arm: Some(mm(-640.)),
         }),
         // G06CE, page 5, and Manual, page 6-8, for the compartments behind the seats.
         // The compartment in the tail boom takes 20 kg with an arm of 1900 mm (Manual,

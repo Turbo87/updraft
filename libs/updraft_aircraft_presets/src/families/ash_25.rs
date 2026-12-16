@@ -306,7 +306,7 @@ const ASH_25_E: PresetConfiguration = PresetConfiguration {
 /// Optional trim weights in front of the front seat are not in the preset,
 /// because the available pages do not give their maximum mass.
 const LOADING: Preset = Preset {
-    seats: Some(Seats::Two {
+    seats: Some(Seats::Tandem {
         front_arm: Some(mm(-1328.)),
         rear_arm: Some(mm(-347.)),
     }),
@@ -482,7 +482,7 @@ pub(crate) const FAMILY: Family = Family {
             id: "ash-25-eb",
             name: "ASH 25 EB",
             // EASA.A.076, pages A-2 and A-4
-            seats: Some(Seats::Two {
+            seats: Some(Seats::Tandem {
                 front_arm: None,
                 rear_arm: None,
             }),

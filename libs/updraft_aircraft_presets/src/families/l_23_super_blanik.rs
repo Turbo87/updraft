@@ -69,7 +69,7 @@ pub(crate) const FAMILY: Family = Family {
         ],
         // G60EU, page 2, which gives -48.6 in and -6.7 in. The scales of the balance
         // chart give about the same ratio (manual, page 6-4).
-        seats: Some(Seats::Two {
+        seats: Some(Seats::Tandem {
             front_arm: Some(mm(-1234.)),
             rear_arm: Some(mm(-170.)),
         }),

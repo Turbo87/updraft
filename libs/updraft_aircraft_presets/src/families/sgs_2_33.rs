@@ -97,7 +97,7 @@ pub(crate) const FAMILY: Family = Family {
                 "Schweizer SGS 2-33A",
             ],
             // FAA G2EA, page 1, and manual, page 30
-            seats: Some(Seats::Two {
+            seats: Some(Seats::Tandem {
                 front_arm: Some(inches(-22.54)),
                 rear_arm: Some(inches(8.36)),
             }),
@@ -157,7 +157,7 @@ pub(crate) const FAMILY: Family = Family {
             // FAA G2EA, page 1, and manual, page 31. The rear arm is the value for the
             // rearmost position of the adjustable seat. It is 3.86 in for the foremost
             // position.
-            seats: Some(Seats::Two {
+            seats: Some(Seats::Tandem {
                 front_arm: Some(inches(-27.54)),
                 rear_arm: Some(inches(8.36)),
             }),

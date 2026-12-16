@@ -29,6 +29,7 @@ fn alternative_names_match_each_variant_that_has_them() {
 fn contained_family_names_match_only_the_family() {
     assert_eq!(matches("Schempp-Hirth Ventus"), ("Ventus", vec![]));
     assert_eq!(matches("JS-3 18M RES"), ("JS3", vec![]));
+    assert_eq!(matches("G102 StdAstir"), ("Astir", vec![]));
 }
 
 #[test]
@@ -38,7 +39,7 @@ fn longest_contained_family_name_has_priority() {
 
 #[test]
 fn types_without_a_preset_do_not_match() {
-    for type_name in ["Cessna 172", "", "-"] {
+    for type_name in ["Cessna 172", "Lo 100 Zwergreiher", "", "-"] {
         assert_none!(match_type_name(type_name), "{type_name}");
     }
 }

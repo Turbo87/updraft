@@ -15,6 +15,7 @@ pub(crate) const FAMILY: Family = Family {
             seats: Some(Seats::One {
                 arm: Some(mm(-500.)),
             }),
+            typical_empty_mass: Some(kg(245.)),
             configurations: &[PresetConfiguration {
                 id: "default",
                 wing_area: Some(m2(12.8)),
@@ -33,6 +34,7 @@ pub(crate) const FAMILY: Family = Family {
             // edition, page 7. The available copy has only the weighing report of the
             // VT-16, and the VT-116 has another one (page 17).
             seats: Some(Seats::One { arm: None }),
+            typical_empty_mass: Some(kg(245.)),
             configurations: &[PresetConfiguration {
                 id: "default",
                 wing_area: Some(m2(12.8)),

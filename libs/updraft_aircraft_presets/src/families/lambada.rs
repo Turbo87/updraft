@@ -9,6 +9,7 @@ pub(crate) const FAMILY: Family = Family {
         // DAeC data sheets 61180, issue 2, June 2003, for the UFM 13, and 61180.1-2,
         // issue 8, March 2023, for the UFM 13/15, page 1 of each
         seats: Some(Seats::SideBySide { arm: None }),
+        typical_empty_mass: Some(kg(265.)),
         configurations: &[
             PresetConfiguration {
                 id: "13m",

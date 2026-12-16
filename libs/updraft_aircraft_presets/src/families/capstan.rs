@@ -10,6 +10,7 @@ pub(crate) const FAMILY: Family = Family {
         // of seats was available. The value comes from the FAA aircraft registry, as of
         // December 2026, entry N7475 on flightaware.com.
         seats: Some(Seats::SideBySide { arm: None }),
+        typical_empty_mass: Some(kg(345.)),
         configurations: &[PresetConfiguration {
             id: "default",
             wing_area: Some(m2(20.43)),

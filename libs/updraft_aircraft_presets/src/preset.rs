@@ -25,6 +25,11 @@ pub struct Preset {
     /// Other spellings of the name, for the comparison with the free-text
     /// types in FlarmNet.
     pub alternative_names: &'static [&'static str],
+    /// A typical empty mass, without removable equipment and trim ballast.
+    ///
+    /// The empty mass of a real aircraft is different. It comes from the weighing report.
+    /// With several spans, this is the value for the heaviest one.
+    pub typical_empty_mass: Option<Mass>,
     /// The seats and their arms.
     pub seats: Option<Seats>,
     /// The arm of the baggage.
@@ -47,6 +52,7 @@ impl Preset {
         id: "",
         name: "",
         alternative_names: &[],
+        typical_empty_mass: None,
         seats: None,
         baggage_arm: None,
         removable_equipment: &[],

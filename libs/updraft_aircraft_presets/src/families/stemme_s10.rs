@@ -206,6 +206,7 @@ pub(crate) const FAMILY: Family = Family {
             // S10-VT manual, page 1-5, at maximum continuous power. It is 33 L/h at
             // takeoff power and 20.4 L/h at 75 % power.
             fuel: fuel(27.2),
+            typical_empty_mass: Some(kg(645.)),
             configurations: &[PresetConfiguration {
                 weglide_id: Some(444),
                 // S10-VT manual, page 5-3, with the center of gravity at the front.

@@ -160,6 +160,7 @@ pub(crate) const FAMILY: Family = Family {
                 // 503 manual, page 61
                 arm: Some(mm(215.)),
             }),
+            typical_empty_mass: Some(kg(285.)),
             configurations: &[BASE],
             ..LOADING
         },

@@ -244,6 +244,7 @@ pub(crate) const FAMILY: Family = Family {
             id: "nimbus-3d",
             name: "Nimbus 3D",
             engine: Some(Engine::None),
+            typical_empty_mass: Some(kg(485.)),
             configurations: &[
                 PresetConfiguration {
                     weglide_id: Some(415),

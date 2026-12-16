@@ -11,6 +11,7 @@ pub(crate) const FAMILY: Family = Family {
             // AMS", September 2005, page 1), which is a single-seater (Flight Manual
             // and Maintenance Manual Apis/Bee, revision 1, November 2014, page 18).
             seats: Some(Seats::One { arm: None }),
+            typical_empty_mass: Some(kg(135.)),
             configurations: &[PresetConfiguration {
                 id: "13m",
                 name: Some("13 m"),
@@ -30,6 +31,7 @@ pub(crate) const FAMILY: Family = Family {
             // page 18. Page 55 says that the arm depends on the pilot and the seat
             // back.
             seats: Some(Seats::One { arm: None }),
+            typical_empty_mass: Some(kg(215.)),
             configurations: &[PresetConfiguration {
                 id: "default",
                 wing_area: Some(m2(12.24)),

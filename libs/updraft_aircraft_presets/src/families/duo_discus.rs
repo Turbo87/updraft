@@ -313,6 +313,7 @@ pub(crate) const FAMILY: Family = Family {
             id: "duo-discus",
             name: "Duo Discus",
             alternative_names: &["Duo Discus C"],
+            typical_empty_mass: Some(kg(410.)),
             configurations: &[
                 PresetConfiguration {
                     weglide_id: Some(348),
@@ -346,6 +347,7 @@ pub(crate) const FAMILY: Family = Family {
         Preset {
             id: "duo-discus-x",
             name: "Duo Discus X",
+            typical_empty_mass: Some(kg(410.)),
             configurations: &[PresetConfiguration {
                 weglide_id: Some(510),
                 // EASA.A.025, pages 6 and 7. The certificate is newer than the X
@@ -384,6 +386,7 @@ pub(crate) const FAMILY: Family = Family {
             name: "Duo Discus XL",
             // XL maintenance manual, page 6.6.2
             baggage_arm: Some(mm(1000.)),
+            typical_empty_mass: Some(kg(410.)),
             configurations: &[PresetConfiguration {
                 weglide_id: Some(342),
                 // Page 2.3

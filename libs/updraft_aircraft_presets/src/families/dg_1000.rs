@@ -315,6 +315,7 @@ pub(crate) const FAMILY: Family = Family {
             id: "dg-1000",
             name: "DG-1000S",
             alternative_names: &["DG-1000", "DG-1001", "DG-1001S"],
+            typical_empty_mass: Some(kg(415.)),
             configurations: &[
                 PresetConfiguration {
                     weglide_id: Some(355),
@@ -343,6 +344,7 @@ pub(crate) const FAMILY: Family = Family {
         Preset {
             id: "dg-1001-club",
             name: "DG-1001 Club",
+            typical_empty_mass: Some(kg(415.)),
             configurations: &[
                 PresetConfiguration {
                     weglide_id: Some(360),
@@ -425,6 +427,7 @@ pub(crate) const FAMILY: Family = Family {
                 // 20 kg of fuel.
                 arm: Some(mm(425.)),
             }),
+            typical_empty_mass: Some(kg(520.)),
             configurations: &[
                 PresetConfiguration {
                     id: "default",

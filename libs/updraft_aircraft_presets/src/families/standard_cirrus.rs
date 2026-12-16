@@ -214,6 +214,7 @@ pub(crate) const FAMILY: Family = Family {
             id: "standard-cirrus",
             name: "Standard Cirrus",
             alternative_names: &["Std. Cirrus", "Cirrus Std.", "Cirrus 75"],
+            typical_empty_mass: Some(kg(215.)),
             configurations: &[
                 STANDARD_CIRRUS,
                 // TN 278-38, page 3. The limit is 350 kg with technical note 278-39
@@ -226,6 +227,7 @@ pub(crate) const FAMILY: Family = Family {
             id: "standard-cirrus-b",
             name: "Standard Cirrus B",
             alternative_names: &["Std. Cirrus B"],
+            typical_empty_mass: Some(kg(215.)),
             configurations: &[STANDARD_CIRRUS_B, STANDARD_CIRRUS_B_WINGLETS],
             ..LOADING
         },
@@ -241,6 +243,7 @@ pub(crate) const FAMILY: Family = Family {
                 "Standard Cirrus G/81",
                 "Standard Cirrus 75-VTC",
             ],
+            typical_empty_mass: Some(kg(215.)),
             configurations: &[
                 STANDARD_CIRRUS_G,
                 // EASA.A.278, page 17. The limit is 350 kg with technical note 278-39
@@ -265,6 +268,7 @@ pub(crate) const FAMILY: Family = Family {
                 piece_mass: Some(kg(2.3)),
                 arm: Some(mm(-1600.)),
             }),
+            typical_empty_mass: Some(kg(215.)),
             configurations: &[
                 CS_11_75_L,
                 // EASA.A.278, page 13. The limit is 350 kg with technical note 278-39.

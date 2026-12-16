@@ -562,6 +562,7 @@ pub(crate) const FAMILY: Family = Family {
             }),
             // 2a/2b manual, page 6.2.2
             trim_ballast: trim_ballast(2., -1635.),
+            typical_empty_mass: Some(kg(225.)),
             configurations: &[PresetConfiguration {
                 weglide_id: Some(15),
                 // DMSt, page 3
@@ -585,6 +586,7 @@ pub(crate) const FAMILY: Family = Family {
             }),
             // 2a/2b manual, page 6.2.2
             trim_ballast: trim_ballast(2., -1745.),
+            typical_empty_mass: Some(kg(225.)),
             configurations: &[PresetConfiguration {
                 weglide_id: Some(17),
                 // DMSt, page 3
@@ -691,6 +693,7 @@ pub(crate) const FAMILY: Family = Family {
             trim_ballast: LARGE_FUSELAGE_BALLAST,
             // EASA.A.301, page 38: total minus unusable fuel
             fuel: turbo_fuel(13.5 - 0.5),
+            typical_empty_mass: Some(kg(355.)),
             configurations: &[
                 PresetConfiguration {
                     weglide_id: Some(20),
@@ -711,6 +714,7 @@ pub(crate) const FAMILY: Family = Family {
             trim_ballast: SMALL_FUSELAGE_BALLAST,
             // EASA.A.301, page 38: total minus unusable fuel
             fuel: turbo_fuel(8.3 - 0.5),
+            typical_empty_mass: Some(kg(355.)),
             configurations: &[
                 small_fuselage(SECOND_GENERATION_15M, 706, 115.),
                 small_fuselage(SMALL_FUSELAGE_18M, 705, 121.),
@@ -723,6 +727,7 @@ pub(crate) const FAMILY: Family = Family {
         Preset {
             id: "ventus-2cm",
             name: "Ventus 2cM",
+            typical_empty_mass: Some(kg(395.)),
             configurations: &[
                 PresetConfiguration {
                     weglide_id: Some(19),
@@ -741,6 +746,7 @@ pub(crate) const FAMILY: Family = Family {
             name: "Ventus 2cxM",
             alternative_names: &["Ventus 2cM"],
             trim_ballast: LARGE_FUSELAGE_BALLAST,
+            typical_empty_mass: Some(kg(395.)),
             configurations: &[
                 self_launch(PresetConfiguration {
                     weglide_id: Some(19),

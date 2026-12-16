@@ -75,6 +75,7 @@ pub(crate) const FAMILY: Family = Family {
             }),
             baggage_arm: Some(mm(2880. - 2346.)),
             engine: Some(Engine::None),
+            typical_empty_mass: Some(kg(292.)),
             configurations: &[PresetConfiguration {
                 id: "default",
                 weglide_id: Some(549),

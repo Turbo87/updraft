@@ -268,6 +268,7 @@ pub(crate) const FAMILY: Family = Family {
                 arm: Some(mm(-695.)),
             }),
             engine: Some(Engine::None),
+            typical_empty_mass: Some(kg(265.)),
             configurations: &[SZD_48_1, winglets(SZD_48_1, 506)],
             ..Preset::EMPTY
         },
@@ -290,6 +291,7 @@ pub(crate) const FAMILY: Family = Family {
             // compartment has an arm of 930 mm.
             baggage_arm: Some(mm(170.)),
             engine: Some(Engine::None),
+            typical_empty_mass: Some(kg(274.)),
             configurations: &[SZD_48_3, winglets(SZD_48_3, 520)],
             ..Preset::EMPTY
         },

@@ -290,6 +290,7 @@ pub(crate) const FAMILY: Family = Family {
             name: "ASG 29",
             alternative_names: &["ASW 27-18"],
             engine: Some(Engine::None),
+            typical_empty_mass: Some(kg(280.)),
             configurations: ASG_29_CONFIGURATIONS,
             ..LOADING
         },
@@ -297,6 +298,7 @@ pub(crate) const FAMILY: Family = Family {
             id: "asg-29-e",
             name: "ASG 29 E",
             alternative_names: &["ASW 27-18 E"],
+            typical_empty_mass: Some(kg(325.)),
             configurations: &[
                 PresetConfiguration {
                     weglide_id: Some(10),

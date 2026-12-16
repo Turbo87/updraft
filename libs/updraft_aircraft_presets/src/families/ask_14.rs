@@ -8,6 +8,7 @@ pub(crate) const FAMILY: Family = Family {
         name: "ASK 14",
         // German type certificate data sheet 684, issue 5, February 1991, page 3
         seats: Some(Seats::One { arm: None }),
+        typical_empty_mass: Some(kg(245.)),
         configurations: &[PresetConfiguration {
             id: "default",
             wing_area: Some(m2(12.68)),

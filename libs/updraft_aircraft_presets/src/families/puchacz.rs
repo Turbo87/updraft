@@ -71,6 +71,7 @@ pub(crate) const FAMILY: Family = Family {
         }),
         // EASA.A.312, pages A-2 and B-2, describes no engine.
         engine: Some(Engine::None),
+        typical_empty_mass: Some(kg(368.)),
         configurations: &[PresetConfiguration {
             id: "default",
             weglide_id: Some(300),

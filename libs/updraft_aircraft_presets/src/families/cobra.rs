@@ -9,6 +9,7 @@ pub(crate) const FAMILY: Family = Family {
         // German type certificate data sheet 292, issue 6, January 1996, page 3, for
         // the SZD-36A
         seats: Some(Seats::One { arm: None }),
+        typical_empty_mass: Some(kg(275.)),
         configurations: &[PresetConfiguration {
             id: "default",
             wing_area: Some(m2(11.6)),

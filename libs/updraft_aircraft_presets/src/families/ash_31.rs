@@ -148,6 +148,7 @@ pub(crate) const FAMILY: Family = Family {
             // Maintenance manual, page 6.20
             arm: Some(mm(304.)),
         }),
+        typical_empty_mass: Some(kg(430.)),
         configurations: &[
             PresetConfiguration {
                 id: "18m",

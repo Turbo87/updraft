@@ -347,6 +347,7 @@ pub(crate) const FAMILY: Family = Family {
         Preset {
             id: "ls-3",
             name: "LS 3",
+            typical_empty_mass: Some(kg(263.)),
             configurations: &[
                 LS_3,
                 WINGLETS,
@@ -379,6 +380,7 @@ pub(crate) const FAMILY: Family = Family {
         Preset {
             id: "ls-3-17",
             name: "LS 3-17",
+            typical_empty_mass: Some(kg(243.)),
             configurations: &[LS_3_17_15M, LS_3_17_17M],
             ..LOADING
         },

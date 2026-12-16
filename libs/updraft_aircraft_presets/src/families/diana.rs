@@ -300,6 +300,7 @@ pub(crate) const FAMILY: Family = Family {
             seats: Some(Seats::One { arm: None }),
             // EASA.A.451, page 7
             engine: Some(Engine::None),
+            typical_empty_mass: Some(kg(182.)),
             configurations: &[SZD_56_2],
             ..Preset::EMPTY
         },

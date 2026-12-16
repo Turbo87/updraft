@@ -43,8 +43,9 @@
 //! [`Engine::None`], [`Flaps::None`], or an empty list of water tanks for
 //! this case.
 //!
-//! A preset has no empty mass and no arm of the empty aircraft, because these
-//! values come from the weighing report of each aircraft.
+//! The empty mass and the arm of the empty aircraft come from the weighing report of
+//! each aircraft. A preset has only a [typical empty mass](#typical-empty-mass) and no
+//! arm.
 //!
 //! # Sources
 //!
@@ -62,8 +63,8 @@
 //! WeGlide. The same ID can occur in several presets, because WeGlide does not
 //! distinguish all variants.
 //!
-//! The polar, wing area, and maximum takeoff mass of many presets come from
-//! the previous built-in polar list. The source of this list is unknown.
+//! The polar, wing area, and maximum takeoff mass of many presets, and all typical
+//! empty masses, come from the previous built-in polar list. The source of this list is unknown.
 //! These values have no comment. Replace them when a source is available.
 //!
 //! ## Conflicts between sources
@@ -173,6 +174,16 @@
 //! - The fuel capacity excludes the unusable fuel. The arm of several fuel tanks
 //!   is the mean of the full tanks, weighted by their capacities.
 //!
+//! ## Typical empty mass
+//!
+//! - A variant without an own value uses the value of a variant with the same airframe and
+//!   the same kind of engine. An engine adds too much mass for a value from a variant
+//!   without it.
+//! - With several spans, use the value for the heaviest one. The calculated takeoff mass is
+//!   then more likely too high than too low.
+//! - Leave out a value from the list that is not plausible beside the maximum takeoff mass
+//!   or the other variants.
+//!
 //! ## Winglets and tips
 //!
 //! Optional winglets are a separate configuration when the DMSt list or WeGlide
@@ -260,6 +271,7 @@
 //!         name: "Example 1T",
 //!         alternative_names: &["EX1T"],
 //!         // Page 6-8
+//!         typical_empty_mass: Some(kg(270.)),
 //!         seats: Some(Seats::One { arm: Some(mm(-500.)) }),
 //!         baggage_arm: Some(mm(150.)),
 //!         removable_equipment: &[Equipment {

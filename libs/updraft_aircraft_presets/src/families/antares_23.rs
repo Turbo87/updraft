@@ -66,6 +66,7 @@ pub(crate) const FAMILY: Family = Family {
             seats: SEATS,
             // Brochure, pages 2 and 4
             engine: Some(Engine::SelfLaunch(Drive::Electric)),
+            typical_empty_mass: Some(kg(510.)),
             configurations: &[PresetConfiguration {
                 weglide_id: Some(389),
                 water_tanks: Some(&water_tanks(247.)),
@@ -87,6 +88,7 @@ pub(crate) const FAMILY: Family = Family {
                 consumption_per_hour: Some(liters(16.)),
                 arm: None,
             }),
+            typical_empty_mass: Some(kg(510.)),
             configurations: &[PresetConfiguration {
                 weglide_id: Some(390),
                 water_tanks: Some(&water_tanks(353.)),

@@ -248,6 +248,7 @@ pub(crate) const FAMILY: Family = Family {
             name: "Nimbus 3",
             seats: SEATS,
             engine: Some(Engine::None),
+            typical_empty_mass: Some(kg(396.)),
             configurations: &[
                 PresetConfiguration {
                     weglide_id: Some(422),

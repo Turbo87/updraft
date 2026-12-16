@@ -274,6 +274,7 @@ pub(crate) const FAMILY: Family = Family {
             id: "ls-1-c",
             name: "LS 1-c",
             alternative_names: &["LS 1"],
+            typical_empty_mass: Some(kg(200.)),
             configurations: &[LS_1_C, neo(LS_1_C, 631, 99., None)],
             ..LOADING
         },
@@ -281,6 +282,7 @@ pub(crate) const FAMILY: Family = Family {
             id: "ls-1-d",
             name: "LS 1-d",
             alternative_names: &["LS 1"],
+            typical_empty_mass: Some(kg(200.)),
             configurations: &[
                 LS_1_D,
                 PresetConfiguration {
@@ -358,6 +360,7 @@ pub(crate) const FAMILY: Family = Family {
             // TN 63, pages 2.2 and 2.4, gives the same maximum mass, speeds, and
             // center of gravity limits for the neo winglets. The table on page 4.13
             // is also the same.
+            typical_empty_mass: Some(kg(230.)),
             configurations: &[LS_1_F, neo(LS_1_F, 507, 101., Some(101.))],
             ..Preset::EMPTY
         },

@@ -52,6 +52,7 @@ pub(crate) const FAMILY: Family = Family {
             arm: None,
         }),
         engine: Some(Engine::None),
+        typical_empty_mass: Some(kg(290.)),
         configurations: &[PresetConfiguration {
             id: "default",
             weglide_id: Some(305),

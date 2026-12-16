@@ -436,6 +436,7 @@ pub(crate) const FAMILY: Family = Family {
                 arm: None,
             }],
             trim_ballast: LS_6_TRIM_BALLAST,
+            typical_empty_mass: Some(kg(250.)),
             configurations: &[ls_6(LS_6_WATER_TANKS), ls_6_winglets(LS_6_WATER_TANKS)],
             ..SAILPLANE
         },
@@ -443,12 +444,14 @@ pub(crate) const FAMILY: Family = Family {
             id: "ls-6-a",
             name: "LS 6-a",
             trim_ballast: LS_6_TRIM_BALLAST,
+            typical_empty_mass: Some(kg(250.)),
             configurations: &[ls_6(LS_6_A_WATER_TANKS), ls_6_winglets(LS_6_A_WATER_TANKS)],
             ..SAILPLANE
         },
         Preset {
             id: "ls-6-b",
             name: "LS 6-b",
+            typical_empty_mass: Some(kg(250.)),
             configurations: &[LS_6_B, with_neo_winglets(LS_6_B)],
             ..SAILPLANE
         },

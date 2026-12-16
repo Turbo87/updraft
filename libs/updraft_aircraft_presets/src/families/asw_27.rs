@@ -226,12 +226,14 @@ pub(crate) const FAMILY: Family = Family {
         Preset {
             id: "asw-27",
             name: "ASW 27",
+            typical_empty_mass: Some(kg(245.)),
             configurations: &[ASW_27],
             ..LOADING
         },
         Preset {
             id: "asw-27-b",
             name: "ASW 27 B",
+            typical_empty_mass: Some(kg(245.)),
             configurations: &[ASW_27_B],
             ..LOADING
         },

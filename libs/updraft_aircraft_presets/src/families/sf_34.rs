@@ -13,6 +13,7 @@ pub(crate) const FAMILY: Family = Family {
             front_arm: Some(mm(950.)),
             rear_arm: Some(mm(1980.)),
         }),
+        typical_empty_mass: Some(kg(320.)),
         configurations: &[PresetConfiguration {
             id: "default",
             wing_area: Some(m2(14.8)),

@@ -12,6 +12,7 @@ pub(crate) const FAMILY: Family = Family {
         seats: Some(Seats::SideBySide {
             arm: Some(mm(143.)),
         }),
+        typical_empty_mass: Some(kg(497.)),
         configurations: &[PresetConfiguration {
             id: "default",
             wing_area: Some(m2(15.24)),

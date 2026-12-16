@@ -86,6 +86,7 @@ pub(crate) const FAMILY: Family = Family {
             // EASA.A.241, page 49
             seats: Some(Seats::One { arm: None }),
             engine: Some(Engine::None),
+            typical_empty_mass: Some(kg(227.)),
             configurations: &[
                 PresetConfiguration {
                     id: "default",
@@ -117,6 +118,7 @@ pub(crate) const FAMILY: Family = Family {
             // EASA.A.241, pages 52 and 53
             seats: Some(Seats::One { arm: None }),
             engine: Some(Engine::None),
+            typical_empty_mass: Some(kg(227.)),
             configurations: &[PresetConfiguration {
                 id: "default",
                 weglide_id: Some(617),

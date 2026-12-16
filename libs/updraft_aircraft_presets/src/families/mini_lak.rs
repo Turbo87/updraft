@@ -166,6 +166,7 @@ pub(crate) const FAMILY: Family = Family {
             ],
             // FES manual, page 1-3
             engine: Some(Engine::SelfLaunch(Drive::Electric)),
+            typical_empty_mass: Some(kg(213.)),
             configurations: &[PresetConfiguration {
                 weglide_id: Some(255),
                 // FES manual, page 2-4

@@ -179,6 +179,7 @@ pub(crate) const FAMILY: Family = Family {
             consumption_per_hour: Some(liters(20.)),
             arm: Some(mm(WATER_AND_FUEL_ARM)),
         }),
+        typical_empty_mass: Some(kg(310.)),
         configurations: &[
             PresetConfiguration {
                 id: "15m",

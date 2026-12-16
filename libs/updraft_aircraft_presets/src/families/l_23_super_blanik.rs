@@ -85,6 +85,7 @@ pub(crate) const FAMILY: Family = Family {
             arm: Some(mm(-1234.)),
         }),
         engine: Some(Engine::None),
+        typical_empty_mass: Some(kg(310.)),
         configurations: &[
             PresetConfiguration {
                 id: "default",

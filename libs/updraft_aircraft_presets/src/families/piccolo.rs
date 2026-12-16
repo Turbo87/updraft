@@ -105,6 +105,7 @@ pub(crate) const FAMILY: Family = Family {
             alternative_names: &["Piccolo A", "Technoflug Piccolo", "Technoflug Piccolo A"],
             // 1988 test, page 19, at full throttle. It is 5.7 L/h at 120 km/h.
             fuel: fuel(8.),
+            typical_empty_mass: Some(kg(180.)),
             configurations: &[PresetConfiguration {
                 // EASA.A.297, page 6. Technical note 845/1 permits 297 kg as an option (page 7).
                 max_takeoff_mass: Some(kg(285.)),
@@ -121,6 +122,7 @@ pub(crate) const FAMILY: Family = Family {
             // Brochure, page 2, at the maximum continuous engine speed. It is 5.6 L/h at
             // 120 km/h.
             fuel: fuel(8.1),
+            typical_empty_mass: Some(kg(180.)),
             configurations: &[PresetConfiguration {
                 // EASA.A.297, page 10
                 max_takeoff_mass: Some(kg(297.)),

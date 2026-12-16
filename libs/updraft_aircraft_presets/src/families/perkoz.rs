@@ -154,6 +154,7 @@ pub(crate) const FAMILY: Family = Family {
         }),
         // EASA.A.574, page 4, describes no engine.
         engine: Some(Engine::None),
+        typical_empty_mass: Some(kg(375.)),
         configurations: &[
             PresetConfiguration {
                 id: "17-5m",

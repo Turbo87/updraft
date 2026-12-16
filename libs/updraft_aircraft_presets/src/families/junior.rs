@@ -44,6 +44,7 @@ pub(crate) const FAMILY: Family = Family {
         trim_ballast: None,
         // EASA.A.309, page 3
         engine: Some(Engine::None),
+        typical_empty_mass: Some(kg(242.)),
         configurations: &[PresetConfiguration {
             id: "default",
             weglide_id: Some(181),

@@ -100,6 +100,7 @@ pub(crate) const FAMILY: Family = Family {
             // A supplement to the flight manual describes a special ballast (EASA.A.087,
             // page 6). It was not available.
             trim_ballast: None,
+            typical_empty_mass: Some(kg(190.)),
             configurations: &[PresetConfiguration {
                 // Smyk manual, page 5.3, for a pilot from 55 to 90 kg. It is 35 kt for a
                 // heavier pilot. The manual gives no mass of the aircraft. The
@@ -144,6 +145,7 @@ pub(crate) const FAMILY: Family = Family {
                 piece_mass: Some(kg(1.)),
                 arm: None,
             }),
+            typical_empty_mass: Some(kg(190.)),
             configurations: &[PresetConfiguration {
                 // B1 manual, page 40, for a pilot from 55 to 90 kg. It is 73 km/h for a
                 // heavier pilot. The manual gives no mass of the aircraft.

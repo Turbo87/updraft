@@ -145,6 +145,7 @@ pub(crate) const FAMILY: Family = Family {
                 front_arm: Some(mm(-1185.)),
                 rear_arm: Some(mm(-80.)),
             }),
+            typical_empty_mass: Some(kg(360.)),
             configurations: &[PresetConfiguration {
                 weglide_id: Some(292),
                 // OLC
@@ -226,6 +227,7 @@ pub(crate) const FAMILY: Family = Family {
                 front_arm: Some(mm(-1140.)),
                 rear_arm: Some(mm(-30.)),
             }),
+            typical_empty_mass: Some(kg(360.)),
             configurations: &[PresetConfiguration {
                 weglide_id: Some(293),
                 // The OLC list has no entry for the B.

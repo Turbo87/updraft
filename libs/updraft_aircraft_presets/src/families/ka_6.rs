@@ -121,6 +121,7 @@ pub(crate) const FAMILY: Family = Family {
                 arm: Some(mm(-424.)),
             }),
             engine: Some(Engine::None),
+            typical_empty_mass: Some(kg(190.)),
             configurations: &[PresetConfiguration {
                 weglide_id: Some(211),
                 // DMSt, page 6

@@ -61,6 +61,7 @@ pub(crate) const FAMILY: Family = Family {
             consumption_per_hour: Some(liters((19. * 9. + 13. * 51.) / 60.)),
             arm: None,
         }),
+        typical_empty_mass: Some(kg(630.)),
         configurations: &[PresetConfiguration {
             id: "default",
             weglide_id: Some(375),

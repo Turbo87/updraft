@@ -183,6 +183,7 @@ pub(crate) const FAMILY: Family = Family {
             name: "Arcus",
             alternative_names: &["Arcus S"],
             engine: Some(Engine::None),
+            typical_empty_mass: Some(kg(430.)),
             configurations: &[PresetConfiguration {
                 weglide_id: Some(337),
                 // 50 mm without Modification Bulletin A532-4
@@ -210,6 +211,7 @@ pub(crate) const FAMILY: Family = Family {
                 // M maintenance manual, page 6.6.2
                 arm: Some(mm(492.)),
             }),
+            typical_empty_mass: Some(kg(500.)),
             configurations: &[PresetConfiguration {
                 weglide_id: Some(339),
                 stall_speed: stall_speed(85., 850.),
@@ -248,6 +250,7 @@ pub(crate) const FAMILY: Family = Family {
                 // T maintenance manual, page 6.6.2
                 arm: Some(mm(492.)),
             }),
+            typical_empty_mass: Some(kg(470.)),
             configurations: &[PresetConfiguration {
                 weglide_id: Some(340),
                 center_of_gravity_limits: center_of_gravity_limits(75.),

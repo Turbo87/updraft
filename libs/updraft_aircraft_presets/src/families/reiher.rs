@@ -10,6 +10,7 @@ pub(crate) const FAMILY: Family = Family {
         // of seats was available. The value comes from the Wikipedia article "DFS
         // Reiher", as of December 2026.
         seats: Some(Seats::One { arm: None }),
+        typical_empty_mass: Some(kg(336.)),
         configurations: &[PresetConfiguration {
             id: "default",
             wing_area: Some(m2(19.)),

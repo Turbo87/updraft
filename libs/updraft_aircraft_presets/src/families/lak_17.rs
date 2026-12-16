@@ -496,6 +496,7 @@ pub(crate) const FAMILY: Family = Family {
                 piece_mass: None,
                 arm: Some(mm(-1785.)),
             }),
+            typical_empty_mass: Some(kg(240.)),
             configurations: &[
                 PresetConfiguration {
                     weglide_id: Some(24),
@@ -599,6 +600,7 @@ pub(crate) const FAMILY: Family = Family {
         Preset {
             id: "lak-17b-fes",
             name: "LAK-17B FES",
+            typical_empty_mass: Some(kg(340.)),
             configurations: &[
                 powered_newer_wing(NEWER_WING_15M, 27),
                 powered_newer_wing(NEWER_WING_18M, 96),
@@ -617,6 +619,7 @@ pub(crate) const FAMILY: Family = Family {
             alternative_names: &["LAK-17C"],
             // EASA.A.083, page 28
             engine: Some(Engine::SelfLaunch(Drive::Electric)),
+            typical_empty_mass: Some(kg(353.)),
             configurations: &[c_fes(NEWER_WING_15M, 621), c_fes(NEWER_WING_18M, 622)],
             ..LOADING
         },

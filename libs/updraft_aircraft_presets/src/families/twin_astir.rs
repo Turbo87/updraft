@@ -314,6 +314,7 @@ pub(crate) const FAMILY: Family = Family {
                 arm: None,
             }),
             engine: Some(Engine::None),
+            typical_empty_mass: Some(kg(390.)),
             configurations: &[PresetConfiguration {
                 weglide_id: Some(295),
                 // DMSt, page 8
@@ -375,6 +376,7 @@ pub(crate) const FAMILY: Family = Family {
                 "Grob 103",
                 "Grob G 103",
             ],
+            typical_empty_mass: Some(kg(390.)),
             configurations: &[PresetConfiguration {
                 // EASA.A.250, page 63, and TN 315-54, page 1
                 vra: Some(kmh(194.)),
@@ -458,6 +460,7 @@ pub(crate) const FAMILY: Family = Family {
                 consumption_per_hour: Some(liters(16.)),
                 arm: None,
             }),
+            typical_empty_mass: Some(kg(500.)),
             configurations: &[PresetConfiguration {
                 weglide_id: Some(290),
                 // DMSt, page 8

@@ -98,6 +98,7 @@ pub(crate) const FAMILY: Family = Family {
             seats: SEATS,
             // Technical data
             engine: Some(Engine::None),
+            typical_empty_mass: Some(kg(280.)),
             configurations: &[PresetConfiguration {
                 weglide_id: Some(75),
                 // Technical data, without the flap setting
@@ -135,6 +136,7 @@ pub(crate) const FAMILY: Family = Family {
                 consumption_per_hour: Some(liters(16.5 - 0.2)),
                 arm: None,
             }),
+            typical_empty_mass: Some(kg(325.)),
             configurations: &[PresetConfiguration {
                 weglide_id: Some(76),
                 // Technical data, without the flap setting. The brochure, page 2, gives

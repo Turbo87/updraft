@@ -181,6 +181,7 @@ pub(crate) const FAMILY: Family = Family {
             id: "ash-26",
             name: "ASH 26",
             engine: Some(Engine::None),
+            typical_empty_mass: Some(kg(270.)),
             configurations: &[PresetConfiguration {
                 weglide_id: Some(91),
                 // LBA 383, page 3
@@ -210,6 +211,7 @@ pub(crate) const FAMILY: Family = Family {
                 // E maintenance manual, page 6.19
                 arm: Some(mm(304.)),
             }),
+            typical_empty_mass: Some(kg(360.)),
             configurations: &[PresetConfiguration {
                 weglide_id: Some(92),
                 // E manual, page 2.9

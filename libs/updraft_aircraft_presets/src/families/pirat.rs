@@ -106,6 +106,7 @@ pub(crate) const FAMILY: Family = Family {
                 arm: None,
             }),
             engine: Some(Engine::None),
+            typical_empty_mass: Some(kg(260.)),
             configurations: &[PresetConfiguration {
                 // Manual, page 3-1
                 stall_speed: Some(StallSpeed {
@@ -128,6 +129,7 @@ pub(crate) const FAMILY: Family = Family {
             // the mass of the ballast.
             trim_ballast: None,
             engine: Some(Engine::None),
+            typical_empty_mass: Some(kg(260.)),
             configurations: &[PresetConfiguration {
                 // BE-035, enclosure 2, as the minimum speed at the maximum mass
                 stall_speed: Some(StallSpeed {

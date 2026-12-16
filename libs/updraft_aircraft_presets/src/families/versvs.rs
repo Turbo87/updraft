@@ -11,6 +11,7 @@ pub(crate) const FAMILY: Family = Family {
         // single-seater (Type certificate data sheet EASA.A.451, issue 04, April 2026,
         // page 8).
         seats: Some(Seats::One { arm: None }),
+        typical_empty_mass: Some(kg(200.)),
         configurations: &[PresetConfiguration {
             id: "13-5m",
             name: Some("13.5 m"),

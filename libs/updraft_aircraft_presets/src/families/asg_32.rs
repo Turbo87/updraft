@@ -188,6 +188,7 @@ pub(crate) const FAMILY: Family = Family {
                 // G00074CE, page 3
                 arm: Some(mm(290.)),
             }),
+            typical_empty_mass: Some(kg(545.)),
             configurations: &[PresetConfiguration {
                 weglide_id: Some(336),
                 ..CONFIGURATION

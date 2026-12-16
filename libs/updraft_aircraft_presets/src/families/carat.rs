@@ -105,6 +105,7 @@ pub(crate) const FAMILY: Family = Family {
                 consumption_per_hour: Some(liters(10.8)),
                 arm: Some(mm(FUEL_ARM)),
             }),
+            typical_empty_mass: Some(kg(341.)),
             configurations: &[PresetConfiguration {
                 // EASA.A.296, page 6
                 max_takeoff_mass: Some(kg(470.)),
@@ -136,6 +137,7 @@ pub(crate) const FAMILY: Family = Family {
                 consumption_per_hour: Some(liters(12.2)),
                 arm: Some(mm(FUEL_ARM)),
             }),
+            typical_empty_mass: Some(kg(341.)),
             configurations: &[PresetConfiguration {
                 // A manual, page 2.4. The limit is 470 kg for an aircraft without service
                 // bulletin SB 01 of June 2004 (EASA.A.448, pages A-3 and A-4).

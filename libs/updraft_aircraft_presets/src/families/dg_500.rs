@@ -428,6 +428,7 @@ pub(crate) const FAMILY: Family = Family {
             id: "dg-500-trainer",
             name: "DG-500 Trainer",
             alternative_names: &["DG-500 ELAN Trainer", "DG-505"],
+            typical_empty_mass: Some(kg(390.)),
             configurations: &[TRAINER],
             ..GLIDER_LOADING
         },
@@ -437,6 +438,7 @@ pub(crate) const FAMILY: Family = Family {
             id: "dg-500-trainer-fg",
             name: "DG-500 Trainer FG",
             alternative_names: &["DG-500 ELAN Trainer", "DG-505"],
+            typical_empty_mass: Some(kg(390.)),
             configurations: &[PresetConfiguration {
                 weglide_id: Some(284),
                 // DMSt, page 8
@@ -452,6 +454,7 @@ pub(crate) const FAMILY: Family = Family {
             id: "dg-500-20",
             name: "DG-500/20",
             alternative_names: &["DG-500/20 ELAN", "DG-505"],
+            typical_empty_mass: Some(kg(440.)),
             configurations: &[PresetConfiguration {
                 weglide_id: Some(361),
                 ..flapped_glider(flapped_20m())
@@ -462,6 +465,7 @@ pub(crate) const FAMILY: Family = Family {
             id: "dg-500-22",
             name: "DG-500/22",
             alternative_names: &["DG-500/22 ELAN", "DG-505"],
+            typical_empty_mass: Some(kg(445.)),
             configurations: &[PresetConfiguration {
                 weglide_id: Some(439),
                 ..flapped_glider(flapped_22m())
@@ -472,6 +476,7 @@ pub(crate) const FAMILY: Family = Family {
             id: "dg-500-orion",
             name: "DG-500 Orion",
             alternative_names: &["DG-500 ELAN Orion", "DG-505 Orion", "DG-505"],
+            typical_empty_mass: Some(kg(440.)),
             configurations: &[ORION_18M, ORION_20M],
             ..GLIDER_LOADING
         },
@@ -479,6 +484,7 @@ pub(crate) const FAMILY: Family = Family {
             id: "dg-500m",
             name: "DG-500M",
             alternative_names: &["DG-505"],
+            typical_empty_mass: Some(kg(560.)),
             configurations: &[PresetConfiguration {
                 weglide_id: Some(440),
                 // M manual, page 2.7
@@ -497,6 +503,7 @@ pub(crate) const FAMILY: Family = Family {
             id: "dg-500mb",
             name: "DG-500MB",
             alternative_names: &["DG-505MB", "DG-505M", "DG-505"],
+            typical_empty_mass: Some(kg(560.)),
             configurations: &[
                 PresetConfiguration {
                     id: "20m",

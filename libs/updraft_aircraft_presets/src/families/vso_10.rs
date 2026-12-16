@@ -9,6 +9,7 @@ pub(crate) const FAMILY: Family = Family {
             name: "VSO 10B RG",
             // Type certificate data sheet EASA.A.442, issue 02, September 2021, page 4
             seats: Some(Seats::One { arm: None }),
+            typical_empty_mass: Some(kg(234.)),
             configurations: &[PresetConfiguration {
                 id: "default",
                 wing_area: Some(m2(12.)),
@@ -26,6 +27,7 @@ pub(crate) const FAMILY: Family = Family {
             // Type certificate data sheet EASA.A.442, issue 02, September 2021, page 4.
             // The VSO 10 C differs only by its landing gear (page 5).
             seats: Some(Seats::One { arm: None }),
+            typical_empty_mass: Some(kg(234.)),
             configurations: &[PresetConfiguration {
                 id: "default",
                 wing_area: Some(m2(12.)),

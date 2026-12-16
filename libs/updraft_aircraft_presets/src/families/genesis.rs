@@ -8,6 +8,7 @@ pub(crate) const FAMILY: Family = Family {
         name: "Genesis 2",
         // Flight Manual Genesis 2, revision 1, August 2000, pages 2 and 7
         seats: Some(Seats::One { arm: None }),
+        typical_empty_mass: Some(kg(240.)),
         configurations: &[PresetConfiguration {
             id: "default",
             wing_area: Some(m2(11.25)),

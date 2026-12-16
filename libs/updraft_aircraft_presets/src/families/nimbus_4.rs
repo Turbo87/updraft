@@ -107,6 +107,7 @@ pub(crate) const FAMILY: Family = Family {
             name: "Nimbus 4",
             seats: SEATS,
             engine: Some(Engine::None),
+            typical_empty_mass: Some(kg(470.)),
             configurations: &[PresetConfiguration {
                 weglide_id: Some(379),
                 // EASA.A.063, page 42
@@ -130,6 +131,7 @@ pub(crate) const FAMILY: Family = Family {
                 consumption_per_hour: None,
                 arm: None,
             }),
+            typical_empty_mass: Some(kg(520.)),
             configurations: &[PresetConfiguration {
                 weglide_id: Some(381),
                 // EASA.A.063, page 19. The limit is 850 kg with the optional technical
@@ -158,6 +160,7 @@ pub(crate) const FAMILY: Family = Family {
                 consumption_per_hour: Some(liters(21.)),
                 arm: None,
             }),
+            typical_empty_mass: Some(kg(580.)),
             configurations: &[PresetConfiguration {
                 weglide_id: Some(380),
                 // EASA.A.063, page 11. The limit is 850 kg with the optional technical

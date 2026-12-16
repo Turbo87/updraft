@@ -9,6 +9,7 @@ pub(crate) const FAMILY: Family = Family {
         // DULV data sheets 573/04-05 1 (Sinus 912) and 573/04-05 2 (Sinus 503), April
         // 2005, with changes up to November 2015, page 2 of each
         seats: Some(Seats::SideBySide { arm: None }),
+        typical_empty_mass: Some(kg(280.)),
         configurations: &[PresetConfiguration {
             id: "default",
             wing_area: Some(m2(12.26)),

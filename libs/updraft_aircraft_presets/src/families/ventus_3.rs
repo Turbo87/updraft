@@ -228,6 +228,7 @@ pub(crate) const FAMILY: Family = Family {
                 consumption_per_hour: Some(liters(TURBO_CONSUMPTION)),
                 arm: None,
             }),
+            typical_empty_mass: Some(kg(360.)),
             configurations: &[PresetConfiguration {
                 weglide_id: Some(69),
                 // OLC
@@ -256,6 +257,7 @@ pub(crate) const FAMILY: Family = Family {
                 consumption_per_hour: Some(liters(TURBO_CONSUMPTION)),
                 arm: None,
             }),
+            typical_empty_mass: Some(kg(360.)),
             configurations: &[PresetConfiguration {
                 weglide_id: Some(69),
                 // OLC
@@ -288,6 +290,7 @@ pub(crate) const FAMILY: Family = Family {
                 // 3M maintenance manual, page 6.6.2
                 arm: Some(mm(425.)),
             }),
+            typical_empty_mass: Some(kg(417.)),
             configurations: &[PresetConfiguration {
                 weglide_id: Some(68),
                 // OLC
@@ -309,6 +312,7 @@ pub(crate) const FAMILY: Family = Family {
             seats: Some(Seats::One { arm: None }),
             // EASA.A.627, page 15
             engine: Some(Engine::Sustainer(Drive::Electric)),
+            typical_empty_mass: Some(kg(360.)),
             configurations: &[PresetConfiguration {
                 weglide_id: Some(67),
                 // OLC

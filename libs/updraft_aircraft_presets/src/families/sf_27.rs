@@ -10,6 +10,7 @@ pub(crate) const FAMILY: Family = Family {
             // Type certificate data sheet EASA.A.104, issue 03, September 2012, pages 4
             // and 5
             seats: Some(Seats::One { arm: None }),
+            typical_empty_mass: Some(kg(210.)),
             configurations: &[PresetConfiguration {
                 id: "default",
                 wing_area: Some(m2(13.)),

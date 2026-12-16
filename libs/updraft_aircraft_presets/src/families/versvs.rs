@@ -1,11 +1,16 @@
 use crate::units::{kg, m2};
-use crate::{Family, Polar, Preset, PresetConfiguration};
+use crate::{Family, Polar, Preset, PresetConfiguration, Seats};
 
 pub(crate) const FAMILY: Family = Family {
     name: "VersVS",
     presets: &[Preset {
         id: "versvs",
         name: "VersVS",
+        // No flight manual or type certificate of the VersVS was available. It is a
+        // Diana 2 with a shorter wing (soaring.eu, August 2015), and the Diana 2 is a
+        // single-seater (Type certificate data sheet EASA.A.451, issue 04, April 2026,
+        // page 8).
+        seats: Some(Seats::One { arm: None }),
         configurations: &[PresetConfiguration {
             id: "13-5m",
             name: Some("13.5 m"),

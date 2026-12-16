@@ -43,7 +43,8 @@ Instead, one button selects the aircraft. On the active aircraft, this button
 stays and shows "Active", so that the list does not move after a selection.
 
 The edit button opens the page of the aircraft at `/aircraft/<id>`. It links to
-the [identity page](#identity-page) and to one page for each group of values:
+the [identity page](#identity-page), the [seats](#seats), and one page for each group of
+values:
 
 - The [polar and the wing area](#polar-and-wing-area). The link shows the best glide
   ratio with its speed and the wing area, for example "44 @ 102 km/h, 10.5 m²".
@@ -96,6 +97,21 @@ finds and that the aircraft does not have. One tap adds a value. The type in the
 aircraft database shows only beside a radio ID when the aircraft has a preset,
 because the aircraft keeps the values of its preset. An icon marks each value
 from the aircraft database.
+
+## Seats
+
+The page at `/aircraft/<id>/seats` selects the seats of the aircraft. All configurations
+share them:
+
+- One seat
+- Two seats, one behind the other
+- Two seats side by side
+
+Updraft saves a selection immediately. The page marks the seats of the preset, and their
+selection restores the value of the preset.
+
+An aircraft without a preset has no seats at first. The page then selects nothing. Until the
+pilot selects the seats, the aircraft has one seat.
 
 ## Configuration page
 

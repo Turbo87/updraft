@@ -15,6 +15,7 @@
   import SheetDialog from '#lib/SheetDialog.svelte';
   import { configurationName, configurationSummary } from '../configuration-label.js';
   import Nameplate from '../Nameplate.svelte';
+  import { seatsLabel } from '../seats-label.js';
   import AddConfigurationForm from './AddConfigurationForm.svelte';
   import ConfigurationRows from './ConfigurationRows.svelte';
   import RemoveButton from './RemoveButton.svelte';
@@ -58,6 +59,14 @@
         icon="i-mdi-card-account-details-outline"
         label={m.identity_heading()}
         detail={identity || m.identity_empty()}
+        size="large"
+      />
+      <div class="separator"></div>
+      <ListRow
+        href={resolve('/aircraft/[id]/seats', { id: aircraft.id })}
+        icon="i-mdi-seat"
+        label={m.seats_heading()}
+        detail={seatsLabel(aircraft.seats)}
         size="large"
       />
       {#if configuration && otherConfigurations.length === 0}

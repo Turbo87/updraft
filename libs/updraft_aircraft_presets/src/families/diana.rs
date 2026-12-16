@@ -37,8 +37,8 @@ use updraft_units::Speed;
 // EASA.A.451, pages 5 and 10, prohibits winch launches for the SZD-56-1 and the
 // SZD-56-2.
 //
-// The Diana 3 and the Diana 4 ER are not in this family. They have another wing with a
-// span of 18 m, and no polar was available.
+// The Diana 3 and the Diana 4 ER are not in this family, because they have other wings
+// with a span of 18 m. The Diana 3 has its own family.
 
 /// The SZD-56-1. Its flight manual was not available.
 const SZD_56_1: PresetConfiguration = PresetConfiguration {

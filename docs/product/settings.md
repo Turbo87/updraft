@@ -12,6 +12,7 @@ The Flight View Menu control opens the Main Menu at `/menu`. It links to these
 pages:
 
 - `/navigation`
+- `/flight-setup`, the [flight setup](flight-setup.md)
 - `/aircraft`, the [aircraft list](aircraft.md#aircraft-list)
 - `/performance`, the [performance sheet](flight-view.md#performance-sheet) for MC,
   bugs, and the water
@@ -44,7 +45,8 @@ pages:
 - `/settings/devices`
 
 Each category page links back to `/settings`. The aircraft list, the About
-page, and `/settings` link back to `/menu`. Navigation links back to the
+page, and `/settings` link back to `/menu`. The aircraft list links back to the flight
+setup instead if the flight setup opened it. Navigation links back to the
 screen that opened it, the Main Menu or the Flight View. Its detail pages keep
 this origin. Device creation and editing use routes below `/settings/devices`.
 

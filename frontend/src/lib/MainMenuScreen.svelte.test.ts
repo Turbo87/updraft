@@ -48,7 +48,19 @@ describe('MainMenuScreen.svelte', () => {
       .toHaveAttribute('href', '/about');
     expect(
       page.getByRole('navigation', { name: 'Main menu' }).element().querySelectorAll('a'),
-    ).toHaveLength(10);
+    ).toHaveLength(11);
+  });
+
+  it('warns when the takeoff mass is too high', async () => {
+    let { rerender } = await render(MainMenuScreen, props);
+    await expect
+      .element(page.getByRole('link', { name: /^Flight setup$/ }))
+      .toHaveAttribute('href', '/flight-setup');
+
+    await rerender({ tooHeavy: true });
+    await expect
+      .element(page.getByRole('link', { name: 'Flight setup Takeoff mass is too high' }))
+      .toBeVisible();
   });
 
   it('keeps an unavailable build date visible as an unknown value', async () => {

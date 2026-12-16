@@ -35,11 +35,11 @@ The radio IDs have no effect yet.
 
 ## Aircraft list
 
-The Main Menu opens the aircraft list at `/aircraft`. The list is sorted by
-registration. Each aircraft shows its tail fin, registration, and type, and its
-configurations as buttons. One tap selects the aircraft and the configuration
-together. With one configuration, the list shows no configuration name.
-Instead, one button selects the aircraft. On the active aircraft, this button
+The Main Menu and the [flight setup](flight-setup.md) open the aircraft list at
+`/aircraft`. The list is sorted by registration. Each aircraft shows its tail fin,
+registration, and type, and its configurations as buttons. One tap selects the aircraft
+and the configuration together. With one configuration, the list shows no configuration
+name. Instead, one button selects the aircraft. On the active aircraft, this button
 stays and shows "Active", so that the list does not move after a selection.
 
 The edit button opens the page of the aircraft at `/aircraft/<id>`. It links to
@@ -117,9 +117,9 @@ pilot selects the seats, the aircraft has one seat.
 
 With several configurations, each one has a page at
 `/aircraft/<id>/configurations/<id>`. It links to the pages for the polar and the wing
-area, the water ballast, the speeds, the flaps, the masses, and the handicaps, as the [page of the
-aircraft](#aircraft-list) does with one configuration. With one configuration, its name
-does not matter, so no page links here.
+area, the water ballast, the speeds, the flaps, the masses, and the handicaps, as the
+[page of the aircraft](#aircraft-list) does with one configuration. With one
+configuration, its name does not matter, so no page links here.
 
 The pilot changes the name here. Updraft saves it when the pilot leaves the field,
 like a text on the identity page. It does not save a name that another
@@ -427,9 +427,9 @@ the same, so the polar in use does not change.
 
 ## Polar
 
-Sensor fusion and arrival calculations use the polar of the active
-configuration with the current bugs and the [takeoff
-mass](flight-setup.md#takeoff-mass). A change of the aircraft updates both immediately. It keeps the bugs and the [water that
+Sensor fusion and arrival calculations use the polar of the active configuration with
+the current bugs and the [takeoff mass](flight-setup.md#takeoff-mass). A change of the
+aircraft updates both immediately. It keeps the bugs and the [water that
 fits](#water-in-the-tanks). It also keeps the [load that fits](flight-setup.md#load).
 
 Without a polar, Updraft shows no netto, no relative vario, and no arrival

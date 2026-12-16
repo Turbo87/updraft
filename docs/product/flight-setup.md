@@ -2,11 +2,56 @@
 
 Status: Current behavior
 
+The Main Menu opens the flight setup at `/flight-setup`. The page shows the current values
+of the active aircraft and opens one page for each part:
+
+- The aircraft with its configuration opens the [aircraft list](aircraft.md#aircraft-list).
+- The [crew and the baggage](#crew-and-baggage)
+- The [water](#water), only if the active configuration has tanks
+
+## Takeoff mass card
+
+Each page starts with a card that shows the takeoff mass against the maximum takeoff mass.
+A bar has one color each for the empty aircraft, the crew, the baggage, and the water. The
+card also shows the wing loading. A tap on the card lists each mass with its color.
+
+The masses on the card are rounded to full kilograms or pounds. The difference to the
+maximum uses the rounded numbers.
+
+A takeoff mass above the maximum causes a warning on the card and in the Main Menu. It does
+not block the pilot. Without a maximum takeoff mass, the card shows only the mass.
+
+Without an [empty mass](aircraft.md#masses), the card says that the takeoff mass is not
+known. It shows no wing loading, because this value does not follow the crew and the
+baggage. A button opens the page with the masses of the active configuration. Back returns
+to the flight setup.
+
+## Crew and baggage
+
+The page at `/flight-setup/crew` depends on the [seats](aircraft.md#seats):
+
+- **Where do you sit?** only with tandem seats.
+- **Second person on board:** only with two seats, and only if the pilot does not have the
+  rear seat.
+- **Your mass:** the same value as on the [page of the pilot](pilot.md). A change here also
+  changes it for later flights.
+- **Second person:** only if this person is on board.
+- **Baggage**
+
+Each mass has a button on each side that changes it by 1 kg or 2 lb. The pilot can also
+type the mass. Updraft saves each change immediately, or when the pilot leaves the field.
+
+## Water
+
+The page at `/flight-setup/water` has the same bars as the [performance
+sheet](flight-view.md#performance-sheet). With two or more tanks, it always shows each tank.
+It has no button for the water dump.
+
+## Load
+
 The load is the [second person](../../CONTEXT.md) and the baggage on board. It is a part of
 the [values of the day](settings.md#values-of-the-day). The mass of the pilot belongs to
 the [pilot](pilot.md), because it is the same in each aircraft.
-
-## Load
 
 - **Second person:** only with two seats. A new second person has the usual mass from the
   [page of the pilot](pilot.md). The pilot can change the mass for one flight.

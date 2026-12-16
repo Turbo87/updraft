@@ -1,0 +1,178 @@
+<!--
+@component
+The card at the start of each page of the flight setup. It shows the takeoff mass, and a
+tap lists its parts. Without an empty mass, it asks for this mass instead.
+-->
+
+<script lang="ts">
+  import type { TakeoffMass } from '#lib/protocol/generated/TakeoffMass.js';
+  import type { UnitSettings } from '#lib/protocol/generated/UnitSettings.js';
+
+  import Button from '#lib/Button.svelte';
+  import { m } from '#lib/paraglide/messages.js';
+  import { formatDisplayQuantity, massQuantity, wingLoadingQuantity } from '#lib/quantity.js';
+  import ResponsiveCard from '#lib/ResponsiveCard.svelte';
+  import SheetDialog from '#lib/SheetDialog.svelte';
+  import { partColor, partLabel } from './mass-parts.js';
+  import MassBar from './MassBar.svelte';
+
+  type Props = {
+    /** `null` if the active configuration has no empty mass. */
+    takeoffMass: TakeoffMass | null;
+    /** The wing loading in kg/m², or `null` without a wing area. */
+    wingLoading: number | null;
+    units: UnitSettings;
+    onEnterEmptyMass: () => void;
+  };
+
+  let { takeoffMass, wingLoading, units, onEnterEmptyMass }: Props = $props();
+
+  let open = $state(false);
+  let mass = $derived(massQuantity(units.mass));
+  let wingLoadingText = $derived.by(() => {
+    if (wingLoading === null) return null;
+    let quantity = wingLoadingQuantity(units.wingLoading);
+    return `${formatDisplayQuantity(wingLoading, quantity)}\u00a0${quantity.unit}`;
+  });
+</script>
+
+<ResponsiveCard>
+  {#if takeoffMass}
+    <button type="button" aria-haspopup="dialog" onclick={() => (open = true)}>
+      <span class="sr-only">{m.takeoff_mass_heading()}</span>
+      <MassBar {takeoffMass} unit={units.mass} />
+      <span class="more">
+        <span>
+          {#if wingLoadingText}{m.wing_loading_value({ wingLoading: wingLoadingText })}{/if}
+        </span>
+        <span class="details">
+          {m.details_label()}<span aria-hidden="true" class="i-mdi-chevron-right"></span>
+        </span>
+      </span>
+    </button>
+  {:else}
+    <div class="unknown">
+      <h2>{m.takeoff_mass_unknown()}</h2>
+      <p>{m.takeoff_mass_unknown_hint()}</p>
+      <Button size="large" onclick={onEnterEmptyMass}>{m.enter_empty_mass()}</Button>
+    </div>
+  {/if}
+</ResponsiveCard>
+
+<SheetDialog
+  open={open && takeoffMass !== null}
+  title={m.takeoff_mass_heading()}
+  layout="adaptive"
+  onClose={() => (open = false)}
+>
+  {#if takeoffMass}
+    <MassBar {takeoffMass} unit={units.mass} />
+    <ul>
+      {#each takeoffMass.items as { part, kilograms } (part)}
+        <li>
+          <span aria-hidden="true" class="color" style:background={partColor(part)}></span>
+          <span class="label">{partLabel(part)}</span>
+          <strong>{formatDisplayQuantity(kilograms, mass)}&nbsp;{mass.unit}</strong>
+        </li>
+      {/each}
+    </ul>
+  {/if}
+</SheetDialog>
+
+<style>
+  button {
+    display: grid;
+    gap: var(--space-2);
+    width: 100%;
+    padding: var(--space-4) calc(var(--space-5) + var(--card-safe-area-end)) var(--space-3)
+      calc(var(--space-5) + var(--card-safe-area-start));
+    border: 0;
+    background: none;
+    color: var(--color-text);
+    text-align: start;
+    cursor: pointer;
+  }
+
+  button:active {
+    background: var(--color-control-surface-pressed);
+  }
+
+  button:focus-visible {
+    outline: 2px solid var(--color-focus-ring);
+    outline-offset: -2px;
+  }
+
+  .more {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+    color: var(--color-text-muted);
+    font: var(--text-row-detail);
+  }
+
+  .details {
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    color: var(--color-link);
+  }
+
+  .details span {
+    font-size: 1.375rem;
+  }
+
+  .unknown {
+    display: grid;
+    gap: var(--space-2);
+    padding: var(--space-4) calc(var(--space-5) + var(--card-safe-area-end)) var(--space-5)
+      calc(var(--space-5) + var(--card-safe-area-start));
+  }
+
+  h2 {
+    margin: 0;
+    font: 700 1.25rem / 1.3 var(--font-ui);
+  }
+
+  p {
+    margin: 0 0 var(--space-2);
+    color: var(--color-text-muted);
+    font: var(--text-row-detail);
+  }
+
+  ul {
+    margin: var(--space-3) 0 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  li {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    padding-block: var(--space-2);
+    font: var(--text-row-label);
+  }
+
+  li + li {
+    border-block-start: 1px solid var(--color-separator);
+  }
+
+  .color {
+    flex: 0 0 auto;
+    width: 1rem;
+    height: 1rem;
+    border-radius: 0.25rem;
+  }
+
+  .label {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  strong {
+    font: 700 1.25rem / 1.2 var(--font-numeric);
+    font-variant-numeric: tabular-nums;
+  }
+</style>

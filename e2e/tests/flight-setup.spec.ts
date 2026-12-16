@@ -1,0 +1,76 @@
+import { expect } from '@playwright/test';
+
+import { aircraftFixture, fleetFixture } from '../../frontend/src/lib/aircraft.fixture';
+import { loadFixture, takeoffMassFixture } from '../../frontend/src/lib/load.fixture';
+import { pilotsFixture } from '../../frontend/src/lib/pilots.fixture';
+import { test } from './app';
+
+test('asks for the empty mass and returns to the flight setup', async ({ page, app }) => {
+  let [{ id, configurations }] = aircraftFixture().aircraft;
+  await app.open('/menu');
+  await page.getByRole('link', { name: 'Flight setup' }).click();
+  await page.getByRole('button', { name: 'Enter empty mass' }).click();
+
+  await page.getByRole('textbox', { name: 'Empty mass' }).fill('262,5');
+  // The button in the title bar also saves the mass.
+  await page.getByRole('link', { name: 'Back to the flight setup' }).click();
+  await expect(page).toHaveURL(/\/flight-setup$/);
+  expect(await app.settingsCommands()).toEqual([
+    [
+      'changeAircraft',
+      id,
+      { type: 'emptyMass', configurationId: configurations[0]!.id, emptyMass: 262.5 },
+    ],
+  ]);
+
+  await app.emit({ topic: 'load', value: loadFixture({ takeoffMass: takeoffMassFixture() }) });
+  await expect(page.getByRole('button', { name: 'Takeoff mass' })).toContainText('348 of 525 kg');
+});
+
+test('changes the crew and the water', async ({ page, app }) => {
+  let pilot = pilotsFixture().activePilotId;
+  let fleet = fleetFixture();
+  let ask21 = fleet.aircraft[1]!;
+  await app.open('/flight-setup');
+  await app.emit({
+    topic: 'aircraft',
+    value: {
+      ...fleet,
+      activeAircraftId: ask21.id,
+      activeConfigurationId: ask21.configurations[0]!.id,
+    },
+  });
+  await page.getByRole('link', { name: 'Crew and baggage' }).click();
+
+  await page.getByText('Rear', { exact: true }).click();
+  await app.emit({
+    topic: 'load',
+    value: loadFixture({ secondPerson: { mass: 85, inFront: true } }),
+  });
+  await page.getByRole('button', { name: 'Increase Second person by 1 kg' }).click();
+  // The system Back button also saves the mass.
+  await page.getByRole('textbox', { name: 'Your mass' }).fill('92');
+  await page.goBack();
+
+  await page.getByRole('link', { name: 'Water' }).click();
+  await page.getByRole('button', { name: 'Increase Tail by 0.5 L' }).click();
+  expect(await app.settingsCommands()).toEqual([
+    ['changeLoad', { type: 'pilotSeat', rear: true }],
+    ['changeLoad', { type: 'secondPersonMass', mass: 86 }],
+    ['changePilot', pilot, { type: 'mass', mass: 92 }],
+    ['setTankWater', 'Tail', 0.5],
+  ]);
+});
+
+test('returns from the aircraft list to the page that opened it', async ({ page, app }) => {
+  await app.open('/menu');
+  await page.getByRole('link', { name: 'Flight setup' }).click();
+  await page.getByRole('link', { name: 'D-1234' }).click();
+  await page.getByRole('link', { name: 'Edit D-1234' }).click();
+  await page.getByRole('link', { name: 'Back to the aircraft list' }).click();
+  await page.getByRole('link', { name: 'Back to the flight setup' }).click();
+
+  await page.getByRole('link', { name: 'Back to main menu' }).click();
+  await page.getByRole('link', { name: /^Aircraft/ }).click();
+  await expect(page.getByRole('link', { name: 'Back to main menu' })).toBeVisible();
+});

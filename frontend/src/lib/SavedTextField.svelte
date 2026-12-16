@@ -6,7 +6,14 @@
 
   type Props = Pick<
     ComponentProps<typeof TextField>,
-    'label' | 'unit' | 'placeholder' | 'inputmode' | 'autocapitalize' | 'spellcheck'
+    | 'label'
+    | 'labelHidden'
+    | 'onfocus'
+    | 'unit'
+    | 'placeholder'
+    | 'inputmode'
+    | 'autocapitalize'
+    | 'spellcheck'
   > & {
     /** The stored text. */
     value: string;

@@ -26,6 +26,8 @@
     onOpenQnh: () => void;
     buildDate?: string;
     onNewFlight: () => void;
+    /** The takeoff mass is above the maximum takeoff mass. */
+    tooHeavy?: boolean;
     onQuit?: () => void;
   };
 
@@ -40,6 +42,7 @@
     onOpenQnh,
     buildDate,
     onNewFlight,
+    tooHeavy = false,
     onQuit,
   }: Props = $props();
 
@@ -60,6 +63,8 @@
     <span class="value"><strong>{value}</strong> <small>{unit}</small></span>
   </a>
 {/snippet}
+
+{#snippet caution(text: string)}<strong class="caution">{text}</strong>{/snippet}
 
 <ScreenScaffold
   backHref={resolve('/')}
@@ -91,6 +96,13 @@
           icon="i-mdi-navigation"
           label={m.navigation_heading()}
           size="large"
+        />
+        <ListRow
+          href={resolve('/flight-setup')}
+          icon="i-mdi-tune-variant"
+          label={m.flight_setup_heading()}
+          size="large"
+          {...tooHeavy && { detail: m.takeoff_mass_too_high(), formatDetail: caution }}
         />
         <ListRow
           href={resolve('/aircraft')}
@@ -208,6 +220,11 @@
     color: var(--color-text-muted);
     font: 600 1rem / 1 var(--font-numeric);
     white-space: nowrap;
+  }
+
+  .caution {
+    color: var(--color-caution-text);
+    font-weight: 600;
   }
 
   .action {

@@ -19,6 +19,7 @@ function props() {
     setBugs: vi.fn().mockResolvedValue(undefined),
     setWater: vi.fn().mockResolvedValue(undefined),
     setTankWater: vi.fn().mockResolvedValue(undefined),
+    setWaterDump: vi.fn().mockResolvedValue(undefined),
     onCoveredArea: () => {},
     onClose: () => {},
   } satisfies ComponentProps<typeof PerformanceSheet>;
@@ -244,6 +245,48 @@ describe('PerformanceSheet.svelte', () => {
       render(PerformanceSheet, { ...props(), performance });
       await expect.element(button('Increase Bugs by 5 %')).toBeVisible();
       await expect.element(bar).not.toBeInTheDocument();
+    });
+
+    it('starts and stops the dump', async () => {
+      let { setWaterDump, ...others } = props();
+      let dump = { running: false, remainingSeconds: 117.4 };
+      let view = await render(PerformanceSheet, {
+        ...others,
+        performance: glidePerformanceFixture({ water, dump }),
+        setWaterDump,
+      });
+      await button('Dump 1:58').click();
+      expect(setWaterDump).toHaveBeenLastCalledWith(true);
+
+      dump = { running: true, remainingSeconds: 59.000000001 };
+      await view.rerender({ performance: glidePerformanceFixture({ water, dump }) });
+      await button('Stop 0:59').click();
+      expect(setWaterDump).toHaveBeenLastCalledWith(false);
+    });
+
+    it('cannot dump empty tanks', async () => {
+      let dump = { running: false, remainingSeconds: 0 };
+      let performance = glidePerformanceFixture({ water, dump });
+      render(PerformanceSheet, { ...props(), performance });
+      await expect.element(button('Dump')).toBeDisabled();
+    });
+
+    it('hides the dump without a tank that has a dump time', async () => {
+      let performance = glidePerformanceFixture({ water, dump: null });
+      render(PerformanceSheet, { ...props(), performance });
+      await expect.element(button('Each tank')).toBeVisible();
+      await expect.element(page.getByText('Dump')).not.toBeInTheDocument();
+    });
+
+    it('shows an error after a failed start of the dump', async () => {
+      let fail = vi.fn().mockRejectedValue(new Error('driver stopped'));
+      let dump = { running: false, remainingSeconds: 60 };
+      let performance = glidePerformanceFixture({ water, dump });
+      render(PerformanceSheet, { ...props(), performance, setWaterDump: fail });
+      await button('Dump 1:00').click();
+      await expect
+        .element(page.getByRole('alert'))
+        .toHaveTextContent('Could not start or stop the dump.');
     });
 
     it('shows an error after a failed change', async () => {

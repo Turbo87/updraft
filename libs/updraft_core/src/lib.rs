@@ -81,7 +81,7 @@ pub use glide::{
 };
 pub use glide_performance::{
     Bugs, GlidePerformance, InvalidBugs, InvalidMacCready, MacCready, PublishedGlidePerformance,
-    PublishedTankWater,
+    PublishedTankWater, PublishedWaterDump,
 };
 pub use input::{
     AddAircraft, AddAircraftConfiguration, AddExternalDevice, Bytes, ChangeAircraft, ChangeSetting,
@@ -90,7 +90,8 @@ pub use input::{
     InternalGps, RemoveAircraft, RemoveAircraftConfiguration, ReorderExternalDevices,
     ReplaceAirspaceCatalog, ReplaceFlarmnetDatabase, ReplaceWaypointCatalog, SelectAircraft,
     SetBugs, SetEnergyCompensation, SetExternalDeviceEnabled, SetFlarmPositionCorrection,
-    SetMacCready, SetQnh, SetTankWater, SetWater, Start, TerrainElevation, Tick, Update, UtcTick,
+    SetMacCready, SetQnh, SetTankWater, SetWater, SetWaterDump, Start, TerrainElevation, Tick,
+    Update, UtcTick,
 };
 pub use ownship::{DomainState, GpsSnapshot, Selected, SourceId, Timed};
 pub use position_jump::PositionJumpCheck;

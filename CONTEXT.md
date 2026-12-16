@@ -181,3 +181,6 @@ _Avoid_: TE vario
 
 **Vertical speed**:
 the rate of altitude change without energy compensation. Also called uncompensated vario.
+
+**Water dump**:
+the estimated reduction of the water in the tanks while the pilot dumps it in flight. Updraft does not control the valves.

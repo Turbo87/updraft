@@ -364,6 +364,10 @@ export class TauriClient implements UpdraftClient {
     return invoke('set_tank_water', { tank, amount: liters });
   }
 
+  setWaterDump(running: boolean): Promise<void> {
+    return invoke('set_water_dump', { running });
+  }
+
   setQnh(qnh: number): Promise<void> {
     return invoke('set_qnh', { qnh });
   }

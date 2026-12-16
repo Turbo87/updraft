@@ -85,6 +85,34 @@ impl Water {
         water
     }
 
+    /// Returns the water after a dump for a number of seconds.
+    ///
+    /// Each tank with a dump time loses water at a constant rate. The rate empties a
+    /// full tank in its dump time. The water in all other tanks stays the same.
+    pub fn after_dump(&self, seconds: f64, tanks: &WaterTanks) -> Self {
+        let mut water = self.clone();
+        for tank in tanks.iter() {
+            if let Some(dump_time) = tank.dump_time_seconds() {
+                let dumped = tank.capacity_liters * (seconds / dump_time);
+                water.insert(tank.key(), self.in_tank(tank) - dumped);
+            }
+        }
+        water
+    }
+
+    /// Returns the seconds of a dump until the last tank with a dump time is empty.
+    ///
+    /// Returns `None` if no tank has a dump time.
+    pub fn remaining_dump_seconds(&self, tanks: &WaterTanks) -> Option<f64> {
+        tanks
+            .iter()
+            .filter_map(|tank| {
+                let share = self.in_tank(tank) / tank.capacity_liters;
+                Some(share * tank.dump_time_seconds()?)
+            })
+            .reduce(f64::max)
+    }
+
     fn insert(&mut self, key: String, liters: f64) {
         if liters > 0. {
             self.0.insert(key, liters);

@@ -91,7 +91,13 @@ impl GlidePerformance {
     }
 
     /// Returns the values with the figures that they give for the active configuration.
-    pub fn published(&self, aircraft: &AircraftProfiles) -> PublishedGlidePerformance {
+    ///
+    /// `dump_running` tells whether a dump reduces the water.
+    pub fn published(
+        &self,
+        aircraft: &AircraftProfiles,
+        dump_running: bool,
+    ) -> PublishedGlidePerformance {
         let polar = self.glide_polar(aircraft);
         let mac_cready = Speed::from_meters_per_second(self.mac_cready.0);
         let cruise = polar.map(|polar| {
@@ -107,10 +113,15 @@ impl GlidePerformance {
             capacity_liters: tank.capacity_liters,
             liters: self.water.in_tank(tank),
         });
+        let dump = self.water.remaining_dump_seconds(&tanks);
         PublishedGlidePerformance {
             mac_cready: self.mac_cready,
             bugs: self.bugs,
             water: water.collect(),
+            dump: dump.map(|remaining_seconds| PublishedWaterDump {
+                running: dump_running,
+                remaining_seconds,
+            }),
             speed_to_fly_meters_per_second: cruise.map(|(speed, _)| speed.as_meters_per_second()),
             glide_ratio: cruise.map(|(_, glide_ratio)| glide_ratio),
             wing_loading_kilograms_per_square_meter: wing_loading,
@@ -132,6 +143,9 @@ pub struct PublishedGlidePerformance {
     /// The water in each tank of the active configuration. It is empty if the
     /// configuration has no tanks, or if its tanks are not known.
     pub water: Vec<PublishedTankWater>,
+    /// The dump of the water in flight, or `null` if no tank of the active
+    /// configuration has a dump time.
+    pub dump: Option<PublishedWaterDump>,
     /// The MacCready speed to fly.
     pub speed_to_fly_meters_per_second: Option<f64>,
     /// The glide ratio at the speed to fly.
@@ -149,6 +163,17 @@ pub struct PublishedTankWater {
     pub name: String,
     pub capacity_liters: f64,
     pub liters: f64,
+}
+
+/// The estimated dump of the water in flight.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(rename_all = "camelCase")]
+pub struct PublishedWaterDump {
+    pub running: bool,
+    /// The time that a dump needs from now until the last tank with a dump time is
+    /// empty. It is zero if all these tanks are empty.
+    pub remaining_seconds: f64,
 }
 
 #[cfg(test)]
@@ -170,7 +195,7 @@ mod tests {
     #[test]
     fn published_figures_follow_mac_cready_bugs_and_water() {
         let aircraft = example_aircraft();
-        let dry = GlidePerformance::default().published(&aircraft);
+        let dry = GlidePerformance::default().published(&aircraft, false);
         let polar = assert_some!(GlidePerformance::default().glide_polar(&aircraft));
         assert_some_eq!(
             dry.speed_to_fly_meters_per_second,
@@ -184,7 +209,7 @@ mod tests {
             bugs: assert_ok!(Bugs::try_from(10.0)),
             water: water(100.5),
         };
-        let published = performance.published(&aircraft);
+        let published = performance.published(&aircraft, false);
         let polar = assert_some!(performance.glide_polar(&aircraft));
         let speed =
             polar.speed_to_fly(Speed::from_meters_per_second(1.5), Speed::ZERO, Speed::ZERO);
@@ -217,7 +242,7 @@ mod tests {
             }],
         });
         let profiles: AircraftProfiles = assert_ok!(serde_json::from_value(aircraft.clone()));
-        let published = GlidePerformance::default().published(&profiles);
+        let published = GlidePerformance::default().published(&profiles, false);
         assert_none!(published.speed_to_fly_meters_per_second);
         assert_none!(published.glide_ratio);
         assert_none!(published.wing_loading_kilograms_per_square_meter);
@@ -229,7 +254,7 @@ mod tests {
         )))["values"]
             .clone();
         let profiles: AircraftProfiles = assert_ok!(serde_json::from_value(aircraft));
-        let published = GlidePerformance::default().published(&profiles);
+        let published = GlidePerformance::default().published(&profiles, false);
         assert_some!(published.speed_to_fly_meters_per_second);
         assert_some!(published.glide_ratio);
         assert_none!(published.wing_loading_kilograms_per_square_meter);

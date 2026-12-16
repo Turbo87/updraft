@@ -215,6 +215,8 @@
     navigation={navigation.current}
     pins={navigation.pins}
     {client}
+    glidePerformance={glidePerformance.current}
+    sheetOpen={mapOverlay}
     airspace={airspace.current}
     basemapGeneration={basemaps.current?.generation ?? 0}
     terrainGeneration={terrain.current?.generation ?? 0}

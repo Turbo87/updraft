@@ -7,6 +7,7 @@
   import type { Instruments } from '#lib/protocol/generated/Instruments.js';
   import type { Navigation as NavigationState } from '#lib/protocol/generated/Navigation.js';
   import type { PinnedTarget } from '#lib/protocol/generated/PinnedTarget.js';
+  import type { PublishedGlidePerformance } from '#lib/protocol/generated/PublishedGlidePerformance.js';
   import type { Task } from '#lib/protocol/generated/Task.js';
   import type { TrailColorMode } from '#lib/protocol/generated/TrailColorMode.js';
   import type { UnitSettings } from '#lib/protocol/generated/UnitSettings.js';
@@ -16,6 +17,7 @@
 
   import { resolve } from '$app/paths';
 
+  import { openPerformanceFromMap } from '#lib/control-sheet-history.js';
   import { openNearby } from '#lib/map-inspector-history.svelte.js';
   import Map from '#lib/map/Map.svelte';
   import MapOverlayControl from '#lib/MapOverlayControl.svelte';
@@ -24,6 +26,7 @@
   import InfoboxDock from './infobox/InfoboxDock.svelte';
   import PinnedTargets from './PinnedTargets.svelte';
   import TargetBar from './TargetBar.svelte';
+  import WaterDumpControl from './WaterDumpControl.svelte';
 
   type Props = {
     pins?: PinnedTarget[];
@@ -31,7 +34,10 @@
     taskSaveFailed?: boolean;
     navigation?: NavigationState | null;
     climbAverageMethod?: ClimbAverageMethod;
-    client?: UpdraftClient;
+    client: UpdraftClient;
+    glidePerformance: PublishedGlidePerformance;
+    /** A sheet covers a part of the map, so the map has no space for the water dump. */
+    sheetOpen?: boolean;
     airspace: AirspaceStatus;
     basemapGeneration?: number;
     terrainGeneration?: number;
@@ -54,6 +60,8 @@
     pins = [],
     climbAverageMethod = 'smoothed20s',
     client,
+    glidePerformance,
+    sheetOpen = false,
     airspace,
     basemapGeneration,
     terrainGeneration,
@@ -105,6 +113,16 @@
           label={m.main_menu_heading()}
         />
       </div>
+      {#if !sheetOpen}
+        <div class="dump" class:beside-control={!mapState.followMode && !mapState.followSuspension}>
+          <WaterDumpControl
+            performance={glidePerformance}
+            unit={units.volume}
+            setWaterDump={(running) => client.setWaterDump(running)}
+            onOpenPerformance={openPerformanceFromMap}
+          />
+        </div>
+      {/if}
     </div>
   </div>
   <InfoboxDock {infoboxes} />
@@ -153,5 +171,25 @@
     position: absolute;
     top: calc(1rem + var(--safe-area-top));
     right: calc(1rem + var(--safe-area-right));
+  }
+
+  .dump {
+    position: absolute;
+    right: calc(1rem + var(--safe-area-right));
+    bottom: calc(1rem + var(--safe-area-bottom));
+    left: calc(1rem + var(--safe-area-left));
+    display: flex;
+    justify-content: center;
+    /* A tap beside the control reaches the map. */
+    pointer-events: none;
+  }
+
+  /* Leaves the space for the Return to position control. */
+  .dump.beside-control {
+    right: calc(1.5rem + var(--target-flight) + var(--safe-area-right));
+  }
+
+  .dump > :global(*) {
+    pointer-events: auto;
   }
 </style>

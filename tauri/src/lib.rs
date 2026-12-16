@@ -180,6 +180,7 @@ pub fn run() {
             ipc::set_bugs,
             ipc::set_water,
             ipc::set_tank_water,
+            ipc::set_water_dump,
             ipc::set_qnh,
             ipc::set_energy_compensation,
             ipc::set_flarm_position_correction,

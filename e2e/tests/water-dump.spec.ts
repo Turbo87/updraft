@@ -1,0 +1,79 @@
+import type { PublishedWaterDump } from '#lib/protocol/generated/PublishedWaterDump';
+
+import { expect } from '@playwright/test';
+
+import { glidePerformanceFixture } from '../../frontend/src/lib/glide-performance.fixture';
+import { test } from './app';
+
+function glidePerformance(dump: PublishedWaterDump) {
+  let water = [{ name: 'Wing', capacityLiters: 190, liters: 100 }];
+  return { topic: 'glidePerformance', value: glidePerformanceFixture({ water, dump }) } as const;
+}
+
+test('starts a dump in the sheet and stops it on the map', async ({ page, app }) => {
+  await page.setViewportSize({ width: 360, height: 780 });
+  await app.open('/');
+  await app.emit(glidePerformance({ running: false, remainingSeconds: 95 }));
+  let stop = page.getByRole('button', { name: /Stop/ });
+
+  await page.getByRole('link', { name: 'Main menu' }).click();
+  await page.getByRole('link', { name: /^Water/ }).click();
+  await page.getByRole('button', { name: 'Dump 1:35' }).click();
+  expect(await app.settingsCommands()).toEqual([['setWaterDump', true]]);
+  await app.emit(glidePerformance({ running: true, remainingSeconds: 94 }));
+  await expect(stop).toHaveAccessibleName('Stop 1:34');
+
+  await page.getByRole('button', { name: 'Back to map' }).click();
+  let dump = page.getByRole('link', { name: 'Performance: 100 L, 1:34 min' });
+  await dump.click();
+  await expect(stop).toHaveAccessibleName('Stop 1:34');
+  await page.goBack();
+  await expect(page).toHaveURL((url) => url.pathname === '/');
+  await dump.click();
+  await page.getByRole('button', { name: 'Back to map' }).click();
+  await expect(stop).toHaveAccessibleName('Stop');
+
+  // The control and the button beside it do not overlap.
+  await page.mouse.move(100, 300);
+  await page.mouse.down();
+  await page.mouse.move(150, 350, { steps: 5 });
+  await page.mouse.up();
+  let returnToPosition = await page
+    .getByRole('button', { name: 'Return to position' })
+    .boundingBox();
+  let control = await stop.boundingBox();
+  expect(control!.x + control!.width).toBeLessThan(returnToPosition!.x);
+
+  await stop.click();
+  expect(await app.settingsCommands()).toEqual([
+    ['setWaterDump', true],
+    ['setWaterDump', false],
+  ]);
+  await app.emit(glidePerformance({ running: false, remainingSeconds: 94 }));
+  await expect(stop).toBeHidden();
+});
+
+test('hides the dump on the map while a map inspection is open', async ({ page, app }) => {
+  await app.open('/');
+  await app.emit(glidePerformance({ running: true, remainingSeconds: 94 }));
+  let stop = page.getByRole('button', { name: /Stop/ });
+  await expect(stop).toBeVisible();
+  await page.locator('.maplibregl-canvas').click({ position: { x: 100, y: 200 } });
+  await expect(page.getByRole('region', { name: 'Nearby' })).toBeVisible();
+  await expect(stop).toBeHidden();
+  await page.getByRole('button', { name: 'Back to map' }).click();
+  await expect(stop).toBeVisible();
+});
+
+test('covers the dump on the map with the Main Menu', async ({ page, app }) => {
+  await app.open('/');
+  await app.emit(glidePerformance({ running: true, remainingSeconds: 94 }));
+  let { x, y, width, height } = (await page.getByRole('button', { name: 'Stop' }).boundingBox())!;
+  await page.getByRole('link', { name: 'Main menu' }).click();
+  await expect(page.getByRole('link', { name: /^Water/ })).toBeVisible();
+  let covered = await page.evaluate(
+    ([x, y]) => !document.elementFromPoint(x, y)!.closest('.flight-view'),
+    [x + width / 2, y + height / 2],
+  );
+  expect(covered).toBe(true);
+});

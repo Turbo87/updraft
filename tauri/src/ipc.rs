@@ -283,6 +283,17 @@ pub async fn set_tank_water(
 }
 
 #[tauri::command]
+pub async fn set_water_dump(
+    running: bool,
+    handle: tauri::State<'_, DriverHandle>,
+) -> Result<(), DriverCommandError> {
+    handle
+        .send(updraft_core::SetWaterDump { running })
+        .await
+        .map_err(|_| DriverCommandError::DriverStopped)
+}
+
+#[tauri::command]
 pub async fn set_qnh(
     qnh: updraft_core::Qnh,
     handle: tauri::State<'_, DriverHandle>,
@@ -495,6 +506,7 @@ mod tests {
                 set_bugs,
                 set_water,
                 set_tank_water,
+                set_water_dump,
                 set_qnh,
                 set_energy_compensation,
                 set_flarm_position_correction,
@@ -988,6 +1000,19 @@ mod tests {
             claims::assert_err!(invoke(&app, "set_water", args));
             let args = json!({ "tank": "Wing", "amount": liters });
             claims::assert_err!(invoke(&app, "set_tank_water", args));
+        }
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn water_dump_command_accepts_only_booleans() {
+        let app = app();
+        for running in [true, false] {
+            let result = invoke(&app, "set_water_dump", json!({ "running": running }));
+            claims::assert_ok!(result);
+        }
+        for running in [json!(null), json!(1), json!("true")] {
+            let result = invoke(&app, "set_water_dump", json!({ "running": running }));
+            claims::assert_err!(result);
         }
     }
 

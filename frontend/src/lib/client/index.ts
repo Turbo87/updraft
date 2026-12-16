@@ -229,6 +229,8 @@ export interface UpdraftClient {
   setWater(total: number, start: Record<string, number>): Promise<void>;
   /** Sets the water in the tank with this name, in liters. */
   setTankWater(tank: string, liters: number): Promise<void>;
+  /** Starts or stops the estimated dump of the water in flight. */
+  setWaterDump(running: boolean): Promise<void>;
   /** Sets the QNH in hPa. Rejects a value outside 850 hPa to 1100 hPa. */
   setQnh(qnh: number): Promise<void>;
   selectDataFile(): Promise<SelectedDataFile | null>;

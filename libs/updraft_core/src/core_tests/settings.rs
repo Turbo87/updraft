@@ -19,8 +19,9 @@ use updraft_units::Pressure;
 fn glide_performance_is_published_and_is_not_a_setting() {
     let mut core = Core::new(SettingsSnapshot::default());
     let aircraft = core.aircraft.clone();
-    let topic =
-        |performance: &GlidePerformance| Topic::GlidePerformance(performance.published(&aircraft));
+    let topic = |performance: &GlidePerformance| {
+        Topic::GlidePerformance(performance.published(&aircraft, false))
+    };
     let initial = topic(&GlidePerformance::default());
     assert_some_eq!(core.topics().last(), &initial);
     let mac_cready = claims::assert_ok!(MacCready::try_from(1.5));
@@ -144,7 +145,7 @@ fn setting_locale_updates_the_topic_and_requests_persistence() {
             Topic::TaskSaveFailed(false),
             Topic::FlightBoundaryQuestion(None),
             Topic::Qnh(Qnh::default()),
-            Topic::GlidePerformance(GlidePerformance::default().published(&core.aircraft)),
+            Topic::GlidePerformance(GlidePerformance::default().published(&core.aircraft, false)),
         ]
     );
 }
@@ -207,7 +208,7 @@ fn setting_units_updates_the_topic_and_requests_persistence() {
             Topic::TaskSaveFailed(false),
             Topic::FlightBoundaryQuestion(None),
             Topic::Qnh(Qnh::default()),
-            Topic::GlidePerformance(GlidePerformance::default().published(&core.aircraft)),
+            Topic::GlidePerformance(GlidePerformance::default().published(&core.aircraft, false)),
         ]
     );
 }

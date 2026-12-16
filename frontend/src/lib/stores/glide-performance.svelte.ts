@@ -6,6 +6,7 @@ export class GlidePerformanceStore {
     macCready: 0,
     bugs: 0,
     water: [],
+    dump: null,
     speedToFlyMetersPerSecond: null,
     glideRatio: null,
     wingLoadingKilogramsPerSquareMeter: null,

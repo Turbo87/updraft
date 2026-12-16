@@ -171,6 +171,11 @@ impl AircraftProfiles {
         &self.aircraft
     }
 
+    /// Returns the ID of the active aircraft.
+    pub fn active_aircraft_id(&self) -> AircraftId {
+        self.active_aircraft_id
+    }
+
     /// Returns the polar of the active configuration at its reference mass.
     ///
     /// Returns `None` if the configuration has no polar.

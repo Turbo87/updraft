@@ -15,9 +15,10 @@ pub struct TypeNameMatch {
 ///
 /// A variant matches when its name or one of its alternative names is equal to
 /// the type name. Several variants can have the same alternative name.
-/// Otherwise, the family matches whose name the type name contains. "LS-8 neo"
-/// therefore finds the family LS 8. The longest family name has priority, so
-/// "Duo Discus WL" does not find the family Discus.
+/// Otherwise, the family matches whose name the type name contains at the start
+/// of a word. "LS-8 neo" therefore finds the family LS 8, but "Zwergreiher" does
+/// not find the family Reiher. The longest family name has priority, so "Duo
+/// Discus WL" does not find the family Discus.
 ///
 /// The comparison uses only ASCII letters and digits and ignores case. Returns
 /// `None` when no family matches.
@@ -34,10 +35,25 @@ pub fn match_type_name(type_name: &str) -> Option<TypeNameMatch> {
     exact.or_else(|| {
         let family = FAMILIES
             .iter()
-            .filter(|family| key.contains(&comparison_key(family.name)))
+            .filter(|family| contains_words(type_name, family.name))
             .max_by_key(|family| comparison_key(family.name).len())?;
         let presets = Vec::new();
         Some(TypeNameMatch { family, presets })
+    })
+}
+
+/// Returns whether `type_name` contains `name` at the start of a word.
+///
+/// A capital letter after a small letter also starts a word, for example the "A"
+/// in `StdAstir`.
+fn contains_words(type_name: &str, name: &str) -> bool {
+    let name = comparison_key(name);
+    let mut previous = ' ';
+    type_name.char_indices().any(|(index, character)| {
+        let starts_word = !previous.is_ascii_alphabetic()
+            || previous.is_ascii_lowercase() && character.is_ascii_uppercase();
+        previous = character;
+        starts_word && comparison_key(&type_name[index..]).starts_with(&name)
     })
 }
 

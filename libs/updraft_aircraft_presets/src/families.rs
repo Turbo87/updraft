@@ -47,6 +47,7 @@ mod discus_2;
 mod duo_discus;
 mod eb_28;
 mod eb_29;
+mod eta;
 mod genesis;
 mod glasfluegel_304;
 mod gp_14_velo;
@@ -100,6 +101,7 @@ mod pilatus_b4;
 mod pirat;
 mod puchacz;
 mod pw_5;
+mod quintus;
 mod reiher;
 mod salto;
 mod sf_26;
@@ -178,6 +180,7 @@ pub const FAMILIES: &[Family] = &[
     duo_discus::FAMILY,
     eb_28::FAMILY,
     eb_29::FAMILY,
+    eta::FAMILY,
     genesis::FAMILY,
     glasfluegel_304::FAMILY,
     gp_14_velo::FAMILY,
@@ -231,6 +234,7 @@ pub const FAMILIES: &[Family] = &[
     pirat::FAMILY,
     puchacz::FAMILY,
     pw_5::FAMILY,
+    quintus::FAMILY,
     reiher::FAMILY,
     salto::FAMILY,
     sf_26::FAMILY,

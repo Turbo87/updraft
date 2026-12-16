@@ -100,6 +100,7 @@ mod pirat;
 mod puchacz;
 mod pw_5;
 mod reiher;
+mod salto;
 mod sf_26;
 mod sf_27;
 mod sf_34;
@@ -228,6 +229,7 @@ pub const FAMILIES: &[Family] = &[
     puchacz::FAMILY,
     pw_5::FAMILY,
     reiher::FAMILY,
+    salto::FAMILY,
     sf_26::FAMILY,
     sf_27::FAMILY,
     sf_34::FAMILY,

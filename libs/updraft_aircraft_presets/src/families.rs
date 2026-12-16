@@ -40,6 +40,7 @@ mod dg_500;
 mod dg_600;
 mod dg_800;
 mod diana;
+mod diana_3;
 mod dimona;
 mod discus;
 mod discus_2;
@@ -169,6 +170,7 @@ pub const FAMILIES: &[Family] = &[
     dg_600::FAMILY,
     dg_800::FAMILY,
     diana::FAMILY,
+    diana_3::FAMILY,
     dimona::FAMILY,
     discus::FAMILY,
     discus_2::FAMILY,

@@ -8,6 +8,7 @@ import type { WaterTanks } from '#lib/protocol/generated/WaterTanks.js';
 import { m } from '#lib/paraglide/messages.js';
 import {
   formatDisplayQuantity,
+  HANDICAP_QUANTITY,
   speedQuantity,
   volumeQuantity,
   wingAreaQuantity,
@@ -90,6 +91,18 @@ export function flapsSummary(flaps: Flaps | null): string {
   let count = flaps.settings.length;
   if (count === 0) return m.flaps_none();
   return count === 1 ? m.flaps_one() : m.flaps_count({ count });
+}
+
+/** Returns the known handicaps, for example "DMSt 108, OLC 108". */
+export function handicapsSummary({
+  dmstIndex,
+  olcHandicap,
+}: Pick<PublishedAircraftConfiguration, 'dmstIndex' | 'olcHandicap'>): string {
+  let text = (value: number) => formatDisplayQuantity(value, HANDICAP_QUANTITY);
+  let parts = [];
+  if (dmstIndex !== null) parts.push(m.handicaps_summary_dmst({ value: text(dmstIndex) }));
+  if (olcHandicap !== null) parts.push(m.handicaps_summary_olc({ value: text(olcHandicap) }));
+  return parts.join(', ') || m.handicap_unknown();
 }
 
 /** The spaces that do not break keep each number with its unit. */

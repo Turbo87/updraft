@@ -2,6 +2,7 @@
 import type { AircraftConfigurationId } from "./AircraftConfigurationId";
 import type { AircraftSpeeds } from "./AircraftSpeeds";
 import type { Flaps } from "./Flaps";
+import type { Handicap } from "./Handicap";
 import type { PublishedPolar } from "./PublishedPolar";
 import type { WaterTanks } from "./WaterTanks";
 import type { WingArea } from "./WingArea";
@@ -76,4 +77,26 @@ flaps: Flaps | null,
  * whether the aircraft has flaps. It is also `null` without a preset, or if this
  * version of Updraft does not know the configuration.
  */
-presetFlaps: Flaps | null, };
+presetFlaps: Flaps | null, 
+/**
+ * The index of the German gliding championship (DMSt) that the pilot entered or
+ * the index from the preset. WeGlide uses the same index.
+ */
+dmstIndex: Handicap | null, 
+/**
+ * The DMSt index from the preset, or `null` if the preset does not have it. It is
+ * also `null` without a preset, or if this version of Updraft does not know the
+ * configuration.
+ */
+presetDmstIndex: Handicap | null, 
+/**
+ * The handicap of the Online Contest (OLC) that the pilot entered or the handicap
+ * from the preset.
+ */
+olcHandicap: Handicap | null, 
+/**
+ * The OLC handicap from the preset, or `null` if the preset does not have it. It
+ * is also `null` without a preset, or if this version of Updraft does not know the
+ * configuration.
+ */
+presetOlcHandicap: Handicap | null, };

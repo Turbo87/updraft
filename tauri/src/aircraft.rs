@@ -727,6 +727,14 @@ mod tests {
             ),
             (json!({ "type": "vne", "vne": vne }), "speeds/vne"),
             (json!({ "type": "flaps", "flaps": flaps }), "flaps"),
+            (
+                json!({ "type": "dmstIndex", "dmstIndex": 107.5 }),
+                "dmstIndex",
+            ),
+            (
+                json!({ "type": "olcHandicap", "olcHandicap": 106.0 }),
+                "olcHandicap",
+            ),
         ] {
             assert_ok!(change(value.clone()));
             let persisted = assert_some!(persisted_rx.recv().await);
@@ -738,6 +746,10 @@ mod tests {
         }
         assert_err!(change(json!({ "type": "polar", "polar": invalid })));
         assert_err!(change(json!({ "type": "wingArea", "wingArea": 0.0 })));
+        assert_err!(change(json!({ "type": "dmstIndex", "dmstIndex": 0.0 })));
+        assert_err!(change(
+            json!({ "type": "olcHandicap", "olcHandicap": -1.0 })
+        ));
         let duplicate = json!({ "type": "waterTanks", "waterTanks": [tank, tank] });
         assert_err!(change(duplicate));
         let mut unordered = flaps.clone();

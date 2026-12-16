@@ -1,6 +1,6 @@
 use crate::{
-    AircraftPolar, AircraftSpeeds, Flaps, IndicatedSpeed, PublishedPolar, SpeedKind, StallSpeed,
-    Vne, WaterTanks, WingArea,
+    AircraftPolar, AircraftSpeeds, Flaps, Handicap, IndicatedSpeed, PublishedPolar, SpeedKind,
+    StallSpeed, Vne, WaterTanks, WingArea,
 };
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use updraft_aircraft_presets::{FAMILIES, Preset, PresetConfiguration};
@@ -118,6 +118,12 @@ pub struct AircraftConfiguration {
     /// The flaps that replace all flap settings from the preset.
     #[serde(default)]
     pub flaps: Option<Flaps>,
+    /// The DMSt index that replaces the index from the preset.
+    #[serde(default)]
+    pub dmst_index: Option<Handicap>,
+    /// The OLC handicap that replaces the handicap from the preset.
+    #[serde(default)]
+    pub olc_handicap: Option<Handicap>,
 }
 
 impl AircraftConfiguration {
@@ -132,6 +138,8 @@ impl AircraftConfiguration {
             water_tanks: None,
             speeds: AircraftSpeeds::default(),
             flaps: None,
+            dmst_index: None,
+            olc_handicap: None,
         }
     }
 
@@ -146,6 +154,8 @@ impl AircraftConfiguration {
             water_tanks: None,
             speeds: AircraftSpeeds::default(),
             flaps: None,
+            dmst_index: None,
+            olc_handicap: None,
         }
     }
 }
@@ -430,6 +440,23 @@ impl AircraftProfiles {
                 let preset_flaps = preset.and_then(preset_flaps).unwrap_or_default();
                 configuration.flaps = flaps.filter(|flaps| *flaps != preset_flaps);
             }
+            AircraftChange::DmstIndex {
+                configuration_id,
+                dmst_index,
+            } => {
+                let (configuration, preset) = aircraft.configuration_mut(configuration_id)?;
+                let preset = preset.and_then(preset_dmst_index);
+                configuration.dmst_index = dmst_index.filter(|index| Some(*index) != preset);
+            }
+            AircraftChange::OlcHandicap {
+                configuration_id,
+                olc_handicap,
+            } => {
+                let (configuration, preset) = aircraft.configuration_mut(configuration_id)?;
+                let preset = preset.and_then(preset_olc_handicap);
+                configuration.olc_handicap =
+                    olc_handicap.filter(|handicap| Some(*handicap) != preset);
+            }
         }
         Ok(())
     }
@@ -633,6 +660,8 @@ impl Aircraft {
         let preset_polar = preset.and_then(preset_polar);
         let preset_speeds = preset.map(AircraftSpeeds::from).unwrap_or_default();
         let preset_flaps = preset.and_then(preset_flaps);
+        let preset_dmst_index = preset.and_then(preset_dmst_index);
+        let preset_olc_handicap = preset.and_then(preset_olc_handicap);
         PublishedAircraftConfiguration {
             id: configuration.id,
             preset_configuration_id: configuration.preset_configuration_id.clone(),
@@ -648,6 +677,10 @@ impl Aircraft {
             preset_speeds,
             flaps: configuration.flaps.clone().or_else(|| preset_flaps.clone()),
             preset_flaps,
+            dmst_index: configuration.dmst_index.or(preset_dmst_index),
+            preset_dmst_index,
+            olc_handicap: configuration.olc_handicap.or(preset_olc_handicap),
+            preset_olc_handicap,
         }
     }
 
@@ -789,6 +822,18 @@ pub enum AircraftChange {
         configuration_id: AircraftConfigurationId,
         flaps: Option<Flaps>,
     },
+    /// Replaces the DMSt index from the preset. `null` or the same index restores the
+    /// index from the preset.
+    DmstIndex {
+        configuration_id: AircraftConfigurationId,
+        dmst_index: Option<Handicap>,
+    },
+    /// Replaces the OLC handicap from the preset. `null` or the same handicap restores
+    /// the handicap from the preset.
+    OlcHandicap {
+        configuration_id: AircraftConfigurationId,
+        olc_handicap: Option<Handicap>,
+    },
 }
 
 /// The projection of [`AircraftProfiles`] for clients.
@@ -869,6 +914,20 @@ pub struct PublishedAircraftConfiguration {
     /// whether the aircraft has flaps. It is also `null` without a preset, or if this
     /// version of Updraft does not know the configuration.
     pub preset_flaps: Option<Flaps>,
+    /// The index of the German gliding championship (DMSt) that the pilot entered or
+    /// the index from the preset. WeGlide uses the same index.
+    pub dmst_index: Option<Handicap>,
+    /// The DMSt index from the preset, or `null` if the preset does not have it. It is
+    /// also `null` without a preset, or if this version of Updraft does not know the
+    /// configuration.
+    pub preset_dmst_index: Option<Handicap>,
+    /// The handicap of the Online Contest (OLC) that the pilot entered or the handicap
+    /// from the preset.
+    pub olc_handicap: Option<Handicap>,
+    /// The OLC handicap from the preset, or `null` if the preset does not have it. It
+    /// is also `null` without a preset, or if this version of Updraft does not know the
+    /// configuration.
+    pub preset_olc_handicap: Option<Handicap>,
 }
 
 fn presets() -> impl Iterator<Item = &'static Preset> {
@@ -904,6 +963,14 @@ fn preset_water_tanks(preset: &PresetConfiguration) -> Option<WaterTanks> {
 
 fn preset_flaps(preset: &PresetConfiguration) -> Option<Flaps> {
     Flaps::try_from(preset.flaps?).ok()
+}
+
+fn preset_dmst_index(preset: &PresetConfiguration) -> Option<Handicap> {
+    Handicap::try_from(preset.dmst_index?).ok()
+}
+
+fn preset_olc_handicap(preset: &PresetConfiguration) -> Option<Handicap> {
+    Handicap::try_from(preset.olc_handicap?).ok()
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
@@ -1021,7 +1088,9 @@ mod tests {
                     "maxLandingGear": null,
                     "maxAirbrake": null
                   },
-                  "flaps": null
+                  "flaps": null,
+                  "dmstIndex": null,
+                  "olcHandicap": null
                 }
               ]
             }

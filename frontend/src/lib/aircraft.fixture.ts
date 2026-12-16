@@ -59,6 +59,7 @@ function presetConfiguration(
   wingArea: number,
   waterTanks: WaterTanks,
   speeds: AircraftSpeeds,
+  handicap: number,
 ): PublishedAircraftConfiguration {
   return {
     id,
@@ -75,6 +76,10 @@ function presetConfiguration(
     presetSpeeds: speeds,
     flaps: NO_FLAPS,
     presetFlaps: NO_FLAPS,
+    dmstIndex: handicap,
+    presetDmstIndex: handicap,
+    olcHandicap: handicap,
+    presetOlcHandicap: handicap,
   };
 }
 
@@ -103,6 +108,7 @@ export function aircraftFixture(): PublishedAircraftProfiles {
             10.5,
             LS8_WATER_TANKS,
             LS8_SPEEDS,
+            108,
           ),
         ],
       },
@@ -135,6 +141,7 @@ export function fleetFixture(): PublishedAircraftProfiles {
             10.5,
             LS8_WATER_TANKS,
             LS8_SPEEDS,
+            108,
           ),
           presetConfiguration(
             '00000000-0000-4000-8000-000000000012',
@@ -144,6 +151,7 @@ export function fleetFixture(): PublishedAircraftProfiles {
             11.4,
             LS8_WATER_TANKS,
             LS8_SPEEDS,
+            114,
           ),
         ],
       },
@@ -164,6 +172,7 @@ export function fleetFixture(): PublishedAircraftProfiles {
             17.95,
             [],
             NO_SPEEDS,
+            92,
           ),
         ],
       },

@@ -11,6 +11,7 @@
   import {
     configurationSummary,
     flapsSummary,
+    handicapsSummary,
     speedsSummary,
     waterTanksSummary,
   } from '../configuration-label.js';
@@ -59,6 +60,14 @@
   icon="i-updraft-flaps"
   label={m.flaps_heading()}
   detail={flapsSummary(configuration.flaps)}
+  size="large"
+/>
+<div class="separator"></div>
+<ListRow
+  href={resolve('/aircraft/[id]/configurations/[configurationId]/handicaps', parameters)}
+  icon="i-mdi-trophy-outline"
+  label={m.handicaps_heading()}
+  detail={handicapsSummary(configuration)}
   size="large"
 />
 

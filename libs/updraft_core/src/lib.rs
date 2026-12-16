@@ -22,6 +22,7 @@ mod external_device;
 mod fix;
 mod glide;
 mod glide_performance;
+mod handicap;
 mod input;
 mod navigation;
 mod ownship;
@@ -85,6 +86,7 @@ pub use glide_performance::{
     Bugs, GlidePerformance, InvalidBugs, InvalidMacCready, MacCready, PublishedGlidePerformance,
     PublishedTankWater, PublishedWaterDump,
 };
+pub use handicap::{Handicap, InvalidHandicap};
 pub use input::{
     AddAircraft, AddAircraftConfiguration, AddExternalDevice, Bytes, ChangeAircraft, ChangeSetting,
     ConnectionChanged, DeleteExternalDevice, EditExternalDevice, GetAirspaceSnapshot,

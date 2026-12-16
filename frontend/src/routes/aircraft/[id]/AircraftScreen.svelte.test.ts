@@ -49,6 +49,7 @@ describe('AircraftScreen.svelte', () => {
       ['Water ballast No tanks', 'water-ballast'],
       ['Speeds No VNE', 'speeds'],
       ['Flaps No flaps', 'flaps'],
+      ['Handicaps DMSt 92, OLC 92', 'handicaps'],
     ]) {
       await expect
         .element(page.getByRole('link', { name }))

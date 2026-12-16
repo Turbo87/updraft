@@ -13,8 +13,8 @@ preset. A corrected preset value therefore reaches each stored aircraft that
 does not have an own value.
 
 An aircraft without a preset stores all its values. Its first configuration has no
-name. The polar, the wing area, the water tanks, the speeds, and the flap settings are
-empty until the pilot enters them.
+name. The polar, the wing area, the water tanks, the speeds, the flap settings, and the
+handicaps are empty until the pilot enters them.
 
 The name of a configuration can replace the name from the preset. All
 configurations of an aircraft have different names. Uppercase and lowercase
@@ -41,18 +41,24 @@ Instead, one button selects the aircraft. On the active aircraft, this button
 stays and shows "Active", so that the list does not move after a selection.
 
 The edit button opens the page of the aircraft at `/aircraft/<id>`. It links to
-the [identity page](#identity-page), to the [page for the polar and the wing
-area](#polar-and-wing-area), to the [page for the water ballast](#water-ballast), to
-the [page for the speeds](#speeds), and to the [page for the flaps](#flaps). With
-several configurations, it lists them instead of the last four links, and the [page of each
-configuration](#configuration-page) has these links. The list and the link to the
-polar show the best glide ratio with its speed and the wing area, for example "44 @
-102 km/h, 10.5 m²". The link to the water ballast shows the tanks, for example "2
-tanks, 195.5 L". The link to the speeds shows VNE and the stall speed. The link to the flaps shows the
-number of settings. A button below
-them [adds a configuration](#adding-a-configuration). The pilot can remove the aircraft there
-after a confirmation. The core rejects the removal of the active aircraft, so one
-aircraft always remains.
+the [identity page](#identity-page) and to one page for each group of values:
+
+- The [polar and the wing area](#polar-and-wing-area). The link shows the best glide
+  ratio with its speed and the wing area, for example "44 @ 102 km/h, 10.5 m²".
+- The [water ballast](#water-ballast). The link shows the tanks, for example "2 tanks,
+  195.5 L".
+- The [speeds](#speeds). The link shows VNE and the stall speed.
+- The [flaps](#flaps). The link shows the number of settings.
+- The [handicaps](#handicaps). The link shows the known values, for example "DMSt 108,
+  OLC 108".
+
+With several configurations, the page lists them instead of the links to these groups.
+The list shows the same values as the link to the polar. The [page of each
+configuration](#configuration-page) then has these links.
+
+A button below them [adds a configuration](#adding-a-configuration). The pilot can
+remove the aircraft there after a confirmation. The core rejects the removal of the
+active aircraft, so one aircraft always remains.
 
 A button below the list [adds an aircraft](#adding-an-aircraft).
 
@@ -91,11 +97,10 @@ from the aircraft database.
 ## Configuration page
 
 With several configurations, each one has a page at
-`/aircraft/<id>/configurations/<id>`. It links to the [page for the polar and the
-wing area](#polar-and-wing-area), to the [page for the water
-ballast](#water-ballast), to the [page for the speeds](#speeds), and to the [page for
-the flaps](#flaps). With one configuration, its name does not
-matter, so no page links here.
+`/aircraft/<id>/configurations/<id>`. It links to the pages for the polar and the wing
+area, the water ballast, the speeds, the flaps, and the handicaps, as the [page of the
+aircraft](#aircraft-list) does with one configuration. With one configuration, its name
+does not matter, so no page links here.
 
 The pilot changes the name here. Updraft saves it when the pilot leaves the field,
 like a text on the identity page. It does not save a name that another
@@ -309,6 +314,26 @@ The page distinguishes an aircraft without flaps from an aircraft with unknown f
 the same way as for the [water tanks](#water-ballast). For an [unknown
 preset](#persistence), the page also says that this version does not know it.
 
+## Handicaps
+
+The page at `/aircraft/<id>/configurations/<id>/handicaps` changes the two handicaps of
+one configuration. No other part of Updraft uses them yet.
+
+- **DMSt index:** the index of the German gliding championship. WeGlide uses the same
+  index.
+- **OLC handicap:** the handicap of the Online Contest.
+
+The presets have the values of the official lists. The lists can change each year, so a
+new version of Updraft can contain other values. An own value stays the same.
+
+Updraft saves each value when the pilot leaves the field, like a text on the identity
+page. It accepts any number above zero. The page shows two decimals, with a decimal
+point or a decimal comma. An empty field or the button beside it restores the value of
+the preset. Without a value from the preset, an empty field shows "Not set".
+
+For an [unknown preset](#persistence), the page also says that this version does not
+know it.
+
 ## Adding an aircraft
 
 Several pages below `/aircraft/add` ask one question each. Bars at the top count
@@ -395,10 +420,10 @@ Updraft renames an unreadable or malformed file to `aircraft.json.broken`, logs
 a warning, and loads the example aircraft. The next write therefore does not
 destroy the stored data. A later broken file replaces the renamed one. A file
 without a valid active selection, with an unusable polar, with invalid water tanks,
-with invalid speeds, or with invalid flap settings is malformed. A file without the
-registration, the competition ID, the radio IDs, the name of the type, the name of a
-configuration, the polar, the wing area, the water tanks, the speeds, or the flap
-settings is valid.
+with invalid speeds, with invalid flap settings, or with an invalid handicap is
+malformed. A file without the registration, the competition ID, the radio IDs, the name
+of the type, the name of a configuration, the polar, the wing area, the water tanks, the
+speeds, the flap settings, or the handicaps is valid.
 
 A file can contain a preset ID that Updraft does not know, for example after a
 downgrade. Updraft then logs a warning and keeps the aircraft without preset

@@ -70,12 +70,14 @@ exports[`FakeClient > delivers onboarding topics when a subscriber connects 1`] 
           "competitionId": null,
           "configurations": [
             {
+              "dmstIndex": 108,
               "flaps": {
                 "referenceMassKilograms": null,
                 "settings": [],
               },
               "id": "00000000-0000-4000-8000-000000000002",
               "name": "15 m",
+              "olcHandicap": 108,
               "polar": {
                 "evaluation": {
                   "bestGlideRatio": 43.5830896686882,
@@ -107,11 +109,13 @@ exports[`FakeClient > delivers onboarding topics when a subscriber connects 1`] 
                 },
               },
               "presetConfigurationId": "15m",
+              "presetDmstIndex": 108,
               "presetFlaps": {
                 "referenceMassKilograms": null,
                 "settings": [],
               },
               "presetName": "15 m",
+              "presetOlcHandicap": 108,
               "presetPolar": {
                 "evaluation": {
                   "bestGlideRatio": 43.5830896686882,

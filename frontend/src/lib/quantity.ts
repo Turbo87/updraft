@@ -78,6 +78,13 @@ export function volumeQuantity(unit: VolumeUnit): Quantity {
     : { unit, factor: 1 / LITERS_PER_US_GALLON, decimals: { min: 0, max: 2 } };
 }
 
+/** A handicap such as the DMSt index. It has no unit. */
+export const HANDICAP_QUANTITY: Quantity = {
+  unit: '',
+  factor: 1,
+  decimals: { min: 0, max: 2 },
+};
+
 /** Returns the rounded number without its unit, in the format of the current locale. */
 export function formatDisplayQuantity(value: number, { factor, decimals }: Quantity): string {
   return formatDisplayNumber(value * factor, decimals);

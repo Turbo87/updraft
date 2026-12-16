@@ -117,6 +117,7 @@ mod taurus;
 mod tst_10_atlas;
 mod tst_14_bonus;
 mod twin_astir;
+mod twin_shark;
 mod ventus;
 mod ventus_2;
 mod ventus_3;
@@ -246,6 +247,7 @@ pub const FAMILIES: &[Family] = &[
     tst_10_atlas::FAMILY,
     tst_14_bonus::FAMILY,
     twin_astir::FAMILY,
+    twin_shark::FAMILY,
     ventus::FAMILY,
     ventus_2::FAMILY,
     ventus_3::FAMILY,

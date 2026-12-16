@@ -1,11 +1,13 @@
 use crate::units::{kg, m2};
-use crate::{Family, Polar, Preset, PresetConfiguration};
+use crate::{Family, Polar, Preset, PresetConfiguration, Seats};
 
 pub(crate) const FAMILY: Family = Family {
     name: "TST-10 Atlas",
     presets: &[Preset {
         id: "tst-10-atlas",
         name: "TST-10 Atlas",
+        // Aircraft Manual TST-10 M, May 2005, English edition, page 7
+        seats: Some(Seats::One { arm: None }),
         configurations: &[PresetConfiguration {
             id: "default",
             wing_area: Some(m2(9.85)),

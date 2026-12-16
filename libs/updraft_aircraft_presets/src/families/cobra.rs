@@ -1,11 +1,14 @@
 use crate::units::{kg, m2};
-use crate::{Family, Polar, Preset, PresetConfiguration};
+use crate::{Family, Polar, Preset, PresetConfiguration, Seats};
 
 pub(crate) const FAMILY: Family = Family {
     name: "Cobra",
     presets: &[Preset {
         id: "cobra",
         name: "Cobra",
+        // German type certificate data sheet 292, issue 6, January 1996, page 3, for
+        // the SZD-36A
+        seats: Some(Seats::One { arm: None }),
         configurations: &[PresetConfiguration {
             id: "default",
             wing_area: Some(m2(11.6)),

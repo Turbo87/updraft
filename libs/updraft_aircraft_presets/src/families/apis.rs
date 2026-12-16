@@ -1,5 +1,5 @@
 use crate::units::{kg, m2};
-use crate::{Family, Polar, Preset, PresetConfiguration};
+use crate::{Family, Polar, Preset, PresetConfiguration, Seats};
 
 pub(crate) const FAMILY: Family = Family {
     name: "Apis",
@@ -7,6 +7,10 @@ pub(crate) const FAMILY: Family = Family {
         Preset {
             id: "apis",
             name: "Apis",
+            // The Apis has the same fuselage as the Apis Bee (AMS-Flight leaflet "Apis
+            // AMS", September 2005, page 1), which is a single-seater (Flight Manual
+            // and Maintenance Manual Apis/Bee, revision 1, November 2014, page 18).
+            seats: Some(Seats::One { arm: None }),
             configurations: &[PresetConfiguration {
                 id: "13m",
                 name: Some("13 m"),
@@ -22,6 +26,10 @@ pub(crate) const FAMILY: Family = Family {
         Preset {
             id: "apis-bee",
             name: "Apis Bee",
+            // Flight Manual and Maintenance Manual Apis/Bee, revision 1, November 2014,
+            // page 18. Page 55 says that the arm depends on the pilot and the seat
+            // back.
+            seats: Some(Seats::One { arm: None }),
             configurations: &[PresetConfiguration {
                 id: "default",
                 wing_area: Some(m2(12.24)),

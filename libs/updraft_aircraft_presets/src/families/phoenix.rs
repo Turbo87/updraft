@@ -1,11 +1,17 @@
 use crate::units::{kg, m2};
-use crate::{Family, Polar, Preset, PresetConfiguration};
+use crate::{Family, Polar, Preset, PresetConfiguration, Seats};
 
 pub(crate) const FAMILY: Family = Family {
     name: "Phoenix",
     presets: &[Preset {
         id: "phoenix-u-15",
         name: "Phoenix U-15",
+        // Aircraft Operating Instructions Phoenix S-LSA Glider 02/U15, July 2010, page
+        // 10
+        seats: Some(Seats::Two {
+            front_arm: None,
+            rear_arm: None,
+        }),
         configurations: &[PresetConfiguration {
             id: "default",
             wing_area: Some(m2(12.36)),

@@ -1,11 +1,15 @@
 use crate::units::{kg, m2};
-use crate::{Family, Polar, Preset, PresetConfiguration};
+use crate::{Family, Polar, Preset, PresetConfiguration, Seats};
 
 pub(crate) const FAMILY: Family = Family {
     name: "Reiher",
     presets: &[Preset {
         id: "reiher",
         name: "Reiher",
+        // No flight manual, type certificate, or manufacturer document with the number
+        // of seats was available. The value comes from the Wikipedia article "DFS
+        // Reiher", as of December 2026.
+        seats: Some(Seats::One { arm: None }),
         configurations: &[PresetConfiguration {
             id: "default",
             wing_area: Some(m2(19.)),

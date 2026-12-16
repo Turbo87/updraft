@@ -1,5 +1,5 @@
 use crate::units::{kg, m2};
-use crate::{Family, Polar, Preset, PresetConfiguration};
+use crate::{Family, Polar, Preset, PresetConfiguration, Seats};
 
 pub(crate) const FAMILY: Family = Family {
     name: "Cirrus",
@@ -7,6 +7,9 @@ pub(crate) const FAMILY: Family = Family {
         Preset {
             id: "cirrus",
             name: "Cirrus",
+            // German type certificate data sheet 265, issue 3, October 1979, pages 1
+            // and 2
+            seats: Some(Seats::One { arm: None }),
             configurations: &[PresetConfiguration {
                 id: "18m",
                 name: Some("18 m"),
@@ -22,6 +25,9 @@ pub(crate) const FAMILY: Family = Family {
         Preset {
             id: "cirrus-l265",
             name: "Cirrus L265",
+            // German type certificate data sheet 265, issue 3, October 1979, pages 1
+            // and 2
+            seats: Some(Seats::One { arm: None }),
             configurations: &[PresetConfiguration {
                 id: "default",
                 wing_area: Some(m2(12.6)),

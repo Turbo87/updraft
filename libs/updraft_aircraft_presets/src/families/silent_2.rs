@@ -1,5 +1,5 @@
 use crate::units::{kg, m2};
-use crate::{Family, Polar, Preset, PresetConfiguration};
+use crate::{Family, Polar, Preset, PresetConfiguration, Seats};
 
 pub(crate) const FAMILY: Family = Family {
     name: "Silent 2",
@@ -7,6 +7,8 @@ pub(crate) const FAMILY: Family = Family {
         Preset {
             id: "silent-2-electro",
             name: "Silent 2 Electro",
+            // DAeC data sheet 61156.4, issue 5, January 2021, page 1
+            seats: Some(Seats::One { arm: None }),
             configurations: &[PresetConfiguration {
                 id: "default",
                 wing_area: Some(m2(9.)),
@@ -21,6 +23,8 @@ pub(crate) const FAMILY: Family = Family {
         Preset {
             id: "silent-2-targa",
             name: "Silent 2 Targa",
+            // DAeC data sheet 61156.3, issue 3, May 2011, page 1
+            seats: Some(Seats::One { arm: None }),
             configurations: &[PresetConfiguration {
                 id: "default",
                 wing_area: Some(m2(8.9)),

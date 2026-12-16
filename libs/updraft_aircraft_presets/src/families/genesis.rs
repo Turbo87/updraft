@@ -1,11 +1,13 @@
 use crate::units::{kg, m2};
-use crate::{Family, Polar, Preset, PresetConfiguration};
+use crate::{Family, Polar, Preset, PresetConfiguration, Seats};
 
 pub(crate) const FAMILY: Family = Family {
     name: "Genesis",
     presets: &[Preset {
         id: "genesis-2",
         name: "Genesis 2",
+        // Flight Manual Genesis 2, revision 1, August 2000, pages 2 and 7
+        seats: Some(Seats::One { arm: None }),
         configurations: &[PresetConfiguration {
             id: "default",
             wing_area: Some(m2(11.25)),

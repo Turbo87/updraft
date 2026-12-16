@@ -171,7 +171,8 @@ sheet, and the new tank goes to the end of the list.
   flight. The field adds the colon, because the number keyboard of many phones has
   none. The last two digits are the seconds, so `430` becomes `4:30`. The time is
   optional, because many flight manuals do not give it. The list then shows "Dump
-  time unknown".
+  time unknown", and a [dump](flight-view.md#performance-sheet) does not reduce the
+  water in this tank.
 
 A configuration stores the complete list when one tank differs from the preset. A
 corrected preset value then no longer reaches its tanks. A button beside the total

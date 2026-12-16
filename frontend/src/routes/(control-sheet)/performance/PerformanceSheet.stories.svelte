@@ -17,17 +17,20 @@
     { name: 'Tail', capacityLiters: 5.8, liters: 3 },
   ];
 
+  const dump = { running: false, remainingSeconds: 200 };
+
   const { Story } = defineMeta({
     title: 'Components/PerformanceSheet',
     component: PerformanceSheet,
     render: template,
     args: {
-      performance: glidePerformanceFixture({ macCready: 1.5, bugs: 10, water }),
+      performance: glidePerformanceFixture({ macCready: 1.5, bugs: 10, water, dump }),
       units: metricUnits,
       setMacCready: async () => {},
       setBugs: async () => {},
       setWater: async () => {},
       setTankWater: async () => {},
+      setWaterDump: async () => {},
       onCoveredArea: () => {},
       onClose: () => {},
     },
@@ -40,10 +43,23 @@
 
 <Story name="Default" />
 <Story
-  name="One tank"
-  args={{ performance: glidePerformanceFixture({ water: water.slice(0, 1) }) }}
+  name="Dump"
+  args={{
+    performance: glidePerformanceFixture({ water, dump: { running: true, remainingSeconds: 200 } }),
+  }}
 />
-<Story name="Without tanks" args={{ performance: glidePerformanceFixture({ water: [] }) }} />
+<Story
+  name="Without a dump time"
+  args={{ performance: glidePerformanceFixture({ water, dump: null }) }}
+/>
+<Story
+  name="One tank"
+  args={{ performance: glidePerformanceFixture({ water: water.slice(0, 1), dump }) }}
+/>
+<Story
+  name="Without tanks"
+  args={{ performance: glidePerformanceFixture({ water: [], dump: null }) }}
+/>
 <Story
   name="Other units"
   args={{
@@ -68,7 +84,13 @@
 />
 <Story
   name="Failed change"
-  args={{ setMacCready: fail, setBugs: fail, setWater: fail, setTankWater: fail }}
+  args={{
+    setMacCready: fail,
+    setBugs: fail,
+    setWater: fail,
+    setTankWater: fail,
+    setWaterDump: fail,
+  }}
 />
 
 <style>

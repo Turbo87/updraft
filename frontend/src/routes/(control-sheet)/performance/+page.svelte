@@ -15,6 +15,7 @@
   setBugs={(value) => client.setBugs(value)}
   setWater={(total, start) => client.setWater(total, start)}
   setTankWater={(tank, liters) => client.setTankWater(tank, liters)}
+  setWaterDump={(running) => client.setWaterDump(running)}
   onCoveredArea={setCoveredArea}
   onClose={closeControlSheet}
 />

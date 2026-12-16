@@ -258,6 +258,25 @@ capacity of the tank:
 A drag changes a tank of 10 L or less in steps of 0.1 L, and a larger tank in steps of
 1 L. With US gallons, the steps are always 0.1 US gal.
 
+**Dump** starts a [water dump](../../CONTEXT.md). It shows the time until the last tank
+is empty, rounded up to full seconds. During a dump, the button is **Stop**. The pilot
+operates the valves, because Updraft does not control them:
+
+- Each tank with a [dump time](aircraft.md#water-ballast) loses water at the rate that
+  empties a full tank in this time. The water in all other tanks stays the same. A tank
+  that can dump but has no known dump time also keeps its water.
+- The water changes once per second. The figures in the header, the arrival heights,
+  and netto follow.
+- The pilot can correct the water during a dump. The dump continues from the new amount.
+- After a change of the configuration or its tanks, the dump continues with the new tanks
+  and their dump times.
+- The dump ends when the last tank with a dump time is empty, when another aircraft
+  becomes active, with a new flight, and when Updraft restarts. The water then keeps its
+  last amount, except that a new flight empties all tanks.
+
+The button is disabled if all tanks with a dump time are empty. It is hidden if no tank
+has a dump time.
+
 The sheet and the Main Menu hide the water if the active configuration has no tanks, or
 if Updraft does not know its tanks.
 

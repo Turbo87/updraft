@@ -4,6 +4,14 @@ export function formatDumpTime(timeSeconds: number): string {
 }
 
 /**
+ * Returns the remaining time of a dump as minutes and seconds, rounded up to full seconds.
+ */
+export function formatRemainingDumpTime(seconds: number): string {
+  // The core subtracts the water in steps, so a full second can be slightly too high.
+  return formatDumpTime(Math.ceil(Number(seconds.toFixed(3))));
+}
+
+/**
  * Puts the digits of a typed text into the form "4:30". The last two digits are the seconds, because
  * the number keyboard of many phones has no colon. The result is empty without a digit above zero.
  */

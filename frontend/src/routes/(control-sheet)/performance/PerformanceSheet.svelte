@@ -9,6 +9,7 @@ follow from them: the speed to fly (STF), the glide ratio (L/D), and the wing lo
   import type { PublishedGlidePerformance } from '#lib/protocol/generated/PublishedGlidePerformance.js';
   import type { UnitSettings } from '#lib/protocol/generated/UnitSettings.js';
 
+  import { formatRemainingDumpTime } from '#lib/dump-time.js';
   import MapSheet from '#lib/MapSheet.svelte';
   import { m } from '#lib/paraglide/messages.js';
   import {
@@ -41,6 +42,8 @@ follow from them: the speed to fly (STF), the glide ratio (L/D), and the wing lo
     setWater: (total: number, start: Record<string, number>) => Promise<void>;
     /** Sets the water in the tank with this name, in liters. Rejects if the change failed. */
     setTankWater: (tank: string, liters: number) => Promise<void>;
+    /** Starts or stops the water dump. Rejects if the change failed. */
+    setWaterDump: (running: boolean) => Promise<void>;
     /** Receives the screen area that the sheet covers. See `MapSheet`. */
     onCoveredArea: ComponentProps<typeof MapSheet>['onCoveredArea'];
     /** Runs after the close button. */
@@ -54,6 +57,7 @@ follow from them: the speed to fly (STF), the glide ratio (L/D), and the wing lo
     setBugs,
     setWater,
     setTankWater,
+    setWaterDump,
     onCoveredArea,
     onClose,
   }: Props = $props();
@@ -82,6 +86,8 @@ follow from them: the speed to fly (STF), the glide ratio (L/D), and the wing lo
     (total) => setWater(total, waterAtStart),
   );
   let tanksOpen = $state(false);
+  const dump = $derived(performance.dump);
+  let dumpFailed = $state(false);
 
   const macCreadyUnit = $derived(macCreadyQuantity(units.verticalSpeed));
   const macCreadySteps = $derived.by(() => {
@@ -106,6 +112,15 @@ follow from them: the speed to fly (STF), the glide ratio (L/D), and the wing lo
 
   function startWaterChange() {
     waterAtStart = Object.fromEntries(performance.water.map(({ name, liters }) => [name, liters]));
+  }
+
+  async function toggleDump() {
+    dumpFailed = false;
+    try {
+      await setWaterDump(!dump?.running);
+    } catch {
+      dumpFailed = true;
+    }
   }
 
   function stepLabel(name: string, unit: string): (step: number) => string {
@@ -212,17 +227,32 @@ follow from them: the speed to fly (STF), the glide ratio (L/D), and the wing lo
       {#if water.failed}<p class="error" role="alert">{m.water_save_failed()}</p>{/if}
     {/if}
     <!-- With one tank, the bar above already changes this tank. -->
-    {#if performance.water.length > 1}
-      <button
-        class="toggle"
-        type="button"
-        aria-expanded={tanksOpen}
-        onclick={() => (tanksOpen = !tanksOpen)}
-      >
-        {m.each_water_tank()}
-        <span aria-hidden="true" class={tanksOpen ? 'i-mdi-chevron-up' : 'i-mdi-chevron-down'}
-        ></span>
-      </button>
+    {#if performance.water.length > 1 || dump}
+      <div class="actions">
+        {#if performance.water.length > 1}
+          <button type="button" aria-expanded={tanksOpen} onclick={() => (tanksOpen = !tanksOpen)}>
+            {m.each_water_tank()}
+            <span aria-hidden="true" class={tanksOpen ? 'i-mdi-chevron-up' : 'i-mdi-chevron-down'}
+            ></span>
+          </button>
+        {/if}
+        {#if dump}
+          {@const { running, remainingSeconds } = dump}
+          <button
+            class={running ? 'stop' : 'dump'}
+            type="button"
+            disabled={!running && remainingSeconds === 0}
+            onclick={toggleDump}
+          >
+            <span aria-hidden="true" class={running ? 'i-mdi-stop' : 'i-mdi-water-minus'}></span>
+            {running ? m.water_dump_stop() : m.water_dump_start()}
+            {#if running || remainingSeconds > 0}
+              <small>{formatRemainingDumpTime(remainingSeconds)}</small>
+            {/if}
+          </button>
+        {/if}
+      </div>
+      {#if dumpFailed}<p class="error" role="alert">{m.water_dump_failed()}</p>{/if}
       {#if tanksOpen}
         <ul {@attach (list) => list.scrollIntoView({ block: 'nearest' })}>
           {#each performance.water as tank (tank.name)}
@@ -363,13 +393,22 @@ follow from them: the speed to fly (STF), the glide ratio (L/D), and the wing lo
     font-size: 1.125rem;
   }
 
-  .toggle {
+  /* With large text, the buttons wrap. */
+  .actions {
     display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+  }
+
+  .actions button {
+    display: flex;
+    flex: 1 0 0;
     align-items: center;
     justify-content: center;
     gap: var(--space-1);
+    min-width: max-content;
     min-height: 3rem;
-    padding: 0;
+    padding: 0 var(--space-1);
     border: 0;
     border-radius: var(--radius-control);
     background: var(--color-control-surface-raised);
@@ -379,17 +418,44 @@ follow from them: the speed to fly (STF), the glide ratio (L/D), and the wing lo
     touch-action: manipulation;
   }
 
-  .toggle:active {
+  .actions button:active {
     background: var(--color-action-secondary-surface-pressed);
   }
 
-  .toggle:focus-visible {
+  .actions button:focus-visible {
     outline: 2px solid var(--color-focus-ring);
     outline-offset: 2px;
   }
 
-  .toggle span {
+  .actions span {
     font-size: 1.5rem;
+  }
+
+  .actions small {
+    color: inherit;
+    font-size: 1.125rem;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .actions .dump {
+    background: var(--color-action-primary-surface);
+    color: var(--color-action-primary-text);
+  }
+
+  .actions .dump:active {
+    background: light-dark(var(--color-blue-600), var(--color-blue-300));
+  }
+
+  .actions .dump:disabled {
+    background: var(--color-disabled-surface);
+    color: var(--color-disabled-text);
+    cursor: default;
+  }
+
+  .actions .stop,
+  .actions .stop:active {
+    background: var(--color-warning-surface);
+    color: var(--color-warning-text);
   }
 
   ul {

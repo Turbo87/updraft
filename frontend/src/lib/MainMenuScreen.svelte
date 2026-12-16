@@ -13,6 +13,8 @@
   type Props = {
     /** The registration of the active aircraft. */
     aircraft?: string;
+    /** The name of the active pilot. */
+    pilot?: string;
     macCready: DisplayValue;
     /** The bugs in percent. */
     bugs: number;
@@ -29,6 +31,7 @@
 
   let {
     aircraft,
+    pilot,
     macCready,
     bugs,
     water,
@@ -100,6 +103,13 @@
     </Card>
     <Card>
       <div class="group">
+        <ListRow
+          href={resolve('/pilot')}
+          icon="i-mdi-account-circle-outline"
+          label={m.pilot_heading()}
+          size="large"
+          value={pilot ?? ''}
+        />
         <ListRow
           href={resolve('/settings')}
           icon="i-mdi-cog-outline"

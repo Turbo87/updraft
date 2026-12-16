@@ -11,7 +11,7 @@
   import { formatDisplayQuantity, macCreadyQuantity } from '#lib/quantity.js';
   import { formatWater } from '#lib/water.js';
 
-  const { aircraft, client, glidePerformance, qnh, settings } = getAppContext();
+  const { aircraft, client, glidePerformance, pilots, qnh, settings } = getAppContext();
 
   afterNavigate(recordMenuOrigin);
 
@@ -71,6 +71,7 @@
 
 <MainMenuScreen
   aircraft={activeAircraft && aircraftRegistration(activeAircraft)}
+  {...pilots.active?.name && { pilot: pilots.active.name }}
   {macCready}
   bugs={glidePerformance.current.bugs}
   {water}

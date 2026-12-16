@@ -1,6 +1,6 @@
 use crate::{
-    AircraftPolar, AircraftSpeeds, IndicatedSpeed, PublishedPolar, SpeedKind, StallSpeed, Vne,
-    WaterTanks, WingArea,
+    AircraftPolar, AircraftSpeeds, Flaps, IndicatedSpeed, PublishedPolar, SpeedKind, StallSpeed,
+    Vne, WaterTanks, WingArea,
 };
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use updraft_aircraft_presets::{FAMILIES, Preset, PresetConfiguration};
@@ -115,6 +115,9 @@ pub struct AircraftConfiguration {
     /// The speeds that replace single speeds from the preset.
     #[serde(default)]
     pub speeds: AircraftSpeeds,
+    /// The flaps that replace all flap settings from the preset.
+    #[serde(default)]
+    pub flaps: Option<Flaps>,
 }
 
 impl AircraftConfiguration {
@@ -128,6 +131,7 @@ impl AircraftConfiguration {
             wing_area: None,
             water_tanks: None,
             speeds: AircraftSpeeds::default(),
+            flaps: None,
         }
     }
 
@@ -141,6 +145,7 @@ impl AircraftConfiguration {
             wing_area: None,
             water_tanks: None,
             speeds: AircraftSpeeds::default(),
+            flaps: None,
         }
     }
 }
@@ -415,6 +420,16 @@ impl AircraftProfiles {
                 *configuration.speeds.speed_mut(kind) =
                     speed.filter(|speed| Some(*speed) != preset);
             }
+            AircraftChange::Flaps {
+                configuration_id,
+                flaps,
+            } => {
+                let (configuration, preset) = aircraft.configuration_mut(configuration_id)?;
+                // Without flaps from the preset, an empty list does not say more than
+                // no list.
+                let preset_flaps = preset.and_then(preset_flaps).unwrap_or_default();
+                configuration.flaps = flaps.filter(|flaps| *flaps != preset_flaps);
+            }
         }
         Ok(())
     }
@@ -617,6 +632,7 @@ impl Aircraft {
         let preset = self.preset_configuration(configuration);
         let preset_polar = preset.and_then(preset_polar);
         let preset_speeds = preset.map(AircraftSpeeds::from).unwrap_or_default();
+        let preset_flaps = preset.and_then(preset_flaps);
         PublishedAircraftConfiguration {
             id: configuration.id,
             preset_configuration_id: configuration.preset_configuration_id.clone(),
@@ -630,6 +646,8 @@ impl Aircraft {
             preset_water_tanks: preset.and_then(preset_water_tanks),
             speeds: configuration.speeds.clone().or(preset_speeds.clone()),
             preset_speeds,
+            flaps: configuration.flaps.clone().or_else(|| preset_flaps.clone()),
+            preset_flaps,
         }
     }
 
@@ -764,6 +782,13 @@ pub enum AircraftChange {
         kind: SpeedKind,
         speed: Option<IndicatedSpeed>,
     },
+    /// Replaces all flap settings and their mass from the preset. `null` or the same
+    /// values restore the values from the preset. If the preset does not say whether
+    /// the aircraft has flaps, an empty list also removes the own settings.
+    Flaps {
+        configuration_id: AircraftConfigurationId,
+        flaps: Option<Flaps>,
+    },
 }
 
 /// The projection of [`AircraftProfiles`] for clients.
@@ -836,6 +861,14 @@ pub struct PublishedAircraftConfiguration {
     /// The speeds from the preset. All of them are `null` without a preset, or if
     /// this version of Updraft does not know the configuration.
     pub preset_speeds: AircraftSpeeds,
+    /// The flap settings that the pilot entered or the flap settings from the preset.
+    /// An empty list means that the configuration has no flaps. `null` means that
+    /// this is not known.
+    pub flaps: Option<Flaps>,
+    /// The flap settings from the preset, or `null` if the preset does not say
+    /// whether the aircraft has flaps. It is also `null` without a preset, or if this
+    /// version of Updraft does not know the configuration.
+    pub preset_flaps: Option<Flaps>,
 }
 
 fn presets() -> impl Iterator<Item = &'static Preset> {
@@ -867,6 +900,10 @@ fn preset_wing_area(preset: &PresetConfiguration) -> Option<WingArea> {
 
 fn preset_water_tanks(preset: &PresetConfiguration) -> Option<WaterTanks> {
     WaterTanks::try_from(preset.water_tanks?).ok()
+}
+
+fn preset_flaps(preset: &PresetConfiguration) -> Option<Flaps> {
+    Flaps::try_from(preset.flaps?).ok()
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
@@ -983,7 +1020,8 @@ mod tests {
                     "maxAerotow": null,
                     "maxLandingGear": null,
                     "maxAirbrake": null
-                  }
+                  },
+                  "flaps": null
                 }
               ]
             }

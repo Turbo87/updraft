@@ -1,0 +1,39 @@
+---
+source: libs/updraft_core/src/core_tests/aircraft.rs
+expression: preset.flaps
+---
+{
+  "referenceMassKilograms": 393.75,
+  "settings": [
+    {
+      "name": "1",
+      "bestFromMetersPerSecond": 50.0,
+      "maxMetersPerSecond": 77.77777777777779
+    },
+    {
+      "name": "2",
+      "bestFromMetersPerSecond": 33.333333333333336,
+      "maxMetersPerSecond": 77.77777777777779
+    },
+    {
+      "name": "3",
+      "bestFromMetersPerSecond": 30.555555555555557,
+      "maxMetersPerSecond": 63.88888888888889
+    },
+    {
+      "name": "4",
+      "bestFromMetersPerSecond": 25.0,
+      "maxMetersPerSecond": 45.833333333333336
+    },
+    {
+      "name": "5",
+      "bestFromMetersPerSecond": null,
+      "maxMetersPerSecond": 45.833333333333336
+    },
+    {
+      "name": "L",
+      "bestFromMetersPerSecond": null,
+      "maxMetersPerSecond": 44.44444444444444
+    }
+  ]
+}

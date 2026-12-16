@@ -8,6 +8,7 @@ use crate::{
     StartNewFlight, UnknownAircraft, WaterTanks, WingArea,
 };
 use claims::{assert_err_eq, assert_none, assert_ok, assert_some, assert_some_eq};
+use std::sync::LazyLock;
 use uuid::Uuid;
 
 /// Returns an aircraft with one configuration. All its IDs are `id`.
@@ -793,6 +794,9 @@ fn removed_own_water_tanks_are_unknown_without_tanks_from_the_preset() {
     assert_none!(&changed.aircraft()[0].configurations[0].water_tanks);
 }
 
+static NO_FLAPS: LazyLock<serde_json::Value> =
+    LazyLock::new(|| serde_json::json!({ "referenceMassKilograms": null, "settings": [] }));
+
 /// Changes a value of the only configuration of [`profiles()`].
 fn change_configuration(mut change: serde_json::Value) -> ChangeAircraft {
     let id = Uuid::from_u128(10);
@@ -801,6 +805,72 @@ fn change_configuration(mut change: serde_json::Value) -> ChangeAircraft {
         aircraft_id: AircraftId(id),
         change: assert_ok!(serde_json::from_value(change)),
     }
+}
+
+#[test]
+fn own_flaps_replace_all_flaps_from_the_preset() {
+    let change =
+        |flaps| change_configuration(serde_json::json!({ "type": "flaps", "flaps": flaps }));
+    let published = |core: &Core| published_aircraft(core).aircraft[0].configurations[0].clone();
+
+    let stored = profiles("js3", "15m");
+    let mut core = core_with(stored.clone());
+    let preset = published(&core);
+    assert_eq!(preset.flaps, preset.preset_flaps);
+    insta::assert_json_snapshot!(preset.flaps);
+
+    let setting = serde_json::json!({
+        "referenceMassKilograms": 400.0,
+        "settings": [
+            { "name": "1", "bestFromMetersPerSecond": 50.0, "maxMetersPerSecond": null },
+        ],
+    });
+    for own in [setting, NO_FLAPS.clone()] {
+        for restore in [serde_json::Value::Null, serde_json::json!(preset.flaps)] {
+            let update = core.apply(change(own.clone()), at(0));
+            assert_ok!(update.response);
+            let changed = published_and_persisted(&update.effects);
+            let flaps = &changed.aircraft()[0].configurations[0].flaps;
+            assert_eq!(assert_ok!(serde_json::to_value(flaps)), own);
+            assert_eq!(&published(&core).flaps, flaps);
+            assert_eq!(published(&core).preset_flaps, preset.flaps);
+
+            let update = core.apply(change(restore), at(0));
+            assert_ok!(update.response);
+            assert_eq!(published_and_persisted(&update.effects), stored);
+        }
+    }
+}
+
+#[test]
+fn unknown_flaps_differ_from_no_flaps() {
+    let published = |preset_id, configuration_id| {
+        let published = profiles(preset_id, configuration_id).published();
+        let configuration = &published.aircraft[0].configurations[0];
+        assert_eq!(configuration.flaps, configuration.preset_flaps);
+        assert_ok!(serde_json::to_value(&configuration.flaps))
+    };
+    assert_eq!(published("ls-8", "15m"), *NO_FLAPS);
+    assert_eq!(published("ask-14", "default"), serde_json::Value::Null);
+}
+
+#[test]
+fn removed_own_flaps_are_unknown_without_flaps_from_the_preset() {
+    let change =
+        |flaps| change_configuration(serde_json::json!({ "type": "flaps", "flaps": flaps }));
+    let stored = profiles("ask-14", "default");
+    let mut core = core_with(stored.clone());
+    let own = serde_json::json!({
+        "referenceMassKilograms": null,
+        "settings": [
+            { "name": "1", "bestFromMetersPerSecond": null, "maxMetersPerSecond": 50.0 },
+        ],
+    });
+    assert_ok!(core.apply(change(own), at(0)).response);
+
+    let update = core.apply(change(NO_FLAPS.clone()), at(0));
+    assert_ok!(update.response);
+    assert_eq!(published_and_persisted(&update.effects), stored);
 }
 
 #[test]

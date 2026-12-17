@@ -94,8 +94,10 @@ export type DebugRecordingFile = {
   name: string;
   /** UTC start time in Unix milliseconds. */
   startedAt: number;
-  /** File size in bytes. */
+  /** Total bytes, including incomplete audio. */
   size: number;
+  /** Segment names in capture order. Interrupted writes end in .part. */
+  audio?: string[];
 };
 export type SelectedDataFile = {
   selectionId: string;
@@ -258,13 +260,13 @@ export interface UpdraftClient {
   ): DebugRecordingSubscription;
   /** Lists the debug recordings, newest first. */
   listDebugRecordings(): Promise<DebugRecordingFile[]>;
-  /** Deletes a debug recording. Rejects for a file that is being written. */
+  /** Deletes a debug recording and its audio. Rejects for a file that is being written. */
   deleteDebugRecording(name: string): Promise<void>;
   /**
    * Opens the share sheet on Android or shows the file in the file manager on
-   * desktop. Rejects for a file that is being written.
+   * desktop. Audio requires explicit selection. Rejects for an active recording.
    */
-  shareDebugRecording(name: string): Promise<void>;
+  shareDebugRecording(name: string, includeAudio?: boolean): Promise<void>;
   /**
    * Stops the platform session and ends the app.
    *

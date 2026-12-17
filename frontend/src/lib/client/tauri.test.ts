@@ -388,3 +388,12 @@ it.each(['macos', 'windows'] as const)(
     ]);
   },
 );
+
+it('includes audio only when selected', async () => {
+  let client = new TauriClient();
+  let name = '2026-12-09T14-03-27Z.pcapng.gz';
+  await client.shareDebugRecording(name, true);
+  expect(mocks.invoke.mock.calls).toEqual([
+    ['share_debug_recording', { name, includeAudio: true }],
+  ]);
+});

@@ -88,9 +88,8 @@ class DocumentDisplayNameArgs {
 }
 
 @InvokeArg
-class ShareFileArgs {
-    lateinit var path: String
-    lateinit var mimeType: String
+class ShareRecordingArgs {
+    lateinit var paths: List<String>
 }
 
 @InvokeArg
@@ -156,23 +155,15 @@ class UpdraftMobilePlugin(activity: Activity) : Plugin(activity) {
         }
     }
 
-    /**
-     * Opens the share sheet for the file at `path`.
-     *
-     * Resolves when the share sheet opens. The copy runs on a background
-     * thread, because a file can have many megabytes.
-     */
     @Command
-    fun shareFile(invoke: Invoke) {
-        val args = invoke.parseArgs(ShareFileArgs::class.java)
-        Thread({
-            try {
-                shareFile(application, java.io.File(args.path), args.mimeType)
-                invoke.resolve()
-            } catch (error: Exception) {
-                invoke.reject("Could not share the file", error)
-            }
-        }, "updraft-share-file").start()
+    fun shareRecording(invoke: Invoke) {
+        val args = invoke.parseArgs(ShareRecordingArgs::class.java)
+        try {
+            shareRecording(application, args.paths)
+            invoke.resolve()
+        } catch (error: Exception) {
+            invoke.reject("Could not share the debug recording", error)
+        }
     }
 
     /** Returns the current bonded Bluetooth devices without starting discovery. */

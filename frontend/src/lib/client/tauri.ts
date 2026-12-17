@@ -276,8 +276,8 @@ export class TauriClient implements UpdraftClient {
     return invoke('delete_debug_recording', { name });
   }
 
-  shareDebugRecording(name: string): Promise<void> {
-    return invoke('share_debug_recording', { name });
+  shareDebugRecording(name: string, includeAudio = false): Promise<void> {
+    return invoke('share_debug_recording', { name, ...(includeAudio && { includeAudio }) });
   }
 
   quit(): Promise<void> {

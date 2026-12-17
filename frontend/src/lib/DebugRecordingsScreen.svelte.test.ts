@@ -93,7 +93,25 @@ describe('DebugRecordingsScreen.svelte', () => {
     expect(share.element().getBoundingClientRect().height).toBe(48);
     await share.click();
 
-    expect(props.onShare).toHaveBeenCalledExactlyOnceWith(closed.name);
+    expect(props.onShare).toHaveBeenCalledExactlyOnceWith(closed.name, false);
+  });
+
+  it('includes microphone segments only on request', async () => {
+    let props = screenProps();
+    render(DebugRecordingsScreen, {
+      ...props,
+      recordings: [{ ...closed, audio: ['1.flac.part'] }],
+    });
+    await page.getByRole('button', { name: /Incomplete audio/ }).click();
+    let sheet = page.getByRole('dialog');
+    await sheet.getByRole('button', { name: 'Share debug data' }).click();
+    await sheet.getByRole('button', { name: 'Share with audio' }).click();
+    expect(props.onShare.mock.calls).toEqual([
+      [closed.name, false],
+      [closed.name, true],
+    ]);
+    await sheet.getByRole('button', { name: 'Delete' }).click();
+    await expect.element(page.getByText(/all its audio/)).toBeVisible();
   });
 
   it('reports a failed share in the sheet', async () => {

@@ -20,7 +20,7 @@
     shareAction: 'share' | 'showInFolder';
     locale: string;
     onEnabledChange: (enabled: boolean) => Promise<void>;
-    onShare: (name: string) => Promise<void>;
+    onShare: (name: string, includeAudio: boolean) => Promise<void>;
     onDelete: (name: string) => Promise<void>;
   };
 
@@ -130,6 +130,15 @@
                 >
                   <span class="file-main">
                     <span class="file-start">{startFormat.format(recording.startedAt)}</span>
+                    {#if recording.audio?.length}
+                      <span class="switch-status">
+                        <span aria-hidden="true" class="i-mdi-microphone"></span>
+                        {recording.audio.some((name) => name.endsWith('.part')) &&
+                        recording.name !== status.activeFile
+                          ? m.audio_incomplete()
+                          : m.audio_label()}
+                      </span>
+                    {/if}
                     {#if recording.name === status.activeFile}
                       <span class="recording-badge">
                         <span aria-hidden="true" class="i-mdi-record-circle"></span>

@@ -14,7 +14,7 @@
     shareAction: 'share' | 'showInFolder';
     onClose: () => void;
     onStop: () => Promise<void>;
-    onShare: (name: string) => Promise<void>;
+    onShare: (name: string, includeAudio: boolean) => Promise<void>;
     onDelete: (name: string) => Promise<void>;
   };
 
@@ -30,7 +30,9 @@
     onDelete,
   }: DebugRecordingSheetProps = $props();
 
-  let sharePending = $state(false);
+  let sharing = $state<'data' | 'audio'>();
+  let sharePending = $derived(sharing !== undefined);
+  let hasAudio = $derived(Boolean(recording?.audio?.length));
   let stopPending = $state(false);
   let deletePending = $state(false);
   let confirmOpen = $state(false);
@@ -46,15 +48,15 @@
     onClose();
   }
 
-  async function share(name: string): Promise<void> {
+  async function share(name: string, selection: 'data' | 'audio'): Promise<void> {
     shareFailed = false;
-    sharePending = true;
+    sharing = selection;
     try {
-      await onShare(name);
+      await onShare(name, selection === 'audio');
     } catch {
       shareFailed = true;
     } finally {
-      sharePending = false;
+      sharing = undefined;
     }
   }
 
@@ -135,12 +137,13 @@
           </Button>
         {:else}
           <Button
-            loading={sharePending}
+            disabled={sharePending}
+            loading={sharing === 'data'}
             style="width: 100%"
             variant="primary"
-            onclick={() => void share(recording.name)}
+            onclick={() => void share(recording.name, 'data')}
           >
-            {#if !sharePending}
+            {#if sharing !== 'data'}
               <span
                 aria-hidden="true"
                 class={[
@@ -149,8 +152,23 @@
                 ]}
               ></span>
             {/if}
-            {showInFolder ? m.debug_recording_show_in_folder() : m.debug_recording_share()}
+            {showInFolder
+              ? m.debug_recording_show_in_folder()
+              : hasAudio
+                ? m.audio_share_data()
+                : m.debug_recording_share()}
           </Button>
+          {#if hasAudio && !showInFolder}
+            <Button
+              disabled={sharePending}
+              loading={sharing === 'audio'}
+              variant="secondary"
+              style="width: 100%"
+              onclick={() => void share(recording.name, 'audio')}
+            >
+              {m.audio_share_all()}
+            </Button>
+          {/if}
           <Button
             disabled={sharePending}
             style="width: 100%"
@@ -170,8 +188,12 @@
   bind:open={confirmOpen}
   cancelLabel={m.cancel()}
   confirmLabel={m.confirm_delete()}
-  description={m.debug_recording_delete_description()}
-  error={deleteFailed ? m.debug_recording_delete_error() : undefined}
+  description={hasAudio ? m.audio_delete_group() : m.debug_recording_delete_description()}
+  error={deleteFailed
+    ? hasAudio
+      ? m.audio_delete_error()
+      : m.debug_recording_delete_error()
+    : undefined}
   pending={deletePending}
   title={m.debug_recording_delete_title()}
   onCancel={() => (confirmOpen = false)}

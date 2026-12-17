@@ -54,9 +54,12 @@
   {shareAction}
   {locale}
   onEnabledChange={(enabled) => client.changeSetting({ type: 'debugRecording', enabled })}
-  onShare={(name) => client.shareDebugRecording(name)}
+  onShare={(name, includeAudio) => client.shareDebugRecording(name, includeAudio)}
   onDelete={async (name) => {
-    await client.deleteDebugRecording(name);
-    await loadRecordings();
+    try {
+      await client.deleteDebugRecording(name);
+    } finally {
+      await loadRecordings();
+    }
   }}
 />

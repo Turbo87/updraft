@@ -238,6 +238,9 @@ const PIK_20D: PresetConfiguration = PresetConfiguration {
         ],
     }),
     center_of_gravity_limits: CENTER_OF_GRAVITY_LIMITS,
+    // Page I-17 recommends a position about 20 mm in front of the aft limit, for pleasant
+    // handling. The English and the German PIK-20 D manuals do not have this advice.
+    center_of_gravity_caution_share: Some(20. / (2225. - 2085.)),
     // Page I-20: minimum sink rate, best glide ratio of 40.5, and the speed for 2 m/s
     ..PresetConfiguration::with_polar(Polar::from_points(
         [
@@ -301,6 +304,9 @@ const PIK_20E: PresetConfiguration = PresetConfiguration {
         forward: mm(2267.),
         aft: mm(2443.),
     })),
+    // Page I-37, note 3, recommends a tolerance of about 20 mm from the aft limit, for more
+    // stability.
+    center_of_gravity_caution_share: Some(20. / (2443. - 2267.)),
     // Page I-42 (minimum sink rate, and best glide ratio of 39.5) and page I-43 (170 km/h).
     // The printed curve has a best glide ratio of 41. The quadratic curve is within 0.03 m/s
     // of it from 80 to 180 km/h.

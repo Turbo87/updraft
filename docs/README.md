@@ -9,6 +9,7 @@ four roles. Do not combine the roles when you interpret a requirement.
   integration boundaries.
 - [Product scope](product-scope.md) classifies target, partial, excluded, and
   undecided capabilities without implying delivery status.
+- [Users](users.md) describes the setups and activities that features must serve.
 - [CSS](css.md) defines current frontend styling rules.
 - [Brand assets](brand/README.md) define the logo, icon, and brand colours.
 - [Glossary](../CONTEXT.md) defines project terms.

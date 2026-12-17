@@ -25,6 +25,11 @@ maximum uses the rounded numbers.
 A takeoff mass above the maximum causes a warning on the card and in the Main Menu. It does
 not block the pilot. Without a maximum takeoff mass, the card shows only the mass.
 
+The list of the masses also shows the [center of gravity](#center-of-gravity). When values
+are missing, each one opens the page that changes it. Back returns to the flight setup. An
+aircraft outside the limits causes a warning on the card, but not in the Main Menu. With
+missing values, the card says nothing.
+
 With the [typical empty mass](aircraft.md#masses) of the preset, the takeoff mass is an
 estimate. Only the list of the masses asks the pilot to check the value. It has a button for
 the mass from the weighing report.

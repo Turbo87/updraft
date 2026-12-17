@@ -42,6 +42,43 @@ test('replaces the typical empty mass from the details', async ({ page, app }) =
   await expect(page.getByRole('dialog')).toBeHidden();
 });
 
+test('enters a missing arm from the details', async ({ page, app }) => {
+  let fleet = fleetFixture();
+  let [ls8] = fleet.aircraft;
+  await app.open('/flight-setup');
+  await app.emit({ topic: 'aircraft', value: fleet });
+  let takeoffMass = {
+    ...takeoffMassFixture(),
+    centerOfGravity: { type: 'missing' as const, arms: [{ type: 'pilot' as const }], limits: true },
+  };
+  await app.emit({ topic: 'load', value: loadFixture({ takeoffMass }) });
+  await page.getByRole('button', { name: 'Takeoff mass' }).click();
+  await page.getByRole('button', { name: 'Pilot No arm' }).click();
+  await page.getByRole('textbox', { name: 'Arm of the seat' }).fill('-540');
+  // The button in the title bar also saves the arm.
+  await page.getByRole('link', { name: 'Back to the flight setup' }).click();
+
+  await page.getByRole('button', { name: 'Takeoff mass' }).click();
+  await page.getByRole('button', { name: 'Limits of the center of gravity Not set' }).click();
+  await page.getByRole('button', { name: 'For all masses' }).click();
+  await page.getByRole('textbox', { name: 'Aft limit' }).fill('390');
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByRole('dialog')).toBeHidden();
+  let range = { forwardMeters: 0.28, aftMeters: 0.39 };
+  expect(await app.settingsCommands()).toEqual([
+    ['changeAircraft', ls8!.id, { type: 'seatArm', seat: 'front', armMeters: -0.54 }],
+    [
+      'changeAircraft',
+      ls8!.id,
+      {
+        type: 'centerOfGravityLimits',
+        configurationId: ls8!.configurations[0]!.id,
+        limits: { type: 'allMasses', range },
+      },
+    ],
+  ]);
+});
+
 test('changes the crew and the water', async ({ page, app }) => {
   let pilot = pilotsFixture().activePilotId;
   let fleet = fleetFixture();

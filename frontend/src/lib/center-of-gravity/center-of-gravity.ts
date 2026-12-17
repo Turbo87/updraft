@@ -1,3 +1,4 @@
+import type { CenterOfGravity } from '#lib/protocol/generated/CenterOfGravity.js';
 import type { CenterOfGravityPoint } from '#lib/protocol/generated/CenterOfGravityPoint.js';
 import type { CenterOfGravityProblem } from '#lib/protocol/generated/CenterOfGravityProblem.js';
 import type { CenterOfGravityRange } from '#lib/protocol/generated/CenterOfGravityRange.js';
@@ -47,4 +48,29 @@ export function dumpProblemText(problem: CenterOfGravityProblem): string {
   return problem === 'tooFarForward'
     ? m.center_of_gravity_dump_too_far_forward()
     : m.center_of_gravity_dump_too_far_aft();
+}
+
+/**
+ * Returns the warning for an aircraft outside the limits. The current point has priority over the
+ * path during a water dump.
+ *
+ * Returns `undefined` within the limits, and while Updraft cannot calculate the center of gravity.
+ */
+export function centerOfGravityWarning(centerOfGravity: CenterOfGravity): string | undefined {
+  if (centerOfGravity.type === 'missing') return undefined;
+  switch (centerOfGravity.problem) {
+    case 'tooFarForward':
+      return m.center_of_gravity_warning_forward();
+    case 'tooFarAft':
+      return m.center_of_gravity_warning_aft();
+    case 'massTooHigh':
+      return m.center_of_gravity_warning_mass();
+  }
+  switch (centerOfGravity.dump?.problem) {
+    case 'tooFarForward':
+      return m.center_of_gravity_warning_dump_forward();
+    case 'tooFarAft':
+      return m.center_of_gravity_warning_dump_aft();
+  }
+  return undefined;
 }

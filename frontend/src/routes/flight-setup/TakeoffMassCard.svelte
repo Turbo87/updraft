@@ -1,7 +1,8 @@
 <!--
 @component
 The card at the start of each page of the flight setup. It shows the takeoff mass, and a
-tap lists its parts. Without an empty mass, it asks for this mass instead.
+tap lists its parts and shows the center of gravity. Without an empty mass, it asks for this
+mass instead.
 -->
 
 <script lang="ts">
@@ -10,6 +11,8 @@ tap lists its parts. Without an empty mass, it asks for this mass instead.
   import type { AircraftValue } from './open-aircraft-value.js';
 
   import Button from '#lib/Button.svelte';
+  import { centerOfGravityWarning } from '#lib/center-of-gravity/center-of-gravity.js';
+  import CenterOfGravityResult from '#lib/center-of-gravity/CenterOfGravityResult.svelte';
   import { partColor, partLabel } from '#lib/mass-parts.js';
   import { m } from '#lib/paraglide/messages.js';
   import { formatDisplayQuantity, massQuantity, wingLoadingQuantity } from '#lib/quantity.js';
@@ -37,6 +40,19 @@ tap lists its parts. Without an empty mass, it asks for this mass instead.
     return `${formatDisplayQuantity(wingLoading, quantity)}\u00a0${quantity.unit}`;
   });
 
+  let warning = $derived.by(() => {
+    if (!takeoffMass) return undefined;
+    let { centerOfGravity, totalKilograms, max } = takeoffMass;
+    // The bar already says that the mass is above the maximum takeoff mass.
+    let problem = centerOfGravity.type === 'known' ? centerOfGravity.problem : null;
+    if (problem === 'massTooHigh' && max !== null && totalKilograms > max) return undefined;
+    return centerOfGravityWarning(centerOfGravity);
+  });
+  let masses = $derived<[number | null, number | null]>([
+    takeoffMass?.items.find(({ part }) => part.type === 'emptyAircraft')?.kilograms ?? null,
+    takeoffMass?.max ?? null,
+  ]);
+
   function enterEmptyMass(): void {
     onEnterValue({ type: 'emptyAircraft' });
   }
@@ -47,6 +63,12 @@ tap lists its parts. Without an empty mass, it asks for this mass instead.
     <button type="button" aria-haspopup="dialog" onclick={() => (open = true)}>
       <span class="sr-only">{m.takeoff_mass_heading()}</span>
       <MassBar {takeoffMass} unit={units.mass} />
+      {#if warning}
+        <span class="warning">
+          <span aria-hidden="true" class="i-mdi-alert"></span>
+          <span>{warning}</span>
+        </span>
+      {/if}
       <span class="more">
         <span>
           {#if wingLoadingText}{m.wing_loading_value({ wingLoading: wingLoadingText })}{/if}
@@ -94,6 +116,15 @@ tap lists its parts. Without an empty mass, it asks for this mass instead.
         </Button>
       </div>
     {/if}
+    <section>
+      <h3>{m.center_of_gravity_label()}</h3>
+      <CenterOfGravityResult
+        centerOfGravity={takeoffMass.centerOfGravity}
+        {masses}
+        {units}
+        onEnter={onEnterValue}
+      />
+    </section>
   {/if}
 </SheetDialog>
 
@@ -118,6 +149,22 @@ tap lists its parts. Without an empty mass, it asks for this mass instead.
   button:focus-visible {
     outline: 2px solid var(--color-focus-ring);
     outline-offset: -2px;
+  }
+
+  .warning {
+    display: inline-flex;
+    align-items: center;
+    justify-self: start;
+    gap: var(--space-1);
+    padding: 0.125rem 0.5rem;
+    border-radius: var(--radius-control);
+    background: var(--color-danger-surface);
+    color: var(--color-danger-text);
+    font: 700 1.125rem / 1.2 var(--font-ui);
+  }
+
+  .warning > [aria-hidden] {
+    flex: 0 0 auto;
   }
 
   .more {
@@ -193,6 +240,15 @@ tap lists its parts. Without an empty mass, it asks for this mass instead.
     display: block;
     color: var(--color-text-muted);
     font: var(--text-caption);
+  }
+
+  section {
+    margin-block-start: var(--space-5);
+  }
+
+  h3 {
+    margin: 0 0 var(--space-3);
+    font: 700 1.25rem / 1.3 var(--font-ui);
   }
 
   .enter {

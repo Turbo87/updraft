@@ -2,6 +2,7 @@
   import { defineMeta } from '@storybook/sveltekit';
 
   import { fleetFixture } from '#lib/aircraft.fixture.js';
+  import { centerOfGravityFixture } from '#lib/center-of-gravity.fixture.js';
   import { glidePerformanceFixture } from '#lib/glide-performance.fixture.js';
   import { loadFixture, takeoffMassFixture } from '#lib/load.fixture.js';
   import { pilotsFixture } from '#lib/pilots.fixture.js';
@@ -64,6 +65,29 @@
         { part: { type: 'water', tank: 'Wing' }, kilograms: 150 },
         { part: { type: 'water', tank: 'Tail' }, kilograms: 4 },
       ]),
+    }),
+  }}
+/>
+<Story
+  name="Center of gravity"
+  args={{
+    performance,
+    load: loadFixture({
+      takeoffMass: { ...takeoffMassFixture(), centerOfGravity: centerOfGravityFixture() },
+    }),
+  }}
+/>
+<Story
+  name="Center of gravity too far aft during the dump"
+  args={{
+    performance,
+    load: loadFixture({
+      takeoffMass: {
+        ...takeoffMassFixture(),
+        centerOfGravity: centerOfGravityFixture({
+          dump: { ...centerOfGravityFixture().dump!, problem: 'tooFarAft' },
+        }),
+      },
     }),
   }}
 />

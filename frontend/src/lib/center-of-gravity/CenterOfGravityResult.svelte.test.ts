@@ -61,7 +61,7 @@ describe('CenterOfGravityResult.svelte', () => {
     };
     await render(CenterOfGravityResult, { ...props, centerOfGravity, onEnter });
 
-    await expect.element(page.getByText('Center of gravity not available')).toBeVisible();
+    await expect.element(page.getByText('Not available')).toBeVisible();
     await expect.element(chart).not.toBeInTheDocument();
     await page.getByRole('button', { name: 'Limits of the center of gravity Not set' }).click();
     await page.getByRole('button', { name: 'Water: Tail No arm' }).click();

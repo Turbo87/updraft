@@ -59,7 +59,7 @@ expression: "json!({\n    \"limits\": published(&core, \"/configurations/0/cente
       "armMeters": 4.285,
       "capacityLiters": 5.8,
       "dump": {
-        "timeSeconds": 300
+        "timeSeconds": 190
       },
       "name": "Tail"
     },

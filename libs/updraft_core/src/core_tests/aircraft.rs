@@ -735,7 +735,7 @@ fn own_water_tanks_replace_all_tanks_from_the_preset() {
         "name": "Tail",
         "capacityLiters": 5.8,
         "dump": {
-          "timeSeconds": 300
+          "timeSeconds": 190
         },
         "armMeters": 4.285
       },

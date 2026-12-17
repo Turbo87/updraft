@@ -333,7 +333,7 @@ pub(crate) const FAMILY: Family = Family {
             // the difference of 90 kg to the pure glider makes this probable.
             typical_empty_mass: Some(kg(340.)),
             seats: Some(Seats::One { arm: None }),
-            removable_equipment: PROPULSION_BATTERIES,
+            propulsion_equipment: PROPULSION_BATTERIES,
             // EASA.A.627, page 19
             engine: Some(Engine::SelfLaunch(Drive::Electric)),
             configurations: &[PresetConfiguration {
@@ -353,7 +353,7 @@ pub(crate) const FAMILY: Family = Family {
             // batteries of 25 kg. The brochure does not say if its value includes them, but
             // the difference of 90 kg to the pure glider makes this probable.
             typical_empty_mass: Some(kg(350.)),
-            removable_equipment: PROPULSION_BATTERIES,
+            propulsion_equipment: PROPULSION_BATTERIES,
             // EASA.A.627, page 19
             engine: Some(Engine::SelfLaunch(Drive::Electric)),
             configurations: &[PresetConfiguration {

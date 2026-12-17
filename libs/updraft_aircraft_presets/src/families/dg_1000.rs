@@ -460,15 +460,15 @@ pub(crate) const FAMILY: Family = Family {
             //
             // Aircraft without technical note 1000/48 can have other FES
             // batteries. Their mass was not available.
-            removable_equipment: &[
+            propulsion_equipment: &[
                 // E manual, page 2.6 (mass of one battery) and page 6.13 (arm)
                 Equipment {
                     name: "FES batteries",
                     mass: kg(2. * 28.6),
                     arm: Some(mm(1309.)),
                 },
-                FIN_BATTERY,
             ],
+            removable_equipment: &[FIN_BATTERY],
             // E manual, page 1.5
             engine: Some(Engine::Sustainer(Drive::Electric)),
             configurations: &[

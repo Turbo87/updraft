@@ -227,6 +227,7 @@ pub(crate) const FAMILY: Family = Family {
             // Page 6.8. The compartment behind the headrest. A second compartment
             // with an arm of 200 mm is available only without the engine.
             baggage_arm: Some(mm(150.)),
+            propulsion_equipment: &[],
             // Page 6.8, which gives only this maximum mass
             removable_equipment: &[Equipment {
                 name: "Oxygen bottle",

@@ -271,7 +271,7 @@ pub(crate) const FAMILY: Family = Family {
             // eS supplement, page 6-3: mass and moment of both GEN2 batteries in a
             // formula. Page 7-8 gives 15.5 kg for each GEN2 battery. The GEN4
             // batteries are 1.27 kg heavier (G304eS-13).
-            removable_equipment: &[Equipment {
+            propulsion_equipment: &[Equipment {
                 name: "FES batteries",
                 mass: kg(32.),
                 arm: Some(mm(32320. / 32.)),

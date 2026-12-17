@@ -325,7 +325,7 @@ pub(crate) const FAMILY: Family = Family {
                 arm: Some(mm(-645.)),
             }),
             baggage_arm: Some(mm(150.)),
-            removable_equipment: &[
+            propulsion_equipment: &[
                 Equipment {
                     name: "RES battery 1",
                     mass: kg(24.9),
@@ -336,8 +336,8 @@ pub(crate) const FAMILY: Family = Family {
                     mass: kg(24.9),
                     arm: Some(mm(879.)),
                 },
-                OXYGEN_BOTTLE,
             ],
+            removable_equipment: &[OXYGEN_BOTTLE],
             trim_ballast: Some(TrimBallast {
                 name: "Nose",
                 max_mass: kg(12.),

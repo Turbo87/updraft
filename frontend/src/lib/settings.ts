@@ -21,6 +21,7 @@ export function defaultSettings(): Settings {
       mass: 'kg',
       wingLoading: 'kg/m²',
       volume: 'L',
+      centerOfGravity: 'mm',
     },
   };
 }

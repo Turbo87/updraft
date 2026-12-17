@@ -79,7 +79,7 @@ pub(crate) const FAMILY: Family = Family {
         seats: Some(Seats::One { arm: None }),
         // Web page (mass of about 33 kg for each of the two batteries). EASA.A.034, page
         // 16, permits the flight without them.
-        removable_equipment: &[Equipment {
+        propulsion_equipment: &[Equipment {
             name: "Propulsion batteries",
             mass: kg(2. * 33.),
             arm: None,

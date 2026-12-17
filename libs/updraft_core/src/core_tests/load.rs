@@ -1,7 +1,8 @@
 use super::super::*;
 use super::support::{at, fill};
 use crate::{
-    ChangeLoad, GetGlideSnapshot, PilotChange, RestoreValuesOfTheDay, SeatLayout, StartNewFlight,
+    ChangeAircraft, ChangeLoad, GetGlideSnapshot, PilotChange, RestoreValuesOfTheDay, SeatLayout,
+    StartNewFlight,
 };
 use claims::{assert_none, assert_ok, assert_some, assert_some_eq};
 use serde_json::{Value, json};
@@ -92,6 +93,26 @@ fn takeoff_mass_contains_each_part_on_board() {
     let mut core = core_with(LS_8);
     core.apply(fill(195.5), at(0));
     insta::assert_json_snapshot!(load(&core)["takeoffMass"]);
+}
+
+#[test]
+fn takeoff_mass_contains_equipment_and_trim_ballast() {
+    let mut core = core_with(LS_8);
+    let mut change = |change: Value| {
+        let change = ChangeAircraft {
+            aircraft_id: AircraftId(LS_8),
+            change: assert_ok!(serde_json::from_value(change)),
+        };
+        assert_ok!(core.apply(change, at(0)).response);
+    };
+    change(json!({ "type": "equipmentOnBoard", "name": "Fin battery", "onBoard": true }));
+    change(json!({ "type": "trimBallastPieces", "name": "Nose", "pieces": 2 }));
+    insta::assert_json_snapshot!(load(&core)["takeoffMass"]);
+    assert_eq!(flying_mass(&mut core), 355.2);
+
+    // They are not values of the day.
+    core.apply(StartNewFlight, at(0));
+    assert_eq!(flying_mass(&mut core), 355.2);
 }
 
 #[test]

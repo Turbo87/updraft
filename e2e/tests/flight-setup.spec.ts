@@ -77,6 +77,31 @@ test('changes the crew and the water', async ({ page, app }) => {
   ]);
 });
 
+test('adds equipment to the aircraft and takes it on board', async ({ page, app }) => {
+  let fleet = fleetFixture();
+  let [ls8] = fleet.aircraft;
+  await app.open('/aircraft');
+  await app.emit({ topic: 'aircraft', value: fleet });
+  await page.getByRole('link', { name: 'Edit D-0008' }).click();
+  await page.getByRole('link', { name: 'Equipment and ballast' }).click();
+  await page.getByRole('button', { name: 'Add equipment' }).click();
+  await page.getByRole('textbox', { name: 'Name' }).fill('Oxygen');
+  await page.getByRole('textbox', { name: 'Mass' }).fill('4,4');
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByRole('dialog')).toBeHidden();
+
+  await app.open('/flight-setup');
+  await app.emit({ topic: 'aircraft', value: fleet });
+  await page.getByRole('link', { name: 'Equipment and ballast' }).click();
+  await page.getByText('Fin battery').click();
+  await page.getByRole('button', { name: 'Increase Nose by 2.5 kg' }).click();
+
+  expect(await app.settingsCommands()).toEqual([
+    ['changeAircraft', ls8!.id, { type: 'equipmentOnBoard', name: 'Fin battery', onBoard: true }],
+    ['changeAircraft', ls8!.id, { type: 'trimBallastPieces', name: 'Nose', pieces: 1 }],
+  ]);
+});
+
 test('returns from the aircraft list to the page that opened it', async ({ page, app }) => {
   await app.open('/menu');
   await page.getByRole('link', { name: 'Flight setup' }).click();

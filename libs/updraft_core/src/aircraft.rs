@@ -1,8 +1,10 @@
 use crate::{
-    AircraftPolar, AircraftSpeeds, Flaps, Handicap, IndicatedSpeed, PositiveMass, PublishedPolar,
-    SeatLayout, SpeedKind, StallSpeed, Vne, WaterTanks, WingArea,
+    AircraftPolar, AircraftSpeeds, Equipment, Flaps, Handicap, IndicatedSpeed, Named, NamedList,
+    PositiveMass, PublishedEquipment, PublishedPolar, PublishedTrimBallast, SeatLayout, SpeedKind,
+    StallSpeed, TrimBallast, Vne, WaterTanks, WingArea,
 };
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
+use std::collections::BTreeMap;
 use updraft_aircraft_presets::{FAMILIES, Preset, PresetConfiguration};
 use updraft_polar::GlidePolar;
 use uuid::Uuid;
@@ -92,6 +94,20 @@ pub struct Aircraft {
     /// The seats that replace the seats from the preset.
     #[serde(default)]
     pub seats: Option<SeatLayout>,
+    /// The removable equipment that replaces all equipment from the preset.
+    #[serde(default)]
+    pub equipment: Option<NamedList<Equipment>>,
+    /// The names of the equipment on board, or `None` for the propulsion equipment of the
+    /// preset.
+    #[serde(default)]
+    pub equipment_on_board: Option<Vec<String>>,
+    /// The trim ballast that replaces all trim ballast from the preset.
+    #[serde(default)]
+    pub trim_ballast: Option<NamedList<TrimBallast>>,
+    /// The number of pieces on board for the name of each trim ballast. It does not contain
+    /// trim ballast without pieces on board.
+    #[serde(default)]
+    pub trim_ballast_pieces: BTreeMap<String, u32>,
     pub configurations: Vec<AircraftConfiguration>,
 }
 
@@ -189,6 +205,10 @@ impl AircraftProfiles {
                 type_name: None,
                 preset_id: Some("ls-8".into()),
                 seats: None,
+                equipment: None,
+                equipment_on_board: None,
+                trim_ballast: None,
+                trim_ballast_pieces: BTreeMap::new(),
                 configurations: vec![AircraftConfiguration::from_preset(
                     configuration_id,
                     "15m".into(),
@@ -243,6 +263,18 @@ impl AircraftProfiles {
         self.active()
             .and_then(|(aircraft, _)| aircraft.seats())
             .unwrap_or(SeatLayout::One)
+    }
+
+    /// Returns the removable equipment of the active aircraft.
+    pub fn active_equipment(&self) -> Vec<PublishedEquipment> {
+        let aircraft = self.active().map(|(aircraft, _)| aircraft);
+        aircraft.map_or_else(Vec::new, Aircraft::published_equipment)
+    }
+
+    /// Returns the trim ballast of the active aircraft.
+    pub fn active_trim_ballast(&self) -> Vec<PublishedTrimBallast> {
+        let aircraft = self.active().map(|(aircraft, _)| aircraft);
+        aircraft.map_or_else(Vec::new, Aircraft::published_trim_ballast)
     }
 
     /// Returns the water tanks of the active configuration. Unknown tanks count as
@@ -397,6 +429,36 @@ impl AircraftProfiles {
             AircraftChange::Seats { seats } => {
                 let preset = aircraft.preset_seats();
                 aircraft.seats = seats.filter(|seats| Some(*seats) != preset);
+            }
+            AircraftChange::Equipment { equipment } => aircraft.set_equipment(equipment),
+            AircraftChange::EquipmentOnBoard { name, on_board } => {
+                let equipment = aircraft.equipment();
+                let Some(changed) = equipment.get(&name) else {
+                    return Ok(());
+                };
+                if aircraft.is_on_board(changed) != on_board {
+                    let items = equipment.iter();
+                    let items = items
+                        .filter(|item| aircraft.is_on_board(item) != (item.name == changed.name));
+                    aircraft.equipment_on_board =
+                        Some(items.map(|item| item.name.clone()).collect());
+                }
+            }
+            AircraftChange::TrimBallast { trim_ballast } => aircraft.set_trim_ballast(trim_ballast),
+            AircraftChange::TrimBallastPieces { name, pieces } => {
+                let trim_ballast = aircraft.trim_ballast();
+                let Some(changed) = trim_ballast.get(&name) else {
+                    return Ok(());
+                };
+                let pieces = trim_ballast.iter().map(|ballast| {
+                    let pieces = if ballast.name == changed.name {
+                        pieces.min(ballast.max_pieces())
+                    } else {
+                        aircraft.pieces_on_board(ballast)
+                    };
+                    (ballast.name.clone(), pieces)
+                });
+                aircraft.trim_ballast_pieces = pieces.filter(|(_, pieces)| *pieces > 0).collect();
             }
             AircraftChange::AddRadioId { radio_id } => {
                 if !aircraft.radio_ids.contains(&radio_id) {
@@ -632,6 +694,113 @@ impl Aircraft {
         self.preset()?.seats.map(SeatLayout::from)
     }
 
+    /// Returns the removable equipment from the preset, with the propulsion equipment first.
+    fn preset_equipment(&self) -> NamedList<Equipment> {
+        let equipment = self.preset().and_then(|preset| {
+            let items = [preset.propulsion_equipment, preset.removable_equipment].concat();
+            let items = items.iter().map(Equipment::try_from);
+            items.collect::<Result<Vec<_>, _>>().ok()?.try_into().ok()
+        });
+        equipment.unwrap_or_default()
+    }
+
+    fn preset_trim_ballast(&self) -> NamedList<TrimBallast> {
+        let trim_ballast = self.preset().and_then(|preset| {
+            let ballast = TrimBallast::try_from(preset.trim_ballast?).ok()?;
+            vec![ballast].try_into().ok()
+        });
+        trim_ballast.unwrap_or_default()
+    }
+
+    /// Returns whether an item is propulsion equipment of the preset.
+    fn is_propulsion_equipment(&self, item: &Equipment) -> bool {
+        let equipment = self.preset().map(|preset| preset.propulsion_equipment);
+        let mut equipment = equipment.unwrap_or_default().iter();
+        equipment.any(|propulsion| item.has_name(propulsion.name))
+    }
+
+    /// Returns the own removable equipment, or the equipment from the preset.
+    fn equipment(&self) -> NamedList<Equipment> {
+        let own = self.equipment.clone();
+        own.unwrap_or_else(|| self.preset_equipment())
+    }
+
+    /// Returns the own trim ballast, or the trim ballast from the preset.
+    fn trim_ballast(&self) -> NamedList<TrimBallast> {
+        let own = self.trim_ballast.clone();
+        own.unwrap_or_else(|| self.preset_trim_ballast())
+    }
+
+    fn is_on_board(&self, item: &Equipment) -> bool {
+        match &self.equipment_on_board {
+            Some(names) => names.iter().any(|name| item.has_name(name)),
+            None => self.is_propulsion_equipment(item),
+        }
+    }
+
+    /// Returns the number of pieces on board, up to the highest permitted number.
+    fn pieces_on_board(&self, ballast: &TrimBallast) -> u32 {
+        let mut pieces = self.trim_ballast_pieces.iter();
+        let pieces = pieces.find(|(name, _)| ballast.has_name(name));
+        pieces
+            .map_or(0, |(_, pieces)| *pieces)
+            .min(ballast.max_pieces())
+    }
+
+    fn published_equipment(&self) -> Vec<PublishedEquipment> {
+        let equipment = self.equipment();
+        let items = equipment.iter().map(|item| PublishedEquipment {
+            on_board: self.is_on_board(item),
+            item: item.clone(),
+        });
+        items.collect()
+    }
+
+    fn published_trim_ballast(&self) -> Vec<PublishedTrimBallast> {
+        let trim_ballast = self.trim_ballast();
+        let ballasts = trim_ballast.iter().map(|ballast| PublishedTrimBallast {
+            pieces: self.pieces_on_board(ballast),
+            max_pieces: ballast.max_pieces(),
+            ballast: ballast.clone(),
+        });
+        ballasts.collect()
+    }
+
+    /// Replaces the equipment. `None` restores the equipment from the preset.
+    ///
+    /// A changed item stays on board. An item that the pilot adds is on board.
+    fn set_equipment(&mut self, equipment: Option<NamedList<Equipment>>) {
+        let old = self.equipment();
+        let preset = self.preset_equipment();
+        let own = equipment.filter(|equipment| *equipment != preset);
+        let new = own.clone().unwrap_or(preset);
+        if new != old {
+            let items = new.iter().enumerate();
+            let items = items.filter(|(index, item)| match old.previous(&new, *index) {
+                Some(previous) => self.is_on_board(previous),
+                None => own.is_some() || self.is_propulsion_equipment(item),
+            });
+            self.equipment_on_board = Some(items.map(|(_, item)| item.name.clone()).collect());
+        }
+        self.equipment = own;
+    }
+
+    /// Replaces the trim ballast. `None` restores the trim ballast from the preset.
+    ///
+    /// A changed trim ballast keeps the pieces on board that fit.
+    fn set_trim_ballast(&mut self, trim_ballast: Option<NamedList<TrimBallast>>) {
+        let old = self.trim_ballast();
+        let preset = self.preset_trim_ballast();
+        let own = trim_ballast.filter(|trim_ballast| *trim_ballast != preset);
+        let new = own.clone().unwrap_or(preset);
+        let pieces = new.iter().enumerate().filter_map(|(index, ballast)| {
+            let pieces = self.pieces_on_board(old.previous(&new, index)?);
+            Some((ballast.name.clone(), pieces.min(ballast.max_pieces())))
+        });
+        self.trim_ballast_pieces = pieces.filter(|(_, pieces)| *pieces > 0).collect();
+        self.trim_ballast = own;
+    }
+
     fn preset_configuration(
         &self,
         configuration: &AircraftConfiguration,
@@ -787,6 +956,10 @@ impl Aircraft {
             preset_type_name,
             seats: self.seats(),
             preset_seats: self.preset_seats(),
+            equipment: self.published_equipment(),
+            preset_equipment: self.preset_equipment(),
+            trim_ballast: self.published_trim_ballast(),
+            preset_trim_ballast: self.preset_trim_ballast(),
             configurations: configurations
                 .map(|configuration| self.published_configuration(configuration))
                 .collect(),
@@ -865,6 +1038,30 @@ pub enum AircraftChange {
     /// from the preset.
     Seats {
         seats: Option<SeatLayout>,
+    },
+    /// Replaces all removable equipment from the preset. `null` or the same equipment
+    /// restores the equipment from the preset. A changed item stays on board, also with a
+    /// new name at the same index. An added item is on board.
+    Equipment {
+        equipment: Option<NamedList<Equipment>>,
+    },
+    /// Adds the item with this name to the equipment on board, or removes it. Nothing
+    /// changes if the aircraft does not have the item.
+    EquipmentOnBoard {
+        name: String,
+        on_board: bool,
+    },
+    /// Replaces all trim ballast from the preset. `null` or the same trim ballast restores
+    /// the trim ballast from the preset. A changed trim ballast keeps the pieces on board
+    /// that fit, also with a new name at the same index.
+    TrimBallast {
+        trim_ballast: Option<NamedList<TrimBallast>>,
+    },
+    /// Changes the number of pieces on board, up to the highest permitted number. Nothing
+    /// changes if the aircraft does not have the trim ballast with this name.
+    TrimBallastPieces {
+        name: String,
+        pieces: u32,
     },
     /// Adds an address to the end of the list. An address that the list already
     /// contains changes nothing.
@@ -988,6 +1185,16 @@ pub struct PublishedAircraft {
     /// also `null` without a preset, or if this version of Updraft does not know the
     /// preset.
     pub preset_seats: Option<SeatLayout>,
+    /// The removable equipment that the pilot entered or the equipment from the preset.
+    pub equipment: Vec<PublishedEquipment>,
+    /// The removable equipment from the preset. It is empty if the preset has none, without
+    /// a preset, or if this version of Updraft does not know the preset.
+    pub preset_equipment: NamedList<Equipment>,
+    /// The trim ballast that the pilot entered or the trim ballast from the preset.
+    pub trim_ballast: Vec<PublishedTrimBallast>,
+    /// The trim ballast from the preset. It is empty if the preset has none, without a
+    /// preset, or if this version of Updraft does not know the preset.
+    pub preset_trim_ballast: NamedList<TrimBallast>,
     pub configurations: Vec<PublishedAircraftConfiguration>,
 }
 
@@ -1212,6 +1419,10 @@ mod tests {
               "typeName": null,
               "presetId": "ls-8",
               "seats": null,
+              "equipment": null,
+              "equipmentOnBoard": null,
+              "trimBallast": null,
+              "trimBallastPieces": {},
               "configurations": [
                 {
                   "id": "00000000-0000-0000-0000-000000000002",

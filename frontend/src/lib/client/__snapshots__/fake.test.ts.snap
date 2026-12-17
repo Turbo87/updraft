@@ -51,6 +51,7 @@ exports[`FakeClient > delivers onboarding topics when a subscriber connects 1`] 
       "trailLength": 60,
       "units": {
         "altitude": "m",
+        "centerOfGravity": "mm",
         "distance": "km",
         "mass": "kg",
         "speed": "km/h",
@@ -222,13 +223,63 @@ exports[`FakeClient > delivers onboarding topics when a subscriber connects 1`] 
               "wingArea": 10.5,
             },
           ],
+          "equipment": [
+            {
+              "item": {
+                "armMeters": -1.06,
+                "mass": 2.7,
+                "name": "Front battery",
+              },
+              "onBoard": false,
+            },
+            {
+              "item": {
+                "armMeters": 4.43,
+                "mass": 2.7,
+                "name": "Fin battery",
+              },
+              "onBoard": false,
+            },
+          ],
           "id": "00000000-0000-4000-8000-000000000001",
+          "presetEquipment": [
+            {
+              "armMeters": -1.06,
+              "mass": 2.7,
+              "name": "Front battery",
+            },
+            {
+              "armMeters": 4.43,
+              "mass": 2.7,
+              "name": "Fin battery",
+            },
+          ],
           "presetId": "ls-8",
           "presetSeats": "one",
+          "presetTrimBallast": [
+            {
+              "armMeters": -1.66,
+              "maxMass": 7.5,
+              "name": "Nose",
+              "pieceMass": 2.5,
+            },
+          ],
           "presetTypeName": "LS 8",
           "radioIds": [],
           "registration": null,
           "seats": "one",
+          "trimBallast": [
+            {
+              "ballast": {
+                "armMeters": -1.66,
+                "maxMass": 7.5,
+                "name": "Nose",
+                "pieceMass": 2.5,
+              },
+              "maxPieces": 3,
+              "pieces": 0,
+            },
+          ],
           "typeName": "LS 8",
         },
       ],

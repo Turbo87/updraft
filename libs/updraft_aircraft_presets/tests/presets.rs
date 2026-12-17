@@ -258,7 +258,8 @@ fn loads_are_plausible() {
         assert_plausible_arm(preset.baggage_arm, id);
 
         let mut equipment_names = HashSet::new();
-        for equipment in preset.removable_equipment {
+        let equipment = [preset.propulsion_equipment, preset.removable_equipment];
+        for equipment in equipment.into_iter().flatten() {
             assert!(equipment_names.insert(equipment.name), "{id}");
             assert_in_range(equipment.mass.as_kilograms(), 0.1, 100., id);
             assert_plausible_arm(equipment.arm, id);

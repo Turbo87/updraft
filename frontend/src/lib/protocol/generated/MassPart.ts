@@ -3,4 +3,4 @@
 /**
  * The part that a [`MassItem`] belongs to.
  */
-export type MassPart = { "type": "emptyAircraft" } | { "type": "pilot" } | { "type": "secondPerson" } | { "type": "baggage" } | { "type": "water", tank: string, };
+export type MassPart = { "type": "emptyAircraft" } | { "type": "equipment", name: string, } | { "type": "trimBallast", name: string, } | { "type": "pilot" } | { "type": "secondPerson" } | { "type": "baggage" } | { "type": "water", tank: string, };

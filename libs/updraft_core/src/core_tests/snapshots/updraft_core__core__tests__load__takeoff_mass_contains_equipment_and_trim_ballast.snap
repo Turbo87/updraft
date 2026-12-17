@@ -1,0 +1,37 @@
+---
+source: libs/updraft_core/src/core_tests/load.rs
+expression: "load(&core)[\"takeoffMass\"]"
+---
+{
+  "emptyMassFromPreset": false,
+  "items": [
+    {
+      "kilograms": 262.5,
+      "part": {
+        "type": "emptyAircraft"
+      }
+    },
+    {
+      "kilograms": 2.7,
+      "part": {
+        "name": "Fin battery",
+        "type": "equipment"
+      }
+    },
+    {
+      "kilograms": 5.0,
+      "part": {
+        "name": "Nose",
+        "type": "trimBallast"
+      }
+    },
+    {
+      "kilograms": 85.0,
+      "part": {
+        "type": "pilot"
+      }
+    }
+  ],
+  "max": 525.0,
+  "totalKilograms": 355.2
+}

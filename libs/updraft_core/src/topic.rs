@@ -457,7 +457,8 @@ mod tests {
               "verticalSpeed": "m/s",
               "mass": "kg",
               "wingLoading": "kg/m²",
-              "volume": "L"
+              "volume": "L",
+              "centerOfGravity": "mm"
             }
           }
         }

@@ -95,6 +95,17 @@ pub enum VolumeUnit {
     UsGallons,
 }
 
+/// The unit used to display arms and limits of the center of gravity.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub enum CenterOfGravityUnit {
+    #[default]
+    #[serde(rename = "mm")]
+    Millimeters,
+    #[serde(rename = "in")]
+    Inches,
+}
+
 /// The application-wide display-unit selections.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize, Serialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
@@ -107,6 +118,7 @@ pub struct UnitSettings {
     pub mass: MassUnit,
     pub wing_loading: WingLoadingUnit,
     pub volume: VolumeUnit,
+    pub center_of_gravity: CenterOfGravityUnit,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize, Serialize)]
@@ -238,6 +250,7 @@ mod tests {
                 mass: MassUnit::Kilograms,
                 wing_loading: WingLoadingUnit::KilogramsPerSquareMeter,
                 volume: VolumeUnit::Liters,
+                center_of_gravity: CenterOfGravityUnit::Millimeters,
             }
         );
     }

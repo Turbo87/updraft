@@ -823,7 +823,7 @@ pub(crate) const FAMILY: Family = Family {
             alternative_names: &["Ventus 2c FES"],
             seats: SEAT,
             // Battery manual, page 4, and EASA.A.301, page 46 (number of batteries)
-            removable_equipment: &[Equipment {
+            propulsion_equipment: &[Equipment {
                 name: "FES batteries",
                 mass: kg(2. * 15.7),
                 arm: None,

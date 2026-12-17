@@ -34,7 +34,10 @@ pub struct Preset {
     pub seats: Option<Seats>,
     /// The arm of the baggage.
     pub baggage_arm: Option<Length>,
-    /// Equipment that the pilot can remove, for example a fin battery.
+    /// Removable equipment of the electric propulsion, for example FES batteries.
+    /// The aircraft can fly without it, but it is usually on board.
+    pub propulsion_equipment: &'static [Equipment],
+    /// All other equipment that the pilot can remove, for example a fin battery.
     pub removable_equipment: &'static [Equipment],
     /// The ballast that the pilot can add to correct the center of gravity.
     pub trim_ballast: Option<TrimBallast>,
@@ -55,6 +58,7 @@ impl Preset {
         typical_empty_mass: None,
         seats: None,
         baggage_arm: None,
+        propulsion_equipment: &[],
         removable_equipment: &[],
         trim_ballast: None,
         engine: None,

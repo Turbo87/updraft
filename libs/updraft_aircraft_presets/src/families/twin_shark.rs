@@ -171,7 +171,7 @@ pub(crate) const FAMILY: Family = Family {
             // FES brochure, page 5, the mass of two batteries of the largest size. The
             // smaller sizes have 19 kg and 25 kg for each battery. The brochure does not
             // name a standard size.
-            removable_equipment: &[Equipment {
+            propulsion_equipment: &[Equipment {
                 name: "FES batteries",
                 mass: kg(2. * 28.6),
                 arm: None,

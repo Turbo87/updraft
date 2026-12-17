@@ -4,8 +4,8 @@ use crate::AirspaceStatus;
 use crate::connection::ConnectionSpec;
 use crate::external_device::ExternalDeviceConfig;
 use crate::settings::{
-    AltitudeUnit, DistanceUnit, Locale, MassUnit, SettingsSnapshot, SpeedUnit, UnitSettings,
-    VerticalSpeedUnit, VolumeUnit, WingLoadingUnit,
+    AltitudeUnit, CenterOfGravityUnit, DistanceUnit, Locale, MassUnit, SettingsSnapshot, SpeedUnit,
+    UnitSettings, VerticalSpeedUnit, VolumeUnit, WingLoadingUnit,
 };
 use crate::topic::Instruments;
 use crate::{
@@ -187,6 +187,7 @@ fn setting_units_updates_the_topic_and_requests_persistence() {
         mass: MassUnit::Pounds,
         wing_loading: WingLoadingUnit::PoundsPerSquareFoot,
         volume: VolumeUnit::UsGallons,
+        center_of_gravity: CenterOfGravityUnit::Inches,
     };
     let settings = Settings {
         locale: Some(Locale::De),
@@ -231,6 +232,7 @@ fn setting_the_active_unit_selections_is_a_no_op() {
         mass: MassUnit::Pounds,
         wing_loading: WingLoadingUnit::PoundsPerSquareFoot,
         volume: VolumeUnit::UsGallons,
+        center_of_gravity: CenterOfGravityUnit::Inches,
     };
     let mut core = Core::new(SettingsSnapshot {
         settings: Settings {

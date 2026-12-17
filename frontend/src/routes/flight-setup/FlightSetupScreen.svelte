@@ -16,6 +16,7 @@
   import ScreenScaffold from '#lib/ScreenScaffold.svelte';
   import { formatWater } from '#lib/water.js';
   import { configurationName } from '../aircraft/configuration-label.js';
+  import { equipmentOnBoardHeading, equipmentOnBoardSummary } from '../aircraft/equipment-label.js';
   import TakeoffMassCard from './TakeoffMassCard.svelte';
 
   type Props = {
@@ -95,6 +96,15 @@
             icon="i-mdi-water"
             label={m.water_label()}
             detail={waterDetail}
+            size="large"
+          />
+        {/if}
+        {#if aircraft.equipment.length > 0 || aircraft.trimBallast.length > 0}
+          <ListRow
+            href={resolve('/flight-setup/equipment')}
+            icon="i-mdi-toolbox-outline"
+            label={equipmentOnBoardHeading(aircraft)}
+            detail={equipmentOnBoardSummary(aircraft, units)}
             size="large"
           />
         {/if}

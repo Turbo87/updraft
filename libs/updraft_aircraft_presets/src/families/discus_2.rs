@@ -392,7 +392,7 @@ pub(crate) const FAMILY: Family = Family {
             // FES maintenance manual, page 6.7. The aircraft can fly as a glider
             // without these items. Technical note 863-25 and newer aircraft have
             // improved batteries, and their mass was not available.
-            removable_equipment: &[
+            propulsion_equipment: &[
                 Equipment {
                     name: "FES batteries",
                     mass: kg(33.),

@@ -1,8 +1,11 @@
 import type { AircraftSpeeds } from '#lib/protocol/generated/AircraftSpeeds.js';
+import type { Equipment } from '#lib/protocol/generated/Equipment.js';
 import type { Flaps } from '#lib/protocol/generated/Flaps.js';
+import type { PublishedAircraft } from '#lib/protocol/generated/PublishedAircraft.js';
 import type { PublishedAircraftConfiguration } from '#lib/protocol/generated/PublishedAircraftConfiguration.js';
 import type { PublishedAircraftProfiles } from '#lib/protocol/generated/PublishedAircraftProfiles.js';
 import type { PublishedPolar } from '#lib/protocol/generated/PublishedPolar.js';
+import type { TrimBallast } from '#lib/protocol/generated/TrimBallast.js';
 import type { WaterTanks } from '#lib/protocol/generated/WaterTanks.js';
 
 import { ASK21_POLAR, LS8_15M_POLAR, LS8_18M_POLAR } from './polar.fixture.js';
@@ -11,6 +14,25 @@ const LS8_WATER_TANKS: WaterTanks = [
   { name: 'Wing', capacityLiters: 190, dump: { timeSeconds: 180 } },
   { name: 'Tail', capacityLiters: 5.5, dump: { timeSeconds: 180 } },
 ];
+
+const LS8_EQUIPMENT: Equipment[] = [
+  { name: 'Front battery', mass: 2.7, armMeters: -1.06 },
+  { name: 'Fin battery', mass: 2.7, armMeters: 4.43 },
+];
+
+const LS8_TRIM_BALLAST: TrimBallast = {
+  name: 'Nose',
+  maxMass: 7.5,
+  pieceMass: 2.5,
+  armMeters: -1.66,
+};
+
+const ASK21_TRIM_BALLAST: TrimBallast = {
+  name: 'Nose',
+  maxMass: 12,
+  pieceMass: 1,
+  armMeters: -1.64,
+};
 
 export const NO_SPEEDS: AircraftSpeeds = {
   stallSpeed: null,
@@ -49,6 +71,20 @@ export const JS3_FLAPS: Flaps = {
     { name: 'L', bestFromMetersPerSecond: null, maxMetersPerSecond: 160 / 3.6 },
   ],
 };
+
+/** Returns the equipment and the trim ballast from the preset. Nothing is on board. */
+function presetLoading(
+  equipment: Equipment[],
+  trimBallast: TrimBallast,
+): Pick<PublishedAircraft, 'equipment' | 'presetEquipment' | 'trimBallast' | 'presetTrimBallast'> {
+  let { maxMass, pieceMass } = trimBallast;
+  return {
+    equipment: equipment.map((item) => ({ item, onBoard: false })),
+    presetEquipment: equipment,
+    trimBallast: [{ ballast: trimBallast, pieces: 0, maxPieces: maxMass / pieceMass }],
+    presetTrimBallast: [trimBallast],
+  };
+}
 
 /** Returns a configuration with the values from its preset. */
 function presetConfiguration(
@@ -107,6 +143,7 @@ export function aircraftFixture(): PublishedAircraftProfiles {
         presetTypeName: 'LS 8',
         seats: 'one',
         presetSeats: 'one',
+        ...presetLoading(LS8_EQUIPMENT, LS8_TRIM_BALLAST),
         configurations: [
           presetConfiguration(
             activeConfigurationId,
@@ -144,6 +181,7 @@ export function fleetFixture(): PublishedAircraftProfiles {
         presetTypeName: 'LS 8',
         seats: 'one',
         presetSeats: 'one',
+        ...presetLoading(LS8_EQUIPMENT, LS8_TRIM_BALLAST),
         configurations: [
           presetConfiguration(
             ls815m,
@@ -181,6 +219,7 @@ export function fleetFixture(): PublishedAircraftProfiles {
         presetTypeName: 'ASK 21',
         seats: 'tandem',
         presetSeats: 'tandem',
+        ...presetLoading([], ASK21_TRIM_BALLAST),
         configurations: [
           presetConfiguration(
             '00000000-0000-4000-8000-000000000021',

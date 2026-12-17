@@ -170,7 +170,8 @@
 //! - When the aircraft has several holders for trim ballast, the preset has the
 //!   main holder. A comment names the other ones.
 //! - The format intentionally has no maximum mass without water.
-//! - Removable equipment contains only items with a mass in the manual.
+//! - Propulsion equipment and other removable equipment contain only items with a
+//!   mass in the manual. All items of a preset have different names.
 //! - The fuel capacity excludes the unusable fuel. The arm of several fuel tanks
 //!   is the mean of the full tanks, weighted by their capacities.
 //!
@@ -274,6 +275,7 @@
 //!         typical_empty_mass: Some(kg(270.)),
 //!         seats: Some(Seats::One { arm: Some(mm(-500.)) }),
 //!         baggage_arm: Some(mm(150.)),
+//!         propulsion_equipment: &[],
 //!         removable_equipment: &[Equipment {
 //!             name: "Fin battery",
 //!             mass: kg(4.5),

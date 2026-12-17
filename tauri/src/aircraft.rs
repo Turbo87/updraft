@@ -1,4 +1,5 @@
 use crate::driver::DriverHandle;
+use std::collections::BTreeMap;
 use std::path::PathBuf;
 use updraft_core::{
     AddAircraft, AddAircraftConfiguration, AddAircraftError, Aircraft, AircraftChange,
@@ -124,6 +125,10 @@ pub async fn add_aircraft(
         type_name: aircraft.type_name,
         preset_id: aircraft.preset_id,
         seats: None,
+        equipment: None,
+        equipment_on_board: None,
+        trim_ballast: None,
+        trim_ballast_pieces: BTreeMap::new(),
         configurations,
     };
     let result = handle.send(AddAircraft { aircraft, fly }).await;
@@ -576,6 +581,10 @@ mod tests {
             invoke(&app, "change_aircraft", arguments)
         };
 
+        let battery = json!({ "name": "Battery A", "mass": 3.5, "armMeters": -1.06 });
+        let ballast =
+            json!({ "name": "Fin", "maxMass": 12.0, "pieceMass": 1.2, "armMeters": null });
+
         for (value, field, expected) in [
             (
                 json!({ "type": "registration", "registration": "D-0008" }),
@@ -596,6 +605,26 @@ mod tests {
                 json!({ "type": "seats", "seats": "sideBySide" }),
                 "seats",
                 json!("sideBySide"),
+            ),
+            (
+                json!({ "type": "equipment", "equipment": [battery.clone()] }),
+                "equipment",
+                json!([battery]),
+            ),
+            (
+                json!({ "type": "equipmentOnBoard", "name": "Battery A", "onBoard": false }),
+                "equipmentOnBoard",
+                json!([]),
+            ),
+            (
+                json!({ "type": "trimBallast", "trimBallast": [ballast.clone()] }),
+                "trimBallast",
+                json!([ballast]),
+            ),
+            (
+                json!({ "type": "trimBallastPieces", "name": "Fin", "pieces": 3 }),
+                "trimBallastPieces",
+                json!({ "Fin": 3 }),
             ),
             (
                 json!({ "type": "addRadioId", "radioId": "dd0008" }),

@@ -8,12 +8,15 @@ of the active aircraft and opens one page for each part:
 - The aircraft with its configuration opens the [aircraft list](aircraft.md#aircraft-list).
 - The [crew and the baggage](#crew-and-baggage)
 - The [water](#water), only if the active configuration has tanks
+- The [equipment and the trim ballast](#equipment-and-ballast), only if the aircraft has
+  them
 
 ## Takeoff mass card
 
 Each page starts with a card that shows the takeoff mass against the maximum takeoff mass.
-A bar has one color each for the empty aircraft, the crew, the baggage, and the water. The
-card also shows the wing loading. A tap on the card lists each mass with its color.
+A bar has one color each for the empty aircraft, the equipment with the trim ballast, the
+crew, the baggage, and the water. The card also shows the wing loading. A tap on the card
+lists each mass with its color.
 
 The masses on the card are rounded to full kilograms or pounds. The difference to the
 maximum uses the rounded numbers.
@@ -51,6 +54,16 @@ The page at `/flight-setup/water` has the same bars as the [performance
 sheet](flight-view.md#performance-sheet). With two or more tanks, it always shows each tank.
 It has no button for the water dump.
 
+## Equipment and ballast
+
+The page at `/flight-setup/equipment` has a switch for each item of
+[equipment](aircraft.md#equipment-and-ballast). It has two buttons for each trim ballast,
+which add or remove one piece, up to the maximum mass. Updraft saves each change
+immediately. With only equipment or only trim ballast, the page has the name of this part.
+
+The equipment and the trim ballast on board [belong to the
+aircraft](aircraft.md#items-on-board). They are not values of the day.
+
 ## Load
 
 The load is the [second person](../../CONTEXT.md) and the baggage on board. It is a part of
@@ -73,6 +86,8 @@ change back. Seats that are not known count as one seat.
 The takeoff mass is the sum of these masses:
 
 - The empty mass of the active configuration
+- The removable equipment on board
+- The pieces of trim ballast on board
 - The pilot and the second person
 - The baggage
 - The water, at 1 kg per litre
@@ -82,8 +97,8 @@ dump](flight-view.md#water-dump).
 
 Updraft knows the takeoff mass only with an empty mass, which the pilot entered or the
 preset supplies. Some presets and an aircraft without a preset have none. Without it,
-Updraft uses the reference mass of the polar plus the water for all calculations. The load
-then has no effect.
+Updraft uses the reference mass of the polar plus the water for all calculations. The load,
+the equipment, and the trim ballast then have no effect.
 
 The polar at this mass gives netto, the arrival heights, and the figures of the
 [performance sheet](flight-view.md#performance-sheet).

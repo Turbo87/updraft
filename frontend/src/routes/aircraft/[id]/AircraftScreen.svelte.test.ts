@@ -33,6 +33,13 @@ describe('AircraftScreen.svelte', () => {
     await expect
       .element(page.getByRole('link', { name: 'Seats One seat' }))
       .toHaveAttribute('href', `/aircraft/${ls8!.id}/seats`);
+    await expect
+      .element(
+        page.getByRole('link', {
+          name: 'Equipment and ballast 2 items, trim ballast up to 7.5 kg',
+        }),
+      )
+      .toHaveAttribute('href', `/aircraft/${ls8!.id}/equipment`);
   });
 
   it('says that the aircraft has no IDs', async () => {

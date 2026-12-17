@@ -14,7 +14,8 @@ does not have an own value.
 
 An aircraft without a preset stores all its values. Its first configuration has no
 name. The polar, the wing area, the water tanks, the speeds, the flap settings, the
-handicaps, the masses, and the seats are empty until the pilot enters them.
+handicaps, the masses, and the seats are empty until the pilot enters them. It has no
+equipment and no trim ballast at first.
 
 The name of a configuration can replace the name from the preset. All
 configurations of an aircraft have different names. Uppercase and lowercase
@@ -41,8 +42,8 @@ name. Instead, one button selects the aircraft. On the active aircraft, this but
 stays and shows "Active", so that the list does not move after a selection.
 
 The edit button opens the page of the aircraft at `/aircraft/<id>`. It links to
-the [identity page](#identity-page), the [seats](#seats), and one page for each group of
-values:
+the [identity page](#identity-page), the [seats](#seats), the [equipment and the trim
+ballast](#equipment-and-ballast), and one page for each group of values:
 
 - The [polar and the wing area](#polar-and-wing-area). The link shows the best glide
   ratio with its speed and the wing area, for example "44 @ 102 km/h, 10.5 m²".
@@ -110,6 +111,46 @@ selection restores the value of the preset.
 
 An aircraft without a preset has no seats at first. The page then selects nothing. Until the
 pilot selects the seats, the aircraft has one seat.
+
+## Equipment and ballast
+
+The page at `/aircraft/<id>/equipment` lists the [removable
+equipment](../../CONTEXT.md) and the [trim ballast](../../CONTEXT.md) of the aircraft. All
+configurations share them. The empty mass does not include them. Masses and arms use the
+[display units](settings.md#display-units).
+
+A tap on an item opens a sheet with its values. **Save** stores them together. A button in
+the sheet removes the item without a confirmation. A button below each list adds an item.
+
+- **Equipment:** a name and a mass.
+- **Trim ballast:** a name, a maximum mass, and the mass of one piece. An aircraft can have
+  several trim ballasts, for example in the nose and in the fin. The default mass of one
+  piece is 1 kg. One piece cannot be heavier than the maximum mass.
+- **Arm:** the optional distance behind the reference datum of the flight manual. It is
+  negative in front of the datum. A button changes the sign, because the number keyboard of
+  some phones has no minus key. No calculation uses the arm yet.
+
+Each item of a list has a different name, because the name identifies the item. Uppercase
+and lowercase letters make no difference.
+
+An aircraft stores the complete list of the equipment or of the trim ballast when one item
+differs from the preset. A corrected preset value then no longer reaches this list. A
+button above each list restores the preset. It shows only while the lists differ and only
+if the preset has such items. Many presets do not have all equipment of the real aircraft.
+
+### Items on board
+
+The pilot selects the items on board in the [flight
+setup](flight-setup.md#equipment-and-ballast). Updraft stores the selection with each
+aircraft. A restart, a new flight, and a change of the aircraft or the configuration do not
+change it.
+
+- At first, only the propulsion equipment of the preset is on board, for example the
+  batteries of an electric engine. The aircraft usually flies with it. All other items of a
+  preset can be options.
+- An item that the pilot adds is on board.
+- A changed item keeps its state, on board or not. This is also true for a new name.
+- Trim ballast starts without pieces. A changed trim ballast keeps the pieces that fit.
 
 ## Configuration page
 
@@ -454,14 +495,15 @@ for the [settings](settings.md#persistence).
 A missing file loads the example aircraft. The file remains absent until the
 pilot changes the aircraft.
 
-Updraft renames an unreadable or malformed file to `aircraft.json.broken`, logs a
-warning, and loads the example aircraft. The next write therefore does not destroy the
-stored data. A later broken file replaces the renamed one. A file without a valid active
-selection, with an unusable polar, with invalid water tanks, with invalid speeds, with
-invalid flap settings, with an invalid handicap, or with an invalid mass is malformed. A
-file without the registration, the competition ID, the radio IDs, the name of the type,
-the seats, the name of a configuration, the polar, the wing area, the water tanks, the
-speeds, the flap settings, the handicaps, or the masses is valid.
+Updraft renames an unreadable or malformed file to `aircraft.json.broken`, logs a warning,
+and loads the example aircraft. The next write therefore does not destroy the stored data.
+A later broken file replaces the renamed one. A file without a valid active selection,
+with an unusable polar, with invalid water tanks, with invalid speeds, with invalid flap
+settings, with invalid equipment, with invalid trim ballast, with an invalid handicap, or
+with an invalid mass is malformed. A file without the registration, the competition ID,
+the radio IDs, the name of the type, the seats, the equipment, the trim ballast, the name
+of a configuration, the polar, the wing area, the water tanks, the speeds, the flap
+settings, the handicaps, or the masses is valid.
 
 A file can contain a preset ID that Updraft does not know, for example after a
 downgrade. Updraft then logs a warning and keeps the aircraft without preset

@@ -21,6 +21,7 @@ describe('UnitSettings.svelte', () => {
       .element(page.getByRole('group', { name: 'Wing loading and wing area' }))
       .toBeVisible();
     await expect.element(page.getByRole('group', { name: 'Volume' })).toBeVisible();
+    await expect.element(page.getByRole('group', { name: 'Center of gravity' })).toBeVisible();
     await expect.element(page.getByRole('radio', { name: 'm', exact: true })).toBeChecked();
     await expect.element(page.getByRole('radio', { name: 'km', exact: true })).toBeChecked();
     await expect.element(page.getByRole('radio', { name: 'km/h', exact: true })).toBeChecked();
@@ -28,6 +29,7 @@ describe('UnitSettings.svelte', () => {
     await expect.element(page.getByRole('radio', { name: 'kg', exact: true })).toBeChecked();
     await expect.element(page.getByRole('radio', { name: 'kg/m², m²' })).toBeChecked();
     await expect.element(page.getByRole('radio', { name: 'L', exact: true })).toBeChecked();
+    await expect.element(page.getByRole('radio', { name: 'mm', exact: true })).toBeChecked();
     await expect.element(page.getByRole('combobox')).not.toBeInTheDocument();
   });
 

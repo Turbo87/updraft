@@ -8,6 +8,10 @@ export function partLabel(part: MassPart): string {
   switch (part.type) {
     case 'emptyAircraft':
       return m.mass_empty_aircraft();
+    case 'equipment':
+      return part.name;
+    case 'trimBallast':
+      return m.mass_trim_ballast({ name: part.name });
     case 'pilot':
       return m.pilot_heading();
     case 'secondPerson':
@@ -19,11 +23,17 @@ export function partLabel(part: MassPart): string {
   }
 }
 
-/** Returns the CSS color of a part. Both persons have the same color, and so have all tanks. */
+/**
+ * Returns the CSS color of a part. Both persons have the same color, and so have all tanks.
+ * The equipment and the trim ballast also have one color together.
+ */
 export function partColor(part: MassPart): string {
   switch (part.type) {
     case 'emptyAircraft':
       return 'light-dark(var(--color-slate-600), var(--color-slate-400))';
+    case 'equipment':
+    case 'trimBallast':
+      return 'light-dark(var(--color-amber-600), var(--color-amber-400))';
     case 'pilot':
     case 'secondPerson':
       return 'light-dark(var(--color-violet-600), var(--color-violet-400))';

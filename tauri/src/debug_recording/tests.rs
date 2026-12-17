@@ -574,3 +574,52 @@ fn closed_recording_rejects_other_files() {
         Err(RecordingFileError::UnknownFile)
     );
 }
+
+#[test]
+fn cleanup_and_sharing_preserve_audio_groups() {
+    let temp = assert_ok!(tempfile::tempdir());
+    let dir = temp.path();
+    let name = "2026-12-09T14-03-27Z.pcapng.gz";
+    let segment = format!("{name}.2.flac");
+    let partial = format!("{name}.10.flac.part");
+    let unrelated = format!("{name}.notes.flac");
+    write_recording(dir, name, 5);
+    write_recording(dir, &segment, 7);
+    write_recording(dir, &partial, 11);
+    write_recording(dir, &unrelated, 13);
+    write_recording(dir, "2026-12-09T14-03-27Z-1.pcapng.gz", 17);
+
+    remove_old_recordings(dir, 0);
+    let files = assert_ok!(list_recordings(dir));
+    assert_eq!(files.len(), 1);
+    assert_eq!(files[0].size, 23);
+    assert_eq!(
+        assert_ok!(recording_paths(dir, name, false)),
+        [dir.join(name)]
+    );
+    assert_eq!(
+        assert_ok!(recording_paths(dir, name, true)),
+        [dir.join(name), dir.join(segment), dir.join(partial)]
+    );
+
+    assert_ok!(delete_recording(dir, name));
+    assert_eq!(recording_names(dir), [unrelated]);
+}
+
+#[test]
+fn an_interrupted_first_segment_protects_the_entire_group() {
+    let temp = assert_ok!(tempfile::tempdir());
+    let dir = temp.path();
+    let name = "2026-12-09T14-03-27Z.pcapng.gz";
+    write_recording(dir, name, 1);
+    write_recording(dir, &format!("{name}.1.flac.part"), 0);
+    remove_old_recordings(dir, 0);
+    assert_eq!(recording_names(dir).len(), 2);
+    let file = assert_ok!(File::open(dir.join(name)));
+    assert_ok!(file.lock());
+    std::assert_matches!(
+        delete_recording(dir, name),
+        Err(RecordingFileError::BeingWritten)
+    );
+    assert_eq!(recording_names(dir).len(), 2);
+}

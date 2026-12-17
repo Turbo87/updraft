@@ -31,8 +31,7 @@ const FILE_EXTENSION: &str = ".pcapng.gz";
 /// The longest time that an app exit waits for the debug recording to close.
 const EXIT_TIMEOUT: Duration = Duration::from_secs(2);
 
-/// The total size of all debug recordings above which retention removes the
-/// oldest ones, in bytes.
+/// The retention limit for debug recordings without audio, in bytes.
 pub const RETENTION_LIMIT_BYTES: u64 = 100_000_000;
 
 /// Returns the current time of the monotonic clock.
@@ -536,34 +535,23 @@ fn create_recording_file(directory: &Path, start: OffsetDateTime) -> io::Result<
     unreachable!("every `u32` suffix is taken")
 }
 
-/// Removes the oldest debug recordings until all of them together are at most
-/// `max_bytes`.
+/// Removes the oldest recordings without audio until they fit in `max_bytes`.
 ///
-/// A file that is locked is being written, also by a second app instance. It
-/// counts toward the total, but it is never removed. Other files in
-/// `directory` are ignored.
+/// Locked recordings count toward the limit but stay on disk. A recording
+/// with even one incomplete audio segment stays outside automatic cleanup.
 pub fn remove_old_recordings(directory: &Path, max_bytes: u64) {
-    let entries = match std::fs::read_dir(directory) {
-        Ok(entries) => entries,
-        Err(error) if error.kind() == io::ErrorKind::NotFound => return,
+    let mut recordings = match list_recordings(directory) {
+        Ok(files) => files,
         Err(error) => {
-            let directory = directory.display();
-            tracing::warn!(%error, %directory, "Could not list the debug recordings");
+            tracing::warn!(%error, "Could not list the debug recordings");
             return;
         }
     };
-    let mut recordings: Vec<_> = entries
-        .filter_map(|entry| {
-            let entry = entry.ok()?;
-            let order = recording_order(entry.file_name().to_str()?)?;
-            let size = entry.metadata().ok()?.len();
-            Some((order, entry.path(), size))
-        })
-        .collect();
-    recordings.sort();
-
-    let mut total: u64 = recordings.iter().map(|(_, _, size)| size).sum();
-    for (_, path, size) in recordings {
+    recordings.retain(|file| file.audio.is_empty());
+    let mut total: u64 = recordings.iter().map(|file| file.size).sum();
+    for file in recordings.into_iter().rev() {
+        let path = directory.join(file.name);
+        let size = file.size;
         if total <= max_bytes {
             break;
         }
@@ -582,7 +570,7 @@ pub fn remove_old_recordings(directory: &Path, max_bytes: u64) {
     }
 }
 
-/// A debug recording file.
+/// A debug recording and its microphone segments.
 #[derive(Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RecordingFile {
@@ -590,8 +578,11 @@ pub struct RecordingFile {
     /// The UTC start time from the file name, in milliseconds since the Unix
     /// epoch.
     pub started_at: i64,
-    /// The size of the file, in bytes.
+    /// The total size in bytes, including incomplete segments.
     pub size: u64,
+    /// Segment names in capture order. A `.part` suffix marks an interrupted write.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub audio: Vec<String>,
 }
 
 /// Lists the debug recordings in `directory`, newest first.
@@ -609,23 +600,46 @@ pub fn list_recordings(directory: &Path) -> io::Result<Vec<RecordingFile>> {
         Err(error) => return Err(error),
     };
     let mut recordings = Vec::new();
+    let mut segments = BTreeMap::<String, Vec<_>>::new();
     for entry in entries {
         let entry = entry?;
-        let Some(name) = entry.file_name().to_str().map(str::to_owned) else {
+        let Ok(name) = entry.file_name().into_string() else {
             continue;
         };
-        let (Some(order), Some(start)) = (recording_order(&name), recording_start(&name)) else {
+        if !entry.file_type()?.is_file() {
             continue;
-        };
-        let file = RecordingFile {
-            name,
-            started_at: start.unix_timestamp() * 1000,
-            size: entry.metadata()?.len(),
-        };
-        recordings.push((order, file));
+        }
+        if let Some((parent, index)) = segment_name(&name) {
+            let group = segments.entry(parent.to_owned()).or_default();
+            group.push((index, name, entry.metadata()?.len()));
+        } else if let (Some(order), Some(start)) = (recording_order(&name), recording_start(&name))
+        {
+            let file = RecordingFile {
+                name,
+                started_at: start.unix_timestamp() * 1000,
+                size: entry.metadata()?.len(),
+                audio: Vec::new(),
+            };
+            recordings.push((order, file));
+        }
     }
     recordings.sort_by(|(a, _), (b, _)| b.cmp(a));
+    for (_, file) in &mut recordings {
+        if let Some(mut group) = segments.remove(&file.name) {
+            group.sort();
+            for (_, name, size) in group {
+                file.size += size;
+                file.audio.push(name);
+            }
+        }
+    }
     Ok(recordings.into_iter().map(|(_, file)| file).collect())
+}
+
+fn segment_name(name: &str) -> Option<(&str, u32)> {
+    let name = name.strip_suffix(".part").unwrap_or(name);
+    let (parent, index) = name.strip_suffix(".flac")?.rsplit_once('.')?;
+    Some((parent, index.parse().ok()?))
 }
 
 /// The reasons why a debug recording file is not available.
@@ -639,22 +653,34 @@ pub enum RecordingFileError {
     Io(#[from] io::Error),
 }
 
-/// Removes the debug recording `name` from `directory`.
+/// Deletes a closed recording and all its audio segments.
 ///
 /// # Errors
 ///
-/// Fails with [`RecordingFileError::UnknownFile`] if `name` is not the name
-/// of a debug recording, so a name can't reach another file. Fails with
-/// [`RecordingFileError::BeingWritten`] if this or a second app instance
-/// writes the file, and with the I/O error if the file can't be removed.
+/// Returns the error from [`closed_recording`] or a file operation. If a
+/// segment cannot be removed, the debug file stays available for a retry.
 pub fn delete_recording(directory: &Path, name: &str) -> Result<(), RecordingFileError> {
-    if recording_start(name).is_none() {
-        return Err(RecordingFileError::UnknownFile);
+    let paths = recording_paths(directory, name, true)?;
+    for path in paths.into_iter().rev() {
+        std::fs::remove_file(path)?;
     }
-    match remove_unless_locked(&directory.join(name))? {
-        true => Ok(()),
-        false => Err(RecordingFileError::BeingWritten),
+    Ok(())
+}
+
+fn recording_paths(
+    directory: &Path,
+    name: &str,
+    include_audio: bool,
+) -> Result<Vec<PathBuf>, RecordingFileError> {
+    let mut paths = vec![closed_recording(directory, name)?];
+    if include_audio {
+        let group = list_recordings(directory)?
+            .into_iter()
+            .find(|file| file.name == name)
+            .ok_or(RecordingFileError::UnknownFile)?;
+        paths.extend(group.audio.iter().map(|segment| directory.join(segment)));
     }
+    Ok(paths)
 }
 
 /// Returns the path of the debug recording `name` in `directory` if no app

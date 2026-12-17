@@ -16,6 +16,7 @@ import app.tauri.plugin.Channel
 import app.tauri.plugin.Invoke
 import app.tauri.plugin.Plugin
 
+private const val MICROPHONE_ALIAS = "microphone"
 private const val LOCATION_ALIAS = "location"
 private const val NEARBY_DEVICES_ALIAS = "nearbyDevices"
 private const val NOTIFICATIONS_ALIAS = "notifications"
@@ -122,6 +123,7 @@ class CancelSppAttemptArgs {
             ],
             alias = LOCATION_ALIAS
         ),
+        Permission(strings = [Manifest.permission.RECORD_AUDIO], alias = MICROPHONE_ALIAS),
         Permission(strings = [Manifest.permission.BLUETOOTH_CONNECT], alias = NEARBY_DEVICES_ALIAS),
         Permission(strings = [Manifest.permission.POST_NOTIFICATIONS], alias = NOTIFICATIONS_ALIAS)
     ]
@@ -153,6 +155,35 @@ class UpdraftMobilePlugin(activity: Activity) : Plugin(activity) {
         } catch (error: Exception) {
             invoke.reject("Could not read document display name", error)
         }
+    }
+
+    @Command
+    fun requestMicrophone(invoke: Invoke) {
+        if (getPermissionState(MICROPHONE_ALIAS) == PermissionState.GRANTED) {
+            invoke.resolve()
+        } else {
+            requestPermissionForAlias(MICROPHONE_ALIAS, invoke, "microphoneResult")
+        }
+    }
+
+    @PermissionCallback
+    fun microphoneResult(invoke: Invoke) {
+        if (getPermissionState(MICROPHONE_ALIAS) == PermissionState.GRANTED) {
+            invoke.resolve()
+        } else {
+            invoke.reject("Microphone permission denied")
+        }
+    }
+
+    @Command
+    fun startAudio(invoke: Invoke) {
+        val args = invoke.parseArgs(StartAudioArgs::class.java)
+        MicrophoneService.start(application, args, invoke)
+    }
+
+    @Command
+    fun stopAudio(invoke: Invoke) {
+        MicrophoneService.stop(invoke)
     }
 
     @Command

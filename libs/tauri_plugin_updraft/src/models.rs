@@ -150,3 +150,33 @@ mod tests {
         assert_err!(result);
     }
 }
+
+/// The state of one microphone segment. Only `Recording` can have more samples.
+#[derive(Clone, Copy, Debug, Deserialize, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub enum AudioState {
+    Recording,
+    Stopped,
+    Budget,
+    Reserve,
+    Permission,
+    Gap,
+    Failed,
+}
+
+/// A position in a mono, 48 kHz FLAC segment.
+#[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct AudioEvent {
+    pub state: AudioState,
+    pub segment: String,
+    /// Number of frames submitted to the encoder.
+    pub frames: u64,
+    pub bytes: u64,
+    /// At most 100 MB remain for audio.
+    pub low: bool,
+    /// `CLOCK_MONOTONIC` at the capture frame, or at the report if no timestamp was available.
+    pub time_nanos: u64,
+    /// Hardware frame position from Android `AudioRecord`, relative to this segment.
+    pub capture_frame: Option<u64>,
+}

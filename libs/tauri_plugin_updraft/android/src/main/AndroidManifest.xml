@@ -15,7 +15,15 @@
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
+    <uses-feature android:name="android.hardware.microphone" android:required="false" />
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
+
     <application>
+        <service
+            android:name="aero.updraft.mobile.MicrophoneService"
+            android:exported="false"
+            android:foregroundServiceType="microphone" />
         <service
             android:name="aero.updraft.mobile.SessionService"
             android:exported="false"

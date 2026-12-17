@@ -10,8 +10,8 @@ the ratio between the tanks.
 
   import { m } from '#lib/paraglide/messages.js';
   import { SelectedValue } from '#lib/selected-value.svelte.js';
-  import { formatCapacity, formatWater } from '#lib/water.js';
-  import WaterBar from './WaterBar.svelte';
+  import { formatCapacity, formatTankVolume } from '#lib/tank-volume.js';
+  import TankBar from './TankBar.svelte';
 
   type Props = {
     /** The water in each tank, at least one. */
@@ -40,7 +40,7 @@ the ratio between the tanks.
   }
 </script>
 
-<WaterBar
+<TankBar
   label={m.water_label()}
   liters={water.shown}
   capacityLiters={capacity}
@@ -51,11 +51,11 @@ the ratio between the tanks.
   <div class="water">
     <span class="name">{m.water_label()}</span>
     <span class="value">
-      <strong>{formatWater(water.shown, capacity, unit)}</strong>
+      <strong>{formatTankVolume(water.shown, capacity, unit)}</strong>
       <small>/ {formatCapacity(capacity, unit)} {unit}</small>
     </span>
   </div>
-</WaterBar>
+</TankBar>
 {#if water.failed}<p role="alert">{m.water_save_failed()}</p>{/if}
 
 <style>

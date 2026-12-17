@@ -22,7 +22,7 @@ follow from them: the speed to fly (STF), the glide ratio (L/D), and the wing lo
   import { SelectedValue } from '#lib/selected-value.svelte.js';
   import SheetHeader from '#lib/SheetHeader.svelte';
   import StepButtons from '#lib/StepButtons.svelte';
-  import TankWaterRow from '#lib/TankWaterRow.svelte';
+  import TankRow from '#lib/TankRow.svelte';
   import TotalWaterBar from '#lib/TotalWaterBar.svelte';
   import { convertSpeed } from '#lib/units.js';
 
@@ -223,7 +223,7 @@ follow from them: the speed to fly (STF), the glide ratio (L/D), and the wing lo
         <ul {@attach (list) => list.scrollIntoView({ block: 'nearest' })}>
           {#each performance.water as tank (tank.name)}
             <li>
-              <TankWaterRow
+              <TankRow
                 {tank}
                 unit={units.volume}
                 setLiters={(liters) => setTankWater(tank.name, liters)}

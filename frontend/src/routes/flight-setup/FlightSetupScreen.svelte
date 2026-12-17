@@ -14,7 +14,7 @@
   import { formatDisplayQuantity, massQuantity } from '#lib/quantity.js';
   import ResponsiveCard from '#lib/ResponsiveCard.svelte';
   import ScreenScaffold from '#lib/ScreenScaffold.svelte';
-  import { formatWater } from '#lib/water.js';
+  import { formatTankVolume } from '#lib/tank-volume.js';
   import { configurationName } from '../aircraft/configuration-label.js';
   import { equipmentOnBoardHeading, equipmentOnBoardSummary } from '../aircraft/equipment-label.js';
   import TakeoffMassCard from './TakeoffMassCard.svelte';
@@ -53,7 +53,7 @@
     let liters = performance.water.reduce((total, tank) => total + tank.liters, 0);
     let capacity = performance.water.reduce((total, tank) => total + tank.capacityLiters, 0);
     if (liters === 0) return m.water_empty();
-    return `${formatWater(liters, capacity, units.volume)}\u00a0${units.volume}`;
+    return `${formatTankVolume(liters, capacity, units.volume)}\u00a0${units.volume}`;
   });
 
   function massText(kilograms: number): string {

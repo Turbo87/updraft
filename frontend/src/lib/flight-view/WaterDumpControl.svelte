@@ -12,7 +12,7 @@ the performance sheet.
 
   import { formatRemainingDumpTime } from '#lib/dump-time.js';
   import { m } from '#lib/paraglide/messages.js';
-  import { formatWater } from '#lib/water.js';
+  import { formatTankVolume } from '#lib/tank-volume.js';
 
   type Props = {
     performance: PublishedGlidePerformance;
@@ -29,9 +29,9 @@ the performance sheet.
   const capacity = $derived(
     performance.water.reduce((total, tank) => total + tank.capacityLiters, 0),
   );
-  const water = $derived(`${formatWater(liters, capacity, unit)} ${unit}`);
+  const water = $derived(`${formatTankVolume(liters, capacity, unit)} ${unit}`);
   /** The water with full tanks. The control reserves its width, so that it does not shrink. */
-  const fullWater = $derived(`${formatWater(capacity, capacity, unit)} ${unit}`);
+  const fullWater = $derived(`${formatTankVolume(capacity, capacity, unit)} ${unit}`);
   const time = $derived(dump && `${formatRemainingDumpTime(dump.remainingSeconds)} min`);
   let failed = $state(false);
 

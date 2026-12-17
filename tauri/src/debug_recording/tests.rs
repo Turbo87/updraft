@@ -411,6 +411,7 @@ async fn status_names_the_file_that_is_being_written() {
     assert_eq!(names.len(), 1);
     let expected = DebugRecordingStatus {
         active_file: Some(names[0].clone()),
+        audio: None,
         last_error: None,
     };
     assert_eq!(started, expected);

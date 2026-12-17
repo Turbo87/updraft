@@ -17,6 +17,7 @@ use tokio::sync::{oneshot, watch};
 use updraft_core::{ConnectionSpec, Topic};
 use updraft_debug_recording::{Dissector, InterfaceId, PcapNgWriteError, Writer};
 
+mod audio;
 pub mod commands;
 #[cfg(test)]
 pub(crate) mod tests;
@@ -56,6 +57,11 @@ pub fn monotonic_now() -> Duration {
 type SourceKey = u64;
 
 enum Command {
+    #[cfg(any(target_os = "android", test))]
+    Microphone(audio::Microphone),
+    #[cfg(any(target_os = "android", test))]
+    AudioEvent(tauri_plugin_updraft::AudioEvent),
+    SetAudio(bool, oneshot::Sender<anyhow::Result<()>>),
     Start {
         utc: OffsetDateTime,
         started_at: Duration,
@@ -83,6 +89,9 @@ pub struct DebugRecordingStatus {
     /// The error that prevented or stopped the last recording. It stays
     /// until the next start.
     pub last_error: Option<String>,
+    /// Available only on platforms that support microphone recording.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub audio: Option<audio::AudioStatus>,
 }
 
 /// Starts and stops debug recordings and creates their sources.
@@ -119,6 +128,7 @@ impl DebugRecorder {
             flush_interval,
             active: active.clone(),
             sources: BTreeMap::new(),
+            microphone: None,
             recording: None,
             status: status_sender,
         };
@@ -313,18 +323,21 @@ struct Worker {
     active: Arc<AtomicBool>,
     /// The interface description of each source that exists.
     sources: BTreeMap<SourceKey, String>,
+    microphone: Option<audio::Microphone>,
     recording: Option<Recording>,
     status: watch::Sender<DebugRecordingStatus>,
 }
 
 struct Recording {
-    writer: Writer<File>,
+    writer: Writer<Arc<File>>,
+    file: Arc<File>,
     path: PathBuf,
     /// The UTC at the start of the file, since the Unix epoch.
     started_utc: Duration,
     /// The monotonic time at the start of the file.
     started_at: Duration,
     interfaces: BTreeMap<SourceKey, InterfaceId>,
+    audio_interface: Option<InterfaceId>,
     next_flush: Instant,
 }
 
@@ -353,6 +366,17 @@ impl Worker {
 
     fn handle(&mut self, command: Command) {
         match command {
+            #[cfg(any(target_os = "android", test))]
+            Command::Microphone(mic) => {
+                self.microphone = Some(mic);
+                self.status
+                    .send_modify(|current| current.audio = self.audio_status());
+            }
+            #[cfg(any(target_os = "android", test))]
+            Command::AudioEvent(event) => self.audio_event(event),
+            Command::SetAudio(enabled, done) => {
+                let _ = done.send(self.set_audio(enabled));
+            }
             Command::Start { utc, started_at } => {
                 self.finish();
                 match self.begin(utc, started_at) {
@@ -366,15 +390,18 @@ impl Worker {
                         self.recording = Some(recording);
                         self.active.store(true, Ordering::Relaxed);
                         self.publish(DebugRecordingStatus {
+                            audio: self.audio_status(),
                             active_file,
                             last_error: None,
                         });
+                        self.start_audio();
                     }
                     Err(error) => {
                         let directory = self.directory.display();
                         tracing::warn!(%error, %directory, "Could not start the debug recording");
                         self.active.store(false, Ordering::Relaxed);
                         self.publish(DebugRecordingStatus {
+                            audio: self.audio_status(),
                             active_file: None,
                             last_error: Some(error.to_string()),
                         });
@@ -386,6 +413,7 @@ impl Worker {
                 self.active.store(false, Ordering::Relaxed);
                 let last_error = self.status.borrow().last_error.clone();
                 self.publish(DebugRecordingStatus {
+                    audio: self.audio_status(),
                     active_file: None,
                     last_error,
                 });
@@ -442,17 +470,20 @@ impl Worker {
             .map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error))?;
         let (file, path) = create_recording_file(&self.directory, utc)?;
 
-        let mut writer = Writer::new(file, &self.user_application)?;
+        let file = Arc::new(file);
+        let mut writer = Writer::new(file.clone(), &self.user_application)?;
         let mut interfaces = BTreeMap::new();
         for (&source, description) in &self.sources {
             interfaces.insert(source, writer.add_interface(description)?);
         }
         Ok(Recording {
             writer,
+            file,
             path,
             started_utc,
             started_at,
             interfaces,
+            audio_interface: None,
             next_flush: Instant::now() + self.flush_interval,
         })
     }
@@ -468,6 +499,7 @@ impl Worker {
     }
 
     fn finish(&mut self) {
+        self.finish_audio();
         let Some(recording) = self.recording.take() else {
             return;
         };
@@ -485,8 +517,10 @@ impl Worker {
             let path = recording.path.display();
             tracing::warn!(%error, %path, "Could not write the debug recording");
         }
+        self.finish_audio();
         self.active.store(false, Ordering::Relaxed);
         self.publish(DebugRecordingStatus {
+            audio: self.audio_status(),
             active_file: None,
             last_error: Some(error.to_string()),
         });

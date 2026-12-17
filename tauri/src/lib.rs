@@ -192,6 +192,7 @@ pub fn run() {
             ipc::reorder_external_devices,
             ipc::edit_external_device,
             ipc::set_external_device_enabled,
+            debug_recording::commands::set_debug_audio,
             debug_recording::commands::list_debug_recordings,
             debug_recording::commands::delete_debug_recording,
             debug_recording::commands::share_debug_recording,
@@ -300,6 +301,8 @@ pub fn run() {
                     std::time::Duration::from_millis(100),
                 )
             };
+            #[cfg(target_os = "android")]
+            recorder.connect_microphone(app.handle().clone(), &app.path().app_config_dir()?);
             recorder.follow_setting(&handle);
             #[cfg(target_os = "android")]
             let gps_recording = recorder.internal_gps();

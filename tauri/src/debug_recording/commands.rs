@@ -60,6 +60,40 @@ pub fn unsubscribe_debug_recording_status(
     state.subscribers.lock().unwrap().remove(&channel_id);
 }
 
+/// Changes the saved microphone preference and applies it to the current recording.
+///
+/// # Errors
+///
+/// Fails if Android denies access or the recorder cannot apply the change.
+#[tauri::command]
+pub async fn set_debug_audio<R: tauri::Runtime>(
+    enabled: bool,
+    app: tauri::AppHandle<R>,
+    recorder: tauri::State<'_, DebugRecorder>,
+) -> Result<(), &'static str> {
+    #[cfg(target_os = "android")]
+    if enabled {
+        use tauri_plugin_updraft::UpdraftMobileExt;
+        tauri::async_runtime::spawn_blocking(move || app.updraft_mobile().request_microphone())
+            .await
+            .map_err(|_| "Could not request microphone access")?
+            .map_err(|_| "Microphone permission denied")?;
+    }
+    #[cfg(desktop)]
+    drop(app);
+    let (done, receiver) = tokio::sync::oneshot::channel();
+    let _ = recorder
+        .commands
+        .send(super::Command::SetAudio(enabled, done));
+    receiver
+        .await
+        .map_err(|_| "Debug recorder unavailable")?
+        .map_err(|error| {
+            tracing::warn!(%error, "Could not change microphone recording");
+            "Could not change microphone recording"
+        })
+}
+
 #[tauri::command]
 pub async fn list_debug_recordings(
     recorder: tauri::State<'_, DebugRecorder>,

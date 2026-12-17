@@ -1,4 +1,4 @@
-use crate::PositiveMass;
+use crate::{MassItem, MassPart, PositiveMass, Water, WaterTanks};
 use serde::{Deserialize, Deserializer, Serialize};
 use updraft_aircraft_presets as presets;
 use updraft_units::{Length, Mass};
@@ -56,6 +56,38 @@ impl<'de> Deserialize<'de> for CenterOfGravityRange {
 
         let fields = Fields::deserialize(deserializer)?;
         Self::new(fields.forward_meters, fields.aft_meters).map_err(serde::de::Error::custom)
+    }
+}
+
+impl CenterOfGravityLimits {
+    /// Returns the limits at a total mass.
+    ///
+    /// The limits between two masses are interpolated. Below the lowest mass and above the
+    /// highest mass, the limits of this mass are valid.
+    fn at(&self, kilograms: f64) -> CenterOfGravityRange {
+        let limits = match self {
+            Self::AllMasses { range } => return *range,
+            Self::ByMass { limits } => &limits.0,
+        };
+        let index = limits.partition_point(|limit| limit.mass.0 <= kilograms);
+        let (Some(lower), Some(higher)) = (index.checked_sub(1), limits.get(index)) else {
+            return limits[index.min(limits.len() - 1)].range;
+        };
+        let lower = limits[lower];
+        let share = (kilograms - lower.mass.0) / (higher.mass.0 - lower.mass.0);
+        let between = |lower: f64, higher: f64| lower + share * (higher - lower);
+        CenterOfGravityRange {
+            forward_meters: between(lower.range.forward_meters, higher.range.forward_meters),
+            aft_meters: between(lower.range.aft_meters, higher.range.aft_meters),
+        }
+    }
+
+    /// Returns the highest mass of limits by mass. Limits for all masses have none.
+    fn max_mass(&self) -> Option<PositiveMass> {
+        match self {
+            Self::AllMasses { .. } => None,
+            Self::ByMass { limits } => limits.0.last().map(|limit| limit.mass),
+        }
     }
 }
 
@@ -142,6 +174,164 @@ pub enum InvalidLimits {
     Count,
     #[error("The masses of the limits must be in ascending order")]
     Order,
+}
+
+/// The center of gravity of the active aircraft with everything on board.
+///
+/// It is for information only. The flight manual has priority.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(
+    tag = "type",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase"
+)]
+pub enum CenterOfGravity {
+    /// Updraft cannot calculate it, because values are missing.
+    Missing {
+        /// The parts on board without an arm.
+        arms: Vec<MassPart>,
+        /// Whether the active configuration has no limits.
+        limits: bool,
+    },
+    Known {
+        current: CenterOfGravityPoint,
+        /// `null` if the aircraft is within the limits.
+        problem: Option<CenterOfGravityProblem>,
+        limits: CenterOfGravityLimits,
+        /// `null` without water that the pilot can dump in flight.
+        dump: Option<CenterOfGravityDump>,
+    },
+}
+
+/// The center of gravity at one total mass.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(rename_all = "camelCase")]
+pub struct CenterOfGravityPoint {
+    pub kilograms: f64,
+    /// The distance behind the reference datum. It is negative in front of the datum.
+    pub arm_meters: f64,
+    /// The limits at this mass.
+    pub range: CenterOfGravityRange,
+}
+
+impl CenterOfGravityPoint {
+    /// Returns the violated limit of the arm.
+    fn arm_problem(&self) -> Option<CenterOfGravityProblem> {
+        if self.arm_meters < self.range.forward_meters {
+            Some(CenterOfGravityProblem::TooFarForward)
+        } else if self.arm_meters > self.range.aft_meters {
+            Some(CenterOfGravityProblem::TooFarAft)
+        } else {
+            None
+        }
+    }
+}
+
+/// The reason why an aircraft is outside the limits of the center of gravity.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(rename_all = "camelCase")]
+pub enum CenterOfGravityProblem {
+    TooFarForward,
+    TooFarAft,
+    /// The mass is higher than the highest mass of the limits. Limits for all masses end at
+    /// the maximum takeoff mass.
+    MassTooHigh,
+}
+
+/// The center of gravity while the pilot dumps all water that can dump in flight.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(rename_all = "camelCase")]
+pub struct CenterOfGravityDump {
+    /// The points from the current one to the end. The list is empty if the dump time of a
+    /// tank with water is not known.
+    pub path: Vec<CenterOfGravityPoint>,
+    /// The point after the dump. Only water that cannot dump in flight stays on board.
+    pub end: CenterOfGravityPoint,
+    /// The first violated limit of the arm on the path or at its end.
+    pub problem: Option<CenterOfGravityProblem>,
+}
+
+/// The sum of the masses of some parts and of their moments about the reference datum.
+#[derive(Clone, Copy, Debug, Default)]
+struct Moment {
+    kilograms: f64,
+    kilogram_meters: f64,
+}
+
+impl Moment {
+    fn add(&mut self, kilograms: f64, arm_meters: f64) {
+        self.kilograms += kilograms;
+        self.kilogram_meters += kilograms * arm_meters;
+    }
+}
+
+impl CenterOfGravity {
+    /// Calculates the center of gravity of everything on board.
+    ///
+    /// `items` has one item for each part, also for the water in each tank.
+    pub(crate) fn new(
+        items: &[MassItem],
+        limits: Option<CenterOfGravityLimits>,
+        max_takeoff_mass: Option<PositiveMass>,
+        water: &Water,
+        tanks: &WaterTanks,
+    ) -> Self {
+        let missing = items.iter().filter(|item| item.arm_meters.is_none());
+        let arms: Vec<_> = missing.map(|item| item.part.clone()).collect();
+        let limits = match limits {
+            Some(limits) if arms.is_empty() => limits,
+            limits => {
+                let limits = limits.is_none();
+                return Self::Missing { arms, limits };
+            }
+        };
+
+        let mut without_water = Moment::default();
+        for item in items {
+            if !matches!(item.part, MassPart::Water { .. }) {
+                without_water.add(item.kilograms, item.arm_meters.unwrap_or_default());
+            }
+        }
+        let point = |water: &Water| {
+            let mut moment = without_water;
+            for tank in tanks.iter() {
+                let arm = tank.arm_meters.unwrap_or_default();
+                moment.add(water.in_tank(tank), arm);
+            }
+            CenterOfGravityPoint {
+                kilograms: moment.kilograms,
+                arm_meters: moment.kilogram_meters / moment.kilograms,
+                range: limits.at(moment.kilograms),
+            }
+        };
+
+        let current = point(water);
+        let max_mass = limits.max_mass().or(max_takeoff_mass);
+        let too_heavy = max_mass.is_some_and(|max_mass| current.kilograms > max_mass.0);
+        let dumped = water.after_complete_dump(tanks);
+        let dump = (dumped != *water).then(|| {
+            let end = point(&dumped);
+            let path: Vec<_> = water.dump_steps(tanks).iter().map(point).collect();
+            let problem = path.iter().find_map(CenterOfGravityPoint::arm_problem);
+            CenterOfGravityDump {
+                problem: problem.or(end.arm_problem()),
+                path,
+                end,
+            }
+        });
+        Self::Known {
+            problem: current
+                .arm_problem()
+                .or(too_heavy.then_some(CenterOfGravityProblem::MassTooHigh)),
+            current,
+            limits,
+            dump,
+        }
+    }
 }
 
 /// A seat of an aircraft.

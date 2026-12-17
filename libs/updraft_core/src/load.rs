@@ -1,4 +1,7 @@
-use crate::{AircraftProfiles, Engine, Pilot, PositiveMass, PublishedEquipment, SeatLayout, Water};
+use crate::{
+    AircraftProfiles, CenterOfGravity, Engine, Equipment, Pilot, PositiveMass, Seat, SeatLayout,
+    TrimBallast, Water,
+};
 use serde::{Deserialize, Deserializer, Serialize};
 use updraft_units::Mass;
 
@@ -151,6 +154,7 @@ pub struct TakeoffMass {
     pub total_kilograms: f64,
     /// The maximum takeoff mass, or `null` if the active configuration has none.
     pub max: Option<PositiveMass>,
+    pub center_of_gravity: CenterOfGravity,
 }
 
 /// One part of the [`TakeoffMass`].
@@ -160,6 +164,10 @@ pub struct TakeoffMass {
 pub struct MassItem {
     pub part: MassPart,
     pub kilograms: f64,
+    /// The distance behind the reference datum, or `None` if it is not known. Clients do
+    /// not need it, because [`CenterOfGravity`] names the missing arms.
+    #[serde(skip)]
+    pub arm_meters: Option<f64>,
 }
 
 /// The part that a [`MassItem`] belongs to.
@@ -199,57 +207,73 @@ impl TakeoffMass {
         load: &Load,
         water: &Water,
     ) -> Option<Self> {
-        let item = |part, kilograms| MassItem { part, kilograms };
-        let second_person = load.second_person;
-        let tanks = aircraft.active_water_tanks();
-        let water = tanks.iter().map(|tank| {
-            let name = tank.name.clone();
-            item(MassPart::Water { tank: name }, water.in_tank(tank))
-        });
+        let item = |part, kilograms, arm_meters| MassItem {
+            part,
+            kilograms,
+            arm_meters,
+        };
+        let empty_mass = aircraft.active_empty_mass()?;
+        let mut items = vec![item(
+            MassPart::EmptyAircraft,
+            empty_mass.mass.0,
+            aircraft.active_empty_arm_meters(),
+        )];
 
         let equipment = aircraft.active_equipment().into_iter();
         let equipment = equipment.filter(|equipment| equipment.on_board);
-        let equipment = equipment.map(
-            |PublishedEquipment {
-                 item: equipment, ..
-             }| {
-                let mass = equipment.mass.0;
-                item(
-                    MassPart::Equipment {
-                        name: equipment.name,
-                    },
-                    mass,
-                )
-            },
-        );
-        let trim_ballast = aircraft.active_trim_ballast().into_iter().map(|ballast| {
-            let mass = ballast.kilograms();
-            item(
-                MassPart::TrimBallast {
-                    name: ballast.ballast.name,
-                },
+        items.extend(equipment.map(|equipment| {
+            let Equipment {
+                name,
                 mass,
-            )
-        });
+                arm_meters,
+            } = equipment.item;
+            item(MassPart::Equipment { name }, mass.0, arm_meters)
+        }));
+        items.extend(aircraft.active_trim_ballast().into_iter().map(|ballast| {
+            let kilograms = ballast.kilograms();
+            let TrimBallast {
+                name, arm_meters, ..
+            } = ballast.ballast;
+            item(MassPart::TrimBallast { name }, kilograms, arm_meters)
+        }));
 
-        let empty_mass = aircraft.active_empty_mass()?;
-        let mut items = vec![item(MassPart::EmptyAircraft, empty_mass.mass.0)];
-        items.extend(equipment);
-        items.extend(trim_ballast);
-        items.push(item(MassPart::Pilot, pilot.mass.0));
-        items.extend(second_person.map(|person| item(MassPart::SecondPerson, person.mass.0)));
-        items.push(item(MassPart::Baggage, load.baggage.0));
+        let arms = aircraft.active_seat_arms();
+        let (pilot_seat, second_seat) = match (aircraft.active_seats(), load.second_person) {
+            (SeatLayout::Tandem, Some(person)) if person.in_front => (Seat::Rear, Seat::Front),
+            (SeatLayout::Tandem, _) => (Seat::Front, Seat::Rear),
+            (SeatLayout::One | SeatLayout::SideBySide, _) => (Seat::Front, Seat::Front),
+        };
+        items.push(item(MassPart::Pilot, pilot.mass.0, arms.of(pilot_seat)));
+        items.extend(
+            load.second_person
+                .map(|person| item(MassPart::SecondPerson, person.mass.0, arms.of(second_seat))),
+        );
+
+        let baggage_arm = aircraft.active_baggage_arm_meters();
+        items.push(item(MassPart::Baggage, load.baggage.0, baggage_arm));
         let fuel_density = aircraft.active_engine().and_then(Engine::fuel_density);
-        items
-            .extend(fuel_density.map(|density| item(MassPart::Fuel, load.fuel_liters.0 * density)));
-        items.extend(water);
+        items.extend(fuel_density.map(|density| {
+            let kilograms = load.fuel_liters.0 * density;
+            item(MassPart::Fuel, kilograms, aircraft.active_fuel_arm_meters())
+        }));
+
+        let tanks = aircraft.active_water_tanks();
+        items.extend(tanks.iter().map(|tank| {
+            let part = MassPart::Water {
+                tank: tank.name.clone(),
+            };
+            item(part, water.in_tank(tank), tank.arm_meters)
+        }));
         items.retain(|item| item.kilograms > 0.);
 
+        let max = aircraft.active_max_takeoff_mass();
+        let limits = aircraft.active_center_of_gravity_limits();
         Some(Self {
             total_kilograms: items.iter().map(|item| item.kilograms).sum(),
+            center_of_gravity: CenterOfGravity::new(&items, limits, max, water, &tanks),
             items,
             empty_mass_from_preset: empty_mass.from_preset,
-            max: aircraft.active_max_takeoff_mass(),
+            max,
         })
     }
 

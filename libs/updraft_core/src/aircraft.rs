@@ -287,6 +287,37 @@ impl AircraftProfiles {
         aircraft.max_takeoff_mass(configuration)
     }
 
+    /// Returns the arm of the empty aircraft in the active configuration.
+    pub fn active_empty_arm_meters(&self) -> Option<f64> {
+        let (_, configuration) = self.active()?;
+        configuration.empty_arm_meters
+    }
+
+    /// Returns the limits of the center of gravity of the active configuration, or `None`
+    /// if it has none.
+    pub fn active_center_of_gravity_limits(&self) -> Option<CenterOfGravityLimits> {
+        let (aircraft, configuration) = self.active()?;
+        aircraft.center_of_gravity_limits(configuration)
+    }
+
+    /// Returns the known arms of the seats of the active aircraft.
+    pub fn active_seat_arms(&self) -> SeatArms {
+        let aircraft = self.active().map(|(aircraft, _)| aircraft);
+        aircraft.map_or_else(SeatArms::default, Aircraft::seat_arms)
+    }
+
+    /// Returns the arm of the baggage in the active aircraft.
+    pub fn active_baggage_arm_meters(&self) -> Option<f64> {
+        let (aircraft, _) = self.active()?;
+        aircraft.baggage_arm_meters()
+    }
+
+    /// Returns the arm of the fuel in the active aircraft.
+    pub fn active_fuel_arm_meters(&self) -> Option<f64> {
+        let (aircraft, _) = self.active()?;
+        aircraft.fuel.or(aircraft.preset_fuel()).arm_meters
+    }
+
     /// Returns the seats of the active aircraft. Unknown seats count as one seat.
     pub fn active_seats(&self) -> SeatLayout {
         self.active()
@@ -791,6 +822,16 @@ impl Aircraft {
         seats.map(SeatArms::from).unwrap_or_default()
     }
 
+    /// Returns the own arms of the seats with the missing arms from the preset.
+    fn seat_arms(&self) -> SeatArms {
+        self.seat_arms.or(self.preset_seat_arms())
+    }
+
+    /// Returns the own arm of the baggage, or the arm from the preset.
+    fn baggage_arm_meters(&self) -> Option<f64> {
+        self.baggage_arm_meters.or(self.preset_baggage_arm_meters())
+    }
+
     fn preset_baggage_arm_meters(&self) -> Option<f64> {
         self.preset()?.baggage_arm.map(Length::as_meters)
     }
@@ -1085,9 +1126,9 @@ impl Aircraft {
             preset_type_name,
             seats: self.seats(),
             preset_seats: self.preset_seats(),
-            seat_arms: self.seat_arms.or(self.preset_seat_arms()),
+            seat_arms: self.seat_arms(),
             preset_seat_arms: self.preset_seat_arms(),
-            baggage_arm_meters: self.baggage_arm_meters.or(self.preset_baggage_arm_meters()),
+            baggage_arm_meters: self.baggage_arm_meters(),
             preset_baggage_arm_meters: self.preset_baggage_arm_meters(),
             engine: self.engine(),
             preset_engine: self.preset_engine(),

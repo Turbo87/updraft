@@ -1,0 +1,36 @@
+---
+source: libs/updraft_core/src/core_tests/center_of_gravity.rs
+expression: center_of_gravity(&core)
+---
+{
+  "current": {
+    "armMeters": 0.23333333333333334,
+    "kilograms": 450.0,
+    "range": {
+      "aftMeters": 0.4,
+      "forwardMeters": 0.15
+    }
+  },
+  "dump": null,
+  "limits": {
+    "limits": [
+      {
+        "mass": 400.0,
+        "range": {
+          "aftMeters": 0.4,
+          "forwardMeters": 0.1
+        }
+      },
+      {
+        "mass": 600.0,
+        "range": {
+          "aftMeters": 0.4,
+          "forwardMeters": 0.3
+        }
+      }
+    ],
+    "type": "byMass"
+  },
+  "problem": null,
+  "type": "known"
+}

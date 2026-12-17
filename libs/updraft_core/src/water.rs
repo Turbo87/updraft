@@ -100,6 +100,49 @@ impl Water {
         water
     }
 
+    /// Returns the water that cannot dump in flight.
+    pub fn after_complete_dump(&self, tanks: &WaterTanks) -> Self {
+        let mut water = self.clone();
+        for tank in tanks.iter().filter(|tank| tank.dump.is_some()) {
+            water.insert(tank.key(), 0.);
+        }
+        water
+    }
+
+    /// Returns the water at several times of a complete dump, from the start to the end.
+    ///
+    /// The steps contain each time when a tank runs empty. They are empty if a tank with
+    /// water can dump in flight, but its dump time is not known.
+    pub fn dump_steps(&self, tanks: &WaterTanks) -> Vec<Self> {
+        /// The steps while the same tanks dump. The path of the center of gravity between
+        /// them is only slightly curved.
+        const STEPS: u32 = 8;
+
+        let tanks_with_water = tanks.iter().filter(|tank| self.in_tank(tank) > 0.);
+        let dumping = tanks_with_water.filter(|tank| tank.dump.is_some());
+        let empty_after = dumping.map(|tank| {
+            Some(self.in_tank(tank) / tank.capacity_liters * tank.dump_time_seconds()?)
+        });
+        let Some(mut empty_after) = empty_after.collect::<Option<Vec<_>>>() else {
+            return Vec::new();
+        };
+        empty_after.sort_by(f64::total_cmp);
+        empty_after.dedup();
+
+        let mut steps = vec![self.clone()];
+        let mut start = 0.;
+        for end in empty_after {
+            let seconds =
+                (1..=STEPS).map(|step| start + (end - start) * f64::from(step) / f64::from(STEPS));
+            steps.extend(seconds.map(|seconds| self.after_dump(seconds, tanks)));
+            start = end;
+        }
+        // Rounding errors can leave a very small amount in the last tank.
+        steps.pop();
+        steps.push(self.after_complete_dump(tanks));
+        steps
+    }
+
     /// Returns the seconds of a dump until the last tank with a dump time is empty.
     ///
     /// Returns `None` if no tank has a dump time.

@@ -119,7 +119,42 @@ the equipment, and the trim ballast then have no effect.
 The polar at this mass gives netto, the arrival heights, and the figures of the
 [performance sheet](flight-view.md#performance-sheet).
 
+## Center of gravity
+
+The center of gravity is the mean [arm](../../CONTEXT.md) of all parts of the takeoff mass,
+weighted by their masses. The [limits](aircraft.md#center-of-gravity) of the active
+configuration say where it must be. The result is for information only. The flight manual
+has priority.
+
+Updraft calculates the center of gravity only with an empty mass, the limits, and the arm
+of each part on board. Otherwise, it names the missing values. A result without one part can
+look safe and be wrong. The typical empty mass of a preset is sufficient, but then the result
+is an estimate, like the takeoff mass.
+
+The aircraft can be outside the limits for these reasons:
+
+- The center of gravity is too far forward or too far aft.
+- The mass is higher than the highest mass of the limits. Limits for all masses end at the
+  maximum takeoff mass.
+
+Limits between two masses are interpolated. Below the lowest mass of the limits, the limits
+of this mass are valid.
+
+### Water dump
+
+A dump of the water moves the center of gravity, often to the rear. An aircraft that is
+within the limits for the takeoff can therefore be outside the limits later. Updraft also
+calculates the center of gravity after a complete dump, while the aircraft has water that
+the pilot can dump in flight. Water in all other tanks stays on board.
+
+The path to this point depends on the dump time of each tank. For example, a small tail tank
+that is empty first moves the center of gravity forward for a short time. Updraft checks the
+limits of the arm on the complete path. It uses the same constant rates as the [water
+dump](flight-view.md#water-dump). While the dump time of a tank with water is not known,
+Updraft checks only the end.
+
 ## Ownership and updates
 
-The core owns the load and calculates the takeoff mass. The `load` topic publishes the load
-and the takeoff mass with the mass of each part.
+The core owns the load and calculates the takeoff mass and the center of gravity. The `load`
+topic publishes the load and the takeoff mass with the mass of each part and the center of
+gravity.

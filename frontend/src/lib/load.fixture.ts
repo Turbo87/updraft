@@ -23,5 +23,6 @@ export function takeoffMassFixture(items: MassItem[] = [], max: number | null = 
     emptyMassFromPreset: false,
     totalKilograms: all.reduce((sum, item) => sum + item.kilograms, 0),
     max,
+    centerOfGravity: { type: 'missing', arms: [{ type: 'emptyAircraft' }], limits: false },
   };
 }

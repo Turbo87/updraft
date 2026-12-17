@@ -138,8 +138,8 @@ the [display units](settings.md#display-units):
   the fuel in the [flight setup](flight-setup.md#fuel).
 - **Consumption:** the volume that the engine uses in one hour. No calculation uses it yet.
 - **Arm:** the distance behind the reference datum of the flight manual, with the same
-  button for the sign as for the [equipment](#equipment-and-ballast). No calculation uses it
-  yet.
+  button for the sign as for the [equipment](#equipment-and-ballast). It is only for the
+  [center of gravity](flight-setup.md#center-of-gravity).
 
 Updraft saves each value when the pilot leaves the field, like a text on the identity page.
 The capacity and the consumption must be above zero. An empty field or the button beside it
@@ -165,7 +165,8 @@ the sheet removes the item without a confirmation. A button below each list adds
   piece is 1 kg. One piece cannot be heavier than the maximum mass.
 - **Arm:** the optional distance behind the reference datum of the flight manual. It is
   negative in front of the datum. A button changes the sign, because the number keyboard of
-  some phones has no minus key. No calculation uses the arm yet.
+  some phones has no minus key. The arm is only for the
+  [center of gravity](flight-setup.md#center-of-gravity).
 
 Each item of a list has a different name, because the name identifies the item. Uppercase
 and lowercase letters make no difference.

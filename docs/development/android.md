@@ -52,11 +52,12 @@ the same Rust quit sequence. This sequence runs the shutdown steps, for
 example the debug recording drain, before the platform exit. Only the first
 quit request runs the sequence.
 
-The notification action sends its quit request to `SessionService`. The
-service forwards the request to Rust on a channel that the session receives
-when it starts. Without that channel, the service quits at once. If the
-process still runs 5 s after the request, the service quits without Rust.
-The notification action must always end the app.
+The notification action sends its quit request to `SessionService`. Android
+can destroy the activity while the microphone still records. The service
+therefore asks the microphone to stop directly. It waits up to 1.5 s for
+the encoder to finish the FLAC file before it forwards the request to Rust.
+Without a Rust channel, the service then quits on its own. If the process
+still runs 5 s after the notification action, the service ends it.
 
 ## Permissions
 

@@ -30,7 +30,9 @@ class MicrophoneService : Service() {
             running = capture
             capture.thread = Thread({
                 val result = capture.recording.record()
-                capture.result = result
+                // A stop command can arrive before Rust receives the final event.
+                lastResult = result
+                current = null
                 stopSelf(startId)
                 capture.args.events.sendObject(result)
             }, "updraft-microphone").apply { start() }
@@ -72,12 +74,21 @@ class MicrophoneService : Service() {
 
     private class Capture(context: Context, val args: StartAudioArgs, val start: Invoke) {
         val recording = MicrophoneRecording(context, args)
-        lateinit var thread: Thread
-        var result: Map<String, Any?>? = null
+        var thread: Thread? = null
+
+        fun stop(onComplete: (timedOut: Boolean) -> Unit) {
+            recording.stopping = true
+            val worker = thread
+            Thread({
+                worker?.join(1500)
+                onComplete(worker?.isAlive == true)
+            }, "updraft-stop-microphone").start()
+        }
     }
 
     companion object {
         @Volatile private var current: Capture? = null
+        private var lastResult: Map<String, Any?>? = null
 
         /** The recorder serializes starts and waits for each stop before it opens a new file. */
         internal fun start(context: Context, args: StartAudioArgs, invoke: Invoke) {
@@ -89,6 +100,7 @@ class MicrophoneService : Service() {
                 invoke.reject("A microphone recording is still open")
                 return
             }
+            lastResult = null
             current = Capture(context, args, invoke)
             try {
                 val service = Intent(context, MicrophoneService::class.java)
@@ -99,22 +111,30 @@ class MicrophoneService : Service() {
             }
         }
 
+        /** The notification can request shutdown after Android destroys the activity. */
+        internal fun stopForQuit(onStopped: () -> Unit) {
+            val capture = current
+            if (capture == null) {
+                onStopped()
+                return
+            }
+            capture.stop { onStopped() }
+        }
+
         internal fun stop(invoke: Invoke) {
             val capture = current
             if (capture == null) {
-                invoke.resolve()
+                val result = lastResult
+                if (result == null) invoke.resolve() else invoke.resolveObject(result)
                 return
             }
-            capture.recording.stopping = true
-            Thread({
-                capture.thread.join(1500)
-                if (capture.thread.isAlive) {
+            capture.stop { timedOut ->
+                if (timedOut) {
                     invoke.reject("The microphone did not stop in time")
                 } else {
-                    current = null
-                    invoke.resolveObject(checkNotNull(capture.result))
+                    invoke.resolveObject(checkNotNull(lastResult))
                 }
-            }, "updraft-stop-microphone").start()
+            }
         }
     }
 }

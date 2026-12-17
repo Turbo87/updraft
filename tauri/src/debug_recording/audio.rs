@@ -178,9 +178,6 @@ impl Worker {
         let current = segment.belongs_to(self.recording.as_ref());
         if event.state != AudioState::Recording {
             mic.segment = None;
-            if let Err(error) = mic.capture.stop() {
-                tracing::warn!(%error, "Could not release the microphone");
-            }
         }
         if current {
             self.report_audio(event);
@@ -315,6 +312,7 @@ mod tests {
     struct TestCapture {
         starts: mpsc::Sender<(String, u64)>,
         timeout: bool,
+        stop_requested: std::cell::Cell<bool>,
     }
 
     impl Capture for TestCapture {
@@ -324,11 +322,13 @@ mod tests {
             segment: &str,
             previous_bytes: u64,
         ) -> anyhow::Result<Option<AudioEvent>> {
+            self.stop_requested.set(false);
             self.starts.send((segment.to_owned(), previous_bytes))?;
             Ok(None)
         }
 
         fn stop(&self) -> anyhow::Result<Option<AudioEvent>> {
+            assert!(!self.stop_requested.replace(true), "duplicate stop request");
             anyhow::ensure!(!self.timeout, "stop timeout");
             Ok(None)
         }
@@ -342,6 +342,7 @@ mod tests {
             Box::new(TestCapture {
                 starts: sender,
                 timeout,
+                stop_requested: Default::default(),
             }),
         );
         assert_ok!(recorder.commands.send(Command::Microphone(mic)));
@@ -435,8 +436,11 @@ mod tests {
                 .send(event(segment.clone(), AudioState::Stopped))
         );
         assert_ok!(recorder.stop().blocking_recv());
-        assert!(logs_contain("Could not release the microphone"));
         assert_ok!(delete_recording(dir, name));
+        recorder.start();
+        let (next, _) = assert_ok!(starts.recv_timeout(Duration::from_secs(5)));
+        assert_ok!(recorder.commands.send(event(next, AudioState::Stopped)));
+        assert_ok!(recorder.stop().blocking_recv());
     }
 
     #[test]

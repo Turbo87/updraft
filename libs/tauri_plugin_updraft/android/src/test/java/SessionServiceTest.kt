@@ -57,17 +57,22 @@ class SessionServiceTest {
     }
 
     @Test
-    fun `forwards a quit request to Rust and schedules a fallback quit`() {
+    fun `notification quit waits for the microphone before closing the debug recording`() {
         val sent = mutableListOf<String>()
         val quitRequests = Channel(1, { sent += it }, ObjectMapper())
         var quits = 0
         val fallbacks = mutableListOf<() -> Unit>()
+        lateinit var audioStopped: () -> Unit
 
-        requestQuit(quitRequests, quit = { quits++ }, scheduleFallback = { fallbacks += it })
+        requestQuit(quitRequests, quit = { quits++ }, stopAudio = { audioStopped = it }) {
+            fallbacks += it
+        }
 
-        assertEquals(listOf("{}"), sent)
+        assertTrue(sent.isEmpty())
         assertEquals(0, quits)
         assertEquals(1, fallbacks.size)
+        audioStopped()
+        assertEquals(listOf("{}"), sent)
 
         fallbacks.single()()
 

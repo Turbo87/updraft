@@ -67,6 +67,7 @@ internal class MicrophoneRecording(private val context: Context, private val arg
     )
 
     fun record(): Map<String, Any?> {
+        if (stopping) return event("stopped")
         val state = try {
             capture()
         } catch (limit: AudioLimit) {

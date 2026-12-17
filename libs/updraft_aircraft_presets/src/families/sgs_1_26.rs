@@ -128,6 +128,9 @@ pub(crate) const FAMILY: Family = Family {
             id: "sgs-1-26b",
             name: "SGS 1-26B / C",
             alternative_names: &["SGS 1-26B", "SGS 1-26C"],
+            // Manual, page 24. The value is only an example for the lift of the wind on a
+            // parked 1-26.
+            typical_empty_mass: Some(lb(380.)),
             configurations: &[PresetConfiguration {
                 // Manual, page 5, and FAA 1G10, page 1
                 max_takeoff_mass: Some(lb(600.)),

@@ -536,6 +536,8 @@ pub(crate) const FAMILY: Family = Family {
         Preset {
             id: "lak-17at",
             name: "LAK-17AT",
+            // AT manual, page 6-8. The value is only an example for the loading table.
+            typical_empty_mass: Some(kg(273.)),
             trim_ballast: trim_ballast(1.75),
             configurations: &[
                 at(POWERED_FIRST_WING_15M, 25),
@@ -546,6 +548,8 @@ pub(crate) const FAMILY: Family = Family {
         Preset {
             id: "lak-17a-fes",
             name: "LAK-17A FES",
+            // A FES manual, page 6-9. The value is only an example for the loading table.
+            typical_empty_mass: Some(kg(273.)),
             configurations: &[
                 PresetConfiguration {
                     // OLC, entry "LAK FES 17/15m"

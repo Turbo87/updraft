@@ -308,6 +308,9 @@ pub(crate) const FAMILY: Family = Family {
         Preset {
             id: "ls-4-a",
             name: "LS 4-a",
+            // LS 4-a US manual, page 9-2. The value is only an example for the water ballast
+            // table.
+            typical_empty_mass: Some(kg(260.)),
             configurations: &[
                 LS_4_A,
                 winglets(LS_4_A, 515., &[wing(100., 100)]),
@@ -318,6 +321,9 @@ pub(crate) const FAMILY: Family = Family {
         Preset {
             id: "ls-4-b",
             name: "LS 4-b",
+            // Maintenance manual, page 2-5. The value is only an example for the calculation of
+            // the loading limits.
+            typical_empty_mass: Some(kg(255.)),
             configurations: &[
                 LS_4_B,
                 winglets(LS_4_B, 515., &[wing(100., 150), tail(150)]),

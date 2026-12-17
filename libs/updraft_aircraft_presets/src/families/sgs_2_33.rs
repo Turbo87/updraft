@@ -96,6 +96,9 @@ pub(crate) const FAMILY: Family = Family {
                 "Schweizer SGS 2-33",
                 "Schweizer SGS 2-33A",
             ],
+            // RCAF manual, page 6-2. The value is only an example for the lift of the
+            // wind on a parked 2-33.
+            typical_empty_mass: Some(lb(600.)),
             // FAA G2EA, page 1, and manual, page 30
             seats: Some(Seats::Tandem {
                 front_arm: Some(inches(-22.54)),
@@ -154,6 +157,9 @@ pub(crate) const FAMILY: Family = Family {
             id: "sgs-2-33b",
             name: "SGS 2-33B",
             alternative_names: &["2-33B", "Schweizer 2-33B", "Schweizer SGS 2-33B"],
+            // RCAF manual, page 6-2. The value is only an example for the lift of the
+            // wind on a parked 2-33.
+            typical_empty_mass: Some(lb(600.)),
             // FAA G2EA, page 1, and manual, page 31. The rear arm is the value for the
             // rearmost position of the adjustable seat. It is 3.86 in for the foremost
             // position.

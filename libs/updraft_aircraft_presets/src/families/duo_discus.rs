@@ -330,6 +330,8 @@ pub(crate) const FAMILY: Family = Family {
             id: "duo-discus-t",
             name: "Duo Discus T",
             alternative_names: &["Duo Discus Turbo"],
+            // T manual, page 1.4.3
+            typical_empty_mass: Some(kg(445.)),
             engine: TURBO_ENGINE,
             fuel: TURBO_FUEL,
             configurations: &[
@@ -365,6 +367,8 @@ pub(crate) const FAMILY: Family = Family {
         Preset {
             id: "duo-discus-xt",
             name: "Duo Discus XT",
+            // XT manual, page 1.4.3
+            typical_empty_mass: Some(kg(480.)),
             engine: TURBO_ENGINE,
             fuel: TURBO_FUEL,
             configurations: &[PresetConfiguration {
@@ -398,6 +402,8 @@ pub(crate) const FAMILY: Family = Family {
         Preset {
             id: "duo-discus-xlt",
             name: "Duo Discus XLT",
+            // XLT manual, page 1.4.3
+            typical_empty_mass: Some(kg(480.)),
             engine: TURBO_ENGINE,
             fuel: TURBO_FUEL,
             configurations: &[PresetConfiguration {

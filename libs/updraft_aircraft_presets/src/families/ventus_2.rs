@@ -640,6 +640,8 @@ pub(crate) const FAMILY: Family = Family {
             id: "ventus-2cx",
             name: "Ventus 2cx",
             alternative_names: &["Ventus 2c"],
+            // 2cx manual, page 1.4.3
+            typical_empty_mass: Some(kg(310.)),
             trim_ballast: LARGE_FUSELAGE_BALLAST,
             configurations: &[
                 PresetConfiguration {
@@ -659,6 +661,8 @@ pub(crate) const FAMILY: Family = Family {
             id: "ventus-2cxa",
             name: "Ventus 2cxa",
             alternative_names: &["Ventus 2c", "Ventus 2cx"],
+            // 2cxa manual, page 1.4.3
+            typical_empty_mass: Some(kg(310.)),
             trim_ballast: SMALL_FUSELAGE_BALLAST,
             configurations: &[
                 second_generation_glider(small_fuselage(SECOND_GENERATION_15M, 583, 115.)),

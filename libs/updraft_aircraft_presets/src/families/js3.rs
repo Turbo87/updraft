@@ -312,9 +312,11 @@ pub(crate) const FAMILY: Family = Family {
             id: "js3-res",
             name: "JS3 RES",
             alternative_names: &["JS-MD 3 RES", "Jonker JS3 RES"],
+            // RES manual, page 1-4, without the RES batteries. The RES maintenance
+            // manual, page 6-3, gives 320 kg.
+            typical_empty_mass: Some(kg(330.)),
             // RES manual, page 6-6. The removable cockpit ballast of 20 kg with
             // an arm of -450 mm is not in the preset.
-            typical_empty_mass: None,
             seats: Some(Seats::One {
                 arm: Some(mm(-645.)),
             }),

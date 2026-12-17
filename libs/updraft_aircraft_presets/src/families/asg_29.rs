@@ -317,6 +317,8 @@ pub(crate) const FAMILY: Family = Family {
             id: "asg-29-es",
             name: "ASG 29 Es",
             alternative_names: &["ASW 27-18 E"],
+            // Maintenance manual, page 1.6
+            typical_empty_mass: Some(kg(325.)),
             configurations: &[
                 PresetConfiguration {
                     weglide_id: Some(11),

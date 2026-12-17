@@ -380,6 +380,8 @@ pub(crate) const FAMILY: Family = Family {
             id: "dg-1000t",
             name: "DG-1000T",
             alternative_names: &["DG-1001T"],
+            // T manual, page 1.5
+            typical_empty_mass: Some(kg(465.)),
             removable_equipment: &[FIN_BATTERY],
             // T manual, page 1.4
             engine: Some(Engine::Sustainer(Drive::Petrol)),
@@ -446,6 +448,8 @@ pub(crate) const FAMILY: Family = Family {
             id: "dg-1001e",
             name: "DG-1001E",
             alternative_names: &["DG-1001 FES"],
+            // E manual, page 1.5, without the FES batteries
+            typical_empty_mass: Some(kg(462.)),
             // The aircraft can fly without the FES batteries. It then needs the
             // battery in the fin (page 2.13).
             //

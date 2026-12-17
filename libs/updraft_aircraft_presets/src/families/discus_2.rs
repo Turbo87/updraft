@@ -360,6 +360,8 @@ pub(crate) const FAMILY: Family = Family {
         Preset {
             id: "discus-2ct",
             name: "Discus 2cT",
+            // 2cT manual, page 1.4.3, with the engine
+            typical_empty_mass: Some(kg(330.)),
             engine: TURBO_ENGINE,
             // Arm: G22CE, page 3
             fuel: turbo_fuel(365.),

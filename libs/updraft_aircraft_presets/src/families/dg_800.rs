@@ -566,6 +566,8 @@ pub(crate) const FAMILY: Family = Family {
             id: "dg-800s",
             name: "DG-800S",
             alternative_names: &["DG-800"],
+            // S manual, page 1.5
+            typical_empty_mass: Some(kg(264.)),
             configurations: &[
                 PresetConfiguration {
                     weglide_id: Some(22),
@@ -668,6 +670,8 @@ pub(crate) const FAMILY: Family = Family {
             id: "dg-808s-classic",
             name: "DG-808S Classic",
             alternative_names: &["DG-808S", "DG-808"],
+            // 808S manual, page 1.5
+            typical_empty_mass: Some(kg(268.)),
             configurations: &[
                 PresetConfiguration {
                     water_tanks: DG_808S_CLASSIC_TANKS,
@@ -684,6 +688,8 @@ pub(crate) const FAMILY: Family = Family {
             id: "dg-808s-competition",
             name: "DG-808S Competition",
             alternative_names: &["DG-808S", "DG-808"],
+            // 808S manual, page 1.5
+            typical_empty_mass: Some(kg(276.)),
             configurations: &[
                 PresetConfiguration {
                     water_tanks: DG_808S_COMPETITION_TANKS,

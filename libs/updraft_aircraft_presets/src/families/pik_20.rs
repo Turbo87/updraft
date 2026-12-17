@@ -22,6 +22,9 @@ use crate::{
 // - "LBA 814": LBA data sheet 814 for the PIK-20 E, issue 3, December 1993
 // - "DGAC 170": DGAC data sheet 170 for the PIK 20 E II F and the PIK 30, edition 3,
 //   October 1985
+// - "English PIK-20 manual": Flight Manual PIK-20, edition 1, Finnish Transport Safety
+//   Agency, for aircraft with the airworthiness directives M 9 and M 10
+// - "English PIK-20 D manual": Flight Manual PIK-20 D, edition 1, September 1976
 // - "DMSt": DAeC Indexliste DMSt 2027
 // - "OLC": OLC handicap list of 2026-12-14, which has no page numbers
 //
@@ -339,18 +342,25 @@ pub(crate) const FAMILY: Family = Family {
             id: "pik-20",
             name: "PIK-20",
             alternative_names: &["PIK-20A"],
+            // English PIK-20 manual, page I-2
+            typical_empty_mass: Some(kg(240.)),
             configurations: &[PIK_20],
             ..GLIDER
         },
         Preset {
             id: "pik-20b",
             name: "PIK-20B",
+            // PIK-20 B manual, page I-2, with a wing spar of glass fiber. It is 220 kg
+            // with a spar of carbon fiber.
+            typical_empty_mass: Some(kg(240.)),
             configurations: &[PIK_20B],
             ..GLIDER
         },
         Preset {
             id: "pik-20d",
             name: "PIK-20D",
+            // English PIK-20 D manual, page I-2
+            typical_empty_mass: Some(kg(225.)),
             configurations: &[PIK_20D],
             ..GLIDER
         },

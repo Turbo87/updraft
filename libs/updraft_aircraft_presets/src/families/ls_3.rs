@@ -361,6 +361,8 @@ pub(crate) const FAMILY: Family = Family {
         Preset {
             id: "ls-3-a",
             name: "LS 3-a",
+            // LS 3-a manual, page 1.5
+            typical_empty_mass: Some(kg(250.)),
             configurations: &[
                 LS_3_A,
                 WINGLETS,

@@ -27,6 +27,8 @@ use crate::{
 // - "TN": technical notes of Grob and Lindner for the G 103
 // - "Johnson report": R. H. Johnson, A Flight Test Evaluation of the Grob 103
 //   Twin II, Soaring, February 1983
+// - "Twin Astir maintenance manual": Maintenance Handbook Twin Astir, in one document
+//   with the Twin Astir manual
 // - "DMSt": DAeC Indexliste DMSt 2027
 // - "OLC": OLC handicap list of 2026-12-13, which has no page numbers
 //
@@ -232,6 +234,8 @@ pub(crate) const FAMILY: Family = Family {
                 "Grob 103",
                 "Grob G 103",
             ],
+            // Twin Astir maintenance manual, page 4
+            typical_empty_mass: Some(kg(400.)),
             configurations: &[PresetConfiguration {
                 weglide_id: Some(291),
                 // DMSt, page 8
@@ -265,6 +269,9 @@ pub(crate) const FAMILY: Family = Family {
                 "Grob 103",
                 "Grob G 103",
             ],
+            // Twin Astir maintenance manual, page 4. The value is for the Twin Astir with
+            // a retractable landing gear.
+            typical_empty_mass: Some(kg(400.)),
             configurations: &[PresetConfiguration {
                 weglide_id: Some(296),
                 // DMSt, page 8

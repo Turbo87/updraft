@@ -12,6 +12,7 @@ use crate::{
 //   amendment 6, January 2026
 // - "EASA.A.054": Type certificate data sheet EASA.A.054, issue 08, December 2025
 // - "G06CE": FAA type certificate data sheet G06CE, revision 6, March 2025
+// - "First manual": the Manual without amendments, August 2016
 // - "DMSt": DAeC Indexliste DMSt 2027
 // - "OLC": OLC handicap list of 2026-12-16, which has no page numbers
 //
@@ -39,6 +40,8 @@ pub(crate) const FAMILY: Family = Family {
         id: "stemme-s12",
         name: "Stemme S12",
         alternative_names: &["S12"],
+        // First manual, page 1-11
+        typical_empty_mass: Some(kg(690.)),
         // Maintenance manual, page 6-5, and G06CE, page 5: the rearmost position of the
         // seats. The arm is -700 mm in the foremost position (Manual, page 6-10).
         seats: Some(Seats::SideBySide {

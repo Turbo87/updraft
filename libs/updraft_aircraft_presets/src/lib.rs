@@ -63,8 +63,8 @@
 //! WeGlide. The same ID can occur in several presets, because WeGlide does not
 //! distinguish all variants.
 //!
-//! The polar, wing area, and maximum takeoff mass of many presets, and all typical
-//! empty masses, come from the previous built-in polar list. The source of this list is unknown.
+//! The polar, wing area, maximum takeoff mass, and typical empty mass of many presets
+//! come from the previous built-in polar list. The source of this list is unknown.
 //! These values have no comment. Replace them when a source is available.
 //!
 //! ## Conflicts between sources

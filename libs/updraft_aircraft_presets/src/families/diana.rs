@@ -287,6 +287,8 @@ pub(crate) const FAMILY: Family = Family {
                 "SZD-56",
                 "Diana 1",
             ],
+            // EASA.A.451, page 5
+            typical_empty_mass: Some(kg(182.)),
             seats: Some(Seats::One { arm: None }),
             // EASA.A.451, page 3
             engine: Some(Engine::None),

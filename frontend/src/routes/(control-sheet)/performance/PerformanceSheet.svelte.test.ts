@@ -208,8 +208,8 @@ describe('PerformanceSheet.svelte', () => {
       await expect.element(page.getByRole('slider', { name: 'Wing' })).not.toBeInTheDocument();
       await button('Each tank').click();
 
-      await button('Increase Wing by 5 L').click();
-      expect(setTankWater).toHaveBeenLastCalledWith('Wing', 105);
+      await button('Increase Wing by 1 L').click();
+      expect(setTankWater).toHaveBeenLastCalledWith('Wing', 101);
       await button('Decrease Outer wing by 1 L').click();
       expect(setTankWater).toHaveBeenLastCalledWith('Outer wing', 9);
       let tail = page.getByRole('slider', { name: 'Tail' });
@@ -228,8 +228,8 @@ describe('PerformanceSheet.svelte', () => {
       render(PerformanceSheet, { ...others, performance, units, setTankWater });
       await expect.element(bar).toHaveTextContent('Water 29.9 / 51.7 US gal');
       await button('Each tank').click();
-      await button('Increase Wing by 1 US gal').click();
-      let liters = expect.closeTo(27.4 * 3.785411784, 9);
+      await button('Increase Wing by 0.2 US gal').click();
+      let liters = expect.closeTo(26.6 * 3.785411784, 9);
       expect(setTankWater).toHaveBeenLastCalledWith('Wing', liters);
     });
 

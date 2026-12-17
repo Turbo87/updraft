@@ -92,6 +92,13 @@ pub struct PublishedTrimBallast {
     pub max_pieces: u32,
 }
 
+impl PublishedTrimBallast {
+    /// Returns the mass of the pieces on board in kilograms.
+    pub fn kilograms(&self) -> f64 {
+        f64::from(self.pieces) * self.ballast.piece_mass.0
+    }
+}
+
 /// An item of a [`NamedList`].
 pub trait Named {
     fn name(&self) -> &str;

@@ -12,8 +12,9 @@ of the active aircraft and opens one page for each part:
 ## Takeoff mass card
 
 Each page starts with a card that shows the takeoff mass against the maximum takeoff mass.
-A bar has one color each for the empty aircraft, the crew, the baggage, and the water. The
-card also shows the wing loading. A tap on the card lists each mass with its color.
+A bar has one color each for the empty aircraft, the equipment with the trim ballast, the
+crew, the baggage, and the water. The card also shows the wing loading. A tap on the card
+lists each mass with its color.
 
 The masses on the card are rounded to full kilograms or pounds. The difference to the
 maximum uses the rounded numbers.
@@ -73,6 +74,8 @@ change back. Seats that are not known count as one seat.
 The takeoff mass is the sum of these masses:
 
 - The empty mass of the active configuration
+- The removable equipment on board
+- The pieces of trim ballast on board
 - The pilot and the second person
 - The baggage
 - The water, at 1 kg per litre

@@ -265,6 +265,18 @@ impl AircraftProfiles {
             .unwrap_or(SeatLayout::One)
     }
 
+    /// Returns the removable equipment of the active aircraft.
+    pub fn active_equipment(&self) -> Vec<PublishedEquipment> {
+        let aircraft = self.active().map(|(aircraft, _)| aircraft);
+        aircraft.map_or_else(Vec::new, Aircraft::published_equipment)
+    }
+
+    /// Returns the trim ballast of the active aircraft.
+    pub fn active_trim_ballast(&self) -> Vec<PublishedTrimBallast> {
+        let aircraft = self.active().map(|(aircraft, _)| aircraft);
+        aircraft.map_or_else(Vec::new, Aircraft::published_trim_ballast)
+    }
+
     /// Returns the water tanks of the active configuration. Unknown tanks count as
     /// no tanks.
     pub fn active_water_tanks(&self) -> WaterTanks {
@@ -735,6 +747,25 @@ impl Aircraft {
             .min(ballast.max_pieces())
     }
 
+    fn published_equipment(&self) -> Vec<PublishedEquipment> {
+        let equipment = self.equipment();
+        let items = equipment.iter().map(|item| PublishedEquipment {
+            on_board: self.is_on_board(item),
+            item: item.clone(),
+        });
+        items.collect()
+    }
+
+    fn published_trim_ballast(&self) -> Vec<PublishedTrimBallast> {
+        let trim_ballast = self.trim_ballast();
+        let ballasts = trim_ballast.iter().map(|ballast| PublishedTrimBallast {
+            pieces: self.pieces_on_board(ballast),
+            max_pieces: ballast.max_pieces(),
+            ballast: ballast.clone(),
+        });
+        ballasts.collect()
+    }
+
     /// Replaces the equipment. `None` restores the equipment from the preset.
     ///
     /// A changed item stays on board. An item that the pilot adds is on board.
@@ -925,24 +956,9 @@ impl Aircraft {
             preset_type_name,
             seats: self.seats(),
             preset_seats: self.preset_seats(),
-            equipment: self
-                .equipment()
-                .iter()
-                .map(|item| PublishedEquipment {
-                    on_board: self.is_on_board(item),
-                    item: item.clone(),
-                })
-                .collect(),
+            equipment: self.published_equipment(),
             preset_equipment: self.preset_equipment(),
-            trim_ballast: self
-                .trim_ballast()
-                .iter()
-                .map(|ballast| PublishedTrimBallast {
-                    pieces: self.pieces_on_board(ballast),
-                    max_pieces: ballast.max_pieces(),
-                    ballast: ballast.clone(),
-                })
-                .collect(),
+            trim_ballast: self.published_trim_ballast(),
             preset_trim_ballast: self.preset_trim_ballast(),
             configurations: configurations
                 .map(|configuration| self.published_configuration(configuration))

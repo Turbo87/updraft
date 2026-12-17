@@ -1,4 +1,4 @@
-use crate::{AircraftProfiles, Pilot, PositiveMass, SeatLayout, Water};
+use crate::{AircraftProfiles, Pilot, PositiveMass, PublishedEquipment, SeatLayout, Water};
 use serde::{Deserialize, Deserializer, Serialize};
 use updraft_units::Mass;
 
@@ -153,6 +153,14 @@ pub struct MassItem {
 #[serde(tag = "type", rename_all = "camelCase")]
 pub enum MassPart {
     EmptyAircraft,
+    /// The item of removable equipment with this name.
+    Equipment {
+        name: String,
+    },
+    /// The trim ballast with this name.
+    TrimBallast {
+        name: String,
+    },
     Pilot,
     SecondPerson,
     Baggage,
@@ -182,11 +190,36 @@ impl TakeoffMass {
             item(MassPart::Water { tank: name }, water.in_tank(tank))
         });
 
+        let equipment = aircraft.active_equipment().into_iter();
+        let equipment = equipment.filter(|equipment| equipment.on_board);
+        let equipment = equipment.map(
+            |PublishedEquipment {
+                 item: equipment, ..
+             }| {
+                let mass = equipment.mass.0;
+                item(
+                    MassPart::Equipment {
+                        name: equipment.name,
+                    },
+                    mass,
+                )
+            },
+        );
+        let trim_ballast = aircraft.active_trim_ballast().into_iter().map(|ballast| {
+            let mass = ballast.kilograms();
+            item(
+                MassPart::TrimBallast {
+                    name: ballast.ballast.name,
+                },
+                mass,
+            )
+        });
+
         let empty_mass = aircraft.active_empty_mass()?;
-        let mut items = vec![
-            item(MassPart::EmptyAircraft, empty_mass.mass.0),
-            item(MassPart::Pilot, pilot.mass.0),
-        ];
+        let mut items = vec![item(MassPart::EmptyAircraft, empty_mass.mass.0)];
+        items.extend(equipment);
+        items.extend(trim_ballast);
+        items.push(item(MassPart::Pilot, pilot.mass.0));
         items.extend(second_person.map(|person| item(MassPart::SecondPerson, person.mass.0)));
         items.push(item(MassPart::Baggage, load.baggage.0));
         items.extend(water);

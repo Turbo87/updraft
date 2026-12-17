@@ -487,6 +487,7 @@
   "wing_loading_value": "Wing loading {wingLoading}",
   "mass_empty_aircraft": "Empty aircraft",
   "mass_typical": "Default, please check",
+  "mass_trim_ballast": "Trim ballast: {name}",
   "mass_water_tank": "Water: {tank}",
   "crew_heading": "Crew and baggage",
   "crew_summary_baggage": "baggage {mass}",

@@ -9,10 +9,14 @@ export function loadFixture(values: Partial<PublishedLoad> = {}): PublishedLoad 
 
 /** Returns the takeoff mass of an LS 8 with a pilot of 85 kg and other items. */
 export function takeoffMassFixture(items: MassItem[] = [], max: number | null = 525): TakeoffMass {
+  // The core lists the equipment and the trim ballast before the pilot.
+  let isEquipment = ({ part }: MassItem) =>
+    part.type === 'equipment' || part.type === 'trimBallast';
   let all: MassItem[] = [
     { part: { type: 'emptyAircraft' }, kilograms: 262.5 },
+    ...items.filter(isEquipment),
     { part: { type: 'pilot' }, kilograms: 85 },
-    ...items,
+    ...items.filter((item) => !isEquipment(item)),
   ];
   return {
     items: all,

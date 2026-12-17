@@ -54,6 +54,7 @@ values:
 - The [speeds](#speeds). The link shows VNE and the stall speed.
 - The [flaps](#flaps). The link shows the number of settings.
 - The [masses](#masses). The link shows the empty mass and the maximum takeoff mass.
+- The [center of gravity](#center-of-gravity). The link shows the limits.
 - The [handicaps](#handicaps). The link shows the known values, for example "DMSt 108,
   OLC 108".
 
@@ -200,7 +201,8 @@ change it.
 
 With several configurations, each one has a page at
 `/aircraft/<id>/configurations/<id>`. It links to the pages for the polar and the wing
-area, the water ballast, the speeds, the flaps, the masses, and the handicaps, as the
+area, the water ballast, the speeds, the flaps, the masses, the center of gravity, and the
+handicaps, as the
 [page of the aircraft](#aircraft-list) does with one configuration. With one
 configuration, its name does not matter, so no page links here.
 
@@ -440,6 +442,33 @@ pilot changes the values one at a time.
 
 For an [unknown preset](#persistence), the page also says that this version does not
 know it.
+
+## Center of gravity
+
+The page at `/aircraft/<id>/configurations/<id>/center-of-gravity` changes the limits of the
+center of gravity of one configuration. The limits are optional. They are
+[arms](../../CONTEXT.md) and can be negative. Masses and arms use the [display
+units](settings.md#display-units).
+
+Each pair of limits has a forward and an aft limit. A tap on a pair opens a sheet with its
+values, and **Save** stores them together. The aft limit must be behind the forward limit.
+
+- A single pair is valid for all masses.
+- With more pairs, each pair belongs to a mass, and all masses are different. When the pilot
+  adds the second pair, the sheet also asks for the mass of the first pair.
+- When the pilot removes all pairs except one, this pair is valid for all masses again.
+
+A configuration stores all pairs when one value differs from the preset. A corrected preset
+value then no longer reaches its limits. A button beside the heading restores the limits of
+the preset. The pilot can remove the last pair only if the preset has no limits.
+
+For the active configuration, the page also shows the [center of gravity with the current
+load](flight-setup.md#center-of-gravity). For all other configurations, the chart shows only
+the limits.
+
+The arms are on the pages of the parts that they belong to: the [empty aircraft](#masses),
+the [seats and the baggage](#seats), the [water tanks](#water-ballast), the
+[fuel](#engine), and the [equipment and the trim ballast](#equipment-and-ballast).
 
 ## Handicaps
 

@@ -9,11 +9,11 @@ tap lists its parts. Without an empty mass, it asks for this mass instead.
   import type { UnitSettings } from '#lib/protocol/generated/UnitSettings.js';
 
   import Button from '#lib/Button.svelte';
+  import { partColor, partLabel } from '#lib/mass-parts.js';
   import { m } from '#lib/paraglide/messages.js';
   import { formatDisplayQuantity, massQuantity, wingLoadingQuantity } from '#lib/quantity.js';
   import ResponsiveCard from '#lib/ResponsiveCard.svelte';
   import SheetDialog from '#lib/SheetDialog.svelte';
-  import { partColor, partLabel } from './mass-parts.js';
   import MassBar from './MassBar.svelte';
 
   type Props = {

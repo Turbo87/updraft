@@ -12,6 +12,7 @@
     configurationSummary,
     flapsSummary,
     handicapsSummary,
+    limitsSummary,
     massesSummary,
     speedsSummary,
     waterTanksSummary,
@@ -69,6 +70,14 @@
   icon="i-mdi-weight-kilogram"
   label={m.masses_heading()}
   detail={massesSummary(configuration, units)}
+  size="large"
+/>
+<div class="separator"></div>
+<ListRow
+  href={resolve('/aircraft/[id]/configurations/[configurationId]/center-of-gravity', parameters)}
+  icon="i-mdi-scale-balance"
+  label={m.center_of_gravity_label()}
+  detail={limitsSummary(configuration.centerOfGravityLimits, units)}
   size="large"
 />
 <div class="separator"></div>

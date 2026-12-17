@@ -140,6 +140,14 @@ The aircraft can be outside the limits for these reasons:
 Limits between two masses are interpolated. Below the lowest mass of the limits, the limits
 of this mass are valid.
 
+### Chart
+
+The result shows the arm, the limits at the current mass, and a chart of the mass over the
+arm. The chart shows the limits and the current point, also when the point is outside the
+limits. Lines lead from the point to its mass and its arm on the axes. The result also gives
+the position of the point between the limits. The forward limit is 0 %, and the aft limit is
+100 %.
+
 ### Water dump
 
 A dump of the water moves the center of gravity, often to the rear. An aircraft that is
@@ -152,6 +160,9 @@ that is empty first moves the center of gravity forward for a short time. Updraf
 limits of the arm on the complete path. It uses the same constant rates as the [water
 dump](flight-view.md#water-dump). While the dump time of a tank with water is not known,
 Updraft checks only the end.
+
+The chart shows this path as a line to the point after the dump. Without a known path, it
+shows only the point.
 
 ## Ownership and updates
 

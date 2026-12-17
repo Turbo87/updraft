@@ -1,10 +1,12 @@
 import type { AircraftSpeeds } from '#lib/protocol/generated/AircraftSpeeds.js';
+import type { CenterOfGravityLimits } from '#lib/protocol/generated/CenterOfGravityLimits.js';
 import type { Flaps } from '#lib/protocol/generated/Flaps.js';
 import type { PolarEvaluation } from '#lib/protocol/generated/PolarEvaluation.js';
 import type { PublishedAircraftConfiguration } from '#lib/protocol/generated/PublishedAircraftConfiguration.js';
 import type { UnitSettings } from '#lib/protocol/generated/UnitSettings.js';
 import type { WaterTanks } from '#lib/protocol/generated/WaterTanks.js';
 
+import { rangeText } from '#lib/center-of-gravity/center-of-gravity.js';
 import { m } from '#lib/paraglide/messages.js';
 import {
   formatDisplayQuantity,
@@ -123,6 +125,18 @@ export function massesSummary(
   ];
   if (maxTakeoffMass !== null) parts.push(m.masses_summary_max({ mass: text(maxTakeoffMass) }));
   return parts.join(', ');
+}
+
+/**
+ * Returns the limits of the center of gravity, for example "280 to 400 mm". With limits for several
+ * masses, it returns the limits at the lowest mass and the number of masses. `null` means that the
+ * limits are not known.
+ */
+export function limitsSummary(limits: CenterOfGravityLimits | null, units: UnitSettings): string {
+  if (limits === null) return m.center_of_gravity_limits_unknown();
+  if (limits.type === 'allMasses') return rangeText(limits.range, units.centerOfGravity);
+  let range = rangeText(limits.limits[0]!.range, units.centerOfGravity);
+  return m.center_of_gravity_limits_count({ range, count: limits.limits.length });
 }
 
 /** The spaces that do not break keep each number with its unit. */

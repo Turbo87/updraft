@@ -165,9 +165,8 @@ Unit settings are independent selections for:
   area, m² or ft².
 - volume: litres or US gallons. The [water tanks](aircraft.md#water-ballast) of an
   aircraft, the water in them, and the [fuel](aircraft.md#engine) use it.
-- center of gravity: millimetres or inches. The arms of the [equipment, the trim
-  ballast](aircraft.md#equipment-and-ballast), and the [fuel](aircraft.md#engine) of an
-  aircraft use it.
+- center of gravity: millimetres or inches. All [arms](../../CONTEXT.md) and the limits of
+  the [center of gravity](aircraft.md#center-of-gravity) use it.
 
 The core and protocol retain canonical SI values. Frontend presentation code
 converts and formats values with the active unit settings.

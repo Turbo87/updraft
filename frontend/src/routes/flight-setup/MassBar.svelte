@@ -8,9 +8,9 @@ parts.
   import type { MassUnit } from '#lib/protocol/generated/MassUnit.js';
   import type { TakeoffMass } from '#lib/protocol/generated/TakeoffMass.js';
 
+  import { barSegments } from '#lib/mass-parts.js';
   import { m } from '#lib/paraglide/messages.js';
   import { formatDisplayNumber, massQuantity } from '#lib/quantity.js';
-  import { barSegments } from './mass-parts.js';
 
   type Props = {
     takeoffMass: TakeoffMass;

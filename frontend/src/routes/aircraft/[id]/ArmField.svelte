@@ -1,6 +1,6 @@
 <!--
 @component
-The optional arm of an item. The number keyboard of some phones has no minus key, so a
+The arm of an item or a limit for an arm. The number keyboard of some phones has no minus key, so a
 button changes the sign.
 -->
 
@@ -13,12 +13,24 @@ button changes the sign.
   import TextField from '#lib/TextField.svelte';
 
   type Props = {
+    /** Without this property, the field is the optional arm of an item. */
+    label?: string;
+    hint?: string;
     arm: QuantityField;
+    /** The key of the on-screen keyboard. The arm is usually the last field. */
+    enterkeyhint?: 'next' | 'done';
     error?: string;
     oninput: () => void;
   };
 
-  let { arm, error, oninput }: Props = $props();
+  let {
+    label = m.arm_label(),
+    hint = m.arm_hint(),
+    arm,
+    enterkeyhint = 'done',
+    error,
+    oninput,
+  }: Props = $props();
 
   const id = $props.id();
 
@@ -33,8 +45,8 @@ button changes the sign.
   }
 </script>
 
-<div class="arm">
-  <label for={id}>{m.arm_label()}</label>
+<div class="arm" role="group" aria-label={label}>
+  <label for={id}>{label}</label>
   <div class="row">
     <IconButton
       icon="i-mdi-plus-minus-variant"
@@ -46,13 +58,13 @@ button changes the sign.
       <TextField
         {id}
         type="text"
-        label={m.arm_label()}
+        {label}
         labelHidden
         unit={arm.quantity.unit}
         inputmode="decimal"
         autocomplete="off"
-        enterkeyhint="done"
-        hint={m.arm_hint()}
+        {enterkeyhint}
+        {hint}
         {error}
         onfocus={selectText}
         {oninput}

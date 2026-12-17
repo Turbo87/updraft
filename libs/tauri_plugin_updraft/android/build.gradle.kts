@@ -36,7 +36,7 @@ kotlin {
 }
 
 dependencies {
-    implementation("androidx.core:core-ktx:1.19.1")
+    implementation("androidx.core:core-ktx:1.20.0")
     implementation(project(":tauri-android"))
     testImplementation("com.fasterxml.jackson.core:jackson-databind:2.23.0")
     testImplementation("junit:junit:4.13.2")

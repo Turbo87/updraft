@@ -38,7 +38,7 @@ pub(crate) const FAMILY: Family = Family {
         // BGA sheet. The limits of the empty aircraft and the permitted loads in the
         // French manual, pages 5.4 and 1.3, agree with the rear arm, but they give about
         // -1040 mm for the front arm.
-        seats: Some(Seats::Two {
+        seats: Some(Seats::Tandem {
             front_arm: Some(mm(-1067.)),
             rear_arm: Some(mm(0.)),
         }),
@@ -52,6 +52,7 @@ pub(crate) const FAMILY: Family = Family {
             arm: None,
         }),
         engine: Some(Engine::None),
+        typical_empty_mass: Some(kg(290.)),
         configurations: &[PresetConfiguration {
             id: "default",
             weglide_id: Some(305),

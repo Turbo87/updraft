@@ -9,10 +9,10 @@ pub(crate) const FAMILY: Family = Family {
         // Flight Manual H 36 Dimona, November 1985, English edition for the USA, pages
         // 1-4 and 6-3. The datum is the leading edge of the wing at the root rib (page
         // 6-2).
-        seats: Some(Seats::Two {
-            front_arm: Some(mm(143.)),
-            rear_arm: Some(mm(143.)),
+        seats: Some(Seats::SideBySide {
+            arm: Some(mm(143.)),
         }),
+        typical_empty_mass: Some(kg(497.)),
         configurations: &[PresetConfiguration {
             id: "default",
             wing_area: Some(m2(15.24)),

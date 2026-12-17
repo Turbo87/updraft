@@ -586,6 +586,7 @@ pub(crate) const FAMILY: Family = Family {
             name: "ASW 20",
             alternative_names: &["ASW 20 A", "ASW 20 L"],
             // OLC
+            typical_empty_mass: Some(kg(260.)),
             configurations: &[ASW_20_15M, winglets(ASW_20_15M, 111.), ASW_20_16M],
             ..LOADING
         },
@@ -593,6 +594,7 @@ pub(crate) const FAMILY: Family = Family {
             id: "asw-20-b",
             name: "ASW 20 B",
             // OLC
+            typical_empty_mass: Some(kg(260.)),
             configurations: &[ASW_20_B, winglets(ASW_20_B, 112.)],
             ..LOADING
         },
@@ -600,6 +602,7 @@ pub(crate) const FAMILY: Family = Family {
             id: "asw-20-bl",
             name: "ASW 20 BL",
             // OLC
+            typical_empty_mass: Some(kg(260.)),
             configurations: &[ASW_20_BL_15M, winglets(ASW_20_BL_15M, 112.), ASW_20_BL_16M],
             ..LOADING
         },
@@ -607,6 +610,7 @@ pub(crate) const FAMILY: Family = Family {
             id: "asw-20-c",
             name: "ASW 20 C",
             // OLC
+            typical_empty_mass: Some(kg(260.)),
             configurations: &[ASW_20_C, winglets(ASW_20_C, 112.)],
             ..LOADING
         },
@@ -614,18 +618,21 @@ pub(crate) const FAMILY: Family = Family {
             id: "asw-20-cl",
             name: "ASW 20 CL",
             // OLC
+            typical_empty_mass: Some(kg(260.)),
             configurations: &[ASW_20_CL_15M, winglets(ASW_20_CL_15M, 112.), ASW_20_CL_16M],
             ..LOADING
         },
         Preset {
             id: "asw-20-f",
             name: "ASW 20 F",
+            typical_empty_mass: Some(kg(260.)),
             configurations: &[ASW_20_F],
             ..LOADING
         },
         Preset {
             id: "asw-20-fl",
             name: "ASW 20 FL",
+            typical_empty_mass: Some(kg(260.)),
             configurations: &[ASW_20_FL_15M, ASW_20_FL_WINGLETS, ASW_20_FL_16M],
             ..LOADING
         },

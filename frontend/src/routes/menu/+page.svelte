@@ -11,7 +11,7 @@
   import { formatDisplayQuantity, macCreadyQuantity } from '#lib/quantity.js';
   import { formatWater } from '#lib/water.js';
 
-  const { aircraft, client, glidePerformance, qnh, settings } = getAppContext();
+  const { aircraft, client, glidePerformance, load, pilots, qnh, settings } = getAppContext();
 
   afterNavigate(recordMenuOrigin);
 
@@ -37,6 +37,14 @@
     let liters = tanks.reduce((total, tank) => total + tank.liters, 0);
     let capacity = tanks.reduce((total, tank) => total + tank.capacityLiters, 0);
     return { value: formatWater(liters, capacity, unit), unit };
+  });
+  const tooHeavy = $derived.by(() => {
+    let { takeoffMass } = load.current;
+    return (
+      takeoffMass !== null &&
+      takeoffMass.max !== null &&
+      takeoffMass.totalKilograms > takeoffMass.max
+    );
   });
   const buildDate = $derived(
     new Intl.DateTimeFormat(settings.current.locale ?? getLocale(), { dateStyle: 'medium' }).format(
@@ -71,6 +79,8 @@
 
 <MainMenuScreen
   aircraft={activeAircraft && aircraftRegistration(activeAircraft)}
+  {...pilots.active?.name && { pilot: pilots.active.name }}
+  {tooHeavy}
   {macCready}
   bugs={glidePerformance.current.bugs}
   {water}

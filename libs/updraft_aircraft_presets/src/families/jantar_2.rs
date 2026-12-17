@@ -183,6 +183,7 @@ pub(crate) const FAMILY: Family = Family {
             ],
             seats: Some(Seats::One { arm: None }),
             engine: Some(Engine::None),
+            typical_empty_mass: Some(kg(356.)),
             configurations: &[SZD_42_1],
             ..Preset::EMPTY
         },
@@ -208,6 +209,7 @@ pub(crate) const FAMILY: Family = Family {
                 arm: Some(mm(-1250.)),
             }),
             engine: Some(Engine::None),
+            typical_empty_mass: Some(kg(356.)),
             configurations: &[SZD_42_2],
             ..Preset::EMPTY
         },

@@ -371,6 +371,7 @@ pub(crate) const FAMILY: Family = Family {
         Preset {
             id: "dg-600",
             name: "DG-600",
+            typical_empty_mass: Some(kg(260.)),
             configurations: &[
                 glider(35, span_15m(DG_600_35, POLAR_15M)),
                 glider(114, span_17m(DG_600_30, POLAR_17M)),
@@ -381,6 +382,7 @@ pub(crate) const FAMILY: Family = Family {
             id: "dg-600-18",
             name: "DG-600/18",
             alternative_names: &["DG-600"],
+            typical_empty_mass: Some(kg(260.)),
             configurations: &[
                 glider(35, span_15m(DG_600_18_35, POLAR_15M)),
                 glider(114, span_17m(DG_600_18_30, POLAR_17M)),

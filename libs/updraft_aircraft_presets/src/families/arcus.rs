@@ -152,7 +152,7 @@ const ARCUS_T: PresetConfiguration = PresetConfiguration {
 const LOADING: Preset = Preset {
     // T maintenance manual and M maintenance manual, page 6.6.2. The fuselage of
     // the Arcus has the same length (EASA.A.532, pages 5, 11, and 16).
-    seats: Some(Seats::Two {
+    seats: Some(Seats::Tandem {
         front_arm: Some(mm(-1468.)),
         rear_arm: Some(mm(-308.)),
     }),
@@ -170,7 +170,7 @@ const LOADING: Preset = Preset {
 };
 
 /// The seats of the variants without a source for the arms.
-const SEATS: Option<Seats> = Some(Seats::Two {
+const SEATS: Option<Seats> = Some(Seats::Tandem {
     front_arm: None,
     rear_arm: None,
 });
@@ -183,6 +183,7 @@ pub(crate) const FAMILY: Family = Family {
             name: "Arcus",
             alternative_names: &["Arcus S"],
             engine: Some(Engine::None),
+            typical_empty_mass: Some(kg(430.)),
             configurations: &[PresetConfiguration {
                 weglide_id: Some(337),
                 // 50 mm without Modification Bulletin A532-4
@@ -210,6 +211,7 @@ pub(crate) const FAMILY: Family = Family {
                 // M maintenance manual, page 6.6.2
                 arm: Some(mm(492.)),
             }),
+            typical_empty_mass: Some(kg(500.)),
             configurations: &[PresetConfiguration {
                 weglide_id: Some(339),
                 stall_speed: stall_speed(85., 850.),
@@ -248,6 +250,7 @@ pub(crate) const FAMILY: Family = Family {
                 // T maintenance manual, page 6.6.2
                 arm: Some(mm(492.)),
             }),
+            typical_empty_mass: Some(kg(470.)),
             configurations: &[PresetConfiguration {
                 weglide_id: Some(340),
                 center_of_gravity_limits: center_of_gravity_limits(75.),

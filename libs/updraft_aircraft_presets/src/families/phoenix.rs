@@ -8,10 +8,8 @@ pub(crate) const FAMILY: Family = Family {
         name: "Phoenix U-15",
         // Aircraft Operating Instructions Phoenix S-LSA Glider 02/U15, July 2010, page
         // 10
-        seats: Some(Seats::Two {
-            front_arm: None,
-            rear_arm: None,
-        }),
+        seats: Some(Seats::SideBySide { arm: None }),
+        typical_empty_mass: Some(kg(340.)),
         configurations: &[PresetConfiguration {
             id: "default",
             wing_area: Some(m2(12.36)),

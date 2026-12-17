@@ -114,7 +114,7 @@
     oninput={() => (maxProblem = undefined)}
     bind:value={max.text}
   />
-  {#if failed}<p class="error" role="alert">{m.aircraft_change_failed()}</p>{/if}
+  {#if failed}<p class="error" role="alert">{m.change_failed()}</p>{/if}
   <div class="buttons">
     {#if onRemove}
       <Button

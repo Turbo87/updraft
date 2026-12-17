@@ -11,6 +11,7 @@ pub(crate) const FAMILY: Family = Family {
         // December 2026. The three-view drawing in the leaflet of the manufacturer,
         // April 2016, page 1, agrees with it.
         seats: Some(Seats::One { arm: None }),
+        typical_empty_mass: Some(kg(175.)),
         configurations: &[PresetConfiguration {
             id: "default",
             wing_area: Some(m2(7.)),

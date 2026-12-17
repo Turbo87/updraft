@@ -135,7 +135,7 @@ const TWIN_ASTIR: PresetConfiguration = PresetConfiguration {
 const TWIN_ASTIR_LOADING: Preset = Preset {
     // G39EU, page 1. The data sheet does not cover the Trainer, but the Trainer has
     // the same cockpit (Twin Astir manual, page 5a).
-    seats: Some(Seats::Two {
+    seats: Some(Seats::Tandem {
         front_arm: Some(mm(-1140.)),
         rear_arm: Some(mm(11.)),
     }),
@@ -196,7 +196,7 @@ const UNPOWERED_TWIN_III: PresetConfiguration = PresetConfiguration {
 /// because its datum and its center of gravity limits are equal to the Twin III Acro.
 const TWIN_III_LOADING: Preset = Preset {
     // III Acro maintenance manual, page 7.10, and G57EU, page 2
-    seats: Some(Seats::Two {
+    seats: Some(Seats::Tandem {
         front_arm: Some(mm(-1132.)),
         rear_arm: Some(mm(35.)),
     }),
@@ -301,7 +301,7 @@ pub(crate) const FAMILY: Family = Family {
             ],
             // II manual, page 26. G39EU, page 2, gives the center of gravity as the
             // position of the baggage, so the arm is missing.
-            seats: Some(Seats::Two {
+            seats: Some(Seats::Tandem {
                 front_arm: Some(mm(-1150.)),
                 rear_arm: Some(mm(40.)),
             }),
@@ -314,6 +314,7 @@ pub(crate) const FAMILY: Family = Family {
                 arm: None,
             }),
             engine: Some(Engine::None),
+            typical_empty_mass: Some(kg(390.)),
             configurations: &[PresetConfiguration {
                 weglide_id: Some(295),
                 // DMSt, page 8
@@ -375,6 +376,7 @@ pub(crate) const FAMILY: Family = Family {
                 "Grob 103",
                 "Grob G 103",
             ],
+            typical_empty_mass: Some(kg(390.)),
             configurations: &[PresetConfiguration {
                 // EASA.A.250, page 63, and TN 315-54, page 1
                 vra: Some(kmh(194.)),
@@ -458,6 +460,7 @@ pub(crate) const FAMILY: Family = Family {
                 consumption_per_hour: Some(liters(16.)),
                 arm: None,
             }),
+            typical_empty_mass: Some(kg(500.)),
             configurations: &[PresetConfiguration {
                 weglide_id: Some(290),
                 // DMSt, page 8

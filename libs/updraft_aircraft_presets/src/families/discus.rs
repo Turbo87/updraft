@@ -225,6 +225,7 @@ pub(crate) const FAMILY: Family = Family {
             baggage_arm: Some(mm(500.)),
             trim_ballast: trim_ballast(-1600.),
             engine: Some(Engine::None),
+            typical_empty_mass: Some(kg(227.)),
             configurations: &[DISCUS_A, winglets(DISCUS_A, 500, 108.)],
             ..Preset::EMPTY
         },
@@ -239,6 +240,7 @@ pub(crate) const FAMILY: Family = Family {
             baggage_arm: Some(mm(880.)),
             trim_ballast: trim_ballast(-1715.),
             engine: Some(Engine::None),
+            typical_empty_mass: Some(kg(227.)),
             configurations: &[DISCUS_B, winglets(DISCUS_B, 501, 107.)],
             ..Preset::EMPTY
         },

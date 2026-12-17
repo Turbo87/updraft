@@ -183,6 +183,7 @@ pub(crate) const FAMILY: Family = Family {
                 piece_mass: None,
                 arm: Some(mm(-1785.)),
             }),
+            typical_empty_mass: Some(kg(240.)),
             configurations: &[
                 lak_19(SPAN_15M, 457),
                 PresetConfiguration {

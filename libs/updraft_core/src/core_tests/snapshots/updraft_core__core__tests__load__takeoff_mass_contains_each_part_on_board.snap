@@ -1,0 +1,42 @@
+---
+source: libs/updraft_core/src/core_tests/load.rs
+expression: load(&core)
+---
+{
+  "baggage": 5.5,
+  "secondPerson": {
+    "inFront": false,
+    "mass": 85.0
+  },
+  "takeoffMass": {
+    "emptyMassFromPreset": false,
+    "items": [
+      {
+        "kilograms": 370.0,
+        "part": {
+          "type": "emptyAircraft"
+        }
+      },
+      {
+        "kilograms": 85.0,
+        "part": {
+          "type": "pilot"
+        }
+      },
+      {
+        "kilograms": 85.0,
+        "part": {
+          "type": "secondPerson"
+        }
+      },
+      {
+        "kilograms": 5.5,
+        "part": {
+          "type": "baggage"
+        }
+      }
+    ],
+    "max": 600.0,
+    "totalKilograms": 545.5
+  }
+}

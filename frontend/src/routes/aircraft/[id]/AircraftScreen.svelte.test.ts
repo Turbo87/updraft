@@ -30,6 +30,9 @@ describe('AircraftScreen.svelte', () => {
     await expect.element(page.getByText('LS 8', { exact: true })).toBeVisible();
     let identity = page.getByRole('link', { name: 'Identity L8, DD0008, 3E0008' });
     await expect.element(identity).toHaveAttribute('href', `/aircraft/${ls8!.id}/identity`);
+    await expect
+      .element(page.getByRole('link', { name: 'Seats One seat' }))
+      .toHaveAttribute('href', `/aircraft/${ls8!.id}/seats`);
   });
 
   it('says that the aircraft has no IDs', async () => {
@@ -49,6 +52,7 @@ describe('AircraftScreen.svelte', () => {
       ['Water ballast No tanks', 'water-ballast'],
       ['Speeds No VNE', 'speeds'],
       ['Flaps No flaps', 'flaps'],
+      ['Masses Empty 360 kg, max. 600 kg', 'masses'],
       ['Handicaps DMSt 92, OLC 92', 'handicaps'],
     ]) {
       await expect

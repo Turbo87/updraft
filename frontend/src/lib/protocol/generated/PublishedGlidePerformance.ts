@@ -8,7 +8,7 @@ import type { PublishedWaterDump } from "./PublishedWaterDump";
  * The [`GlidePerformance`] as the core publishes it, with the figures for the
  * active configuration.
  *
- * The figures use the polar with the current water and bugs, in still air. They
+ * The figures use the polar with the current mass and bugs, in still air. They
  * are `null` if the active configuration has no polar.
  */
 export type PublishedGlidePerformance = { macCready: MacCready, bugs: Bugs, 
@@ -31,7 +31,8 @@ speedToFlyMetersPerSecond: number | null,
  */
 glideRatio: number | null, 
 /**
- * The reference mass of the polar plus the water, divided by the wing area.
- * It is also `null` if the active configuration has no wing area.
+ * The takeoff mass divided by the wing area. Without a takeoff mass, it uses the
+ * reference mass of the polar plus the water, and is `null` without a polar. It is
+ * also `null` without a wing area.
  */
 wingLoadingKilogramsPerSquareMeter: number | null, };

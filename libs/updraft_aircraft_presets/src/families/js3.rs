@@ -270,6 +270,7 @@ pub(crate) const FAMILY: Family = Family {
             name: "JS3",
             alternative_names: &["JS-MD 3", "JS3 Rapture", "Jonker JS3"],
             engine: Some(Engine::None),
+            typical_empty_mass: Some(kg(290.)),
             configurations: &[
                 PresetConfiguration {
                     weglide_id: Some(2),
@@ -313,6 +314,7 @@ pub(crate) const FAMILY: Family = Family {
             alternative_names: &["JS-MD 3 RES", "Jonker JS3 RES"],
             // RES manual, page 6-6. The removable cockpit ballast of 20 kg with
             // an arm of -450 mm is not in the preset.
+            typical_empty_mass: None,
             seats: Some(Seats::One {
                 arm: Some(mm(-645.)),
             }),

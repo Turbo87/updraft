@@ -3,7 +3,7 @@
 
   import IconButton from '#lib/IconButton.svelte';
   import { m } from '#lib/paraglide/messages.js';
-  import SavedTextField from './SavedTextField.svelte';
+  import SavedTextField from '#lib/SavedTextField.svelte';
 
   type Props = Omit<ComponentProps<typeof SavedTextField>, 'onSave'> & {
     /** The text for the value of the preset, or `null` if the preset does not have the value. */

@@ -414,6 +414,7 @@ pub(crate) const FAMILY: Family = Family {
                 arm: Some(mm(300.)),
             }],
             engine: Some(Engine::None),
+            typical_empty_mass: Some(kg(410.)),
             configurations: &[
                 PresetConfiguration {
                     // DMSt, page 1
@@ -465,6 +466,7 @@ pub(crate) const FAMILY: Family = Family {
             alternative_names: &["ASW 22 B", "ASW 22 BL"],
             seats: SEATS,
             engine: Some(Engine::None),
+            typical_empty_mass: Some(kg(459.)),
             configurations: &[
                 PresetConfiguration {
                     weglide_id: Some(387),
@@ -485,6 +487,7 @@ pub(crate) const FAMILY: Family = Family {
             // EASA.A.217, pages 17 and 18 for the BE, and pages 22 and 23 for the BLE
             engine: Some(Engine::SelfLaunch(Drive::Petrol)),
             fuel: fuel(None),
+            typical_empty_mass: Some(kg(550.)),
             configurations: &[
                 PresetConfiguration {
                     weglide_id: Some(388),

@@ -25,7 +25,12 @@ pub struct Preset {
     /// Other spellings of the name, for the comparison with the free-text
     /// types in FlarmNet.
     pub alternative_names: &'static [&'static str],
-    /// The number of seats and their arms.
+    /// A typical empty mass, without removable equipment and trim ballast.
+    ///
+    /// The empty mass of a real aircraft is different. It comes from the weighing report.
+    /// With several spans, this is the value for the heaviest one.
+    pub typical_empty_mass: Option<Mass>,
+    /// The seats and their arms.
     pub seats: Option<Seats>,
     /// The arm of the baggage.
     pub baggage_arm: Option<Length>,
@@ -47,6 +52,7 @@ impl Preset {
         id: "",
         name: "",
         alternative_names: &[],
+        typical_empty_mass: None,
         seats: None,
         baggage_arm: None,
         removable_equipment: &[],
@@ -65,12 +71,17 @@ pub enum Seats {
         /// The arm of the pilot.
         arm: Option<Length>,
     },
-    /// A two-seat aircraft. Seats side by side have the same arm.
-    Two {
+    /// A two-seat aircraft with one seat behind the other.
+    Tandem {
         /// The arm of the person in the front seat.
         front_arm: Option<Length>,
         /// The arm of the person in the rear seat.
         rear_arm: Option<Length>,
+    },
+    /// A two-seat aircraft with the seats beside each other.
+    SideBySide {
+        /// The arm of each person.
+        arm: Option<Length>,
     },
 }
 

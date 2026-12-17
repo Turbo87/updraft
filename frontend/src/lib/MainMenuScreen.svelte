@@ -13,6 +13,8 @@
   type Props = {
     /** The registration of the active aircraft. */
     aircraft?: string;
+    /** The name of the active pilot. */
+    pilot?: string;
     macCready: DisplayValue;
     /** The bugs in percent. */
     bugs: number;
@@ -24,11 +26,14 @@
     onOpenQnh: () => void;
     buildDate?: string;
     onNewFlight: () => void;
+    /** The takeoff mass is above the maximum takeoff mass. */
+    tooHeavy?: boolean;
     onQuit?: () => void;
   };
 
   let {
     aircraft,
+    pilot,
     macCready,
     bugs,
     water,
@@ -37,6 +42,7 @@
     onOpenQnh,
     buildDate,
     onNewFlight,
+    tooHeavy = false,
     onQuit,
   }: Props = $props();
 
@@ -57,6 +63,8 @@
     <span class="value"><strong>{value}</strong> <small>{unit}</small></span>
   </a>
 {/snippet}
+
+{#snippet caution(text: string)}<strong class="caution">{text}</strong>{/snippet}
 
 <ScreenScaffold
   backHref={resolve('/')}
@@ -90,6 +98,13 @@
           size="large"
         />
         <ListRow
+          href={resolve('/flight-setup')}
+          icon="i-mdi-tune-variant"
+          label={m.flight_setup_heading()}
+          size="large"
+          {...tooHeavy && { detail: m.takeoff_mass_too_high(), formatDetail: caution }}
+        />
+        <ListRow
           href={resolve('/aircraft')}
           icon="i-mdi-airplane"
           label={m.aircraft_heading()}
@@ -100,6 +115,13 @@
     </Card>
     <Card>
       <div class="group">
+        <ListRow
+          href={resolve('/pilot')}
+          icon="i-mdi-account-circle-outline"
+          label={m.pilot_heading()}
+          size="large"
+          value={pilot ?? ''}
+        />
         <ListRow
           href={resolve('/settings')}
           icon="i-mdi-cog-outline"
@@ -198,6 +220,11 @@
     color: var(--color-text-muted);
     font: 600 1rem / 1 var(--font-numeric);
     white-space: nowrap;
+  }
+
+  .caution {
+    color: var(--color-caution-text);
+    font-weight: 600;
   }
 
   .action {

@@ -100,7 +100,7 @@
           {/if}
         </div>
       {/if}
-      {#if restoreFailed}<p class="error" role="alert">{m.aircraft_change_failed()}</p>{/if}
+      {#if restoreFailed}<p class="error" role="alert">{m.change_failed()}</p>{/if}
       <Card>
         {#each tanks as tank, index (tank.name)}
           <ValueRow

@@ -114,6 +114,7 @@ pub(crate) const FAMILY: Family = Family {
         Preset {
             id: "ask-23",
             name: "ASK 23",
+            typical_empty_mass: Some(kg(240.)),
             configurations: &[PresetConfiguration {
                 weglide_id: Some(175),
                 // OLC
@@ -127,6 +128,7 @@ pub(crate) const FAMILY: Family = Family {
         Preset {
             id: "ask-23-b",
             name: "ASK 23 B",
+            typical_empty_mass: Some(kg(240.)),
             configurations: &[PresetConfiguration {
                 weglide_id: Some(176),
                 // The OLC list has no entry for the B.

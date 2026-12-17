@@ -513,6 +513,7 @@ fn internal_gps_altitude_is_converted_to_msl() {
         Topic::Instruments(instruments),
         Topic::Settings(_),
         Topic::Aircraft(_),
+        Topic::Pilots(_),
         Topic::ExternalDevices(_),
         Topic::Airspace(_),
         Topic::Waypoints(_),
@@ -525,6 +526,7 @@ fn internal_gps_altitude_is_converted_to_msl() {
         Topic::TaskSaveFailed(_),
         Topic::FlightBoundaryQuestion(_),
         Topic::Qnh(_),
+        Topic::Load(_),
         Topic::GlidePerformance(_),
     ] = topics.as_slice()
     else {

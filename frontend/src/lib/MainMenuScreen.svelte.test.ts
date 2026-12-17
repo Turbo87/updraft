@@ -8,6 +8,7 @@ import MainMenuScreen from './MainMenuScreen.svelte';
 
 const props = {
   aircraft: 'D-0008',
+  pilot: 'Otto',
   macCready: { value: '1.5', unit: 'm/s' },
   bugs: 10,
   water: { value: '128', unit: 'L' },
@@ -34,6 +35,9 @@ describe('MainMenuScreen.svelte', () => {
       .element(page.getByRole('link', { name: 'Aircraft D-0008' }))
       .toHaveAttribute('href', '/aircraft');
     await expect
+      .element(page.getByRole('link', { name: 'Pilot Otto' }))
+      .toHaveAttribute('href', '/pilot');
+    await expect
       .element(page.getByRole('link', { name: 'Settings' }))
       .toHaveAttribute('href', '/settings');
     await expect
@@ -44,7 +48,19 @@ describe('MainMenuScreen.svelte', () => {
       .toHaveAttribute('href', '/about');
     expect(
       page.getByRole('navigation', { name: 'Main menu' }).element().querySelectorAll('a'),
-    ).toHaveLength(9);
+    ).toHaveLength(11);
+  });
+
+  it('warns when the takeoff mass is too high', async () => {
+    let { rerender } = await render(MainMenuScreen, props);
+    await expect
+      .element(page.getByRole('link', { name: /^Flight setup$/ }))
+      .toHaveAttribute('href', '/flight-setup');
+
+    await rerender({ tooHeavy: true });
+    await expect
+      .element(page.getByRole('link', { name: 'Flight setup Takeoff mass is too high' }))
+      .toBeVisible();
   });
 
   it('keeps an unavailable build date visible as an unknown value', async () => {

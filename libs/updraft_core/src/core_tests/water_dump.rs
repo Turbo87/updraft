@@ -57,6 +57,7 @@ fn core() -> Core {
     Core::with_stored_state(
         SettingsSnapshot::default(),
         profiles,
+        Pilots::new_installation(PilotId(Uuid::nil())),
         AirspaceState::none_at_startup(),
     )
 }
@@ -98,7 +99,9 @@ fn change_tanks(water_tanks: serde_json::Value) -> ChangeAircraft {
 
 /// Returns the liters in each tank.
 fn water(core: &Core) -> Vec<f64> {
-    let performance = core.glide_performance.published(&core.aircraft, false);
+    let performance = core
+        .glide_performance
+        .published(&core.aircraft, None, false);
     performance.water.iter().map(|tank| tank.liters).collect()
 }
 
@@ -158,8 +161,8 @@ fn dump_reduces_the_mass_of_the_polar() {
     core.apply(START, at(0));
     core.apply(Tick, at(90_000));
     let polar = assert_some!(core.apply(GetGlideSnapshot, at(90_000)).response.polar);
-    let water = polar.total_mass() - polar.reference_mass();
-    assert_eq!(water.as_kilograms(), 95.);
+    // The empty aircraft, the pilot, and the water
+    assert_eq!(polar.total_mass().as_kilograms(), 270. + 85. + 95.);
 }
 
 #[test]

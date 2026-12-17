@@ -10,6 +10,7 @@ pub(crate) const FAMILY: Family = Family {
             // German type certificate data sheet 265, issue 3, October 1979, pages 1
             // and 2
             seats: Some(Seats::One { arm: None }),
+            typical_empty_mass: Some(kg(276.)),
             configurations: &[PresetConfiguration {
                 id: "18m",
                 name: Some("18 m"),
@@ -28,6 +29,7 @@ pub(crate) const FAMILY: Family = Family {
             // German type certificate data sheet 265, issue 3, October 1979, pages 1
             // and 2
             seats: Some(Seats::One { arm: None }),
+            typical_empty_mass: Some(kg(276.)),
             configurations: &[PresetConfiguration {
                 id: "default",
                 wing_area: Some(m2(12.6)),

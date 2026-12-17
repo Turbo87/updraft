@@ -10,6 +10,7 @@ pub(crate) const FAMILY: Family = Family {
             // Type certificate data sheet EASA.A.635, issue 01, September 2016, pages
             // 14 and 17, for the Phoebus A1 and A0
             seats: Some(Seats::One { arm: None }),
+            typical_empty_mass: Some(kg(220.)),
             configurations: &[PresetConfiguration {
                 id: "default",
                 wing_area: Some(m2(13.16)),
@@ -27,6 +28,7 @@ pub(crate) const FAMILY: Family = Family {
             // Type certificate data sheet EASA.A.635, issue 01, September 2016, page
             // 20, for the Phoebus B1
             seats: Some(Seats::One { arm: None }),
+            typical_empty_mass: Some(kg(225.)),
             configurations: &[PresetConfiguration {
                 id: "default",
                 wing_area: Some(m2(13.1)),
@@ -43,6 +45,7 @@ pub(crate) const FAMILY: Family = Family {
             name: "Phoebus C",
             // Type certificate data sheet EASA.A.635, issue 01, September 2016, page 24
             seats: Some(Seats::One { arm: None }),
+            typical_empty_mass: Some(kg(225.)),
             configurations: &[PresetConfiguration {
                 id: "default",
                 wing_area: Some(m2(14.06)),

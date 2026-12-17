@@ -9,7 +9,9 @@ import type { EnrouteDownloadsStore } from '#lib/stores/enroute-downloads.svelte
 import type { ExternalDevicesStore } from '#lib/stores/external-devices.svelte.js';
 import type { GlidePerformanceStore } from '#lib/stores/glide-performance.svelte.js';
 import type { InstrumentsStore } from '#lib/stores/instruments.svelte.js';
+import type { LoadStore } from '#lib/stores/load.svelte.js';
 import type { NavigationStore } from '#lib/stores/navigation.svelte.js';
+import type { PilotsStore } from '#lib/stores/pilots.svelte.js';
 import type { QnhStore } from '#lib/stores/qnh.svelte.js';
 import type { SettingsStore } from '#lib/stores/settings.svelte.js';
 import type { TerrainStore } from '#lib/stores/terrain.svelte.js';
@@ -34,7 +36,9 @@ export type AppContext = {
   mapState: MapState;
   settings: SettingsStore;
   aircraft: AircraftStore;
+  pilots: PilotsStore;
   glidePerformance: GlidePerformanceStore;
+  load: LoadStore;
   qnh: QnhStore;
   traffic: TrafficStore;
   trail: TrailStore;

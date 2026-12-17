@@ -59,6 +59,9 @@ _Avoid_: inferred airspeed, estimated airspeed
 **Device**:
 a connected instrument (GPS, vario, FLARM). Never a phone/tablet running the app, which is a client.
 
+**Empty mass**:
+the mass from the weighing report of an aircraft, without removable equipment and trim ballast. A preset has only a typical empty mass.
+
 **Emergency mode**:
 the navigation-target mode that shows up to three suitable landables and highlights the one currently selected.
 
@@ -160,11 +163,19 @@ the overlay that plays a recorded flight or a debug recording.
 **Screen**:
 a full-screen destination opened from Main Menu, such as Devices or Flight Review.
 
+**Second person**:
+the person in the second seat, such as a guest, a student, or an instructor.
+_Avoid_: passenger, copilot
+
 **Situation Bar**:
 the fixed Flight View region that normally shows the focused target and is temporarily replaced by the highest-priority warning.
 
 **SPP**:
 Bluetooth Serial Port Profile (classic Bluetooth serial).
+
+**Takeoff mass**:
+the mass of the active aircraft with everything on board. It includes the current water, so it also changes in flight.
+_Avoid_: total mass, gross mass
 
 **Task progress**:
 the reached task points and the start and finish times, derived from the flight recording and the route, independent of the navigation target.
@@ -173,7 +184,7 @@ the reached task points and the start and finish times, derived from the flight 
 the map rendering of the current flight recording. Also called snail trail.
 
 **Values of the day**:
-the values that the pilot sets for one flight, such as MC, bugs, the water in each tank, and the QNH. They do not belong to the aircraft.
+the values that the pilot sets for one flight, such as MC, bugs, the water in each tank, the QNH, and the baggage. They do not belong to the aircraft.
 
 **Vario**:
 the total-energy vertical speed. It excludes altitude changes that come from airspeed changes. Also called compensated vario.

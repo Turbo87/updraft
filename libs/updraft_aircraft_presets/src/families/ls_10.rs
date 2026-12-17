@@ -250,6 +250,7 @@ pub(crate) const FAMILY: Family = Family {
             id: "ls-10-s",
             name: "LS 10-s",
             engine: Some(Engine::None),
+            typical_empty_mass: Some(kg(295.)),
             configurations: &[
                 PresetConfiguration {
                     weglide_id: Some(29),

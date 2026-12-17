@@ -290,6 +290,7 @@ pub(crate) const FAMILY: Family = Family {
             id: "ls-8",
             name: "LS 8",
             alternative_names: &["LS 8-a", "LS 8-18"],
+            typical_empty_mass: Some(kg(270.)),
             configurations: &[
                 ls_8(SPAN_15M, 69., LS_8_TANKS),
                 ls_8(SPAN_15M_NEO, 69., LS_8_TANKS),
@@ -300,6 +301,7 @@ pub(crate) const FAMILY: Family = Family {
         Preset {
             id: "ls-8-b",
             name: "LS 8-b",
+            typical_empty_mass: Some(kg(270.)),
             configurations: &[
                 ls_8(SPAN_15M, 69., TANKS_7_5),
                 ls_8(SPAN_15M_NEO, 69., TANKS_7_5),
@@ -310,6 +312,7 @@ pub(crate) const FAMILY: Family = Family {
         Preset {
             id: "ls-8-s",
             name: "LS 8-s",
+            typical_empty_mass: Some(kg(270.)),
             configurations: &[
                 ls_8_s(SPAN_15M, 73., LS_8_S_TANKS),
                 ls_8_s(SPAN_15M_NEO, 73., LS_8_S_TANKS),
@@ -321,6 +324,7 @@ pub(crate) const FAMILY: Family = Family {
             id: "ls-8-sb",
             name: "LS 8-sb",
             alternative_names: &["LS 8-sc"],
+            typical_empty_mass: Some(kg(270.)),
             configurations: &[
                 ls_8_s(SPAN_15M, 73., TANKS_7_5),
                 ls_8_s(SPAN_15M_NEO, 73., TANKS_7_5),

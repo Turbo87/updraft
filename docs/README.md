@@ -28,6 +28,10 @@ is delivered.
   persistence, and presentation behavior.
 - [Aircraft](product/aircraft.md) defines the stored aircraft, the active
   configuration, and persistence.
+- [Pilot](product/pilot.md) defines the name and the masses of the pilot, and their
+  persistence.
+- [Flight setup](product/flight-setup.md) defines the crew, the baggage, and the
+  takeoff mass.
 - [External devices](product/devices.md) defines supported connections,
   lifecycle, ordering, and Settings behavior.
 - [Flight data](product/flight-data.md) defines source priority, freshness,

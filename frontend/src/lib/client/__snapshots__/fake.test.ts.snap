@@ -71,11 +71,13 @@ exports[`FakeClient > delivers onboarding topics when a subscriber connects 1`] 
           "configurations": [
             {
               "dmstIndex": 108,
+              "emptyMass": 270,
               "flaps": {
                 "referenceMassKilograms": null,
                 "settings": [],
               },
               "id": "00000000-0000-4000-8000-000000000002",
+              "maxTakeoffMass": 525,
               "name": "15 m",
               "olcHandicap": 108,
               "polar": {
@@ -110,10 +112,12 @@ exports[`FakeClient > delivers onboarding topics when a subscriber connects 1`] 
               },
               "presetConfigurationId": "15m",
               "presetDmstIndex": 108,
+              "presetEmptyMass": 270,
               "presetFlaps": {
                 "referenceMassKilograms": null,
                 "settings": [],
               },
+              "presetMaxTakeoffMass": 525,
               "presetName": "15 m",
               "presetOlcHandicap": 108,
               "presetPolar": {
@@ -220,10 +224,26 @@ exports[`FakeClient > delivers onboarding topics when a subscriber connects 1`] 
           ],
           "id": "00000000-0000-4000-8000-000000000001",
           "presetId": "ls-8",
+          "presetSeats": "one",
           "presetTypeName": "LS 8",
           "radioIds": [],
           "registration": null,
+          "seats": "one",
           "typeName": "LS 8",
+        },
+      ],
+    },
+  },
+  {
+    "topic": "pilots",
+    "value": {
+      "activePilotId": "00000000-0000-4000-8000-000000000003",
+      "pilots": [
+        {
+          "id": "00000000-0000-4000-8000-000000000003",
+          "mass": 85,
+          "name": null,
+          "secondPersonMass": 85,
         },
       ],
     },
@@ -252,6 +272,14 @@ exports[`FakeClient > delivers onboarding topics when a subscriber connects 1`] 
         },
       ],
       "wingLoadingKilogramsPerSquareMeter": 33,
+    },
+  },
+  {
+    "topic": "load",
+    "value": {
+      "baggage": 0,
+      "secondPerson": null,
+      "takeoffMass": null,
     },
   },
   {

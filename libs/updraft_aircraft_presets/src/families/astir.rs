@@ -250,6 +250,7 @@ pub(crate) const FAMILY: Family = Family {
             // -485 mm, but this does not agree with the limits for the empty aircraft on
             // page 18 of both editions.
             seats: seat(-475.),
+            typical_empty_mass: Some(kg(255.)),
             configurations: &[PresetConfiguration {
                 weglide_id: Some(152),
                 // CS manual, page 6, for the serial numbers up to 1437. The limits are
@@ -269,6 +270,7 @@ pub(crate) const FAMILY: Family = Family {
             alternative_names: &["Grob Astir CS 77", "G 102 Astir CS 77"],
             // CS 77 manual, page 5
             seats: seat(-485.),
+            typical_empty_mass: Some(kg(255.)),
             configurations: &[PresetConfiguration {
                 weglide_id: Some(153),
                 // CS 77 manual, page 5
@@ -291,6 +293,7 @@ pub(crate) const FAMILY: Family = Family {
             ],
             // CS 77 manual, page 5
             seats: seat(-485.),
+            typical_empty_mass: Some(kg(248.)),
             configurations: &[PresetConfiguration {
                 weglide_id: Some(173),
                 // DMSt, page 5
@@ -308,6 +311,7 @@ pub(crate) const FAMILY: Family = Family {
             id: "club-astir",
             name: "Club Astir II",
             alternative_names: &["Club Astir", "Grob Club Astir", "G 102 Club Astir II"],
+            typical_empty_mass: Some(kg(260.)),
             configurations: &[PresetConfiguration {
                 weglide_id: Some(180),
                 // DMSt, page 5
@@ -335,6 +339,7 @@ pub(crate) const FAMILY: Family = Family {
             id: "standard-astir-ii",
             name: "Standard Astir II",
             alternative_names: &["Std. Astir II", "Grob Std. Astir II", "G 102 Standard II"],
+            typical_empty_mass: Some(kg(255.)),
             configurations: &[PresetConfiguration {
                 weglide_id: Some(275),
                 // DMSt, page 5
@@ -371,6 +376,7 @@ pub(crate) const FAMILY: Family = Family {
                 "Club Astir III b",
                 "G 102 Club Astir III b",
             ],
+            typical_empty_mass: Some(kg(248.)),
             configurations: &[PresetConfiguration {
                 weglide_id: Some(180),
                 // DMSt, page 5
@@ -405,6 +411,7 @@ pub(crate) const FAMILY: Family = Family {
                 "Grob Std. Astir III",
                 "G 102 Standard III",
             ],
+            typical_empty_mass: Some(kg(255.)),
             configurations: &[PresetConfiguration {
                 weglide_id: Some(275),
                 // DMSt, page 5

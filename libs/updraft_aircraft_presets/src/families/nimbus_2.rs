@@ -160,6 +160,7 @@ pub(crate) const FAMILY: Family = Family {
             name: "Nimbus 2",
             seats: SEATS,
             engine: Some(Engine::None),
+            typical_empty_mass: Some(kg(355.)),
             configurations: &[PresetConfiguration {
                 weglide_id: Some(430),
                 // LBA 286 2, page 4
@@ -173,6 +174,7 @@ pub(crate) const FAMILY: Family = Family {
             name: "Nimbus 2B",
             seats: SEATS,
             engine: Some(Engine::None),
+            typical_empty_mass: Some(kg(355.)),
             configurations: &[PresetConfiguration {
                 weglide_id: Some(432),
                 // LBA 286 2B, page 3
@@ -186,6 +188,7 @@ pub(crate) const FAMILY: Family = Family {
             name: "Nimbus 2C",
             seats: SEATS,
             engine: Some(Engine::None),
+            typical_empty_mass: Some(kg(350.)),
             configurations: &[PresetConfiguration {
                 weglide_id: Some(433),
                 // LBA 286 2C, page 3

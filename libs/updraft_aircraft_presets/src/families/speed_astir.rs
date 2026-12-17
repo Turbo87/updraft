@@ -121,6 +121,7 @@ pub(crate) const FAMILY: Family = Family {
             // BGA sheet
             seats: seat(-578.),
             engine: Some(Engine::None),
+            typical_empty_mass: Some(kg(265.)),
             configurations: &[PresetConfiguration {
                 // EASA.A.250, page 80, for the serial numbers up to 4038. The Speed Astir II
                 // has the serial numbers 4001 to 4027 (technical note 320-09, page 1).
@@ -147,6 +148,7 @@ pub(crate) const FAMILY: Family = Family {
             // BGA sheet
             seats: seat(-620.),
             engine: Some(Engine::None),
+            typical_empty_mass: Some(kg(265.)),
             configurations: &[PresetConfiguration {
                 // EASA.A.250, page 84, for the serial numbers from 4039. The limits are 320
                 // to 490 mm for the serial numbers 4028 to 4038.

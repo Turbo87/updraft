@@ -50,6 +50,7 @@ pub(crate) const FAMILY: Family = Family {
         removable_equipment: &[],
         // BG-163/1, page 1
         engine: Some(Engine::None),
+        typical_empty_mass: Some(kg(215.)),
         configurations: &[PresetConfiguration {
             id: "default",
             weglide_id: Some(475),

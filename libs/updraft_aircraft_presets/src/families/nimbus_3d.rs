@@ -224,7 +224,7 @@ const fn with_25_6m_tips(configuration: PresetConfiguration) -> PresetConfigurat
 ///   takes three plates of 3.9 kg, with an arm of -1960 mm. Both holders are options.
 ///   The manufacturer offers them for all variants (technical notes 373-2 and 847-1).
 const LOADING: Preset = Preset {
-    seats: Some(Seats::Two {
+    seats: Some(Seats::Tandem {
         front_arm: Some(mm(-1468.)),
         rear_arm: Some(mm(-339.)),
     }),
@@ -244,6 +244,7 @@ pub(crate) const FAMILY: Family = Family {
             id: "nimbus-3d",
             name: "Nimbus 3D",
             engine: Some(Engine::None),
+            typical_empty_mass: Some(kg(485.)),
             configurations: &[
                 PresetConfiguration {
                     weglide_id: Some(415),

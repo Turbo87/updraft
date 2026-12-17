@@ -5,7 +5,7 @@ use std::{
 };
 use tokio::sync::{mpsc, oneshot};
 use updraft_core::{
-    AircraftProfiles, AirspaceState, ConnectionSpec, Core, Effect, ExternalDeviceId, Input,
+    AircraftProfiles, AirspaceState, ConnectionSpec, Core, Effect, ExternalDeviceId, Input, Pilots,
     RestoreRecording, RestoreValuesOfTheDay, SettingsSnapshot, Timestamp, Topic, Update,
     UtcInstant, UtcTick, ValuesOfTheDay,
 };
@@ -30,15 +30,44 @@ pub type PersistSettingsFn = Box<dyn Fn(SettingsSnapshot) + Send>;
 
 pub type PersistAircraftFn = Box<dyn Fn(AircraftProfiles) + Send>;
 
+pub type PersistPilotsFn = Box<dyn Fn(Pilots) + Send>;
+
 pub type PersistValuesOfTheDayFn = Box<dyn Fn(ValuesOfTheDay) + Send>;
 
 pub type RecordFn = Box<dyn Fn(RecordingWrite) + Send>;
+
+/// The state that the shell loaded before the driver starts.
+pub struct StoredState {
+    pub settings: SettingsSnapshot,
+    pub aircraft: AircraftProfiles,
+    pub pilots: Pilots,
+    pub airspace: AirspaceState,
+    /// `None` without usable stored values.
+    pub values_of_the_day: Option<ValuesOfTheDay>,
+    pub recording: StoredRecording,
+}
+
+#[cfg(test)]
+impl Default for StoredState {
+    /// The state of a new installation.
+    fn default() -> Self {
+        Self {
+            settings: SettingsSnapshot::default(),
+            aircraft: crate::test_support::example_aircraft(),
+            pilots: Pilots::new_installation(updraft_core::PilotId(uuid::Uuid::new_v4())),
+            airspace: AirspaceState::none_at_startup(),
+            values_of_the_day: None,
+            recording: StoredRecording::default(),
+        }
+    }
+}
 
 /// The I/O that the driver does for the effects of the core.
 pub struct Callbacks {
     pub open: OpenFn,
     pub persist_settings: PersistSettingsFn,
     pub persist_aircraft: PersistAircraftFn,
+    pub persist_pilots: PersistPilotsFn,
     pub persist_values_of_the_day: PersistValuesOfTheDayFn,
     pub record: RecordFn,
 }
@@ -51,6 +80,7 @@ impl Default for Callbacks {
             open: Box::new(|_, _, _, _| Box::new(|| {})),
             persist_settings: Box::new(|_| {}),
             persist_aircraft: Box::new(|_| {}),
+            persist_pilots: Box::new(|_| {}),
             persist_values_of_the_day: Box::new(|_| {}),
             record: Box::new(|_| {}),
         }
@@ -166,6 +196,7 @@ impl DriverState {
             Effect::Emit(topic) => self.sinks.retain(|sink| sink(&topic)),
             Effect::PersistSettings(snapshot) => (self.callbacks.persist_settings)(snapshot),
             Effect::PersistAircraft(aircraft) => (self.callbacks.persist_aircraft)(aircraft),
+            Effect::PersistPilots(pilots) => (self.callbacks.persist_pilots)(pilots),
             Effect::PersistValuesOfTheDay(values) => {
                 (self.callbacks.persist_values_of_the_day)(values)
             }
@@ -205,38 +236,28 @@ impl DriverState {
 pub struct Driver;
 
 impl Driver {
-    /// Restores `values_of_the_day` and `recording` before the core starts
-    /// any transport.
+    /// Restores the stored state before the core starts any transport.
     pub fn spawn(
-        snapshot: SettingsSnapshot,
-        aircraft: AircraftProfiles,
-        airspace: AirspaceState,
-        values_of_the_day: Option<ValuesOfTheDay>,
-        recording: StoredRecording,
+        state: StoredState,
         callbacks: Callbacks,
         tick_interval: Duration,
     ) -> DriverHandle {
-        Self::spawn_task(
-            snapshot,
-            aircraft,
-            airspace,
-            values_of_the_day,
-            recording,
-            callbacks,
-            tick_interval,
-        )
-        .0
+        Self::spawn_task(state, callbacks, tick_interval).0
     }
 
     fn spawn_task(
-        snapshot: SettingsSnapshot,
-        aircraft: AircraftProfiles,
-        airspace: AirspaceState,
-        values_of_the_day: Option<ValuesOfTheDay>,
-        recording: StoredRecording,
+        state: StoredState,
         callbacks: Callbacks,
         tick_interval: Duration,
     ) -> (DriverHandle, tokio::task::JoinHandle<()>) {
+        let StoredState {
+            settings,
+            aircraft,
+            pilots,
+            airspace,
+            values_of_the_day,
+            recording,
+        } = state;
         let (sender, mut receiver) = mpsc::unbounded_channel();
         let handle = DriverHandle { messages: sender };
         let driver_handle = handle.clone();
@@ -244,7 +265,7 @@ impl Driver {
         let task = tokio::spawn(async move {
             let started = Instant::now();
             let mut state = DriverState {
-                core: Core::with_stored_state(snapshot, aircraft, airspace),
+                core: Core::with_stored_state(settings, aircraft, pilots, airspace),
                 sinks: Vec::new(),
                 transports: ActiveTransports::default(),
                 callbacks,

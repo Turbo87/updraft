@@ -9,6 +9,7 @@ pub(crate) const FAMILY: Family = Family {
         // German type certificate data sheet 329, issue 5, July 1998, page 3, for the
         // Mistral-C
         seats: Some(Seats::One { arm: None }),
+        typical_empty_mass: Some(kg(235.)),
         configurations: &[PresetConfiguration {
             id: "default",
             wing_area: Some(m2(10.9)),

@@ -303,6 +303,7 @@ pub(crate) const FAMILY: Family = Family {
             name: "JS1 A / JS1 B",
             alternative_names: &["JS1 A", "JS1 B", "JS1 Revelation", "JS1", "Jonker JS1"],
             engine: Some(Engine::None),
+            typical_empty_mass: Some(kg(320.)),
             configurations: &[PresetConfiguration {
                 weglide_id: Some(61),
                 ..JS1_AB
@@ -325,6 +326,7 @@ pub(crate) const FAMILY: Family = Family {
             name: "JS1 C",
             alternative_names: &["JS-MD 1C", "JS1 Revelation", "JS1", "Jonker JS1 C"],
             engine: Some(Engine::None),
+            typical_empty_mass: Some(kg(320.)),
             configurations: &[
                 PresetConfiguration {
                     weglide_id: Some(61),

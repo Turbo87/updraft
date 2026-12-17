@@ -48,6 +48,7 @@ pub(crate) const FAMILY: Family = Family {
         seats: Some(Seats::One { arm: None }),
         // EASA.A.092, page 5
         engine: Some(Engine::SelfLaunch(Drive::Electric)),
+        typical_empty_mass: Some(kg(460.)),
         configurations: &[PresetConfiguration {
             id: "default",
             weglide_id: Some(411),

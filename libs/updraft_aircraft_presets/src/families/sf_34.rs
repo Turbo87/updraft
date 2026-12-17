@@ -9,10 +9,11 @@ pub(crate) const FAMILY: Family = Family {
         // Flight Manual SF 34, English edition for the USA, September 1983, revision 1,
         // 1989, pages 4 and 20. The datum is 2000 mm in front of the leading edge of
         // the wing at the root rib.
-        seats: Some(Seats::Two {
+        seats: Some(Seats::Tandem {
             front_arm: Some(mm(950.)),
             rear_arm: Some(mm(1980.)),
         }),
+        typical_empty_mass: Some(kg(320.)),
         configurations: &[PresetConfiguration {
             id: "default",
             wing_area: Some(m2(14.8)),

@@ -191,6 +191,7 @@ pub(crate) const FAMILY: Family = Family {
             id: "mosquito",
             name: "Mosquito",
             alternative_names: &["H 303"],
+            typical_empty_mass: Some(kg(235.)),
             configurations: &[with_standard_tips(MOSQUITO), with_winglets(MOSQUITO)],
             ..LOADING
         },
@@ -198,6 +199,7 @@ pub(crate) const FAMILY: Family = Family {
             id: "mosquito-b",
             name: "Mosquito B",
             alternative_names: &["Mosquito", "H 303"],
+            typical_empty_mass: Some(kg(235.)),
             configurations: &[with_standard_tips(MOSQUITO_B), with_winglets(MOSQUITO_B)],
             ..LOADING
         },

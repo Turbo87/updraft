@@ -386,6 +386,7 @@ pub(crate) const FAMILY: Family = Family {
                 // Page I-40
                 arm: Some(mm(1900.)),
             }),
+            typical_empty_mass: Some(kg(310.)),
             configurations: &[PIK_20E],
             ..Preset::EMPTY
         },

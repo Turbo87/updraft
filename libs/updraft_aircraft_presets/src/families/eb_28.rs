@@ -120,7 +120,7 @@ const STALL_SPEED: Option<StallSpeed> = Some(StallSpeed {
 /// The values that both variants share.
 const PRESET: Preset = Preset {
     // EASA.A.512, pages 5 to 7 for the EB 28 and pages 11 to 13 for the EB 28 edition
-    seats: Some(Seats::Two {
+    seats: Some(Seats::Tandem {
         front_arm: None,
         rear_arm: None,
     }),
@@ -143,6 +143,7 @@ pub(crate) const FAMILY: Family = Family {
         Preset {
             id: "eb-28",
             name: "EB 28",
+            typical_empty_mass: Some(kg(570.)),
             configurations: &[PresetConfiguration {
                 id: "28m",
                 name: Some("28 m"),
@@ -169,6 +170,7 @@ pub(crate) const FAMILY: Family = Family {
         Preset {
             id: "eb-28-edition",
             name: "EB 28 edition",
+            typical_empty_mass: Some(kg(570.)),
             configurations: &[
                 PresetConfiguration {
                     id: "25-3m",

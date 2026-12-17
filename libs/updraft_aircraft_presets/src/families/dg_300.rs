@@ -239,6 +239,7 @@ pub(crate) const FAMILY: Family = Family {
             id: "dg-300",
             name: "DG-300",
             alternative_names: &["DG-300 ELAN", "DG-300 ELAN ACRO"],
+            typical_empty_mass: Some(kg(245.)),
             configurations: &[DG_300, winglets(DG_300)],
             ..LOADING
         },
@@ -250,6 +251,7 @@ pub(crate) const FAMILY: Family = Family {
             id: "dg-303",
             name: "DG-303",
             alternative_names: &["DG-303 ELAN", "DG-303 ELAN ACRO"],
+            typical_empty_mass: Some(kg(245.)),
             configurations: &[PresetConfiguration {
                 weglide_id: Some(477),
                 // DMSt, page 4
@@ -270,6 +272,7 @@ pub(crate) const FAMILY: Family = Family {
             id: "dg-300-club",
             name: "DG-300 Club",
             alternative_names: &["DG-300 Club ELAN", "DG-300 Club ELAN ACRO"],
+            typical_empty_mass: Some(kg(245.)),
             configurations: &[CLUB, winglets(CLUB)],
             ..LOADING
         },
@@ -282,6 +285,7 @@ pub(crate) const FAMILY: Family = Family {
             alternative_names: &["DG-300 Club ELAN", "DG-300 Club ELAN ACRO"],
             // The DMSt list and WeGlide do not have the fixed landing gear with
             // winglets.
+            typical_empty_mass: Some(kg(245.)),
             configurations: &[PresetConfiguration {
                 name: None,
                 weglide_id: Some(258),

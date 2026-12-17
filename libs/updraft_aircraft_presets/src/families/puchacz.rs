@@ -40,7 +40,7 @@ pub(crate) const FAMILY: Family = Family {
         // The moments have no decimals, so the accuracy of the arms is about 6 mm. From
         // 55 to 110 kg, the arms are from -1273 to -1327 mm (front) and from -236 to
         // -136 mm (rear).
-        seats: Some(Seats::Two {
+        seats: Some(Seats::Tandem {
             front_arm: Some(mm(-111. / 85. * 1000.)),
             rear_arm: Some(mm(-16. / 85. * 1000.)),
         }),
@@ -71,6 +71,7 @@ pub(crate) const FAMILY: Family = Family {
         }),
         // EASA.A.312, pages A-2 and B-2, describes no engine.
         engine: Some(Engine::None),
+        typical_empty_mass: Some(kg(368.)),
         configurations: &[PresetConfiguration {
             id: "default",
             weglide_id: Some(300),

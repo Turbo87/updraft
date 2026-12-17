@@ -192,7 +192,7 @@ const POWERED: PresetConfiguration = PresetConfiguration {
 ///   takes three more plates with the same mass and the same arm. Both holders are
 ///   options.
 const LOADING: Preset = Preset {
-    seats: Some(Seats::Two {
+    seats: Some(Seats::Tandem {
         front_arm: Some(mm(-1463.)),
         rear_arm: Some(mm(-353.)),
     }),
@@ -212,6 +212,7 @@ pub(crate) const FAMILY: Family = Family {
             id: "nimbus-4d",
             name: "Nimbus 4D",
             engine: Some(Engine::None),
+            typical_empty_mass: Some(kg(515.)),
             configurations: &[PresetConfiguration {
                 weglide_id: Some(391),
                 ..NIMBUS_4D
@@ -257,6 +258,7 @@ pub(crate) const FAMILY: Family = Family {
                 // wing tanks
                 arm: Some(mm((12.3 * 380. + 16.5 * 138.) / (12.3 + 16.5))),
             }),
+            typical_empty_mass: Some(kg(595.)),
             configurations: &[PresetConfiguration {
                 weglide_id: Some(392),
                 // EASA.A.063, page 27

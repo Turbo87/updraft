@@ -1,6 +1,4 @@
 use crate::driver::DriverHandle;
-use std::fs::File;
-use std::io::{BufReader, ErrorKind};
 use std::path::PathBuf;
 use updraft_core::{
     AddAircraft, AddAircraftConfiguration, AddAircraftError, Aircraft, AircraftChange,
@@ -32,31 +30,12 @@ impl AircraftFile {
     /// This renames an unreadable file to `aircraft.json.broken`, so that the
     /// next write does not destroy the data that the pilot entered.
     pub fn load(&self) -> AircraftProfiles {
-        match self.read() {
-            Ok(Some(profiles)) => {
-                self.warn_about_unknown_presets(&profiles);
-                return profiles;
-            }
-            Ok(None) => {}
-            Err(error) => {
-                tracing::warn!(path = %self.path.display(), %error, "Could not load aircraft");
-                let broken = self.path.with_added_extension("broken");
-                if let Err(error) = std::fs::rename(&self.path, &broken) {
-                    tracing::warn!(path = %broken.display(), %error, "Could not rename aircraft file");
-                }
-            }
+        if let Some(profiles) = crate::json_file::load_or_rename(&self.path, "aircraft") {
+            self.warn_about_unknown_presets(&profiles);
+            return profiles;
         }
         let (id, configuration_id) = new_ids();
         AircraftProfiles::example(id, configuration_id)
-    }
-
-    fn read(&self) -> std::io::Result<Option<AircraftProfiles>> {
-        let file = match File::open(&self.path) {
-            Ok(file) => file,
-            Err(error) if error.kind() == ErrorKind::NotFound => return Ok(None),
-            Err(error) => return Err(error),
-        };
-        Ok(Some(serde_json::from_reader(BufReader::new(file))?))
     }
 
     fn warn_about_unknown_presets(&self, profiles: &AircraftProfiles) {
@@ -144,6 +123,7 @@ pub async fn add_aircraft(
         radio_ids: aircraft.radio_ids,
         type_name: aircraft.type_name,
         preset_id: aircraft.preset_id,
+        seats: None,
         configurations,
     };
     let result = handle.send(AddAircraft { aircraft, fly }).await;
@@ -281,7 +261,7 @@ pub async fn remove_aircraft_configuration(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::driver::{Callbacks, Driver};
+    use crate::driver::{Callbacks, Driver, StoredState};
     use crate::json_file;
     use crate::test_support::{example_aircraft, invoke, spawn_driver};
     use claims::{assert_err, assert_ok, assert_some};
@@ -409,11 +389,10 @@ mod tests {
         })));
         let (persisted_tx, mut persisted_rx) = tokio::sync::mpsc::unbounded_channel();
         let handle = Driver::spawn(
-            SettingsSnapshot::default(),
-            profiles,
-            AirspaceState::none_at_startup(),
-            None,
-            Default::default(),
+            StoredState {
+                aircraft: profiles,
+                ..StoredState::default()
+            },
             Callbacks {
                 persist_aircraft: Box::new(move |aircraft| {
                     assert_ok!(persisted_tx.send(aircraft));
@@ -487,11 +466,7 @@ mod tests {
     async fn add_command_creates_an_aircraft() {
         let (persisted_tx, mut persisted_rx) = tokio::sync::mpsc::unbounded_channel();
         let handle = Driver::spawn(
-            SettingsSnapshot::default(),
-            example_aircraft(),
-            AirspaceState::none_at_startup(),
-            None,
-            Default::default(),
+            StoredState::default(),
             Callbacks {
                 persist_aircraft: Box::new(move |aircraft| {
                     assert_ok!(persisted_tx.send(aircraft));
@@ -579,11 +554,10 @@ mod tests {
         let id = only_aircraft_id(&profiles);
         let (persisted_tx, mut persisted_rx) = tokio::sync::mpsc::unbounded_channel();
         let handle = Driver::spawn(
-            SettingsSnapshot::default(),
-            profiles,
-            AirspaceState::none_at_startup(),
-            None,
-            Default::default(),
+            StoredState {
+                aircraft: profiles,
+                ..StoredState::default()
+            },
             Callbacks {
                 persist_aircraft: Box::new(move |aircraft| {
                     assert_ok!(persisted_tx.send(aircraft));
@@ -619,6 +593,11 @@ mod tests {
                 json!("LS 8-a"),
             ),
             (
+                json!({ "type": "seats", "seats": "sideBySide" }),
+                "seats",
+                json!("sideBySide"),
+            ),
+            (
                 json!({ "type": "addRadioId", "radioId": "dd0008" }),
                 "radioIds",
                 json!(["DD0008"]),
@@ -650,11 +629,10 @@ mod tests {
         let configuration_id = profiles.aircraft()[0].configurations[0].id;
         let (persisted_tx, mut persisted_rx) = tokio::sync::mpsc::unbounded_channel();
         let handle = Driver::spawn(
-            SettingsSnapshot::default(),
-            profiles,
-            AirspaceState::none_at_startup(),
-            None,
-            Default::default(),
+            StoredState {
+                aircraft: profiles,
+                ..StoredState::default()
+            },
             Callbacks {
                 persist_aircraft: Box::new(move |aircraft| {
                     assert_ok!(persisted_tx.send(aircraft));
@@ -735,6 +713,14 @@ mod tests {
                 json!({ "type": "olcHandicap", "olcHandicap": 106.0 }),
                 "olcHandicap",
             ),
+            (
+                json!({ "type": "emptyMass", "emptyMass": 262.5 }),
+                "emptyMass",
+            ),
+            (
+                json!({ "type": "maxTakeoffMass", "maxTakeoffMass": 500.0 }),
+                "maxTakeoffMass",
+            ),
         ] {
             assert_ok!(change(value.clone()));
             let persisted = assert_some!(persisted_rx.recv().await);
@@ -749,6 +735,10 @@ mod tests {
         assert_err!(change(json!({ "type": "dmstIndex", "dmstIndex": 0.0 })));
         assert_err!(change(
             json!({ "type": "olcHandicap", "olcHandicap": -1.0 })
+        ));
+        assert_err!(change(json!({ "type": "emptyMass", "emptyMass": 0.0 })));
+        assert_err!(change(
+            json!({ "type": "maxTakeoffMass", "maxTakeoffMass": -1.0 })
         ));
         let duplicate = json!({ "type": "waterTanks", "waterTanks": [tank, tank] });
         assert_err!(change(duplicate));
@@ -782,11 +772,10 @@ mod tests {
         let configuration_id = profiles.aircraft()[0].configurations[0].id;
         let (persisted_tx, mut persisted_rx) = tokio::sync::mpsc::unbounded_channel();
         let handle = Driver::spawn(
-            SettingsSnapshot::default(),
-            profiles,
-            AirspaceState::none_at_startup(),
-            None,
-            Default::default(),
+            StoredState {
+                aircraft: profiles,
+                ..StoredState::default()
+            },
             Callbacks {
                 persist_aircraft: Box::new(move |aircraft| {
                     assert_ok!(persisted_tx.send(aircraft));

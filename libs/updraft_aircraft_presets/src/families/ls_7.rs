@@ -172,6 +172,7 @@ pub(crate) const FAMILY: Family = Family {
             arm: None,
         }),
         engine: Some(Engine::None),
+        typical_empty_mass: Some(kg(235.)),
         configurations: &[STANDARD_TIPS, WINGLETS, NEO_WINGLETS],
         ..Preset::EMPTY
     }],

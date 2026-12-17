@@ -74,7 +74,13 @@
 
 <!-- Finds the configuration of the route for a page with values of this configuration. -->
 {#if current && configuration}
-  {@render children(content(current, configuration))}
+  {@render children({
+    ...content(current, configuration),
+    ...(page.state.openedFromFlightSetup && {
+      backHref: resolve('/flight-setup'),
+      backLabel: m.back_to_flight_setup(),
+    }),
+  })}
 {:else}
   <ScreenScaffold backHref={resolve('/aircraft')} backLabel={m.back_to_aircraft_list()} {title}>
     {#if aircraft.current}<p>{m.aircraft_configuration_not_found()}</p>{/if}

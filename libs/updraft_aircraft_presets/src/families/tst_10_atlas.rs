@@ -8,6 +8,7 @@ pub(crate) const FAMILY: Family = Family {
         name: "TST-10 Atlas",
         // Aircraft Manual TST-10 M, May 2005, English edition, page 7
         seats: Some(Seats::One { arm: None }),
+        typical_empty_mass: Some(kg(201.)),
         configurations: &[PresetConfiguration {
             id: "default",
             wing_area: Some(m2(9.85)),

@@ -24,12 +24,16 @@ mod glide;
 mod glide_performance;
 mod handicap;
 mod input;
+mod load;
+mod mass;
 mod navigation;
 mod ownship;
+mod pilot;
 mod pinned_targets;
 mod position_jump;
 mod qnh;
 mod recording;
+mod seat_layout;
 mod sensor_fusion;
 mod settings;
 mod signal_state;
@@ -45,9 +49,9 @@ mod waypoints;
 pub use aircraft::{
     AddAircraftError, AddConfigurationError, Aircraft, AircraftChange, AircraftConfiguration,
     AircraftConfigurationId, AircraftConfigurationSource, AircraftId, AircraftProfiles,
-    ChangeAircraftError, ConfigurationNameError, InvalidRadioId, NewAircraft, PublishedAircraft,
-    PublishedAircraftConfiguration, PublishedAircraftProfiles, RadioId, RemoveAircraftError,
-    RemoveConfigurationError, UnknownAircraft,
+    ChangeAircraftError, ConfigurationNameError, EmptyMass, InvalidRadioId, NewAircraft,
+    PublishedAircraft, PublishedAircraftConfiguration, PublishedAircraftProfiles, RadioId,
+    RemoveAircraftError, RemoveConfigurationError, UnknownAircraft,
 };
 pub use aircraft_flaps::{FlapSetting, Flaps, InvalidFlaps};
 pub use aircraft_polar::{
@@ -88,19 +92,25 @@ pub use glide_performance::{
 };
 pub use handicap::{Handicap, InvalidHandicap};
 pub use input::{
-    AddAircraft, AddAircraftConfiguration, AddExternalDevice, Bytes, ChangeAircraft, ChangeSetting,
-    ConnectionChanged, DeleteExternalDevice, EditExternalDevice, GetAirspaceSnapshot,
-    GetFlarmnetDatabase, GetGlideSnapshot, GetWaypointCatalog, GetWaypointSnapshot, Input,
-    InternalGps, RemoveAircraft, RemoveAircraftConfiguration, ReorderExternalDevices,
-    ReplaceAirspaceCatalog, ReplaceFlarmnetDatabase, ReplaceWaypointCatalog, SelectAircraft,
-    SetBugs, SetEnergyCompensation, SetExternalDeviceEnabled, SetFlarmPositionCorrection,
-    SetMacCready, SetQnh, SetTankWater, SetWater, SetWaterDump, Start, TerrainElevation, Tick,
-    Update, UtcTick,
+    AddAircraft, AddAircraftConfiguration, AddExternalDevice, Bytes, ChangeAircraft, ChangeLoad,
+    ChangePilot, ChangeSetting, ConnectionChanged, DeleteExternalDevice, EditExternalDevice,
+    GetAirspaceSnapshot, GetFlarmnetDatabase, GetGlideSnapshot, GetWaypointCatalog,
+    GetWaypointSnapshot, Input, InternalGps, RemoveAircraft, RemoveAircraftConfiguration,
+    ReorderExternalDevices, ReplaceAirspaceCatalog, ReplaceFlarmnetDatabase,
+    ReplaceWaypointCatalog, SelectAircraft, SetBugs, SetEnergyCompensation,
+    SetExternalDeviceEnabled, SetFlarmPositionCorrection, SetMacCready, SetQnh, SetTankWater,
+    SetWater, SetWaterDump, Start, TerrainElevation, Tick, Update, UtcTick,
 };
+pub use load::{
+    BaggageMass, InvalidBaggageMass, Load, LoadChange, MassItem, MassPart, PublishedLoad,
+    SecondPerson, TakeoffMass,
+};
+pub use mass::{InvalidPositiveMass, PositiveMass};
 pub use ownship::{DomainState, GpsSnapshot, Selected, SourceId, Timed};
 pub use position_jump::PositionJumpCheck;
 pub use qnh::{InvalidQnh, Qnh};
 pub use recording::{FlightBoundaryQuestion, Sample, StoredSample};
+pub use seat_layout::SeatLayout;
 pub use sensor_fusion::{FusionInputs, SensorFusion};
 pub use settings::{
     AltitudeUnit, ClimbAverageMethod, DistanceUnit, HillshadeDirection, Locale, MassUnit, Settings,
@@ -133,6 +143,7 @@ pub use input::SetNavigationTarget;
 pub use navigation::{Navigation, NavigationGuidance, NavigationTarget};
 
 pub use input::{PinTarget, RestorePinnedTargets, UnpinTarget};
+pub use pilot::{Pilot, PilotChange, PilotId, Pilots, UnknownPilot};
 pub use pinned_targets::{PinnedTarget, SavedPinnedTarget};
 
 pub use input::PinnedTargetElevation;

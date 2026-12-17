@@ -11,7 +11,7 @@
       docs: {
         description: {
           component:
-            'Use the Main Menu as the direct entry from the Flight View. The first card shows the values of the day, which open a sheet over the Flight View. MC, bugs, and the water open the same sheet. One card groups the flight pages and the aircraft. One card opens Settings, Debug recordings, and About. Show the build date. Keep it visible as an em dash when its data is unavailable. New flight is always available, because it also resets the values of the day.',
+            'Use the Main Menu as the direct entry from the Flight View. The first card shows the values of the day, which open a sheet over the Flight View. MC, bugs, and the water open the same sheet. One card groups the flight pages and the aircraft. One card opens Pilot, Settings, Debug recordings, and About. Show the build date. Keep it visible as an em dash when its data is unavailable. New flight is always available, because it also resets the values of the day.',
         },
       },
     },
@@ -22,6 +22,7 @@
   <div class="main-menu-story">
     <MainMenuScreen
       aircraft="D-0008"
+      pilot="Otto"
       macCready={{ value: '1.5', unit: 'm/s' }}
       bugs={10}
       water={{ value: '128', unit: 'L' }}

@@ -223,14 +223,31 @@ fn center_of_gravity_limits_are_plausible() {
 }
 
 #[test]
+fn typical_empty_mass_permits_a_pilot() {
+    for preset in presets() {
+        let Some(empty_mass) = preset.typical_empty_mass else {
+            continue;
+        };
+        let id = preset.id;
+        assert_in_range(empty_mass.as_kilograms(), 130., 650., id);
+        for configuration in preset.configurations {
+            if let Some(max_takeoff_mass) = configuration.max_takeoff_mass {
+                let with_pilot = empty_mass.as_kilograms() + 85.;
+                assert_le!(with_pilot, max_takeoff_mass.as_kilograms(), "{id}");
+            }
+        }
+    }
+}
+
+#[test]
 fn loads_are_plausible() {
     for preset in presets() {
         let id = preset.id;
 
         match preset.seats {
             None => {}
-            Some(Seats::One { arm }) => assert_plausible_arm(arm, id),
-            Some(Seats::Two {
+            Some(Seats::One { arm } | Seats::SideBySide { arm }) => assert_plausible_arm(arm, id),
+            Some(Seats::Tandem {
                 front_arm,
                 rear_arm,
             }) => {

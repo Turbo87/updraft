@@ -300,6 +300,7 @@ pub(crate) const FAMILY: Family = Family {
             ],
             // No available source gives the arm of the pilot.
             seats: Some(Seats::One { arm: None }),
+            typical_empty_mass: Some(kg(260.)),
             configurations: &[KESTREL],
             ..SAILPLANE
         },

@@ -6,6 +6,7 @@
   import { resolve } from '$app/paths';
 
   import { m } from '#lib/paraglide/messages.js';
+  import Checkbox from './Checkbox.svelte';
   import ResponsiveCard from './ResponsiveCard.svelte';
   import ScreenScaffold from './ScreenScaffold.svelte';
   import StatusPill from './StatusPill.svelte';
@@ -143,18 +144,11 @@
             </div>
             <label class={['enabled-row', { pending: pendingDeviceIds.includes(device.deviceId) }]}>
               <span>{m.device_enabled()}</span>
-              <span class="checkbox-control">
-                <input
-                  type="checkbox"
-                  role="switch"
-                  checked={device.enabled}
-                  disabled={pendingDeviceIds.includes(device.deviceId)}
-                  onchange={(event) => void requestEnabledChange(event, device)}
-                />
-                <span aria-hidden="true" class="checkbox-visual">
-                  <span class="i-mdi-check-bold"></span>
-                </span>
-              </span>
+              <Checkbox
+                checked={device.enabled}
+                disabled={pendingDeviceIds.includes(device.deviceId)}
+                onchange={(event) => void requestEnabledChange(event, device)}
+              />
             </label>
             {#if failedDeviceIds.includes(device.deviceId)}
               <p class="error" role="alert">{m.update_device_error()}</p>
@@ -270,66 +264,6 @@
     color: var(--color-text);
     font: var(--text-row-label);
     cursor: pointer;
-  }
-
-  .checkbox-control {
-    position: relative;
-    display: inline-flex;
-    flex: 0 0 auto;
-    width: 1.5rem;
-    height: 1.5rem;
-  }
-
-  .checkbox-control input {
-    position: absolute;
-    z-index: 1;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    margin: 0;
-    opacity: 0;
-    cursor: pointer;
-  }
-
-  .checkbox-visual {
-    display: inline-flex;
-    width: 100%;
-    height: 100%;
-    align-items: center;
-    justify-content: center;
-    border: 2px solid var(--color-border-strong);
-    border-radius: 0.1875rem;
-    background: var(--color-card-surface);
-    color: var(--color-white);
-    pointer-events: none;
-  }
-
-  .checkbox-visual > span {
-    font-size: 1.25rem;
-    line-height: 1;
-    opacity: 0;
-  }
-
-  .checkbox-control input:checked + .checkbox-visual {
-    border-color: var(--color-action-primary-surface);
-    background: var(--color-action-primary-surface);
-  }
-
-  .checkbox-control input:checked + .checkbox-visual > span {
-    opacity: 1;
-  }
-
-  .checkbox-control input:focus-visible + .checkbox-visual {
-    outline: 2px solid var(--color-focus-ring);
-    outline-offset: 2px;
-  }
-
-  .checkbox-control input:disabled {
-    cursor: wait;
-  }
-
-  .checkbox-control input:disabled + .checkbox-visual {
-    opacity: 0.55;
   }
 
   .enabled-row.pending {

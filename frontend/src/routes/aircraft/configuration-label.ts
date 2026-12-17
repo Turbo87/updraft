@@ -9,6 +9,7 @@ import { m } from '#lib/paraglide/messages.js';
 import {
   formatDisplayQuantity,
   HANDICAP_QUANTITY,
+  massQuantity,
   speedQuantity,
   volumeQuantity,
   wingAreaQuantity,
@@ -103,6 +104,25 @@ export function handicapsSummary({
   if (dmstIndex !== null) parts.push(m.handicaps_summary_dmst({ value: text(dmstIndex) }));
   if (olcHandicap !== null) parts.push(m.handicaps_summary_olc({ value: text(olcHandicap) }));
   return parts.join(', ') || m.handicap_unknown();
+}
+
+/** Returns the masses, for example "Empty 262.5 kg, max. 525 kg". */
+export function massesSummary(
+  {
+    emptyMass,
+    maxTakeoffMass,
+  }: Pick<PublishedAircraftConfiguration, 'emptyMass' | 'maxTakeoffMass'>,
+  units: UnitSettings,
+): string {
+  let quantity = massQuantity(units.mass);
+  let text = (mass: number) => `${formatDisplayQuantity(mass, quantity)}\u00a0${quantity.unit}`;
+  let parts = [
+    emptyMass === null
+      ? m.masses_summary_no_empty()
+      : m.masses_summary_empty({ mass: text(emptyMass) }),
+  ];
+  if (maxTakeoffMass !== null) parts.push(m.masses_summary_max({ mass: text(maxTakeoffMass) }));
+  return parts.join(', ');
 }
 
 /** The spaces that do not break keep each number with its unit. */

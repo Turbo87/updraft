@@ -227,6 +227,7 @@ pub(crate) const FAMILY: Family = Family {
             id: "dg-200",
             name: "DG-200",
             alternative_names: &["DG-202"],
+            typical_empty_mass: Some(kg(238.)),
             configurations: &[PresetConfiguration {
                 id: "default",
                 name: None,
@@ -238,6 +239,7 @@ pub(crate) const FAMILY: Family = Family {
             id: "dg-200-17",
             name: "DG-200/17",
             alternative_names: &["DG-200", "DG-202", "DG-202/17"],
+            typical_empty_mass: Some(kg(238.)),
             configurations: &[glass_wing(SPAN_15M), glass_wing(SPAN_17M)],
             ..LOADING
         },
@@ -245,6 +247,7 @@ pub(crate) const FAMILY: Family = Family {
             id: "dg-200-17c",
             name: "DG-200/17C",
             alternative_names: &["DG-200", "DG-202", "DG-202/17C"],
+            typical_empty_mass: Some(kg(238.)),
             configurations: &[
                 PresetConfiguration {
                     // EASA.A.239, page 33

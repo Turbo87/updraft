@@ -295,6 +295,7 @@ pub(crate) const FAMILY: Family = Family {
             name: "ASW 28",
             seats: Some(Seats::One { arm: None }),
             engine: Some(Engine::None),
+            typical_empty_mass: Some(kg(258.)),
             configurations: &[PresetConfiguration {
                 weglide_id: Some(447),
                 // OLC
@@ -315,6 +316,7 @@ pub(crate) const FAMILY: Family = Family {
             name: "ASW 28 B",
             seats: Some(Seats::One { arm: None }),
             engine: Some(Engine::None),
+            typical_empty_mass: Some(kg(258.)),
             configurations: &[PresetConfiguration {
                 weglide_id: Some(663),
                 // 28 B web page
@@ -326,6 +328,7 @@ pub(crate) const FAMILY: Family = Family {
         Preset {
             id: "asw-28-18",
             name: "ASW 28-18",
+            typical_empty_mass: Some(kg(270.)),
             configurations: ASW_28_18_CONFIGURATIONS,
             ..LOADING_28_18
         },

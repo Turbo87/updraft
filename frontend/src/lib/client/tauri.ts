@@ -8,8 +8,11 @@ import type { ChangeSetting } from '#lib/protocol/generated/ChangeSetting.js';
 import type { ConnectionSpec } from '#lib/protocol/generated/ConnectionSpec.js';
 import type { ExternalDeviceId } from '#lib/protocol/generated/ExternalDeviceId.js';
 import type { LatLon } from '#lib/protocol/generated/LatLon.js';
+import type { LoadChange } from '#lib/protocol/generated/LoadChange.js';
 import type { NavigationTarget } from '#lib/protocol/generated/NavigationTarget.js';
 import type { NewAircraft } from '#lib/protocol/generated/NewAircraft.js';
+import type { PilotChange } from '#lib/protocol/generated/PilotChange.js';
+import type { PilotId } from '#lib/protocol/generated/PilotId.js';
 import type { PolarPreview } from '#lib/protocol/generated/PolarPreview.js';
 import type { PolarValues } from '#lib/protocol/generated/PolarValues.js';
 import type { TaskCommand } from '#lib/protocol/generated/TaskCommand.js';
@@ -313,6 +316,10 @@ export class TauriClient implements UpdraftClient {
     return invoke('change_aircraft', { aircraftId, change });
   }
 
+  changePilot(pilotId: PilotId, change: PilotChange): Promise<void> {
+    return invoke('change_pilot', { pilotId, change });
+  }
+
   previewPolar(polar: PolarValues): Promise<PolarPreview> {
     return invoke('preview_polar', { polar });
   }
@@ -366,6 +373,10 @@ export class TauriClient implements UpdraftClient {
 
   setWaterDump(running: boolean): Promise<void> {
     return invoke('set_water_dump', { running });
+  }
+
+  changeLoad(change: LoadChange): Promise<void> {
+    return invoke('change_load', { change });
   }
 
   setQnh(qnh: number): Promise<void> {

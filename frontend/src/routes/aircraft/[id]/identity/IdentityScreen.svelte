@@ -8,6 +8,7 @@
   import Card from '#lib/Card.svelte';
   import IconButton from '#lib/IconButton.svelte';
   import { m } from '#lib/paraglide/messages.js';
+  import SavedTextField from '#lib/SavedTextField.svelte';
   import ScreenScaffold from '#lib/ScreenScaffold.svelte';
   import TextField from '#lib/TextField.svelte';
   import AircraftDatabaseValue from '../../AircraftDatabaseValue.svelte';
@@ -15,7 +16,6 @@
   import { distinctValues } from '../../flarmnet-search.svelte.js';
   import SuggestionButtons from '../../SuggestionButtons.svelte';
   import PresetTextField from '../PresetTextField.svelte';
-  import SavedTextField from '../SavedTextField.svelte';
 
   type Props = {
     aircraft: PublishedAircraft;
@@ -159,7 +159,7 @@
         <form onsubmit={(event) => void addOtherRadioId(event)}>
           <TextField
             label={m.other_radio_id_label()}
-            error={radioIdProblem ?? (radioIdsFailed ? m.aircraft_change_failed() : undefined)}
+            error={radioIdProblem ?? (radioIdsFailed ? m.change_failed() : undefined)}
             maxlength={6}
             autocapitalize="characters"
             autocomplete="off"

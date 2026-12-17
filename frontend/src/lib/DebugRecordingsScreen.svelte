@@ -4,6 +4,7 @@
   import { resolve } from '$app/paths';
 
   import Card from './Card.svelte';
+  import Checkbox from './Checkbox.svelte';
   import { formatDataSize } from './data-size.js';
   import DebugRecordingSheet from './DebugRecordingSheet.svelte';
   import { m } from './paraglide/messages.js';
@@ -80,18 +81,7 @@
             </span>
           {/if}
         </span>
-        <span class="checkbox-control">
-          <input
-            type="checkbox"
-            role="switch"
-            checked={enabled}
-            disabled={switchPending}
-            onchange={requestEnabledChange}
-          />
-          <span aria-hidden="true" class="checkbox-visual">
-            <span class="i-mdi-check-bold"></span>
-          </span>
-        </span>
+        <Checkbox checked={enabled} disabled={switchPending} onchange={requestEnabledChange} />
       </label>
       {#if switchFailed}
         <div class="error" role="alert">
@@ -214,66 +204,6 @@
 
   .spinner {
     animation: debug-recordings-spin 900ms linear infinite;
-  }
-
-  .checkbox-control {
-    position: relative;
-    display: inline-flex;
-    flex: 0 0 auto;
-    width: 1.5rem;
-    height: 1.5rem;
-  }
-
-  .checkbox-control input {
-    position: absolute;
-    z-index: 1;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    margin: 0;
-    opacity: 0;
-    cursor: pointer;
-  }
-
-  .checkbox-visual {
-    display: inline-flex;
-    width: 100%;
-    height: 100%;
-    align-items: center;
-    justify-content: center;
-    border: 2px solid var(--color-border-strong);
-    border-radius: 0.1875rem;
-    background: var(--color-card-surface);
-    color: var(--color-white);
-    pointer-events: none;
-  }
-
-  .checkbox-visual > span {
-    font-size: 1.25rem;
-    line-height: 1;
-    opacity: 0;
-  }
-
-  .checkbox-control input:checked + .checkbox-visual {
-    border-color: var(--color-action-primary-surface);
-    background: var(--color-action-primary-surface);
-  }
-
-  .checkbox-control input:checked + .checkbox-visual > span {
-    opacity: 1;
-  }
-
-  .checkbox-control input:focus-visible + .checkbox-visual {
-    outline: 2px solid var(--color-focus-ring);
-    outline-offset: 2px;
-  }
-
-  .checkbox-control input:disabled {
-    cursor: wait;
-  }
-
-  .checkbox-control input:disabled + .checkbox-visual {
-    opacity: 0.55;
   }
 
   .error,

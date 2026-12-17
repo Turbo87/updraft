@@ -1,0 +1,336 @@
+use super::super::*;
+use super::support::{at, fill};
+use crate::{
+    ChangeLoad, GetGlideSnapshot, PilotChange, RestoreValuesOfTheDay, SeatLayout, StartNewFlight,
+};
+use claims::{assert_none, assert_ok, assert_some, assert_some_eq};
+use serde_json::{Value, json};
+use uuid::Uuid;
+
+const PILOT: PilotId = PilotId(Uuid::from_u128(1));
+const LS_8: Uuid = Uuid::from_u128(2);
+const ASK_21: Uuid = Uuid::from_u128(3);
+const S_12: Uuid = Uuid::from_u128(4);
+
+/// Returns a core with three aircraft that have an empty mass: an LS 8 with one
+/// seat, an ASK 21 with tandem seats, and an S12 with seats side by side.
+fn core_with(active: Uuid) -> Core {
+    let aircraft = |id: Uuid, preset: &str, configuration: &str, empty_mass: f64| {
+        json!({
+            "id": id,
+            "registration": "D-1111",
+            "presetId": preset,
+            "configurations": [{
+                "id": id,
+                "presetConfigurationId": configuration,
+                "emptyMass": empty_mass,
+            }],
+        })
+    };
+    let profiles = json!({
+        "activeAircraftId": active,
+        "activeConfigurationId": active,
+        "aircraft": [
+            aircraft(LS_8, "ls-8", "15m", 262.5),
+            aircraft(ASK_21, "ask-21", "default", 370.),
+            aircraft(S_12, "stemme-s12", "25m", 690.),
+        ],
+    });
+    Core::with_stored_state(
+        SettingsSnapshot::default(),
+        assert_ok!(serde_json::from_value(profiles)),
+        Pilots::new_installation(PILOT),
+        AirspaceState::none_at_startup(),
+    )
+}
+
+#[track_caller]
+fn change(core: &mut Core, change: Value) {
+    let change = assert_ok!(serde_json::from_value(change));
+    core.apply(ChangeLoad { change }, at(0));
+}
+
+fn select(core: &mut Core, id: Uuid) {
+    let select = SelectAircraft {
+        aircraft_id: AircraftId(id),
+        configuration_id: AircraftConfigurationId(id),
+    };
+    assert_ok!(core.apply(select, at(0)).response);
+}
+
+fn load(core: &Core) -> Value {
+    let load = core.topics().into_iter().find_map(|topic| match topic {
+        Topic::Load(load) => Some(load),
+        _ => None,
+    });
+    assert_ok!(serde_json::to_value(assert_some!(load)))
+}
+
+/// Returns the second person and the baggage.
+fn second_person_and_baggage(core: &Core) -> (Value, f64) {
+    let load = load(core);
+    let baggage = assert_some!(load["baggage"].as_f64());
+    (load["secondPerson"].clone(), baggage)
+}
+
+/// Returns the total mass that the polar uses, in kilograms.
+fn flying_mass(core: &mut Core) -> f64 {
+    let polar = core.apply(GetGlideSnapshot, at(0)).response.polar;
+    assert_some!(polar).total_mass().as_kilograms()
+}
+
+#[test]
+fn takeoff_mass_contains_each_part_on_board() {
+    let mut core = core_with(ASK_21);
+    change(
+        &mut core,
+        json!({ "type": "secondPersonOnBoard", "onBoard": true }),
+    );
+    change(&mut core, json!({ "type": "baggage", "baggage": 5.5 }));
+    insta::assert_json_snapshot!(load(&core));
+
+    let mut core = core_with(LS_8);
+    core.apply(fill(195.5), at(0));
+    insta::assert_json_snapshot!(load(&core)["takeoffMass"]);
+}
+
+#[test]
+fn takeoff_mass_replaces_the_reference_mass_of_the_polar() {
+    let mut core = core_with(LS_8);
+    assert_eq!(flying_mass(&mut core), 347.5);
+
+    core.apply(fill(195.5), at(0));
+    change(&mut core, json!({ "type": "baggage", "baggage": 5. }));
+    assert_eq!(flying_mass(&mut core), 548.);
+
+    let mass = PilotChange::Mass {
+        mass: assert_ok!(92.5_f64.try_into()),
+    };
+    let change = ChangePilot {
+        pilot_id: PILOT,
+        change: mass,
+    };
+    let effects = core.apply(change, at(0)).effects;
+    assert_eq!(flying_mass(&mut core), 555.5);
+    let performance = core.topics().into_iter().find_map(|topic| match topic {
+        Topic::GlidePerformance(performance) => Some(performance),
+        _ => None,
+    });
+    let performance = assert_some!(performance);
+    assert_some_eq!(
+        performance.wing_loading_kilograms_per_square_meter,
+        555.5 / 10.5
+    );
+    assert!(effects.contains(&Effect::emit(Topic::GlidePerformance(performance))));
+}
+
+#[test]
+fn preset_supplies_a_typical_empty_mass() {
+    let mut core = core_with(LS_8);
+    assert_eq!(
+        load(&core)["takeoffMass"]["emptyMassFromPreset"],
+        json!(false)
+    );
+
+    let empty_mass = crate::AircraftChange::EmptyMass {
+        configuration_id: AircraftConfigurationId(LS_8),
+        empty_mass: None,
+    };
+    let remove = ChangeAircraft {
+        aircraft_id: AircraftId(LS_8),
+        change: empty_mass,
+    };
+    assert_ok!(core.apply(remove, at(0)).response);
+    assert_eq!(
+        load(&core)["takeoffMass"]["emptyMassFromPreset"],
+        json!(true)
+    );
+    assert_eq!(flying_mass(&mut core), 355.);
+}
+
+#[test]
+fn missing_empty_mass_leaves_the_reference_mass_of_the_polar() {
+    let mut core = core_with(LS_8);
+    // The preset of the LS 8 Jet has no empty mass.
+    let profiles = json!({
+        "activeAircraftId": LS_8,
+        "activeConfigurationId": LS_8,
+        "aircraft": [{
+            "id": LS_8,
+            "presetId": "ls-8-jet",
+            "configurations": [{ "id": LS_8, "presetConfigurationId": "15m" }],
+        }],
+    });
+    core.aircraft = assert_ok!(serde_json::from_value(profiles));
+    change(&mut core, json!({ "type": "baggage", "baggage": 5. }));
+
+    assert_eq!(load(&core)["takeoffMass"], json!(null));
+    assert_eq!(flying_mass(&mut core), 346.5);
+}
+
+#[test]
+fn second_person_starts_with_the_usual_mass_and_can_change() {
+    let mut core = core_with(ASK_21);
+    let usual = PilotChange::SecondPersonMass {
+        second_person_mass: assert_ok!(70_f64.try_into()),
+    };
+    let usual = ChangePilot {
+        pilot_id: PILOT,
+        change: usual,
+    };
+    assert_ok!(core.apply(usual, at(0)).response);
+    // Nobody is on board, so there is no mass to change.
+    change(
+        &mut core,
+        json!({ "type": "secondPersonMass", "mass": 60. }),
+    );
+    assert_eq!(second_person_and_baggage(&core).0, json!(null));
+
+    change(
+        &mut core,
+        json!({ "type": "secondPersonOnBoard", "onBoard": true }),
+    );
+    let person = json!({ "mass": 70., "inFront": false });
+    assert_eq!(second_person_and_baggage(&core).0, person);
+    change(
+        &mut core,
+        json!({ "type": "secondPersonMass", "mass": 60. }),
+    );
+    change(
+        &mut core,
+        json!({ "type": "secondPersonOnBoard", "onBoard": true }),
+    );
+    let person = json!({ "mass": 60., "inFront": false });
+    assert_eq!(second_person_and_baggage(&core).0, person);
+
+    change(
+        &mut core,
+        json!({ "type": "secondPersonOnBoard", "onBoard": false }),
+    );
+    assert_eq!(second_person_and_baggage(&core).0, json!(null));
+}
+
+#[test]
+fn pilot_in_the_rear_seat_needs_a_second_person() {
+    let mut core = core_with(ASK_21);
+    change(&mut core, json!({ "type": "pilotSeat", "rear": true }));
+    let person = json!({ "mass": 85., "inFront": true });
+    assert_eq!(second_person_and_baggage(&core).0, person);
+
+    change(
+        &mut core,
+        json!({ "type": "secondPersonMass", "mass": 60. }),
+    );
+    change(&mut core, json!({ "type": "pilotSeat", "rear": false }));
+    let person = json!({ "mass": 60., "inFront": false });
+    assert_eq!(second_person_and_baggage(&core).0, person);
+
+    change(&mut core, json!({ "type": "pilotSeat", "rear": true }));
+    change(
+        &mut core,
+        json!({ "type": "secondPersonOnBoard", "onBoard": false }),
+    );
+    assert_eq!(second_person_and_baggage(&core).0, json!(null));
+}
+
+#[test]
+fn changed_aircraft_keeps_the_load_that_fits() {
+    let mut core = core_with(ASK_21);
+    change(&mut core, json!({ "type": "pilotSeat", "rear": true }));
+    change(&mut core, json!({ "type": "baggage", "baggage": 5. }));
+
+    // Seats side by side have no front seat.
+    select(&mut core, S_12);
+    let person = json!({ "mass": 85., "inFront": false });
+    assert_eq!(second_person_and_baggage(&core), (person, 5.));
+
+    select(&mut core, LS_8);
+    assert_eq!(second_person_and_baggage(&core), (json!(null), 5.));
+    select(&mut core, ASK_21);
+    assert_eq!(second_person_and_baggage(&core), (json!(null), 5.));
+}
+
+#[test]
+fn changed_seats_remove_the_second_person() {
+    let mut core = core_with(ASK_21);
+    change(
+        &mut core,
+        json!({ "type": "secondPersonOnBoard", "onBoard": true }),
+    );
+    let seats = ChangeAircraft {
+        aircraft_id: AircraftId(ASK_21),
+        change: crate::AircraftChange::Seats {
+            seats: Some(SeatLayout::One),
+        },
+    };
+    assert_ok!(core.apply(seats, at(0)).response);
+    assert_eq!(second_person_and_baggage(&core).0, json!(null));
+}
+
+#[test]
+fn unknown_seats_count_as_one_seat() {
+    let mut core = core_with(ASK_21);
+    let profiles = json!({
+        "activeAircraftId": LS_8,
+        "activeConfigurationId": LS_8,
+        "aircraft": [{
+            "id": LS_8,
+            "presetId": null,
+            "configurations": [{ "id": LS_8, "presetConfigurationId": null }],
+        }],
+    });
+    core.aircraft = assert_ok!(serde_json::from_value(profiles));
+    change(
+        &mut core,
+        json!({ "type": "secondPersonOnBoard", "onBoard": true }),
+    );
+    assert_eq!(second_person_and_baggage(&core).0, json!(null));
+}
+
+#[test]
+fn new_flight_resets_the_load_but_not_the_pilot() {
+    let mut core = core_with(ASK_21);
+    change(&mut core, json!({ "type": "pilotSeat", "rear": true }));
+    change(&mut core, json!({ "type": "baggage", "baggage": 5. }));
+    let mass = PilotChange::Mass {
+        mass: assert_ok!(92.5_f64.try_into()),
+    };
+    let change = ChangePilot {
+        pilot_id: PILOT,
+        change: mass,
+    };
+    assert_ok!(core.apply(change, at(0)).response);
+
+    let effects = core.apply(StartNewFlight, at(0)).effects;
+    assert_eq!(second_person_and_baggage(&core), (json!(null), 0.));
+    let published = effects
+        .iter()
+        .any(|effect| matches!(effect, Effect::Emit(Topic::Load(_))));
+    assert!(published);
+    assert_eq!(flying_mass(&mut core), 462.5);
+}
+
+#[test]
+fn load_survives_a_restart() {
+    let utc = UtcInstant::from_unix_milliseconds(1_767_268_800_000);
+    let mut core = core_with(ASK_21);
+    core.apply(UtcTick::new(utc), at(0));
+    let load = json!({ "type": "pilotSeat", "rear": true });
+    let load = ChangeLoad {
+        change: assert_ok!(serde_json::from_value(load)),
+    };
+    let persisted = |effects: Vec<Effect>| {
+        effects.into_iter().find_map(|effect| match effect {
+            Effect::PersistValuesOfTheDay(values) => Some(values),
+            _ => None,
+        })
+    };
+    let values = assert_some!(persisted(core.apply(load, at(0)).effects));
+    assert_none!(persisted(core.apply(load, at(0)).effects));
+
+    let json = assert_ok!(serde_json::to_string(&values));
+    let values = assert_ok!(serde_json::from_str(&json));
+    let mut restarted = core_with(ASK_21);
+    restarted.apply(RestoreValuesOfTheDay { values, utc }, at(0));
+    assert_eq!(restarted.topics(), core.topics());
+}

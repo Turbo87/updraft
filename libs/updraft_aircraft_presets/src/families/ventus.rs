@@ -317,6 +317,7 @@ pub(crate) const FAMILY: Family = Family {
             // BGA a/b sheet
             seats: seat(-440.),
             engine: Some(Engine::None),
+            typical_empty_mass: Some(kg(214.)),
             configurations: &[
                 PresetConfiguration {
                     weglide_id: Some(40),
@@ -347,6 +348,7 @@ pub(crate) const FAMILY: Family = Family {
             // b manual, page 10
             baggage_arm: Some(mm(845.)),
             engine: Some(Engine::None),
+            typical_empty_mass: Some(kg(250.)),
             configurations: &[
                 PresetConfiguration {
                     weglide_id: Some(41),

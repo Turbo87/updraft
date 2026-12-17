@@ -208,7 +208,7 @@ const DUO_DISCUS_T: PresetConfiguration = PresetConfiguration {
 /// fuselages have the same length as the T (page 1.4.3) and the same arms of the
 /// trim ballast.
 const LOADING: Preset = Preset {
-    seats: Some(Seats::Two {
+    seats: Some(Seats::Tandem {
         front_arm: Some(mm(-1400.)),
         rear_arm: Some(mm(-290.)),
     }),
@@ -295,7 +295,7 @@ const DUO_DISCUS_XLT: PresetConfiguration = PresetConfiguration {
 /// The loading of the variants with the fuselage of 8.73 m. XL maintenance
 /// manual and XLT maintenance manual, page 6.6.2.
 const LONG_FUSELAGE_LOADING: Preset = Preset {
-    seats: Some(Seats::Two {
+    seats: Some(Seats::Tandem {
         front_arm: Some(mm(-1440.)),
         rear_arm: Some(mm(-280.)),
     }),
@@ -313,6 +313,7 @@ pub(crate) const FAMILY: Family = Family {
             id: "duo-discus",
             name: "Duo Discus",
             alternative_names: &["Duo Discus C"],
+            typical_empty_mass: Some(kg(410.)),
             configurations: &[
                 PresetConfiguration {
                     weglide_id: Some(348),
@@ -346,6 +347,7 @@ pub(crate) const FAMILY: Family = Family {
         Preset {
             id: "duo-discus-x",
             name: "Duo Discus X",
+            typical_empty_mass: Some(kg(410.)),
             configurations: &[PresetConfiguration {
                 weglide_id: Some(510),
                 // EASA.A.025, pages 6 and 7. The certificate is newer than the X
@@ -384,6 +386,7 @@ pub(crate) const FAMILY: Family = Family {
             name: "Duo Discus XL",
             // XL maintenance manual, page 6.6.2
             baggage_arm: Some(mm(1000.)),
+            typical_empty_mass: Some(kg(410.)),
             configurations: &[PresetConfiguration {
                 weglide_id: Some(342),
                 // Page 2.3

@@ -151,6 +151,7 @@ pub(crate) const FAMILY: Family = Family {
             id: "dg-100",
             name: "DG-100",
             alternative_names: &["DG-100 ELAN", "DG-101"],
+            typical_empty_mass: Some(kg(235.)),
             configurations: &[PresetConfiguration {
                 stall_speed: Some(stall_speed(235.)),
                 // EASA.A.239, pages 6 and 16. Page 4 of the DG-100 pages gives a
@@ -169,6 +170,7 @@ pub(crate) const FAMILY: Family = Family {
             id: "dg-100g",
             name: "DG-100G",
             alternative_names: &["DG-100G ELAN", "DG-101G", "DG-101G ELAN"],
+            typical_empty_mass: Some(kg(235.)),
             configurations: &[PresetConfiguration {
                 stall_speed: Some(stall_speed(230.)),
                 center_of_gravity_limits: Some(G_CENTER_OF_GRAVITY_LIMITS),
@@ -181,6 +183,7 @@ pub(crate) const FAMILY: Family = Family {
         Preset {
             id: "dg-100-club",
             name: "DG-100 Club",
+            typical_empty_mass: Some(kg(235.)),
             configurations: &[PresetConfiguration {
                 weglide_id: Some(143),
                 // DMSt, page 5

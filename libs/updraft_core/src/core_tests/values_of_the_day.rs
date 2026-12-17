@@ -151,7 +151,11 @@ fn stored_values_round_trip_as_json() {
           "wing": 97.67263427109974
         }
       },
-      "qnh": 1008.0
+      "qnh": 1008.0,
+      "load": {
+        "secondPerson": null,
+        "baggage": 0.0
+      }
     }
     "#);
     claims::assert_ok_eq!(serde_json::from_str::<ValuesOfTheDay>(&json), stored());

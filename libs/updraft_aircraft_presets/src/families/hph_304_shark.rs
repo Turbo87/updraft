@@ -192,6 +192,7 @@ pub(crate) const FAMILY: Family = Family {
             name: "HpH 304 S",
             alternative_names: &["Glasflügel 304 S", "Glasfluegel 304 S", "HpH 304 S Shark"],
             engine: Some(Engine::None),
+            typical_empty_mass: Some(kg(310.)),
             configurations: &[PresetConfiguration {
                 weglide_id: Some(82),
                 ..BASE
@@ -217,6 +218,7 @@ pub(crate) const FAMILY: Family = Family {
                 // Jet supplement, page 2-3
                 arm: Some(mm(537.)),
             }),
+            typical_empty_mass: Some(kg(365.)),
             configurations: &[PresetConfiguration {
                 weglide_id: Some(83),
                 ..BASE
@@ -244,6 +246,7 @@ pub(crate) const FAMILY: Family = Family {
                 // MS manual, page 6-6
                 arm: Some(mm(535.)),
             }),
+            typical_empty_mass: Some(kg(375.)),
             configurations: &[PresetConfiguration {
                 weglide_id: Some(81),
                 flaps: Some(Flaps::Settings {
@@ -275,6 +278,7 @@ pub(crate) const FAMILY: Family = Family {
             }],
             // EASA.A.030, page 24
             engine: Some(Engine::Sustainer(Drive::Electric)),
+            typical_empty_mass: Some(kg(365.)),
             configurations: &[PresetConfiguration {
                 weglide_id: Some(80),
                 ..BASE

@@ -192,6 +192,7 @@ pub(crate) const FAMILY: Family = Family {
                 "Glasflügel 304 B",
                 "H 304",
             ],
+            typical_empty_mass: Some(kg(235.)),
             configurations: &[PresetConfiguration {
                 id: "default",
                 weglide_id: Some(37),
@@ -229,6 +230,7 @@ pub(crate) const FAMILY: Family = Family {
                 piece_mass: Some(kg(1.5)),
                 arm: None,
             }),
+            typical_empty_mass: Some(kg(235.)),
             configurations: &[PresetConfiguration {
                 id: "default",
                 weglide_id: Some(482),
@@ -276,6 +278,7 @@ pub(crate) const FAMILY: Family = Family {
             id: "hph-304-cz",
             name: "HpH 304 CZ",
             alternative_names: &["Glasflügel 304 CZ", "304 CZ"],
+            typical_empty_mass: Some(kg(235.)),
             configurations: &[PresetConfiguration {
                 id: "default",
                 weglide_id: Some(38),
@@ -300,6 +303,7 @@ pub(crate) const FAMILY: Family = Family {
             id: "hph-304-cz-17",
             name: "HpH 304 CZ-17",
             alternative_names: &["Glasflügel 304 CZ-17"],
+            typical_empty_mass: Some(kg(235.)),
             configurations: &[
                 PresetConfiguration {
                     id: "15m",

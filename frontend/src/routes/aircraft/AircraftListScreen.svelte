@@ -12,11 +12,13 @@
   type Props = {
     /** `null` until the first topic arrives. */
     aircraft: PublishedAircraftProfiles | null;
+    /** The Back button returns to the flight setup instead of the Main Menu. */
+    openedFromFlightSetup?: boolean;
     onSelect: (aircraftId: string, configurationId: string) => Promise<void>;
     onAdd: () => void;
   };
 
-  let { aircraft, onSelect, onAdd }: Props = $props();
+  let { aircraft, openedFromFlightSetup = false, onSelect, onAdd }: Props = $props();
 
   let failed = $state(false);
   let sorted = $derived(
@@ -36,8 +38,8 @@
 </script>
 
 <ScreenScaffold
-  backHref={resolve('/menu')}
-  backLabel={m.back_to_main_menu()}
+  backHref={openedFromFlightSetup ? resolve('/flight-setup') : resolve('/menu')}
+  backLabel={openedFromFlightSetup ? m.back_to_flight_setup() : m.back_to_main_menu()}
   title={m.aircraft_heading()}
 >
   {#if failed}<p role="alert">{m.aircraft_select_failed()}</p>{/if}

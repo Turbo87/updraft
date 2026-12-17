@@ -86,6 +86,7 @@ pub(crate) const FAMILY: Family = Family {
         }],
         // EASA.A.034, page 13
         engine: Some(Engine::SelfLaunch(Drive::Electric)),
+        typical_empty_mass: Some(kg(300.)),
         configurations: &[
             PresetConfiguration {
                 id: "15m",

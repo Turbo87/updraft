@@ -213,12 +213,14 @@ pub(crate) const FAMILY: Family = Family {
         Preset {
             id: "asw-24",
             name: "ASW 24",
+            typical_empty_mass: Some(kg(230.)),
             configurations: &[ASW_24, winglets(ASW_24, 485)],
             ..LOADING
         },
         Preset {
             id: "asw-24-b",
             name: "ASW 24 B",
+            typical_empty_mass: Some(kg(230.)),
             configurations: &[ASW_24_B, winglets(ASW_24_B, 485)],
             ..LOADING
         },

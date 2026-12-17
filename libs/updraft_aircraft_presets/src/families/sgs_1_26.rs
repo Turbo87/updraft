@@ -115,6 +115,7 @@ pub(crate) const FAMILY: Family = Family {
             id: "sgs-1-26",
             name: "SGS 1-26",
             alternative_names: &["SGS 1-26A", "Schweizer 1-26", "Schweizer SGS 1-26"],
+            typical_empty_mass: Some(kg(161.)),
             configurations: &[PresetConfiguration {
                 // Manual, page 5, and FAA 1G10, page 1
                 max_takeoff_mass: Some(lb(575.)),
@@ -141,6 +142,7 @@ pub(crate) const FAMILY: Family = Family {
             id: "sgs-1-26e",
             name: "SGS 1-26D / E",
             alternative_names: &["SGS 1-26D", "SGS 1-26E"],
+            typical_empty_mass: Some(kg(202.)),
             configurations: &[PresetConfiguration {
                 // OLC
                 olc_handicap: Some(63.),

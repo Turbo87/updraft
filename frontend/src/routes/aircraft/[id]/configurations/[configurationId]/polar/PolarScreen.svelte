@@ -113,7 +113,7 @@
     ];
   });
   let problem = $derived.by(() => {
-    if (failed) return m.aircraft_change_failed();
+    if (failed) return m.change_failed();
     if (unusable) return m.polar_unusable();
     return undefined;
   });

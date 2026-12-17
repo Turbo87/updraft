@@ -288,6 +288,7 @@ pub(crate) const FAMILY: Family = Family {
                 arm: Some(mm(-450.)),
             }),
             trim_ballast: Some(trim_ballast(2.2, -1600.)),
+            typical_empty_mass: Some(kg(235.)),
             configurations: &[PresetConfiguration {
                 weglide_id: Some(451),
                 // Page 2.3
@@ -305,6 +306,7 @@ pub(crate) const FAMILY: Family = Family {
             id: "discus-2b",
             name: "Discus 2b",
             alternative_names: &["Discus 2"],
+            typical_empty_mass: Some(kg(235.)),
             configurations: &[PresetConfiguration {
                 weglide_id: Some(452),
                 // Page 2.3
@@ -336,6 +338,7 @@ pub(crate) const FAMILY: Family = Family {
         Preset {
             id: "discus-2c",
             name: "Discus 2c",
+            typical_empty_mass: Some(kg(278.)),
             configurations: &[
                 PresetConfiguration {
                     weglide_id: Some(454),
@@ -399,6 +402,7 @@ pub(crate) const FAMILY: Family = Family {
             trim_ballast: Some(trim_ballast(3.5, -1085.)),
             // EASA.A.050, page 32
             engine: Some(Engine::Sustainer(Drive::Electric)),
+            typical_empty_mass: Some(kg(345.)),
             configurations: &[fes(SPAN_15M, 455), fes(SPAN_18M, 109)],
             ..LOADING
         },

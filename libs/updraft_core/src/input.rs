@@ -159,10 +159,12 @@ pub struct AddAircraftConfiguration {
     pub source: crate::AircraftConfigurationSource,
 }
 
-/// Makes a configuration of an aircraft the active one. The bugs stay the same,
-/// and [`Water::reduced_to_fit()`] limits the water to the new tanks.
+/// Makes a configuration of an aircraft the active one. The bugs stay the same.
+/// [`Water::reduced_to_fit()`] limits the water to the new tanks, and
+/// [`Load::reduced_to_fit()`] limits the persons to the new seats.
 ///
 /// [`Water::reduced_to_fit()`]: crate::Water::reduced_to_fit
+/// [`Load::reduced_to_fit()`]: crate::Load::reduced_to_fit
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct SelectAircraft {
     pub aircraft_id: crate::AircraftId,
@@ -191,6 +193,13 @@ pub struct RemoveAircraftConfiguration {
     pub configuration_id: crate::AircraftConfigurationId,
 }
 
+/// Changes one value of a pilot.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ChangePilot {
+    pub pilot_id: crate::PilotId,
+    pub change: crate::PilotChange,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct SetFlarmPositionCorrection {
     pub enabled: bool,
@@ -209,6 +218,12 @@ pub struct SetMacCready {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct SetBugs {
     pub bugs: crate::Bugs,
+}
+
+/// Changes the second person or the baggage on board.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ChangeLoad {
+    pub change: crate::LoadChange,
 }
 
 /// Changes the water in all tanks together, see [`Water::with_total()`].
@@ -330,10 +345,12 @@ impl private::Sealed for SelectAircraft {}
 impl private::Sealed for ChangeAircraft {}
 impl private::Sealed for RemoveAircraft {}
 impl private::Sealed for RemoveAircraftConfiguration {}
+impl private::Sealed for ChangePilot {}
 impl private::Sealed for SetEnergyCompensation {}
 impl private::Sealed for SetFlarmPositionCorrection {}
 impl private::Sealed for SetMacCready {}
 impl private::Sealed for SetBugs {}
+impl private::Sealed for ChangeLoad {}
 impl private::Sealed for SetWater {}
 impl private::Sealed for SetTankWater {}
 impl private::Sealed for SetWaterDump {}

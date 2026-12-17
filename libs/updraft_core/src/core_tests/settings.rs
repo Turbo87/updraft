@@ -13,14 +13,16 @@ use crate::{
     SetQnh,
 };
 use claims::{assert_ok, assert_some_eq};
-use updraft_units::Pressure;
+use updraft_units::{Mass, Pressure};
 
 #[test]
 fn glide_performance_is_published_and_is_not_a_setting() {
     let mut core = Core::new(SettingsSnapshot::default());
     let aircraft = core.aircraft.clone();
     let topic = |performance: &GlidePerformance| {
-        Topic::GlidePerformance(performance.published(&aircraft, false))
+        // The empty aircraft, the pilot, and the water
+        let mass = Mass::from_kilograms(270. + 85. + performance.water.total());
+        Topic::GlidePerformance(performance.published(&aircraft, Some(mass), false))
     };
     let initial = topic(&GlidePerformance::default());
     assert_some_eq!(core.topics().last(), &initial);
@@ -52,7 +54,9 @@ fn glide_performance_is_published_and_is_not_a_setting() {
         ..performance
     };
     let effects = core.apply(set.clone(), at(1)).effects;
-    assert_eq!(effects, vec![Effect::emit(topic(&performance))]);
+    // The water also changes the takeoff mass.
+    assert_eq!(effects[0], Effect::emit(core.load_topic()));
+    assert_eq!(effects[1..], [Effect::emit(topic(&performance))]);
     assert_eq!(core.apply(set, at(1)).effects, vec![]);
 
     let change = ChangeSetting::Locale { locale: Locale::De };
@@ -99,10 +103,10 @@ fn topics_include_settings_and_external_devices() {
     });
 
     let topics = core.topics();
-    assert_eq!(topics.len(), 16);
+    assert_eq!(topics.len(), 18);
     assert_eq!(topics[0], Topic::Instruments(Instruments::default()));
     assert_eq!(topics[1], Topic::Settings(settings));
-    let Topic::ExternalDevices(devices) = &topics[3] else {
+    let Topic::ExternalDevices(devices) = &topics[4] else {
         panic!("the configured external devices topic should be published");
     };
     assert_eq!(devices.len(), 2);
@@ -133,6 +137,7 @@ fn setting_locale_updates_the_topic_and_requests_persistence() {
             Topic::Instruments(Instruments::default()),
             Topic::Settings(settings),
             Topic::Aircraft(core.aircraft.published()),
+            Topic::Pilots(core.pilots.clone()),
             Topic::ExternalDevices(Vec::new()),
             Topic::Airspace(AirspaceStatus::default()),
             Topic::Waypoints(crate::WaypointStatus::default()),
@@ -145,7 +150,8 @@ fn setting_locale_updates_the_topic_and_requests_persistence() {
             Topic::TaskSaveFailed(false),
             Topic::FlightBoundaryQuestion(None),
             Topic::Qnh(Qnh::default()),
-            Topic::GlidePerformance(GlidePerformance::default().published(&core.aircraft, false)),
+            core.load_topic(),
+            core.glide_performance_topic(),
         ]
     );
 }
@@ -196,6 +202,7 @@ fn setting_units_updates_the_topic_and_requests_persistence() {
             Topic::Instruments(Instruments::default()),
             Topic::Settings(settings),
             Topic::Aircraft(core.aircraft.published()),
+            Topic::Pilots(core.pilots.clone()),
             Topic::ExternalDevices(Vec::new()),
             Topic::Airspace(AirspaceStatus::default()),
             Topic::Waypoints(crate::WaypointStatus::default()),
@@ -208,7 +215,8 @@ fn setting_units_updates_the_topic_and_requests_persistence() {
             Topic::TaskSaveFailed(false),
             Topic::FlightBoundaryQuestion(None),
             Topic::Qnh(Qnh::default()),
-            Topic::GlidePerformance(GlidePerformance::default().published(&core.aircraft, false)),
+            core.load_topic(),
+            core.glide_performance_topic(),
         ]
     );
 }

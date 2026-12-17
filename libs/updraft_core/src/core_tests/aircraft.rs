@@ -88,7 +88,8 @@ fn published_and_persisted(effects: &[Effect]) -> AircraftProfiles {
 
 fn core_with(aircraft: AircraftProfiles) -> Core {
     let airspace = AirspaceState::none_at_startup();
-    Core::with_stored_state(SettingsSnapshot::default(), aircraft, airspace)
+    let pilots = Pilots::new_installation(PilotId(Uuid::nil()));
+    Core::with_stored_state(SettingsSnapshot::default(), aircraft, pilots, airspace)
 }
 
 fn published_aircraft(core: &Core) -> crate::PublishedAircraftProfiles {
@@ -183,7 +184,7 @@ fn changed_aircraft_publishes_the_glide_performance() {
     };
     let effects = core.apply(change, at(0)).effects;
     let changed = glide_performance(&core);
-    assert_some_eq!(changed.wing_loading_kilograms_per_square_meter, 28.5);
+    assert_some_eq!(changed.wing_loading_kilograms_per_square_meter, 22.25);
     assert!(effects.contains(&Effect::emit(Topic::GlidePerformance(changed))));
 
     let name = AircraftChange::TypeName {
@@ -246,8 +247,8 @@ fn changed_water_tanks_reduce_the_water_to_fit() {
     let expected = [("wing".into(), 80.), ("Aft".into(), 0.)];
     assert_eq!(water_in_tanks(&core), expected);
     let polar = assert_some!(core.apply(GetGlideSnapshot, at(0)).response.polar);
-    let water = polar.total_mass() - polar.reference_mass();
-    assert_eq!(water.as_kilograms(), 80.);
+    // The empty aircraft, the pilot, and the water
+    assert_eq!(polar.total_mass().as_kilograms(), 290. + 85. + 80.);
 
     // The preset has the tail tank again, but its water is lost.
     assert_ok!(core.apply(change_water_tanks(None), at(0)).response);
@@ -912,6 +913,85 @@ fn own_handicaps_replace_single_handicaps_from_the_preset() {
     let (restored, _) = apply(olc(Some(116.)));
     assert_eq!(restored, stored);
     assert_eq!(restored.published(), preset);
+}
+
+#[test]
+fn own_masses_replace_single_masses_from_the_preset() {
+    let empty =
+        |mass| change_configuration(serde_json::json!({ "type": "emptyMass", "emptyMass": mass }));
+    let max = |mass| {
+        change_configuration(
+            serde_json::json!({ "type": "maxTakeoffMass", "maxTakeoffMass": mass }),
+        )
+    };
+    let stored = profiles("ls-8", "15m");
+    let mut core = core_with(stored.clone());
+
+    // `emptyMass`, `presetEmptyMass`, `maxTakeoffMass`, and `presetMaxTakeoffMass`
+    let mut apply = |change| {
+        let update = core.apply(change, at(0));
+        assert_ok!(update.response);
+        let persisted = published_and_persisted(&update.effects);
+        let json = assert_ok!(serde_json::to_value(
+            &persisted.published().aircraft[0].configurations[0]
+        ));
+        let values = [
+            "emptyMass",
+            "presetEmptyMass",
+            "maxTakeoffMass",
+            "presetMaxTakeoffMass",
+        ];
+        (persisted, values.map(|name| json[name].as_f64()))
+    };
+    let (_, values) = apply(empty(Some(262.5)));
+    assert_eq!(values, [Some(262.5), Some(270.), Some(525.), Some(525.)]);
+    let (_, values) = apply(max(Some(500.)));
+    assert_eq!(values, [Some(262.5), Some(270.), Some(500.), Some(525.)]);
+
+    let (_, values) = apply(empty(None));
+    assert_eq!(values, [Some(270.), Some(270.), Some(500.), Some(525.)]);
+    let (restored, _) = apply(max(Some(525.)));
+    assert_eq!(restored, stored);
+}
+
+#[test]
+fn own_seats_replace_the_seats_from_the_preset() {
+    let seats = |seats: serde_json::Value| {
+        let change = serde_json::json!({ "type": "seats", "seats": seats });
+        ChangeAircraft {
+            aircraft_id: AircraftId(Uuid::from_u128(10)),
+            change: assert_ok!(serde_json::from_value(change)),
+        }
+    };
+    for (preset_id, configuration_id, preset_seats) in [
+        ("ls-8", "15m", serde_json::json!("one")),
+        ("ask-21", "default", serde_json::json!("tandem")),
+        ("stemme-s12", "25m", serde_json::json!("sideBySide")),
+    ] {
+        let stored = profiles(preset_id, configuration_id);
+        let mut core = core_with(stored.clone());
+        let mut apply = |value: &serde_json::Value| {
+            let update = core.apply(seats(value.clone()), at(0));
+            assert_ok!(update.response);
+            published_and_persisted(&update.effects)
+        };
+        let published = |aircraft: &AircraftProfiles| {
+            let aircraft = assert_ok!(serde_json::to_value(&aircraft.published().aircraft[0]));
+            (aircraft["seats"].clone(), aircraft["presetSeats"].clone())
+        };
+        assert_eq!(
+            published(&stored),
+            (preset_seats.clone(), preset_seats.clone()),
+            "{preset_id}"
+        );
+
+        let own = serde_json::json!(match preset_id {
+            "ask-21" => "sideBySide",
+            _ => "tandem",
+        });
+        assert_eq!(published(&apply(&own)), (own, preset_seats.clone()));
+        assert_eq!(apply(&preset_seats), stored);
+    }
 }
 
 #[test]

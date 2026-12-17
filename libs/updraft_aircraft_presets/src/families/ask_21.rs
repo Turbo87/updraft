@@ -141,10 +141,11 @@ pub(crate) const FAMILY: Family = Family {
             // ASK 21 maintenance manual, page 33. The front arm is the value for the
             // aft limit. It is -1250 mm for the forward limit. The page gives only one
             // rear arm.
-            seats: Some(Seats::Two {
+            seats: Some(Seats::Tandem {
                 front_arm: Some(mm(-1185.)),
                 rear_arm: Some(mm(-80.)),
             }),
+            typical_empty_mass: Some(kg(360.)),
             configurations: &[PresetConfiguration {
                 weglide_id: Some(292),
                 // OLC
@@ -167,7 +168,7 @@ pub(crate) const FAMILY: Family = Family {
             // Mi TN 21, page 6.5. The values for the aft limit. The arms are from
             // -1250 to -1185 mm (front) and from -80 to -77 mm (rear), and the manual
             // requires the less favorable value.
-            seats: Some(Seats::Two {
+            seats: Some(Seats::Tandem {
                 front_arm: Some(mm(-1185.)),
                 rear_arm: Some(mm(-77.)),
             }),
@@ -222,10 +223,11 @@ pub(crate) const FAMILY: Family = Family {
             // B maintenance manual, page 6.9. The values for the aft limit. The arms
             // are from -1240 to -1140 mm (front) and from -90 to -30 mm (rear), and the
             // manual requires the less favorable value.
-            seats: Some(Seats::Two {
+            seats: Some(Seats::Tandem {
                 front_arm: Some(mm(-1140.)),
                 rear_arm: Some(mm(-30.)),
             }),
+            typical_empty_mass: Some(kg(360.)),
             configurations: &[PresetConfiguration {
                 weglide_id: Some(293),
                 // The OLC list has no entry for the B.

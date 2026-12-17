@@ -41,7 +41,7 @@ pub(crate) const FAMILY: Family = Family {
         name: "ASH 30 Mi",
         alternative_names: &["ASH 30"],
         // EASA.A.213, pages 30 and 31
-        seats: Some(Seats::Two {
+        seats: Some(Seats::Tandem {
             front_arm: None,
             rear_arm: None,
         }),
@@ -61,6 +61,7 @@ pub(crate) const FAMILY: Family = Family {
             consumption_per_hour: Some(liters((19. * 9. + 13. * 51.) / 60.)),
             arm: None,
         }),
+        typical_empty_mass: Some(kg(630.)),
         configurations: &[PresetConfiguration {
             id: "default",
             weglide_id: Some(375),

@@ -175,6 +175,7 @@ pub(crate) const FAMILY: Family = Family {
             id: "mini-nimbus-hs-7",
             name: "Mini Nimbus HS 7",
             // The page numbers are valid for the HS 7 manual.
+            typical_empty_mass: Some(kg(235.)),
             configurations: &[PresetConfiguration {
                 // Page 8
                 max_takeoff_mass: Some(kg(450.)),
@@ -192,6 +193,7 @@ pub(crate) const FAMILY: Family = Family {
             id: "mini-nimbus-b",
             name: "Mini Nimbus B",
             // The page numbers are valid for the B manual.
+            typical_empty_mass: Some(kg(235.)),
             configurations: &[PresetConfiguration {
                 // Page 8
                 max_takeoff_mass: Some(kg(450.)),

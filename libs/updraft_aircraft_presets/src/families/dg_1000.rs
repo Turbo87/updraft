@@ -275,7 +275,7 @@ const LOADING: Preset = Preset {
     // The arms are from -1395 to -1335 mm (front) and from -323 to -272 mm (rear)
     // for 85 to 110 kg and both limits. Lighter pilots sit up to 7 mm further
     // forward.
-    seats: Some(Seats::Two {
+    seats: Some(Seats::Tandem {
         front_arm: Some(mm(-1341.)),
         rear_arm: Some(mm(-277.)),
     }),
@@ -315,6 +315,7 @@ pub(crate) const FAMILY: Family = Family {
             id: "dg-1000",
             name: "DG-1000S",
             alternative_names: &["DG-1000", "DG-1001", "DG-1001S"],
+            typical_empty_mass: Some(kg(415.)),
             configurations: &[
                 PresetConfiguration {
                     weglide_id: Some(355),
@@ -343,6 +344,7 @@ pub(crate) const FAMILY: Family = Family {
         Preset {
             id: "dg-1001-club",
             name: "DG-1001 Club",
+            typical_empty_mass: Some(kg(415.)),
             configurations: &[
                 PresetConfiguration {
                     weglide_id: Some(360),
@@ -425,6 +427,7 @@ pub(crate) const FAMILY: Family = Family {
                 // 20 kg of fuel.
                 arm: Some(mm(425.)),
             }),
+            typical_empty_mass: Some(kg(520.)),
             configurations: &[
                 PresetConfiguration {
                     id: "default",

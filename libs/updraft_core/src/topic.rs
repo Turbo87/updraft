@@ -275,12 +275,14 @@ pub enum Topic {
     Instruments(Instruments),
     Settings(Settings),
     Aircraft(crate::PublishedAircraftProfiles),
+    Pilots(crate::Pilots),
     ExternalDevices(Vec<PublishedExternalDevice>),
     Airspace(AirspaceStatus),
     Waypoints(crate::WaypointStatus),
     Traffic(TrafficUpdate),
     Qnh(crate::Qnh),
     GlidePerformance(crate::PublishedGlidePerformance),
+    Load(crate::PublishedLoad),
     /// `None` when no flight recording exists.
     Trail(Option<Trail>),
 }

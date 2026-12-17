@@ -212,6 +212,7 @@ pub(crate) const FAMILY: Family = Family {
                 "Pegase 101 AP",
                 "Centrair 101 AP",
             ],
+            typical_empty_mass: Some(kg(251.)),
             configurations: &[
                 retractable_gear(PEGASE_101),
                 retractable_gear(PEGASE_101_WINGLETS),
@@ -229,6 +230,7 @@ pub(crate) const FAMILY: Family = Family {
                 "Pegase 101 P",
                 "Centrair 101 P",
             ],
+            typical_empty_mass: Some(kg(251.)),
             configurations: &[PEGASE_101, PEGASE_101_WINGLETS],
             ..LOADING
         },
@@ -259,6 +261,7 @@ pub(crate) const FAMILY: Family = Family {
             ],
             // B manual, page 7.2
             trim_ballast: trim_ballast(8.),
+            typical_empty_mass: Some(kg(251.)),
             configurations: &[PresetConfiguration {
                 id: "default",
                 // B manual, page 2.2

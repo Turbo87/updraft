@@ -501,6 +501,7 @@ pub(crate) const FAMILY: Family = Family {
             id: "dg-800a",
             name: "DG-800A",
             alternative_names: &["DG-800"],
+            typical_empty_mass: Some(kg(327.)),
             configurations: &[DG_800A_15M, DG_800A_18M],
             ..DG_800A_LOADING
         },
@@ -513,6 +514,7 @@ pub(crate) const FAMILY: Family = Family {
             id: "dg-800la",
             name: "DG-800LA",
             alternative_names: &["DG-800"],
+            typical_empty_mass: Some(kg(327.)),
             configurations: &[
                 PresetConfiguration {
                     weglide_id: Some(590),
@@ -537,6 +539,7 @@ pub(crate) const FAMILY: Family = Family {
             id: "dg-808b",
             name: "DG-800B / DG-808B",
             alternative_names: &["DG-800B", "DG-808B", "DG-800", "DG-808"],
+            typical_empty_mass: Some(kg(327.)),
             configurations: &[
                 PresetConfiguration {
                     weglide_id: Some(21),
@@ -611,6 +614,7 @@ pub(crate) const FAMILY: Family = Family {
             id: "dg-808c-classic",
             name: "DG-808C Classic",
             alternative_names: &["DG-808C", "DG-808"],
+            typical_empty_mass: Some(kg(327.)),
             configurations: &[
                 PresetConfiguration {
                     weglide_id: Some(23),
@@ -637,6 +641,7 @@ pub(crate) const FAMILY: Family = Family {
             id: "dg-808c-competition",
             name: "DG-808C Competition",
             alternative_names: &["DG-808C", "DG-808"],
+            typical_empty_mass: Some(kg(327.)),
             configurations: &[
                 PresetConfiguration {
                     weglide_id: Some(23),

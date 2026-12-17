@@ -69,12 +69,13 @@ pub(crate) const FAMILY: Family = Family {
             // G24EU, page 1, which gives 1110, 2229, and 2880 mm behind the nose. Its
             // center of gravity limits show that the datum of EASA.A.024 is 2346 mm behind
             // the nose.
-            seats: Some(Seats::Two {
+            seats: Some(Seats::Tandem {
                 front_arm: Some(mm(1110. - 2346.)),
                 rear_arm: Some(mm(2229. - 2346.)),
             }),
             baggage_arm: Some(mm(2880. - 2346.)),
             engine: Some(Engine::None),
+            typical_empty_mass: Some(kg(292.)),
             configurations: &[PresetConfiguration {
                 id: "default",
                 weglide_id: Some(549),
@@ -171,7 +172,7 @@ pub(crate) const FAMILY: Family = Family {
             // cockpit of the L-23: the distance from the nose to the datum and the arms of the
             // instruments are almost the same (L-13 AC manual, pages 2-4 and 6-6). The minimum mass
             // of the pilot (L-13 AC manual, page 2-4) agrees with the front arm.
-            seats: Some(Seats::Two {
+            seats: Some(Seats::Tandem {
                 front_arm: Some(mm(-1234.)),
                 rear_arm: Some(mm(-170.)),
             }),

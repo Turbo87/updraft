@@ -8,8 +8,11 @@ import type { ChangeSetting } from '#lib/protocol/generated/ChangeSetting.js';
 import type { ConnectionSpec } from '#lib/protocol/generated/ConnectionSpec.js';
 import type { ExternalDeviceId } from '#lib/protocol/generated/ExternalDeviceId.js';
 import type { LatLon } from '#lib/protocol/generated/LatLon.js';
+import type { LoadChange } from '#lib/protocol/generated/LoadChange.js';
 import type { NavigationTarget } from '#lib/protocol/generated/NavigationTarget.js';
 import type { NewAircraft } from '#lib/protocol/generated/NewAircraft.js';
+import type { PilotChange } from '#lib/protocol/generated/PilotChange.js';
+import type { PilotId } from '#lib/protocol/generated/PilotId.js';
 import type { PolarPreview } from '#lib/protocol/generated/PolarPreview.js';
 import type { PolarValues } from '#lib/protocol/generated/PolarValues.js';
 import type { PositionGlide } from '#lib/protocol/generated/PositionGlide.js';
@@ -207,6 +210,8 @@ export interface UpdraftClient {
    * contains only the altitudes above the altitude of the constant speed.
    */
   calculateVneTable(vne: Vne, altitudesMeters: number[]): Promise<VneLimit[]>;
+  /** Changes one value of a pilot. Rejects a mass that is not above zero. */
+  changePilot(pilotId: PilotId, change: PilotChange): Promise<void>;
   /** Removes an aircraft. Rejects the active aircraft. */
   removeAircraft(aircraftId: AircraftId): Promise<void>;
   /** Removes a configuration of an aircraft. Rejects the active and the last one. */
@@ -231,6 +236,8 @@ export interface UpdraftClient {
   setTankWater(tank: string, liters: number): Promise<void>;
   /** Starts or stops the estimated dump of the water in flight. */
   setWaterDump(running: boolean): Promise<void>;
+  /** Changes the second person or the baggage on board. */
+  changeLoad(change: LoadChange): Promise<void>;
   /** Sets the QNH in hPa. Rejects a value outside 850 hPa to 1100 hPa. */
   setQnh(qnh: number): Promise<void>;
   selectDataFile(): Promise<SelectedDataFile | null>;

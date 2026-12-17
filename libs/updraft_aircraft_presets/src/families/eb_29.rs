@@ -242,6 +242,7 @@ pub(crate) const FAMILY: Family = Family {
             engine: ENGINE,
             // EASA.A.559, page 6. Two wing tanks of 11 L each are an option.
             fuel: fuel(24.),
+            typical_empty_mass: Some(kg(580.)),
             configurations: &[
                 single_seater(SPAN_25_3M),
                 single_seater(SPAN_28_3M),
@@ -259,7 +260,7 @@ pub(crate) const FAMILY: Family = Family {
         Preset {
             id: "eb-29d",
             name: "EB 29D",
-            seats: Some(Seats::Two {
+            seats: Some(Seats::Tandem {
                 front_arm: None,
                 rear_arm: None,
             }),
@@ -276,6 +277,7 @@ pub(crate) const FAMILY: Family = Family {
             engine: ENGINE,
             // EASA.A.559, page 23. A second fuselage tank of 5 L is an option.
             fuel: fuel(23.),
+            typical_empty_mass: Some(kg(614.)),
             configurations: &[PresetConfiguration {
                 weglide_id: Some(372),
                 // EASA.A.559, page 23. The certificate does not permit winch launches.
@@ -299,7 +301,7 @@ pub(crate) const FAMILY: Family = Family {
         Preset {
             id: "eb-29dr",
             name: "EB 29DR",
-            seats: Some(Seats::Two {
+            seats: Some(Seats::Tandem {
                 front_arm: None,
                 rear_arm: None,
             }),

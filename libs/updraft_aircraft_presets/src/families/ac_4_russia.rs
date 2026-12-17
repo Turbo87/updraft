@@ -10,6 +10,7 @@ pub(crate) const FAMILY: Family = Family {
         // EASA specific airworthiness specification EASA.SAS.A.099, issue 01, April
         // 2008, pages 2 and 4. The arms of the pilot on page 4 belong to the Me7.
         seats: Some(Seats::One { arm: None }),
+        typical_empty_mass: Some(kg(140.)),
         configurations: &[PresetConfiguration {
             id: "default",
             wing_area: Some(m2(7.7)),

@@ -290,7 +290,7 @@ const fn retractable_gear(configuration: PresetConfiguration) -> PresetConfigura
 /// Janus manual and B manual, page 20, C manual, page 9, and Ce maintenance manual,
 /// page 6.6.2. The CM and the CT use these arms too, because their fuselage also fits
 /// the C.
-const SEATS: Option<Seats> = Some(Seats::Two {
+const SEATS: Option<Seats> = Some(Seats::Tandem {
     front_arm: Some(mm(-1300.)),
     rear_arm: Some(mm(-190.)),
 });
@@ -339,6 +339,7 @@ pub(crate) const FAMILY: Family = Family {
             seats: SEATS,
             engine: Some(Engine::None),
             // The page numbers are valid for the Janus manual.
+            typical_empty_mass: Some(kg(380.)),
             configurations: &[PresetConfiguration {
                 // Water tanks are an option (LBA 295 Janus, page 5). They are empty,
                 // because the manual does not mention them.
@@ -374,6 +375,7 @@ pub(crate) const FAMILY: Family = Family {
             trim_ballast: TRIM_BALLAST_B_C,
             engine: Some(Engine::None),
             // The page numbers are valid for the B manual.
+            typical_empty_mass: Some(kg(380.)),
             configurations: &[PresetConfiguration {
                 // German B manual, page 9a
                 water_tanks: Some(&[WaterTank {
@@ -403,6 +405,7 @@ pub(crate) const FAMILY: Family = Family {
             id: "janus-c",
             name: "Janus C",
             alternative_names: &["Janus", "Janus C FG"],
+            typical_empty_mass: Some(kg(365.)),
             configurations: &[PresetConfiguration {
                 weglide_id: Some(357),
                 ..fixed_gear(JANUS_C)
@@ -414,6 +417,7 @@ pub(crate) const FAMILY: Family = Family {
             id: "janus-c-rg",
             name: "Janus C RG",
             alternative_names: &["Janus", "Janus C"],
+            typical_empty_mass: Some(kg(365.)),
             configurations: &[PresetConfiguration {
                 weglide_id: Some(525),
                 ..retractable_gear(JANUS_C)
@@ -427,6 +431,7 @@ pub(crate) const FAMILY: Family = Family {
             name: "Janus Ce",
             alternative_names: &["Janus"],
             trim_ballast: TRIM_BALLAST_CE,
+            typical_empty_mass: Some(kg(365.)),
             configurations: &[PresetConfiguration {
                 weglide_id: Some(525),
                 // Page 37, flap +8. The table gives setting L only with extended
@@ -456,6 +461,7 @@ pub(crate) const FAMILY: Family = Family {
                 consumption_per_hour: None,
                 arm: None,
             }),
+            typical_empty_mass: Some(kg(480.)),
             configurations: &[PresetConfiguration {
                 weglide_id: Some(358),
                 // LBA 809 CM, page 3, does not mention water tanks.

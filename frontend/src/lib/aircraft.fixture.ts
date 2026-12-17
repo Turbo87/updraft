@@ -60,6 +60,8 @@ function presetConfiguration(
   waterTanks: WaterTanks,
   speeds: AircraftSpeeds,
   handicap: number,
+  emptyMass: number,
+  maxTakeoffMass: number,
 ): PublishedAircraftConfiguration {
   return {
     id,
@@ -80,6 +82,10 @@ function presetConfiguration(
     presetDmstIndex: handicap,
     olcHandicap: handicap,
     presetOlcHandicap: handicap,
+    emptyMass,
+    presetEmptyMass: emptyMass,
+    maxTakeoffMass,
+    presetMaxTakeoffMass: maxTakeoffMass,
   };
 }
 
@@ -99,6 +105,8 @@ export function aircraftFixture(): PublishedAircraftProfiles {
         typeName: 'LS 8',
         presetId: 'ls-8',
         presetTypeName: 'LS 8',
+        seats: 'one',
+        presetSeats: 'one',
         configurations: [
           presetConfiguration(
             activeConfigurationId,
@@ -109,6 +117,8 @@ export function aircraftFixture(): PublishedAircraftProfiles {
             LS8_WATER_TANKS,
             LS8_SPEEDS,
             108,
+            270,
+            525,
           ),
         ],
       },
@@ -132,6 +142,8 @@ export function fleetFixture(): PublishedAircraftProfiles {
         typeName: 'LS 8',
         presetId: 'ls-8',
         presetTypeName: 'LS 8',
+        seats: 'one',
+        presetSeats: 'one',
         configurations: [
           presetConfiguration(
             ls815m,
@@ -142,6 +154,8 @@ export function fleetFixture(): PublishedAircraftProfiles {
             LS8_WATER_TANKS,
             LS8_SPEEDS,
             108,
+            270,
+            525,
           ),
           presetConfiguration(
             '00000000-0000-4000-8000-000000000012',
@@ -152,6 +166,8 @@ export function fleetFixture(): PublishedAircraftProfiles {
             LS8_WATER_TANKS,
             LS8_SPEEDS,
             114,
+            270,
+            575,
           ),
         ],
       },
@@ -163,6 +179,8 @@ export function fleetFixture(): PublishedAircraftProfiles {
         typeName: 'ASK 21',
         presetId: 'ask-21',
         presetTypeName: 'ASK 21',
+        seats: 'tandem',
+        presetSeats: 'tandem',
         configurations: [
           presetConfiguration(
             '00000000-0000-4000-8000-000000000021',
@@ -173,6 +191,8 @@ export function fleetFixture(): PublishedAircraftProfiles {
             [],
             NO_SPEEDS,
             92,
+            360,
+            600,
           ),
         ],
       },

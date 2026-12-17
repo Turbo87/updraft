@@ -75,7 +75,7 @@ pub use airspace::{
 pub use arrival_reserve::{ArrivalReserve, InvalidArrivalReserve};
 pub use center_of_gravity::{
     CenterOfGravity, CenterOfGravityDump, CenterOfGravityLimits, CenterOfGravityPoint,
-    CenterOfGravityProblem, CenterOfGravityRange, InvalidLimits, LimitsAtMass, LimitsByMass, Seat,
+    CenterOfGravityRange, CenterOfGravityStatus, InvalidLimits, LimitsAtMass, LimitsByMass, Seat,
     SeatArms,
 };
 pub use climb::{ClimbEstimates, Velocity};

@@ -1,7 +1,7 @@
 use super::super::*;
 use super::support::{at, fill};
 use crate::{ChangeAircraft, ChangeLoad};
-use claims::{assert_ok, assert_some};
+use claims::{assert_gt, assert_ok, assert_some};
 use serde_json::{Value, json};
 use uuid::Uuid;
 
@@ -293,9 +293,9 @@ fn each_person_uses_the_arm_of_the_seat() {
 }
 
 #[test]
-fn problem_names_the_violated_limit() {
+fn status_names_the_violated_limit() {
     let mut core = balanced_core(json!([]));
-    let mut problem = |empty_arm: f64, limits: Value, baggage: f64| {
+    let mut status = |empty_arm: f64, limits: Value, baggage: f64| {
         let empty_arm =
             json!({ "type": "emptyArm", "configurationId": ID, "armMeters": empty_arm });
         for change in [empty_arm, set_limits(limits)] {
@@ -306,7 +306,7 @@ fn problem_names_the_violated_limit() {
             assert_ok!(core.apply(change, at(0)).response);
         }
         load(&mut core, json!({ "type": "baggage", "baggage": baggage }));
-        center_of_gravity(&core)["problem"].clone()
+        center_of_gravity(&core)["current"]["status"].clone()
     };
     let range = json!({ "forwardMeters": 0.2, "cautionMeters": null, "aftMeters": 0.4 });
     let by_mass = json!({ "type": "byMass", "limits": [
@@ -314,15 +314,15 @@ fn problem_names_the_violated_limit() {
         { "mass": 500., "range": range },
     ] });
     let all_masses = all_masses(0.2, 0.4);
-    assert_eq!(problem(0.7, all_masses.clone(), 0.), json!(null));
-    assert_eq!(problem(0.5, all_masses.clone(), 0.), json!("tooFarForward"));
-    assert_eq!(problem(0.9, all_masses.clone(), 0.), json!("tooFarAft"));
+    assert_eq!(status(0.7, all_masses.clone(), 0.), json!("within"));
+    assert_eq!(status(0.5, all_masses.clone(), 0.), json!("tooFarForward"));
+    assert_eq!(status(0.9, all_masses.clone(), 0.), json!("tooFarAft"));
     // The lowest mass does not limit the mass of the aircraft, but the highest mass does.
-    assert_eq!(problem(0.71, by_mass.clone(), 0.), json!(null));
-    assert_eq!(problem(0.71, by_mass, 101.), json!("massTooHigh"));
+    assert_eq!(status(0.71, by_mass.clone(), 0.), json!("within"));
+    assert_eq!(status(0.71, by_mass, 101.), json!("massTooHigh"));
     // Limits for all masses end at the maximum takeoff mass.
-    assert_eq!(problem(0.72, all_masses.clone(), 300.), json!(null));
-    assert_eq!(problem(0.72, all_masses, 301.), json!("massTooHigh"));
+    assert_eq!(status(0.72, all_masses.clone(), 300.), json!("within"));
+    assert_eq!(status(0.72, all_masses, 301.), json!("massTooHigh"));
 }
 
 #[test]
@@ -337,22 +337,21 @@ fn caution_zone_starts_between_the_limits() {
         change(&mut core, set_limits(limits));
         load(&mut core, json!({ "type": "baggage", "baggage": baggage }));
         let result = center_of_gravity(&core);
-        assert_eq!(result["problem"], json!(null));
         let caution = &result["current"]["range"]["cautionMeters"];
         let caution = caution.as_f64().map(|meters| (meters * 1e4).round() / 1e4);
-        (caution, result["inCautionZone"].clone())
+        (caution, result["current"]["status"].clone())
     };
     // The arm is 0.2 m without baggage, and 0.26 m with 100 kg of baggage.
     let cases = [
-        ([json!(0.2), json!(0.3)], 0., (Some(0.2), true)),
-        ([json!(0.21), json!(0.3)], 0., (Some(0.21), false)),
-        ([json!(0.2), json!(0.3)], 100., (Some(0.25), true)),
+        ([json!(0.2), json!(0.3)], 0., (Some(0.2), "caution")),
+        ([json!(0.21), json!(0.3)], 0., (Some(0.21), "within")),
+        ([json!(0.2), json!(0.3)], 100., (Some(0.25), "caution")),
         // Without a zone at one mass, the zone gets smaller up to this mass.
-        ([json!(0.2), json!(null)], 100., (Some(0.3), false)),
-        ([json!(null), json!(null)], 100., (None, false)),
+        ([json!(0.2), json!(null)], 100., (Some(0.3), "within")),
+        ([json!(null), json!(null)], 100., (None, "within")),
     ];
-    for (cautions, baggage, (caution, in_caution_zone)) in cases {
-        let expected = (caution, json!(in_caution_zone));
+    for (cautions, baggage, (caution, status)) in cases {
+        let expected = (caution, json!(status));
         assert_eq!(result(cautions.clone(), baggage), expected, "{cautions:?}");
     }
 }
@@ -380,7 +379,7 @@ fn dump_follows_the_dump_rate_of_each_tank() {
     // The tail tank is empty after 20 s, before the wing tank.
     assert!(path.contains(&(485., 0.2227)), "{path:?}");
     assert!(path.is_sorted_by(|before, after| before.0 > after.0));
-    assert_eq!(dump["problem"], json!(null));
+    assert_eq!(dump["pathStatus"], json!(null));
 
     // Only a part of the path is outside these limits.
 
@@ -388,8 +387,51 @@ fn dump_follows_the_dump_rate_of_each_tank() {
     let limits = json!({ "type": "allMasses", "range": range });
     change(&mut core, set_limits(limits));
     let result = center_of_gravity(&core);
-    assert_eq!(result["problem"], json!(null));
-    assert_eq!(result["dump"]["problem"], json!("tooFarForward"));
+    assert_eq!(result["current"]["status"], json!("within"));
+    assert_eq!(result["dump"]["end"]["status"], json!("within"));
+    assert_eq!(result["dump"]["pathStatus"], json!("tooFarForward"));
+}
+
+#[test]
+fn path_status_is_worse_than_the_status_at_both_ends() {
+    let tail = tank("Tail", 10., json!({ "timeSeconds": 200 }), 4.);
+    let wing = tank("Wing", 100., json!({ "timeSeconds": 10 }), 0.1);
+    let mut core = balanced_core(json!([wing, tail]));
+    core.apply(fill(110.), at(0));
+    // The wing tank is empty first. The arm is 0.255 m at first, then up to 0.288 m, and
+    // 0.2 m at the end.
+    let mut statuses = |caution: Value, aft: f64| {
+        let range = json!({ "forwardMeters": 0.1, "cautionMeters": caution, "aftMeters": aft });
+        change(
+            &mut core,
+            set_limits(json!({ "type": "allMasses", "range": range })),
+        );
+        let result = center_of_gravity(&core);
+        let dump = &result["dump"];
+        let path = dump["path"].as_array().into_iter().flatten().map(point);
+        let max = path.map(|(_, arm)| arm).fold(0., f64::max);
+        let status = [
+            &result["current"]["status"],
+            &dump["pathStatus"],
+            &dump["end"]["status"],
+        ];
+        (max, json!(status))
+    };
+    let (max, status) = statuses(json!(0.28), 0.4);
+    assert_gt!(max, 0.28);
+    assert_eq!(status, json!(["within", "caution", "within"]));
+    assert_eq!(
+        statuses(json!(0.25), 0.4).1,
+        json!(["caution", null, "within"])
+    );
+    assert_eq!(
+        statuses(json!(0.25), max - 1e-3).1,
+        json!(["caution", "tooFarAft", "within"])
+    );
+    assert_eq!(
+        statuses(json!(null), 0.25).1,
+        json!(["tooFarAft", null, "within"])
+    );
 }
 
 #[test]

@@ -61,7 +61,7 @@ impl CenterOfGravityRange {
     /// Returns whether an arm within the limits is in the caution zone.
     fn needs_caution(&self, arm_meters: f64) -> bool {
         let caution = self.caution_meters.unwrap_or(self.aft_meters);
-        caution < self.aft_meters && (caution..=self.aft_meters).contains(&arm_meters)
+        caution < self.aft_meters && arm_meters >= caution
     }
 }
 
@@ -234,10 +234,6 @@ pub enum CenterOfGravity {
     },
     Known {
         current: CenterOfGravityPoint,
-        /// `null` if the aircraft is within the limits.
-        problem: Option<CenterOfGravityProblem>,
-        /// Whether the arm is within the limits, but in the caution zone.
-        in_caution_zone: bool,
         limits: CenterOfGravityLimits,
         /// `null` without water that the pilot can dump in flight.
         dump: Option<CenterOfGravityDump>,
@@ -254,31 +250,34 @@ pub struct CenterOfGravityPoint {
     pub arm_meters: f64,
     /// The limits at this mass.
     pub range: CenterOfGravityRange,
+    pub status: CenterOfGravityStatus,
 }
 
-impl CenterOfGravityPoint {
-    /// Returns the violated limit of the arm.
-    fn arm_problem(&self) -> Option<CenterOfGravityProblem> {
-        if self.arm_meters < self.range.forward_meters {
-            Some(CenterOfGravityProblem::TooFarForward)
-        } else if self.arm_meters > self.range.aft_meters {
-            Some(CenterOfGravityProblem::TooFarAft)
-        } else {
-            None
-        }
-    }
-}
-
-/// The reason why an aircraft is outside the limits of the center of gravity.
+/// How a center of gravity relates to the limits.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
-pub enum CenterOfGravityProblem {
+pub enum CenterOfGravityStatus {
+    /// Within the limits, and not in the caution zone.
+    Within,
+    /// Within the limits, but in the caution zone.
+    Caution,
     TooFarForward,
     TooFarAft,
-    /// The mass is higher than the highest mass of the limits. Limits for all masses end at
-    /// the maximum takeoff mass.
+    /// The arm is within the limits, but the mass is higher than the highest mass of the
+    /// limits. Limits for all masses end at the maximum takeoff mass.
     MassTooHigh,
+}
+
+impl CenterOfGravityStatus {
+    /// Returns a higher number for a worse status. All violated limits are equally bad.
+    fn severity(self) -> u8 {
+        match self {
+            Self::Within => 0,
+            Self::Caution => 1,
+            Self::TooFarForward | Self::TooFarAft | Self::MassTooHigh => 2,
+        }
+    }
 }
 
 /// The center of gravity while the pilot dumps all water that can dump in flight.
@@ -291,8 +290,9 @@ pub struct CenterOfGravityDump {
     pub path: Vec<CenterOfGravityPoint>,
     /// The point after the dump. Only water that cannot dump in flight stays on board.
     pub end: CenterOfGravityPoint,
-    /// The first violated limit of the arm on the path or at its end.
-    pub problem: Option<CenterOfGravityProblem>,
+    /// The worst status on the path. It is `null` if it is not worse than the status of the
+    /// current point and the status at the end.
+    pub path_status: Option<CenterOfGravityStatus>,
 }
 
 /// The sum of the masses of some parts and of their moments about the reference datum.
@@ -336,38 +336,50 @@ impl CenterOfGravity {
                 without_water.add(item.kilograms, item.arm_meters.unwrap_or_default());
             }
         }
+        let max_mass = limits.max_mass().or(max_takeoff_mass);
         let point = |water: &Water| {
             let mut moment = without_water;
             for tank in tanks.iter() {
                 let arm = tank.arm_meters.unwrap_or_default();
                 moment.add(water.in_tank(tank), arm);
             }
+            let kilograms = moment.kilograms;
+            let arm_meters = moment.kilogram_meters / kilograms;
+            let range = limits.at(kilograms);
+            let status = if arm_meters < range.forward_meters {
+                CenterOfGravityStatus::TooFarForward
+            } else if arm_meters > range.aft_meters {
+                CenterOfGravityStatus::TooFarAft
+            } else if max_mass.is_some_and(|max_mass| kilograms > max_mass.0) {
+                CenterOfGravityStatus::MassTooHigh
+            } else if range.needs_caution(arm_meters) {
+                CenterOfGravityStatus::Caution
+            } else {
+                CenterOfGravityStatus::Within
+            };
             CenterOfGravityPoint {
-                kilograms: moment.kilograms,
-                arm_meters: moment.kilogram_meters / moment.kilograms,
-                range: limits.at(moment.kilograms),
+                kilograms,
+                arm_meters,
+                range,
+                status,
             }
         };
 
         let current = point(water);
-        let max_mass = limits.max_mass().or(max_takeoff_mass);
-        let too_heavy = max_mass.is_some_and(|max_mass| current.kilograms > max_mass.0);
         let dumped = water.after_complete_dump(tanks);
         let dump = (dumped != *water).then(|| {
             let end = point(&dumped);
             let path: Vec<_> = water.dump_steps(tanks).iter().map(point).collect();
-            let problem = path.iter().find_map(CenterOfGravityPoint::arm_problem);
+            let at_ends = current.status.severity().max(end.status.severity());
+            let statuses = path.iter().map(|point| point.status);
+            let worst = statuses.max_by_key(|status| status.severity());
             CenterOfGravityDump {
-                problem: problem.or(end.arm_problem()),
+                path_status: worst.filter(|status| status.severity() > at_ends),
                 path,
                 end,
             }
         });
         Self::Known {
-            problem: current
-                .arm_problem()
-                .or(too_heavy.then_some(CenterOfGravityProblem::MassTooHigh)),
-            in_caution_zone: current.range.needs_caution(current.arm_meters),
             current,
             limits,
             dump,

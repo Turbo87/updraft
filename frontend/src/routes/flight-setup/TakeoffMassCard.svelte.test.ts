@@ -93,35 +93,37 @@ describe('TakeoffMassCard.svelte', () => {
 
     await expect.element(card).not.toHaveTextContent(/center of gravity/i);
     await card.click();
-    await expect.element(dialog.getByText(/^340\smm,\s*within the limits$/)).toBeVisible();
+    await expect.element(dialog.getByText(/^Now: 340\smm/)).toBeVisible();
   });
 
   it('warns when the center of gravity is outside the limits', async () => {
-    let { dump } = centerOfGravityFixture();
     let withResult = (values: Parameters<typeof centerOfGravityFixture>[0]) => ({
       ...props,
       takeoffMass: { ...takeoffMassFixture(), centerOfGravity: centerOfGravityFixture(values) },
     });
-    let view = await render(TakeoffMassCard, withResult({ problem: 'tooFarForward' }));
+    let view = await render(TakeoffMassCard, withResult({ status: 'tooFarForward' }));
     await expect.element(card).toHaveTextContent('Center of gravity too far forward');
 
-    await view.rerender(withResult({ dump: { ...dump!, problem: 'tooFarAft' } }));
-    await expect
-      .element(card)
-      .toHaveTextContent('Center of gravity too far aft during the water dump');
-    await expect.element(card).not.toHaveTextContent('forward');
+    for (let dump of [
+      { endStatus: 'tooFarAft' },
+      { endStatus: 'within', pathStatus: 'tooFarAft' },
+    ] as const) {
+      await view.rerender(withResult({ status: 'caution', ...dump }));
+      await expect
+        .element(card)
+        .toHaveTextContent('Center of gravity too far aft during the water dump');
+    }
 
     // The warning about the current point is more important than a later one.
-    let both = { problem: 'tooFarAft' as const, dump: { ...dump!, problem: 'tooFarAft' as const } };
-    await view.rerender(withResult(both));
+    await view.rerender(withResult({ status: 'tooFarAft', endStatus: 'tooFarAft' }));
     await expect.element(card).toHaveTextContent(/Center of gravity too far aft(?! during)/);
 
-    await view.rerender(withResult({ problem: 'massTooHigh' }));
+    await view.rerender(withResult({ status: 'massTooHigh' }));
     await expect.element(card).toHaveTextContent('Mass above the center of gravity limits');
   });
 
   it('says nothing about the caution zone outside of the details', async () => {
-    let centerOfGravity = centerOfGravityFixture({ inCautionZone: true });
+    let centerOfGravity = centerOfGravityFixture({ status: 'caution' });
     await render(TakeoffMassCard, {
       ...props,
       takeoffMass: { ...takeoffMassFixture(), centerOfGravity },
@@ -132,7 +134,7 @@ describe('TakeoffMassCard.svelte', () => {
   });
 
   it('warns only once when the mass is above the maximum takeoff mass', async () => {
-    let centerOfGravity = centerOfGravityFixture({ problem: 'massTooHigh' });
+    let centerOfGravity = centerOfGravityFixture({ status: 'massTooHigh' });
     let takeoffMass = { ...takeoffMassFixture([], 340), centerOfGravity };
     await render(TakeoffMassCard, { ...props, takeoffMass });
 

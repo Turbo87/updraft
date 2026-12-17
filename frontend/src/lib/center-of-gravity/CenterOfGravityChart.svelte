@@ -14,7 +14,7 @@ axes.
 
   import { m } from '#lib/paraglide/messages.js';
   import { centerOfGravityQuantity, formatDisplayNumber, massQuantity } from '#lib/quantity.js';
-  import { roundedArm } from './center-of-gravity.js';
+  import { isOutside, roundedArm } from './center-of-gravity.js';
 
   type Props = {
     limits: CenterOfGravityLimits;
@@ -25,12 +25,10 @@ axes.
     masses: [number | null, number | null];
     current?: CenterOfGravityPoint;
     dump?: CenterOfGravityDump | null;
-    /** Whether the current point is outside the limits. */
-    outside?: boolean;
     units: UnitSettings;
   };
 
-  let { limits, masses, current, dump = null, outside = false, units }: Props = $props();
+  let { limits, masses, current, dump = null, units }: Props = $props();
 
   const HEIGHT = 216;
   const MARGIN = { left: 48, right: 24, top: 14, bottom: 32 };
@@ -119,10 +117,6 @@ axes.
     return HEIGHT - MARGIN.bottom - share * (HEIGHT - MARGIN.top - MARGIN.bottom);
   }
 
-  function isOutside({ armMeters, range }: CenterOfGravityPoint): boolean {
-    return armMeters < range.forwardMeters || armMeters > range.aftMeters;
-  }
-
   /** A label below the mark of the current value is not readable. */
   function isBesideMark(position: number, mark: number | null, distance: number): boolean {
     return mark === null || Math.abs(position - mark) >= distance;
@@ -152,7 +146,7 @@ axes.
     {#if cautionOutline}<polygon class="caution" points={cautionOutline} />{/if}
     {#if current && markX !== null && markY !== null}
       {@const bottom = HEIGHT - MARGIN.bottom}
-      <g class={['current', { outside }]}>
+      <g class={['current', { outside: isOutside(current.status) }]}>
         <path class="lines" d="M{MARGIN.left},{markY}H{markX}V{bottom}" />
         <rect
           x={MARGIN.left - MARK.width - 2}
@@ -181,7 +175,7 @@ axes.
               .join(' ')}
           />
           <circle
-            class={['end', { outside: isOutside(dump.end) }]}
+            class={['end', { outside: isOutside(dump.end.status) }]}
             cx={x(dump.end.armMeters)}
             cy={y(dump.end.kilograms)}
             r="6"

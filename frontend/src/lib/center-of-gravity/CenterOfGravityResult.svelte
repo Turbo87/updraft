@@ -6,20 +6,13 @@ values.
 
 <script lang="ts">
   import type { CenterOfGravity } from '#lib/protocol/generated/CenterOfGravity.js';
-  import type { CenterOfGravityRange } from '#lib/protocol/generated/CenterOfGravityRange.js';
+  import type { CenterOfGravityStatus } from '#lib/protocol/generated/CenterOfGravityStatus.js';
   import type { MassPart } from '#lib/protocol/generated/MassPart.js';
   import type { UnitSettings } from '#lib/protocol/generated/UnitSettings.js';
 
   import { partLabel } from '#lib/mass-parts.js';
   import { m } from '#lib/paraglide/messages.js';
-  import {
-    cautionText,
-    dumpProblemText,
-    positionText,
-    problemText,
-    rangeText,
-    roundedArm,
-  } from './center-of-gravity.js';
+  import { isOutside, pathStatusText, pointTexts, statusText } from './center-of-gravity.js';
   import CenterOfGravityChart from './CenterOfGravityChart.svelte';
 
   type Props = {
@@ -38,13 +31,6 @@ values.
 
   type Missing = { value: MassPart | 'limits'; label: string; detail: string };
 
-  function limitsText(range: CenterOfGravityRange): string {
-    let unit = units.centerOfGravity;
-    let limits = m.center_of_gravity_limits_value({ range: rangeText(range, unit) });
-    let caution = cautionText(range, unit);
-    return caution ? `${limits}. ${caution}` : limits;
-  }
-
   let missing = $derived.by<Missing[]>(() => {
     if (centerOfGravity.type !== 'missing') return [];
     let arms = centerOfGravity.arms.map((part) => ({
@@ -61,6 +47,14 @@ values.
 {#snippet row(label: string, detail: string)}
   <span class="label">{label}</span>
   <span class="detail">{detail}</span>
+{/snippet}
+
+{#snippet status(status: CenterOfGravityStatus, text: string)}
+  <span class={['status', isOutside(status) ? 'outside' : status]}>
+    <span aria-hidden="true" class={status === 'within' ? 'i-mdi-check-circle' : 'i-mdi-alert'}
+    ></span>
+    {text}
+  </span>
 {/snippet}
 
 <div class="result">
@@ -87,47 +81,32 @@ values.
       {/each}
     </ul>
   {:else}
-    {@const { current, problem, inCautionZone, dump, limits } = centerOfGravity}
-    {@const caution = !problem && inCautionZone}
-    {@const unit = units.centerOfGravity}
-    <div class={['summary', problem ? 'outside' : caution ? 'caution' : 'within']}>
-      <span aria-hidden="true" class={problem || caution ? 'i-mdi-alert' : 'i-mdi-check-circle'}
-      ></span>
-      <div>
-        <strong>
-          {roundedArm(current.armMeters, unit)}&nbsp;{unit},
-          {#if problem}
-            {problemText(problem)}
-          {:else if caution}
-            {m.center_of_gravity_in_caution_zone()}
-          {:else}
-            {m.center_of_gravity_within()}
-          {/if}
-        </strong>
-        <p>{limitsText(current.range)}</p>
-      </div>
-    </div>
-    {#if dump?.problem && dump.problem !== problem}
-      <div class="summary outside">
-        <span aria-hidden="true" class="i-mdi-alert"></span>
-        <div>
-          <strong>{dumpProblemText(dump.problem)}</strong>
-        </div>
-      </div>
-    {/if}
-    <CenterOfGravityChart {limits} {masses} {current} {dump} outside={problem !== null} {units} />
-    <ul class="legend">
+    {@const { current, dump, limits } = centerOfGravity}
+    <ul class="points">
       <li>
-        <span aria-hidden="true" class={['key', { outside: problem !== null }]}></span>
-        {m.center_of_gravity_now({ position: positionText(current) })}
+        <span aria-hidden="true" class={['key', { outside: isOutside(current.status) }]}></span>
+        <div>
+          <strong>{m.center_of_gravity_now(pointTexts(current, units.centerOfGravity))}</strong>
+          {@render status(current.status, statusText(current.status))}
+        </div>
       </li>
       {#if dump}
         <li>
-          <span aria-hidden="true" class="key dump"></span>
-          {m.center_of_gravity_after_dump({ position: positionText(dump.end) })}
+          <span aria-hidden="true" class={['key', 'dump', { outside: isOutside(dump.end.status) }]}
+          ></span>
+          <div>
+            <strong>
+              {m.center_of_gravity_after_dump(pointTexts(dump.end, units.centerOfGravity))}
+            </strong>
+            {@render status(dump.end.status, statusText(dump.end.status))}
+            {#if dump.pathStatus}
+              {@render status(dump.pathStatus, pathStatusText(dump.pathStatus))}
+            {/if}
+          </div>
         </li>
       {/if}
     </ul>
+    <CenterOfGravityChart {limits} {masses} {current} {dump} {units} />
     <p>{m.center_of_gravity_information()}</p>
   {/if}
 </div>
@@ -153,17 +132,27 @@ values.
     min-width: 0;
   }
 
-  .within > span {
+  .status {
+    display: flex;
+    align-items: center;
+    gap: var(--space-1);
+    font: var(--text-row-detail);
+    font-weight: 600;
+  }
+
+  .status > span {
+    flex: 0 0 auto;
+  }
+
+  .status.within {
     color: light-dark(var(--color-emerald-700), var(--color-emerald-300));
   }
 
-  .caution > span,
-  .caution strong {
+  .status.caution {
     color: var(--color-caution-text);
   }
 
-  .outside > span,
-  .outside strong {
+  .status.outside {
     color: var(--color-error-text);
   }
 
@@ -185,7 +174,7 @@ values.
     font: var(--text-row-label);
   }
 
-  ul:not(.legend) li {
+  ul:not(.points) li {
     border-block-start: 1px solid var(--color-separator);
     overflow-wrap: anywhere;
   }
@@ -234,17 +223,19 @@ values.
     font-size: 1.375rem;
   }
 
-  .legend {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-1) var(--space-5);
-    font: var(--text-row-detail);
+  .points {
+    display: grid;
+    gap: var(--space-2);
   }
 
-  .legend li {
+  .points li {
     display: flex;
-    align-items: center;
-    gap: var(--space-2);
+    align-items: baseline;
+    gap: var(--space-3);
+  }
+
+  .points div {
+    min-width: 0;
   }
 
   .key {
@@ -256,12 +247,16 @@ values.
     background: var(--color-text);
   }
 
-  .key.outside {
-    background: light-dark(var(--color-red-700), var(--color-red-400));
-  }
-
   .key.dump {
     border: 3px solid light-dark(var(--color-sky-600), var(--color-sky-400));
     background: none;
+  }
+
+  .key.outside {
+    border-color: light-dark(var(--color-red-700), var(--color-red-400));
+  }
+
+  .key.outside:not(.dump) {
+    background: light-dark(var(--color-red-700), var(--color-red-400));
   }
 </style>

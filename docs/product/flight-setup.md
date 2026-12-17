@@ -147,16 +147,19 @@ of this mass are valid.
 
 The limits can have a [caution zone](aircraft.md#center-of-gravity) in front of the aft limit.
 Its start is interpolated like the limits. Toward a mass without a zone, the zone gets smaller
-and ends at the aft limit. The result says that the current point is in this zone. The card
-does not say it, because many pilots fly near the aft limit on purpose.
+and ends at the aft limit. Only the details say that a point is in this zone. The card does
+not say it, because many pilots fly near the aft limit on purpose.
 
-### Chart
+### Result
 
-The result shows the arm, the limits at the current mass, and a chart of the mass over the
-arm. The chart shows the limits, the caution zone, and the current point, also when the point is
-outside the limits. Lines lead from the point to its mass and its arm on the axes. The result also gives
-the position of the point between the limits. The forward limit is 0 %, and the aft limit is
-100 %.
+The result has a row for the current point and, with water that the pilot can dump in
+flight, a row for the point [after the dump](#water-dump). Each row shows the arm, the
+position between the limits, and the status: within the limits, in the caution zone, or the
+violated limit. The forward limit is 0 %, and the aft limit is 100 %.
+
+A chart shows the mass over the arm, with the limits, the caution zone, and both points, also
+when they are outside the limits. Lines lead from the current point to its mass and its arm
+on the axes.
 
 ### Water dump
 
@@ -172,7 +175,8 @@ dump](flight-view.md#water-dump). While the dump time of a tank with water is no
 Updraft checks only the end.
 
 The chart shows this path as a line to the point after the dump. Without a known path, it
-shows only the point.
+shows only the point. When the status on the path is worse than the status at both ends, the
+row for the point after the dump also names it.
 
 ## Ownership and updates
 

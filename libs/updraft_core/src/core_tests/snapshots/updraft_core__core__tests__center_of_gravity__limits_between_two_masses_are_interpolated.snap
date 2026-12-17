@@ -10,10 +10,10 @@ expression: center_of_gravity(&core)
       "aftMeters": 0.4,
       "cautionMeters": null,
       "forwardMeters": 0.15
-    }
+    },
+    "status": "within"
   },
   "dump": null,
-  "inCautionZone": false,
   "limits": {
     "limits": [
       {
@@ -35,6 +35,5 @@ expression: center_of_gravity(&core)
     ],
     "type": "byMass"
   },
-  "problem": null,
   "type": "known"
 }

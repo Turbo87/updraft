@@ -2,7 +2,6 @@
 import type { CenterOfGravityDump } from "./CenterOfGravityDump";
 import type { CenterOfGravityLimits } from "./CenterOfGravityLimits";
 import type { CenterOfGravityPoint } from "./CenterOfGravityPoint";
-import type { CenterOfGravityProblem } from "./CenterOfGravityProblem";
 import type { MassPart } from "./MassPart";
 
 /**
@@ -18,15 +17,7 @@ arms: Array<MassPart>,
 /**
  * Whether the active configuration has no limits.
  */
-limits: boolean, } | { "type": "known", current: CenterOfGravityPoint, 
-/**
- * `null` if the aircraft is within the limits.
- */
-problem: CenterOfGravityProblem | null, 
-/**
- * Whether the arm is within the limits, but in the caution zone.
- */
-inCautionZone: boolean, limits: CenterOfGravityLimits, 
+limits: boolean, } | { "type": "known", current: CenterOfGravityPoint, limits: CenterOfGravityLimits, 
 /**
  * `null` without water that the pilot can dump in flight.
  */

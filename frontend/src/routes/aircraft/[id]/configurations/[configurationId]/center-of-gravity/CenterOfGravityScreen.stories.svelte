@@ -15,7 +15,7 @@
     presetCenterOfGravityLimits: JS3_LIMITS,
   };
   const { range } = limits.type === 'allMasses' ? limits : limits.limits[0]!;
-  const aft = { kilograms: 337, armMeters: 0.412, range };
+  const aft = { kilograms: 337, armMeters: 0.412, range, status: 'tooFarAft' as const };
 
   const { Story } = defineMeta({
     title: 'Screens/Aircraft center of gravity',
@@ -35,11 +35,19 @@
 
 <Story name="Within the limits" />
 <Story
+  name="Too far forward during the water dump"
+  args={{
+    centerOfGravity: centerOfGravityFixture({
+      endStatus: 'within',
+      pathStatus: 'tooFarForward',
+    }),
+  }}
+/>
+<Story
   name="Caution zone"
   args={{
     centerOfGravity: centerOfGravityFixture({
       current: centerOfGravityFixture().dump!.end,
-      inCautionZone: true,
       dump: null,
     }),
   }}
@@ -50,7 +58,6 @@
     configuration,
     centerOfGravity: centerOfGravityFixture({
       current: aft,
-      problem: 'tooFarAft',
       limits,
       dump: null,
     }),

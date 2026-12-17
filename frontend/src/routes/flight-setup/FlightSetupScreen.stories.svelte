@@ -85,7 +85,7 @@
       takeoffMass: {
         ...takeoffMassFixture(),
         centerOfGravity: centerOfGravityFixture({
-          dump: { ...centerOfGravityFixture().dump!, problem: 'tooFarAft' },
+          endStatus: 'tooFarAft',
         }),
       },
     }),

@@ -44,8 +44,8 @@ mass instead.
     if (!takeoffMass) return undefined;
     let { centerOfGravity, totalKilograms, max } = takeoffMass;
     // The bar already says that the mass is above the maximum takeoff mass.
-    let problem = centerOfGravity.type === 'known' ? centerOfGravity.problem : null;
-    if (problem === 'massTooHigh' && max !== null && totalKilograms > max) return undefined;
+    let status = centerOfGravity.type === 'known' ? centerOfGravity.current.status : null;
+    if (status === 'massTooHigh' && max !== null && totalKilograms > max) return undefined;
     return centerOfGravityWarning(centerOfGravity);
   });
   let masses = $derived<[number | null, number | null]>([

@@ -193,7 +193,8 @@ describe('DebugRecordingsScreen.svelte', () => {
 
 it('keeps the saved choice after a storage stop and retries only on request', async () => {
   let props = screenProps();
-  let onAudioChange = vi.fn(async () => {});
+  let retry = Promise.withResolvers<void>();
+  let onAudioChange = vi.fn(() => retry.promise);
   let audio = { enabled: true, state: 'budget' as const, frames: 0, bytes: 0, low: false };
   render(DebugRecordingsScreen, {
     ...props,
@@ -207,6 +208,9 @@ it('keeps the saved choice after a storage stop and retries only on request', as
   expect(onAudioChange).not.toHaveBeenCalled();
   await page.getByRole('button', { name: 'Retry audio' }).click();
   expect(onAudioChange).toHaveBeenCalledExactlyOnceWith(true);
+  await expect.element(page.getByText('Starting…')).toBeVisible();
+  retry.resolve();
+  await expect.element(page.getByText('Starting…')).not.toBeInTheDocument();
   expect(props.onEnabledChange).not.toHaveBeenCalled();
 });
 

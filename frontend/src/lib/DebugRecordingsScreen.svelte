@@ -42,7 +42,8 @@
 
   const audio = $derived(status.audio);
   const audioProblem = $derived(audio && audioError(audio.state));
-  let audioPending = $state(false);
+  let audioRequest = $state<'start' | 'stop' | null>(null);
+  const audioPending = $derived(audioRequest !== null);
   let audioFailure = $state<string>();
   let switchPending = $state(false);
   let switchFailed = $state(false);
@@ -67,7 +68,7 @@
 
   async function changeAudio(next: boolean): Promise<void> {
     if (!onAudioChange) return;
-    audioPending = true;
+    audioRequest = next ? 'start' : 'stop';
     audioFailure = undefined;
     try {
       await onAudioChange(next);
@@ -75,7 +76,7 @@
       audioFailure =
         error === 'Microphone permission denied' ? m.audio_permission() : m.audio_change_error();
     } finally {
-      audioPending = false;
+      audioRequest = null;
     }
   }
 
@@ -130,7 +131,9 @@
             {#if audioPending}
               <span class="switch-status">
                 <span aria-hidden="true" class="i-mdi-loading spinner"></span>
-                {audio.enabled ? m.debug_recording_stopping() : m.debug_recording_starting()}
+                {audioRequest === 'start'
+                  ? m.debug_recording_starting()
+                  : m.debug_recording_stopping()}
               </span>
             {:else if audio.state === 'recording'}
               <span class="recording-badge">

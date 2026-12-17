@@ -96,6 +96,21 @@ describe('ListRow.svelte', () => {
     expect(rowBounds.right - chevron!.getBoundingClientRect().right).toBe(20);
   });
 
+  it('keeps the chevron in place beside a long detail', () => {
+    render(ListRow, {
+      href: '/aircraft',
+      label: 'D-0008',
+      detail: 'Standard Cirrus CS 11-75 L, Standard tips'.repeat(5),
+      size: 'large',
+    });
+
+    let row = page.getByText('D-0008').element().closest('.list-row')!;
+    let chevron = row.querySelector<HTMLElement>('.i-mdi-chevron-right')!;
+    // The tests have no icons, so the chevron has no width of its own.
+    chevron.style.width = '28px';
+    expect(row.getBoundingClientRect().right - chevron.getBoundingClientRect().right).toBe(20);
+  });
+
   it('uses the same horizontal padding for a read-only value', () => {
     render(ListRow, { label: 'Language', value: 'English' });
 

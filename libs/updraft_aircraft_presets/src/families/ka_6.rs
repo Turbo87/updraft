@@ -17,6 +17,7 @@ use crate::{
 // - "E brochure": Schleicher K 6 E, Alexander Schleicher, without a date
 // - "BGA CR sheet": BGA glider data sheet Ka 6, BR & CR, July 2003
 // - "BGA E sheet": BGA glider data sheet Ka 6E, January 2002
+// - "CR web page": Ka 6 CR, Alexander Schleicher, retrieved on 2026-12-17
 // - "DMSt": DAeC Indexliste DMSt 2027
 // - "OLC": OLC handicap list of 2026-12-13, which has no page numbers
 //
@@ -79,6 +80,8 @@ pub(crate) const FAMILY: Family = Family {
             id: "ka-6-cr",
             name: "Ka 6 CR",
             alternative_names: &["Ka 6", "Ka 6 B", "Ka 6 BR", "Ka 6 C", "K 6", "K 6 CR"],
+            // CR web page
+            typical_empty_mass: Some(kg(185.)),
             // BGA CR sheet
             seats: Some(Seats::One {
                 arm: Some(mm(-520.)),

@@ -22,6 +22,8 @@ use crate::{
 //   of technical note 35, March 2012
 // - "B maintenance manual": Maintenance Manual ASK 21 B, June 2018
 // - "EASA.A.221": Type certificate data sheet EASA.A.221, issue 06, July 2024
+// - "Mi web page": technical data of the ASK 21 Mi, Alexander Schleicher, archived on
+//   2006-10-08
 // - "DMSt": DAeC Indexliste DMSt 2027
 // - "OLC": OLC handicap list of 2026-12-13, which has no page numbers
 //
@@ -165,6 +167,9 @@ pub(crate) const FAMILY: Family = Family {
         Preset {
             id: "ask-21-mi",
             name: "ASK 21 Mi",
+            // Mi web page. The current page gives 360 kg, which is the mass of the ASK
+            // 21.
+            typical_empty_mass: Some(kg(495.)),
             // Mi TN 21, page 6.5. The values for the aft limit. The arms are from
             // -1250 to -1185 mm (front) and from -80 to -77 mm (rear), and the manual
             // requires the less favorable value.

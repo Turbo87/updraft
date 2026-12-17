@@ -24,6 +24,7 @@ use crate::{
 // - "EASA.A.050": Type certificate data sheet EASA.A.050, issue 05, March 2023
 // - "G22CE": FAA type certificate data sheet G22CE for the Discus-2cT, revision 0,
 //   January 2009
+// - "2T web page": Discus-2T, Schempp-Hirth, archived on 2001-09-13
 // - "DMSt": DAeC Indexliste DMSt 2027
 // - "OLC": OLC handicap list of 2026-12-12, which has no page numbers
 //
@@ -321,6 +322,8 @@ pub(crate) const FAMILY: Family = Family {
         Preset {
             id: "discus-2t",
             name: "Discus 2T",
+            // 2T web page
+            typical_empty_mass: Some(kg(290.)),
             engine: TURBO_ENGINE,
             // Arm: 2T maintenance manual, page 6.6.2
             fuel: turbo_fuel(363.),

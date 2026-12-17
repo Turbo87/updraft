@@ -503,6 +503,8 @@ pub(crate) const FAMILY: Family = Family {
         Preset {
             id: "asw-22-ble-50r",
             name: "ASW 22 BLE 50R",
+            // BE web page, for 26.58 m
+            typical_empty_mass: Some(kg(560.)),
             seats: SEATS,
             // EASA.A.217, pages 27 and 28
             engine: Some(Engine::SelfLaunch(Drive::Petrol)),

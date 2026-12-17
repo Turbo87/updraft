@@ -21,6 +21,7 @@ use crate::{
 //   2026-12-16
 // - "EASA.E.099": Type certificate data sheet EASA.E.099 for the MD-TJ42 engine,
 //   issue 2, May 2019
+// - "LS 8-e web page": LS8-e neo, DG Aviation, archived on 2025-01-15
 // - "DMSt": DAeC Indexliste DMSt 2027
 // - "OLC": OLC handicap list of 2026-12-12, which has no page numbers
 //
@@ -368,6 +369,8 @@ pub(crate) const FAMILY: Family = Family {
         Preset {
             id: "ls-8-e",
             name: "LS 8-e",
+            // LS 8-e web page
+            typical_empty_mass: Some(kg(340.)),
             // EASA.A.047, page 40. The batteries and trim weights of the other
             // variants are not in the preset, because the motor is in the nose. The
             // arms of the pilot and the baggage are empty, because the fuselage is

@@ -13,6 +13,8 @@ use crate::{
 // - "G00074CE": FAA type certificate data sheet G00074CE, revision 1, May 2022, for
 //   the ASG 32 and the ASG 32 Mi
 // - "Brochure": ASG 32, ASG 32 Mi, and ASG 32 El, Alexander Schleicher, March 2019
+// - "Mi web page" and "El web page": ASG 32 Mi, which also has the data of the ASG 32,
+//   and ASG 32 El, Alexander Schleicher, retrieved on 2026-12-17
 // - "DMSt": DAeC Indexliste DMSt 2027
 // - "OLC": OLC handicap list of 2026-12-13, which has no page numbers
 //
@@ -151,6 +153,8 @@ pub(crate) const FAMILY: Family = Family {
         Preset {
             id: "asg-32",
             name: "ASG 32",
+            // Mi web page
+            typical_empty_mass: Some(kg(490.)),
             engine: Some(Engine::None),
             configurations: &[PresetConfiguration {
                 weglide_id: Some(334),
@@ -161,6 +165,8 @@ pub(crate) const FAMILY: Family = Family {
         Preset {
             id: "asg-32-el",
             name: "ASG 32 El",
+            // El web page
+            typical_empty_mass: Some(kg(585.)),
             // EASA.A.599, page 10
             engine: Some(Engine::Sustainer(Drive::Electric)),
             configurations: &[PresetConfiguration {

@@ -16,6 +16,7 @@ use crate::{
 //   the DG-600/18 M
 // - "Type overview": table of all DG types, DG Flugzeugbau, data until December 2005
 // - "EASA.A.239": Type certificate data sheet EASA.A.239, issue 11, November 2025
+// - "Older type overview": the Type overview with data until December 2004
 // - "DMSt": DAeC Indexliste DMSt 2027
 // - "OLC": OLC handicap list of 2026-12-13, which has no page numbers
 //
@@ -393,6 +394,8 @@ pub(crate) const FAMILY: Family = Family {
         Preset {
             id: "dg-600m",
             name: "DG-600 M",
+            // Older type overview, page 1, for 17 m
+            typical_empty_mass: Some(kg(310.)),
             configurations: &[
                 motorglider(36, span_15m(DG_600_35, M_POLAR_15M)),
                 motorglider(115, span_17m(DG_600_35, M_POLAR_17M)),
@@ -403,6 +406,8 @@ pub(crate) const FAMILY: Family = Family {
             id: "dg-600-18m",
             name: "DG-600/18 M",
             alternative_names: &["DG-600 M", "DG-600M/18M"],
+            // Older type overview, page 1, for 18 m
+            typical_empty_mass: Some(kg(312.)),
             configurations: &[
                 motorglider(36, span_15m(DG_600_18_35, M_POLAR_15M)),
                 motorglider(115, span_17m(DG_600_18_35, M_POLAR_17M)),

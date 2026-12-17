@@ -62,6 +62,8 @@ pub(crate) const FAMILY: Family = Family {
             id: "diana-3",
             name: "Diana 3",
             alternative_names: &["KKB 18KE", "Diana 3 KKB 18KE"],
+            // Manufacturer website
+            typical_empty_mass: Some(kg(306.)),
             seats: Some(Seats::One { arm: None }),
             engine: Some(Engine::None),
             configurations: &[PresetConfiguration {

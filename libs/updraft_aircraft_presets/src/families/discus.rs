@@ -19,6 +19,8 @@ use crate::{
 //   the Discus bT and bM
 // - "LBA 863": German type certificate data sheet 863, variant Discus bM, issue 2,
 //   April 1996
+// - "Company page": Page about the Discus bT in the company history on the website of
+//   Schempp-Hirth, archived on 2001-07-21
 // - "DMSt": DAeC Indexliste DMSt 2027
 // - "OLC": OLC handicap list of 2026-12-13, which has no page numbers
 //
@@ -250,6 +252,8 @@ pub(crate) const FAMILY: Family = Family {
             id: "discus-bt",
             name: "Discus bT",
             alternative_names: &["Discus T", "Discus"],
+            // Company page
+            typical_empty_mass: Some(kg(275.)),
             seats: SEATS,
             // The bT maintenance manual, page 8.2, gives the same effect of one to three
             // plates on the minimum seat load as the a/b manual.

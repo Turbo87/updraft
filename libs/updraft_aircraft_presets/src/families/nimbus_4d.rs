@@ -18,6 +18,7 @@ use crate::{
 // - "4DM brochure": Nimbus-4 D/DT/DM, Schempp-Hirth, June 2007. The page numbers
 //   include the title page.
 // - "EASA.A.063": Type certificate data sheet EASA.A.063, issue 06, February 2026
+// - "4DT web page": Nimbus-4DT, Schempp-Hirth, archived on 2001-07-20
 // - "DMSt": DAeC Indexliste DMSt 2027
 // - "OLC": OLC handicap list of 2026-12-13, which has no page numbers
 //
@@ -222,6 +223,8 @@ pub(crate) const FAMILY: Family = Family {
         Preset {
             id: "nimbus-4dt",
             name: "Nimbus 4DT",
+            // 4DT web page
+            typical_empty_mass: Some(kg(565.)),
             // 4DM brochure, page 4, and EASA.A.063, page 33
             engine: Some(Engine::Sustainer(Drive::Petrol)),
             fuel: Some(Fuel {

@@ -18,6 +18,7 @@ use crate::{
 // - "BGA sheet": BGA glider data sheet Ka 8b, April 2009. The British Gliding
 //   Association (BGA) made it from the manual. The preset uses it only for the arm
 //   of the pilot, because no other available source gives it.
+// - "Web page": K 8, K 8 B, K 8 C, Alexander Schleicher, retrieved on 2026-12-17
 // - "DMSt": DAeC Indexliste DMSt 2027
 // - "OLC": OLC handicap list of 2026-12-13, which has no page numbers
 //
@@ -38,6 +39,8 @@ pub(crate) const FAMILY: Family = Family {
         id: "ka-8",
         name: "Ka 8",
         alternative_names: &["Ka 8 B", "Ka 8 C", "K 8", "K 8 B", "K 8 C"],
+        // Web page
+        typical_empty_mass: Some(kg(191.)),
         // BGA sheet. The limits of the empty aircraft and the minimum mass of the pilot
         // in the German manual, pages 9 and 20, agree with this arm. The K 8 C can have
         // another arm, because it has another seat.

@@ -11,6 +11,8 @@ use crate::{
 //   April 2021
 // - "EASA.A.656": Type certificate data sheet EASA.A.656, issue 05, December
 //   2022
+// - "Announcement": The AS 33 will become an Electric Self-launcher, Alexander
+//   Schleicher, retrieved on 2026-12-17
 // - "DMSt": DAeC Indexliste DMSt 2027
 // - "OLC": OLC handicap list of 2026-12-13, which has no page numbers
 //
@@ -265,6 +267,8 @@ pub(crate) const FAMILY: Family = Family {
         Preset {
             id: "as-33-me",
             name: "AS 33 Me",
+            // Announcement
+            typical_empty_mass: Some(kg(415.)),
             // EASA.A.656, page 11
             seats: Some(Seats::One { arm: None }),
             engine: Some(Engine::SelfLaunch(Drive::Electric)),

@@ -116,6 +116,8 @@ pub(crate) const FAMILY: Family = Family {
             id: "hph-304-ts",
             name: "HpH 304 TS",
             alternative_names: &["304 TS", "HpH 304 TS Twin Shark", "Twin Shark MS"],
+            // Product page
+            typical_empty_mass: Some(kg(495.)),
             seats: SEATS,
             // EASA.A.628, pages 5 and 6
             engine: Some(Engine::SelfLaunch(Drive::Petrol)),
@@ -163,6 +165,8 @@ pub(crate) const FAMILY: Family = Family {
             id: "hph-304-ts-fes",
             name: "HpH 304 TS FES",
             alternative_names: &["304 TS FES", "HpH 304 TS Twin Shark FES", "Twin Shark FES"],
+            // FES brochure, page 5, without the batteries
+            typical_empty_mass: Some(kg(515.)),
             seats: SEATS,
             // FES brochure, page 5, the mass of two batteries of the largest size. The
             // smaller sizes have 19 kg and 25 kg for each battery. The brochure does not

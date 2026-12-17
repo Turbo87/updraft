@@ -11,6 +11,7 @@ use crate::{
 // - "A FES manual": Flight Manual LAK-17A FES, document LAK-17A-FES-AFM-01-00,
 //   revision 1.0, February 2026
 // - "EASA.A.083": Type certificate data sheet EASA.A.083, issue 12, March 2026
+// - "Web page": miniLAK, product page of the manufacturer, retrieved on 2026-12-17
 // - "DMSt": DAeC Indexliste DMSt 2027
 // - "OLC": OLC handicap list of 2026-12-13, which has no page numbers
 //
@@ -148,6 +149,8 @@ pub(crate) const FAMILY: Family = Family {
             id: "mini-lak",
             name: "miniLAK",
             alternative_names: &["LAK-17A mini", "LAK-17 mini", "LAK-13.5m"],
+            // Web page
+            typical_empty_mass: Some(kg(163.)),
             engine: Some(Engine::None),
             configurations: &[PresetConfiguration {
                 weglide_id: Some(532),

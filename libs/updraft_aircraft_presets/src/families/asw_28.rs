@@ -16,6 +16,8 @@ use crate::{
 // - "28 brochure": ASW 28, Alexander Schleicher, 2003, English edition
 // - "28 B brochure": ASW 28 B, Alexander Schleicher, March 2025
 // - "28 B web page": ASW 28 B, Alexander Schleicher, retrieved on 2026-12-13
+// - "28-18 web page": ASW 28-18, which also has the data of the E, Alexander Schleicher,
+//   retrieved on 2026-12-17
 // - "DMSt": DAeC Indexliste DMSt 2027
 // - "OLC": OLC handicap list of 2026-12-13, which has no page numbers
 //
@@ -336,6 +338,8 @@ pub(crate) const FAMILY: Family = Family {
             id: "asw-28-18-e",
             name: "ASW 28-18 E",
             alternative_names: &["ASW 28 E", "ASW 28 T", "ASW 28-18 T"],
+            // 28-18 web page
+            typical_empty_mass: Some(kg(325.)),
             // EASA.A.034, page 5
             engine: Some(Engine::Sustainer(Drive::Petrol)),
             fuel: Some(Fuel {

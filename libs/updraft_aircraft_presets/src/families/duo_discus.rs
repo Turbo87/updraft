@@ -28,6 +28,7 @@ use updraft_units::{PressureAltitude, Speed};
 //   2013
 // - "EASA.A.074": Type certificate data sheet EASA.A.074, issue 06, October
 //   2025
+// - "FES product page": Duo Discus FES, Schempp-Hirth, retrieved on 2026-12-17
 // - "DMSt": DAeC Indexliste DMSt 2027
 // - "OLC": OLC handicap list of 2026-12-12, which has no page numbers
 //
@@ -421,6 +422,8 @@ pub(crate) const FAMILY: Family = Family {
             id: "duo-discus-fes",
             name: "Duo Discus FES",
             alternative_names: &["Duo Discus XL FES"],
+            // FES product page
+            typical_empty_mass: Some(kg(500.)),
             // EASA.A.074, page 13
             engine: Some(Engine::Sustainer(Drive::Electric)),
             trim_ballast: None,

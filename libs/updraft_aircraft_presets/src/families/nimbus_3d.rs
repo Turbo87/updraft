@@ -17,6 +17,8 @@ use crate::{
 //   Association (BGA) made it from the manual of November 1987. The presets use it
 //   only for the arms of the seats, and for the fuel and the fin tank of the 3DT,
 //   because no other available source gives these values.
+// - "Company page": Page about the Nimbus-3DM in the company history on the website of
+//   Schempp-Hirth, archived on 2002-04-27
 // - "DMSt": DAeC Indexliste DMSt 2027
 // - "OLC": OLC handicap list of 2026-12-14, which has no page numbers
 //
@@ -287,6 +289,8 @@ pub(crate) const FAMILY: Family = Family {
         Preset {
             id: "nimbus-3dm",
             name: "Nimbus 3DM",
+            // Company page
+            typical_empty_mass: Some(kg(610.)),
             // LBA 847 DM, pages 2 and 3
             engine: Some(Engine::SelfLaunch(Drive::Petrol)),
             fuel: Some(Fuel {

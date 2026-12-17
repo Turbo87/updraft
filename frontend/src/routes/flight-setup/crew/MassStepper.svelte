@@ -16,6 +16,7 @@ A mass with a button on each side. The pilot can also type the mass.
   } from '#lib/quantity.js';
   import SavedTextField from '#lib/SavedTextField.svelte';
   import { SelectedValue } from '#lib/selected-value.svelte.js';
+  import StepperRow from '../StepperRow.svelte';
 
   type Props = {
     label: string;
@@ -41,7 +42,6 @@ A mass with a button on each side. The pilot can also type the mass.
   let step = $derived(STEPS[unit]);
   /** The lowest mass that the buttons select, in the display unit. */
   let min = $derived(allowZero ? 0 : step);
-  let stepLabel = $derived({ name: label, step: `${step} ${unit}` });
 
   /** Counts from the displayed number, so that the steps stay on round numbers. */
   function change(step: number): void {
@@ -56,71 +56,31 @@ A mass with a button on each side. The pilot can also type the mass.
   }
 </script>
 
-<div class="row">
-  <span class="label">
-    {label}
-    {#if detail}<small>{detail}</small>{/if}
-  </span>
-  <div class="controls">
-    <button
-      type="button"
-      aria-label={m.value_decrease(stepLabel)}
-      disabled={mass.shown * quantity.factor <= min}
-      onclick={() => change(-step)}
-    >
-      <span aria-hidden="true" class="i-mdi-minus-thick"></span>
-    </button>
-    <div class="field">
-      <SavedTextField
-        {label}
-        labelHidden
-        {unit}
-        inputmode="decimal"
-        value={formatDisplayQuantity(mass.shown, quantity)}
-        normalize={(text) => text.trim() || (allowZero ? '0' : '')}
-        {validate}
-        onfocus={selectText}
-        onSave={(text) => mass.select(parseQuantity(text, quantity) ?? 0)}
-      />
-    </div>
-    <button type="button" aria-label={m.value_increase(stepLabel)} onclick={() => change(step)}>
-      <span aria-hidden="true" class="i-mdi-plus-thick"></span>
-    </button>
+<StepperRow
+  {label}
+  {detail}
+  step="{step} {unit}"
+  atMin={mass.shown * quantity.factor <= min}
+  failed={mass.failed}
+  onDecrease={() => change(-step)}
+  onIncrease={() => change(step)}
+>
+  <div class="field">
+    <SavedTextField
+      {label}
+      labelHidden
+      {unit}
+      inputmode="decimal"
+      value={formatDisplayQuantity(mass.shown, quantity)}
+      normalize={(text) => text.trim() || (allowZero ? '0' : '')}
+      {validate}
+      onfocus={selectText}
+      onSave={(text) => mass.select(parseQuantity(text, quantity) ?? 0)}
+    />
   </div>
-  {#if mass.failed}<p role="alert">{m.change_failed()}</p>{/if}
-</div>
+</StepperRow>
 
 <style>
-  /* With large text, the controls wrap below the label. */
-  .row {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--space-2);
-    padding: var(--space-2) var(--space-5);
-  }
-
-  .label {
-    flex: 1 1 5.5rem;
-    min-width: 0;
-    font: var(--text-row-label);
-  }
-
-  small {
-    display: block;
-    color: var(--color-text-muted);
-    font: var(--text-caption);
-  }
-
-  .controls {
-    display: flex;
-    flex: 0 1 auto;
-    align-items: flex-start;
-    gap: var(--space-2);
-    margin-inline-start: auto;
-  }
-
   .field {
     /* Without a width, older WebViews use the wide default size of the input to wrap the row. */
     width: 6.25rem;
@@ -129,46 +89,5 @@ A mass with a button on each side. The pilot can also type the mass.
 
   .field :global(input) {
     text-align: end;
-  }
-
-  button {
-    display: grid;
-    flex: 0 0 auto;
-    place-items: center;
-    width: var(--target-min);
-    height: var(--target-min);
-    padding: 0;
-    border: 0;
-    border-radius: var(--radius-control);
-    background: var(--color-action-secondary-surface);
-    color: var(--color-action-secondary-text);
-    font-size: 1.25rem;
-    cursor: pointer;
-    /* Fast taps must not zoom the page. */
-    touch-action: manipulation;
-  }
-
-  button:active:not(:disabled) {
-    background: var(--color-action-secondary-surface-pressed);
-  }
-
-  button:focus-visible {
-    outline: 2px solid var(--color-focus-ring);
-    outline-offset: 2px;
-  }
-
-  button:disabled {
-    cursor: not-allowed;
-  }
-
-  button:disabled span {
-    opacity: 0.35;
-  }
-
-  p {
-    flex: 1 0 100%;
-    margin: 0;
-    color: var(--color-error-text);
-    font: var(--text-caption);
   }
 </style>

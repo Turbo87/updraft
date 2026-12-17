@@ -3,6 +3,7 @@
   import type { PublishedAircraft } from '#lib/protocol/generated/PublishedAircraft.js';
   import type { PublishedLoad } from '#lib/protocol/generated/PublishedLoad.js';
   import type { UnitSettings } from '#lib/protocol/generated/UnitSettings.js';
+  import type { AircraftValue } from '../open-aircraft-value.js';
 
   import { resolve } from '$app/paths';
 
@@ -23,10 +24,10 @@
     units: UnitSettings;
     onChange: (change: LoadChange) => Promise<void>;
     onEnterCapacity: () => void;
-    onEnterEmptyMass: () => void;
+    onEnterValue: (value: AircraftValue) => void;
   };
 
-  let { aircraft, load, wingLoading, units, onChange, onEnterCapacity, onEnterEmptyMass }: Props =
+  let { aircraft, load, wingLoading, units, onChange, onEnterCapacity, onEnterValue }: Props =
     $props();
 
   let { capacityLiters } = $derived(aircraft.fuel);
@@ -38,7 +39,7 @@
   title={m.fuel_label()}
 >
   <div class="sections">
-    <TakeoffMassCard takeoffMass={load.takeoffMass} {wingLoading} {units} {onEnterEmptyMass} />
+    <TakeoffMassCard takeoffMass={load.takeoffMass} {wingLoading} {units} {onEnterValue} />
     <ResponsiveCard>
       <div class="fuel">
         {#if !needsFuel(aircraft.engine)}

@@ -217,9 +217,14 @@ test('changes the water tanks of a configuration', async ({ page, app }) => {
   await page.keyboard.press('Enter');
   await page.keyboard.type('430');
   await page.keyboard.press('Enter');
+  await page.keyboard.type('4200');
+  await page.keyboard.press('Enter');
   await expect(sheet).toBeHidden();
 
-  let waterTanks = [wing, { ...tail, capacityLiters: 7.5, dump: { timeSeconds: 270 } }];
+  let waterTanks = [
+    wing,
+    { ...tail, capacityLiters: 7.5, dump: { timeSeconds: 270 }, armMeters: 4.2 },
+  ];
   expect(await app.settingsCommands()).toEqual([
     [
       'changeAircraft',

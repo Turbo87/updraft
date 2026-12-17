@@ -36,7 +36,7 @@
       wingLoading: 39.1,
       units: metricUnits,
       onChange: async () => {},
-      onEnterEmptyMass: () => {},
+      onEnterValue: () => {},
     },
   });
 </script>

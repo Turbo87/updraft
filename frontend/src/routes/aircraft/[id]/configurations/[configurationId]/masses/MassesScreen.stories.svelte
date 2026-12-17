@@ -29,6 +29,13 @@
 />
 <Story
   name="Own values"
-  args={{ configuration: { ...configuration, emptyMass: 262.5, maxTakeoffMass: 500 } }}
+  args={{
+    configuration: {
+      ...configuration,
+      emptyMass: 262.5,
+      emptyArmMeters: 0.6125,
+      maxTakeoffMass: 500,
+    },
+  }}
 />
 <Story name="Empty mass too high" args={{ configuration: { ...configuration, emptyMass: 540 } }} />

@@ -134,7 +134,7 @@
     <WaterTankForm
       {tank}
       {otherTanks}
-      unit={units.volume}
+      {units}
       onSave={(newTank) => store(index, newTank)}
       {...tank && { onRemove: () => store(index) }}
     />

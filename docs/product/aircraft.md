@@ -14,8 +14,9 @@ does not have an own value.
 
 An aircraft without a preset stores all its values. Its first configuration has no
 name. The polar, the wing area, the water tanks, the speeds, the flap settings, the
-handicaps, the masses, the seats, and the engine are empty until the pilot enters them. It has no
-equipment and no trim ballast at first.
+handicaps, the masses, the seats, the arms, the limits of the center of gravity, and the
+engine are empty until the pilot enters them. It has no equipment and no trim ballast at
+first.
 
 The name of a configuration can replace the name from the preset. All
 configurations of an aircraft have different names. Uppercase and lowercase
@@ -42,7 +43,7 @@ name. Instead, one button selects the aircraft. On the active aircraft, this but
 stays and shows "Active", so that the list does not move after a selection.
 
 The edit button opens the page of the aircraft at `/aircraft/<id>`. It links to
-the [identity page](#identity-page), the [seats](#seats), the [engine](#engine), the
+the [identity page](#identity-page), the [seats and the baggage](#seats), the [engine](#engine), the
 [equipment and the trim ballast](#equipment-and-ballast), and one page for each group of
 values:
 
@@ -53,6 +54,7 @@ values:
 - The [speeds](#speeds). The link shows VNE and the stall speed.
 - The [flaps](#flaps). The link shows the number of settings.
 - The [masses](#masses). The link shows the empty mass and the maximum takeoff mass.
+- The [center of gravity](#center-of-gravity). The link shows the limits.
 - The [handicaps](#handicaps). The link shows the known values, for example "DMSt 108,
   OLC 108".
 
@@ -110,6 +112,12 @@ share them:
 Updraft saves a selection immediately. The page marks the seats of the preset, and their
 selection restores the value of the preset.
 
+The page also has the optional [arm](../../CONTEXT.md) of each seat and of the baggage. They
+are only for the [center of gravity](flight-setup.md#center-of-gravity). Two seats side by
+side have one arm together. Updraft saves each arm when the pilot leaves the field. An empty
+field or the button beside it restores the arm of the preset. A preset has arms only for its
+own seats, so they are not known after the selection of other seats.
+
 An aircraft without a preset has no seats at first. The page then selects nothing. Until the
 pilot selects the seats, the aircraft has one seat.
 
@@ -137,8 +145,8 @@ the [display units](settings.md#display-units):
   the fuel in the [flight setup](flight-setup.md#fuel).
 - **Consumption:** the volume that the engine uses in one hour. No calculation uses it yet.
 - **Arm:** the distance behind the reference datum of the flight manual, with the same
-  button for the sign as for the [equipment](#equipment-and-ballast). No calculation uses it
-  yet.
+  button for the sign as for the [equipment](#equipment-and-ballast). It is only for the
+  [center of gravity](flight-setup.md#center-of-gravity).
 
 Updraft saves each value when the pilot leaves the field, like a text on the identity page.
 The capacity and the consumption must be above zero. An empty field or the button beside it
@@ -164,7 +172,8 @@ the sheet removes the item without a confirmation. A button below each list adds
   piece is 1 kg. One piece cannot be heavier than the maximum mass.
 - **Arm:** the optional distance behind the reference datum of the flight manual. It is
   negative in front of the datum. A button changes the sign, because the number keyboard of
-  some phones has no minus key. No calculation uses the arm yet.
+  some phones has no minus key. The arm is only for the
+  [center of gravity](flight-setup.md#center-of-gravity).
 
 Each item of a list has a different name, because the name identifies the item. Uppercase
 and lowercase letters make no difference.
@@ -192,7 +201,8 @@ change it.
 
 With several configurations, each one has a page at
 `/aircraft/<id>/configurations/<id>`. It links to the pages for the polar and the wing
-area, the water ballast, the speeds, the flaps, the masses, and the handicaps, as the
+area, the water ballast, the speeds, the flaps, the masses, the center of gravity, and the
+handicaps, as the
 [page of the aircraft](#aircraft-list) does with one configuration. With one
 configuration, its name does not matter, so no page links here.
 
@@ -274,6 +284,7 @@ sheet, and the new tank goes to the end of the list.
   optional, because many flight manuals do not give it. The list then shows "Dump
   time unknown", and a [dump](flight-view.md#performance-sheet) does not reduce the
   water in this tank.
+- **Arm:** optional, as for the [equipment](#equipment-and-ballast).
 
 A configuration stores the complete list when one tank differs from the preset. A
 corrected preset value then no longer reaches its tanks. A button beside the total
@@ -411,12 +422,15 @@ preset](#persistence), the page also says that this version does not know it.
 ## Masses
 
 The page at `/aircraft/<id>/configurations/<id>/masses` changes the two masses of one
-configuration. They use the [display units](settings.md#display-units).
+configuration and the arm of the empty aircraft. They use the [display units](settings.md#display-units).
 
 - **Empty mass:** the mass from the weighing report, without removable equipment and trim
   ballast. Many presets have a typical mass of the type. The real mass differs, for example
   because of the instruments. The page therefore asks for it while it shows the typical
   mass.
+- **Arm of the empty aircraft:** the optional [arm](../../CONTEXT.md) from the weighing
+  report. A preset has none. It is only for the [center of
+  gravity](flight-setup.md#center-of-gravity).
 - **Maximum takeoff mass:** the mass with water.
 
 Updraft saves each value when the pilot leaves the field, like a text on the identity
@@ -428,6 +442,38 @@ pilot changes the values one at a time.
 
 For an [unknown preset](#persistence), the page also says that this version does not
 know it.
+
+## Center of gravity
+
+The page at `/aircraft/<id>/configurations/<id>/center-of-gravity` changes the limits of the
+center of gravity of one configuration. The limits are optional. They are
+[arms](../../CONTEXT.md) and can be negative. Masses and arms use the [display
+units](settings.md#display-units).
+
+Each pair of limits has a forward and an aft limit. A tap on a pair opens a sheet with its
+values, and **Save** stores them together. The aft limit must be behind the forward limit.
+
+- A single pair is valid for all masses.
+- With more pairs, each pair belongs to a mass, and all masses are different. When the pilot
+  adds the second pair, the sheet also asks for the mass of the first pair.
+- When the pilot removes all pairs except one, this pair is valid for all masses again.
+
+Each pair can also have the start of a caution zone. This zone is a part of the permitted
+range and ends at the aft limit. Some flight manuals recommend another center of gravity, for
+example for a winch launch. The start cannot be outside the limits. A pair without this value
+has no zone. The preset of the JS3 has such a zone.
+
+A configuration stores all pairs when one value differs from the preset. A corrected preset
+value then no longer reaches its limits. A button beside the heading restores the limits of
+the preset. The pilot can remove the last pair only if the preset has no limits.
+
+For the active configuration, the page also shows the [center of gravity with the current
+load](flight-setup.md#center-of-gravity). For all other configurations, the chart shows only
+the limits.
+
+The arms are on the pages of the parts that they belong to: the [empty aircraft](#masses),
+the [seats and the baggage](#seats), the [water tanks](#water-ballast), the
+[fuel](#engine), and the [equipment and the trim ballast](#equipment-and-ballast).
 
 ## Handicaps
 

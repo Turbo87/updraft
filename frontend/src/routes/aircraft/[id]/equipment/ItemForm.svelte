@@ -16,7 +16,7 @@ arm. The content has the fields for the masses.
   import { QuantityField } from '#lib/quantity-field.svelte.js';
   import { centerOfGravityQuantity } from '#lib/quantity.js';
   import TextField from '#lib/TextField.svelte';
-  import ArmField from './ArmField.svelte';
+  import ArmField from '../ArmField.svelte';
 
   /** The values that each item has. */
   type Item = { name: string; armMeters: number | null };

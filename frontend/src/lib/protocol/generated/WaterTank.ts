@@ -9,4 +9,9 @@ export type WaterTank = { name: string, capacityLiters: number,
  * How the tank dumps in flight, or `null` if the pilot cannot dump it in
  * flight.
  */
-dump: WaterTankDump | null, };
+dump: WaterTankDump | null, 
+/**
+ * The distance of the water behind the reference datum, or `null` if it is not known.
+ * It is negative in front of the datum.
+ */
+armMeters: number | null, };

@@ -26,8 +26,19 @@ a specific user aircraft (registration, competition ID) created from a preset or
 a device that supplies measured true or indicated airspeed.
 _Avoid_: TAS input, TAS source
 
+**Arm**:
+the distance of a part of the aircraft behind the reference datum of the flight manual. It is negative in front of the datum.
+_Avoid_: lever arm, moment arm
+
 **BLE**:
 Bluetooth Low Energy.
+
+**Caution zone**:
+the rear part of the permitted range of the center of gravity that the flight manual permits but advises against. It ends at the aft limit.
+
+**Center of gravity**:
+the mean arm of everything on board, weighted by the masses. The flight manual gives its forward and aft limits.
+_Avoid_: CG, balance
 
 **Client**:
 a frontend connected to the core (local Tauri webview, browser, or secondary client on another phone/tablet). Never a connected instrument.

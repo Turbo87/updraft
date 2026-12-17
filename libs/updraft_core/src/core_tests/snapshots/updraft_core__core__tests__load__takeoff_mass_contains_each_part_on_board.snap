@@ -10,6 +10,15 @@ expression: load(&core)
     "mass": 85.0
   },
   "takeoffMass": {
+    "centerOfGravity": {
+      "arms": [
+        {
+          "type": "emptyAircraft"
+        }
+      ],
+      "limits": false,
+      "type": "missing"
+    },
     "emptyMassFromPreset": false,
     "items": [
       {

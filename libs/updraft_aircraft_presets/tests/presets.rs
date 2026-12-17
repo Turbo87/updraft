@@ -219,6 +219,9 @@ fn center_of_gravity_limits_are_plausible() {
             assert_plausible_arm(Some(range.aft), id);
             assert_gt!(range.aft, range.forward, "{id}");
         }
+        if let Some(share) = configuration.center_of_gravity_caution_share {
+            assert_in_range(share, 0.1, 0.5, id);
+        }
     }
 }
 

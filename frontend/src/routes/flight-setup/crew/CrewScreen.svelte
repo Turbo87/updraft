@@ -5,6 +5,7 @@
   import type { PublishedLoad } from '#lib/protocol/generated/PublishedLoad.js';
   import type { SeatLayout } from '#lib/protocol/generated/SeatLayout.js';
   import type { UnitSettings } from '#lib/protocol/generated/UnitSettings.js';
+  import type { AircraftValue } from '../open-aircraft-value.js';
 
   import { resolve } from '$app/paths';
 
@@ -26,21 +27,13 @@
     units: UnitSettings;
     onChangeLoad: (change: LoadChange) => Promise<void>;
     onChangePilot: (change: PilotChange) => Promise<void>;
-    onEnterEmptyMass: () => void;
+    onEnterValue: (value: AircraftValue) => void;
   };
 
   const name = $props.id();
 
-  let {
-    seats,
-    pilot,
-    load,
-    wingLoading,
-    units,
-    onChangeLoad,
-    onChangePilot,
-    onEnterEmptyMass,
-  }: Props = $props();
+  let { seats, pilot, load, wingLoading, units, onChangeLoad, onChangePilot, onEnterValue }: Props =
+    $props();
 
   /** The selected values until the change succeeds or fails. */
   let pending = $state<{ rear?: boolean; onBoard?: boolean }>({});
@@ -69,7 +62,7 @@
   title={m.crew_heading()}
 >
   <div class="sections">
-    <TakeoffMassCard takeoffMass={load.takeoffMass} {wingLoading} {units} {onEnterEmptyMass} />
+    <TakeoffMassCard takeoffMass={load.takeoffMass} {wingLoading} {units} {onEnterValue} />
     <ResponsiveCard>
       <div class="rows">
         {#if seats === 'tandem'}

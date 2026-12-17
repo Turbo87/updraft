@@ -3,6 +3,15 @@ source: libs/updraft_core/src/core_tests/load.rs
 expression: "load(&core)[\"takeoffMass\"]"
 ---
 {
+  "centerOfGravity": {
+    "arms": [
+      {
+        "type": "emptyAircraft"
+      }
+    ],
+    "limits": false,
+    "type": "missing"
+  },
   "emptyMassFromPreset": false,
   "items": [
     {

@@ -2,7 +2,7 @@
   import { beforeNavigate } from '$app/navigation';
 
   import { getAppContext } from '#lib/app-context.js';
-  import { openMasses } from '../open-masses.js';
+  import { openAircraftValue } from '../open-aircraft-value.js';
   import CrewScreen from './CrewScreen.svelte';
 
   const { aircraft, client, glidePerformance, load, pilots, settings } = getAppContext();
@@ -26,6 +26,6 @@
     units={settings.current.units}
     onChangeLoad={(change) => client.changeLoad(change)}
     onChangePilot={(change) => client.changePilot(pilot.id, change)}
-    onEnterEmptyMass={() => void openMasses(profiles)}
+    onEnterValue={(value) => void openAircraftValue(profiles, value)}
   />
 {/if}

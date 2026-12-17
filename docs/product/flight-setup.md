@@ -25,6 +25,11 @@ maximum uses the rounded numbers.
 A takeoff mass above the maximum causes a warning on the card and in the Main Menu. It does
 not block the pilot. Without a maximum takeoff mass, the card shows only the mass.
 
+The list of the masses also shows the [center of gravity](#center-of-gravity). When values
+are missing, each one opens the page that changes it. Back returns to the flight setup. An
+aircraft outside the limits causes a warning on the card, but not in the Main Menu. With
+missing values, the card says nothing.
+
 With the [typical empty mass](aircraft.md#masses) of the preset, the takeoff mass is an
 estimate. Only the list of the masses asks the pilot to check the value. It has a button for
 the mass from the weighing report.
@@ -119,7 +124,62 @@ the equipment, and the trim ballast then have no effect.
 The polar at this mass gives netto, the arrival heights, and the figures of the
 [performance sheet](flight-view.md#performance-sheet).
 
+## Center of gravity
+
+The center of gravity is the mean [arm](../../CONTEXT.md) of all parts of the takeoff mass,
+weighted by their masses. The [limits](aircraft.md#center-of-gravity) of the active
+configuration say where it must be. The result is for information only. The flight manual
+has priority.
+
+Updraft calculates the center of gravity only with an empty mass, the limits, and the arm
+of each part on board. Otherwise, it names the missing values. A result without one part can
+look safe and be wrong. The typical empty mass of a preset is sufficient, but then the result
+is an estimate, like the takeoff mass.
+
+The aircraft can be outside the limits for these reasons:
+
+- The center of gravity is too far forward or too far aft.
+- The mass is higher than the highest mass of the limits. Limits for all masses end at the
+  maximum takeoff mass.
+
+Limits between two masses are interpolated. Below the lowest mass of the limits, the limits
+of this mass are valid.
+
+The limits can have a [caution zone](aircraft.md#center-of-gravity) in front of the aft limit.
+Its start is interpolated like the limits. Toward a mass without a zone, the zone gets smaller
+and ends at the aft limit. Only the details say that a point is in this zone. The card does
+not say it, because many pilots fly near the aft limit on purpose.
+
+### Result
+
+The result has a row for the current point and, with water that the pilot can dump in
+flight, a row for the point [after the dump](#water-dump). Each row shows the arm, the
+position between the limits, and the status: within the limits, in the caution zone, or the
+violated limit. The forward limit is 0 %, and the aft limit is 100 %.
+
+A chart shows the mass over the arm, with the limits, the caution zone, and both points, also
+when they are outside the limits. Lines lead from the current point to its mass and its arm
+on the axes.
+
+### Water dump
+
+A dump of the water moves the center of gravity, often to the rear. An aircraft that is
+within the limits for the takeoff can therefore be outside the limits later. Updraft also
+calculates the center of gravity after a complete dump, while the aircraft has water that
+the pilot can dump in flight. Water in all other tanks stays on board.
+
+The path to this point depends on the dump time of each tank. For example, a small tail tank
+that is empty first moves the center of gravity forward for a short time. Updraft checks the
+limits of the arm on the complete path. It uses the same constant rates as the [water
+dump](flight-view.md#water-dump). While the dump time of a tank with water is not known,
+Updraft checks only the end.
+
+The chart shows this path as a line to the point after the dump. Without a known path, it
+shows only the point. When the status on the path is worse than the status at both ends, the
+row for the point after the dump also names it.
+
 ## Ownership and updates
 
-The core owns the load and calculates the takeoff mass. The `load` topic publishes the load
-and the takeoff mass with the mass of each part.
+The core owns the load and calculates the takeoff mass and the center of gravity. The `load`
+topic publishes the load and the takeoff mass with the mass of each part and the center of
+gravity.

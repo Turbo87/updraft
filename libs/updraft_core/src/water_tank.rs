@@ -1,6 +1,7 @@
 use serde::{Deserialize, Deserializer, Serialize};
 use std::collections::HashSet;
 use std::num::NonZeroU32;
+use updraft_units::Length;
 
 /// The water tanks of an aircraft configuration. An empty list means that the
 /// configuration has no tanks.
@@ -29,6 +30,9 @@ pub struct WaterTank {
     /// How the tank dumps in flight, or `null` if the pilot cannot dump it in
     /// flight.
     pub dump: Option<WaterTankDump>,
+    /// The distance of the water behind the reference datum, or `null` if it is not known.
+    /// It is negative in front of the datum.
+    pub arm_meters: Option<f64>,
 }
 
 impl WaterTank {
@@ -103,6 +107,7 @@ impl TryFrom<&[updraft_aircraft_presets::WaterTank]> for WaterTanks {
                     .dump_time
                     .and_then(|time| NonZeroU32::new(time.as_secs().try_into().ok()?)),
             }),
+            arm_meters: tank.arm.map(Length::as_meters),
         });
         tanks.collect::<Vec<_>>().try_into()
     }
@@ -130,6 +135,7 @@ mod tests {
             name: name.into(),
             capacity_liters,
             dump: None,
+            arm_meters: None,
         }
     }
 
@@ -152,9 +158,9 @@ mod tests {
     #[test]
     fn tanks_serialize_to_json_and_back() {
         let json = json!([
-            { "name": "Wing", "capacityLiters": 150.0, "dump": { "timeSeconds": 270 } },
-            { "name": "Tail", "capacityLiters": 5.5, "dump": { "timeSeconds": null } },
-            { "name": "Trim", "capacityLiters": 6.2, "dump": null },
+            { "name": "Wing", "capacityLiters": 150.0, "dump": { "timeSeconds": 270 }, "armMeters": 0.2 },
+            { "name": "Tail", "capacityLiters": 5.5, "dump": { "timeSeconds": null }, "armMeters": 4.1 },
+            { "name": "Trim", "capacityLiters": 6.2, "dump": null, "armMeters": null },
         ]);
         let tanks: WaterTanks = assert_ok!(serde_json::from_value(json.clone()));
         assert_eq!(assert_ok!(serde_json::to_value(tanks)), json);

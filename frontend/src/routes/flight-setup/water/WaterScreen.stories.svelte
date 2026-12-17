@@ -25,7 +25,7 @@
       units: metricUnits,
       setWater: async () => {},
       setTankWater: async () => {},
-      onEnterEmptyMass: () => {},
+      onEnterValue: () => {},
     },
   });
 </script>

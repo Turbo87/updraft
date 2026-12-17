@@ -4,6 +4,7 @@ import { page } from 'vitest/browser';
 
 import '../../app.css';
 
+import { centerOfGravityFixture } from '#lib/center-of-gravity.fixture.js';
 import { takeoffMassFixture } from '#lib/load.fixture.js';
 import { metricUnits } from '#lib/settings.fixture.js';
 import TakeoffMassCard from './TakeoffMassCard.svelte';
@@ -11,7 +12,7 @@ import TakeoffMassCard from './TakeoffMassCard.svelte';
 const card = page.getByRole('button', { name: 'Takeoff mass' });
 const dialog = page.getByRole('dialog', { name: 'Takeoff mass' });
 
-const props = { wingLoading: 33.1, units: metricUnits, onEnterEmptyMass: () => {} };
+const props = { wingLoading: 33.1, units: metricUnits, onEnterValue: () => {} };
 
 describe('TakeoffMassCard.svelte', () => {
   it('shows the takeoff mass against the maximum', async () => {
@@ -63,9 +64,9 @@ describe('TakeoffMassCard.svelte', () => {
   });
 
   it('asks only in the details to check the typical empty mass', async () => {
-    let onEnterEmptyMass = vi.fn();
+    let onEnterValue = vi.fn();
     let takeoffMass = { ...takeoffMassFixture(), emptyMassFromPreset: true };
-    await render(TakeoffMassCard, { ...props, onEnterEmptyMass, takeoffMass });
+    await render(TakeoffMassCard, { ...props, onEnterValue, takeoffMass });
 
     await expect.element(card).not.toHaveTextContent('Typical');
     await card.click();
@@ -73,26 +74,91 @@ describe('TakeoffMassCard.svelte', () => {
       .element(dialog.getByRole('listitem').first())
       .toHaveTextContent(/Empty aircraft\s*Default, please check\s*262.5 kg/);
     await dialog.getByRole('button', { name: 'Enter your empty mass' }).click();
-    expect(onEnterEmptyMass).toHaveBeenCalledOnce();
+    expect(onEnterValue).toHaveBeenCalledOnce();
   });
 
   it('does not ask for an empty mass that the pilot entered', async () => {
     await render(TakeoffMassCard, { ...props, takeoffMass: takeoffMassFixture() });
 
     await card.click();
-    await expect.element(dialog.getByText('Empty aircraft')).toBeVisible();
+    await expect.element(dialog.getByText('Empty aircraft').first()).toBeVisible();
     await expect
       .element(dialog.getByRole('button', { name: /empty mass/ }))
       .not.toBeInTheDocument();
   });
 
+  it('shows the center of gravity only in the details', async () => {
+    let takeoffMass = { ...takeoffMassFixture(), centerOfGravity: centerOfGravityFixture() };
+    await render(TakeoffMassCard, { ...props, takeoffMass });
+
+    await expect.element(card).not.toHaveTextContent(/center of gravity/i);
+    await card.click();
+    await expect.element(dialog.getByText(/^Now: 340\smm/)).toBeVisible();
+  });
+
+  it('warns when the center of gravity is outside the limits', async () => {
+    let withResult = (values: Parameters<typeof centerOfGravityFixture>[0]) => ({
+      ...props,
+      takeoffMass: { ...takeoffMassFixture(), centerOfGravity: centerOfGravityFixture(values) },
+    });
+    let view = await render(TakeoffMassCard, withResult({ status: 'tooFarForward' }));
+    await expect.element(card).toHaveTextContent('Center of gravity too far forward');
+
+    for (let dump of [
+      { endStatus: 'tooFarAft' },
+      { endStatus: 'within', pathStatus: 'tooFarAft' },
+    ] as const) {
+      await view.rerender(withResult({ status: 'caution', ...dump }));
+      await expect
+        .element(card)
+        .toHaveTextContent('Center of gravity too far aft during the water dump');
+    }
+
+    // The warning about the current point is more important than a later one.
+    await view.rerender(withResult({ status: 'tooFarAft', endStatus: 'tooFarAft' }));
+    await expect.element(card).toHaveTextContent(/Center of gravity too far aft(?! during)/);
+
+    await view.rerender(withResult({ status: 'massTooHigh' }));
+    await expect.element(card).toHaveTextContent('Mass above the center of gravity limits');
+  });
+
+  it('says nothing about the caution zone outside of the details', async () => {
+    let centerOfGravity = centerOfGravityFixture({ status: 'caution' });
+    await render(TakeoffMassCard, {
+      ...props,
+      takeoffMass: { ...takeoffMassFixture(), centerOfGravity },
+    });
+
+    await expect.element(card).toBeVisible();
+    await expect.element(card).not.toHaveTextContent(/caution|center of gravity/i);
+  });
+
+  it('warns only once when the mass is above the maximum takeoff mass', async () => {
+    let centerOfGravity = centerOfGravityFixture({ status: 'massTooHigh' });
+    let takeoffMass = { ...takeoffMassFixture([], 340), centerOfGravity };
+    await render(TakeoffMassCard, { ...props, takeoffMass });
+
+    await expect.element(card).toHaveTextContent('too heavy');
+    await expect.element(card).not.toHaveTextContent(/center of gravity/i);
+  });
+
+  it('opens the page with a missing arm from the details', async () => {
+    let onEnterValue = vi.fn();
+    await render(TakeoffMassCard, { ...props, onEnterValue, takeoffMass: takeoffMassFixture() });
+
+    await expect.element(card).not.toHaveTextContent(/center of gravity/i);
+    await card.click();
+    await dialog.getByRole('button', { name: 'Empty aircraft No arm' }).click();
+    expect(onEnterValue).toHaveBeenCalledExactlyOnceWith({ type: 'emptyAircraft' });
+  });
+
   it('asks for the empty mass without a takeoff mass', async () => {
-    let onEnterEmptyMass = vi.fn();
-    await render(TakeoffMassCard, { ...props, onEnterEmptyMass, takeoffMass: null });
+    let onEnterValue = vi.fn();
+    await render(TakeoffMassCard, { ...props, onEnterValue, takeoffMass: null });
 
     await expect.element(page.getByText('Takeoff mass unknown')).toBeVisible();
     await expect.element(page.getByText(/Wing loading/)).not.toBeInTheDocument();
     await page.getByRole('button', { name: 'Enter empty mass' }).click();
-    expect(onEnterEmptyMass).toHaveBeenCalledOnce();
+    expect(onEnterValue).toHaveBeenCalledOnce();
   });
 });

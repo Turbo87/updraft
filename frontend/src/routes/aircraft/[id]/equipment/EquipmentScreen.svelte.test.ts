@@ -29,7 +29,13 @@ const sheet = page.getByRole('dialog');
 
 function renderScreen(aircraft: PublishedAircraft = ls8, units = metricUnits) {
   let onChange = vi.fn().mockResolvedValue(undefined);
-  render(EquipmentScreen, { aircraft, units, onChange });
+  render(EquipmentScreen, {
+    aircraft,
+    units,
+    backHref: '/aircraft',
+    backLabel: 'Back to the aircraft',
+    onChange,
+  });
   return onChange;
 }
 

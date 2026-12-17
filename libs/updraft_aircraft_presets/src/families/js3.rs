@@ -146,6 +146,9 @@ const RES_TRIM_BOTTOM: WaterTank = WaterTank {
 /// for the jet, because the jet supplement does not change them.
 const fn js3(polar: Polar) -> PresetConfiguration {
     PresetConfiguration {
+        // Manual, page 6-17, "aft 25%". The diagrams of the RES manual, pages 6-10 and
+        // 6-11, draw a slightly wider zone.
+        center_of_gravity_caution_share: Some(0.25),
         // Manual, page 2-4
         min_approach_speed: Some(kmh(101.)),
         // Manual, page 2-2
@@ -219,6 +222,9 @@ const JS3_18M: PresetConfiguration = PresetConfiguration {
 /// The values of the RES that do not depend on the span.
 const fn res(polar: Polar) -> PresetConfiguration {
     PresetConfiguration {
+        // RES manual, page 6-16, "aft 25%". The diagrams on pages 6-10 and 6-11 draw a
+        // slightly wider zone.
+        center_of_gravity_caution_share: Some(0.25),
         // RES manual, page 2-4
         min_approach_speed: Some(kmh(110.)),
         // RES manual, page 2-2

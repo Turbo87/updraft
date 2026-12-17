@@ -5,6 +5,7 @@
   import type { PublishedGlidePerformance } from '#lib/protocol/generated/PublishedGlidePerformance.js';
   import type { PublishedLoad } from '#lib/protocol/generated/PublishedLoad.js';
   import type { UnitSettings } from '#lib/protocol/generated/UnitSettings.js';
+  import type { AircraftValue } from './open-aircraft-value.js';
 
   import { resolve } from '$app/paths';
 
@@ -28,10 +29,10 @@
     load: PublishedLoad;
     performance: PublishedGlidePerformance;
     units: UnitSettings;
-    onEnterEmptyMass: () => void;
+    onEnterValue: (value: AircraftValue) => void;
   };
 
-  let { aircraft, configurationId, pilot, load, performance, units, onEnterEmptyMass }: Props =
+  let { aircraft, configurationId, pilot, load, performance, units, onEnterValue }: Props =
     $props();
 
   let configuration = $derived(
@@ -81,7 +82,7 @@
       takeoffMass={load.takeoffMass}
       wingLoading={performance.wingLoadingKilogramsPerSquareMeter}
       {units}
-      {onEnterEmptyMass}
+      {onEnterValue}
     />
     <ResponsiveCard>
       <div class="rows">

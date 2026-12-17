@@ -5,7 +5,7 @@
   import { resolve } from '$app/paths';
 
   import { getAppContext } from '#lib/app-context.js';
-  import { openMasses } from '../open-masses.js';
+  import { openAircraftValue } from '../open-aircraft-value.js';
   import FuelScreen from './FuelScreen.svelte';
 
   const { aircraft, client, glidePerformance, load, settings } = getAppContext();
@@ -29,6 +29,6 @@
     units={settings.current.units}
     onChange={(change) => client.changeLoad(change)}
     onEnterCapacity={() => void openEngine(active.id)}
-    onEnterEmptyMass={() => void openMasses(profiles)}
+    onEnterValue={(value) => void openAircraftValue(profiles, value)}
   />
 {/if}

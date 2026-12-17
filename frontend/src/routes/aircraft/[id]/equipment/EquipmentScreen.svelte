@@ -1,12 +1,11 @@
 <script lang="ts">
+  import type { ResolvedPathname } from '$app/types';
   import type { AircraftChange } from '#lib/protocol/generated/AircraftChange.js';
   import type { Equipment } from '#lib/protocol/generated/Equipment.js';
   import type { PublishedAircraft } from '#lib/protocol/generated/PublishedAircraft.js';
   import type { TrimBallast } from '#lib/protocol/generated/TrimBallast.js';
   import type { UnitSettings } from '#lib/protocol/generated/UnitSettings.js';
   import type { Quantity } from '#lib/quantity.js';
-
-  import { resolve } from '$app/paths';
 
   import { aircraftRegistration } from '#lib/aircraft-label.js';
   import Button from '#lib/Button.svelte';
@@ -23,6 +22,8 @@
   type Props = {
     aircraft: PublishedAircraft;
     units: UnitSettings;
+    backHref: ResolvedPathname;
+    backLabel: string;
     onChange: (change: AircraftChange) => Promise<void>;
   };
 
@@ -31,7 +32,7 @@
     { type: 'equipment'; item?: Equipment } | { type: 'trimBallast'; ballast?: TrimBallast }
   );
 
-  let { aircraft, units, onChange }: Props = $props();
+  let { aircraft, units, backHref, backLabel, onChange }: Props = $props();
 
   const id = $props.id();
 
@@ -122,8 +123,8 @@
 {/snippet}
 
 <ScreenScaffold
-  backHref={resolve('/aircraft/[id]', { id: aircraft.id })}
-  backLabel={m.back_to_aircraft()}
+  {backHref}
+  {backLabel}
   title={m.equipment_and_ballast_heading()}
   subtitle={aircraftRegistration(aircraft)}
 >

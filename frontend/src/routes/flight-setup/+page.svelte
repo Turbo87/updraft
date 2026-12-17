@@ -1,7 +1,7 @@
 <script lang="ts">
   import { getAppContext } from '#lib/app-context.js';
   import FlightSetupScreen from './FlightSetupScreen.svelte';
-  import { openMasses } from './open-masses.js';
+  import { openAircraftValue } from './open-aircraft-value.js';
 
   const { aircraft, glidePerformance, load, pilots, settings } = getAppContext();
 
@@ -17,6 +17,6 @@
     load={load.current}
     performance={glidePerformance.current}
     units={settings.current.units}
-    onEnterEmptyMass={() => void openMasses(profiles)}
+    onEnterValue={(value) => void openAircraftValue(profiles, value)}
   />
 {/if}

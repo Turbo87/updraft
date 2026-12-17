@@ -6,7 +6,7 @@ use updraft_core::{
     AircraftConfiguration, AircraftConfigurationId, AircraftConfigurationSource, AircraftId,
     AircraftPresetFamily, AircraftProfiles, AircraftSuggestions, ChangeAircraft, Fuel,
     GetFlarmnetDatabase, NewAircraft, PolarPreview, PolarValues, RemoveAircraft,
-    RemoveAircraftConfiguration, SelectAircraft, Vne, VneLimit,
+    RemoveAircraftConfiguration, SeatArms, SelectAircraft, Vne, VneLimit,
 };
 use uuid::Uuid;
 
@@ -125,6 +125,8 @@ pub async fn add_aircraft(
         type_name: aircraft.type_name,
         preset_id: aircraft.preset_id,
         seats: None,
+        seat_arms: SeatArms::default(),
+        baggage_arm_meters: None,
         engine: None,
         fuel: Fuel::default(),
         equipment: None,
@@ -609,6 +611,16 @@ mod tests {
                 json!("sideBySide"),
             ),
             (
+                json!({ "type": "seatArm", "seat": "rear", "armMeters": -0.25 }),
+                "seatArms",
+                json!({ "frontMeters": null, "rearMeters": -0.25 }),
+            ),
+            (
+                json!({ "type": "baggageArm", "armMeters": 0.25 }),
+                "baggageArmMeters",
+                json!(0.25),
+            ),
+            (
                 json!({ "type": "engine", "engine": { "type": "sustainer", "drive": "jet" } }),
                 "engine",
                 json!({ "type": "sustainer", "drive": "jet" }),
@@ -714,6 +726,7 @@ mod tests {
             "name": "Wing",
             "capacityLiters": 150.0,
             "dump": { "timeSeconds": 270 },
+            "armMeters": 0.2,
         });
 
         let stall_speed = json!({ "speedMetersPerSecond": 20.0, "massKilograms": 350.0 });
@@ -726,6 +739,14 @@ mod tests {
             "referenceMassKilograms": 350.0,
             "settings": [
                 { "name": "0", "bestFromMetersPerSecond": 30.0, "maxMetersPerSecond": 70.0 },
+            ],
+        });
+
+        let limits = json!({
+            "type": "byMass",
+            "limits": [
+                { "mass": 350.0, "range": { "forwardMeters": 0.27, "cautionMeters": 0.35, "aftMeters": 0.4 } },
+                { "mass": 500.0, "range": { "forwardMeters": 0.3, "cautionMeters": null, "aftMeters": 0.4 } },
             ],
         });
 
@@ -766,14 +787,25 @@ mod tests {
                 json!({ "type": "maxTakeoffMass", "maxTakeoffMass": 500.0 }),
                 "maxTakeoffMass",
             ),
+            (
+                json!({ "type": "emptyArm", "armMeters": 0.6 }),
+                "emptyArmMeters",
+            ),
+            (
+                json!({ "type": "centerOfGravityLimits", "limits": limits }),
+                "centerOfGravityLimits",
+            ),
         ] {
             assert_ok!(change(value.clone()));
             let persisted = assert_some!(persisted_rx.recv().await);
             let persisted = assert_ok!(serde_json::to_value(persisted));
             let configuration = &persisted["aircraft"][0]["configurations"][0];
             let name = field.rsplit('/').next().unwrap_or(field);
-            let expected = value.get(name).unwrap_or(&value["speed"]);
-            assert_eq!(configuration.pointer(&format!("/{field}")), Some(expected));
+            let expected = value.get(name).or_else(|| {
+                let mut names = ["speed", "armMeters", "limits"].iter();
+                names.find_map(|name| value.get(name))
+            });
+            assert_eq!(configuration.pointer(&format!("/{field}")), expected);
         }
         assert_err!(change(json!({ "type": "polar", "polar": invalid })));
         assert_err!(change(json!({ "type": "wingArea", "wingArea": 0.0 })));
@@ -784,6 +816,11 @@ mod tests {
         assert_err!(change(json!({ "type": "emptyMass", "emptyMass": 0.0 })));
         assert_err!(change(
             json!({ "type": "maxTakeoffMass", "maxTakeoffMass": -1.0 })
+        ));
+        let mut unordered = limits.clone();
+        unordered["limits"][0]["mass"] = json!(500.0);
+        assert_err!(change(
+            json!({ "type": "centerOfGravityLimits", "limits": unordered })
         ));
         let duplicate = json!({ "type": "waterTanks", "waterTanks": [tank, tank] });
         assert_err!(change(duplicate));

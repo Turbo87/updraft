@@ -2,6 +2,7 @@
   import { defineMeta } from '@storybook/sveltekit';
 
   import { fleetFixture } from '#lib/aircraft.fixture.js';
+  import { metricUnits } from '#lib/settings.fixture.js';
   import SeatsScreen from './SeatsScreen.svelte';
 
   const [, ask21] = fleetFixture().aircraft;
@@ -10,7 +11,13 @@
     title: 'Screens/Aircraft seats',
     component: SeatsScreen,
     parameters: { layout: 'fullscreen' },
-    args: { aircraft: ask21!, onChange: async () => {} },
+    args: {
+      aircraft: ask21!,
+      units: metricUnits,
+      backHref: '/aircraft',
+      backLabel: 'Back to the aircraft',
+      onChange: async () => {},
+    },
   });
 </script>
 

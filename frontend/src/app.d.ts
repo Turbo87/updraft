@@ -17,8 +17,8 @@ declare global {
        */
       openedFromMap?: boolean;
       /**
-       * Tells whether the flight setup opened the page. Only the pages for the masses and
-       * for the engine use it.
+       * Tells whether the flight setup opened the page. Only the pages with values of an
+       * aircraft use it.
        */
       openedFromFlightSetup?: boolean;
       /** The number of history entries since the first page for adding an aircraft. */

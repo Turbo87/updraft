@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { VolumeUnit } from '#lib/protocol/generated/VolumeUnit.js';
+  import type { UnitSettings } from '#lib/protocol/generated/UnitSettings.js';
   import type { WaterTank } from '#lib/protocol/generated/WaterTank.js';
 
   import { untrack } from 'svelte';
@@ -10,19 +10,20 @@
   import { focusNextField, selectText } from '#lib/field-focus.js';
   import { m } from '#lib/paraglide/messages.js';
   import { QuantityField } from '#lib/quantity-field.svelte.js';
-  import { volumeQuantity } from '#lib/quantity.js';
+  import { centerOfGravityQuantity, volumeQuantity } from '#lib/quantity.js';
   import TextField from '#lib/TextField.svelte';
+  import ArmField from '../../../ArmField.svelte';
 
   type Props = {
     /** The stored tank, or `undefined` for a new tank. */
     tank?: WaterTank;
     otherTanks: WaterTank[];
-    unit: VolumeUnit;
+    units: UnitSettings;
     onSave: (tank: WaterTank) => Promise<void>;
     onRemove?: () => Promise<void>;
   };
 
-  let { tank, otherTanks, unit, onSave, onRemove }: Props = $props();
+  let { tank, otherTanks, units, onSave, onRemove }: Props = $props();
 
   // The fields keep the texts of the pilot when the stored tank changes.
   const initial = untrack(() => {
@@ -35,13 +36,16 @@
   });
 
   let name = $state(initial.name);
-  const capacity = untrack(() => new QuantityField(volumeQuantity(unit)));
+  const capacity = untrack(() => new QuantityField(volumeQuantity(units.volume)));
   capacity.fill(untrack(() => tank?.capacityLiters));
+  const arm = untrack(() => new QuantityField(centerOfGravityQuantity(units.centerOfGravity)));
+  arm.fill(untrack(() => tank?.armMeters));
   let canDump = $state(initial.canDump);
   let dumpTime = $state(initial.dumpTime);
 
   let nameProblem = $state<string>();
   let capacityProblem = $state<string>();
+  let armProblem = $state<string>();
   let failed = $state(false);
   let pending = $state<'save' | 'remove'>();
 
@@ -58,9 +62,11 @@
     let capacityLiters = capacity.value ?? 0;
     capacityProblem = capacityLiters > 0 ? undefined : m.wing_area_invalid();
 
-    if (nameProblem || capacityProblem) return undefined;
+    armProblem = arm.text.trim() && arm.value === null ? m.arm_invalid() : undefined;
+
+    if (nameProblem || capacityProblem || armProblem) return undefined;
     let dump = canDump ? { timeSeconds: parseDumpTime(dumpTime) } : null;
-    return { name: newName, capacityLiters, dump };
+    return { name: newName, capacityLiters, dump, armMeters: arm.value };
   }
 
   async function run(action: 'save' | 'remove', change: () => Promise<void>): Promise<void> {
@@ -101,7 +107,7 @@
     unit={capacity.quantity.unit}
     inputmode="decimal"
     autocomplete="off"
-    enterkeyhint={canDump ? 'next' : 'done'}
+    enterkeyhint="next"
     error={capacityProblem}
     onfocus={selectText}
     oninput={() => (capacityProblem = undefined)}
@@ -119,11 +125,12 @@
       placeholder="0:00"
       inputmode="numeric"
       autocomplete="off"
-      enterkeyhint="done"
+      enterkeyhint="next"
       onfocus={selectText}
       bind:value={() => dumpTime, (text) => (dumpTime = completeDumpTime(text))}
     />
   {/if}
+  <ArmField {arm} error={armProblem} oninput={() => (armProblem = undefined)} />
   {#if failed}<p class="error" role="alert">{m.change_failed()}</p>{/if}
   <div class="buttons">
     {#if onRemove}

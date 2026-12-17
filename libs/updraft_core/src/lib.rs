@@ -12,6 +12,7 @@ mod airspace;
 mod arrival_reserve;
 #[cfg(feature = "ts")]
 pub mod bindings;
+mod center_of_gravity;
 mod climb;
 mod connection;
 mod connection_diagnostics;
@@ -72,6 +73,11 @@ pub use airspace::{
     AirspaceState, AirspaceStatus,
 };
 pub use arrival_reserve::{ArrivalReserve, InvalidArrivalReserve};
+pub use center_of_gravity::{
+    CenterOfGravity, CenterOfGravityDump, CenterOfGravityLimits, CenterOfGravityPoint,
+    CenterOfGravityRange, CenterOfGravityStatus, InvalidLimits, LimitsAtMass, LimitsByMass, Seat,
+    SeatArms,
+};
 pub use climb::{ClimbEstimates, Velocity};
 pub use connection::{
     ConnectionSpec, ConnectionState, ExternalDeviceId, STANDARD_SPP_SERVICE_UUID,

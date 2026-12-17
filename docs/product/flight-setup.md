@@ -8,6 +8,7 @@ of the active aircraft and opens one page for each part:
 - The aircraft with its configuration opens the [aircraft list](aircraft.md#aircraft-list).
 - The [crew and the baggage](#crew-and-baggage)
 - The [water](#water), only if the active configuration has tanks
+- The [fuel](#fuel), only if the aircraft has a petrol or jet engine
 - The [equipment and the trim ballast](#equipment-and-ballast), only if the aircraft has
   them
 
@@ -53,6 +54,16 @@ type the mass. Updraft saves each change immediately, or when the pilot leaves t
 The page at `/flight-setup/water` has the same bars as the [performance
 sheet](flight-view.md#performance-sheet). With two or more tanks, it always shows each tank.
 It has no button for the water dump.
+
+## Fuel
+
+The page at `/flight-setup/fuel` has a bar for the fuel, up to the [fuel
+capacity](aircraft.md#engine) of the aircraft. A button on each side changes the fuel in
+small steps, as for a water tank. Updraft saves each change immediately.
+
+While the fuel capacity is not known, the first page shows "Capacity not set". The page for
+the fuel then has no bar, but a button that opens the page with the [fuel
+capacity](aircraft.md#engine). Back returns to the page for the fuel.
 
 ## Equipment and ballast
 

@@ -27,11 +27,12 @@ corrections.
   type Props = {
     tank: Tank;
     unit: VolumeUnit;
+    contents?: 'water' | 'fuel';
     /** Sets the amount in the tank. Rejects if the change failed. */
     setLiters: (liters: number) => Promise<void>;
   };
 
-  let { tank, unit, setLiters }: Props = $props();
+  let { tank, unit, contents = 'water', setLiters }: Props = $props();
 
   const amount = new SelectedValue(
     () => tank.liters,
@@ -63,6 +64,7 @@ corrections.
       liters={amount.shown}
       capacityLiters={tank.capacityLiters}
       {unit}
+      {contents}
       onChange={(liters) => void amount.select(liters)}
     >
       <div class="text">
@@ -83,7 +85,9 @@ corrections.
     <span aria-hidden="true" class="i-mdi-plus-thick"></span>
   </button>
 </div>
-{#if amount.failed}<p role="alert">{m.water_save_failed()}</p>{/if}
+{#if amount.failed}<p role="alert">
+    {contents === 'fuel' ? m.fuel_save_failed() : m.water_save_failed()}
+  </p>{/if}
 
 <style>
   .row {

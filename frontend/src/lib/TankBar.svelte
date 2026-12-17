@@ -23,13 +23,24 @@ The drag is relative to its start, so a tap does not change the amount.
     liters: number;
     capacityLiters: number;
     unit: VolumeUnit;
+    /** Sets the color of the bar. */
+    contents?: 'water' | 'fuel';
     /** Runs before the first change of a drag and before each change with the keyboard. */
     onStart?: () => void;
     onChange: (liters: number) => void;
     children: Snippet;
   };
 
-  let { label, liters, capacityLiters, unit, onStart, onChange, children }: Props = $props();
+  let {
+    label,
+    liters,
+    capacityLiters,
+    unit,
+    contents = 'water',
+    onStart,
+    onChange,
+    children,
+  }: Props = $props();
 
   /** The horizontal distance in CSS pixels before a movement becomes a drag. */
   const DRAG_THRESHOLD = 4;
@@ -89,7 +100,7 @@ The drag is relative to its start, so a tap does not change the amount.
 </script>
 
 <div
-  class="bar"
+  class={['bar', contents]}
   role="slider"
   tabindex="0"
   aria-label={label}
@@ -110,13 +121,20 @@ The drag is relative to its start, so a tap does not change the amount.
 
 <style>
   .bar {
-    --fill-color: light-dark(var(--color-sky-200), var(--color-sky-900));
     border-radius: var(--radius-control);
     background: linear-gradient(var(--fill-color), var(--fill-color)) no-repeat left / var(--fill)
       100% light-dark(var(--color-slate-200), var(--color-slate-900));
     cursor: ew-resize;
     /* A vertical drag still scrolls the sheet. */
     touch-action: pan-y;
+  }
+
+  .water {
+    --fill-color: light-dark(var(--color-sky-200), var(--color-sky-900));
+  }
+
+  .fuel {
+    --fill-color: light-dark(var(--color-emerald-200), var(--color-emerald-900));
   }
 
   .bar:focus-visible {

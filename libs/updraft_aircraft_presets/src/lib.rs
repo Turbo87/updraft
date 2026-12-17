@@ -151,6 +151,11 @@
 //!   dump time.
 //! - When the manual gives only an upper limit for the dump time of a tail tank,
 //!   use this limit and say so in the comment.
+//! - When the manual says only that the tail tank dumps faster than the wing tanks, the
+//!   upper limit is the dump time of the wing tanks. If the manual also gives a dump rate
+//!   for the wing tanks that decreases near the end, the upper limit is their capacity
+//!   divided by this rate, rounded to 10 s. This limit has priority over one dump time for
+//!   all tanks.
 //! - When the arm changes with the amount of water, use the arm of the full
 //!   tank.
 //!

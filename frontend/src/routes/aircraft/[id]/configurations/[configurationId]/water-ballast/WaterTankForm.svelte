@@ -5,6 +5,7 @@
   import { untrack } from 'svelte';
 
   import Button from '#lib/Button.svelte';
+  import Checkbox from '#lib/Checkbox.svelte';
   import { completeDumpTime, formatDumpTime, parseDumpTime } from '#lib/dump-time.js';
   import { focusNextField, selectText } from '#lib/field-focus.js';
   import { m } from '#lib/paraglide/messages.js';
@@ -108,7 +109,7 @@
   />
   <label class="switch">
     <span>{m.water_tank_dump_label()}</span>
-    <input type="checkbox" role="switch" bind:checked={canDump} />
+    <Checkbox checked={canDump} onchange={(event) => (canDump = event.currentTarget.checked)} />
   </label>
   {#if canDump}
     <TextField
@@ -162,14 +163,6 @@
     min-height: var(--target-min);
     font: var(--text-row-label);
     cursor: pointer;
-  }
-
-  .switch input {
-    flex: 0 0 auto;
-    width: 1.5rem;
-    height: 1.5rem;
-    margin: 0;
-    accent-color: var(--color-focus-ring);
   }
 
   .error {

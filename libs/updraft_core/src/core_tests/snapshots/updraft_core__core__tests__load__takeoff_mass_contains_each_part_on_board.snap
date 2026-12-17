@@ -4,7 +4,6 @@ expression: load(&core)
 ---
 {
   "baggage": 5.5,
-  "fuelLiters": 0.0,
   "secondPerson": {
     "inFront": false,
     "mass": 85.0

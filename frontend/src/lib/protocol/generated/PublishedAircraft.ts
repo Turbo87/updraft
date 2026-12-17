@@ -3,6 +3,7 @@ import type { AircraftId } from "./AircraftId";
 import type { Engine } from "./Engine";
 import type { Equipment } from "./Equipment";
 import type { Fuel } from "./Fuel";
+import type { FuelAmount } from "./FuelAmount";
 import type { NamedList } from "./NamedList";
 import type { PublishedAircraftConfiguration } from "./PublishedAircraftConfiguration";
 import type { PublishedEquipment } from "./PublishedEquipment";
@@ -86,6 +87,11 @@ fuel: Fuel,
  * without a preset, or if this version of Updraft does not know the preset.
  */
 presetFuel: Fuel, 
+/**
+ * The fuel on board. It is zero while the fuel capacity is not known, and without a
+ * petrol or jet engine.
+ */
+fuelOnBoardLiters: FuelAmount, 
 /**
  * The removable equipment that the pilot entered or the equipment from the preset.
  */

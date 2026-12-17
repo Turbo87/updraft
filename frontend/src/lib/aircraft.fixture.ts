@@ -196,6 +196,7 @@ export function aircraftFixture(): PublishedAircraftProfiles {
         presetEngine: { type: 'none' },
         fuel: NO_FUEL,
         presetFuel: NO_FUEL,
+        fuelOnBoardLiters: 0,
         ...presetArms({ frontMeters: -0.5375, rearMeters: null }, 0.2),
         ...presetLoading(LS8_EQUIPMENT, LS8_TRIM_BALLAST),
         configurations: [
@@ -240,6 +241,7 @@ export function fleetFixture(): PublishedAircraftProfiles {
         presetEngine: { type: 'none' },
         fuel: NO_FUEL,
         presetFuel: NO_FUEL,
+        fuelOnBoardLiters: 0,
         ...presetArms({ frontMeters: -0.5375, rearMeters: null }, 0.2),
         ...presetLoading(LS8_EQUIPMENT, LS8_TRIM_BALLAST),
         configurations: [
@@ -285,6 +287,7 @@ export function fleetFixture(): PublishedAircraftProfiles {
         presetEngine: { type: 'none' },
         fuel: NO_FUEL,
         presetFuel: NO_FUEL,
+        fuelOnBoardLiters: 0,
         ...presetArms({ frontMeters: -1.185, rearMeters: -0.08 }, 0.25),
         ...presetLoading([], ASK21_TRIM_BALLAST),
         configurations: [

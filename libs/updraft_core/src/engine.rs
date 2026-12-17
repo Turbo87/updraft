@@ -137,3 +137,41 @@ impl<'de> Deserialize<'de> for PositiveVolume {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
 #[error("The volume must be finite and above zero")]
 pub struct InvalidPositiveVolume;
+
+/// A finite, nonnegative amount of fuel in liters. Deserialization fails for other
+/// numbers.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct FuelAmount(pub(crate) f64);
+
+impl<'de> Deserialize<'de> for FuelAmount {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        f64::deserialize(deserializer)?
+            .try_into()
+            .map_err(serde::de::Error::custom)
+    }
+}
+
+impl FuelAmount {
+    /// Returns the amount that fits into the fuel tanks. Without a known capacity, there is
+    /// no fuel.
+    pub(crate) fn at_most(self, capacity: Option<PositiveVolume>) -> Self {
+        Self(self.0.min(capacity.map_or(0., |capacity| capacity.0)))
+    }
+}
+
+impl TryFrom<f64> for FuelAmount {
+    type Error = InvalidFuelAmount;
+
+    fn try_from(liters: f64) -> Result<Self, InvalidFuelAmount> {
+        if liters.is_finite() && liters >= 0. {
+            Ok(Self(liters))
+        } else {
+            Err(InvalidFuelAmount)
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
+#[error("The amount of fuel must be finite and nonnegative")]
+pub struct InvalidFuelAmount;

@@ -49,10 +49,11 @@
   });
 
   let fuelDetail = $derived.by(() => {
-    let { capacityLiters } = aircraft.fuel;
+    let { fuel, fuelOnBoardLiters } = aircraft;
+    let { capacityLiters } = fuel;
     if (capacityLiters === null) return m.fuel_capacity_unknown();
-    if (load.fuelLiters === 0) return m.fuel_empty();
-    let liters = formatTankVolume(load.fuelLiters, capacityLiters, units.volume);
+    if (fuelOnBoardLiters === 0) return m.fuel_empty();
+    let liters = formatTankVolume(fuelOnBoardLiters, capacityLiters, units.volume);
     return `${liters}\u00a0${units.volume}`;
   });
 

@@ -161,7 +161,7 @@ test('enters the fuel capacity and then the fuel', async ({ page, app }) => {
   await page.getByRole('button', { name: 'Increase Fuel by 1 L' }).click();
   expect(await app.settingsCommands()).toEqual([
     ['changeAircraft', ls8!.id, { type: 'fuelCapacity', capacityLiters: 22 }],
-    ['changeLoad', { type: 'fuel', liters: 1 }],
+    ['changeAircraft', ls8!.id, { type: 'fuelOnBoard', liters: 1 }],
   ]);
 });
 

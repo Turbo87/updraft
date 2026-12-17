@@ -5,7 +5,6 @@ export class LoadStore {
   current = $state.raw<PublishedLoad>({
     secondPerson: null,
     baggage: 0,
-    fuelLiters: 0,
     takeoffMass: null,
   });
 

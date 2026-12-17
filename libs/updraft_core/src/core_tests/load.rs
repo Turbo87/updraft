@@ -392,8 +392,24 @@ fn set_aircraft(core: &mut Core, engine: &Value, capacity: &Value) {
     core.aircraft = assert_ok!(serde_json::from_value(profiles));
 }
 
-fn add_fuel(core: &mut Core, liters: f64) {
-    change(core, json!({ "type": "fuel", "liters": liters }));
+fn change_aircraft(core: &mut Core, id: Uuid, change: Value) {
+    let change = ChangeAircraft {
+        aircraft_id: AircraftId(id),
+        change: assert_ok!(serde_json::from_value(change)),
+    };
+    assert_ok!(core.apply(change, at(0)).response);
+}
+
+fn set_fuel(core: &mut Core, id: Uuid, liters: f64) {
+    change_aircraft(core, id, json!({ "type": "fuelOnBoard", "liters": liters }));
+}
+
+/// Returns the fuel on board of this aircraft, in liters.
+fn fuel(core: &Core, id: Uuid) -> f64 {
+    let aircraft = assert_ok!(serde_json::to_value(core.aircraft.published()));
+    let aircraft = assert_some!(aircraft["aircraft"].as_array()).clone();
+    let aircraft = aircraft.iter().find(|aircraft| aircraft["id"] == json!(id));
+    assert_some!(assert_some!(aircraft)["fuelOnBoardLiters"].as_f64())
 }
 
 #[test]
@@ -403,9 +419,9 @@ fn fuel_has_the_density_of_the_drive() {
         for engine in ["sustainer", "selfLaunch"] {
             let engine = json!({ "type": engine, "drive": drive });
             set_aircraft(&mut core, &engine, &json!(40.));
-            add_fuel(&mut core, 20.);
+            set_fuel(&mut core, LS_8, 20.);
+            assert_eq!(fuel(&core, LS_8), 20.);
             let load = load(&core);
-            assert_eq!(load["fuelLiters"], 20.);
             let expected = json!({ "part": { "type": "fuel" }, "kilograms": kilograms });
             let items = assert_some!(load["takeoffMass"]["items"].as_array());
             assert_some_eq!(items.last(), &expected);
@@ -426,47 +442,37 @@ fn aircraft_without_a_fuel_capacity_has_no_fuel() {
         (json!(null), json!(40.)),
     ] {
         set_aircraft(&mut core, &engine, &capacity);
-        add_fuel(&mut core, 20.);
-        assert_eq!(load(&core)["fuelLiters"], 0.);
+        set_fuel(&mut core, LS_8, 20.);
+        assert_eq!(fuel(&core, LS_8), 0.);
         assert_eq!(load(&core)["takeoffMass"]["totalKilograms"], 385.);
     }
 }
 
 #[test]
-fn changed_aircraft_keeps_the_fuel_that_fits() {
+fn fuel_is_at_most_the_capacity() {
     let mut core = core_with(S_12);
-    add_fuel(&mut core, 200.);
-    let fuel = assert_some!(load(&core)["fuelLiters"].as_f64());
-    approx::assert_relative_eq!(fuel, 124.6);
+    set_fuel(&mut core, S_12, 200.);
+    approx::assert_relative_eq!(fuel(&core, S_12), 124.6);
 
-    let change_s_12 = |core: &mut Core, change: Value| {
-        let change = ChangeAircraft {
-            aircraft_id: AircraftId(S_12),
-            change: assert_ok!(serde_json::from_value(change)),
-        };
-        assert_ok!(core.apply(change, at(0)).response);
-    };
-    change_s_12(
-        &mut core,
-        json!({ "type": "fuelCapacity", "capacityLiters": 60. }),
-    );
-    assert_eq!(load(&core)["fuelLiters"], 60.);
-    change_s_12(
-        &mut core,
-        json!({ "type": "fuelCapacity", "capacityLiters": 80. }),
-    );
-    assert_eq!(load(&core)["fuelLiters"], 60.);
-
-    select(&mut core, LS_8);
-    assert_eq!(load(&core)["fuelLiters"], 0.);
-    select(&mut core, S_12);
-    assert_eq!(load(&core)["fuelLiters"], 0.);
+    for (capacity, expected) in [(60., 60.), (80., 80.)] {
+        let change = json!({ "type": "fuelCapacity", "capacityLiters": capacity });
+        change_aircraft(&mut core, S_12, change);
+        assert_eq!(fuel(&core, S_12), expected);
+    }
 }
 
 #[test]
-fn new_flight_resets_the_fuel() {
+fn each_aircraft_keeps_its_fuel() {
     let mut core = core_with(S_12);
-    add_fuel(&mut core, 50.);
+    set_fuel(&mut core, S_12, 60.);
+    let mass = flying_mass(&mut core);
+
+    select(&mut core, LS_8);
+    assert_eq!(fuel(&core, LS_8), 0.);
+    assert_eq!(flying_mass(&mut core), 347.5);
+
+    select(&mut core, S_12);
     core.apply(StartNewFlight, at(0));
-    assert_eq!(load(&core)["fuelLiters"], 0.);
+    assert_eq!(fuel(&core, S_12), 60.);
+    assert_eq!(flying_mass(&mut core), mass);
 }

@@ -68,6 +68,15 @@ capacity](aircraft.md#engine) of the aircraft. The buttons on each side work lik
 ones [for a water tank](flight-view.md#performance-sheet). Updraft saves each change
 immediately.
 
+Fuel is not a value of the day, because it usually changes only when the engine runs or the
+pilot refuels. Updraft stores the fuel on board with each aircraft, like the [equipment on
+board](aircraft.md#items-on-board). It is zero at first. A restart, a new flight, and a
+change of the aircraft do not change it. Updraft does not reduce the fuel while the engine
+runs.
+
+The aircraft never has more fuel than its capacity. Without a petrol or jet engine, or
+without a known capacity, it has no fuel.
+
 While the fuel capacity is not known, the first page shows "Capacity not set". The page for
 the fuel then has no bar, but a button that opens the page with the [fuel
 capacity](aircraft.md#engine). Back returns to the page for the fuel.
@@ -84,8 +93,8 @@ aircraft](aircraft.md#items-on-board). They are not values of the day.
 
 ## Load
 
-The load is the [second person](../../CONTEXT.md), the baggage, and the fuel on board. It is a part of
-the [values of the day](settings.md#values-of-the-day). The mass of the pilot belongs to
+The load is the [second person](../../CONTEXT.md) and the baggage. It is a part of the
+[values of the day](settings.md#values-of-the-day). The mass of the pilot belongs to
 the [pilot](pilot.md), because it is the same in each aircraft.
 
 - **Second person:** only with two seats. A new second person has the usual mass from the
@@ -94,14 +103,10 @@ the [pilot](pilot.md), because it is the same in each aircraft.
   person is always on board. Without a second person, the pilot has the front seat. The
   seat does not change the takeoff mass.
 - **Baggage:** zero at first.
-- **Fuel:** zero at first, and at most the fuel capacity of the aircraft. Without a petrol or
-  jet engine, or without a known capacity, the aircraft has no fuel. Updraft does not reduce
-  the fuel while the engine runs.
 
-A change of the aircraft, its [seats](aircraft.md#seats), its engine, or its fuel capacity
-keeps the load that fits, without a question. Without a second seat, the second person is
-lost. Fuel above the new capacity is also lost. Neither comes back after a change back. Seats
-that are not known count as one seat.
+A change of the aircraft or its [seats](aircraft.md#seats) keeps the load that fits, without
+a question. Without a second seat, the second person is lost and does not come back after a
+change back. Seats that are not known count as one seat.
 
 ## Takeoff mass
 

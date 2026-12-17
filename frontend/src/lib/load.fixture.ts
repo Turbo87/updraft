@@ -4,7 +4,7 @@ import type { TakeoffMass } from '#lib/protocol/generated/TakeoffMass.js';
 
 /** Returns the load of a pilot who flies alone, without an empty mass of the aircraft. */
 export function loadFixture(values: Partial<PublishedLoad> = {}): PublishedLoad {
-  return { secondPerson: null, baggage: 0, fuelLiters: 0, takeoffMass: null, ...values };
+  return { secondPerson: null, baggage: 0, takeoffMass: null, ...values };
 }
 
 /** Returns the takeoff mass of an LS 8 with a pilot of 85 kg and other items. */

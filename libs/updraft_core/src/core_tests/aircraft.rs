@@ -728,25 +728,28 @@ fn own_water_tanks_replace_all_tanks_from_the_preset() {
         "capacityLiters": 156.0,
         "dump": {
           "timeSeconds": 300
-        }
+        },
+        "armMeters": 0.247
       },
       {
         "name": "Tail",
         "capacityLiters": 5.8,
         "dump": {
           "timeSeconds": 300
-        }
+        },
+        "armMeters": 4.285
       },
       {
         "name": "Trim",
         "capacityLiters": 8.9,
-        "dump": null
+        "dump": null,
+        "armMeters": 4.51
       }
     ]
     "#);
 
     let wing = water_tanks(serde_json::json!([
-        { "name": "Wing", "capacityLiters": 150.0, "dump": { "timeSeconds": null } },
+        { "name": "Wing", "capacityLiters": 150.0, "dump": { "timeSeconds": null }, "armMeters": null },
     ]));
     for own in [wing, WaterTanks::default()] {
         let update = core.apply(change_water_tanks(Some(own.clone())), at(0));

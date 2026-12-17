@@ -8,6 +8,7 @@ import type { PublishedAircraftConfiguration } from "./PublishedAircraftConfigur
 import type { PublishedEquipment } from "./PublishedEquipment";
 import type { PublishedTrimBallast } from "./PublishedTrimBallast";
 import type { RadioId } from "./RadioId";
+import type { SeatArms } from "./SeatArms";
 import type { SeatLayout } from "./SeatLayout";
 import type { TrimBallast } from "./TrimBallast";
 
@@ -44,6 +45,26 @@ seats: SeatLayout | null,
  * preset.
  */
 presetSeats: SeatLayout | null, 
+/**
+ * Each arm of a seat that the pilot entered or that the preset has.
+ */
+seatArms: SeatArms, 
+/**
+ * The arms of the seats from the preset. Both are `null` if the pilot selected other
+ * seats, without a preset, or if this version of Updraft does not know the preset.
+ */
+presetSeatArms: SeatArms, 
+/**
+ * The arm of the baggage that the pilot entered or the arm from the preset. It is
+ * negative in front of the reference datum.
+ */
+baggageArmMeters: number | null, 
+/**
+ * The arm of the baggage from the preset, or `null` if the preset does not have it. It
+ * is also `null` without a preset, or if this version of Updraft does not know the
+ * preset.
+ */
+presetBaggageArmMeters: number | null, 
 /**
  * The engine that the pilot selected or the engine from the preset. `null` means that
  * it is not known.

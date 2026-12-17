@@ -14,8 +14,9 @@ does not have an own value.
 
 An aircraft without a preset stores all its values. Its first configuration has no
 name. The polar, the wing area, the water tanks, the speeds, the flap settings, the
-handicaps, the masses, the seats, and the engine are empty until the pilot enters them. It has no
-equipment and no trim ballast at first.
+handicaps, the masses, the seats, the arms, the limits of the center of gravity, and the
+engine are empty until the pilot enters them. It has no equipment and no trim ballast at
+first.
 
 The name of a configuration can replace the name from the preset. All
 configurations of an aircraft have different names. Uppercase and lowercase

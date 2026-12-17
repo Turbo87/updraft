@@ -12,7 +12,7 @@ import WaterBallastScreen from './WaterBallastScreen.svelte';
 
 const preset = fleetFixture().aircraft[0]!.configurations[0]!;
 const [wing, tail] = preset.waterTanks!;
-const trim: WaterTank = { name: 'Trim', capacityLiters: 6.2, dump: null };
+const trim: WaterTank = { name: 'Trim', capacityLiters: 6.2, dump: null, armMeters: null };
 const unknown = { ...preset, waterTanks: null, presetWaterTanks: null };
 
 const button = (name: string | RegExp) => page.getByRole('button', { name });
@@ -71,7 +71,7 @@ describe('WaterBallastScreen.svelte', () => {
     await button('Save').click();
 
     expect(onChange).toHaveBeenCalledExactlyOnceWith(
-      changeTo([wing!, { name: 'Tail', capacityLiters: 7.5, dump: { timeSeconds: 90 } }]),
+      changeTo([wing!, { ...tail!, capacityLiters: 7.5, dump: { timeSeconds: 90 } }]),
     );
     await expect.element(sheet).not.toBeInTheDocument();
   });
@@ -153,7 +153,9 @@ describe('WaterBallastScreen.svelte', () => {
     await button('Save').click();
 
     expect(onChange).toHaveBeenCalledExactlyOnceWith(
-      changeTo([{ name: 'Wing', capacityLiters: 100, dump: { timeSeconds: null } }]),
+      changeTo([
+        { name: 'Wing', capacityLiters: 100, dump: { timeSeconds: null }, armMeters: null },
+      ]),
     );
   });
 

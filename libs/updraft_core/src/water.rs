@@ -162,6 +162,7 @@ mod tests {
             name: (*name).into(),
             capacity_liters: *capacity_liters,
             dump: None,
+            arm_meters: None,
         });
         assert_ok!(tanks.collect::<Vec<_>>().try_into())
     }

@@ -1,0 +1,70 @@
+---
+source: libs/updraft_core/src/core_tests/center_of_gravity.rs
+expression: "json!({\n    \"limits\": published(&core, \"/configurations/0/centerOfGravityLimits\"),\n    \"emptyArm\": published(&core, \"/configurations/0/emptyArmMeters\"),\n    \"seatArms\": published(&core, \"/seatArms\"), \"baggageArm\":\n    published(&core, \"/baggageArmMeters\"), \"waterTanks\":\n    published(&core, \"/configurations/0/waterTanks\"),\n})"
+---
+{
+  "baggageArm": 0.15,
+  "emptyArm": null,
+  "limits": {
+    "limits": [
+      {
+        "mass": 325.0,
+        "range": {
+          "aftMeters": 0.398,
+          "forwardMeters": 0.27
+        }
+      },
+      {
+        "mass": 400.0,
+        "range": {
+          "aftMeters": 0.398,
+          "forwardMeters": 0.27
+        }
+      },
+      {
+        "mass": 600.0,
+        "range": {
+          "aftMeters": 0.398,
+          "forwardMeters": 0.315
+        }
+      }
+    ],
+    "type": "byMass"
+  },
+  "seatArms": {
+    "frontMeters": -0.645,
+    "rearMeters": null
+  },
+  "waterTanks": [
+    {
+      "armMeters": 0.247,
+      "capacityLiters": 156.0,
+      "dump": {
+        "timeSeconds": 300
+      },
+      "name": "Wing"
+    },
+    {
+      "armMeters": 0.48,
+      "capacityLiters": 34.0,
+      "dump": {
+        "timeSeconds": 300
+      },
+      "name": "Tips"
+    },
+    {
+      "armMeters": 4.285,
+      "capacityLiters": 5.8,
+      "dump": {
+        "timeSeconds": 300
+      },
+      "name": "Tail"
+    },
+    {
+      "armMeters": 4.51,
+      "capacityLiters": 8.9,
+      "dump": null,
+      "name": "Trim"
+    }
+  ]
+}

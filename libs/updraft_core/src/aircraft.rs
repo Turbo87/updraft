@@ -1,13 +1,14 @@
 use crate::{
-    AircraftPolar, AircraftSpeeds, Engine, Equipment, Flaps, Fuel, Handicap, IndicatedSpeed, Named,
-    NamedList, PositiveMass, PositiveVolume, PublishedEquipment, PublishedPolar,
-    PublishedTrimBallast, SeatLayout, SpeedKind, StallSpeed, TrimBallast, Vne, WaterTanks,
-    WingArea,
+    AircraftPolar, AircraftSpeeds, CenterOfGravityLimits, Engine, Equipment, Flaps, Fuel, Handicap,
+    IndicatedSpeed, Named, NamedList, PositiveMass, PositiveVolume, PublishedEquipment,
+    PublishedPolar, PublishedTrimBallast, Seat, SeatArms, SeatLayout, SpeedKind, StallSpeed,
+    TrimBallast, Vne, WaterTanks, WingArea,
 };
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use std::collections::BTreeMap;
 use updraft_aircraft_presets::{FAMILIES, Preset, PresetConfiguration};
 use updraft_polar::GlidePolar;
+use updraft_units::Length;
 use uuid::Uuid;
 
 /// The permanent ID of an [`Aircraft`]. The shell creates it.
@@ -95,6 +96,12 @@ pub struct Aircraft {
     /// The seats that replace the seats from the preset.
     #[serde(default)]
     pub seats: Option<SeatLayout>,
+    /// The arms of the seats that replace single arms from the preset.
+    #[serde(default)]
+    pub seat_arms: SeatArms,
+    /// The arm of the baggage that replaces the arm from the preset.
+    #[serde(default)]
+    pub baggage_arm_meters: Option<f64>,
     /// The engine that replaces the engine from the preset.
     #[serde(default)]
     pub engine: Option<Engine>,
@@ -154,9 +161,16 @@ pub struct AircraftConfiguration {
     /// ballast. It replaces the typical mass from the preset.
     #[serde(default)]
     pub empty_mass: Option<PositiveMass>,
+    /// The distance of the empty aircraft behind the reference datum. It comes from the
+    /// weighing report, so a preset has none.
+    #[serde(default)]
+    pub empty_arm_meters: Option<f64>,
     /// The maximum takeoff mass that replaces the mass from the preset.
     #[serde(default)]
     pub max_takeoff_mass: Option<PositiveMass>,
+    /// The limits that replace all limits of the center of gravity from the preset.
+    #[serde(default)]
+    pub center_of_gravity_limits: Option<CenterOfGravityLimits>,
 }
 
 impl AircraftConfiguration {
@@ -174,7 +188,9 @@ impl AircraftConfiguration {
             dmst_index: None,
             olc_handicap: None,
             empty_mass: None,
+            empty_arm_meters: None,
             max_takeoff_mass: None,
+            center_of_gravity_limits: None,
         }
     }
 
@@ -192,7 +208,9 @@ impl AircraftConfiguration {
             dmst_index: None,
             olc_handicap: None,
             empty_mass: None,
+            empty_arm_meters: None,
             max_takeoff_mass: None,
+            center_of_gravity_limits: None,
         }
     }
 }
@@ -212,6 +230,8 @@ impl AircraftProfiles {
                 type_name: None,
                 preset_id: Some("ls-8".into()),
                 seats: None,
+                seat_arms: SeatArms::default(),
+                baggage_arm_meters: None,
                 engine: None,
                 fuel: Fuel::default(),
                 equipment: None,
@@ -454,6 +474,15 @@ impl AircraftProfiles {
                 let preset = aircraft.preset_seats();
                 aircraft.seats = seats.filter(|seats| Some(*seats) != preset);
             }
+            AircraftChange::SeatArm { seat, arm_meters } => {
+                let preset = aircraft.preset_seat_arms().of(seat);
+                let own = arm_meters.filter(|arm| Some(*arm) != preset);
+                aircraft.seat_arms.set(seat, own);
+            }
+            AircraftChange::BaggageArm { arm_meters } => {
+                let preset = aircraft.preset_baggage_arm_meters();
+                aircraft.baggage_arm_meters = arm_meters.filter(|arm| Some(*arm) != preset);
+            }
             AircraftChange::Engine { engine } => {
                 let preset = aircraft.preset_engine();
                 aircraft.engine = engine.filter(|engine| Some(*engine) != preset);
@@ -614,6 +643,22 @@ impl AircraftProfiles {
                 let (configuration, _) = aircraft.configuration_mut(configuration_id)?;
                 configuration.empty_mass = empty_mass.filter(|mass| Some(*mass) != preset);
             }
+            AircraftChange::EmptyArm {
+                configuration_id,
+                arm_meters,
+            } => {
+                let (configuration, _) = aircraft.configuration_mut(configuration_id)?;
+                configuration.empty_arm_meters = arm_meters;
+            }
+            AircraftChange::CenterOfGravityLimits {
+                configuration_id,
+                limits,
+            } => {
+                let (configuration, preset) = aircraft.configuration_mut(configuration_id)?;
+                let preset = preset.and_then(preset_center_of_gravity_limits);
+                configuration.center_of_gravity_limits =
+                    limits.filter(|limits| Some(limits) != preset.as_ref());
+            }
             AircraftChange::MaxTakeoffMass {
                 configuration_id,
                 max_takeoff_mass,
@@ -736,6 +781,18 @@ impl Aircraft {
 
     fn preset_seats(&self) -> Option<SeatLayout> {
         self.preset()?.seats.map(SeatLayout::from)
+    }
+
+    /// Returns the arms of the seats from the preset. They have no meaning for other seats
+    /// than the seats of the preset.
+    fn preset_seat_arms(&self) -> SeatArms {
+        let seats = self.preset().and_then(|preset| preset.seats);
+        let seats = seats.filter(|_| self.seats() == self.preset_seats());
+        seats.map(SeatArms::from).unwrap_or_default()
+    }
+
+    fn preset_baggage_arm_meters(&self) -> Option<f64> {
+        self.preset()?.baggage_arm.map(Length::as_meters)
     }
 
     fn preset_engine(&self) -> Option<Engine> {
@@ -937,6 +994,16 @@ impl Aircraft {
         self.seats.or(self.preset_seats())
     }
 
+    /// Returns the own limits of the center of gravity, or the limits from the preset.
+    fn center_of_gravity_limits(
+        &self,
+        configuration: &AircraftConfiguration,
+    ) -> Option<CenterOfGravityLimits> {
+        let preset = self.preset_configuration(configuration);
+        let own = configuration.center_of_gravity_limits.clone();
+        own.or_else(|| preset.and_then(preset_center_of_gravity_limits))
+    }
+
     /// Returns the own water tanks of a configuration, or the tanks from the preset.
     /// `None` means that they are not known.
     fn water_tanks(&self, configuration: &AircraftConfiguration) -> Option<WaterTanks> {
@@ -996,8 +1063,11 @@ impl Aircraft {
             preset_olc_handicap,
             empty_mass: configuration.empty_mass.or(self.preset_empty_mass()),
             preset_empty_mass: self.preset_empty_mass(),
+            empty_arm_meters: configuration.empty_arm_meters,
             max_takeoff_mass: self.max_takeoff_mass(configuration),
             preset_max_takeoff_mass: preset.and_then(preset_max_takeoff_mass),
+            center_of_gravity_limits: self.center_of_gravity_limits(configuration),
+            preset_center_of_gravity_limits: preset.and_then(preset_center_of_gravity_limits),
         }
     }
 
@@ -1015,6 +1085,10 @@ impl Aircraft {
             preset_type_name,
             seats: self.seats(),
             preset_seats: self.preset_seats(),
+            seat_arms: self.seat_arms.or(self.preset_seat_arms()),
+            preset_seat_arms: self.preset_seat_arms(),
+            baggage_arm_meters: self.baggage_arm_meters.or(self.preset_baggage_arm_meters()),
+            preset_baggage_arm_meters: self.preset_baggage_arm_meters(),
             engine: self.engine(),
             preset_engine: self.preset_engine(),
             fuel: self.fuel.or(self.preset_fuel()),
@@ -1101,6 +1175,17 @@ pub enum AircraftChange {
     /// from the preset.
     Seats {
         seats: Option<SeatLayout>,
+    },
+    /// Replaces the arm of one seat from the preset. `null` or the same arm restores the arm
+    /// from the preset.
+    SeatArm {
+        seat: Seat,
+        arm_meters: Option<f64>,
+    },
+    /// Replaces the arm of the baggage from the preset. `null` or the same arm restores the
+    /// arm from the preset.
+    BaggageArm {
+        arm_meters: Option<f64>,
     },
     /// Replaces the engine from the preset. `null` or the same engine restores the engine
     /// from the preset. The fuel values stay the same.
@@ -1225,6 +1310,17 @@ pub enum AircraftChange {
         configuration_id: AircraftConfigurationId,
         empty_mass: Option<PositiveMass>,
     },
+    /// Changes the arm of the empty aircraft. `null` removes it.
+    EmptyArm {
+        configuration_id: AircraftConfigurationId,
+        arm_meters: Option<f64>,
+    },
+    /// Replaces all limits of the center of gravity from the preset. `null` or the same
+    /// limits restore the limits from the preset.
+    CenterOfGravityLimits {
+        configuration_id: AircraftConfigurationId,
+        limits: Option<CenterOfGravityLimits>,
+    },
     /// Replaces the maximum takeoff mass from the preset. `null` or the same mass
     /// restores the mass from the preset.
     MaxTakeoffMass {
@@ -1268,6 +1364,18 @@ pub struct PublishedAircraft {
     /// also `null` without a preset, or if this version of Updraft does not know the
     /// preset.
     pub preset_seats: Option<SeatLayout>,
+    /// Each arm of a seat that the pilot entered or that the preset has.
+    pub seat_arms: SeatArms,
+    /// The arms of the seats from the preset. Both are `null` if the pilot selected other
+    /// seats, without a preset, or if this version of Updraft does not know the preset.
+    pub preset_seat_arms: SeatArms,
+    /// The arm of the baggage that the pilot entered or the arm from the preset. It is
+    /// negative in front of the reference datum.
+    pub baggage_arm_meters: Option<f64>,
+    /// The arm of the baggage from the preset, or `null` if the preset does not have it. It
+    /// is also `null` without a preset, or if this version of Updraft does not know the
+    /// preset.
+    pub preset_baggage_arm_meters: Option<f64>,
     /// The engine that the pilot selected or the engine from the preset. `null` means that
     /// it is not known.
     pub engine: Option<Engine>,
@@ -1362,6 +1470,9 @@ pub struct PublishedAircraftConfiguration {
     /// It is also `null` without a preset, or if this version of Updraft does not know
     /// the preset.
     pub preset_empty_mass: Option<PositiveMass>,
+    /// The arm of the empty aircraft that the pilot entered. It is negative in front of the
+    /// reference datum. A preset has no such arm.
+    pub empty_arm_meters: Option<f64>,
     /// The maximum takeoff mass, with water, that the pilot entered or the mass from
     /// the preset.
     pub max_takeoff_mass: Option<PositiveMass>,
@@ -1369,6 +1480,13 @@ pub struct PublishedAircraftConfiguration {
     /// it. It is also `null` without a preset, or if this version of Updraft does not
     /// know the configuration.
     pub preset_max_takeoff_mass: Option<PositiveMass>,
+    /// The limits of the center of gravity that the pilot entered or the limits from the
+    /// preset.
+    pub center_of_gravity_limits: Option<CenterOfGravityLimits>,
+    /// The limits of the center of gravity from the preset, or `null` if the preset does not
+    /// have them. They are also `null` without a preset, or if this version of Updraft does
+    /// not know the configuration.
+    pub preset_center_of_gravity_limits: Option<CenterOfGravityLimits>,
 }
 
 fn presets() -> impl Iterator<Item = &'static Preset> {
@@ -1416,6 +1534,10 @@ fn preset_olc_handicap(preset: &PresetConfiguration) -> Option<Handicap> {
 
 fn preset_max_takeoff_mass(preset: &PresetConfiguration) -> Option<PositiveMass> {
     PositiveMass::try_from(preset.max_takeoff_mass?.as_kilograms()).ok()
+}
+
+fn preset_center_of_gravity_limits(preset: &PresetConfiguration) -> Option<CenterOfGravityLimits> {
+    preset.center_of_gravity_limits?.try_into().ok()
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
@@ -1515,6 +1637,11 @@ mod tests {
               "typeName": null,
               "presetId": "ls-8",
               "seats": null,
+              "seatArms": {
+                "frontMeters": null,
+                "rearMeters": null
+              },
+              "baggageArmMeters": null,
               "engine": null,
               "fuel": {
                 "capacityLiters": null,
@@ -1548,7 +1675,9 @@ mod tests {
                   "dmstIndex": null,
                   "olcHandicap": null,
                   "emptyMass": null,
-                  "maxTakeoffMass": null
+                  "emptyArmMeters": null,
+                  "maxTakeoffMass": null,
+                  "centerOfGravityLimits": null
                 }
               ]
             }

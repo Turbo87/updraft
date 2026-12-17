@@ -1,4 +1,5 @@
 import type { AircraftSpeeds } from '#lib/protocol/generated/AircraftSpeeds.js';
+import type { CenterOfGravityLimits } from '#lib/protocol/generated/CenterOfGravityLimits.js';
 import type { Equipment } from '#lib/protocol/generated/Equipment.js';
 import type { Flaps } from '#lib/protocol/generated/Flaps.js';
 import type { Fuel } from '#lib/protocol/generated/Fuel.js';
@@ -6,14 +7,15 @@ import type { PublishedAircraft } from '#lib/protocol/generated/PublishedAircraf
 import type { PublishedAircraftConfiguration } from '#lib/protocol/generated/PublishedAircraftConfiguration.js';
 import type { PublishedAircraftProfiles } from '#lib/protocol/generated/PublishedAircraftProfiles.js';
 import type { PublishedPolar } from '#lib/protocol/generated/PublishedPolar.js';
+import type { SeatArms } from '#lib/protocol/generated/SeatArms.js';
 import type { TrimBallast } from '#lib/protocol/generated/TrimBallast.js';
 import type { WaterTanks } from '#lib/protocol/generated/WaterTanks.js';
 
 import { ASK21_POLAR, LS8_15M_POLAR, LS8_18M_POLAR } from './polar.fixture.js';
 
 const LS8_WATER_TANKS: WaterTanks = [
-  { name: 'Wing', capacityLiters: 190, dump: { timeSeconds: 180 } },
-  { name: 'Tail', capacityLiters: 5.5, dump: { timeSeconds: 180 } },
+  { name: 'Wing', capacityLiters: 190, dump: { timeSeconds: 180 }, armMeters: 0.195 },
+  { name: 'Tail', capacityLiters: 5.5, dump: { timeSeconds: 180 }, armMeters: 4.23 },
 ];
 
 const LS8_EQUIPMENT: Equipment[] = [
@@ -33,6 +35,25 @@ const ASK21_TRIM_BALLAST: TrimBallast = {
   maxMass: 12,
   pieceMass: 1,
   armMeters: -1.64,
+};
+
+const LS8_LIMITS: CenterOfGravityLimits = {
+  type: 'allMasses',
+  range: { forwardMeters: 0.28, aftMeters: 0.4 },
+};
+
+const ASK21_LIMITS: CenterOfGravityLimits = {
+  type: 'allMasses',
+  range: { forwardMeters: 0.234, aftMeters: 0.469 },
+};
+
+export const JS3_LIMITS: CenterOfGravityLimits = {
+  type: 'byMass',
+  limits: [
+    { mass: 325, range: { forwardMeters: 0.27, aftMeters: 0.398 } },
+    { mass: 400, range: { forwardMeters: 0.27, aftMeters: 0.398 } },
+    { mass: 600, range: { forwardMeters: 0.315, aftMeters: 0.398 } },
+  ],
 };
 
 export const NO_FUEL: Fuel = {
@@ -93,6 +114,22 @@ function presetLoading(
   };
 }
 
+/** Returns the arms of the seats and the baggage from the preset. */
+function presetArms(
+  seatArms: SeatArms,
+  baggageArmMeters: number,
+): Pick<
+  PublishedAircraft,
+  'seatArms' | 'presetSeatArms' | 'baggageArmMeters' | 'presetBaggageArmMeters'
+> {
+  return {
+    seatArms,
+    presetSeatArms: seatArms,
+    baggageArmMeters,
+    presetBaggageArmMeters: baggageArmMeters,
+  };
+}
+
 /** Returns a configuration with the values from its preset. */
 function presetConfiguration(
   id: string,
@@ -105,6 +142,7 @@ function presetConfiguration(
   handicap: number,
   emptyMass: number,
   maxTakeoffMass: number,
+  limits: CenterOfGravityLimits,
 ): PublishedAircraftConfiguration {
   return {
     id,
@@ -129,6 +167,9 @@ function presetConfiguration(
     presetEmptyMass: emptyMass,
     maxTakeoffMass,
     presetMaxTakeoffMass: maxTakeoffMass,
+    emptyArmMeters: null,
+    centerOfGravityLimits: limits,
+    presetCenterOfGravityLimits: limits,
   };
 }
 
@@ -154,6 +195,7 @@ export function aircraftFixture(): PublishedAircraftProfiles {
         presetEngine: { type: 'none' },
         fuel: NO_FUEL,
         presetFuel: NO_FUEL,
+        ...presetArms({ frontMeters: -0.5375, rearMeters: null }, 0.2),
         ...presetLoading(LS8_EQUIPMENT, LS8_TRIM_BALLAST),
         configurations: [
           presetConfiguration(
@@ -167,6 +209,7 @@ export function aircraftFixture(): PublishedAircraftProfiles {
             108,
             270,
             525,
+            LS8_LIMITS,
           ),
         ],
       },
@@ -196,6 +239,7 @@ export function fleetFixture(): PublishedAircraftProfiles {
         presetEngine: { type: 'none' },
         fuel: NO_FUEL,
         presetFuel: NO_FUEL,
+        ...presetArms({ frontMeters: -0.5375, rearMeters: null }, 0.2),
         ...presetLoading(LS8_EQUIPMENT, LS8_TRIM_BALLAST),
         configurations: [
           presetConfiguration(
@@ -209,6 +253,7 @@ export function fleetFixture(): PublishedAircraftProfiles {
             108,
             270,
             525,
+            LS8_LIMITS,
           ),
           presetConfiguration(
             '00000000-0000-4000-8000-000000000012',
@@ -221,6 +266,7 @@ export function fleetFixture(): PublishedAircraftProfiles {
             114,
             270,
             575,
+            LS8_LIMITS,
           ),
         ],
       },
@@ -238,6 +284,7 @@ export function fleetFixture(): PublishedAircraftProfiles {
         presetEngine: { type: 'none' },
         fuel: NO_FUEL,
         presetFuel: NO_FUEL,
+        ...presetArms({ frontMeters: -1.185, rearMeters: -0.08 }, 0.25),
         ...presetLoading([], ASK21_TRIM_BALLAST),
         configurations: [
           presetConfiguration(
@@ -251,6 +298,7 @@ export function fleetFixture(): PublishedAircraftProfiles {
             92,
             360,
             600,
+            ASK21_LIMITS,
           ),
         ],
       },

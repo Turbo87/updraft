@@ -7,10 +7,10 @@
 
   const configuration = fleetFixture().aircraft[0]!.configurations[0]!;
   const ownTanks = [
-    { name: 'Wing', capacityLiters: 156, dump: { timeSeconds: 300 } },
-    { name: 'Tips', capacityLiters: 22, dump: { timeSeconds: null } },
-    { name: 'Tail', capacityLiters: 5.8, dump: { timeSeconds: 270 } },
-    { name: 'Trim', capacityLiters: 8.9, dump: null },
+    { name: 'Wing', capacityLiters: 156, dump: { timeSeconds: 300 }, armMeters: 0.247 },
+    { name: 'Tips', capacityLiters: 22, dump: { timeSeconds: null }, armMeters: 0.48 },
+    { name: 'Tail', capacityLiters: 5.8, dump: { timeSeconds: 270 }, armMeters: 4.285 },
+    { name: 'Trim', capacityLiters: 8.9, dump: null, armMeters: 4.51 },
   ];
 
   const { Story } = defineMeta({

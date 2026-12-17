@@ -68,10 +68,19 @@ exports[`FakeClient > delivers onboarding topics when a subscriber connects 1`] 
       "activeConfigurationId": "00000000-0000-4000-8000-000000000002",
       "aircraft": [
         {
+          "baggageArmMeters": 0.2,
           "competitionId": null,
           "configurations": [
             {
+              "centerOfGravityLimits": {
+                "range": {
+                  "aftMeters": 0.4,
+                  "forwardMeters": 0.28,
+                },
+                "type": "allMasses",
+              },
               "dmstIndex": 108,
+              "emptyArmMeters": null,
               "emptyMass": 270,
               "flaps": {
                 "referenceMassKilograms": null,
@@ -110,6 +119,13 @@ exports[`FakeClient > delivers onboarding topics when a subscriber connects 1`] 
                   ],
                   "referenceMassKilograms": 346.5,
                 },
+              },
+              "presetCenterOfGravityLimits": {
+                "range": {
+                  "aftMeters": 0.4,
+                  "forwardMeters": 0.28,
+                },
+                "type": "allMasses",
               },
               "presetConfigurationId": "15m",
               "presetDmstIndex": 108,
@@ -171,6 +187,7 @@ exports[`FakeClient > delivers onboarding topics when a subscriber connects 1`] 
               },
               "presetWaterTanks": [
                 {
+                  "armMeters": 0.195,
                   "capacityLiters": 190,
                   "dump": {
                     "timeSeconds": 180,
@@ -178,6 +195,7 @@ exports[`FakeClient > delivers onboarding topics when a subscriber connects 1`] 
                   "name": "Wing",
                 },
                 {
+                  "armMeters": 4.23,
                   "capacityLiters": 5.5,
                   "dump": {
                     "timeSeconds": 180,
@@ -206,6 +224,7 @@ exports[`FakeClient > delivers onboarding topics when a subscriber connects 1`] 
               },
               "waterTanks": [
                 {
+                  "armMeters": 0.195,
                   "capacityLiters": 190,
                   "dump": {
                     "timeSeconds": 180,
@@ -213,6 +232,7 @@ exports[`FakeClient > delivers onboarding topics when a subscriber connects 1`] 
                   "name": "Wing",
                 },
                 {
+                  "armMeters": 4.23,
                   "capacityLiters": 5.5,
                   "dump": {
                     "timeSeconds": 180,
@@ -250,6 +270,7 @@ exports[`FakeClient > delivers onboarding topics when a subscriber connects 1`] 
             "consumptionLitersPerHour": null,
           },
           "id": "00000000-0000-4000-8000-000000000001",
+          "presetBaggageArmMeters": 0.2,
           "presetEngine": {
             "type": "none",
           },
@@ -271,6 +292,10 @@ exports[`FakeClient > delivers onboarding topics when a subscriber connects 1`] 
             "consumptionLitersPerHour": null,
           },
           "presetId": "ls-8",
+          "presetSeatArms": {
+            "frontMeters": -0.5375,
+            "rearMeters": null,
+          },
           "presetSeats": "one",
           "presetTrimBallast": [
             {
@@ -283,6 +308,10 @@ exports[`FakeClient > delivers onboarding topics when a subscriber connects 1`] 
           "presetTypeName": "LS 8",
           "radioIds": [],
           "registration": null,
+          "seatArms": {
+            "frontMeters": -0.5375,
+            "rearMeters": null,
+          },
           "seats": "one",
           "trimBallast": [
             {

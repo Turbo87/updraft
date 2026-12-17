@@ -60,7 +60,7 @@
 
     if (nameProblem || capacityProblem) return undefined;
     let dump = canDump ? { timeSeconds: parseDumpTime(dumpTime) } : null;
-    return { name: newName, capacityLiters, dump };
+    return { name: newName, capacityLiters, dump, armMeters: tank?.armMeters ?? null };
   }
 
   async function run(action: 'save' | 'remove', change: () => Promise<void>): Promise<void> {

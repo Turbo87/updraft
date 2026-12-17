@@ -377,3 +377,37 @@ test('starts again when the answers are gone', async ({ page, app }) => {
   await page.getByRole('button', { name: 'Back', exact: true }).click();
   await expect(page).toHaveURL(/\/aircraft$/);
 });
+
+test('restores the scroll position only after Back', async ({ page, app }) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  await app.open('/');
+  await app.emit({ topic: 'aircraft', value: fleetFixture() });
+  await page.getByRole('link', { name: 'Main menu' }).click();
+  await page.getByRole('link', { name: 'D-0008' }).click();
+  await page.getByRole('link', { name: 'Edit D-0021' }).click();
+  let handicaps = page.getByRole('link', { name: 'Handicaps' });
+  let scrollTop = () => page.getByRole('main').evaluate((main) => main.scrollTop);
+  await expect(handicaps).toBeVisible();
+  // At the end of the page, a click on the link does not scroll.
+  await page.getByRole('main').evaluate((main) => (main.scrollTop = main.scrollHeight));
+  let end = await scrollTop();
+  expect(end).toBeGreaterThan(0);
+
+  await handicaps.click();
+  await expect(page).toHaveURL(/handicaps$/);
+  expect(await scrollTop()).toBe(0);
+  await page.getByRole('link', { name: 'Back to the aircraft', exact: true }).click();
+  await expect(handicaps).toBeVisible();
+  expect(await scrollTop()).toBe(end);
+
+  await handicaps.click();
+  await expect(page).toHaveURL(/handicaps$/);
+  await page.goBack();
+  await expect(handicaps).toBeVisible();
+  expect(await scrollTop()).toBe(end);
+
+  await page.getByRole('link', { name: 'Back to the aircraft list' }).click();
+  await page.getByRole('link', { name: 'Edit D-0021' }).click();
+  await expect(handicaps).toBeVisible();
+  expect(await scrollTop()).toBe(0);
+});

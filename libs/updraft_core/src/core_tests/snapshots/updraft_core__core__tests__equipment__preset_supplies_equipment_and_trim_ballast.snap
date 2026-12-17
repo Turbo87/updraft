@@ -1,0 +1,36 @@
+---
+source: libs/updraft_core/src/core_tests/equipment.rs
+expression: "json!([aircraft[\"equipment\"], aircraft[\"trimBallast\"]])"
+---
+[
+  [
+    {
+      "item": {
+        "armMeters": 0.981,
+        "mass": 33.0,
+        "name": "FES batteries"
+      },
+      "onBoard": true
+    },
+    {
+      "item": {
+        "armMeters": -1.866,
+        "mass": 0.7,
+        "name": "Propeller blades"
+      },
+      "onBoard": true
+    }
+  ],
+  [
+    {
+      "ballast": {
+        "armMeters": -1.085,
+        "maxMass": 10.5,
+        "name": "Nose",
+        "pieceMass": 3.5
+      },
+      "maxPieces": 3,
+      "pieces": 0
+    }
+  ]
+]

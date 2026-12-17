@@ -18,6 +18,7 @@ mod connection_diagnostics;
 mod core;
 mod decoder;
 mod effect;
+mod equipment;
 mod external_device;
 mod fix;
 mod glide;
@@ -77,6 +78,9 @@ pub use connection::{
 pub use core::Core;
 pub use decoder::Decoder;
 pub use effect::Effect;
+pub use equipment::{
+    Equipment, InvalidName, Named, NamedList, PublishedEquipment, PublishedTrimBallast, TrimBallast,
+};
 pub use external_device::{
     ExternalDeviceConfig, InvalidExternalDeviceOrder, PublishedExternalDevice,
     UnknownExternalDevice,

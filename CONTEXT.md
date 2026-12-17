@@ -157,6 +157,9 @@ the address with six hexadecimal digits that a FLARM device or a transponder of 
 **Reach polygon**:
 area reachable in glide from current position, terrain-aware.
 
+**Removable equipment**:
+items that the pilot can take out of the aircraft, such as a fin battery, an oxygen bottle, or the batteries of an electric engine. Each one is on board or not.
+
 **Replay**:
 the overlay that plays a recorded flight or a debug recording.
 
@@ -182,6 +185,9 @@ the reached task points and the start and finish times, derived from the flight 
 
 **Trail**:
 the map rendering of the current flight recording. Also called snail trail.
+
+**Trim ballast**:
+full pieces of ballast in one holder of the aircraft that correct the center of gravity. An aircraft can have several holders, for example in the nose and in the fin. This is not the water ballast.
 
 **Values of the day**:
 the values that the pilot sets for one flight, such as MC, bugs, the water in each tank, the QNH, and the baggage. They do not belong to the aircraft.

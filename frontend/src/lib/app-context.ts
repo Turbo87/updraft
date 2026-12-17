@@ -1,4 +1,4 @@
-import type { UpdraftClient } from '#lib/client/index.js';
+import type { DebugRecordingStatus, UpdraftClient } from '#lib/client/index.js';
 import type { MapState } from '#lib/map-state.svelte.js';
 import type { AircraftStore } from '#lib/stores/aircraft.svelte.js';
 import type { AirspaceStore } from '#lib/stores/airspace.svelte.js';
@@ -24,6 +24,7 @@ import { createContext } from 'svelte';
 export type AppContext = {
   navigation: NavigationStore;
   client: UpdraftClient;
+  readonly debugRecording: DebugRecordingStatus;
   airspace: AirspaceStore;
   basemaps: BasemapsStore;
   terrain: TerrainStore;

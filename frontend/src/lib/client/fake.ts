@@ -374,11 +374,23 @@ export class FakeClient implements UpdraftClient {
     this.dataFileCommands.push(['removeAirspace', sourceName]);
   }
 
-  /** Browser development has no session and no process to end. */
   subscribeDebugRecordingStatus(
     onUpdate: (status: DebugRecordingStatus) => void,
   ): DebugRecordingSubscription {
     return subscribeStatus(this.#debugRecordingStatus, this.#debugRecordingListeners, onUpdate);
+  }
+
+  async setDebugAudio(enabled: boolean): Promise<void> {
+    let { activeFile, audio } = this.#debugRecordingStatus;
+    if (!audio) throw new Error('No microphone');
+    this.emitDebugRecordingStatus({
+      ...this.#debugRecordingStatus,
+      audio: {
+        ...audio,
+        enabled,
+        state: activeFile && enabled ? 'recording' : null,
+      },
+    });
   }
 
   emitDebugRecordingStatus(status: DebugRecordingStatus): void {

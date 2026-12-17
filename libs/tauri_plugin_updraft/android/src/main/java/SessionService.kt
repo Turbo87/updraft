@@ -31,23 +31,21 @@ internal const val ACTION_QUIT = "aero.updraft.mobile.QUIT"
 internal fun isQuitRequest(action: String?): Boolean = action == ACTION_QUIT
 
 /**
- * Asks Rust on [quitRequests] to run its quit sequence.
+ * Requests a microphone stop before asking Rust to close the debug file.
  *
- * Without a channel, no Rust session exists that can quit, so [quit] runs at
- * once. With a channel, [scheduleFallback] receives [quit]. The notification
- * action must end the app even when Rust does not.
+ * Without a channel, no Rust session exists that can quit. With a channel,
+ * the fallback ends the app even if Rust cannot reach the activity.
  */
 internal fun requestQuit(
     quitRequests: Channel?,
     quit: () -> Unit,
+    stopAudio: (() -> Unit) -> Unit = MicrophoneService::stopForQuit,
     scheduleFallback: (() -> Unit) -> Unit
 ) {
-    if (quitRequests == null) {
-        quit()
-        return
+    if (quitRequests != null) scheduleFallback(quit)
+    stopAudio {
+        if (quitRequests == null) quit() else quitRequests.sendObject(emptyMap<String, Any>())
     }
-    quitRequests.sendObject(emptyMap<String, Any>())
-    scheduleFallback(quit)
 }
 
 internal fun sppAttemptConnectionId(
@@ -366,8 +364,8 @@ class SessionService : Service() {
          * The time after a notification quit request at which the service
          * ends the process without Rust, in milliseconds.
          *
-         * The Rust quit sequence waits up to 2 s for the debug recording. The
-         * rest is a margin for later shutdown steps.
+         * The service waits up to 1.5 s for the microphone. The Rust quit
+         * sequence then waits up to 2 s for the debug recording.
          */
         private const val QUIT_FALLBACK_DELAY_MS = 5_000L
 

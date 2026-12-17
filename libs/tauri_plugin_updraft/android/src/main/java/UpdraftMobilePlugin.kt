@@ -16,6 +16,7 @@ import app.tauri.plugin.Channel
 import app.tauri.plugin.Invoke
 import app.tauri.plugin.Plugin
 
+private const val MICROPHONE_ALIAS = "microphone"
 private const val LOCATION_ALIAS = "location"
 private const val NEARBY_DEVICES_ALIAS = "nearbyDevices"
 private const val NOTIFICATIONS_ALIAS = "notifications"
@@ -88,9 +89,8 @@ class DocumentDisplayNameArgs {
 }
 
 @InvokeArg
-class ShareFileArgs {
-    lateinit var path: String
-    lateinit var mimeType: String
+class ShareRecordingArgs {
+    lateinit var paths: List<String>
 }
 
 @InvokeArg
@@ -123,6 +123,7 @@ class CancelSppAttemptArgs {
             ],
             alias = LOCATION_ALIAS
         ),
+        Permission(strings = [Manifest.permission.RECORD_AUDIO], alias = MICROPHONE_ALIAS),
         Permission(strings = [Manifest.permission.BLUETOOTH_CONNECT], alias = NEARBY_DEVICES_ALIAS),
         Permission(strings = [Manifest.permission.POST_NOTIFICATIONS], alias = NOTIFICATIONS_ALIAS)
     ]
@@ -156,23 +157,44 @@ class UpdraftMobilePlugin(activity: Activity) : Plugin(activity) {
         }
     }
 
-    /**
-     * Opens the share sheet for the file at `path`.
-     *
-     * Resolves when the share sheet opens. The copy runs on a background
-     * thread, because a file can have many megabytes.
-     */
     @Command
-    fun shareFile(invoke: Invoke) {
-        val args = invoke.parseArgs(ShareFileArgs::class.java)
-        Thread({
-            try {
-                shareFile(application, java.io.File(args.path), args.mimeType)
-                invoke.resolve()
-            } catch (error: Exception) {
-                invoke.reject("Could not share the file", error)
-            }
-        }, "updraft-share-file").start()
+    fun requestMicrophone(invoke: Invoke) {
+        if (getPermissionState(MICROPHONE_ALIAS) == PermissionState.GRANTED) {
+            invoke.resolve()
+        } else {
+            requestPermissionForAlias(MICROPHONE_ALIAS, invoke, "microphoneResult")
+        }
+    }
+
+    @PermissionCallback
+    fun microphoneResult(invoke: Invoke) {
+        if (getPermissionState(MICROPHONE_ALIAS) == PermissionState.GRANTED) {
+            invoke.resolve()
+        } else {
+            invoke.reject("Microphone permission denied")
+        }
+    }
+
+    @Command
+    fun startAudio(invoke: Invoke) {
+        val args = invoke.parseArgs(StartAudioArgs::class.java)
+        MicrophoneService.start(application, args, invoke)
+    }
+
+    @Command
+    fun stopAudio(invoke: Invoke) {
+        MicrophoneService.stop(invoke)
+    }
+
+    @Command
+    fun shareRecording(invoke: Invoke) {
+        val args = invoke.parseArgs(ShareRecordingArgs::class.java)
+        try {
+            shareRecording(application, args.paths)
+            invoke.resolve()
+        } catch (error: Exception) {
+            invoke.reject("Could not share the debug recording", error)
+        }
     }
 
     /** Returns the current bonded Bluetooth devices without starting discovery. */

@@ -16,6 +16,16 @@ pub fn init<R: Runtime, C: DeserializeOwned>(
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
+struct StartAudioArgs<'a> {
+    path: &'a std::path::Path,
+    segment: &'a str,
+    application: &'a str,
+    previous_bytes: u64,
+    events: &'a Channel,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
 struct StartSessionArgs {
     fixes: Channel,
     quit_requests: Channel,
@@ -37,9 +47,8 @@ struct CancelSppAttemptArgs {
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
-struct ShareFileArgs<'a> {
-    path: &'a str,
-    mime_type: &'a str,
+struct ShareRecordingArgs<'a> {
+    paths: &'a [std::path::PathBuf],
 }
 
 #[derive(Serialize)]
@@ -64,24 +73,64 @@ impl<R: Runtime> UpdraftMobile<R> {
         Ok(result.name)
     }
 
-    /// Opens the Android share sheet for a copy of the file at `path`.
-    ///
-    /// Returns when the share sheet opens.
+    /// Shares a closed debug recording and the selected audio segments.
     ///
     /// # Errors
     ///
-    /// Fails if the file can't be copied to the cache directory or the share
-    /// sheet can't open.
-    pub fn share_file(&self, path: &std::path::Path, mime_type: &str) -> crate::Result<()> {
-        let path = path.to_string_lossy();
+    /// Fails if Android cannot grant read access or open the share sheet.
+    pub fn share_recording(&self, paths: &[std::path::PathBuf]) -> crate::Result<()> {
         self.0
-            .run_mobile_plugin(
-                "shareFile",
-                ShareFileArgs {
-                    path: &path,
-                    mime_type,
-                },
-            )
+            .run_mobile_plugin("shareRecording", ShareRecordingArgs { paths })
+            .map_err(Into::into)
+    }
+
+    /// Requests microphone access after the pilot enables audio.
+    ///
+    /// # Errors
+    ///
+    /// Fails if Android denies the request or the plugin cannot run it.
+    pub fn request_microphone(&self) -> crate::Result<()> {
+        self.0
+            .run_mobile_plugin("requestMicrophone", ())
+            .map_err(Into::into)
+    }
+
+    /// Starts a segment next to the open debug file at `path`.
+    ///
+    /// Returns an immediate refusal or sends progress and the final event on `events`.
+    /// `previous_bytes` excludes the open debug file, which Android measures while recording.
+    ///
+    /// # Errors
+    ///
+    /// Fails if the foreground service cannot start.
+    pub fn start_audio(
+        &self,
+        path: &std::path::Path,
+        segment: &str,
+        application: &str,
+        previous_bytes: u64,
+        events: &Channel,
+    ) -> crate::Result<Option<crate::AudioEvent>> {
+        let args = StartAudioArgs {
+            path,
+            segment,
+            application,
+            previous_bytes,
+            events,
+        };
+        self.0
+            .run_mobile_plugin("startAudio", args)
+            .map_err(Into::into)
+    }
+
+    /// Waits for the encoder to close and returns its final event, if any.
+    ///
+    /// # Errors
+    ///
+    /// Fails if the service does not stop in time or the plugin cannot reach it.
+    pub fn stop_audio(&self) -> crate::Result<Option<crate::AudioEvent>> {
+        self.0
+            .run_mobile_plugin("stopAudio", ())
             .map_err(Into::into)
     }
 

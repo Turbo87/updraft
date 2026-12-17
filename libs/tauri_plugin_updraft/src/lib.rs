@@ -11,7 +11,10 @@ mod mobile;
 mod models;
 
 pub use error::{Error, Result};
-pub use models::{BondedBluetoothDevice, BondedBluetoothDevices, Fix, SppConnectionId, SppEvent};
+pub use models::{
+    AudioEvent, AudioState, BondedBluetoothDevice, BondedBluetoothDevices, Fix, SppConnectionId,
+    SppEvent,
+};
 
 #[cfg(desktop)]
 use desktop::UpdraftMobile;

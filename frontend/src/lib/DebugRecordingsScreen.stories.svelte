@@ -74,3 +74,25 @@
   name="Empty"
   args={{ enabled: false, status: { activeFile: null, lastError: null }, recordings: [] }}
 />
+
+<Story
+  name="Microphone"
+  args={{
+    onAudioChange: fn(async () => {}),
+    status: {
+      activeFile: recordings[0].name,
+      lastError: null,
+      audio: {
+        enabled: true,
+        state: 'recording',
+        frames: 728 * 48_000,
+        bytes: 48_000_000,
+        low: false,
+      },
+    },
+    recordings: [
+      { ...recordings[0], audio: ['1.flac.part'] },
+      { ...recordings[1], audio: ['1.flac'] },
+    ],
+  }}
+/>

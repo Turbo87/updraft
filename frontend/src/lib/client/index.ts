@@ -83,7 +83,18 @@ export type EnrouteDownloadStatus =
   | { path: string; type: 'downloading'; downloaded: number; total: number }
   | { path: string; type: 'failed' };
 export type EnrouteDownloadSubscription = { close(): Promise<void> };
+export type AudioStatus = {
+  /** The saved preference. Only the recording state indicates live capture. */
+  enabled: boolean;
+  state: 'recording' | 'stopped' | 'budget' | 'reserve' | 'permission' | 'gap' | 'failed' | null;
+  /** Mono PCM frames at 48 kHz in this segment. */
+  frames: number;
+  bytes: number;
+  low: boolean;
+};
 export type DebugRecordingStatus = {
+  /** Absent on platforms without microphone recording. */
+  audio?: AudioStatus;
   /** The name of the file that is being written. */
   activeFile: string | null;
   /** The error that prevented or stopped the last recording, until the next start. */
@@ -94,8 +105,10 @@ export type DebugRecordingFile = {
   name: string;
   /** UTC start time in Unix milliseconds. */
   startedAt: number;
-  /** File size in bytes. */
+  /** Total bytes, including incomplete audio. */
   size: number;
+  /** Segment names in capture order. Interrupted writes end in .part. */
+  audio?: string[];
 };
 export type SelectedDataFile = {
   selectionId: string;
@@ -256,15 +269,21 @@ export interface UpdraftClient {
     onUpdate: (status: DebugRecordingStatus) => void,
     onError: (error: unknown) => void,
   ): DebugRecordingSubscription;
+  /**
+   * Saves the microphone setting and applies it to the open debug recording.
+   * Rejects on permission denial, a save failure, or an unconfirmed stop.
+   * The status subscription reports the actual capture state.
+   */
+  setDebugAudio(enabled: boolean): Promise<void>;
   /** Lists the debug recordings, newest first. */
   listDebugRecordings(): Promise<DebugRecordingFile[]>;
-  /** Deletes a debug recording. Rejects for a file that is being written. */
+  /** Deletes a debug recording and its audio. Rejects for a file that is being written. */
   deleteDebugRecording(name: string): Promise<void>;
   /**
    * Opens the share sheet on Android or shows the file in the file manager on
-   * desktop. Rejects for a file that is being written.
+   * desktop. Audio requires explicit selection. Rejects for an active recording.
    */
-  shareDebugRecording(name: string): Promise<void>;
+  shareDebugRecording(name: string, includeAudio?: boolean): Promise<void>;
   /**
    * Stops the platform session and ends the app.
    *

@@ -3,8 +3,8 @@
 Status: Current behavior
 
 Android is the primary mobile target. The Tauri application uses one Kotlin
-plugin for foreground execution, internal GNSS, Bluetooth SPP, permissions, and
-activity lifecycle events.
+plugin for foreground execution, internal GNSS, Bluetooth SPP, microphone
+capture, permissions, and activity lifecycle events.
 
 ## Build boundary
 
@@ -52,11 +52,12 @@ the same Rust quit sequence. This sequence runs the shutdown steps, for
 example the debug recording drain, before the platform exit. Only the first
 quit request runs the sequence.
 
-The notification action sends its quit request to `SessionService`. The
-service forwards the request to Rust on a channel that the session receives
-when it starts. Without that channel, the service quits at once. If the
-process still runs 5 s after the request, the service quits without Rust.
-The notification action must always end the app.
+The notification action sends its quit request to `SessionService`. Android
+can destroy the activity while the microphone still records. The service
+therefore asks the microphone to stop directly. It waits up to 1.5 s for
+the encoder to finish the FLAC file before it forwards the request to Rust.
+Without a Rust channel, the service then quits on its own. If the process
+still runs 5 s after the notification action, the service ends it.
 
 ## Permissions
 
@@ -72,6 +73,46 @@ not invalidate a saved Bluetooth configuration.
 The Settings interface reports whether bonded Bluetooth devices are
 unsupported, unavailable because permission is denied, unavailable because
 Bluetooth is disabled, or available.
+
+## Microphone audio in debug recordings
+
+**Include microphone audio** is off on first use. Enabling it requests
+`RECORD_AUDIO`. The app saves the choice across sessions. A debug recording
+can start without microphone access. In this case the pilot can grant access
+and retry from **Debug recordings**. Audio can include conversations.
+Get permission from all occupants before recording.
+
+`MicrophoneService` runs in the foreground during capture. **Close** and
+Android Back dismiss the map panel. **Stop audio** closes the current segment
+and turns off the saved choice. Stopping debug recording closes the segment
+and keeps the choice. A microphone error or storage limit stops only audio.
+The next segment requires a retry or a new debug recording.
+
+Each segment is a mono, 48 kHz, 16-bit FLAC file. Its name appends a sequence
+number and `.flac` to the [debug file name](../adr/0010-debug-recordings-store-device-traffic-as-pcapng.md).
+An unfinished file retains the `.part` suffix. The FLAC comments give the phone
+manufacturer and model, Android and app versions, and the numeric Android
+audio source. Updraft requests `UNPROCESSED` when available. Otherwise it
+requests `VOICE_RECOGNITION`.
+
+The microphone interface in pcapng contains JSON timing reports. Each report
+identifies the segment. When `captureFrame` has a value, `timeNanos` is the
+`CLOCK_MONOTONIC` time of that frame. Otherwise it is the report time.
+`frames` counts the samples sent to the encoder. It can differ from the
+hardware frame position. Start a new timeline for each segment. A `gap`
+report marks an interruption.
+
+The 100 MB startup cleanup applies only to debug recordings without audio.
+A group includes the debug file and all its segments, including partial files.
+The app counts existing groups when a segment starts. During capture it checks
+the growing group and free space before writes. It warns at 100 MB remaining
+and reserves space for the last encoder blocks. Audio stops before the groups
+exceed 1 GB or the device has less than 500 MB free. Debug data can continue
+to grow. Deleting a closed group releases its budget at the next start.
+
+**Share debug data** sends only the pcapng file. **Share with audio** also
+includes the segments. Deletion applies to the whole group. The app removes
+the debug file last so a failed segment deletion can be retried.
 
 ## Internal GNSS
 

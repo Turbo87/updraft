@@ -17,6 +17,7 @@ use tokio::sync::{oneshot, watch};
 use updraft_core::{ConnectionSpec, Topic};
 use updraft_debug_recording::{Dissector, InterfaceId, PcapNgWriteError, Writer};
 
+mod audio;
 pub mod commands;
 #[cfg(test)]
 pub(crate) mod tests;
@@ -31,8 +32,7 @@ const FILE_EXTENSION: &str = ".pcapng.gz";
 /// The longest time that an app exit waits for the debug recording to close.
 const EXIT_TIMEOUT: Duration = Duration::from_secs(2);
 
-/// The total size of all debug recordings above which retention removes the
-/// oldest ones, in bytes.
+/// The retention limit for debug recordings without audio, in bytes.
 pub const RETENTION_LIMIT_BYTES: u64 = 100_000_000;
 
 /// Returns the current time of the monotonic clock.
@@ -57,6 +57,11 @@ pub fn monotonic_now() -> Duration {
 type SourceKey = u64;
 
 enum Command {
+    #[cfg(any(target_os = "android", test))]
+    Microphone(audio::Microphone),
+    #[cfg(any(target_os = "android", test))]
+    AudioEvent(tauri_plugin_updraft::AudioEvent),
+    SetAudio(bool, oneshot::Sender<anyhow::Result<()>>),
     Start {
         utc: OffsetDateTime,
         started_at: Duration,
@@ -84,6 +89,9 @@ pub struct DebugRecordingStatus {
     /// The error that prevented or stopped the last recording. It stays
     /// until the next start.
     pub last_error: Option<String>,
+    /// Available only on platforms that support microphone recording.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub audio: Option<audio::AudioStatus>,
 }
 
 /// Starts and stops debug recordings and creates their sources.
@@ -120,6 +128,7 @@ impl DebugRecorder {
             flush_interval,
             active: active.clone(),
             sources: BTreeMap::new(),
+            microphone: None,
             recording: None,
             status: status_sender,
         };
@@ -314,18 +323,21 @@ struct Worker {
     active: Arc<AtomicBool>,
     /// The interface description of each source that exists.
     sources: BTreeMap<SourceKey, String>,
+    microphone: Option<audio::Microphone>,
     recording: Option<Recording>,
     status: watch::Sender<DebugRecordingStatus>,
 }
 
 struct Recording {
-    writer: Writer<File>,
+    writer: Writer<Arc<File>>,
+    file: Arc<File>,
     path: PathBuf,
     /// The UTC at the start of the file, since the Unix epoch.
     started_utc: Duration,
     /// The monotonic time at the start of the file.
     started_at: Duration,
     interfaces: BTreeMap<SourceKey, InterfaceId>,
+    audio_interface: Option<InterfaceId>,
     next_flush: Instant,
 }
 
@@ -354,6 +366,17 @@ impl Worker {
 
     fn handle(&mut self, command: Command) {
         match command {
+            #[cfg(any(target_os = "android", test))]
+            Command::Microphone(mic) => {
+                self.microphone = Some(mic);
+                self.status
+                    .send_modify(|current| current.audio = self.audio_status());
+            }
+            #[cfg(any(target_os = "android", test))]
+            Command::AudioEvent(event) => self.audio_event(event),
+            Command::SetAudio(enabled, done) => {
+                let _ = done.send(self.set_audio(enabled));
+            }
             Command::Start { utc, started_at } => {
                 self.finish();
                 match self.begin(utc, started_at) {
@@ -367,15 +390,18 @@ impl Worker {
                         self.recording = Some(recording);
                         self.active.store(true, Ordering::Relaxed);
                         self.publish(DebugRecordingStatus {
+                            audio: self.audio_status(),
                             active_file,
                             last_error: None,
                         });
+                        self.start_audio();
                     }
                     Err(error) => {
                         let directory = self.directory.display();
                         tracing::warn!(%error, %directory, "Could not start the debug recording");
                         self.active.store(false, Ordering::Relaxed);
                         self.publish(DebugRecordingStatus {
+                            audio: self.audio_status(),
                             active_file: None,
                             last_error: Some(error.to_string()),
                         });
@@ -387,6 +413,7 @@ impl Worker {
                 self.active.store(false, Ordering::Relaxed);
                 let last_error = self.status.borrow().last_error.clone();
                 self.publish(DebugRecordingStatus {
+                    audio: self.audio_status(),
                     active_file: None,
                     last_error,
                 });
@@ -443,17 +470,20 @@ impl Worker {
             .map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error))?;
         let (file, path) = create_recording_file(&self.directory, utc)?;
 
-        let mut writer = Writer::new(file, &self.user_application)?;
+        let file = Arc::new(file);
+        let mut writer = Writer::new(file.clone(), &self.user_application)?;
         let mut interfaces = BTreeMap::new();
         for (&source, description) in &self.sources {
             interfaces.insert(source, writer.add_interface(description)?);
         }
         Ok(Recording {
             writer,
+            file,
             path,
             started_utc,
             started_at,
             interfaces,
+            audio_interface: None,
             next_flush: Instant::now() + self.flush_interval,
         })
     }
@@ -469,6 +499,7 @@ impl Worker {
     }
 
     fn finish(&mut self) {
+        self.finish_audio();
         let Some(recording) = self.recording.take() else {
             return;
         };
@@ -486,8 +517,10 @@ impl Worker {
             let path = recording.path.display();
             tracing::warn!(%error, %path, "Could not write the debug recording");
         }
+        self.finish_audio();
         self.active.store(false, Ordering::Relaxed);
         self.publish(DebugRecordingStatus {
+            audio: self.audio_status(),
             active_file: None,
             last_error: Some(error.to_string()),
         });
@@ -536,34 +569,23 @@ fn create_recording_file(directory: &Path, start: OffsetDateTime) -> io::Result<
     unreachable!("every `u32` suffix is taken")
 }
 
-/// Removes the oldest debug recordings until all of them together are at most
-/// `max_bytes`.
+/// Removes the oldest recordings without audio until they fit in `max_bytes`.
 ///
-/// A file that is locked is being written, also by a second app instance. It
-/// counts toward the total, but it is never removed. Other files in
-/// `directory` are ignored.
+/// Locked recordings count toward the limit but stay on disk. A recording
+/// with even one incomplete audio segment stays outside automatic cleanup.
 pub fn remove_old_recordings(directory: &Path, max_bytes: u64) {
-    let entries = match std::fs::read_dir(directory) {
-        Ok(entries) => entries,
-        Err(error) if error.kind() == io::ErrorKind::NotFound => return,
+    let mut recordings = match list_recordings(directory) {
+        Ok(files) => files,
         Err(error) => {
-            let directory = directory.display();
-            tracing::warn!(%error, %directory, "Could not list the debug recordings");
+            tracing::warn!(%error, "Could not list the debug recordings");
             return;
         }
     };
-    let mut recordings: Vec<_> = entries
-        .filter_map(|entry| {
-            let entry = entry.ok()?;
-            let order = recording_order(entry.file_name().to_str()?)?;
-            let size = entry.metadata().ok()?.len();
-            Some((order, entry.path(), size))
-        })
-        .collect();
-    recordings.sort();
-
-    let mut total: u64 = recordings.iter().map(|(_, _, size)| size).sum();
-    for (_, path, size) in recordings {
+    recordings.retain(|file| file.audio.is_empty());
+    let mut total: u64 = recordings.iter().map(|file| file.size).sum();
+    for file in recordings.into_iter().rev() {
+        let path = directory.join(file.name);
+        let size = file.size;
         if total <= max_bytes {
             break;
         }
@@ -582,7 +604,7 @@ pub fn remove_old_recordings(directory: &Path, max_bytes: u64) {
     }
 }
 
-/// A debug recording file.
+/// A debug recording and its microphone segments.
 #[derive(Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RecordingFile {
@@ -590,8 +612,11 @@ pub struct RecordingFile {
     /// The UTC start time from the file name, in milliseconds since the Unix
     /// epoch.
     pub started_at: i64,
-    /// The size of the file, in bytes.
+    /// The total size in bytes, including incomplete segments.
     pub size: u64,
+    /// Segment names in capture order. A `.part` suffix marks an interrupted write.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub audio: Vec<String>,
 }
 
 /// Lists the debug recordings in `directory`, newest first.
@@ -609,23 +634,46 @@ pub fn list_recordings(directory: &Path) -> io::Result<Vec<RecordingFile>> {
         Err(error) => return Err(error),
     };
     let mut recordings = Vec::new();
+    let mut segments = BTreeMap::<String, Vec<_>>::new();
     for entry in entries {
         let entry = entry?;
-        let Some(name) = entry.file_name().to_str().map(str::to_owned) else {
+        let Ok(name) = entry.file_name().into_string() else {
             continue;
         };
-        let (Some(order), Some(start)) = (recording_order(&name), recording_start(&name)) else {
+        if !entry.file_type()?.is_file() {
             continue;
-        };
-        let file = RecordingFile {
-            name,
-            started_at: start.unix_timestamp() * 1000,
-            size: entry.metadata()?.len(),
-        };
-        recordings.push((order, file));
+        }
+        if let Some((parent, index)) = segment_name(&name) {
+            let group = segments.entry(parent.to_owned()).or_default();
+            group.push((index, name, entry.metadata()?.len()));
+        } else if let (Some(order), Some(start)) = (recording_order(&name), recording_start(&name))
+        {
+            let file = RecordingFile {
+                name,
+                started_at: start.unix_timestamp() * 1000,
+                size: entry.metadata()?.len(),
+                audio: Vec::new(),
+            };
+            recordings.push((order, file));
+        }
     }
     recordings.sort_by(|(a, _), (b, _)| b.cmp(a));
+    for (_, file) in &mut recordings {
+        if let Some(mut group) = segments.remove(&file.name) {
+            group.sort();
+            for (_, name, size) in group {
+                file.size += size;
+                file.audio.push(name);
+            }
+        }
+    }
     Ok(recordings.into_iter().map(|(_, file)| file).collect())
+}
+
+fn segment_name(name: &str) -> Option<(&str, u32)> {
+    let name = name.strip_suffix(".part").unwrap_or(name);
+    let (parent, index) = name.strip_suffix(".flac")?.rsplit_once('.')?;
+    Some((parent, index.parse().ok()?))
 }
 
 /// The reasons why a debug recording file is not available.
@@ -639,22 +687,34 @@ pub enum RecordingFileError {
     Io(#[from] io::Error),
 }
 
-/// Removes the debug recording `name` from `directory`.
+/// Deletes a closed recording and all its audio segments.
 ///
 /// # Errors
 ///
-/// Fails with [`RecordingFileError::UnknownFile`] if `name` is not the name
-/// of a debug recording, so a name can't reach another file. Fails with
-/// [`RecordingFileError::BeingWritten`] if this or a second app instance
-/// writes the file, and with the I/O error if the file can't be removed.
+/// Returns the error from [`closed_recording`] or a file operation. If a
+/// segment cannot be removed, the debug file stays available for a retry.
 pub fn delete_recording(directory: &Path, name: &str) -> Result<(), RecordingFileError> {
-    if recording_start(name).is_none() {
-        return Err(RecordingFileError::UnknownFile);
+    let paths = recording_paths(directory, name, true)?;
+    for path in paths.into_iter().rev() {
+        std::fs::remove_file(path)?;
     }
-    match remove_unless_locked(&directory.join(name))? {
-        true => Ok(()),
-        false => Err(RecordingFileError::BeingWritten),
+    Ok(())
+}
+
+fn recording_paths(
+    directory: &Path,
+    name: &str,
+    include_audio: bool,
+) -> Result<Vec<PathBuf>, RecordingFileError> {
+    let mut paths = vec![closed_recording(directory, name)?];
+    if include_audio {
+        let group = list_recordings(directory)?
+            .into_iter()
+            .find(|file| file.name == name)
+            .ok_or(RecordingFileError::UnknownFile)?;
+        paths.extend(group.audio.iter().map(|segment| directory.join(segment)));
     }
+    Ok(paths)
 }
 
 /// Returns the path of the debug recording `name` in `directory` if no app

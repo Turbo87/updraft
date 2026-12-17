@@ -268,6 +268,10 @@ export class TauriClient implements UpdraftClient {
     );
   }
 
+  setDebugAudio(enabled: boolean): Promise<void> {
+    return invoke('set_debug_audio', { enabled });
+  }
+
   listDebugRecordings(): Promise<DebugRecordingFile[]> {
     return invoke('list_debug_recordings');
   }
@@ -276,8 +280,8 @@ export class TauriClient implements UpdraftClient {
     return invoke('delete_debug_recording', { name });
   }
 
-  shareDebugRecording(name: string): Promise<void> {
-    return invoke('share_debug_recording', { name });
+  shareDebugRecording(name: string, includeAudio = false): Promise<void> {
+    return invoke('share_debug_recording', { name, ...(includeAudio && { includeAudio }) });
   }
 
   quit(): Promise<void> {

@@ -60,6 +60,40 @@ pub fn unsubscribe_debug_recording_status(
     state.subscribers.lock().unwrap().remove(&channel_id);
 }
 
+/// Changes the saved microphone preference and applies it to the current recording.
+///
+/// # Errors
+///
+/// Fails if Android denies access or the recorder cannot apply the change.
+#[tauri::command]
+pub async fn set_debug_audio<R: tauri::Runtime>(
+    enabled: bool,
+    app: tauri::AppHandle<R>,
+    recorder: tauri::State<'_, DebugRecorder>,
+) -> Result<(), &'static str> {
+    #[cfg(target_os = "android")]
+    if enabled {
+        use tauri_plugin_updraft::UpdraftMobileExt;
+        tauri::async_runtime::spawn_blocking(move || app.updraft_mobile().request_microphone())
+            .await
+            .map_err(|_| "Could not request microphone access")?
+            .map_err(|_| "Microphone permission denied")?;
+    }
+    #[cfg(desktop)]
+    drop(app);
+    let (done, receiver) = tokio::sync::oneshot::channel();
+    let _ = recorder
+        .commands
+        .send(super::Command::SetAudio(enabled, done));
+    receiver
+        .await
+        .map_err(|_| "Debug recorder unavailable")?
+        .map_err(|error| {
+            tracing::warn!(%error, "Could not change microphone recording");
+            "Could not change microphone recording"
+        })
+}
+
 #[tauri::command]
 pub async fn list_debug_recordings(
     recorder: tauri::State<'_, DebugRecorder>,
@@ -95,22 +129,23 @@ pub async fn delete_debug_recording(
 #[tauri::command]
 pub async fn share_debug_recording<R: tauri::Runtime>(
     name: String,
+    include_audio: Option<bool>,
     app: tauri::AppHandle<R>,
     recorder: tauri::State<'_, DebugRecorder>,
 ) -> Result<(), &'static str> {
     let directory = recorder.directory().to_owned();
     let file = name.clone();
     tauri::async_runtime::spawn_blocking(move || -> anyhow::Result<()> {
-        let path = super::closed_recording(&directory, &file)?;
+        let paths = super::recording_paths(&directory, &file, include_audio.unwrap_or_default())?;
         #[cfg(desktop)]
         {
             use tauri_plugin_opener::OpenerExt;
-            app.opener().reveal_item_in_dir(path)?;
+            app.opener().reveal_item_in_dir(&paths[0])?;
         }
         #[cfg(mobile)]
         {
             use tauri_plugin_updraft::UpdraftMobileExt;
-            app.updraft_mobile().share_file(&path, "application/gzip")?;
+            app.updraft_mobile().share_recording(&paths)?;
         }
         Ok(())
     })

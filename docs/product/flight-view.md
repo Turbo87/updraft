@@ -266,7 +266,9 @@ capacity of the tank:
 | --- | --- | --- |
 | 10 L or less | 0.5 | 0.1 |
 | More than 10 L | 1 | 0.2 |
-| 50 L or more | 5 | 1 |
+
+When the pilot holds a button, the amount keeps changing in these steps, and after about
+1.5 seconds faster. It stops at empty or full, and when the finger leaves the button.
 
 A drag changes a tank of 10 L or less in steps of 0.1 L, and a larger tank in steps of
 1 L. With US gallons, the steps are always 0.1 US gal.

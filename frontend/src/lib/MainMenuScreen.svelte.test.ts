@@ -7,7 +7,7 @@ import '../app.css';
 import MainMenuScreen from './MainMenuScreen.svelte';
 
 const props = {
-  aircraft: 'D-0008',
+  aircraft: { registration: 'D-0008', summary: 'LS 8, 18 m' },
   pilot: 'Otto',
   macCready: { value: '1.5', unit: 'm/s' },
   bugs: 10,
@@ -32,7 +32,7 @@ describe('MainMenuScreen.svelte', () => {
       .element(page.getByRole('link', { name: 'Navigation' }))
       .toHaveAttribute('href', '/navigation');
     await expect
-      .element(page.getByRole('link', { name: 'Aircraft D-0008' }))
+      .element(page.getByRole('link', { name: 'D-0008 LS 8, 18 m' }))
       .toHaveAttribute('href', '/aircraft');
     await expect
       .element(page.getByRole('link', { name: 'Pilot Otto' }))
@@ -61,6 +61,14 @@ describe('MainMenuScreen.svelte', () => {
     await expect
       .element(page.getByRole('link', { name: 'Flight setup Takeoff mass is too high' }))
       .toBeVisible();
+  });
+
+  it('links to the aircraft list before the aircraft are known', async () => {
+    render(MainMenuScreen, { ...props, aircraft: undefined });
+
+    await expect
+      .element(page.getByRole('link', { name: /^Aircraft$/ }))
+      .toHaveAttribute('href', '/aircraft');
   });
 
   it('keeps an unavailable build date visible as an unknown value', async () => {

@@ -1,11 +1,14 @@
+import type { AircraftConfigurationId } from '#lib/protocol/generated/AircraftConfigurationId.js';
 import type { AircraftSpeeds } from '#lib/protocol/generated/AircraftSpeeds.js';
 import type { CenterOfGravityLimits } from '#lib/protocol/generated/CenterOfGravityLimits.js';
 import type { Flaps } from '#lib/protocol/generated/Flaps.js';
 import type { PolarEvaluation } from '#lib/protocol/generated/PolarEvaluation.js';
+import type { PublishedAircraft } from '#lib/protocol/generated/PublishedAircraft.js';
 import type { PublishedAircraftConfiguration } from '#lib/protocol/generated/PublishedAircraftConfiguration.js';
 import type { UnitSettings } from '#lib/protocol/generated/UnitSettings.js';
 import type { WaterTanks } from '#lib/protocol/generated/WaterTanks.js';
 
+import { aircraftType } from '#lib/aircraft-label.js';
 import { rangeText } from '#lib/center-of-gravity/center-of-gravity.js';
 import { m } from '#lib/paraglide/messages.js';
 import {
@@ -35,6 +38,20 @@ export function defaultConfigurationName({
   // Each known configuration of a preset has a polar.
   let unknownId = presetPolar ? null : presetConfigurationId;
   return presetName ?? unknownId ?? m.default_configuration_name();
+}
+
+/**
+ * Returns the type of an aircraft and the name of a configuration, for example "LS 8, 18 m". An
+ * aircraft with one configuration has only the type.
+ */
+export function aircraftSummary(
+  aircraft: PublishedAircraft,
+  configurationId: AircraftConfigurationId,
+): string {
+  let type = aircraftType(aircraft);
+  if (aircraft.configurations.length <= 1) return type;
+  let configuration = aircraft.configurations.find(({ id }) => id === configurationId);
+  return configuration ? `${type}, ${configurationName(configuration)}` : type;
 }
 
 /** Returns why a configuration cannot have a name beside the other configurations of its aircraft. */

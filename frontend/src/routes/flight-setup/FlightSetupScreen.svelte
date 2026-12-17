@@ -9,14 +9,14 @@
 
   import { resolve } from '$app/paths';
 
-  import { aircraftRegistration, aircraftType } from '#lib/aircraft-label.js';
+  import { aircraftRegistration } from '#lib/aircraft-label.js';
   import ListRow from '#lib/ListRow.svelte';
   import { m } from '#lib/paraglide/messages.js';
   import { formatDisplayQuantity, massQuantity } from '#lib/quantity.js';
   import ResponsiveCard from '#lib/ResponsiveCard.svelte';
   import ScreenScaffold from '#lib/ScreenScaffold.svelte';
   import { formatTankVolume } from '#lib/tank-volume.js';
-  import { configurationName } from '../aircraft/configuration-label.js';
+  import { aircraftSummary } from '../aircraft/configuration-label.js';
   import { needsFuel } from '../aircraft/engine-label.js';
   import { equipmentOnBoardHeading, equipmentOnBoardSummary } from '../aircraft/equipment-label.js';
   import TakeoffMassCard from './TakeoffMassCard.svelte';
@@ -35,16 +35,6 @@
   let { aircraft, configurationId, pilot, load, performance, units, onEnterValue }: Props =
     $props();
 
-  let configuration = $derived(
-    aircraft.configurations.length > 1
-      ? aircraft.configurations.find(({ id }) => id === configurationId)
-      : undefined,
-  );
-  let aircraftDetail = $derived(
-    configuration
-      ? `${aircraftType(aircraft)}, ${configurationName(configuration)}`
-      : aircraftType(aircraft),
-  );
   let crewDetail = $derived.by(() => {
     let { secondPerson, baggage } = load;
     let persons = [pilot.mass, ...(secondPerson ? [secondPerson.mass] : [])];
@@ -59,10 +49,11 @@
   });
 
   let fuelDetail = $derived.by(() => {
-    let { capacityLiters } = aircraft.fuel;
+    let { fuel, fuelOnBoardLiters } = aircraft;
+    let { capacityLiters } = fuel;
     if (capacityLiters === null) return m.fuel_capacity_unknown();
-    if (load.fuelLiters === 0) return m.fuel_empty();
-    let liters = formatTankVolume(load.fuelLiters, capacityLiters, units.volume);
+    if (fuelOnBoardLiters === 0) return m.fuel_empty();
+    let liters = formatTankVolume(fuelOnBoardLiters, capacityLiters, units.volume);
     return `${liters}\u00a0${units.volume}`;
   });
 
@@ -90,7 +81,7 @@
           href={resolve('/aircraft')}
           icon="i-mdi-airplane"
           label={aircraftRegistration(aircraft)}
-          detail={aircraftDetail}
+          detail={aircraftSummary(aircraft, configurationId)}
           size="large"
         />
         <ListRow

@@ -35,7 +35,10 @@ test('replaces the typical empty mass from the details', async ({ page, app }) =
   await page.getByRole('button', { name: 'Enter your empty mass' }).click();
 
   await expect(page.getByRole('dialog')).toBeHidden();
-  await expect(page.getByRole('textbox', { name: 'Empty mass' })).toHaveValue('270');
+  await expect(page.getByRole('textbox', { name: 'Empty mass' })).toHaveAttribute(
+    'placeholder',
+    '270',
+  );
   // The system Back button returns to the flight setup, without the details.
   await page.goBack();
   await expect(page).toHaveURL(/\/flight-setup\?/);
@@ -158,7 +161,7 @@ test('enters the fuel capacity and then the fuel', async ({ page, app }) => {
   await page.getByRole('button', { name: 'Increase Fuel by 1 L' }).click();
   expect(await app.settingsCommands()).toEqual([
     ['changeAircraft', ls8!.id, { type: 'fuelCapacity', capacityLiters: 22 }],
-    ['changeLoad', { type: 'fuel', liters: 1 }],
+    ['changeAircraft', ls8!.id, { type: 'fuelOnBoard', liters: 1 }],
   ]);
 });
 
@@ -171,6 +174,28 @@ test('returns from the aircraft list to the page that opened it', async ({ page,
   await page.getByRole('link', { name: 'Back to the flight setup' }).click();
 
   await page.getByRole('link', { name: 'Back to main menu' }).click();
-  await page.getByRole('link', { name: /^Aircraft/ }).click();
+  await page.getByRole('link', { name: 'D-1234' }).click();
   await expect(page.getByRole('link', { name: 'Back to main menu' })).toBeVisible();
+});
+
+test('returns to the flight setup after a selection in the aircraft list', async ({
+  page,
+  app,
+}) => {
+  let fleet = fleetFixture();
+  let [ls8] = fleet.aircraft;
+  await app.open('/menu');
+  await app.emit({ topic: 'aircraft', value: fleet });
+  await page.getByRole('link', { name: 'Flight setup' }).click();
+  await page.getByRole('link', { name: 'D-0008' }).click();
+  await page.getByRole('button', { name: 'Fly D-0008, 18 m' }).click();
+
+  await expect(page).toHaveURL(/\/flight-setup$/);
+  expect(await app.settingsCommands()).toEqual([
+    ['selectAircraft', ls8!.id, ls8!.configurations[1]!.id],
+  ]);
+
+  // The browser history no longer contains the aircraft list.
+  await page.goBack();
+  await expect(page).toHaveURL(/\/flight-setup$/);
 });

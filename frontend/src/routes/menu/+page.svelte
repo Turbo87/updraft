@@ -10,6 +10,7 @@
   import { getLocale } from '#lib/paraglide/runtime.js';
   import { formatDisplayQuantity, macCreadyQuantity } from '#lib/quantity.js';
   import { formatTankVolume } from '#lib/tank-volume.js';
+  import { aircraftSummary } from '../aircraft/configuration-label.js';
 
   const { aircraft, client, glidePerformance, load, pilots, qnh, settings } = getAppContext();
 
@@ -20,9 +21,17 @@
   let newFlightFailed = $state(false);
   let quitDialogOpen = $state(false);
 
-  const activeAircraft = $derived(
-    aircraft.current?.aircraft.find(({ id }) => id === aircraft.current?.activeAircraftId),
-  );
+  const activeAircraft = $derived.by(() => {
+    if (!aircraft.current) return undefined;
+    let { activeAircraftId, activeConfigurationId } = aircraft.current;
+    let active = aircraft.current.aircraft.find(({ id }) => id === activeAircraftId);
+    return (
+      active && {
+        registration: aircraftRegistration(active),
+        summary: aircraftSummary(active, activeConfigurationId),
+      }
+    );
+  });
   const macCready = $derived.by(() => {
     let quantity = macCreadyQuantity(settings.current.units.verticalSpeed);
     return {
@@ -78,7 +87,7 @@
 </script>
 
 <MainMenuScreen
-  aircraft={activeAircraft && aircraftRegistration(activeAircraft)}
+  aircraft={activeAircraft}
   {...pilots.active?.name && { pilot: pilots.active.name }}
   {tooHeavy}
   {macCready}

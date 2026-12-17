@@ -59,12 +59,6 @@ describe('tankVolumeStep', () => {
     expect(tankVolumeStep(10.1, 'L')).toBe(1);
     expect(tankVolumeStep(10, 'US gal')).toBe(0.1);
     expect(tankVolumeStep(10.1, 'US gal')).toBe(0.2);
-  });
-
-  it('is larger for a tank of 50 L or more', () => {
-    expect(tankVolumeStep(50, 'L')).toBe(5);
-    expect(tankVolumeStep(49.9, 'L')).toBe(1);
-    expect(tankVolumeStep(50, 'US gal')).toBe(1);
-    expect(tankVolumeStep(49.9, 'US gal')).toBe(0.2);
+    expect(tankVolumeStep(190, 'L')).toBe(1);
   });
 });

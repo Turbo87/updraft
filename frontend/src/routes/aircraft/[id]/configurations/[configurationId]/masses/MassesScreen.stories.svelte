@@ -25,7 +25,14 @@
 <Story name="Preset" />
 <Story
   name="Not in the preset"
-  args={{ configuration: { ...configuration, emptyMass: null, presetEmptyMass: null } }}
+  args={{
+    configuration: {
+      ...configuration,
+      emptyMass: null,
+      emptyMassFromPreset: false,
+      presetEmptyMass: null,
+    },
+  }}
 />
 <Story
   name="Own values"
@@ -33,9 +40,13 @@
     configuration: {
       ...configuration,
       emptyMass: 262.5,
+      emptyMassFromPreset: false,
       emptyArmMeters: 0.6125,
       maxTakeoffMass: 500,
     },
   }}
 />
-<Story name="Empty mass too high" args={{ configuration: { ...configuration, emptyMass: 540 } }} />
+<Story
+  name="Empty mass too high"
+  args={{ configuration: { ...configuration, emptyMass: 540, emptyMassFromPreset: false } }}
+/>

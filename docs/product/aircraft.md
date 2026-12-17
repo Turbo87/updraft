@@ -10,7 +10,8 @@ aircraft.
 An aircraft stores the permanent IDs of its preset and of the preset
 configurations. Of the other values, it stores only those that differ from the
 preset. A corrected preset value therefore reaches each stored aircraft that
-does not have an own value.
+does not have an own value. Only an empty mass from the pilot is always an own
+value, also if it is the same as the typical mass of the preset.
 
 An aircraft without a preset stores all its values. Its first configuration has no
 name. The polar, the wing area, the water tanks, the speeds, the flap settings, the
@@ -36,11 +37,15 @@ The radio IDs have no effect yet.
 ## Aircraft list
 
 The Main Menu and the [flight setup](flight-setup.md) open the aircraft list at
-`/aircraft`. The list is sorted by registration. Each aircraft shows its tail fin,
-registration, and type, and its configurations as buttons. One tap selects the aircraft
-and the configuration together. With one configuration, the list shows no configuration
-name. Instead, one button selects the aircraft. On the active aircraft, this button
-stays and shows "Active", so that the list does not move after a selection.
+`/aircraft`. In both, the link shows the registration of the active aircraft, its type,
+and its active configuration. With one configuration, it shows no configuration name.
+The list is sorted by registration. Each aircraft shows its tail fin, registration, and
+type, and its configurations as buttons. One tap selects the aircraft and the
+configuration together. With one configuration, the list shows no configuration name.
+Instead, one button selects the aircraft. On the active aircraft, this button stays and
+shows "Active", so that the list does not move after a selection. If the pilot opened
+the list from the flight setup, a selection returns there, because the pilot can then
+see the new takeoff mass.
 
 The edit button opens the page of the aircraft at `/aircraft/<id>`. It links to
 the [identity page](#identity-page), the [seats and the baggage](#seats), the [engine](#engine), the
@@ -105,9 +110,9 @@ from the aircraft database.
 The page at `/aircraft/<id>/seats` selects the seats of the aircraft. All configurations
 share them:
 
-- One seat
-- Two seats, one behind the other
-- Two seats side by side
+- Single-seater
+- Two-seater, with one seat behind the other
+- Two-seater with seats side by side
 
 Updraft saves a selection immediately. The page marks the seats of the preset, and their
 selection restores the value of the preset.
@@ -359,7 +364,8 @@ manual.
 
 The pilot cannot save a speed or a mass that is not above zero, an altitude below zero,
 the same altitude twice, or an altitude in the table that is not above the altitude of
-the constant VNE.
+the constant VNE. The pilot also cannot save a new mass without the stall speed, or a
+new altitude without VNE.
 
 The page only warns when speeds contradict each other, because the pilot changes them
 one at a time:
@@ -426,16 +432,18 @@ configuration and the arm of the empty aircraft. They use the [display units](se
 
 - **Empty mass:** the mass from the weighing report, without removable equipment and trim
   ballast. Many presets have a typical mass of the type. The real mass differs, for example
-  because of the instruments. The page therefore asks for it while it shows the typical
-  mass.
+  because of the instruments. The field is therefore empty until the pilot enters the mass.
+  It shows the typical mass as a placeholder, and the page asks the pilot to check it. The
+  pilot can confirm it with the same number.
 - **Arm of the empty aircraft:** the optional [arm](../../CONTEXT.md) from the weighing
   report. A preset has none. It is only for the [center of
   gravity](flight-setup.md#center-of-gravity).
 - **Maximum takeoff mass:** the mass with water.
 
 Updraft saves each value when the pilot leaves the field, like a text on the identity
-page. Each mass must be above zero. An empty field or the button beside it restores the
-value of the preset. Without a value from the preset, an empty field shows "Not set".
+page. Each mass must be above zero. An empty field restores the value of the preset. The
+maximum takeoff mass also has a button for this. Without a value from the preset, an empty
+field shows "Not set".
 
 The page only warns when the empty mass is not below the maximum takeoff mass, because the
 pilot changes the values one at a time.
@@ -555,9 +563,9 @@ the current bugs and the [takeoff mass](flight-setup.md#takeoff-mass). A change 
 aircraft updates both immediately. It keeps the bugs and the [water that
 fits](#water-in-the-tanks). It also keeps the [load that fits](flight-setup.md#load).
 
-Without a polar, Updraft shows no netto, no relative vario, and no arrival
-heights. This occurs for an aircraft without a preset and for a preset that
-Updraft does not know, until the pilot enters a polar.
+Without a polar, Updraft shows no netto, no relative vario, no arrival heights, no
+speed to fly, and no glide ratio. This occurs for an aircraft without a preset and for a
+preset that Updraft does not know, until the pilot enters a polar.
 
 ## Ownership and updates
 
@@ -579,14 +587,14 @@ pilot changes the aircraft.
 
 Updraft renames an unreadable or malformed file to `aircraft.json.broken`, logs a warning,
 and loads the example aircraft. The next write therefore does not destroy the stored data.
-A later broken file replaces the renamed one. A file without a valid active selection,
-with an unusable polar, with invalid water tanks, with invalid speeds, with invalid flap
+A later broken file replaces the renamed one. A file without a valid active selection, with
+an unusable polar, with invalid water tanks, with invalid speeds, with invalid flap
 settings, with an invalid engine, with an invalid fuel value, with invalid equipment, with
 invalid trim ballast, with an invalid handicap, or with an invalid mass is malformed. A file
 without the registration, the competition ID, the radio IDs, the name of the type, the
-seats, the engine, the fuel values, the equipment, the trim ballast, the name of a
-configuration, the polar, the wing area, the water tanks, the speeds, the flap settings, the
-handicaps, or the masses is valid.
+seats, the engine, the fuel values, the fuel on board, the equipment, the trim ballast, the
+name of a configuration, the polar, the wing area, the water tanks, the speeds, the flap
+settings, the handicaps, or the masses is valid.
 
 A file can contain a preset ID that Updraft does not know, for example after a
 downgrade. Updraft then logs a warning and keeps the aircraft without preset

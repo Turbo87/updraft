@@ -46,19 +46,16 @@
       <div class="water">
         {#if tanks.length === 0}
           <p>{m.water_tanks_none()}</p>
-        {:else}
+        {:else if tanks.length > 1}
           <TotalWaterBar {tanks} unit={units.volume} {setWater} />
         {/if}
-        <!-- With one tank, the bar above already changes this tank. -->
-        {#if tanks.length > 1}
-          {#each tanks as tank (tank.name)}
-            <TankRow
-              {tank}
-              unit={units.volume}
-              setLiters={(liters) => setTankWater(tank.name, liters)}
-            />
-          {/each}
-        {/if}
+        {#each tanks as tank (tank.name)}
+          <TankRow
+            {tank}
+            unit={units.volume}
+            setLiters={(liters) => setTankWater(tank.name, liters)}
+          />
+        {/each}
       </div>
     </ResponsiveCard>
   </div>

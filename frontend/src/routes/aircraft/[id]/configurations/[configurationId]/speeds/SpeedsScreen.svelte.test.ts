@@ -109,7 +109,7 @@ describe('SpeedsScreen.svelte', () => {
     renderScreen({ ...NO_SPEEDS, vra: 50 });
 
     await expect.element(button('Stall speed Not set')).toBeVisible();
-    await expect.element(button('Maneuvering Same as VRA 180 km/h')).toBeVisible();
+    await expect.element(button('Maneuvering Same as rough air 180 km/h')).toBeVisible();
     await expect.element(button('VNE Not set')).toBeVisible();
     await expect.element(page.getByRole('img')).not.toBeInTheDocument();
     await expect.element(page.getByRole('definition')).not.toBeInTheDocument();
@@ -155,6 +155,54 @@ describe('SpeedsScreen.svelte', () => {
       configurationId: configuration.id,
       stallSpeed: { ...LS8_SPEEDS.stallSpeed, massKilograms: null },
     });
+  });
+
+  it('asks for the stall speed of a new mass', async () => {
+    let onChange = renderScreen(NO_SPEEDS);
+
+    await button(/^Stall speed/).click();
+    await field('At a mass of (optional)').fill('350');
+    await button('Save').click();
+
+    await expect.element(field('Speed')).toHaveAccessibleName(/Enter a number above 0/);
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it('restores the stall speed of the preset with an empty speed beside the old mass', async () => {
+    let stallSpeed = { speedMetersPerSecond: 20, massKilograms: 350 };
+    let onChange = renderScreen({ ...LS8_SPEEDS, stallSpeed }, LS8_SPEEDS);
+
+    await button(/^Stall speed/).click();
+    await field('Speed').fill('');
+    await button('Save').click();
+
+    expect(onChange).toHaveBeenCalledExactlyOnceWith({
+      type: 'stallSpeed',
+      configurationId: configuration.id,
+      stallSpeed: null,
+    });
+  });
+
+  it.each(['3000', 'abc'])('asks for the VNE of the new altitude "%s"', async (altitude) => {
+    let onChange = renderScreen(NO_SPEEDS);
+
+    await button('VNE Not set').click();
+    await field('Up to').fill(altitude);
+    await button('Save').click();
+
+    await expect.element(field('Speed')).toHaveAccessibleName(/Enter a number above 0/);
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it('restores the VNE of the preset with an empty speed beside the old altitude', async () => {
+    let vne = { ...ownTable, table: [] };
+    let onChange = renderScreen({ ...LS8_SPEEDS, vne }, LS8_SPEEDS);
+
+    await button(/^VNE/).click();
+    await field('Speed').fill('');
+    await button('Save').click();
+
+    expect(onChange).toHaveBeenCalledExactlyOnceWith(vneChange(null));
   });
 
   it('keeps the sheet open when a change fails', async () => {

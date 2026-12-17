@@ -10,9 +10,9 @@ import SeatsScreen from './SeatsScreen.svelte';
 
 const [ls8, ask21] = fleetFixture().aircraft;
 
-const one = page.getByRole('radio', { name: 'One seat' });
-const tandem = page.getByRole('radio', { name: 'Two seats, one behind the other' });
-const sideBySide = page.getByRole('radio', { name: 'Two seats side by side' });
+const one = page.getByRole('radio', { name: 'Single-seater' });
+const tandem = page.getByRole('radio', { name: /^Two-seater(?! \()/ });
+const sideBySide = page.getByRole('radio', { name: 'Two-seater (side by side)' });
 const unknownHint = page.getByText(/does not know the seats/);
 const arm = (name: string | RegExp) => page.getByRole('textbox', { name });
 

@@ -85,7 +85,9 @@ pub use connection::{
 pub use core::Core;
 pub use decoder::Decoder;
 pub use effect::Effect;
-pub use engine::{Drive, Engine, Fuel, InvalidPositiveVolume, PositiveVolume};
+pub use engine::{
+    Drive, Engine, Fuel, FuelAmount, InvalidFuelAmount, InvalidPositiveVolume, PositiveVolume,
+};
 pub use equipment::{
     Equipment, InvalidName, Named, NamedList, PublishedEquipment, PublishedTrimBallast, TrimBallast,
 };
@@ -114,8 +116,8 @@ pub use input::{
     SetWater, SetWaterDump, Start, TerrainElevation, Tick, Update, UtcTick,
 };
 pub use load::{
-    BaggageMass, FuelAmount, InvalidBaggageMass, InvalidFuelAmount, Load, LoadChange, MassItem,
-    MassPart, PublishedLoad, SecondPerson, TakeoffMass,
+    BaggageMass, InvalidBaggageMass, Load, LoadChange, MassItem, MassPart, PublishedLoad,
+    SecondPerson, TakeoffMass,
 };
 pub use mass::{InvalidPositiveMass, PositiveMass};
 pub use ownship::{DomainState, GpsSnapshot, Selected, SourceId, Timed};

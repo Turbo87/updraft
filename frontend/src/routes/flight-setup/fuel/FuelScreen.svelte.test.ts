@@ -19,8 +19,14 @@ async function renderScreen(values: Partial<PublishedAircraft> = {}) {
   let onChange = vi.fn().mockResolvedValue(undefined);
   let onEnterCapacity = vi.fn();
   await render(FuelScreen, {
-    aircraft: { ...ls8!, engine: { type: 'selfLaunch', drive: 'petrol' }, fuel, ...values },
-    load: loadFixture({ fuelLiters: 10 }),
+    aircraft: {
+      ...ls8!,
+      engine: { type: 'selfLaunch', drive: 'petrol' },
+      fuel,
+      fuelOnBoardLiters: 10,
+      ...values,
+    },
+    load: loadFixture(),
     wingLoading: null,
     units: metricUnits,
     onChange,
@@ -40,8 +46,8 @@ describe('FuelScreen.svelte', () => {
     (bar.element() as HTMLElement).focus();
     await userEvent.keyboard('{End}');
     expect(onChange.mock.calls).toEqual([
-      [{ type: 'fuel', liters: 11 }],
-      [{ type: 'fuel', liters: 22 }],
+      [{ type: 'fuelOnBoard', liters: 11 }],
+      [{ type: 'fuelOnBoard', liters: 22 }],
     ]);
   });
 

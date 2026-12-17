@@ -83,6 +83,7 @@ exports[`FakeClient > delivers onboarding topics when a subscriber connects 1`] 
               "dmstIndex": 108,
               "emptyArmMeters": null,
               "emptyMass": 270,
+              "emptyMassFromPreset": true,
               "flaps": {
                 "referenceMassKilograms": null,
                 "settings": [],
@@ -271,6 +272,7 @@ exports[`FakeClient > delivers onboarding topics when a subscriber connects 1`] 
             "capacityLiters": null,
             "consumptionLitersPerHour": null,
           },
+          "fuelOnBoardLiters": 0,
           "id": "00000000-0000-4000-8000-000000000001",
           "presetBaggageArmMeters": 0.2,
           "presetEngine": {
@@ -376,7 +378,6 @@ exports[`FakeClient > delivers onboarding topics when a subscriber connects 1`] 
     "topic": "load",
     "value": {
       "baggage": 0,
-      "fuelLiters": 0,
       "secondPerson": null,
       "takeoffMass": null,
     },

@@ -7,6 +7,7 @@
   import Card from '#lib/Card.svelte';
   import { m } from '#lib/paraglide/messages.js';
   import { formatDisplayQuantity, massQuantity, parseQuantity } from '#lib/quantity.js';
+  import SavedTextField from '#lib/SavedTextField.svelte';
   import ScreenScaffold from '#lib/ScreenScaffold.svelte';
   import PresetTextField from '../../../PresetTextField.svelte';
   import SavedArmField from '../../../SavedArmField.svelte';
@@ -24,7 +25,7 @@
   let { configuration, subtitle, units, backHref, backLabel, onChange }: Props = $props();
 
   let configurationId = $derived(configuration.id);
-  let { emptyMass, presetEmptyMass, maxTakeoffMass, presetMaxTakeoffMass } =
+  let { emptyMass, emptyMassFromPreset, presetEmptyMass, maxTakeoffMass, presetMaxTakeoffMass } =
     $derived(configuration);
   let quantity = $derived(massQuantity(units.mass));
 
@@ -48,20 +49,20 @@
     {/if}
     <Card>
       <div class="fields">
-        <PresetTextField
+        <!-- The typical mass is only a placeholder, so that the pilot can confirm it with the same number. -->
+        <SavedTextField
           label={m.empty_mass_label()}
           unit={quantity.unit}
-          placeholder={m.mass_unknown()}
+          placeholder={massText(presetEmptyMass) ?? m.mass_unknown()}
           inputmode="decimal"
-          value={massText(emptyMass) ?? ''}
-          presetValue={massText(presetEmptyMass)}
-          hint={() =>
-            presetEmptyMass !== null && emptyMass === presetEmptyMass
+          value={emptyMassFromPreset ? '' : (massText(emptyMass) ?? '')}
+          hint={(text) =>
+            text === '' && presetEmptyMass !== null
               ? m.typical_empty_mass_hint()
               : m.empty_mass_hint()}
           {validate}
           onSave={(text) =>
-            onChange({ type: 'emptyMass', configurationId, emptyMass: parseMass(text) })}
+            onChange({ type: 'emptyMass', configurationId, emptyMass: parseMass(text || null) })}
         />
         <SavedArmField
           label={m.empty_arm_label()}

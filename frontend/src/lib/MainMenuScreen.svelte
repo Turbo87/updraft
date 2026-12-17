@@ -11,8 +11,8 @@
   type DisplayValue = { value: string; unit: string };
 
   type Props = {
-    /** The registration of the active aircraft. */
-    aircraft?: string;
+    /** The active aircraft. The summary is its type with the active configuration. */
+    aircraft?: { registration: string; summary: string };
     /** The name of the active pilot. */
     pilot?: string;
     macCready: DisplayValue;
@@ -107,9 +107,9 @@
         <ListRow
           href={resolve('/aircraft')}
           icon="i-mdi-airplane"
-          label={m.aircraft_heading()}
+          label={aircraft?.registration ?? m.aircraft_heading()}
+          detail={aircraft?.summary}
           size="large"
-          value={aircraft ?? ''}
         />
       </div>
     </Card>

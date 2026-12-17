@@ -154,8 +154,7 @@ fn stored_values_round_trip_as_json() {
       "qnh": 1008.0,
       "load": {
         "secondPerson": null,
-        "baggage": 0.0,
-        "fuelLiters": 0.0
+        "baggage": 0.0
       }
     }
     "#);

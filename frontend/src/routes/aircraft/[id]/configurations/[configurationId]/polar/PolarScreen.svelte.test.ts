@@ -245,9 +245,7 @@ describe('PolarScreen.svelte', () => {
   it('accepts values for an unknown preset', async () => {
     let { onChange } = await renderScreen(withoutValues);
     await expect.element(page.getByText(/does not know the preset/)).toBeVisible();
-    await expect
-      .element(page.getByText('Without a polar, Updraft shows no netto and no arrival heights.'))
-      .toBeVisible();
+    await expect.element(page.getByText(/^Without a polar, Updraft shows no netto/)).toBeVisible();
 
     for (let [index, values] of [
       ['90', '0.6'],

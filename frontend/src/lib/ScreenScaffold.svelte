@@ -1,6 +1,14 @@
+<script module lang="ts">
+  /** The scroll position in CSS pixels at which the pilot left each screen, by its path. */
+  const scrollPositions: Record<string, number> = {};
+</script>
+
 <script lang="ts">
+  import type { AfterNavigate } from '$app/navigation';
   import type { ResolvedPathname } from '$app/types';
   import type { Snippet } from 'svelte';
+
+  import { afterNavigate, beforeNavigate } from '$app/navigation';
 
   type BackTarget =
     | { backHref: ResolvedPathname; onBack?: never }
@@ -26,6 +34,25 @@
     title,
     subtitle,
   }: Props = $props();
+
+  let main = $state<HTMLElement>();
+
+  /** The back control is a link, so its navigation is not a step back in the browser history. */
+  function goesBack(navigation: AfterNavigate): boolean {
+    if (navigation.type === 'popstate') return true;
+    if (navigation.type !== 'link') return false;
+    let { target } = navigation.event;
+    return target instanceof Element && target.closest('.back-control') !== null;
+  }
+
+  // SvelteKit restores only the scroll position of the window, but here `main` scrolls.
+  beforeNavigate(({ from }) => {
+    if (from && main) scrollPositions[from.url.pathname] = main.scrollTop;
+  });
+  afterNavigate((navigation) => {
+    if (!navigation.to || !main || !goesBack(navigation)) return;
+    main.scrollTop = scrollPositions[navigation.to.url.pathname] ?? 0;
+  });
 </script>
 
 <div class="screen-scaffold" class:responsive-actions={responsiveActions}>
@@ -50,7 +77,7 @@
 
   <!-- The scrolling region must be keyboard-focusable. -->
   <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-  <main class={{ 'without-actions': !actions }} tabindex="0">
+  <main bind:this={main} class={{ 'without-actions': !actions }} tabindex="0">
     <div class="content">{@render children()}</div>
   </main>
 

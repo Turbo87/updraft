@@ -16,6 +16,11 @@ export class QuantityField {
     return parseQuantity(this.text, this.quantity);
   }
 
+  /** Whether the field has a text that does not stand for the stored value. */
+  differsFrom(stored: number | null | undefined): boolean {
+    return this.text.trim() !== '' && (this.value === null || this.value !== stored);
+  }
+
   fill(value: number | null | undefined): void {
     this.#filled =
       value == null ? null : { value, text: formatDisplayQuantity(value, this.quantity) };

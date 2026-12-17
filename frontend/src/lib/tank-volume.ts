@@ -56,13 +56,12 @@ export function tankVolumeResolution(capacityLiters: number, unit: VolumeUnit): 
 }
 
 /**
- * Returns the step in the display unit for a button that corrects one tank. A larger
- * tank has a larger step.
+ * Returns the step in the display unit for a button that corrects one tank. A small tank
+ * has a smaller step.
  */
 export function tankVolumeStep(capacityLiters: number, unit: VolumeUnit): number {
   if (capacityLiters <= MAX_SMALL_CAPACITY) return unit === 'L' ? 0.5 : 0.1;
-  if (capacityLiters < 50) return unit === 'L' ? 1 : 0.2;
-  return unit === 'L' ? 5 : 1;
+  return unit === 'L' ? 1 : 0.2;
 }
 
 /** Returns the amount after a step in the display unit, from zero to the capacity. */

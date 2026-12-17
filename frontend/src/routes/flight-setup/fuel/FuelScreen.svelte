@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { LoadChange } from '#lib/protocol/generated/LoadChange.js';
+  import type { AircraftChange } from '#lib/protocol/generated/AircraftChange.js';
   import type { PublishedAircraft } from '#lib/protocol/generated/PublishedAircraft.js';
   import type { PublishedLoad } from '#lib/protocol/generated/PublishedLoad.js';
   import type { UnitSettings } from '#lib/protocol/generated/UnitSettings.js';
@@ -22,7 +22,8 @@
     /** The wing loading in kg/m², or `null` without a wing area. */
     wingLoading: number | null;
     units: UnitSettings;
-    onChange: (change: LoadChange) => Promise<void>;
+    /** Changes the active aircraft. Rejects if the change failed. */
+    onChange: (change: AircraftChange) => Promise<void>;
     onEnterCapacity: () => void;
     onEnterValue: (value: AircraftValue) => void;
   };
@@ -50,10 +51,10 @@
           <Button size="large" onclick={onEnterCapacity}>{m.enter_fuel_capacity()}</Button>
         {:else}
           <TankRow
-            tank={{ name: m.fuel_label(), capacityLiters, liters: load.fuelLiters }}
+            tank={{ name: m.fuel_label(), capacityLiters, liters: aircraft.fuelOnBoardLiters }}
             unit={units.volume}
             contents="fuel"
-            setLiters={(liters) => onChange({ type: 'fuel', liters })}
+            setLiters={(liters) => onChange({ type: 'fuelOnBoard', liters })}
           />
         {/if}
       </div>

@@ -93,14 +93,13 @@ describe('FlightSetupScreen.svelte', () => {
     let aircraft = { ...ls8!, engine: { type: 'selfLaunch' as const, drive: 'petrol' as const } };
     let screen = await render(FlightSetupScreen, {
       ...props,
-      aircraft: { ...aircraft, fuel },
-      load: loadFixture({ fuelLiters: 12 }),
+      aircraft: { ...aircraft, fuel, fuelOnBoardLiters: 12 },
     });
     await expect
       .element(page.getByRole('link', { name: 'Fuel 12 L' }))
       .toHaveAttribute('href', '/flight-setup/fuel');
 
-    await screen.rerender({ load: loadFixture() });
+    await screen.rerender({ aircraft: { ...aircraft, fuel } });
     await expect.element(page.getByRole('link', { name: 'Fuel None' })).toBeVisible();
 
     await screen.rerender({ aircraft: { ...aircraft, fuel: NO_FUEL } });

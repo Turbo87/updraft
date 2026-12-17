@@ -4,7 +4,7 @@ use std::path::PathBuf;
 use updraft_core::{
     AddAircraft, AddAircraftConfiguration, AddAircraftError, Aircraft, AircraftChange,
     AircraftConfiguration, AircraftConfigurationId, AircraftConfigurationSource, AircraftId,
-    AircraftPresetFamily, AircraftProfiles, AircraftSuggestions, ChangeAircraft, Fuel,
+    AircraftPresetFamily, AircraftProfiles, AircraftSuggestions, ChangeAircraft, Fuel, FuelAmount,
     GetFlarmnetDatabase, NewAircraft, PolarPreview, PolarValues, RemoveAircraft,
     RemoveAircraftConfiguration, SeatArms, SelectAircraft, Vne, VneLimit,
 };
@@ -129,6 +129,7 @@ pub async fn add_aircraft(
         baggage_arm_meters: None,
         engine: None,
         fuel: Fuel::default(),
+        fuel_on_board_liters: FuelAmount::default(),
         equipment: None,
         equipment_on_board: None,
         trim_ballast: None,
@@ -635,6 +636,11 @@ mod tests {
                 }),
             ),
             (
+                json!({ "type": "fuelOnBoard", "liters": 12.5 }),
+                "fuelOnBoardLiters",
+                json!(12.5),
+            ),
+            (
                 json!({ "type": "equipment", "equipment": [battery.clone()] }),
                 "equipment",
                 json!([battery]),
@@ -677,6 +683,7 @@ mod tests {
             json!("The aircraft has no registration")
         );
         assert_err!(change(json!({ "type": "addRadioId", "radioId": "DD00" })));
+        assert_err!(change(json!({ "type": "fuelOnBoard", "liters": -1.0 })));
     }
 
     #[tokio::test(flavor = "multi_thread")]

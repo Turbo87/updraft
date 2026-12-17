@@ -21,7 +21,7 @@
 <Story name="Current values" asChild>
   <div class="main-menu-story">
     <MainMenuScreen
-      aircraft="D-0008"
+      aircraft={{ registration: 'D-0008', summary: 'LS 8, 18 m' }}
       pilot="Otto"
       macCready={{ value: '1.5', unit: 'm/s' }}
       bugs={10}

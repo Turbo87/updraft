@@ -1,3 +1,4 @@
+import type { CenterOfGravityUnit } from '#lib/protocol/generated/CenterOfGravityUnit.js';
 import type { MassUnit } from '#lib/protocol/generated/MassUnit.js';
 import type { VolumeUnit } from '#lib/protocol/generated/VolumeUnit.js';
 import type { WingLoadingUnit } from '#lib/protocol/generated/WingLoadingUnit.js';
@@ -9,6 +10,7 @@ import { convertAltitude, convertSpeed, convertVerticalSpeed } from './units.js'
 const KILOGRAMS_PER_POUND = 0.45359237;
 const SQUARE_METERS_PER_SQUARE_FOOT = 0.3048 ** 2;
 const LITERS_PER_US_GALLON = 3.785411784;
+const METERS_PER_INCH = 0.0254;
 
 /** How a field shows a value in SI units or liters and reads it back. */
 export type Quantity = {
@@ -76,6 +78,13 @@ export function volumeQuantity(unit: VolumeUnit): Quantity {
   return unit === 'L'
     ? { unit, factor: 1, decimals: { min: 0, max: 1 } }
     : { unit, factor: 1 / LITERS_PER_US_GALLON, decimals: { min: 0, max: 2 } };
+}
+
+/** Returns the quantity for an arm or a limit of the center of gravity in meters. */
+export function centerOfGravityQuantity(unit: CenterOfGravityUnit): Quantity {
+  return unit === 'mm'
+    ? { unit, factor: 1000, decimals: { min: 0, max: 1 } }
+    : { unit, factor: 1 / METERS_PER_INCH, decimals: { min: 0, max: 2 } };
 }
 
 /** A handicap such as the DMSt index. It has no unit. */

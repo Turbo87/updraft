@@ -82,10 +82,14 @@
     testMode = false,
   }: Props = $props();
 
+  let audioPanel = $derived(page.state.audioPanel ?? false);
+
   function setAudioPanel(open: boolean) {
     if (open) {
       void goto(resolve('/'), { shallow: true, state: { audioPanel: true } });
-    } else if (page.state.audioPanel) {
+    } else if (audioPanel) {
+      // Another status can arrive before Back updates the page state.
+      audioPanel = false;
       history.back();
     }
   }
@@ -133,7 +137,7 @@
         >
           {#if audio}
             <AudioControl
-              bind:open={() => page.state.audioPanel ?? false, setAudioPanel}
+              bind:open={() => audioPanel, setAudioPanel}
               status={audio}
               onStop={() => client.setDebugAudio(false)}
             />

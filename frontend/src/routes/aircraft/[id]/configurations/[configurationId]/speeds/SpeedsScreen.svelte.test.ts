@@ -109,7 +109,7 @@ describe('SpeedsScreen.svelte', () => {
     renderScreen({ ...NO_SPEEDS, vra: 50 });
 
     await expect.element(button('Stall speed Not set')).toBeVisible();
-    await expect.element(button('Maneuvering Same as VRA 180 km/h')).toBeVisible();
+    await expect.element(button('Maneuvering Same as rough air 180 km/h')).toBeVisible();
     await expect.element(button('VNE Not set')).toBeVisible();
     await expect.element(page.getByRole('img')).not.toBeInTheDocument();
     await expect.element(page.getByRole('definition')).not.toBeInTheDocument();

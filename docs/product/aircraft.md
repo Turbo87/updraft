@@ -555,9 +555,9 @@ the current bugs and the [takeoff mass](flight-setup.md#takeoff-mass). A change 
 aircraft updates both immediately. It keeps the bugs and the [water that
 fits](#water-in-the-tanks). It also keeps the [load that fits](flight-setup.md#load).
 
-Without a polar, Updraft shows no netto, no relative vario, and no arrival
-heights. This occurs for an aircraft without a preset and for a preset that
-Updraft does not know, until the pilot enters a polar.
+Without a polar, Updraft shows no netto, no relative vario, no arrival heights, no
+speed to fly, and no glide ratio. This occurs for an aircraft without a preset and for a
+preset that Updraft does not know, until the pilot enters a polar.
 
 ## Ownership and updates
 

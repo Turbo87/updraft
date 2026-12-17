@@ -1,13 +1,14 @@
 <!--
 @component
 The amount in one tank, with a bar and with a button on each side for small
-corrections.
+corrections. A hold on a button keeps changing the amount.
 -->
 
 <script lang="ts">
   import type { VolumeUnit } from '#lib/protocol/generated/VolumeUnit.js';
 
   import { m } from '#lib/paraglide/messages.js';
+  import { pressAndHold } from '#lib/press-and-hold.js';
   import { formatDisplayNumber } from '#lib/quantity.js';
   import { SelectedValue } from '#lib/selected-value.svelte.js';
   import {
@@ -54,7 +55,7 @@ corrections.
     type="button"
     aria-label={m.value_decrease(stepLabel)}
     disabled={amount.shown <= 0}
-    onclick={() => change(-step)}
+    {@attach pressAndHold(() => change(-step))}
   >
     <span aria-hidden="true" class="i-mdi-minus-thick"></span>
   </button>
@@ -80,7 +81,7 @@ corrections.
     type="button"
     aria-label={m.value_increase(stepLabel)}
     disabled={amount.shown >= tank.capacityLiters}
-    onclick={() => change(step)}
+    {@attach pressAndHold(() => change(step))}
   >
     <span aria-hidden="true" class="i-mdi-plus-thick"></span>
   </button>
@@ -146,6 +147,9 @@ corrections.
     cursor: pointer;
     /* Fast taps must not zoom the page. */
     touch-action: manipulation;
+    /* A hold must not select text or open a menu. */
+    user-select: none;
+    -webkit-touch-callout: none;
   }
 
   button:active:not(:disabled) {

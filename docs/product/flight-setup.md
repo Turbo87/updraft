@@ -64,8 +64,9 @@ water dump.
 ## Fuel
 
 The page at `/flight-setup/fuel` has a bar for the fuel, up to the [fuel
-capacity](aircraft.md#engine) of the aircraft. A button on each side changes the fuel in
-small steps, as for a water tank. Updraft saves each change immediately.
+capacity](aircraft.md#engine) of the aircraft. The buttons on each side work like the
+ones [for a water tank](flight-view.md#performance-sheet). Updraft saves each change
+immediately.
 
 While the fuel capacity is not known, the first page shows "Capacity not set". The page for
 the fuel then has no bar, but a button that opens the page with the [fuel

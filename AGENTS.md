@@ -17,6 +17,8 @@ This file contains project rules that agents often miss. Keep changes small, spe
 
 Use `docs/README.md` as the documentation entry point. Use `docs/architecture.md` for current system boundaries. Use GitHub issues for planned work.
 
+Read `docs/users.md` before you design or change user-visible behavior, defaults, or stored settings.
+
 Git history contains earlier designs and dated implementation specifications.
 Do not recover them as current requirements. Report a missing or unclear
 current requirement instead of combining historical designs.

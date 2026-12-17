@@ -36,6 +36,7 @@ describe('FlightSetupScreen.svelte', () => {
       ['D-0008 LS 8, 15 m', '/aircraft'],
       ['Crew and baggage 85 kg', '/flight-setup/crew'],
       ['Water 100 L', '/flight-setup/water'],
+      ['Equipment and ballast Nothing on board', '/flight-setup/equipment'],
     ]) {
       await expect.element(page.getByRole('link', { name })).toHaveAttribute('href', href);
     }
@@ -57,6 +58,34 @@ describe('FlightSetupScreen.svelte', () => {
     // The aircraft has only one configuration and no tanks.
     await expect.element(page.getByRole('link', { name: /^D-0021 ASK 21$/ })).toBeVisible();
     await expect.element(page.getByRole('link', { name: /^Water/ })).not.toBeInTheDocument();
+  });
+
+  it('names the equipment and the trim ballast on board', async () => {
+    let [front, fin] = ls8!.presetEquipment;
+    let ballast = ls8!.presetTrimBallast[0]!;
+    let equipment = [
+      { item: front!, onBoard: false },
+      { item: fin!, onBoard: true },
+    ];
+    let trimBallast = [{ ballast, pieces: 2, maxPieces: 3 }];
+    let screen = await render(FlightSetupScreen, {
+      ...props,
+      aircraft: { ...ls8!, equipment, trimBallast },
+    });
+    await expect
+      .element(page.getByRole('link', { name: 'Equipment and ballast Fin battery, Nose 5 kg' }))
+      .toBeVisible();
+
+    await screen.rerender({ aircraft: { ...ls8!, equipment, trimBallast: [] } });
+    await expect.element(page.getByRole('link', { name: /^Equipment Fin battery$/ })).toBeVisible();
+
+    await screen.rerender({ aircraft: { ...ls8!, equipment: [], trimBallast } });
+    await expect.element(page.getByRole('link', { name: 'Trim ballast Nose 5 kg' })).toBeVisible();
+
+    await screen.rerender({ aircraft: { ...ls8!, equipment: [], trimBallast: [] } });
+    await expect
+      .element(page.getByRole('link', { name: /ballast|^Equipment/i }))
+      .not.toBeInTheDocument();
   });
 
   it('says that the tanks are empty', async () => {

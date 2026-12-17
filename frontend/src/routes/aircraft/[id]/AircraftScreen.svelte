@@ -14,6 +14,7 @@
   import ScreenScaffold from '#lib/ScreenScaffold.svelte';
   import SheetDialog from '#lib/SheetDialog.svelte';
   import { configurationName, configurationSummary } from '../configuration-label.js';
+  import { engineSummary } from '../engine-label.js';
   import { equipmentSummary } from '../equipment-label.js';
   import Nameplate from '../Nameplate.svelte';
   import { seatsLabel } from '../seats-label.js';
@@ -68,6 +69,14 @@
         icon="i-mdi-seat"
         label={m.seats_heading()}
         detail={seatsLabel(aircraft.seats)}
+        size="large"
+      />
+      <div class="separator"></div>
+      <ListRow
+        href={resolve('/aircraft/[id]/engine', { id: aircraft.id })}
+        icon="i-mdi-engine"
+        label={m.engine_heading()}
+        detail={engineSummary(aircraft, units)}
         size="large"
       />
       <div class="separator"></div>

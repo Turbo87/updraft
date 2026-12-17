@@ -1,8 +1,8 @@
-use crate::{AircraftProfiles, Pilot, PositiveMass, PublishedEquipment, SeatLayout, Water};
+use crate::{AircraftProfiles, Engine, Pilot, PositiveMass, PublishedEquipment, SeatLayout, Water};
 use serde::{Deserialize, Deserializer, Serialize};
 use updraft_units::Mass;
 
-/// The second person and the baggage on board, which the pilot sets for one flight.
+/// The second person, the baggage, and the fuel on board, which the pilot sets for one flight.
 ///
 /// The pilot is always on board. [`Pilot::mass`] has the mass of the pilot.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Deserialize, Serialize)]
@@ -11,6 +11,7 @@ pub struct Load {
     /// `None` if the pilot flies alone.
     pub second_person: Option<SecondPerson>,
     pub baggage: BaggageMass,
+    pub fuel_liters: FuelAmount,
 }
 
 /// The second person in an aircraft with two seats.
@@ -51,6 +52,10 @@ pub enum LoadChange {
     Baggage {
         baggage: BaggageMass,
     },
+    /// Changes the fuel, up to the fuel capacity of the aircraft.
+    Fuel {
+        liters: FuelAmount,
+    },
 }
 
 impl Load {
@@ -81,13 +86,20 @@ impl Load {
                 }
             }
             LoadChange::Baggage { baggage } => self.baggage = baggage,
+            LoadChange::Fuel { liters } => self.fuel_liters = liters,
         }
         self
     }
 
-    /// Returns the load that fits the seats. With one seat, nobody else is on board.
-    pub fn reduced_to_fit(mut self, seats: SeatLayout) -> Self {
-        match seats {
+    /// Returns the load that fits the active aircraft.
+    ///
+    /// With one seat, nobody else is on board. Without a known fuel capacity, the aircraft
+    /// has no fuel.
+    pub fn reduced_to_fit(mut self, aircraft: &AircraftProfiles) -> Self {
+        let capacity = aircraft.active_fuel_capacity();
+        let capacity = capacity.map_or(0., |capacity| capacity.0);
+        self.fuel_liters = FuelAmount(self.fuel_liters.0.min(capacity));
+        match aircraft.active_seats() {
             SeatLayout::One => self.second_person = None,
             SeatLayout::Tandem => {}
             SeatLayout::SideBySide => {
@@ -104,6 +116,7 @@ impl Load {
         PublishedLoad {
             second_person: self.second_person,
             baggage: self.baggage,
+            fuel_liters: self.fuel_liters,
             takeoff_mass,
         }
     }
@@ -117,6 +130,8 @@ pub struct PublishedLoad {
     /// `null` if the pilot flies alone.
     pub second_person: Option<SecondPerson>,
     pub baggage: BaggageMass,
+    /// It is zero while the fuel capacity of the active aircraft is not known.
+    pub fuel_liters: FuelAmount,
     /// `null` if neither the pilot nor the preset supplies the empty mass.
     pub takeoff_mass: Option<TakeoffMass>,
 }
@@ -164,6 +179,7 @@ pub enum MassPart {
     Pilot,
     SecondPerson,
     Baggage,
+    Fuel,
     /// The water in the tank with this name.
     Water {
         tank: String,
@@ -173,7 +189,8 @@ pub enum MassPart {
 impl TakeoffMass {
     /// Adds up the masses of the active configuration.
     ///
-    /// One liter of water has a mass of 1 kg.
+    /// One liter of water has a mass of 1 kg. The mass of the fuel follows from
+    /// [`Engine::fuel_density()`].
     ///
     /// Returns `None` if the configuration has no empty mass.
     pub fn new(
@@ -222,6 +239,9 @@ impl TakeoffMass {
         items.push(item(MassPart::Pilot, pilot.mass.0));
         items.extend(second_person.map(|person| item(MassPart::SecondPerson, person.mass.0)));
         items.push(item(MassPart::Baggage, load.baggage.0));
+        let fuel_density = aircraft.active_engine().and_then(Engine::fuel_density);
+        items
+            .extend(fuel_density.map(|density| item(MassPart::Fuel, load.fuel_liters.0 * density)));
         items.extend(water);
         items.retain(|item| item.kilograms > 0.);
 
@@ -268,3 +288,33 @@ impl TryFrom<f64> for BaggageMass {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
 #[error("The mass of the baggage must be finite and nonnegative")]
 pub struct InvalidBaggageMass;
+
+/// A finite, nonnegative amount of fuel in liters. Deserialization fails for other
+/// numbers.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct FuelAmount(f64);
+
+impl<'de> Deserialize<'de> for FuelAmount {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        f64::deserialize(deserializer)?
+            .try_into()
+            .map_err(serde::de::Error::custom)
+    }
+}
+
+impl TryFrom<f64> for FuelAmount {
+    type Error = InvalidFuelAmount;
+
+    fn try_from(liters: f64) -> Result<Self, InvalidFuelAmount> {
+        if liters.is_finite() && liters >= 0. {
+            Ok(Self(liters))
+        } else {
+            Err(InvalidFuelAmount)
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
+#[error("The amount of fuel must be finite and nonnegative")]
+pub struct InvalidFuelAmount;

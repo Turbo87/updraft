@@ -10,9 +10,14 @@
     presetValue: string | null;
     /** Saves the text. `null` is an empty field or the value of the preset. */
     onSave: (text: string | null) => Promise<void>;
+    /**
+     * The name of a button that changes the sign. The number keyboard of some phones has no
+     * minus key. Without this name, the field has no such button.
+     */
+    signLabel?: string;
   };
 
-  let { presetValue, onSave, ...props }: Props = $props();
+  let { presetValue, onSave, signLabel, ...props }: Props = $props();
 
   let field = $state<SavedTextField>();
 
@@ -20,10 +25,25 @@
   export function replace(replacement: string): void {
     field?.replace(replacement);
   }
+
+  /** Keeps the focus in the field, so that the on-screen keyboard stays open. */
+  function keepFocus(event: MouseEvent): void {
+    event.preventDefault();
+  }
 </script>
 
 <!-- A field with a button that restores the value of the preset. -->
 <div class="preset-text-field">
+  {#if signLabel}
+    <div class="action">
+      <IconButton
+        icon="i-mdi-plus-minus-variant"
+        label={signLabel}
+        onmousedown={keepFocus}
+        onclick={() => field?.changeSign()}
+      />
+    </div>
+  {/if}
   <SavedTextField
     {...props}
     bind:this={field}
@@ -46,7 +66,7 @@
     gap: var(--space-3);
   }
 
-  .preset-text-field > :global(:first-child) {
+  .preset-text-field > :global(form) {
     flex: 1;
     min-width: 0;
   }

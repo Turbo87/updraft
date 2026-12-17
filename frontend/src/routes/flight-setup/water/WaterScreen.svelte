@@ -9,7 +9,7 @@
   import { m } from '#lib/paraglide/messages.js';
   import ResponsiveCard from '#lib/ResponsiveCard.svelte';
   import ScreenScaffold from '#lib/ScreenScaffold.svelte';
-  import TankWaterRow from '#lib/TankWaterRow.svelte';
+  import TankRow from '#lib/TankRow.svelte';
   import TotalWaterBar from '#lib/TotalWaterBar.svelte';
   import TakeoffMassCard from '../TakeoffMassCard.svelte';
 
@@ -52,7 +52,7 @@
         <!-- With one tank, the bar above already changes this tank. -->
         {#if tanks.length > 1}
           {#each tanks as tank (tank.name)}
-            <TankWaterRow
+            <TankRow
               {tank}
               unit={units.volume}
               setLiters={(liters) => setTankWater(tank.name, liters)}

@@ -9,7 +9,7 @@
   import { m } from '#lib/paraglide/messages.js';
   import { getLocale } from '#lib/paraglide/runtime.js';
   import { formatDisplayQuantity, macCreadyQuantity } from '#lib/quantity.js';
-  import { formatWater } from '#lib/water.js';
+  import { formatTankVolume } from '#lib/tank-volume.js';
 
   const { aircraft, client, glidePerformance, load, pilots, qnh, settings } = getAppContext();
 
@@ -36,7 +36,7 @@
     if (tanks.length === 0) return null;
     let liters = tanks.reduce((total, tank) => total + tank.liters, 0);
     let capacity = tanks.reduce((total, tank) => total + tank.capacityLiters, 0);
-    return { value: formatWater(liters, capacity, unit), unit };
+    return { value: formatTankVolume(liters, capacity, unit), unit };
   });
   const tooHeavy = $derived.by(() => {
     let { takeoffMass } = load.current;

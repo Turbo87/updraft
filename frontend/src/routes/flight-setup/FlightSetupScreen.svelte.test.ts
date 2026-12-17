@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 import { page } from 'vitest/browser';
 
-import { fleetFixture } from '#lib/aircraft.fixture.js';
+import { fleetFixture, NO_FUEL } from '#lib/aircraft.fixture.js';
 import { glidePerformanceFixture } from '#lib/glide-performance.fixture.js';
 import { loadFixture } from '#lib/load.fixture.js';
 import { pilotsFixture } from '#lib/pilots.fixture.js';
@@ -86,6 +86,30 @@ describe('FlightSetupScreen.svelte', () => {
     await expect
       .element(page.getByRole('link', { name: /ballast|^Equipment/i }))
       .not.toBeInTheDocument();
+  });
+
+  it('shows the fuel only for an engine that needs fuel', async () => {
+    let fuel = { capacityLiters: 22, consumptionLitersPerHour: 20, armMeters: 0.335 };
+    let aircraft = { ...ls8!, engine: { type: 'selfLaunch' as const, drive: 'petrol' as const } };
+    let screen = await render(FlightSetupScreen, {
+      ...props,
+      aircraft: { ...aircraft, fuel },
+      load: loadFixture({ fuelLiters: 12 }),
+    });
+    await expect
+      .element(page.getByRole('link', { name: 'Fuel 12 L' }))
+      .toHaveAttribute('href', '/flight-setup/fuel');
+
+    await screen.rerender({ load: loadFixture() });
+    await expect.element(page.getByRole('link', { name: 'Fuel None' })).toBeVisible();
+
+    await screen.rerender({ aircraft: { ...aircraft, fuel: NO_FUEL } });
+    await expect.element(page.getByRole('link', { name: 'Fuel Capacity not set' })).toBeVisible();
+
+    for (let engine of [null, { type: 'sustainer' as const, drive: 'electric' as const }]) {
+      await screen.rerender({ aircraft: { ...ls8!, engine, fuel } });
+      await expect.element(page.getByRole('link', { name: /^Fuel/ })).not.toBeInTheDocument();
+    }
   });
 
   it('says that the tanks are empty', async () => {

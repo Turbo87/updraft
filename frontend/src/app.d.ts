@@ -16,7 +16,10 @@ declare global {
        * the map inspector. Only the Main Menu and the control sheets set it.
        */
       openedFromMap?: boolean;
-      /** Tells whether the flight setup opened the page. Only the page for the masses uses it. */
+      /**
+       * Tells whether the flight setup opened the page. Only the pages for the masses and
+       * for the engine use it.
+       */
       openedFromFlightSetup?: boolean;
       /** The number of history entries since the first page for adding an aircraft. */
       addAircraftDepth?: number;

@@ -190,7 +190,7 @@ the map rendering of the current flight recording. Also called snail trail.
 full pieces of ballast in one holder of the aircraft that correct the center of gravity. An aircraft can have several holders, for example in the nose and in the fin. This is not the water ballast.
 
 **Values of the day**:
-the values that the pilot sets for one flight, such as MC, bugs, the water in each tank, the QNH, and the baggage. They do not belong to the aircraft.
+the values that the pilot sets for one flight, such as MC, bugs, the water in each tank, the QNH, the baggage, and the fuel. They do not belong to the aircraft.
 
 **Vario**:
 the total-energy vertical speed. It excludes altitude changes that come from airspeed changes. Also called compensated vario.

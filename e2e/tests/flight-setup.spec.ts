@@ -102,6 +102,29 @@ test('adds equipment to the aircraft and takes it on board', async ({ page, app 
   ]);
 });
 
+test('enters the fuel capacity and then the fuel', async ({ page, app }) => {
+  let fleet = fleetFixture();
+  let [ls8, ...others] = fleet.aircraft;
+  let fuel = { capacityLiters: null, consumptionLitersPerHour: 69, armMeters: null };
+  let jet = { ...ls8!, engine: { type: 'sustainer' as const, drive: 'jet' as const }, fuel };
+  await app.open('/flight-setup');
+  await app.emit({ topic: 'aircraft', value: { ...fleet, aircraft: [jet, ...others] } });
+  await page.getByRole('link', { name: 'Fuel Capacity not set' }).click();
+  await page.getByRole('button', { name: 'Enter fuel capacity' }).click();
+  await page.getByRole('textbox', { name: 'Fuel capacity' }).fill('22');
+  // The system Back button also saves the capacity.
+  await page.goBack();
+
+  await expect(page).toHaveURL(/\/flight-setup\/fuel/);
+  let known = { ...jet, fuel: { ...fuel, capacityLiters: 22 } };
+  await app.emit({ topic: 'aircraft', value: { ...fleet, aircraft: [known, ...others] } });
+  await page.getByRole('button', { name: 'Increase Fuel by 1 L' }).click();
+  expect(await app.settingsCommands()).toEqual([
+    ['changeAircraft', ls8!.id, { type: 'fuelCapacity', capacityLiters: 22 }],
+    ['changeLoad', { type: 'fuel', liters: 1 }],
+  ]);
+});
+
 test('returns from the aircraft list to the page that opened it', async ({ page, app }) => {
   await app.open('/menu');
   await page.getByRole('link', { name: 'Flight setup' }).click();

@@ -1,6 +1,7 @@
 import type { AircraftSpeeds } from '#lib/protocol/generated/AircraftSpeeds.js';
 import type { Equipment } from '#lib/protocol/generated/Equipment.js';
 import type { Flaps } from '#lib/protocol/generated/Flaps.js';
+import type { Fuel } from '#lib/protocol/generated/Fuel.js';
 import type { PublishedAircraft } from '#lib/protocol/generated/PublishedAircraft.js';
 import type { PublishedAircraftConfiguration } from '#lib/protocol/generated/PublishedAircraftConfiguration.js';
 import type { PublishedAircraftProfiles } from '#lib/protocol/generated/PublishedAircraftProfiles.js';
@@ -32,6 +33,12 @@ const ASK21_TRIM_BALLAST: TrimBallast = {
   maxMass: 12,
   pieceMass: 1,
   armMeters: -1.64,
+};
+
+export const NO_FUEL: Fuel = {
+  capacityLiters: null,
+  consumptionLitersPerHour: null,
+  armMeters: null,
 };
 
 export const NO_SPEEDS: AircraftSpeeds = {
@@ -143,6 +150,10 @@ export function aircraftFixture(): PublishedAircraftProfiles {
         presetTypeName: 'LS 8',
         seats: 'one',
         presetSeats: 'one',
+        engine: { type: 'none' },
+        presetEngine: { type: 'none' },
+        fuel: NO_FUEL,
+        presetFuel: NO_FUEL,
         ...presetLoading(LS8_EQUIPMENT, LS8_TRIM_BALLAST),
         configurations: [
           presetConfiguration(
@@ -181,6 +192,10 @@ export function fleetFixture(): PublishedAircraftProfiles {
         presetTypeName: 'LS 8',
         seats: 'one',
         presetSeats: 'one',
+        engine: { type: 'none' },
+        presetEngine: { type: 'none' },
+        fuel: NO_FUEL,
+        presetFuel: NO_FUEL,
         ...presetLoading(LS8_EQUIPMENT, LS8_TRIM_BALLAST),
         configurations: [
           presetConfiguration(
@@ -219,6 +234,10 @@ export function fleetFixture(): PublishedAircraftProfiles {
         presetTypeName: 'ASK 21',
         seats: 'tandem',
         presetSeats: 'tandem',
+        engine: { type: 'none' },
+        presetEngine: { type: 'none' },
+        fuel: NO_FUEL,
+        presetFuel: NO_FUEL,
         ...presetLoading([], ASK21_TRIM_BALLAST),
         configurations: [
           presetConfiguration(

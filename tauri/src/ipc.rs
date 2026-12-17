@@ -1029,7 +1029,7 @@ mod tests {
     }
 
     #[tokio::test(flavor = "multi_thread")]
-    async fn load_command_validates_masses() {
+    async fn load_command_validates_masses_and_fuel() {
         let app = app();
         let change = |change| invoke(&app, "change_load", json!({ "change": change }));
         for valid in [
@@ -1037,12 +1037,14 @@ mod tests {
             json!({ "type": "secondPersonOnBoard", "onBoard": true }),
             json!({ "type": "secondPersonMass", "mass": 70.5 }),
             json!({ "type": "baggage", "baggage": 0.0 }),
+            json!({ "type": "fuel", "liters": 12.5 }),
         ] {
             claims::assert_ok!(change(valid));
         }
         for invalid in [
             json!({ "type": "secondPersonMass", "mass": 0.0 }),
             json!({ "type": "baggage", "baggage": -1.0 }),
+            json!({ "type": "fuel", "liters": -1.0 }),
         ] {
             claims::assert_err!(change(invalid));
         }

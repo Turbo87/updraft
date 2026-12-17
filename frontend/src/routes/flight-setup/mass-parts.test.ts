@@ -10,9 +10,12 @@ describe('barSegments()', () => {
       { part: { type: 'trimBallast', name: 'Nose' }, kilograms: 5 },
       { part: { type: 'secondPerson' }, kilograms: 70 },
       { part: { type: 'baggage' }, kilograms: 5 },
+      { part: { type: 'fuel' }, kilograms: 15.2 },
       { part: { type: 'water', tank: 'Wing' }, kilograms: 150 },
       { part: { type: 'water', tank: 'Tail' }, kilograms: 4 },
     ]);
-    expect(barSegments(items).map(({ kilograms }) => kilograms)).toEqual([262.5, 7.7, 155, 5, 154]);
+    expect(barSegments(items).map(({ kilograms }) => kilograms)).toEqual([
+      262.5, 7.7, 155, 5, 15.2, 154,
+    ]);
   });
 });

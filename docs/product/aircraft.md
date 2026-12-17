@@ -14,7 +14,7 @@ does not have an own value.
 
 An aircraft without a preset stores all its values. Its first configuration has no
 name. The polar, the wing area, the water tanks, the speeds, the flap settings, the
-handicaps, the masses, and the seats are empty until the pilot enters them. It has no
+handicaps, the masses, the seats, and the engine are empty until the pilot enters them. It has no
 equipment and no trim ballast at first.
 
 The name of a configuration can replace the name from the preset. All
@@ -42,8 +42,9 @@ name. Instead, one button selects the aircraft. On the active aircraft, this but
 stays and shows "Active", so that the list does not move after a selection.
 
 The edit button opens the page of the aircraft at `/aircraft/<id>`. It links to
-the [identity page](#identity-page), the [seats](#seats), the [equipment and the trim
-ballast](#equipment-and-ballast), and one page for each group of values:
+the [identity page](#identity-page), the [seats](#seats), the [engine](#engine), the
+[equipment and the trim ballast](#equipment-and-ballast), and one page for each group of
+values:
 
 - The [polar and the wing area](#polar-and-wing-area). The link shows the best glide
   ratio with its speed and the wing area, for example "44 @ 102 km/h, 10.5 m²".
@@ -111,6 +112,41 @@ selection restores the value of the preset.
 
 An aircraft without a preset has no seats at first. The page then selects nothing. Until the
 pilot selects the seats, the aircraft has one seat.
+
+## Engine
+
+The page at `/aircraft/<id>/engine` selects the engine of the aircraft. All configurations
+share it. The page has two rows of buttons:
+
+- **Engine:** the use of the engine. A sustainer can extend a flight, but it cannot launch
+  the aircraft. An engine for self-launch can. An aircraft can also have no engine.
+- **Drive:** petrol, electric, or jet. This row shows only with an engine.
+
+Updraft saves a selection immediately. A new engine starts with the drive of the preset.
+Without a drive from the preset, Updraft saves the engine only after the pilot selects the
+drive. When the engine differs from the preset, the page names the engine of the preset, and
+a button restores it.
+
+An aircraft without a preset has no known engine at first, and some presets do not say
+whether the aircraft has one. The page then selects nothing.
+
+With a petrol or jet engine, the page also has three optional values for the fuel. They use
+the [display units](settings.md#display-units):
+
+- **Fuel capacity:** all fuel tanks together, without the unusable fuel. It is the limit for
+  the fuel in the [flight setup](flight-setup.md#fuel).
+- **Consumption:** the volume that the engine uses in one hour. No calculation uses it yet.
+- **Arm:** the distance behind the reference datum of the flight manual, with the same
+  button for the sign as for the [equipment](#equipment-and-ballast). No calculation uses it
+  yet.
+
+Updraft saves each value when the pilot leaves the field, like a text on the identity page.
+The capacity and the consumption must be above zero. An empty field or the button beside it
+restores the value of the preset. The fuel values stay after a change of the engine, so they
+come back with the next petrol or jet engine.
+
+An electric engine has no fuel. Batteries that the empty mass does not include are
+[equipment](#equipment-and-ballast). A change of the engine does not change the equipment.
 
 ## Equipment and ballast
 
@@ -499,11 +535,12 @@ Updraft renames an unreadable or malformed file to `aircraft.json.broken`, logs 
 and loads the example aircraft. The next write therefore does not destroy the stored data.
 A later broken file replaces the renamed one. A file without a valid active selection,
 with an unusable polar, with invalid water tanks, with invalid speeds, with invalid flap
-settings, with invalid equipment, with invalid trim ballast, with an invalid handicap, or
-with an invalid mass is malformed. A file without the registration, the competition ID,
-the radio IDs, the name of the type, the seats, the equipment, the trim ballast, the name
-of a configuration, the polar, the wing area, the water tanks, the speeds, the flap
-settings, the handicaps, or the masses is valid.
+settings, with an invalid engine, with an invalid fuel value, with invalid equipment, with
+invalid trim ballast, with an invalid handicap, or with an invalid mass is malformed. A file
+without the registration, the competition ID, the radio IDs, the name of the type, the
+seats, the engine, the fuel values, the equipment, the trim ballast, the name of a
+configuration, the polar, the wing area, the water tanks, the speeds, the flap settings, the
+handicaps, or the masses is valid.
 
 A file can contain a preset ID that Updraft does not know, for example after a
 downgrade. Updraft then logs a warning and keeps the aircraft without preset

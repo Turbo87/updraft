@@ -38,11 +38,25 @@
   let problem = $state<string>();
 
   let normalized = $derived(normalize(text));
+  let form = $state<HTMLFormElement>();
 
   /** Replaces the text and saves it. */
   export function replace(replacement: string): void {
     text = replacement;
     void save();
+  }
+
+  /**
+   * Adds or removes the minus sign of a number and saves the text. While the pilot types,
+   * the text is saved only when the pilot leaves the field.
+   */
+  export function changeSign(): void {
+    text = text.startsWith('-') ? text.slice(1) : `-${text}`;
+    problem = undefined;
+    let input = form?.querySelector('input');
+    if (input === document.activeElement) return;
+    if (text === '-') input?.focus();
+    else void save();
   }
 
   async function save(): Promise<void> {
@@ -69,7 +83,7 @@
 </script>
 
 <!-- The form makes Enter leave the field. This saves the text and closes the keyboard. -->
-<form onsubmit={leaveField}>
+<form bind:this={form} onsubmit={leaveField}>
   <TextField
     {...attributes}
     autocomplete="off"

@@ -1,40 +1,51 @@
 <!--
 @component
-The water in one tank, with a bar and with a button on each side for small
+The amount in one tank, with a bar and with a button on each side for small
 corrections.
 -->
 
 <script lang="ts">
-  import type { PublishedTankWater } from '#lib/protocol/generated/PublishedTankWater.js';
   import type { VolumeUnit } from '#lib/protocol/generated/VolumeUnit.js';
 
   import { m } from '#lib/paraglide/messages.js';
   import { formatDisplayNumber } from '#lib/quantity.js';
   import { SelectedValue } from '#lib/selected-value.svelte.js';
-  import { formatCapacity, formatWater, stepWater, waterStep } from '#lib/water.js';
-  import WaterBar from './WaterBar.svelte';
+  import {
+    formatCapacity,
+    formatTankVolume,
+    stepTankVolume,
+    tankVolumeStep,
+  } from '#lib/tank-volume.js';
+  import TankBar from './TankBar.svelte';
+
+  type Tank = {
+    name: string;
+    capacityLiters: number;
+    liters: number;
+  };
 
   type Props = {
-    tank: PublishedTankWater;
+    tank: Tank;
     unit: VolumeUnit;
-    /** Sets the water in the tank. Rejects if the change failed. */
+    contents?: 'water' | 'fuel';
+    /** Sets the amount in the tank. Rejects if the change failed. */
     setLiters: (liters: number) => Promise<void>;
   };
 
-  let { tank, unit, setLiters }: Props = $props();
+  let { tank, unit, contents = 'water', setLiters }: Props = $props();
 
-  const water = new SelectedValue(
+  const amount = new SelectedValue(
     () => tank.liters,
     (liters) => setLiters(liters),
   );
-  const step = $derived(waterStep(tank.capacityLiters, unit));
+  const step = $derived(tankVolumeStep(tank.capacityLiters, unit));
   const stepLabel = $derived({
     name: tank.name,
     step: `${formatDisplayNumber(step, { min: 0, max: 1 })} ${unit}`,
   });
 
   function change(step: number) {
-    void water.select(stepWater(water.shown, step, tank.capacityLiters, unit));
+    void amount.select(stepTankVolume(amount.shown, step, tank.capacityLiters, unit));
   }
 </script>
 
@@ -42,38 +53,41 @@ corrections.
   <button
     type="button"
     aria-label={m.value_decrease(stepLabel)}
-    disabled={water.shown <= 0}
+    disabled={amount.shown <= 0}
     onclick={() => change(-step)}
   >
     <span aria-hidden="true" class="i-mdi-minus-thick"></span>
   </button>
   <div class="bar">
-    <WaterBar
+    <TankBar
       label={tank.name}
-      liters={water.shown}
+      liters={amount.shown}
       capacityLiters={tank.capacityLiters}
       {unit}
-      onChange={(liters) => void water.select(liters)}
+      {contents}
+      onChange={(liters) => void amount.select(liters)}
     >
       <div class="text">
         <span class="name">{tank.name}</span>
         <span class="value">
-          <strong>{formatWater(water.shown, tank.capacityLiters, unit)}</strong>
+          <strong>{formatTankVolume(amount.shown, tank.capacityLiters, unit)}</strong>
           <small>/ {formatCapacity(tank.capacityLiters, unit)} {unit}</small>
         </span>
       </div>
-    </WaterBar>
+    </TankBar>
   </div>
   <button
     type="button"
     aria-label={m.value_increase(stepLabel)}
-    disabled={water.shown >= tank.capacityLiters}
+    disabled={amount.shown >= tank.capacityLiters}
     onclick={() => change(step)}
   >
     <span aria-hidden="true" class="i-mdi-plus-thick"></span>
   </button>
 </div>
-{#if water.failed}<p role="alert">{m.water_save_failed()}</p>{/if}
+{#if amount.failed}<p role="alert">
+    {contents === 'fuel' ? m.fuel_save_failed() : m.water_save_failed()}
+  </p>{/if}
 
 <style>
   .row {
@@ -86,7 +100,7 @@ corrections.
     min-width: 0;
   }
 
-  /* With large text or a long name, the water wraps below the name. */
+  /* With large text or a long name, the amount wraps below the name. */
   .text {
     display: flex;
     flex-wrap: wrap;

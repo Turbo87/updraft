@@ -1,8 +1,8 @@
 <!--
 @component
-A bar that shows how full a tank is. A horizontal drag changes the water.
+A bar that shows how full a tank is. A horizontal drag changes the amount.
 
-The drag is relative to its start, so a tap does not change the water.
+The drag is relative to its start, so a tap does not change the amount.
 -->
 
 <script lang="ts">
@@ -11,11 +11,11 @@ The drag is relative to its start, so a tap does not change the water.
 
   import {
     formatCapacity,
-    formatWater,
-    roundWater,
-    stepWater,
-    waterResolution,
-  } from '#lib/water.js';
+    formatTankVolume,
+    roundTankVolume,
+    stepTankVolume,
+    tankVolumeResolution,
+  } from '#lib/tank-volume.js';
 
   type Props = {
     /** The accessible name. */
@@ -23,13 +23,24 @@ The drag is relative to its start, so a tap does not change the water.
     liters: number;
     capacityLiters: number;
     unit: VolumeUnit;
+    /** Sets the color of the bar. */
+    contents?: 'water' | 'fuel';
     /** Runs before the first change of a drag and before each change with the keyboard. */
     onStart?: () => void;
     onChange: (liters: number) => void;
     children: Snippet;
   };
 
-  let { label, liters, capacityLiters, unit, onStart, onChange, children }: Props = $props();
+  let {
+    label,
+    liters,
+    capacityLiters,
+    unit,
+    contents = 'water',
+    onStart,
+    onChange,
+    children,
+  }: Props = $props();
 
   /** The horizontal distance in CSS pixels before a movement becomes a drag. */
   const DRAG_THRESHOLD = 4;
@@ -53,7 +64,7 @@ The drag is relative to its start, so a tap does not change the water.
       return;
     }
     let change = ((event.clientX - drag.x) / width) * capacityLiters;
-    onChange(roundWater(drag.liters + change, capacityLiters, unit));
+    onChange(roundTankVolume(drag.liters + change, capacityLiters, unit));
   }
 
   function end() {
@@ -77,19 +88,26 @@ The drag is relative to its start, so a tap does not change the water.
     if (!step) return;
     event.preventDefault();
     onStart?.();
-    onChange(stepWater(liters, step * waterResolution(capacityLiters, unit), capacityLiters, unit));
+    onChange(
+      stepTankVolume(
+        liters,
+        step * tankVolumeResolution(capacityLiters, unit),
+        capacityLiters,
+        unit,
+      ),
+    );
   }
 </script>
 
 <div
-  class="bar"
+  class={['bar', contents]}
   role="slider"
   tabindex="0"
   aria-label={label}
   aria-valuemin={0}
   aria-valuemax={capacityLiters}
   aria-valuenow={liters}
-  aria-valuetext={`${formatWater(liters, capacityLiters, unit)} / ${formatCapacity(capacityLiters, unit)} ${unit}`}
+  aria-valuetext={`${formatTankVolume(liters, capacityLiters, unit)} / ${formatCapacity(capacityLiters, unit)} ${unit}`}
   style:--fill={`${(liters / capacityLiters) * 100}%`}
   bind:clientWidth={width}
   onpointerdown={begin}
@@ -103,13 +121,20 @@ The drag is relative to its start, so a tap does not change the water.
 
 <style>
   .bar {
-    --fill-color: light-dark(var(--color-sky-200), var(--color-sky-900));
     border-radius: var(--radius-control);
     background: linear-gradient(var(--fill-color), var(--fill-color)) no-repeat left / var(--fill)
       100% light-dark(var(--color-slate-200), var(--color-slate-900));
     cursor: ew-resize;
     /* A vertical drag still scrolls the sheet. */
     touch-action: pan-y;
+  }
+
+  .water {
+    --fill-color: light-dark(var(--color-sky-200), var(--color-sky-900));
+  }
+
+  .fuel {
+    --fill-color: light-dark(var(--color-emerald-200), var(--color-emerald-900));
   }
 
   .bar:focus-visible {

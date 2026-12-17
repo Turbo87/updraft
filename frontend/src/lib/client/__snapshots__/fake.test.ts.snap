@@ -223,6 +223,9 @@ exports[`FakeClient > delivers onboarding topics when a subscriber connects 1`] 
               "wingArea": 10.5,
             },
           ],
+          "engine": {
+            "type": "none",
+          },
           "equipment": [
             {
               "item": {
@@ -241,7 +244,15 @@ exports[`FakeClient > delivers onboarding topics when a subscriber connects 1`] 
               "onBoard": false,
             },
           ],
+          "fuel": {
+            "armMeters": null,
+            "capacityLiters": null,
+            "consumptionLitersPerHour": null,
+          },
           "id": "00000000-0000-4000-8000-000000000001",
+          "presetEngine": {
+            "type": "none",
+          },
           "presetEquipment": [
             {
               "armMeters": -1.06,
@@ -254,6 +265,11 @@ exports[`FakeClient > delivers onboarding topics when a subscriber connects 1`] 
               "name": "Fin battery",
             },
           ],
+          "presetFuel": {
+            "armMeters": null,
+            "capacityLiters": null,
+            "consumptionLitersPerHour": null,
+          },
           "presetId": "ls-8",
           "presetSeats": "one",
           "presetTrimBallast": [
@@ -329,6 +345,7 @@ exports[`FakeClient > delivers onboarding topics when a subscriber connects 1`] 
     "topic": "load",
     "value": {
       "baggage": 0,
+      "fuelLiters": 0,
       "secondPerson": null,
       "takeoffMass": null,
     },

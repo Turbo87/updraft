@@ -83,8 +83,8 @@ to altitudes above mean sea level.
 
 ## Values of the day
 
-MC, bugs, the water, the QNH, the second person, and the baggage are the values of the
-day. Two events reset them to their defaults:
+MC, bugs, the water, the QNH, the second person, the baggage, and the fuel are the values of
+the day. Two events reset them to their defaults:
 
 - Updraft starts 3 or more hours after it last ran.
 - The pilot starts a [new flight](flight-recording.md#recording).
@@ -164,9 +164,10 @@ Unit settings are independent selections for:
 - wing loading: kg/m² or lb/ft². This selection also sets the unit of the wing
   area, m² or ft².
 - volume: litres or US gallons. The [water tanks](aircraft.md#water-ballast) of an
-  aircraft and the water in them use it.
-- center of gravity: millimetres or inches. The arms of the [equipment and the trim
-  ballast](aircraft.md#equipment-and-ballast) of an aircraft use it.
+  aircraft, the water in them, and the [fuel](aircraft.md#engine) use it.
+- center of gravity: millimetres or inches. The arms of the [equipment, the trim
+  ballast](aircraft.md#equipment-and-ballast), and the [fuel](aircraft.md#engine) of an
+  aircraft use it.
 
 The core and protocol retain canonical SI values. Frontend presentation code
 converts and formats values with the active unit settings.

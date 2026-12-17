@@ -1,7 +1,8 @@
 use crate::{
-    AircraftPolar, AircraftSpeeds, Equipment, Flaps, Handicap, IndicatedSpeed, Named, NamedList,
-    PositiveMass, PublishedEquipment, PublishedPolar, PublishedTrimBallast, SeatLayout, SpeedKind,
-    StallSpeed, TrimBallast, Vne, WaterTanks, WingArea,
+    AircraftPolar, AircraftSpeeds, Engine, Equipment, Flaps, Fuel, Handicap, IndicatedSpeed, Named,
+    NamedList, PositiveMass, PositiveVolume, PublishedEquipment, PublishedPolar,
+    PublishedTrimBallast, SeatLayout, SpeedKind, StallSpeed, TrimBallast, Vne, WaterTanks,
+    WingArea,
 };
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use std::collections::BTreeMap;
@@ -94,6 +95,12 @@ pub struct Aircraft {
     /// The seats that replace the seats from the preset.
     #[serde(default)]
     pub seats: Option<SeatLayout>,
+    /// The engine that replaces the engine from the preset.
+    #[serde(default)]
+    pub engine: Option<Engine>,
+    /// The fuel values that replace single values from the preset.
+    #[serde(default)]
+    pub fuel: Fuel,
     /// The removable equipment that replaces all equipment from the preset.
     #[serde(default)]
     pub equipment: Option<NamedList<Equipment>>,
@@ -205,6 +212,8 @@ impl AircraftProfiles {
                 type_name: None,
                 preset_id: Some("ls-8".into()),
                 seats: None,
+                engine: None,
+                fuel: Fuel::default(),
                 equipment: None,
                 equipment_on_board: None,
                 trim_ballast: None,
@@ -263,6 +272,21 @@ impl AircraftProfiles {
         self.active()
             .and_then(|(aircraft, _)| aircraft.seats())
             .unwrap_or(SeatLayout::One)
+    }
+
+    /// Returns the engine of the active aircraft, or `None` if it is not known.
+    pub fn active_engine(&self) -> Option<Engine> {
+        let (aircraft, _) = self.active()?;
+        aircraft.engine()
+    }
+
+    /// Returns the fuel capacity of the active aircraft.
+    ///
+    /// Returns `None` if the capacity is not known, or if the engine needs no fuel.
+    pub fn active_fuel_capacity(&self) -> Option<PositiveVolume> {
+        let (aircraft, _) = self.active()?;
+        aircraft.engine()?.fuel_density()?;
+        aircraft.fuel.or(aircraft.preset_fuel()).capacity_liters
     }
 
     /// Returns the removable equipment of the active aircraft.
@@ -429,6 +453,26 @@ impl AircraftProfiles {
             AircraftChange::Seats { seats } => {
                 let preset = aircraft.preset_seats();
                 aircraft.seats = seats.filter(|seats| Some(*seats) != preset);
+            }
+            AircraftChange::Engine { engine } => {
+                let preset = aircraft.preset_engine();
+                aircraft.engine = engine.filter(|engine| Some(*engine) != preset);
+            }
+            AircraftChange::FuelCapacity { capacity_liters } => {
+                let preset = aircraft.preset_fuel().capacity_liters;
+                aircraft.fuel.capacity_liters =
+                    capacity_liters.filter(|capacity| Some(*capacity) != preset);
+            }
+            AircraftChange::FuelConsumption {
+                consumption_liters_per_hour,
+            } => {
+                let preset = aircraft.preset_fuel().consumption_liters_per_hour;
+                aircraft.fuel.consumption_liters_per_hour =
+                    consumption_liters_per_hour.filter(|consumption| Some(*consumption) != preset);
+            }
+            AircraftChange::FuelArm { arm_meters } => {
+                let preset = aircraft.preset_fuel().arm_meters;
+                aircraft.fuel.arm_meters = arm_meters.filter(|arm| Some(*arm) != preset);
             }
             AircraftChange::Equipment { equipment } => aircraft.set_equipment(equipment),
             AircraftChange::EquipmentOnBoard { name, on_board } => {
@@ -694,6 +738,21 @@ impl Aircraft {
         self.preset()?.seats.map(SeatLayout::from)
     }
 
+    fn preset_engine(&self) -> Option<Engine> {
+        self.preset()?.engine.map(Engine::from)
+    }
+
+    /// Returns the own engine, or the engine from the preset. `None` means that it is not
+    /// known.
+    fn engine(&self) -> Option<Engine> {
+        self.engine.or(self.preset_engine())
+    }
+
+    fn preset_fuel(&self) -> Fuel {
+        let fuel = self.preset().and_then(|preset| preset.fuel);
+        fuel.map(Fuel::from).unwrap_or_default()
+    }
+
     /// Returns the removable equipment from the preset, with the propulsion equipment first.
     fn preset_equipment(&self) -> NamedList<Equipment> {
         let equipment = self.preset().and_then(|preset| {
@@ -956,6 +1015,10 @@ impl Aircraft {
             preset_type_name,
             seats: self.seats(),
             preset_seats: self.preset_seats(),
+            engine: self.engine(),
+            preset_engine: self.preset_engine(),
+            fuel: self.fuel.or(self.preset_fuel()),
+            preset_fuel: self.preset_fuel(),
             equipment: self.published_equipment(),
             preset_equipment: self.preset_equipment(),
             trim_ballast: self.published_trim_ballast(),
@@ -1038,6 +1101,26 @@ pub enum AircraftChange {
     /// from the preset.
     Seats {
         seats: Option<SeatLayout>,
+    },
+    /// Replaces the engine from the preset. `null` or the same engine restores the engine
+    /// from the preset. The fuel values stay the same.
+    Engine {
+        engine: Option<Engine>,
+    },
+    /// Replaces the fuel capacity from the preset. `null` or the same capacity restores the
+    /// capacity from the preset.
+    FuelCapacity {
+        capacity_liters: Option<PositiveVolume>,
+    },
+    /// Replaces the fuel consumption from the preset. `null` or the same consumption
+    /// restores the consumption from the preset.
+    FuelConsumption {
+        consumption_liters_per_hour: Option<PositiveVolume>,
+    },
+    /// Replaces the arm of the fuel from the preset. `null` or the same arm restores the arm
+    /// from the preset.
+    FuelArm {
+        arm_meters: Option<f64>,
     },
     /// Replaces all removable equipment from the preset. `null` or the same equipment
     /// restores the equipment from the preset. A changed item stays on board, also with a
@@ -1185,6 +1268,19 @@ pub struct PublishedAircraft {
     /// also `null` without a preset, or if this version of Updraft does not know the
     /// preset.
     pub preset_seats: Option<SeatLayout>,
+    /// The engine that the pilot selected or the engine from the preset. `null` means that
+    /// it is not known.
+    pub engine: Option<Engine>,
+    /// The engine from the preset, or `null` if the preset does not say whether the aircraft
+    /// has one. It is also `null` without a preset, or if this version of Updraft does not
+    /// know the preset.
+    pub preset_engine: Option<Engine>,
+    /// Each fuel value that the pilot entered or that the preset has. They have no meaning
+    /// without a petrol or jet engine.
+    pub fuel: Fuel,
+    /// The fuel values from the preset. All of them are `null` if the preset has none,
+    /// without a preset, or if this version of Updraft does not know the preset.
+    pub preset_fuel: Fuel,
     /// The removable equipment that the pilot entered or the equipment from the preset.
     pub equipment: Vec<PublishedEquipment>,
     /// The removable equipment from the preset. It is empty if the preset has none, without
@@ -1419,6 +1515,12 @@ mod tests {
               "typeName": null,
               "presetId": "ls-8",
               "seats": null,
+              "engine": null,
+              "fuel": {
+                "capacityLiters": null,
+                "consumptionLitersPerHour": null,
+                "armMeters": null
+              },
               "equipment": null,
               "equipmentOnBoard": null,
               "trimBallast": null,

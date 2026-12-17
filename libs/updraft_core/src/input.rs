@@ -220,7 +220,7 @@ pub struct SetBugs {
     pub bugs: crate::Bugs,
 }
 
-/// Changes the second person or the baggage on board.
+/// Changes the second person, the baggage, or the fuel on board.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct ChangeLoad {
     pub change: crate::LoadChange,

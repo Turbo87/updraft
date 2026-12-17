@@ -57,8 +57,9 @@ type the mass. Updraft saves each change immediately, or when the pilot leaves t
 ## Water
 
 The page at `/flight-setup/water` has the same bars as the [performance
-sheet](flight-view.md#performance-sheet). With two or more tanks, it always shows each tank.
-It has no button for the water dump.
+sheet](flight-view.md#performance-sheet), but it always shows each tank with its buttons.
+The bar for the total shows only with two or more tanks. The page has no button for the
+water dump.
 
 ## Fuel
 

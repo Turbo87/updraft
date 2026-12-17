@@ -4,7 +4,7 @@ use std::path::PathBuf;
 use updraft_core::{
     AddAircraft, AddAircraftConfiguration, AddAircraftError, Aircraft, AircraftChange,
     AircraftConfiguration, AircraftConfigurationId, AircraftConfigurationSource, AircraftId,
-    AircraftPresetFamily, AircraftProfiles, AircraftSuggestions, ChangeAircraft,
+    AircraftPresetFamily, AircraftProfiles, AircraftSuggestions, ChangeAircraft, Fuel,
     GetFlarmnetDatabase, NewAircraft, PolarPreview, PolarValues, RemoveAircraft,
     RemoveAircraftConfiguration, SelectAircraft, Vne, VneLimit,
 };
@@ -125,6 +125,8 @@ pub async fn add_aircraft(
         type_name: aircraft.type_name,
         preset_id: aircraft.preset_id,
         seats: None,
+        engine: None,
+        fuel: Fuel::default(),
         equipment: None,
         equipment_on_board: None,
         trim_ballast: None,
@@ -605,6 +607,20 @@ mod tests {
                 json!({ "type": "seats", "seats": "sideBySide" }),
                 "seats",
                 json!("sideBySide"),
+            ),
+            (
+                json!({ "type": "engine", "engine": { "type": "sustainer", "drive": "jet" } }),
+                "engine",
+                json!({ "type": "sustainer", "drive": "jet" }),
+            ),
+            (
+                json!({ "type": "fuelCapacity", "capacityLiters": 40.5 }),
+                "fuel",
+                json!({
+                    "capacityLiters": 40.5,
+                    "consumptionLitersPerHour": null,
+                    "armMeters": null,
+                }),
             ),
             (
                 json!({ "type": "equipment", "equipment": [battery.clone()] }),

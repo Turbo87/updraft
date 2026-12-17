@@ -1,5 +1,6 @@
 mod aircraft;
 mod airspace;
+mod engine;
 mod equipment;
 mod external_devices;
 mod flarm_reference;

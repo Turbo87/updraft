@@ -18,6 +18,7 @@ mod connection_diagnostics;
 mod core;
 mod decoder;
 mod effect;
+mod engine;
 mod equipment;
 mod external_device;
 mod fix;
@@ -78,6 +79,7 @@ pub use connection::{
 pub use core::Core;
 pub use decoder::Decoder;
 pub use effect::Effect;
+pub use engine::{Drive, Engine, Fuel, InvalidPositiveVolume, PositiveVolume};
 pub use equipment::{
     Equipment, InvalidName, Named, NamedList, PublishedEquipment, PublishedTrimBallast, TrimBallast,
 };

@@ -67,7 +67,7 @@
       <ListRow
         href={resolve('/aircraft/[id]/seats', { id: aircraft.id })}
         icon="i-mdi-seat"
-        label={m.seats_heading()}
+        label={m.seats_and_baggage_heading()}
         detail={seatsLabel(aircraft.seats)}
         size="large"
       />

@@ -18,6 +18,7 @@ const unknown = { ...preset, waterTanks: null, presetWaterTanks: null };
 const button = (name: string | RegExp) => page.getByRole('button', { name });
 const field = (name: string) => page.getByRole('textbox', { name });
 const dumpTime = field('Time from full to empty');
+const arm = field('Arm behind the datum');
 const canDump = page.getByRole('switch', { name: 'Can dump in flight' });
 const sheet = page.getByRole('dialog');
 
@@ -76,6 +77,28 @@ describe('WaterBallastScreen.svelte', () => {
     await expect.element(sheet).not.toBeInTheDocument();
   });
 
+  it('saves the arm of a tank', async () => {
+    let onChange = renderScreen(preset);
+
+    await button(/^Tail/).click();
+    await expect.element(arm).toHaveValue('4230');
+    await arm.fill('4250');
+    await button('Save').click();
+    expect(onChange).toHaveBeenCalledExactlyOnceWith(
+      changeTo([wing!, { ...tail!, armMeters: 4.25 }]),
+    );
+  });
+
+  it('rejects an arm that is not a number', async () => {
+    let onChange = renderScreen(preset);
+
+    await button(/^Tail/).click();
+    await arm.fill('-');
+    await button('Save').click();
+    await expect.element(arm).toHaveAttribute('aria-invalid', 'true');
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
   it('keeps the exact capacity when only another value changes', async () => {
     let onChange = renderScreen(preset, { ...metricUnits, volume: 'US gal' });
 
@@ -119,6 +142,8 @@ describe('WaterBallastScreen.svelte', () => {
       await userEvent.keyboard(key!);
       await expect.element(dumpTime).toHaveValue(text!);
     }
+    await userEvent.keyboard('{Enter}');
+    await expect.element(arm).toHaveFocus();
     await userEvent.keyboard('{Enter}');
 
     expect(onChange).toHaveBeenCalledExactlyOnceWith(

@@ -16,6 +16,7 @@ const preset = fleetFixture().aircraft[0]!.configurations[0]!;
 const { id: configurationId } = preset;
 
 const empty = page.getByRole('textbox', { name: 'Empty mass' });
+const emptyArm = page.getByRole('textbox', { name: 'Arm of the empty aircraft' });
 const max = page.getByRole('textbox', { name: 'Maximum takeoff mass' });
 
 async function renderScreen(
@@ -114,6 +115,17 @@ describe('MassesScreen.svelte', () => {
       await expect.element(page.getByRole('alert')).toHaveTextContent('Enter a number above 0.');
     }
     expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it('saves the arm of the empty aircraft', async () => {
+    let onChange = await renderScreen();
+
+    await expect.element(emptyArm).toHaveValue('');
+    await emptyArm.fill('612,5');
+    await userEvent.keyboard('{Enter}');
+    expect(onChange.mock.calls).toEqual([
+      [{ type: 'emptyArm', configurationId, armMeters: 0.6125 }],
+    ]);
   });
 
   it('warns when the empty mass is not below the maximum takeoff mass', async () => {

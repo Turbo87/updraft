@@ -9,6 +9,7 @@
   import { formatDisplayQuantity, massQuantity, parseQuantity } from '#lib/quantity.js';
   import ScreenScaffold from '#lib/ScreenScaffold.svelte';
   import PresetTextField from '../../../PresetTextField.svelte';
+  import SavedArmField from '../../../SavedArmField.svelte';
 
   type Props = {
     configuration: PublishedAircraftConfiguration;
@@ -61,6 +62,14 @@
           {validate}
           onSave={(text) =>
             onChange({ type: 'emptyMass', configurationId, emptyMass: parseMass(text) })}
+        />
+        <SavedArmField
+          label={m.empty_arm_label()}
+          value={configuration.emptyArmMeters}
+          presetValue={null}
+          unit={units.centerOfGravity}
+          hint={m.empty_arm_hint()}
+          onSave={(armMeters) => onChange({ type: 'emptyArm', configurationId, armMeters })}
         />
         <PresetTextField
           label={m.max_takeoff_mass_label()}

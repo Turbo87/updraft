@@ -43,7 +43,7 @@ name. Instead, one button selects the aircraft. On the active aircraft, this but
 stays and shows "Active", so that the list does not move after a selection.
 
 The edit button opens the page of the aircraft at `/aircraft/<id>`. It links to
-the [identity page](#identity-page), the [seats](#seats), the [engine](#engine), the
+the [identity page](#identity-page), the [seats and the baggage](#seats), the [engine](#engine), the
 [equipment and the trim ballast](#equipment-and-ballast), and one page for each group of
 values:
 
@@ -110,6 +110,12 @@ share them:
 
 Updraft saves a selection immediately. The page marks the seats of the preset, and their
 selection restores the value of the preset.
+
+The page also has the optional [arm](../../CONTEXT.md) of each seat and of the baggage. They
+are only for the [center of gravity](flight-setup.md#center-of-gravity). Two seats side by
+side have one arm together. Updraft saves each arm when the pilot leaves the field. An empty
+field or the button beside it restores the arm of the preset. A preset has arms only for its
+own seats, so they are not known after the selection of other seats.
 
 An aircraft without a preset has no seats at first. The page then selects nothing. Until the
 pilot selects the seats, the aircraft has one seat.
@@ -276,6 +282,7 @@ sheet, and the new tank goes to the end of the list.
   optional, because many flight manuals do not give it. The list then shows "Dump
   time unknown", and a [dump](flight-view.md#performance-sheet) does not reduce the
   water in this tank.
+- **Arm:** optional, as for the [equipment](#equipment-and-ballast).
 
 A configuration stores the complete list when one tank differs from the preset. A
 corrected preset value then no longer reaches its tanks. A button beside the total
@@ -413,12 +420,15 @@ preset](#persistence), the page also says that this version does not know it.
 ## Masses
 
 The page at `/aircraft/<id>/configurations/<id>/masses` changes the two masses of one
-configuration. They use the [display units](settings.md#display-units).
+configuration and the arm of the empty aircraft. They use the [display units](settings.md#display-units).
 
 - **Empty mass:** the mass from the weighing report, without removable equipment and trim
   ballast. Many presets have a typical mass of the type. The real mass differs, for example
   because of the instruments. The page therefore asks for it while it shows the typical
   mass.
+- **Arm of the empty aircraft:** the optional [arm](../../CONTEXT.md) from the weighing
+  report. A preset has none. It is only for the [center of
+  gravity](flight-setup.md#center-of-gravity).
 - **Maximum takeoff mass:** the mass with water.
 
 Updraft saves each value when the pilot leaves the field, like a text on the identity

@@ -35,8 +35,8 @@ function changeTo(limits: CenterOfGravityLimits | null) {
   return { type: 'centerOfGravityLimits', configurationId: preset.id, limits };
 }
 
-function range(forwardMeters: number, aftMeters: number) {
-  return { forwardMeters, aftMeters };
+function range(forwardMeters: number, aftMeters: number, cautionMeters: number | null = null) {
+  return { forwardMeters, cautionMeters, aftMeters };
 }
 
 describe('CenterOfGravityScreen.svelte', () => {
@@ -53,6 +53,25 @@ describe('CenterOfGravityScreen.svelte', () => {
     let limits = { type: 'allMasses' as const, range: range(0.28, 0.3905) };
     expect(onChange).toHaveBeenCalledExactlyOnceWith(changeTo(limits));
     await expect.element(sheet).not.toBeInTheDocument();
+  });
+
+  it('changes the start of the caution zone', async () => {
+    let onChange = await renderScreen(preset);
+
+    await button(/^For all masses/).click();
+    let caution = field(/^Caution zone from/);
+    await expect.element(caution).toHaveValue('');
+    for (let outside of ['270', '410', 'abc']) {
+      await caution.fill(outside);
+      await button('Save').click();
+      await expect.element(caution).toHaveAttribute('aria-invalid', 'true');
+    }
+    expect(onChange).not.toHaveBeenCalled();
+
+    await caution.fill('370');
+    await button('Save').click();
+    let limits = { type: 'allMasses' as const, range: range(0.28, 0.4, 0.37) };
+    expect(onChange).toHaveBeenCalledExactlyOnceWith(changeTo(limits));
   });
 
   it('asks for the mass of the existing limits before it adds another mass', async () => {
@@ -83,7 +102,7 @@ describe('CenterOfGravityScreen.svelte', () => {
   it('removes one of several masses', async () => {
     let onChange = await renderScreen(byMass);
 
-    await button('At 400 kg 270 to 398 mm').click();
+    await button('At 400 kg Caution from 366 mm 270 to 398 mm').click();
     await button('Remove limits').click();
     let [lowest, , highest] = JS3_LIMITS.type === 'byMass' ? JS3_LIMITS.limits : [];
     expect(onChange).toHaveBeenCalledExactlyOnceWith(
@@ -143,7 +162,7 @@ describe('CenterOfGravityScreen.svelte', () => {
       centerOfGravity: 'in',
     });
 
-    await button('At 716.5 lb 10.6 to 15.7 in').click();
+    await button('At 716.5 lb Caution from 14.4 in 10.6 to 15.7 in').click();
     // A rounded value that the pilot does not change stays exact.
     await button('Save').click();
     expect(onChange).toHaveBeenCalledExactlyOnceWith(changeTo(JS3_LIMITS));

@@ -11,6 +11,7 @@ expression: "json!({\n    \"limits\": published(&core, \"/configurations/0/cente
         "mass": 325.0,
         "range": {
           "aftMeters": 0.398,
+          "cautionMeters": 0.366,
           "forwardMeters": 0.27
         }
       },
@@ -18,6 +19,7 @@ expression: "json!({\n    \"limits\": published(&core, \"/configurations/0/cente
         "mass": 400.0,
         "range": {
           "aftMeters": 0.398,
+          "cautionMeters": 0.366,
           "forwardMeters": 0.27
         }
       },
@@ -25,6 +27,7 @@ expression: "json!({\n    \"limits\": published(&core, \"/configurations/0/cente
         "mass": 600.0,
         "range": {
           "aftMeters": 0.398,
+          "cautionMeters": 0.37725000000000003,
           "forwardMeters": 0.315
         }
       }

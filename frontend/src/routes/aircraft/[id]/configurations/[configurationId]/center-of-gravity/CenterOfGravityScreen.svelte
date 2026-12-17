@@ -8,7 +8,7 @@
 
   import Button from '#lib/Button.svelte';
   import Card from '#lib/Card.svelte';
-  import { rangeText } from '#lib/center-of-gravity/center-of-gravity.js';
+  import { cautionText, rangeText } from '#lib/center-of-gravity/center-of-gravity.js';
   import CenterOfGravityChart from '#lib/center-of-gravity/CenterOfGravityChart.svelte';
   import CenterOfGravityResult from '#lib/center-of-gravity/CenterOfGravityResult.svelte';
   import IconButton from '#lib/IconButton.svelte';
@@ -119,6 +119,7 @@
         {#each list as { mass, range }, index (mass)}
           <ValueRow
             label={massLabel(mass)}
+            detail={cautionText(range, units.centerOfGravity)}
             value={rangeText(range, units.centerOfGravity)}
             onclick={() => edit(index)}
           />

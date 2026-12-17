@@ -458,6 +458,11 @@ values, and **Save** stores them together. The aft limit must be behind the forw
   adds the second pair, the sheet also asks for the mass of the first pair.
 - When the pilot removes all pairs except one, this pair is valid for all masses again.
 
+Each pair can also have the start of a caution zone. This zone is a part of the permitted
+range and ends at the aft limit. Some flight manuals recommend another center of gravity, for
+example for a winch launch. The start cannot be outside the limits. A pair without this value
+has no zone. The preset of the JS3 has such a zone.
+
 A configuration stores all pairs when one value differs from the preset. A corrected preset
 value then no longer reaches its limits. A button beside the heading restores the limits of
 the preset. The pilot can remove the last pair only if the preset has no limits.

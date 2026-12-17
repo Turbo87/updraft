@@ -39,20 +39,20 @@ const ASK21_TRIM_BALLAST: TrimBallast = {
 
 const LS8_LIMITS: CenterOfGravityLimits = {
   type: 'allMasses',
-  range: { forwardMeters: 0.28, aftMeters: 0.4 },
+  range: { forwardMeters: 0.28, cautionMeters: null, aftMeters: 0.4 },
 };
 
 const ASK21_LIMITS: CenterOfGravityLimits = {
   type: 'allMasses',
-  range: { forwardMeters: 0.234, aftMeters: 0.469 },
+  range: { forwardMeters: 0.234, cautionMeters: null, aftMeters: 0.469 },
 };
 
 export const JS3_LIMITS: CenterOfGravityLimits = {
   type: 'byMass',
   limits: [
-    { mass: 325, range: { forwardMeters: 0.27, aftMeters: 0.398 } },
-    { mass: 400, range: { forwardMeters: 0.27, aftMeters: 0.398 } },
-    { mass: 600, range: { forwardMeters: 0.315, aftMeters: 0.398 } },
+    { mass: 325, range: { forwardMeters: 0.27, cautionMeters: 0.366, aftMeters: 0.398 } },
+    { mass: 400, range: { forwardMeters: 0.27, cautionMeters: 0.366, aftMeters: 0.398 } },
+    { mass: 600, range: { forwardMeters: 0.315, cautionMeters: 0.37725, aftMeters: 0.398 } },
   ],
 };
 

@@ -39,16 +39,19 @@
   const otherMass = new QuantityField(massUnit);
   const mass = new QuantityField(massUnit);
   const forward = new QuantityField(armUnit);
+  const caution = new QuantityField(armUnit);
   const aft = new QuantityField(armUnit);
   untrack(() => {
     mass.fill(limits?.mass);
     forward.fill(limits?.range.forwardMeters);
+    caution.fill(limits?.range.cautionMeters);
     aft.fill(limits?.range.aftMeters);
   });
 
   let otherMassProblem = $state<string>();
   let massProblem = $state<string>();
   let forwardProblem = $state<string>();
+  let cautionProblem = $state<string>();
   let aftProblem = $state<string>();
   let failed = $state(false);
   let pending = $state<'save' | 'remove'>();
@@ -70,9 +73,21 @@
     if (forward.value !== null && aft.value !== null && forward.value >= aft.value) {
       aftProblem = m.center_of_gravity_limit_order();
     }
-    if (otherMassProblem || massProblem || forwardProblem || aftProblem) return undefined;
+    cautionProblem = undefined;
+    if (caution.text.trim() !== '' && !forwardProblem && !aftProblem) {
+      let start = caution.value;
+      let between = start !== null && start >= forward.value! && start <= aft.value!;
+      if (!between) cautionProblem = m.center_of_gravity_caution_invalid();
+    }
+    if (otherMassProblem || massProblem || forwardProblem || cautionProblem || aftProblem) {
+      return undefined;
+    }
 
-    let range = { forwardMeters: forward.value!, aftMeters: aft.value! };
+    let range = {
+      forwardMeters: forward.value!,
+      cautionMeters: caution.value,
+      aftMeters: aft.value!,
+    };
     return [...newOthers, { mass: others.length > 0 ? mass.value : null, range }];
   }
 
@@ -143,6 +158,14 @@
     enterkeyhint="next"
     error={forwardProblem}
     oninput={() => (forwardProblem = undefined)}
+  />
+  <ArmField
+    label={m.center_of_gravity_caution_label()}
+    hint={m.center_of_gravity_caution_hint()}
+    arm={caution}
+    enterkeyhint="next"
+    error={cautionProblem}
+    oninput={() => (cautionProblem = undefined)}
   />
   <ArmField
     label={m.center_of_gravity_aft_limit()}

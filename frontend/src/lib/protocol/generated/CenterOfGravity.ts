@@ -22,7 +22,11 @@ limits: boolean, } | { "type": "known", current: CenterOfGravityPoint,
 /**
  * `null` if the aircraft is within the limits.
  */
-problem: CenterOfGravityProblem | null, limits: CenterOfGravityLimits, 
+problem: CenterOfGravityProblem | null, 
+/**
+ * Whether the arm is within the limits, but in the caution zone.
+ */
+inCautionZone: boolean, limits: CenterOfGravityLimits, 
 /**
  * `null` without water that the pilot can dump in flight.
  */

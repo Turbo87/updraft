@@ -35,6 +35,16 @@
 
 <Story name="Within the limits" />
 <Story
+  name="Caution zone"
+  args={{
+    centerOfGravity: centerOfGravityFixture({
+      current: centerOfGravityFixture().dump!.end,
+      inCautionZone: true,
+      dump: null,
+    }),
+  }}
+/>
+<Story
   name="Too far aft"
   args={{
     configuration,

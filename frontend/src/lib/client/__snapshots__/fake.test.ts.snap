@@ -75,6 +75,7 @@ exports[`FakeClient > delivers onboarding topics when a subscriber connects 1`] 
               "centerOfGravityLimits": {
                 "range": {
                   "aftMeters": 0.4,
+                  "cautionMeters": null,
                   "forwardMeters": 0.28,
                 },
                 "type": "allMasses",
@@ -123,6 +124,7 @@ exports[`FakeClient > delivers onboarding topics when a subscriber connects 1`] 
               "presetCenterOfGravityLimits": {
                 "range": {
                   "aftMeters": 0.4,
+                  "cautionMeters": null,
                   "forwardMeters": 0.28,
                 },
                 "type": "allMasses",

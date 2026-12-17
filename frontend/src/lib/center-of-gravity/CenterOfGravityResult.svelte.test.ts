@@ -19,12 +19,23 @@ describe('CenterOfGravityResult.svelte', () => {
     await render(CenterOfGravityResult, { ...props, centerOfGravity: centerOfGravityFixture() });
 
     await expect.element(page.getByText(/^340\smm,\s*within the limits$/)).toBeVisible();
-    await expect.element(page.getByText('Limits 306 to 398 mm')).toBeVisible();
+    await expect.element(page.getByText('Limits 306 to 398 mm. Caution from 375 mm')).toBeVisible();
     await expect.element(page.getByText('Now 37 %')).toBeVisible();
     await expect.element(page.getByText('After the water dump 97 %')).toBeVisible();
     await expect.element(page.getByText(/flight manual has priority/)).toBeVisible();
     await expect.element(chart.getByText('560', { exact: true })).toBeVisible();
     await expect.element(chart.getByText('340', { exact: true })).toBeVisible();
+  });
+
+  it('says that the current point is in the caution zone', async () => {
+    let centerOfGravity = centerOfGravityFixture({ inCautionZone: true });
+    let view = await render(CenterOfGravityResult, { ...props, centerOfGravity });
+    await expect.element(page.getByText(/^340\smm,\s*in the caution zone$/)).toBeVisible();
+
+    // A violated limit is more important.
+    centerOfGravity = { ...centerOfGravity, problem: 'massTooHigh' };
+    await view.rerender({ ...props, centerOfGravity });
+    await expect.element(page.getByText(/caution zone$/)).not.toBeInTheDocument();
   });
 
   it('shows no point after a dump without water', async () => {

@@ -61,10 +61,10 @@ test('enters a missing arm from the details', async ({ page, app }) => {
   await page.getByRole('button', { name: 'Takeoff mass' }).click();
   await page.getByRole('button', { name: 'Limits of the center of gravity Not set' }).click();
   await page.getByRole('button', { name: 'For all masses' }).click();
-  await page.getByRole('textbox', { name: 'Aft limit' }).fill('390');
+  await page.getByRole('textbox', { name: /^Aft limit/ }).fill('390');
   await page.getByRole('button', { name: 'Save' }).click();
   await expect(page.getByRole('dialog')).toBeHidden();
-  let range = { forwardMeters: 0.28, aftMeters: 0.39 };
+  let range = { forwardMeters: 0.28, cautionMeters: null, aftMeters: 0.39 };
   expect(await app.settingsCommands()).toEqual([
     ['changeAircraft', ls8!.id, { type: 'seatArm', seat: 'front', armMeters: -0.54 }],
     [

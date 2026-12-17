@@ -1,7 +1,7 @@
 <!--
 @component
-A chart of the total mass over the arm. It shows the limits, the current center of gravity,
-and its path during a water dump. Lines lead from the current point to its values on both
+A chart of the total mass over the arm. It shows the limits, the caution zone, the
+current center of gravity, and its path during a water dump. Lines lead from the current point to its values on both
 axes.
 -->
 
@@ -9,6 +9,7 @@ axes.
   import type { CenterOfGravityDump } from '#lib/protocol/generated/CenterOfGravityDump.js';
   import type { CenterOfGravityLimits } from '#lib/protocol/generated/CenterOfGravityLimits.js';
   import type { CenterOfGravityPoint } from '#lib/protocol/generated/CenterOfGravityPoint.js';
+  import type { CenterOfGravityRange } from '#lib/protocol/generated/CenterOfGravityRange.js';
   import type { UnitSettings } from '#lib/protocol/generated/UnitSettings.js';
 
   import { m } from '#lib/paraglide/messages.js';
@@ -67,14 +68,21 @@ axes.
       ...points.map(({ armMeters }) => armMeters),
     ]),
   );
-  let outline = $derived(
-    [
-      ...corners.map(({ mass, forwardMeters }) => [forwardMeters, mass] as const),
-      ...corners.map(({ mass, aftMeters }) => [aftMeters, mass] as const).reverse(),
-    ]
-      .map(([arm, mass]) => `${x(arm)},${y(mass)}`)
-      .join(' '),
+  let outline = $derived(area(({ forwardMeters }) => forwardMeters));
+  let cautionOutline = $derived(
+    corners.some(({ cautionMeters }) => cautionMeters !== null)
+      ? area(({ cautionMeters, aftMeters }) => cautionMeters ?? aftMeters)
+      : null,
   );
+
+  /** Returns the corners of the area from a start at each mass to the aft limit. */
+  function area(start: (range: CenterOfGravityRange) => number): string {
+    let points = [
+      ...corners.map((corner) => [start(corner), corner.mass] as const),
+      ...corners.map(({ mass, aftMeters }) => [aftMeters, mass] as const).reverse(),
+    ];
+    return points.map(([arm, mass]) => `${x(arm)},${y(mass)}`).join(' ');
+  }
 
   /** Adds some space at both ends, so that no point is at the edge of the chart. */
   function axis(values: number[]): { from: number; to: number } {
@@ -141,6 +149,7 @@ axes.
       {/if}
     {/each}
     <polygon points={outline} />
+    {#if cautionOutline}<polygon class="caution" points={cautionOutline} />{/if}
     {#if current && markX !== null && markY !== null}
       {@const bottom = HEIGHT - MARGIN.bottom}
       <g class={['current', { outside }]}>
@@ -210,6 +219,11 @@ axes.
     stroke: light-dark(var(--color-emerald-700), var(--color-emerald-400));
     stroke-linejoin: round;
     stroke-width: 2;
+  }
+
+  polygon.caution {
+    fill: light-dark(var(--color-yellow-100), var(--color-yellow-950));
+    stroke: light-dark(var(--color-yellow-500), var(--color-yellow-400));
   }
 
   .outside {

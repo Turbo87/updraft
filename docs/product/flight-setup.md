@@ -145,11 +145,16 @@ The aircraft can be outside the limits for these reasons:
 Limits between two masses are interpolated. Below the lowest mass of the limits, the limits
 of this mass are valid.
 
+The limits can have a [caution zone](aircraft.md#center-of-gravity) in front of the aft limit.
+Its start is interpolated like the limits. Toward a mass without a zone, the zone gets smaller
+and ends at the aft limit. The result says that the current point is in this zone. The card
+does not say it, because many pilots fly near the aft limit on purpose.
+
 ### Chart
 
 The result shows the arm, the limits at the current mass, and a chart of the mass over the
-arm. The chart shows the limits and the current point, also when the point is outside the
-limits. Lines lead from the point to its mass and its arm on the axes. The result also gives
+arm. The chart shows the limits, the caution zone, and the current point, also when the point is
+outside the limits. Lines lead from the point to its mass and its arm on the axes. The result also gives
 the position of the point between the limits. The forward limit is 0 %, and the aft limit is
 100 %.
 

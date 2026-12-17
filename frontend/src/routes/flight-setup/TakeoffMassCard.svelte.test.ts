@@ -120,6 +120,17 @@ describe('TakeoffMassCard.svelte', () => {
     await expect.element(card).toHaveTextContent('Mass above the center of gravity limits');
   });
 
+  it('says nothing about the caution zone outside of the details', async () => {
+    let centerOfGravity = centerOfGravityFixture({ inCautionZone: true });
+    await render(TakeoffMassCard, {
+      ...props,
+      takeoffMass: { ...takeoffMassFixture(), centerOfGravity },
+    });
+
+    await expect.element(card).toBeVisible();
+    await expect.element(card).not.toHaveTextContent(/caution|center of gravity/i);
+  });
+
   it('warns only once when the mass is above the maximum takeoff mass', async () => {
     let centerOfGravity = centerOfGravityFixture({ problem: 'massTooHigh' });
     let takeoffMass = { ...takeoffMassFixture([], 340), centerOfGravity };

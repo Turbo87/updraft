@@ -6,12 +6,14 @@ values.
 
 <script lang="ts">
   import type { CenterOfGravity } from '#lib/protocol/generated/CenterOfGravity.js';
+  import type { CenterOfGravityRange } from '#lib/protocol/generated/CenterOfGravityRange.js';
   import type { MassPart } from '#lib/protocol/generated/MassPart.js';
   import type { UnitSettings } from '#lib/protocol/generated/UnitSettings.js';
 
   import { partLabel } from '#lib/mass-parts.js';
   import { m } from '#lib/paraglide/messages.js';
   import {
+    cautionText,
     dumpProblemText,
     positionText,
     problemText,
@@ -35,6 +37,13 @@ values.
   let { centerOfGravity, masses, units, onEnter }: Props = $props();
 
   type Missing = { value: MassPart | 'limits'; label: string; detail: string };
+
+  function limitsText(range: CenterOfGravityRange): string {
+    let unit = units.centerOfGravity;
+    let limits = m.center_of_gravity_limits_value({ range: rangeText(range, unit) });
+    let caution = cautionText(range, unit);
+    return caution ? `${limits}. ${caution}` : limits;
+  }
 
   let missing = $derived.by<Missing[]>(() => {
     if (centerOfGravity.type !== 'missing') return [];
@@ -78,16 +87,24 @@ values.
       {/each}
     </ul>
   {:else}
-    {@const { current, problem, dump, limits } = centerOfGravity}
+    {@const { current, problem, inCautionZone, dump, limits } = centerOfGravity}
+    {@const caution = !problem && inCautionZone}
     {@const unit = units.centerOfGravity}
-    <div class={['summary', problem ? 'outside' : 'within']}>
-      <span aria-hidden="true" class={problem ? 'i-mdi-alert' : 'i-mdi-check-circle'}></span>
+    <div class={['summary', problem ? 'outside' : caution ? 'caution' : 'within']}>
+      <span aria-hidden="true" class={problem || caution ? 'i-mdi-alert' : 'i-mdi-check-circle'}
+      ></span>
       <div>
         <strong>
           {roundedArm(current.armMeters, unit)}&nbsp;{unit},
-          {problem ? problemText(problem) : m.center_of_gravity_within()}
+          {#if problem}
+            {problemText(problem)}
+          {:else if caution}
+            {m.center_of_gravity_in_caution_zone()}
+          {:else}
+            {m.center_of_gravity_within()}
+          {/if}
         </strong>
-        <p>{m.center_of_gravity_limits_value({ range: rangeText(current.range, unit) })}</p>
+        <p>{limitsText(current.range)}</p>
       </div>
     </div>
     {#if dump?.problem && dump.problem !== problem}
@@ -138,6 +155,11 @@ values.
 
   .within > span {
     color: light-dark(var(--color-emerald-700), var(--color-emerald-300));
+  }
+
+  .caution > span,
+  .caution strong {
+    color: var(--color-caution-text);
   }
 
   .outside > span,

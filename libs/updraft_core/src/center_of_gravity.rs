@@ -18,12 +18,17 @@ pub enum CenterOfGravityLimits {
 
 /// The permitted range of the center of gravity.
 ///
-/// The forward limit is in front of the aft limit. Deserialization fails for other ranges.
+/// The forward limit is in front of the aft limit, and the caution zone starts between them.
+/// Deserialization fails for other ranges.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct CenterOfGravityRange {
     forward_meters: f64,
+    /// The start of the caution zone, which ends at the aft limit. The flight manual permits
+    /// this zone, but recommends another center of gravity. `null` means that there is no
+    /// such zone.
+    caution_meters: Option<f64>,
     aft_meters: f64,
 }
 
@@ -31,17 +36,32 @@ impl CenterOfGravityRange {
     /// # Errors
     ///
     /// Returns an error if a limit is not finite, or if the forward limit is not in front
-    /// of the aft limit.
-    pub fn new(forward_meters: f64, aft_meters: f64) -> Result<Self, InvalidLimits> {
+    /// of the aft limit. It also returns an error if the caution zone does not start between
+    /// the limits.
+    pub fn new(
+        forward_meters: f64,
+        caution_meters: Option<f64>,
+        aft_meters: f64,
+    ) -> Result<Self, InvalidLimits> {
         let finite = forward_meters.is_finite() && aft_meters.is_finite();
-        if finite && forward_meters < aft_meters {
-            Ok(Self {
-                forward_meters,
-                aft_meters,
-            })
-        } else {
-            Err(InvalidLimits::Range)
+        if !finite || forward_meters >= aft_meters {
+            return Err(InvalidLimits::Range);
         }
+        let limits = forward_meters..=aft_meters;
+        if caution_meters.is_some_and(|caution| !limits.contains(&caution)) {
+            return Err(InvalidLimits::Caution);
+        }
+        Ok(Self {
+            forward_meters,
+            caution_meters,
+            aft_meters,
+        })
+    }
+
+    /// Returns whether an arm within the limits is in the caution zone.
+    fn needs_caution(&self, arm_meters: f64) -> bool {
+        let caution = self.caution_meters.unwrap_or(self.aft_meters);
+        caution < self.aft_meters && (caution..=self.aft_meters).contains(&arm_meters)
     }
 }
 
@@ -51,18 +71,24 @@ impl<'de> Deserialize<'de> for CenterOfGravityRange {
         #[serde(rename_all = "camelCase")]
         struct Fields {
             forward_meters: f64,
+            caution_meters: Option<f64>,
             aft_meters: f64,
         }
 
         let fields = Fields::deserialize(deserializer)?;
-        Self::new(fields.forward_meters, fields.aft_meters).map_err(serde::de::Error::custom)
+        Self::new(
+            fields.forward_meters,
+            fields.caution_meters,
+            fields.aft_meters,
+        )
+        .map_err(serde::de::Error::custom)
     }
 }
 
 impl CenterOfGravityLimits {
     /// Returns the limits at a total mass.
     ///
-    /// The limits between two masses are interpolated. Below the lowest mass and above the
+    /// The limits and the caution zone between two masses are interpolated. Below the lowest mass and above the
     /// highest mass, the limits of this mass are valid.
     fn at(&self, kilograms: f64) -> CenterOfGravityRange {
         let limits = match self {
@@ -76,9 +102,15 @@ impl CenterOfGravityLimits {
         let lower = limits[lower];
         let share = (kilograms - lower.mass.0) / (higher.mass.0 - lower.mass.0);
         let between = |lower: f64, higher: f64| lower + share * (higher - lower);
+        let (lower, higher) = (lower.range, higher.range);
+        // Limits without a caution zone have an empty zone at the aft limit.
+        let has_caution_zone = lower.caution_meters.or(higher.caution_meters).is_some();
+        let caution =
+            |range: CenterOfGravityRange| range.caution_meters.unwrap_or(range.aft_meters);
         CenterOfGravityRange {
-            forward_meters: between(lower.range.forward_meters, higher.range.forward_meters),
-            aft_meters: between(lower.range.aft_meters, higher.range.aft_meters),
+            forward_meters: between(lower.forward_meters, higher.forward_meters),
+            caution_meters: has_caution_zone.then(|| between(caution(lower), caution(higher))),
+            aft_meters: between(lower.aft_meters, higher.aft_meters),
         }
     }
 
@@ -129,28 +161,32 @@ impl<'de> Deserialize<'de> for LimitsByMass {
     }
 }
 
-impl TryFrom<presets::CenterOfGravityRange> for CenterOfGravityRange {
-    type Error = InvalidLimits;
-
-    fn try_from(range: presets::CenterOfGravityRange) -> Result<Self, InvalidLimits> {
-        Self::new(range.forward.as_meters(), range.aft.as_meters())
-    }
-}
-
-impl TryFrom<presets::CenterOfGravityLimits> for CenterOfGravityLimits {
-    type Error = InvalidLimits;
-
-    fn try_from(limits: presets::CenterOfGravityLimits) -> Result<Self, InvalidLimits> {
+impl CenterOfGravityLimits {
+    /// Converts the limits of a preset. `caution_share` is the share of the range between the
+    /// limits that is a caution zone.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the limits are not valid.
+    pub fn from_preset(
+        limits: presets::CenterOfGravityLimits,
+        caution_share: Option<f64>,
+    ) -> Result<Self, InvalidLimits> {
+        let convert = |range: presets::CenterOfGravityRange| {
+            let (forward, aft) = (range.forward.as_meters(), range.aft.as_meters());
+            let caution = caution_share.map(|share| aft - share * (aft - forward));
+            CenterOfGravityRange::new(forward, caution, aft)
+        };
         let at_mass = |&(mass, range): &(Mass, presets::CenterOfGravityRange)| {
             let mass = PositiveMass::try_from(mass.as_kilograms());
             Ok(LimitsAtMass {
                 mass: mass.map_err(|_| InvalidLimits::Mass)?,
-                range: range.try_into()?,
+                range: convert(range)?,
             })
         };
         Ok(match limits {
             presets::CenterOfGravityLimits::AllMasses(range) => Self::AllMasses {
-                range: range.try_into()?,
+                range: convert(range)?,
             },
             presets::CenterOfGravityLimits::ByMass(limits) => {
                 let limits = limits.iter().map(at_mass);
@@ -168,6 +204,8 @@ impl TryFrom<presets::CenterOfGravityLimits> for CenterOfGravityLimits {
 pub enum InvalidLimits {
     #[error("The forward limit must be in front of the aft limit")]
     Range,
+    #[error("The caution zone must start between the limits")]
+    Caution,
     #[error("The mass of a limit must be finite and above zero")]
     Mass,
     #[error("Limits by mass need at least two masses")]
@@ -198,6 +236,8 @@ pub enum CenterOfGravity {
         current: CenterOfGravityPoint,
         /// `null` if the aircraft is within the limits.
         problem: Option<CenterOfGravityProblem>,
+        /// Whether the arm is within the limits, but in the caution zone.
+        in_caution_zone: bool,
         limits: CenterOfGravityLimits,
         /// `null` without water that the pilot can dump in flight.
         dump: Option<CenterOfGravityDump>,
@@ -327,6 +367,7 @@ impl CenterOfGravity {
             problem: current
                 .arm_problem()
                 .or(too_heavy.then_some(CenterOfGravityProblem::MassTooHigh)),
+            in_caution_zone: current.range.needs_caution(current.arm_meters),
             current,
             limits,
             dump,
@@ -404,7 +445,12 @@ mod tests {
     use serde_json::{Value, json};
 
     fn range(forward: f64, aft: f64) -> Value {
-        json!({ "forwardMeters": forward, "aftMeters": aft })
+        json!({ "forwardMeters": forward, "cautionMeters": null, "aftMeters": aft })
+    }
+
+    /// Returns the range from 0.2 to 0.4 m with a caution zone.
+    fn with_caution(caution: f64) -> Value {
+        json!({ "forwardMeters": 0.2, "cautionMeters": caution, "aftMeters": 0.4 })
     }
 
     fn by_mass(limits: &[(f64, f64, f64)]) -> Value {
@@ -419,6 +465,7 @@ mod tests {
         for json in [
             json!({ "type": "allMasses", "range": range(-0.05, 0.4) }),
             by_mass(&[(325., 0.27, 0.39), (525., 0.305, 0.39)]),
+            json!({ "type": "allMasses", "range": with_caution(0.4) }),
         ] {
             let limits: CenterOfGravityLimits = assert_ok!(serde_json::from_value(json.clone()));
             assert_eq!(assert_ok!(serde_json::to_value(limits)), json);
@@ -432,6 +479,12 @@ mod tests {
         };
         let reversed = json!({ "type": "allMasses", "range": range(0.4, 0.4) });
         insta::assert_snapshot!(error(reversed), @"The forward limit must be in front of the aft limit");
+        for caution in [0.19, 0.41] {
+            let outside = json!({ "type": "allMasses", "range": with_caution(caution) });
+            insta::allow_duplicates! {
+                insta::assert_snapshot!(error(outside), @"The caution zone must start between the limits");
+            }
+        }
         insta::assert_snapshot!(error(by_mass(&[(325., 0.27, 0.39)])), @"Limits by mass need at least two masses");
         let unordered = by_mass(&[(400., 0.27, 0.39), (400., 0.28, 0.39)]);
         insta::assert_snapshot!(error(unordered), @"The masses of the limits must be in ascending order");
@@ -442,9 +495,13 @@ mod tests {
         let presets = presets::FAMILIES.iter().flat_map(|family| family.presets);
         for preset in presets {
             for configuration in preset.configurations {
+                let caution_share = configuration.center_of_gravity_caution_share;
                 if let Some(limits) = configuration.center_of_gravity_limits {
                     let id = (preset.id, configuration.id);
-                    assert_ok!(CenterOfGravityLimits::try_from(limits), "{id:?}");
+                    assert_ok!(
+                        CenterOfGravityLimits::from_preset(limits, caution_share),
+                        "{id:?}"
+                    );
                 }
             }
         }

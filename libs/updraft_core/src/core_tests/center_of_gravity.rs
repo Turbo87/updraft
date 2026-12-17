@@ -58,7 +58,7 @@ fn arms(front: Value, rear: Value) -> Value {
 }
 
 fn all_masses(forward: f64, aft: f64) -> Value {
-    let range = json!({ "forwardMeters": forward, "aftMeters": aft });
+    let range = json!({ "forwardMeters": forward, "cautionMeters": null, "aftMeters": aft });
     json!({ "type": "allMasses", "range": range })
 }
 
@@ -163,7 +163,8 @@ fn own_limits_replace_all_limits_from_the_preset() {
 /// The empty aircraft has 300 kg at 0.6 m, the pilot 100 kg at -1 m, and the second person
 /// 50 kg at 0 m. The limits become narrower from 400 to 600 kg.
 fn balanced_core(water_tanks: Value) -> Core {
-    let range = |forward: f64| json!({ "forwardMeters": forward, "aftMeters": 0.4 });
+    let range =
+        |forward: f64| json!({ "forwardMeters": forward, "cautionMeters": null, "aftMeters": 0.4 });
     let profiles = json!({
         "activeAircraftId": ID,
         "activeConfigurationId": ID,
@@ -307,7 +308,7 @@ fn problem_names_the_violated_limit() {
         load(&mut core, json!({ "type": "baggage", "baggage": baggage }));
         center_of_gravity(&core)["problem"].clone()
     };
-    let range = json!({ "forwardMeters": 0.2, "aftMeters": 0.4 });
+    let range = json!({ "forwardMeters": 0.2, "cautionMeters": null, "aftMeters": 0.4 });
     let by_mass = json!({ "type": "byMass", "limits": [
         { "mass": 420., "range": range },
         { "mass": 500., "range": range },
@@ -322,6 +323,38 @@ fn problem_names_the_violated_limit() {
     // Limits for all masses end at the maximum takeoff mass.
     assert_eq!(problem(0.72, all_masses.clone(), 300.), json!(null));
     assert_eq!(problem(0.72, all_masses, 301.), json!("massTooHigh"));
+}
+
+#[test]
+fn caution_zone_starts_between_the_limits() {
+    let mut core = balanced_core(json!([]));
+    let mut result = |cautions: [Value; 2], baggage: f64| {
+        let range = |caution: &Value| json!({ "forwardMeters": 0.1, "cautionMeters": caution, "aftMeters": 0.4 });
+        let limits = json!({ "type": "byMass", "limits": [
+            { "mass": 400., "range": range(&cautions[0]) },
+            { "mass": 600., "range": range(&cautions[1]) },
+        ] });
+        change(&mut core, set_limits(limits));
+        load(&mut core, json!({ "type": "baggage", "baggage": baggage }));
+        let result = center_of_gravity(&core);
+        assert_eq!(result["problem"], json!(null));
+        let caution = &result["current"]["range"]["cautionMeters"];
+        let caution = caution.as_f64().map(|meters| (meters * 1e4).round() / 1e4);
+        (caution, result["inCautionZone"].clone())
+    };
+    // The arm is 0.2 m without baggage, and 0.26 m with 100 kg of baggage.
+    let cases = [
+        ([json!(0.2), json!(0.3)], 0., (Some(0.2), true)),
+        ([json!(0.21), json!(0.3)], 0., (Some(0.21), false)),
+        ([json!(0.2), json!(0.3)], 100., (Some(0.25), true)),
+        // Without a zone at one mass, the zone gets smaller up to this mass.
+        ([json!(0.2), json!(null)], 100., (Some(0.3), false)),
+        ([json!(null), json!(null)], 100., (None, false)),
+    ];
+    for (cautions, baggage, (caution, in_caution_zone)) in cases {
+        let expected = (caution, json!(in_caution_zone));
+        assert_eq!(result(cautions.clone(), baggage), expected, "{cautions:?}");
+    }
 }
 
 #[test]
@@ -351,7 +384,7 @@ fn dump_follows_the_dump_rate_of_each_tank() {
 
     // Only a part of the path is outside these limits.
 
-    let range = json!({ "forwardMeters": 0.23, "aftMeters": 0.4 });
+    let range = json!({ "forwardMeters": 0.23, "cautionMeters": null, "aftMeters": 0.4 });
     let limits = json!({ "type": "allMasses", "range": range });
     change(&mut core, set_limits(limits));
     let result = center_of_gravity(&core);

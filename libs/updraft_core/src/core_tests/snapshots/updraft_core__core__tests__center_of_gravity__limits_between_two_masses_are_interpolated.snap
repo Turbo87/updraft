@@ -8,16 +8,19 @@ expression: center_of_gravity(&core)
     "kilograms": 450.0,
     "range": {
       "aftMeters": 0.4,
+      "cautionMeters": null,
       "forwardMeters": 0.15
     }
   },
   "dump": null,
+  "inCautionZone": false,
   "limits": {
     "limits": [
       {
         "mass": 400.0,
         "range": {
           "aftMeters": 0.4,
+          "cautionMeters": null,
           "forwardMeters": 0.1
         }
       },
@@ -25,6 +28,7 @@ expression: center_of_gravity(&core)
         "mass": 600.0,
         "range": {
           "aftMeters": 0.4,
+          "cautionMeters": null,
           "forwardMeters": 0.3
         }
       }

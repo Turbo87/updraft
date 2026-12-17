@@ -1578,7 +1578,8 @@ fn preset_max_takeoff_mass(preset: &PresetConfiguration) -> Option<PositiveMass>
 }
 
 fn preset_center_of_gravity_limits(preset: &PresetConfiguration) -> Option<CenterOfGravityLimits> {
-    preset.center_of_gravity_limits?.try_into().ok()
+    let caution_share = preset.center_of_gravity_caution_share;
+    CenterOfGravityLimits::from_preset(preset.center_of_gravity_limits?, caution_share).ok()
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]

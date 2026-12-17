@@ -745,8 +745,8 @@ mod tests {
         let limits = json!({
             "type": "byMass",
             "limits": [
-                { "mass": 350.0, "range": { "forwardMeters": 0.27, "aftMeters": 0.4 } },
-                { "mass": 500.0, "range": { "forwardMeters": 0.3, "aftMeters": 0.4 } },
+                { "mass": 350.0, "range": { "forwardMeters": 0.27, "cautionMeters": 0.35, "aftMeters": 0.4 } },
+                { "mass": 500.0, "range": { "forwardMeters": 0.3, "cautionMeters": null, "aftMeters": 0.4 } },
             ],
         });
 

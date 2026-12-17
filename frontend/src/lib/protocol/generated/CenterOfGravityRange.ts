@@ -3,6 +3,13 @@
 /**
  * The permitted range of the center of gravity.
  *
- * The forward limit is in front of the aft limit. Deserialization fails for other ranges.
+ * The forward limit is in front of the aft limit, and the caution zone starts between them.
+ * Deserialization fails for other ranges.
  */
-export type CenterOfGravityRange = { forwardMeters: number, aftMeters: number, };
+export type CenterOfGravityRange = { forwardMeters: number, 
+/**
+ * The start of the caution zone, which ends at the aft limit. The flight manual permits
+ * this zone, but recommends another center of gravity. `null` means that there is no
+ * such zone.
+ */
+cautionMeters: number | null, aftMeters: number, };

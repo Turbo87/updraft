@@ -5,9 +5,11 @@ import { JS3_LIMITS } from './aircraft.fixture.js';
 
 type Known = Extract<CenterOfGravity, { type: 'known' }>;
 
-/** Returns a point with limits from 270 to 398 mm. */
+/** Returns a point with the aft limit of 398 mm and the aft 25 % as the caution zone. */
 function point(kilograms: number, armMeters: number, forwardMeters = 0.27): CenterOfGravityPoint {
-  return { kilograms, armMeters, range: { forwardMeters, aftMeters: 0.398 } };
+  let aftMeters = 0.398;
+  let cautionMeters = aftMeters - (aftMeters - forwardMeters) / 4;
+  return { kilograms, armMeters, range: { forwardMeters, cautionMeters, aftMeters } };
 }
 
 /**
@@ -29,6 +31,7 @@ export function centerOfGravityFixture(values: Partial<Known> = {}): Known {
     type: 'known',
     current,
     problem: null,
+    inCautionZone: false,
     limits: JS3_LIMITS,
     dump: { path, end, problem: null },
     ...values,

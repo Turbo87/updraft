@@ -22,6 +22,17 @@ export function rangeText(
   return m.center_of_gravity_range({ forward: roundedArm(forwardMeters, unit), aft });
 }
 
+/** Returns the start of the caution zone, for example "Caution from 377 mm". */
+export function cautionText(
+  { cautionMeters }: CenterOfGravityRange,
+  unit: CenterOfGravityUnit,
+): string | undefined {
+  if (cautionMeters === null) return undefined;
+  return m.center_of_gravity_caution_from({
+    arm: `${roundedArm(cautionMeters, unit)}\u00a0${unit}`,
+  });
+}
+
 /**
  * Returns the position between the limits, for example "37 %". The forward limit is 0 %, and the aft
  * limit is 100 %.

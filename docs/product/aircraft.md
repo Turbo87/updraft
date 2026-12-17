@@ -105,9 +105,9 @@ from the aircraft database.
 The page at `/aircraft/<id>/seats` selects the seats of the aircraft. All configurations
 share them:
 
-- One seat
-- Two seats, one behind the other
-- Two seats side by side
+- Single-seater
+- Two-seater, with one seat behind the other
+- Two-seater with seats side by side
 
 Updraft saves a selection immediately. The page marks the seats of the preset, and their
 selection restores the value of the preset.

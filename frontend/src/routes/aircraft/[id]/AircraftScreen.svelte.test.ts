@@ -31,7 +31,7 @@ describe('AircraftScreen.svelte', () => {
     let identity = page.getByRole('link', { name: 'Identity L8, DD0008, 3E0008' });
     await expect.element(identity).toHaveAttribute('href', `/aircraft/${ls8!.id}/identity`);
     await expect
-      .element(page.getByRole('link', { name: 'Seats and baggage One seat' }))
+      .element(page.getByRole('link', { name: 'Seats and baggage Single-seater' }))
       .toHaveAttribute('href', `/aircraft/${ls8!.id}/seats`);
     await expect
       .element(page.getByRole('link', { name: 'Engine No engine' }))

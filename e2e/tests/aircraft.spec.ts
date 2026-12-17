@@ -14,7 +14,7 @@ test('selects and removes an aircraft', async ({ page, app }) => {
   await app.emit({ topic: 'aircraft', value: fleet });
 
   await page.getByRole('link', { name: 'Main menu' }).click();
-  await page.getByRole('link', { name: 'Aircraft D-0008' }).click();
+  await page.getByRole('link', { name: 'D-0008' }).click();
   await page.getByRole('button', { name: 'Fly this one: D-0021' }).click();
   let configurationId = ask21!.configurations[0]!.id;
   expect(await app.settingsCommands()).toEqual([['selectAircraft', ask21!.id, configurationId]]);
@@ -50,7 +50,7 @@ test('adds an aircraft from a preset', async ({ page, app }) => {
     (suggestions) => window.__updraftFake!.setAircraftSuggestions(suggestions),
     ls8SuggestionsFixture(),
   );
-  await page.getByRole('link', { name: 'Aircraft D-1234' }).click();
+  await page.getByRole('link', { name: 'D-1234' }).click();
   await page.getByRole('button', { name: 'Add aircraft' }).click();
   await page.getByRole('textbox', { name: 'Registration' }).fill('d-0008');
   await page.keyboard.press('Enter');

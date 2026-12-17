@@ -171,6 +171,6 @@ test('returns from the aircraft list to the page that opened it', async ({ page,
   await page.getByRole('link', { name: 'Back to the flight setup' }).click();
 
   await page.getByRole('link', { name: 'Back to main menu' }).click();
-  await page.getByRole('link', { name: /^Aircraft/ }).click();
+  await page.getByRole('link', { name: 'D-1234' }).click();
   await expect(page.getByRole('link', { name: 'Back to main menu' })).toBeVisible();
 });

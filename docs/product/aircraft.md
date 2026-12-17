@@ -36,11 +36,13 @@ The radio IDs have no effect yet.
 ## Aircraft list
 
 The Main Menu and the [flight setup](flight-setup.md) open the aircraft list at
-`/aircraft`. The list is sorted by registration. Each aircraft shows its tail fin,
-registration, and type, and its configurations as buttons. One tap selects the aircraft
-and the configuration together. With one configuration, the list shows no configuration
-name. Instead, one button selects the aircraft. On the active aircraft, this button
-stays and shows "Active", so that the list does not move after a selection.
+`/aircraft`. In both, the link shows the registration of the active aircraft, its type,
+and its active configuration. With one configuration, it shows no configuration name.
+The list is sorted by registration. Each aircraft shows its tail fin, registration, and
+type, and its configurations as buttons. One tap selects the aircraft and the
+configuration together. With one configuration, the list shows no configuration name.
+Instead, one button selects the aircraft. On the active aircraft, this button stays and
+shows "Active", so that the list does not move after a selection.
 
 The edit button opens the page of the aircraft at `/aircraft/<id>`. It links to
 the [identity page](#identity-page), the [seats and the baggage](#seats), the [engine](#engine), the

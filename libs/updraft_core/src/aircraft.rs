@@ -274,6 +274,21 @@ impl AircraftProfiles {
             .unwrap_or(SeatLayout::One)
     }
 
+    /// Returns the engine of the active aircraft, or `None` if it is not known.
+    pub fn active_engine(&self) -> Option<Engine> {
+        let (aircraft, _) = self.active()?;
+        aircraft.engine()
+    }
+
+    /// Returns the fuel capacity of the active aircraft.
+    ///
+    /// Returns `None` if the capacity is not known, or if the engine needs no fuel.
+    pub fn active_fuel_capacity(&self) -> Option<PositiveVolume> {
+        let (aircraft, _) = self.active()?;
+        aircraft.engine()?.fuel_density()?;
+        aircraft.fuel.or(aircraft.preset_fuel()).capacity_liters
+    }
+
     /// Returns the removable equipment of the active aircraft.
     pub fn active_equipment(&self) -> Vec<PublishedEquipment> {
         let aircraft = self.active().map(|(aircraft, _)| aircraft);

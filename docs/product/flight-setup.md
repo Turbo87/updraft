@@ -15,7 +15,7 @@ of the active aircraft and opens one page for each part:
 
 Each page starts with a card that shows the takeoff mass against the maximum takeoff mass.
 A bar has one color each for the empty aircraft, the equipment with the trim ballast, the
-crew, the baggage, and the water. The card also shows the wing loading. A tap on the card
+crew, the baggage, the fuel, and the water. The card also shows the wing loading. A tap on the card
 lists each mass with its color.
 
 The masses on the card are rounded to full kilograms or pounds. The difference to the
@@ -66,7 +66,7 @@ aircraft](aircraft.md#items-on-board). They are not values of the day.
 
 ## Load
 
-The load is the [second person](../../CONTEXT.md) and the baggage on board. It is a part of
+The load is the [second person](../../CONTEXT.md), the baggage, and the fuel on board. It is a part of
 the [values of the day](settings.md#values-of-the-day). The mass of the pilot belongs to
 the [pilot](pilot.md), because it is the same in each aircraft.
 
@@ -76,10 +76,14 @@ the [pilot](pilot.md), because it is the same in each aircraft.
   person is always on board. Without a second person, the pilot has the front seat. The
   seat does not change the takeoff mass.
 - **Baggage:** zero at first.
+- **Fuel:** zero at first, and at most the fuel capacity of the aircraft. Without a petrol or
+  jet engine, or without a known capacity, the aircraft has no fuel. Updraft does not reduce
+  the fuel while the engine runs.
 
-A change of the aircraft or its [seats](aircraft.md#seats) keeps the load that fits, without
-a question. Without a second seat, the second person is lost and does not come back after a
-change back. Seats that are not known count as one seat.
+A change of the aircraft, its [seats](aircraft.md#seats), its engine, or its fuel capacity
+keeps the load that fits, without a question. Without a second seat, the second person is
+lost. Fuel above the new capacity is also lost. Neither comes back after a change back. Seats
+that are not known count as one seat.
 
 ## Takeoff mass
 
@@ -90,6 +94,7 @@ The takeoff mass is the sum of these masses:
 - The pieces of trim ballast on board
 - The pilot and the second person
 - The baggage
+- The fuel, at 0.76 kg per litre of petrol or 0.8 kg per litre of jet fuel
 - The water, at 1 kg per litre
 
 The takeoff mass follows the water, so it decreases during a [water

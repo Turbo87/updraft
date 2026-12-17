@@ -108,8 +108,8 @@ pub use input::{
     SetWater, SetWaterDump, Start, TerrainElevation, Tick, Update, UtcTick,
 };
 pub use load::{
-    BaggageMass, InvalidBaggageMass, Load, LoadChange, MassItem, MassPart, PublishedLoad,
-    SecondPerson, TakeoffMass,
+    BaggageMass, FuelAmount, InvalidBaggageMass, InvalidFuelAmount, Load, LoadChange, MassItem,
+    MassPart, PublishedLoad, SecondPerson, TakeoffMass,
 };
 pub use mass::{InvalidPositiveMass, PositiveMass};
 pub use ownship::{DomainState, GpsSnapshot, Selected, SourceId, Timed};

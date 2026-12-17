@@ -355,3 +355,103 @@ fn load_survives_a_restart() {
     restarted.apply(RestoreValuesOfTheDay { values, utc }, at(0));
     assert_eq!(restarted.topics(), core.topics());
 }
+
+/// Replaces all aircraft with one aircraft without a preset. It has an empty mass, this
+/// engine, and this fuel capacity.
+fn set_aircraft(core: &mut Core, engine: &Value, capacity: &Value) {
+    let profiles = json!({
+        "activeAircraftId": LS_8,
+        "activeConfigurationId": LS_8,
+        "aircraft": [{
+            "id": LS_8,
+            "presetId": null,
+            "engine": engine,
+            "fuel": { "capacityLiters": capacity },
+            "configurations": [{
+                "id": LS_8,
+                "presetConfigurationId": null,
+                "emptyMass": 300.,
+            }],
+        }],
+    });
+    core.aircraft = assert_ok!(serde_json::from_value(profiles));
+}
+
+fn add_fuel(core: &mut Core, liters: f64) {
+    change(core, json!({ "type": "fuel", "liters": liters }));
+}
+
+#[test]
+fn fuel_has_the_density_of_the_drive() {
+    let mut core = core_with(LS_8);
+    for (drive, kilograms) in [("petrol", 15.2), ("jet", 16.)] {
+        for engine in ["sustainer", "selfLaunch"] {
+            let engine = json!({ "type": engine, "drive": drive });
+            set_aircraft(&mut core, &engine, &json!(40.));
+            add_fuel(&mut core, 20.);
+            let load = load(&core);
+            assert_eq!(load["fuelLiters"], 20.);
+            let expected = json!({ "part": { "type": "fuel" }, "kilograms": kilograms });
+            let items = assert_some!(load["takeoffMass"]["items"].as_array());
+            assert_some_eq!(items.last(), &expected);
+            assert_eq!(load["takeoffMass"]["totalKilograms"], 385. + kilograms);
+        }
+    }
+}
+
+#[test]
+fn aircraft_without_a_fuel_capacity_has_no_fuel() {
+    let mut core = core_with(LS_8);
+    let petrol = json!({ "type": "sustainer", "drive": "petrol" });
+    let electric = json!({ "type": "sustainer", "drive": "electric" });
+    for (engine, capacity) in [
+        (petrol, json!(null)),
+        (electric, json!(40.)),
+        (json!({ "type": "none" }), json!(40.)),
+        (json!(null), json!(40.)),
+    ] {
+        set_aircraft(&mut core, &engine, &capacity);
+        add_fuel(&mut core, 20.);
+        assert_eq!(load(&core)["fuelLiters"], 0.);
+        assert_eq!(load(&core)["takeoffMass"]["totalKilograms"], 385.);
+    }
+}
+
+#[test]
+fn changed_aircraft_keeps_the_fuel_that_fits() {
+    let mut core = core_with(S_12);
+    add_fuel(&mut core, 200.);
+    let fuel = assert_some!(load(&core)["fuelLiters"].as_f64());
+    approx::assert_relative_eq!(fuel, 124.6);
+
+    let change_s_12 = |core: &mut Core, change: Value| {
+        let change = ChangeAircraft {
+            aircraft_id: AircraftId(S_12),
+            change: assert_ok!(serde_json::from_value(change)),
+        };
+        assert_ok!(core.apply(change, at(0)).response);
+    };
+    change_s_12(
+        &mut core,
+        json!({ "type": "fuelCapacity", "capacityLiters": 60. }),
+    );
+    assert_eq!(load(&core)["fuelLiters"], 60.);
+    change_s_12(
+        &mut core,
+        json!({ "type": "fuelCapacity", "capacityLiters": 80. }),
+    );
+    assert_eq!(load(&core)["fuelLiters"], 60.);
+
+    select(&mut core, LS_8);
+    assert_eq!(load(&core)["fuelLiters"], 0.);
+    select(&mut core, S_12);
+    assert_eq!(load(&core)["fuelLiters"], 0.);
+}
+
+#[test]
+fn new_flight_resets_the_fuel() {
+    let mut core = core_with(S_12);
+    add_fuel(&mut core, 50.);
+    core.apply(StartNewFlight, at(0));
+    assert_eq!(load(&core)["fuelLiters"], 0.);
+}

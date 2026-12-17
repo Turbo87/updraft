@@ -1372,14 +1372,14 @@ impl Core {
         })
     }
 
-    /// Reduces the water to the tanks of the active configuration and the load to its
-    /// seats, ends a dump without water to dump, and passes the polar to the sensor
+    /// Reduces the water to the tanks of the active configuration and the load to the
+    /// active aircraft, ends a dump without water to dump, and passes the polar to the sensor
     /// fusion.
     fn apply_glide_performance(&mut self) {
         let tanks = self.aircraft.active_water_tanks();
         let water = &mut self.glide_performance.water;
         *water = water.reduced_to_fit(&tanks);
-        self.load = self.load.reduced_to_fit(self.aircraft.active_seats());
+        self.load = self.load.reduced_to_fit(&self.aircraft);
         if water.remaining_dump_seconds(&tanks).unwrap_or_default() == 0. {
             self.water_dumped_until = None;
         }

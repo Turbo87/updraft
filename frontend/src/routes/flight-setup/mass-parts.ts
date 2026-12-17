@@ -18,6 +18,8 @@ export function partLabel(part: MassPart): string {
       return m.second_person_label();
     case 'baggage':
       return m.baggage_label();
+    case 'fuel':
+      return m.fuel_label();
     case 'water':
       return m.mass_water_tank({ tank: part.tank });
   }
@@ -39,6 +41,8 @@ export function partColor(part: MassPart): string {
       return 'light-dark(var(--color-violet-600), var(--color-violet-400))';
     case 'baggage':
       return 'light-dark(var(--color-pink-600), var(--color-pink-400))';
+    case 'fuel':
+      return 'light-dark(var(--color-emerald-600), var(--color-emerald-400))';
     case 'water':
       return 'light-dark(var(--color-sky-600), var(--color-sky-400))';
   }

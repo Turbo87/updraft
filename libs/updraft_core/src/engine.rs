@@ -15,6 +15,25 @@ pub enum Engine {
     SelfLaunch { drive: Drive },
 }
 
+impl Engine {
+    /// Returns the density of the fuel in kilograms per liter.
+    ///
+    /// Returns `None` without an engine and for an electric engine, because they need no
+    /// fuel.
+    pub fn fuel_density(self) -> Option<f64> {
+        let (Self::Sustainer { drive } | Self::SelfLaunch { drive }) = self else {
+            return None;
+        };
+        match drive {
+            // Flight and maintenance manual Apis Bee, edition A01 of November 2014, page 58
+            Drive::Petrol => Some(0.76),
+            Drive::Electric => None,
+            // "ASW 27-J installation", page 2
+            Drive::Jet => Some(0.8),
+        }
+    }
+}
+
 /// The drive of an [`Engine`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]

@@ -13,15 +13,11 @@
   import IconButton from '#lib/IconButton.svelte';
   import InlineChoiceGroup from '#lib/InlineChoiceGroup.svelte';
   import { m } from '#lib/paraglide/messages.js';
-  import {
-    centerOfGravityQuantity,
-    formatDisplayQuantity,
-    parseQuantity,
-    volumeQuantity,
-  } from '#lib/quantity.js';
+  import { formatDisplayQuantity, parseQuantity, volumeQuantity } from '#lib/quantity.js';
   import ScreenScaffold from '#lib/ScreenScaffold.svelte';
   import { engineLabel, needsFuel } from '../../engine-label.js';
   import PresetTextField from '../PresetTextField.svelte';
+  import SavedArmField from '../SavedArmField.svelte';
 
   type Props = {
     aircraft: PublishedAircraft;
@@ -50,7 +46,6 @@
 
   let { engine, presetEngine, fuel, presetFuel } = $derived(aircraft);
   let volume = $derived(volumeQuantity(units.volume));
-  let armQuantity = $derived(centerOfGravityQuantity(units.centerOfGravity));
 
   /** The selected engine until the change succeeds or fails. */
   let pending = $state.raw<Engine | null>(null);
@@ -109,10 +104,6 @@
 
   function validateVolume(text: string): string | undefined {
     return text === '' || (parse(text, volume) ?? 0) > 0 ? undefined : m.mass_invalid();
-  }
-
-  function validateArm(text: string): string | undefined {
-    return text === '' || parse(text, armQuantity) !== null ? undefined : m.arm_invalid();
   }
 </script>
 
@@ -189,18 +180,13 @@
                   consumptionLitersPerHour: parse(text, volume),
                 })}
             />
-            <PresetTextField
+            <SavedArmField
               label={m.fuel_arm_label()}
-              signLabel={m.arm_change_sign()}
-              unit={armQuantity.unit}
-              placeholder={m.engine_unknown()}
-              inputmode="decimal"
-              onfocus={selectText}
-              value={format(fuel.armMeters, armQuantity) ?? ''}
-              presetValue={format(presetFuel.armMeters, armQuantity)}
-              hint={() => m.fuel_arm_hint()}
-              validate={validateArm}
-              onSave={(text) => onChange({ type: 'fuelArm', armMeters: parse(text, armQuantity) })}
+              value={fuel.armMeters}
+              presetValue={presetFuel.armMeters}
+              unit={units.centerOfGravity}
+              hint={m.arm_saved_hint()}
+              onSave={(armMeters) => onChange({ type: 'fuelArm', armMeters })}
             />
           </div>
         </Card>

@@ -119,12 +119,14 @@ impl Worker {
             self.start_audio();
         } else {
             // A full disk must never prevent the pilot from stopping the microphone.
+            let had_segment = mic.segment.is_some();
             let stopped = self.stop_audio();
             let mic = self.microphone.as_mut().context("No microphone")?;
             let saved = json_file::write(&mic.preference, &false);
             if saved.is_ok() {
                 mic.status.enabled = false;
-                if stopped.is_ok() && mic.status.state != Some(AudioState::Failed) {
+                let finish_failed = had_segment && mic.status.state == Some(AudioState::Failed);
+                if stopped.is_ok() && !finish_failed {
                     mic.status = AudioStatus::default();
                 }
             }
@@ -440,6 +442,25 @@ mod tests {
         recorder.start();
         let (next, _) = assert_ok!(starts.recv_timeout(Duration::from_secs(5)));
         assert_ok!(recorder.commands.send(event(next, AudioState::Stopped)));
+        assert_ok!(recorder.stop().blocking_recv());
+    }
+
+    #[test]
+    fn disabling_audio_clears_an_earlier_failure() {
+        let temp = assert_ok!(tempfile::tempdir());
+        let dir = temp.path();
+        assert_ok!(json_file::write(&dir.join("audio.json"), &true));
+        let (recorder, starts) = recorder(dir, false);
+        recorder.start();
+        let (segment, _) = assert_ok!(starts.recv_timeout(Duration::from_secs(5)));
+        assert_ok!(recorder.commands.send(event(segment, AudioState::Failed)));
+        let (done, reply) = tokio::sync::oneshot::channel();
+        assert_ok!(recorder.commands.send(Command::SetAudio(false, done)));
+        assert_ok!(assert_ok!(reply.blocking_recv()));
+        assert_some_eq!(
+            recorder.status().borrow().audio.clone(),
+            AudioStatus::default()
+        );
         assert_ok!(recorder.stop().blocking_recv());
     }
 

@@ -147,7 +147,9 @@
   function validate(): Vne | null | undefined {
     speedProblem = undefined;
     constantUpToProblem = validAltitude() ? undefined : m.vne_altitude_invalid();
-    if (source === 'calculated' && speed.text.trim() === '') return null;
+    // A new altitude without a speed would get lost.
+    let newAltitude = constantUpTo.differsFrom(vne?.constantUpToMeters);
+    if (source === 'calculated' && speed.text.trim() === '' && !newAltitude) return null;
     if (speed.value === null || speed.value <= 0) speedProblem = m.wing_area_invalid();
     let table = source === 'table' ? validateTable() : [];
     if (speedProblem || constantUpToProblem || !table) return undefined;

@@ -54,6 +54,10 @@
     event.preventDefault();
     speedProblem = problem(speedField);
     massProblem = problem(massField);
+    // An empty speed restores the preset, so a new mass would get lost.
+    if (speedField.text.trim() === '' && massField.differsFrom(mass)) {
+      speedProblem = m.wing_area_invalid();
+    }
     if (pending || speedProblem || massProblem) return;
     pending = true;
     failed = false;

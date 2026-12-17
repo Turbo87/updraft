@@ -363,7 +363,8 @@ manual.
 
 The pilot cannot save a speed or a mass that is not above zero, an altitude below zero,
 the same altitude twice, or an altitude in the table that is not above the altitude of
-the constant VNE.
+the constant VNE. The pilot also cannot save a new mass without the stall speed, or a
+new altitude without VNE.
 
 The page only warns when speeds contradict each other, because the pilot changes them
 one at a time:

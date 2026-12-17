@@ -168,6 +168,9 @@ pub(crate) const FAMILY: Family = Family {
             id: "taurus-electro",
             name: "Taurus Electro",
             alternative_names: &["Taurus Electro G2"],
+            // Electro manual, page 17, with the parachute rescue system and the standard
+            // batteries
+            typical_empty_mass: Some(kg(306.)),
             // Electro manual, page 16
             engine: Some(Engine::SelfLaunch(Drive::Electric)),
             configurations: &[BASE],

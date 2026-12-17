@@ -227,6 +227,8 @@ pub(crate) const FAMILY: Family = Family {
         Preset {
             id: "asw-24-e",
             name: "ASW 24 E",
+            // Web page
+            typical_empty_mass: Some(kg(275.)),
             // LBA 859, pages 2 and 3
             engine: Some(Engine::SelfLaunch(Drive::Petrol)),
             // LBA 859, page 4, for the fuselage tank without the unusable fuel. Wing

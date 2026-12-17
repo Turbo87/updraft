@@ -51,6 +51,8 @@ pub(crate) const FAMILY: Family = Family {
         id: "quintus-m",
         name: "Quintus M",
         alternative_names: &["Quintus"],
+        // Brochure, page 2
+        typical_empty_mass: Some(kg(500.)),
         seats: Some(Seats::One { arm: None }),
         // EASA.A.063, page 52
         engine: Some(Engine::SelfLaunch(Drive::Petrol)),

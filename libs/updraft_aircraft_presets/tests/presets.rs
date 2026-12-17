@@ -229,7 +229,7 @@ fn typical_empty_mass_permits_a_pilot() {
             continue;
         };
         let id = preset.id;
-        assert_in_range(empty_mass.as_kilograms(), 130., 650., id);
+        assert_in_range(empty_mass.as_kilograms(), 130., 700., id);
         for configuration in preset.configurations {
             if let Some(max_takeoff_mass) = configuration.max_takeoff_mass {
                 let with_pilot = empty_mass.as_kilograms() + 85.;

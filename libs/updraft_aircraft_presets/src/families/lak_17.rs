@@ -25,6 +25,8 @@ use crate::{
 // - "B web page" and "C FES web page": product pages LAK-17B and LAK-17C FES of
 //   the manufacturer, retrieved on 2026-12-13
 // - "EASA.A.083": Type certificate data sheet EASA.A.083, issue 12, March 2026
+// - "BT brochure": LAK-17B and LAK-17BT, brochure of the manufacturer, archived on
+//   2011-06-17
 // - "DMSt": DAeC Indexliste DMSt 2027
 // - "OLC": OLC handicap list of 2026-12-13, which has no page numbers
 //
@@ -534,6 +536,8 @@ pub(crate) const FAMILY: Family = Family {
         Preset {
             id: "lak-17at",
             name: "LAK-17AT",
+            // AT manual, page 6-8. The value is only an example for the loading table.
+            typical_empty_mass: Some(kg(273.)),
             trim_ballast: trim_ballast(1.75),
             configurations: &[
                 at(POWERED_FIRST_WING_15M, 25),
@@ -544,6 +548,8 @@ pub(crate) const FAMILY: Family = Family {
         Preset {
             id: "lak-17a-fes",
             name: "LAK-17A FES",
+            // A FES manual, page 6-9. The value is only an example for the loading table.
+            typical_empty_mass: Some(kg(273.)),
             configurations: &[
                 PresetConfiguration {
                     // OLC, entry "LAK FES 17/15m"
@@ -566,6 +572,8 @@ pub(crate) const FAMILY: Family = Family {
             id: "lak-17b",
             name: "LAK-17B",
             alternative_names: &["LAK-17A"],
+            // B web page, for 21 m
+            typical_empty_mass: Some(kg(292.)),
             engine: Some(Engine::None),
             configurations: &[
                 PresetConfiguration {
@@ -590,6 +598,8 @@ pub(crate) const FAMILY: Family = Family {
             id: "lak-17bt",
             name: "LAK-17BT",
             alternative_names: &["LAK-17AT"],
+            // BT brochure, page 2, for 18 m. It gives no value for 21 m.
+            typical_empty_mass: Some(kg(306.)),
             configurations: &[
                 powered_newer_wing(NEWER_WING_15M, 28),
                 powered_newer_wing(NEWER_WING_18M, 97),

@@ -266,6 +266,8 @@ pub(crate) const FAMILY: Family = Family {
         Preset {
             id: "ls-10-st",
             name: "LS 10-st",
+            // Manual, page 1.5
+            typical_empty_mass: Some(kg(333.)),
             // Pages 1.4 and 2.6
             engine: Some(Engine::Sustainer(Drive::Petrol)),
             fuel: Some(Fuel {

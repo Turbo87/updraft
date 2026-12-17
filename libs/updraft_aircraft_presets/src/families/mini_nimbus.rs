@@ -12,6 +12,8 @@ use crate::{
 //   pages up to November 1985
 // - "C manual": Flight and Service Manual Mini-Nimbus C, September 1978, without
 //   changed pages
+// - "Company page": Page about the Mini-Nimbus in the company history on the website of
+//   Schempp-Hirth, archived on 2002-03-28
 // - "DMSt": DAeC Indexliste DMSt 2027
 // - "OLC": OLC handicap list of 2026-12-13, which has no page numbers
 //
@@ -210,6 +212,8 @@ pub(crate) const FAMILY: Family = Family {
         Preset {
             id: "mini-nimbus-c",
             name: "Mini Nimbus C",
+            // Company page
+            typical_empty_mass: Some(kg(235.)),
             // The page numbers are valid for the C manual.
             configurations: &[PresetConfiguration {
                 // Page 8

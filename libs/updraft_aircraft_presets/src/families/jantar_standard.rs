@@ -235,6 +235,8 @@ pub(crate) const FAMILY: Family = Family {
                 "Jantar Std",
                 "Std Jantar",
             ],
+            // 41A manual, page 3
+            typical_empty_mass: Some(kg(252.)),
             seats: Some(Seats::One { arm: None }),
             engine: Some(Engine::None),
             configurations: &[SZD_41A],

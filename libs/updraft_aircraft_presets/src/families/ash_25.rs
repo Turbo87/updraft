@@ -19,6 +19,8 @@ use crate::{
 // - "EASA.A.076": Type certificate data sheet EASA.A.076, issue 02, August 2007
 // - "LBA 858": German type certificate data sheet 858, variant ASH 25 EB,
 //   issue 1, December 1997
+// - "M web page": technical data of the ASH 25 and the ASH 25 M, Alexander Schleicher,
+//   archived on 2001-02-14
 // - "DMSt": DAeC Indexliste DMSt 2027
 // - "OLC": OLC handicap list of 2026-12-12, which has no page numbers
 //
@@ -418,6 +420,8 @@ pub(crate) const FAMILY: Family = Family {
         Preset {
             id: "ash-25-m",
             name: "ASH 25 M",
+            // M web page, for 25.6 m. The page gives no value for 26 m.
+            typical_empty_mass: Some(kg(572.)),
             removable_equipment: &[
                 FIN_BATTERY,
                 M_OXYGEN_BOTTLE_1,

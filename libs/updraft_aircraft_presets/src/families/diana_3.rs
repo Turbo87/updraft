@@ -62,6 +62,8 @@ pub(crate) const FAMILY: Family = Family {
             id: "diana-3",
             name: "Diana 3",
             alternative_names: &["KKB 18KE", "Diana 3 KKB 18KE"],
+            // Manufacturer website
+            typical_empty_mass: Some(kg(306.)),
             seats: Some(Seats::One { arm: None }),
             engine: Some(Engine::None),
             configurations: &[PresetConfiguration {
@@ -76,6 +78,10 @@ pub(crate) const FAMILY: Family = Family {
             id: "diana-3-fes",
             name: "Diana 3 FES",
             alternative_names: &[],
+            // Calculated: 306 kg for the Diana 3, and 45 to 60 kg for the FES
+            // (Manufacturer website). The Dealer website gives 306 kg, which is the mass
+            // without the FES.
+            typical_empty_mass: Some(kg(360.)),
             seats: Some(Seats::One { arm: None }),
             // Manufacturer website, which calls the FES a self-sustainer
             engine: Some(Engine::Sustainer(Drive::Electric)),

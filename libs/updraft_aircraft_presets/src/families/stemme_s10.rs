@@ -174,6 +174,8 @@ pub(crate) const FAMILY: Family = Family {
             id: "stemme-s10",
             name: "Stemme S10",
             alternative_names: &["S10"],
+            // S10 maintenance manual, page 10
+            typical_empty_mass: Some(kg(640.)),
             // S10 manual, page 36, at the maximum continuous engine speed. The German
             // edition, page 36, gives 20.5 L/h, but its table is for the variable
             // pitch propeller of the S10-V.
@@ -190,6 +192,8 @@ pub(crate) const FAMILY: Family = Family {
             id: "stemme-s10-v",
             name: "Stemme S10-V",
             alternative_names: &["S10-V"],
+            // S10-V maintenance manual, page 2-2
+            typical_empty_mass: Some(kg(640.)),
             // S10-V maintenance manual, page 6-3: 10 L for 30 minutes at maximum
             // continuous power
             fuel: fuel(10. * 60. / 30.),

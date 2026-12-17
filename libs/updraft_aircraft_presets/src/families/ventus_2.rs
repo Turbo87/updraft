@@ -22,6 +22,7 @@ use crate::{
 //   September 2021
 // - "EASA.A.274": Type certificate data sheet EASA.A.274, issue 04, November 2025
 // - "EASA.A.301": Type certificate data sheet EASA.A.301, issue 04, July 2023
+// - "2bx web page": Ventus-2ax/2bx, Schempp-Hirth, archived on 2003-01-09
 // - "DMSt": DAeC Indexliste DMSt 2027
 // - "OLC": OLC handicap list of 2026-12-13, which has no page numbers
 //
@@ -609,6 +610,8 @@ pub(crate) const FAMILY: Family = Family {
             id: "ventus-2bx",
             name: "Ventus 2bx",
             alternative_names: &["Ventus 2b"],
+            // 2bx web page
+            typical_empty_mass: Some(kg(235.)),
             configurations: &[PresetConfiguration {
                 weglide_id: Some(599),
                 // DMSt, page 3
@@ -623,6 +626,8 @@ pub(crate) const FAMILY: Family = Family {
         Preset {
             id: "ventus-2c",
             name: "Ventus 2c",
+            // 2c web page, page 1
+            typical_empty_mass: Some(kg(264.)),
             configurations: &[
                 PresetConfiguration {
                     weglide_id: Some(18),
@@ -640,6 +645,8 @@ pub(crate) const FAMILY: Family = Family {
             id: "ventus-2cx",
             name: "Ventus 2cx",
             alternative_names: &["Ventus 2c"],
+            // 2cx manual, page 1.4.3
+            typical_empty_mass: Some(kg(310.)),
             trim_ballast: LARGE_FUSELAGE_BALLAST,
             configurations: &[
                 PresetConfiguration {
@@ -659,6 +666,8 @@ pub(crate) const FAMILY: Family = Family {
             id: "ventus-2cxa",
             name: "Ventus 2cxa",
             alternative_names: &["Ventus 2c", "Ventus 2cx"],
+            // 2cxa manual, page 1.4.3
+            typical_empty_mass: Some(kg(310.)),
             trim_ballast: SMALL_FUSELAGE_BALLAST,
             configurations: &[
                 second_generation_glider(small_fuselage(SECOND_GENERATION_15M, 583, 115.)),
@@ -669,6 +678,8 @@ pub(crate) const FAMILY: Family = Family {
         Preset {
             id: "ventus-2ct",
             name: "Ventus 2cT",
+            // 2c web page, page 2
+            typical_empty_mass: Some(kg(310.)),
             // EASA.A.301, page 38: both tanks minus unusable fuel. The fixed tank with
             // 13.5 L is an option, but the 2c web page gives the capacity of both
             // tanks.

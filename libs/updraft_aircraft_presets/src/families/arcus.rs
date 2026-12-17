@@ -15,6 +15,7 @@ use crate::{
 // - "M maintenance manual": Maintenance Manual Arcus M, October 2012
 // - "EASA.A.532": Type certificate data sheet EASA.A.532, issue 06, November
 //   2020
+// - "E product page": Arcus E, Schempp-Hirth, archived on 2016-01-18
 // - "DMSt": DAeC Indexliste DMSt 2027
 // - "OLC": OLC handicap list of 2026-12-13, which has no page numbers
 //
@@ -263,6 +264,8 @@ pub(crate) const FAMILY: Family = Family {
         Preset {
             id: "arcus-e",
             name: "Arcus E",
+            // E product page
+            typical_empty_mass: Some(kg(615.)),
             seats: SEATS,
             // Product page of Lange Aviation, retrieved on 2026-12-13. Lange
             // installs the electric drive in the Arcus.

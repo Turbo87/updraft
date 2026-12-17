@@ -328,6 +328,10 @@ pub(crate) const FAMILY: Family = Family {
             id: "ventus-3e",
             name: "Ventus 3E Sport",
             alternative_names: &["Ventus 3", "Ventus 3E", "Ventus 3ES"],
+            // Brochure, page 1, gives 390 kg for 18 m. The value is without the two propulsion
+            // batteries of 25 kg. The brochure does not say if its value includes them, but
+            // the difference of 90 kg to the pure glider makes this probable.
+            typical_empty_mass: Some(kg(340.)),
             seats: Some(Seats::One { arm: None }),
             removable_equipment: PROPULSION_BATTERIES,
             // EASA.A.627, page 19
@@ -345,6 +349,10 @@ pub(crate) const FAMILY: Family = Family {
             id: "ventus-3e-performance",
             name: "Ventus 3E Performance",
             alternative_names: &["Ventus 3", "Ventus 3E"],
+            // Brochure, page 1, gives 400 kg for 18 m. The value is without the two propulsion
+            // batteries of 25 kg. The brochure does not say if its value includes them, but
+            // the difference of 90 kg to the pure glider makes this probable.
+            typical_empty_mass: Some(kg(350.)),
             removable_equipment: PROPULSION_BATTERIES,
             // EASA.A.627, page 19
             engine: Some(Engine::SelfLaunch(Drive::Electric)),

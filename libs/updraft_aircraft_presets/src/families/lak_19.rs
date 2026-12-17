@@ -197,6 +197,8 @@ pub(crate) const FAMILY: Family = Family {
         Preset {
             id: "lak-19t",
             name: "LAK-19T",
+            // 19T manual, page 6-9. The value is only an example for the loading table.
+            typical_empty_mass: Some(kg(273.)),
             // 19T manual, page 6-6. The aircraft can have the fin battery only with a pilot of
             // 100 to 110 kg. It then replaces one baggage battery (page 6-5). Pages 4-3 and 4-5
             // do not name this exception.

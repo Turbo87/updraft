@@ -24,6 +24,7 @@ use crate::{
 //   revision 4, February 2023
 // - "EASA STC 10080554": Supplemental type certificate for the LS 4 Jet,
 //   November 2022
+// - "German LS 4 manual": Flughandbuch LS 4, May 2011
 // - "DMSt": DAeC Indexliste DMSt 2027
 // - "OLC": OLC handicap list of 2026-12-12, which has no page numbers
 //
@@ -295,6 +296,8 @@ pub(crate) const FAMILY: Family = Family {
         Preset {
             id: "ls-4",
             name: "LS 4",
+            // German LS 4 manual, page 1-5
+            typical_empty_mass: Some(kg(235.)),
             configurations: &[
                 LS_4,
                 winglets(LS_4, 462., &[wing(100., 100)]),
@@ -305,6 +308,9 @@ pub(crate) const FAMILY: Family = Family {
         Preset {
             id: "ls-4-a",
             name: "LS 4-a",
+            // LS 4-a US manual, page 9-2. The value is only an example for the water ballast
+            // table.
+            typical_empty_mass: Some(kg(260.)),
             configurations: &[
                 LS_4_A,
                 winglets(LS_4_A, 515., &[wing(100., 100)]),
@@ -315,6 +321,9 @@ pub(crate) const FAMILY: Family = Family {
         Preset {
             id: "ls-4-b",
             name: "LS 4-b",
+            // Maintenance manual, page 2-5. The value is only an example for the calculation of
+            // the loading limits.
+            typical_empty_mass: Some(kg(255.)),
             configurations: &[
                 LS_4_B,
                 winglets(LS_4_B, 515., &[wing(100., 150), tail(150)]),

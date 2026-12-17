@@ -60,6 +60,8 @@ pub(crate) const FAMILY: Family = Family {
         id: "js2-sl",
         name: "JS2 SL",
         alternative_names: &["JS2", "JS2 Revenant", "Jonker JS2"],
+        // Web page, for 21 m, without fuel
+        typical_empty_mass: Some(kg(450.)),
         // Brochure, page 2
         seats: Some(Seats::One { arm: None }),
         // Brochure, page 6

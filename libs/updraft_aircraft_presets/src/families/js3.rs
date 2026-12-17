@@ -15,6 +15,7 @@ use crate::{
 // - "RES maintenance manual": Maintenance Manual JS-MD 3 RES,
 //   MD11-AMM-00-001, issue 05, March 2026
 // - "EASA.A.616": Type certificate data sheet EASA.A.616, issue 06, July 2023
+// - "Web page": JS3 Rapture, Jonker Sailplanes, retrieved on 2026-12-17
 // - "DMSt": DAeC Indexliste DMSt 2027
 // - "OLC": OLC handicap list of 2026-12-12, which has no page numbers
 
@@ -287,6 +288,9 @@ pub(crate) const FAMILY: Family = Family {
             id: "js3-tj",
             name: "JS3 TJ",
             alternative_names: &["JS-MD 3 Jet", "JS3 Jet", "Jonker JS3 Jet"],
+            // Web page, for 18 m, without fuel. The Manual, page 1-4, gives 298 kg with
+            // the minimum options.
+            typical_empty_mass: Some(kg(325.)),
             // EASA.A.616, page 10
             engine: Some(Engine::Sustainer(Drive::Jet)),
             fuel: Some(Fuel {
@@ -312,9 +316,11 @@ pub(crate) const FAMILY: Family = Family {
             id: "js3-res",
             name: "JS3 RES",
             alternative_names: &["JS-MD 3 RES", "Jonker JS3 RES"],
+            // RES manual, page 1-4, without the RES batteries. The RES maintenance
+            // manual, page 6-3, gives 320 kg.
+            typical_empty_mass: Some(kg(330.)),
             // RES manual, page 6-6. The removable cockpit ballast of 20 kg with
             // an arm of -450 mm is not in the preset.
-            typical_empty_mass: None,
             seats: Some(Seats::One {
                 arm: Some(mm(-645.)),
             }),

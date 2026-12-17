@@ -168,6 +168,8 @@ pub(crate) const FAMILY: Family = Family {
             id: "l-13-ac-blanik",
             name: "L-13 AC Blanik",
             alternative_names: &["L-13 AC", "Let L-13 AC", "Let L-13 AC Blanik"],
+            // EASA.A.024, page 10
+            typical_empty_mass: Some(kg(305.)),
             // G60EU, page 2, which gives -48.6 in, -6.7 in, and 21 in. The L-13 AC has the
             // cockpit of the L-23: the distance from the nose to the datum and the arms of the
             // instruments are almost the same (L-13 AC manual, pages 2-4 and 6-6). The minimum mass

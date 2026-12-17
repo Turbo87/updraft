@@ -287,6 +287,8 @@ pub(crate) const FAMILY: Family = Family {
                 "SZD-56",
                 "Diana 1",
             ],
+            // EASA.A.451, page 5
+            typical_empty_mass: Some(kg(182.)),
             seats: Some(Seats::One { arm: None }),
             // EASA.A.451, page 3
             engine: Some(Engine::None),
@@ -313,6 +315,9 @@ pub(crate) const FAMILY: Family = Family {
                 "SZD-56-3 FES Diana2 FE",
                 "SZD-56-3",
             ],
+            // FES report, page 4. This is the weighing record of the manufacturer for one
+            // aircraft.
+            typical_empty_mass: Some(kg(262.)),
             seats: Some(Seats::One { arm: None }),
             // FES report, page 7: the flight manual does not permit a self-launch.
             // The aircraft had batteries with 4 or 5 kWh, and no source gives their mass.

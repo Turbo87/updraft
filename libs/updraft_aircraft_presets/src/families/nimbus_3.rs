@@ -275,6 +275,8 @@ pub(crate) const FAMILY: Family = Family {
         Preset {
             id: "nimbus-3t",
             name: "Nimbus 3T",
+            // 3T manual, page 17, for 24.5 m. The manual gives no value for 25.5 m.
+            typical_empty_mass: Some(kg(444.)),
             seats: SEATS,
             // LBA 831, pages 2 and 3
             engine: Some(Engine::Sustainer(Drive::Petrol)),

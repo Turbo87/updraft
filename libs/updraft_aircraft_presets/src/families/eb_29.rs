@@ -260,6 +260,8 @@ pub(crate) const FAMILY: Family = Family {
         Preset {
             id: "eb-29d",
             name: "EB 29D",
+            // EB 29D web page, for 28.3 m
+            typical_empty_mass: Some(kg(580.)),
             seats: Some(Seats::Tandem {
                 front_arm: None,
                 rear_arm: None,
@@ -301,6 +303,8 @@ pub(crate) const FAMILY: Family = Family {
         Preset {
             id: "eb-29dr",
             name: "EB 29DR",
+            // EB 29DR web page
+            typical_empty_mass: Some(kg(615.)),
             seats: Some(Seats::Tandem {
                 front_arm: None,
                 rear_arm: None,

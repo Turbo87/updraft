@@ -268,6 +268,10 @@ export class TauriClient implements UpdraftClient {
     );
   }
 
+  setDebugAudio(enabled: boolean): Promise<void> {
+    return invoke('set_debug_audio', { enabled });
+  }
+
   listDebugRecordings(): Promise<DebugRecordingFile[]> {
     return invoke('list_debug_recordings');
   }

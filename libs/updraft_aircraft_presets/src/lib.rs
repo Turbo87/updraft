@@ -159,6 +159,10 @@
 //! Use the printed limits. Some manuals also contain a diagram with a narrower
 //! range. Use the corner points of a diagram only when the text has no limits.
 //!
+//! A caution zone is a part of the permitted range at the aft limit, for example the aft
+//! 25 %. Use it only when the manual calls it a caution zone or advises against it. A range
+//! that needs water in the fin is not a caution zone.
+//!
 //! ## Loads
 //!
 //! - When a part has optional sizes, the preset has the standard size. A
@@ -246,6 +250,7 @@
 //!             (kg(400.), CenterOfGravityRange { forward: mm(250.), aft: mm(400.) }),
 //!             (kg(550.), CenterOfGravityRange { forward: mm(280.), aft: mm(380.) }),
 //!         ] })),
+//!         center_of_gravity_caution_share: Some(0.25),
 //!         // Page 7-9
 //!         water_tanks: Some(const { &[
 //!             WaterTank {

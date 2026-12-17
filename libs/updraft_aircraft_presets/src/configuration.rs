@@ -53,6 +53,11 @@ pub struct PresetConfiguration {
     pub flaps: Option<Flaps>,
     /// The limits of the center of gravity in flight.
     pub center_of_gravity_limits: Option<CenterOfGravityLimits>,
+    /// The share of the range between the limits that is a caution zone, from 0 to 1.
+    ///
+    /// The zone ends at the aft limit. The manual permits it, but recommends another
+    /// center of gravity. `None` means that no zone is known.
+    pub center_of_gravity_caution_share: Option<f64>,
 }
 
 impl PresetConfiguration {
@@ -80,6 +85,7 @@ impl PresetConfiguration {
             max_airbrake_speed: None,
             flaps: None,
             center_of_gravity_limits: None,
+            center_of_gravity_caution_share: None,
         }
     }
 }

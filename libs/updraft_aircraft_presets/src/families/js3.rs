@@ -105,10 +105,18 @@ const TIPS: WaterTank = WaterTank {
     dump_time: Some(seconds(300)),
     arm: Some(mm(480.)),
 };
+/// The manual gives no dump time for this tank, only a minimum rate of 1 L/min (page
+/// 4-12). It must be empty before the wing tanks (page 4-29), and its rate is higher
+/// than the rate of the wing tanks (page 6-17). Page 4-11 says the opposite, probably
+/// about the rates in L/min and not about the share of the capacity.
+///
+/// The dump time is therefore an upper limit: the 156 L of the wing tanks at their rate
+/// of 50 L/min (page 4-28), rounded from 187 s. The rate of the wing tanks decreases
+/// when 20 % of the water is left, so their own dump time is longer.
 const TAIL: WaterTank = WaterTank {
     name: "Tail",
     capacity: liters(5.8),
-    dump_time: Some(seconds(300)),
+    dump_time: Some(seconds(190)),
     arm: Some(mm(4285.)),
 };
 const TRIM: WaterTank = WaterTank {
@@ -119,8 +127,8 @@ const TRIM: WaterTank = WaterTank {
 };
 
 // RES manual, page 4-24 (capacities), page 4-27 (dump time for all water), and
-// page 6-6 (arms and the capacity of each trim tank). The tips and the tail tank
-// have the values of the JS3.
+// page 6-6 (arms and the capacity of each trim tank). The tips have the values of
+// the JS3.
 //
 // Wing tanks of 2 × 78 L with an arm of 247 mm are an option.
 const RES_WING: WaterTank = WaterTank {
@@ -128,6 +136,13 @@ const RES_WING: WaterTank = WaterTank {
     capacity: liters(2. * 66.),
     dump_time: Some(seconds(300)),
     arm: Some(mm(212.)),
+};
+/// The tank of the JS3 with another upper limit for the dump time: the 132 L of the wing
+/// tanks at their rate of 50 L/min (page 4-27), rounded from 158 s. The RES manual has
+/// the same statements about the rates on pages 4-11, 4-12, 4-28, and 6-17.
+const RES_TAIL: WaterTank = WaterTank {
+    dump_time: Some(seconds(160)),
+    ..TAIL
 };
 const RES_TRIM_TOP: WaterTank = WaterTank {
     name: "Trim top",
@@ -368,7 +383,7 @@ pub(crate) const FAMILY: Family = Family {
                     // RES manual, page 2-6, with zero or one RES battery. The
                     // manual does not permit two batteries with this span.
                     max_takeoff_mass: Some(kg(525.)),
-                    water_tanks: Some(&[RES_WING, TAIL, RES_TRIM_TOP, RES_TRIM_BOTTOM]),
+                    water_tanks: Some(&[RES_WING, RES_TAIL, RES_TRIM_TOP, RES_TRIM_BOTTOM]),
                     // RES manual, page 5-2, flap L
                     stall_speed: Some(StallSpeed {
                         speed: kmh(78.),
@@ -391,7 +406,7 @@ pub(crate) const FAMILY: Family = Family {
                     // RES manual, page 2-6, with zero or one RES battery. The
                     // limit with two batteries is 575 kg.
                     max_takeoff_mass: Some(kg(600.)),
-                    water_tanks: Some(&[RES_WING, TIPS, TAIL, RES_TRIM_TOP, RES_TRIM_BOTTOM]),
+                    water_tanks: Some(&[RES_WING, TIPS, RES_TAIL, RES_TRIM_TOP, RES_TRIM_BOTTOM]),
                     // RES manual, page 5-2, flap L
                     stall_speed: Some(StallSpeed {
                         speed: kmh(74.),

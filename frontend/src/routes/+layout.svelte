@@ -4,6 +4,7 @@
 
   import type { Snippet } from 'svelte';
   import type { AppContext } from '#lib/app-context.js';
+  import type { DebugRecordingStatus } from '#lib/client/index.js';
 
   import { onMount, untrack } from 'svelte';
   import { beforeNavigate } from '$app/navigation';
@@ -73,7 +74,24 @@
   const client = inTauri ? new TauriClient() : new FakeClient();
   const trail = new TrailStore(client);
   const dataActivation = new DataActivation(client, airspace, waypoints, basemaps, terrain);
+  let debugRecording = $state.raw<DebugRecordingStatus>({ activeFile: null, lastError: null });
+
+  onMount(() => {
+    let subscription = client.subscribeDebugRecordingStatus(
+      (status) => (debugRecording = status),
+      (error) => console.warn('Could not subscribe to the debug recording status', error),
+    );
+    return () => {
+      void subscription.close().catch((error: unknown) => {
+        console.warn('Could not close the debug recording status subscription', error);
+      });
+    };
+  });
+
   const appContext = {
+    get debugRecording() {
+      return debugRecording;
+    },
     navigation,
     client,
     dataActivation,
@@ -225,6 +243,7 @@
     {client}
     glidePerformance={glidePerformance.current}
     sheetOpen={mapOverlay}
+    audio={page.route.id === '/' ? debugRecording.audio : undefined}
     airspace={airspace.current}
     basemapGeneration={basemaps.current?.generation ?? 0}
     terrainGeneration={terrain.current?.generation ?? 0}

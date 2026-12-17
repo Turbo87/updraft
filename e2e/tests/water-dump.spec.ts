@@ -77,3 +77,40 @@ test('covers the dump on the map with the Main Menu', async ({ page, app }) => {
   );
   expect(covered).toBe(true);
 });
+
+test('stops audio while water and Return to position remain available', async ({ page, app }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await app.open('/');
+  await app.emit(glidePerformance({ running: true, remainingSeconds: 94 }));
+  await page.evaluate(() => {
+    window.__updraftFake!.emitDebugRecordingStatus({
+      activeFile: 'recording.pcapng.gz',
+      lastError: null,
+      audio: {
+        enabled: true,
+        state: 'recording',
+        frames: 728 * 48_000,
+        bytes: 48_000_000,
+        low: false,
+      },
+    });
+  });
+  await page.mouse.move(100, 300);
+  await page.mouse.down();
+  await page.mouse.move(150, 350, { steps: 5 });
+  await page.mouse.up();
+  let position = page.getByRole('button', { name: 'Return to position' });
+  let audio = page.getByRole('button', { name: 'Recording audio' });
+  await audio.click();
+  await expect(page.getByRole('region', { name: 'Recording audio' })).toBeVisible();
+  await page.goBack();
+  await expect(audio).toBeVisible();
+  await audio.click();
+  let water = page.getByRole('button', { name: 'Stop', exact: true });
+  await position.click({ trial: true });
+  await water.click({ trial: true });
+  await page.getByRole('button', { name: 'Stop audio' }).click();
+  await expect(page.getByText('Audio stopped.', { exact: false })).toBeVisible();
+  await expect(water).toBeVisible();
+  expect(await app.settingsCommands()).toEqual([]);
+});

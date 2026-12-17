@@ -190,3 +190,38 @@ describe('DebugRecordingsScreen.svelte', () => {
       .not.toBeInTheDocument();
   });
 });
+
+it('keeps the saved choice after a storage stop and retries only on request', async () => {
+  let props = screenProps();
+  let onAudioChange = vi.fn(async () => {});
+  let audio = { enabled: true, state: 'budget' as const, frames: 0, bytes: 0, low: false };
+  render(DebugRecordingsScreen, {
+    ...props,
+    status: { ...props.status, audio },
+    onAudioChange,
+  });
+  await expect
+    .element(page.getByRole('switch', { name: 'Include microphone audio' }))
+    .toBeChecked();
+  await expect.element(page.getByRole('alert')).toHaveTextContent('1 GB limit reached');
+  expect(onAudioChange).not.toHaveBeenCalled();
+  await page.getByRole('button', { name: 'Retry audio' }).click();
+  expect(onAudioChange).toHaveBeenCalledExactlyOnceWith(true);
+  expect(props.onEnabledChange).not.toHaveBeenCalled();
+});
+
+it('explains a denied microphone request and leaves the switch off', async () => {
+  let props = screenProps();
+  let onAudioChange = vi.fn().mockRejectedValueOnce('Microphone permission denied');
+  let audio = { enabled: false, state: null, frames: 0, bytes: 0, low: false };
+  render(DebugRecordingsScreen, {
+    ...props,
+    status: { ...props.status, audio },
+    onAudioChange,
+  });
+  let toggle = page.getByRole('switch', { name: 'Include microphone audio' });
+  await toggle.click();
+  expect(onAudioChange).toHaveBeenCalledExactlyOnceWith(true);
+  await expect.element(toggle).not.toBeChecked();
+  await expect.element(page.getByRole('alert')).toHaveTextContent('Check microphone access');
+});

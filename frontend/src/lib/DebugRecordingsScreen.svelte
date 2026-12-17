@@ -3,9 +3,11 @@
 
   import { resolve } from '$app/paths';
 
+  import { audioError } from './audio-status.js';
+  import Button from './Button.svelte';
   import Card from './Card.svelte';
   import Checkbox from './Checkbox.svelte';
-  import { formatDataSize } from './data-size.js';
+  import { formatRecordingSize } from './data-size.js';
   import DebugRecordingSheet from './DebugRecordingSheet.svelte';
   import { m } from './paraglide/messages.js';
   import ScreenScaffold from './ScreenScaffold.svelte';
@@ -16,9 +18,10 @@
     /** The recordings, newest first, or `undefined` while they load. */
     recordings: readonly DebugRecordingFile[] | undefined;
     listFailed: boolean;
-    /** Android shares a file. Desktop shows it in the file manager. */
+    /** Android can share the entire group. Desktop reveals the debug file. */
     shareAction: 'share' | 'showInFolder';
     locale: string;
+    onAudioChange?: (enabled: boolean) => Promise<void>;
     onEnabledChange: (enabled: boolean) => Promise<void>;
     onShare: (name: string, includeAudio: boolean) => Promise<void>;
     onDelete: (name: string) => Promise<void>;
@@ -31,11 +34,16 @@
     listFailed,
     shareAction,
     locale,
+    onAudioChange,
     onEnabledChange,
     onShare,
     onDelete,
   }: DebugRecordingsScreenProps = $props();
 
+  const audio = $derived(status.audio);
+  const audioProblem = $derived(audio && audioError(audio.state));
+  let audioPending = $state(false);
+  let audioFailure = $state<string>();
   let switchPending = $state(false);
   let switchFailed = $state(false);
   let selectedName = $state<string | null>(null);
@@ -54,6 +62,20 @@
       switchFailed = true;
     } finally {
       switchPending = false;
+    }
+  }
+
+  async function changeAudio(next: boolean): Promise<void> {
+    if (!onAudioChange) return;
+    audioPending = true;
+    audioFailure = undefined;
+    try {
+      await onAudioChange(next);
+    } catch (error) {
+      audioFailure =
+        error === 'Microphone permission denied' ? m.audio_permission() : m.audio_change_error();
+    } finally {
+      audioPending = false;
     }
   }
 
@@ -100,6 +122,63 @@
       </p>
     </Card>
 
+    {#if audio && onAudioChange}
+      <Card>
+        <label class={['switch-row', { pending: audioPending }]}>
+          <span class="switch-label">
+            {m.audio_switch()}
+            {#if audioPending}
+              <span class="switch-status">
+                <span aria-hidden="true" class="i-mdi-loading spinner"></span>
+                {audio.enabled ? m.debug_recording_stopping() : m.debug_recording_starting()}
+              </span>
+            {:else if audio.state === 'recording'}
+              <span class="recording-badge">
+                <span aria-hidden="true" class="i-mdi-record-circle"></span>
+                {m.audio_active()} · {formatRecordingSize(audio.bytes)}
+              </span>
+            {:else if audio.enabled && !status.activeFile}
+              <span class="switch-status">{m.audio_ready()}</span>
+            {/if}
+          </span>
+          <Checkbox
+            checked={audio.enabled}
+            disabled={audioPending || switchPending}
+            onchange={(event) => {
+              let next = event.currentTarget.checked;
+              event.currentTarget.checked = audio.enabled;
+              void changeAudio(next);
+            }}
+          />
+        </label>
+        {#if audioFailure || audioProblem}
+          <div class="error audio-error" role="alert">
+            <span aria-hidden="true" class="i-mdi-alert-circle-outline"></span>
+            <p>{audioFailure ?? audioProblem}</p>
+            {#if audioProblem && audio.enabled}
+              <Button
+                variant="secondary"
+                disabled={audioPending}
+                onclick={() => void changeAudio(true)}
+              >
+                {m.audio_retry()}
+              </Button>
+            {/if}
+          </div>
+        {:else if audio.state === 'recording' && audio.low}
+          <p class="error" role="status">{m.audio_low_detail()}</p>
+        {/if}
+        <p class="privacy">
+          <span aria-hidden="true" class="i-mdi-microphone-outline"></span>
+          <span>{m.audio_privacy()}</span>
+        </p>
+        <p class="privacy">
+          <span aria-hidden="true" class="i-mdi-harddisk"></span>
+          <span>{m.audio_storage()}</span>
+        </p>
+      </Card>
+    {/if}
+
     {#if recordings === undefined}
       <p class={['list-state', { failed: listFailed }]}>
         {#if listFailed}
@@ -145,7 +224,7 @@
                         {m.debug_recording_active()}
                       </span>
                     {:else}
-                      <span class="file-size">{formatDataSize(recording.size)}</span>
+                      <span class="file-size">{formatRecordingSize(recording.size)}</span>
                     {/if}
                   </span>
                   <span aria-hidden="true" class="i-mdi-chevron-right chevron"></span>
@@ -163,7 +242,7 @@
   recording={selected}
   active={selected !== null && selected.name === status.activeFile}
   title={selected ? startFormat.format(selected.startedAt) : ''}
-  size={selected ? formatDataSize(selected.size) : ''}
+  size={selected ? formatRecordingSize(selected.size) : ''}
   {shareAction}
   onClose={() => (selectedName = null)}
   onStop={() => changeEnabled(false)}
@@ -236,6 +315,15 @@
   .error {
     color: var(--color-error-text);
     font-weight: 500;
+  }
+
+  .audio-error {
+    flex-wrap: wrap;
+    align-items: center;
+  }
+
+  .audio-error p {
+    flex: 1 1 8rem;
   }
 
   .privacy {

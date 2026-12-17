@@ -1,48 +1,42 @@
 <script lang="ts">
-  import type { DebugRecordingFile, DebugRecordingStatus } from '#lib/client/index.js';
-
-  import { onMount } from 'svelte';
+  import type { DebugRecordingFile } from '#lib/client/index.js';
 
   import { getAppContext } from '#lib/app-context.js';
   import DebugRecordingsScreen from '#lib/DebugRecordingsScreen.svelte';
   import { getLocale } from '#lib/paraglide/runtime.js';
 
-  const { client, settings } = getAppContext();
+  const context = getAppContext();
+  const { client, settings } = context;
   const shareAction = /Android/.test(navigator.userAgent) ? 'share' : 'showInFolder';
 
-  let status = $state.raw<DebugRecordingStatus>({ activeFile: null, lastError: null });
+  const status = $derived(context.debugRecording);
+  let recordingAudioIn: string | null = null;
+  let request = 0;
   let recordings = $state.raw<DebugRecordingFile[]>();
   let listFailed = $state(false);
 
   const locale = $derived(settings.current.locale ?? getLocale());
 
   async function loadRecordings(): Promise<void> {
+    let id = ++request;
     try {
-      recordings = await client.listDebugRecordings();
+      let files = await client.listDebugRecordings();
+      if (id !== request) return;
+      recordings = files;
       listFailed = false;
     } catch (error) {
+      if (id !== request) return;
       console.warn('Could not list the debug recordings', error);
       listFailed = recordings === undefined;
     }
   }
 
-  // The list follows the status, so the size of the active file can be out of date.
-  onMount(() => {
-    let subscription = client.subscribeDebugRecordingStatus(
-      (next) => {
-        status = next;
-        void loadRecordings();
-      },
-      (error) => {
-        console.warn('Could not subscribe to the debug recording status', error);
-        void loadRecordings();
-      },
-    );
-    return () => {
-      void subscription.close().catch((error: unknown) => {
-        console.warn('Could not close the debug recording status subscription', error);
-      });
-    };
+  // Skip per-second progress reports while the same audio segment is open.
+  $effect(() => {
+    let file = status.audio?.state === 'recording' ? status.activeFile : null;
+    if (file && file === recordingAudioIn) return;
+    recordingAudioIn = file;
+    void loadRecordings();
   });
 </script>
 
@@ -53,6 +47,7 @@
   {listFailed}
   {shareAction}
   {locale}
+  onAudioChange={(enabled) => client.setDebugAudio(enabled)}
   onEnabledChange={(enabled) => client.changeSetting({ type: 'debugRecording', enabled })}
   onShare={(name, includeAudio) => client.shareDebugRecording(name, includeAudio)}
   onDelete={async (name) => {

@@ -11,6 +11,8 @@ declare global {
     // interface Locals {}
     // interface PageData {}
     interface PageState {
+      /** A shallow map entry lets Android Back close the microphone panel. */
+      audioPanel?: boolean;
       /**
        * Tells whether the history entry before this one is the Flight View or
        * the map inspector. Only the Main Menu and the control sheets set it.

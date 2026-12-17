@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { UpdraftClient } from '#lib/client/index.js';
+  import type { AudioStatus, UpdraftClient } from '#lib/client/index.js';
   import type { MapState } from '#lib/map-state.svelte.js';
   import type { AirspaceStatus } from '#lib/protocol/generated/AirspaceStatus.js';
   import type { ClimbAverageMethod } from '#lib/protocol/generated/ClimbAverageMethod.js';
@@ -15,13 +15,16 @@
   import type { TrafficStore } from '#lib/stores/traffic.svelte.js';
   import type { TrailStore } from '#lib/stores/trail.svelte.js';
 
+  import { goto } from '$app/navigation';
   import { resolve } from '$app/paths';
+  import { page } from '$app/state';
 
   import { openPerformanceFromMap } from '#lib/control-sheet-history.js';
   import { openNearby } from '#lib/map-inspector-history.svelte.js';
   import Map from '#lib/map/Map.svelte';
   import MapOverlayControl from '#lib/MapOverlayControl.svelte';
   import { m } from '#lib/paraglide/messages.js';
+  import AudioControl from './AudioControl.svelte';
   import { flightInfoboxes } from './infobox/fields';
   import InfoboxDock from './infobox/InfoboxDock.svelte';
   import PinnedTargets from './PinnedTargets.svelte';
@@ -35,6 +38,7 @@
     navigation?: NavigationState | null;
     climbAverageMethod?: ClimbAverageMethod;
     client: UpdraftClient;
+    audio?: AudioStatus;
     glidePerformance: PublishedGlidePerformance;
     /** A sheet covers a part of the map, so the map has no space for the water dump. */
     sheetOpen?: boolean;
@@ -60,6 +64,7 @@
     pins = [],
     climbAverageMethod = 'smoothed20s',
     client,
+    audio,
     glidePerformance,
     sheetOpen = false,
     airspace,
@@ -76,6 +81,14 @@
     units,
     testMode = false,
   }: Props = $props();
+
+  function setAudioPanel(open: boolean) {
+    if (open) {
+      void goto(resolve('/'), { shallow: true, state: { audioPanel: true } });
+    } else if (page.state.audioPanel) {
+      history.back();
+    }
+  }
 
   const infoboxes = $derived(flightInfoboxes(instruments, units));
 </script>
@@ -114,7 +127,17 @@
         />
       </div>
       {#if !sheetOpen}
-        <div class="dump" class:beside-control={!mapState.followMode && !mapState.followSuspension}>
+        <div
+          class="controls"
+          class:beside-control={!mapState.followMode && !mapState.followSuspension}
+        >
+          {#if audio}
+            <AudioControl
+              bind:open={() => page.state.audioPanel ?? false, setAudioPanel}
+              status={audio}
+              onStop={() => client.setDebugAudio(false)}
+            />
+          {/if}
           <WaterDumpControl
             performance={glidePerformance}
             unit={units.volume}
@@ -173,23 +196,25 @@
     right: calc(1rem + var(--safe-area-right));
   }
 
-  .dump {
+  .controls {
     position: absolute;
     right: calc(1rem + var(--safe-area-right));
     bottom: calc(1rem + var(--safe-area-bottom));
     left: calc(1rem + var(--safe-area-left));
     display: flex;
-    justify-content: center;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--space-2);
     /* A tap beside the control reaches the map. */
     pointer-events: none;
   }
 
   /* Leaves the space for the Return to position control. */
-  .dump.beside-control {
+  .controls.beside-control {
     right: calc(1.5rem + var(--target-flight) + var(--safe-area-right));
   }
 
-  .dump > :global(*) {
+  .controls > :global(*) {
     pointer-events: auto;
   }
 </style>

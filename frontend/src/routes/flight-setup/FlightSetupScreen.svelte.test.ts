@@ -20,7 +20,7 @@ const props: ComponentProps<typeof FlightSetupScreen> = {
   load: loadFixture(),
   performance: glidePerformanceFixture(),
   units: metricUnits,
-  onEnterEmptyMass: () => {},
+  onEnterValue: () => {},
 };
 
 describe('FlightSetupScreen.svelte', () => {

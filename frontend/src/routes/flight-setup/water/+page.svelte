@@ -1,6 +1,6 @@
 <script lang="ts">
   import { getAppContext } from '#lib/app-context.js';
-  import { openMasses } from '../open-masses.js';
+  import { openAircraftValue } from '../open-aircraft-value.js';
   import WaterScreen from './WaterScreen.svelte';
 
   const { aircraft, client, glidePerformance, load, settings } = getAppContext();
@@ -15,6 +15,6 @@
     units={settings.current.units}
     setWater={(total, start) => client.setWater(total, start)}
     setTankWater={(tank, liters) => client.setTankWater(tank, liters)}
-    onEnterEmptyMass={() => void openMasses(profiles)}
+    onEnterValue={(value) => void openAircraftValue(profiles, value)}
   />
 {/if}

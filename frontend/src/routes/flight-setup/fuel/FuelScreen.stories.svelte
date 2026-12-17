@@ -31,7 +31,7 @@
       units: metricUnits,
       onChange: async () => {},
       onEnterCapacity: () => {},
-      onEnterEmptyMass: () => {},
+      onEnterValue: () => {},
     },
   });
 </script>

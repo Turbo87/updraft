@@ -31,7 +31,7 @@ async function renderScreen(values: Partial<ComponentProps<typeof CrewScreen>> =
     units: metricUnits,
     onChangeLoad,
     onChangePilot,
-    onEnterEmptyMass: () => {},
+    onEnterValue: () => {},
     ...values,
   });
   return { onChangeLoad, onChangePilot };

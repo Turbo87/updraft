@@ -3,6 +3,7 @@
   import type { PublishedGlidePerformance } from '#lib/protocol/generated/PublishedGlidePerformance.js';
   import type { TakeoffMass } from '#lib/protocol/generated/TakeoffMass.js';
   import type { UnitSettings } from '#lib/protocol/generated/UnitSettings.js';
+  import type { AircraftValue } from '../open-aircraft-value.js';
 
   import { resolve } from '$app/paths';
 
@@ -21,11 +22,10 @@
     setWater: ComponentProps<typeof TotalWaterBar>['setWater'];
     /** Sets the water in the tank with this name, in liters. Rejects if the change failed. */
     setTankWater: (tank: string, liters: number) => Promise<void>;
-    onEnterEmptyMass: () => void;
+    onEnterValue: (value: AircraftValue) => void;
   };
 
-  let { performance, takeoffMass, units, setWater, setTankWater, onEnterEmptyMass }: Props =
-    $props();
+  let { performance, takeoffMass, units, setWater, setTankWater, onEnterValue }: Props = $props();
 
   let tanks = $derived(performance.water);
 </script>
@@ -40,7 +40,7 @@
       {takeoffMass}
       wingLoading={performance.wingLoadingKilogramsPerSquareMeter}
       {units}
-      {onEnterEmptyMass}
+      {onEnterValue}
     />
     <ResponsiveCard>
       <div class="water">

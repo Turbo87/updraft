@@ -3,6 +3,7 @@
   import type { PublishedAircraft } from '#lib/protocol/generated/PublishedAircraft.js';
   import type { TakeoffMass } from '#lib/protocol/generated/TakeoffMass.js';
   import type { UnitSettings } from '#lib/protocol/generated/UnitSettings.js';
+  import type { AircraftValue } from '../open-aircraft-value.js';
 
   import { resolve } from '$app/paths';
 
@@ -24,10 +25,10 @@
     wingLoading: number | null;
     units: UnitSettings;
     onChange: (change: AircraftChange) => Promise<void>;
-    onEnterEmptyMass: () => void;
+    onEnterValue: (value: AircraftValue) => void;
   };
 
-  let { aircraft, takeoffMass, wingLoading, units, onChange, onEnterEmptyMass }: Props = $props();
+  let { aircraft, takeoffMass, wingLoading, units, onChange, onEnterValue }: Props = $props();
 
   let { equipment, trimBallast } = $derived(aircraft);
   /** With one part, the title of the page already names it. */
@@ -45,7 +46,7 @@
   title={equipmentOnBoardHeading(aircraft)}
 >
   <div class="sections">
-    <TakeoffMassCard {takeoffMass} {wingLoading} {units} {onEnterEmptyMass} />
+    <TakeoffMassCard {takeoffMass} {wingLoading} {units} {onEnterValue} />
     {#if equipment.length > 0}
       <section>
         {#if hasBoth}<h2>{m.equipment_heading()}</h2>{/if}

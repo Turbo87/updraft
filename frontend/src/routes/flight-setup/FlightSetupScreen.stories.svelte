@@ -28,7 +28,7 @@
       load: loadFixture(),
       performance: glidePerformanceFixture(),
       units: metricUnits,
-      onEnterEmptyMass: () => {},
+      onEnterValue: () => {},
     },
   });
 </script>

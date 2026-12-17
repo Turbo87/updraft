@@ -11,7 +11,7 @@ import TakeoffMassCard from './TakeoffMassCard.svelte';
 const card = page.getByRole('button', { name: 'Takeoff mass' });
 const dialog = page.getByRole('dialog', { name: 'Takeoff mass' });
 
-const props = { wingLoading: 33.1, units: metricUnits, onEnterEmptyMass: () => {} };
+const props = { wingLoading: 33.1, units: metricUnits, onEnterValue: () => {} };
 
 describe('TakeoffMassCard.svelte', () => {
   it('shows the takeoff mass against the maximum', async () => {
@@ -63,9 +63,9 @@ describe('TakeoffMassCard.svelte', () => {
   });
 
   it('asks only in the details to check the typical empty mass', async () => {
-    let onEnterEmptyMass = vi.fn();
+    let onEnterValue = vi.fn();
     let takeoffMass = { ...takeoffMassFixture(), emptyMassFromPreset: true };
-    await render(TakeoffMassCard, { ...props, onEnterEmptyMass, takeoffMass });
+    await render(TakeoffMassCard, { ...props, onEnterValue, takeoffMass });
 
     await expect.element(card).not.toHaveTextContent('Typical');
     await card.click();
@@ -73,7 +73,7 @@ describe('TakeoffMassCard.svelte', () => {
       .element(dialog.getByRole('listitem').first())
       .toHaveTextContent(/Empty aircraft\s*Default, please check\s*262.5 kg/);
     await dialog.getByRole('button', { name: 'Enter your empty mass' }).click();
-    expect(onEnterEmptyMass).toHaveBeenCalledOnce();
+    expect(onEnterValue).toHaveBeenCalledOnce();
   });
 
   it('does not ask for an empty mass that the pilot entered', async () => {
@@ -87,12 +87,12 @@ describe('TakeoffMassCard.svelte', () => {
   });
 
   it('asks for the empty mass without a takeoff mass', async () => {
-    let onEnterEmptyMass = vi.fn();
-    await render(TakeoffMassCard, { ...props, onEnterEmptyMass, takeoffMass: null });
+    let onEnterValue = vi.fn();
+    await render(TakeoffMassCard, { ...props, onEnterValue, takeoffMass: null });
 
     await expect.element(page.getByText('Takeoff mass unknown')).toBeVisible();
     await expect.element(page.getByText(/Wing loading/)).not.toBeInTheDocument();
     await page.getByRole('button', { name: 'Enter empty mass' }).click();
-    expect(onEnterEmptyMass).toHaveBeenCalledOnce();
+    expect(onEnterValue).toHaveBeenCalledOnce();
   });
 });

@@ -18,7 +18,7 @@
       units: metricUnits,
       onChangeLoad: async () => {},
       onChangePilot: async () => {},
-      onEnterEmptyMass: () => {},
+      onEnterValue: () => {},
     },
   });
 </script>

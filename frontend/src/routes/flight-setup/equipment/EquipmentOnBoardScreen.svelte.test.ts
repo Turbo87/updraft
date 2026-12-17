@@ -28,7 +28,7 @@ async function renderScreen(values: Partial<ComponentProps<typeof EquipmentOnBoa
     wingLoading: 33,
     units: metricUnits,
     onChange,
-    onEnterEmptyMass: () => {},
+    onEnterValue: () => {},
     ...values,
   });
   return onChange;

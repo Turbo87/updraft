@@ -25,7 +25,7 @@ async function renderScreen(values: Partial<PublishedAircraft> = {}) {
     units: metricUnits,
     onChange,
     onEnterCapacity,
-    onEnterEmptyMass: () => {},
+    onEnterValue: () => {},
   });
   return { onChange, onEnterCapacity };
 }

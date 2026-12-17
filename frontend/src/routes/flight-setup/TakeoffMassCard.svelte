@@ -7,6 +7,7 @@ tap lists its parts. Without an empty mass, it asks for this mass instead.
 <script lang="ts">
   import type { TakeoffMass } from '#lib/protocol/generated/TakeoffMass.js';
   import type { UnitSettings } from '#lib/protocol/generated/UnitSettings.js';
+  import type { AircraftValue } from './open-aircraft-value.js';
 
   import Button from '#lib/Button.svelte';
   import { partColor, partLabel } from '#lib/mass-parts.js';
@@ -22,10 +23,11 @@ tap lists its parts. Without an empty mass, it asks for this mass instead.
     /** The wing loading in kg/m², or `null` without a wing area. */
     wingLoading: number | null;
     units: UnitSettings;
-    onEnterEmptyMass: () => void;
+    /** Opens the page with a missing value of the aircraft. */
+    onEnterValue: (value: AircraftValue) => void;
   };
 
-  let { takeoffMass, wingLoading, units, onEnterEmptyMass }: Props = $props();
+  let { takeoffMass, wingLoading, units, onEnterValue }: Props = $props();
 
   let open = $state(false);
   let mass = $derived(massQuantity(units.mass));
@@ -34,6 +36,10 @@ tap lists its parts. Without an empty mass, it asks for this mass instead.
     let quantity = wingLoadingQuantity(units.wingLoading);
     return `${formatDisplayQuantity(wingLoading, quantity)}\u00a0${quantity.unit}`;
   });
+
+  function enterEmptyMass(): void {
+    onEnterValue({ type: 'emptyAircraft' });
+  }
 </script>
 
 <ResponsiveCard>
@@ -54,7 +60,7 @@ tap lists its parts. Without an empty mass, it asks for this mass instead.
     <div class="unknown">
       <h2>{m.takeoff_mass_unknown()}</h2>
       <p>{m.takeoff_mass_unknown_hint()}</p>
-      <Button size="large" onclick={onEnterEmptyMass}>{m.enter_empty_mass()}</Button>
+      <Button size="large" onclick={enterEmptyMass}>{m.enter_empty_mass()}</Button>
     </div>
   {/if}
 </ResponsiveCard>
@@ -83,7 +89,7 @@ tap lists its parts. Without an empty mass, it asks for this mass instead.
     </ul>
     {#if takeoffMass.emptyMassFromPreset}
       <div class="enter">
-        <Button size="large" variant="secondary" onclick={onEnterEmptyMass}>
+        <Button size="large" variant="secondary" onclick={enterEmptyMass}>
           {m.enter_own_empty_mass()}
         </Button>
       </div>

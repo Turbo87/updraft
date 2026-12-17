@@ -11,7 +11,13 @@
     title: 'Screens/Aircraft equipment and ballast',
     component: EquipmentScreen,
     parameters: { layout: 'fullscreen' },
-    args: { aircraft: aircraft!, units: metricUnits, onChange: async () => {} },
+    args: {
+      aircraft: aircraft!,
+      units: metricUnits,
+      backHref: '/aircraft',
+      backLabel: 'Back to the aircraft',
+      onChange: async () => {},
+    },
   });
 </script>
 

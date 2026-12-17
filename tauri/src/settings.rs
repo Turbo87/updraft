@@ -48,9 +48,9 @@ mod tests {
     use tempfile::tempdir;
     use tracing_test::traced_test;
     use updraft_core::{
-        AltitudeUnit, ConnectionSpec, DistanceUnit, ExternalDeviceConfig, Locale, MassUnit,
-        STANDARD_SPP_SERVICE_UUID, Settings, SettingsSnapshot, SpeedUnit, UnitSettings,
-        VerticalSpeedUnit, VolumeUnit, WingLoadingUnit,
+        AltitudeUnit, CenterOfGravityUnit, ConnectionSpec, DistanceUnit, ExternalDeviceConfig,
+        Locale, MassUnit, STANDARD_SPP_SERVICE_UUID, Settings, SettingsSnapshot, SpeedUnit,
+        UnitSettings, VerticalSpeedUnit, VolumeUnit, WingLoadingUnit,
     };
     use uuid::uuid;
 
@@ -237,6 +237,7 @@ mod tests {
                     mass: MassUnit::Pounds,
                     wing_loading: WingLoadingUnit::PoundsPerSquareFoot,
                     volume: VolumeUnit::UsGallons,
+                    center_of_gravity: CenterOfGravityUnit::Inches,
                 },
             },
             external_devices: vec![

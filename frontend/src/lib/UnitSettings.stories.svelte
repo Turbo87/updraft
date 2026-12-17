@@ -29,6 +29,7 @@
       mass: 'kg',
       wingLoading: 'kg/m²',
       volume: 'L',
+      centerOfGravity: 'mm',
     },
     onUnitsChange: () => {},
   }}
@@ -45,6 +46,7 @@
       mass: 'lb',
       wingLoading: 'lb/ft²',
       volume: 'US gal',
+      centerOfGravity: 'in',
     },
     onUnitsChange: () => {},
   }}

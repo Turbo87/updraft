@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { AltitudeUnit } from '#lib/protocol/generated/AltitudeUnit.js';
+  import type { CenterOfGravityUnit } from '#lib/protocol/generated/CenterOfGravityUnit.js';
   import type { DistanceUnit } from '#lib/protocol/generated/DistanceUnit.js';
   import type { MassUnit } from '#lib/protocol/generated/MassUnit.js';
   import type { SpeedUnit } from '#lib/protocol/generated/SpeedUnit.js';
@@ -55,6 +56,11 @@
     { value: 'L', label: 'L' },
     { value: 'US gal', label: 'US gal' },
   ] satisfies ReadonlyArray<{ value: VolumeUnit; label: string }>;
+
+  const centerOfGravityOptions = [
+    { value: 'mm', label: 'mm' },
+    { value: 'in', label: 'in' },
+  ] satisfies ReadonlyArray<{ value: CenterOfGravityUnit; label: string }>;
 </script>
 
 <div class="selections">
@@ -106,6 +112,13 @@
     options={volumeOptions}
     value={units.volume}
     onChange={(volume) => onUnitsChange({ ...units, volume })}
+  />
+  <InlineChoiceGroup
+    name="centerOfGravity"
+    legend={m.center_of_gravity_label()}
+    options={centerOfGravityOptions}
+    value={units.centerOfGravity}
+    onChange={(centerOfGravity) => onUnitsChange({ ...units, centerOfGravity })}
   />
 </div>
 

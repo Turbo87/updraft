@@ -34,6 +34,7 @@ describe('SettingsStore', () => {
         mass: 'lb',
         wingLoading: 'lb/ft²',
         volume: 'US gal',
+        centerOfGravity: 'in',
       },
     });
     store.apply({ topic: 'settings', value: structuredClone(value) });
@@ -69,6 +70,7 @@ describe('SettingsStore', () => {
         mass: 'kg',
         wingLoading: 'kg/m²',
         volume: 'L',
+        centerOfGravity: 'mm',
       },
     });
   });

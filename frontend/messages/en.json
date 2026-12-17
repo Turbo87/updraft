@@ -16,6 +16,7 @@
   "mass_label": "Mass",
   "wing_loading_and_area_label": "Wing loading and wing area",
   "volume_label": "Volume",
+  "center_of_gravity_label": "Center of gravity",
   "airspace_label": "Airspace",
   "return_to_position": "Return to position",
   "nearby_heading": "Nearby",

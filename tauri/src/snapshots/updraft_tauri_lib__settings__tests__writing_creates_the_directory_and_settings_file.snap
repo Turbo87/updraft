@@ -21,7 +21,8 @@ expression: contents
     "verticalSpeed": "ft/min",
     "mass": "lb",
     "wingLoading": "lb/ft²",
-    "volume": "US gal"
+    "volume": "US gal",
+    "centerOfGravity": "in"
   },
   "externalDevices": [
     {

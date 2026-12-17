@@ -42,7 +42,9 @@ The list is sorted by registration. Each aircraft shows its tail fin, registrati
 type, and its configurations as buttons. One tap selects the aircraft and the
 configuration together. With one configuration, the list shows no configuration name.
 Instead, one button selects the aircraft. On the active aircraft, this button stays and
-shows "Active", so that the list does not move after a selection.
+shows "Active", so that the list does not move after a selection. If the pilot opened
+the list from the flight setup, a selection returns there, because the pilot can then
+see the new takeoff mass.
 
 The edit button opens the page of the aircraft at `/aircraft/<id>`. It links to
 the [identity page](#identity-page), the [seats and the baggage](#seats), the [engine](#engine), the

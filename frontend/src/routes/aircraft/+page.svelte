@@ -17,11 +17,16 @@
     else if (from?.url.pathname === resolve('/flight-setup')) openedFromFlightSetup = true;
     else if (from?.url.pathname === resolve('/menu')) openedFromFlightSetup = false;
   });
+
+  async function select(aircraftId: string, configurationId: string): Promise<void> {
+    await client.selectAircraft(aircraftId, configurationId);
+    if (openedFromFlightSetup) await goto(resolve('/flight-setup'), { replace: true });
+  }
 </script>
 
 <AircraftListScreen
   aircraft={aircraft.current}
   {openedFromFlightSetup}
-  onSelect={(aircraftId, configurationId) => client.selectAircraft(aircraftId, configurationId)}
+  onSelect={select}
   onAdd={() => void goto(resolve('/aircraft/add/[[page]]', {}))}
 />

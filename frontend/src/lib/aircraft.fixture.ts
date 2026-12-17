@@ -164,6 +164,7 @@ function presetConfiguration(
     olcHandicap: handicap,
     presetOlcHandicap: handicap,
     emptyMass,
+    emptyMassFromPreset: true,
     presetEmptyMass: emptyMass,
     maxTakeoffMass,
     presetMaxTakeoffMass: maxTakeoffMass,

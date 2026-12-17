@@ -41,7 +41,8 @@ describe('MassesScreen.svelte', () => {
   it('shows the masses of the preset and asks for the mass from the weighing report', async () => {
     await renderScreen();
 
-    await expect.element(empty).toHaveValue('270');
+    await expect.element(empty).toHaveValue('');
+    await expect.element(empty).toHaveAttribute('placeholder', '270');
     await expect.element(max).toHaveValue('525');
     await expect.element(empty).toHaveAccessibleDescription(/^Default, please check/);
     await expect
@@ -50,7 +51,11 @@ describe('MassesScreen.svelte', () => {
   });
 
   it('shows that the empty mass is not known', async () => {
-    await renderScreen({ emptyMass: null, presetEmptyMass: null });
+    await renderScreen({
+      emptyMass: null,
+      emptyMassFromPreset: false,
+      presetEmptyMass: null,
+    });
 
     await expect.element(empty).toHaveValue('');
     await expect.element(empty).toHaveAttribute('placeholder', 'Not set');
@@ -68,21 +73,30 @@ describe('MassesScreen.svelte', () => {
       [{ type: 'emptyMass', configurationId, emptyMass: 262.5 }],
       [{ type: 'maxTakeoffMass', configurationId, maxTakeoffMass: 500 }],
     ]);
-
-    await empty.fill('');
-    await userEvent.keyboard('{Enter}');
-    expect(onChange).toHaveBeenLastCalledWith({
-      type: 'emptyMass',
-      configurationId,
-      emptyMass: null,
-    });
   });
 
-  it('restores the empty mass of the preset', async () => {
-    let onChange = await renderScreen({ emptyMass: 262.5 });
+  it('saves an empty mass that is the same as the typical mass', async () => {
+    let onChange = await renderScreen();
+
+    await empty.fill('270');
+    await expect.element(empty).toHaveAccessibleDescription(/^From the weighing report/);
+    await userEvent.keyboard('{Enter}');
+    expect(onChange.mock.calls).toEqual([[{ type: 'emptyMass', configurationId, emptyMass: 270 }]]);
+  });
+
+  it('shows an own empty mass that is the same as the typical mass', async () => {
+    await renderScreen({ emptyMassFromPreset: false });
+
+    await expect.element(empty).toHaveValue('270');
+    await expect.element(empty).toHaveAccessibleDescription(/^From the weighing report/);
+  });
+
+  it('restores the typical empty mass with an empty field', async () => {
+    let onChange = await renderScreen({ emptyMass: 262.5, emptyMassFromPreset: false });
 
     await expect.element(empty).toHaveAccessibleDescription(/^From the weighing report/);
-    await page.getByRole('button', { name: 'Use “270” from the preset' }).click();
+    await empty.fill('');
+    await userEvent.keyboard('{Enter}');
     expect(onChange.mock.calls).toEqual([
       [{ type: 'emptyMass', configurationId, emptyMass: null }],
     ]);
@@ -129,7 +143,7 @@ describe('MassesScreen.svelte', () => {
   });
 
   it('warns when the empty mass is not below the maximum takeoff mass', async () => {
-    await renderScreen({ emptyMass: 525 });
+    await renderScreen({ emptyMass: 525, emptyMassFromPreset: false });
 
     await expect
       .element(page.getByText('The empty mass is not below the maximum takeoff mass.'))

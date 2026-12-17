@@ -108,6 +108,11 @@ presetOlcHandicap: Handicap | null,
  */
 emptyMass: PositiveMass | null, 
 /**
+ * Whether `empty_mass` is the typical mass from the preset. An own mass can be the
+ * same number.
+ */
+emptyMassFromPreset: boolean, 
+/**
  * The typical empty mass from the preset, or `null` if the preset does not have it.
  * It is also `null` without a preset, or if this version of Updraft does not know
  * the preset.

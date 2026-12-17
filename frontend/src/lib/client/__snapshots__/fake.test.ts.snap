@@ -83,6 +83,7 @@ exports[`FakeClient > delivers onboarding topics when a subscriber connects 1`] 
               "dmstIndex": 108,
               "emptyArmMeters": null,
               "emptyMass": 270,
+              "emptyMassFromPreset": true,
               "flaps": {
                 "referenceMassKilograms": null,
                 "settings": [],

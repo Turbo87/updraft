@@ -35,7 +35,10 @@ test('replaces the typical empty mass from the details', async ({ page, app }) =
   await page.getByRole('button', { name: 'Enter your empty mass' }).click();
 
   await expect(page.getByRole('dialog')).toBeHidden();
-  await expect(page.getByRole('textbox', { name: 'Empty mass' })).toHaveValue('270');
+  await expect(page.getByRole('textbox', { name: 'Empty mass' })).toHaveAttribute(
+    'placeholder',
+    '270',
+  );
   // The system Back button returns to the flight setup, without the details.
   await page.goBack();
   await expect(page).toHaveURL(/\/flight-setup\?/);

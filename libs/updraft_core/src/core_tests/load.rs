@@ -167,6 +167,21 @@ fn preset_supplies_a_typical_empty_mass() {
         json!(true)
     );
     assert_eq!(flying_mass(&mut core), 355.);
+
+    // The pilot can confirm the typical mass with the same number.
+    let confirm = ChangeAircraft {
+        aircraft_id: AircraftId(LS_8),
+        change: crate::AircraftChange::EmptyMass {
+            configuration_id: AircraftConfigurationId(LS_8),
+            empty_mass: Some(assert_ok!(270_f64.try_into())),
+        },
+    };
+    assert_ok!(core.apply(confirm, at(0)).response);
+    assert_eq!(
+        load(&core)["takeoffMass"]["emptyMassFromPreset"],
+        json!(false)
+    );
+    assert_eq!(flying_mass(&mut core), 355.);
 }
 
 #[test]

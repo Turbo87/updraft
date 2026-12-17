@@ -10,7 +10,8 @@ aircraft.
 An aircraft stores the permanent IDs of its preset and of the preset
 configurations. Of the other values, it stores only those that differ from the
 preset. A corrected preset value therefore reaches each stored aircraft that
-does not have an own value.
+does not have an own value. Only an empty mass from the pilot is always an own
+value, also if it is the same as the typical mass of the preset.
 
 An aircraft without a preset stores all its values. Its first configuration has no
 name. The polar, the wing area, the water tanks, the speeds, the flap settings, the
@@ -431,16 +432,18 @@ configuration and the arm of the empty aircraft. They use the [display units](se
 
 - **Empty mass:** the mass from the weighing report, without removable equipment and trim
   ballast. Many presets have a typical mass of the type. The real mass differs, for example
-  because of the instruments. The page therefore asks for it while it shows the typical
-  mass.
+  because of the instruments. The field is therefore empty until the pilot enters the mass.
+  It shows the typical mass as a placeholder, and the page asks the pilot to check it. The
+  pilot can confirm it with the same number.
 - **Arm of the empty aircraft:** the optional [arm](../../CONTEXT.md) from the weighing
   report. A preset has none. It is only for the [center of
   gravity](flight-setup.md#center-of-gravity).
 - **Maximum takeoff mass:** the mass with water.
 
 Updraft saves each value when the pilot leaves the field, like a text on the identity
-page. Each mass must be above zero. An empty field or the button beside it restores the
-value of the preset. Without a value from the preset, an empty field shows "Not set".
+page. Each mass must be above zero. An empty field restores the value of the preset. The
+maximum takeoff mass also has a button for this. Without a value from the preset, an empty
+field shows "Not set".
 
 The page only warns when the empty mass is not below the maximum takeoff mass, because the
 pilot changes the values one at a time.

@@ -670,9 +670,8 @@ impl AircraftProfiles {
                 configuration_id,
                 empty_mass,
             } => {
-                let preset = aircraft.preset_empty_mass();
                 let (configuration, _) = aircraft.configuration_mut(configuration_id)?;
-                configuration.empty_mass = empty_mass.filter(|mass| Some(*mass) != preset);
+                configuration.empty_mass = empty_mass;
             }
             AircraftChange::EmptyArm {
                 configuration_id,
@@ -1103,6 +1102,8 @@ impl Aircraft {
             olc_handicap: configuration.olc_handicap.or(preset_olc_handicap),
             preset_olc_handicap,
             empty_mass: configuration.empty_mass.or(self.preset_empty_mass()),
+            empty_mass_from_preset: configuration.empty_mass.is_none()
+                && self.preset_empty_mass().is_some(),
             preset_empty_mass: self.preset_empty_mass(),
             empty_arm_meters: configuration.empty_arm_meters,
             max_takeoff_mass: self.max_takeoff_mass(configuration),
@@ -1345,8 +1346,8 @@ pub enum AircraftChange {
         configuration_id: AircraftConfigurationId,
         olc_handicap: Option<Handicap>,
     },
-    /// Replaces the typical empty mass from the preset. `null` or the same mass restores
-    /// the mass from the preset.
+    /// Replaces the typical empty mass from the preset. `null` restores the mass from the
+    /// preset. The same mass stays an own value, because the pilot confirms it this way.
     EmptyMass {
         configuration_id: AircraftConfigurationId,
         empty_mass: Option<PositiveMass>,
@@ -1507,6 +1508,9 @@ pub struct PublishedAircraftConfiguration {
     /// The empty mass that the pilot entered or the typical mass from the preset. It
     /// excludes removable equipment and trim ballast.
     pub empty_mass: Option<PositiveMass>,
+    /// Whether `empty_mass` is the typical mass from the preset. An own mass can be the
+    /// same number.
+    pub empty_mass_from_preset: bool,
     /// The typical empty mass from the preset, or `null` if the preset does not have it.
     /// It is also `null` without a preset, or if this version of Updraft does not know
     /// the preset.

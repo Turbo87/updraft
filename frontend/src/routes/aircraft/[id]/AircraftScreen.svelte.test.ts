@@ -34,6 +34,9 @@ describe('AircraftScreen.svelte', () => {
       .element(page.getByRole('link', { name: 'Seats One seat' }))
       .toHaveAttribute('href', `/aircraft/${ls8!.id}/seats`);
     await expect
+      .element(page.getByRole('link', { name: 'Engine No engine' }))
+      .toHaveAttribute('href', `/aircraft/${ls8!.id}/engine`);
+    await expect
       .element(
         page.getByRole('link', {
           name: 'Equipment and ballast 2 items, trim ballast up to 7.5 kg',

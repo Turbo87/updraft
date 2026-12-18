@@ -2,6 +2,7 @@ import type { Locator, Page } from '@playwright/test';
 import type * as GeoJSON from 'geojson';
 import type { GeoJSONSource } from 'maplibre-gl';
 import type { AirspaceProperties } from '#lib/airspace';
+import type { OwnshipLayer } from '#lib/map/ownship-layer';
 import type { GpsInstruments } from '#lib/protocol/generated/GpsInstruments';
 import type { PublishedTrafficTarget } from '#lib/protocol/generated/PublishedTrafficTarget';
 import type { TestApp } from './app';
@@ -15,8 +16,7 @@ import { test } from './app';
 
 type MapState = {
   center: number[];
-  renderedCoordinates: number[] | null;
-  sourceCoordinates: number[];
+  ownshipCoordinates: number[];
 };
 
 type MapCenter = {
@@ -1644,11 +1644,7 @@ async function expectMapPosition(
         expect.closeTo(expectedCenter.longitudeDegrees, 6),
         expect.closeTo(expectedCenter.latitudeDegrees, 6),
       ],
-      renderedCoordinates: [
-        expect.closeTo(longitudeDegrees, 4),
-        expect.closeTo(latitudeDegrees, 4),
-      ],
-      sourceCoordinates: [expect.closeTo(longitudeDegrees, 6), expect.closeTo(latitudeDegrees, 6)],
+      ownshipCoordinates: [expect.closeTo(longitudeDegrees, 6), expect.closeTo(latitudeDegrees, 6)],
     });
 }
 
@@ -1696,22 +1692,17 @@ async function expectFullPan(page: Page, previousCenter: MapCenter): Promise<Map
 }
 
 async function readMapState(page: Page): Promise<MapState | null> {
-  return page.evaluate(async () => {
+  return page.evaluate(() => {
     let map = window.__updraftApp?.mapState.map;
-    let source = map?.getSource<GeoJSONSource>('ownship');
-    if (!map || !source) return null;
-
-    let data = await source.getData();
-    if (data.type !== 'Feature' || data.geometry?.type !== 'Point') return null;
+    // MapLibre does not export the type of the wrapper around a custom layer.
+    let layer = map?.getLayer('ownship-symbol') as { implementation: OwnshipLayer } | undefined;
+    let ownship = layer?.implementation.position;
+    if (!map || !ownship) return null;
 
     let center = map.getCenter();
-    let renderedOwnship = map.queryRenderedFeatures({ layers: ['ownship-symbol'] })[0];
-
     return {
       center: [center.lng, center.lat],
-      renderedCoordinates:
-        renderedOwnship?.geometry.type === 'Point' ? renderedOwnship.geometry.coordinates : null,
-      sourceCoordinates: data.geometry.coordinates,
+      ownshipCoordinates: [ownship.longitudeDegrees, ownship.latitudeDegrees],
     };
   });
 }
@@ -1734,9 +1725,7 @@ async function readAirspaceMapState(page: Page): Promise<AirspaceMapState | null
       'traffic-directional',
       'ownship-symbol',
     ]);
-    let layerOrder = (map.getStyle().layers ?? [])
-      .map((layer) => layer.id)
-      .filter((id) => relevantLayerIds.has(id));
+    let layerOrder = map.getLayersOrder().filter((id) => relevantLayerIds.has(id));
     let renderedLayerIds = [
       ...new Set(
         map.queryRenderedFeatures({ layers: airspaceLayerIds }).map((feature) => feature.layer.id),

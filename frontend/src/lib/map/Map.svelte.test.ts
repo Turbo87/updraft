@@ -1,4 +1,3 @@
-import type * as GeoJSON from 'geojson';
 import type { GeoJSONSource, GeoJSONSourceSpecification, Map as MapLibreMap } from 'maplibre-gl';
 import type { AirspaceStatus } from '#lib/protocol/generated/AirspaceStatus.js';
 import type { GpsInstruments } from '#lib/protocol/generated/GpsInstruments.js';
@@ -25,6 +24,7 @@ import { deadReckon, groundMotion } from './dead-reckoning';
 import { useFakeFrames } from './frames.fixture';
 import { MAP_WAIT_TIMEOUT, mapProps } from './map.fixture';
 import MapComponent from './Map.svelte';
+import { OwnshipLayer } from './ownship-layer';
 import { trafficFeatureCollection } from './traffic';
 import { trailColor, trailTranslate } from './trail';
 
@@ -1016,17 +1016,15 @@ it('returns to follow mode without a position and follows the next position', as
   });
   await vi.waitFor(() => {
     expect(map.getLayer('ownship-symbol')).toBeUndefined();
-    expect(map.getSource('ownship')).toBeUndefined();
   }, MAP_WAIT_TIMEOUT);
 });
 
 it('updates the camera and ownship only when their values change', async () => {
   let { map, mapState, view } = await renderLoadedMap(positionInstruments);
-  await vi.waitFor(() => expect(map.getSource('ownship')).toBeDefined(), MAP_WAIT_TIMEOUT);
-  let source = map.getSource('ownship') as GeoJSONSource;
+  await vi.waitFor(() => expect(map.getLayer('ownship-symbol')).toBeDefined(), MAP_WAIT_TIMEOUT);
   await useFakeFrames();
   let camera = vi.spyOn(map, 'jumpTo');
-  let ownship = vi.spyOn(source, 'setData');
+  let ownship = vi.spyOn(OwnshipLayer.prototype, 'move');
 
   let updated = structuredClone(positionInstruments);
   updated.gps.altitudeMeters += 10;
@@ -1040,8 +1038,7 @@ it('updates the camera and ownship only when their values change', async () => {
   await view.rerender({ instruments: updated });
   await vi.advanceTimersByTimeAsync(100);
   expect(camera).not.toHaveBeenCalled();
-  expect(ownship).toHaveBeenCalledTimes(1);
-  expect(ownship.mock.lastCall?.[0]).toMatchObject({ properties: { track: 180 } });
+  expect(ownship).toHaveBeenCalledExactlyOnceWith(updated.gps.position, 180);
 
   for (let coordinate of ['latitudeDegrees', 'longitudeDegrees'] as const) {
     camera.mockClear();
@@ -1052,8 +1049,7 @@ it('updates the camera and ownship only when their values change', async () => {
     await vi.advanceTimersByTimeAsync(100);
     let center = [updated.gps.position.longitudeDegrees, updated.gps.position.latitudeDegrees];
     expect(camera).toHaveBeenCalledExactlyOnceWith({ center });
-    expect(ownship).toHaveBeenCalledTimes(1);
-    expect(ownship.mock.lastCall?.[0]).toMatchObject({ geometry: { coordinates: center } });
+    expect(ownship).toHaveBeenCalledExactlyOnceWith(updated.gps.position, 180);
   }
 
   camera.mockClear();
@@ -1073,8 +1069,7 @@ it('follows the dead-reckoned ownship position for 1.5 seconds', async () => {
   await useFakeFrames();
   await view.rerender({ instruments: movingInstruments });
   await vi.advanceTimersByTimeAsync(20);
-  let source = map.getSource('ownship') as GeoJSONSource;
-  let ownship = vi.spyOn(source, 'setData');
+  let ownship = vi.spyOn(OwnshipLayer.prototype, 'move');
 
   // Fake frames run every 16 milliseconds after the receive time.
   await vi.advanceTimersByTimeAsync(476);
@@ -1083,10 +1078,10 @@ it('follows the dead-reckoned ownship position for 1.5 seconds', async () => {
   await vi.advanceTimersByTimeAsync(1500);
   expectCenter(map, reckonedCenter(1.5));
   let [longitude, latitude] = reckonedCenter(1.5);
-  let { geometry, properties } = ownship.mock.lastCall?.[0] as GeoJSON.Feature<GeoJSON.Point>;
-  expect(geometry.coordinates[0]).toBeCloseTo(longitude, 9);
-  expect(geometry.coordinates[1]).toBeCloseTo(latitude, 9);
-  expect(properties?.track).toBeCloseTo(120, 9);
+  let [position, track] = ownship.mock.lastCall!;
+  expect(position.longitudeDegrees).toBeCloseTo(longitude, 9);
+  expect(position.latitudeDegrees).toBeCloseTo(latitude, 9);
+  expect(track).toBeCloseTo(120, 9);
 
   let camera = vi.spyOn(map, 'jumpTo');
   ownship.mockClear();
@@ -1334,7 +1329,7 @@ it('keeps the dead-reckoned ownship when the position becomes stale', async () =
   await view.rerender({ instruments: movingInstruments });
   await vi.advanceTimersByTimeAsync(2000);
   expectCenter(map, reckonedCenter(1.5));
-  let ownship = vi.spyOn(map.getSource('ownship') as GeoJSONSource, 'setData');
+  let ownship = vi.spyOn(OwnshipLayer.prototype, 'move');
 
   let stale = structuredClone(movingInstruments);
   stale.gps.stale = true;

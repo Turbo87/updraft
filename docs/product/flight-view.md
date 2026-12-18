@@ -14,7 +14,7 @@ zoom `11`, bearing `0`, and pitch `0`.
 
 The current base map uses the OpenFreeMap Positron style. Updraft adds local
 airspace data and live ownship and traffic layers after the MapLibre style and
-Updraft sprite set are ready.
+Updraft sprite set are ready. The ownship symbol is above the traffic.
 
 Opening the Main Menu, settings, the map inspection, or detail routes keeps the map
 and camera state alive. A new application session creates a new map state.
@@ -30,7 +30,7 @@ position. It limits the turn rate to 30 °/s.
 Dead reckoning starts when the frontend receives the position, because the
 frontend clock and the GPS clock are not synchronized. It stops 1.5 seconds
 later. The symbol then stays at its last position until the next position
-arrives. A new position replaces the symbol position immediately.
+arrives. A new position replaces the symbol position on the next animation frame.
 
 The symbol does not move without a ground speed or track, below 2 m/s, or while
 the GPS state is stale. Dead reckoning changes only the symbol and the follow
@@ -45,6 +45,15 @@ pitch. Zoom, rotation, and pitch gestures do not interrupt this. While gesture
 inertia or an animation moves the map, follow mode does not change the camera.
 It centers the map again when the movement ends. Scroll zoom and touch zoom keep
 the map center while follow mode is on.
+
+The map draws the ownship symbol and the camera movement in the same frame, so
+the symbol stays in the center without a visible offset. This also applies while
+the camera returns to the ownship, and at any speed of the ownship. A MapLibre
+symbol layer cannot do this, because MapLibre updates its data in a worker, and
+the symbol then appears one or more frames after the camera. Updraft therefore
+draws the symbol in a
+[custom layer](../../frontend/src/lib/map/ownship-layer.ts). A symbol layer is
+preferable when MapLibre can move a symbol without this delay.
 
 Dragging the map stops follow mode. The two-finger pan of a pinch zoom does not
 stop it. The flight view then shows the Return to position control. This

@@ -18,7 +18,12 @@
     COLOR_SLATE_900,
     COLOR_WHITE,
   } from './colors.generated';
-  import { applyTrafficSourceUpdate, trafficFeatureCollection } from './traffic';
+  import {
+    applyTrafficSourceUpdate,
+    hasImportantWarning,
+    trafficFeatureCollection,
+    trafficLabel,
+  } from './traffic';
 
   type SymbolLayout = NonNullable<SymbolLayerSpecification['layout']>;
   type SymbolPaint = NonNullable<SymbolLayerSpecification['paint']>;
@@ -51,9 +56,10 @@
     ],
     'icon-size': ['interpolate', ['linear'], ['zoom'], 4, 0.3, 8, 0.75],
     'icon-allow-overlap': true,
-    'text-field': ['step', ['zoom'], ['coalesce', ''], 7, ['coalesce', ['get', 'label'], '']],
     'text-font': FONT_REGULAR,
-    'text-size': 11,
+    'text-size': 12,
+    // The label has one line.
+    'text-max-width': 100,
     'text-rotation-alignment': 'viewport',
     'text-allow-overlap': true,
     'text-offset': [0, 2],
@@ -75,6 +81,8 @@
     ],
     'icon-opacity': TRAFFIC_OPACITY,
     'text-color': COLOR_SLATE_900,
+    'text-halo-color': COLOR_WHITE,
+    'text-halo-width': 1.5,
     'text-opacity': TRAFFIC_OPACITY,
     'icon-halo-color': COLOR_SLATE_900,
     'icon-halo-width': ['interpolate', ['linear'], ['zoom'], 4, 0, 8, ['case', IF_STALE, 0.5, 1.5]],
@@ -90,6 +98,8 @@
 
   let source: MapLibreGeoJSONSource | undefined = $state();
   let updateQueue = Promise.resolve();
+  let importantWarning = $derived([...traffic.current.values()].some(hasImportantWarning));
+  let label = $derived(trafficLabel(importantWarning));
 
   $effect(() => {
     let activeSource = source;
@@ -133,6 +143,7 @@
     ]}
     layout={{
       ...TRAFFIC_LAYOUT,
+      'text-field': label,
       'icon-rotation-alignment': 'viewport',
     }}
     paint={TRAFFIC_PAINT}
@@ -154,6 +165,7 @@
     ]}
     layout={{
       ...TRAFFIC_LAYOUT,
+      'text-field': label,
       'icon-rotation-alignment': 'map',
       'icon-rotate': ['get', 'trackDegrees'],
     }}

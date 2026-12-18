@@ -478,6 +478,16 @@ impl private::Sealed for StartNewFlight {}
 pub struct ContinueFlight;
 impl private::Sealed for ContinueFlight {}
 
+/// Reports the result of [`ContestScorer`](crate::ContestScorer) for a flight
+/// recording. The core ignores it when this recording is not the current one.
+#[derive(Debug)]
+pub struct ContestCalculated {
+    /// The UTC of the first sample of the recording.
+    pub recording_start: crate::UtcInstant,
+    pub result: crate::ContestResult,
+}
+impl private::Sealed for ContestCalculated {}
+
 /// Continues the flight recording that the shell read at startup.
 #[derive(Debug)]
 pub struct RestoreRecording {

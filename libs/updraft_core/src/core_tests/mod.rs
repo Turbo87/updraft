@@ -1,6 +1,7 @@
 mod aircraft;
 mod airspace;
 mod center_of_gravity;
+mod contest;
 mod engine;
 mod equipment;
 mod external_devices;

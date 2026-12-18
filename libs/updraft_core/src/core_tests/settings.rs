@@ -103,7 +103,7 @@ fn topics_include_settings_and_external_devices() {
     });
 
     let topics = core.topics();
-    assert_eq!(topics.len(), 18);
+    assert_eq!(topics.len(), 19);
     assert_eq!(topics[0], Topic::Instruments(Instruments::default()));
     assert_eq!(topics[1], Topic::Settings(settings));
     let Topic::ExternalDevices(devices) = &topics[4] else {
@@ -143,6 +143,7 @@ fn setting_locale_updates_the_topic_and_requests_persistence() {
             Topic::Waypoints(crate::WaypointStatus::default()),
             Topic::Traffic(TrafficUpdate::Snapshot(Vec::new())),
             Topic::Trail(None),
+            Topic::Contest(None),
             Topic::Navigation(None),
             Topic::PinnedTargets(Vec::new()),
             Topic::RecentTargets(Vec::new()),
@@ -209,6 +210,7 @@ fn setting_units_updates_the_topic_and_requests_persistence() {
             Topic::Waypoints(crate::WaypointStatus::default()),
             Topic::Traffic(TrafficUpdate::Snapshot(Vec::new())),
             Topic::Trail(None),
+            Topic::Contest(None),
             Topic::Navigation(None),
             Topic::PinnedTargets(Vec::new()),
             Topic::RecentTargets(Vec::new()),

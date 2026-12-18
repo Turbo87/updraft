@@ -201,21 +201,19 @@ pub fn fly(core: &mut Core) {
     core.apply(Bytes::new(device, input), at(1_000));
 }
 
-/// Returns the topic emissions without the trail topic, which follows each
-/// recording effect.
+/// Returns the topic emissions without the trail and contest topics, which
+/// follow the recording effects.
 pub fn emissions(effects: Vec<Effect>) -> Vec<Effect> {
-    effects.into_iter().filter(is_non_trail_emission).collect()
+    effects.into_iter().filter(is_other_emission).collect()
 }
 
-fn is_non_trail_emission(effect: &Effect) -> bool {
-    matches!(effect, Effect::Emit(topic) if !matches!(topic, Topic::Trail(_)))
+fn is_other_emission(effect: &Effect) -> bool {
+    matches!(effect, Effect::Emit(topic) if !matches!(topic, Topic::Trail(_) | Topic::Contest(_)))
 }
 
 #[track_caller]
 pub fn single_instruments_emission(effects: &[Effect]) -> &Instruments {
-    let mut emissions = effects
-        .iter()
-        .filter(|effect| is_non_trail_emission(effect));
+    let mut emissions = effects.iter().filter(|effect| is_other_emission(effect));
     let (Some(Effect::Emit(Topic::Instruments(instruments))), None) =
         (emissions.next(), emissions.next())
     else {

@@ -84,7 +84,8 @@ the check starts from the last sample of the restored flight recording.
 The next 3 fixes confirm the candidate when each fix follows from the fix
 before it within the same limits. Otherwise, a fix that follows from the last
 accepted fix cancels the candidate. Until confirmation, the core processes the
-fixes normally.
+fixes normally. Only the [contest scores](contest-scores.md#gps-errors) wait for
+the confirmation.
 
 A confirmed position jump and a new flight reset all derived flight data. This
 includes the wind, the circling buffer, derived airspeed, heading, turn rate,

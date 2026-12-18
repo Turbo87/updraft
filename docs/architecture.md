@@ -57,6 +57,16 @@ wind estimate from its wind. It keeps the UTC and the
 position of each sample and derives task progress from them. Restore emits no
 per-sample effects. See [Flight recording](product/flight-recording.md).
 
+The shell calculates the contest routes and scores on its own thread, because a
+calculation can take seconds. `ContestScorer` in `updraft_core` owns the
+calculation and uses the `aeroscore` crate. The thread gets the restored samples
+at startup and then each recording effect. It returns each result as a
+`ContestCalculated` input with the UTC of the first sample. The core ignores the
+result of another recording. It publishes the `contest` topic, which has no
+result until the first calculation for a recording is complete. Before each
+calculation, the thread gets the glide values for the way home with a
+`GetGlideSnapshot` query. See [Contest scores](product/contest-scores.md).
+
 The core owns the selected goto target and ordered pinned targets. It emits
 guidance for both. The shell saves target choices and restores them at startup.
 It supplies offline

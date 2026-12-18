@@ -59,6 +59,7 @@ pub struct Core {
     flight_boundary_question: Option<crate::FlightBoundaryQuestion>,
     position_jump_check: crate::position_jump::PositionJumpCheck,
     trail: Option<crate::Trail>,
+    contest: Option<crate::Contest>,
     settings: Settings,
     aircraft: AircraftProfiles,
     pilots: Pilots,
@@ -126,6 +127,7 @@ impl Core {
             flight_boundary_question: None,
             position_jump_check: Default::default(),
             trail: None,
+            contest: None,
             navigation_target: None,
             navigation_elevation: None,
             navigation_report: None,
@@ -264,6 +266,10 @@ impl Core {
             let recording_start = fix.recording_start.unix_milliseconds();
             self.trail = Some(crate::Trail::new(self.trail, recording_start, sample));
             effects.push(Effect::emit(Topic::Trail(self.trail)));
+            if fix.starts_recording {
+                self.contest = Some(crate::Contest::calculating(fix.recording_start));
+                effects.push(Effect::emit(Topic::Contest(self.contest.clone())));
+            }
         }
         effects
     }
@@ -307,6 +313,7 @@ impl Core {
             Topic::Waypoints(self.waypoints.status(self.waypoint_generation)),
             Topic::Traffic(TrafficUpdate::Snapshot(traffic)),
             Topic::Trail(self.trail),
+            Topic::Contest(self.contest.clone()),
             Topic::Navigation(self.navigation()),
             Topic::PinnedTargets(self.pinned_targets()),
             Topic::RecentTargets(self.recent_targets.clone()),
@@ -617,7 +624,8 @@ impl Core {
     fn update_sensor_fusion(&mut self) {
         if let DomainState::Current(fix) = self.gps
             && let Some(utc) = self.fix_utc(fix)
-            && let Some(distance) = self.position_jump_check.observe(utc, fix.value.position)
+            && let crate::PositionCheck::Jump(distance) =
+                self.position_jump_check.observe(utc, fix.value.position)
         {
             self.sensor_fusion.reset();
             let meters = distance.as_meters();
@@ -1722,12 +1730,32 @@ impl Input for crate::RestoreRecording {
             let sample = crate::TrailSample::new(&stored.sample, stored.terrain_elevation_meters);
             Some(crate::Trail::new(trail, recording_start, sample))
         });
+        core.contest = Some(crate::Contest::calculating(first.sample.utc));
         if let Some(wind) = last.sample.wind {
             core.sensor_fusion.restore_wind(wind);
         }
         core.position_jump_check
             .observe(last.sample.utc, last.sample.position);
         Update::empty()
+    }
+}
+impl Input for crate::ContestCalculated {
+    type Response = ();
+    fn apply_to(self, core: &mut Core, _: Timestamp) -> Update<()> {
+        let recording_start = self.recording_start.unix_milliseconds();
+        let Some(contest) = core
+            .contest
+            .as_mut()
+            .filter(|contest| contest.recording_start == recording_start)
+        else {
+            return Update::empty();
+        };
+        let result = Some(Box::new(self.result));
+        if contest.result == result {
+            return Update::empty();
+        }
+        contest.result = result;
+        Update::effects(vec![Effect::emit(Topic::Contest(core.contest.clone()))])
     }
 }
 impl Input for crate::RestoreValuesOfTheDay {

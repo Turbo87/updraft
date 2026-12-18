@@ -39,6 +39,8 @@ is delivered.
   selection, and frontend projection.
 - [Flight recording](product/flight-recording.md) defines the recording rules
   and recovery after a restart.
+- [Contest scores](product/contest-scores.md) defines the contests, the use of the
+  flight recording, the projections, and the published result.
 - [Airspace](product/airspace.md) defines import, canonical data, storage,
   resources, and current map presentation.
 - [Waypoints](product/waypoints.md) defines CUP import, independent sources,

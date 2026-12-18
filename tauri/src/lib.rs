@@ -11,6 +11,7 @@ mod airspace_distance;
 mod airspace_resource;
 mod airspace_storage;
 mod basemap;
+mod contest;
 mod data_import;
 mod debug_recording;
 mod driver;
@@ -260,7 +261,7 @@ pub fn run() {
                 debug_recordings,
                 format!("Updraft {}", app.package_info().version),
             )?;
-            let handle = {
+            let (handle, contest_worker) = {
                 let app_handle = app.handle().clone();
                 let transport_recorder = recorder.clone();
                 let runtime = tauri::async_runtime::handle();
@@ -271,7 +272,8 @@ pub fn run() {
                     app.state::<Arc<Mutex<terrain::Terrain>>>().inner().clone(),
                 );
                 app.manage(flight_recording::FlightRecordingPath(recording_path));
-                driver::Driver::spawn(
+                let (contest_worker, score) = contest::ContestWorker::new(&recording);
+                let handle = driver::Driver::spawn(
                     driver::StoredState {
                         settings: snapshot,
                         aircraft,
@@ -296,11 +298,17 @@ pub fn run() {
                         persist_aircraft: Box::new(aircraft_file.writer()),
                         persist_pilots: Box::new(pilots_file.writer()),
                         persist_values_of_the_day: Box::new(values_of_the_day_file.writer()),
-                        record: Box::new(record),
+                        record: Box::new(move |write| {
+                            score(write);
+                            record(write);
+                        }),
                     },
                     std::time::Duration::from_millis(100),
-                )
+                );
+                (handle, contest_worker)
             };
+            let contest_terrain = app.state::<Arc<Mutex<terrain::Terrain>>>().inner().clone();
+            contest_worker.start(handle.clone(), contest_terrain)?;
             #[cfg(target_os = "android")]
             recorder.connect_microphone(app.handle().clone(), &app.path().app_config_dir()?);
             recorder.follow_setting(&handle);

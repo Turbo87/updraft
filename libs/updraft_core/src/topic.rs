@@ -251,6 +251,166 @@ impl TrailSample {
     }
 }
 
+/// The contest routes and scores of the current flight recording.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(rename_all = "camelCase")]
+pub struct Contest {
+    /// The UTC of the first sample in Unix milliseconds. It identifies the
+    /// recording.
+    #[cfg_attr(feature = "ts", ts(type = "number"))]
+    pub recording_start: i64,
+    /// `None` until the first calculation for this recording is complete.
+    pub result: Option<Box<ContestResult>>,
+}
+
+/// The complete result of one calculation.
+///
+/// [`aeroscore::Routes`] describes the routes and the scores of each contest.
+/// The projections use only the fixes after the last position jump.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(rename_all = "camelCase")]
+pub struct ContestResult {
+    /// The UTC of the last fix that the calculation used, in Unix
+    /// milliseconds.
+    #[cfg_attr(feature = "ts", ts(type = "number"))]
+    pub last_fix: i64,
+    /// The best route of each kind that has a distance above zero.
+    ///
+    /// After a position jump, a score can use a route that is not the best
+    /// one of its kind. The list then also contains this route.
+    pub routes: Vec<ContestRoute>,
+    pub weglide_free: ContestScore,
+    pub dmst_free: ContestScore,
+    pub olc_plus: ContestScore,
+    pub weglide_speed: ContestScore,
+    pub dmst_speed: ContestScore,
+    pub speed_olc: ContestScore,
+    /// `None` when a value for the glide to home is missing, or when the wind
+    /// prevents the glide.
+    pub home_projection: Option<HomeProjection>,
+    /// The largest FAI triangle that the glider can still complete. `None`
+    /// when no triangle is larger than the completed one.
+    pub closing_triangle: Option<ClosingRoute>,
+    /// The out-and-return with the longest leg that the glider can still
+    /// complete. `None` when no leg is longer than the completed one.
+    pub closing_out_and_return: Option<ClosingRoute>,
+}
+
+/// The free distance if the glider flies home now.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(rename_all = "camelCase")]
+pub struct HomeProjection {
+    /// The distance that the glider must fly without a loss of altitude before
+    /// it can glide home. It is 0 when the glider can glide home now.
+    pub level_distance_meters: f64,
+    pub free_distance_5_turnpoints: ProjectedRoute,
+    pub free_distance_3_turnpoints: ProjectedRoute,
+}
+
+/// A free distance route that can finish on the way home.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(rename_all = "camelCase")]
+pub struct ProjectedRoute {
+    pub distance_meters: f64,
+    /// The recorded points in time order. They include the finish when the way
+    /// home does not give a longer route.
+    pub points: Vec<ContestRoutePoint>,
+    /// The finish when it is at home or on the way home.
+    pub finish_on_way_home: Option<LatLon>,
+}
+
+/// A closed route that is complete when the glider is back at the start.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(rename_all = "camelCase")]
+pub struct ClosingRoute {
+    /// The distance of the complete route.
+    pub distance_meters: f64,
+    pub start: ContestRoutePoint,
+    /// The recorded turnpoints in time order.
+    pub turnpoints: Vec<ContestRoutePoint>,
+    /// The distance from the last fix to the start.
+    pub distance_to_start_meters: f64,
+    /// The direction from the last fix to the start, from 0 to 360 and
+    /// clockwise from true north.
+    pub bearing_to_start_degrees: f64,
+    /// The lowest altitude that the contests permit at the finish: 1000 m below
+    /// the altitude of the start. It can be below the ground.
+    pub min_finish_altitude_msl_meters: f64,
+}
+
+/// The points of one contest.
+#[derive(Clone, Debug, Default, PartialEq, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(rename_all = "camelCase")]
+pub struct ContestScore {
+    /// The points for a handicap of 100, without rounding.
+    pub points: f64,
+    /// The routes that give the points, as indices into
+    /// [`ContestResult::routes`] that count from 0.
+    pub routes: Vec<usize>,
+}
+
+/// A route through recorded fixes that obeys the rules of an online contest.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(rename_all = "camelCase")]
+pub struct ContestRoute {
+    pub kind: ContestRouteKind,
+    /// The scored distance. For an FAI triangle, this is the perimeter
+    /// between the turnpoints. For an out-and-return, it is two times the
+    /// longer leg.
+    pub distance_meters: f64,
+    /// The start, the turnpoints, and the finish in time order.
+    ///
+    /// In a closed route, the same fix can occur two times, for example as
+    /// the start and the first turnpoint.
+    pub points: Vec<ContestRoutePoint>,
+}
+
+/// The kind of a contest route.
+///
+/// [`aeroscore::ContestOptimizer`] describes the complete rules.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(rename_all = "camelCase")]
+pub enum ContestRouteKind {
+    /// A route with at most 5 turnpoints.
+    FreeDistance5Turnpoints,
+    /// A route with at most 3 turnpoints.
+    FreeDistance3Turnpoints,
+    /// A closed route around three turnpoints with legs of similar length.
+    FaiTriangle,
+    /// A closed route with one turnpoint.
+    OutAndReturn,
+    /// A line between two fixes.
+    StraightLine,
+    /// A line from the first fix of the flight, or from the first fix after a
+    /// position jump.
+    OlcDistance,
+    /// A route with at most 2 turnpoints that takes at most 2 hours. The finish
+    /// is at least as high as the start.
+    Speed2Turnpoints,
+    /// A route with at most 3 turnpoints that takes at most 2 hours. The finish
+    /// is at least as high as the start.
+    Speed3Turnpoints,
+}
+
+/// A recorded fix that is a point of a contest route.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(rename_all = "camelCase")]
+pub struct ContestRoutePoint {
+    /// The UTC of the fix.
+    #[cfg_attr(feature = "ts", ts(type = "number"))]
+    pub unix_milliseconds: i64,
+    pub position: LatLon,
+}
+
 /// One group of client-visible state.
 ///
 /// Topics are grouped by how often they change, so a fast instrument
@@ -285,6 +445,8 @@ pub enum Topic {
     Load(crate::PublishedLoad),
     /// `None` when no flight recording exists.
     Trail(Option<Trail>),
+    /// `None` when no flight recording exists.
+    Contest(Option<Contest>),
 }
 
 #[cfg(test)]
@@ -566,6 +728,58 @@ mod tests {
             TrafficTargetIdType::Other(7),
         )]));
 
+        insta::assert_json_snapshot!(topic);
+    }
+
+    #[test]
+    fn contest_serializes_to_camel_case_json() {
+        let score = |points, routes| ContestScore { points, routes };
+        let point = ContestRoutePoint {
+            unix_milliseconds: 1_767_268_800_000,
+            position: LatLon {
+                latitude_degrees: 50.,
+                longitude_degrees: 6.,
+            },
+        };
+        let topic = Topic::Contest(Some(Contest {
+            recording_start: 1_767_268_800_000,
+            result: Some(Box::new(ContestResult {
+                last_fix: 1_767_268_860_000,
+                routes: vec![ContestRoute {
+                    kind: ContestRouteKind::FreeDistance5Turnpoints,
+                    distance_meters: 1_400.,
+                    points: vec![point],
+                }],
+                weglide_free: score(1.4, vec![0]),
+                dmst_free: score(0., vec![]),
+                olc_plus: score(1.4, vec![0]),
+                weglide_speed: score(0., vec![]),
+                dmst_speed: score(0., vec![]),
+                speed_olc: score(0., vec![]),
+                home_projection: Some(HomeProjection {
+                    level_distance_meters: 500.,
+                    free_distance_5_turnpoints: ProjectedRoute {
+                        distance_meters: 2_800.,
+                        points: vec![point],
+                        finish_on_way_home: Some(point.position),
+                    },
+                    free_distance_3_turnpoints: ProjectedRoute {
+                        distance_meters: 1_400.,
+                        points: vec![point],
+                        finish_on_way_home: None,
+                    },
+                }),
+                closing_triangle: None,
+                closing_out_and_return: Some(ClosingRoute {
+                    distance_meters: 2_800.,
+                    start: point,
+                    turnpoints: vec![point],
+                    distance_to_start_meters: 1_400.,
+                    bearing_to_start_degrees: 270.,
+                    min_finish_altitude_msl_meters: 200.,
+                }),
+            })),
+        }));
         insta::assert_json_snapshot!(topic);
     }
 }

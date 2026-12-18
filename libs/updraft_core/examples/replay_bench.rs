@@ -48,8 +48,8 @@ use std::path::Path;
 use std::time::Duration;
 use updraft_aircraft_presets::match_type_name;
 use updraft_core::{
-    DomainState, FusionInputs, GpsSnapshot, PositionJumpCheck, Selected, SensorFusion, SourceId,
-    SpeedInstrument, Timed, Timestamp, UtcInstant,
+    DomainState, FusionInputs, GpsSnapshot, PositionCheck, PositionJumpCheck, Selected,
+    SensorFusion, SourceId, SpeedInstrument, Timed, Timestamp, UtcInstant,
 };
 use updraft_geo::LatLon;
 use updraft_polar::{GlidePolar, PolarCoefficients};
@@ -857,8 +857,8 @@ impl Bench {
                 for sample in &flight.samples {
                     let milliseconds = sample.time.since_start().as_millis();
                     let utc = UtcInstant::from_unix_milliseconds(milliseconds.try_into().unwrap());
-                    self.position_jumps +=
-                        usize::from(check.observe(utc, sample.position).is_some());
+                    let check = check.observe(utc, sample.position);
+                    self.position_jumps += usize::from(matches!(check, PositionCheck::Jump(_)));
                 }
                 self.results.merge(&Results::replay(&flight));
             }

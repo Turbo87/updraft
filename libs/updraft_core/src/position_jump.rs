@@ -27,6 +27,26 @@ struct Candidate {
     confirmations: u8,
 }
 
+/// What [`PositionJumpCheck`] knows about a fix.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum PositionCheck {
+    /// The fix has the same UTC as the fix before it. The check ignores it.
+    Ignored,
+    /// The glider can reach this position from the last accepted fix, or the
+    /// check does not apply. It does not apply to the first fix, to a fix with
+    /// an earlier UTC, and to a fix more than 3 h later. An open candidate was
+    /// wrong.
+    Accepted,
+    /// No glider can reach this position from the fixes before it. The fix
+    /// starts a new candidate. An open candidate was wrong.
+    Candidate,
+    /// The fix follows from the candidate, but does not confirm it yet.
+    FollowsCandidate,
+    /// The fix confirms a jump. The value is the distance from the last
+    /// accepted fix.
+    Jump(Length),
+}
+
 /// Checks the fixes of the selected GPS for a position jump.
 ///
 /// A candidate is a fix that no glider can reach from the last accepted
@@ -40,44 +60,42 @@ pub struct PositionJumpCheck {
 }
 
 impl PositionJumpCheck {
-    /// Returns the distance from the last accepted fix when the fix
-    /// confirms a position jump.
-    pub fn observe(&mut self, utc: UtcInstant, position: LatLon) -> Option<Length> {
+    /// Checks the next fix and returns what it means for the position.
+    pub fn observe(&mut self, utc: UtcInstant, position: LatLon) -> PositionCheck {
         let fix = TimedPosition { utc, position };
         let Some(accepted) = self.accepted else {
-            self.accept(fix);
-            return None;
+            return self.accept(fix);
         };
         let last = self.candidate.map_or(accepted, |candidate| candidate.last);
         if utc == last.utc {
-            return None;
+            return PositionCheck::Ignored;
         }
         let confirmations = match (self.candidate, Step::between(last, fix)) {
-            (_, Step::Unchecked) | (None, Step::Plausible) => {
-                self.accept(fix);
-                return None;
-            }
+            (_, Step::Unchecked) | (None, Step::Plausible) => return self.accept(fix),
             (Some(candidate), Step::Plausible) => candidate.confirmations + 1,
             (Some(_), Step::Implausible) if Step::between(accepted, fix) == Step::Plausible => {
-                self.accept(fix);
-                return None;
+                return self.accept(fix);
             }
             (_, Step::Implausible) => 0,
         };
         if confirmations == CONFIRMATIONS {
             self.accept(fix);
-            return Some(accepted.position.distance(position));
+            return PositionCheck::Jump(accepted.position.distance(position));
         }
         self.candidate = Some(Candidate {
             last: fix,
             confirmations,
         });
-        None
+        match confirmations {
+            0 => PositionCheck::Candidate,
+            _ => PositionCheck::FollowsCandidate,
+        }
     }
 
-    fn accept(&mut self, fix: TimedPosition) {
+    fn accept(&mut self, fix: TimedPosition) -> PositionCheck {
         self.accepted = Some(fix);
         self.candidate = None;
+        PositionCheck::Accepted
     }
 }
 
@@ -114,9 +132,8 @@ mod tests {
 
     fn observe(check: &mut PositionJumpCheck, utc: i64, latitude_degrees: f64) -> bool {
         let utc = UtcInstant::from_unix_milliseconds(UTC + utc);
-        check
-            .observe(utc, LatLon::from_degrees(latitude_degrees, 6.0))
-            .is_some()
+        let check = check.observe(utc, LatLon::from_degrees(latitude_degrees, 6.0));
+        matches!(check, PositionCheck::Jump(_))
     }
 
     /// Observes one fix per second and returns the fixes that confirm a
@@ -130,6 +147,33 @@ mod tests {
         (0..latitudes.len())
             .filter(|&index| observe(&mut check, index as i64 * milliseconds, latitudes[index]))
             .collect()
+    }
+
+    #[test]
+    fn each_fix_has_an_outcome() {
+        let mut check = PositionJumpCheck::default();
+        let track = [50., 50., 51., 51., 50., 51., 52., 52., 52., 52., 52.];
+        let outcomes = track.into_iter().zip(0..).map(|(latitude, second)| {
+            let utc = UtcInstant::from_unix_milliseconds(UTC + second * 1_000);
+            check.observe(utc, LatLon::from_degrees(latitude, 6.0))
+        });
+        let distance = LatLon::from_degrees(50., 6.).distance(LatLon::from_degrees(52., 6.));
+        assert_eq!(
+            outcomes.collect::<Vec<_>>(),
+            [
+                PositionCheck::Accepted,
+                PositionCheck::Accepted,
+                PositionCheck::Candidate,
+                PositionCheck::FollowsCandidate,
+                PositionCheck::Accepted,
+                PositionCheck::Candidate,
+                PositionCheck::Candidate,
+                PositionCheck::FollowsCandidate,
+                PositionCheck::FollowsCandidate,
+                PositionCheck::Jump(distance),
+                PositionCheck::Accepted,
+            ]
+        );
     }
 
     #[test]
@@ -230,9 +274,8 @@ mod tests {
         // The antipode is about 20,000 km away, which needs about 1.9 km/s.
         let far = |check: &mut PositionJumpCheck, utc: i64| {
             let utc = UtcInstant::from_unix_milliseconds(UTC + utc);
-            check
-                .observe(utc, LatLon::from_degrees(-50.0, -174.0))
-                .is_some()
+            let check = check.observe(utc, LatLon::from_degrees(-50.0, -174.0));
+            matches!(check, PositionCheck::Jump(_))
         };
         assert!(!far(&mut check, 3 * HOURS));
         assert!(!far(&mut check, 3 * HOURS + 1_000));

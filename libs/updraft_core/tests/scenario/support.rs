@@ -62,6 +62,7 @@ pub fn describe(effect: &Effect) -> String {
             let utc = trail.map(|trail| trail.sample.unix_milliseconds);
             format!("trail {utc:?}")
         }
+        Effect::Emit(Topic::Contest(contest)) => format!("contest {contest:?}"),
         Effect::OpenConnection { device_id, spec } => format!("open {device_id:?} {spec:?}"),
         Effect::CloseConnection { device_id } => format!("close {device_id:?}"),
         Effect::PersistPilots(pilots) => format!("persist pilots {pilots:?}"),

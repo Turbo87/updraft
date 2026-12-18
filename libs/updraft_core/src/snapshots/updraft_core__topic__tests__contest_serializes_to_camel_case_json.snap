@@ -1,0 +1,111 @@
+---
+source: libs/updraft_core/src/topic.rs
+expression: topic
+---
+{
+  "topic": "contest",
+  "value": {
+    "recordingStart": 1767268800000,
+    "result": {
+      "lastFix": 1767268860000,
+      "routes": [
+        {
+          "kind": "freeDistance5Turnpoints",
+          "distanceMeters": 1400.0,
+          "points": [
+            {
+              "unixMilliseconds": 1767268800000,
+              "position": {
+                "latitudeDegrees": 50.0,
+                "longitudeDegrees": 6.0
+              }
+            }
+          ]
+        }
+      ],
+      "weglideFree": {
+        "points": 1.4,
+        "routes": [
+          0
+        ]
+      },
+      "dmstFree": {
+        "points": 0.0,
+        "routes": []
+      },
+      "olcPlus": {
+        "points": 1.4,
+        "routes": [
+          0
+        ]
+      },
+      "weglideSpeed": {
+        "points": 0.0,
+        "routes": []
+      },
+      "dmstSpeed": {
+        "points": 0.0,
+        "routes": []
+      },
+      "speedOlc": {
+        "points": 0.0,
+        "routes": []
+      },
+      "homeProjection": {
+        "levelDistanceMeters": 500.0,
+        "freeDistance5Turnpoints": {
+          "distanceMeters": 2800.0,
+          "points": [
+            {
+              "unixMilliseconds": 1767268800000,
+              "position": {
+                "latitudeDegrees": 50.0,
+                "longitudeDegrees": 6.0
+              }
+            }
+          ],
+          "finishOnWayHome": {
+            "latitudeDegrees": 50.0,
+            "longitudeDegrees": 6.0
+          }
+        },
+        "freeDistance3Turnpoints": {
+          "distanceMeters": 1400.0,
+          "points": [
+            {
+              "unixMilliseconds": 1767268800000,
+              "position": {
+                "latitudeDegrees": 50.0,
+                "longitudeDegrees": 6.0
+              }
+            }
+          ],
+          "finishOnWayHome": null
+        }
+      },
+      "closingTriangle": null,
+      "closingOutAndReturn": {
+        "distanceMeters": 2800.0,
+        "start": {
+          "unixMilliseconds": 1767268800000,
+          "position": {
+            "latitudeDegrees": 50.0,
+            "longitudeDegrees": 6.0
+          }
+        },
+        "turnpoints": [
+          {
+            "unixMilliseconds": 1767268800000,
+            "position": {
+              "latitudeDegrees": 50.0,
+              "longitudeDegrees": 6.0
+            }
+          }
+        ],
+        "distanceToStartMeters": 1400.0,
+        "bearingToStartDegrees": 270.0,
+        "minFinishAltitudeMslMeters": 200.0
+      }
+    }
+  }
+}

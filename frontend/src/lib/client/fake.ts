@@ -212,6 +212,7 @@ export class FakeClient implements UpdraftClient {
       { topic: 'taskSaveFailed', value: false },
       { topic: 'flightBoundaryQuestion', value: null },
       { topic: 'pinnedTargets', value: [] },
+      { topic: 'contest', value: null },
       { topic: 'settings', value: defaultSettings() },
       { topic: 'aircraft', value: aircraftFixture() },
       { topic: 'pilots', value: pilotsFixture() },

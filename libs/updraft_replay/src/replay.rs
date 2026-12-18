@@ -1416,6 +1416,30 @@ mod tests {
     }
 
     #[test]
+    fn schedules_nmea_dates() {
+        let input = b"$GPRMC,120000,A,5049.38,N,00611.16,E,45.0,270.0,010126,,,A\r\n\
+                      $GPRMC,110000,A,5049.40,N,00611.20,E,46.0,271.0,030126,,,A\r\n";
+        let replay = assert_ok!(Replay::from_nmea(input.to_vec()));
+
+        assert_eq!(event_times(&replay), [Duration::ZERO]);
+        assert_eq!(replay.warnings(), ["NMEA replay timestamps moved backward"]);
+    }
+
+    #[test]
+    fn clamps_an_nmea_timestamp_regression_across_midnight() {
+        let input = b"$GPRMC,000000,A,5049.38,N,00611.16,E,45.0,270.0,020126,,,A\r\n\
+                      $GPGGA,235959,5049.38,N,00611.16,E,1,08,1.0,200.0,M,47.0,M,,\r\n\
+                      $GPRMC,000001,A,5049.40,N,00611.20,E,46.0,271.0,020126,,,A\r\n";
+        let replay = assert_ok!(Replay::from_nmea(input.to_vec()));
+
+        assert_eq!(
+            event_times(&replay),
+            [0, 86_399, 86_401].map(Duration::from_secs)
+        );
+        assert!(replay.warnings().is_empty());
+    }
+
+    #[test]
     fn clamps_a_small_nmea_timestamp_regression() {
         let input = b"$GPRMC,120001.000,A,5049.38,N,00611.16,E,45.0,270.0,010126,,,A\r\n\
                       $GPRMC,120000.000,A,5049.40,N,00611.20,E,46.0,271.0,010126,,,A\r\n\

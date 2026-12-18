@@ -22,6 +22,7 @@ import { TrailStore } from '#lib/stores/trail.svelte.js';
 import { trafficTarget } from '#lib/traffic.fixture.js';
 import { AIRSPACE_BROWSER_FIXTURE } from './airspace.fixture';
 import { deadReckon, groundMotion } from './dead-reckoning';
+import { useFakeFrames } from './frames.fixture';
 import { MAP_WAIT_TIMEOUT, mapProps } from './map.fixture';
 import MapComponent from './Map.svelte';
 import { trafficFeatureCollection } from './traffic';
@@ -59,16 +60,6 @@ afterEach(() => {
   vi.useRealTimers();
   vi.restoreAllMocks();
 });
-
-/**
- * Advances animation frames and `performance.now()` only through the test.
- *
- * Two real frames first run a frame that the map requested before.
- */
-async function useFakeFrames() {
-  await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-  vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame', 'performance'] });
-}
 
 /** The center of the dead-reckoned ownship after `seconds`, as longitude and latitude. */
 function reckonedCenter(seconds: number): [number, number] {

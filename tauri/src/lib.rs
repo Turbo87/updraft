@@ -45,6 +45,7 @@ mod session;
 mod transport;
 mod updraft_uri;
 mod values_of_the_day;
+mod viewport;
 pub mod waypoints;
 
 /// Installs the process-wide `tracing` subscriber for the Tauri host.

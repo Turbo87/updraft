@@ -1,11 +1,5 @@
 import type * as GeoJSON from 'geojson';
-import type {
-  ErrorEvent,
-  ExpressionSpecification,
-  GeoJSONSource,
-  GeoJSONSourceDiff,
-  Subscription,
-} from 'maplibre-gl';
+import type { ExpressionSpecification, GeoJSONSourceDiff } from 'maplibre-gl';
 import type { AltitudeUnit } from '#lib/protocol/generated/AltitudeUnit.js';
 import type { ClimbAverageMethod } from '#lib/protocol/generated/ClimbAverageMethod.js';
 import type { LatLon } from '#lib/protocol/generated/LatLon.js';
@@ -14,7 +8,6 @@ import type { RelativeAltitudeDistance } from '#lib/protocol/generated/RelativeA
 import type { TrafficAlarmLevel } from '#lib/protocol/generated/TrafficAlarmLevel.js';
 import type { TrafficDelta } from '#lib/protocol/generated/TrafficDelta.js';
 import type { TrafficType } from '#lib/protocol/generated/TrafficType.js';
-import type { TrafficUpdate } from '#lib/protocol/generated/TrafficUpdate.js';
 import type { VerticalSpeedUnit } from '#lib/protocol/generated/VerticalSpeedUnit.js';
 
 import { createExpression } from '@maplibre/maplibre-gl-style-spec';
@@ -31,10 +24,6 @@ import {
   COLOR_SLATE_600,
   COLOR_SLATE_900,
 } from './colors.generated';
-
-type TrafficGeoJSONSource = Pick<GeoJSONSource, 'setData' | 'updateData'> & {
-  on(type: 'error', listener: (event: ErrorEvent) => void): Subscription;
-};
 
 export type TrafficFeatureProperties = {
   id: string;
@@ -252,34 +241,4 @@ export function trafficSourceDiff(
       add: delta.upserts.map((target) => trafficFeature(target, options)),
     }),
   };
-}
-
-export async function applyTrafficSourceUpdate(
-  source: TrafficGeoJSONSource,
-  update: TrafficUpdate,
-  currentTargets: ReadonlyMap<string, PublishedTrafficTarget>,
-  options: TrafficLabelOptions,
-): Promise<void> {
-  if (update.type === 'snapshot') {
-    await source.setData(trafficFeatureCollection(currentTargets.values(), options));
-    return;
-  }
-
-  let sourceError: unknown;
-  let errorSubscription = source.on('error', (event) => {
-    sourceError ??= event.error;
-  });
-
-  try {
-    await source.updateData(trafficSourceDiff(update.value, options));
-  } catch (error) {
-    sourceError ??= error;
-  } finally {
-    errorSubscription.unsubscribe();
-  }
-
-  if (!sourceError) return;
-
-  console.warn('Traffic source update failed. Rebuilding the source.', sourceError);
-  await source.setData(trafficFeatureCollection(currentTargets.values(), options));
 }

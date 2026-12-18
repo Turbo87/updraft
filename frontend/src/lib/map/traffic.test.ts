@@ -1,16 +1,10 @@
-import type { ErrorEvent } from 'maplibre-gl';
 import type { PublishedTrafficTarget } from '#lib/protocol/generated/PublishedTrafficTarget.js';
 import type { TrafficLabelOptions } from './traffic';
 
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
 import { trafficTarget } from '#lib/traffic.fixture.js';
-import {
-  applyTrafficSourceUpdate,
-  trafficFeature,
-  trafficFeatureCollection,
-  trafficSourceDiff,
-} from './traffic';
+import { trafficFeature, trafficFeatureCollection, trafficSourceDiff } from './traffic';
 
 const METRIC: TrafficLabelOptions = {
   altitudeUnit: 'm',
@@ -191,115 +185,6 @@ describe('trafficSourceDiff', () => {
     expect(trafficSourceDiff({ upserts: [], removed: [removed] }, METRIC)).toEqual({
       remove: ['flarm:000001'],
     });
-  });
-});
-
-describe('applyTrafficSourceUpdate', () => {
-  it('rebuilds the complete current map for a snapshot', async () => {
-    let current = trafficTarget('flarm:000002');
-    let source = {
-      setData: vi.fn(async () => {}),
-      updateData: vi.fn(async () => {}),
-      on: vi.fn(() => ({ unsubscribe: vi.fn() })),
-    };
-
-    await applyTrafficSourceUpdate(
-      source,
-      { type: 'snapshot', value: [current] },
-      new Map([['flarm:000002', current]]),
-      METRIC,
-    );
-
-    expect(source.setData).toHaveBeenCalledExactlyOnceWith(
-      trafficFeatureCollection([current], METRIC),
-    );
-    expect(source.updateData).not.toHaveBeenCalled();
-  });
-
-  it('applies a delta without reading previous source state', async () => {
-    let updated = trafficTarget('flarm:000001', { trackDegrees: 90 });
-    let delta = { upserts: [updated], removed: [] };
-    let source = {
-      setData: vi.fn(async () => {}),
-      updateData: vi.fn(async () => {}),
-      on: vi.fn(() => ({ unsubscribe: vi.fn() })),
-    };
-
-    await applyTrafficSourceUpdate(
-      source,
-      { type: 'delta', value: delta },
-      new Map([['flarm:000001', updated]]),
-      METRIC,
-    );
-
-    expect(source.updateData).toHaveBeenCalledExactlyOnceWith(trafficSourceDiff(delta, METRIC));
-    expect(source.setData).not.toHaveBeenCalled();
-  });
-
-  it('warns once and rebuilds the exact current map after a rejected delta', async () => {
-    let updated = trafficTarget('flarm:000001', { trackDegrees: 90 });
-    let error = new Error('worker update failed');
-    let source = {
-      setData: vi.fn(async () => {}),
-      updateData: vi.fn(async () => {
-        throw error;
-      }),
-      on: vi.fn(() => ({ unsubscribe: vi.fn() })),
-    };
-    let warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-
-    await applyTrafficSourceUpdate(
-      source,
-      { type: 'delta', value: { upserts: [updated], removed: [] } },
-      new Map([['flarm:000001', updated]]),
-      METRIC,
-    );
-
-    expect(warn).toHaveBeenCalledExactlyOnceWith(
-      'Traffic source update failed. Rebuilding the source.',
-      error,
-    );
-    expect(source.setData).toHaveBeenCalledExactlyOnceWith(
-      trafficFeatureCollection([updated], METRIC),
-    );
-
-    warn.mockRestore();
-  });
-
-  it('warns once and rebuilds when a resolved delta emits a source error', async () => {
-    let updated = trafficTarget('flarm:000001', { trackDegrees: 90 });
-    let error = new Error('worker update failed');
-    let errorListener: ((event: ErrorEvent) => void) | undefined;
-    let unsubscribe = vi.fn();
-    let source = {
-      setData: vi.fn(async () => {}),
-      updateData: vi.fn(async () => {
-        errorListener?.({ error, type: 'error' });
-      }),
-      on: vi.fn((_type: 'error', listener: (event: ErrorEvent) => void) => {
-        errorListener = listener;
-        return { unsubscribe };
-      }),
-    };
-    let warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-
-    await applyTrafficSourceUpdate(
-      source,
-      { type: 'delta', value: { upserts: [updated], removed: [] } },
-      new Map([['flarm:000001', updated]]),
-      METRIC,
-    );
-
-    expect(warn).toHaveBeenCalledExactlyOnceWith(
-      'Traffic source update failed. Rebuilding the source.',
-      error,
-    );
-    expect(source.setData).toHaveBeenCalledExactlyOnceWith(
-      trafficFeatureCollection([updated], METRIC),
-    );
-    expect(unsubscribe).toHaveBeenCalledOnce();
-
-    warn.mockRestore();
   });
 });
 

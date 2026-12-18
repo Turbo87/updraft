@@ -6,6 +6,7 @@ import type { PublishedTrafficTarget } from '#lib/protocol/generated/PublishedTr
 import type { TrafficAlarmLevel } from '#lib/protocol/generated/TrafficAlarmLevel.js';
 import type { TrailColorMode } from '#lib/protocol/generated/TrailColorMode.js';
 
+import { ErrorEvent } from 'maplibre-gl';
 import { afterEach, expect, it, vi } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 import { page, userEvent } from 'vitest/browser';
@@ -23,6 +24,7 @@ import { AIRSPACE_BROWSER_FIXTURE } from './airspace.fixture';
 import { deadReckon, groundMotion } from './dead-reckoning';
 import { MAP_WAIT_TIMEOUT, mapProps } from './map.fixture';
 import MapComponent from './Map.svelte';
+import { trafficFeatureCollection } from './traffic';
 import { trailColor, trailTranslate } from './trail';
 
 const instruments = instrumentsFixture();
@@ -661,6 +663,91 @@ it('queries traffic within the transparent 24 pixel hit radius', async () => {
   expect(visible.map(({ id }) => id)).toEqual(inside.map(({ id }) => id));
 });
 
+it('merges the traffic changes of one frame into one source update', async () => {
+  let traffic = new TrafficStore();
+  let targets = ['flarm:000001', 'flarm:000002'].map((id) => trafficTarget(id));
+  traffic.apply({ topic: 'traffic', value: { type: 'snapshot', value: targets } });
+  let map = await renderMap({ generation: 0, sources: [] }, traffic);
+  await vi.waitFor(() => expect(map.getSource('traffic')).toBeDefined(), MAP_WAIT_TIMEOUT);
+  let source = map.getSource<GeoJSONSource>('traffic')!;
+  async function expectCurrentTargets() {
+    await vi.waitFor(async () => {
+      let expected = trafficFeatureCollection(traffic.current.values(), {
+        altitudeUnit: 'm',
+        verticalSpeedUnit: 'm/s',
+        climbAverageMethod: 'smoothed20s',
+        ownship: null,
+        relativeAltitudeDistance: 10_000,
+      });
+      expect(await source.getData()).toEqual(expected);
+    }, MAP_WAIT_TIMEOUT);
+  }
+  await expectCurrentTargets();
+  let updateData = vi.spyOn(source, 'updateData');
+
+  for (let value of [
+    { upserts: [trafficTarget('flarm:000002', { trackDegrees: 90 })], removed: [] },
+    { upserts: [trafficTarget('flarm:000003')], removed: ['flarm:000001'] },
+    { upserts: [trafficTarget('flarm:000003', { altitudeMslMeters: 500 })], removed: [] },
+  ]) {
+    traffic.apply({ topic: 'traffic', value: { type: 'delta', value } });
+  }
+
+  await expectCurrentTargets();
+  expect(updateData).toHaveBeenCalledOnce();
+});
+
+it('rebuilds the traffic once for all ownship changes during an update', async () => {
+  let traffic = new TrafficStore();
+  let target = trafficTarget('flarm:000001', { altitudeMslMeters: 500 });
+  traffic.apply({ topic: 'traffic', value: { type: 'snapshot', value: [target] } });
+  let instruments = $state.raw(positionInstruments);
+  let mapState = new MapState();
+  // `rerender()` marks all props as changed. A getter changes only the instruments.
+  await render(MapComponent, {
+    ...mapProps(mapState),
+    traffic,
+    units,
+    get instruments() {
+      return instruments;
+    },
+  });
+  await vi.waitFor(
+    () => expect(mapState.map?.getSource('traffic')).toBeDefined(),
+    MAP_WAIT_TIMEOUT,
+  );
+  let source = mapState.map!.getSource<GeoJSONSource>('traffic')!;
+  async function expectAltitude(altitude: string) {
+    await vi.waitFor(async () => {
+      let data = await source.getData();
+      expect(data).toMatchObject({ features: [{ properties: { altitude } }] });
+    }, MAP_WAIT_TIMEOUT);
+  }
+  await expectAltitude('+90 m');
+  let complete = () => {};
+  let running = new Promise<void>((resolve) => (complete = resolve));
+  let setData = vi.spyOn(source, 'setData').mockReturnValueOnce(running);
+
+  function changeAltitude(altitudeMeters: number) {
+    instruments = {
+      ...positionInstruments,
+      gps: { ...positionInstruments.gps, altitudeMeters },
+    };
+  }
+
+  changeAltitude(420);
+  await vi.waitFor(() => expect(setData).toHaveBeenCalledOnce(), MAP_WAIT_TIMEOUT);
+  for (let altitudeMeters of [430, 440, 450]) {
+    changeAltitude(altitudeMeters);
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  }
+  expect(setData).toHaveBeenCalledOnce();
+  complete();
+
+  await expectAltitude('+50 m');
+  expect(setData).toHaveBeenCalledTimes(2);
+});
+
 /** Adds one sample about 33 m north of the previous sample. */
 function applyTrailSample(trail: TrailStore, seconds: number, maxAltitudeMslMeters = 1_000) {
   trail.apply({
@@ -702,6 +789,55 @@ it('renders the trail segments before and after the source exists', async () => 
       1_000, 2_000,
     ]);
   }, MAP_WAIT_TIMEOUT);
+});
+
+it.each<[string, (trail: TrailStore) => void]>([
+  [
+    'a drift rebuild',
+    (trail) => {
+      let wind = { directionDegrees: 270, speedMetersPerSecond: 10, stale: false };
+      let derived = { ...EMPTY_DERIVED_INSTRUMENTS, wind };
+      trail.apply({ topic: 'settings', value: settingsFixture({ trailDriftCompensation: true }) });
+      trail.apply({ topic: 'instruments', value: instrumentsFixture({ derived }) });
+    },
+  ],
+  ['a reset', (trail) => trail.apply({ topic: 'trail', value: null })],
+])('merges the trail changes of one frame with %s', async (_name, change) => {
+  let trail = new TrailStore(new FakeClient());
+  for (let seconds of [0, 1, 2]) applyTrailSample(trail, seconds);
+  let { source } = await renderTrail(trail, new SettingsStore());
+  let updateData = vi.spyOn(source, 'updateData');
+
+  applyTrailSample(trail, 3);
+  change(trail);
+  for (let seconds of [4, 5, 40, 41]) applyTrailSample(trail, seconds);
+
+  await vi.waitFor(async () => {
+    let { features } = trail.segments.featureCollection();
+    expect(features.at(-1)?.id).toBe(41_000);
+    expect(await source.getData()).toEqual({ type: 'FeatureCollection', features });
+  }, MAP_WAIT_TIMEOUT);
+  expect(updateData).toHaveBeenCalledOnce();
+});
+
+it('rebuilds the trail source after a failed update', async () => {
+  let trail = new TrailStore(new FakeClient());
+  for (let seconds of [0, 1, 2]) applyTrailSample(trail, seconds);
+  let { source } = await renderTrail(trail, new SettingsStore());
+  let warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+  let error = new Error('worker update failed');
+  vi.spyOn(source, 'updateData').mockImplementationOnce(async () => {
+    source.fire(new ErrorEvent(error));
+  });
+
+  applyTrailSample(trail, 3);
+
+  await vi.waitFor(async () => {
+    expect(await source.getData()).toEqual(trail.segments.featureCollection());
+  }, MAP_WAIT_TIMEOUT);
+  expect(trail.segments.featureCollection().features).toHaveLength(3);
+  let message = 'Trail source update failed. Rebuilding the source.';
+  expect(warn).toHaveBeenCalledExactlyOnceWith(message, error);
 });
 
 /** Renders the trail with the colour mode of `settings`, as the root layout does. */

@@ -46,6 +46,9 @@ a frontend connected to the core (local Tauri webview, browser, or secondary cli
 **Competition ID**:
 the letters and digits on the tail fin of a glider, such as AB. FlarmNet calls it the call sign.
 
+**Contest route**:
+a route through recorded fixes that obeys the rules of an online contest, such as an FAI triangle. Not a task.
+
 **Control sheet**:
 a sheet over the Flight View with a few controls for the flight, such as MC or the QNH, opened by the Main Menu.
 

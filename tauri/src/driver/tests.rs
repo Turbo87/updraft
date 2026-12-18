@@ -381,6 +381,47 @@ async fn replay_writes_one_flight_recording_row_for_each_fix() {
     assert_eq!(rows, expected);
 }
 
+#[tokio::test(flavor = "multi_thread")]
+async fn replay_publishes_the_contest_result_for_the_last_fix() {
+    let (worker, record) = crate::contest::ContestWorker::new(&StoredRecording::default());
+    let handle = Driver::spawn(
+        StoredState {
+            settings: snapshot(),
+            ..StoredState::default()
+        },
+        Callbacks {
+            record: Box::new(record),
+            ..Callbacks::default()
+        },
+        Duration::from_secs(60),
+    );
+    assert_ok!(worker.start(handle.clone()));
+    let mut topics = topic_stream(&handle);
+    let device_id = next_device_id(&mut topics).await;
+
+    for line in include_str!("../../../testdata/flight_1.nmea").lines() {
+        let input = Bytes::new(device_id, format!("{line}\r\n").into_bytes());
+        handle.send(input).await.expect("driver remains active");
+    }
+
+    // The UTC of the last fix in the file.
+    let last_fix = 1_735_394_147_600;
+    timeout(PATIENCE, async {
+        loop {
+            let topic = topics.recv().await.expect("driver remains active");
+            if let Topic::Contest(Some(contest)) = topic
+                && contest
+                    .result
+                    .is_some_and(|result| result.last_fix == last_fix)
+            {
+                return;
+            }
+        }
+    })
+    .await
+    .expect("the result within the timeout");
+}
+
 /// A sample that ended more than 3 h before any test run.
 fn stale_sample() -> Sample {
     Sample {

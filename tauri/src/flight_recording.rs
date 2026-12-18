@@ -43,7 +43,7 @@ ALTER TABLE samples_2 RENAME TO samples;",
 ALTER TABLE samples ADD COLUMN estimated_relative_vario_mps REAL;",
 ];
 
-#[derive(Debug)]
+#[derive(Clone, Copy, Debug)]
 pub enum RecordingWrite {
     StartRecording(Sample),
     RecordSample(Sample),

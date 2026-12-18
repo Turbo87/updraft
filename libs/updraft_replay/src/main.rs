@@ -6,6 +6,7 @@ use clap::Parser;
 use std::net::SocketAddr;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
+use time::UtcDateTime;
 use tokio::net::TcpListener;
 use tokio::sync::broadcast;
 use tracing::{info, warn};
@@ -78,7 +79,7 @@ async fn load_replay(path: &Path) -> Result<Replay> {
         let bytes = tokio::fs::read(path)
             .await
             .with_context(|| format!("failed to read {}", path.display()))?;
-        Ok(Replay::from_nmea(bytes)?)
+        Ok(Replay::from_nmea(bytes, UtcDateTime::now().date())?)
     } else {
         let bytes = tokio::fs::read(path)
             .await

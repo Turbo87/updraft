@@ -19,6 +19,7 @@ cli = [
     "dep:tracing",
     "dep:tracing-indicatif",
     "dep:tracing-subscriber",
+    "time/std",
 ]
 
 [[bin]]

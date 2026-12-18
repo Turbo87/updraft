@@ -47,6 +47,7 @@ mod tests {
     use crate::playback::play;
     use claims::assert_ok;
     use std::time::Duration;
+    use time::UtcDateTime;
     use tokio::io::AsyncReadExt as _;
     use tokio::net::{TcpListener, TcpStream};
     use tokio::sync::broadcast;
@@ -62,7 +63,10 @@ mod tests {
                 tokio::task::yield_now().await;
             }
         });
-        let replay = assert_ok!(Replay::from_nmea(BASIC.to_vec()));
+        let replay = assert_ok!(Replay::from_nmea(
+            BASIC.to_vec(),
+            UtcDateTime::UNIX_EPOCH.date()
+        ));
         let second = replay.events()[1].payload().to_vec();
         let third = replay.events()[2].payload().to_vec();
 

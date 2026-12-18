@@ -6,7 +6,7 @@ use igcfile::{
 };
 use std::time::Duration;
 use thiserror::Error;
-use time::UtcDateTime;
+use time::{Date as CalendarDate, Month, UtcDateTime};
 use updraft_geo::LatLon;
 use updraft_nmea::{
     Date, EncodeError, Gga, GgaFixQuality, Lxwp0, Lxwp1, Message, Pgrmz, PgrmzFixDimension, Plxvs,
@@ -15,7 +15,6 @@ use updraft_nmea::{
 use updraft_units::{Angle, EllipsoidAltitude, Length, Speed};
 
 const DAY_MILLIS: i64 = 24 * 60 * 60 * 1_000;
-const HALF_DAY_MILLIS: i64 = 12 * 60 * 60 * 1_000;
 
 /// The NMEA bytes that a [`Replay`] delivers at one replay position.
 #[derive(Clone, Debug)]
@@ -49,9 +48,59 @@ impl ReplayEvent {
 /// flight.
 #[derive(Clone, Debug)]
 pub struct Replay {
+    start: UtcDateTime,
     events: Vec<ReplayEvent>,
     duration: Duration,
     warnings: Vec<String>,
+}
+
+/// The time of one RMC or GGA sentence in an NMEA file.
+struct NmeaAnchor {
+    /// The byte position of the sentence in the file.
+    offset: usize,
+    time: Time,
+    /// The date, which only an RMC sentence with a valid fix supplies.
+    ///
+    /// A receiver without a fix can send a wrong date. A date in the future
+    /// would hold the complete flight at one replay position.
+    date: Option<CalendarDate>,
+}
+
+impl NmeaAnchor {
+    fn from_message(message: &Message, offset: usize) -> Option<Self> {
+        let (time, date) = match message {
+            Message::Rmc(rmc) => {
+                let date = rmc.date.filter(|_| rmc.status == RmcStatus::Active);
+                (rmc.utc_time?, date.and_then(calendar_date))
+            }
+            Message::Gga(gga) => (gga.utc_time?, None),
+            _ => return None,
+        };
+        Some(Self { offset, time, date })
+    }
+
+    /// The milliseconds since the Unix epoch, if the sentence has a date.
+    fn dated_millis(&self) -> Option<i64> {
+        self.date.map(|date| unix_millis(date, self.time))
+    }
+}
+
+fn calendar_date(date: Date) -> Option<CalendarDate> {
+    let month = Month::try_from(date.month).ok()?;
+    CalendarDate::from_calendar_date(i32::from(date.year), month, date.day).ok()
+}
+
+/// Returns the milliseconds since the Unix epoch.
+fn unix_millis(date: CalendarDate, time: Time) -> i64 {
+    date.midnight().as_utc().unix_timestamp() * 1_000
+        + i64::from(time.milliseconds_since_midnight())
+}
+
+/// Returns the instant within 12 hours of `reference` that has the given time
+/// of day, in milliseconds since the Unix epoch.
+fn nearest_with_time_of_day(reference: i64, time: Time) -> i64 {
+    let offset = i64::from(time.milliseconds_since_midnight()) - reference;
+    reference + (offset + DAY_MILLIS / 2).rem_euclid(DAY_MILLIS) - DAY_MILLIS / 2
 }
 
 /// Builds one monotonic replay timeline from UTC timestamps.
@@ -62,17 +111,8 @@ pub struct Replay {
 ///    replay event times monotonic.
 /// 2. It subtracts the first scheduled timestamp. This makes the first event
 ///    replay position zero.
-///
-/// NMEA times have no date. [`ReplayTimeline::schedule_time_of_day()`] first
-/// adds one day for each midnight crossing. The IGC reader dates IGC records
-/// itself.
 #[derive(Default)]
 struct ReplayTimeline {
-    /// The previous raw NMEA time of day. Midnight detection uses this
-    /// unclamped value.
-    previous_clock_millis: Option<i64>,
-    /// One day for each midnight crossing detected in NMEA input order.
-    day_offset_millis: i64,
     /// The last scheduled timestamp after regression clamping.
     scheduled_millis: Option<i64>,
     /// The first scheduled timestamp. Subtracting it produces replay positions.
@@ -90,24 +130,8 @@ struct TimelinePoint {
 }
 
 impl ReplayTimeline {
-    /// Schedules an NMEA time of day.
-    ///
-    /// A backward jump of more than 12 hours from the previous raw time of day
-    /// crosses midnight and adds one day.
-    fn schedule_time_of_day(&mut self, time: Time) -> TimelinePoint {
-        let clock_millis = i64::from(time.milliseconds_since_midnight());
-        let crossed_midnight = self.previous_clock_millis.is_some_and(|previous| {
-            previous > clock_millis && previous - clock_millis > HALF_DAY_MILLIS
-        });
-        if crossed_midnight {
-            self.day_offset_millis += DAY_MILLIS;
-        }
-        self.previous_clock_millis = Some(clock_millis);
-
-        self.schedule(self.day_offset_millis + clock_millis)
-    }
-
-    /// Schedules a timestamp in milliseconds and advances the timeline state.
+    /// Schedules a timestamp in milliseconds since the Unix epoch and advances
+    /// the timeline state.
     fn schedule(&mut self, millis: i64) -> TimelinePoint {
         let had_timestamp_regression = self.has_timestamp_regression;
         let scheduled_millis = match self.scheduled_millis {
@@ -126,6 +150,14 @@ impl ReplayTimeline {
             at: Duration::from_millis(elapsed_millis),
             first_timestamp_regression: !had_timestamp_regression && self.has_timestamp_regression,
         }
+    }
+
+    /// The UTC time at replay position zero.
+    ///
+    /// Returns `None` before the first call of [`ReplayTimeline::schedule()`].
+    fn start(&self) -> Option<UtcDateTime> {
+        let nanos = i128::from(self.origin_millis?) * 1_000_000;
+        UtcDateTime::from_unix_timestamp_nanos(nanos).ok()
     }
 
     /// Reports whether NMEA replay must emit its file-level regression warning.
@@ -331,20 +363,21 @@ impl Replay {
     /// a time stay in the event before them. Bytes before the first time belong
     /// to the first event.
     ///
+    /// The dates come from the RMC sentences with a valid fix. A time without a
+    /// date is at most 12 hours from the time before it. A file without a date
+    /// starts on `load_date`, which is the UTC date when the caller loads the
+    /// file.
+    ///
     /// # Errors
     ///
     /// Returns [`ReplayError::MissingTimestamp`] when no RMC or GGA sentence
     /// has a time.
-    pub fn from_nmea(bytes: Vec<u8>) -> Result<Self, ReplayError> {
+    pub fn from_nmea(bytes: Vec<u8>, load_date: CalendarDate) -> Result<Self, ReplayError> {
         let source = Bytes::from(bytes);
         let source_len = source.len();
         let mut input = source.as_ref();
-        let mut events = Vec::new();
-        let mut event_time = None;
-        let mut range_start = 0;
-        let mut timeline = ReplayTimeline::default();
+        let mut anchors = Vec::new();
 
-        // Build events while the parser advances through the source.
         loop {
             let input_offset = source_len - input.len();
             // The parser consumes leading line breaks. Record the frame start first.
@@ -354,39 +387,44 @@ impl Replay {
                     .position(|byte| !matches!(byte, b'\r' | b'\n'))
                     .unwrap_or(input.len());
 
-            let time = match parse(&mut input) {
-                Step::Frame(Message::Rmc(rmc)) => rmc.utc_time,
-                Step::Frame(Message::Gga(gga)) => gga.utc_time,
-                Step::Incomplete => break,
-                _ => None,
-            };
-
-            if let Some(time) = time {
-                let anchor_time = timeline.schedule_time_of_day(time).at;
-
-                match event_time {
-                    None => event_time = Some(anchor_time),
-                    Some(current) if anchor_time > current => {
-                        events.push(ReplayEvent::new(
-                            current,
-                            source.slice(range_start..frame_offset),
-                        ));
-                        range_start = frame_offset;
-                        event_time = Some(anchor_time);
-                    }
-                    // Equal or clamped anchors remain in the current event.
-                    Some(_) => {}
+            match parse(&mut input) {
+                Step::Frame(message) => {
+                    anchors.extend(NmeaAnchor::from_message(&message, frame_offset));
                 }
+                Step::Rejected(_) => {}
+                Step::Incomplete => break,
             }
         }
 
-        let duration = event_time.ok_or(ReplayError::MissingTimestamp)?;
-        events.push(ReplayEvent::new(
-            duration,
-            source.slice(range_start..source_len),
-        ));
+        let first_time = anchors.first().ok_or(ReplayError::MissingTimestamp)?.time;
+        // The first date also dates the times before it.
+        let mut millis = anchors
+            .iter()
+            .find_map(NmeaAnchor::dated_millis)
+            .unwrap_or_else(|| unix_millis(load_date, first_time));
+
+        let mut timeline = ReplayTimeline::default();
+        let mut events = Vec::new();
+        let mut duration = Duration::ZERO;
+        let mut range_start = 0;
+
+        for anchor in anchors {
+            millis = anchor
+                .dated_millis()
+                .unwrap_or_else(|| nearest_with_time_of_day(millis, anchor.time));
+            let at = timeline.schedule(millis).at;
+            // Equal or clamped anchors remain in the current event.
+            if at > duration {
+                let payload = source.slice(range_start..anchor.offset);
+                events.push(ReplayEvent::new(duration, payload));
+                range_start = anchor.offset;
+                duration = at;
+            }
+        }
+        events.push(ReplayEvent::new(duration, source.slice(range_start..)));
 
         Ok(Self {
+            start: timeline.start().ok_or(ReplayError::MissingTimestamp)?,
             events,
             duration,
             warnings: timeline
@@ -560,10 +598,16 @@ impl Replay {
         );
 
         Ok(Self {
+            start: timeline.start().ok_or(ReplayError::MissingFix)?,
             events,
             duration,
             warnings,
         })
+    }
+
+    /// The UTC time at replay position zero.
+    pub fn start(&self) -> UtcDateTime {
+        self.start
     }
 
     /// All events, with positions that strictly increase from zero.
@@ -850,6 +894,8 @@ mod tests {
     use claims::{assert_none, assert_ok, assert_some, assert_some_eq};
     use std::assert_matches;
 
+    /// The load date for tests that do not use it.
+    const ANY_DATE: CalendarDate = UtcDateTime::UNIX_EPOCH.date();
     const BASIC: &[u8] = include_bytes!("../../../testdata/nmea/basic.nmea");
     const BASIC_IGC: &str = include_str!("../../../testdata/igc/basic.igc");
     const REPRESENTATIVE_IGC: &str = include_str!("../../../testdata/weglide_1141558.igc");
@@ -1376,7 +1422,7 @@ mod tests {
 
     #[test]
     fn builds_a_byte_preserving_schedule_and_applies_skip() {
-        let replay = assert_ok!(Replay::from_nmea(BASIC.to_vec()));
+        let replay = assert_ok!(Replay::from_nmea(BASIC.to_vec(), ANY_DATE));
 
         assert_eq!(
             event_times(&replay),
@@ -1406,7 +1452,7 @@ mod tests {
     fn advances_the_nmea_timeline_after_midnight() {
         let input = b"$GPRMC,235959.000,A,5049.38,N,00611.16,E,45.0,270.0,010126,,,A\r\n\
                       $GPRMC,000000.000,A,5049.40,N,00611.20,E,46.0,271.0,020126,,,A\r\n";
-        let replay = assert_ok!(Replay::from_nmea(input.to_vec()));
+        let replay = assert_ok!(Replay::from_nmea(input.to_vec(), ANY_DATE));
 
         assert_eq!(
             event_times(&replay),
@@ -1419,10 +1465,14 @@ mod tests {
     fn schedules_nmea_dates() {
         let input = b"$GPRMC,120000,A,5049.38,N,00611.16,E,45.0,270.0,010126,,,A\r\n\
                       $GPRMC,110000,A,5049.40,N,00611.20,E,46.0,271.0,030126,,,A\r\n";
-        let replay = assert_ok!(Replay::from_nmea(input.to_vec()));
+        let replay = assert_ok!(Replay::from_nmea(input.to_vec(), ANY_DATE));
 
-        assert_eq!(event_times(&replay), [Duration::ZERO]);
-        assert_eq!(replay.warnings(), ["NMEA replay timestamps moved backward"]);
+        assert_eq!(replay.start().to_string(), "2026-01-01 12:00:00.0 +00");
+        assert_eq!(
+            event_times(&replay),
+            [0, 47 * 60 * 60].map(Duration::from_secs)
+        );
+        assert!(replay.warnings().is_empty());
     }
 
     #[test]
@@ -1430,13 +1480,51 @@ mod tests {
         let input = b"$GPRMC,000000,A,5049.38,N,00611.16,E,45.0,270.0,020126,,,A\r\n\
                       $GPGGA,235959,5049.38,N,00611.16,E,1,08,1.0,200.0,M,47.0,M,,\r\n\
                       $GPRMC,000001,A,5049.40,N,00611.20,E,46.0,271.0,020126,,,A\r\n";
-        let replay = assert_ok!(Replay::from_nmea(input.to_vec()));
+        let replay = assert_ok!(Replay::from_nmea(input.to_vec(), ANY_DATE));
 
-        assert_eq!(
-            event_times(&replay),
-            [0, 86_399, 86_401].map(Duration::from_secs)
-        );
-        assert!(replay.warnings().is_empty());
+        assert_eq!(event_times(&replay), [0, 1].map(Duration::from_secs));
+        assert_eq!(replay.warnings(), ["NMEA replay timestamps moved backward"]);
+    }
+
+    #[test]
+    fn dates_nmea_times_before_the_first_date() {
+        let input = b"$GPGGA,235958,5049.38,N,00611.16,E,1,08,1.0,200.0,M,47.0,M,,\r\n\
+                      $GPRMC,000000,A,5049.40,N,00611.20,E,46.0,271.0,010126,,,A\r\n";
+        let replay = assert_ok!(Replay::from_nmea(input.to_vec(), ANY_DATE));
+
+        assert_eq!(replay.start().to_string(), "2025-12-31 23:59:58.0 +00");
+        assert_eq!(event_times(&replay), [0, 2].map(Duration::from_secs));
+    }
+
+    #[test]
+    fn starts_an_nmea_file_without_a_date_on_the_load_date() {
+        let input = b"$GPGGA,235959.5,5049.38,N,00611.16,E,1,08,1.0,200.0,M,47.0,M,,\r\n\
+                      $GPGGA,000000.5,5049.38,N,00611.16,E,1,08,1.0,200.0,M,47.0,M,,\r\n";
+        let load_date = assert_ok!(CalendarDate::from_ordinal_date(2026, 365));
+        let replay = assert_ok!(Replay::from_nmea(input.to_vec(), load_date));
+
+        assert_eq!(replay.start().to_string(), "2026-12-31 23:59:59.5 +00");
+        assert_eq!(event_times(&replay), [0, 1].map(Duration::from_secs));
+    }
+
+    #[test]
+    fn ignores_the_date_of_an_nmea_sentence_without_a_fix() {
+        let input = b"$GPRMC,120000,V,,,,,,,060180,,,N\r\n\
+                      $GPRMC,120001,A,5049.40,N,00611.20,E,46.0,271.0,010126,,,A\r\n";
+        let replay = assert_ok!(Replay::from_nmea(input.to_vec(), ANY_DATE));
+
+        assert_eq!(replay.start().to_string(), "2026-01-01 12:00:00.0 +00");
+        assert_eq!(event_times(&replay), [0, 1].map(Duration::from_secs));
+    }
+
+    #[test]
+    fn keeps_bytes_before_the_first_nmea_time_in_the_first_event() {
+        let input = b"$PGRMZ,1000,f,3\r\n\
+                      $GPRMC,120000,A,5049.38,N,00611.16,E,45.0,270.0,010126,,,A\r\n";
+        let replay = assert_ok!(Replay::from_nmea(input.to_vec(), ANY_DATE));
+
+        assert_eq!(event_times(&replay), [Duration::ZERO]);
+        assert_eq!(payload_text(&replay.events()[0]).as_bytes(), input);
     }
 
     #[test]
@@ -1444,7 +1532,7 @@ mod tests {
         let input = b"$GPRMC,120001.000,A,5049.38,N,00611.16,E,45.0,270.0,010126,,,A\r\n\
                       $GPRMC,120000.000,A,5049.40,N,00611.20,E,46.0,271.0,010126,,,A\r\n\
                       $GPRMC,120002.000,A,5049.42,N,00611.24,E,47.0,272.0,010126,,,A\r\n";
-        let replay = assert_ok!(Replay::from_nmea(input.to_vec()));
+        let replay = assert_ok!(Replay::from_nmea(input.to_vec(), ANY_DATE));
 
         assert_eq!(
             event_times(&replay),
@@ -1455,7 +1543,7 @@ mod tests {
 
     #[test]
     fn rejects_a_file_without_a_timestamp() {
-        let error = Replay::from_nmea(b"$PGRMZ,1000,f,3\r\n".to_vec());
+        let error = Replay::from_nmea(b"$PGRMZ,1000,f,3\r\n".to_vec(), ANY_DATE);
         assert_matches!(error, Err(ReplayError::MissingTimestamp));
     }
 

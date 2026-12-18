@@ -1,5 +1,6 @@
 use crate::Replay;
 use claims::{assert_ok, assert_some_eq};
+use time::UtcDateTime;
 use updraft_core::{
     Bytes, ConnectionSpec, Core, ExternalDeviceConfig, ExternalDeviceId, SettingsSnapshot,
     Timestamp, Topic, TrafficUpdate,
@@ -26,7 +27,10 @@ fn replay_preserves_flarm_cycle_references_across_batches_and_fragments() {
         target,
     ]
     .concat();
-    let replay = assert_ok!(Replay::from_nmea(recording.as_bytes().to_vec()));
+    let replay = assert_ok!(Replay::from_nmea(
+        recording.as_bytes().to_vec(),
+        UtcDateTime::UNIX_EPOCH.date()
+    ));
     assert_eq!(replay.events().len(), 2);
     assert_eq!(replay.events()[1].at().as_millis(), 1_000);
     let payload: Vec<u8> = replay

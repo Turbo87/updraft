@@ -1,12 +1,16 @@
 //! Loads the recorded files in `testdata/`.
 
 use claims::assert_ok;
+use time::UtcDateTime;
 use updraft_replay::{Replay, ReplayEvent};
 
 #[test]
 fn loads_the_flarm_nmea_recording() {
     let recording = include_bytes!("../../../testdata/flight_1.nmea");
-    let replay = assert_ok!(Replay::from_nmea(recording.to_vec()));
+    let replay = assert_ok!(Replay::from_nmea(
+        recording.to_vec(),
+        UtcDateTime::UNIX_EPOCH.date()
+    ));
     insta::assert_snapshot!(summary(&replay));
 }
 
@@ -22,7 +26,8 @@ fn summary(replay: &Replay) -> String {
     let events = replay.events();
     let samples = [0, events.len() / 2, events.len() - 1].map(|index| event_text(&events[index]));
     format!(
-        "duration: {:?}\nevents: {}\nwarnings: {:?}\n\n{}",
+        "start: {}\nduration: {:?}\nevents: {}\nwarnings: {:?}\n\n{}",
+        replay.start(),
         replay.duration(),
         events.len(),
         replay.warnings(),

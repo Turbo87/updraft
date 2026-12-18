@@ -41,9 +41,19 @@ stop playback for other clients.
 An `.nmea` file keeps its original bytes. Valid RMC or GGA UTC timestamps divide
 the bytes into replay events. The first timestamp defines replay time zero.
 
-The file must contain at least one valid timestamp. Midnight advances the
-timeline by one day. A smaller backward timestamp change stays at the current
-replay position and produces one warning.
+The file must contain at least one valid timestamp. RMC sentences with a valid
+fix supply the dates, so a later day in the same file keeps its distance in
+time. Dates from a receiver without a fix can be wrong, and the replay ignores
+them.
+
+A timestamp without a date gets the date that puts it nearest to the timestamp
+before it. The first date in the file also applies to the timestamps before it.
+A file without a date starts on the UTC date when the tool loads it. In such a
+file, data after a gap of more than 12 hours can stay at the old replay
+position.
+
+A backward timestamp change stays at the current replay position and produces
+one warning.
 
 ## IGC input
 

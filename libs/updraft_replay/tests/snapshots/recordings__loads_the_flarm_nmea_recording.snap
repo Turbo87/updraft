@@ -2,6 +2,7 @@
 source: libs/updraft_replay/tests/recordings.rs
 expression: summary(&replay)
 ---
+start: 2024-12-28 13:47:49.6 +00
 duration: 478s
 events: 468
 warnings: []

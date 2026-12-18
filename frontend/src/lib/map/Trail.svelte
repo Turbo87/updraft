@@ -3,9 +3,9 @@
   import type { TrailColorMode } from '#lib/protocol/generated/TrailColorMode.js';
   import type { TrailStore } from '#lib/stores/trail.svelte.js';
 
-  import { onMount } from 'svelte';
   import { GeoJSONSource, LineLayer } from 'svelte-maplibre-gl';
 
+  import { SourceUpdates } from './source-updates';
   import { trailColor, trailTranslate } from './trail';
 
   type Props = {
@@ -18,37 +18,19 @@
   let translate = $derived(trailTranslate(trail.translation));
 
   let source: MapLibreGeoJSONSource | undefined = $state();
-  let updateQueue = Promise.resolve();
 
-  // The source misses the diffs that arrive before it exists.
   $effect(() => {
-    let activeSource = source;
-    if (!activeSource) return;
+    if (!source) return;
 
-    let data = trail.segments.featureCollection();
-    enqueue(activeSource, () => activeSource.setData(data));
+    let updates = new SourceUpdates(source, 'Trail', () => trail.segments.featureCollection());
+    // The source misses the diffs that arrive before it exists.
+    updates.rebuild();
+    let unsubscribe = trail.subscribe((diff) => updates.update(diff));
+    return () => {
+      unsubscribe();
+      updates.stop();
+    };
   });
-
-  onMount(() =>
-    trail.subscribe((diff) => {
-      let activeSource = source;
-      if (!activeSource) return;
-
-      enqueue(activeSource, () => activeSource.updateData(diff));
-    }),
-  );
-
-  function enqueue(activeSource: MapLibreGeoJSONSource, update: () => Promise<void>) {
-    updateQueue = updateQueue
-      .then(update)
-      .catch((error: unknown) => {
-        console.warn('Trail source update failed. Rebuilding the source.', error);
-        return activeSource.setData(trail.segments.featureCollection());
-      })
-      .catch((error: unknown) => {
-        console.warn('Trail source rebuild failed.', error);
-      });
-  }
 </script>
 
 <!-- Simplification drops whole lines that are shorter than `tolerance`. -->

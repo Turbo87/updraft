@@ -6,6 +6,7 @@ import type { PublishedTrafficTarget } from '#lib/protocol/generated/PublishedTr
 import type { TrafficAlarmLevel } from '#lib/protocol/generated/TrafficAlarmLevel.js';
 import type { TrailColorMode } from '#lib/protocol/generated/TrailColorMode.js';
 
+import { ErrorEvent } from 'maplibre-gl';
 import { afterEach, expect, it, vi } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 import { page, userEvent } from 'vitest/browser';
@@ -702,6 +703,55 @@ it('renders the trail segments before and after the source exists', async () => 
       1_000, 2_000,
     ]);
   }, MAP_WAIT_TIMEOUT);
+});
+
+it.each<[string, (trail: TrailStore) => void]>([
+  [
+    'a drift rebuild',
+    (trail) => {
+      let wind = { directionDegrees: 270, speedMetersPerSecond: 10, stale: false };
+      let derived = { ...EMPTY_DERIVED_INSTRUMENTS, wind };
+      trail.apply({ topic: 'settings', value: settingsFixture({ trailDriftCompensation: true }) });
+      trail.apply({ topic: 'instruments', value: instrumentsFixture({ derived }) });
+    },
+  ],
+  ['a reset', (trail) => trail.apply({ topic: 'trail', value: null })],
+])('merges the trail changes of one frame with %s', async (_name, change) => {
+  let trail = new TrailStore(new FakeClient());
+  for (let seconds of [0, 1, 2]) applyTrailSample(trail, seconds);
+  let { source } = await renderTrail(trail, new SettingsStore());
+  let updateData = vi.spyOn(source, 'updateData');
+
+  applyTrailSample(trail, 3);
+  change(trail);
+  for (let seconds of [4, 5, 40, 41]) applyTrailSample(trail, seconds);
+
+  await vi.waitFor(async () => {
+    let { features } = trail.segments.featureCollection();
+    expect(features.at(-1)?.id).toBe(41_000);
+    expect(await source.getData()).toEqual({ type: 'FeatureCollection', features });
+  }, MAP_WAIT_TIMEOUT);
+  expect(updateData).toHaveBeenCalledOnce();
+});
+
+it('rebuilds the trail source after a failed update', async () => {
+  let trail = new TrailStore(new FakeClient());
+  for (let seconds of [0, 1, 2]) applyTrailSample(trail, seconds);
+  let { source } = await renderTrail(trail, new SettingsStore());
+  let warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+  let error = new Error('worker update failed');
+  vi.spyOn(source, 'updateData').mockImplementationOnce(async () => {
+    source.fire(new ErrorEvent(error));
+  });
+
+  applyTrailSample(trail, 3);
+
+  await vi.waitFor(async () => {
+    expect(await source.getData()).toEqual(trail.segments.featureCollection());
+  }, MAP_WAIT_TIMEOUT);
+  expect(trail.segments.featureCollection().features).toHaveLength(3);
+  let message = 'Trail source update failed. Rebuilding the source.';
+  expect(warn).toHaveBeenCalledExactlyOnceWith(message, error);
 });
 
 /** Renders the trail with the colour mode of `settings`, as the root layout does. */

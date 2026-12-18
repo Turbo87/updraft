@@ -3,7 +3,7 @@ use crate::flight_recording::{self, FlightRecording};
 use crate::test_support::spawn_driver;
 use crate::values_of_the_day::ValuesOfTheDayFile;
 use approx::assert_abs_diff_eq;
-use claims::{assert_ok, assert_some, assert_some_eq};
+use claims::{assert_ge, assert_ok, assert_some, assert_some_eq};
 use std::{
     sync::{
         Arc,
@@ -629,6 +629,35 @@ async fn admitted_input_survives_a_dropped_response_receiver() {
             external_devices: snapshot().external_devices,
         })
     );
+}
+
+/// Occupies the driver for `duration` and reports the time that the driver gave it.
+struct Occupy {
+    duration: Duration,
+    at: oneshot::Sender<Timestamp>,
+}
+
+impl ErasedInput for Occupy {
+    fn run(self: Box<Self>, _driver: &mut DriverState, at: Timestamp) {
+        std::thread::sleep(self.duration);
+        assert_ok!(self.at.send(at));
+    }
+}
+
+#[tokio::test]
+async fn inputs_get_the_time_at_which_the_driver_takes_them() {
+    let handle = spawn_driver(snapshot(), no_airspace());
+    let occupy = |duration| {
+        let (at, time) = oneshot::channel();
+        let message = Message::Input(Box::new(Occupy { duration, at }));
+        assert_ok!(handle.messages.send(message).map_err(|_| DriverStopped));
+        time
+    };
+    let duration = Duration::from_millis(50);
+    let (first, second) = (occupy(duration), occupy(Duration::ZERO));
+
+    let (first, second) = (assert_ok!(first.await), assert_ok!(second.await));
+    assert_ge!(second.saturating_since(first), duration);
 }
 
 #[tokio::test]

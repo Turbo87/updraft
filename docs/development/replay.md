@@ -67,6 +67,14 @@ Available IGC fields determine which values appear. Unsupported records do not
 produce replay data. Invalid mapped records and fields produce warnings when a
 usable replay can continue.
 
+When the file does not declare the `GSP` or `TRT` extension, the conversion
+derives the missing ground speed or track. It uses the straight line between the
+valid fix before and the valid fix after, because this direction stays close to
+the track in a turn. The first and the last fix have only one such neighbor. A
+neighbor more than 5 seconds away does not count, so a file with a longer fix
+interval gives no derived values. The derived track is empty while the position
+does not change.
+
 The IGC reader dates each B and K record from the `DTE` header, also after
 midnight UTC. IGC playback then clamps backward time steps like NMEA playback.
 

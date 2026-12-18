@@ -1,8 +1,8 @@
 use bytes::Bytes;
 use igcfile::{
-    BRecord, ExtensionValue, Extensions, GroundSpeed, HValue, InvalidExtensionValue,
-    OutsideAirTemperature, Policy, Reader, Record, Tlc, TotalEnergyVario, TrueAirspeed, TrueTrack,
-    WindDirection, WindSpeed,
+    BRecord, ExtensionValue, Extensions, GroundSpeed, HValue, InvalidExtensionValue, Line,
+    LineError, OutsideAirTemperature, Policy, Reader, Record, Tlc, TotalEnergyVario, TrueAirspeed,
+    TrueTrack, WindDirection, WindSpeed,
 };
 use std::time::Duration;
 use thiserror::Error;
@@ -15,6 +15,12 @@ use updraft_nmea::{
 use updraft_units::{Angle, EllipsoidAltitude, Length, Speed};
 
 const DAY_MILLIS: i64 = 24 * 60 * 60 * 1_000;
+
+/// The longest time between a fix and the fixes that give its velocity.
+///
+/// A glider that circles turns a large part of a circle in a longer time. The
+/// straight line between the fixes then gives a speed that is much too low.
+const MAX_FIX_INTERVAL_MILLIS: i64 = 5_000;
 
 /// The NMEA bytes that a [`Replay`] delivers at one replay position.
 #[derive(Clone, Debug)]
@@ -166,6 +172,70 @@ impl ReplayTimeline {
     }
 }
 
+/// One valid fix of an IGC file.
+struct IgcFix {
+    line_number: usize,
+    /// The milliseconds since the Unix epoch.
+    millis: i64,
+    position: LatLon,
+}
+
+/// All valid fixes of an IGC file in file order, which give the velocities
+/// that the file does not contain.
+struct IgcFixes(Vec<IgcFix>);
+
+impl IgcFixes {
+    fn from_lines(lines: &[Result<Line, LineError>]) -> Self {
+        let fixes = lines
+            .iter()
+            .flatten()
+            .filter_map(|line| match &line.record {
+                Record::B(fix) if fix.valid => Some(IgcFix {
+                    line_number: line.number,
+                    millis: IgcTimestamp::new(line.timestamp?)?.millis,
+                    position: LatLon::from_degrees(fix.lat(), fix.lon()),
+                }),
+                _ => None,
+            });
+        Self(fixes.collect())
+    }
+
+    /// Derives the ground speed and the track at the fix on the given line.
+    ///
+    /// They come from the straight line between the fix before and the fix
+    /// after. Its direction is close to the track in a steady turn, while the
+    /// line from the fix before alone points to an earlier track. A fix that
+    /// is more than [`MAX_FIX_INTERVAL_MILLIS`] away does not count, and the
+    /// fix on the given line replaces it.
+    ///
+    /// Returns `None` without a usable fix before or after. The track is `None`
+    /// when the position does not change.
+    fn velocity_at(&self, line_number: usize) -> Option<(Speed, Option<Angle>)> {
+        let Self(fixes) = self;
+        let index = fixes
+            .binary_search_by_key(&line_number, |fix| fix.line_number)
+            .ok()?;
+        let fix = &fixes[index];
+        let usable = 0..=MAX_FIX_INTERVAL_MILLIS;
+        let start = fixes[..index]
+            .last()
+            .filter(|previous| usable.contains(&(fix.millis - previous.millis)))
+            .unwrap_or(fix);
+        let end = fixes
+            .get(index + 1)
+            .filter(|next| usable.contains(&(next.millis - fix.millis)))
+            .unwrap_or(fix);
+
+        let millis = u64::try_from(end.millis - start.millis).ok()?;
+        if millis == 0 {
+            return None;
+        }
+        let (distance, bearing) = start.position.distance_bearing(end.position);
+        let speed = distance / Duration::from_millis(millis);
+        Some((speed, (distance.as_meters() > 0.).then_some(bearing)))
+    }
+}
+
 struct IgcEventBuilder {
     /// The IGC timestamp in milliseconds since the Unix epoch. B and K
     /// records with the same timestamp share one builder.
@@ -196,6 +266,7 @@ impl IgcEventBuilder {
     fn add_fix(
         &mut self,
         fix: &BRecord,
+        fixes: &IgcFixes,
         line_number: usize,
         warnings: &mut Vec<String>,
         time: Time,
@@ -217,16 +288,25 @@ impl IgcEventBuilder {
             )
         };
 
-        let speed_over_ground = extension_value::<GroundSpeed>(extensions, line_number, warnings)
-            .map(Speed::from_kilometers_per_hour);
+        let speed_over_ground = if declares(extensions, GroundSpeed::CODE) {
+            extension_value::<GroundSpeed>(extensions, line_number, warnings)
+                .map(Speed::from_kilometers_per_hour)
+        } else {
+            fixes.velocity_at(line_number).map(|(speed, _)| speed)
+        };
+        let course_over_ground = if declares(extensions, TrueTrack::CODE) {
+            extension_value::<TrueTrack>(extensions, line_number, warnings)
+                .map(|track| Angle::from_degrees(f64::from(track)))
+        } else {
+            fixes.velocity_at(line_number).and_then(|(_, track)| track)
+        };
         let rmc = Rmc {
             talker: Talker::Gps,
             utc_time: Some(time),
             status: rmc_status,
             position: Some(position),
             speed_over_ground,
-            course_over_ground: extension_value::<TrueTrack>(extensions, line_number, warnings)
-                .map(|track| Angle::from_degrees(f64::from(track))),
+            course_over_ground,
             date: Some(date),
             magnetic_variation: None,
             mode: None,
@@ -437,6 +517,9 @@ impl Replay {
 
     /// Converts the records of an IGC file to NMEA sentences.
     ///
+    /// The conversion derives the ground speed and the track from the positions
+    /// when the file does not declare the `GSP` or `TRT` extension.
+    ///
     /// The conversion skips records and fields that it cannot use. Most of them
     /// add an entry to [`Replay::warnings()`].
     ///
@@ -454,7 +537,10 @@ impl Replay {
         let mut has_fix = false;
         let mut warnings = Vec::new();
 
-        for line in Reader::new(input, Policy::lenient()) {
+        let lines: Vec<_> = Reader::new(input, Policy::lenient()).collect();
+        let fixes = IgcFixes::from_lines(&lines);
+
+        for line in lines {
             let line = match line {
                 Ok(line) => line,
                 Err(error) => {
@@ -536,6 +622,7 @@ impl Replay {
                     )
                     .add_fix(
                         &fix,
+                        &fixes,
                         line_number,
                         &mut warnings,
                         timestamp.time,
@@ -861,6 +948,12 @@ fn extension_value<T: ExtensionValue>(
     declared_extension_value(extensions, T::CODE, value, line_number, warnings)
 }
 
+/// Reports whether the layout declares the extension `code`.
+fn declares(extensions: &Extensions, code: Tlc) -> bool {
+    let entries = extensions.layout().entries();
+    entries.iter().any(|entry| entry.code == code)
+}
+
 /// Returns the value of the extension `code`, and warns when the layout
 /// declares `code` but the record holds no value for it.
 ///
@@ -873,12 +966,7 @@ fn declared_extension_value<T>(
     line_number: usize,
     warnings: &mut Vec<String>,
 ) -> Option<T> {
-    let declared = extensions
-        .layout()
-        .entries()
-        .iter()
-        .any(|entry| entry.code == code);
-    if declared && value.is_none() {
+    if value.is_none() && declares(extensions, code) {
         warnings.push(format!(
             "IGC line {line_number}: invalid {code} extension",
             code = code.as_str()
@@ -898,6 +986,7 @@ mod tests {
     const ANY_DATE: CalendarDate = UtcDateTime::UNIX_EPOCH.date();
     const BASIC: &[u8] = include_bytes!("../../../testdata/nmea/basic.nmea");
     const BASIC_IGC: &str = include_str!("../../../testdata/igc/basic.igc");
+    const WAVE_IGC: &str = include_str!("../../../testdata/weglide_1015312.igc");
     const REPRESENTATIVE_IGC: &str = include_str!("../../../testdata/weglide_1141558.igc");
 
     #[test]
@@ -969,6 +1058,107 @@ mod tests {
             rmc.course_over_ground.map(|track| track.as_degrees()),
             271.0
         );
+    }
+
+    #[test]
+    fn derives_igc_velocity_from_the_fixes_on_both_sides() {
+        let replay = assert_ok!(Replay::from_igc(
+            "HFDTE040726\n\
+             B1200000000000N00000000EA0000000100\n\
+             B1200010000030N00000000EA0000000100\n\
+             B1200020000030N00000030EA0000000100\n"
+        ));
+
+        insta::assert_snapshot!(velocities(replay.events()), @r"
+        55.3 m/s 0.0°
+        39.2 m/s 45.2°
+        55.7 m/s 90.0°
+        ");
+    }
+
+    #[test]
+    fn derives_igc_velocity_only_from_fixes_within_five_seconds() {
+        let replay = assert_ok!(Replay::from_igc(
+            "HFDTE040726\n\
+             B1200000000000N00000000EA0000000100\n\
+             B1200050000150N00000000EA0000000100\n\
+             B1200110000150N00000180EA0000000100\n"
+        ));
+
+        insta::assert_snapshot!(velocities(replay.events()), @r"
+        55.3 m/s 0.0°
+        55.3 m/s 0.0°
+        - -
+        ");
+    }
+
+    #[test]
+    fn derives_igc_velocity_only_from_valid_fixes() {
+        let replay = assert_ok!(Replay::from_igc(
+            "HFDTE040726\n\
+             B1200000000000N00000000EA0000000100\n\
+             B1200010000500N00000000EV0000000100\n\
+             B1200020000060N00000000EA0000000100\n"
+        ));
+
+        insta::assert_snapshot!(velocities(replay.events()), @r"
+        55.3 m/s 0.0°
+        - -
+        55.3 m/s 0.0°
+        ");
+    }
+
+    #[test]
+    fn derives_no_igc_velocity_across_a_time_regression() {
+        let replay = assert_ok!(Replay::from_igc(
+            "HFDTE040726\n\
+             B1200010000000N00000000EA0000000100\n\
+             B1200000000030N00000000EA0000000100\n\
+             B1200000000060N00000000EA0000000100\n"
+        ));
+
+        insta::assert_snapshot!(velocities(replay.events()), @r"
+        - -
+        - -
+        - -
+        ");
+    }
+
+    #[test]
+    fn derives_no_igc_track_without_movement() {
+        let replay = assert_ok!(Replay::from_igc(
+            "HFDTE040726\n\
+             B1200000000000N00000000EA0000000100\n\
+             B1200010000000N00000000EA0000000100\n"
+        ));
+
+        insta::assert_snapshot!(velocities(replay.events()), @r"
+        0.0 m/s -
+        0.0 m/s -
+        ");
+    }
+
+    #[test]
+    fn derives_only_velocity_values_that_the_igc_file_does_not_declare() {
+        let replay = assert_ok!(Replay::from_igc(
+            "HFDTE040726\n\
+             I013638GSP\n\
+             B1200000000000N00000000EA0000000100036\n\
+             B1200010000030N00000000EA0000000100abc\n"
+        ));
+
+        insta::assert_snapshot!(velocities(replay.events()), @r"
+        10.0 m/s 0.0°
+        - 0.0°
+        ");
+    }
+
+    #[test]
+    fn derives_the_velocity_of_a_recorded_igc_flight() {
+        let without_velocity = WAVE_IGC.replacen("GSP", "XGS", 1).replacen("TRT", "XTR", 1);
+        let replay = assert_ok!(Replay::from_igc(without_velocity));
+
+        insta::assert_snapshot!(velocities(replay.events().iter().step_by(500)));
     }
 
     #[test]
@@ -1581,6 +1771,24 @@ mod tests {
                 _ => None,
             })
             .collect()
+    }
+
+    /// The ground speed and the track of each RMC sentence, one per line.
+    ///
+    /// The values are rounded, because the last digits of derived values differ
+    /// between platforms.
+    fn velocities<'a>(events: impl IntoIterator<Item = &'a ReplayEvent>) -> String {
+        let rmcs = events.into_iter().flat_map(rmc_messages);
+        let lines = rmcs.map(|rmc| {
+            let speed = rmc.speed_over_ground.map_or("-".to_owned(), |speed| {
+                format!("{:.1} m/s", speed.as_meters_per_second())
+            });
+            let track = rmc.course_over_ground.map_or("-".to_owned(), |track| {
+                format!("{:.1}°", track.as_degrees())
+            });
+            format!("{speed} {track}")
+        });
+        lines.collect::<Vec<_>>().join("\n")
     }
 
     fn first_gga(event: &ReplayEvent) -> Gga {

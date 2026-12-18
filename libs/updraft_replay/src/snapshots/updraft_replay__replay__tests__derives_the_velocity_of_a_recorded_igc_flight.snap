@@ -1,0 +1,17 @@
+---
+source: libs/updraft_replay/src/replay.rs
+expression: velocities(replay.events().iter().step_by(500))
+---
+0.0 m/s -
+23.4 m/s 11.6°
+32.5 m/s 120.4°
+53.1 m/s 97.3°
+44.4 m/s 9.7°
+32.8 m/s 88.8°
+43.3 m/s 55.5°
+31.5 m/s 31.6°
+68.3 m/s 234.1°
+84.2 m/s 215.2°
+45.3 m/s 280.3°
+64.6 m/s 270.0°
+68.0 m/s 129.4°

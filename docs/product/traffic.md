@@ -279,7 +279,7 @@ warning has no color. With an important or urgent warning, the climb of all targ
 has no color, so that the warning is the only traffic color on the map. A target
 with an important or urgent warning shows its complete label at every zoom level.
 
-One invisible 24-pixel-radius hit layer supports map inspection. The debug
+A target matches a selected map point within 24 pixels of its position. The debug
 overlay can make this hit area visible.
 
 ## Inspection and details

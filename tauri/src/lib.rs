@@ -27,6 +27,7 @@ mod inspection;
 mod ipc;
 mod json_file;
 mod navigation;
+mod ogn;
 mod page;
 mod pilots;
 mod pinned_targets;
@@ -136,6 +137,13 @@ fn start_network_reports<R: tauri::Runtime>(
     });
 }
 
+/// Tells the online services that the pilot sees the app again.
+#[cfg(target_os = "android")]
+fn resume(app: &tauri::AppHandle) {
+    app.state::<Arc<flarmnet::FlarmnetService>>().check_due();
+    app.state::<Arc<ogn::OgnService>>().set_foreground(true);
+}
+
 fn context<R: tauri::Runtime>() -> tauri::Context<R> {
     tauri::generate_context!()
 }
@@ -179,6 +187,7 @@ pub fn run() {
             waypoints::arrival_stream::start_arrivals,
             waypoints::arrival_stream::update_arrival_viewport,
             waypoints::arrival_stream::stop_arrivals,
+            ogn::set_traffic_viewport,
             ipc::remove_airspace,
             ipc::set_airspace_enabled,
             ipc::change_setting,
@@ -420,6 +429,9 @@ pub fn run() {
             let flarmnet = Arc::new(flarmnet::FlarmnetService::new(flarmnet_path));
             app.manage(flarmnet.clone());
             flarmnet.start(handle.clone(), network.subscribe())?;
+            let ogn = Arc::new(ogn::OgnService::default());
+            app.manage(ogn.clone());
+            ogn.start(handle.clone(), network.subscribe());
             app.manage(handle);
             app.manage(page::Pages::default());
             app.manage(waypoints::arrival_stream::ArrivalStreams::default());
@@ -449,13 +461,18 @@ pub fn run() {
             tauri::RunEvent::ActivityRequested { activity_id, .. } => {
                 activity::attach_window(_app, activity_id);
                 // Tauri does not report the first resume of an activity.
-                _app.state::<Arc<flarmnet::FlarmnetService>>().check_due();
+                resume(_app);
             }
             #[cfg(target_os = "android")]
             tauri::RunEvent::WindowEvent {
                 event: tauri::WindowEvent::Resumed,
                 ..
-            } => _app.state::<Arc<flarmnet::FlarmnetService>>().check_due(),
+            } => resume(_app),
+            #[cfg(target_os = "android")]
+            tauri::RunEvent::WindowEvent {
+                event: tauri::WindowEvent::Suspended,
+                ..
+            } => _app.state::<Arc<ogn::OgnService>>().set_foreground(false),
             #[cfg(target_os = "android")]
             tauri::RunEvent::ExitRequested {
                 code: None, api, ..

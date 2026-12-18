@@ -1,0 +1,44 @@
+---
+source: tauri/src/ogn/response.rs
+expression: assert_ok!(parse_reports(RESPONSE.as_bytes()))
+---
+[
+    OgnReport {
+        radio_id: RadioId(
+            14488116,
+        ),
+        name: Some(
+            "AB",
+        ),
+        utc: UtcInstant(
+            1797626737000,
+        ),
+        position: LatLon {
+            latitude: -33.25°,
+            longitude: -70.5°,
+        },
+        altitude_msl: MslAltitude(
+            1702 m,
+        ),
+        track: -62°,
+        climb: -1.4 m/s,
+    },
+    OgnReport {
+        radio_id: RadioId(
+            4063233,
+        ),
+        name: None,
+        utc: UtcInstant(
+            1797626730000,
+        ),
+        position: LatLon {
+            latitude: 50°,
+            longitude: 10.5°,
+        },
+        altitude_msl: MslAltitude(
+            900.5 m,
+        ),
+        track: 42°,
+        climb: 0 m/s,
+    },
+]

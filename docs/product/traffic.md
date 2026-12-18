@@ -3,8 +3,7 @@
 Status: Current behavior
 
 Updraft accepts FLARM `$PFLAA` reports from enabled external devices. These are direct
-reports. The core can also use [OGN reports](#ogn-reports), but the application does not
-receive them yet. The core
+reports. It also requests [OGN reports](#ogn-reports) from the internet. The core
 converts relative reports to absolute targets, stores them by identity, and
 publishes traffic updates. The frontend renders those targets on the map and in
 inspection routes.
@@ -192,6 +191,32 @@ time of the position. It does not depend on the clock of the device. The core ig
 position that is older than one hour.
 
 The symbol jumps when the source changes. The map does not show the source.
+
+## OGN requests
+
+The shell requests the reports from the WeGlide Live API. A [setting](settings.md) turns OGN
+traffic off. Each request contains a bounding box:
+
+- The first box is the visible map plus 5 degrees on each side.
+- The second box covers about 30 km in each direction around the ownship. The shell requests
+  it only when the first box does not contain it.
+
+Each edge moves outward to the next 0.1 degrees, so that the center of a box does not show
+the exact position of the ownship. The frontend reports the visible map at most once per
+second. After Android closes the activity, the shell continues to use the last visible map.
+
+The shell sends the requests every 3 seconds, and every 10 seconds while the app is in the
+background. Desktop platforms have no background state. The requests pause while the
+[network state](../architecture.md#resources) is unavailable, and resume immediately when
+the network returns. They continue in the unknown and unvalidated states.
+
+A request has a 10-second timeout and a 4 MiB limit for the decompressed response. The shell
+rejects a response without a valid `Date` header, because the position ages need the server
+time. It skips reports without a valid address or position. After a failed request, the known
+targets stay and become older. The shell logs the first failure as a warning and does not
+notify the pilot.
+
+The About page credits the Open Glider Network and WeGlide.
 
 ## Freshness
 

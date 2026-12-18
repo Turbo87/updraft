@@ -39,6 +39,7 @@
   import TaskRoute from './TaskRoute.svelte';
   import Terrain from './Terrain.svelte';
   import Traffic from './Traffic.svelte';
+  import TrafficViewport from './TrafficViewport.svelte';
   import Trail from './Trail.svelte';
   import Waypoints from './Waypoints.svelte';
 
@@ -415,6 +416,7 @@
         {/if}
       {/if}
     {/if}
+    {#if client && map}<TrafficViewport {client} {map} />{/if}
     {#if task}<TaskRoute {task} />{/if}
     {#if navigation?.position}<Navigation position={navigation.position} ownship={position} />{/if}
   </MapLibre>

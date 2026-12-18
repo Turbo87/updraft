@@ -177,6 +177,12 @@ enriches published traffic. Database changes do not refresh traffic report age.
 Android resume events wake the worker to check its deadline. The
 [traffic contract](product/traffic.md) defines the schedule and failure behavior.
 
+The shell also requests OGN traffic. `OgnService` selects the areas from the visible map and
+the ownship position, owns the request rate, and parses the responses. Each response becomes
+one `OgnTraffic` input with the server time. The core merges the reports with direct traffic.
+The frontend reports the visible map with the `set_traffic_viewport` command. See
+[OGN requests](product/traffic.md#ogn-requests).
+
 The shell owns one network state for all online features. Each feature can read
 the current state and wait for changes through a `watch` channel. The state is
 unknown, unavailable, unvalidated, or validated. Android reports its default

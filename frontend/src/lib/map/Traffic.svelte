@@ -33,6 +33,9 @@
   type SymbolLayout = NonNullable<SymbolLayerSpecification['layout']>;
   type SymbolPaint = NonNullable<SymbolLayerSpecification['paint']>;
 
+  const OGN_ATTRIBUTION =
+    '<a href="https://www.glidernet.org/">Open Glider Network</a> traffic from <a href="https://www.weglide.org/live">WeGlide Live</a>';
+
   /** The layers of each alarm level, from bottom to top. */
   const ALARM_LEVEL_LAYERS: { alarmLevel: TrafficAlarmLevel; id: string }[] = [
     { alarmLevel: 'none', id: 'traffic' },
@@ -143,6 +146,7 @@
 
 <GeoJSONSource
   id="traffic"
+  attribution={OGN_ATTRIBUTION}
   maxzoom={24}
   promoteId="id"
   data={{ type: 'FeatureCollection', features: [] }}

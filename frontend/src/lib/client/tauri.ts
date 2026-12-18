@@ -25,7 +25,6 @@ import type {
   AirspaceDistance,
   ArrivalSubscription,
   ArrivalUpdate,
-  ArrivalViewport,
   BasemapStatus,
   BasemapSubscription,
   DebugRecordingFile,
@@ -36,6 +35,7 @@ import type {
   EnrouteDownloadStatus,
   EnrouteDownloadSubscription,
   ManagedFileDetails,
+  MapViewport,
   PositionInspection,
   SelectedDataFile,
   TerrainStatus,
@@ -141,8 +141,12 @@ export class TauriClient implements UpdraftClient {
     return subscribeStatus('subscribe_terrain', 'unsubscribe_terrain', onUpdate, onError);
   }
 
+  setTrafficViewport(bounds: MapViewport): Promise<void> {
+    return invoke('set_traffic_viewport', { bounds });
+  }
+
   subscribeArrivals(
-    bounds: ArrivalViewport,
+    bounds: MapViewport,
     onUpdate: (update: ArrivalUpdate) => void,
     onError: (error: unknown) => void,
   ): ArrivalSubscription {

@@ -1,4 +1,5 @@
 import type { GeoJSONSource, GeoJSONSourceSpecification, Map as MapLibreMap } from 'maplibre-gl';
+import type { UpdraftClient } from '#lib/client/index.js';
 import type { AirspaceStatus } from '#lib/protocol/generated/AirspaceStatus.js';
 import type { GpsInstruments } from '#lib/protocol/generated/GpsInstruments.js';
 import type { PublishedTrafficTarget } from '#lib/protocol/generated/PublishedTrafficTarget.js';
@@ -76,9 +77,14 @@ function expectCenter(map: MapLibreMap, center: [number, number]) {
   expect(latitude).toBeCloseTo(center[1], 9);
 }
 
-async function renderLoadedMap(instruments = instrumentsFixture(), traffic = new TrafficStore()) {
+async function renderLoadedMap(
+  instruments = instrumentsFixture(),
+  traffic = new TrafficStore(),
+  client?: UpdraftClient,
+) {
   let mapState = new MapState();
-  let view = await render(MapComponent, { ...mapProps(mapState), instruments, traffic, units });
+  let props = { ...mapProps(mapState), instruments, traffic, units, client };
+  let view = await render(MapComponent, props);
   await vi.waitFor(() => {
     expect(mapState.map?.loaded()).toBe(true);
     expect(mapState.map?.hasImage('updraft-sdf:glider')).toBe(true);
@@ -590,6 +596,26 @@ it('colors the climb of traffic until a warning needs the attention', async () =
   }
   warn('none');
   await expectColors(red, indigo, CLIMB_GREY, amber);
+});
+
+it('reports the visible area for the traffic requests while the map moves', async () => {
+  let client: UpdraftClient = new FakeClient();
+  let setViewport = vi.spyOn(client, 'setTrafficViewport');
+  let { map, mapState } = await renderLoadedMap(positionInstruments, new TrafficStore(), client);
+  async function expectCurrentBounds() {
+    await vi.waitFor(() => {
+      expect(setViewport).toHaveBeenLastCalledWith(map.getBounds().toArray().flat());
+    }, MAP_WAIT_TIMEOUT);
+  }
+  // The map moves to the ownship after it is loaded.
+  mapState.followMode = false;
+  await expectCurrentBounds();
+
+  let calls = setViewport.mock.calls.length;
+  for (let longitude of [7, 8, 9]) map.jumpTo({ center: [longitude, 50] });
+  expect(setViewport).toHaveBeenCalledTimes(calls);
+  await expectCurrentBounds();
+  expect(setViewport).toHaveBeenCalledTimes(calls + 1);
 });
 
 it('shows an old traffic position as a dot with the name and the age', async () => {

@@ -24,7 +24,6 @@ import type {
   AirspaceDistance,
   ArrivalSubscription,
   ArrivalUpdate,
-  ArrivalViewport,
   BasemapStatus,
   BasemapSubscription,
   DebugRecordingFile,
@@ -35,6 +34,7 @@ import type {
   EnrouteDownloadStatus,
   EnrouteDownloadSubscription,
   ManagedFileDetails,
+  MapViewport,
   PositionInspection,
   SelectedDataFile,
   TerrainStatus,
@@ -331,8 +331,10 @@ export class FakeClient implements UpdraftClient {
     });
   }
 
+  async setTrafficViewport(): Promise<void> {}
+
   subscribeArrivals(
-    _bounds: ArrivalViewport,
+    _bounds: MapViewport,
     onUpdate: (update: ArrivalUpdate) => void,
   ): ArrivalSubscription {
     this.#arrivalListeners.add(onUpdate);

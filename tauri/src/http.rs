@@ -30,9 +30,17 @@ pub async fn read_bounded_body(
 mod tests {
     use super::*;
     use claims::{assert_err, assert_ok};
+    use flate2::{Compression, write::GzEncoder};
+    use std::io::Write;
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
     async fn chunked_response(body: &'static [u8]) -> reqwest::Response {
+        let (_, response) = exchange("Transfer-Encoding: chunked", body.to_vec()).await;
+        response
+    }
+
+    async fn exchange(header: &str, body: Vec<u8>) -> (String, reqwest::Response) {
+        let head = format!("HTTP/1.1 200 OK\r\n{header}\r\nConnection: close\r\n\r\n");
         let listener = assert_ok!(tokio::net::TcpListener::bind("127.0.0.1:0").await);
         let address = assert_ok!(listener.local_addr());
         let server = tokio::spawn(async move {
@@ -41,15 +49,13 @@ mod tests {
             while !request.ends_with(b"\r\n\r\n") {
                 request.push(assert_ok!(stream.read_u8().await));
             }
-            let headers =
-                b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n";
-            assert_ok!(stream.write_all(headers).await);
-            assert_ok!(stream.write_all(body).await);
+            assert_ok!(stream.write_all(head.as_bytes()).await);
+            assert_ok!(stream.write_all(&body).await);
+            assert_ok!(String::from_utf8(request))
         });
         let url = format!("http://{address}/");
         let response = assert_ok!(assert_ok!(client().build()).get(url).send().await);
-        assert_ok!(server.await);
-        response
+        (assert_ok!(server.await), response)
     }
 
     #[tokio::test]
@@ -70,5 +76,25 @@ mod tests {
         let response = chunked_response(b"2\r\nab\r\n2\r\nc").await;
         let error = assert_err!(read_bounded_body(response, 4, "Too many bytes").await);
         claims::assert_some!(error.downcast_ref::<reqwest::Error>());
+    }
+
+    #[tokio::test]
+    async fn requests_gzip_and_bounds_the_decompressed_body() {
+        let body = vec![b' '; 100_000];
+        let mut encoder = GzEncoder::new(Vec::new(), Compression::default());
+        assert_ok!(encoder.write_all(&body));
+        let compressed = assert_ok!(encoder.finish());
+        claims::assert_lt!(compressed.len(), 1_000);
+
+        for limit in [body.len() - 1, body.len()] {
+            let (request, response) = exchange("Content-Encoding: gzip", compressed.clone()).await;
+            assert!(request.contains("accept-encoding: gzip\r\n"), "{request}");
+            let result = read_bounded_body(response, limit, "Too many bytes").await;
+            if limit < body.len() {
+                assert_eq!(assert_err!(result).to_string(), "Too many bytes");
+            } else {
+                assert_eq!(assert_ok!(result), body);
+            }
+        }
     }
 }

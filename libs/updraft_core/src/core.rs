@@ -1400,7 +1400,9 @@ impl Core {
         if water.remaining_dump_seconds(&tanks).unwrap_or_default() == 0. {
             self.water_dumped_until = None;
         }
-        self.glide_polar = self.calculate_glide_polar();
+        let takeoff_mass = self.takeoff_mass().map(|mass| mass.total());
+        let performance = &self.glide_performance;
+        self.glide_polar = performance.glide_polar(&self.aircraft, takeoff_mass);
         self.sensor_fusion.polar_changed(self.glide_polar.as_ref());
     }
 
@@ -1427,12 +1429,6 @@ impl Core {
         )
     }
 
-    fn calculate_glide_polar(&self) -> Option<GlidePolar> {
-        let takeoff_mass = self.takeoff_mass().map(|mass| mass.total());
-        self.glide_performance
-            .glide_polar(&self.aircraft, takeoff_mass)
-    }
-
     fn glide_snapshot(&self) -> crate::GlideSnapshot {
         crate::GlideSnapshot {
             waypoints: crate::WaypointSnapshot {
@@ -1440,7 +1436,7 @@ impl Core {
                 catalog: self.waypoints.clone(),
             },
             instruments: self.instruments(),
-            polar: self.calculate_glide_polar(),
+            polar: self.glide_polar,
             mac_cready: self.glide_performance.mac_cready,
             arrival_reserve: self.settings.arrival_reserve,
         }

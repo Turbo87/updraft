@@ -233,12 +233,50 @@ fn a_stale_target_has_no_warning() {
 }
 
 #[test]
+fn an_old_target_publishes_its_age_each_minute() {
+    let (mut core, device_id) = core_with_external_device();
+    core.apply(Bytes::new(device_id, RMC), at(0));
+    core.apply(Bytes::new(device_id, PFLAA_A), at(0));
+
+    let mut published = Vec::new();
+    for seconds in 1..=180 {
+        let effects = core.apply(Tick, at(seconds * 1_000)).effects;
+        published.extend(effects.into_iter().filter_map(|effect| match effect {
+            Effect::Emit(Topic::Traffic(TrafficUpdate::Delta(delta))) => {
+                let target = &delta.upserts[0];
+                Some((target.position_age_seconds, target.stale, target.old))
+            }
+            _ => None,
+        }));
+    }
+    let expected = [
+        (5, true, false),
+        (60, true, true),
+        (120, true, true),
+        (180, true, true),
+    ];
+    assert_eq!(published, expected);
+
+    core.apply(Tick, at(200_000));
+    assert_eq!(traffic_snapshot(&core)[0].position_age_seconds, 200);
+
+    let effects = core
+        .apply(Bytes::new(device_id, PFLAA_A), at(201_000))
+        .effects;
+    let target = &traffic_delta(&effects).upserts[0];
+    assert_eq!(
+        (target.position_age_seconds, target.stale, target.old),
+        (0, false, false)
+    );
+}
+
+#[test]
 fn removal_tick_emits_one_target_id() {
     let (mut core, device_id) = core_with_external_device();
     core.apply(Bytes::new(device_id, RMC), at(0));
     core.apply(Bytes::new(device_id, PFLAA_A), at(100));
 
-    let effects = core.apply(Tick, at(30_100)).effects;
+    let effects = core.apply(Tick, at(3_600_100)).effects;
     let delta = traffic_delta(&effects);
 
     assert!(delta.upserts.is_empty());
@@ -309,8 +347,9 @@ fn flarmnet_updates_existing_targets_without_refreshing_report_age() {
     core.apply(Bytes::new(device_id, RMC), at(0));
     core.apply(Bytes::new(device_id, PFLAA_A), at(0));
     core.apply(Tick, at(5_000));
-    let before = traffic_snapshot(&core)[0].clone();
-    assert!(before.stale);
+    let mut expected = traffic_snapshot(&core)[0].clone();
+    assert!(expected.stale);
+    expected.position_age_seconds = 6;
 
     let json = br#"[{"flarm_id":"ABC123","call_sign":"EL"}]"#;
     let database = Arc::new(assert_ok!(FlarmnetDatabase::from_json(json)));
@@ -322,7 +361,7 @@ fn flarmnet_updates_existing_targets_without_refreshing_report_age() {
     };
     let mut target = targets[0].clone();
     assert_eq!(assert_some!(target.flarmnet.take()).call_sign, "EL");
-    assert_eq!(target, before);
+    assert_eq!(target, expected);
     assert_eq!(&traffic_snapshot(&core), targets);
     let unchanged = core.apply(ReplaceFlarmnetDatabase(database), at(7_000));
     assert!(unchanged.effects.is_empty());
@@ -330,7 +369,7 @@ fn flarmnet_updates_existing_targets_without_refreshing_report_age() {
     let empty = Arc::new(FlarmnetDatabase::default());
     core.apply(ReplaceFlarmnetDatabase(empty), at(8_000));
     assert_none!(&traffic_snapshot(&core)[0].flarmnet);
-    core.apply(Tick, at(30_000));
+    core.apply(Tick, at(3_600_000));
     assert!(traffic_snapshot(&core).is_empty());
 }
 
@@ -419,12 +458,10 @@ fn climb_uses_altitude_changes_and_rejects_stale_ownship_altitude() {
 }
 
 #[test]
-fn climb_history_survives_target_removal_and_expires_after_sixty_seconds() {
+fn climb_history_expires_after_sixty_seconds_without_a_report() {
     let (mut core, device) = core_with_external_device();
     core.apply(Bytes::new(device, GGA), at(0));
     core.apply(Bytes::new(device, PFLAA_A), at(0));
-    core.apply(Tick, at(30_000));
-    assert!(traffic_snapshot(&core).is_empty());
     core.apply(Tick, at(60_000));
     core.apply(Bytes::new(device, GGA), at(60_000));
     core.apply(Bytes::new(device, PFLAA_A_REPLACEMENT), at(60_000));

@@ -592,6 +592,34 @@ it('colors the climb of traffic until a warning needs the attention', async () =
   await expectColors(red, indigo, CLIMB_GREY, amber);
 });
 
+it('shows an old traffic position as a dot with the name and the age', async () => {
+  let traffic = new TrafficStore();
+  let old = { stale: true, old: true, positionAgeSeconds: 750 };
+  let targets = [climbingTarget('000001', 2, old), climbingTarget('000002', 2)];
+  traffic.apply({ topic: 'traffic', value: { type: 'snapshot', value: targets } });
+  let { map } = await renderLoadedMap(positionInstruments, traffic);
+
+  for (let [zoom, label] of [
+    [7.9, null],
+    [8, [['AB'], ['  12 min']]],
+    [12, [['AB'], ['  12 min']]],
+  ] as const) {
+    map.jumpTo({ zoom });
+    await vi.waitFor(() => {
+      // MapLibre does not draw a symbol without an icon and without a text.
+      let drawn = renderedLayout(map, '000001') !== undefined;
+      expect(drawn ? renderedLabel(map, '000001') : null).toEqual(label);
+      let dots = map.queryRenderedFeatures({ layers: ['traffic-old'] });
+      expect(dots.map(({ id }) => id)).toEqual(['000001']);
+    }, MAP_WAIT_TIMEOUT);
+  }
+  let layers = renderedSymbols(map).map(({ id, layer }) => [id, layer.id]);
+  expect(layers).toEqual([
+    ['000002', 'traffic-directional'],
+    ['000001', 'traffic-old-label'],
+  ]);
+});
+
 it('queries traffic within the transparent 24 pixel hit radius', async () => {
   let traffic = new TrafficStore();
   let position = { latitudeDegrees: 50.823, longitudeDegrees: 6.186 };

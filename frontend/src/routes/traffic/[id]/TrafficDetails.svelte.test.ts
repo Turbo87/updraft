@@ -1,4 +1,4 @@
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 import { page } from 'vitest/browser';
 
@@ -239,4 +239,32 @@ it('shows all signed climb estimates and updates their units and availability', 
     value: { type: 'delta', value: { upserts: [{ ...target, climb: undefined }], removed: [] } },
   });
   await expect.poll(values).toEqual(['—', '—', '—', '—']);
+});
+
+it('advances the age of the position between two reports', async () => {
+  vi.useFakeTimers({ toFake: ['performance', 'setInterval', 'clearInterval'] });
+  try {
+    let traffic = new TrafficStore();
+    let target = trafficTarget('ABC123', { positionAgeSeconds: 57 });
+    traffic.apply({ topic: 'traffic', value: { type: 'snapshot', value: [target] } });
+    await render(TrafficDetails, {
+      backLabel: 'Back',
+      id: target.id,
+      locale: 'en',
+      onBack: () => {},
+      instruments: new InstrumentsStore(),
+      traffic,
+      units: metricUnits,
+    });
+    let age = page.getByRole('definition').filter({ hasText: /^\d+ (s|min)$/ });
+    await expect.element(age).toHaveTextContent('57 s');
+    vi.advanceTimersByTime(4_000);
+    await expect.element(age).toHaveTextContent('1 min');
+
+    let upserts = [{ ...target, positionAgeSeconds: 2 }];
+    traffic.apply({ topic: 'traffic', value: { type: 'delta', value: { upserts, removed: [] } } });
+    await expect.element(age).toHaveTextContent('2 s');
+  } finally {
+    vi.useRealTimers();
+  }
 });

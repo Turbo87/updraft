@@ -105,8 +105,8 @@ The displayed track follows the bearing between accepted positions at advancing
 GPS timestamps. Steps shorter than 5 meters and report gaps of 5 seconds or more
 use the reported track instead. The first accepted report also uses reported
 track. Clock rewinds, source changes, connection resets, and changes to the
-correction setting start a new position sequence. Expired targets lose their
-position history.
+correction setting start a new position sequence. Old targets lose their position
+history.
 
 This policy adds no buffering and no movement between reports. It does not change
 reported velocity, altitude correction, or energy compensation.
@@ -170,8 +170,14 @@ other ID type do not have the button, because their ID can change.
 ## Freshness
 
 A new report marks the target current. At five seconds without a report, the
-core publishes the target once with `stale: true` and without its warning. At 30
-seconds, the core removes the target.
+core publishes the target once with `stale: true` and without its warning.
+
+At 60 seconds, the target is old. An old position does not show where other aircraft are
+now, but it still shows where they found lift. The core publishes an old target again each
+minute, so that clients can show its age. One hour after its last position, the core
+removes the target.
+
+Each published target contains the age of its position at the time of the publication.
 
 A fresh report before removal replaces the stale target and clears the stale
 state. Tick inputs apply stale and removal transitions.
@@ -229,9 +235,9 @@ change across the gap. Longer gaps reset the estimates. A change of reporting
 device or ownship altitude source also resets them. Duplicate or older samples
 do not change averaging state.
 
-Averaging history survives target removal at 30 seconds and expires after more
-than 60 seconds without usable altitude. The next sample after a reset establishes
-a baseline. A subsequent sample produces the first estimates.
+Averaging history expires after more than 60 seconds without usable altitude. The next
+sample after a reset establishes a baseline. A subsequent sample produces the first
+estimates.
 
 The map shows the selected climb estimate and defaults to the smoothed 20-second average.
 The Vario settings page selects the shared climb averaging method.
@@ -242,9 +248,9 @@ paragliders. The labels of other traffic types show the name and the altitude.
 
 A new subscriber receives one complete traffic snapshot. Later reports use
 deltas with ordered upserts and removed IDs. Database replacement publishes a new
-snapshot when the information attached to existing targets changes. A repeated
-report that does not change the published target produces no delta, but it still
-refreshes the target age.
+snapshot when the information attached to existing targets changes. A report with a
+new position time produces a delta, also if the position is the same. Thus the age in the
+frontend stays correct.
 
 The frontend store replaces all entries for a snapshot. For a delta, it applies
 upserts and then removals. Store subscribers receive the update after the store
@@ -304,6 +310,10 @@ warning has no color. With an important or urgent warning, the climb of all targ
 has no color, so that the warning is the only traffic color on the map. A target
 with an important or urgent warning shows its complete label at every zoom level.
 
+An old target is a grey dot below all other traffic. From zoom level 8, its label shows
+the name and the age of the position, such as `AB 12 min`. It shows no altitude, climb, or
+direction.
+
 A target matches a selected map point within 24 pixels of its position. The debug
 overlay can make this hit area visible.
 
@@ -326,12 +336,16 @@ paragliders, and unknown traffic show the average climb with the shared climb
 averaging method instead. The climb has the same color scale as the map labels.
 Warnings do not change the climb colors in the rows. The relative altitude
 moves below the climb, or the MSL altitude without an ownship altitude. Stale
-and unavailable targets show no climb.
+and unavailable targets show no climb. An old target shows the age of its position instead
+of the altitudes.
 
 Traffic details show callsign, registration, aircraft model, and pilot from
 broadcast identity when available. United FlarmNet supplies missing values and
 adds airfield, frequency, and FLARM ID. Empty fields are hidden. The identity
 aircraft model is separate from the reported aircraft category.
+
+Traffic details show the age of the position. The frontend advances it between two
+updates.
 
 Traffic details show all four climb estimates in the selected vertical-speed
 unit, independent of the map method setting. Details include positive, zero,

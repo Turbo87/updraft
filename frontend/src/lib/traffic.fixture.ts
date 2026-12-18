@@ -12,6 +12,8 @@ export function trafficTarget(
     trackDegrees: 270,
     alarmLevel: 'none',
     stale: false,
+    old: false,
+    positionAgeSeconds: 0,
     ...overrides,
   };
 }

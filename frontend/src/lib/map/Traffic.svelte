@@ -15,12 +15,15 @@
     COLOR_AMBER_500,
     COLOR_ORANGE_500,
     COLOR_RED_600,
+    COLOR_SLATE_500,
+    COLOR_SLATE_600,
     COLOR_SLATE_900,
     COLOR_WHITE,
   } from './colors.generated';
   import { SourceUpdates } from './source-updates';
   import {
     hasImportantWarning,
+    OLD_TRAFFIC_LABEL,
     TRAFFIC_HIT_RADIUS_PIXELS,
     trafficFeatureCollection,
     trafficLabel,
@@ -37,6 +40,8 @@
     { alarmLevel: 'important', id: 'traffic-important' },
     { alarmLevel: 'urgent', id: 'traffic-urgent' },
   ];
+
+  const IF_OLD: ExpressionSpecification = ['boolean', ['get', 'old'], false];
 
   const IF_STALE: ExpressionSpecification = ['boolean', ['get', 'stale'], false];
 
@@ -148,6 +153,35 @@
     paint={{ 'circle-radius': TRAFFIC_HIT_RADIUS_PIXELS, 'circle-opacity': showHitAreas ? 0.2 : 0 }}
   />
 
+  <CircleLayer
+    id="traffic-old"
+    filter={IF_OLD}
+    paint={{
+      'circle-radius': ['interpolate', ['linear'], ['zoom'], 6, 2.5, 10, 5],
+      'circle-color': COLOR_SLATE_500,
+      'circle-stroke-color': COLOR_WHITE,
+      'circle-stroke-width': 1,
+    }}
+  />
+  <SymbolLayer
+    id="traffic-old-label"
+    filter={IF_OLD}
+    layout={{
+      'text-field': OLD_TRAFFIC_LABEL,
+      'text-font': FONT_REGULAR,
+      'text-size': 12,
+      'text-max-width': 100,
+      'text-allow-overlap': true,
+      'text-offset': [0, 0.7],
+      'text-anchor': 'top',
+    }}
+    paint={{
+      'text-color': COLOR_SLATE_600,
+      'text-halo-color': COLOR_WHITE,
+      'text-halo-width': 1.5,
+    }}
+  />
+
   <!--
   MapLibre draws the labels of a layer above all symbols of that layer. Separate layers for each
   alarm level keep a target with a warning above the labels of other targets.
@@ -163,6 +197,7 @@
       id={`${id}-fixed`}
       filter={[
         'all',
+        ['!', IF_OLD],
         ['==', ['get', 'alarmLevel'], alarmLevel],
         ['any', ['==', ['get', 'trafficType'], 'balloon'], ['==', ['get', 'trackDegrees'], null]],
       ]}
@@ -177,6 +212,7 @@
       id={`${id}-directional`}
       filter={[
         'all',
+        ['!', IF_OLD],
         ['==', ['get', 'alarmLevel'], alarmLevel],
         ['!=', ['get', 'trafficType'], 'balloon'],
         ['!=', ['get', 'trackDegrees'], null],

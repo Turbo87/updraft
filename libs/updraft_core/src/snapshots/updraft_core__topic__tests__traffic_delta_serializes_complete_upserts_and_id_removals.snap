@@ -18,7 +18,9 @@ expression: topic
           "trafficType": "glider",
           "trackDegrees": 90.0,
           "alarmLevel": "low",
-          "stale": false
+          "stale": false,
+          "old": false,
+          "positionAgeSeconds": 0
         }
       ],
       "removed": [

@@ -81,6 +81,17 @@
   name="Stale"
   args={{ traffic: { id: ID, target: { ...target, stale: true }, available: true } }}
 />
+
+<Story
+  name="Old"
+  args={{
+    traffic: {
+      id: ID,
+      target: { ...target, stale: true, old: true, positionAgeSeconds: 750 },
+      available: true,
+    },
+  }}
+/>
 <Story name="Unavailable" args={{ traffic: { id: ID, target, available: false } }} />
 <Story
   name="Unavailable without data"

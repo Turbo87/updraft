@@ -10,6 +10,7 @@
 
   import { onMount } from 'svelte';
 
+  import { formatAge } from '#lib/age.js';
   import Button from '#lib/Button.svelte';
   import Card from '#lib/Card.svelte';
   import { calculateDistanceAndBearing } from '#lib/geographic-position.js';
@@ -25,7 +26,12 @@
     formatTrafficType,
   } from '../../(map-inspector)/nearby/[latitude]/[longitude]/nearby-traffic';
 
-  type RetainedTarget = { target: PublishedTrafficTarget; available: boolean } | null;
+  /** `receivedAt` is the `performance.now()` time of the last update of the target. */
+  type RetainedTarget = {
+    target: PublishedTrafficTarget;
+    available: boolean;
+    receivedAt: number;
+  } | null;
   type StatusTone = 'normal' | 'caution' | 'success' | 'warning' | 'danger';
 
   type Props = {
@@ -60,6 +66,13 @@
   }: Props = $props();
 
   let retainedTarget = $state.raw<RetainedTarget>();
+  let now = $state(performance.now());
+  let positionAgeSeconds = $derived(
+    retainedTarget
+      ? retainedTarget.target.positionAgeSeconds +
+          Math.max(0, now - retainedTarget.receivedAt) / 1000
+      : 0,
+  );
   let ownshipRelation = $derived(
     retainedTarget && instruments.current.gps?.position
       ? calculateDistanceAndBearing(
@@ -90,7 +103,7 @@
 
   function createRetainedTarget(): RetainedTarget {
     let target = traffic.current.get(id);
-    return target ? { target, available: true } : null;
+    return target ? { target, available: true, receivedAt: performance.now() } : null;
   }
 
   function handleTrafficUpdate(
@@ -99,7 +112,9 @@
   ) {
     let updatedTarget = currentTargets.get(id);
     if (updatedTarget) {
-      retainedTarget = { target: updatedTarget, available: true };
+      if (updatedTarget !== retainedTarget?.target || !retainedTarget.available) {
+        retainedTarget = { target: updatedTarget, available: true, receivedAt: performance.now() };
+      }
     } else if (retainedTarget) {
       retainedTarget = { ...retainedTarget, available: false };
     }
@@ -171,7 +186,12 @@
 
   onMount(() => {
     retainedTarget = createRetainedTarget();
-    return traffic.subscribe(handleTrafficUpdate);
+    let clock = setInterval(() => (now = performance.now()), 1000);
+    let unsubscribe = traffic.subscribe(handleTrafficUpdate);
+    return () => {
+      clearInterval(clock);
+      unsubscribe();
+    };
   });
 </script>
 
@@ -272,6 +292,10 @@
           <div>
             <dt>{m.position_label()}</dt>
             <dd class="numeric">{formatPosition(target)}</dd>
+          </div>
+          <div>
+            <dt>{m.position_age_label()}</dt>
+            <dd class="numeric">{formatAge(positionAgeSeconds)}</dd>
           </div>
           <div>
             <dt>{m.altitude_label()}</dt>

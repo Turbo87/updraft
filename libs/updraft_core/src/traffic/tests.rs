@@ -153,7 +153,7 @@ fn replaces_a_target_and_resets_its_stale_state() {
         &mut changes,
     );
     let stale = state.expire(Timestamp::from_millis(5_000));
-    assert!(stale.upserts[&id].stale);
+    assert!(stale.upserts[&id].target.stale);
 
     let mut replacement = target(1);
     replacement.position = GeoLatLon::from_degrees(51.0, 7.0);
@@ -164,8 +164,8 @@ fn replaces_a_target_and_resets_its_stale_state() {
     let at = Timestamp::from_millis(6_000);
     state.observe(replacement, at, Uncorrected, &mut changes);
 
-    assert_eq!(changes.upserts[&id], replacement);
-    assert!(!changes.upserts[&id].stale);
+    assert_eq!(changes.upserts[&id].target, replacement);
+    assert!(!changes.upserts[&id].target.stale);
 }
 
 #[test]
@@ -183,7 +183,7 @@ fn keeps_a_target_fresh_before_the_stale_boundary() {
 }
 
 #[test]
-fn identical_observation_refreshes_the_stale_deadline_without_an_upsert() {
+fn identical_observation_refreshes_the_position_age_and_the_stale_deadline() {
     let mut state = TrafficState::default();
     let target = target(1);
     state.observe(
@@ -201,12 +201,12 @@ fn identical_observation_refreshes_the_stale_deadline_without_an_upsert() {
         &mut changes,
     );
 
-    assert!(changes.upserts.is_empty());
+    assert!(changes.upserts.contains_key(&target.id));
     assert!(changes.removed.is_empty());
     let fresh = state.expire(Timestamp::from_millis(5_999));
     assert!(fresh.upserts.is_empty());
     let stale = state.expire(Timestamp::from_millis(6_000));
-    assert!(stale.upserts[&target.id].stale);
+    assert!(stale.upserts[&target.id].target.stale);
 }
 
 #[test]
@@ -234,7 +234,7 @@ fn an_older_observation_does_not_replace_or_refresh_a_target() {
     assert!(changes.upserts.is_empty());
     assert!(changes.removed.is_empty());
     let stale = state.expire(Timestamp::from_millis(7_000));
-    assert!(stale.upserts[&current.id].stale);
+    assert!(stale.upserts[&current.id].target.stale);
 }
 
 #[test]
@@ -243,22 +243,22 @@ fn marks_and_removes_targets_at_exact_boundaries() {
     let mut changes = TrafficChanges::default();
     let target = target(1);
     state.observe(target, Timestamp::from_millis(0), Uncorrected, &mut changes);
-    assert!(!changes.upserts[&target.id].stale);
+    assert!(!changes.upserts[&target.id].target.stale);
 
     let stale = state.expire(Timestamp::from_millis(5_000));
-    assert!(stale.upserts[&target.id].stale);
+    assert!(stale.upserts[&target.id].target.stale);
     assert!(stale.removed.is_empty());
 
     let repeated_stale = state.expire(Timestamp::from_millis(6_000));
     assert!(repeated_stale.upserts.is_empty());
     assert!(repeated_stale.removed.is_empty());
 
-    let retained = state.expire(Timestamp::from_millis(29_999));
-    assert!(retained.upserts.is_empty());
+    let retained = state.expire(Timestamp::from_millis(3_599_999));
+    assert_some_eq!(retained.upserts[&target.id].old_minutes, 59);
     assert!(retained.removed.is_empty());
     assert_eq!(state.snapshot().len(), 1);
 
-    let removed = state.expire(Timestamp::from_millis(30_000));
+    let removed = state.expire(Timestamp::from_millis(3_600_000));
     assert!(removed.upserts.is_empty());
     assert_eq!(
         removed.removed.into_iter().collect::<Vec<_>>(),
@@ -268,13 +268,13 @@ fn marks_and_removes_targets_at_exact_boundaries() {
 }
 
 #[test]
-fn removal_wins_when_the_first_tick_crosses_both_boundaries() {
+fn removal_wins_when_the_first_tick_crosses_all_boundaries() {
     let mut state = TrafficState::default();
     let mut changes = TrafficChanges::default();
     let target = target(1);
     state.observe(target, Timestamp::from_millis(0), Uncorrected, &mut changes);
 
-    let expired = state.expire(Timestamp::from_millis(30_000));
+    let expired = state.expire(Timestamp::from_millis(3_600_000));
 
     assert!(expired.upserts.is_empty());
     assert_eq!(
@@ -309,7 +309,7 @@ fn orders_snapshots_and_deltas_by_target_id() {
     assert_eq!(snapshot_ids, vec![1, 2, 3]);
     assert_eq!(upsert_ids, vec![1, 2, 3]);
 
-    let expired = state.expire(Timestamp::from_millis(30_000));
+    let expired = state.expire(Timestamp::from_millis(3_600_000));
     let removed_ids = expired
         .removed
         .into_iter()
@@ -322,14 +322,25 @@ fn orders_snapshots_and_deltas_by_target_id() {
 fn projects_ordered_and_mutually_exclusive_traffic_deltas() {
     let state = TrafficState::default();
     let mut changes = TrafficChanges::default();
-    changes.upsert(target(3));
-    changes.upsert(target(1));
-    changes.upsert(target(2));
+    let stored = |value| StoredTrafficTarget {
+        target: target(value),
+        observed_at: Timestamp::default(),
+        position_epoch: None,
+        position_observed_at: Timestamp::default(),
+        old_minutes: None,
+    };
+    changes.upsert(stored(3));
+    changes.upsert(stored(1));
+    changes.upsert(stored(2));
     changes.remove(target(2).id);
-    changes.upsert(target(2));
+    changes.upsert(stored(2));
     changes.remove(target(4).id);
 
-    let delta = assert_some!(state.published_delta(changes, &FlarmnetDatabase::default()));
+    let delta = assert_some!(state.published_delta(
+        changes,
+        &FlarmnetDatabase::default(),
+        Timestamp::default()
+    ));
     let upsert_ids = delta
         .upserts
         .into_iter()
@@ -475,7 +486,7 @@ fn position_epochs_do_not_cross_clock_source_or_expiry_resets() {
                 Aligned { source, epoch: 10 }
             }
             _ => {
-                state.expire(Timestamp::from_millis(30_000));
+                state.expire(Timestamp::from_millis(60_000));
                 Aligned { source, epoch: 10 }
             }
         };
@@ -483,7 +494,7 @@ fn position_epochs_do_not_cross_clock_source_or_expiry_resets() {
         next.position = original
             .position
             .destination(Angle::ZERO, Length::from_meters(40.));
-        state.observe(next, Timestamp::from_millis(31_000), epoch, &mut changes);
+        state.observe(next, Timestamp::from_millis(61_000), epoch, &mut changes);
         assert_eq!(state.snapshot(), vec![next]);
     }
 }

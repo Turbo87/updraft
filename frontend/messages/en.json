@@ -8,6 +8,7 @@
   "pilot_label": "Pilot",
   "airfield_label": "Airfield",
   "flarm_id_label": "FLARM ID",
+  "position_age_label": "Position age",
   "altitude_label": "Altitude",
   "distance_label": "Distance",
   "bearing_label": "Bearing",

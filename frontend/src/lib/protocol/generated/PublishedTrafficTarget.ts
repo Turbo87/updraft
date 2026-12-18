@@ -6,4 +6,12 @@ import type { LatLon } from "./LatLon";
 import type { TrafficAlarmLevel } from "./TrafficAlarmLevel";
 import type { TrafficType } from "./TrafficType";
 
-export type PublishedTrafficTarget = { broadcastIdentity?: FlarmBroadcastIdentity, flarmnet?: FlarmnetRecord, id: string, position: LatLon, altitudeMslMeters: number | null, climb?: ClimbEstimates, trafficType: TrafficType, trackDegrees: number | null, alarmLevel: TrafficAlarmLevel, stale: boolean, };
+export type PublishedTrafficTarget = { broadcastIdentity?: FlarmBroadcastIdentity, flarmnet?: FlarmnetRecord, id: string, position: LatLon, altitudeMslMeters: number | null, climb?: ClimbEstimates, trafficType: TrafficType, trackDegrees: number | null, alarmLevel: TrafficAlarmLevel, stale: boolean, 
+/**
+ * Whether the position is at least 60 seconds old. An old target is also stale.
+ */
+old: boolean, 
+/**
+ * The age of the position when the core published the target.
+ */
+positionAgeSeconds: number, };

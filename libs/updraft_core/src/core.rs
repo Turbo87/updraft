@@ -171,11 +171,11 @@ impl Core {
         let before = self.navigation();
         let before_question = self.flight_boundary_question;
         let mut update = input.apply_to(self, at);
-        update.effects.extend(self.hide_own_traffic());
+        update.effects.extend(self.hide_own_traffic(at));
         self.navigation_at = self.navigation_at.max(at);
         self.update_task();
         if let Some(crate::NavigationTarget::Traffic { id }) = self.navigation_target
-            && let Some(report) = self.traffic.navigation_observation(id, &self.flarmnet)
+            && let Some(report) = self.traffic.navigation_observation(id, &self.flarmnet, at)
         {
             self.navigation_report = Some(report);
         }
@@ -192,7 +192,7 @@ impl Core {
             update.effects.push(Effect::Emit(Topic::Navigation(after)));
         }
         self.pinned_targets
-            .update_reports(&self.traffic, &self.flarmnet);
+            .update_reports(&self.traffic, &self.flarmnet, at);
         if before_recents != self.recent_targets {
             update.effects.push(Effect::Emit(Topic::RecentTargets(
                 self.recent_targets.clone(),
@@ -220,7 +220,7 @@ impl Core {
 
     /// Hides the targets with a radio ID of the active aircraft, or with the identity that a
     /// connected FLARM device transmits.
-    fn hide_own_traffic(&mut self) -> Option<Effect> {
+    fn hide_own_traffic(&mut self, at: Timestamp) -> Option<Effect> {
         let radio_ids = self.aircraft.active_radio_ids().iter();
         let device_ids = self.external_devices.iter();
         let own_ids = radio_ids
@@ -228,7 +228,7 @@ impl Core {
             .chain(device_ids.filter_map(|device| device.own_traffic_id))
             .collect();
         let changes = self.traffic.set_own_ids(own_ids);
-        let delta = self.traffic.published_delta(changes, &self.flarmnet)?;
+        let delta = self.traffic.published_delta(changes, &self.flarmnet, at)?;
         Some(Effect::emit(Topic::Traffic(TrafficUpdate::Delta(delta))))
     }
 
@@ -320,7 +320,8 @@ impl Core {
     /// The current value of every topic, for a client that has just
     /// subscribed and holds no state yet.
     pub fn topics(&self) -> Vec<Topic> {
-        let traffic = self.traffic.published_targets(&self.flarmnet);
+        let at = self.navigation_at;
+        let traffic = self.traffic.published_targets(&self.flarmnet, at);
         vec![
             self.instruments().as_topic(),
             self.settings.as_topic(),
@@ -381,7 +382,7 @@ impl Core {
         }
         if let Some(delta) = self
             .traffic
-            .published_delta(traffic_changes, &self.flarmnet)
+            .published_delta(traffic_changes, &self.flarmnet, at)
         {
             effects.push(Effect::emit(Topic::Traffic(TrafficUpdate::Delta(delta))));
         }
@@ -833,7 +834,7 @@ fn apply_tick(core: &mut Core, at: Timestamp, utc: Option<UtcInstant>) -> Update
         effects.push(Effect::emit(after.as_topic()));
     }
     let changes = core.traffic.expire(at);
-    if let Some(delta) = core.traffic.published_delta(changes, &core.flarmnet) {
+    if let Some(delta) = core.traffic.published_delta(changes, &core.flarmnet, at) {
         effects.push(Effect::emit(Topic::Traffic(TrafficUpdate::Delta(delta))));
     }
     effects.extend(core.dump_water(at));
@@ -1026,7 +1027,7 @@ fn replace_aircraft(core: &mut Core, aircraft: AircraftProfiles) -> Update<()> {
 impl Input for SetFlarmPositionCorrection {
     type Response = ();
 
-    fn apply_to(self, core: &mut Core, _: Timestamp) -> Update<()> {
+    fn apply_to(self, core: &mut Core, at: Timestamp) -> Update<()> {
         if core.settings.flarm_position_correction == self.enabled {
             return Update::empty();
         }
@@ -1037,7 +1038,7 @@ impl Input for SetFlarmPositionCorrection {
             Effect::persist_settings(core.settings_snapshot()),
         ];
         let changes = core.traffic.reset_climb();
-        if let Some(delta) = core.traffic.published_delta(changes, &core.flarmnet) {
+        if let Some(delta) = core.traffic.published_delta(changes, &core.flarmnet, at) {
             effects.push(Effect::emit(Topic::Traffic(TrafficUpdate::Delta(delta))));
         }
         Update::effects(effects)
@@ -1047,7 +1048,7 @@ impl Input for SetFlarmPositionCorrection {
 impl Input for SetEnergyCompensation {
     type Response = ();
 
-    fn apply_to(self, core: &mut Core, _: Timestamp) -> Update<()> {
+    fn apply_to(self, core: &mut Core, at: Timestamp) -> Update<()> {
         if core.settings.energy_compensation == self.enabled {
             return Update::empty();
         }
@@ -1057,7 +1058,7 @@ impl Input for SetEnergyCompensation {
             Effect::persist_settings(core.settings_snapshot()),
         ];
         let changes = core.traffic.reset_climb();
-        if let Some(delta) = core.traffic.published_delta(changes, &core.flarmnet) {
+        if let Some(delta) = core.traffic.published_delta(changes, &core.flarmnet, at) {
             effects.push(Effect::emit(Topic::Traffic(TrafficUpdate::Delta(delta))));
         }
         Update::effects(effects)
@@ -1338,10 +1339,10 @@ impl Input for crate::TerrainElevation {
 impl Input for ReplaceFlarmnetDatabase {
     type Response = ();
 
-    fn apply_to(self, core: &mut Core, _at: Timestamp) -> Update<()> {
-        let before = core.traffic.published_targets(&core.flarmnet);
+    fn apply_to(self, core: &mut Core, at: Timestamp) -> Update<()> {
+        let before = core.traffic.published_targets(&core.flarmnet, at);
         core.flarmnet = self.0;
-        let after = core.traffic.published_targets(&core.flarmnet);
+        let after = core.traffic.published_targets(&core.flarmnet, at);
         if before == after {
             return Update::empty();
         }

@@ -12,6 +12,7 @@ import type { VerticalSpeedUnit } from '#lib/protocol/generated/VerticalSpeedUni
 
 import { createExpression } from '@maplibre/maplibre-gl-style-spec';
 
+import { formatAge } from '#lib/age.js';
 import { calculateDistanceAndBearing } from '#lib/geographic-position.js';
 import { formatSigned } from '#lib/quantity.js';
 import { convertAltitude, convertVerticalSpeed } from '#lib/units.js';
@@ -30,11 +31,14 @@ export type TrafficFeatureProperties = {
   trafficType: TrafficType;
   alarmLevel: TrafficAlarmLevel;
   stale: boolean;
+  old: boolean;
   trackDegrees: number | null;
   /** The parts of the label. Each part is empty without a value. */
   name: string;
   altitude: string;
   climb: string;
+  /** The age of an old position, which replaces the altitude and the climb. */
+  age: string;
   /** The climb for the color of the `climb` text. */
   climbMetersPerSecond: number | null;
 };
@@ -167,6 +171,15 @@ export function trafficLabel(importantWarning: boolean): ExpressionSpecification
   ];
 }
 
+/** The `text-field` of the labels of old positions. */
+export const OLD_TRAFFIC_LABEL: ExpressionSpecification = [
+  'step',
+  ['zoom'],
+  ['format', '', {}],
+  NAME_MIN_ZOOM,
+  ['format', ['get', 'name'], {}, ['get', 'age'], {}],
+];
+
 function formatAltitude(
   { altitudeMslMeters, position }: PublishedTrafficTarget,
   { altitudeUnit, ownship, relativeAltitudeDistance }: TrafficLabelOptions,
@@ -198,7 +211,8 @@ export function trafficFeature(
     target.flarmnet?.callSign ||
     target.flarmnet?.registration ||
     '';
-  let altitude = formatAltitude(target, options);
+  let altitude = target.old ? '' : formatAltitude(target, options);
+  let age = target.old ? formatAge(target.positionAgeSeconds) : '';
   let climbMetersPerSecond = trafficClimb(target, options.climbAverageMethod);
   let climb = formatClimb(climbMetersPerSecond, options.verticalSpeedUnit);
 
@@ -214,11 +228,13 @@ export function trafficFeature(
       trafficType: target.trafficType,
       alarmLevel: target.alarmLevel,
       stale: target.stale,
+      old: target.old,
       trackDegrees: target.trackDegrees,
       name,
       // The gap belongs to the later part, so that a missing part leaves no gap.
       altitude: name && altitude ? PART_GAP + altitude : altitude,
       climb: (name || altitude) && climb ? PART_GAP + climb : climb,
+      age: name && age ? PART_GAP + age : age,
       climbMetersPerSecond,
     },
   };

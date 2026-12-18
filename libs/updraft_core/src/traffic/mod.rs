@@ -23,7 +23,8 @@ use updraft_units::{Angle, Length, MslAltitude};
 
 const REFERENCE_HOLD: Duration = Duration::from_secs(2);
 pub const STALE_AFTER: Duration = Duration::from_secs(5);
-const REMOVE_AFTER: Duration = Duration::from_secs(30);
+const OLD_AFTER: Duration = Duration::from_secs(60);
+const REMOVE_AFTER: Duration = Duration::from_secs(60 * 60);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum TrafficTargetIdType {
@@ -209,6 +210,8 @@ struct StoredTrafficTarget {
     observed_at: Timestamp,
     position_epoch: Option<(ExternalDeviceId, i64)>,
     position_observed_at: Timestamp,
+    /// The age of the position in minutes, or `None` while the target is not old.
+    old_minutes: Option<u64>,
 }
 
 /// Whether this report can use the experimental FLARM position correction.
@@ -251,7 +254,7 @@ pub struct TrafficState {
 
 #[derive(Debug, Default, PartialEq)]
 pub struct TrafficChanges {
-    upserts: BTreeMap<TrafficTargetId, TrafficTarget>,
+    upserts: BTreeMap<TrafficTargetId, StoredTrafficTarget>,
     removed: BTreeSet<TrafficTargetId>,
 }
 
@@ -265,7 +268,7 @@ impl TrafficState {
             if let Some(stored) = self.targets.get(id) {
                 match self.own_ids.contains(id) {
                     true => changes.remove(*id),
-                    false => changes.upsert(stored.target),
+                    false => changes.upsert(*stored),
                 }
             }
         }
@@ -289,7 +292,7 @@ impl TrafficState {
             }
         };
         if changed && let Some(stored) = self.targets.get(&id) {
-            changes.upsert(stored.target);
+            changes.upsert(*stored);
         }
     }
 
@@ -368,38 +371,50 @@ impl TrafficState {
             }
         }
         target.stale = false;
+        let stored = StoredTrafficTarget {
+            target,
+            observed_at: at,
+            position_epoch,
+            position_observed_at,
+            old_minutes: None,
+        };
         let changed = self
             .targets
-            .get(&target.id)
-            .is_none_or(|stored| stored.target != target);
-        self.targets.insert(
-            target.id,
-            StoredTrafficTarget {
-                target,
-                observed_at: at,
-                position_epoch,
-                position_observed_at,
-            },
-        );
+            .insert(target.id, stored)
+            .is_none_or(|previous| {
+                previous.target != target || previous.position_observed_at != position_observed_at
+            });
         if changed {
-            changes.upsert(target);
+            changes.upsert(stored);
         }
     }
 
+    /// Updates the targets for the time `at` and removes expired ones.
+    ///
+    /// An old target changes each minute, so that clients can show its age.
     pub fn expire(&mut self, at: Timestamp) -> TrafficChanges {
         self.climbs.retain(|_, climb| !climb.expired(at));
         let mut changes = TrafficChanges::default();
         let mut removed = Vec::new();
 
         for (id, stored) in &mut self.targets {
-            let elapsed = at.saturating_since(stored.observed_at);
-            if elapsed >= REMOVE_AFTER {
+            let position_age = stored.position_age(at);
+            if position_age >= REMOVE_AFTER {
                 removed.push(*id);
-            } else if elapsed >= STALE_AFTER && !stored.target.stale {
+                continue;
+            }
+            let previous = *stored;
+            if at.saturating_since(stored.observed_at) >= STALE_AFTER {
                 stored.target.stale = true;
                 // A FLARM device repeats a warning each second while it lasts.
                 stored.target.alarm_level = TrafficAlarmLevel::None;
-                changes.upsert(stored.target);
+            }
+            if position_age >= OLD_AFTER {
+                stored.old_minutes = Some(position_age.as_secs() / 60);
+                stored.position_epoch = None;
+            }
+            if *stored != previous {
+                changes.upsert(*stored);
             }
         }
 
@@ -416,7 +431,7 @@ impl TrafficState {
         let mut changes = TrafficChanges::default();
         for stored in self.targets.values_mut() {
             if stored.target.climb.take().is_some() {
-                changes.upsert(stored.target);
+                changes.upsert(*stored);
             }
         }
         changes
@@ -430,25 +445,39 @@ impl TrafficState {
         &self,
         id: TrafficTargetId,
         database: &FlarmnetDatabase,
+        at: Timestamp,
     ) -> Option<(PublishedTrafficTarget, Timestamp)> {
         let stored = self.targets.get(&id)?;
         Some((
-            stored
-                .target
-                .publish(database, self.broadcast_identities.get(&id)),
+            self.publish(stored, database, at),
             stored.position_observed_at,
         ))
     }
 
-    pub fn published_targets(&self, database: &FlarmnetDatabase) -> Vec<PublishedTrafficTarget> {
+    fn publish(
+        &self,
+        stored: &StoredTrafficTarget,
+        database: &FlarmnetDatabase,
+        at: Timestamp,
+    ) -> PublishedTrafficTarget {
+        let identity = self.broadcast_identities.get(&stored.target.id);
+        PublishedTrafficTarget {
+            position_age_seconds: stored.position_age(at).as_secs(),
+            old: stored.old_minutes.is_some(),
+            ..stored.target.publish(database, identity)
+        }
+    }
+
+    /// Returns all targets except the own aircraft, with their position age at the time `at`.
+    pub fn published_targets(
+        &self,
+        database: &FlarmnetDatabase,
+        at: Timestamp,
+    ) -> Vec<PublishedTrafficTarget> {
         self.targets
             .values()
             .filter(|stored| !self.own_ids.contains(&stored.target.id))
-            .map(|stored| {
-                stored
-                    .target
-                    .publish(database, self.broadcast_identities.get(&stored.target.id))
-            })
+            .map(|stored| self.publish(stored, database, at))
             .collect()
     }
 
@@ -456,6 +485,7 @@ impl TrafficState {
         &self,
         mut changes: TrafficChanges,
         database: &FlarmnetDatabase,
+        at: Timestamp,
     ) -> Option<TrafficDelta> {
         changes.upserts.retain(|id, _| !self.own_ids.contains(id));
         if changes.upserts.is_empty() && changes.removed.is_empty() {
@@ -465,8 +495,8 @@ impl TrafficState {
         Some(TrafficDelta {
             upserts: changes
                 .upserts
-                .into_values()
-                .map(|target| target.publish(database, self.broadcast_identities.get(&target.id)))
+                .values()
+                .map(|stored| self.publish(stored, database, at))
                 .collect(),
             removed: changes
                 .removed
@@ -478,9 +508,10 @@ impl TrafficState {
 }
 
 impl TrafficChanges {
-    fn upsert(&mut self, target: TrafficTarget) {
-        self.removed.remove(&target.id);
-        self.upserts.insert(target.id, target);
+    fn upsert(&mut self, stored: StoredTrafficTarget) {
+        let id = stored.target.id;
+        self.removed.remove(&id);
+        self.upserts.insert(id, stored);
     }
 
     fn remove(&mut self, id: TrafficTargetId) {
@@ -554,6 +585,11 @@ pub struct PublishedTrafficTarget {
     pub track_degrees: Option<f64>,
     pub alarm_level: TrafficAlarmLevel,
     pub stale: bool,
+    /// Whether the position is at least 60 seconds old. An old target is also stale.
+    pub old: bool,
+    /// The age of the position when the core published the target.
+    #[cfg_attr(feature = "ts", ts(type = "number"))]
+    pub position_age_seconds: u64,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -590,7 +626,15 @@ impl From<TrafficTarget> for PublishedTrafficTarget {
             track_degrees: target.track.map(Angle::as_degrees),
             alarm_level: target.alarm_level,
             stale: target.stale,
+            old: false,
+            position_age_seconds: 0,
         }
+    }
+}
+
+impl StoredTrafficTarget {
+    fn position_age(&self, at: Timestamp) -> Duration {
+        at.saturating_since(self.position_observed_at)
     }
 }
 

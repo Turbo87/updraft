@@ -112,6 +112,14 @@ describe('TrafficRow.svelte', () => {
     await expect.element(page.getByText('Jane Doe · Robin DR400 · Unavailable')).toBeVisible();
   });
 
+  it('shows the age instead of the altitude for an old position', async () => {
+    let old = { ...glider, stale: true, old: true, positionAgeSeconds: 750 };
+    await renderRow({ traffic: { id: ID, target: old, available: true } });
+
+    await expect.element(page.getByText('12 min', { exact: true })).toBeVisible();
+    await expect.element(page.getByRole('link')).not.toHaveTextContent(/\d\s*m(\/s)?\b(?!in)/);
+  });
+
   it('shows the traffic ID for a target without data', async () => {
     await renderRow({ traffic: { id: ID, target: null, available: false } });
 

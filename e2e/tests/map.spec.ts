@@ -70,6 +70,8 @@ const TRAFFIC_A: PublishedTrafficTarget = {
   trackDegrees: 45,
   alarmLevel: 'none',
   stale: false,
+  old: false,
+  positionAgeSeconds: 0,
 };
 
 const TRAFFIC_B: PublishedTrafficTarget = {
@@ -80,6 +82,8 @@ const TRAFFIC_B: PublishedTrafficTarget = {
   trackDegrees: 90,
   alarmLevel: 'none',
   stale: false,
+  old: false,
+  positionAgeSeconds: 0,
 };
 
 test('follows live positions until the user pans and returns', async ({ page, app }) => {
@@ -1478,6 +1482,8 @@ test('shows complete traffic details on direct visits and reloads', async ({ pag
       - heading "Position" [level=2]
       - term: Position
       - definition: 50.82300° N, 6.18600° E
+      - term: Position age
+      - definition: /\\d+ s/
       - term: Altitude
       - definition: 400 m MSL 0 m
       - term: Track

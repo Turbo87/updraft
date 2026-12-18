@@ -85,6 +85,13 @@
           trackDegrees: 315,
           stale: true,
         }),
+        trafficTarget('000007', {
+          position: { latitudeDegrees: 50.832, longitudeDegrees: 6.185 },
+          broadcastIdentity: { callsign: 'OLD' },
+          stale: true,
+          old: true,
+          positionAgeSeconds: 750,
+        }),
       ],
     },
   });

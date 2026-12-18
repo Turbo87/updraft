@@ -7,6 +7,7 @@
 
   import { resolve } from '$app/paths';
 
+  import { formatAge } from '#lib/age.js';
   import { trafficClimb, trafficClimbColor } from '#lib/map/traffic.js';
   import { m } from '#lib/paraglide/messages.js';
   import { formatSigned } from '#lib/quantity.js';
@@ -73,7 +74,9 @@
     <span class="name">{formatTrafficName(traffic.id, target)}</span>
     <span class="detail">{detail}</span>
   </span>
-  {#if altitude !== null}
+  {#if target?.old}
+    <span class="values"><span class="sub">{formatAge(target.positionAgeSeconds)}</span></span>
+  {:else if altitude !== null}
     <span class="values">
       {#if climb !== null}
         <span class="value" style:color={climb.color}>

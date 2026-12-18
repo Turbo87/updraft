@@ -9,8 +9,8 @@ import {
 } from './nearby-traffic';
 
 it('formats a canonical traffic ID for display', () => {
-  expect(formatTrafficId('flarm:ABC123')).toBe('FLARM ABC123');
-  expect(formatTrafficId('unknown')).toBe('unknown');
+  expect(formatTrafficId('ABC123')).toBe('ABC123');
+  expect(formatTrafficId('random:ABC123')).toBe('RANDOM ABC123');
 });
 
 it('formats a traffic type for the selected locale', () => {
@@ -35,31 +35,37 @@ describe('formatTrafficName()', () => {
   };
 
   it('joins the callsign and the registration', () => {
-    let target = trafficTarget('flarm:ABC123', {
+    let target = trafficTarget('ABC123', {
       broadcastIdentity: { callsign: 'LIVE', registration: 'D-5678' },
       flarmnet,
     });
 
-    expect(formatTrafficName('flarm:ABC123', target)).toBe('LIVE · D-5678');
+    expect(formatTrafficName('ABC123', target)).toBe('LIVE · D-5678');
   });
 
   it('takes each missing broadcast field from FlarmNet', () => {
-    let target = trafficTarget('flarm:ABC123', {
+    let target = trafficTarget('ABC123', {
       broadcastIdentity: { callsign: 'LIVE', registration: '' },
       flarmnet,
     });
 
-    expect(formatTrafficName('flarm:ABC123', target)).toBe('LIVE · D-1234');
+    expect(formatTrafficName('ABC123', target)).toBe('LIVE · D-1234');
   });
 
   it('shows one field when the other is missing', () => {
-    let target = trafficTarget('flarm:ABC123', { flarmnet: { ...flarmnet, callSign: '' } });
+    let target = trafficTarget('ABC123', { flarmnet: { ...flarmnet, callSign: '' } });
 
-    expect(formatTrafficName('flarm:ABC123', target)).toBe('D-1234');
+    expect(formatTrafficName('ABC123', target)).toBe('D-1234');
+  });
+
+  it('uses the OGN name only without another callsign', () => {
+    let target = trafficTarget('ABC123', { ognName: 'OGN' });
+    expect(formatTrafficName('ABC123', target)).toBe('OGN');
+    expect(formatTrafficName('ABC123', { ...target, flarmnet })).toBe('DB · D-1234');
   });
 
   it('shows the traffic ID without a callsign and a registration', () => {
-    expect(formatTrafficName('flarm:ABC123', trafficTarget('flarm:ABC123'))).toBe('FLARM ABC123');
-    expect(formatTrafficName('flarm:ABC123', null)).toBe('FLARM ABC123');
+    expect(formatTrafficName('ABC123', trafficTarget('ABC123'))).toBe('ABC123');
+    expect(formatTrafficName('ABC123', null)).toBe('ABC123');
   });
 });

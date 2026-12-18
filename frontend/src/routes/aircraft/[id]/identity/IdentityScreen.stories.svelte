@@ -15,6 +15,7 @@
       aircraft: ls8,
       otherRegistrations: ['D-0021'],
       records: [],
+      flarmRadioIds: [],
       onChange: async () => {},
     },
   });
@@ -28,4 +29,9 @@
     aircraft: { ...ls8, typeName: 'LS 8-a', radioIds: ['3E0008'] },
     records: ls8SuggestionsFixture().records,
   }}
+/>
+<Story name="Connected FLARM" args={{ flarmRadioIds: ['DD0008'] }} />
+<Story
+  name="Connected FLARM with another ID"
+  args={{ aircraft: { ...ls8, radioIds: ['3E0008'] }, flarmRadioIds: ['DD1234'] }}
 />

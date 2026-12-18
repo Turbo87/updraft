@@ -10,6 +10,7 @@
 
   import { onMount } from 'svelte';
 
+  import { formatAge } from '#lib/age.js';
   import Button from '#lib/Button.svelte';
   import Card from '#lib/Card.svelte';
   import { calculateDistanceAndBearing } from '#lib/geographic-position.js';
@@ -25,7 +26,12 @@
     formatTrafficType,
   } from '../../(map-inspector)/nearby/[latitude]/[longitude]/nearby-traffic';
 
-  type RetainedTarget = { target: PublishedTrafficTarget; available: boolean } | null;
+  /** `receivedAt` is the `performance.now()` time of the last update of the target. */
+  type RetainedTarget = {
+    target: PublishedTrafficTarget;
+    available: boolean;
+    receivedAt: number;
+  } | null;
   type StatusTone = 'normal' | 'caution' | 'success' | 'warning' | 'danger';
 
   type Props = {
@@ -37,6 +43,8 @@
     traffic: TrafficStore;
     units: UnitSettings;
     pinAction?: Snippet;
+    /** Shown below the details of a target. */
+    ownAircraftAction?: Snippet;
     onNavigate?: () => void;
     navigationError?: boolean;
     navigating?: boolean;
@@ -52,11 +60,19 @@
     units,
     onNavigate,
     pinAction,
+    ownAircraftAction,
     navigationError = false,
     navigating = false,
   }: Props = $props();
 
   let retainedTarget = $state.raw<RetainedTarget>();
+  let now = $state(performance.now());
+  let positionAgeSeconds = $derived(
+    retainedTarget
+      ? retainedTarget.target.positionAgeSeconds +
+          Math.max(0, now - retainedTarget.receivedAt) / 1000
+      : 0,
+  );
   let ownshipRelation = $derived(
     retainedTarget && instruments.current.gps?.position
       ? calculateDistanceAndBearing(
@@ -75,7 +91,7 @@
     let broadcast = target.broadcastIdentity;
     let record = target.flarmnet;
     return [
-      [m.callsign_label(), broadcast?.callsign || record?.callSign],
+      [m.callsign_label(), broadcast?.callsign || record?.callSign || target.ognName],
       [m.registration_label(), broadcast?.registration || record?.registration],
       [m.aircraft_model_label(), broadcast?.aircraftType || record?.planeType],
       [m.pilot_label(), broadcast?.pilotName || record?.pilotName],
@@ -87,7 +103,7 @@
 
   function createRetainedTarget(): RetainedTarget {
     let target = traffic.current.get(id);
-    return target ? { target, available: true } : null;
+    return target ? { target, available: true, receivedAt: performance.now() } : null;
   }
 
   function handleTrafficUpdate(
@@ -96,7 +112,9 @@
   ) {
     let updatedTarget = currentTargets.get(id);
     if (updatedTarget) {
-      retainedTarget = { target: updatedTarget, available: true };
+      if (updatedTarget !== retainedTarget?.target || !retainedTarget.available) {
+        retainedTarget = { target: updatedTarget, available: true, receivedAt: performance.now() };
+      }
     } else if (retainedTarget) {
       retainedTarget = { ...retainedTarget, available: false };
     }
@@ -168,7 +186,12 @@
 
   onMount(() => {
     retainedTarget = createRetainedTarget();
-    return traffic.subscribe(handleTrafficUpdate);
+    let clock = setInterval(() => (now = performance.now()), 1000);
+    let unsubscribe = traffic.subscribe(handleTrafficUpdate);
+    return () => {
+      clearInterval(clock);
+      unsubscribe();
+    };
   });
 </script>
 
@@ -244,7 +267,7 @@
       </ResponsiveCard>
     </section>
 
-    {#if target.broadcastIdentity || target.flarmnet}
+    {#if target.broadcastIdentity || target.flarmnet || target.ognName}
       <section aria-labelledby="identity-heading">
         <h2 id="identity-heading">{m.identity_heading()}</h2>
         <ResponsiveCard>
@@ -267,8 +290,16 @@
       <ResponsiveCard>
         <dl>
           <div>
+            <dt>{m.traffic_source_label()}</dt>
+            <dd>{target.source === 'ogn' ? 'OGN' : m.traffic_source_direct()}</dd>
+          </div>
+          <div>
             <dt>{m.position_label()}</dt>
             <dd class="numeric">{formatPosition(target)}</dd>
+          </div>
+          <div>
+            <dt>{m.position_age_label()}</dt>
+            <dd class="numeric">{formatAge(positionAgeSeconds)}</dd>
           </div>
           <div>
             <dt>{m.altitude_label()}</dt>
@@ -300,6 +331,7 @@
         </dl>
       </ResponsiveCard>
     </section>
+    {@render ownAircraftAction?.()}
   {/if}
 </ScreenScaffold>
 

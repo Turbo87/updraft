@@ -1,5 +1,5 @@
 import type { FeatureCollection } from 'geojson';
-import type { ArrivalViewport, UpdraftClient } from '#lib/client/index.js';
+import type { MapViewport, UpdraftClient } from '#lib/client/index.js';
 import type { WaypointFeature } from '#lib/waypoints.js';
 import type { WaypointInspectionResult } from './inspection.svelte';
 
@@ -96,7 +96,7 @@ export class InspectionArrivals {
   }
 }
 
-function box(waypoints: WaypointFeature[]): ArrivalViewport {
+function box(waypoints: WaypointFeature[]): MapViewport {
   let longitudes = waypoints.map((waypoint) => waypoint.geometry.coordinates[0]);
   let latitudes = waypoints.map((waypoint) => waypoint.geometry.coordinates[1]);
   return [

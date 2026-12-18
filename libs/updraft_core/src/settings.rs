@@ -176,6 +176,9 @@ pub struct Settings {
     pub trail_drift_compensation: bool,
     #[serde(default)]
     pub relative_altitude_distance: RelativeAltitudeDistance,
+    /// Whether the shell requests traffic from OGN and the core uses it.
+    #[serde(default = "ogn_traffic_default")]
+    pub ogn_traffic: bool,
     /// Whether the map advances the ownship symbol between GPS fixes.
     #[serde(default = "ownship_dead_reckoning_default")]
     pub ownship_dead_reckoning: bool,
@@ -198,6 +201,10 @@ fn energy_compensation_default() -> bool {
     true
 }
 
+fn ogn_traffic_default() -> bool {
+    true
+}
+
 fn ownship_dead_reckoning_default() -> bool {
     true
 }
@@ -213,6 +220,7 @@ impl Default for Settings {
             trail_length: TrailLength::default(),
             trail_drift_compensation: false,
             relative_altitude_distance: RelativeAltitudeDistance::default(),
+            ogn_traffic: ogn_traffic_default(),
             ownship_dead_reckoning: ownship_dead_reckoning_default(),
             debug_recording: false,
             locale: None,

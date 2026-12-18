@@ -35,7 +35,7 @@ use crate::{GlidePerformance, Qnh, ReplaceFlarmnetDatabase, ValuesOfTheDay};
 use std::sync::Arc;
 use updraft_egm96::ellipsoidal_to_msl;
 use updraft_flarmnet::FlarmnetDatabase;
-use updraft_nmea::{GgaFixQuality, Message, PositioningMode, RmcStatus};
+use updraft_nmea::{GgaFixQuality, Message, PflalContent, PositioningMode, RmcStatus};
 use updraft_polar::GlidePolar;
 use updraft_units::{Length, MslAltitude, PressureAltitude, Speed};
 
@@ -171,10 +171,11 @@ impl Core {
         let before = self.navigation();
         let before_question = self.flight_boundary_question;
         let mut update = input.apply_to(self, at);
+        update.effects.extend(self.hide_own_traffic(at));
         self.navigation_at = self.navigation_at.max(at);
         self.update_task();
         if let Some(crate::NavigationTarget::Traffic { id }) = self.navigation_target
-            && let Some(report) = self.traffic.navigation_observation(id, &self.flarmnet)
+            && let Some(report) = self.traffic.navigation_observation(id, &self.flarmnet, at)
         {
             self.navigation_report = Some(report);
         }
@@ -191,7 +192,7 @@ impl Core {
             update.effects.push(Effect::Emit(Topic::Navigation(after)));
         }
         self.pinned_targets
-            .update_reports(&self.traffic, &self.flarmnet);
+            .update_reports(&self.traffic, &self.flarmnet, at);
         if before_recents != self.recent_targets {
             update.effects.push(Effect::Emit(Topic::RecentTargets(
                 self.recent_targets.clone(),
@@ -215,6 +216,20 @@ impl Core {
         update.effects.extend(self.recording_effects());
         update.effects.extend(self.persist_values_of_the_day());
         update
+    }
+
+    /// Hides the targets with a radio ID of the active aircraft, or with the identity that a
+    /// connected FLARM device transmits.
+    fn hide_own_traffic(&mut self, at: Timestamp) -> Option<Effect> {
+        let radio_ids = self.aircraft.active_radio_ids().iter();
+        let device_ids = self.external_devices.iter();
+        let own_ids = radio_ids
+            .map(|id| TrafficTargetId::from(*id))
+            .chain(device_ids.filter_map(|device| device.own_traffic_id))
+            .collect();
+        let changes = self.traffic.set_own_ids(own_ids);
+        let delta = self.traffic.published_delta(changes, &self.flarmnet, at)?;
+        Some(Effect::emit(Topic::Traffic(TrafficUpdate::Delta(delta))))
     }
 
     fn recording_effects(&mut self) -> Vec<Effect> {
@@ -305,7 +320,8 @@ impl Core {
     /// The current value of every topic, for a client that has just
     /// subscribed and holds no state yet.
     pub fn topics(&self) -> Vec<Topic> {
-        let traffic = self.traffic.published_targets(&self.flarmnet);
+        let at = self.navigation_at;
+        let traffic = self.traffic.published_targets(&self.flarmnet, at);
         vec![
             self.instruments().as_topic(),
             self.settings.as_topic(),
@@ -351,6 +367,8 @@ impl Core {
         };
 
         let before = self.instruments();
+        let own_traffic_id = |core: &Self| core.external_devices.get(device_id)?.own_traffic_id;
+        let own_traffic_id_before = own_traffic_id(self);
         let mut traffic_changes = TrafficChanges::default();
         for (message, ingested_at) in messages {
             self.handle_message(device_id, message, ingested_at, &mut traffic_changes);
@@ -364,9 +382,12 @@ impl Core {
         }
         if let Some(delta) = self
             .traffic
-            .published_delta(traffic_changes, &self.flarmnet)
+            .published_delta(traffic_changes, &self.flarmnet, at)
         {
             effects.push(Effect::emit(Topic::Traffic(TrafficUpdate::Delta(delta))));
+        }
+        if own_traffic_id(self) != own_traffic_id_before {
+            effects.push(Effect::emit(self.external_devices.as_topic()));
         }
 
         effects
@@ -562,6 +583,14 @@ impl Core {
                     .update_climb(&mut target, altitude_source, at, motion);
                 self.traffic
                     .observe(target, at, correction.position_reference, traffic_changes);
+            }
+            Message::Pflal(pflal) => {
+                if let PflalContent::OwnId(own) = pflal.content
+                    && let Some(device) = self.external_devices.get_mut(device_id)
+                {
+                    let id = TrafficTargetId::new(own.id_type.into(), own.id.address);
+                    device.own_traffic_id = Some(id);
+                }
             }
             Message::Pflam(pflam) => {
                 let id = TrafficTargetId::new(pflam.id_type.into(), pflam.id.address);
@@ -805,7 +834,7 @@ fn apply_tick(core: &mut Core, at: Timestamp, utc: Option<UtcInstant>) -> Update
         effects.push(Effect::emit(after.as_topic()));
     }
     let changes = core.traffic.expire(at);
-    if let Some(delta) = core.traffic.published_delta(changes, &core.flarmnet) {
+    if let Some(delta) = core.traffic.published_delta(changes, &core.flarmnet, at) {
         effects.push(Effect::emit(Topic::Traffic(TrafficUpdate::Delta(delta))));
     }
     effects.extend(core.dump_water(at));
@@ -847,11 +876,31 @@ impl Input for InternalGps {
     }
 }
 
+impl Input for crate::OgnTraffic {
+    type Response = ();
+
+    fn apply_to(self, core: &mut Core, at: Timestamp) -> Update<Self::Response> {
+        // A response can arrive after the pilot turned OGN traffic off.
+        if !core.settings.ogn_traffic {
+            return Update::empty();
+        }
+        let mut changes = TrafficChanges::default();
+        for report in self.reports {
+            core.traffic
+                .observe_ogn(report, self.server_utc, at, &mut changes);
+        }
+        let delta = core.traffic.published_delta(changes, &core.flarmnet, at);
+        let topic = delta.map(|delta| Topic::Traffic(TrafficUpdate::Delta(delta)));
+        Update::effects(topic.map(Effect::emit).into_iter().collect())
+    }
+}
+
 impl Input for ChangeSetting {
     type Response = ();
 
-    fn apply_to(self, core: &mut Core, _at: Timestamp) -> Update<Self::Response> {
+    fn apply_to(self, core: &mut Core, at: Timestamp) -> Update<Self::Response> {
         let previous = core.settings;
+        let mut traffic_changes = TrafficChanges::default();
         match self {
             Self::Locale { locale } => core.settings.locale = Some(locale),
             Self::Units { units } => core.settings.units = units,
@@ -866,6 +915,12 @@ impl Input for ChangeSetting {
             Self::RelativeAltitudeDistance { distance } => {
                 core.settings.relative_altitude_distance = distance;
             }
+            Self::OgnTraffic { enabled } => {
+                core.settings.ogn_traffic = enabled;
+                if !enabled {
+                    traffic_changes = core.traffic.remove_ogn_targets();
+                }
+            }
             Self::OwnshipDeadReckoning { enabled } => {
                 core.settings.ownship_dead_reckoning = enabled;
             }
@@ -874,10 +929,17 @@ impl Input for ChangeSetting {
         if core.settings == previous {
             return Update::empty();
         }
-        Update::effects(vec![
+        let mut effects = vec![
             Effect::emit(core.settings.as_topic()),
             Effect::persist_settings(core.settings_snapshot()),
-        ])
+        ];
+        let delta = core
+            .traffic
+            .published_delta(traffic_changes, &core.flarmnet, at);
+        if let Some(delta) = delta {
+            effects.push(Effect::emit(Topic::Traffic(TrafficUpdate::Delta(delta))));
+        }
+        Update::effects(effects)
     }
 }
 
@@ -998,7 +1060,7 @@ fn replace_aircraft(core: &mut Core, aircraft: AircraftProfiles) -> Update<()> {
 impl Input for SetFlarmPositionCorrection {
     type Response = ();
 
-    fn apply_to(self, core: &mut Core, _: Timestamp) -> Update<()> {
+    fn apply_to(self, core: &mut Core, at: Timestamp) -> Update<()> {
         if core.settings.flarm_position_correction == self.enabled {
             return Update::empty();
         }
@@ -1009,7 +1071,7 @@ impl Input for SetFlarmPositionCorrection {
             Effect::persist_settings(core.settings_snapshot()),
         ];
         let changes = core.traffic.reset_climb();
-        if let Some(delta) = core.traffic.published_delta(changes, &core.flarmnet) {
+        if let Some(delta) = core.traffic.published_delta(changes, &core.flarmnet, at) {
             effects.push(Effect::emit(Topic::Traffic(TrafficUpdate::Delta(delta))));
         }
         Update::effects(effects)
@@ -1019,7 +1081,7 @@ impl Input for SetFlarmPositionCorrection {
 impl Input for SetEnergyCompensation {
     type Response = ();
 
-    fn apply_to(self, core: &mut Core, _: Timestamp) -> Update<()> {
+    fn apply_to(self, core: &mut Core, at: Timestamp) -> Update<()> {
         if core.settings.energy_compensation == self.enabled {
             return Update::empty();
         }
@@ -1029,7 +1091,7 @@ impl Input for SetEnergyCompensation {
             Effect::persist_settings(core.settings_snapshot()),
         ];
         let changes = core.traffic.reset_climb();
-        if let Some(delta) = core.traffic.published_delta(changes, &core.flarmnet) {
+        if let Some(delta) = core.traffic.published_delta(changes, &core.flarmnet, at) {
             effects.push(Effect::emit(Topic::Traffic(TrafficUpdate::Delta(delta))));
         }
         Update::effects(effects)
@@ -1310,10 +1372,10 @@ impl Input for crate::TerrainElevation {
 impl Input for ReplaceFlarmnetDatabase {
     type Response = ();
 
-    fn apply_to(self, core: &mut Core, _at: Timestamp) -> Update<()> {
-        let before = core.traffic.published_targets(&core.flarmnet);
+    fn apply_to(self, core: &mut Core, at: Timestamp) -> Update<()> {
+        let before = core.traffic.published_targets(&core.flarmnet, at);
         core.flarmnet = self.0;
-        let after = core.traffic.published_targets(&core.flarmnet);
+        let after = core.traffic.published_targets(&core.flarmnet, at);
         if before == after {
             return Update::empty();
         }

@@ -32,7 +32,7 @@
     id: 1,
     primary: false,
     navigation: {
-      target: { type: 'traffic', id: 'icao:ABC123' },
+      target: { type: 'traffic', id: 'ABC123' },
       position: { latitudeDegrees: 48.4, longitudeDegrees: 7.9 },
       guidance: {
         bearingDegrees: 42,

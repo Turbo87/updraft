@@ -28,8 +28,8 @@ const waypoint = {
 };
 const airspace = AIRSPACE_BROWSER_FIXTURE.features[0];
 const traffic = {
-  id: 'flarm:ABC123',
-  target: trafficTarget('flarm:ABC123', { position, altitudeMslMeters: 1200 }),
+  id: 'ABC123',
+  target: trafficTarget('ABC123', { position, altitudeMslMeters: 1200 }),
   available: true,
 };
 const empty = { type: 'ready' as const, items: [] };

@@ -264,6 +264,13 @@ saves it on release. Failure restores the published value and shows an error.
 The core stores meters and accepts up to 1000 nm. The distance is saved across
 restarts, and a settings file without this field uses the default.
 
+The Traffic page offers enabled and disabled options for OGN traffic. It defaults to
+enabled, because it shows gliders that FLARM cannot receive. It is saved across
+restarts, and a settings file without this field enables it. The core removes all OGN
+targets when the pilot disables it. A pending command disables the control. Failure
+restores the published value and shows an error. See
+[Traffic](traffic.md#ogn-reports).
+
 The Traffic page also offers enabled and disabled options for experimental FLARM
 position correction. It defaults to enabled and is saved across restarts.
 Existing settings files enable it when the field is absent. A pending command

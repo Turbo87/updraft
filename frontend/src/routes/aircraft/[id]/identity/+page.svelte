@@ -9,7 +9,7 @@
   import { FlarmnetSearch } from '../../flarmnet-search.svelte.js';
   import IdentityScreen from './IdentityScreen.svelte';
 
-  const { aircraft, client } = getAppContext();
+  const { aircraft, client, externalDevices } = getAppContext();
   const search = new FlarmnetSearch((registration) => client.suggestAircraft(registration));
 
   const current = $derived(aircraft.current?.aircraft.find(({ id }) => id === page.params.id));
@@ -18,6 +18,10 @@
     aircraft.current?.aircraft.flatMap((entry) =>
       entry.id === page.params.id ? [] : (entry.registration ?? []),
     ) ?? [],
+  );
+
+  const flarmRadioIds = $derived(
+    externalDevices.current.flatMap((device) => device.flarmRadioId ?? []),
   );
 
   $effect(() => {
@@ -35,6 +39,7 @@
     aircraft={current}
     {otherRegistrations}
     records={search.suggestions?.records ?? []}
+    {flarmRadioIds}
     onChange={(change) => client.changeAircraft(current.id, change)}
   />
 {:else}

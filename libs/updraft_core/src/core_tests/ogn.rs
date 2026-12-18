@@ -1,0 +1,213 @@
+use super::super::*;
+use super::support::*;
+use crate::traffic::{PublishedTrafficTarget, TrafficAlarmLevel, TrafficSource, TrafficType};
+use crate::{NavigationTarget, OgnReport, OgnTraffic, RadioId, SetNavigationTarget};
+use claims::{assert_none, assert_ok, assert_some, assert_some_eq};
+use updraft_geo::LatLon;
+use updraft_units::Angle;
+
+/// The server time at the monotonic time 0.
+const SERVER_UTC: i64 = 1_797_626_700_000;
+
+/// Returns a report for the target `ABC123` from `seconds` after `SERVER_UTC`.
+fn report(seconds: i64, altitude_meters: f64) -> OgnReport {
+    OgnReport {
+        radio_id: assert_ok!(RadioId::try_from("ABC123")),
+        name: Some("AB".into()),
+        utc: UtcInstant::from_unix_milliseconds(SERVER_UTC + seconds * 1_000),
+        position: LatLon::from_degrees(50. + seconds as f64 / 1_000., 7.),
+        altitude_msl: MslAltitude::new(Length::from_meters(altitude_meters)),
+        track: Angle::from_degrees(-90.),
+        climb: Speed::from_meters_per_second(1.5),
+    }
+}
+
+/// Applies a server response `seconds` after the start.
+fn receive(core: &mut Core, seconds: i64, reports: Vec<OgnReport>) -> Vec<Effect> {
+    let server_utc = UtcInstant::from_unix_milliseconds(SERVER_UTC + seconds * 1_000);
+    let input = OgnTraffic {
+        server_utc,
+        reports,
+    };
+    core.apply(input, at(seconds as u64 * 1_000)).effects
+}
+
+fn target(core: &Core) -> PublishedTrafficTarget {
+    let targets = traffic_snapshot(core);
+    assert_eq!(targets.len(), 1);
+    targets[0].clone()
+}
+
+/// Returns the source of the target `ABC123` and its latitude in millidegrees.
+fn source(core: &Core) -> (TrafficSource, f64) {
+    let target = target(core);
+    let latitude = target.position.latitude_degrees * 1_000.;
+    (target.source, latitude.round())
+}
+
+/// Returns a core with a direct report for the target `ABC123` at the time 0.
+fn core_with_direct_target() -> (Core, ExternalDeviceId) {
+    let (mut core, device_id) = core_with_external_device();
+    core.apply(Bytes::new(device_id, RMC), at(0));
+    core.apply(Bytes::new(device_id, GGA), at(0));
+    core.apply(Bytes::new(device_id, PFLAA_A_REPLACEMENT), at(0));
+    (core, device_id)
+}
+
+#[test]
+fn publishes_a_new_ogn_target_with_the_age_on_the_server_clock() {
+    let mut core = Core::new(SettingsSnapshot::default());
+
+    let effects = receive(&mut core, 10, vec![report(6, 1_200.)]);
+
+    let upserts = &traffic_delta(&effects).upserts;
+    assert_eq!(*upserts, [target(&core)]);
+    insta::assert_json_snapshot!(upserts[0]);
+}
+
+#[test]
+fn the_age_is_correct_for_a_position_from_before_the_start() {
+    let mut core = Core::new(SettingsSnapshot::default());
+
+    receive(&mut core, 1, vec![report(-299, 1_200.)]);
+    let old = target(&core);
+    assert_eq!(
+        (old.position_age_seconds, old.stale, old.old),
+        (300, true, true)
+    );
+    core.apply(Tick, at(62_000));
+    assert_eq!(target(&core).position_age_seconds, 361);
+
+    let mut core = Core::new(SettingsSnapshot::default());
+    receive(&mut core, 1, vec![report(-3_599, 1_200.)]);
+    assert!(traffic_snapshot(&core).is_empty());
+}
+
+#[test]
+fn an_ogn_target_becomes_stale_only_when_it_is_old() {
+    let mut core = Core::new(SettingsSnapshot::default());
+    receive(&mut core, 10, vec![report(6, 1_200.)]);
+
+    core.apply(Tick, at(65_999));
+    assert!(!target(&core).stale);
+    core.apply(Tick, at(66_000));
+    assert!(target(&core).stale);
+    assert!(target(&core).old);
+    core.apply(Tick, at(3_606_000));
+    assert!(traffic_snapshot(&core).is_empty());
+}
+
+#[test]
+fn ogn_takes_over_only_from_a_stale_direct_target_with_a_newer_position() {
+    let (mut core, device_id) = core_with_direct_target();
+    let direct = source(&core);
+    assert_eq!(direct.0, TrafficSource::Direct);
+    assert_eq!(target(&core).alarm_level, TrafficAlarmLevel::Important);
+
+    receive(&mut core, 4, vec![report(3, 1_200.)]);
+    assert_eq!(source(&core), direct);
+
+    receive(&mut core, 7, vec![report(-1, 1_200.)]);
+    assert_eq!(source(&core), direct);
+
+    receive(&mut core, 8, vec![report(6, 1_200.)]);
+    assert_eq!(source(&core), (TrafficSource::Ogn, 50_006.));
+    let ogn = target(&core);
+    assert_eq!(ogn.alarm_level, TrafficAlarmLevel::None);
+    assert_eq!(ogn.traffic_type, TrafficType::Glider);
+    assert_some_eq!(ogn.altitude_msl_meters, 1_200.);
+    assert_some_eq!(ogn.track_degrees, 270.);
+
+    core.apply(Bytes::new(device_id, PFLAA_A_MISSING_EAST), at(9_000));
+    assert_eq!(source(&core).0, TrafficSource::Ogn);
+    core.apply(Bytes::new(device_id, PFLAA_A_REPLACEMENT), at(10_000));
+    assert_eq!(source(&core), direct);
+}
+
+#[test]
+fn ogn_keeps_a_known_aircraft_type_and_replaces_an_unknown_one_with_a_glider() {
+    let tow_plane: &[u8] = b"$PFLAA,0,1000,200,50,1,ABC123,90,0,25,0,2,0\r\n";
+    let unknown: &[u8] = b"$PFLAA,0,1000,200,50,1,ABC123,90,0,25,0,0,0\r\n";
+    for (direct, expected) in [
+        (tow_plane, TrafficType::TowPlane),
+        (unknown, TrafficType::Glider),
+    ] {
+        let (mut core, device_id) = core_with_external_device();
+        core.apply(Bytes::new(device_id, RMC), at(0));
+        core.apply(Bytes::new(device_id, direct), at(0));
+        receive(&mut core, 8, vec![report(6, 1_200.)]);
+        assert_eq!(source(&core).0, TrafficSource::Ogn);
+        assert_eq!(target(&core).traffic_type, expected);
+    }
+}
+
+#[test]
+fn repeated_and_earlier_ogn_positions_do_not_change_a_target() {
+    let mut core = Core::new(SettingsSnapshot::default());
+    receive(&mut core, 10, vec![report(6, 1_200.)]);
+    let published = target(&core);
+
+    assert_eq!(receive(&mut core, 10, vec![report(6, 1_300.)]), []);
+    assert_eq!(receive(&mut core, 10, vec![report(5, 1_300.)]), []);
+    assert_eq!(target(&core), published);
+}
+
+#[test]
+fn ogn_climb_is_reported_until_the_first_average_of_ogn_altitudes() {
+    let (mut core, device_id) = core_with_direct_target();
+    core.apply(Bytes::new(device_id, GGA), at(1_000));
+    core.apply(Bytes::new(device_id, PFLAA_A), at(1_000));
+    assert_some!(target(&core).climb);
+    let average = |core: &Core| assert_some!(target(core).climb).average_20s;
+
+    receive(&mut core, 8, vec![report(6, 1_200.)]);
+    assert_eq!(average(&core), Speed::from_meters_per_second(1.5));
+    receive(&mut core, 11, vec![report(10, 1_212.)]);
+    assert_eq!(average(&core), Speed::from_meters_per_second(3.));
+
+    // The first direct report after the OGN reports starts new averages.
+    core.apply(Bytes::new(device_id, GGA), at(12_000));
+    core.apply(Bytes::new(device_id, PFLAA_A), at(12_000));
+    assert_none!(target(&core).climb);
+}
+
+#[test]
+fn navigation_follows_an_ogn_target_and_uses_its_name_and_its_age() {
+    let mut core = Core::new(SettingsSnapshot::default());
+    let id = assert_ok!(TrafficTargetId::try_from("ABC123".to_owned()));
+    let target = SetNavigationTarget(Some(NavigationTarget::Traffic { id }));
+    assert_ok!(core.apply(target, at(0)).response);
+    let traffic = |core: &Core| assert_some!(assert_some!(core.navigation()).traffic);
+
+    receive(&mut core, 10, vec![report(2, 1_200.)]);
+    let current = traffic(&core);
+    assert_eq!((current.name.as_str(), current.age_seconds), ("AB", 8));
+    assert!(!current.stale);
+
+    core.apply(Tick, at(62_000));
+    assert!(traffic(&core).stale);
+    assert_eq!(traffic(&core).age_seconds, 60);
+}
+
+#[test]
+fn the_setting_is_on_by_default_and_turning_it_off_removes_ogn_targets() {
+    let (mut core, _) = core_with_direct_target();
+    let mut other = report(6, 1_200.);
+    other.radio_id = assert_ok!(RadioId::try_from("DD1234"));
+    receive(&mut core, 8, vec![other.clone()]);
+    assert_eq!(traffic_snapshot(&core).len(), 2);
+    let change = |enabled| {
+        let change = serde_json::json!({ "type": "ognTraffic", "enabled": enabled });
+        assert_ok!(serde_json::from_value::<ChangeSetting>(change))
+    };
+
+    let effects = core.apply(change(false), at(9_000)).effects;
+    assert_eq!(traffic_delta(&effects).removed, ["DD1234"]);
+    assert_eq!(source(&core).0, TrafficSource::Direct);
+    other.utc = UtcInstant::from_unix_milliseconds(SERVER_UTC + 9_000);
+    assert_eq!(receive(&mut core, 10, vec![other.clone()]), []);
+
+    core.apply(change(true), at(11_000));
+    receive(&mut core, 12, vec![other]);
+    assert_eq!(traffic_snapshot(&core).len(), 2);
+}

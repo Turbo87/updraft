@@ -423,7 +423,7 @@ fn stopping_a_task_clears_only_task_navigation() {
     assert_none!(core.apply(GetNavigationTarget, at).response);
     let mut core = route();
     let traffic = NavigationTarget::Traffic {
-        id: TrafficTargetId::new(TrafficTargetIdType::Icao, 0xABC123),
+        id: TrafficTargetId::new(TrafficTargetIdType::Address, 0xABC123),
     };
     let goto = SetNavigationTarget(Some(traffic.clone()));
     assert_ok!(core.apply(goto, at).response);

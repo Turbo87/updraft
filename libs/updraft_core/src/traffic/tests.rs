@@ -2,7 +2,7 @@ use super::TrafficPositionReference::{Aligned, Unavailable, Uncorrected};
 use super::*;
 use crate::time::Timestamp;
 use approx::assert_abs_diff_eq;
-use claims::{assert_none, assert_ok, assert_some, assert_some_eq};
+use claims::{assert_err, assert_none, assert_ok, assert_ok_eq, assert_some, assert_some_eq};
 use updraft_geo::LatLon as GeoLatLon;
 use updraft_nmea::{FlarmAircraftType, FlarmAlarmLevel, FlarmId, FlarmIdType, FlarmSource, Pflaa};
 use updraft_units::{Angle, Length, MslAltitude, Speed};
@@ -32,7 +32,7 @@ fn pflaa() -> Pflaa {
 fn target(value: u32) -> TrafficTarget {
     TrafficTarget {
         climb: None,
-        id: TrafficTargetId::new(TrafficTargetIdType::Flarm, value),
+        id: TrafficTargetId::new(TrafficTargetIdType::Address, value),
         position: GeoLatLon::from_degrees(50.823, 6.186),
         altitude_msl: Some(MslAltitude::new(Length::from_meters(200.0))),
         traffic_type: TrafficType::Glider,
@@ -58,7 +58,7 @@ fn projects_pflaa_with_typed_reference_values() {
 
     assert_eq!(
         target.id,
-        TrafficTargetId::new(TrafficTargetIdType::Flarm, 0xDD8F12)
+        TrafficTargetId::new(TrafficTargetIdType::Address, 0xDD8F12)
     );
     assert_abs_diff_eq!(distance.as_meters(), 1_414.214, epsilon = 0.001);
     assert_abs_diff_eq!(bearing.as_degrees(), 45.0, epsilon = 0.001);
@@ -153,7 +153,7 @@ fn replaces_a_target_and_resets_its_stale_state() {
         &mut changes,
     );
     let stale = state.expire(Timestamp::from_millis(5_000));
-    assert!(stale.upserts[&id].stale);
+    assert!(stale.upserts[&id].target.stale);
 
     let mut replacement = target(1);
     replacement.position = GeoLatLon::from_degrees(51.0, 7.0);
@@ -164,8 +164,8 @@ fn replaces_a_target_and_resets_its_stale_state() {
     let at = Timestamp::from_millis(6_000);
     state.observe(replacement, at, Uncorrected, &mut changes);
 
-    assert_eq!(changes.upserts[&id], replacement);
-    assert!(!changes.upserts[&id].stale);
+    assert_eq!(changes.upserts[&id].target, replacement);
+    assert!(!changes.upserts[&id].target.stale);
 }
 
 #[test]
@@ -183,7 +183,7 @@ fn keeps_a_target_fresh_before_the_stale_boundary() {
 }
 
 #[test]
-fn identical_observation_refreshes_the_stale_deadline_without_an_upsert() {
+fn identical_observation_refreshes_the_position_age_and_the_stale_deadline() {
     let mut state = TrafficState::default();
     let target = target(1);
     state.observe(
@@ -201,12 +201,12 @@ fn identical_observation_refreshes_the_stale_deadline_without_an_upsert() {
         &mut changes,
     );
 
-    assert!(changes.upserts.is_empty());
+    assert!(changes.upserts.contains_key(&target.id));
     assert!(changes.removed.is_empty());
     let fresh = state.expire(Timestamp::from_millis(5_999));
     assert!(fresh.upserts.is_empty());
     let stale = state.expire(Timestamp::from_millis(6_000));
-    assert!(stale.upserts[&target.id].stale);
+    assert!(stale.upserts[&target.id].target.stale);
 }
 
 #[test]
@@ -234,7 +234,7 @@ fn an_older_observation_does_not_replace_or_refresh_a_target() {
     assert!(changes.upserts.is_empty());
     assert!(changes.removed.is_empty());
     let stale = state.expire(Timestamp::from_millis(7_000));
-    assert!(stale.upserts[&current.id].stale);
+    assert!(stale.upserts[&current.id].target.stale);
 }
 
 #[test]
@@ -243,22 +243,22 @@ fn marks_and_removes_targets_at_exact_boundaries() {
     let mut changes = TrafficChanges::default();
     let target = target(1);
     state.observe(target, Timestamp::from_millis(0), Uncorrected, &mut changes);
-    assert!(!changes.upserts[&target.id].stale);
+    assert!(!changes.upserts[&target.id].target.stale);
 
     let stale = state.expire(Timestamp::from_millis(5_000));
-    assert!(stale.upserts[&target.id].stale);
+    assert!(stale.upserts[&target.id].target.stale);
     assert!(stale.removed.is_empty());
 
     let repeated_stale = state.expire(Timestamp::from_millis(6_000));
     assert!(repeated_stale.upserts.is_empty());
     assert!(repeated_stale.removed.is_empty());
 
-    let retained = state.expire(Timestamp::from_millis(29_999));
-    assert!(retained.upserts.is_empty());
+    let retained = state.expire(Timestamp::from_millis(3_599_999));
+    assert_some_eq!(retained.upserts[&target.id].old_minutes, 59);
     assert!(retained.removed.is_empty());
     assert_eq!(state.snapshot().len(), 1);
 
-    let removed = state.expire(Timestamp::from_millis(30_000));
+    let removed = state.expire(Timestamp::from_millis(3_600_000));
     assert!(removed.upserts.is_empty());
     assert_eq!(
         removed.removed.into_iter().collect::<Vec<_>>(),
@@ -268,13 +268,13 @@ fn marks_and_removes_targets_at_exact_boundaries() {
 }
 
 #[test]
-fn removal_wins_when_the_first_tick_crosses_both_boundaries() {
+fn removal_wins_when_the_first_tick_crosses_all_boundaries() {
     let mut state = TrafficState::default();
     let mut changes = TrafficChanges::default();
     let target = target(1);
     state.observe(target, Timestamp::from_millis(0), Uncorrected, &mut changes);
 
-    let expired = state.expire(Timestamp::from_millis(30_000));
+    let expired = state.expire(Timestamp::from_millis(3_600_000));
 
     assert!(expired.upserts.is_empty());
     assert_eq!(
@@ -309,7 +309,7 @@ fn orders_snapshots_and_deltas_by_target_id() {
     assert_eq!(snapshot_ids, vec![1, 2, 3]);
     assert_eq!(upsert_ids, vec![1, 2, 3]);
 
-    let expired = state.expire(Timestamp::from_millis(30_000));
+    let expired = state.expire(Timestamp::from_millis(3_600_000));
     let removed_ids = expired
         .removed
         .into_iter()
@@ -322,41 +322,47 @@ fn orders_snapshots_and_deltas_by_target_id() {
 fn projects_ordered_and_mutually_exclusive_traffic_deltas() {
     let state = TrafficState::default();
     let mut changes = TrafficChanges::default();
-    changes.upsert(target(3));
-    changes.upsert(target(1));
-    changes.upsert(target(2));
+    let stored = |value| StoredTrafficTarget {
+        target: target(value),
+        observed_at: Timestamp::default(),
+        position_epoch: None,
+        position_observed_at: Timestamp::default(),
+        position_delay: Duration::ZERO,
+        ogn_utc: None,
+        old_minutes: None,
+    };
+    changes.upsert(stored(3));
+    changes.upsert(stored(1));
+    changes.upsert(stored(2));
     changes.remove(target(2).id);
-    changes.upsert(target(2));
+    changes.upsert(stored(2));
     changes.remove(target(4).id);
 
-    let delta = assert_some!(state.published_delta(changes, &FlarmnetDatabase::default()));
+    let delta = assert_some!(state.published_delta(
+        changes,
+        &FlarmnetDatabase::default(),
+        Timestamp::default()
+    ));
     let upsert_ids = delta
         .upserts
         .into_iter()
         .map(|target| target.id)
         .collect::<Vec<_>>();
 
-    assert_eq!(
-        upsert_ids,
-        vec!["flarm:000001", "flarm:000002", "flarm:000003"]
-    );
-    assert_eq!(delta.removed, vec!["flarm:000004"]);
+    assert_eq!(upsert_ids, vec!["000001", "000002", "000003"]);
+    assert_eq!(delta.removed, vec!["000004"]);
 }
 
 #[test]
-fn formats_canonical_wire_target_ids() {
+fn converts_target_ids_to_text_and_back() {
     for (id, expected) in [
         (
             TrafficTargetId::new(TrafficTargetIdType::Random, 0x000001),
             "random:000001",
         ),
         (
-            TrafficTargetId::new(TrafficTargetIdType::Icao, 0xABCDEF),
-            "icao:ABCDEF",
-        ),
-        (
-            TrafficTargetId::new(TrafficTargetIdType::Flarm, 0x000123),
-            "flarm:000123",
+            TrafficTargetId::new(TrafficTargetIdType::Address, 0x000123),
+            "000123",
         ),
         (
             TrafficTargetId::new(TrafficTargetIdType::Other(7), 0x000123),
@@ -364,19 +370,26 @@ fn formats_canonical_wire_target_ids() {
         ),
     ] {
         assert_eq!(id.to_string(), expected);
+        assert_ok_eq!(TrafficTargetId::try_from(expected.to_owned()), id);
+    }
+    for invalid in [
+        "",
+        "12345",
+        "12345G",
+        ":000123",
+        "flarm:000123",
+        "other:000123",
+    ] {
+        assert_err!(TrafficTargetId::try_from(invalid.to_owned()));
     }
 }
 
 #[test]
-fn flarmnet_matches_only_flarm_and_icao_addresses() {
+fn flarmnet_does_not_match_random_and_other_ids() {
     let json = br#"[{"flarm_id":"ABC123","call_sign":"EL"}]"#;
     let database = assert_ok!(FlarmnetDatabase::from_json(json));
-    for id_type in [TrafficTargetIdType::Flarm, TrafficTargetIdType::Icao] {
-        let mut target = target(0xABC123);
-        target.id.id_type = id_type;
-        let record = assert_some!(target.publish(&database, None).flarmnet);
-        assert_eq!(record.call_sign, "EL");
-    }
+    let record = assert_some!(target(0xABC123).publish(&database, None).flarmnet);
+    assert_eq!(record.call_sign, "EL");
     for id_type in [TrafficTargetIdType::Random, TrafficTargetIdType::Other(4)] {
         let mut target = target(0xABC123);
         target.id.id_type = id_type;
@@ -475,7 +488,7 @@ fn position_epochs_do_not_cross_clock_source_or_expiry_resets() {
                 Aligned { source, epoch: 10 }
             }
             _ => {
-                state.expire(Timestamp::from_millis(30_000));
+                state.expire(Timestamp::from_millis(60_000));
                 Aligned { source, epoch: 10 }
             }
         };
@@ -483,7 +496,7 @@ fn position_epochs_do_not_cross_clock_source_or_expiry_resets() {
         next.position = original
             .position
             .destination(Angle::ZERO, Length::from_meters(40.));
-        state.observe(next, Timestamp::from_millis(31_000), epoch, &mut changes);
+        state.observe(next, Timestamp::from_millis(61_000), epoch, &mut changes);
         assert_eq!(state.snapshot(), vec![next]);
     }
 }

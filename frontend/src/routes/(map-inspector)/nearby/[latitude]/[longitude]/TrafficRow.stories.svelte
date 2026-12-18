@@ -6,7 +6,7 @@
   import { trafficTarget } from '#lib/traffic.fixture.js';
   import TrafficRow from './TrafficRow.svelte';
 
-  const ID = 'flarm:DD1234';
+  const ID = 'DD1234';
   const target = trafficTarget(ID, {
     altitudeMslMeters: 1480,
     trafficType: 'towPlane',
@@ -80,6 +80,17 @@
 <Story
   name="Stale"
   args={{ traffic: { id: ID, target: { ...target, stale: true }, available: true } }}
+/>
+
+<Story
+  name="Old"
+  args={{
+    traffic: {
+      id: ID,
+      target: { ...target, stale: true, old: true, positionAgeSeconds: 750 },
+      available: true,
+    },
+  }}
 />
 <Story name="Unavailable" args={{ traffic: { id: ID, target, available: false } }} />
 <Story

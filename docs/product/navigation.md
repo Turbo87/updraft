@@ -48,10 +48,10 @@ Bearing and distance remain available. Terrain inventory changes trigger a
 new sample. A result for different target coordinates cannot change the
 current arrival margin.
 
-A traffic target follows its ID, which includes the ID type. The bar shows
+A traffic target follows its ID, also when its source changes. The bar shows
 relative altitude instead of arrival margin. Missing target or ownship
-altitude makes this value unavailable. A retained report becomes stale
-after five seconds. The bar shows the age of its position report. The
+altitude makes this value unavailable. A direct report becomes stale after five
+seconds, and an OGN report after 60 seconds. The bar shows the age of its position report. The
 selected report remains available during the session after the ordinary
 traffic list removes it. Fresh reports resume live guidance.
 

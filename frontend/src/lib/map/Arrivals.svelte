@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { Map, MapEventType } from 'maplibre-gl';
-  import type { ArrivalViewport, UpdraftClient } from '#lib/client/index.js';
+  import type { MapViewport, UpdraftClient } from '#lib/client/index.js';
   import type { AltitudeUnit } from '#lib/units.js';
 
   import { GeoJSONSource } from 'svelte-maplibre-gl';
@@ -31,7 +31,7 @@
     let reportReady = readinessListener;
     reportReady(false);
     data = null;
-    function bounds(): ArrivalViewport {
+    function bounds(): MapViewport {
       let bounds = currentMap.getBounds();
       return [bounds.getWest(), bounds.getSouth(), bounds.getEast(), bounds.getNorth()];
     }

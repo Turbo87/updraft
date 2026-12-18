@@ -12,7 +12,7 @@ import '../../../../../app.css';
 import { trafficTarget } from '#lib/traffic.fixture.js';
 import TrafficRow from './TrafficRow.svelte';
 
-const ID = 'flarm:ABC123';
+const ID = 'ABC123';
 const ownship: GpsInstruments = {
   position: { latitudeDegrees: 50, longitudeDegrees: 6 },
   altitudeMeters: 1000,
@@ -60,7 +60,7 @@ describe('TrafficRow.svelte', () => {
 
     await expect
       .element(page.getByRole('link', { name: /TOW · D-EFGH/ }))
-      .toHaveAttribute('href', '/traffic/flarm:ABC123');
+      .toHaveAttribute('href', '/traffic/ABC123');
   });
 
   it('shows the pilot and the aircraft model', async () => {
@@ -112,10 +112,18 @@ describe('TrafficRow.svelte', () => {
     await expect.element(page.getByText('Jane Doe · Robin DR400 · Unavailable')).toBeVisible();
   });
 
+  it('shows the age instead of the altitude for an old position', async () => {
+    let old = { ...glider, stale: true, old: true, positionAgeSeconds: 750 };
+    await renderRow({ traffic: { id: ID, target: old, available: true } });
+
+    await expect.element(page.getByText('12 min', { exact: true })).toBeVisible();
+    await expect.element(page.getByRole('link')).not.toHaveTextContent(/\d\s*m(\/s)?\b(?!in)/);
+  });
+
   it('shows the traffic ID for a target without data', async () => {
     await renderRow({ traffic: { id: ID, target: null, available: false } });
 
-    await expect.element(page.getByRole('link')).toHaveTextContent(/FLARM ABC123\s*Unavailable/);
+    await expect.element(page.getByRole('link')).toHaveTextContent(/ABC123\s*Unavailable/);
   });
 
   it('shows the average climb above the relative altitude for a glider', async () => {

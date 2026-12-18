@@ -43,8 +43,8 @@ for (let viewport of [
 }
 
 test('retries a failed unpin without re-pinning the target', async ({ page, app }) => {
-  await app.open('/traffic/icao:ABC123');
-  let traffic = { type: 'traffic', id: 'icao:ABC123' } as const;
+  await app.open('/traffic/ABC123');
+  let traffic = { type: 'traffic', id: 'ABC123' } as const;
   await app.emitPins([pinnedTarget(0, traffic)]);
   await app.queueNavigationReplies(false);
   await page.getByRole('button', { name: 'Unpin target', exact: true }).click();

@@ -28,7 +28,7 @@ it('matches fixed target snapshots by name and coordinate tolerance', () => {
 });
 
 it('matches traffic by full ID', () => {
-  let target = { type: 'traffic' as const, id: 'icao:ABC123' };
+  let target = { type: 'traffic' as const, id: 'ABC123' };
   expect(targetsMatch(target, { ...target })).toBe(true);
-  expect(targetsMatch(target, { ...target, id: 'flarm:ABC123' })).toBe(false);
+  expect(targetsMatch(target, { ...target, id: 'random:ABC123' })).toBe(false);
 });

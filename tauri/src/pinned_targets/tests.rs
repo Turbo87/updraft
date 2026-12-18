@@ -29,7 +29,7 @@ async fn ipc_persists_order_and_only_target_identity_then_removes_pins() {
     assert_eq!(assert_ok!(file.load()), vec![]);
     for target in [
         json!({"type":"waypoint","name":"Home","latitudeDegrees":50.,"longitudeDegrees":6.,"elevationMeters":100.}),
-        json!({"type":"traffic","id":"icao:ABC123"}),
+        json!({"type":"traffic","id":"ABC123"}),
         json!({"type":"mapPosition","latitudeDegrees":50.,"longitudeDegrees":6.}),
     ] {
         assert_eq!(
@@ -41,7 +41,7 @@ async fn ipc_persists_order_and_only_target_identity_then_removes_pins() {
     assert_eq!(saved.len(), 3);
     assert_eq!(
         assert_ok!(serde_json::to_value(&saved[1])),
-        json!({"id":1,"target":{"type":"traffic","id":"icao:ABC123"}})
+        json!({"id":1,"target":{"type":"traffic","id":"ABC123"}})
     );
     let mut restored = updraft_core::Core::new(SettingsSnapshot::default());
     assert_ok!(
@@ -68,7 +68,7 @@ async fn ipc_persists_order_and_only_target_identity_then_removes_pins() {
             app.state::<crate::navigation::NavigationFile>()
                 .load_recents()
         ))),
-        json!([{"type":"traffic","id":"icao:ABC123"}])
+        json!([{"type":"traffic","id":"ABC123"}])
     );
     assert_err!(invoke(
         &app,
@@ -84,7 +84,7 @@ async fn failed_save_keeps_live_pins_and_retry_saves_the_current_list() {
     let app = app();
     let file = app.state::<PinnedTargetsFile>();
     assert_ok!(std::fs::create_dir(&file.path));
-    let target = json!({"target":{"type":"traffic","id":"icao:ABC123"}});
+    let target = json!({"target":{"type":"traffic","id":"ABC123"}});
     assert_eq!(
         assert_ok!(invoke(&app, "pin_target", target.clone())),
         json!(false)

@@ -9,6 +9,8 @@
   type Props = {
     enabled: boolean;
     setEnabled: (enabled: boolean) => Promise<void>;
+    ognTraffic: boolean;
+    setOgnTraffic: (enabled: boolean) => Promise<void>;
     relativeAltitudeDistance: RelativeAltitudeDistance;
     distanceUnit: DistanceUnit;
     setRelativeAltitudeDistance: (distance: RelativeAltitudeDistance) => Promise<void>;
@@ -17,6 +19,8 @@
   let {
     enabled,
     setEnabled,
+    ognTraffic,
+    setOgnTraffic,
     relativeAltitudeDistance,
     distanceUnit,
     setRelativeAltitudeDistance,
@@ -28,6 +32,21 @@
     distance={relativeAltitudeDistance}
     unit={distanceUnit}
     setDistance={setRelativeAltitudeDistance}
+  />
+  <AsyncRadioList
+    name="ogn-traffic"
+    legend={m.ogn_traffic_label()}
+    options={[
+      {
+        value: 'enabled',
+        label: m.ogn_traffic_enabled(),
+        description: m.ogn_traffic_description(),
+      },
+      { value: 'disabled', label: m.ogn_traffic_disabled() },
+    ]}
+    value={ognTraffic ? 'enabled' : 'disabled'}
+    onChange={(value) => setOgnTraffic(value === 'enabled')}
+    errorMessage={m.ogn_traffic_change_failed}
   />
   <AsyncRadioList
     name="flarm-position-correction"

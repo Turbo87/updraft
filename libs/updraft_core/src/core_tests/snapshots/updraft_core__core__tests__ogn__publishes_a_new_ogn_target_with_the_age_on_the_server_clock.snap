@@ -1,0 +1,26 @@
+---
+source: libs/updraft_core/src/core_tests/ogn.rs
+expression: "upserts[0]"
+---
+{
+  "ognName": "AB",
+  "id": "ABC123",
+  "source": "ogn",
+  "position": {
+    "latitudeDegrees": 50.00600000000001,
+    "longitudeDegrees": 7.0
+  },
+  "altitudeMslMeters": 1200.0,
+  "climb": {
+    "average20s": 1.5,
+    "average30s": 1.5,
+    "normalizedEma": 1.5,
+    "smoothed20s": 1.5
+  },
+  "trafficType": "glider",
+  "trackDegrees": 270.0,
+  "alarmLevel": "none",
+  "stale": false,
+  "old": false,
+  "positionAgeSeconds": 4
+}

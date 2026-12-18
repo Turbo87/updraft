@@ -42,14 +42,14 @@
     value: {
       type: 'snapshot',
       value: [
-        trafficTarget('flarm:000001', {
+        trafficTarget('000001', {
           position: { latitudeDegrees: 50.826, longitudeDegrees: 6.18 },
           altitudeMslMeters: 350,
           broadcastIdentity: { callsign: 'AB' },
           climb: { average20s: 2.1, average30s: 2.1, normalizedEma: 2.1, smoothed20s: 2.1 },
           trackDegrees: 45,
         }),
-        trafficTarget('flarm:000002', {
+        trafficTarget('000002', {
           position: { latitudeDegrees: 50.819, longitudeDegrees: 6.19 },
           altitudeMslMeters: 280,
           broadcastIdentity: { callsign: 'XY' },
@@ -58,32 +58,39 @@
           trackDegrees: 225,
           alarmLevel: 'important',
         }),
-        trafficTarget('flarm:000003', {
+        trafficTarget('000003', {
           position: { latitudeDegrees: 50.83, longitudeDegrees: 6.2 },
           altitudeMslMeters: 420,
           trafficType: 'balloon',
           trackDegrees: 90,
           alarmLevel: 'low',
         }),
-        trafficTarget('flarm:000004', {
+        trafficTarget('000004', {
           position: { latitudeDegrees: 50.814, longitudeDegrees: 6.176 },
           altitudeMslMeters: 230,
           trafficType: 'pistonAircraft',
           trackDegrees: null,
         }),
-        trafficTarget('flarm:000005', {
+        trafficTarget('000005', {
           position: { latitudeDegrees: 50.835, longitudeDegrees: 6.17 },
           altitudeMslMeters: 510,
           trafficType: 'helicopter',
           trackDegrees: 135,
           alarmLevel: 'urgent',
-          stale: true,
         }),
-        trafficTarget('flarm:000006', {
+        trafficTarget('000006', {
           position: { latitudeDegrees: 50.81, longitudeDegrees: 6.205 },
           altitudeMslMeters: null,
           trafficType: 'airship',
           trackDegrees: 315,
+          stale: true,
+        }),
+        trafficTarget('000007', {
+          position: { latitudeDegrees: 50.832, longitudeDegrees: 6.185 },
+          broadcastIdentity: { callsign: 'OLD' },
+          stale: true,
+          old: true,
+          positionAgeSeconds: 750,
         }),
       ],
     },

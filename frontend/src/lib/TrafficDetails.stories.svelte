@@ -14,7 +14,7 @@
   import { trafficTarget } from '#lib/traffic.fixture.js';
   import TrafficDetails from '../routes/traffic/[id]/TrafficDetails.svelte';
 
-  const target = trafficTarget('flarm:DDX7A2', {
+  const target = trafficTarget('DDX7A2', {
     position: { latitudeDegrees: 50.82902, longitudeDegrees: 6.24417 },
     altitudeMslMeters: 1180,
     climb: { average20s: 2.1, average30s: 0, normalizedEma: -0.5, smoothed20s: 1.5 },
@@ -23,7 +23,7 @@
 
   const identifiedTarget = {
     ...target,
-    id: 'flarm:ABC123',
+    id: 'ABC123',
     flarmnet: {
       flarmId: 'ABC123',
       callSign: 'EL',
@@ -114,8 +114,19 @@
       ...target,
       altitudeMslMeters: null,
       trackDegrees: null,
-      alarmLevel: 'important',
       stale: true,
+    }),
+  }}
+/>
+
+<Story
+  name="OGN target"
+  args={{
+    traffic: createTrafficStore({
+      ...target,
+      source: 'ogn',
+      ognName: 'AB',
+      positionAgeSeconds: 4,
     }),
   }}
 />

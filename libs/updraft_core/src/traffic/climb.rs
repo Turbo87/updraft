@@ -10,7 +10,10 @@ use updraft_units::Length;
 
 #[derive(Clone, Copy, Debug, Default)]
 pub struct TrafficMotion {
-    /// Same-device GPS time, unwrapped across midnight, for corrected altitude samples.
+    /// The time of the altitude sample on the clock of its source.
+    ///
+    /// Corrected altitude samples use the GPS time of the device, unwrapped across midnight.
+    /// OGN samples use the Unix time.
     pub gps_time: Option<Duration>,
     pub velocity: Option<Velocity>,
     pub wind: Option<Velocity>,
@@ -23,10 +26,18 @@ enum SampleClock {
     Reception,
 }
 
+/// The origin of the altitude samples. Samples from different sources are not averaged.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ClimbSource {
+    /// The reporting device and the source of the ownship altitude.
+    Direct(ExternalDeviceId, SourceId),
+    Ogn,
+}
+
 #[derive(Clone, Copy, Debug)]
 struct SampleTiming {
     received_at: Timestamp,
-    source: (ExternalDeviceId, SourceId),
+    source: ClimbSource,
     time: Duration,
     clock: SampleClock,
 }
@@ -51,7 +62,7 @@ impl TrafficClimb {
 
     pub fn observe(
         &mut self,
-        source: (ExternalDeviceId, SourceId),
+        source: ClimbSource,
         at: Timestamp,
         altitude: Length,
         motion: TrafficMotion,
@@ -115,7 +126,7 @@ mod tests {
 
     #[test]
     fn gps_sample_clock_ignores_duplicates_and_resets_on_rewind_or_clock_change() {
-        let source = (ExternalDeviceId(1), SourceId::InternalGps);
+        let source = ClimbSource::Direct(ExternalDeviceId(1), SourceId::InternalGps);
         let mut climb = TrafficClimb::default();
         let mut observe = |received, sample: Option<u64>, height| {
             climb.observe(
@@ -145,7 +156,7 @@ mod tests {
     fn compensates_reported_velocity_and_resets_with_the_altitude_source() {
         use crate::climb::Velocity;
         use updraft_units::{Angle, Speed};
-        let source = (ExternalDeviceId(1), SourceId::InternalGps);
+        let source = ClimbSource::Direct(ExternalDeviceId(1), SourceId::InternalGps);
         let mut climb = TrafficClimb::default();
         let fast = Velocity::from_track(Angle::ZERO, Speed::from_meters_per_second(40.));
         let slow = Velocity::from_track(Angle::ZERO, Speed::from_meters_per_second(30.));
@@ -172,7 +183,7 @@ mod tests {
             }
         ));
         approx::assert_abs_diff_eq!(estimates.normalized_ema, Speed::ZERO, epsilon = 1e-12);
-        let changed = (ExternalDeviceId(2), SourceId::InternalGps);
+        let changed = ClimbSource::Direct(ExternalDeviceId(2), SourceId::InternalGps);
         assert_none!(climb.observe(
             changed,
             Timestamp::from_millis(11_000),
@@ -188,8 +199,9 @@ mod tests {
     #[test]
     fn ignores_old_samples_before_checking_source_and_resets_on_altitude_source_change() {
         let mut climb = TrafficClimb::default();
-        let source = (ExternalDeviceId(1), SourceId::InternalGps);
-        let changed = (ExternalDeviceId(1), SourceId::External(ExternalDeviceId(2)));
+        let source = ClimbSource::Direct(ExternalDeviceId(1), SourceId::InternalGps);
+        let changed =
+            ClimbSource::Direct(ExternalDeviceId(1), SourceId::External(ExternalDeviceId(2)));
         let changed_altitude = Length::from_meters(900.0);
         assert_none!(climb.observe(
             source,

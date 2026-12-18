@@ -10,6 +10,10 @@ import type { UnitSettings } from "./UnitSettings";
 
 export type Settings = { flarmPositionCorrection: boolean, energyCompensation: boolean, climbAverageMethod: ClimbAverageMethod, hillshadeDirection: HillshadeDirection, trailColorMode: TrailColorMode, trailLength: TrailLength, trailDriftCompensation: boolean, relativeAltitudeDistance: RelativeAltitudeDistance, 
 /**
+ * Whether the shell requests traffic from OGN and the core uses it.
+ */
+ognTraffic: boolean, 
+/**
  * Whether the map advances the ownship symbol between GPS fixes.
  */
 ownshipDeadReckoning: boolean, 

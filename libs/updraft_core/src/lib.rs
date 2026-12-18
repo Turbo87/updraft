@@ -112,11 +112,11 @@ pub use input::{
     AddAircraft, AddAircraftConfiguration, AddExternalDevice, Bytes, ChangeAircraft, ChangeLoad,
     ChangePilot, ChangeSetting, ConnectionChanged, DeleteExternalDevice, EditExternalDevice,
     GetAirspaceSnapshot, GetFlarmnetDatabase, GetGlideSnapshot, GetWaypointCatalog,
-    GetWaypointSnapshot, Input, InternalGps, RemoveAircraft, RemoveAircraftConfiguration,
-    ReorderExternalDevices, ReplaceAirspaceCatalog, ReplaceFlarmnetDatabase,
-    ReplaceWaypointCatalog, SelectAircraft, SetBugs, SetEnergyCompensation,
-    SetExternalDeviceEnabled, SetFlarmPositionCorrection, SetMacCready, SetQnh, SetTankWater,
-    SetWater, SetWaterDump, Start, TerrainElevation, Tick, Update, UtcTick,
+    GetWaypointSnapshot, Input, InternalGps, OgnTraffic, RemoveAircraft,
+    RemoveAircraftConfiguration, ReorderExternalDevices, ReplaceAirspaceCatalog,
+    ReplaceFlarmnetDatabase, ReplaceWaypointCatalog, SelectAircraft, SetBugs,
+    SetEnergyCompensation, SetExternalDeviceEnabled, SetFlarmPositionCorrection, SetMacCready,
+    SetQnh, SetTankWater, SetWater, SetWaterDump, Start, TerrainElevation, Tick, Update, UtcTick,
 };
 pub use load::{
     BaggageMass, InvalidBaggageMass, Load, LoadChange, MassItem, MassPart, PublishedLoad,
@@ -145,9 +145,9 @@ pub use topic::{
     Topic, Trail, TrailSample,
 };
 pub use traffic::{
-    FlarmBroadcastIdentity, PublishedTrafficTarget, TrafficAlarmLevel, TrafficChanges,
-    TrafficDelta, TrafficState, TrafficTarget, TrafficTargetId, TrafficTargetIdType, TrafficType,
-    TrafficUpdate, target_from_pflaa,
+    FlarmBroadcastIdentity, OgnReport, PublishedTrafficTarget, TrafficAlarmLevel, TrafficChanges,
+    TrafficDelta, TrafficSource, TrafficState, TrafficTarget, TrafficTargetId, TrafficTargetIdType,
+    TrafficType, TrafficUpdate, target_from_pflaa,
 };
 pub use trail_length::{InvalidTrailLength, TrailLength};
 pub use values_of_the_day::{RestoreValuesOfTheDay, ValuesOfTheDay};

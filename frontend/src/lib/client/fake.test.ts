@@ -301,7 +301,7 @@ it('delivers download snapshots until each subscription closes', async () => {
 it('records navigation commands and replies with queued results without publishing', async () => {
   let client = new FakeClient();
   let onTopic = observeTopicChanges(client);
-  let target = { type: 'traffic', id: 'icao:ABC123' } as const;
+  let target = { type: 'traffic', id: 'ABC123' } as const;
   client.queueNavigationReplies(false);
 
   let replies = [

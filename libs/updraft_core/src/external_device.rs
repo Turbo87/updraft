@@ -1,10 +1,11 @@
-use crate::Topic;
 use crate::connection::{ConnectionSpec, ExternalDeviceId};
 use crate::connection_diagnostics::ConnectionDiagnostics;
 use crate::decoder::Decoder;
 use crate::ownship::GpsCandidate;
 use crate::ownship::Timed;
+use crate::traffic::TrafficTargetId;
 use crate::traffic::reference::FlarmReference;
+use crate::{RadioId, Topic};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
 use updraft_units::{PressureAltitude, Speed};
@@ -25,6 +26,12 @@ pub struct PublishedExternalDevice {
     pub device_id: ExternalDeviceId,
     #[serde(flatten)]
     pub config: ExternalDeviceConfig,
+    /// The address that the device transmits for the own aircraft.
+    ///
+    /// It is missing if the device did not report it, or if the address is random.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub flarm_radio_id: Option<RadioId>,
 }
 
 #[derive(Debug)]
@@ -37,6 +44,9 @@ pub struct ExternalDevice {
     pub flarm_reference: FlarmReference,
     pub pressure_altitude: Option<Timed<PressureAltitude>>,
     pub true_airspeed: Option<Timed<Speed>>,
+    /// The identity that the device transmits for the own aircraft, or `None` until the
+    /// device reports it.
+    pub own_traffic_id: Option<TrafficTargetId>,
 }
 
 impl ExternalDevice {
@@ -47,6 +57,7 @@ impl ExternalDevice {
         self.flarm_reference = FlarmReference::default();
         self.pressure_altitude = None;
         self.true_airspeed = None;
+        self.own_traffic_id = None;
     }
 }
 
@@ -89,6 +100,7 @@ impl ExternalDevices {
                 flarm_reference: FlarmReference::default(),
                 pressure_altitude: None,
                 true_airspeed: None,
+                own_traffic_id: None,
             });
         }
         external_devices
@@ -124,6 +136,7 @@ impl ExternalDevices {
             flarm_reference: FlarmReference::default(),
             pressure_altitude: None,
             true_airspeed: None,
+            own_traffic_id: None,
         });
         device_id
     }
@@ -186,6 +199,7 @@ impl ExternalDevices {
             .map(|device| PublishedExternalDevice {
                 device_id: device.device_id,
                 config: device.config.clone(),
+                flarm_radio_id: device.own_traffic_id.and_then(TrafficTargetId::radio_id),
             })
             .collect()
     }

@@ -7,11 +7,18 @@
   import { m } from '#lib/paraglide/messages.js';
   import { getLocale } from '#lib/paraglide/runtime.js';
   import PinTargetButton from '#lib/PinTargetButton.svelte';
+  import OwnAircraftButton from './OwnAircraftButton.svelte';
   import TrafficDetails from './TrafficDetails.svelte';
 
-  const { client, instruments, settings, traffic } = getAppContext();
+  const { aircraft, client, instruments, settings, traffic } = getAppContext();
   const trafficId = $derived(page.params.id);
   const locale = $derived(settings.current.locale ?? getLocale());
+
+  /** The address of the target, or `null` for an ID with a type prefix such as `random:`. */
+  const radioId = $derived(trafficId && !trafficId.includes(':') ? trafficId : null);
+  const activeAircraft = $derived(
+    aircraft.current?.aircraft.find(({ id }) => id === aircraft.current?.activeAircraftId),
+  );
 
   let navigationError = $state(false);
   let navigating = $state(false);
@@ -39,6 +46,7 @@
 <TrafficDetails
   onNavigate={navigate}
   {pinAction}
+  {ownAircraftAction}
   {navigationError}
   {navigating}
   backLabel={m.traffic_back()}
@@ -53,3 +61,16 @@
 {#snippet pinAction()}{#if trafficId}<PinTargetButton
       target={{ type: 'traffic', id: trafficId }}
     />{/if}{/snippet}
+
+{#snippet ownAircraftAction()}
+  {#if activeAircraft && radioId}
+    <OwnAircraftButton
+      marked={activeAircraft.radioIds.includes(radioId)}
+      onChange={(marked) =>
+        client.changeAircraft(activeAircraft.id, {
+          type: marked ? 'addRadioId' : 'removeRadioId',
+          radioId,
+        })}
+    />
+  {/if}
+{/snippet}

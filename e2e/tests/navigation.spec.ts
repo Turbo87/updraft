@@ -76,14 +76,14 @@ test('selects traffic by ID and shows an unavailable suffix without a saved posi
   page,
   app,
 }) => {
-  await app.open('/traffic/icao:ABC123');
+  await app.open('/traffic/ABC123');
   await page.getByRole('button', { name: 'Navigate to traffic' }).click();
   await expect(page).toHaveURL('/');
-  let traffic = { type: 'traffic', id: 'icao:ABC123' } as const;
+  let traffic = { type: 'traffic', id: 'ABC123' } as const;
   expect(await app.navigationCommands()).toEqual([['setNavigationTarget', traffic]]);
   await app.emitNavigation(traffic);
   let bar = page.getByRole('link', { name: 'Target details' });
-  await expect(bar).toContainText('icao:ABC123 (n/a)');
+  await expect(bar).toContainText('ABC123 (n/a)');
 });
 
 test('reports navigation changes that were not saved', async ({ page, app }) => {
@@ -162,12 +162,12 @@ test('recent details wait for restored history and keep the selected snapshot', 
   let restored = { ...home, name: 'Restored' };
   await app.emit({ topic: 'recentTargets', value: [restored] });
   await expect(page.getByRole('heading', { name: 'Restored', exact: true })).toBeVisible();
-  let traffic = { type: 'traffic', id: 'icao:ABC123' } as const;
+  let traffic = { type: 'traffic', id: 'ABC123' } as const;
   await app.emit({ topic: 'recentTargets', value: [traffic, restored] });
   await expect(page.getByRole('heading', { name: 'Restored', exact: true })).toBeVisible();
   await page.getByRole('link', { name: 'Navigation', exact: true }).click();
-  await expect(page.getByRole('link', { name: 'icao:ABC123', exact: true })).toHaveAttribute(
+  await expect(page.getByRole('link', { name: 'ABC123', exact: true })).toHaveAttribute(
     'href',
-    '/traffic/icao:ABC123',
+    '/traffic/ABC123',
   );
 });

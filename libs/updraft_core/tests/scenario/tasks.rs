@@ -34,7 +34,7 @@ fn replayed_nmea_positions_advance_the_task_while_a_goto_remains_selected() {
         core.apply(
             SetNavigationTarget(Some(NavigationTarget::Traffic {
                 id: updraft_core::TrafficTargetId::new(
-                    updraft_core::TrafficTargetIdType::Icao,
+                    updraft_core::TrafficTargetIdType::Address,
                     0xABC123
                 )
             })),
@@ -68,7 +68,7 @@ fn replayed_nmea_positions_advance_the_task_while_a_goto_remains_selected() {
         .response,
         NavigationTarget::Traffic {
             id: updraft_core::TrafficTargetId::new(
-                updraft_core::TrafficTargetIdType::Icao,
+                updraft_core::TrafficTargetIdType::Address,
                 0xABC123
             )
         }

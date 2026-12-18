@@ -32,7 +32,8 @@ Updraft stores these values with each aircraft:
 - A list of [radio IDs](../../CONTEXT.md), without the kind of each address.
 - The optional name of the type. It replaces the name from the preset.
 
-The radio IDs have no effect yet.
+The radio IDs of the active aircraft [hide the own aircraft](traffic.md#own-aircraft) from
+the traffic.
 
 ## Aircraft list
 
@@ -96,7 +97,8 @@ field again.
   aircraft database has for the registration.
 - **Radio IDs:** the pilot enters six hexadecimal digits. The page asks for the
   IDs of installed devices only, because the ID of a portable device does not
-  belong to the aircraft.
+  belong to the aircraft. The page marks an ID that a connected FLARM device transmits.
+  If the aircraft does not have this ID, one tap adds it.
 
 Updraft searches the [aircraft database](../../CONTEXT.md) for the stored
 registration. The page offers the competition IDs and the radio IDs that it

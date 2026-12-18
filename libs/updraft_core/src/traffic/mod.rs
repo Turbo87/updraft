@@ -1,16 +1,18 @@
 mod climb;
 mod correction;
+mod ogn;
 pub mod reference;
 mod velocity;
 
-use crate::ExternalDeviceId;
 use crate::climb::ClimbEstimates;
 use crate::ownship::SourceId;
 use crate::time::Timestamp;
 use crate::topic::LatLon;
-use climb::TrafficClimb;
+use crate::{ExternalDeviceId, RadioId, UtcInstant};
 pub use climb::TrafficMotion;
+use climb::{ClimbSource, TrafficClimb};
 pub use correction::FlarmCorrection;
+pub use ogn::OgnReport;
 use serde::Serialize;
 use std::collections::btree_map::Entry;
 use std::collections::{BTreeMap, BTreeSet};
@@ -23,13 +25,17 @@ use updraft_units::{Angle, Length, MslAltitude};
 
 const REFERENCE_HOLD: Duration = Duration::from_secs(2);
 pub const STALE_AFTER: Duration = Duration::from_secs(5);
-const REMOVE_AFTER: Duration = Duration::from_secs(30);
+pub const OLD_AFTER: Duration = Duration::from_secs(60);
+const REMOVE_AFTER: Duration = Duration::from_secs(60 * 60);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum TrafficTargetIdType {
     Random,
-    Icao,
-    Flarm,
+    /// An ICAO address or a fixed FLARM address.
+    ///
+    /// Both use one address space, so reports with either type can describe the same
+    /// aircraft.
+    Address,
     Other(u8),
 }
 
@@ -37,13 +43,16 @@ impl From<FlarmIdType> for TrafficTargetIdType {
     fn from(id_type: FlarmIdType) -> Self {
         match id_type {
             FlarmIdType::Random => Self::Random,
-            FlarmIdType::Icao => Self::Icao,
-            FlarmIdType::Flarm => Self::Flarm,
+            FlarmIdType::Icao | FlarmIdType::Flarm => Self::Address,
             FlarmIdType::Other(value) => Self::Other(value),
         }
     }
 }
 
+/// The identity of a traffic target.
+///
+/// The text form is the address with six hexadecimal digits, such as `DD1234`. A random
+/// or other type adds a prefix, such as `random:DD1234` or `other:7:DD1234`.
 #[derive(
     Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, serde::Deserialize,
 )]
@@ -57,21 +66,39 @@ impl TrafficTargetId {
     pub fn new(id_type: TrafficTargetIdType, value: u32) -> Self {
         Self { id_type, value }
     }
+
+    /// Returns the address of the aircraft.
+    ///
+    /// Returns `None` for a random or other ID type, or for a value with more than 24 bits.
+    pub fn radio_id(self) -> Option<RadioId> {
+        match self.id_type {
+            TrafficTargetIdType::Address => RadioId::from_address(self.value),
+            TrafficTargetIdType::Random | TrafficTargetIdType::Other(_) => None,
+        }
+    }
+}
+
+impl From<RadioId> for TrafficTargetId {
+    fn from(radio_id: RadioId) -> Self {
+        Self::new(TrafficTargetIdType::Address, radio_id.address())
+    }
 }
 
 impl TryFrom<String> for TrafficTargetId {
     type Error = &'static str;
     fn try_from(value: String) -> Result<Self, Self::Error> {
         let invalid = "Invalid traffic ID";
-        let (kind, hex) = value.rsplit_once(':').ok_or(invalid)?;
+        let (kind, hex) = match value.rsplit_once(':') {
+            Some((kind, hex)) => (Some(kind), hex),
+            None => (None, value.as_str()),
+        };
         if hex.len() != 6 || !hex.bytes().all(|byte| byte.is_ascii_hexdigit()) {
             return Err(invalid);
         }
         let id_type = match kind {
-            "random" => TrafficTargetIdType::Random,
-            "icao" => TrafficTargetIdType::Icao,
-            "flarm" => TrafficTargetIdType::Flarm,
-            _ => TrafficTargetIdType::Other(
+            None => TrafficTargetIdType::Address,
+            Some("random") => TrafficTargetIdType::Random,
+            Some(kind) => TrafficTargetIdType::Other(
                 kind.strip_prefix("other:")
                     .ok_or(invalid)?
                     .parse()
@@ -95,8 +122,7 @@ impl fmt::Display for TrafficTargetId {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self.id_type {
             TrafficTargetIdType::Random => write!(formatter, "random:{:06X}", self.value),
-            TrafficTargetIdType::Icao => write!(formatter, "icao:{:06X}", self.value),
-            TrafficTargetIdType::Flarm => write!(formatter, "flarm:{:06X}", self.value),
+            TrafficTargetIdType::Address => write!(formatter, "{:06X}", self.value),
             TrafficTargetIdType::Other(value) => {
                 write!(formatter, "other:{value}:{:06X}", self.value)
             }
@@ -186,6 +212,12 @@ struct StoredTrafficTarget {
     observed_at: Timestamp,
     position_epoch: Option<(ExternalDeviceId, i64)>,
     position_observed_at: Timestamp,
+    /// The age of the position when the core received it. It is zero for a direct report.
+    position_delay: Duration,
+    /// The time of an OGN position on the clock of the server, or `None` for a direct report.
+    ogn_utc: Option<UtcInstant>,
+    /// The age of the position in minutes, or `None` while the target is not old.
+    old_minutes: Option<u64>,
 }
 
 /// Whether this report can use the experimental FLARM position correction.
@@ -222,15 +254,34 @@ pub struct TrafficState {
     targets: BTreeMap<TrafficTargetId, StoredTrafficTarget>,
     climbs: BTreeMap<TrafficTargetId, TrafficClimb>,
     broadcast_identities: BTreeMap<TrafficTargetId, FlarmBroadcastIdentity>,
+    ogn_names: BTreeMap<TrafficTargetId, String>,
+    /// The identities of the own aircraft. Their targets are stored but not published.
+    own_ids: BTreeSet<TrafficTargetId>,
 }
 
 #[derive(Debug, Default, PartialEq)]
 pub struct TrafficChanges {
-    upserts: BTreeMap<TrafficTargetId, TrafficTarget>,
+    upserts: BTreeMap<TrafficTargetId, StoredTrafficTarget>,
     removed: BTreeSet<TrafficTargetId>,
 }
 
 impl TrafficState {
+    /// Hides the targets with these identities, and shows targets that are not hidden
+    /// anymore.
+    pub fn set_own_ids(&mut self, own_ids: BTreeSet<TrafficTargetId>) -> TrafficChanges {
+        let mut changes = TrafficChanges::default();
+        let previous = std::mem::replace(&mut self.own_ids, own_ids);
+        for id in previous.symmetric_difference(&self.own_ids) {
+            if let Some(stored) = self.targets.get(id) {
+                match self.own_ids.contains(id) {
+                    true => changes.remove(*id),
+                    false => changes.upsert(*stored),
+                }
+            }
+        }
+        changes
+    }
+
     pub fn observe_broadcast_identity(
         &mut self,
         id: TrafficTargetId,
@@ -248,7 +299,7 @@ impl TrafficState {
             }
         };
         if changed && let Some(stored) = self.targets.get(&id) {
-            changes.upsert(stored.target);
+            changes.upsert(*stored);
         }
     }
 
@@ -268,20 +319,22 @@ impl TrafficState {
         at: Timestamp,
         motion: TrafficMotion,
     ) {
-        target.climb = source
-            .zip(target.altitude_msl)
-            .and_then(|(source, altitude)| {
-                let meters = altitude.into_inner().as_meters();
-                if !meters.is_finite() {
-                    return None;
-                }
-                self.climbs.entry(target.id).or_default().observe(
-                    source,
-                    at,
-                    altitude.into_inner(),
-                    motion,
-                )
-            });
+        target.climb =
+            source
+                .zip(target.altitude_msl)
+                .and_then(|((device_id, altitude_source), altitude)| {
+                    let source = ClimbSource::Direct(device_id, altitude_source);
+                    let meters = altitude.into_inner().as_meters();
+                    if !meters.is_finite() {
+                        return None;
+                    }
+                    self.climbs.entry(target.id).or_default().observe(
+                        source,
+                        at,
+                        altitude.into_inner(),
+                        motion,
+                    )
+                });
     }
 
     pub fn observe(
@@ -327,41 +380,127 @@ impl TrafficState {
             }
         }
         target.stale = false;
+        let stored = StoredTrafficTarget {
+            target,
+            observed_at: at,
+            position_epoch,
+            position_observed_at,
+            position_delay: Duration::ZERO,
+            ogn_utc: None,
+            old_minutes: None,
+        };
         let changed = self
             .targets
-            .get(&target.id)
-            .is_none_or(|stored| stored.target != target);
-        self.targets.insert(
-            target.id,
-            StoredTrafficTarget {
-                target,
-                observed_at: at,
-                position_epoch,
-                position_observed_at,
-            },
-        );
+            .insert(target.id, stored)
+            .is_none_or(|previous| {
+                previous.target != target || previous.position_observed_at != position_observed_at
+            });
         if changed {
-            changes.upsert(target);
+            changes.upsert(stored);
         }
     }
 
+    /// Uses an OGN report if it is better than the current data of the target.
+    ///
+    /// A direct target keeps its data while it is fresh, and while its position is not older
+    /// than the OGN position. `server_utc` is the server time when the report arrived.
+    pub fn observe_ogn(
+        &mut self,
+        report: OgnReport,
+        server_utc: UtcInstant,
+        at: Timestamp,
+        changes: &mut TrafficChanges,
+    ) {
+        let id = TrafficTargetId::from(report.radio_id);
+        let delay = server_utc.saturating_since(report.utc);
+        let previous = self.targets.get(&id);
+        let better = previous.is_none_or(|previous| match previous.ogn_utc {
+            Some(utc) => report.utc > utc,
+            None => {
+                let silence = at.saturating_since(previous.observed_at);
+                silence >= STALE_AFTER && delay < previous.position_age(at)
+            }
+        });
+        if !better || delay >= REMOVE_AFTER {
+            return;
+        }
+        // The server sends no aircraft type, but it sends only gliders.
+        let traffic_type = previous
+            .map(|stored| stored.target.traffic_type)
+            .filter(|traffic_type| *traffic_type != TrafficType::Unknown)
+            .unwrap_or(TrafficType::Glider);
+
+        let motion = TrafficMotion {
+            gps_time: Some(report.utc.saturating_since(UtcInstant::UNIX_EPOCH)),
+            ..TrafficMotion::default()
+        };
+        let altitude = report.altitude_msl.into_inner();
+        let climb = self.climbs.entry(id).or_default();
+        let climb = climb.observe(ClimbSource::Ogn, at, altitude, motion);
+
+        match report.name {
+            Some(name) => self.ogn_names.insert(id, name),
+            None => self.ogn_names.remove(&id),
+        };
+        let mut stored = StoredTrafficTarget {
+            target: TrafficTarget {
+                id,
+                position: report.position,
+                altitude_msl: Some(report.altitude_msl),
+                climb: climb.or(Some(ClimbEstimates::from_reported(report.climb))),
+                traffic_type,
+                track: Some(report.track.normalized()),
+                alarm_level: TrafficAlarmLevel::None,
+                stale: false,
+            },
+            observed_at: at,
+            position_epoch: None,
+            position_observed_at: at,
+            position_delay: delay,
+            ogn_utc: Some(report.utc),
+            old_minutes: None,
+        };
+        stored.update_age(at);
+        self.targets.insert(id, stored);
+        changes.upsert(stored);
+    }
+
+    pub fn remove_ogn_targets(&mut self) -> TrafficChanges {
+        let mut changes = TrafficChanges::default();
+        self.ogn_names.clear();
+        self.targets.retain(|id, stored| {
+            let ogn = stored.ogn_utc.is_some();
+            if ogn {
+                changes.remove(*id);
+            }
+            !ogn
+        });
+        changes
+    }
+
+    /// Updates the targets for the time `at` and removes expired ones.
+    ///
+    /// An old target changes each minute, so that clients can show its age.
     pub fn expire(&mut self, at: Timestamp) -> TrafficChanges {
         self.climbs.retain(|_, climb| !climb.expired(at));
         let mut changes = TrafficChanges::default();
         let mut removed = Vec::new();
 
         for (id, stored) in &mut self.targets {
-            let elapsed = at.saturating_since(stored.observed_at);
-            if elapsed >= REMOVE_AFTER {
+            if stored.position_age(at) >= REMOVE_AFTER {
                 removed.push(*id);
-            } else if elapsed >= STALE_AFTER && !stored.target.stale {
-                stored.target.stale = true;
-                changes.upsert(stored.target);
+                continue;
+            }
+            let previous = *stored;
+            stored.update_age(at);
+            if *stored != previous {
+                changes.upsert(*stored);
             }
         }
 
         for id in removed {
             self.targets.remove(&id);
+            self.ogn_names.remove(&id);
             changes.remove(id);
         }
 
@@ -373,7 +512,7 @@ impl TrafficState {
         let mut changes = TrafficChanges::default();
         for stored in self.targets.values_mut() {
             if stored.target.climb.take().is_some() {
-                changes.upsert(stored.target);
+                changes.upsert(*stored);
             }
         }
         changes
@@ -383,36 +522,56 @@ impl TrafficState {
         self.targets.values().map(|stored| stored.target).collect()
     }
 
+    /// Returns the target with its position age at the time `at`, together with this time.
     pub fn navigation_observation(
         &self,
         id: TrafficTargetId,
         database: &FlarmnetDatabase,
+        at: Timestamp,
     ) -> Option<(PublishedTrafficTarget, Timestamp)> {
         let stored = self.targets.get(&id)?;
-        Some((
-            stored
-                .target
-                .publish(database, self.broadcast_identities.get(&id)),
-            stored.position_observed_at,
-        ))
+        Some((self.publish(stored, database, at), at))
     }
 
-    pub fn published_targets(&self, database: &FlarmnetDatabase) -> Vec<PublishedTrafficTarget> {
+    fn publish(
+        &self,
+        stored: &StoredTrafficTarget,
+        database: &FlarmnetDatabase,
+        at: Timestamp,
+    ) -> PublishedTrafficTarget {
+        let identity = self.broadcast_identities.get(&stored.target.id);
+        PublishedTrafficTarget {
+            ogn_name: self.ogn_names.get(&stored.target.id).cloned(),
+            source: match stored.ogn_utc {
+                Some(_) => TrafficSource::Ogn,
+                None => TrafficSource::Direct,
+            },
+            position_age_seconds: stored.position_age(at).as_secs(),
+            old: stored.old_minutes.is_some(),
+            ..stored.target.publish(database, identity)
+        }
+    }
+
+    /// Returns all targets except the own aircraft, with their position age at the time `at`.
+    pub fn published_targets(
+        &self,
+        database: &FlarmnetDatabase,
+        at: Timestamp,
+    ) -> Vec<PublishedTrafficTarget> {
         self.targets
             .values()
-            .map(|stored| {
-                stored
-                    .target
-                    .publish(database, self.broadcast_identities.get(&stored.target.id))
-            })
+            .filter(|stored| !self.own_ids.contains(&stored.target.id))
+            .map(|stored| self.publish(stored, database, at))
             .collect()
     }
 
     pub fn published_delta(
         &self,
-        changes: TrafficChanges,
+        mut changes: TrafficChanges,
         database: &FlarmnetDatabase,
+        at: Timestamp,
     ) -> Option<TrafficDelta> {
+        changes.upserts.retain(|id, _| !self.own_ids.contains(id));
         if changes.upserts.is_empty() && changes.removed.is_empty() {
             return None;
         }
@@ -420,8 +579,8 @@ impl TrafficState {
         Some(TrafficDelta {
             upserts: changes
                 .upserts
-                .into_values()
-                .map(|target| target.publish(database, self.broadcast_identities.get(&target.id)))
+                .values()
+                .map(|stored| self.publish(stored, database, at))
                 .collect(),
             removed: changes
                 .removed
@@ -433,9 +592,10 @@ impl TrafficState {
 }
 
 impl TrafficChanges {
-    fn upsert(&mut self, target: TrafficTarget) {
-        self.removed.remove(&target.id);
-        self.upserts.insert(target.id, target);
+    fn upsert(&mut self, stored: StoredTrafficTarget) {
+        let id = stored.target.id;
+        self.removed.remove(&id);
+        self.upserts.insert(id, stored);
     }
 
     fn remove(&mut self, id: TrafficTargetId) {
@@ -489,6 +649,16 @@ impl FlarmBroadcastIdentity {
     }
 }
 
+/// The origin of the position, altitude, track, and climb of a target.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(rename_all = "camelCase")]
+pub enum TrafficSource {
+    /// An external device received the aircraft.
+    Direct,
+    Ogn,
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
@@ -499,7 +669,12 @@ pub struct PublishedTrafficTarget {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts", ts(optional))]
     pub flarmnet: Option<FlarmnetRecord>,
+    /// The name from OGN, which is usually the competition ID.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub ogn_name: Option<String>,
     pub id: String,
+    pub source: TrafficSource,
     pub position: LatLon,
     pub altitude_msl_meters: Option<f64>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -509,6 +684,11 @@ pub struct PublishedTrafficTarget {
     pub track_degrees: Option<f64>,
     pub alarm_level: TrafficAlarmLevel,
     pub stale: bool,
+    /// Whether the position is at least 60 seconds old. An old target is also stale.
+    pub old: bool,
+    /// The age of the position when the core published the target.
+    #[cfg_attr(feature = "ts", ts(type = "number"))]
+    pub position_age_seconds: u64,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -532,7 +712,9 @@ impl From<TrafficTarget> for PublishedTrafficTarget {
         Self {
             broadcast_identity: None,
             flarmnet: None,
+            ogn_name: None,
             id: target.id.to_string(),
+            source: TrafficSource::Direct,
             position: LatLon {
                 latitude_degrees: target.position.latitude().as_degrees(),
                 longitude_degrees: target.position.longitude().as_degrees(),
@@ -545,6 +727,32 @@ impl From<TrafficTarget> for PublishedTrafficTarget {
             track_degrees: target.track.map(Angle::as_degrees),
             alarm_level: target.alarm_level,
             stale: target.stale,
+            old: false,
+            position_age_seconds: 0,
+        }
+    }
+}
+
+impl StoredTrafficTarget {
+    fn position_age(&self, at: Timestamp) -> Duration {
+        at.saturating_since(self.position_observed_at) + self.position_delay
+    }
+
+    fn update_age(&mut self, at: Timestamp) {
+        let position_age = self.position_age(at);
+        // OGN positions are normally some seconds old when they arrive.
+        let stale = match self.ogn_utc {
+            Some(_) => position_age >= OLD_AFTER,
+            None => at.saturating_since(self.observed_at) >= STALE_AFTER,
+        };
+        if stale {
+            self.target.stale = true;
+            // A FLARM device repeats a warning each second while it lasts.
+            self.target.alarm_level = TrafficAlarmLevel::None;
+        }
+        if position_age >= OLD_AFTER {
+            self.old_minutes = Some(position_age.as_secs() / 60);
+            self.position_epoch = None;
         }
     }
 }
@@ -557,7 +765,7 @@ impl TrafficTarget {
     ) -> PublishedTrafficTarget {
         let id = self.id;
         let flarmnet = match id.id_type {
-            TrafficTargetIdType::Flarm | TrafficTargetIdType::Icao => database.lookup(id.value),
+            TrafficTargetIdType::Address => database.lookup(id.value),
             TrafficTargetIdType::Random | TrafficTargetIdType::Other(_) => None,
         };
         PublishedTrafficTarget {

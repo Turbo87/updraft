@@ -609,6 +609,7 @@ mod tests {
             "trailLength": 60,
             "trailDriftCompensation": false,
             "relativeAltitudeDistance": 10000.0,
+            "ognTraffic": true,
             "ownshipDeadReckoning": true,
             "debugRecording": false,
             "locale": "de",
@@ -707,7 +708,7 @@ mod tests {
     #[test]
     fn non_empty_traffic_snapshot_serializes_typed_values_as_scalars() {
         let topic = Topic::Traffic(TrafficUpdate::Snapshot(vec![published_target(
-            TrafficTargetIdType::Flarm,
+            TrafficTargetIdType::Address,
         )]));
 
         insta::assert_json_snapshot!(topic);
@@ -716,8 +717,8 @@ mod tests {
     #[test]
     fn traffic_delta_serializes_complete_upserts_and_id_removals() {
         let topic = Topic::Traffic(TrafficUpdate::Delta(TrafficDelta {
-            upserts: vec![published_target(TrafficTargetIdType::Flarm)],
-            removed: vec!["icao:DEF456".into()],
+            upserts: vec![published_target(TrafficTargetIdType::Address)],
+            removed: vec!["DEF456".into()],
         }));
 
         insta::assert_json_snapshot!(topic);

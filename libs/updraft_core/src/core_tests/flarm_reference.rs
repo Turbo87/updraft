@@ -307,7 +307,7 @@ fn flarm_target_moves_only_when_a_new_position_report_arrives() {
     assert_eq!(traffic_snapshot(&core)[0].climb, climb);
     core.apply(Tick, at(6_000));
     assert!(traffic_snapshot(&core)[0].stale);
-    core.apply(Tick, at(31_000));
+    core.apply(Tick, at(3_601_000));
     assert!(traffic_snapshot(&core).is_empty());
 }
 
@@ -424,7 +424,8 @@ fn flarm_display_track_follows_adjusted_position_steps() {
             90.
         };
         assert_some_eq!(traffic_snapshot(&core)[0].track_degrees, expected);
-        let held = traffic_snapshot(&core);
+        let mut held = traffic_snapshot(&core);
+        held[0].position_age_seconds = 1;
         core.apply(Bytes::new(device, NEXT_FIX), at(2_000));
         assert_eq!(traffic_snapshot(&core), held);
     }

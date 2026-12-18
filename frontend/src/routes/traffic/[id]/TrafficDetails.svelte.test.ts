@@ -1,4 +1,4 @@
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 import { page } from 'vitest/browser';
 
@@ -23,7 +23,7 @@ it.each([413, 544, 915])('lays out traffic detail cards at width %s', async (wid
       value: {
         type: 'snapshot',
         value: [
-          trafficTarget('flarm:ABC123', {
+          trafficTarget('ABC123', {
             position: { latitudeDegrees: 50.82, longitudeDegrees: 6.24 },
             altitudeMslMeters: 1180,
             trackDegrees: 241,
@@ -33,7 +33,7 @@ it.each([413, 544, 915])('lays out traffic detail cards at width %s', async (wid
     });
     await render(TrafficDetails, {
       backLabel: 'Back',
-      id: 'flarm:ABC123',
+      id: 'ABC123',
       locale: 'en',
       onBack: () => {},
       instruments: new InstrumentsStore(),
@@ -66,7 +66,7 @@ it.each([413, 544, 915])('lays out traffic detail cards at width %s', async (wid
 
 it('shows available identity fields and follows database replacements', async () => {
   let traffic = new TrafficStore();
-  let target = trafficTarget('flarm:ABC123', {
+  let target = trafficTarget('ABC123', {
     position: { latitudeDegrees: 50.82, longitudeDegrees: 6.24 },
     altitudeMslMeters: 1180,
     trackDegrees: 241,
@@ -133,7 +133,7 @@ it('shows available identity fields and follows database replacements', async ()
 
 it('prefers broadcast identity fields and uses FlarmNet for missing fields', async () => {
   let traffic = new TrafficStore();
-  let target = trafficTarget('flarm:ABC123', {
+  let target = trafficTarget('ABC123', {
     position: { latitudeDegrees: 50.82, longitudeDegrees: 6.24 },
     altitudeMslMeters: 1180,
     trackDegrees: 241,
@@ -178,7 +178,7 @@ it('prefers broadcast identity fields and uses FlarmNet for missing fields', asy
 
 it('shows all signed climb estimates and updates their units and availability', async () => {
   let traffic = new TrafficStore();
-  let target = trafficTarget('flarm:ABC123', {
+  let target = trafficTarget('ABC123', {
     position: { latitudeDegrees: 50.82, longitudeDegrees: 6.24 },
     altitudeMslMeters: 1180,
     trackDegrees: 241,
@@ -239,4 +239,51 @@ it('shows all signed climb estimates and updates their units and availability', 
     value: { type: 'delta', value: { upserts: [{ ...target, climb: undefined }], removed: [] } },
   });
   await expect.poll(values).toEqual(['—', '—', '—', '—']);
+});
+
+it('advances the age of the position between two reports', async () => {
+  vi.useFakeTimers({ toFake: ['performance', 'setInterval', 'clearInterval'] });
+  try {
+    let traffic = new TrafficStore();
+    let target = trafficTarget('ABC123', { positionAgeSeconds: 57 });
+    traffic.apply({ topic: 'traffic', value: { type: 'snapshot', value: [target] } });
+    await render(TrafficDetails, {
+      backLabel: 'Back',
+      id: target.id,
+      locale: 'en',
+      onBack: () => {},
+      instruments: new InstrumentsStore(),
+      traffic,
+      units: metricUnits,
+    });
+    let age = page.getByRole('definition').filter({ hasText: /^\d+ (s|min)$/ });
+    await expect.element(age).toHaveTextContent('57 s');
+    vi.advanceTimersByTime(4_000);
+    await expect.element(age).toHaveTextContent('1 min');
+
+    let upserts = [{ ...target, positionAgeSeconds: 2 }];
+    traffic.apply({ topic: 'traffic', value: { type: 'delta', value: { upserts, removed: [] } } });
+    await expect.element(age).toHaveTextContent('2 s');
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it('shows the source of an OGN target and its name as the callsign', async () => {
+  let traffic = new TrafficStore();
+  let target = trafficTarget('ABC123', { source: 'ogn', ognName: 'AB' });
+  traffic.apply({ topic: 'traffic', value: { type: 'snapshot', value: [target] } });
+  await render(TrafficDetails, {
+    backLabel: 'Back',
+    id: target.id,
+    locale: 'en',
+    onBack: () => {},
+    instruments: new InstrumentsStore(),
+    traffic,
+    units: metricUnits,
+  });
+
+  await expect.element(page.getByText('OGN', { exact: true })).toBeVisible();
+  let identity = page.getByRole('region', { name: 'Identity' });
+  await expect.element(identity).toHaveTextContent(/Callsign\s*AB/);
 });

@@ -25,10 +25,10 @@ import type { BondedBluetoothDevices } from './bonded-bluetooth-devices';
 
 export type TopicListener = (topic: Topic) => void;
 /** Unwrapped map bounds: west, south, east, north, with east at least west. */
-export type ArrivalViewport = [number, number, number, number];
+export type MapViewport = [number, number, number, number];
 export type ArrivalUpdate = { generation: number; url: string };
 export type ArrivalSubscription = {
-  updateViewport(bounds: ArrivalViewport): Promise<void>;
+  updateViewport(bounds: MapViewport): Promise<void>;
   close(): Promise<void>;
 };
 export type BasemapStatus = {
@@ -171,10 +171,12 @@ export interface UpdraftClient {
   getTerrainFileDetails(sourceName: string): Promise<ManagedFileDetails>;
   /** Reports startup and worker failures through onError. Command promises report their own failures. */
   subscribeArrivals(
-    bounds: ArrivalViewport,
+    bounds: MapViewport,
     onUpdate: (update: ArrivalUpdate) => void,
     onError: (error: unknown) => void,
   ): ArrivalSubscription;
+  /** Sets the visible part of the map, for which the app requests OGN traffic. */
+  setTrafficViewport(bounds: MapViewport): Promise<void>;
   /** Adds an enabled external device. */
   addExternalDevice(spec: ConnectionSpec): Promise<ExternalDeviceId>;
   /** Queries the current platform-owned bonded Bluetooth state. */

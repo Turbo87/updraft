@@ -122,10 +122,11 @@ impl PinnedTargets {
         &mut self,
         traffic: &crate::TrafficState,
         flarmnet: &updraft_flarmnet::FlarmnetDatabase,
+        at: Timestamp,
     ) {
         for pin in &mut self.targets {
             if let NavigationTarget::Traffic { id } = pin.saved.target
-                && let Some(report) = traffic.navigation_observation(id, flarmnet)
+                && let Some(report) = traffic.navigation_observation(id, flarmnet, at)
             {
                 pin.report = Some(report);
             }

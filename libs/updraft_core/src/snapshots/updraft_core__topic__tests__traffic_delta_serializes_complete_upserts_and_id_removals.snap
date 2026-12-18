@@ -9,7 +9,8 @@ expression: topic
     "value": {
       "upserts": [
         {
-          "id": "flarm:ABC123",
+          "id": "ABC123",
+          "source": "direct",
           "position": {
             "latitudeDegrees": 50.832,
             "longitudeDegrees": 6.189
@@ -18,11 +19,13 @@ expression: topic
           "trafficType": "glider",
           "trackDegrees": 90.0,
           "alarmLevel": "low",
-          "stale": false
+          "stale": false,
+          "old": false,
+          "positionAgeSeconds": 0
         }
       ],
       "removed": [
-        "icao:DEF456"
+        "DEF456"
       ]
     }
   }

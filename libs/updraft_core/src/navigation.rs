@@ -2,6 +2,7 @@ use crate::{
     AltitudeInstrument, GlideSnapshot, LatLon, PublishedTrafficTarget, Timestamp, TrafficTargetId,
 };
 use serde::{Deserialize, Serialize};
+use std::time::Duration;
 use updraft_geo::LatLon as Position;
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -127,10 +128,7 @@ impl Navigation {
         let NavigationTarget::Traffic { id } = self.target else {
             return;
         };
-        if !matches!(
-            id.id_type,
-            crate::TrafficTargetIdType::Flarm | crate::TrafficTargetIdType::Icao
-        ) {
+        if id.id_type != crate::TrafficTargetIdType::Address {
             return;
         }
         self.traffic_name = database.lookup(id.value).and_then(|record| {
@@ -148,9 +146,10 @@ impl Navigation {
         report: Option<&(PublishedTrafficTarget, Timestamp)>,
         at: Timestamp,
     ) -> Self {
-        let traffic = report.map(|(report, observed_at)| {
-            let age = at.saturating_since(*observed_at);
-            let stale = report.stale || age >= crate::traffic::STALE_AFTER;
+        let traffic = report.map(|(report, published_at)| {
+            let position_age = Duration::from_secs(report.position_age_seconds);
+            let age = position_age + at.saturating_since(*published_at);
+            let stale = report.stale || age >= crate::traffic::OLD_AFTER;
             let name = report
                 .broadcast_identity
                 .as_ref()
@@ -170,6 +169,7 @@ impl Navigation {
                     })
                 })
                 .filter(|name| !name.is_empty())
+                .or(report.ogn_name.as_ref())
                 .cloned()
                 .unwrap_or_else(|| report.id.clone());
             let relative_altitude = glide

@@ -8,7 +8,8 @@ expression: topic
     "type": "snapshot",
     "value": [
       {
-        "id": "flarm:ABC123",
+        "id": "ABC123",
+        "source": "direct",
         "position": {
           "latitudeDegrees": 50.832,
           "longitudeDegrees": 6.189
@@ -17,7 +18,9 @@ expression: topic
         "trafficType": "glider",
         "trackDegrees": 90.0,
         "alarmLevel": "low",
-        "stale": false
+        "stale": false,
+        "old": false,
+        "positionAgeSeconds": 0
       }
     ]
   }

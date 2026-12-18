@@ -206,7 +206,7 @@ fn restored_traffic_uses_flarmnet_names_before_any_report() {
     let mut core = Core::new(SettingsSnapshot::default());
     let at = Timestamp::default();
     let target = NavigationTarget::Traffic {
-        id: TrafficTargetId::new(TrafficTargetIdType::Flarm, 0xABC123),
+        id: TrafficTargetId::new(TrafficTargetIdType::Address, 0xABC123),
     };
     assert_ok!(
         core.apply(SetNavigationTarget(Some(target.clone())), at)

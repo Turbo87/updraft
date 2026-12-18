@@ -9,6 +9,8 @@
     args: {
       enabled: true,
       setEnabled: async () => {},
+      ognTraffic: true,
+      setOgnTraffic: async () => {},
       relativeAltitudeDistance: 10_000,
       distanceUnit: 'km',
       setRelativeAltitudeDistance: async () => {},

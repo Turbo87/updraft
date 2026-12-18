@@ -2,7 +2,7 @@ use self::commands::TerrainStatus;
 use crate::enroute::{CatalogEntry, download::DownloadFile};
 use anyhow::{Context, Result, ensure};
 use std::collections::BTreeMap;
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, MutexGuard};
 use std::{
     fs,
     io::ErrorKind,
@@ -22,7 +22,12 @@ pub struct Terrain {
     directory: PathBuf,
     generation: u64,
     changes: tokio::sync::watch::Sender<u64>,
+    /// Serves the elevation lookups and the metadata.
     reader: TerrainReader,
+    /// Serves the map tiles. It has its own lock, so tile reads do not delay elevation lookups.
+    ///
+    /// Do not lock [`Terrain`] while this reader is locked. Each generation has a new reader.
+    map_reader: Arc<Mutex<TerrainReader>>,
     subscribers: BTreeMap<u32, Channel<TerrainStatus>>,
 }
 
@@ -31,6 +36,15 @@ enum TerrainSource {
     Active,
     Disabled,
     Unavailable(anyhow::Error),
+}
+
+/// A requested resource that can be read without the [`Terrain`] lock.
+enum TerrainResource {
+    Metadata(Result<Vec<u8>>),
+    Tile {
+        reader: Arc<Mutex<TerrainReader>>,
+        coordinates: [u32; 3],
+    },
 }
 
 impl Default for Terrain {
@@ -42,14 +56,17 @@ impl Default for Terrain {
             changes: tokio::sync::watch::channel(0).0,
             subscribers: BTreeMap::new(),
             reader: TerrainReader::default(),
+            map_reader: Arc::default(),
         }
     }
 }
 
 impl Terrain {
     pub fn load(directory: &Path) -> Result<Self> {
-        let mut files = BTreeMap::new();
-        let mut reader = TerrainReader::default();
+        let mut terrain = Self {
+            directory: directory.to_owned(),
+            ..Self::default()
+        };
         for (id, path) in crate::enroute::storage::installed_files(directory)? {
             if !id.ends_with(".terrain") {
                 continue;
@@ -57,7 +74,7 @@ impl Terrain {
             let source = if path.with_extension("terrain.disabled").try_exists()? {
                 TerrainSource::Disabled
             } else {
-                match reader.insert(id.clone(), &path) {
+                match open_terrain(&mut terrain.reader, &terrain.map_reader, &id, &path) {
                     Ok(()) => TerrainSource::Active,
                     Err(error) => TerrainSource::Unavailable(error),
                 }
@@ -65,14 +82,9 @@ impl Terrain {
             if let TerrainSource::Unavailable(error) = &source {
                 tracing::warn!(%error, path = %path.display(), "Could not open offline terrain");
             }
-            files.insert(id, source);
+            terrain.files.insert(id, source);
         }
-        Ok(Self {
-            files,
-            reader,
-            directory: directory.to_owned(),
-            ..Self::default()
-        })
+        Ok(terrain)
     }
 
     pub fn elevation(&self, position: updraft_geo::LatLon) -> Result<Option<f64>> {
@@ -83,37 +95,28 @@ impl Terrain {
         crate::enroute::storage::available_updates(&self.directory, &self.files, entries, "terrain")
     }
 
-    pub fn resource_response(&self, path: &str) -> Response<Vec<u8>> {
-        let Some((generation, path)) = path
+    /// Selects the resource for a request path of the form `{generation}/{resource}`.
+    ///
+    /// # Errors
+    ///
+    /// Returns the HTTP status 400 for an invalid path and 404 for another generation.
+    fn resource(&self, path: &str) -> Result<TerrainResource, StatusCode> {
+        let (generation, path) = path
             .split_once('/')
             .and_then(|(generation, path)| Some((generation.parse::<u64>().ok()?, path)))
-        else {
-            return error_response(StatusCode::BAD_REQUEST);
-        };
+            .ok_or(StatusCode::BAD_REQUEST)?;
         if generation != self.generation {
-            return error_response(StatusCode::NOT_FOUND);
+            return Err(StatusCode::NOT_FOUND);
         }
-        let (content_type, result) = if path == "metadata.json" {
-            ("application/json", self.metadata().map(Some))
-        } else if let Some([z, x, y]) = terrain_coordinates(path) {
-            ("image/webp", self.reader.tile(z, x, y))
-        } else {
-            return error_response(StatusCode::BAD_REQUEST);
-        };
-        let (status, body) = match result {
-            Ok(Some(data)) => (StatusCode::OK, data),
-            Ok(None) => (StatusCode::NOT_FOUND, Vec::new()),
-            Err(error) => {
-                tracing::warn!(?error, path, "Could not read offline terrain resource");
-                (StatusCode::INTERNAL_SERVER_ERROR, Vec::new())
-            }
-        };
-        Response::builder()
-            .status(status)
-            .header(header::CONTENT_TYPE, content_type)
-            .header(header::CACHE_CONTROL, "no-store")
-            .body(body)
-            .expect("the fixed terrain response should be valid")
+        if path == "metadata.json" {
+            return Ok(TerrainResource::Metadata(self.metadata()));
+        }
+        let coordinates = terrain_coordinates(path).ok_or(StatusCode::BAD_REQUEST)?;
+        let reader = self.map_reader.clone();
+        Ok(TerrainResource::Tile {
+            reader,
+            coordinates,
+        })
     }
 
     fn set_enabled(&mut self, name: &str, enabled: bool) -> Result<()> {
@@ -148,7 +151,7 @@ impl Terrain {
         let installed = previous.is_some();
         let enabled = !matches!(previous, Some(TerrainSource::Disabled));
         // Close SQLite before replacement, including on Windows.
-        self.reader.remove(name);
+        self.close(name);
         let result = download.install();
         if result.is_ok() || installed {
             self.files.insert(name.to_owned(), TerrainSource::Disabled);
@@ -172,7 +175,7 @@ impl Terrain {
         let enabled = !matches!(source, TerrainSource::Disabled);
         // Close SQLite before deletion, including on Windows.
         *source = TerrainSource::Disabled;
-        self.reader.remove(name);
+        self.close(name);
         let marker = path.with_extension("terrain.disabled");
         let paths = [&path, &marker];
         let result = paths
@@ -195,15 +198,25 @@ impl Terrain {
         result.map_err(Into::into)
     }
 
+    /// Closes a file in both readers. Waits for a running tile read.
+    fn close(&mut self, name: &str) {
+        self.reader.remove(name);
+        lock_map_reader(&self.map_reader).remove(name);
+    }
+
     fn recheck(&mut self, is_enabled: impl Fn(&str, &TerrainSource) -> bool) {
         self.reader.clear();
+        // Waiting tile requests keep the old map reader. It must not give them
+        // tiles of the new generation, so it stays empty.
+        let previous = std::mem::take(&mut self.map_reader);
+        lock_map_reader(&previous).clear();
         for (id, source) in &mut self.files {
             if !is_enabled(id, source) {
                 *source = TerrainSource::Disabled;
                 continue;
             }
             let path = self.directory.join(id);
-            *source = match self.reader.insert(id.clone(), &path) {
+            *source = match open_terrain(&mut self.reader, &self.map_reader, id, &path) {
                 Ok(()) => TerrainSource::Active,
                 Err(error) => {
                     tracing::warn!(%error, path = %path.display(), "Could not open offline terrain");
@@ -235,6 +248,26 @@ impl Terrain {
     }
 }
 
+/// Opens a file in both readers.
+///
+/// # Errors
+///
+/// Returns an error when one reader cannot open the file. The file is then in neither reader.
+fn open_terrain(
+    reader: &mut TerrainReader,
+    map_reader: &Mutex<TerrainReader>,
+    id: &str,
+    path: &Path,
+) -> Result<()> {
+    reader.insert(id.to_owned(), path)?;
+    let result = lock_map_reader(map_reader).insert(id.to_owned(), path);
+    result.inspect_err(|_| reader.remove(id))
+}
+
+fn lock_map_reader(reader: &Mutex<TerrainReader>) -> MutexGuard<'_, TerrainReader> {
+    reader.lock().expect("terrain tile reads should not panic")
+}
+
 /// Reads terrain tiles and metadata on a blocking worker.
 pub async fn terrain_resource_response<R: tauri::Runtime>(
     app: AppHandle<R>,
@@ -242,10 +275,11 @@ pub async fn terrain_resource_response<R: tauri::Runtime>(
 ) -> Response<Vec<u8>> {
     let terrain = app.state::<Arc<Mutex<Terrain>>>().inner().clone();
     tauri::async_runtime::spawn_blocking(move || {
-        terrain
+        let resource = terrain
             .lock()
             .expect("terrain access should not panic")
-            .resource_response(&path)
+            .resource(&path);
+        resource_response(resource, &path)
     })
     .await
     .unwrap_or_else(|error| {
@@ -255,6 +289,35 @@ pub async fn terrain_resource_response<R: tauri::Runtime>(
             .body(Vec::new())
             .expect("the fixed error response should be valid")
     })
+}
+
+/// Reads a resource from [`Terrain::resource()`]. `path` is the request path for the log.
+fn resource_response(
+    resource: Result<TerrainResource, StatusCode>,
+    path: &str,
+) -> Response<Vec<u8>> {
+    let (content_type, result) = match resource {
+        Ok(TerrainResource::Metadata(metadata)) => ("application/json", metadata.map(Some)),
+        Ok(TerrainResource::Tile {
+            reader,
+            coordinates: [z, x, y],
+        }) => ("image/webp", lock_map_reader(&reader).tile(z, x, y)),
+        Err(status) => return error_response(status),
+    };
+    let (status, body) = match result {
+        Ok(Some(data)) => (StatusCode::OK, data),
+        Ok(None) => (StatusCode::NOT_FOUND, Vec::new()),
+        Err(error) => {
+            tracing::warn!(?error, path, "Could not read offline terrain resource");
+            (StatusCode::INTERNAL_SERVER_ERROR, Vec::new())
+        }
+    };
+    Response::builder()
+        .status(status)
+        .header(header::CONTENT_TYPE, content_type)
+        .header(header::CACHE_CONTROL, "no-store")
+        .body(body)
+        .expect("the fixed terrain response should be valid")
 }
 
 fn error_response(status: StatusCode) -> Response<Vec<u8>> {

@@ -16,9 +16,9 @@ igcfile = { version = "=0.1.0", features = ["time"] }
 thiserror = "=2.0.21"
 time = { version = "=0.3.55", default-features = false }
 tokio = { version = "=1.54.2", features = ["fs", "io-util", "macros", "net", "rt-multi-thread", "sync", "time"] }
-tracing = "=0.1.44"
+tracing = "=0.1.45"
 tracing-indicatif = "=0.3.14"
-tracing-subscriber = "=0.3.23"
+tracing-subscriber = "=0.3.24"
 updraft_egm96 = { path = "../updraft_egm96" }
 updraft_geo = { path = "../updraft_geo" }
 updraft_nmea = { path = "../updraft_nmea" }

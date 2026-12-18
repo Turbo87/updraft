@@ -4,6 +4,8 @@ import type { TrafficUpdate } from '#lib/protocol/generated/TrafficUpdate.js';
 
 import { SvelteMap } from 'svelte/reactivity';
 
+import { TrafficTrails } from '#lib/map/traffic-trail.js';
+
 export type TrafficSubscriber = (
   update: TrafficUpdate,
   currentTargets: ReadonlyMap<string, PublishedTrafficTarget>,
@@ -15,6 +17,7 @@ export class TrafficStore {
 
   current = new SvelteMap<string, PublishedTrafficTarget>();
   initialized = $state(false);
+  trails = new TrafficTrails();
 
   apply(topic: Topic): void {
     if (topic.topic !== 'traffic') return;
@@ -34,6 +37,7 @@ export class TrafficStore {
       }
     }
 
+    this.trails.apply(topic.value, performance.now());
     this.initialized = true;
 
     for (let subscriber of this.#subscribers) {

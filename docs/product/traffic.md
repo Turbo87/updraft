@@ -123,10 +123,8 @@ Targets without a prior corrected position use fallback coordinates immediately.
 Disabling correction or changing the source also permits immediate updates.
 The hold does not cross connection or position-history resets.
 
-A future 30-second traffic trace must append only accepted positions at advancing
-GPS timestamps. Same-timestamp reports must not append or replace trace points.
-Metadata updates must not create trace points. Reception gaps remain gaps in the
-observations and must not be filled with synthetic positions.
+The [traffic trails](#trails) contain only accepted positions. A report for the same GPS
+timestamp, a held position, and a metadata update add no point and replace no point.
 
 ## Identity
 
@@ -377,6 +375,32 @@ direction.
 A target matches a selected map point within 24 pixels of its position. The debug
 overlay can make this hit area visible.
 
+## Trails
+
+Each target closer to the ownship than the relative altitude distance has a trail with its
+positions of the last 3 minutes. Without an ownship position, no target has a trail. A target
+that comes closer immediately shows the complete trail. The map shows only the trails of the
+100 closest targets that have a trail, because more trails cause long frames on slow devices.
+
+The trail contains direct and OGN positions and continues when the source changes. A time of
+more than 20 seconds between two positions is a gap. OGN positions normally arrive every 2 to
+10 seconds. A longer line would cut across a circle, which takes 20 to 30 seconds.
+
+The colors show climb and sink with the color scale of the vario mode of the own trail. The
+value is the selected climb estimate at each position, rounded to 0.5 m/s. A part without a
+climb estimate is grey. The trails of traffic types without a climb in the label are always
+grey. With an important or urgent warning, all traffic trails are grey. The own trail keeps
+its colors.
+
+Older parts fade in steps of 15 seconds to 25% opacity. The trail also fades while no report
+arrives, so the trail of an old target disappears 3 minutes after its last position.
+
+The trails are two pixels wide, without a halo. They are above the airspaces and below the own
+trail. The map updates them once per second. After a report, the end of a trail can thus be up
+to one second behind its symbol.
+
+The frontend collects the positions. After a restart of the frontend, the trails start again.
+
 ## Inspection and details
 
 The map inspection captures the target IDs that match the selected map point. That
@@ -441,5 +465,5 @@ succeeds.
 
 ## Excluded behavior
 
-The current contract does not include ADS-B input, trails, radar view, warning
+The current contract does not include ADS-B input, radar view, warning
 presentation, acknowledgement, or Updraft-calculated collision risk.

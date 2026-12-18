@@ -200,6 +200,9 @@ the reached task points and the start and finish times, derived from the flight 
 **Trail**:
 the map rendering of the current flight recording. Also called snail trail.
 
+**Traffic trail**:
+the map rendering of the recent positions of one traffic target. "Trail" alone always means the trail of the own aircraft.
+
 **Trim ballast**:
 full pieces of ballast in one holder of the aircraft that correct the center of gravity. An aircraft can have several holders, for example in the nose and in the fin. This is not the water ballast.
 

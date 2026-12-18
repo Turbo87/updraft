@@ -15,11 +15,13 @@ export function formatTrafficId(id: string): string {
 /**
  * Names a traffic target by its callsign and its registration.
  *
- * Each field comes from the broadcast identity, else from FlarmNet. Without
- * both fields, or without a target, the name is the formatted traffic ID.
+ * Each field comes from the broadcast identity, else from FlarmNet. The OGN name
+ * replaces a missing callsign. Without both fields, or without a target, the name
+ * is the formatted traffic ID.
  */
 export function formatTrafficName(id: string, target: PublishedTrafficTarget | null): string {
-  let callsign = target?.broadcastIdentity?.callsign || target?.flarmnet?.callSign;
+  let callsign =
+    target?.broadcastIdentity?.callsign || target?.flarmnet?.callSign || target?.ognName;
   let registration = target?.broadcastIdentity?.registration || target?.flarmnet?.registration;
   return [callsign, registration].filter(Boolean).join(' · ') || formatTrafficId(id);
 }

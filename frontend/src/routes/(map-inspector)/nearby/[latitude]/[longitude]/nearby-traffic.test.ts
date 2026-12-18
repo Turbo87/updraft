@@ -58,6 +58,12 @@ describe('formatTrafficName()', () => {
     expect(formatTrafficName('ABC123', target)).toBe('D-1234');
   });
 
+  it('uses the OGN name only without another callsign', () => {
+    let target = trafficTarget('ABC123', { ognName: 'OGN' });
+    expect(formatTrafficName('ABC123', target)).toBe('OGN');
+    expect(formatTrafficName('ABC123', { ...target, flarmnet })).toBe('DB · D-1234');
+  });
+
   it('shows the traffic ID without a callsign and a registration', () => {
     expect(formatTrafficName('ABC123', trafficTarget('ABC123'))).toBe('ABC123');
     expect(formatTrafficName('ABC123', null)).toBe('ABC123');

@@ -1,5 +1,6 @@
 mod climb;
 mod correction;
+mod ogn;
 pub mod reference;
 mod velocity;
 
@@ -7,10 +8,11 @@ use crate::climb::ClimbEstimates;
 use crate::ownship::SourceId;
 use crate::time::Timestamp;
 use crate::topic::LatLon;
-use crate::{ExternalDeviceId, RadioId};
-use climb::TrafficClimb;
+use crate::{ExternalDeviceId, RadioId, UtcInstant};
 pub use climb::TrafficMotion;
+use climb::{ClimbSource, TrafficClimb};
 pub use correction::FlarmCorrection;
+pub use ogn::OgnReport;
 use serde::Serialize;
 use std::collections::btree_map::Entry;
 use std::collections::{BTreeMap, BTreeSet};
@@ -23,7 +25,7 @@ use updraft_units::{Angle, Length, MslAltitude};
 
 const REFERENCE_HOLD: Duration = Duration::from_secs(2);
 pub const STALE_AFTER: Duration = Duration::from_secs(5);
-const OLD_AFTER: Duration = Duration::from_secs(60);
+pub const OLD_AFTER: Duration = Duration::from_secs(60);
 const REMOVE_AFTER: Duration = Duration::from_secs(60 * 60);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -210,6 +212,10 @@ struct StoredTrafficTarget {
     observed_at: Timestamp,
     position_epoch: Option<(ExternalDeviceId, i64)>,
     position_observed_at: Timestamp,
+    /// The age of the position when the core received it. It is zero for a direct report.
+    position_delay: Duration,
+    /// The time of an OGN position on the clock of the server, or `None` for a direct report.
+    ogn_utc: Option<UtcInstant>,
     /// The age of the position in minutes, or `None` while the target is not old.
     old_minutes: Option<u64>,
 }
@@ -248,6 +254,7 @@ pub struct TrafficState {
     targets: BTreeMap<TrafficTargetId, StoredTrafficTarget>,
     climbs: BTreeMap<TrafficTargetId, TrafficClimb>,
     broadcast_identities: BTreeMap<TrafficTargetId, FlarmBroadcastIdentity>,
+    ogn_names: BTreeMap<TrafficTargetId, String>,
     /// The identities of the own aircraft. Their targets are stored but not published.
     own_ids: BTreeSet<TrafficTargetId>,
 }
@@ -312,20 +319,22 @@ impl TrafficState {
         at: Timestamp,
         motion: TrafficMotion,
     ) {
-        target.climb = source
-            .zip(target.altitude_msl)
-            .and_then(|(source, altitude)| {
-                let meters = altitude.into_inner().as_meters();
-                if !meters.is_finite() {
-                    return None;
-                }
-                self.climbs.entry(target.id).or_default().observe(
-                    source,
-                    at,
-                    altitude.into_inner(),
-                    motion,
-                )
-            });
+        target.climb =
+            source
+                .zip(target.altitude_msl)
+                .and_then(|((device_id, altitude_source), altitude)| {
+                    let source = ClimbSource::Direct(device_id, altitude_source);
+                    let meters = altitude.into_inner().as_meters();
+                    if !meters.is_finite() {
+                        return None;
+                    }
+                    self.climbs.entry(target.id).or_default().observe(
+                        source,
+                        at,
+                        altitude.into_inner(),
+                        motion,
+                    )
+                });
     }
 
     pub fn observe(
@@ -376,6 +385,8 @@ impl TrafficState {
             observed_at: at,
             position_epoch,
             position_observed_at,
+            position_delay: Duration::ZERO,
+            ogn_utc: None,
             old_minutes: None,
         };
         let changed = self
@@ -389,6 +400,71 @@ impl TrafficState {
         }
     }
 
+    /// Uses an OGN report if it is better than the current data of the target.
+    ///
+    /// A direct target keeps its data while it is fresh, and while its position is not older
+    /// than the OGN position. `server_utc` is the server time when the report arrived.
+    pub fn observe_ogn(
+        &mut self,
+        report: OgnReport,
+        server_utc: UtcInstant,
+        at: Timestamp,
+        changes: &mut TrafficChanges,
+    ) {
+        let id = TrafficTargetId::from(report.radio_id);
+        let delay = server_utc.saturating_since(report.utc);
+        let previous = self.targets.get(&id);
+        let better = previous.is_none_or(|previous| match previous.ogn_utc {
+            Some(utc) => report.utc > utc,
+            None => {
+                let silence = at.saturating_since(previous.observed_at);
+                silence >= STALE_AFTER && delay < previous.position_age(at)
+            }
+        });
+        if !better || delay >= REMOVE_AFTER {
+            return;
+        }
+        // The server sends no aircraft type, but it sends only gliders.
+        let traffic_type = previous
+            .map(|stored| stored.target.traffic_type)
+            .filter(|traffic_type| *traffic_type != TrafficType::Unknown)
+            .unwrap_or(TrafficType::Glider);
+
+        let motion = TrafficMotion {
+            gps_time: Some(report.utc.saturating_since(UtcInstant::UNIX_EPOCH)),
+            ..TrafficMotion::default()
+        };
+        let altitude = report.altitude_msl.into_inner();
+        let climb = self.climbs.entry(id).or_default();
+        let climb = climb.observe(ClimbSource::Ogn, at, altitude, motion);
+
+        match report.name {
+            Some(name) => self.ogn_names.insert(id, name),
+            None => self.ogn_names.remove(&id),
+        };
+        let mut stored = StoredTrafficTarget {
+            target: TrafficTarget {
+                id,
+                position: report.position,
+                altitude_msl: Some(report.altitude_msl),
+                climb: climb.or(Some(ClimbEstimates::from_reported(report.climb))),
+                traffic_type,
+                track: Some(report.track.normalized()),
+                alarm_level: TrafficAlarmLevel::None,
+                stale: false,
+            },
+            observed_at: at,
+            position_epoch: None,
+            position_observed_at: at,
+            position_delay: delay,
+            ogn_utc: Some(report.utc),
+            old_minutes: None,
+        };
+        stored.update_age(at);
+        self.targets.insert(id, stored);
+        changes.upsert(stored);
+    }
+
     /// Updates the targets for the time `at` and removes expired ones.
     ///
     /// An old target changes each minute, so that clients can show its age.
@@ -398,21 +474,12 @@ impl TrafficState {
         let mut removed = Vec::new();
 
         for (id, stored) in &mut self.targets {
-            let position_age = stored.position_age(at);
-            if position_age >= REMOVE_AFTER {
+            if stored.position_age(at) >= REMOVE_AFTER {
                 removed.push(*id);
                 continue;
             }
             let previous = *stored;
-            if at.saturating_since(stored.observed_at) >= STALE_AFTER {
-                stored.target.stale = true;
-                // A FLARM device repeats a warning each second while it lasts.
-                stored.target.alarm_level = TrafficAlarmLevel::None;
-            }
-            if position_age >= OLD_AFTER {
-                stored.old_minutes = Some(position_age.as_secs() / 60);
-                stored.position_epoch = None;
-            }
+            stored.update_age(at);
             if *stored != previous {
                 changes.upsert(*stored);
             }
@@ -420,6 +487,7 @@ impl TrafficState {
 
         for id in removed {
             self.targets.remove(&id);
+            self.ogn_names.remove(&id);
             changes.remove(id);
         }
 
@@ -441,6 +509,7 @@ impl TrafficState {
         self.targets.values().map(|stored| stored.target).collect()
     }
 
+    /// Returns the target with its position age at the time `at`, together with this time.
     pub fn navigation_observation(
         &self,
         id: TrafficTargetId,
@@ -448,10 +517,7 @@ impl TrafficState {
         at: Timestamp,
     ) -> Option<(PublishedTrafficTarget, Timestamp)> {
         let stored = self.targets.get(&id)?;
-        Some((
-            self.publish(stored, database, at),
-            stored.position_observed_at,
-        ))
+        Some((self.publish(stored, database, at), at))
     }
 
     fn publish(
@@ -462,6 +528,11 @@ impl TrafficState {
     ) -> PublishedTrafficTarget {
         let identity = self.broadcast_identities.get(&stored.target.id);
         PublishedTrafficTarget {
+            ogn_name: self.ogn_names.get(&stored.target.id).cloned(),
+            source: match stored.ogn_utc {
+                Some(_) => TrafficSource::Ogn,
+                None => TrafficSource::Direct,
+            },
             position_age_seconds: stored.position_age(at).as_secs(),
             old: stored.old_minutes.is_some(),
             ..stored.target.publish(database, identity)
@@ -565,6 +636,16 @@ impl FlarmBroadcastIdentity {
     }
 }
 
+/// The origin of the position, altitude, track, and climb of a target.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(rename_all = "camelCase")]
+pub enum TrafficSource {
+    /// An external device received the aircraft.
+    Direct,
+    Ogn,
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
@@ -575,7 +656,12 @@ pub struct PublishedTrafficTarget {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts", ts(optional))]
     pub flarmnet: Option<FlarmnetRecord>,
+    /// The name from OGN, which is usually the competition ID.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub ogn_name: Option<String>,
     pub id: String,
+    pub source: TrafficSource,
     pub position: LatLon,
     pub altitude_msl_meters: Option<f64>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -613,7 +699,9 @@ impl From<TrafficTarget> for PublishedTrafficTarget {
         Self {
             broadcast_identity: None,
             flarmnet: None,
+            ogn_name: None,
             id: target.id.to_string(),
+            source: TrafficSource::Direct,
             position: LatLon {
                 latitude_degrees: target.position.latitude().as_degrees(),
                 longitude_degrees: target.position.longitude().as_degrees(),
@@ -634,7 +722,25 @@ impl From<TrafficTarget> for PublishedTrafficTarget {
 
 impl StoredTrafficTarget {
     fn position_age(&self, at: Timestamp) -> Duration {
-        at.saturating_since(self.position_observed_at)
+        at.saturating_since(self.position_observed_at) + self.position_delay
+    }
+
+    fn update_age(&mut self, at: Timestamp) {
+        let position_age = self.position_age(at);
+        // OGN positions are normally some seconds old when they arrive.
+        let stale = match self.ogn_utc {
+            Some(_) => position_age >= OLD_AFTER,
+            None => at.saturating_since(self.observed_at) >= STALE_AFTER,
+        };
+        if stale {
+            self.target.stale = true;
+            // A FLARM device repeats a warning each second while it lasts.
+            self.target.alarm_level = TrafficAlarmLevel::None;
+        }
+        if position_age >= OLD_AFTER {
+            self.old_minutes = Some(position_age.as_secs() / 60);
+            self.position_epoch = None;
+        }
     }
 }
 

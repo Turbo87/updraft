@@ -876,6 +876,21 @@ impl Input for InternalGps {
     }
 }
 
+impl Input for crate::OgnTraffic {
+    type Response = ();
+
+    fn apply_to(self, core: &mut Core, at: Timestamp) -> Update<Self::Response> {
+        let mut changes = TrafficChanges::default();
+        for report in self.reports {
+            core.traffic
+                .observe_ogn(report, self.server_utc, at, &mut changes);
+        }
+        let delta = core.traffic.published_delta(changes, &core.flarmnet, at);
+        let topic = delta.map(|delta| Topic::Traffic(TrafficUpdate::Delta(delta)));
+        Update::effects(topic.map(Effect::emit).into_iter().collect())
+    }
+}
+
 impl Input for ChangeSetting {
     type Response = ();
 

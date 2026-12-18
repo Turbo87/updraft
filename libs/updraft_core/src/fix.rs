@@ -4,10 +4,12 @@ use updraft_nmea::{Date as NmeaDate, Time as NmeaTime};
 use updraft_units::{Angle, EllipsoidAltitude, Speed};
 
 /// A UTC instant stored as Unix epoch milliseconds.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Deserialize, Serialize)]
 pub struct UtcInstant(i64);
 
 impl UtcInstant {
+    pub const UNIX_EPOCH: Self = Self(0);
+
     /// Creates a UTC instant from Unix epoch milliseconds.
     pub const fn from_unix_milliseconds(unix_milliseconds: i64) -> Self {
         Self(unix_milliseconds)
@@ -47,6 +49,12 @@ impl UtcInstant {
         let time = i64::from(time.milliseconds_since_midnight());
         let offset = (time - self.0.rem_euclid(DAY) + DAY / 2).rem_euclid(DAY) - DAY / 2;
         Self(self.0.saturating_add(offset))
+    }
+
+    /// Returns the time since `earlier`, or zero if `earlier` is later than this instant.
+    pub fn saturating_since(self, earlier: Self) -> std::time::Duration {
+        let milliseconds = self.0.saturating_sub(earlier.0);
+        std::time::Duration::from_millis(u64::try_from(milliseconds).unwrap_or(0))
     }
 
     /// Advances the instant by monotonic elapsed time.

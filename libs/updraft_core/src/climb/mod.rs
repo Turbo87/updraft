@@ -26,3 +26,15 @@ pub struct ClimbEstimates {
     #[cfg_attr(feature = "ts", ts(type = "number"))]
     pub smoothed_20s: Speed,
 }
+
+impl ClimbEstimates {
+    /// Uses one reported climb for each estimate, until there are enough samples.
+    pub fn from_reported(climb: Speed) -> Self {
+        Self {
+            average_20s: climb,
+            average_30s: climb,
+            normalized_ema: climb,
+            smoothed_20s: climb,
+        }
+    }
+}

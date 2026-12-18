@@ -327,6 +327,8 @@ fn projects_ordered_and_mutually_exclusive_traffic_deltas() {
         observed_at: Timestamp::default(),
         position_epoch: None,
         position_observed_at: Timestamp::default(),
+        position_delay: Duration::ZERO,
+        ogn_utc: None,
         old_minutes: None,
     };
     changes.upsert(stored(3));

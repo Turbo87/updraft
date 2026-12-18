@@ -2,7 +2,9 @@
 
 Status: Current behavior
 
-Updraft accepts FLARM `$PFLAA` reports from enabled external devices. The core
+Updraft accepts FLARM `$PFLAA` reports from enabled external devices. These are direct
+reports. The core can also use [OGN reports](#ogn-reports), but the application does not
+receive them yet. The core
 converts relative reports to absolute targets, stores them by identity, and
 publishes traffic updates. The frontend renders those targets on the map and in
 inspection routes.
@@ -167,19 +169,45 @@ open, and a second tap removes the address. After that, the pilot can remove the
 on the [identity page](aircraft.md#identity-page) of the aircraft. Targets with a random or
 other ID type do not have the button, because their ID can change.
 
+## OGN reports
+
+The core accepts reports from the Open Glider Network (OGN) in addition to the direct
+reports from external devices. An OGN report contains the address, a name, the position, the
+MSL altitude, the track, and the climb. It has no address type, aircraft type, or speed. An
+OGN report and a direct report with the same address are one target.
+
+Position, altitude, track, and climb of a target always come from the same source:
+
+- A direct target keeps its data while its last report is less than five seconds old.
+- After that, an OGN report replaces the data if its position is newer.
+- The next direct report takes over again. A direct report without a position does not
+  replace anything.
+- An OGN report replaces an earlier OGN report only if its position is newer.
+
+The WeGlide server sends only gliders, so an OGN target is a glider. A known aircraft type
+from an earlier direct report stays. An OGN target has no warning.
+
+The age of an OGN position is the difference between the server time of the response and the
+time of the position. It does not depend on the clock of the device. The core ignores a
+position that is older than one hour.
+
+The symbol jumps when the source changes. The map does not show the source.
+
 ## Freshness
 
-A new report marks the target current. At five seconds without a report, the
-core publishes the target once with `stale: true` and without its warning.
+A new report marks a target as current. A direct target becomes stale five seconds after
+its last report. The core then publishes it once with `stale: true` and without its
+warning. An OGN target does not become stale after five seconds, because OGN positions are
+normally some seconds old when they arrive.
 
-At 60 seconds, the target is old. An old position does not show where other aircraft are
-now, but it still shows where they found lift. The core publishes an old target again each
-minute, so that clients can show its age. One hour after its last position, the core
-removes the target.
+When its position is 60 seconds old, each target becomes old and stale. An old position does
+not show where other aircraft are now, but it still shows where they found lift. The core
+publishes an old target again each minute, so that clients can show its age. One hour after
+its last position, the core removes the target.
 
 Each published target contains the age of its position at the time of the publication.
 
-A fresh report before removal replaces the stale target and clears the stale
+A newer report before removal replaces the stale target and clears the stale
 state. Tick inputs apply stale and removal transitions.
 
 ## Climb estimates
@@ -228,6 +256,11 @@ The window averages use partial history and interpolate altitude at the window
 boundary. The shared core climb module keeps window history separate from the
 EMA's previous sample, weighted sum, and weight. The EMA normalizes its accumulated
 weight during startup. Both algorithms weight intervals by their duration.
+
+OGN targets use the same estimates, calculated from their altitudes and the times of their
+positions, without energy compensation. The estimates of direct and OGN targets never
+share samples, so each change of the source starts new estimates. Until the first estimate,
+an OGN target shows the climb from the report.
 
 Missing usable altitude makes the published estimates unavailable without
 refreshing averaging history. Reception gaps through 60 seconds use the altitude
@@ -283,8 +316,8 @@ The label is one line below the symbol, such as `AB +290 m +1.2`. Labels can
 overlap. The label has three parts:
 
 - The name is the callsign, with the registration as the fallback. Broadcast
-  identity has priority. United FlarmNet supplies missing values. It appears from
-  zoom level 8.
+  identity has priority. United FlarmNet supplies missing values. The name from OGN is
+  the last fallback. It appears from zoom level 8.
 - The altitude uses whole numbers in the selected altitude unit. It appears from
   zoom level 9.
 - The climb is the selected climb estimate. It also shows sink. It has no unit. It
@@ -344,7 +377,7 @@ broadcast identity when available. United FlarmNet supplies missing values and
 adds airfield, frequency, and FLARM ID. Empty fields are hidden. The identity
 aircraft model is separate from the reported aircraft category.
 
-Traffic details show the age of the position. The frontend advances it between two
+Traffic details show the source and the age of the position. The frontend advances it between two
 updates.
 
 Traffic details show all four climb estimates in the selected vertical-speed
@@ -381,6 +414,5 @@ succeeds.
 
 ## Excluded behavior
 
-The current contract does not include OGN or ADS-B input, cross-network
-deduplication, trails, radar view, warning presentation, acknowledgement, or
-Updraft-calculated collision risk.
+The current contract does not include ADS-B input, trails, radar view, warning
+presentation, acknowledgement, or Updraft-calculated collision risk.

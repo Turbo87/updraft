@@ -119,6 +119,18 @@
   }}
 />
 
+<Story
+  name="OGN target"
+  args={{
+    traffic: createTrafficStore({
+      ...target,
+      source: 'ogn',
+      ognName: 'AB',
+      positionAgeSeconds: 4,
+    }),
+  }}
+/>
+
 <Story name="Unavailable target" args={{ traffic: new UnavailableTrafficStore(target) }} />
 
 <Story name="No ownship position" args={{ instruments: createInstrumentsStore(null) }} />

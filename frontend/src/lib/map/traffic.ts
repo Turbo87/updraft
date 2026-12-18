@@ -210,6 +210,7 @@ export function trafficFeature(
     target.broadcastIdentity?.registration ||
     target.flarmnet?.callSign ||
     target.flarmnet?.registration ||
+    target.ognName ||
     '';
   let altitude = target.old ? '' : formatAltitude(target, options);
   let age = target.old ? formatAge(target.positionAgeSeconds) : '';

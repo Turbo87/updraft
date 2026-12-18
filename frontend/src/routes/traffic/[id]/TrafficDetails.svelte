@@ -91,7 +91,7 @@
     let broadcast = target.broadcastIdentity;
     let record = target.flarmnet;
     return [
-      [m.callsign_label(), broadcast?.callsign || record?.callSign],
+      [m.callsign_label(), broadcast?.callsign || record?.callSign || target.ognName],
       [m.registration_label(), broadcast?.registration || record?.registration],
       [m.aircraft_model_label(), broadcast?.aircraftType || record?.planeType],
       [m.pilot_label(), broadcast?.pilotName || record?.pilotName],
@@ -267,7 +267,7 @@
       </ResponsiveCard>
     </section>
 
-    {#if target.broadcastIdentity || target.flarmnet}
+    {#if target.broadcastIdentity || target.flarmnet || target.ognName}
       <section aria-labelledby="identity-heading">
         <h2 id="identity-heading">{m.identity_heading()}</h2>
         <ResponsiveCard>
@@ -289,6 +289,10 @@
       <h2>{m.position_label()}</h2>
       <ResponsiveCard>
         <dl>
+          <div>
+            <dt>{m.traffic_source_label()}</dt>
+            <dd>{target.source === 'ogn' ? 'OGN' : m.traffic_source_direct()}</dd>
+          </div>
           <div>
             <dt>{m.position_label()}</dt>
             <dd class="numeric">{formatPosition(target)}</dd>

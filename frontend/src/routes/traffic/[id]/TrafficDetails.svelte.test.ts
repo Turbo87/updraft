@@ -268,3 +268,22 @@ it('advances the age of the position between two reports', async () => {
     vi.useRealTimers();
   }
 });
+
+it('shows the source of an OGN target and its name as the callsign', async () => {
+  let traffic = new TrafficStore();
+  let target = trafficTarget('ABC123', { source: 'ogn', ognName: 'AB' });
+  traffic.apply({ topic: 'traffic', value: { type: 'snapshot', value: [target] } });
+  await render(TrafficDetails, {
+    backLabel: 'Back',
+    id: target.id,
+    locale: 'en',
+    onBack: () => {},
+    instruments: new InstrumentsStore(),
+    traffic,
+    units: metricUnits,
+  });
+
+  await expect.element(page.getByText('OGN', { exact: true })).toBeVisible();
+  let identity = page.getByRole('region', { name: 'Identity' });
+  await expect.element(identity).toHaveTextContent(/Callsign\s*AB/);
+});

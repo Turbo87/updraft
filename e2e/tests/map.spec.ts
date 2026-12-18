@@ -64,6 +64,7 @@ const POSITION_C: GpsInstruments = {
 
 const TRAFFIC_A: PublishedTrafficTarget = {
   id: '000001',
+  source: 'direct',
   position: { latitudeDegrees: 50.823, longitudeDegrees: 6.186 },
   altitudeMslMeters: 400,
   trafficType: 'glider',
@@ -76,6 +77,7 @@ const TRAFFIC_A: PublishedTrafficTarget = {
 
 const TRAFFIC_B: PublishedTrafficTarget = {
   id: '000002',
+  source: 'direct',
   position: { latitudeDegrees: 50.823, longitudeDegrees: 6.186 },
   altitudeMslMeters: 500,
   trafficType: 'towPlane',
@@ -1480,6 +1482,8 @@ test('shows complete traffic details on direct visits and reloads', async ({ pag
       - term: State
       - definition: Fresh
       - heading "Position" [level=2]
+      - term: Source
+      - definition: Direct reception
       - term: Position
       - definition: 50.82300° N, 6.18600° E
       - term: Position age

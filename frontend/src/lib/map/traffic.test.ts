@@ -264,6 +264,14 @@ describe('traffic climb labels', () => {
     expect(label(target)).toBe('AB  +2.1');
   });
 
+  it('uses the OGN name only without another name', () => {
+    let target = { ...aircraft, stale: true, ognName: 'OGN' };
+    expect(label(target)).toBe('OGN  200 m');
+    expect(label({ ...target, broadcastIdentity: { registration: 'D-1234' } })).toBe(
+      'D-1234  200 m',
+    );
+  });
+
   it('omits the climb of a stale target', () => {
     expect(label({ ...aircraft, stale: true })).toBe('200 m');
   });

@@ -9,6 +9,7 @@ expression: topic
     "value": [
       {
         "id": "other:7:ABC123",
+        "source": "direct",
         "position": {
           "latitudeDegrees": 50.832,
           "longitudeDegrees": 6.189

@@ -103,6 +103,17 @@ impl InternalGps {
     }
 }
 
+/// The OGN reports of one server response.
+#[derive(Clone, Debug, PartialEq)]
+pub struct OgnTraffic {
+    /// The time of the response on the clock of the server.
+    ///
+    /// The core derives the age of each position from it, because the clock of the device can
+    /// be wrong.
+    pub server_utc: crate::UtcInstant,
+    pub reports: Vec<crate::OgnReport>,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(tag = "type", rename_all = "camelCase")]
@@ -341,6 +352,7 @@ impl private::Sealed for UtcTick {}
 impl private::Sealed for Bytes {}
 impl private::Sealed for ConnectionChanged {}
 impl private::Sealed for InternalGps {}
+impl private::Sealed for OgnTraffic {}
 impl private::Sealed for ChangeSetting {}
 impl private::Sealed for AddAircraft {}
 impl private::Sealed for AddAircraftConfiguration {}

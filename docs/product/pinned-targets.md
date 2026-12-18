@@ -29,8 +29,7 @@ keeps it pinned. **Unpin target** removes only the pin.
 Waypoint matching uses the exact name and approximate coordinates. Each coordinate
 has a tolerance of 0.0001 degrees, with longitude wrapping at the antimeridian.
 This is a coordinate comparison, not a distance threshold. Map positions match
-by coordinates. Target types remain distinct. Traffic matches by its full ID,
-including the ID type.
+by coordinates. Target types remain distinct. Traffic matches by its full ID.
 
 Pinning a matching target keeps the original snapshot and position in the list.
 Waypoint pins retain their name, coordinates, and elevation independently of

@@ -859,6 +859,9 @@ impl Input for ChangeSetting {
             Self::TrailDriftCompensation { enabled } => {
                 core.settings.trail_drift_compensation = enabled;
             }
+            Self::RelativeAltitudeDistance { distance } => {
+                core.settings.relative_altitude_distance = distance;
+            }
             Self::OwnshipDeadReckoning { enabled } => {
                 core.settings.ownship_dead_reckoning = enabled;
             }

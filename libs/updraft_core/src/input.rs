@@ -131,6 +131,9 @@ pub enum ChangeSetting {
     TrailDriftCompensation {
         enabled: bool,
     },
+    RelativeAltitudeDistance {
+        distance: crate::RelativeAltitudeDistance,
+    },
     OwnshipDeadReckoning {
         enabled: bool,
     },

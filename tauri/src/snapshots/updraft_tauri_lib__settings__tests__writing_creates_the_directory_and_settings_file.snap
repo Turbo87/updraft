@@ -10,6 +10,7 @@ expression: contents
   "trailColorMode": "netto",
   "trailLength": 300,
   "trailDriftCompensation": true,
+  "relativeAltitudeDistance": 18520.0,
   "ownshipDeadReckoning": false,
   "debugRecording": true,
   "locale": "de",

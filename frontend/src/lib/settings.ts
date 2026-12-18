@@ -11,6 +11,7 @@ export function defaultSettings(): Settings {
     trailColorMode: 'relativeVario',
     trailLength: 60,
     trailDriftCompensation: false,
+    relativeAltitudeDistance: 10_000,
     ownshipDeadReckoning: true,
     debugRecording: false,
     units: {

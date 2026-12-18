@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::external_device::ExternalDeviceConfig;
-use crate::{ArrivalReserve, Topic, TrailLength};
+use crate::{ArrivalReserve, RelativeAltitudeDistance, Topic, TrailLength};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
@@ -174,6 +174,8 @@ pub struct Settings {
     pub trail_length: TrailLength,
     #[serde(default)]
     pub trail_drift_compensation: bool,
+    #[serde(default)]
+    pub relative_altitude_distance: RelativeAltitudeDistance,
     /// Whether the map advances the ownship symbol between GPS fixes.
     #[serde(default = "ownship_dead_reckoning_default")]
     pub ownship_dead_reckoning: bool,
@@ -210,6 +212,7 @@ impl Default for Settings {
             trail_color_mode: TrailColorMode::default(),
             trail_length: TrailLength::default(),
             trail_drift_compensation: false,
+            relative_altitude_distance: RelativeAltitudeDistance::default(),
             ownship_dead_reckoning: ownship_dead_reckoning_default(),
             debug_recording: false,
             locale: None,

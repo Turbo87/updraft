@@ -915,6 +915,7 @@ impl Input for ChangeSetting {
             Self::RelativeAltitudeDistance { distance } => {
                 core.settings.relative_altitude_distance = distance;
             }
+            Self::TrafficTrailMode { mode } => core.settings.traffic_trail_mode = mode,
             Self::OgnTraffic { enabled } => {
                 core.settings.ogn_traffic = enabled;
                 if !enabled {

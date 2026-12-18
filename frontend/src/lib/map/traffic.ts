@@ -2,6 +2,7 @@ import type * as GeoJSON from 'geojson';
 import type { ExpressionSpecification, GeoJSONSourceDiff } from 'maplibre-gl';
 import type { AltitudeUnit } from '#lib/protocol/generated/AltitudeUnit.js';
 import type { ClimbAverageMethod } from '#lib/protocol/generated/ClimbAverageMethod.js';
+import type { ClimbEstimates } from '#lib/protocol/generated/ClimbEstimates.js';
 import type { LatLon } from '#lib/protocol/generated/LatLon.js';
 import type { PublishedTrafficTarget } from '#lib/protocol/generated/PublishedTrafficTarget.js';
 import type { RelativeAltitudeDistance } from '#lib/protocol/generated/RelativeAltitudeDistance.js';
@@ -110,17 +111,25 @@ const CLIMB_MIN_ZOOM = 10;
 const THERMAL_TRAFFIC_TYPES: TrafficType[] = ['unknown', 'glider', 'hangGlider', 'paraglider'];
 
 /**
+ * Returns the climb estimates of a traffic target, in m/s.
+ *
+ * Only traffic that can climb in thermals has estimates. A stale target gives `null`.
+ */
+export function thermalClimb(target: PublishedTrafficTarget): ClimbEstimates | null {
+  if (target.stale || !THERMAL_TRAFFIC_TYPES.includes(target.trafficType)) return null;
+  return target.climb ?? null;
+}
+
+/**
  * Gives the average climb of a traffic target with the selected method, in m/s.
  *
- * Only traffic that can climb in thermals has a value. A stale target and a
- * target without an estimate for the method give `null`.
+ * A target without [climb estimates]{@link thermalClimb} gives `null`.
  */
 export function trafficClimb(
   target: PublishedTrafficTarget,
   method: ClimbAverageMethod,
 ): number | null {
-  if (target.stale || !THERMAL_TRAFFIC_TYPES.includes(target.trafficType)) return null;
-  return target.climb?.[method] ?? null;
+  return thermalClimb(target)?.[method] ?? null;
 }
 
 /** The levels of a warning that the pilot must see before all other traffic. */

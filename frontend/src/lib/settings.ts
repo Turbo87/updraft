@@ -12,6 +12,7 @@ export function defaultSettings(): Settings {
     trailLength: 60,
     trailDriftCompensation: false,
     relativeAltitudeDistance: 10_000,
+    trafficTrailMode: 'vario',
     ognTraffic: true,
     ownshipDeadReckoning: true,
     debugRecording: false,

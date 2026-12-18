@@ -292,6 +292,30 @@ fn climb_average_method_defaults_and_persists_changes() {
 }
 
 #[test]
+fn traffic_trail_mode_defaults_and_persists_changes() {
+    use crate::TrafficTrailMode;
+    let settings: Settings = claims::assert_ok!(serde_json::from_str(r#"{"locale":null}"#));
+    assert_eq!(settings.traffic_trail_mode, TrafficTrailMode::Vario);
+    let mut core = Core::new(SettingsSnapshot::default());
+    for mode in [
+        TrafficTrailMode::Off,
+        TrafficTrailMode::Solid,
+        TrafficTrailMode::Vario,
+    ] {
+        let change = ChangeSetting::TrafficTrailMode { mode };
+        let effects = core.apply(change, at(0)).effects;
+        let expected = Settings {
+            traffic_trail_mode: mode,
+            ..Settings::default()
+        };
+        assert_eq!(effects, settings_effects(expected));
+        assert!(core.apply(change, at(1)).effects.is_empty());
+        let json = claims::assert_ok!(serde_json::to_string(&expected));
+        claims::assert_ok_eq!(serde_json::from_str::<Settings>(&json), expected);
+    }
+}
+
+#[test]
 fn hillshade_direction_defaults_and_persists_changes() {
     use crate::HillshadeDirection;
     let settings: Settings = claims::assert_ok!(serde_json::from_str(r#"{"locale":null}"#));

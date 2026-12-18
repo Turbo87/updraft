@@ -4,11 +4,12 @@ import type { ClimbAverageMethod } from "./ClimbAverageMethod";
 import type { HillshadeDirection } from "./HillshadeDirection";
 import type { Locale } from "./Locale";
 import type { RelativeAltitudeDistance } from "./RelativeAltitudeDistance";
+import type { TrafficTrailMode } from "./TrafficTrailMode";
 import type { TrailColorMode } from "./TrailColorMode";
 import type { TrailLength } from "./TrailLength";
 import type { UnitSettings } from "./UnitSettings";
 
-export type Settings = { flarmPositionCorrection: boolean, energyCompensation: boolean, climbAverageMethod: ClimbAverageMethod, hillshadeDirection: HillshadeDirection, trailColorMode: TrailColorMode, trailLength: TrailLength, trailDriftCompensation: boolean, relativeAltitudeDistance: RelativeAltitudeDistance, 
+export type Settings = { flarmPositionCorrection: boolean, energyCompensation: boolean, climbAverageMethod: ClimbAverageMethod, hillshadeDirection: HillshadeDirection, trailColorMode: TrailColorMode, trailLength: TrailLength, trailDriftCompensation: boolean, relativeAltitudeDistance: RelativeAltitudeDistance, trafficTrailMode: TrafficTrailMode, 
 /**
  * Whether the shell requests traffic from OGN and the core uses it.
  */

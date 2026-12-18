@@ -14,6 +14,7 @@
   import type { Instruments } from '#lib/protocol/generated/Instruments.js';
   import type { LatLon } from '#lib/protocol/generated/LatLon.js';
   import type { RelativeAltitudeDistance } from '#lib/protocol/generated/RelativeAltitudeDistance.js';
+  import type { TrafficTrailMode } from '#lib/protocol/generated/TrafficTrailMode.js';
   import type { TrailColorMode } from '#lib/protocol/generated/TrailColorMode.js';
   import type { UnitSettings } from '#lib/protocol/generated/UnitSettings.js';
   import type { WaypointStatus } from '#lib/protocol/generated/WaypointStatus.js';
@@ -39,6 +40,7 @@
   import TaskRoute from './TaskRoute.svelte';
   import Terrain from './Terrain.svelte';
   import Traffic from './Traffic.svelte';
+  import TrafficTrail from './TrafficTrail.svelte';
   import TrafficViewport from './TrafficViewport.svelte';
   import Trail from './Trail.svelte';
   import Waypoints from './Waypoints.svelte';
@@ -64,6 +66,7 @@
     mapState: MapState;
     traffic: TrafficStore;
     relativeAltitudeDistance: RelativeAltitudeDistance;
+    trafficTrailMode: TrafficTrailMode;
     trail: TrailStore;
     trailColorMode: TrailColorMode;
     /** Whether the ownship symbol moves between GPS fixes. */
@@ -87,6 +90,7 @@
     mapState,
     traffic,
     relativeAltitudeDistance,
+    trafficTrailMode,
     trail,
     trailColorMode,
     ownshipDeadReckoning = true,
@@ -389,6 +393,13 @@
     {/if}
     {#if spritesLoaded}
       <Trail {trail} colorMode={trailColorMode} />
+      <TrafficTrail
+        {traffic}
+        mode={trafficTrailMode}
+        ownship={position}
+        distance={relativeAltitudeDistance}
+        {climbAverageMethod}
+      />
       <Traffic {traffic} labelOptions={trafficLabelOptions} {showHitAreas} />
       {#if displayed}
         <Ownship position={displayed.position} trackDegrees={displayed.trackDegrees} />
@@ -396,11 +407,11 @@
       {#if airspaceData}
         <Airspace
           data={airspaceData}
-          beforeId="trail-halo"
+          beforeId="traffic-trail"
           dimmed={mapState.selectedAirspace !== undefined}
         />
         {#if mapState.selectedAirspace}
-          <SelectedAirspace airspace={mapState.selectedAirspace} beforeId="trail-halo" />
+          <SelectedAirspace airspace={mapState.selectedAirspace} beforeId="traffic-trail" />
         {/if}
       {/if}
       {#if waypointData}

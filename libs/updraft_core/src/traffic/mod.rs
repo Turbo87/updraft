@@ -547,6 +547,7 @@ impl TrafficState {
                 None => TrafficSource::Direct,
             },
             position_age_seconds: stored.position_age(at).as_secs(),
+            position_time_milliseconds: stored.position_time_milliseconds(),
             old: stored.old_minutes.is_some(),
             ..stored.target.publish(database, identity)
         }
@@ -689,6 +690,12 @@ pub struct PublishedTrafficTarget {
     /// The age of the position when the core published the target.
     #[cfg_attr(feature = "ts", ts(type = "number"))]
     pub position_age_seconds: u64,
+    /// The time of the position in milliseconds on the monotonic clock of the core.
+    ///
+    /// It is negative for a position from before the start of the core. It changes only
+    /// with a new position, and not when the core publishes the same position again.
+    #[cfg_attr(feature = "ts", ts(type = "number"))]
+    pub position_time_milliseconds: i64,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -729,6 +736,7 @@ impl From<TrafficTarget> for PublishedTrafficTarget {
             stale: target.stale,
             old: false,
             position_age_seconds: 0,
+            position_time_milliseconds: 0,
         }
     }
 }
@@ -736,6 +744,12 @@ impl From<TrafficTarget> for PublishedTrafficTarget {
 impl StoredTrafficTarget {
     fn position_age(&self, at: Timestamp) -> Duration {
         at.saturating_since(self.position_observed_at) + self.position_delay
+    }
+
+    /// Returns the time of the position on the core clock, which is negative before its start.
+    fn position_time_milliseconds(&self) -> i64 {
+        let observed_at = self.position_observed_at.as_millis() as i64;
+        observed_at - self.position_delay.as_millis() as i64
     }
 
     fn update_age(&mut self, at: Timestamp) {

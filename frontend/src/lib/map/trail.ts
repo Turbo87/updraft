@@ -86,7 +86,7 @@ export function trailColor(
  * in neutral air from striping the trail. `interpolate-lab` clamps values
  * outside the outer stops to the outer colours.
  */
-function climbColor(property: 'vario' | 'netto' | 'relativeVario'): ExpressionSpecification {
+export function climbColor(property: 'vario' | 'netto' | 'relativeVario'): ExpressionSpecification {
   return colorOrNoValue(property, [
     'interpolate-lab',
     ['linear'],

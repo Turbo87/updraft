@@ -24,6 +24,7 @@ export function mapProps(mapState: MapState) {
     mapState,
     traffic: new TrafficStore(),
     relativeAltitudeDistance: 10_000,
+    trafficTrailMode: 'vario',
     trail: new TrailStore(new FakeClient()),
     trailColorMode: 'relativeVario',
     units: metricUnits,

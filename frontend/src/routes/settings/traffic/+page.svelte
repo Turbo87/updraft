@@ -23,5 +23,7 @@
     distanceUnit={settings.current.units.distance}
     setRelativeAltitudeDistance={(distance) =>
       client.changeSetting({ type: 'relativeAltitudeDistance', distance })}
+    trailMode={settings.current.trafficTrailMode}
+    setTrailMode={(mode) => client.changeSetting({ type: 'trafficTrailMode', mode })}
   />
 </ScreenScaffold>

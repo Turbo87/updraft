@@ -14,6 +14,8 @@
       relativeAltitudeDistance: 10_000,
       distanceUnit: 'km',
       setRelativeAltitudeDistance: async () => {},
+      trailMode: 'vario',
+      setTrailMode: async () => {},
     },
   });
 </script>

@@ -112,10 +112,10 @@ the pilot can enter the values again quickly.
 
 The core owns the active locale, display units, hillshade direction, trail
 colour mode, trail length, trail drift compensation, relative altitude distance,
-ownship dead reckoning, arrival reserve, and external-device configuration. The
-`Settings` topic contains the active locale, units, hillshade direction, trail
-colour mode, trail length, trail drift compensation, relative altitude distance,
-ownship dead reckoning, and arrival reserve.
+traffic trail mode, ownship dead reckoning, arrival reserve, and external-device
+configuration. The `Settings` topic contains the active locale, units, hillshade
+direction, trail colour mode, trail length, trail drift compensation, relative
+altitude distance, traffic trail mode, ownship dead reckoning, and arrival reserve.
 The `ExternalDevices` topic publishes the separate device projection.
 
 The frontend can show an optimistic control value while a command is pending.
@@ -130,8 +130,8 @@ topic and requests persistence of the complete snapshot.
 The Tauri shell stores `settings.json` in the application configuration
 directory. The file contains the locale, unit selections, hillshade direction,
 trail colour mode, trail length, trail drift compensation, relative altitude
-distance, ownship dead reckoning, arrival reserve, and external-device
-configuration.
+distance, traffic trail mode, ownship dead reckoning, arrival reserve, and
+external-device configuration.
 
 A missing file loads defaults and remains absent until a setting changes. A
 malformed or unreadable file produces a warning and loads defaults. Updraft
@@ -263,6 +263,13 @@ position. The page shows the new value while the pilot moves the slider, and
 saves it on release. Failure restores the published value and shows an error.
 The core stores meters and accepts up to 1000 nm. The distance is saved across
 restarts, and a settings file without this field uses the default.
+
+The Traffic page also selects the trails behind traffic targets: Climb and sink, One
+colour, or Off. Climb and sink is the default. The trails use the same distance as the
+relative altitude. A pending command disables the control. Failure restores the
+published value and shows an error. The selection is saved across restarts, and a
+settings file without this field uses the default. See
+[Traffic](traffic.md#trails).
 
 The Traffic page offers enabled and disabled options for OGN traffic. It defaults to
 enabled, because it shows gliders that FLARM cannot receive. It is saved across

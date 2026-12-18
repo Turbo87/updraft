@@ -20,7 +20,8 @@ expression: topic
         "alarmLevel": "low",
         "stale": false,
         "old": false,
-        "positionAgeSeconds": 0
+        "positionAgeSeconds": 0,
+        "positionTimeMilliseconds": 0
       }
     ]
   }

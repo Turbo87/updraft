@@ -132,8 +132,8 @@ pub use seat_layout::SeatLayout;
 pub use sensor_fusion::{FusionInputs, SensorFusion};
 pub use settings::{
     AltitudeUnit, CenterOfGravityUnit, ClimbAverageMethod, DistanceUnit, HillshadeDirection,
-    Locale, MassUnit, Settings, SettingsSnapshot, SpeedUnit, TrailColorMode, UnitSettings,
-    VerticalSpeedUnit, VolumeUnit, WingLoadingUnit,
+    Locale, MassUnit, Settings, SettingsSnapshot, SpeedUnit, TrafficTrailMode, TrailColorMode,
+    UnitSettings, VerticalSpeedUnit, VolumeUnit, WingLoadingUnit,
 };
 pub use signal_state::SignalState;
 pub use time::Timestamp;

@@ -458,6 +458,7 @@ fn flarm_keeps_first_position_per_gps_epoch_but_refreshes_alarm_and_age() {
     assert_eq!(position(&core), first);
     let target = &traffic_snapshot(&core)[0];
     assert_eq!(target.track_degrees, track);
+    assert_eq!(target.position_time_milliseconds, 0);
     assert_eq!(target.alarm_level, TrafficAlarmLevel::Urgent);
     core.apply(Tick, at(5_000));
     assert!(!traffic_snapshot(&core)[0].stale);

@@ -21,6 +21,7 @@ import { TrafficStore } from '#lib/stores/traffic.svelte.js';
 import { TrailStore } from '#lib/stores/trail.svelte.js';
 import { trafficTarget } from '#lib/traffic.fixture.js';
 import { AIRSPACE_BROWSER_FIXTURE } from './airspace.fixture';
+import { COLOR_INDIGO_700, COLOR_RED_600, COLOR_SLATE_600 } from './colors.generated';
 import { deadReckon, groundMotion } from './dead-reckoning';
 import { useFakeFrames } from './frames.fixture';
 import { MAP_WAIT_TIMEOUT, mapProps } from './map.fixture';
@@ -391,14 +392,16 @@ it('highlights the selected airspace and dims the others', async () => {
     b: 11 / 255,
   });
   let layers = map.getStyle().layers.map(({ id }) => id);
-  expect(layers.slice(layers.indexOf('airspace-hit'), layers.indexOf('trail-halo') + 1)).toEqual([
+  expect(layers.slice(layers.indexOf('airspace-hit'), layers.indexOf('trail') + 1)).toEqual([
     'airspace-hit',
     'airspace-inner-band',
     'airspace-outline',
     'selected-airspace-fill',
     'selected-airspace-halo',
     'selected-airspace-outline',
+    'traffic-trail',
     'trail-halo',
+    'trail',
   ]);
 
   mapState.selectedAirspace = undefined;
@@ -596,6 +599,110 @@ it('colors the climb of traffic until a warning needs the attention', async () =
   }
   warn('none');
   await expectColors(red, indigo, CLIMB_GREY, amber);
+});
+
+/** Applies a position of each target `seconds` after the start. The targets fly north. */
+function applyTrafficPositions(
+  traffic: TrafficStore,
+  seconds: number,
+  targets: PublishedTrafficTarget[],
+) {
+  let upserts = targets.map((target) => {
+    let { latitudeDegrees, longitudeDegrees } = target.position;
+    let position = { latitudeDegrees: latitudeDegrees + seconds / 1000, longitudeDegrees };
+    return { ...target, position, positionTimeMilliseconds: seconds * 1000 };
+  });
+  traffic.apply({ topic: 'traffic', value: { type: 'delta', value: { upserts, removed: [] } } });
+}
+
+/** Returns a hex color in the format of the evaluated MapLibre colors. */
+function rgba(hex: string): string {
+  let channels = [1, 3, 5].map((start) => parseInt(hex.slice(start, start + 2), 16));
+  return `rgba(${channels.join(',')},1)`;
+}
+
+async function trafficTrailFeatures(map: MapLibreMap) {
+  let data = await map.getSource<GeoJSONSource>('traffic-trail')!.getData();
+  if (data.type !== 'FeatureCollection') throw new Error('The trail is not a collection');
+  return data.features;
+}
+
+it('shows the trails of the traffic inside the relative altitude distance', async () => {
+  let traffic = new TrafficStore();
+  let { latitudeDegrees, longitudeDegrees } = positionInstruments.gps.position;
+  let farPosition = { latitudeDegrees: latitudeDegrees + 0.05, longitudeDegrees };
+  let targets = [
+    climbingTarget('000001', 2),
+    climbingTarget('000002', -2, { position: farPosition }),
+  ];
+  for (let seconds of [0, 1]) applyTrafficPositions(traffic, seconds, targets);
+  let { map, view } = await renderLoadedMap(positionInstruments, traffic);
+  async function expectClimbs(...climbs: number[]) {
+    await vi.waitFor(async () => {
+      let features = await trafficTrailFeatures(map);
+      expect(features.map(({ properties }) => properties?.vario)).toEqual(climbs);
+    }, MAP_WAIT_TIMEOUT);
+  }
+
+  await expectClimbs(2, -2);
+  await view.rerender({ relativeAltitudeDistance: 2_000 });
+  await expectClimbs(2);
+  applyTrafficPositions(traffic, 2, [climbingTarget('000001', 3)]);
+  await expectClimbs(2, 3);
+  await view.rerender({ relativeAltitudeDistance: 0 });
+  await expectClimbs();
+});
+
+/** Returns the color of each rendered line of the traffic trails. */
+function trafficTrailColors(map: MapLibreMap): string[] {
+  return map.queryRenderedFeatures({ layers: ['traffic-trail'] }).map(({ layer }) => {
+    if (layer.type !== 'line') throw new Error('The trail is not a line');
+    return String(layer.paint?.['line-color']);
+  });
+}
+
+it('shows the traffic trails in one color or not at all', async () => {
+  let traffic = new TrafficStore();
+  let targets = [climbingTarget('000001', 5), climbingTarget('000002', -5)];
+  for (let seconds of [0, 1]) applyTrafficPositions(traffic, seconds, targets);
+  let { map, view } = await renderLoadedMap(positionInstruments, traffic);
+  map.jumpTo({ zoom: 12 });
+
+  for (let [trafficTrailMode, colors] of [
+    ['vario', [COLOR_INDIGO_700, COLOR_RED_600]],
+    ['solid', [COLOR_SLATE_600]],
+    ['off', []],
+  ] as const) {
+    await view.rerender({ trafficTrailMode });
+    await vi.waitFor(() => {
+      expect(new Set(trafficTrailColors(map))).toEqual(new Set(colors.map(rgba)));
+    }, MAP_WAIT_TIMEOUT);
+  }
+  expect(await trafficTrailFeatures(map)).toEqual([]);
+});
+
+it('removes the color of the traffic trails during an important or urgent warning', async () => {
+  let traffic = new TrafficStore();
+  let target = climbingTarget('000001', 5);
+  for (let seconds of [0, 1]) applyTrafficPositions(traffic, seconds, [target]);
+  let { map } = await renderLoadedMap(positionInstruments, traffic);
+  map.jumpTo({ zoom: 12 });
+  let ownColor = map.getPaintProperty('trail', 'line-color');
+
+  for (let [index, [alarmLevel, color]] of (
+    [
+      ['low', COLOR_RED_600],
+      ['important', COLOR_SLATE_600],
+      ['urgent', COLOR_SLATE_600],
+      ['none', COLOR_RED_600],
+    ] as const
+  ).entries()) {
+    applyTrafficPositions(traffic, index + 2, [{ ...target, alarmLevel }]);
+    await vi.waitFor(() => {
+      expect(new Set(trafficTrailColors(map))).toEqual(new Set([rgba(color)]));
+    }, MAP_WAIT_TIMEOUT);
+  }
+  expect(map.getPaintProperty('trail', 'line-color')).toEqual(ownColor);
 });
 
 it('reports the visible area for the traffic requests while the map moves', async () => {

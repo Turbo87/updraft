@@ -102,6 +102,7 @@
     args: {
       hillshadeDirection: 'fixed',
       relativeAltitudeDistance: 10_000,
+      trafficTrailMode: 'vario',
       trailColorMode: 'relativeVario',
     },
     parameters: { layout: 'fullscreen' },

@@ -609,6 +609,7 @@ mod tests {
             "trailLength": 60,
             "trailDriftCompensation": false,
             "relativeAltitudeDistance": 10000.0,
+            "trafficTrailMode": "vario",
             "ognTraffic": true,
             "ownshipDeadReckoning": true,
             "debugRecording": false,

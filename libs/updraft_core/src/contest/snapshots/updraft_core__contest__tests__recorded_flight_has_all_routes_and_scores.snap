@@ -1,0 +1,14 @@
+---
+source: libs/updraft_core/src/contest/tests.rs
+expression: describe(&solve(recorded_flight()))
+---
+last fix: 55049 s
+0: FreeDistance5Turnpoints 451.9 km, points at [36356, 39666, 41876, 42173, 47453, 53577, 55012] s
+1: FreeDistance3Turnpoints 437.4 km, points at [36356, 39671, 42171, 47453, 54887] s
+2: FaiTriangle 349.3 km, points at [36232, 36357, 44436, 48369, 55049] s
+3: OutAndReturn 334.6 km, points at [36353, 47454, 54849] s
+4: StraightLine 167.3 km, points at [36353, 47454] s
+5: OlcDistance 166.4 km, points at [36232, 47454] s
+WeGlide Free: 556.7 points, routes [0, 2]
+DMSt free flight: 489.0 points, routes [2]
+OLC Plus: 606.6 points, routes [0, 2, 5]

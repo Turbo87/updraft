@@ -1,0 +1,44 @@
+---
+source: libs/updraft_core/src/topic.rs
+expression: topic
+---
+{
+  "topic": "contest",
+  "value": {
+    "recordingStart": 1767268800000,
+    "result": {
+      "lastFix": 1767268860000,
+      "routes": [
+        {
+          "kind": "freeDistance5Turnpoints",
+          "distanceMeters": 1400.0,
+          "points": [
+            {
+              "unixMilliseconds": 1767268800000,
+              "position": {
+                "latitudeDegrees": 50.0,
+                "longitudeDegrees": 6.0
+              }
+            }
+          ]
+        }
+      ],
+      "weglideFree": {
+        "points": 1.4,
+        "routes": [
+          0
+        ]
+      },
+      "dmstFree": {
+        "points": 0.0,
+        "routes": []
+      },
+      "olcPlus": {
+        "points": 1.4,
+        "routes": [
+          0
+        ]
+      }
+    }
+  }
+}

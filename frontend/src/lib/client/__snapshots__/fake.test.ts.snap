@@ -36,6 +36,10 @@ exports[`FakeClient > delivers onboarding topics when a subscriber connects 1`] 
     "value": [],
   },
   {
+    "topic": "contest",
+    "value": null,
+  },
+  {
     "topic": "settings",
     "value": {
       "arrivalReserve": 200,

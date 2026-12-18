@@ -16,6 +16,7 @@ mod center_of_gravity;
 mod climb;
 mod connection;
 mod connection_diagnostics;
+mod contest;
 mod core;
 mod decoder;
 mod effect;
@@ -82,6 +83,7 @@ pub use climb::{ClimbEstimates, Velocity};
 pub use connection::{
     ConnectionSpec, ConnectionState, ExternalDeviceId, STANDARD_SPP_SERVICE_UUID,
 };
+pub use contest::ContestScorer;
 pub use core::Core;
 pub use decoder::Decoder;
 pub use effect::Effect;
@@ -134,9 +136,10 @@ pub use settings::{
 pub use signal_state::SignalState;
 pub use time::Timestamp;
 pub use topic::{
-    AltitudeInstrument, DerivedAltitudeInstruments, DerivedBankInstruments,
-    DerivedHeadingInstruments, DerivedInstruments, FixTime as PublishedFixTime, GpsInstruments,
-    Instruments, LatLon, SolarPositionInstruments, SpeedInstrument, Topic, Trail, TrailSample,
+    AltitudeInstrument, Contest, ContestResult, ContestRoute, ContestRouteKind, ContestRoutePoint,
+    ContestScore, DerivedAltitudeInstruments, DerivedBankInstruments, DerivedHeadingInstruments,
+    DerivedInstruments, FixTime as PublishedFixTime, GpsInstruments, Instruments, LatLon,
+    SolarPositionInstruments, SpeedInstrument, Topic, Trail, TrailSample,
 };
 pub use traffic::{
     FlarmBroadcastIdentity, PublishedTrafficTarget, TrafficAlarmLevel, TrafficChanges,
@@ -170,5 +173,6 @@ pub use task::{PublishedTask, Task, TaskCommand, TaskPoint, TaskProgress, TaskTi
 pub use input::GetNavigationTarget;
 
 pub use input::{
-    ContinueFlight, RestoreNavigationTarget, RestoreRecording, SetTaskSaveFailed, StartNewFlight,
+    ContestCalculated, ContinueFlight, RestoreNavigationTarget, RestoreRecording,
+    SetTaskSaveFailed, StartNewFlight,
 };

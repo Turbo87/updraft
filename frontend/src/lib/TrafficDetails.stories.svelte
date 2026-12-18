@@ -114,7 +114,6 @@
       ...target,
       altitudeMslMeters: null,
       trackDegrees: null,
-      alarmLevel: 'important',
       stale: true,
     }),
   }}

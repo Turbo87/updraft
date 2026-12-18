@@ -3,6 +3,7 @@ use super::support::*;
 use crate::ReplaceFlarmnetDatabase;
 use crate::connection::{ConnectionSpec, ConnectionState};
 use crate::settings::SettingsSnapshot;
+use crate::traffic::TrafficAlarmLevel;
 use approx::assert_abs_diff_eq;
 use claims::{assert_none, assert_ok, assert_some, assert_some_eq};
 use std::assert_matches;
@@ -214,6 +215,21 @@ fn stale_tick_emits_one_complete_stale_upsert() {
     assert_eq!(target.id, "ABC123");
     assert_abs_diff_eq!(target.position.latitude_degrees, 50.832, epsilon = 1e-3);
     assert!(delta.removed.is_empty());
+}
+
+#[test]
+fn a_stale_target_has_no_warning() {
+    let (mut core, device_id) = core_with_external_device();
+    core.apply(Bytes::new(device_id, RMC), at(0));
+    core.apply(Bytes::new(device_id, PFLAA_A_REPLACEMENT), at(0));
+    core.apply(Tick, at(4_999));
+    let alarm_level = traffic_snapshot(&core)[0].alarm_level;
+    assert_eq!(alarm_level, TrafficAlarmLevel::Important);
+
+    let effects = core.apply(Tick, at(5_000)).effects;
+
+    let target = &traffic_delta(&effects).upserts[0];
+    assert_eq!(target.alarm_level, TrafficAlarmLevel::None);
 }
 
 #[test]

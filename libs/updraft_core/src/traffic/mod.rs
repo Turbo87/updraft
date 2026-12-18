@@ -397,6 +397,8 @@ impl TrafficState {
                 removed.push(*id);
             } else if elapsed >= STALE_AFTER && !stored.target.stale {
                 stored.target.stale = true;
+                // A FLARM device repeats a warning each second while it lasts.
+                stored.target.alarm_level = TrafficAlarmLevel::None;
                 changes.upsert(stored.target);
             }
         }

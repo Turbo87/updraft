@@ -170,8 +170,8 @@ other ID type do not have the button, because their ID can change.
 ## Freshness
 
 A new report marks the target current. At five seconds without a report, the
-core publishes the target once with `stale: true`. At 30 seconds, the core
-removes the target.
+core publishes the target once with `stale: true` and without its warning. At 30
+seconds, the core removes the target.
 
 A fresh report before removal replaces the stale target and clears the stale
 state. Tick inputs apply stale and removal transitions.

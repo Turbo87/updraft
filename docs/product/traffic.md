@@ -244,7 +244,9 @@ Balloons and targets without track use fixed symbols. The symbols are smaller at
 low zoom levels.
 
 FLARM alarm level controls symbol color. Without a warning, the symbol is white.
-A target with a warning has a larger symbol than the other targets. Stale targets use reduced opacity.
+A target with a warning has a larger symbol than the other targets. Targets with a
+higher warning level are above the symbols and labels of other targets. Stale
+targets use reduced opacity.
 
 The label is one line below the symbol, such as `AB +290 m +1.2`. Labels can
 overlap. The label has three parts:

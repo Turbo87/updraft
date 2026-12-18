@@ -443,10 +443,15 @@ it('updates the relative altitude of traffic when only the ownship changes', asy
 /** The evaluated `text-field` of a rendered feature. MapLibre does not export its type. */
 type FormattedText = { sections: { text: string; textColor: object | null }[] };
 
+/** Returns the rendered traffic symbols from top to bottom. */
+function renderedSymbols(map: MapLibreMap) {
+  let features = map.queryRenderedFeatures();
+  return features.filter(({ source, layer }) => source === 'traffic' && layer.type === 'symbol');
+}
+
 /** Returns the evaluated layout of a rendered traffic symbol and its label. */
 function renderedLayout(map: MapLibreMap, id: string) {
-  let features = map.queryRenderedFeatures({ layers: ['traffic-fixed', 'traffic-directional'] });
-  let layout = features.find((feature) => feature.id === id)?.layer.layout;
+  let layout = renderedSymbols(map).find((feature) => feature.id === id)?.layer.layout;
   return layout as { 'text-field': FormattedText; 'icon-size': number } | undefined;
 }
 
@@ -538,6 +543,25 @@ it('shows a larger symbol for traffic with a warning', async () => {
       expect(sizes).toEqual([normal, warned, warned, warned].map((size) => expect.closeTo(size)));
     }, MAP_WAIT_TIMEOUT);
   }
+});
+
+it('draws traffic with a higher warning level above other traffic', async () => {
+  let traffic = new TrafficStore();
+  let targets = [
+    climbingTarget('flarm:urgent', 0, { alarmLevel: 'urgent', trafficType: 'balloon' }),
+    climbingTarget('flarm:important', 0, { alarmLevel: 'important' }),
+    climbingTarget('flarm:low', 0, { alarmLevel: 'low', trackDegrees: null }),
+    climbingTarget('flarm:none', 0),
+  ];
+  traffic.apply({ topic: 'traffic', value: { type: 'snapshot', value: targets } });
+  let { map } = await renderLoadedMap(positionInstruments, traffic);
+
+  await vi.waitFor(() => {
+    let symbols = renderedSymbols(map);
+    expect(symbols.map(({ id }) => id)).toEqual(targets.map(({ id }) => id));
+    // Symbols in a shared layer are below all labels of that layer.
+    expect(new Set(symbols.map(({ layer }) => layer.id)).size).toBe(targets.length);
+  }, MAP_WAIT_TIMEOUT);
 });
 
 it('colors the climb of traffic until a warning needs the attention', async () => {

@@ -4,6 +4,7 @@
     GeoJSONSource as MapLibreGeoJSONSource,
     SymbolLayerSpecification,
   } from 'maplibre-gl';
+  import type { TrafficAlarmLevel } from '#lib/protocol/generated/TrafficAlarmLevel.js';
   import type { TrafficStore } from '#lib/stores/traffic.svelte.js';
   import type { TrafficLabelOptions } from './traffic';
 
@@ -27,6 +28,14 @@
 
   type SymbolLayout = NonNullable<SymbolLayerSpecification['layout']>;
   type SymbolPaint = NonNullable<SymbolLayerSpecification['paint']>;
+
+  /** The layers of each alarm level, from bottom to top. */
+  const ALARM_LEVEL_LAYERS: { alarmLevel: TrafficAlarmLevel; id: string }[] = [
+    { alarmLevel: 'none', id: 'traffic' },
+    { alarmLevel: 'low', id: 'traffic-low' },
+    { alarmLevel: 'important', id: 'traffic-important' },
+    { alarmLevel: 'urgent', id: 'traffic-urgent' },
+  ];
 
   const IF_STALE: ExpressionSpecification = ['boolean', ['get', 'stale'], false];
 
@@ -68,7 +77,6 @@
     'text-allow-overlap': true,
     'text-offset': [0, 2],
     'text-anchor': 'top',
-    'symbol-sort-key': ['match', ['get', 'alarmLevel'], 'low', 1, 'important', 2, 'urgent', 3, 0],
   };
 
   const TRAFFIC_PAINT: SymbolPaint = {
@@ -138,41 +146,47 @@
     id="traffic-hit"
     paint={{ 'circle-radius': 24, 'circle-opacity': showHitAreas ? 0.2 : 0 }}
   />
-  <SymbolLayer
-    id="traffic-fixed"
-    filter={[
-      'any',
-      ['==', ['get', 'trafficType'], 'balloon'],
-      ['==', ['get', 'trackDegrees'], null],
-    ]}
-    layout={{
-      ...TRAFFIC_LAYOUT,
-      'text-field': label,
-      'icon-rotation-alignment': 'viewport',
-    }}
-    paint={TRAFFIC_PAINT}
-  />
 
   <!--
+  MapLibre draws the labels of a layer above all symbols of that layer. Separate layers for each
+  alarm level keep a target with a warning above the labels of other targets.
+
   `icon-rotation-alignment` does not support data-driven styling, so we need to use a dedicated
   layer for non-rotating traffic.
 
   see https://github.com/maplibre/maplibre-gl-js/issues/3461
   -->
 
-  <SymbolLayer
-    id="traffic-directional"
-    filter={[
-      'all',
-      ['!=', ['get', 'trafficType'], 'balloon'],
-      ['!=', ['get', 'trackDegrees'], null],
-    ]}
-    layout={{
-      ...TRAFFIC_LAYOUT,
-      'text-field': label,
-      'icon-rotation-alignment': 'map',
-      'icon-rotate': ['get', 'trackDegrees'],
-    }}
-    paint={TRAFFIC_PAINT}
-  />
+  {#each ALARM_LEVEL_LAYERS as { alarmLevel, id } (id)}
+    <SymbolLayer
+      id={`${id}-fixed`}
+      filter={[
+        'all',
+        ['==', ['get', 'alarmLevel'], alarmLevel],
+        ['any', ['==', ['get', 'trafficType'], 'balloon'], ['==', ['get', 'trackDegrees'], null]],
+      ]}
+      layout={{
+        ...TRAFFIC_LAYOUT,
+        'text-field': label,
+        'icon-rotation-alignment': 'viewport',
+      }}
+      paint={TRAFFIC_PAINT}
+    />
+    <SymbolLayer
+      id={`${id}-directional`}
+      filter={[
+        'all',
+        ['==', ['get', 'alarmLevel'], alarmLevel],
+        ['!=', ['get', 'trafficType'], 'balloon'],
+        ['!=', ['get', 'trackDegrees'], null],
+      ]}
+      layout={{
+        ...TRAFFIC_LAYOUT,
+        'text-field': label,
+        'icon-rotation-alignment': 'map',
+        'icon-rotate': ['get', 'trackDegrees'],
+      }}
+      paint={TRAFFIC_PAINT}
+    />
+  {/each}
 </GeoJSONSource>

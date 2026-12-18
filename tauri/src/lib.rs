@@ -38,6 +38,7 @@ mod task;
 mod terrain;
 #[cfg(test)]
 mod test_support;
+mod topic_router;
 mod trail_resource;
 // A session only exists on Android. `test` keeps the adapter, and the tests
 // that pin the wire contract it implements, compiling on the host.
@@ -422,6 +423,7 @@ pub fn run() {
             ogn.start(handle.clone(), network.subscribe());
             app.manage(handle);
             app.manage(page::Pages::default());
+            app.manage(topic_router::TopicRouter::start()?);
             app.manage(waypoints::arrival_stream::ArrivalStreams::default());
             app.manage(file_picker);
             app.manage(data_import::DataImportState::default());

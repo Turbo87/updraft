@@ -146,6 +146,21 @@ Published targets include the matching database record, when available. Database
 replacement refreshes current targets without changing their report age or stale
 state.
 
+## Own aircraft
+
+Updraft hides the own aircraft from the traffic. A target is the own aircraft in one of
+these cases:
+
+- Its address is a [radio ID](../../CONTEXT.md) of the active aircraft.
+- Its identity is the one that an enabled external device transmits. The core reads it
+  from the `ID` message of `$PFLAL`. Not all FLARM devices send this message, and
+  Updraft does not request it. The core forgets the identity when the pilot disables,
+  edits, or deletes the device.
+
+The core continues to store reports for a hidden target but does not publish them. The
+target appears again when neither case applies anymore. Navigation and pins to a hidden
+target continue.
+
 ## Freshness
 
 A new report marks the target current. At five seconds without a report, the

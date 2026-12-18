@@ -9,6 +9,7 @@ mod external_devices;
 mod flarm_reference;
 mod load;
 mod navigation;
+mod own_aircraft;
 mod ownship;
 mod pilot;
 mod position_jump;

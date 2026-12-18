@@ -28,6 +28,17 @@ pub struct AircraftConfigurationId(pub Uuid);
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(type = "string"))]
 pub struct RadioId(u32);
 
+impl RadioId {
+    /// Returns `None` for an address with more than 24 bits.
+    pub fn from_address(address: u32) -> Option<Self> {
+        (address <= 0xFF_FFFF).then_some(Self(address))
+    }
+
+    pub fn address(self) -> u32 {
+        self.0
+    }
+}
+
 impl TryFrom<&str> for RadioId {
     type Error = InvalidRadioId;
 
@@ -258,6 +269,11 @@ impl AircraftProfiles {
     /// Returns the ID of the active aircraft.
     pub fn active_aircraft_id(&self) -> AircraftId {
         self.active_aircraft_id
+    }
+
+    pub fn active_radio_ids(&self) -> &[RadioId] {
+        self.active()
+            .map_or(&[], |(aircraft, _)| &aircraft.radio_ids)
     }
 
     /// Returns the polar of the active configuration at its reference mass.

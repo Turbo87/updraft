@@ -32,7 +32,8 @@ Updraft stores these values with each aircraft:
 - A list of [radio IDs](../../CONTEXT.md), without the kind of each address.
 - The optional name of the type. It replaces the name from the preset.
 
-The radio IDs have no effect yet.
+The radio IDs of the active aircraft [hide the own aircraft](traffic.md#own-aircraft) from
+the traffic.
 
 ## Aircraft list
 

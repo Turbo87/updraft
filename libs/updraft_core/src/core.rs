@@ -35,7 +35,7 @@ use crate::{GlidePerformance, Qnh, ReplaceFlarmnetDatabase, ValuesOfTheDay};
 use std::sync::Arc;
 use updraft_egm96::ellipsoidal_to_msl;
 use updraft_flarmnet::FlarmnetDatabase;
-use updraft_nmea::{GgaFixQuality, Message, PositioningMode, RmcStatus};
+use updraft_nmea::{GgaFixQuality, Message, PflalContent, PositioningMode, RmcStatus};
 use updraft_polar::GlidePolar;
 use updraft_units::{Length, MslAltitude, PressureAltitude, Speed};
 
@@ -171,6 +171,7 @@ impl Core {
         let before = self.navigation();
         let before_question = self.flight_boundary_question;
         let mut update = input.apply_to(self, at);
+        update.effects.extend(self.hide_own_traffic());
         self.navigation_at = self.navigation_at.max(at);
         self.update_task();
         if let Some(crate::NavigationTarget::Traffic { id }) = self.navigation_target
@@ -215,6 +216,20 @@ impl Core {
         update.effects.extend(self.recording_effects());
         update.effects.extend(self.persist_values_of_the_day());
         update
+    }
+
+    /// Hides the targets with a radio ID of the active aircraft, or with the identity that a
+    /// connected FLARM device transmits.
+    fn hide_own_traffic(&mut self) -> Option<Effect> {
+        let radio_ids = self.aircraft.active_radio_ids().iter();
+        let device_ids = self.external_devices.iter();
+        let own_ids = radio_ids
+            .map(|id| TrafficTargetId::from(*id))
+            .chain(device_ids.filter_map(|device| device.own_traffic_id))
+            .collect();
+        let changes = self.traffic.set_own_ids(own_ids);
+        let delta = self.traffic.published_delta(changes, &self.flarmnet)?;
+        Some(Effect::emit(Topic::Traffic(TrafficUpdate::Delta(delta))))
     }
 
     fn recording_effects(&mut self) -> Vec<Effect> {
@@ -351,6 +366,8 @@ impl Core {
         };
 
         let before = self.instruments();
+        let own_traffic_id = |core: &Self| core.external_devices.get(device_id)?.own_traffic_id;
+        let own_traffic_id_before = own_traffic_id(self);
         let mut traffic_changes = TrafficChanges::default();
         for (message, ingested_at) in messages {
             self.handle_message(device_id, message, ingested_at, &mut traffic_changes);
@@ -367,6 +384,9 @@ impl Core {
             .published_delta(traffic_changes, &self.flarmnet)
         {
             effects.push(Effect::emit(Topic::Traffic(TrafficUpdate::Delta(delta))));
+        }
+        if own_traffic_id(self) != own_traffic_id_before {
+            effects.push(Effect::emit(self.external_devices.as_topic()));
         }
 
         effects
@@ -562,6 +582,14 @@ impl Core {
                     .update_climb(&mut target, altitude_source, at, motion);
                 self.traffic
                     .observe(target, at, correction.position_reference, traffic_changes);
+            }
+            Message::Pflal(pflal) => {
+                if let PflalContent::OwnId(own) = pflal.content
+                    && let Some(device) = self.external_devices.get_mut(device_id)
+                {
+                    let id = TrafficTargetId::new(own.id_type.into(), own.id.address);
+                    device.own_traffic_id = Some(id);
+                }
             }
             Message::Pflam(pflam) => {
                 let id = TrafficTargetId::new(pflam.id_type.into(), pflam.id.address);

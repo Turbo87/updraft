@@ -3,11 +3,11 @@ mod correction;
 pub mod reference;
 mod velocity;
 
-use crate::ExternalDeviceId;
 use crate::climb::ClimbEstimates;
 use crate::ownship::SourceId;
 use crate::time::Timestamp;
 use crate::topic::LatLon;
+use crate::{ExternalDeviceId, RadioId};
 use climb::TrafficClimb;
 pub use climb::TrafficMotion;
 pub use correction::FlarmCorrection;
@@ -62,6 +62,22 @@ pub struct TrafficTargetId {
 impl TrafficTargetId {
     pub fn new(id_type: TrafficTargetIdType, value: u32) -> Self {
         Self { id_type, value }
+    }
+
+    /// Returns the address of the aircraft.
+    ///
+    /// Returns `None` for a random or other ID type, or for a value with more than 24 bits.
+    pub fn radio_id(self) -> Option<RadioId> {
+        match self.id_type {
+            TrafficTargetIdType::Address => RadioId::from_address(self.value),
+            TrafficTargetIdType::Random | TrafficTargetIdType::Other(_) => None,
+        }
+    }
+}
+
+impl From<RadioId> for TrafficTargetId {
+    fn from(radio_id: RadioId) -> Self {
+        Self::new(TrafficTargetIdType::Address, radio_id.address())
     }
 }
 
@@ -229,6 +245,8 @@ pub struct TrafficState {
     targets: BTreeMap<TrafficTargetId, StoredTrafficTarget>,
     climbs: BTreeMap<TrafficTargetId, TrafficClimb>,
     broadcast_identities: BTreeMap<TrafficTargetId, FlarmBroadcastIdentity>,
+    /// The identities of the own aircraft. Their targets are stored but not published.
+    own_ids: BTreeSet<TrafficTargetId>,
 }
 
 #[derive(Debug, Default, PartialEq)]
@@ -238,6 +256,22 @@ pub struct TrafficChanges {
 }
 
 impl TrafficState {
+    /// Hides the targets with these identities, and shows targets that are not hidden
+    /// anymore.
+    pub fn set_own_ids(&mut self, own_ids: BTreeSet<TrafficTargetId>) -> TrafficChanges {
+        let mut changes = TrafficChanges::default();
+        let previous = std::mem::replace(&mut self.own_ids, own_ids);
+        for id in previous.symmetric_difference(&self.own_ids) {
+            if let Some(stored) = self.targets.get(id) {
+                match self.own_ids.contains(id) {
+                    true => changes.remove(*id),
+                    false => changes.upsert(stored.target),
+                }
+            }
+        }
+        changes
+    }
+
     pub fn observe_broadcast_identity(
         &mut self,
         id: TrafficTargetId,
@@ -407,6 +441,7 @@ impl TrafficState {
     pub fn published_targets(&self, database: &FlarmnetDatabase) -> Vec<PublishedTrafficTarget> {
         self.targets
             .values()
+            .filter(|stored| !self.own_ids.contains(&stored.target.id))
             .map(|stored| {
                 stored
                     .target
@@ -417,9 +452,10 @@ impl TrafficState {
 
     pub fn published_delta(
         &self,
-        changes: TrafficChanges,
+        mut changes: TrafficChanges,
         database: &FlarmnetDatabase,
     ) -> Option<TrafficDelta> {
+        changes.upserts.retain(|id, _| !self.own_ids.contains(id));
         if changes.upserts.is_empty() && changes.removed.is_empty() {
             return None;
         }

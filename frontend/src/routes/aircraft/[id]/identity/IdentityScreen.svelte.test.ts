@@ -23,12 +23,18 @@ function button(name: string) {
 
 function renderScreen(
   values: Partial<PublishedAircraft> = {},
-  { aircraft = ls8, onChange = vi.fn().mockResolvedValue(undefined), withRecords = false } = {},
+  {
+    aircraft = ls8,
+    flarmRadioIds = [] as string[],
+    onChange = vi.fn().mockResolvedValue(undefined),
+    withRecords = false,
+  } = {},
 ) {
   let props = {
     aircraft: { ...aircraft, ...values },
     otherRegistrations: ['D-0021'],
     records: withRecords ? records : [],
+    flarmRadioIds,
     onChange,
   };
   return { onChange, props, screen: render(IdentityScreen, props) };
@@ -170,6 +176,29 @@ describe('IdentityScreen.svelte', () => {
     await expect.element(button('Add 3E0008')).not.toBeInTheDocument();
     await button('Add DD0008').click();
     expect(onChange).toHaveBeenCalledExactlyOnceWith({ type: 'addRadioId', radioId: 'DD0008' });
+  });
+
+  it('marks the radio ID of the connected FLARM in the list', async () => {
+    renderScreen({ radioIds: ['3E0008', 'DD0008'] }, { flarmRadioIds: ['DD0008'] });
+    await expect
+      .element(page.getByRole('listitem').filter({ hasText: 'DD0008' }))
+      .toHaveTextContent(/^DD0008\s*Connected FLARM$/);
+    await expect
+      .element(page.getByRole('listitem').filter({ hasText: '3E0008' }))
+      .toHaveTextContent(/^3E0008$/);
+    await expect.element(button('Add DD0008')).not.toBeInTheDocument();
+  });
+
+  it('offers the radio ID of the connected FLARM once', async () => {
+    let { onChange } = renderScreen(
+      { radioIds: ['3E0008'] },
+      { flarmRadioIds: ['DD0008', 'ABC123', 'ABC123'], withRecords: true },
+    );
+    await expect
+      .element(page.getByRole('listitem').filter({ hasText: 'DD0008' }))
+      .toHaveTextContent(/^DD0008\s*Connected FLARM\s*Aircraft database: LS-8, 4X$/);
+    await button('Add ABC123').click();
+    expect(onChange).toHaveBeenCalledExactlyOnceWith({ type: 'addRadioId', radioId: 'ABC123' });
   });
 
   it('removes a radio ID', async () => {

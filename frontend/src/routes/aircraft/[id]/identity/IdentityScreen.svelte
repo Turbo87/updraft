@@ -23,12 +23,14 @@
     otherRegistrations: string[];
     /** The records in the aircraft database for the registration. */
     records: AircraftSuggestionRecord[];
+    /** The radio IDs that the connected FLARM devices transmit. */
+    flarmRadioIds: string[];
     onChange: (change: AircraftChange) => Promise<void>;
   };
 
   const radioIdsHeading = $props.id();
 
-  let { aircraft, otherRegistrations, records, onChange }: Props = $props();
+  let { aircraft, otherRegistrations, records, flarmRadioIds, onChange }: Props = $props();
 
   let competitionIdField = $state<SavedTextField>();
   let typeNameField = $state<PresetTextField>();
@@ -46,7 +48,9 @@
     distinctValues(records, 'competitionId').filter((id) => id !== aircraft.competitionId),
   );
   let suggestedRadioIds = $derived(
-    records.filter(({ radioId }) => !aircraft.radioIds.includes(radioId)),
+    [...new Set([...flarmRadioIds, ...records.map(({ radioId }) => radioId)])].filter(
+      (radioId) => !aircraft.radioIds.includes(radioId),
+    ),
   );
 
   function registrationHint(registration: string): string | undefined {
@@ -77,6 +81,12 @@
     if (!radioIdsFailed) otherRadioId = '';
   }
 </script>
+
+{#snippet flarmDetail(radioId: string)}
+  {#if flarmRadioIds.includes(radioId)}
+    <span class="detail">{m.connected_flarm_label()}</span>
+  {/if}
+{/snippet}
 
 <ScreenScaffold
   backHref={resolve('/aircraft/[id]', { id: aircraft.id })}
@@ -131,7 +141,10 @@
         <ul>
           {#each aircraft.radioIds as radioId (radioId)}
             <li>
-              <span class="radio-id">{radioId}</span>
+              <div>
+                <span class="radio-id">{radioId}</span>
+                {@render flarmDetail(radioId)}
+              </div>
               <IconButton
                 icon="i-mdi-delete-outline"
                 label={m.remove_radio_id({ id: radioId })}
@@ -139,11 +152,13 @@
               />
             </li>
           {/each}
-          {#each suggestedRadioIds as { radioId, typeName, competitionId } (radioId)}
-            {@const detail = [typeName, competitionId].filter(Boolean).join(', ')}
+          {#each suggestedRadioIds as radioId (radioId)}
+            {@const record = records.find((record) => record.radioId === radioId)}
+            {@const detail = [record?.typeName, record?.competitionId].filter(Boolean).join(', ')}
             <li class="suggestion">
               <div>
                 <span class="radio-id">{radioId}</span>
+                {@render flarmDetail(radioId)}
                 {#if detail}
                   <span class="detail"><AircraftDatabaseValue value={detail} /></span>
                 {/if}
@@ -246,7 +261,7 @@
     background: var(--color-card-surface);
   }
 
-  .suggestion > div {
+  li > div {
     display: grid;
     min-width: 0;
     overflow-wrap: anywhere;

@@ -279,6 +279,7 @@
   "other_radio_id_label": "Andere ID",
   "other_radio_id_add": "Hinzufügen",
   "radio_id_invalid": "Gib sechs Zeichen ein, 0 bis 9 und A bis F.",
+  "connected_flarm_label": "Verbundenes FLARM",
   "radio_ids_device_hint": "Füge nur die IDs von Geräten hinzu, die in diesem Flugzeug eingebaut sind.",
   "polar_and_wing_area_heading": "Polare und Flügelfläche",
   "polar_missing": "Keine Polare",

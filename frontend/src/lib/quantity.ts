@@ -116,6 +116,16 @@ export function formatQuantity(value: number, { factor, decimals }: Quantity): s
   return text.endsWith('.') ? text.slice(0, -1) : text;
 }
 
+/**
+ * Returns the rounded number with a sign and a decimal point.
+ * A value that rounds to zero has no sign.
+ */
+export function formatSigned(value: number, decimals = 0): string {
+  let text = Math.abs(value).toFixed(decimals);
+  if (Number(text) === 0) return text;
+  return `${value > 0 ? '+' : '−'}${text}`;
+}
+
 /** Returns the value in SI units or liters, or `null` if the text is not a number. */
 export function parseQuantity(text: string, { factor }: Quantity): number | null {
   let normalized = text.trim().replace(',', '.');

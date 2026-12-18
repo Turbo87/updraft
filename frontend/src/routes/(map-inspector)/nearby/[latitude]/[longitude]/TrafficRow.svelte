@@ -9,6 +9,7 @@
 
   import { trafficClimb } from '#lib/map/traffic.js';
   import { m } from '#lib/paraglide/messages.js';
+  import { formatSigned } from '#lib/quantity.js';
   import TrafficSymbol from '#lib/TrafficSymbol.svelte';
   import { convertAltitude, convertVerticalSpeed } from '#lib/units.js';
   import { formatTrafficName, formatTrafficType } from './nearby-traffic';
@@ -46,23 +47,16 @@
   );
   const relativeAltitude = $derived.by(() => {
     if (altitude === null || ownship?.altitudeMeters == null) return null;
-    let height = Math.round(convertAltitude(altitude - ownship.altitudeMeters, units.altitude));
-    return signed(height.toFixed(0), height);
+    return formatSigned(convertAltitude(altitude - ownship.altitudeMeters, units.altitude));
   });
   /** The average climb, only for an available target that can climb in thermals. */
   const climb = $derived.by(() => {
     let climb = target && traffic.available ? trafficClimb(target, climbAverageMethod) : null;
     if (climb === null) return null;
     let value = convertVerticalSpeed(climb, units.verticalSpeed);
-    let text = signed(value.toFixed(units.verticalSpeed === 'ft/min' ? 0 : 1), value);
+    let text = formatSigned(value, units.verticalSpeed === 'ft/min' ? 0 : 1);
     return { text, trend: text.startsWith('+') ? 'climb' : text.startsWith('−') ? 'sink' : null };
   });
-
-  /** Adds a sign to a formatted value. A value that rounds to zero has no sign. */
-  function signed(text: string, value: number): string {
-    if (Number(text) === 0) return text.replace('-', '');
-    return value > 0 ? `+${text}` : `−${text.replace('-', '')}`;
-  }
 </script>
 
 <a href={resolve('/traffic/[id]', { id: traffic.id })} class:stale>

@@ -37,6 +37,8 @@
     traffic: TrafficStore;
     units: UnitSettings;
     pinAction?: Snippet;
+    /** Shown below the details of a target. */
+    ownAircraftAction?: Snippet;
     onNavigate?: () => void;
     navigationError?: boolean;
     navigating?: boolean;
@@ -52,6 +54,7 @@
     units,
     onNavigate,
     pinAction,
+    ownAircraftAction,
     navigationError = false,
     navigating = false,
   }: Props = $props();
@@ -300,6 +303,7 @@
         </dl>
       </ResponsiveCard>
     </section>
+    {@render ownAircraftAction?.()}
   {/if}
 </ScreenScaffold>
 

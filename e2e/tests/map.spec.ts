@@ -9,6 +9,7 @@ import type { TestApp } from './app';
 
 import { expect } from '@playwright/test';
 
+import { fleetFixture } from '../../frontend/src/lib/aircraft.fixture';
 import { AIRSPACE_BROWSER_FIXTURE } from '../../frontend/src/lib/map/airspace.fixture';
 import { waypointsFixture } from '../../frontend/src/lib/map/waypoint.fixture';
 import { settingsFixture } from '../../frontend/src/lib/settings.fixture';
@@ -1529,6 +1530,32 @@ test('updates and retains traffic details', async ({ page, app }) => {
   });
   await expect(page.getByText('Fresh', { exact: true })).toBeVisible();
   await expect(page.getByText('50.82300° N, 6.18600° E')).toBeVisible();
+});
+
+test('marks a traffic target as the own aircraft in its details', async ({ page, app }) => {
+  let fleet = fleetFixture();
+  let [ls8] = fleet.aircraft;
+  await app.open(`/traffic/${TRAFFIC_A.id}`);
+  await app.emit({ topic: 'aircraft', value: fleet });
+  await app.emitTraffic({ type: 'snapshot', value: [TRAFFIC_A] });
+
+  await page.getByRole('button', { name: 'This is me' }).click();
+  ls8!.radioIds.push(TRAFFIC_A.id);
+  await app.emit({ topic: 'aircraft', value: fleet });
+  await app.emitTraffic({ type: 'delta', value: { upserts: [], removed: [TRAFFIC_A.id] } });
+  await page.getByRole('button', { name: 'This is not me' }).click();
+
+  expect(await app.settingsCommands()).toEqual([
+    ['changeAircraft', ls8!.id, { type: 'addRadioId', radioId: TRAFFIC_A.id }],
+    ['changeAircraft', ls8!.id, { type: 'removeRadioId', radioId: TRAFFIC_A.id }],
+  ]);
+
+  let random = { ...TRAFFIC_A, id: `random:${TRAFFIC_A.id}` };
+  await app.open(`/traffic/${random.id}`);
+  await app.emit({ topic: 'aircraft', value: fleetFixture() });
+  await app.emitTraffic({ type: 'snapshot', value: [random] });
+  await expect(page.getByText('Fresh', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'This is me' })).toBeHidden();
 });
 
 test('shows traffic not found for missing IDs', async ({ page, app }) => {

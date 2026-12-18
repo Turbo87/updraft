@@ -178,6 +178,9 @@
     }
   ],
   "traffic_details_loading": "Loading traffic…",
+  "own_aircraft_mark": "This is me",
+  "own_aircraft_unmark": "This is not me",
+  "own_aircraft_hint": "Updraft hides your own aircraft. Its radio IDs are in the aircraft settings.",
   "traffic_not_found": "Traffic not found.",
   "traffic_back": "Back",
   "traffic_id_label": "ID",

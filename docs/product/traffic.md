@@ -161,6 +161,12 @@ The core continues to store reports for a hidden target but does not publish the
 target appears again when neither case applies anymore. Navigation and pins to a hidden
 target continue.
 
+The traffic details of a target with an address have a "This is me" button. It adds the
+address to the radio IDs of the active aircraft without a confirmation. The details stay
+open, and a second tap removes the address. After that, the pilot can remove the address
+on the [identity page](aircraft.md#identity-page) of the aircraft. Targets with a random or
+other ID type do not have the button, because their ID can change.
+
 ## Freshness
 
 A new report marks the target current. At five seconds without a report, the

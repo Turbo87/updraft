@@ -19,4 +19,4 @@ lastFix: number,
  * After a position jump, a score can use a route that is not the best
  * one of its kind. The list then also contains this route.
  */
-routes: Array<ContestRoute>, weglideFree: ContestScore, dmstFree: ContestScore, olcPlus: ContestScore, };
+routes: Array<ContestRoute>, weglideFree: ContestScore, dmstFree: ContestScore, olcPlus: ContestScore, weglideSpeed: ContestScore, dmstSpeed: ContestScore, speedOlc: ContestScore, };

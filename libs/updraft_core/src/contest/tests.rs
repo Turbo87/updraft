@@ -60,6 +60,9 @@ fn describe(result: &ContestResult) -> String {
         ("WeGlide Free", &result.weglide_free),
         ("DMSt free flight", &result.dmst_free),
         ("OLC Plus", &result.olc_plus),
+        ("WeGlide Speed", &result.weglide_speed),
+        ("DMSt speed", &result.dmst_speed),
+        ("Speed-OLC", &result.speed_olc),
     ] {
         let ContestScore { points, routes } = score;
         lines.push(format!("{name}: {points:.1} points, routes {routes:?}"));
@@ -120,6 +123,9 @@ fn one_sample_gives_scores_without_routes() {
     WeGlide Free: 0.0 points, routes []
     DMSt free flight: 0.0 points, routes []
     OLC Plus: 0.0 points, routes []
+    WeGlide Speed: 0.0 points, routes []
+    DMSt speed: 0.0 points, routes []
+    Speed-OLC: 0.0 points, routes []
     ");
 }
 

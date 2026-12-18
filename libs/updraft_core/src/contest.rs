@@ -3,8 +3,8 @@ use crate::topic::{Contest, ContestResult, ContestRoute, ContestRouteKind, Conte
 use crate::topic::{ContestScore, LatLon};
 use crate::{Sample, UtcInstant};
 use aeroscore::{
-    AreaBonus, ContestOptimizer, DmstFreeRoute, Fix, Line, OutAndReturn, Route, RoutePoint,
-    RouteSet, Routes, Solution, Triangle,
+    AreaBonus, ContestOptimizer, DmstFreeRoute, Fix, Line, OutAndReturn, Route, RoutePoint, Routes,
+    Solution, SpeedScore, Triangle,
 };
 
 impl Contest {
@@ -112,9 +112,8 @@ impl ContestScorer {
 
 impl Default for Section {
     fn default() -> Self {
-        let routes = RouteSet::WEGLIDE | RouteSet::DMST_FREE | RouteSet::OLC_PLUS;
         Self {
-            optimizer: ContestOptimizer::new(routes),
+            optimizer: ContestOptimizer::all(),
             utc: Vec::new(),
         }
     }
@@ -172,7 +171,7 @@ impl SolvedSection<'_> {
         }
     }
 
-    fn free_distance(&self, kind: ContestRouteKind, route: &Route) -> ContestRoute {
+    fn turnpoint_route(&self, kind: ContestRouteKind, route: &Route) -> ContestRoute {
         self.route(kind, route.distance(), route.points().iter().copied())
     }
 
@@ -200,9 +199,11 @@ impl SolvedSection<'_> {
         let free_3 = routes.free_3_turnpoints.as_ref();
         let straight_line = routes.straight_line.as_ref();
         let olc_distance = routes.olc_distance.as_ref();
+        let speed_2 = routes.speed_2_turnpoints.as_ref();
+        let speed_3 = routes.speed_3_turnpoints.as_ref();
         [
-            free_5.map(|route| self.free_distance(Kind::FreeDistance5Turnpoints, route)),
-            free_3.map(|route| self.free_distance(Kind::FreeDistance3Turnpoints, route)),
+            free_5.map(|route| self.turnpoint_route(Kind::FreeDistance5Turnpoints, route)),
+            free_3.map(|route| self.turnpoint_route(Kind::FreeDistance3Turnpoints, route)),
             routes.triangle.as_ref().map(|route| self.triangle(route)),
             routes
                 .out_and_return
@@ -210,6 +211,8 @@ impl SolvedSection<'_> {
                 .map(|route| self.out_and_return(route)),
             straight_line.map(|line| self.line(Kind::StraightLine, line)),
             olc_distance.map(|line| self.line(Kind::OlcDistance, line)),
+            speed_2.map(|route| self.turnpoint_route(Kind::Speed2Turnpoints, route)),
+            speed_3.map(|route| self.turnpoint_route(Kind::Speed3Turnpoints, route)),
         ]
         .into_iter()
         .flatten()
@@ -222,7 +225,10 @@ impl SolvedSection<'_> {
             AreaBonus::Triangle(triangle) => self.triangle(triangle),
             AreaBonus::OutAndReturn(route) => self.out_and_return(route),
         };
-        let routes = vec![self.free_distance(kind, score.free_distance()), area_bonus];
+        let routes = vec![
+            self.turnpoint_route(kind, score.free_distance()),
+            area_bonus,
+        ];
         Some((score.points(), routes))
     }
 
@@ -232,7 +238,7 @@ impl SolvedSection<'_> {
         let score = self.routes.dmst_free()?;
         let route = match score.route() {
             DmstFreeRoute::FreeDistance(route) => {
-                self.free_distance(Kind::FreeDistance3Turnpoints, route)
+                self.turnpoint_route(Kind::FreeDistance3Turnpoints, route)
             }
             DmstFreeRoute::Triangle(triangle) => self.triangle(triangle),
             DmstFreeRoute::OutAndReturn(route) => self.out_and_return(route),
@@ -245,10 +251,33 @@ impl SolvedSection<'_> {
         use ContestRouteKind as Kind;
 
         let score = self.routes.olc_plus()?;
-        let mut routes = vec![self.free_distance(Kind::FreeDistance5Turnpoints, score.classic())];
+        let mut routes = vec![self.turnpoint_route(Kind::FreeDistance5Turnpoints, score.classic())];
         routes.extend(score.triangle().map(|triangle| self.triangle(triangle)));
         routes.push(self.line(Kind::OlcDistance, score.olc_distance()));
         Some((score.points(), routes))
+    }
+
+    fn speed(&self, kind: ContestRouteKind, score: Option<SpeedScore>) -> Option<SectionScore> {
+        let score = score?;
+        Some((
+            score.points(),
+            vec![self.turnpoint_route(kind, score.route())],
+        ))
+    }
+
+    fn weglide_speed(&self) -> Option<SectionScore> {
+        self.speed(
+            ContestRouteKind::Speed2Turnpoints,
+            self.routes.weglide_speed(),
+        )
+    }
+
+    fn dmst_speed(&self) -> Option<SectionScore> {
+        self.speed(ContestRouteKind::Speed2Turnpoints, self.routes.dmst_speed())
+    }
+
+    fn speed_olc(&self) -> Option<SectionScore> {
+        self.speed(ContestRouteKind::Speed3Turnpoints, self.routes.speed_olc())
     }
 }
 
@@ -300,12 +329,18 @@ fn result(sections: &[SolvedSection<'_>], last_fix: UtcInstant) -> ContestResult
     let weglide_free = score(|section| section.weglide_free());
     let dmst_free = score(|section| section.dmst_free());
     let olc_plus = score(|section| section.olc_plus());
+    let weglide_speed = score(|section| section.weglide_speed());
+    let dmst_speed = score(|section| section.dmst_speed());
+    let speed_olc = score(|section| section.speed_olc());
     ContestResult {
         last_fix: last_fix.unix_milliseconds(),
         routes: routes.0,
         weglide_free,
         dmst_free,
         olc_plus,
+        weglide_speed,
+        dmst_speed,
+        speed_olc,
     }
 }
 

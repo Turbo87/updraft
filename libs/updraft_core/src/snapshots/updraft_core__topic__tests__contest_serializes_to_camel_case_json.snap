@@ -38,6 +38,18 @@ expression: topic
         "routes": [
           0
         ]
+      },
+      "weglideSpeed": {
+        "points": 0.0,
+        "routes": []
+      },
+      "dmstSpeed": {
+        "points": 0.0,
+        "routes": []
+      },
+      "speedOlc": {
+        "points": 0.0,
+        "routes": []
       }
     }
   }

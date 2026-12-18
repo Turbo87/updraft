@@ -16,6 +16,13 @@ Updraft always calculates these scores:
 - **OLC Plus:** the free distance with at most 5 turnpoints, plus a bonus for the
   FAI triangle and a bonus for the OLC Distance. The OLC Distance is the longest line
   from the first fix.
+- **WeGlide Speed and DMSt speed:** the longest route with at most 2 turnpoints that
+  takes at most 2 hours.
+- **Speed-OLC:** the longest route with at most 3 turnpoints that takes at most 2
+  hours.
+
+Both kinds of speed route must finish at least as high as they start. Their points are
+the distance in kilometers divided by 2.
 
 The [`aeroscore`](https://github.com/glide-rs/aeroscore-rs) crate defines the
 rules. The points are for a handicap of 100. They do not use the handicaps of the

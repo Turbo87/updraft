@@ -50,6 +50,9 @@ fn result() -> ContestResult {
         weglide_free: Default::default(),
         dmst_free: Default::default(),
         olc_plus: Default::default(),
+        weglide_speed: Default::default(),
+        dmst_speed: Default::default(),
+        speed_olc: Default::default(),
     }
 }
 

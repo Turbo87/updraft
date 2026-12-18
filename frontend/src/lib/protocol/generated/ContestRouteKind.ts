@@ -5,4 +5,4 @@
  *
  * [`aeroscore::ContestOptimizer`] describes the complete rules.
  */
-export type ContestRouteKind = "freeDistance5Turnpoints" | "freeDistance3Turnpoints" | "faiTriangle" | "outAndReturn" | "straightLine" | "olcDistance";
+export type ContestRouteKind = "freeDistance5Turnpoints" | "freeDistance3Turnpoints" | "faiTriangle" | "outAndReturn" | "straightLine" | "olcDistance" | "speed2Turnpoints" | "speed3Turnpoints";

@@ -283,6 +283,9 @@ pub struct ContestResult {
     pub weglide_free: ContestScore,
     pub dmst_free: ContestScore,
     pub olc_plus: ContestScore,
+    pub weglide_speed: ContestScore,
+    pub dmst_speed: ContestScore,
+    pub speed_olc: ContestScore,
 }
 
 /// The points of one contest.
@@ -334,6 +337,12 @@ pub enum ContestRouteKind {
     /// A line from the first fix of the flight, or from the first fix after a
     /// position jump.
     OlcDistance,
+    /// A route with at most 2 turnpoints that takes at most 2 hours. The finish
+    /// is at least as high as the start.
+    Speed2Turnpoints,
+    /// A route with at most 3 turnpoints that takes at most 2 hours. The finish
+    /// is at least as high as the start.
+    Speed3Turnpoints,
 }
 
 /// A recorded fix that is a point of a contest route.
@@ -688,6 +697,9 @@ mod tests {
                 weglide_free: score(1.4, vec![0]),
                 dmst_free: score(0., vec![]),
                 olc_plus: score(1.4, vec![0]),
+                weglide_speed: score(0., vec![]),
+                dmst_speed: score(0., vec![]),
+                speed_olc: score(0., vec![]),
             }),
         }));
         insta::assert_json_snapshot!(topic);

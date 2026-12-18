@@ -39,7 +39,7 @@ fn current_contest(core: &Core) -> Option<Contest> {
 fn contest(recording_start: i64, result: Option<ContestResult>) -> Contest {
     Contest {
         recording_start,
-        result,
+        result: result.map(Box::new),
     }
 }
 
@@ -53,6 +53,9 @@ fn result() -> ContestResult {
         weglide_speed: Default::default(),
         dmst_speed: Default::default(),
         speed_olc: Default::default(),
+        home_projection: None,
+        closing_triangle: None,
+        closing_out_and_return: None,
     }
 }
 

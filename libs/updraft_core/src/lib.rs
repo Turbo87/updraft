@@ -83,7 +83,7 @@ pub use climb::{ClimbEstimates, Velocity};
 pub use connection::{
     ConnectionSpec, ConnectionState, ExternalDeviceId, STANDARD_SPP_SERVICE_UUID,
 };
-pub use contest::ContestScorer;
+pub use contest::{ContestScorer, HomeGlide};
 pub use core::Core;
 pub use decoder::Decoder;
 pub use effect::Effect;
@@ -136,10 +136,11 @@ pub use settings::{
 pub use signal_state::SignalState;
 pub use time::Timestamp;
 pub use topic::{
-    AltitudeInstrument, Contest, ContestResult, ContestRoute, ContestRouteKind, ContestRoutePoint,
-    ContestScore, DerivedAltitudeInstruments, DerivedBankInstruments, DerivedHeadingInstruments,
-    DerivedInstruments, FixTime as PublishedFixTime, GpsInstruments, Instruments, LatLon,
-    SolarPositionInstruments, SpeedInstrument, Topic, Trail, TrailSample,
+    AltitudeInstrument, ClosingRoute, Contest, ContestResult, ContestRoute, ContestRouteKind,
+    ContestRoutePoint, ContestScore, DerivedAltitudeInstruments, DerivedBankInstruments,
+    DerivedHeadingInstruments, DerivedInstruments, FixTime as PublishedFixTime, GpsInstruments,
+    HomeProjection, Instruments, LatLon, ProjectedRoute, SolarPositionInstruments, SpeedInstrument,
+    Topic, Trail, TrailSample,
 };
 pub use traffic::{
     FlarmBroadcastIdentity, PublishedTrafficTarget, TrafficAlarmLevel, TrafficChanges,

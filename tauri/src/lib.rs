@@ -307,7 +307,8 @@ pub fn run() {
                 );
                 (handle, contest_worker)
             };
-            contest_worker.start(handle.clone())?;
+            let contest_terrain = app.state::<Arc<Mutex<terrain::Terrain>>>().inner().clone();
+            contest_worker.start(handle.clone(), contest_terrain)?;
             #[cfg(target_os = "android")]
             recorder.connect_microphone(app.handle().clone(), &app.path().app_config_dir()?);
             recorder.follow_setting(&handle);

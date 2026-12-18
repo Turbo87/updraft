@@ -50,6 +50,61 @@ expression: topic
       "speedOlc": {
         "points": 0.0,
         "routes": []
+      },
+      "homeProjection": {
+        "levelDistanceMeters": 500.0,
+        "freeDistance5Turnpoints": {
+          "distanceMeters": 2800.0,
+          "points": [
+            {
+              "unixMilliseconds": 1767268800000,
+              "position": {
+                "latitudeDegrees": 50.0,
+                "longitudeDegrees": 6.0
+              }
+            }
+          ],
+          "finishOnWayHome": {
+            "latitudeDegrees": 50.0,
+            "longitudeDegrees": 6.0
+          }
+        },
+        "freeDistance3Turnpoints": {
+          "distanceMeters": 1400.0,
+          "points": [
+            {
+              "unixMilliseconds": 1767268800000,
+              "position": {
+                "latitudeDegrees": 50.0,
+                "longitudeDegrees": 6.0
+              }
+            }
+          ],
+          "finishOnWayHome": null
+        }
+      },
+      "closingTriangle": null,
+      "closingOutAndReturn": {
+        "distanceMeters": 2800.0,
+        "start": {
+          "unixMilliseconds": 1767268800000,
+          "position": {
+            "latitudeDegrees": 50.0,
+            "longitudeDegrees": 6.0
+          }
+        },
+        "turnpoints": [
+          {
+            "unixMilliseconds": 1767268800000,
+            "position": {
+              "latitudeDegrees": 50.0,
+              "longitudeDegrees": 6.0
+            }
+          }
+        ],
+        "distanceToStartMeters": 1400.0,
+        "bearingToStartDegrees": 270.0,
+        "minFinishAltitudeMslMeters": 200.0
       }
     }
   }

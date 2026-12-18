@@ -261,12 +261,13 @@ pub struct Contest {
     #[cfg_attr(feature = "ts", ts(type = "number"))]
     pub recording_start: i64,
     /// `None` until the first calculation for this recording is complete.
-    pub result: Option<ContestResult>,
+    pub result: Option<Box<ContestResult>>,
 }
 
 /// The complete result of one calculation.
 ///
 /// [`aeroscore::Routes`] describes the routes and the scores of each contest.
+/// The projections use only the fixes after the last position jump.
 #[derive(Clone, Debug, PartialEq, Serialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
@@ -286,6 +287,60 @@ pub struct ContestResult {
     pub weglide_speed: ContestScore,
     pub dmst_speed: ContestScore,
     pub speed_olc: ContestScore,
+    /// `None` when a value for the glide to home is missing, or when the wind
+    /// prevents the glide.
+    pub home_projection: Option<HomeProjection>,
+    /// The largest FAI triangle that the glider can still complete. `None`
+    /// when no triangle is larger than the completed one.
+    pub closing_triangle: Option<ClosingRoute>,
+    /// The out-and-return with the longest leg that the glider can still
+    /// complete. `None` when no leg is longer than the completed one.
+    pub closing_out_and_return: Option<ClosingRoute>,
+}
+
+/// The free distance if the glider flies home now.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(rename_all = "camelCase")]
+pub struct HomeProjection {
+    /// The distance that the glider must fly without a loss of altitude before
+    /// it can glide home. It is 0 when the glider can glide home now.
+    pub level_distance_meters: f64,
+    pub free_distance_5_turnpoints: ProjectedRoute,
+    pub free_distance_3_turnpoints: ProjectedRoute,
+}
+
+/// A free distance route that can finish on the way home.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(rename_all = "camelCase")]
+pub struct ProjectedRoute {
+    pub distance_meters: f64,
+    /// The recorded points in time order. They include the finish when the way
+    /// home does not give a longer route.
+    pub points: Vec<ContestRoutePoint>,
+    /// The finish when it is at home or on the way home.
+    pub finish_on_way_home: Option<LatLon>,
+}
+
+/// A closed route that is complete when the glider is back at the start.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(rename_all = "camelCase")]
+pub struct ClosingRoute {
+    /// The distance of the complete route.
+    pub distance_meters: f64,
+    pub start: ContestRoutePoint,
+    /// The recorded turnpoints in time order.
+    pub turnpoints: Vec<ContestRoutePoint>,
+    /// The distance from the last fix to the start.
+    pub distance_to_start_meters: f64,
+    /// The direction from the last fix to the start, from 0 to 360 and
+    /// clockwise from true north.
+    pub bearing_to_start_degrees: f64,
+    /// The lowest altitude that the contests permit at the finish: 1000 m below
+    /// the altitude of the start. It can be below the ground.
+    pub min_finish_altitude_msl_meters: f64,
 }
 
 /// The points of one contest.
@@ -679,20 +734,21 @@ mod tests {
     #[test]
     fn contest_serializes_to_camel_case_json() {
         let score = |points, routes| ContestScore { points, routes };
+        let point = ContestRoutePoint {
+            unix_milliseconds: 1_767_268_800_000,
+            position: LatLon {
+                latitude_degrees: 50.,
+                longitude_degrees: 6.,
+            },
+        };
         let topic = Topic::Contest(Some(Contest {
             recording_start: 1_767_268_800_000,
-            result: Some(ContestResult {
+            result: Some(Box::new(ContestResult {
                 last_fix: 1_767_268_860_000,
                 routes: vec![ContestRoute {
                     kind: ContestRouteKind::FreeDistance5Turnpoints,
                     distance_meters: 1_400.,
-                    points: vec![ContestRoutePoint {
-                        unix_milliseconds: 1_767_268_800_000,
-                        position: LatLon {
-                            latitude_degrees: 50.,
-                            longitude_degrees: 6.,
-                        },
-                    }],
+                    points: vec![point],
                 }],
                 weglide_free: score(1.4, vec![0]),
                 dmst_free: score(0., vec![]),
@@ -700,7 +756,29 @@ mod tests {
                 weglide_speed: score(0., vec![]),
                 dmst_speed: score(0., vec![]),
                 speed_olc: score(0., vec![]),
-            }),
+                home_projection: Some(HomeProjection {
+                    level_distance_meters: 500.,
+                    free_distance_5_turnpoints: ProjectedRoute {
+                        distance_meters: 2_800.,
+                        points: vec![point],
+                        finish_on_way_home: Some(point.position),
+                    },
+                    free_distance_3_turnpoints: ProjectedRoute {
+                        distance_meters: 1_400.,
+                        points: vec![point],
+                        finish_on_way_home: None,
+                    },
+                }),
+                closing_triangle: None,
+                closing_out_and_return: Some(ClosingRoute {
+                    distance_meters: 2_800.,
+                    start: point,
+                    turnpoints: vec![point],
+                    distance_to_start_meters: 1_400.,
+                    bearing_to_start_degrees: 270.,
+                    min_finish_altitude_msl_meters: 200.,
+                }),
+            })),
         }));
         insta::assert_json_snapshot!(topic);
     }

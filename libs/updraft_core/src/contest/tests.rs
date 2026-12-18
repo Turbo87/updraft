@@ -39,7 +39,7 @@ fn solve(samples: impl IntoIterator<Item = Sample>) -> ContestResult {
     for sample in samples {
         scorer.push(sample);
     }
-    assert_some!(scorer.solve_while(|| true))
+    assert_some!(scorer.solve_while(None, || true))
 }
 
 fn describe(result: &ContestResult) -> String {
@@ -100,20 +100,25 @@ fn solve_after_each_sample_gives_the_result_of_one_solve() {
     let mut result = None;
     for &sample in &samples {
         scorer.push(sample);
-        result = scorer.solve_while(|| true);
+        result = scorer.solve_while(None, || true);
     }
-    assert_eq!(assert_some!(result), solve(samples));
+    // Many triangles of this track have the same size, so the choice can differ.
+    let [result, expected] = [assert_some!(result), solve(samples)].map(|result| ContestResult {
+        closing_triangle: None,
+        ..result
+    });
+    assert_eq!(result, expected);
 }
 
 #[test]
 fn no_usable_sample_gives_no_result() {
     let mut scorer = ContestScorer::default();
-    assert_none!(scorer.solve_while(|| true));
+    assert_none!(scorer.solve_while(None, || true));
     scorer.push(Sample {
         altitude_msl: None,
         ..sample(0, 50., 6.)
     });
-    assert_none!(scorer.solve_while(|| true));
+    assert_none!(scorer.solve_while(None, || true));
 }
 
 #[test]
@@ -159,8 +164,11 @@ fn longer_section_after_a_jump_gives_the_result() {
 #[test]
 fn longer_section_before_a_jump_keeps_its_scores() {
     let samples = leg(0, 50., 20).chain(leg(21, 55., 10));
+    let after = solve(leg(21, 55., 10));
     let expected = ContestResult {
-        last_fix: UTC + 31 * 60_000,
+        last_fix: after.last_fix,
+        closing_triangle: after.closing_triangle,
+        closing_out_and_return: after.closing_out_and_return,
         ..solve(leg(0, 50., 20))
     };
     assert_eq!(solve(samples), expected);
@@ -173,6 +181,176 @@ fn interrupted_solve_continues_with_the_next_call() {
     for &sample in &samples {
         scorer.push(sample);
     }
-    assert_none!(scorer.solve_while(|| false));
-    assert_eq!(assert_some!(scorer.solve_while(|| true)), solve(samples));
+    assert_none!(scorer.solve_while(None, || false));
+    assert_eq!(
+        assert_some!(scorer.solve_while(None, || true)),
+        solve(samples)
+    );
+}
+
+/// Solves with a way home to 50°N 6°E and a glide ratio of 40.
+fn solve_with_home(
+    samples: impl IntoIterator<Item = Sample>,
+    arrival_altitude_meters: f64,
+) -> HomeProjection {
+    let mut scorer = ContestScorer::default();
+    for sample in samples {
+        scorer.push(sample);
+    }
+    let home = HomeGlide {
+        position: updraft_geo::LatLon::from_degrees(50., 6.),
+        arrival_altitude: MslAltitude::new(Length::from_meters(arrival_altitude_meters)),
+        glide_ratio: 40.,
+    };
+    let result = assert_some!(scorer.solve_while(Some(home), || true));
+    assert_some!(result.home_projection)
+}
+
+fn describe_projected(route: &ProjectedRoute) -> String {
+    let seconds = route.points.iter().map(|point| {
+        let seconds = (point.unix_milliseconds - UTC) / 1_000;
+        seconds.to_string()
+    });
+    let finish = route.finish_on_way_home.map(|position| {
+        let LatLon {
+            latitude_degrees,
+            longitude_degrees,
+        } = position;
+        format!("{latitude_degrees:.3} {longitude_degrees:.3}")
+    });
+    let points: Vec<_> = seconds.chain(finish).collect();
+    format!(
+        "{:.1} km, {}",
+        route.distance_meters / 1_000.,
+        points.join(", ")
+    )
+}
+
+#[test]
+fn home_projection_adds_the_way_home() {
+    // The glider is 28.7 km from home. A descent of 500 m covers 20 km.
+    let projection = solve_with_home(leg(0, 50., 20), 500.);
+    let routes = [
+        projection.free_distance_5_turnpoints,
+        projection.free_distance_3_turnpoints,
+    ];
+    insta::assert_snapshot!(
+        format!(
+            "level: {:.1} km\n{}\n{}",
+            projection.level_distance_meters / 1_000.,
+            describe_projected(&routes[0]),
+            describe_projected(&routes[1]),
+        ),
+        @r"
+    level: 8.7 km
+    57.4 km, 0, 420, 840, 1200, 50.000 6.000
+    57.4 km, 0, 420, 840, 1200, 50.000 6.000
+    "
+    );
+}
+
+#[test]
+fn home_projection_uses_only_the_section_after_a_jump() {
+    let samples = leg(0, 50., 20).chain(leg(21, 50.5, 5));
+    assert_eq!(
+        solve_with_home(samples, 500.),
+        solve_with_home(leg(21, 50.5, 5), 500.)
+    );
+}
+
+#[test]
+fn closing_projection_gives_the_way_back_to_the_start() {
+    let mut samples: Vec<_> = leg(0, 50., 20).collect();
+    samples.extend((1..20).map(|step| {
+        let latitude_degrees = 50. + f64::from(step) * 0.0126;
+        let longitude_degrees = 6.4 - f64::from(step) * 0.0105;
+        sample(
+            (20 + i64::from(step)) * 60,
+            latitude_degrees,
+            longitude_degrees,
+        )
+    }));
+    let result = solve(samples);
+    let describe = |route: Option<ClosingRoute>| {
+        let route = assert_some!(route);
+        let seconds = |point: &ContestRoutePoint| (point.unix_milliseconds - UTC) / 1_000;
+        format!(
+            "{:.1} km, start at {} s, turnpoints at {:?} s, {:.1} km at {:.0}°, finish above {:.0} m",
+            route.distance_meters / 1_000.,
+            seconds(&route.start),
+            route.turnpoints.iter().map(seconds).collect::<Vec<_>>(),
+            route.distance_to_start_meters / 1_000.,
+            route.bearing_to_start_degrees,
+            route.min_finish_altitude_msl_meters,
+        )
+    };
+    let routes = [result.closing_triangle, result.closing_out_and_return].map(describe);
+    insta::assert_snapshot!(routes.join("\n"), @r"
+    89.1 km, start at 0 s, turnpoints at [0, 1200, 2340] s, 30.2 km at 208°, finish above 0 m
+    60.5 km, start at 0 s, turnpoints at [2340] s, 30.2 km at 208°, finish above 0 m
+    ");
+}
+
+#[test]
+fn completed_closed_route_has_no_closing_projection() {
+    let back = leg(0, 50., 20).collect::<Vec<_>>().into_iter().rev();
+    let back = back.enumerate().skip(1).map(|(index, sample)| Sample {
+        utc: UtcInstant::from_unix_milliseconds(UTC + (20 + index as i64) * 60_000),
+        ..sample
+    });
+    let result = solve(leg(0, 50., 20).chain(back));
+    assert_none!(result.closing_out_and_return);
+}
+
+mod home_glide {
+    use super::*;
+    use crate::{Core, Fix, GetGlideSnapshot, GlideSnapshot, InternalGps};
+    use crate::{SettingsSnapshot, Timestamp};
+    use updraft_units::EllipsoidAltitude;
+
+    fn snapshot() -> GlideSnapshot {
+        let mut core = Core::new(SettingsSnapshot::default());
+        let at = Timestamp::from_millis(0);
+        let fix = Fix {
+            position: updraft_geo::LatLon::from_degrees(50., 7.),
+            altitude_ellipsoid: Some(EllipsoidAltitude::new(Length::from_meters(1_048.))),
+            track: None,
+            ground_speed: None,
+            fix_time: None,
+        };
+        core.apply(InternalGps::new(fix), at);
+        core.apply(GetGlideSnapshot, at).response
+    }
+
+    fn arrival_altitude(home: Option<HomeGlide>) -> f64 {
+        assert_some!(home).arrival_altitude.into_inner().as_meters()
+    }
+
+    #[test]
+    fn arrival_altitude_is_the_terrain_elevation_plus_the_reserve() {
+        let home = HomeGlide::new(&snapshot(), &sample(0, 50., 6.), Some(300.));
+        assert_eq!(arrival_altitude(home), 500.);
+        assert_eq!(assert_some!(home).position, sample(0, 50., 6.).position);
+    }
+
+    #[test]
+    fn altitude_of_the_first_fix_replaces_missing_terrain() {
+        let home = HomeGlide::new(&snapshot(), &sample(0, 50., 6.), None);
+        assert_eq!(arrival_altitude(home), 1_200.);
+    }
+
+    #[test]
+    fn missing_input_gives_no_way_home() {
+        let no_altitude = Sample {
+            altitude_msl: None,
+            ..sample(0, 50., 6.)
+        };
+        assert_none!(HomeGlide::new(&snapshot(), &no_altitude, None));
+
+        let no_polar = GlideSnapshot {
+            polar: None,
+            ..snapshot()
+        };
+        assert_none!(HomeGlide::new(&no_polar, &sample(0, 50., 6.), Some(300.)));
+    }
 }

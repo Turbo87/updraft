@@ -3,7 +3,8 @@
 Status: Current behavior
 
 Updraft calculates the routes and the points that the current flight gives in
-online contests. No screen shows them yet.
+online contests. It also projects the routes that the pilot can still complete. No
+screen shows these values yet.
 
 ## Contests
 
@@ -39,6 +40,34 @@ result for a route near the limit.
 Updraft does not detect the takeoff, the release, or the engine. The distance of
 the tow and of a flight with the engine counts.
 
+## Projections
+
+The projections start at the last fix that the scores use. They have distances and
+routes, but no points. They can need different ways home, so one flight cannot always
+complete all of them. They do not check terrain, airspace, or lift.
+
+The home projection gives the free distance with at most 5 and with at most 3
+turnpoints if the pilot flies home now. Home is the position of the first fix of the
+recording that has an altitude. It is wrong if the recording starts in the air.
+
+- The arrival altitude is the terrain elevation at home plus the [arrival
+  reserve](settings.md). Without terrain data, the altitude of the first fix replaces
+  the terrain elevation.
+- The glide ratio uses the polar, the bugs, the water, the MacCready value, and the
+  wind, like the [arrival margins](waypoints.md#arrival-margins).
+- If the glider is too low to glide home, the projection assumes that it first flies
+  a part of the way without a loss of altitude. The result has the length of this
+  part. A route can finish on the way home when the arrival is too low for the 1000 m
+  rule.
+
+Without a polar, a current position, or a solution for the glide, there is no home
+projection.
+
+The closing projection gives the largest FAI triangle and the best out-and-return that
+the pilot can complete with a return to their start. Each one has the distance and the
+direction to the start, and the lowest altitude that the 1000 m rule permits there. A
+route is missing when the pilot has already completed a better one.
+
 ## GPS errors
 
 The scores do not use a fix that is a candidate for a
@@ -50,7 +79,7 @@ the distance across such a gap counts.
 After a confirmed position jump, the scores use the parts of the flight before and
 after the jump separately. Each score uses the part that gives more points. This
 does not wait for the answer of the pilot to the question whether a new flight
-starts.
+starts. The projections use only the part after the last jump.
 
 ## Result
 

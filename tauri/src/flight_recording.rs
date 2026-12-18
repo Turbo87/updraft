@@ -267,10 +267,13 @@ fn open_usable(path: &Path) -> anyhow::Result<(Connection, i64)> {
     Ok((connection, current))
 }
 
-fn terrain_elevation(terrain: &Mutex<Terrain>, sample: &Sample) -> Option<f64> {
+/// Returns the terrain elevation at the position of the sample in meters.
+///
+/// Logs a read error and returns `None`, as for a position without terrain.
+pub fn terrain_elevation(terrain: &Mutex<Terrain>, sample: &Sample) -> Option<f64> {
     let terrain = terrain.lock().expect("terrain access should not panic");
     terrain.elevation(sample.position).unwrap_or_else(|error| {
-        tracing::warn!(%error, "Could not sample terrain elevation for the flight recording");
+        tracing::warn!(%error, "Could not sample the terrain elevation at a recorded position");
         None
     })
 }

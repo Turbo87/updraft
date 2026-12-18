@@ -1750,7 +1750,7 @@ impl Input for crate::ContestCalculated {
         else {
             return Update::empty();
         };
-        let result = Some(self.result);
+        let result = Some(Box::new(self.result));
         if contest.result == result {
             return Update::empty();
         }

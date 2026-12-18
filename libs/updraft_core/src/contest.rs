@@ -1,11 +1,12 @@
 use crate::position_jump::{PositionCheck, PositionJumpCheck};
+use crate::topic::{ClosingRoute, ContestScore, HomeProjection, LatLon, ProjectedRoute};
 use crate::topic::{Contest, ContestResult, ContestRoute, ContestRouteKind, ContestRoutePoint};
-use crate::topic::{ContestScore, LatLon};
-use crate::{Sample, UtcInstant};
+use crate::{GlideSnapshot, Sample, UtcInstant};
 use aeroscore::{
-    AreaBonus, ContestOptimizer, DmstFreeRoute, Fix, Line, OutAndReturn, Route, RoutePoint, Routes,
-    Solution, SpeedScore, Triangle,
+    AreaBonus, ContestOptimizer, DmstFreeRoute, FinalGlide, Fix, Line, OutAndReturn,
+    ProjectedPoint, ProjectedRoutes, Route, RoutePoint, Routes, Solution, SpeedScore, Triangle,
 };
+use updraft_units::{Length, MslAltitude};
 
 impl Contest {
     /// Returns the state of a recording without a result.
@@ -15,6 +16,54 @@ impl Contest {
             result: None,
         }
     }
+}
+
+/// A straight way home with a constant glide ratio.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct HomeGlide {
+    position: updraft_geo::LatLon,
+    arrival_altitude: MslAltitude,
+    /// The distance over the ground divided by the height loss.
+    glide_ratio: f64,
+}
+
+impl HomeGlide {
+    /// Creates the way to the position of `home` with the values of `glide`.
+    ///
+    /// The arrival altitude is the terrain elevation at home plus the arrival
+    /// reserve. Without a terrain elevation, the altitude of `home` replaces it.
+    /// Returns `None` when both are missing, or when
+    /// [`GlideSnapshot::glide_ratio_to()`] gives no value.
+    pub fn new(
+        glide: &GlideSnapshot,
+        home: &Sample,
+        terrain_elevation_meters: Option<f64>,
+    ) -> Option<Self> {
+        let elevation = match terrain_elevation_meters {
+            Some(meters) => Length::from_meters(meters),
+            None => home.altitude_msl?.into_inner(),
+        };
+        let reserve = Length::from_meters(glide.arrival_reserve.meters());
+        Some(Self {
+            position: home.position,
+            arrival_altitude: MslAltitude::new(elevation + reserve),
+            glide_ratio: glide.glide_ratio_to(home.position)?,
+        })
+    }
+
+    fn final_glide(&self) -> Option<FinalGlide> {
+        FinalGlide::new(
+            self.position.latitude().as_degrees(),
+            self.position.longitude().as_degrees(),
+            whole_meters(self.arrival_altitude),
+            self.glide_ratio,
+        )
+        .ok()
+    }
+}
+
+fn whole_meters(altitude: MslAltitude) -> i32 {
+    altitude.into_inner().as_meters().round() as i32
 }
 
 /// Finds the contest routes and scores of one flight recording.
@@ -29,6 +78,7 @@ impl Contest {
 /// never contains fixes of two sections, so the jump gives no distance.
 #[derive(Debug, Default)]
 pub struct ContestScorer {
+    home: Option<Sample>,
     position_check: PositionJumpCheck,
     /// The samples of the open candidate for a position jump.
     held_back: Vec<ScoredSample>,
@@ -55,9 +105,10 @@ impl ContestScorer {
         let Some(altitude) = sample.altitude_msl else {
             return;
         };
+        self.home.get_or_insert(sample);
         let sample = ScoredSample {
             sample,
-            altitude_meters: altitude.into_inner().as_meters().round() as i32,
+            altitude_meters: whole_meters(altitude),
         };
         match self
             .position_check
@@ -83,6 +134,12 @@ impl ContestScorer {
         }
     }
 
+    /// Returns the first sample with an altitude. Its position is the home of
+    /// the home projection.
+    pub fn home(&self) -> Option<&Sample> {
+        self.home.as_ref()
+    }
+
     fn add(&mut self, sample: ScoredSample) {
         let section = self.sections.last_mut().expect("a section was added");
         section.push(sample);
@@ -90,23 +147,57 @@ impl ContestScorer {
 
     /// Returns the result for all samples so far.
     ///
+    /// The projections start at the last sample that the scorer uses. Without
+    /// `home`, the result has no home projection.
+    ///
     /// Returns `None` without a usable sample, or when `keep_going` returns
     /// `false` before the calculation is complete. The next call continues the
     /// calculation. `keep_going` runs up to some million times for each second
     /// of the calculation, so it must be fast.
-    pub fn solve_while(&mut self, mut keep_going: impl FnMut() -> bool) -> Option<ContestResult> {
-        let mut solved = Vec::new();
+    pub fn solve_while(
+        &mut self,
+        home: Option<HomeGlide>,
+        mut keep_going: impl FnMut() -> bool,
+    ) -> Option<ContestResult> {
+        let mut routes = Vec::new();
         for section in &mut self.sections {
-            let Solution::Final(routes) = section.optimizer.solve_while(&mut keep_going) else {
-                return None;
-            };
-            solved.push(SolvedSection {
+            routes.push(complete(section.optimizer.solve_while(&mut keep_going))?);
+        }
+
+        let current = self.sections.last_mut()?;
+        let last_fix = *current.utc.last()?;
+        let home = match home.and_then(|home| home.final_glide()) {
+            Some(glide) => Some(complete(
+                current.optimizer.project_while(glide, &mut keep_going),
+            )?),
+            None => None,
+        };
+        let closing = complete(current.optimizer.project_closing_while(&mut keep_going))?;
+
+        let solved: Vec<_> = routes
+            .into_iter()
+            .zip(&self.sections)
+            .map(|(routes, section)| SolvedSection {
                 routes,
                 utc: &section.utc,
-            });
-        }
-        let last_fix = *solved.last()?.utc.last()?;
-        Some(result(&solved, last_fix))
+            })
+            .collect();
+        let current = solved.last()?;
+        let closing_route =
+            |route: Option<aeroscore::ClosingRoute>| route.map(|route| current.closing(&route));
+        Some(ContestResult {
+            home_projection: home.and_then(|routes| current.home_projection(routes)),
+            closing_triangle: closing_route(closing.triangle),
+            closing_out_and_return: closing_route(closing.out_and_return),
+            ..result(&solved, last_fix)
+        })
+    }
+}
+
+fn complete<T>(solution: Solution<T>) -> Option<T> {
+    match solution {
+        Solution::Final(result) => Some(result),
+        Solution::Interim(_) => None,
     }
 }
 
@@ -157,17 +248,60 @@ impl SolvedSection<'_> {
         distance_meters: f64,
         points: impl IntoIterator<Item = RoutePoint>,
     ) -> ContestRoute {
-        let points = points.into_iter().map(|point| ContestRoutePoint {
+        ContestRoute {
+            kind,
+            distance_meters,
+            points: points.into_iter().map(|point| self.point(point)).collect(),
+        }
+    }
+
+    fn point(&self, point: RoutePoint) -> ContestRoutePoint {
+        ContestRoutePoint {
             unix_milliseconds: self.utc[point.index].unix_milliseconds(),
             position: LatLon {
                 latitude_degrees: point.fix.latitude(),
                 longitude_degrees: point.fix.longitude(),
             },
-        });
-        ContestRoute {
-            kind,
-            distance_meters,
-            points: points.collect(),
+        }
+    }
+
+    fn home_projection(&self, routes: ProjectedRoutes) -> Option<HomeProjection> {
+        Some(HomeProjection {
+            level_distance_meters: routes.level_distance(),
+            free_distance_5_turnpoints: self.projected(&routes.free_5_turnpoints?),
+            free_distance_3_turnpoints: self.projected(&routes.free_3_turnpoints?),
+        })
+    }
+
+    fn projected(&self, route: &aeroscore::ProjectedRoute) -> ProjectedRoute {
+        let mut projected = ProjectedRoute {
+            distance_meters: route.distance(),
+            points: Vec::new(),
+            finish_on_way_home: None,
+        };
+        for point in route.points() {
+            match point {
+                ProjectedPoint::Recorded(point) => projected.points.push(self.point(*point)),
+                ProjectedPoint::Glide(point) => {
+                    projected.finish_on_way_home = Some(LatLon {
+                        latitude_degrees: point.latitude(),
+                        longitude_degrees: point.longitude(),
+                    });
+                }
+            }
+        }
+        projected
+    }
+
+    fn closing(&self, route: &aeroscore::ClosingRoute) -> ClosingRoute {
+        let turnpoints = route.turnpoints().iter().map(|point| self.point(*point));
+        ClosingRoute {
+            distance_meters: route.distance(),
+            start: self.point(route.start()),
+            turnpoints: turnpoints.collect(),
+            distance_to_start_meters: route.distance_to_start(),
+            bearing_to_start_degrees: route.bearing_to_start(),
+            min_finish_altitude_msl_meters: route.min_finish_altitude().into(),
         }
     }
 
@@ -300,6 +434,7 @@ impl RouteList {
     }
 }
 
+/// Returns the routes and the scores, without the projections.
 fn result(sections: &[SolvedSection<'_>], last_fix: UtcInstant) -> ContestResult {
     let mut best: Vec<ContestRoute> = Vec::new();
     for route in sections.iter().flat_map(SolvedSection::routes) {
@@ -341,6 +476,9 @@ fn result(sections: &[SolvedSection<'_>], last_fix: UtcInstant) -> ContestResult
         weglide_speed,
         dmst_speed,
         speed_olc,
+        home_projection: None,
+        closing_triangle: None,
+        closing_out_and_return: None,
     }
 }
 

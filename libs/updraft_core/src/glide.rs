@@ -4,7 +4,7 @@ use crate::{
 };
 use serde::Serialize;
 use updraft_geo::{BoundingBox, LatLon};
-use updraft_polar::GlidePolar;
+use updraft_polar::{GlidePolar, GlideSolution};
 use updraft_units::{Angle, Length, Speed};
 use updraft_waypoint::{Waypoint, WaypointKind};
 
@@ -143,27 +143,27 @@ impl GlideSnapshot {
         })
     }
 
+    /// Returns the glide ratio to a position: the distance over the ground divided by the height loss.
+    /// It uses the same polar, MacCready value, and wind as an arrival.
+    /// Returns `None` for a missing position, fused altitude, or polar, or an unsolvable glide.
+    pub fn glide_ratio_to(&self, destination: LatLon) -> Option<f64> {
+        let (position, altitude) = self.ownship()?;
+        let (_, bearing) = position.distance_bearing(destination);
+        // The ratio does not depend on the distance, so this also works at the destination.
+        let distance = Length::from_kilometers(1.);
+        let glide = self.solve_glide(distance, bearing, altitude)?;
+        Some(distance.as_meters() / glide.height_loss.as_meters())
+    }
+
     pub fn arrival_at_position(
         &self,
         destination: LatLon,
         elevation: Length,
     ) -> Option<WaypointArrival> {
         let gps = self.instruments.gps?;
-        let derived = self.instruments.derived.as_ref()?;
         let (position, altitude) = self.ownship()?;
         let (distance, bearing) = position.distance_bearing(destination);
-        let (tailwind, crosswind) = derived.wind.map_or((0., 0.), |wind| {
-            let angle = wind.direction_degrees.to_radians() - bearing.as_radians();
-            let speed = wind.speed_meters_per_second;
-            (-speed * angle.cos(), speed * angle.sin())
-        });
-        let glide = self.polar?.solve_glide(
-            distance,
-            Length::from_meters(altitude.altitude_msl_meters),
-            Speed::from_meters_per_second(self.mac_cready.meters_per_second()),
-            Speed::from_meters_per_second(tailwind),
-            Speed::from_meters_per_second(crosswind),
-        )?;
+        let glide = self.solve_glide(distance, bearing, altitude)?;
         let reserve = self.arrival_reserve.meters();
         let margin = altitude.altitude_msl_meters
             - glide.height_loss.as_meters()
@@ -181,6 +181,27 @@ impl GlideSnapshot {
             status,
             stale: gps.stale || altitude.stale,
         })
+    }
+
+    fn solve_glide(
+        &self,
+        distance: Length,
+        bearing: Angle,
+        altitude: DerivedAltitudeInstruments,
+    ) -> Option<GlideSolution> {
+        let derived = self.instruments.derived.as_ref()?;
+        let (tailwind, crosswind) = derived.wind.map_or((0., 0.), |wind| {
+            let angle = wind.direction_degrees.to_radians() - bearing.as_radians();
+            let speed = wind.speed_meters_per_second;
+            (-speed * angle.cos(), speed * angle.sin())
+        });
+        self.polar?.solve_glide(
+            distance,
+            Length::from_meters(altitude.altitude_msl_meters),
+            Speed::from_meters_per_second(self.mac_cready.meters_per_second()),
+            Speed::from_meters_per_second(tailwind),
+            Speed::from_meters_per_second(crosswind),
+        )
     }
 
     fn ownship(&self) -> Option<(LatLon, DerivedAltitudeInstruments)> {
@@ -222,7 +243,7 @@ mod tests {
     use crate::topic::{DerivedAltitudeInstruments, DerivedInstruments, DerivedWindInstruments};
     use crate::{Core, Fix, GetGlideSnapshot, InternalGps, SettingsSnapshot, Timestamp};
     use approx::assert_abs_diff_eq;
-    use claims::{assert_none, assert_ok, assert_some, assert_some_eq};
+    use claims::{assert_gt, assert_lt, assert_none, assert_ok, assert_some, assert_some_eq};
     use updraft_units::MslAltitude;
     use updraft_waypoint::WaypointDataset;
 
@@ -315,6 +336,35 @@ mod tests {
             );
             assert!(!arrival.stale);
         }
+    }
+
+    #[test]
+    fn glide_ratio_includes_the_wind_and_does_not_depend_on_the_distance() {
+        let mut snapshot = snapshot();
+        let near = LatLon::from_degrees(0., 0.1);
+        let far = LatLon::from_degrees(0., 2.);
+        let calm = assert_some!(snapshot.glide_ratio_to(near));
+        assert_abs_diff_eq!(
+            calm,
+            assert_some!(snapshot.polar).best_glide_ratio(),
+            epsilon = 0.001
+        );
+        assert_abs_diff_eq!(
+            calm,
+            assert_some!(snapshot.glide_ratio_to(far)),
+            epsilon = 1e-9
+        );
+        assert_some!(snapshot.glide_ratio_to(LatLon::from_degrees(0., 0.)));
+
+        let derived = assert_some!(snapshot.instruments.derived.as_mut());
+        derived.wind = Some(DerivedWindInstruments {
+            direction_degrees: 90.,
+            speed_meters_per_second: 10.,
+            stale: false,
+        });
+        assert_lt!(assert_some!(snapshot.glide_ratio_to(far)), calm);
+        let west = LatLon::from_degrees(0., -2.);
+        assert_gt!(assert_some!(snapshot.glide_ratio_to(west)), calm);
     }
 
     #[test]

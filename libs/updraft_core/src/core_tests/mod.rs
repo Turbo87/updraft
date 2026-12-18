@@ -1,5 +1,6 @@
 mod aircraft;
 mod airspace;
+mod arrival_height;
 mod center_of_gravity;
 mod contest;
 mod engine;

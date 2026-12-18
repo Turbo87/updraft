@@ -12,7 +12,7 @@ use std::time::Duration;
 use updraft_polar::GlidePolar;
 use updraft_units::{Angle, MslAltitude, PressureAltitude, Speed};
 
-/// Selected sensor states for one core time advancement.
+/// Selected sensor states and the polar for one core time advancement.
 ///
 /// The complete input keeps estimator updates independent of source-selection
 /// call order.
@@ -21,6 +21,7 @@ pub struct FusionInputs {
     pub gps: DomainState<GpsSnapshot>,
     pub true_airspeed: DomainState<Speed>,
     pub pressure_altitude: DomainState<PressureAltitude>,
+    pub polar: Option<GlidePolar>,
 }
 
 /// Connects selected sensor domains to the flight-data estimator.
@@ -54,18 +55,21 @@ pub struct SensorFusion {
 }
 
 impl SensorFusion {
-    /// Without a polar, netto and relative vario are unavailable and not stale.
-    pub fn set_polar(&mut self, polar: Option<GlidePolar>) {
-        self.estimator.set_polar(polar);
+    /// Updates netto and relative vario after a change of the polar, without a new sensor
+    /// value.
+    ///
+    /// The next [`Self::update()`] needs the same polar. Without a polar, netto and relative
+    /// vario are unavailable and not stale.
+    pub fn polar_changed(&mut self, polar: Option<&GlidePolar>) {
         if polar.is_none() {
             self.netto = SignalState::Unavailable;
             self.relative_vario = SignalState::Unavailable;
             self.estimated_netto = SignalState::Unavailable;
             self.estimated_relative_vario = SignalState::Unavailable;
         }
-        self.update_netto();
+        self.update_netto(polar);
         if matches!(self.vertical_speed, SignalState::Current(_)) {
-            self.update_estimated_netto();
+            self.update_estimated_netto(polar);
         }
     }
 
@@ -106,25 +110,26 @@ impl SensorFusion {
         self.air_speed_current = air_speed_current;
         self.gps_altitude_current = gps_altitude_current;
         self.pressure_altitude_current = pressure_current;
-        self.update_true_airspeed(inputs.true_airspeed);
+        let polar = inputs.polar.as_ref();
+        self.update_true_airspeed(inputs.true_airspeed, polar);
         if !gps_current {
-            self.update_gps(inputs.gps);
+            self.update_gps(inputs.gps, polar);
         }
         if !pressure_current {
-            self.update_pressure_altitude(inputs.pressure_altitude);
+            self.update_pressure_altitude(inputs.pressure_altitude, polar);
         }
         if gps_current {
-            self.update_gps(inputs.gps);
+            self.update_gps(inputs.gps, polar);
         }
         if pressure_current {
-            self.update_pressure_altitude(inputs.pressure_altitude);
+            self.update_pressure_altitude(inputs.pressure_altitude, polar);
         }
         if !matches!(self.derived_air_speed, SignalState::Current(_)) {
             self.remove_total_energy_values();
         }
     }
 
-    fn update_true_airspeed(&mut self, state: DomainState<Speed>) {
+    fn update_true_airspeed(&mut self, state: DomainState<Speed>, polar: Option<&GlidePolar>) {
         let DomainState::Current(selected) = state else {
             if self.air_speed.is_none() {
                 return;
@@ -154,10 +159,10 @@ impl SensorFusion {
         };
         self.air_speed = Some(selected);
         self.air_speed_source = Some(selected.source);
-        self.update_motion_estimate();
+        self.update_motion_estimate(polar);
     }
 
-    fn update_gps(&mut self, state: DomainState<GpsSnapshot>) {
+    fn update_gps(&mut self, state: DomainState<GpsSnapshot>, polar: Option<&GlidePolar>) {
         let DomainState::Current(selected) = state else {
             self.estimator.clear_inferred_air_speed();
             self.wind.mark_stale();
@@ -180,7 +185,7 @@ impl SensorFusion {
         }
         self.gps = Some(selected);
         self.estimator.position(selected.value.position);
-        self.update_ground_velocity(selected.value);
+        self.update_ground_velocity(selected.value, polar);
 
         if let Some(altitude) = selected.value.altitude_msl {
             let ellipsoid =
@@ -191,14 +196,14 @@ impl SensorFusion {
                 == SampleAcceptance::Accepted
             {
                 self.gps_altitude_source = Some(selected.source);
-                self.update_altitude_estimate();
+                self.update_altitude_estimate(polar);
             }
         } else if !self.pressure_altitude_current {
             self.mark_altitude_estimates_stale();
         }
     }
 
-    fn update_ground_velocity(&mut self, gps: GpsSnapshot) {
+    fn update_ground_velocity(&mut self, gps: GpsSnapshot, polar: Option<&GlidePolar>) {
         let Some((track, ground_speed)) = gps
             .track
             .zip(gps.ground_speed)
@@ -227,7 +232,7 @@ impl SensorFusion {
                 || !self.air_speed_current
                 || !matches!(self.wind, SignalState::LastKnown(_)));
         if refresh_motion_estimate {
-            self.update_motion_estimate();
+            self.update_motion_estimate(polar);
         }
         if acceptance == FixAcceptance::RejectedWindMeasurement {
             self.wind.mark_stale();
@@ -236,7 +241,11 @@ impl SensorFusion {
         }
     }
 
-    fn update_pressure_altitude(&mut self, state: DomainState<PressureAltitude>) {
+    fn update_pressure_altitude(
+        &mut self,
+        state: DomainState<PressureAltitude>,
+        polar: Option<&GlidePolar>,
+    ) {
         let DomainState::Current(selected) = state else {
             self.estimator.clear_pressure_altitude();
             if !self.gps_altitude_current {
@@ -258,7 +267,7 @@ impl SensorFusion {
         else {
             return;
         };
-        self.update_altitude_estimate();
+        self.update_altitude_estimate(polar);
     }
 
     fn mark_altitude_estimates_stale(&mut self) {
@@ -285,7 +294,7 @@ impl SensorFusion {
         }
     }
 
-    fn update_altitude_estimate(&mut self) {
+    fn update_altitude_estimate(&mut self, polar: Option<&GlidePolar>) {
         let estimate = self.estimator.estimate();
         match estimate.raw_vertical_speed {
             Some(raw_vertical_speed) => self.raw_vertical_speed.update(raw_vertical_speed),
@@ -308,12 +317,12 @@ impl SensorFusion {
         if let Some(altitude) = estimate.altitude {
             self.altitude.update(altitude);
         }
-        self.update_netto();
-        self.update_estimated_netto();
+        self.update_netto(polar);
+        self.update_estimated_netto(polar);
     }
 
-    fn update_estimated_netto(&mut self) {
-        let estimate = self.estimator.estimate();
+    fn update_estimated_netto(&mut self, polar: Option<&GlidePolar>) {
+        let estimate = self.estimator.netto_estimate(polar);
         match estimate.estimated_netto {
             Some(netto) => self.estimated_netto.update(netto),
             None => self.estimated_netto.mark_stale(),
@@ -324,7 +333,7 @@ impl SensorFusion {
         }
     }
 
-    fn update_motion_estimate(&mut self) {
+    fn update_motion_estimate(&mut self, polar: Option<&GlidePolar>) {
         let estimate = self.estimator.estimate();
         if let Some(wind) = estimate.wind {
             self.wind.update(wind);
@@ -346,10 +355,10 @@ impl SensorFusion {
         } else {
             self.bank.mark_stale();
         }
-        self.update_netto();
+        self.update_netto(polar);
     }
 
-    fn update_netto(&mut self) {
+    fn update_netto(&mut self, polar: Option<&GlidePolar>) {
         match self.vario {
             SignalState::Unavailable => {
                 self.netto = SignalState::Unavailable;
@@ -369,7 +378,7 @@ impl SensorFusion {
             }
             SignalState::Current(_) => {}
         }
-        let estimate = self.estimator.estimate();
+        let estimate = self.estimator.netto_estimate(polar);
         if let Some(netto) = estimate.netto {
             self.netto.update(netto);
         } else {
@@ -383,14 +392,9 @@ impl SensorFusion {
         }
     }
 
-    /// Clears all flight data state except the polar.
+    /// Clears all flight data state.
     pub fn reset(&mut self) {
-        let mut estimator = std::mem::take(&mut self.estimator);
-        estimator.reset();
-        *self = Self {
-            estimator,
-            ..Self::default()
-        };
+        *self = Self::default();
     }
 
     /// Continues from the air mass velocity of a restored recording.
@@ -575,6 +579,7 @@ mod tests {
             gps: DomainState::Unavailable,
             true_airspeed,
             pressure_altitude,
+            polar: None,
         }
     }
 
@@ -657,6 +662,7 @@ mod tests {
             gps,
             true_airspeed: DomainState::Unavailable,
             pressure_altitude: DomainState::Unavailable,
+            polar: None,
         };
 
         fusion.update(inputs(gps(1_000., 0)));
@@ -700,16 +706,19 @@ mod tests {
             gps: first_gps,
             true_airspeed: DomainState::Unavailable,
             pressure_altitude: first_pressure,
+            polar: None,
         });
         fusion.update(FusionInputs {
             gps: gps(first_source, 6., Some(1_200.), 1_000),
             true_airspeed: DomainState::Unavailable,
             pressure_altitude: second_pressure,
+            polar: None,
         });
         fusion.update(FusionInputs {
             gps: gps(second_source, 7., None, 2_000),
             true_airspeed: DomainState::Unavailable,
             pressure_altitude: second_pressure,
+            polar: None,
         });
 
         let instruments = assert_some!(fusion.instruments());
@@ -720,6 +729,7 @@ mod tests {
             gps: gps(second_source, 7., None, 2_000),
             true_airspeed: DomainState::Unavailable,
             pressure_altitude: DomainState::Current(selected(altitude, 2_000)),
+            polar: None,
         });
         let instruments = assert_some!(fusion.instruments());
         assert_eq!(
@@ -755,17 +765,20 @@ mod tests {
             gps: gps(0),
             true_airspeed: DomainState::Unavailable,
             pressure_altitude: pressure(0),
+            polar: None,
         });
         let current_pressure = pressure(1_000);
         fusion.update(FusionInputs {
             gps: gps(1_000),
             true_airspeed: DomainState::Unavailable,
             pressure_altitude: current_pressure,
+            polar: None,
         });
         fusion.update(FusionInputs {
             gps: DomainState::Unavailable,
             true_airspeed: DomainState::Unavailable,
             pressure_altitude: current_pressure,
+            polar: None,
         });
 
         let instruments = assert_some!(fusion.instruments());
@@ -776,6 +789,7 @@ mod tests {
             gps: DomainState::Unavailable,
             true_airspeed: DomainState::Unavailable,
             pressure_altitude: pressure(2_000),
+            polar: None,
         });
         let instruments = assert_some!(fusion.instruments());
         assert_eq!(
@@ -809,6 +823,7 @@ mod tests {
             gps: DomainState::Current(snapshot(6., 0)),
             true_airspeed: DomainState::Unavailable,
             pressure_altitude: DomainState::Unavailable,
+            polar: None,
         });
         let instruments = assert_some!(fusion.instruments());
         assert_none!(instruments.raw_vertical_speed);
@@ -818,6 +833,7 @@ mod tests {
             gps: DomainState::Current(snapshot(6.001, 1_000)),
             true_airspeed: DomainState::Unavailable,
             pressure_altitude: DomainState::Unavailable,
+            polar: None,
         });
 
         let instruments = assert_some!(fusion.instruments());

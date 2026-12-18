@@ -64,6 +64,9 @@ pub struct Core {
     aircraft: AircraftProfiles,
     pilots: Pilots,
     glide_performance: GlidePerformance,
+    /// The polar with the current mass and bugs. [`Self::apply_glide_performance()`]
+    /// updates it.
+    glide_polar: Option<GlidePolar>,
     load: Load,
     /// The time up to which the running dump has reduced the water, or `None`
     /// without a dump.
@@ -115,8 +118,7 @@ impl Core {
         let takeoff_mass =
             TakeoffMass::new(&aircraft, pilots.active(), &load, &glide_performance.water);
         let takeoff_mass = takeoff_mass.map(|mass| mass.total());
-        let mut sensor_fusion = SensorFusion::default();
-        sensor_fusion.set_polar(glide_performance.glide_polar(&aircraft, takeoff_mass));
+        let glide_polar = glide_performance.glide_polar(&aircraft, takeoff_mass);
         Self {
             pinned_targets: Default::default(),
             recent_targets: Vec::new(),
@@ -136,6 +138,7 @@ impl Core {
             aircraft,
             pilots,
             glide_performance,
+            glide_polar,
             load,
             water_dumped_until: None,
             qnh: Qnh::default(),
@@ -148,7 +151,7 @@ impl Core {
             gps: DomainState::Unavailable,
             pressure_altitude: DomainState::Unavailable,
             true_airspeed: DomainState::Unavailable,
-            sensor_fusion,
+            sensor_fusion: SensorFusion::default(),
             traffic: TrafficState::default(),
             flarmnet: Arc::default(),
             terrain_elevation: None,
@@ -635,6 +638,7 @@ impl Core {
             gps: self.gps,
             true_airspeed: self.true_airspeed,
             pressure_altitude: self.pressure_altitude,
+            polar: self.glide_polar,
         });
     }
 
@@ -1384,8 +1388,10 @@ impl Core {
     }
 
     /// Reduces the water to the tanks of the active configuration and the load to the
-    /// active aircraft, ends a dump without water to dump, and passes the polar to the sensor
-    /// fusion.
+    /// active aircraft, ends a dump without water to dump, and updates the polar.
+    ///
+    /// Each change of the aircraft, the pilot, the load, the water, or the bugs needs this
+    /// call. The stored polar is otherwise out of date.
     fn apply_glide_performance(&mut self) {
         let tanks = self.aircraft.active_water_tanks();
         let water = &mut self.glide_performance.water;
@@ -1394,7 +1400,10 @@ impl Core {
         if water.remaining_dump_seconds(&tanks).unwrap_or_default() == 0. {
             self.water_dumped_until = None;
         }
-        self.sensor_fusion.set_polar(self.glide_polar());
+        let takeoff_mass = self.takeoff_mass().map(|mass| mass.total());
+        let performance = &self.glide_performance;
+        self.glide_polar = performance.glide_polar(&self.aircraft, takeoff_mass);
+        self.sensor_fusion.polar_changed(self.glide_polar.as_ref());
     }
 
     fn glide_performance_topic(&self) -> Topic {
@@ -1420,12 +1429,6 @@ impl Core {
         )
     }
 
-    fn glide_polar(&self) -> Option<GlidePolar> {
-        let takeoff_mass = self.takeoff_mass().map(|mass| mass.total());
-        self.glide_performance
-            .glide_polar(&self.aircraft, takeoff_mass)
-    }
-
     fn glide_snapshot(&self) -> crate::GlideSnapshot {
         crate::GlideSnapshot {
             waypoints: crate::WaypointSnapshot {
@@ -1433,7 +1436,7 @@ impl Core {
                 catalog: self.waypoints.clone(),
             },
             instruments: self.instruments(),
-            polar: self.glide_polar(),
+            polar: self.glide_polar,
             mac_cready: self.glide_performance.mac_cready,
             arrival_reserve: self.settings.arrival_reserve,
         }

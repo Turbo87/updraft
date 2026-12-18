@@ -69,6 +69,11 @@ task. A separate goto remains unchanged. A manual selection holds until one of
 these rules moves the target. Selecting a point while inside its cylinder
 requires leaving and re-entering.
 
+A route change that leaves fewer than two points clears primary navigation only
+when primary navigation follows the task. A point that the pilot adds later does
+not start task navigation again. A task pin stays. It has no guidance until the
+task has two points again.
+
 ## Stopping and storage
 
 **Stop task** asks for a confirmation. It then clears the route and the

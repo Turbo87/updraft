@@ -432,29 +432,31 @@ fn stopping_a_task_clears_only_task_navigation() {
 }
 
 #[test]
-fn removing_points_keeps_task_navigation() {
+fn removing_points_stops_task_navigation_below_two_points() {
     let mut core = route();
     change(&mut core, TaskCommand::Select { id: 0 });
     change(&mut core, TaskCommand::Remove { id: 2 });
     assert_some_eq!(navigation_target(&mut core), NavigationTarget::Task);
     change(&mut core, TaskCommand::Remove { id: 1 });
-    assert_some_eq!(navigation_target(&mut core), NavigationTarget::Task);
+    assert_none!(navigation_target(&mut core));
     let target = waypoint("Finish");
     change(&mut core, TaskCommand::Add { target });
-    assert_some_eq!(navigation_target(&mut core), NavigationTarget::Task);
+    assert_none!(navigation_target(&mut core));
 }
 
 #[test]
-fn restoring_a_route_keeps_task_navigation() {
+fn restoring_a_route_below_two_points_stops_task_navigation() {
     let mut core = route();
     change(&mut core, TaskCommand::Select { id: 0 });
-    for length in [2, 1] {
-        let mut route = task(&mut core).route;
-        route.points.truncate(length);
-        let restore = RestoreTask(route);
-        assert_ok!(core.apply(restore, Timestamp::default()).response);
-        assert_some_eq!(navigation_target(&mut core), NavigationTarget::Task);
-    }
+    let mut route = task(&mut core).route;
+    route.points.truncate(2);
+    let restore = RestoreTask(route.clone());
+    assert_ok!(core.apply(restore, Timestamp::default()).response);
+    assert_some_eq!(navigation_target(&mut core), NavigationTarget::Task);
+    route.points.truncate(1);
+    let restore = RestoreTask(route);
+    assert_ok!(core.apply(restore, Timestamp::default()).response);
+    assert_none!(navigation_target(&mut core));
 }
 
 #[test]
@@ -490,8 +492,8 @@ fn a_task_pin_stays_when_the_route_drops_below_two_points() {
     };
     assert_eq!(task_pin(&core), (true, true));
     change(&mut core, TaskCommand::Remove { id: 1 });
-    assert_eq!(task_pin(&core), (true, false));
+    assert_eq!(task_pin(&core), (false, false));
     let target = waypoint("Finish");
     change(&mut core, TaskCommand::Add { target });
-    assert_eq!(task_pin(&core), (true, true));
+    assert_eq!(task_pin(&core), (false, true));
 }

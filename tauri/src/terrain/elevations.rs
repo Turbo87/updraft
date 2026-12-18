@@ -61,6 +61,17 @@ impl Terrain {
 }
 
 impl ElevationLookups {
+    /// Waits for a terrain change that the next [`look_up()`](Self::look_up) must handle.
+    ///
+    /// Never completes after the app has dropped its terrain, because no change can follow.
+    pub async fn changed(&mut self) {
+        if self.generation.changed().await.is_err() {
+            std::future::pending::<()>().await;
+        }
+        // The lookup must still see the change.
+        self.generation.mark_changed();
+    }
+
     /// Takes the positions from a topic of the core.
     pub fn observe(&mut self, topic: &Topic) {
         match topic {

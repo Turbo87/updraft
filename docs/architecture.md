@@ -246,6 +246,7 @@ request that still waits after the change finds its old reader empty and gets HT
 The driver samples numeric terrain elevation at the selected GPS position, the
 navigation target, and the pinned targets after each input that changes them. It
 applies the position-associated results to the core before it takes the next input.
+A terrain change also starts the lookups, so a driver without inputs gets them too.
 The core publishes terrain elevation and AGL through the instruments topic. The
 core creates the trail sample of a fix before this lookup, so the AGL in the
 `trail` topic uses the terrain elevation of an earlier fix.

@@ -186,10 +186,14 @@ impl DriverState {
     /// Applies an input and then the terrain elevations for its new positions.
     fn apply<I: Input>(&mut self, input: I, at: Timestamp) -> I::Response {
         let response = self.apply_to_core(input, at);
+        self.look_up_elevations(at);
+        response
+    }
+
+    fn look_up_elevations(&mut self, at: Timestamp) {
         for elevation in self.callbacks.elevations.look_up(at) {
             self.apply_elevation(elevation, at);
         }
-        response
     }
 
     fn apply_elevation(&mut self, elevation: Elevation, at: Timestamp) {
@@ -352,6 +356,11 @@ impl Driver {
                             )),
                             at,
                         );
+                        continue;
+                    }
+                    () = state.callbacks.elevations.changed() => {
+                        let at = Timestamp::from_millis(started.elapsed().as_millis() as u64);
+                        state.look_up_elevations(at);
                         continue;
                     }
                     received = receiver.recv() => match received {

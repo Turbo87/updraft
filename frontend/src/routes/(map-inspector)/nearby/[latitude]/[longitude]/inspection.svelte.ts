@@ -11,6 +11,7 @@ import type { WaypointFeature } from '#lib/waypoints.js';
 
 import { untrack } from 'svelte';
 
+import { TRAFFIC_HIT_RADIUS_PIXELS } from '#lib/map/traffic.js';
 import { LANDABLE_WAYPOINT_KINDS } from '#lib/waypoints.js';
 
 /**
@@ -50,12 +51,13 @@ type Inputs = {
 const LOADING = { type: 'loading' } as const;
 
 /**
- * Queries the MapLibre hit layers at one selected map position.
+ * Finds the map features at one selected map position.
  *
- * Each query runs on a rendered frame after its own source has loaded. It
- * does not wait for the map `idle` event, because camera animations, symbol
- * fades, and other sources delay that event, and a moving ownship prevents
- * it.
+ * The airspaces and the waypoints come from the MapLibre hit layers. Each
+ * query runs on a rendered frame after its own source has loaded. It does not
+ * wait for the map `idle` event, because camera animations, symbol fades, and
+ * other sources delay that event, and a moving ownship prevents it. The
+ * traffic comes from the traffic store.
  *
  * Create it during component initialization. Its effects run the queries again
  * when the map, the position or a data generation changes.
@@ -109,7 +111,7 @@ export class MapInspection {
       let position = inputs.position();
       this.#traffic = LOADING;
       if (!map || !position || !inputs.traffic.initialized) return;
-      return untrack(() => this.#queryTraffic(map, position));
+      return untrack(() => this.#captureTraffic(map, position));
     });
   }
 
@@ -159,7 +161,7 @@ export class MapInspection {
         return;
       }
 
-      let point = map.project([position.longitudeDegrees, position.latitudeDegrees]);
+      let point = projectPosition(map, position);
       let ids = [
         // eslint-disable-next-line svelte/prefer-svelte-reactivity -- Local, not rendered.
         ...new Set(
@@ -246,7 +248,7 @@ export class MapInspection {
     let query = () => {
       if (!map.getLayer('waypoint-hit') || !map.isSourceLoaded('waypoints')) return;
 
-      let point = map.project([position.longitudeDegrees, position.latitudeDegrees]);
+      let point = projectPosition(map, position);
       let hits = map.queryRenderedFeatures(point, { layers: ['waypoint-hit'] });
       // eslint-disable-next-line svelte/prefer-svelte-reactivity -- Local, not rendered.
       let byId = new Map(
@@ -271,42 +273,37 @@ export class MapInspection {
   /**
    * Captures the traffic targets at the position once.
    *
-   * The capture waits for the next frame with a loaded traffic source, because
-   * the traffic map source gets a store update only after a delay. Until then,
-   * the source can report that it is loaded while it still holds the earlier
-   * targets. Later traffic updates refresh the captured targets but add no new
-   * targets.
+   * The targets come from the store and not from the rendered map. The source
+   * data can change with each fix, so a slow device may never render a frame
+   * with a completely loaded traffic source. Later traffic updates refresh the
+   * captured targets but add no new targets.
+   *
+   * The target that the store received last is first.
    */
-  #queryTraffic(map: MapLibreMap, position: LatLon): () => void {
+  #captureTraffic(map: MapLibreMap, position: LatLon): () => void {
     let { traffic } = this.#inputs;
-    let query = () => {
-      if (!map.getLayer('traffic-hit') || !map.isSourceLoaded('traffic')) return;
-
-      let point = map.project([position.longitudeDegrees, position.latitudeDegrees]);
-      let ids = map.queryRenderedFeatures(point, { layers: ['traffic-hit'] }).map(({ id }) => {
-        if (typeof id !== 'string') throw new TypeError('Traffic hit feature has no string ID');
-        return id;
-      });
-      this.#traffic = { type: 'ready', items: createRetainedTraffic(ids, traffic.current) };
-      map.off('render', query);
+    let point = projectPosition(map, position);
+    let hits = [...traffic.current.values()].filter((target) => {
+      let { x, y } = projectPosition(map, target.position);
+      return Math.hypot(x - point.x, y - point.y) <= TRAFFIC_HIT_RADIUS_PIXELS;
+    });
+    this.#traffic = {
+      type: 'ready',
+      items: hits.reverse().map((target) => ({ id: target.id, target, available: true })),
     };
 
-    map.on('render', query);
-    // A map without changes renders no new frame.
-    map.triggerRepaint();
-    let unsubscribe = traffic.subscribe((_update, currentTargets) => {
+    return traffic.subscribe((_update, currentTargets) => {
       if (this.#traffic.type === 'loading') return;
       this.#traffic = {
         type: 'ready',
         items: refreshRetainedTraffic(this.#traffic.items, currentTargets),
       };
     });
-
-    return () => {
-      map.off('render', query);
-      unsubscribe();
-    };
   }
+}
+
+function projectPosition(map: MapLibreMap, { longitudeDegrees, latitudeDegrees }: LatLon) {
+  return map.project([longitudeDegrees, latitudeDegrees]);
 }
 
 /**
@@ -336,16 +333,6 @@ function compareLandableFirst(a: WaypointFeature, b: WaypointFeature): number {
 
 function isLandable(waypoint: WaypointFeature): boolean {
   return LANDABLE_WAYPOINT_KINDS.includes(waypoint.properties.kind);
-}
-
-function createRetainedTraffic(
-  ids: string[],
-  currentTargets: ReadonlyMap<string, PublishedTrafficTarget>,
-): RetainedTraffic[] {
-  return ids.map((id) => {
-    let target = currentTargets.get(id) ?? null;
-    return { id, target, available: target !== null };
-  });
 }
 
 function refreshRetainedTraffic(

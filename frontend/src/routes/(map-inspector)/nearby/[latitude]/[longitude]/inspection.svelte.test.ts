@@ -24,6 +24,8 @@ const AIRSPACE_DATA: FeatureCollection = {
 type Listener = (event: object) => void;
 type Hit = { layer: string; position: LatLon; feature: Partial<MapGeoJSONFeature> };
 
+const PIXELS_PER_DEGREE = 10_000;
+
 /** Implements the part of the MapLibre map that the inspection uses. */
 class FakeMap {
   listeners = new Map<string, Set<Listener>>();
@@ -51,13 +53,6 @@ class FakeMap {
     flushSync();
   }
 
-  /** The number of `triggerRepaint()` calls. */
-  repaints = 0;
-
-  triggerRepaint() {
-    this.repaints += 1;
-  }
-
   getSource(id: string) {
     if (!this.sources.has(id)) return undefined;
     return { getData: () => (id === 'airspace' ? this.airspaceData : Promise.reject()) };
@@ -72,18 +67,16 @@ class FakeMap {
   }
 
   project(lngLat: LngLatLike) {
-    let [x, y] = lngLat as [number, number];
-    return { x, y };
+    let [longitude, latitude] = lngLat as [number, number];
+    return { x: longitude * PIXELS_PER_DEGREE, y: latitude * PIXELS_PER_DEGREE };
   }
 
   queryRenderedFeatures(point: { x: number; y: number }, options: { layers: string[] }) {
     return this.hits
-      .filter(
-        (hit) =>
-          options.layers.includes(hit.layer) &&
-          hit.position.longitudeDegrees === point.x &&
-          hit.position.latitudeDegrees === point.y,
-      )
+      .filter(({ layer, position }) => {
+        let { x, y } = this.project([position.longitudeDegrees, position.latitudeDegrees]);
+        return options.layers.includes(layer) && x === point.x && y === point.y;
+      })
       .map((hit) => hit.feature);
   }
 
@@ -553,8 +546,10 @@ describe('waypoints', () => {
   });
 });
 
-function trafficHit(id: string, position = POSITION): Hit {
-  return { layer: 'traffic-hit', position, feature: { id } };
+/** Returns a target that is `eastPixels` right of the position on the map. */
+function targetAt(id: string, eastPixels = 0, { latitudeDegrees, longitudeDegrees } = POSITION) {
+  longitudeDegrees += eastPixels / PIXELS_PER_DEGREE;
+  return trafficTarget(id, { position: { latitudeDegrees, longitudeDegrees } });
 }
 
 function sendSnapshot(traffic: TrafficStore, targets: PublishedTrafficTarget[]) {
@@ -574,87 +569,54 @@ function trafficSummary(inspection: MapInspection) {
 
 describe('traffic', () => {
   it('waits for the traffic store and the map', () => {
-    let { map, traffic, inputs, inspection } = setup();
-    map.addSource('traffic', 'traffic-hit');
-    map.hits = [trafficHit('flarm:000001')];
+    let { traffic, map, inputs, inspection } = setup();
+    expect(inspection.traffic).toEqual({ type: 'loading' });
+
     inputs.map = undefined;
-    sendSnapshot(traffic, [trafficTarget('flarm:000001')]);
+    sendSnapshot(traffic, [targetAt('flarm:000001')]);
     expect(inspection.traffic).toEqual({ type: 'loading' });
 
     inputs.map = map;
     flushSync();
-    expect(inspection.traffic).toEqual({ type: 'loading' });
-    expect(map.repaints).toBe(1);
-
-    map.fire('render');
     expect(trafficSummary(inspection)).toEqual([
       { id: 'flarm:000001', altitude: 200, available: true },
     ]);
   });
 
-  it('keeps the hit sequence, duplicates, and missing IDs', () => {
+  it('does not wait for the traffic source on the map', () => {
     let { map, traffic, inspection } = setup();
     map.addSource('traffic', 'traffic-hit');
-    map.hits = ['flarm:000002', 'flarm:000001', 'flarm:000002', 'flarm:000003'].map((id) =>
-      trafficHit(id),
-    );
-    sendSnapshot(traffic, [trafficTarget('flarm:000001'), trafficTarget('flarm:000002')]);
-    map.fire('render');
-
-    expect(trafficSummary(inspection)).toEqual([
-      { id: 'flarm:000002', altitude: 200, available: true },
-      { id: 'flarm:000001', altitude: 200, available: true },
-      { id: 'flarm:000002', altitude: 200, available: true },
-      { id: 'flarm:000003', altitude: null, available: false },
-    ]);
-  });
-
-  it('captures the targets after the map shows the first traffic update', () => {
-    let { map, traffic, inspection } = setup();
-    map.addSource('traffic', 'traffic-hit');
-    sendSnapshot(traffic, [trafficTarget('flarm:000001')]);
     map.sources.set('traffic', false);
-    expect(inspection.traffic).toEqual({ type: 'loading' });
-    expect(map.repaints).toBe(1);
+    sendSnapshot(traffic, [targetAt('flarm:000001')]);
 
-    map.fire('render');
-    expect(inspection.traffic).toEqual({ type: 'loading' });
-
-    map.sources.set('traffic', true);
-    map.hits = [trafficHit('flarm:000001'), trafficHit('flarm:000002', OTHER_POSITION)];
-    map.fire('render');
     expect(trafficSummary(inspection)).toEqual([
       { id: 'flarm:000001', altitude: 200, available: true },
     ]);
   });
 
-  it('waits for the traffic hit layer', () => {
-    let { map, traffic, inspection } = setup();
-    map.hits = [trafficHit('flarm:000001')];
-    sendSnapshot(traffic, [trafficTarget('flarm:000001')]);
-    map.fire('render');
-    expect(inspection.traffic).toEqual({ type: 'loading' });
+  it('captures the targets inside the hit radius, with the last received target first', () => {
+    let { traffic, inspection } = setup();
+    sendSnapshot(traffic, [
+      targetAt('flarm:000001', 23),
+      targetAt('flarm:000002', 25),
+      targetAt('flarm:000003', -23),
+      targetAt('flarm:000004', -25),
+    ]);
 
-    map.addSource('traffic', 'traffic-hit');
-    map.fire('render');
     expect(trafficSummary(inspection)).toEqual([
+      { id: 'flarm:000003', altitude: 200, available: true },
       { id: 'flarm:000001', altitude: 200, available: true },
     ]);
   });
 
   it('updates, retains, and recovers the captured targets without adding targets', () => {
-    let { map, traffic, inspection } = setup();
-    map.addSource('traffic', 'traffic-hit');
-    map.hits = [trafficHit('flarm:000001'), trafficHit('flarm:000002')];
-    sendSnapshot(traffic, [trafficTarget('flarm:000001'), trafficTarget('flarm:000002')]);
-    map.fire('render');
+    let { traffic, inspection } = setup();
+    sendSnapshot(traffic, [targetAt('flarm:000002'), targetAt('flarm:000001')]);
 
-    map.hits.push(trafficHit('flarm:000003'));
     sendSnapshot(traffic, [
-      trafficTarget('flarm:000001', { altitudeMslMeters: 300 }),
-      trafficTarget('flarm:000003'),
+      { ...targetAt('flarm:000001'), altitudeMslMeters: 300 },
+      targetAt('flarm:000003'),
     ]);
-    map.fire('render');
     expect(trafficSummary(inspection)).toEqual([
       { id: 'flarm:000001', altitude: 300, available: true },
       { id: 'flarm:000002', altitude: 200, available: false },
@@ -665,7 +627,7 @@ describe('traffic', () => {
       value: {
         type: 'delta',
         value: {
-          upserts: [trafficTarget('flarm:000002', { altitudeMslMeters: 400 })],
+          upserts: [{ ...targetAt('flarm:000002'), altitudeMslMeters: 400 }],
           removed: [],
         },
       },
@@ -678,15 +640,11 @@ describe('traffic', () => {
   });
 
   it('captures the targets again for a new position', () => {
-    let { map, traffic, inputs, inspection } = setup();
-    map.addSource('traffic', 'traffic-hit');
-    map.hits = [trafficHit('flarm:000001'), trafficHit('flarm:000002', OTHER_POSITION)];
-    sendSnapshot(traffic, [trafficTarget('flarm:000001'), trafficTarget('flarm:000002')]);
-    map.fire('render');
+    let { traffic, inputs, inspection } = setup();
+    sendSnapshot(traffic, [targetAt('flarm:000001'), targetAt('flarm:000002', 0, OTHER_POSITION)]);
 
     inputs.position = OTHER_POSITION;
     flushSync();
-    map.fire('render');
     expect(trafficSummary(inspection)).toEqual([
       { id: 'flarm:000002', altitude: 200, available: true },
     ]);

@@ -21,6 +21,7 @@
   import { SourceUpdates } from './source-updates';
   import {
     hasImportantWarning,
+    TRAFFIC_HIT_RADIUS_PIXELS,
     trafficFeatureCollection,
     trafficLabel,
     trafficSourceDiff,
@@ -144,7 +145,7 @@
 >
   <CircleLayer
     id="traffic-hit"
-    paint={{ 'circle-radius': 24, 'circle-opacity': showHitAreas ? 0.2 : 0 }}
+    paint={{ 'circle-radius': TRAFFIC_HIT_RADIUS_PIXELS, 'circle-opacity': showHitAreas ? 0.2 : 0 }}
   />
 
   <!--

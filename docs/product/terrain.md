@@ -40,7 +40,7 @@ failures also produce a warning.
 
 Each request returns the first matching tile. Lookup converts XYZ coordinates
 to TMS rows and does not filter by metadata bounds. The shell returns the
-original WebP bytes. SQLite reads run on blocking workers outside the core.
+original WebP bytes. SQLite reads run outside the core.
 Map tiles and elevation lookups use separate readers, so a slow tile read does
 not delay an elevation lookup. An installation, a removal, or an activation does
 not delay a lookup either. While an installation replaces a file, this file gives
@@ -120,9 +120,10 @@ the map camera. Restart discards unfinished transfers and in-memory failures.
 
 ## Aircraft elevation
 
-A shell worker samples terrain at the selected GPS position. Lookup does not
-use map position, map zoom, or rendered tiles. It selects the highest active
-zoom with coverage. At each zoom, filename order resolves overlapping files.
+The driver samples terrain at the selected GPS position. The lookup for a fix
+completes before the driver takes the next input. Lookup does not use map
+position, map zoom, or rendered tiles. It selects the highest active zoom with
+coverage. At each zoom, filename order resolves overlapping files.
 
 The reader decodes Terrarium WebP pixels and applies bilinear interpolation
 between pixel centers. It uses adjacent tiles across tile edges. When an adjacent
@@ -131,11 +132,12 @@ the Web Mercator latitude range have no terrain elevation.
 
 A Moka cache retains decoded tiles and missing-tile results. Its capacity is
 weighted by decoded pixel bytes with a 16 MiB target. The limit is approximate.
-Reads and decoding run on a blocking worker. Read failures produce a warning
-and retry after five seconds. Position updates coalesce while a lookup or retry
-is pending. Missing coverage does not trigger retries at an unchanged position.
-An inventory change clears decoded and missing-tile cache entries and samples
-terrain again, even when the aircraft position is unchanged.
+Read failures produce a warning and retry after five seconds or after an
+inventory change. Position updates wait while a retry is pending, and the retry
+uses the latest position. Missing coverage does not trigger retries at an
+unchanged position. An inventory change clears decoded and missing-tile cache entries. The driver
+then samples terrain again within 100 ms, even when the aircraft position is
+unchanged.
 
 The core accepts results only for the current selected position. It publishes
 terrain elevation and calculates AGL from fused MSL altitude minus terrain

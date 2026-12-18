@@ -278,6 +278,7 @@ pub fn run() {
                 tracing::warn!(%error, "Could not scan offline terrain directory");
                 terrain::Terrain::default()
             });
+            let elevations = terrain.elevation_lookups();
             app.manage(Arc::new(Mutex::new(terrain)));
 
             // `setup` runs on the main thread outside any runtime context,
@@ -334,6 +335,7 @@ pub fn run() {
                             score(write);
                             record(write);
                         }),
+                        elevations,
                     },
                     std::time::Duration::from_millis(100),
                 );
@@ -412,15 +414,6 @@ pub fn run() {
             app.manage(waypoints::commands::WaypointCommandState::new(
                 waypoint_storage,
             ));
-            let elevation_terrain = app.state::<Arc<Mutex<terrain::Terrain>>>().inner().clone();
-            let elevation_driver = handle.clone();
-            tauri::async_runtime::spawn(async move {
-                if let Err(error) =
-                    terrain::watch_elevation(elevation_terrain, elevation_driver).await
-                {
-                    tracing::error!(%error, "Terrain elevation worker stopped");
-                }
-            });
             let network = watch::Sender::new(NetworkState::Unknown);
             #[cfg(target_os = "android")]
             start_network_reports(app.handle().clone(), network.clone());

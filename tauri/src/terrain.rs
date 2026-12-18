@@ -14,8 +14,8 @@ use tauri::{AppHandle, Manager};
 use updraft_terrain::TerrainReader;
 
 pub mod commands;
-mod worker;
-pub use worker::watch_elevation;
+mod elevations;
+pub use elevations::{Elevation, ElevationLookups, ElevationTarget};
 
 pub struct Terrain {
     files: BTreeMap<String, TerrainSource>,

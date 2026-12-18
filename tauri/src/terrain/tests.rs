@@ -1,11 +1,23 @@
 use super::*;
 use crate::basemap::Basemaps;
+use crate::driver::{Callbacks, Driver, DriverHandle, StoredState};
 use crate::enroute::{CatalogEntry, Continent, commands::DownloadCommands, download::DownloadFile};
 use crate::enroute::{queue::DownloadState, storage::remove_partial_downloads};
 use crate::test_support::{capture_channels, invoke};
 use claims::{assert_err, assert_ok, assert_some, assert_some_eq};
 use rusqlite::Connection;
+use std::time::Duration;
 use tauri::http::header;
+use tokio::sync::mpsc::{UnboundedReceiver, unbounded_channel};
+use tokio::time::timeout;
+use updraft_core::{
+    Core, Fix, Instruments, InternalGps, NavigationTarget, PinTarget, SetNavigationTarget,
+    SettingsSnapshot, Timestamp, Topic,
+};
+use updraft_geo::LatLon;
+use updraft_units::{EllipsoidAltitude, Length};
+
+const PATIENCE: Duration = Duration::from_secs(5);
 
 impl Terrain {
     /// Reads a resource in the way of [`terrain_resource_response()`], but on the current thread.
@@ -973,182 +985,128 @@ pub fn elevation_webp(meters: u16) -> Vec<u8> {
     bytes
 }
 
-#[tokio::test]
-async fn worker_publishes_elevation_without_a_map() {
-    use std::time::Duration;
-    use updraft_core::{Fix, InternalGps, Topic};
-    let directory = tempfile::tempdir().unwrap();
-    fs::create_dir_all(directory.path().join("enroute/Europe")).unwrap();
-    let tile = elevation_webp(100);
-    write_terrain(
-        &directory.path().join("enroute/Europe/a.terrain"),
-        &[(0, 0, 0, &tile)],
-    );
-    let terrain = Arc::new(Mutex::new(assert_ok!(Terrain::load(directory.path()))));
-    let driver = crate::driver::tests::spawn(
-        Default::default(),
-        Box::new(|_, _, _, _| Box::new(|| {})),
-        Box::new(|_| {}),
+/// Creates terrain with an elevation of 100 m at each position.
+fn terrain_at_100_meters(directory: &Path) -> Terrain {
+    let path = directory.join("enroute/Europe/a.terrain");
+    assert_ok!(fs::create_dir_all(path.parent().unwrap()));
+    write_terrain(&path, &[(0, 0, 0, &elevation_webp(100))]);
+    assert_ok!(Terrain::load(directory))
+}
+
+/// Changes the content of the file from [`terrain_at_100_meters()`], but not the cached tiles.
+fn replace_tile(directory: &Path, tile: &[u8]) {
+    let connection = assert_ok!(Connection::open(directory.join("enroute/Europe/a.terrain")));
+    assert_ok!(connection.execute("UPDATE tiles SET tile_data = ?1", [tile]));
+}
+
+fn spawn_driver(terrain: &Terrain) -> DriverHandle {
+    let callbacks = Callbacks {
+        elevations: terrain.elevation_lookups(),
+        ..Callbacks::default()
+    };
+    Driver::spawn(
+        StoredState::default(),
+        callbacks,
         Duration::from_millis(100),
-    );
-    let (sender, mut results) = tokio::sync::mpsc::unbounded_channel();
-    driver.handle.subscribe(Box::new(move |topic| {
-        if let Topic::Instruments(instruments) = topic
-            && instruments.terrain_elevation.is_some()
-        {
-            return sender.send(instruments.clone()).is_ok();
+    )
+}
+
+fn fix_at(latitude: f64) -> InternalGps {
+    InternalGps::new(Fix {
+        position: LatLon::from_degrees(latitude, 6.0),
+        altitude_ellipsoid: Some(EllipsoidAltitude::new(Length::from_meters(1000.0))),
+        ground_speed: None,
+        track: None,
+        fix_time: None,
+    })
+}
+
+/// Returns a receiver of the instruments that have a terrain elevation.
+fn instruments_with_elevation(driver: &DriverHandle) -> UnboundedReceiver<Instruments> {
+    let (sender, receiver) = unbounded_channel();
+    driver.subscribe(Box::new(move |topic| match topic {
+        Topic::Instruments(instruments) if instruments.terrain_elevation.is_some() => {
+            sender.send(instruments.clone()).is_ok()
         }
-        true
+        _ => true,
     }));
-    let worker = tokio::spawn(watch_elevation(terrain.clone(), driver.handle.clone()));
-    assert_ok!(
-        driver
-            .handle
-            .send(InternalGps::new(Fix {
-                position: updraft_geo::LatLon::from_degrees(40.0, 6.0),
-                altitude_ellipsoid: Some(updraft_units::EllipsoidAltitude::new(
-                    updraft_units::Length::from_meters(1000.0)
-                )),
-                ground_speed: None,
-                track: None,
-                fix_time: None,
-            }))
-            .await
-    );
-    let instruments =
-        assert_ok!(tokio::time::timeout(Duration::from_secs(5), results.recv()).await).unwrap();
-    assert_eq!(instruments.terrain_elevation.unwrap().meters, 100.0);
-    let fused = instruments
-        .derived
-        .unwrap()
-        .altitude
-        .unwrap()
-        .altitude_msl_meters;
-    assert_eq!(instruments.altitude_agl.unwrap().meters, fused - 100.0);
-    let connection = assert_ok!(Connection::open(
-        directory.path().join("enroute/Europe/a.terrain")
-    ));
-    assert_ok!(connection.execute("UPDATE tiles SET tile_data = ?1", [elevation_webp(200)]));
-    terrain.lock().unwrap().recheck(|_, _| true);
-    let updated = assert_some!(assert_ok!(
-        tokio::time::timeout(Duration::from_secs(5), results.recv()).await
-    ));
-    assert_eq!(assert_some!(updated.terrain_elevation).meters, 200.0);
-    worker.abort();
-    assert!(worker.await.unwrap_err().is_cancelled());
-    driver.terminate().await;
+    receiver
 }
 
 #[tokio::test]
-#[tracing_test::traced_test]
-async fn worker_retries_failed_reads_without_a_position_change() {
-    use std::time::Duration;
-    use updraft_core::{Fix, InternalGps, Topic};
+async fn driver_publishes_the_elevation_before_it_completes_the_fix() {
     let directory = tempfile::tempdir().unwrap();
-    fs::create_dir_all(directory.path().join("enroute/Europe")).unwrap();
-    let path = directory.path().join("enroute/Europe/a.terrain");
-    write_terrain(&path, &[(0, 0, 0, &elevation_webp(100))]);
-    let terrain = Arc::new(Mutex::new(assert_ok!(Terrain::load(directory.path()))));
-    Connection::open(&path)
-        .unwrap()
-        .execute("UPDATE tiles SET tile_data = ?1", [b"broken".as_slice()])
-        .unwrap();
-    let driver = crate::driver::tests::spawn(
-        Default::default(),
-        Box::new(|_, _, _, _| Box::new(|| {})),
-        Box::new(|_| {}),
-        Duration::from_millis(100),
-    );
-    let (sender, mut results) = tokio::sync::mpsc::unbounded_channel();
-    driver.handle.subscribe(Box::new(move |topic| {
-        if let Topic::Instruments(instruments) = topic
-            && let Some(elevation) = instruments.terrain_elevation
-        {
-            return sender.send(elevation.meters).is_ok();
-        }
-        true
-    }));
-    let worker = tokio::spawn(watch_elevation(terrain, driver.handle.clone()));
-    assert_ok!(
-        driver
-            .handle
-            .send(InternalGps::new(Fix {
-                position: updraft_geo::LatLon::from_degrees(40.0, 6.0),
-                altitude_ellipsoid: None,
-                ground_speed: None,
-                track: None,
-                fix_time: None,
-            }))
-            .await
-    );
-    assert_ok!(
-        tokio::time::timeout(Duration::from_secs(5), async {
-            while !logs_contain("Could not sample terrain elevation") {
-                tokio::task::yield_now().await;
-            }
-        })
-        .await
-    );
-    let connection = assert_ok!(Connection::open(path));
-    assert_ok!(connection.execute("UPDATE tiles SET tile_data = ?1", [elevation_webp(100)]));
-    let elevation = assert_ok!(tokio::time::timeout(Duration::from_secs(10), results.recv()).await);
-    assert_some_eq!(elevation, 100.0);
-    worker.abort();
-    assert!(worker.await.unwrap_err().is_cancelled());
-    driver.terminate().await;
+    let mut terrain = terrain_at_100_meters(directory.path());
+    let driver = spawn_driver(&terrain);
+    let mut results = instruments_with_elevation(&driver);
+
+    assert_ok!(driver.send(fix_at(40.0)).await);
+
+    let instruments = assert_ok!(results.try_recv());
+    assert_eq!(assert_some!(instruments.terrain_elevation).meters, 100.0);
+    let altitude = assert_some!(assert_some!(instruments.derived).altitude);
+    let agl = altitude.altitude_msl_meters - 100.0;
+    assert_eq!(assert_some!(instruments.altitude_agl).meters, agl);
+
+    replace_tile(directory.path(), &elevation_webp(200));
+    terrain.recheck(|_, _| true);
+    // A tick can publish the previous elevation again before its lookup.
+    let updated = timeout(PATIENCE, async {
+        while assert_some!(assert_some!(results.recv().await).terrain_elevation).meters != 200.0 {}
+    });
+    assert_ok!(updated.await);
 }
 
 #[tokio::test]
 #[expect(clippy::await_holding_lock, reason = "the lock must block lookups")]
 async fn locked_inventory_does_not_delay_elevation_lookups() {
-    use std::time::Duration;
-    use updraft_core::{Fix, InternalGps, Topic};
     let directory = tempfile::tempdir().unwrap();
-    let path = directory.path().join("enroute/Europe/a.terrain");
-    fs::create_dir_all(path.parent().unwrap()).unwrap();
-    write_terrain(&path, &[(0, 0, 0, &elevation_webp(100))]);
-    let terrain = Arc::new(Mutex::new(assert_ok!(Terrain::load(directory.path()))));
-    let driver = crate::driver::tests::spawn(
-        Default::default(),
-        Box::new(|_, _, _, _| Box::new(|| {})),
-        Box::new(|_| {}),
-        Duration::from_millis(100),
-    );
-    let (sender, mut results) = tokio::sync::mpsc::unbounded_channel();
-    driver.handle.subscribe(Box::new(move |topic| {
-        if let Topic::Instruments(instruments) = topic
-            && instruments.terrain_elevation.is_some()
-            && let Some(gps) = instruments.gps
-        {
-            return sender.send(gps.position.latitude_degrees).is_ok();
-        }
-        true
-    }));
-    let worker = tokio::spawn(watch_elevation(terrain.clone(), driver.handle.clone()));
-    let fix = |latitude| {
-        InternalGps::new(Fix {
-            position: updraft_geo::LatLon::from_degrees(latitude, 6.0),
-            altitude_ellipsoid: None,
-            ground_speed: None,
-            track: None,
-            fix_time: None,
-        })
+    let terrain = Mutex::new(terrain_at_100_meters(directory.path()));
+    let driver = spawn_driver(&terrain.lock().unwrap());
+    let mut results = instruments_with_elevation(&driver);
+
+    let _inventory = terrain.lock().unwrap();
+    assert_ok!(assert_ok!(
+        timeout(PATIENCE, driver.send(fix_at(40.0))).await
+    ));
+
+    assert_some!(assert_ok!(results.try_recv()).terrain_elevation);
+}
+
+/// Returns the topic that a core publishes after a fix at `latitude`.
+fn instruments_topic(latitude: f64) -> Topic {
+    let mut core = Core::new(SettingsSnapshot::default());
+    core.apply(fix_at(latitude), Timestamp::default());
+    core.topics().swap_remove(0)
+}
+
+#[test]
+#[tracing_test::traced_test]
+fn failed_lookup_is_repeated_after_5_seconds_or_a_terrain_change() {
+    let directory = tempfile::tempdir().unwrap();
+    let mut terrain = terrain_at_100_meters(directory.path());
+    replace_tile(directory.path(), b"broken");
+    let mut lookups = terrain.elevation_lookups();
+    let look_up = |lookups: &mut ElevationLookups, millis| {
+        let elevations = lookups.look_up(Timestamp::from_millis(millis));
+        let results = elevations
+            .iter()
+            .map(|it| (it.position.latitude_degrees, it.meters));
+        results.collect::<Vec<_>>()
     };
-    assert_ok!(driver.handle.send(fix(40.0)).await);
-    let received = tokio::time::timeout(Duration::from_secs(5), results.recv()).await;
-    assert_some_eq!(assert_ok!(received), 40.0);
 
-    let inventory = terrain.lock().unwrap();
-    assert_ok!(driver.handle.send(fix(41.0)).await);
-    let received = tokio::time::timeout(Duration::from_secs(5), async {
-        while results.recv().await != Some(41.0) {}
-    });
-    assert_ok!(received.await);
+    lookups.observe(&instruments_topic(40.0));
+    assert_eq!(look_up(&mut lookups, 1_000), [(40.0, None)]);
+    assert!(logs_contain("Could not sample terrain elevation"));
 
-    drop(inventory);
-    worker.abort();
-    assert!(worker.await.unwrap_err().is_cancelled());
-    driver.terminate().await;
+    lookups.observe(&instruments_topic(41.0));
+    assert_eq!(look_up(&mut lookups, 5_999), []);
+    assert_eq!(look_up(&mut lookups, 6_000), [(41.0, None)]);
+
+    replace_tile(directory.path(), &elevation_webp(100));
+    terrain.recheck(|_, _| true);
+    assert_eq!(look_up(&mut lookups, 6_100), [(41.0, Some(100.0))]);
+    assert_eq!(look_up(&mut lookups, 20_000), []);
 }
 
 #[test]
@@ -1248,94 +1206,41 @@ async fn pinned_map_uses_offline_elevation_and_clears_arrival_when_terrain_is_di
 }
 
 async fn target_elevation_follows_terrain_activation(pinned: bool) {
-    use std::time::Duration;
-    use updraft_core::{Fix, InternalGps, NavigationTarget, SetNavigationTarget, Topic};
     let directory = assert_ok!(tempfile::tempdir());
-    assert_ok!(fs::create_dir_all(directory.path().join("enroute/Europe")));
-    write_terrain(
-        &directory.path().join("enroute/Europe/a.terrain"),
-        &[(0, 0, 0, &elevation_webp(100))],
-    );
-    let terrain = Arc::new(Mutex::new(assert_ok!(Terrain::load(directory.path()))));
-    let driver = crate::driver::tests::spawn(
-        Default::default(),
-        Box::new(|_, _, _, _| Box::new(|| {})),
-        Box::new(|_| {}),
-        Duration::from_millis(100),
-    );
-    assert_ok!(
-        driver
-            .handle
-            .send(InternalGps::new(Fix {
-                position: updraft_geo::LatLon::from_degrees(40., 6.),
-                altitude_ellipsoid: Some(updraft_units::EllipsoidAltitude::new(
-                    updraft_units::Length::from_meters(1000.)
-                )),
-                ground_speed: None,
-                track: None,
-                fix_time: None,
-            }))
-            .await
-    );
-    assert_ok!(assert_ok!(
-        driver
-            .handle
-            .send(SetNavigationTarget(Some(NavigationTarget::MapPosition {
-                latitude_degrees: 40.,
-                longitude_degrees: 6.
-            })))
-            .await
-    ));
-    if pinned {
-        assert_ok!(assert_ok!(
-            driver
-                .handle
-                .send(updraft_core::PinTarget(NavigationTarget::MapPosition {
-                    latitude_degrees: 40.,
-                    longitude_degrees: 6.,
-                }))
-                .await
-        ));
-    }
-    let (sender, mut results) = tokio::sync::mpsc::unbounded_channel();
-    driver.handle.subscribe(Box::new(move |topic| match topic {
+    let mut terrain = terrain_at_100_meters(directory.path());
+    let driver = spawn_driver(&terrain);
+    let (sender, mut results) = unbounded_channel();
+    driver.subscribe(Box::new(move |topic| match topic {
         Topic::Navigation(Some(navigation)) if !pinned => sender.send(navigation.clone()).is_ok(),
         Topic::PinnedTargets(pins) if pinned => pins
             .iter()
             .all(|pin| sender.send(pin.navigation.clone()).is_ok()),
         _ => true,
     }));
-    let worker = tokio::spawn(watch_elevation(terrain.clone(), driver.handle.clone()));
-    let arrival = assert_ok!(
-        tokio::time::timeout(Duration::from_secs(5), async {
-            loop {
-                if let Some(arrival) = results.recv().await.unwrap().arrival {
-                    break arrival;
-                }
+    assert_ok!(driver.send(fix_at(40.0)).await);
+
+    let target = NavigationTarget::MapPosition {
+        latitude_degrees: 40.,
+        longitude_degrees: 6.,
+    };
+    if pinned {
+        assert_ok!(assert_ok!(driver.send(PinTarget(target)).await));
+    } else {
+        let input = SetNavigationTarget(Some(target));
+        assert_ok!(assert_ok!(driver.send(input).await));
+    }
+    let navigation = assert_some!(std::iter::from_fn(|| results.try_recv().ok()).last());
+    assert!(!assert_some!(navigation.arrival).stale);
+
+    assert_ok!(terrain.set_enabled("enroute/Europe/a.terrain", false));
+    // A tick can publish the previous arrival again before its lookup.
+    let without_arrival = timeout(PATIENCE, async {
+        loop {
+            let navigation = assert_some!(results.recv().await);
+            if navigation.arrival.is_none() {
+                break navigation;
             }
-        })
-        .await
-    );
-    assert!(!arrival.stale);
-    assert_ok!(
-        terrain
-            .lock()
-            .unwrap()
-            .set_enabled("enroute/Europe/a.terrain", false)
-    );
-    let unavailable = assert_ok!(
-        tokio::time::timeout(Duration::from_secs(5), async {
-            loop {
-                let navigation = results.recv().await.unwrap();
-                if navigation.arrival.is_none() {
-                    break navigation;
-                }
-            }
-        })
-        .await
-    );
-    assert_some!(unavailable.guidance);
-    worker.abort();
-    assert!(worker.await.unwrap_err().is_cancelled());
-    driver.terminate().await;
+        }
+    });
+    assert_some!(assert_ok!(without_arrival.await).guidance);
 }

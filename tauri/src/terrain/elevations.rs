@@ -1,0 +1,141 @@
+use super::{Terrain, lock_reader};
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+use tokio::sync::watch;
+use updraft_core::{LatLon, Navigation, NavigationTarget, Timestamp, Topic};
+use updraft_terrain::TerrainReader;
+
+const RETRY_DELAY: Duration = Duration::from_secs(5);
+
+/// Looks up the terrain elevations that the core needs.
+///
+/// The positions come from the topics that the core publishes. Each lookup blocks the thread
+/// while it reads tiles that are not in the cache.
+pub struct ElevationLookups {
+    reader: Arc<Mutex<TerrainReader>>,
+    /// The generation of the terrain. It changes when the reader gets other files.
+    generation: watch::Receiver<u64>,
+    ownship: Positions,
+    navigation: Positions,
+    pins: Positions,
+}
+
+/// The positions that one topic needs the elevations of.
+#[derive(Default)]
+struct Positions {
+    positions: Vec<(ElevationTarget, LatLon)>,
+    /// The time of the next lookup since the shell started, or `None` without a waiting lookup.
+    due: Option<Duration>,
+}
+
+/// The use of a terrain elevation in the core.
+#[derive(Clone, Copy, PartialEq)]
+pub enum ElevationTarget {
+    Ownship,
+    Navigation,
+    /// The pinned target with this ID.
+    Pin(u32),
+}
+
+/// The result of one lookup.
+pub struct Elevation {
+    pub target: ElevationTarget,
+    pub position: LatLon,
+    /// The elevation above MSL, or `None` without terrain at the position or after a read error.
+    pub meters: Option<f64>,
+}
+
+impl Terrain {
+    /// Creates lookups that follow each later change of the terrain files.
+    ///
+    /// The lookups do not lock [`Terrain`].
+    pub fn elevation_lookups(&self) -> ElevationLookups {
+        ElevationLookups {
+            reader: self.reader.clone(),
+            generation: self.changes.subscribe(),
+            ownship: Positions::default(),
+            navigation: Positions::default(),
+            pins: Positions::default(),
+        }
+    }
+}
+
+impl ElevationLookups {
+    /// Takes the positions from a topic of the core.
+    pub fn observe(&mut self, topic: &Topic) {
+        match topic {
+            Topic::Instruments(instruments) => {
+                let position = instruments.gps.map(|gps| gps.position);
+                self.ownship
+                    .replace(position.map(|position| (ElevationTarget::Ownship, position)));
+            }
+            Topic::Navigation(navigation) => {
+                let position = navigation.as_ref().and_then(map_position);
+                self.navigation
+                    .replace(position.map(|position| (ElevationTarget::Navigation, position)));
+            }
+            Topic::PinnedTargets(pins) => self.pins.replace(pins.iter().filter_map(|pin| {
+                let position = map_position(&pin.navigation)?;
+                Some((ElevationTarget::Pin(pin.id), position))
+            })),
+            _ => {}
+        }
+    }
+
+    /// Looks up the elevations at new positions, and at all positions after a terrain change.
+    ///
+    /// Also repeats failed lookups after 5 seconds. Until then, new positions for the same topic
+    /// wait too, so a broken file does not cause a read and a warning for each fix.
+    pub fn look_up(&mut self, now: Timestamp) -> Vec<Elevation> {
+        let now = now.since_start();
+        // An error means that the app has dropped its terrain, so no change can follow.
+        let terrain_changed = self.generation.has_changed().unwrap_or(false);
+        if terrain_changed {
+            self.generation.mark_unchanged();
+        }
+        let mut elevations = Vec::new();
+        for waiting in [&mut self.ownship, &mut self.navigation, &mut self.pins] {
+            if !terrain_changed && waiting.due.is_none_or(|due| due > now) {
+                continue;
+            }
+            waiting.due = None;
+            for &(target, position) in &waiting.positions {
+                let LatLon {
+                    latitude_degrees,
+                    longitude_degrees,
+                } = position;
+                let geo = updraft_geo::LatLon::from_degrees(latitude_degrees, longitude_degrees);
+                let meters = lock_reader(&self.reader)
+                    .elevation(geo)
+                    .unwrap_or_else(|error| {
+                        tracing::warn!(%error, "Could not sample terrain elevation");
+                        waiting.due = Some(now + RETRY_DELAY);
+                        None
+                    });
+                elevations.push(Elevation {
+                    target,
+                    position,
+                    meters,
+                });
+            }
+        }
+        elevations
+    }
+}
+
+impl Positions {
+    fn replace(&mut self, positions: impl IntoIterator<Item = (ElevationTarget, LatLon)>) {
+        let positions: Vec<_> = positions.into_iter().collect();
+        if self.positions != positions {
+            self.positions = positions;
+            self.due.get_or_insert(Duration::ZERO);
+        }
+    }
+}
+
+/// Returns the position of a target that needs a terrain elevation.
+fn map_position(navigation: &Navigation) -> Option<LatLon> {
+    matches!(navigation.target, NavigationTarget::MapPosition { .. })
+        .then_some(navigation.position)
+        .flatten()
+}

@@ -91,8 +91,8 @@ clock or depend on test sleeps.
 One Tauri driver task owns the mutable core. It also owns the subscriber list
 and active transport workers. Inputs enter through a typed `DriverHandle`.
 
-The driver applies inputs in order. It dispatches every returned effect before
-it completes the input response. A new subscriber immediately receives the
+The driver applies inputs in order. It dispatches every returned effect and looks
+up the terrain elevation at new positions before it completes the input response. A new subscriber immediately receives the
 current value of every topic.
 
 The shell owns work that crosses a process or platform boundary. This includes:
@@ -237,9 +237,12 @@ Sampling uses the previous files until the new files are open. While a file is
 replaced, it gives no elevation. Each generation has a new map reader. A tile
 request that still waits after the change finds its old reader empty and gets HTTP
 404.
-A separate shell worker samples numeric terrain elevation
-at the selected GPS position. It sends position-associated results to the core,
-which publishes terrain elevation and AGL through the instruments topic.
+The driver samples numeric terrain elevation at the selected GPS position, the
+navigation target, and the pinned targets after each input that changes them. It
+applies the position-associated results to the core before it takes the next input.
+The core publishes terrain elevation and AGL through the instruments topic. The
+core creates the trail sample of a fix before this lookup, so the AGL in the
+`trail` topic uses the terrain elevation of an earlier fix.
 The terrain inventory retains disabled and unavailable files. Only active files
 contribute tiles and metadata. Startup validation establishes one tile size from
 the first valid enabled file with tiles and excludes incompatible files.

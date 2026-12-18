@@ -1098,6 +1098,59 @@ async fn worker_retries_failed_reads_without_a_position_change() {
     driver.terminate().await;
 }
 
+#[tokio::test]
+#[expect(clippy::await_holding_lock, reason = "the lock must block lookups")]
+async fn locked_inventory_does_not_delay_elevation_lookups() {
+    use std::time::Duration;
+    use updraft_core::{Fix, InternalGps, Topic};
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path().join("enroute/Europe/a.terrain");
+    fs::create_dir_all(path.parent().unwrap()).unwrap();
+    write_terrain(&path, &[(0, 0, 0, &elevation_webp(100))]);
+    let terrain = Arc::new(Mutex::new(assert_ok!(Terrain::load(directory.path()))));
+    let driver = crate::driver::tests::spawn(
+        Default::default(),
+        Box::new(|_, _, _, _| Box::new(|| {})),
+        Box::new(|_| {}),
+        Duration::from_millis(100),
+    );
+    let (sender, mut results) = tokio::sync::mpsc::unbounded_channel();
+    driver.handle.subscribe(Box::new(move |topic| {
+        if let Topic::Instruments(instruments) = topic
+            && instruments.terrain_elevation.is_some()
+            && let Some(gps) = instruments.gps
+        {
+            return sender.send(gps.position.latitude_degrees).is_ok();
+        }
+        true
+    }));
+    let worker = tokio::spawn(watch_elevation(terrain.clone(), driver.handle.clone()));
+    let fix = |latitude| {
+        InternalGps::new(Fix {
+            position: updraft_geo::LatLon::from_degrees(latitude, 6.0),
+            altitude_ellipsoid: None,
+            ground_speed: None,
+            track: None,
+            fix_time: None,
+        })
+    };
+    assert_ok!(driver.handle.send(fix(40.0)).await);
+    let received = tokio::time::timeout(Duration::from_secs(5), results.recv()).await;
+    assert_some_eq!(assert_ok!(received), 40.0);
+
+    let inventory = terrain.lock().unwrap();
+    assert_ok!(driver.handle.send(fix(41.0)).await);
+    let received = tokio::time::timeout(Duration::from_secs(5), async {
+        while results.recv().await != Some(41.0) {}
+    });
+    assert_ok!(received.await);
+
+    drop(inventory);
+    worker.abort();
+    assert!(worker.await.unwrap_err().is_cancelled());
+    driver.terminate().await;
+}
+
 #[test]
 fn inventory_changes_reach_the_elevation_and_map_readers() {
     let directory = tempfile::tempdir().unwrap();

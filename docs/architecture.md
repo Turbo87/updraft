@@ -226,15 +226,17 @@ elevation colours. The synchronous `updraft_terrain` crate owns read-only SQLite
 access, file validation, combined metadata, Terrarium decoding, interpolation,
 and the decoded tile cache. The shell selects files and runs blocking reads.
 Map tiles and numeric sampling have separate readers with the same files in the
-same order. The inventory lock also covers the sampling reader. The map reader has
-its own lock. A tile request holds the inventory lock only while it checks the
-generation and selects the map reader, so tile reads do not delay sampling.
+same order. Each reader has its own lock. A tile request holds the inventory lock
+only while it checks the generation and selects the map reader. Tile reads and
+inventory changes therefore do not delay sampling.
 Source changes invalidate the cached tiles and missing-tile results.
 The shell closes a file in both readers before it replaces or deletes the file.
-Each inventory change waits for running tile reads, closes all files, and opens the
-enabled files again before it publishes the new generation. Each generation has a
-new map reader. A tile request that still waits after the change finds its old
-reader empty and gets HTTP 404.
+Each inventory change opens the enabled files again, replaces the files of both
+readers, and waits for running tile reads before it publishes the new generation.
+Sampling uses the previous files until the new files are open. While a file is
+replaced, it gives no elevation. Each generation has a new map reader. A tile
+request that still waits after the change finds its old reader empty and gets HTTP
+404.
 A separate shell worker samples numeric terrain elevation
 at the selected GPS position. It sends position-associated results to the core,
 which publishes terrain elevation and AGL through the instruments topic.

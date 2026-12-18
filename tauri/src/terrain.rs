@@ -23,7 +23,10 @@ pub struct Terrain {
     generation: u64,
     changes: tokio::sync::watch::Sender<u64>,
     /// Serves the elevation lookups and the metadata.
-    reader: TerrainReader,
+    ///
+    /// It has its own lock, so a lookup does not wait while [`Terrain`] changes, opens, or checks
+    /// files. Do not lock [`Terrain`] while this reader is locked.
+    reader: Arc<Mutex<TerrainReader>>,
     /// Serves the map tiles. It has its own lock, so tile reads do not delay elevation lookups.
     ///
     /// Do not lock [`Terrain`] while this reader is locked. Each generation has a new reader.
@@ -55,7 +58,7 @@ impl Default for Terrain {
             generation: 0,
             changes: tokio::sync::watch::channel(0).0,
             subscribers: BTreeMap::new(),
-            reader: TerrainReader::default(),
+            reader: Arc::default(),
             map_reader: Arc::default(),
         }
     }
@@ -74,7 +77,9 @@ impl Terrain {
             let source = if path.with_extension("terrain.disabled").try_exists()? {
                 TerrainSource::Disabled
             } else {
-                match open_terrain(&mut terrain.reader, &terrain.map_reader, &id, &path) {
+                let mut reader = lock_reader(&terrain.reader);
+                let mut map_reader = lock_reader(&terrain.map_reader);
+                match open_terrain(&mut reader, &mut map_reader, &id, &path) {
                     Ok(()) => TerrainSource::Active,
                     Err(error) => TerrainSource::Unavailable(error),
                 }
@@ -88,7 +93,7 @@ impl Terrain {
     }
 
     pub fn elevation(&self, position: updraft_geo::LatLon) -> Result<Option<f64>> {
-        self.reader.elevation(position)
+        lock_reader(&self.reader).elevation(position)
     }
 
     pub fn available_updates(&self, entries: &[CatalogEntry]) -> Result<Vec<&'static str>> {
@@ -198,25 +203,22 @@ impl Terrain {
         result.map_err(Into::into)
     }
 
-    /// Closes a file in both readers. Waits for a running tile read.
+    /// Closes a file in both readers. Waits for a running lookup and a running tile read.
     fn close(&mut self, name: &str) {
-        self.reader.remove(name);
-        lock_map_reader(&self.map_reader).remove(name);
+        lock_reader(&self.reader).remove(name);
+        lock_reader(&self.map_reader).remove(name);
     }
 
     fn recheck(&mut self, is_enabled: impl Fn(&str, &TerrainSource) -> bool) {
-        self.reader.clear();
-        // Waiting tile requests keep the old map reader. It must not give them
-        // tiles of the new generation, so it stays empty.
-        let previous = std::mem::take(&mut self.map_reader);
-        lock_map_reader(&previous).clear();
+        let mut reader = TerrainReader::default();
+        let mut map_reader = TerrainReader::default();
         for (id, source) in &mut self.files {
             if !is_enabled(id, source) {
                 *source = TerrainSource::Disabled;
                 continue;
             }
             let path = self.directory.join(id);
-            *source = match open_terrain(&mut self.reader, &self.map_reader, id, &path) {
+            *source = match open_terrain(&mut reader, &mut map_reader, id, &path) {
                 Ok(()) => TerrainSource::Active,
                 Err(error) => {
                     tracing::warn!(%error, path = %path.display(), "Could not open offline terrain");
@@ -224,13 +226,20 @@ impl Terrain {
                 }
             };
         }
+        // Lookups use the previous files until here, so they do not wait for the new ones.
+        std::mem::swap(&mut *lock_reader(&self.reader), &mut reader);
+        // Waiting tile requests keep the old map reader. It must not give them
+        // tiles of the new generation, so it stays empty.
+        let map_reader = Arc::new(Mutex::new(map_reader));
+        let previous = std::mem::replace(&mut self.map_reader, map_reader);
+        lock_reader(&previous).clear();
         self.generation += 1;
         self.changes.send_replace(self.generation);
         self.publish();
     }
 
     fn metadata(&self) -> Result<Vec<u8>> {
-        let terrain = self.reader.metadata();
+        let terrain = lock_reader(&self.reader).metadata();
         let generation = self.generation;
         let tiles = format!("updraft://localhost/terrain/{generation}/{{z}}/{{x}}/{{y}}.webp");
         let mut metadata = serde_json::json!({
@@ -255,17 +264,17 @@ impl Terrain {
 /// Returns an error when one reader cannot open the file. The file is then in neither reader.
 fn open_terrain(
     reader: &mut TerrainReader,
-    map_reader: &Mutex<TerrainReader>,
+    map_reader: &mut TerrainReader,
     id: &str,
     path: &Path,
 ) -> Result<()> {
     reader.insert(id.to_owned(), path)?;
-    let result = lock_map_reader(map_reader).insert(id.to_owned(), path);
+    let result = map_reader.insert(id.to_owned(), path);
     result.inspect_err(|_| reader.remove(id))
 }
 
-fn lock_map_reader(reader: &Mutex<TerrainReader>) -> MutexGuard<'_, TerrainReader> {
-    reader.lock().expect("terrain tile reads should not panic")
+fn lock_reader(reader: &Mutex<TerrainReader>) -> MutexGuard<'_, TerrainReader> {
+    reader.lock().expect("terrain reads should not panic")
 }
 
 /// Reads terrain tiles and metadata on a blocking worker.
@@ -301,7 +310,7 @@ fn resource_response(
         Ok(TerrainResource::Tile {
             reader,
             coordinates: [z, x, y],
-        }) => ("image/webp", lock_map_reader(&reader).tile(z, x, y)),
+        }) => ("image/webp", lock_reader(&reader).tile(z, x, y)),
         Err(status) => return error_response(status),
     };
     let (status, body) = match result {

@@ -1,4 +1,4 @@
-use super::Terrain;
+use super::{Terrain, lock_reader};
 use crate::driver::DriverHandle;
 use std::{
     sync::{Arc, Mutex},
@@ -31,11 +31,12 @@ async fn watch_position(
     driver: DriverHandle,
     target: ElevationTarget,
 ) -> anyhow::Result<()> {
-    let mut generations = terrain
-        .lock()
-        .map_err(|_| anyhow::anyhow!("Terrain lock is poisoned"))?
-        .changes
-        .subscribe();
+    let (reader, mut generations) = {
+        let terrain = terrain
+            .lock()
+            .map_err(|_| anyhow::anyhow!("Terrain lock is poisoned"))?;
+        (terrain.reader.clone(), terrain.changes.subscribe())
+    };
     let (sender, mut positions) = watch::channel(Vec::new());
     driver.subscribe(Box::new(move |topic| {
         let position = match (target, topic) {
@@ -94,16 +95,12 @@ async fn watch_position(
             let targets = positions.borrow_and_update().clone();
             let mut retry_any = false;
             for (id, position) in targets {
-                let terrain = terrain.clone();
+                let reader = reader.clone();
                 let result = tokio::task::spawn_blocking(move || {
-                    terrain
-                        .lock()
-                        .map_err(|_| anyhow::anyhow!("Terrain lock is poisoned"))?
-                        .reader
-                        .elevation(updraft_geo::LatLon::from_degrees(
-                            position.latitude_degrees,
-                            position.longitude_degrees,
-                        ))
+                    lock_reader(&reader).elevation(updraft_geo::LatLon::from_degrees(
+                        position.latitude_degrees,
+                        position.longitude_degrees,
+                    ))
                 })
                 .await
                 .map_err(anyhow::Error::from)

@@ -253,6 +253,7 @@
     {mapState}
     {traffic}
     relativeAltitudeDistance={settings.current.relativeAltitudeDistance}
+    trafficTrailMode={settings.current.trafficTrailMode}
     {trail}
     trailColorMode={settings.current.trailColorMode}
     ownshipDeadReckoning={settings.current.ownshipDeadReckoning}

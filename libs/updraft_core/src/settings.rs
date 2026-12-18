@@ -156,6 +156,20 @@ pub enum TrailColorMode {
     RelativeVario,
 }
 
+/// The color of the trails behind traffic targets.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(rename_all = "camelCase")]
+pub enum TrafficTrailMode {
+    /// The traffic has no trails.
+    Off,
+    /// All trails have the same color.
+    Solid,
+    /// The colors show climb and sink.
+    #[default]
+    Vario,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
@@ -176,6 +190,8 @@ pub struct Settings {
     pub trail_drift_compensation: bool,
     #[serde(default)]
     pub relative_altitude_distance: RelativeAltitudeDistance,
+    #[serde(default)]
+    pub traffic_trail_mode: TrafficTrailMode,
     /// Whether the shell requests traffic from OGN and the core uses it.
     #[serde(default = "ogn_traffic_default")]
     pub ogn_traffic: bool,
@@ -220,6 +236,7 @@ impl Default for Settings {
             trail_length: TrailLength::default(),
             trail_drift_compensation: false,
             relative_altitude_distance: RelativeAltitudeDistance::default(),
+            traffic_trail_mode: TrafficTrailMode::default(),
             ogn_traffic: ogn_traffic_default(),
             ownship_dead_reckoning: ownship_dead_reckoning_default(),
             debug_recording: false,

@@ -14,6 +14,7 @@
   import type { Instruments } from '#lib/protocol/generated/Instruments.js';
   import type { LatLon } from '#lib/protocol/generated/LatLon.js';
   import type { RelativeAltitudeDistance } from '#lib/protocol/generated/RelativeAltitudeDistance.js';
+  import type { TrafficTrailMode } from '#lib/protocol/generated/TrafficTrailMode.js';
   import type { TrailColorMode } from '#lib/protocol/generated/TrailColorMode.js';
   import type { UnitSettings } from '#lib/protocol/generated/UnitSettings.js';
   import type { WaypointStatus } from '#lib/protocol/generated/WaypointStatus.js';
@@ -65,6 +66,7 @@
     mapState: MapState;
     traffic: TrafficStore;
     relativeAltitudeDistance: RelativeAltitudeDistance;
+    trafficTrailMode: TrafficTrailMode;
     trail: TrailStore;
     trailColorMode: TrailColorMode;
     /** Whether the ownship symbol moves between GPS fixes. */
@@ -88,6 +90,7 @@
     mapState,
     traffic,
     relativeAltitudeDistance,
+    trafficTrailMode,
     trail,
     trailColorMode,
     ownshipDeadReckoning = true,
@@ -392,6 +395,7 @@
       <Trail {trail} colorMode={trailColorMode} />
       <TrafficTrail
         {traffic}
+        mode={trafficTrailMode}
         ownship={position}
         distance={relativeAltitudeDistance}
         {climbAverageMethod}

@@ -145,6 +145,9 @@ pub enum ChangeSetting {
     RelativeAltitudeDistance {
         distance: crate::RelativeAltitudeDistance,
     },
+    TrafficTrailMode {
+        mode: crate::TrafficTrailMode,
+    },
     OgnTraffic {
         enabled: bool,
     },

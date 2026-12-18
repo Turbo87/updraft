@@ -386,11 +386,12 @@ The trail contains direct and OGN positions and continues when the source change
 more than 20 seconds between two positions is a gap. OGN positions normally arrive every 2 to
 10 seconds. A longer line would cut across a circle, which takes 20 to 30 seconds.
 
-The colors show climb and sink with the color scale of the vario mode of the own trail. The
+A [setting](settings.md) turns the trails off or selects their color. By default, the
+colors show climb and sink with the color scale of the vario mode of the own trail. The
 value is the selected climb estimate at each position, rounded to 0.5 m/s. A part without a
 climb estimate is grey. The trails of traffic types without a climb in the label are always
-grey. With an important or urgent warning, all traffic trails are grey. The own trail keeps
-its colors.
+grey. The other selection shows all traffic trails in one dark grey. With an important or
+urgent warning, all traffic trails also have this dark grey. The own trail keeps its colors.
 
 Older parts fade in steps of 15 seconds to 25% opacity. The trail also fades while no report
 arrives, so the trail of an old target disappears 3 minutes after its last position.

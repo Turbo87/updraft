@@ -21,7 +21,7 @@ import { TrafficStore } from '#lib/stores/traffic.svelte.js';
 import { TrailStore } from '#lib/stores/trail.svelte.js';
 import { trafficTarget } from '#lib/traffic.fixture.js';
 import { AIRSPACE_BROWSER_FIXTURE } from './airspace.fixture';
-import { COLOR_RED_600, COLOR_SLATE_600 } from './colors.generated';
+import { COLOR_INDIGO_700, COLOR_RED_600, COLOR_SLATE_600 } from './colors.generated';
 import { deadReckon, groundMotion } from './dead-reckoning';
 import { useFakeFrames } from './frames.fixture';
 import { MAP_WAIT_TIMEOUT, mapProps } from './map.fixture';
@@ -653,6 +653,34 @@ it('shows the trails of the traffic inside the relative altitude distance', asyn
   await expectClimbs();
 });
 
+/** Returns the color of each rendered line of the traffic trails. */
+function trafficTrailColors(map: MapLibreMap): string[] {
+  return map.queryRenderedFeatures({ layers: ['traffic-trail'] }).map(({ layer }) => {
+    if (layer.type !== 'line') throw new Error('The trail is not a line');
+    return String(layer.paint?.['line-color']);
+  });
+}
+
+it('shows the traffic trails in one color or not at all', async () => {
+  let traffic = new TrafficStore();
+  let targets = [climbingTarget('000001', 5), climbingTarget('000002', -5)];
+  for (let seconds of [0, 1]) applyTrafficPositions(traffic, seconds, targets);
+  let { map, view } = await renderLoadedMap(positionInstruments, traffic);
+  map.jumpTo({ zoom: 12 });
+
+  for (let [trafficTrailMode, colors] of [
+    ['vario', [COLOR_INDIGO_700, COLOR_RED_600]],
+    ['solid', [COLOR_SLATE_600]],
+    ['off', []],
+  ] as const) {
+    await view.rerender({ trafficTrailMode });
+    await vi.waitFor(() => {
+      expect(new Set(trafficTrailColors(map))).toEqual(new Set(colors.map(rgba)));
+    }, MAP_WAIT_TIMEOUT);
+  }
+  expect(await trafficTrailFeatures(map)).toEqual([]);
+});
+
 it('removes the color of the traffic trails during an important or urgent warning', async () => {
   let traffic = new TrafficStore();
   let target = climbingTarget('000001', 5);
@@ -671,12 +699,7 @@ it('removes the color of the traffic trails during an important or urgent warnin
   ).entries()) {
     applyTrafficPositions(traffic, index + 2, [{ ...target, alarmLevel }]);
     await vi.waitFor(() => {
-      let features = map.queryRenderedFeatures({ layers: ['traffic-trail'] });
-      let colors = features.map(({ layer }) => {
-        if (layer.type !== 'line') throw new Error('The trail is not a line');
-        return String(layer.paint?.['line-color']);
-      });
-      expect(new Set(colors)).toEqual(new Set([rgba(color)]));
+      expect(new Set(trafficTrailColors(map))).toEqual(new Set([rgba(color)]));
     }, MAP_WAIT_TIMEOUT);
   }
   expect(map.getPaintProperty('trail', 'line-color')).toEqual(ownColor);

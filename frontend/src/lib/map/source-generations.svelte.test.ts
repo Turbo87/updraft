@@ -148,6 +148,7 @@ describe.each(['macos', 'windows'] as const)('%s resource URLs', (os) => {
         mapState,
         traffic: new TrafficStore(),
         relativeAltitudeDistance: 10_000,
+        trafficTrailMode: 'vario',
         trail: new TrailStore(new FakeClient()),
         trailColorMode: 'relativeVario',
         airspace: { generation: 0, sources: [] },

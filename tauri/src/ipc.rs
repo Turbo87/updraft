@@ -870,6 +870,18 @@ mod tests {
     }
 
     #[tokio::test(flavor = "multi_thread")]
+    async fn traffic_trail_mode_command_accepts_only_known_modes() {
+        let app = app();
+        let command = "change_setting";
+        for mode in ["off", "solid", "vario"] {
+            let body = json!({ "change": { "type": "trafficTrailMode", "mode": mode } });
+            claims::assert_ok_eq!(invoke(&app, command, body), Value::Null);
+        }
+        let body = json!({ "change": { "type": "trafficTrailMode", "mode": "altitude" } });
+        claims::assert_err!(invoke(&app, command, body));
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
     async fn hillshade_direction_command_accepts_only_known_directions() {
         let app = app();
         let command = "change_setting";

@@ -3,6 +3,7 @@
   import type { ClimbAverageMethod } from '#lib/protocol/generated/ClimbAverageMethod.js';
   import type { LatLon } from '#lib/protocol/generated/LatLon.js';
   import type { RelativeAltitudeDistance } from '#lib/protocol/generated/RelativeAltitudeDistance.js';
+  import type { TrafficTrailMode } from '#lib/protocol/generated/TrafficTrailMode.js';
   import type { TrafficStore } from '#lib/stores/traffic.svelte.js';
 
   import { GeoJSONSource, LineLayer } from 'svelte-maplibre-gl';
@@ -21,20 +22,23 @@
 
   type Props = {
     traffic: TrafficStore;
+    mode: TrafficTrailMode;
     ownship: LatLon | null;
     /** Only targets closer to the ownship than this distance have a trail. */
     distance: RelativeAltitudeDistance;
     climbAverageMethod: ClimbAverageMethod;
   };
 
-  let { traffic, ownship, distance, climbAverageMethod }: Props = $props();
+  let { traffic, mode, ownship, distance, climbAverageMethod }: Props = $props();
 
   let source: MapLibreGeoJSONSource | undefined = $state();
   let importantWarning = $derived([...traffic.current.values()].some(hasImportantWarning));
-  let color = $derived(importantWarning ? COLOR_SLATE_600 : climbColor('vario'));
+  let colored = $derived(mode === 'vario' && !importantWarning);
+  let color = $derived(colored ? climbColor('vario') : COLOR_SLATE_600);
 
   function trails() {
-    let targets = ownship ? nearestTargets(traffic.current.values(), ownship, distance) : [];
+    let targets =
+      mode !== 'off' && ownship ? nearestTargets(traffic.current.values(), ownship, distance) : [];
     return traffic.trails.featureCollection(targets, climbAverageMethod, performance.now());
   }
 

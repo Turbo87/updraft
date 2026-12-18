@@ -20,6 +20,8 @@ function props(overrides: Partial<Props> = {}): Props {
     relativeAltitudeDistance: 10_000,
     distanceUnit: 'km',
     setRelativeAltitudeDistance: vi.fn(),
+    trailMode: 'vario',
+    setTrailMode: vi.fn(),
     ...overrides,
   };
 }
@@ -58,6 +60,25 @@ it('keeps a pending disabled choice selected until its command settles', async (
   completion.resolve();
   await expect.element(enabled).toBeChecked();
   await expect.element(disabled).toBeEnabled();
+});
+
+it('changes the mode of the traffic trails and reports a failure', async () => {
+  let setTrailMode = vi.fn().mockResolvedValueOnce(undefined);
+  let screen = await render(TrafficSettings, props({ setTrailMode }));
+  let trails = page.getByRole('group', { name: 'Traffic trails' });
+
+  await expect.element(trails.getByRole('radio', { name: 'Climb and sink' })).toBeChecked();
+  await trails.getByRole('radio', { name: 'One colour' }).click();
+  expect(setTrailMode).toHaveBeenCalledExactlyOnceWith('solid');
+  await screen.rerender({ trailMode: 'solid' });
+  await expect.element(trails.getByRole('radio', { name: 'One colour' })).toBeChecked();
+
+  setTrailMode.mockRejectedValue(new Error('driver stopped'));
+  await trails.getByRole('radio', { name: 'Off' }).click();
+  expect(setTrailMode).toHaveBeenLastCalledWith('off');
+  await expect
+    .element(page.getByRole('alert'))
+    .toHaveTextContent('Could not change the traffic trails.');
 });
 
 it('turns OGN traffic off and reports a failure', async () => {

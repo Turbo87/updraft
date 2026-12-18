@@ -252,9 +252,19 @@ applies to all four methods. Disabled compensation uses altitude changes only.
 Changing the setting clears existing climb estimates and restarts their histories.
 The Vario page offers enabled and disabled options with command error feedback.
 
-## Traffic correction
+## Traffic settings
 
-The Traffic page offers enabled and disabled options for experimental FLARM
+The Traffic page sets the distance up to which the map labels of traffic show
+the relative altitude. See [Traffic](traffic.md#map-presentation). The slider
+goes from 0 to 1000 in the selected distance unit. Its steps are round numbers
+on a logarithmic scale. The default is 10 km. A distance between two steps, such
+as the default in nautical miles, shows its exact value and the nearest slider
+position. The page shows the new value while the pilot moves the slider, and
+saves it on release. Failure restores the published value and shows an error.
+The core stores meters and accepts up to 1000 nm. The distance is saved across
+restarts, and a settings file without this field uses the default.
+
+The Traffic page also offers enabled and disabled options for experimental FLARM
 position correction. It defaults to enabled and is saved across restarts.
 Existing settings files enable it when the field is absent. A pending command
 disables the control. Failure restores the published value and shows an error.

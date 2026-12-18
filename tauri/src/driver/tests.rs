@@ -24,6 +24,21 @@ use updraft_core::{
 const RMC: &[u8] = b"$GPRMC,120000.00,A,5049.38,N,00611.16,E,45.0,270.0,010126,,,A\r\n";
 const PATIENCE: Duration = Duration::from_secs(5);
 
+impl Driver {
+    /// Runs the driver as a task of the test runtime, so a paused clock also applies to it.
+    ///
+    /// The driver stops with the runtime.
+    pub fn spawn(
+        state: StoredState,
+        callbacks: Callbacks,
+        tick_interval: Duration,
+    ) -> DriverHandle {
+        let (handle, driver) = Self::create(state, callbacks, tick_interval);
+        tokio::spawn(driver);
+        handle
+    }
+}
+
 pub struct TestDriver {
     pub handle: DriverHandle,
     task: tokio::task::JoinHandle<()>,
@@ -42,7 +57,7 @@ pub fn spawn(
     persist: PersistSettingsFn,
     tick_interval: Duration,
 ) -> TestDriver {
-    let (handle, task) = Driver::spawn_task(
+    let (handle, driver) = Driver::create(
         StoredState {
             settings: snapshot,
             ..StoredState::default()
@@ -54,6 +69,7 @@ pub fn spawn(
         },
         tick_interval,
     );
+    let task = tokio::spawn(driver);
     TestDriver { handle, task }
 }
 
@@ -539,6 +555,29 @@ async fn start_asks_for_a_transport_per_configured_connection() {
         requested,
         (expected_device_id, ConnectionSpec::tcp("127.0.0.1", 4353))
     );
+}
+
+#[test]
+fn driver_opens_transports_on_its_own_thread_inside_the_runtime() {
+    let (sender, opened) = std::sync::mpsc::channel();
+    let callbacks = Callbacks {
+        open: Box::new(move |_, _, _, _| {
+            let thread = std::thread::current().name().map(str::to_owned);
+            assert_ok!(sender.send((thread, Handle::try_current().is_ok())));
+            Box::new(|| {})
+        }),
+        ..Callbacks::default()
+    };
+    let state = StoredState {
+        settings: snapshot(),
+        ..StoredState::default()
+    };
+    let tick_interval = Duration::from_secs(60);
+    let runtime = tauri::async_runtime::handle().inner().clone();
+    assert_ok!(Driver::start(state, callbacks, tick_interval, runtime));
+
+    let opened = assert_ok!(opened.recv_timeout(PATIENCE));
+    assert_eq!(opened, (Some("driver".to_owned()), true));
 }
 
 #[tokio::test]

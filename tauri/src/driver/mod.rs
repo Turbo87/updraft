@@ -4,6 +4,7 @@ use std::{
     collections::BTreeMap,
     time::{Duration, Instant},
 };
+use tokio::runtime::Handle;
 use tokio::sync::{mpsc, oneshot};
 use updraft_core::{
     AircraftProfiles, AirspaceState, ConnectionSpec, Core, Effect, ExternalDeviceId, Input,
@@ -265,7 +266,7 @@ impl DriverState {
 /// Owns the single mutable [`Core`] and the subscriber list, and drives
 /// both.
 ///
-/// Keeping subscribers inside the task means there is no shared state and
+/// Keeping subscribers inside the driver means there is no shared state and
 /// therefore no lock, and the current-topics reply needed on subscribe is
 /// just a local call.
 ///
@@ -277,20 +278,32 @@ impl DriverState {
 pub struct Driver;
 
 impl Driver {
-    /// Restores the stored state before the core starts any transport.
-    pub fn spawn(
+    /// Starts the driver on its own thread, so other work of the app does not delay the inputs.
+    ///
+    /// The driver restores the stored state before the core starts any transport. `runtime` runs
+    /// the tasks of the transports and must outlive the driver.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the operating system cannot start the thread.
+    pub fn start(
         state: StoredState,
         callbacks: Callbacks,
         tick_interval: Duration,
-    ) -> DriverHandle {
-        Self::spawn_task(state, callbacks, tick_interval).0
+        runtime: Handle,
+    ) -> std::io::Result<DriverHandle> {
+        let (handle, driver) = Self::create(state, callbacks, tick_interval);
+        let thread = std::thread::Builder::new().name("driver".to_owned());
+        thread.spawn(move || runtime.block_on(driver))?;
+        Ok(handle)
     }
 
-    fn spawn_task(
+    /// Returns a handle and the future that runs the driver.
+    fn create(
         state: StoredState,
         callbacks: Callbacks,
         tick_interval: Duration,
-    ) -> (DriverHandle, tokio::task::JoinHandle<()>) {
+    ) -> (DriverHandle, impl Future<Output = ()> + Send + 'static) {
         let StoredState {
             settings,
             aircraft,
@@ -303,7 +316,7 @@ impl Driver {
         let handle = DriverHandle { messages: sender };
         let driver_handle = handle.clone();
 
-        let task = tokio::spawn(async move {
+        let driver = async move {
             let started = Instant::now();
             let mut state = DriverState {
                 core: Core::with_stored_state(settings, aircraft, pilots, airspace),
@@ -358,9 +371,9 @@ impl Driver {
                     }
                 }
             }
-        });
+        };
 
-        (handle, task)
+        (handle, driver)
     }
 }
 

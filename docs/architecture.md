@@ -88,12 +88,13 @@ clock or depend on test sleeps.
 
 ## Driver and shell
 
-One Tauri driver task owns the mutable core. It also owns the subscriber list
-and active transport workers. Inputs enter through a typed `DriverHandle`.
+One driver thread owns the mutable core. It also owns the subscriber list and
+active transport workers. Terrain lookups and slow work in the async runtime
+therefore do not delay each other. Inputs enter through a typed `DriverHandle`.
 
 The driver applies inputs in order. It dispatches every returned effect and looks
-up the terrain elevation at new positions before it completes the input response. A new subscriber immediately receives the
-current value of every topic.
+up the terrain elevation at new positions before it completes the input response.
+A new subscriber immediately receives the current value of every topic.
 
 The shell owns work that crosses a process or platform boundary. This includes:
 
@@ -152,7 +153,7 @@ when the `recordingStart` of the topic differs from the trail that it shows.
 It buffers the topic samples during the fetch and merges them with the resource
 by UTC. The browser test client serves the samples that a test supplies.
 
-Resource projection and serialization run outside the core driver task. The
+Resource projection and serialization run outside the driver thread. The
 core can own an immutable canonical dataset when domain queries need it. The
 shell owns platform storage and the frontend-specific resource representation.
 

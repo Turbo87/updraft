@@ -1,8 +1,8 @@
-use claims::{assert_err, assert_none, assert_ok, assert_some_eq};
+use claims::{assert_err, assert_none, assert_ok, assert_some, assert_some_eq};
 use updraft_core::{
     ChangeTask, Core, GetNavigationTarget, GetRecentTargets, GetTask, NavigationTarget,
-    PublishedTask, SetNavigationTarget, SettingsSnapshot, TaskCommand, TaskProgress, TaskTime,
-    Timestamp, TrafficTargetId, TrafficTargetIdType,
+    PublishedTask, RestoreTask, SetNavigationTarget, SettingsSnapshot, Task, TaskCommand,
+    TaskProgress, TaskTime, Timestamp, Topic, TrafficTargetId, TrafficTargetIdType,
 };
 
 fn waypoint(name: &str) -> NavigationTarget {
@@ -85,6 +85,16 @@ fn route() -> Core {
 
 fn task(core: &mut Core) -> PublishedTask {
     core.apply(GetTask, Timestamp::default()).response
+}
+
+fn change(core: &mut Core, command: TaskCommand) {
+    let at = Timestamp::default();
+    assert_ok!(core.apply(ChangeTask(command), at).response);
+}
+
+fn navigation_target(core: &mut Core) -> Option<NavigationTarget> {
+    let at = Timestamp::default();
+    core.apply(GetNavigationTarget, at).response
 }
 
 fn time(unix_milliseconds: i64) -> Option<TaskTime> {
@@ -419,4 +429,69 @@ fn stopping_a_task_clears_only_task_navigation() {
     assert_ok!(core.apply(goto, at).response);
     assert_ok!(core.apply(ChangeTask(TaskCommand::Stop), at).response);
     assert_some_eq!(core.apply(GetNavigationTarget, at).response, traffic);
+}
+
+#[test]
+fn removing_points_keeps_task_navigation() {
+    let mut core = route();
+    change(&mut core, TaskCommand::Select { id: 0 });
+    change(&mut core, TaskCommand::Remove { id: 2 });
+    assert_some_eq!(navigation_target(&mut core), NavigationTarget::Task);
+    change(&mut core, TaskCommand::Remove { id: 1 });
+    assert_some_eq!(navigation_target(&mut core), NavigationTarget::Task);
+    let target = waypoint("Finish");
+    change(&mut core, TaskCommand::Add { target });
+    assert_some_eq!(navigation_target(&mut core), NavigationTarget::Task);
+}
+
+#[test]
+fn restoring_a_route_keeps_task_navigation() {
+    let mut core = route();
+    change(&mut core, TaskCommand::Select { id: 0 });
+    for length in [2, 1] {
+        let mut route = task(&mut core).route;
+        route.points.truncate(length);
+        let restore = RestoreTask(route);
+        assert_ok!(core.apply(restore, Timestamp::default()).response);
+        assert_some_eq!(navigation_target(&mut core), NavigationTarget::Task);
+    }
+}
+
+#[test]
+fn a_route_below_two_points_keeps_a_separate_goto() {
+    let mut core = route();
+    let goto = SetNavigationTarget(Some(waypoint("Elsewhere")));
+    assert_ok!(core.apply(goto, Timestamp::default()).response);
+    change(&mut core, TaskCommand::Remove { id: 2 });
+    change(&mut core, TaskCommand::Remove { id: 1 });
+    assert_some_eq!(navigation_target(&mut core), waypoint("Elsewhere"));
+    let restore = RestoreTask(Task::default());
+    assert_ok!(core.apply(restore, Timestamp::default()).response);
+    assert_some_eq!(navigation_target(&mut core), waypoint("Elsewhere"));
+}
+
+#[test]
+fn a_task_pin_stays_when_the_route_drops_below_two_points() {
+    let mut core = route_through(&[(0., 0.), (0., 0.02)]);
+    fix(&mut core, 0.01, 1000);
+    change(&mut core, TaskCommand::Select { id: 0 });
+    let pin = updraft_core::PinTarget(NavigationTarget::Task);
+    assert_ok!(core.apply(pin, Timestamp::default()).response);
+    let task_pin = |core: &Core| {
+        let pins = core.topics().into_iter().find_map(|topic| match topic {
+            Topic::PinnedTargets(pins) => Some(pins),
+            _ => None,
+        });
+        let [pin] = &assert_some!(pins)[..] else {
+            panic!("The task pin is missing");
+        };
+        assert_eq!(pin.navigation.target, NavigationTarget::Task);
+        (pin.primary, pin.navigation.guidance.is_some())
+    };
+    assert_eq!(task_pin(&core), (true, true));
+    change(&mut core, TaskCommand::Remove { id: 1 });
+    assert_eq!(task_pin(&core), (true, false));
+    let target = waypoint("Finish");
+    change(&mut core, TaskCommand::Add { target });
+    assert_eq!(task_pin(&core), (true, true));
 }

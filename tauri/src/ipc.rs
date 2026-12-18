@@ -916,6 +916,19 @@ mod tests {
     }
 
     #[tokio::test(flavor = "multi_thread")]
+    async fn relative_altitude_distance_command_accepts_up_to_1000_nautical_miles() {
+        let app = app();
+        let command = "change_setting";
+        let body = |distance| json!({ "change": { "type": "relativeAltitudeDistance", "distance": distance } });
+        for distance in [json!(0), json!(9260.5), json!(1_852_000)] {
+            claims::assert_ok_eq!(invoke(&app, command, body(distance)), Value::Null);
+        }
+        for distance in [json!(1_852_001), json!(-1), json!(null), json!("10000")] {
+            claims::assert_err!(invoke(&app, command, body(distance)));
+        }
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
     async fn ownship_dead_reckoning_command_accepts_only_booleans() {
         let app = app();
         let command = "change_setting";

@@ -222,6 +222,9 @@ mod tests {
                 trail_color_mode: updraft_core::TrailColorMode::Netto,
                 trail_length: assert_ok!(updraft_core::TrailLength::try_from(300)),
                 trail_drift_compensation: true,
+                relative_altitude_distance: assert_ok!(
+                    updraft_core::RelativeAltitudeDistance::try_from(18_520.0)
+                ),
                 ownship_dead_reckoning: false,
                 debug_recording: true,
                 flarm_position_correction: false,

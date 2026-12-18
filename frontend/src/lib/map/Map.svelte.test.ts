@@ -1,6 +1,9 @@
 import type * as GeoJSON from 'geojson';
 import type { GeoJSONSource, GeoJSONSourceSpecification, Map as MapLibreMap } from 'maplibre-gl';
 import type { AirspaceStatus } from '#lib/protocol/generated/AirspaceStatus.js';
+import type { GpsInstruments } from '#lib/protocol/generated/GpsInstruments.js';
+import type { PublishedTrafficTarget } from '#lib/protocol/generated/PublishedTrafficTarget.js';
+import type { TrafficAlarmLevel } from '#lib/protocol/generated/TrafficAlarmLevel.js';
 import type { TrailColorMode } from '#lib/protocol/generated/TrailColorMode.js';
 
 import { afterEach, expect, it, vi } from 'vitest';
@@ -80,9 +83,9 @@ function expectCenter(map: MapLibreMap, center: [number, number]) {
   expect(latitude).toBeCloseTo(center[1], 9);
 }
 
-async function renderLoadedMap(instruments = instrumentsFixture()) {
+async function renderLoadedMap(instruments = instrumentsFixture(), traffic = new TrafficStore()) {
   let mapState = new MapState();
-  let view = await render(MapComponent, { ...mapProps(mapState), instruments, units });
+  let view = await render(MapComponent, { ...mapProps(mapState), instruments, traffic, units });
   await vi.waitFor(() => {
     expect(mapState.map?.loaded()).toBe(true);
     expect(mapState.map?.hasImage('updraft-sdf:glider')).toBe(true);
@@ -407,6 +410,201 @@ it('highlights the selected airspace and dims the others', async () => {
   }, MAP_WAIT_TIMEOUT);
   expect(sourceChanges).toBe(0);
   expect(consoleError).not.toHaveBeenCalled();
+});
+
+it('updates the relative altitude of traffic when only the ownship changes', async () => {
+  let traffic = new TrafficStore();
+  let target = trafficTarget('flarm:000001', { altitudeMslMeters: 500 });
+  traffic.apply({ topic: 'traffic', value: { type: 'snapshot', value: [target] } });
+  let { map, view } = await renderLoadedMap(positionInstruments, traffic);
+
+  async function expectAltitude(altitude: string) {
+    await vi.waitFor(async () => {
+      let data = await map.getSource<GeoJSONSource>('traffic')?.getData();
+      expect(data).toMatchObject({ features: [{ properties: { altitude } }] });
+    }, MAP_WAIT_TIMEOUT);
+  }
+  async function updateGps(gps: Partial<GpsInstruments>) {
+    let instruments = { ...positionInstruments, gps: { ...positionInstruments.gps, ...gps } };
+    await view.rerender({ instruments });
+  }
+
+  await expectAltitude('+90 m');
+  await updateGps({ altitudeMeters: 450 });
+  await expectAltitude('+50 m');
+  await updateGps({ position: { latitudeDegrees: 51.824, longitudeDegrees: 6.187 } });
+  await expectAltitude('500 m');
+  await updateGps({ altitudeMeters: 450, stale: true });
+  await expectAltitude('+50 m');
+  await updateGps({ altitudeMeters: null });
+  await expectAltitude('500 m');
+});
+
+/** The evaluated `text-field` of a rendered feature. MapLibre does not export its type. */
+type FormattedText = { sections: { text: string; textColor: object | null }[] };
+
+/** Returns the rendered traffic symbols from top to bottom. */
+function renderedSymbols(map: MapLibreMap) {
+  let features = map.queryRenderedFeatures();
+  return features.filter(({ source, layer }) => source === 'traffic' && layer.type === 'symbol');
+}
+
+/** Returns the evaluated layout of a rendered traffic symbol and its label. */
+function renderedLayout(map: MapLibreMap, id: string) {
+  let layout = renderedSymbols(map).find((feature) => feature.id === id)?.layer.layout;
+  return layout as { 'text-field': FormattedText; 'icon-size': number } | undefined;
+}
+
+/** Returns the text and the color of each part of a rendered traffic label. */
+function renderedLabel(map: MapLibreMap, id: string) {
+  let { sections } = renderedLayout(map, id)!['text-field'];
+  return sections
+    .filter(({ text }) => text)
+    .map(({ text, textColor }) => (textColor ? [text, textColor.toString()] : [text]));
+}
+
+const CLIMB_GREY = 'rgba(69,85,108,1)';
+const CLIMB_WITHOUT_COLOR = 'rgba(15,23,43,1)';
+
+function climbingTarget(
+  id: string,
+  smoothed20s: number,
+  overrides: Partial<PublishedTrafficTarget> = {},
+) {
+  return trafficTarget(id, {
+    position: positionInstruments.gps.position,
+    altitudeMslMeters: 700,
+    broadcastIdentity: { callsign: 'AB' },
+    climb: { average20s: 0, average30s: 0, normalizedEma: 0, smoothed20s },
+    ...overrides,
+  });
+}
+
+it('adds the altitude and the climb to the traffic label as the zoom increases', async () => {
+  let traffic = new TrafficStore();
+  let targets = [climbingTarget('flarm:000001', 0.2)];
+  traffic.apply({ topic: 'traffic', value: { type: 'snapshot', value: targets } });
+  let { map } = await renderLoadedMap(positionInstruments, traffic);
+
+  for (let [zoom, label] of [
+    [7.9, []],
+    [8, [['AB']]],
+    [9, [['AB'], ['  +290 m']]],
+    [10, [['AB'], ['  +290 m'], ['  +0.2', CLIMB_GREY]]],
+  ] as const) {
+    map.jumpTo({ zoom });
+    await vi.waitFor(
+      () => expect(renderedLabel(map, 'flarm:000001')).toEqual(label),
+      MAP_WAIT_TIMEOUT,
+    );
+  }
+});
+
+it.each(['important', 'urgent'] as const)(
+  'shows the complete label of a target with an %s warning at every zoom level',
+  async (alarmLevel) => {
+    let traffic = new TrafficStore();
+    let targets = [
+      climbingTarget('flarm:000001', 5, { alarmLevel }),
+      climbingTarget('flarm:000002', 5),
+    ];
+    traffic.apply({ topic: 'traffic', value: { type: 'snapshot', value: targets } });
+    let { map } = await renderLoadedMap(positionInstruments, traffic);
+    map.jumpTo({ zoom: 6 });
+
+    await vi.waitFor(() => {
+      expect(renderedLabel(map, 'flarm:000001')).toEqual([
+        ['AB'],
+        ['  +290 m'],
+        ['  +5.0', CLIMB_WITHOUT_COLOR],
+      ]);
+      expect(renderedLabel(map, 'flarm:000002')).toEqual([]);
+    }, MAP_WAIT_TIMEOUT);
+  },
+);
+
+it('shows a larger symbol for traffic with a warning', async () => {
+  let traffic = new TrafficStore();
+  let levels: TrafficAlarmLevel[] = ['none', 'low', 'important', 'urgent'];
+  let targets = levels.map((alarmLevel) =>
+    climbingTarget(`flarm:${alarmLevel}`, 0, { alarmLevel }),
+  );
+  traffic.apply({ topic: 'traffic', value: { type: 'snapshot', value: targets } });
+  let { map } = await renderLoadedMap(positionInstruments, traffic);
+
+  for (let [zoom, normal, warned] of [
+    [6, 0.27, 0.3375],
+    [10, 0.6, 0.75],
+    [14, 0.6, 0.75],
+  ] as const) {
+    map.jumpTo({ zoom });
+    await vi.waitFor(() => {
+      let sizes = targets.map(({ id }) => renderedLayout(map, id)?.['icon-size']);
+      expect(sizes).toEqual([normal, warned, warned, warned].map((size) => expect.closeTo(size)));
+    }, MAP_WAIT_TIMEOUT);
+  }
+});
+
+it('draws traffic with a higher warning level above other traffic', async () => {
+  let traffic = new TrafficStore();
+  let targets = [
+    climbingTarget('flarm:urgent', 0, { alarmLevel: 'urgent', trafficType: 'balloon' }),
+    climbingTarget('flarm:important', 0, { alarmLevel: 'important' }),
+    climbingTarget('flarm:low', 0, { alarmLevel: 'low', trackDegrees: null }),
+    climbingTarget('flarm:none', 0),
+  ];
+  traffic.apply({ topic: 'traffic', value: { type: 'snapshot', value: targets } });
+  let { map } = await renderLoadedMap(positionInstruments, traffic);
+
+  await vi.waitFor(() => {
+    let symbols = renderedSymbols(map);
+    expect(symbols.map(({ id }) => id)).toEqual(targets.map(({ id }) => id));
+    // Symbols in a shared layer are below all labels of that layer.
+    expect(new Set(symbols.map(({ layer }) => layer.id)).size).toBe(targets.length);
+  }, MAP_WAIT_TIMEOUT);
+});
+
+it('colors the climb of traffic until a warning needs the attention', async () => {
+  let traffic = new TrafficStore();
+  let climbs = {
+    'flarm:000001': 5,
+    'flarm:000002': -5,
+    'flarm:000003': -0.3,
+    'flarm:000004': 0.31,
+  };
+  let targets = Object.entries(climbs).map(([id, climb]) => climbingTarget(id, climb));
+  traffic.apply({ topic: 'traffic', value: { type: 'snapshot', value: targets } });
+  let { map } = await renderLoadedMap(positionInstruments, traffic);
+  map.jumpTo({ zoom: 12 });
+
+  async function expectColors(...colors: string[]) {
+    await vi.waitFor(() => {
+      let labels = targets.map(({ id }) => renderedLabel(map, id));
+      expect(labels.map((label) => label.at(-1)?.[1])).toEqual(colors);
+    }, MAP_WAIT_TIMEOUT);
+  }
+  function warn(alarmLevel: TrafficAlarmLevel) {
+    let upserts = [{ ...targets[0]!, alarmLevel }];
+    traffic.apply({ topic: 'traffic', value: { type: 'delta', value: { upserts, removed: [] } } });
+  }
+
+  let red = 'rgba(231,0,11,1)';
+  let indigo = 'rgba(67,45,215,1)';
+  let amber = expect.stringMatching(/^rgba\(25[345],15[2-4],/);
+  await expectColors(red, indigo, CLIMB_GREY, amber);
+  warn('low');
+  await expectColors(CLIMB_WITHOUT_COLOR, indigo, CLIMB_GREY, amber);
+  for (let level of ['important', 'urgent'] as const) {
+    warn(level);
+    await expectColors(
+      CLIMB_WITHOUT_COLOR,
+      CLIMB_WITHOUT_COLOR,
+      CLIMB_WITHOUT_COLOR,
+      CLIMB_WITHOUT_COLOR,
+    );
+  }
+  warn('none');
+  await expectColors(red, indigo, CLIMB_GREY, amber);
 });
 
 it('queries traffic within the transparent 24 pixel hit radius', async () => {

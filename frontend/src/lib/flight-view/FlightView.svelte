@@ -8,6 +8,7 @@
   import type { Navigation as NavigationState } from '#lib/protocol/generated/Navigation.js';
   import type { PinnedTarget } from '#lib/protocol/generated/PinnedTarget.js';
   import type { PublishedGlidePerformance } from '#lib/protocol/generated/PublishedGlidePerformance.js';
+  import type { RelativeAltitudeDistance } from '#lib/protocol/generated/RelativeAltitudeDistance.js';
   import type { Task } from '#lib/protocol/generated/Task.js';
   import type { TrailColorMode } from '#lib/protocol/generated/TrailColorMode.js';
   import type { UnitSettings } from '#lib/protocol/generated/UnitSettings.js';
@@ -50,6 +51,7 @@
     hillshadeDirection: HillshadeDirection;
     mapState: MapState;
     traffic: TrafficStore;
+    relativeAltitudeDistance: RelativeAltitudeDistance;
     trail: TrailStore;
     trailColorMode: TrailColorMode;
     ownshipDeadReckoning?: boolean;
@@ -75,6 +77,7 @@
     hillshadeDirection,
     mapState,
     traffic,
+    relativeAltitudeDistance,
     trail,
     trailColorMode,
     ownshipDeadReckoning,
@@ -116,6 +119,7 @@
         {hillshadeDirection}
         {mapState}
         {traffic}
+        {relativeAltitudeDistance}
         {trail}
         {trailColorMode}
         {ownshipDeadReckoning}

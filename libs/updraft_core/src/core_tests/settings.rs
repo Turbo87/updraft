@@ -364,6 +364,28 @@ fn trail_length_defaults_and_persists_changes() {
 }
 
 #[test]
+fn relative_altitude_distance_defaults_and_persists_changes() {
+    use crate::RelativeAltitudeDistance;
+    let settings: Settings = claims::assert_ok!(serde_json::from_str(r#"{"locale":null}"#));
+    assert_eq!(settings.relative_altitude_distance.meters(), 10_000.0);
+    let mut core = Core::new(SettingsSnapshot::default());
+    for meters in [0.0, 9_260.0, 1_852_000.0] {
+        let distance = claims::assert_ok!(RelativeAltitudeDistance::try_from(meters));
+        let change = ChangeSetting::RelativeAltitudeDistance { distance };
+        let expected = Settings {
+            relative_altitude_distance: distance,
+            ..Settings::default()
+        };
+        let effects = core.apply(change, at(0)).effects;
+        assert_eq!(effects, settings_effects(expected));
+        assert!(core.apply(change, at(1)).effects.is_empty());
+        let json = claims::assert_ok!(serde_json::to_string(&core.settings_snapshot()));
+        let restored = Core::new(claims::assert_ok!(serde_json::from_str(&json)));
+        assert_eq!(restored.settings, expected);
+    }
+}
+
+#[test]
 fn trail_drift_compensation_defaults_to_off_and_persists_changes() {
     let settings: Settings = claims::assert_ok!(serde_json::from_str(r#"{"locale":null}"#));
     assert!(!settings.trail_drift_compensation);

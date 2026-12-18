@@ -37,6 +37,7 @@ mod pinned_targets;
 mod position_jump;
 mod qnh;
 mod recording;
+mod relative_altitude_distance;
 mod seat_layout;
 mod sensor_fusion;
 mod settings;
@@ -126,6 +127,7 @@ pub use ownship::{DomainState, GpsSnapshot, Selected, SourceId, Timed};
 pub use position_jump::{PositionCheck, PositionJumpCheck};
 pub use qnh::{InvalidQnh, Qnh};
 pub use recording::{FlightBoundaryQuestion, Sample, StoredSample};
+pub use relative_altitude_distance::{InvalidRelativeAltitudeDistance, RelativeAltitudeDistance};
 pub use seat_layout::SeatLayout;
 pub use sensor_fusion::{FusionInputs, SensorFusion};
 pub use settings::{

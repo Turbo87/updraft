@@ -24,6 +24,7 @@ describe('SettingsStore', () => {
       trailColorMode: 'altitude',
       trailLength: 300,
       trailDriftCompensation: true,
+      relativeAltitudeDistance: 18_520,
       ownshipDeadReckoning: false,
       debugRecording: false,
       units: {
@@ -58,6 +59,7 @@ describe('SettingsStore', () => {
       trailColorMode: 'relativeVario',
       trailLength: 60,
       trailDriftCompensation: false,
+      relativeAltitudeDistance: 10_000,
       ownshipDeadReckoning: true,
       debugRecording: false,
       energyCompensation: true,

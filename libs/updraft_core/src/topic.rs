@@ -608,6 +608,7 @@ mod tests {
             "trailColorMode": "relativeVario",
             "trailLength": 60,
             "trailDriftCompensation": false,
+            "relativeAltitudeDistance": 10000.0,
             "ownshipDeadReckoning": true,
             "debugRecording": false,
             "locale": "de",

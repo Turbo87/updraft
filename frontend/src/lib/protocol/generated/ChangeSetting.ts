@@ -3,8 +3,9 @@ import type { ArrivalReserve } from "./ArrivalReserve";
 import type { ClimbAverageMethod } from "./ClimbAverageMethod";
 import type { HillshadeDirection } from "./HillshadeDirection";
 import type { Locale } from "./Locale";
+import type { RelativeAltitudeDistance } from "./RelativeAltitudeDistance";
 import type { TrailColorMode } from "./TrailColorMode";
 import type { TrailLength } from "./TrailLength";
 import type { UnitSettings } from "./UnitSettings";
 
-export type ChangeSetting = { "type": "locale", locale: Locale, } | { "type": "units", units: UnitSettings, } | { "type": "arrivalReserve", reserve: ArrivalReserve, } | { "type": "climbAverageMethod", method: ClimbAverageMethod, } | { "type": "hillshadeDirection", direction: HillshadeDirection, } | { "type": "trailColorMode", mode: TrailColorMode, } | { "type": "trailLength", length: TrailLength, } | { "type": "trailDriftCompensation", enabled: boolean, } | { "type": "ownshipDeadReckoning", enabled: boolean, } | { "type": "debugRecording", enabled: boolean, };
+export type ChangeSetting = { "type": "locale", locale: Locale, } | { "type": "units", units: UnitSettings, } | { "type": "arrivalReserve", reserve: ArrivalReserve, } | { "type": "climbAverageMethod", method: ClimbAverageMethod, } | { "type": "hillshadeDirection", direction: HillshadeDirection, } | { "type": "trailColorMode", mode: TrailColorMode, } | { "type": "trailLength", length: TrailLength, } | { "type": "trailDriftCompensation", enabled: boolean, } | { "type": "relativeAltitudeDistance", distance: RelativeAltitudeDistance, } | { "type": "ownshipDeadReckoning", enabled: boolean, } | { "type": "debugRecording", enabled: boolean, };

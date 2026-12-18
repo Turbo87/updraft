@@ -147,6 +147,7 @@ describe.each(['macos', 'windows'] as const)('%s resource URLs', (os) => {
       let component = await render(Map, {
         mapState,
         traffic: new TrafficStore(),
+        relativeAltitudeDistance: 10_000,
         trail: new TrailStore(new FakeClient()),
         trailColorMode: 'relativeVario',
         airspace: { generation: 0, sources: [] },

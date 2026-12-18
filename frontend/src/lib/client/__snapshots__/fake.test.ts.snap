@@ -50,6 +50,7 @@ exports[`FakeClient > delivers onboarding topics when a subscriber connects 1`] 
       "hillshadeDirection": "fixed",
       "locale": null,
       "ownshipDeadReckoning": true,
+      "relativeAltitudeDistance": 10000,
       "trailColorMode": "relativeVario",
       "trailDriftCompensation": false,
       "trailLength": 60,

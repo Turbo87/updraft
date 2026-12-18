@@ -111,10 +111,11 @@ the pilot can enter the values again quickly.
 ## Ownership and updates
 
 The core owns the active locale, display units, hillshade direction, trail
-colour mode, trail length, trail drift compensation, ownship dead reckoning,
-arrival reserve, and external-device configuration. The `Settings` topic
-contains the active locale, units, hillshade direction, trail colour mode, trail
-length, trail drift compensation, ownship dead reckoning, and arrival reserve.
+colour mode, trail length, trail drift compensation, relative altitude distance,
+ownship dead reckoning, arrival reserve, and external-device configuration. The
+`Settings` topic contains the active locale, units, hillshade direction, trail
+colour mode, trail length, trail drift compensation, relative altitude distance,
+ownship dead reckoning, and arrival reserve.
 The `ExternalDevices` topic publishes the separate device projection.
 
 The frontend can show an optimistic control value while a command is pending.
@@ -128,8 +129,9 @@ topic and requests persistence of the complete snapshot.
 
 The Tauri shell stores `settings.json` in the application configuration
 directory. The file contains the locale, unit selections, hillshade direction,
-trail colour mode, trail length, trail drift compensation, ownship dead
-reckoning, arrival reserve, and external-device configuration.
+trail colour mode, trail length, trail drift compensation, relative altitude
+distance, ownship dead reckoning, arrival reserve, and external-device
+configuration.
 
 A missing file loads defaults and remains absent until a setting changes. A
 malformed or unreadable file produces a warning and loads defaults. Updraft
@@ -250,9 +252,19 @@ applies to all four methods. Disabled compensation uses altitude changes only.
 Changing the setting clears existing climb estimates and restarts their histories.
 The Vario page offers enabled and disabled options with command error feedback.
 
-## Traffic correction
+## Traffic settings
 
-The Traffic page offers enabled and disabled options for experimental FLARM
+The Traffic page sets the distance up to which the map labels of traffic show
+the relative altitude. See [Traffic](traffic.md#map-presentation). The slider
+goes from 0 to 1000 in the selected distance unit. Its steps are round numbers
+on a logarithmic scale. The default is 10 km. A distance between two steps, such
+as the default in nautical miles, shows its exact value and the nearest slider
+position. The page shows the new value while the pilot moves the slider, and
+saves it on release. Failure restores the published value and shows an error.
+The core stores meters and accepts up to 1000 nm. The distance is saved across
+restarts, and a settings file without this field uses the default.
+
+The Traffic page also offers enabled and disabled options for experimental FLARM
 position correction. It defaults to enabled and is saved across restarts.
 Existing settings files enable it when the field is absent. A pending command
 disables the control. Failure restores the published value and shows an error.

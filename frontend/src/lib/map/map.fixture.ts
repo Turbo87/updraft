@@ -23,6 +23,7 @@ export function mapProps(mapState: MapState) {
     instruments: instrumentsFixture(),
     mapState,
     traffic: new TrafficStore(),
+    relativeAltitudeDistance: 10_000,
     trail: new TrailStore(new FakeClient()),
     trailColorMode: 'relativeVario',
     units: metricUnits,

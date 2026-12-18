@@ -21,10 +21,9 @@ const POSITRON_STYLE = positron as StyleSpecification;
 
 export const BASEMAP_MIN_ZOOM = 6;
 
-/** The bundled font stack for map overlay text. */
+/** The bundled font stacks for map overlay text. */
 export const FONT_REGULAR = ['Barlow Semi Condensed Medium', 'Noto Sans Medium'];
-
-const FONT_BOLD = ['Barlow Semi Condensed Bold', 'Noto Sans Bold'];
+export const FONT_BOLD = ['Barlow Semi Condensed Bold', 'Noto Sans Bold'];
 const FONT_ITALIC = ['Barlow Semi Condensed Medium Italic', 'Noto Sans Medium Italic'];
 
 const FONT_REPLACEMENTS: Record<string, string[]> = {

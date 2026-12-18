@@ -17,5 +17,9 @@
   <TrafficSettings
     enabled={settings.current.flarmPositionCorrection}
     setEnabled={(enabled) => client.setFlarmPositionCorrection(enabled)}
+    relativeAltitudeDistance={settings.current.relativeAltitudeDistance}
+    distanceUnit={settings.current.units.distance}
+    setRelativeAltitudeDistance={(distance) =>
+      client.changeSetting({ type: 'relativeAltitudeDistance', distance })}
   />
 </ScreenScaffold>

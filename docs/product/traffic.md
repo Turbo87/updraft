@@ -210,8 +210,8 @@ a baseline. A subsequent sample produces the first estimates.
 
 The map shows the selected climb estimate and defaults to the smoothed 20-second average.
 The Vario settings page selects the shared climb averaging method.
-Map climb labels appear only for unknown traffic, gliders, hang gliders, and
-paragliders. Other traffic types retain their name and altitude labels.
+Map labels show a climb only for unknown traffic, gliders, hang gliders, and
+paragliders. The labels of other traffic types show the name and the altitude.
 
 ## Topic updates
 
@@ -225,6 +225,10 @@ The frontend store replaces all entries for a snapshot. For a delta, it applies
 upserts and then removals. Store subscribers receive the update after the store
 is current.
 
+A change of the ownship position, the ownship altitude, or a label setting
+rebuilds the MapLibre source. Thus the relative altitudes stay correct when no
+traffic report arrives.
+
 If an incremental MapLibre source update fails, the frontend logs a warning and
 rebuilds the source from the complete traffic store. It does not report success
 while leaving the map source partially updated.
@@ -232,22 +236,48 @@ while leaving the map source partially updated.
 ## Map presentation
 
 MapLibre uses one GeoJSON point per target. The feature contains the typed ID,
-aircraft type, FLARM alarm level, stale state, optional track, and formatted MSL
-altitude, with callsign or registration above it. Broadcast identity has
-priority. United FlarmNet supplies missing values.
+aircraft type, FLARM alarm level, stale state, optional track, and the parts of
+the label.
 
 Symbols use aircraft-type icons. Directional targets rotate with the map track.
-Balloons and targets without track use fixed symbols. Icon size changes with map
-zoom.
+Balloons and targets without track use fixed symbols. The symbols are smaller at
+low zoom levels.
 
-FLARM alarm level controls symbol color. Stale targets use reduced opacity. The
-label appears from zoom level 7 and uses the configured altitude unit. The first
-line shows callsign, with registration as the fallback. The second line shows
-MSL altitude. A third line shows the positive selected climb estimate in the selected
-vertical-speed unit. It uses one decimal place for m/s and knots, and whole ft/min.
-Stale targets, missing estimates, and estimates that round to zero or below have
-no climb line. Missing name or altitude removes that line. A target without any
-label values has no label.
+FLARM alarm level controls symbol color. Without a warning, the symbol is white.
+A target with a warning has a larger symbol than the other targets. Targets with a
+higher warning level are above the symbols and labels of other targets. Stale
+targets use reduced opacity.
+
+The label is one line below the symbol, such as `AB +290 m +1.2`. Labels can
+overlap. The label has three parts:
+
+- The name is the callsign, with the registration as the fallback. Broadcast
+  identity has priority. United FlarmNet supplies missing values. It appears from
+  zoom level 8.
+- The altitude uses whole numbers in the selected altitude unit. It appears from
+  zoom level 9.
+- The climb is the selected climb estimate. It also shows sink. It has no unit. It
+  has one decimal place for m/s and knots, and is a multiple of 10 for ft/min. It
+  appears from zoom level 10.
+
+The label omits a missing part. Stale targets show no climb.
+
+Targets closer than the relative altitude distance show their altitude relative
+to the ownship MSL altitude, with a sign. A difference that rounds to zero has no
+sign. Other targets show their MSL altitude without a sign. With a distance of 0,
+all targets show the MSL altitude. Without an ownship position or MSL altitude,
+all targets also show the MSL altitude. A stale ownship altitude still gives a
+relative altitude. The distance is a [setting](settings.md), with a default of
+10 km.
+
+The climb is bold. It is grey from -0.3 to +0.3 m/s. Stronger climb blends from
+amber to red, and stronger sink blends from light blue to indigo. The blends end
+at 5 m/s.
+
+Warnings take priority over the climb colors. The climb of a target with any
+warning has no color. With an important or urgent warning, the climb of all targets
+has no color, so that the warning is the only traffic color on the map. A target
+with an important or urgent warning shows its complete label at every zoom level.
 
 One invisible 24-pixel-radius hit layer supports map inspection. The debug
 overlay can make this hit area visible.

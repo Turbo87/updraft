@@ -4,10 +4,9 @@
     GeoJSONSource as MapLibreGeoJSONSource,
     SymbolLayerSpecification,
   } from 'maplibre-gl';
-  import type { AltitudeUnit } from '#lib/protocol/generated/AltitudeUnit.js';
-  import type { ClimbAverageMethod } from '#lib/protocol/generated/ClimbAverageMethod.js';
-  import type { VerticalSpeedUnit } from '#lib/protocol/generated/VerticalSpeedUnit.js';
+  import type { TrafficAlarmLevel } from '#lib/protocol/generated/TrafficAlarmLevel.js';
   import type { TrafficStore } from '#lib/stores/traffic.svelte.js';
+  import type { TrafficLabelOptions } from './traffic';
 
   import { onMount } from 'svelte';
   import { CircleLayer, GeoJSONSource, SymbolLayer } from 'svelte-maplibre-gl';
@@ -20,14 +19,31 @@
     COLOR_SLATE_900,
     COLOR_WHITE,
   } from './colors.generated';
-  import { applyTrafficSourceUpdate, trafficFeatureCollection } from './traffic';
+  import {
+    applyTrafficSourceUpdate,
+    hasImportantWarning,
+    trafficFeatureCollection,
+    trafficLabel,
+  } from './traffic';
 
   type SymbolLayout = NonNullable<SymbolLayerSpecification['layout']>;
   type SymbolPaint = NonNullable<SymbolLayerSpecification['paint']>;
 
+  /** The layers of each alarm level, from bottom to top. */
+  const ALARM_LEVEL_LAYERS: { alarmLevel: TrafficAlarmLevel; id: string }[] = [
+    { alarmLevel: 'none', id: 'traffic' },
+    { alarmLevel: 'low', id: 'traffic-low' },
+    { alarmLevel: 'important', id: 'traffic-important' },
+    { alarmLevel: 'urgent', id: 'traffic-urgent' },
+  ];
+
   const IF_STALE: ExpressionSpecification = ['boolean', ['get', 'stale'], false];
 
   const TRAFFIC_OPACITY: ExpressionSpecification = ['case', IF_STALE, 0.45, 1];
+
+  function symbolSize(scale: number): ExpressionSpecification {
+    return ['case', ['==', ['get', 'alarmLevel'], 'none'], 0.6 * scale, 0.75 * scale];
+  }
 
   const TRAFFIC_LAYOUT: SymbolLayout = {
     'icon-image': [
@@ -51,16 +67,16 @@
       'updraft-sdf:airship',
       'updraft-sdf:unknown',
     ],
-    'icon-size': ['interpolate', ['linear'], ['zoom'], 4, 0.3, 8, 0.75],
+    'icon-size': ['interpolate', ['linear'], ['zoom'], 6, symbolSize(0.45), 10, symbolSize(1)],
     'icon-allow-overlap': true,
-    'text-field': ['step', ['zoom'], ['coalesce', ''], 7, ['coalesce', ['get', 'label'], '']],
     'text-font': FONT_REGULAR,
-    'text-size': 11,
+    'text-size': 12,
+    // The label has one line.
+    'text-max-width': 100,
     'text-rotation-alignment': 'viewport',
     'text-allow-overlap': true,
     'text-offset': [0, 2],
     'text-anchor': 'top',
-    'symbol-sort-key': ['match', ['get', 'alarmLevel'], 'low', 1, 'important', 2, 'urgent', 3, 0],
   };
 
   const TRAFFIC_PAINT: SymbolPaint = {
@@ -77,46 +93,33 @@
     ],
     'icon-opacity': TRAFFIC_OPACITY,
     'text-color': COLOR_SLATE_900,
+    'text-halo-color': COLOR_WHITE,
+    'text-halo-width': 1.5,
     'text-opacity': TRAFFIC_OPACITY,
     'icon-halo-color': COLOR_SLATE_900,
     'icon-halo-width': ['interpolate', ['linear'], ['zoom'], 4, 0, 8, ['case', IF_STALE, 0.5, 1.5]],
   };
 
   type Props = {
-    climbAverageMethod?: ClimbAverageMethod;
     traffic: TrafficStore;
-    altitudeUnit: AltitudeUnit;
-    verticalSpeedUnit: VerticalSpeedUnit;
+    labelOptions: TrafficLabelOptions;
     showHitAreas: boolean;
   };
 
-  let {
-    traffic,
-    altitudeUnit,
-    verticalSpeedUnit,
-    showHitAreas,
-    climbAverageMethod = 'smoothed20s',
-  }: Props = $props();
+  let { traffic, labelOptions, showHitAreas }: Props = $props();
 
   let source: MapLibreGeoJSONSource | undefined = $state();
   let updateQueue = Promise.resolve();
+  let importantWarning = $derived([...traffic.current.values()].some(hasImportantWarning));
+  let label = $derived(trafficLabel(importantWarning));
 
   $effect(() => {
     let activeSource = source;
-    let activeAltitudeUnit = altitudeUnit;
-    let activeVerticalSpeedUnit = verticalSpeedUnit;
-    let activeMethod = climbAverageMethod;
+    let activeOptions = labelOptions;
     if (!activeSource) return;
 
     updateQueue = updateQueue.then(() =>
-      activeSource.setData(
-        trafficFeatureCollection(
-          traffic.current.values(),
-          activeAltitudeUnit,
-          activeVerticalSpeedUnit,
-          activeMethod,
-        ),
-      ),
+      activeSource.setData(trafficFeatureCollection(traffic.current.values(), activeOptions)),
     );
   });
 
@@ -126,14 +129,7 @@
       if (!activeSource) return;
 
       updateQueue = updateQueue.then(() =>
-        applyTrafficSourceUpdate(
-          activeSource,
-          update,
-          currentTargets,
-          altitudeUnit,
-          verticalSpeedUnit,
-          climbAverageMethod,
-        ),
+        applyTrafficSourceUpdate(activeSource, update, currentTargets, labelOptions),
       );
     }),
   );
@@ -143,46 +139,54 @@
   id="traffic"
   maxzoom={24}
   promoteId="id"
-  data={trafficFeatureCollection([], 'm', 'm/s')}
+  data={{ type: 'FeatureCollection', features: [] }}
   bind:source
 >
   <CircleLayer
     id="traffic-hit"
     paint={{ 'circle-radius': 24, 'circle-opacity': showHitAreas ? 0.2 : 0 }}
   />
-  <SymbolLayer
-    id="traffic-fixed"
-    filter={[
-      'any',
-      ['==', ['get', 'trafficType'], 'balloon'],
-      ['==', ['get', 'trackDegrees'], null],
-    ]}
-    layout={{
-      ...TRAFFIC_LAYOUT,
-      'icon-rotation-alignment': 'viewport',
-    }}
-    paint={TRAFFIC_PAINT}
-  />
 
   <!--
+  MapLibre draws the labels of a layer above all symbols of that layer. Separate layers for each
+  alarm level keep a target with a warning above the labels of other targets.
+
   `icon-rotation-alignment` does not support data-driven styling, so we need to use a dedicated
   layer for non-rotating traffic.
 
   see https://github.com/maplibre/maplibre-gl-js/issues/3461
   -->
 
-  <SymbolLayer
-    id="traffic-directional"
-    filter={[
-      'all',
-      ['!=', ['get', 'trafficType'], 'balloon'],
-      ['!=', ['get', 'trackDegrees'], null],
-    ]}
-    layout={{
-      ...TRAFFIC_LAYOUT,
-      'icon-rotation-alignment': 'map',
-      'icon-rotate': ['get', 'trackDegrees'],
-    }}
-    paint={TRAFFIC_PAINT}
-  />
+  {#each ALARM_LEVEL_LAYERS as { alarmLevel, id } (id)}
+    <SymbolLayer
+      id={`${id}-fixed`}
+      filter={[
+        'all',
+        ['==', ['get', 'alarmLevel'], alarmLevel],
+        ['any', ['==', ['get', 'trafficType'], 'balloon'], ['==', ['get', 'trackDegrees'], null]],
+      ]}
+      layout={{
+        ...TRAFFIC_LAYOUT,
+        'text-field': label,
+        'icon-rotation-alignment': 'viewport',
+      }}
+      paint={TRAFFIC_PAINT}
+    />
+    <SymbolLayer
+      id={`${id}-directional`}
+      filter={[
+        'all',
+        ['==', ['get', 'alarmLevel'], alarmLevel],
+        ['!=', ['get', 'trafficType'], 'balloon'],
+        ['!=', ['get', 'trackDegrees'], null],
+      ]}
+      layout={{
+        ...TRAFFIC_LAYOUT,
+        'text-field': label,
+        'icon-rotation-alignment': 'map',
+        'icon-rotate': ['get', 'trackDegrees'],
+      }}
+      paint={TRAFFIC_PAINT}
+    />
+  {/each}
 </GeoJSONSource>

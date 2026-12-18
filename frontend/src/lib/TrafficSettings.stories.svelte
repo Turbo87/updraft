@@ -6,9 +6,16 @@
   const { Story } = defineMeta({
     title: 'Screens/TrafficSettings',
     component: TrafficSettings,
-    args: { enabled: true, setEnabled: async () => {} },
+    args: {
+      enabled: true,
+      setEnabled: async () => {},
+      relativeAltitudeDistance: 10_000,
+      distanceUnit: 'km',
+      setRelativeAltitudeDistance: async () => {},
+    },
   });
 </script>
 
 <Story name="Correction enabled" />
 <Story name="Correction disabled" args={{ enabled: false }} />
+<Story name="Nautical miles" args={{ distanceUnit: 'nm' }} />

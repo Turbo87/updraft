@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   altitudeQuantity,
   formatQuantity,
+  formatSigned,
   macCreadyQuantity,
   massQuantity,
   parseQuantity,
@@ -46,6 +47,21 @@ describe('formatQuantity', () => {
     ] as const) {
       expect(formatQuantity(parseQuantity(text, quantity)!, quantity)).toBe(text);
     }
+  });
+});
+
+describe('formatSigned', () => {
+  it('adds a sign to the rounded value', () => {
+    expect(formatSigned(12.4)).toBe('+12');
+    expect(formatSigned(-12.6)).toBe('−13');
+    expect(formatSigned(1.25, 1)).toBe('+1.3');
+    expect(formatSigned(-0.8, 1)).toBe('−0.8');
+  });
+
+  it('omits the sign of a value that rounds to zero', () => {
+    expect(formatSigned(0)).toBe('0');
+    expect(formatSigned(-0.4)).toBe('0');
+    expect(formatSigned(0.04, 1)).toBe('0.0');
   });
 });
 

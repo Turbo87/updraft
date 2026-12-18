@@ -46,7 +46,7 @@
     "playwright": "1.66.0",
     "storybook": "11.0.6",
     "svelte": "5.61.1",
-    "svelte-check": "4.8.0",
+    "svelte-check": "4.8.1",
     "svelte-maplibre-gl": "2.4.1",
     "typescript": "6.0.3",
     "unocss": "66.14.0",

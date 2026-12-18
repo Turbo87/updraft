@@ -29,7 +29,7 @@
       docs: {
         description: {
           component:
-            'A traffic row shows the callsign and the registration, then the pilot and the aircraft model. Traffic that can climb in thermals shows its average climb on the right, with the method of the climb average setting, above the altitude relative to the ownship. A climb is green and a sink is red. Other traffic shows the relative altitude above the MSL altitude. Without an aircraft model, the row shows the traffic type. A stale or unavailable target is grey. The row links to the traffic details.',
+            'A traffic row shows the callsign and the registration, then the pilot and the aircraft model. Traffic that can climb in thermals shows its average climb on the right, with the method of the climb average setting, above the altitude relative to the ownship. The climb has the same color as in the map labels, also for a target with a warning. Other traffic shows the relative altitude above the MSL altitude. Without an aircraft model, the row shows the traffic type. A stale or unavailable target is grey. The row links to the traffic details.',
         },
       },
     },

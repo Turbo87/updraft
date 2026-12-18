@@ -17,6 +17,8 @@ import type { TrafficType } from '#lib/protocol/generated/TrafficType.js';
 import type { TrafficUpdate } from '#lib/protocol/generated/TrafficUpdate.js';
 import type { VerticalSpeedUnit } from '#lib/protocol/generated/VerticalSpeedUnit.js';
 
+import { createExpression } from '@maplibre/maplibre-gl-style-spec';
+
 import { calculateDistanceAndBearing } from '#lib/geographic-position.js';
 import { formatSigned } from '#lib/quantity.js';
 import { convertAltitude, convertVerticalSpeed } from '#lib/units.js';
@@ -73,7 +75,7 @@ const CLIMB_COLOR: ExpressionSpecification = [
   [
     'case',
     ['<=', ['abs', ['var', 'climb']], NEUTRAL_CLIMB_METERS_PER_SECOND],
-    COLOR_SLATE_600,
+    ['to-color', COLOR_SLATE_600],
     [
       'interpolate-lab',
       ['linear'],
@@ -89,6 +91,16 @@ const CLIMB_COLOR: ExpressionSpecification = [
     ],
   ],
 ];
+
+const climbColorExpression = createExpression(CLIMB_COLOR, 'climbColor');
+
+/** Returns the CSS color of a climb in m/s. It is the same color as in the map labels. */
+export function trafficClimbColor(climbMetersPerSecond: number): string {
+  if (climbColorExpression.result === 'error') throw climbColorExpression.value[0];
+  return climbColorExpression.value
+    .evaluate({ zoom: 0 }, { type: 'Point', properties: { climbMetersPerSecond } })
+    .toString();
+}
 
 /** One space is too narrow between two parts of a label. */
 const PART_GAP = '  ';

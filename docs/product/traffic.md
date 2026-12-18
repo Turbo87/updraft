@@ -298,9 +298,10 @@ ID. Below are the pilot and the aircraft model, or the traffic type without a
 model. The altitude relative to the ownship is on the right, above the MSL
 altitude. Stale and unavailable rows are grey. Gliders, hang gliders,
 paragliders, and unknown traffic show the average climb with the shared climb
-averaging method instead. A climb is green and a sink is red. The relative
-altitude moves below the climb, or the MSL altitude without an ownship
-altitude. Stale and unavailable targets show no climb.
+averaging method instead. The climb has the same color scale as the map labels.
+Warnings do not change the climb colors in the rows. The relative altitude
+moves below the climb, or the MSL altitude without an ownship altitude. Stale
+and unavailable targets show no climb.
 
 Traffic details show callsign, registration, aircraft model, and pilot from
 broadcast identity when available. United FlarmNet supplies missing values and

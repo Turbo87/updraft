@@ -225,6 +225,10 @@ The frontend store replaces all entries for a snapshot. For a delta, it applies
 upserts and then removals. Store subscribers receive the update after the store
 is current.
 
+A change of the ownship position, the ownship altitude, or a label setting
+rebuilds the MapLibre source. Thus the relative altitudes stay correct when no
+traffic report arrives.
+
 If an incremental MapLibre source update fails, the frontend logs a warning and
 rebuilds the source from the complete traffic store. It does not report success
 while leaving the map source partially updated.
@@ -232,7 +236,7 @@ while leaving the map source partially updated.
 ## Map presentation
 
 MapLibre uses one GeoJSON point per target. The feature contains the typed ID,
-aircraft type, FLARM alarm level, stale state, optional track, and formatted MSL
+aircraft type, FLARM alarm level, stale state, optional track, and formatted
 altitude, with callsign or registration above it. Broadcast identity has
 priority. United FlarmNet supplies missing values.
 
@@ -243,11 +247,19 @@ zoom.
 FLARM alarm level controls symbol color. Stale targets use reduced opacity. The
 label appears from zoom level 7 and uses the configured altitude unit. The first
 line shows callsign, with registration as the fallback. The second line shows
-MSL altitude. A third line shows the positive selected climb estimate in the selected
+the altitude. A third line shows the positive selected climb estimate in the selected
 vertical-speed unit. It uses one decimal place for m/s and knots, and whole ft/min.
 Stale targets, missing estimates, and estimates that round to zero or below have
 no climb line. Missing name or altitude removes that line. A target without any
 label values has no label.
+
+Targets closer than the relative altitude distance show their altitude relative
+to the ownship MSL altitude, with a sign. A difference that rounds to zero has no
+sign. Other targets show their MSL altitude without a sign. With a distance of 0,
+all targets show the MSL altitude. Without an ownship position or MSL altitude,
+all targets also show the MSL altitude. A stale ownship altitude still gives a
+relative altitude. The distance is a [setting](settings.md), with a default of
+10 km.
 
 One invisible 24-pixel-radius hit layer supports map inspection. The debug
 overlay can make this hit area visible.

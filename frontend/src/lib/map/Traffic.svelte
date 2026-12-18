@@ -4,10 +4,8 @@
     GeoJSONSource as MapLibreGeoJSONSource,
     SymbolLayerSpecification,
   } from 'maplibre-gl';
-  import type { AltitudeUnit } from '#lib/protocol/generated/AltitudeUnit.js';
-  import type { ClimbAverageMethod } from '#lib/protocol/generated/ClimbAverageMethod.js';
-  import type { VerticalSpeedUnit } from '#lib/protocol/generated/VerticalSpeedUnit.js';
   import type { TrafficStore } from '#lib/stores/traffic.svelte.js';
+  import type { TrafficLabelOptions } from './traffic';
 
   import { onMount } from 'svelte';
   import { CircleLayer, GeoJSONSource, SymbolLayer } from 'svelte-maplibre-gl';
@@ -83,24 +81,15 @@
   };
 
   type Props = {
-    climbAverageMethod?: ClimbAverageMethod;
     traffic: TrafficStore;
-    altitudeUnit: AltitudeUnit;
-    verticalSpeedUnit: VerticalSpeedUnit;
+    labelOptions: TrafficLabelOptions;
     showHitAreas: boolean;
   };
 
-  let {
-    traffic,
-    altitudeUnit,
-    verticalSpeedUnit,
-    showHitAreas,
-    climbAverageMethod = 'smoothed20s',
-  }: Props = $props();
+  let { traffic, labelOptions, showHitAreas }: Props = $props();
 
   let source: MapLibreGeoJSONSource | undefined = $state();
   let updateQueue = Promise.resolve();
-  let labelOptions = $derived({ altitudeUnit, verticalSpeedUnit, climbAverageMethod });
 
   $effect(() => {
     let activeSource = source;

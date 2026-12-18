@@ -1,6 +1,7 @@
 import type * as GeoJSON from 'geojson';
 import type { GeoJSONSource, GeoJSONSourceSpecification, Map as MapLibreMap } from 'maplibre-gl';
 import type { AirspaceStatus } from '#lib/protocol/generated/AirspaceStatus.js';
+import type { GpsInstruments } from '#lib/protocol/generated/GpsInstruments.js';
 import type { TrailColorMode } from '#lib/protocol/generated/TrailColorMode.js';
 
 import { afterEach, expect, it, vi } from 'vitest';
@@ -80,9 +81,9 @@ function expectCenter(map: MapLibreMap, center: [number, number]) {
   expect(latitude).toBeCloseTo(center[1], 9);
 }
 
-async function renderLoadedMap(instruments = instrumentsFixture()) {
+async function renderLoadedMap(instruments = instrumentsFixture(), traffic = new TrafficStore()) {
   let mapState = new MapState();
-  let view = await render(MapComponent, { ...mapProps(mapState), instruments, units });
+  let view = await render(MapComponent, { ...mapProps(mapState), instruments, traffic, units });
   await vi.waitFor(() => {
     expect(mapState.map?.loaded()).toBe(true);
     expect(mapState.map?.hasImage('updraft-sdf:glider')).toBe(true);
@@ -407,6 +408,34 @@ it('highlights the selected airspace and dims the others', async () => {
   }, MAP_WAIT_TIMEOUT);
   expect(sourceChanges).toBe(0);
   expect(consoleError).not.toHaveBeenCalled();
+});
+
+it('updates the relative altitude of traffic when only the ownship changes', async () => {
+  let traffic = new TrafficStore();
+  let target = trafficTarget('flarm:000001', { altitudeMslMeters: 500 });
+  traffic.apply({ topic: 'traffic', value: { type: 'snapshot', value: [target] } });
+  let { map, view } = await renderLoadedMap(positionInstruments, traffic);
+
+  async function expectLabel(label: string) {
+    await vi.waitFor(async () => {
+      let data = await map.getSource<GeoJSONSource>('traffic')?.getData();
+      expect(data).toMatchObject({ features: [{ properties: { label } }] });
+    }, MAP_WAIT_TIMEOUT);
+  }
+  async function updateGps(gps: Partial<GpsInstruments>) {
+    let instruments = { ...positionInstruments, gps: { ...positionInstruments.gps, ...gps } };
+    await view.rerender({ instruments });
+  }
+
+  await expectLabel('+90 m');
+  await updateGps({ altitudeMeters: 450 });
+  await expectLabel('+50 m');
+  await updateGps({ position: { latitudeDegrees: 51.824, longitudeDegrees: 6.187 } });
+  await expectLabel('500 m');
+  await updateGps({ altitudeMeters: 450, stale: true });
+  await expectLabel('+50 m');
+  await updateGps({ altitudeMeters: null });
+  await expectLabel('500 m');
 });
 
 it('queries traffic within the transparent 24 pixel hit radius', async () => {

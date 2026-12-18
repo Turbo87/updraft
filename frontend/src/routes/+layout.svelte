@@ -252,6 +252,7 @@
     hillshadeDirection={settings.current.hillshadeDirection}
     {mapState}
     {traffic}
+    relativeAltitudeDistance={settings.current.relativeAltitudeDistance}
     {trail}
     trailColorMode={settings.current.trailColorMode}
     ownshipDeadReckoning={settings.current.ownshipDeadReckoning}

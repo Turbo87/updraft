@@ -13,12 +13,14 @@
   import type { HillshadeDirection } from '#lib/protocol/generated/HillshadeDirection.js';
   import type { Instruments } from '#lib/protocol/generated/Instruments.js';
   import type { LatLon } from '#lib/protocol/generated/LatLon.js';
+  import type { RelativeAltitudeDistance } from '#lib/protocol/generated/RelativeAltitudeDistance.js';
   import type { TrailColorMode } from '#lib/protocol/generated/TrailColorMode.js';
   import type { UnitSettings } from '#lib/protocol/generated/UnitSettings.js';
   import type { WaypointStatus } from '#lib/protocol/generated/WaypointStatus.js';
   import type { TrafficStore } from '#lib/stores/traffic.svelte.js';
   import type { TrailStore } from '#lib/stores/trail.svelte.js';
   import type { GroundMotion } from './dead-reckoning';
+  import type { TrafficLabelOptions } from './traffic';
 
   import { untrack } from 'svelte';
   import { convertFileSrc } from '@tauri-apps/api/core';
@@ -60,6 +62,7 @@
     hillshadeDirection: HillshadeDirection;
     mapState: MapState;
     traffic: TrafficStore;
+    relativeAltitudeDistance: RelativeAltitudeDistance;
     trail: TrailStore;
     trailColorMode: TrailColorMode;
     /** Whether the ownship symbol moves between GPS fixes. */
@@ -82,6 +85,7 @@
     hillshadeDirection,
     mapState,
     traffic,
+    relativeAltitudeDistance,
     trail,
     trailColorMode,
     ownshipDeadReckoning = true,
@@ -105,6 +109,14 @@
       ? null
       : { latitudeDegrees, longitudeDegrees },
   );
+  const altitudeMeters = $derived(gps?.altitudeMeters ?? null);
+  const trafficLabelOptions = $derived<TrafficLabelOptions>({
+    altitudeUnit: units.altitude,
+    verticalSpeedUnit: units.verticalSpeed,
+    climbAverageMethod,
+    ownship: position && altitudeMeters !== null ? { position, altitudeMeters } : null,
+    relativeAltitudeDistance,
+  });
   const trackDegrees = $derived(gps?.trackDegrees ?? null);
   const groundSpeedMetersPerSecond = $derived(gps?.groundSpeedMetersPerSecond ?? null);
   const turnRateDegreesPerSecond = $derived(gps?.turnRateDegreesPerSecond ?? null);
@@ -375,13 +387,7 @@
     {/if}
     {#if spritesLoaded}
       <Trail {trail} colorMode={trailColorMode} />
-      <Traffic
-        {climbAverageMethod}
-        {traffic}
-        altitudeUnit={units.altitude}
-        verticalSpeedUnit={units.verticalSpeed}
-        {showHitAreas}
-      />
+      <Traffic {traffic} labelOptions={trafficLabelOptions} {showHitAreas} />
       {#if displayed}
         <Ownship position={displayed.position} trackDegrees={displayed.trackDegrees} />
       {/if}

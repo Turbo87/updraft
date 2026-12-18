@@ -88,7 +88,11 @@
   const { Story } = defineMeta({
     title: 'Map/Map',
     component: Map,
-    args: { hillshadeDirection: 'fixed', trailColorMode: 'relativeVario' },
+    args: {
+      hillshadeDirection: 'fixed',
+      relativeAltitudeDistance: 10_000,
+      trailColorMode: 'relativeVario',
+    },
     parameters: { layout: 'fullscreen' },
   });
 

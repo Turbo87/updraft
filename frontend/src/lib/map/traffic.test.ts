@@ -15,6 +15,8 @@ const METRIC: TrafficLabelOptions = {
   altitudeUnit: 'm',
   verticalSpeedUnit: 'm/s',
   climbAverageMethod: 'smoothed20s',
+  ownship: null,
+  relativeAltitudeDistance: 10_000,
 };
 
 describe('trafficFeature', () => {
@@ -80,6 +82,52 @@ describe('trafficFeature', () => {
     let feature = trafficFeature(trafficTarget('flarm:000123'), { ...METRIC, altitudeUnit: 'ft' });
 
     expect(feature.properties.label).toBe('656 ft');
+  });
+});
+
+describe('relative altitude labels', () => {
+  /** The default position of `trafficTarget()`. */
+  let POSITION = { latitudeDegrees: 50.823, longitudeDegrees: 6.186 };
+  /** One degree of latitude is 111,195 m. */
+  let NORTH_9_999_M = { ...POSITION, latitudeDegrees: 50.823 + 9_999 / 111_195.08 };
+  let NORTH_10_001_M = { ...POSITION, latitudeDegrees: 50.823 + 10_001 / 111_195.08 };
+
+  function label(
+    ownship: TrafficLabelOptions['ownship'],
+    options: Partial<TrafficLabelOptions> = {},
+  ): string | null {
+    let target = trafficTarget('flarm:000123', { altitudeMslMeters: 1200 });
+    return trafficFeature(target, { ...METRIC, ownship, ...options }).properties.label;
+  }
+
+  it.each([
+    [910, '+290 m'],
+    [1200, '0 m'],
+    [1200.4, '0 m'],
+    [1323, '−123 m'],
+  ])('shows the altitude relative to an ownship at %s m', (altitudeMeters, expected) => {
+    expect(label({ position: POSITION, altitudeMeters })).toBe(expected);
+  });
+
+  it('shows the relative altitude in feet', () => {
+    let ownship = { position: POSITION, altitudeMeters: 1100 };
+    expect(label(ownship, { altitudeUnit: 'ft' })).toBe('+328 ft');
+  });
+
+  it('shows the MSL altitude beyond the set distance', () => {
+    expect(label({ position: NORTH_9_999_M, altitudeMeters: 910 })).toBe('+290 m');
+    expect(label({ position: NORTH_10_001_M, altitudeMeters: 910 })).toBe('1200 m');
+  });
+
+  it('always shows the MSL altitude with a distance of 0', () => {
+    let ownship = { position: POSITION, altitudeMeters: 910 };
+    expect(label(ownship, { relativeAltitudeDistance: 0 })).toBe('1200 m');
+  });
+
+  it('omits an unknown target altitude', () => {
+    let target = trafficTarget('flarm:000123', { altitudeMslMeters: null });
+    let ownship = { position: POSITION, altitudeMeters: 910 };
+    expect(trafficFeature(target, { ...METRIC, ownship }).properties.label).toBeNull();
   });
 });
 

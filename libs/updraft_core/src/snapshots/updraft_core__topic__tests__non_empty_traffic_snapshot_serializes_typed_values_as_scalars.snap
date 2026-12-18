@@ -8,7 +8,7 @@ expression: topic
     "type": "snapshot",
     "value": [
       {
-        "id": "flarm:ABC123",
+        "id": "ABC123",
         "position": {
           "latitudeDegrees": 50.832,
           "longitudeDegrees": 6.189

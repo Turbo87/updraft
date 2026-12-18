@@ -22,10 +22,7 @@ function label(target: PublishedTrafficTarget, options: Partial<TrafficLabelOpti
 
 describe('trafficFeature', () => {
   it('projects a target with a whole-meter altitude label', () => {
-    let feature = trafficFeature(
-      trafficTarget('flarm:000123', { altitudeMslMeters: 200.4 }),
-      METRIC,
-    );
+    let feature = trafficFeature(trafficTarget('000123', { altitudeMslMeters: 200.4 }), METRIC);
 
     expect(feature).toMatchInlineSnapshot(`
       {
@@ -36,13 +33,13 @@ describe('trafficFeature', () => {
           ],
           "type": "Point",
         },
-        "id": "flarm:000123",
+        "id": "000123",
         "properties": {
           "alarmLevel": "none",
           "altitude": "200 m",
           "climb": "",
           "climbMetersPerSecond": null,
-          "id": "flarm:000123",
+          "id": "000123",
           "name": "",
           "stale": false,
           "trackDegrees": 270,
@@ -55,7 +52,7 @@ describe('trafficFeature', () => {
 
   it('projects an unknown track as null and an unknown altitude as empty text', () => {
     let feature = trafficFeature(
-      trafficTarget('flarm:000123', { trackDegrees: null, altitudeMslMeters: null }),
+      trafficTarget('000123', { trackDegrees: null, altitudeMslMeters: null }),
       METRIC,
     );
 
@@ -68,13 +65,13 @@ describe('trafficFeature', () => {
           ],
           "type": "Point",
         },
-        "id": "flarm:000123",
+        "id": "000123",
         "properties": {
           "alarmLevel": "none",
           "altitude": "",
           "climb": "",
           "climbMetersPerSecond": null,
-          "id": "flarm:000123",
+          "id": "000123",
           "name": "",
           "stale": false,
           "trackDegrees": null,
@@ -86,7 +83,7 @@ describe('trafficFeature', () => {
   });
 
   it('projects a target with a whole-foot altitude label', () => {
-    expect(label(trafficTarget('flarm:000123'), { altitudeUnit: 'ft' })).toBe('656 ft');
+    expect(label(trafficTarget('000123'), { altitudeUnit: 'ft' })).toBe('656 ft');
   });
 });
 
@@ -97,7 +94,7 @@ describe('relative altitude labels', () => {
   let NORTH_9_999_M = { ...POSITION, latitudeDegrees: 50.823 + 9_999 / 111_195.08 };
   let NORTH_10_001_M = { ...POSITION, latitudeDegrees: 50.823 + 10_001 / 111_195.08 };
 
-  let target = trafficTarget('flarm:000123', { altitudeMslMeters: 1200 });
+  let target = trafficTarget('000123', { altitudeMslMeters: 1200 });
 
   it.each([
     [910, '+290 m'],
@@ -135,8 +132,8 @@ describe('relative altitude labels', () => {
 
 describe('trafficFeatureCollection', () => {
   it('contains one point per target', () => {
-    let first = trafficTarget('flarm:000001');
-    let second = trafficTarget('icao:000002');
+    let first = trafficTarget('000001');
+    let second = trafficTarget('000002');
 
     expect(trafficFeatureCollection([first, second], METRIC).features.length).toEqual(2);
   });
@@ -144,7 +141,7 @@ describe('trafficFeatureCollection', () => {
 
 describe('trafficSourceDiff', () => {
   it('adds a new target', () => {
-    let added = trafficTarget('flarm:000001');
+    let added = trafficTarget('000001');
 
     expect(trafficSourceDiff({ upserts: [added], removed: [] }, METRIC)).toEqual({
       add: [trafficFeature(added, METRIC)],
@@ -152,7 +149,7 @@ describe('trafficSourceDiff', () => {
   });
 
   it('upserts a complete existing target without source state', () => {
-    let updated = trafficTarget('flarm:000001', {
+    let updated = trafficTarget('000001', {
       position: { latitudeDegrees: 50.824, longitudeDegrees: 6.187 },
       trafficType: 'towPlane',
       alarmLevel: 'important',
@@ -167,7 +164,7 @@ describe('trafficSourceDiff', () => {
   });
 
   it('writes null properties for an updated target without property removal', () => {
-    let updated = trafficTarget('flarm:000001', {
+    let updated = trafficTarget('000001', {
       trackDegrees: null,
       altitudeMslMeters: null,
     });
@@ -180,10 +177,10 @@ describe('trafficSourceDiff', () => {
   });
 
   it('removes a target without another source operation', () => {
-    let removed = 'flarm:000001';
+    let removed = '000001';
 
     expect(trafficSourceDiff({ upserts: [], removed: [removed] }, METRIC)).toEqual({
-      remove: ['flarm:000001'],
+      remove: ['000001'],
     });
   });
 });
@@ -199,7 +196,7 @@ describe('traffic identity labels', () => {
   ])(
     'formats callsign %s, registration %s, and altitude %s',
     (callSign, registration, altitudeMslMeters, expected) => {
-      let traffic = trafficTarget('flarm:ABC123', {
+      let traffic = trafficTarget('ABC123', {
         altitudeMslMeters,
         flarmnet: {
           flarmId: 'ABC123',
@@ -216,7 +213,7 @@ describe('traffic identity labels', () => {
   );
 
   it('prefers broadcast callsign and registration over FlarmNet', () => {
-    let traffic = trafficTarget('flarm:ABC123', {
+    let traffic = trafficTarget('ABC123', {
       broadcastIdentity: { callsign: 'LIVE', registration: 'D-LIVE' },
       flarmnet: {
         flarmId: 'ABC123',
@@ -236,7 +233,7 @@ describe('traffic identity labels', () => {
 });
 
 describe('traffic climb labels', () => {
-  let aircraft = trafficTarget('flarm:000123', {
+  let aircraft = trafficTarget('000123', {
     climb: { average20s: 1, average30s: -3, normalizedEma: 4, smoothed20s: 2.14 },
   });
 
@@ -289,7 +286,7 @@ it.each([
   ['uav', false],
   ['staticObstacle', false],
 ] as const)('filters map climb labels for %s traffic', (trafficType, showClimb) => {
-  let aircraft = trafficTarget('flarm:000123', {
+  let aircraft = trafficTarget('000123', {
     trafficType,
     climb: { average20s: 2, average30s: 2, normalizedEma: 2, smoothed20s: 2 },
   });

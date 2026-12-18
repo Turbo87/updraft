@@ -23,7 +23,7 @@
   name="Waiting for traffic"
   args={{
     navigation: {
-      target: { type: 'traffic', id: 'icao:ABC123' },
+      target: { type: 'traffic', id: 'ABC123' },
       position: null,
       guidance: null,
       arrival: null,
@@ -36,7 +36,7 @@
   args={{
     navigation: {
       ...navigation,
-      target: { type: 'traffic', id: 'icao:ABC123' },
+      target: { type: 'traffic', id: 'ABC123' },
       arrival: null,
       guidance: { ...navigation.guidance, stale: true },
       traffic: {

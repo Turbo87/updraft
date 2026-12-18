@@ -63,7 +63,7 @@ for (let viewport of [
     await app.emitPins([pinnedTarget(0, { type: 'task' }, true)]);
     await page.getByRole('link', { name: 'Navigation', exact: true }).click();
     await expect(page.getByRole('link', { name: 'Task', exact: true })).toHaveCount(1);
-    await app.emitNavigation({ type: 'traffic', id: 'icao:ABC123' });
+    await app.emitNavigation({ type: 'traffic', id: 'ABC123' });
     await app.emitPins([pinnedTarget(0, { type: 'task' })]);
     await page.getByRole('link', { name: 'Task', exact: true }).click();
     await expect(points.nth(1)).toHaveAttribute('aria-current', 'step');

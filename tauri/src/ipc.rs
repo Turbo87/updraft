@@ -587,7 +587,7 @@ mod tests {
             claims::assert_ok!(invoke_airspace_args(
                 &app,
                 "set_navigation_target",
-                json!({"target": {"type":"traffic", "id":"icao:ABC123"}})
+                json!({"target": {"type":"traffic", "id":"ABC123"}})
             )),
             json!(true)
         );
@@ -595,7 +595,7 @@ mod tests {
         let saved = claims::assert_ok!(std::fs::read_to_string(
             directory.path().join("navigation.json")
         ));
-        insta::assert_snapshot!(saved, @r#"{"type":"traffic","id":"icao:ABC123"}"#);
+        insta::assert_snapshot!(saved, @r#"{"type":"traffic","id":"ABC123"}"#);
         let file = app.state::<crate::navigation::NavigationFile>();
         std::assert_matches!(
             claims::assert_ok!(file.load()),

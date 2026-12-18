@@ -107,7 +107,7 @@ fn missing_required_traffic_fields_do_not_change_an_existing_target() {
     let [upsert] = delta.upserts.as_slice() else {
         panic!("the usable observation after the ignored one should be published");
     };
-    assert_eq!(upsert.id, "flarm:DEF456");
+    assert_eq!(upsert.id, "DEF456");
     let snapshot = traffic_snapshot(&core);
     assert_eq!(snapshot.len(), 2);
     assert_eq!(snapshot[0], accepted);
@@ -147,7 +147,7 @@ fn one_bytes_input_publishes_only_the_final_upsert_for_each_target() {
         panic!("the final observation should replace the earlier upsert");
     };
     assert_eq!(delta.upserts, traffic_snapshot(&core));
-    assert_eq!(target.id, "icao:ABC123");
+    assert_eq!(target.id, "ABC123");
     assert!(delta.removed.is_empty());
 }
 
@@ -167,6 +167,22 @@ fn later_device_input_replaces_the_previous_target_with_the_same_id() {
     };
     assert_abs_diff_eq!(target.position.latitude_degrees, 51.009, epsilon = 1e-3);
     assert_abs_diff_eq!(target.position.longitude_degrees, 7.003, epsilon = 1e-3);
+}
+
+#[test]
+fn reports_with_the_same_flarm_and_icao_address_are_one_target() {
+    const PFLAA_A_AS_FLARM: &[u8] = b"$PFLAA,0,2000,400,100,2,ABC123,180,0,30,0,1,0\r\n";
+    const PFLAA_A_AS_RANDOM: &[u8] = b"$PFLAA,0,2000,400,100,0,ABC123,180,0,30,0,1,0\r\n";
+
+    let (mut core, device_id) = core_with_external_device();
+    core.apply(Bytes::new(device_id, RMC), at(0));
+    core.apply(Bytes::new(device_id, PFLAA_A), at(1));
+    core.apply(Bytes::new(device_id, PFLAA_A_AS_FLARM), at(2));
+    core.apply(Bytes::new(device_id, PFLAA_A_AS_RANDOM), at(3));
+
+    let targets = traffic_snapshot(&core);
+    let ids: Vec<_> = targets.iter().map(|target| target.id.as_str()).collect();
+    assert_eq!(ids, ["random:ABC123", "ABC123"]);
 }
 
 #[test]
@@ -195,7 +211,7 @@ fn stale_tick_emits_one_complete_stale_upsert() {
         panic!("the stale transition should upsert the complete target");
     };
     assert!(target.stale);
-    assert_eq!(target.id, "icao:ABC123");
+    assert_eq!(target.id, "ABC123");
     assert_abs_diff_eq!(target.position.latitude_degrees, 50.832, epsilon = 1e-3);
     assert!(delta.removed.is_empty());
 }
@@ -211,7 +227,7 @@ fn removal_tick_emits_one_target_id() {
 
     assert!(delta.upserts.is_empty());
     assert_eq!(delta.removed.len(), 1);
-    assert_eq!(delta.removed, vec!["icao:ABC123"]);
+    assert_eq!(delta.removed, vec!["ABC123"]);
 }
 
 #[test]

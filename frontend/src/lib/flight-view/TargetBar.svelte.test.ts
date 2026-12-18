@@ -32,7 +32,7 @@ it.each([false, true])(
   'shows unavailable traffic inline (compact: %s), then report age',
   async (compact) => {
     let navigation = {
-      target: { type: 'traffic' as const, id: 'icao:ABC123' },
+      target: { type: 'traffic' as const, id: 'ABC123' },
       trafficName: 'AB',
       position: null,
       guidance: null,
@@ -79,7 +79,7 @@ it.each([false, true])(
   'floors report age to one unit in the callsign row (compact: %s)',
   async (compact) => {
     let navigation = {
-      target: { type: 'traffic' as const, id: 'icao:ABC123' },
+      target: { type: 'traffic' as const, id: 'ABC123' },
       position: null,
       guidance: null,
       arrival: null,

@@ -23,7 +23,7 @@ it.each([413, 544, 915])('lays out traffic detail cards at width %s', async (wid
       value: {
         type: 'snapshot',
         value: [
-          trafficTarget('flarm:ABC123', {
+          trafficTarget('ABC123', {
             position: { latitudeDegrees: 50.82, longitudeDegrees: 6.24 },
             altitudeMslMeters: 1180,
             trackDegrees: 241,
@@ -33,7 +33,7 @@ it.each([413, 544, 915])('lays out traffic detail cards at width %s', async (wid
     });
     await render(TrafficDetails, {
       backLabel: 'Back',
-      id: 'flarm:ABC123',
+      id: 'ABC123',
       locale: 'en',
       onBack: () => {},
       instruments: new InstrumentsStore(),
@@ -66,7 +66,7 @@ it.each([413, 544, 915])('lays out traffic detail cards at width %s', async (wid
 
 it('shows available identity fields and follows database replacements', async () => {
   let traffic = new TrafficStore();
-  let target = trafficTarget('flarm:ABC123', {
+  let target = trafficTarget('ABC123', {
     position: { latitudeDegrees: 50.82, longitudeDegrees: 6.24 },
     altitudeMslMeters: 1180,
     trackDegrees: 241,
@@ -133,7 +133,7 @@ it('shows available identity fields and follows database replacements', async ()
 
 it('prefers broadcast identity fields and uses FlarmNet for missing fields', async () => {
   let traffic = new TrafficStore();
-  let target = trafficTarget('flarm:ABC123', {
+  let target = trafficTarget('ABC123', {
     position: { latitudeDegrees: 50.82, longitudeDegrees: 6.24 },
     altitudeMslMeters: 1180,
     trackDegrees: 241,
@@ -178,7 +178,7 @@ it('prefers broadcast identity fields and uses FlarmNet for missing fields', asy
 
 it('shows all signed climb estimates and updates their units and availability', async () => {
   let traffic = new TrafficStore();
-  let target = trafficTarget('flarm:ABC123', {
+  let target = trafficTarget('ABC123', {
     position: { latitudeDegrees: 50.82, longitudeDegrees: 6.24 },
     altitudeMslMeters: 1180,
     trackDegrees: 241,

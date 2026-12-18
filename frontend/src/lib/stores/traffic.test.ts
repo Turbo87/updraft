@@ -15,8 +15,8 @@ describe('TrafficStore', () => {
   it('replaces all targets in the same map on a snapshot', () => {
     let store = new TrafficStore();
     let current = store.current;
-    let first = trafficTarget('flarm:000001');
-    let second = trafficTarget('flarm:000002');
+    let first = trafficTarget('000001');
+    let second = trafficTarget('000002');
 
     store.apply({ topic: 'traffic', value: { type: 'snapshot', value: [first] } });
 
@@ -25,13 +25,13 @@ describe('TrafficStore', () => {
     store.apply({ topic: 'traffic', value: { type: 'snapshot', value: [second] } });
 
     expect(store.current).toBe(current);
-    expect(store.current).toEqual(new Map([['flarm:000002', second]]));
+    expect(store.current).toEqual(new Map([['000002', second]]));
   });
 
   it('inserts a new target on a delta', () => {
     let store = new TrafficStore();
-    let first = trafficTarget('flarm:000001');
-    let second = trafficTarget('flarm:000002');
+    let first = trafficTarget('000001');
+    let second = trafficTarget('000002');
 
     store.apply({ topic: 'traffic', value: { type: 'snapshot', value: [first] } });
     store.apply({
@@ -41,16 +41,16 @@ describe('TrafficStore', () => {
 
     expect(store.current).toEqual(
       new Map([
-        ['flarm:000001', first],
-        ['flarm:000002', second],
+        ['000001', first],
+        ['000002', second],
       ]),
     );
   });
 
   it('replaces a complete existing target on a delta', () => {
     let store = new TrafficStore();
-    let first = trafficTarget('flarm:000001');
-    let replacement = trafficTarget('flarm:000001', {
+    let first = trafficTarget('000001');
+    let replacement = trafficTarget('000001', {
       position: { latitudeDegrees: 50.824, longitudeDegrees: 6.187 },
       altitudeMslMeters: null,
       trackDegrees: null,
@@ -63,12 +63,12 @@ describe('TrafficStore', () => {
       value: { type: 'delta', value: { upserts: [replacement], removed: [] } },
     });
 
-    expect(store.current).toEqual(new Map([['flarm:000001', replacement]]));
+    expect(store.current).toEqual(new Map([['000001', replacement]]));
   });
 
   it('applies all delta upserts before removals', () => {
     let store = new TrafficStore();
-    let removedAfterUpsert = trafficTarget('flarm:000001');
+    let removedAfterUpsert = trafficTarget('000001');
 
     store.apply({
       topic: 'traffic',
@@ -114,7 +114,7 @@ describe('TrafficStore', () => {
   it('notifies subscribers after applying an update', () => {
     let store = new TrafficStore();
     let subscriber = vi.fn();
-    let update = { type: 'snapshot' as const, value: [trafficTarget('flarm:000001')] };
+    let update = { type: 'snapshot' as const, value: [trafficTarget('000001')] };
     store.subscribe(subscriber);
 
     store.apply({ topic: 'traffic', value: update });
@@ -132,7 +132,7 @@ describe('TrafficStore', () => {
 
     store.apply({
       topic: 'traffic',
-      value: { type: 'snapshot', value: [trafficTarget('flarm:000001')] },
+      value: { type: 'snapshot', value: [trafficTarget('000001')] },
     });
 
     expect(subscriber).not.toHaveBeenCalled();

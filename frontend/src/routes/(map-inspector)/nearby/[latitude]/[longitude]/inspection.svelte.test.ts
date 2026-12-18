@@ -573,53 +573,46 @@ describe('traffic', () => {
     expect(inspection.traffic).toEqual({ type: 'loading' });
 
     inputs.map = undefined;
-    sendSnapshot(traffic, [targetAt('flarm:000001')]);
+    sendSnapshot(traffic, [targetAt('000001')]);
     expect(inspection.traffic).toEqual({ type: 'loading' });
 
     inputs.map = map;
     flushSync();
-    expect(trafficSummary(inspection)).toEqual([
-      { id: 'flarm:000001', altitude: 200, available: true },
-    ]);
+    expect(trafficSummary(inspection)).toEqual([{ id: '000001', altitude: 200, available: true }]);
   });
 
   it('does not wait for the traffic source on the map', () => {
     let { map, traffic, inspection } = setup();
     map.addSource('traffic', 'traffic-hit');
     map.sources.set('traffic', false);
-    sendSnapshot(traffic, [targetAt('flarm:000001')]);
+    sendSnapshot(traffic, [targetAt('000001')]);
 
-    expect(trafficSummary(inspection)).toEqual([
-      { id: 'flarm:000001', altitude: 200, available: true },
-    ]);
+    expect(trafficSummary(inspection)).toEqual([{ id: '000001', altitude: 200, available: true }]);
   });
 
   it('captures the targets inside the hit radius, with the last received target first', () => {
     let { traffic, inspection } = setup();
     sendSnapshot(traffic, [
-      targetAt('flarm:000001', 23),
-      targetAt('flarm:000002', 25),
-      targetAt('flarm:000003', -23),
-      targetAt('flarm:000004', -25),
+      targetAt('000001', 23),
+      targetAt('000002', 25),
+      targetAt('000003', -23),
+      targetAt('000004', -25),
     ]);
 
     expect(trafficSummary(inspection)).toEqual([
-      { id: 'flarm:000003', altitude: 200, available: true },
-      { id: 'flarm:000001', altitude: 200, available: true },
+      { id: '000003', altitude: 200, available: true },
+      { id: '000001', altitude: 200, available: true },
     ]);
   });
 
   it('updates, retains, and recovers the captured targets without adding targets', () => {
     let { traffic, inspection } = setup();
-    sendSnapshot(traffic, [targetAt('flarm:000002'), targetAt('flarm:000001')]);
+    sendSnapshot(traffic, [targetAt('000002'), targetAt('000001')]);
 
-    sendSnapshot(traffic, [
-      { ...targetAt('flarm:000001'), altitudeMslMeters: 300 },
-      targetAt('flarm:000003'),
-    ]);
+    sendSnapshot(traffic, [{ ...targetAt('000001'), altitudeMslMeters: 300 }, targetAt('000003')]);
     expect(trafficSummary(inspection)).toEqual([
-      { id: 'flarm:000001', altitude: 300, available: true },
-      { id: 'flarm:000002', altitude: 200, available: false },
+      { id: '000001', altitude: 300, available: true },
+      { id: '000002', altitude: 200, available: false },
     ]);
 
     traffic.apply({
@@ -627,26 +620,24 @@ describe('traffic', () => {
       value: {
         type: 'delta',
         value: {
-          upserts: [{ ...targetAt('flarm:000002'), altitudeMslMeters: 400 }],
+          upserts: [{ ...targetAt('000002'), altitudeMslMeters: 400 }],
           removed: [],
         },
       },
     });
     flushSync();
     expect(trafficSummary(inspection)).toEqual([
-      { id: 'flarm:000001', altitude: 300, available: true },
-      { id: 'flarm:000002', altitude: 400, available: true },
+      { id: '000001', altitude: 300, available: true },
+      { id: '000002', altitude: 400, available: true },
     ]);
   });
 
   it('captures the targets again for a new position', () => {
     let { traffic, inputs, inspection } = setup();
-    sendSnapshot(traffic, [targetAt('flarm:000001'), targetAt('flarm:000002', 0, OTHER_POSITION)]);
+    sendSnapshot(traffic, [targetAt('000001'), targetAt('000002', 0, OTHER_POSITION)]);
 
     inputs.position = OTHER_POSITION;
     flushSync();
-    expect(trafficSummary(inspection)).toEqual([
-      { id: 'flarm:000002', altitude: 200, available: true },
-    ]);
+    expect(trafficSummary(inspection)).toEqual([{ id: '000002', altitude: 200, available: true }]);
   });
 });

@@ -28,8 +28,11 @@ const REMOVE_AFTER: Duration = Duration::from_secs(30);
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum TrafficTargetIdType {
     Random,
-    Icao,
-    Flarm,
+    /// An ICAO address or a fixed FLARM address.
+    ///
+    /// Both use one address space, so reports with either type can describe the same
+    /// aircraft.
+    Address,
     Other(u8),
 }
 
@@ -37,13 +40,16 @@ impl From<FlarmIdType> for TrafficTargetIdType {
     fn from(id_type: FlarmIdType) -> Self {
         match id_type {
             FlarmIdType::Random => Self::Random,
-            FlarmIdType::Icao => Self::Icao,
-            FlarmIdType::Flarm => Self::Flarm,
+            FlarmIdType::Icao | FlarmIdType::Flarm => Self::Address,
             FlarmIdType::Other(value) => Self::Other(value),
         }
     }
 }
 
+/// The identity of a traffic target.
+///
+/// The text form is the address with six hexadecimal digits, such as `DD1234`. A random
+/// or other type adds a prefix, such as `random:DD1234` or `other:7:DD1234`.
 #[derive(
     Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, serde::Deserialize,
 )]
@@ -63,15 +69,17 @@ impl TryFrom<String> for TrafficTargetId {
     type Error = &'static str;
     fn try_from(value: String) -> Result<Self, Self::Error> {
         let invalid = "Invalid traffic ID";
-        let (kind, hex) = value.rsplit_once(':').ok_or(invalid)?;
+        let (kind, hex) = match value.rsplit_once(':') {
+            Some((kind, hex)) => (Some(kind), hex),
+            None => (None, value.as_str()),
+        };
         if hex.len() != 6 || !hex.bytes().all(|byte| byte.is_ascii_hexdigit()) {
             return Err(invalid);
         }
         let id_type = match kind {
-            "random" => TrafficTargetIdType::Random,
-            "icao" => TrafficTargetIdType::Icao,
-            "flarm" => TrafficTargetIdType::Flarm,
-            _ => TrafficTargetIdType::Other(
+            None => TrafficTargetIdType::Address,
+            Some("random") => TrafficTargetIdType::Random,
+            Some(kind) => TrafficTargetIdType::Other(
                 kind.strip_prefix("other:")
                     .ok_or(invalid)?
                     .parse()
@@ -95,8 +103,7 @@ impl fmt::Display for TrafficTargetId {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self.id_type {
             TrafficTargetIdType::Random => write!(formatter, "random:{:06X}", self.value),
-            TrafficTargetIdType::Icao => write!(formatter, "icao:{:06X}", self.value),
-            TrafficTargetIdType::Flarm => write!(formatter, "flarm:{:06X}", self.value),
+            TrafficTargetIdType::Address => write!(formatter, "{:06X}", self.value),
             TrafficTargetIdType::Other(value) => {
                 write!(formatter, "other:{value}:{:06X}", self.value)
             }
@@ -557,7 +564,7 @@ impl TrafficTarget {
     ) -> PublishedTrafficTarget {
         let id = self.id;
         let flarmnet = match id.id_type {
-            TrafficTargetIdType::Flarm | TrafficTargetIdType::Icao => database.lookup(id.value),
+            TrafficTargetIdType::Address => database.lookup(id.value),
             TrafficTargetIdType::Random | TrafficTargetIdType::Other(_) => None,
         };
         PublishedTrafficTarget {

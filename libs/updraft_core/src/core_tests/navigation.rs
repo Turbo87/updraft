@@ -7,7 +7,7 @@ use claims::{assert_none, assert_ok, assert_some};
 fn traffic_navigation_follows_reports_retains_loss_and_waits_after_restart() {
     let (mut core, device) = core_with_external_device();
     let target = NavigationTarget::Traffic {
-        id: assert_ok!(TrafficTargetId::try_from("icao:ABC123".to_owned())),
+        id: assert_ok!(TrafficTargetId::try_from("ABC123".to_owned())),
     };
     assert_ok!(
         core.apply(SetNavigationTarget(Some(target.clone())), at(0))

@@ -2,7 +2,7 @@ use super::TrafficPositionReference::{Aligned, Unavailable, Uncorrected};
 use super::*;
 use crate::time::Timestamp;
 use approx::assert_abs_diff_eq;
-use claims::{assert_none, assert_ok, assert_some, assert_some_eq};
+use claims::{assert_err, assert_none, assert_ok, assert_ok_eq, assert_some, assert_some_eq};
 use updraft_geo::LatLon as GeoLatLon;
 use updraft_nmea::{FlarmAircraftType, FlarmAlarmLevel, FlarmId, FlarmIdType, FlarmSource, Pflaa};
 use updraft_units::{Angle, Length, MslAltitude, Speed};
@@ -32,7 +32,7 @@ fn pflaa() -> Pflaa {
 fn target(value: u32) -> TrafficTarget {
     TrafficTarget {
         climb: None,
-        id: TrafficTargetId::new(TrafficTargetIdType::Flarm, value),
+        id: TrafficTargetId::new(TrafficTargetIdType::Address, value),
         position: GeoLatLon::from_degrees(50.823, 6.186),
         altitude_msl: Some(MslAltitude::new(Length::from_meters(200.0))),
         traffic_type: TrafficType::Glider,
@@ -58,7 +58,7 @@ fn projects_pflaa_with_typed_reference_values() {
 
     assert_eq!(
         target.id,
-        TrafficTargetId::new(TrafficTargetIdType::Flarm, 0xDD8F12)
+        TrafficTargetId::new(TrafficTargetIdType::Address, 0xDD8F12)
     );
     assert_abs_diff_eq!(distance.as_meters(), 1_414.214, epsilon = 0.001);
     assert_abs_diff_eq!(bearing.as_degrees(), 45.0, epsilon = 0.001);
@@ -336,27 +336,20 @@ fn projects_ordered_and_mutually_exclusive_traffic_deltas() {
         .map(|target| target.id)
         .collect::<Vec<_>>();
 
-    assert_eq!(
-        upsert_ids,
-        vec!["flarm:000001", "flarm:000002", "flarm:000003"]
-    );
-    assert_eq!(delta.removed, vec!["flarm:000004"]);
+    assert_eq!(upsert_ids, vec!["000001", "000002", "000003"]);
+    assert_eq!(delta.removed, vec!["000004"]);
 }
 
 #[test]
-fn formats_canonical_wire_target_ids() {
+fn converts_target_ids_to_text_and_back() {
     for (id, expected) in [
         (
             TrafficTargetId::new(TrafficTargetIdType::Random, 0x000001),
             "random:000001",
         ),
         (
-            TrafficTargetId::new(TrafficTargetIdType::Icao, 0xABCDEF),
-            "icao:ABCDEF",
-        ),
-        (
-            TrafficTargetId::new(TrafficTargetIdType::Flarm, 0x000123),
-            "flarm:000123",
+            TrafficTargetId::new(TrafficTargetIdType::Address, 0x000123),
+            "000123",
         ),
         (
             TrafficTargetId::new(TrafficTargetIdType::Other(7), 0x000123),
@@ -364,19 +357,26 @@ fn formats_canonical_wire_target_ids() {
         ),
     ] {
         assert_eq!(id.to_string(), expected);
+        assert_ok_eq!(TrafficTargetId::try_from(expected.to_owned()), id);
+    }
+    for invalid in [
+        "",
+        "12345",
+        "12345G",
+        ":000123",
+        "flarm:000123",
+        "other:000123",
+    ] {
+        assert_err!(TrafficTargetId::try_from(invalid.to_owned()));
     }
 }
 
 #[test]
-fn flarmnet_matches_only_flarm_and_icao_addresses() {
+fn flarmnet_does_not_match_random_and_other_ids() {
     let json = br#"[{"flarm_id":"ABC123","call_sign":"EL"}]"#;
     let database = assert_ok!(FlarmnetDatabase::from_json(json));
-    for id_type in [TrafficTargetIdType::Flarm, TrafficTargetIdType::Icao] {
-        let mut target = target(0xABC123);
-        target.id.id_type = id_type;
-        let record = assert_some!(target.publish(&database, None).flarmnet);
-        assert_eq!(record.call_sign, "EL");
-    }
+    let record = assert_some!(target(0xABC123).publish(&database, None).flarmnet);
+    assert_eq!(record.call_sign, "EL");
     for id_type in [TrafficTargetIdType::Random, TrafficTargetIdType::Other(4)] {
         let mut target = target(0xABC123);
         target.id.id_type = id_type;

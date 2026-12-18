@@ -407,7 +407,7 @@ it('highlights the selected airspace and dims the others', async () => {
 
 it('updates the relative altitude of traffic when only the ownship changes', async () => {
   let traffic = new TrafficStore();
-  let target = trafficTarget('flarm:000001', { altitudeMslMeters: 500 });
+  let target = trafficTarget('000001', { altitudeMslMeters: 500 });
   traffic.apply({ topic: 'traffic', value: { type: 'snapshot', value: [target] } });
   let { map, view } = await renderLoadedMap(positionInstruments, traffic);
 
@@ -475,7 +475,7 @@ function climbingTarget(
 
 it('adds the altitude and the climb to the traffic label as the zoom increases', async () => {
   let traffic = new TrafficStore();
-  let targets = [climbingTarget('flarm:000001', 0.2)];
+  let targets = [climbingTarget('000001', 0.2)];
   traffic.apply({ topic: 'traffic', value: { type: 'snapshot', value: targets } });
   let { map } = await renderLoadedMap(positionInstruments, traffic);
 
@@ -486,10 +486,7 @@ it('adds the altitude and the climb to the traffic label as the zoom increases',
     [10, [['AB'], ['  +290 m'], ['  +0.2', CLIMB_GREY]]],
   ] as const) {
     map.jumpTo({ zoom });
-    await vi.waitFor(
-      () => expect(renderedLabel(map, 'flarm:000001')).toEqual(label),
-      MAP_WAIT_TIMEOUT,
-    );
+    await vi.waitFor(() => expect(renderedLabel(map, '000001')).toEqual(label), MAP_WAIT_TIMEOUT);
   }
 });
 
@@ -497,21 +494,18 @@ it.each(['important', 'urgent'] as const)(
   'shows the complete label of a target with an %s warning at every zoom level',
   async (alarmLevel) => {
     let traffic = new TrafficStore();
-    let targets = [
-      climbingTarget('flarm:000001', 5, { alarmLevel }),
-      climbingTarget('flarm:000002', 5),
-    ];
+    let targets = [climbingTarget('000001', 5, { alarmLevel }), climbingTarget('000002', 5)];
     traffic.apply({ topic: 'traffic', value: { type: 'snapshot', value: targets } });
     let { map } = await renderLoadedMap(positionInstruments, traffic);
     map.jumpTo({ zoom: 6 });
 
     await vi.waitFor(() => {
-      expect(renderedLabel(map, 'flarm:000001')).toEqual([
+      expect(renderedLabel(map, '000001')).toEqual([
         ['AB'],
         ['  +290 m'],
         ['  +5.0', CLIMB_WITHOUT_COLOR],
       ]);
-      expect(renderedLabel(map, 'flarm:000002')).toEqual([]);
+      expect(renderedLabel(map, '000002')).toEqual([]);
     }, MAP_WAIT_TIMEOUT);
   },
 );
@@ -519,9 +513,7 @@ it.each(['important', 'urgent'] as const)(
 it('shows a larger symbol for traffic with a warning', async () => {
   let traffic = new TrafficStore();
   let levels: TrafficAlarmLevel[] = ['none', 'low', 'important', 'urgent'];
-  let targets = levels.map((alarmLevel) =>
-    climbingTarget(`flarm:${alarmLevel}`, 0, { alarmLevel }),
-  );
+  let targets = levels.map((alarmLevel) => climbingTarget(alarmLevel, 0, { alarmLevel }));
   traffic.apply({ topic: 'traffic', value: { type: 'snapshot', value: targets } });
   let { map } = await renderLoadedMap(positionInstruments, traffic);
 
@@ -541,10 +533,10 @@ it('shows a larger symbol for traffic with a warning', async () => {
 it('draws traffic with a higher warning level above other traffic', async () => {
   let traffic = new TrafficStore();
   let targets = [
-    climbingTarget('flarm:urgent', 0, { alarmLevel: 'urgent', trafficType: 'balloon' }),
-    climbingTarget('flarm:important', 0, { alarmLevel: 'important' }),
-    climbingTarget('flarm:low', 0, { alarmLevel: 'low', trackDegrees: null }),
-    climbingTarget('flarm:none', 0),
+    climbingTarget('urgent', 0, { alarmLevel: 'urgent', trafficType: 'balloon' }),
+    climbingTarget('important', 0, { alarmLevel: 'important' }),
+    climbingTarget('low', 0, { alarmLevel: 'low', trackDegrees: null }),
+    climbingTarget('none', 0),
   ];
   traffic.apply({ topic: 'traffic', value: { type: 'snapshot', value: targets } });
   let { map } = await renderLoadedMap(positionInstruments, traffic);
@@ -560,10 +552,10 @@ it('draws traffic with a higher warning level above other traffic', async () => 
 it('colors the climb of traffic until a warning needs the attention', async () => {
   let traffic = new TrafficStore();
   let climbs = {
-    'flarm:000001': 5,
-    'flarm:000002': -5,
-    'flarm:000003': -0.3,
-    'flarm:000004': 0.31,
+    '000001': 5,
+    '000002': -5,
+    '000003': -0.3,
+    '000004': 0.31,
   };
   let targets = Object.entries(climbs).map(([id, climb]) => climbingTarget(id, climb));
   traffic.apply({ topic: 'traffic', value: { type: 'snapshot', value: targets } });
@@ -608,7 +600,7 @@ it('queries traffic within the transparent 24 pixel hit radius', async () => {
     value: {
       type: 'snapshot',
       value: [
-        trafficTarget('flarm:000001', {
+        trafficTarget('000001', {
           position,
           altitudeMslMeters: 500,
           trackDegrees: 90,
@@ -625,7 +617,7 @@ it('queries traffic within the transparent 24 pixel hit radius', async () => {
   let targetPoint = map.project([position.longitudeDegrees, position.latitudeDegrees]);
   await vi.waitFor(() => {
     let features = map.queryRenderedFeatures(targetPoint, { layers: ['traffic-hit'] });
-    expect(features.map(({ id }) => id)).toEqual(['flarm:000001']);
+    expect(features.map(({ id }) => id)).toEqual(['000001']);
   }, MAP_WAIT_TIMEOUT);
 
   let inside = map.queryRenderedFeatures([targetPoint.x + 23, targetPoint.y], {
@@ -637,7 +629,7 @@ it('queries traffic within the transparent 24 pixel hit radius', async () => {
 
   expect(map.getPaintProperty('traffic-hit', 'circle-radius')).toBe(24);
   expect(map.getPaintProperty('traffic-hit', 'circle-opacity')).toBe(0);
-  expect(inside.map(({ id }) => id)).toEqual(['flarm:000001']);
+  expect(inside.map(({ id }) => id)).toEqual(['000001']);
   expect(outside).toEqual([]);
 
   await userEvent.keyboard('d');
@@ -656,7 +648,7 @@ it('queries traffic within the transparent 24 pixel hit radius', async () => {
 
 it('merges the traffic changes of one frame into one source update', async () => {
   let traffic = new TrafficStore();
-  let targets = ['flarm:000001', 'flarm:000002'].map((id) => trafficTarget(id));
+  let targets = ['000001', '000002'].map((id) => trafficTarget(id));
   traffic.apply({ topic: 'traffic', value: { type: 'snapshot', value: targets } });
   let map = await renderMap({ generation: 0, sources: [] }, traffic);
   await vi.waitFor(() => expect(map.getSource('traffic')).toBeDefined(), MAP_WAIT_TIMEOUT);
@@ -677,9 +669,9 @@ it('merges the traffic changes of one frame into one source update', async () =>
   let updateData = vi.spyOn(source, 'updateData');
 
   for (let value of [
-    { upserts: [trafficTarget('flarm:000002', { trackDegrees: 90 })], removed: [] },
-    { upserts: [trafficTarget('flarm:000003')], removed: ['flarm:000001'] },
-    { upserts: [trafficTarget('flarm:000003', { altitudeMslMeters: 500 })], removed: [] },
+    { upserts: [trafficTarget('000002', { trackDegrees: 90 })], removed: [] },
+    { upserts: [trafficTarget('000003')], removed: ['000001'] },
+    { upserts: [trafficTarget('000003', { altitudeMslMeters: 500 })], removed: [] },
   ]) {
     traffic.apply({ topic: 'traffic', value: { type: 'delta', value } });
   }
@@ -690,7 +682,7 @@ it('merges the traffic changes of one frame into one source update', async () =>
 
 it('rebuilds the traffic once for all ownship changes during an update', async () => {
   let traffic = new TrafficStore();
-  let target = trafficTarget('flarm:000001', { altitudeMslMeters: 500 });
+  let target = trafficTarget('000001', { altitudeMslMeters: 500 });
   traffic.apply({ topic: 'traffic', value: { type: 'snapshot', value: [target] } });
   let instruments = $state.raw(positionInstruments);
   let mapState = new MapState();

@@ -24,9 +24,9 @@ altitude. Correction can replace these position and altitude references as
 specified below.
 
 Traffic is a merged domain. It does not use flight-data source selection. Two
-devices that report the same typed identity update the same target.
+devices that report the same [identity](#identity) update the same target.
 
-A target stores its typed identity, absolute position, optional MSL altitude,
+A target stores its identity, absolute position, optional MSL altitude,
 aircraft type, optional track, FLARM alarm level, and freshness state. Reports
 update this data subject to the horizontal position acceptance rules below.
 
@@ -129,14 +129,18 @@ observations and must not be filled with synthetic positions.
 
 ## Identity
 
-Internal identity contains the FLARM ID type and 24-bit value. The frontend ID
-is a stable string for that typed value, such as `icao:ABC123` or
-`flarm:ABC123`.
+The identity of a target is its 24-bit address. FLARM and ICAO addresses share one
+address space, so reports with either type and the same address are one target.
+Random and other ID types keep their type in the identity. These targets stay
+separate from a target with the same 24-bit value.
 
-The core resolves FLARM and ICAO addresses through the United FlarmNet database.
-Lookup uses the six-digit hexadecimal value and ignores letter case. Random and
-unknown ID types are excluded. United FlarmNet shares one address namespace, so
-it cannot distinguish a FLARM address from an ICAO address with the same value.
+The frontend ID is a stable string. It is the address with six hexadecimal digits,
+such as `ABC123`. A random or other ID type adds a prefix, such as `random:ABC123`
+or `other:7:ABC123`.
+
+The core resolves addresses through the United FlarmNet database. Lookup uses the
+six-digit hexadecimal value and ignores letter case. Random and other ID types are
+excluded.
 
 Published targets include the matching database record, when available. Database
 replacement refreshes current targets without changing their report age or stale
@@ -235,7 +239,7 @@ while leaving the map source partially updated.
 
 ## Map presentation
 
-MapLibre uses one GeoJSON point per target. The feature contains the typed ID,
+MapLibre uses one GeoJSON point per target. The feature contains the ID,
 aircraft type, FLARM alarm level, stale state, optional track, and the parts of
 the label.
 

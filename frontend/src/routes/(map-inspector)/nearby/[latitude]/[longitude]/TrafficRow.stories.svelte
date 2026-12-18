@@ -6,7 +6,7 @@
   import { trafficTarget } from '#lib/traffic.fixture.js';
   import TrafficRow from './TrafficRow.svelte';
 
-  const ID = 'flarm:DD1234';
+  const ID = 'DD1234';
   const target = trafficTarget(ID, {
     altitudeMslMeters: 1480,
     trafficType: 'towPlane',

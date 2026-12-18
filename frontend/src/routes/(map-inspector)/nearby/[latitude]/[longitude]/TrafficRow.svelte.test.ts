@@ -12,7 +12,7 @@ import '../../../../../app.css';
 import { trafficTarget } from '#lib/traffic.fixture.js';
 import TrafficRow from './TrafficRow.svelte';
 
-const ID = 'flarm:ABC123';
+const ID = 'ABC123';
 const ownship: GpsInstruments = {
   position: { latitudeDegrees: 50, longitudeDegrees: 6 },
   altitudeMeters: 1000,
@@ -60,7 +60,7 @@ describe('TrafficRow.svelte', () => {
 
     await expect
       .element(page.getByRole('link', { name: /TOW · D-EFGH/ }))
-      .toHaveAttribute('href', '/traffic/flarm:ABC123');
+      .toHaveAttribute('href', '/traffic/ABC123');
   });
 
   it('shows the pilot and the aircraft model', async () => {
@@ -115,7 +115,7 @@ describe('TrafficRow.svelte', () => {
   it('shows the traffic ID for a target without data', async () => {
     await renderRow({ traffic: { id: ID, target: null, available: false } });
 
-    await expect.element(page.getByRole('link')).toHaveTextContent(/FLARM ABC123\s*Unavailable/);
+    await expect.element(page.getByRole('link')).toHaveTextContent(/ABC123\s*Unavailable/);
   });
 
   it('shows the average climb above the relative altitude for a glider', async () => {

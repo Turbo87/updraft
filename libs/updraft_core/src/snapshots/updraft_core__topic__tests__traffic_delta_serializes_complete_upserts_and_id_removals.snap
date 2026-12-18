@@ -9,7 +9,7 @@ expression: topic
     "value": {
       "upserts": [
         {
-          "id": "flarm:ABC123",
+          "id": "ABC123",
           "position": {
             "latitudeDegrees": 50.832,
             "longitudeDegrees": 6.189
@@ -22,7 +22,7 @@ expression: topic
         }
       ],
       "removed": [
-        "icao:DEF456"
+        "DEF456"
       ]
     }
   }

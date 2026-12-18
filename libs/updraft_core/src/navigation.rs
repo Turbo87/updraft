@@ -127,10 +127,7 @@ impl Navigation {
         let NavigationTarget::Traffic { id } = self.target else {
             return;
         };
-        if !matches!(
-            id.id_type,
-            crate::TrafficTargetIdType::Flarm | crate::TrafficTargetIdType::Icao
-        ) {
+        if id.id_type != crate::TrafficTargetIdType::Address {
             return;
         }
         self.traffic_name = database.lookup(id.value).and_then(|record| {

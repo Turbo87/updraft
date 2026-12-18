@@ -58,7 +58,7 @@ it('displays pin guidance with units and updates missing and stale values', asyn
         ...pin,
         navigation: {
           ...pin.navigation,
-          target: { type: 'traffic', id: 'icao:ABC123' },
+          target: { type: 'traffic', id: 'ABC123' },
           arrival: null,
           traffic: {
             name: 'ABC',

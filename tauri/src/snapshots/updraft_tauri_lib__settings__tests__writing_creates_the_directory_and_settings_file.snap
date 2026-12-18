@@ -11,6 +11,7 @@ expression: contents
   "trailLength": 300,
   "trailDriftCompensation": true,
   "relativeAltitudeDistance": 18520.0,
+  "ognTraffic": false,
   "ownshipDeadReckoning": false,
   "debugRecording": true,
   "locale": "de",

@@ -188,3 +188,26 @@ fn navigation_follows_an_ogn_target_and_uses_its_name_and_its_age() {
     assert!(traffic(&core).stale);
     assert_eq!(traffic(&core).age_seconds, 60);
 }
+
+#[test]
+fn the_setting_is_on_by_default_and_turning_it_off_removes_ogn_targets() {
+    let (mut core, _) = core_with_direct_target();
+    let mut other = report(6, 1_200.);
+    other.radio_id = assert_ok!(RadioId::try_from("DD1234"));
+    receive(&mut core, 8, vec![other.clone()]);
+    assert_eq!(traffic_snapshot(&core).len(), 2);
+    let change = |enabled| {
+        let change = serde_json::json!({ "type": "ognTraffic", "enabled": enabled });
+        assert_ok!(serde_json::from_value::<ChangeSetting>(change))
+    };
+
+    let effects = core.apply(change(false), at(9_000)).effects;
+    assert_eq!(traffic_delta(&effects).removed, ["DD1234"]);
+    assert_eq!(source(&core).0, TrafficSource::Direct);
+    other.utc = UtcInstant::from_unix_milliseconds(SERVER_UTC + 9_000);
+    assert_eq!(receive(&mut core, 10, vec![other.clone()]), []);
+
+    core.apply(change(true), at(11_000));
+    receive(&mut core, 12, vec![other]);
+    assert_eq!(traffic_snapshot(&core).len(), 2);
+}

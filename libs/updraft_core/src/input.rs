@@ -145,6 +145,9 @@ pub enum ChangeSetting {
     RelativeAltitudeDistance {
         distance: crate::RelativeAltitudeDistance,
     },
+    OgnTraffic {
+        enabled: bool,
+    },
     OwnshipDeadReckoning {
         enabled: bool,
     },

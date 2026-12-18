@@ -465,6 +465,19 @@ impl TrafficState {
         changes.upsert(stored);
     }
 
+    pub fn remove_ogn_targets(&mut self) -> TrafficChanges {
+        let mut changes = TrafficChanges::default();
+        self.ogn_names.clear();
+        self.targets.retain(|id, stored| {
+            let ogn = stored.ogn_utc.is_some();
+            if ogn {
+                changes.remove(*id);
+            }
+            !ogn
+        });
+        changes
+    }
+
     /// Updates the targets for the time `at` and removes expired ones.
     ///
     /// An old target changes each minute, so that clients can show its age.

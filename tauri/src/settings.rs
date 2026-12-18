@@ -225,6 +225,7 @@ mod tests {
                 relative_altitude_distance: assert_ok!(
                     updraft_core::RelativeAltitudeDistance::try_from(18_520.0)
                 ),
+                ogn_traffic: false,
                 ownship_dead_reckoning: false,
                 debug_recording: true,
                 flarm_position_correction: false,

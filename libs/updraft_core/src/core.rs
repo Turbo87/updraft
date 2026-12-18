@@ -880,6 +880,10 @@ impl Input for crate::OgnTraffic {
     type Response = ();
 
     fn apply_to(self, core: &mut Core, at: Timestamp) -> Update<Self::Response> {
+        // A response can arrive after the pilot turned OGN traffic off.
+        if !core.settings.ogn_traffic {
+            return Update::empty();
+        }
         let mut changes = TrafficChanges::default();
         for report in self.reports {
             core.traffic
@@ -894,8 +898,9 @@ impl Input for crate::OgnTraffic {
 impl Input for ChangeSetting {
     type Response = ();
 
-    fn apply_to(self, core: &mut Core, _at: Timestamp) -> Update<Self::Response> {
+    fn apply_to(self, core: &mut Core, at: Timestamp) -> Update<Self::Response> {
         let previous = core.settings;
+        let mut traffic_changes = TrafficChanges::default();
         match self {
             Self::Locale { locale } => core.settings.locale = Some(locale),
             Self::Units { units } => core.settings.units = units,
@@ -910,6 +915,12 @@ impl Input for ChangeSetting {
             Self::RelativeAltitudeDistance { distance } => {
                 core.settings.relative_altitude_distance = distance;
             }
+            Self::OgnTraffic { enabled } => {
+                core.settings.ogn_traffic = enabled;
+                if !enabled {
+                    traffic_changes = core.traffic.remove_ogn_targets();
+                }
+            }
             Self::OwnshipDeadReckoning { enabled } => {
                 core.settings.ownship_dead_reckoning = enabled;
             }
@@ -918,10 +929,17 @@ impl Input for ChangeSetting {
         if core.settings == previous {
             return Update::empty();
         }
-        Update::effects(vec![
+        let mut effects = vec![
             Effect::emit(core.settings.as_topic()),
             Effect::persist_settings(core.settings_snapshot()),
-        ])
+        ];
+        let delta = core
+            .traffic
+            .published_delta(traffic_changes, &core.flarmnet, at);
+        if let Some(delta) = delta {
+            effects.push(Effect::emit(Topic::Traffic(TrafficUpdate::Delta(delta))));
+        }
+        Update::effects(effects)
     }
 }
 

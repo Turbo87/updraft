@@ -1585,23 +1585,22 @@ impl Input for crate::GetTask {
 impl Input for crate::RestoreTask {
     type Response = Result<(), &'static str>;
     fn apply_to(self, core: &mut Core, _: Timestamp) -> Update<Self::Response> {
-        Update::empty().with_response(core.task.restore(self.0))
+        let response = core.task.restore(self.0);
+        core.stop_task_navigation_below_two_points();
+        Update::empty().with_response(response)
     }
 }
 impl Input for crate::ChangeTask {
     type Response = Result<(), &'static str>;
     fn apply_to(self, core: &mut Core, _: Timestamp) -> Update<Self::Response> {
         let select = matches!(self.0, crate::TaskCommand::Select { .. });
-        let stop = matches!(self.0, crate::TaskCommand::Stop);
         if let Err(error) = core.task.change(self.0) {
             return Update::empty().with_response(Err(error));
         }
         if select {
             core.navigation_target = Some(crate::NavigationTarget::Task);
         }
-        if stop && core.navigation_target == Some(crate::NavigationTarget::Task) {
-            core.navigation_target = None;
-        }
+        core.stop_task_navigation_below_two_points();
         Update::empty().with_response(Ok(()))
     }
 }
@@ -1614,6 +1613,15 @@ impl Input for crate::GetNavigationTarget {
 }
 
 impl Core {
+    /// Clears the navigation target when it is the task and the route has
+    /// fewer than two points. Other navigation targets stay.
+    fn stop_task_navigation_below_two_points(&mut self) {
+        let follows_task = self.navigation_target == Some(crate::NavigationTarget::Task);
+        if follows_task && self.task.route().points.len() < 2 {
+            self.navigation_target = None;
+        }
+    }
+
     fn update_task(&mut self) {
         let DomainState::Current(fix) = self.gps else {
             return;

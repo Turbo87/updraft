@@ -1,14 +1,12 @@
-mod replay;
+mod playback;
 mod server;
-#[cfg(test)]
-mod traffic_test;
 
-use crate::replay::Replay;
 use anyhow::{Context as _, Result};
 use clap::Parser;
 use std::net::SocketAddr;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
+use time::UtcDateTime;
 use tokio::net::TcpListener;
 use tokio::sync::broadcast;
 use tracing::{info, warn};
@@ -17,6 +15,7 @@ use tracing_subscriber::Layer as _;
 use tracing_subscriber::filter::LevelFilter;
 use tracing_subscriber::layer::SubscriberExt as _;
 use tracing_subscriber::util::SubscriberInitExt as _;
+use updraft_replay::Replay;
 
 const BROADCAST_CAPACITY: usize = 64;
 
@@ -65,7 +64,7 @@ async fn main() -> Result<()> {
 
     tokio::select! {
         result = server::run(listener, sender.clone()) => result?,
-        result = replay.play(sender, skip, args.r#loop) => result?,
+        result = playback::play(&replay, sender, skip, args.r#loop) => result?,
     }
 
     Ok(())
@@ -80,7 +79,7 @@ async fn load_replay(path: &Path) -> Result<Replay> {
         let bytes = tokio::fs::read(path)
             .await
             .with_context(|| format!("failed to read {}", path.display()))?;
-        Ok(Replay::from_nmea(bytes)?)
+        Ok(Replay::from_nmea(bytes, UtcDateTime::now().date())?)
     } else {
         let bytes = tokio::fs::read(path)
             .await

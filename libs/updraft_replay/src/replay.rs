@@ -1,16 +1,12 @@
 use bytes::Bytes;
 use igcfile::{
-    BRecord, ExtensionValue, Extensions, GroundSpeed, HValue, InvalidExtensionValue,
-    OutsideAirTemperature, Policy, Reader, Record, Tlc, TotalEnergyVario, TrueAirspeed, TrueTrack,
-    WindDirection, WindSpeed,
+    BRecord, ExtensionValue, Extensions, GroundSpeed, HValue, InvalidExtensionValue, Line,
+    LineError, OutsideAirTemperature, Policy, Reader, Record, Tlc, TotalEnergyVario, TrueAirspeed,
+    TrueTrack, WindDirection, WindSpeed,
 };
-use indicatif::ProgressStyle;
 use std::time::Duration;
 use thiserror::Error;
-use time::UtcDateTime;
-use tokio::sync::broadcast;
-use tracing::{Instrument as _, Span, info, info_span};
-use tracing_indicatif::span_ext::IndicatifSpanExt as _;
+use time::{Date as CalendarDate, Month, UtcDateTime};
 use updraft_geo::LatLon;
 use updraft_nmea::{
     Date, EncodeError, Gga, GgaFixQuality, Lxwp0, Lxwp1, Message, Pgrmz, PgrmzFixDimension, Plxvs,
@@ -19,8 +15,14 @@ use updraft_nmea::{
 use updraft_units::{Angle, EllipsoidAltitude, Length, Speed};
 
 const DAY_MILLIS: i64 = 24 * 60 * 60 * 1_000;
-const HALF_DAY_MILLIS: i64 = 12 * 60 * 60 * 1_000;
 
+/// The longest time between a fix and the fixes that give its velocity.
+///
+/// A glider that circles turns a large part of a circle in a longer time. The
+/// straight line between the fixes then gives a speed that is much too low.
+const MAX_FIX_INTERVAL_MILLIS: i64 = 5_000;
+
+/// The NMEA bytes that a [`Replay`] delivers at one replay position.
 #[derive(Clone, Debug)]
 pub struct ReplayEvent {
     at: Duration,
@@ -28,24 +30,83 @@ pub struct ReplayEvent {
 }
 
 impl ReplayEvent {
-    pub fn new(at: Duration, payload: Bytes) -> Self {
+    fn new(at: Duration, payload: Bytes) -> Self {
         Self { at, payload }
     }
 
+    /// The replay position, which is the time since the start of the replay.
     pub fn at(&self) -> Duration {
         self.at
     }
 
+    /// The bytes of all NMEA sentences at this position, in file order.
+    ///
+    /// Bytes of an NMEA file can contain line noise and incomplete sentences.
     pub fn payload(&self) -> &Bytes {
         &self.payload
     }
 }
 
+/// A recorded flight as a timed sequence of NMEA bytes.
+///
+/// Each position in a replay is the time since its first timestamp. The file
+/// times set the positions, so playback at their pace has the speed of the
+/// flight.
 #[derive(Clone, Debug)]
 pub struct Replay {
+    start: UtcDateTime,
     events: Vec<ReplayEvent>,
     duration: Duration,
     warnings: Vec<String>,
+}
+
+/// The time of one RMC or GGA sentence in an NMEA file.
+struct NmeaAnchor {
+    /// The byte position of the sentence in the file.
+    offset: usize,
+    time: Time,
+    /// The date, which only an RMC sentence with a valid fix supplies.
+    ///
+    /// A receiver without a fix can send a wrong date. A date in the future
+    /// would hold the complete flight at one replay position.
+    date: Option<CalendarDate>,
+}
+
+impl NmeaAnchor {
+    fn from_message(message: &Message, offset: usize) -> Option<Self> {
+        let (time, date) = match message {
+            Message::Rmc(rmc) => {
+                let date = rmc.date.filter(|_| rmc.status == RmcStatus::Active);
+                (rmc.utc_time?, date.and_then(calendar_date))
+            }
+            Message::Gga(gga) => (gga.utc_time?, None),
+            _ => return None,
+        };
+        Some(Self { offset, time, date })
+    }
+
+    /// The milliseconds since the Unix epoch, if the sentence has a date.
+    fn dated_millis(&self) -> Option<i64> {
+        self.date.map(|date| unix_millis(date, self.time))
+    }
+}
+
+fn calendar_date(date: Date) -> Option<CalendarDate> {
+    let month = Month::try_from(date.month).ok()?;
+    CalendarDate::from_calendar_date(i32::from(date.year), month, date.day).ok()
+}
+
+/// Returns the milliseconds since the Unix epoch.
+fn unix_millis(date: CalendarDate, time: Time) -> i64 {
+    date.midnight().as_utc().unix_timestamp() * 1_000
+        + i64::from(time.milliseconds_since_midnight())
+}
+
+/// Returns the instant within 12 hours of `reference` that has the given time
+/// of day, in milliseconds since the Unix epoch.
+fn nearest_with_time_of_day(reference: i64, time: Time) -> i64 {
+    let offset = i64::from(time.milliseconds_since_midnight()) - reference;
+    reference + (offset + DAY_MILLIS / 2).rem_euclid(DAY_MILLIS) - DAY_MILLIS / 2
 }
 
 /// Builds one monotonic replay timeline from UTC timestamps.
@@ -56,17 +117,8 @@ pub struct Replay {
 ///    replay event times monotonic.
 /// 2. It subtracts the first scheduled timestamp. This makes the first event
 ///    replay position zero.
-///
-/// NMEA times have no date. [`ReplayTimeline::schedule_time_of_day()`] first
-/// adds one day for each midnight crossing. The IGC reader dates IGC records
-/// itself.
 #[derive(Default)]
 struct ReplayTimeline {
-    /// The previous raw NMEA time of day. Midnight detection uses this
-    /// unclamped value.
-    previous_clock_millis: Option<i64>,
-    /// One day for each midnight crossing detected in NMEA input order.
-    day_offset_millis: i64,
     /// The last scheduled timestamp after regression clamping.
     scheduled_millis: Option<i64>,
     /// The first scheduled timestamp. Subtracting it produces replay positions.
@@ -84,24 +136,8 @@ struct TimelinePoint {
 }
 
 impl ReplayTimeline {
-    /// Schedules an NMEA time of day.
-    ///
-    /// A backward jump of more than 12 hours from the previous raw time of day
-    /// crosses midnight and adds one day.
-    fn schedule_time_of_day(&mut self, time: Time) -> TimelinePoint {
-        let clock_millis = i64::from(time.milliseconds_since_midnight());
-        let crossed_midnight = self.previous_clock_millis.is_some_and(|previous| {
-            previous > clock_millis && previous - clock_millis > HALF_DAY_MILLIS
-        });
-        if crossed_midnight {
-            self.day_offset_millis += DAY_MILLIS;
-        }
-        self.previous_clock_millis = Some(clock_millis);
-
-        self.schedule(self.day_offset_millis + clock_millis)
-    }
-
-    /// Schedules a timestamp in milliseconds and advances the timeline state.
+    /// Schedules a timestamp in milliseconds since the Unix epoch and advances
+    /// the timeline state.
     fn schedule(&mut self, millis: i64) -> TimelinePoint {
         let had_timestamp_regression = self.has_timestamp_regression;
         let scheduled_millis = match self.scheduled_millis {
@@ -122,9 +158,81 @@ impl ReplayTimeline {
         }
     }
 
+    /// The UTC time at replay position zero.
+    ///
+    /// Returns `None` before the first call of [`ReplayTimeline::schedule()`].
+    fn start(&self) -> Option<UtcDateTime> {
+        let nanos = i128::from(self.origin_millis?) * 1_000_000;
+        UtcDateTime::from_unix_timestamp_nanos(nanos).ok()
+    }
+
     /// Reports whether NMEA replay must emit its file-level regression warning.
     fn has_timestamp_regression(&self) -> bool {
         self.has_timestamp_regression
+    }
+}
+
+/// One valid fix of an IGC file.
+struct IgcFix {
+    line_number: usize,
+    /// The milliseconds since the Unix epoch.
+    millis: i64,
+    position: LatLon,
+}
+
+/// All valid fixes of an IGC file in file order, which give the velocities
+/// that the file does not contain.
+struct IgcFixes(Vec<IgcFix>);
+
+impl IgcFixes {
+    fn from_lines(lines: &[Result<Line, LineError>]) -> Self {
+        let fixes = lines
+            .iter()
+            .flatten()
+            .filter_map(|line| match &line.record {
+                Record::B(fix) if fix.valid => Some(IgcFix {
+                    line_number: line.number,
+                    millis: IgcTimestamp::new(line.timestamp?)?.millis,
+                    position: LatLon::from_degrees(fix.lat(), fix.lon()),
+                }),
+                _ => None,
+            });
+        Self(fixes.collect())
+    }
+
+    /// Derives the ground speed and the track at the fix on the given line.
+    ///
+    /// They come from the straight line between the fix before and the fix
+    /// after. Its direction is close to the track in a steady turn, while the
+    /// line from the fix before alone points to an earlier track. A fix that
+    /// is more than [`MAX_FIX_INTERVAL_MILLIS`] away does not count, and the
+    /// fix on the given line replaces it.
+    ///
+    /// Returns `None` without a usable fix before or after. The track is `None`
+    /// when the position does not change.
+    fn velocity_at(&self, line_number: usize) -> Option<(Speed, Option<Angle>)> {
+        let Self(fixes) = self;
+        let index = fixes
+            .binary_search_by_key(&line_number, |fix| fix.line_number)
+            .ok()?;
+        let fix = &fixes[index];
+        let usable = 0..=MAX_FIX_INTERVAL_MILLIS;
+        let start = fixes[..index]
+            .last()
+            .filter(|previous| usable.contains(&(fix.millis - previous.millis)))
+            .unwrap_or(fix);
+        let end = fixes
+            .get(index + 1)
+            .filter(|next| usable.contains(&(next.millis - fix.millis)))
+            .unwrap_or(fix);
+
+        let millis = u64::try_from(end.millis - start.millis).ok()?;
+        if millis == 0 {
+            return None;
+        }
+        let (distance, bearing) = start.position.distance_bearing(end.position);
+        let speed = distance / Duration::from_millis(millis);
+        Some((speed, (distance.as_meters() > 0.).then_some(bearing)))
     }
 }
 
@@ -158,6 +266,7 @@ impl IgcEventBuilder {
     fn add_fix(
         &mut self,
         fix: &BRecord,
+        fixes: &IgcFixes,
         line_number: usize,
         warnings: &mut Vec<String>,
         time: Time,
@@ -179,16 +288,25 @@ impl IgcEventBuilder {
             )
         };
 
-        let speed_over_ground = extension_value::<GroundSpeed>(extensions, line_number, warnings)
-            .map(Speed::from_kilometers_per_hour);
+        let speed_over_ground = if declares(extensions, GroundSpeed::CODE) {
+            extension_value::<GroundSpeed>(extensions, line_number, warnings)
+                .map(Speed::from_kilometers_per_hour)
+        } else {
+            fixes.velocity_at(line_number).map(|(speed, _)| speed)
+        };
+        let course_over_ground = if declares(extensions, TrueTrack::CODE) {
+            extension_value::<TrueTrack>(extensions, line_number, warnings)
+                .map(|track| Angle::from_degrees(f64::from(track)))
+        } else {
+            fixes.velocity_at(line_number).and_then(|(_, track)| track)
+        };
         let rmc = Rmc {
             talker: Talker::Gps,
             utc_time: Some(time),
             status: rmc_status,
             position: Some(position),
             speed_over_ground,
-            course_over_ground: extension_value::<TrueTrack>(extensions, line_number, warnings)
-                .map(|track| Angle::from_degrees(f64::from(track))),
+            course_over_ground,
             date: Some(date),
             magnetic_variation: None,
             mode: None,
@@ -304,6 +422,7 @@ impl IgcEventBuilder {
     }
 }
 
+/// The error for a file or a position that a [`Replay`] cannot use.
 #[derive(Clone, Copy, Debug, Error, PartialEq, Eq)]
 pub enum ReplayError {
     #[error("NMEA file has no valid RMC or GGA timestamp")]
@@ -317,16 +436,28 @@ pub enum ReplayError {
 }
 
 impl Replay {
-    pub fn from_nmea(bytes: Vec<u8>) -> Result<Self, ReplayError> {
+    /// Divides an NMEA file into events at its RMC and GGA times.
+    ///
+    /// The payloads of all events together are the unchanged bytes of the
+    /// file. An event starts at a sentence with a later time. Sentences without
+    /// a time stay in the event before them. Bytes before the first time belong
+    /// to the first event.
+    ///
+    /// The dates come from the RMC sentences with a valid fix. A time without a
+    /// date is at most 12 hours from the time before it. A file without a date
+    /// starts on `load_date`, which is the UTC date when the caller loads the
+    /// file.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`ReplayError::MissingTimestamp`] when no RMC or GGA sentence
+    /// has a time.
+    pub fn from_nmea(bytes: Vec<u8>, load_date: CalendarDate) -> Result<Self, ReplayError> {
         let source = Bytes::from(bytes);
         let source_len = source.len();
         let mut input = source.as_ref();
-        let mut events = Vec::new();
-        let mut event_time = None;
-        let mut range_start = 0;
-        let mut timeline = ReplayTimeline::default();
+        let mut anchors = Vec::new();
 
-        // Build events while the parser advances through the source.
         loop {
             let input_offset = source_len - input.len();
             // The parser consumes leading line breaks. Record the frame start first.
@@ -336,39 +467,44 @@ impl Replay {
                     .position(|byte| !matches!(byte, b'\r' | b'\n'))
                     .unwrap_or(input.len());
 
-            let time = match parse(&mut input) {
-                Step::Frame(Message::Rmc(rmc)) => rmc.utc_time,
-                Step::Frame(Message::Gga(gga)) => gga.utc_time,
-                Step::Incomplete => break,
-                _ => None,
-            };
-
-            if let Some(time) = time {
-                let anchor_time = timeline.schedule_time_of_day(time).at;
-
-                match event_time {
-                    None => event_time = Some(anchor_time),
-                    Some(current) if anchor_time > current => {
-                        events.push(ReplayEvent::new(
-                            current,
-                            source.slice(range_start..frame_offset),
-                        ));
-                        range_start = frame_offset;
-                        event_time = Some(anchor_time);
-                    }
-                    // Equal or clamped anchors remain in the current event.
-                    Some(_) => {}
+            match parse(&mut input) {
+                Step::Frame(message) => {
+                    anchors.extend(NmeaAnchor::from_message(&message, frame_offset));
                 }
+                Step::Rejected(_) => {}
+                Step::Incomplete => break,
             }
         }
 
-        let duration = event_time.ok_or(ReplayError::MissingTimestamp)?;
-        events.push(ReplayEvent::new(
-            duration,
-            source.slice(range_start..source_len),
-        ));
+        let first_time = anchors.first().ok_or(ReplayError::MissingTimestamp)?.time;
+        // The first date also dates the times before it.
+        let mut millis = anchors
+            .iter()
+            .find_map(NmeaAnchor::dated_millis)
+            .unwrap_or_else(|| unix_millis(load_date, first_time));
+
+        let mut timeline = ReplayTimeline::default();
+        let mut events = Vec::new();
+        let mut duration = Duration::ZERO;
+        let mut range_start = 0;
+
+        for anchor in anchors {
+            millis = anchor
+                .dated_millis()
+                .unwrap_or_else(|| nearest_with_time_of_day(millis, anchor.time));
+            let at = timeline.schedule(millis).at;
+            // Equal or clamped anchors remain in the current event.
+            if at > duration {
+                let payload = source.slice(range_start..anchor.offset);
+                events.push(ReplayEvent::new(duration, payload));
+                range_start = anchor.offset;
+                duration = at;
+            }
+        }
+        events.push(ReplayEvent::new(duration, source.slice(range_start..)));
 
         Ok(Self {
+            start: timeline.start().ok_or(ReplayError::MissingTimestamp)?,
             events,
             duration,
             warnings: timeline
@@ -379,6 +515,20 @@ impl Replay {
         })
     }
 
+    /// Converts the records of an IGC file to NMEA sentences.
+    ///
+    /// The conversion derives the ground speed and the track from the positions
+    /// when the file does not declare the `GSP` or `TRT` extension.
+    ///
+    /// The conversion skips records and fields that it cannot use. Most of them
+    /// add an entry to [`Replay::warnings()`].
+    ///
+    /// # Errors
+    ///
+    /// - [`ReplayError::MissingFix`] when the file has no usable `B` record
+    ///   after a `DTE` header.
+    /// - [`ReplayError::Encode`] when the recorder identification does not fit
+    ///   in an LXWP1 sentence.
     pub fn from_igc(input: impl Into<Bytes>) -> Result<Self, ReplayError> {
         let mut events = Vec::<ReplayEvent>::new();
         let mut event_builder = None;
@@ -387,7 +537,10 @@ impl Replay {
         let mut has_fix = false;
         let mut warnings = Vec::new();
 
-        for line in Reader::new(input, Policy::lenient()) {
+        let lines: Vec<_> = Reader::new(input, Policy::lenient()).collect();
+        let fixes = IgcFixes::from_lines(&lines);
+
+        for line in lines {
             let line = match line {
                 Ok(line) => line,
                 Err(error) => {
@@ -469,6 +622,7 @@ impl Replay {
                     )
                     .add_fix(
                         &fix,
+                        &fixes,
                         line_number,
                         &mut warnings,
                         timestamp.time,
@@ -531,24 +685,39 @@ impl Replay {
         );
 
         Ok(Self {
+            start: timeline.start().ok_or(ReplayError::MissingFix)?,
             events,
             duration,
             warnings,
         })
     }
 
+    /// The UTC time at replay position zero.
+    pub fn start(&self) -> UtcDateTime {
+        self.start
+    }
+
+    /// All events, with positions that strictly increase from zero.
     pub fn events(&self) -> &[ReplayEvent] {
         &self.events
     }
 
+    /// The position of the last event.
     pub fn duration(&self) -> Duration {
         self.duration
     }
 
+    /// Messages about the parts of the file that the replay changed or skipped.
     pub fn warnings(&self) -> &[String] {
         &self.warnings
     }
 
+    /// Returns the events at or after the position `skip`.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`ReplayError::SkipExceedsDuration`] when `skip` is after the
+    /// last event.
     pub fn events_from(&self, skip: Duration) -> Result<&[ReplayEvent], ReplayError> {
         if skip > self.duration {
             return Err(ReplayError::SkipExceedsDuration {
@@ -559,44 +728,6 @@ impl Replay {
 
         let first = self.events.partition_point(|event| event.at < skip);
         Ok(&self.events[first..])
-    }
-
-    pub async fn play(
-        &self,
-        sender: broadcast::Sender<Bytes>,
-        skip: Duration,
-        loop_playback: bool,
-    ) -> Result<(), ReplayError> {
-        let mut first_pass = true;
-
-        loop {
-            let events = if first_pass {
-                self.events_from(skip)?
-            } else {
-                self.events()
-            };
-            let first_time = events[0].at();
-            let span = replay_span(self.duration(), first_time);
-
-            async {
-                let mut previous = first_time;
-                for event in events {
-                    tokio::time::sleep(event.at() - previous).await;
-                    let payload = event.payload().clone();
-                    info!("{}", String::from_utf8_lossy(payload.as_ref()).trim_end());
-                    let _ = sender.send(payload);
-                    set_progress(&Span::current(), event.at(), self.duration());
-                    previous = event.at();
-                }
-            }
-            .instrument(span)
-            .await;
-
-            if !loop_playback {
-                return Ok(());
-            }
-            first_pass = false;
-        }
     }
 }
 
@@ -817,6 +948,12 @@ fn extension_value<T: ExtensionValue>(
     declared_extension_value(extensions, T::CODE, value, line_number, warnings)
 }
 
+/// Reports whether the layout declares the extension `code`.
+fn declares(extensions: &Extensions, code: Tlc) -> bool {
+    let entries = extensions.layout().entries();
+    entries.iter().any(|entry| entry.code == code)
+}
+
 /// Returns the value of the extension `code`, and warns when the layout
 /// declares `code` but the record holds no value for it.
 ///
@@ -829,47 +966,13 @@ fn declared_extension_value<T>(
     line_number: usize,
     warnings: &mut Vec<String>,
 ) -> Option<T> {
-    let declared = extensions
-        .layout()
-        .entries()
-        .iter()
-        .any(|entry| entry.code == code);
-    if declared && value.is_none() {
+    if value.is_none() && declares(extensions, code) {
         warnings.push(format!(
             "IGC line {line_number}: invalid {code} extension",
             code = code.as_str()
         ));
     }
     value
-}
-
-fn replay_span(duration: Duration, position: Duration) -> Span {
-    let span = info_span!("replay");
-    let style = ProgressStyle::default_bar()
-        .template("{msg} {bar:40.cyan/blue}")
-        .expect("valid replay progress template");
-    span.pb_set_style(&style);
-    span.pb_set_length(duration.as_secs());
-    set_progress(&span, position, duration);
-    span.pb_set_finish_message("Replay completed");
-    span
-}
-
-fn set_progress(span: &Span, position: Duration, duration: Duration) {
-    span.pb_set_position(position.as_secs());
-    span.pb_set_message(&format!(
-        "{} / {}",
-        display_duration(position),
-        display_duration(duration),
-    ));
-}
-
-fn display_duration(duration: Duration) -> String {
-    let total_seconds = duration.as_secs();
-    let hours = total_seconds / 3_600;
-    let minutes = total_seconds / 60 % 60;
-    let seconds = total_seconds % 60;
-    format!("{hours:02}:{minutes:02}:{seconds:02}")
 }
 
 #[cfg(test)]
@@ -879,8 +982,11 @@ mod tests {
     use claims::{assert_none, assert_ok, assert_some, assert_some_eq};
     use std::assert_matches;
 
+    /// The load date for tests that do not use it.
+    const ANY_DATE: CalendarDate = UtcDateTime::UNIX_EPOCH.date();
     const BASIC: &[u8] = include_bytes!("../../../testdata/nmea/basic.nmea");
     const BASIC_IGC: &str = include_str!("../../../testdata/igc/basic.igc");
+    const WAVE_IGC: &str = include_str!("../../../testdata/weglide_1015312.igc");
     const REPRESENTATIVE_IGC: &str = include_str!("../../../testdata/weglide_1141558.igc");
 
     #[test]
@@ -952,6 +1058,107 @@ mod tests {
             rmc.course_over_ground.map(|track| track.as_degrees()),
             271.0
         );
+    }
+
+    #[test]
+    fn derives_igc_velocity_from_the_fixes_on_both_sides() {
+        let replay = assert_ok!(Replay::from_igc(
+            "HFDTE040726\n\
+             B1200000000000N00000000EA0000000100\n\
+             B1200010000030N00000000EA0000000100\n\
+             B1200020000030N00000030EA0000000100\n"
+        ));
+
+        insta::assert_snapshot!(velocities(replay.events()), @r"
+        55.3 m/s 0.0°
+        39.2 m/s 45.2°
+        55.7 m/s 90.0°
+        ");
+    }
+
+    #[test]
+    fn derives_igc_velocity_only_from_fixes_within_five_seconds() {
+        let replay = assert_ok!(Replay::from_igc(
+            "HFDTE040726\n\
+             B1200000000000N00000000EA0000000100\n\
+             B1200050000150N00000000EA0000000100\n\
+             B1200110000150N00000180EA0000000100\n"
+        ));
+
+        insta::assert_snapshot!(velocities(replay.events()), @r"
+        55.3 m/s 0.0°
+        55.3 m/s 0.0°
+        - -
+        ");
+    }
+
+    #[test]
+    fn derives_igc_velocity_only_from_valid_fixes() {
+        let replay = assert_ok!(Replay::from_igc(
+            "HFDTE040726\n\
+             B1200000000000N00000000EA0000000100\n\
+             B1200010000500N00000000EV0000000100\n\
+             B1200020000060N00000000EA0000000100\n"
+        ));
+
+        insta::assert_snapshot!(velocities(replay.events()), @r"
+        55.3 m/s 0.0°
+        - -
+        55.3 m/s 0.0°
+        ");
+    }
+
+    #[test]
+    fn derives_no_igc_velocity_across_a_time_regression() {
+        let replay = assert_ok!(Replay::from_igc(
+            "HFDTE040726\n\
+             B1200010000000N00000000EA0000000100\n\
+             B1200000000030N00000000EA0000000100\n\
+             B1200000000060N00000000EA0000000100\n"
+        ));
+
+        insta::assert_snapshot!(velocities(replay.events()), @r"
+        - -
+        - -
+        - -
+        ");
+    }
+
+    #[test]
+    fn derives_no_igc_track_without_movement() {
+        let replay = assert_ok!(Replay::from_igc(
+            "HFDTE040726\n\
+             B1200000000000N00000000EA0000000100\n\
+             B1200010000000N00000000EA0000000100\n"
+        ));
+
+        insta::assert_snapshot!(velocities(replay.events()), @r"
+        0.0 m/s -
+        0.0 m/s -
+        ");
+    }
+
+    #[test]
+    fn derives_only_velocity_values_that_the_igc_file_does_not_declare() {
+        let replay = assert_ok!(Replay::from_igc(
+            "HFDTE040726\n\
+             I013638GSP\n\
+             B1200000000000N00000000EA0000000100036\n\
+             B1200010000030N00000000EA0000000100abc\n"
+        ));
+
+        insta::assert_snapshot!(velocities(replay.events()), @r"
+        10.0 m/s 0.0°
+        - 0.0°
+        ");
+    }
+
+    #[test]
+    fn derives_the_velocity_of_a_recorded_igc_flight() {
+        let without_velocity = WAVE_IGC.replacen("GSP", "XGS", 1).replacen("TRT", "XTR", 1);
+        let replay = assert_ok!(Replay::from_igc(without_velocity));
+
+        insta::assert_snapshot!(velocities(replay.events().iter().step_by(500)));
     }
 
     #[test]
@@ -1082,29 +1289,6 @@ mod tests {
         for event in replay.events() {
             first_lxwp1(event);
         }
-    }
-
-    #[tokio::test(start_paused = true)]
-    async fn restarts_lxwp1_cadence_at_time_zero_when_replay_loops() {
-        let replay = assert_ok!(Replay::from_igc(
-            "HFDTE040726\n\
-             B1347495200000N00700000EA0304801000\n\
-             B1347505200000N00700000EA0304801000\n"
-        ));
-        let (sender, mut receiver) = broadcast::channel(4);
-        let playback = tokio::spawn(async move { replay.play(sender, Duration::ZERO, true).await });
-
-        let first = assert_ok!(receiver.recv().await);
-        parse_first_lxwp1(&first);
-
-        tokio::time::advance(Duration::from_secs(1)).await;
-        let last = assert_ok!(receiver.recv().await);
-        let mut input = last.as_ref();
-        assert_matches!(parse(&mut input), Step::Frame(Message::Rmc(_)));
-
-        let restarted = assert_ok!(receiver.recv().await);
-        parse_first_lxwp1(&restarted);
-        playback.abort();
     }
 
     #[test]
@@ -1428,7 +1612,7 @@ mod tests {
 
     #[test]
     fn builds_a_byte_preserving_schedule_and_applies_skip() {
-        let replay = assert_ok!(Replay::from_nmea(BASIC.to_vec()));
+        let replay = assert_ok!(Replay::from_nmea(BASIC.to_vec(), ANY_DATE));
 
         assert_eq!(
             event_times(&replay),
@@ -1458,7 +1642,7 @@ mod tests {
     fn advances_the_nmea_timeline_after_midnight() {
         let input = b"$GPRMC,235959.000,A,5049.38,N,00611.16,E,45.0,270.0,010126,,,A\r\n\
                       $GPRMC,000000.000,A,5049.40,N,00611.20,E,46.0,271.0,020126,,,A\r\n";
-        let replay = assert_ok!(Replay::from_nmea(input.to_vec()));
+        let replay = assert_ok!(Replay::from_nmea(input.to_vec(), ANY_DATE));
 
         assert_eq!(
             event_times(&replay),
@@ -1468,11 +1652,77 @@ mod tests {
     }
 
     #[test]
+    fn schedules_nmea_dates() {
+        let input = b"$GPRMC,120000,A,5049.38,N,00611.16,E,45.0,270.0,010126,,,A\r\n\
+                      $GPRMC,110000,A,5049.40,N,00611.20,E,46.0,271.0,030126,,,A\r\n";
+        let replay = assert_ok!(Replay::from_nmea(input.to_vec(), ANY_DATE));
+
+        assert_eq!(replay.start().to_string(), "2026-01-01 12:00:00.0 +00");
+        assert_eq!(
+            event_times(&replay),
+            [0, 47 * 60 * 60].map(Duration::from_secs)
+        );
+        assert!(replay.warnings().is_empty());
+    }
+
+    #[test]
+    fn clamps_an_nmea_timestamp_regression_across_midnight() {
+        let input = b"$GPRMC,000000,A,5049.38,N,00611.16,E,45.0,270.0,020126,,,A\r\n\
+                      $GPGGA,235959,5049.38,N,00611.16,E,1,08,1.0,200.0,M,47.0,M,,\r\n\
+                      $GPRMC,000001,A,5049.40,N,00611.20,E,46.0,271.0,020126,,,A\r\n";
+        let replay = assert_ok!(Replay::from_nmea(input.to_vec(), ANY_DATE));
+
+        assert_eq!(event_times(&replay), [0, 1].map(Duration::from_secs));
+        assert_eq!(replay.warnings(), ["NMEA replay timestamps moved backward"]);
+    }
+
+    #[test]
+    fn dates_nmea_times_before_the_first_date() {
+        let input = b"$GPGGA,235958,5049.38,N,00611.16,E,1,08,1.0,200.0,M,47.0,M,,\r\n\
+                      $GPRMC,000000,A,5049.40,N,00611.20,E,46.0,271.0,010126,,,A\r\n";
+        let replay = assert_ok!(Replay::from_nmea(input.to_vec(), ANY_DATE));
+
+        assert_eq!(replay.start().to_string(), "2025-12-31 23:59:58.0 +00");
+        assert_eq!(event_times(&replay), [0, 2].map(Duration::from_secs));
+    }
+
+    #[test]
+    fn starts_an_nmea_file_without_a_date_on_the_load_date() {
+        let input = b"$GPGGA,235959.5,5049.38,N,00611.16,E,1,08,1.0,200.0,M,47.0,M,,\r\n\
+                      $GPGGA,000000.5,5049.38,N,00611.16,E,1,08,1.0,200.0,M,47.0,M,,\r\n";
+        let load_date = assert_ok!(CalendarDate::from_ordinal_date(2026, 365));
+        let replay = assert_ok!(Replay::from_nmea(input.to_vec(), load_date));
+
+        assert_eq!(replay.start().to_string(), "2026-12-31 23:59:59.5 +00");
+        assert_eq!(event_times(&replay), [0, 1].map(Duration::from_secs));
+    }
+
+    #[test]
+    fn ignores_the_date_of_an_nmea_sentence_without_a_fix() {
+        let input = b"$GPRMC,120000,V,,,,,,,060180,,,N\r\n\
+                      $GPRMC,120001,A,5049.40,N,00611.20,E,46.0,271.0,010126,,,A\r\n";
+        let replay = assert_ok!(Replay::from_nmea(input.to_vec(), ANY_DATE));
+
+        assert_eq!(replay.start().to_string(), "2026-01-01 12:00:00.0 +00");
+        assert_eq!(event_times(&replay), [0, 1].map(Duration::from_secs));
+    }
+
+    #[test]
+    fn keeps_bytes_before_the_first_nmea_time_in_the_first_event() {
+        let input = b"$PGRMZ,1000,f,3\r\n\
+                      $GPRMC,120000,A,5049.38,N,00611.16,E,45.0,270.0,010126,,,A\r\n";
+        let replay = assert_ok!(Replay::from_nmea(input.to_vec(), ANY_DATE));
+
+        assert_eq!(event_times(&replay), [Duration::ZERO]);
+        assert_eq!(payload_text(&replay.events()[0]).as_bytes(), input);
+    }
+
+    #[test]
     fn clamps_a_small_nmea_timestamp_regression() {
         let input = b"$GPRMC,120001.000,A,5049.38,N,00611.16,E,45.0,270.0,010126,,,A\r\n\
                       $GPRMC,120000.000,A,5049.40,N,00611.20,E,46.0,271.0,010126,,,A\r\n\
                       $GPRMC,120002.000,A,5049.42,N,00611.24,E,47.0,272.0,010126,,,A\r\n";
-        let replay = assert_ok!(Replay::from_nmea(input.to_vec()));
+        let replay = assert_ok!(Replay::from_nmea(input.to_vec(), ANY_DATE));
 
         assert_eq!(
             event_times(&replay),
@@ -1483,7 +1733,7 @@ mod tests {
 
     #[test]
     fn rejects_a_file_without_a_timestamp() {
-        let error = Replay::from_nmea(b"$PGRMZ,1000,f,3\r\n".to_vec());
+        let error = Replay::from_nmea(b"$PGRMZ,1000,f,3\r\n".to_vec(), ANY_DATE);
         assert_matches!(error, Err(ReplayError::MissingTimestamp));
     }
 
@@ -1523,6 +1773,24 @@ mod tests {
             .collect()
     }
 
+    /// The ground speed and the track of each RMC sentence, one per line.
+    ///
+    /// The values are rounded, because the last digits of derived values differ
+    /// between platforms.
+    fn velocities<'a>(events: impl IntoIterator<Item = &'a ReplayEvent>) -> String {
+        let rmcs = events.into_iter().flat_map(rmc_messages);
+        let lines = rmcs.map(|rmc| {
+            let speed = rmc.speed_over_ground.map_or("-".to_owned(), |speed| {
+                format!("{:.1} m/s", speed.as_meters_per_second())
+            });
+            let track = rmc.course_over_ground.map_or("-".to_owned(), |track| {
+                format!("{:.1}°", track.as_degrees())
+            });
+            format!("{speed} {track}")
+        });
+        lines.collect::<Vec<_>>().join("\n")
+    }
+
     fn first_gga(event: &ReplayEvent) -> Gga {
         messages(event.payload())
             .find_map(|message| match message {
@@ -1540,11 +1808,7 @@ mod tests {
     }
 
     fn first_lxwp1(event: &ReplayEvent) -> Lxwp1 {
-        parse_first_lxwp1(event.payload())
-    }
-
-    fn parse_first_lxwp1(payload: &[u8]) -> Lxwp1 {
-        let mut input = payload;
+        let mut input = event.payload().as_ref();
         match parse(&mut input) {
             Step::Frame(Message::Lxwp1(lxwp1)) => lxwp1,
             step => panic!("expected LXWP1 frame, got {step:?}"),

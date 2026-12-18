@@ -2,9 +2,12 @@
 
 Status: Current development tool
 
-`updraft_replay` serves recorded flight data as a timed NMEA byte stream over
-TCP. It supports development and manual testing of Updraft device connections.
-It is not an in-application replay mode.
+The `updraft_replay` command-line tool serves recorded flight data as a timed
+NMEA byte stream over TCP. It supports development and manual testing of Updraft
+device connections. It is not an in-application replay mode.
+
+The library of the same crate loads the files. It also works without the `cli`
+feature, which builds the tool and is on by default.
 
 ## Run the server
 
@@ -38,9 +41,19 @@ stop playback for other clients.
 An `.nmea` file keeps its original bytes. Valid RMC or GGA UTC timestamps divide
 the bytes into replay events. The first timestamp defines replay time zero.
 
-The file must contain at least one valid timestamp. Midnight advances the
-timeline by one day. A smaller backward timestamp change stays at the current
-replay position and produces one warning.
+The file must contain at least one valid timestamp. RMC sentences with a valid
+fix supply the dates, so a later day in the same file keeps its distance in
+time. Dates from a receiver without a fix can be wrong, and the replay ignores
+them.
+
+A timestamp without a date gets the date that puts it nearest to the timestamp
+before it. The first date in the file also applies to the timestamps before it.
+A file without a date starts on the UTC date when the tool loads it. In such a
+file, data after a gap of more than 12 hours can stay at the old replay
+position.
+
+A backward timestamp change stays at the current replay position and produces
+one warning.
 
 ## IGC input
 
@@ -53,6 +66,14 @@ The conversion can produce RMC, GGA, PGRMZ, LXWP0, LXWP1, and PLXVS sentences.
 Available IGC fields determine which values appear. Unsupported records do not
 produce replay data. Invalid mapped records and fields produce warnings when a
 usable replay can continue.
+
+When the file does not declare the `GSP` or `TRT` extension, the conversion
+derives the missing ground speed or track. It uses the straight line between the
+valid fix before and the valid fix after, because this direction stays close to
+the track in a turn. The first and the last fix have only one such neighbor. A
+neighbor more than 5 seconds away does not count, so a file with a longer fix
+interval gives no derived values. The derived track is empty while the position
+does not change.
 
 The IGC reader dates each B and K record from the `DTE` header, also after
 midnight UTC. IGC playback then clamps backward time steps like NMEA playback.

@@ -121,7 +121,7 @@ pub use load::{
 };
 pub use mass::{InvalidPositiveMass, PositiveMass};
 pub use ownship::{DomainState, GpsSnapshot, Selected, SourceId, Timed};
-pub use position_jump::PositionJumpCheck;
+pub use position_jump::{PositionCheck, PositionJumpCheck};
 pub use qnh::{InvalidQnh, Qnh};
 pub use recording::{FlightBoundaryQuestion, Sample, StoredSample};
 pub use seat_layout::SeatLayout;

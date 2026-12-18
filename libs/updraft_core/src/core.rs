@@ -617,7 +617,8 @@ impl Core {
     fn update_sensor_fusion(&mut self) {
         if let DomainState::Current(fix) = self.gps
             && let Some(utc) = self.fix_utc(fix)
-            && let Some(distance) = self.position_jump_check.observe(utc, fix.value.position)
+            && let crate::PositionCheck::Jump(distance) =
+                self.position_jump_check.observe(utc, fix.value.position)
         {
             self.sensor_fusion.reset();
             let meters = distance.as_meters();

@@ -294,7 +294,8 @@ Refresh runs while the application process is alive, including during Android
 background operation. Android resume events check for an overdue refresh.
 One worker serializes downloads. Closing the process stops refresh.
 
-Requests have a 30-second timeout and an 8 MiB response limit. The shell validates
+Requests accept gzip compression to reduce mobile data use. They have a 30-second
+timeout and an 8 MiB limit for the decompressed response. The shell validates
 the JSON before atomic file replacement and core publication. It rejects empty
 files, invalid IDs, and duplicate IDs. HTTP, parsing, and storage failures retain
 the previous database and are logged without a user notification. A missing or

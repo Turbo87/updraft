@@ -38,6 +38,7 @@ mod task;
 mod terrain;
 #[cfg(test)]
 mod test_support;
+mod topic_router;
 mod trail_resource;
 // A session only exists on Android. `test` keeps the adapter, and the tests
 // that pin the wire contract it implements, compiling on the host.
@@ -278,12 +279,9 @@ pub fn run() {
                 tracing::warn!(%error, "Could not scan offline terrain directory");
                 terrain::Terrain::default()
             });
+            let elevations = terrain.elevation_lookups();
             app.manage(Arc::new(Mutex::new(terrain)));
 
-            // `setup` runs on the main thread outside any runtime context,
-            // so `tokio::spawn` inside the driver would panic. Enter Tauri's
-            // runtime for the call rather than making the driver depend on
-            // Tauri to spawn itself.
             let debug_recordings = data_directory.join("debug-recordings");
             debug_recording::remove_old_recordings(
                 &debug_recordings,
@@ -296,8 +294,6 @@ pub fn run() {
             let (handle, contest_worker) = {
                 let app_handle = app.handle().clone();
                 let transport_recorder = recorder.clone();
-                let runtime = tauri::async_runtime::handle();
-                let _guard = runtime.inner().enter();
                 let recording_path = data_directory.join("state.sqlite");
                 let (recording, record) = flight_recording::load(
                     recording_path.clone(),
@@ -305,7 +301,7 @@ pub fn run() {
                 );
                 app.manage(flight_recording::FlightRecordingPath(recording_path));
                 let (contest_worker, score) = contest::ContestWorker::new(&recording);
-                let handle = driver::Driver::spawn(
+                let handle = driver::Driver::start(
                     driver::StoredState {
                         settings: snapshot,
                         aircraft,
@@ -334,9 +330,11 @@ pub fn run() {
                             score(write);
                             record(write);
                         }),
+                        elevations,
                     },
                     std::time::Duration::from_millis(100),
-                );
+                    tauri::async_runtime::handle().inner().clone(),
+                )?;
                 (handle, contest_worker)
             };
             let contest_terrain = app.state::<Arc<Mutex<terrain::Terrain>>>().inner().clone();
@@ -412,15 +410,6 @@ pub fn run() {
             app.manage(waypoints::commands::WaypointCommandState::new(
                 waypoint_storage,
             ));
-            let elevation_terrain = app.state::<Arc<Mutex<terrain::Terrain>>>().inner().clone();
-            let elevation_driver = handle.clone();
-            tauri::async_runtime::spawn(async move {
-                if let Err(error) =
-                    terrain::watch_elevation(elevation_terrain, elevation_driver).await
-                {
-                    tracing::error!(%error, "Terrain elevation worker stopped");
-                }
-            });
             let network = watch::Sender::new(NetworkState::Unknown);
             #[cfg(target_os = "android")]
             start_network_reports(app.handle().clone(), network.clone());
@@ -434,6 +423,7 @@ pub fn run() {
             ogn.start(handle.clone(), network.subscribe());
             app.manage(handle);
             app.manage(page::Pages::default());
+            app.manage(topic_router::TopicRouter::start()?);
             app.manage(waypoints::arrival_stream::ArrivalStreams::default());
             app.manage(file_picker);
             app.manage(data_import::DataImportState::default());

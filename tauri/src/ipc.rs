@@ -2,6 +2,7 @@ use crate::airspace_storage::AirspaceStorage;
 use crate::driver::DriverHandle;
 use crate::file_picker::PickedFileBytes;
 use crate::page::Pages;
+use crate::topic_router::TopicRouter;
 use serde::Serialize;
 use std::sync::Arc;
 use tauri::ipc::Channel;
@@ -457,11 +458,9 @@ pub fn subscribe(
     channel: Channel<Topic>,
     handle: tauri::State<'_, DriverHandle>,
     pages: tauri::State<'_, Pages>,
+    router: tauri::State<'_, TopicRouter>,
 ) {
-    let page = pages.start();
-    handle.subscribe(Box::new(move |topic: &Topic| {
-        page.is_current() && channel.send(topic.clone()).is_ok()
-    }));
+    router.subscribe(&handle, pages.start(), channel);
 }
 
 #[tauri::command]
@@ -485,7 +484,6 @@ mod tests {
     use crate::test_support::{invoke, spawn_driver};
     use crate::waypoints::{commands::WaypointCommandState, storage::WaypointStorage};
     use serde_json::{Value, json};
-    use std::collections::BTreeSet;
     use std::time::Duration;
     use tauri::Manager;
     use tempfile::tempdir;
@@ -506,6 +504,7 @@ mod tests {
         tauri::test::mock_builder()
             .manage(navigation_file)
             .manage(Pages::default())
+            .manage(claims::assert_ok!(TopicRouter::start()))
             .manage(directory)
             .manage(handle)
             .plugin(tauri_plugin_updraft::init())
@@ -747,6 +746,7 @@ mod tests {
         let app = crate::test_support::capture_channels(move |body| sender.send(body).unwrap())
             .manage(handle.clone())
             .manage(Pages::default())
+            .manage(claims::assert_ok!(TopicRouter::start()))
             .invoke_handler(tauri::generate_handler![
                 subscribe,
                 start_new_flight,
@@ -780,11 +780,12 @@ mod tests {
             claims::assert_ok!(invoke(&app, answer, json!({})));
         }
 
-        let questions: Vec<_> = messages
-            .try_iter()
-            .filter(|message| message["topic"] == "flightBoundaryQuestion")
-            .map(|message| message["value"].clone())
-            .collect();
+        let questions: Vec<_> =
+            std::iter::from_fn(|| messages.recv_timeout(Duration::from_secs(5)).ok())
+                .filter(|message| message["topic"] == "flightBoundaryQuestion")
+                .map(|message| message["value"].clone())
+                .take(5)
+                .collect();
         insta::assert_json_snapshot!(questions);
     }
 
@@ -802,6 +803,7 @@ mod tests {
             })
             .manage(handle.clone())
             .manage(Pages::default())
+            .manage(claims::assert_ok!(TopicRouter::start()))
             .invoke_handler(tauri::generate_handler![subscribe])
             .build(tauri::test::mock_context(tauri::test::noop_assets()))
             .expect("the IPC test app should build");
@@ -810,10 +812,11 @@ mod tests {
             claims::assert_ok!(invoke(&app, "subscribe", body));
         }
 
-        // The driver handles messages in order, so this waits until both
-        // channels have received the current topics.
-        claims::assert_ok!(handle.send(updraft_core::GetGlideSnapshot).await);
-        receiver.try_iter().for_each(drop);
+        // The router sends in order, so no message for the first channel can
+        // follow a message for the second one.
+        let mut channel_ids =
+            std::iter::from_fn(|| receiver.recv_timeout(Duration::from_secs(5)).ok());
+        claims::assert_some!(channel_ids.find(|id| *id == 2));
 
         let fix = updraft_core::Fix {
             position: updraft_geo::LatLon::from_degrees(50., 6.),
@@ -825,8 +828,10 @@ mod tests {
         let input = updraft_core::InternalGps::new(fix);
         claims::assert_ok!(handle.send(input).await);
 
-        let channel_ids: BTreeSet<_> = receiver.try_iter().collect();
-        assert_eq!(channel_ids, BTreeSet::from([2]));
+        // This waits for the other current topics and for a topic of the fix.
+        let current_topics = updraft_core::Core::new(SettingsSnapshot::default()).topics();
+        let channel_ids: Vec<_> = channel_ids.take(current_topics.len()).collect();
+        assert_eq!(channel_ids, vec![2; current_topics.len()]);
     }
 
     #[tokio::test(flavor = "multi_thread")]

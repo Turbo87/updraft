@@ -67,7 +67,7 @@ Each source is either:
 The core stores the catalog and datasets behind immutable shared references.
 Each catalog replacement advances the process-local generation. The query
 returns the catalog and its generation from one snapshot. It does not clone or
-serialize geometry on the driver task.
+serialize geometry on the driver thread.
 
 ## Storage
 

@@ -88,12 +88,18 @@ clock or depend on test sleeps.
 
 ## Driver and shell
 
-One Tauri driver task owns the mutable core. It also owns the subscriber list
-and active transport workers. Inputs enter through a typed `DriverHandle`.
+One driver thread owns the mutable core. It also owns the subscriber list and
+active transport workers. Terrain lookups and slow work in the async runtime
+therefore do not delay each other. Inputs enter through a typed `DriverHandle`.
 
-The driver applies inputs in order. It dispatches every returned effect before
-it completes the input response. A new subscriber immediately receives the
-current value of every topic.
+The driver applies inputs in order. It dispatches every returned effect and looks
+up the terrain elevation at new positions before it completes the input response.
+A new subscriber immediately receives the current value of every topic.
+
+The topic router is the only sender of topics to the webview. The driver adds the
+topics to its queue and never waits for the webview. The router thread sends them
+in order and discards the waiting topics of a page that a new page has replaced.
+See [ADR 0008](adr/0008-drivers-publish-to-the-webview-through-one-router.md).
 
 The shell owns work that crosses a process or platform boundary. This includes:
 
@@ -152,7 +158,7 @@ when the `recordingStart` of the topic differs from the trail that it shows.
 It buffers the topic samples during the fetch and merges them with the resource
 by UTC. The browser test client serves the samples that a test supplies.
 
-Resource projection and serialization run outside the core driver task. The
+Resource projection and serialization run outside the driver thread. The
 core can own an immutable canonical dataset when domain queries need it. The
 shell owns platform storage and the frontend-specific resource representation.
 
@@ -226,18 +232,23 @@ elevation colours. The synchronous `updraft_terrain` crate owns read-only SQLite
 access, file validation, combined metadata, Terrarium decoding, interpolation,
 and the decoded tile cache. The shell selects files and runs blocking reads.
 Map tiles and numeric sampling have separate readers with the same files in the
-same order. The inventory lock also covers the sampling reader. The map reader has
-its own lock. A tile request holds the inventory lock only while it checks the
-generation and selects the map reader, so tile reads do not delay sampling.
+same order. Each reader has its own lock. A tile request holds the inventory lock
+only while it checks the generation and selects the map reader. Tile reads and
+inventory changes therefore do not delay sampling.
 Source changes invalidate the cached tiles and missing-tile results.
 The shell closes a file in both readers before it replaces or deletes the file.
-Each inventory change waits for running tile reads, closes all files, and opens the
-enabled files again before it publishes the new generation. Each generation has a
-new map reader. A tile request that still waits after the change finds its old
-reader empty and gets HTTP 404.
-A separate shell worker samples numeric terrain elevation
-at the selected GPS position. It sends position-associated results to the core,
-which publishes terrain elevation and AGL through the instruments topic.
+Each inventory change opens the enabled files again, replaces the files of both
+readers, and waits for running tile reads before it publishes the new generation.
+Sampling uses the previous files until the new files are open. While a file is
+replaced, it gives no elevation. Each generation has a new map reader. A tile
+request that still waits after the change finds its old reader empty and gets HTTP
+404.
+The driver samples numeric terrain elevation at the selected GPS position, the
+navigation target, and the pinned targets after each input that changes them. It
+applies the position-associated results to the core before it takes the next input.
+The core publishes terrain elevation and AGL through the instruments topic. The
+core creates the trail sample of a fix before this lookup, so the AGL in the
+`trail` topic uses the terrain elevation of an earlier fix.
 The terrain inventory retains disabled and unavailable files. Only active files
 contribute tiles and metadata. Startup validation establishes one tile size from
 the first valid enabled file with tiles and excludes incompatible files.

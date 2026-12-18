@@ -1,13 +1,16 @@
 use crate::flight_recording::{RecordingWrite, StoredRecording};
+use crate::terrain::{Elevation, ElevationLookups, ElevationTarget};
 use std::{
     collections::BTreeMap,
     time::{Duration, Instant},
 };
+use tokio::runtime::Handle;
 use tokio::sync::{mpsc, oneshot};
 use updraft_core::{
-    AircraftProfiles, AirspaceState, ConnectionSpec, Core, Effect, ExternalDeviceId, Input, Pilots,
-    RestoreRecording, RestoreValuesOfTheDay, SettingsSnapshot, Timestamp, Topic, Update,
-    UtcInstant, UtcTick, ValuesOfTheDay,
+    AircraftProfiles, AirspaceState, ConnectionSpec, Core, Effect, ExternalDeviceId, Input,
+    NavigationElevation, Pilots, PinnedTargetElevation, RestoreRecording, RestoreValuesOfTheDay,
+    SettingsSnapshot, TerrainElevation, Timestamp, Topic, Update, UtcInstant, UtcTick,
+    ValuesOfTheDay,
 };
 
 /// Receives every emitted topic. Returns `false` once its consumer is
@@ -62,7 +65,7 @@ impl Default for StoredState {
     }
 }
 
-/// The I/O that the driver does for the effects of the core.
+/// The I/O that the driver does for the core.
 pub struct Callbacks {
     pub open: OpenFn,
     pub persist_settings: PersistSettingsFn,
@@ -70,11 +73,12 @@ pub struct Callbacks {
     pub persist_pilots: PersistPilotsFn,
     pub persist_values_of_the_day: PersistValuesOfTheDayFn,
     pub record: RecordFn,
+    pub elevations: ElevationLookups,
 }
 
 #[cfg(test)]
 impl Default for Callbacks {
-    /// Ignores all effects.
+    /// Ignores all effects and has no terrain.
     fn default() -> Self {
         Self {
             open: Box::new(|_, _, _, _| Box::new(|| {})),
@@ -83,6 +87,7 @@ impl Default for Callbacks {
             persist_pilots: Box::new(|_| {}),
             persist_values_of_the_day: Box::new(|_| {}),
             record: Box::new(|_| {}),
+            elevations: crate::terrain::Terrain::default().elevation_lookups(),
         }
     }
 }
@@ -144,7 +149,8 @@ impl DriverHandle {
         Self { messages }
     }
 
-    /// Queues an input and waits until its effects are dispatched.
+    /// Queues an input and waits until its effects are dispatched. These include the terrain
+    /// elevations for its new positions.
     pub async fn send<I: Input>(&self, input: I) -> Result<I::Response, DriverStopped> {
         let (reply, response) = oneshot::channel();
         self.messages
@@ -177,7 +183,40 @@ struct DriverState {
 }
 
 impl DriverState {
+    /// Applies an input and then the terrain elevations for its new positions.
     fn apply<I: Input>(&mut self, input: I, at: Timestamp) -> I::Response {
+        let response = self.apply_to_core(input, at);
+        for elevation in self.callbacks.elevations.look_up(at) {
+            self.apply_elevation(elevation, at);
+        }
+        response
+    }
+
+    fn apply_elevation(&mut self, elevation: Elevation, at: Timestamp) {
+        let Elevation {
+            target,
+            position,
+            meters,
+        } = elevation;
+        match target {
+            ElevationTarget::Ownship => {
+                self.apply_to_core(TerrainElevation { position, meters }, at)
+            }
+            ElevationTarget::Navigation => {
+                self.apply_to_core(NavigationElevation { position, meters }, at)
+            }
+            ElevationTarget::Pin(id) => {
+                let input = PinnedTargetElevation {
+                    id,
+                    position,
+                    meters,
+                };
+                self.apply_to_core(input, at)
+            }
+        }
+    }
+
+    fn apply_to_core<I: Input>(&mut self, input: I, at: Timestamp) -> I::Response {
         let Update { effects, response } = self.core.apply(input, at);
         for effect in effects {
             self.dispatch(effect);
@@ -193,7 +232,10 @@ impl DriverState {
 
     fn dispatch(&mut self, effect: Effect) {
         match effect {
-            Effect::Emit(topic) => self.sinks.retain(|sink| sink(&topic)),
+            Effect::Emit(topic) => {
+                self.callbacks.elevations.observe(&topic);
+                self.sinks.retain(|sink| sink(&topic));
+            }
             Effect::PersistSettings(snapshot) => (self.callbacks.persist_settings)(snapshot),
             Effect::PersistAircraft(aircraft) => (self.callbacks.persist_aircraft)(aircraft),
             Effect::PersistPilots(pilots) => (self.callbacks.persist_pilots)(pilots),
@@ -224,7 +266,7 @@ impl DriverState {
 /// Owns the single mutable [`Core`] and the subscriber list, and drives
 /// both.
 ///
-/// Keeping subscribers inside the task means there is no shared state and
+/// Keeping subscribers inside the driver means there is no shared state and
 /// therefore no lock, and the current-topics reply needed on subscribe is
 /// just a local call.
 ///
@@ -236,20 +278,32 @@ impl DriverState {
 pub struct Driver;
 
 impl Driver {
-    /// Restores the stored state before the core starts any transport.
-    pub fn spawn(
+    /// Starts the driver on its own thread, so other work of the app does not delay the inputs.
+    ///
+    /// The driver restores the stored state before the core starts any transport. `runtime` runs
+    /// the tasks of the transports and must outlive the driver.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the operating system cannot start the thread.
+    pub fn start(
         state: StoredState,
         callbacks: Callbacks,
         tick_interval: Duration,
-    ) -> DriverHandle {
-        Self::spawn_task(state, callbacks, tick_interval).0
+        runtime: Handle,
+    ) -> std::io::Result<DriverHandle> {
+        let (handle, driver) = Self::create(state, callbacks, tick_interval);
+        let thread = std::thread::Builder::new().name("driver".to_owned());
+        thread.spawn(move || runtime.block_on(driver))?;
+        Ok(handle)
     }
 
-    fn spawn_task(
+    /// Returns a handle and the future that runs the driver.
+    fn create(
         state: StoredState,
         callbacks: Callbacks,
         tick_interval: Duration,
-    ) -> (DriverHandle, tokio::task::JoinHandle<()>) {
+    ) -> (DriverHandle, impl Future<Output = ()> + Send + 'static) {
         let StoredState {
             settings,
             aircraft,
@@ -262,7 +316,7 @@ impl Driver {
         let handle = DriverHandle { messages: sender };
         let driver_handle = handle.clone();
 
-        let task = tokio::spawn(async move {
+        let driver = async move {
             let started = Instant::now();
             let mut state = DriverState {
                 core: Core::with_stored_state(settings, aircraft, pilots, airspace),
@@ -317,9 +371,9 @@ impl Driver {
                     }
                 }
             }
-        });
+        };
 
-        (handle, task)
+        (handle, driver)
     }
 }
 

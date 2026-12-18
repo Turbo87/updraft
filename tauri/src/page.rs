@@ -20,11 +20,11 @@
 //!
 //! The workaround becomes unnecessary when [`Channel::send`] fails in both cases.
 //! [Tauri issue 16668] covers the second case. To test a Tauri update, remove the
-//! workaround and log the result of [`Channel::send`] in [`subscribe`] on
+//! workaround and log the result of [`Channel::send`] in [`topic_router`] on
 //! Android. In both cases, the result for the previous page must be an error.
 //!
 //! [`Channel::send`]: tauri::ipc::Channel::send
-//! [`subscribe`]: crate::ipc::subscribe
+//! [`topic_router`]: crate::topic_router
 //! [Tauri issue 16668]: https://github.com/tauri-apps/tauri/issues/16668
 
 use std::sync::{

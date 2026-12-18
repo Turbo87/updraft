@@ -3,7 +3,7 @@ use crate::flight_recording::{self, FlightRecording};
 use crate::test_support::spawn_driver;
 use crate::values_of_the_day::ValuesOfTheDayFile;
 use approx::assert_abs_diff_eq;
-use claims::{assert_ok, assert_some, assert_some_eq};
+use claims::{assert_ge, assert_ok, assert_some, assert_some_eq};
 use std::{
     sync::{
         Arc,
@@ -24,6 +24,21 @@ use updraft_core::{
 const RMC: &[u8] = b"$GPRMC,120000.00,A,5049.38,N,00611.16,E,45.0,270.0,010126,,,A\r\n";
 const PATIENCE: Duration = Duration::from_secs(5);
 
+impl Driver {
+    /// Runs the driver as a task of the test runtime, so a paused clock also applies to it.
+    ///
+    /// The driver stops with the runtime.
+    pub fn spawn(
+        state: StoredState,
+        callbacks: Callbacks,
+        tick_interval: Duration,
+    ) -> DriverHandle {
+        let (handle, driver) = Self::create(state, callbacks, tick_interval);
+        tokio::spawn(driver);
+        handle
+    }
+}
+
 pub struct TestDriver {
     pub handle: DriverHandle,
     task: tokio::task::JoinHandle<()>,
@@ -42,7 +57,7 @@ pub fn spawn(
     persist: PersistSettingsFn,
     tick_interval: Duration,
 ) -> TestDriver {
-    let (handle, task) = Driver::spawn_task(
+    let (handle, driver) = Driver::create(
         StoredState {
             settings: snapshot,
             ..StoredState::default()
@@ -54,6 +69,7 @@ pub fn spawn(
         },
         tick_interval,
     );
+    let task = tokio::spawn(driver);
     TestDriver { handle, task }
 }
 
@@ -541,6 +557,29 @@ async fn start_asks_for_a_transport_per_configured_connection() {
     );
 }
 
+#[test]
+fn driver_opens_transports_on_its_own_thread_inside_the_runtime() {
+    let (sender, opened) = std::sync::mpsc::channel();
+    let callbacks = Callbacks {
+        open: Box::new(move |_, _, _, _| {
+            let thread = std::thread::current().name().map(str::to_owned);
+            assert_ok!(sender.send((thread, Handle::try_current().is_ok())));
+            Box::new(|| {})
+        }),
+        ..Callbacks::default()
+    };
+    let state = StoredState {
+        settings: snapshot(),
+        ..StoredState::default()
+    };
+    let tick_interval = Duration::from_secs(60);
+    let runtime = tauri::async_runtime::handle().inner().clone();
+    assert_ok!(Driver::start(state, callbacks, tick_interval, runtime));
+
+    let opened = assert_ok!(opened.recv_timeout(PATIENCE));
+    assert_eq!(opened, (Some("driver".to_owned()), true));
+}
+
 #[tokio::test]
 async fn transports_receive_the_position_of_their_device() {
     let snapshot = SettingsSnapshot {
@@ -629,6 +668,35 @@ async fn admitted_input_survives_a_dropped_response_receiver() {
             external_devices: snapshot().external_devices,
         })
     );
+}
+
+/// Occupies the driver for `duration` and reports the time that the driver gave it.
+struct Occupy {
+    duration: Duration,
+    at: oneshot::Sender<Timestamp>,
+}
+
+impl ErasedInput for Occupy {
+    fn run(self: Box<Self>, _driver: &mut DriverState, at: Timestamp) {
+        std::thread::sleep(self.duration);
+        assert_ok!(self.at.send(at));
+    }
+}
+
+#[tokio::test]
+async fn inputs_get_the_time_at_which_the_driver_takes_them() {
+    let handle = spawn_driver(snapshot(), no_airspace());
+    let occupy = |duration| {
+        let (at, time) = oneshot::channel();
+        let message = Message::Input(Box::new(Occupy { duration, at }));
+        assert_ok!(handle.messages.send(message).map_err(|_| DriverStopped));
+        time
+    };
+    let duration = Duration::from_millis(50);
+    let (first, second) = (occupy(duration), occupy(Duration::ZERO));
+
+    let (first, second) = (assert_ok!(first.await), assert_ok!(second.await));
+    assert_ge!(second.saturating_since(first), duration);
 }
 
 #[tokio::test]

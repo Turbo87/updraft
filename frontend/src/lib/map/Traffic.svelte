@@ -100,23 +100,15 @@
 
   let source: MapLibreGeoJSONSource | undefined = $state();
   let updateQueue = Promise.resolve();
+  let labelOptions = $derived({ altitudeUnit, verticalSpeedUnit, climbAverageMethod });
 
   $effect(() => {
     let activeSource = source;
-    let activeAltitudeUnit = altitudeUnit;
-    let activeVerticalSpeedUnit = verticalSpeedUnit;
-    let activeMethod = climbAverageMethod;
+    let activeOptions = labelOptions;
     if (!activeSource) return;
 
     updateQueue = updateQueue.then(() =>
-      activeSource.setData(
-        trafficFeatureCollection(
-          traffic.current.values(),
-          activeAltitudeUnit,
-          activeVerticalSpeedUnit,
-          activeMethod,
-        ),
-      ),
+      activeSource.setData(trafficFeatureCollection(traffic.current.values(), activeOptions)),
     );
   });
 
@@ -126,14 +118,7 @@
       if (!activeSource) return;
 
       updateQueue = updateQueue.then(() =>
-        applyTrafficSourceUpdate(
-          activeSource,
-          update,
-          currentTargets,
-          altitudeUnit,
-          verticalSpeedUnit,
-          climbAverageMethod,
-        ),
+        applyTrafficSourceUpdate(activeSource, update, currentTargets, labelOptions),
       );
     }),
   );
@@ -143,7 +128,7 @@
   id="traffic"
   maxzoom={24}
   promoteId="id"
-  data={trafficFeatureCollection([], 'm', 'm/s')}
+  data={{ type: 'FeatureCollection', features: [] }}
   bind:source
 >
   <CircleLayer

@@ -24,6 +24,13 @@ export type TrafficFeatureProperties = {
   label: string | null;
 };
 
+/** The settings that select the values and the units of a traffic label. */
+export type TrafficLabelOptions = {
+  altitudeUnit: AltitudeUnit;
+  verticalSpeedUnit: VerticalSpeedUnit;
+  climbAverageMethod: ClimbAverageMethod;
+};
+
 /** The traffic types that can climb in thermals. */
 const THERMAL_TRAFFIC_TYPES: TrafficType[] = ['unknown', 'glider', 'hangGlider', 'paraglider'];
 
@@ -43,10 +50,9 @@ export function trafficClimb(
 
 export function trafficFeature(
   target: PublishedTrafficTarget,
-  altitudeUnit: AltitudeUnit,
-  verticalSpeedUnit: VerticalSpeedUnit,
-  method: ClimbAverageMethod = 'smoothed20s',
+  options: TrafficLabelOptions,
 ): GeoJSON.Feature<GeoJSON.Point, TrafficFeatureProperties> {
+  let { altitudeUnit, verticalSpeedUnit, climbAverageMethod } = options;
   let altitude = target.altitudeMslMeters;
   let altitudeLabel =
     altitude === null
@@ -57,7 +63,7 @@ export function trafficFeature(
     target.broadcastIdentity?.registration ||
     target.flarmnet?.callSign ||
     target.flarmnet?.registration;
-  let climb = trafficClimb(target, method);
+  let climb = trafficClimb(target, climbAverageMethod);
   let climbValue =
     climb === null
       ? null
@@ -88,30 +94,22 @@ export function trafficFeature(
 
 export function trafficFeatureCollection(
   targets: Iterable<PublishedTrafficTarget>,
-  altitudeUnit: AltitudeUnit,
-  verticalSpeedUnit: VerticalSpeedUnit,
-  method: ClimbAverageMethod = 'smoothed20s',
+  options: TrafficLabelOptions,
 ): GeoJSON.FeatureCollection<GeoJSON.Point, TrafficFeatureProperties> {
   return {
     type: 'FeatureCollection',
-    features: Array.from(targets, (target) =>
-      trafficFeature(target, altitudeUnit, verticalSpeedUnit, method),
-    ),
+    features: Array.from(targets, (target) => trafficFeature(target, options)),
   };
 }
 
 export function trafficSourceDiff(
   delta: TrafficDelta,
-  altitudeUnit: AltitudeUnit,
-  verticalSpeedUnit: VerticalSpeedUnit,
-  method: ClimbAverageMethod = 'smoothed20s',
+  options: TrafficLabelOptions,
 ): GeoJSONSourceDiff {
   return {
     ...(delta.removed.length > 0 && { remove: delta.removed }),
     ...(delta.upserts.length > 0 && {
-      add: delta.upserts.map((target) =>
-        trafficFeature(target, altitudeUnit, verticalSpeedUnit, method),
-      ),
+      add: delta.upserts.map((target) => trafficFeature(target, options)),
     }),
   };
 }
@@ -120,14 +118,10 @@ export async function applyTrafficSourceUpdate(
   source: TrafficGeoJSONSource,
   update: TrafficUpdate,
   currentTargets: ReadonlyMap<string, PublishedTrafficTarget>,
-  altitudeUnit: AltitudeUnit,
-  verticalSpeedUnit: VerticalSpeedUnit,
-  method: ClimbAverageMethod = 'smoothed20s',
+  options: TrafficLabelOptions,
 ): Promise<void> {
   if (update.type === 'snapshot') {
-    await source.setData(
-      trafficFeatureCollection(currentTargets.values(), altitudeUnit, verticalSpeedUnit, method),
-    );
+    await source.setData(trafficFeatureCollection(currentTargets.values(), options));
     return;
   }
 
@@ -137,9 +131,7 @@ export async function applyTrafficSourceUpdate(
   });
 
   try {
-    await source.updateData(
-      trafficSourceDiff(update.value, altitudeUnit, verticalSpeedUnit, method),
-    );
+    await source.updateData(trafficSourceDiff(update.value, options));
   } catch (error) {
     sourceError ??= error;
   } finally {
@@ -149,7 +141,5 @@ export async function applyTrafficSourceUpdate(
   if (!sourceError) return;
 
   console.warn('Traffic source update failed. Rebuilding the source.', sourceError);
-  await source.setData(
-    trafficFeatureCollection(currentTargets.values(), altitudeUnit, verticalSpeedUnit, method),
-  );
+  await source.setData(trafficFeatureCollection(currentTargets.values(), options));
 }

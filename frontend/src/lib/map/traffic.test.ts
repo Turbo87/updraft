@@ -1,4 +1,5 @@
 import type { ErrorEvent } from 'maplibre-gl';
+import type { TrafficLabelOptions } from './traffic';
 
 import { describe, expect, it, vi } from 'vitest';
 
@@ -10,12 +11,17 @@ import {
   trafficSourceDiff,
 } from './traffic';
 
+const METRIC: TrafficLabelOptions = {
+  altitudeUnit: 'm',
+  verticalSpeedUnit: 'm/s',
+  climbAverageMethod: 'smoothed20s',
+};
+
 describe('trafficFeature', () => {
   it('projects a target with a whole-meter altitude label', () => {
     let feature = trafficFeature(
       trafficTarget('flarm:000123', { altitudeMslMeters: 200.4 }),
-      'm',
-      'm/s',
+      METRIC,
     );
 
     expect(feature).toMatchInlineSnapshot(`
@@ -44,8 +50,7 @@ describe('trafficFeature', () => {
   it('projects unknown track and altitude properties as null', () => {
     let feature = trafficFeature(
       trafficTarget('flarm:000123', { trackDegrees: null, altitudeMslMeters: null }),
-      'm',
-      'm/s',
+      METRIC,
     );
 
     expect(feature).toMatchInlineSnapshot(`
@@ -72,7 +77,7 @@ describe('trafficFeature', () => {
   });
 
   it('projects a target with a whole-foot altitude label', () => {
-    let feature = trafficFeature(trafficTarget('flarm:000123'), 'ft', 'm/s');
+    let feature = trafficFeature(trafficTarget('flarm:000123'), { ...METRIC, altitudeUnit: 'ft' });
 
     expect(feature.properties.label).toBe('656 ft');
   });
@@ -83,7 +88,7 @@ describe('trafficFeatureCollection', () => {
     let first = trafficTarget('flarm:000001');
     let second = trafficTarget('icao:000002');
 
-    expect(trafficFeatureCollection([first, second], 'm', 'm/s').features.length).toEqual(2);
+    expect(trafficFeatureCollection([first, second], METRIC).features.length).toEqual(2);
   });
 });
 
@@ -91,8 +96,8 @@ describe('trafficSourceDiff', () => {
   it('adds a new target', () => {
     let added = trafficTarget('flarm:000001');
 
-    expect(trafficSourceDiff({ upserts: [added], removed: [] }, 'm', 'm/s')).toEqual({
-      add: [trafficFeature(added, 'm', 'm/s')],
+    expect(trafficSourceDiff({ upserts: [added], removed: [] }, METRIC)).toEqual({
+      add: [trafficFeature(added, METRIC)],
     });
   });
 
@@ -106,8 +111,8 @@ describe('trafficSourceDiff', () => {
       altitudeMslMeters: 500,
     });
 
-    expect(trafficSourceDiff({ upserts: [updated], removed: [] }, 'm', 'm/s')).toEqual({
-      add: [trafficFeature(updated, 'm', 'm/s')],
+    expect(trafficSourceDiff({ upserts: [updated], removed: [] }, METRIC)).toEqual({
+      add: [trafficFeature(updated, METRIC)],
     });
   });
 
@@ -117,17 +122,17 @@ describe('trafficSourceDiff', () => {
       altitudeMslMeters: null,
     });
 
-    let diff = trafficSourceDiff({ upserts: [updated], removed: [] }, 'm', 'm/s');
+    let diff = trafficSourceDiff({ upserts: [updated], removed: [] }, METRIC);
 
     expect(diff).toEqual({
-      add: [trafficFeature(updated, 'm', 'm/s')],
+      add: [trafficFeature(updated, METRIC)],
     });
   });
 
   it('removes a target without another source operation', () => {
     let removed = 'flarm:000001';
 
-    expect(trafficSourceDiff({ upserts: [], removed: [removed] }, 'm', 'm/s')).toEqual({
+    expect(trafficSourceDiff({ upserts: [], removed: [removed] }, METRIC)).toEqual({
       remove: ['flarm:000001'],
     });
   });
@@ -146,12 +151,11 @@ describe('applyTrafficSourceUpdate', () => {
       source,
       { type: 'snapshot', value: [current] },
       new Map([['flarm:000002', current]]),
-      'm',
-      'm/s',
+      METRIC,
     );
 
     expect(source.setData).toHaveBeenCalledExactlyOnceWith(
-      trafficFeatureCollection([current], 'm', 'm/s'),
+      trafficFeatureCollection([current], METRIC),
     );
     expect(source.updateData).not.toHaveBeenCalled();
   });
@@ -169,11 +173,10 @@ describe('applyTrafficSourceUpdate', () => {
       source,
       { type: 'delta', value: delta },
       new Map([['flarm:000001', updated]]),
-      'm',
-      'm/s',
+      METRIC,
     );
 
-    expect(source.updateData).toHaveBeenCalledExactlyOnceWith(trafficSourceDiff(delta, 'm', 'm/s'));
+    expect(source.updateData).toHaveBeenCalledExactlyOnceWith(trafficSourceDiff(delta, METRIC));
     expect(source.setData).not.toHaveBeenCalled();
   });
 
@@ -193,8 +196,7 @@ describe('applyTrafficSourceUpdate', () => {
       source,
       { type: 'delta', value: { upserts: [updated], removed: [] } },
       new Map([['flarm:000001', updated]]),
-      'm',
-      'm/s',
+      METRIC,
     );
 
     expect(warn).toHaveBeenCalledExactlyOnceWith(
@@ -202,7 +204,7 @@ describe('applyTrafficSourceUpdate', () => {
       error,
     );
     expect(source.setData).toHaveBeenCalledExactlyOnceWith(
-      trafficFeatureCollection([updated], 'm', 'm/s'),
+      trafficFeatureCollection([updated], METRIC),
     );
 
     warn.mockRestore();
@@ -229,8 +231,7 @@ describe('applyTrafficSourceUpdate', () => {
       source,
       { type: 'delta', value: { upserts: [updated], removed: [] } },
       new Map([['flarm:000001', updated]]),
-      'm',
-      'm/s',
+      METRIC,
     );
 
     expect(warn).toHaveBeenCalledExactlyOnceWith(
@@ -238,7 +239,7 @@ describe('applyTrafficSourceUpdate', () => {
       error,
     );
     expect(source.setData).toHaveBeenCalledExactlyOnceWith(
-      trafficFeatureCollection([updated], 'm', 'm/s'),
+      trafficFeatureCollection([updated], METRIC),
     );
     expect(unsubscribe).toHaveBeenCalledOnce();
 
@@ -269,7 +270,7 @@ describe('traffic identity labels', () => {
           frequency: '',
         },
       });
-      expect(trafficFeature(traffic, 'm', 'm/s').properties.label).toBe(expected);
+      expect(trafficFeature(traffic, METRIC).properties.label).toBe(expected);
     },
   );
 
@@ -287,9 +288,9 @@ describe('traffic identity labels', () => {
       },
     });
 
-    expect(trafficFeature(traffic, 'm', 'm/s').properties.label).toBe('LIVE\n200 m');
+    expect(trafficFeature(traffic, METRIC).properties.label).toBe('LIVE\n200 m');
     traffic.broadcastIdentity = { registration: 'D-LIVE' };
-    expect(trafficFeature(traffic, 'm', 'm/s').properties.label).toBe('D-LIVE\n200 m');
+    expect(trafficFeature(traffic, METRIC).properties.label).toBe('D-LIVE\n200 m');
   });
 });
 
@@ -297,28 +298,32 @@ it('adds positive smoothed climb by default in the selected vertical-speed unit'
   let aircraft = trafficTarget('flarm:000123', {
     climb: { average20s: 1, average30s: 3, normalizedEma: 4, smoothed20s: 2.1 },
   });
-  expect(trafficFeature(aircraft, 'm', 'm/s').properties.label).toBe('200 m\n+2.1 m/s');
-  expect(trafficFeature(aircraft, 'm', 'kt').properties.label).toBe('200 m\n+4.1 kt');
-  expect(trafficFeature(aircraft, 'm', 'ft/min').properties.label).toBe('200 m\n+413 ft/min');
+  expect(trafficFeature(aircraft, METRIC).properties.label).toBe('200 m\n+2.1 m/s');
+  expect(trafficFeature(aircraft, { ...METRIC, verticalSpeedUnit: 'kt' }).properties.label).toBe(
+    '200 m\n+4.1 kt',
+  );
+  expect(
+    trafficFeature(aircraft, { ...METRIC, verticalSpeedUnit: 'ft/min' }).properties.label,
+  ).toBe('200 m\n+413 ft/min');
   for (let smoothed20s of [-1, 0, 0.01]) {
     aircraft.climb!.smoothed20s = smoothed20s;
-    expect(trafficFeature(aircraft, 'm', 'm/s').properties.label).toBe('200 m');
+    expect(trafficFeature(aircraft, METRIC).properties.label).toBe('200 m');
   }
   aircraft.climb!.smoothed20s = 2;
   aircraft.stale = true;
-  expect(trafficFeature(aircraft, 'm', 'm/s').properties.label).toBe('200 m');
+  expect(trafficFeature(aircraft, METRIC).properties.label).toBe('200 m');
 });
 
 it('switches the displayed method using estimates already on the target', () => {
   let aircraft = trafficTarget('flarm:000123', {
     climb: { average20s: 1, average30s: 3, normalizedEma: 2, smoothed20s: 4 },
   });
-  expect(trafficFeature(aircraft, 'm', 'm/s', 'average20s').properties.label).toBe(
-    '200 m\n+1.0 m/s',
-  );
-  expect(trafficFeature(aircraft, 'm', 'm/s', 'average30s').properties.label).toBe(
-    '200 m\n+3.0 m/s',
-  );
+  expect(
+    trafficFeature(aircraft, { ...METRIC, climbAverageMethod: 'average20s' }).properties.label,
+  ).toBe('200 m\n+1.0 m/s');
+  expect(
+    trafficFeature(aircraft, { ...METRIC, climbAverageMethod: 'average30s' }).properties.label,
+  ).toBe('200 m\n+3.0 m/s');
 });
 
 it.each([
@@ -342,8 +347,8 @@ it.each([
     climb: { average20s: 2, average30s: 2, normalizedEma: 2, smoothed20s: 2 },
   });
   for (let method of ['average20s', 'average30s', 'normalizedEma', 'smoothed20s'] as const) {
-    expect(trafficFeature(aircraft, 'm', 'm/s', method).properties.label).toBe(
-      showClimb ? '200 m\n+2.0 m/s' : '200 m',
-    );
+    expect(
+      trafficFeature(aircraft, { ...METRIC, climbAverageMethod: method }).properties.label,
+    ).toBe(showClimb ? '200 m\n+2.0 m/s' : '200 m');
   }
 });

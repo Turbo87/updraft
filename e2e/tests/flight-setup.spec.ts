@@ -168,12 +168,15 @@ test('enters the fuel capacity and then the fuel', async ({ page, app }) => {
 test('returns from the aircraft list to the page that opened it', async ({ page, app }) => {
   await app.open('/menu');
   await page.getByRole('link', { name: 'Flight setup' }).click();
+  // The Main Menu also has a link with the registration, and it shows until the navigation ends.
+  await expect(page.getByRole('heading', { name: 'Flight setup' })).toBeVisible();
   await page.getByRole('link', { name: 'D-1234' }).click();
   await page.getByRole('link', { name: 'Edit D-1234' }).click();
   await page.getByRole('link', { name: 'Back to the aircraft list' }).click();
   await page.getByRole('link', { name: 'Back to the flight setup' }).click();
 
   await page.getByRole('link', { name: 'Back to main menu' }).click();
+  await expect(page.getByRole('heading', { name: 'Main menu' })).toBeVisible();
   await page.getByRole('link', { name: 'D-1234' }).click();
   await expect(page.getByRole('link', { name: 'Back to main menu' })).toBeVisible();
 });
@@ -187,6 +190,8 @@ test('returns to the flight setup after a selection in the aircraft list', async
   await app.open('/menu');
   await app.emit({ topic: 'aircraft', value: fleet });
   await page.getByRole('link', { name: 'Flight setup' }).click();
+  // The Main Menu also has a link with the registration, and it shows until the navigation ends.
+  await expect(page.getByRole('heading', { name: 'Flight setup' })).toBeVisible();
   await page.getByRole('link', { name: 'D-0008' }).click();
   await page.getByRole('button', { name: 'Fly D-0008, 18 m' }).click();
 

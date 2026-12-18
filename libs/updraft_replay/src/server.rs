@@ -44,12 +44,13 @@ async fn write_client(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::replay::Replay;
+    use crate::playback::play;
     use claims::assert_ok;
     use std::time::Duration;
     use tokio::io::AsyncReadExt as _;
     use tokio::net::{TcpListener, TcpStream};
     use tokio::sync::broadcast;
+    use updraft_replay::Replay;
 
     const BASIC: &[u8] = include_bytes!("../../../testdata/nmea/basic.nmea");
 
@@ -74,9 +75,9 @@ mod tests {
         let server_sender = sender.clone();
         let server = tokio::spawn(async move { run(listener, server_sender).await });
 
-        let playback_sender = sender.clone();
+        let events = sender.clone();
         let playback =
-            tokio::spawn(async move { replay.play(playback_sender, Duration::ZERO, false).await });
+            tokio::spawn(async move { play(&replay, events, Duration::ZERO, false).await });
 
         tokio::task::yield_now().await;
         let mut first = TcpStream::connect(address)

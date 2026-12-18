@@ -7,18 +7,36 @@ license = "MIT OR Apache-2.0"
 [lints]
 workspace = true
 
+[features]
+default = ["cli"]
+# The command-line tool. Crates that use only the library turn the default
+# features off, so that they do not compile the dependencies of the tool.
+cli = [
+    "dep:anyhow",
+    "dep:clap",
+    "dep:indicatif",
+    "dep:tokio",
+    "dep:tracing",
+    "dep:tracing-indicatif",
+    "dep:tracing-subscriber",
+]
+
+[[bin]]
+name = "updraft_replay"
+required-features = ["cli"]
+
 [dependencies]
-anyhow = "=1.0.105"
+anyhow = { version = "=1.0.105", optional = true }
 bytes = "=1.12.2"
-clap = { version = "=4.6.10", features = ["derive"] }
-indicatif = "=0.18.6"
+clap = { version = "=4.6.10", optional = true, features = ["derive"] }
+indicatif = { version = "=0.18.6", optional = true }
 igcfile = { version = "=0.1.0", features = ["time"] }
 thiserror = "=2.0.21"
 time = { version = "=0.3.55", default-features = false }
-tokio = { version = "=1.54.2", features = ["fs", "io-util", "macros", "net", "rt-multi-thread", "sync", "time"] }
-tracing = "=0.1.45"
-tracing-indicatif = "=0.3.14"
-tracing-subscriber = "=0.3.24"
+tokio = { version = "=1.54.2", optional = true, features = ["fs", "io-util", "macros", "net", "rt-multi-thread", "sync", "time"] }
+tracing = { version = "=0.1.45", optional = true }
+tracing-indicatif = { version = "=0.3.14", optional = true }
+tracing-subscriber = { version = "=0.3.24", optional = true }
 updraft_egm96 = { path = "../updraft_egm96" }
 updraft_geo = { path = "../updraft_geo" }
 updraft_nmea = { path = "../updraft_nmea" }

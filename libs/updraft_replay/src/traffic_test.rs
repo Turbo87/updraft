@@ -1,4 +1,4 @@
-use crate::replay::Replay;
+use crate::Replay;
 use claims::{assert_ok, assert_some_eq};
 use updraft_core::{
     Bytes, ConnectionSpec, Core, ExternalDeviceConfig, ExternalDeviceId, SettingsSnapshot,

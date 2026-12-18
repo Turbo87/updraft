@@ -4,13 +4,9 @@ use igcfile::{
     OutsideAirTemperature, Policy, Reader, Record, Tlc, TotalEnergyVario, TrueAirspeed, TrueTrack,
     WindDirection, WindSpeed,
 };
-use indicatif::ProgressStyle;
 use std::time::Duration;
 use thiserror::Error;
 use time::UtcDateTime;
-use tokio::sync::broadcast;
-use tracing::{Instrument as _, Span, info, info_span};
-use tracing_indicatif::span_ext::IndicatifSpanExt as _;
 use updraft_geo::LatLon;
 use updraft_nmea::{
     Date, EncodeError, Gga, GgaFixQuality, Lxwp0, Lxwp1, Message, Pgrmz, PgrmzFixDimension, Plxvs,
@@ -21,6 +17,7 @@ use updraft_units::{Angle, EllipsoidAltitude, Length, Speed};
 const DAY_MILLIS: i64 = 24 * 60 * 60 * 1_000;
 const HALF_DAY_MILLIS: i64 = 12 * 60 * 60 * 1_000;
 
+/// The NMEA bytes that a [`Replay`] delivers at one replay position.
 #[derive(Clone, Debug)]
 pub struct ReplayEvent {
     at: Duration,
@@ -28,19 +25,28 @@ pub struct ReplayEvent {
 }
 
 impl ReplayEvent {
-    pub fn new(at: Duration, payload: Bytes) -> Self {
+    fn new(at: Duration, payload: Bytes) -> Self {
         Self { at, payload }
     }
 
+    /// The replay position, which is the time since the start of the replay.
     pub fn at(&self) -> Duration {
         self.at
     }
 
+    /// The bytes of all NMEA sentences at this position, in file order.
+    ///
+    /// Bytes of an NMEA file can contain line noise and incomplete sentences.
     pub fn payload(&self) -> &Bytes {
         &self.payload
     }
 }
 
+/// A recorded flight as a timed sequence of NMEA bytes.
+///
+/// Each position in a replay is the time since its first timestamp. The file
+/// times set the positions, so playback at their pace has the speed of the
+/// flight.
 #[derive(Clone, Debug)]
 pub struct Replay {
     events: Vec<ReplayEvent>,
@@ -304,6 +310,7 @@ impl IgcEventBuilder {
     }
 }
 
+/// The error for a file or a position that a [`Replay`] cannot use.
 #[derive(Clone, Copy, Debug, Error, PartialEq, Eq)]
 pub enum ReplayError {
     #[error("NMEA file has no valid RMC or GGA timestamp")]
@@ -317,6 +324,17 @@ pub enum ReplayError {
 }
 
 impl Replay {
+    /// Divides an NMEA file into events at its RMC and GGA times.
+    ///
+    /// The payloads of all events together are the unchanged bytes of the
+    /// file. An event starts at a sentence with a later time. Sentences without
+    /// a time stay in the event before them. Bytes before the first time belong
+    /// to the first event.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`ReplayError::MissingTimestamp`] when no RMC or GGA sentence
+    /// has a time.
     pub fn from_nmea(bytes: Vec<u8>) -> Result<Self, ReplayError> {
         let source = Bytes::from(bytes);
         let source_len = source.len();
@@ -379,6 +397,17 @@ impl Replay {
         })
     }
 
+    /// Converts the records of an IGC file to NMEA sentences.
+    ///
+    /// The conversion skips records and fields that it cannot use. Most of them
+    /// add an entry to [`Replay::warnings()`].
+    ///
+    /// # Errors
+    ///
+    /// - [`ReplayError::MissingFix`] when the file has no usable `B` record
+    ///   after a `DTE` header.
+    /// - [`ReplayError::Encode`] when the recorder identification does not fit
+    ///   in an LXWP1 sentence.
     pub fn from_igc(input: impl Into<Bytes>) -> Result<Self, ReplayError> {
         let mut events = Vec::<ReplayEvent>::new();
         let mut event_builder = None;
@@ -537,18 +566,27 @@ impl Replay {
         })
     }
 
+    /// All events, with positions that strictly increase from zero.
     pub fn events(&self) -> &[ReplayEvent] {
         &self.events
     }
 
+    /// The position of the last event.
     pub fn duration(&self) -> Duration {
         self.duration
     }
 
+    /// Messages about the parts of the file that the replay changed or skipped.
     pub fn warnings(&self) -> &[String] {
         &self.warnings
     }
 
+    /// Returns the events at or after the position `skip`.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`ReplayError::SkipExceedsDuration`] when `skip` is after the
+    /// last event.
     pub fn events_from(&self, skip: Duration) -> Result<&[ReplayEvent], ReplayError> {
         if skip > self.duration {
             return Err(ReplayError::SkipExceedsDuration {
@@ -559,44 +597,6 @@ impl Replay {
 
         let first = self.events.partition_point(|event| event.at < skip);
         Ok(&self.events[first..])
-    }
-
-    pub async fn play(
-        &self,
-        sender: broadcast::Sender<Bytes>,
-        skip: Duration,
-        loop_playback: bool,
-    ) -> Result<(), ReplayError> {
-        let mut first_pass = true;
-
-        loop {
-            let events = if first_pass {
-                self.events_from(skip)?
-            } else {
-                self.events()
-            };
-            let first_time = events[0].at();
-            let span = replay_span(self.duration(), first_time);
-
-            async {
-                let mut previous = first_time;
-                for event in events {
-                    tokio::time::sleep(event.at() - previous).await;
-                    let payload = event.payload().clone();
-                    info!("{}", String::from_utf8_lossy(payload.as_ref()).trim_end());
-                    let _ = sender.send(payload);
-                    set_progress(&Span::current(), event.at(), self.duration());
-                    previous = event.at();
-                }
-            }
-            .instrument(span)
-            .await;
-
-            if !loop_playback {
-                return Ok(());
-            }
-            first_pass = false;
-        }
     }
 }
 
@@ -843,35 +843,6 @@ fn declared_extension_value<T>(
     value
 }
 
-fn replay_span(duration: Duration, position: Duration) -> Span {
-    let span = info_span!("replay");
-    let style = ProgressStyle::default_bar()
-        .template("{msg} {bar:40.cyan/blue}")
-        .expect("valid replay progress template");
-    span.pb_set_style(&style);
-    span.pb_set_length(duration.as_secs());
-    set_progress(&span, position, duration);
-    span.pb_set_finish_message("Replay completed");
-    span
-}
-
-fn set_progress(span: &Span, position: Duration, duration: Duration) {
-    span.pb_set_position(position.as_secs());
-    span.pb_set_message(&format!(
-        "{} / {}",
-        display_duration(position),
-        display_duration(duration),
-    ));
-}
-
-fn display_duration(duration: Duration) -> String {
-    let total_seconds = duration.as_secs();
-    let hours = total_seconds / 3_600;
-    let minutes = total_seconds / 60 % 60;
-    let seconds = total_seconds % 60;
-    format!("{hours:02}:{minutes:02}:{seconds:02}")
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1082,29 +1053,6 @@ mod tests {
         for event in replay.events() {
             first_lxwp1(event);
         }
-    }
-
-    #[tokio::test(start_paused = true)]
-    async fn restarts_lxwp1_cadence_at_time_zero_when_replay_loops() {
-        let replay = assert_ok!(Replay::from_igc(
-            "HFDTE040726\n\
-             B1347495200000N00700000EA0304801000\n\
-             B1347505200000N00700000EA0304801000\n"
-        ));
-        let (sender, mut receiver) = broadcast::channel(4);
-        let playback = tokio::spawn(async move { replay.play(sender, Duration::ZERO, true).await });
-
-        let first = assert_ok!(receiver.recv().await);
-        parse_first_lxwp1(&first);
-
-        tokio::time::advance(Duration::from_secs(1)).await;
-        let last = assert_ok!(receiver.recv().await);
-        let mut input = last.as_ref();
-        assert_matches!(parse(&mut input), Step::Frame(Message::Rmc(_)));
-
-        let restarted = assert_ok!(receiver.recv().await);
-        parse_first_lxwp1(&restarted);
-        playback.abort();
     }
 
     #[test]
@@ -1540,11 +1488,7 @@ mod tests {
     }
 
     fn first_lxwp1(event: &ReplayEvent) -> Lxwp1 {
-        parse_first_lxwp1(event.payload())
-    }
-
-    fn parse_first_lxwp1(payload: &[u8]) -> Lxwp1 {
-        let mut input = payload;
+        let mut input = event.payload().as_ref();
         match parse(&mut input) {
             Step::Frame(Message::Lxwp1(lxwp1)) => lxwp1,
             step => panic!("expected LXWP1 frame, got {step:?}"),

@@ -1,9 +1,6 @@
-mod replay;
+mod playback;
 mod server;
-#[cfg(test)]
-mod traffic_test;
 
-use crate::replay::Replay;
 use anyhow::{Context as _, Result};
 use clap::Parser;
 use std::net::SocketAddr;
@@ -17,6 +14,7 @@ use tracing_subscriber::Layer as _;
 use tracing_subscriber::filter::LevelFilter;
 use tracing_subscriber::layer::SubscriberExt as _;
 use tracing_subscriber::util::SubscriberInitExt as _;
+use updraft_replay::Replay;
 
 const BROADCAST_CAPACITY: usize = 64;
 
@@ -65,7 +63,7 @@ async fn main() -> Result<()> {
 
     tokio::select! {
         result = server::run(listener, sender.clone()) => result?,
-        result = replay.play(sender, skip, args.r#loop) => result?,
+        result = playback::play(&replay, sender, skip, args.r#loop) => result?,
     }
 
     Ok(())

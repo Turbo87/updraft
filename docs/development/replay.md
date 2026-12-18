@@ -2,9 +2,12 @@
 
 Status: Current development tool
 
-`updraft_replay` serves recorded flight data as a timed NMEA byte stream over
-TCP. It supports development and manual testing of Updraft device connections.
-It is not an in-application replay mode.
+The `updraft_replay` command-line tool serves recorded flight data as a timed
+NMEA byte stream over TCP. It supports development and manual testing of Updraft
+device connections. It is not an in-application replay mode.
+
+The library of the same crate loads the files. It also works without the `cli`
+feature, which builds the tool and is on by default.
 
 ## Run the server
 

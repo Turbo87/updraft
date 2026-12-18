@@ -51,6 +51,11 @@ pub struct Estimate {
     pub heading: Option<Angle>,
     pub altitude: Option<MslAltitude>,
     pub bank_angle: Option<Angle>,
+}
+
+/// Flight values derived from the sensor inputs and the polar.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct NettoEstimate {
     pub netto: Option<Speed>,
     /// Netto minus density-corrected straight-flight minimum sink. Positive means climbing.
     pub relative_vario: Option<Speed>,
@@ -106,7 +111,6 @@ impl AverageVario {
 /// owns selected-source continuity, freshness, and protocol projection.
 #[derive(Clone, Debug)]
 pub struct Estimator {
-    polar: Option<GlidePolar>,
     altitude: AltitudeFilter,
     pressure_altitude_current: bool,
     vario: Vario,
@@ -146,7 +150,6 @@ impl Default for Estimator {
 impl Estimator {
     pub fn new() -> Self {
         Self {
-            polar: None,
             altitude: AltitudeFilter::default(),
             pressure_altitude_current: false,
             vario: Vario::default(),
@@ -170,9 +173,6 @@ impl Estimator {
         }
     }
 
-    pub fn set_polar(&mut self, polar: Option<GlidePolar>) {
-        self.polar = polar;
-    }
     /// Takes a barometric altitude against the 1013.25 hPa datum.
     pub fn pressure_altitude(
         &mut self,
@@ -400,11 +400,10 @@ impl Estimator {
         Some(Angle::from_radians(tangent.atan()))
     }
 
-    fn sink_rate(&self, altitude: Length, air_speed: Speed) -> Option<Speed> {
-        let polar = self.polar.as_ref()?;
+    fn sink_rate(&self, polar: &GlidePolar, altitude: Length, air_speed: Speed) -> Speed {
         let bank_angle = self.bank_angle(air_speed).unwrap_or(Angle::ZERO);
         let load = 1. / bank_angle.cos();
-        Some(polar.sink_rate_at_altitude(altitude, air_speed, load))
+        polar.sink_rate_at_altitude(altitude, air_speed, load)
     }
 
     fn heading(&self) -> Option<Angle> {
@@ -478,14 +477,6 @@ impl Estimator {
         self.isa_altitude_sample = None;
     }
 
-    /// Clears all state except the polar.
-    pub fn reset(&mut self) {
-        *self = Self {
-            polar: self.polar,
-            ..Self::new()
-        };
-    }
-
     pub fn restore_wind(&mut self, wind: Velocity) {
         self.wind = WindFilter::restored(wind);
     }
@@ -506,11 +497,6 @@ impl Estimator {
     pub fn estimate(&self) -> Estimate {
         let raw_vertical_speed = self.uncompensated.value();
         let vertical_speed = self.uncompensated.smoothed_value();
-        let vario = if self.vario_available {
-            self.vario.smoothed_value()
-        } else {
-            None
-        };
         let average_vario = self.average_vario.value();
         let wind = self.reported_wind().map(|(east, north)| {
             let east = east.as_meters_per_second();
@@ -524,13 +510,36 @@ impl Estimator {
             .measured_air_speed
             .map(|sample| sample.speed)
             .or_else(|| self.inferred_air_speed.current_raw_at(self.ground?.time));
-        let netto = self.isa_altitude_sample.and_then(|(time, altitude)| {
-            let air_speed = self.air_speed_at(time)?;
-            Some(vario? + self.sink_rate(altitude, air_speed)?)
-        });
-        let estimated_netto = self.isa_altitude_sample.and_then(|(_, altitude)| {
-            let minimum_sink_speed =
-                self.polar?.min_sink_speed() / isa_density_ratio(altitude).sqrt();
+        Estimate {
+            raw_vertical_speed,
+            vertical_speed,
+            vario: self.vario(),
+            average_vario,
+            wind,
+            air_speed,
+            heading: self.heading(),
+            altitude: self.altitude_msl(),
+            bank_angle: air_speed.and_then(|speed| self.bank_angle(speed)),
+        }
+    }
+
+    /// Calculates the values that need a polar.
+    ///
+    /// All values are `None` without a polar or an altitude.
+    pub fn netto_estimate(&self, polar: Option<&GlidePolar>) -> NettoEstimate {
+        let Some((polar, (time, altitude))) = polar.zip(self.isa_altitude_sample) else {
+            return NettoEstimate::default();
+        };
+        let root_density = isa_density_ratio(altitude).sqrt();
+        let minimum_sink = polar.min_sink_rate() / root_density;
+        let minimum_sink_speed = polar.min_sink_speed() / root_density;
+
+        let air_speed = self.air_speed_at(time);
+        let netto = self
+            .vario()
+            .zip(air_speed)
+            .map(|(vario, air_speed)| vario + self.sink_rate(polar, altitude, air_speed));
+        let estimated_netto = self.uncompensated.smoothed_value().map(|vertical_speed| {
             let air_speed = match self.ground {
                 Some(ground) => {
                     let east = ground.east.as_meters_per_second();
@@ -544,29 +553,20 @@ impl Estimator {
                 }
                 None => minimum_sink_speed,
             };
-            Some(vertical_speed? + self.sink_rate(altitude, air_speed)?)
+            vertical_speed + self.sink_rate(polar, altitude, air_speed)
         });
-        Estimate {
-            raw_vertical_speed,
-            vertical_speed,
-            vario,
-            average_vario,
-            wind,
-            air_speed,
-            heading: self.heading(),
-            altitude: self.altitude_msl(),
-            bank_angle: air_speed.and_then(|speed| self.bank_angle(speed)),
+        NettoEstimate {
             netto,
-            relative_vario: netto.and_then(|netto| self.relative_vario(netto)),
+            relative_vario: netto.map(|netto| netto - minimum_sink),
             estimated_netto,
-            estimated_relative_vario: estimated_netto.and_then(|netto| self.relative_vario(netto)),
+            estimated_relative_vario: estimated_netto.map(|netto| netto - minimum_sink),
         }
     }
 
-    fn relative_vario(&self, netto: Speed) -> Option<Speed> {
-        let (_, altitude) = self.isa_altitude_sample?;
-        let minimum_sink = self.polar?.min_sink_rate() / isa_density_ratio(altitude).sqrt();
-        Some(netto - minimum_sink)
+    fn vario(&self) -> Option<Speed> {
+        self.vario_available
+            .then(|| self.vario.smoothed_value())
+            .flatten()
     }
 }
 
@@ -581,18 +581,12 @@ mod tests {
     use crate::sensor_fusion::circling::FULL_CIRCLE_VARIANCE;
     use crate::sensor_fusion::polar_support::polar;
     use approx::assert_abs_diff_eq;
-    use claims::{assert_gt, assert_lt, assert_none, assert_some, assert_some_eq};
+    use claims::{assert_lt, assert_none, assert_some, assert_some_eq};
     use updraft_polar::isa_density_ratio;
     use updraft_units::{Length, Mass};
 
     const LEVEL_SPEED: Speed = Speed::from_kilometers_per_hour(108.);
     const POSITION: LatLon = LatLon::from_degrees(50.8, 6.2);
-
-    fn estimator_with_polar(polar: GlidePolar) -> Estimator {
-        let mut estimator = Estimator::new();
-        estimator.set_polar(Some(polar));
-        estimator
-    }
 
     fn fix_kph(track: f64, ground_speed: f64) -> Fix {
         Fix {
@@ -602,7 +596,7 @@ mod tests {
     }
 
     fn applied_sink(speed: f64, circle: Option<f64>) -> f64 {
-        let mut estimator = estimator_with_polar(polar());
+        let mut estimator = Estimator::new();
         for step in 0..120u64 {
             let time = Duration::from_secs(step);
             let track = circle.map_or(90., |circle| 360. * step as f64 / circle);
@@ -610,8 +604,8 @@ mod tests {
             let _ = estimator.fix(time, &fix_kph(track, speed));
             assert_eq!(estimator.pressure_altitude(time, meters(1000.)), Accepted);
         }
-        let state = estimator.estimate();
-        (assert_some!(state.netto) - assert_some!(state.vario)).as_meters_per_second()
+        let netto = assert_some!(estimator.netto_estimate(Some(&polar())).netto);
+        (netto - assert_some!(estimator.estimate().vario)).as_meters_per_second()
     }
 
     fn fly_level(estimator: &mut Estimator, air_speed: Option<Speed>) {
@@ -1254,10 +1248,6 @@ mod tests {
             Speed::from_meters_per_second(5. * 100. / 100.5),
             epsilon = 1e-12
         );
-
-        estimator.reset();
-        assert_none!(estimator.wind_estimate());
-        assert_none!(estimator.wind_age());
     }
 
     #[test]
@@ -1435,21 +1425,6 @@ mod tests {
     }
 
     #[test]
-    fn reset_restarts_the_turn_rate() {
-        let mut estimator = circling(20., Speed::from_meters_per_second(30.));
-        let bank = assert_some!(estimator.estimate().bank_angle);
-        assert_gt!(bank.as_degrees().abs(), 1.);
-
-        estimator.reset();
-        assert_eq!(
-            estimator.fix(Duration::from_secs(121), &fix(0., 35.)),
-            FixPredicted
-        );
-
-        assert_none!(estimator.estimate().bank_angle);
-    }
-
-    #[test]
     fn turn_is_reported_as_bank_angle() {
         let estimator = circling(20., Speed::from_meters_per_second(30.));
 
@@ -1482,19 +1457,20 @@ mod tests {
 
     #[test]
     fn netto_adds_the_glider_sink_rate() {
-        let mut estimator = estimator_with_polar(polar());
+        let mut estimator = Estimator::new();
         fly_level(&mut estimator, Some(LEVEL_SPEED));
 
-        let state = estimator.estimate();
+        let vario = assert_some!(estimator.estimate().vario);
+        let netto = assert_some!(estimator.netto_estimate(Some(&polar())).netto);
         let expected = Speed::from_meters_per_second(0.571);
-        assert_abs_diff_eq!(assert_some!(state.vario), Speed::ZERO, epsilon = 0.01);
-        assert_abs_diff_eq!(assert_some!(state.netto), expected, epsilon = 0.01);
+        assert_abs_diff_eq!(vario, Speed::ZERO, epsilon = 0.01);
+        assert_abs_diff_eq!(netto, expected, epsilon = 0.01);
     }
 
     #[test]
     fn netto_uses_pressure_altitude_for_density() {
         fn level_flight(gnss_offset: Option<Length>) -> Speed {
-            let mut estimator = estimator_with_polar(polar());
+            let mut estimator = Estimator::new();
             for step in 0..60u64 {
                 let time = Duration::from_secs(step);
                 add_air_speed(&mut estimator, time, LEVEL_SPEED);
@@ -1505,7 +1481,7 @@ mod tests {
                     assert_eq!(estimator.gnss_altitude(time, altitude), Accepted);
                 }
             }
-            assert_some!(estimator.estimate().netto)
+            assert_some!(estimator.netto_estimate(Some(&polar())).netto)
         }
 
         let pressure_only = level_flight(None);
@@ -1528,12 +1504,12 @@ mod tests {
                     for speed in [90., 150., 250.] {
                         let equivalent = Speed::from_kilometers_per_hour(speed);
                         let true_speed = equivalent * root_load / root_density;
-                        let mut estimator = estimator_with_polar(polar);
+                        let mut estimator = Estimator::new();
                         let tangent = (load * load - 1.).sqrt();
                         let turn_rate = tangent * GRAVITY / true_speed.as_meters_per_second();
                         estimator.turn_rate = Some(turn_rate);
 
-                        let sink = assert_some!(estimator.sink_rate(altitude, true_speed));
+                        let sink = estimator.sink_rate(&polar, altitude, true_speed);
                         let reference_sink = polar.sink_rate(equivalent);
                         let expected = reference_sink * load * root_load / root_density;
                         assert_abs_diff_eq!(sink, expected, epsilon = 1e-12);
@@ -1551,7 +1527,7 @@ mod tests {
         for polar in [polar(), configured] {
             for altitude in [0., 3000.] {
                 for turn_rate in [0., 0.3] {
-                    let mut estimator = estimator_with_polar(polar);
+                    let mut estimator = Estimator::new();
                     for second in 0..60 {
                         let time = Duration::from_secs(second);
                         add_air_speed(&mut estimator, time, LEVEL_SPEED);
@@ -1561,7 +1537,7 @@ mod tests {
                             Accepted
                         );
                     }
-                    let state = estimator.estimate();
+                    let state = estimator.netto_estimate(Some(&polar));
                     let minimum_sink = polar.min_sink_rate()
                         / isa_density_ratio(Length::from_meters(altitude)).sqrt();
                     assert_eq!(
@@ -1575,14 +1551,15 @@ mod tests {
 
     #[test]
     fn relative_vario_requires_netto_inputs() {
-        let mut estimator = estimator_with_polar(polar());
-        assert_none!(estimator.estimate().relative_vario);
+        let polar = polar();
+        let mut estimator = Estimator::new();
+        assert_none!(estimator.netto_estimate(Some(&polar)).relative_vario);
         fly_level(&mut estimator, None);
-        assert_none!(estimator.estimate().relative_vario);
+        assert_none!(estimator.netto_estimate(Some(&polar)).relative_vario);
 
         let mut estimator = Estimator::new();
         fly_level(&mut estimator, Some(LEVEL_SPEED));
-        assert_none!(estimator.estimate().relative_vario);
+        assert_none!(estimator.netto_estimate(None).relative_vario);
     }
 
     fn fly_level_without_air_speed(estimator: &mut Estimator, ground_speed: Option<f64>) {
@@ -1597,17 +1574,14 @@ mod tests {
 
     #[test]
     fn estimated_netto_assumes_the_ground_speed_as_airspeed() {
-        let mut estimator = estimator_with_polar(polar());
+        let mut estimator = Estimator::new();
         fly_level_without_air_speed(&mut estimator, Some(108.));
 
-        let state = estimator.estimate();
+        let vertical_speed = assert_some!(estimator.estimate().vertical_speed);
+        let state = estimator.netto_estimate(Some(&polar()));
         let expected = Speed::from_meters_per_second(0.571);
         assert_none!(state.netto);
-        assert_abs_diff_eq!(
-            assert_some!(state.vertical_speed),
-            Speed::ZERO,
-            epsilon = 0.01
-        );
+        assert_abs_diff_eq!(vertical_speed, Speed::ZERO, epsilon = 0.01);
         assert_abs_diff_eq!(
             assert_some!(state.estimated_netto),
             expected,
@@ -1618,20 +1592,21 @@ mod tests {
     #[test]
     fn estimated_netto_assumes_at_least_the_minimum_sink_airspeed() {
         for ground_speed in [Some(30.), None] {
-            let mut estimator = estimator_with_polar(polar());
+            let mut estimator = Estimator::new();
             fly_level_without_air_speed(&mut estimator, ground_speed);
 
-            let state = estimator.estimate();
+            let vertical_speed = assert_some!(estimator.estimate().vertical_speed);
+            let state = estimator.netto_estimate(Some(&polar()));
             let minimum_sink =
                 polar().min_sink_rate() / isa_density_ratio(Length::from_meters(1000.)).sqrt();
             assert_abs_diff_eq!(
                 assert_some!(state.estimated_netto),
-                assert_some!(state.vertical_speed) + minimum_sink,
+                vertical_speed + minimum_sink,
                 epsilon = 1e-9
             );
             assert_abs_diff_eq!(
                 assert_some!(state.estimated_relative_vario),
-                assert_some!(state.vertical_speed),
+                vertical_speed,
                 epsilon = 1e-9
             );
         }
@@ -1642,7 +1617,7 @@ mod tests {
         let mut estimator = Estimator::new();
         fly_level_without_air_speed(&mut estimator, Some(108.));
 
-        let state = estimator.estimate();
+        let state = estimator.netto_estimate(None);
         assert_none!(state.estimated_netto);
         assert_none!(state.estimated_relative_vario);
     }
@@ -1650,12 +1625,12 @@ mod tests {
     #[test]
     fn netto_requires_a_polar_and_airspeed() {
         let mut without_polar = Estimator::new();
-        let mut without_airspeed = estimator_with_polar(polar());
+        let mut without_airspeed = Estimator::new();
         fly_level(&mut without_polar, Some(LEVEL_SPEED));
         fly_level(&mut without_airspeed, None);
 
-        assert_none!(without_polar.estimate().netto);
-        assert_none!(without_airspeed.estimate().netto);
+        assert_none!(without_polar.netto_estimate(None).netto);
+        assert_none!(without_airspeed.netto_estimate(Some(&polar())).netto);
     }
 
     #[test]
@@ -1663,12 +1638,10 @@ mod tests {
         let heavy = polar().with_total_mass(Mass::from_kilograms(600.));
         let light = polar().with_total_mass(Mass::from_kilograms(400.));
 
-        let mut estimator = estimator_with_polar(heavy);
+        let mut estimator = Estimator::new();
         fly_level(&mut estimator, Some(LEVEL_SPEED));
-        let ballasted = assert_some!(estimator.estimate().netto);
-
-        estimator.set_polar(Some(light));
-        let dumped = assert_some!(estimator.estimate().netto);
+        let ballasted = assert_some!(estimator.netto_estimate(Some(&heavy)).netto);
+        let dumped = assert_some!(estimator.netto_estimate(Some(&light)).netto);
 
         assert_lt!(dumped, ballasted);
     }

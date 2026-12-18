@@ -6,7 +6,7 @@ use std::time::Duration;
 use updraft_geo::LatLon;
 use updraft_units::{Angle, EllipsoidAltitude, Length, PressureAltitude, Speed};
 
-use super::estimator::{Estimate, Estimator, Fix};
+use super::estimator::{Estimate, Estimator, Fix, NettoEstimate};
 use super::polar_support::polar;
 use super::recording_support::{elapsed, extension};
 use super::sample::SampleAcceptance::Accepted;
@@ -19,11 +19,12 @@ const CIRCLING_BANK: f64 = 20.;
 struct Sample {
     time: Duration,
     state: Estimate,
+    netto: NettoEstimate,
 }
 
 fn replay() -> Vec<Sample> {
     let mut estimator = Estimator::new();
-    estimator.set_polar(Some(polar()));
+    let polar = polar();
     let mut samples = Vec::new();
 
     for line in Reader::new(RECORDING, Policy::lenient()) {
@@ -54,7 +55,8 @@ fn replay() -> Vec<Sample> {
                 PressureAltitude::new(Length::from_meters(f64::from(record.pressure_altitude))),
             );
             let state = estimator.estimate();
-            samples.push(Sample { time, state });
+            let netto = estimator.netto_estimate(Some(&polar));
+            samples.push(Sample { time, state, netto });
         }
     }
     samples
@@ -62,15 +64,15 @@ fn replay() -> Vec<Sample> {
 
 /// The sink rate the estimate applied, which is the netto with the
 /// vertical speed taken back out.
-fn applied_sink(state: &Estimate) -> Option<f64> {
-    Some((state.netto? - state.vario?).as_meters_per_second())
+fn applied_sink(sample: &Sample) -> Option<f64> {
+    Some((sample.netto.netto? - sample.state.vario?).as_meters_per_second())
 }
 
 #[test]
 fn applied_sink_rate_is_never_negative() {
     let worst = replay()
         .iter()
-        .filter_map(|sample| applied_sink(&sample.state))
+        .filter_map(applied_sink)
         .fold(f64::INFINITY, f64::min);
 
     // A glider cannot sink slower than its own best sink rate, whatever
@@ -104,7 +106,7 @@ fn applied_sink_rate_does_not_depend_on_turn_direction() {
                         && (degrees.abs() / BAND) as i32 == band
                 })
             })
-            .filter_map(|sample| applied_sink(&sample.state))
+            .filter_map(applied_sink)
             .fold((0., 0), |(sum, count), value| (sum + value, count + 1));
         (sum / count as f64, count)
     };

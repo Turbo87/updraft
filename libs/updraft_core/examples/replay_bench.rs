@@ -130,7 +130,7 @@ impl Scenario {
         }
     }
 
-    fn inputs(self, sample: &Sample) -> FusionInputs {
+    fn inputs(self, sample: &Sample, polar: Option<GlidePolar>) -> FusionInputs {
         let at = sample.time;
         let gps = GpsSnapshot {
             position: sample.position,
@@ -154,6 +154,7 @@ impl Scenario {
             gps: current(gps, at),
             true_airspeed,
             pressure_altitude,
+            polar,
         }
     }
 }
@@ -781,14 +782,9 @@ impl Results {
         let mut results = Self::default();
         let scope = flight.scope();
         let mut fusions = SCENARIOS.map(|_| SensorFusion::default());
-        if let Some(polar) = flight.polar {
-            for fusion in &mut fusions {
-                fusion.set_polar(Some(polar));
-            }
-        }
         for sample in &flight.samples {
             let outputs: [Outputs; SCENARIOS.len()] = std::array::from_fn(|index| {
-                fusions[index].update(SCENARIOS[index].inputs(sample));
+                fusions[index].update(SCENARIOS[index].inputs(sample, flight.polar));
                 Outputs::read(&fusions[index])
             });
             if !sample.scored {

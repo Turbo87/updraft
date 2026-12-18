@@ -27,7 +27,6 @@ fn selected_from<T>(source: SourceId, millis: u64, value: T) -> Selected<T> {
 
 fn fusion_with_current_netto() -> (SensorFusion, Selected<Speed>, Selected<PressureAltitude>) {
     let mut fusion = SensorFusion::default();
-    fusion.set_polar(Some(polar()));
 
     for second in 0..60 {
         let millis = second * 1_000;
@@ -38,6 +37,7 @@ fn fusion_with_current_netto() -> (SensorFusion, Selected<Speed>, Selected<Press
             gps: DomainState::Unavailable,
             true_airspeed: DomainState::Current(air_speed),
             pressure_altitude: DomainState::Current(pressure_altitude),
+            polar: Some(polar()),
         });
     }
 
@@ -77,6 +77,7 @@ fn fusion_with_converged_wind() -> SensorFusion {
             gps: DomainState::Current(selected(millis, gps(second))),
             true_airspeed: DomainState::Current(air_speed),
             pressure_altitude: DomainState::Unavailable,
+            polar: None,
         });
     }
 
@@ -100,6 +101,7 @@ fn stale_airspeed_does_not_stale_wind() {
             gps: DomainState::Current(gps),
             true_airspeed: DomainState::Current(air_speed),
             pressure_altitude: DomainState::Current(pressure_altitude),
+            polar: None,
         });
     }
 
@@ -112,6 +114,7 @@ fn stale_airspeed_does_not_stale_wind() {
         gps: DomainState::Current(selected(60_000, gps(60))),
         true_airspeed: DomainState::LastKnown(air_speed),
         pressure_altitude: DomainState::Current(pressure_altitude),
+        polar: None,
     });
 
     let retained = assert_some!(assert_some!(fusion.instruments()).wind);
@@ -130,6 +133,7 @@ fn airspeed_source_change_after_outage_keeps_the_wind() {
         gps: DomainState::Current(selected(59_000, gps(59))),
         true_airspeed: DomainState::Unavailable,
         pressure_altitude: DomainState::Unavailable,
+        polar: None,
     });
 
     let source = SourceId::External(ExternalDeviceId(1));
@@ -138,6 +142,7 @@ fn airspeed_source_change_after_outage_keeps_the_wind() {
         gps: DomainState::Current(selected(60_000, gps(60))),
         true_airspeed: DomainState::Current(air_speed),
         pressure_altitude: DomainState::Unavailable,
+        polar: None,
     });
 
     let instruments = assert_some!(fusion.instruments());
@@ -155,6 +160,7 @@ fn gps_source_change_keeps_the_wind() {
         gps: DomainState::Current(selected_from(source, 60_000, gps(60))),
         true_airspeed: DomainState::Unavailable,
         pressure_altitude: DomainState::Unavailable,
+        polar: None,
     });
 
     let instruments = assert_some!(fusion.instruments());
@@ -170,6 +176,7 @@ fn unavailable_gps_keeps_the_wind_for_the_next_fix() {
         gps: DomainState::Unavailable,
         true_airspeed: DomainState::Unavailable,
         pressure_altitude: DomainState::Unavailable,
+        polar: None,
     });
     assert!(assert_some!(assert_some!(fusion.instruments()).wind).stale);
 
@@ -177,6 +184,7 @@ fn unavailable_gps_keeps_the_wind_for_the_next_fix() {
         gps: DomainState::Current(selected(61_000, gps(61))),
         true_airspeed: DomainState::Unavailable,
         pressure_altitude: DomainState::Unavailable,
+        polar: None,
     });
 
     let instruments = assert_some!(fusion.instruments());
@@ -198,6 +206,7 @@ fn mismatched_ground_velocity_timestamps_stale_the_wind() {
         gps: DomainState::Current(selected(60_000, gps)),
         true_airspeed: DomainState::Current(air_speed),
         pressure_altitude: DomainState::Unavailable,
+        polar: None,
     });
 
     let wind = assert_some!(assert_some!(fusion.instruments()).wind);
@@ -216,6 +225,7 @@ fn rejected_airspeed_measurement_keeps_motion_estimates_stale() {
         gps: DomainState::Current(selected(60_000, rejected_gps)),
         true_airspeed: DomainState::Current(rejected_air_speed),
         pressure_altitude: DomainState::Unavailable,
+        polar: None,
     });
 
     for second in 61..=62 {
@@ -223,6 +233,7 @@ fn rejected_airspeed_measurement_keeps_motion_estimates_stale() {
             gps: DomainState::Current(selected(second * 1_000, gps(second))),
             true_airspeed: DomainState::Current(rejected_air_speed),
             pressure_altitude: DomainState::Unavailable,
+            polar: None,
         });
     }
 
@@ -245,7 +256,6 @@ fn inferred_airspeed_produces_vario_through_sensor_fusion() {
 #[test]
 fn inferred_airspeed_stays_current_between_gps_samples() {
     let mut fusion = SensorFusion::default();
-    fusion.set_polar(Some(polar()));
 
     fly_circling_climb(&mut fusion, 0..=70);
 
@@ -261,6 +271,7 @@ fn inferred_airspeed_stays_current_between_gps_samples() {
             70_000,
             PressureAltitude::new(Length::from_meters(1_070.)),
         )),
+        polar: Some(polar()),
     };
     for _ in 0..10 {
         fusion.update(inputs);
@@ -284,6 +295,7 @@ fn gnss_fix_uses_its_inferred_airspeed_for_vario() {
             gps: DomainState::Current(selected(millis, circling_gps(second))),
             true_airspeed: DomainState::Unavailable,
             pressure_altitude: DomainState::Unavailable,
+            polar: None,
         });
     }
 
@@ -294,6 +306,7 @@ fn gnss_fix_uses_its_inferred_airspeed_for_vario() {
         gps: DomainState::LastKnown(selected(20_000, circling_gps(20))),
         true_airspeed: DomainState::Unavailable,
         pressure_altitude: DomainState::Unavailable,
+        polar: None,
     });
 
     let instruments = assert_some!(fusion.instruments());
@@ -318,6 +331,7 @@ fn stale_gps_removes_inferred_vario_while_pressure_altitude_is_current() {
             71_000,
             PressureAltitude::new(Length::from_meters(1_071.)),
         )),
+        polar: None,
     });
 
     let instruments = assert_some!(fusion.instruments());
@@ -334,6 +348,7 @@ fn glide(fusion: &mut SensorFusion, seconds: std::ops::RangeInclusive<u64>) {
             gps: DomainState::Current(selected(millis, gps)),
             true_airspeed: DomainState::Unavailable,
             pressure_altitude: DomainState::Unavailable,
+            polar: None,
         });
     }
 }
@@ -356,6 +371,7 @@ fn inferred_airspeed_returns_after_a_gps_outage() {
         gps: DomainState::LastKnown(selected(70_000, gps(70))),
         true_airspeed: DomainState::Unavailable,
         pressure_altitude: DomainState::Unavailable,
+        polar: None,
     });
     let outage = assert_some!(fusion.instruments());
     assert!(assert_some!(outage.wind).stale);
@@ -399,6 +415,7 @@ fn stale_inputs_do_not_make_cached_motion_estimates_current() {
             gps: DomainState::Current(gps),
             true_airspeed: DomainState::Current(air_speed),
             pressure_altitude: DomainState::Current(pressure_altitude),
+            polar: None,
         });
         last_air_speed = Some(air_speed);
         last_gps = Some(gps);
@@ -412,6 +429,7 @@ fn stale_inputs_do_not_make_cached_motion_estimates_current() {
         gps: DomainState::LastKnown(last_gps),
         true_airspeed: DomainState::Current(last_air_speed),
         pressure_altitude: DomainState::Current(last_pressure_altitude),
+        polar: None,
     });
     let gps_stale = assert_some!(fusion.instruments());
     assert!(assert_some!(gps_stale.wind).stale);
@@ -423,6 +441,7 @@ fn stale_inputs_do_not_make_cached_motion_estimates_current() {
         gps: DomainState::LastKnown(last_gps),
         true_airspeed: DomainState::LastKnown(last_air_speed),
         pressure_altitude: DomainState::Current(last_pressure_altitude),
+        polar: None,
     });
     let all_stale = assert_some!(fusion.instruments());
     assert!(assert_some!(all_stale.heading).stale);
@@ -442,6 +461,7 @@ fn stale_airspeed_removes_netto() {
         gps: DomainState::Unavailable,
         true_airspeed: DomainState::LastKnown(air_speed),
         pressure_altitude: DomainState::Current(pressure_altitude),
+        polar: Some(polar()),
     });
 
     let instruments = assert_some!(fusion.instruments());
@@ -457,6 +477,7 @@ fn returning_altitude_without_airspeed_removes_the_stale_vario_and_netto() {
         gps: DomainState::Unavailable,
         true_airspeed: DomainState::Current(air_speed),
         pressure_altitude: DomainState::LastKnown(pressure_altitude),
+        polar: Some(polar()),
     });
     assert!(assert_some!(assert_some!(fusion.instruments()).vario).stale);
 
@@ -465,6 +486,7 @@ fn returning_altitude_without_airspeed_removes_the_stale_vario_and_netto() {
         gps: DomainState::Unavailable,
         true_airspeed: DomainState::Unavailable,
         pressure_altitude: DomainState::Current(selected(63_000, altitude)),
+        polar: Some(polar()),
     });
 
     let instruments = assert_some!(fusion.instruments());
@@ -489,6 +511,7 @@ fn stale_pressure_altitude_stales_netto_independently() {
         gps: DomainState::Unavailable,
         true_airspeed: DomainState::Current(air_speed),
         pressure_altitude: DomainState::LastKnown(pressure_altitude),
+        polar: Some(polar()),
     });
 
     let retained = assert_some!(assert_some!(fusion.instruments()).average_vario);
@@ -514,11 +537,12 @@ fn estimated_netto_follows_the_vertical_speed() {
             gps: DomainState::Unavailable,
             true_airspeed: DomainState::Unavailable,
             pressure_altitude: DomainState::Current(altitude(second)),
+            polar: None,
         });
     }
     assert_none!(assert_some!(fusion.instruments()).estimated_netto);
 
-    fusion.set_polar(Some(polar()));
+    fusion.polar_changed(Some(&polar()));
 
     let current = assert_some!(fusion.instruments());
     assert_none!(current.netto);
@@ -532,6 +556,7 @@ fn estimated_netto_follows_the_vertical_speed() {
         gps: DomainState::Unavailable,
         true_airspeed: DomainState::Unavailable,
         pressure_altitude: DomainState::LastKnown(altitude(59)),
+        polar: Some(polar()),
     });
 
     let stale = assert_some!(fusion.instruments());
@@ -552,6 +577,7 @@ fn fly_circling_climb(fusion: &mut SensorFusion, seconds: std::ops::RangeInclusi
             gps: DomainState::Current(selected(millis, circling_gps(second))),
             true_airspeed: DomainState::Unavailable,
             pressure_altitude: DomainState::Current(selected(millis, altitude)),
+            polar: Some(polar()),
         });
     }
 }
@@ -560,7 +586,7 @@ fn fly_circling_climb(fusion: &mut SensorFusion, seconds: std::ops::RangeInclusi
 fn removing_the_polar_removes_netto_and_relative_vario() {
     let (mut fusion, _, _) = fusion_with_current_netto();
 
-    fusion.set_polar(None);
+    fusion.polar_changed(None);
 
     let instruments = assert_some!(fusion.instruments());
     assert_some!(instruments.vario);
@@ -571,7 +597,7 @@ fn removing_the_polar_removes_netto_and_relative_vario() {
 }
 
 #[test]
-fn reset_removes_the_flight_data_but_keeps_the_polar() {
+fn reset_removes_the_flight_data() {
     let (mut fusion, _, _) = fusion_with_current_netto();
     fusion.reset();
     assert_none!(fusion.instruments());
@@ -582,6 +608,7 @@ fn reset_removes_the_flight_data_but_keeps_the_polar() {
             gps: DomainState::Unavailable,
             true_airspeed: DomainState::Unavailable,
             pressure_altitude: DomainState::Current(selected(second * 1_000, altitude)),
+            polar: Some(polar()),
         });
     }
 

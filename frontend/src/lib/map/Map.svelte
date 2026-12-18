@@ -220,6 +220,8 @@
    *
    * Other changes only update a symbol that does not move, so that the
    * symbol keeps its dead-reckoned position until the next position.
+   *
+   * The next animation frame moves the symbol, together with the camera.
    */
   function receive(update: Omit<ReceivedOwnship, 'receivedAt'> | null) {
     if (!update) {
@@ -233,7 +235,6 @@
     if (!moved && received?.motion) return;
 
     received = { ...update, receivedAt: performance.now() };
-    displayed = { position: update.position, trackDegrees: update.trackDegrees };
     requestFrame();
   }
 

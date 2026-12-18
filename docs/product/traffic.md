@@ -240,10 +240,11 @@ aircraft type, FLARM alarm level, stale state, optional track, and the parts of
 the label.
 
 Symbols use aircraft-type icons. Directional targets rotate with the map track.
-Balloons and targets without track use fixed symbols. Icon size changes with map
-zoom.
+Balloons and targets without track use fixed symbols. The symbols are smaller at
+low zoom levels.
 
-FLARM alarm level controls symbol color. Stale targets use reduced opacity.
+FLARM alarm level controls symbol color. Without a warning, the symbol is white.
+A target with a warning has a larger symbol than the other targets. Stale targets use reduced opacity.
 
 The label is one line below the symbol, such as `AB +290 m +1.2`. Labels can
 overlap. The label has three parts:

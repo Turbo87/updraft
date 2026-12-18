@@ -32,6 +32,10 @@
 
   const TRAFFIC_OPACITY: ExpressionSpecification = ['case', IF_STALE, 0.45, 1];
 
+  function symbolSize(scale: number): ExpressionSpecification {
+    return ['case', ['==', ['get', 'alarmLevel'], 'none'], 0.6 * scale, 0.75 * scale];
+  }
+
   const TRAFFIC_LAYOUT: SymbolLayout = {
     'icon-image': [
       'match',
@@ -54,7 +58,7 @@
       'updraft-sdf:airship',
       'updraft-sdf:unknown',
     ],
-    'icon-size': ['interpolate', ['linear'], ['zoom'], 4, 0.3, 8, 0.75],
+    'icon-size': ['interpolate', ['linear'], ['zoom'], 6, symbolSize(0.45), 10, symbolSize(1)],
     'icon-allow-overlap': true,
     'text-font': FONT_REGULAR,
     'text-size': 12,

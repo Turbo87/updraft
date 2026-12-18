@@ -443,12 +443,16 @@ it('updates the relative altitude of traffic when only the ownship changes', asy
 /** The evaluated `text-field` of a rendered feature. MapLibre does not export its type. */
 type FormattedText = { sections: { text: string; textColor: object | null }[] };
 
-/** Returns the text and the color of each part of a rendered traffic label. */
-function renderedLabel(map: MapLibreMap, id: string) {
+/** Returns the evaluated layout of a rendered traffic symbol and its label. */
+function renderedLayout(map: MapLibreMap, id: string) {
   let features = map.queryRenderedFeatures({ layers: ['traffic-fixed', 'traffic-directional'] });
   let layout = features.find((feature) => feature.id === id)?.layer.layout;
-  let label = layout && 'text-field' in layout ? (layout['text-field'] as unknown) : null;
-  let { sections } = label as FormattedText;
+  return layout as { 'text-field': FormattedText; 'icon-size': number } | undefined;
+}
+
+/** Returns the text and the color of each part of a rendered traffic label. */
+function renderedLabel(map: MapLibreMap, id: string) {
+  let { sections } = renderedLayout(map, id)!['text-field'];
   return sections
     .filter(({ text }) => text)
     .map(({ text, textColor }) => (textColor ? [text, textColor.toString()] : [text]));
@@ -513,6 +517,28 @@ it.each(['important', 'urgent'] as const)(
     }, MAP_WAIT_TIMEOUT);
   },
 );
+
+it('shows a larger symbol for traffic with a warning', async () => {
+  let traffic = new TrafficStore();
+  let levels: TrafficAlarmLevel[] = ['none', 'low', 'important', 'urgent'];
+  let targets = levels.map((alarmLevel) =>
+    climbingTarget(`flarm:${alarmLevel}`, 0, { alarmLevel }),
+  );
+  traffic.apply({ topic: 'traffic', value: { type: 'snapshot', value: targets } });
+  let { map } = await renderLoadedMap(positionInstruments, traffic);
+
+  for (let [zoom, normal, warned] of [
+    [6, 0.27, 0.3375],
+    [10, 0.6, 0.75],
+    [14, 0.6, 0.75],
+  ] as const) {
+    map.jumpTo({ zoom });
+    await vi.waitFor(() => {
+      let sizes = targets.map(({ id }) => renderedLayout(map, id)?.['icon-size']);
+      expect(sizes).toEqual([normal, warned, warned, warned].map((size) => expect.closeTo(size)));
+    }, MAP_WAIT_TIMEOUT);
+  }
+});
 
 it('colors the climb of traffic until a warning needs the attention', async () => {
   let traffic = new TrafficStore();

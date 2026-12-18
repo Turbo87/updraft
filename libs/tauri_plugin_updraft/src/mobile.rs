@@ -32,6 +32,11 @@ struct StartSessionArgs {
 }
 
 #[derive(Serialize)]
+struct StartNetworkReportsArgs {
+    reports: Channel,
+}
+
+#[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct StartSppAttemptArgs<'a> {
     address: &'a str,
@@ -171,6 +176,22 @@ impl<R: Runtime> UpdraftMobile<R> {
     /// says only that the platform accepted the quit.
     pub fn quit(&self) -> crate::Result<()> {
         self.0.run_mobile_plugin("quit", ()).map_err(Into::into)
+    }
+
+    /// Reports the current [`crate::DefaultNetwork`] and each change on `reports` for the
+    /// life of the process.
+    ///
+    /// The first report can be [`crate::DefaultNetwork::Absent`] although a network exists.
+    /// The report of this network then follows immediately.
+    ///
+    /// # Errors
+    ///
+    /// Fails if Android refuses the network callback. The [`crate::DefaultNetwork::Absent`]
+    /// report that `reports` can already have is then not valid.
+    pub fn start_network_reports(&self, reports: Channel) -> crate::Result<()> {
+        self.0
+            .run_mobile_plugin("startNetworkReports", StartNetworkReportsArgs { reports })
+            .map_err(Into::into)
     }
 
     pub fn start_spp_attempt(

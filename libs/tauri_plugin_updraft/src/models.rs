@@ -53,6 +53,28 @@ pub struct Fix {
     pub received_at_nanos: u64,
 }
 
+/// The network that Android currently uses for the requests of the app.
+///
+/// `NetworkSource.kt` sends these reports. A change of the fields must include both files.
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
+#[serde(tag = "status", rename_all = "camelCase", deny_unknown_fields)]
+pub enum DefaultNetwork {
+    /// The device has no default network.
+    Absent,
+    Present {
+        /// The network is configured to reach the internet. This does not prove that it can.
+        internet: bool,
+        /// The last connection check of Android reached the internet.
+        validated: bool,
+        /// The network cannot transfer data for now, for example after a loss of the
+        /// mobile signal. Always `false` before Android 9.
+        suspended: bool,
+        /// Android blocks the network for this app, for example to save data. Always
+        /// `false` before Android 10.
+        blocked: bool,
+    },
+}
+
 /// One event from an Android Bluetooth SPP connection attempt.
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
 #[serde(
@@ -87,8 +109,8 @@ impl SppConnectionId {
 
 #[cfg(test)]
 mod tests {
-    use super::{BondedBluetoothDevices, SppEvent};
-    use claims::assert_err;
+    use super::{BondedBluetoothDevices, DefaultNetwork, SppEvent};
+    use claims::{assert_err, assert_ok};
     use tauri::ipc::InvokeResponseBody;
 
     fn bonded_devices(payload: &str) -> BondedBluetoothDevices {
@@ -146,6 +168,34 @@ mod tests {
                 .to_owned(),
         )
         .deserialize::<SppEvent>();
+
+        assert_err!(result);
+    }
+
+    #[test]
+    fn default_network_reports_use_a_tagged_camel_case_contract() {
+        let reports = [
+            r#"{"status":"absent"}"#,
+            r#"{"status":"present","internet":true,"validated":false,"suspended":true,"blocked":false}"#,
+        ]
+        .map(|payload| {
+            let body = InvokeResponseBody::Json(payload.to_owned());
+            assert_ok!(body.deserialize::<DefaultNetwork>())
+        });
+
+        let present = DefaultNetwork::Present {
+            internet: true,
+            validated: false,
+            suspended: true,
+            blocked: false,
+        };
+        assert_eq!(reports, [DefaultNetwork::Absent, present]);
+    }
+
+    #[test]
+    fn default_network_reports_reject_unknown_fields() {
+        let payload = r#"{"status":"present","internet":true,"validated":true,"suspended":false,"blocked":false,"unexpected":true}"#;
+        let result = InvokeResponseBody::Json(payload.to_owned()).deserialize::<DefaultNetwork>();
 
         assert_err!(result);
     }

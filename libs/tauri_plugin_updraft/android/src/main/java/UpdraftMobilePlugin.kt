@@ -100,6 +100,11 @@ class StartSessionArgs {
 }
 
 @InvokeArg
+class StartNetworkReportsArgs {
+    lateinit var reports: Channel
+}
+
+@InvokeArg
 class StartSppAttemptArgs {
     lateinit var address: String
     lateinit var serviceUuid: String
@@ -235,6 +240,22 @@ class UpdraftMobilePlugin(activity: Activity) : Plugin(activity) {
     fun quit(invoke: Invoke) {
         invoke.resolve()
         SessionService.quit(application)
+    }
+
+    /**
+     * Reports the default network for the life of the process.
+     *
+     * This does not depend on a session, because downloads also run without one.
+     */
+    @Command
+    fun startNetworkReports(invoke: Invoke) {
+        val reports = invoke.parseArgs(StartNetworkReportsArgs::class.java).reports
+        try {
+            NetworkSource(application, reports).start()
+            invoke.resolve()
+        } catch (error: Exception) {
+            invoke.reject("Could not observe the default network", error)
+        }
     }
 
     @Command

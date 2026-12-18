@@ -4,7 +4,7 @@ Status: Current behavior
 
 Android is the primary mobile target. The Tauri application uses one Kotlin
 plugin for foreground execution, internal GNSS, Bluetooth SPP, microphone
-capture, permissions, and activity lifecycle events.
+capture, network reports, permissions, and activity lifecycle events.
 
 ## Build boundary
 
@@ -141,6 +141,16 @@ enabled.
 Cancellation targets one connection ID. It does not stop other attempts or the
 shared foreground session. Service destruction drains pending and active
 attempts and emits one terminal outcome for each attempt.
+
+## Network reports
+
+The plugin observes the default network of the app and sends the Android network
+flags through a Tauri channel. The reports do not depend on the foreground
+session or an activity. They continue for the life of the process. The manifest
+declares `ACCESS_NETWORK_STATE`, which does not show a prompt.
+
+Android 8 and older cannot report a suspended network. Android 9 and older
+cannot report a blocked network. The plugin then reports these flags as false.
 
 ## Activity and screen lifecycle
 

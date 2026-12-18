@@ -12,8 +12,8 @@ mod models;
 
 pub use error::{Error, Result};
 pub use models::{
-    AudioEvent, AudioState, BondedBluetoothDevice, BondedBluetoothDevices, Fix, SppConnectionId,
-    SppEvent,
+    AudioEvent, AudioState, BondedBluetoothDevice, BondedBluetoothDevices, DefaultNetwork, Fix,
+    SppConnectionId, SppEvent,
 };
 
 #[cfg(desktop)]

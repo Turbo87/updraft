@@ -92,7 +92,7 @@ fn rejects_oversized_cache_without_loading_it() {
 #[test]
 fn schedules_retries_and_resets_the_refresh_deadline_after_success() {
     let start = SystemTime::UNIX_EPOCH + Duration::from_secs(1_000);
-    let mut schedule = RefreshSchedule::new(start);
+    let mut schedule = RefreshSchedule::new(start, NetworkState::Unknown);
     assert_eq!(schedule.remaining(start), Duration::ZERO);
     let mut now = start;
     for minutes in [1, 5, 15, 30, 60, 60] {
@@ -115,11 +115,12 @@ fn schedules_retries_and_resets_the_refresh_deadline_after_success() {
 #[tokio::test(start_paused = true)]
 async fn resume_checks_the_deadline_without_forcing_an_early_download() {
     let now = SystemTime::now();
-    let mut schedule = RefreshSchedule::new(now);
+    let mut schedule = RefreshSchedule::new(now, NetworkState::Unknown);
     schedule.complete(true, now);
     let wake = Arc::new(tokio::sync::Notify::new());
     let notified = wake.clone();
-    let waiting = tokio::spawn(async move { schedule.wait(&notified).await });
+    let (_sender, mut receiver) = watch::channel(NetworkState::Unknown);
+    let waiting = tokio::spawn(async move { schedule.wait(&notified, &mut receiver).await });
     tokio::task::yield_now().await;
     wake.notify_one();
     tokio::task::yield_now().await;
@@ -127,8 +128,79 @@ async fn resume_checks_the_deadline_without_forcing_an_early_download() {
     tokio::time::advance(Duration::from_secs(3 * 60 * 60)).await;
     assert_ok!(waiting.await);
 
-    let overdue = RefreshSchedule::new(now - Duration::from_secs(60));
-    assert_ok!(tokio::time::timeout(Duration::from_secs(1), overdue.wait(&wake)).await);
+    let (_network, mut network) = watch::channel(NetworkState::Unknown);
+    let mut overdue = RefreshSchedule::new(now - Duration::from_secs(60), NetworkState::Unknown);
+    assert_ok!(
+        tokio::time::timeout(Duration::from_secs(1), overdue.wait(&wake, &mut network)).await
+    );
+}
+
+const MINUTE: Duration = Duration::from_secs(60);
+
+/// Returns a schedule whose last of five failed attempts was at `now`.
+fn failed_schedule(now: SystemTime, network: NetworkState) -> RefreshSchedule {
+    let mut schedule = RefreshSchedule::new(now, network);
+    for _ in 0..5 {
+        schedule.complete(false, now);
+    }
+    assert_eq!(schedule.remaining(now), 60 * MINUTE);
+    schedule
+}
+
+#[test]
+fn returned_network_retries_early_and_starts_the_delays_again() {
+    use NetworkState::{Unavailable, Unknown, Unvalidated, Validated};
+
+    let now = SystemTime::UNIX_EPOCH;
+    let returns = [
+        (Unavailable, Unvalidated),
+        (Unavailable, Validated),
+        (Unavailable, Unknown),
+        (Unvalidated, Validated),
+        // The network was lost and returned while a request was running.
+        (Validated, Validated),
+    ];
+    for (from, to) in returns {
+        let mut schedule = failed_schedule(now, from);
+        schedule.change_network(to);
+        assert_eq!(schedule.remaining(now), MINUTE, "{from:?} to {to:?}");
+        schedule.complete(false, now);
+        assert_eq!(schedule.remaining(now), MINUTE, "{from:?} to {to:?}");
+    }
+
+    for (from, to) in [(Validated, Unvalidated), (Validated, Unavailable)] {
+        let mut schedule = failed_schedule(now, from);
+        schedule.change_network(to);
+        assert_eq!(schedule.remaining(now), 60 * MINUTE, "{from:?} to {to:?}");
+    }
+}
+
+#[test]
+fn returned_network_keeps_the_interval_after_success() {
+    let now = SystemTime::UNIX_EPOCH;
+    let mut schedule = RefreshSchedule::new(now, NetworkState::Unavailable);
+    schedule.complete(true, now);
+    schedule.change_network(NetworkState::Validated);
+    assert_eq!(schedule.remaining(now), 180 * MINUTE);
+}
+
+#[tokio::test(start_paused = true)]
+async fn due_refresh_waits_until_the_network_returns() {
+    let wake = Arc::new(Notify::new());
+    let notified = wake.clone();
+    let (sender, mut receiver) = watch::channel(NetworkState::Validated);
+    let mut schedule = RefreshSchedule::new(SystemTime::now(), NetworkState::Validated);
+    // The network is lost before the wait starts, for example during a request.
+    sender.send_replace(NetworkState::Unavailable);
+    let waiting = tokio::spawn(async move { schedule.wait(&notified, &mut receiver).await });
+
+    tokio::time::sleep(MINUTE).await;
+    wake.notify_one();
+    tokio::time::sleep(MINUTE).await;
+    assert!(!waiting.is_finished());
+
+    sender.send_replace(NetworkState::Unvalidated);
+    assert_ok!(assert_ok!(tokio::time::timeout(MINUTE, waiting).await));
 }
 
 #[tokio::test]

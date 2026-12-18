@@ -290,6 +290,13 @@ A successful download schedules the next refresh three hours later. Failed attem
 retry after 1, 5, 15, 30, and then 60 minutes. Further failures retry hourly.
 Success resets the retry sequence.
 
+On Android, refresh pauses while the device has no usable network. A refresh that
+becomes due during the pause runs when the network returns. When the network
+returns or its internet access is confirmed, a failed refresh retries early, but
+not less than 1 minute after the last attempt. The retry sequence then starts
+again. A running request continues when the network is lost. Desktop platforms do
+not report the network state, so refresh does not pause there.
+
 Refresh runs while the application process is alive, including during Android
 background operation. Android resume events check for an overdue refresh.
 One worker serializes downloads. Closing the process stops refresh.

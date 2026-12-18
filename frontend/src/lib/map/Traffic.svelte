@@ -8,7 +8,6 @@
   import type { TrafficStore } from '#lib/stores/traffic.svelte.js';
   import type { TrafficLabelOptions } from './traffic';
 
-  import { onMount } from 'svelte';
   import { CircleLayer, GeoJSONSource, SymbolLayer } from 'svelte-maplibre-gl';
 
   import { FONT_REGULAR } from './basemap-style';
@@ -19,11 +18,12 @@
     COLOR_SLATE_900,
     COLOR_WHITE,
   } from './colors.generated';
+  import { SourceUpdates } from './source-updates';
   import {
-    applyTrafficSourceUpdate,
     hasImportantWarning,
     trafficFeatureCollection,
     trafficLabel,
+    trafficSourceDiff,
   } from './traffic';
 
   type SymbolLayout = NonNullable<SymbolLayerSpecification['layout']>;
@@ -109,30 +109,30 @@
   let { traffic, labelOptions, showHitAreas }: Props = $props();
 
   let source: MapLibreGeoJSONSource | undefined = $state();
-  let updateQueue = Promise.resolve();
   let importantWarning = $derived([...traffic.current.values()].some(hasImportantWarning));
   let label = $derived(trafficLabel(importantWarning));
 
   $effect(() => {
-    let activeSource = source;
-    let activeOptions = labelOptions;
-    if (!activeSource) return;
+    if (!source) return;
 
-    updateQueue = updateQueue.then(() =>
-      activeSource.setData(trafficFeatureCollection(traffic.current.values(), activeOptions)),
+    let updates = new SourceUpdates(source, 'Traffic', () =>
+      trafficFeatureCollection(traffic.current.values(), labelOptions),
     );
+    // The options contain the ownship, so they can change with each fix. The nested effect keeps
+    // the queue on a change, so that a rebuild waits for the previous update.
+    $effect(() => {
+      void labelOptions;
+      updates.rebuild();
+    });
+    let unsubscribe = traffic.subscribe((update) => {
+      if (update.type === 'snapshot') updates.rebuild();
+      else updates.update(trafficSourceDiff(update.value, labelOptions));
+    });
+    return () => {
+      unsubscribe();
+      updates.stop();
+    };
   });
-
-  onMount(() =>
-    traffic.subscribe((update, currentTargets) => {
-      let activeSource = source;
-      if (!activeSource) return;
-
-      updateQueue = updateQueue.then(() =>
-        applyTrafficSourceUpdate(activeSource, update, currentTargets, labelOptions),
-      );
-    }),
-  );
 </script>
 
 <GeoJSONSource

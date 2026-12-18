@@ -24,6 +24,7 @@ import { AIRSPACE_BROWSER_FIXTURE } from './airspace.fixture';
 import { deadReckon, groundMotion } from './dead-reckoning';
 import { MAP_WAIT_TIMEOUT, mapProps } from './map.fixture';
 import MapComponent from './Map.svelte';
+import { trafficFeatureCollection } from './traffic';
 import { trailColor, trailTranslate } from './trail';
 
 const instruments = instrumentsFixture();
@@ -660,6 +661,91 @@ it('queries traffic within the transparent 24 pixel hit radius', async () => {
   });
   expect(map.getPaintProperty('traffic-hit', 'circle-radius')).toBe(24);
   expect(visible.map(({ id }) => id)).toEqual(inside.map(({ id }) => id));
+});
+
+it('merges the traffic changes of one frame into one source update', async () => {
+  let traffic = new TrafficStore();
+  let targets = ['flarm:000001', 'flarm:000002'].map((id) => trafficTarget(id));
+  traffic.apply({ topic: 'traffic', value: { type: 'snapshot', value: targets } });
+  let map = await renderMap({ generation: 0, sources: [] }, traffic);
+  await vi.waitFor(() => expect(map.getSource('traffic')).toBeDefined(), MAP_WAIT_TIMEOUT);
+  let source = map.getSource<GeoJSONSource>('traffic')!;
+  async function expectCurrentTargets() {
+    await vi.waitFor(async () => {
+      let expected = trafficFeatureCollection(traffic.current.values(), {
+        altitudeUnit: 'm',
+        verticalSpeedUnit: 'm/s',
+        climbAverageMethod: 'smoothed20s',
+        ownship: null,
+        relativeAltitudeDistance: 10_000,
+      });
+      expect(await source.getData()).toEqual(expected);
+    }, MAP_WAIT_TIMEOUT);
+  }
+  await expectCurrentTargets();
+  let updateData = vi.spyOn(source, 'updateData');
+
+  for (let value of [
+    { upserts: [trafficTarget('flarm:000002', { trackDegrees: 90 })], removed: [] },
+    { upserts: [trafficTarget('flarm:000003')], removed: ['flarm:000001'] },
+    { upserts: [trafficTarget('flarm:000003', { altitudeMslMeters: 500 })], removed: [] },
+  ]) {
+    traffic.apply({ topic: 'traffic', value: { type: 'delta', value } });
+  }
+
+  await expectCurrentTargets();
+  expect(updateData).toHaveBeenCalledOnce();
+});
+
+it('rebuilds the traffic once for all ownship changes during an update', async () => {
+  let traffic = new TrafficStore();
+  let target = trafficTarget('flarm:000001', { altitudeMslMeters: 500 });
+  traffic.apply({ topic: 'traffic', value: { type: 'snapshot', value: [target] } });
+  let instruments = $state.raw(positionInstruments);
+  let mapState = new MapState();
+  // `rerender()` marks all props as changed. A getter changes only the instruments.
+  await render(MapComponent, {
+    ...mapProps(mapState),
+    traffic,
+    units,
+    get instruments() {
+      return instruments;
+    },
+  });
+  await vi.waitFor(
+    () => expect(mapState.map?.getSource('traffic')).toBeDefined(),
+    MAP_WAIT_TIMEOUT,
+  );
+  let source = mapState.map!.getSource<GeoJSONSource>('traffic')!;
+  async function expectAltitude(altitude: string) {
+    await vi.waitFor(async () => {
+      let data = await source.getData();
+      expect(data).toMatchObject({ features: [{ properties: { altitude } }] });
+    }, MAP_WAIT_TIMEOUT);
+  }
+  await expectAltitude('+90 m');
+  let complete = () => {};
+  let running = new Promise<void>((resolve) => (complete = resolve));
+  let setData = vi.spyOn(source, 'setData').mockReturnValueOnce(running);
+
+  function changeAltitude(altitudeMeters: number) {
+    instruments = {
+      ...positionInstruments,
+      gps: { ...positionInstruments.gps, altitudeMeters },
+    };
+  }
+
+  changeAltitude(420);
+  await vi.waitFor(() => expect(setData).toHaveBeenCalledOnce(), MAP_WAIT_TIMEOUT);
+  for (let altitudeMeters of [430, 440, 450]) {
+    changeAltitude(altitudeMeters);
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  }
+  expect(setData).toHaveBeenCalledOnce();
+  complete();
+
+  await expectAltitude('+50 m');
+  expect(setData).toHaveBeenCalledTimes(2);
 });
 
 /** Adds one sample about 33 m north of the previous sample. */

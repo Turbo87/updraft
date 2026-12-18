@@ -176,6 +176,6 @@ pub use task::{PublishedTask, Task, TaskCommand, TaskPoint, TaskProgress, TaskTi
 pub use input::GetNavigationTarget;
 
 pub use input::{
-    ContestCalculated, ContinueFlight, RestoreNavigationTarget, RestoreRecording,
+    ContestCalculated, ContinueFlight, CopySetup, RestoreNavigationTarget, RestoreRecording,
     SetTaskSaveFailed, StartNewFlight,
 };

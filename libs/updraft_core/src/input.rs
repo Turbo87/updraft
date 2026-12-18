@@ -523,3 +523,14 @@ pub struct RestoreRecording {
 impl private::Sealed for RestoreRecording {}
 
 impl private::Sealed for crate::RestoreValuesOfTheDay {}
+
+/// Returns a new core with the setup of this core and without its flight data.
+///
+/// The setup is everything that the pilot chose or installed: the settings, the aircraft, the
+/// pilots, the values of the day, the installed data, the task route, and the targets. The new
+/// core has no external devices, and its time starts at zero. A running water dump continues.
+///
+/// Both cores give the installed airspace and waypoints the same generations.
+#[derive(Debug)]
+pub struct CopySetup;
+impl private::Sealed for CopySetup {}

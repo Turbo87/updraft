@@ -92,7 +92,7 @@ impl PinnedTargets {
         self.saved()
     }
 
-    fn saved(&self) -> Vec<SavedPinnedTarget> {
+    pub fn saved(&self) -> Vec<SavedPinnedTarget> {
         self.targets.iter().map(|pin| pin.saved.clone()).collect()
     }
 

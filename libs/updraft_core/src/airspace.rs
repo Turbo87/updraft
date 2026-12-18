@@ -103,7 +103,7 @@ pub struct AirspaceSnapshot {
 }
 
 /// Owns immutable source datasets and their process-local generation.
-#[derive(Debug, Default)]
+#[derive(Clone, Debug, Default)]
 pub struct AirspaceState {
     catalog: Arc<AirspaceCatalog>,
     generation: u64,

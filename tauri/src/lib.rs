@@ -1,5 +1,7 @@
+use connectivity::NetworkState;
 use std::sync::{Arc, Mutex};
 use tauri::Manager;
+use tokio::sync::watch;
 use tracing_appender::non_blocking::WorkerGuard;
 use tracing_appender::rolling::Rotation;
 use tracing_subscriber::{EnvFilter, fmt, prelude::*};
@@ -11,6 +13,7 @@ mod airspace_distance;
 mod airspace_resource;
 mod airspace_storage;
 mod basemap;
+mod connectivity;
 mod contest;
 mod data_import;
 mod debug_recording;
@@ -109,6 +112,25 @@ fn start_session<R: tauri::Runtime>(app: tauri::AppHandle<R>, fixes: tauri::ipc:
         match app.updraft_mobile().start_session(fixes, quit_requests) {
             Ok(()) => tracing::info!("Background session started"),
             Err(error) => tracing::error!(%error, "Failed to start the background session"),
+        }
+    });
+}
+
+/// Asks the platform plugin to report the default network to `state`.
+///
+/// The plugin answers on the thread that shows the app, so this does not wait for it.
+#[cfg(target_os = "android")]
+fn start_network_reports<R: tauri::Runtime>(
+    app: tauri::AppHandle<R>,
+    state: watch::Sender<NetworkState>,
+) {
+    use tauri_plugin_updraft::UpdraftMobileExt;
+
+    let reports = connectivity::report_channel(state.clone());
+    tauri::async_runtime::spawn_blocking(move || {
+        if let Err(error) = app.updraft_mobile().start_network_reports(reports) {
+            tracing::warn!(%error, "Could not observe the network state");
+            state.send_replace(NetworkState::Unknown);
         }
     });
 }
@@ -389,6 +411,10 @@ pub fn run() {
                     tracing::error!(%error, "Terrain elevation worker stopped");
                 }
             });
+            let network = watch::Sender::new(NetworkState::Unknown);
+            #[cfg(target_os = "android")]
+            start_network_reports(app.handle().clone(), network.clone());
+            app.manage(network);
             let flarmnet_path = data_directory.join("united-flarmnet.json");
             let flarmnet = Arc::new(flarmnet::FlarmnetService::new(flarmnet_path));
             app.manage(flarmnet.clone());

@@ -219,9 +219,16 @@ encoded elevation tiles and installed attribution under
 elevation colours. The synchronous `updraft_terrain` crate owns read-only SQLite
 access, file validation, combined metadata, Terrarium decoding, interpolation,
 and the decoded tile cache. The shell selects files and runs blocking reads.
-Map resources and numeric sampling use the same reader and source order.
-Source changes invalidate the reader's cached tiles and missing-tile results.
-The shell closes reader handles before file replacement or deletion.
+Map tiles and numeric sampling have separate readers with the same files in the
+same order. The inventory lock also covers the sampling reader. The map reader has
+its own lock. A tile request holds the inventory lock only while it checks the
+generation and selects the map reader, so tile reads do not delay sampling.
+Source changes invalidate the cached tiles and missing-tile results.
+The shell closes a file in both readers before it replaces or deletes the file.
+Each inventory change waits for running tile reads, closes all files, and opens the
+enabled files again before it publishes the new generation. Each generation has a
+new map reader. A tile request that still waits after the change finds its old
+reader empty and gets HTTP 404.
 A separate shell worker samples numeric terrain elevation
 at the selected GPS position. It sends position-associated results to the core,
 which publishes terrain elevation and AGL through the instruments topic.
@@ -248,7 +255,7 @@ Activation persists the selected marker before rechecking enabled files and
 publishing a new generation. Disabled files stay unopened. The frontend replaces
 the terrain source and restores its layers to refresh metadata, tiles, and
 credits together. The shared activation queue also owns terrain changes.
-Removal closes the selected SQLite connection before deleting the file and its
+Removal closes the selected file in both readers before deleting the file and its
 disabled marker. It rechecks remaining enabled files and publishes the resulting
 inventory, including after a deletion failure. Failed removals remain retryable.
 

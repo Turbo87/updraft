@@ -3,9 +3,16 @@ use crate::basemap::Basemaps;
 use crate::enroute::{CatalogEntry, Continent, commands::DownloadCommands, download::DownloadFile};
 use crate::enroute::{queue::DownloadState, storage::remove_partial_downloads};
 use crate::test_support::{capture_channels, invoke};
-use claims::{assert_err, assert_none, assert_ok, assert_some, assert_some_eq};
+use claims::{assert_err, assert_ok, assert_some, assert_some_eq};
 use rusqlite::Connection;
 use tauri::http::header;
+
+impl Terrain {
+    /// Reads a resource in the way of [`terrain_resource_response()`], but on the current thread.
+    fn resource_response(&self, path: &str) -> Response<Vec<u8>> {
+        resource_response(self.resource(path), path)
+    }
+}
 
 pub fn write_terrain(path: &Path, tiles: &[(u32, u32, u32, &[u8])]) {
     let connection = Connection::open(path).unwrap();
@@ -1092,22 +1099,89 @@ async fn worker_retries_failed_reads_without_a_position_change() {
 }
 
 #[test]
-fn elevation_discards_cached_tiles_when_inventory_changes() {
+fn inventory_changes_reach_the_elevation_and_map_readers() {
     let directory = tempfile::tempdir().unwrap();
-    fs::create_dir_all(directory.path().join("enroute/Europe")).unwrap();
-    let path = directory.path().join("enroute/Europe/a.terrain");
+    let name = "enroute/Europe/France.terrain";
+    let path = directory.path().join(name);
+    fs::create_dir_all(path.parent().unwrap()).unwrap();
     write_terrain(&path, &[(0, 0, 0, &elevation_webp(100))]);
     let mut terrain = assert_ok!(Terrain::load(directory.path()));
     let position = updraft_geo::LatLon::from_degrees(40.0, 6.0);
-    assert_some_eq!(assert_ok!(terrain.reader.elevation(position)), 100.0);
-    assert_ok!(terrain.set_enabled("enroute/Europe/a.terrain", false));
-    assert_none!(assert_ok!(terrain.reader.elevation(position)));
-    let connection = assert_ok!(Connection::open(path));
+    let read = |terrain: &Terrain| {
+        let tile = terrain.resource_response(&format!("{}/0/0/0.webp", terrain.generation));
+        let tile = (tile.status() == StatusCode::OK).then(|| tile.into_body());
+        (assert_ok!(terrain.elevation(position)), tile)
+    };
+    let expected = |meters| (Some(f64::from(meters)), Some(elevation_webp(meters)));
+
+    assert_eq!(read(&terrain), expected(100));
+    assert_ok!(terrain.set_enabled(name, false));
+    assert_eq!(read(&terrain), (None, None));
+    let connection = assert_ok!(Connection::open(&path));
     assert_ok!(connection.execute("UPDATE tiles SET tile_data = ?1", [elevation_webp(200)]));
-    assert_ok!(terrain.set_enabled("enroute/Europe/a.terrain", true));
-    assert_some_eq!(assert_ok!(terrain.reader.elevation(position)), 200.0);
-    assert_ok!(terrain.remove("enroute/Europe/a.terrain"));
-    assert_none!(assert_ok!(terrain.reader.elevation(position)));
+    drop(connection);
+    assert_ok!(terrain.set_enabled(name, true));
+    assert_eq!(read(&terrain), expected(200));
+
+    let replacement = directory.path().join("replacement.terrain");
+    write_terrain(&replacement, &[(0, 0, 0, &elevation_webp(300))]);
+    let download = terrain_download(directory.path(), &assert_ok!(fs::read(replacement)));
+    assert_ok!(terrain.install_download(name, download));
+    assert_eq!(read(&terrain), expected(300));
+    assert_ok!(terrain.remove(name));
+    assert_eq!(read(&terrain), (None, None));
+}
+
+#[test]
+fn blocked_map_read_does_not_delay_elevation_lookups() {
+    use std::{sync::mpsc, thread, time::Duration};
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path().join("enroute/Europe/a.terrain");
+    fs::create_dir_all(path.parent().unwrap()).unwrap();
+    let tile = elevation_webp(100);
+    write_terrain(&path, &[(0, 0, 0, &tile)]);
+    let terrain = Arc::new(Mutex::new(assert_ok!(Terrain::load(directory.path()))));
+    let app = tauri::test::mock_builder()
+        .manage(terrain.clone())
+        .build(tauri::test::mock_context(tauri::test::noop_assets()))
+        .unwrap();
+    let map_reader = terrain.lock().unwrap().map_reader.clone();
+    let blocked = map_reader.lock().unwrap();
+    let references = Arc::strong_count(&map_reader);
+    let request = terrain_resource_response(app.handle().clone(), "0/0/0/0.webp".to_owned());
+    let request = tauri::async_runtime::spawn(request);
+    while Arc::strong_count(&map_reader) == references {
+        thread::yield_now();
+    }
+
+    let (sender, result) = mpsc::channel();
+    thread::spawn(move || {
+        let position = updraft_geo::LatLon::from_degrees(40.0, 6.0);
+        sender.send(terrain.lock().unwrap().elevation(position))
+    });
+    let elevation = assert_ok!(result.recv_timeout(Duration::from_secs(5)));
+    assert_some_eq!(assert_ok!(elevation), 100.0);
+
+    drop(blocked);
+    let response = assert_ok!(tauri::async_runtime::block_on(request));
+    assert_eq!(response.body(), &tile);
+}
+
+#[test]
+fn tile_request_from_before_a_change_gets_not_found() {
+    let directory = tempfile::tempdir().unwrap();
+    let name = "enroute/Europe/a.terrain";
+    let path = directory.path().join(name);
+    fs::create_dir_all(path.parent().unwrap()).unwrap();
+    write_terrain(&path, &[(0, 0, 0, &elevation_webp(100))]);
+    let mut terrain = assert_ok!(Terrain::load(directory.path()));
+    let tile_path = "0/0/0/0.webp";
+    let waiting = terrain.resource(tile_path);
+    assert_ok!(terrain.set_enabled(name, true));
+    let response = resource_response(waiting, tile_path);
+    assert_eq!(response.status(), StatusCode::NOT_FOUND);
+    let current = terrain.resource_response("1/0/0/0.webp");
+    assert_eq!(current.body(), &elevation_webp(100));
 }
 
 #[tokio::test]

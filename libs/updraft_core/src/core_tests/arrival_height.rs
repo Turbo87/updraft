@@ -1,0 +1,207 @@
+use super::super::*;
+use super::support::*;
+use crate::{
+    ChangeAircraft, InternalGps, NavigationTarget, PilotChange, PinTarget, RestoreValuesOfTheDay,
+    SetNavigationTarget, StartNewFlight,
+};
+use claims::{assert_ok, assert_some};
+use serde_json::{Value, json};
+use uuid::Uuid;
+
+const PILOT: PilotId = PilotId(Uuid::from_u128(1));
+const LS_8: Uuid = Uuid::from_u128(2);
+const SPAN_18M: Uuid = Uuid::from_u128(3);
+const ASK_21: Uuid = Uuid::from_u128(4);
+
+/// Returns a core with an active LS 8 and an ASK 21 that flies to a pinned waypoint.
+///
+/// MC is not zero, because the mass does not change the best glide ratio.
+fn core() -> Core {
+    let profiles = json!({
+        "activeAircraftId": LS_8,
+        "activeConfigurationId": LS_8,
+        "aircraft": [
+            {
+                "id": LS_8,
+                "registration": "D-1111",
+                "presetId": "ls-8",
+                "configurations": [
+                    { "id": LS_8, "presetConfigurationId": "15m", "emptyMass": 262.5 },
+                    { "id": SPAN_18M, "presetConfigurationId": "18m", "emptyMass": 270. },
+                ],
+            },
+            {
+                "id": ASK_21,
+                "registration": "D-2222",
+                "presetId": "ask-21",
+                "configurations": [{ "id": ASK_21, "presetConfigurationId": "default" }],
+            },
+        ],
+    });
+    let mut core = Core::with_stored_state(
+        SettingsSnapshot::default(),
+        assert_ok!(serde_json::from_value(profiles)),
+        Pilots::new_installation(PILOT),
+        AirspaceState::none_at_startup(),
+    );
+    let target = NavigationTarget::Waypoint {
+        name: "Home".into(),
+        latitude_degrees: 50.1,
+        longitude_degrees: 6.,
+        elevation_meters: 0.,
+    };
+    assert_ok!(core.apply(PinTarget(target.clone()), at(0)).response);
+    let navigate = SetNavigationTarget(Some(target));
+    assert_ok!(core.apply(navigate, at(0)).response);
+    core.apply(set_mac_cready(1.), at(0));
+    core.apply(InternalGps::new(fix(50., 6.)), at(0));
+    core
+}
+
+fn set_mac_cready(meters_per_second: f64) -> SetMacCready {
+    SetMacCready {
+        mac_cready: assert_ok!(meters_per_second.try_into()),
+    }
+}
+
+/// Returns the height above the arrival reserve at the waypoint, in meters.
+#[track_caller]
+fn arrival_margin(core: &Core) -> f64 {
+    let navigation = assert_some!(core.navigation());
+    assert_eq!(core.pinned_targets()[0].navigation, navigation);
+    assert_some!(navigation.arrival).margin_meters
+}
+
+/// Applies an input to a new core. Returns the changed arrival margin, in meters.
+#[track_caller]
+fn margin_after(input: impl Input) -> f64 {
+    let mut core = core();
+    let before = arrival_margin(&core);
+    let effects = core.apply(input, at(0)).effects;
+    let after = arrival_margin(&core);
+    assert_ne!(after, before);
+    for topic in [
+        Topic::Navigation(core.navigation()),
+        Topic::PinnedTargets(core.pinned_targets()),
+    ] {
+        assert!(effects.contains(&Effect::emit(topic)));
+    }
+    after
+}
+
+fn select(aircraft: Uuid, configuration: Uuid) -> SelectAircraft {
+    SelectAircraft {
+        aircraft_id: AircraftId(aircraft),
+        configuration_id: AircraftConfigurationId(configuration),
+    }
+}
+
+fn change_aircraft(change: Value) -> ChangeAircraft {
+    ChangeAircraft {
+        aircraft_id: AircraftId(LS_8),
+        change: assert_ok!(serde_json::from_value(change)),
+    }
+}
+
+#[test]
+fn each_input_of_the_glide_performance_changes_the_arrival_height() {
+    let polar = json!({
+        "type": "polar",
+        "configurationId": LS_8,
+        "polar": {
+            "points": [
+                { "speedMetersPerSecond": 25., "sinkMetersPerSecond": 0.8 },
+                { "speedMetersPerSecond": 35., "sinkMetersPerSecond": 1.3 },
+                { "speedMetersPerSecond": 45., "sinkMetersPerSecond": 2.6 },
+            ],
+            "referenceMassKilograms": 333.,
+        },
+    });
+    let empty_mass = json!({ "type": "emptyMass", "configurationId": LS_8, "emptyMass": 300. });
+    let mass = assert_ok!(110_f64.try_into());
+    let pilot = ChangePilot {
+        pilot_id: PILOT,
+        change: PilotChange::Mass { mass },
+    };
+    let baggage = json!({ "type": "baggage", "baggage": 20. });
+    let load = ChangeLoad {
+        change: assert_ok!(serde_json::from_value(baggage)),
+    };
+    let tank = SetTankWater {
+        tank: "Wing".into(),
+        amount: assert_ok!(50_f64.try_into()),
+    };
+    let bugs = SetBugs {
+        bugs: assert_ok!(10_f64.try_into()),
+    };
+    let margins = [
+        ("no change", arrival_margin(&core())),
+        ("aircraft", margin_after(select(ASK_21, ASK_21))),
+        ("configuration", margin_after(select(LS_8, SPAN_18M))),
+        ("polar", margin_after(change_aircraft(polar))),
+        ("empty mass", margin_after(change_aircraft(empty_mass))),
+        ("pilot", margin_after(pilot)),
+        ("load", margin_after(load)),
+        ("water", margin_after(fill(100.))),
+        ("tank", margin_after(tank)),
+        ("bugs", margin_after(bugs)),
+        ("MacCready", margin_after(set_mac_cready(2.))),
+    ];
+    let margins = margins.map(|(input, margin)| format!("{input}: {margin:.1} m"));
+    insta::assert_snapshot!(margins.join("\n"), @r"
+    no change: -290.4 m
+    aircraft: -372.2 m
+    configuration: -268.4 m
+    polar: -368.2 m
+    empty mass: -287.7 m
+    pilot: -288.6 m
+    load: -288.9 m
+    water: -284.3 m
+    tank: -287.1 m
+    bugs: -316.8 m
+    MacCready: -352.2 m
+    ");
+}
+
+#[test]
+fn water_dump_changes_the_arrival_height() {
+    let mut core = core();
+    core.apply(fill(100.), at(0));
+    let full = arrival_margin(&core);
+    core.apply(SetWaterDump { running: true }, at(0));
+    core.apply(Tick, at(1_000));
+    let dumped = arrival_margin(&core);
+    assert_ne!(dumped, full);
+
+    let remaining = core.glide_performance.water.total();
+    assert_eq!(dumped, margin_after(fill(remaining)));
+}
+
+#[test]
+fn restored_values_of_the_day_change_the_arrival_height() {
+    let utc = UtcInstant::from_unix_milliseconds(1_767_268_800_000);
+    let mut before = core();
+    set_values_of_the_day(&mut before);
+    let effects = before.apply(UtcTick::new(utc), at(0)).effects;
+    let values = assert_some!(effects.into_iter().find_map(|effect| match effect {
+        Effect::PersistValuesOfTheDay(values) => Some(values),
+        _ => None,
+    }));
+
+    let margin = margin_after(RestoreValuesOfTheDay { values, utc });
+    assert_eq!(margin, arrival_margin(&before));
+}
+
+#[test]
+fn new_flight_resets_the_arrival_height() {
+    let mut expected = core();
+    expected.apply(set_mac_cready(0.), at(0));
+
+    let mut core = core();
+    set_values_of_the_day(&mut core);
+    assert_ne!(arrival_margin(&core), arrival_margin(&expected));
+
+    core.apply(StartNewFlight, at(0));
+    core.apply(InternalGps::new(fix(50., 6.)), at(1_000));
+    assert_eq!(arrival_margin(&core), arrival_margin(&expected));
+}

@@ -19,4 +19,11 @@ old: boolean,
 /**
  * The age of the position when the core published the target.
  */
-positionAgeSeconds: number, };
+positionAgeSeconds: number, 
+/**
+ * The time of the position in milliseconds on the monotonic clock of the core.
+ *
+ * It is negative for a position from before the start of the core. It changes only
+ * with a new position, and not when the core publishes the same position again.
+ */
+positionTimeMilliseconds: number, };

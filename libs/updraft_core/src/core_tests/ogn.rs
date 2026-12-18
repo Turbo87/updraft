@@ -84,6 +84,26 @@ fn the_age_is_correct_for_a_position_from_before_the_start() {
 }
 
 #[test]
+fn the_position_time_is_on_the_core_clock_for_both_sources() {
+    let (mut core, device_id) = core_with_direct_target();
+    assert_eq!(target(&core).position_time_milliseconds, 0);
+
+    receive(&mut core, 10, vec![report(6, 1_200.)]);
+    assert_eq!(target(&core).position_time_milliseconds, 6_000);
+
+    core.apply(Bytes::new(device_id, GGA), at(11_000));
+    core.apply(Bytes::new(device_id, PFLAA_A), at(11_000));
+    assert_eq!(target(&core).position_time_milliseconds, 11_000);
+    core.apply(Tick, at(16_000));
+    assert!(target(&core).stale);
+    assert_eq!(target(&core).position_time_milliseconds, 11_000);
+
+    let mut core = Core::new(SettingsSnapshot::default());
+    receive(&mut core, 1, vec![report(-299, 1_200.)]);
+    assert_eq!(target(&core).position_time_milliseconds, -299_000);
+}
+
+#[test]
 fn an_ogn_target_becomes_stale_only_when_it_is_old() {
     let mut core = Core::new(SettingsSnapshot::default());
     receive(&mut core, 10, vec![report(6, 1_200.)]);

@@ -22,5 +22,6 @@ expression: "upserts[0]"
   "alarmLevel": "none",
   "stale": false,
   "old": false,
-  "positionAgeSeconds": 4
+  "positionAgeSeconds": 4,
+  "positionTimeMilliseconds": 6000
 }

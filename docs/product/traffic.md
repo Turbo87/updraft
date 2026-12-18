@@ -230,7 +230,9 @@ not show where other aircraft are now, but it still shows where they found lift.
 publishes an old target again each minute, so that clients can show its age. One hour after
 its last position, the core removes the target.
 
-Each published target contains the age of its position at the time of the publication.
+Each published target contains the age of its position at the time of the publication. It
+also contains the time of its position on the monotonic clock of the core. This time changes
+only with a new position, so clients can tell a new position from a repeated publication.
 
 A newer report before removal replaces the stale target and clears the stale
 state. Tick inputs apply stale and removal transitions.

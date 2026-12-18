@@ -15,6 +15,7 @@ export function trafficTarget(
     stale: false,
     old: false,
     positionAgeSeconds: 0,
+    positionTimeMilliseconds: 0,
     ...overrides,
   };
 }

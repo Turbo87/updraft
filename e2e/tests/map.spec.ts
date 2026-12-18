@@ -73,6 +73,7 @@ const TRAFFIC_A: PublishedTrafficTarget = {
   stale: false,
   old: false,
   positionAgeSeconds: 0,
+  positionTimeMilliseconds: 0,
 };
 
 const TRAFFIC_B: PublishedTrafficTarget = {
@@ -86,6 +87,7 @@ const TRAFFIC_B: PublishedTrafficTarget = {
   stale: false,
   old: false,
   positionAgeSeconds: 0,
+  positionTimeMilliseconds: 0,
 };
 
 test('follows live positions until the user pans and returns', async ({ page, app }) => {

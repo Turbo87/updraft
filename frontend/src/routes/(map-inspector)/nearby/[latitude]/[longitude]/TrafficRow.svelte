@@ -7,7 +7,7 @@
 
   import { resolve } from '$app/paths';
 
-  import { trafficClimb } from '#lib/map/traffic.js';
+  import { trafficClimb, trafficClimbColor } from '#lib/map/traffic.js';
   import { m } from '#lib/paraglide/messages.js';
   import { formatSigned } from '#lib/quantity.js';
   import TrafficSymbol from '#lib/TrafficSymbol.svelte';
@@ -55,7 +55,7 @@
     if (climb === null) return null;
     let value = convertVerticalSpeed(climb, units.verticalSpeed);
     let text = formatSigned(value, units.verticalSpeed === 'ft/min' ? 0 : 1);
-    return { text, trend: text.startsWith('+') ? 'climb' : text.startsWith('−') ? 'sink' : null };
+    return { text, color: trafficClimbColor(climb) };
   });
 </script>
 
@@ -76,7 +76,9 @@
   {#if altitude !== null}
     <span class="values">
       {#if climb !== null}
-        <span class={['value', climb.trend]}>{climb.text}<small>{units.verticalSpeed}</small></span>
+        <span class="value" style:color={climb.color}>
+          {climb.text}<small>{units.verticalSpeed}</small>
+        </span>
         <span class="sub">
           {relativeAltitude === null ? mslAltitude : `${relativeAltitude} ${units.altitude}`}
         </span>
@@ -148,14 +150,6 @@
 
   .value {
     font: var(--text-value-sm);
-  }
-
-  .climb {
-    color: var(--color-success-text);
-  }
-
-  .sink {
-    color: var(--color-error-text);
   }
 
   .value small {

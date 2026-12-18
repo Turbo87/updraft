@@ -162,21 +162,30 @@ describe('TrafficRow.svelte', () => {
   });
 
   it.each([
-    [1.44, '--color-success-text'],
-    [-0.83, '--color-error-text'],
-    [0.02, '--color-text'],
-  ])('colors a climb of %s m/s with %s', async (smoothed20s, token) => {
+    [6, 'rgb(231, 0, 11)'],
+    [2.1, 'rgb(247, 114, 4)'],
+    [0.3, 'rgb(69, 85, 108)'],
+    [0.02, 'rgb(69, 85, 108)'],
+    [-0.3, 'rgb(69, 85, 108)'],
+    [-0.8, 'rgb(34, 154, 241)'],
+    [-6, 'rgb(67, 45, 215)'],
+  ])('shows a climb of %s m/s in the map color %s', async (smoothed20s, color) => {
     let target = { ...glider, climb: { ...glider.climb!, smoothed20s } };
     await renderRow({ traffic: { id: ID, target, available: true } });
 
-    let probe = document.createElement('span');
-    probe.style.color = `var(${token})`;
-    document.body.append(probe);
-    try {
-      let climb = page.getByText(/^[+−]?\d\.\d\s*m\/s$/).element();
-      expect(getComputedStyle(climb).color).toBe(getComputedStyle(probe).color);
-    } finally {
-      probe.remove();
-    }
+    await expect.element(page.getByText(/^[+−]?\d\.\d\s*m\/s$/)).toHaveStyle({ color });
+  });
+
+  it('keeps the climb color of a target with a warning', async () => {
+    let target = {
+      ...glider,
+      alarmLevel: 'urgent' as const,
+      climb: { ...glider.climb!, smoothed20s: 6 },
+    };
+    await renderRow({ traffic: { id: ID, target, available: true } });
+
+    await expect.element(page.getByText(/^\+6\.0\s*m\/s$/)).toHaveStyle({
+      color: 'rgb(231, 0, 11)',
+    });
   });
 });

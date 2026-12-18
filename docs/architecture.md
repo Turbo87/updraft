@@ -183,7 +183,8 @@ unknown, unavailable, unvalidated, or validated. Android reports its default
 network through the plugin. Desktop platforms keep the unknown state. The state
 is a hint and does not prove that a server is reachable. Each feature owns its
 request rate and retries, and handles failed requests in every state. Short
-dropouts are not hidden. The core does not receive the state.
+dropouts are not hidden. The core does not receive the state. The FlarmNet worker
+pauses while the network is unavailable and retries early when it returns.
 
 The shell also reads offline Enroute MBTiles files and serves vector tiles
 under `updraft://localhost/basemap/`. SQLite access and gzip decompression run

@@ -1,3 +1,4 @@
+use crate::connectivity::NetworkState;
 use crate::driver::DriverHandle;
 use anyhow::{Context, Result, ensure};
 use std::fs::{self, File};
@@ -6,12 +7,13 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::{Duration, SystemTime};
 use tempfile::NamedTempFile;
-use tokio::sync::Notify;
+use tokio::sync::{Notify, watch};
 use updraft_core::ReplaceFlarmnetDatabase;
 use updraft_flarmnet::FlarmnetDatabase;
 
 const DATABASE_URL: &str = "https://turbo87.github.io/united-flarmnet/united.json";
 const MAX_DATABASE_BYTES: usize = 8 * 1024 * 1024;
+const MIN_RETRY_DELAY: Duration = Duration::from_secs(60);
 
 pub struct FlarmnetService {
     path: PathBuf,
@@ -28,11 +30,15 @@ impl FlarmnetService {
         }
     }
 
-    pub fn start(self: Arc<Self>, driver: DriverHandle) -> Result<()> {
+    pub fn start(
+        self: Arc<Self>,
+        driver: DriverHandle,
+        network: watch::Receiver<NetworkState>,
+    ) -> Result<()> {
         let database = Arc::new(self.load());
         tauri::async_runtime::block_on(driver.send(ReplaceFlarmnetDatabase(database)))?;
         tauri::async_runtime::spawn(async move {
-            if let Err(error) = self.run(driver).await {
+            if let Err(error) = self.run(driver, network).await {
                 tracing::error!(?error, "FlarmNet refresh worker stopped");
             }
         });
@@ -44,10 +50,15 @@ impl FlarmnetService {
         self.wake.notify_one();
     }
 
-    async fn run(&self, driver: DriverHandle) -> Result<()> {
-        let mut schedule = RefreshSchedule::new(SystemTime::now());
+    async fn run(
+        &self,
+        driver: DriverHandle,
+        mut network: watch::Receiver<NetworkState>,
+    ) -> Result<()> {
+        let current_network = *network.borrow_and_update();
+        let mut schedule = RefreshSchedule::new(SystemTime::now(), current_network);
         loop {
-            schedule.wait(&self.wake).await;
+            schedule.wait(&self.wake, &mut network).await;
             let refreshed = match self.refresh().await {
                 Ok(database) => {
                     let input = ReplaceFlarmnetDatabase(Arc::new(database));
@@ -115,14 +126,19 @@ impl FlarmnetService {
 
 struct RefreshSchedule {
     due: SystemTime,
+    /// The end of the last attempt.
+    last_attempt: SystemTime,
     failures: usize,
+    network: NetworkState,
 }
 
 impl RefreshSchedule {
-    fn new(now: SystemTime) -> Self {
+    fn new(now: SystemTime, network: NetworkState) -> Self {
         Self {
             due: now,
+            last_attempt: now,
             failures: 0,
+            network,
         }
     }
 
@@ -136,18 +152,41 @@ impl RefreshSchedule {
             self.failures = (self.failures + 1).min(retries.len() - 1);
             minutes
         };
+        self.last_attempt = now;
         self.due = now + Duration::from_secs(minutes * 60);
+    }
+
+    /// Retries a failed refresh early when the network returns or improves.
+    ///
+    /// The old failures say little about the new network, so the retry delays start again.
+    /// `network` can equal the previous state if the network was lost for a short time.
+    fn change_network(&mut self, network: NetworkState) {
+        let previous = std::mem::replace(&mut self.network, network);
+        let worse = network == NetworkState::Unavailable
+            || (previous, network) == (NetworkState::Validated, NetworkState::Unvalidated);
+        if self.failures > 0 && !worse {
+            self.failures = 0;
+            self.due = self.due.min(self.last_attempt + MIN_RETRY_DELAY);
+        }
     }
 
     fn remaining(&self, now: SystemTime) -> Duration {
         self.due.duration_since(now).unwrap_or_default()
     }
 
-    async fn wait(&self, wake: &Notify) {
+    /// Waits until a refresh is due and the network is not unavailable.
+    async fn wait(&mut self, wake: &Notify, network: &mut watch::Receiver<NetworkState>) {
         loop {
             let remaining = self.remaining(SystemTime::now());
+            let paused = self.network == NetworkState::Unavailable;
             tokio::select! {
-                _ = tokio::time::sleep(remaining) => return,
+                // A network change during the last request must apply before a due refresh.
+                biased;
+                Ok(()) = network.changed() => {
+                    let network = *network.borrow_and_update();
+                    self.change_network(network);
+                },
+                _ = tokio::time::sleep(remaining), if !paused => return,
                 _ = wake.notified() => {},
             }
         }

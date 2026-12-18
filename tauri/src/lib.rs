@@ -414,11 +414,11 @@ pub fn run() {
             let network = watch::Sender::new(NetworkState::Unknown);
             #[cfg(target_os = "android")]
             start_network_reports(app.handle().clone(), network.clone());
-            app.manage(network);
+            app.manage(network.clone());
             let flarmnet_path = data_directory.join("united-flarmnet.json");
             let flarmnet = Arc::new(flarmnet::FlarmnetService::new(flarmnet_path));
             app.manage(flarmnet.clone());
-            flarmnet.start(handle.clone())?;
+            flarmnet.start(handle.clone(), network.subscribe())?;
             app.manage(handle);
             app.manage(page::Pages::default());
             app.manage(waypoints::arrival_stream::ArrivalStreams::default());

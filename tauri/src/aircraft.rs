@@ -1,11 +1,12 @@
-use crate::driver::DriverHandle;
+use crate::modes::{AllModes, CommandMode, Modes, SharedSetup};
 use std::collections::BTreeMap;
 use std::path::PathBuf;
+use std::sync::Arc;
 use updraft_core::{
     AddAircraft, AddAircraftConfiguration, AddAircraftError, Aircraft, AircraftChange,
     AircraftConfiguration, AircraftConfigurationId, AircraftConfigurationSource, AircraftId,
     AircraftPresetFamily, AircraftProfiles, AircraftSuggestions, ChangeAircraft, Fuel, FuelAmount,
-    GetFlarmnetDatabase, NewAircraft, PolarPreview, PolarValues, RemoveAircraft,
+    GetAircraft, GetFlarmnetDatabase, NewAircraft, PolarPreview, PolarValues, RemoveAircraft,
     RemoveAircraftConfiguration, SeatArms, SelectAircraft, Vne, VneLimit,
 };
 use uuid::Uuid;
@@ -80,9 +81,9 @@ pub fn get_aircraft_presets() -> Vec<AircraftPresetFamily> {
 #[tauri::command]
 pub async fn suggest_aircraft(
     registration: String,
-    handle: tauri::State<'_, DriverHandle>,
+    modes: tauri::State<'_, Arc<Modes>>,
 ) -> Result<AircraftSuggestions, String> {
-    let database = handle.send(GetFlarmnetDatabase).await;
+    let database = modes.normal().send(GetFlarmnetDatabase).await;
     let database = database.map_err(|error| error.to_string())?;
     Ok(AircraftSuggestions::new(&database, &registration))
 }
@@ -94,10 +95,7 @@ pub async fn suggest_aircraft(
 /// Returns an error if the registration or the configurations are missing, if
 /// the preset does not exist, or if the driver stopped.
 #[tauri::command]
-pub async fn add_aircraft(
-    aircraft: NewAircraft,
-    handle: tauri::State<'_, DriverHandle>,
-) -> Result<AircraftId, String> {
+pub async fn add_aircraft(aircraft: NewAircraft, setup: SharedSetup) -> Result<AircraftId, String> {
     let new_id = || AircraftConfigurationId(Uuid::new_v4());
     let configurations: Vec<_> = if aircraft.preset_id.is_none() {
         vec![AircraftConfiguration::without_preset(new_id())]
@@ -136,7 +134,8 @@ pub async fn add_aircraft(
         trim_ballast_pieces: BTreeMap::new(),
         configurations,
     };
-    let result = handle.send(AddAircraft { aircraft, fly }).await;
+    let modes = setup.lock().await;
+    let result = modes.send(AddAircraft { aircraft, fly }).await;
     result
         .map_err(|error| error.to_string())?
         .map_err(|error| error.to_string())?;
@@ -154,7 +153,7 @@ pub async fn add_aircraft_configuration(
     aircraft_id: AircraftId,
     name: String,
     source: AircraftConfigurationSource,
-    handle: tauri::State<'_, DriverHandle>,
+    setup: SharedSetup,
 ) -> Result<AircraftConfigurationId, String> {
     let configuration_id = AircraftConfigurationId(Uuid::new_v4());
     let add = AddAircraftConfiguration {
@@ -163,7 +162,8 @@ pub async fn add_aircraft_configuration(
         name,
         source,
     };
-    let result = handle.send(add).await;
+    let modes = setup.lock().await;
+    let result = modes.send(add).await;
     result
         .map_err(|error| error.to_string())?
         .map_err(|error| error.to_string())?;
@@ -180,13 +180,16 @@ pub async fn add_aircraft_configuration(
 pub async fn select_aircraft(
     aircraft_id: AircraftId,
     configuration_id: AircraftConfigurationId,
-    handle: tauri::State<'_, DriverHandle>,
+    mode: CommandMode,
+    modes: tauri::State<'_, Arc<Modes>>,
 ) -> Result<(), String> {
+    // A removal checks the active aircraft of each mode first. It must not change before the end.
+    let _setup = modes.lock_setup().await;
     let select = SelectAircraft {
         aircraft_id,
         configuration_id,
     };
-    let result = handle.send(select).await;
+    let result = mode.driver.send(select).await;
     result
         .map_err(|error| error.to_string())?
         .map_err(|error| error.to_string())
@@ -217,13 +220,14 @@ pub fn calculate_vne_table(vne: Vne, altitudes_meters: Vec<f64>) -> Vec<VneLimit
 pub async fn change_aircraft(
     aircraft_id: AircraftId,
     change: AircraftChange,
-    handle: tauri::State<'_, DriverHandle>,
+    setup: SharedSetup,
 ) -> Result<(), String> {
     let change = ChangeAircraft {
         aircraft_id,
         change,
     };
-    let result = handle.send(change).await;
+    let modes = setup.lock().await;
+    let result = modes.send(change).await;
     result
         .map_err(|error| error.to_string())?
         .map_err(|error| error.to_string())
@@ -236,11 +240,11 @@ pub async fn change_aircraft(
 /// Returns an error if the aircraft is active or unknown, or if the driver
 /// stopped.
 #[tauri::command]
-pub async fn remove_aircraft(
-    aircraft_id: AircraftId,
-    handle: tauri::State<'_, DriverHandle>,
-) -> Result<(), String> {
-    let result = handle.send(RemoveAircraft { aircraft_id }).await;
+pub async fn remove_aircraft(aircraft_id: AircraftId, setup: SharedSetup) -> Result<(), String> {
+    let modes = setup.lock().await;
+    let is_accepted = |profiles: &mut AircraftProfiles| profiles.remove(aircraft_id);
+    check_in_all_modes(&modes, is_accepted).await?;
+    let result = modes.send(RemoveAircraft { aircraft_id }).await;
     result
         .map_err(|error| error.to_string())?
         .map_err(|error| error.to_string())
@@ -256,16 +260,37 @@ pub async fn remove_aircraft(
 pub async fn remove_aircraft_configuration(
     aircraft_id: AircraftId,
     configuration_id: AircraftConfigurationId,
-    handle: tauri::State<'_, DriverHandle>,
+    setup: SharedSetup,
 ) -> Result<(), String> {
     let remove = RemoveAircraftConfiguration {
         aircraft_id,
         configuration_id,
     };
-    let result = handle.send(remove).await;
+    let modes = setup.lock().await;
+    let is_accepted = |profiles: &mut AircraftProfiles| {
+        profiles.remove_configuration(aircraft_id, configuration_id)
+    };
+    check_in_all_modes(&modes, is_accepted).await?;
+    let result = modes.send(remove).await;
     result
         .map_err(|error| error.to_string())?
         .map_err(|error| error.to_string())
+}
+
+/// Checks that all modes accept a change, without applying it.
+///
+/// Each mode has its own active aircraft, so one mode can refuse a removal that another one
+/// accepts.
+async fn check_in_all_modes<E: std::error::Error>(
+    modes: &AllModes<'_>,
+    change: impl Fn(&mut AircraftProfiles) -> Result<(), E>,
+) -> Result<(), String> {
+    for driver in modes.drivers() {
+        let profiles = driver.send(GetAircraft).await;
+        let mut profiles = profiles.map_err(|error| error.to_string())?;
+        change(&mut profiles).map_err(|error| error.to_string())?;
+    }
+    Ok(())
 }
 
 #[cfg(test)]
@@ -412,7 +437,7 @@ mod tests {
             Duration::from_secs(60),
         );
         let app = tauri::test::mock_builder()
-            .manage(handle)
+            .manage(crate::test_support::modes(handle))
             .invoke_handler(tauri::generate_handler![select_aircraft, remove_aircraft])
             .build(tauri::test::mock_context(tauri::test::noop_assets()))
             .expect("the mock app should build");
@@ -449,7 +474,7 @@ mod tests {
         let replace = ReplaceFlarmnetDatabase(Arc::new(assert_ok!(database)));
         assert_ok!(handle.send(replace).await);
         let app = tauri::test::mock_builder()
-            .manage(handle)
+            .manage(crate::test_support::modes(handle))
             .invoke_handler(tauri::generate_handler![
                 get_aircraft_presets,
                 suggest_aircraft
@@ -486,7 +511,7 @@ mod tests {
             Duration::from_secs(60),
         );
         let app = tauri::test::mock_builder()
-            .manage(handle)
+            .manage(crate::test_support::modes(handle))
             .invoke_handler(tauri::generate_handler![add_aircraft])
             .build(tauri::test::mock_context(tauri::test::noop_assets()))
             .expect("the mock app should build");
@@ -577,7 +602,7 @@ mod tests {
             Duration::from_secs(60),
         );
         let app = tauri::test::mock_builder()
-            .manage(handle)
+            .manage(crate::test_support::modes(handle))
             .invoke_handler(tauri::generate_handler![change_aircraft])
             .build(tauri::test::mock_context(tauri::test::noop_assets()))
             .expect("the mock app should build");
@@ -706,7 +731,7 @@ mod tests {
             Duration::from_secs(60),
         );
         let app = tauri::test::mock_builder()
-            .manage(handle)
+            .manage(crate::test_support::modes(handle))
             .invoke_handler(tauri::generate_handler![
                 change_aircraft,
                 calculate_vne_table,
@@ -874,7 +899,7 @@ mod tests {
             Duration::from_secs(60),
         );
         let app = tauri::test::mock_builder()
-            .manage(handle)
+            .manage(crate::test_support::modes(handle))
             .invoke_handler(tauri::generate_handler![
                 add_aircraft_configuration,
                 remove_aircraft_configuration

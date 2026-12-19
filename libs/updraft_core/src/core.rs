@@ -1882,3 +1882,37 @@ impl Input for crate::SetTaskSaveFailed {
         }
     }
 }
+impl Input for crate::CopySetup {
+    type Response = Core;
+    fn apply_to(self, core: &mut Core, _: Timestamp) -> Update<Core> {
+        let settings = SettingsSnapshot {
+            settings: core.settings,
+            external_devices: Vec::new(),
+        };
+        let aircraft = core.aircraft.clone();
+        let airspace = core.airspace.clone();
+        let mut copy = Core::with_stored_state(settings, aircraft, core.pilots.clone(), airspace);
+        copy.glide_performance = core.glide_performance.clone();
+        copy.load = core.load;
+        copy.water_dumped_until = core.water_dumped_until.map(|_| Timestamp::default());
+        copy.apply_glide_performance();
+        copy.qnh = core.qnh;
+        copy.waypoints = core.waypoints.clone();
+        copy.waypoint_generation = core.waypoint_generation;
+        copy.flarmnet = core.flarmnet.clone();
+        copy.recent_targets = core.recent_targets.clone();
+        let pins = copy.pinned_targets.restore(core.pinned_targets.saved());
+        pins.expect("the saved pins of a core should be valid");
+        let task = copy.task.restore(core.task.route().clone());
+        task.expect("the task route of a core should be valid");
+        copy.navigation_target = core.navigation_target.clone();
+        copy.stop_task_navigation_below_two_points();
+        Update::empty().with_response(copy)
+    }
+}
+impl Input for crate::GetAircraft {
+    type Response = AircraftProfiles;
+    fn apply_to(self, core: &mut Core, _: Timestamp) -> Update<AircraftProfiles> {
+        Update::empty().with_response(core.aircraft.clone())
+    }
+}

@@ -944,5 +944,21 @@
   "debug_recording_show_in_folder_error": "Could not show the file in the folder.",
   "debug_recording_delete_title": "Delete debug recording?",
   "debug_recording_delete_description": "The debug recording is removed from this device. You cannot undo this.",
-  "debug_recording_delete_error": "Could not delete the debug recording."
+  "debug_recording_delete_error": "Could not delete the debug recording.",
+  "replay": "Replay",
+  "replay_opening": "Opening replay",
+  "replay_open_failed_title": "Cannot open replay",
+  "replay_open_failed": "Updraft cannot use this file. It is damaged, or it is not an IGC or NMEA file with GPS times.",
+  "replay_choose_another": "Choose another file",
+  "replay_play": "Play",
+  "replay_pause": "Pause",
+  "replay_stop": "Stop replay",
+  "replay_ended": "End of file",
+  "replay_show_controls": "show controls",
+  "replay_hide_controls": "hide controls",
+  "replay_task_heading": "Replay task",
+  "replay_task_notice": "This is the replay task",
+  "replay_task_notice_hint": "Changes apply only to the replay. Your own task does not change.",
+  "replay_devices_locked": "Locked during a replay",
+  "replay_devices_locked_hint": "The replay does not use your devices. Stop the replay to change them."
 }

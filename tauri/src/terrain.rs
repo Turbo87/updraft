@@ -2,7 +2,7 @@ use self::commands::TerrainStatus;
 use crate::enroute::{CatalogEntry, download::DownloadFile};
 use anyhow::{Context, Result, ensure};
 use std::collections::BTreeMap;
-use std::sync::{Arc, Mutex, MutexGuard};
+use std::sync::{Arc, Mutex, MutexGuard, Weak};
 use std::{
     fs,
     io::ErrorKind,
@@ -27,6 +27,10 @@ pub struct Terrain {
     /// It has its own lock, so a lookup does not wait while [`Terrain`] changes, opens, or checks
     /// files. Do not lock [`Terrain`] while this reader is locked.
     reader: Arc<Mutex<TerrainReader>>,
+    /// Serve the elevation lookups of the overlays. They get the same changes as `reader`.
+    ///
+    /// An overlay drops its reader when it ends.
+    overlay_readers: Vec<Weak<Mutex<TerrainReader>>>,
     /// Serves the map tiles. It has its own lock, so tile reads do not delay elevation lookups.
     ///
     /// Do not lock [`Terrain`] while this reader is locked. Each generation has a new reader.
@@ -59,6 +63,7 @@ impl Default for Terrain {
             changes: tokio::sync::watch::channel(0).0,
             subscribers: BTreeMap::new(),
             reader: Arc::default(),
+            overlay_readers: Vec::new(),
             map_reader: Arc::default(),
         }
     }
@@ -124,7 +129,7 @@ impl Terrain {
         })
     }
 
-    fn set_enabled(&mut self, name: &str, enabled: bool) -> Result<()> {
+    pub fn set_enabled(&mut self, name: &str, enabled: bool) -> Result<()> {
         ensure!(
             self.files.contains_key(name),
             "Terrain file is not installed"
@@ -203,10 +208,33 @@ impl Terrain {
         result.map_err(Into::into)
     }
 
-    /// Closes a file in both readers. Waits for a running lookup and a running tile read.
+    /// Closes a file in all readers. Waits for running lookups and a running tile read.
     fn close(&mut self, name: &str) {
+        for reader in self.overlay_readers() {
+            lock_reader(&reader).remove(name);
+        }
         lock_reader(&self.reader).remove(name);
         lock_reader(&self.map_reader).remove(name);
+    }
+
+    /// Returns the readers of the overlays that still run.
+    fn overlay_readers(&self) -> impl Iterator<Item = Arc<Mutex<TerrainReader>>> {
+        self.overlay_readers.iter().filter_map(Weak::upgrade)
+    }
+
+    /// Opens the active files for an overlay.
+    fn open_overlay_files(&self) -> TerrainReader {
+        let mut reader = TerrainReader::default();
+        for (id, source) in &self.files {
+            if !matches!(source, TerrainSource::Active) {
+                continue;
+            }
+            let path = self.directory.join(id);
+            if let Err(error) = reader.insert(id.clone(), &path) {
+                tracing::warn!(%error, path = %path.display(), "Could not open offline terrain for an overlay");
+            }
+        }
+        reader
     }
 
     fn recheck(&mut self, is_enabled: impl Fn(&str, &TerrainSource) -> bool) {
@@ -228,6 +256,12 @@ impl Terrain {
         }
         // Lookups use the previous files until here, so they do not wait for the new ones.
         std::mem::swap(&mut *lock_reader(&self.reader), &mut reader);
+        self.overlay_readers
+            .retain(|reader| reader.strong_count() > 0);
+        for reader in self.overlay_readers() {
+            let files = self.open_overlay_files();
+            *lock_reader(&reader) = files;
+        }
         // Waiting tile requests keep the old map reader. It must not give them
         // tiles of the new generation, so it stays empty.
         let map_reader = Arc::new(Mutex::new(map_reader));

@@ -1,12 +1,13 @@
-use crate::driver::DriverHandle;
+use crate::modes::Modes;
 use serde_json::{Value, json};
+use std::sync::Arc;
 use tauri::http::{Response, StatusCode, header};
 use tauri::{AppHandle, Manager};
 use updraft_core::{AirspaceSnapshot, AirspaceSource, GetAirspaceSnapshot};
 
 /// Builds a `GeoJSON` response from the active airspace dataset.
 pub async fn airspace_resource_response<R: tauri::Runtime>(app: AppHandle<R>) -> Response<Vec<u8>> {
-    let handle = app.state::<DriverHandle>().inner().clone();
+    let handle = app.state::<Arc<Modes>>().normal().clone();
     let snapshot = match handle.send(GetAirspaceSnapshot).await {
         Ok(dataset) => dataset,
         Err(error) => {
@@ -49,6 +50,7 @@ fn airspace_geojson(snapshot: &AirspaceSnapshot) -> Value {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::driver::DriverHandle;
     use crate::test_support::spawn_driver;
     use claims::assert_some_eq;
     use std::sync::Arc;
@@ -119,7 +121,7 @@ mod tests {
     async fn inactive_airspace_returns_an_empty_collection_without_caching() {
         let handle = driver(AirspaceState::none_at_startup());
         let app = mock_app();
-        app.manage(handle);
+        app.manage(crate::test_support::modes(handle));
 
         let response = airspace_resource_response(app.handle().clone()).await;
 
@@ -151,7 +153,7 @@ mod tests {
             )]),
         }));
         let app = mock_app();
-        app.manage(handle.clone());
+        app.manage(crate::test_support::modes(handle.clone()));
         let initial_response = airspace_resource_response(app.handle().clone()).await;
 
         let replacement = Arc::new(AirspaceDataset::default());
@@ -180,7 +182,7 @@ mod tests {
     #[traced_test]
     async fn stopped_driver_returns_service_unavailable() {
         let app = mock_app();
-        app.manage(DriverHandle::stopped());
+        app.manage(crate::test_support::modes(DriverHandle::stopped()));
         let response = airspace_resource_response(app.handle().clone()).await;
 
         assert_eq!(response.status(), StatusCode::SERVICE_UNAVAILABLE);

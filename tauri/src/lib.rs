@@ -26,12 +26,14 @@ mod http;
 mod inspection;
 mod ipc;
 mod json_file;
+mod modes;
 mod navigation;
 mod ogn;
 mod page;
 mod pilots;
 mod pinned_targets;
 mod quit;
+mod replay;
 mod settings;
 mod source_files;
 mod task;
@@ -232,6 +234,10 @@ pub fn run() {
             debug_recording::commands::share_debug_recording,
             debug_recording::commands::subscribe_debug_recording_status,
             debug_recording::commands::unsubscribe_debug_recording_status,
+            replay::open_replay,
+            replay::cancel_replay,
+            replay::set_replay_playing,
+            replay::stop_replay,
             ipc::subscribe,
             ipc::quit,
         ])
@@ -338,7 +344,9 @@ pub fn run() {
                 (handle, contest_worker)
             };
             let contest_terrain = app.state::<Arc<Mutex<terrain::Terrain>>>().inner().clone();
-            contest_worker.start(handle.clone(), contest_terrain)?;
+            contest_worker.start(handle.clone(), move |sample| {
+                flight_recording::terrain_elevation(&contest_terrain, sample)
+            })?;
             #[cfg(target_os = "android")]
             recorder.connect_microphone(app.handle().clone(), &app.path().app_config_dir()?);
             recorder.follow_setting(&handle);
@@ -414,21 +422,21 @@ pub fn run() {
             #[cfg(target_os = "android")]
             start_network_reports(app.handle().clone(), network.clone());
             app.manage(network.clone());
+            let modes = Arc::new(modes::Modes::start(handle.clone())?);
+            app.manage(modes.clone());
             let flarmnet_path = data_directory.join("united-flarmnet.json");
             let flarmnet = Arc::new(flarmnet::FlarmnetService::new(flarmnet_path));
             app.manage(flarmnet.clone());
-            flarmnet.start(handle.clone(), network.subscribe())?;
+            flarmnet.start(modes, network.subscribe())?;
             let ogn = Arc::new(ogn::OgnService::default());
             app.manage(ogn.clone());
-            ogn.start(handle.clone(), network.subscribe());
-            app.manage(handle);
-            app.manage(page::Pages::default());
-            app.manage(topic_router::TopicRouter::start()?);
+            ogn.start(handle, network.subscribe());
             app.manage(waypoints::arrival_stream::ArrivalStreams::default());
             app.manage(file_picker);
             app.manage(data_import::DataImportState::default());
             app.manage(ipc::AirspaceCommandState::new(airspace_storage));
             app.manage(quit::Quit::default());
+            app.manage(replay::ReplayOpening::default());
 
             // Manage all state that commands and resource requests use before
             // this point. Android can load the page while this closure runs.

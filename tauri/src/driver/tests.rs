@@ -77,13 +77,7 @@ pub fn spawn(
 pub fn stop_after_next_input(core: Core) -> DriverHandle {
     let (messages, mut receiver) = mpsc::unbounded_channel();
     let handle = DriverHandle { messages };
-    let mut state = DriverState {
-        core,
-        sinks: Vec::new(),
-        transports: ActiveTransports::default(),
-        callbacks: Callbacks::default(),
-        handle: handle.clone(),
-    };
+    let mut state = DriverState::new(core, Callbacks::default(), handle.clone());
     tokio::spawn(async move {
         let Message::Input(input) = receiver.recv().await.unwrap() else {
             panic!("Expected a catalog query");
@@ -411,7 +405,7 @@ async fn replay_publishes_the_contest_result_for_the_last_fix() {
         },
         Duration::from_secs(60),
     );
-    assert_ok!(worker.start(handle.clone(), Default::default()));
+    assert_ok!(worker.start(handle.clone(), |_| None));
     let mut topics = topic_stream(&handle);
     let device_id = next_device_id(&mut topics).await;
 

@@ -5621,6 +5621,7 @@ dependencies = [
  "updraft_debug_recording",
  "updraft_flarmnet",
  "updraft_geo",
+ "updraft_replay",
  "updraft_terrain",
  "updraft_units",
  "updraft_waypoint",

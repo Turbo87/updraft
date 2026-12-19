@@ -3,6 +3,7 @@ mod airspace;
 mod arrival_height;
 mod center_of_gravity;
 mod contest;
+mod copy_setup;
 mod engine;
 mod equipment;
 mod external_devices;

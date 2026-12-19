@@ -1,5 +1,6 @@
 use super::storage::WaypointStorage;
-use crate::{driver::DriverHandle, file_picker::PickedFileBytes};
+use crate::file_picker::PickedFileBytes;
+use crate::modes::{AllModes, SharedSetup};
 use serde::Serialize;
 use std::sync::Arc;
 use tokio::sync::Mutex;
@@ -21,7 +22,7 @@ impl WaypointCommandState {
     pub async fn import_selected(
         &self,
         selected: PickedFileBytes,
-        handle: &DriverHandle,
+        modes: &AllModes<'_>,
     ) -> Result<(), WaypointCommandError> {
         let _guard = self
             .mutation
@@ -32,7 +33,8 @@ impl WaypointCommandState {
             .display_name
             .filter(|name| !name.is_empty())
             .ok_or(WaypointCommandError::MissingName)?;
-        let catalog = handle
+        let catalog = modes
+            .normal()
             .send(GetWaypointCatalog)
             .await
             .map_err(|_| WaypointCommandError::DriverStopped)?;
@@ -47,7 +49,7 @@ impl WaypointCommandState {
                 })?;
         let mut replacement = (*catalog).clone();
         replacement.sources.insert(name, dataset.into());
-        handle
+        modes
             .send(ReplaceWaypointCatalog(Arc::new(replacement)))
             .await
             .map_err(|_| WaypointCommandError::DriverStopped)
@@ -70,13 +72,15 @@ pub enum WaypointCommandError {
 pub async fn remove_waypoints(
     source_name: String,
     state: tauri::State<'_, WaypointCommandState>,
-    handle: tauri::State<'_, DriverHandle>,
+    setup: SharedSetup,
 ) -> Result<(), WaypointCommandError> {
     let _guard = state
         .mutation
         .try_lock()
         .map_err(|_| WaypointCommandError::Busy)?;
-    let catalog = handle
+    let modes = setup.lock().await;
+    let catalog = modes
+        .normal()
         .send(GetWaypointCatalog)
         .await
         .map_err(|_| WaypointCommandError::DriverStopped)?;
@@ -92,7 +96,7 @@ pub async fn remove_waypoints(
             tracing::warn!(%error, "Could not remove waypoint source");
             WaypointCommandError::StorageFailed
         })?;
-    handle
+    modes
         .send(ReplaceWaypointCatalog(Arc::new(replacement)))
         .await
         .map_err(|_| WaypointCommandError::DriverStopped)?;
@@ -104,13 +108,15 @@ pub async fn set_waypoints_enabled(
     source_name: String,
     enabled: bool,
     state: tauri::State<'_, WaypointCommandState>,
-    handle: tauri::State<'_, DriverHandle>,
+    setup: SharedSetup,
 ) -> Result<(), WaypointCommandError> {
     let _guard = state
         .mutation
         .try_lock()
         .map_err(|_| WaypointCommandError::Busy)?;
-    let catalog = handle
+    let modes = setup.lock().await;
+    let catalog = modes
+        .normal()
         .send(GetWaypointCatalog)
         .await
         .map_err(|_| WaypointCommandError::DriverStopped)?;
@@ -130,7 +136,7 @@ pub async fn set_waypoints_enabled(
             tracing::warn!(%error, "Could not persist waypoint activation");
             WaypointCommandError::StorageFailed
         })?;
-    handle
+    modes
         .send(ReplaceWaypointCatalog(Arc::new(replacement)))
         .await
         .map_err(|_| WaypointCommandError::DriverStopped)

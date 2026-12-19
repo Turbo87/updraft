@@ -13,10 +13,10 @@ fn app() -> tauri::App<tauri::test::MockRuntime> {
             directory.path().to_owned(),
         ))
         .manage(directory)
-        .manage(spawn_driver(
+        .manage(crate::test_support::modes(spawn_driver(
             SettingsSnapshot::default(),
             AirspaceState::none_at_startup(),
-        ))
+        )))
         .invoke_handler(tauri::generate_handler![pin_target, unpin_target])
         .build(tauri::test::mock_context(tauri::test::noop_assets()))
         .unwrap()

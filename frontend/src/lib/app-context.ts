@@ -13,6 +13,7 @@ import type { LoadStore } from '#lib/stores/load.svelte.js';
 import type { NavigationStore } from '#lib/stores/navigation.svelte.js';
 import type { PilotsStore } from '#lib/stores/pilots.svelte.js';
 import type { QnhStore } from '#lib/stores/qnh.svelte.js';
+import type { ReplayStore } from '#lib/stores/replay.svelte.js';
 import type { SettingsStore } from '#lib/stores/settings.svelte.js';
 import type { TerrainStore } from '#lib/stores/terrain.svelte.js';
 import type { TrafficStore } from '#lib/stores/traffic.svelte.js';
@@ -41,6 +42,7 @@ export type AppContext = {
   glidePerformance: GlidePerformanceStore;
   load: LoadStore;
   qnh: QnhStore;
+  replay: ReplayStore;
   traffic: TrafficStore;
   trail: TrailStore;
 };

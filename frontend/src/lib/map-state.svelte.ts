@@ -26,6 +26,13 @@ export class MapState {
    */
   returnZoom: number | null = null;
 
+  /** Follows the ownship of another mode. This ends a suspension without its effect. */
+  startFollow() {
+    this.returnZoom = null;
+    this.followSuspension = null;
+    this.followMode = true;
+  }
+
   /**
    * Turns follow mode off until `resumeFollow()`.
    *

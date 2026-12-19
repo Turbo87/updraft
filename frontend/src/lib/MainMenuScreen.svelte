@@ -25,7 +25,11 @@
     qnh: number;
     onOpenQnh: () => void;
     buildDate?: string;
-    onNewFlight: () => void;
+    /** The file name of the shown replay. */
+    replayFile?: string;
+    onOpenReplay: () => void;
+    /** Without it, the menu does not offer a new flight. */
+    onNewFlight?: () => void;
     /** The takeoff mass is above the maximum takeoff mass. */
     tooHeavy?: boolean;
     onQuit?: () => void;
@@ -41,6 +45,8 @@
     qnh,
     onOpenQnh,
     buildDate,
+    replayFile,
+    onOpenReplay,
     onNewFlight,
     tooHeavy = false,
     onQuit,
@@ -49,6 +55,11 @@
   function openPerformance(event: MouseEvent): void {
     event.preventDefault();
     onOpenPerformance();
+  }
+
+  function openReplay(event: MouseEvent): void {
+    event.preventDefault();
+    onOpenReplay();
   }
 
   function openQnh(event: MouseEvent): void {
@@ -111,6 +122,14 @@
           detail={aircraft?.summary}
           size="large"
         />
+        <ListRow
+          href={resolve('/menu')}
+          icon="i-updraft-replay"
+          label={m.replay()}
+          detail={replayFile}
+          size="large"
+          onclick={openReplay}
+        />
       </div>
     </Card>
     <Card>
@@ -144,13 +163,15 @@
       </div>
     </Card>
   </nav>
-  <section class="action">
-    <p>{m.new_flight_hint()}</p>
-    <Button size="large" style="width: 100%" variant="destructive-outline" onclick={onNewFlight}>
-      <span aria-hidden="true" class="i-mdi-restart action-icon"></span>
-      {m.new_flight()}
-    </Button>
-  </section>
+  {#if onNewFlight}
+    <section class="action">
+      <p>{m.new_flight_hint()}</p>
+      <Button size="large" style="width: 100%" variant="destructive-outline" onclick={onNewFlight}>
+        <span aria-hidden="true" class="i-mdi-restart action-icon"></span>
+        {m.new_flight()}
+      </Button>
+    </section>
+  {/if}
   {#if onQuit}
     <section class="action">
       <p>{m.quit_app_hint()}</p>

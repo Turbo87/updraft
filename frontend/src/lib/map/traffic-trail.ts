@@ -66,6 +66,8 @@ export class TrafficTrails {
    * It is not constant, because the clocks can behave differently while the device sleeps.
    */
   #clockDifference = 0;
+  /** The `performance.now()` at which the clock of the core stopped, or `null` while it runs. */
+  #pausedAt: number | null = null;
 
   /** `receivedAt` is the `performance.now()` at which the frontend received the update. */
   apply(update: TrafficUpdate, receivedAt: number): void {
@@ -91,7 +93,7 @@ export class TrafficTrails {
     method: ClimbAverageMethod,
     now: number,
   ): GeoJSON.FeatureCollection<GeoJSON.LineString, TrafficTrailProperties> {
-    let coreNow = now + this.#clockDifference;
+    let coreNow = (this.#pausedAt ?? now) + this.#clockDifference;
     let trails: TrafficTrailLine[][] = [];
     for (let { id } of targets) {
       if (trails.length === MAX_TRAILS) break;
@@ -99,6 +101,16 @@ export class TrafficTrails {
       if (lines.length > 0) trails.push(lines);
     }
     return { type: 'FeatureCollection', features: trails.flat() };
+  }
+
+  /** Stops or continues the fade at the time `now` of `performance.now()`. */
+  setPaused(paused: boolean, now: number): void {
+    if (paused) {
+      this.#pausedAt ??= now;
+    } else if (this.#pausedAt !== null) {
+      this.#clockDifference -= now - this.#pausedAt;
+      this.#pausedAt = null;
+    }
   }
 
   #append(target: PublishedTrafficTarget, receivedAt: number): void {

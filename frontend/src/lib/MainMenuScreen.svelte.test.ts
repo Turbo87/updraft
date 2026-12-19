@@ -15,6 +15,7 @@ const props = {
   onOpenPerformance: () => {},
   qnh: 1013,
   onOpenQnh: () => {},
+  onOpenReplay: () => {},
   onNewFlight: () => {},
 };
 
@@ -48,7 +49,7 @@ describe('MainMenuScreen.svelte', () => {
       .toHaveAttribute('href', '/about');
     expect(
       page.getByRole('navigation', { name: 'Main menu' }).element().querySelectorAll('a'),
-    ).toHaveLength(11);
+    ).toHaveLength(12);
   });
 
   it('warns when the takeoff mass is too high', async () => {
@@ -106,6 +107,18 @@ describe('MainMenuScreen.svelte', () => {
     render(MainMenuScreen, { ...props, water: null });
     await expect.element(page.getByRole('link', { name: 'Bugs' })).toBeVisible();
     await expect.element(page.getByRole('link', { name: 'Water' })).not.toBeInTheDocument();
+  });
+
+  it('opens a replay and shows the file of the current one without New flight', async () => {
+    let onOpenReplay = vi.fn();
+    let { rerender } = await render(MainMenuScreen, { ...props, onOpenReplay });
+
+    await page.getByRole('link', { name: 'Replay' }).click();
+    expect(onOpenReplay).toHaveBeenCalledOnce();
+
+    await rerender({ replayFile: 'Flight.igc', onNewFlight: undefined });
+    await expect.element(page.getByRole('link', { name: 'Replay Flight.igc' })).toBeVisible();
+    await expect.element(page.getByRole('button', { name: 'New flight' })).not.toBeInTheDocument();
   });
 
   it('calls the quit handler from the quit action', async () => {

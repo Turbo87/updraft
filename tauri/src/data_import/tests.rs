@@ -1,4 +1,6 @@
 use super::*;
+use crate::driver::DriverHandle;
+use crate::modes::Modes;
 use crate::test_support::{invoke, spawn_driver};
 use crate::{
     airspace_storage::AirspaceStorage,
@@ -15,7 +17,7 @@ use updraft_core::{AirspaceState, GetWaypointCatalog, SettingsSnapshot};
 #[derive(Clone)]
 struct Picker(Arc<Mutex<Result<Option<PickedFileBytes>, FileBytesPickerError>>>);
 impl FileBytesPicker for Picker {
-    fn pick_file_bytes(&self) -> FileBytesPickerFuture {
+    fn pick_file_bytes(&self, _: crate::file_picker::OnRead) -> FileBytesPickerFuture {
         let selected = std::mem::replace(&mut *self.0.lock().unwrap(), Ok(None));
         Box::pin(async move { selected })
     }
@@ -39,7 +41,7 @@ fn app(directory: &std::path::Path, name: &str, handle: DriverHandle) -> tauri::
         .manage(WaypointCommandState::new(WaypointStorage::new(
             directory.into(),
         )))
-        .manage(handle)
+        .manage(crate::test_support::modes(handle))
         .manage(picker.clone())
         .manage(Box::new(picker) as FileBytesPickerState)
         .invoke_handler(tauri::generate_handler![
@@ -58,7 +60,12 @@ async fn selection_waits_for_import_and_discard_releases_it() {
     let selected = assert_ok!(invoke(&app, "select_data_file", json!({})));
     assert_eq!(selected["sourceName"], "local.CUP");
     assert_eq!(selected["dataType"], "waypoints");
-    let catalog = assert_ok!(app.state::<DriverHandle>().send(GetWaypointCatalog).await);
+    let catalog = assert_ok!(
+        app.state::<Arc<Modes>>()
+            .normal()
+            .send(GetWaypointCatalog)
+            .await
+    );
     assert!(catalog.sources.is_empty());
     assert_eq!(assert_ok!(std::fs::read_dir(dir.path())).count(), 0);
     let body = json!({"selectionId": selected["selectionId"]});
@@ -136,7 +143,7 @@ async fn import_routes_the_selected_bytes_and_consumes_the_selection() {
             invoke(&app, "import_data_file", body),
             Err(json!({"kind":"noSelection"}))
         );
-        let handle = app.state::<DriverHandle>();
+        let handle = app.state::<Arc<Modes>>().normal().clone();
         let airspace = assert_ok!(handle.send(GetAirspaceSnapshot).await);
         let waypoints = assert_ok!(handle.send(GetWaypointCatalog).await);
         assert_eq!(

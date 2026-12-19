@@ -31,8 +31,10 @@ When the pilot leaves the overlay, the shell discards its core.
 - While an overlay is shown, no alert of normal mode reaches the pilot. This
   includes FLARM and airspace warnings. It is a deliberate choice.
 - The overlay starts with a copy of the flight settings of normal mode, for
-  example MacCready, polar, and task. Changes to them stay in the overlay.
-  Changes to shared settings, for example units, also apply to normal mode.
+  example MacCready, the active aircraft, and the task. Changes to them stay in
+  the overlay. Changes to the lasting setup also apply to normal mode. This
+  includes shared settings, for example units, and the stored aircraft with their
+  polars. Pilots use an overlay to set up Updraft and must not lose this work.
   Device settings are locked while an overlay is shown.
 - A flight-boundary question of normal mode stays hidden until the pilot leaves
   the overlay. After a jump back in time, normal mode can miss fixes until then.

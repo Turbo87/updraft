@@ -13,6 +13,7 @@ import type {
   FakeClient,
   FlightCommand,
   NavigationCommand,
+  ReplayCommand,
   SettingsCommand,
 } from '#lib/client/fake';
 import type { GpsInstruments } from '#lib/protocol/generated/GpsInstruments';
@@ -121,11 +122,17 @@ function createApp(page: Page) {
     navigationCommands(): Promise<NavigationCommand[]> {
       return page.evaluate(() => window.__updraftFake!.navigationCommands);
     },
+    replayCommands(): Promise<ReplayCommand[]> {
+      return page.evaluate(() => window.__updraftFake!.replayCommands);
+    },
     async queueNavigationReplies(...replies: boolean[]) {
       await page.evaluate(
         (replies) => window.__updraftFake!.queueNavigationReplies(...replies),
         replies,
       );
+    },
+    async emitMode(topics: Topic[]) {
+      await page.evaluate((topics) => window.__updraftFake!.emitMode(topics), topics);
     },
     async emit(topic: Topic) {
       await page.evaluate((topic) => {

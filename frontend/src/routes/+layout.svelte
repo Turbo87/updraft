@@ -5,9 +5,11 @@
   import type { Snippet } from 'svelte';
   import type { AppContext } from '#lib/app-context.js';
   import type { DebugRecordingStatus } from '#lib/client/index.js';
+  import type { Topic } from '#lib/protocol/generated/Topic.js';
 
   import { onMount, untrack } from 'svelte';
-  import { beforeNavigate } from '$app/navigation';
+  import { beforeNavigate, goto } from '$app/navigation';
+  import { resolve } from '$app/paths';
   import { page } from '$app/state';
 
   import { setAppContext } from '#lib/app-context.js';
@@ -20,6 +22,8 @@
   import { applyLocaleSetting } from '#lib/i18n.svelte.js';
   import { MapState } from '#lib/map-state.svelte.js';
   import { getLocale } from '#lib/paraglide/runtime.js';
+  import { setReplayContext } from '#lib/replay/replay-context.js';
+  import ReplayOpeningDialog from '#lib/replay/ReplayOpeningDialog.svelte';
   import { AircraftStore } from '#lib/stores/aircraft.svelte.js';
   import { AirspaceStore } from '#lib/stores/airspace.svelte.js';
   import { BasemapsStore } from '#lib/stores/basemaps.svelte.js';
@@ -34,6 +38,7 @@
   import { NavigationStore } from '#lib/stores/navigation.svelte.js';
   import { PilotsStore } from '#lib/stores/pilots.svelte.js';
   import { QnhStore } from '#lib/stores/qnh.svelte.js';
+  import { ReplayStore } from '#lib/stores/replay.svelte.js';
   import { SettingsStore } from '#lib/stores/settings.svelte.js';
   import { TerrainStore } from '#lib/stores/terrain.svelte.js';
   import { TrafficStore } from '#lib/stores/traffic.svelte.js';
@@ -73,6 +78,7 @@
   const inTauri = '__TAURI_INTERNALS__' in window;
   const client = inTauri ? new TauriClient() : new FakeClient();
   const trail = new TrailStore(client);
+  const replay = new ReplayStore(client);
   const dataActivation = new DataActivation(client, airspace, waypoints, basemaps, terrain);
   let debugRecording = $state.raw<DebugRecordingStatus>({ activeFile: null, lastError: null });
 
@@ -110,11 +116,13 @@
     glidePerformance,
     load,
     qnh,
+    replay,
     traffic,
     trail,
   } satisfies AppContext;
 
   setAppContext(appContext);
+  setReplayContext(replay);
 
   beforeNavigate(closeTopmostLayer);
 
@@ -137,27 +145,45 @@
   }
 
   onMount(() => {
-    return client.subscribe((topic) => {
-      externalDevices.apply(topic);
-      instruments.apply(topic);
-      airspace.apply(topic);
-      waypoints.apply(topic);
-      dataActivation.apply(topic);
-      settings.apply(topic);
-      aircraft.apply(topic);
-      pilots.apply(topic);
-      glidePerformance.apply(topic);
-      load.apply(topic);
-      qnh.apply(topic);
-      traffic.apply(topic);
-      trail.apply(topic);
-      navigation.apply(topic);
-      flightBoundaryQuestion.apply(topic);
-      if (topic.topic === 'settings') {
-        applyLocaleSetting(topic.value.locale);
-      }
+    return client.subscribe((topics, newMode) => {
+      if (newMode) leaveMode();
+      topics.forEach(applyTopic);
+      // The first mode of a page can be a replay that was open before. The page then stays.
+      if (newMode && modeNumber > 1 && replay.current) void goto(resolve('/'));
     });
   });
+
+  /** Counts the modes that this page has shown, from 0 before the first topics. */
+  let modeNumber = $state(0);
+
+  function leaveMode() {
+    trail.clear();
+    traffic.clearTrails();
+    if (modeNumber > 0) mapState.startFollow();
+    modeNumber++;
+  }
+
+  function applyTopic(topic: Topic) {
+    externalDevices.apply(topic);
+    instruments.apply(topic);
+    airspace.apply(topic);
+    waypoints.apply(topic);
+    dataActivation.apply(topic);
+    settings.apply(topic);
+    aircraft.apply(topic);
+    pilots.apply(topic);
+    glidePerformance.apply(topic);
+    load.apply(topic);
+    qnh.apply(topic);
+    replay.apply(topic);
+    traffic.apply(topic);
+    trail.apply(topic);
+    navigation.apply(topic);
+    flightBoundaryQuestion.apply(topic);
+    if (topic.topic === 'settings') {
+      applyLocaleSetting(topic.value.locale);
+    }
+  }
 
   onMount(() => {
     let subscription = client.subscribeBasemaps(
@@ -251,6 +277,8 @@
     instruments={instruments.current}
     hillshadeDirection={settings.current.hillshadeDirection}
     {mapState}
+    {modeNumber}
+    replay={replay.current}
     {traffic}
     relativeAltitudeDistance={settings.current.relativeAltitudeDistance}
     trafficTrailMode={settings.current.trafficTrailMode}
@@ -265,6 +293,11 @@
     question={flightBoundaryQuestion.current}
     distanceUnit={settings.current.units.distance}
     {client}
+  />
+  <ReplayOpeningDialog
+    opening={replay.opening}
+    onCancel={() => void replay.cancelOpening()}
+    onChooseAnother={() => void replay.open()}
   />
   {#if mapOverlay}
     <div class="map-overlay">

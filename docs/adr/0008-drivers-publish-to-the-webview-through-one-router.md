@@ -11,7 +11,8 @@ queue. A late stamp changes the vario and the other derived values.
 The shown mode changes only when the target mode is ready. Until then, the mode
 on the screen keeps running and receives all commands. A failed or cancelled
 start changes nothing. A switch sends the full state of the target mode first,
-and topics of the previous mode do not reach the webview after it.
+and topics of the previous mode do not reach the webview after it. They can arrive
+before it, because Tauri has a queue of its own.
 
 ## Considered options
 
@@ -28,8 +29,11 @@ and topics of the previous mode do not reach the webview after it.
 - A command goes to the mode that the pilot saw when they gave it. The shell
   rejects the command when that mode has ended.
 - The queue has no size limit. It grows while the webview does not accept the
-  topics of the shown mode. A switch discards the queued topics of the previous
-  mode.
+  topics of the shown mode. A switch discards the topics of the previous mode that
+  still wait in this queue.
+- `Channel::send()` of Tauri 2.13 only adds the message to another queue without a
+  limit. The router cannot discard a message there. Tauri keeps the order, so these
+  topics of the previous mode arrive before the full state of the target mode.
 - During a change from one overlay to another, both overlays exist for a short
   time. Only one of them is shown.
 - The prototype simulated the webview. The real webview and a phone are not

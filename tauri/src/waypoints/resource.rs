@@ -1,5 +1,6 @@
-use crate::driver::DriverHandle;
+use crate::modes::Modes;
 use serde_json::{Value, json};
+use std::sync::Arc;
 use tauri::{
     Manager,
     http::{Response, StatusCode},
@@ -9,7 +10,7 @@ use updraft_core::{GetWaypointSnapshot, WaypointCatalog, WaypointSource};
 pub async fn waypoint_resource_response<R: tauri::Runtime>(
     app: tauri::AppHandle<R>,
 ) -> Response<Vec<u8>> {
-    let handle = app.state::<DriverHandle>().inner().clone();
+    let handle = app.state::<Arc<Modes>>().normal().clone();
     let snapshot = match handle.send(GetWaypointSnapshot).await {
         Ok(snapshot) => snapshot,
         Err(error) => {
@@ -60,6 +61,7 @@ pub fn waypoint_geojson(generation: u64, catalog: &WaypointCatalog) -> Value {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::driver::DriverHandle;
     use claims::assert_ok;
     use std::collections::BTreeMap;
     use std::sync::Arc;
@@ -90,7 +92,7 @@ mod tests {
             AirspaceState::none_at_startup(),
         );
         let app = tauri::test::mock_app();
-        app.manage(handle.clone());
+        app.manage(crate::test_support::modes(handle.clone()));
         let response = waypoint_resource_response(app.handle().clone()).await;
         assert_eq!(response.status(), StatusCode::OK);
         assert_eq!(response.headers()["cache-control"], "no-store");
@@ -116,7 +118,7 @@ mod tests {
     #[tracing_test::traced_test]
     async fn stopped_driver_returns_a_resource_error() {
         let app = tauri::test::mock_app();
-        app.manage(DriverHandle::stopped());
+        app.manage(crate::test_support::modes(DriverHandle::stopped()));
         assert_eq!(
             waypoint_resource_response(app.handle().clone())
                 .await

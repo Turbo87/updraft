@@ -23,7 +23,13 @@ import type { Vne } from '#lib/protocol/generated/Vne.js';
 import type { VneLimit } from '#lib/protocol/generated/VneLimit.js';
 import type { BondedBluetoothDevices } from './bonded-bluetooth-devices';
 
-export type TopicListener = (topic: Topic) => void;
+/**
+ * Receives the topics that must appear in one update.
+ *
+ * The first call for a mode has the current value of every topic, and `newMode` is `true`. These
+ * values replace everything from the previous mode. Each other call has one changed topic.
+ */
+export type TopicListener = (topics: Topic[], newMode: boolean) => void;
 /** Unwrapped map bounds: west, south, east, north, with east at least west. */
 export type MapViewport = [number, number, number, number];
 export type ArrivalUpdate = { generation: number; url: string };
@@ -188,14 +194,14 @@ export interface UpdraftClient {
   /** Deletes one configured external device. */
   deleteExternalDevice(deviceId: ExternalDeviceId): Promise<void>;
   /**
-   * Starts delivering topics to `onTopic`.
+   * Starts delivering topics to `onTopics`.
    *
    * The returned function stops local delivery. It does not tell the Rust
    * side to stop sending: the driver prunes a subscriber only when a send
    * to it fails, which happens when the webview goes away. That is enough
    * while the layout owns the only subscription and never unmounts.
    */
-  subscribe(onTopic: TopicListener): () => void;
+  subscribe(onTopics: TopicListener): () => void;
   /** Reads the flight recording samples with a UTC at or after `since` in Unix milliseconds. */
   getTrail(since: number): Promise<TrailSample[]>;
   changeSetting(change: ChangeSetting): Promise<void>;
@@ -255,6 +261,19 @@ export interface UpdraftClient {
   changeLoad(change: LoadChange): Promise<void>;
   /** Sets the QNH in hPa. Rejects a value outside 850 hPa to 1100 hPa. */
   setQnh(qnh: number): Promise<void>;
+  /**
+   * Lets the pilot select a replay file and shows its replay. `onReading` gets the file name
+   * before the app reads the file.
+   *
+   * Resolves to `false` if the pilot selected no file or cancelled. Rejects for an unusable file.
+   */
+  openReplay(onReading: (fileName: string) => void): Promise<boolean>;
+  /** Cancels `openReplay()` while it runs. */
+  cancelReplay(): Promise<void>;
+  /** Starts or pauses the shown replay. */
+  setReplayPlaying(playing: boolean): Promise<void>;
+  /** Ends the shown replay and shows normal mode. */
+  stopReplay(): Promise<void>;
   selectDataFile(): Promise<SelectedDataFile | null>;
   importDataFile(selectionId: string): Promise<SelectedDataFile>;
   discardDataFile(selectionId: string): Promise<void>;

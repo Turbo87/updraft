@@ -1,4 +1,5 @@
 use crate::driver::DriverHandle;
+use crate::modes::CommandMode;
 use std::fs::File;
 use std::io::{BufReader, Write};
 use std::path::PathBuf;
@@ -60,17 +61,23 @@ impl NavigationFile {
         }
     }
 
+    /// Applies the target and saves it for normal mode. An overlay saves nothing.
+    ///
+    /// Returns `false` when the app could not save the target.
     pub async fn select(
         &self,
-        handle: &DriverHandle,
+        mode: &CommandMode,
         target: Option<NavigationTarget>,
     ) -> Result<bool, String> {
-        handle
+        mode.driver
             .send(SetNavigationTarget(target))
             .await
             .map_err(|error| error.to_string())?
             .map_err(str::to_owned)?;
-        self.save_current(handle).await
+        if !mode.is_normal() {
+            return Ok(true);
+        }
+        self.save_current(&mode.driver).await
     }
 
     pub async fn save_current(&self, handle: &DriverHandle) -> Result<bool, String> {

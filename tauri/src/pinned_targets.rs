@@ -1,4 +1,4 @@
-use crate::driver::DriverHandle;
+use crate::modes::CommandMode;
 use std::fs::File;
 use std::io::BufReader;
 use std::path::PathBuf;
@@ -25,16 +25,23 @@ impl PinnedTargetsFile {
         }
     }
 
-    async fn change<I>(&self, handle: &DriverHandle, input: I) -> Result<bool, String>
+    /// Applies a change and saves the pins of normal mode. An overlay saves nothing.
+    ///
+    /// Returns `false` when the app could not save the pins.
+    async fn change<I>(&self, mode: &CommandMode, input: I) -> Result<bool, String>
     where
         I: Input<Response = Result<Vec<SavedPinnedTarget>, &'static str>> + Send + 'static,
     {
         let _guard = self.changes.lock().await;
-        let pins = handle
+        let pins = mode
+            .driver
             .send(input)
             .await
             .map_err(|error| error.to_string())?
             .map_err(str::to_owned)?;
+        if !mode.is_normal() {
+            return Ok(true);
+        }
         let path = self.path.clone();
         let result = tauri::async_runtime::spawn_blocking(move || {
             crate::navigation::save_target_file(path, &pins)
@@ -53,21 +60,24 @@ impl PinnedTargetsFile {
 #[tauri::command]
 pub async fn pin_target(
     target: NavigationTarget,
-    handle: tauri::State<'_, DriverHandle>,
+    mode: CommandMode,
     file: tauri::State<'_, PinnedTargetsFile>,
 ) -> Result<bool, String> {
-    file.change(&handle, PinTarget(target)).await
+    file.change(&mode, PinTarget(target)).await
 }
 
 #[tauri::command]
 pub async fn unpin_target(
     id: u32,
     navigation: tauri::State<'_, crate::navigation::NavigationFile>,
-    handle: tauri::State<'_, DriverHandle>,
+    mode: CommandMode,
     file: tauri::State<'_, PinnedTargetsFile>,
 ) -> Result<bool, String> {
-    let saved = file.change(&handle, UnpinTarget(id)).await?;
-    Ok(navigation.save_recents(&handle).await? && saved)
+    let saved = file.change(&mode, UnpinTarget(id)).await?;
+    if !mode.is_normal() {
+        return Ok(true);
+    }
+    Ok(navigation.save_recents(&mode.driver).await? && saved)
 }
 
 #[cfg(test)]

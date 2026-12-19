@@ -103,6 +103,26 @@ describe('TrailStore', () => {
     expect(requests).toHaveLength(1);
   });
 
+  it('fetches the trail of another mode with the same recording start', async () => {
+    let { store, requests, ids, apply } = setup();
+    let warn = vi.spyOn(console, 'warn');
+    apply({ ...trail(2), maxAltitudeMslMeters: 1000 });
+    requests[0].resolve([0, 1].map(sample));
+    await vi.waitFor(() => expect(ids()).toEqual([1, 2]));
+    store.apply({ topic: 'settings', value: settingsFixture({ trailLength: 90 }) });
+
+    store.clear();
+    expect(ids()).toEqual([]);
+    expect(store.maxAltitudeMslMeters).toBeNull();
+
+    apply(trail(5));
+    // The resource of the previous mode does not exist any more.
+    requests[1].reject();
+    requests[2].resolve([3, 4].map(sample));
+    await vi.waitFor(() => expect(ids()).toEqual([4, 5]));
+    expect(warn).not.toHaveBeenCalled();
+  });
+
   it('keeps the maximum altitudes of the newest trail value', () => {
     let { store, apply } = setup();
 

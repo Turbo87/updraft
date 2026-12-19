@@ -91,6 +91,8 @@ that it uses.
 After a restart, a calculation for a long flight can take some seconds. Until it is
 complete, the recording has no result. A new recording also starts without a result.
 
+A [replay](replay.md) has its own scores, which Updraft calculates on a separate thread.
+
 Each result has the best route of each kind, with its distance and its fixes. Each
 score refers to the routes that give its points. After a position jump, a score can
 use a route that is not the best one of its kind. The result then also has this

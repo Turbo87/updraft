@@ -4,10 +4,14 @@
   import { getLocale } from '#lib/paraglide/runtime.js';
   import SettingsIndexScreen from '#lib/SettingsIndexScreen.svelte';
 
-  const { settings, enrouteCatalog } = getAppContext();
+  const { settings, enrouteCatalog, replay } = getAppContext();
 
   const activeLocale = $derived(settings.current.locale ?? getLocale());
   const language = $derived(languageOptions.find(({ locale }) => locale === activeLocale)?.label);
 </script>
 
-<SettingsIndexScreen {language} updateCount={enrouteCatalog.updates?.length ?? 0} />
+<SettingsIndexScreen
+  {language}
+  updateCount={enrouteCatalog.updates?.length ?? 0}
+  devicesLocked={replay.current !== null}
+/>

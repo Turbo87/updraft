@@ -12,7 +12,8 @@
   import { formatTankVolume } from '#lib/tank-volume.js';
   import { aircraftSummary } from '../aircraft/configuration-label.js';
 
-  const { aircraft, client, glidePerformance, load, pilots, qnh, settings } = getAppContext();
+  const { aircraft, client, glidePerformance, load, pilots, qnh, replay, settings } =
+    getAppContext();
 
   afterNavigate(recordMenuOrigin);
 
@@ -97,7 +98,10 @@
   qnh={qnh.current}
   onOpenQnh={() => void openControlSheet('/(control-sheet)/qnh')}
   {buildDate}
-  onNewFlight={openNewFlightDialog}
+  onOpenReplay={() => void replay.open()}
+  {...replay.current
+    ? { replayFile: replay.current.fileName }
+    : { onNewFlight: openNewFlightDialog }}
   onQuit={() => (quitDialogOpen = true)}
 />
 

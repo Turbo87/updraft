@@ -126,6 +126,23 @@ describe('TrafficStore', () => {
     expect(subscriber.mock.calls[0][1]).toBe(store.current);
   });
 
+  it('starts a new trail for the same target in another mode with an earlier clock', () => {
+    let store = new TrafficStore();
+    let report = (seconds: number) => {
+      let position = { latitudeDegrees: 50 + seconds / 1000, longitudeDegrees: 6 };
+      let target = trafficTarget('ABC123', { position, positionTimeMilliseconds: seconds * 1000 });
+      store.apply({ topic: 'traffic', value: { type: 'snapshot', value: [target] } });
+      return store.trails.featureCollection([target], 'smoothed20s', performance.now()).features;
+    };
+    report(1000);
+    expect(report(1001)).toHaveLength(1);
+
+    store.clearTrails();
+
+    expect(report(0)).toHaveLength(0);
+    expect(report(1)).toHaveLength(1);
+  });
+
   it('stops notifications after unsubscribe', () => {
     let store = new TrafficStore();
     let subscriber = vi.fn();

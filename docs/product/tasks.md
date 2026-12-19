@@ -85,6 +85,10 @@ as their route. After a restart, the core derives progress from the restored
 flight recording. A failed save retains live state and exposes a retry action
 that saves the current route without repeating an edit.
 
+A [replay](replay.md) starts with a copy of the route and has its own progress. The task
+page then has the title "Replay task" and a note. Changes do not reach the task of normal
+mode, and the task file does not change.
+
 Competition rules, additional observation zones, task import, a named task
 library, and record validation require later slices. Physical Android lifecycle
 and in-flight readability checks remain open.

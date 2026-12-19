@@ -9,6 +9,7 @@
   import type { PinnedTarget } from '#lib/protocol/generated/PinnedTarget.js';
   import type { PublishedGlidePerformance } from '#lib/protocol/generated/PublishedGlidePerformance.js';
   import type { RelativeAltitudeDistance } from '#lib/protocol/generated/RelativeAltitudeDistance.js';
+  import type { ReplayStatus } from '#lib/protocol/generated/ReplayStatus.js';
   import type { Task } from '#lib/protocol/generated/Task.js';
   import type { TrafficTrailMode } from '#lib/protocol/generated/TrafficTrailMode.js';
   import type { TrailColorMode } from '#lib/protocol/generated/TrailColorMode.js';
@@ -26,6 +27,7 @@
   import Map from '#lib/map/Map.svelte';
   import MapOverlayControl from '#lib/MapOverlayControl.svelte';
   import { m } from '#lib/paraglide/messages.js';
+  import ReplayBar from '#lib/replay/ReplayBar.svelte';
   import AudioControl from './AudioControl.svelte';
   import { flightInfoboxes } from './infobox/fields';
   import InfoboxDock from './infobox/InfoboxDock.svelte';
@@ -51,6 +53,8 @@
     instruments: Instruments;
     hillshadeDirection: HillshadeDirection;
     mapState: MapState;
+    modeNumber?: number;
+    replay?: ReplayStatus | null;
     traffic: TrafficStore;
     relativeAltitudeDistance: RelativeAltitudeDistance;
     trafficTrailMode: TrafficTrailMode;
@@ -78,6 +82,8 @@
     instruments,
     hillshadeDirection,
     mapState,
+    modeNumber,
+    replay = null,
     traffic,
     relativeAltitudeDistance,
     trafficTrailMode,
@@ -87,6 +93,9 @@
     units,
     testMode = false,
   }: Props = $props();
+
+  /** The height at the bottom of the map that the replay bar covers, in CSS pixels. */
+  let replayCover = $state(0);
 
   let audioPanel = $derived(page.state.audioPanel ?? false);
 
@@ -100,6 +109,11 @@
     }
   }
 
+  function warnReplayFailure(error: unknown) {
+    console.warn('Could not control the replay', error);
+  }
+
+  const dumping = $derived(glidePerformance.dump?.running ?? false);
   const infoboxes = $derived(flightInfoboxes(instruments, units));
 </script>
 
@@ -108,7 +122,11 @@
     {#if taskSaveFailed}<p role="alert"><a href={resolve('/task')}>{m.task_failed()}</a></p>{/if}
     {#if navigation}<TargetBar {navigation} {units} />{/if}
     <PinnedTargets {pins} {units} hasPrimary={navigation !== null} />
-    <div class="map" class:has-target={navigation !== null || pins.some((pin) => !pin.primary)}>
+    <div
+      class="map"
+      class:has-target={navigation !== null || pins.some((pin) => !pin.primary)}
+      style:--map-bottom-cover="{replayCover}px"
+    >
       <Map
         {task}
         {navigation}
@@ -121,6 +139,8 @@
         {instruments}
         {hillshadeDirection}
         {mapState}
+        {modeNumber}
+        {replay}
         {traffic}
         {relativeAltitudeDistance}
         {trafficTrailMode}
@@ -131,6 +151,17 @@
         {testMode}
         onInspect={openNearby}
       />
+      {#if replay}
+        {#key modeNumber}
+          <ReplayBar
+            status={replay}
+            onPlayingChange={(playing) => client.setReplayPlaying(playing).catch(warnReplayFailure)}
+            onStop={() => client.stopReplay().catch(warnReplayFailure)}
+            onCoverChange={(pixels) => (replayCover = pixels)}
+            hasCenterControl={!sheetOpen && (audio !== undefined || dumping)}
+          />
+        {/key}
+      {/if}
       <div class="overlay">
         <MapOverlayControl
           href={resolve('/menu')}
@@ -211,7 +242,7 @@
   .controls {
     position: absolute;
     right: calc(1rem + var(--safe-area-right));
-    bottom: calc(1rem + var(--safe-area-bottom));
+    bottom: calc(1rem + var(--safe-area-bottom) + var(--map-bottom-cover));
     left: calc(1rem + var(--safe-area-left));
     display: flex;
     flex-direction: column;

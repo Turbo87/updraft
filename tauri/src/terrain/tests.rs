@@ -999,16 +999,12 @@ fn replace_tile(directory: &Path, tile: &[u8]) {
     assert_ok!(connection.execute("UPDATE tiles SET tile_data = ?1", [tile]));
 }
 
-fn spawn_driver(terrain: &Terrain) -> DriverHandle {
+fn spawn_driver(terrain: &Terrain, tick_interval: Duration) -> DriverHandle {
     let callbacks = Callbacks {
         elevations: terrain.elevation_lookups(),
         ..Callbacks::default()
     };
-    Driver::spawn(
-        StoredState::default(),
-        callbacks,
-        Duration::from_millis(100),
-    )
+    Driver::spawn(StoredState::default(), callbacks, tick_interval)
 }
 
 fn fix_at(latitude: f64) -> InternalGps {
@@ -1037,7 +1033,7 @@ fn instruments_with_elevation(driver: &DriverHandle) -> UnboundedReceiver<Instru
 async fn driver_publishes_the_elevation_before_it_completes_the_fix() {
     let directory = tempfile::tempdir().unwrap();
     let mut terrain = terrain_at_100_meters(directory.path());
-    let driver = spawn_driver(&terrain);
+    let driver = spawn_driver(&terrain, Duration::from_millis(100));
     let mut results = instruments_with_elevation(&driver);
 
     assert_ok!(driver.send(fix_at(40.0)).await);
@@ -1057,12 +1053,33 @@ async fn driver_publishes_the_elevation_before_it_completes_the_fix() {
     assert_ok!(updated.await);
 }
 
+#[tokio::test(start_paused = true)]
+async fn terrain_change_updates_the_elevation_without_a_tick_or_an_input() {
+    let directory = tempfile::tempdir().unwrap();
+    let mut terrain = terrain_at_100_meters(directory.path());
+    let driver = spawn_driver(&terrain, Duration::from_secs(3600));
+    assert_ok!(driver.send(fix_at(40.0)).await);
+    // The driver handles its first tick at once.
+    tokio::time::sleep(Duration::from_millis(1)).await;
+    let mut results = instruments_with_elevation(&driver);
+    let mut next_elevation = async || {
+        let instruments = assert_some!(assert_ok!(timeout(PATIENCE, results.recv()).await));
+        assert_some!(instruments.terrain_elevation).meters
+    };
+    assert_eq!(next_elevation().await, 100.0);
+
+    replace_tile(directory.path(), &elevation_webp(200));
+    terrain.recheck(|_, _| true);
+
+    assert_eq!(next_elevation().await, 200.0);
+}
+
 #[tokio::test]
 #[expect(clippy::await_holding_lock, reason = "the lock must block lookups")]
 async fn locked_inventory_does_not_delay_elevation_lookups() {
     let directory = tempfile::tempdir().unwrap();
     let terrain = Mutex::new(terrain_at_100_meters(directory.path()));
-    let driver = spawn_driver(&terrain.lock().unwrap());
+    let driver = spawn_driver(&terrain.lock().unwrap(), Duration::from_millis(100));
     let mut results = instruments_with_elevation(&driver);
 
     let _inventory = terrain.lock().unwrap();
@@ -1208,7 +1225,7 @@ async fn pinned_map_uses_offline_elevation_and_clears_arrival_when_terrain_is_di
 async fn target_elevation_follows_terrain_activation(pinned: bool) {
     let directory = assert_ok!(tempfile::tempdir());
     let mut terrain = terrain_at_100_meters(directory.path());
-    let driver = spawn_driver(&terrain);
+    let driver = spawn_driver(&terrain, Duration::from_millis(100));
     let (sender, mut results) = unbounded_channel();
     driver.subscribe(Box::new(move |topic| match topic {
         Topic::Navigation(Some(navigation)) if !pinned => sender.send(navigation.clone()).is_ok(),

@@ -1,0 +1,255 @@
+use std::time::Duration;
+use tokio::time::Instant;
+use updraft_core::{Bytes, ExternalDeviceId, Playback, ReplayStatus, Timestamp, UtcInstant};
+use updraft_replay::Replay;
+
+/// The time between two UTC ticks on the mode clock, as in normal mode.
+const TICK_INTERVAL: Duration = Duration::from_millis(100);
+
+/// Plays a file on the mode clock.
+///
+/// The mode clock moves in steps, from one [`PlayerStep`] to the next. The steps depend only on the
+/// file. The core therefore gets the same inputs at the same times in each playback.
+pub struct Player {
+    file_name: String,
+    replay: Replay,
+    /// The device that delivers the data of the file.
+    device_id: ExternalDeviceId,
+    /// The position of the last step.
+    position: Duration,
+    /// The index of the next event.
+    next_event: usize,
+    next_tick: Duration,
+    running: Option<Running>,
+    /// The last status from [`Player::changed_status()`].
+    published: Option<ReplayStatus>,
+}
+
+/// Connects the mode clock to the device clock while the file plays.
+struct Running {
+    since: Instant,
+    /// The position at the time `since`.
+    from: Duration,
+}
+
+/// The inputs for the core at one time of the mode clock.
+#[derive(Debug)]
+pub struct PlayerStep {
+    pub at: Timestamp,
+    /// The time for a UTC tick. The core needs it before `data`.
+    pub utc: Option<UtcInstant>,
+    pub data: Option<Bytes>,
+}
+
+impl Player {
+    /// Creates a paused player at the start of the file.
+    pub fn new(file_name: String, replay: Replay, device_id: ExternalDeviceId) -> Self {
+        Self {
+            file_name,
+            replay,
+            device_id,
+            position: Duration::ZERO,
+            next_event: 0,
+            next_tick: Duration::ZERO,
+            running: None,
+            published: None,
+        }
+    }
+
+    /// The time of the mode clock.
+    pub fn now(&self) -> Timestamp {
+        timestamp(self.position)
+    }
+
+    /// Starts or pauses the playback. At the end of the file, the player stays paused.
+    pub fn set_playing(&mut self, playing: bool) {
+        let running = playing && self.next_position().is_some();
+        if running == self.running.is_some() {
+            return;
+        }
+        self.running = running.then(|| Running {
+            since: Instant::now(),
+            from: self.position,
+        });
+    }
+
+    /// Waits until the next step is due and moves the mode clock to it.
+    ///
+    /// Never completes while the player is paused. A caller can drop the future and lose no step.
+    pub async fn next_step(&mut self) -> PlayerStep {
+        let (Some(running), Some(position)) = (&self.running, self.next_position()) else {
+            return std::future::pending().await;
+        };
+        tokio::time::sleep_until(running.since + (position - running.from)).await;
+
+        self.position = position;
+        let mut step = PlayerStep {
+            at: timestamp(position),
+            utc: None,
+            data: None,
+        };
+        if self.next_tick == position {
+            self.next_tick += TICK_INTERVAL;
+            step.utc = Some(self.utc());
+        }
+        if let Some(event) = self.replay.events().get(self.next_event)
+            && event.at() == position
+        {
+            self.next_event += 1;
+            step.data = Some(Bytes::new(self.device_id, event.payload().as_ref()));
+        }
+        if self.next_position().is_none() {
+            self.running = None;
+        }
+        step
+    }
+
+    /// The position of the next tick or event, or `None` at the end of the file.
+    fn next_position(&self) -> Option<Duration> {
+        let event = self.replay.events().get(self.next_event);
+        let event = event.map(|event| event.at());
+        let tick = Some(self.next_tick).filter(|tick| *tick <= self.replay.duration());
+        event.into_iter().chain(tick).min()
+    }
+
+    fn utc(&self) -> UtcInstant {
+        let utc = self.replay.start() + self.position;
+        UtcInstant::from_offset_date_time(utc.into())
+    }
+
+    pub fn status(&self) -> ReplayStatus {
+        ReplayStatus {
+            file_name: self.file_name.clone(),
+            unix_milliseconds: self.utc().unix_milliseconds(),
+            playback: match self.running {
+                Some(_) => Playback::Playing,
+                None if self.next_position().is_some() => Playback::Paused,
+                None => Playback::Ended,
+            },
+        }
+    }
+
+    /// Returns the status after a change that the pilot can see. The clock shows full seconds.
+    pub fn changed_status(&mut self) -> Option<ReplayStatus> {
+        let status = self.status();
+        let seconds = |status: &ReplayStatus| status.unix_milliseconds.div_euclid(1_000);
+        if self.published.as_ref().is_some_and(|published| {
+            published.playback == status.playback && seconds(published) == seconds(&status)
+        }) {
+            return None;
+        }
+        self.published = Some(status.clone());
+        Some(status)
+    }
+}
+
+fn timestamp(position: Duration) -> Timestamp {
+    Timestamp::from_millis(position.as_millis() as u64)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use claims::{assert_err, assert_none, assert_ok, assert_some};
+    use time::Date;
+
+    /// Has fixes at 12:00:00, 12:00:00.250, and 12:00:01.
+    const NMEA: &str = "$GPRMC,120000.00,A,5049.38,N,00611.16,E,45.0,270.0,010126,,,A\r\n\
+        $GPRMC,120000.25,A,5049.38,N,00611.15,E,45.0,270.0,010126,,,A\r\n\
+        $GPRMC,120001.00,A,5049.38,N,00611.14,E,45.0,270.0,010126,,,A\r\n";
+    /// 2026-01-01T12:00:00Z
+    const START: i64 = 1_767_268_800_000;
+
+    fn player() -> Player {
+        let nmea = NMEA.as_bytes().to_vec();
+        let replay = assert_ok!(Replay::from_nmea(nmea, Date::MIN));
+        Player::new("flight.nmea".to_owned(), replay, ExternalDeviceId(0))
+    }
+
+    /// Returns the time, the offset of the tick from the start, and whether the step has data.
+    async fn step(player: &mut Player) -> (u64, Option<i64>, bool) {
+        let step = player.next_step().await;
+        let tick = step.utc.map(|utc| utc.unix_milliseconds() - START);
+        (step.at.as_millis(), tick, step.data.is_some())
+    }
+
+    async fn assert_waits(player: &mut Player) {
+        let wait = Duration::from_secs(3600);
+        assert_err!(tokio::time::timeout(wait, player.next_step()).await);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn steps_follow_the_file_times_at_1x() {
+        let mut player = player();
+        player.set_playing(true);
+        let start = Instant::now();
+
+        let mut steps = Vec::new();
+        while player.status().playback == Playback::Playing {
+            steps.push(step(&mut player).await);
+            assert_eq!(start.elapsed(), player.position);
+        }
+
+        let mut expected: Vec<_> = (0..=1_000_i64)
+            .step_by(100)
+            .map(|at| (at as u64, Some(at), [0, 1_000].contains(&at)))
+            .collect();
+        expected.insert(3, (250, None, true));
+        assert_eq!(steps, expected);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn pause_stops_the_mode_clock_and_loses_no_step() {
+        let mut player = player();
+        assert_waits(&mut player).await;
+
+        player.set_playing(true);
+        assert_eq!(step(&mut player).await, (0, Some(0), true));
+        player.set_playing(false);
+        assert_waits(&mut player).await;
+        assert_eq!(player.now(), Timestamp::from_millis(0));
+
+        player.set_playing(true);
+        let resumed = Instant::now();
+        assert_eq!(step(&mut player).await, (100, Some(100), false));
+        assert_eq!(resumed.elapsed(), TICK_INTERVAL);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn playback_ends_on_the_last_fix_and_does_not_start_again() {
+        let mut player = player();
+        player.set_playing(true);
+        while player.status().playback == Playback::Playing {
+            player.next_step().await;
+        }
+
+        let ended = player.status();
+        assert_eq!(ended.unix_milliseconds, START + 1_000);
+        assert_eq!(ended.playback, Playback::Ended);
+        player.set_playing(true);
+        assert_eq!(player.status(), ended);
+        assert_waits(&mut player).await;
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn status_changes_with_each_second_and_the_playback() {
+        let mut player = player();
+        assert_eq!(
+            assert_some!(player.changed_status()).playback,
+            Playback::Paused
+        );
+        assert_none!(player.changed_status());
+
+        player.set_playing(true);
+        assert_eq!(
+            assert_some!(player.changed_status()).playback,
+            Playback::Playing
+        );
+        let mut changes = Vec::new();
+        while player.status().playback == Playback::Playing {
+            player.next_step().await;
+            changes.extend(player.changed_status());
+        }
+        assert_eq!(changes, [player.status()]);
+    }
+}

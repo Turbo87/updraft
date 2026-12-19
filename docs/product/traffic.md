@@ -203,6 +203,10 @@ Each edge moves outward to the next 0.1 degrees, so that the center of a box doe
 the exact position of the ownship. The frontend reports the visible map at most once per
 second. After Android closes the activity, the shell continues to use the last visible map.
 
+During a [replay](replay.md), the visible map does not select an area, because it shows
+another flight. The requests for normal mode then cover only the second box. The replay
+gets no OGN reports.
+
 The shell sends the requests every 3 seconds, and every 10 seconds while the app is in the
 background. Desktop platforms have no background state. The requests pause while the
 [network state](../architecture.md#resources) is unavailable, and resume immediately when

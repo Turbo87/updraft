@@ -10,6 +10,9 @@
 
   import { afterNavigate, beforeNavigate } from '$app/navigation';
 
+  import { getReplayContext } from './replay/replay-context';
+  import ReplayBadge from './replay/ReplayBadge.svelte';
+
   type BackTarget =
     | { backHref: ResolvedPathname; onBack?: never }
     | { backHref?: never; onBack: (event: MouseEvent) => void };
@@ -35,6 +38,9 @@
     subtitle,
   }: Props = $props();
 
+  const replay = getReplayContext();
+  const replaying = $derived(Boolean(replay?.current));
+
   let main = $state<HTMLElement>();
 
   /** The back control is a link, so its navigation is not a step back in the browser history. */
@@ -55,7 +61,7 @@
   });
 </script>
 
-<div class="screen-scaffold" class:responsive-actions={responsiveActions}>
+<div class="screen-scaffold" class:responsive-actions={responsiveActions} class:replaying>
   <header>
     {#if backHref}
       <a class="back-control" aria-label={backLabel} href={backHref}>
@@ -73,6 +79,7 @@
     {#if responsiveActions && actions}
       <div class="header-actions">{@render actions()}</div>
     {/if}
+    {#if replaying}<ReplayBadge />{/if}
   </header>
 
   <!-- The scrolling region must be keyboard-focusable. -->
@@ -151,6 +158,13 @@
 
   .titles {
     min-width: 0;
+  }
+
+  /* The badge leaves less space, so a long title gets a second line. */
+  .replaying h1 {
+    font-size: 1.3125rem;
+    line-height: 1.15;
+    white-space: normal;
   }
 
   .titles p {

@@ -52,6 +52,9 @@ Each successful configuration change publishes the complete ordered
 `ExternalDevices` topic and persists the complete settings snapshot. Unknown
 IDs and invalid reorder requests are errors. They do not change state.
 
+During a [replay](replay.md), the devices of normal mode stay connected. The pilot cannot
+change them. The `ExternalDevices` topic is then empty.
+
 ## Settings interface
 
 `/settings/devices` shows the saved devices in core order. Each row shows its

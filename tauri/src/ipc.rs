@@ -1,8 +1,7 @@
 use crate::airspace_storage::AirspaceStorage;
-use crate::driver::DriverHandle;
 use crate::file_picker::PickedFileBytes;
-use crate::page::Pages;
-use crate::topic_router::TopicRouter;
+use crate::modes::{AllModes, CommandMode, Modes, NormalMode, SharedSetup};
+use crate::topic_router::TopicMessage;
 use serde::Serialize;
 use std::sync::Arc;
 use tauri::ipc::Channel;
@@ -11,7 +10,7 @@ use tokio::sync::Mutex;
 use updraft_core::{
     AddExternalDevice, AirspaceCatalog, ChangeSetting, ConnectionSpec, DeleteExternalDevice,
     EditExternalDevice, ExternalDeviceId, GetAirspaceSnapshot, InvalidExternalDeviceOrder,
-    ReorderExternalDevices, ReplaceAirspaceCatalog, SetExternalDeviceEnabled, Topic,
+    ReorderExternalDevices, ReplaceAirspaceCatalog, SetExternalDeviceEnabled,
     UnknownExternalDevice,
 };
 
@@ -31,7 +30,7 @@ impl AirspaceCommandState {
     pub async fn import_selected(
         &self,
         selected: PickedFileBytes,
-        handle: &DriverHandle,
+        modes: &AllModes<'_>,
     ) -> Result<(), AirspaceCommandError> {
         let _guard = self
             .mutation
@@ -42,11 +41,13 @@ impl AirspaceCommandState {
             .display_name
             .filter(|name| !name.is_empty())
             .ok_or(AirspaceCommandError::MissingName)?;
-        let snapshot = handle.send(GetAirspaceSnapshot).await.map_err(|_| {
-            AirspaceCommandError::DriverStopped {
+        let snapshot = modes
+            .normal()
+            .send(GetAirspaceSnapshot)
+            .await
+            .map_err(|_| AirspaceCommandError::DriverStopped {
                 source_name: Some(source_name.clone()),
-            }
-        })?;
+            })?;
         let name = source_name.clone();
         let dataset =
             tokio::task::spawn_blocking(move || storage.import_airspace(&selected.bytes, &name))
@@ -63,7 +64,7 @@ impl AirspaceCommandState {
                 })?;
         let mut catalog = (*snapshot.catalog).clone();
         catalog.sources.insert(source_name.clone(), dataset.into());
-        activate_airspace_catalog(handle, catalog, source_name).await
+        activate_airspace_catalog(modes, catalog, source_name).await
     }
 }
 
@@ -98,17 +99,20 @@ pub enum AirspaceCommandError {
 pub async fn remove_airspace(
     source_name: String,
     state: tauri::State<'_, AirspaceCommandState>,
-    handle: tauri::State<'_, DriverHandle>,
+    setup: SharedSetup,
 ) -> Result<(), AirspaceCommandError> {
     let _mutation = state
         .mutation
         .try_lock()
         .map_err(|_| AirspaceCommandError::Busy)?;
-    let snapshot = handle.send(GetAirspaceSnapshot).await.map_err(|_| {
-        AirspaceCommandError::DriverStopped {
+    let modes = setup.lock().await;
+    let snapshot = modes
+        .normal()
+        .send(GetAirspaceSnapshot)
+        .await
+        .map_err(|_| AirspaceCommandError::DriverStopped {
             source_name: Some(source_name.clone()),
-        }
-    })?;
+        })?;
     let mut catalog = (*snapshot.catalog).clone();
     if catalog.sources.remove(&source_name).is_none() {
         return Ok(());
@@ -127,7 +131,7 @@ pub async fn remove_airspace(
                 source_name: Some(source_name.clone()),
             }
         })?;
-    activate_airspace_catalog(&handle, catalog, source_name).await
+    activate_airspace_catalog(&modes, catalog, source_name).await
 }
 
 #[tauri::command]
@@ -135,17 +139,20 @@ pub async fn set_airspace_enabled(
     source_name: String,
     enabled: bool,
     state: tauri::State<'_, AirspaceCommandState>,
-    handle: tauri::State<'_, DriverHandle>,
+    setup: SharedSetup,
 ) -> Result<(), AirspaceCommandError> {
     let _mutation = state
         .mutation
         .try_lock()
         .map_err(|_| AirspaceCommandError::Busy)?;
-    let snapshot = handle.send(GetAirspaceSnapshot).await.map_err(|_| {
-        AirspaceCommandError::DriverStopped {
+    let modes = setup.lock().await;
+    let snapshot = modes
+        .normal()
+        .send(GetAirspaceSnapshot)
+        .await
+        .map_err(|_| AirspaceCommandError::DriverStopped {
             source_name: Some(source_name.clone()),
-        }
-    })?;
+        })?;
     let mut catalog = (*snapshot.catalog).clone();
     let Some(source) = catalog.sources.get_mut(&source_name) else {
         return Err(AirspaceCommandError::NotFound { source_name });
@@ -164,15 +171,15 @@ pub async fn set_airspace_enabled(
                 source_name: Some(source_name.clone()),
             }
         })?;
-    activate_airspace_catalog(&handle, catalog, source_name).await
+    activate_airspace_catalog(&modes, catalog, source_name).await
 }
 
 async fn activate_airspace_catalog(
-    handle: &DriverHandle,
+    modes: &AllModes<'_>,
     catalog: AirspaceCatalog,
     source_name: String,
 ) -> Result<(), AirspaceCommandError> {
-    handle
+    modes
         .send(ReplaceAirspaceCatalog(Arc::new(catalog)))
         .await
         .map_err(|error| {
@@ -240,9 +247,10 @@ pub async fn quit<R: tauri::Runtime>(app: tauri::AppHandle<R>) {
 #[tauri::command]
 pub async fn change_setting(
     change: ChangeSetting,
-    handle: tauri::State<'_, DriverHandle>,
+    setup: SharedSetup,
 ) -> Result<(), DriverCommandError> {
-    handle
+    let modes = setup.lock().await;
+    modes
         .send(change)
         .await
         .map_err(|_| DriverCommandError::DriverStopped)
@@ -251,9 +259,9 @@ pub async fn change_setting(
 #[tauri::command]
 pub async fn set_bugs(
     bugs: updraft_core::Bugs,
-    handle: tauri::State<'_, DriverHandle>,
+    mode: CommandMode,
 ) -> Result<(), DriverCommandError> {
-    handle
+    mode.driver
         .send(updraft_core::SetBugs { bugs })
         .await
         .map_err(|_| DriverCommandError::DriverStopped)
@@ -263,9 +271,9 @@ pub async fn set_bugs(
 pub async fn set_water(
     total: updraft_core::WaterAmount,
     start: updraft_core::Water,
-    handle: tauri::State<'_, DriverHandle>,
+    mode: CommandMode,
 ) -> Result<(), DriverCommandError> {
-    handle
+    mode.driver
         .send(updraft_core::SetWater { total, start })
         .await
         .map_err(|_| DriverCommandError::DriverStopped)
@@ -275,31 +283,25 @@ pub async fn set_water(
 pub async fn set_tank_water(
     tank: String,
     amount: updraft_core::WaterAmount,
-    handle: tauri::State<'_, DriverHandle>,
+    mode: CommandMode,
 ) -> Result<(), DriverCommandError> {
-    handle
+    mode.driver
         .send(updraft_core::SetTankWater { tank, amount })
         .await
         .map_err(|_| DriverCommandError::DriverStopped)
 }
 
 #[tauri::command]
-pub async fn set_water_dump(
-    running: bool,
-    handle: tauri::State<'_, DriverHandle>,
-) -> Result<(), DriverCommandError> {
-    handle
+pub async fn set_water_dump(running: bool, mode: CommandMode) -> Result<(), DriverCommandError> {
+    mode.driver
         .send(updraft_core::SetWaterDump { running })
         .await
         .map_err(|_| DriverCommandError::DriverStopped)
 }
 
 #[tauri::command]
-pub async fn set_qnh(
-    qnh: updraft_core::Qnh,
-    handle: tauri::State<'_, DriverHandle>,
-) -> Result<(), DriverCommandError> {
-    handle
+pub async fn set_qnh(qnh: updraft_core::Qnh, mode: CommandMode) -> Result<(), DriverCommandError> {
+    mode.driver
         .send(updraft_core::SetQnh { qnh })
         .await
         .map_err(|_| DriverCommandError::DriverStopped)
@@ -308,9 +310,9 @@ pub async fn set_qnh(
 #[tauri::command]
 pub async fn change_load(
     change: updraft_core::LoadChange,
-    handle: tauri::State<'_, DriverHandle>,
+    mode: CommandMode,
 ) -> Result<(), DriverCommandError> {
-    handle
+    mode.driver
         .send(updraft_core::ChangeLoad { change })
         .await
         .map_err(|_| DriverCommandError::DriverStopped)
@@ -319,9 +321,9 @@ pub async fn change_load(
 #[tauri::command]
 pub async fn set_mac_cready(
     mac_cready: updraft_core::MacCready,
-    handle: tauri::State<'_, DriverHandle>,
+    mode: CommandMode,
 ) -> Result<(), DriverCommandError> {
-    handle
+    mode.driver
         .send(updraft_core::SetMacCready { mac_cready })
         .await
         .map_err(|_| DriverCommandError::DriverStopped)
@@ -329,10 +331,8 @@ pub async fn set_mac_cready(
 
 /// Starts a new flight. It also answers an open flight boundary question.
 #[tauri::command]
-pub async fn start_new_flight(
-    handle: tauri::State<'_, DriverHandle>,
-) -> Result<(), DriverCommandError> {
-    handle
+pub async fn start_new_flight(mode: NormalMode) -> Result<(), DriverCommandError> {
+    mode.driver
         .send(updraft_core::StartNewFlight)
         .await
         .map_err(|_| DriverCommandError::DriverStopped)
@@ -340,10 +340,8 @@ pub async fn start_new_flight(
 
 /// Answers the flight boundary question with Continue flight.
 #[tauri::command]
-pub async fn continue_flight(
-    handle: tauri::State<'_, DriverHandle>,
-) -> Result<(), DriverCommandError> {
-    handle
+pub async fn continue_flight(mode: NormalMode) -> Result<(), DriverCommandError> {
+    mode.driver
         .send(updraft_core::ContinueFlight)
         .await
         .map_err(|_| DriverCommandError::DriverStopped)
@@ -352,9 +350,10 @@ pub async fn continue_flight(
 #[tauri::command]
 pub async fn set_energy_compensation(
     enabled: bool,
-    handle: tauri::State<'_, DriverHandle>,
+    setup: SharedSetup,
 ) -> Result<(), DriverCommandError> {
-    handle
+    let modes = setup.lock().await;
+    modes
         .send(updraft_core::SetEnergyCompensation { enabled })
         .await
         .map_err(|_| DriverCommandError::DriverStopped)
@@ -363,9 +362,10 @@ pub async fn set_energy_compensation(
 #[tauri::command]
 pub async fn set_flarm_position_correction(
     enabled: bool,
-    handle: tauri::State<'_, DriverHandle>,
+    setup: SharedSetup,
 ) -> Result<(), DriverCommandError> {
-    handle
+    let modes = setup.lock().await;
+    modes
         .send(updraft_core::SetFlarmPositionCorrection { enabled })
         .await
         .map_err(|_| DriverCommandError::DriverStopped)
@@ -374,10 +374,10 @@ pub async fn set_flarm_position_correction(
 #[tauri::command]
 pub async fn add_external_device(
     spec: ConnectionSpec,
-    handle: tauri::State<'_, DriverHandle>,
+    mode: NormalMode,
 ) -> Result<ExternalDeviceId, DriverCommandError> {
     let input = AddExternalDevice::new(spec);
-    handle
+    mode.driver
         .send(input)
         .await
         .map_err(|_| DriverCommandError::DriverStopped)
@@ -386,10 +386,10 @@ pub async fn add_external_device(
 #[tauri::command]
 pub async fn delete_external_device(
     device_id: ExternalDeviceId,
-    handle: tauri::State<'_, DriverHandle>,
+    mode: NormalMode,
 ) -> Result<(), ExistingExternalDeviceCommandError> {
     let input = DeleteExternalDevice::new(device_id);
-    handle
+    mode.driver
         .send(input)
         .await
         .map_err(|_| ExistingExternalDeviceCommandError::DriverStopped)?
@@ -401,10 +401,10 @@ pub async fn delete_external_device(
 #[tauri::command]
 pub async fn reorder_external_devices(
     order: Vec<ExternalDeviceId>,
-    handle: tauri::State<'_, DriverHandle>,
+    mode: NormalMode,
 ) -> Result<(), ReorderExternalDevicesCommandError> {
     let input = ReorderExternalDevices::new(order);
-    handle
+    mode.driver
         .send(input)
         .await
         .map_err(|_| ReorderExternalDevicesCommandError::DriverStopped)?
@@ -417,10 +417,10 @@ pub async fn reorder_external_devices(
 pub async fn edit_external_device(
     device_id: ExternalDeviceId,
     spec: ConnectionSpec,
-    handle: tauri::State<'_, DriverHandle>,
+    mode: NormalMode,
 ) -> Result<(), ExistingExternalDeviceCommandError> {
     let input = EditExternalDevice::new(device_id, spec);
-    handle
+    mode.driver
         .send(input)
         .await
         .map_err(|_| ExistingExternalDeviceCommandError::DriverStopped)?
@@ -433,14 +433,14 @@ pub async fn edit_external_device(
 pub async fn set_external_device_enabled(
     device_id: ExternalDeviceId,
     enabled: bool,
-    handle: tauri::State<'_, DriverHandle>,
+    mode: NormalMode,
 ) -> Result<(), ExistingExternalDeviceCommandError> {
     let input = if enabled {
         SetExternalDeviceEnabled::enabled(device_id)
     } else {
         SetExternalDeviceEnabled::disabled(device_id)
     };
-    handle
+    mode.driver
         .send(input)
         .await
         .map_err(|_| ExistingExternalDeviceCommandError::DriverStopped)?
@@ -449,27 +449,22 @@ pub async fn set_external_device_enabled(
         })
 }
 
-/// Sends every topic to a new page, starting with the current values.
+/// Sends the current state and then each changed topic to a new page.
 ///
 /// Each page calls this once. The call ends the subscription of the previous
 /// page. See [`page`](crate::page) for the reason.
 #[tauri::command]
-pub fn subscribe(
-    channel: Channel<Topic>,
-    handle: tauri::State<'_, DriverHandle>,
-    pages: tauri::State<'_, Pages>,
-    router: tauri::State<'_, TopicRouter>,
-) {
-    router.subscribe(&handle, pages.start(), channel);
+pub fn subscribe(channel: Channel<TopicMessage>, modes: tauri::State<'_, Arc<Modes>>) {
+    modes.subscribe(channel);
 }
 
 #[tauri::command]
 pub async fn set_navigation_target(
     target: Option<updraft_core::NavigationTarget>,
-    handle: tauri::State<'_, DriverHandle>,
+    mode: CommandMode,
     file: tauri::State<'_, crate::navigation::NavigationFile>,
 ) -> Result<bool, String> {
-    file.select(&handle, target).await
+    file.select(&mode, target).await
 }
 
 #[cfg(test)]
@@ -477,6 +472,7 @@ mod tests {
     use super::*;
     use crate::airspace_storage::AirspaceStorage;
     use crate::data_import::{self, DataImportState};
+    use crate::driver::DriverHandle;
     use crate::file_picker::{
         FileBytesPicker, FileBytesPickerError, FileBytesPickerFuture, FileBytesPickerState,
         PickedFileBytes,
@@ -487,7 +483,9 @@ mod tests {
     use std::time::Duration;
     use tauri::Manager;
     use tempfile::tempdir;
-    use updraft_core::{AirspaceSource, AirspaceState, GetAirspaceSnapshot, SettingsSnapshot};
+    use updraft_core::{
+        AirspaceSource, AirspaceState, GetAirspaceSnapshot, SettingsSnapshot, Topic,
+    };
 
     const POLYGON: &[u8] = include_bytes!("../../testdata/airspace/polygon.txt");
     const PARSER_ERROR: &[u8] = include_bytes!("../../testdata/airspace/parser_error.txt");
@@ -503,10 +501,8 @@ mod tests {
         let navigation_file = crate::navigation::NavigationFile::new(directory.path().to_owned());
         tauri::test::mock_builder()
             .manage(navigation_file)
-            .manage(Pages::default())
-            .manage(claims::assert_ok!(TopicRouter::start()))
             .manage(directory)
-            .manage(handle)
+            .manage(crate::test_support::modes(handle))
             .plugin(tauri_plugin_updraft::init())
             .invoke_handler(tauri::generate_handler![
                 bonded_bluetooth_devices,
@@ -626,7 +622,8 @@ mod tests {
             json!(false)
         );
         let (sender, receiver) = std::sync::mpsc::channel();
-        app.state::<DriverHandle>()
+        app.state::<Arc<Modes>>()
+            .normal()
             .subscribe(Box::new(move |topic: &Topic| {
                 if let Topic::Navigation(value) = topic {
                     sender.send(value.clone()).unwrap();
@@ -658,7 +655,7 @@ mod tests {
     }
 
     impl FileBytesPicker for TestFileBytesPicker {
-        fn pick_file_bytes(&self) -> FileBytesPickerFuture {
+        fn pick_file_bytes(&self, _: crate::file_picker::OnRead) -> FileBytesPickerFuture {
             let result = self
                 .result
                 .lock()
@@ -686,7 +683,7 @@ mod tests {
             .manage(DataImportState::default())
             .manage(waypoints)
             .manage(directory)
-            .manage(handle)
+            .manage(crate::test_support::modes(handle))
             .manage(picker)
             .invoke_handler(tauri::generate_handler![
                 data_import::select_data_file,
@@ -744,9 +741,7 @@ mod tests {
             AirspaceState::none_at_startup(),
         );
         let app = crate::test_support::capture_channels(move |body| sender.send(body).unwrap())
-            .manage(handle.clone())
-            .manage(Pages::default())
-            .manage(claims::assert_ok!(TopicRouter::start()))
+            .manage(crate::test_support::modes(handle.clone()))
             .invoke_handler(tauri::generate_handler![
                 subscribe,
                 start_new_flight,
@@ -782,6 +777,10 @@ mod tests {
 
         let questions: Vec<_> =
             std::iter::from_fn(|| messages.recv_timeout(Duration::from_secs(5)).ok())
+                .flat_map(|message| match message["topics"].as_array() {
+                    Some(topics) => topics.clone(),
+                    None => vec![message],
+                })
                 .filter(|message| message["topic"] == "flightBoundaryQuestion")
                 .map(|message| message["value"].clone())
                 .take(5)
@@ -801,9 +800,7 @@ mod tests {
                 sender.send(channel_id.0).unwrap();
                 true
             })
-            .manage(handle.clone())
-            .manage(Pages::default())
-            .manage(claims::assert_ok!(TopicRouter::start()))
+            .manage(crate::test_support::modes(handle.clone()))
             .invoke_handler(tauri::generate_handler![subscribe])
             .build(tauri::test::mock_context(tauri::test::noop_assets()))
             .expect("the IPC test app should build");

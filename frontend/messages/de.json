@@ -944,5 +944,21 @@
   "debug_recording_show_in_folder_error": "Die Datei konnte nicht im Ordner angezeigt werden.",
   "debug_recording_delete_title": "Debug-Aufzeichnung löschen?",
   "debug_recording_delete_description": "Die Debug-Aufzeichnung wird von diesem Gerät entfernt. Das kann nicht rückgängig gemacht werden.",
-  "debug_recording_delete_error": "Die Debug-Aufzeichnung konnte nicht gelöscht werden."
+  "debug_recording_delete_error": "Die Debug-Aufzeichnung konnte nicht gelöscht werden.",
+  "replay": "Replay",
+  "replay_opening": "Replay wird geöffnet",
+  "replay_open_failed_title": "Replay kann nicht geöffnet werden",
+  "replay_open_failed": "Updraft kann diese Datei nicht verwenden. Sie ist beschädigt, oder sie ist keine IGC- oder NMEA-Datei mit GPS-Zeiten.",
+  "replay_choose_another": "Andere Datei wählen",
+  "replay_play": "Abspielen",
+  "replay_pause": "Pause",
+  "replay_stop": "Replay beenden",
+  "replay_ended": "Ende der Datei",
+  "replay_show_controls": "Steuerung anzeigen",
+  "replay_hide_controls": "Steuerung ausblenden",
+  "replay_task_heading": "Replay-Aufgabe",
+  "replay_task_notice": "Dies ist die Aufgabe des Replays",
+  "replay_task_notice_hint": "Änderungen gelten nur für das Replay. Deine eigene Aufgabe ändert sich nicht.",
+  "replay_devices_locked": "Während eines Replays gesperrt",
+  "replay_devices_locked_hint": "Das Replay verwendet deine Geräte nicht. Beende das Replay, um sie zu ändern."
 }

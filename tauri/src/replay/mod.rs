@@ -1,0 +1,171 @@
+//! Opens and controls the replay of a recorded flight.
+//!
+//! A replay runs in a second core with a driver of its own. Normal mode continues in the
+//! background. See
+//! [ADR 0011](https://github.com/Turbo87/updraft/blob/main/docs/adr/0011-replay-and-demo-mode-run-in-a-second-core.md).
+
+pub mod player;
+
+use crate::contest::ContestWorker;
+use crate::driver::{Callbacks, Driver};
+use crate::file_picker::{FileBytesPickerState, PickedFileBytes};
+use crate::flight_recording::StoredRecording;
+use crate::modes::{CommandMode, Modes, Overlay};
+use crate::ogn::OgnService;
+use crate::terrain::Terrain;
+use anyhow::Context as _;
+use player::Player;
+use std::sync::{Arc, Mutex};
+use tauri::ipc::Channel;
+use tokio::sync::oneshot;
+use updraft_core::{AddExternalDevice, ConnectionSpec, CopySetup, Timestamp};
+use updraft_replay::{Replay, ReplayError};
+
+/// Cancels the opening of a replay. At most one opening is active.
+#[derive(Default)]
+pub struct ReplayOpening(Mutex<Option<oneshot::Sender<()>>>);
+
+impl ReplayOpening {
+    /// Cancels the previous opening. The returned receiver completes when the new one is cancelled.
+    fn start(&self) -> oneshot::Receiver<()> {
+        let (sender, cancelled) = oneshot::channel();
+        // The drop of the previous sender completes its receiver.
+        *self.0.lock().expect("no code panics with this lock") = Some(sender);
+        cancelled
+    }
+
+    fn cancel(&self) {
+        *self.0.lock().expect("no code panics with this lock") = None;
+    }
+}
+
+/// Lets the pilot select a file, and shows its replay.
+///
+/// `reading` receives the name of the file when the pilot has selected it. The shown mode does not
+/// change until the replay is ready. Returns `false` when the pilot selected no file or cancelled.
+///
+/// # Errors
+///
+/// Returns an error when Updraft cannot read the file, or when it is not a usable IGC or NMEA file.
+#[tauri::command]
+pub async fn open_replay(
+    reading: Channel<String>,
+    opening: tauri::State<'_, ReplayOpening>,
+    picker: tauri::State<'_, FileBytesPickerState>,
+    modes: tauri::State<'_, Arc<Modes>>,
+    terrain: tauri::State<'_, Arc<Mutex<Terrain>>>,
+    ogn: tauri::State<'_, Arc<OgnService>>,
+) -> Result<bool, &'static str> {
+    let cancelled = opening.start();
+    let on_read = Box::new(move |name: Option<&str>| {
+        if let Err(error) = reading.send(name.unwrap_or_default().to_owned()) {
+            tracing::debug!(%error, "Could not report the selected replay file");
+        }
+    });
+    let prepare = async {
+        let Some(file) = picker.pick_file_bytes(on_read).await? else {
+            return Ok(None);
+        };
+        let name = file.display_name.clone().unwrap_or_default();
+        let replay = tauri::async_runtime::spawn_blocking(move || load(file)).await??;
+        // An overlay that started without this lock could miss a change to both modes.
+        let setup = modes.lock_setup().await;
+        anyhow::Ok(Some((name, replay, setup)))
+    };
+    let prepared = tokio::select! {
+        biased;
+        _ = cancelled => Ok(None),
+        prepared = prepare => prepared,
+    };
+    let shown = match prepared {
+        Ok(None) => return Ok(false),
+        Ok(Some((name, replay, _setup))) => show(&modes, &terrain, name, replay).await,
+        Err(error) => Err(error),
+    };
+    shown.map_err(|error| {
+        tracing::warn!(?error, "Could not open the replay");
+        "Could not open the replay"
+    })?;
+    ogn.clear_viewport();
+    Ok(true)
+}
+
+/// Cancels an opening that has not shown its replay yet.
+#[tauri::command]
+pub fn cancel_replay(opening: tauri::State<'_, ReplayOpening>) {
+    opening.cancel();
+}
+
+/// Starts or pauses the shown replay. At the end of the file, the replay does not start.
+#[tauri::command]
+pub fn set_replay_playing(playing: bool, mode: CommandMode) {
+    mode.driver.set_playing(playing);
+}
+
+/// Ends the replay and shows normal mode.
+#[tauri::command]
+pub fn stop_replay(mode: CommandMode, modes: tauri::State<'_, Arc<Modes>>) {
+    modes.end_overlay(mode.id);
+}
+
+fn load(file: PickedFileBytes) -> Result<Replay, ReplayError> {
+    let PickedFileBytes {
+        display_name,
+        bytes,
+    } = file;
+    let name = display_name.unwrap_or_default().to_ascii_lowercase();
+    let replay = match name.ends_with(".igc") {
+        true => Replay::from_igc(bytes)?,
+        false => Replay::from_nmea(bytes, time::UtcDateTime::now().date())?,
+    };
+    for warning in replay.warnings() {
+        tracing::debug!(warning, "Replay file has a problem");
+    }
+    Ok(replay)
+}
+
+/// Starts the second core with a copy of the setup of normal mode, and shows it.
+async fn show(
+    modes: &Modes,
+    terrain: &Mutex<Terrain>,
+    file_name: String,
+    replay: Replay,
+) -> anyhow::Result<()> {
+    let elevations = {
+        let mut terrain = terrain.lock().expect("terrain access should not panic");
+        terrain.overlay_elevation_lookups()
+    };
+    let elevation = elevations.sampler();
+    let mut core = modes.normal().send(CopySetup).await?;
+    // The core accepts data only from a device. Nothing opens this connection.
+    let device = AddExternalDevice::new(ConnectionSpec::tcp("replay", 0));
+    let device_id = core.apply(device, Timestamp::default()).response;
+
+    let (contest, record) = ContestWorker::new(&StoredRecording::default());
+    let callbacks = Callbacks {
+        open: Box::new(|_, _, _, _| Box::new(|| {})),
+        persist_settings: Box::new(|_| {}),
+        persist_aircraft: Box::new(|_| {}),
+        persist_pilots: Box::new(|_| {}),
+        persist_values_of_the_day: Box::new(|_| {}),
+        record: Box::new(record),
+        elevations,
+    };
+    let player = Player::new(file_name, replay, device_id);
+    let runtime = tauri::async_runtime::handle().inner().clone();
+    let driver = Driver::start_replay(core, callbacks, player, runtime)
+        .context("failed to start the replay driver")?;
+    let overlay = Overlay::new(driver.clone());
+    let sample_elevation = move |sample: &updraft_core::Sample| elevation(sample.position);
+    contest
+        .start(driver.clone(), sample_elevation)
+        .context("failed to start the contest thread of the replay")?;
+
+    modes.show(overlay);
+    driver.set_playing(true);
+    tracing::info!("Replay started");
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests;

@@ -1,7 +1,8 @@
 use super::{arrival_resource::ArrivalResource, arrivals::ArrivalCalculator};
 use crate::{
     driver::DriverHandle,
-    page::{Page, Pages},
+    modes::{CommandMode, Modes},
+    page::Page,
     viewport::viewport,
 };
 use serde::Serialize;
@@ -80,7 +81,10 @@ impl ArrivalStreams {
                 Ok(result) => result,
                 Err(error) => Err(error.into()),
             };
-            if let Err(error) = outcome {
+            // The driver of a replay stops after normal mode has replaced it.
+            if let Err(error) = outcome
+                && page.is_current()
+            {
                 tracing::error!(%error, "Arrival worker stopped unexpectedly");
                 let _ = channel.send(ArrivalNotification::Failed);
             }
@@ -122,11 +126,10 @@ pub async fn start_arrivals(
     bounds: [f64; 4],
     channel: Channel<ArrivalNotification>,
     state: tauri::State<'_, ArrivalStreams>,
-    driver: tauri::State<'_, DriverHandle>,
-    pages: tauri::State<'_, Pages>,
+    mode: CommandMode,
+    modes: tauri::State<'_, Arc<Modes>>,
 ) -> Result<String, &'static str> {
-    let driver = driver.inner().clone();
-    Ok(state.start(driver, viewport(bounds)?, channel, pages.current()))
+    Ok(state.start(mode.driver, viewport(bounds)?, channel, modes.page()))
 }
 
 #[tauri::command]
@@ -160,6 +163,7 @@ pub async fn arrival_resource_response<R: tauri::Runtime>(
 mod tests {
     use super::*;
     use crate::driver::tests::spawn;
+    use crate::page::Pages;
     use crate::test_support::invoke;
     use claims::{assert_err, assert_none, assert_ok, assert_some};
     use serde_json::{Value, json};
@@ -177,8 +181,7 @@ mod tests {
         );
         let app = tauri::test::mock_builder()
             .manage(ArrivalStreams::default())
-            .manage(driver.handle.clone())
-            .manage(Pages::default())
+            .manage(crate::test_support::modes(driver.handle.clone()))
             .invoke_handler(tauri::generate_handler![
                 start_arrivals,
                 update_arrival_viewport,
@@ -309,5 +312,26 @@ mod tests {
         assert_eq!(assert_some!(update), json!({"type":"failed"}));
         assert_eq!(streams.response(&id).status(), StatusCode::NOT_FOUND);
         assert!(logs_contain("Arrival worker stopped unexpectedly"));
+    }
+
+    #[tokio::test]
+    #[tracing_test::traced_test]
+    async fn end_of_the_previous_mode_is_not_a_failure() {
+        let streams = ArrivalStreams::default();
+        let (sender, mut updates) = tokio::sync::mpsc::unbounded_channel();
+        let channel = Channel::new(move |_| {
+            sender.send(()).unwrap();
+            Ok(())
+        });
+        let bounds = assert_ok!(viewport([0., 0., 1., 1.]));
+        let pages = Pages::default();
+        let page = pages.start();
+        pages.start();
+        streams.start(DriverHandle::stopped(), bounds, channel, page);
+
+        // The stream drops its channel when it stops.
+        let update = assert_ok!(tokio::time::timeout(Duration::from_secs(5), updates.recv()).await);
+        assert_none!(update);
+        assert!(!logs_contain("Arrival worker stopped unexpectedly"));
     }
 }

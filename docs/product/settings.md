@@ -21,6 +21,8 @@ pages:
 - `/settings`
 - `/about`
 
+The Replay row opens a [replay](replay.md) and has no page.
+
 The first card shows the current MC, bugs, and water beside each other, and the QNH
 below them. The values open their control sheets.
 
@@ -43,6 +45,9 @@ pages:
 - `/settings/traffic`
 - `/settings/data`
 - `/settings/devices`
+
+During a replay, the row for the devices is disabled, and its pages show that they are
+locked.
 
 Each category page links back to `/settings`. The aircraft list, the About
 page, and `/settings` link back to `/menu`. The aircraft list links back to the flight
@@ -108,6 +113,9 @@ A missing file loads the defaults. An unreadable or malformed file causes a
 warning and also loads the defaults. The next write replaces that file, because
 the pilot can enter the values again quickly.
 
+A [replay](replay.md) starts with a copy of the values. Its changes do not reach normal
+mode and are not saved.
+
 ## Ownership and updates
 
 The core owns the active locale, display units, hillshade direction, trail
@@ -121,6 +129,8 @@ The `ExternalDevices` topic publishes the separate device projection.
 The frontend can show an optimistic control value while a command is pending.
 The next topic remains authoritative. A rejected command clears the optimistic
 value and keeps the last published setting.
+
+During a [replay](replay.md), a setting change applies to the replay and to normal mode.
 
 An equal setting change is a no-op. A successful change publishes the updated
 topic and requests persistence of the complete snapshot.

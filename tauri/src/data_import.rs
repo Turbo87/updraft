@@ -1,7 +1,7 @@
 use crate::{
-    driver::DriverHandle,
     file_picker::{FileBytesPickerState, PickedFileBytes},
     ipc::{AirspaceCommandError, AirspaceCommandState},
+    modes::SharedSetup,
     waypoints::commands::{WaypointCommandError, WaypointCommandState},
 };
 use serde::Serialize;
@@ -57,10 +57,13 @@ pub async fn select_data_file(
         .try_lock()
         .map_err(|_| DataImportError::Busy)?;
     *selection = None;
-    let Some(file) = picker.pick_file_bytes().await.map_err(|error| {
-        tracing::warn!(%error, "Could not select data file");
-        DataImportError::ReadFailed
-    })?
+    let Some(file) = picker
+        .pick_file_bytes(Box::new(|_| {}))
+        .await
+        .map_err(|error| {
+            tracing::warn!(%error, "Could not select data file");
+            DataImportError::ReadFailed
+        })?
     else {
         return Ok(None);
     };
@@ -113,7 +116,7 @@ pub async fn import_data_file(
     state: tauri::State<'_, DataImportState>,
     airspace: tauri::State<'_, AirspaceCommandState>,
     waypoints: tauri::State<'_, WaypointCommandState>,
-    handle: tauri::State<'_, DriverHandle>,
+    setup: SharedSetup,
 ) -> Result<SelectedDataFile, DataImportError> {
     let mut selection = state
         .selection
@@ -122,12 +125,13 @@ pub async fn import_data_file(
     let selected = selection
         .take_if(|s| s.info.selection_id == selection_id)
         .ok_or(DataImportError::NoSelection)?;
+    let modes = setup.lock().await;
     match selected.info.data_type {
         DataType::Airspace => {
-            airspace.import_selected(selected.file, &handle).await?;
+            airspace.import_selected(selected.file, &modes).await?;
         }
         DataType::Waypoints => {
-            waypoints.import_selected(selected.file, &handle).await?;
+            waypoints.import_selected(selected.file, &modes).await?;
         }
     }
     Ok(selected.info)

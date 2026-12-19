@@ -30,6 +30,7 @@
       qnh={1013}
       onOpenQnh={() => {}}
       buildDate="15 Aug 2026"
+      onOpenReplay={() => {}}
       onNewFlight={() => {}}
       onQuit={() => {}}
     />
@@ -44,6 +45,7 @@
       onOpenPerformance={() => {}}
       qnh={1013}
       onOpenQnh={() => {}}
+      onOpenReplay={() => {}}
       onNewFlight={() => {}}
     />
   </div>

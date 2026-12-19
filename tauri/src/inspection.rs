@@ -1,4 +1,4 @@
-use crate::{driver::DriverHandle, terrain::Terrain};
+use crate::{modes::CommandMode, terrain::Terrain};
 use serde::Serialize;
 use std::sync::{Arc, Mutex};
 use updraft_core::{GetGlideSnapshot, PositionGlide};
@@ -24,7 +24,7 @@ pub struct PositionInspection {
 pub async fn inspect_position(
     latitude_degrees: f64,
     longitude_degrees: f64,
-    driver: tauri::State<'_, DriverHandle>,
+    mode: CommandMode,
     terrain: tauri::State<'_, Arc<Mutex<Terrain>>>,
 ) -> Result<PositionInspection, &'static str> {
     if !(-90. ..=90.).contains(&latitude_degrees) || !(-180. ..=180.).contains(&longitude_degrees) {
@@ -44,7 +44,8 @@ pub async fn inspect_position(
         tracing::warn!(%error, "Could not sample the terrain at the inspected position");
         None
     });
-    let snapshot = driver
+    let snapshot = mode
+        .driver
         .send(GetGlideSnapshot)
         .await
         .map_err(|_| "Could not inspect the position")?;
@@ -59,6 +60,7 @@ pub async fn inspect_position(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::driver::DriverHandle;
     use crate::terrain::tests::{elevation_webp, write_terrain};
     use crate::test_support::{invoke, spawn_driver};
     use claims::{assert_err, assert_ok, assert_some};
@@ -72,7 +74,7 @@ mod tests {
             AirspaceState::none_at_startup(),
         );
         let app = tauri::test::mock_builder()
-            .manage(driver.clone())
+            .manage(crate::test_support::modes(driver.clone()))
             .manage(Arc::new(Mutex::new(terrain)))
             .invoke_handler(tauri::generate_handler![inspect_position])
             .build(tauri::test::mock_context(tauri::test::noop_assets()))

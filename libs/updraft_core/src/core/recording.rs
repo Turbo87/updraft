@@ -104,7 +104,7 @@ impl Core {
 }
 
 /// Continues the flight recording that the shell read at startup.
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct RestoreRecording {
     /// The samples in recording order.
     pub samples: Vec<crate::StoredSample>,
@@ -153,7 +153,7 @@ impl Input for RestoreRecording {
 ///
 /// This resets the values of the day and the fused values immediately. The
 /// next fix starts a new recording.
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct StartNewFlight;
 
 impl Sealed for StartNewFlight {}
@@ -178,7 +178,7 @@ impl Input for StartNewFlight {
 }
 
 /// Answers the flight boundary question with Continue flight.
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct ContinueFlight;
 
 impl Sealed for ContinueFlight {}
@@ -196,7 +196,7 @@ impl Input for ContinueFlight {
 ///
 /// The core also ignores a result with a fix that it has not recorded yet. A replay that goes back
 /// records the same flight again, and a result from before can still arrive.
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct ContestCalculated {
     /// The UTC of the first sample of the recording.
     pub recording_start: crate::UtcInstant,

@@ -62,6 +62,15 @@ impl PinnedTargets {
         Ok(())
     }
 
+    /// Returns the same pins without their elevations and traffic reports. Both values give the
+    /// next new pin the same ID.
+    pub fn without_reports(&self) -> Self {
+        Self {
+            targets: self.saved().into_iter().map(PinState::new).collect(),
+            next_id: self.next_id,
+        }
+    }
+
     pub fn pin(
         &mut self,
         target: NavigationTarget,

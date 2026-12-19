@@ -31,6 +31,32 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+/** Returns the RGBA values of the rendered frame. WebGL returns the bottom row first. */
+function readPixels(map: MapLibreMap): Uint8Array {
+  let { width, height } = map.getCanvas();
+  let gl = map.getCanvas().getContext('webgl2')!;
+  let pixels = new Uint8Array(width * height * 4);
+  gl.readPixels(0, 0, width, height, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
+  return pixels;
+}
+
+/**
+ * Returns the wingspan of the ownship symbol with its outline in the rendered frame in CSS pixels.
+ *
+ * The ownship must fly east or west, so that the wings cover the pixel rows. Rows
+ * with only faint pixels are the soft edge of the outline, and do not count.
+ */
+function ownshipPixelWingspan(map: MapLibreMap): number {
+  let { width, height, clientWidth } = map.getCanvas();
+  let pixels = readPixels(map);
+  let rows = new Set<number>();
+  for (let index = 0; index < width * height; index++) {
+    let alpha = pixels[index * 4 + 3];
+    if (alpha >= 128) rows.add(Math.floor(index / width));
+  }
+  return rows.size * (clientWidth / width);
+}
+
 /**
  * Returns the center of the ownship symbol in the rendered frame in CSS pixels, or `null` without
  * a symbol.
@@ -40,9 +66,7 @@ afterEach(() => {
  */
 function ownshipPixelCenter(map: MapLibreMap): Point | null {
   let { width, height, clientWidth } = map.getCanvas();
-  let gl = map.getCanvas().getContext('webgl2')!;
-  let pixels = new Uint8Array(width * height * 4);
-  gl.readPixels(0, 0, width, height, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
+  let pixels = readPixels(map);
 
   let sum = new Point(0, 0);
   let total = 0;
@@ -181,6 +205,21 @@ it.each([
     expect(drawn?.dist(expected)).toBeLessThan(0.5);
   }, MAP_WAIT_TIMEOUT);
   expect(map.getLayersOrder().at(-1)).toBe('ownship-symbol');
+});
+
+it('draws the ownship at the same size at each zoom level', async () => {
+  let { map } = await renderRestingOwnship();
+  let wingspan = 0;
+  map.on('render', () => (wingspan = ownshipPixelWingspan(map)));
+
+  for (let zoom of [6, 10, 14]) {
+    let rendered = map.once('idle');
+    map.jumpTo({ zoom });
+    map.triggerRepaint();
+    await rendered;
+    // The wings are 52.4 pixels wide, and the outline adds 1.5 pixels at each wing tip.
+    expect(Math.abs(wingspan - 55.4)).toBeLessThan(1.5);
+  }
 });
 
 it('draws the ownship above the traffic', async () => {

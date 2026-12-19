@@ -51,7 +51,7 @@ pub async fn open_replay(
     reading: Channel<String>,
     opening: tauri::State<'_, ReplayOpening>,
     picker: tauri::State<'_, FileBytesPickerState>,
-    modes: tauri::State<'_, Modes>,
+    modes: tauri::State<'_, Arc<Modes>>,
     terrain: tauri::State<'_, Arc<Mutex<Terrain>>>,
 ) -> Result<bool, &'static str> {
     let cancelled = opening.start();
@@ -100,7 +100,7 @@ pub fn set_replay_playing(playing: bool, mode: CommandMode) {
 
 /// Ends the replay and shows normal mode.
 #[tauri::command]
-pub fn stop_replay(mode: CommandMode, modes: tauri::State<'_, Modes>) {
+pub fn stop_replay(mode: CommandMode, modes: tauri::State<'_, Arc<Modes>>) {
     modes.end_overlay(mode.id);
 }
 

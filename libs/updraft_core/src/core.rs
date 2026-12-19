@@ -1910,3 +1910,9 @@ impl Input for crate::CopySetup {
         Update::empty().with_response(copy)
     }
 }
+impl Input for crate::GetAircraft {
+    type Response = AircraftProfiles;
+    fn apply_to(self, core: &mut Core, _: Timestamp) -> Update<AircraftProfiles> {
+        Update::empty().with_response(core.aircraft.clone())
+    }
+}

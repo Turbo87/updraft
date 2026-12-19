@@ -1,6 +1,7 @@
 use crate::flight_recording::{FlightRecordingPath, trail_samples};
 use crate::modes::{ModeId, Modes};
 use std::str::FromStr;
+use std::sync::Arc;
 use tauri::http::{Response, StatusCode, header};
 use tauri::{AppHandle, Manager};
 use updraft_core::TrailSample;
@@ -17,7 +18,7 @@ pub async fn trail_resource_response<R: tauri::Runtime>(
         return empty_response(StatusCode::BAD_REQUEST);
     };
     if mode != ModeId::NORMAL {
-        let Some(mut samples) = app.state::<Modes>().overlay_trail(mode) else {
+        let Some(mut samples) = app.state::<Arc<Modes>>().overlay_trail(mode) else {
             return empty_response(StatusCode::NOT_FOUND);
         };
         samples.retain(|sample| sample.unix_milliseconds >= since);

@@ -1,4 +1,5 @@
 use super::*;
+use crate::driver::DriverHandle;
 use crate::modes::Modes;
 use crate::test_support;
 use crate::{
@@ -83,7 +84,12 @@ async fn import_persists_and_activates_valid_rows_with_diagnostics() {
         response,
         json!({"selectionId":"0", "sourceName":"local.cup", "dataType":"waypoints"})
     );
-    let catalog = assert_ok!(app.state::<Modes>().normal().send(GetWaypointCatalog).await);
+    let catalog = assert_ok!(
+        app.state::<Arc<Modes>>()
+            .normal()
+            .send(GetWaypointCatalog)
+            .await
+    );
     let WaypointSource::Active(dataset) = &catalog.sources["local.cup"] else {
         panic!("an active source")
     };
@@ -114,7 +120,7 @@ async fn invalid_replacement_publishes_an_unavailable_source() {
     assert_ok!(assert_ok!(storage.import("other.cup", CUP)));
     let original = Arc::new(assert_ok!(storage.load()));
     let app = app(storage.clone(), Some(b"invalid"), driver());
-    let handle = app.state::<Modes>().normal().clone();
+    let handle = app.state::<Arc<Modes>>().normal().clone();
     assert_ok!(handle.send(ReplaceWaypointCatalog(original.clone())).await);
     assert_eq!(
         assert_ok!(invoke(&app, "import_data_file", json!({}))),
@@ -152,7 +158,7 @@ async fn removal_clears_only_the_selected_file() {
     let catalog = Arc::new(assert_ok!(storage.load()));
     let app = app(storage.clone(), None, driver());
     assert_ok!(
-        app.state::<Modes>()
+        app.state::<Arc<Modes>>()
             .normal()
             .send(ReplaceWaypointCatalog(catalog))
             .await
@@ -162,7 +168,12 @@ async fn removal_clears_only_the_selected_file() {
         "remove_waypoints",
         json!({"sourceName":"a.cup"})
     ));
-    let catalog = assert_ok!(app.state::<Modes>().normal().send(GetWaypointCatalog).await);
+    let catalog = assert_ok!(
+        app.state::<Arc<Modes>>()
+            .normal()
+            .send(GetWaypointCatalog)
+            .await
+    );
     assert_eq!(catalog.sources.keys().collect::<Vec<_>>(), ["b.cup"]);
     assert_eq!(assert_ok!(storage.load()), *catalog);
 }
@@ -176,7 +187,7 @@ async fn failed_removal_keeps_the_active_catalog() {
     let catalog = Arc::new(assert_ok!(storage.load()));
     let app = app(storage.clone(), None, driver());
     assert_ok!(
-        app.state::<Modes>()
+        app.state::<Arc<Modes>>()
             .normal()
             .send(ReplaceWaypointCatalog(catalog.clone()))
             .await
@@ -191,7 +202,12 @@ async fn failed_removal_keeps_the_active_catalog() {
         json!("storageFailed")
     );
     assert_eq!(
-        assert_ok!(app.state::<Modes>().normal().send(GetWaypointCatalog).await),
+        assert_ok!(
+            app.state::<Arc<Modes>>()
+                .normal()
+                .send(GetWaypointCatalog)
+                .await
+        ),
         catalog
     );
     // Tauri runs IPC futures outside the test span.

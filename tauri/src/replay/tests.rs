@@ -1,9 +1,9 @@
 use super::*;
-use crate::driver::DriverHandle;
+use crate::driver::{DriverHandle, StoredState};
 use crate::file_picker::{FileBytesPicker, FileBytesPickerFuture, OnRead};
 use crate::flight_recording::FlightRecordingPath;
 use crate::terrain::tests::{elevation_webp, write_terrain};
-use crate::test_support::{capture_channels, invoke, modes, spawn_driver};
+use crate::test_support::{capture_channels, invoke, modes};
 use crate::trail_resource::trail_resource_response;
 use claims::{assert_err, assert_ok, assert_ok_eq, assert_some};
 use serde_json::{Value, json};
@@ -13,8 +13,9 @@ use std::time::Duration;
 use tauri::Manager as _;
 use tauri::http::StatusCode;
 use tauri::test::MockRuntime;
-use updraft_core::{AirspaceState, Qnh, SetQnh, SettingsSnapshot};
+use updraft_core::{AircraftProfiles, Qnh, SetQnh, SettingsSnapshot, Topic};
 use updraft_units::Pressure;
+use uuid::Uuid;
 
 const PATIENCE: Duration = Duration::from_secs(5);
 
@@ -56,18 +57,69 @@ struct TestApp {
     normal: DriverHandle,
     picker: Picker,
     messages: mpsc::Receiver<Value>,
+    /// The aircraft, pilots, and settings that the app saves.
+    saved: mpsc::Receiver<Value>,
+}
+
+/// Returns callbacks that report what normal mode saves.
+fn callbacks(saved: mpsc::Sender<Value>) -> Callbacks {
+    fn report<T: serde::Serialize>(saved: &mpsc::Sender<Value>) -> Box<dyn Fn(T) + Send> {
+        let saved = saved.clone();
+        Box::new(move |value| {
+            let _ = saved.send(json!(value));
+        })
+    }
+    Callbacks {
+        persist_settings: report(&saved),
+        persist_aircraft: report(&saved),
+        persist_pilots: report(&saved),
+        ..Callbacks::default()
+    }
+}
+
+/// The active LS 8 has two configurations, and the ASK 21 has one.
+const LS_8: Uuid = Uuid::from_u128(1);
+const LS_8_15M: Uuid = Uuid::from_u128(2);
+const LS_8_18M: Uuid = Uuid::from_u128(3);
+const ASK_21: Uuid = Uuid::from_u128(4);
+const ASK_21_DEFAULT: Uuid = Uuid::from_u128(5);
+
+fn aircraft() -> AircraftProfiles {
+    let configuration =
+        |id: Uuid, preset_id: &str| json!({ "id": id, "presetConfigurationId": preset_id });
+    assert_ok!(serde_json::from_value(json!({
+        "activeAircraftId": LS_8,
+        "activeConfigurationId": LS_8_15M,
+        "aircraft": [
+            {
+                "id": LS_8,
+                "presetId": "ls-8",
+                "configurations": [
+                    configuration(LS_8_15M, "15m"),
+                    configuration(LS_8_18M, "18m"),
+                ],
+            },
+            {
+                "id": ASK_21,
+                "presetId": "ask-21",
+                "configurations": [configuration(ASK_21_DEFAULT, "default")],
+            },
+        ],
+    })))
 }
 
 impl TestApp {
     /// Shows normal mode on a page.
     fn new(terrain: Terrain) -> Self {
         let (sender, messages) = mpsc::channel();
-        let normal = spawn_driver(
-            SettingsSnapshot::default(),
-            AirspaceState::none_at_startup(),
-        );
+        let (save, saved) = mpsc::channel();
+        let state = StoredState {
+            aircraft: aircraft(),
+            ..StoredState::default()
+        };
+        let normal = Driver::spawn(state, callbacks(save), Duration::from_millis(100));
         let picker = Picker::default();
-        let app = capture_channels(move |message| sender.send(message).unwrap())
+        let app = capture_channels(move |message| drop(sender.send(message)))
             .manage(modes(normal.clone()))
             .manage(Arc::new(Mutex::new(terrain)))
             .manage(Box::new(picker.clone()) as FileBytesPickerState)
@@ -75,6 +127,13 @@ impl TestApp {
             .invoke_handler(tauri::generate_handler![
                 crate::ipc::subscribe,
                 crate::ipc::set_qnh,
+                crate::ipc::change_setting,
+                crate::pilots::change_pilot,
+                crate::aircraft::add_aircraft,
+                crate::aircraft::change_aircraft,
+                crate::aircraft::select_aircraft,
+                crate::aircraft::remove_aircraft,
+                crate::aircraft::remove_aircraft_configuration,
                 open_replay,
                 cancel_replay,
                 set_replay_playing,
@@ -87,6 +146,7 @@ impl TestApp {
             normal,
             picker,
             messages,
+            saved,
         };
         app.load_page();
         app.next_state(0);
@@ -173,7 +233,7 @@ async fn replay_starts_with_the_setup_of_normal_mode_and_plays() {
         assert_eq!(status["playback"], "playing");
         (status["unixMilliseconds"] == START + 1_000).then_some(())
     });
-    let modes = app.app.state::<Modes>();
+    let modes = app.app.state::<Arc<Modes>>();
     let trail = assert_some!(modes.overlay_trail(assert_ok!("1".parse())));
     let longitudes = trail.iter().map(|sample| sample.position.longitude_degrees);
     let longitudes: Vec<_> = longitudes.collect();
@@ -220,7 +280,11 @@ async fn second_replay_ends_the_first_one() {
     let app = TestApp::new(Terrain::default());
     assert_ok!(app.open("First.nmea", FLIGHT));
     app.next_state(1);
-    let first = assert_some!(app.app.state::<Modes>().driver(assert_ok!("1".parse())));
+    let first = assert_some!(
+        app.app
+            .state::<Arc<Modes>>()
+            .driver(assert_ok!("1".parse()))
+    );
 
     assert_ok!(app.open("Second.nmea", FLIGHT));
 
@@ -290,9 +354,7 @@ async fn replay_never_asks_the_flight_boundary_question() {
         let bytes = updraft_core::Bytes::new(device_id, line.as_bytes());
         core.apply(bytes, Timestamp::default());
     }
-    let question = |topic: &updraft_core::Topic| {
-        matches!(topic, updraft_core::Topic::FlightBoundaryQuestion(Some(_)))
-    };
+    let question = |topic: &Topic| matches!(topic, Topic::FlightBoundaryQuestion(Some(_)));
     assert!(core.topics().iter().any(question), "normal mode should ask");
 
     let app = TestApp::new(Terrain::default());
@@ -370,4 +432,115 @@ async fn trail_resource_serves_the_replay_until_it_ends() {
 
     assert_ok!(app.in_mode(1, "stop_replay", json!({})));
     assert_eq!(request(0).await, (StatusCode::NOT_FOUND, None));
+}
+
+impl TestApp {
+    /// Returns the current value of a topic in normal mode and in the first replay.
+    async fn in_both_modes(&self, topic: &str) -> [Value; 2] {
+        let modes = self.app.state::<Arc<Modes>>();
+        let replay = assert_some!(modes.driver(assert_ok!("1".parse())));
+        let mut values = Vec::new();
+        for driver in [&self.normal, &replay] {
+            let (sender, state) = tokio::sync::oneshot::channel();
+            let state_sink = Box::new(move |topics: Vec<Topic>| sender.send(topics).unwrap());
+            driver.subscribe_with_state(state_sink, Box::new(|_| false));
+            let state = json!(assert_ok!(state.await));
+            values.push(value(assert_some!(state.as_array()), topic).clone());
+        }
+        assert_ok!(values.try_into())
+    }
+
+    /// Returns what the app saved since the last call.
+    fn saved(&self) -> Vec<Value> {
+        self.saved.try_iter().collect()
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn lasting_setup_changes_in_both_modes_and_is_saved_once() {
+    let app = TestApp::new(Terrain::default());
+    assert_ok!(app.open("Flight.nmea", FLIGHT));
+    let [pilots, _] = app.in_both_modes("pilots").await;
+    let pilot_id = &pilots["activePilotId"];
+
+    for (command, arguments, topic) in [
+        (
+            "change_setting",
+            json!({ "change": { "type": "trailLength", "length": 10 } }),
+            "settings",
+        ),
+        (
+            "change_pilot",
+            json!({ "pilotId": pilot_id, "change": { "type": "name", "name": "Otto" } }),
+            "pilots",
+        ),
+        (
+            "change_aircraft",
+            json!({ "aircraftId": LS_8, "change": { "type": "registration", "registration": "D-1234" } }),
+            "aircraft",
+        ),
+    ] {
+        let before = app.in_both_modes(topic).await;
+        assert_ok!(app.in_mode(1, command, arguments));
+        let [normal, replay] = app.in_both_modes(topic).await;
+        assert_ne!(normal, before[0], "{command}");
+        assert_eq!(normal, replay, "{command}");
+        assert_eq!(app.saved().len(), 1, "{command}");
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn selected_aircraft_stays_in_the_replay_and_both_selections_block_a_removal() {
+    let app = TestApp::new(Terrain::default());
+    assert_ok!(app.open("Flight.nmea", FLIGHT));
+
+    let select = json!({ "aircraftId": ASK_21, "configurationId": ASK_21_DEFAULT });
+    assert_ok!(app.in_mode(1, "select_aircraft", select));
+
+    let active = app
+        .in_both_modes("aircraft")
+        .await
+        .map(|it| it["activeAircraftId"].clone());
+    assert_eq!(active, [json!(LS_8), json!(ASK_21)]);
+    for (id, configuration_id) in [(LS_8, LS_8_15M), (ASK_21, ASK_21_DEFAULT)] {
+        let aircraft = json!({ "aircraftId": id });
+        assert_err!(app.in_mode(1, "remove_aircraft", aircraft));
+        let configuration = json!({ "aircraftId": id, "configurationId": configuration_id });
+        assert_err!(app.in_mode(1, "remove_aircraft_configuration", configuration));
+    }
+    assert_eq!(app.saved(), Vec::<Value>::new());
+
+    let configuration = json!({ "aircraftId": LS_8, "configurationId": LS_8_18M });
+    assert_ok!(app.in_mode(1, "remove_aircraft_configuration", configuration));
+    let saved = app.saved();
+    assert_eq!(saved.len(), 1);
+    assert_eq!(saved[0]["activeAircraftId"], json!(LS_8));
+    let lists = app
+        .in_both_modes("aircraft")
+        .await
+        .map(|it| it["aircraft"].clone());
+    assert_eq!(
+        assert_some!(lists[0][0]["configurations"].as_array()).len(),
+        1
+    );
+    assert_eq!(lists[0], lists[1]);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn added_aircraft_has_the_same_id_and_becomes_active_in_both_modes() {
+    let app = TestApp::new(Terrain::default());
+    assert_ok!(app.open("Flight.nmea", FLIGHT));
+
+    let aircraft = json!({
+        "registration": "D-5678",
+        "radioIds": [],
+        "presetId": "ls-8",
+        "presetConfigurationIds": ["15m"],
+        "flyConfiguration": 0,
+    });
+    let id = assert_ok!(app.in_mode(1, "add_aircraft", json!({ "aircraft": aircraft })));
+
+    let [normal, replay] = app.in_both_modes("aircraft").await;
+    assert_eq!(normal["activeAircraftId"], id);
+    assert_eq!(normal, replay);
 }

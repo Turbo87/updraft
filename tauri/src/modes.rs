@@ -1,6 +1,6 @@
 //! The modes that run in the app, and the one that the pilot sees.
 
-use crate::driver::DriverHandle;
+use crate::driver::{DriverHandle, DriverStopped};
 use crate::page::{Page, Pages};
 use crate::topic_router::{TopicMessage, TopicRouter};
 use serde::{Deserialize, Serialize};
@@ -9,7 +9,7 @@ use std::str::FromStr;
 use std::sync::{Arc, Mutex, MutexGuard};
 use tauri::Manager as _;
 use tauri::ipc::{Channel, CommandArg, CommandItem, InvokeError};
-use updraft_core::{Topic, Trail, TrailSample};
+use updraft_core::{Input, Topic, Trail, TrailSample};
 
 /// Identifies a mode while the app runs.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -71,9 +71,17 @@ impl Modes {
         &self.normal
     }
 
-    /// Waits until no change to both modes runs, and blocks new ones until the guard is dropped.
-    pub async fn lock_setup(&self) -> tokio::sync::MutexGuard<'_, ()> {
-        self.setup.lock().await
+    /// Waits until no other change of the setup runs, and blocks new ones until the result is
+    /// dropped. No overlay starts in this time.
+    pub async fn lock_setup(&self) -> AllModes<'_> {
+        let guard = self.setup.lock().await;
+        let shown = self.lock_shown();
+        let overlay = shown.overlay.as_ref();
+        AllModes {
+            normal: &self.normal,
+            overlay: overlay.map(|(_, overlay)| overlay.driver.clone()),
+            _guard: guard,
+        }
     }
 
     /// Returns the driver of a mode, or `None` when the mode has ended.
@@ -147,6 +155,39 @@ impl Modes {
     }
 }
 
+/// All modes that run, for a change of the setup that they share.
+///
+/// The modes start with the same setup and get the same changes. Only normal mode saves them.
+pub struct AllModes<'a> {
+    normal: &'a DriverHandle,
+    overlay: Option<DriverHandle>,
+    _guard: tokio::sync::MutexGuard<'a, ()>,
+}
+
+impl AllModes<'_> {
+    /// The driver of normal mode.
+    pub fn normal(&self) -> &DriverHandle {
+        self.normal
+    }
+
+    pub fn drivers(&self) -> impl Iterator<Item = &DriverHandle> {
+        std::iter::once(self.normal).chain(&self.overlay)
+    }
+
+    /// Sends an input to all modes and returns the response of normal mode.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the driver of normal mode has stopped. An overlay can end at any time.
+    pub async fn send<I: Input + Clone>(&self, input: I) -> Result<I::Response, DriverStopped> {
+        let response = self.normal.send(input.clone()).await?;
+        if let Some(overlay) = &self.overlay {
+            let _ = overlay.send(input).await;
+        }
+        Ok(response)
+    }
+}
+
 /// A mode that runs in a second core in place of normal mode. The drop ends it.
 pub struct Overlay {
     driver: DriverHandle,
@@ -204,11 +245,36 @@ pub struct CommandMode {
 
 impl<'de, R: tauri::Runtime> CommandArg<'de, R> for CommandMode {
     fn from_command(command: CommandItem<'de, R>) -> Result<Self, InvokeError> {
-        let modes = command.message.webview_ref().state::<Modes>();
-        let id = ModeId::from_command(command)?;
+        let modes = command.message.webview_ref().state::<Arc<Modes>>();
+        // The name of the argument does not depend on the parameter of the command.
+        let key = "mode";
+        let id = ModeId::from_command(CommandItem { key, ..command })?;
         let driver = modes.driver(id);
         let driver = driver.ok_or_else(|| InvokeError::from("The mode has ended"))?;
         Ok(Self { id, driver })
+    }
+}
+
+/// Access to all modes, for a command that changes the shared setup.
+///
+/// As with [`CommandMode`], the command fails when the mode that the pilot saw has ended.
+pub struct SharedSetup {
+    modes: Arc<Modes>,
+}
+
+impl SharedSetup {
+    /// Waits for the access, see [`Modes::lock_setup()`].
+    pub async fn lock(&self) -> AllModes<'_> {
+        self.modes.lock_setup().await
+    }
+}
+
+impl<'de, R: tauri::Runtime> CommandArg<'de, R> for SharedSetup {
+    fn from_command(command: CommandItem<'de, R>) -> Result<Self, InvokeError> {
+        let modes = command.message.webview_ref().state::<Arc<Modes>>();
+        let modes = modes.inner().clone();
+        CommandMode::from_command(command)?;
+        Ok(Self { modes })
     }
 }
 

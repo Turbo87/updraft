@@ -1,5 +1,6 @@
 use crate::modes::Modes;
 use serde::Serialize;
+use std::sync::Arc;
 use updraft_airspace::AirspaceId;
 use updraft_core::{AirspaceSource, GetAirspaceSnapshot};
 use updraft_geo::LatLon;
@@ -25,7 +26,7 @@ pub async fn airspace_distance(
     id: String,
     latitude_degrees: f64,
     longitude_degrees: f64,
-    modes: tauri::State<'_, Modes>,
+    modes: tauri::State<'_, Arc<Modes>>,
 ) -> Result<Option<AirspaceDistance>, &'static str> {
     if !(-90. ..=90.).contains(&latitude_degrees) || !(-180. ..=180.).contains(&longitude_degrees) {
         return Err("Invalid position");
@@ -75,7 +76,6 @@ mod tests {
     use claims::{assert_err, assert_ok};
     use serde_json::{Value, json};
     use std::collections::BTreeMap;
-    use std::sync::Arc;
     use updraft_airspace::AirspaceDataset;
     use updraft_core::{AirspaceCatalog, AirspaceState, SettingsSnapshot};
 

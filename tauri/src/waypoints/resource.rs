@@ -1,5 +1,6 @@
 use crate::modes::Modes;
 use serde_json::{Value, json};
+use std::sync::Arc;
 use tauri::{
     Manager,
     http::{Response, StatusCode},
@@ -9,7 +10,7 @@ use updraft_core::{GetWaypointSnapshot, WaypointCatalog, WaypointSource};
 pub async fn waypoint_resource_response<R: tauri::Runtime>(
     app: tauri::AppHandle<R>,
 ) -> Response<Vec<u8>> {
-    let handle = app.state::<Modes>().normal().clone();
+    let handle = app.state::<Arc<Modes>>().normal().clone();
     let snapshot = match handle.send(GetWaypointSnapshot).await {
         Ok(snapshot) => snapshot,
         Err(error) => {

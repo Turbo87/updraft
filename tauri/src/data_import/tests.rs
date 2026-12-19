@@ -60,7 +60,12 @@ async fn selection_waits_for_import_and_discard_releases_it() {
     let selected = assert_ok!(invoke(&app, "select_data_file", json!({})));
     assert_eq!(selected["sourceName"], "local.CUP");
     assert_eq!(selected["dataType"], "waypoints");
-    let catalog = assert_ok!(app.state::<Modes>().normal().send(GetWaypointCatalog).await);
+    let catalog = assert_ok!(
+        app.state::<Arc<Modes>>()
+            .normal()
+            .send(GetWaypointCatalog)
+            .await
+    );
     assert!(catalog.sources.is_empty());
     assert_eq!(assert_ok!(std::fs::read_dir(dir.path())).count(), 0);
     let body = json!({"selectionId": selected["selectionId"]});
@@ -138,7 +143,7 @@ async fn import_routes_the_selected_bytes_and_consumes_the_selection() {
             invoke(&app, "import_data_file", body),
             Err(json!({"kind":"noSelection"}))
         );
-        let handle = app.state::<Modes>().normal().clone();
+        let handle = app.state::<Arc<Modes>>().normal().clone();
         let airspace = assert_ok!(handle.send(GetAirspaceSnapshot).await);
         let waypoints = assert_ok!(handle.send(GetWaypointCatalog).await);
         assert_eq!(

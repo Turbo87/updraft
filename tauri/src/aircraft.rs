@@ -1,11 +1,12 @@
-use crate::modes::{CommandMode, Modes};
+use crate::modes::{AllModes, CommandMode, Modes, SharedSetup};
 use std::collections::BTreeMap;
 use std::path::PathBuf;
+use std::sync::Arc;
 use updraft_core::{
     AddAircraft, AddAircraftConfiguration, AddAircraftError, Aircraft, AircraftChange,
     AircraftConfiguration, AircraftConfigurationId, AircraftConfigurationSource, AircraftId,
     AircraftPresetFamily, AircraftProfiles, AircraftSuggestions, ChangeAircraft, Fuel, FuelAmount,
-    GetFlarmnetDatabase, NewAircraft, PolarPreview, PolarValues, RemoveAircraft,
+    GetAircraft, GetFlarmnetDatabase, NewAircraft, PolarPreview, PolarValues, RemoveAircraft,
     RemoveAircraftConfiguration, SeatArms, SelectAircraft, Vne, VneLimit,
 };
 use uuid::Uuid;
@@ -80,7 +81,7 @@ pub fn get_aircraft_presets() -> Vec<AircraftPresetFamily> {
 #[tauri::command]
 pub async fn suggest_aircraft(
     registration: String,
-    modes: tauri::State<'_, Modes>,
+    modes: tauri::State<'_, Arc<Modes>>,
 ) -> Result<AircraftSuggestions, String> {
     let database = modes.normal().send(GetFlarmnetDatabase).await;
     let database = database.map_err(|error| error.to_string())?;
@@ -94,7 +95,7 @@ pub async fn suggest_aircraft(
 /// Returns an error if the registration or the configurations are missing, if
 /// the preset does not exist, or if the driver stopped.
 #[tauri::command]
-pub async fn add_aircraft(aircraft: NewAircraft, mode: CommandMode) -> Result<AircraftId, String> {
+pub async fn add_aircraft(aircraft: NewAircraft, setup: SharedSetup) -> Result<AircraftId, String> {
     let new_id = || AircraftConfigurationId(Uuid::new_v4());
     let configurations: Vec<_> = if aircraft.preset_id.is_none() {
         vec![AircraftConfiguration::without_preset(new_id())]
@@ -133,7 +134,8 @@ pub async fn add_aircraft(aircraft: NewAircraft, mode: CommandMode) -> Result<Ai
         trim_ballast_pieces: BTreeMap::new(),
         configurations,
     };
-    let result = mode.driver.send(AddAircraft { aircraft, fly }).await;
+    let modes = setup.lock().await;
+    let result = modes.send(AddAircraft { aircraft, fly }).await;
     result
         .map_err(|error| error.to_string())?
         .map_err(|error| error.to_string())?;
@@ -151,7 +153,7 @@ pub async fn add_aircraft_configuration(
     aircraft_id: AircraftId,
     name: String,
     source: AircraftConfigurationSource,
-    mode: CommandMode,
+    setup: SharedSetup,
 ) -> Result<AircraftConfigurationId, String> {
     let configuration_id = AircraftConfigurationId(Uuid::new_v4());
     let add = AddAircraftConfiguration {
@@ -160,7 +162,8 @@ pub async fn add_aircraft_configuration(
         name,
         source,
     };
-    let result = mode.driver.send(add).await;
+    let modes = setup.lock().await;
+    let result = modes.send(add).await;
     result
         .map_err(|error| error.to_string())?
         .map_err(|error| error.to_string())?;
@@ -178,7 +181,10 @@ pub async fn select_aircraft(
     aircraft_id: AircraftId,
     configuration_id: AircraftConfigurationId,
     mode: CommandMode,
+    modes: tauri::State<'_, Arc<Modes>>,
 ) -> Result<(), String> {
+    // A removal checks the active aircraft of each mode first. It must not change before the end.
+    let _setup = modes.lock_setup().await;
     let select = SelectAircraft {
         aircraft_id,
         configuration_id,
@@ -214,13 +220,14 @@ pub fn calculate_vne_table(vne: Vne, altitudes_meters: Vec<f64>) -> Vec<VneLimit
 pub async fn change_aircraft(
     aircraft_id: AircraftId,
     change: AircraftChange,
-    mode: CommandMode,
+    setup: SharedSetup,
 ) -> Result<(), String> {
     let change = ChangeAircraft {
         aircraft_id,
         change,
     };
-    let result = mode.driver.send(change).await;
+    let modes = setup.lock().await;
+    let result = modes.send(change).await;
     result
         .map_err(|error| error.to_string())?
         .map_err(|error| error.to_string())
@@ -233,8 +240,11 @@ pub async fn change_aircraft(
 /// Returns an error if the aircraft is active or unknown, or if the driver
 /// stopped.
 #[tauri::command]
-pub async fn remove_aircraft(aircraft_id: AircraftId, mode: CommandMode) -> Result<(), String> {
-    let result = mode.driver.send(RemoveAircraft { aircraft_id }).await;
+pub async fn remove_aircraft(aircraft_id: AircraftId, setup: SharedSetup) -> Result<(), String> {
+    let modes = setup.lock().await;
+    let is_accepted = |profiles: &mut AircraftProfiles| profiles.remove(aircraft_id);
+    check_in_all_modes(&modes, is_accepted).await?;
+    let result = modes.send(RemoveAircraft { aircraft_id }).await;
     result
         .map_err(|error| error.to_string())?
         .map_err(|error| error.to_string())
@@ -250,16 +260,37 @@ pub async fn remove_aircraft(aircraft_id: AircraftId, mode: CommandMode) -> Resu
 pub async fn remove_aircraft_configuration(
     aircraft_id: AircraftId,
     configuration_id: AircraftConfigurationId,
-    mode: CommandMode,
+    setup: SharedSetup,
 ) -> Result<(), String> {
     let remove = RemoveAircraftConfiguration {
         aircraft_id,
         configuration_id,
     };
-    let result = mode.driver.send(remove).await;
+    let modes = setup.lock().await;
+    let is_accepted = |profiles: &mut AircraftProfiles| {
+        profiles.remove_configuration(aircraft_id, configuration_id)
+    };
+    check_in_all_modes(&modes, is_accepted).await?;
+    let result = modes.send(remove).await;
     result
         .map_err(|error| error.to_string())?
         .map_err(|error| error.to_string())
+}
+
+/// Checks that all modes accept a change, without applying it.
+///
+/// Each mode has its own active aircraft, so one mode can refuse a removal that another one
+/// accepts.
+async fn check_in_all_modes<E: std::error::Error>(
+    modes: &AllModes<'_>,
+    change: impl Fn(&mut AircraftProfiles) -> Result<(), E>,
+) -> Result<(), String> {
+    for driver in modes.drivers() {
+        let profiles = driver.send(GetAircraft).await;
+        let mut profiles = profiles.map_err(|error| error.to_string())?;
+        change(&mut profiles).map_err(|error| error.to_string())?;
+    }
+    Ok(())
 }
 
 #[cfg(test)]

@@ -422,14 +422,15 @@ pub fn run() {
             #[cfg(target_os = "android")]
             start_network_reports(app.handle().clone(), network.clone());
             app.manage(network.clone());
+            let modes = Arc::new(modes::Modes::start(handle.clone())?);
+            app.manage(modes.clone());
             let flarmnet_path = data_directory.join("united-flarmnet.json");
             let flarmnet = Arc::new(flarmnet::FlarmnetService::new(flarmnet_path));
             app.manage(flarmnet.clone());
-            flarmnet.start(handle.clone(), network.subscribe())?;
+            flarmnet.start(modes, network.subscribe())?;
             let ogn = Arc::new(ogn::OgnService::default());
             app.manage(ogn.clone());
-            ogn.start(handle.clone(), network.subscribe());
-            app.manage(modes::Modes::start(handle)?);
+            ogn.start(handle, network.subscribe());
             app.manage(waypoints::arrival_stream::ArrivalStreams::default());
             app.manage(file_picker);
             app.manage(data_import::DataImportState::default());

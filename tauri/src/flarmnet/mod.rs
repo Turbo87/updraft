@@ -1,5 +1,5 @@
 use crate::connectivity::NetworkState;
-use crate::driver::DriverHandle;
+use crate::modes::Modes;
 use anyhow::{Context, Result, ensure};
 use std::fs::{self, File};
 use std::io::{Read, Write};
@@ -32,13 +32,14 @@ impl FlarmnetService {
 
     pub fn start(
         self: Arc<Self>,
-        driver: DriverHandle,
+        modes: Arc<Modes>,
         network: watch::Receiver<NetworkState>,
     ) -> Result<()> {
         let database = Arc::new(self.load());
-        tauri::async_runtime::block_on(driver.send(ReplaceFlarmnetDatabase(database)))?;
+        let input = ReplaceFlarmnetDatabase(database);
+        tauri::async_runtime::block_on(async { modes.lock_setup().await.send(input).await })?;
         tauri::async_runtime::spawn(async move {
-            if let Err(error) = self.run(driver, network).await {
+            if let Err(error) = self.run(modes, network).await {
                 tracing::error!(?error, "FlarmNet refresh worker stopped");
             }
         });
@@ -52,7 +53,7 @@ impl FlarmnetService {
 
     async fn run(
         &self,
-        driver: DriverHandle,
+        modes: Arc<Modes>,
         mut network: watch::Receiver<NetworkState>,
     ) -> Result<()> {
         let current_network = *network.borrow_and_update();
@@ -62,7 +63,7 @@ impl FlarmnetService {
             let refreshed = match self.refresh().await {
                 Ok(database) => {
                     let input = ReplaceFlarmnetDatabase(Arc::new(database));
-                    driver.send(input).await?;
+                    modes.lock_setup().await.send(input).await?;
                     true
                 }
                 Err(error) => {

@@ -534,3 +534,8 @@ impl private::Sealed for crate::RestoreValuesOfTheDay {}
 #[derive(Debug)]
 pub struct CopySetup;
 impl private::Sealed for CopySetup {}
+
+/// Returns the aircraft of the pilot with the active configuration.
+#[derive(Clone, Copy, Debug)]
+pub struct GetAircraft;
+impl private::Sealed for GetAircraft {}

@@ -112,7 +112,7 @@ pub use handicap::{Handicap, InvalidHandicap};
 pub use input::{
     AddAircraft, AddAircraftConfiguration, AddExternalDevice, Bytes, ChangeAircraft, ChangeLoad,
     ChangePilot, ChangeSetting, ConnectionChanged, DeleteExternalDevice, EditExternalDevice,
-    GetAirspaceSnapshot, GetFlarmnetDatabase, GetGlideSnapshot, GetWaypointCatalog,
+    GetAircraft, GetAirspaceSnapshot, GetFlarmnetDatabase, GetGlideSnapshot, GetWaypointCatalog,
     GetWaypointSnapshot, Input, InternalGps, OgnTraffic, RemoveAircraft,
     RemoveAircraftConfiguration, ReorderExternalDevices, ReplaceAirspaceCatalog,
     ReplaceFlarmnetDatabase, ReplaceWaypointCatalog, SelectAircraft, SetBugs,

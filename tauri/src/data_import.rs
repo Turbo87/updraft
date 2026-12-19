@@ -1,7 +1,7 @@
 use crate::{
     file_picker::{FileBytesPickerState, PickedFileBytes},
     ipc::{AirspaceCommandError, AirspaceCommandState},
-    modes::CommandMode,
+    modes::SharedSetup,
     waypoints::commands::{WaypointCommandError, WaypointCommandState},
 };
 use serde::Serialize;
@@ -116,7 +116,7 @@ pub async fn import_data_file(
     state: tauri::State<'_, DataImportState>,
     airspace: tauri::State<'_, AirspaceCommandState>,
     waypoints: tauri::State<'_, WaypointCommandState>,
-    mode: CommandMode,
+    setup: SharedSetup,
 ) -> Result<SelectedDataFile, DataImportError> {
     let mut selection = state
         .selection
@@ -125,16 +125,13 @@ pub async fn import_data_file(
     let selected = selection
         .take_if(|s| s.info.selection_id == selection_id)
         .ok_or(DataImportError::NoSelection)?;
+    let modes = setup.lock().await;
     match selected.info.data_type {
         DataType::Airspace => {
-            airspace
-                .import_selected(selected.file, &mode.driver)
-                .await?;
+            airspace.import_selected(selected.file, &modes).await?;
         }
         DataType::Waypoints => {
-            waypoints
-                .import_selected(selected.file, &mode.driver)
-                .await?;
+            waypoints.import_selected(selected.file, &modes).await?;
         }
     }
     Ok(selected.info)

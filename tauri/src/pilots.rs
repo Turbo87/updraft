@@ -1,4 +1,4 @@
-use crate::modes::CommandMode;
+use crate::modes::SharedSetup;
 use std::path::PathBuf;
 use updraft_core::{ChangePilot, PilotChange, PilotId, Pilots};
 use uuid::Uuid;
@@ -40,9 +40,10 @@ impl PilotsFile {
 pub async fn change_pilot(
     pilot_id: PilotId,
     change: PilotChange,
-    mode: CommandMode,
+    setup: SharedSetup,
 ) -> Result<(), String> {
-    let result = mode.driver.send(ChangePilot { pilot_id, change }).await;
+    let modes = setup.lock().await;
+    let result = modes.send(ChangePilot { pilot_id, change }).await;
     result
         .map_err(|error| error.to_string())?
         .map_err(|error| error.to_string())

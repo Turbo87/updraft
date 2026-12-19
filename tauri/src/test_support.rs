@@ -1,6 +1,7 @@
 use crate::driver::{Callbacks, Driver, DriverHandle, StoredState};
 use crate::modes::{ModeId, Modes};
 use serde_json::Value;
+use std::sync::Arc;
 use std::time::Duration;
 use updraft_core::{AircraftProfiles, AirspaceState, SettingsSnapshot};
 
@@ -70,6 +71,6 @@ pub fn spawn_driver(snapshot: SettingsSnapshot, airspace: AirspaceState) -> Driv
     )
 }
 
-pub fn modes(normal: DriverHandle) -> Modes {
-    Modes::start(normal).expect("the topic router should start")
+pub fn modes(normal: DriverHandle) -> Arc<Modes> {
+    Arc::new(Modes::start(normal).expect("the topic router should start"))
 }

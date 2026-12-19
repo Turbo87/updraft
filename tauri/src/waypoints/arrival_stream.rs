@@ -127,7 +127,7 @@ pub async fn start_arrivals(
     channel: Channel<ArrivalNotification>,
     state: tauri::State<'_, ArrivalStreams>,
     mode: CommandMode,
-    modes: tauri::State<'_, Modes>,
+    modes: tauri::State<'_, Arc<Modes>>,
 ) -> Result<String, &'static str> {
     Ok(state.start(mode.driver, viewport(bounds)?, channel, modes.page()))
 }

@@ -1,12 +1,13 @@
 use crate::modes::Modes;
 use serde_json::{Value, json};
+use std::sync::Arc;
 use tauri::http::{Response, StatusCode, header};
 use tauri::{AppHandle, Manager};
 use updraft_core::{AirspaceSnapshot, AirspaceSource, GetAirspaceSnapshot};
 
 /// Builds a `GeoJSON` response from the active airspace dataset.
 pub async fn airspace_resource_response<R: tauri::Runtime>(app: AppHandle<R>) -> Response<Vec<u8>> {
-    let handle = app.state::<Modes>().normal().clone();
+    let handle = app.state::<Arc<Modes>>().normal().clone();
     let snapshot = match handle.send(GetAirspaceSnapshot).await {
         Ok(dataset) => dataset,
         Err(error) => {

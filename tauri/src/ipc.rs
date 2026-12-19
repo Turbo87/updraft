@@ -1,7 +1,6 @@
 use crate::airspace_storage::AirspaceStorage;
-use crate::driver::DriverHandle;
 use crate::file_picker::PickedFileBytes;
-use crate::modes::{CommandMode, Modes};
+use crate::modes::{AllModes, CommandMode, Modes, SharedSetup};
 use crate::topic_router::TopicMessage;
 use serde::Serialize;
 use std::sync::Arc;
@@ -31,7 +30,7 @@ impl AirspaceCommandState {
     pub async fn import_selected(
         &self,
         selected: PickedFileBytes,
-        handle: &DriverHandle,
+        modes: &AllModes<'_>,
     ) -> Result<(), AirspaceCommandError> {
         let _guard = self
             .mutation
@@ -42,11 +41,13 @@ impl AirspaceCommandState {
             .display_name
             .filter(|name| !name.is_empty())
             .ok_or(AirspaceCommandError::MissingName)?;
-        let snapshot = handle.send(GetAirspaceSnapshot).await.map_err(|_| {
-            AirspaceCommandError::DriverStopped {
+        let snapshot = modes
+            .normal()
+            .send(GetAirspaceSnapshot)
+            .await
+            .map_err(|_| AirspaceCommandError::DriverStopped {
                 source_name: Some(source_name.clone()),
-            }
-        })?;
+            })?;
         let name = source_name.clone();
         let dataset =
             tokio::task::spawn_blocking(move || storage.import_airspace(&selected.bytes, &name))
@@ -63,7 +64,7 @@ impl AirspaceCommandState {
                 })?;
         let mut catalog = (*snapshot.catalog).clone();
         catalog.sources.insert(source_name.clone(), dataset.into());
-        activate_airspace_catalog(handle, catalog, source_name).await
+        activate_airspace_catalog(modes, catalog, source_name).await
     }
 }
 
@@ -98,17 +99,20 @@ pub enum AirspaceCommandError {
 pub async fn remove_airspace(
     source_name: String,
     state: tauri::State<'_, AirspaceCommandState>,
-    mode: CommandMode,
+    setup: SharedSetup,
 ) -> Result<(), AirspaceCommandError> {
     let _mutation = state
         .mutation
         .try_lock()
         .map_err(|_| AirspaceCommandError::Busy)?;
-    let snapshot = mode.driver.send(GetAirspaceSnapshot).await.map_err(|_| {
-        AirspaceCommandError::DriverStopped {
+    let modes = setup.lock().await;
+    let snapshot = modes
+        .normal()
+        .send(GetAirspaceSnapshot)
+        .await
+        .map_err(|_| AirspaceCommandError::DriverStopped {
             source_name: Some(source_name.clone()),
-        }
-    })?;
+        })?;
     let mut catalog = (*snapshot.catalog).clone();
     if catalog.sources.remove(&source_name).is_none() {
         return Ok(());
@@ -127,7 +131,7 @@ pub async fn remove_airspace(
                 source_name: Some(source_name.clone()),
             }
         })?;
-    activate_airspace_catalog(&mode.driver, catalog, source_name).await
+    activate_airspace_catalog(&modes, catalog, source_name).await
 }
 
 #[tauri::command]
@@ -135,17 +139,20 @@ pub async fn set_airspace_enabled(
     source_name: String,
     enabled: bool,
     state: tauri::State<'_, AirspaceCommandState>,
-    mode: CommandMode,
+    setup: SharedSetup,
 ) -> Result<(), AirspaceCommandError> {
     let _mutation = state
         .mutation
         .try_lock()
         .map_err(|_| AirspaceCommandError::Busy)?;
-    let snapshot = mode.driver.send(GetAirspaceSnapshot).await.map_err(|_| {
-        AirspaceCommandError::DriverStopped {
+    let modes = setup.lock().await;
+    let snapshot = modes
+        .normal()
+        .send(GetAirspaceSnapshot)
+        .await
+        .map_err(|_| AirspaceCommandError::DriverStopped {
             source_name: Some(source_name.clone()),
-        }
-    })?;
+        })?;
     let mut catalog = (*snapshot.catalog).clone();
     let Some(source) = catalog.sources.get_mut(&source_name) else {
         return Err(AirspaceCommandError::NotFound { source_name });
@@ -164,15 +171,15 @@ pub async fn set_airspace_enabled(
                 source_name: Some(source_name.clone()),
             }
         })?;
-    activate_airspace_catalog(&mode.driver, catalog, source_name).await
+    activate_airspace_catalog(&modes, catalog, source_name).await
 }
 
 async fn activate_airspace_catalog(
-    handle: &DriverHandle,
+    modes: &AllModes<'_>,
     catalog: AirspaceCatalog,
     source_name: String,
 ) -> Result<(), AirspaceCommandError> {
-    handle
+    modes
         .send(ReplaceAirspaceCatalog(Arc::new(catalog)))
         .await
         .map_err(|error| {
@@ -240,9 +247,10 @@ pub async fn quit<R: tauri::Runtime>(app: tauri::AppHandle<R>) {
 #[tauri::command]
 pub async fn change_setting(
     change: ChangeSetting,
-    mode: CommandMode,
+    setup: SharedSetup,
 ) -> Result<(), DriverCommandError> {
-    mode.driver
+    let modes = setup.lock().await;
+    modes
         .send(change)
         .await
         .map_err(|_| DriverCommandError::DriverStopped)
@@ -342,9 +350,10 @@ pub async fn continue_flight(mode: CommandMode) -> Result<(), DriverCommandError
 #[tauri::command]
 pub async fn set_energy_compensation(
     enabled: bool,
-    mode: CommandMode,
+    setup: SharedSetup,
 ) -> Result<(), DriverCommandError> {
-    mode.driver
+    let modes = setup.lock().await;
+    modes
         .send(updraft_core::SetEnergyCompensation { enabled })
         .await
         .map_err(|_| DriverCommandError::DriverStopped)
@@ -353,9 +362,10 @@ pub async fn set_energy_compensation(
 #[tauri::command]
 pub async fn set_flarm_position_correction(
     enabled: bool,
-    mode: CommandMode,
+    setup: SharedSetup,
 ) -> Result<(), DriverCommandError> {
-    mode.driver
+    let modes = setup.lock().await;
+    modes
         .send(updraft_core::SetFlarmPositionCorrection { enabled })
         .await
         .map_err(|_| DriverCommandError::DriverStopped)
@@ -444,7 +454,7 @@ pub async fn set_external_device_enabled(
 /// Each page calls this once. The call ends the subscription of the previous
 /// page. See [`page`](crate::page) for the reason.
 #[tauri::command]
-pub fn subscribe(channel: Channel<TopicMessage>, modes: tauri::State<'_, Modes>) {
+pub fn subscribe(channel: Channel<TopicMessage>, modes: tauri::State<'_, Arc<Modes>>) {
     modes.subscribe(channel);
 }
 
@@ -462,6 +472,7 @@ mod tests {
     use super::*;
     use crate::airspace_storage::AirspaceStorage;
     use crate::data_import::{self, DataImportState};
+    use crate::driver::DriverHandle;
     use crate::file_picker::{
         FileBytesPicker, FileBytesPickerError, FileBytesPickerFuture, FileBytesPickerState,
         PickedFileBytes,
@@ -611,7 +622,7 @@ mod tests {
             json!(false)
         );
         let (sender, receiver) = std::sync::mpsc::channel();
-        app.state::<Modes>()
+        app.state::<Arc<Modes>>()
             .normal()
             .subscribe(Box::new(move |topic: &Topic| {
                 if let Topic::Navigation(value) = topic {

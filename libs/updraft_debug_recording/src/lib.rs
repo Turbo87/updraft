@@ -1,4 +1,4 @@
-//! Writes debug recordings as gzip-compressed pcapng files.
+//! Writes and reads debug recordings, which are gzip-compressed pcapng files.
 //!
 //! A debug recording is one gzip member with one pcapng section. Each packet
 //! uses the Wireshark Upper PDU link type, so that Wireshark selects the
@@ -19,8 +19,11 @@ use pcap_file::pcapng::blocks::interface_description::{
 use pcap_file::pcapng::blocks::section_header::{SectionHeaderBlock, SectionHeaderOption};
 use pcap_file::pcapng::{PcapNgBlock, PcapNgWriter};
 
+mod reader;
 #[cfg(test)]
 mod tests;
+
+pub use reader::{Packet, ReadError, Reader, is_debug_recording};
 
 /// The exported PDU tag that names the dissector of the packet data.
 const EXPORTED_PDU_DISSECTOR_NAME: u16 = 12;
@@ -30,7 +33,7 @@ const EXPORTED_PDU_END: u16 = 0;
 const INBOUND: u32 = 0b01;
 
 /// A pcapng interface in a debug recording.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct InterfaceId(u32);
 
 /// The Wireshark dissector that decodes the data of a packet.
@@ -49,6 +52,11 @@ impl Dissector {
             Self::Nmea0183Stream => "nmea0183_stream",
             Self::Json => "json",
         }
+    }
+
+    fn from_name(name: &[u8]) -> Option<Self> {
+        let mut dissectors = [Self::Nmea0183Stream, Self::Json].into_iter();
+        dissectors.find(|dissector| dissector.name().as_bytes() == name)
     }
 }
 

@@ -50,17 +50,7 @@ impl ReplayEvent {
     ///
     /// This parses the payload.
     pub fn has_fix(&self) -> bool {
-        self.messages().any(|message| match message {
-            Message::Rmc(rmc) => {
-                let valid =
-                    rmc.status == RmcStatus::Active && rmc.mode != Some(PositioningMode::NotValid);
-                valid && rmc.position.is_some()
-            }
-            Message::Gga(gga) => {
-                gga.fix_quality != GgaFixQuality::Invalid && gga.position.is_some()
-            }
-            _ => false,
-        })
+        self.messages().any(|message| has_fix(&message))
     }
 
     /// Parses the valid sentences in the payload.
@@ -75,6 +65,19 @@ impl ReplayEvent {
                 }
             }
         })
+    }
+}
+
+/// Whether a message is an RMC or GGA sentence with a valid GPS position.
+pub fn has_fix(message: &Message) -> bool {
+    match message {
+        Message::Rmc(rmc) => {
+            let valid =
+                rmc.status == RmcStatus::Active && rmc.mode != Some(PositioningMode::NotValid);
+            valid && rmc.position.is_some()
+        }
+        Message::Gga(gga) => gga.fix_quality != GgaFixQuality::Invalid && gga.position.is_some(),
+        _ => false,
     }
 }
 

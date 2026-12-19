@@ -40,6 +40,7 @@
       shareAction: 'share',
       locale: 'en-GB',
       onEnabledChange: fn(async () => {}),
+      onReplay: fn(),
       onShare: fn(async () => {}),
       onDelete: fn(async () => {}),
     },
@@ -48,7 +49,7 @@
       docs: {
         description: {
           component:
-            'Use this screen to turn debug recording on and off and to manage the files. The list shows the newest file first. Each row shows the start time in local time and the size. The file that is being written shows Recording instead of its size, because the size can be out of date. A row opens a sheet with the details and the actions. On Android, the sheet shares the file. On desktop, it shows the file in the folder. The sheet of the active file offers Stop recording instead. Show the error that stopped the last recording until the next start.',
+            'Use this screen to turn debug recording on and off and to manage the files. The list shows the newest file first. Each row shows the start time in local time and the size. The file that is being written shows Recording instead of its size, because the size can be out of date. A row opens a sheet with the details and the actions. On Android, the sheet shares the file. On desktop, it shows the file in the folder. The sheet can also replay a file. The sheet of the active file offers Stop recording instead, and its Replay action is not available. Show the error that stopped the last recording until the next start.',
         },
       },
     },

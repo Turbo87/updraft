@@ -33,6 +33,22 @@ import type { BondedBluetoothDevices } from './bonded-bluetooth-devices';
  * - `topic`: one changed topic.
  */
 export type TopicListener = (topics: Topic[], update: 'mode' | 'seek' | 'topic') => void;
+const OPEN_REPLAY_ERRORS = ['unusable', 'severalSections', 'noData'] as const;
+
+/**
+ * The reason why the app cannot open a replay.
+ *
+ * - `unusable`: The file is damaged or has another format, or another failure occurred.
+ * - `severalSections`: The debug recording has more than one pcapng section.
+ * - `noData`: The debug recording has no data for a replay.
+ */
+export type OpenReplayError = (typeof OPEN_REPLAY_ERRORS)[number];
+
+/** Returns the reason from a rejection of a command that opens a replay. */
+export function openReplayError(error: unknown): OpenReplayError {
+  return OPEN_REPLAY_ERRORS.find((it) => it === error) ?? 'unusable';
+}
+
 /** The altitudes of a complete replay file. All times are Unix milliseconds. */
 export type ReplayProfile = {
   start: number;
@@ -281,10 +297,18 @@ export interface UpdraftClient {
    * Lets the pilot select a replay file and shows its replay. `onReading` gets the file name
    * before the app reads the file.
    *
-   * Resolves to `false` if the pilot selected no file or cancelled. Rejects for an unusable file.
+   * Resolves to `false` if the pilot selected no file or cancelled. Otherwise rejects with an
+   * `OpenReplayError`.
    */
   openReplay(onReading: (fileName: string) => void): Promise<boolean>;
-  /** Cancels `openReplay()` while it runs. */
+  /**
+   * Shows the replay of a stored debug recording.
+   *
+   * Resolves to `false` if the pilot cancelled. Otherwise rejects with an `OpenReplayError`, also
+   * for the file that is being written.
+   */
+  replayDebugRecording(name: string): Promise<boolean>;
+  /** Cancels `openReplay()` or `replayDebugRecording()` while it runs. */
   cancelReplay(): Promise<void>;
   /** Starts or pauses the shown replay. */
   setReplayPlaying(playing: boolean): Promise<void>;

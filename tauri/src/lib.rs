@@ -26,6 +26,7 @@ mod flarmnet;
 mod flight_recording;
 mod http;
 mod inspection;
+mod internal_gps;
 mod ipc;
 mod json_file;
 mod modes;
@@ -238,6 +239,7 @@ pub fn run() {
             debug_recording::commands::subscribe_debug_recording_status,
             debug_recording::commands::unsubscribe_debug_recording_status,
             replay::open_replay,
+            replay::replay_debug_recording,
             replay::cancel_replay,
             replay::set_replay_playing,
             replay::step_replay,

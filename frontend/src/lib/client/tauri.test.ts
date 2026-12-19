@@ -280,6 +280,7 @@ it('lists debug recordings and propagates failures', async () => {
 it.each([
   ['deleteDebugRecording', 'delete_debug_recording'],
   ['shareDebugRecording', 'share_debug_recording'],
+  ['replayDebugRecording', 'replay_debug_recording'],
 ] as const)('forwards %s and propagates failures', async (method, command) => {
   let client = new TauriClient();
   let name = '2026-12-09T14-03-27Z.pcapng.gz';

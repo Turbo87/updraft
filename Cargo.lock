@@ -5472,6 +5472,7 @@ dependencies = [
  "flate2",
  "insta",
  "pcap-file",
+ "thiserror 2.0.21",
 ]
 
 [[package]]
@@ -5591,6 +5592,7 @@ dependencies = [
  "anyhow",
  "approx 0.7.0",
  "base64 0.23.1",
+ "bytes",
  "claims",
  "ctor",
  "flate2",
@@ -5621,8 +5623,10 @@ dependencies = [
  "updraft_airspace",
  "updraft_core",
  "updraft_debug_recording",
+ "updraft_egm96",
  "updraft_flarmnet",
  "updraft_geo",
+ "updraft_nmea",
  "updraft_replay",
  "updraft_terrain",
  "updraft_units",

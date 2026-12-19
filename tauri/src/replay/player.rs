@@ -1,10 +1,10 @@
+use super::timeline::{EventData, Timeline};
 use std::num::NonZeroU32;
 use std::time::Duration;
 use tokio::time::Instant;
 use updraft_core::{
-    Bytes, ExternalDeviceId, Playback, ReplaySeek, ReplayStatus, Timestamp, UtcInstant,
+    Bytes, ExternalDeviceId, InternalGps, Playback, ReplaySeek, ReplayStatus, Timestamp, UtcInstant,
 };
-use updraft_replay::Replay;
 
 /// The time between two UTC ticks on the mode clock, as in normal mode.
 const TICK_INTERVAL: Duration = Duration::from_millis(100);
@@ -30,9 +30,9 @@ const MAX_UNCONFIRMED: Duration = Duration::from_secs(10);
 /// file. The core therefore gets the same inputs at the same times in each playback.
 pub struct Player {
     file_name: String,
-    replay: Replay,
-    /// The device that delivers the data of the file.
-    device_id: ExternalDeviceId,
+    timeline: Timeline,
+    /// The devices of the core that deliver the data of the file, in the order of the timeline.
+    device_ids: Vec<ExternalDeviceId>,
     /// The position of the last step.
     position: Duration,
     /// The index of the next event.
@@ -93,16 +93,23 @@ pub struct PlayerStep {
     pub at: Timestamp,
     /// The time for a UTC tick. The core needs it before `data`.
     pub utc: Option<UtcInstant>,
-    pub data: Option<Bytes>,
+    /// All data of the file at this time. Each entry is an input of its own.
+    pub data: Vec<PlayerData>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum PlayerData {
+    Bytes(Bytes),
+    InternalGps(InternalGps),
 }
 
 impl Player {
     /// Creates a paused player at the start of the file.
-    pub fn new(file_name: String, replay: Replay, device_id: ExternalDeviceId) -> Self {
+    pub fn new(file_name: String, timeline: Timeline, device_ids: Vec<ExternalDeviceId>) -> Self {
         Self {
             file_name,
-            replay,
-            device_id,
+            timeline,
+            device_ids,
             position: Duration::ZERO,
             next_event: 0,
             next_tick: Duration::ZERO,
@@ -142,12 +149,12 @@ impl Player {
         }
         let start = self.step_end.unwrap_or(self.position);
         let end = start + MAX_SINGLE_STEP;
-        let events = self.replay.events()[self.next_event..].iter();
+        let events = self.timeline.events[self.next_event..].iter();
         let fix = events
-            .skip_while(|event| event.at() <= start)
-            .take_while(|event| event.at() <= end)
-            .find(|event| event.has_fix());
-        self.step_end = Some(fix.map_or(end, |event| event.at()));
+            .skip_while(|event| event.at <= start)
+            .take_while(|event| event.at <= end)
+            .find(|event| event.has_fix);
+        self.step_end = Some(fix.map_or(end, |event| event.at));
         self.finish_single_step();
     }
 
@@ -184,7 +191,7 @@ impl Player {
     /// with [`Player::next_seek_step()`].
     pub fn seek(&mut self, unix_milliseconds: i64) {
         let target = self.position_at(unix_milliseconds);
-        let target = target.min(self.replay.duration());
+        let target = target.min(self.timeline.duration());
         let shown = self.seek.as_ref().map_or(self.position, |seek| seek.shown);
         self.seek = Some(Seek {
             target,
@@ -276,36 +283,37 @@ impl Player {
         let mut step = PlayerStep {
             at: timestamp(position),
             utc: None,
-            data: None,
+            data: Vec::new(),
         };
         if self.next_tick == position {
             self.next_tick += TICK_INTERVAL;
-            step.utc = Some(self.utc(position));
+            step.utc = Some(self.timeline.utc(position));
         }
-        if let Some(event) = self.replay.events().get(self.next_event)
-            && event.at() == position
-        {
+        // A pause between two events at one position would give another state than a seek.
+        let events = self.timeline.events[self.next_event..].iter();
+        for event in events.take_while(|event| event.at == position) {
             self.next_event += 1;
-            step.data = Some(Bytes::new(self.device_id, event.payload().as_ref()));
+            step.data.push(match &event.data {
+                EventData::Bytes { device, bytes } => {
+                    PlayerData::Bytes(Bytes::new(self.device_ids[*device], bytes.as_ref()))
+                }
+                EventData::InternalGps(fix) => PlayerData::InternalGps(InternalGps::new(*fix)),
+            });
         }
         step
     }
 
     /// The position of the next tick or event, or `None` at the end of the file.
     fn next_position(&self) -> Option<Duration> {
-        let event = self.replay.events().get(self.next_event);
-        let event = event.map(|event| event.at());
-        let tick = Some(self.next_tick).filter(|tick| *tick <= self.replay.duration());
+        let event = self.timeline.events.get(self.next_event);
+        let event = event.map(|event| event.at);
+        let tick = Some(self.next_tick).filter(|tick| *tick <= self.timeline.duration());
         event.into_iter().chain(tick).min()
-    }
-
-    fn utc(&self, position: Duration) -> UtcInstant {
-        UtcInstant::from_offset_date_time((self.replay.start() + position).into())
     }
 
     /// Returns the position at a UTC in Unix milliseconds. A UTC before the file gives the start.
     fn position_at(&self, unix_milliseconds: i64) -> Duration {
-        let position = unix_milliseconds - self.utc(Duration::ZERO).unix_milliseconds();
+        let position = unix_milliseconds - self.timeline.start.unix_milliseconds();
         Duration::from_millis(position.try_into().unwrap_or_default())
     }
 
@@ -314,9 +322,9 @@ impl Player {
         let shown = seek.map_or(self.position, |seek| seek.shown);
         ReplayStatus {
             file_name: self.file_name.clone(),
-            unix_milliseconds: self.utc(shown).unix_milliseconds(),
+            unix_milliseconds: self.timeline.utc(shown).unix_milliseconds(),
             seek: seek.map(|seek| ReplaySeek {
-                target: self.utc(seek.target).unix_milliseconds(),
+                target: self.timeline.utc(seek.target).unix_milliseconds(),
                 percent: seek.percent(self.position),
             }),
             playback: match self.running {
@@ -349,9 +357,11 @@ fn timestamp(position: Duration) -> Timestamp {
 
 #[cfg(test)]
 mod tests {
+    use super::super::timeline::Event;
     use super::*;
     use claims::{assert_err, assert_none, assert_ok, assert_some};
     use time::Date;
+    use updraft_replay::Replay;
 
     /// Has fixes at 12:00:00, 12:00:00.250, and 12:00:01.
     const NMEA: &str = "$GPRMC,120000.00,A,5049.38,N,00611.16,E,45.0,270.0,010126,,,A\r\n\
@@ -361,16 +371,24 @@ mod tests {
     const START: i64 = 1_767_268_800_000;
 
     fn player() -> Player {
-        let nmea = NMEA.as_bytes().to_vec();
-        let replay = assert_ok!(Replay::from_nmea(nmea, Date::MIN));
-        Player::new("flight.nmea".to_owned(), replay, ExternalDeviceId(0))
+        player_of(NMEA)
+    }
+
+    fn player_of(nmea: &str) -> Player {
+        let replay = assert_ok!(Replay::from_nmea(nmea.into(), Date::MIN));
+        let timeline = Timeline::from(&replay);
+        Player::new(
+            "flight.nmea".to_owned(),
+            timeline,
+            vec![ExternalDeviceId(0)],
+        )
     }
 
     /// Returns the time, the offset of the tick from the start, and whether the step has data.
     async fn step(player: &mut Player) -> (u64, Option<i64>, bool) {
         let step = player.next_step().await;
         let tick = step.utc.map(|utc| utc.unix_milliseconds() - START);
-        (step.at.as_millis(), tick, step.data.is_some())
+        (step.at.as_millis(), tick, !step.data.is_empty())
     }
 
     /// Advances a paused player by one single step and returns its position in milliseconds.
@@ -408,6 +426,38 @@ mod tests {
             .collect();
         expected.insert(3, (250, None, true));
         assert_eq!(steps, expected);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn step_has_all_events_at_its_time_in_file_order() {
+        let event = |at, device, bytes: &'static str| Event {
+            at: Duration::from_millis(at),
+            data: EventData::Bytes {
+                device,
+                bytes: bytes.into(),
+            },
+            has_fix: false,
+        };
+        let timeline = Timeline {
+            start: UtcInstant::from_unix_milliseconds(START),
+            devices: 2,
+            events: vec![
+                event(0, 1, "a"),
+                event(50, 1, "b"),
+                event(50, 0, "c"),
+                event(50, 1, "d"),
+            ],
+        };
+        let device_ids = vec![ExternalDeviceId(7), ExternalDeviceId(8)];
+        let mut player = Player::new("recording.pcapng".to_owned(), timeline, device_ids);
+        player.seek(START + 50);
+
+        let steps = std::iter::from_fn(|| player.next_seek_step());
+        let data: Vec<_> = steps.map(|step| step.data).collect();
+
+        let bytes = |id, data: &str| PlayerData::Bytes(Bytes::new(ExternalDeviceId(id), data));
+        let last = vec![bytes(8, "b"), bytes(7, "c"), bytes(8, "d")];
+        assert_eq!(data, [vec![bytes(8, "a")], last]);
     }
 
     #[tokio::test(start_paused = true)]
@@ -475,9 +525,7 @@ mod tests {
 
     #[tokio::test(start_paused = true)]
     async fn clock_waits_for_the_page_and_then_continues_without_a_jump() {
-        let nmea = NMEA.replace("120001.00", "120100.00").into_bytes();
-        let replay = assert_ok!(Replay::from_nmea(nmea, Date::MIN));
-        let mut player = Player::new("flight.nmea".to_owned(), replay, ExternalDeviceId(0));
+        let mut player = player_of(&NMEA.replace("120001.00", "120100.00"));
         player.set_playing(true);
         while player.position < Duration::from_secs(10) {
             player.next_step().await;
@@ -536,8 +584,7 @@ mod tests {
             $GPRMC,120005.05,V,,,,,,,010126,,,N\r\n\
             $GPRMC,120010.05,A,5049.38,N,00611.15,E,45.0,270.0,010126,,,A\r\n\
             $GPRMC,120025.00,A,5049.38,N,00611.14,E,45.0,270.0,010126,,,A\r\n";
-        let replay = assert_ok!(Replay::from_nmea(nmea.into(), Date::MIN));
-        let mut player = Player::new("flight.nmea".to_owned(), replay, ExternalDeviceId(0));
+        let mut player = player_of(nmea);
 
         let mut positions = Vec::new();
         for _ in 0..4 {
@@ -611,9 +658,7 @@ mod tests {
         let fix = |second| {
             format!("$GPRMC,1200{second:02}.00,A,5049.38,N,00611.16,E,45.0,270.0,010126,,,A\r\n")
         };
-        let nmea: String = (0..=30).map(fix).collect();
-        let replay = assert_ok!(Replay::from_nmea(nmea.into(), Date::MIN));
-        Player::new("flight.nmea".to_owned(), replay, ExternalDeviceId(0))
+        player_of(&(0..=30).map(fix).collect::<String>())
     }
 
     /// Takes all steps of a seek and returns them with the status at its end.

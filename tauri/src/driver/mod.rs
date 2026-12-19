@@ -1,5 +1,5 @@
 use crate::flight_recording::{RecordingWrite, StoredRecording};
-use crate::replay::player::{Player, PlayerStep};
+use crate::replay::player::{Player, PlayerData, PlayerStep};
 use crate::terrain::{Elevation, ElevationLookups, ElevationTarget};
 use std::{
     collections::BTreeMap,
@@ -262,8 +262,11 @@ impl DriverState {
         if let Some(utc) = utc {
             self.apply(UtcTick::new(utc), at);
         }
-        if let Some(data) = data {
-            self.apply(data, at);
+        for data in data {
+            match data {
+                PlayerData::Bytes(bytes) => self.apply(bytes, at),
+                PlayerData::InternalGps(fix) => self.apply(fix, at),
+            }
         }
     }
 
@@ -490,7 +493,7 @@ impl Clock {
                 PlayerStep {
                     at: self.now(),
                     utc: Some(device_utc()),
-                    data: None,
+                    data: Vec::new(),
                 }
             }
             Self::Replay(player) => player.next_step().await,

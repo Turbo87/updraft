@@ -23,6 +23,7 @@
     locale: string;
     onAudioChange?: (enabled: boolean) => Promise<void>;
     onEnabledChange: (enabled: boolean) => Promise<void>;
+    onReplay: (name: string) => void;
     onShare: (name: string, includeAudio: boolean) => Promise<void>;
     onDelete: (name: string) => Promise<void>;
   };
@@ -36,6 +37,7 @@
     locale,
     onAudioChange,
     onEnabledChange,
+    onReplay,
     onShare,
     onDelete,
   }: DebugRecordingsScreenProps = $props();
@@ -249,6 +251,7 @@
   {shareAction}
   onClose={() => (selectedName = null)}
   onStop={() => changeEnabled(false)}
+  {onReplay}
   {onShare}
   {onDelete}
 />

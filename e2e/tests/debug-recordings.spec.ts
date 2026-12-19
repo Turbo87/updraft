@@ -1,4 +1,5 @@
 import type { DebugRecordingFile } from '#lib/client';
+import type { ReplayStatus } from '#lib/protocol/generated/ReplayStatus';
 
 import { expect } from '@playwright/test';
 
@@ -64,6 +65,36 @@ test('turns on debug recording from the Main Menu', async ({ page, app }) => {
   await expect
     .poll(() => app.settingsCommands())
     .toEqual([['changeSetting', { type: 'debugRecording', enabled: true }]]);
+});
+
+test('replays a recording', async ({ page, app }) => {
+  await app.open('/menu');
+  await page.getByRole('link', { name: 'Debug recordings' }).click();
+  await expect(page.getByText('No debug recordings')).toBeVisible();
+  await page.evaluate((closed) => {
+    let fake = window.__updraftFake!;
+    fake.setDebugRecordings([closed]);
+    // The page loads the list again when the status changes.
+    fake.emitDebugRecordingStatus({ activeFile: null, lastError: null });
+  }, closed);
+
+  await page.getByRole('listitem').getByRole('button').click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Replay' }).click();
+  await expect(page.getByRole('dialog', { name: 'Opening replay' })).toContainText(closed.name);
+  expect(await app.replayCommands()).toEqual([['replayDebugRecording', closed.name]]);
+
+  let status: ReplayStatus = {
+    fileName: closed.name,
+    unixMilliseconds: closed.startedAt,
+    seek: null,
+    playback: 'playing',
+    speed: 1,
+  };
+  await app.emitMode([{ topic: 'replay', value: status }]);
+  await page.evaluate(() => window.__updraftFake!.replayOpening!.resolve(true));
+
+  await expect(page.getByRole('region', { name: 'Replay' })).toBeVisible();
+  await expect(page).toHaveURL(/\/(\?.*)?$/);
 });
 
 test('shares and deletes a recording that is not being written', async ({ page, app }) => {

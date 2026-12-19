@@ -14,6 +14,7 @@
     shareAction: 'share' | 'showInFolder';
     onClose: () => void;
     onStop: () => Promise<void>;
+    onReplay: (name: string) => void;
     onShare: (name: string, includeAudio: boolean) => Promise<void>;
     onDelete: (name: string) => Promise<void>;
   };
@@ -26,6 +27,7 @@
     shareAction,
     onClose,
     onStop,
+    onReplay,
     onShare,
     onDelete,
   }: DebugRecordingSheetProps = $props();
@@ -58,6 +60,11 @@
     } finally {
       sharing = undefined;
     }
+  }
+
+  function replay(name: string): void {
+    close();
+    onReplay(name);
   }
 
   async function stop(): Promise<void> {
@@ -122,7 +129,7 @@
         </p>
       {/if}
 
-      <div class="actions">
+      <div class={['actions', { 'two-columns': hasAudio && !showInFolder }]}>
         {#if active}
           <Button
             loading={stopPending}
@@ -135,6 +142,18 @@
             {/if}
             {m.debug_recording_stop()}
           </Button>
+          <div>
+            <Button
+              disabled
+              aria-describedby="replay-unavailable"
+              style="width: 100%"
+              variant="secondary"
+            >
+              <span aria-hidden="true" class="i-updraft-replay action-icon"></span>
+              {m.replay()}
+            </Button>
+            <p id="replay-unavailable" class="hint">{m.debug_recording_replay_unavailable()}</p>
+          </div>
         {:else}
           <Button
             disabled={sharePending}
@@ -169,6 +188,15 @@
               {m.audio_share_all()}
             </Button>
           {/if}
+          <Button
+            disabled={sharePending}
+            style="width: 100%"
+            variant="secondary"
+            onclick={() => replay(recording.name)}
+          >
+            <span aria-hidden="true" class="i-updraft-replay action-icon"></span>
+            {m.replay()}
+          </Button>
           <Button
             disabled={sharePending}
             style="width: 100%"
@@ -286,6 +314,13 @@
     gap: var(--space-3);
   }
 
+  .hint {
+    margin: var(--space-2) 0 0;
+    color: var(--color-text-muted);
+    font: var(--text-caption);
+    text-align: center;
+  }
+
   .action-icon {
     font-size: 1.25rem;
   }
@@ -293,6 +328,11 @@
   @media (orientation: landscape) and (min-width: 36rem) {
     .actions {
       grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
+    }
+
+    /* The labels of four buttons do not fit in one row. */
+    .actions.two-columns {
+      grid-template-columns: repeat(2, 1fr);
     }
   }
 </style>

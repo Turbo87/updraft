@@ -31,6 +31,7 @@ function screenProps() {
     shareAction: 'share',
     locale: 'en-GB',
     onEnabledChange: vi.fn(async () => {}),
+    onReplay: vi.fn(),
     onShare: vi.fn(async () => {}),
     onDelete: vi.fn(async () => {}),
   } satisfies ComponentProps<typeof DebugRecordingsScreen>;
@@ -125,6 +126,45 @@ describe('DebugRecordingsScreen.svelte', () => {
     await expect
       .element(page.getByRole('dialog').getByRole('alert'))
       .toHaveTextContent('Could not share the file.');
+  });
+
+  it('shows the complete labels of all actions in landscape', async () => {
+    await page.viewport(844, 390);
+    render(DebugRecordingsScreen, {
+      ...screenProps(),
+      recordings: [{ ...closed, audio: ['1.flac'] }],
+    });
+
+    await page.getByRole('listitem').getByRole('button').click();
+    let share = page.getByRole('button', { name: 'Share debug data' });
+    await expect.element(share).toBeVisible();
+
+    let { clientHeight, scrollHeight } = share.element();
+    expect(scrollHeight).toBe(clientHeight);
+  });
+
+  it('closes the sheet and replays a recording', async () => {
+    let props = screenProps();
+    render(DebugRecordingsScreen, props);
+
+    await page.getByRole('listitem').last().getByRole('button').click();
+    let sheet = page.getByRole('dialog');
+    await sheet.getByRole('button', { name: 'Replay' }).click();
+
+    expect(props.onReplay).toHaveBeenCalledExactlyOnceWith(closed.name);
+    await expect.element(sheet).not.toBeInTheDocument();
+  });
+
+  it('does not replay the file that is being written', async () => {
+    render(DebugRecordingsScreen, screenProps());
+
+    await page.getByRole('listitem').first().getByRole('button').click();
+
+    let replay = page.getByRole('button', { name: 'Replay' });
+    await expect.element(replay).toBeDisabled();
+    await expect
+      .element(replay)
+      .toHaveAccessibleDescription('You can replay this file after the recording stops.');
   });
 
   it('offers to stop the recording instead of sharing the active file', async () => {

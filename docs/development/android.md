@@ -110,6 +110,9 @@ and reserves space for the last encoder blocks. Audio stops before the groups
 exceed 1 GB or the device has less than 500 MB free. Debug data can continue
 to grow. Deleting a closed group releases its budget at the next start.
 
+A [replay](../product/replay.md#debug-recordings) ignores the audio segments and the timing
+reports.
+
 **Share debug data** sends only the pcapng file. **Share with audio** also
 includes the segments. Deletion applies to the whole group. The app removes
 the debug file last so a failed segment deletion can be retried.

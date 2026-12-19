@@ -70,12 +70,22 @@ test('cancels the opening and offers another file after an error', async ({ page
   await select();
   await page.evaluate(() => window.__updraftFake!.replayOpening!.reject(new Error('unusable')));
   let error = page.getByRole('dialog', { name: 'Cannot open replay' });
-  await expect(error.getByRole('alert')).toContainText('IGC or NMEA');
+  await expect(error.getByRole('alert')).toContainText('IGC file');
   await error.getByRole('button', { name: 'Choose another file' }).click();
   await expect(error).toBeHidden();
 
+  for (let [reason, text] of [
+    ['severalSections', 'more than one section'],
+    ['noData', 'no data that Updraft can replay'],
+  ]) {
+    await select();
+    await page.evaluate((it) => window.__updraftFake!.replayOpening!.reject(it), reason);
+    await expect(error.getByRole('alert')).toContainText(text);
+    await error.getByRole('button', { name: 'Choose another file' }).click();
+  }
+
   let open = 'openReplay';
-  expect(await app.replayCommands()).toEqual([open, 'cancelReplay', open, open]);
+  expect(await app.replayCommands()).toEqual([open, 'cancelReplay', open, open, open, open]);
 });
 
 test('follows the glider of the new mode and hides an alert of the previous mode', async ({

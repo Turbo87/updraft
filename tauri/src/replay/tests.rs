@@ -1,5 +1,7 @@
+use super::debug_recording::tests::{BLUETOOTH_1, INTERNAL_GPS, TCP_0, fix, recording};
 use super::profile::replay_profile_response;
 use super::*;
+use crate::debug_recording::DebugRecorder;
 use crate::driver::{DriverHandle, StoredState};
 use crate::file_picker::{FileBytesPicker, FileBytesPickerFuture, OnRead};
 use crate::flight_recording::FlightRecordingPath;
@@ -10,8 +12,10 @@ use crate::task::TaskFile;
 use crate::terrain::tests::{elevation_webp, write_terrain};
 use crate::test_support::{capture_channels, invoke, modes};
 use crate::trail_resource::trail_resource_response;
+use approx::assert_abs_diff_eq;
 use claims::{
-    assert_err, assert_gt, assert_lt, assert_ok, assert_ok_eq, assert_some, assert_some_eq,
+    assert_err, assert_err_eq, assert_gt, assert_lt, assert_ok, assert_ok_eq, assert_some,
+    assert_some_eq,
 };
 use serde_json::{Value, json};
 use std::collections::VecDeque;
@@ -38,10 +42,10 @@ const START: i64 = 1_767_268_800_000;
 struct Picker(Arc<Mutex<VecDeque<PickedFileBytes>>>);
 
 impl Picker {
-    fn add(&self, name: &str, text: &str) {
+    fn add(&self, name: &str, contents: impl AsRef<[u8]>) {
         self.0.lock().unwrap().push_back(PickedFileBytes {
             display_name: Some(name.to_owned()),
-            bytes: text.as_bytes().to_vec(),
+            bytes: contents.as_ref().to_vec(),
         });
     }
 }
@@ -129,11 +133,14 @@ impl TestApp {
         let normal = Driver::spawn(state, callbacks(save), Duration::from_millis(100));
         let picker = Picker::default();
         let files = assert_ok!(tempfile::tempdir());
+        let recorder = DebugRecorder::spawn(files.path().to_owned(), "Updraft".to_owned());
+        let recorder = assert_ok!(recorder);
         let app = capture_channels(move |message| drop(sender.send(message)))
             .manage(modes(normal.clone()))
             .manage(Arc::new(Mutex::new(terrain)))
             .manage(Box::new(picker.clone()) as FileBytesPickerState)
             .manage(ReplayOpening::default())
+            .manage(recorder)
             .manage(Arc::new(OgnService::default()))
             .manage(Arc::new(TaskFile::new(files.path().to_owned())))
             .manage(NavigationFile::new(files.path().to_owned()))
@@ -162,6 +169,7 @@ impl TestApp {
                 crate::aircraft::remove_aircraft,
                 crate::aircraft::remove_aircraft_configuration,
                 open_replay,
+                replay_debug_recording,
                 cancel_replay,
                 set_replay_playing,
                 set_replay_speed,
@@ -190,8 +198,8 @@ impl TestApp {
         assert_ok!(invoke(&self.app, "subscribe", channel));
     }
 
-    fn open(&self, name: &str, text: &str) -> Result<Value, Value> {
-        self.picker.add(name, text);
+    fn open(&self, name: &str, contents: impl AsRef<[u8]>) -> Result<Value, Value> {
+        self.picker.add(name, contents);
         invoke(
             &self.app,
             "open_replay",
@@ -404,6 +412,103 @@ async fn unusable_file_changes_nothing() {
     assert_ok!(app.in_mode(0, "set_qnh", json!({ "qnh": 1000. })));
     let message = assert_ok!(app.messages.recv_timeout(PATIENCE));
     assert_eq!(message["topic"], "qnh");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn unusable_debug_recording_gives_the_reason() {
+    let app = TestApp::new(Terrain::default());
+    let file = recording(&[TCP_0], &[(0, 0, FLIGHT)]);
+
+    let error = assert_err!(app.open("a.pcapng.gz", file.repeat(2)));
+    assert_eq!(error, "severalSections");
+    let error = assert_err!(app.open(
+        "a.pcapng.gz",
+        recording(&[TCP_0], &[] as &[(usize, u64, &str)])
+    ));
+    assert_eq!(error, "noData");
+    let error = assert_err!(app.open("a.pcapng.gz", &file[..5]));
+    assert_eq!(error, "unusable");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn stored_debug_recording_opens_by_its_name_after_the_recording_stops() {
+    let app = TestApp::new(Terrain::default());
+    let recorder = app.app.state::<DebugRecorder>();
+    let mut status = recorder.status();
+    recorder.start();
+    let device = recorder.external_device(&ConnectionSpec::tcp("flarm", 4353), 0);
+    device.record(FLIGHT.as_bytes());
+    let active = assert_ok!(status.wait_for(|status| status.active_file.is_some()).await);
+    let name = json!({ "name": active.active_file });
+    drop(active);
+
+    let open = |name: &Value| invoke(&app.app, "replay_debug_recording", name.clone());
+    assert_err_eq!(open(&name), json!("unusable"));
+    assert_err_eq!(open(&json!({ "name": "../a.nmea" })), json!("unusable"));
+    assert_ok!(recorder.stop().await);
+    assert_ok_eq!(open(&name), json!(true));
+
+    let state = app.next_state(1);
+    assert_eq!(value(&state, "replay")["fileName"], name["name"]);
+    assert_eq!(
+        longitude(&app.next_topic("instruments", |it| Some(it.clone()))),
+        Some(6. + 11.15 / 60.)
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn debug_recording_uses_the_source_priority_and_starts_at_the_first_packet() {
+    let app = TestApp::new(Terrain::default());
+    let mut sentences = FLIGHT.split_inclusive('\n');
+    let (first, second) = (
+        assert_some!(sentences.next()),
+        assert_some!(sentences.next()),
+    );
+    let file = recording(
+        &[BLUETOOTH_1, TCP_0, INTERNAL_GPS],
+        &[
+            (0, 0, "$PFLAU,0\r\n"),
+            (1, 40_000, second),
+            (0, 40_000, first),
+            (2, 40_000, &fix(1)),
+        ],
+    );
+
+    assert_ok!(app.open("a.pcapng.gz", file));
+    let state = app.next_state(1);
+    assert_eq!(value(&state, "externalDevices"), &json!([]));
+    let clock = &value(&state, "replay")["unixMilliseconds"];
+    assert_eq!(clock, START + 1_000 - 40_000);
+
+    app.seek(1, i64::MAX);
+    let state = app.next_state(1);
+    assert_eq!(value(&state, "replay")["unixMilliseconds"], START + 1_000);
+    let position = &value(&state, "instruments")["gps"]["position"];
+    assert_abs_diff_eq!(
+        assert_some!(position["longitudeDegrees"].as_f64()),
+        6. + 11.15 / 60.,
+        epsilon = 1e-6
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn jump_of_the_gps_time_in_a_debug_recording_continues_the_flight() {
+    let app = TestApp::new(Terrain::default());
+    let first = assert_some!(FLIGHT.split_inclusive('\n').next());
+    let later = first.replace("120000", "163000");
+    let file = recording(&[TCP_0], &[(0, 0, first), (0, 1_000, &later)]);
+    assert_ok!(app.open("a.pcapng.gz", file));
+    app.next_state(1);
+
+    app.seek(1, i64::MAX);
+
+    let state = app.next_state(1);
+    assert_eq!(value(&state, "flightBoundaryQuestion"), &Value::Null);
+    let trail = app
+        .app
+        .state::<Arc<Modes>>()
+        .overlay_trail(assert_ok!("1".parse()));
+    assert_eq!(assert_some!(trail).len(), 2);
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -783,8 +888,35 @@ impl TestApp {
     }
 }
 
+/// Returns a debug recording of the first 2 minutes of a flight. A device sends the flight in
+/// pieces that split the sentences. A vario and the internal GPS send data at the same times.
+fn recorded_debug_data() -> Vec<u8> {
+    let flight = recorded_flight();
+    let pieces: Vec<_> = flight.as_bytes().chunks(70).collect();
+    let mut packets = Vec::new();
+    for (index, piece) in pieces.iter().enumerate() {
+        let at = index as u64 * 120_000 / pieces.len() as u64;
+        packets.push((0, at, str::from_utf8(piece).unwrap().to_owned()));
+        if index % 10 == 0 {
+            let altitude = 300 + index;
+            packets.push((1, at, format!("$LXWP0,N,90.0,{altitude}.0,1.5,,,,,,,,\r\n")));
+            packets.push((2, at, fix(index as i64 / 10)));
+        }
+    }
+    recording(&[TCP_0, BLUETOOTH_1, INTERNAL_GPS], &packets)
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn seek_in_both_directions_gives_the_state_of_the_playback() {
+    assert_seek_gives_the_state_of_the_playback("Flight.nmea", recorded_flight().as_bytes()).await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn seek_in_a_debug_recording_gives_the_state_of_the_playback() {
+    assert_seek_gives_the_state_of_the_playback("Flight.pcapng.gz", &recorded_debug_data()).await;
+}
+
+async fn assert_seek_gives_the_state_of_the_playback(file_name: &str, flight: &[u8]) {
     let directory = assert_ok!(tempfile::tempdir());
     let path = directory.path().join("enroute/Europe/a.terrain");
     assert_ok!(std::fs::create_dir_all(path.parent().unwrap()));
@@ -808,9 +940,8 @@ async fn seek_in_both_directions_gives_the_state_of_the_playback() {
     let position =
         json!({ "type": "mapPosition", "latitudeDegrees": 50.7, "longitudeDegrees": 6.1 });
     assert_ok!(app.in_mode(0, "pin_target", json!({ "target": position })));
-    let flight = recorded_flight();
 
-    assert_ok!(app.open("Flight.nmea", &flight));
+    assert_ok!(app.open(file_name, flight));
     let start = assert_some!(value(&app.next_state(1), "replay")["unixMilliseconds"].as_i64());
     assert_ok!(app.in_mode(1, "set_replay_speed", json!({ "speed": 50 })));
     app.next_topic("replay", |status| {
@@ -830,7 +961,7 @@ async fn seek_in_both_directions_gives_the_state_of_the_playback() {
     app.next_state(1);
     let backward = app.finished_state(1).await;
 
-    assert_ok!(app.open("Flight.nmea", &flight));
+    assert_ok!(app.open(file_name, flight));
     app.next_state(2);
     assert_ok!(app.in_mode(2, "set_replay_speed", json!({ "speed": 50 })));
     app.pause(2);
@@ -923,7 +1054,7 @@ async fn terrain_change_during_a_backward_seek_applies_from_the_start() {
     assert_ok!(std::fs::create_dir_all(path.parent().unwrap()));
     write_terrain(&path, &[(0, 0, 0, &elevation_webp(100))]);
     let app = TestApp::new(assert_ok!(Terrain::load(directory.path())));
-    assert_ok!(app.open("Flight.nmea", &recorded_flight()));
+    assert_ok!(app.open("Flight.nmea", recorded_flight()));
     let state = app.next_state(1);
     let start = assert_some!(value(&state, "replay")["unixMilliseconds"].as_i64());
     app.seek(1, i64::MAX);

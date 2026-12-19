@@ -1,19 +1,24 @@
-import type { ReplayProfile, UpdraftClient } from '#lib/client/index.js';
+import type { OpenReplayError, ReplayProfile, UpdraftClient } from '#lib/client/index.js';
 import type { ReplayStatus } from '#lib/protocol/generated/ReplayStatus.js';
 import type { Topic } from '#lib/protocol/generated/Topic.js';
+
+import { openReplayError } from '#lib/client/index.js';
 
 /** A replay that the app opens, after the pilot has selected the file. */
 export type ReplayOpening = {
   fileName: string;
-  /** The app could not use the file. */
-  failed: boolean;
+  /** The reason why the app could not use the file. */
+  error: OpenReplayError | null;
 };
 
-type ReplayClient = Pick<UpdraftClient, 'openReplay' | 'cancelReplay' | 'getReplayProfile'>;
+type ReplayClient = Pick<
+  UpdraftClient,
+  'openReplay' | 'replayDebugRecording' | 'cancelReplay' | 'getReplayProfile'
+>;
 
 export class ReplayStore {
   #client: ReplayClient;
-  /** Identifies the latest call of `open()`, because an earlier one can complete later. */
+  /** Identifies the latest call of `#open()`, because an earlier one can complete later. */
   #attempt = 0;
   /** Identifies the latest call of `loadProfile()`. */
   #profileLoad = 0;
@@ -46,19 +51,30 @@ export class ReplayStore {
   }
 
   /** Opens the system file picker and then the selected file. */
-  async open(): Promise<void> {
+  open(): Promise<void> {
+    return this.#open((onReading) => this.#client.openReplay(onReading));
+  }
+
+  openDebugRecording(name: string): Promise<void> {
+    return this.#open((onReading) => {
+      onReading(name);
+      return this.#client.replayDebugRecording(name);
+    });
+  }
+
+  async #open(request: ReplayClient['openReplay']): Promise<void> {
     let attempt = ++this.#attempt;
     let fileName = '';
     let opening: ReplayOpening | null = null;
     this.opening = null;
     try {
-      await this.#client.openReplay((name) => {
+      await request((name) => {
         fileName = name;
-        if (attempt === this.#attempt) this.opening = { fileName, failed: false };
+        if (attempt === this.#attempt) this.opening = { fileName, error: null };
       });
     } catch (error) {
       console.warn('Could not open the replay', error);
-      opening = { fileName, failed: true };
+      opening = { fileName, error: openReplayError(error) };
     }
     if (attempt === this.#attempt) this.opening = opening;
   }

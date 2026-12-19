@@ -4,10 +4,13 @@
 //! background. See
 //! [ADR 0011](https://github.com/Turbo87/updraft/blob/main/docs/adr/0011-replay-and-demo-mode-run-in-a-second-core.md).
 
+mod debug_recording;
 pub mod player;
 pub mod profile;
+mod timeline;
 
 use crate::contest::ContestWorker;
+use crate::debug_recording::{DebugRecorder, closed_recording};
 use crate::driver::{Callbacks, Driver};
 use crate::file_picker::{FileBytesPickerState, PickedFileBytes};
 use crate::flight_recording::StoredRecording;
@@ -15,14 +18,18 @@ use crate::modes::{CommandMode, Modes, Overlay};
 use crate::ogn::OgnService;
 use crate::terrain::Terrain;
 use anyhow::Context as _;
+use debug_recording::DebugRecordingError;
 use player::Player;
 use profile::ReplayProfile;
+use serde::Serialize;
 use std::num::NonZeroU32;
 use std::sync::{Arc, Mutex};
 use tauri::ipc::Channel;
+use timeline::Timeline;
 use tokio::sync::oneshot;
 use updraft_core::{AddExternalDevice, ConnectionSpec, CopySetup, Timestamp};
-use updraft_replay::{Replay, ReplayError};
+use updraft_debug_recording::{ReadError, is_debug_recording};
+use updraft_replay::Replay;
 
 /// Cancels the opening of a replay. At most one opening is active.
 #[derive(Default)]
@@ -42,6 +49,30 @@ impl ReplayOpening {
     }
 }
 
+/// The reason for the message that the page shows when it cannot open a replay.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum OpenReplayError {
+    /// The file is damaged or has another format. Also covers all failures that are not about the
+    /// content of the file.
+    Unusable,
+    /// The debug recording has more than one pcapng section.
+    SeveralSections,
+    /// The debug recording has no data for a replay.
+    NoData,
+}
+
+impl From<anyhow::Error> for OpenReplayError {
+    fn from(error: anyhow::Error) -> Self {
+        tracing::warn!(?error, "Could not open the replay");
+        match error.downcast_ref() {
+            Some(DebugRecordingError::Read(ReadError::SeveralSections)) => Self::SeveralSections,
+            Some(DebugRecordingError::NoData) => Self::NoData,
+            _ => Self::Unusable,
+        }
+    }
+}
+
 /// Lets the pilot select a file, and shows its replay.
 ///
 /// `reading` receives the name of the file when the pilot has selected it. The shown mode does not
@@ -49,7 +80,8 @@ impl ReplayOpening {
 ///
 /// # Errors
 ///
-/// Returns an error when Updraft cannot read the file, or when it is not a usable IGC or NMEA file.
+/// Returns an error when Updraft cannot read the file, or when it is not a usable IGC file,
+/// NMEA file, or debug recording.
 #[tauri::command]
 pub async fn open_replay(
     reading: Channel<String>,
@@ -58,15 +90,55 @@ pub async fn open_replay(
     modes: tauri::State<'_, Arc<Modes>>,
     terrain: tauri::State<'_, Arc<Mutex<Terrain>>>,
     ogn: tauri::State<'_, Arc<OgnService>>,
-) -> Result<bool, &'static str> {
-    let cancelled = opening.start();
+) -> Result<bool, OpenReplayError> {
     let on_read = Box::new(move |name: Option<&str>| {
         if let Err(error) = reading.send(name.unwrap_or_default().to_owned()) {
             tracing::debug!(%error, "Could not report the selected replay file");
         }
     });
+    let file = async { Ok(picker.pick_file_bytes(on_read).await?) };
+    open(file, &opening, &modes, &terrain, &ogn).await
+}
+
+/// Shows the replay of a stored debug recording.
+///
+/// The shown mode does not change until the replay is ready. Returns `false` when the pilot
+/// cancelled.
+///
+/// # Errors
+///
+/// Returns an error when the app still writes the file, or when the file is not usable.
+#[tauri::command]
+pub async fn replay_debug_recording(
+    name: String,
+    recorder: tauri::State<'_, DebugRecorder>,
+    opening: tauri::State<'_, ReplayOpening>,
+    modes: tauri::State<'_, Arc<Modes>>,
+    terrain: tauri::State<'_, Arc<Mutex<Terrain>>>,
+    ogn: tauri::State<'_, Arc<OgnService>>,
+) -> Result<bool, OpenReplayError> {
+    let directory = recorder.directory().to_owned();
+    let read = move || -> anyhow::Result<_> {
+        Ok(Some(PickedFileBytes {
+            bytes: std::fs::read(closed_recording(&directory, &name)?)?,
+            display_name: Some(name),
+        }))
+    };
+    let file = async { tauri::async_runtime::spawn_blocking(read).await? };
+    open(file, &opening, &modes, &terrain, &ogn).await
+}
+
+/// Loads a file and shows its replay. Returns `false` without a file or after a cancel.
+async fn open(
+    file: impl Future<Output = anyhow::Result<Option<PickedFileBytes>>>,
+    opening: &ReplayOpening,
+    modes: &Modes,
+    terrain: &Mutex<Terrain>,
+    ogn: &OgnService,
+) -> Result<bool, OpenReplayError> {
+    let cancelled = opening.start();
     let prepare = async {
-        let Some(file) = picker.pick_file_bytes(on_read).await? else {
+        let Some(file) = file.await? else {
             return Ok(None);
         };
         let name = file.display_name.clone().unwrap_or_default();
@@ -82,13 +154,10 @@ pub async fn open_replay(
     };
     let shown = match prepared {
         Ok(None) => return Ok(false),
-        Ok(Some((name, loaded, _setup))) => show(&modes, &terrain, name, loaded).await,
+        Ok(Some((name, loaded, _setup))) => show(modes, terrain, name, loaded).await,
         Err(error) => Err(error),
     };
-    shown.map_err(|error| {
-        tracing::warn!(?error, "Could not open the replay");
-        "Could not open the replay"
-    })?;
+    shown?;
     ogn.clear_viewport();
     Ok(true)
 }
@@ -146,21 +215,27 @@ pub fn stop_replay(mode: CommandMode, modes: tauri::State<'_, Arc<Modes>>) {
     modes.end_overlay(mode.id);
 }
 
-fn load(file: PickedFileBytes) -> Result<(Replay, ReplayProfile), ReplayError> {
+/// Reads a debug recording, an IGC file with the ending `.igc`, or an NMEA file.
+fn load(file: PickedFileBytes) -> anyhow::Result<(Timeline, ReplayProfile)> {
     let PickedFileBytes {
         display_name,
         bytes,
     } = file;
-    let name = display_name.unwrap_or_default().to_ascii_lowercase();
-    let replay = match name.ends_with(".igc") {
-        true => Replay::from_igc(bytes)?,
-        false => Replay::from_nmea(bytes, time::UtcDateTime::now().date())?,
+    let (timeline, profile) = if is_debug_recording(&bytes) {
+        debug_recording::load(&bytes)?
+    } else {
+        let name = display_name.unwrap_or_default().to_ascii_lowercase();
+        let replay = match name.ends_with(".igc") {
+            true => Replay::from_igc(bytes)?,
+            false => Replay::from_nmea(bytes, time::UtcDateTime::now().date())?,
+        };
+        for warning in replay.warnings() {
+            tracing::debug!(warning, "Replay file has a problem");
+        }
+        (Timeline::from(&replay), replay.altitude_profile())
     };
-    for warning in replay.warnings() {
-        tracing::debug!(warning, "Replay file has a problem");
-    }
-    let profile = ReplayProfile::new(&replay);
-    Ok((replay, profile))
+    let profile = ReplayProfile::new(&timeline, &profile);
+    Ok((timeline, profile))
 }
 
 /// Starts the second core with a copy of the setup of normal mode, and shows it.
@@ -168,7 +243,7 @@ async fn show(
     modes: &Modes,
     terrain: &Mutex<Terrain>,
     file_name: String,
-    (replay, profile): (Replay, ReplayProfile),
+    (timeline, profile): (Timeline, ReplayProfile),
 ) -> anyhow::Result<()> {
     let elevations = {
         let mut terrain = terrain.lock().expect("terrain access should not panic");
@@ -176,9 +251,10 @@ async fn show(
     };
     let elevation = elevations.sampler();
     let mut setup = modes.normal().send(CopySetup).await?;
-    // The core accepts data only from a device. Nothing opens this connection.
+    // The core accepts data only from a device. Nothing opens these connections.
     let device = AddExternalDevice::new(ConnectionSpec::tcp("replay", 0));
-    let device_id = setup.apply(device, Timestamp::default()).response;
+    let mut add_device = || setup.apply(device.clone(), Timestamp::default()).response;
+    let device_ids = (0..timeline.devices).map(|_| add_device()).collect();
 
     let (contest, record) = ContestWorker::new(&StoredRecording::default());
     let callbacks = Callbacks {
@@ -190,7 +266,7 @@ async fn show(
         record: Box::new(record),
         elevations,
     };
-    let player = Player::new(file_name, replay, device_id);
+    let player = Player::new(file_name, timeline, device_ids);
     let runtime = tauri::async_runtime::handle().inner().clone();
     let driver = Driver::start_replay(setup, callbacks, player, runtime)
         .context("failed to start the replay driver")?;

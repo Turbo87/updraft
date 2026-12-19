@@ -6,7 +6,7 @@
   import { getLocale } from '#lib/paraglide/runtime.js';
 
   const context = getAppContext();
-  const { client, settings } = context;
+  const { client, replay, settings } = context;
   const shareAction = /Android/.test(navigator.userAgent) ? 'share' : 'showInFolder';
 
   const status = $derived(context.debugRecording);
@@ -49,6 +49,7 @@
   {locale}
   onAudioChange={(enabled) => client.setDebugAudio(enabled)}
   onEnabledChange={(enabled) => client.changeSetting({ type: 'debugRecording', enabled })}
+  onReplay={(name) => void replay.openDebugRecording(name)}
   onShare={(name, includeAudio) => client.shareDebugRecording(name, includeAudio)}
   onDelete={async (name) => {
     try {

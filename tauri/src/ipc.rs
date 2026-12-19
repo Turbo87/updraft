@@ -464,7 +464,7 @@ pub async fn set_navigation_target(
     mode: CommandMode,
     file: tauri::State<'_, crate::navigation::NavigationFile>,
 ) -> Result<bool, String> {
-    file.select(&mode.driver, target).await
+    file.select(&mode, target).await
 }
 
 #[cfg(test)]

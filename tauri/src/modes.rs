@@ -243,6 +243,13 @@ pub struct CommandMode {
     pub driver: DriverHandle,
 }
 
+impl CommandMode {
+    /// Returns whether this is normal mode, whose changes the app saves.
+    pub fn is_normal(&self) -> bool {
+        self.id == ModeId::NORMAL
+    }
+}
+
 impl<'de, R: tauri::Runtime> CommandArg<'de, R> for CommandMode {
     fn from_command(command: CommandItem<'de, R>) -> Result<Self, InvokeError> {
         let modes = command.message.webview_ref().state::<Arc<Modes>>();

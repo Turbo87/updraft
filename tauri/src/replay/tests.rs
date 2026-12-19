@@ -2,6 +2,9 @@ use super::*;
 use crate::driver::{DriverHandle, StoredState};
 use crate::file_picker::{FileBytesPicker, FileBytesPickerFuture, OnRead};
 use crate::flight_recording::FlightRecordingPath;
+use crate::navigation::NavigationFile;
+use crate::pinned_targets::PinnedTargetsFile;
+use crate::task::TaskFile;
 use crate::terrain::tests::{elevation_webp, write_terrain};
 use crate::test_support::{capture_channels, invoke, modes};
 use crate::trail_resource::trail_resource_response;
@@ -59,6 +62,8 @@ struct TestApp {
     messages: mpsc::Receiver<Value>,
     /// The aircraft, pilots, and settings that the app saves.
     saved: mpsc::Receiver<Value>,
+    /// The directory of the files with the task and the targets.
+    files: tempfile::TempDir,
 }
 
 /// Returns callbacks that report what normal mode saves.
@@ -119,15 +124,24 @@ impl TestApp {
         };
         let normal = Driver::spawn(state, callbacks(save), Duration::from_millis(100));
         let picker = Picker::default();
+        let files = assert_ok!(tempfile::tempdir());
         let app = capture_channels(move |message| drop(sender.send(message)))
             .manage(modes(normal.clone()))
             .manage(Arc::new(Mutex::new(terrain)))
             .manage(Box::new(picker.clone()) as FileBytesPickerState)
             .manage(ReplayOpening::default())
+            .manage(Arc::new(TaskFile::new(files.path().to_owned())))
+            .manage(NavigationFile::new(files.path().to_owned()))
+            .manage(PinnedTargetsFile::new(files.path().to_owned()))
             .invoke_handler(tauri::generate_handler![
                 crate::ipc::subscribe,
                 crate::ipc::set_qnh,
                 crate::ipc::change_setting,
+                crate::ipc::set_navigation_target,
+                crate::task::change_task,
+                crate::task::save_task,
+                crate::pinned_targets::pin_target,
+                crate::pinned_targets::unpin_target,
                 crate::pilots::change_pilot,
                 crate::aircraft::add_aircraft,
                 crate::aircraft::change_aircraft,
@@ -147,6 +161,7 @@ impl TestApp {
             picker,
             messages,
             saved,
+            files,
         };
         app.load_page();
         app.next_state(0);
@@ -543,4 +558,38 @@ async fn added_aircraft_has_the_same_id_and_becomes_active_in_both_modes() {
     let [normal, replay] = app.in_both_modes("aircraft").await;
     assert_eq!(normal["activeAircraftId"], id);
     assert_eq!(normal, replay);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn task_and_targets_of_a_replay_are_not_saved() {
+    let app = TestApp::new(Terrain::default());
+    assert_ok!(app.open("Flight.nmea", FLIGHT));
+    let target = json!({
+        "type": "waypoint",
+        "name": "Home",
+        "latitudeDegrees": 50.,
+        "longitudeDegrees": 6.,
+        "elevationMeters": 100.,
+    });
+
+    for (command, arguments) in [
+        (
+            "change_task",
+            json!({ "command": { "type": "add", "target": target } }),
+        ),
+        ("save_task", json!({})),
+        ("set_navigation_target", json!({ "target": target })),
+        ("pin_target", json!({ "target": target })),
+        ("pin_target", json!({ "target": { "type": "task" } })),
+        ("unpin_target", json!({ "id": 1 })),
+    ] {
+        assert_ok_eq!(app.in_mode(1, command, arguments), json!(true));
+    }
+
+    let files = assert_ok!(std::fs::read_dir(app.files.path()));
+    assert_eq!(files.count(), 0);
+    for topic in ["task", "navigation", "pinnedTargets", "recentTargets"] {
+        let [normal, replay] = app.in_both_modes(topic).await;
+        assert_ne!(normal, replay, "{topic}");
+    }
 }

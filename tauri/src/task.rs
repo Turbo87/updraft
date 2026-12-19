@@ -83,7 +83,7 @@ pub async fn change_task(
         .await
         .map_err(|error| error.to_string())?
         .map_err(str::to_owned)?;
-    persist(&file, &navigation, &mode.driver).await
+    persist_mode(&file, &navigation, &mode).await
 }
 
 #[tauri::command]
@@ -92,7 +92,19 @@ pub async fn save_task(
     file: tauri::State<'_, Arc<TaskFile>>,
     navigation: tauri::State<'_, crate::navigation::NavigationFile>,
 ) -> Result<bool, String> {
-    persist(&file, &navigation, &mode.driver).await
+    persist_mode(&file, &navigation, &mode).await
+}
+
+/// Saves the task of normal mode. An overlay saves nothing, which also counts as a success.
+async fn persist_mode(
+    file: &TaskFile,
+    navigation: &crate::navigation::NavigationFile,
+    mode: &CommandMode,
+) -> Result<bool, String> {
+    if !mode.is_normal() {
+        return Ok(true);
+    }
+    persist(file, navigation, &mode.driver).await
 }
 
 async fn persist(

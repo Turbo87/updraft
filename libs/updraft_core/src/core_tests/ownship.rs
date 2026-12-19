@@ -520,6 +520,7 @@ fn internal_gps_altitude_is_converted_to_msl() {
         Topic::Traffic(_),
         Topic::Trail(_),
         Topic::Contest(_),
+        Topic::FlightState(_),
         Topic::Navigation(_),
         Topic::PinnedTargets(_),
         Topic::RecentTargets(_),

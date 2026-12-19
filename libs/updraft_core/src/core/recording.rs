@@ -101,6 +101,11 @@ impl Core {
     fn observe_sample(&mut self, stored: &crate::StoredSample) {
         let sample = crate::TrailSample::new(&stored.sample, stored.terrain_elevation_meters);
         self.trail = Some(crate::Trail::new(self.trail, sample));
+        self.flight_state.get_or_insert_default().observe(stored);
+    }
+
+    pub(super) fn flight_state(&self) -> Option<crate::FlightState> {
+        self.flight_state.as_ref().map(|it| it.state())
     }
 
     /// Opens the question unless a question is open already.
@@ -126,11 +131,18 @@ impl Sealed for RecordedSample {}
 impl Input for RecordedSample {
     type Response = ();
     fn apply_to(self, core: &mut Core, _: Timestamp) -> Update<()> {
+        let before = core.flight_state();
         if self.starts_recording {
             core.trail = None;
+            core.flight_state = None;
         }
         core.observe_sample(&self.stored);
-        Update::effects(vec![Effect::emit(Topic::Trail(core.trail))])
+        let mut effects = vec![Effect::emit(Topic::Trail(core.trail))];
+        let flight_state = core.flight_state();
+        if flight_state != before {
+            effects.push(Effect::emit(Topic::FlightState(flight_state)));
+        }
+        Update::effects(effects)
     }
 }
 
@@ -165,6 +177,7 @@ impl Input for RestoreRecording {
         core.task
             .restore_recording(self.samples.iter().map(|stored| &stored.sample));
         core.trail = None;
+        core.flight_state = None;
         for stored in &self.samples {
             core.observe_sample(stored);
         }

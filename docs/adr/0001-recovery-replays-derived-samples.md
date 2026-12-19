@@ -1,7 +1,7 @@
 # Recovery replays derived samples
 
 After a crash or an Android process kill, Updraft must rebuild the trail, task
-progress, and later the flight timer. The flight recording stores one derived
+progress, and the flight state. The flight recording stores one derived
 sample for each fix of the selected source, and recovery replays these samples.
 It stores no raw core inputs, no user actions, and no state snapshots. Derived
 samples are about 10 times smaller than raw inputs and do not depend on the
@@ -24,5 +24,6 @@ a later polar, ballast, or bugs change.
 - Recovery does not rebuild the estimator state. It seeds the wind filter from
   the wind of the last sample. The circling wind and the 20-second average vario
   fill again in about 60 s and 20 s.
-- Task progress, and later takeoff and landing, are derived from the samples and
-  the active route. The recording contains no user action.
+- Task progress is derived from the samples and the active route. Takeoff and
+  landing are derived from the samples and their terrain elevations. The
+  recording contains no user action.

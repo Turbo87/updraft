@@ -44,11 +44,15 @@ It also keeps the shell UTC of the last sample, which it derives from the
 `flightBoundaryQuestion` topic publishes it, and the `start_new_flight` and
 `continue_flight` commands answer it. The Main Menu New flight action also
 uses `start_new_flight`. The core does not persist the question.
-After each record effect, the `trail` topic publishes the new sample, the UTC
-of the first sample, and the maximum MSL and AGL altitudes of the recording. The shell
-stores the samples in `state.sqlite` in the app data directory and adds the
-terrain elevation and the shell UTC of the record effect. At startup, the shell reads all samples and their terrain elevations before any transport
-starts. The driver applies them, the stored shell UTC of the last sample, and
+For each record effect, the driver looks up the terrain elevation at the position
+of the sample. The shell stores the sample in `state.sqlite` in the app data
+directory, with this elevation and the shell UTC of the record effect. Before the
+next input, the driver returns the sample with the same elevation to the core as a
+`RecordedSample` input. The core therefore derives the same values live and after a
+restart. The `trail` topic then publishes the new sample, the UTC of the first
+sample, and the maximum MSL and AGL altitudes of the recording. At startup, the shell
+reads all samples and their terrain elevations before any transport starts. The driver
+applies them, the stored shell UTC of the last sample, and
 the current shell UTC as one `RestoreRecording` input before `Start`. The core
 discards a recording when the shell stored its last sample more than 3 hours
 before the current shell UTC. The fix UTC does not affect this rule. Otherwise it continues the recording rules from the last
@@ -234,9 +238,10 @@ These rules apply to the basemaps and the terrain:
 A failed download, refresh, or installation keeps the previous file. The shell replaces each
 file atomically.
 
-The driver samples the terrain elevation at the selected GPS position, the navigation
-target, and the pinned targets after each input or terrain change that affects them. It
-applies the results to the core before it takes the next input.
+The driver samples the terrain elevation at the position of each recorded sample. It also
+samples it at the selected GPS position, the navigation target, and the pinned targets
+after each input or terrain change that affects them. It applies the results to the core
+before it takes the next input.
 
 ### Network state
 

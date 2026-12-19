@@ -1,5 +1,9 @@
 use super::*;
 use crate::flight_recording::{self, FlightRecording};
+use crate::terrain::{
+    Terrain,
+    tests::{elevation_webp, write_terrain},
+};
 use crate::test_support::spawn_driver;
 use crate::values_of_the_day::ValuesOfTheDayFile;
 use approx::assert_abs_diff_eq;
@@ -351,7 +355,7 @@ async fn decoded_fixes_reach_subscribers() {
 async fn replay_writes_one_flight_recording_row_for_each_fix() {
     let directory = tempfile::tempdir().unwrap();
     let path = directory.path().join("state.sqlite");
-    let (_, record) = flight_recording::load(path.clone(), Default::default());
+    let (_, record) = flight_recording::load(path.clone());
     let handle = Driver::spawn(
         StoredState {
             settings: snapshot(),
@@ -389,6 +393,64 @@ async fn replay_writes_one_flight_recording_row_for_each_fix() {
     .await
     .expect("the recording rows within the timeout");
     assert_eq!(rows, expected);
+}
+
+#[tokio::test]
+async fn fixes_of_one_data_block_get_the_terrain_elevations_of_their_positions() {
+    let directory = tempfile::tempdir().unwrap();
+    let terrain_path = directory.path().join("enroute/Europe/a.terrain");
+    std::fs::create_dir_all(terrain_path.parent().unwrap()).unwrap();
+    // The tiles cover 0°E to 2.8°E and 2.8°E to 5.6°E at 46°N.
+    write_terrain(
+        &terrain_path,
+        &[
+            (7, 64, 82, &elevation_webp(100)),
+            (7, 65, 82, &elevation_webp(200)),
+        ],
+    );
+    let terrain = assert_ok!(Terrain::load(directory.path()));
+    let elevations = terrain.elevation_lookups();
+    let path = directory.path().join("state.sqlite");
+    let (_, record) = flight_recording::load(path.clone());
+    let handle = Driver::spawn(
+        StoredState {
+            settings: snapshot(),
+            ..StoredState::default()
+        },
+        Callbacks {
+            record: Box::new(record),
+            elevations,
+            ..Callbacks::default()
+        },
+        Duration::from_secs(60),
+    );
+    let mut topics = topic_stream(&handle);
+    let device_id = next_device_id(&mut topics).await;
+
+    let data = b"$GPRMC,120000.00,A,4600.00,N,00200.00,E,45.0,270.0,010126,,,A\r\n\
+        $GPRMC,120001.00,A,4600.00,N,00400.00,E,45.0,270.0,010126,,,A\r\n\
+        $GPRMC,120002.00,A,4600.00,N,02000.00,E,45.0,270.0,010126,,,A\r\n\
+        $GPGGA,120003.00,4600.00,N,00201.00,E,1,08,1.0,1000.0,M,48.0,M,,\r\n";
+    let input = Bytes::new(device_id, data.to_vec());
+    assert_ok!(handle.send(input).await);
+
+    let mut live = Vec::new();
+    while let Ok(topic) = topics.try_recv() {
+        if let Topic::Trail(Some(trail)) = topic {
+            live.push(trail.sample);
+        }
+    }
+    let agl: Vec<_> = live.iter().map(|it| it.altitude_agl_meters).collect();
+    assert_eq!(agl, [Some(900.), Some(800.), Some(1_000.), Some(900.)]);
+    let stored = timeout(PATIENCE, async {
+        loop {
+            match flight_recording::trail_samples(&path, 0) {
+                Ok(samples) if samples.len() >= live.len() => return samples,
+                _ => tokio::time::sleep(Duration::from_millis(10)).await,
+            }
+        }
+    });
+    assert_eq!(stored.await.expect("the rows within the timeout"), live);
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -433,8 +495,8 @@ async fn replay_publishes_the_contest_result_for_the_last_fix() {
 }
 
 /// A sample that ended more than 3 h before any test run.
-fn stale_sample() -> Sample {
-    Sample {
+fn stale_sample() -> StoredSample {
+    let sample = Sample {
         utc: UtcInstant::from_unix_milliseconds(0),
         position: updraft_geo::LatLon::from_degrees(50.0, 6.0),
         altitude_msl: None,
@@ -445,6 +507,10 @@ fn stale_sample() -> Sample {
         estimated_netto: None,
         estimated_relative_vario: None,
         wind: None,
+    };
+    StoredSample {
+        sample,
+        terrain_elevation_meters: None,
     }
 }
 
@@ -456,10 +522,7 @@ async fn driver_restores_the_recording_before_it_starts_transports() {
         StoredState {
             settings: snapshot(),
             recording: StoredRecording {
-                samples: vec![updraft_core::StoredSample {
-                    sample: stale_sample(),
-                    terrain_elevation_meters: None,
-                }],
+                samples: vec![stale_sample()],
                 stored_utc: Some(UtcInstant::from_unix_milliseconds(0)),
             },
             ..StoredState::default()
@@ -487,12 +550,12 @@ async fn driver_restores_the_recording_before_it_starts_transports() {
 async fn relaunch_empties_a_recording_that_the_shell_stored_more_than_3_hours_ago() {
     let directory = tempfile::tempdir().unwrap();
     let path = directory.path().join("state.sqlite");
-    let mut previous = assert_ok!(FlightRecording::open(&path, Default::default()));
+    let mut previous = assert_ok!(FlightRecording::open(&path));
     let stored_utc = UtcInstant::from_unix_milliseconds(0);
     assert_ok!(previous.write(&RecordingWrite::StartRecording(stale_sample()), stored_utc));
     drop(previous);
 
-    let (stored, record) = flight_recording::load(path.clone(), Default::default());
+    let (stored, record) = flight_recording::load(path.clone());
     assert_eq!(stored.samples.len(), 1);
     let _handle = Driver::spawn(
         StoredState {

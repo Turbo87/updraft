@@ -97,9 +97,40 @@ impl Core {
         utc.map(UtcInstant::from_unix_milliseconds)
     }
 
+    /// Updates the values that the core derives from the recorded samples.
+    fn observe_sample(&mut self, stored: &crate::StoredSample) {
+        let sample = crate::TrailSample::new(&stored.sample, stored.terrain_elevation_meters);
+        self.trail = Some(crate::Trail::new(self.trail, sample));
+    }
+
     /// Opens the question unless a question is open already.
     pub(super) fn ask(&mut self, question: crate::FlightBoundaryQuestion) {
         self.flight_boundary_question.get_or_insert(question);
+    }
+}
+
+/// Completes a sample of [`Effect::StartRecording`] or
+/// [`Effect::RecordSample`] with its terrain elevation.
+///
+/// The shell sends the same terrain elevation that it stores, so the core
+/// derives the same values live and after a restart.
+#[derive(Clone, Copy, Debug)]
+pub struct RecordedSample {
+    pub stored: crate::StoredSample,
+    /// Whether the sample comes from [`Effect::StartRecording`].
+    pub starts_recording: bool,
+}
+
+impl Sealed for RecordedSample {}
+
+impl Input for RecordedSample {
+    type Response = ();
+    fn apply_to(self, core: &mut Core, _: Timestamp) -> Update<()> {
+        if self.starts_recording {
+            core.trail = None;
+        }
+        core.observe_sample(&self.stored);
+        Update::effects(vec![Effect::emit(Topic::Trail(core.trail))])
     }
 }
 
@@ -133,11 +164,10 @@ impl Input for RestoreRecording {
         }
         core.task
             .restore_recording(self.samples.iter().map(|stored| &stored.sample));
-        let recording_start = first.sample.utc.unix_milliseconds();
-        core.trail = self.samples.iter().fold(None, |trail, stored| {
-            let sample = crate::TrailSample::new(&stored.sample, stored.terrain_elevation_meters);
-            Some(crate::Trail::new(trail, recording_start, sample))
-        });
+        core.trail = None;
+        for stored in &self.samples {
+            core.observe_sample(stored);
+        }
         core.contest = Some(crate::Contest::calculating(first.sample.utc));
         if let Some(wind) = last.sample.wind {
             core.sensor_fusion.restore_wind(wind);
@@ -209,7 +239,7 @@ impl Input for ContestCalculated {
     type Response = ();
     fn apply_to(self, core: &mut Core, _: Timestamp) -> Update<()> {
         let recording_start = self.recording_start.unix_milliseconds();
-        let newest = core.trail.map(|trail| trail.sample.unix_milliseconds);
+        let newest = core.recorder.last_utc().map(|utc| utc.unix_milliseconds());
         let Some(contest) = core.contest.as_mut().filter(|contest| {
             contest.recording_start == recording_start && Some(self.result.last_fix) <= newest
         }) else {

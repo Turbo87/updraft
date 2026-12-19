@@ -310,10 +310,7 @@ pub fn run() {
                 let app_handle = app.handle().clone();
                 let transport_recorder = recorder.clone();
                 let recording_path = data_directory.join("state.sqlite");
-                let (recording, record) = flight_recording::load(
-                    recording_path.clone(),
-                    app.state::<Arc<Mutex<terrain::Terrain>>>().inner().clone(),
-                );
+                let (recording, record) = flight_recording::load(recording_path.clone());
                 app.manage(flight_recording::FlightRecordingPath(recording_path));
                 let (contest_worker, score) = contest::ContestWorker::new(&recording);
                 let handle = driver::Driver::start(

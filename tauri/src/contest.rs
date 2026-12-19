@@ -129,11 +129,11 @@ impl ContestWorker {
             };
             for write in std::iter::once(write).chain(self.writes.try_iter()) {
                 match write {
-                    RecordingWrite::StartRecording(sample) => {
-                        recording = Some(Recording::new(sample));
+                    RecordingWrite::StartRecording(stored) => {
+                        recording = Some(Recording::new(stored.sample));
                         handled_replacements += 1;
                     }
-                    RecordingWrite::RecordSample(sample) => append(&mut recording, sample),
+                    RecordingWrite::RecordSample(stored) => append(&mut recording, stored.sample),
                     RecordingWrite::DiscardRecording => {
                         recording = None;
                         handled_replacements += 1;
@@ -173,14 +173,17 @@ mod tests {
         }
     }
 
-    /// A recording with samples from 0 s to 9 s.
-    fn stored() -> StoredRecording {
-        let samples = (0..10).map(|second| StoredSample {
+    fn stored_sample(second: i64) -> StoredSample {
+        StoredSample {
             sample: sample(second),
             terrain_elevation_meters: None,
-        });
+        }
+    }
+
+    /// A recording with samples from 0 s to 9 s.
+    fn stored() -> StoredRecording {
         StoredRecording {
-            samples: samples.collect(),
+            samples: (0..10).map(stored_sample).collect(),
             stored_utc: None,
         }
     }
@@ -211,16 +214,16 @@ mod tests {
 
     #[test]
     fn waiting_samples_share_one_calculation() {
-        let writes = (10..20).map(|second| RecordingWrite::RecordSample(sample(second)));
+        let writes = (10..20).map(|second| RecordingWrite::RecordSample(stored_sample(second)));
         assert_eq!(results(&stored(), writes.collect()), [(0, 9), (0, 19)]);
     }
 
     #[test]
     fn new_recording_stops_the_calculation_for_the_old_one() {
         let writes = vec![
-            RecordingWrite::RecordSample(sample(10)),
-            RecordingWrite::StartRecording(sample(20)),
-            RecordingWrite::RecordSample(sample(21)),
+            RecordingWrite::RecordSample(stored_sample(10)),
+            RecordingWrite::StartRecording(stored_sample(20)),
+            RecordingWrite::RecordSample(stored_sample(21)),
         ];
         assert_eq!(results(&stored(), writes), [(20, 21)]);
     }

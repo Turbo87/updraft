@@ -5,7 +5,7 @@ use crate::driver::{Callbacks, Driver, DriverHandle, StoredState};
 use crate::enroute::{CatalogEntry, Continent, commands::DownloadCommands, download::DownloadFile};
 use crate::enroute::{queue::DownloadState, storage::remove_partial_downloads};
 use crate::test_support::{capture_channels, invoke};
-use claims::{assert_err, assert_ok, assert_some, assert_some_eq};
+use claims::{assert_err, assert_none, assert_ok, assert_some, assert_some_eq};
 use rusqlite::Connection;
 use std::time::Duration;
 use tauri::http::header;
@@ -1125,6 +1125,31 @@ fn failed_lookup_is_repeated_after_5_seconds_or_a_terrain_change() {
     terrain.recheck(|_, _| true);
     assert_eq!(look_up(&mut lookups, 6_100), [(41.0, Some(100.0))]);
     assert_eq!(look_up(&mut lookups, 20_000), []);
+}
+
+#[test]
+#[tracing_test::traced_test]
+fn recorded_samples_wait_after_a_failed_lookup() {
+    let directory = tempfile::tempdir().unwrap();
+    let terrain = terrain_at_100_meters(directory.path());
+    let mut lookups = terrain.elevation_lookups();
+    let sample = crate::flight_recording::tests::sample(0, (40.0, 6.0));
+    let mut at_sample = |millis| lookups.at_sample(&sample, Timestamp::from_millis(millis));
+
+    replace_tile(directory.path(), b"broken");
+    assert_none!(at_sample(1_000));
+    replace_tile(directory.path(), &elevation_webp(100));
+    assert_none!(at_sample(5_999));
+    assert_some_eq!(at_sample(6_000), 100.0);
+
+    logs_assert(|lines| match lines {
+        [line]
+            if line.contains("Could not sample the terrain elevation at a recorded position") =>
+        {
+            Ok(())
+        }
+        _ => Err(format!("expected one warning, got {lines:#?}")),
+    });
 }
 
 #[test]

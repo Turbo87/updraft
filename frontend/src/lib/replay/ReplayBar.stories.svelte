@@ -9,6 +9,7 @@
     fileName: 'Flight.igc',
     unixMilliseconds: Date.UTC(2026, 6, 4, 12, 39, 32),
     playback: 'playing',
+    speed: 1,
   };
 
   const { Story } = defineMeta({

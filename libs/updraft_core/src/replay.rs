@@ -1,4 +1,5 @@
 use serde::Serialize;
+use std::num::NonZeroU32;
 
 /// The state of the replay that the app shows.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
@@ -10,6 +11,8 @@ pub struct ReplayStatus {
     #[cfg_attr(feature = "ts", ts(type = "number"))]
     pub unix_milliseconds: i64,
     pub playback: Playback,
+    /// How many times faster than the flight the replay plays. It also applies after a pause.
+    pub speed: NonZeroU32,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]

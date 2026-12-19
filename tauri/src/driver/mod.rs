@@ -3,6 +3,7 @@ use crate::replay::player::{Player, PlayerStep};
 use crate::terrain::{Elevation, ElevationLookups, ElevationTarget};
 use std::{
     collections::BTreeMap,
+    num::NonZeroU32,
     time::{Duration, Instant},
 };
 use tokio::runtime::Handle;
@@ -137,6 +138,8 @@ enum Message {
     Subscribe(Option<StateSink>, Sink),
     /// Starts or pauses a replay.
     SetPlaying(bool),
+    /// Changes the speed of a replay.
+    SetSpeed(NonZeroU32),
     Stop,
 }
 
@@ -187,6 +190,11 @@ impl DriverHandle {
     /// Starts or pauses the playback. The driver of normal mode ignores this.
     pub fn set_playing(&self, playing: bool) {
         let _ = self.messages.send(Message::SetPlaying(playing));
+    }
+
+    /// Changes the speed of the playback. The driver of normal mode ignores this.
+    pub fn set_speed(&self, speed: NonZeroU32) {
+        let _ = self.messages.send(Message::SetSpeed(speed));
     }
 
     /// Stops the driver after the messages that already wait. Later inputs fail.
@@ -501,6 +509,11 @@ impl Driver {
                     Some(Message::SetPlaying(playing)) => {
                         if let Clock::Replay(player) = &mut clock {
                             player.set_playing(playing);
+                        }
+                    }
+                    Some(Message::SetSpeed(speed)) => {
+                        if let Clock::Replay(player) = &mut clock {
+                            player.set_speed(speed);
                         }
                     }
                     // The driver holds its own handle, so `recv()` does not return `None`.

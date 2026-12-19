@@ -161,6 +161,7 @@ impl TestApp {
                 open_replay,
                 cancel_replay,
                 set_replay_playing,
+                set_replay_speed,
                 stop_replay,
             ])
             .build(tauri::test::mock_context(tauri::test::noop_assets()))
@@ -249,8 +250,12 @@ async fn replay_starts_with_the_setup_of_normal_mode_and_plays() {
     assert_eq!(value(&state, "externalDevices"), &json!([]));
     assert_eq!(value(&state, "instruments")["gps"], Value::Null);
     let status = value(&state, "replay");
-    let paused =
-        json!({ "fileName": "Flight.nmea", "unixMilliseconds": START, "playback": "paused" });
+    let paused = json!({
+        "fileName": "Flight.nmea",
+        "unixMilliseconds": START,
+        "playback": "paused",
+        "speed": 1,
+    });
     assert_eq!(status, &paused);
 
     let first = app.next_topic("instruments", longitude);
@@ -264,6 +269,17 @@ async fn replay_starts_with_the_setup_of_normal_mode_and_plays() {
     let longitudes: Vec<_> = longitudes.collect();
     assert_eq!(longitudes.len(), 2);
     assert_eq!(longitudes[0], first);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn replay_changes_its_speed() {
+    let app = TestApp::new(Terrain::default());
+    assert_ok!(app.open("Flight.nmea", FLIGHT));
+    app.next_state(1);
+
+    assert_ok!(app.in_mode(1, "set_replay_speed", json!({ "speed": 50 })));
+    app.next_topic("replay", |status| (status["speed"] == 50).then_some(()));
+    assert_err!(app.in_mode(1, "set_replay_speed", json!({ "speed": 0 })));
 }
 
 #[tokio::test(flavor = "multi_thread")]

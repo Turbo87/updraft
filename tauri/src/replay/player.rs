@@ -1,3 +1,4 @@
+use std::num::NonZeroU32;
 use std::time::Duration;
 use tokio::time::Instant;
 use updraft_core::{Bytes, ExternalDeviceId, Playback, ReplayStatus, Timestamp, UtcInstant};
@@ -27,6 +28,8 @@ pub struct Player {
     next_event: usize,
     next_tick: Duration,
     running: Option<Running>,
+    /// How many times faster than the flight the file plays.
+    speed: NonZeroU32,
     /// The last status from [`Player::changed_status()`].
     published: Option<ReplayStatus>,
 }
@@ -36,6 +39,16 @@ struct Running {
     since: Instant,
     /// The position at the time `since`.
     from: Duration,
+}
+
+impl Running {
+    /// Runs the mode clock from now on.
+    fn from(position: Duration) -> Self {
+        Self {
+            since: Instant::now(),
+            from: position,
+        }
+    }
 }
 
 /// The inputs for the core at one time of the mode clock.
@@ -58,6 +71,7 @@ impl Player {
             next_event: 0,
             next_tick: Duration::ZERO,
             running: None,
+            speed: NonZeroU32::MIN,
             published: None,
         }
     }
@@ -73,10 +87,15 @@ impl Player {
         if running == self.running.is_some() {
             return;
         }
-        self.running = running.then(|| Running {
-            since: Instant::now(),
-            from: self.position,
-        });
+        self.running = running.then(|| Running::from(self.position));
+    }
+
+    /// Changes the speed from the current position. A pause keeps the speed.
+    pub fn set_speed(&mut self, speed: NonZeroU32) {
+        self.speed = speed;
+        if let Some(running) = &mut self.running {
+            *running = Running::from(self.position);
+        }
     }
 
     /// Waits until the next step is due and moves the mode clock to it.
@@ -87,7 +106,7 @@ impl Player {
         let (Some(running), Some(position)) = (&mut self.running, position) else {
             return std::future::pending().await;
         };
-        let due = running.since + (position - running.from);
+        let due = running.since + (position - running.from) / self.speed.get();
         tokio::time::sleep_until(due).await;
         let delay = due.elapsed();
         if delay > MAX_CATCH_UP {
@@ -138,6 +157,7 @@ impl Player {
                 None if self.next_position().is_some() => Playback::Paused,
                 None => Playback::Ended,
             },
+            speed: self.speed,
         }
     }
 
@@ -146,7 +166,8 @@ impl Player {
         let status = self.status();
         let seconds = |status: &ReplayStatus| status.unix_milliseconds.div_euclid(1_000);
         if self.published.as_ref().is_some_and(|published| {
-            published.playback == status.playback && seconds(published) == seconds(&status)
+            (published.playback, published.speed, seconds(published))
+                == (status.playback, status.speed, seconds(&status))
         }) {
             return None;
         }
@@ -208,6 +229,40 @@ mod tests {
             .collect();
         expected.insert(3, (250, None, true));
         assert_eq!(steps, expected);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn speed_changes_only_the_pace_of_the_steps() {
+        let mut steps = Vec::new();
+        for speed in [1, 50] {
+            let mut player = player();
+            player.set_speed(assert_some!(NonZeroU32::new(speed)));
+            player.set_playing(true);
+            let start = Instant::now();
+            let mut played = Vec::new();
+            while player.status().playback == Playback::Playing {
+                played.push(step(&mut player).await);
+                assert_eq!(start.elapsed(), player.position / speed);
+            }
+            steps.push(played);
+        }
+        assert_eq!(steps[0], steps[1]);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn new_speed_applies_from_the_current_position() {
+        let mut player = player();
+        player.set_playing(true);
+        while player.position < Duration::from_millis(500) {
+            player.next_step().await;
+        }
+
+        player.set_speed(assert_some!(NonZeroU32::new(5)));
+        let changed = Instant::now();
+        while player.status().playback == Playback::Playing {
+            player.next_step().await;
+        }
+        assert_eq!(changed.elapsed(), Duration::from_millis(100));
     }
 
     #[tokio::test(start_paused = true)]
@@ -280,6 +335,9 @@ mod tests {
             Playback::Paused
         );
         assert_none!(player.changed_status());
+
+        player.set_speed(assert_some!(NonZeroU32::new(2)));
+        assert_eq!(assert_some!(player.changed_status()).speed.get(), 2);
 
         player.set_playing(true);
         assert_eq!(

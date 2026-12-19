@@ -15,6 +15,7 @@ use crate::ogn::OgnService;
 use crate::terrain::Terrain;
 use anyhow::Context as _;
 use player::Player;
+use std::num::NonZeroU32;
 use std::sync::{Arc, Mutex};
 use tauri::ipc::Channel;
 use tokio::sync::oneshot;
@@ -100,6 +101,12 @@ pub fn cancel_replay(opening: tauri::State<'_, ReplayOpening>) {
 #[tauri::command]
 pub fn set_replay_playing(playing: bool, mode: CommandMode) {
     mode.driver.set_playing(playing);
+}
+
+/// Changes the speed of the shown replay, as a multiple of the speed of the flight.
+#[tauri::command]
+pub fn set_replay_speed(speed: NonZeroU32, mode: CommandMode) {
+    mode.driver.set_speed(speed);
 }
 
 /// Ends the replay and shows normal mode.

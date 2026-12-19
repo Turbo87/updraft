@@ -13,6 +13,7 @@ const status: ReplayStatus = {
   fileName: 'Flight.igc',
   unixMilliseconds: 1_783_168_772_000,
   playback: 'playing',
+  speed: 1,
 };
 
 function setup(overrides: Partial<ReplayStatus> = {}) {

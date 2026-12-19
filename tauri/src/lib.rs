@@ -237,6 +237,7 @@ pub fn run() {
             replay::open_replay,
             replay::cancel_replay,
             replay::set_replay_playing,
+            replay::set_replay_speed,
             replay::stop_replay,
             ipc::subscribe,
             ipc::quit,

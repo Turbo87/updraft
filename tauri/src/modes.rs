@@ -215,8 +215,11 @@ impl Overlay {
         let trail = Arc::<Mutex<OverlayTrail>>::default();
         let recorded = trail.clone();
         driver.subscribe(Box::new(move |topic| {
-            if let Topic::Trail(Some(trail)) = topic {
-                recorded.lock().unwrap().push(trail);
+            match topic {
+                Topic::Trail(Some(trail)) => recorded.lock().unwrap().push(trail),
+                // The overlay starts again.
+                Topic::Trail(None) => *recorded.lock().unwrap() = OverlayTrail::default(),
+                _ => {}
             }
             true
         }));

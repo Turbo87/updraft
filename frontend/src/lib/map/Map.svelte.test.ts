@@ -1274,7 +1274,13 @@ it('keeps the received ownship position without dead reckoning', async () => {
 
 it('keeps the received position while a replay is paused and continues with the mode clock', async () => {
   let { map, view } = await renderLoadedMap();
-  let replay: ReplayStatus = { fileName: '', unixMilliseconds: 0, playback: 'playing', speed: 1 };
+  let replay: ReplayStatus = {
+    fileName: '',
+    unixMilliseconds: 0,
+    seekTarget: null,
+    playback: 'playing',
+    speed: 1,
+  };
   await view.rerender({ replay });
   await useFakeFrames();
   await view.rerender({ instruments: movingInstruments });
@@ -1293,7 +1299,13 @@ it('keeps the received position while a replay is paused and continues with the 
 
 it('moves only to received positions while a replay is faster than the flight', async () => {
   let { map, view } = await renderLoadedMap();
-  let replay: ReplayStatus = { fileName: '', unixMilliseconds: 0, playback: 'playing', speed: 2 };
+  let replay: ReplayStatus = {
+    fileName: '',
+    unixMilliseconds: 0,
+    seekTarget: null,
+    playback: 'playing',
+    speed: 2,
+  };
   await useFakeFrames();
   await view.rerender({ replay });
   await view.rerender({ instruments: movingInstruments });
@@ -1307,7 +1319,13 @@ it('moves only to received positions while a replay is faster than the flight', 
 
 it('moves the symbol immediately after a position that arrived during a pause', async () => {
   let { map, view } = await renderLoadedMap();
-  let replay: ReplayStatus = { fileName: '', unixMilliseconds: 0, playback: 'paused', speed: 1 };
+  let replay: ReplayStatus = {
+    fileName: '',
+    unixMilliseconds: 0,
+    seekTarget: null,
+    playback: 'paused',
+    speed: 1,
+  };
   await useFakeFrames();
   await view.rerender({ replay });
   await vi.advanceTimersByTimeAsync(4800);
@@ -1352,7 +1370,13 @@ it('reports the visible area only in normal mode', async () => {
   await view.rerender({ modeNumber: 1 });
   expect(setViewport).toHaveBeenCalledTimes(1);
 
-  let replay: ReplayStatus = { fileName: '', unixMilliseconds: 0, playback: 'playing', speed: 1 };
+  let replay: ReplayStatus = {
+    fileName: '',
+    unixMilliseconds: 0,
+    seekTarget: null,
+    playback: 'playing',
+    speed: 1,
+  };
   await view.rerender({ modeNumber: 2, replay });
   expect(setViewport).toHaveBeenCalledTimes(1);
 

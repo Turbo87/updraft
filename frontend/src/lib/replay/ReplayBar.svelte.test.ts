@@ -15,6 +15,7 @@ const PROFILE = replayProfileFixture();
 const status: ReplayStatus = {
   fileName: 'Flight.igc',
   unixMilliseconds: 1_783_168_772_000,
+  seekTarget: null,
   playback: 'playing',
   speed: 1,
 };

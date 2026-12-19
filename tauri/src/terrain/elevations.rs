@@ -1,4 +1,5 @@
 use super::{Terrain, lock_reader};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use tokio::sync::watch;
@@ -13,6 +14,8 @@ const RETRY_DELAY: Duration = Duration::from_secs(5);
 /// while it reads tiles that are not in the cache.
 pub struct ElevationLookups {
     reader: Arc<Mutex<TerrainReader>>,
+    /// Counts the changes of the files in the reader of an overlay.
+    changes: Arc<AtomicU64>,
     /// The generation of the terrain. It changes when the reader gets other files.
     generation: watch::Receiver<u64>,
     ownship: Positions,
@@ -50,7 +53,11 @@ impl Terrain {
     ///
     /// The lookups do not lock [`Terrain`].
     pub fn elevation_lookups(&self) -> ElevationLookups {
-        ElevationLookups::new(self.reader.clone(), self.changes.subscribe())
+        ElevationLookups::new(
+            self.reader.clone(),
+            Arc::default(),
+            self.changes.subscribe(),
+        )
     }
 
     /// Creates lookups for an overlay, with a reader of its own.
@@ -58,19 +65,42 @@ impl Terrain {
     /// Normal mode and the overlay therefore do not wait for each other.
     pub fn overlay_elevation_lookups(&mut self) -> ElevationLookups {
         let reader = Arc::new(Mutex::new(self.open_overlay_files()));
-        self.overlay_readers.push(Arc::downgrade(&reader));
-        ElevationLookups::new(reader, self.changes.subscribe())
+        let changes = Arc::<AtomicU64>::default();
+        self.overlay_readers
+            .push((Arc::downgrade(&reader), changes.clone()));
+        ElevationLookups::new(reader, changes, self.changes.subscribe())
     }
 }
 
 impl ElevationLookups {
-    fn new(reader: Arc<Mutex<TerrainReader>>, generation: watch::Receiver<u64>) -> Self {
+    fn new(
+        reader: Arc<Mutex<TerrainReader>>,
+        changes: Arc<AtomicU64>,
+        generation: watch::Receiver<u64>,
+    ) -> Self {
         Self {
             reader,
+            changes,
             generation,
             ownship: Positions::default(),
             navigation: Positions::default(),
             pins: Positions::default(),
+        }
+    }
+
+    /// Returns how often the files of an overlay have changed.
+    ///
+    /// All lookups between two calls with the same result used the same files. The
+    /// [generation](Terrain) changes later than the files, so it cannot show this.
+    pub fn file_changes(&self) -> u64 {
+        let _reader = lock_reader(&self.reader);
+        self.changes.load(Ordering::Relaxed)
+    }
+
+    /// Forgets all positions, for a core that starts again.
+    pub fn restart(&mut self) {
+        for positions in [&mut self.ownship, &mut self.navigation, &mut self.pins] {
+            *positions = Positions::default();
         }
     }
 

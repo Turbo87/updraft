@@ -10,6 +10,10 @@ pub struct ReplayStatus {
     /// The mode clock as UTC in milliseconds since the Unix epoch.
     #[cfg_attr(feature = "ts", ts(type = "number"))]
     pub unix_milliseconds: i64,
+    /// The UTC in milliseconds since the Unix epoch to which a seek goes, or `None` without a seek.
+    /// The clock keeps its value until the seek ends.
+    #[cfg_attr(feature = "ts", ts(type = "number | null"))]
+    pub seek_target: Option<i64>,
     pub playback: Playback,
     /// How many times faster than the flight the replay plays. It also applies after a pause.
     pub speed: NonZeroU32,

@@ -39,12 +39,20 @@ pub struct Player {
     running: Option<Running>,
     /// The position that a single step must not pass, or `None` when no single step runs.
     step_end: Option<Duration>,
+    seek: Option<Seek>,
     /// How many times faster than the flight the file plays.
     speed: NonZeroU32,
     /// The latest position that the page has confirmed.
     confirmed: Duration,
     /// The last status from [`Player::changed_status()`].
     published: Option<ReplayStatus>,
+}
+
+/// Moves the player to another position without waiting for the steps.
+struct Seek {
+    target: Duration,
+    /// The position at the start of the seek, which the page shows until the end.
+    shown: Duration,
 }
 
 /// Connects the mode clock to the device clock while the file plays.
@@ -85,6 +93,7 @@ impl Player {
             next_tick: Duration::ZERO,
             running: None,
             step_end: None,
+            seek: None,
             speed: NonZeroU32::MIN,
             confirmed: Duration::ZERO,
             published: None,
@@ -97,8 +106,10 @@ impl Player {
     }
 
     /// Starts or pauses the playback. At the end of the file, the player stays paused.
+    ///
+    /// During a seek, this applies to the playback after the seek.
     pub fn set_playing(&mut self, playing: bool) {
-        let running = playing && self.next_position().is_some();
+        let running = playing && (self.next_position().is_some() || self.is_seeking());
         if running == self.running.is_some() {
             return;
         }
@@ -109,9 +120,9 @@ impl Player {
     /// Moves a paused player to the next fix, or by 10 s when no fix arrives sooner.
     ///
     /// The mode clock stops only at a tick or an event, so a step of 10 s can be up to 100 ms
-    /// shorter. Does nothing during the playback.
+    /// shorter. Does nothing during the playback and during a seek.
     pub fn step(&mut self) {
-        if self.running.is_some() {
+        if self.running.is_some() || self.is_seeking() {
             return;
         }
         let start = self.step_end.unwrap_or(self.position);
@@ -142,12 +153,68 @@ impl Player {
 
     /// Reports that the page has applied all topics up to this clock of a status.
     ///
-    /// Without this, the topics for a slow page would fill a queue without a limit.
+    /// Without this, the topics for a slow page would fill a queue without a limit. A clock after the
+    /// position is from before a seek and has no effect.
     pub fn confirm_clock(&mut self, unix_milliseconds: i64) {
-        let start = UtcInstant::from_offset_date_time(self.replay.start().into());
-        let position = unix_milliseconds - start.unix_milliseconds();
-        let position = Duration::from_millis(position.try_into().unwrap_or_default());
-        self.confirmed = self.confirmed.max(position);
+        let position = self.position_at(unix_milliseconds);
+        if position <= self.position && !self.is_seeking() {
+            self.confirmed = self.confirmed.max(position);
+        }
+    }
+
+    /// Starts a seek to the last step at or before this UTC, or changes the target of the running
+    /// one.
+    ///
+    /// The playback continues after the seek if it runs now. The caller must then take the steps
+    /// with [`Player::next_seek_step()`].
+    pub fn seek(&mut self, unix_milliseconds: i64) {
+        let target = self.position_at(unix_milliseconds);
+        let target = target.min(self.replay.duration());
+        let shown = self.seek.as_ref().map_or(self.position, |seek| seek.shown);
+        self.seek = Some(Seek { target, shown });
+        self.step_end = None;
+    }
+
+    pub fn is_seeking(&self) -> bool {
+        self.seek.is_some()
+    }
+
+    /// Whether the target of the seek is before the position. The caller must then
+    /// [rewind](Player::rewind) the player, because the steps only go forward.
+    pub fn must_rewind(&self) -> bool {
+        let target = self.seek.as_ref().map(|seek| seek.target);
+        target.is_some_and(|target| target < self.position)
+    }
+
+    /// Returns to the start of the file, for a core that starts again. A seek continues.
+    pub fn rewind(&mut self) {
+        self.position = Duration::ZERO;
+        self.next_event = 0;
+        self.next_tick = Duration::ZERO;
+    }
+
+    /// Moves the mode clock to the next step of the seek. Returns `None` at the target.
+    pub fn next_seek_step(&mut self) -> Option<PlayerStep> {
+        let target = self.seek.as_ref()?.target;
+        let position = self.next_position().filter(|next| *next <= target)?;
+        Some(self.take_step(position))
+    }
+
+    /// Ends the seek and returns the status for the page, which then also has the new position.
+    ///
+    /// The page gets this status together with all other topics, so it counts as confirmed.
+    pub fn finish_seek(&mut self) -> ReplayStatus {
+        self.seek = None;
+        self.confirmed = self.position;
+        let next = self.next_position();
+        self.running = self
+            .running
+            .take()
+            .and(next)
+            .map(|_| Running::from(self.position));
+        let status = self.status();
+        self.published = Some(status.clone());
+        status
     }
 
     /// Waits until the next step is due and moves the mode clock to it.
@@ -173,6 +240,16 @@ impl Player {
             _ => return std::future::pending().await,
         };
 
+        let step = self.take_step(position);
+        if self.next_position().is_none() {
+            self.running = None;
+        }
+        self.finish_single_step();
+        step
+    }
+
+    /// Moves the mode clock to the position of the next tick or event and returns its inputs.
+    fn take_step(&mut self, position: Duration) -> PlayerStep {
         self.position = position;
         let mut step = PlayerStep {
             at: timestamp(position),
@@ -181,7 +258,7 @@ impl Player {
         };
         if self.next_tick == position {
             self.next_tick += TICK_INTERVAL;
-            step.utc = Some(self.utc());
+            step.utc = Some(self.utc(position));
         }
         if let Some(event) = self.replay.events().get(self.next_event)
             && event.at() == position
@@ -189,10 +266,6 @@ impl Player {
             self.next_event += 1;
             step.data = Some(Bytes::new(self.device_id, event.payload().as_ref()));
         }
-        if self.next_position().is_none() {
-            self.running = None;
-        }
-        self.finish_single_step();
         step
     }
 
@@ -204,18 +277,26 @@ impl Player {
         event.into_iter().chain(tick).min()
     }
 
-    fn utc(&self) -> UtcInstant {
-        let utc = self.replay.start() + self.position;
-        UtcInstant::from_offset_date_time(utc.into())
+    fn utc(&self, position: Duration) -> UtcInstant {
+        UtcInstant::from_offset_date_time((self.replay.start() + position).into())
+    }
+
+    /// Returns the position at a UTC in Unix milliseconds. A UTC before the file gives the start.
+    fn position_at(&self, unix_milliseconds: i64) -> Duration {
+        let position = unix_milliseconds - self.utc(Duration::ZERO).unix_milliseconds();
+        Duration::from_millis(position.try_into().unwrap_or_default())
     }
 
     pub fn status(&self) -> ReplayStatus {
+        let seek = self.seek.as_ref();
+        let shown = seek.map_or(self.position, |seek| seek.shown);
         ReplayStatus {
             file_name: self.file_name.clone(),
-            unix_milliseconds: self.utc().unix_milliseconds(),
+            unix_milliseconds: self.utc(shown).unix_milliseconds(),
+            seek_target: seek.map(|seek| self.utc(seek.target).unix_milliseconds()),
             playback: match self.running {
                 Some(_) => Playback::Playing,
-                None if self.next_position().is_some() => Playback::Paused,
+                None if self.is_seeking() || self.next_position().is_some() => Playback::Paused,
                 None => Playback::Ended,
             },
             speed: self.speed,
@@ -225,11 +306,11 @@ impl Player {
     /// Returns the status after a change that the pilot can see. The clock shows full seconds.
     pub fn changed_status(&mut self) -> Option<ReplayStatus> {
         let status = self.status();
-        let seconds = |status: &ReplayStatus| status.unix_milliseconds.div_euclid(1_000);
-        if self.published.as_ref().is_some_and(|published| {
-            (published.playback, published.speed, seconds(published))
-                == (status.playback, status.speed, seconds(&status))
-        }) {
+        let visible = |status: &ReplayStatus| {
+            let seconds = status.unix_milliseconds.div_euclid(1_000);
+            (status.playback, status.speed, status.seek_target, seconds)
+        };
+        if self.published.as_ref().map(visible) == Some(visible(&status)) {
             return None;
         }
         self.published = Some(status.clone());
@@ -244,7 +325,7 @@ fn timestamp(position: Duration) -> Timestamp {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use claims::{assert_err, assert_none, assert_ok, assert_some};
+    use claims::{assert_err, assert_none, assert_ok, assert_some, assert_some_eq};
     use time::Date;
 
     /// Has fixes at 12:00:00, 12:00:00.250, and 12:00:01.
@@ -432,11 +513,11 @@ mod tests {
             $GPRMC,120025.00,A,5049.38,N,00611.14,E,45.0,270.0,010126,,,A\r\n";
         let replay = assert_ok!(Replay::from_nmea(nmea.into(), Date::MIN));
         let mut player = Player::new("flight.nmea".to_owned(), replay, ExternalDeviceId(0));
-        player.confirm_clock(START + 25_000);
 
         let mut positions = Vec::new();
         for _ in 0..4 {
             positions.push(single_step(&mut player).await);
+            player.confirm_clock(player.status().unix_milliseconds);
         }
         assert_eq!(positions, [10_000, 10_050, 20_000, 25_000]);
         assert_eq!(player.status().playback, Playback::Ended);
@@ -498,5 +579,132 @@ mod tests {
             changes.extend(player.changed_status());
         }
         assert_eq!(changes, [player.status()]);
+    }
+
+    /// Has a fix each second from 12:00:00 to 12:00:30.
+    fn player_for_30_seconds() -> Player {
+        let fix = |second| {
+            format!("$GPRMC,1200{second:02}.00,A,5049.38,N,00611.16,E,45.0,270.0,010126,,,A\r\n")
+        };
+        let nmea: String = (0..=30).map(fix).collect();
+        let replay = assert_ok!(Replay::from_nmea(nmea.into(), Date::MIN));
+        Player::new("flight.nmea".to_owned(), replay, ExternalDeviceId(0))
+    }
+
+    /// Takes all steps of a seek and returns them with the status at its end.
+    fn finish_seek(player: &mut Player) -> (Vec<String>, ReplayStatus) {
+        if player.must_rewind() {
+            player.rewind();
+        }
+        let steps = std::iter::from_fn(|| player.next_seek_step());
+        let steps = steps.map(|step| format!("{step:?}")).collect();
+        (steps, player.finish_seek())
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn seek_takes_the_steps_of_the_playback_in_both_directions() {
+        let mut player = player_for_30_seconds();
+        player.set_playing(true);
+        let mut played = Vec::new();
+        while player.position < Duration::from_secs(5) {
+            played.push(format!("{:?}", player.next_step().await));
+        }
+
+        let mut player = player_for_30_seconds();
+        player.seek(START + 5_000);
+        let (forward, status) = finish_seek(&mut player);
+        assert_eq!(forward, played);
+        assert_eq!(status.unix_milliseconds, START + 5_000);
+
+        player.seek(START + 20_000);
+        finish_seek(&mut player);
+        // The last step before this time is the tick at 5 s.
+        player.seek(START + 5_099);
+        let (backward, status) = finish_seek(&mut player);
+        assert_eq!(backward, played);
+        assert_eq!(status.unix_milliseconds, START + 5_000);
+        assert_eq!(status.playback, Playback::Paused);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn seek_shows_the_old_clock_until_its_end() {
+        let mut player = player_for_30_seconds();
+        player.set_playing(true);
+        while player.position < Duration::from_secs(8) {
+            player.next_step().await;
+        }
+
+        player.seek(START + 20_000);
+        player.seek(START + 2_000);
+        player.rewind();
+        player.next_seek_step();
+
+        let status = player.status();
+        assert_eq!(status.unix_milliseconds, START + 8_000);
+        assert_some_eq!(status.seek_target, START + 2_000);
+        assert_eq!(status.playback, Playback::Playing);
+
+        let (_, status) = finish_seek(&mut player);
+        assert_eq!(status.unix_milliseconds, START + 2_000);
+        assert_none!(status.seek_target);
+        assert_none!(player.changed_status());
+        // The playback continues from the new position at its speed.
+        let start = Instant::now();
+        while player.position < Duration::from_secs(4) {
+            player.next_step().await;
+        }
+        assert_eq!(start.elapsed(), Duration::from_secs(2));
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn seek_sets_the_limit_for_the_confirmed_clock() {
+        for target in [15_000, 3_000] {
+            let mut player = player_for_30_seconds();
+            player.seek(START + 12_000);
+            finish_seek(&mut player);
+            player.seek(START + target);
+            finish_seek(&mut player);
+            // This confirmation was on its way during the seek.
+            player.confirm_clock(START + 18_000);
+
+            player.set_playing(true);
+            let limit = Duration::from_millis(target as u64 + 10_000);
+            while player.position < limit {
+                player.next_step().await;
+            }
+            assert_waits(&mut player).await;
+        }
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn replay_plays_again_after_a_seek_back_from_the_end() {
+        let mut player = player_for_30_seconds();
+        player.set_playing(true);
+        player.seek(START + 60_000);
+        let (_, status) = finish_seek(&mut player);
+        assert_eq!(status.unix_milliseconds, START + 30_000);
+        assert_eq!(status.playback, Playback::Ended);
+
+        player.seek(START);
+        assert_eq!(player.status().playback, Playback::Paused);
+        player.set_playing(true);
+        let (_, status) = finish_seek(&mut player);
+
+        assert_eq!(status.unix_milliseconds, START);
+        assert_eq!(status.playback, Playback::Playing);
+        assert_eq!(step(&mut player).await.0, 100);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn seek_ends_a_single_step_and_ignores_a_new_one() {
+        let mut player = player_for_30_seconds();
+        player.step();
+        player.seek(START + 10_000);
+        player.step();
+
+        let (_, status) = finish_seek(&mut player);
+
+        assert_eq!(status.unix_milliseconds, START + 10_000);
+        assert_waits(&mut player).await;
     }
 }

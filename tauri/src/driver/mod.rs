@@ -9,17 +9,18 @@ use tokio::runtime::Handle;
 use tokio::sync::{mpsc, oneshot};
 use updraft_core::{
     AircraftProfiles, AirspaceState, ConnectionSpec, Core, Effect, ExternalDeviceId, Input,
-    NavigationElevation, Pilots, PinnedTargetElevation, ReplayStatus, RestoreRecording,
-    RestoreValuesOfTheDay, SettingsSnapshot, TerrainElevation, Timestamp, Topic, Update,
-    UtcInstant, UtcTick, ValuesOfTheDay,
+    NavigationElevation, Pilots, PinnedTargetElevation, ReplayStatus, RestartWithSetup,
+    RestoreRecording, RestoreValuesOfTheDay, SettingsSnapshot, TerrainElevation, Timestamp, Topic,
+    Update, UtcInstant, UtcTick, ValuesOfTheDay,
 };
 
 /// Receives every emitted topic. Returns `false` once its consumer is
 /// gone, which is how the driver prunes dead subscribers.
 pub type Sink = Box<dyn Fn(&Topic) -> bool + Send>;
 
-/// Receives the current value of every topic at the start of a subscription.
-pub type StateSink = Box<dyn FnOnce(Vec<Topic>) + Send>;
+/// Receives the current value of every topic at the start of a subscription and after each seek of a
+/// replay.
+pub type StateSink = Box<dyn Fn(Vec<Topic>) + Send>;
 
 pub type StopFn = Box<dyn FnOnce() + Send>;
 
@@ -180,6 +181,9 @@ impl DriverHandle {
 
     /// Registers a sink that receives only changes. `state` receives the current values of all
     /// topics in one call before the first change.
+    ///
+    /// During a seek of a replay, the sink receives only [`Topic::Replay`]. `state` then receives
+    /// all topics again.
     pub fn subscribe_with_state(&self, state: StateSink, sink: Sink) {
         let _ = self.messages.send(Message::Subscribe(Some(state), sink));
     }
@@ -198,14 +202,30 @@ impl DriverHandle {
 impl<I: Input> ErasedInput for Request<I> {
     fn run(self: Box<Self>, driver: &mut DriverState, at: Timestamp) {
         let Request { input, reply } = *self;
+        if let Some(setup) = &mut driver.setup {
+            setup.apply(input.clone(), at);
+        }
         let response = driver.apply(input, at);
         let _ = reply.send(response);
     }
 }
 
+/// Runs the steps of a seek between two checks for new messages. They take a few milliseconds.
+const SEEK_STEPS: usize = 1_000;
+
+struct Subscriber {
+    state: Option<StateSink>,
+    sink: Sink,
+}
+
 struct DriverState {
     core: Core,
-    sinks: Vec<Sink>,
+    /// Receives each input of the pilot and no data of the file, so that a replay can go back. See
+    /// [`RestartWithSetup`]. It is `None` in normal mode.
+    setup: Option<Core>,
+    subscribers: Vec<Subscriber>,
+    /// Whether a seek runs. Subscribers with a [`StateSink`] then get no changes.
+    seeking: bool,
     transports: ActiveTransports,
     callbacks: Callbacks,
     handle: DriverHandle,
@@ -219,10 +239,89 @@ impl DriverState {
         }
         Self {
             core,
-            sinks: Vec::new(),
+            setup: None,
+            subscribers: Vec::new(),
+            seeking: false,
             transports: ActiveTransports::default(),
             callbacks,
             handle,
+        }
+    }
+
+    /// Creates the state of a replay. `setup` has not received data of the file.
+    fn replay(mut setup: Core, callbacks: Callbacks, handle: DriverHandle) -> Self {
+        let core = setup.apply(RestartWithSetup, Timestamp::default()).response;
+        Self {
+            setup: Some(setup),
+            ..Self::new(core, callbacks, handle)
+        }
+    }
+
+    fn apply_step(&mut self, step: PlayerStep) {
+        let PlayerStep { at, utc, data } = step;
+        if let Some(utc) = utc {
+            self.apply(UtcTick::new(utc), at);
+        }
+        if let Some(data) = data {
+            self.apply(data, at);
+        }
+    }
+
+    /// Runs the seek of the player until its end.
+    ///
+    /// A new seek replaces the running one, and the other controls apply at once. Returns the inputs
+    /// and the subscriptions that arrived in the meantime, or `None` when the driver must stop.
+    fn seek(
+        &mut self,
+        player: &mut Player,
+        receiver: &mut mpsc::UnboundedReceiver<Message>,
+    ) -> Option<Vec<Message>> {
+        let mut waiting = Vec::new();
+        // The terrain files of a core that started again, see `ElevationLookups::file_changes()`.
+        let mut files = None;
+        self.seeking = true;
+        loop {
+            while let Ok(message) = receiver.try_recv() {
+                match message {
+                    Message::Player(control) => control(player),
+                    Message::Stop => return None,
+                    Message::Input(_) | Message::Subscribe(..) => waiting.push(message),
+                }
+            }
+            self.publish_status(player);
+
+            if player.must_rewind() || self.terrain_changed_since(files) {
+                files = Some(self.callbacks.elevations.file_changes());
+                player.rewind();
+                self.restart();
+            }
+            let steps = std::iter::from_fn(|| player.next_seek_step());
+            let steps = steps.take(SEEK_STEPS).map(|step| self.apply_step(step));
+            if steps.count() < SEEK_STEPS && !self.terrain_changed_since(files) {
+                break;
+            }
+        }
+        self.seeking = false;
+        let topics = self.topics(Some(player.finish_seek()));
+        for state in self.subscribers.iter().filter_map(|it| it.state.as_ref()) {
+            state(topics.clone());
+        }
+        Some(waiting)
+    }
+
+    /// Whether the terrain files changed since `files`, which is `None` when this does not matter.
+    fn terrain_changed_since(&self, files: Option<u64>) -> bool {
+        files.is_some_and(|files| files != self.callbacks.elevations.file_changes())
+    }
+
+    /// Replaces the core of a replay with one that has the setup and no data of the file.
+    fn restart(&mut self) {
+        let setup = self.setup.as_mut().expect("only a replay goes back");
+        self.core = setup.apply(RestartWithSetup, Timestamp::default()).response;
+        self.callbacks.elevations.restart();
+        for topic in self.core.topics() {
+            self.callbacks.elevations.observe(&topic);
+            self.publish(&topic);
         }
     }
 
@@ -273,18 +372,52 @@ impl DriverState {
 
     /// `replay` is the status of the replay, or `None` in normal mode.
     fn subscribe(&mut self, state: Option<StateSink>, sink: Sink, replay: Option<ReplayStatus>) {
-        let mut topics = self.core.topics();
-        topics.push(Topic::Replay(replay));
-        match state {
+        let topics = self.topics(replay);
+        match &state {
             Some(state) => state(topics),
             None if !topics.iter().all(&sink) => return,
             None => {}
         }
-        self.sinks.push(sink);
+        self.subscribers.push(Subscriber { state, sink });
+    }
+
+    /// Returns the current value of every topic. `replay` is the status of the replay, or `None` in
+    /// normal mode.
+    fn topics(&self, replay: Option<ReplayStatus>) -> Vec<Topic> {
+        let mut topics = self.core.topics();
+        topics.push(Topic::Replay(replay));
+        topics
     }
 
     fn publish(&mut self, topic: &Topic) {
-        self.sinks.retain(|sink| sink(topic));
+        self.subscribers.retain(|Subscriber { state, sink }| {
+            let waits_for_state = self.seeking && state.is_some();
+            waits_for_state || sink(topic)
+        });
+    }
+
+    /// Publishes a changed status of a replay to all subscribers, also during a seek.
+    fn publish_status(&mut self, player: &mut Player) {
+        if let Some(status) = player.changed_status() {
+            let topic = Topic::Replay(Some(status));
+            self.subscribers
+                .retain(|subscriber| (subscriber.sink)(&topic));
+        }
+    }
+
+    /// Handles a message. Returns `false` when the driver must stop.
+    fn handle(&mut self, message: Message, clock: &mut Clock) -> bool {
+        match message {
+            Message::Input(input) => input.run(self, clock.now()),
+            Message::Subscribe(state, sink) => self.subscribe(state, sink, clock.replay_status()),
+            Message::Player(control) => {
+                if let Clock::Replay(player) = clock {
+                    control(player);
+                }
+            }
+            Message::Stop => return false,
+        }
+        true
     }
 
     fn dispatch(&mut self, effect: Effect) {
@@ -413,20 +546,21 @@ impl Driver {
 
     /// Starts the driver of a replay on its own thread. The playback is paused.
     ///
-    /// `core` has the setup for the replay. `runtime` must outlive the driver.
+    /// `setup` has the setup for the replay and the device that supplies the data of the file. It
+    /// must not have flight data. `runtime` must outlive the driver.
     ///
     /// # Errors
     ///
     /// Returns an error when the operating system cannot start the thread.
     pub fn start_replay(
-        core: Core,
+        setup: Core,
         callbacks: Callbacks,
         player: Player,
         runtime: Handle,
     ) -> std::io::Result<DriverHandle> {
         let (messages, receiver) = mpsc::unbounded_channel();
         let handle = DriverHandle { messages };
-        let state = DriverState::new(core, callbacks, handle.clone());
+        let state = DriverState::replay(setup, callbacks, handle.clone());
         let thread = std::thread::Builder::new().name("replay-driver".to_owned());
         thread.spawn(move || {
             runtime.block_on(Self::run(state, Clock::Replay(Box::new(player)), receiver))
@@ -485,35 +619,29 @@ impl Driver {
     ) {
         loop {
             tokio::select! {
-                PlayerStep { at, utc, data } = clock.next_step() => {
-                    if let Some(utc) = utc {
-                        state.apply(UtcTick::new(utc), at);
-                    }
-                    if let Some(data) = data {
-                        state.apply(data, at);
-                    }
-                }
+                step = clock.next_step() => state.apply_step(step),
                 () = state.callbacks.elevations.changed() => state.look_up_elevations(clock.now()),
-                message = receiver.recv() => match message {
-                    Some(Message::Input(input)) => input.run(&mut state, clock.now()),
-                    Some(Message::Subscribe(state_sink, sink)) => {
-                        state.subscribe(state_sink, sink, clock.replay_status());
-                    }
-                    Some(Message::Player(control)) => {
-                        if let Clock::Replay(player) = &mut clock {
-                            control(player);
-                        }
-                    }
+                message = receiver.recv() => {
                     // The driver holds its own handle, so `recv()` does not return `None`.
-                    Some(Message::Stop) | None => return,
+                    if !message.is_some_and(|message| state.handle(message, &mut clock)) {
+                        return;
+                    }
                 }
+            }
+            let Clock::Replay(player) = &mut clock else {
+                continue;
+            };
+            if player.is_seeking() {
+                let Some(waiting) = state.seek(player, &mut receiver) else {
+                    return;
+                };
+                for message in waiting {
+                    state.handle(message, &mut clock);
+                }
+                continue;
             }
             // The status follows the topics of its step, so the shown clock is never ahead of them.
-            if let Clock::Replay(player) = &mut clock
-                && let Some(status) = player.changed_status()
-            {
-                state.publish(&Topic::Replay(Some(status)));
-            }
+            state.publish_status(player);
         }
     }
 }

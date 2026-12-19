@@ -9,6 +9,7 @@
   const status: ReplayStatus = {
     fileName: 'Flight.igc',
     unixMilliseconds: Date.UTC(2026, 6, 4, 12, 39, 32),
+    seekTarget: null,
     playback: 'playing',
     speed: 1,
   };

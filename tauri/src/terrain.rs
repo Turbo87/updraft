@@ -2,6 +2,7 @@ use self::commands::TerrainStatus;
 use crate::enroute::{CatalogEntry, download::DownloadFile};
 use anyhow::{Context, Result, ensure};
 use std::collections::BTreeMap;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, Weak};
 use std::{
     fs,
@@ -29,8 +30,9 @@ pub struct Terrain {
     reader: Arc<Mutex<TerrainReader>>,
     /// Serve the elevation lookups of the overlays. They get the same changes as `reader`.
     ///
-    /// An overlay drops its reader when it ends.
-    overlay_readers: Vec<Weak<Mutex<TerrainReader>>>,
+    /// An overlay drops its reader when it ends. The number counts the changes of the files. It
+    /// changes only while the reader is locked, so a lookup can check it without a gap.
+    overlay_readers: Vec<(Weak<Mutex<TerrainReader>>, Arc<AtomicU64>)>,
     /// Serves the map tiles. It has its own lock, so tile reads do not delay elevation lookups.
     ///
     /// Do not lock [`Terrain`] while this reader is locked. Each generation has a new reader.
@@ -210,16 +212,21 @@ impl Terrain {
 
     /// Closes a file in all readers. Waits for running lookups and a running tile read.
     fn close(&mut self, name: &str) {
-        for reader in self.overlay_readers() {
-            lock_reader(&reader).remove(name);
-        }
+        self.change_overlay_files(|files| files.remove(name));
         lock_reader(&self.reader).remove(name);
         lock_reader(&self.map_reader).remove(name);
     }
 
-    /// Returns the readers of the overlays that still run.
-    fn overlay_readers(&self) -> impl Iterator<Item = Arc<Mutex<TerrainReader>>> {
-        self.overlay_readers.iter().filter_map(Weak::upgrade)
+    /// Changes the files of each overlay that still runs.
+    fn change_overlay_files(&self, change: impl Fn(&mut TerrainReader)) {
+        for (reader, changes) in &self.overlay_readers {
+            let Some(reader) = reader.upgrade() else {
+                continue;
+            };
+            let mut reader = lock_reader(&reader);
+            change(&mut reader);
+            changes.fetch_add(1, Ordering::Relaxed);
+        }
     }
 
     /// Opens the active files for an overlay.
@@ -257,11 +264,8 @@ impl Terrain {
         // Lookups use the previous files until here, so they do not wait for the new ones.
         std::mem::swap(&mut *lock_reader(&self.reader), &mut reader);
         self.overlay_readers
-            .retain(|reader| reader.strong_count() > 0);
-        for reader in self.overlay_readers() {
-            let files = self.open_overlay_files();
-            *lock_reader(&reader) = files;
-        }
+            .retain(|(reader, _)| reader.strong_count() > 0);
+        self.change_overlay_files(|files| *files = self.open_overlay_files());
         // Waiting tile requests keep the old map reader. It must not give them
         // tiles of the new generation, so it stays empty.
         let map_reader = Arc::new(Mutex::new(map_reader));

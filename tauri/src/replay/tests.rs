@@ -10,7 +10,9 @@ use crate::task::TaskFile;
 use crate::terrain::tests::{elevation_webp, write_terrain};
 use crate::test_support::{capture_channels, invoke, modes};
 use crate::trail_resource::trail_resource_response;
-use claims::{assert_err, assert_lt, assert_ok, assert_ok_eq, assert_some};
+use claims::{
+    assert_err, assert_gt, assert_lt, assert_ok, assert_ok_eq, assert_some, assert_some_eq,
+};
 use serde_json::{Value, json};
 use std::collections::VecDeque;
 use std::sync::mpsc;
@@ -164,6 +166,7 @@ impl TestApp {
                 set_replay_playing,
                 set_replay_speed,
                 step_replay,
+                seek_replay,
                 confirm_replay_clock,
                 stop_replay,
             ])
@@ -256,6 +259,7 @@ async fn replay_starts_with_the_setup_of_normal_mode_and_plays() {
     let paused = json!({
         "fileName": "Flight.nmea",
         "unixMilliseconds": START,
+        "seekTarget": null,
         "playback": "paused",
         "speed": 1,
     });
@@ -545,19 +549,21 @@ async fn profile_resource_serves_the_complete_file_until_the_replay_ends() {
 }
 
 impl TestApp {
+    /// Returns the current value of each topic in a mode.
+    async fn topics(&self, mode: u32) -> Vec<Value> {
+        let modes = self.app.state::<Arc<Modes>>();
+        let driver = assert_some!(modes.driver(assert_ok!(mode.to_string().parse())));
+        let (sender, mut states) = tokio::sync::mpsc::unbounded_channel();
+        let state_sink = Box::new(move |topics: Vec<Topic>| sender.send(topics).unwrap());
+        driver.subscribe_with_state(state_sink, Box::new(|_| false));
+        let state = json!(assert_some!(states.recv().await));
+        assert_some!(state.as_array()).clone()
+    }
+
     /// Returns the current value of a topic in normal mode and in the first replay.
     async fn in_both_modes(&self, topic: &str) -> [Value; 2] {
-        let modes = self.app.state::<Arc<Modes>>();
-        let replay = assert_some!(modes.driver(assert_ok!("1".parse())));
-        let mut values = Vec::new();
-        for driver in [&self.normal, &replay] {
-            let (sender, state) = tokio::sync::oneshot::channel();
-            let state_sink = Box::new(move |topics: Vec<Topic>| sender.send(topics).unwrap());
-            driver.subscribe_with_state(state_sink, Box::new(|_| false));
-            let state = json!(assert_ok!(state.await));
-            values.push(value(assert_some!(state.as_array()), topic).clone());
-        }
-        assert_ok!(values.try_into())
+        let [normal, replay] = [self.topics(0).await, self.topics(1).await];
+        [normal, replay].map(|topics| value(&topics, topic).clone())
     }
 
     /// Returns what the app saved since the last call.
@@ -721,4 +727,254 @@ async fn replay_rejects_the_commands_for_devices_the_flight_and_live_traffic() {
         assert_eq!(error, json!("Not available in a replay"), "{command}");
     }
     assert!(!ogn.has_viewport());
+}
+
+/// The first 2 minutes of a recorded flight with traffic.
+fn recorded_flight() -> String {
+    let nmea = include_str!("../../../testdata/flight_1.nmea");
+    let first = assert_some!(nmea.lines().find(|line| line.starts_with("$GPRMC")));
+    let seconds = |line: &str| -> Option<u32> {
+        let time = line.strip_prefix("$GPRMC,")?.get(..6)?;
+        let part = |range: std::ops::Range<usize>| time.get(range)?.parse::<u32>().ok();
+        Some(part(0..2)? * 3_600 + part(2..4)? * 60 + part(4..6)?)
+    };
+    let end = assert_some!(seconds(first)) + 120;
+    let lines = nmea.split_inclusive('\n');
+    lines
+        .take_while(|line| seconds(line).is_none_or(|it| it <= end))
+        .collect()
+}
+
+impl TestApp {
+    fn seek(&self, mode: u32, unix_milliseconds: i64) {
+        let target = json!({ "unixMilliseconds": unix_milliseconds });
+        assert_ok!(self.in_mode(mode, "seek_replay", target));
+    }
+
+    /// Pauses a replay and returns its clock.
+    fn pause(&self, mode: u32) -> i64 {
+        let playing = json!({ "playing": false });
+        assert_ok!(self.in_mode(mode, "set_replay_playing", playing));
+        self.next_topic("replay", |status| {
+            let paused = status["playback"] == "paused";
+            paused.then(|| assert_some!(status["unixMilliseconds"].as_i64()))
+        })
+    }
+
+    /// Returns all topics and the trail of a paused replay after the contest calculation.
+    async fn finished_state(&self, mode: u32) -> (Vec<Value>, Vec<Value>) {
+        let modes = self.app.state::<Arc<Modes>>();
+        let trail = assert_some!(modes.overlay_trail(assert_ok!(mode.to_string().parse())));
+        let trail: Vec<_> = trail.iter().map(|sample| json!(sample)).collect();
+        let newest = &assert_some!(trail.last())["unixMilliseconds"];
+        let calculated = async {
+            loop {
+                let topics = self.topics(mode).await;
+                if &value(&topics, "contest")["result"]["lastFix"] == newest {
+                    return topics;
+                }
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
+        };
+        (
+            assert_ok!(tokio::time::timeout(PATIENCE, calculated).await),
+            trail,
+        )
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn seek_in_both_directions_gives_the_state_of_the_playback() {
+    let directory = assert_ok!(tempfile::tempdir());
+    let path = directory.path().join("enroute/Europe/a.terrain");
+    assert_ok!(std::fs::create_dir_all(path.parent().unwrap()));
+    write_terrain(&path, &[(0, 0, 0, &elevation_webp(100))]);
+    let app = TestApp::new(assert_ok!(Terrain::load(directory.path())));
+    let waypoint = |name: &str, latitude: f64| {
+        json!({
+            "type": "waypoint",
+            "name": name,
+            "latitudeDegrees": latitude,
+            "longitudeDegrees": 6.2,
+            "elevationMeters": 200.,
+        })
+    };
+    for (name, latitude) in [("Start", 50.8), ("Turn", 50.9), ("Finish", 51.)] {
+        let command = json!({ "type": "add", "target": waypoint(name, latitude) });
+        assert_ok!(app.in_mode(0, "change_task", json!({ "command": command })));
+    }
+    let select = json!({ "type": "select", "id": 1 });
+    assert_ok!(app.in_mode(0, "change_task", json!({ "command": select })));
+    let position =
+        json!({ "type": "mapPosition", "latitudeDegrees": 50.7, "longitudeDegrees": 6.1 });
+    assert_ok!(app.in_mode(0, "pin_target", json!({ "target": position })));
+    let flight = recorded_flight();
+
+    assert_ok!(app.open("Flight.nmea", &flight));
+    let start = assert_some!(value(&app.next_state(1), "replay")["unixMilliseconds"].as_i64());
+    assert_ok!(app.in_mode(1, "set_replay_speed", json!({ "speed": 50 })));
+    app.next_topic("replay", |status| {
+        let clock = json!({ "unixMilliseconds": status["unixMilliseconds"] });
+        assert_ok!(app.in_mode(1, "confirm_replay_clock", clock));
+        (status["unixMilliseconds"].as_i64() > Some(start + 60_000)).then_some(())
+    });
+    let clock = app.pause(1);
+    let played = app.finished_state(1).await;
+    assert_ne!(value(&played.0, "traffic")["value"], json!([]));
+    assert_some!(value(&played.0, "instruments")["altitudeAgl"]["meters"].as_f64());
+
+    app.seek(1, i64::MAX);
+    let state = app.next_state(1);
+    assert_eq!(value(&state, "replay")["playback"], "ended");
+    app.seek(1, clock);
+    app.next_state(1);
+    let backward = app.finished_state(1).await;
+
+    assert_ok!(app.open("Flight.nmea", &flight));
+    app.next_state(2);
+    assert_ok!(app.in_mode(2, "set_replay_speed", json!({ "speed": 50 })));
+    app.pause(2);
+    app.seek(2, clock);
+    app.next_state(2);
+    let forward = app.finished_state(2).await;
+
+    for (name, sought) in [("backward", backward), ("forward", forward)] {
+        for (played, sought) in played.0.iter().zip(&sought.0) {
+            assert_eq!(sought, played, "{name}");
+        }
+        assert_eq!(sought.1, played.1, "{name}");
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn page_gets_one_state_after_a_seek_and_then_the_waiting_commands() {
+    let app = TestApp::new(Terrain::default());
+    assert_ok!(app.open("Flight.nmea", FLIGHT));
+    app.next_state(1);
+    let before = app.pause(1);
+
+    for target in [1_800_000, 600_000, 3_600_000] {
+        app.seek(1, START + target);
+    }
+    let modes = app.app.state::<Arc<Modes>>();
+    let driver = assert_some!(modes.driver(assert_ok!("1".parse())));
+    let commands = tokio::join!(set_qnh(&driver, 1000.), set_qnh(&driver, 1010.));
+    assert_eq!(commands, ((), ()));
+
+    let mut targets = Vec::new();
+    let state = app.next(|message| {
+        if message["type"] == "state" {
+            return Some(assert_some!(message["topics"].as_array()).clone());
+        }
+        assert_eq!(message["topic"], "replay", "{message}");
+        let status = &message["value"];
+        assert_eq!(status["unixMilliseconds"], before);
+        targets.push(assert_some!(status["seekTarget"].as_i64()) - START);
+        None
+    });
+    assert_some_eq!(targets.last().copied(), 3_600_000);
+    assert_eq!(
+        value(&state, "replay")["unixMilliseconds"],
+        START + 3_600_000
+    );
+    assert_eq!(value(&state, "replay")["seekTarget"], Value::Null);
+    assert_eq!(value(&state, "qnh"), 1013.);
+    for qnh in [1000., 1010.] {
+        let message = assert_ok!(app.messages.recv_timeout(PATIENCE));
+        assert_eq!(
+            (&message["topic"], &message["value"]),
+            (&json!("qnh"), &json!(qnh))
+        );
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn backward_seek_applies_the_choices_of_the_pilot_from_the_start() {
+    let app = TestApp::new(Terrain::default());
+    assert_ok!(app.open("Flight.nmea", FLIGHT));
+    app.next_state(1);
+    app.pause(1);
+    app.seek(1, START + 3_600_000);
+    app.next_state(1);
+    assert_ok!(app.in_mode(1, "set_qnh", json!({ "qnh": 1020. })));
+    let compensation = json!({ "type": "trailLength", "length": 10 });
+    assert_ok!(app.in_mode(1, "change_setting", json!({ "change": compensation })));
+
+    app.seek(1, START);
+
+    let state = app.next_state(1);
+    assert_eq!(value(&state, "replay")["unixMilliseconds"], START);
+    assert_eq!(value(&state, "qnh"), 1020.);
+    assert_eq!(value(&state, "settings")["trailLength"], 10);
+    assert_eq!(value(&state, "trail")["sample"]["unixMilliseconds"], START);
+    let trail = app
+        .app
+        .state::<Arc<Modes>>()
+        .overlay_trail(assert_ok!("1".parse()));
+    assert_eq!(assert_some!(trail).len(), 1);
+    assert_eq!(app.saved().len(), 1);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn terrain_change_during_a_backward_seek_applies_from_the_start() {
+    let directory = assert_ok!(tempfile::tempdir());
+    let name = "enroute/Europe/a.terrain";
+    let path = directory.path().join(name);
+    assert_ok!(std::fs::create_dir_all(path.parent().unwrap()));
+    write_terrain(&path, &[(0, 0, 0, &elevation_webp(100))]);
+    let app = TestApp::new(assert_ok!(Terrain::load(directory.path())));
+    assert_ok!(app.open("Flight.nmea", &recorded_flight()));
+    let state = app.next_state(1);
+    let start = assert_some!(value(&state, "replay")["unixMilliseconds"].as_i64());
+    app.seek(1, i64::MAX);
+    app.next_state(1);
+    let modes = app.app.state::<Arc<Modes>>();
+    let mode = assert_ok!("1".parse());
+    // Without terrain, the AGL altitude of a sample is the altitude above MSL.
+    let samples_with_terrain = || {
+        let trail = assert_some!(modes.overlay_trail(mode));
+        let samples = trail.iter();
+        samples
+            .filter(|sample| sample.altitude_agl_meters != sample.altitude_msl_meters)
+            .count()
+    };
+    assert_gt!(samples_with_terrain(), 100);
+
+    // The driver calls this sink in the middle of the seek.
+    let terrain = app.app.state::<Arc<Mutex<Terrain>>>().inner().clone();
+    let samples = Mutex::new(0);
+    assert_some!(modes.driver(mode)).subscribe(Box::new(move |topic| {
+        let Topic::Trail(Some(_)) = topic else {
+            return true;
+        };
+        *samples.lock().unwrap() += 1;
+        if *samples.lock().unwrap() == 50 {
+            assert_ok!(terrain.lock().unwrap().set_enabled(name, false));
+        }
+        true
+    }));
+    app.seek(1, start + 100_000);
+
+    app.next_state(1);
+    assert_eq!(samples_with_terrain(), 0);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn replay_ends_during_a_seek() {
+    let app = TestApp::new(Terrain::default());
+    assert_ok!(app.open("Flight.nmea", FLIGHT));
+    app.next_state(1);
+    let modes = app.app.state::<Arc<Modes>>();
+    let driver = assert_some!(modes.driver(assert_ok!("1".parse())));
+
+    app.seek(1, START + 3_600_000);
+    assert_ok!(app.in_mode(1, "stop_replay", json!({})));
+
+    app.next_state(0);
+    let stopped = async {
+        while driver.is_running() {
+            tokio::time::sleep(Duration::from_millis(1)).await;
+        }
+    };
+    assert_ok!(tokio::time::timeout(PATIENCE, stopped).await);
 }

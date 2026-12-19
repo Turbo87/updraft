@@ -99,6 +99,16 @@ pub struct Core {
     device_utc: Option<Timed<UtcInstant>>,
     /// The solar position and the UTC of its calculation, in full minutes since the Unix epoch.
     solar_position: Option<(i64, updraft_sun::SolarPosition)>,
+    /// The values after the last input, or `None` before the first input.
+    published: Option<PublishedValues>,
+}
+
+/// The values that [`Core::apply()`] publishes when an input changes them.
+#[derive(Debug)]
+struct PublishedValues {
+    navigation: Option<crate::Navigation>,
+    pinned_targets: Vec<crate::PinnedTarget>,
+    task: crate::PublishedTask,
 }
 
 impl Core {
@@ -169,6 +179,7 @@ impl Core {
             terrain_elevation: None,
             device_utc: None,
             solar_position: None,
+            published: None,
         }
     }
 
@@ -177,10 +188,15 @@ impl Core {
     /// `at` is supplied by the shell rather than read, which is what keeps
     /// the core deterministic.
     pub fn apply<I: Input>(&mut self, input: I, at: Timestamp) -> Update<I::Response> {
-        let before_task = self.task.snapshot();
+        // Only this function changes a core that has received an input, so the values of the last
+        // input are still correct.
+        let before = self.published.take();
+        let before = before.unwrap_or_else(|| PublishedValues {
+            navigation: self.navigation(),
+            pinned_targets: self.pinned_targets(),
+            task: self.task.snapshot(),
+        });
         let before_recents = self.recent_targets.clone();
-        let before_pins = self.pinned_targets();
-        let before = self.navigation();
         let before_question = self.flight_boundary_question;
         let mut update = input.apply_to(self, at);
         update.effects.extend(self.hide_own_traffic(at));
@@ -199,9 +215,10 @@ impl Core {
                 self.pinned_targets.remember_report(target, report);
             }
         }
-        let after = self.navigation();
-        if before != after {
-            update.effects.push(Effect::Emit(Topic::Navigation(after)));
+        let navigation = self.navigation();
+        if before.navigation != navigation {
+            let topic = Topic::Navigation(navigation.clone());
+            update.effects.push(Effect::Emit(topic));
         }
         self.pinned_targets
             .update_reports(&self.traffic, &self.flarmnet, at);
@@ -210,16 +227,14 @@ impl Core {
                 self.recent_targets.clone(),
             )));
         }
-        if before_task != self.task.snapshot() {
-            update
-                .effects
-                .push(Effect::Emit(Topic::Task(self.task.snapshot())));
+        let task = self.task.snapshot();
+        if before.task != task {
+            update.effects.push(Effect::Emit(Topic::Task(task.clone())));
         }
-        let after_pins = self.pinned_targets();
-        if before_pins != after_pins {
-            update
-                .effects
-                .push(Effect::Emit(Topic::PinnedTargets(after_pins)));
+        let pinned_targets = self.pinned_targets();
+        if before.pinned_targets != pinned_targets {
+            let topic = Topic::PinnedTargets(pinned_targets.clone());
+            update.effects.push(Effect::Emit(topic));
         }
         if before_question != self.flight_boundary_question {
             let topic = Topic::FlightBoundaryQuestion(self.flight_boundary_question);
@@ -227,6 +242,11 @@ impl Core {
         }
         update.effects.extend(self.recording_effects());
         update.effects.extend(self.persist_values_of_the_day());
+        self.published = Some(PublishedValues {
+            navigation,
+            pinned_targets,
+            task,
+        });
         update
     }
 

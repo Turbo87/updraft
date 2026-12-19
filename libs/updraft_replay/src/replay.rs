@@ -50,24 +50,31 @@ impl ReplayEvent {
     ///
     /// This parses the payload.
     pub fn has_fix(&self) -> bool {
-        let mut input = self.payload.as_ref();
-        loop {
-            let has_position = match parse(&mut input) {
-                Step::Frame(Message::Rmc(rmc)) => {
-                    let valid = rmc.status == RmcStatus::Active
-                        && rmc.mode != Some(PositioningMode::NotValid);
-                    valid && rmc.position.is_some()
-                }
-                Step::Frame(Message::Gga(gga)) => {
-                    gga.fix_quality != GgaFixQuality::Invalid && gga.position.is_some()
-                }
-                Step::Frame(_) | Step::Rejected(_) => false,
-                Step::Incomplete => return false,
-            };
-            if has_position {
-                return true;
+        self.messages().any(|message| match message {
+            Message::Rmc(rmc) => {
+                let valid =
+                    rmc.status == RmcStatus::Active && rmc.mode != Some(PositioningMode::NotValid);
+                valid && rmc.position.is_some()
             }
-        }
+            Message::Gga(gga) => {
+                gga.fix_quality != GgaFixQuality::Invalid && gga.position.is_some()
+            }
+            _ => false,
+        })
+    }
+
+    /// Parses the valid sentences in the payload.
+    pub(crate) fn messages(&self) -> impl Iterator<Item = Message> {
+        let mut input = self.payload.as_ref();
+        std::iter::from_fn(move || {
+            loop {
+                match parse(&mut input) {
+                    Step::Frame(message) => return Some(message),
+                    Step::Rejected(_) => {}
+                    Step::Incomplete => return None,
+                }
+            }
+        })
     }
 }
 

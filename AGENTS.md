@@ -31,6 +31,13 @@ Implement the smallest solution that meets the current requirement. Do not add g
 
 Introduce one new concept at a time. Keep each commit independently understandable and reviewable.
 
+## Context budget
+
+Each tool result stays in the context, and each later request sends it again.
+
+- **One slice for each thread.** A slice is one pull request with its review fixes, or one investigation. When a slice is complete and the next one is clear, propose a new thread to the user and write its prompt. The prompt gives the goal, the decisions, the open points, and the links to the issue and the pull requests. Continue in the same thread if the user prefers it.
+- **Subagents read bulky sources.** When you need only some values from a flight manual, another PDF, OCR text, or a long log, give the source to a subagent and name the values. Ask for each value with its page or line and a short quote, so that you can check it.
+
 ## Svelte
 
 Declare component props in an explicit named type or interface. Do not use inline object types in `$props()` declarations.

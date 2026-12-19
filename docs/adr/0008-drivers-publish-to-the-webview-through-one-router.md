@@ -28,9 +28,14 @@ before it, because Tauri has a queue of its own.
 
 - A command goes to the mode that the pilot saw when they gave it. The shell
   rejects the command when that mode has ended.
-- The queue has no size limit. It grows while the webview does not accept the
-  topics of the shown mode. A switch discards the topics of the previous mode that
-  still wait in this queue.
+- The queue has no size limit. In normal mode, it grows while the webview does not
+  accept the topics.
+- A replay at 50x can produce topics faster than a slow phone shows them. In a test
+  with a throttled webview on an Android emulator, the queue grew until the app
+  crashed. The webview therefore confirms each clock of a replay, and the mode clock
+  waits when it is 10 s ahead. This wait is harmless, because the mode clock also
+  supplies the timestamps of the inputs.
+- A switch discards the topics of the previous mode that still wait in the queue.
 - `Channel::send()` of Tauri 2.13 only adds the message to another queue without a
   limit. The router cannot discard a message there. Tauri keeps the order, so these
   topics of the previous mode arrive before the full state of the target mode.

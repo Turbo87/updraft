@@ -109,6 +109,14 @@ pub fn set_replay_speed(speed: NonZeroU32, mode: CommandMode) {
     mode.driver.set_speed(speed);
 }
 
+/// Reports that the page has applied all topics up to a clock of the `replay` topic.
+///
+/// The mode clock waits when it is too far ahead of this.
+#[tauri::command]
+pub fn confirm_replay_clock(unix_milliseconds: i64, mode: CommandMode) {
+    mode.driver.confirm_clock(unix_milliseconds);
+}
+
 /// Ends the replay and shows normal mode.
 #[tauri::command]
 pub fn stop_replay(mode: CommandMode, modes: tauri::State<'_, Arc<Modes>>) {

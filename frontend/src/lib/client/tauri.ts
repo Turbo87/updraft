@@ -423,9 +423,10 @@ export class TauriClient implements UpdraftClient {
   subscribe(onTopics: TopicListener): () => void {
     let channel = new Channel<TopicMessage>();
     channel.onmessage = (message) => {
-      if (message.type === 'topic') return onTopics([message], false);
-      this.#mode = message.mode;
-      onTopics(message.topics, true);
+      let topics = message.type === 'state' ? message.topics : [message];
+      if (message.type === 'state') this.#mode = message.mode;
+      onTopics(topics, message.type === 'state');
+      topics.forEach((topic) => this.#confirmReplayClock(topic));
     };
 
     let closed = false;
@@ -439,6 +440,14 @@ export class TauriClient implements UpdraftClient {
       closed = true;
       channel.onmessage = () => {};
     };
+  }
+
+  /** Tells the replay that the page has applied all topics up to this clock. */
+  #confirmReplayClock(topic: Topic): void {
+    if (topic.topic !== 'replay' || !topic.value) return;
+    let { unixMilliseconds } = topic.value;
+    // The command only fails when the replay has ended, and then nothing waits for it.
+    this.#invoke('confirm_replay_clock', { unixMilliseconds }).catch(() => {});
   }
 
   async getTrail(since: number): Promise<TrailSample[]> {

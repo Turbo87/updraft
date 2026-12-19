@@ -439,3 +439,28 @@ it('names the mode of the latest state in commands', async () => {
     expect(mocks.invoke).toHaveBeenLastCalledWith('set_bugs', { bugs: 10, mode });
   }
 });
+
+it('confirms each clock of a replay after the delivery of its topics', () => {
+  let replay = (unixMilliseconds: number) => ({
+    topic: 'replay',
+    value: { fileName: 'Flight.igc', unixMilliseconds, playback: 'playing' },
+  });
+  let calls: string[] = [];
+  mocks.invoke.mockImplementation(async (command: string) => void calls.push(command));
+  new TauriClient().subscribe(() => calls.push('topics'));
+
+  mocks.channels[0].onmessage({
+    type: 'state',
+    mode: 0,
+    topics: [{ topic: 'replay', value: null }],
+  });
+  mocks.channels[0].onmessage({ type: 'state', mode: 1, topics: [replay(1_000)] });
+  mocks.channels[0].onmessage({ type: 'topic', ...replay(2_000) });
+
+  let confirm = 'confirm_replay_clock';
+  expect(calls).toEqual(['subscribe', 'topics', 'topics', confirm, 'topics', confirm]);
+  expect(mocks.invoke.mock.calls.slice(1)).toEqual([
+    [confirm, { unixMilliseconds: 1_000, mode: 1 }],
+    [confirm, { unixMilliseconds: 2_000, mode: 1 }],
+  ]);
+});

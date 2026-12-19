@@ -55,7 +55,8 @@ The clock does not go back when a time in the file goes back.
 
 When the device is too slow, the clock runs slower than the flight. After a
 delay of more than 250 ms, it continues from its position and does not catch up. This also
-applies after Android froze the app. Updraft never skips data of the file.
+applies after Android froze the app. The clock also waits when it is 10 s ahead of the data
+on the screen. Updraft never skips data of the file.
 
 ## Setup and data
 

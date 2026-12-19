@@ -13,6 +13,12 @@ const TICK_INTERVAL: Duration = Duration::from_millis(100);
 /// for example when Android froze the app, the clock continues from its position.
 const MAX_CATCH_UP: Duration = Duration::from_millis(250);
 
+/// The longest time that the mode clock runs ahead of the clock that the page has confirmed.
+///
+/// The status has the clock once per second of flight. At 50x, this limit gives the page 0.2 s of
+/// device time for a confirmation.
+const MAX_UNCONFIRMED: Duration = Duration::from_secs(10);
+
 /// Plays a file on the mode clock.
 ///
 /// The mode clock moves in steps, from one [`PlayerStep`] to the next. The steps depend only on the
@@ -30,6 +36,8 @@ pub struct Player {
     running: Option<Running>,
     /// How many times faster than the flight the file plays.
     speed: NonZeroU32,
+    /// The latest position that the page has confirmed.
+    confirmed: Duration,
     /// The last status from [`Player::changed_status()`].
     published: Option<ReplayStatus>,
 }
@@ -72,6 +80,7 @@ impl Player {
             next_tick: Duration::ZERO,
             running: None,
             speed: NonZeroU32::MIN,
+            confirmed: Duration::ZERO,
             published: None,
         }
     }
@@ -98,11 +107,24 @@ impl Player {
         }
     }
 
+    /// Reports that the page has applied all topics up to this clock of a status.
+    ///
+    /// Without this, the topics for a slow page would fill a queue without a limit.
+    pub fn confirm_clock(&mut self, unix_milliseconds: i64) {
+        let start = UtcInstant::from_offset_date_time(self.replay.start().into());
+        let position = unix_milliseconds - start.unix_milliseconds();
+        let position = Duration::from_millis(position.try_into().unwrap_or_default());
+        self.confirmed = self.confirmed.max(position);
+    }
+
     /// Waits until the next step is due and moves the mode clock to it.
+    ///
+    /// The clock also waits when it is too far ahead of the confirmed clock.
     ///
     /// Never completes while the player is paused. A caller can drop the future and lose no step.
     pub async fn next_step(&mut self) -> PlayerStep {
-        let position = self.next_position();
+        let limit = self.confirmed + MAX_UNCONFIRMED;
+        let position = self.next_position().filter(|position| *position <= limit);
         let (Some(running), Some(position)) = (&mut self.running, position) else {
             return std::future::pending().await;
         };
@@ -292,6 +314,33 @@ mod tests {
         let resumed = Instant::now();
         assert_eq!(step(&mut player).await, (200, Some(200), false));
         assert_eq!(resumed.elapsed(), TICK_INTERVAL);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn clock_waits_for_the_page_and_then_continues_without_a_jump() {
+        let nmea = NMEA.replace("120001.00", "120100.00").into_bytes();
+        let replay = assert_ok!(Replay::from_nmea(nmea, Date::MIN));
+        let mut player = Player::new("flight.nmea".to_owned(), replay, ExternalDeviceId(0));
+        player.set_playing(true);
+        while player.position < Duration::from_secs(10) {
+            player.next_step().await;
+        }
+        assert_waits(&mut player).await;
+        assert_eq!(player.status().playback, Playback::Playing);
+
+        player.confirm_clock(START + 1_000);
+        let resumed = Instant::now();
+        while player.position < Duration::from_secs(11) {
+            player.next_step().await;
+        }
+        // The first step was due during the wait.
+        assert_eq!(resumed.elapsed(), Duration::from_millis(900));
+        assert_waits(&mut player).await;
+
+        // A late confirmation does not move the limit back.
+        player.confirm_clock(START);
+        player.confirm_clock(START + 1_100);
+        assert_eq!(step(&mut player).await, (11_100, Some(11_100), false));
     }
 
     #[tokio::test(start_paused = true)]

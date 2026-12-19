@@ -108,7 +108,8 @@ A [replay](product/replay.md) has a second driver with its own core, as
 returns this core with the setup of normal mode and without flight data. `Player` replaces
 the device clock and supplies the recorded data as one device. It moves the
 [mode clock](adr/0009-each-mode-has-its-own-clock.md) in steps that depend only on the
-file. The callbacks of this driver save nothing. It has its own terrain reader and its own
+file. The webview confirms each clock of the `replay` topic, and the mode clock waits when it
+is too far ahead. The callbacks of this driver save nothing. It has its own terrain reader and its own
 contest thread, and its trail exists only in memory.
 
 `Modes` owns both drivers. A switch starts a new topic stream, whose first message has the

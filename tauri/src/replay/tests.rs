@@ -162,6 +162,7 @@ impl TestApp {
                 cancel_replay,
                 set_replay_playing,
                 set_replay_speed,
+                confirm_replay_clock,
                 stop_replay,
             ])
             .build(tauri::test::mock_context(tauri::test::noop_assets()))
@@ -280,6 +281,26 @@ async fn replay_changes_its_speed() {
     assert_ok!(app.in_mode(1, "set_replay_speed", json!({ "speed": 50 })));
     app.next_topic("replay", |status| (status["speed"] == 50).then_some(()));
     assert_err!(app.in_mode(1, "set_replay_speed", json!({ "speed": 0 })));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn replay_waits_until_the_page_confirms_the_clock() {
+    let app = TestApp::new(Terrain::default());
+    assert_ok!(app.open("Flight.nmea", FLIGHT));
+    app.next_state(1);
+    assert_ok!(app.in_mode(1, "set_replay_speed", json!({ "speed": 50 })));
+    let reach = |seconds: i64| {
+        app.next_topic("replay", |status| {
+            (status["unixMilliseconds"] == START + seconds * 1_000).then_some(())
+        });
+    };
+
+    reach(10);
+    assert_err!(app.messages.recv_timeout(Duration::from_millis(100)));
+
+    let clock = json!({ "unixMilliseconds": START + 5_000 });
+    assert_ok!(app.in_mode(1, "confirm_replay_clock", clock));
+    reach(15);
 }
 
 #[tokio::test(flavor = "multi_thread")]

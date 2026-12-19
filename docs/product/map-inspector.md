@@ -1,0 +1,120 @@
+# Map inspector
+
+Status: Current behavior
+
+A normal map tap opens `/nearby/[latitude]/[longitude]`. The route stores each
+coordinate with six decimal places. A marker shows the selected position on the
+map. The map inspector is a sheet above the flight view. The sheet does not
+block map input outside the sheet, so a map tap while the sheet is open selects
+a new position. A new selection replaces the history entry of the route, so one
+Back returns to the map. Back and the close button close the sheet. The close
+button and Navigate here add no history entry, so a later Back does not open the
+sheet again. After a map tap, they go back to the map entry. For a route that
+did not open from the map, the map replaces the route entry.
+
+## Navigation between results and details
+
+The [airspace details](airspace.md#map-and-details) open in the same sheet. The
+history is never deeper than the map, the results, and the details:
+
+- The back button in the header and the system Back return to the results. The
+  sheet keeps its height, and the results keep their scroll position and do not
+  load again. A visit to another screen, such as the menu, resets the height and
+  the scroll position, and the results load again.
+- The close button returns to the map. A later Back opens neither the details
+  nor the results.
+- A map tap shows the results at the new position. Back then returns to the map.
+
+Details from a direct URL or a reload do not know their previous entry. They
+have no back button in the header, the system Back leaves them, and the map
+replaces their entry when they close. A map tap puts the map below the new
+results.
+
+## Sheet heights
+
+In portrait, the sheet is at the bottom and covers the infobox dock. It has
+three fixed heights that do not depend on its content. Peek shows only the
+header and the action bar. Half covers 55 % of the screen. Full stops 24 pixels
+below the top safe area. The sheet opens at half, and a new selection at peek
+opens it at half again. A tap on the grabber changes to the next height. A drag
+anywhere on the sheet changes its height before the list scrolls. The list
+scrolls only at full height, and a downward drag at the top of the list makes
+the sheet smaller. The mouse wheel changes the height in the same way. In
+landscape, the sheet is a full-height panel on the left, and its list always
+scrolls.
+
+## Header
+
+The header shows the distance from the displayed ownship position, the terrain
+elevation, and the arrival at the selected position. A distance of 10 or more in
+the selected unit has no decimal. The true bearing and the
+required L/D are smaller, on the right. The arrival and the required L/D use the
+same calculation as the arrival of a navigation target to a map position. The
+required L/D is the distance divided by the height above the terrain elevation
+and the arrival reserve. Values above 99 show as "99+". At or below the reserve
+height, no glide ratio reaches the position, so the L/D also shows "99+". The
+arrival uses the status colors of the waypoint arrivals. A stale GPS position or
+altitude shows the arrival and the L/D in grey. The app calculates the values
+again when the ownship position or altitude changes. When the values do not fit
+in one row, the bearing and the L/D hide first. If the row still does not fit,
+the large values become smaller until they fit.
+
+A dash replaces a value that is not available: all terrain values without
+active terrain at the position, after a terrain read failure, or before the
+first result, and the arrival and the L/D without a fused altitude. Without a GPS position, a notice replaces the
+distance, the arrival, and the L/D. The elevation stays when terrain is
+available. While the list is scrolled, the header shrinks to one row. Invalid
+or non-finite route coordinates show an error.
+
+## Action bar
+
+The action bar has Navigate here and Pin. Navigate here sets the selected
+position as the navigation target and closes the sheet. If the target cannot
+be saved, the sheet stays open and shows an error. Pin does not close the
+sheet.
+
+## Results
+
+The results show waypoints, airspaces, and traffic, in this order. A kind
+without results has no section. One loading line shows until all results are
+ready, so that no row moves while the user taps it. When nothing is at the
+position, a placeholder shows.
+
+## Follow mode and camera
+
+The map inspector suspends follow mode. The nearby route moves the camera so that the
+selected position is in the middle of the map area that the sheet does not cover. A
+direct nearby URL also moves the camera. The
+[airspace details](airspace.md#map-and-details) fit the camera to the airspace.
+While the results are open and the sheet changes its height or the device
+rotates, the camera keeps the position in the middle of that area, unless the
+user dragged the map after the selection. At full height in portrait, the camera
+does not move. The flight view does not show the Return to position control
+while follow mode is suspended. When the user returns to the map, follow mode turns on again and the
+camera moves back to the ownship as for Return to position. Follow mode stays
+off if it was off before the sheet opened, or if the user dragged the
+map in the meantime.
+
+The results link to waypoint, airspace, and traffic detail routes. Follow mode
+stays suspended while a detail route is open. The waypoint and traffic details
+cover the map. When the user goes back from them, the sheet shows again, the
+results load again, and the camera moves to the selected position again.
+
+## Sources of the results
+
+Airspace results come from a MapLibre hit layer at the selected coordinate. The
+query waits for its own source and layer. It also waits until the map shows the
+selected coordinate, because MapLibre finds only features on the visible map. It
+does not wait for other sources or for camera and symbol animations, so the
+results show while the map moves.
+
+Traffic results come from the current targets and not from the map source. Each
+move of the ownship can change the source data, so a slow device may never
+finish loading the source.
+
+Airspace results refresh when the catalog or the data of the map source changes.
+A camera move does not refresh them. A source
+error produces an empty result. Catalog changes invalidate old airspace detail
+links. The traffic result keeps its initial target membership for the
+lifetime of the map inspector at one position. Traffic updates refresh the retained
+targets and mark removed targets unavailable.

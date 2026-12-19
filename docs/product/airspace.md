@@ -168,7 +168,7 @@ activation change.
 A normal map tap can select rendered airspace features. The map inspection refreshes
 its selected features when the catalog or the map source data changes. `/airspaces/[id]` displays
 one feature from the current rendered dataset in the
-[map inspector](flight-view.md#map-inspection). Every import, removal, or activation
+[map inspector](map-inspector.md). Every import, removal, or activation
 change invalidates old detail links, including links to unchanged sources. A direct or stale ID produces an explicit not-found state
 when it does not identify a current feature.
 

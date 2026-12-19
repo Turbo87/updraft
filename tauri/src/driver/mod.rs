@@ -9,9 +9,9 @@ use tokio::runtime::Handle;
 use tokio::sync::{mpsc, oneshot};
 use updraft_core::{
     AircraftProfiles, AirspaceState, ConnectionSpec, Core, Effect, ExternalDeviceId, Input,
-    NavigationElevation, Pilots, PinnedTargetElevation, ReplayStatus, RestartWithSetup,
-    RestoreRecording, RestoreValuesOfTheDay, SettingsSnapshot, TerrainElevation, Timestamp, Topic,
-    Update, UtcInstant, UtcTick, ValuesOfTheDay,
+    NavigationElevation, Pilots, PinnedTargetElevation, RecordedSample, ReplayStatus,
+    RestartWithSetup, RestoreRecording, RestoreValuesOfTheDay, Sample, SettingsSnapshot,
+    StoredSample, TerrainElevation, Timestamp, Topic, Update, UtcInstant, UtcTick, ValuesOfTheDay,
 };
 
 /// Receives every emitted topic. Returns `false` once its consumer is
@@ -228,6 +228,8 @@ struct DriverState {
     seeking: bool,
     transports: ActiveTransports,
     callbacks: Callbacks,
+    /// The samples that the core still needs with their terrain elevations.
+    recorded: Vec<RecordedSample>,
     handle: DriverHandle,
 }
 
@@ -244,6 +246,7 @@ impl DriverState {
             seeking: false,
             transports: ActiveTransports::default(),
             callbacks,
+            recorded: Vec::new(),
             handle,
         }
     }
@@ -328,7 +331,8 @@ impl DriverState {
         }
     }
 
-    /// Applies an input and then the terrain elevations for its new positions.
+    /// Applies an input, and then the terrain elevations for its recorded samples and its new
+    /// positions.
     fn apply<I: Input>(&mut self, input: I, at: Timestamp) -> I::Response {
         let response = self.apply_to_core(input, at);
         self.look_up_elevations(at);
@@ -368,9 +372,29 @@ impl DriverState {
     fn apply_to_core<I: Input>(&mut self, input: I, at: Timestamp) -> I::Response {
         let Update { effects, response } = self.core.apply(input, at);
         for effect in effects {
-            self.dispatch(effect);
+            self.dispatch(effect, at);
+        }
+        for sample in std::mem::take(&mut self.recorded) {
+            self.apply_to_core(sample, at);
         }
         response
+    }
+
+    /// Stores a sample with the terrain elevation at its position, and keeps both for the core.
+    fn record(&mut self, sample: Sample, starts_recording: bool, at: Timestamp) {
+        let stored = StoredSample {
+            sample,
+            terrain_elevation_meters: self.callbacks.elevations.at_sample(&sample, at),
+        };
+        let write = match starts_recording {
+            true => RecordingWrite::StartRecording(stored),
+            false => RecordingWrite::RecordSample(stored),
+        };
+        (self.callbacks.record)(write);
+        self.recorded.push(RecordedSample {
+            stored,
+            starts_recording,
+        });
     }
 
     /// `replay` is the status of the replay, or `None` in normal mode.
@@ -423,7 +447,7 @@ impl DriverState {
         true
     }
 
-    fn dispatch(&mut self, effect: Effect) {
+    fn dispatch(&mut self, effect: Effect, at: Timestamp) {
         match effect {
             Effect::Emit(topic) => {
                 self.callbacks.elevations.observe(&topic);
@@ -445,12 +469,8 @@ impl DriverState {
                     .open(device_id, spec, position, handle, &self.callbacks.open);
             }
             Effect::CloseConnection { device_id } => self.transports.close(device_id),
-            Effect::StartRecording(sample) => {
-                (self.callbacks.record)(RecordingWrite::StartRecording(sample))
-            }
-            Effect::RecordSample(sample) => {
-                (self.callbacks.record)(RecordingWrite::RecordSample(sample))
-            }
+            Effect::StartRecording(sample) => self.record(sample, true, at),
+            Effect::RecordSample(sample) => self.record(sample, false, at),
             Effect::DiscardRecording => (self.callbacks.record)(RecordingWrite::DiscardRecording),
         }
     }

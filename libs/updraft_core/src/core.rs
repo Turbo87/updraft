@@ -312,13 +312,6 @@ impl Core {
                 true => Effect::StartRecording(sample),
                 false => Effect::RecordSample(sample),
             });
-            // The terrain elevation can belong to an earlier fix, because
-            // the shell samples it after the core publishes a position.
-            let terrain_elevation = self.terrain_elevation.map(|(_, meters)| meters);
-            let sample = crate::TrailSample::new(&sample, terrain_elevation);
-            let recording_start = fix.recording_start.unix_milliseconds();
-            self.trail = Some(crate::Trail::new(self.trail, recording_start, sample));
-            effects.push(Effect::emit(Topic::Trail(self.trail)));
             if fix.starts_recording {
                 self.contest = Some(crate::Contest::calculating(fix.recording_start));
                 effects.push(Effect::emit(Topic::Contest(self.contest.clone())));

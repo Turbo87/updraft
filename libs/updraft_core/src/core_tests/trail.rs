@@ -1,6 +1,6 @@
 use super::super::*;
 use super::support::*;
-use crate::{RestoreRecording, Sample, StoredSample, TerrainElevation, Trail};
+use crate::{RecordedSample, RestoreRecording, Sample, StoredSample, Trail};
 use claims::{assert_none, assert_some};
 use updraft_geo::LatLon;
 use updraft_units::{EllipsoidAltitude, Length, MslAltitude, Speed};
@@ -53,21 +53,34 @@ fn current_trail(core: &Core) -> Option<Trail> {
         .expect("the trail topic should be published")
 }
 
+/// Applies the fix and then the samples that it records, like the shell does.
+fn record(core: &mut Core, fix: InternalGps, terrain: Option<f64>, ms: u64) -> Vec<Option<Trail>> {
+    let effects = core.apply(fix, at(ms)).effects;
+    let mut topics = Vec::new();
+    for effect in effects {
+        let (sample, starts_recording) = match effect {
+            Effect::StartRecording(sample) => (sample, true),
+            Effect::RecordSample(sample) => (sample, false),
+            _ => continue,
+        };
+        let input = RecordedSample {
+            stored: StoredSample {
+                sample,
+                terrain_elevation_meters: terrain,
+            },
+            starts_recording,
+        };
+        topics.extend(trail_topics(core.apply(input, at(ms)).effects));
+    }
+    topics
+}
+
 #[test]
 fn trail_publishes_each_recorded_sample() {
     let mut core = Core::new(SettingsSnapshot::default());
-    let mut topics = trail_topics(core.apply(utc_fix(UTC, 50.0), at(0)).effects);
-    let position = gps_instruments(&core).position;
-    core.apply(
-        TerrainElevation {
-            position,
-            meters: Some(100.0),
-        },
-        at(1),
-    );
-    topics.extend(trail_topics(
-        core.apply(utc_fix(UTC + 1_000, 50.0001), at(1_000)).effects,
-    ));
+    let mut topics = record(&mut core, utc_fix(UTC, 50.0), None, 0);
+    let fix = utc_fix(UTC + 1_000, 50.0001);
+    topics.extend(record(&mut core, fix, Some(100.0), 1_000));
     insta::assert_debug_snapshot!(topics);
     assert_eq!(current_trail(&core), topics[1]);
 }
@@ -75,21 +88,13 @@ fn trail_publishes_each_recorded_sample() {
 #[test]
 fn trail_keeps_the_running_maxima_of_the_recording() {
     let mut core = Core::new(SettingsSnapshot::default());
-    let mut topics = trail_topics(core.apply(altitude_fix(UTC, 1_048.0), at(0)).effects);
-    let position = gps_instruments(&core).position;
-    core.apply(
-        TerrainElevation {
-            position,
-            meters: Some(300.0),
-        },
-        at(1),
-    );
+    let mut topics = record(&mut core, altitude_fix(UTC, 1_048.0), None, 0);
     for (offset, ellipsoid_meters) in [(1_000, 1_548.0), (2_000, 1_248.0), (3_000, 548.0)] {
         if offset == 3_000 {
             core.apply(crate::StartNewFlight, at(offset as u64));
         }
-        let input = altitude_fix(UTC + offset, ellipsoid_meters);
-        topics.extend(trail_topics(core.apply(input, at(offset as u64)).effects));
+        let fix = altitude_fix(UTC + offset, ellipsoid_meters);
+        topics.extend(record(&mut core, fix, Some(300.0), offset as u64));
     }
     let maxima: Vec<_> = topics.into_iter().map(maxima).collect();
     assert_eq!(
@@ -166,10 +171,8 @@ fn trail_calculates_the_maxima_again_at_restore() {
     restore_samples(&mut core, samples, UTC);
     assert_eq!(maxima(current_trail(&core)), (Some(1_500.0), Some(1_200.0)));
 
-    let effects = core
-        .apply(altitude_fix(UTC + 1_000, 1_648.0), at(1))
-        .effects;
-    let topics: Vec<_> = trail_topics(effects).into_iter().map(maxima).collect();
+    let topics = record(&mut core, altitude_fix(UTC + 1_000, 1_648.0), None, 1);
+    let topics: Vec<_> = topics.into_iter().map(maxima).collect();
     assert_eq!(topics, [(Some(1_600.0), Some(1_600.0))]);
 }
 

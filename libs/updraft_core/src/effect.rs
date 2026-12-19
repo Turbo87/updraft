@@ -28,8 +28,13 @@ pub enum Effect {
     PersistValuesOfTheDay(ValuesOfTheDay),
     /// Replace the flight recording with a new recording that contains
     /// only this sample.
+    ///
+    /// The shell stores the terrain elevation at the position of the sample
+    /// with it, and returns both as a [`RecordedSample`](crate::RecordedSample)
+    /// input before it applies the next input.
     StartRecording(Sample),
-    /// Append this sample to the flight recording.
+    /// Append this sample to the flight recording. The shell handles it like
+    /// the sample of [`Effect::StartRecording`].
     RecordSample(Sample),
     /// Delete all samples of the flight recording.
     DiscardRecording,

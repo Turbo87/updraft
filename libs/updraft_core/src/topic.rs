@@ -182,15 +182,15 @@ pub struct Trail {
 }
 
 impl Trail {
-    /// Returns the trail with `sample` as the newest sample. The maxima
-    /// continue from `previous` when it has the same recording start.
-    pub(crate) fn new(previous: Option<Trail>, recording_start: i64, sample: TrailSample) -> Self {
-        let previous = previous.filter(|trail| trail.recording_start == recording_start);
+    /// Returns the trail with `sample` as the newest sample. `previous` is the
+    /// trail of the same recording, or `None` for the first sample.
+    pub(crate) fn new(previous: Option<Trail>, sample: TrailSample) -> Self {
         let max = |previous: Option<f64>, value: Option<f64>| {
             previous.into_iter().chain(value).reduce(f64::max)
         };
+        let recording_start = previous.map(|trail| trail.recording_start);
         Self {
-            recording_start,
+            recording_start: recording_start.unwrap_or(sample.unix_milliseconds),
             sample,
             max_altitude_msl_meters: max(
                 previous.and_then(|trail| trail.max_altitude_msl_meters),

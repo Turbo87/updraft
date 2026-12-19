@@ -65,7 +65,7 @@ mod tests {
     use super::*;
     use crate::flight_recording::FlightRecording;
     use crate::flight_recording::RecordingWrite::{RecordSample, StartRecording};
-    use crate::flight_recording::tests::{COVERED, SYSTEM_UTC, sample, terrain};
+    use crate::flight_recording::tests::{SYSTEM_UTC, sample, stored, without_terrain};
     use claims::assert_ok;
     use serde_json::Value;
     use tauri::test::mock_app;
@@ -81,14 +81,14 @@ mod tests {
     async fn serves_the_samples_since_the_requested_utc() {
         let directory = tempfile::tempdir().unwrap();
         let path = directory.path().join("state.sqlite");
-        let mut recording = assert_ok!(FlightRecording::open(&path, terrain(directory.path())));
-        let uncovered = (50.0, 20.0);
-        let mut without_altitude = sample(4_000, COVERED);
-        without_altitude.altitude_msl = None;
-        without_altitude.relative_vario = None;
-        assert_ok!(recording.write(&StartRecording(sample(1_000, COVERED)), SYSTEM_UTC));
-        assert_ok!(recording.write(&RecordSample(sample(2_000, COVERED)), SYSTEM_UTC));
-        assert_ok!(recording.write(&RecordSample(sample(3_000, uncovered)), SYSTEM_UTC));
+        let mut recording = assert_ok!(FlightRecording::open(&path));
+        let uncovered = without_terrain(sample(3_000, (50.0, 20.0)));
+        let mut without_altitude = stored(4_000);
+        without_altitude.sample.altitude_msl = None;
+        without_altitude.sample.relative_vario = None;
+        assert_ok!(recording.write(&StartRecording(stored(1_000)), SYSTEM_UTC));
+        assert_ok!(recording.write(&RecordSample(stored(2_000)), SYSTEM_UTC));
+        assert_ok!(recording.write(&RecordSample(uncovered), SYSTEM_UTC));
         assert_ok!(recording.write(&RecordSample(without_altitude), SYSTEM_UTC));
 
         let response = request(&path, Some("since=2000&mode=0")).await;
@@ -152,7 +152,7 @@ mod tests {
     async fn rejects_a_request_without_valid_query_values() {
         let directory = tempfile::tempdir().unwrap();
         let path = directory.path().join("state.sqlite");
-        assert_ok!(FlightRecording::open(&path, terrain(directory.path())));
+        assert_ok!(FlightRecording::open(&path));
 
         for query in [
             None,

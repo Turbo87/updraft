@@ -1,7 +1,7 @@
 use crate::terrain::Terrain;
 use rusqlite::{Connection, OpenFlags, Transaction};
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex};
+use std::sync::Mutex;
 use updraft_core::{Sample, StoredSample, TrailSample, UtcInstant, Velocity};
 use updraft_geo::LatLon;
 use updraft_units::{Length, MslAltitude, Speed};
@@ -45,21 +45,20 @@ ALTER TABLE samples ADD COLUMN estimated_relative_vario_mps REAL;",
 
 #[derive(Clone, Copy, Debug)]
 pub enum RecordingWrite {
-    StartRecording(Sample),
-    RecordSample(Sample),
+    StartRecording(StoredSample),
+    RecordSample(StoredSample),
     DiscardRecording,
 }
 
 /// Stores the current flight recording in `state.sqlite`.
 pub struct FlightRecording {
     connection: Connection,
-    terrain: Arc<Mutex<Terrain>>,
     write_fails: bool,
 }
 
 impl FlightRecording {
     /// Replaces an unusable database with an empty one.
-    pub fn open(path: &Path, terrain: Arc<Mutex<Terrain>>) -> anyhow::Result<Self> {
+    pub fn open(path: &Path) -> anyhow::Result<Self> {
         if let Some(directory) = path.parent() {
             std::fs::create_dir_all(directory)?;
         }
@@ -92,7 +91,6 @@ impl FlightRecording {
         }
         Ok(Self {
             connection,
-            terrain,
             write_fails: false,
         })
     }
@@ -104,18 +102,17 @@ impl FlightRecording {
         write: &RecordingWrite,
         system_utc: UtcInstant,
     ) -> rusqlite::Result<()> {
-        let (deletes_samples, sample) = match write {
-            RecordingWrite::StartRecording(sample) => (true, Some(sample)),
-            RecordingWrite::RecordSample(sample) => (false, Some(sample)),
+        let (deletes_samples, stored) = match write {
+            RecordingWrite::StartRecording(stored) => (true, Some(stored)),
+            RecordingWrite::RecordSample(stored) => (false, Some(stored)),
             RecordingWrite::DiscardRecording => (true, None),
         };
-        let row = sample.map(|sample| (sample, terrain_elevation(&self.terrain, sample)));
         let transaction = self.connection.transaction()?;
         if deletes_samples {
             transaction.execute("DELETE FROM samples", [])?;
         }
-        if let Some((sample, terrain_elevation)) = row {
-            insert(&transaction, sample, terrain_elevation, system_utc)?;
+        if let Some(stored) = stored {
+            insert(&transaction, stored, system_utc)?;
         }
         transaction.commit()
     }
@@ -194,11 +191,8 @@ fn sample(row: &rusqlite::Row<'_>) -> rusqlite::Result<Sample> {
 /// The returned writer stores the recording effects in order on a blocking
 /// worker. When the database cannot be opened, the restore is empty and the
 /// writer drops all writes.
-pub fn load(
-    path: PathBuf,
-    terrain: Arc<Mutex<Terrain>>,
-) -> (StoredRecording, impl Fn(RecordingWrite) + Send + 'static) {
-    let (recording, stored) = match FlightRecording::open(&path, terrain) {
+pub fn load(path: PathBuf) -> (StoredRecording, impl Fn(RecordingWrite) + Send + 'static) {
+    let (recording, stored) = match FlightRecording::open(&path) {
         Ok(recording) => {
             let stored = recording.stored_recording().unwrap_or_else(|error| {
                 tracing::error!(path = %path.display(), %error, "Could not read the flight recording");
@@ -280,10 +274,10 @@ pub fn terrain_elevation(terrain: &Mutex<Terrain>, sample: &Sample) -> Option<f6
 
 fn insert(
     transaction: &Transaction<'_>,
-    sample: &Sample,
-    terrain_elevation: Option<f64>,
+    stored: &StoredSample,
     system_utc: UtcInstant,
 ) -> rusqlite::Result<()> {
+    let sample = &stored.sample;
     let meters_per_second = |speed: Option<Speed>| speed.map(Speed::as_meters_per_second);
     transaction.execute(
         "INSERT INTO samples VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14)",
@@ -297,7 +291,7 @@ fn insert(
             meters_per_second(sample.vario),
             meters_per_second(sample.netto),
             meters_per_second(sample.relative_vario),
-            terrain_elevation,
+            stored.terrain_elevation_meters,
             meters_per_second(sample.wind.map(|wind| wind.east)),
             meters_per_second(sample.wind.map(|wind| wind.north)),
             system_utc.unix_milliseconds(),
@@ -312,23 +306,12 @@ fn insert(
 #[cfg(test)]
 pub mod tests {
     use super::*;
-    use crate::terrain::tests::{elevation_webp, write_terrain};
     use RecordingWrite::{DiscardRecording, RecordSample, StartRecording};
     use claims::{assert_err, assert_ok};
 
     pub const SYSTEM_UTC: UtcInstant = UtcInstant::from_unix_milliseconds(9_000);
 
-    /// Tile 7/64/45 covers this position.
-    pub const COVERED: (f64, f64) = (46.0, 2.0);
-
-    pub fn terrain(directory: &Path) -> Arc<Mutex<Terrain>> {
-        std::fs::create_dir_all(directory.join("enroute/Europe")).unwrap();
-        write_terrain(
-            &directory.join("enroute/Europe/a.terrain"),
-            &[(7, 64, 82, &elevation_webp(100))],
-        );
-        Arc::new(Mutex::new(assert_ok!(Terrain::load(directory))))
-    }
+    pub const POSITION: (f64, f64) = (46.0, 2.0);
 
     pub fn sample(utc: i64, (latitude, longitude): (f64, f64)) -> Sample {
         Sample {
@@ -348,6 +331,22 @@ pub mod tests {
         }
     }
 
+    /// A sample at [`POSITION`] with a terrain elevation of 100 m.
+    pub fn stored(utc: i64) -> StoredSample {
+        StoredSample {
+            sample: sample(utc, POSITION),
+            terrain_elevation_meters: Some(100.0),
+        }
+    }
+
+    /// A sample without a terrain elevation.
+    pub fn without_terrain(sample: Sample) -> StoredSample {
+        StoredSample {
+            sample,
+            terrain_elevation_meters: None,
+        }
+    }
+
     /// Reads the committed rows through a separate connection.
     fn rows(path: &Path) -> Vec<Vec<rusqlite::types::Value>> {
         let connection = assert_ok!(Connection::open(path));
@@ -363,7 +362,7 @@ pub mod tests {
     fn migrates_a_new_database_in_a_new_directory_to_version_4() {
         let directory = tempfile::tempdir().unwrap();
         let path = directory.path().join("data/state.sqlite");
-        assert_ok!(FlightRecording::open(&path, terrain(directory.path())));
+        assert_ok!(FlightRecording::open(&path));
 
         let connection = assert_ok!(Connection::open(&path));
         let version: u32 =
@@ -393,7 +392,7 @@ pub mod tests {
         ));
         drop(connection);
 
-        assert_ok!(FlightRecording::open(&path, terrain(directory.path())));
+        assert_ok!(FlightRecording::open(&path));
 
         assert_eq!(user_version(&path), 4);
         insta::assert_debug_snapshot!(rows(&path));
@@ -411,17 +410,16 @@ pub mod tests {
             PRAGMA user_version = 2;"
         ));
         drop(connection);
-        let terrain = terrain(directory.path());
 
-        let (stored, _) = load(path.clone(), terrain);
+        let (restored, _) = load(path.clone());
 
         assert_eq!(user_version(&path), 4);
-        let mut expected = sample(1_000, COVERED);
+        let mut expected = sample(1_000, POSITION);
         expected.vertical_speed = None;
         expected.estimated_netto = None;
         expected.estimated_relative_vario = None;
         assert_eq!(
-            stored.samples,
+            restored.samples,
             [StoredSample {
                 sample: expected,
                 terrain_elevation_meters: Some(100.0),
@@ -433,12 +431,12 @@ pub mod tests {
     fn commits_each_write_with_the_terrain_elevation_of_the_sample() {
         let directory = tempfile::tempdir().unwrap();
         let path = directory.path().join("state.sqlite");
-        let mut recording = assert_ok!(FlightRecording::open(&path, terrain(directory.path())));
+        let mut recording = assert_ok!(FlightRecording::open(&path));
 
-        assert_ok!(recording.write(&StartRecording(sample(1_000, COVERED)), SYSTEM_UTC));
+        assert_ok!(recording.write(&StartRecording(stored(1_000)), SYSTEM_UTC));
         assert_eq!(rows(&path).len(), 1);
-        let uncovered = (50.0, 20.0);
-        assert_ok!(recording.write(&RecordSample(sample(2_000, uncovered)), SYSTEM_UTC));
+        let uncovered = without_terrain(sample(2_000, (50.0, 20.0)));
+        assert_ok!(recording.write(&RecordSample(uncovered), SYSTEM_UTC));
         insta::assert_debug_snapshot!(rows(&path));
     }
 
@@ -446,12 +444,12 @@ pub mod tests {
     fn start_recording_replaces_all_samples() {
         let directory = tempfile::tempdir().unwrap();
         let path = directory.path().join("state.sqlite");
-        let mut recording = assert_ok!(FlightRecording::open(&path, terrain(directory.path())));
+        let mut recording = assert_ok!(FlightRecording::open(&path));
         for utc in [1_000, 2_000] {
-            assert_ok!(recording.write(&RecordSample(sample(utc, COVERED)), SYSTEM_UTC));
+            assert_ok!(recording.write(&RecordSample(stored(utc)), SYSTEM_UTC));
         }
 
-        assert_ok!(recording.write(&StartRecording(sample(3_000, COVERED)), SYSTEM_UTC));
+        assert_ok!(recording.write(&StartRecording(stored(3_000)), SYSTEM_UTC));
 
         let utc: Vec<_> = rows(&path).into_iter().map(|row| row[0].clone()).collect();
         assert_eq!(utc, [rusqlite::types::Value::Integer(3_000)]);
@@ -461,11 +459,11 @@ pub mod tests {
     fn failed_start_recording_keeps_the_previous_samples() {
         let directory = tempfile::tempdir().unwrap();
         let path = directory.path().join("state.sqlite");
-        let mut recording = assert_ok!(FlightRecording::open(&path, terrain(directory.path())));
-        assert_ok!(recording.write(&RecordSample(sample(1_000, COVERED)), SYSTEM_UTC));
+        let mut recording = assert_ok!(FlightRecording::open(&path));
+        assert_ok!(recording.write(&RecordSample(stored(1_000)), SYSTEM_UTC));
 
         // SQLite stores NaN as NULL, which the `NOT NULL` latitude rejects.
-        let invalid = sample(2_000, (f64::NAN, 2.0));
+        let invalid = without_terrain(sample(2_000, (f64::NAN, 2.0)));
         let error = assert_err!(recording.write(&StartRecording(invalid), SYSTEM_UTC));
         assert_eq!(
             error.to_string(),
@@ -479,9 +477,9 @@ pub mod tests {
     fn discard_recording_deletes_all_samples() {
         let directory = tempfile::tempdir().unwrap();
         let path = directory.path().join("state.sqlite");
-        let mut recording = assert_ok!(FlightRecording::open(&path, terrain(directory.path())));
+        let mut recording = assert_ok!(FlightRecording::open(&path));
         for utc in [1_000, 2_000] {
-            assert_ok!(recording.write(&RecordSample(sample(utc, COVERED)), SYSTEM_UTC));
+            assert_ok!(recording.write(&RecordSample(stored(utc)), SYSTEM_UTC));
         }
 
         assert_ok!(recording.write(&DiscardRecording, SYSTEM_UTC));
@@ -493,32 +491,21 @@ pub mod tests {
     fn load_reads_the_samples_in_recording_order_and_the_last_stored_utc() {
         let directory = tempfile::tempdir().unwrap();
         let path = directory.path().join("state.sqlite");
-        let terrain = terrain(directory.path());
-        let mut recording = assert_ok!(FlightRecording::open(&path, terrain.clone()));
-        let uncovered = (50.0, 20.0);
-        let mut partial = sample(2_000, uncovered);
+        let mut recording = assert_ok!(FlightRecording::open(&path));
+        let mut partial = sample(2_000, (50.0, 20.0));
         partial.altitude_msl = None;
         partial.wind = None;
-        assert_ok!(recording.write(&StartRecording(sample(1_000, COVERED)), SYSTEM_UTC));
+        assert_ok!(recording.write(&StartRecording(stored(1_000)), SYSTEM_UTC));
         let stored_utc = UtcInstant::from_unix_milliseconds(9_500);
-        assert_ok!(recording.write(&RecordSample(partial), stored_utc));
+        assert_ok!(recording.write(&RecordSample(without_terrain(partial)), stored_utc));
         drop(recording);
 
-        let (stored, _) = load(path, terrain);
+        let (restored, _) = load(path);
 
         assert_eq!(
-            stored,
+            restored,
             StoredRecording {
-                samples: vec![
-                    StoredSample {
-                        sample: sample(1_000, COVERED),
-                        terrain_elevation_meters: Some(100.0),
-                    },
-                    StoredSample {
-                        sample: partial,
-                        terrain_elevation_meters: None,
-                    },
-                ],
+                samples: vec![stored(1_000), without_terrain(partial),],
                 stored_utc: Some(stored_utc),
             }
         );
@@ -531,9 +518,9 @@ pub mod tests {
         let file = directory.path().join("file");
         std::fs::write(&file, "").unwrap();
 
-        let (stored, _) = load(file.join("state.sqlite"), terrain(directory.path()));
+        let (restored, _) = load(file.join("state.sqlite"));
 
-        assert_eq!(stored, StoredRecording::default());
+        assert_eq!(restored, StoredRecording::default());
         assert!(logs_contain("ERROR"));
         assert!(logs_contain("Could not open the flight recording"));
     }
@@ -561,18 +548,17 @@ pub mod tests {
     fn load_replaces_a_corrupt_database_with_an_empty_one() {
         let directory = tempfile::tempdir().unwrap();
         let path = directory.path().join("state.sqlite");
-        let terrain = terrain(directory.path());
-        let mut recording = assert_ok!(FlightRecording::open(&path, terrain.clone()));
-        assert_ok!(recording.write(&StartRecording(sample(1_000, COVERED)), SYSTEM_UTC));
+        let mut recording = assert_ok!(FlightRecording::open(&path));
+        assert_ok!(recording.write(&StartRecording(stored(1_000)), SYSTEM_UTC));
         drop(recording);
         // Page 2 is the root page of the `samples` table.
         let mut bytes = std::fs::read(&path).unwrap();
         bytes[4096..8192].fill(0xff);
         std::fs::write(&path, bytes).unwrap();
 
-        let (stored, _) = load(path.clone(), terrain);
+        let (restored, _) = load(path.clone());
 
-        assert_eq!(stored, StoredRecording::default());
+        assert_eq!(restored, StoredRecording::default());
         assert_eq!(rows(&path), Vec::<Vec<rusqlite::types::Value>>::new());
         assert_eq!(user_version(&path), 4);
         logs_assert(|lines| {
@@ -585,17 +571,16 @@ pub mod tests {
     fn load_replaces_a_database_with_a_newer_version_with_an_empty_one() {
         let directory = tempfile::tempdir().unwrap();
         let path = directory.path().join("state.sqlite");
-        let terrain = terrain(directory.path());
-        let mut recording = assert_ok!(FlightRecording::open(&path, terrain.clone()));
-        assert_ok!(recording.write(&StartRecording(sample(1_000, COVERED)), SYSTEM_UTC));
+        let mut recording = assert_ok!(FlightRecording::open(&path));
+        assert_ok!(recording.write(&StartRecording(stored(1_000)), SYSTEM_UTC));
         drop(recording);
         let connection = assert_ok!(Connection::open(&path));
         assert_ok!(connection.pragma_update(None, "user_version", 5));
         drop(connection);
 
-        let (stored, _) = load(path.clone(), terrain);
+        let (restored, _) = load(path.clone());
 
-        assert_eq!(stored, StoredRecording::default());
+        assert_eq!(restored, StoredRecording::default());
         assert_eq!(rows(&path), Vec::<Vec<rusqlite::types::Value>>::new());
         assert_eq!(user_version(&path), 4);
         logs_assert(|lines| {
@@ -608,14 +593,16 @@ pub mod tests {
     fn writes_continue_after_a_write_failure() {
         let directory = tempfile::tempdir().unwrap();
         let path = directory.path().join("state.sqlite");
-        let mut recording = assert_ok!(FlightRecording::open(&path, terrain(directory.path())));
-        recording.record(StartRecording(sample(1_000, COVERED)), SYSTEM_UTC);
+        let mut recording = assert_ok!(FlightRecording::open(&path));
+        recording.record(StartRecording(stored(1_000)), SYSTEM_UTC);
 
         // SQLite stores NaN as NULL, which the `NOT NULL` latitude rejects.
-        recording.record(RecordSample(sample(2_000, (f64::NAN, 2.0))), SYSTEM_UTC);
-        recording.record(RecordSample(sample(3_000, (f64::NAN, 2.0))), SYSTEM_UTC);
-        recording.record(RecordSample(sample(4_000, COVERED)), SYSTEM_UTC);
-        recording.record(RecordSample(sample(5_000, COVERED)), SYSTEM_UTC);
+        for utc in [2_000, 3_000] {
+            let invalid = without_terrain(sample(utc, (f64::NAN, 2.0)));
+            recording.record(RecordSample(invalid), SYSTEM_UTC);
+        }
+        recording.record(RecordSample(stored(4_000)), SYSTEM_UTC);
+        recording.record(RecordSample(stored(5_000)), SYSTEM_UTC);
 
         let utc: Vec<_> = rows(&path).into_iter().map(|row| row[0].clone()).collect();
         assert_eq!(

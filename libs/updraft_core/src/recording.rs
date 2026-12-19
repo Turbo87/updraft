@@ -194,6 +194,11 @@ impl FlightRecorder {
         true
     }
 
+    /// Returns the UTC of the last sample.
+    pub fn last_utc(&self) -> Option<UtcInstant> {
+        self.recording.map(|recording| recording.last)
+    }
+
     pub fn take_pending(&mut self) -> Vec<RecordedFix> {
         std::mem::take(&mut self.pending)
     }

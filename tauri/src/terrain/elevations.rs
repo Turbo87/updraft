@@ -3,7 +3,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use tokio::sync::watch;
-use updraft_core::{LatLon, Navigation, NavigationTarget, Timestamp, Topic};
+use updraft_core::{LatLon, Navigation, NavigationTarget, Sample, Timestamp, Topic};
 use updraft_terrain::TerrainReader;
 
 const RETRY_DELAY: Duration = Duration::from_secs(5);
@@ -21,6 +21,8 @@ pub struct ElevationLookups {
     ownship: Positions,
     navigation: Positions,
     pins: Positions,
+    /// The time of the next lookup for a recorded sample after a read error.
+    samples_due: Duration,
 }
 
 /// The positions that one topic needs the elevations of.
@@ -85,6 +87,7 @@ impl ElevationLookups {
             ownship: Positions::default(),
             navigation: Positions::default(),
             pins: Positions::default(),
+            samples_due: Duration::ZERO,
         }
     }
 
@@ -102,6 +105,7 @@ impl ElevationLookups {
         for positions in [&mut self.ownship, &mut self.navigation, &mut self.pins] {
             *positions = Positions::default();
         }
+        self.samples_due = Duration::ZERO;
     }
 
     /// Returns a function that looks up the elevation at any position with the same reader.
@@ -146,6 +150,24 @@ impl ElevationLookups {
             })),
             _ => {}
         }
+    }
+
+    /// Looks up the elevation in meters above MSL at the position of a recorded sample.
+    ///
+    /// Returns `None` without terrain at the position. After a read error, it also returns `None`
+    /// for all samples of the next 5 seconds, so a broken file does not cause a read and a warning
+    /// for each sample.
+    pub fn at_sample(&mut self, sample: &Sample, now: Timestamp) -> Option<f64> {
+        let now = now.since_start();
+        if now < self.samples_due {
+            return None;
+        }
+        let elevation = lock_reader(&self.reader).elevation(sample.position);
+        elevation.unwrap_or_else(|error| {
+            tracing::warn!(%error, "Could not sample the terrain elevation at a recorded position");
+            self.samples_due = now + RETRY_DELAY;
+            None
+        })
     }
 
     /// Looks up the elevations at new positions, and at all positions after a terrain change.

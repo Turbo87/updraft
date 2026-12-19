@@ -47,6 +47,22 @@ async function renderSheet(
   });
 }
 
+/**
+ * Waits until the size observers of the sheet have the current layout.
+ *
+ * The browser calls size observers in the order of their creation, so the
+ * observers of the sheet run before this one.
+ */
+function measured(): Promise<void> {
+  return new Promise((resolve) => {
+    let observer = new ResizeObserver(() => {
+      observer.disconnect();
+      resolve();
+    });
+    observer.observe(document.body);
+  });
+}
+
 /** Waits until size observers and scroll events had time to run several times. */
 function settle(): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, 200));
@@ -276,8 +292,7 @@ describe('MapSheet.svelte', () => {
       let list = content.parentElement!;
       await expect.poll(() => list.scrollHeight - list.clientHeight).toBe(23);
 
-      // The sheet gets the measured heights of the header and the list in the next frames.
-      await settle();
+      await measured();
       list.scrollTop = list.scrollHeight;
       // The scroll event waits for an animation frame, which can take longer than `settle()`.
       await expect.poll(() => compactChanges).toEqual([false, true]);

@@ -1,4 +1,7 @@
-//! The flight recording, and the decision when a new flight starts.
+//! The flight recording, the question about a new flight, and the contest result.
+//!
+//! The task also observes the recorded fixes here, because a new recording clears the progress of
+//! the task.
 
 use super::Core;
 use crate::effect::Effect;

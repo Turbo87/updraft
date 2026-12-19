@@ -1,4 +1,7 @@
-//! Enroute basemap and terrain catalog parsing and country assignments.
+//! The Enroute catalog, the download queue, and the storage of downloaded files.
+//!
+//! This module does not know the basemap and terrain inventories, because they use it.
+//! `data_download` combines them with the catalog and the queue.
 
 use anyhow::{Context, Result, ensure};
 use serde::Deserialize;

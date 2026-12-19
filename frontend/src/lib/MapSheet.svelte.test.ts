@@ -68,6 +68,15 @@ function settle(): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, 200));
 }
 
+/** Returns the CSS properties that change in a transition at this moment. */
+function activeTransitions(): string[] {
+  return document
+    .getAnimations()
+    .flatMap((animation) =>
+      animation instanceof CSSTransition ? [animation.transitionProperty] : [],
+    );
+}
+
 function sheetHeight(): number {
   return page.getByRole('region', { name: 'Nearby' }).element().getBoundingClientRect().height;
 }
@@ -330,32 +339,27 @@ describe('MapSheet.svelte', () => {
   });
 
   it('starts with a compact header without an animation in landscape', async () => {
-    let transitions: string[] = [];
-    let record = (event: TransitionEvent) => transitions.push(event.propertyName);
-    document.addEventListener('transitionrun', record);
-    try {
-      await withViewport(async (root) => {
-        await page.viewport(800, 400);
-        root.style.setProperty('--duration-base', '50ms');
-        await render(MapSheet, {
-          ...props,
-          size: 'half',
-          scrollTop: 100,
-          onCoveredArea: () => {},
-        });
-        let padding = () => getComputedStyle(list().previousElementSibling!).paddingTop;
-        await expect.poll(padding).toBe('0px');
-        await settle();
-        expect(transitions).toEqual([]);
-
-        // The header still animates when the user scrolls.
-        list().scrollTop = 0;
-        await expect.poll(padding).toBe('8px');
-        expect(transitions).toEqual(['padding-top']);
+    await withViewport(async (root) => {
+      await page.viewport(800, 400);
+      // A transition of this length is still active when the test checks for it.
+      root.style.setProperty('--duration-base', '60s');
+      await render(MapSheet, {
+        ...props,
+        size: 'half',
+        scrollTop: 100,
+        onCoveredArea: () => {},
       });
-    } finally {
-      document.removeEventListener('transitionrun', record);
-    }
+      let padding = () => getComputedStyle(list().previousElementSibling!).paddingTop;
+      await expect.poll(padding).toBe('0px');
+      await settle();
+      expect(activeTransitions()).toEqual([]);
+
+      // The header still animates when the user scrolls. The browser sends its own event only with
+      // the next animation frame, which it can skip for a second or more when the CPU is busy.
+      list().scrollTop = 0;
+      list().dispatchEvent(new Event('scroll'));
+      await expect.poll(activeTransitions).toEqual(['padding-top']);
+    });
   });
 
   it('starts a new sheet below full size at the top', async () => {

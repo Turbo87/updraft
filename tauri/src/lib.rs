@@ -9,6 +9,7 @@ use tracing_subscriber::{EnvFilter, fmt, prelude::*};
 #[cfg(any(target_os = "android", test))]
 mod activity;
 mod aircraft;
+mod airspace_commands;
 mod airspace_distance;
 mod airspace_resource;
 mod airspace_storage;
@@ -191,8 +192,8 @@ pub fn run() {
             waypoints::arrival_stream::update_arrival_viewport,
             waypoints::arrival_stream::stop_arrivals,
             ogn::set_traffic_viewport,
-            ipc::remove_airspace,
-            ipc::set_airspace_enabled,
+            airspace_commands::remove_airspace,
+            airspace_commands::set_airspace_enabled,
             ipc::change_setting,
             aircraft::get_aircraft_presets,
             aircraft::suggest_aircraft,
@@ -434,7 +435,9 @@ pub fn run() {
             app.manage(waypoints::arrival_stream::ArrivalStreams::default());
             app.manage(file_picker);
             app.manage(data_import::DataImportState::default());
-            app.manage(ipc::AirspaceCommandState::new(airspace_storage));
+            app.manage(airspace_commands::AirspaceCommandState::new(
+                airspace_storage,
+            ));
             app.manage(quit::Quit::default());
             app.manage(replay::ReplayOpening::default());
 

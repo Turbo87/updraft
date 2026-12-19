@@ -3,9 +3,9 @@ use crate::driver::DriverHandle;
 use crate::modes::Modes;
 use crate::test_support::{invoke, spawn_driver};
 use crate::{
+    airspace_commands::AirspaceCommandState,
     airspace_storage::AirspaceStorage,
     file_picker::{FileBytesPicker, FileBytesPickerError, FileBytesPickerFuture, PickedFileBytes},
-    ipc::AirspaceCommandState,
     waypoints::{commands::WaypointCommandState, storage::WaypointStorage},
 };
 use claims::{assert_none, assert_ok, assert_some};

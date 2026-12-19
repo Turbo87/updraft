@@ -1,6 +1,6 @@
 use crate::{
+    airspace_commands::{AirspaceCommandError, AirspaceCommandState},
     file_picker::{FileBytesPickerState, PickedFileBytes},
-    ipc::{AirspaceCommandError, AirspaceCommandState},
     modes::SharedSetup,
     waypoints::commands::{WaypointCommandError, WaypointCommandState},
 };

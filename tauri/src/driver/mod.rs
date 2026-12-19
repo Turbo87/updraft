@@ -163,6 +163,11 @@ impl DriverHandle {
         response.await.map_err(|_| DriverStopped)
     }
 
+    /// Returns `false` after the driver has stopped.
+    pub fn is_running(&self) -> bool {
+        !self.messages.is_closed()
+    }
+
     /// Registers a sink. It immediately receives the current onboarding
     /// value for each topic. Traffic uses a `TrafficUpdate::Snapshot` update.
     pub fn subscribe(&self, sink: Sink) {

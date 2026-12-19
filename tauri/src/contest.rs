@@ -1,11 +1,10 @@
 //! Calculates the contest scores of the flight recording.
 
 use crate::driver::DriverHandle;
-use crate::flight_recording::{RecordingWrite, StoredRecording, terrain_elevation};
-use crate::terrain::Terrain;
+use crate::flight_recording::{RecordingWrite, StoredRecording};
+use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc;
-use std::sync::{Arc, Mutex};
 use updraft_core::{
     ContestCalculated, ContestScorer, GetGlideSnapshot, HomeGlide, Sample, UtcInstant,
 };
@@ -66,20 +65,26 @@ impl ContestWorker {
     /// Starts a thread that sends each result to the core until the driver
     /// stops.
     ///
-    /// Each calculation uses the glide values that the core has at its start.
+    /// Each calculation uses the glide values that the core has at its start. `elevation` looks up
+    /// the terrain elevation at a sample in meters.
     ///
     /// # Errors
     ///
     /// Returns an error when the operating system cannot start the thread.
-    pub fn start(self, driver: DriverHandle, terrain: Arc<Mutex<Terrain>>) -> std::io::Result<()> {
+    pub fn start(
+        self,
+        driver: DriverHandle,
+        elevation: impl Fn(&Sample) -> Option<f64> + Send + 'static,
+    ) -> std::io::Result<()> {
         std::thread::Builder::new()
             .name("contest".to_owned())
             .spawn(move || {
                 let home_glide = |home: &Sample| {
                     let glide = tauri::async_runtime::block_on(driver.send(GetGlideSnapshot));
-                    HomeGlide::new(&glide.ok()?, home, terrain_elevation(&terrain, home))
+                    HomeGlide::new(&glide.ok()?, home, elevation(home))
                 };
-                self.run(home_glide, |calculated| {
+                let is_running = || driver.is_running();
+                self.run(home_glide, is_running, |calculated| {
                     tauri::async_runtime::block_on(driver.send(calculated)).is_ok()
                 });
             })?;
@@ -89,11 +94,13 @@ impl ContestWorker {
     /// Reports a result for the restored recording and then after new writes.
     ///
     /// Each calculation includes all samples that are waiting. A write that
-    /// replaces or deletes the recording stops the calculation. The function
-    /// returns when the writes end or when `report` returns `false`.
+    /// replaces or deletes the recording stops the calculation, and so does
+    /// `is_running` when it returns `false`. The function returns when the
+    /// writes end or when `report` returns `false`.
     fn run(
         self,
         home_glide: impl Fn(&Sample) -> Option<HomeGlide>,
+        is_running: impl Fn() -> bool,
         mut report: impl FnMut(ContestCalculated) -> bool,
     ) {
         let mut recording: Option<Recording> = None;
@@ -103,8 +110,10 @@ impl ContestWorker {
         let mut handled_replacements = 0;
         loop {
             if let Some(Recording { start, scorer }) = &mut recording {
-                let is_current =
-                    || self.replacements.load(Ordering::Relaxed) == handled_replacements;
+                let is_current = || {
+                    is_running()
+                        && self.replacements.load(Ordering::Relaxed) == handled_replacements
+                };
                 let home = scorer.home().and_then(&home_glide);
                 if let Some(result) = scorer.solve_while(home, is_current)
                     && !report(ContestCalculated {
@@ -185,6 +194,7 @@ mod tests {
         let mut results = Vec::new();
         worker.run(
             |_| None,
+            || true,
             |calculated| {
                 let start = calculated.recording_start.unix_milliseconds();
                 results.push((start / 1_000, calculated.result.last_fix / 1_000));
@@ -224,6 +234,17 @@ mod tests {
     #[test]
     fn worker_stops_when_the_report_fails() {
         let (worker, _write) = ContestWorker::new(&stored());
-        worker.run(|_| None, |_| false);
+        worker.run(|_| None, || true, |_| false);
+    }
+
+    #[test]
+    fn stopped_driver_stops_the_calculation() {
+        let (worker, write) = ContestWorker::new(&stored());
+        drop(write);
+        worker.run(
+            |_| None,
+            || false,
+            |_| panic!("no result should be reported"),
+        );
     }
 }

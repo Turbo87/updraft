@@ -411,7 +411,7 @@ async fn replay_publishes_the_contest_result_for_the_last_fix() {
         },
         Duration::from_secs(60),
     );
-    assert_ok!(worker.start(handle.clone(), Default::default()));
+    assert_ok!(worker.start(handle.clone(), |_| None));
     let mut topics = topic_stream(&handle);
     let device_id = next_device_id(&mut topics).await;
 

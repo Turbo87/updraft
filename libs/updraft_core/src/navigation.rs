@@ -192,7 +192,7 @@ impl Navigation {
         let position = target
             .position()
             .or_else(|| report.map(|(report, _)| report.position));
-        let guidance = glide.instruments.gps.zip(position).map(|(gps, position)| {
+        let course = glide.instruments.gps.zip(position).map(|(gps, position)| {
             let ownship = Position::from_degrees(
                 gps.position.latitude_degrees,
                 gps.position.longitude_degrees,
@@ -200,6 +200,9 @@ impl Navigation {
             let destination =
                 Position::from_degrees(position.latitude_degrees, position.longitude_degrees);
             let (distance, bearing) = ownship.distance_bearing(destination);
+            (gps, distance, bearing)
+        });
+        let guidance = course.map(|(gps, distance, bearing)| {
             let bearing_degrees = bearing.as_degrees().rem_euclid(360.);
             NavigationGuidance {
                 distance_meters: distance.as_meters(),
@@ -217,22 +220,15 @@ impl Navigation {
             NavigationTarget::MapPosition { .. } => terrain_elevation,
             NavigationTarget::Traffic { .. } | NavigationTarget::Task => None,
         };
-        let arrival = elevation
-            .zip(position)
-            .and_then(|(elevation_meters, position)| {
-                glide
-                    .arrival_at_position(
-                        Position::from_degrees(
-                            position.latitude_degrees,
-                            position.longitude_degrees,
-                        ),
-                        updraft_units::Length::from_meters(elevation_meters),
-                    )
-                    .map(|arrival| NavigationArrival {
-                        margin_meters: arrival.margin.as_meters(),
-                        stale: arrival.stale,
-                    })
-            });
+        let arrival = elevation.zip(course);
+        let arrival = arrival.and_then(|(elevation_meters, (_, distance, bearing))| {
+            let elevation = updraft_units::Length::from_meters(elevation_meters);
+            let arrival = glide.arrival_after(distance, bearing, elevation)?;
+            Some(NavigationArrival {
+                margin_meters: arrival.margin.as_meters(),
+                stale: arrival.stale,
+            })
+        });
         Self {
             traffic_name: None,
             traffic,

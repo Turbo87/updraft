@@ -3,7 +3,6 @@ use crate::replay::player::{Player, PlayerStep};
 use crate::terrain::{Elevation, ElevationLookups, ElevationTarget};
 use std::{
     collections::BTreeMap,
-    num::NonZeroU32,
     time::{Duration, Instant},
 };
 use tokio::runtime::Handle;
@@ -136,14 +135,8 @@ enum Message {
     Input(Box<dyn ErasedInput>),
     /// Without a [`StateSink`], the [`Sink`] receives the current values one by one.
     Subscribe(Option<StateSink>, Sink),
-    /// Starts or pauses a replay.
-    SetPlaying(bool),
-    /// Advances a paused replay to the next fix.
-    Step,
-    /// Changes the speed of a replay.
-    SetSpeed(NonZeroU32),
-    /// The page has applied the topics of a replay up to this clock in Unix milliseconds.
-    ConfirmClock(i64),
+    /// Controls the player of a replay. The driver of normal mode ignores this.
+    Player(Box<dyn FnOnce(&mut Player) + Send>),
     Stop,
 }
 
@@ -191,25 +184,9 @@ impl DriverHandle {
         let _ = self.messages.send(Message::Subscribe(Some(state), sink));
     }
 
-    /// Starts or pauses the playback. The driver of normal mode ignores this.
-    pub fn set_playing(&self, playing: bool) {
-        let _ = self.messages.send(Message::SetPlaying(playing));
-    }
-
-    /// Advances a paused replay, see [`Player::step()`]. The driver of normal mode ignores this.
-    pub fn step(&self) {
-        let _ = self.messages.send(Message::Step);
-    }
-
-    /// Changes the speed of the playback. The driver of normal mode ignores this.
-    pub fn set_speed(&self, speed: NonZeroU32) {
-        let _ = self.messages.send(Message::SetSpeed(speed));
-    }
-
-    /// Reports that the page has applied the topics of a replay up to a clock in Unix milliseconds.
-    /// The driver of normal mode ignores this.
-    pub fn confirm_clock(&self, unix_milliseconds: i64) {
-        let _ = self.messages.send(Message::ConfirmClock(unix_milliseconds));
+    /// Controls the player of a replay. The driver of normal mode ignores this.
+    pub fn control_player(&self, control: impl FnOnce(&mut Player) + Send + 'static) {
+        let _ = self.messages.send(Message::Player(Box::new(control)));
     }
 
     /// Stops the driver after the messages that already wait. Later inputs fail.
@@ -522,24 +499,9 @@ impl Driver {
                     Some(Message::Subscribe(state_sink, sink)) => {
                         state.subscribe(state_sink, sink, clock.replay_status());
                     }
-                    Some(Message::SetPlaying(playing)) => {
+                    Some(Message::Player(control)) => {
                         if let Clock::Replay(player) = &mut clock {
-                            player.set_playing(playing);
-                        }
-                    }
-                    Some(Message::Step) => {
-                        if let Clock::Replay(player) = &mut clock {
-                            player.step();
-                        }
-                    }
-                    Some(Message::SetSpeed(speed)) => {
-                        if let Clock::Replay(player) = &mut clock {
-                            player.set_speed(speed);
-                        }
-                    }
-                    Some(Message::ConfirmClock(unix_milliseconds)) => {
-                        if let Clock::Replay(player) = &mut clock {
-                            player.confirm_clock(unix_milliseconds);
+                            control(player);
                         }
                     }
                     // The driver holds its own handle, so `recv()` does not return `None`.

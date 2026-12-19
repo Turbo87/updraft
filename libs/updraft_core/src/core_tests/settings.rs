@@ -61,10 +61,11 @@ fn glide_performance_is_published_and_is_not_a_setting() {
 
     let change = ChangeSetting::Locale { locale: Locale::De };
     let effects = core.apply(change, at(2)).effects;
-    let Effect::PersistSettings(snapshot) = &effects[1] else {
-        panic!("settings must be saved")
+    let expected = Settings {
+        locale: Some(Locale::De),
+        ..Settings::default()
     };
-    insta::assert_json_snapshot!(snapshot);
+    assert_eq!(effects, settings_effects(expected));
 }
 
 #[test]

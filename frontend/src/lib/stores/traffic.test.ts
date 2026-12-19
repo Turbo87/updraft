@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { metricUnits } from '#lib/settings.fixture.js';
+import { settingsFixture } from '#lib/settings.fixture.js';
 import { trafficTarget } from '#lib/traffic.fixture.js';
 import { TrafficStore } from './traffic.svelte';
 
@@ -88,26 +88,7 @@ describe('TrafficStore', () => {
     let store = new TrafficStore();
     let initial = store.current;
 
-    store.apply({
-      topic: 'settings',
-      value: {
-        locale: 'de',
-        arrivalReserve: 200,
-        climbAverageMethod: 'normalizedEma',
-        hillshadeDirection: 'fixed',
-        trailColorMode: 'relativeVario',
-        trailLength: 60,
-        trailDriftCompensation: false,
-        relativeAltitudeDistance: 10_000,
-        trafficTrailMode: 'vario',
-        ognTraffic: true,
-        ownshipDeadReckoning: true,
-        debugRecording: false,
-        energyCompensation: true,
-        flarmPositionCorrection: true,
-        units: metricUnits,
-      },
-    });
+    store.apply({ topic: 'settings', value: settingsFixture({ locale: 'de' }) });
 
     expect(store.current).toBe(initial);
     expect(store.initialized).toBe(false);

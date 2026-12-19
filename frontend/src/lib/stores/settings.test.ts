@@ -25,10 +25,7 @@ describe('SettingsStore', () => {
       trailLength: 300,
       trailDriftCompensation: true,
       relativeAltitudeDistance: 18_520,
-      trafficTrailMode: 'vario',
-      ognTraffic: true,
       ownshipDeadReckoning: false,
-      debugRecording: false,
       units: {
         altitude: 'ft',
         distance: 'nm',
@@ -53,31 +50,6 @@ describe('SettingsStore', () => {
       value: instrumentsFixture(),
     });
 
-    expect(store.current).toEqual({
-      locale: null,
-      arrivalReserve: 200,
-      climbAverageMethod: 'smoothed20s',
-      hillshadeDirection: 'fixed',
-      trailColorMode: 'relativeVario',
-      trailLength: 60,
-      trailDriftCompensation: false,
-      relativeAltitudeDistance: 10_000,
-      trafficTrailMode: 'vario',
-      ognTraffic: true,
-      ownshipDeadReckoning: true,
-      debugRecording: false,
-      energyCompensation: true,
-      flarmPositionCorrection: true,
-      units: {
-        altitude: 'm',
-        distance: 'km',
-        speed: 'km/h',
-        verticalSpeed: 'm/s',
-        mass: 'kg',
-        wingLoading: 'kg/m²',
-        volume: 'L',
-        centerOfGravity: 'mm',
-      },
-    });
+    expect(store.current).toEqual(settingsFixture());
   });
 });

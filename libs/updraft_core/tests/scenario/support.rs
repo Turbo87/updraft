@@ -1,5 +1,6 @@
 use updraft_core::{
-    ConnectionSpec, Core, Effect, ExternalDeviceConfig, ExternalDeviceId, SettingsSnapshot, Topic,
+    ConnectionSpec, Core, Effect, ExternalDeviceConfig, ExternalDeviceId, Settings,
+    SettingsSnapshot, Topic,
 };
 
 pub const EXTERNAL_DEVICE_ID_FILTER: (&str, &str) =
@@ -69,7 +70,13 @@ pub fn describe(effect: &Effect) -> String {
         Effect::PersistPilots(pilots) => format!("persist pilots {pilots:?}"),
         Effect::PersistAircraft(aircraft) => format!("persist aircraft {aircraft:?}"),
         Effect::PersistValuesOfTheDay(values) => format!("persist values of the day {values:?}"),
-        Effect::PersistSettings(settings) => format!("persist settings {settings:?}"),
+        Effect::PersistSettings(snapshot) => {
+            // No scenario changes a setting. The snapshots leave the settings out, so that a new
+            // setting does not change them.
+            assert_eq!(snapshot.settings, Settings::default());
+            let devices = &snapshot.external_devices;
+            format!("persist external devices {devices:?}")
+        }
         Effect::StartRecording(sample) => format!("start recording {:?}", sample.utc),
         Effect::RecordSample(sample) => format!("record sample {:?}", sample.utc),
         Effect::DiscardRecording => "discard recording".to_owned(),

@@ -367,10 +367,11 @@ The climb is bold. It is grey from -0.3 to +0.3 m/s. Stronger climb blends from
 amber to red, and stronger sink blends from light blue to indigo. The blends end
 at 5 m/s.
 
-Warnings take priority over the climb colors. The climb of a target with any
-warning has no color. With an important or urgent warning, the climb of all targets
-has no color, so that the warning is the only traffic color on the map. A target
-with an important or urgent warning shows its complete label at every zoom level.
+Warnings take priority over the climb colors. With a low warning, the climb of the
+target has no color. With an important or urgent warning, the climb of all other
+targets has no color, so that the warning is the only traffic color on the map. The
+target with the warning shows its complete label at every zoom level. This label is
+bold and has the color of the symbol, so that the pilot finds it between other labels.
 
 An old target is a grey dot below all other traffic. From zoom level 8, its label shows
 the name and the age of the position, such as `AB 12 min`. It shows no altitude, climb, or

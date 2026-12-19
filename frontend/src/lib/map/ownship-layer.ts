@@ -13,6 +13,13 @@ import { positionCoordinates } from './ownship';
 
 const ICON = 'updraft-sdf:glider';
 
+/**
+ * The size of the symbol relative to the icon.
+ *
+ * At this size, the ownship is larger than the symbols of all traffic.
+ */
+const ICON_SIZE = 0.75;
+
 /** Converts a `#rrggbb` color to an opaque GLSL color. */
 function glslColor(hex: string): string {
   let channels = [1, 3, 5].map((start) => parseInt(hex.slice(start, start + 2), 16) / 255);
@@ -159,7 +166,7 @@ export class OwnshipLayer implements CustomLayerInterface {
 
     // On a tilted map, MapLibre shrinks distant symbols only half as much as the map.
     let centerDistance = project(mapCenter.x, mapCenter.y)[3];
-    let size = 0.5 + (0.5 * project(x, y)[3]) / centerDistance;
+    let size = ICON_SIZE * (0.5 + (0.5 * project(x, y)[3]) / centerDistance);
     let worldSize = 512 * 2 ** map.getZoom();
     let halfWidth = (size * icon.data.width) / icon.pixelRatio / 2 / worldSize;
     let track = (this.#trackDegrees * Math.PI) / 180;

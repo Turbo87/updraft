@@ -153,7 +153,7 @@ export class TauriClient implements UpdraftClient {
   }
 
   setTrafficViewport(bounds: MapViewport): Promise<void> {
-    return invoke('set_traffic_viewport', { bounds });
+    return this.#invoke('set_traffic_viewport', { bounds });
   }
 
   subscribeArrivals(

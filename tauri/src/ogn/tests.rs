@@ -1,5 +1,5 @@
 use super::*;
-use crate::test_support::{invoke, spawn_driver};
+use crate::test_support::{invoke, modes, spawn_driver};
 use crate::viewport::viewport;
 use claims::{assert_err, assert_ok, assert_some};
 use serde_json::json;
@@ -207,12 +207,17 @@ async fn sends_traffic_to_the_core_after_a_failed_request() {
     assert!(logs_contain("OGN traffic is available again"));
 }
 
-#[test]
-fn the_viewport_command_validates_the_bounds() {
+#[tokio::test(flavor = "multi_thread")]
+async fn the_viewport_command_validates_the_bounds() {
     let service = Arc::new(OgnService::default());
+    let driver = spawn_driver(
+        SettingsSnapshot::default(),
+        AirspaceState::none_at_startup(),
+    );
     let app = assert_ok!(
         tauri::test::mock_builder()
             .manage(service.clone())
+            .manage(modes(driver))
             .invoke_handler(tauri::generate_handler![set_traffic_viewport])
             .build(tauri::test::mock_context(tauri::test::noop_assets()))
     );

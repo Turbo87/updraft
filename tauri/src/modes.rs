@@ -262,6 +262,25 @@ impl<'de, R: tauri::Runtime> CommandArg<'de, R> for CommandMode {
     }
 }
 
+/// Normal mode, for a command that a replay does not support.
+///
+/// The command fails when the pilot saw a replay.
+pub struct NormalMode {
+    pub driver: DriverHandle,
+}
+
+impl<'de, R: tauri::Runtime> CommandArg<'de, R> for NormalMode {
+    fn from_command(command: CommandItem<'de, R>) -> Result<Self, InvokeError> {
+        let mode = CommandMode::from_command(command)?;
+        if !mode.is_normal() {
+            return Err(InvokeError::from("Not available in a replay"));
+        }
+        Ok(Self {
+            driver: mode.driver,
+        })
+    }
+}
+
 /// Access to all modes, for a command that changes the shared setup.
 ///
 /// As with [`CommandMode`], the command fails when the mode that the pilot saw has ended.

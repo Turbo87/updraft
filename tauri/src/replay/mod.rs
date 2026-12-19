@@ -11,6 +11,7 @@ use crate::driver::{Callbacks, Driver};
 use crate::file_picker::{FileBytesPickerState, PickedFileBytes};
 use crate::flight_recording::StoredRecording;
 use crate::modes::{CommandMode, Modes, Overlay};
+use crate::ogn::OgnService;
 use crate::terrain::Terrain;
 use anyhow::Context as _;
 use player::Player;
@@ -53,6 +54,7 @@ pub async fn open_replay(
     picker: tauri::State<'_, FileBytesPickerState>,
     modes: tauri::State<'_, Arc<Modes>>,
     terrain: tauri::State<'_, Arc<Mutex<Terrain>>>,
+    ogn: tauri::State<'_, Arc<OgnService>>,
 ) -> Result<bool, &'static str> {
     let cancelled = opening.start();
     let on_read = Box::new(move |name: Option<&str>| {
@@ -80,10 +82,12 @@ pub async fn open_replay(
         Ok(Some((name, replay, _setup))) => show(&modes, &terrain, name, replay).await,
         Err(error) => Err(error),
     };
-    shown.map(|()| true).map_err(|error| {
+    shown.map_err(|error| {
         tracing::warn!(?error, "Could not open the replay");
         "Could not open the replay"
-    })
+    })?;
+    ogn.clear_viewport();
+    Ok(true)
 }
 
 /// Cancels an opening that has not shown its replay yet.

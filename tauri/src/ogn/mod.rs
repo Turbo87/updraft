@@ -5,6 +5,7 @@ mod response;
 
 use crate::connectivity::NetworkState;
 use crate::driver::DriverHandle;
+use crate::modes::NormalMode;
 use anyhow::{Context, Result};
 use area::{RequestArea, request_areas};
 use response::{parse_reports, server_utc};
@@ -52,6 +53,18 @@ impl OgnService {
     #[cfg(target_os = "android")]
     pub fn set_foreground(&self, foreground: bool) {
         self.foreground.send_replace(foreground);
+    }
+
+    /// Forgets the visible part of the map, for example because the map shows a replay.
+    ///
+    /// Until the map reports it again, the requests cover only the surroundings of the ownship.
+    pub fn clear_viewport(&self) {
+        self.viewport.send_replace(None);
+    }
+
+    #[cfg(test)]
+    pub fn has_viewport(&self) -> bool {
+        self.viewport.borrow().is_some()
     }
 
     async fn run(
@@ -175,10 +188,12 @@ impl RequestConditions {
 ///
 /// # Errors
 ///
-/// Returns an error if `bounds` is not a valid viewport.
+/// Returns an error if `bounds` is not a valid viewport, and during a replay. The map then shows
+/// another area, and a replay has no OGN traffic.
 #[tauri::command]
 pub fn set_traffic_viewport(
     bounds: [f64; 4],
+    _mode: NormalMode,
     service: tauri::State<'_, Arc<OgnService>>,
 ) -> Result<(), &'static str> {
     let bounds = crate::viewport::viewport(bounds)?;

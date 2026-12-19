@@ -1,6 +1,6 @@
 use crate::airspace_storage::AirspaceStorage;
 use crate::file_picker::PickedFileBytes;
-use crate::modes::{AllModes, CommandMode, Modes, SharedSetup};
+use crate::modes::{AllModes, CommandMode, Modes, NormalMode, SharedSetup};
 use crate::topic_router::TopicMessage;
 use serde::Serialize;
 use std::sync::Arc;
@@ -331,7 +331,7 @@ pub async fn set_mac_cready(
 
 /// Starts a new flight. It also answers an open flight boundary question.
 #[tauri::command]
-pub async fn start_new_flight(mode: CommandMode) -> Result<(), DriverCommandError> {
+pub async fn start_new_flight(mode: NormalMode) -> Result<(), DriverCommandError> {
     mode.driver
         .send(updraft_core::StartNewFlight)
         .await
@@ -340,7 +340,7 @@ pub async fn start_new_flight(mode: CommandMode) -> Result<(), DriverCommandErro
 
 /// Answers the flight boundary question with Continue flight.
 #[tauri::command]
-pub async fn continue_flight(mode: CommandMode) -> Result<(), DriverCommandError> {
+pub async fn continue_flight(mode: NormalMode) -> Result<(), DriverCommandError> {
     mode.driver
         .send(updraft_core::ContinueFlight)
         .await
@@ -374,7 +374,7 @@ pub async fn set_flarm_position_correction(
 #[tauri::command]
 pub async fn add_external_device(
     spec: ConnectionSpec,
-    mode: CommandMode,
+    mode: NormalMode,
 ) -> Result<ExternalDeviceId, DriverCommandError> {
     let input = AddExternalDevice::new(spec);
     mode.driver
@@ -386,7 +386,7 @@ pub async fn add_external_device(
 #[tauri::command]
 pub async fn delete_external_device(
     device_id: ExternalDeviceId,
-    mode: CommandMode,
+    mode: NormalMode,
 ) -> Result<(), ExistingExternalDeviceCommandError> {
     let input = DeleteExternalDevice::new(device_id);
     mode.driver
@@ -401,7 +401,7 @@ pub async fn delete_external_device(
 #[tauri::command]
 pub async fn reorder_external_devices(
     order: Vec<ExternalDeviceId>,
-    mode: CommandMode,
+    mode: NormalMode,
 ) -> Result<(), ReorderExternalDevicesCommandError> {
     let input = ReorderExternalDevices::new(order);
     mode.driver
@@ -417,7 +417,7 @@ pub async fn reorder_external_devices(
 pub async fn edit_external_device(
     device_id: ExternalDeviceId,
     spec: ConnectionSpec,
-    mode: CommandMode,
+    mode: NormalMode,
 ) -> Result<(), ExistingExternalDeviceCommandError> {
     let input = EditExternalDevice::new(device_id, spec);
     mode.driver
@@ -433,7 +433,7 @@ pub async fn edit_external_device(
 pub async fn set_external_device_enabled(
     device_id: ExternalDeviceId,
     enabled: bool,
-    mode: CommandMode,
+    mode: NormalMode,
 ) -> Result<(), ExistingExternalDeviceCommandError> {
     let input = if enabled {
         SetExternalDeviceEnabled::enabled(device_id)

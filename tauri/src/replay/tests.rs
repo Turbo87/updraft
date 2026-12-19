@@ -3,6 +3,7 @@ use crate::driver::{DriverHandle, StoredState};
 use crate::file_picker::{FileBytesPicker, FileBytesPickerFuture, OnRead};
 use crate::flight_recording::FlightRecordingPath;
 use crate::navigation::NavigationFile;
+use crate::ogn::OgnService;
 use crate::pinned_targets::PinnedTargetsFile;
 use crate::task::TaskFile;
 use crate::terrain::tests::{elevation_webp, write_terrain};
@@ -130,6 +131,7 @@ impl TestApp {
             .manage(Arc::new(Mutex::new(terrain)))
             .manage(Box::new(picker.clone()) as FileBytesPickerState)
             .manage(ReplayOpening::default())
+            .manage(Arc::new(OgnService::default()))
             .manage(Arc::new(TaskFile::new(files.path().to_owned())))
             .manage(NavigationFile::new(files.path().to_owned()))
             .manage(PinnedTargetsFile::new(files.path().to_owned()))
@@ -137,6 +139,14 @@ impl TestApp {
                 crate::ipc::subscribe,
                 crate::ipc::set_qnh,
                 crate::ipc::change_setting,
+                crate::ipc::start_new_flight,
+                crate::ipc::continue_flight,
+                crate::ipc::add_external_device,
+                crate::ipc::delete_external_device,
+                crate::ipc::reorder_external_devices,
+                crate::ipc::edit_external_device,
+                crate::ipc::set_external_device_enabled,
+                crate::ogn::set_traffic_viewport,
                 crate::ipc::set_navigation_target,
                 crate::task::change_task,
                 crate::task::save_task,
@@ -592,4 +602,38 @@ async fn task_and_targets_of_a_replay_are_not_saved() {
         let [normal, replay] = app.in_both_modes(topic).await;
         assert_ne!(normal, replay, "{topic}");
     }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn replay_rejects_the_commands_for_devices_the_flight_and_live_traffic() {
+    let app = TestApp::new(Terrain::default());
+    let bounds = json!({ "bounds": [6, 50, 7, 51] });
+    assert_ok!(app.in_mode(0, "set_traffic_viewport", bounds.clone()));
+    let ogn = app.app.state::<Arc<OgnService>>();
+    assert!(ogn.has_viewport());
+
+    assert_ok!(app.open("Flight.nmea", FLIGHT));
+
+    assert!(!ogn.has_viewport());
+    let spec = json!({ "type": "tcp", "host": "127.0.0.1", "port": 4353 });
+    for (command, arguments) in [
+        ("start_new_flight", json!({})),
+        ("continue_flight", json!({})),
+        ("add_external_device", json!({ "spec": spec })),
+        (
+            "edit_external_device",
+            json!({ "deviceId": 0, "spec": spec }),
+        ),
+        ("delete_external_device", json!({ "deviceId": 0 })),
+        ("reorder_external_devices", json!({ "order": [0] })),
+        (
+            "set_external_device_enabled",
+            json!({ "deviceId": 0, "enabled": false }),
+        ),
+        ("set_traffic_viewport", bounds),
+    ] {
+        let error = assert_err!(app.in_mode(1, command, arguments), "{command}");
+        assert_eq!(error, json!("Not available in a replay"), "{command}");
+    }
+    assert!(!ogn.has_viewport());
 }

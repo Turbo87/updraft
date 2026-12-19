@@ -4,6 +4,7 @@
 //! background. See
 //! [ADR 0011](https://github.com/Turbo87/updraft/blob/main/docs/adr/0011-replay-and-demo-mode-run-in-a-second-core.md).
 
+mod debug_recording;
 pub mod player;
 pub mod profile;
 mod timeline;
@@ -16,15 +17,18 @@ use crate::modes::{CommandMode, Modes, Overlay};
 use crate::ogn::OgnService;
 use crate::terrain::Terrain;
 use anyhow::Context as _;
+use debug_recording::DebugRecordingError;
 use player::Player;
 use profile::ReplayProfile;
+use serde::Serialize;
 use std::num::NonZeroU32;
 use std::sync::{Arc, Mutex};
 use tauri::ipc::Channel;
 use timeline::Timeline;
 use tokio::sync::oneshot;
 use updraft_core::{AddExternalDevice, ConnectionSpec, CopySetup, Timestamp};
-use updraft_replay::{Replay, ReplayError};
+use updraft_debug_recording::{ReadError, is_debug_recording};
+use updraft_replay::Replay;
 
 /// Cancels the opening of a replay. At most one opening is active.
 #[derive(Default)]
@@ -44,6 +48,30 @@ impl ReplayOpening {
     }
 }
 
+/// The reason for the message that the page shows when it cannot open a replay.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum OpenReplayError {
+    /// The file is damaged or has another format. Also covers all failures that are not about the
+    /// content of the file.
+    Unusable,
+    /// The debug recording has more than one pcapng section.
+    SeveralSections,
+    /// The debug recording has no data for a replay.
+    NoData,
+}
+
+impl From<anyhow::Error> for OpenReplayError {
+    fn from(error: anyhow::Error) -> Self {
+        tracing::warn!(?error, "Could not open the replay");
+        match error.downcast_ref() {
+            Some(DebugRecordingError::Read(ReadError::SeveralSections)) => Self::SeveralSections,
+            Some(DebugRecordingError::NoData) => Self::NoData,
+            _ => Self::Unusable,
+        }
+    }
+}
+
 /// Lets the pilot select a file, and shows its replay.
 ///
 /// `reading` receives the name of the file when the pilot has selected it. The shown mode does not
@@ -51,7 +79,8 @@ impl ReplayOpening {
 ///
 /// # Errors
 ///
-/// Returns an error when Updraft cannot read the file, or when it is not a usable IGC or NMEA file.
+/// Returns an error when Updraft cannot read the file, or when it is not a usable IGC file,
+/// NMEA file, or debug recording.
 #[tauri::command]
 pub async fn open_replay(
     reading: Channel<String>,
@@ -60,7 +89,7 @@ pub async fn open_replay(
     modes: tauri::State<'_, Arc<Modes>>,
     terrain: tauri::State<'_, Arc<Mutex<Terrain>>>,
     ogn: tauri::State<'_, Arc<OgnService>>,
-) -> Result<bool, &'static str> {
+) -> Result<bool, OpenReplayError> {
     let cancelled = opening.start();
     let on_read = Box::new(move |name: Option<&str>| {
         if let Err(error) = reading.send(name.unwrap_or_default().to_owned()) {
@@ -87,10 +116,7 @@ pub async fn open_replay(
         Ok(Some((name, loaded, _setup))) => show(&modes, &terrain, name, loaded).await,
         Err(error) => Err(error),
     };
-    shown.map_err(|error| {
-        tracing::warn!(?error, "Could not open the replay");
-        "Could not open the replay"
-    })?;
+    shown?;
     ogn.clear_viewport();
     Ok(true)
 }
@@ -148,21 +174,26 @@ pub fn stop_replay(mode: CommandMode, modes: tauri::State<'_, Arc<Modes>>) {
     modes.end_overlay(mode.id);
 }
 
-fn load(file: PickedFileBytes) -> Result<(Timeline, ReplayProfile), ReplayError> {
+/// Reads a debug recording, an IGC file with the ending `.igc`, or an NMEA file.
+fn load(file: PickedFileBytes) -> anyhow::Result<(Timeline, ReplayProfile)> {
     let PickedFileBytes {
         display_name,
         bytes,
     } = file;
-    let name = display_name.unwrap_or_default().to_ascii_lowercase();
-    let replay = match name.ends_with(".igc") {
-        true => Replay::from_igc(bytes)?,
-        false => Replay::from_nmea(bytes, time::UtcDateTime::now().date())?,
+    let (timeline, profile) = if is_debug_recording(&bytes) {
+        debug_recording::load(&bytes)?
+    } else {
+        let name = display_name.unwrap_or_default().to_ascii_lowercase();
+        let replay = match name.ends_with(".igc") {
+            true => Replay::from_igc(bytes)?,
+            false => Replay::from_nmea(bytes, time::UtcDateTime::now().date())?,
+        };
+        for warning in replay.warnings() {
+            tracing::debug!(warning, "Replay file has a problem");
+        }
+        (Timeline::from(&replay), replay.altitude_profile())
     };
-    for warning in replay.warnings() {
-        tracing::debug!(warning, "Replay file has a problem");
-    }
-    let timeline = Timeline::from(&replay);
-    let profile = ReplayProfile::new(&timeline, &replay.altitude_profile());
+    let profile = ReplayProfile::new(&timeline, &profile);
     Ok((timeline, profile))
 }
 

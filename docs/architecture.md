@@ -107,10 +107,11 @@ See [ADR 0008](adr/0008-drivers-publish-to-the-webview-through-one-router.md).
 A [replay](product/replay.md) has a second driver with its own core, as
 [ADR 0011](adr/0011-replay-and-demo-mode-run-in-a-second-core.md) describes. `CopySetup`
 returns this core with the setup of normal mode and without flight data. `Player` replaces
-the device clock and supplies the recorded data as one device. It moves the
+the device clock and supplies the recorded data of one or more devices. It moves the
 [mode clock](adr/0009-each-mode-has-its-own-clock.md) in steps that depend only on the
-file. The webview confirms each clock of the `replay` topic, and the mode clock waits when it
-is too far ahead.
+file. `updraft_replay` reads IGC and NMEA files, and `updraft_debug_recording` reads the
+packets of debug recordings. The shell converts both to a `Timeline`. The webview confirms
+each clock of the `replay` topic, and the mode clock waits when it is too far ahead.
 
 A seek applies the skipped steps without a wait. The driver sends no other topics to the webview
 in this time, and then the full state in one message. Inputs wait until the end of the seek, and a

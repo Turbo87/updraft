@@ -1,5 +1,6 @@
+use bytes::Bytes;
 use std::time::Duration;
-use updraft_core::UtcInstant;
+use updraft_core::{Fix, UtcInstant};
 use updraft_replay::Replay;
 
 /// The data of a file for the core, at its replay positions.
@@ -8,21 +9,28 @@ use updraft_replay::Replay;
 pub struct Timeline {
     /// The UTC at position zero.
     pub start: UtcInstant,
-    /// The number of devices that deliver the data.
+    /// The number of external devices that deliver the data.
     pub devices: usize,
     /// The events in the order in which the core gets them. The positions never go back, but several
     /// events can have the same one.
     pub events: Vec<Event>,
 }
 
-/// The data that one device delivers in one piece.
+/// The data that the app received in one piece.
 pub struct Event {
     pub at: Duration,
-    /// The index of the device, in the order of the source priority.
-    pub device: usize,
-    pub bytes: bytes::Bytes,
+    pub data: EventData,
     /// Whether a valid GPS position is complete with this data.
     pub has_fix: bool,
+}
+
+pub enum EventData {
+    Bytes {
+        /// The index of the device, in the order of the source priority.
+        device: usize,
+        bytes: Bytes,
+    },
+    InternalGps(Fix),
 }
 
 impl Timeline {
@@ -42,8 +50,10 @@ impl From<&Replay> for Timeline {
     fn from(replay: &Replay) -> Self {
         let events = replay.events().iter().map(|event| Event {
             at: event.at(),
-            device: 0,
-            bytes: event.payload().clone(),
+            data: EventData::Bytes {
+                device: 0,
+                bytes: event.payload().clone(),
+            },
             has_fix: event.has_fix(),
         });
         Self {

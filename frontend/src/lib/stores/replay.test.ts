@@ -28,7 +28,7 @@ describe('ReplayStore', () => {
     let open = store.open();
     expect(store.opening).toBeNull();
     client.replayOpening!.onReading('Flight.igc');
-    expect(store.opening).toEqual({ fileName: 'Flight.igc', failed: false });
+    expect(store.opening).toEqual({ fileName: 'Flight.igc', error: null });
 
     client.replayOpening!.resolve(true);
     await open;
@@ -41,11 +41,10 @@ describe('ReplayStore', () => {
     let open = store.open();
     client.replayOpening!.onReading('Broken.igc');
 
-    let error = new Error('unusable');
-    client.replayOpening!.reject(error);
+    client.replayOpening!.reject('noData');
     await open;
-    expect(store.opening).toEqual({ fileName: 'Broken.igc', failed: true });
-    expect(warn).toHaveBeenCalledExactlyOnceWith('Could not open the replay', error);
+    expect(store.opening).toEqual({ fileName: 'Broken.igc', error: 'noData' });
+    expect(warn).toHaveBeenCalledExactlyOnceWith('Could not open the replay', 'noData');
 
     await store.cancelOpening();
     expect(store.opening).toBeNull();
@@ -62,7 +61,7 @@ describe('ReplayStore', () => {
     resolve(false);
     await first;
 
-    expect(store.opening).toEqual({ fileName: 'Second.igc', failed: false });
+    expect(store.opening).toEqual({ fileName: 'Second.igc', error: null });
   });
 
   it('loads the profile of a replay and drops it in normal mode', async () => {

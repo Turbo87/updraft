@@ -1,9 +1,9 @@
-use super::timeline::{Event, Timeline};
+use super::timeline::{EventData, Timeline};
 use std::num::NonZeroU32;
 use std::time::Duration;
 use tokio::time::Instant;
 use updraft_core::{
-    Bytes, ExternalDeviceId, Playback, ReplaySeek, ReplayStatus, Timestamp, UtcInstant,
+    Bytes, ExternalDeviceId, InternalGps, Playback, ReplaySeek, ReplayStatus, Timestamp, UtcInstant,
 };
 
 /// The time between two UTC ticks on the mode clock, as in normal mode.
@@ -94,7 +94,13 @@ pub struct PlayerStep {
     /// The time for a UTC tick. The core needs it before `data`.
     pub utc: Option<UtcInstant>,
     /// All data of the file at this time. Each entry is an input of its own.
-    pub data: Vec<Bytes>,
+    pub data: Vec<PlayerData>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum PlayerData {
+    Bytes(Bytes),
+    InternalGps(InternalGps),
 }
 
 impl Player {
@@ -285,10 +291,14 @@ impl Player {
         }
         // A pause between two events at one position would give another state than a seek.
         let events = self.timeline.events[self.next_event..].iter();
-        for Event { device, bytes, .. } in events.take_while(|event| event.at == position) {
+        for event in events.take_while(|event| event.at == position) {
             self.next_event += 1;
-            step.data
-                .push(Bytes::new(self.device_ids[*device], bytes.as_ref()));
+            step.data.push(match &event.data {
+                EventData::Bytes { device, bytes } => {
+                    PlayerData::Bytes(Bytes::new(self.device_ids[*device], bytes.as_ref()))
+                }
+                EventData::InternalGps(fix) => PlayerData::InternalGps(InternalGps::new(*fix)),
+            });
         }
         step
     }
@@ -347,6 +357,7 @@ fn timestamp(position: Duration) -> Timestamp {
 
 #[cfg(test)]
 mod tests {
+    use super::super::timeline::Event;
     use super::*;
     use claims::{assert_err, assert_none, assert_ok, assert_some};
     use time::Date;
@@ -421,8 +432,10 @@ mod tests {
     async fn step_has_all_events_at_its_time_in_file_order() {
         let event = |at, device, bytes: &'static str| Event {
             at: Duration::from_millis(at),
-            device,
-            bytes: bytes.into(),
+            data: EventData::Bytes {
+                device,
+                bytes: bytes.into(),
+            },
             has_fix: false,
         };
         let timeline = Timeline {
@@ -442,7 +455,7 @@ mod tests {
         let steps = std::iter::from_fn(|| player.next_seek_step());
         let data: Vec<_> = steps.map(|step| step.data).collect();
 
-        let bytes = |id, data: &str| Bytes::new(ExternalDeviceId(id), data);
+        let bytes = |id, data: &str| PlayerData::Bytes(Bytes::new(ExternalDeviceId(id), data));
         let last = vec![bytes(8, "b"), bytes(7, "c"), bytes(8, "d")];
         assert_eq!(data, [vec![bytes(8, "a")], last]);
     }

@@ -1,12 +1,11 @@
 use crate::debug_recording::RecordingSource;
 use crate::driver::DriverHandle;
+use crate::internal_gps::core_fix;
 use std::time::Duration;
 use tauri::ipc::{Channel, InvokeResponseBody};
 use tauri_plugin_updraft::Fix as ReportedFix;
 use tokio::sync::mpsc;
-use updraft_core::{Fix as CoreFix, InternalGps, UtcInstant};
-use updraft_geo::LatLon;
-use updraft_units::{Angle, EllipsoidAltitude, Length, Speed};
+use updraft_core::InternalGps;
 
 /// Builds the channel a platform session reports its GNSS fixes on.
 ///
@@ -37,7 +36,7 @@ pub fn fix_channel(handle: DriverHandle, recording: RecordingSource) -> Channel 
             Ok(reported) => {
                 let received_at = Duration::from_nanos(reported.received_at_nanos);
                 recording.record_at(received_at, &json);
-                let _ = sender.send(fix(reported));
+                let _ = sender.send(core_fix(reported));
             }
             // A fix that cannot be read is a map that stops moving, which
             // looks exactly like a receiver with no signal.
@@ -48,23 +47,6 @@ pub fn fix_channel(handle: DriverHandle, recording: RecordingSource) -> Channel 
         }
         Ok(())
     })
-}
-
-fn fix(reported: ReportedFix) -> CoreFix {
-    CoreFix {
-        position: LatLon::from_degrees(reported.latitude_degrees, reported.longitude_degrees),
-        altitude_ellipsoid: reported
-            .altitude_ellipsoid_meters
-            .map(Length::from_meters)
-            .map(EllipsoidAltitude::new),
-        track: reported.track_degrees.map(Angle::from_degrees),
-        ground_speed: reported
-            .ground_speed_meters_per_second
-            .map(Speed::from_meters_per_second),
-        fix_time: Some(UtcInstant::from_unix_milliseconds(
-            reported.unix_time_milliseconds,
-        )),
-    }
 }
 
 #[cfg(test)]
@@ -79,7 +61,7 @@ mod tests {
     use tokio::sync::mpsc;
     use tokio::time::{Instant, timeout, timeout_at};
     use tracing_test::traced_test;
-    use updraft_core::{AirspaceState, Instruments, SettingsSnapshot, Topic, UtcInstant};
+    use updraft_core::{AirspaceState, Instruments, SettingsSnapshot, Topic};
 
     const PATIENCE: Duration = Duration::from_secs(5);
 
@@ -194,24 +176,6 @@ mod tests {
         packet interface=0 dissector=json after=0ns data="{\"latitudeDegrees\":\"north\"}"
         "#);
         assert!(logs_contain("Discarded an unreadable GNSS fix"));
-    }
-
-    #[test]
-    fn reported_epoch_time_becomes_core_fix_time() {
-        let converted = fix(ReportedFix {
-            latitude_degrees: 50.823,
-            longitude_degrees: 6.186,
-            altitude_ellipsoid_meters: None,
-            track_degrees: None,
-            ground_speed_meters_per_second: None,
-            unix_time_milliseconds: 1_767_268_800_000,
-            received_at_nanos: 1_000_000_000,
-        });
-
-        assert_some_eq!(
-            converted.fix_time,
-            UtcInstant::from_unix_milliseconds(1_767_268_800_000)
-        );
     }
 
     async fn next_instruments(receiver: &mut mpsc::UnboundedReceiver<Topic>) -> Instruments {

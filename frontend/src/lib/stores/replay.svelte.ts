@@ -1,12 +1,14 @@
-import type { ReplayProfile, UpdraftClient } from '#lib/client/index.js';
+import type { OpenReplayError, ReplayProfile, UpdraftClient } from '#lib/client/index.js';
 import type { ReplayStatus } from '#lib/protocol/generated/ReplayStatus.js';
 import type { Topic } from '#lib/protocol/generated/Topic.js';
+
+import { openReplayError } from '#lib/client/index.js';
 
 /** A replay that the app opens, after the pilot has selected the file. */
 export type ReplayOpening = {
   fileName: string;
-  /** The app could not use the file. */
-  failed: boolean;
+  /** The reason why the app could not use the file. */
+  error: OpenReplayError | null;
 };
 
 type ReplayClient = Pick<UpdraftClient, 'openReplay' | 'cancelReplay' | 'getReplayProfile'>;
@@ -54,11 +56,11 @@ export class ReplayStore {
     try {
       await this.#client.openReplay((name) => {
         fileName = name;
-        if (attempt === this.#attempt) this.opening = { fileName, failed: false };
+        if (attempt === this.#attempt) this.opening = { fileName, error: null };
       });
     } catch (error) {
       console.warn('Could not open the replay', error);
-      opening = { fileName, failed: true };
+      opening = { fileName, error: openReplayError(error) };
     }
     if (attempt === this.#attempt) this.opening = opening;
   }

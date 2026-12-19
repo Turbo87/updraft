@@ -2,9 +2,9 @@
 
 Status: Current behavior
 
-A replay plays a recorded flight in Updraft with the full flight analysis. Normal
-mode continues in the background. It keeps its devices, its flight recording, and its
-task progress. Updraft shows either normal mode or one replay.
+A replay plays a recorded flight or a debug recording in Updraft with the full flight
+analysis. Normal mode continues in the background. It keeps its devices, its flight
+recording, and its task progress. Updraft shows either normal mode or one replay.
 
 Pilots also use a replay to learn Updraft and to set it up. Changes of the lasting
 setup therefore stay after the replay.
@@ -14,18 +14,40 @@ setup therefore stay after the replay.
 The Replay row in the Main Menu opens the system file picker. During a replay, the
 row shows the name of the file, and a new file replaces the replay.
 
-A file name with the ending `.igc` selects the IGC format. Updraft reads all other
-files as NMEA. The [replay server](../development/replay.md) uses the same
-conversion and documents it.
+The content of a file shows if it is a [debug recording](#debug-recordings). For all other
+files, a name with the ending `.igc` selects the IGC format, and Updraft reads the rest as
+NMEA. The [replay server](../development/replay.md) uses the same conversion for IGC and NMEA
+files and documents it.
 
 While Updraft reads the file, a dialog shows its name and a Cancel button. The
 progress bar has no percentage, because Updraft does not know how long this takes. A
-file without usable GPS times causes an error message. The shown mode does not change
-until the replay is ready, so an error or Cancel changes nothing.
+IGC or NMEA file without usable GPS times causes an error message. The shown mode does not
+change until the replay is ready, so an error or Cancel changes nothing.
 
 The Flight View then opens, the map follows the glider, and the replay plays at the
 speed of the flight from the start of the file. Updraft keeps no copy and no list of
 the files.
+
+### Debug recordings
+
+A debug recording is a pcapng file with the ending `.pcapng.gz`, or `.pcapng` when it is not
+compressed. The replay uses the data of all external devices and of the internal GPS. Each
+packet reaches the core with the same bytes and at the same distance in time as in the
+original session. The recorded order of the devices sets the source priority. When the settings
+of a connection changed during the recording, the data after the change comes first.
+
+The replay starts at the first packet that it can use, also when the first GPS fix comes much
+later. It ignores the microphone audio, data that Updraft sent, and data that it does not know.
+
+A crash can cut a debug recording. The replay of a cut or damaged file ends at the damage. It
+also ends after 512 MB of decompressed data, because the memory of a phone is limited. The log has
+a warning in both cases. These files cause an error message:
+
+- A file with more than one pcapng section. Updraft does not write such files.
+- A file without data that the replay can use.
+
+A debug recording contains no settings, no changes of the pilot, and no connection changes. The
+replay uses the current settings, so it can differ from the original session.
 
 ## Controls
 
@@ -101,6 +123,12 @@ a pause and at the end of the file. The averages, the age of the data, the [dead
 reckoning](flight-view.md#ownship-dead-reckoning), the fade of the traffic trails, and the 3-hour rule of the [flight
 recording](flight-recording.md) use this clock. See [ADR
 0009](../adr/0009-each-mode-has-its-own-clock.md).
+
+In a debug recording, the times at which Updraft received the data drive the clock, and not the
+GPS times. The clock shows the GPS time of the first fix with a date when this fix arrives. The
+data before it keeps its distance in time. The clock differs from the GPS time later when the
+time of a source pauses or jumps, for example in a simulator. Without a fix with a date, the clock
+shows the receive times.
 
 The clock does not go back when a time in the file goes back.
 

@@ -20,19 +20,25 @@ Shows the progress while the app reads a replay file, and the error when it cann
 
   let { opening, onCancel, onChooseAnother }: Props = $props();
 
-  const failed = $derived(opening?.failed ?? false);
+  const ERRORS = {
+    unusable: m.replay_open_failed,
+    severalSections: m.replay_open_several_sections,
+    noData: m.replay_open_no_data,
+  };
+
+  const error = $derived(opening?.error && ERRORS[opening.error]());
 </script>
 
 <SheetDialog
   open={opening !== null}
-  title={failed ? m.replay_open_failed_title() : m.replay_opening()}
-  icon={failed ? 'i-mdi-alert-circle-outline' : 'i-updraft-replay'}
+  title={error ? m.replay_open_failed_title() : m.replay_opening()}
+  icon={error ? 'i-mdi-alert-circle-outline' : 'i-updraft-replay'}
   onClose={onCancel}
 >
   <div class="body">
     {#if opening?.fileName}<p class="file">{opening.fileName}</p>{/if}
-    {#if failed}
-      <p role="alert">{m.replay_open_failed()}</p>
+    {#if error}
+      <p role="alert">{error}</p>
       <div class="actions">
         <Button size="large" style="width: 100%" onclick={onChooseAnother}>
           {m.replay_choose_another()}

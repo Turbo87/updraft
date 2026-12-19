@@ -26,6 +26,7 @@ mod flarmnet;
 mod flight_recording;
 mod http;
 mod inspection;
+mod internal_gps;
 mod ipc;
 mod json_file;
 mod modes;

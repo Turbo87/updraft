@@ -9,8 +9,9 @@ time only as an input.
 
 In a replay of an IGC file or a dated NMEA file, the fix times drive the mode
 clock. In a replay of a debug recording, the capture times drive it, starting at
-the UTC of the first dated fix. Normal mode also timed this data by its arrival,
-so the replay keeps the timing that the pilot saw.
+the first packet. The UTC of the first dated fix sets the clock at the arrival of
+this fix, and the packets before it keep their distance in time. Normal mode also
+timed this data by its arrival, so the replay keeps the timing that the pilot saw.
 
 ## Considered options
 

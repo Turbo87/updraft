@@ -40,8 +40,10 @@ updraft_waypoint = { path = "../libs/updraft_waypoint" }
 updraft_airspace = { path = "../libs/updraft_airspace" }
 updraft_core = { path = "../libs/updraft_core" }
 updraft_debug_recording = { path = "../libs/updraft_debug_recording" }
+updraft_egm96 = { path = "../libs/updraft_egm96" }
 updraft_flarmnet = { path = "../libs/updraft_flarmnet" }
 updraft_geo = { path = "../libs/updraft_geo" }
+updraft_nmea = { path = "../libs/updraft_nmea" }
 updraft_replay = { path = "../libs/updraft_replay", default-features = false }
 updraft_terrain = { path = "../libs/updraft_terrain" }
 updraft_units = { path = "../libs/updraft_units" }

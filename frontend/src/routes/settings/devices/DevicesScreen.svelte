@@ -5,11 +5,11 @@
 
   import { resolve } from '$app/paths';
 
+  import Checkbox from '#lib/Checkbox.svelte';
   import { m } from '#lib/paraglide/messages.js';
-  import Checkbox from './Checkbox.svelte';
-  import ResponsiveCard from './ResponsiveCard.svelte';
-  import ScreenScaffold from './ScreenScaffold.svelte';
-  import StatusPill from './StatusPill.svelte';
+  import ResponsiveCard from '#lib/ResponsiveCard.svelte';
+  import ScreenScaffold from '#lib/ScreenScaffold.svelte';
+  import StatusPill from '#lib/StatusPill.svelte';
 
   type DevicesScreenProps = {
     devices: readonly PublishedExternalDevice[];

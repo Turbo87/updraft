@@ -4,7 +4,7 @@
   import { onMount } from 'svelte';
 
   import { getAppContext } from '#lib/app-context.js';
-  import DevicesScreen from '#lib/DevicesScreen.svelte';
+  import DevicesScreen from './DevicesScreen.svelte';
 
   const { client, externalDevices } = getAppContext();
   let bondedBluetoothDevices = $state.raw<BondedBluetoothDevices>({ status: 'unsupported' });

@@ -5,7 +5,7 @@
   import { resolve } from '$app/paths';
 
   import { getAppContext } from '#lib/app-context.js';
-  import ExternalDeviceForm from '#lib/ExternalDeviceForm.svelte';
+  import ExternalDeviceForm from '../ExternalDeviceForm.svelte';
 
   const { client } = getAppContext();
 

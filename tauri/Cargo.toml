@@ -41,6 +41,7 @@ updraft_core = { path = "../libs/updraft_core" }
 updraft_debug_recording = { path = "../libs/updraft_debug_recording" }
 updraft_flarmnet = { path = "../libs/updraft_flarmnet" }
 updraft_geo = { path = "../libs/updraft_geo" }
+updraft_replay = { path = "../libs/updraft_replay", default-features = false }
 updraft_terrain = { path = "../libs/updraft_terrain" }
 updraft_units = { path = "../libs/updraft_units" }
 tokio = { version = "=1.54.2", features = ["macros", "net", "rt-multi-thread", "sync", "time", "io-util"] }

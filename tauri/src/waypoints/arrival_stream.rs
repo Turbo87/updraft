@@ -81,7 +81,10 @@ impl ArrivalStreams {
                 Ok(result) => result,
                 Err(error) => Err(error.into()),
             };
-            if let Err(error) = outcome {
+            // The driver of a replay stops after normal mode has replaced it.
+            if let Err(error) = outcome
+                && page.is_current()
+            {
                 tracing::error!(%error, "Arrival worker stopped unexpectedly");
                 let _ = channel.send(ArrivalNotification::Failed);
             }
@@ -309,5 +312,26 @@ mod tests {
         assert_eq!(assert_some!(update), json!({"type":"failed"}));
         assert_eq!(streams.response(&id).status(), StatusCode::NOT_FOUND);
         assert!(logs_contain("Arrival worker stopped unexpectedly"));
+    }
+
+    #[tokio::test]
+    #[tracing_test::traced_test]
+    async fn end_of_the_previous_mode_is_not_a_failure() {
+        let streams = ArrivalStreams::default();
+        let (sender, mut updates) = tokio::sync::mpsc::unbounded_channel();
+        let channel = Channel::new(move |_| {
+            sender.send(()).unwrap();
+            Ok(())
+        });
+        let bounds = assert_ok!(viewport([0., 0., 1., 1.]));
+        let pages = Pages::default();
+        let page = pages.start();
+        pages.start();
+        streams.start(DriverHandle::stopped(), bounds, channel, page);
+
+        // The stream drops its channel when it stops.
+        let update = assert_ok!(tokio::time::timeout(Duration::from_secs(5), updates.recv()).await);
+        assert_none!(update);
+        assert!(!logs_contain("Arrival worker stopped unexpectedly"));
     }
 }

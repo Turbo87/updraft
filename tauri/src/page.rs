@@ -12,6 +12,10 @@
 //! - The pilot changes the system font size. Android recreates the activity, and
 //!   the new page uses the same webview window.
 //!
+//! A change between normal mode and a replay also starts a new page number,
+//! although the webview keeps its page. The streams of the previous mode then
+//! stop in the same way.
+//!
 //! Without this workaround, the streams of previous pages never stop. After a
 //! font size change, their messages also reach the new page. They can fill the
 //! message queue of wry 0.58, which has 8 entries. Only the Android UI thread
@@ -33,6 +37,8 @@ use std::sync::{
 };
 
 /// Numbers the pages that the app has shown. The newest page is the current one.
+///
+/// A page that changes to another mode counts as a new page.
 #[derive(Default)]
 pub struct Pages(Arc<AtomicU64>);
 

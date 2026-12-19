@@ -50,17 +50,42 @@ impl Terrain {
     ///
     /// The lookups do not lock [`Terrain`].
     pub fn elevation_lookups(&self) -> ElevationLookups {
-        ElevationLookups {
-            reader: self.reader.clone(),
-            generation: self.changes.subscribe(),
+        ElevationLookups::new(self.reader.clone(), self.changes.subscribe())
+    }
+
+    /// Creates lookups for an overlay, with a reader of its own.
+    ///
+    /// Normal mode and the overlay therefore do not wait for each other.
+    pub fn overlay_elevation_lookups(&mut self) -> ElevationLookups {
+        let reader = Arc::new(Mutex::new(self.open_overlay_files()));
+        self.overlay_readers.push(Arc::downgrade(&reader));
+        ElevationLookups::new(reader, self.changes.subscribe())
+    }
+}
+
+impl ElevationLookups {
+    fn new(reader: Arc<Mutex<TerrainReader>>, generation: watch::Receiver<u64>) -> Self {
+        Self {
+            reader,
+            generation,
             ownship: Positions::default(),
             navigation: Positions::default(),
             pins: Positions::default(),
         }
     }
-}
 
-impl ElevationLookups {
+    /// Returns a function that looks up the elevation at any position with the same reader.
+    pub fn sampler(&self) -> impl Fn(updraft_geo::LatLon) -> Option<f64> + Send + 'static {
+        let reader = self.reader.clone();
+        move |position| {
+            let elevation = lock_reader(&reader).elevation(position);
+            elevation.unwrap_or_else(|error| {
+                tracing::warn!(%error, "Could not sample the terrain elevation");
+                None
+            })
+        }
+    }
+
     /// Waits for a terrain change that the next [`look_up()`](Self::look_up) must handle.
     ///
     /// Never completes after the app has dropped its terrain, because no change can follow.

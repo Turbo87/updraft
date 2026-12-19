@@ -382,13 +382,16 @@ it.each(['macos', 'windows'] as const)(
       .mockResolvedValueOnce(Response.json(samples))
       .mockResolvedValueOnce(new Response(null, { status: 503 }));
     vi.stubGlobal('fetch', fetch);
+    mocks.invoke.mockResolvedValue(undefined);
     let client = new TauriClient();
+    client.subscribe(() => {});
+    mocks.channels[0].onmessage({ type: 'state', mode: 2, topics: [] });
 
     expect(await client.getTrail(1_000)).toEqual(samples);
     await expect(client.getTrail(-5)).rejects.toThrow('Trail resource request failed with 503');
     expect(fetch.mock.calls).toEqual([
-      [`${origin}/trail.json?since=1000`],
-      [`${origin}/trail.json?since=-5`],
+      [`${origin}/trail.json?since=1000&mode=2`],
+      [`${origin}/trail.json?since=-5&mode=2`],
     ]);
   },
 );

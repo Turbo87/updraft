@@ -1,4 +1,5 @@
 use crate::flight_recording::{RecordingWrite, StoredRecording};
+use crate::replay::player::{Player, PlayerStep};
 use crate::terrain::{Elevation, ElevationLookups, ElevationTarget};
 use std::{
     collections::BTreeMap,
@@ -8,9 +9,9 @@ use tokio::runtime::Handle;
 use tokio::sync::{mpsc, oneshot};
 use updraft_core::{
     AircraftProfiles, AirspaceState, ConnectionSpec, Core, Effect, ExternalDeviceId, Input,
-    NavigationElevation, Pilots, PinnedTargetElevation, RestoreRecording, RestoreValuesOfTheDay,
-    SettingsSnapshot, TerrainElevation, Timestamp, Topic, Update, UtcInstant, UtcTick,
-    ValuesOfTheDay,
+    NavigationElevation, Pilots, PinnedTargetElevation, ReplayStatus, RestoreRecording,
+    RestoreValuesOfTheDay, SettingsSnapshot, TerrainElevation, Timestamp, Topic, Update,
+    UtcInstant, UtcTick, ValuesOfTheDay,
 };
 
 /// Receives every emitted topic. Returns `false` once its consumer is
@@ -134,6 +135,9 @@ enum Message {
     Input(Box<dyn ErasedInput>),
     /// Without a [`StateSink`], the [`Sink`] receives the current values one by one.
     Subscribe(Option<StateSink>, Sink),
+    /// Starts or pauses a replay.
+    SetPlaying(bool),
+    Stop,
 }
 
 #[derive(Clone, Copy, Debug, thiserror::Error, PartialEq, Eq)]
@@ -179,6 +183,16 @@ impl DriverHandle {
     pub fn subscribe_with_state(&self, state: StateSink, sink: Sink) {
         let _ = self.messages.send(Message::Subscribe(Some(state), sink));
     }
+
+    /// Starts or pauses the playback. The driver of normal mode ignores this.
+    pub fn set_playing(&self, playing: bool) {
+        let _ = self.messages.send(Message::SetPlaying(playing));
+    }
+
+    /// Stops the driver after the messages that already wait. Later inputs fail.
+    pub fn stop(&self) {
+        let _ = self.messages.send(Message::Stop);
+    }
 }
 
 impl<I: Input> ErasedInput for Request<I> {
@@ -198,6 +212,20 @@ struct DriverState {
 }
 
 impl DriverState {
+    fn new(core: Core, mut callbacks: Callbacks, handle: DriverHandle) -> Self {
+        // A copied setup can have targets that need a terrain elevation.
+        for topic in core.topics() {
+            callbacks.elevations.observe(&topic);
+        }
+        Self {
+            core,
+            sinks: Vec::new(),
+            transports: ActiveTransports::default(),
+            callbacks,
+            handle,
+        }
+    }
+
     /// Applies an input and then the terrain elevations for its new positions.
     fn apply<I: Input>(&mut self, input: I, at: Timestamp) -> I::Response {
         let response = self.apply_to_core(input, at);
@@ -243,8 +271,10 @@ impl DriverState {
         response
     }
 
-    fn subscribe(&mut self, state: Option<StateSink>, sink: Sink) {
-        let topics = self.core.topics();
+    /// `replay` is the status of the replay, or `None` in normal mode.
+    fn subscribe(&mut self, state: Option<StateSink>, sink: Sink, replay: Option<ReplayStatus>) {
+        let mut topics = self.core.topics();
+        topics.push(Topic::Replay(replay));
         match state {
             Some(state) => state(topics),
             None if !topics.iter().all(&sink) => return,
@@ -253,11 +283,15 @@ impl DriverState {
         self.sinks.push(sink);
     }
 
+    fn publish(&mut self, topic: &Topic) {
+        self.sinks.retain(|sink| sink(topic));
+    }
+
     fn dispatch(&mut self, effect: Effect) {
         match effect {
             Effect::Emit(topic) => {
                 self.callbacks.elevations.observe(&topic);
-                self.sinks.retain(|sink| sink(&topic));
+                self.publish(&topic);
             }
             Effect::PersistSettings(snapshot) => (self.callbacks.persist_settings)(snapshot),
             Effect::PersistAircraft(aircraft) => (self.callbacks.persist_aircraft)(aircraft),
@@ -286,6 +320,62 @@ impl DriverState {
     }
 }
 
+/// Supplies the times of the inputs, and the inputs that only depend on time.
+enum Clock {
+    /// Normal mode uses the clocks of the device.
+    Device {
+        started: Instant,
+        ticker: tokio::time::Interval,
+    },
+    /// A replay uses its mode clock, see
+    /// [ADR 0009](https://github.com/Turbo87/updraft/blob/main/docs/adr/0009-each-mode-has-its-own-clock.md).
+    Replay(Player),
+}
+
+impl Clock {
+    fn device(tick_interval: Duration) -> Self {
+        let mut ticker = tokio::time::interval(tick_interval);
+        ticker.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+        let started = Instant::now();
+        Self::Device { started, ticker }
+    }
+
+    fn now(&self) -> Timestamp {
+        match self {
+            Self::Device { started, .. } => {
+                Timestamp::from_millis(started.elapsed().as_millis() as u64)
+            }
+            Self::Replay(player) => player.now(),
+        }
+    }
+
+    /// Waits for the next inputs.
+    async fn next_step(&mut self) -> PlayerStep {
+        match self {
+            Self::Device { ticker, .. } => {
+                ticker.tick().await;
+                PlayerStep {
+                    at: self.now(),
+                    utc: Some(device_utc()),
+                    data: None,
+                }
+            }
+            Self::Replay(player) => player.next_step().await,
+        }
+    }
+
+    fn replay_status(&self) -> Option<ReplayStatus> {
+        match self {
+            Self::Device { .. } => None,
+            Self::Replay(player) => Some(player.status()),
+        }
+    }
+}
+
+fn device_utc() -> UtcInstant {
+    UtcInstant::from_offset_date_time(time::OffsetDateTime::now_utc())
+}
+
 /// Owns the single mutable [`Core`] and the subscriber list, and drives
 /// both.
 ///
@@ -293,15 +383,15 @@ impl DriverState {
 /// therefore no lock, and the current-topics reply needed on subscribe is
 /// just a local call.
 ///
-/// The driver runs for the lifetime of the process. Holding no handles is
-/// an ordinary state, not a reason to stop: a webview between reloads has
-/// no subscriber, and a profile with no devices has no transport. If
-/// stopping ever needs to be possible, it belongs as an explicit
-/// [`Message`] variant rather than as a consequence of dropping a handle.
+/// The driver of normal mode runs for the lifetime of the process. Holding no
+/// handles is an ordinary state, not a reason to stop: a webview between reloads
+/// has no subscriber, and a profile with no devices has no transport. Only
+/// [`DriverHandle::stop()`] stops a driver, which ends a replay.
 pub struct Driver;
 
 impl Driver {
-    /// Starts the driver on its own thread, so other work of the app does not delay the inputs.
+    /// Starts the driver of normal mode on its own thread, so other work of the app does not delay
+    /// the inputs.
     ///
     /// The driver restores the stored state before the core starts any transport. `runtime` runs
     /// the tasks of the transports and must outlive the driver.
@@ -321,7 +411,29 @@ impl Driver {
         Ok(handle)
     }
 
-    /// Returns a handle and the future that runs the driver.
+    /// Starts the driver of a replay on its own thread. The playback is paused.
+    ///
+    /// `core` has the setup for the replay. `runtime` must outlive the driver.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the operating system cannot start the thread.
+    pub fn start_replay(
+        core: Core,
+        callbacks: Callbacks,
+        player: Player,
+        runtime: Handle,
+    ) -> std::io::Result<DriverHandle> {
+        let (messages, receiver) = mpsc::unbounded_channel();
+        let handle = DriverHandle { messages };
+        let state = DriverState::new(core, callbacks, handle.clone());
+        let thread = std::thread::Builder::new().name("replay-driver".to_owned());
+        thread
+            .spawn(move || runtime.block_on(Self::run(state, Clock::Replay(player), receiver)))?;
+        Ok(handle)
+    }
+
+    /// Returns a handle and the future that runs the driver of normal mode.
     fn create(
         state: StoredState,
         callbacks: Callbacks,
@@ -335,24 +447,17 @@ impl Driver {
             values_of_the_day,
             recording,
         } = state;
-        let (sender, mut receiver) = mpsc::unbounded_channel();
+        let (sender, receiver) = mpsc::unbounded_channel();
         let handle = DriverHandle { messages: sender };
         let driver_handle = handle.clone();
 
         let driver = async move {
-            let started = Instant::now();
-            let mut state = DriverState {
-                core: Core::with_stored_state(settings, aircraft, pilots, airspace),
-                sinks: Vec::new(),
-                transports: ActiveTransports::default(),
-                callbacks,
-                handle: driver_handle,
-            };
-            let mut ticker = tokio::time::interval(tick_interval);
-            ticker.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+            let clock = Clock::device(tick_interval);
+            let core = Core::with_stored_state(settings, aircraft, pilots, airspace);
+            let mut state = DriverState::new(core, callbacks, driver_handle);
 
             let at = Timestamp::from_millis(0);
-            let utc = UtcInstant::from_offset_date_time(time::OffsetDateTime::now_utc());
+            let utc = device_utc();
             if let Some(values) = values_of_the_day {
                 state.apply(RestoreValuesOfTheDay { values, utc }, at);
             }
@@ -364,44 +469,51 @@ impl Driver {
             };
             state.apply(restore, at);
             state.apply(updraft_core::Start, at);
-
-            loop {
-                let message = tokio::select! {
-                    _ = ticker.tick() => {
-                        let at = Timestamp::from_millis(started.elapsed().as_millis() as u64);
-                        state.apply(
-                            UtcTick::new(UtcInstant::from_offset_date_time(
-                                time::OffsetDateTime::now_utc(),
-                            )),
-                            at,
-                        );
-                        continue;
-                    }
-                    () = state.callbacks.elevations.changed() => {
-                        let at = Timestamp::from_millis(started.elapsed().as_millis() as u64);
-                        state.look_up_elevations(at);
-                        continue;
-                    }
-                    received = receiver.recv() => match received {
-                        Some(message) => message,
-                        // Unreachable while the driver holds its own
-                        // handle. Exiting is still the right response if
-                        // that ever changes.
-                        None => break,
-                    },
-                };
-
-                match message {
-                    Message::Subscribe(state_sink, sink) => state.subscribe(state_sink, sink),
-                    Message::Input(input) => {
-                        let at = Timestamp::from_millis(started.elapsed().as_millis() as u64);
-                        input.run(&mut state, at);
-                    }
-                }
-            }
+            Self::run(state, clock, receiver).await;
         };
 
         (handle, driver)
+    }
+
+    /// Handles the steps of the clock, the terrain changes, and the messages until the driver must
+    /// stop.
+    async fn run(
+        mut state: DriverState,
+        mut clock: Clock,
+        mut receiver: mpsc::UnboundedReceiver<Message>,
+    ) {
+        loop {
+            tokio::select! {
+                PlayerStep { at, utc, data } = clock.next_step() => {
+                    if let Some(utc) = utc {
+                        state.apply(UtcTick::new(utc), at);
+                    }
+                    if let Some(data) = data {
+                        state.apply(data, at);
+                    }
+                }
+                () = state.callbacks.elevations.changed() => state.look_up_elevations(clock.now()),
+                message = receiver.recv() => match message {
+                    Some(Message::Input(input)) => input.run(&mut state, clock.now()),
+                    Some(Message::Subscribe(state_sink, sink)) => {
+                        state.subscribe(state_sink, sink, clock.replay_status());
+                    }
+                    Some(Message::SetPlaying(playing)) => {
+                        if let Clock::Replay(player) = &mut clock {
+                            player.set_playing(playing);
+                        }
+                    }
+                    // The driver holds its own handle, so `recv()` does not return `None`.
+                    Some(Message::Stop) | None => return,
+                }
+            }
+            // The status follows the topics of its step, so the shown clock is never ahead of them.
+            if let Clock::Replay(player) = &mut clock
+                && let Some(status) = player.changed_status()
+            {
+                state.publish(&Topic::Replay(Some(status)));
+            }
+        }
     }
 }
 

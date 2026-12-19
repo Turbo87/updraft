@@ -1,0 +1,23 @@
+use serde::Serialize;
+
+/// The state of the replay that the app shows.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(rename_all = "camelCase")]
+pub struct ReplayStatus {
+    pub file_name: String,
+    /// The mode clock as UTC in milliseconds since the Unix epoch.
+    #[cfg_attr(feature = "ts", ts(type = "number"))]
+    pub unix_milliseconds: i64,
+    pub playback: Playback,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(rename_all = "camelCase")]
+pub enum Playback {
+    Playing,
+    Paused,
+    /// The replay is at the end of the file and cannot play on.
+    Ended,
+}

@@ -423,7 +423,8 @@ export class TauriClient implements UpdraftClient {
   }
 
   async getTrail(since: number): Promise<TrailSample[]> {
-    let response = await fetch(`${convertFileSrc('trail.json', 'updraft')}?since=${since}`);
+    let url = convertFileSrc('trail.json', 'updraft');
+    let response = await fetch(`${url}?since=${since}&mode=${this.#mode}`);
     if (!response.ok) throw new Error(`Trail resource request failed with ${response.status}`);
     return response.json();
   }

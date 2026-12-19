@@ -447,6 +447,8 @@ pub enum Topic {
     Trail(Option<Trail>),
     /// `None` when no flight recording exists.
     Contest(Option<Contest>),
+    /// `None` in normal mode. The shell publishes this topic, because it owns the mode clock.
+    Replay(Option<crate::ReplayStatus>),
 }
 
 #[cfg(test)]

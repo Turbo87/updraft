@@ -76,12 +76,29 @@ impl TopicRouter {
             is_current && queue.send(delivery).is_ok()
         };
         let send_state = send.clone();
+        let for_mode = move |topic| match mode {
+            ModeId::NORMAL => topic,
+            _ => overlay_topic(topic),
+        };
         driver.subscribe_with_state(
             Box::new(move |topics| {
+                let topics = topics.into_iter().map(for_mode).collect();
                 send_state(TopicMessage::State { mode, topics });
             }),
-            Box::new(move |topic| send(TopicMessage::Topic(Box::new(topic.clone())))),
+            Box::new(move |topic| send(TopicMessage::Topic(Box::new(for_mode(topic.clone()))))),
         );
+    }
+}
+
+/// Removes the parts of a topic that an overlay must not show.
+fn overlay_topic(topic: Topic) -> Topic {
+    match topic {
+        // The overlay continues its recording and never asks the pilot.
+        Topic::FlightBoundaryQuestion(_) => Topic::FlightBoundaryQuestion(None),
+        // The overlay has only an internal device. The frontend could otherwise suggest the FLARM
+        // ID of the recorded glider for an aircraft of the pilot.
+        Topic::ExternalDevices(_) => Topic::ExternalDevices(Vec::new()),
+        topic => topic,
     }
 }
 

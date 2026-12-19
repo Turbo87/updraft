@@ -63,6 +63,7 @@ pub fn describe(effect: &Effect) -> String {
             format!("trail {utc:?}")
         }
         Effect::Emit(Topic::Contest(contest)) => format!("contest {contest:?}"),
+        Effect::Emit(Topic::Replay(replay)) => format!("replay {replay:?}"),
         Effect::OpenConnection { device_id, spec } => format!("open {device_id:?} {spec:?}"),
         Effect::CloseConnection { device_id } => format!("close {device_id:?}"),
         Effect::PersistPilots(pilots) => format!("persist pilots {pilots:?}"),

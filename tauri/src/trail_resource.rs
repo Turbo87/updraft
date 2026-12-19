@@ -1,24 +1,32 @@
 use crate::flight_recording::{FlightRecordingPath, trail_samples};
+use crate::modes::{ModeId, Modes};
+use std::str::FromStr;
 use tauri::http::{Response, StatusCode, header};
 use tauri::{AppHandle, Manager};
+use updraft_core::TrailSample;
 
-/// Serves the flight recording samples with a UTC at or after the `since`
-/// query value in Unix milliseconds.
+/// Serves the flight recording samples of the mode in the `mode` query value
+/// with a UTC at or after the `since` query value in Unix milliseconds.
 pub async fn trail_resource_response<R: tauri::Runtime>(
     app: AppHandle<R>,
     query: Option<String>,
 ) -> Response<Vec<u8>> {
-    let Some(since) = query.as_deref().and_then(since) else {
+    let query = query.as_deref().unwrap_or_default();
+    let (Some(since), Some(mode)) = (query_value(query, "since"), query_value(query, "mode"))
+    else {
         return empty_response(StatusCode::BAD_REQUEST);
     };
+    if mode != ModeId::NORMAL {
+        let Some(mut samples) = app.state::<Modes>().overlay_trail(mode) else {
+            return empty_response(StatusCode::NOT_FOUND);
+        };
+        samples.retain(|sample| sample.unix_milliseconds >= since);
+        return samples_response(&samples);
+    }
     let path = app.state::<FlightRecordingPath>().0.clone();
     let samples = tauri::async_runtime::spawn_blocking(move || trail_samples(&path, since)).await;
     match samples {
-        Ok(Ok(samples)) => Response::builder()
-            .header(header::CONTENT_TYPE, "application/json")
-            .header(header::CACHE_CONTROL, "no-store")
-            .body(serde_json::to_vec(&samples).expect("trail samples should serialize as JSON"))
-            .expect("the fixed JSON response should be valid"),
+        Ok(Ok(samples)) => samples_response(&samples),
         Ok(Err(error)) => {
             tracing::warn!(%error, "Could not read the flight recording for the trail resource");
             empty_response(StatusCode::SERVICE_UNAVAILABLE)
@@ -30,12 +38,17 @@ pub async fn trail_resource_response<R: tauri::Runtime>(
     }
 }
 
-fn since(query: &str) -> Option<i64> {
-    query
-        .split('&')
-        .find_map(|pair| pair.strip_prefix("since="))?
-        .parse()
-        .ok()
+fn query_value<T: FromStr>(query: &str, name: &str) -> Option<T> {
+    let mut pairs = query.split('&').filter_map(|pair| pair.split_once('='));
+    pairs.find(|(key, _)| *key == name)?.1.parse().ok()
+}
+
+fn samples_response(samples: &[TrailSample]) -> Response<Vec<u8>> {
+    Response::builder()
+        .header(header::CONTENT_TYPE, "application/json")
+        .header(header::CACHE_CONTROL, "no-store")
+        .body(serde_json::to_vec(samples).expect("trail samples should serialize as JSON"))
+        .expect("the fixed JSON response should be valid")
 }
 
 fn empty_response(status: StatusCode) -> Response<Vec<u8>> {
@@ -76,7 +89,7 @@ mod tests {
         assert_ok!(recording.write(&RecordSample(sample(3_000, uncovered)), SYSTEM_UTC));
         assert_ok!(recording.write(&RecordSample(without_altitude), SYSTEM_UTC));
 
-        let response = request(&path, Some("since=2000")).await;
+        let response = request(&path, Some("since=2000&mode=0")).await;
 
         assert_eq!(response.status(), StatusCode::OK);
         assert_eq!(response.headers()[header::CONTENT_TYPE], "application/json");
@@ -134,7 +147,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn rejects_a_request_without_a_valid_since_value() {
+    async fn rejects_a_request_without_valid_query_values() {
         let directory = tempfile::tempdir().unwrap();
         let path = directory.path().join("state.sqlite");
         assert_ok!(FlightRecording::open(&path, terrain(directory.path())));
@@ -142,9 +155,11 @@ mod tests {
         for query in [
             None,
             Some(""),
-            Some("since="),
-            Some("since=1.5"),
-            Some("from=0"),
+            Some("since=&mode=0"),
+            Some("since=1.5&mode=0"),
+            Some("from=0&mode=0"),
+            Some("since=0"),
+            Some("since=0&mode=-1"),
         ] {
             let response = request(&path, query).await;
             assert_eq!(response.status(), StatusCode::BAD_REQUEST, "{query:?}");
@@ -156,7 +171,11 @@ mod tests {
     async fn missing_flight_recording_returns_service_unavailable() {
         let directory = tempfile::tempdir().unwrap();
 
-        let response = request(&directory.path().join("state.sqlite"), Some("since=0")).await;
+        let response = request(
+            &directory.path().join("state.sqlite"),
+            Some("since=0&mode=0"),
+        )
+        .await;
 
         assert_eq!(response.status(), StatusCode::SERVICE_UNAVAILABLE);
         assert!(logs_contain(

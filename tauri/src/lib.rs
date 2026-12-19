@@ -33,6 +33,7 @@ mod page;
 mod pilots;
 mod pinned_targets;
 mod quit;
+mod replay;
 mod settings;
 mod source_files;
 mod task;
@@ -233,6 +234,10 @@ pub fn run() {
             debug_recording::commands::share_debug_recording,
             debug_recording::commands::subscribe_debug_recording_status,
             debug_recording::commands::unsubscribe_debug_recording_status,
+            replay::open_replay,
+            replay::cancel_replay,
+            replay::set_replay_playing,
+            replay::stop_replay,
             ipc::subscribe,
             ipc::quit,
         ])
@@ -430,6 +435,7 @@ pub fn run() {
             app.manage(data_import::DataImportState::default());
             app.manage(ipc::AirspaceCommandState::new(airspace_storage));
             app.manage(quit::Quit::default());
+            app.manage(replay::ReplayOpening::default());
 
             // Manage all state that commands and resource requests use before
             // this point. Android can load the page while this closure runs.

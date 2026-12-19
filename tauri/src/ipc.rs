@@ -546,10 +546,9 @@ mod tests {
         let input = updraft_core::InternalGps::new(fix);
         claims::assert_ok!(handle.send(input).await);
 
-        // This waits for the other current topics and for a topic of the fix.
-        let current_topics = updraft_core::Core::new(SettingsSnapshot::default()).topics();
-        let channel_ids: Vec<_> = channel_ids.take(current_topics.len()).collect();
-        assert_eq!(channel_ids, vec![2; current_topics.len()]);
+        // The fix changes the instruments, the trail, and the contest.
+        let channel_ids: Vec<_> = channel_ids.take(3).collect();
+        assert_eq!(channel_ids, [2; 3]);
     }
 
     #[tokio::test(flavor = "multi_thread")]

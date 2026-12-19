@@ -69,7 +69,8 @@ uses EGM96 to convert ellipsoid altitude to mean-sea-level altitude.
 The core calculates the solar position for the selected ownship position. It
 prefers a complete UTC instant from the selected GPS source. It uses the device
 UTC instant when the GPS source has no date. Monotonic elapsed time advances
-both UTC sources between reports.
+both UTC sources between reports. The core calculates the solar position once
+per UTC minute. A position change within this minute does not change it.
 
 ## Position jumps
 

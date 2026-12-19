@@ -298,7 +298,7 @@ fn disconnected_gps_source_remains_selected_until_it_is_stale() {
 }
 
 #[test]
-fn equal_internal_fallback_publishes_the_changed_solar_time_source() {
+fn equal_internal_fallback_changes_the_source_without_an_emission() {
     let (mut core, device_id) = core_with_external_device();
     core.apply(Bytes::new(device_id, RMC), at(0));
     let external = core
@@ -320,7 +320,7 @@ fn equal_internal_fallback_publishes_the_changed_solar_time_source() {
     assert_eq!(selected.source, SourceId::External(device_id));
 
     let effects = core.apply(Tick, at(3_000)).effects;
-    assert_matches!(effects.as_slice(), [Effect::Emit(Topic::Instruments(_))]);
+    assert!(effects.is_empty());
     let selected = current_selection(core.gps);
     assert_eq!(selected.source, SourceId::InternalGps);
 }

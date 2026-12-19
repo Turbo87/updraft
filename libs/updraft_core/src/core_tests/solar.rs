@@ -1,5 +1,7 @@
 use super::support::{UNDATED_RMC, at, core_with_external_device, fix, instruments};
-use crate::{Bytes, Core, InternalGps, SettingsSnapshot, UtcInstant, UtcTick};
+use crate::{
+    Bytes, Core, InternalGps, SettingsSnapshot, SolarPositionInstruments, UtcInstant, UtcTick,
+};
 use approx::assert_abs_diff_eq;
 use claims::{assert_none, assert_some};
 
@@ -49,4 +51,28 @@ fn time_only_gps_uses_device_utc() {
     core.apply(Bytes::new(device_id, UNDATED_RMC), at(0));
 
     assert_some!(instruments(&core).solar_position);
+}
+
+#[test]
+fn solar_position_changes_once_per_utc_minute_and_becomes_stale_at_once() {
+    let mut core = Core::new(SettingsSnapshot::default());
+    // The reference is 30 s after a full minute.
+    let tick = |core: &mut Core, seconds: u64| {
+        let utc = REFERENCE_UTC_MILLIS + seconds as i64 * 1_000;
+        let utc = UtcInstant::from_unix_milliseconds(utc);
+        core.apply(UtcTick::new(utc), at(seconds * 1_000));
+        assert_some!(instruments(core).solar_position)
+    };
+    core.apply(InternalGps::new(fix(39.742476, -105.1786)), at(0));
+    let first = tick(&mut core, 0);
+
+    core.apply(InternalGps::new(fix(40., -105.)), at(1_000));
+    assert_eq!(tick(&mut core, 1), first);
+
+    let stale = SolarPositionInstruments {
+        stale: true,
+        ..first
+    };
+    assert_eq!(tick(&mut core, 29), stale);
+    assert_ne!(tick(&mut core, 30).azimuth_degrees, first.azimuth_degrees);
 }

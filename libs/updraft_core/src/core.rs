@@ -33,7 +33,9 @@ use crate::ownship::{
 use crate::sensor_fusion::{FusionInputs, SensorFusion};
 use crate::settings::{Settings, SettingsSnapshot};
 use crate::time::Timestamp;
-use crate::topic::{DerivedInstruments, Instruments, SpeedInstrument, Topic};
+use crate::topic::{
+    DerivedInstruments, Instruments, SolarPositionInstruments, SpeedInstrument, Topic,
+};
 use crate::traffic::{
     FlarmCorrection, TrafficChanges, TrafficMotion, TrafficState, TrafficTargetId, TrafficUpdate,
     target_from_pflaa,
@@ -95,7 +97,8 @@ pub struct Core {
     flarmnet: Arc<FlarmnetDatabase>,
     terrain_elevation: Option<(crate::LatLon, f64)>,
     device_utc: Option<Timed<UtcInstant>>,
-    solar_position: Option<crate::SolarPositionInstruments>,
+    /// The solar position and the UTC of its calculation, in full minutes since the Unix epoch.
+    solar_position: Option<(i64, updraft_sun::SolarPosition)>,
 }
 
 impl Core {
@@ -631,6 +634,9 @@ impl Core {
         self.update_sensor_fusion();
     }
 
+    /// Calculates the solar position again when the UTC minute changes.
+    ///
+    /// The sun moves only about 0.25° per minute, and a tick arrives every 100 ms.
     fn update_solar_position(&mut self, at: Timestamp) {
         let Some(selected) = self.gps.selected() else {
             self.solar_position = None;
@@ -649,17 +655,17 @@ impl Core {
             .saturating_add(at.saturating_since(utc.ingested_at))
             .unix_milliseconds()
             .div_euclid(1_000);
+        let minute = unix_seconds.div_euclid(60);
+        if self.solar_position.is_some_and(|(it, _)| it == minute) {
+            return;
+        }
         let Some(instant) = time::OffsetDateTime::from_unix_timestamp(unix_seconds).ok() else {
             self.solar_position = None;
             return;
         };
         self.solar_position = updraft_sun::solar_position(selected.value.position, instant)
             .ok()
-            .map(|position| crate::SolarPositionInstruments {
-                azimuth_degrees: position.azimuth().as_degrees(),
-                elevation_degrees: position.elevation().as_degrees(),
-                stale: matches!(self.gps, DomainState::LastKnown(_)),
-            });
+            .map(|position| (minute, position));
     }
 
     fn update_sensor_fusion(&mut self) {
@@ -768,6 +774,12 @@ impl Core {
                 stale: terrain.stale || altitude.stale,
             })
         });
+        let solar_position = self.solar_position;
+        let solar_position = solar_position.map(|(_, position)| SolarPositionInstruments {
+            azimuth_degrees: position.azimuth().as_degrees(),
+            elevation_degrees: position.elevation().as_degrees(),
+            stale: matches!(self.gps, DomainState::LastKnown(_)),
+        });
         Instruments {
             gps,
             pressure_altitude: self.pressure_altitude.published(),
@@ -775,7 +787,7 @@ impl Core {
             derived,
             terrain_elevation,
             altitude_agl,
-            solar_position: self.solar_position,
+            solar_position,
         }
     }
 }

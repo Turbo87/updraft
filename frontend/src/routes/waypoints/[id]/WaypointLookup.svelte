@@ -9,7 +9,7 @@
   import Button from '#lib/Button.svelte';
   import { m } from '#lib/paraglide/messages.js';
   import ScreenScaffold from '#lib/ScreenScaffold.svelte';
-  import WaypointDetails from '#lib/WaypointDetails.svelte';
+  import WaypointDetails from './WaypointDetails.svelte';
 
   type Props = {
     map: Map;

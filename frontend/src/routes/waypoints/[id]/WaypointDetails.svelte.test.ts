@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 import { page } from 'vitest/browser';
 
-import '../app.css';
+import '../../../app.css';
 
 import WaypointDetails from './WaypointDetails.svelte';
 

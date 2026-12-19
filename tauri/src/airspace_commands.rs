@@ -1,3 +1,5 @@
+//! Commands that import, enable, and remove airspace files.
+
 use crate::airspace_storage::AirspaceStorage;
 use crate::file_picker::PickedFileBytes;
 use crate::modes::{AllModes, SharedSetup};

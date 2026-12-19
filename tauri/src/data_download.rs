@@ -110,7 +110,13 @@ pub fn download_enroute_files<R: Runtime>(
     Ok(())
 }
 
-/// Runs on a blocking worker. The queue lock excludes cancellation during installation.
+/// Installs a completed download and records the result in the queue.
+///
+/// Nothing happens if the download is no longer active, for example after a cancellation. An
+/// installation error is logged and marks the download as failed.
+///
+/// Call this on a blocking worker. The queue stays locked until the end, so that nobody can
+/// cancel the download during the installation.
 pub fn install_download(
     queue: &Mutex<DownloadQueue>,
     basemaps: &Mutex<Basemaps>,

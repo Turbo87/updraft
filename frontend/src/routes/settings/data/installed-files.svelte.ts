@@ -13,10 +13,13 @@ type InstalledFilesContext = {
  * Reads the size and the date of all installed basemap and terrain files.
  *
  * It reads them again after each change of an inventory. Create it during the initialization of
- * a component.
+ * a component, because it uses an effect.
  */
 export class InstalledFiles {
-  /** The details by source name, or `null` for a file that could not be read. */
+  /**
+   * The details by source name. A file has no entry until the app has read it, and `null` after an
+   * error.
+   */
   details = $state.raw<Record<string, ManagedFileDetails | null>>({});
   #retries = $state(0);
 
@@ -52,6 +55,7 @@ export class InstalledFiles {
     });
   }
 
+  /** Reads all files again, also those without an error. */
   retry() {
     this.#retries++;
   }

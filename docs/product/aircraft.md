@@ -575,6 +575,10 @@ The core owns all aircraft and the active selection. The `aircraft` topic
 publishes them with the names of their types and configurations. Each change
 publishes the topic and requests persistence.
 
+During a [replay](replay.md), normal mode and the replay have the same aircraft, but each
+has its own active aircraft and configuration. A change of an aircraft applies to both and
+is saved. A selection applies only to the replay.
+
 The shell creates the IDs of aircraft and configurations, because the core is
 deterministic. These IDs are UUIDs.
 

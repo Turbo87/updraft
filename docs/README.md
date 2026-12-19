@@ -39,6 +39,8 @@ is delivered.
   selection, and frontend projection.
 - [Flight recording](product/flight-recording.md) defines the recording rules
   and recovery after a restart.
+- [Replay](product/replay.md) defines the replay of IGC and NMEA files, its controls,
+  and the values that it shares with normal mode.
 - [Contest scores](product/contest-scores.md) defines the contests, the use of the
   flight recording, the projections, and the published result.
 - [Airspace](product/airspace.md) defines import, canonical data, storage,

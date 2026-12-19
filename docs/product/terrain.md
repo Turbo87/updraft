@@ -41,7 +41,8 @@ failures also produce a warning.
 Each request returns the first matching tile. Lookup converts XYZ coordinates
 to TMS rows and does not filter by metadata bounds. The shell returns the
 original WebP bytes. SQLite reads run outside the core.
-Map tiles and elevation lookups use separate readers, so a slow tile read does
+Map tiles, the elevation lookups of normal mode, and those of a
+[replay](replay.md) use separate readers, so a slow tile read does
 not delay an elevation lookup. An installation, a removal, or an activation does
 not delay a lookup either. While an installation replaces a file, this file gives
 no elevation.
@@ -87,7 +88,7 @@ opened. A marker write failure leaves the active inventory unchanged.
 Each successful activation or installation publishes a new generation. The frontend
 replaces the terrain source to discard cached tiles and cancel pending requests.
 Tiles, metadata, and credits refresh together without changing the map camera.
-Remove from device asks for confirmation. Removal closes the file in both readers,
+Remove from device asks for confirmation. Removal closes the file in all readers,
 deletes the file and its disabled marker, then rechecks the remaining files.
 A failure keeps the row for retry and publishes the current inventory. If the
 file was deleted but marker cleanup failed, an enabled row becomes unavailable.

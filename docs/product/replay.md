@@ -1,0 +1,84 @@
+# Replay
+
+Status: Current behavior
+
+A replay plays a recorded flight in Updraft with the full flight analysis. Normal
+mode continues in the background. It keeps its devices, its flight recording, and its
+task progress. Updraft shows either normal mode or one replay.
+
+Pilots also use a replay to learn Updraft and to set it up. Changes of the lasting
+setup therefore stay after the replay.
+
+## Opening a file
+
+The Replay row in the Main Menu opens the system file picker. During a replay, the
+row shows the name of the file, and a new file replaces the replay.
+
+A file name with the ending `.igc` selects the IGC format. Updraft reads all other
+files as NMEA. The [replay server](../development/replay.md) uses the same
+conversion and documents it.
+
+While Updraft reads the file, a dialog shows its name and a Cancel button. The
+progress bar has no percentage, because Updraft does not know how long this takes. A
+file without usable GPS times causes an error message. The shown mode does not change
+until the replay is ready, so an error or Cancel changes nothing.
+
+The Flight View then opens, the map follows the glider, and the replay plays at the
+speed of the flight from the start of the file. Updraft keeps no copy and no list of
+the files.
+
+## Controls
+
+The replay bar is a card over the bottom of the map. It has:
+
+- The Replay tag with the clock of the replay in UTC. A tap on it collapses the card.
+  The tag then stays as a badge in the same place, and a tap on it opens the card again.
+- Play and Pause.
+- Stop, which ends the replay without a confirmation and shows normal mode. The map
+  follows the ownship again.
+
+The bar moves the other controls at the bottom of the map up when they do not fit
+beside it. At the end of the file, the replay pauses on the last fix. Play does not
+start it again from the beginning.
+
+A violet badge in the header of each screen shows that a replay is active.
+
+## Time
+
+A replay has its own clock, which starts at the first time in the file. It stops during
+a pause and at the end of the file. The averages, the age of the data, the [dead
+reckoning](flight-view.md#ownship-dead-reckoning), the fade of the traffic trails, and the 3-hour rule of the [flight
+recording](flight-recording.md) use this clock. See [ADR
+0009](../adr/0009-each-mode-has-its-own-clock.md).
+
+The clock does not go back when a time in the file goes back.
+
+## Setup and data
+
+| Scope | Values |
+| --- | --- |
+| Replay only, starts as a copy of normal mode | Active aircraft and configuration, MC, bugs, water, water dump, QNH, second person, baggage, task, navigation target, pinned targets, recent targets |
+| Both modes, saved | Settings, aircraft, pilots, airspace, waypoints, FlarmNet data, basemaps, terrain |
+| Locked | External devices |
+
+A replay saves none of its own values. The next replay starts with a new copy.
+
+The pilot can add, change, and remove aircraft in a replay. An aircraft that the pilot
+adds and flies becomes active in both modes. Updraft refuses to remove an aircraft or a
+configuration that is active in normal mode or in the replay.
+
+The replay shows the traffic in the file. It does not show the live traffic of normal
+mode, also not from the [OGN](traffic.md#ogn-requests). It uses the installed airspace,
+waypoints, terrain, and FlarmNet data of today, also for an old flight.
+
+The trail and the [contest scores](contest-scores.md) come from the replayed flight. They
+exist only until the replay ends.
+
+## Flight boundaries
+
+A replay never asks about a [new flight](flight-recording.md), and the Main Menu does
+not offer it. After a position jump or a time jump, the recording of the replay
+continues. A gap of more than 3 hours in the file starts a new recording.
+
+While a replay is active, the pilot sees no alert and no question of normal mode. An open
+question of normal mode appears after the replay.

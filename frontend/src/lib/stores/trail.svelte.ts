@@ -65,6 +65,17 @@ export class TrailStore {
     }
   }
 
+  /**
+   * Removes the trail when the page shows another mode. Two modes can have the same recording
+   * start, so the next `trail` topic must fetch the resource again.
+   */
+  clear(): void {
+    this.#pending = null;
+    this.maxAltitudeMslMeters = null;
+    this.maxAltitudeAglMeters = null;
+    this.#send(this.segments.apply(null));
+  }
+
   subscribe(subscriber: TrailSubscriber): () => void {
     this.#subscribers.add(subscriber);
 
@@ -110,6 +121,7 @@ export class TrailStore {
           Math.max(this.segments.since(newest), recordingStart),
         );
       } catch (error) {
+        if (this.#pending !== pending) return;
         keep = this.segments.recordingStart === recordingStart;
         let fallback = keep ? 'Keeping the current trail.' : 'Showing only the live samples.';
         console.warn(`Trail resource request failed. ${fallback}`, error);

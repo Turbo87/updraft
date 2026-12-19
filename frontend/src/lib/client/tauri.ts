@@ -49,7 +49,7 @@ import { Channel, convertFileSrc, invoke } from '@tauri-apps/api/core';
 type ArrivalNotification =
   { type: 'ready'; generation: number; revision: number } | { type: 'failed' };
 
-/** The first message of a subscription has the type `state`. */
+/** The first message for each mode has the type `state`. */
 type TopicMessage = { type: 'state'; mode: number; topics: Topic[] } | ({ type: 'topic' } & Topic);
 
 /** Invokes the concrete Tauri commands that form the frontend shell boundary. */
@@ -405,8 +405,9 @@ export class TauriClient implements UpdraftClient {
   subscribe(onTopics: TopicListener): () => void {
     let channel = new Channel<TopicMessage>();
     channel.onmessage = (message) => {
-      if (message.type === 'state') this.#mode = message.mode;
-      onTopics(message.type === 'state' ? message.topics : [message]);
+      if (message.type === 'topic') return onTopics([message], false);
+      this.#mode = message.mode;
+      onTopics(message.topics, true);
     };
 
     let closed = false;

@@ -158,6 +158,31 @@ it('keeps the ownship at the map center when each frame brings a new position', 
   expect(Math.max(...distances)).toBeLessThan(0.5);
 });
 
+it.each([
+  ['near', { latitudeDegrees: 50.9, longitudeDegrees: 6.2 }],
+  ['far', { latitudeDegrees: 37.422, longitudeDegrees: -122.084 }],
+])('draws the ownship of another mode after a %s jump', async (_, previous) => {
+  let { map, view, pixelOffset } = await renderRestingOwnship();
+  await view.rerender({
+    instruments: instrumentsFixture({ gps: { ...RESTING_GPS, position: previous } }),
+  });
+  await vi.waitFor(
+    () => expect(map.getCenter().lng).toBeCloseTo(previous.longitudeDegrees, 6),
+    MAP_WAIT_TIMEOUT,
+  );
+
+  await view.rerender({ modeNumber: 2, instruments: instrumentsFixture() });
+  let drawn: Point | null = null;
+  map.on('render', () => (drawn = ownshipPixelCenter(map)));
+  await view.rerender({ instruments: instrumentsFixture({ gps: RESTING_GPS }) });
+
+  await vi.waitFor(() => {
+    let expected = map.project(positionCoordinates(RESTING_GPS.position)).add(pixelOffset);
+    expect(drawn?.dist(expected)).toBeLessThan(0.5);
+  }, MAP_WAIT_TIMEOUT);
+  expect(map.getLayersOrder().at(-1)).toBe('ownship-symbol');
+});
+
 it('draws the ownship above the traffic', async () => {
   let { map } = await renderRestingOwnship();
 

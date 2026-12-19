@@ -3,6 +3,7 @@ import type { UpdraftClient } from '#lib/client/index.js';
 import type { AirspaceStatus } from '#lib/protocol/generated/AirspaceStatus.js';
 import type { GpsInstruments } from '#lib/protocol/generated/GpsInstruments.js';
 import type { PublishedTrafficTarget } from '#lib/protocol/generated/PublishedTrafficTarget.js';
+import type { ReplayStatus } from '#lib/protocol/generated/ReplayStatus.js';
 import type { TrafficAlarmLevel } from '#lib/protocol/generated/TrafficAlarmLevel.js';
 import type { TrailColorMode } from '#lib/protocol/generated/TrailColorMode.js';
 
@@ -1252,6 +1253,65 @@ it('keeps the received ownship position without dead reckoning', async () => {
 
   let { position } = movingInstruments.gps;
   expectCenter(map, [position.longitudeDegrees, position.latitudeDegrees]);
+});
+
+it('keeps the received position while a replay is paused and continues with the mode clock', async () => {
+  let { map, view } = await renderLoadedMap();
+  let replay: ReplayStatus = { fileName: '', unixMilliseconds: 0, playback: 'playing' };
+  await view.rerender({ replay });
+  await useFakeFrames();
+  await view.rerender({ instruments: movingInstruments });
+  // Fake frames run every 16 milliseconds after the receive time.
+  await vi.advanceTimersByTimeAsync(496);
+  expectCenter(map, reckonedCenter(0.496));
+
+  await view.rerender({ replay: { ...replay, playback: 'paused' } });
+  await vi.advanceTimersByTimeAsync(4800);
+  expectCenter(map, reckonedCenter(0));
+
+  await view.rerender({ replay });
+  await vi.advanceTimersByTimeAsync(496);
+  expectCenter(map, reckonedCenter(0.992));
+});
+
+it('removes the traffic of the previous mode and keeps the order of the layers', async () => {
+  let traffic = new TrafficStore();
+  let snapshot = (value: PublishedTrafficTarget[]) =>
+    traffic.apply({ topic: 'traffic', value: { type: 'snapshot', value } });
+  snapshot([trafficTarget('ABC123')]);
+  let { map, view } = await renderLoadedMap(positionInstruments, traffic);
+  let source = () => map.getSource<GeoJSONSource>('traffic');
+  let features = async () => ((await source()?.getData()) as GeoJSON.FeatureCollection)?.features;
+  await vi.waitFor(async () => expect(await features()).toHaveLength(1), MAP_WAIT_TIMEOUT);
+  let layers = map.getLayersOrder();
+  let previous = source();
+
+  snapshot([]);
+  await view.rerender({ modeNumber: 2 });
+
+  await vi.waitFor(() => expect(map.getLayersOrder()).toEqual(layers), MAP_WAIT_TIMEOUT);
+  expect(source()).not.toBe(previous);
+  expect(await features()).toEqual([]);
+});
+
+it('reports the visible area only in normal mode', async () => {
+  let client = new FakeClient();
+  let setViewport = vi.spyOn(client, 'setTrafficViewport');
+  let mapState = new MapState();
+  let props = { ...mapProps(mapState), client, modeNumber: 0 };
+  let view = await render(MapComponent, props);
+  await vi.waitFor(() => expect(mapState.map).toBeDefined(), MAP_WAIT_TIMEOUT);
+  expect(setViewport).not.toHaveBeenCalled();
+
+  await view.rerender({ modeNumber: 1 });
+  expect(setViewport).toHaveBeenCalledTimes(1);
+
+  let replay: ReplayStatus = { fileName: '', unixMilliseconds: 0, playback: 'playing' };
+  await view.rerender({ modeNumber: 2, replay });
+  expect(setViewport).toHaveBeenCalledTimes(1);
+
+  await view.rerender({ modeNumber: 3, replay: null });
+  expect(setViewport).toHaveBeenCalledTimes(2);
 });
 
 it('eases to the ownship over 300 milliseconds when it returns to position', async () => {

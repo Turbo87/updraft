@@ -418,7 +418,10 @@ it('delivers the state in one call and then each changed topic', () => {
 
   mocks.channels[0].onmessage({ type: 'state', mode: 0, topics: state });
   mocks.channels[0].onmessage(change);
-  expect(onTopics.mock.calls).toEqual([[state], [[change]]]);
+  expect(onTopics.mock.calls).toEqual([
+    [state, true],
+    [[change], false],
+  ]);
 
   unsubscribe();
   mocks.channels[0].onmessage(change);

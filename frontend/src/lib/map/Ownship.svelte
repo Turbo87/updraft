@@ -17,9 +17,12 @@
 
   onMount(() => {
     let map = mapContext.map;
+    let removed = false;
 
     function addLayer() {
-      if (!map?.getLayer(layer.id)) mapContext.addLayer(layer);
+      // The position can disappear before the microtask runs. A layer without its component would
+      // stay on the map and block the layer of the next component.
+      if (!removed && !map?.getLayer(layer.id)) mapContext.addLayer(layer);
     }
 
     // The other layer components add their layers in a microtask. This keeps the
@@ -28,6 +31,7 @@
     // A new style has no custom layers, for example after the loss of the WebGL context.
     map?.on('style.load', addLayer);
     return () => {
+      removed = true;
       map?.off('style.load', addLayer);
       mapContext.removeLayer(layer.id);
     };

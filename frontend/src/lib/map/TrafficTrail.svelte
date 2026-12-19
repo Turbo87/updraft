@@ -27,9 +27,11 @@
     /** Only targets closer to the ownship than this distance have a trail. */
     distance: RelativeAltitudeDistance;
     climbAverageMethod: ClimbAverageMethod;
+    /** The mode clock stands still, so the trails do not fade. */
+    paused?: boolean;
   };
 
-  let { traffic, mode, ownship, distance, climbAverageMethod }: Props = $props();
+  let { traffic, mode, ownship, distance, climbAverageMethod, paused = false }: Props = $props();
 
   let source: MapLibreGeoJSONSource | undefined = $state();
   let importantWarning = $derived([...traffic.current.values()].some(hasImportantWarning));
@@ -41,6 +43,8 @@
       mode !== 'off' && ownship ? nearestTargets(traffic.current.values(), ownship, distance) : [];
     return traffic.trails.featureCollection(targets, climbAverageMethod, performance.now());
   }
+
+  $effect(() => traffic.trails.setPaused(paused, performance.now()));
 
   $effect(() => {
     if (!source) return;

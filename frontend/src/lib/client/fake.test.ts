@@ -83,7 +83,20 @@ describe('FakeClient', () => {
 
     client.subscribe(onTopics);
 
-    expect(onTopics).toHaveBeenCalledTimes(1);
+    expect(onTopics).toHaveBeenCalledExactlyOnceWith(expect.any(Array), true);
+  });
+
+  it('delivers the complete state of another mode', () => {
+    let client = new FakeClient();
+    let onTopics = vi.fn<TopicListener>();
+    client.subscribe(onTopics);
+
+    client.emitMode([instruments(90)]);
+
+    let [topics, newMode] = onTopics.mock.lastCall!;
+    expect(newMode).toBe(true);
+    expect(topics).toContainEqual(instruments(90));
+    expect(topics).toContainEqual({ topic: 'taskSaveFailed', value: false });
   });
 
   it('delivers onboarding topics when a subscriber connects', () => {

@@ -45,6 +45,14 @@ export class TrafficStore {
     }
   }
 
+  /**
+   * Removes the trails when the page shows another mode. Two modes can have the same target, but
+   * their clocks are different.
+   */
+  clearTrails(): void {
+    this.trails = new TrafficTrails();
+  }
+
   subscribe(subscriber: TrafficSubscriber): () => void {
     this.#subscribers.add(subscriber);
 

@@ -9,6 +9,7 @@
   import type { PinnedTarget } from '#lib/protocol/generated/PinnedTarget.js';
   import type { PublishedGlidePerformance } from '#lib/protocol/generated/PublishedGlidePerformance.js';
   import type { RelativeAltitudeDistance } from '#lib/protocol/generated/RelativeAltitudeDistance.js';
+  import type { ReplayStatus } from '#lib/protocol/generated/ReplayStatus.js';
   import type { Task } from '#lib/protocol/generated/Task.js';
   import type { TrafficTrailMode } from '#lib/protocol/generated/TrafficTrailMode.js';
   import type { TrailColorMode } from '#lib/protocol/generated/TrailColorMode.js';
@@ -51,6 +52,8 @@
     instruments: Instruments;
     hillshadeDirection: HillshadeDirection;
     mapState: MapState;
+    modeNumber?: number;
+    replay?: ReplayStatus | null;
     traffic: TrafficStore;
     relativeAltitudeDistance: RelativeAltitudeDistance;
     trafficTrailMode: TrafficTrailMode;
@@ -78,6 +81,8 @@
     instruments,
     hillshadeDirection,
     mapState,
+    modeNumber,
+    replay = null,
     traffic,
     relativeAltitudeDistance,
     trafficTrailMode,
@@ -121,6 +126,8 @@
         {instruments}
         {hillshadeDirection}
         {mapState}
+        {modeNumber}
+        {replay}
         {traffic}
         {relativeAltitudeDistance}
         {trafficTrailMode}

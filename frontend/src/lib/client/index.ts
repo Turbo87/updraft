@@ -24,10 +24,12 @@ import type { VneLimit } from '#lib/protocol/generated/VneLimit.js';
 import type { BondedBluetoothDevices } from './bonded-bluetooth-devices';
 
 /**
- * Receives the topics that must appear in one update. The first call has the current value of
- * every topic, and each later call has one changed topic.
+ * Receives the topics that must appear in one update.
+ *
+ * The first call for a mode has the current value of every topic, and `newMode` is `true`. These
+ * values replace everything from the previous mode. Each other call has one changed topic.
  */
-export type TopicListener = (topics: Topic[]) => void;
+export type TopicListener = (topics: Topic[], newMode: boolean) => void;
 /** Unwrapped map bounds: west, south, east, north, with east at least west. */
 export type MapViewport = [number, number, number, number];
 export type ArrivalUpdate = { generation: number; url: string };

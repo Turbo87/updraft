@@ -35,6 +35,7 @@
   import { NavigationStore } from '#lib/stores/navigation.svelte.js';
   import { PilotsStore } from '#lib/stores/pilots.svelte.js';
   import { QnhStore } from '#lib/stores/qnh.svelte.js';
+  import { ReplayStore } from '#lib/stores/replay.svelte.js';
   import { SettingsStore } from '#lib/stores/settings.svelte.js';
   import { TerrainStore } from '#lib/stores/terrain.svelte.js';
   import { TrafficStore } from '#lib/stores/traffic.svelte.js';
@@ -67,6 +68,7 @@
   const glidePerformance = new GlidePerformanceStore();
   const load = new LoadStore();
   const qnh = new QnhStore();
+  const replay = new ReplayStore();
   const traffic = new TrafficStore();
   const navigation = new NavigationStore();
   const flightBoundaryQuestion = new FlightBoundaryQuestionStore();
@@ -111,6 +113,7 @@
     glidePerformance,
     load,
     qnh,
+    replay,
     traffic,
     trail,
   } satisfies AppContext;
@@ -138,8 +141,21 @@
   }
 
   onMount(() => {
-    return client.subscribe((topics) => topics.forEach(applyTopic));
+    return client.subscribe((topics, newMode) => {
+      if (newMode) leaveMode();
+      topics.forEach(applyTopic);
+    });
   });
+
+  /** Counts the modes that this page has shown, from 0 before the first topics. */
+  let modeNumber = $state(0);
+
+  function leaveMode() {
+    trail.clear();
+    traffic.clearTrails();
+    if (modeNumber > 0) mapState.startFollow();
+    modeNumber++;
+  }
 
   function applyTopic(topic: Topic) {
     externalDevices.apply(topic);
@@ -153,6 +169,7 @@
     glidePerformance.apply(topic);
     load.apply(topic);
     qnh.apply(topic);
+    replay.apply(topic);
     traffic.apply(topic);
     trail.apply(topic);
     navigation.apply(topic);
@@ -254,6 +271,8 @@
     instruments={instruments.current}
     hillshadeDirection={settings.current.hillshadeDirection}
     {mapState}
+    {modeNumber}
+    replay={replay.current}
     {traffic}
     relativeAltitudeDistance={settings.current.relativeAltitudeDistance}
     trafficTrailMode={settings.current.trafficTrailMode}

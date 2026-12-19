@@ -14,6 +14,7 @@
   import type { Instruments } from '#lib/protocol/generated/Instruments.js';
   import type { LatLon } from '#lib/protocol/generated/LatLon.js';
   import type { RelativeAltitudeDistance } from '#lib/protocol/generated/RelativeAltitudeDistance.js';
+  import type { ReplayStatus } from '#lib/protocol/generated/ReplayStatus.js';
   import type { TrafficTrailMode } from '#lib/protocol/generated/TrafficTrailMode.js';
   import type { TrailColorMode } from '#lib/protocol/generated/TrailColorMode.js';
   import type { UnitSettings } from '#lib/protocol/generated/UnitSettings.js';
@@ -64,6 +65,13 @@
     instruments: Instruments;
     hillshadeDirection: HillshadeDirection;
     mapState: MapState;
+    /**
+     * The number of the shown mode, or 0 before the first topics. Each mode has its own map layers,
+     * so that no update for the previous mode can still arrive.
+     */
+    modeNumber?: number;
+    /** The shown replay, or `null` in normal mode. */
+    replay?: ReplayStatus | null;
     traffic: TrafficStore;
     relativeAltitudeDistance: RelativeAltitudeDistance;
     trafficTrailMode: TrafficTrailMode;
@@ -88,6 +96,8 @@
     instruments,
     hillshadeDirection,
     mapState,
+    modeNumber = 1,
+    replay = null,
     traffic,
     relativeAltitudeDistance,
     trafficTrailMode,
@@ -132,12 +142,18 @@
       : null,
   );
 
+  const replaying = $derived(replay !== null);
+  /** The mode clock stands still. */
+  const paused = $derived(replay !== null && replay.playback !== 'playing');
+
   /** The first and the last zoom of an animation. */
   type ZoomChange = { from: number; to: number };
   type OwnshipSymbol = { position: LatLon; trackDegrees: number | null };
   type ReceivedOwnship = OwnshipSymbol & { motion: GroundMotion | null; receivedAt: number };
   /** The latest received ownship position and its frontend receive time. */
   let received: ReceivedOwnship | null = null;
+  /** The time at which the mode clock stopped, or `null` while it runs. */
+  let pausedAt: number | null = null;
   /** The dead-reckoned ownship that the map shows. */
   let displayed = $state.raw<OwnshipSymbol | null>(null);
   /** The start of the Return to position ease. */
@@ -187,6 +203,18 @@
       console.error('Failed to load arrival resource', event.error);
     }
   }
+
+  // Dead reckoning uses the mode clock. During a pause, the symbol stays at the received position.
+  // This runs before `receive()`, so it never moves the receive time of a newer position.
+  $effect(() => {
+    let now = performance.now();
+    if (paused) pausedAt = now;
+    else if (pausedAt !== null) {
+      if (received) received.receivedAt += now - pausedAt;
+      pausedAt = null;
+    }
+    untrack(requestFrame);
+  });
 
   // Dead reckoning starts at the receive time, because the frontend clock
   // and the GPS clock are not synchronized.
@@ -254,8 +282,9 @@
 
     let now = performance.now();
     let elapsedSeconds = (now - received.receivedAt) / 1000;
-    let next = received.motion
-      ? deadReckon(received.position, received.motion, elapsedSeconds)
+    let motion = pausedAt === null ? received.motion : null;
+    let next = motion
+      ? deadReckon(received.position, motion, elapsedSeconds)
       : { position: received.position, trackDegrees: received.trackDegrees };
     if (
       next.position.latitudeDegrees !== displayed?.position.latitudeDegrees ||
@@ -265,7 +294,7 @@
       displayed = { position: next.position, trackDegrees: next.trackDegrees };
     }
 
-    let reckoning = received.motion !== null && elapsedSeconds < DEAD_RECKONING_LIMIT_SECONDS;
+    let reckoning = motion !== null && elapsedSeconds < DEAD_RECKONING_LIMIT_SECONDS;
     if (follow(next.position, now) || reckoning) requestFrame();
   }
 
@@ -391,45 +420,51 @@
         />
       {/key}
     {/if}
-    {#if spritesLoaded}
-      <Trail {trail} colorMode={trailColorMode} />
-      <TrafficTrail
-        {traffic}
-        mode={trafficTrailMode}
-        ownship={position}
-        distance={relativeAltitudeDistance}
-        {climbAverageMethod}
-      />
-      <Traffic {traffic} labelOptions={trafficLabelOptions} {showHitAreas} />
-      {#if displayed}
-        <Ownship position={displayed.position} trackDegrees={displayed.trackDegrees} />
-      {/if}
-      {#if airspaceData}
-        <Airspace
-          data={airspaceData}
-          beforeId="traffic-trail"
-          dimmed={mapState.selectedAirspace !== undefined}
+    {#key modeNumber}
+      {#if spritesLoaded}
+        <Trail {trail} colorMode={trailColorMode} />
+        <TrafficTrail
+          {traffic}
+          mode={trafficTrailMode}
+          ownship={position}
+          distance={relativeAltitudeDistance}
+          {climbAverageMethod}
+          {paused}
         />
-        {#if mapState.selectedAirspace}
-          <SelectedAirspace airspace={mapState.selectedAirspace} beforeId="traffic-trail" />
+        <Traffic {traffic} labelOptions={trafficLabelOptions} {showHitAreas} />
+        {#if displayed}
+          <Ownship position={displayed.position} trackDegrees={displayed.trackDegrees} />
         {/if}
-      {/if}
-      {#if waypointData}
-        <Waypoints data={waypointData} {showHitAreas} showLandables={!arrivalsReady} />
-        {#if client && map}
-          <Arrivals
-            {client}
-            {map}
-            generation={waypoints.generation}
-            altitudeUnit={units.altitude}
-            onReady={setArrivalsReady}
+        {#if airspaceData}
+          <Airspace
+            data={airspaceData}
+            beforeId="traffic-trail"
+            dimmed={mapState.selectedAirspace !== undefined}
           />
+          {#if mapState.selectedAirspace}
+            <SelectedAirspace airspace={mapState.selectedAirspace} beforeId="traffic-trail" />
+          {/if}
+        {/if}
+        {#if waypointData}
+          <Waypoints data={waypointData} {showHitAreas} showLandables={!arrivalsReady} />
+          {#if client && map}
+            <Arrivals
+              {client}
+              {map}
+              generation={waypoints.generation}
+              altitudeUnit={units.altitude}
+              onReady={setArrivalsReady}
+            />
+          {/if}
         {/if}
       {/if}
-    {/if}
-    {#if client && map}<TrafficViewport {client} {map} />{/if}
-    {#if task}<TaskRoute {task} />{/if}
-    {#if navigation?.position}<Navigation position={navigation.position} ownship={position} />{/if}
+      {#if client && map && modeNumber > 0 && !replaying}<TrafficViewport {client} {map} />{/if}
+      {#if task}<TaskRoute {task} />{/if}
+      {#if navigation?.position}<Navigation
+          position={navigation.position}
+          ownship={position}
+        />{/if}
+    {/key}
   </MapLibre>
   {#if !mapState.followMode && !mapState.followSuspension}
     <ReturnToPositionButton onClick={resumeFollowing} />

@@ -62,6 +62,18 @@ describe('TrafficTrails', () => {
     expect(trails.featureCollection([], 'smoothed20s', CLOCK_DIFFERENCE).features).toEqual([]);
   });
 
+  it('does not fade during a pause and continues from there', () => {
+    let trails = trailOf(target(0), target(1));
+    let at = (seconds: number) => seconds * 1000 + CLOCK_DIFFERENCE;
+
+    trails.setPaused(true, at(1));
+    expect(lines(trails, 1000)).toEqual([{ seconds: [0, 1], vario: 2, opacity: 1 }]);
+
+    trails.setPaused(false, at(1000));
+    expect(lines(trails, 1010)).toEqual(lines(trailOf(target(0), target(1)), 11));
+    expect(lines(trails, 1180)).toEqual([]);
+  });
+
   it('adds no point when the core publishes the same position again', () => {
     let repeated = target(1, 5, { stale: true, positionAgeSeconds: 5 });
     let trails = trailOf(target(0), target(1), repeated);

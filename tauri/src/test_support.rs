@@ -1,4 +1,5 @@
 use crate::driver::{Callbacks, Driver, DriverHandle, StoredState};
+use crate::modes::{ModeId, Modes};
 use serde_json::Value;
 use std::time::Duration;
 use updraft_core::{AircraftProfiles, AirspaceState, SettingsSnapshot};
@@ -15,12 +16,18 @@ pub fn request(command: &str, body: Value) -> tauri::webview::InvokeRequest {
     }
 }
 
+/// Runs a command through the IPC. Without a `mode` in `body`, the command is for normal mode.
 pub fn invoke(
     app: &tauri::App<tauri::test::MockRuntime>,
     command: &str,
-    body: Value,
+    mut body: Value,
 ) -> Result<Value, Value> {
     use tauri::Manager;
+    if let Some(arguments) = body.as_object_mut() {
+        arguments
+            .entry("mode")
+            .or_insert(serde_json::json!(ModeId::NORMAL));
+    }
     let window = app.get_webview_window("main").unwrap_or_else(|| {
         tauri::WebviewWindowBuilder::new(app, "main", Default::default())
             .build()
@@ -61,4 +68,8 @@ pub fn spawn_driver(snapshot: SettingsSnapshot, airspace: AirspaceState) -> Driv
         Callbacks::default(),
         Duration::from_millis(100),
     )
+}
+
+pub fn modes(normal: DriverHandle) -> Modes {
+    Modes::start(normal).expect("the topic router should start")
 }

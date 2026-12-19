@@ -1,4 +1,5 @@
 use crate::driver::DriverHandle;
+use crate::modes::CommandMode;
 use std::fs::File;
 use std::io::BufReader;
 use std::path::PathBuf;
@@ -53,21 +54,21 @@ impl PinnedTargetsFile {
 #[tauri::command]
 pub async fn pin_target(
     target: NavigationTarget,
-    handle: tauri::State<'_, DriverHandle>,
+    mode: CommandMode,
     file: tauri::State<'_, PinnedTargetsFile>,
 ) -> Result<bool, String> {
-    file.change(&handle, PinTarget(target)).await
+    file.change(&mode.driver, PinTarget(target)).await
 }
 
 #[tauri::command]
 pub async fn unpin_target(
     id: u32,
     navigation: tauri::State<'_, crate::navigation::NavigationFile>,
-    handle: tauri::State<'_, DriverHandle>,
+    mode: CommandMode,
     file: tauri::State<'_, PinnedTargetsFile>,
 ) -> Result<bool, String> {
-    let saved = file.change(&handle, UnpinTarget(id)).await?;
-    Ok(navigation.save_recents(&handle).await? && saved)
+    let saved = file.change(&mode.driver, UnpinTarget(id)).await?;
+    Ok(navigation.save_recents(&mode.driver).await? && saved)
 }
 
 #[cfg(test)]

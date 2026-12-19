@@ -26,6 +26,7 @@ mod http;
 mod inspection;
 mod ipc;
 mod json_file;
+mod modes;
 mod navigation;
 mod ogn;
 mod page;
@@ -421,9 +422,7 @@ pub fn run() {
             let ogn = Arc::new(ogn::OgnService::default());
             app.manage(ogn.clone());
             ogn.start(handle.clone(), network.subscribe());
-            app.manage(handle);
-            app.manage(page::Pages::default());
-            app.manage(topic_router::TopicRouter::start()?);
+            app.manage(modes::Modes::start(handle)?);
             app.manage(waypoints::arrival_stream::ArrivalStreams::default());
             app.manage(file_picker);
             app.manage(data_import::DataImportState::default());

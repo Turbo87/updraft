@@ -1,4 +1,5 @@
 use crate::driver::DriverHandle;
+use crate::modes::CommandMode;
 use std::{path::PathBuf, sync::Arc};
 use updraft_core::{ChangeTask, GetTask, Task, TaskCommand};
 
@@ -73,25 +74,25 @@ impl TaskFile {
 #[tauri::command]
 pub async fn change_task(
     command: TaskCommand,
-    handle: tauri::State<'_, DriverHandle>,
+    mode: CommandMode,
     file: tauri::State<'_, Arc<TaskFile>>,
     navigation: tauri::State<'_, crate::navigation::NavigationFile>,
 ) -> Result<bool, String> {
-    handle
+    mode.driver
         .send(ChangeTask(command))
         .await
         .map_err(|error| error.to_string())?
         .map_err(str::to_owned)?;
-    persist(&file, &navigation, &handle).await
+    persist(&file, &navigation, &mode.driver).await
 }
 
 #[tauri::command]
 pub async fn save_task(
-    handle: tauri::State<'_, DriverHandle>,
+    mode: CommandMode,
     file: tauri::State<'_, Arc<TaskFile>>,
     navigation: tauri::State<'_, crate::navigation::NavigationFile>,
 ) -> Result<bool, String> {
-    persist(&file, &navigation, &handle).await
+    persist(&file, &navigation, &mode.driver).await
 }
 
 async fn persist(
@@ -127,10 +128,10 @@ mod tests {
             .manage(crate::navigation::NavigationFile::new(
                 directory.path().to_owned(),
             ))
-            .manage(spawn_driver(
+            .manage(crate::test_support::modes(spawn_driver(
                 Default::default(),
                 updraft_core::AirspaceState::none_at_startup(),
-            ))
+            )))
             .invoke_handler(tauri::generate_handler![change_task, save_task])
             .build(tauri::test::mock_context(tauri::test::noop_assets()))
             .unwrap();

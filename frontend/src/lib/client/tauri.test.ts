@@ -32,7 +32,7 @@ it('forwards a typed settings change', async () => {
   let change = { type: 'locale' as const, locale: 'de' as const };
   mocks.invoke.mockResolvedValue(undefined);
   await new TauriClient().changeSetting(change);
-  expect(mocks.invoke).toHaveBeenCalledExactlyOnceWith('change_setting', { change });
+  expect(mocks.invoke).toHaveBeenCalledExactlyOnceWith('change_setting', { change, mode: null });
 });
 
 it('inspects a position and returns the inspection', async () => {
@@ -40,7 +40,10 @@ it('inspects a position and returns the inspection', async () => {
   mocks.invoke.mockResolvedValue(inspection);
   let position = { latitudeDegrees: 50.5, longitudeDegrees: 6.25 };
   expect(await new TauriClient().inspectPosition(position)).toEqual(inspection);
-  expect(mocks.invoke).toHaveBeenCalledExactlyOnceWith('inspect_position', position);
+  expect(mocks.invoke).toHaveBeenCalledExactlyOnceWith('inspect_position', {
+    ...position,
+    mode: null,
+  });
 });
 
 it('measures an airspace distance and returns the result', async () => {
@@ -55,18 +58,18 @@ it('measures an airspace distance and returns the result', async () => {
 });
 
 it.each([
-  ['setAirspaceEnabled', 'set_airspace_enabled'],
-  ['setWaypointsEnabled', 'set_waypoints_enabled'],
-  ['setBasemapEnabled', 'set_basemap_enabled'],
-  ['setTerrainEnabled', 'set_terrain_enabled'],
-] as const)('forwards %s and propagates failures', async (method, command) => {
+  ['setAirspaceEnabled', 'set_airspace_enabled', { mode: null }],
+  ['setWaypointsEnabled', 'set_waypoints_enabled', { mode: null }],
+  ['setBasemapEnabled', 'set_basemap_enabled', {}],
+  ['setTerrainEnabled', 'set_terrain_enabled', {}],
+] as const)('forwards %s and propagates failures', async (method, command, mode) => {
   let client = new TauriClient();
   mocks.invoke.mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error('storage failed'));
   await client[method]('local.txt', false);
   await expect(client[method]('local.txt', true)).rejects.toThrow('storage failed');
   expect(mocks.invoke.mock.calls).toEqual([
-    [command, { sourceName: 'local.txt', enabled: false }],
-    [command, { sourceName: 'local.txt', enabled: true }],
+    [command, { sourceName: 'local.txt', enabled: false, ...mode }],
+    [command, { sourceName: 'local.txt', enabled: true, ...mode }],
   ]);
 });
 
@@ -82,6 +85,7 @@ it.each(['macos', 'windows'] as const)('builds arrival URLs on %s', async (os) =
   expect(mocks.invoke).toHaveBeenCalledWith('start_arrivals', {
     bounds,
     channel: mocks.channels[0],
+    mode: null,
   });
   mocks.channels[0].onmessage({ type: 'ready', generation: 7, revision: 1 });
   mocks.channels[0].onmessage({ type: 'ready', generation: 7, revision: 2 });
@@ -170,7 +174,7 @@ it('forwards data selection, import, and discard commands', async () => {
   await client.discardDataFile('4');
   expect(mocks.invoke.mock.calls).toEqual([
     ['select_data_file'],
-    ['import_data_file', { selectionId: '4' }],
+    ['import_data_file', { selectionId: '4', mode: null }],
     ['discard_data_file', { selectionId: '4' }],
   ]);
   mocks.invoke.mockRejectedValue(new Error('read failed'));
@@ -409,11 +413,23 @@ it('delivers the state in one call and then each changed topic', () => {
   ];
   let change = { type: 'topic', topic: 'qnh', value: 1000 };
 
-  mocks.channels[0].onmessage({ type: 'state', topics: state });
+  mocks.channels[0].onmessage({ type: 'state', mode: 0, topics: state });
   mocks.channels[0].onmessage(change);
   expect(onTopics.mock.calls).toEqual([[state], [[change]]]);
 
   unsubscribe();
   mocks.channels[0].onmessage(change);
   expect(onTopics).toHaveBeenCalledTimes(2);
+});
+
+it('names the mode of the latest state in commands', async () => {
+  mocks.invoke.mockResolvedValue(undefined);
+  let client = new TauriClient();
+  client.subscribe(() => {});
+
+  for (let mode of [0, 3]) {
+    mocks.channels[0].onmessage({ type: 'state', mode, topics: [] });
+    await client.setBugs(10);
+    expect(mocks.invoke).toHaveBeenLastCalledWith('set_bugs', { bugs: 10, mode });
+  }
 });

@@ -1,4 +1,4 @@
-use crate::driver::DriverHandle;
+use crate::modes::Modes;
 use serde::Serialize;
 use updraft_airspace::AirspaceId;
 use updraft_core::{AirspaceSource, GetAirspaceSnapshot};
@@ -25,13 +25,14 @@ pub async fn airspace_distance(
     id: String,
     latitude_degrees: f64,
     longitude_degrees: f64,
-    driver: tauri::State<'_, DriverHandle>,
+    modes: tauri::State<'_, Modes>,
 ) -> Result<Option<AirspaceDistance>, &'static str> {
     if !(-90. ..=90.).contains(&latitude_degrees) || !(-180. ..=180.).contains(&longitude_degrees) {
         return Err("Invalid position");
     }
     let position = LatLon::from_degrees(latitude_degrees, longitude_degrees);
-    let snapshot = driver
+    let snapshot = modes
+        .normal()
         .send(GetAirspaceSnapshot)
         .await
         .map_err(|_| "Could not measure the airspace distance")?;
@@ -95,7 +96,7 @@ mod tests {
         });
         let driver = spawn_driver(SettingsSnapshot::default(), state);
         tauri::test::mock_builder()
-            .manage(driver)
+            .manage(crate::test_support::modes(driver))
             .invoke_handler(tauri::generate_handler![airspace_distance])
             .build(tauri::test::mock_context(tauri::test::noop_assets()))
             .expect("the IPC test app should build")

@@ -1,7 +1,8 @@
 use super::{arrival_resource::ArrivalResource, arrivals::ArrivalCalculator};
 use crate::{
     driver::DriverHandle,
-    page::{Page, Pages},
+    modes::{CommandMode, Modes},
+    page::Page,
     viewport::viewport,
 };
 use serde::Serialize;
@@ -122,11 +123,10 @@ pub async fn start_arrivals(
     bounds: [f64; 4],
     channel: Channel<ArrivalNotification>,
     state: tauri::State<'_, ArrivalStreams>,
-    driver: tauri::State<'_, DriverHandle>,
-    pages: tauri::State<'_, Pages>,
+    mode: CommandMode,
+    modes: tauri::State<'_, Modes>,
 ) -> Result<String, &'static str> {
-    let driver = driver.inner().clone();
-    Ok(state.start(driver, viewport(bounds)?, channel, pages.current()))
+    Ok(state.start(mode.driver, viewport(bounds)?, channel, modes.page()))
 }
 
 #[tauri::command]
@@ -160,6 +160,7 @@ pub async fn arrival_resource_response<R: tauri::Runtime>(
 mod tests {
     use super::*;
     use crate::driver::tests::spawn;
+    use crate::page::Pages;
     use crate::test_support::invoke;
     use claims::{assert_err, assert_none, assert_ok, assert_some};
     use serde_json::{Value, json};
@@ -177,8 +178,7 @@ mod tests {
         );
         let app = tauri::test::mock_builder()
             .manage(ArrivalStreams::default())
-            .manage(driver.handle.clone())
-            .manage(Pages::default())
+            .manage(crate::test_support::modes(driver.handle.clone()))
             .invoke_handler(tauri::generate_handler![
                 start_arrivals,
                 update_arrival_viewport,

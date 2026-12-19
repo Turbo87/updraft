@@ -1,5 +1,5 @@
 use super::storage::WaypointStorage;
-use crate::{driver::DriverHandle, file_picker::PickedFileBytes};
+use crate::{driver::DriverHandle, file_picker::PickedFileBytes, modes::CommandMode};
 use serde::Serialize;
 use std::sync::Arc;
 use tokio::sync::Mutex;
@@ -70,13 +70,14 @@ pub enum WaypointCommandError {
 pub async fn remove_waypoints(
     source_name: String,
     state: tauri::State<'_, WaypointCommandState>,
-    handle: tauri::State<'_, DriverHandle>,
+    mode: CommandMode,
 ) -> Result<(), WaypointCommandError> {
     let _guard = state
         .mutation
         .try_lock()
         .map_err(|_| WaypointCommandError::Busy)?;
-    let catalog = handle
+    let catalog = mode
+        .driver
         .send(GetWaypointCatalog)
         .await
         .map_err(|_| WaypointCommandError::DriverStopped)?;
@@ -92,7 +93,7 @@ pub async fn remove_waypoints(
             tracing::warn!(%error, "Could not remove waypoint source");
             WaypointCommandError::StorageFailed
         })?;
-    handle
+    mode.driver
         .send(ReplaceWaypointCatalog(Arc::new(replacement)))
         .await
         .map_err(|_| WaypointCommandError::DriverStopped)?;
@@ -104,13 +105,14 @@ pub async fn set_waypoints_enabled(
     source_name: String,
     enabled: bool,
     state: tauri::State<'_, WaypointCommandState>,
-    handle: tauri::State<'_, DriverHandle>,
+    mode: CommandMode,
 ) -> Result<(), WaypointCommandError> {
     let _guard = state
         .mutation
         .try_lock()
         .map_err(|_| WaypointCommandError::Busy)?;
-    let catalog = handle
+    let catalog = mode
+        .driver
         .send(GetWaypointCatalog)
         .await
         .map_err(|_| WaypointCommandError::DriverStopped)?;
@@ -130,7 +132,7 @@ pub async fn set_waypoints_enabled(
             tracing::warn!(%error, "Could not persist waypoint activation");
             WaypointCommandError::StorageFailed
         })?;
-    handle
+    mode.driver
         .send(ReplaceWaypointCatalog(Arc::new(replacement)))
         .await
         .map_err(|_| WaypointCommandError::DriverStopped)

@@ -131,6 +131,10 @@ devices. It also does not copy the shell rules for airspace and waypoint files.
 It records these commands, and tests emit the resulting topics.
 Components do not import a client implementation directly.
 
+Each command that uses the core names the mode that the pilot saw. The shell
+rejects a command for a mode that has ended. `Modes` in the shell owns the driver
+of normal mode and the topic router.
+
 Commands report completion or return a typed response. Shared state changes
 arrive only through topics. Most topics contain a complete snapshot. The
 traffic topic sends one onboarding snapshot and then sends deltas. The trail

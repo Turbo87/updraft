@@ -50,28 +50,36 @@ type ArrivalNotification =
   { type: 'ready'; generation: number; revision: number } | { type: 'failed' };
 
 /** The first message of a subscription has the type `state`. */
-type TopicMessage = { type: 'state'; topics: Topic[] } | ({ type: 'topic' } & Topic);
+type TopicMessage = { type: 'state'; mode: number; topics: Topic[] } | ({ type: 'topic' } & Topic);
 
 /** Invokes the concrete Tauri commands that form the frontend shell boundary. */
 export class TauriClient implements UpdraftClient {
+  /** The mode that the topics describe, or `null` before the first message. */
+  #mode: number | null = null;
+
+  /** Invokes a command for the mode that the pilot sees. It rejects when the mode has ended. */
+  #invoke<T>(command: string, args: Record<string, unknown> = {}): Promise<T> {
+    return invoke(command, { ...args, mode: this.#mode });
+  }
+
   saveTask(): Promise<boolean> {
-    return invoke('save_task');
+    return this.#invoke('save_task');
   }
   async changeTask(command: TaskCommand): Promise<boolean> {
-    return invoke('change_task', { command });
+    return this.#invoke('change_task', { command });
   }
   pinTarget(target: NavigationTarget): Promise<boolean> {
-    return invoke('pin_target', { target });
+    return this.#invoke('pin_target', { target });
   }
   unpinTarget(id: number): Promise<boolean> {
-    return invoke('unpin_target', { id });
+    return this.#invoke('unpin_target', { id });
   }
   setNavigationTarget(target: NavigationTarget | null): Promise<boolean> {
-    return invoke('set_navigation_target', { target });
+    return this.#invoke('set_navigation_target', { target });
   }
 
   inspectPosition(position: LatLon): Promise<PositionInspection> {
-    return invoke('inspect_position', { ...position });
+    return this.#invoke('inspect_position', { ...position });
   }
 
   airspaceDistance(id: string, position: LatLon): Promise<AirspaceDistance | null> {
@@ -171,7 +179,7 @@ export class TauriClient implements UpdraftClient {
       }
     }
     channel.onmessage = receive;
-    let ready = invoke<string>('start_arrivals', { bounds, channel }).then(
+    let ready = this.#invoke<string>('start_arrivals', { bounds, channel }).then(
       (subscriptionId) => {
         id = subscriptionId;
         if (pending) receive(pending);
@@ -200,7 +208,7 @@ export class TauriClient implements UpdraftClient {
   }
 
   addExternalDevice(spec: ConnectionSpec): Promise<ExternalDeviceId> {
-    return invoke('add_external_device', { spec });
+    return this.#invoke('add_external_device', { spec });
   }
 
   getBondedBluetoothDevices(): Promise<BondedBluetoothDevices> {
@@ -208,15 +216,15 @@ export class TauriClient implements UpdraftClient {
   }
 
   editExternalDevice(deviceId: ExternalDeviceId, spec: ConnectionSpec): Promise<void> {
-    return invoke('edit_external_device', { deviceId, spec });
+    return this.#invoke('edit_external_device', { deviceId, spec });
   }
 
   setExternalDeviceEnabled(deviceId: ExternalDeviceId, enabled: boolean): Promise<void> {
-    return invoke('set_external_device_enabled', { deviceId, enabled });
+    return this.#invoke('set_external_device_enabled', { deviceId, enabled });
   }
 
   deleteExternalDevice(deviceId: ExternalDeviceId): Promise<void> {
-    return invoke('delete_external_device', { deviceId });
+    return this.#invoke('delete_external_device', { deviceId });
   }
 
   selectDataFile(): Promise<SelectedDataFile | null> {
@@ -224,7 +232,7 @@ export class TauriClient implements UpdraftClient {
   }
 
   importDataFile(selectionId: string): Promise<SelectedDataFile> {
-    return invoke('import_data_file', { selectionId });
+    return this.#invoke('import_data_file', { selectionId });
   }
 
   discardDataFile(selectionId: string): Promise<void> {
@@ -232,19 +240,19 @@ export class TauriClient implements UpdraftClient {
   }
 
   removeWaypoints(sourceName: string): Promise<void> {
-    return invoke('remove_waypoints', { sourceName });
+    return this.#invoke('remove_waypoints', { sourceName });
   }
 
   setWaypointsEnabled(sourceName: string, enabled: boolean): Promise<void> {
-    return invoke('set_waypoints_enabled', { sourceName, enabled });
+    return this.#invoke('set_waypoints_enabled', { sourceName, enabled });
   }
 
   removeAirspace(sourceName: string): Promise<void> {
-    return invoke('remove_airspace', { sourceName });
+    return this.#invoke('remove_airspace', { sourceName });
   }
 
   setAirspaceEnabled(sourceName: string, enabled: boolean): Promise<void> {
-    return invoke('set_airspace_enabled', { sourceName, enabled });
+    return this.#invoke('set_airspace_enabled', { sourceName, enabled });
   }
 
   setBasemapEnabled(sourceName: string, enabled: boolean): Promise<void> {
@@ -296,7 +304,7 @@ export class TauriClient implements UpdraftClient {
   }
 
   changeSetting(change: ChangeSetting): Promise<void> {
-    return invoke('change_setting', { change });
+    return this.#invoke('change_setting', { change });
   }
 
   getAircraftPresets(): Promise<AircraftPresetFamily[]> {
@@ -308,7 +316,7 @@ export class TauriClient implements UpdraftClient {
   }
 
   addAircraft(aircraft: NewAircraft): Promise<AircraftId> {
-    return invoke('add_aircraft', { aircraft });
+    return this.#invoke('add_aircraft', { aircraft });
   }
 
   addAircraftConfiguration(
@@ -316,19 +324,19 @@ export class TauriClient implements UpdraftClient {
     name: string,
     source: AircraftConfigurationSource,
   ): Promise<AircraftConfigurationId> {
-    return invoke('add_aircraft_configuration', { aircraftId, name, source });
+    return this.#invoke('add_aircraft_configuration', { aircraftId, name, source });
   }
 
   selectAircraft(aircraftId: AircraftId, configurationId: AircraftConfigurationId): Promise<void> {
-    return invoke('select_aircraft', { aircraftId, configurationId });
+    return this.#invoke('select_aircraft', { aircraftId, configurationId });
   }
 
   changeAircraft(aircraftId: AircraftId, change: AircraftChange): Promise<void> {
-    return invoke('change_aircraft', { aircraftId, change });
+    return this.#invoke('change_aircraft', { aircraftId, change });
   }
 
   changePilot(pilotId: PilotId, change: PilotChange): Promise<void> {
-    return invoke('change_pilot', { pilotId, change });
+    return this.#invoke('change_pilot', { pilotId, change });
   }
 
   previewPolar(polar: PolarValues): Promise<PolarPreview> {
@@ -340,64 +348,66 @@ export class TauriClient implements UpdraftClient {
   }
 
   removeAircraft(aircraftId: AircraftId): Promise<void> {
-    return invoke('remove_aircraft', { aircraftId });
+    return this.#invoke('remove_aircraft', { aircraftId });
   }
 
   removeAircraftConfiguration(
     aircraftId: AircraftId,
     configurationId: AircraftConfigurationId,
   ): Promise<void> {
-    return invoke('remove_aircraft_configuration', { aircraftId, configurationId });
+    return this.#invoke('remove_aircraft_configuration', { aircraftId, configurationId });
   }
 
   setFlarmPositionCorrection(enabled: boolean): Promise<void> {
-    return invoke('set_flarm_position_correction', { enabled });
+    return this.#invoke('set_flarm_position_correction', { enabled });
   }
 
   setEnergyCompensation(enabled: boolean): Promise<void> {
-    return invoke('set_energy_compensation', { enabled });
+    return this.#invoke('set_energy_compensation', { enabled });
   }
 
   setMacCready(macCready: number): Promise<void> {
-    return invoke('set_mac_cready', { macCready });
+    return this.#invoke('set_mac_cready', { macCready });
   }
 
   setBugs(bugs: number): Promise<void> {
-    return invoke('set_bugs', { bugs });
+    return this.#invoke('set_bugs', { bugs });
   }
 
   startNewFlight(): Promise<void> {
-    return invoke('start_new_flight');
+    return this.#invoke('start_new_flight');
   }
 
   continueFlight(): Promise<void> {
-    return invoke('continue_flight');
+    return this.#invoke('continue_flight');
   }
 
   setWater(total: number, start: Record<string, number>): Promise<void> {
-    return invoke('set_water', { total, start });
+    return this.#invoke('set_water', { total, start });
   }
 
   setTankWater(tank: string, liters: number): Promise<void> {
-    return invoke('set_tank_water', { tank, amount: liters });
+    return this.#invoke('set_tank_water', { tank, amount: liters });
   }
 
   setWaterDump(running: boolean): Promise<void> {
-    return invoke('set_water_dump', { running });
+    return this.#invoke('set_water_dump', { running });
   }
 
   changeLoad(change: LoadChange): Promise<void> {
-    return invoke('change_load', { change });
+    return this.#invoke('change_load', { change });
   }
 
   setQnh(qnh: number): Promise<void> {
-    return invoke('set_qnh', { qnh });
+    return this.#invoke('set_qnh', { qnh });
   }
 
   subscribe(onTopics: TopicListener): () => void {
     let channel = new Channel<TopicMessage>();
-    channel.onmessage = (message) =>
+    channel.onmessage = (message) => {
+      if (message.type === 'state') this.#mode = message.mode;
       onTopics(message.type === 'state' ? message.topics : [message]);
+    };
 
     let closed = false;
     void invoke('subscribe', { channel }).catch((error: unknown) => {

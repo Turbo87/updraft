@@ -1,6 +1,7 @@
 //! Sends the topics of the driver to the webview.
 
 use crate::driver::DriverHandle;
+use crate::modes::ModeId;
 use crate::page::Page;
 use serde::Serialize;
 use std::sync::{Arc, mpsc};
@@ -21,7 +22,11 @@ pub struct TopicRouter {
 pub enum TopicMessage {
     /// The first message to a page. It has the current value of every topic, so that the page can
     /// show them all in one update.
-    State { topics: Vec<Topic> },
+    State {
+        /// The mode that the topics describe. The page names it in its commands.
+        mode: ModeId,
+        topics: Vec<Topic>,
+    },
     /// A changed topic.
     Topic(Box<Topic>),
 }
@@ -52,7 +57,13 @@ impl TopicRouter {
     /// Sends the current state and then each changed topic to a page, until a new page replaces it.
     ///
     /// The messages that still wait in the queue at that time are discarded.
-    pub fn subscribe(&self, driver: &DriverHandle, page: Page, channel: Channel<TopicMessage>) {
+    pub fn subscribe(
+        &self,
+        mode: ModeId,
+        driver: &DriverHandle,
+        page: Page,
+        channel: Channel<TopicMessage>,
+    ) {
         let queue = self.queue.clone();
         let subscription = Arc::new(Subscription { page, channel });
         let send = move |message| {
@@ -67,7 +78,7 @@ impl TopicRouter {
         let send_state = send.clone();
         driver.subscribe_with_state(
             Box::new(move |topics| {
-                send_state(TopicMessage::State { topics });
+                send_state(TopicMessage::State { mode, topics });
             }),
             Box::new(move |topic| send(TopicMessage::Topic(Box::new(topic.clone())))),
         );
@@ -146,7 +157,12 @@ mod tests {
         let driver = driver();
         let router = assert_ok!(TopicRouter::start());
         let webview = blocked_webview();
-        router.subscribe(&driver, Pages::default().start(), webview.channel);
+        router.subscribe(
+            ModeId::NORMAL,
+            &driver,
+            Pages::default().start(),
+            webview.channel,
+        );
         assert_ok_eq!(webview.started.recv_timeout(PATIENCE), "state");
 
         set_qnh(&driver, 1000.0).await;
@@ -163,12 +179,12 @@ mod tests {
         let router = assert_ok!(TopicRouter::start());
         let pages = Pages::default();
         let previous = blocked_webview();
-        router.subscribe(&driver, pages.start(), previous.channel);
+        router.subscribe(ModeId::NORMAL, &driver, pages.start(), previous.channel);
         assert_ok_eq!(previous.started.recv_timeout(PATIENCE), "state");
 
         let current = blocked_webview();
         drop(current.block);
-        router.subscribe(&driver, pages.start(), current.channel);
+        router.subscribe(ModeId::NORMAL, &driver, pages.start(), current.channel);
         set_qnh(&driver, 1000.0).await;
         drop(previous.block);
 

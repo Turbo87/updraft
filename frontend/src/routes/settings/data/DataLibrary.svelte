@@ -12,7 +12,7 @@
   import type { DataActivation } from '#lib/stores/data-activation.svelte.js';
   import type { DatasetType, DataSource } from './data-source';
 
-  import { onDestroy, tick, untrack } from 'svelte';
+  import { onDestroy, tick } from 'svelte';
   import { MediaQuery } from 'svelte/reactivity';
   import { resolve } from '$app/paths';
 
@@ -32,6 +32,7 @@
   import DataCatalog from './DataCatalog.svelte';
   import DataCountry from './DataCountry.svelte';
   import DataUpdateCheckFailure from './DataUpdateCheckFailure.svelte';
+  import { InstalledFiles } from './installed-files.svelte';
 
   const componentId = $props.id();
   let countryNames = $derived(new Intl.DisplayNames(getLocale(), { type: 'region' }));
@@ -261,36 +262,13 @@
         selected && isManaged(selected.type) && selected.name === `enroute/${download.path}`,
     ),
   );
-  let installedDetails = $state.raw<Record<string, ManagedFileDetails | null>>({});
-  let fileDetails = $derived(selected ? installedDetails[selected.name] : undefined);
-  let fileDetailsError = $derived(fileDetails === null);
-  let fileDetailsRetry = $state(0);
-  let detailsBasemaps = $derived(basemaps);
-  let detailsTerrain = $derived(terrain);
-  let readBasemapDetails = $derived(onReadBasemapDetails);
-  let readTerrainDetails = $derived(onReadTerrainDetails);
-  $effect(() => {
-    let inventories = [
-      { sources: detailsBasemaps?.sources ?? [], read: readBasemapDetails },
-      { sources: detailsTerrain?.sources ?? [], read: readTerrainDetails },
-    ];
-    void fileDetailsRetry;
-    let active = true;
-    installedDetails = {};
-    for (let { sources, read } of inventories)
-      for (let { sourceName: name } of sources)
-        untrack(() => read(name)).then(
-          (details) => {
-            if (active) installedDetails = { ...installedDetails, [name]: details };
-          },
-          () => {
-            if (active) installedDetails = { ...installedDetails, [name]: null };
-          },
-        );
-    return () => {
-      active = false;
-    };
-  });
+  const installedFiles = new InstalledFiles(() => ({
+    basemaps,
+    terrain,
+    onReadBasemapDetails,
+    onReadTerrainDetails,
+  }));
+  let fileDetails = $derived(selected && installedFiles.details[selected.name]);
 
   $effect(() => {
     if (!selectedSource) detailsOpen = false;
@@ -505,7 +483,7 @@
                       {#if source && !enabled}<StatusPill label={m.data_disabled()} />{/if}
                     </span>
                     {#if source && isManaged(group.type)}
-                      {let details = $derived(installedDetails[source.sourceName])}
+                      {let details = $derived(installedFiles.details[source.sourceName])}
                       <span class="metadata installed-metadata" class:error={details === null}>
                         {#if details}
                           {let date = $derived(
@@ -665,9 +643,9 @@
           </div>
         {/if}
       </dl>
-      {#if fileDetailsError}
+      {#if fileDetails === null}
         <p class="error" role="alert">{m.data_file_details_failed()}</p>
-        <Button variant="secondary" onclick={() => fileDetailsRetry++}>{m.retry()}</Button>
+        <Button variant="secondary" onclick={() => installedFiles.retry()}>{m.retry()}</Button>
       {:else if !fileDetails}<p role="status">{m.data_file_details_loading()}</p>{/if}
     {:else if selectedGroup.type === 'airspace' || selectedGroup.type === 'waypoints'}
       <dl>

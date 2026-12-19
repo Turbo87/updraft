@@ -1,3 +1,4 @@
+use super::profile::replay_profile_response;
 use super::*;
 use crate::driver::{DriverHandle, StoredState};
 use crate::file_picker::{FileBytesPicker, FileBytesPickerFuture, OnRead};
@@ -515,6 +516,32 @@ async fn trail_resource_serves_the_replay_until_it_ends() {
 
     assert_ok!(app.in_mode(1, "stop_replay", json!({})));
     assert_eq!(request(0).await, (StatusCode::NOT_FOUND, None));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn profile_resource_serves_the_complete_file_until_the_replay_ends() {
+    let app = TestApp::new(Terrain::default());
+    let gga = "$GPGGA,120001.00,5049.38,N,00611.15,E,1,08,1.0,200.0,M,,M,,\r\n";
+    let flight = FLIGHT.replacen("$GPRMC,120001.00", &format!("{gga}$GPRMC,120001.00"), 1);
+    assert_ok!(app.open("Flight.nmea", &flight));
+    let request = |query| replay_profile_response(app.app.handle(), query);
+
+    let response = request(Some("mode=1"));
+
+    assert_eq!(response.status(), StatusCode::OK);
+    let profile: Value = assert_ok!(serde_json::from_slice(response.body()));
+    let expected = json!({
+        "start": START,
+        "end": START + 3_600_000,
+        "firstFix": START,
+        "points": [{ "unixMilliseconds": START + 1_000, "altitudeMeters": 200. }],
+    });
+    assert_eq!(profile, expected);
+    assert_eq!(request(None).status(), StatusCode::BAD_REQUEST);
+    assert_eq!(request(Some("mode=0")).status(), StatusCode::NOT_FOUND);
+
+    assert_ok!(app.in_mode(1, "stop_replay", json!({})));
+    assert_eq!(request(Some("mode=1")).status(), StatusCode::NOT_FOUND);
 }
 
 impl TestApp {

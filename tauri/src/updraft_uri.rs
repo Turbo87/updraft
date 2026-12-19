@@ -1,5 +1,6 @@
 use crate::airspace_resource::airspace_resource_response;
 use crate::basemap::basemap_resource_response;
+use crate::replay::profile::replay_profile_response;
 use crate::terrain::terrain_resource_response;
 use crate::trail_resource::trail_resource_response;
 use std::future::Future;
@@ -38,6 +39,7 @@ pub fn handle_updraft_uri<R: tauri::Runtime>(
             let query = request.uri().query().map(str::to_owned);
             spawn_response(trail_resource_response(app, query), respond);
         }
+        "/replay-profile.json" => respond(replay_profile_response(&app, request.uri().query())),
         path if path.starts_with("/basemap/") => {
             let path = path["/basemap/".len()..].to_owned();
             spawn_response(basemap_resource_response(app, path), respond);

@@ -143,8 +143,8 @@
   );
 
   const replaying = $derived(replay !== null);
-  /** The mode clock stands still. */
-  const paused = $derived(replay !== null && replay.playback !== 'playing');
+  /** The symbol stays at the received position, because the replay is paused or too fast. */
+  const held = $derived(replay !== null && (replay.playback !== 'playing' || replay.speed > 1));
 
   /** The first and the last zoom of an animation. */
   type ZoomChange = { from: number; to: number };
@@ -152,8 +152,8 @@
   type ReceivedOwnship = OwnshipSymbol & { motion: GroundMotion | null; receivedAt: number };
   /** The latest received ownship position and its frontend receive time. */
   let received: ReceivedOwnship | null = null;
-  /** The time at which the mode clock stopped, or `null` while it runs. */
-  let pausedAt: number | null = null;
+  /** The time from which the symbol stays at received positions, or `null` with dead reckoning. */
+  let heldAt: number | null = null;
   /** The dead-reckoned ownship that the map shows. */
   let displayed = $state.raw<OwnshipSymbol | null>(null);
   /** The start of the Return to position ease. */
@@ -204,14 +204,14 @@
     }
   }
 
-  // Dead reckoning uses the mode clock. During a pause, the symbol stays at the received position.
+  // Dead reckoning uses the mode clock, so the time without it does not count.
   // This runs before `receive()`, so it never moves the receive time of a newer position.
   $effect(() => {
     let now = performance.now();
-    if (paused) pausedAt = now;
-    else if (pausedAt !== null) {
-      if (received) received.receivedAt += now - pausedAt;
-      pausedAt = null;
+    if (held) heldAt = now;
+    else if (heldAt !== null) {
+      if (received) received.receivedAt += now - Math.max(heldAt, received.receivedAt);
+      heldAt = null;
     }
     untrack(requestFrame);
   });
@@ -282,7 +282,7 @@
 
     let now = performance.now();
     let elapsedSeconds = (now - received.receivedAt) / 1000;
-    let motion = pausedAt === null ? received.motion : null;
+    let motion = heldAt === null ? received.motion : null;
     let next = motion
       ? deadReckon(received.position, motion, elapsedSeconds)
       : { position: received.position, trackDegrees: received.trackDegrees };
@@ -429,7 +429,7 @@
           ownship={position}
           distance={relativeAltitudeDistance}
           {climbAverageMethod}
-          {paused}
+          replaySpeed={replay?.speed}
         />
         <Traffic {traffic} labelOptions={trafficLabelOptions} {showHitAreas} />
         {#if displayed}

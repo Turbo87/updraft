@@ -15,11 +15,22 @@ export class TrafficStore {
   // eslint-disable-next-line svelte/prefer-svelte-reactivity -- Subscriptions do not affect rendering.
   #subscribers = new Set<TrafficSubscriber>();
 
+  #replayClock: number | null = null;
+
   current = new SvelteMap<string, PublishedTrafficTarget>();
   initialized = $state(false);
   trails = new TrafficTrails();
 
+  /**
+   * The time for the fade of the trails, in milliseconds. A replay uses its clock, so the trails
+   * fade at its speed and not during a pause. The clock can be up to 1 s behind the traffic.
+   */
+  now(): number {
+    return this.#replayClock ?? performance.now();
+  }
+
   apply(topic: Topic): void {
+    if (topic.topic === 'replay') this.#replayClock = topic.value?.unixMilliseconds ?? null;
     if (topic.topic !== 'traffic') return;
 
     if (topic.value.type === 'snapshot') {
@@ -37,7 +48,7 @@ export class TrafficStore {
       }
     }
 
-    this.trails.apply(topic.value, performance.now());
+    this.trails.apply(topic.value, this.now());
     this.initialized = true;
 
     for (let subscriber of this.#subscribers) {

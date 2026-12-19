@@ -401,7 +401,7 @@ Older parts fade in steps of 15 seconds to 25% opacity. The trail also fades whi
 arrives, so the trail of an old target disappears 3 minutes after its last position.
 
 The trails are two pixels wide, without a halo. They are above the airspaces and below the own
-trail. The map updates them once per second. After a report, the end of a trail can thus be up
+trail. The map updates them once per second, and in a fast [replay](replay.md) up to 10 times per second. After a report, the end of a trail can thus be up
 to one second behind its symbol.
 
 The frontend collects the positions. After a restart of the frontend, the trails start again.

@@ -61,15 +61,13 @@ export function nearestTargets(
 export class TrafficTrails {
   #points = new Map<string, TrailPoint[]>();
   /**
-   * The difference between the clock of the core and `performance.now()` at the latest update.
+   * The difference between the clock of the core and the clock of the caller at the latest update.
    *
    * It is not constant, because the clocks can behave differently while the device sleeps.
    */
   #clockDifference = 0;
-  /** The `performance.now()` at which the clock of the core stopped, or `null` while it runs. */
-  #pausedAt: number | null = null;
 
-  /** `receivedAt` is the `performance.now()` at which the frontend received the update. */
+  /** `receivedAt` is the time at which the frontend received the update, on the clock of `now`. */
   apply(update: TrafficUpdate, receivedAt: number): void {
     if (update.type === 'snapshot') {
       for (let target of update.value) this.#append(target, receivedAt);
@@ -82,8 +80,8 @@ export class TrafficTrails {
   }
 
   /**
-   * Returns the trails of the first 100 `targets` with a trail at the time `now` of
-   * `performance.now()`.
+   * Returns the trails of the first 100 `targets` with a trail at the time `now` in
+   * milliseconds.
    *
    * Consecutive positions with the same rounded climb and the same step of the fade are one
    * line. This makes the source small, and MapLibre draws no overlap between two positions.
@@ -93,7 +91,7 @@ export class TrafficTrails {
     method: ClimbAverageMethod,
     now: number,
   ): GeoJSON.FeatureCollection<GeoJSON.LineString, TrafficTrailProperties> {
-    let coreNow = (this.#pausedAt ?? now) + this.#clockDifference;
+    let coreNow = now + this.#clockDifference;
     let trails: TrafficTrailLine[][] = [];
     for (let { id } of targets) {
       if (trails.length === MAX_TRAILS) break;
@@ -101,16 +99,6 @@ export class TrafficTrails {
       if (lines.length > 0) trails.push(lines);
     }
     return { type: 'FeatureCollection', features: trails.flat() };
-  }
-
-  /** Stops or continues the fade at the time `now` of `performance.now()`. */
-  setPaused(paused: boolean, now: number): void {
-    if (paused) {
-      this.#pausedAt ??= now;
-    } else if (this.#pausedAt !== null) {
-      this.#clockDifference -= now - this.#pausedAt;
-      this.#pausedAt = null;
-    }
   }
 
   #append(target: PublishedTrafficTarget, receivedAt: number): void {

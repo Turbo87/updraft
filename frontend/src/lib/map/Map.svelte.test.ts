@@ -1285,6 +1285,35 @@ it('keeps the received position while a replay is paused and continues with the 
   expectCenter(map, reckonedCenter(0.992));
 });
 
+it('moves only to received positions while a replay is faster than the flight', async () => {
+  let { map, view } = await renderLoadedMap();
+  let replay: ReplayStatus = { fileName: '', unixMilliseconds: 0, playback: 'playing', speed: 2 };
+  await useFakeFrames();
+  await view.rerender({ replay });
+  await view.rerender({ instruments: movingInstruments });
+  await vi.advanceTimersByTimeAsync(800);
+  expectCenter(map, reckonedCenter(0));
+
+  await view.rerender({ replay: { ...replay, speed: 1 } });
+  await vi.advanceTimersByTimeAsync(496);
+  expectCenter(map, reckonedCenter(0.496));
+});
+
+it('moves the symbol immediately after a position that arrived during a pause', async () => {
+  let { map, view } = await renderLoadedMap();
+  let replay: ReplayStatus = { fileName: '', unixMilliseconds: 0, playback: 'paused', speed: 1 };
+  await useFakeFrames();
+  await view.rerender({ replay });
+  await vi.advanceTimersByTimeAsync(4800);
+  await view.rerender({ instruments: movingInstruments });
+  await vi.advanceTimersByTimeAsync(800);
+  expectCenter(map, reckonedCenter(0));
+
+  await view.rerender({ replay: { ...replay, playback: 'playing' } });
+  await vi.advanceTimersByTimeAsync(496);
+  expectCenter(map, reckonedCenter(0.496));
+});
+
 it('removes the traffic of the previous mode and keeps the order of the layers', async () => {
   let traffic = new TrafficStore();
   let snapshot = (value: PublishedTrafficTarget[]) =>

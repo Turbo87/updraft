@@ -8,5 +8,5 @@ mod replay;
 #[cfg(test)]
 mod traffic_test;
 
-pub use altitude_profile::{AltitudePoint, AltitudeProfile};
-pub use replay::{Replay, ReplayError, ReplayEvent};
+pub use altitude_profile::{AltitudePoint, AltitudeProfile, AltitudeSource, altitude};
+pub use replay::{Replay, ReplayError, ReplayEvent, has_fix};

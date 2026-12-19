@@ -11,7 +11,7 @@ const MIN_INTERVAL: Duration = Duration::from_secs(1);
 
 /// The altitudes of a complete recorded flight, with few enough points for a graph.
 ///
-/// [`Replay::altitude_profile()`] creates it.
+/// [`Replay::altitude_profile()`] creates it for a recorded flight.
 #[derive(Clone, Debug, PartialEq)]
 pub struct AltitudeProfile {
     /// The replay position of the first event with a valid GPS position, or `None` without one.
@@ -29,53 +29,73 @@ pub struct AltitudePoint {
     pub altitude: Length,
 }
 
-impl Replay {
-    /// Reads the altitudes of the flight.
-    ///
-    /// This parses a part of the events, or all of them in a file without GPS altitudes.
-    pub fn altitude_profile(&self) -> AltitudeProfile {
-        let Some(first_fix) = self.events().iter().position(ReplayEvent::has_fix) else {
-            return AltitudeProfile {
-                first_fix: None,
-                points: Vec::new(),
-            };
-        };
-        let events = &self.events()[first_fix..];
-        let interval = (self.duration() / MAX_INTERVALS).max(MIN_INTERVAL);
-        let number = |event: &ReplayEvent| event.at().as_nanos() / interval.as_nanos();
-        let intervals = events.chunk_by(|a, b| number(a) == number(b));
-        AltitudeProfile {
-            first_fix: Some(events[0].at()),
-            points: intervals.filter_map(AltitudePoint::first_in).collect(),
+/// The source of an altitude. The order is the preference for a graph.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum AltitudeSource {
+    /// The altitude above MSL of a valid GPS position.
+    Gps,
+    /// The pressure altitude.
+    Pressure,
+}
+
+/// Returns the altitude that a message has for a graph.
+pub fn altitude(message: &Message) -> Option<(AltitudeSource, Length)> {
+    match message {
+        Message::Gga(gga) if gga.fix_quality != GgaFixQuality::Invalid => {
+            Some((AltitudeSource::Gps, gga.altitude?))
         }
+        Message::Pgrmz(pgrmz) => Some((AltitudeSource::Pressure, pgrmz.altitude?)),
+        _ => None,
     }
 }
 
-impl AltitudePoint {
-    /// Returns the first GPS altitude in the events. Without one, returns the first pressure
-    /// altitude.
-    fn first_in(events: &[ReplayEvent]) -> Option<Self> {
-        let mut pressure_altitude = None;
-        for event in events {
-            let point = |altitude| Self {
-                at: event.at(),
-                altitude,
-            };
-            for message in event.messages() {
-                match message {
-                    Message::Gga(gga) if gga.fix_quality != GgaFixQuality::Invalid => {
-                        if let Some(altitude) = gga.altitude {
-                            return Some(point(altitude));
-                        }
-                    }
-                    Message::Pgrmz(pgrmz) => {
-                        pressure_altitude = pressure_altitude.or(pgrmz.altitude.map(point));
-                    }
-                    _ => {}
-                }
+impl AltitudeProfile {
+    /// Reduces the altitudes of a replay to one point for each interval.
+    ///
+    /// Each altitude has a rank. An interval uses the first altitude with its lowest rank. The
+    /// positions of the altitudes must not go back. Altitudes before `first_fix` have no effect.
+    ///
+    /// `duration` is the position of the last event, which sets the length of the intervals.
+    pub fn new<R: Ord>(
+        first_fix: Option<Duration>,
+        duration: Duration,
+        altitudes: impl IntoIterator<Item = (R, AltitudePoint)>,
+    ) -> Self {
+        let interval = (duration / MAX_INTERVALS).max(MIN_INTERVAL);
+        let mut points = Vec::new();
+        let mut last = None;
+        for (rank, point) in altitudes {
+            if first_fix.is_none_or(|first_fix| point.at < first_fix) {
+                continue;
             }
+            let number = point.at.as_nanos() / interval.as_nanos();
+            if let Some((last_number, last_rank)) = &last
+                && *last_number == number
+            {
+                if *last_rank <= rank {
+                    continue;
+                }
+                points.pop();
+            }
+            points.push(point);
+            last = Some((number, rank));
         }
-        pressure_altitude
+        Self { first_fix, points }
+    }
+}
+
+impl Replay {
+    /// Reads the altitudes of the flight. This parses all events.
+    pub fn altitude_profile(&self) -> AltitudeProfile {
+        let first_fix = self.events().iter().find(|event| event.has_fix());
+        let altitudes = self.events().iter().flat_map(|event| {
+            let altitudes = event.messages().filter_map(|message| altitude(&message));
+            altitudes.map(|(source, altitude)| {
+                let at = event.at();
+                (source, AltitudePoint { at, altitude })
+            })
+        });
+        AltitudeProfile::new(first_fix.map(ReplayEvent::at), self.duration(), altitudes)
     }
 }
 

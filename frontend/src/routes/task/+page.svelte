@@ -16,9 +16,10 @@
   import { m } from '#lib/paraglide/messages.js';
   import { getLocale } from '#lib/paraglide/runtime.js';
   import PinTargetButton from '#lib/PinTargetButton.svelte';
+  import ReplayTaskNotice from '#lib/replay/ReplayTaskNotice.svelte';
   import ScreenScaffold from '#lib/ScreenScaffold.svelte';
 
-  const { client, navigation, mapState, waypoints } = getAppContext();
+  const { client, navigation, mapState, replay, waypoints } = getAppContext();
   const task = $derived(navigation.task);
   let available = $state.raw<WaypointFeature[]>([]);
   let query = $state('');
@@ -98,10 +99,11 @@
 </script>
 
 <ScreenScaffold
-  title={m.task_heading()}
+  title={replay.current ? m.replay_task_heading() : m.task_heading()}
   backHref={resolve('/navigation')}
   backLabel={m.navigation_heading()}
 >
+  {#if replay.current}<ReplayTaskNotice />{/if}
   {#if task.progress.start}<p>{m.task_start()}: {utcTime(task.progress.start)} UTC</p>{/if}
   {#if task.progress.finish}<p>{m.task_finish()}: {utcTime(task.progress.finish)} UTC</p>{/if}
   <ol>

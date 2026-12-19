@@ -8,7 +8,8 @@
   import type { Topic } from '#lib/protocol/generated/Topic.js';
 
   import { onMount, untrack } from 'svelte';
-  import { beforeNavigate } from '$app/navigation';
+  import { beforeNavigate, goto } from '$app/navigation';
+  import { resolve } from '$app/paths';
   import { page } from '$app/state';
 
   import { setAppContext } from '#lib/app-context.js';
@@ -21,6 +22,8 @@
   import { applyLocaleSetting } from '#lib/i18n.svelte.js';
   import { MapState } from '#lib/map-state.svelte.js';
   import { getLocale } from '#lib/paraglide/runtime.js';
+  import { setReplayContext } from '#lib/replay/replay-context.js';
+  import ReplayOpeningDialog from '#lib/replay/ReplayOpeningDialog.svelte';
   import { AircraftStore } from '#lib/stores/aircraft.svelte.js';
   import { AirspaceStore } from '#lib/stores/airspace.svelte.js';
   import { BasemapsStore } from '#lib/stores/basemaps.svelte.js';
@@ -68,7 +71,6 @@
   const glidePerformance = new GlidePerformanceStore();
   const load = new LoadStore();
   const qnh = new QnhStore();
-  const replay = new ReplayStore();
   const traffic = new TrafficStore();
   const navigation = new NavigationStore();
   const flightBoundaryQuestion = new FlightBoundaryQuestionStore();
@@ -76,6 +78,7 @@
   const inTauri = '__TAURI_INTERNALS__' in window;
   const client = inTauri ? new TauriClient() : new FakeClient();
   const trail = new TrailStore(client);
+  const replay = new ReplayStore(client);
   const dataActivation = new DataActivation(client, airspace, waypoints, basemaps, terrain);
   let debugRecording = $state.raw<DebugRecordingStatus>({ activeFile: null, lastError: null });
 
@@ -119,6 +122,7 @@
   } satisfies AppContext;
 
   setAppContext(appContext);
+  setReplayContext(replay);
 
   beforeNavigate(closeTopmostLayer);
 
@@ -144,6 +148,8 @@
     return client.subscribe((topics, newMode) => {
       if (newMode) leaveMode();
       topics.forEach(applyTopic);
+      // The first mode of a page can be a replay that was open before. The page then stays.
+      if (newMode && modeNumber > 1 && replay.current) void goto(resolve('/'));
     });
   });
 
@@ -287,6 +293,11 @@
     question={flightBoundaryQuestion.current}
     distanceUnit={settings.current.units.distance}
     {client}
+  />
+  <ReplayOpeningDialog
+    opening={replay.opening}
+    onCancel={() => void replay.cancelOpening()}
+    onChooseAnother={() => void replay.open()}
   />
   {#if mapOverlay}
     <div class="map-overlay">

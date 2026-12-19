@@ -15,6 +15,6 @@
   .return-to-position {
     position: absolute;
     right: calc(1rem + var(--safe-area-right));
-    bottom: calc(1rem + var(--safe-area-bottom));
+    bottom: calc(1rem + var(--safe-area-bottom) + var(--map-bottom-cover, 0px));
   }
 </style>

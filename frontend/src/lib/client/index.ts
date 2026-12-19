@@ -261,6 +261,19 @@ export interface UpdraftClient {
   changeLoad(change: LoadChange): Promise<void>;
   /** Sets the QNH in hPa. Rejects a value outside 850 hPa to 1100 hPa. */
   setQnh(qnh: number): Promise<void>;
+  /**
+   * Lets the pilot select a replay file and shows its replay. `onReading` gets the file name
+   * before the app reads the file.
+   *
+   * Resolves to `false` if the pilot selected no file or cancelled. Rejects for an unusable file.
+   */
+  openReplay(onReading: (fileName: string) => void): Promise<boolean>;
+  /** Cancels `openReplay()` while it runs. */
+  cancelReplay(): Promise<void>;
+  /** Starts or pauses the shown replay. */
+  setReplayPlaying(playing: boolean): Promise<void>;
+  /** Ends the shown replay and shows normal mode. */
+  stopReplay(): Promise<void>;
   selectDataFile(): Promise<SelectedDataFile | null>;
   importDataFile(selectionId: string): Promise<SelectedDataFile>;
   discardDataFile(selectionId: string): Promise<void>;

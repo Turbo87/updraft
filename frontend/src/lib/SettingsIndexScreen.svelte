@@ -9,9 +9,11 @@
   type Props = {
     language?: string;
     updateCount?: number;
+    /** The pilot cannot change the external devices during a replay. */
+    devicesLocked?: boolean;
   };
 
-  let { language, updateCount = 0 }: Props = $props();
+  let { language, updateCount = 0, devicesLocked = false }: Props = $props();
 </script>
 
 <ScreenScaffold
@@ -67,6 +69,7 @@
           icon="i-mdi-lan-connect"
           label={m.external_devices_heading()}
           size="large"
+          {...devicesLocked && { disabled: true, detail: m.replay_devices_locked() }}
         />
       </div>
     </Card>

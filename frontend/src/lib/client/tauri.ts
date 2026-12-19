@@ -227,6 +227,24 @@ export class TauriClient implements UpdraftClient {
     return this.#invoke('delete_external_device', { deviceId });
   }
 
+  openReplay(onReading: (fileName: string) => void): Promise<boolean> {
+    let reading = new Channel<string>();
+    reading.onmessage = onReading;
+    return invoke('open_replay', { reading });
+  }
+
+  cancelReplay(): Promise<void> {
+    return invoke('cancel_replay');
+  }
+
+  setReplayPlaying(playing: boolean): Promise<void> {
+    return this.#invoke('set_replay_playing', { playing });
+  }
+
+  stopReplay(): Promise<void> {
+    return this.#invoke('stop_replay');
+  }
+
   selectDataFile(): Promise<SelectedDataFile | null> {
     return invoke('select_data_file');
   }

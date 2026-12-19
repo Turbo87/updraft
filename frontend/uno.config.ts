@@ -14,11 +14,23 @@ const flapsIcon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
   <path fill="currentColor" d="M16.5 7.6C19.8 10 22 14 23 20L16.5 14.6Z"/>
 </svg>`;
 
+// A play symbol in the replay arrow of the Material Design Icons.
+const replayIcon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+  <g fill="currentColor" transform="translate(1.2 .9) scale(.9)">
+    <path d="M12 4V0L7 5l5 5V6a7 7 0 1 1-7 7H3a9 9 0 1 0 9-9z"/>
+    <path d="M9.8 9.4v7.2l5.8-3.6z"/>
+  </g>
+</svg>`;
+
 export default defineConfig({
   // UnoCSS's top-level-await HMR can race SvelteKit module initialization in
   // Tauri's WKWebView, leaving page components uninitialized at startup.
   hmrTopLevelAwait: false,
-  presets: [presetIcons({ collections: { updraft: { polar: polarIcon, flaps: flapsIcon } } })],
+  presets: [
+    presetIcons({
+      collections: { updraft: { polar: polarIcon, flaps: flapsIcon, replay: replayIcon } },
+    }),
+  ],
   safelist: Object.keys(flags.icons)
     .filter((code) => /^[a-z]{2}$/.test(code))
     .map((code) => `i-circle-flags-${code}`),

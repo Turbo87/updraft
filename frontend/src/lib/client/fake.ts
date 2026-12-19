@@ -117,6 +117,13 @@ export type DataFileCommand =
  */
 export type FlightCommand = 'startNewFlight' | 'continueFlight';
 
+/**
+ * A replay command call that the fake client records.
+ * The fake client does not change state or emit topics for these commands.
+ */
+export type ReplayCommand =
+  'openReplay' | 'cancelReplay' | ['setReplayPlaying', boolean] | 'stopReplay';
+
 /** Drives the frontend without a Rust process behind it. */
 export class FakeClient implements UpdraftClient {
   readonly flightCommands: FlightCommand[] = [];
@@ -124,6 +131,13 @@ export class FakeClient implements UpdraftClient {
   readonly externalDeviceCommands: ExternalDeviceCommand[] = [];
   readonly dataFileCommands: DataFileCommand[] = [];
   readonly navigationCommands: NavigationCommand[] = [];
+  readonly replayCommands: ReplayCommand[] = [];
+  /** The latest call of `openReplay()`, which waits for its result. */
+  replayOpening: {
+    onReading: (fileName: string) => void;
+    resolve: (shown: boolean) => void;
+    reject: (error: unknown) => void;
+  } | null = null;
   #navigationReplies: boolean[] = [];
   /** Sets the results of the next navigation commands. Later commands reply true. */
   queueNavigationReplies(...replies: boolean[]): void {
@@ -350,6 +364,27 @@ export class FakeClient implements UpdraftClient {
   /** Supplies a prepared arrival resource for browser development and tests. */
   emitArrivals(update: ArrivalUpdate): void {
     for (let listener of this.#arrivalListeners) listener(update);
+  }
+
+  /** Records the call. Tests supply the result through `replayOpening`. */
+  openReplay(onReading: (fileName: string) => void): Promise<boolean> {
+    this.replayCommands.push('openReplay');
+    return new Promise((resolve, reject) => {
+      this.replayOpening = { onReading, resolve, reject };
+    });
+  }
+
+  async cancelReplay(): Promise<void> {
+    this.replayCommands.push('cancelReplay');
+    this.replayOpening?.resolve(false);
+  }
+
+  async setReplayPlaying(playing: boolean): Promise<void> {
+    this.replayCommands.push(['setReplayPlaying', playing]);
+  }
+
+  async stopReplay(): Promise<void> {
+    this.replayCommands.push('stopReplay');
   }
 
   async selectDataFile(): Promise<SelectedDataFile | null> {

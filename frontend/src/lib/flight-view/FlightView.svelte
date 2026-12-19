@@ -27,6 +27,7 @@
   import Map from '#lib/map/Map.svelte';
   import MapOverlayControl from '#lib/MapOverlayControl.svelte';
   import { m } from '#lib/paraglide/messages.js';
+  import ReplayBar from '#lib/replay/ReplayBar.svelte';
   import AudioControl from './AudioControl.svelte';
   import { flightInfoboxes } from './infobox/fields';
   import InfoboxDock from './infobox/InfoboxDock.svelte';
@@ -93,6 +94,9 @@
     testMode = false,
   }: Props = $props();
 
+  /** The height at the bottom of the map that the replay bar covers, in CSS pixels. */
+  let replayCover = $state(0);
+
   let audioPanel = $derived(page.state.audioPanel ?? false);
 
   function setAudioPanel(open: boolean) {
@@ -105,6 +109,11 @@
     }
   }
 
+  function warnReplayFailure(error: unknown) {
+    console.warn('Could not control the replay', error);
+  }
+
+  const dumping = $derived(glidePerformance.dump?.running ?? false);
   const infoboxes = $derived(flightInfoboxes(instruments, units));
 </script>
 
@@ -113,7 +122,11 @@
     {#if taskSaveFailed}<p role="alert"><a href={resolve('/task')}>{m.task_failed()}</a></p>{/if}
     {#if navigation}<TargetBar {navigation} {units} />{/if}
     <PinnedTargets {pins} {units} hasPrimary={navigation !== null} />
-    <div class="map" class:has-target={navigation !== null || pins.some((pin) => !pin.primary)}>
+    <div
+      class="map"
+      class:has-target={navigation !== null || pins.some((pin) => !pin.primary)}
+      style:--map-bottom-cover="{replayCover}px"
+    >
       <Map
         {task}
         {navigation}
@@ -138,6 +151,17 @@
         {testMode}
         onInspect={openNearby}
       />
+      {#if replay}
+        {#key modeNumber}
+          <ReplayBar
+            status={replay}
+            onPlayingChange={(playing) => client.setReplayPlaying(playing).catch(warnReplayFailure)}
+            onStop={() => client.stopReplay().catch(warnReplayFailure)}
+            onCoverChange={(pixels) => (replayCover = pixels)}
+            hasCenterControl={!sheetOpen && (audio !== undefined || dumping)}
+          />
+        {/key}
+      {/if}
       <div class="overlay">
         <MapOverlayControl
           href={resolve('/menu')}
@@ -218,7 +242,7 @@
   .controls {
     position: absolute;
     right: calc(1rem + var(--safe-area-right));
-    bottom: calc(1rem + var(--safe-area-bottom));
+    bottom: calc(1rem + var(--safe-area-bottom) + var(--map-bottom-cover));
     left: calc(1rem + var(--safe-area-left));
     display: flex;
     flex-direction: column;

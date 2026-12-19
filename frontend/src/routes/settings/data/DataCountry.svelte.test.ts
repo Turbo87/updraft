@@ -4,7 +4,7 @@ import { expect, it, vi } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 import { page, userEvent } from 'vitest/browser';
 
-import '../app.css';
+import '../../../app.css';
 import 'virtual:uno.css';
 
 import { withViewport } from '#lib/viewport.fixture.js';

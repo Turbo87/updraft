@@ -1,4 +1,4 @@
-import type { EnrouteCatalogEntry } from './client';
+import type { EnrouteCatalogEntry } from '#lib/client/index.js';
 
 export function catalogEntries(): EnrouteCatalogEntry[] {
   return [

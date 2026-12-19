@@ -1,11 +1,11 @@
 <script lang="ts">
-  import type { EnrouteCatalogStatus } from './client';
+  import type { EnrouteCatalogStatus } from '#lib/client/index.js';
 
-  import Button from './Button.svelte';
-  import { m } from './paraglide/messages.js';
-  import { getLocale } from './paraglide/runtime.js';
-  import ResponsiveCard from './ResponsiveCard.svelte';
-  import ScreenScaffold from './ScreenScaffold.svelte';
+  import Button from '#lib/Button.svelte';
+  import { m } from '#lib/paraglide/messages.js';
+  import { getLocale } from '#lib/paraglide/runtime.js';
+  import ResponsiveCard from '#lib/ResponsiveCard.svelte';
+  import ScreenScaffold from '#lib/ScreenScaffold.svelte';
 
   type Props = {
     status: EnrouteCatalogStatus | null;

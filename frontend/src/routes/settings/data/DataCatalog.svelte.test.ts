@@ -1,16 +1,16 @@
-import type { EnrouteCatalogStatus } from './client';
+import type { EnrouteCatalogStatus } from '#lib/client/index.js';
 
 import { afterEach, expect, it, vi } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 import { page, userEvent } from 'vitest/browser';
 
-import '../app.css';
+import '../../../app.css';
 import 'virtual:uno.css';
 
+import { applyLocaleSetting } from '#lib/i18n.svelte.js';
 import { withViewport } from '#lib/viewport.fixture.js';
 import DataCatalog from './DataCatalog.svelte';
 import { catalogEntries } from './enroute-catalog.fixture';
-import { applyLocaleSetting } from './i18n.svelte';
 
 const catalog: EnrouteCatalogStatus = {
   cached: {

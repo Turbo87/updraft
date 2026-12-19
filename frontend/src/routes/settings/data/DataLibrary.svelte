@@ -6,30 +6,30 @@
     ManagedFileDetails,
     TerrainStatus,
     UpdraftClient,
-  } from './client';
-  import type { AirspaceStatus } from './protocol/generated/AirspaceStatus';
-  import type { WaypointStatus } from './protocol/generated/WaypointStatus';
-  import type { DataActivation } from './stores/data-activation.svelte';
+  } from '#lib/client/index.js';
+  import type { AirspaceStatus } from '#lib/protocol/generated/AirspaceStatus.js';
+  import type { WaypointStatus } from '#lib/protocol/generated/WaypointStatus.js';
+  import type { DataActivation } from '#lib/stores/data-activation.svelte.js';
 
   import { onDestroy, tick, untrack } from 'svelte';
   import { MediaQuery } from 'svelte/reactivity';
   import { resolve } from '$app/paths';
 
-  import Button from './Button.svelte';
-  import { closeOnBack } from './close-on-back.svelte.js';
-  import ConfirmDialog from './ConfirmDialog.svelte';
-  import { formatDataSize } from './data-size';
+  import Button from '#lib/Button.svelte';
+  import { closeOnBack } from '#lib/close-on-back.svelte.js';
+  import ConfirmDialog from '#lib/ConfirmDialog.svelte';
+  import { formatDataSize } from '#lib/data-size.js';
+  import IconButton from '#lib/IconButton.svelte';
+  import { m } from '#lib/paraglide/messages.js';
+  import { getLocale } from '#lib/paraglide/runtime.js';
+  import ResponsiveCard from '#lib/ResponsiveCard.svelte';
+  import ScreenScaffold from '#lib/ScreenScaffold.svelte';
+  import SheetDialog from '#lib/SheetDialog.svelte';
+  import StatusPill from '#lib/StatusPill.svelte';
+  import { DataImport } from './data-import.svelte';
   import DataCatalog from './DataCatalog.svelte';
   import DataCountry from './DataCountry.svelte';
   import DataUpdateCheckFailure from './DataUpdateCheckFailure.svelte';
-  import IconButton from './IconButton.svelte';
-  import { m } from './paraglide/messages.js';
-  import { getLocale } from './paraglide/runtime.js';
-  import ResponsiveCard from './ResponsiveCard.svelte';
-  import ScreenScaffold from './ScreenScaffold.svelte';
-  import SheetDialog from './SheetDialog.svelte';
-  import StatusPill from './StatusPill.svelte';
-  import { DataImport } from './stores/data-import.svelte';
 
   const componentId = $props.id();
   let countryNames = $derived(new Intl.DisplayNames(getLocale(), { type: 'region' }));

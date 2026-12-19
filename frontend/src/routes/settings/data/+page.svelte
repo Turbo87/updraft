@@ -1,6 +1,6 @@
 <script lang="ts">
   import { getAppContext } from '#lib/app-context.js';
-  import DataLibrary from '#lib/DataLibrary.svelte';
+  import DataLibrary from './DataLibrary.svelte';
 
   const {
     client,

@@ -47,9 +47,34 @@ async function renderSheet(
   });
 }
 
+/**
+ * Waits until the size observers of the sheet have the current layout.
+ *
+ * The browser calls size observers in the order of their creation, so the
+ * observers of the sheet run before this one.
+ */
+function measured(): Promise<void> {
+  return new Promise((resolve) => {
+    let observer = new ResizeObserver(() => {
+      observer.disconnect();
+      resolve();
+    });
+    observer.observe(document.body);
+  });
+}
+
 /** Waits until size observers and scroll events had time to run several times. */
 function settle(): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, 200));
+}
+
+/** Returns the CSS properties that change in a transition at this moment. */
+function activeTransitions(): string[] {
+  return document
+    .getAnimations()
+    .flatMap((animation) =>
+      animation instanceof CSSTransition ? [animation.transitionProperty] : [],
+    );
 }
 
 function sheetHeight(): number {
@@ -276,8 +301,7 @@ describe('MapSheet.svelte', () => {
       let list = content.parentElement!;
       await expect.poll(() => list.scrollHeight - list.clientHeight).toBe(23);
 
-      // The sheet gets the measured heights of the header and the list in the next frames.
-      await settle();
+      await measured();
       list.scrollTop = list.scrollHeight;
       // The scroll event waits for an animation frame, which can take longer than `settle()`.
       await expect.poll(() => compactChanges).toEqual([false, true]);
@@ -315,32 +339,27 @@ describe('MapSheet.svelte', () => {
   });
 
   it('starts with a compact header without an animation in landscape', async () => {
-    let transitions: string[] = [];
-    let record = (event: TransitionEvent) => transitions.push(event.propertyName);
-    document.addEventListener('transitionrun', record);
-    try {
-      await withViewport(async (root) => {
-        await page.viewport(800, 400);
-        root.style.setProperty('--duration-base', '50ms');
-        await render(MapSheet, {
-          ...props,
-          size: 'half',
-          scrollTop: 100,
-          onCoveredArea: () => {},
-        });
-        let padding = () => getComputedStyle(list().previousElementSibling!).paddingTop;
-        await expect.poll(padding).toBe('0px');
-        await settle();
-        expect(transitions).toEqual([]);
-
-        // The header still animates when the user scrolls.
-        list().scrollTop = 0;
-        await expect.poll(padding).toBe('8px');
-        expect(transitions).toEqual(['padding-top']);
+    await withViewport(async (root) => {
+      await page.viewport(800, 400);
+      // A transition of this length is still active when the test checks for it.
+      root.style.setProperty('--duration-base', '60s');
+      await render(MapSheet, {
+        ...props,
+        size: 'half',
+        scrollTop: 100,
+        onCoveredArea: () => {},
       });
-    } finally {
-      document.removeEventListener('transitionrun', record);
-    }
+      let padding = () => getComputedStyle(list().previousElementSibling!).paddingTop;
+      await expect.poll(padding).toBe('0px');
+      await settle();
+      expect(activeTransitions()).toEqual([]);
+
+      // The header still animates when the user scrolls. The browser sends its own event only with
+      // the next animation frame, which it can skip for a second or more when the CPU is busy.
+      list().scrollTop = 0;
+      list().dispatchEvent(new Event('scroll'));
+      await expect.poll(activeTransitions).toEqual(['padding-top']);
+    });
   });
 
   it('starts a new sheet below full size at the top', async () => {

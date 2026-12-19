@@ -103,6 +103,14 @@ pub fn set_replay_playing(playing: bool, mode: CommandMode) {
     mode.driver.set_playing(playing);
 }
 
+/// Advances the shown replay to the next GPS fix, or by 10 s when no fix arrives sooner.
+///
+/// Does nothing while the replay plays.
+#[tauri::command]
+pub fn step_replay(mode: CommandMode) {
+    mode.driver.step();
+}
+
 /// Changes the speed of the shown replay, as a multiple of the speed of the flight.
 #[tauri::command]
 pub fn set_replay_speed(speed: NonZeroU32, mode: CommandMode) {

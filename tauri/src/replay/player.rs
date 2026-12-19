@@ -7,6 +7,9 @@ use updraft_replay::Replay;
 /// The time between two UTC ticks on the mode clock, as in normal mode.
 const TICK_INTERVAL: Duration = Duration::from_millis(100);
 
+/// The longest single step.
+const MAX_SINGLE_STEP: Duration = Duration::from_secs(10);
+
 /// The longest delay of a step that the mode clock catches up.
 ///
 /// A shorter limit would slow the replay for each small delay of the thread. After a longer delay,
@@ -34,6 +37,8 @@ pub struct Player {
     next_event: usize,
     next_tick: Duration,
     running: Option<Running>,
+    /// The position that a single step must not pass, or `None` when no single step runs.
+    step_end: Option<Duration>,
     /// How many times faster than the flight the file plays.
     speed: NonZeroU32,
     /// The latest position that the page has confirmed.
@@ -79,6 +84,7 @@ impl Player {
             next_event: 0,
             next_tick: Duration::ZERO,
             running: None,
+            step_end: None,
             speed: NonZeroU32::MIN,
             confirmed: Duration::ZERO,
             published: None,
@@ -97,6 +103,33 @@ impl Player {
             return;
         }
         self.running = running.then(|| Running::from(self.position));
+        self.step_end = None;
+    }
+
+    /// Moves a paused player to the next fix, or by 10 s when no fix arrives sooner.
+    ///
+    /// The mode clock stops only at a tick or an event, so a step of 10 s can be up to 100 ms
+    /// shorter. Does nothing during the playback.
+    pub fn step(&mut self) {
+        if self.running.is_some() {
+            return;
+        }
+        let start = self.step_end.unwrap_or(self.position);
+        let end = start + MAX_SINGLE_STEP;
+        let events = self.replay.events()[self.next_event..].iter();
+        let fix = events
+            .skip_while(|event| event.at() <= start)
+            .take_while(|event| event.at() <= end)
+            .find(|event| event.has_fix());
+        self.step_end = Some(fix.map_or(end, |event| event.at()));
+        self.finish_single_step();
+    }
+
+    /// Ends the single step when it has no further tick or event.
+    fn finish_single_step(&mut self) {
+        let next = self.next_position();
+        let continues = |end: &Duration| next.is_some_and(|next| next <= *end);
+        self.step_end = self.step_end.filter(continues);
     }
 
     /// Changes the speed from the current position. A pause keeps the speed.
@@ -121,19 +154,24 @@ impl Player {
     ///
     /// The clock also waits when it is too far ahead of the confirmed clock.
     ///
-    /// Never completes while the player is paused. A caller can drop the future and lose no step.
+    /// While the player is paused, this completes only during a single step. A caller can drop the
+    /// future and lose no step.
     pub async fn next_step(&mut self) -> PlayerStep {
         let limit = self.confirmed + MAX_UNCONFIRMED;
         let position = self.next_position().filter(|position| *position <= limit);
-        let (Some(running), Some(position)) = (&mut self.running, position) else {
-            return std::future::pending().await;
+        let position = match (&mut self.running, position) {
+            (Some(running), Some(position)) => {
+                let due = running.since + (position - running.from) / self.speed.get();
+                tokio::time::sleep_until(due).await;
+                let delay = due.elapsed();
+                if delay > MAX_CATCH_UP {
+                    running.since += delay;
+                }
+                position
+            }
+            (None, Some(position)) if self.step_end.is_some() => position,
+            _ => return std::future::pending().await,
         };
-        let due = running.since + (position - running.from) / self.speed.get();
-        tokio::time::sleep_until(due).await;
-        let delay = due.elapsed();
-        if delay > MAX_CATCH_UP {
-            running.since += delay;
-        }
 
         self.position = position;
         let mut step = PlayerStep {
@@ -154,6 +192,7 @@ impl Player {
         if self.next_position().is_none() {
             self.running = None;
         }
+        self.finish_single_step();
         step
     }
 
@@ -226,6 +265,18 @@ mod tests {
         let step = player.next_step().await;
         let tick = step.utc.map(|utc| utc.unix_milliseconds() - START);
         (step.at.as_millis(), tick, step.data.is_some())
+    }
+
+    /// Advances a paused player by one single step and returns its position in milliseconds.
+    async fn single_step(player: &mut Player) -> u128 {
+        player.step();
+        assert_eq!(player.status().playback, Playback::Paused);
+        let start = Instant::now();
+        while player.step_end.is_some() {
+            player.next_step().await;
+        }
+        assert_eq!(start.elapsed(), Duration::ZERO);
+        player.position.as_millis()
     }
 
     async fn assert_waits(player: &mut Player) {
@@ -358,6 +409,54 @@ mod tests {
         let resumed = Instant::now();
         assert_eq!(step(&mut player).await, (100, Some(100), false));
         assert_eq!(resumed.elapsed(), TICK_INTERVAL);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn single_step_goes_to_the_next_fix_and_stays_paused() {
+        let mut player = player();
+
+        assert_eq!(single_step(&mut player).await, 250);
+        assert_waits(&mut player).await;
+        assert_eq!(single_step(&mut player).await, 1_000);
+
+        assert_eq!(player.status().playback, Playback::Ended);
+        player.step();
+        assert_waits(&mut player).await;
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn single_step_without_a_fix_within_10_s_goes_to_the_last_tick_in_this_time() {
+        let nmea = "$GPRMC,120000.00,A,5049.38,N,00611.16,E,45.0,270.0,010126,,,A\r\n\
+            $GPRMC,120005.05,V,,,,,,,010126,,,N\r\n\
+            $GPRMC,120010.05,A,5049.38,N,00611.15,E,45.0,270.0,010126,,,A\r\n\
+            $GPRMC,120025.00,A,5049.38,N,00611.14,E,45.0,270.0,010126,,,A\r\n";
+        let replay = assert_ok!(Replay::from_nmea(nmea.into(), Date::MIN));
+        let mut player = Player::new("flight.nmea".to_owned(), replay, ExternalDeviceId(0));
+        player.confirm_clock(START + 25_000);
+
+        let mut positions = Vec::new();
+        for _ in 0..4 {
+            positions.push(single_step(&mut player).await);
+        }
+        assert_eq!(positions, [10_000, 10_050, 20_000, 25_000]);
+        assert_eq!(player.status().playback, Playback::Ended);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn single_step_does_nothing_during_the_playback_and_play_ends_it() {
+        let mut player = player();
+        player.set_playing(true);
+        player.step();
+        assert_none!(player.step_end);
+
+        player.set_playing(false);
+        player.step();
+        player.set_playing(true);
+        let start = Instant::now();
+        while player.status().playback == Playback::Playing {
+            player.next_step().await;
+        }
+        assert_eq!(start.elapsed(), Duration::from_secs(1));
     }
 
     #[tokio::test(start_paused = true)]

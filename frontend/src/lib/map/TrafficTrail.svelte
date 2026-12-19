@@ -6,6 +6,7 @@
   import type { TrafficTrailMode } from '#lib/protocol/generated/TrafficTrailMode.js';
   import type { TrafficStore } from '#lib/stores/traffic.svelte.js';
 
+  import { untrack } from 'svelte';
   import { GeoJSONSource, LineLayer } from 'svelte-maplibre-gl';
 
   import { COLOR_SLATE_600 } from './colors.generated';
@@ -49,9 +50,16 @@
   $effect(() => {
     if (!source) return;
 
-    let updates = new SourceUpdates(source, 'Traffic trail', trails);
-    updates.rebuild();
-    let timer = setInterval(() => updates.rebuild(), REBUILD_INTERVAL_MILLISECONDS);
+    let data: ReturnType<typeof trails> = { type: 'FeatureCollection', features: [] };
+    let updates = new SourceUpdates(source, 'Traffic trail', () => data);
+    function rebuild() {
+      let previous = data;
+      data = trails();
+      // An update makes the map render again, also when the source stays empty.
+      if (previous.features.length > 0 || data.features.length > 0) updates.rebuild();
+    }
+    untrack(rebuild);
+    let timer = setInterval(rebuild, REBUILD_INTERVAL_MILLISECONDS);
     return () => {
       clearInterval(timer);
       updates.stop();

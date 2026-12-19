@@ -59,6 +59,10 @@ export function datasetName(
     : `${country} · ${region}`;
 }
 
+/**
+ * Returns the state of a download with its progress. A queued download has the date and the size
+ * from the catalog instead.
+ */
 export function downloadStatus(
   download: EnrouteDownloadStatus,
   catalogEntries: CatalogEntry[],

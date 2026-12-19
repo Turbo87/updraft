@@ -61,6 +61,7 @@
     onRemove: (type: DatasetType, name: string) => Promise<void>;
     activation: Pick<DataActivation, 'isEnabled' | 'hasError' | 'setEnabled' | 'pending'>;
   };
+
   let {
     catalog,
     catalogError = false,
@@ -91,13 +92,13 @@
   let updatePending = $state(false);
   let libraryScroll = 0;
   let availableUpdates = $derived(
-    catalog?.cached?.entries.filter(
+    catalogEntries.filter(
       (entry) =>
         updates?.includes(entry.path) &&
         [basemaps, terrain].some((inventory) =>
           inventory?.sources.some((source) => source.sourceName === `enroute/${entry.path}`),
         ),
-    ) ?? [],
+    ),
   );
   let idleUpdates = $derived(
     availableUpdates.filter(
@@ -118,7 +119,7 @@
     cancelEnrouteDownload: (path: string) => onCancelDownload(path),
   };
   let countryEntries = $derived(
-    catalog?.cached?.entries.filter((entry) => entry.countryCode === catalogCountry) ?? [],
+    catalogEntries.filter((entry) => entry.countryCode === catalogCountry),
   );
   $effect(() => {
     if (
@@ -248,7 +249,7 @@
     selected && selectedSource && activation.isEnabled(selected.type, selectedSource),
   );
   let selectedDownloadEntry = $derived(
-    catalog?.cached?.entries.find(
+    catalogEntries.find(
       (entry) =>
         selected &&
         isManaged(selected.type) &&

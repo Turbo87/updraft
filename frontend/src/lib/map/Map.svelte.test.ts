@@ -528,9 +528,9 @@ it('shows a larger symbol for traffic with a warning', async () => {
   let { map } = await renderLoadedMap(positionInstruments, traffic);
 
   for (let [zoom, normal, warned] of [
-    [6, 0.27, 0.3375],
-    [10, 0.6, 0.75],
-    [14, 0.6, 0.75],
+    [6, 0.2115, 0.2655],
+    [10, 0.47, 0.59],
+    [14, 0.47, 0.59],
   ] as const) {
     map.jumpTo({ zoom });
     await vi.waitFor(() => {

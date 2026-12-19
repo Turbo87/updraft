@@ -15,7 +15,7 @@ zoom `11`, bearing `0`, and pitch `0`.
 The current base map uses the OpenFreeMap Positron style. Updraft adds local
 airspace data and live ownship and traffic layers after the MapLibre style and
 Updraft sprite set are ready. The ownship symbol is above the traffic. It has the
-same size at each zoom level. It is larger than traffic without a warning, so that
+same size at each zoom level. It is larger than the symbols of all traffic, so that
 the pilot finds it quickly.
 
 Opening the Main Menu, settings, the map inspection, or detail routes keeps the map

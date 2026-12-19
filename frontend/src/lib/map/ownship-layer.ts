@@ -16,8 +16,7 @@ const ICON = 'updraft-sdf:glider';
 /**
  * The size of the symbol relative to the icon.
  *
- * At this size, the ownship is larger than traffic without a warning. From zoom level 10, traffic
- * with a warning is as large as the ownship.
+ * At this size, the ownship is larger than the symbols of all traffic.
  */
 const ICON_SIZE = 0.75;
 

@@ -51,7 +51,7 @@
   const TRAFFIC_OPACITY: ExpressionSpecification = ['case', IF_STALE, 0.45, 1];
 
   function symbolSize(scale: number): ExpressionSpecification {
-    return ['case', ['==', ['get', 'alarmLevel'], 'none'], 0.6 * scale, 0.75 * scale];
+    return ['case', ['==', ['get', 'alarmLevel'], 'none'], 0.47 * scale, 0.59 * scale];
   }
 
   const TRAFFIC_LAYOUT: SymbolLayout = {

@@ -77,7 +77,7 @@ license is in `site/fonts/LICENSE`.
 
 ## Outfit typeface
 
-The Updraft logo in `docs/brand` and `frontend/src/lib/Logo.svelte` contains
+The Updraft logo in `docs/brand` and `frontend/src/routes/about/Logo.svelte` contains
 glyph outlines from the Outfit variable font in
 [Google Fonts](https://github.com/google/fonts/tree/main/ofl/outfit). The
 outlines use weight 720 and are converted to paths.

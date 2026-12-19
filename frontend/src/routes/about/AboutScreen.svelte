@@ -4,11 +4,11 @@
   import { resolve } from '$app/paths';
 
   import { m } from '#lib/paraglide/messages.js';
+  import ResponsiveCard from '#lib/ResponsiveCard.svelte';
+  import ScreenScaffold from '#lib/ScreenScaffold.svelte';
   import ExternalLink from './ExternalLink.svelte';
   import Logo from './Logo.svelte';
   import { parseMapAttributions } from './map-attribution';
-  import ResponsiveCard from './ResponsiveCard.svelte';
-  import ScreenScaffold from './ScreenScaffold.svelte';
 
   type AttributionLink = AttributionPart & { href: string };
 

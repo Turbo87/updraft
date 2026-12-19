@@ -372,7 +372,7 @@ fn error_response(status: StatusCode) -> Response<Vec<u8>> {
 }
 
 fn terrain_coordinates(path: &str) -> Option<[u32; 3]> {
-    crate::updraft_uri::tile_coordinates(path.strip_suffix(".webp")?)
+    crate::tile_coordinates::tile_coordinates(path.strip_suffix(".webp")?)
 }
 
 #[cfg(test)]

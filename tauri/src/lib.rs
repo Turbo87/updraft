@@ -41,6 +41,7 @@ mod task;
 mod terrain;
 #[cfg(test)]
 mod test_support;
+mod tile_coordinates;
 mod topic_router;
 mod trail_resource;
 // A session only exists on Android. `test` keeps the adapter, and the tests

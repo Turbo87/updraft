@@ -1,5 +1,6 @@
 //! Serves the altitudes of a replay for the graph in the replay bar.
 
+use super::timeline::Timeline;
 use crate::modes::{ModeId, Modes};
 use crate::trail_resource::{empty_response, json_response, query_value};
 use serde::Serialize;
@@ -7,8 +8,7 @@ use std::sync::Arc;
 use std::time::Duration;
 use tauri::http::{Response, StatusCode};
 use tauri::{AppHandle, Manager};
-use updraft_core::UtcInstant;
-use updraft_replay::{AltitudePoint, Replay};
+use updraft_replay::{AltitudePoint, AltitudeProfile};
 
 /// The time range and the altitudes of a complete file. All times are Unix milliseconds in UTC.
 #[derive(Debug, Serialize)]
@@ -32,18 +32,15 @@ struct ProfilePoint {
 }
 
 impl ReplayProfile {
-    pub fn new(replay: &Replay) -> Self {
-        let utc = |at: Duration| {
-            UtcInstant::from_offset_date_time((replay.start() + at).into()).unix_milliseconds()
-        };
-        let profile = replay.altitude_profile();
+    pub fn new(timeline: &Timeline, profile: &AltitudeProfile) -> Self {
+        let utc = |at: Duration| timeline.utc(at).unix_milliseconds();
         let point = |AltitudePoint { at, altitude }: &AltitudePoint| ProfilePoint {
             unix_milliseconds: utc(*at),
             altitude_meters: altitude.as_meters(),
         };
         Self {
             start: utc(Duration::ZERO),
-            end: utc(replay.duration()),
+            end: utc(timeline.duration()),
             first_fix: profile.first_fix.map(utc),
             points: profile.points.iter().map(point).collect(),
         }

@@ -262,7 +262,7 @@ impl DriverState {
         if let Some(utc) = utc {
             self.apply(UtcTick::new(utc), at);
         }
-        if let Some(data) = data {
+        for data in data {
             self.apply(data, at);
         }
     }
@@ -490,7 +490,7 @@ impl Clock {
                 PlayerStep {
                     at: self.now(),
                     utc: Some(device_utc()),
-                    data: None,
+                    data: Vec::new(),
                 }
             }
             Self::Replay(player) => player.next_step().await,

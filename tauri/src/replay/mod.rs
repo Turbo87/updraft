@@ -6,6 +6,7 @@
 
 pub mod player;
 pub mod profile;
+mod timeline;
 
 use crate::contest::ContestWorker;
 use crate::driver::{Callbacks, Driver};
@@ -20,6 +21,7 @@ use profile::ReplayProfile;
 use std::num::NonZeroU32;
 use std::sync::{Arc, Mutex};
 use tauri::ipc::Channel;
+use timeline::Timeline;
 use tokio::sync::oneshot;
 use updraft_core::{AddExternalDevice, ConnectionSpec, CopySetup, Timestamp};
 use updraft_replay::{Replay, ReplayError};
@@ -146,7 +148,7 @@ pub fn stop_replay(mode: CommandMode, modes: tauri::State<'_, Arc<Modes>>) {
     modes.end_overlay(mode.id);
 }
 
-fn load(file: PickedFileBytes) -> Result<(Replay, ReplayProfile), ReplayError> {
+fn load(file: PickedFileBytes) -> Result<(Timeline, ReplayProfile), ReplayError> {
     let PickedFileBytes {
         display_name,
         bytes,
@@ -159,8 +161,9 @@ fn load(file: PickedFileBytes) -> Result<(Replay, ReplayProfile), ReplayError> {
     for warning in replay.warnings() {
         tracing::debug!(warning, "Replay file has a problem");
     }
-    let profile = ReplayProfile::new(&replay);
-    Ok((replay, profile))
+    let timeline = Timeline::from(&replay);
+    let profile = ReplayProfile::new(&timeline, &replay.altitude_profile());
+    Ok((timeline, profile))
 }
 
 /// Starts the second core with a copy of the setup of normal mode, and shows it.
@@ -168,7 +171,7 @@ async fn show(
     modes: &Modes,
     terrain: &Mutex<Terrain>,
     file_name: String,
-    (replay, profile): (Replay, ReplayProfile),
+    (timeline, profile): (Timeline, ReplayProfile),
 ) -> anyhow::Result<()> {
     let elevations = {
         let mut terrain = terrain.lock().expect("terrain access should not panic");
@@ -176,9 +179,10 @@ async fn show(
     };
     let elevation = elevations.sampler();
     let mut setup = modes.normal().send(CopySetup).await?;
-    // The core accepts data only from a device. Nothing opens this connection.
+    // The core accepts data only from a device. Nothing opens these connections.
     let device = AddExternalDevice::new(ConnectionSpec::tcp("replay", 0));
-    let device_id = setup.apply(device, Timestamp::default()).response;
+    let mut add_device = || setup.apply(device.clone(), Timestamp::default()).response;
+    let device_ids = (0..timeline.devices).map(|_| add_device()).collect();
 
     let (contest, record) = ContestWorker::new(&StoredRecording::default());
     let callbacks = Callbacks {
@@ -190,7 +194,7 @@ async fn show(
         record: Box::new(record),
         elevations,
     };
-    let player = Player::new(file_name, replay, device_id);
+    let player = Player::new(file_name, timeline, device_ids);
     let runtime = tauri::async_runtime::handle().inner().clone();
     let driver = Driver::start_replay(setup, callbacks, player, runtime)
         .context("failed to start the replay driver")?;

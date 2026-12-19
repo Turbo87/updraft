@@ -71,6 +71,10 @@ impl PinnedTargets {
         }
     }
 
+    pub fn is_empty(&self) -> bool {
+        self.targets.is_empty()
+    }
+
     pub fn pin(
         &mut self,
         target: NavigationTarget,

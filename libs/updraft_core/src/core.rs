@@ -305,6 +305,10 @@ impl Core {
     }
 
     fn pinned_targets(&self) -> Vec<crate::PinnedTarget> {
+        // Each input calls this, and the glide snapshot is expensive.
+        if self.pinned_targets.is_empty() {
+            return Vec::new();
+        }
         let mut pins = self.pinned_targets.published(
             &self.glide_snapshot(),
             self.navigation_target.as_ref(),

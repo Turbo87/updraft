@@ -33,6 +33,7 @@ ts = ["dep:ts-rs", "updraft_flarmnet/ts"]
 [dev-dependencies]
 approx = "=0.7.0"
 claims = "=0.8.0"
+ctor = { version = "=1.0.14", default-features = false }
 criterion = "=0.8.2"
 igcfile = "=0.1.0"
 insta = { version = "=1.49.0", features = ["filters", "json"] }

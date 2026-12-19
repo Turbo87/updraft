@@ -221,3 +221,20 @@ pub fn single_instruments_emission(effects: &[Effect]) -> &Instruments {
     };
     instruments
 }
+
+/// Installs the log subscriber that all traced tests share.
+///
+/// This is a separate function, because `ctor!` ignores the `traced_test` attribute.
+#[tracing_test::traced_test]
+fn install_log_subscriber() {}
+
+ctor::declarative::ctor! {
+    /// Installs the log subscriber before the first test starts.
+    ///
+    /// Otherwise, the first traced test installs it while other tests run. `tracing` can then
+    /// permanently disable a log statement that another test runs for the first time.
+    #[ctor(unsafe)]
+    fn prepare_tests() {
+        install_log_subscriber();
+    }
+}

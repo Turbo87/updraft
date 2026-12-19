@@ -1,5 +1,8 @@
 use std::sync::Arc;
 
+/// Returns a client builder that trusts the bundled Mozilla root certificates.
+///
+/// The certificate verifier of the platform would need a setup through the JVM on Android.
 pub fn client() -> reqwest::ClientBuilder {
     let roots = rustls::RootCertStore {
         roots: webpki_roots::TLS_SERVER_ROOTS.to_vec(),

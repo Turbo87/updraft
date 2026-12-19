@@ -70,19 +70,22 @@ can be selected, including updates to disabled files. Download accepts the
 selection into one FIFO queue and returns to the library. More files can be
 queued while a transfer runs.
 
-The app refreshes the cached catalog at startup. A failed check retains the
-cache and last successful check time and offers Retry. Nothing polls while the
-library is open. A catalog publication date after the installed modification
-time means an update is available. Size differences do not indicate updates.
-Updates are manual. The library notice opens Updates, where each row offers
-Update and Update all skips queued or active transfers. Settings shows the
+The app refreshes the cached catalog at startup. The modification time of the cache file
+is the last successful check time. A failed check retains both and offers Retry. Only
+one check runs at a time. The request has a 30-second timeout and a 4 MiB limit for the
+response. Nothing polls while the library is open. A catalog publication date after the
+installed modification time means an update is available. Size differences do not
+indicate updates. Updates are manual. The library notice opens Updates, where each row
+offers Update and Update all skips queued or active transfers. Settings shows the
 available count. No available updates produce no notice or count.
 
 Downloads stream to temporary files and install atomically. Byte-progress
 notifications are limited to one per 100 ms. Queue changes publish immediately.
 Cancel discards the partial file and advances the queue. Transfer or write
 failure preserves the installed file. Failed rows offer Retry and remain until
-success or app restart. Restart does not restore the queue or resume transfers.
+success or app restart. Restart does not restore the queue or resume transfers. The next
+start deletes the partial files that a stopped app left behind. An error during this
+cleanup is logged and does not prevent the start.
 
 Installation does not validate the database first. New files start enabled.
 Updates and Download again retain activation. Enabled invalid files remain

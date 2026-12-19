@@ -146,6 +146,9 @@ elevation. AGL remains unavailable when either input is unavailable. Negative
 values remain visible. Terrain elevation follows position freshness. AGL is
 stale when position or fused altitude is stale.
 
+The [trail](flight-recording.md) gets its sample before the lookup for the same fix. The AGL of
+a new trail sample therefore uses the terrain elevation of an earlier fix.
+
 The debug overlay shows terrain elevation and AGL beside the fused altitude.
 Both values use the selected altitude unit. Unavailable values show `–`.
 

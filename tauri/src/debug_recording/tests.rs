@@ -164,16 +164,17 @@ fn each_start_writes_a_new_file_with_the_open_sources() {
     tcp.record(b"second");
     stop(&recorder);
 
-    let names = recording_names(directory.path());
+    let mut names = recording_names(directory.path());
     assert_eq!(names.len(), 2);
+    names.sort_by_key(|name| recording_order(name));
     let summaries: Vec<_> = names
         .iter()
         .map(|name| summarize(&directory.path().join(name)))
         .collect();
     insta::assert_debug_snapshot!(summaries, @r#"
     [
-        "interface {\"position\":0,\"transport\":\"tcp\"}\npacket interface=0 dissector=nmea0183_stream after=0ns data=\"second\"\n",
         "interface {\"position\":0,\"transport\":\"tcp\"}\ninterface {\"position\":1,\"transport\":\"bluetooth\"}\n",
+        "interface {\"position\":0,\"transport\":\"tcp\"}\npacket interface=0 dissector=nmea0183_stream after=0ns data=\"second\"\n",
     ]
     "#);
 }

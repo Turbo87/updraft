@@ -6,6 +6,12 @@ use updraft_replay::Replay;
 /// The time between two UTC ticks on the mode clock, as in normal mode.
 const TICK_INTERVAL: Duration = Duration::from_millis(100);
 
+/// The longest delay of a step that the mode clock catches up.
+///
+/// A shorter limit would slow the replay for each small delay of the thread. After a longer delay,
+/// for example when Android froze the app, the clock continues from its position.
+const MAX_CATCH_UP: Duration = Duration::from_millis(250);
+
 /// Plays a file on the mode clock.
 ///
 /// The mode clock moves in steps, from one [`PlayerStep`] to the next. The steps depend only on the
@@ -77,10 +83,16 @@ impl Player {
     ///
     /// Never completes while the player is paused. A caller can drop the future and lose no step.
     pub async fn next_step(&mut self) -> PlayerStep {
-        let (Some(running), Some(position)) = (&self.running, self.next_position()) else {
+        let position = self.next_position();
+        let (Some(running), Some(position)) = (&mut self.running, position) else {
             return std::future::pending().await;
         };
-        tokio::time::sleep_until(running.since + (position - running.from)).await;
+        let due = running.since + (position - running.from);
+        tokio::time::sleep_until(due).await;
+        let delay = due.elapsed();
+        if delay > MAX_CATCH_UP {
+            running.since += delay;
+        }
 
         self.position = position;
         let mut step = PlayerStep {
@@ -196,6 +208,35 @@ mod tests {
             .collect();
         expected.insert(3, (250, None, true));
         assert_eq!(steps, expected);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn short_delay_does_not_slow_the_clock() {
+        let mut player = player();
+        player.set_playing(true);
+        let start = Instant::now();
+        assert_eq!(step(&mut player).await.0, 0);
+
+        tokio::time::advance(Duration::from_millis(250)).await;
+
+        while player.status().playback == Playback::Playing {
+            player.next_step().await;
+        }
+        assert_eq!(start.elapsed(), player.position);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn clock_lags_after_a_long_delay_and_loses_no_step() {
+        let mut player = player();
+        player.set_playing(true);
+        assert_eq!(step(&mut player).await, (0, Some(0), true));
+
+        tokio::time::advance(Duration::from_secs(60)).await;
+
+        assert_eq!(step(&mut player).await, (100, Some(100), false));
+        let resumed = Instant::now();
+        assert_eq!(step(&mut player).await, (200, Some(200), false));
+        assert_eq!(resumed.elapsed(), TICK_INTERVAL);
     }
 
     #[tokio::test(start_paused = true)]

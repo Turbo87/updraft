@@ -53,6 +53,10 @@ recording](flight-recording.md) use this clock. See [ADR
 
 The clock does not go back when a time in the file goes back.
 
+When the device is too slow, the clock runs slower than the flight. After a
+delay of more than 250 ms, it continues from its position and does not catch up. This also
+applies after Android froze the app. Updraft never skips data of the file.
+
 ## Setup and data
 
 | Scope | Values |

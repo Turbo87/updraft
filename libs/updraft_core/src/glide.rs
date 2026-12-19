@@ -160,9 +160,21 @@ impl GlideSnapshot {
         destination: LatLon,
         elevation: Length,
     ) -> Option<WaypointArrival> {
-        let gps = self.instruments.gps?;
-        let (position, altitude) = self.ownship()?;
+        let (position, _) = self.ownship()?;
         let (distance, bearing) = position.distance_bearing(destination);
+        self.arrival_after(distance, bearing, elevation)
+    }
+
+    /// Calculates the arrival at a position with a known distance and bearing from the ownship.
+    /// Returns `None` in the same cases as [`Self::arrival_at()`].
+    pub(crate) fn arrival_after(
+        &self,
+        distance: Length,
+        bearing: Angle,
+        elevation: Length,
+    ) -> Option<WaypointArrival> {
+        let gps = self.instruments.gps?;
+        let (_, altitude) = self.ownship()?;
         let glide = self.solve_glide(distance, bearing, altitude)?;
         let reserve = self.arrival_reserve.meters();
         let margin = altitude.altitude_msl_meters

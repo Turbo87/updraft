@@ -21,6 +21,7 @@ pub use task::*;
 
 use crate::climb::Velocity;
 use crate::connection::{ConnectionState, ExternalDeviceId};
+use crate::course_cache::CourseCache;
 use crate::effect::Effect;
 use crate::external_device::ExternalDevices;
 use crate::fix::{Fix, FixTime, UtcInstant, UtcTime};
@@ -33,7 +34,9 @@ use crate::ownship::{
 use crate::sensor_fusion::{FusionInputs, SensorFusion};
 use crate::settings::{Settings, SettingsSnapshot};
 use crate::time::Timestamp;
-use crate::topic::{DerivedInstruments, Instruments, SpeedInstrument, Topic};
+use crate::topic::{
+    DerivedInstruments, Instruments, SolarPositionInstruments, SpeedInstrument, Topic,
+};
 use crate::traffic::{
     FlarmCorrection, TrafficChanges, TrafficMotion, TrafficState, TrafficTargetId, TrafficUpdate,
     target_from_pflaa,
@@ -59,6 +62,7 @@ pub struct Core {
     navigation_elevation: Option<f64>,
     navigation_report: Option<(crate::PublishedTrafficTarget, Timestamp)>,
     navigation_at: Timestamp,
+    navigation_course: CourseCache,
     pinned_targets: crate::pinned_targets::PinnedTargets,
     recent_targets: Vec<crate::NavigationTarget>,
     task: crate::task::TaskState,
@@ -95,7 +99,18 @@ pub struct Core {
     flarmnet: Arc<FlarmnetDatabase>,
     terrain_elevation: Option<(crate::LatLon, f64)>,
     device_utc: Option<Timed<UtcInstant>>,
-    solar_position: Option<crate::SolarPositionInstruments>,
+    /// The solar position and the UTC of its calculation, in full minutes since the Unix epoch.
+    solar_position: Option<(i64, updraft_sun::SolarPosition)>,
+    /// The values after the last input, or `None` before the first input.
+    published: Option<PublishedValues>,
+}
+
+/// The values that [`Core::apply()`] publishes when an input changes them.
+#[derive(Debug)]
+struct PublishedValues {
+    navigation: Option<crate::Navigation>,
+    pinned_targets: Vec<crate::PinnedTarget>,
+    task: crate::PublishedTask,
 }
 
 impl Core {
@@ -143,6 +158,7 @@ impl Core {
             navigation_elevation: None,
             navigation_report: None,
             navigation_at: Timestamp::default(),
+            navigation_course: CourseCache::default(),
             settings,
             aircraft,
             pilots,
@@ -166,6 +182,7 @@ impl Core {
             terrain_elevation: None,
             device_utc: None,
             solar_position: None,
+            published: None,
         }
     }
 
@@ -174,10 +191,15 @@ impl Core {
     /// `at` is supplied by the shell rather than read, which is what keeps
     /// the core deterministic.
     pub fn apply<I: Input>(&mut self, input: I, at: Timestamp) -> Update<I::Response> {
-        let before_task = self.task.snapshot();
+        // Only this function changes a core that has received an input, so the values of the last
+        // input are still correct.
+        let before = self.published.take();
+        let before = before.unwrap_or_else(|| PublishedValues {
+            navigation: self.navigation(),
+            pinned_targets: self.pinned_targets(),
+            task: self.task.snapshot(),
+        });
         let before_recents = self.recent_targets.clone();
-        let before_pins = self.pinned_targets();
-        let before = self.navigation();
         let before_question = self.flight_boundary_question;
         let mut update = input.apply_to(self, at);
         update.effects.extend(self.hide_own_traffic(at));
@@ -196,9 +218,10 @@ impl Core {
                 self.pinned_targets.remember_report(target, report);
             }
         }
-        let after = self.navigation();
-        if before != after {
-            update.effects.push(Effect::Emit(Topic::Navigation(after)));
+        let navigation = self.navigation();
+        if before.navigation != navigation {
+            let topic = Topic::Navigation(navigation.clone());
+            update.effects.push(Effect::Emit(topic));
         }
         self.pinned_targets
             .update_reports(&self.traffic, &self.flarmnet, at);
@@ -207,16 +230,14 @@ impl Core {
                 self.recent_targets.clone(),
             )));
         }
-        if before_task != self.task.snapshot() {
-            update
-                .effects
-                .push(Effect::Emit(Topic::Task(self.task.snapshot())));
+        let task = self.task.snapshot();
+        if before.task != task {
+            update.effects.push(Effect::Emit(Topic::Task(task.clone())));
         }
-        let after_pins = self.pinned_targets();
-        if before_pins != after_pins {
-            update
-                .effects
-                .push(Effect::Emit(Topic::PinnedTargets(after_pins)));
+        let pinned_targets = self.pinned_targets();
+        if before.pinned_targets != pinned_targets {
+            let topic = Topic::PinnedTargets(pinned_targets.clone());
+            update.effects.push(Effect::Emit(topic));
         }
         if before_question != self.flight_boundary_question {
             let topic = Topic::FlightBoundaryQuestion(self.flight_boundary_question);
@@ -224,6 +245,11 @@ impl Core {
         }
         update.effects.extend(self.recording_effects());
         update.effects.extend(self.persist_values_of_the_day());
+        self.published = Some(PublishedValues {
+            navigation,
+            pinned_targets,
+            task,
+        });
         update
     }
 
@@ -302,6 +328,10 @@ impl Core {
     }
 
     fn pinned_targets(&self) -> Vec<crate::PinnedTarget> {
+        // Each input calls this, and the glide snapshot is expensive.
+        if self.pinned_targets.is_empty() {
+            return Vec::new();
+        }
         let mut pins = self.pinned_targets.published(
             &self.glide_snapshot(),
             self.navigation_target.as_ref(),
@@ -631,6 +661,9 @@ impl Core {
         self.update_sensor_fusion();
     }
 
+    /// Calculates the solar position again when the UTC minute changes.
+    ///
+    /// The sun moves only about 0.25° per minute, and a tick arrives every 100 ms.
     fn update_solar_position(&mut self, at: Timestamp) {
         let Some(selected) = self.gps.selected() else {
             self.solar_position = None;
@@ -649,17 +682,17 @@ impl Core {
             .saturating_add(at.saturating_since(utc.ingested_at))
             .unix_milliseconds()
             .div_euclid(1_000);
+        let minute = unix_seconds.div_euclid(60);
+        if self.solar_position.is_some_and(|(it, _)| it == minute) {
+            return;
+        }
         let Some(instant) = time::OffsetDateTime::from_unix_timestamp(unix_seconds).ok() else {
             self.solar_position = None;
             return;
         };
         self.solar_position = updraft_sun::solar_position(selected.value.position, instant)
             .ok()
-            .map(|position| crate::SolarPositionInstruments {
-                azimuth_degrees: position.azimuth().as_degrees(),
-                elevation_degrees: position.elevation().as_degrees(),
-                stale: matches!(self.gps, DomainState::LastKnown(_)),
-            });
+            .map(|position| (minute, position));
     }
 
     fn update_sensor_fusion(&mut self) {
@@ -768,6 +801,12 @@ impl Core {
                 stale: terrain.stale || altitude.stale,
             })
         });
+        let solar_position = self.solar_position;
+        let solar_position = solar_position.map(|(_, position)| SolarPositionInstruments {
+            azimuth_degrees: position.azimuth().as_degrees(),
+            elevation_degrees: position.elevation().as_degrees(),
+            stale: matches!(self.gps, DomainState::LastKnown(_)),
+        });
         Instruments {
             gps,
             pressure_altitude: self.pressure_altitude.published(),
@@ -775,7 +814,7 @@ impl Core {
             derived,
             terrain_elevation,
             altitude_agl,
-            solar_position: self.solar_position,
+            solar_position,
         }
     }
 }

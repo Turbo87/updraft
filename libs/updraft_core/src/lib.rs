@@ -13,6 +13,7 @@ mod connection;
 mod connection_diagnostics;
 mod contest;
 mod core;
+mod course_cache;
 mod decoder;
 mod effect;
 mod external_device;

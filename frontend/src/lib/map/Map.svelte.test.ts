@@ -654,6 +654,17 @@ it('shows the trails of the traffic inside the relative altitude distance', asyn
   await expectClimbs();
 });
 
+it('does not update the traffic trail source while there are no trails', async () => {
+  vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+  let { map } = await renderLoadedMap(positionInstruments);
+  let setData = vi.spyOn(map.getSource<GeoJSONSource>('traffic-trail')!, 'setData');
+
+  vi.advanceTimersByTime(5_000);
+  await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+
+  expect(setData).not.toHaveBeenCalled();
+});
+
 /** Returns the color of each rendered line of the traffic trails. */
 function trafficTrailColors(map: MapLibreMap): string[] {
   return map.queryRenderedFeatures({ layers: ['traffic-trail'] }).map(({ layer }) => {

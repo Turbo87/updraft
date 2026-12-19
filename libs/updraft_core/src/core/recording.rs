@@ -1,0 +1,178 @@
+//! The flight recording, and the decision when a new flight starts.
+
+use super::Core;
+use crate::effect::Effect;
+use crate::fix::UtcInstant;
+use crate::input::{Input, Update};
+use crate::ownship::{DomainState, GpsSnapshot};
+use crate::time::Timestamp;
+use crate::topic::Topic;
+use crate::{GlidePerformance, Load, Qnh};
+
+impl Core {
+    pub(super) fn update_task(&mut self) {
+        let DomainState::Current(fix) = self.gps else {
+            return;
+        };
+        if self.task_fix.is_some_and(|previous| {
+            previous.source == fix.source
+                && previous.ingested_at == fix.ingested_at
+                && previous.value.position == fix.value.position
+        }) {
+            return;
+        }
+        self.observe_task_fix(fix);
+    }
+
+    pub(super) fn observe_task_fix(&mut self, fix: crate::ownship::Selected<GpsSnapshot>) {
+        if self.task_fix == Some(fix) {
+            return;
+        }
+        self.task_fix = Some(fix);
+        let Some(utc) = self.fix_utc(fix) else {
+            return;
+        };
+        let shell_utc = self.device_utc.map(|shell_utc| {
+            shell_utc
+                .value
+                .saturating_add(fix.ingested_at.saturating_since(shell_utc.ingested_at))
+        });
+        let observation = self.recorder.observe(utc, fix.value.position, shell_utc);
+        if observation.shell_gap_exceeded {
+            self.sensor_fusion.reset();
+        }
+        if let Some(milliseconds) = observation.fix_utc_jump {
+            self.ask(crate::FlightBoundaryQuestion::FixUtcJump { milliseconds });
+        }
+        let Some(starts_recording) = observation.starts_recording else {
+            return;
+        };
+        if starts_recording {
+            self.flight_boundary_question = None;
+            self.task.start_recording();
+        }
+        if self.task.observe(fix.value.position, utc)
+            && self.navigation_target == Some(crate::NavigationTarget::Task)
+        {
+            self.navigation_target = None;
+        }
+    }
+
+    /// The fix UTC, or the device UTC without a fix time. A fix time of day
+    /// takes its date from the device UTC.
+    pub(super) fn fix_utc(&self, fix: crate::ownship::Selected<GpsSnapshot>) -> Option<UtcInstant> {
+        let utc = fix
+            .value
+            .fix_time
+            .and_then(|time| match time.value {
+                crate::FixTime::UtcInstant(utc) => Some(
+                    utc.saturating_add(fix.ingested_at.saturating_since(time.ingested_at))
+                        .unix_milliseconds(),
+                ),
+                _ => None,
+            })
+            .or_else(|| {
+                self.device_utc.map(|utc| {
+                    utc.value
+                        .saturating_add(fix.ingested_at.saturating_since(utc.ingested_at))
+                        .unix_milliseconds()
+                })
+            });
+        let time_of_day = fix.value.fix_time.and_then(|time| match time.value {
+            crate::FixTime::UtcTimeOfDay(time) => Some(time),
+            _ => None,
+        });
+        let utc = match (utc, time_of_day) {
+            (Some(reference), Some(time)) => Some(
+                UtcInstant::from_unix_milliseconds(reference)
+                    .nearest_with_time_of_day(time)
+                    .unix_milliseconds(),
+            ),
+            _ => utc,
+        };
+        utc.map(UtcInstant::from_unix_milliseconds)
+    }
+
+    /// Opens the question unless a question is open already.
+    pub(super) fn ask(&mut self, question: crate::FlightBoundaryQuestion) {
+        self.flight_boundary_question.get_or_insert(question);
+    }
+}
+
+impl Input for crate::RestoreRecording {
+    type Response = ();
+    fn apply_to(self, core: &mut Core, _: Timestamp) -> Update<()> {
+        let (Some(first), Some(last), Some(stored_utc)) =
+            (self.samples.first(), self.samples.last(), self.stored_utc)
+        else {
+            return Update::empty();
+        };
+        if !core
+            .recorder
+            .restore(first.sample.utc, last.sample.utc, stored_utc, self.utc)
+        {
+            return Update::effects(vec![Effect::DiscardRecording]);
+        }
+        core.task
+            .restore_recording(self.samples.iter().map(|stored| &stored.sample));
+        let recording_start = first.sample.utc.unix_milliseconds();
+        core.trail = self.samples.iter().fold(None, |trail, stored| {
+            let sample = crate::TrailSample::new(&stored.sample, stored.terrain_elevation_meters);
+            Some(crate::Trail::new(trail, recording_start, sample))
+        });
+        core.contest = Some(crate::Contest::calculating(first.sample.utc));
+        if let Some(wind) = last.sample.wind {
+            core.sensor_fusion.restore_wind(wind);
+        }
+        core.position_jump_check
+            .observe(last.sample.utc, last.sample.position);
+        Update::empty()
+    }
+}
+
+impl Input for crate::StartNewFlight {
+    type Response = ();
+    fn apply_to(self, core: &mut Core, _: Timestamp) -> Update<()> {
+        core.flight_boundary_question = None;
+        core.recorder.start_new_flight();
+        let mut effects = Vec::new();
+        if core.qnh != Qnh::default() {
+            core.qnh = Qnh::default();
+            effects.push(Effect::emit(Topic::Qnh(core.qnh)));
+        }
+        effects.extend(core.change_glide_performance(|core| {
+            core.sensor_fusion.reset();
+            core.glide_performance = GlidePerformance::default();
+            core.load = Load::default();
+        }));
+        Update::effects(effects)
+    }
+}
+
+impl Input for crate::ContinueFlight {
+    type Response = ();
+    fn apply_to(self, core: &mut Core, _: Timestamp) -> Update<()> {
+        core.flight_boundary_question = None;
+        Update::empty()
+    }
+}
+
+impl Input for crate::ContestCalculated {
+    type Response = ();
+    fn apply_to(self, core: &mut Core, _: Timestamp) -> Update<()> {
+        let recording_start = self.recording_start.unix_milliseconds();
+        let Some(contest) = core
+            .contest
+            .as_mut()
+            .filter(|contest| contest.recording_start == recording_start)
+        else {
+            return Update::empty();
+        };
+        let result = Some(Box::new(self.result));
+        if contest.result == result {
+            return Update::empty();
+        }
+        contest.result = result;
+        Update::effects(vec![Effect::emit(Topic::Contest(core.contest.clone()))])
+    }
+}

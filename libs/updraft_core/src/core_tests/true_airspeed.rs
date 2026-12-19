@@ -1,5 +1,6 @@
 use super::super::*;
 use super::support::*;
+use crate::{ReorderExternalDevices, SetExternalDeviceEnabled};
 use approx::assert_abs_diff_eq;
 use claims::{assert_none, assert_ok, assert_some};
 use std::assert_matches;

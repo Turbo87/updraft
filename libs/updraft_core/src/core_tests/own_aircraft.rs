@@ -1,6 +1,6 @@
 use super::super::*;
 use super::support::*;
-use crate::{AircraftChange, RadioId};
+use crate::{AircraftChange, ChangeAircraft, RadioId, SetExternalDeviceEnabled};
 use claims::{assert_ok, assert_some_eq};
 use serde_json::json;
 

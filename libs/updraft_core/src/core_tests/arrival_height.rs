@@ -1,8 +1,8 @@
 use super::super::*;
 use super::support::*;
 use crate::{
-    ChangeAircraft, InternalGps, NavigationTarget, PilotChange, PinTarget, RestoreValuesOfTheDay,
-    SetNavigationTarget, StartNewFlight,
+    ChangeAircraft, ChangePilot, InternalGps, NavigationTarget, PilotChange, PinTarget,
+    RestoreValuesOfTheDay, SelectAircraft, SetNavigationTarget, StartNewFlight,
 };
 use claims::{assert_ok, assert_some};
 use serde_json::{Value, json};

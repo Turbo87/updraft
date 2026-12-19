@@ -1,11 +1,11 @@
 use super::super::*;
 use super::support::{at, fill, fly};
 use crate::{
-    AddAircraftConfiguration, AddAircraftError, AddConfigurationError, Aircraft, AircraftChange,
-    AircraftConfiguration, AircraftConfigurationSource, AircraftPolar, Bugs, ChangeAircraft,
-    ChangeAircraftError, ConfigurationNameError, GetGlideSnapshot, RadioId,
-    RemoveAircraftConfiguration, RemoveAircraftError, RemoveConfigurationError, SetTankWater,
-    StartNewFlight, UnknownAircraft, WaterTanks, WingArea,
+    AddAircraft, AddAircraftConfiguration, AddAircraftError, AddConfigurationError, Aircraft,
+    AircraftChange, AircraftConfiguration, AircraftConfigurationSource, AircraftPolar, Bugs,
+    ChangeAircraft, ChangeAircraftError, ConfigurationNameError, GetGlideSnapshot, RadioId,
+    RemoveAircraft, RemoveAircraftConfiguration, RemoveAircraftError, RemoveConfigurationError,
+    SelectAircraft, SetTankWater, StartNewFlight, UnknownAircraft, WaterTanks, WingArea,
 };
 use claims::{assert_err_eq, assert_none, assert_ok, assert_some, assert_some_eq};
 use std::sync::LazyLock;

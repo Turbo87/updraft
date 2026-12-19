@@ -209,7 +209,7 @@ gets no OGN reports.
 
 The shell sends the requests every 3 seconds, and every 10 seconds while the app is in the
 background. Desktop platforms have no background state. The requests pause while the
-[network state](../architecture.md#resources) is unavailable, and resume immediately when
+[network state](../architecture.md#network-state) is unavailable, and resume immediately when
 the network returns. They continue in the unknown and unvalidated states.
 
 A request has a 10-second timeout and a 4 MiB limit for the decompressed response. The shell

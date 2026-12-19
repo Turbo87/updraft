@@ -1,4 +1,5 @@
 use super::*;
+use crate::data_download::install_download;
 use crate::enroute::{
     commands::DownloadCommands, parse_catalog, queue::DownloadState,
     storage::remove_partial_downloads,
@@ -503,12 +504,7 @@ fn subscription_sends_the_inventory_through_ipc_and_can_be_closed() {
     use tauri::Manager;
     let basemaps = app.state::<Arc<Mutex<Basemaps>>>();
     let terrain = Mutex::new(crate::terrain::Terrain::default());
-    app.state::<DownloadCommands>().install_download(
-        basemaps.inner(),
-        &terrain,
-        &attempt,
-        download,
-    );
+    install_download(&queue, basemaps.inner(), &terrain, &attempt, download);
     assert!(!active.exists());
     let messages = publications.lock().unwrap();
     assert_eq!(messages.len(), 4);
@@ -639,7 +635,7 @@ fn installation_finishes_the_queue_and_respects_cancellation() {
             attempt
         };
         let terrain = Mutex::new(crate::terrain::Terrain::default());
-        state.install_download(&basemaps, &terrain, &attempt, download);
+        install_download(&state.queue, &basemaps, &terrain, &attempt, download);
         let status = state.queue.lock().unwrap().subscribe();
         assert_eq!(status.borrow().len(), usize::from(failed));
         if failed {

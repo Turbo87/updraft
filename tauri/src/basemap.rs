@@ -228,7 +228,7 @@ fn open_basemap(path: &Path) -> Result<Connection> {
 }
 
 fn tile_coordinates(path: &str) -> Option<[u32; 3]> {
-    crate::updraft_uri::tile_coordinates(path.strip_suffix(".pbf")?)
+    crate::tile_coordinates::tile_coordinates(path.strip_suffix(".pbf")?)
 }
 
 fn response(status: StatusCode, body: Vec<u8>) -> Response<Vec<u8>> {

@@ -1,13 +1,13 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
-  import type { AltitudeUnit } from './units';
-  import type { WaypointFeature } from './waypoints';
+  import type { AltitudeUnit } from '#lib/units.js';
+  import type { WaypointFeature } from '#lib/waypoints.js';
 
+  import Button from '#lib/Button.svelte';
+  import Card from '#lib/Card.svelte';
   import { m } from '#lib/paraglide/messages.js';
-  import Button from './Button.svelte';
-  import Card from './Card.svelte';
-  import ScreenScaffold from './ScreenScaffold.svelte';
-  import { convertAltitude } from './units';
+  import ScreenScaffold from '#lib/ScreenScaffold.svelte';
+  import { convertAltitude } from '#lib/units.js';
 
   type Props = {
     waypoint: WaypointFeature;

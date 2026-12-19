@@ -70,7 +70,7 @@ name changes between themes.
 | `logo-stacked.svg`           | Stacked logo for light backgrounds         |
 | `logo-stacked-dark.svg`      | Stacked logo for dark backgrounds          |
 
-The About screen shows the horizontal logo. `frontend/src/lib/Logo.svelte`
+The About screen shows the horizontal logo. `frontend/src/routes/about/Logo.svelte`
 contains the same name path, and `frontend/src/lib/assets/icon-circle.svg` is
 a copy of `icon-circle.svg`. The repository README shows the stacked logo. The
 `site` directory contains copies of the assets that the website shows.

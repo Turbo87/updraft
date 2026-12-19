@@ -1,8 +1,8 @@
 <script lang="ts">
-  import Button from './Button.svelte';
-  import { m } from './paraglide/messages.js';
-  import { getLocale } from './paraglide/runtime.js';
-  import ResponsiveCard from './ResponsiveCard.svelte';
+  import Button from '#lib/Button.svelte';
+  import { m } from '#lib/paraglide/messages.js';
+  import { getLocale } from '#lib/paraglide/runtime.js';
+  import ResponsiveCard from '#lib/ResponsiveCard.svelte';
 
   type Props = {
     checkedAt?: number;

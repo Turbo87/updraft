@@ -1,8 +1,8 @@
 <script lang="ts">
-  import AboutScreen from '#lib/AboutScreen.svelte';
   import { getAppContext } from '#lib/app-context.js';
-  import { collectMapSourceAttributions } from '#lib/map-attribution.js';
   import { getLocale } from '#lib/paraglide/runtime.js';
+  import AboutScreen from './AboutScreen.svelte';
+  import { collectMapSourceAttributions } from './map-attribution';
 
   const { mapState } = getAppContext();
   const attributions = collectMapSourceAttributions(mapState.map);

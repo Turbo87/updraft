@@ -6,9 +6,9 @@
   import { page } from '$app/state';
 
   import { getAppContext } from '#lib/app-context.js';
-  import ExternalDeviceForm from '#lib/ExternalDeviceForm.svelte';
   import { m } from '#lib/paraglide/messages.js';
   import ScreenScaffold from '#lib/ScreenScaffold.svelte';
+  import ExternalDeviceForm from '../ExternalDeviceForm.svelte';
 
   const { client, externalDevices } = getAppContext();
   const deviceId = $derived.by(() => {

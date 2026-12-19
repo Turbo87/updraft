@@ -1,5 +1,5 @@
 <script module lang="ts">
-  import type { WaypointFeature } from './waypoints';
+  import type { WaypointFeature } from '#lib/waypoints.js';
 
   import { defineMeta } from '@storybook/sveltekit';
   import { fn } from 'storybook/test';

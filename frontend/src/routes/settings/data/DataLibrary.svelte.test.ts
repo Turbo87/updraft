@@ -4,17 +4,17 @@ import { expect, it, vi } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 import { page, userEvent } from 'vitest/browser';
 
-import '../app.css';
+import '../../../app.css';
 
+import { FakeClient } from '#lib/client/fake.js';
+import { applyLocaleSetting } from '#lib/i18n.svelte.js';
+import { AirspaceStore } from '#lib/stores/airspace.svelte.js';
+import { BasemapsStore } from '#lib/stores/basemaps.svelte.js';
+import { DataActivation } from '#lib/stores/data-activation.svelte.js';
+import { TerrainStore } from '#lib/stores/terrain.svelte.js';
+import { WaypointsStore } from '#lib/stores/waypoints.svelte.js';
 import { withViewport } from '#lib/viewport.fixture.js';
-import { FakeClient } from './client/fake';
 import DataLibrary from './DataLibrary.svelte';
-import { applyLocaleSetting } from './i18n.svelte';
-import { AirspaceStore } from './stores/airspace.svelte';
-import { BasemapsStore } from './stores/basemaps.svelte';
-import { DataActivation } from './stores/data-activation.svelte';
-import { TerrainStore } from './stores/terrain.svelte';
-import { WaypointsStore } from './stores/waypoints.svelte';
 
 function activation() {
   return new DataActivation(

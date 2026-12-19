@@ -1,6 +1,6 @@
 <script module lang="ts">
   import type { ComponentProps } from 'svelte';
-  import type { EnrouteCatalogStatus } from './client';
+  import type { EnrouteCatalogStatus } from '#lib/client/index.js';
 
   import { defineMeta } from '@storybook/sveltekit';
   import { fn } from 'storybook/test';

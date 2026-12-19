@@ -5,17 +5,17 @@
     EnrouteDownloadStatus,
     TerrainStatus,
     UpdraftClient,
-  } from './client';
+  } from '#lib/client/index.js';
 
   import { onDestroy } from 'svelte';
 
-  import Button from './Button.svelte';
-  import { formatDataSize } from './data-size';
-  import IconButton from './IconButton.svelte';
-  import { m } from './paraglide/messages.js';
-  import { getLocale } from './paraglide/runtime.js';
-  import ResponsiveCard from './ResponsiveCard.svelte';
-  import ScreenScaffold from './ScreenScaffold.svelte';
+  import Button from '#lib/Button.svelte';
+  import { formatDataSize } from '#lib/data-size.js';
+  import IconButton from '#lib/IconButton.svelte';
+  import { m } from '#lib/paraglide/messages.js';
+  import { getLocale } from '#lib/paraglide/runtime.js';
+  import ResponsiveCard from '#lib/ResponsiveCard.svelte';
+  import ScreenScaffold from '#lib/ScreenScaffold.svelte';
 
   type Props = {
     country: string;

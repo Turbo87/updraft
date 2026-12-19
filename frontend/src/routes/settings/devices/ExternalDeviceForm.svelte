@@ -6,12 +6,12 @@
   import { onMount } from 'svelte';
   import { resolve } from '$app/paths';
 
+  import Button from '#lib/Button.svelte';
+  import ConfirmDialog from '#lib/ConfirmDialog.svelte';
   import { m } from '#lib/paraglide/messages.js';
-  import Button from './Button.svelte';
-  import ConfirmDialog from './ConfirmDialog.svelte';
-  import RadioList from './RadioList.svelte';
-  import ScreenScaffold from './ScreenScaffold.svelte';
-  import TextField from './TextField.svelte';
+  import RadioList from '#lib/RadioList.svelte';
+  import ScreenScaffold from '#lib/ScreenScaffold.svelte';
+  import TextField from '#lib/TextField.svelte';
 
   type ExternalDeviceFormProps = {
     device?: PublishedExternalDevice;

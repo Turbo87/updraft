@@ -49,7 +49,7 @@ pub use connection::{
     ConnectionSpec, ConnectionState, ExternalDeviceId, STANDARD_SPP_SERVICE_UUID,
 };
 pub use contest::{ContestScorer, HomeGlide};
-pub use core::Core;
+pub use core::*;
 pub use decoder::Decoder;
 pub use effect::Effect;
 pub use external_device::{
@@ -65,16 +65,7 @@ pub use glide_performance::{
     Bugs, GlidePerformance, InvalidBugs, InvalidMacCready, MacCready, PublishedGlidePerformance,
     PublishedTankWater, PublishedWaterDump,
 };
-pub use input::{
-    AddAircraft, AddAircraftConfiguration, AddExternalDevice, Bytes, ChangeAircraft, ChangeLoad,
-    ChangePilot, ChangeSetting, ConnectionChanged, DeleteExternalDevice, EditExternalDevice,
-    GetAircraft, GetAirspaceSnapshot, GetFlarmnetDatabase, GetGlideSnapshot, GetWaypointCatalog,
-    GetWaypointSnapshot, Input, InternalGps, OgnTraffic, RemoveAircraft,
-    RemoveAircraftConfiguration, ReorderExternalDevices, ReplaceAirspaceCatalog,
-    ReplaceFlarmnetDatabase, ReplaceWaypointCatalog, SelectAircraft, SetBugs,
-    SetEnergyCompensation, SetExternalDeviceEnabled, SetFlarmPositionCorrection, SetMacCready,
-    SetQnh, SetTankWater, SetWater, SetWaterDump, Start, TerrainElevation, Tick, Update, UtcTick,
-};
+pub use input::{Input, Update};
 pub use ownship::{DomainState, GpsSnapshot, Selected, SourceId, Timed};
 pub use position_jump::{PositionCheck, PositionJumpCheck};
 pub use qnh::{InvalidQnh, Qnh};
@@ -102,29 +93,15 @@ pub use traffic::{
     TrafficType, TrafficUpdate, target_from_pflaa,
 };
 pub use trail_length::{InvalidTrailLength, TrailLength};
-pub use values_of_the_day::{RestoreValuesOfTheDay, ValuesOfTheDay};
+pub use values_of_the_day::ValuesOfTheDay;
 pub use waypoints::{
     WaypointCatalog, WaypointDiagnostic, WaypointLoadError, WaypointSnapshot, WaypointSource,
     WaypointSourceStatus, WaypointStatus,
 };
 
-pub use input::NavigationElevation;
-pub use input::SetNavigationTarget;
 pub use navigation::{Navigation, NavigationGuidance, NavigationTarget};
 
-pub use input::{PinTarget, RestorePinnedTargets, UnpinTarget};
 pub use pinned_targets::{PinnedTarget, SavedPinnedTarget};
 
-pub use input::PinnedTargetElevation;
-pub use input::{GetRecentTargets, RestoreRecentTargets};
-
 mod task;
-pub use input::{ChangeTask, GetTask, RestoreTask};
 pub use task::{PublishedTask, Task, TaskCommand, TaskPoint, TaskProgress, TaskTime};
-
-pub use input::GetNavigationTarget;
-
-pub use input::{
-    ContestCalculated, ContinueFlight, CopySetup, RestoreNavigationTarget, RestoreRecording,
-    SetTaskSaveFailed, StartNewFlight,
-};

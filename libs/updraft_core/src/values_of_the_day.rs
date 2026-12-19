@@ -46,17 +46,3 @@ impl ValuesOfTheDay {
             || self.load != persisted.load
     }
 }
-
-/// Restores the values that the shell read at startup.
-///
-/// The values reset instead when Updraft last ran 3 or more hours before
-/// `utc`. The shell applies this before the first [`UtcTick`], because the
-/// core persists its current values at that input.
-///
-/// [`UtcTick`]: crate::UtcTick
-#[derive(Clone, Debug)]
-pub struct RestoreValuesOfTheDay {
-    pub values: ValuesOfTheDay,
-    /// The shell UTC at startup.
-    pub utc: UtcInstant,
-}

@@ -3,15 +3,14 @@ import type { ClimbAverageMethod } from '#lib/protocol/generated/ClimbAverageMet
 import type { ClimbEstimates } from '#lib/protocol/generated/ClimbEstimates.js';
 import type { LatLon } from '#lib/protocol/generated/LatLon.js';
 import type { PublishedTrafficTarget } from '#lib/protocol/generated/PublishedTrafficTarget.js';
-import type { RelativeAltitudeDistance } from '#lib/protocol/generated/RelativeAltitudeDistance.js';
 import type { TrafficUpdate } from '#lib/protocol/generated/TrafficUpdate.js';
 
 import { calculateDistanceAndBearing } from '#lib/geographic-position.js';
 import { positionCoordinates } from './ownship';
 import { thermalClimb } from './traffic';
 
-/** More trails at the same time cause long frames on slow devices. */
-const MAX_TRAILS = 100;
+/** More trails at the same time hide the map and cause long frames on slow devices. */
+const MAX_TRAILS = 50;
 
 const TRAIL_MILLISECONDS = 3 * 60 * 1000;
 
@@ -42,17 +41,15 @@ type TrafficTrailProperties = {
 };
 type TrafficTrailLine = GeoJSON.Feature<GeoJSON.LineString, TrafficTrailProperties>;
 
-/** Returns the targets closer to the ownship than `distance` in meters, with the closest first. */
-export function nearestTargets(
+/** Returns the targets in the order of their distance to the ownship, with the closest first. */
+export function targetsByDistance(
   targets: Iterable<PublishedTrafficTarget>,
   ownship: LatLon,
-  distance: RelativeAltitudeDistance,
 ): PublishedTrafficTarget[] {
   return Array.from(targets, (target) => {
     let { distanceMeters } = calculateDistanceAndBearing(ownship, target.position);
     return { target, distanceMeters };
   })
-    .filter(({ distanceMeters }) => distanceMeters < distance)
     .sort((a, b) => a.distanceMeters - b.distanceMeters)
     .map(({ target }) => target);
 }
@@ -80,7 +77,7 @@ export class TrafficTrails {
   }
 
   /**
-   * Returns the trails of the first 100 `targets` with a trail at the time `now` in
+   * Returns the trails of the first 50 `targets` with a trail at the time `now` in
    * milliseconds.
    *
    * Consecutive positions with the same rounded climb and the same step of the fade are one

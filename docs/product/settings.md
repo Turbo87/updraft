@@ -275,10 +275,9 @@ The core stores meters and accepts up to 1000 nm. The distance is saved across
 restarts, and a settings file without this field uses the default.
 
 The Traffic page also selects the trails behind traffic targets: Climb and sink, One
-colour, or Off. Climb and sink is the default. The trails use the same distance as the
-relative altitude. A pending command disables the control. Failure restores the
-published value and shows an error. The selection is saved across restarts, and a
-settings file without this field uses the default. See
+colour, or Off. Climb and sink is the default. A pending command disables the
+control. Failure restores the published value and shows an error. The selection is
+saved across restarts, and a settings file without this field uses the default. See
 [Traffic](traffic.md#trails).
 
 The Traffic page offers enabled and disabled options for OGN traffic. It defaults to

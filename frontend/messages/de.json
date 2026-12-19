@@ -831,7 +831,7 @@
   "climb_average_change_failed": "Die Methode für das Steigen konnte nicht geändert werden.",
   "traffic_settings_heading": "Verkehr",
   "relative_altitude_distance_label": "Relative Höhe bis",
-  "relative_altitude_distance_description": "Bis zu dieser Entfernung zeigen die Beschriftungen des Verkehrs die Höhe über oder unter dir. Bei weiter entferntem Verkehr zeigen sie die Höhe über dem Meeresspiegel. Nur Verkehr bis zu dieser Entfernung hat eine Spur.",
+  "relative_altitude_distance_description": "Bis zu dieser Entfernung zeigen die Beschriftungen des Verkehrs die Höhe über oder unter dir. Bei weiter entferntem Verkehr zeigen sie die Höhe über dem Meeresspiegel.",
   "relative_altitude_distance_change_failed": "Die Entfernung für die relative Höhe konnte nicht geändert werden.",
   "traffic_trail_mode_label": "Spuren des Verkehrs",
   "traffic_trail_mode_off": "Aus",

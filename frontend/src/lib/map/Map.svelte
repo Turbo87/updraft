@@ -427,7 +427,6 @@
           {traffic}
           mode={trafficTrailMode}
           ownship={position}
-          distance={relativeAltitudeDistance}
           {climbAverageMethod}
           replaySpeed={replay?.speed}
         />

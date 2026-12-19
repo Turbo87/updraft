@@ -9,15 +9,19 @@
 //! aircraft with the MacCready value and the bugs.
 
 mod center_of_gravity;
+mod change;
 mod engine;
 mod equipment;
+mod error;
 mod flaps;
 mod handicap;
 mod load;
 mod mass;
 mod pilot;
 mod polar;
+mod presets;
 mod profiles;
+mod published;
 mod seat_layout;
 mod speeds;
 mod suggestions;
@@ -29,11 +33,16 @@ pub use center_of_gravity::{
     CenterOfGravityRange, CenterOfGravityStatus, InvalidLimits, LimitsAtMass, LimitsByMass, Seat,
     SeatArms,
 };
+pub use change::{AircraftChange, AircraftConfigurationSource, NewAircraft};
 pub use engine::{
     Drive, Engine, Fuel, FuelAmount, InvalidFuelAmount, InvalidPositiveVolume, PositiveVolume,
 };
 pub use equipment::{
     Equipment, InvalidName, Named, NamedList, PublishedEquipment, PublishedTrimBallast, TrimBallast,
+};
+pub use error::{
+    AddAircraftError, AddConfigurationError, ChangeAircraftError, ConfigurationNameError,
+    RemoveAircraftError, RemoveConfigurationError, UnknownAircraft,
 };
 pub use flaps::{FlapSetting, Flaps, InvalidFlaps};
 pub use handicap::{Handicap, InvalidHandicap};
@@ -48,12 +57,10 @@ pub use polar::{
     PolarValues, PublishedPolar, WingArea,
 };
 pub use profiles::{
-    AddAircraftError, AddConfigurationError, Aircraft, AircraftChange, AircraftConfiguration,
-    AircraftConfigurationId, AircraftConfigurationSource, AircraftId, AircraftProfiles,
-    ChangeAircraftError, ConfigurationNameError, EmptyMass, InvalidRadioId, NewAircraft,
-    PublishedAircraft, PublishedAircraftConfiguration, PublishedAircraftProfiles, RadioId,
-    RemoveAircraftError, RemoveConfigurationError, UnknownAircraft,
+    Aircraft, AircraftConfiguration, AircraftConfigurationId, AircraftId, AircraftProfiles,
+    EmptyMass, InvalidRadioId, RadioId,
 };
+pub use published::{PublishedAircraft, PublishedAircraftConfiguration, PublishedAircraftProfiles};
 pub use seat_layout::SeatLayout;
 pub use speeds::{
     AircraftSpeeds, IndicatedSpeed, InvalidSpeeds, SpeedKind, StallSpeed, Vne, VneLimit,

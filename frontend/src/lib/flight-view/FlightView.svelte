@@ -162,6 +162,8 @@
             onPlayingChange={(playing) => client.setReplayPlaying(playing).catch(warnReplayFailure)}
             onStep={() => client.stepReplay().catch(warnReplayFailure)}
             onSpeedChange={(speed) => client.setReplaySpeed(speed).catch(warnReplayFailure)}
+            onSeek={(time) => client.seekReplay(time).catch(warnReplayFailure)}
+            altitudeUnit={units.altitude}
             onStop={() => client.stopReplay().catch(warnReplayFailure)}
             onCoverChange={(pixels) => (replayCover = pixels)}
             hasCenterControl={!sheetOpen && (audio !== undefined || dumping)}

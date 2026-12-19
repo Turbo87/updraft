@@ -134,10 +134,30 @@ function createApp(page: Page) {
     async emitMode(topics: Topic[]) {
       await page.evaluate((topics) => window.__updraftFake!.emitMode(topics), topics);
     },
+    async emitSeek(topics: Topic[]) {
+      await page.evaluate((topics) => window.__updraftFake!.emitSeek(topics), topics);
+    },
     async emit(topic: Topic) {
       await page.evaluate((topic) => {
         window.__updraftFake!.emit(topic);
       }, topic);
     },
+  };
+}
+
+export const RECORDING_START = 1_767_268_800_000;
+
+export function trailSample(seconds: number): TrailSample {
+  return {
+    unixMilliseconds: RECORDING_START + seconds * 1_000,
+    position: { latitudeDegrees: 50.823 + seconds / 1_000, longitudeDegrees: 6.186 },
+    altitudeMslMeters: 1_000,
+    altitudeAglMeters: 800,
+    varioMetersPerSecond: 1,
+    verticalSpeedMetersPerSecond: 0.5,
+    nettoMetersPerSecond: 1,
+    relativeVarioMetersPerSecond: 1,
+    estimatedNettoMetersPerSecond: 1,
+    estimatedRelativeVarioMetersPerSecond: 1,
   };
 }

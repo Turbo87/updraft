@@ -36,8 +36,8 @@ The replay bar is a card over the bottom of the map. It has:
   The tag then stays as a badge in the same place and also shows the speed or the pause. A tap
   on it opens the card again.
 - Play and Pause.
-- Single step, only during a pause. It goes to the next GPS fix, or by 10 s when no fix arrives
-  sooner.
+- Single step, only during a pause and not during a [seek](#seek). It goes to the next GPS
+  fix, or by 10 s when no fix arrives sooner.
 - The speed: 1x, 2x, 5x, 10x, 20x, or 50x. The choice opens over the graph. A pause keeps the
   speed, and each replay starts at 1x.
 - Stop, which ends the replay without a confirmation and shows normal mode. The map
@@ -45,7 +45,7 @@ The replay bar is a card over the bottom of the map. It has:
 
 The bar moves the other controls at the bottom of the map up when they do not fit
 beside it. At the end of the file, the replay pauses on the last fix. Play does not
-start it again from the beginning.
+start it again from the beginning. It plays on after the pilot moves the replay back.
 
 A violet badge in the header of each screen shows that a replay is active.
 
@@ -63,6 +63,35 @@ of 10 hours, the interval is 30 seconds, so a short peak can be missing.
 
 Before the first GPS position, the graph shows "No position yet" and hatches this time. At
 the end of the file, it shows "End of file". The collapsed badge shows the same texts.
+
+### Seek
+
+The pilot moves the replay to another time with a drag or a tap on the graph. During a drag,
+the bar shows the time and the altitude at the finger. The replay continues until the pilot
+releases the graph, and then goes to the last data at or before this time. An interrupted drag
+changes nothing.
+
+When the finger slides off the graph, the graph zooms in 10 times for fine positioning. The
+pilot slides down, or up when the graph and the buttons are in one row. With a keyboard, the arrow
+keys move the replay by 10 s, Page Up and Page Down by 5 minutes, and Home and End to the start and
+the end of the file.
+
+During a seek, the clock and the map keep the old position, and the graph shows "Going to" with the
+target. A new seek replaces the running one. Play, Pause, and the speed apply after the seek. Updraft
+applies all other changes of the pilot after the seek, in their order.
+
+A replay that plays continues after the seek. The state is the same as after the playback to this
+time with the same setup. The [trail](flight-view.md) loads again. The traffic trails are empty and
+grow again.
+
+To go back, Updraft calculates the flight again from the start of the file. It uses the current
+settings, the installed data, and the choices of the pilot:
+
+- The task, the task point that the pilot selected, the navigation target, and the pinned targets
+  apply from the start of the file. Updraft derives the reached task points again.
+- The QNH, MC, bugs, and the load keep their current values.
+- A water dump that started during the replay ends. The water is the amount that the pilot last
+  entered.
 
 ## Time
 

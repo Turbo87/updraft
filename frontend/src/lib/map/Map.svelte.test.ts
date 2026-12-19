@@ -1272,7 +1272,10 @@ it('keeps the received ownship position without dead reckoning', async () => {
   expectCenter(map, [position.longitudeDegrees, position.latitudeDegrees]);
 });
 
-it('keeps the received position while a replay is paused and continues with the mode clock', async () => {
+it.each<[string, Partial<ReplayStatus>]>([
+  ['is paused', { playback: 'paused' }],
+  ['seeks', { seekTarget: 60_000 }],
+])('keeps the received position while a replay %s and then continues', async (_, change) => {
   let { map, view } = await renderLoadedMap();
   let replay: ReplayStatus = {
     fileName: '',
@@ -1288,7 +1291,7 @@ it('keeps the received position while a replay is paused and continues with the 
   await vi.advanceTimersByTimeAsync(496);
   expectCenter(map, reckonedCenter(0.496));
 
-  await view.rerender({ replay: { ...replay, playback: 'paused' } });
+  await view.rerender({ replay: { ...replay, ...change } });
   await vi.advanceTimersByTimeAsync(4800);
   expectCenter(map, reckonedCenter(0));
 

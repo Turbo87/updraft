@@ -145,7 +145,9 @@
   }
 
   onMount(() => {
-    return client.subscribe((topics, newMode) => {
+    return client.subscribe((topics, update) => {
+      let newMode = update === 'mode';
+      if (update !== 'topic') clearTrails();
       if (newMode) leaveMode();
       topics.forEach(applyTopic);
       if (newMode) void replay.loadProfile();
@@ -157,9 +159,12 @@
   /** Counts the modes that this page has shown, from 0 before the first topics. */
   let modeNumber = $state(0);
 
-  function leaveMode() {
+  function clearTrails() {
     trail.clear();
     traffic.clearTrails();
+  }
+
+  function leaveMode() {
     if (modeNumber > 0) mapState.startFollow();
     modeNumber++;
   }

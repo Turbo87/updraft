@@ -83,7 +83,7 @@ describe('FakeClient', () => {
 
     client.subscribe(onTopics);
 
-    expect(onTopics).toHaveBeenCalledExactlyOnceWith(expect.any(Array), true);
+    expect(onTopics).toHaveBeenCalledExactlyOnceWith(expect.any(Array), 'mode');
   });
 
   it('delivers the complete state of another mode', () => {
@@ -93,8 +93,8 @@ describe('FakeClient', () => {
 
     client.emitMode([instruments(90)]);
 
-    let [topics, newMode] = onTopics.mock.lastCall!;
-    expect(newMode).toBe(true);
+    let [topics, update] = onTopics.mock.lastCall!;
+    expect(update).toBe('mode');
     expect(topics).toContainEqual(instruments(90));
     expect(topics).toContainEqual({ topic: 'taskSaveFailed', value: false });
   });

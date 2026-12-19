@@ -29,6 +29,8 @@ function setup(overrides: Partial<ReplayStatus> = {}, profile: ReplayProfile | n
     onPlayingChange: vi.fn(),
     onStep: vi.fn(),
     onSpeedChange: vi.fn(),
+    onSeek: vi.fn(),
+    altitudeUnit: 'm' as const,
     onStop: vi.fn(),
     onCoverChange: vi.fn(),
   };
@@ -210,4 +212,121 @@ it('collapses to a badge with the clock and frees the space for other controls',
   let after = tag.element().getBoundingClientRect();
   expect([after.left, after.bottom]).toEqual([before.left, before.bottom]);
   await vi.waitFor(() => expect(props.onCoverChange).toHaveBeenLastCalledWith(0));
+});
+
+/** The times at the ends of the graph, in pixels from its sides. */
+const INSET = 14;
+
+/**
+ * Returns a function that sends pointer events to the graph. `x` is the share of the flight, and `y`
+ * is the distance below the graph in pixels.
+ */
+function finger(graph: Element) {
+  // A synthetic pointer cannot be captured.
+  vi.spyOn(graph, 'setPointerCapture').mockImplementation(() => {});
+  let { left, width, bottom } = graph.getBoundingClientRect();
+  return (type: string, x: number, y = -20) => {
+    let clientX = left + INSET + x * (width - 2 * INSET);
+    let options = { pointerId: 1, clientX, clientY: bottom + y, bubbles: true };
+    graph.dispatchEvent(new PointerEvent(type, options));
+  };
+}
+
+const at = (share: number) => Math.round(PROFILE.start + share * (PROFILE.end - PROFILE.start));
+/** The text of a time in the preview, for example `11:34:00`. */
+const text = (time: number) => new Date(time).toISOString().slice(11, 19);
+
+it('shows the time and the altitude at the finger and seeks after the release', async () => {
+  let { props } = setup();
+  let graph = page.getByRole('slider', { name: 'Replay position' });
+  await expect.element(graph).toHaveAttribute('aria-valuetext', '12:39:32 UTC');
+  let touch = finger(graph.element());
+
+  touch('pointerdown', 0.1);
+  touch('pointermove', 0.3);
+
+  let card = page.getByRole('region', { name: 'Replay' });
+  await expect.element(card.getByText(text(at(0.3)))).toBeVisible();
+  await expect.element(card.getByText('1650 m')).toBeVisible();
+  await expect.element(card.getByText('12:39:32')).toBeInTheDocument();
+  expect(props.onSeek).not.toHaveBeenCalled();
+
+  touch('pointerup', 0.3);
+  expect(props.onSeek).toHaveBeenCalledExactlyOnceWith(at(0.3));
+});
+
+it('does not seek after an interrupted drag', async () => {
+  let { props } = setup();
+  let graph = page.getByRole('slider', { name: 'Replay position' });
+  await expect.element(graph).toBeVisible();
+  let touch = finger(graph.element());
+
+  touch('pointerdown', 0.3);
+  touch('pointercancel', 0.3);
+  touch('pointerup', 0.3);
+
+  expect(props.onSeek).not.toHaveBeenCalled();
+  await expect.element(page.getByText(text(at(0.3)))).not.toBeInTheDocument();
+});
+
+it.each([
+  { width: 360, zoomed: 20, hint: 'Slide up to zoom out' },
+  { width: 780, zoomed: -80, hint: 'Down to zoom out' },
+])('zooms in 10 times beside the graph at $width px', async ({ width, zoomed, hint }) => {
+  await page.viewport(width, 640);
+  let { props } = setup();
+  let graph = page.getByRole('slider', { name: 'Replay position' });
+  await expect.element(graph).toBeVisible();
+  let touch = finger(graph.element());
+
+  touch('pointerdown', 0.5);
+  touch('pointermove', 0.5, zoomed);
+  await expect.element(page.getByText(hint)).toBeInTheDocument();
+  await expect.element(page.getByText(text(at(0.5)))).toBeVisible();
+
+  touch('pointermove', 0.7, zoomed);
+  touch('pointerup', 0.7, zoomed);
+  expect(props.onSeek.mock.lastCall![0]).toBeCloseTo(at(0.52), -1);
+
+  touch('pointerdown', 0.5);
+  touch('pointermove', 0.5, zoomed);
+  touch('pointermove', 0.7, -24);
+  touch('pointerup', 0.7, -24);
+  expect(props.onSeek).toHaveBeenLastCalledWith(at(0.7));
+});
+
+it('moves the replay with the keys from the target of a running seek', async () => {
+  let { props, view } = setup();
+  let graph = page.getByRole('slider', { name: 'Replay position' });
+  (graph.element() as HTMLElement).focus();
+
+  await userEvent.keyboard('{ArrowRight}{ArrowRight}{PageUp}');
+  let { unixMilliseconds } = status;
+  let seeks = [10_000, 20_000, 320_000].map((it) => [unixMilliseconds + it]);
+  expect(props.onSeek.mock.calls).toEqual(seeks);
+
+  await (await view).rerender({ status: { ...status, seekTarget: PROFILE.end - 5_000 } });
+  await userEvent.keyboard('{ArrowRight}');
+  expect(props.onSeek).toHaveBeenLastCalledWith(PROFILE.end);
+  await userEvent.keyboard('{Home}');
+  expect(props.onSeek).toHaveBeenLastCalledWith(PROFILE.start);
+});
+
+it('shows the target and the old clock during a seek from the end of the file', async () => {
+  let { props, view } = setup({ playback: 'ended' });
+  let target = { ...status, playback: 'paused' as const, seekTarget: at(0.5) };
+
+  await (await view).rerender({ status: target });
+
+  await expect.element(page.getByText('Going to')).toBeVisible();
+  await expect.element(page.getByText(text(at(0.5)))).toBeVisible();
+  await expect.element(page.getByText('12:39:32')).toBeVisible();
+  await expect.element(page.getByText('End of file')).not.toBeInTheDocument();
+  await expect.element(page.getByRole('button', { name: 'Next fix' })).toBeDisabled();
+  await page.getByRole('button', { name: 'Play', exact: true }).click();
+  expect(props.onPlayingChange).toHaveBeenCalledExactlyOnceWith(true);
+
+  let finished = { ...target, seekTarget: null, unixMilliseconds: at(0.5) };
+  await (await view).rerender({ status: finished });
+  await expect.element(page.getByText('Going to')).not.toBeInTheDocument();
 });

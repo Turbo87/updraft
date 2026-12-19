@@ -433,14 +433,18 @@ it('delivers the state in one call and then each changed topic', () => {
 
   mocks.channels[0].onmessage({ type: 'state', mode: 0, topics: state });
   mocks.channels[0].onmessage(change);
+  mocks.channels[0].onmessage({ type: 'state', mode: 0, topics: state });
+  mocks.channels[0].onmessage({ type: 'state', mode: 1, topics: state });
   expect(onTopics.mock.calls).toEqual([
-    [state, true],
-    [[change], false],
+    [state, 'mode'],
+    [[change], 'topic'],
+    [state, 'seek'],
+    [state, 'mode'],
   ]);
 
   unsubscribe();
   mocks.channels[0].onmessage(change);
-  expect(onTopics).toHaveBeenCalledTimes(2);
+  expect(onTopics).toHaveBeenCalledTimes(4);
 });
 
 it('names the mode of the latest state in commands', async () => {

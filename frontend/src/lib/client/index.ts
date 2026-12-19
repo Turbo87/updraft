@@ -26,10 +26,13 @@ import type { BondedBluetoothDevices } from './bonded-bluetooth-devices';
 /**
  * Receives the topics that must appear in one update.
  *
- * The first call for a mode has the current value of every topic, and `newMode` is `true`. These
- * values replace everything from the previous mode. Each other call has one changed topic.
+ * - `mode`: the first call for a mode, with the current value of every topic. These values replace
+ *   everything from the previous mode.
+ * - `seek`: the end of a seek, also with the current value of every topic. The trail and the traffic
+ *   of the previous position are no longer valid.
+ * - `topic`: one changed topic.
  */
-export type TopicListener = (topics: Topic[], newMode: boolean) => void;
+export type TopicListener = (topics: Topic[], update: 'mode' | 'seek' | 'topic') => void;
 /** The altitudes of a complete replay file. All times are Unix milliseconds. */
 export type ReplayProfile = {
   start: number;
@@ -289,6 +292,11 @@ export interface UpdraftClient {
   stepReplay(): Promise<void>;
   /** Plays the shown replay at a whole multiple of the speed of the flight. */
   setReplaySpeed(speed: number): Promise<void>;
+  /**
+   * Moves the shown replay to a time in Unix milliseconds. Resolves before the end of the seek. The
+   * listener of `subscribe()` then gets all topics.
+   */
+  seekReplay(unixMilliseconds: number): Promise<void>;
   /** Reads the altitudes of the shown replay. They do not change until the replay ends. */
   getReplayProfile(): Promise<ReplayProfile>;
   /** Ends the shown replay and shows normal mode. */

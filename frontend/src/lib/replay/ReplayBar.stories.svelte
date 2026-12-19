@@ -24,6 +24,8 @@
       onPlayingChange: () => {},
       onStep: () => {},
       onSpeedChange: () => {},
+      onSeek: () => {},
+      altitudeUnit: 'm',
       onStop: () => {},
       onCoverChange: () => {},
     },
@@ -32,6 +34,7 @@
 
 <Story name="Playing" />
 <Story name="Fast" args={{ status: { ...status, speed: 50 } }} />
+<Story name="Seeking" args={{ status: { ...status, seekTarget: profile.start + 60 * 60_000 } }} />
 <Story name="Paused" args={{ status: { ...status, playback: 'paused' } }} />
 <Story
   name="End of file"

@@ -129,6 +129,7 @@ export type ReplayCommand =
   | ['setReplayPlaying', boolean]
   | 'stepReplay'
   | ['setReplaySpeed', number]
+  | ['seekReplay', number]
   | 'stopReplay';
 
 /** Drives the frontend without a Rust process behind it. */
@@ -400,6 +401,10 @@ export class FakeClient implements UpdraftClient {
     this.replayCommands.push(['setReplaySpeed', speed]);
   }
 
+  async seekReplay(unixMilliseconds: number): Promise<void> {
+    this.replayCommands.push(['seekReplay', unixMilliseconds]);
+  }
+
   async getReplayProfile(): Promise<ReplayProfile> {
     return this.replayProfile;
   }
@@ -483,7 +488,7 @@ export class FakeClient implements UpdraftClient {
   subscribe(onTopics: TopicListener): () => void {
     this.#listeners.add(onTopics);
     let traffic: Topic = { topic: 'traffic', value: { type: 'snapshot', value: [] } };
-    onTopics([...this.#snapshots.values(), traffic], true);
+    onTopics([...this.#snapshots.values(), traffic], 'mode');
 
     return () => {
       this.#listeners.delete(onTopics);
@@ -644,16 +649,25 @@ export class FakeClient implements UpdraftClient {
   emit(topic: Topic): void {
     if (topic.topic !== 'traffic') this.#snapshots.set(topic.topic, topic);
     for (let listener of this.#listeners) {
-      listener([topic], false);
+      listener([topic], 'topic');
     }
   }
 
   /** Shows another mode. The topics that `changes` does not contain keep their values. */
   emitMode(changes: Topic[]): void {
+    this.#emitState(changes, 'mode');
+  }
+
+  /** Ends a seek. The topics that `changes` does not contain keep their values. */
+  emitSeek(changes: Topic[]): void {
+    this.#emitState(changes, 'seek');
+  }
+
+  #emitState(changes: Topic[], update: 'mode' | 'seek'): void {
     for (let topic of changes) this.#snapshots.set(topic.topic, topic);
     let traffic: Topic = { topic: 'traffic', value: { type: 'snapshot', value: [] } };
     for (let listener of this.#listeners) {
-      listener([...this.#snapshots.values(), traffic], true);
+      listener([...this.#snapshots.values(), traffic], update);
     }
   }
 }

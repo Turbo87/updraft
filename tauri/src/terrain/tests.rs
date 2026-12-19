@@ -1,5 +1,6 @@
 use super::*;
 use crate::basemap::Basemaps;
+use crate::data_download::install_download;
 use crate::driver::{Callbacks, Driver, DriverHandle, StoredState};
 use crate::enroute::{CatalogEntry, Continent, commands::DownloadCommands, download::DownloadFile};
 use crate::enroute::{queue::DownloadState, storage::remove_partial_downloads};
@@ -489,7 +490,7 @@ fn subscription_sends_the_inventory_through_ipc_and_can_be_closed() {
     let body = json!({"sourceName":"enroute/Europe/disabled.terrain"});
     assert_eq!(assert_ok!(invoke("remove_terrain", body)), Value::Null);
     let basemaps = Mutex::new(Basemaps::default());
-    downloads.install_download(&basemaps, &terrain, &attempt, download);
+    install_download(&downloads.queue, &basemaps, &terrain, &attempt, download);
     assert!(!disabled.exists());
     assert!(!downloads.queue.lock().unwrap().has_active());
     let removed = messages.lock().unwrap();
@@ -910,7 +911,7 @@ fn terrain_installation_finishes_the_queue_and_preserves_failed_updates() {
             assert_some!(queue.start_next())
         };
         let basemaps = Mutex::new(Basemaps::default());
-        downloads.install_download(&basemaps, &terrain, &attempt, download);
+        install_download(&downloads.queue, &basemaps, &terrain, &attempt, download);
         let status = downloads.queue.lock().unwrap().subscribe();
         assert_eq!(status.borrow().len(), usize::from(failed));
         if failed {

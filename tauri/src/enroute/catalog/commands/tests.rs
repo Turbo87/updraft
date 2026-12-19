@@ -1,3 +1,4 @@
+use super::super::CatalogService;
 use super::*;
 use crate::test_support::{capture_channels, invoke};
 use claims::{assert_err, assert_ok};
@@ -54,59 +55,4 @@ fn catalog_subscription_serializes_metadata_through_ipc() {
         ));
     }
     assert!(app.state::<CatalogSubscriptions>().is_empty());
-}
-
-#[test]
-#[tracing_test::traced_test]
-fn available_updates_use_cached_catalog_and_report_read_failures_through_ipc() {
-    for (extension, command, kind) in [
-        ("mbtiles", "get_enroute_basemap_updates", "Basemap"),
-        ("terrain", "get_enroute_terrain_updates", "Terrain"),
-    ] {
-        let directory = tempfile::tempdir().unwrap();
-        let path = directory.path().join("catalog.json");
-        let relative = format!("Europe/Germany.{extension}");
-        let catalog = json!({"maps":[{"path":relative,"size":10,"time":"20260908"}]});
-        assert_ok!(fs::write(&path, serde_json::to_vec(&catalog).unwrap()));
-        let installed = directory.path().join("enroute").join(&relative);
-        assert_ok!(fs::create_dir_all(installed.parent().unwrap()));
-        assert_ok!(fs::write(&installed, b"disabled"));
-        assert_ok!(fs::write(
-            installed.with_extension(format!("{extension}.disabled")),
-            b""
-        ));
-        let file = assert_ok!(OpenOptions::new().write(true).open(&installed));
-        assert_ok!(file.set_times(FileTimes::new().set_modified(std::time::UNIX_EPOCH)));
-        let basemaps = assert_ok!(crate::basemap::Basemaps::load(directory.path()));
-        let terrain = assert_ok!(crate::terrain::Terrain::load(directory.path()));
-        let service = Arc::new(CatalogService::load(path));
-        let app = tauri::test::mock_builder()
-            .manage(service.clone())
-            .manage(Arc::new(Mutex::new(basemaps)))
-            .manage(Arc::new(Mutex::new(terrain)))
-            .invoke_handler(tauri::generate_handler![
-                get_enroute_basemap_updates,
-                get_enroute_terrain_updates
-            ])
-            .build(tauri::test::mock_context(tauri::test::noop_assets()))
-            .unwrap();
-        let invoke = || invoke(&app, command, json!({}));
-        let updates = assert_ok!(invoke());
-        assert_eq!(updates, json!([relative]));
-        service.state.lock().unwrap().error = true;
-        assert_eq!(assert_ok!(invoke()), updates);
-        assert_ok!(fs::remove_file(installed));
-        let error = format!("Could not check {} updates", kind.to_lowercase());
-        assert_eq!(assert_err!(invoke()), json!(error));
-        // Tauri dispatches IPC commands outside the test span.
-        assert!(tracing_test::internal::logs_with_scope_contain(
-            module_path!().trim_end_matches("::tests"),
-            &error
-        ));
-        service.state.lock().unwrap().cached = None;
-        assert_eq!(
-            assert_err!(invoke()),
-            json!(format!("{kind} catalog is unavailable"))
-        );
-    }
 }

@@ -16,6 +16,7 @@ mod airspace_storage;
 mod basemap;
 mod connectivity;
 mod contest;
+mod data_download;
 mod data_import;
 mod debug_recording;
 mod driver;
@@ -167,13 +168,13 @@ pub fn run() {
             ipc::bonded_bluetooth_devices,
             enroute::catalog::refresh_enroute_catalog,
             enroute::catalog::commands::subscribe_enroute_catalog,
-            enroute::catalog::commands::get_enroute_basemap_updates,
-            enroute::catalog::commands::get_enroute_terrain_updates,
+            data_download::get_enroute_basemap_updates,
+            data_download::get_enroute_terrain_updates,
             enroute::catalog::commands::unsubscribe_enroute_catalog,
             enroute::commands::subscribe_enroute_downloads,
             enroute::commands::unsubscribe_enroute_downloads,
             enroute::commands::cancel_enroute_download,
-            enroute::commands::download_enroute_files,
+            data_download::download_enroute_files,
             basemap::commands::subscribe_basemaps,
             basemap::commands::get_basemap_file_details,
             terrain::commands::get_terrain_file_details,

@@ -95,6 +95,12 @@ impl CatalogService {
         }
     }
 
+    /// Puts the service into the state after a failed refresh.
+    #[cfg(test)]
+    pub fn set_error(&self) {
+        self.state.lock().unwrap().error = true;
+    }
+
     /// Provides the current cached catalog and subsequent refresh status changes.
     pub fn subscribe(&self) -> watch::Receiver<CatalogStatus> {
         self.updates.subscribe()

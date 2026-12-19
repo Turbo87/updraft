@@ -17,7 +17,7 @@ use updraft_core::{AirspaceState, GetWaypointCatalog, SettingsSnapshot};
 #[derive(Clone)]
 struct Picker(Arc<Mutex<Result<Option<PickedFileBytes>, FileBytesPickerError>>>);
 impl FileBytesPicker for Picker {
-    fn pick_file_bytes(&self) -> FileBytesPickerFuture {
+    fn pick_file_bytes(&self, _: crate::file_picker::OnRead) -> FileBytesPickerFuture {
         let selected = std::mem::replace(&mut *self.0.lock().unwrap(), Ok(None));
         Box::pin(async move { selected })
     }

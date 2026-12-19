@@ -57,10 +57,13 @@ pub async fn select_data_file(
         .try_lock()
         .map_err(|_| DataImportError::Busy)?;
     *selection = None;
-    let Some(file) = picker.pick_file_bytes().await.map_err(|error| {
-        tracing::warn!(%error, "Could not select data file");
-        DataImportError::ReadFailed
-    })?
+    let Some(file) = picker
+        .pick_file_bytes(Box::new(|_| {}))
+        .await
+        .map_err(|error| {
+            tracing::warn!(%error, "Could not select data file");
+            DataImportError::ReadFailed
+        })?
     else {
         return Ok(None);
     };

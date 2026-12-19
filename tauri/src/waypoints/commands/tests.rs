@@ -17,7 +17,7 @@ const CUP: &[u8] = b"name,code,country,lat,lon,elev,style\nField,,,5000.000N,006
 
 struct Picker(Mutex<Option<PickedFileBytes>>);
 impl FileBytesPicker for Picker {
-    fn pick_file_bytes(&self) -> FileBytesPickerFuture {
+    fn pick_file_bytes(&self, _: crate::file_picker::OnRead) -> FileBytesPickerFuture {
         let selected = self.0.lock().unwrap().take();
         Box::pin(async move { Ok(selected) })
     }

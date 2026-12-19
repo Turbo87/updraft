@@ -644,7 +644,7 @@ mod tests {
     }
 
     impl FileBytesPicker for TestFileBytesPicker {
-        fn pick_file_bytes(&self) -> FileBytesPickerFuture {
+        fn pick_file_bytes(&self, _: crate::file_picker::OnRead) -> FileBytesPickerFuture {
             let result = self
                 .result
                 .lock()

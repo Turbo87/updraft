@@ -34,9 +34,12 @@ pub type FileBytesPickerFuture = Pin<
     >,
 >;
 
+/// Receives the display name of a selected file before the picker reads it.
+pub type OnRead = Box<dyn FnOnce(Option<&str>) + Send>;
+
 /// Selects and reads files whose complete contents fit in memory.
 pub trait FileBytesPicker: Send + Sync {
-    fn pick_file_bytes(&self) -> FileBytesPickerFuture;
+    fn pick_file_bytes(&self, on_read: OnRead) -> FileBytesPickerFuture;
 }
 
 /// A file bytes picker stored as Tauri managed state.
@@ -54,14 +57,15 @@ impl<R: tauri::Runtime> TauriFileBytesPicker<R> {
 }
 
 impl<R: tauri::Runtime> FileBytesPicker for TauriFileBytesPicker<R> {
-    fn pick_file_bytes(&self) -> FileBytesPickerFuture {
+    fn pick_file_bytes(&self, on_read: OnRead) -> FileBytesPickerFuture {
         let app = self.app.clone();
-        Box::pin(async move { pick_tauri_file_bytes(app).await })
+        Box::pin(async move { pick_tauri_file_bytes(app, on_read).await })
     }
 }
 
 async fn pick_tauri_file_bytes<R: tauri::Runtime>(
     app: tauri::AppHandle<R>,
+    on_read: OnRead,
 ) -> Result<Option<PickedFileBytes>, FileBytesPickerError> {
     let (sender, receiver) = tokio::sync::oneshot::channel();
     app.dialog().file().pick_file(move |selection| {
@@ -92,13 +96,17 @@ async fn pick_tauri_file_bytes<R: tauri::Runtime>(
         display_name: None,
         source,
     })?;
-    let bytes = app
-        .fs()
-        .read(locator)
-        .map_err(|source| FileBytesPickerError::Read {
-            display_name: display_name.clone(),
-            source: source.into(),
-        })?;
+    on_read(display_name.as_deref());
+    // A provider can download the file first, so the read can take a long time.
+    let read = tauri::async_runtime::spawn_blocking(move || app.fs().read(locator));
+    let bytes = match read.await {
+        Ok(bytes) => bytes.map_err(anyhow::Error::from),
+        Err(error) => Err(error.into()),
+    };
+    let bytes = bytes.map_err(|source| FileBytesPickerError::Read {
+        display_name: display_name.clone(),
+        source,
+    })?;
 
     Ok(Some(PickedFileBytes {
         display_name,

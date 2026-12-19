@@ -25,6 +25,12 @@ it('shows build details, source links, credits, and licence information', async 
   await expect
     .element(page.getByRole('link', { name: 'a1c93f4' }))
     .toHaveAttribute('href', `https://github.com/Turbo87/updraft/commit/${FULL_COMMIT_SHA}`);
+  let buildTime = page.getByText(
+    new Intl.DateTimeFormat('en', { dateStyle: 'medium', timeStyle: 'medium' }).format(
+      new Date(BUILD_TIMESTAMP),
+    ),
+  );
+  await expect.element(buildTime).toHaveAttribute('datetime', BUILD_TIMESTAMP);
   await expect
     .element(page.getByRole('link', { name: 'GitHub repository' }))
     .toHaveAttribute('href', 'https://github.com/Turbo87/updraft');

@@ -15,10 +15,18 @@
   const { Story } = defineMeta({
     title: 'Flight View/ReplayBar',
     component: ReplayBar,
-    args: { status, onPlayingChange: () => {}, onStop: () => {}, onCoverChange: () => {} },
+    args: {
+      status,
+      onPlayingChange: () => {},
+      onStep: () => {},
+      onSpeedChange: () => {},
+      onStop: () => {},
+      onCoverChange: () => {},
+    },
   });
 </script>
 
 <Story name="Playing" />
+<Story name="Fast" args={{ status: { ...status, speed: 50 } }} />
 <Story name="Paused" args={{ status: { ...status, playback: 'paused' } }} />
 <Story name="End of file" args={{ status: { ...status, playback: 'ended' } }} />

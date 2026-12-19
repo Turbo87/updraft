@@ -952,6 +952,8 @@
   "replay_choose_another": "Choose another file",
   "replay_play": "Play",
   "replay_pause": "Pause",
+  "replay_step": "Next fix",
+  "replay_speed": "Speed, {speed}×",
   "replay_stop": "Stop replay",
   "replay_ended": "End of file",
   "replay_show_controls": "show controls",

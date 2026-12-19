@@ -36,9 +36,14 @@ test('opens a replay from the menu and returns to normal mode', async ({ page, a
   await expect(bar).toContainText('12:39:32');
 
   await bar.getByRole('button', { name: 'Pause' }).click();
+  await app.emit({ topic: 'replay', value: { ...REPLAY, playback: 'paused' } });
+  await bar.getByRole('button', { name: 'Next fix' }).click();
+  await bar.getByRole('button', { name: 'Speed' }).click();
+  await bar.getByRole('button', { name: '50×' }).click();
   await bar.getByRole('button', { name: 'Stop replay' }).click();
   let commands = await app.replayCommands();
-  expect(commands.slice(1)).toEqual([['setReplayPlaying', false], 'stopReplay']);
+  let pause = ['setReplayPlaying', false];
+  expect(commands.slice(1)).toEqual([pause, 'stepReplay', ['setReplaySpeed', 50], 'stopReplay']);
 
   await app.emitMode([{ topic: 'replay', value: null }]);
   await expect(bar).toBeHidden();

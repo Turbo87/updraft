@@ -156,6 +156,8 @@
           <ReplayBar
             status={replay}
             onPlayingChange={(playing) => client.setReplayPlaying(playing).catch(warnReplayFailure)}
+            onStep={() => client.stepReplay().catch(warnReplayFailure)}
+            onSpeedChange={(speed) => client.setReplaySpeed(speed).catch(warnReplayFailure)}
             onStop={() => client.stopReplay().catch(warnReplayFailure)}
             onCoverChange={(pixels) => (replayCover = pixels)}
             hasCenterControl={!sheetOpen && (audio !== undefined || dumping)}

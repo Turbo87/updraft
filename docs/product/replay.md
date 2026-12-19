@@ -32,8 +32,13 @@ the files.
 The replay bar is a card over the bottom of the map. It has:
 
 - The Replay tag with the clock of the replay in UTC. A tap on it collapses the card.
-  The tag then stays as a badge in the same place, and a tap on it opens the card again.
+  The tag then stays as a badge in the same place and also shows the speed or the pause. A tap
+  on it opens the card again.
 - Play and Pause.
+- Single step, only during a pause. It goes to the next GPS fix, or by 10 s when no fix arrives
+  sooner.
+- The speed: 1x, 2x, 5x, 10x, 20x, or 50x. The choice opens in the card. A pause keeps the
+  speed, and each replay starts at 1x.
 - Stop, which ends the replay without a confirmation and shows normal mode. The map
   follows the ownship again.
 
@@ -53,7 +58,7 @@ recording](flight-recording.md) use this clock. See [ADR
 
 The clock does not go back when a time in the file goes back.
 
-When the device is too slow, the clock runs slower than the flight. After a
+When the device is too slow, the clock runs slower than the selected speed. After a
 delay of more than 250 ms, it continues from its position and does not catch up. This also
 applies after Android froze the app. The clock also waits when it is 10 s ahead of the data
 on the screen. Updraft never skips data of the file.

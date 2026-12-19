@@ -241,6 +241,14 @@ export class TauriClient implements UpdraftClient {
     return this.#invoke('set_replay_playing', { playing });
   }
 
+  stepReplay(): Promise<void> {
+    return this.#invoke('step_replay');
+  }
+
+  setReplaySpeed(speed: number): Promise<void> {
+    return this.#invoke('set_replay_speed', { speed });
+  }
+
   stopReplay(): Promise<void> {
     return this.#invoke('stop_replay');
   }

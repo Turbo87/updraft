@@ -952,6 +952,8 @@
   "replay_choose_another": "Andere Datei wählen",
   "replay_play": "Abspielen",
   "replay_pause": "Pause",
+  "replay_step": "Nächster GPS-Fix",
+  "replay_speed": "Geschwindigkeit, {speed}×",
   "replay_stop": "Replay beenden",
   "replay_ended": "Ende der Datei",
   "replay_show_controls": "Steuerung anzeigen",

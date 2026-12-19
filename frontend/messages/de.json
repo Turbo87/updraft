@@ -935,6 +935,7 @@
   "debug_recording_active": "Aufzeichnung läuft",
   "debug_recording_size": "Größe",
   "debug_recording_file": "Datei",
+  "debug_recording_replay_unavailable": "Du kannst diese Datei nach dem Ende der Aufzeichnung wiedergeben.",
   "debug_recording_active_share_note": "Updraft schreibt gerade in diese Datei. Beende die Aufzeichnung, um sie zu teilen oder zu löschen.",
   "debug_recording_active_folder_note": "Updraft schreibt gerade in diese Datei. Beende die Aufzeichnung, um sie im Ordner anzuzeigen oder zu löschen.",
   "debug_recording_stop": "Aufzeichnung beenden",

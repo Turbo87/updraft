@@ -30,6 +30,9 @@ the files.
 
 ### Debug recordings
 
+The sheet of a file on the Debug recordings page has a Replay action. It is not available
+for the file that Updraft is writing.
+
 A debug recording is a pcapng file with the ending `.pcapng.gz`, or `.pcapng` when it is not
 compressed. The replay uses the data of all external devices and of the internal GPS. Each
 packet reaches the core with the same bytes and at the same distance in time as in the

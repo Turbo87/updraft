@@ -10,6 +10,7 @@ pub mod profile;
 mod timeline;
 
 use crate::contest::ContestWorker;
+use crate::debug_recording::{DebugRecorder, closed_recording};
 use crate::driver::{Callbacks, Driver};
 use crate::file_picker::{FileBytesPickerState, PickedFileBytes};
 use crate::flight_recording::StoredRecording;
@@ -90,14 +91,54 @@ pub async fn open_replay(
     terrain: tauri::State<'_, Arc<Mutex<Terrain>>>,
     ogn: tauri::State<'_, Arc<OgnService>>,
 ) -> Result<bool, OpenReplayError> {
-    let cancelled = opening.start();
     let on_read = Box::new(move |name: Option<&str>| {
         if let Err(error) = reading.send(name.unwrap_or_default().to_owned()) {
             tracing::debug!(%error, "Could not report the selected replay file");
         }
     });
+    let file = async { Ok(picker.pick_file_bytes(on_read).await?) };
+    open(file, &opening, &modes, &terrain, &ogn).await
+}
+
+/// Shows the replay of a stored debug recording.
+///
+/// The shown mode does not change until the replay is ready. Returns `false` when the pilot
+/// cancelled.
+///
+/// # Errors
+///
+/// Returns an error when the app still writes the file, or when the file is not usable.
+#[tauri::command]
+pub async fn replay_debug_recording(
+    name: String,
+    recorder: tauri::State<'_, DebugRecorder>,
+    opening: tauri::State<'_, ReplayOpening>,
+    modes: tauri::State<'_, Arc<Modes>>,
+    terrain: tauri::State<'_, Arc<Mutex<Terrain>>>,
+    ogn: tauri::State<'_, Arc<OgnService>>,
+) -> Result<bool, OpenReplayError> {
+    let directory = recorder.directory().to_owned();
+    let read = move || -> anyhow::Result<_> {
+        Ok(Some(PickedFileBytes {
+            bytes: std::fs::read(closed_recording(&directory, &name)?)?,
+            display_name: Some(name),
+        }))
+    };
+    let file = async { tauri::async_runtime::spawn_blocking(read).await? };
+    open(file, &opening, &modes, &terrain, &ogn).await
+}
+
+/// Loads a file and shows its replay. Returns `false` without a file or after a cancel.
+async fn open(
+    file: impl Future<Output = anyhow::Result<Option<PickedFileBytes>>>,
+    opening: &ReplayOpening,
+    modes: &Modes,
+    terrain: &Mutex<Terrain>,
+    ogn: &OgnService,
+) -> Result<bool, OpenReplayError> {
+    let cancelled = opening.start();
     let prepare = async {
-        let Some(file) = picker.pick_file_bytes(on_read).await? else {
+        let Some(file) = file.await? else {
             return Ok(None);
         };
         let name = file.display_name.clone().unwrap_or_default();
@@ -113,7 +154,7 @@ pub async fn open_replay(
     };
     let shown = match prepared {
         Ok(None) => return Ok(false),
-        Ok(Some((name, loaded, _setup))) => show(&modes, &terrain, name, loaded).await,
+        Ok(Some((name, loaded, _setup))) => show(modes, terrain, name, loaded).await,
         Err(error) => Err(error),
     };
     shown?;

@@ -35,6 +35,19 @@ describe('ReplayStore', () => {
     expect(store.opening).toBeNull();
   });
 
+  it('opens a debug recording without the file picker', async () => {
+    let { client, store } = setup();
+    let name = '2026-12-09T14-03-27Z.pcapng.gz';
+
+    let open = store.openDebugRecording(name);
+    expect(store.opening).toEqual({ fileName: name, error: null });
+    expect(client.replayCommands).toEqual([['replayDebugRecording', name]]);
+
+    client.replayOpening!.resolve(true);
+    await open;
+    expect(store.opening).toBeNull();
+  });
+
   it('keeps the error of an unusable file until the pilot closes it', async () => {
     let { client, store } = setup();
     let warn = vi.spyOn(console, 'warn').mockImplementation(() => {});

@@ -125,6 +125,7 @@ export type FlightCommand = 'startNewFlight' | 'continueFlight';
  */
 export type ReplayCommand =
   | 'openReplay'
+  | ['replayDebugRecording', string]
   | 'cancelReplay'
   | ['setReplayPlaying', boolean]
   | 'stepReplay'
@@ -381,6 +382,14 @@ export class FakeClient implements UpdraftClient {
     this.replayCommands.push('openReplay');
     return new Promise((resolve, reject) => {
       this.replayOpening = { onReading, resolve, reject };
+    });
+  }
+
+  /** Records the call. Tests supply the result through `replayOpening`. */
+  replayDebugRecording(name: string): Promise<boolean> {
+    this.replayCommands.push(['replayDebugRecording', name]);
+    return new Promise((resolve, reject) => {
+      this.replayOpening = { onReading: () => {}, resolve, reject };
     });
   }
 

@@ -234,6 +234,10 @@ export class TauriClient implements UpdraftClient {
     return invoke('open_replay', { reading });
   }
 
+  replayDebugRecording(name: string): Promise<boolean> {
+    return invoke('replay_debug_recording', { name });
+  }
+
   cancelReplay(): Promise<void> {
     return invoke('cancel_replay');
   }

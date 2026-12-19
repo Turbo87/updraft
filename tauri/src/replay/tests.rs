@@ -1,6 +1,7 @@
 use super::debug_recording::tests::{BLUETOOTH_1, INTERNAL_GPS, TCP_0, fix, recording};
 use super::profile::replay_profile_response;
 use super::*;
+use crate::debug_recording::DebugRecorder;
 use crate::driver::{DriverHandle, StoredState};
 use crate::file_picker::{FileBytesPicker, FileBytesPickerFuture, OnRead};
 use crate::flight_recording::FlightRecordingPath;
@@ -13,7 +14,8 @@ use crate::test_support::{capture_channels, invoke, modes};
 use crate::trail_resource::trail_resource_response;
 use approx::assert_abs_diff_eq;
 use claims::{
-    assert_err, assert_gt, assert_lt, assert_ok, assert_ok_eq, assert_some, assert_some_eq,
+    assert_err, assert_err_eq, assert_gt, assert_lt, assert_ok, assert_ok_eq, assert_some,
+    assert_some_eq,
 };
 use serde_json::{Value, json};
 use std::collections::VecDeque;
@@ -131,11 +133,14 @@ impl TestApp {
         let normal = Driver::spawn(state, callbacks(save), Duration::from_millis(100));
         let picker = Picker::default();
         let files = assert_ok!(tempfile::tempdir());
+        let recorder = DebugRecorder::spawn(files.path().to_owned(), "Updraft".to_owned());
+        let recorder = assert_ok!(recorder);
         let app = capture_channels(move |message| drop(sender.send(message)))
             .manage(modes(normal.clone()))
             .manage(Arc::new(Mutex::new(terrain)))
             .manage(Box::new(picker.clone()) as FileBytesPickerState)
             .manage(ReplayOpening::default())
+            .manage(recorder)
             .manage(Arc::new(OgnService::default()))
             .manage(Arc::new(TaskFile::new(files.path().to_owned())))
             .manage(NavigationFile::new(files.path().to_owned()))
@@ -164,6 +169,7 @@ impl TestApp {
                 crate::aircraft::remove_aircraft,
                 crate::aircraft::remove_aircraft_configuration,
                 open_replay,
+                replay_debug_recording,
                 cancel_replay,
                 set_replay_playing,
                 set_replay_speed,
@@ -422,6 +428,32 @@ async fn unusable_debug_recording_gives_the_reason() {
     assert_eq!(error, "noData");
     let error = assert_err!(app.open("a.pcapng.gz", &file[..5]));
     assert_eq!(error, "unusable");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn stored_debug_recording_opens_by_its_name_after_the_recording_stops() {
+    let app = TestApp::new(Terrain::default());
+    let recorder = app.app.state::<DebugRecorder>();
+    let mut status = recorder.status();
+    recorder.start();
+    let device = recorder.external_device(&ConnectionSpec::tcp("flarm", 4353), 0);
+    device.record(FLIGHT.as_bytes());
+    let active = assert_ok!(status.wait_for(|status| status.active_file.is_some()).await);
+    let name = json!({ "name": active.active_file });
+    drop(active);
+
+    let open = |name: &Value| invoke(&app.app, "replay_debug_recording", name.clone());
+    assert_err_eq!(open(&name), json!("unusable"));
+    assert_err_eq!(open(&json!({ "name": "../a.nmea" })), json!("unusable"));
+    assert_ok!(recorder.stop().await);
+    assert_ok_eq!(open(&name), json!(true));
+
+    let state = app.next_state(1);
+    assert_eq!(value(&state, "replay")["fileName"], name["name"]);
+    assert_eq!(
+        longitude(&app.next_topic("instruments", |it| Some(it.clone()))),
+        Some(6. + 11.15 / 60.)
+    );
 }
 
 #[tokio::test(flavor = "multi_thread")]

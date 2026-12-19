@@ -935,6 +935,7 @@
   "debug_recording_active": "Recording",
   "debug_recording_size": "Size",
   "debug_recording_file": "File",
+  "debug_recording_replay_unavailable": "You can replay this file after the recording stops.",
   "debug_recording_active_share_note": "Updraft is writing to this file. Stop the recording to share or delete it.",
   "debug_recording_active_folder_note": "Updraft is writing to this file. Stop the recording to show it in the folder or delete it.",
   "debug_recording_stop": "Stop recording",

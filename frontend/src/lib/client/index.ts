@@ -301,7 +301,14 @@ export interface UpdraftClient {
    * `OpenReplayError`.
    */
   openReplay(onReading: (fileName: string) => void): Promise<boolean>;
-  /** Cancels `openReplay()` while it runs. */
+  /**
+   * Shows the replay of a stored debug recording.
+   *
+   * Resolves to `false` if the pilot cancelled. Otherwise rejects with an `OpenReplayError`, also
+   * for the file that is being written.
+   */
+  replayDebugRecording(name: string): Promise<boolean>;
+  /** Cancels `openReplay()` or `replayDebugRecording()` while it runs. */
   cancelReplay(): Promise<void>;
   /** Starts or pauses the shown replay. */
   setReplayPlaying(playing: boolean): Promise<void>;

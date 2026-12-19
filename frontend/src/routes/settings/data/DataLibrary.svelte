@@ -10,8 +10,9 @@
   import type { AirspaceStatus } from '#lib/protocol/generated/AirspaceStatus.js';
   import type { WaypointStatus } from '#lib/protocol/generated/WaypointStatus.js';
   import type { DataActivation } from '#lib/stores/data-activation.svelte.js';
+  import type { DatasetType, DataSource } from './data-source';
 
-  import { onDestroy, tick, untrack } from 'svelte';
+  import { onDestroy, tick } from 'svelte';
   import { MediaQuery } from 'svelte/reactivity';
   import { resolve } from '$app/paths';
 
@@ -19,22 +20,23 @@
   import { closeOnBack } from '#lib/close-on-back.svelte.js';
   import ConfirmDialog from '#lib/ConfirmDialog.svelte';
   import { formatDataSize } from '#lib/data-size.js';
-  import IconButton from '#lib/IconButton.svelte';
   import { m } from '#lib/paraglide/messages.js';
   import { getLocale } from '#lib/paraglide/runtime.js';
   import ResponsiveCard from '#lib/ResponsiveCard.svelte';
   import ScreenScaffold from '#lib/ScreenScaffold.svelte';
   import SheetDialog from '#lib/SheetDialog.svelte';
-  import StatusPill from '#lib/StatusPill.svelte';
   import { DataImport } from './data-import.svelte';
+  import { datasetName, downloadStatus, isManaged, matchesType } from './data-source';
   import DataCatalog from './DataCatalog.svelte';
   import DataCountry from './DataCountry.svelte';
+  import DataFileDetails from './DataFileDetails.svelte';
+  import DataFileRow from './DataFileRow.svelte';
   import DataUpdateCheckFailure from './DataUpdateCheckFailure.svelte';
+  import { InstalledFiles } from './installed-files.svelte';
 
   const componentId = $props.id();
   let countryNames = $derived(new Intl.DisplayNames(getLocale(), { type: 'region' }));
 
-  type DatasetType = 'airspace' | 'waypoints' | 'basemap' | 'terrain';
   type Props = {
     catalog: EnrouteCatalogStatus | null;
     catalogError?: boolean;
@@ -59,12 +61,6 @@
     onRemove: (type: DatasetType, name: string) => Promise<void>;
     activation: Pick<DataActivation, 'isEnabled' | 'hasError' | 'setEnabled' | 'pending'>;
   };
-  type Source =
-    | AirspaceStatus['sources'][number]
-    | WaypointStatus['sources'][number]
-    | BasemapStatus['sources'][number]
-    | TerrainStatus['sources'][number];
-
   let {
     catalog,
     catalogError = false,
@@ -89,6 +85,7 @@
     onRemove,
     activation,
   }: Props = $props();
+  let catalogEntries = $derived(catalog?.cached?.entries ?? []);
   let catalogOpen = $state(false);
   let updatesOpen = $state(false);
   let updatePending = $state(false);
@@ -244,7 +241,7 @@
       updatePending = false;
     }
   }
-  const selectedSource = $derived<Source | undefined>(
+  const selectedSource = $derived<DataSource | undefined>(
     selectedGroup?.sources.find((source) => source.sourceName === selected?.name),
   );
   const selectedEnabled = $derived(
@@ -265,36 +262,13 @@
         selected && isManaged(selected.type) && selected.name === `enroute/${download.path}`,
     ),
   );
-  let installedDetails = $state.raw<Record<string, ManagedFileDetails | null>>({});
-  let fileDetails = $derived(selected ? installedDetails[selected.name] : undefined);
-  let fileDetailsError = $derived(fileDetails === null);
-  let fileDetailsRetry = $state(0);
-  let detailsBasemaps = $derived(basemaps);
-  let detailsTerrain = $derived(terrain);
-  let readBasemapDetails = $derived(onReadBasemapDetails);
-  let readTerrainDetails = $derived(onReadTerrainDetails);
-  $effect(() => {
-    let inventories = [
-      { sources: detailsBasemaps?.sources ?? [], read: readBasemapDetails },
-      { sources: detailsTerrain?.sources ?? [], read: readTerrainDetails },
-    ];
-    void fileDetailsRetry;
-    let active = true;
-    installedDetails = {};
-    for (let { sources, read } of inventories)
-      for (let { sourceName: name } of sources)
-        untrack(() => read(name)).then(
-          (details) => {
-            if (active) installedDetails = { ...installedDetails, [name]: details };
-          },
-          () => {
-            if (active) installedDetails = { ...installedDetails, [name]: null };
-          },
-        );
-    return () => {
-      active = false;
-    };
-  });
+  const installedFiles = new InstalledFiles(() => ({
+    basemaps,
+    terrain,
+    onReadBasemapDetails,
+    onReadTerrainDetails,
+  }));
+  let fileDetails = $derived(selected && installedFiles.details[selected.name]);
 
   $effect(() => {
     if (!selectedSource) detailsOpen = false;
@@ -319,31 +293,12 @@
     }
   }
 
-  function displayName(source: Pick<Source, 'sourceName'>, type: DatasetType): string {
-    let name = source.sourceName;
-    if (!isManaged(type)) return name;
-    let region = name.slice(name.lastIndexOf('/') + 1).replace(/\.(mbtiles|terrain)$/, '');
-    let entries = catalog?.cached?.entries.filter((entry) => matchesType(entry.path, type)) ?? [];
-    let entry = entries.find((entry) => `enroute/${entry.path}` === name);
-    if (!entry) return region;
-    let country = countryNames.of(entry.countryCode)!;
-    return entries.filter((candidate) => candidate.countryCode === entry.countryCode).length === 1
-      ? country
-      : `${country} · ${region}`;
+  function displayName(sourceName: string, type: DatasetType): string {
+    return datasetName(sourceName, type, catalogEntries, countryNames);
   }
 
-  function isManaged(type: DatasetType): boolean {
-    return type === 'basemap' || type === 'terrain';
-  }
-  function matchesType(path: string, type: DatasetType): boolean {
-    return (
-      (type === 'basemap' && path.endsWith('.mbtiles')) ||
-      (type === 'terrain' && path.endsWith('.terrain'))
-    );
-  }
-
-  type FileRow = { sourceName: string; source?: Source; download?: EnrouteDownloadStatus };
-  function fileRows(type: DatasetType, sources: Source[]): FileRow[] {
+  type FileRow = { sourceName: string; source?: DataSource; download?: EnrouteDownloadStatus };
+  function fileRows(type: DatasetType, sources: DataSource[]): FileRow[] {
     let transfers = downloads?.filter((download) => matchesType(download.path, type)) ?? [];
     let rows: FileRow[] = sources.map((source) => ({
       sourceName: source.sourceName,
@@ -360,20 +315,8 @@
         availableUpdates.some((entry) => row.sourceName === `enroute/${entry.path}`),
       );
     return rows.toSorted((a, b) =>
-      displayName(a, type).localeCompare(displayName(b, type), getLocale()),
+      displayName(a.sourceName, type).localeCompare(displayName(b.sourceName, type), getLocale()),
     );
-  }
-  function downloadStatus(download: EnrouteDownloadStatus): string {
-    if (download.type === 'failed') return m.data_download_failed();
-    if (download.type === 'downloading')
-      return `${m.data_downloading()} · ${m.data_download_progress({ done: formatDataSize(download.downloaded), total: formatDataSize(download.total) })}`;
-    let entry = catalog?.cached?.entries.find((entry) => entry.path === download.path);
-    if (!entry) return m.data_queued();
-    let date = new Intl.DateTimeFormat(getLocale(), {
-      dateStyle: 'medium',
-      timeZone: 'UTC',
-    }).format(new Date(entry.publicationDate));
-    return `${m.data_queued()} · ${date} · ${formatDataSize(entry.size)}`;
   }
   async function downloadAction(download: EnrouteDownloadStatus) {
     downloadActionError = '';
@@ -386,42 +329,6 @@
           ? m.data_download_start_failed()
           : m.data_download_cancel_failed();
     }
-  }
-
-  function metadata(
-    source: Source,
-    type: DatasetType,
-    enabled = source.type !== 'disabled',
-  ): string {
-    if (type === 'basemap' || type === 'terrain')
-      return enabled && source.type === 'unavailable' ? m.data_load_failed() : m.data_on_device();
-    if (!enabled || source.type === 'disabled') return '';
-    if (source.type === 'unavailable' && 'error' in source) {
-      switch (source.error) {
-        case 'readFailed':
-          return m.data_read_failed();
-        case 'parseFailed':
-          return m.data_parse_failed();
-        case 'geometryFailed':
-          return m.data_geometry_failed();
-      }
-    }
-    let count: string;
-    if ('airspaceCount' in source) {
-      count =
-        source.airspaceCount === 1
-          ? m.data_airspace_one()
-          : m.data_airspaces({ count: source.airspaceCount });
-    } else if ('waypointCount' in source) {
-      count =
-        source.waypointCount === 1
-          ? m.data_waypoint_one()
-          : m.data_waypoints({ count: source.waypointCount });
-      if (source.warnings.length) {
-        count += ` · ${source.warnings.length === 1 ? m.data_warning_one() : m.data_warnings({ count: source.warnings.length })}`;
-      }
-    } else return '';
-    return count;
   }
 </script>
 
@@ -502,7 +409,7 @@
     {#if !updatesOpen && availableUpdates.length}
       <ResponsiveCard class="update-notice-card" style="margin-block-end: 15px">
         <button
-          class="file-row update-notice"
+          class="update-notice"
           onclick={async () => {
             libraryScroll = libraryContainer.querySelector('main')!.scrollTop;
             updatesOpen = true;
@@ -542,14 +449,14 @@
       <section aria-labelledby={`${componentId}-${group.type}`}>
         <h2 id={`${componentId}-${group.type}`}>{group.label}</h2>
         <ResponsiveCard>
-          <ul class="files">
+          <ul>
             {#each fileRows(group.type, group.sources) as row (row.sourceName)}
               {let source = $derived(row.source)}
               {let update = $derived(
                 availableUpdates.find((entry) => row.sourceName === `enroute/${entry.path}`),
               )}
-              {let enabled = $derived(source && activation.isEnabled(group.type, source))}
-              <li
+              {let enabled = $derived(!!source && activation.isEnabled(group.type, source))}
+              <DataFileRow
                 {@attach (element) => {
                   if (
                     !source ||
@@ -564,115 +471,27 @@
                   element.scrollIntoView({ block: 'nearest', inline: 'nearest' });
                   dataImport.scrollTarget = undefined;
                 }}
-                class:disabled={!!source && !enabled}
-                class:unavailable={source?.type === 'unavailable' && enabled}
-                class:download-failed={row.download?.type === 'failed'}
-              >
-                {#snippet description()}
-                  <span aria-hidden="true" class={[group.icon, 'type-icon']}></span>
-                  <span class="description">
-                    <span class="name">
-                      <span class="filename">{displayName(row, group.type)}</span>
-                      {#if source && !enabled}<StatusPill label={m.data_disabled()} />{/if}
-                    </span>
-                    {#if source && isManaged(group.type)}
-                      {let details = $derived(installedDetails[source.sourceName])}
-                      <span class="metadata installed-metadata" class:error={details === null}>
-                        {#if details}
-                          {let date = $derived(
-                            new Intl.DateTimeFormat(getLocale(), {
-                              dateStyle: 'medium',
-                            }).format(details.modifiedAt),
-                          )}
-                          <time
-                            datetime={new Date(details.modifiedAt).toISOString()}
-                            title={m.data_downloaded_at()}
-                            aria-label={`${m.data_downloaded_at()}: ${date}`}
-                          >
-                            {date}
-                          </time>
-                          · {formatDataSize(details.size)}
-                        {:else if details === null}
-                          {m.data_file_details_failed()}
-                        {:else}{m.data_file_details_loading()}{/if}
-                      </span>
-                      {#if enabled && source.type === 'unavailable'}
-                        <span class="download-status error">{m.data_load_failed()}</span>
-                      {/if}
-                    {:else if source}
-                      {let summary = $derived(metadata(source, group.type, enabled))}
-                      {#if summary}<span class="metadata">{summary}</span>{/if}
-                    {/if}
-                    {#if row.download}
-                      <span
-                        class="download-status"
-                        class:active={row.download.type === 'downloading'}
-                      >
-                        {downloadStatus(row.download)}
-                      </span>
-                      {#if row.download.type === 'downloading'}
-                        <progress
-                          value={row.download.downloaded}
-                          max={row.download.total}
-                          aria-label={displayName(row, group.type)}
-                        ></progress>
-                      {/if}
-                    {:else if update}
-                      <span class="download-status update-available">
-                        {m.data_update_available()} · {new Intl.DateTimeFormat(getLocale(), {
-                          dateStyle: 'medium',
-                          timeZone: 'UTC',
-                        }).format(new Date(update.publicationDate))} · {formatDataSize(update.size)}
-                      </span>
-                    {/if}
-                    {#if source && activation.hasError(group.type, source.sourceName)}<span
-                        class="error"
-                      >
-                        {m.data_activation_failed()}
-                      </span>{/if}
-                  </span>
-                {/snippet}
-                {#if source}
-                  <button
-                    class="file-row"
-                    disabled={dataImport.pending}
-                    onclick={(event) => {
-                      selected = { type: group.type, name: row.sourceName };
-                      downloadActionError = '';
-                      opener = event.currentTarget;
-                      detailsOpen = true;
-                    }}
-                  >
-                    {@render description()}
-                    {#if !row.download && !update}<span
-                        aria-hidden="true"
-                        class="i-mdi-chevron-right type-icon"
-                      ></span>{/if}
-                  </button>
-                {:else}
-                  <div class="file-row">{@render description()}</div>
-                {/if}
-                {#if row.download}
-                  <span class="download-action">
-                    <IconButton
-                      icon={row.download.type === 'failed' ? 'i-mdi-refresh' : 'i-mdi-close'}
-                      label={row.download.type === 'failed'
-                        ? m.data_retry_download({ name: displayName(row, group.type) })
-                        : m.data_cancel_download({ name: displayName(row, group.type) })}
-                      onclick={() => downloadAction(row.download!)}
-                    />
-                  </span>
-                {:else if update}
-                  <span class="download-action">
-                    <IconButton
-                      icon="i-mdi-download"
-                      label={m.data_update_file({ name: displayName(row, group.type) })}
-                      disabled={updatePending || downloads === null || downloadError}
-                      onclick={() => startUpdates([update.path])}
-                    />
-                  </span>
-                {/if}
-              </li>
+                type={group.type}
+                icon={group.icon}
+                name={displayName(row.sourceName, group.type)}
+                {source}
+                {enabled}
+                activationFailed={!!source && activation.hasError(group.type, source.sourceName)}
+                details={installedFiles.details[row.sourceName]}
+                download={row.download}
+                downloadStatus={row.download && downloadStatus(row.download, catalogEntries)}
+                {update}
+                updateDisabled={updatePending || downloads === null || downloadError}
+                disabled={dataImport.pending}
+                onOpen={(button) => {
+                  selected = { type: group.type, name: row.sourceName };
+                  downloadActionError = '';
+                  opener = button;
+                  detailsOpen = true;
+                }}
+                onDownloadAction={downloadAction}
+                onUpdate={(entry) => startUpdates([entry.path])}
+              />
             {/each}
           </ul>
         </ResponsiveCard>
@@ -683,127 +502,43 @@
 
 <SheetDialog
   open={detailsOpen}
-  title={selectedSource && selectedGroup ? displayName(selectedSource, selectedGroup.type) : ''}
+  title={selectedSource && selectedGroup
+    ? displayName(selectedSource.sourceName, selectedGroup.type)
+    : ''}
   description={selectedGroup?.label}
   icon={selectedGroup?.icon}
   onClose={() => (detailsOpen = false)}
   onCloseAutoFocus={restoreFocus}
 >
   {#if selectedSource && selectedGroup}
-    <label class="activation">
-      <span class="activation-control">
-        <input
-          type="checkbox"
-          role="switch"
-          aria-label={m.data_enabled()}
-          checked={selectedEnabled}
-          onchange={(event) => {
-            let enabled = event.currentTarget.checked;
-            event.currentTarget.checked = !!selectedEnabled;
-            activation.setEnabled(selectedGroup.type, selectedSource.sourceName, enabled);
-          }}
-        />
-        <span class="activation-check" aria-hidden="true">
-          <span class="i-mdi-check-bold"></span>
-        </span>
-      </span>
-      <strong>{m.data_enabled()}</strong>
-    </label>
-    {#if activation.hasError(selectedGroup.type, selectedSource.sourceName)}
-      <p class="error" role="alert">{m.data_activation_failed()}</p>
-    {/if}
-    {#if isManaged(selectedGroup.type)}
-      <dl>
-        <div>
-          <dt>{m.data_source()}</dt>
-          <dd>Enroute</dd>
-        </div>
-        {#if fileDetails}
-          <div>
-            <dt>{m.data_file_size()}</dt>
-            <dd>{formatDataSize(fileDetails.size)}</dd>
-          </div>
-          <div>
-            <dt>{m.data_downloaded_at()}</dt>
-            <dd>
-              {new Intl.DateTimeFormat(getLocale(), {
-                dateStyle: 'medium',
-                timeStyle: 'short',
-              }).format(fileDetails.modifiedAt)}
-            </dd>
-          </div>
-        {/if}
-      </dl>
-      {#if fileDetailsError}
-        <p class="error" role="alert">{m.data_file_details_failed()}</p>
-        <Button variant="secondary" onclick={() => fileDetailsRetry++}>{m.retry()}</Button>
-      {:else if !fileDetails}<p role="status">{m.data_file_details_loading()}</p>{/if}
-    {:else if selectedGroup.type === 'airspace' || selectedGroup.type === 'waypoints'}
-      <dl>
-        <div>
-          <dt>{m.data_source()}</dt>
-          <dd>{m.data_imported()}</dd>
-        </div>
-        {#if selectedEnabled && selectedSource.type === 'active' && ('airspaceCount' in selectedSource || 'waypointCount' in selectedSource)}
-          <div>
-            <dt>{selectedGroup.label}</dt>
-            <dd>
-              {'airspaceCount' in selectedSource
-                ? selectedSource.airspaceCount
-                : selectedSource.waypointCount}
-            </dd>
-          </div>
-        {/if}
-      </dl>
-    {/if}
-    {#if selectedEnabled && selectedSource.type === 'unavailable'}
-      <p class="error">{metadata(selectedSource, selectedGroup.type)}</p>
-    {:else if selectedEnabled && selectedSource.type === 'active' && 'waypointCount' in selectedSource && selectedSource.warnings.length}
-      <ul class="diagnostics">
-        {#each selectedSource.warnings as warning (warning)}
-          <li>
-            {warning.line === null
-              ? warning.message
-              : m.waypoints_warning_line({ line: warning.line, message: warning.message })}
-          </li>
-        {/each}
-      </ul>
-    {/if}
-    {#if downloadActionError}<p class="error" role="alert">{downloadActionError}</p>{/if}
-    {#if selectedDownload}<p role="status">{downloadStatus(selectedDownload)}</p>{/if}
-    {#if selectedDownloadEntry}
-      <Button
-        loading={updatePending}
-        disabled={downloads === null ||
-          downloadError ||
-          (selectedDownload && selectedDownload.type !== 'failed')}
-        size="large"
-        style="width: 100%; margin-block-end: var(--space-4)"
-        onclick={() => startUpdates([selectedDownloadEntry.path])}
-      >
-        {selectedSource.type === 'unavailable' ? m.data_download_again() : m.data_update()}
-      </Button>
-    {/if}
-    <Button
-      disabled={activation.pending}
-      variant="destructive-outline"
-      size="large"
-      style="width: 100%"
-      onclick={() => {
+    <DataFileDetails
+      type={selectedGroup.type}
+      typeLabel={selectedGroup.label}
+      source={selectedSource}
+      enabled={!!selectedEnabled}
+      {activation}
+      details={fileDetails}
+      onRetryDetails={() => installedFiles.retry()}
+      downloadError={downloadActionError}
+      downloadStatus={selectedDownload && downloadStatus(selectedDownload, catalogEntries)}
+      downloadPending={updatePending}
+      downloadDisabled={downloads === null ||
+        downloadError ||
+        (!!selectedDownload && selectedDownload.type !== 'failed')}
+      onDownload={selectedDownloadEntry && (() => startUpdates([selectedDownloadEntry.path]))}
+      onRemove={() => {
         detailsOpen = false;
         error = '';
         removeOpen = true;
       }}
-    >
-      {m.data_remove()}
-    </Button>
+    />
   {/if}
 </SheetDialog>
 
 <ConfirmDialog
   bind:open={removeOpen}
   title={m.waypoints_remove_title({
-    name: selected ? displayName({ sourceName: selected.name }, selected.type) : '',
+    name: selected ? displayName(selected.name, selected.type) : '',
   })}
   description={m.data_remove_description()}
   cancelLabel={m.cancel()}
@@ -848,46 +583,37 @@
     padding: 0;
     list-style: none;
   }
-  .file-row {
-    min-width: 0;
-    width: 100%;
-    border: 0;
-    background: transparent;
-    color: inherit;
-    text-align: start;
-    cursor: pointer;
+  .update-notice {
     display: flex;
     align-items: center;
     gap: var(--space-5);
-    min-height: var(--target-min);
-    padding-block: 10px;
-    padding-inline: calc(var(--space-6) + var(--card-safe-area-start))
-      calc(var(--space-5) + var(--card-safe-area-end));
-  }
-  .files > li {
-    display: flex;
-    align-items: center;
-  }
-  div.file-row {
-    cursor: default;
-  }
-  .download-action {
-    padding-inline-end: calc(var(--space-5) + var(--card-safe-area-end));
-  }
-  .download-status {
-    display: block;
-    color: var(--color-text-muted);
-    font: 500 15px/1.4 var(--font-ui);
-  }
-  .update-available {
-    color: var(--color-text);
-  }
-  .update-notice {
+    width: 100%;
     min-height: 56px;
     padding-block: 12px;
+    padding-inline: calc(var(--space-6) + var(--card-safe-area-start))
+      calc(var(--space-5) + var(--card-safe-area-end));
+    border: 0;
+    background: transparent;
+    color: inherit;
     font: var(--text-row-label);
+    text-align: start;
+    cursor: pointer;
+  }
+  .update-notice:active {
+    background: var(--color-control-surface-raised-pressed);
+  }
+  .update-notice:focus-visible {
+    outline: 2px solid var(--color-focus-ring);
+    outline-offset: -2px;
+  }
+  .update-notice .description {
+    min-width: 0;
+    flex: 1;
   }
   .update-notice .type-icon {
+    flex: 0 0 auto;
+    color: var(--color-text-muted);
+    font-size: 24px;
     line-height: 1;
   }
   .update-notice .i-mdi-arrow-down-circle-outline {
@@ -897,69 +623,6 @@
     .data-library :global(.update-notice-card:first-child) {
       margin-block-start: calc(-1 * var(--space-4));
     }
-  }
-  .download-status.active {
-    color: var(--color-action-primary-surface);
-  }
-  .download-failed .download-status,
-  .download-failed .type-icon {
-    color: var(--color-error-text);
-  }
-  progress {
-    width: 100%;
-    height: 6px;
-    appearance: none;
-    border: 0;
-    border-radius: 3px;
-    overflow: hidden;
-    background: var(--color-separator);
-  }
-  progress::-webkit-progress-bar {
-    background: var(--color-separator);
-  }
-  progress::-webkit-progress-value {
-    background: var(--color-action-primary-surface);
-  }
-  progress::-moz-progress-bar {
-    background: var(--color-action-primary-surface);
-  }
-  .files > li + li {
-    border-block-start: 1px solid var(--color-separator);
-  }
-  .type-icon {
-    flex: 0 0 auto;
-    font-size: 24px;
-    color: var(--color-text-muted);
-  }
-  .description {
-    min-width: 0;
-    flex: 1;
-  }
-  .name {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: var(--space-2);
-    --status-pill-font-size: 13px;
-  }
-  .filename {
-    overflow-wrap: anywhere;
-    font: var(--text-row-label);
-  }
-  .metadata {
-    display: block;
-    color: var(--color-text-muted);
-    font: 400 15px/1.4 var(--font-ui);
-  }
-  .disabled .filename {
-    color: var(--color-text-muted);
-  }
-  .disabled .type-icon {
-    color: var(--color-text-faint);
-  }
-  .unavailable .type-icon,
-  .unavailable .metadata:not(.installed-metadata) {
-    color: var(--color-error-text);
   }
   .empty {
     padding-block: var(--space-8);
@@ -974,89 +637,7 @@
     color: var(--color-text);
     font: var(--text-row-label);
   }
-  button.file-row:active {
-    background: var(--color-control-surface-raised-pressed);
-  }
-  .file-row:focus-visible {
-    outline: 2px solid var(--color-focus-ring);
-    outline-offset: -2px;
-  }
-  dl {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: var(--space-4);
-  }
-  dt {
-    color: var(--color-text-muted);
-  }
-  dd {
-    margin: 0;
-    font: 500 17px/1.35 var(--font-ui);
-  }
-  .diagnostics {
-    list-style: disc;
-    padding-inline-start: var(--space-5);
-    margin-block: var(--space-4);
-    overflow-wrap: anywhere;
-  }
   .error {
     color: var(--color-error-text);
-  }
-  .activation {
-    display: flex;
-    align-items: center;
-    gap: var(--space-4);
-    margin-block: var(--space-4);
-    padding-block: var(--space-4);
-    border-block: 1px solid var(--color-separator);
-    cursor: pointer;
-  }
-  .activation strong {
-    font: var(--text-row-label);
-  }
-  .activation-control {
-    display: grid;
-    width: 28px;
-    height: 28px;
-    flex-shrink: 0;
-  }
-  .activation input {
-    grid-area: 1 / 1;
-    width: 100%;
-    height: 100%;
-    margin: 0;
-    opacity: 0;
-    cursor: pointer;
-  }
-  .activation-check {
-    grid-area: 1 / 1;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    border: 2px solid var(--color-border-strong);
-    border-radius: 3px;
-    background: var(--color-card-surface);
-    color: var(--color-white);
-    pointer-events: none;
-  }
-  .activation-check > span {
-    font-size: 20px;
-    opacity: 0;
-  }
-  .activation input:checked + .activation-check {
-    border-color: var(--color-action-primary-surface);
-    background: var(--color-action-primary-surface);
-  }
-  .activation input:checked + .activation-check > span {
-    opacity: 1;
-  }
-  .activation input:focus-visible + .activation-check {
-    outline: 2px solid var(--color-focus-ring);
-    outline-offset: 2px;
-  }
-  @media (min-width: 545px) {
-    dl {
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-    }
   }
 </style>

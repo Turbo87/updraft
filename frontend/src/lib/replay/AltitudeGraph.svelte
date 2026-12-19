@@ -1,26 +1,36 @@
 <!--
 @component
-The altitudes of the complete flight. The played part has the color of the replay.
+The altitudes of the flight, as the scrub bar. The played part has the color of the replay.
 
 The drawing continues to the sides of the card, beyond the start and the end of the flight.
 -->
 
 <script lang="ts">
+  import type { HTMLAttributes } from 'svelte/elements';
   import type { ReplayProfile } from '#lib/client/index.js';
+  import type { TimeWindow } from './scrubber.svelte';
+
+  import { cubicOut } from 'svelte/easing';
+  import { prefersReducedMotion, Tween } from 'svelte/motion';
 
   import { altitudeAt } from './altitude-profile';
 
-  type Props = {
+  /** The other attributes belong to the graph element. */
+  type Props = HTMLAttributes<HTMLDivElement> & {
     profile: ReplayProfile;
     /** The replay clock in Unix milliseconds. */
     clock: number;
+    /** The time at the finger or the target of a seek in Unix milliseconds, or `null`. */
+    target: number | null;
+    /** The visible part of the flight. A change is animated. */
+    window: TimeWindow;
     /** The space between each side of the graph and the ends of the flight, in CSS pixels. */
     inset: number;
     /** Whether the graph has times below its line. */
     showTimes: boolean;
   };
 
-  let { profile, clock, inset, showTimes }: Props = $props();
+  let { profile, clock, target, window, inset, showTimes, ...attributes }: Props = $props();
 
   /** The steps between two times below the graph, in milliseconds. */
   const LABEL_STEPS = [1, 2, 5, 10, 15, 30, 60, 120, 180, 240, 360].map((it) => it * 60_000);
@@ -38,13 +48,25 @@ The drawing continues to the sides of the card, beyond the start and the end of 
   let labelWidth = $state(0);
   let labelHeight = $state(0);
 
-  /** The length of the flight in milliseconds. A file with only one fix has a length of 0. */
-  const span = $derived(Math.max(profile.end - profile.start, 1));
-  const altitudes = $derived(profile.points.map(({ altitudeMeters }) => altitudeMeters));
-  const low = $derived(altitudes.length > 0 ? Math.min(...altitudes) : 0);
-  const range = $derived(Math.max(Math.max(...altitudes) - low, MIN_ALTITUDE_RANGE));
-  const scale = $derived(Math.max(0, width - 2 * inset) / span);
-  const verticalScale = $derived(Math.max(0, height - TOP - BOTTOM) / range);
+  /** The visible times, and the altitudes of the flight in them. */
+  const view = $derived.by(() => {
+    let { start, span } = window;
+    let altitudes = profile.points
+      .filter((it) => it.unixMilliseconds > start && it.unixMilliseconds < start + span)
+      .map(({ altitudeMeters }) => altitudeMeters);
+    for (let time of [start, start + span]) {
+      let altitude = altitudeAt(profile, time);
+      if (altitude !== null) altitudes.push(altitude);
+    }
+    let low = altitudes.length > 0 ? Math.min(...altitudes) : 0;
+    return { start, span, low, range: Math.max(Math.max(...altitudes) - low, MIN_ALTITUDE_RANGE) };
+  });
+  const shown = Tween.of(() => view, {
+    duration: () => (prefersReducedMotion.current ? 0 : 180),
+    easing: cubicOut,
+  });
+  const scale = $derived(Math.max(0, width - 2 * inset) / shown.current.span);
+  const verticalScale = $derived(Math.max(0, height - TOP - BOTTOM) / shown.current.range);
 
   /** The altitudes as path coordinates, in seconds since the start and meters. */
   const line = $derived(
@@ -53,8 +75,9 @@ The drawing continues to the sides of the card, beyond the start and the end of 
   const area = $derived.by(() => {
     let [first] = profile.points;
     if (!first) return '';
-    let margin = span / 1000;
-    let { start, firstFix } = profile;
+    let { start, end, firstFix } = profile;
+    // A file with only one fix has a length of 0.
+    let margin = Math.max(end - start, 1) / 1000;
     let left = firstFix !== null && firstFix > start ? seconds(firstFix) : -margin;
     return `M${left},${FLOOR}V${first.altitudeMeters}L${line}H${2 * margin}V${FLOOR}Z`;
   });
@@ -69,11 +92,11 @@ The drawing continues to the sides of the card, beyond the start and the end of 
 
   const labels = $derived.by(() => {
     if (!showTimes || scale === 0 || labelWidth === 0) return [];
-    let { start, end } = profile;
+    let { start, span } = shown.current;
     let step =
       LABEL_STEPS.find((value) => value * scale >= 1.5 * labelWidth) ?? LABEL_STEPS.at(-1)!;
     let first = Math.ceil(start / step) * step;
-    let count = Math.max(0, Math.floor((end - first) / step) + 1);
+    let count = Math.max(0, Math.floor((start + span - first) / step) + 1);
     return Array.from({ length: count }, (_, index) => first + index * step).filter(hasSpace);
   });
 
@@ -82,27 +105,33 @@ The drawing continues to the sides of the card, beyond the start and the end of 
   }
 
   function x(unixMilliseconds: number): number {
-    return inset + (unixMilliseconds - profile.start) * scale;
+    return inset + (unixMilliseconds - shown.current.start) * scale;
   }
 
   function y(altitudeMeters: number): number {
-    return height - BOTTOM - (altitudeMeters - low) * verticalScale;
+    return height - BOTTOM - (altitudeMeters - shown.current.low) * verticalScale;
   }
 
-  /** A time needs space below the line of the graph and beside the mark. */
+  /** A time needs space below the line of the graph and beside the marks. */
   function hasSpace(time: number): boolean {
     let left = x(time);
     let half = labelWidth / 2 + 4;
-    if (left < half + 4 || left > width - half - 4 || Math.abs(x(clock) - left) < half) {
-      return false;
-    }
+    if (left < half + 4 || left > width - half - 4) return false;
+    if ([clock, target].some((it) => it !== null && Math.abs(x(it) - left) < half)) return false;
     let bottom = height - labelHeight - 3;
     let near = profile.points.filter((it) => Math.abs(x(it.unixMilliseconds) - left) <= half);
     return near.length > 0 && near.every(({ altitudeMeters }) => y(altitudeMeters) < bottom);
   }
 </script>
 
-<div class="graph" bind:clientWidth={width} bind:clientHeight={height}>
+{#snippet mark(time: number, name: string)}
+  <div class={['mark', name]} style:transform="translateX({x(time)}px)">
+    <span style:transform="translateY({y(altitudeAt(profile, time) ?? shown.current.low)}px)"
+    ></span>
+  </div>
+{/snippet}
+
+<div {...attributes} class="graph" bind:clientWidth={width} bind:clientHeight={height}>
   <svg aria-hidden="true" {width} {height}>
     <clipPath id="{uid}-played">
       <rect width={Math.max(0, x(clock))} {height} />
@@ -131,9 +160,8 @@ The drawing continues to the sides of the card, beyond the start and the end of 
       {new Date(time).toISOString().slice(11, 16)}
     </span>
   {/each}
-  <div class="mark" style:transform="translateX({x(clock)}px)">
-    <span style:transform="translateY({y(altitudeAt(profile, clock) ?? low)}px)"></span>
-  </div>
+  {#if x(clock) >= 0 && x(clock) <= width}{@render mark(clock, 'playhead')}{/if}
+  {#if target !== null}{@render mark(target, 'target')}{/if}
 </div>
 
 <style>
@@ -145,6 +173,15 @@ The drawing continues to the sides of the card, beyond the start and the end of 
       --graph-radius,
       calc(var(--radius-sheet) - 2px) calc(var(--radius-sheet) - 2px) 0 0
     );
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+    cursor: pointer;
+  }
+
+  .graph:focus-visible {
+    outline: 2px solid var(--color-focus-ring);
+    outline-offset: -2px;
   }
 
   svg {
@@ -225,5 +262,17 @@ The drawing continues to the sides of the card, beyond the start and the end of 
     border: 3px solid var(--color-map-overlay-text);
     border-radius: 50%;
     background: var(--color-map-overlay-surface);
+  }
+
+  .target {
+    background: var(--accent-line);
+  }
+
+  .target span {
+    top: -9px;
+    left: -7.5px;
+    width: 18px;
+    height: 18px;
+    border-color: var(--accent-line);
   }
 </style>

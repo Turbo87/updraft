@@ -18,7 +18,7 @@ impl Core {
     }
 }
 
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct GetTask;
 
 impl Sealed for GetTask {}
@@ -30,7 +30,7 @@ impl Input for GetTask {
     }
 }
 
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct ChangeTask(pub crate::TaskCommand);
 
 impl Sealed for ChangeTask {}
@@ -50,7 +50,7 @@ impl Input for ChangeTask {
     }
 }
 
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct RestoreTask(pub crate::Task);
 
 impl Sealed for RestoreTask {}
@@ -64,7 +64,7 @@ impl Input for RestoreTask {
     }
 }
 
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct SetTaskSaveFailed(pub bool);
 
 impl Sealed for SetTaskSaveFailed {}

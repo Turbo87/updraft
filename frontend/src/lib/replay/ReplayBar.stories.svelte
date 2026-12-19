@@ -9,6 +9,7 @@
   const status: ReplayStatus = {
     fileName: 'Flight.igc',
     unixMilliseconds: Date.UTC(2026, 6, 4, 12, 39, 32),
+    seek: null,
     playback: 'playing',
     speed: 1,
   };
@@ -23,6 +24,8 @@
       onPlayingChange: () => {},
       onStep: () => {},
       onSpeedChange: () => {},
+      onSeek: () => {},
+      altitudeUnit: 'm',
       onStop: () => {},
       onCoverChange: () => {},
     },
@@ -31,6 +34,10 @@
 
 <Story name="Playing" />
 <Story name="Fast" args={{ status: { ...status, speed: 50 } }} />
+<Story
+  name="Seeking"
+  args={{ status: { ...status, seek: { target: profile.start + 60 * 60_000, percent: 60 } } }}
+/>
 <Story name="Paused" args={{ status: { ...status, playback: 'paused' } }} />
 <Story
   name="End of file"

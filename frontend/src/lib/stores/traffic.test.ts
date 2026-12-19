@@ -132,6 +132,7 @@ describe('TrafficStore', () => {
         value: {
           fileName: 'Flight.igc',
           unixMilliseconds: 1_783_168_772_000 + seconds * 1000,
+          seek: null,
           playback: 'playing',
           speed: 50,
         },

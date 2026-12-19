@@ -12,7 +12,7 @@ pub(crate) mod private {
 ///
 /// Only this crate implements the trait. Each input type is next to its implementation, in
 /// `core` or in one of its submodules.
-pub trait Input: private::Sealed + Send + 'static {
+pub trait Input: private::Sealed + Clone + Send + 'static {
     type Response: Send + 'static;
 
     #[doc(hidden)]

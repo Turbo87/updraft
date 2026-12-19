@@ -1032,7 +1032,7 @@ impl Core {
 /// core has no external devices, and its time starts at zero. A running water dump continues.
 ///
 /// Both cores give the installed airspace and waypoints the same generations.
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct CopySetup;
 
 impl Sealed for CopySetup {}
@@ -1040,28 +1040,61 @@ impl Sealed for CopySetup {}
 impl Input for CopySetup {
     type Response = Core;
     fn apply_to(self, core: &mut Core, _: Timestamp) -> Update<Core> {
-        let settings = SettingsSnapshot {
-            settings: core.settings,
-            external_devices: Vec::new(),
-        };
-        let aircraft = core.aircraft.clone();
-        let airspace = core.airspace.clone();
-        let mut copy = Core::with_stored_state(settings, aircraft, core.pilots.clone(), airspace);
-        copy.glide_performance = core.glide_performance.clone();
-        copy.load = core.load;
+        let mut copy = core.copy_setup(Vec::new());
         copy.water_dumped_until = core.water_dumped_until.map(|_| Timestamp::default());
-        copy.apply_glide_performance();
-        copy.qnh = core.qnh;
-        copy.waypoints = core.waypoints.clone();
-        copy.waypoint_generation = core.waypoint_generation;
-        copy.flarmnet = core.flarmnet.clone();
-        copy.recent_targets = core.recent_targets.clone();
-        let pins = copy.pinned_targets.restore(core.pinned_targets.saved());
-        pins.expect("the saved pins of a core should be valid");
-        let task = copy.task.restore(core.task.route().clone());
-        task.expect("the task route of a core should be valid");
-        copy.navigation_target = core.navigation_target.clone();
-        copy.stop_task_navigation_below_two_points();
         Update::empty().with_response(copy)
+    }
+}
+
+/// Returns a new core for another run from time zero, with the choices that this core has received.
+///
+/// Send it to a core that receives the inputs of the pilot, but no flight data. In contrast to
+/// [`CopySetup`], the new core keeps the external devices and the task point that the pilot
+/// selected. A water dump continues only if it has run since time zero. A later dump ends, and the
+/// water is the amount from before it.
+#[derive(Clone, Debug)]
+pub struct RestartWithSetup;
+
+impl Sealed for RestartWithSetup {}
+
+impl Input for RestartWithSetup {
+    type Response = Core;
+    fn apply_to(self, core: &mut Core, _: Timestamp) -> Update<Core> {
+        let mut copy = core.copy_setup(core.external_devices.device_configs());
+        copy.water_dumped_until = core
+            .water_dumped_until
+            .filter(|since| *since == Timestamp::default());
+        if let Some(id) = core.task.snapshot().target {
+            let selected = copy.task.change(crate::TaskCommand::Select { id });
+            selected.expect("the target of a task should be one of its points");
+        }
+        Update::empty().with_response(copy)
+    }
+}
+
+impl Core {
+    /// Creates a core with the setup of this core, without flight data and without a water dump.
+    fn copy_setup(&self, external_devices: Vec<crate::ExternalDeviceConfig>) -> Self {
+        let settings = SettingsSnapshot {
+            settings: self.settings,
+            external_devices,
+        };
+        let aircraft = self.aircraft.clone();
+        let airspace = self.airspace.clone();
+        let mut copy = Self::with_stored_state(settings, aircraft, self.pilots.clone(), airspace);
+        copy.glide_performance = self.glide_performance.clone();
+        copy.load = self.load;
+        copy.apply_glide_performance();
+        copy.qnh = self.qnh;
+        copy.waypoints = self.waypoints.clone();
+        copy.waypoint_generation = self.waypoint_generation;
+        copy.flarmnet = self.flarmnet.clone();
+        copy.recent_targets = self.recent_targets.clone();
+        copy.pinned_targets = self.pinned_targets.without_reports();
+        let task = copy.task.restore(self.task.route().clone());
+        task.expect("the task route of a core should be valid");
+        copy.navigation_target = self.navigation_target.clone();
+        copy.stop_task_navigation_below_two_points();
+        copy
     }
 }

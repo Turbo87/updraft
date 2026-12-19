@@ -66,8 +66,8 @@ export class TrailStore {
   }
 
   /**
-   * Removes the trail when the page shows another mode. Two modes can have the same recording
-   * start, so the next `trail` topic must fetch the resource again.
+   * Removes the trail when the page shows another mode or after a seek. The recording start can be
+   * the same as before, so the next `trail` topic must fetch the resource again.
    */
   clear(): void {
     this.#pending = null;

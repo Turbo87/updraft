@@ -71,7 +71,7 @@ pub use position_jump::{PositionCheck, PositionJumpCheck};
 pub use qnh::{InvalidQnh, Qnh};
 pub use recording::{FlightBoundaryQuestion, Sample, StoredSample};
 pub use relative_altitude_distance::{InvalidRelativeAltitudeDistance, RelativeAltitudeDistance};
-pub use replay::{Playback, ReplayStatus};
+pub use replay::{Playback, ReplaySeek, ReplayStatus};
 pub use sensor_fusion::{FusionInputs, SensorFusion};
 pub use settings::{
     AltitudeUnit, CenterOfGravityUnit, ClimbAverageMethod, DistanceUnit, HillshadeDirection,

@@ -77,7 +77,7 @@ impl Input for SetNavigationTarget {
     }
 }
 
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct GetNavigationTarget;
 
 impl Sealed for GetNavigationTarget {}
@@ -89,7 +89,7 @@ impl Input for GetNavigationTarget {
     }
 }
 
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct RestoreNavigationTarget(pub Option<crate::NavigationTarget>);
 
 impl Sealed for RestoreNavigationTarget {}
@@ -180,7 +180,7 @@ impl Input for PinnedTargetElevation {
     }
 }
 
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct GetRecentTargets;
 
 impl Sealed for GetRecentTargets {}
@@ -192,7 +192,7 @@ impl Input for GetRecentTargets {
     }
 }
 
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct RestoreRecentTargets(pub Vec<crate::NavigationTarget>);
 
 impl Sealed for RestoreRecentTargets {}

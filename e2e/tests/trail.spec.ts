@@ -1,28 +1,10 @@
 import type { Page } from '@playwright/test';
 import type { GeoJSONSource } from 'maplibre-gl';
 import type { Trail } from '#lib/protocol/generated/Trail';
-import type { TrailSample } from '#lib/protocol/generated/TrailSample';
 
 import { expect } from '@playwright/test';
 
-import { test } from './app';
-
-const RECORDING_START = 1_767_268_800_000;
-
-function sample(seconds: number): TrailSample {
-  return {
-    unixMilliseconds: RECORDING_START + seconds * 1_000,
-    position: { latitudeDegrees: 50.823 + seconds / 1_000, longitudeDegrees: 6.186 },
-    altitudeMslMeters: 1_000,
-    altitudeAglMeters: 800,
-    varioMetersPerSecond: 1,
-    verticalSpeedMetersPerSecond: 0.5,
-    nettoMetersPerSecond: 1,
-    relativeVarioMetersPerSecond: 1,
-    estimatedNettoMetersPerSecond: 1,
-    estimatedRelativeVarioMetersPerSecond: 1,
-  };
-}
+import { RECORDING_START, test, trailSample } from './app';
 
 test('restores the trail after a reload and continues it with topic samples', async ({
   page,
@@ -36,7 +18,7 @@ test('restores the trail after a reload and continues it with topic samples', as
 
   await page.reload();
   await page.waitForFunction(() => '__updraftFake' in window);
-  await app.setFlightRecording([0, 1, 2].map(sample));
+  await app.setFlightRecording([0, 1, 2].map(trailSample));
   await app.emit({ topic: 'trail', value: trail(2) });
   await expect.poll(() => readTrailIds(page)).toEqual([1, 2]);
 
@@ -47,7 +29,7 @@ test('restores the trail after a reload and continues it with topic samples', as
 function trail(seconds: number): Trail {
   return {
     recordingStart: RECORDING_START,
-    sample: sample(seconds),
+    sample: trailSample(seconds),
     maxAltitudeMslMeters: 1_000,
     maxAltitudeAglMeters: 800,
   };

@@ -50,7 +50,7 @@ import { Channel, convertFileSrc, invoke } from '@tauri-apps/api/core';
 type ArrivalNotification =
   { type: 'ready'; generation: number; revision: number } | { type: 'failed' };
 
-/** The first message for each mode has the type `state`. */
+/** The first message for each mode has the type `state`, and so does the message after a seek. */
 type TopicMessage = { type: 'state'; mode: number; topics: Topic[] } | ({ type: 'topic' } & Topic);
 
 /** Invokes the concrete Tauri commands that form the frontend shell boundary. */
@@ -250,6 +250,10 @@ export class TauriClient implements UpdraftClient {
     return this.#invoke('set_replay_speed', { speed });
   }
 
+  seekReplay(unixMilliseconds: number): Promise<void> {
+    return this.#invoke('seek_replay', { unixMilliseconds });
+  }
+
   stopReplay(): Promise<void> {
     return this.#invoke('stop_replay');
   }
@@ -433,8 +437,12 @@ export class TauriClient implements UpdraftClient {
     let channel = new Channel<TopicMessage>();
     channel.onmessage = (message) => {
       let topics = message.type === 'state' ? message.topics : [message];
-      if (message.type === 'state') this.#mode = message.mode;
-      onTopics(topics, message.type === 'state');
+      let update: Parameters<TopicListener>[1] = 'topic';
+      if (message.type === 'state') {
+        update = message.mode === this.#mode ? 'seek' : 'mode';
+        this.#mode = message.mode;
+      }
+      onTopics(topics, update);
       topics.forEach((topic) => this.#confirmReplayClock(topic));
     };
 

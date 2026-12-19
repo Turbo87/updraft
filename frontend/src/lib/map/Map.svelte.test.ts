@@ -1269,9 +1269,18 @@ it('keeps the received ownship position without dead reckoning', async () => {
   expectCenter(map, [position.longitudeDegrees, position.latitudeDegrees]);
 });
 
-it('keeps the received position while a replay is paused and continues with the mode clock', async () => {
+it.each<[string, Partial<ReplayStatus>]>([
+  ['is paused', { playback: 'paused' }],
+  ['seeks', { seek: { target: 60_000, percent: 0 } }],
+])('keeps the received position while a replay %s and then continues', async (_, change) => {
   let { map, view } = await renderLoadedMap();
-  let replay: ReplayStatus = { fileName: '', unixMilliseconds: 0, playback: 'playing', speed: 1 };
+  let replay: ReplayStatus = {
+    fileName: '',
+    unixMilliseconds: 0,
+    seek: null,
+    playback: 'playing',
+    speed: 1,
+  };
   await view.rerender({ replay });
   await useFakeFrames();
   await view.rerender({ instruments: movingInstruments });
@@ -1279,7 +1288,7 @@ it('keeps the received position while a replay is paused and continues with the 
   await vi.advanceTimersByTimeAsync(496);
   expectCenter(map, reckonedCenter(0.496));
 
-  await view.rerender({ replay: { ...replay, playback: 'paused' } });
+  await view.rerender({ replay: { ...replay, ...change } });
   await vi.advanceTimersByTimeAsync(4800);
   expectCenter(map, reckonedCenter(0));
 
@@ -1290,7 +1299,13 @@ it('keeps the received position while a replay is paused and continues with the 
 
 it('moves only to received positions while a replay is faster than the flight', async () => {
   let { map, view } = await renderLoadedMap();
-  let replay: ReplayStatus = { fileName: '', unixMilliseconds: 0, playback: 'playing', speed: 2 };
+  let replay: ReplayStatus = {
+    fileName: '',
+    unixMilliseconds: 0,
+    seek: null,
+    playback: 'playing',
+    speed: 2,
+  };
   await useFakeFrames();
   await view.rerender({ replay });
   await view.rerender({ instruments: movingInstruments });
@@ -1304,7 +1319,13 @@ it('moves only to received positions while a replay is faster than the flight', 
 
 it('moves the symbol immediately after a position that arrived during a pause', async () => {
   let { map, view } = await renderLoadedMap();
-  let replay: ReplayStatus = { fileName: '', unixMilliseconds: 0, playback: 'paused', speed: 1 };
+  let replay: ReplayStatus = {
+    fileName: '',
+    unixMilliseconds: 0,
+    seek: null,
+    playback: 'paused',
+    speed: 1,
+  };
   await useFakeFrames();
   await view.rerender({ replay });
   await vi.advanceTimersByTimeAsync(4800);
@@ -1349,7 +1370,13 @@ it('reports the visible area only in normal mode', async () => {
   await view.rerender({ modeNumber: 1 });
   expect(setViewport).toHaveBeenCalledTimes(1);
 
-  let replay: ReplayStatus = { fileName: '', unixMilliseconds: 0, playback: 'playing', speed: 1 };
+  let replay: ReplayStatus = {
+    fileName: '',
+    unixMilliseconds: 0,
+    seek: null,
+    playback: 'playing',
+    speed: 1,
+  };
   await view.rerender({ modeNumber: 2, replay });
   expect(setViewport).toHaveBeenCalledTimes(1);
 

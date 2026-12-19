@@ -143,3 +143,13 @@ fn discarded_recording_has_no_contest() {
     core.apply(calculated(UTC), at(1));
     assert_none!(current_contest(&core));
 }
+
+#[test]
+fn result_with_a_later_fix_than_the_recording_is_ignored() {
+    let mut core = Core::new(SettingsSnapshot::default());
+    core.apply(utc_fix(UTC), at(0));
+    let mut late = calculated(UTC);
+    late.result.last_fix = UTC + 1_000;
+
+    assert_eq!(contest_topics(core.apply(late, at(1)).effects), []);
+}

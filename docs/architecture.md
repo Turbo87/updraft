@@ -97,7 +97,8 @@ up the terrain elevation at new positions before it completes the input response
 A new subscriber immediately receives the current value of every topic.
 
 The topic router is the only sender of topics to the webview. Its first message to a page
-has the current value of every topic, and the frontend applies them in one update. The
+has the current value of every topic, and the frontend applies them in one update. A page gets the
+same message after a seek of a replay. The
 driver adds the topics to its queue and never waits for the webview. The router thread
 sends them in order and discards the waiting topics of a page or a mode that another one
 has replaced.
@@ -109,7 +110,16 @@ returns this core with the setup of normal mode and without flight data. `Player
 the device clock and supplies the recorded data as one device. It moves the
 [mode clock](adr/0009-each-mode-has-its-own-clock.md) in steps that depend only on the
 file. The webview confirms each clock of the `replay` topic, and the mode clock waits when it
-is too far ahead. The callbacks of this driver save nothing. It has its own terrain reader and its own
+is too far ahead.
+
+A seek applies the skipped steps without a wait. The driver sends no other topics to the webview
+in this time, and then the full state in one message. Inputs wait until the end of the seek, and a
+new seek replaces the running one. To go back, the driver replaces its core and plays the file again
+from the start. The new core comes from a second core, which receives each input of the pilot and no
+data of the file. `RestartWithSetup` returns it. When the terrain files change in the meantime, the
+driver starts again, because one result must not use two versions of the terrain.
+
+The callbacks of this driver save nothing. It has its own terrain reader and its own
 contest thread, and its trail exists only in memory.
 
 `Modes` owns both drivers. A switch starts a new topic stream, whose first message has the

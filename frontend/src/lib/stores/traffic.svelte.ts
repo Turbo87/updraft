@@ -57,8 +57,8 @@ export class TrafficStore {
   }
 
   /**
-   * Removes the trails when the page shows another mode. Two modes can have the same target, but
-   * their clocks are different.
+   * Removes the trails when the page shows another mode or after a seek. The target can be the same as
+   * before, but its clock is different.
    */
   clearTrails(): void {
     this.trails = new TrafficTrails();

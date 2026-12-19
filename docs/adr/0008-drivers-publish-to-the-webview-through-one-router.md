@@ -35,6 +35,9 @@ before it, because Tauri has a queue of its own.
   crashed. The webview therefore confirms each clock of a replay, and the mode clock
   waits when it is 10 s ahead. This wait is harmless, because the mode clock also
   supplies the timestamps of the inputs.
+- A seek of a replay applies hours of flight data in a short time. Its topics would fill the
+  same queue. During a seek, the webview therefore gets only the status of the replay. At the
+  end, it gets the full state of the mode in one message, as after a switch.
 - A switch discards the topics of the previous mode that still wait in the queue.
 - `Channel::send()` of Tauri 2.13 only adds the message to another queue without a
   limit. The router cannot discard a message there. Tauri keeps the order, so these

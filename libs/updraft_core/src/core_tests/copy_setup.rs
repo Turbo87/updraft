@@ -1,8 +1,9 @@
 use super::super::*;
 use super::support::*;
 use crate::{
-    AirspaceCatalog, ChangeLoad, ChangeTask, CopySetup, LoadChange, NavigationTarget, PinTarget,
-    ReplaceWaypointCatalog, SetNavigationTarget, TaskCommand, WaypointCatalog,
+    AirspaceCatalog, ChangeLoad, ChangeTask, ConnectionSpec, CopySetup, LoadChange,
+    NavigationTarget, PinTarget, ReplaceWaypointCatalog, RestartWithSetup, SetNavigationTarget,
+    TaskCommand, UnpinTarget, WaypointCatalog,
 };
 use claims::{assert_none, assert_ok, assert_some, assert_some_eq};
 
@@ -142,4 +143,53 @@ fn running_water_dump_continues_from_the_start_of_the_copy() {
     copy.apply(Tick, at(10_000));
     core.apply(Tick, at(20_000));
     assert_eq!(copy.glide_performance.water, core.glide_performance.water);
+}
+
+/// Returns the pinned target IDs after the core pins a new target.
+fn pin_ids(core: &mut Core) -> Vec<u32> {
+    let pins = core.apply(PinTarget(waypoint("New", 54.)), at(0)).response;
+    assert_ok!(pins).iter().map(|pin| pin.id).collect()
+}
+
+#[test]
+fn restart_keeps_the_choices_of_the_pilot() {
+    let mut setup = core_in_flight().apply(CopySetup, at(0)).response;
+    let device = setup
+        .apply(
+            AddExternalDevice::new(ConnectionSpec::tcp("replay", 0)),
+            at(0),
+        )
+        .response;
+    let select = ChangeTask(TaskCommand::Select { id: 1 });
+    assert_ok!(setup.apply(select, at(5_000)).response);
+    assert_ok!(setup.apply(UnpinTarget(1), at(5_000)).response);
+
+    let mut restarted = setup.apply(RestartWithSetup, at(6_000)).response;
+
+    assert_eq!(restarted.topics(), setup.topics());
+    assert_some_eq!(restarted.task.snapshot().target, 1);
+    assert_eq!(pin_ids(&mut restarted), pin_ids(&mut setup));
+    restarted.apply(Bytes::new(device, RMC), at(0));
+    assert_some!(instruments(&restarted).gps);
+}
+
+#[test]
+fn restart_ends_a_dump_that_started_later_and_keeps_a_dump_from_the_start() {
+    let mut core = Core::new(SettingsSnapshot::default());
+    core.apply(fill(100.), at(0));
+    let dump = |running| SetWaterDump { running };
+    let mut setup = core.apply(CopySetup, at(0)).response;
+    let water = setup.glide_performance.water.clone();
+
+    setup.apply(dump(true), at(5_000));
+    for _ in 0..2 {
+        let restarted = setup.apply(RestartWithSetup, at(6_000)).response;
+        assert_none!(restarted.water_dumped_until);
+        assert_eq!(restarted.glide_performance.water, water);
+    }
+
+    core.apply(dump(true), at(0));
+    let mut setup = core.apply(CopySetup, at(3_000)).response;
+    let restarted = setup.apply(RestartWithSetup, at(6_000)).response;
+    assert_some_eq!(restarted.water_dumped_until, at(0));
 }

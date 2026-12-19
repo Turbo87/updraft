@@ -102,7 +102,8 @@ pub fn cancel_replay(opening: tauri::State<'_, ReplayOpening>) {
 /// Starts or pauses the shown replay. At the end of the file, the replay does not start.
 #[tauri::command]
 pub fn set_replay_playing(playing: bool, mode: CommandMode) {
-    mode.driver.set_playing(playing);
+    mode.driver
+        .control_player(move |player| player.set_playing(playing));
 }
 
 /// Advances the shown replay to the next GPS fix, or by 10 s when no fix arrives sooner.
@@ -110,13 +111,24 @@ pub fn set_replay_playing(playing: bool, mode: CommandMode) {
 /// Does nothing while the replay plays.
 #[tauri::command]
 pub fn step_replay(mode: CommandMode) {
-    mode.driver.step();
+    mode.driver.control_player(Player::step);
 }
 
 /// Changes the speed of the shown replay, as a multiple of the speed of the flight.
 #[tauri::command]
 pub fn set_replay_speed(speed: NonZeroU32, mode: CommandMode) {
-    mode.driver.set_speed(speed);
+    mode.driver
+        .control_player(move |player| player.set_speed(speed));
+}
+
+/// Moves the shown replay to the last data at or before a UTC in Unix milliseconds.
+///
+/// Does not wait for the end of the seek. The page then gets all topics in one message. A new seek
+/// replaces a running one, and all other commands except play, pause, and speed wait for the end.
+#[tauri::command]
+pub fn seek_replay(unix_milliseconds: i64, mode: CommandMode) {
+    mode.driver
+        .control_player(move |player| player.seek(unix_milliseconds));
 }
 
 /// Reports that the page has applied all topics up to a clock of the `replay` topic.
@@ -124,7 +136,8 @@ pub fn set_replay_speed(speed: NonZeroU32, mode: CommandMode) {
 /// The mode clock waits when it is too far ahead of this.
 #[tauri::command]
 pub fn confirm_replay_clock(unix_milliseconds: i64, mode: CommandMode) {
-    mode.driver.confirm_clock(unix_milliseconds);
+    mode.driver
+        .control_player(move |player| player.confirm_clock(unix_milliseconds));
 }
 
 /// Ends the replay and shows normal mode.
@@ -162,10 +175,10 @@ async fn show(
         terrain.overlay_elevation_lookups()
     };
     let elevation = elevations.sampler();
-    let mut core = modes.normal().send(CopySetup).await?;
+    let mut setup = modes.normal().send(CopySetup).await?;
     // The core accepts data only from a device. Nothing opens this connection.
     let device = AddExternalDevice::new(ConnectionSpec::tcp("replay", 0));
-    let device_id = core.apply(device, Timestamp::default()).response;
+    let device_id = setup.apply(device, Timestamp::default()).response;
 
     let (contest, record) = ContestWorker::new(&StoredRecording::default());
     let callbacks = Callbacks {
@@ -179,7 +192,7 @@ async fn show(
     };
     let player = Player::new(file_name, replay, device_id);
     let runtime = tauri::async_runtime::handle().inner().clone();
-    let driver = Driver::start_replay(core, callbacks, player, runtime)
+    let driver = Driver::start_replay(setup, callbacks, player, runtime)
         .context("failed to start the replay driver")?;
     let overlay = Overlay::new(driver.clone(), profile);
     let sample_elevation = move |sample: &updraft_core::Sample| elevation(sample.position);
@@ -188,7 +201,7 @@ async fn show(
         .context("failed to start the contest thread of the replay")?;
 
     modes.show(overlay);
-    driver.set_playing(true);
+    driver.control_player(|player| player.set_playing(true));
     tracing::info!("Replay started");
     Ok(())
 }

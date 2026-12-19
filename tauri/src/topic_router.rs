@@ -20,8 +20,8 @@ pub struct TopicRouter {
 #[derive(Clone, Debug, Serialize)]
 #[serde(tag = "type", rename_all = "camelCase")]
 pub enum TopicMessage {
-    /// The first message to a page. It has the current value of every topic, so that the page can
-    /// show them all in one update.
+    /// The first message to a page or of a mode, and the message after a seek of a replay. It has the
+    /// current value of every topic, so that the page can show them all in one update.
     State {
         /// The mode that the topics describe. The page names it in its commands.
         mode: ModeId,
@@ -55,6 +55,7 @@ impl TopicRouter {
     }
 
     /// Sends the current state and then each changed topic to a page, until a new page replaces it.
+    /// After a seek of a replay, the page gets the complete state again.
     ///
     /// The messages that still wait in the queue at that time are discarded.
     pub fn subscribe(

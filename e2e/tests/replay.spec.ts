@@ -3,11 +3,12 @@ import type { Topic } from '#lib/protocol/generated/Topic';
 
 import { expect } from '@playwright/test';
 
-import { test } from './app';
+import { RECORDING_START, test, trailSample } from './app';
 
 const REPLAY: ReplayStatus = {
   fileName: 'Flight.igc',
   unixMilliseconds: Date.UTC(2026, 6, 4, 12, 39, 32),
+  seek: null,
   playback: 'playing',
   speed: 1,
 };
@@ -119,4 +120,50 @@ test('replaces each device page during a replay', async ({ page, app }) => {
     await app.emit({ topic: 'replay', value: REPLAY });
     await expect(page.getByRole('heading', { name: 'Locked during a replay' })).toBeVisible();
   }
+});
+
+test('moves the replay with the altitude graph and loads the trail again', async ({
+  page,
+  app,
+}) => {
+  await app.open('/');
+  let trail = (seconds: number): Topic => ({
+    topic: 'trail',
+    value: {
+      recordingStart: RECORDING_START,
+      sample: trailSample(seconds),
+      maxAltitudeMslMeters: 500,
+      maxAltitudeAglMeters: 300,
+    },
+  });
+  let segments = () =>
+    page.evaluate(() => window.__updraftApp!.trail.segments.featureCollection().features.length);
+  await app.setFlightRecording([0, 1, 2, 3].map(trailSample));
+  await app.emitMode([{ topic: 'replay', value: REPLAY }, trail(3)]);
+  await expect.poll(segments).toBe(3);
+  await page.evaluate(() => (window.__updraftApp!.mapState.followMode = false));
+
+  let bar = page.getByRole('region', { name: 'Replay' });
+  let box = (await bar.getByRole('slider', { name: 'Replay position' }).boundingBox())!;
+  await page.mouse.move(box.x + 14, box.y + 20);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width / 2, box.y + 20);
+  expect(await app.replayCommands()).toEqual([]);
+  await page.mouse.up();
+  // The fake profile is from 10:04 to 15:04.
+  let target = Date.UTC(2026, 6, 4, 12, 34);
+  expect(await app.replayCommands()).toEqual([['seekReplay', target]]);
+
+  await app.emit({ topic: 'replay', value: { ...REPLAY, seek: { target, percent: 40 } } });
+  await expect(bar.getByText('Going to')).toBeVisible();
+  await expect(bar.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '40');
+  await app.setFlightRecording([0, 1].map(trailSample));
+  let replay = { ...REPLAY, unixMilliseconds: target };
+  await app.emitSeek([{ topic: 'replay', value: replay }, trail(1)]);
+
+  await expect(bar.getByText('Going to')).toBeHidden();
+  await expect(bar).toContainText('12:34:00');
+  await expect.poll(segments).toBe(1);
+  // The map stays where the pilot moved it, because the mode is the same.
+  expect(await page.evaluate(() => window.__updraftApp!.mapState.followMode)).toBe(false);
 });

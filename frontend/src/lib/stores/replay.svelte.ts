@@ -1,4 +1,4 @@
-import type { UpdraftClient } from '#lib/client/index.js';
+import type { ReplayProfile, UpdraftClient } from '#lib/client/index.js';
 import type { ReplayStatus } from '#lib/protocol/generated/ReplayStatus.js';
 import type { Topic } from '#lib/protocol/generated/Topic.js';
 
@@ -9,21 +9,40 @@ export type ReplayOpening = {
   failed: boolean;
 };
 
+type ReplayClient = Pick<UpdraftClient, 'openReplay' | 'cancelReplay' | 'getReplayProfile'>;
+
 export class ReplayStore {
-  #client: Pick<UpdraftClient, 'openReplay' | 'cancelReplay'>;
+  #client: ReplayClient;
   /** Identifies the latest call of `open()`, because an earlier one can complete later. */
   #attempt = 0;
+  /** Identifies the latest call of `loadProfile()`. */
+  #profileLoad = 0;
 
   /** The shown replay, or `null` in normal mode. */
   current = $state.raw<ReplayStatus | null>(null);
+  /** The altitudes of the shown replay, or `null` until the page has loaded them. */
+  profile = $state.raw<ReplayProfile | null>(null);
   opening = $state.raw<ReplayOpening | null>(null);
 
-  constructor(client: Pick<UpdraftClient, 'openReplay' | 'cancelReplay'>) {
+  constructor(client: ReplayClient) {
     this.#client = client;
   }
 
   apply(topic: Topic): void {
     if (topic.topic === 'replay') this.current = topic.value;
+  }
+
+  /** Loads the altitudes of the shown replay. Call this once for each new mode. */
+  async loadProfile(): Promise<void> {
+    let load = ++this.#profileLoad;
+    this.profile = null;
+    if (!this.current) return;
+    try {
+      let profile = await this.#client.getReplayProfile();
+      if (load === this.#profileLoad) this.profile = profile;
+    } catch (error) {
+      if (load === this.#profileLoad) console.warn('Could not load the replay profile', error);
+    }
   }
 
   /** Opens the system file picker and then the selected file. */

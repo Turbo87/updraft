@@ -2,6 +2,7 @@
 
 use crate::driver::{DriverHandle, DriverStopped};
 use crate::page::{Page, Pages};
+use crate::replay::profile::ReplayProfile;
 use crate::topic_router::{TopicMessage, TopicRouter};
 use serde::{Deserialize, Serialize};
 use std::num::ParseIntError;
@@ -95,6 +96,11 @@ impl Modes {
     /// Returns the trail of an overlay, oldest sample first, or `None` when the overlay has ended.
     pub fn overlay_trail(&self, id: ModeId) -> Option<Vec<TrailSample>> {
         self.with_overlay(id, |overlay| overlay.trail.lock().unwrap().samples.clone())
+    }
+
+    /// Returns the altitude profile of a replay, or `None` when the replay has ended.
+    pub fn overlay_profile(&self, id: ModeId) -> Option<Arc<ReplayProfile>> {
+        self.with_overlay(id, |overlay| overlay.profile.clone())
     }
 
     fn with_overlay<T>(&self, id: ModeId, read: impl FnOnce(&Overlay) -> T) -> Option<T> {
@@ -192,6 +198,7 @@ impl AllModes<'_> {
 pub struct Overlay {
     driver: DriverHandle,
     trail: Arc<Mutex<OverlayTrail>>,
+    profile: Arc<ReplayProfile>,
 }
 
 /// The samples of the current flight recording of an overlay, which only exists in memory.
@@ -204,7 +211,7 @@ struct OverlayTrail {
 
 impl Overlay {
     /// Takes over a driver that has not received data yet.
-    pub fn new(driver: DriverHandle) -> Self {
+    pub fn new(driver: DriverHandle, profile: ReplayProfile) -> Self {
         let trail = Arc::<Mutex<OverlayTrail>>::default();
         let recorded = trail.clone();
         driver.subscribe(Box::new(move |topic| {
@@ -213,7 +220,11 @@ impl Overlay {
             }
             true
         }));
-        Self { driver, trail }
+        Self {
+            driver,
+            trail,
+            profile: Arc::new(profile),
+        }
     }
 }
 

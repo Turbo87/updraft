@@ -7,15 +7,19 @@ place.
 -->
 
 <script lang="ts">
+  import type { ReplayProfile } from '#lib/client/index.js';
   import type { ReplayStatus } from '#lib/protocol/generated/ReplayStatus.js';
 
   import { tick } from 'svelte';
   import { beforeNavigate } from '$app/navigation';
 
   import { m } from '#lib/paraglide/messages.js';
+  import AltitudeGraph from './AltitudeGraph.svelte';
 
   type Props = {
     status: ReplayStatus;
+    /** `null` until the page has loaded the profile. The graph is then empty. */
+    profile: ReplayProfile | null;
     onPlayingChange: (playing: boolean) => void;
     /** Advances the paused replay to the next fix. */
     onStep: () => void;
@@ -29,6 +33,7 @@ place.
 
   let {
     status,
+    profile,
     onPlayingChange,
     onStep,
     onSpeedChange,
@@ -37,6 +42,10 @@ place.
     hasCenterControl = false,
   }: Props = $props();
 
+  /** The space between each side of the graph and the ends of the flight, in CSS pixels. */
+  const INSET = 14;
+  /** The map width from which the card is a single row, in CSS pixels. */
+  const WIDE = 520;
   /** The space between the card and the map edge, in CSS pixels. */
   const MARGIN = 8;
   /** The space that Return to position needs beside the card, in CSS pixels. */
@@ -49,16 +58,26 @@ place.
   let mapWidth = $state(0);
   let width = $state(0);
   let height = $state(0);
+  let tagWidth = $state(0);
 
   const playing = $derived(status.playback === 'playing');
   const ended = $derived(status.playback === 'ended');
+  const wide = $derived(mapWidth >= WIDE);
+  /** The end of the file, or the time before the first position. */
+  const notice = $derived.by(() => {
+    if (ended) return m.replay_ended();
+    if (!profile) return undefined;
+    let { firstFix } = profile;
+    let hasPosition = firstFix !== null && status.unixMilliseconds >= firstFix;
+    return hasPosition ? undefined : m.replay_no_position();
+  });
   /** `12:39:32`, in UTC. */
   const clock = $derived(new Date(status.unixMilliseconds).toISOString().slice(11, 19));
   const tagLabel = $derived(
     [
       m.replay(),
       clock,
-      ...(ended ? [m.replay_ended()] : []),
+      ...(collapsed && notice ? [notice] : []),
       collapsed ? m.replay_show_controls() : m.replay_hide_controls(),
     ].join(', '),
   );
@@ -95,56 +114,84 @@ place.
 
 <div class="space" bind:clientWidth={mapWidth}></div>
 <section
-  class={['player', { collapsed, raised: speedsOpen && !ended }]}
+  class={['player', { collapsed, wide, raised: speedsOpen }]}
   aria-label={m.replay()}
+  style:--tag="{tagWidth}px"
   bind:offsetWidth={width}
   bind:offsetHeight={height}
 >
-  <button
-    type="button"
-    class="tag"
-    aria-expanded={!collapsed}
-    aria-label={tagLabel}
-    onclick={toggleCollapsed}
-  >
-    <span class="name">
-      <span class="word">
-        {m.replay()}
-        <span aria-hidden="true" class={collapsed ? 'i-mdi-chevron-up' : 'i-mdi-chevron-down'}
-        ></span>
-      </span>
-      <strong>{clock}</strong>
-    </span>
-    {#if collapsed}
-      <span class="state">
-        {#if ended}
-          {m.replay_ended()}
-        {:else if playing}
-          {status.speed}×
-        {:else}
-          <span aria-hidden="true" class="i-mdi-pause"></span>
-        {/if}
-      </span>
-    {/if}
-  </button>
   {#if !collapsed}
+    <div class="timeline">
+      {#if profile}
+        <AltitudeGraph
+          {profile}
+          clock={status.unixMilliseconds}
+          inset={INSET}
+          showTimes={!notice}
+        />
+      {/if}
+      {#if notice}<strong class="notice">{notice}</strong>{/if}
+    </div>
+    {#if speedsOpen}
+      <!-- A tap beside the card closes the speeds and does not reach the map. -->
+      <div class="backdrop" role="presentation" onclick={closeSpeeds}></div>
+      <div class="speeds" role="group" aria-label={m.speed_label()}>
+        {#each SPEEDS as speed (speed)}
+          <button
+            type="button"
+            aria-pressed={speed === status.speed}
+            onclick={() => selectSpeed(speed)}
+          >
+            {speed}×
+          </button>
+        {/each}
+      </div>
+    {/if}
+  {/if}
+  <div class="controls">
     <button
+      bind:offsetWidth={tagWidth}
       type="button"
-      class="play"
-      aria-label={playing ? m.replay_pause() : m.replay_play()}
-      disabled={ended}
-      onclick={() => onPlayingChange(!playing)}
+      class="tag"
+      aria-expanded={!collapsed}
+      aria-label={tagLabel}
+      onclick={toggleCollapsed}
     >
-      <span aria-hidden="true" class={playing ? 'i-mdi-pause' : 'i-mdi-play'}></span>
+      <span class="name">
+        <span class="word">
+          {m.replay()}
+          <span aria-hidden="true" class={collapsed ? 'i-mdi-chevron-up' : 'i-mdi-chevron-down'}
+          ></span>
+        </span>
+        <strong>{clock}</strong>
+      </span>
+      {#if collapsed}
+        <span class="state">
+          {#if notice}
+            {notice}
+          {:else if playing}
+            {status.speed}×
+          {:else}
+            <span aria-hidden="true" class="i-mdi-pause"></span>
+          {/if}
+        </span>
+      {/if}
     </button>
-    {#if ended}
-      <span class="ended">{m.replay_ended()}</span>
-    {:else}
+    {#if !collapsed}
+      <button
+        type="button"
+        class="play"
+        aria-label={playing ? m.replay_pause() : m.replay_play()}
+        disabled={ended}
+        onclick={() => onPlayingChange(!playing)}
+      >
+        <span aria-hidden="true" class={playing ? 'i-mdi-pause' : 'i-mdi-play'}></span>
+      </button>
       <button
         type="button"
         class="step"
         aria-label={m.replay_step()}
-        disabled={playing}
+        disabled={playing || ended}
         onclick={onStep}
       >
         <span aria-hidden="true" class="i-mdi-step-forward"></span>
@@ -159,26 +206,11 @@ place.
       >
         {status.speed}×
       </button>
-      {#if speedsOpen}
-        <!-- A tap beside the card closes the speeds and does not reach the map. -->
-        <div class="backdrop" role="presentation" onclick={closeSpeeds}></div>
-        <div class="speeds" role="group" aria-label={m.speed_label()}>
-          {#each SPEEDS as speed (speed)}
-            <button
-              type="button"
-              aria-pressed={speed === status.speed}
-              onclick={() => selectSpeed(speed)}
-            >
-              {speed}×
-            </button>
-          {/each}
-        </div>
-      {/if}
+      <button type="button" class="stop" aria-label={m.replay_stop()} onclick={onStop}>
+        <span aria-hidden="true" class="i-mdi-stop"></span>
+      </button>
     {/if}
-    <button type="button" class="stop" aria-label={m.replay_stop()} onclick={onStop}>
-      <span aria-hidden="true" class="i-mdi-stop"></span>
-    </button>
-  {/if}
+  </div>
 </section>
 
 <style>
@@ -198,26 +230,47 @@ place.
     right: calc(var(--edge) + var(--safe-area-right));
     bottom: calc(var(--edge) + var(--safe-area-bottom));
     left: calc(var(--edge) + var(--safe-area-left));
-    /* Large text widens the tag, so the buttons wrap above it. */
-    display: flex;
-    flex-wrap: wrap-reverse;
-    align-items: center;
-    gap: var(--space-1) var(--gap);
+    max-width: 44rem;
     box-sizing: border-box;
-    padding: 6px;
     border: 2px solid var(--accent-line);
     border-radius: var(--radius-sheet);
     background: var(--color-map-overlay-surface);
     box-shadow: var(--shadow-overlay);
     color: var(--color-map-overlay-text);
     font-variant-numeric: tabular-nums;
-    pointer-events: auto;
     animation: appear var(--duration-base) var(--ease-standard);
   }
 
   /* Above the other controls on the map. Without a level, the sheets and screens cover the card. */
   .raised {
     z-index: 1;
+  }
+
+  .timeline {
+    position: relative;
+    height: 48px;
+  }
+
+  .notice {
+    position: absolute;
+    bottom: 5px;
+    left: 50%;
+    padding: 2px 10px;
+    border-radius: var(--radius-control);
+    background: var(--color-map-overlay-surface);
+    color: var(--accent-subtle-text);
+    font: 700 1rem / 1.25 var(--font-ui);
+    white-space: nowrap;
+    transform: translateX(-50%);
+  }
+
+  /* Large text widens the tag, so the buttons wrap above it. */
+  .controls {
+    display: flex;
+    flex-wrap: wrap-reverse;
+    align-items: center;
+    gap: var(--space-1) var(--gap);
+    padding: 5px 6px 6px;
   }
 
   .backdrop {
@@ -359,21 +412,28 @@ place.
     font: 700 1.25rem / 1 var(--font-numeric);
   }
 
-  /* A row of its own above the buttons. */
+  /* The speeds cover the graph, so that the card keeps its size. */
   .speeds {
+    position: absolute;
+    z-index: 1;
+    top: 0;
+    right: 0;
+    left: 0;
     display: flex;
-    flex: 1 0 100%;
-    order: 1;
     justify-content: space-between;
+    padding: 5px 6px 0;
+    border-radius: calc(var(--radius-sheet) - 2px) calc(var(--radius-sheet) - 2px) 0 0;
+    background: var(--color-map-overlay-surface);
+  }
+
+  .speeds button {
+    width: 44px;
+    height: 44px;
   }
 
   .speeds button[aria-pressed='true'] {
     background: var(--accent);
     color: var(--color-white);
-  }
-
-  .ended {
-    font: 600 1.0625rem / 1.1 var(--font-ui);
   }
 
   /* Stop has no confirmation, so it keeps the free space of the row beside it. */
@@ -382,28 +442,47 @@ place.
     font-size: 28px;
   }
 
-  /* The map is wide in these layouts. The card then covers only the space that it needs. */
-  @media (min-width: 40rem) {
-    .player {
-      --gap: 10px;
+  .wide:not(.collapsed) {
+    --gap: 10px;
+    --stop-space: var(--space-3);
 
-      right: auto;
-    }
+    display: flex;
+    align-items: center;
+    gap: var(--gap);
+    padding: 5px 6px;
+  }
 
-    .stop {
-      margin-inline-start: var(--space-6);
-    }
+  .wide:not(.collapsed) .controls {
+    display: contents;
+  }
 
-    /* The speeds replace these buttons in the single row. */
-    .raised :is(.step, .speed) {
-      display: none;
-    }
+  .wide .timeline {
+    --graph-radius: var(--radius-control);
 
-    .speeds {
-      flex: none;
-      order: 0;
-      gap: var(--space-1);
-    }
+    flex: 1;
+    order: 1;
+    min-width: 0;
+  }
+
+  .wide .stop {
+    order: 2;
+    margin-inline-start: var(--stop-space);
+  }
+
+  /* In the single row, the speeds also cover the step and speed buttons. */
+  .wide .speeds {
+    right: calc(6px + var(--button) + var(--gap) + var(--stop-space));
+    left: calc(6px + var(--tag) + var(--button) + 2 * var(--gap));
+    padding: 5px 0;
+  }
+
+  .wide .speeds button {
+    flex: 0 1 var(--button);
+    height: var(--button);
+  }
+
+  .wide.raised :is(.step, .speed) {
+    visibility: hidden;
   }
 
   @media (max-width: 345px) {

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { AudioStatus, UpdraftClient } from '#lib/client/index.js';
+  import type { AudioStatus, ReplayProfile, UpdraftClient } from '#lib/client/index.js';
   import type { MapState } from '#lib/map-state.svelte.js';
   import type { AirspaceStatus } from '#lib/protocol/generated/AirspaceStatus.js';
   import type { ClimbAverageMethod } from '#lib/protocol/generated/ClimbAverageMethod.js';
@@ -55,6 +55,8 @@
     mapState: MapState;
     modeNumber?: number;
     replay?: ReplayStatus | null;
+    /** `null` until the page has loaded the profile of `replay`. */
+    replayProfile?: ReplayProfile | null;
     traffic: TrafficStore;
     relativeAltitudeDistance: RelativeAltitudeDistance;
     trafficTrailMode: TrafficTrailMode;
@@ -84,6 +86,7 @@
     mapState,
     modeNumber,
     replay = null,
+    replayProfile = null,
     traffic,
     relativeAltitudeDistance,
     trafficTrailMode,
@@ -155,6 +158,7 @@
         {#key modeNumber}
           <ReplayBar
             status={replay}
+            profile={replayProfile}
             onPlayingChange={(playing) => client.setReplayPlaying(playing).catch(warnReplayFailure)}
             onStep={() => client.stepReplay().catch(warnReplayFailure)}
             onSpeedChange={(speed) => client.setReplaySpeed(speed).catch(warnReplayFailure)}

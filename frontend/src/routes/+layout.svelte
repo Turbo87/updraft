@@ -148,6 +148,7 @@
     return client.subscribe((topics, newMode) => {
       if (newMode) leaveMode();
       topics.forEach(applyTopic);
+      if (newMode) void replay.loadProfile();
       // The first mode of a page can be a replay that was open before. The page then stays.
       if (newMode && modeNumber > 1 && replay.current) void goto(resolve('/'));
     });
@@ -279,6 +280,7 @@
     {mapState}
     {modeNumber}
     replay={replay.current}
+    replayProfile={replay.profile}
     {traffic}
     relativeAltitudeDistance={settings.current.relativeAltitudeDistance}
     trafficTrailMode={settings.current.trafficTrailMode}

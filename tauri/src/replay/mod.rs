@@ -5,6 +5,7 @@
 //! [ADR 0011](https://github.com/Turbo87/updraft/blob/main/docs/adr/0011-replay-and-demo-mode-run-in-a-second-core.md).
 
 pub mod player;
+pub mod profile;
 
 use crate::contest::ContestWorker;
 use crate::driver::{Callbacks, Driver};
@@ -15,6 +16,7 @@ use crate::ogn::OgnService;
 use crate::terrain::Terrain;
 use anyhow::Context as _;
 use player::Player;
+use profile::ReplayProfile;
 use std::num::NonZeroU32;
 use std::sync::{Arc, Mutex};
 use tauri::ipc::Channel;
@@ -68,10 +70,10 @@ pub async fn open_replay(
             return Ok(None);
         };
         let name = file.display_name.clone().unwrap_or_default();
-        let replay = tauri::async_runtime::spawn_blocking(move || load(file)).await??;
+        let loaded = tauri::async_runtime::spawn_blocking(move || load(file)).await??;
         // An overlay that started without this lock could miss a change to both modes.
         let setup = modes.lock_setup().await;
-        anyhow::Ok(Some((name, replay, setup)))
+        anyhow::Ok(Some((name, loaded, setup)))
     };
     let prepared = tokio::select! {
         biased;
@@ -80,7 +82,7 @@ pub async fn open_replay(
     };
     let shown = match prepared {
         Ok(None) => return Ok(false),
-        Ok(Some((name, replay, _setup))) => show(&modes, &terrain, name, replay).await,
+        Ok(Some((name, loaded, _setup))) => show(&modes, &terrain, name, loaded).await,
         Err(error) => Err(error),
     };
     shown.map_err(|error| {
@@ -131,7 +133,7 @@ pub fn stop_replay(mode: CommandMode, modes: tauri::State<'_, Arc<Modes>>) {
     modes.end_overlay(mode.id);
 }
 
-fn load(file: PickedFileBytes) -> Result<Replay, ReplayError> {
+fn load(file: PickedFileBytes) -> Result<(Replay, ReplayProfile), ReplayError> {
     let PickedFileBytes {
         display_name,
         bytes,
@@ -144,7 +146,8 @@ fn load(file: PickedFileBytes) -> Result<Replay, ReplayError> {
     for warning in replay.warnings() {
         tracing::debug!(warning, "Replay file has a problem");
     }
-    Ok(replay)
+    let profile = ReplayProfile::new(&replay);
+    Ok((replay, profile))
 }
 
 /// Starts the second core with a copy of the setup of normal mode, and shows it.
@@ -152,7 +155,7 @@ async fn show(
     modes: &Modes,
     terrain: &Mutex<Terrain>,
     file_name: String,
-    replay: Replay,
+    (replay, profile): (Replay, ReplayProfile),
 ) -> anyhow::Result<()> {
     let elevations = {
         let mut terrain = terrain.lock().expect("terrain access should not panic");
@@ -178,7 +181,7 @@ async fn show(
     let runtime = tauri::async_runtime::handle().inner().clone();
     let driver = Driver::start_replay(core, callbacks, player, runtime)
         .context("failed to start the replay driver")?;
-    let overlay = Overlay::new(driver.clone());
+    let overlay = Overlay::new(driver.clone(), profile);
     let sample_elevation = move |sample: &updraft_core::Sample| elevation(sample.position);
     contest
         .start(driver.clone(), sample_elevation)

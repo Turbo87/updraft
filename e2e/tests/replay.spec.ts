@@ -34,6 +34,11 @@ test('opens a replay from the menu and returns to normal mode', async ({ page, a
   await expect(page).toHaveURL(/\/(\?.*)?$/);
   let bar = page.getByRole('region', { name: 'Replay' });
   await expect(bar).toContainText('12:39:32');
+  await expect(bar.getByText('No position yet')).toBeHidden();
+  // The fake profile has its first fix at 10:04.
+  let beforeFirstFix = Date.UTC(2026, 6, 4, 10, 3);
+  await app.emit({ topic: 'replay', value: { ...REPLAY, unixMilliseconds: beforeFirstFix } });
+  await expect(bar.getByText('No position yet')).toBeVisible();
 
   await bar.getByRole('button', { name: 'Pause' }).click();
   await app.emit({ topic: 'replay', value: { ...REPLAY, playback: 'paused' } });

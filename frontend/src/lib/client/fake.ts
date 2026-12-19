@@ -36,6 +36,7 @@ import type {
   ManagedFileDetails,
   MapViewport,
   PositionInspection,
+  ReplayProfile,
   SelectedDataFile,
   TerrainStatus,
   TerrainSubscription,
@@ -49,6 +50,7 @@ import { glidePerformanceFixture } from '#lib/glide-performance.fixture.js';
 import { loadFixture } from '#lib/load.fixture.js';
 import { pilotsFixture } from '#lib/pilots.fixture.js';
 import { previewPolarFixture } from '#lib/polar.fixture.js';
+import { replayProfileFixture } from '#lib/replay/profile.fixture.js';
 import { defaultSettings } from '#lib/settings.js';
 import { calculateVneTableFixture } from '#lib/vne.fixture.js';
 
@@ -143,6 +145,8 @@ export class FakeClient implements UpdraftClient {
     resolve: (shown: boolean) => void;
     reject: (error: unknown) => void;
   } | null = null;
+  /** The profile that `getReplayProfile()` serves. */
+  replayProfile = replayProfileFixture();
   #navigationReplies: boolean[] = [];
   /** Sets the results of the next navigation commands. Later commands reply true. */
   queueNavigationReplies(...replies: boolean[]): void {
@@ -394,6 +398,10 @@ export class FakeClient implements UpdraftClient {
 
   async setReplaySpeed(speed: number): Promise<void> {
     this.replayCommands.push(['setReplaySpeed', speed]);
+  }
+
+  async getReplayProfile(): Promise<ReplayProfile> {
+    return this.replayProfile;
   }
 
   async stopReplay(): Promise<void> {

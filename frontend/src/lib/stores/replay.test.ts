@@ -1,7 +1,17 @@
+import type { ReplayStatus } from '#lib/protocol/generated/ReplayStatus.js';
+
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { FakeClient } from '#lib/client/fake.js';
+import { replayProfileFixture } from '#lib/replay/profile.fixture.js';
 import { ReplayStore } from './replay.svelte';
+
+const REPLAY: ReplayStatus = {
+  fileName: 'Flight.igc',
+  unixMilliseconds: 0,
+  playback: 'playing',
+  speed: 1,
+};
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -52,5 +62,44 @@ describe('ReplayStore', () => {
     await first;
 
     expect(store.opening).toEqual({ fileName: 'Second.igc', failed: false });
+  });
+
+  it('loads the profile of a replay and drops it in normal mode', async () => {
+    let { store } = setup();
+    store.apply({ topic: 'replay', value: REPLAY });
+
+    let load = store.loadProfile();
+    expect(store.profile).toBeNull();
+    await load;
+    expect(store.profile).toEqual(replayProfileFixture());
+
+    store.apply({ topic: 'replay', value: null });
+    await store.loadProfile();
+    expect(store.profile).toBeNull();
+  });
+
+  it('ignores a profile that arrives after the end of its replay', async () => {
+    let { store } = setup();
+    store.apply({ topic: 'replay', value: REPLAY });
+    let load = store.loadProfile();
+
+    store.apply({ topic: 'replay', value: null });
+    await store.loadProfile();
+    await load;
+
+    expect(store.profile).toBeNull();
+  });
+
+  it('keeps the replay without a profile after a failed request', async () => {
+    let { client, store } = setup();
+    let error = new Error('unavailable');
+    vi.spyOn(client, 'getReplayProfile').mockRejectedValue(error);
+    let warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    store.apply({ topic: 'replay', value: REPLAY });
+
+    await store.loadProfile();
+
+    expect(store.profile).toBeNull();
+    expect(warn).toHaveBeenCalledExactlyOnceWith('Could not load the replay profile', error);
   });
 });

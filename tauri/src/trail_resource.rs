@@ -1,10 +1,10 @@
 use crate::flight_recording::{FlightRecordingPath, trail_samples};
 use crate::modes::{ModeId, Modes};
+use serde::Serialize;
 use std::str::FromStr;
 use std::sync::Arc;
 use tauri::http::{Response, StatusCode, header};
 use tauri::{AppHandle, Manager};
-use updraft_core::TrailSample;
 
 /// Serves the flight recording samples of the mode in the `mode` query value
 /// with a UTC at or after the `since` query value in Unix milliseconds.
@@ -22,12 +22,12 @@ pub async fn trail_resource_response<R: tauri::Runtime>(
             return empty_response(StatusCode::NOT_FOUND);
         };
         samples.retain(|sample| sample.unix_milliseconds >= since);
-        return samples_response(&samples);
+        return json_response(&samples);
     }
     let path = app.state::<FlightRecordingPath>().0.clone();
     let samples = tauri::async_runtime::spawn_blocking(move || trail_samples(&path, since)).await;
     match samples {
-        Ok(Ok(samples)) => samples_response(&samples),
+        Ok(Ok(samples)) => json_response(&samples),
         Ok(Err(error)) => {
             tracing::warn!(%error, "Could not read the flight recording for the trail resource");
             empty_response(StatusCode::SERVICE_UNAVAILABLE)
@@ -39,20 +39,21 @@ pub async fn trail_resource_response<R: tauri::Runtime>(
     }
 }
 
-fn query_value<T: FromStr>(query: &str, name: &str) -> Option<T> {
+pub fn query_value<T: FromStr>(query: &str, name: &str) -> Option<T> {
     let mut pairs = query.split('&').filter_map(|pair| pair.split_once('='));
     pairs.find(|(key, _)| *key == name)?.1.parse().ok()
 }
 
-fn samples_response(samples: &[TrailSample]) -> Response<Vec<u8>> {
+/// Serves a value that changes while the app runs.
+pub fn json_response(value: &impl Serialize) -> Response<Vec<u8>> {
     Response::builder()
         .header(header::CONTENT_TYPE, "application/json")
         .header(header::CACHE_CONTROL, "no-store")
-        .body(serde_json::to_vec(samples).expect("trail samples should serialize as JSON"))
+        .body(serde_json::to_vec(value).expect("the resource should serialize as JSON"))
         .expect("the fixed JSON response should be valid")
 }
 
-fn empty_response(status: StatusCode) -> Response<Vec<u8>> {
+pub fn empty_response(status: StatusCode) -> Response<Vec<u8>> {
     Response::builder()
         .status(status)
         .body(Vec::new())

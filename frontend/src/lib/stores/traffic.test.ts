@@ -143,6 +143,40 @@ describe('TrafficStore', () => {
     expect(report(1)).toHaveLength(1);
   });
 
+  it('fades the trails with the clock of a replay', () => {
+    let store = new TrafficStore();
+    let clock = (seconds: number) =>
+      store.apply({
+        topic: 'replay',
+        value: {
+          fileName: 'Flight.igc',
+          unixMilliseconds: 1_783_168_772_000 + seconds * 1000,
+          playback: 'playing',
+          speed: 50,
+        },
+      });
+    let opacity = () => {
+      let trails = store.trails.featureCollection(
+        store.current.values(),
+        'smoothed20s',
+        store.now(),
+      );
+      return trails.features.map(({ properties }) => properties.opacity);
+    };
+
+    for (let seconds of [0, 1]) {
+      clock(seconds);
+      let target = trafficTarget('ABC123', { positionTimeMilliseconds: seconds * 1000 });
+      store.apply({ topic: 'traffic', value: { type: 'snapshot', value: [target] } });
+    }
+    expect(opacity()).toEqual([1]);
+
+    clock(179);
+    expect(opacity()).toEqual([0.25]);
+    clock(182);
+    expect(opacity()).toEqual([]);
+  });
+
   it('stops notifications after unsubscribe', () => {
     let store = new TrafficStore();
     let subscriber = vi.fn();

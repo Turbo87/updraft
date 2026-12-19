@@ -15,6 +15,7 @@ use crate::ogn::OgnService;
 use crate::terrain::Terrain;
 use anyhow::Context as _;
 use player::Player;
+use std::num::NonZeroU32;
 use std::sync::{Arc, Mutex};
 use tauri::ipc::Channel;
 use tokio::sync::oneshot;
@@ -100,6 +101,28 @@ pub fn cancel_replay(opening: tauri::State<'_, ReplayOpening>) {
 #[tauri::command]
 pub fn set_replay_playing(playing: bool, mode: CommandMode) {
     mode.driver.set_playing(playing);
+}
+
+/// Advances the shown replay to the next GPS fix, or by 10 s when no fix arrives sooner.
+///
+/// Does nothing while the replay plays.
+#[tauri::command]
+pub fn step_replay(mode: CommandMode) {
+    mode.driver.step();
+}
+
+/// Changes the speed of the shown replay, as a multiple of the speed of the flight.
+#[tauri::command]
+pub fn set_replay_speed(speed: NonZeroU32, mode: CommandMode) {
+    mode.driver.set_speed(speed);
+}
+
+/// Reports that the page has applied all topics up to a clock of the `replay` topic.
+///
+/// The mode clock waits when it is too far ahead of this.
+#[tauri::command]
+pub fn confirm_replay_clock(unix_milliseconds: i64, mode: CommandMode) {
+    mode.driver.confirm_clock(unix_milliseconds);
 }
 
 /// Ends the replay and shows normal mode.

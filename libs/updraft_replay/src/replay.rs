@@ -10,7 +10,7 @@ use time::{Date as CalendarDate, Month, UtcDateTime};
 use updraft_geo::LatLon;
 use updraft_nmea::{
     Date, EncodeError, Gga, GgaFixQuality, Lxwp0, Lxwp1, Message, Pgrmz, PgrmzFixDimension, Plxvs,
-    Rmc, RmcStatus, Step, Talker, Time, parse,
+    PositioningMode, Rmc, RmcStatus, Step, Talker, Time, parse,
 };
 use updraft_units::{Angle, EllipsoidAltitude, Length, Speed};
 
@@ -44,6 +44,30 @@ impl ReplayEvent {
     /// Bytes of an NMEA file can contain line noise and incomplete sentences.
     pub fn payload(&self) -> &Bytes {
         &self.payload
+    }
+
+    /// Whether an RMC or GGA sentence in the payload has a valid GPS position.
+    ///
+    /// This parses the payload.
+    pub fn has_fix(&self) -> bool {
+        let mut input = self.payload.as_ref();
+        loop {
+            let has_position = match parse(&mut input) {
+                Step::Frame(Message::Rmc(rmc)) => {
+                    let valid = rmc.status == RmcStatus::Active
+                        && rmc.mode != Some(PositioningMode::NotValid);
+                    valid && rmc.position.is_some()
+                }
+                Step::Frame(Message::Gga(gga)) => {
+                    gga.fix_quality != GgaFixQuality::Invalid && gga.position.is_some()
+                }
+                Step::Frame(_) | Step::Rejected(_) => false,
+                Step::Incomplete => return false,
+            };
+            if has_position {
+                return true;
+            }
+        }
     }
 }
 
@@ -1022,6 +1046,18 @@ mod tests {
 
         let first_payload = assert_ok!(str::from_utf8(replay.events()[0].payload()));
         insta::assert_snapshot!(first_payload);
+    }
+
+    #[test]
+    fn only_events_with_a_valid_position_have_a_fix() {
+        let nmea = b"$GPRMC,120000.00,V,,,,,,,010126,,,N\r\n\
+            $GPGGA,120001.00,5049.38,N,00611.16,E,1,08,1.0,200.0,M,,M,,\r\n\
+            $GPGGA,120002.00,5049.38,N,00611.16,E,0,00,,,M,,M,,\r\n\
+            $GPRMC,120003.00,A,5049.38,N,00611.16,E,45.0,270.0,010126,,,A\r\n\
+            $GPRMC,120004.00,A,5049.38,N,00611.16,E,45.0,270.0,010126,,,N\r\n";
+        let replay = assert_ok!(Replay::from_nmea(nmea.to_vec(), ANY_DATE));
+        let fixes: Vec<_> = replay.events().iter().map(ReplayEvent::has_fix).collect();
+        assert_eq!(fixes, [false, true, false, true, false]);
     }
 
     #[test]

@@ -8,4 +8,8 @@ export type ReplayStatus = { fileName: string,
 /**
  * The mode clock as UTC in milliseconds since the Unix epoch.
  */
-unixMilliseconds: number, playback: Playback, };
+unixMilliseconds: number, playback: Playback, 
+/**
+ * How many times faster than the flight the replay plays. It also applies after a pause.
+ */
+speed: number, };

@@ -9,11 +9,17 @@ place.
 <script lang="ts">
   import type { ReplayStatus } from '#lib/protocol/generated/ReplayStatus.js';
 
+  import { tick } from 'svelte';
+  import { beforeNavigate } from '$app/navigation';
+
   import { m } from '#lib/paraglide/messages.js';
 
   type Props = {
     status: ReplayStatus;
     onPlayingChange: (playing: boolean) => void;
+    /** Advances the paused replay to the next fix. */
+    onStep: () => void;
+    onSpeedChange: (speed: number) => void;
     onStop: () => void;
     /** Reports the height at the bottom of the map that other controls must keep free, in CSS pixels. */
     onCoverChange: (pixels: number) => void;
@@ -24,6 +30,8 @@ place.
   let {
     status,
     onPlayingChange,
+    onStep,
+    onSpeedChange,
     onStop,
     onCoverChange,
     hasCenterControl = false,
@@ -33,8 +41,11 @@ place.
   const MARGIN = 8;
   /** The space that Return to position needs beside the card, in CSS pixels. */
   const BESIDE = 88;
+  const SPEEDS = [1, 2, 5, 10, 20, 50];
 
   let collapsed = $state(false);
+  let speedsOpen = $state(false);
+  let speedButton = $state<HTMLButtonElement>();
   let mapWidth = $state(0);
   let width = $state(0);
   let height = $state(0);
@@ -55,11 +66,36 @@ place.
   const covers = $derived(hasCenterControl || mapWidth - width < BESIDE);
   $effect(() => onCoverChange(covers ? height + MARGIN : 0));
   $effect(() => () => onCoverChange(0));
+
+  beforeNavigate(() => (speedsOpen = false));
+
+  function toggleCollapsed() {
+    speedsOpen = false;
+    collapsed = !collapsed;
+  }
+
+  async function closeSpeeds() {
+    speedsOpen = false;
+    // The single row hides the button while the speeds are open.
+    await tick();
+    speedButton?.focus({ preventScroll: true });
+  }
+
+  function selectSpeed(speed: number) {
+    onSpeedChange(speed);
+    void closeSpeeds();
+  }
+
+  function closeOnEscape(event: KeyboardEvent) {
+    if (event.key === 'Escape' && speedsOpen) void closeSpeeds();
+  }
 </script>
+
+<svelte:window onkeydown={closeOnEscape} />
 
 <div class="space" bind:clientWidth={mapWidth}></div>
 <section
-  class={['player', { collapsed }]}
+  class={['player', { collapsed, raised: speedsOpen && !ended }]}
   aria-label={m.replay()}
   bind:offsetWidth={width}
   bind:offsetHeight={height}
@@ -69,7 +105,7 @@ place.
     class="tag"
     aria-expanded={!collapsed}
     aria-label={tagLabel}
-    onclick={() => (collapsed = !collapsed)}
+    onclick={toggleCollapsed}
   >
     <span class="name">
       <span class="word">
@@ -79,10 +115,15 @@ place.
       </span>
       <strong>{clock}</strong>
     </span>
-    {#if collapsed && !playing}
+    {#if collapsed}
       <span class="state">
-        {#if ended}{m.replay_ended()}{:else}<span aria-hidden="true" class="i-mdi-pause"
-          ></span>{/if}
+        {#if ended}
+          {m.replay_ended()}
+        {:else if playing}
+          {status.speed}×
+        {:else}
+          <span aria-hidden="true" class="i-mdi-pause"></span>
+        {/if}
       </span>
     {/if}
   </button>
@@ -96,7 +137,44 @@ place.
     >
       <span aria-hidden="true" class={playing ? 'i-mdi-pause' : 'i-mdi-play'}></span>
     </button>
-    {#if ended}<span class="ended">{m.replay_ended()}</span>{/if}
+    {#if ended}
+      <span class="ended">{m.replay_ended()}</span>
+    {:else}
+      <button
+        type="button"
+        class="step"
+        aria-label={m.replay_step()}
+        disabled={playing}
+        onclick={onStep}
+      >
+        <span aria-hidden="true" class="i-mdi-step-forward"></span>
+      </button>
+      <button
+        bind:this={speedButton}
+        type="button"
+        class="speed"
+        aria-expanded={speedsOpen}
+        aria-label={m.replay_speed({ speed: status.speed })}
+        onclick={() => (speedsOpen = !speedsOpen)}
+      >
+        {status.speed}×
+      </button>
+      {#if speedsOpen}
+        <!-- A tap beside the card closes the speeds and does not reach the map. -->
+        <div class="backdrop" role="presentation" onclick={closeSpeeds}></div>
+        <div class="speeds" role="group" aria-label={m.speed_label()}>
+          {#each SPEEDS as speed (speed)}
+            <button
+              type="button"
+              aria-pressed={speed === status.speed}
+              onclick={() => selectSpeed(speed)}
+            >
+              {speed}×
+            </button>
+          {/each}
+        </div>
+      {/if}
+    {/if}
     <button type="button" class="stop" aria-label={m.replay_stop()} onclick={onStop}>
       <span aria-hidden="true" class="i-mdi-stop"></span>
     </button>
@@ -112,6 +190,9 @@ place.
     --accent-subtle-pressed: light-dark(var(--color-violet-200), var(--color-violet-900));
     --accent-subtle-text: light-dark(var(--color-violet-900), var(--color-violet-200));
     --edge: 8px;
+    /* Large text widens the tag, so the buttons move closer together. */
+    --gap: calc(12px - 0.375rem);
+    --button: 48px;
 
     position: absolute;
     right: calc(var(--edge) + var(--safe-area-right));
@@ -121,7 +202,7 @@ place.
     display: flex;
     flex-wrap: wrap-reverse;
     align-items: center;
-    gap: var(--space-1) 10px;
+    gap: var(--space-1) var(--gap);
     box-sizing: border-box;
     padding: 6px;
     border: 2px solid var(--accent-line);
@@ -132,6 +213,17 @@ place.
     font-variant-numeric: tabular-nums;
     pointer-events: auto;
     animation: appear var(--duration-base) var(--ease-standard);
+  }
+
+  /* Above the other controls on the map. Without a level, the sheets and screens cover the card. */
+  .raised {
+    z-index: 1;
+  }
+
+  .backdrop {
+    position: fixed;
+    z-index: -1;
+    inset: 0;
   }
 
   .space {
@@ -163,8 +255,8 @@ place.
     flex: none;
     align-items: center;
     justify-content: center;
-    width: 48px;
-    height: 48px;
+    width: var(--button);
+    height: var(--button);
     padding: 0;
     border: 0;
     border-radius: var(--radius-control);
@@ -251,10 +343,33 @@ place.
     background: var(--accent-subtle-pressed);
   }
 
-  .play:disabled {
+  .play:disabled,
+  .step:disabled {
     background: transparent;
     color: var(--color-text-faint);
     cursor: default;
+  }
+
+  .step {
+    font-size: 28px;
+  }
+
+  .speed,
+  .speeds button {
+    font: 700 1.25rem / 1 var(--font-numeric);
+  }
+
+  /* A row of its own above the buttons. */
+  .speeds {
+    display: flex;
+    flex: 1 0 100%;
+    order: 1;
+    justify-content: space-between;
+  }
+
+  .speeds button[aria-pressed='true'] {
+    background: var(--accent);
+    color: var(--color-white);
   }
 
   .ended {
@@ -270,11 +385,32 @@ place.
   /* The map is wide in these layouts. The card then covers only the space that it needs. */
   @media (min-width: 40rem) {
     .player {
+      --gap: 10px;
+
       right: auto;
     }
 
     .stop {
       margin-inline-start: var(--space-6);
+    }
+
+    /* The speeds replace these buttons in the single row. */
+    .raised :is(.step, .speed) {
+      display: none;
+    }
+
+    .speeds {
+      flex: none;
+      order: 0;
+      gap: var(--space-1);
+    }
+  }
+
+  @media (max-width: 345px) {
+    .player {
+      --edge: 4px;
+      --gap: 4px;
+      --button: 44px;
     }
   }
 

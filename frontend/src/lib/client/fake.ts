@@ -122,7 +122,12 @@ export type FlightCommand = 'startNewFlight' | 'continueFlight';
  * The fake client does not change state or emit topics for these commands.
  */
 export type ReplayCommand =
-  'openReplay' | 'cancelReplay' | ['setReplayPlaying', boolean] | 'stopReplay';
+  | 'openReplay'
+  | 'cancelReplay'
+  | ['setReplayPlaying', boolean]
+  | 'stepReplay'
+  | ['setReplaySpeed', number]
+  | 'stopReplay';
 
 /** Drives the frontend without a Rust process behind it. */
 export class FakeClient implements UpdraftClient {
@@ -381,6 +386,14 @@ export class FakeClient implements UpdraftClient {
 
   async setReplayPlaying(playing: boolean): Promise<void> {
     this.replayCommands.push(['setReplayPlaying', playing]);
+  }
+
+  async stepReplay(): Promise<void> {
+    this.replayCommands.push('stepReplay');
+  }
+
+  async setReplaySpeed(speed: number): Promise<void> {
+    this.replayCommands.push(['setReplaySpeed', speed]);
   }
 
   async stopReplay(): Promise<void> {

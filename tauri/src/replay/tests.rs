@@ -9,7 +9,7 @@ use crate::task::TaskFile;
 use crate::terrain::tests::{elevation_webp, write_terrain};
 use crate::test_support::{capture_channels, invoke, modes};
 use crate::trail_resource::trail_resource_response;
-use claims::{assert_err, assert_ok, assert_ok_eq, assert_some};
+use claims::{assert_err, assert_lt, assert_ok, assert_ok_eq, assert_some};
 use serde_json::{Value, json};
 use std::collections::VecDeque;
 use std::sync::mpsc;
@@ -161,6 +161,9 @@ impl TestApp {
                 open_replay,
                 cancel_replay,
                 set_replay_playing,
+                set_replay_speed,
+                step_replay,
+                confirm_replay_clock,
                 stop_replay,
             ])
             .build(tauri::test::mock_context(tauri::test::noop_assets()))
@@ -249,8 +252,12 @@ async fn replay_starts_with_the_setup_of_normal_mode_and_plays() {
     assert_eq!(value(&state, "externalDevices"), &json!([]));
     assert_eq!(value(&state, "instruments")["gps"], Value::Null);
     let status = value(&state, "replay");
-    let paused =
-        json!({ "fileName": "Flight.nmea", "unixMilliseconds": START, "playback": "paused" });
+    let paused = json!({
+        "fileName": "Flight.nmea",
+        "unixMilliseconds": START,
+        "playback": "paused",
+        "speed": 1,
+    });
     assert_eq!(status, &paused);
 
     let first = app.next_topic("instruments", longitude);
@@ -264,6 +271,57 @@ async fn replay_starts_with_the_setup_of_normal_mode_and_plays() {
     let longitudes: Vec<_> = longitudes.collect();
     assert_eq!(longitudes.len(), 2);
     assert_eq!(longitudes[0], first);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn replay_changes_its_speed() {
+    let app = TestApp::new(Terrain::default());
+    assert_ok!(app.open("Flight.nmea", FLIGHT));
+    app.next_state(1);
+
+    assert_ok!(app.in_mode(1, "set_replay_speed", json!({ "speed": 50 })));
+    app.next_topic("replay", |status| (status["speed"] == 50).then_some(()));
+    assert_err!(app.in_mode(1, "set_replay_speed", json!({ "speed": 0 })));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn paused_replay_advances_by_a_single_step() {
+    let app = TestApp::new(Terrain::default());
+    assert_ok!(app.open("Flight.nmea", FLIGHT));
+    app.next_state(1);
+    assert_ok!(app.in_mode(1, "set_replay_playing", json!({ "playing": false })));
+    let paused_at = app.next_topic("replay", |status| {
+        let paused = status["playback"] == "paused";
+        paused.then(|| assert_some!(status["unixMilliseconds"].as_i64()))
+    });
+
+    // The only other fix is at 1 s, and the pause came before it.
+    assert_lt!(paused_at, START + 1_000);
+    assert_ok!(app.in_mode(1, "step_replay", json!({})));
+
+    let status = app.next_topic("replay", |status| Some(status.clone()));
+    assert_eq!(status["unixMilliseconds"], START + 1_000);
+    assert_eq!(status["playback"], "paused");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn replay_waits_until_the_page_confirms_the_clock() {
+    let app = TestApp::new(Terrain::default());
+    assert_ok!(app.open("Flight.nmea", FLIGHT));
+    app.next_state(1);
+    assert_ok!(app.in_mode(1, "set_replay_speed", json!({ "speed": 50 })));
+    let reach = |seconds: i64| {
+        app.next_topic("replay", |status| {
+            (status["unixMilliseconds"] == START + seconds * 1_000).then_some(())
+        });
+    };
+
+    reach(10);
+    assert_err!(app.messages.recv_timeout(Duration::from_millis(100)));
+
+    let clock = json!({ "unixMilliseconds": START + 5_000 });
+    assert_ok!(app.in_mode(1, "confirm_replay_clock", clock));
+    reach(15);
 }
 
 #[tokio::test(flavor = "multi_thread")]

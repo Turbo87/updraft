@@ -34,8 +34,8 @@ frontend clock and the GPS clock are not synchronized. It stops 1.5 seconds
 later. The symbol then stays at its last position until the next position
 arrives. A new position replaces the symbol position on the next animation frame.
 
-In a [replay](replay.md), dead reckoning uses the clock of the replay. During a pause, the
-symbol stays at the last received position.
+In a [replay](replay.md), dead reckoning uses the clock of the replay, and only at 1x. During
+a pause and at a higher speed, the symbol moves only to received positions.
 
 The symbol does not move without a ground speed or track, below 2 m/s, or while
 the GPS state is stale. Dead reckoning changes only the symbol and the follow

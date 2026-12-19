@@ -20,6 +20,8 @@
    * keep the map worker busy. The trails also fade while no report arrives.
    */
   const REBUILD_INTERVAL_MILLISECONDS = 1000;
+  /** The interval for a fast replay, in which the targets move farther in the same time. */
+  const MIN_REBUILD_INTERVAL_MILLISECONDS = 100;
 
   type Props = {
     traffic: TrafficStore;
@@ -28,11 +30,11 @@
     /** Only targets closer to the ownship than this distance have a trail. */
     distance: RelativeAltitudeDistance;
     climbAverageMethod: ClimbAverageMethod;
-    /** The mode clock stands still, so the trails do not fade. */
-    paused?: boolean;
+    /** How many times faster than the flight a replay plays. */
+    replaySpeed?: number;
   };
 
-  let { traffic, mode, ownship, distance, climbAverageMethod, paused = false }: Props = $props();
+  let { traffic, mode, ownship, distance, climbAverageMethod, replaySpeed = 1 }: Props = $props();
 
   let source: MapLibreGeoJSONSource | undefined = $state();
   let importantWarning = $derived([...traffic.current.values()].some(hasImportantWarning));
@@ -42,10 +44,8 @@
   function trails() {
     let targets =
       mode !== 'off' && ownship ? nearestTargets(traffic.current.values(), ownship, distance) : [];
-    return traffic.trails.featureCollection(targets, climbAverageMethod, performance.now());
+    return traffic.trails.featureCollection(targets, climbAverageMethod, traffic.now());
   }
-
-  $effect(() => traffic.trails.setPaused(paused, performance.now()));
 
   $effect(() => {
     if (!source) return;
@@ -59,7 +59,9 @@
       if (previous.features.length > 0 || data.features.length > 0) updates.rebuild();
     }
     untrack(rebuild);
-    let timer = setInterval(rebuild, REBUILD_INTERVAL_MILLISECONDS);
+    let interval = REBUILD_INTERVAL_MILLISECONDS / replaySpeed;
+    interval = Math.max(interval, MIN_REBUILD_INTERVAL_MILLISECONDS);
+    let timer = setInterval(rebuild, interval);
     return () => {
       clearInterval(timer);
       updates.stop();

@@ -272,6 +272,10 @@ export interface UpdraftClient {
   cancelReplay(): Promise<void>;
   /** Starts or pauses the shown replay. */
   setReplayPlaying(playing: boolean): Promise<void>;
+  /** Advances the paused replay to the next GPS fix, or by 10 s when no fix arrives sooner. */
+  stepReplay(): Promise<void>;
+  /** Plays the shown replay at a whole multiple of the speed of the flight. */
+  setReplaySpeed(speed: number): Promise<void>;
   /** Ends the shown replay and shows normal mode. */
   stopReplay(): Promise<void>;
   selectDataFile(): Promise<SelectedDataFile | null>;

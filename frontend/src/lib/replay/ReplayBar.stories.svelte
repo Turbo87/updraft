@@ -3,6 +3,7 @@
 
   import { defineMeta } from '@storybook/sveltekit';
 
+  import { replayProfileFixture } from './profile.fixture';
   import ReplayBar from './ReplayBar.svelte';
 
   const status: ReplayStatus = {
@@ -12,11 +13,13 @@
     speed: 1,
   };
 
+  const profile = replayProfileFixture();
   const { Story } = defineMeta({
     title: 'Flight View/ReplayBar',
     component: ReplayBar,
     args: {
       status,
+      profile,
       onPlayingChange: () => {},
       onStep: () => {},
       onSpeedChange: () => {},
@@ -29,4 +32,14 @@
 <Story name="Playing" />
 <Story name="Fast" args={{ status: { ...status, speed: 50 } }} />
 <Story name="Paused" args={{ status: { ...status, playback: 'paused' } }} />
-<Story name="End of file" args={{ status: { ...status, playback: 'ended' } }} />
+<Story
+  name="End of file"
+  args={{ status: { ...status, unixMilliseconds: profile.end, playback: 'ended' } }}
+/>
+<Story
+  name="No position yet"
+  args={{
+    status: { ...status, unixMilliseconds: profile.start + 5 * 60_000 },
+    profile: replayProfileFixture({ start: profile.start - 10 * 60_000 }),
+  }}
+/>

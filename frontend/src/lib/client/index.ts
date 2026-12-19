@@ -30,6 +30,19 @@ import type { BondedBluetoothDevices } from './bonded-bluetooth-devices';
  * values replace everything from the previous mode. Each other call has one changed topic.
  */
 export type TopicListener = (topics: Topic[], newMode: boolean) => void;
+/** The altitudes of a complete replay file. All times are Unix milliseconds. */
+export type ReplayProfile = {
+  start: number;
+  /** The time at which the playback ends. */
+  end: number;
+  /** `null` when the file has no GPS position. */
+  firstFix: number | null;
+  /**
+   * The altitudes from the first fix on, in the order of their times. They are GPS altitudes above
+   * MSL, or pressure altitudes when the GPS altitude is missing.
+   */
+  points: { unixMilliseconds: number; altitudeMeters: number }[];
+};
 /** Unwrapped map bounds: west, south, east, north, with east at least west. */
 export type MapViewport = [number, number, number, number];
 export type ArrivalUpdate = { generation: number; url: string };
@@ -276,6 +289,8 @@ export interface UpdraftClient {
   stepReplay(): Promise<void>;
   /** Plays the shown replay at a whole multiple of the speed of the flight. */
   setReplaySpeed(speed: number): Promise<void>;
+  /** Reads the altitudes of the shown replay. They do not change until the replay ends. */
+  getReplayProfile(): Promise<ReplayProfile>;
   /** Ends the shown replay and shows normal mode. */
   stopReplay(): Promise<void>;
   selectDataFile(): Promise<SelectedDataFile | null>;

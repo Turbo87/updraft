@@ -37,6 +37,7 @@ import type {
   ManagedFileDetails,
   MapViewport,
   PositionInspection,
+  ReplayProfile,
   SelectedDataFile,
   TerrainStatus,
   TerrainSubscription,
@@ -460,10 +461,20 @@ export class TauriClient implements UpdraftClient {
 
   async getTrail(since: number): Promise<TrailSample[]> {
     let url = convertFileSrc('trail.json', 'updraft');
-    let response = await fetch(`${url}?since=${since}&mode=${this.#mode}`);
-    if (!response.ok) throw new Error(`Trail resource request failed with ${response.status}`);
-    return response.json();
+    return fetchJson('Trail', `${url}?since=${since}&mode=${this.#mode}`);
   }
+
+  async getReplayProfile(): Promise<ReplayProfile> {
+    let url = convertFileSrc('replay-profile.json', 'updraft');
+    return fetchJson('Replay profile', `${url}?mode=${this.#mode}`);
+  }
+}
+
+/** Rejects when the response has an error status. `name` is the name of the resource. */
+async function fetchJson<T>(name: string, url: string): Promise<T> {
+  let response = await fetch(url);
+  if (!response.ok) throw new Error(`${name} resource request failed with ${response.status}`);
+  return response.json();
 }
 
 function subscribeStatus<T>(

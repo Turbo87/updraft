@@ -956,6 +956,7 @@
   "replay_speed": "Speed, {speed}×",
   "replay_stop": "Stop replay",
   "replay_ended": "End of file",
+  "replay_no_position": "No position yet",
   "replay_show_controls": "show controls",
   "replay_hide_controls": "hide controls",
   "replay_task_heading": "Replay task",

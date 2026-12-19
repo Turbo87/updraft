@@ -31,13 +31,14 @@ the files.
 
 The replay bar is a card over the bottom of the map. It has:
 
+- The [altitude graph](#altitude-graph) of the complete file.
 - The Replay tag with the clock of the replay in UTC. A tap on it collapses the card.
   The tag then stays as a badge in the same place and also shows the speed or the pause. A tap
   on it opens the card again.
 - Play and Pause.
 - Single step, only during a pause. It goes to the next GPS fix, or by 10 s when no fix arrives
   sooner.
-- The speed: 1x, 2x, 5x, 10x, 20x, or 50x. The choice opens in the card. A pause keeps the
+- The speed: 1x, 2x, 5x, 10x, 20x, or 50x. The choice opens over the graph. A pause keeps the
   speed, and each replay starts at 1x.
 - Stop, which ends the replay without a confirmation and shows normal mode. The map
   follows the ownship again.
@@ -47,6 +48,21 @@ beside it. At the end of the file, the replay pauses on the last fix. Play does 
 start it again from the beginning.
 
 A violet badge in the header of each screen shows that a replay is active.
+
+On a map with a width of at least 520 CSS pixels, for example on a tablet, the graph and
+the buttons are in one row.
+
+### Altitude graph
+
+The graph shows the altitudes of the complete file. The part that the replay has played is
+violet, and a mark shows the current position. The times below the line are in UTC.
+
+The altitudes are GPS altitudes above MSL. The graph uses the pressure altitude only where
+the GPS altitude is missing. It has at most 1,201 altitudes at equal intervals. In a flight
+of 10 hours, the interval is 30 seconds, so a short peak can be missing.
+
+Before the first GPS position, the graph shows "No position yet" and hatches this time. At
+the end of the file, it shows "End of file". The collapsed badge shows the same texts.
 
 ## Time
 

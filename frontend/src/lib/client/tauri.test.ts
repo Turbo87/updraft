@@ -396,6 +396,21 @@ it.each(['macos', 'windows'] as const)(
   },
 );
 
+it('reads the profile of the shown replay', async () => {
+  let profile = { start: 0, end: 1_000, firstFix: 0, points: [] };
+  let fetch = vi.fn().mockResolvedValue(Response.json(profile));
+  vi.stubGlobal('fetch', fetch);
+  let client = new TauriClient();
+  mocks.invoke.mockResolvedValue(undefined);
+  client.subscribe(() => {});
+  mocks.channels[0].onmessage({ type: 'state', mode: 2, topics: [] });
+
+  expect(await client.getReplayProfile()).toEqual(profile);
+
+  let url = 'updraft://localhost/replay-profile.json?mode=2';
+  expect(fetch).toHaveBeenCalledExactlyOnceWith(url);
+});
+
 it('includes audio only when selected', async () => {
   let client = new TauriClient();
   let name = '2026-12-09T14-03-27Z.pcapng.gz';

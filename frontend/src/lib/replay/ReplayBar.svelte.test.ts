@@ -1,3 +1,4 @@
+import type { ReplayProfile } from '#lib/client/index.js';
 import type { ReplayStatus } from '#lib/protocol/generated/ReplayStatus.js';
 
 import { beforeEach, expect, it, vi } from 'vitest';
@@ -6,8 +7,10 @@ import { page, userEvent } from 'vitest/browser';
 
 import '../../app.css';
 
+import { replayProfileFixture } from './profile.fixture';
 import ReplayBar from './ReplayBar.svelte';
 
+const PROFILE = replayProfileFixture();
 /** 2026-07-04T12:39:32Z */
 const status: ReplayStatus = {
   fileName: 'Flight.igc',
@@ -18,9 +21,10 @@ const status: ReplayStatus = {
 
 beforeEach(() => page.viewport(360, 640));
 
-function setup(overrides: Partial<ReplayStatus> = {}) {
+function setup(overrides: Partial<ReplayStatus> = {}, profile: ReplayProfile | null = PROFILE) {
   let props = {
     status: { ...status, ...overrides },
+    profile,
     onPlayingChange: vi.fn(),
     onStep: vi.fn(),
     onSpeedChange: vi.fn(),
@@ -48,6 +52,44 @@ it('does not play again at the end of the file', async () => {
   setup({ playback: 'ended' });
 
   await expect.element(page.getByRole('button', { name: 'Play', exact: true })).toBeDisabled();
+  await expect.element(page.getByText('End of file', { exact: true })).toBeVisible();
+  await expect.element(page.getByRole('button', { name: 'Next fix' })).toBeDisabled();
+  await expect.element(page.getByRole('button', { name: 'Speed, 1×' })).toBeVisible();
+});
+
+it.each([
+  ['before the first fix', status.unixMilliseconds + 1, true],
+  ['from the first fix on', status.unixMilliseconds, false],
+  ['in a file without a position', null, true],
+])('tells whether the replay has a position %s', async (_, firstFix, visible) => {
+  setup({}, { ...PROFILE, firstFix });
+  let notice = page.getByText('No position yet');
+  await expect.element(page.getByText('12:39:32')).toBeVisible();
+  expect(notice.elements()).toHaveLength(visible ? 1 : 0);
+
+  await page.getByRole('button', { name: /^Replay, 12:39:32/ }).click();
+  expect(notice.elements()).toHaveLength(visible ? 1 : 0);
+});
+
+it('marks the clock on the altitude graph', async () => {
+  let { view } = setup({ unixMilliseconds: PROFILE.start });
+  let { container } = await view;
+  let mark = () => container.querySelector('.mark')!.getBoundingClientRect();
+  let graph = container.querySelector('.graph')!.getBoundingClientRect();
+  let center = (box: DOMRect) => box.left + box.width / 2;
+  await vi.waitFor(() => expect(center(mark())).toBeCloseTo(graph.left + 14));
+
+  await (await view).rerender({ status: { ...status, unixMilliseconds: PROFILE.end } });
+
+  expect(center(mark())).toBeCloseTo(graph.right - 14);
+});
+
+it('controls the replay and shows its end without a profile', async () => {
+  let { props, view } = setup({}, null);
+  await page.getByRole('button', { name: 'Pause', exact: true }).click();
+  expect(props.onPlayingChange).toHaveBeenCalledOnce();
+
+  await (await view).rerender({ status: { ...status, playback: 'ended' } });
   await expect.element(page.getByText('End of file', { exact: true })).toBeVisible();
 });
 
@@ -85,27 +127,29 @@ it('changes the speed and returns the focus to its button', async () => {
   await expect.element(button).toHaveFocus();
 });
 
-it.each([
-  { width: 360, layout: 'in a row above the buttons' },
-  { width: 780, layout: 'in place of the step and speed buttons' },
-])('shows the speeds inside the card, $layout, at $width px', async ({ width }) => {
-  await page.viewport(width, 640);
-  setup();
-  let card = page.getByRole('region', { name: 'Replay' });
-  let box = (name: string) =>
-    card.getByRole('button', { name, exact: true }).element().getBoundingClientRect();
-  let wide = width === 780;
+it.each([360, 780])(
+  'shows the speeds over the graph at %i px and keeps the size',
+  async (width) => {
+    await page.viewport(width, 640);
+    let { container } = await setup().view;
+    let card = page.getByRole('region', { name: 'Replay' }).element();
+    let before = card.getBoundingClientRect();
 
-  await page.getByRole('button', { name: 'Speed, 1×' }).click();
+    await page.getByRole('button', { name: 'Speed, 1×' }).click();
 
-  let outer = card.element().getBoundingClientRect();
-  for (let speed of ['1×', '50×']) {
-    let { left, top, right } = box(speed);
-    expect([left > outer.left, right < outer.right, top > outer.top]).toEqual([true, true, true]);
-    expect(top === box('Pause').top).toBe(wide);
-  }
-  expect(card.getByRole('button', { name: 'Next fix' }).elements()).toHaveLength(wide ? 0 : 1);
-});
+    let after = card.getBoundingClientRect();
+    expect([after.width, after.height]).toEqual([before.width, before.height]);
+    let speeds = container.querySelector('.speeds')!.getBoundingClientRect();
+    let graph = container.querySelector('.graph')!.getBoundingClientRect();
+    expect(speeds.left).toBeLessThanOrEqual(graph.left);
+    expect(speeds.right).toBeGreaterThanOrEqual(graph.right);
+    let buttons = page.getByRole('group', { name: 'Speed' }).getByRole('button').elements();
+    let boxes = buttons.map((button) => button.getBoundingClientRect());
+    for (let [index, { right }] of boxes.entries()) {
+      expect(right).toBeLessThanOrEqual(boxes[index + 1]?.left ?? speeds.right);
+    }
+  },
+);
 
 it('closes the speeds with Escape and with a tap beside the bar', async () => {
   let { props } = setup();
@@ -122,16 +166,6 @@ it('closes the speeds with Escape and with a tap beside the bar', async () => {
     await expect.element(button).toHaveAttribute('aria-expanded', 'false');
   }
   expect(props.onSpeedChange).not.toHaveBeenCalled();
-});
-
-it('closes the speeds at the end of the file', async () => {
-  let { view } = setup();
-  await page.getByRole('button', { name: 'Speed, 1×' }).click();
-  let speeds = page.getByRole('group', { name: 'Speed' });
-  await expect.element(speeds).toBeVisible();
-
-  await (await view).rerender({ status: { ...status, playback: 'ended' } });
-  await expect.element(speeds).not.toBeInTheDocument();
 });
 
 it.each([320, 360])(

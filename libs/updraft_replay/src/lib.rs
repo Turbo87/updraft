@@ -3,8 +3,10 @@
 //! A [`Replay`] holds the flight as NMEA bytes, also when the source is an IGC
 //! file. The NMEA parsers for live devices can then also read the replay.
 
+mod altitude_profile;
 mod replay;
 #[cfg(test)]
 mod traffic_test;
 
+pub use altitude_profile::{AltitudePoint, AltitudeProfile};
 pub use replay::{Replay, ReplayError, ReplayEvent};

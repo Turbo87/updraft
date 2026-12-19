@@ -3,6 +3,9 @@ use super::support::*;
 use crate::connection::{ConnectionSpec, ConnectionState};
 use crate::settings::SettingsSnapshot;
 use crate::topic::Instruments;
+use crate::{
+    DeleteExternalDevice, EditExternalDevice, ReorderExternalDevices, SetExternalDeviceEnabled,
+};
 use std::assert_matches;
 use tracing_test::traced_test;
 

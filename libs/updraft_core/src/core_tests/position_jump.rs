@@ -1,7 +1,10 @@
 use super::super::*;
 use super::support::*;
 use crate::connection::ConnectionSpec;
-use crate::{FlightBoundaryQuestion, RestoreRecording, Sample, StoredSample, Velocity};
+use crate::{
+    DeleteExternalDevice, EditExternalDevice, FlightBoundaryQuestion, RestoreRecording, Sample,
+    SetExternalDeviceEnabled, StoredSample, Velocity,
+};
 use claims::{assert_none, assert_some, assert_some_eq};
 use updraft_geo::LatLon;
 use updraft_units::Speed;

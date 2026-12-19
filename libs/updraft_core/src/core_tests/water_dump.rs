@@ -2,7 +2,7 @@ use super::super::*;
 use super::support::at;
 use crate::{
     AircraftChange, ChangeAircraft, GetGlideSnapshot, PublishedWaterDump, RestoreValuesOfTheDay,
-    SetTankWater, SetWaterDump, StartNewFlight, WaterTanks,
+    SelectAircraft, SetTankWater, SetWaterDump, StartNewFlight, WaterTanks,
 };
 use claims::{assert_none, assert_ok, assert_some, assert_some_eq};
 use serde_json::json;

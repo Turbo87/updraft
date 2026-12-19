@@ -5,7 +5,7 @@ use crate::ownship::Selected;
 use crate::settings::SettingsSnapshot;
 use crate::topic::{GpsInstruments, Instruments};
 use crate::traffic::{PublishedTrafficTarget, TrafficDelta, TrafficUpdate};
-use crate::{Bugs, MacCready, Water};
+use crate::{AddExternalDevice, Bugs, MacCready, Water};
 use claims::{assert_ok, assert_some};
 use updraft_geo::LatLon;
 use updraft_units::{Angle, EllipsoidAltitude, Length, Pressure, Speed};

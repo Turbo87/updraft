@@ -1,8 +1,8 @@
 use super::super::*;
 use super::support::{at, fill};
 use crate::{
-    ChangeAircraft, ChangeLoad, GetGlideSnapshot, PilotChange, RestoreValuesOfTheDay, SeatLayout,
-    StartNewFlight,
+    ChangeAircraft, ChangeLoad, ChangePilot, GetGlideSnapshot, PilotChange, RestoreValuesOfTheDay,
+    SeatLayout, SelectAircraft, StartNewFlight,
 };
 use claims::{assert_none, assert_ok, assert_some, assert_some_eq};
 use serde_json::{Value, json};

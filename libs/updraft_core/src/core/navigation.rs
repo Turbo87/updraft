@@ -1,6 +1,7 @@
 //! The navigation target, the pinned targets, and the recent targets.
 
 use super::Core;
+use crate::input::private::Sealed;
 use crate::input::{Input, Update};
 use crate::time::Timestamp;
 
@@ -48,7 +49,12 @@ impl Core {
     }
 }
 
-impl Input for crate::SetNavigationTarget {
+#[derive(Clone, Debug)]
+pub struct SetNavigationTarget(pub Option<crate::NavigationTarget>);
+
+impl Sealed for SetNavigationTarget {}
+
+impl Input for SetNavigationTarget {
     type Response = Result<(), &'static str>;
     fn apply_to(self, core: &mut Core, _: Timestamp) -> Update<Self::Response> {
         if let Some(target) = &self.0
@@ -71,14 +77,24 @@ impl Input for crate::SetNavigationTarget {
     }
 }
 
-impl Input for crate::GetNavigationTarget {
+#[derive(Debug)]
+pub struct GetNavigationTarget;
+
+impl Sealed for GetNavigationTarget {}
+
+impl Input for GetNavigationTarget {
     type Response = Option<crate::NavigationTarget>;
     fn apply_to(self, core: &mut Core, _: Timestamp) -> Update<Self::Response> {
         Update::empty().with_response(core.navigation_target.clone())
     }
 }
 
-impl Input for crate::RestoreNavigationTarget {
+#[derive(Debug)]
+pub struct RestoreNavigationTarget(pub Option<crate::NavigationTarget>);
+
+impl Sealed for RestoreNavigationTarget {}
+
+impl Input for RestoreNavigationTarget {
     type Response = Result<(), &'static str>;
     fn apply_to(self, core: &mut Core, at: Timestamp) -> Update<Self::Response> {
         let target = self.0.filter(|target| {
@@ -88,7 +104,15 @@ impl Input for crate::RestoreNavigationTarget {
     }
 }
 
-impl Input for crate::NavigationElevation {
+#[derive(Clone, Copy, Debug)]
+pub struct NavigationElevation {
+    pub position: crate::LatLon,
+    pub meters: Option<f64>,
+}
+
+impl Sealed for NavigationElevation {}
+
+impl Input for NavigationElevation {
     type Response = ();
     fn apply_to(self, core: &mut Core, _: Timestamp) -> Update<()> {
         if let Some(target @ crate::NavigationTarget::MapPosition { .. }) = &core.navigation_target
@@ -100,14 +124,24 @@ impl Input for crate::NavigationElevation {
     }
 }
 
-impl Input for crate::PinTarget {
+#[derive(Clone, Debug)]
+pub struct PinTarget(pub crate::NavigationTarget);
+
+impl Sealed for PinTarget {}
+
+impl Input for PinTarget {
     type Response = Result<Vec<crate::SavedPinnedTarget>, &'static str>;
     fn apply_to(self, core: &mut Core, _: Timestamp) -> Update<Self::Response> {
         Update::empty().with_response(core.pinned_targets.pin(self.0))
     }
 }
 
-impl Input for crate::UnpinTarget {
+#[derive(Clone, Copy, Debug)]
+pub struct UnpinTarget(pub u32);
+
+impl Sealed for UnpinTarget {}
+
+impl Input for UnpinTarget {
     type Response = Result<Vec<crate::SavedPinnedTarget>, &'static str>;
     fn apply_to(self, core: &mut Core, _: Timestamp) -> Update<Self::Response> {
         if let Some(target) = core.pinned_targets.target(self.0) {
@@ -117,14 +151,28 @@ impl Input for crate::UnpinTarget {
     }
 }
 
-impl Input for crate::RestorePinnedTargets {
+#[derive(Clone, Debug)]
+pub struct RestorePinnedTargets(pub Vec<crate::SavedPinnedTarget>);
+
+impl Sealed for RestorePinnedTargets {}
+
+impl Input for RestorePinnedTargets {
     type Response = Result<(), &'static str>;
     fn apply_to(self, core: &mut Core, _: Timestamp) -> Update<Self::Response> {
         Update::empty().with_response(core.pinned_targets.restore(self.0))
     }
 }
 
-impl Input for crate::PinnedTargetElevation {
+#[derive(Clone, Copy, Debug)]
+pub struct PinnedTargetElevation {
+    pub id: u32,
+    pub position: crate::LatLon,
+    pub meters: Option<f64>,
+}
+
+impl Sealed for PinnedTargetElevation {}
+
+impl Input for PinnedTargetElevation {
     type Response = ();
     fn apply_to(self, core: &mut Core, _: Timestamp) -> Update<()> {
         core.pinned_targets.set_elevation(self);
@@ -132,14 +180,24 @@ impl Input for crate::PinnedTargetElevation {
     }
 }
 
-impl Input for crate::GetRecentTargets {
+#[derive(Debug)]
+pub struct GetRecentTargets;
+
+impl Sealed for GetRecentTargets {}
+
+impl Input for GetRecentTargets {
     type Response = Vec<crate::NavigationTarget>;
     fn apply_to(self, core: &mut Core, _: Timestamp) -> Update<Self::Response> {
         Update::empty().with_response(core.recent_targets.clone())
     }
 }
 
-impl Input for crate::RestoreRecentTargets {
+#[derive(Debug)]
+pub struct RestoreRecentTargets(pub Vec<crate::NavigationTarget>);
+
+impl Sealed for RestoreRecentTargets {}
+
+impl Input for RestoreRecentTargets {
     type Response = Result<(), &'static str>;
     fn apply_to(self, core: &mut Core, _: Timestamp) -> Update<Self::Response> {
         for target in &self.0 {

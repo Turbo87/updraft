@@ -1,22 +1,31 @@
 mod aircraft;
 mod external_devices;
+mod glide_performance;
+mod installed_data;
 mod navigation;
 mod recording;
+mod settings;
 mod task;
 #[cfg(test)]
 #[path = "core_tests/mod.rs"]
 mod tests;
 
+pub use aircraft::*;
+pub use external_devices::*;
+pub use glide_performance::*;
+pub use installed_data::*;
+pub use navigation::*;
+pub use recording::*;
+pub use settings::*;
+pub use task::*;
+
 use crate::climb::Velocity;
-use crate::connection::ExternalDeviceId;
+use crate::connection::{ConnectionState, ExternalDeviceId};
 use crate::effect::Effect;
 use crate::external_device::ExternalDevices;
 use crate::fix::{Fix, FixTime, UtcInstant, UtcTime};
-use crate::input::{
-    Bytes, ChangeSetting, ConnectionChanged, GetAirspaceSnapshot, Input, InternalGps, SetBugs,
-    SetEnergyCompensation, SetFlarmPositionCorrection, SetMacCready, SetQnh, SetTankWater,
-    SetWater, SetWaterDump, Start, Tick, Update, UtcTick,
-};
+use crate::input::private::Sealed;
+use crate::input::{Input, Update};
 use crate::ownship::{
     DomainState, GpsCandidate, GpsSnapshot, SourceId, Timed, select_gps_candidate,
     select_pressure_altitude_candidate, select_true_airspeed_candidate,
@@ -29,12 +38,9 @@ use crate::traffic::{
     FlarmCorrection, TrafficChanges, TrafficMotion, TrafficState, TrafficTargetId, TrafficUpdate,
     target_from_pflaa,
 };
-use crate::{
-    AircraftConfigurationId, AircraftId, AircraftProfiles, AirspaceSnapshot, AirspaceState,
-    ReplaceAirspaceCatalog,
-};
-use crate::{ChangeLoad, Load, PilotId, Pilots, TakeoffMass};
-use crate::{GlidePerformance, Qnh, ReplaceFlarmnetDatabase, ValuesOfTheDay};
+use crate::{AircraftConfigurationId, AircraftId, AircraftProfiles, AirspaceState};
+use crate::{GlidePerformance, Qnh, ValuesOfTheDay};
+use crate::{Load, PilotId, Pilots, TakeoffMass};
 use std::sync::Arc;
 use updraft_egm96::ellipsoidal_to_msl;
 use updraft_flarmnet::FlarmnetDatabase;
@@ -774,22 +780,10 @@ impl Core {
     }
 }
 
-impl Input for GetAirspaceSnapshot {
-    type Response = AirspaceSnapshot;
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Start;
 
-    fn apply_to(self, core: &mut Core, _at: Timestamp) -> Update<Self::Response> {
-        Update::empty().with_response(core.airspace.snapshot())
-    }
-}
-
-impl Input for ReplaceAirspaceCatalog {
-    type Response = ();
-
-    fn apply_to(self, core: &mut Core, _at: Timestamp) -> Update<Self::Response> {
-        let status = core.airspace.replace(self.0);
-        Update::effects(vec![Effect::emit(Topic::Airspace(status))])
-    }
-}
+impl Sealed for Start {}
 
 impl Input for Start {
     type Response = ();
@@ -805,6 +799,11 @@ impl Input for Start {
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Tick;
+
+impl Sealed for Tick {}
+
 impl Input for Tick {
     type Response = ();
 
@@ -812,6 +811,19 @@ impl Input for Tick {
         apply_tick(core, at, None)
     }
 }
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct UtcTick {
+    pub utc: crate::UtcInstant,
+}
+
+impl UtcTick {
+    pub const fn new(utc: crate::UtcInstant) -> Self {
+        Self { utc }
+    }
+}
+
+impl Sealed for UtcTick {}
 
 impl Input for UtcTick {
     type Response = ();
@@ -844,6 +856,23 @@ fn apply_tick(core: &mut Core, at: Timestamp, utc: Option<UtcInstant>) -> Update
     Update::effects(effects)
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Bytes {
+    pub device_id: ExternalDeviceId,
+    pub data: Vec<u8>,
+}
+
+impl Bytes {
+    pub fn new(device_id: ExternalDeviceId, data: impl Into<Vec<u8>>) -> Self {
+        Self {
+            device_id,
+            data: data.into(),
+        }
+    }
+}
+
+impl Sealed for Bytes {}
+
 impl Input for Bytes {
     type Response = ();
 
@@ -851,6 +880,20 @@ impl Input for Bytes {
         Update::effects(core.decode(self.device_id, &self.data, at))
     }
 }
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ConnectionChanged {
+    pub device_id: ExternalDeviceId,
+    pub state: ConnectionState,
+}
+
+impl ConnectionChanged {
+    pub fn new(device_id: ExternalDeviceId, state: ConnectionState) -> Self {
+        Self { device_id, state }
+    }
+}
+
+impl Sealed for ConnectionChanged {}
 
 impl Input for ConnectionChanged {
     type Response = ();
@@ -871,6 +914,19 @@ impl Input for ConnectionChanged {
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct InternalGps {
+    pub fix: Fix,
+}
+
+impl InternalGps {
+    pub fn new(fix: Fix) -> Self {
+        Self { fix }
+    }
+}
+
+impl Sealed for InternalGps {}
+
 impl Input for InternalGps {
     type Response = ();
 
@@ -879,7 +935,20 @@ impl Input for InternalGps {
     }
 }
 
-impl Input for crate::OgnTraffic {
+/// The OGN reports of one server response.
+#[derive(Clone, Debug, PartialEq)]
+pub struct OgnTraffic {
+    /// The time of the response on the clock of the server.
+    ///
+    /// The core derives the age of each position from it, because the clock of the device can
+    /// be wrong.
+    pub server_utc: crate::UtcInstant,
+    pub reports: Vec<crate::OgnReport>,
+}
+
+impl Sealed for OgnTraffic {}
+
+impl Input for OgnTraffic {
     type Response = ();
 
     fn apply_to(self, core: &mut Core, at: Timestamp) -> Update<Self::Response> {
@@ -898,211 +967,12 @@ impl Input for crate::OgnTraffic {
     }
 }
 
-impl Input for ChangeSetting {
-    type Response = ();
+#[derive(Clone, Copy, Debug)]
+pub struct GetGlideSnapshot;
 
-    fn apply_to(self, core: &mut Core, at: Timestamp) -> Update<Self::Response> {
-        let previous = core.settings;
-        let mut traffic_changes = TrafficChanges::default();
-        match self {
-            Self::Locale { locale } => core.settings.locale = Some(locale),
-            Self::Units { units } => core.settings.units = units,
-            Self::ArrivalReserve { reserve } => core.settings.arrival_reserve = reserve,
-            Self::ClimbAverageMethod { method } => core.settings.climb_average_method = method,
-            Self::HillshadeDirection { direction } => core.settings.hillshade_direction = direction,
-            Self::TrailColorMode { mode } => core.settings.trail_color_mode = mode,
-            Self::TrailLength { length } => core.settings.trail_length = length,
-            Self::TrailDriftCompensation { enabled } => {
-                core.settings.trail_drift_compensation = enabled;
-            }
-            Self::RelativeAltitudeDistance { distance } => {
-                core.settings.relative_altitude_distance = distance;
-            }
-            Self::TrafficTrailMode { mode } => core.settings.traffic_trail_mode = mode,
-            Self::OgnTraffic { enabled } => {
-                core.settings.ogn_traffic = enabled;
-                if !enabled {
-                    traffic_changes = core.traffic.remove_ogn_targets();
-                }
-            }
-            Self::OwnshipDeadReckoning { enabled } => {
-                core.settings.ownship_dead_reckoning = enabled;
-            }
-            Self::DebugRecording { enabled } => core.settings.debug_recording = enabled,
-        }
-        if core.settings == previous {
-            return Update::empty();
-        }
-        let mut effects = vec![
-            Effect::emit(core.settings.as_topic()),
-            Effect::persist_settings(core.settings_snapshot()),
-        ];
-        let delta = core
-            .traffic
-            .published_delta(traffic_changes, &core.flarmnet, at);
-        if let Some(delta) = delta {
-            effects.push(Effect::emit(Topic::Traffic(TrafficUpdate::Delta(delta))));
-        }
-        Update::effects(effects)
-    }
-}
+impl Sealed for GetGlideSnapshot {}
 
-impl Input for SetFlarmPositionCorrection {
-    type Response = ();
-
-    fn apply_to(self, core: &mut Core, at: Timestamp) -> Update<()> {
-        if core.settings.flarm_position_correction == self.enabled {
-            return Update::empty();
-        }
-        core.settings.flarm_position_correction = self.enabled;
-        core.traffic.reset_position_epochs(None);
-        let mut effects = vec![
-            Effect::emit(core.settings.as_topic()),
-            Effect::persist_settings(core.settings_snapshot()),
-        ];
-        let changes = core.traffic.reset_climb();
-        if let Some(delta) = core.traffic.published_delta(changes, &core.flarmnet, at) {
-            effects.push(Effect::emit(Topic::Traffic(TrafficUpdate::Delta(delta))));
-        }
-        Update::effects(effects)
-    }
-}
-
-impl Input for SetEnergyCompensation {
-    type Response = ();
-
-    fn apply_to(self, core: &mut Core, at: Timestamp) -> Update<()> {
-        if core.settings.energy_compensation == self.enabled {
-            return Update::empty();
-        }
-        core.settings.energy_compensation = self.enabled;
-        let mut effects = vec![
-            Effect::emit(core.settings.as_topic()),
-            Effect::persist_settings(core.settings_snapshot()),
-        ];
-        let changes = core.traffic.reset_climb();
-        if let Some(delta) = core.traffic.published_delta(changes, &core.flarmnet, at) {
-            effects.push(Effect::emit(Topic::Traffic(TrafficUpdate::Delta(delta))));
-        }
-        Update::effects(effects)
-    }
-}
-
-impl Input for SetMacCready {
-    type Response = ();
-
-    fn apply_to(self, core: &mut Core, _: Timestamp) -> Update<()> {
-        Update::effects(core.change_glide_performance(|core| {
-            core.glide_performance.mac_cready = self.mac_cready;
-        }))
-    }
-}
-
-impl Input for SetBugs {
-    type Response = ();
-
-    fn apply_to(self, core: &mut Core, _: Timestamp) -> Update<()> {
-        Update::effects(core.change_glide_performance(|core| {
-            core.glide_performance.bugs = self.bugs;
-        }))
-    }
-}
-
-impl Input for ChangeLoad {
-    type Response = ();
-
-    fn apply_to(self, core: &mut Core, _: Timestamp) -> Update<()> {
-        Update::effects(core.change_glide_performance(|core| {
-            core.load = core.load.with(self.change, core.pilots.active());
-        }))
-    }
-}
-
-impl Input for SetWater {
-    type Response = ();
-
-    fn apply_to(self, core: &mut Core, _: Timestamp) -> Update<()> {
-        let tanks = core.aircraft.active_water_tanks();
-        Update::effects(core.change_glide_performance(|core| {
-            core.glide_performance.water = self.start.with_total(self.total, &tanks);
-        }))
-    }
-}
-
-impl Input for SetTankWater {
-    type Response = ();
-
-    fn apply_to(self, core: &mut Core, _: Timestamp) -> Update<()> {
-        Update::effects(core.change_glide_performance(|core| {
-            core.glide_performance.water.set(&self.tank, self.amount);
-        }))
-    }
-}
-
-impl Input for SetWaterDump {
-    type Response = ();
-
-    fn apply_to(self, core: &mut Core, at: Timestamp) -> Update<()> {
-        Update::effects(core.change_glide_performance(|core| {
-            core.water_dumped_until = match self.running {
-                true => core.water_dumped_until.or(Some(at)),
-                false => None,
-            };
-        }))
-    }
-}
-
-impl Input for SetQnh {
-    type Response = ();
-
-    fn apply_to(self, core: &mut Core, _: Timestamp) -> Update<()> {
-        if core.qnh == self.qnh {
-            return Update::empty();
-        }
-        core.qnh = self.qnh;
-        Update::effects(vec![Effect::emit(Topic::Qnh(self.qnh))])
-    }
-}
-
-impl Input for crate::ReplaceWaypointCatalog {
-    type Response = ();
-
-    fn apply_to(self, core: &mut Core, _: Timestamp) -> Update<()> {
-        core.waypoints = self.0;
-        core.waypoint_generation += 1;
-        let status = core.waypoints.status(core.waypoint_generation);
-        Update::effects(vec![Effect::emit(Topic::Waypoints(status))])
-    }
-}
-
-impl Input for crate::GetFlarmnetDatabase {
-    type Response = Arc<FlarmnetDatabase>;
-
-    fn apply_to(self, core: &mut Core, _: Timestamp) -> Update<Self::Response> {
-        Update::empty().with_response(core.flarmnet.clone())
-    }
-}
-
-impl Input for crate::GetWaypointCatalog {
-    type Response = Arc<crate::WaypointCatalog>;
-
-    fn apply_to(self, core: &mut Core, _: Timestamp) -> Update<Self::Response> {
-        Update::empty().with_response(core.waypoints.clone())
-    }
-}
-
-impl Input for crate::GetWaypointSnapshot {
-    type Response = crate::WaypointSnapshot;
-
-    fn apply_to(self, core: &mut Core, _: Timestamp) -> Update<Self::Response> {
-        Update::empty().with_response(crate::WaypointSnapshot {
-            generation: core.waypoint_generation,
-            catalog: core.waypoints.clone(),
-        })
-    }
-}
-
-impl Input for crate::GetGlideSnapshot {
+impl Input for GetGlideSnapshot {
     type Response = crate::GlideSnapshot;
 
     fn apply_to(self, core: &mut Core, _: Timestamp) -> Update<Self::Response> {
@@ -1110,7 +980,16 @@ impl Input for crate::GetGlideSnapshot {
     }
 }
 
-impl Input for crate::TerrainElevation {
+/// Reports terrain MSL elevation for the exact position that the shell sampled.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct TerrainElevation {
+    pub position: crate::LatLon,
+    pub meters: Option<f64>,
+}
+
+impl Sealed for TerrainElevation {}
+
+impl Input for TerrainElevation {
     type Response = ();
 
     fn apply_to(self, core: &mut Core, _at: Timestamp) -> Update<()> {
@@ -1131,128 +1010,7 @@ impl Input for crate::TerrainElevation {
     }
 }
 
-impl Input for ReplaceFlarmnetDatabase {
-    type Response = ();
-
-    fn apply_to(self, core: &mut Core, at: Timestamp) -> Update<()> {
-        let before = core.traffic.published_targets(&core.flarmnet, at);
-        core.flarmnet = self.0;
-        let after = core.traffic.published_targets(&core.flarmnet, at);
-        if before == after {
-            return Update::empty();
-        }
-        let topic = Topic::Traffic(TrafficUpdate::Snapshot(after));
-        Update::effects(vec![Effect::emit(topic)])
-    }
-}
-
 impl Core {
-    /// Persists the values of the day after a change, and regularly so that
-    /// the stored time stays current.
-    fn persist_values_of_the_day(&mut self) -> Option<Effect> {
-        let values = ValuesOfTheDay {
-            last_ran: self.device_utc?.value,
-            glide_performance: self.glide_performance.clone(),
-            qnh: self.qnh,
-            load: self.load,
-        };
-        if let Some(persisted) = &self.persisted_values_of_the_day
-            && !values.must_replace(persisted)
-        {
-            return None;
-        }
-        self.persisted_values_of_the_day = Some(values.clone());
-        Some(Effect::PersistValuesOfTheDay(values))
-    }
-
-    /// Runs a change of the glide performance, the load, the pilot, or the aircraft, and
-    /// returns the topics that it changed.
-    fn change_glide_performance(&mut self, change: impl FnOnce(&mut Self)) -> Vec<Effect> {
-        let topic = self.glide_performance_topic();
-        let load = self.load_topic();
-        let instruments = self.instruments();
-        change(self);
-        self.apply_glide_performance();
-        let mut effects = Vec::new();
-        let changed = self.load_topic();
-        if changed != load {
-            effects.push(Effect::emit(changed));
-        }
-        let changed = self.glide_performance_topic();
-        if changed != topic {
-            effects.push(Effect::emit(changed));
-        }
-        let changed = self.instruments();
-        if changed != instruments {
-            effects.push(Effect::emit(changed.as_topic()));
-        }
-        effects
-    }
-
-    /// Reduces the water by the running dump up to `at`, and returns the topics that
-    /// it changed.
-    ///
-    /// The water changes in steps of full seconds, so that the core does not publish
-    /// and persist it at each tick.
-    fn dump_water(&mut self, at: Timestamp) -> Vec<Effect> {
-        let Some(dumped_until) = self.water_dumped_until else {
-            return Vec::new();
-        };
-        let seconds = at.saturating_since(dumped_until).as_secs();
-        if seconds == 0 {
-            return Vec::new();
-        }
-        self.change_glide_performance(|core| {
-            let until = dumped_until.as_millis() + seconds * 1_000;
-            core.water_dumped_until = Some(Timestamp::from_millis(until));
-            let tanks = core.aircraft.active_water_tanks();
-            let water = &mut core.glide_performance.water;
-            *water = water.after_dump(seconds as f64, &tanks);
-        })
-    }
-
-    /// Reduces the water to the tanks of the active configuration and the load to the
-    /// active aircraft, ends a dump without water to dump, and updates the polar.
-    ///
-    /// Each change of the aircraft, the pilot, the load, the water, or the bugs needs this
-    /// call. The stored polar is otherwise out of date.
-    fn apply_glide_performance(&mut self) {
-        let tanks = self.aircraft.active_water_tanks();
-        let water = &mut self.glide_performance.water;
-        *water = water.reduced_to_fit(&tanks);
-        self.load = self.load.reduced_to_fit(&self.aircraft);
-        if water.remaining_dump_seconds(&tanks).unwrap_or_default() == 0. {
-            self.water_dumped_until = None;
-        }
-        let takeoff_mass = self.takeoff_mass().map(|mass| mass.total());
-        let performance = &self.glide_performance;
-        self.glide_polar = performance.glide_polar(&self.aircraft, takeoff_mass);
-        self.sensor_fusion.polar_changed(self.glide_polar.as_ref());
-    }
-
-    fn glide_performance_topic(&self) -> Topic {
-        let performance = &self.glide_performance;
-        let dump_running = self.water_dumped_until.is_some();
-        Topic::GlidePerformance(performance.published(
-            &self.aircraft,
-            self.takeoff_mass().map(|mass| mass.total()),
-            dump_running,
-        ))
-    }
-
-    fn load_topic(&self) -> Topic {
-        Topic::Load(self.load.published(self.takeoff_mass()))
-    }
-
-    fn takeoff_mass(&self) -> Option<TakeoffMass> {
-        TakeoffMass::new(
-            &self.aircraft,
-            self.pilots.active(),
-            &self.load,
-            &self.glide_performance.water,
-        )
-    }
-
     fn glide_snapshot(&self) -> crate::GlideSnapshot {
         crate::GlideSnapshot {
             waypoints: crate::WaypointSnapshot {
@@ -1267,19 +1025,19 @@ impl Core {
     }
 }
 
-impl Input for crate::RestoreValuesOfTheDay {
-    type Response = ();
-    fn apply_to(self, core: &mut Core, _: Timestamp) -> Update<()> {
-        if self.values.survive_a_start_at(self.utc) {
-            core.glide_performance = self.values.glide_performance;
-            core.qnh = self.values.qnh;
-            core.load = self.values.load;
-            core.apply_glide_performance();
-        }
-        Update::empty()
-    }
-}
-impl Input for crate::CopySetup {
+/// Returns a new core with the setup of this core and without its flight data.
+///
+/// The setup is everything that the pilot chose or installed: the settings, the aircraft, the
+/// pilots, the values of the day, the installed data, the task route, and the targets. The new
+/// core has no external devices, and its time starts at zero. A running water dump continues.
+///
+/// Both cores give the installed airspace and waypoints the same generations.
+#[derive(Debug)]
+pub struct CopySetup;
+
+impl Sealed for CopySetup {}
+
+impl Input for CopySetup {
     type Response = Core;
     fn apply_to(self, core: &mut Core, _: Timestamp) -> Update<Core> {
         let settings = SettingsSnapshot {

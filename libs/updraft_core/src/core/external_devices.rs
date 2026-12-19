@@ -1,15 +1,26 @@
 //! Inputs that change the external devices.
 
 use super::Core;
-use crate::connection::ExternalDeviceId;
+use crate::connection::{ConnectionSpec, ExternalDeviceId};
 use crate::effect::Effect;
 use crate::external_device::{InvalidExternalDeviceOrder, UnknownExternalDevice};
-use crate::input::{
-    AddExternalDevice, DeleteExternalDevice, EditExternalDevice, Input, ReorderExternalDevices,
-    SetExternalDeviceEnabled, Update,
-};
+use crate::input::private::Sealed;
+use crate::input::{Input, Update};
 use crate::ownship::SourceId;
 use crate::time::Timestamp;
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct AddExternalDevice {
+    pub spec: ConnectionSpec,
+}
+
+impl AddExternalDevice {
+    pub fn new(spec: ConnectionSpec) -> Self {
+        Self { spec }
+    }
+}
+
+impl Sealed for AddExternalDevice {}
 
 impl Input for AddExternalDevice {
     type Response = ExternalDeviceId;
@@ -22,6 +33,19 @@ impl Input for AddExternalDevice {
         Update::effects(effects).with_response(device_id)
     }
 }
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct DeleteExternalDevice {
+    pub device_id: ExternalDeviceId,
+}
+
+impl DeleteExternalDevice {
+    pub fn new(device_id: ExternalDeviceId) -> Self {
+        Self { device_id }
+    }
+}
+
+impl Sealed for DeleteExternalDevice {}
 
 impl Input for DeleteExternalDevice {
     type Response = Result<(), UnknownExternalDevice>;
@@ -48,6 +72,21 @@ impl Input for DeleteExternalDevice {
     }
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ReorderExternalDevices {
+    pub order: Vec<ExternalDeviceId>,
+}
+
+impl ReorderExternalDevices {
+    pub fn new(order: impl Into<Vec<ExternalDeviceId>>) -> Self {
+        Self {
+            order: order.into(),
+        }
+    }
+}
+
+impl Sealed for ReorderExternalDevices {}
+
 impl Input for ReorderExternalDevices {
     type Response = Result<(), InvalidExternalDeviceOrder>;
 
@@ -70,6 +109,20 @@ impl Input for ReorderExternalDevices {
         Update::effects(effects).with_response(Ok(()))
     }
 }
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct EditExternalDevice {
+    pub device_id: ExternalDeviceId,
+    pub spec: ConnectionSpec,
+}
+
+impl EditExternalDevice {
+    pub fn new(device_id: ExternalDeviceId, spec: ConnectionSpec) -> Self {
+        Self { device_id, spec }
+    }
+}
+
+impl Sealed for EditExternalDevice {}
 
 impl Input for EditExternalDevice {
     type Response = Result<(), UnknownExternalDevice>;
@@ -104,6 +157,30 @@ impl Input for EditExternalDevice {
         Update::effects(effects).with_response(Ok(()))
     }
 }
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct SetExternalDeviceEnabled {
+    pub device_id: ExternalDeviceId,
+    pub enabled: bool,
+}
+
+impl SetExternalDeviceEnabled {
+    pub fn enabled(device_id: ExternalDeviceId) -> Self {
+        Self {
+            device_id,
+            enabled: true,
+        }
+    }
+
+    pub fn disabled(device_id: ExternalDeviceId) -> Self {
+        Self {
+            device_id,
+            enabled: false,
+        }
+    }
+}
+
+impl Sealed for SetExternalDeviceEnabled {}
 
 impl Input for SetExternalDeviceEnabled {
     type Response = Result<(), UnknownExternalDevice>;

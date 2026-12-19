@@ -6,6 +6,7 @@
 use super::Core;
 use crate::effect::Effect;
 use crate::fix::UtcInstant;
+use crate::input::private::Sealed;
 use crate::input::{Input, Update};
 use crate::ownship::{DomainState, GpsSnapshot};
 use crate::time::Timestamp;
@@ -102,7 +103,21 @@ impl Core {
     }
 }
 
-impl Input for crate::RestoreRecording {
+/// Continues the flight recording that the shell read at startup.
+#[derive(Debug)]
+pub struct RestoreRecording {
+    /// The samples in recording order.
+    pub samples: Vec<crate::StoredSample>,
+    /// The shell UTC at which the shell stored the last sample, or `None`
+    /// without samples.
+    pub stored_utc: Option<crate::UtcInstant>,
+    /// The shell UTC at startup.
+    pub utc: crate::UtcInstant,
+}
+
+impl Sealed for RestoreRecording {}
+
+impl Input for RestoreRecording {
     type Response = ();
     fn apply_to(self, core: &mut Core, _: Timestamp) -> Update<()> {
         let (Some(first), Some(last), Some(stored_utc)) =
@@ -133,7 +148,17 @@ impl Input for crate::RestoreRecording {
     }
 }
 
-impl Input for crate::StartNewFlight {
+/// Starts a new flight at the request of the pilot, also as the answer to
+/// the flight boundary question.
+///
+/// This resets the values of the day and the fused values immediately. The
+/// next fix starts a new recording.
+#[derive(Debug)]
+pub struct StartNewFlight;
+
+impl Sealed for StartNewFlight {}
+
+impl Input for StartNewFlight {
     type Response = ();
     fn apply_to(self, core: &mut Core, _: Timestamp) -> Update<()> {
         core.flight_boundary_question = None;
@@ -152,7 +177,13 @@ impl Input for crate::StartNewFlight {
     }
 }
 
-impl Input for crate::ContinueFlight {
+/// Answers the flight boundary question with Continue flight.
+#[derive(Debug)]
+pub struct ContinueFlight;
+
+impl Sealed for ContinueFlight {}
+
+impl Input for ContinueFlight {
     type Response = ();
     fn apply_to(self, core: &mut Core, _: Timestamp) -> Update<()> {
         core.flight_boundary_question = None;
@@ -160,7 +191,18 @@ impl Input for crate::ContinueFlight {
     }
 }
 
-impl Input for crate::ContestCalculated {
+/// Reports the result of [`ContestScorer`](crate::ContestScorer) for a flight
+/// recording. The core ignores it when this recording is not the current one.
+#[derive(Debug)]
+pub struct ContestCalculated {
+    /// The UTC of the first sample of the recording.
+    pub recording_start: crate::UtcInstant,
+    pub result: crate::ContestResult,
+}
+
+impl Sealed for ContestCalculated {}
+
+impl Input for ContestCalculated {
     type Response = ();
     fn apply_to(self, core: &mut Core, _: Timestamp) -> Update<()> {
         let recording_start = self.recording_start.unix_milliseconds();

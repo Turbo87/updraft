@@ -2,6 +2,7 @@
 
 use super::Core;
 use crate::effect::Effect;
+use crate::input::private::Sealed;
 use crate::input::{Input, Update};
 use crate::time::Timestamp;
 use crate::topic::Topic;
@@ -17,14 +18,24 @@ impl Core {
     }
 }
 
-impl Input for crate::GetTask {
+#[derive(Debug)]
+pub struct GetTask;
+
+impl Sealed for GetTask {}
+
+impl Input for GetTask {
     type Response = crate::PublishedTask;
     fn apply_to(self, core: &mut Core, _: Timestamp) -> Update<Self::Response> {
         Update::empty().with_response(core.task.snapshot())
     }
 }
 
-impl Input for crate::ChangeTask {
+#[derive(Debug)]
+pub struct ChangeTask(pub crate::TaskCommand);
+
+impl Sealed for ChangeTask {}
+
+impl Input for ChangeTask {
     type Response = Result<(), &'static str>;
     fn apply_to(self, core: &mut Core, _: Timestamp) -> Update<Self::Response> {
         let select = matches!(self.0, crate::TaskCommand::Select { .. });
@@ -39,7 +50,12 @@ impl Input for crate::ChangeTask {
     }
 }
 
-impl Input for crate::RestoreTask {
+#[derive(Debug)]
+pub struct RestoreTask(pub crate::Task);
+
+impl Sealed for RestoreTask {}
+
+impl Input for RestoreTask {
     type Response = Result<(), &'static str>;
     fn apply_to(self, core: &mut Core, _: Timestamp) -> Update<Self::Response> {
         let response = core.task.restore(self.0);
@@ -48,7 +64,12 @@ impl Input for crate::RestoreTask {
     }
 }
 
-impl Input for crate::SetTaskSaveFailed {
+#[derive(Debug)]
+pub struct SetTaskSaveFailed(pub bool);
+
+impl Sealed for SetTaskSaveFailed {}
+
+impl Input for SetTaskSaveFailed {
     type Response = ();
     fn apply_to(self, core: &mut Core, _: Timestamp) -> Update<()> {
         core.task_save_failed = self.0;

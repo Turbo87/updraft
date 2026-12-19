@@ -31,6 +31,7 @@
   import { datasetName, downloadStatus, isManaged, matchesType, sourceStatus } from './data-source';
   import DataCatalog from './DataCatalog.svelte';
   import DataCountry from './DataCountry.svelte';
+  import DataFileDetails from './DataFileDetails.svelte';
   import DataUpdateCheckFailure from './DataUpdateCheckFailure.svelte';
   import { InstalledFiles } from './installed-files.svelte';
 
@@ -599,115 +600,27 @@
   onCloseAutoFocus={restoreFocus}
 >
   {#if selectedSource && selectedGroup}
-    <label class="activation">
-      <span class="activation-control">
-        <input
-          type="checkbox"
-          role="switch"
-          aria-label={m.data_enabled()}
-          checked={selectedEnabled}
-          onchange={(event) => {
-            let enabled = event.currentTarget.checked;
-            event.currentTarget.checked = !!selectedEnabled;
-            activation.setEnabled(selectedGroup.type, selectedSource.sourceName, enabled);
-          }}
-        />
-        <span class="activation-check" aria-hidden="true">
-          <span class="i-mdi-check-bold"></span>
-        </span>
-      </span>
-      <strong>{m.data_enabled()}</strong>
-    </label>
-    {#if activation.hasError(selectedGroup.type, selectedSource.sourceName)}
-      <p class="error" role="alert">{m.data_activation_failed()}</p>
-    {/if}
-    {#if isManaged(selectedGroup.type)}
-      <dl>
-        <div>
-          <dt>{m.data_source()}</dt>
-          <dd>Enroute</dd>
-        </div>
-        {#if fileDetails}
-          <div>
-            <dt>{m.data_file_size()}</dt>
-            <dd>{formatDataSize(fileDetails.size)}</dd>
-          </div>
-          <div>
-            <dt>{m.data_downloaded_at()}</dt>
-            <dd>
-              {new Intl.DateTimeFormat(getLocale(), {
-                dateStyle: 'medium',
-                timeStyle: 'short',
-              }).format(fileDetails.modifiedAt)}
-            </dd>
-          </div>
-        {/if}
-      </dl>
-      {#if fileDetails === null}
-        <p class="error" role="alert">{m.data_file_details_failed()}</p>
-        <Button variant="secondary" onclick={() => installedFiles.retry()}>{m.retry()}</Button>
-      {:else if !fileDetails}<p role="status">{m.data_file_details_loading()}</p>{/if}
-    {:else if selectedGroup.type === 'airspace' || selectedGroup.type === 'waypoints'}
-      <dl>
-        <div>
-          <dt>{m.data_source()}</dt>
-          <dd>{m.data_imported()}</dd>
-        </div>
-        {#if selectedEnabled && selectedSource.type === 'active' && ('airspaceCount' in selectedSource || 'waypointCount' in selectedSource)}
-          <div>
-            <dt>{selectedGroup.label}</dt>
-            <dd>
-              {'airspaceCount' in selectedSource
-                ? selectedSource.airspaceCount
-                : selectedSource.waypointCount}
-            </dd>
-          </div>
-        {/if}
-      </dl>
-    {/if}
-    {#if selectedEnabled && selectedSource.type === 'unavailable'}
-      <p class="error">{sourceStatus(selectedSource, selectedGroup.type, true)}</p>
-    {:else if selectedEnabled && selectedSource.type === 'active' && 'waypointCount' in selectedSource && selectedSource.warnings.length}
-      <ul class="diagnostics">
-        {#each selectedSource.warnings as warning (warning)}
-          <li>
-            {warning.line === null
-              ? warning.message
-              : m.waypoints_warning_line({ line: warning.line, message: warning.message })}
-          </li>
-        {/each}
-      </ul>
-    {/if}
-    {#if downloadActionError}<p class="error" role="alert">{downloadActionError}</p>{/if}
-    {#if selectedDownload}<p role="status">
-        {downloadStatus(selectedDownload, catalogEntries)}
-      </p>{/if}
-    {#if selectedDownloadEntry}
-      <Button
-        loading={updatePending}
-        disabled={downloads === null ||
-          downloadError ||
-          (selectedDownload && selectedDownload.type !== 'failed')}
-        size="large"
-        style="width: 100%; margin-block-end: var(--space-4)"
-        onclick={() => startUpdates([selectedDownloadEntry.path])}
-      >
-        {selectedSource.type === 'unavailable' ? m.data_download_again() : m.data_update()}
-      </Button>
-    {/if}
-    <Button
-      disabled={activation.pending}
-      variant="destructive-outline"
-      size="large"
-      style="width: 100%"
-      onclick={() => {
+    <DataFileDetails
+      type={selectedGroup.type}
+      typeLabel={selectedGroup.label}
+      source={selectedSource}
+      enabled={!!selectedEnabled}
+      {activation}
+      details={fileDetails}
+      onRetryDetails={() => installedFiles.retry()}
+      downloadError={downloadActionError}
+      downloadStatus={selectedDownload && downloadStatus(selectedDownload, catalogEntries)}
+      downloadPending={updatePending}
+      downloadDisabled={downloads === null ||
+        downloadError ||
+        (!!selectedDownload && selectedDownload.type !== 'failed')}
+      onDownload={selectedDownloadEntry && (() => startUpdates([selectedDownloadEntry.path]))}
+      onRemove={() => {
         detailsOpen = false;
         error = '';
         removeOpen = true;
       }}
-    >
-      {m.data_remove()}
-    </Button>
+    />
   {/if}
 </SheetDialog>
 
@@ -892,82 +805,7 @@
     outline: 2px solid var(--color-focus-ring);
     outline-offset: -2px;
   }
-  dl {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: var(--space-4);
-  }
-  dt {
-    color: var(--color-text-muted);
-  }
-  dd {
-    margin: 0;
-    font: 500 17px/1.35 var(--font-ui);
-  }
-  .diagnostics {
-    list-style: disc;
-    padding-inline-start: var(--space-5);
-    margin-block: var(--space-4);
-    overflow-wrap: anywhere;
-  }
   .error {
     color: var(--color-error-text);
-  }
-  .activation {
-    display: flex;
-    align-items: center;
-    gap: var(--space-4);
-    margin-block: var(--space-4);
-    padding-block: var(--space-4);
-    border-block: 1px solid var(--color-separator);
-    cursor: pointer;
-  }
-  .activation strong {
-    font: var(--text-row-label);
-  }
-  .activation-control {
-    display: grid;
-    width: 28px;
-    height: 28px;
-    flex-shrink: 0;
-  }
-  .activation input {
-    grid-area: 1 / 1;
-    width: 100%;
-    height: 100%;
-    margin: 0;
-    opacity: 0;
-    cursor: pointer;
-  }
-  .activation-check {
-    grid-area: 1 / 1;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    border: 2px solid var(--color-border-strong);
-    border-radius: 3px;
-    background: var(--color-card-surface);
-    color: var(--color-white);
-    pointer-events: none;
-  }
-  .activation-check > span {
-    font-size: 20px;
-    opacity: 0;
-  }
-  .activation input:checked + .activation-check {
-    border-color: var(--color-action-primary-surface);
-    background: var(--color-action-primary-surface);
-  }
-  .activation input:checked + .activation-check > span {
-    opacity: 1;
-  }
-  .activation input:focus-visible + .activation-check {
-    outline: 2px solid var(--color-focus-ring);
-    outline-offset: 2px;
-  }
-  @media (min-width: 545px) {
-    dl {
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-    }
   }
 </style>

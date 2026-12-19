@@ -1,4 +1,4 @@
-//! Detects takeoff and landing from the recorded samples.
+//! Detects takeoff, landing, and circling from the recorded samples.
 //!
 //! The detection uses only the samples and their terrain elevations, so it gives the same state
 //! live, after a restart, and in a replay. It does not use the true airspeed.
@@ -10,10 +10,12 @@
 //! last position and altitude in flight, and the fused altitude then stops too. The vertical speed
 //! comes from the pressure altitude when a device supplies it, so it still shows a climb.
 
-use crate::topic::{Airborne, FlightState, FlightStateStatus};
+use crate::topic::{Airborne, FlightState, FlightStateStatus, Turn};
 use crate::{StoredSample, UtcInstant};
 use std::collections::VecDeque;
 use updraft_geo::LatLon;
+
+mod turn;
 
 // All times are in seconds, all distances in meters, and all speeds in meters per second.
 
@@ -91,6 +93,7 @@ pub struct FlightStateDetection {
     provisional: Option<Phase>,
     takeoff: Option<UtcInstant>,
     landing: Option<UtcInstant>,
+    turn: turn::TurnDetection,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -163,6 +166,7 @@ impl FlightStateDetection {
         if !self.observe_standstill(&fix, previous) {
             self.observe_movement(&fix, speed);
         }
+        self.turn.observe(&fix);
     }
 
     pub fn state(&self) -> FlightState {
@@ -177,7 +181,17 @@ impl FlightStateDetection {
             airborne,
             takeoff: self.takeoff.map(|utc| utc.unix_milliseconds()),
             landing: self.landing.map(|utc| utc.unix_milliseconds()),
+            turn: self.turn(),
         }
+    }
+
+    /// Returns the turn value while the glider is confirmed as airborne. A provisional landing can be
+    /// a hover, so it keeps the value.
+    fn turn(&self) -> Option<Turn> {
+        let flight = self.confirmed.filter(|phase| phase.airborne)?;
+        let mut turn = self.turn.state()?;
+        turn.since = turn.since.max(flight.since.unix_milliseconds());
+        Some(turn)
     }
 
     fn remember(&mut self, fix: Fix) {

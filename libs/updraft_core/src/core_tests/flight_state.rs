@@ -2,7 +2,7 @@ use super::super::*;
 use super::support::*;
 use crate::{
     Airborne, FlightState, FlightStateStatus, RecordedSample, RestoreRecording, StartNewFlight,
-    StoredSample,
+    StoredSample, TurnValue,
 };
 use claims::{assert_none, assert_some, assert_some_eq};
 use updraft_units::EllipsoidAltitude;
@@ -10,25 +10,27 @@ use updraft_units::EllipsoidAltitude;
 /// 2026-01-01T12:00:00Z
 const UTC: i64 = 1_767_268_800_000;
 
-/// The seconds, the ground speed in m/s, and the climb in m/s of each part of two flights. The
-/// first flight has a pause that looks like a landing.
-const PARTS: &[(i64, f64, f64)] = &[
-    (10, 0., 0.),
-    (40, 28., 1.),
-    (3, 21., 0.),
-    (3, 14., 0.),
-    (3, 7., 0.),
-    (11, 0., 0.),
-    (30, 28., 0.),
-    (3, 21., 0.),
-    (3, 14., 0.),
-    (3, 7., 0.),
-    (20, 0., 0.),
-    (40, 28., 1.),
-    (3, 21., 0.),
-    (3, 14., 0.),
-    (3, 7., 0.),
-    (20, 0., 0.),
+/// The seconds, the ground speed in m/s, the climb in m/s, and the turn rate in degrees per second
+/// of each part of two flights. The first flight has a pause that looks like a landing. The second
+/// flight has circles.
+const PARTS: &[(i64, f64, f64, f64)] = &[
+    (10, 0., 0., 0.),
+    (40, 28., 1., 0.),
+    (3, 21., 0., 0.),
+    (3, 14., 0., 0.),
+    (3, 7., 0., 0.),
+    (11, 0., 0., 0.),
+    (30, 28., 0., 0.),
+    (3, 21., 0., 0.),
+    (3, 14., 0., 0.),
+    (3, 7., 0., 0.),
+    (20, 0., 0., 0.),
+    (40, 28., 1., 0.),
+    (40, 28., 1., 12.),
+    (3, 21., 0., 0.),
+    (3, 14., 0., 0.),
+    (3, 7., 0., 0.),
+    (20, 0., 0., 0.),
 ];
 
 fn flight_state(core: &Core) -> Option<FlightState> {
@@ -42,11 +44,16 @@ fn flight_state(core: &Core) -> Option<FlightState> {
 }
 
 /// Applies a fix and its recorded sample, like the shell does.
-fn record(core: &mut Core, utc: i64, north: f64, altitude: f64) -> (RecordedSample, Vec<Effect>) {
+fn record(
+    core: &mut Core,
+    utc: i64,
+    (north, east): (f64, f64),
+    altitude: f64,
+) -> (RecordedSample, Vec<Effect>) {
     let fix = InternalGps::new(Fix {
         fix_time: Some(UtcInstant::from_unix_milliseconds(utc)),
         altitude_ellipsoid: Some(EllipsoidAltitude::new(Length::from_meters(altitude))),
-        ..fix(50. + north / 111_195., 6.)
+        ..fix(50. + north / 111_195., 6. + east / 71_474.)
     });
     let at = at((utc - UTC) as u64);
     let effects = core.apply(fix, at).effects;
@@ -73,20 +80,23 @@ fn record(core: &mut Core, utc: i64, north: f64, altitude: f64) -> (RecordedSamp
 #[test]
 fn restart_after_any_sample_gives_the_state_of_an_uninterrupted_run() {
     let mut core = Core::new(SettingsSnapshot::default());
-    let (mut utc, mut north, mut altitude) = (UTC, 0., 100.);
+    let (mut utc, mut north, mut east, mut altitude) = (UTC, 0., 0., 100.);
+    let mut track = 0_f64;
     let mut samples = Vec::new();
     let mut states = Vec::new();
-    for &(seconds, speed, climb) in PARTS {
+    for &(seconds, speed, climb, turn_rate) in PARTS {
         for _ in 0..seconds {
             let before = flight_state(&core);
-            let (recorded, effects) = record(&mut core, utc, north, altitude);
+            let (recorded, effects) = record(&mut core, utc, (north, east), altitude);
             let state = flight_state(&core);
             let is_emitted = effects.contains(&Effect::emit(Topic::FlightState(state)));
             assert_eq!(is_emitted, state != before);
             samples.push(recorded.stored);
             states.push(state);
             utc += 1_000;
-            north += speed;
+            track += turn_rate.to_radians();
+            north += speed * track.cos();
+            east += speed * track.sin();
             altitude += climb;
         }
     }
@@ -95,6 +105,12 @@ fn restart_after_any_sample_gives_the_state_of_an_uninterrupted_run() {
         airborne.any(|it| it.value == value && it.status == status)
     };
     assert!(shown(false, FlightStateStatus::Provisional));
+    let circles = |status| {
+        let mut turns = states.iter().flatten().filter_map(|state| state.turn);
+        turns.any(|it| it.value == TurnValue::CirclingRight && it.status == status)
+    };
+    assert!(circles(FlightStateStatus::Provisional));
+    assert!(circles(FlightStateStatus::Confirmed));
     let last = assert_some!(assert_some!(states.last()).as_ref());
     assert!(last.takeoff > Some(UTC + 100_000), "{last:?}");
     assert_some!(last.landing);
@@ -126,7 +142,7 @@ fn new_recording_starts_without_the_state_of_the_old_one() {
     let mut core = Core::new(SettingsSnapshot::default());
     assert_none!(flight_state(&core));
     for second in 0..10 {
-        record(&mut core, UTC + second * 1_000, 0., 100.);
+        record(&mut core, UTC + second * 1_000, (0., 0.), 100.);
     }
     let on_ground = FlightState {
         airborne: Some(Airborne {
@@ -140,7 +156,7 @@ fn new_recording_starts_without_the_state_of_the_old_one() {
 
     core.apply(StartNewFlight, at(10_000));
     assert_some_eq!(flight_state(&core), on_ground);
-    let (_, effects) = record(&mut core, UTC + 11_000, 0., 100.);
+    let (_, effects) = record(&mut core, UTC + 11_000, (0., 0.), 100.);
     assert_some_eq!(flight_state(&core), FlightState::default());
     let topic = Topic::FlightState(Some(FlightState::default()));
     assert!(effects.contains(&Effect::emit(topic)));

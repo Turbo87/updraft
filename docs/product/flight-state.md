@@ -2,7 +2,7 @@
 
 Status: Current behavior
 
-Updraft detects without pilot action when the glider takes off and lands. The
+Updraft detects without pilot action when the glider takes off, lands, and circles. The
 `flightState` topic publishes the result. No screen shows it yet.
 
 ## Published values
@@ -13,6 +13,8 @@ these values:
 - **Airborne:** whether the glider is in the air, the start time of this value, and its
   status. It is unknown until the samples show it.
 - **Takeoff and landing:** the confirmed times of the latest flight.
+- **Turn:** straight, circling left, or circling right, with the start time of this value and
+  its status. It is unknown until the samples show it.
 
 All times are fix UTC. The takeoff is the estimated liftoff and not the start of the
 ground roll. Updraft publishes times and no running flight time.
@@ -20,6 +22,15 @@ ground roll. Updraft publishes times and no running flight time.
 A value of airborne is first provisional and then confirmed. A provisional value can
 change its time, and it can disappear again. Airborne then returns to the confirmed value
 with its original time. A confirmed takeoff or landing is final.
+
+Circling is provisional from the start of the turn and confirmed after 180 degrees. After a
+smaller turn, the turn value returns to the confirmed value with its original time. A course
+reversal therefore does not end straight flight, and a short turn to the other side does not end
+circling. Straight flight is always confirmed.
+
+The turn value is unknown until airborne is confirmed, and again after a confirmed landing. A
+provisional landing keeps it, because the glider can hover. Its start time is never before the
+takeoff.
 
 A confirmed takeoff after a landing starts a new flight and removes the landing. The
 recording continues. When a recording starts in the air, the takeoff is unknown, and
@@ -52,6 +63,17 @@ altitude in flight. The detection therefore adds up the vertical speed, which co
 descent then shows that the glider has not landed. A sudden stop from flying speed also
 counts as a GPS error, for at most 5 minutes.
 
+**Circling:** The detection derives the track and the turn rate from the positions. A filter
+of 4 s suppresses gusts. A turn starts above 5 degrees per second. It ends after 8 s below 2
+degrees per second, or with a turn to the other side. In a strong wind, a small change of the
+heading can reverse the track. The detection therefore counts only as much rotation as a glider
+with an airspeed of 20 m/s needs for the same change of the ground velocity.
+
+**Missing positions:** The turn value is unknown after a gap of more than 30 s. A position that
+the GPS receiver repeats counts as missing, so the value stays for at most 30 s. An interval of
+more than 15 s between two positions changes nothing, because the glider can fly most of a
+circle in it.
+
 Live operation, a restart, and a [replay](replay.md) use the same calculation on the same
 samples. A restart therefore gives the same state. See
 [Recovery replays derived samples](../adr/0001-recovery-replays-derived-samples.md).
@@ -65,5 +87,10 @@ samples. A restart therefore gives the same state. See
 - The landing comes late when the pilot taxis or when helpers push the glider away
   directly after the landing roll.
 - A drive on a road counts as a takeoff when it is faster than 20 m/s or climbs 10 m.
+- In a wind that is stronger than the airspeed, the track does not rotate, so circles can stay
+  undetected.
+- A circle that takes longer than 72 s is not detected.
+- With more than 15 s between fixes, the turn value stays unknown.
+- The end of circling shows about 13 s late. Its start time includes a correction for the delay.
 - A recording that starts in the last seconds before the liftoff can look like a start in
   the air.

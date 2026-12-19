@@ -12,9 +12,6 @@
 
   import { FONT_REGULAR } from './basemap-style';
   import {
-    COLOR_AMBER_500,
-    COLOR_ORANGE_500,
-    COLOR_RED_600,
     COLOR_SLATE_500,
     COLOR_SLATE_600,
     COLOR_SLATE_900,
@@ -22,6 +19,7 @@
   } from './colors.generated';
   import { SourceUpdates } from './source-updates';
   import {
+    ALARM_LEVEL_COLOR,
     hasImportantWarning,
     OLD_TRAFFIC_LABEL,
     TRAFFIC_HIT_RADIUS_PIXELS,
@@ -89,17 +87,7 @@
   };
 
   const TRAFFIC_PAINT: SymbolPaint = {
-    'icon-color': [
-      'match',
-      ['get', 'alarmLevel'],
-      'low',
-      COLOR_AMBER_500,
-      'important',
-      COLOR_ORANGE_500,
-      'urgent',
-      COLOR_RED_600,
-      COLOR_WHITE,
-    ],
+    'icon-color': ALARM_LEVEL_COLOR,
     'icon-opacity': TRAFFIC_OPACITY,
     'text-color': COLOR_SLATE_900,
     'text-halo-color': COLOR_WHITE,

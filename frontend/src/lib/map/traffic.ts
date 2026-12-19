@@ -21,10 +21,12 @@ import { FONT_BOLD } from './basemap-style';
 import {
   COLOR_AMBER_500,
   COLOR_INDIGO_700,
+  COLOR_ORANGE_500,
   COLOR_RED_600,
   COLOR_SKY_500,
   COLOR_SLATE_600,
   COLOR_SLATE_900,
+  COLOR_WHITE,
 } from './colors.generated';
 
 export type TrafficFeatureProperties = {
@@ -139,12 +141,26 @@ export function hasImportantWarning({ alarmLevel }: PublishedTrafficTarget): boo
   return IMPORTANT_ALARM_LEVELS.includes(alarmLevel);
 }
 
+/** The color of a traffic symbol, which shows only the warning level. */
+export const ALARM_LEVEL_COLOR: ExpressionSpecification = [
+  'match',
+  ['get', 'alarmLevel'],
+  'low',
+  COLOR_AMBER_500,
+  'important',
+  COLOR_ORANGE_500,
+  'urgent',
+  COLOR_RED_600,
+  COLOR_WHITE,
+];
+
 /**
  * Returns the `text-field` of the traffic labels.
  *
  * A higher zoom adds parts to the label. A target with an important or urgent
- * warning shows all parts at each zoom. `importantWarning` tells whether there
- * is such a target. Then no climb has a color, so that the warning stands out.
+ * warning shows all parts at each zoom, in bold and in the color of its symbol.
+ * `importantWarning` tells whether there is such a target. Then no climb has its
+ * own color, so that the warning stands out.
  */
 export function trafficLabel(importantWarning: boolean): ExpressionSpecification {
   let name: ExpressionSpecification = ['get', 'name'];
@@ -156,11 +172,22 @@ export function trafficLabel(importantWarning: boolean): ExpressionSpecification
     CLIMB_COLOR,
     COLOR_SLATE_900,
   ];
+  let bold: ExpressionSpecification = ['literal', FONT_BOLD];
   let climbStyle = {
-    'text-font': ['literal', FONT_BOLD] as ExpressionSpecification,
+    'text-font': bold,
     'text-color': importantWarning ? COLOR_SLATE_900 : climbColor,
   };
   let complete: ExpressionSpecification = ['format', name, {}, altitude, {}, climb, climbStyle];
+  let warningStyle = { 'text-font': bold, 'text-color': ALARM_LEVEL_COLOR };
+  let warning: ExpressionSpecification = [
+    'format',
+    name,
+    warningStyle,
+    altitude,
+    warningStyle,
+    climb,
+    warningStyle,
+  ];
   let ifImportant: ExpressionSpecification = [
     'in',
     ['get', 'alarmLevel'],
@@ -170,13 +197,13 @@ export function trafficLabel(importantWarning: boolean): ExpressionSpecification
   return [
     'step',
     ['zoom'],
-    ['case', ifImportant, complete, ['format', '', {}]],
+    ['case', ifImportant, warning, ['format', '', {}]],
     NAME_MIN_ZOOM,
-    ['case', ifImportant, complete, ['format', name, {}]],
+    ['case', ifImportant, warning, ['format', name, {}]],
     ALTITUDE_MIN_ZOOM,
-    ['case', ifImportant, complete, ['format', name, {}, altitude, {}]],
+    ['case', ifImportant, warning, ['format', name, {}, altitude, {}]],
     CLIMB_MIN_ZOOM,
-    complete,
+    ['case', ifImportant, warning, complete],
   ];
 }
 

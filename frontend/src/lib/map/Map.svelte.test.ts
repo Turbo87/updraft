@@ -22,7 +22,12 @@ import { TrafficStore } from '#lib/stores/traffic.svelte.js';
 import { TrailStore } from '#lib/stores/trail.svelte.js';
 import { trafficTarget } from '#lib/traffic.fixture.js';
 import { AIRSPACE_BROWSER_FIXTURE } from './airspace.fixture';
-import { COLOR_INDIGO_700, COLOR_RED_600, COLOR_SLATE_600 } from './colors.generated';
+import {
+  COLOR_INDIGO_700,
+  COLOR_ORANGE_500,
+  COLOR_RED_600,
+  COLOR_SLATE_600,
+} from './colors.generated';
 import { deadReckon, groundMotion } from './dead-reckoning';
 import { useFakeFrames } from './frames.fixture';
 import { MAP_WAIT_TIMEOUT, mapProps } from './map.fixture';
@@ -500,9 +505,12 @@ it('adds the altitude and the climb to the traffic label as the zoom increases',
   }
 });
 
-it.each(['important', 'urgent'] as const)(
-  'shows the complete label of a target with an %s warning at every zoom level',
-  async (alarmLevel) => {
+it.each([
+  ['important', rgba(COLOR_ORANGE_500)],
+  ['urgent', rgba(COLOR_RED_600)],
+] as const)(
+  'shows the complete label of a target with an %s warning in the warning color at every zoom level',
+  async (alarmLevel, color) => {
     let traffic = new TrafficStore();
     let targets = [climbingTarget('000001', 5, { alarmLevel }), climbingTarget('000002', 5)];
     traffic.apply({ topic: 'traffic', value: { type: 'snapshot', value: targets } });
@@ -511,9 +519,9 @@ it.each(['important', 'urgent'] as const)(
 
     await vi.waitFor(() => {
       expect(renderedLabel(map, '000001')).toEqual([
-        ['AB'],
-        ['  +290 m'],
-        ['  +5.0', CLIMB_WITHOUT_COLOR],
+        ['AB', color],
+        ['  +290 m', color],
+        ['  +5.0', color],
       ]);
       expect(renderedLabel(map, '000002')).toEqual([]);
     }, MAP_WAIT_TIMEOUT);
@@ -589,14 +597,12 @@ it('colors the climb of traffic until a warning needs the attention', async () =
   await expectColors(red, indigo, CLIMB_GREY, amber);
   warn('low');
   await expectColors(CLIMB_WITHOUT_COLOR, indigo, CLIMB_GREY, amber);
-  for (let level of ['important', 'urgent'] as const) {
+  for (let [level, color] of [
+    ['important', rgba(COLOR_ORANGE_500)],
+    ['urgent', rgba(COLOR_RED_600)],
+  ] as const) {
     warn(level);
-    await expectColors(
-      CLIMB_WITHOUT_COLOR,
-      CLIMB_WITHOUT_COLOR,
-      CLIMB_WITHOUT_COLOR,
-      CLIMB_WITHOUT_COLOR,
-    );
+    await expectColors(color, CLIMB_WITHOUT_COLOR, CLIMB_WITHOUT_COLOR, CLIMB_WITHOUT_COLOR);
   }
   warn('none');
   await expectColors(red, indigo, CLIMB_GREY, amber);

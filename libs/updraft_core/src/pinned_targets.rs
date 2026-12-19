@@ -1,3 +1,4 @@
+use crate::course_cache::CourseCache;
 use crate::{GlideSnapshot, Navigation, NavigationTarget, Timestamp};
 use serde::{Deserialize, Serialize};
 
@@ -28,6 +29,7 @@ struct PinState {
     saved: SavedPinnedTarget,
     elevation: Option<f64>,
     report: Option<(crate::PublishedTrafficTarget, Timestamp)>,
+    course: CourseCache,
 }
 
 impl PinState {
@@ -36,6 +38,7 @@ impl PinState {
             saved,
             elevation: None,
             report: None,
+            course: CourseCache::default(),
         }
     }
 }
@@ -175,6 +178,7 @@ impl PinnedTargets {
                     pin.elevation,
                     pin.report.as_ref(),
                     at,
+                    &pin.course,
                 ),
             })
             .collect()

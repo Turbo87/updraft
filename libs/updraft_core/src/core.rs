@@ -21,6 +21,7 @@ pub use task::*;
 
 use crate::climb::Velocity;
 use crate::connection::{ConnectionState, ExternalDeviceId};
+use crate::course_cache::CourseCache;
 use crate::effect::Effect;
 use crate::external_device::ExternalDevices;
 use crate::fix::{Fix, FixTime, UtcInstant, UtcTime};
@@ -61,6 +62,7 @@ pub struct Core {
     navigation_elevation: Option<f64>,
     navigation_report: Option<(crate::PublishedTrafficTarget, Timestamp)>,
     navigation_at: Timestamp,
+    navigation_course: CourseCache,
     pinned_targets: crate::pinned_targets::PinnedTargets,
     recent_targets: Vec<crate::NavigationTarget>,
     task: crate::task::TaskState,
@@ -156,6 +158,7 @@ impl Core {
             navigation_elevation: None,
             navigation_report: None,
             navigation_at: Timestamp::default(),
+            navigation_course: CourseCache::default(),
             settings,
             aircraft,
             pilots,

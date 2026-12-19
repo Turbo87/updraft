@@ -9,7 +9,7 @@ import { ReplayStore } from './replay.svelte';
 const REPLAY: ReplayStatus = {
   fileName: 'Flight.igc',
   unixMilliseconds: 0,
-  seekTarget: null,
+  seek: null,
   playback: 'playing',
   speed: 1,
 };

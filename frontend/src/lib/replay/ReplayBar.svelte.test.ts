@@ -15,7 +15,7 @@ const PROFILE = replayProfileFixture();
 const status: ReplayStatus = {
   fileName: 'Flight.igc',
   unixMilliseconds: 1_783_168_772_000,
-  seekTarget: null,
+  seek: null,
   playback: 'playing',
   speed: 1,
 };
@@ -305,8 +305,11 @@ it('moves the replay with the keys from the target of a running seek', async () 
   let seeks = [10_000, 20_000, 320_000].map((it) => [unixMilliseconds + it]);
   expect(props.onSeek.mock.calls).toEqual(seeks);
 
-  await (await view).rerender({ status: { ...status, seekTarget: PROFILE.end - 5_000 } });
+  let seek = { target: unixMilliseconds + 320_000, percent: 0 };
+  await (await view).rerender({ status: { ...status, seek } });
   await userEvent.keyboard('{ArrowRight}');
+  expect(props.onSeek).toHaveBeenLastCalledWith(unixMilliseconds + 330_000);
+  await userEvent.keyboard('{End}{ArrowRight}');
   expect(props.onSeek).toHaveBeenLastCalledWith(PROFILE.end);
   await userEvent.keyboard('{Home}');
   expect(props.onSeek).toHaveBeenLastCalledWith(PROFILE.start);
@@ -314,7 +317,7 @@ it('moves the replay with the keys from the target of a running seek', async () 
 
 it('shows the target and the old clock during a seek from the end of the file', async () => {
   let { props, view } = setup({ playback: 'ended' });
-  let target = { ...status, playback: 'paused' as const, seekTarget: at(0.5) };
+  let target = { ...status, playback: 'paused' as const, seek: { target: at(0.5), percent: 0 } };
 
   await (await view).rerender({ status: target });
 
@@ -326,7 +329,51 @@ it('shows the target and the old clock during a seek from the end of the file', 
   await page.getByRole('button', { name: 'Play', exact: true }).click();
   expect(props.onPlayingChange).toHaveBeenCalledExactlyOnceWith(true);
 
-  let finished = { ...target, seekTarget: null, unixMilliseconds: at(0.5) };
+  let finished = { ...target, seek: null, unixMilliseconds: at(0.5) };
   await (await view).rerender({ status: finished });
   await expect.element(page.getByText('Going to')).not.toBeInTheDocument();
+});
+
+it('shows the progress of a seek only when it takes longer', async () => {
+  let { view } = setup();
+  let seek = { target: at(0.5), percent: 10 };
+  await (await view).rerender({ status: { ...status, seek } });
+  let bar = page.getByRole('progressbar', { includeHidden: true });
+  await expect.element(bar).not.toBeVisible();
+
+  await expect.element(bar).toBeVisible();
+  await (await view).rerender({ status: { ...status, seek: { ...seek, percent: 60 } } });
+  await expect.element(bar).toHaveAttribute('aria-valuenow', '60');
+
+  await (await view).rerender({ status });
+  await expect.element(bar).not.toBeInTheDocument();
+});
+
+it('shows a running seek on the collapsed badge', async () => {
+  let { view } = setup();
+  let tag = page.getByRole('button', { name: /^Replay, 12:39:32/ });
+  await tag.click();
+  await expect.element(tag).toHaveTextContent('1×');
+  let seek = { target: at(0.5), percent: 10 };
+  await (await view).rerender({ status: { ...status, seek } });
+
+  await expect.element(tag).toHaveAccessibleName(/Going to 12:34:00/);
+  await expect.element(tag).not.toHaveTextContent('1×');
+
+  await (await view).rerender({ status });
+  await expect.element(tag).toHaveTextContent('1×');
+});
+
+it('keeps the new target while a status of the previous seek arrives', async () => {
+  let { view } = setup();
+  let graph = page.getByRole('slider', { name: 'Replay position' });
+  await expect.element(graph).toBeVisible();
+  let touch = finger(graph.element());
+  touch('pointerdown', 0.3);
+  touch('pointerup', 0.3);
+
+  let previous = { target: at(0.5), percent: 40 };
+  await (await view).rerender({ status: { ...status, seek: previous } });
+
+  await expect.element(page.getByText(text(at(0.3)))).toBeVisible();
 });

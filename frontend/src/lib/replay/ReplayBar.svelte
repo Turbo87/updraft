@@ -11,7 +11,7 @@ place.
   import type { AltitudeUnit } from '#lib/protocol/generated/AltitudeUnit.js';
   import type { ReplayStatus } from '#lib/protocol/generated/ReplayStatus.js';
 
-  import { tick } from 'svelte';
+  import { tick, untrack } from 'svelte';
   import { beforeNavigate } from '$app/navigation';
 
   import { m } from '#lib/paraglide/messages.js';
@@ -59,6 +59,8 @@ place.
   const MARGIN = 8;
   /** The space that Return to position needs beside the card, in CSS pixels. */
   const BESIDE = 88;
+  /** The time before a running seek shows its progress. The indicator of a short seek would flash. */
+  const PROGRESS_DELAY_MILLISECONDS = 200;
   const SPEEDS = [1, 2, 5, 10, 20, 50];
 
   let collapsed = $state(false);
@@ -69,15 +71,17 @@ place.
   let height = $state(0);
   let tagWidth = $state(0);
 
-  /** The target of a seek until the next status, which then has it. */
+  /** The target of a new seek until a status has it. */
   let requested = $state<number | null>(null);
+  /** A seek runs long enough to show its progress. */
+  let slowSeek = $state(false);
 
   const playing = $derived(status.playback === 'playing');
   const ended = $derived(status.playback === 'ended');
   const wide = $derived(mapWidth >= WIDE);
   const scrubber = new Scrubber({
     profile: () => profile,
-    time: () => requested ?? status.seekTarget ?? status.unixMilliseconds,
+    time: () => requested ?? status.seek?.target ?? status.unixMilliseconds,
     inset: INSET,
     // Below the single row, the screen edge leaves no space for the finger.
     zoomSide: () => (wide ? 'above' : 'below'),
@@ -86,8 +90,9 @@ place.
       onSeek(time);
     },
   });
+  const seeking = $derived(status.seek !== null);
   const dragging = $derived(scrubber.preview !== null);
-  const target = $derived(scrubber.preview ?? requested ?? status.seekTarget);
+  const target = $derived(scrubber.preview ?? requested ?? status.seek?.target ?? null);
   /** The place of the target in the graph, from 0 to 1. */
   const targetFraction = $derived(
     target === null ? 0 : (target - scrubber.window.start) / scrubber.window.span,
@@ -106,11 +111,14 @@ place.
     return hasPosition ? undefined : m.replay_no_position();
   });
   const clock = $derived(formatClock(status.unixMilliseconds));
+  const badgeText = $derived(
+    status.seek ? `${m.replay_seeking()} ${formatClock(status.seek.target)}` : notice,
+  );
   const tagLabel = $derived(
     [
       m.replay(),
       clock,
-      ...(collapsed && notice ? [notice] : []),
+      ...(collapsed && badgeText ? [badgeText] : []),
       collapsed ? m.replay_show_controls() : m.replay_hide_controls(),
     ].join(', '),
   );
@@ -119,8 +127,19 @@ place.
   $effect(() => onCoverChange(covers ? height + MARGIN : 0));
   $effect(() => () => onCoverChange(0));
   $effect(() => {
-    void status;
-    requested = null;
+    let { seek } = status;
+    // A late status of the previous seek still has the old target.
+    untrack(() => {
+      if (!seek || seek.target === requested) requested = null;
+    });
+  });
+  $effect(() => {
+    if (!seeking) return;
+    let timer = setTimeout(() => (slowSeek = true), PROGRESS_DELAY_MILLISECONDS);
+    return () => {
+      clearTimeout(timer);
+      slowSeek = false;
+    };
   });
 
   beforeNavigate(() => (speedsOpen = false));
@@ -189,6 +208,16 @@ place.
           {#if !dragging}<small>{m.replay_seeking()}</small>{/if}
           {formatClock(target)}
           <small>{altitudeText(target)}</small>
+          {#if !dragging}
+            <span
+              role="progressbar"
+              aria-label={m.replay_seeking()}
+              aria-valuenow={status.seek?.percent ?? 0}
+              class={['progress', { visible: slowSeek }]}
+            >
+              <span style:width="{status.seek?.percent ?? 0}%"></span>
+            </span>
+          {/if}
         </output>
       {/if}
     </div>
@@ -227,7 +256,9 @@ place.
       </span>
       {#if collapsed}
         <span class="state">
-          {#if notice}
+          {#if slowSeek}
+            <span aria-hidden="true" class="i-mdi-loading spinner"></span>
+          {:else if notice}
             {notice}
           {:else if playing}
             {status.speed}×
@@ -251,7 +282,7 @@ place.
         type="button"
         class="step"
         aria-label={m.replay_step()}
-        disabled={playing || ended || status.seekTarget !== null}
+        disabled={playing || ended || seeking}
         onclick={onStep}
       >
         <span aria-hidden="true" class="i-mdi-step-forward"></span>
@@ -412,6 +443,38 @@ place.
 
   .preview small {
     font: 600 0.9375rem / 1.2 var(--font-ui);
+  }
+
+  /* The bar keeps its space before it appears, so that the label does not change its size. */
+  .progress {
+    display: block;
+    visibility: hidden;
+    height: 6px;
+    margin-top: 6px;
+    border-radius: 3px;
+    background: rgb(255 255 255 / 30%);
+    overflow: hidden;
+  }
+
+  .progress.visible {
+    visibility: visible;
+  }
+
+  .progress > span {
+    display: block;
+    height: 100%;
+    background: var(--color-white);
+    transition: width 100ms linear;
+  }
+
+  .spinner {
+    animation: spin 0.9s linear infinite;
+  }
+
+  @keyframes spin {
+    to {
+      transform: rotate(1turn);
+    }
   }
 
   .backdrop {

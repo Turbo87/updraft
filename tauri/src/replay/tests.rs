@@ -259,7 +259,7 @@ async fn replay_starts_with_the_setup_of_normal_mode_and_plays() {
     let paused = json!({
         "fileName": "Flight.nmea",
         "unixMilliseconds": START,
-        "seekTarget": null,
+        "seek": null,
         "playback": "paused",
         "speed": 1,
     });
@@ -869,7 +869,7 @@ async fn page_gets_one_state_after_a_seek_and_then_the_waiting_commands() {
         assert_eq!(message["topic"], "replay", "{message}");
         let status = &message["value"];
         assert_eq!(status["unixMilliseconds"], before);
-        targets.push(assert_some!(status["seekTarget"].as_i64()) - START);
+        targets.push(assert_some!(status["seek"]["target"].as_i64()) - START);
         None
     });
     assert_some_eq!(targets.last().copied(), 3_600_000);
@@ -877,7 +877,7 @@ async fn page_gets_one_state_after_a_seek_and_then_the_waiting_commands() {
         value(&state, "replay")["unixMilliseconds"],
         START + 3_600_000
     );
-    assert_eq!(value(&state, "replay")["seekTarget"], Value::Null);
+    assert_eq!(value(&state, "replay")["seek"], Value::Null);
     assert_eq!(value(&state, "qnh"), 1013.);
     for qnh in [1000., 1010.] {
         let message = assert_ok!(app.messages.recv_timeout(PATIENCE));

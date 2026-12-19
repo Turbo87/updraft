@@ -76,8 +76,9 @@ pilot slides down, or up when the graph and the buttons are in one row. With a k
 keys move the replay by 10 s, Page Up and Page Down by 5 minutes, and Home and End to the start and
 the end of the file.
 
-During a seek, the clock and the map keep the old position, and the graph shows "Going to" with the
-target. A new seek replaces the running one. Play, Pause, and the speed apply after the seek. Updraft
+During a seek, the clock and the map keep the old position, and a label on the graph shows "Going
+to" with the target. After 0.2 s, the label also shows the progress, and the collapsed badge shows a
+ring. A new seek replaces the running one. Play, Pause, and the speed apply after the seek. Updraft
 applies all other changes of the pilot after the seek, in their order.
 
 A replay that plays continues after the seek. The state is the same as after the playback to this

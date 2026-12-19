@@ -1274,13 +1274,13 @@ it('keeps the received ownship position without dead reckoning', async () => {
 
 it.each<[string, Partial<ReplayStatus>]>([
   ['is paused', { playback: 'paused' }],
-  ['seeks', { seekTarget: 60_000 }],
+  ['seeks', { seek: { target: 60_000, percent: 0 } }],
 ])('keeps the received position while a replay %s and then continues', async (_, change) => {
   let { map, view } = await renderLoadedMap();
   let replay: ReplayStatus = {
     fileName: '',
     unixMilliseconds: 0,
-    seekTarget: null,
+    seek: null,
     playback: 'playing',
     speed: 1,
   };
@@ -1305,7 +1305,7 @@ it('moves only to received positions while a replay is faster than the flight', 
   let replay: ReplayStatus = {
     fileName: '',
     unixMilliseconds: 0,
-    seekTarget: null,
+    seek: null,
     playback: 'playing',
     speed: 2,
   };
@@ -1325,7 +1325,7 @@ it('moves the symbol immediately after a position that arrived during a pause', 
   let replay: ReplayStatus = {
     fileName: '',
     unixMilliseconds: 0,
-    seekTarget: null,
+    seek: null,
     playback: 'paused',
     speed: 1,
   };
@@ -1376,7 +1376,7 @@ it('reports the visible area only in normal mode', async () => {
   let replay: ReplayStatus = {
     fileName: '',
     unixMilliseconds: 0,
-    seekTarget: null,
+    seek: null,
     playback: 'playing',
     speed: 1,
   };

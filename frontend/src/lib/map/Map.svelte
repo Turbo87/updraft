@@ -145,8 +145,7 @@
   const replaying = $derived(replay !== null);
   /** The symbol stays at the received position, because the replay is paused, seeks, or is too fast. */
   const held = $derived(
-    replay !== null &&
-      (replay.playback !== 'playing' || replay.speed > 1 || replay.seekTarget !== null),
+    replay !== null && (replay.playback !== 'playing' || replay.speed > 1 || replay.seek !== null),
   );
 
   /** The first and the last zoom of an animation. */

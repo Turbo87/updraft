@@ -1,7 +1,9 @@
 use std::num::NonZeroU32;
 use std::time::Duration;
 use tokio::time::Instant;
-use updraft_core::{Bytes, ExternalDeviceId, Playback, ReplayStatus, Timestamp, UtcInstant};
+use updraft_core::{
+    Bytes, ExternalDeviceId, Playback, ReplaySeek, ReplayStatus, Timestamp, UtcInstant,
+};
 use updraft_replay::Replay;
 
 /// The time between two UTC ticks on the mode clock, as in normal mode.
@@ -51,8 +53,21 @@ pub struct Player {
 /// Moves the player to another position without waiting for the steps.
 struct Seek {
     target: Duration,
+    /// The position at which the seek to this target started, or zero after a rewind.
+    from: Duration,
     /// The position at the start of the seek, which the page shows until the end.
     shown: Duration,
+}
+
+impl Seek {
+    /// Returns the share of the way to the target at a position, from 0 to 100.
+    fn percent(&self, position: Duration) -> u8 {
+        let way = self.target.saturating_sub(self.from).as_millis();
+        let done = position.saturating_sub(self.from).as_millis();
+        // Before a rewind, the way is empty.
+        let percent = (done * 100).checked_div(way).unwrap_or_default();
+        percent.min(100) as u8
+    }
 }
 
 /// Connects the mode clock to the device clock while the file plays.
@@ -171,7 +186,11 @@ impl Player {
         let target = self.position_at(unix_milliseconds);
         let target = target.min(self.replay.duration());
         let shown = self.seek.as_ref().map_or(self.position, |seek| seek.shown);
-        self.seek = Some(Seek { target, shown });
+        self.seek = Some(Seek {
+            target,
+            from: self.position,
+            shown,
+        });
         self.step_end = None;
     }
 
@@ -191,6 +210,9 @@ impl Player {
         self.position = Duration::ZERO;
         self.next_event = 0;
         self.next_tick = Duration::ZERO;
+        if let Some(seek) = &mut self.seek {
+            seek.from = Duration::ZERO;
+        }
     }
 
     /// Moves the mode clock to the next step of the seek. Returns `None` at the target.
@@ -293,7 +315,10 @@ impl Player {
         ReplayStatus {
             file_name: self.file_name.clone(),
             unix_milliseconds: self.utc(shown).unix_milliseconds(),
-            seek_target: seek.map(|seek| self.utc(seek.target).unix_milliseconds()),
+            seek: seek.map(|seek| ReplaySeek {
+                target: self.utc(seek.target).unix_milliseconds(),
+                percent: seek.percent(self.position),
+            }),
             playback: match self.running {
                 Some(_) => Playback::Playing,
                 None if self.is_seeking() || self.next_position().is_some() => Playback::Paused,
@@ -308,7 +333,7 @@ impl Player {
         let status = self.status();
         let visible = |status: &ReplayStatus| {
             let seconds = status.unix_milliseconds.div_euclid(1_000);
-            (status.playback, status.speed, status.seek_target, seconds)
+            (status.playback, status.speed, status.seek, seconds)
         };
         if self.published.as_ref().map(visible) == Some(visible(&status)) {
             return None;
@@ -325,7 +350,7 @@ fn timestamp(position: Duration) -> Timestamp {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use claims::{assert_err, assert_none, assert_ok, assert_some, assert_some_eq};
+    use claims::{assert_err, assert_none, assert_ok, assert_some};
     use time::Date;
 
     /// Has fixes at 12:00:00, 12:00:00.250, and 12:00:01.
@@ -641,12 +666,12 @@ mod tests {
 
         let status = player.status();
         assert_eq!(status.unix_milliseconds, START + 8_000);
-        assert_some_eq!(status.seek_target, START + 2_000);
+        assert_eq!(assert_some!(status.seek).target, START + 2_000);
         assert_eq!(status.playback, Playback::Playing);
 
         let (_, status) = finish_seek(&mut player);
         assert_eq!(status.unix_milliseconds, START + 2_000);
-        assert_none!(status.seek_target);
+        assert_none!(status.seek);
         assert_none!(player.changed_status());
         // The playback continues from the new position at its speed.
         let start = Instant::now();
@@ -706,5 +731,34 @@ mod tests {
 
         assert_eq!(status.unix_milliseconds, START + 10_000);
         assert_waits(&mut player).await;
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn seek_reports_its_progress_in_both_directions() {
+        let percent = |player: &Player| assert_some!(player.status().seek).percent;
+        let advance = |player: &mut Player, seconds| {
+            while player.position < Duration::from_secs(seconds) {
+                assert_some!(player.next_seek_step());
+            }
+        };
+        let mut player = player_for_30_seconds();
+        player.seek(START + 10_000);
+        assert_eq!(percent(&player), 0);
+        advance(&mut player, 5);
+        assert_eq!(percent(&player), 50);
+
+        // The new target starts a new progress from the current position.
+        player.seek(START + 25_000);
+        assert_eq!(percent(&player), 0);
+        advance(&mut player, 10);
+        assert_eq!(percent(&player), 25);
+        advance(&mut player, 25);
+        assert_eq!(percent(&player), 100);
+
+        player.seek(START + 20_000);
+        assert_eq!(percent(&player), 0);
+        player.rewind();
+        advance(&mut player, 15);
+        assert_eq!(percent(&player), 75);
     }
 }

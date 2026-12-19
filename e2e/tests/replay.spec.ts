@@ -8,7 +8,7 @@ import { RECORDING_START, test, trailSample } from './app';
 const REPLAY: ReplayStatus = {
   fileName: 'Flight.igc',
   unixMilliseconds: Date.UTC(2026, 6, 4, 12, 39, 32),
-  seekTarget: null,
+  seek: null,
   playback: 'playing',
   speed: 1,
 };
@@ -151,13 +151,14 @@ test('moves the replay with the altitude graph and loads the trail again', async
   expect(await app.replayCommands()).toEqual([]);
   await page.mouse.up();
   // The fake profile is from 10:04 to 15:04.
-  let seekTarget = Date.UTC(2026, 6, 4, 12, 34);
-  expect(await app.replayCommands()).toEqual([['seekReplay', seekTarget]]);
+  let target = Date.UTC(2026, 6, 4, 12, 34);
+  expect(await app.replayCommands()).toEqual([['seekReplay', target]]);
 
-  await app.emit({ topic: 'replay', value: { ...REPLAY, seekTarget } });
+  await app.emit({ topic: 'replay', value: { ...REPLAY, seek: { target, percent: 40 } } });
   await expect(bar.getByText('Going to')).toBeVisible();
+  await expect(bar.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '40');
   await app.setFlightRecording([0, 1].map(trailSample));
-  let replay = { ...REPLAY, unixMilliseconds: seekTarget };
+  let replay = { ...REPLAY, unixMilliseconds: target };
   await app.emitSeek([{ topic: 'replay', value: replay }, trail(1)]);
 
   await expect(bar.getByText('Going to')).toBeHidden();

@@ -5,6 +5,7 @@
   import type { Snippet } from 'svelte';
   import type { AppContext } from '#lib/app-context.js';
   import type { DebugRecordingStatus } from '#lib/client/index.js';
+  import type { Topic } from '#lib/protocol/generated/Topic.js';
 
   import { onMount, untrack } from 'svelte';
   import { beforeNavigate } from '$app/navigation';
@@ -137,27 +138,29 @@
   }
 
   onMount(() => {
-    return client.subscribe((topic) => {
-      externalDevices.apply(topic);
-      instruments.apply(topic);
-      airspace.apply(topic);
-      waypoints.apply(topic);
-      dataActivation.apply(topic);
-      settings.apply(topic);
-      aircraft.apply(topic);
-      pilots.apply(topic);
-      glidePerformance.apply(topic);
-      load.apply(topic);
-      qnh.apply(topic);
-      traffic.apply(topic);
-      trail.apply(topic);
-      navigation.apply(topic);
-      flightBoundaryQuestion.apply(topic);
-      if (topic.topic === 'settings') {
-        applyLocaleSetting(topic.value.locale);
-      }
-    });
+    return client.subscribe((topics) => topics.forEach(applyTopic));
   });
+
+  function applyTopic(topic: Topic) {
+    externalDevices.apply(topic);
+    instruments.apply(topic);
+    airspace.apply(topic);
+    waypoints.apply(topic);
+    dataActivation.apply(topic);
+    settings.apply(topic);
+    aircraft.apply(topic);
+    pilots.apply(topic);
+    glidePerformance.apply(topic);
+    load.apply(topic);
+    qnh.apply(topic);
+    traffic.apply(topic);
+    trail.apply(topic);
+    navigation.apply(topic);
+    flightBoundaryQuestion.apply(topic);
+    if (topic.topic === 'settings') {
+      applyLocaleSetting(topic.value.locale);
+    }
+  }
 
   onMount(() => {
     let subscription = client.subscribeBasemaps(

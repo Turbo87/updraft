@@ -96,7 +96,8 @@ The driver applies inputs in order. It dispatches every returned effect and look
 up the terrain elevation at new positions before it completes the input response.
 A new subscriber immediately receives the current value of every topic.
 
-The topic router is the only sender of topics to the webview. The driver adds the
+The topic router is the only sender of topics to the webview. Its first message to a page
+has the current value of every topic, and the frontend applies them in one update. The driver adds the
 topics to its queue and never waits for the webview. The router thread sends them
 in order and discards the waiting topics of a page that a new page has replaced.
 See [ADR 0008](adr/0008-drivers-publish-to-the-webview-through-one-router.md).

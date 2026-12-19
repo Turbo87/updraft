@@ -2,7 +2,7 @@ use crate::airspace_storage::AirspaceStorage;
 use crate::driver::DriverHandle;
 use crate::file_picker::PickedFileBytes;
 use crate::page::Pages;
-use crate::topic_router::TopicRouter;
+use crate::topic_router::{TopicMessage, TopicRouter};
 use serde::Serialize;
 use std::sync::Arc;
 use tauri::ipc::Channel;
@@ -11,7 +11,7 @@ use tokio::sync::Mutex;
 use updraft_core::{
     AddExternalDevice, AirspaceCatalog, ChangeSetting, ConnectionSpec, DeleteExternalDevice,
     EditExternalDevice, ExternalDeviceId, GetAirspaceSnapshot, InvalidExternalDeviceOrder,
-    ReorderExternalDevices, ReplaceAirspaceCatalog, SetExternalDeviceEnabled, Topic,
+    ReorderExternalDevices, ReplaceAirspaceCatalog, SetExternalDeviceEnabled,
     UnknownExternalDevice,
 };
 
@@ -449,13 +449,13 @@ pub async fn set_external_device_enabled(
         })
 }
 
-/// Sends every topic to a new page, starting with the current values.
+/// Sends the current state and then each changed topic to a new page.
 ///
 /// Each page calls this once. The call ends the subscription of the previous
 /// page. See [`page`](crate::page) for the reason.
 #[tauri::command]
 pub fn subscribe(
-    channel: Channel<Topic>,
+    channel: Channel<TopicMessage>,
     handle: tauri::State<'_, DriverHandle>,
     pages: tauri::State<'_, Pages>,
     router: tauri::State<'_, TopicRouter>,
@@ -487,7 +487,9 @@ mod tests {
     use std::time::Duration;
     use tauri::Manager;
     use tempfile::tempdir;
-    use updraft_core::{AirspaceSource, AirspaceState, GetAirspaceSnapshot, SettingsSnapshot};
+    use updraft_core::{
+        AirspaceSource, AirspaceState, GetAirspaceSnapshot, SettingsSnapshot, Topic,
+    };
 
     const POLYGON: &[u8] = include_bytes!("../../testdata/airspace/polygon.txt");
     const PARSER_ERROR: &[u8] = include_bytes!("../../testdata/airspace/parser_error.txt");
@@ -782,6 +784,10 @@ mod tests {
 
         let questions: Vec<_> =
             std::iter::from_fn(|| messages.recv_timeout(Duration::from_secs(5)).ok())
+                .flat_map(|message| match message["topics"].as_array() {
+                    Some(topics) => topics.clone(),
+                    None => vec![message],
+                })
                 .filter(|message| message["topic"] == "flightBoundaryQuestion")
                 .map(|message| message["value"].clone())
                 .take(5)

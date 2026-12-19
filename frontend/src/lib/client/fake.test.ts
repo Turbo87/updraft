@@ -1,6 +1,6 @@
 import type { Topic } from '#lib/protocol/generated/Topic.js';
 import type { BondedBluetoothDevices } from './bonded-bluetooth-devices';
-import type { EnrouteCatalogStatus, EnrouteDownloadStatus } from './index';
+import type { EnrouteCatalogStatus, EnrouteDownloadStatus, TopicListener } from './index';
 
 import { describe, expect, it, vi } from 'vitest';
 
@@ -21,12 +21,12 @@ it('delivers prepared arrival resources until the subscription closes', async ()
 
 function collectTopics(client: FakeClient): Topic[] {
   let topics: Topic[] = [];
-  client.subscribe((topic) => topics.push(topic));
+  client.subscribe((update) => topics.push(...update));
   return topics;
 }
 
 function observeTopicChanges(client: FakeClient) {
-  let onTopic = vi.fn<(topic: Topic) => void>();
+  let onTopic = vi.fn<TopicListener>();
   client.subscribe(onTopic);
   onTopic.mockClear();
   return onTopic;
@@ -75,6 +75,15 @@ describe('FakeClient', () => {
     client.emit(instruments(90));
 
     expect(onTopic).not.toHaveBeenCalled();
+  });
+
+  it('delivers the state of all topics in one call', () => {
+    let client = new FakeClient();
+    let onTopics = vi.fn<TopicListener>();
+
+    client.subscribe(onTopics);
+
+    expect(onTopics).toHaveBeenCalledTimes(1);
   });
 
   it('delivers onboarding topics when a subscriber connects', () => {

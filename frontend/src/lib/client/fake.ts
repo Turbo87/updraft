@@ -423,13 +423,13 @@ export class FakeClient implements UpdraftClient {
 
   async quit(): Promise<void> {}
 
-  subscribe(onTopic: TopicListener): () => void {
-    this.#listeners.add(onTopic);
-    for (let topic of this.#snapshots.values()) onTopic(topic);
-    onTopic({ topic: 'traffic', value: { type: 'snapshot', value: [] } });
+  subscribe(onTopics: TopicListener): () => void {
+    this.#listeners.add(onTopics);
+    let traffic: Topic = { topic: 'traffic', value: { type: 'snapshot', value: [] } };
+    onTopics([...this.#snapshots.values(), traffic]);
 
     return () => {
-      this.#listeners.delete(onTopic);
+      this.#listeners.delete(onTopics);
     };
   }
 
@@ -587,7 +587,7 @@ export class FakeClient implements UpdraftClient {
   emit(topic: Topic): void {
     if (topic.topic !== 'traffic') this.#snapshots.set(topic.topic, topic);
     for (let listener of this.#listeners) {
-      listener(topic);
+      listener([topic]);
     }
   }
 }

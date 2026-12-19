@@ -23,7 +23,11 @@ import type { Vne } from '#lib/protocol/generated/Vne.js';
 import type { VneLimit } from '#lib/protocol/generated/VneLimit.js';
 import type { BondedBluetoothDevices } from './bonded-bluetooth-devices';
 
-export type TopicListener = (topic: Topic) => void;
+/**
+ * Receives the topics that must appear in one update. The first call has the current value of
+ * every topic, and each later call has one changed topic.
+ */
+export type TopicListener = (topics: Topic[]) => void;
 /** Unwrapped map bounds: west, south, east, north, with east at least west. */
 export type MapViewport = [number, number, number, number];
 export type ArrivalUpdate = { generation: number; url: string };
@@ -188,14 +192,14 @@ export interface UpdraftClient {
   /** Deletes one configured external device. */
   deleteExternalDevice(deviceId: ExternalDeviceId): Promise<void>;
   /**
-   * Starts delivering topics to `onTopic`.
+   * Starts delivering topics to `onTopics`.
    *
    * The returned function stops local delivery. It does not tell the Rust
    * side to stop sending: the driver prunes a subscriber only when a send
    * to it fails, which happens when the webview goes away. That is enough
    * while the layout owns the only subscription and never unmounts.
    */
-  subscribe(onTopic: TopicListener): () => void;
+  subscribe(onTopics: TopicListener): () => void;
   /** Reads the flight recording samples with a UTC at or after `since` in Unix milliseconds. */
   getTrail(since: number): Promise<TrailSample[]>;
   changeSetting(change: ChangeSetting): Promise<void>;

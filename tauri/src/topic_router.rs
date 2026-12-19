@@ -2,6 +2,7 @@
 
 use crate::driver::DriverHandle;
 use crate::page::Page;
+use serde::Serialize;
 use std::sync::{Arc, mpsc};
 use tauri::ipc::Channel;
 use updraft_core::Topic;
@@ -14,14 +15,25 @@ pub struct TopicRouter {
     queue: mpsc::Sender<Delivery>,
 }
 
+/// A message to the webview.
+#[derive(Clone, Debug, Serialize)]
+#[serde(tag = "type", rename_all = "camelCase")]
+pub enum TopicMessage {
+    /// The first message to a page. It has the current value of every topic, so that the page can
+    /// show them all in one update.
+    State { topics: Vec<Topic> },
+    /// A changed topic.
+    Topic(Box<Topic>),
+}
+
 struct Delivery {
     subscription: Arc<Subscription>,
-    topic: Topic,
+    message: TopicMessage,
 }
 
 struct Subscription {
     page: Page,
-    channel: Channel<Topic>,
+    channel: Channel<TopicMessage>,
 }
 
 impl TopicRouter {
@@ -37,22 +49,28 @@ impl TopicRouter {
         Ok(Self { queue })
     }
 
-    /// Sends every topic to a page, starting with the current values, until a new page replaces it.
+    /// Sends the current state and then each changed topic to a page, until a new page replaces it.
     ///
-    /// The topics that still wait in the queue at that time are discarded.
-    pub fn subscribe(&self, driver: &DriverHandle, page: Page, channel: Channel<Topic>) {
+    /// The messages that still wait in the queue at that time are discarded.
+    pub fn subscribe(&self, driver: &DriverHandle, page: Page, channel: Channel<TopicMessage>) {
         let queue = self.queue.clone();
         let subscription = Arc::new(Subscription { page, channel });
-        driver.subscribe(Box::new(move |topic| {
-            if !subscription.page.is_current() {
-                return false;
-            }
+        let send = move |message| {
+            let subscription = subscription.clone();
+            let is_current = subscription.page.is_current();
             let delivery = Delivery {
-                subscription: subscription.clone(),
-                topic: topic.clone(),
+                subscription,
+                message,
             };
-            queue.send(delivery).is_ok()
-        }));
+            is_current && queue.send(delivery).is_ok()
+        };
+        let send_state = send.clone();
+        driver.subscribe_with_state(
+            Box::new(move |topics| {
+                send_state(TopicMessage::State { topics });
+            }),
+            Box::new(move |topic| send(TopicMessage::Topic(Box::new(topic.clone())))),
+        );
     }
 }
 
@@ -62,7 +80,7 @@ impl Delivery {
         if !page.is_current() {
             return;
         }
-        if let Err(error) = channel.send(self.topic) {
+        if let Err(error) = channel.send(self.message) {
             tracing::debug!(%error, "Could not send a topic to the webview");
         }
     }
@@ -85,8 +103,8 @@ mod tests {
 
     /// A webview that waits in each send until the test permits it.
     struct BlockedWebview {
-        channel: Channel<Topic>,
-        /// The names of the topics for which a send has started.
+        channel: Channel<TopicMessage>,
+        /// The names of the topics for which a send has started, or `state`.
         started: mpsc::Receiver<String>,
         /// Permits all sends when it is dropped.
         block: mpsc::Sender<()>,
@@ -98,7 +116,8 @@ mod tests {
         let blocked = std::sync::Mutex::new(blocked);
         let channel = Channel::new(move |body| {
             let message: Value = body.deserialize()?;
-            let _ = sender.send(message["topic"].as_str().unwrap().to_owned());
+            let name = message["topic"].as_str().unwrap_or("state");
+            let _ = sender.send(name.to_owned());
             let _ = blocked.lock().unwrap().recv();
             Ok(())
         });
@@ -128,15 +147,14 @@ mod tests {
         let router = assert_ok!(TopicRouter::start());
         let webview = blocked_webview();
         router.subscribe(&driver, Pages::default().start(), webview.channel);
-        assert_ok_eq!(webview.started.recv_timeout(PATIENCE), "instruments");
+        assert_ok_eq!(webview.started.recv_timeout(PATIENCE), "state");
 
         set_qnh(&driver, 1000.0).await;
         assert_eq!(webview.started.try_iter().count(), 0);
 
         drop(webview.block);
         let mut topics = std::iter::from_fn(|| webview.started.recv_timeout(PATIENCE).ok());
-        let qnh_topics = topics.by_ref().filter(|topic| topic == "qnh").take(2);
-        assert_eq!(qnh_topics.count(), 2);
+        assert!(topics.any(|topic| topic == "qnh"));
     }
 
     #[tokio::test(flavor = "multi_thread")]
@@ -146,7 +164,7 @@ mod tests {
         let pages = Pages::default();
         let previous = blocked_webview();
         router.subscribe(&driver, pages.start(), previous.channel);
-        assert_ok_eq!(previous.started.recv_timeout(PATIENCE), "instruments");
+        assert_ok_eq!(previous.started.recv_timeout(PATIENCE), "state");
 
         let current = blocked_webview();
         drop(current.block);
@@ -154,7 +172,7 @@ mod tests {
         set_qnh(&driver, 1000.0).await;
         drop(previous.block);
 
-        assert_ok_eq!(current.started.recv_timeout(PATIENCE), "instruments");
+        assert_ok_eq!(current.started.recv_timeout(PATIENCE), "state");
         assert_eq!(previous.started.try_iter().count(), 0);
     }
 }

@@ -397,3 +397,23 @@ it('includes audio only when selected', async () => {
     ['share_debug_recording', { name, includeAudio: true }],
   ]);
 });
+
+it('delivers the state in one call and then each changed topic', () => {
+  mocks.invoke.mockResolvedValue(undefined);
+  let onTopics = vi.fn();
+  let unsubscribe = new TauriClient().subscribe(onTopics);
+  expect(mocks.invoke).toHaveBeenCalledWith('subscribe', { channel: mocks.channels[0] });
+  let state = [
+    { topic: 'qnh', value: 1013 },
+    { topic: 'taskSaveFailed', value: false },
+  ];
+  let change = { type: 'topic', topic: 'qnh', value: 1000 };
+
+  mocks.channels[0].onmessage({ type: 'state', topics: state });
+  mocks.channels[0].onmessage(change);
+  expect(onTopics.mock.calls).toEqual([[state], [[change]]]);
+
+  unsubscribe();
+  mocks.channels[0].onmessage(change);
+  expect(onTopics).toHaveBeenCalledTimes(2);
+});

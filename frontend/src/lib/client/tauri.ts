@@ -49,6 +49,9 @@ import { Channel, convertFileSrc, invoke } from '@tauri-apps/api/core';
 type ArrivalNotification =
   { type: 'ready'; generation: number; revision: number } | { type: 'failed' };
 
+/** The first message of a subscription has the type `state`. */
+type TopicMessage = { type: 'state'; topics: Topic[] } | ({ type: 'topic' } & Topic);
+
 /** Invokes the concrete Tauri commands that form the frontend shell boundary. */
 export class TauriClient implements UpdraftClient {
   saveTask(): Promise<boolean> {
@@ -391,9 +394,10 @@ export class TauriClient implements UpdraftClient {
     return invoke('set_qnh', { qnh });
   }
 
-  subscribe(onTopic: TopicListener): () => void {
-    let channel = new Channel<Topic>();
-    channel.onmessage = onTopic;
+  subscribe(onTopics: TopicListener): () => void {
+    let channel = new Channel<TopicMessage>();
+    channel.onmessage = (message) =>
+      onTopics(message.type === 'state' ? message.topics : [message]);
 
     let closed = false;
     void invoke('subscribe', { channel }).catch((error: unknown) => {

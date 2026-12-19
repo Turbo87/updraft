@@ -17,6 +17,9 @@ use updraft_core::{
 /// gone, which is how the driver prunes dead subscribers.
 pub type Sink = Box<dyn Fn(&Topic) -> bool + Send>;
 
+/// Receives the current value of every topic at the start of a subscription.
+pub type StateSink = Box<dyn FnOnce(Vec<Topic>) + Send>;
+
 pub type StopFn = Box<dyn FnOnce() + Send>;
 
 /// Brings up the transport for a connection the core asked for.
@@ -129,7 +132,8 @@ trait ErasedInput: Send {
 
 enum Message {
     Input(Box<dyn ErasedInput>),
-    Subscribe(Sink),
+    /// Without a [`StateSink`], the [`Sink`] receives the current values one by one.
+    Subscribe(Option<StateSink>, Sink),
 }
 
 #[derive(Clone, Copy, Debug, thiserror::Error, PartialEq, Eq)]
@@ -162,7 +166,13 @@ impl DriverHandle {
     /// Registers a sink. It immediately receives the current onboarding
     /// value for each topic. Traffic uses a `TrafficUpdate::Snapshot` update.
     pub fn subscribe(&self, sink: Sink) {
-        let _ = self.messages.send(Message::Subscribe(sink));
+        let _ = self.messages.send(Message::Subscribe(None, sink));
+    }
+
+    /// Registers a sink that receives only changes. `state` receives the current values of all
+    /// topics in one call before the first change.
+    pub fn subscribe_with_state(&self, state: StateSink, sink: Sink) {
+        let _ = self.messages.send(Message::Subscribe(Some(state), sink));
     }
 }
 
@@ -228,10 +238,14 @@ impl DriverState {
         response
     }
 
-    fn subscribe(&mut self, sink: Sink) {
-        if self.core.topics().iter().all(&sink) {
-            self.sinks.push(sink);
+    fn subscribe(&mut self, state: Option<StateSink>, sink: Sink) {
+        let topics = self.core.topics();
+        match state {
+            Some(state) => state(topics),
+            None if !topics.iter().all(&sink) => return,
+            None => {}
         }
+        self.sinks.push(sink);
     }
 
     fn dispatch(&mut self, effect: Effect) {
@@ -373,7 +387,7 @@ impl Driver {
                 };
 
                 match message {
-                    Message::Subscribe(sink) => state.subscribe(sink),
+                    Message::Subscribe(state_sink, sink) => state.subscribe(state_sink, sink),
                     Message::Input(input) => {
                         let at = Timestamp::from_millis(started.elapsed().as_millis() as u64);
                         input.run(&mut state, at);

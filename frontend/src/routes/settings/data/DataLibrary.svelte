@@ -20,18 +20,17 @@
   import { closeOnBack } from '#lib/close-on-back.svelte.js';
   import ConfirmDialog from '#lib/ConfirmDialog.svelte';
   import { formatDataSize } from '#lib/data-size.js';
-  import IconButton from '#lib/IconButton.svelte';
   import { m } from '#lib/paraglide/messages.js';
   import { getLocale } from '#lib/paraglide/runtime.js';
   import ResponsiveCard from '#lib/ResponsiveCard.svelte';
   import ScreenScaffold from '#lib/ScreenScaffold.svelte';
   import SheetDialog from '#lib/SheetDialog.svelte';
-  import StatusPill from '#lib/StatusPill.svelte';
   import { DataImport } from './data-import.svelte';
-  import { datasetName, downloadStatus, isManaged, matchesType, sourceStatus } from './data-source';
+  import { datasetName, downloadStatus, isManaged, matchesType } from './data-source';
   import DataCatalog from './DataCatalog.svelte';
   import DataCountry from './DataCountry.svelte';
   import DataFileDetails from './DataFileDetails.svelte';
+  import DataFileRow from './DataFileRow.svelte';
   import DataUpdateCheckFailure from './DataUpdateCheckFailure.svelte';
   import { InstalledFiles } from './installed-files.svelte';
 
@@ -410,7 +409,7 @@
     {#if !updatesOpen && availableUpdates.length}
       <ResponsiveCard class="update-notice-card" style="margin-block-end: 15px">
         <button
-          class="file-row update-notice"
+          class="update-notice"
           onclick={async () => {
             libraryScroll = libraryContainer.querySelector('main')!.scrollTop;
             updatesOpen = true;
@@ -450,14 +449,14 @@
       <section aria-labelledby={`${componentId}-${group.type}`}>
         <h2 id={`${componentId}-${group.type}`}>{group.label}</h2>
         <ResponsiveCard>
-          <ul class="files">
+          <ul>
             {#each fileRows(group.type, group.sources) as row (row.sourceName)}
               {let source = $derived(row.source)}
               {let update = $derived(
                 availableUpdates.find((entry) => row.sourceName === `enroute/${entry.path}`),
               )}
               {let enabled = $derived(!!source && activation.isEnabled(group.type, source))}
-              <li
+              <DataFileRow
                 {@attach (element) => {
                   if (
                     !source ||
@@ -472,115 +471,27 @@
                   element.scrollIntoView({ block: 'nearest', inline: 'nearest' });
                   dataImport.scrollTarget = undefined;
                 }}
-                class:disabled={!!source && !enabled}
-                class:unavailable={source?.type === 'unavailable' && enabled}
-                class:download-failed={row.download?.type === 'failed'}
-              >
-                {#snippet description()}
-                  <span aria-hidden="true" class={[group.icon, 'type-icon']}></span>
-                  <span class="description">
-                    <span class="name">
-                      <span class="filename">{displayName(row.sourceName, group.type)}</span>
-                      {#if source && !enabled}<StatusPill label={m.data_disabled()} />{/if}
-                    </span>
-                    {#if source && isManaged(group.type)}
-                      {let details = $derived(installedFiles.details[source.sourceName])}
-                      <span class="metadata installed-metadata" class:error={details === null}>
-                        {#if details}
-                          {let date = $derived(
-                            new Intl.DateTimeFormat(getLocale(), {
-                              dateStyle: 'medium',
-                            }).format(details.modifiedAt),
-                          )}
-                          <time
-                            datetime={new Date(details.modifiedAt).toISOString()}
-                            title={m.data_downloaded_at()}
-                            aria-label={`${m.data_downloaded_at()}: ${date}`}
-                          >
-                            {date}
-                          </time>
-                          · {formatDataSize(details.size)}
-                        {:else if details === null}
-                          {m.data_file_details_failed()}
-                        {:else}{m.data_file_details_loading()}{/if}
-                      </span>
-                      {#if enabled && source.type === 'unavailable'}
-                        <span class="download-status error">{m.data_load_failed()}</span>
-                      {/if}
-                    {:else if source}
-                      {let summary = $derived(sourceStatus(source, group.type, enabled))}
-                      {#if summary}<span class="metadata">{summary}</span>{/if}
-                    {/if}
-                    {#if row.download}
-                      <span
-                        class="download-status"
-                        class:active={row.download.type === 'downloading'}
-                      >
-                        {downloadStatus(row.download, catalogEntries)}
-                      </span>
-                      {#if row.download.type === 'downloading'}
-                        <progress
-                          value={row.download.downloaded}
-                          max={row.download.total}
-                          aria-label={displayName(row.sourceName, group.type)}
-                        ></progress>
-                      {/if}
-                    {:else if update}
-                      <span class="download-status update-available">
-                        {m.data_update_available()} · {new Intl.DateTimeFormat(getLocale(), {
-                          dateStyle: 'medium',
-                          timeZone: 'UTC',
-                        }).format(new Date(update.publicationDate))} · {formatDataSize(update.size)}
-                      </span>
-                    {/if}
-                    {#if source && activation.hasError(group.type, source.sourceName)}<span
-                        class="error"
-                      >
-                        {m.data_activation_failed()}
-                      </span>{/if}
-                  </span>
-                {/snippet}
-                {#if source}
-                  <button
-                    class="file-row"
-                    disabled={dataImport.pending}
-                    onclick={(event) => {
-                      selected = { type: group.type, name: row.sourceName };
-                      downloadActionError = '';
-                      opener = event.currentTarget;
-                      detailsOpen = true;
-                    }}
-                  >
-                    {@render description()}
-                    {#if !row.download && !update}<span
-                        aria-hidden="true"
-                        class="i-mdi-chevron-right type-icon"
-                      ></span>{/if}
-                  </button>
-                {:else}
-                  <div class="file-row">{@render description()}</div>
-                {/if}
-                {#if row.download}
-                  <span class="download-action">
-                    <IconButton
-                      icon={row.download.type === 'failed' ? 'i-mdi-refresh' : 'i-mdi-close'}
-                      label={row.download.type === 'failed'
-                        ? m.data_retry_download({ name: displayName(row.sourceName, group.type) })
-                        : m.data_cancel_download({ name: displayName(row.sourceName, group.type) })}
-                      onclick={() => downloadAction(row.download!)}
-                    />
-                  </span>
-                {:else if update}
-                  <span class="download-action">
-                    <IconButton
-                      icon="i-mdi-download"
-                      label={m.data_update_file({ name: displayName(row.sourceName, group.type) })}
-                      disabled={updatePending || downloads === null || downloadError}
-                      onclick={() => startUpdates([update.path])}
-                    />
-                  </span>
-                {/if}
-              </li>
+                type={group.type}
+                icon={group.icon}
+                name={displayName(row.sourceName, group.type)}
+                {source}
+                {enabled}
+                activationFailed={!!source && activation.hasError(group.type, source.sourceName)}
+                details={installedFiles.details[row.sourceName]}
+                download={row.download}
+                downloadStatus={row.download && downloadStatus(row.download, catalogEntries)}
+                {update}
+                updateDisabled={updatePending || downloads === null || downloadError}
+                disabled={dataImport.pending}
+                onOpen={(button) => {
+                  selected = { type: group.type, name: row.sourceName };
+                  downloadActionError = '';
+                  opener = button;
+                  detailsOpen = true;
+                }}
+                onDownloadAction={downloadAction}
+                onUpdate={(entry) => startUpdates([entry.path])}
+              />
             {/each}
           </ul>
         </ResponsiveCard>
@@ -672,46 +583,37 @@
     padding: 0;
     list-style: none;
   }
-  .file-row {
-    min-width: 0;
-    width: 100%;
-    border: 0;
-    background: transparent;
-    color: inherit;
-    text-align: start;
-    cursor: pointer;
+  .update-notice {
     display: flex;
     align-items: center;
     gap: var(--space-5);
-    min-height: var(--target-min);
-    padding-block: 10px;
-    padding-inline: calc(var(--space-6) + var(--card-safe-area-start))
-      calc(var(--space-5) + var(--card-safe-area-end));
-  }
-  .files > li {
-    display: flex;
-    align-items: center;
-  }
-  div.file-row {
-    cursor: default;
-  }
-  .download-action {
-    padding-inline-end: calc(var(--space-5) + var(--card-safe-area-end));
-  }
-  .download-status {
-    display: block;
-    color: var(--color-text-muted);
-    font: 500 15px/1.4 var(--font-ui);
-  }
-  .update-available {
-    color: var(--color-text);
-  }
-  .update-notice {
+    width: 100%;
     min-height: 56px;
     padding-block: 12px;
+    padding-inline: calc(var(--space-6) + var(--card-safe-area-start))
+      calc(var(--space-5) + var(--card-safe-area-end));
+    border: 0;
+    background: transparent;
+    color: inherit;
     font: var(--text-row-label);
+    text-align: start;
+    cursor: pointer;
+  }
+  .update-notice:active {
+    background: var(--color-control-surface-raised-pressed);
+  }
+  .update-notice:focus-visible {
+    outline: 2px solid var(--color-focus-ring);
+    outline-offset: -2px;
+  }
+  .update-notice .description {
+    min-width: 0;
+    flex: 1;
   }
   .update-notice .type-icon {
+    flex: 0 0 auto;
+    color: var(--color-text-muted);
+    font-size: 24px;
     line-height: 1;
   }
   .update-notice .i-mdi-arrow-down-circle-outline {
@@ -721,69 +623,6 @@
     .data-library :global(.update-notice-card:first-child) {
       margin-block-start: calc(-1 * var(--space-4));
     }
-  }
-  .download-status.active {
-    color: var(--color-action-primary-surface);
-  }
-  .download-failed .download-status,
-  .download-failed .type-icon {
-    color: var(--color-error-text);
-  }
-  progress {
-    width: 100%;
-    height: 6px;
-    appearance: none;
-    border: 0;
-    border-radius: 3px;
-    overflow: hidden;
-    background: var(--color-separator);
-  }
-  progress::-webkit-progress-bar {
-    background: var(--color-separator);
-  }
-  progress::-webkit-progress-value {
-    background: var(--color-action-primary-surface);
-  }
-  progress::-moz-progress-bar {
-    background: var(--color-action-primary-surface);
-  }
-  .files > li + li {
-    border-block-start: 1px solid var(--color-separator);
-  }
-  .type-icon {
-    flex: 0 0 auto;
-    font-size: 24px;
-    color: var(--color-text-muted);
-  }
-  .description {
-    min-width: 0;
-    flex: 1;
-  }
-  .name {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: var(--space-2);
-    --status-pill-font-size: 13px;
-  }
-  .filename {
-    overflow-wrap: anywhere;
-    font: var(--text-row-label);
-  }
-  .metadata {
-    display: block;
-    color: var(--color-text-muted);
-    font: 400 15px/1.4 var(--font-ui);
-  }
-  .disabled .filename {
-    color: var(--color-text-muted);
-  }
-  .disabled .type-icon {
-    color: var(--color-text-faint);
-  }
-  .unavailable .type-icon,
-  .unavailable .metadata:not(.installed-metadata) {
-    color: var(--color-error-text);
   }
   .empty {
     padding-block: var(--space-8);
@@ -797,13 +636,6 @@
   .empty-title {
     color: var(--color-text);
     font: var(--text-row-label);
-  }
-  button.file-row:active {
-    background: var(--color-control-surface-raised-pressed);
-  }
-  .file-row:focus-visible {
-    outline: 2px solid var(--color-focus-ring);
-    outline-offset: -2px;
   }
   .error {
     color: var(--color-error-text);

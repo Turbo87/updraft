@@ -19,7 +19,7 @@ export type DataSource =
   | BasemapStatus['sources'][number]
   | TerrainStatus['sources'][number];
 
-type CatalogEntry = NonNullable<EnrouteCatalogStatus['cached']>['entries'][number];
+export type CatalogEntry = NonNullable<EnrouteCatalogStatus['cached']>['entries'][number];
 
 /** Returns whether the app downloads files of this type. The pilot imports the other types. */
 export function isManaged(type: DatasetType): boolean {

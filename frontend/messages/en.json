@@ -831,7 +831,7 @@
   "climb_average_change_failed": "Could not change the climb method.",
   "traffic_settings_heading": "Traffic",
   "relative_altitude_distance_label": "Relative altitude up to",
-  "relative_altitude_distance_description": "Labels of traffic up to this distance show the altitude above or below you. Labels of traffic farther away show the altitude above sea level. Only traffic up to this distance has a trail.",
+  "relative_altitude_distance_description": "Labels of traffic up to this distance show the altitude above or below you. Labels of traffic farther away show the altitude above sea level.",
   "relative_altitude_distance_change_failed": "Could not change the distance for the relative altitude.",
   "traffic_trail_mode_label": "Traffic trails",
   "traffic_trail_mode_off": "Off",

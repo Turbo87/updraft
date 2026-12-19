@@ -382,10 +382,11 @@ overlay can make this hit area visible.
 
 ## Trails
 
-Each target closer to the ownship than the relative altitude distance has a trail with its
-positions of the last 3 minutes. Without an ownship position, no target has a trail. A target
-that comes closer immediately shows the complete trail. The map shows only the trails of the
-100 closest targets that have a trail, because more trails cause long frames on slow devices.
+The trail of a target shows its positions of the last 3 minutes. The map shows the trails of
+the 50 targets with a trail that are closest to the ownship. More trails would hide the map
+and cause long frames on slow devices. The distance itself has no limit, because the climb of
+distant traffic is also useful. A target that becomes one of these 50 targets immediately shows
+the complete trail. Without an ownship position, the map shows no traffic trails.
 
 The trail contains direct and OGN positions and continues when the source changes. A time of
 more than 20 seconds between two positions is a gap. OGN positions normally arrive every 2 to

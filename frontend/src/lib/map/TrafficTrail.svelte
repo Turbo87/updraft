@@ -2,7 +2,6 @@
   import type { GeoJSONSource as MapLibreGeoJSONSource } from 'maplibre-gl';
   import type { ClimbAverageMethod } from '#lib/protocol/generated/ClimbAverageMethod.js';
   import type { LatLon } from '#lib/protocol/generated/LatLon.js';
-  import type { RelativeAltitudeDistance } from '#lib/protocol/generated/RelativeAltitudeDistance.js';
   import type { TrafficTrailMode } from '#lib/protocol/generated/TrafficTrailMode.js';
   import type { TrafficStore } from '#lib/stores/traffic.svelte.js';
 
@@ -12,7 +11,7 @@
   import { COLOR_SLATE_600 } from './colors.generated';
   import { SourceUpdates } from './source-updates';
   import { hasImportantWarning } from './traffic';
-  import { nearestTargets } from './traffic-trail';
+  import { targetsByDistance } from './traffic-trail';
   import { climbColor } from './trail';
 
   /**
@@ -26,15 +25,14 @@
   type Props = {
     traffic: TrafficStore;
     mode: TrafficTrailMode;
+    /** Without a position, no target has a trail. */
     ownship: LatLon | null;
-    /** Only targets closer to the ownship than this distance have a trail. */
-    distance: RelativeAltitudeDistance;
     climbAverageMethod: ClimbAverageMethod;
     /** How many times faster than the flight a replay plays. */
     replaySpeed?: number;
   };
 
-  let { traffic, mode, ownship, distance, climbAverageMethod, replaySpeed = 1 }: Props = $props();
+  let { traffic, mode, ownship, climbAverageMethod, replaySpeed = 1 }: Props = $props();
 
   let source: MapLibreGeoJSONSource | undefined = $state();
   let importantWarning = $derived([...traffic.current.values()].some(hasImportantWarning));
@@ -43,7 +41,7 @@
 
   function trails() {
     let targets =
-      mode !== 'off' && ownship ? nearestTargets(traffic.current.values(), ownship, distance) : [];
+      mode !== 'off' && ownship ? targetsByDistance(traffic.current.values(), ownship) : [];
     return traffic.trails.featureCollection(targets, climbAverageMethod, traffic.now());
   }
 

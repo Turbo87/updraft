@@ -634,7 +634,7 @@ async function trafficTrailFeatures(map: MapLibreMap) {
   return data.features;
 }
 
-it('shows the trails of the traffic inside the relative altitude distance', async () => {
+it('shows the traffic trails independent of the relative altitude distance', async () => {
   let traffic = new TrafficStore();
   let { latitudeDegrees, longitudeDegrees } = positionInstruments.gps.position;
   let farPosition = { latitudeDegrees: latitudeDegrees + 0.05, longitudeDegrees };
@@ -652,12 +652,9 @@ it('shows the trails of the traffic inside the relative altitude distance', asyn
   }
 
   await expectClimbs(2, -2);
-  await view.rerender({ relativeAltitudeDistance: 2_000 });
-  await expectClimbs(2);
-  applyTrafficPositions(traffic, 2, [climbingTarget('000001', 3)]);
-  await expectClimbs(2, 3);
   await view.rerender({ relativeAltitudeDistance: 0 });
-  await expectClimbs();
+  applyTrafficPositions(traffic, 2, [climbingTarget('000001', 3)]);
+  await expectClimbs(2, 3, -2);
 });
 
 it('does not update the traffic trail source while there are no trails', async () => {

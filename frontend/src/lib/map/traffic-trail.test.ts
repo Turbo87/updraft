@@ -3,7 +3,7 @@ import type { PublishedTrafficTarget } from '#lib/protocol/generated/PublishedTr
 import { describe, expect, it } from 'vitest';
 
 import { trafficTarget } from '#lib/traffic.fixture.js';
-import { nearestTargets, TrafficTrails } from './traffic-trail';
+import { targetsByDistance, TrafficTrails } from './traffic-trail';
 
 /** The difference between the frontend clock and the core clock in the tests. */
 const CLOCK_DIFFERENCE = 500_000;
@@ -143,8 +143,8 @@ describe('TrafficTrails', () => {
     expect(lines(trails, 2)).toEqual([]);
   });
 
-  it('returns the trails of the first 100 targets that have a trail', () => {
-    let ids = Array.from({ length: 102 }, (_, index) => `${index}`);
+  it('returns the trails of the first 50 targets that have a trail', () => {
+    let ids = Array.from({ length: 52 }, (_, index) => `${index}`);
     let trails = new TrafficTrails();
     // The first target has only one position.
     for (let id of ids) upsert(trails, target(0, 2, { id }));
@@ -154,17 +154,16 @@ describe('TrafficTrails', () => {
     let now = 1000 + CLOCK_DIFFERENCE;
     let { features } = trails.featureCollection(targets, 'smoothed20s', now);
 
-    expect(features.map(({ properties }) => `${properties.vario}`)).toEqual(ids.slice(1, 101));
+    expect(features.map(({ properties }) => `${properties.vario}`)).toEqual(ids.slice(1, 51));
   });
 });
 
-describe('nearestTargets', () => {
-  it('returns the targets inside the distance with the closest first', () => {
+describe('targetsByDistance', () => {
+  it('returns all targets with the closest first', () => {
     let ownship = { latitudeDegrees: 50, longitudeDegrees: 6 };
-    // One second is 0.001 degrees or 111 m.
-    let targets = [20, 5, 101, 10].map((seconds) => target(seconds, 2, { id: `${seconds}` }));
+    let targets = [20, 5, 1000, 10].map((seconds) => target(seconds, 2, { id: `${seconds}` }));
 
-    expect(nearestTargets(targets, ownship, 10_000).map(({ id }) => id)).toEqual(['5', '10', '20']);
-    expect(nearestTargets(targets, ownship, 0)).toEqual([]);
+    let ids = targetsByDistance(targets, ownship).map(({ id }) => id);
+    expect(ids).toEqual(['5', '10', '20', '1000']);
   });
 });

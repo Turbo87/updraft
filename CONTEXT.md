@@ -10,6 +10,10 @@ Assigned Area Task (competition task type with area turnpoints).
 **AGL**:
 height Above Ground Level.
 
+**Airborne**:
+in the air between the takeoff and the landing. A glider that hovers without ground speed is airborne.
+_Avoid_: flying, in flight, as the name of the state
+
 **Aircraft database**:
 the United FlarmNet file on the device. It combines the records of FlarmNet, the OGN device database, and the WeGlide device database, and gives the registration, the type, and the competition ID for a radio ID.
 
@@ -104,6 +108,9 @@ the component that records the current flight into a flight recording.
 **Flight recording**:
 the stored, time-ordered fixes of one flight, with the values derived for each fix, produced by the flight recorder. Not a debug recording.
 
+**Flight state**:
+what Updraft detects about the flight from the samples of the flight recording, such as airborne. A provisional value can still move or disappear. A confirmed value is final.
+
 **Flight View**:
 the primary in-flight UI containing the map, Situation Bar, infoboxes, and flight controls.
 
@@ -118,6 +125,10 @@ FAI-standardized flight log format.
 
 **Infobox**:
 a configurable cell that shows flight information or provides a small, focused control. Its content is not limited to navigation.
+
+**Landing**:
+the end of a flight, at the end of flying speed and not at the standstill.
+_Avoid_: touchdown, as the name of the published time
 
 **MacCready**:
 speed-to-fly theory parameter (expected climb rate).
@@ -189,6 +200,10 @@ the fixed Flight View region that normally shows the focused target and is tempo
 
 **SPP**:
 Bluetooth Serial Port Profile (classic Bluetooth serial).
+
+**Takeoff**:
+the liftoff that starts a flight, and not the start of the ground roll.
+_Avoid_: launch, which is the way into the air up to the release
 
 **Takeoff mass**:
 the mass of the active aircraft with everything on board. It includes the current water, so it also changes in flight.

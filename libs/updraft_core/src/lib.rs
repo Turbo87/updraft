@@ -18,6 +18,7 @@ mod decoder;
 mod effect;
 mod external_device;
 mod fix;
+mod flight_state;
 mod glide;
 mod glide_performance;
 mod input;
@@ -82,11 +83,12 @@ pub use settings::{
 pub use signal_state::SignalState;
 pub use time::Timestamp;
 pub use topic::{
-    AltitudeInstrument, ClosingRoute, Contest, ContestResult, ContestRoute, ContestRouteKind,
-    ContestRoutePoint, ContestScore, DerivedAltitudeInstruments, DerivedBankInstruments,
-    DerivedHeadingInstruments, DerivedInstruments, FixTime as PublishedFixTime, GpsInstruments,
-    HomeProjection, Instruments, LatLon, ProjectedRoute, SolarPositionInstruments, SpeedInstrument,
-    Topic, Trail, TrailSample,
+    Airborne, AltitudeInstrument, ClosingRoute, Contest, ContestResult, ContestRoute,
+    ContestRouteKind, ContestRoutePoint, ContestScore, DerivedAltitudeInstruments,
+    DerivedBankInstruments, DerivedHeadingInstruments, DerivedInstruments,
+    FixTime as PublishedFixTime, FlightState, FlightStateStatus, GpsInstruments, HomeProjection,
+    Instruments, LatLon, ProjectedRoute, SolarPositionInstruments, SpeedInstrument, Topic, Trail,
+    TrailSample,
 };
 pub use traffic::{
     FlarmBroadcastIdentity, OgnReport, PublishedTrafficTarget, TrafficAlarmLevel, TrafficChanges,

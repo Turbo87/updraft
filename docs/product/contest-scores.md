@@ -37,8 +37,9 @@ at most 1000 m below the start. Updraft uses the MSL altitude of the samples for
 1000 m rule. A contest server can use the pressure altitude, so it can give a different
 result for a route near the limit.
 
-Updraft does not detect the takeoff, the release, or the engine. The distance of
-the tow and of a flight with the engine counts.
+Updraft does not detect the release or the engine, and the scores do not use the
+detected [takeoff and landing](flight-state.md). The distance of the tow and of a flight
+with the engine counts.
 
 ## Projections
 

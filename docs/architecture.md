@@ -61,6 +61,11 @@ wind estimate from its wind. It keeps the UTC and the
 position of each sample and derives task progress from them. Restore emits no
 per-sample effects. See [Flight recording](product/flight-recording.md).
 
+The core folds the same completed samples into the flight state. Live operation,
+`RestoreRecording`, and a replay use the same fold, so the recording stores no
+flight state. The `flightState` topic publishes each change. See
+[Flight state](product/flight-state.md).
+
 The shell calculates the contest routes and scores on its own thread, because a
 calculation can take seconds. `ContestScorer` in `updraft_core` owns the
 calculation and uses the `aeroscore` crate. The thread gets the restored samples

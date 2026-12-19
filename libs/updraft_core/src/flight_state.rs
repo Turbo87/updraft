@@ -1,0 +1,360 @@
+//! Detects takeoff and landing from the recorded samples.
+//!
+//! The detection uses only the samples and their terrain elevations, so it gives the same state
+//! live, after a restart, and in a replay. It does not use the true airspeed.
+//!
+//! A landing needs a standstill: the position and the height stay the same for some time. A low
+//! ground speed is not sufficient, because a glider can hover in wave.
+//!
+//! The height is the sum of the recorded vertical speed over time. A GPS receiver can repeat its
+//! last position and altitude in flight, and the fused altitude then stops too. The vertical speed
+//! comes from the pressure altitude when a device supplies it, so it still shows a climb.
+
+use crate::topic::{Airborne, FlightState, FlightStateStatus};
+use crate::{StoredSample, UtcInstant};
+use std::collections::VecDeque;
+use updraft_geo::LatLon;
+
+// All times are in seconds, all distances in meters, and all speeds in meters per second.
+
+/// Samples that follow faster than this are not used. The value is below 1 s because the fix times
+/// of a 1 Hz source vary.
+const MIN_INTERVAL: f64 = 0.9;
+/// After a longer gap, the movement before it is no evidence.
+const MAX_GAP: f64 = 30.;
+/// A higher speed is a position error.
+const MAX_SPEED: f64 = 120.;
+/// The time base of the ground speed. It suppresses the resolution of the positions.
+const SPEED_WINDOW: f64 = 5.;
+
+/// The largest distance from the newest position in a standstill, above the GPS noise.
+const STILL_RADIUS: f64 = 15.;
+/// The largest height difference in a standstill, above the noise of a parked glider.
+const STILL_HEIGHT: f64 = 3.;
+/// The standstill that confirms the ground when no flight came before it.
+const STILL_WITHOUT_FLIGHT: f64 = 5.;
+/// The standstill that makes a landing provisional. It is longer than a pause in a hover.
+const STILL_PROVISIONAL: f64 = 10.;
+/// The standstill that confirms a landing after a landing roll.
+const STILL_AFTER_ROLL: f64 = 15.;
+/// The standstill that confirms a landing without a visible landing roll. Hovers at a constant
+/// height are shorter.
+const STILL_WITHOUT_ROLL: f64 = 60.;
+/// The longest time from [`FAST_SPEED`] to the standstill in a landing roll.
+const ROLL_TIME: f64 = 40.;
+/// The largest height difference in a landing roll, for the slope of the runway and the delay of
+/// the vertical speed.
+const ROLL_HEIGHT: f64 = 10.;
+/// The largest deceleration of a landing roll in m/s². [`SPEED_NOISE`] also covers a short, harder
+/// stop.
+const MAX_BRAKING: f64 = 3.;
+/// The largest error of the difference of two speeds, for the resolution of the positions and a
+/// short hard stop.
+const SPEED_NOISE: f64 = 5.;
+
+/// The longest time that a repeated position counts as an error of the receiver. A glider that
+/// really stopped is then on the ground.
+const MAX_FROZEN: f64 = 300.;
+
+/// Faster than a glider is pushed or towed on an airfield.
+const MOVING_SPEED: f64 = 10.;
+/// Near the stall speed of gliders.
+const FAST_SPEED: f64 = 15.;
+/// A glider at this ground speed flies, also without a visible climb.
+const FLYING_SPEED: f64 = 20.;
+/// The movement that confirms a takeoff.
+const MOVING_TIME: f64 = 12.;
+/// The climb that separates a takeoff from a drive, above the height noise.
+const CLIMB: f64 = 10.;
+/// The largest AGL altitude of a glider on the ground. It includes the errors of the altitude and
+/// of the terrain data.
+const MAX_GROUND_AGL: f64 = 200.;
+
+/// Derives the [`FlightState`] from the samples of one flight recording.
+#[derive(Clone, Debug, Default)]
+pub struct FlightStateDetection {
+    /// The used samples of the last [`STILL_WITHOUT_ROLL`], without a gap.
+    fixes: VecDeque<Fix>,
+    /// The UTC of the first sample.
+    first: Option<UtcInstant>,
+    /// The height of the last standstill on the ground, or the first height.
+    ground_height: Option<f64>,
+    moving: Option<Moving>,
+    /// The last fix that cannot be part of a standstill.
+    excluded: Option<UtcInstant>,
+    /// The first fix that the GPS receiver repeats although the glider moves.
+    frozen: Option<Fix>,
+    /// The last fix at [`FAST_SPEED`] or more.
+    last_fast: Option<Fix>,
+    confirmed: Option<Phase>,
+    /// The evidence for a change from the confirmed phase.
+    provisional: Option<Phase>,
+    takeoff: Option<UtcInstant>,
+    landing: Option<UtcInstant>,
+}
+
+#[derive(Clone, Copy, Debug)]
+struct Fix {
+    utc: UtcInstant,
+    position: LatLon,
+    /// The fused altitude.
+    altitude: Option<f64>,
+    /// The height for comparisons between fixes. It starts at the first altitude, and its
+    /// absolute value drifts.
+    height: Option<f64>,
+}
+
+/// A movement that can be a takeoff.
+#[derive(Clone, Copy, Debug)]
+struct Moving {
+    since: UtcInstant,
+    liftoff: Option<UtcInstant>,
+}
+
+/// The time on the ground or in the air.
+#[derive(Clone, Copy, Debug)]
+struct Phase {
+    airborne: bool,
+    since: UtcInstant,
+}
+
+impl FlightStateDetection {
+    /// Adds the next sample of the recording. Its UTC must be later than the UTC of the sample
+    /// before it.
+    pub fn observe(&mut self, stored: &StoredSample) {
+        let sample = &stored.sample;
+        let altitude = sample.altitude_msl.map(|it| it.into_inner().as_meters());
+        let mut fix = Fix {
+            utc: sample.utc,
+            position: sample.position,
+            altitude,
+            height: altitude,
+        };
+        if let Some(previous) = self.fixes.back() {
+            let interval = previous.seconds_until(&fix);
+            if interval < MIN_INTERVAL {
+                return;
+            }
+            let vertical_speed = sample.vertical_speed.filter(|_| interval <= MAX_GAP);
+            let climb = match vertical_speed {
+                Some(speed) => Some(speed.as_meters_per_second() * interval),
+                None => altitude.zip(previous.altitude).map(|(new, old)| new - old),
+            };
+            if let Some(height) = previous.height {
+                fix.height = Some(height + climb.unwrap_or(0.));
+            }
+            if interval > MAX_GAP {
+                self.fixes.clear();
+                self.moving = None;
+            }
+        }
+        let speed_before = self.speed();
+        self.remember(fix);
+
+        let terrain = stored.terrain_elevation_meters;
+        let agl = altitude.zip(terrain).map(|(msl, terrain)| msl - terrain);
+        let is_high = agl.is_some_and(|agl| agl > MAX_GROUND_AGL);
+        if self.update_frozen(speed_before) || is_high {
+            self.excluded = Some(fix.utc);
+        }
+        let speed = self.speed();
+        self.update_moving(&fix, speed);
+        let previous = self.provisional.take();
+        if !self.observe_standstill(&fix, previous) {
+            self.observe_movement(&fix, speed);
+        }
+    }
+
+    pub fn state(&self) -> FlightState {
+        let provisional = self.provisional.zip(Some(FlightStateStatus::Provisional));
+        let confirmed = self.confirmed.zip(Some(FlightStateStatus::Confirmed));
+        let airborne = provisional.or(confirmed).map(|(phase, status)| Airborne {
+            value: phase.airborne,
+            since: phase.since.unix_milliseconds(),
+            status,
+        });
+        FlightState {
+            airborne,
+            takeoff: self.takeoff.map(|utc| utc.unix_milliseconds()),
+            landing: self.landing.map(|utc| utc.unix_milliseconds()),
+        }
+    }
+
+    fn remember(&mut self, fix: Fix) {
+        self.first.get_or_insert(fix.utc);
+        self.ground_height = self.ground_height.or(fix.height);
+        self.fixes.push_back(fix);
+        while self.fixes.len() > 2 && self.fixes[1].seconds_until(&fix) >= STILL_WITHOUT_ROLL {
+            self.fixes.pop_front();
+        }
+    }
+
+    /// Returns whether the receiver repeats its last position, until the position changes.
+    ///
+    /// `speed_before` is the ground speed at the fix before the newest one. It is the mean of some
+    /// seconds, so a single wrong position of a parked glider does not count as a fast glider.
+    fn update_frozen(&mut self, speed_before: Option<f64>) -> bool {
+        let mut newest = self.fixes.iter().rev();
+        if let (Some(c), Some(b), Some(a)) = (newest.next(), newest.next(), newest.next()) {
+            let slowdown = a.speed_to(b) - b.speed_to(c);
+            // The two speeds are the speeds at the centers of the intervals.
+            let interval = a.seconds_until(c) / 2.;
+            let was_fast = speed_before.is_some_and(|speed| speed >= FAST_SPEED);
+            if was_fast && slowdown > SPEED_NOISE + MAX_BRAKING * interval {
+                self.frozen = Some(*c);
+            }
+            self.frozen.take_if(|frozen| {
+                distance(frozen.position, c.position) > STILL_RADIUS
+                    || frozen.seconds_until(c) > MAX_FROZEN
+            });
+        }
+        self.frozen.is_some()
+    }
+
+    /// Returns the mean ground speed of the last seconds, or `None` after a position error.
+    fn speed(&self) -> Option<f64> {
+        let speed = self.speed_start()?.speed_to(self.fixes.back()?);
+        Some(speed).filter(|speed| *speed < MAX_SPEED)
+    }
+
+    /// Returns the newest fix that is old enough for a speed.
+    fn speed_start(&self) -> Option<&Fix> {
+        let newest = self.fixes.back()?;
+        let mut fixes = self.fixes.iter().rev();
+        fixes.find(|fix| fix.seconds_until(newest) >= SPEED_WINDOW)
+    }
+
+    fn update_moving(&mut self, fix: &Fix, speed: Option<f64>) {
+        let Some(speed) = speed else {
+            return;
+        };
+        if speed >= FAST_SPEED {
+            self.last_fast = Some(*fix);
+        }
+        let climb = fix.height.zip(self.ground_height);
+        let rises = climb.is_some_and(|(height, ground)| height - ground >= CLIMB / 2.);
+        // In a strong headwind, the climb shows the flight before the ground speed does.
+        if speed < MOVING_SPEED && !(rises && speed >= MOVING_SPEED / 2.) {
+            self.moving = None;
+            return;
+        }
+        let since = self.speed_start().map_or(fix.utc, |start| start.utc);
+        let moving = self.moving.get_or_insert(Moving {
+            since,
+            liftoff: None,
+        });
+        if speed >= FAST_SPEED || rises {
+            moving.liftoff.get_or_insert(fix.utc);
+        }
+    }
+
+    /// Returns whether the glider stands still long enough to be on the ground.
+    ///
+    /// `previous` is the provisional phase before this fix.
+    fn observe_standstill(&mut self, fix: &Fix, previous: Option<Phase>) -> bool {
+        let Some(start) = self.standstill_start(fix) else {
+            return false;
+        };
+        let duration = start.seconds_until(fix);
+        let flying = self.confirmed.is_some_and(|phase| phase.airborne);
+        let roll = self
+            .last_fast
+            .filter(|fast| flying && fast.seconds_until(&start) <= ROLL_TIME);
+        let is_level = roll
+            .and_then(|fast| fast.height.zip(fix.height))
+            .is_some_and(|(before, now)| (before - now).abs() <= ROLL_HEIGHT);
+        let confirmation = match (flying, is_level) {
+            (false, _) => STILL_WITHOUT_FLIGHT,
+            (true, true) => STILL_AFTER_ROLL,
+            (true, false) => STILL_WITHOUT_ROLL,
+        };
+        let ground = Phase {
+            airborne: false,
+            since: roll.map_or(start.utc, |fast| fast.utc),
+        };
+        if duration >= confirmation {
+            self.ground_height = fix.height;
+            self.confirm(ground);
+        } else if duration >= STILL_PROVISIONAL {
+            // In a slow hover, the start of the standstill moves with each fix.
+            let previous = previous.filter(|phase| !phase.airborne);
+            self.provisional = previous.or(Some(ground));
+        } else {
+            return false;
+        }
+        true
+    }
+
+    /// Returns the first fix of the standstill up to now, or `None` when the newest fix cannot be
+    /// part of a standstill.
+    fn standstill_start(&self, newest: &Fix) -> Option<Fix> {
+        let is_still = |fix: &&Fix| {
+            let height = fix.height.zip(newest.height);
+            self.excluded.is_none_or(|excluded| fix.utc > excluded)
+                && distance(fix.position, newest.position) <= STILL_RADIUS
+                && height.is_none_or(|(a, b)| (a - b).abs() <= STILL_HEIGHT)
+        };
+        self.fixes.iter().rev().take_while(is_still).last().copied()
+    }
+
+    fn observe_movement(&mut self, fix: &Fix, speed: Option<f64>) {
+        let (Some(moving), Some(first)) = (self.moving, self.first) else {
+            return;
+        };
+        let since = match self.confirmed {
+            Some(Phase { airborne: true, .. }) => return,
+            Some(_) => moving.liftoff.unwrap_or(moving.since),
+            None => first,
+        };
+        let air = Phase {
+            airborne: true,
+            since,
+        };
+        let climb = fix.height.zip(self.ground_height);
+        let flies = climb.is_none_or(|(height, ground)| (height - ground).abs() >= CLIMB)
+            || speed.is_some_and(|speed| speed >= FLYING_SPEED);
+        if flies && seconds_between(moving.since, fix.utc) >= MOVING_TIME {
+            self.confirm(air);
+        } else {
+            self.provisional = Some(air);
+        }
+    }
+
+    fn confirm(&mut self, phase: Phase) {
+        let previous = self.confirmed.map(|phase| phase.airborne);
+        if previous == Some(phase.airborne) {
+            return;
+        }
+        self.confirmed = Some(phase);
+        match (previous, phase.airborne) {
+            (Some(false), true) => {
+                self.takeoff = Some(phase.since);
+                self.landing = None;
+            }
+            (Some(true), false) => self.landing = Some(phase.since),
+            // The recording starts on the ground or in the air.
+            _ => {}
+        }
+    }
+}
+
+impl Fix {
+    fn seconds_until(&self, later: &Self) -> f64 {
+        seconds_between(self.utc, later.utc)
+    }
+
+    fn speed_to(&self, later: &Self) -> f64 {
+        distance(self.position, later.position) / self.seconds_until(later)
+    }
+}
+
+fn seconds_between(from: UtcInstant, to: UtcInstant) -> f64 {
+    (to.unix_milliseconds() - from.unix_milliseconds()) as f64 / 1_000.
+}
+
+fn distance(from: LatLon, to: LatLon) -> f64 {
+    from.haversine_distance(to).as_meters()
+}
+
+#[cfg(test)]
+mod tests;

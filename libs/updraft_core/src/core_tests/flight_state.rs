@@ -1,0 +1,147 @@
+use super::super::*;
+use super::support::*;
+use crate::{
+    Airborne, FlightState, FlightStateStatus, RecordedSample, RestoreRecording, StartNewFlight,
+    StoredSample,
+};
+use claims::{assert_none, assert_some, assert_some_eq};
+use updraft_units::EllipsoidAltitude;
+
+/// 2026-01-01T12:00:00Z
+const UTC: i64 = 1_767_268_800_000;
+
+/// The seconds, the ground speed in m/s, and the climb in m/s of each part of two flights. The
+/// first flight has a pause that looks like a landing.
+const PARTS: &[(i64, f64, f64)] = &[
+    (10, 0., 0.),
+    (40, 28., 1.),
+    (3, 21., 0.),
+    (3, 14., 0.),
+    (3, 7., 0.),
+    (11, 0., 0.),
+    (30, 28., 0.),
+    (3, 21., 0.),
+    (3, 14., 0.),
+    (3, 7., 0.),
+    (20, 0., 0.),
+    (40, 28., 1.),
+    (3, 21., 0.),
+    (3, 14., 0.),
+    (3, 7., 0.),
+    (20, 0., 0.),
+];
+
+fn flight_state(core: &Core) -> Option<FlightState> {
+    let mut topics = core.topics().into_iter();
+    topics
+        .find_map(|topic| match topic {
+            Topic::FlightState(state) => Some(state),
+            _ => None,
+        })
+        .expect("the flight state topic should be published")
+}
+
+/// Applies a fix and its recorded sample, like the shell does.
+fn record(core: &mut Core, utc: i64, north: f64, altitude: f64) -> (RecordedSample, Vec<Effect>) {
+    let fix = InternalGps::new(Fix {
+        fix_time: Some(UtcInstant::from_unix_milliseconds(utc)),
+        altitude_ellipsoid: Some(EllipsoidAltitude::new(Length::from_meters(altitude))),
+        ..fix(50. + north / 111_195., 6.)
+    });
+    let at = at((utc - UTC) as u64);
+    let effects = core.apply(fix, at).effects;
+    let recorded = effects.into_iter().find_map(|effect| {
+        let (sample, starts_recording) = match effect {
+            Effect::StartRecording(sample) => (sample, true),
+            Effect::RecordSample(sample) => (sample, false),
+            _ => return None,
+        };
+        let stored = StoredSample {
+            sample,
+            terrain_elevation_meters: Some(0.),
+        };
+        Some(RecordedSample {
+            stored,
+            starts_recording,
+        })
+    });
+    let recorded = assert_some!(recorded);
+    let effects = core.apply(recorded, at).effects;
+    (recorded, effects)
+}
+
+#[test]
+fn restart_after_any_sample_gives_the_state_of_an_uninterrupted_run() {
+    let mut core = Core::new(SettingsSnapshot::default());
+    let (mut utc, mut north, mut altitude) = (UTC, 0., 100.);
+    let mut samples = Vec::new();
+    let mut states = Vec::new();
+    for &(seconds, speed, climb) in PARTS {
+        for _ in 0..seconds {
+            let before = flight_state(&core);
+            let (recorded, effects) = record(&mut core, utc, north, altitude);
+            let state = flight_state(&core);
+            let is_emitted = effects.contains(&Effect::emit(Topic::FlightState(state)));
+            assert_eq!(is_emitted, state != before);
+            samples.push(recorded.stored);
+            states.push(state);
+            utc += 1_000;
+            north += speed;
+            altitude += climb;
+        }
+    }
+    let shown = |value, status| {
+        let mut airborne = states.iter().flatten().filter_map(|state| state.airborne);
+        airborne.any(|it| it.value == value && it.status == status)
+    };
+    assert!(shown(false, FlightStateStatus::Provisional));
+    let last = assert_some!(assert_some!(states.last()).as_ref());
+    assert!(last.takeoff > Some(UTC + 100_000), "{last:?}");
+    assert_some!(last.landing);
+
+    for count in 1..=samples.len() {
+        let (stored, later) = samples.split_at(count);
+        let last_utc = stored[count - 1].sample.utc;
+        let mut restarted = Core::new(SettingsSnapshot::default());
+        let restore = RestoreRecording {
+            samples: stored.to_vec(),
+            stored_utc: Some(last_utc),
+            utc: last_utc,
+        };
+        restarted.apply(restore, at(0));
+        assert_eq!(flight_state(&restarted), states[count - 1]);
+        for stored in later {
+            let recorded = RecordedSample {
+                stored: *stored,
+                starts_recording: false,
+            };
+            restarted.apply(recorded, at(0));
+        }
+        assert_eq!(flight_state(&restarted).as_ref(), Some(last));
+    }
+}
+
+#[test]
+fn new_recording_starts_without_the_state_of_the_old_one() {
+    let mut core = Core::new(SettingsSnapshot::default());
+    assert_none!(flight_state(&core));
+    for second in 0..10 {
+        record(&mut core, UTC + second * 1_000, 0., 100.);
+    }
+    let on_ground = FlightState {
+        airborne: Some(Airborne {
+            value: false,
+            since: UTC,
+            status: FlightStateStatus::Confirmed,
+        }),
+        ..FlightState::default()
+    };
+    assert_some_eq!(flight_state(&core), on_ground);
+
+    core.apply(StartNewFlight, at(10_000));
+    assert_some_eq!(flight_state(&core), on_ground);
+    let (_, effects) = record(&mut core, UTC + 11_000, 0., 100.);
+    assert_some_eq!(flight_state(&core), FlightState::default());
+    let topic = Topic::FlightState(Some(FlightState::default()));
+    assert!(effects.contains(&Effect::emit(topic)));
+}

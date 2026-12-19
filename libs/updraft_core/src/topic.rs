@@ -251,6 +251,53 @@ impl TrailSample {
     }
 }
 
+/// What the samples of the current flight recording show about the flight.
+///
+/// All times are fix UTC in Unix milliseconds.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(rename_all = "camelCase")]
+pub struct FlightState {
+    /// `None` until the samples show whether the glider is on the ground or in
+    /// the air.
+    pub airborne: Option<Airborne>,
+    /// The confirmed takeoff of the latest flight. This is the estimated
+    /// liftoff and not the start of the ground roll.
+    ///
+    /// `None` before the first takeoff, and when the recording starts in the
+    /// air.
+    #[cfg_attr(feature = "ts", ts(type = "number | null"))]
+    pub takeoff: Option<i64>,
+    /// The confirmed landing of the latest flight. The next confirmed takeoff
+    /// removes it.
+    #[cfg_attr(feature = "ts", ts(type = "number | null"))]
+    pub landing: Option<i64>,
+}
+
+/// Whether the glider is in the air.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(rename_all = "camelCase")]
+pub struct Airborne {
+    pub value: bool,
+    /// The estimated start of this value, or the first sample when the
+    /// recording starts with this value.
+    #[cfg_attr(feature = "ts", ts(type = "number"))]
+    pub since: i64,
+    pub status: FlightStateStatus,
+}
+
+/// Whether a detected value can still change.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(rename_all = "camelCase")]
+pub enum FlightStateStatus {
+    /// The value can change its start time or disappear again.
+    Provisional,
+    /// The value is final until the glider takes off or lands again.
+    Confirmed,
+}
+
 /// The contest routes and scores of the current flight recording.
 #[derive(Clone, Debug, PartialEq, Serialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
@@ -447,6 +494,8 @@ pub enum Topic {
     Trail(Option<Trail>),
     /// `None` when no flight recording exists.
     Contest(Option<Contest>),
+    /// `None` when no flight recording exists.
+    FlightState(Option<FlightState>),
     /// `None` in normal mode. The shell publishes this topic, because it owns the mode clock.
     Replay(Option<crate::ReplayStatus>),
 }
@@ -734,6 +783,33 @@ mod tests {
         )]));
 
         insta::assert_json_snapshot!(topic);
+    }
+
+    #[test]
+    fn flight_state_serializes_to_camel_case_json() {
+        let topic = Topic::FlightState(Some(FlightState {
+            airborne: Some(Airborne {
+                value: false,
+                since: 1_767_272_400_000,
+                status: FlightStateStatus::Provisional,
+            }),
+            takeoff: Some(1_767_268_800_000),
+            landing: None,
+        }));
+        insta::assert_json_snapshot!(topic, @r#"
+        {
+          "topic": "flightState",
+          "value": {
+            "airborne": {
+              "value": false,
+              "since": 1767272400000,
+              "status": "provisional"
+            },
+            "takeoff": 1767268800000,
+            "landing": null
+          }
+        }
+        "#);
     }
 
     #[test]

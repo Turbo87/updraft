@@ -1,0 +1,69 @@
+# Flight state
+
+Status: Current behavior
+
+Updraft detects without pilot action when the glider takes off and lands. The
+`flightState` topic publishes the result. No screen shows it yet.
+
+## Published values
+
+The topic is empty without a [flight recording](flight-recording.md). Otherwise it has
+these values:
+
+- **Airborne:** whether the glider is in the air, the start time of this value, and its
+  status. It is unknown until the samples show it.
+- **Takeoff and landing:** the confirmed times of the latest flight.
+
+All times are fix UTC. The takeoff is the estimated liftoff and not the start of the
+ground roll. Updraft publishes times and no running flight time.
+
+A value of airborne is first provisional and then confirmed. A provisional value can
+change its time, and it can disappear again. Airborne then returns to the confirmed value
+with its original time. A confirmed takeoff or landing is final.
+
+A confirmed takeoff after a landing starts a new flight and removes the landing. The
+recording continues. When a recording starts in the air, the takeoff is unknown, and
+airborne counts from the first sample.
+
+## Detection
+
+The detection uses the UTC, the position, the altitude, the vertical speed, and the terrain
+elevation of the recorded samples. It derives the ground speed from the positions. It does
+not use the true airspeed, because a sensor that repeats an old value would prevent a
+landing. It uses at most about one sample each second, so the fix rate of the source has
+little effect.
+
+**Takeoff:** The glider moves faster than 10 m/s. The takeoff is confirmed after 12 s if the
+glider also climbed 10 m or is faster than 20 m/s. With a climb, 5 m/s is sufficient, so a
+strong headwind does not hide the takeoff.
+
+**Landing:** The glider stands still, so its position and its height stay the same. A low
+ground speed is not sufficient, because a glider can hover in wave. The landing is
+provisional after 10 s. It is confirmed after 15 s if the glider slowed down from flying
+speed at a constant height, as in a landing roll. Otherwise it is confirmed after 60 s.
+
+**Terrain:** A glider more than 200 m above the terrain has not landed. Terrain data is
+optional. Missing terrain data never prevents and never causes a landing.
+
+**Gaps and GPS errors:** After a gap of more than 30 s, the confirmed value stays, and the
+detection starts again with new evidence. A GPS receiver can repeat its last position and
+altitude in flight. The detection therefore adds up the vertical speed, which comes from the
+[pressure altitude](flight-data.md#vertical-speed) when a device supplies it. A climb or a
+descent then shows that the glider has not landed. A sudden stop from flying speed also
+counts as a GPS error, for at most 5 minutes.
+
+Live operation, a restart, and a [replay](replay.md) use the same calculation on the same
+samples. A restart therefore gives the same state. See
+[Recovery replays derived samples](../adr/0001-recovery-replays-derived-samples.md).
+
+## Limits
+
+- In a GPS-only setup, the vertical speed also comes from the GPS. A receiver that repeats its
+  last position in flight can then cause a landing, mainly with more than 10 s between fixes.
+- After a sudden stop that looks like a GPS error, the landing is confirmed up to about 6
+  minutes late, and its time can be about 5 minutes late.
+- The landing comes late when the pilot taxis or when helpers push the glider away
+  directly after the landing roll.
+- A drive on a road counts as a takeoff when it is faster than 20 m/s or climbs 10 m.
+- A recording that starts in the last seconds before the liftoff can look like a start in
+  the air.

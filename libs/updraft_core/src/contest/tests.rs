@@ -334,7 +334,7 @@ mod home_glide {
     }
 
     #[test]
-    fn altitude_of_the_first_fix_replaces_missing_terrain() {
+    fn altitude_of_the_home_fix_replaces_missing_terrain() {
         let home = HomeGlide::new(&snapshot(), &sample(0, 50., 6.), None);
         assert_eq!(arrival_altitude(home), 1_200.);
     }

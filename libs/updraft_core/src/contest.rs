@@ -78,7 +78,7 @@ fn whole_meters(altitude: MslAltitude) -> i32 {
 /// never contains fixes of two sections, so the jump gives no distance.
 #[derive(Debug, Default)]
 pub struct ContestScorer {
-    home: Option<Sample>,
+    first: Option<Sample>,
     position_check: PositionJumpCheck,
     /// The samples of the open candidate for a position jump.
     held_back: Vec<ScoredSample>,
@@ -105,7 +105,7 @@ impl ContestScorer {
         let Some(altitude) = sample.altitude_msl else {
             return;
         };
-        self.home.get_or_insert(sample);
+        self.first.get_or_insert(sample);
         let sample = ScoredSample {
             sample,
             altitude_meters: whole_meters(altitude),
@@ -135,9 +135,9 @@ impl ContestScorer {
     }
 
     /// Returns the first sample with an altitude. Its position is the home of
-    /// the home projection.
-    pub fn home(&self) -> Option<&Sample> {
-        self.home.as_ref()
+    /// the home projection until a takeoff is confirmed.
+    pub fn first_sample(&self) -> Option<&Sample> {
+        self.first.as_ref()
     }
 
     fn add(&mut self, sample: ScoredSample) {

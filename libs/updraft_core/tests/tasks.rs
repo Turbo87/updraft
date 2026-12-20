@@ -2,7 +2,7 @@ use claims::{assert_err, assert_none, assert_ok, assert_some, assert_some_eq};
 use updraft_core::{
     ChangeTask, Core, GetNavigationTarget, GetRecentTargets, GetTask, NavigationTarget,
     PublishedTask, RestoreTask, SetNavigationTarget, SettingsSnapshot, Task, TaskCommand,
-    TaskProgress, TaskTime, Timestamp, Topic, TrafficTargetId, TrafficTargetIdType,
+    TaskPoint, TaskProgress, TaskTime, Timestamp, Topic, TrafficTargetId, TrafficTargetIdType,
 };
 
 fn waypoint(name: &str) -> NavigationTarget {
@@ -359,13 +359,43 @@ fn restoring_a_route_targets_its_start() {
     let route = task(&mut route()).route;
     let mut core = Core::new(SettingsSnapshot::default());
     let restore = updraft_core::RestoreTask(route.clone());
-    assert_ok!(core.apply(restore, Timestamp::default()).response);
+    core.apply(restore, Timestamp::default());
     assert_eq!(
         task(&mut core),
         PublishedTask {
             route,
             target: Some(0),
             progress: TaskProgress::default(),
+        }
+    );
+}
+
+#[test]
+fn restoring_a_route_skips_invalid_points_and_corrects_the_next_id() {
+    let point = |id, target| TaskPoint { id, target };
+    let invalid = NavigationTarget::Waypoint {
+        name: "Invalid".into(),
+        latitude_degrees: 91.,
+        longitude_degrees: 6.,
+        elevation_meters: 100.,
+    };
+    let points = vec![
+        point(4, waypoint("Start")),
+        point(5, invalid),
+        point(4, waypoint("Same ID")),
+        point(6, NavigationTarget::Task),
+        point(u32::MAX, waypoint("Last ID")),
+        point(2, waypoint("Finish")),
+    ];
+    let mut core = Core::new(SettingsSnapshot::default());
+    let restore = RestoreTask(Task { points, next_id: 0 });
+    core.apply(restore, Timestamp::default());
+    let route = task(&mut core).route;
+    assert_eq!(
+        route,
+        Task {
+            points: vec![point(4, waypoint("Start")), point(2, waypoint("Finish"))],
+            next_id: 5,
         }
     );
 }
@@ -451,11 +481,11 @@ fn restoring_a_route_below_two_points_stops_task_navigation() {
     let mut route = task(&mut core).route;
     route.points.truncate(2);
     let restore = RestoreTask(route.clone());
-    assert_ok!(core.apply(restore, Timestamp::default()).response);
+    core.apply(restore, Timestamp::default());
     assert_some_eq!(navigation_target(&mut core), NavigationTarget::Task);
     route.points.truncate(1);
     let restore = RestoreTask(route);
-    assert_ok!(core.apply(restore, Timestamp::default()).response);
+    core.apply(restore, Timestamp::default());
     assert_none!(navigation_target(&mut core));
 }
 
@@ -468,7 +498,7 @@ fn a_route_below_two_points_keeps_a_separate_goto() {
     change(&mut core, TaskCommand::Remove { id: 1 });
     assert_some_eq!(navigation_target(&mut core), waypoint("Elsewhere"));
     let restore = RestoreTask(Task::default());
-    assert_ok!(core.apply(restore, Timestamp::default()).response);
+    core.apply(restore, Timestamp::default());
     assert_some_eq!(navigation_target(&mut core), waypoint("Elsewhere"));
 }
 

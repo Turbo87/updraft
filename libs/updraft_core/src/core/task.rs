@@ -56,11 +56,11 @@ pub struct RestoreTask(pub crate::Task);
 impl Sealed for RestoreTask {}
 
 impl Input for RestoreTask {
-    type Response = Result<(), &'static str>;
-    fn apply_to(self, core: &mut Core, _: Timestamp) -> Update<Self::Response> {
-        let response = core.task.restore(self.0);
+    type Response = ();
+    fn apply_to(self, core: &mut Core, _: Timestamp) -> Update<()> {
+        core.task.restore(self.0);
         core.stop_task_navigation_below_two_points();
-        Update::empty().with_response(response)
+        Update::empty()
     }
 }
 

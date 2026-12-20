@@ -1,6 +1,4 @@
 use crate::modes::CommandMode;
-use std::fs::File;
-use std::io::BufReader;
 use std::path::PathBuf;
 use updraft_core::{Input, NavigationTarget, PinTarget, SavedPinnedTarget, UnpinTarget};
 
@@ -17,12 +15,9 @@ impl PinnedTargetsFile {
         }
     }
 
-    pub fn load(&self) -> std::io::Result<Vec<SavedPinnedTarget>> {
-        match File::open(&self.path) {
-            Ok(file) => Ok(serde_json::from_reader(BufReader::new(file))?),
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(Vec::new()),
-            Err(error) => Err(error),
-        }
+    /// Loads the pins without the invalid ones.
+    pub fn load(&self) -> Vec<SavedPinnedTarget> {
+        crate::json_file::load(&self.path, "pinned targets").unwrap_or_default()
     }
 
     /// Applies a change and saves the pins of normal mode. An overlay saves nothing.

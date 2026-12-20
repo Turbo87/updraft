@@ -81,7 +81,8 @@ progress. It clears primary navigation only when that follows the task.
 
 The core owns the route, the progress, and the navigation target. The task file
 stores only the route. Task files with saved progress from earlier versions load
-as their route. After a restart, the core derives progress from the restored
+as their route. Invalid points are left out, and the other points stay. Updraft logs
+a warning for each invalid point, and the app shows no message. After a restart, the core derives progress from the restored
 flight recording. A failed save retains live state and exposes a retry action
 that saves the current route without repeating an edit.
 

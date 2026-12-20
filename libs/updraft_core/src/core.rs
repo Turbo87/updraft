@@ -1152,8 +1152,7 @@ impl Core {
         copy.flarmnet = self.flarmnet.clone();
         copy.recent_targets = self.recent_targets.clone();
         copy.pinned_targets = self.pinned_targets.without_reports();
-        let task = copy.task.restore(self.task.route().clone());
-        task.expect("the task route of a core should be valid");
+        copy.task.restore(self.task.route().clone());
         copy.navigation_target = self.navigation_target.clone();
         copy.stop_task_navigation_below_two_points();
         copy

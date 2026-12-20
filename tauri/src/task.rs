@@ -16,12 +16,9 @@ impl TaskFile {
         }
     }
 
-    pub fn load(&self) -> std::io::Result<Task> {
-        match std::fs::File::open(&self.path) {
-            Ok(file) => Ok(serde_json::from_reader(std::io::BufReader::new(file))?),
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(Task::default()),
-            Err(error) => Err(error),
-        }
+    /// Loads the route without its invalid points.
+    pub fn load(&self) -> Task {
+        crate::json_file::load(&self.path, "task").unwrap_or_default()
     }
 
     pub fn start(
@@ -173,7 +170,7 @@ mod tests {
             json!({"points":[point(0, "Start"), point(1, "Finish")],"nextId":2})
         );
         claims::assert_some_eq!(
-            assert_ok!(app.state::<crate::navigation::NavigationFile>().load()),
+            app.state::<crate::navigation::NavigationFile>().load(),
             updraft_core::NavigationTarget::Task
         );
         assert_eq!(
@@ -184,13 +181,8 @@ mod tests {
             )),
             json!(true)
         );
-        assert_eq!(
-            assert_ok!(app.state::<Arc<TaskFile>>().load()),
-            Task::default()
-        );
-        claims::assert_none!(assert_ok!(
-            app.state::<crate::navigation::NavigationFile>().load()
-        ));
+        assert_eq!(app.state::<Arc<TaskFile>>().load(), Task::default());
+        claims::assert_none!(app.state::<crate::navigation::NavigationFile>().load());
         let file = app.state::<Arc<TaskFile>>();
         assert_ok!(std::fs::remove_file(&file.path));
         assert_ok!(std::fs::create_dir(&file.path));
@@ -207,7 +199,7 @@ mod tests {
             assert_ok!(invoke(&app, "save_task", json!({}))),
             json!(true)
         );
-        assert_eq!(assert_ok!(file.load()).points.len(), 1);
+        assert_eq!(file.load().points.len(), 1);
         let logs = tracing_test::internal::global_buf().lock().unwrap().clone();
         assert!(String::from_utf8_lossy(&logs).contains("Could not save task"));
     }
@@ -220,7 +212,19 @@ mod tests {
         let saved = json!({"points":[point],"current":0,"status":"completed","nextId":1,"start":{"unixMilliseconds":1000},"finish":{"unixMilliseconds":null},"restartAllowed":false});
         assert_ok!(std::fs::write(&file.path, saved.to_string()));
         let route: Task = assert_ok!(serde_json::from_value(json!({"points":[point],"nextId":1})));
-        assert_eq!(assert_ok!(file.load()), route);
+        assert_eq!(file.load(), route);
+    }
+
+    #[test]
+    fn invalid_points_and_an_invalid_next_id_keep_the_other_points() {
+        let directory = assert_ok!(tempfile::tempdir());
+        let file = TaskFile::new(directory.path().to_owned());
+        let point = |id, elevation: serde_json::Value| json!({"id":id,"target":{"type":"waypoint","name":"Start","latitudeDegrees":50.,"longitudeDegrees":6.,"elevationMeters":elevation}});
+        let points = [point(0, json!(100.)), point(1, json!("invalid"))];
+        let saved = json!({"points":points,"nextId":"invalid"});
+        assert_ok!(std::fs::write(&file.path, saved.to_string()));
+        let route: Task = assert_ok!(serde_json::from_value(json!({"points":[points[0]]})));
+        assert_eq!(file.load(), route);
     }
 
     #[tokio::test(flavor = "multi_thread")]
@@ -256,7 +260,7 @@ mod tests {
         assert_ok!(
             tokio::time::timeout(std::time::Duration::from_secs(5), async {
                 while receiver.recv().await.is_some() {
-                    if file.load().is_ok_and(|task| task.points.len() == 1) {
+                    if file.load().points.len() == 1 {
                         return;
                     }
                 }
@@ -264,6 +268,6 @@ mod tests {
             })
             .await
         );
-        assert_eq!(assert_ok!(file.load()).points[0].id, 0);
+        assert_eq!(file.load().points[0].id, 0);
     }
 }

@@ -370,53 +370,20 @@ pub fn run() {
             app.manage(recorder);
 
             let task_file = std::sync::Arc::new(task::TaskFile::new(app.path().app_config_dir()?));
-            match task_file.load() {
-                Ok(task) => {
-                    if let Err(error) = tauri::async_runtime::block_on(
-                        handle.send(updraft_core::RestoreTask(task)),
-                    )? {
-                        tracing::warn!(%error, "Could not restore task");
-                    }
-                }
-                Err(error) => tracing::warn!(%error, "Could not load task"),
-            }
+            let task = updraft_core::RestoreTask(task_file.load());
+            tauri::async_runtime::block_on(handle.send(task))?;
 
             let navigation_file = navigation::NavigationFile::new(app.path().app_config_dir()?);
-            match navigation_file.load() {
-                Ok(target) => {
-                    tauri::async_runtime::block_on(
-                        handle.send(updraft_core::RestoreNavigationTarget(target)),
-                    )??;
-                }
-                Err(error) => tracing::warn!(%error, "Could not restore navigation target"),
-            }
-            match navigation_file.load_recents() {
-                Ok(targets) => {
-                    if let Err(error) = tauri::async_runtime::block_on(
-                        handle.send(updraft_core::RestoreRecentTargets(targets)),
-                    )? {
-                        tracing::warn!(%error, "Could not restore recent targets");
-                    }
-                }
-                Err(error) => tracing::warn!(%error, "Could not load recent targets"),
-            }
+            let target = updraft_core::RestoreNavigationTarget(navigation_file.load());
+            tauri::async_runtime::block_on(handle.send(target))??;
+            let recents = updraft_core::RestoreRecentTargets(navigation_file.load_recents());
+            tauri::async_runtime::block_on(handle.send(recents))?;
             task_file.start(handle.clone(), navigation_file.clone());
             app.manage(task_file);
             app.manage(navigation_file);
             let pins_file = pinned_targets::PinnedTargetsFile::new(app.path().app_config_dir()?);
-            let restored = pins_file
-                .load()
-                .map_err(|error| error.to_string())
-                .and_then(|pins| {
-                    tauri::async_runtime::block_on(
-                        handle.send(updraft_core::RestorePinnedTargets(pins)),
-                    )
-                    .map_err(|error| error.to_string())?
-                    .map_err(str::to_owned)
-                });
-            if let Err(error) = restored {
-                tracing::warn!(%error, "Could not restore pinned targets");
-            }
+            let pins = updraft_core::RestorePinnedTargets(pins_file.load());
+            tauri::async_runtime::block_on(handle.send(pins))?;
             app.manage(pins_file);
 
             #[cfg(target_os = "android")]

@@ -72,8 +72,9 @@ a report arrives.
 
 A save failure leaves the active navigation choice usable. The selection or
 stop screen reports that the choice was not saved and that a previous target
-can return after restart. The pilot can retry the action. Invalid saved data
-is not restored, and the shell logs the load failure.
+can return after restart. The pilot can retry the action. An invalid
+saved target is not restored. Invalid recent targets are left out, and the other ones
+stay. The shell logs each invalid value.
 
 ## Later work
 

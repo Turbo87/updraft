@@ -50,7 +50,8 @@ traffic pins wait for a new report.
 
 A storage failure leaves the live pin change in place and shows an error. Retry
 repeats the failed operation, including an unpin whose row has already gone.
-Invalid saved lists are not restored, and the shell logs the failure.
+Invalid and duplicate saved pins are left out, and the other pins stay. Updraft logs a
+warning for each one.
 
 Manual reordering and additional map decorations for pins are outside this slice.
 Physical Android lifecycle and in-flight readability checks remain open.

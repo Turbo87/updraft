@@ -1,8 +1,8 @@
 use crate::connection::{ConnectionSpec, ExternalDeviceId};
 use crate::connection_diagnostics::ConnectionDiagnostics;
 use crate::decoder::Decoder;
-use crate::ownship::GpsCandidate;
-use crate::ownship::Timed;
+use crate::ownship::{GpsCandidate, Selected, SourceId, Timed};
+use crate::time::Timestamp;
 use crate::traffic::TrafficTargetId;
 use crate::traffic::reference::FlarmReference;
 use crate::{RadioId, Topic};
@@ -110,6 +110,27 @@ impl ExternalDevices {
 
     pub fn iter(&self) -> impl Iterator<Item = &ExternalDevice> {
         self.entries.iter()
+    }
+
+    /// The enabled devices in the order of their priority.
+    pub fn enabled(&self) -> impl Iterator<Item = &ExternalDevice> {
+        self.iter().filter(|device| device.config.enabled)
+    }
+
+    /// Selects the value of the first enabled device that has a fresh one.
+    pub fn select<T: Copy>(
+        &self,
+        value: impl Fn(&ExternalDevice) -> Option<Timed<T>>,
+        at: Timestamp,
+    ) -> Option<Selected<T>> {
+        self.enabled().find_map(|device| {
+            let timed = value(device)?.fresh(at)?;
+            Some(Selected {
+                source: SourceId::External(device.device_id),
+                ingested_at: timed.ingested_at,
+                value: timed.value,
+            })
+        })
     }
 
     pub fn get(&self, device_id: ExternalDeviceId) -> Option<&ExternalDevice> {

@@ -29,7 +29,6 @@ use crate::input::private::Sealed;
 use crate::input::{Input, Update};
 use crate::ownship::{
     DomainState, GpsCandidate, GpsSnapshot, SourceId, Timed, select_gps_candidate,
-    select_pressure_altitude_candidate, select_true_airspeed_candidate,
 };
 use crate::sensor_fusion::{FusionInputs, SensorFusion};
 use crate::settings::{Settings, SettingsSnapshot};
@@ -665,9 +664,13 @@ impl Core {
     }
 
     fn reselect_after_source_reset(&mut self, source: SourceId, at: Timestamp) {
-        self.select_gps_after_source_reset(source, at);
-        self.select_pressure_altitude_after_source_reset(source, at);
-        self.select_true_airspeed_after_source_reset(source, at);
+        self.select_gps(at);
+        self.gps.discard_last_known_from(source);
+        self.update_solar_position(at);
+        self.select_pressure_altitude(at);
+        self.pressure_altitude.discard_last_known_from(source);
+        self.select_true_airspeed(at);
+        self.true_airspeed.discard_last_known_from(source);
         self.update_sensor_fusion();
     }
 
@@ -718,8 +721,7 @@ impl Core {
 
     fn gps_candidate(&self, at: Timestamp) -> Option<crate::ownship::Selected<GpsSnapshot>> {
         self.external_devices
-            .iter()
-            .filter(|device| device.config.enabled)
+            .enabled()
             .find_map(|device| {
                 select_gps_candidate(SourceId::External(device.device_id), device.gps, at)
             })
@@ -734,65 +736,28 @@ impl Core {
     }
 
     fn select_pressure_altitude(&mut self, at: Timestamp) {
-        let selected = self
-            .external_devices
-            .iter()
-            .filter(|device| device.config.enabled)
-            .find_map(|device| {
-                select_pressure_altitude_candidate(
-                    SourceId::External(device.device_id),
-                    device.pressure_altitude,
-                    at,
-                )
-            });
-
+        let devices = &self.external_devices;
+        let selected = devices.select(|device| device.pressure_altitude, at);
         match selected {
             Some(selected) => self.pressure_altitude.update(selected),
             None => self.pressure_altitude.mark_stale(),
         }
     }
 
-    fn select_pressure_altitude_after_source_reset(&mut self, source: SourceId, at: Timestamp) {
-        self.select_pressure_altitude(at);
-        self.pressure_altitude.discard_last_known_from(source);
-    }
-
     fn select_true_airspeed(&mut self, at: Timestamp) {
-        let selected = self
-            .external_devices
-            .iter()
-            .filter(|device| device.config.enabled)
-            .find_map(|device| {
-                select_true_airspeed_candidate(
-                    SourceId::External(device.device_id),
-                    device.true_airspeed,
-                    at,
-                )
-            });
-
+        let devices = &self.external_devices;
+        let selected = devices.select(|device| device.true_airspeed, at);
         match selected {
             Some(selected) => self.true_airspeed.update(selected),
             None => self.true_airspeed.mark_stale(),
         }
     }
 
-    fn select_true_airspeed_after_source_reset(&mut self, source: SourceId, at: Timestamp) {
-        self.select_true_airspeed(at);
-        self.true_airspeed.discard_last_known_from(source);
-    }
-
     /// The current engine noise level of the first enabled device that has one.
     fn engine_noise_level(&self, at: Timestamp) -> Option<u16> {
-        self.external_devices
-            .iter()
-            .filter(|device| device.config.enabled)
-            .find_map(|device| device.engine_noise_level?.fresh_value(at))
-    }
-
-    fn select_gps_after_source_reset(&mut self, source: SourceId, at: Timestamp) {
-        self.select_gps(at);
-        self.gps.discard_last_known_from(source);
-        self.update_solar_position(at);
+        let devices = &self.external_devices;
+        let selected = devices.select(|device| device.engine_noise_level, at);
+        selected.map(|selected| selected.value)
     }
 
     fn instruments(&self) -> Instruments {
@@ -841,8 +806,7 @@ impl Input for Start {
     fn apply_to(self, core: &mut Core, _at: Timestamp) -> Update<Self::Response> {
         let effects = core
             .external_devices
-            .iter()
-            .filter(|device| device.config.enabled)
+            .enabled()
             .map(|device| Effect::open(device.device_id, device.config.spec.clone()))
             .collect();
         Update::effects(effects)

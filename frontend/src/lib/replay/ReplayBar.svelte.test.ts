@@ -31,6 +31,7 @@ function setup(overrides: Partial<ReplayStatus> = {}, profile: ReplayProfile | n
     onSpeedChange: vi.fn(),
     onSeek: vi.fn(),
     altitudeUnit: 'm' as const,
+    hasEngine: true,
     onStop: vi.fn(),
     onCoverChange: vi.fn(),
   };
@@ -85,6 +86,36 @@ it('marks the clock on the altitude graph', async () => {
   await (await view).rerender({ status: { ...status, unixMilliseconds: PROFILE.end } });
 
   expect(center(mark())).toBeCloseTo(graph.right - 14);
+});
+
+it('shows the engine runs of the complete file only for an aircraft with an engine', async () => {
+  let minutes = (value: number) => PROFILE.start + value * 60_000;
+  let engineRuns = [
+    { start: minutes(60), stop: minutes(90) },
+    { start: minutes(240), stop: minutes(241) },
+  ];
+  let { view } = setup({}, { ...PROFILE, engineRuns });
+  let { container, rerender } = await view;
+  let graph = container.querySelector('.graph')!.getBoundingClientRect();
+  let perMinute = (graph.width - 28) / 300;
+  let runs = (part: string) =>
+    [...container.querySelectorAll(`.${part} .engine`)].map((run) => {
+      let { left, width } = run.getBoundingClientRect();
+      return { center: left + width / 2 - graph.left - 14, width };
+    });
+
+  for (let part of ['played', 'ahead']) {
+    await vi.waitFor(() => expect(runs(part)).toHaveLength(2));
+    let [long, short] = runs(part);
+    expect(long.center).toBeCloseTo(75 * perMinute);
+    expect(long.width).toBeCloseTo(30 * perMinute);
+    // The exact width of 1 px would be hard to see.
+    expect(short.center).toBeCloseTo(240.5 * perMinute);
+    expect(short.width).toBeCloseTo(3);
+  }
+
+  await rerender({ hasEngine: false });
+  expect(container.querySelectorAll('.engine')).toHaveLength(0);
 });
 
 it('controls the replay and shows its end without a profile', async () => {

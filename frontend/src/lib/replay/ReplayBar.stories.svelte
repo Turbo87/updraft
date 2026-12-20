@@ -26,6 +26,7 @@
       onSpeedChange: () => {},
       onSeek: () => {},
       altitudeUnit: 'm',
+      hasEngine: true,
       onStop: () => {},
       onCoverChange: () => {},
     },
@@ -38,6 +39,7 @@
   name="Seeking"
   args={{ status: { ...status, seek: { target: profile.start + 60 * 60_000, percent: 60 } } }}
 />
+<Story name="Aircraft without an engine" args={{ hasEngine: false }} />
 <Story name="Paused" args={{ status: { ...status, playback: 'paused' } }} />
 <Story
   name="End of file"

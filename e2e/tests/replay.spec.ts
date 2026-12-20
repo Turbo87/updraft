@@ -1,8 +1,10 @@
+import type { Engine } from '#lib/protocol/generated/Engine';
 import type { ReplayStatus } from '#lib/protocol/generated/ReplayStatus';
 import type { Topic } from '#lib/protocol/generated/Topic';
 
 import { expect } from '@playwright/test';
 
+import { aircraftFixture } from '../../frontend/src/lib/aircraft.fixture';
 import { RECORDING_START, test, trailSample } from './app';
 
 const REPLAY: ReplayStatus = {
@@ -130,6 +132,26 @@ test('replaces each device page during a replay', async ({ page, app }) => {
     await app.emit({ topic: 'replay', value: REPLAY });
     await expect(page.getByRole('heading', { name: 'Locked during a replay' })).toBeVisible();
   }
+});
+
+test('hides the engine runs after a change to an aircraft without an engine', async ({
+  page,
+  app,
+}) => {
+  await app.open('/');
+  let aircraft = (engine: Engine): Topic => {
+    let value = aircraftFixture();
+    for (let it of value.aircraft) it.engine = engine;
+    return { topic: 'aircraft', value };
+  };
+  let jet = aircraft({ type: 'sustainer', drive: 'jet' });
+  await app.emitMode([{ topic: 'replay', value: REPLAY }, jet]);
+  let runs = page.getByRole('slider', { name: 'Replay position' }).locator('.engine');
+  await expect(runs).not.toHaveCount(0);
+
+  await app.emit(aircraft({ type: 'none' }));
+
+  await expect(runs).toHaveCount(0);
 });
 
 test('moves the replay with the altitude graph and loads the trail again', async ({

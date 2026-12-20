@@ -4,9 +4,9 @@ Status: Current behavior
 
 Updraft detects without pilot action when the glider takes off, releases from the launch,
 lands, circles, and flies a figure-eight pattern. It also detects the launch method and a running
-engine. The `flightState` topic publishes the result. The [trail](settings.md#map-settings) and the
-[contest scores](contest-scores.md#engine-runs) use the engine runs. No screen shows the other values
-yet.
+engine. The `flightState` topic publishes the result. The [trail](settings.md#map-settings), the
+[contest scores](contest-scores.md#engine-runs), and the [altitude graph](replay.md#altitude-graph)
+of a replay use the engine runs. No screen shows the other values yet.
 
 ## Published values
 

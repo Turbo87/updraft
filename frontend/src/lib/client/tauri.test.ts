@@ -420,7 +420,7 @@ it.each(['macos', 'windows'] as const)(
 );
 
 it('reads the profile of the shown replay', async () => {
-  let profile = { start: 0, end: 1_000, firstFix: 0, points: [] };
+  let profile = { start: 0, end: 1_000, firstFix: 0, points: [], engineRuns: [] };
   let fetch = vi.fn().mockResolvedValue(Response.json(profile));
   vi.stubGlobal('fetch', fetch);
   let client = new TauriClient();

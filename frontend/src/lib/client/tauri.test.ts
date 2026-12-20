@@ -200,7 +200,11 @@ describe.each([
     'subscribeSatellite',
     'subscribe_satellite',
     'unsubscribe_satellite',
-    { image: { unixMilliseconds: 1797682200000, tiles: [[67, 43]] }, problem: null },
+    {
+      image: { unixMilliseconds: 1797682200000, tiles: [[67, 43]] },
+      pastImages: [{ unixMilliseconds: 1797681600000, tiles: [], gaps: 'loading' }],
+      problem: null,
+    },
   ],
   [
     'subscribeEnrouteDownloads',

@@ -197,6 +197,7 @@ pub fn run() {
             waypoints::arrival_stream::update_arrival_viewport,
             waypoints::arrival_stream::stop_arrivals,
             ogn::set_traffic_viewport,
+            satellite::select_satellite_image,
             satellite::set_satellite_viewport,
             satellite::subscribe_satellite,
             satellite::unsubscribe_satellite,

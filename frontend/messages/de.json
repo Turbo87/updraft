@@ -981,6 +981,7 @@
   "replay_devices_locked_hint": "Das Replay verwendet deine Geräte nicht. Beende das Replay, um sie zu ändern.",
   "weather_heading": "Wetter",
   "weather_close": "Wetter schließen",
+  "weather_image_time": "Zeit des Satellitenbilds",
   "weather_loading": "Wird geladen",
   "weather_no_image": "Kein Bild",
   "weather_offline": "Offline"

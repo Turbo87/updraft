@@ -84,15 +84,30 @@ export type TerrainStatus = {
   sources: { sourceName: string; type: 'active' | 'disabled' | 'unavailable' }[];
 };
 export type TerrainSubscription = { close(): Promise<void> };
-/** The satellite image of the weather view. */
+export type SatelliteImage = {
+  /** The UTC of the image. */
+  unixMilliseconds: number;
+  /** The `x` and `y` coordinates of the loaded tiles at zoom level 7. */
+  tiles: [number, number][];
+};
+export type PastSatelliteImage = SatelliteImage & {
+  /**
+   * The reason for missing tiles on the visible map, or `null` without a reason to tell the pilot.
+   * Only the selected image has a reason.
+   *
+   * `unavailable` means that the server does not deliver any visible tile of this image.
+   */
+  gaps: 'loading' | 'unavailable' | null;
+};
+/** The satellite images of the weather view. */
 export type SatelliteStatus = {
-  /** `null` until the first tile has loaded. */
-  image: {
-    /** The UTC of the image. */
-    unixMilliseconds: number;
-    /** The `x` and `y` coordinates of the loaded tiles at zoom level 7. */
-    tiles: [number, number][];
-  } | null;
+  /** The image that the view shows without a selection, or `null` until the first tile has loaded. */
+  image: SatelliteImage | null;
+  /**
+   * The images before `image` that the pilot can select, the oldest one first. The list has an entry
+   * for each time, also without a loaded tile.
+   */
+  pastImages: PastSatelliteImage[];
   /**
    * The reason why no newer tiles load, or `null` without a known problem.
    *
@@ -243,6 +258,11 @@ export interface UpdraftClient {
    * load only while the view is open.
    */
   setSatelliteViewport(bounds: MapViewport | null): Promise<void>;
+  /**
+   * Selects the past satellite image for which the app loads the missing tiles, or `null` for the
+   * newest image. The selection ends when the weather view closes.
+   */
+  selectSatelliteImage(unixMilliseconds: number | null): Promise<void>;
   /** Adds an enabled external device. */
   addExternalDevice(spec: ConnectionSpec): Promise<ExternalDeviceId>;
   /** Queries the current platform-owned bonded Bluetooth state. */

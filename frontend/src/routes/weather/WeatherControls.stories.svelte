@@ -8,16 +8,33 @@
   const { Story } = defineMeta({
     title: 'Weather/Weather controls',
     component: WeatherControls,
-    args: { locale: 'en', now, onClose: () => {} },
+    args: {
+      images: [],
+      image: undefined,
+      problem: null,
+      locale: 'en',
+      now,
+      onSelect: () => {},
+      onRelease: () => {},
+      onClose: () => {},
+    },
   });
 
   function image(ageMinutes: number) {
-    return { unixMilliseconds: now - ageMinutes * 60_000, tiles: [] };
+    return { unixMilliseconds: now - ageMinutes * 60_000, tiles: [], gaps: null };
   }
+
+  const images = Array.from({ length: 13 }, (_, index) => image(140 - index * 10));
 </script>
 
-<Story name="Current image" args={{ status: { image: image(20), problem: null } }} />
-<Story name="Old image offline" args={{ status: { image: image(90), problem: 'offline' } }} />
-<Story name="Image of another day" args={{ status: { image: image(1440), problem: null } }} />
-<Story name="Loading" args={{ status: { image: null, problem: null } }} />
-<Story name="No image" args={{ status: { image: null, problem: 'unavailable' } }} />
+<Story name="Current image" args={{ images, image: images[12] }} />
+<Story name="Offline" args={{ image: image(20), problem: 'offline' }} />
+<Story name="Past image" args={{ images, image: images[6] }} />
+<Story name="Past image loading" args={{ images, image: { ...images[6]!, gaps: 'loading' } }} />
+<Story
+  name="Past image not available"
+  args={{ images, image: { ...images[6]!, gaps: 'unavailable' } }}
+/>
+<Story name="Image of another day" args={{ image: image(1440) }} />
+<Story name="Loading" />
+<Story name="No image" args={{ problem: 'unavailable' }} />

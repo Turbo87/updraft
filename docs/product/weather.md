@@ -2,8 +2,9 @@
 
 Status: Current behavior
 
-The weather view shows the newest satellite image of the region on the flight map. It helps the
-pilot to see the clouds outside the visible range.
+The weather view shows the newest satellite image of the region on the flight map, and the images of
+the 2 hours before it. It helps the pilot to see the clouds outside the visible range and how they
+develop.
 
 ## Weather view
 
@@ -22,11 +23,27 @@ the infoboxes. A tap on the map has no effect.
 
 The map shows tiles of only one time. Areas without a loaded tile show the basemap.
 
+## Past images
+
+A slider at the bottom of the map selects the image. It has one position for every 10 minutes, from
+2 hours before the newest shown image on the left to this image on the right. Images older than 3
+hours have no position, because the shell deletes them. Without a past image, there is no slider.
+
+The slider has a position also for an image that is missing or incomplete, so that all steps have
+the same length. The view always shows the selected time, and never an image of another time.
+
+Loaded tiles appear while the pilot moves the slider. When the pilot releases it, the shell loads the
+missing tiles of the selected image for the visible map. This does not depend on the setting for
+background loading.
+
+At the right end, the view changes to newer images as they arrive. A selected past image stays, and
+its position moves to the left. After it has left the range, the view shows the oldest image of the
+slider. The selection ends when the view closes.
+
 ## Time and status
 
 The view shows the time of the image in UTC, not its age. A time of another UTC day includes the
-date. The time has the caution colour when the image is 60 minutes old or older. An old image stays
-on the map.
+date. An old image stays on the map.
 
 Without an image, one of these texts replaces the time:
 
@@ -34,7 +51,11 @@ Without an image, one of these texts replaces the time:
 - **Offline:** There is no network, or the server is not reachable.
 - **No image:** The server does not deliver the image.
 
-**Offline** also appears beside the time of an image.
+**Offline** also appears beside the time of an image. For a selected past image, these texts can also
+appear beside the time:
+
+- **Loading:** Tiles of the visible map are missing, and the shell loads them.
+- **No image:** The server does not deliver any of the visible tiles.
 
 The satellite measures visible light, so the image is black at night.
 
@@ -51,20 +72,22 @@ with bad reception. Loading continues while the screen is off, and during a repl
 position. It starts with the first position after the start of the app, also on the ground.
 
 The setting [Load satellite images in the background](settings.md#map-settings) turns this off. The
-shell then loads images only while the weather view is open.
+shell then loads images only while the weather view is open, and past images only when the pilot
+selects them.
 
 When all tiles of the newest image are loaded, the shell loads the tiles around the ownship of the
-images from the past 2 hours, the newest image first. This also fills the gaps after a time without
+12 images before it, the newest image first. These are the images of the slider. This also fills the gaps after a time without
 a network.
 
 In Central Europe in summer, background loading needs about 2 to 4 MB per hour in daylight, and up
-to 6 MB for the past images after the start of the app. It also loads the black images at night,
+to 7 MB for the past images after the start of the app. It also loads the black images at night,
 which need less than 0.5 MB per hour.
 
 ### Tiles
 
 Each image consists of Web Mercator tiles at zoom level 7 with 512 × 512 pixels. One tile is about
-200 km wide in Central Europe. The shell loads these tiles of the newest image, in this order:
+200 km wide in Central Europe. The shell first loads the tiles of the visible map for a selected past
+image, because the pilot waits for them. It then loads these tiles of the newest image, in this order:
 
 1. The tiles that cover about 300 km in each direction around the ownship, from the ownship outward
 2. While the view is open, the tiles of the visible map, from its center outward. The maximum is 64
@@ -73,9 +96,9 @@ Each image consists of Web Mercator tiles at zoom level 7 with 512 × 512 pixels
 The tiles have a fixed grid, and the order starts at the tile of the ownship. The requests therefore
 do not show the exact position of the ownship.
 
-The view changes to a newer image when the tiles of this image fill the visible map. Until then, the
-shell also loads missing tiles of the shown image, after the tiles of the newer one. Without a shown
-image, the view shows each tile as soon as it is complete.
+Without a selection, the view changes to a newer image when the tiles of this image fill the visible
+map. Until then, the shell also loads missing tiles of the shown image, after the tiles of the newer
+one. Without a shown image, the view shows each tile as soon as it is complete.
 
 ### Stored images
 
@@ -112,10 +135,11 @@ a 20-second timeout and a 1 MiB limit for the decompressed response.
 The requests pause while the [network state](../architecture.md#network-state) is unavailable, and
 resume immediately when the network returns. After a failed connection, they pause for 10 seconds.
 After an HTTP error or an answer that is not an image, the shell repeats the request after one
-minute. If the server does not deliver the newest image and the view shows no image, the shell loads
-the image before it. If the server does not deliver a tile of a past image, the shell loads the other
-past images first.
+minute. The same applies to a timeout for a tile of an image before the newest one, because
+EUMETView can need more than a minute for such a tile. If the server does not deliver the newest
+image and the view shows no image, the shell loads the image before it. If the server does not
+deliver a tile of a past image, the shell loads the other past images first.
 
-The shell logs the first failure as a warning. An HTTP error for an image before the newest one is
-not a warning, because EUMETView does not have the images of all times. The About page credits
-EUMETSAT.
+The shell logs the first failure as a warning. An HTTP error or a timeout for an image before the
+newest one is not a warning, because EUMETView does not have the images of all times. The About page
+credits EUMETSAT.

@@ -166,6 +166,10 @@ export class TauriClient implements UpdraftClient {
     return invoke('set_satellite_viewport', { bounds });
   }
 
+  selectSatelliteImage(unixMilliseconds: number | null): Promise<void> {
+    return invoke('select_satellite_image', { unixMilliseconds });
+  }
+
   setTrafficViewport(bounds: MapViewport): Promise<void> {
     return this.#invoke('set_traffic_viewport', { bounds });
   }

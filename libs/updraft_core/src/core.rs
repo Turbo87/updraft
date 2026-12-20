@@ -9,6 +9,7 @@ mod task;
 #[cfg(test)]
 #[path = "core_tests/mod.rs"]
 mod tests;
+mod traffic;
 
 pub use aircraft::*;
 pub use external_devices::*;
@@ -24,12 +25,11 @@ use crate::connection::{ConnectionState, ExternalDeviceId};
 use crate::course_cache::CourseCache;
 use crate::effect::Effect;
 use crate::external_device::ExternalDevices;
-use crate::fix::{Fix, FixTime, UtcInstant, UtcTime};
+use crate::fix::{Fix, FixTime, UtcInstant};
 use crate::input::private::Sealed;
 use crate::input::{Input, Update};
 use crate::ownship::{
     DomainState, GpsCandidate, GpsSnapshot, SourceId, Timed, select_gps_candidate,
-    select_pressure_altitude_candidate, select_true_airspeed_candidate,
 };
 use crate::sensor_fusion::{FusionInputs, SensorFusion};
 use crate::settings::{Settings, SettingsSnapshot};
@@ -37,23 +37,16 @@ use crate::time::Timestamp;
 use crate::topic::{
     DerivedInstruments, Instruments, SolarPositionInstruments, SpeedInstrument, Topic,
 };
-use crate::traffic::{
-    FlarmCorrection, TrafficChanges, TrafficMotion, TrafficState, TrafficTargetId, TrafficUpdate,
-    target_from_pflaa,
-};
+use crate::traffic::{TrafficChanges, TrafficState, TrafficTargetId, TrafficUpdate};
 use crate::{AircraftConfigurationId, AircraftId, AircraftProfiles, AirspaceState};
 use crate::{GlidePerformance, Qnh, ValuesOfTheDay};
 use crate::{Load, PilotId, Pilots, TakeoffMass};
 use std::sync::Arc;
 use updraft_egm96::ellipsoidal_to_msl;
 use updraft_flarmnet::FlarmnetDatabase;
-use updraft_nmea::{Message, PflalContent};
+use updraft_nmea::Message;
 use updraft_polar::GlidePolar;
 use updraft_units::{Length, MslAltitude, PressureAltitude, Speed};
-
-/// The highest engine noise level that the IGC specification defines. A Cambridge device can
-/// report up to 1023.
-const MAX_ENGINE_NOISE_LEVEL: u16 = 999;
 
 /// The deterministic application core.
 ///
@@ -477,166 +470,13 @@ impl Core {
         at: Timestamp,
         traffic_changes: &mut TrafficChanges,
     ) {
-        if let Some(device) = self.external_devices.get_mut(device_id) {
-            device.flarm_reference.observe(&message, at);
-        }
-        let mut position_updated = false;
+        let Some(device) = self.external_devices.get_mut(device_id) else {
+            return;
+        };
+        let position_updated = device.observe(&message, at);
         match message {
-            Message::Rmc(rmc) if rmc.is_valid() => {
-                let Some(device) = self.external_devices.get_mut(device_id) else {
-                    return;
-                };
-                let mut track_time = None;
-                if let Some(time) = rmc.utc_time {
-                    if let Some(date) = rmc.date {
-                        if let Some(fix_time) = UtcInstant::from_nmea_date_time(date, time) {
-                            device.gps.fix_time.full = Some(Timed::new(fix_time, at));
-                            device.gps.fix_time.time_only = None;
-                            track_time = Some(FixTime::UtcInstant(fix_time));
-                        }
-                    } else {
-                        let fix_time = UtcTime::from_nmea_time(time);
-                        device.gps.fix_time.time_only = Some(Timed::new(fix_time, at));
-                        track_time = Some(FixTime::UtcTimeOfDay(fix_time));
-                    }
-                }
-                if let Some(position) = rmc.position {
-                    device.gps.position = Some(Timed::new(position, at));
-                    position_updated = true;
-                }
-                if let Some(course) = rmc.course_over_ground {
-                    device.gps.observe_track(course, track_time, at);
-                }
-                if let Some(speed) = rmc.speed_over_ground {
-                    device.gps.ground_speed = Some(Timed::new(speed, at));
-                }
-            }
-            Message::Gga(gga) if gga.is_valid() => {
-                let Some(device) = self.external_devices.get_mut(device_id) else {
-                    return;
-                };
-                if let Some(time) = gga.utc_time {
-                    let fix_time = UtcTime::from_nmea_time(time);
-                    device.gps.fix_time.time_only = Some(Timed::new(fix_time, at));
-                }
-                if let Some(position) = gga.position {
-                    device.gps.position = Some(Timed::new(position, at));
-                    position_updated = true;
-                }
-                if let Some(altitude) = gga.altitude {
-                    let altitude = MslAltitude::new(altitude);
-                    device.gps.altitude = Some(Timed::new(altitude, at));
-                }
-            }
-            Message::Pgrmz(pgrmz) => {
-                let Some(altitude) = pgrmz.altitude else {
-                    return;
-                };
-                let Some(device) = self.external_devices.get_mut(device_id) else {
-                    return;
-                };
-                device.pressure_altitude = Some(Timed::new(PressureAltitude::new(altitude), at));
-            }
-            Message::Lxwp0(lxwp0) => {
-                let Some(true_airspeed) = lxwp0.true_airspeed else {
-                    return;
-                };
-                let Some(device) = self.external_devices.get_mut(device_id) else {
-                    return;
-                };
-                if device
-                    .true_airspeed
-                    .is_some_and(|previous| at <= previous.ingested_at)
-                {
-                    return;
-                }
-                device.true_airspeed = Some(Timed::new(true_airspeed, at));
-            }
-            Message::Pcaid(pcaid) => {
-                let level = pcaid.engine_noise_level;
-                let Some(level) = level.filter(|level| *level <= MAX_ENGINE_NOISE_LEVEL) else {
-                    return;
-                };
-                let Some(device) = self.external_devices.get_mut(device_id) else {
-                    return;
-                };
-                device.engine_noise_level = Some(Timed::new(level, at));
-            }
             Message::Pflaa(pflaa) => {
-                self.reevaluate_flight_data(at);
-                let Some(device) = self.external_devices.get(device_id) else {
-                    return;
-                };
-                let same_device = device.gps;
-                let Some((position, position_source)) = same_device
-                    .position
-                    .map(|position| (position, SourceId::External(device_id)))
-                    .or_else(|| {
-                        let selected = self.gps.selected()?;
-                        Some((
-                            Timed::new(selected.value.position, selected.ingested_at),
-                            selected.source,
-                        ))
-                    })
-                else {
-                    return;
-                };
-                let correction = FlarmCorrection::new(
-                    &pflaa,
-                    device_id,
-                    &device.flarm_reference,
-                    self.settings.flarm_position_correction,
-                    at,
-                );
-                let position = correction.position.unwrap_or(position);
-                let altitude_reference = correction
-                    .altitude
-                    .or(same_device.altitude)
-                    .map(|altitude| (altitude, SourceId::External(device_id)))
-                    .or_else(|| {
-                        let selected = self.gps.selected()?;
-                        Some((selected.value.altitude_msl?, selected.source))
-                    });
-                let altitude = altitude_reference.map(|(altitude, _)| altitude.value);
-                let Some(mut target) = target_from_pflaa(&pflaa, position.value, altitude) else {
-                    return;
-                };
-                correction.align(&mut target);
-                let altitude_source = altitude_reference
-                    .filter(|(altitude, _)| altitude.fresh(at).is_some())
-                    .map(|(_, source)| (device_id, source));
-                let velocity = pflaa
-                    .track
-                    .zip(pflaa.ground_speed)
-                    .map(|(track, speed)| Velocity::from_track(track, speed));
-                let wind = self
-                    .sensor_fusion
-                    .current_wind()
-                    .filter(|_| {
-                        self.settings.energy_compensation
-                            && crate::traffic::within_wind_range(&pflaa)
-                    })
-                    .map(|wind| Velocity::from_track(wind.direction, -wind.speed));
-                let motion = TrafficMotion {
-                    gps_time: correction.altitude_time,
-                    velocity,
-                    wind,
-                    position: position
-                        .fresh(at)
-                        .map(|_| (position_source, target.position)),
-                };
-                self.traffic
-                    .update_climb(&mut target, altitude_source, at, motion);
-                self.traffic
-                    .observe(target, at, correction.position_reference, traffic_changes);
-            }
-            Message::Pflal(pflal) => {
-                if let PflalContent::OwnId(own) = pflal.content
-                    && let Some(device) = self.external_devices.get_mut(device_id)
-                {
-                    let id = TrafficTargetId::new(own.id_type.into(), own.id.address);
-                    device.own_traffic_id = Some(id);
-                }
+                self.observe_flarm_target(device_id, &pflaa, at, traffic_changes);
             }
             Message::Pflam(pflam) => {
                 let id = TrafficTargetId::new(pflam.id_type.into(), pflam.id.address);
@@ -665,9 +505,13 @@ impl Core {
     }
 
     fn reselect_after_source_reset(&mut self, source: SourceId, at: Timestamp) {
-        self.select_gps_after_source_reset(source, at);
-        self.select_pressure_altitude_after_source_reset(source, at);
-        self.select_true_airspeed_after_source_reset(source, at);
+        self.select_gps(at);
+        self.gps.discard_last_known_from(source);
+        self.update_solar_position(at);
+        self.select_pressure_altitude(at);
+        self.pressure_altitude.discard_last_known_from(source);
+        self.select_true_airspeed(at);
+        self.true_airspeed.discard_last_known_from(source);
         self.update_sensor_fusion();
     }
 
@@ -718,8 +562,7 @@ impl Core {
 
     fn gps_candidate(&self, at: Timestamp) -> Option<crate::ownship::Selected<GpsSnapshot>> {
         self.external_devices
-            .iter()
-            .filter(|device| device.config.enabled)
+            .enabled()
             .find_map(|device| {
                 select_gps_candidate(SourceId::External(device.device_id), device.gps, at)
             })
@@ -734,65 +577,28 @@ impl Core {
     }
 
     fn select_pressure_altitude(&mut self, at: Timestamp) {
-        let selected = self
-            .external_devices
-            .iter()
-            .filter(|device| device.config.enabled)
-            .find_map(|device| {
-                select_pressure_altitude_candidate(
-                    SourceId::External(device.device_id),
-                    device.pressure_altitude,
-                    at,
-                )
-            });
-
+        let devices = &self.external_devices;
+        let selected = devices.select(|device| device.pressure_altitude, at);
         match selected {
             Some(selected) => self.pressure_altitude.update(selected),
             None => self.pressure_altitude.mark_stale(),
         }
     }
 
-    fn select_pressure_altitude_after_source_reset(&mut self, source: SourceId, at: Timestamp) {
-        self.select_pressure_altitude(at);
-        self.pressure_altitude.discard_last_known_from(source);
-    }
-
     fn select_true_airspeed(&mut self, at: Timestamp) {
-        let selected = self
-            .external_devices
-            .iter()
-            .filter(|device| device.config.enabled)
-            .find_map(|device| {
-                select_true_airspeed_candidate(
-                    SourceId::External(device.device_id),
-                    device.true_airspeed,
-                    at,
-                )
-            });
-
+        let devices = &self.external_devices;
+        let selected = devices.select(|device| device.true_airspeed, at);
         match selected {
             Some(selected) => self.true_airspeed.update(selected),
             None => self.true_airspeed.mark_stale(),
         }
     }
 
-    fn select_true_airspeed_after_source_reset(&mut self, source: SourceId, at: Timestamp) {
-        self.select_true_airspeed(at);
-        self.true_airspeed.discard_last_known_from(source);
-    }
-
     /// The current engine noise level of the first enabled device that has one.
     fn engine_noise_level(&self, at: Timestamp) -> Option<u16> {
-        self.external_devices
-            .iter()
-            .filter(|device| device.config.enabled)
-            .find_map(|device| device.engine_noise_level?.fresh_value(at))
-    }
-
-    fn select_gps_after_source_reset(&mut self, source: SourceId, at: Timestamp) {
-        self.select_gps(at);
-        self.gps.discard_last_known_from(source);
-        self.update_solar_position(at);
+        let devices = &self.external_devices;
+        let selected = devices.select(|device| device.engine_noise_level, at);
+        selected.map(|selected| selected.value)
     }
 
     fn instruments(&self) -> Instruments {
@@ -841,8 +647,7 @@ impl Input for Start {
     fn apply_to(self, core: &mut Core, _at: Timestamp) -> Update<Self::Response> {
         let effects = core
             .external_devices
-            .iter()
-            .filter(|device| device.config.enabled)
+            .enabled()
             .map(|device| Effect::open(device.device_id, device.config.spec.clone()))
             .collect();
         Update::effects(effects)

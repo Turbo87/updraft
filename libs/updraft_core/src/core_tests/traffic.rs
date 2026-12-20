@@ -1,9 +1,9 @@
 use super::super::*;
 use super::support::*;
-use crate::ReplaceFlarmnetDatabase;
 use crate::connection::{ConnectionSpec, ConnectionState};
 use crate::settings::SettingsSnapshot;
 use crate::traffic::TrafficAlarmLevel;
+use crate::{AddExternalDevice, ReplaceFlarmnetDatabase, SetExternalDeviceEnabled};
 use approx::assert_abs_diff_eq;
 use claims::{assert_none, assert_ok, assert_some, assert_some_eq};
 use std::assert_matches;
@@ -503,14 +503,18 @@ fn climb_resets_when_reporting_device_or_fallback_altitude_source_changes() {
     assert_none!(traffic_snapshot(&core)[0].climb);
 }
 
+/// Returns the sentences of a device that circles with one turn per minute.
+fn circling(second: u64) -> String {
+    let track = second * 6 % 360;
+    format!(
+        "$GPRMC,120000.00,A,5049.38,N,00611.16,E,64.7948,{track},010126,,,A\r\n$LXWP0,Y,100,,,,,,,,,,\r\n"
+    )
+}
+
 fn core_with_traffic_wind() -> (Core, ExternalDeviceId) {
     let (mut core, device) = core_with_external_device();
     for second in 0..60 {
-        let navigation = format!(
-            "$GPRMC,120000.00,A,5049.38,N,00611.16,E,64.7948,{},010126,,,A\r\n$LXWP0,Y,100,,,,,,,,,,\r\n",
-            second * 6
-        );
-        core.apply(Bytes::new(device, navigation.as_bytes()), at(second * 1000));
+        core.apply(Bytes::new(device, circling(second)), at(second * 1000));
     }
     assert_some!(core.sensor_fusion.current_wind());
     (core, device)
@@ -562,6 +566,76 @@ fn derived_traffic_velocity_accounts_for_ownship_motion_when_either_field_is_mis
         let expected =
             Speed::from_meters_per_second((400. - 40. * wind_north) / (2. * 9.80665) / 3.);
         assert_abs_diff_eq!(climb.average_20s, expected, epsilon = 1e-6);
+    }
+}
+
+/// Returns a report without a track for a target at a constant height.
+fn report_without_track(relative_north: u32) -> String {
+    format!("$PFLAA,0,{relative_north},0,50,1,ABC123,,0,25,0,1,0\r\n")
+}
+
+#[test]
+fn derived_traffic_velocity_needs_a_fresh_ownship_position() {
+    for (navigation, compensated) in [(GGA, true), (ALTITUDE_ONLY_GGA, false)] {
+        let (mut core, circling_device) = core_with_traffic_wind();
+        let spec = ConnectionSpec::tcp("127.0.0.1", 4354);
+        let input = AddExternalDevice::new(spec);
+        let reporter = core.apply(input, at(59_000)).response;
+        core.apply(Bytes::new(reporter, GGA), at(60_000));
+
+        for (second, relative_north) in [(63, 1000), (64, 1040), (65, 1060)] {
+            let timestamp = at(second * 1_000);
+            core.apply(Bytes::new(circling_device, circling(second)), timestamp);
+            let report = report_without_track(relative_north);
+            let input = [navigation, report.as_bytes()].concat();
+            core.apply(Bytes::new(reporter, input), timestamp);
+            assert_some!(core.sensor_fusion.current_wind());
+        }
+
+        let climb = assert_some!(traffic_snapshot(&core)[0].climb);
+        assert_eq!(climb.average_20s != Speed::ZERO, compensated);
+    }
+}
+
+#[test]
+fn derived_traffic_velocity_ignores_a_change_of_the_ownship_position_source() {
+    let (mut core, circling_device) = core_with_traffic_wind();
+    let spec = ConnectionSpec::tcp("127.0.0.1", 4354);
+    let input = AddExternalDevice::new(spec);
+    let reporter = core.apply(input, at(59_000)).response;
+
+    for (second, relative_north) in [(60, 1000), (61, 1040), (62, 1060), (63, 1100)] {
+        let timestamp = at(second * 1_000);
+        if second < 62 {
+            core.apply(Bytes::new(circling_device, circling(second)), timestamp);
+        } else {
+            let input = SetExternalDeviceEnabled::disabled(circling_device);
+            core.apply(input, timestamp);
+            core.apply(InternalGps::new(fix(50.824, 6.186)), timestamp);
+        }
+        let report = report_without_track(relative_north);
+        let input = [ALTITUDE_ONLY_GGA, report.as_bytes()].concat();
+        core.apply(Bytes::new(reporter, input), timestamp);
+        assert_some!(core.sensor_fusion.current_wind());
+    }
+
+    let climb = assert_some!(traffic_snapshot(&core)[0].climb);
+    assert_eq!(climb.average_20s, Speed::ZERO);
+}
+
+#[test]
+fn energy_compensation_stops_outside_the_wind_range() {
+    for (relative_north, compensated) in [(10_000, true), (10_001, false)] {
+        let (mut core, device) = core_with_traffic_wind();
+        for (second, speed) in [(60, 40), (61, 30)] {
+            let report = format!("$PFLAA,0,{relative_north},0,50,1,ABC123,0,0,{speed},0,1,0\r\n");
+            let input = [circling(second).as_bytes(), GGA, report.as_bytes()].concat();
+            core.apply(Bytes::new(device, input), at(second * 1_000));
+            assert_some!(core.sensor_fusion.current_wind());
+        }
+
+        let climb = assert_some!(traffic_snapshot(&core)[0].climb);
+        assert_eq!(climb.average_20s != Speed::ZERO, compensated);
     }
 }
 

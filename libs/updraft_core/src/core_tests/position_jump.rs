@@ -241,3 +241,19 @@ fn position_jump_in_one_input_is_confirmed() {
     assert_some_eq!(question(&core), position_jump(50.0, 51.0));
     assert_none!(wind(&core));
 }
+
+#[test]
+fn position_jump_in_one_input_with_gga_sentences_is_confirmed() {
+    let (mut core, device_id) = core_with_external_device();
+    restore_wind(&mut core);
+    fly_device(&mut core, device_id, 1..3);
+    let sentences = (3..7).map(|second| {
+        format!("$GPGGA,1200{second:02}.00,5100.00,N,00600.00,E,1,08,0.9,200.0,M,0.0,M,,\r\n")
+    });
+
+    let input = Bytes::new(device_id, sentences.collect::<String>());
+    // The date comes from the last RMC sentence, which must be fresh.
+    core.apply(input, at(4_000));
+
+    assert_some_eq!(question(&core), position_jump(50.0, 51.0));
+}

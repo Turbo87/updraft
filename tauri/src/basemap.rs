@@ -17,6 +17,15 @@ pub mod commands;
 const TILE_QUERY: &str =
     "SELECT tile_data FROM tiles WHERE zoom_level = ?1 AND tile_column = ?2 AND tile_row = ?3";
 
+/// Loads and manages the inventory of the basemaps. It is empty after an error.
+pub fn set_up<R: tauri::Runtime>(app: &tauri::App<R>, data_directory: &Path) {
+    let basemaps = Basemaps::load(data_directory).unwrap_or_else(|error| {
+        tracing::warn!(%error, "Could not scan offline basemap directory");
+        Basemaps::default()
+    });
+    app.manage(Arc::new(Mutex::new(basemaps)));
+}
+
 #[derive(Default)]
 pub struct Basemaps {
     files: BTreeMap<String, BasemapSource>,

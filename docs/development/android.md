@@ -204,11 +204,13 @@ This workaround is necessary until wry destroys the webview.
 ## Validation limits
 
 Automated tests cover typed plugin messages, registry behavior, service-state
-transitions, the absence of a window before `setup`, rebuilt window labels, the
-generated MainActivity flag, the webview height above the keyboard, and Back and
-webview destruction after activity recreation. Physical verification is still
-required for real background limits, Bluetooth hardware, manufacturer behavior,
-and release builds.
+transitions, the absence of a window before `setup`, the state that commands and
+resource requests need, rebuilt window labels, the generated MainActivity flag,
+the webview height above the keyboard, and Back and webview destruction after
+activity recreation. The state test runs on desktop. It does not run Android
+code or a cold start. Physical verification is still required for real
+background limits, Bluetooth hardware, manufacturer behavior, and release
+builds.
 
 The records under [verification](../verification/) are historical
 physical evidence. They do not extend this platform contract.

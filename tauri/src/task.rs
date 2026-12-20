@@ -1,7 +1,27 @@
-use crate::driver::DriverHandle;
+use crate::driver::{DriverHandle, DriverStopped};
 use crate::modes::CommandMode;
-use std::{path::PathBuf, sync::Arc};
-use updraft_core::{ChangeTask, GetTask, Task, TaskCommand};
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use tauri::Manager as _;
+use updraft_core::{ChangeTask, GetTask, RestoreTask, Task, TaskCommand};
+
+/// Restores the saved task and manages its file.
+///
+/// [`TaskFile::start()`] must follow, so that the app also saves the changes that the core makes.
+///
+/// # Errors
+///
+/// Returns an error when the driver stops.
+pub fn set_up<R: tauri::Runtime>(
+    app: &tauri::App<R>,
+    config_directory: &Path,
+    driver: &DriverHandle,
+) -> Result<Arc<TaskFile>, DriverStopped> {
+    let file = Arc::new(TaskFile::new(config_directory.to_owned()));
+    tauri::async_runtime::block_on(driver.send(RestoreTask(file.load())))?;
+    app.manage(file.clone());
+    Ok(file)
+}
 
 pub struct TaskFile {
     path: PathBuf,

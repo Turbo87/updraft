@@ -1,10 +1,30 @@
 use super::storage::WaypointStorage;
+use crate::driver::DriverHandle;
 use crate::file_picker::PickedFileBytes;
 use crate::modes::{AllModes, SharedSetup};
 use serde::Serialize;
+use std::path::Path;
 use std::sync::Arc;
+use tauri::Manager as _;
 use tokio::sync::Mutex;
 use updraft_core::{GetWaypointCatalog, ReplaceWaypointCatalog};
+
+/// Sends the stored waypoint files to the core and manages the state of the waypoint commands.
+///
+/// # Errors
+///
+/// Returns an error when the waypoint files cannot be listed or when the driver stops.
+pub(crate) fn set_up<R: tauri::Runtime>(
+    app: &tauri::App<R>,
+    data_directory: &Path,
+    driver: &DriverHandle,
+) -> anyhow::Result<()> {
+    let storage = WaypointStorage::new(data_directory.to_owned());
+    let catalog = ReplaceWaypointCatalog(Arc::new(storage.load()?));
+    tauri::async_runtime::block_on(driver.send(catalog))?;
+    app.manage(WaypointCommandState::new(storage));
+    Ok(())
+}
 
 pub struct WaypointCommandState {
     storage: WaypointStorage,

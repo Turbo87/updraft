@@ -51,7 +51,6 @@ impl Input for DeleteExternalDevice {
     type Response = Result<(), UnknownExternalDevice>;
 
     fn apply_to(self, core: &mut Core, at: Timestamp) -> Update<Self::Response> {
-        let before = core.instruments();
         let Some(device) = core.external_devices.remove(self.device_id) else {
             return Update::empty().with_response(Err(UnknownExternalDevice {
                 device_id: self.device_id,
@@ -62,10 +61,6 @@ impl Input for DeleteExternalDevice {
             effects.push(Effect::close(self.device_id));
         }
         core.reselect_after_source_reset(SourceId::External(self.device_id), at);
-        let after = core.instruments();
-        if after != before {
-            effects.push(Effect::emit(after.as_topic()));
-        }
         effects.push(Effect::emit(core.external_devices.as_topic()));
         effects.push(Effect::persist_settings(core.settings_snapshot()));
         Update::effects(effects).with_response(Ok(()))
@@ -91,22 +86,17 @@ impl Input for ReorderExternalDevices {
     type Response = Result<(), InvalidExternalDeviceOrder>;
 
     fn apply_to(self, core: &mut Core, at: Timestamp) -> Update<Self::Response> {
-        let before = core.instruments();
         match core.external_devices.reorder(&self.order) {
             Ok(false) => return Update::empty().with_response(Ok(())),
             Ok(true) => {}
             Err(error) => return Update::empty().with_response(Err(error)),
         }
         core.reevaluate_flight_data(at);
-
-        let mut effects = Vec::new();
-        let after = core.instruments();
-        if after != before {
-            effects.push(Effect::emit(after.as_topic()));
-        }
-        effects.push(Effect::emit(core.external_devices.as_topic()));
-        effects.push(Effect::persist_settings(core.settings_snapshot()));
-        Update::effects(effects).with_response(Ok(()))
+        Update::effects(vec![
+            Effect::emit(core.external_devices.as_topic()),
+            Effect::persist_settings(core.settings_snapshot()),
+        ])
+        .with_response(Ok(()))
     }
 }
 
@@ -128,7 +118,6 @@ impl Input for EditExternalDevice {
     type Response = Result<(), UnknownExternalDevice>;
 
     fn apply_to(self, core: &mut Core, at: Timestamp) -> Update<Self::Response> {
-        let before = core.instruments();
         let Some(device) = core.external_devices.get_mut(self.device_id) else {
             return Update::empty().with_response(Err(UnknownExternalDevice {
                 device_id: self.device_id,
@@ -148,10 +137,6 @@ impl Input for EditExternalDevice {
             effects.push(Effect::open(self.device_id, self.spec));
         }
         core.reselect_after_source_reset(SourceId::External(self.device_id), at);
-        let after = core.instruments();
-        if after != before {
-            effects.push(Effect::emit(after.as_topic()));
-        }
         effects.push(Effect::emit(core.external_devices.as_topic()));
         effects.push(Effect::persist_settings(core.settings_snapshot()));
         Update::effects(effects).with_response(Ok(()))
@@ -186,7 +171,6 @@ impl Input for SetExternalDeviceEnabled {
     type Response = Result<(), UnknownExternalDevice>;
 
     fn apply_to(self, core: &mut Core, at: Timestamp) -> Update<Self::Response> {
-        let before = core.instruments();
         let Some(device) = core.external_devices.get_mut(self.device_id) else {
             return Update::empty().with_response(Err(UnknownExternalDevice {
                 device_id: self.device_id,
@@ -206,10 +190,6 @@ impl Input for SetExternalDeviceEnabled {
             vec![Effect::close(self.device_id)]
         };
         core.reselect_after_source_reset(SourceId::External(self.device_id), at);
-        let after = core.instruments();
-        if after != before {
-            effects.push(Effect::emit(after.as_topic()));
-        }
         effects.push(Effect::emit(core.external_devices.as_topic()));
         effects.push(Effect::persist_settings(core.settings_snapshot()));
         Update::effects(effects).with_response(Ok(()))

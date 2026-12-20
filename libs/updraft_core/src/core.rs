@@ -107,6 +107,7 @@ pub struct Core {
 /// The values that [`Core::apply()`] publishes when an input changes them.
 #[derive(Debug)]
 struct PublishedValues {
+    instruments: Instruments,
     navigation: Option<crate::Navigation>,
     pinned_targets: Vec<crate::PinnedTarget>,
     task: crate::PublishedTask,
@@ -195,6 +196,7 @@ impl Core {
         // input are still correct.
         let before = self.published.take();
         let before = before.unwrap_or_else(|| PublishedValues {
+            instruments: self.instruments(),
             navigation: self.navigation(),
             pinned_targets: self.pinned_targets(),
             task: self.task.snapshot(),
@@ -216,6 +218,10 @@ impl Core {
             if let Some(report) = &self.navigation_report {
                 self.pinned_targets.remember_report(target, report);
             }
+        }
+        let instruments = self.instruments();
+        if before.instruments != instruments {
+            update.effects.push(Effect::emit(instruments.as_topic()));
         }
         let navigation = self.navigation();
         if before.navigation != navigation {
@@ -245,6 +251,7 @@ impl Core {
         update.effects.extend(self.recording_effects(at));
         update.effects.extend(self.persist_values_of_the_day());
         self.published = Some(PublishedValues {
+            instruments,
             navigation,
             pinned_targets,
             task,
@@ -401,7 +408,6 @@ impl Core {
             messages
         };
 
-        let before = self.instruments();
         let own_traffic_id = |core: &Self| core.external_devices.get(device_id)?.own_traffic_id;
         let own_traffic_id_before = own_traffic_id(self);
         let mut traffic_changes = TrafficChanges::default();
@@ -411,10 +417,6 @@ impl Core {
         self.reevaluate_flight_data(at);
 
         let mut effects = Vec::new();
-        let after = self.instruments();
-        if after != before {
-            effects.push(Effect::emit(after.as_topic()));
-        }
         if let Some(delta) = self
             .traffic
             .published_delta(traffic_changes, &self.flarmnet, at)
@@ -435,9 +437,7 @@ impl Core {
         }
     }
 
-    fn apply_fix(&mut self, fix: Fix, at: Timestamp) -> Vec<Effect> {
-        let before = self.instruments();
-
+    fn apply_fix(&mut self, fix: Fix, at: Timestamp) {
         self.internal_gps.position = Some(Timed::new(fix.position, at));
         if let Some(altitude) = fix.altitude_ellipsoid {
             let altitude = ellipsoidal_to_msl(fix.position, altitude);
@@ -455,12 +455,6 @@ impl Core {
         }
 
         self.reevaluate_flight_data(at);
-        let after = self.instruments();
-        if after == before {
-            return Vec::new();
-        }
-
-        vec![Effect::emit(after.as_topic())]
     }
 
     fn handle_message(
@@ -689,7 +683,6 @@ impl Input for UtcTick {
 }
 
 fn apply_tick(core: &mut Core, at: Timestamp, utc: Option<UtcInstant>) -> Update<()> {
-    let before = core.instruments();
     if let Some(utc) = utc {
         core.device_utc = Some(Timed::new(utc, at));
     }
@@ -697,12 +690,7 @@ fn apply_tick(core: &mut Core, at: Timestamp, utc: Option<UtcInstant>) -> Update
     if utc.is_some() {
         core.update_solar_position(at);
     }
-    let after = core.instruments();
-
     let mut effects = Vec::new();
-    if after != before {
-        effects.push(Effect::emit(after.as_topic()));
-    }
     let changes = core.traffic.expire(at);
     if let Some(delta) = core.traffic.published_delta(changes, &core.flarmnet, at) {
         effects.push(Effect::emit(Topic::Traffic(TrafficUpdate::Delta(delta))));
@@ -786,7 +774,8 @@ impl Input for InternalGps {
     type Response = ();
 
     fn apply_to(self, core: &mut Core, at: Timestamp) -> Update<Self::Response> {
-        Update::effects(core.apply_fix(self.fix, at))
+        core.apply_fix(self.fix, at);
+        Update::empty()
     }
 }
 
@@ -848,20 +837,15 @@ impl Input for TerrainElevation {
     type Response = ();
 
     fn apply_to(self, core: &mut Core, _at: Timestamp) -> Update<()> {
-        let before = core.instruments();
-        if before.gps.is_none_or(|gps| gps.position != self.position) {
+        let gps = core.gps.published();
+        if gps.is_none_or(|gps| gps.position != self.position) {
             return Update::empty();
         }
         core.terrain_elevation = self
             .meters
             .filter(|meters| meters.is_finite())
             .map(|meters| (self.position, meters));
-        let after = core.instruments();
-        Update::effects(if before != after {
-            vec![Effect::emit(after.as_topic())]
-        } else {
-            Vec::new()
-        })
+        Update::empty()
     }
 }
 

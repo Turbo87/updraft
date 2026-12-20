@@ -304,7 +304,6 @@ fn tick_publishes_the_instruments_with_the_polar_after_the_dump() {
     assert_matches!(
         effects.as_slice(),
         [
-            Effect::Emit(Topic::Instruments(_)),
             Effect::Emit(Topic::Load(_)),
             Effect::Emit(Topic::GlidePerformance(_)),
             Effect::Emit(Topic::Instruments(_)),

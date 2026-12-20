@@ -10,14 +10,13 @@ use crate::{TakeoffMass, UtcInstant, ValuesOfTheDay};
 
 impl Core {
     /// Runs a change of the glide performance, the load, the pilot, or the aircraft, and
-    /// returns the topics that it changed.
+    /// returns the changed load and glide performance topics.
     pub(super) fn change_glide_performance(
         &mut self,
         change: impl FnOnce(&mut Self),
     ) -> Vec<Effect> {
         let topic = self.glide_performance_topic();
         let load = self.load_topic();
-        let instruments = self.instruments();
         change(self);
         self.apply_glide_performance();
         let mut effects = Vec::new();
@@ -28,10 +27,6 @@ impl Core {
         let changed = self.glide_performance_topic();
         if changed != topic {
             effects.push(Effect::emit(changed));
-        }
-        let changed = self.instruments();
-        if changed != instruments {
-            effects.push(Effect::emit(changed.as_topic()));
         }
         effects
     }
@@ -55,8 +50,8 @@ impl Core {
         self.sensor_fusion.polar_changed(self.glide_polar.as_ref());
     }
 
-    /// Reduces the water by the running dump up to `at`, and returns the topics that
-    /// it changed.
+    /// Reduces the water by the running dump up to `at`, and returns the changed load and
+    /// glide performance topics.
     ///
     /// The water changes in steps of full seconds, so that the core does not publish
     /// and persist it at each tick.

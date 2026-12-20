@@ -18,6 +18,19 @@ Updraft sprite set are ready. The ownship symbol is above the traffic. It has th
 same size at each zoom level. It is larger than the symbols of all traffic, so that
 the pilot finds it quickly.
 
+These parts of the map have a fixed order, from bottom to top:
+
+1. Airspaces
+2. Task route and cylinders
+3. Target marker and course line
+4. Traffic trails
+5. Own trail
+6. Waypoints and traffic
+7. Ownship symbol
+
+The order does not depend on when a part appears. The course line is below the own trail,
+because the colors of the trail show the climb while the pilot circles.
+
 Opening the Main Menu, settings, the map inspection, or detail routes keeps the map
 and camera state alive. A new application session creates a new map state.
 

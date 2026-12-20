@@ -406,6 +406,8 @@ it('highlights the selected airspace and dims the others', async () => {
     'selected-airspace-fill',
     'selected-airspace-halo',
     'selected-airspace-outline',
+    'task-anchor',
+    'navigation-anchor',
     'traffic-trail',
     'trail-halo',
     'trail',
@@ -1389,9 +1391,9 @@ it('removes the traffic of the previous mode and keeps the order of the layers',
   expect(await features()).toEqual([]);
 });
 
-it('orders the target, task, and airspace layers that appear late', async () => {
+it('keeps the order of the target, task, and airspace layers that appear late', async () => {
   let { map, mapState, view } = await renderLoadedMap(positionInstruments);
-  let layerIds = [
+  let layers = [
     'airspace-outline',
     'task-cylinder-fill',
     'task-cylinder-outline',
@@ -1404,7 +1406,7 @@ it('orders the target, task, and airspace layers that appear late', async () => 
     'traffic-urgent-directional',
     'ownship-symbol',
   ];
-  let order = () => map.getLayersOrder().filter((id) => layerIds.includes(id));
+  let order = () => map.getLayersOrder().filter((id) => layers.includes(id));
   let navigation = waypointNavigation('Aachen');
   let { target } = navigation;
   let task = {
@@ -1424,44 +1426,12 @@ it('orders the target, task, and airspace layers that appear late', async () => 
     },
     testAirspaceData: AIRSPACE_BROWSER_FIXTURE,
   });
-  await vi.waitFor(
-    () =>
-      expect(order()).toEqual([
-        'airspace-outline',
-        'traffic-trail',
-        'trail-halo',
-        'traffic-hit',
-        'traffic-urgent-directional',
-        'ownship-symbol',
-        'navigation-target-marker',
-        'navigation-course-line',
-        'task-cylinder-fill',
-        'task-cylinder-outline',
-        'task-route-line',
-      ]),
-    MAP_WAIT_TIMEOUT,
-  );
+  await vi.waitFor(() => expect(order()).toEqual(layers), MAP_WAIT_TIMEOUT);
 
   mapState.weatherImages = { satellite: null, rain: null };
   await vi.waitFor(() => expect(order()).toEqual(['ownship-symbol']), MAP_WAIT_TIMEOUT);
   mapState.weatherImages = undefined;
-  await vi.waitFor(
-    () =>
-      expect(order()).toEqual([
-        'airspace-outline',
-        'traffic-trail',
-        'trail-halo',
-        'traffic-hit',
-        'traffic-urgent-directional',
-        'task-cylinder-fill',
-        'task-cylinder-outline',
-        'task-route-line',
-        'navigation-target-marker',
-        'navigation-course-line',
-        'ownship-symbol',
-      ]),
-    MAP_WAIT_TIMEOUT,
-  );
+  await vi.waitFor(() => expect(order()).toEqual(layers), MAP_WAIT_TIMEOUT);
 });
 
 it('reports the visible area only in normal mode', async () => {

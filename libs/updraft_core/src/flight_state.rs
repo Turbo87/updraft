@@ -250,7 +250,7 @@ impl FlightStateDetection {
     fn observe_launch(&mut self, fix: &Fix) {
         let flying = self.confirmed.is_some_and(|phase| phase.airborne);
         if let Some(launch) = self.launch.as_mut().filter(|_| flying) {
-            launch.observe(&self.fixes, fix, self.turn.rate());
+            launch.observe(&self.fixes, fix, self.turn.rate(), &self.engine);
         }
     }
 

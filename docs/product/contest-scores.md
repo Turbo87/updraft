@@ -56,8 +56,8 @@ before it. A drive on a road can [count as a takeoff](flight-state.md#limits), s
 remove the scores after an outlanding.
 
 The scores do not use the detected [engine runs](flight-state.md). The distance of a flight
-with the engine counts. The detected release of a self-launch is often too early, so a part
-of its climb counts too.
+with the engine after the release counts. Without a detected engine run, the release of a
+self-launch is often too early, so a part of its climb counts too.
 
 ## Projections
 

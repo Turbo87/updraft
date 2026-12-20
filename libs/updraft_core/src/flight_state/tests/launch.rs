@@ -298,9 +298,139 @@ fn release_after_a_self_launch_with_circles() {
     let track = self_launch(1.).glide(120.);
     insta::assert_snapshot!(track.launches(), @"
     1 s: unknown
+    74 s: confirmed launch since 70 s, provisional SelfLaunch
+    75 s: confirmed launch since 70 s, confirmed SelfLaunch
+    380 s: confirmed free since 372 s, confirmed SelfLaunch, release 372 s
+    ");
+}
+
+#[test]
+fn fix_interval_changes_the_release_of_a_self_launch_only_slightly() {
+    let track = |it| self_launch(it).glide(120.);
+    let results = [5., 10.].map(|it| format!("{it} s:\n{}", track(it).launches()));
+    insta::assert_snapshot!(results.join("\n\n"), @"
+    5 s:
+    5 s: unknown
+    80 s: confirmed launch since 70 s, provisional SelfLaunch
+    85 s: confirmed launch since 70 s, confirmed SelfLaunch
+    380 s: confirmed free since 370 s, confirmed SelfLaunch, release 370 s
+
+    10 s:
+    10 s: unknown
+    80 s: confirmed launch since 80 s, provisional SelfLaunch
+    90 s: confirmed launch since 80 s, confirmed SelfLaunch
+    390 s: confirmed free since 370 s, confirmed SelfLaunch, release 370 s
+    ");
+}
+
+#[test]
+fn engine_restart_continues_a_self_launch() {
+    let track = self_launch(1.).climb(20.).noise(999).climb(60.);
+    insta::assert_snapshot!(track.noise(20).glide(120.).launches(), @"
+    1 s: unknown
+    74 s: confirmed launch since 70 s, provisional SelfLaunch
+    75 s: confirmed launch since 70 s, confirmed SelfLaunch
+    380 s: provisional free since 372 s, confirmed SelfLaunch
+    393 s: confirmed launch since 70 s, confirmed SelfLaunch
+    460 s: confirmed free since 452 s, confirmed SelfLaunch, release 452 s
+    ");
+}
+
+#[test]
+fn quiet_engine_at_less_power_continues_a_self_launch() {
+    let track = Track::new(1.).noise(999).aerotow(60.).noise(150).tow(240.);
+    insta::assert_snapshot!(track.noise(5).glide(120.).launches(), @"
+    1 s: unknown
+    73 s: confirmed launch since 68 s, provisional SelfLaunch
+    74 s: confirmed launch since 68 s, confirmed SelfLaunch
+    380 s: confirmed free since 372 s, confirmed SelfLaunch, release 372 s
+    ");
+}
+
+#[test]
+fn noisy_cockpit_after_the_engine_stop_does_not_hide_the_release() {
+    let track = Track::new(1.).noise(999).aerotow(300.).noise(150);
+    insta::assert_snapshot!(track.glide(120.).launches(), @"
+    1 s: unknown
+    73 s: confirmed launch since 68 s, provisional SelfLaunch
+    74 s: confirmed launch since 68 s, confirmed SelfLaunch
+    387 s: provisional free since 379 s, confirmed SelfLaunch
+    393 s: confirmed free since 379 s, confirmed SelfLaunch, release 379 s
+    ");
+}
+
+#[test]
+fn climb_after_the_engine_stop_delays_only_the_confirmation() {
+    insta::assert_snapshot!(self_launch(1.).climb(120.).launches(), @"
+    1 s: unknown
+    74 s: confirmed launch since 70 s, provisional SelfLaunch
+    75 s: confirmed launch since 70 s, confirmed SelfLaunch
+    380 s: provisional free since 372 s, confirmed SelfLaunch
+    432 s: confirmed free since 372 s, confirmed SelfLaunch, release 372 s
+    ");
+}
+
+#[test]
+fn engine_run_after_the_release_does_not_change_it() {
+    let track = self_launch(1.).glide(60.).noise(999).climb(60.);
+    insta::assert_snapshot!(track.noise(20).glide(120.).launches(), @"
+    1 s: unknown
+    74 s: confirmed launch since 70 s, provisional SelfLaunch
+    75 s: confirmed launch since 70 s, confirmed SelfLaunch
+    380 s: confirmed free since 372 s, confirmed SelfLaunch, release 372 s
+    ");
+}
+
+#[test]
+fn quiet_engine_can_reach_the_noise_level_shortly_after_the_takeoff() {
+    let track = Track::new(1.)
+        .noise(450)
+        .parked(60.)
+        .fly(12., (0., 27.), 0.);
+    let track = track.noise(600).climb(200.).noise(20);
+    insta::assert_snapshot!(track.glide(120.).launches(), @"
+    1 s: unknown
     74 s: confirmed launch since 70 s, provisional Aerotow
-    160 s: confirmed launch since 70 s, confirmed Aerotow
-    226 s: provisional free since 180 s, confirmed Aerotow
-    269 s: confirmed free since 180 s, confirmed Aerotow, release 180 s
+    83 s: confirmed launch since 70 s, provisional SelfLaunch
+    103 s: confirmed launch since 70 s, confirmed SelfLaunch
+    280 s: confirmed free since 272 s, confirmed SelfLaunch, release 272 s
+    ");
+}
+
+#[test]
+fn engine_run_that_starts_after_the_takeoff_is_no_self_launch() {
+    let track = Track::new(1.).noise(20).aerotow(30.).noise(900).tow(270.);
+    insta::assert_snapshot!(track.glide(120.).launches(), @"
+    1 s: unknown
+    73 s: confirmed launch since 68 s, provisional Aerotow
+    158 s: confirmed launch since 68 s, confirmed Aerotow
+    387 s: provisional free since 378 s, confirmed Aerotow
+    393 s: confirmed free since 378 s, confirmed Aerotow, release 378 s
+    ");
+}
+
+#[test]
+fn short_noise_at_the_takeoff_is_no_self_launch() {
+    let track = Track::new(1.).noise(20).parked(50.).noise(900).parked(10.);
+    let track = track.fly(12., (0., 36.), 0.).tow(5.);
+    insta::assert_snapshot!(track.noise(20).tow(295.).glide(120.).launches(), @"
+    1 s: unknown
+    73 s: confirmed launch since 68 s, provisional SelfLaunch
+    78 s: confirmed launch since 68 s, provisional Aerotow
+    158 s: confirmed launch since 68 s, confirmed Aerotow
+    387 s: provisional free since 378 s, confirmed Aerotow
+    393 s: confirmed free since 378 s, confirmed Aerotow, release 378 s
+    ");
+}
+
+#[test]
+fn self_launch_without_further_noise_levels_ends_like_an_aerotow() {
+    let track = Track::new(1.).noise(999).aerotow(200.).noise(None);
+    insta::assert_snapshot!(track.tow(100.).glide(120.).launches(), @"
+    1 s: unknown
+    73 s: confirmed launch since 68 s, provisional SelfLaunch
+    74 s: confirmed launch since 68 s, confirmed SelfLaunch
+    387 s: provisional free since 378 s, confirmed SelfLaunch
+    393 s: confirmed free since 378 s, confirmed SelfLaunch, release 378 s
     ");
 }

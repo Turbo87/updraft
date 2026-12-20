@@ -18,6 +18,9 @@ const START_LEVEL: u16 = 500;
 /// A lower noise level can end an engine run. The IGC specification permits no higher level without
 /// an engine.
 const STOP_LEVEL: u16 = 300;
+/// A lower noise level usually shows that also an electric engine stopped. At less power, such an
+/// engine is often quieter than [`STOP_LEVEL`].
+const SILENT_LEVEL: u16 = 50;
 /// The noise that makes an engine run provisional.
 const PROVISIONAL_TIME: f64 = 10.;
 /// The noise that confirms an engine run.
@@ -33,6 +36,8 @@ pub struct EngineDetection {
     /// The last fix with a noise level.
     last: Option<UtcInstant>,
     noise: Option<Noise>,
+    /// The last fix with at least [`SILENT_LEVEL`].
+    last_audible: Option<UtcInstant>,
     /// The end of the last confirmed engine run.
     stopped: Option<UtcInstant>,
 }
@@ -58,6 +63,9 @@ impl EngineDetection {
             return;
         };
         let previous = self.last.replace(utc);
+        if level >= SILENT_LEVEL {
+            self.last_audible = Some(utc);
+        }
         let Some(noise) = &mut self.noise else {
             self.noise = (level >= START_LEVEL).then_some(Noise {
                 start: *fix,
@@ -84,12 +92,23 @@ impl EngineDetection {
         }
     }
 
+    /// Returns the start and the status of the present engine run.
+    pub fn run(&self) -> Option<(UtcInstant, FlightStateStatus)> {
+        let noise = self.noise?;
+        Some((noise.start.sample.utc, noise.run?))
+    }
+
+    /// Returns the last fix with at least [`SILENT_LEVEL`], or `None` before [`STOP_TIME`] of silence.
+    pub fn silent_since(&self) -> Option<UtcInstant> {
+        let since = self.last_audible?;
+        let duration = seconds_between(since, self.last?);
+        (duration >= STOP_TIME).then_some(since)
+    }
+
     pub fn state(&self) -> Option<EngineRunning> {
-        let noise = self.noise.as_ref();
-        let run = noise.and_then(|noise| Some((true, noise.start.sample.utc, noise.run?)));
-        let stopped = self.stopped.zip(Some(FlightStateStatus::Confirmed));
-        let stop = stopped.map(|(since, status)| (false, since, status));
-        let (value, since, status) = run.or(stop)?;
+        let run = self.run().map(|(since, status)| (true, since, status));
+        let stop = |since| (false, since, FlightStateStatus::Confirmed);
+        let (value, since, status) = run.or(self.stopped.map(stop))?;
         Some(EngineRunning {
             value,
             since: since.unix_milliseconds(),

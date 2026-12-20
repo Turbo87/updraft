@@ -332,7 +332,8 @@ pub struct LaunchInProgress {
 #[serde(rename_all = "camelCase")]
 pub struct LaunchMethod {
     pub value: LaunchMethodValue,
-    /// An aerotow is provisional until a winch launch is excluded.
+    /// An aerotow is provisional until the other methods are excluded. A
+    /// self-launch is provisional until the engine run is confirmed.
     pub status: FlightStateStatus,
 }
 
@@ -342,9 +343,11 @@ pub struct LaunchMethod {
 #[serde(rename_all = "camelCase")]
 pub enum LaunchMethodValue {
     Winch,
-    /// Each launch without the climb of a winch launch. It includes
-    /// self-launches.
+    /// Each launch without the climb of a winch launch and without an engine
+    /// run at the takeoff. It includes self-launches with an engine that the
+    /// noise level does not show.
     Aerotow,
+    SelfLaunch,
 }
 
 /// Whether the glider circles.

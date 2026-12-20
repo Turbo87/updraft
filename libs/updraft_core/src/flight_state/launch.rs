@@ -2,11 +2,17 @@
 //!
 //! A winch launch has a climb that no other launch reaches, and it ends when this climb stops.
 //!
+//! A self-launch has an engine run from about the takeoff, and it ends when the engine stops. The
+//! pilot can stop the engine for a moment and start it again, so the release also needs a weaker
+//! climb or some time in silence. Some electric engines are quiet at less power. A low noise level
+//! without silence therefore does not show the release, and the signs of an aerotow decide.
+//!
 //! The release of each other launch has only weak signs. No sign alone is sufficient: a tow can
 //! turn, fly level, or sink, and a glider can climb directly after the release. The detection
 //! therefore adds up the evidence of all signs over time. The weights come from a logistic
 //! regression on recorded aerotows with a known release.
 
+use super::engine::EngineDetection;
 use super::{Fix, MAX_GAP, MAX_SPEED, fix_before, seconds_between};
 use crate::topic::{FlightStateStatus, LaunchInProgress, LaunchMethod, LaunchMethodValue};
 use crate::{Sample, UtcInstant};
@@ -23,6 +29,14 @@ const WINCH_TIME: f64 = 90.;
 const WINCH_END_CLIMB: f64 = 1.5;
 /// The climb of a winch launch stops within seconds, so a short time base is sufficient.
 const WINCH_END_WINDOW: f64 = 5.;
+
+/// The longest time from the takeoff to the start of the engine run in a self-launch. A quiet engine
+/// needs full power for a high noise level.
+const ENGINE_START_DELAY: f64 = 5.;
+/// A lower share of the usual climb rate after the engine stop confirms the release of a self-launch.
+const ENGINE_STOP_CLIMB: f64 = 0.5;
+/// The longest time without the engine that can be a pause in a self-launch.
+const MAX_ENGINE_PAUSE: f64 = 60.;
 
 /// The time base of the climb rate and the ground speed. It suppresses gusts.
 const WINDOW: f64 = 10.;
@@ -61,6 +75,8 @@ pub struct LaunchDetection {
     takeoff: UtcInstant,
     /// The confirmed method.
     method: Option<LaunchMethodValue>,
+    /// Whether the engine of the glider runs, as far as the last fix shows.
+    has_engine_run: bool,
     release: Release,
 }
 
@@ -115,6 +131,7 @@ impl LaunchDetection {
         Self {
             takeoff,
             method: None,
+            has_engine_run: false,
             release,
         }
     }
@@ -122,10 +139,22 @@ impl LaunchDetection {
     /// Adds the next fix in the air.
     ///
     /// `fixes` are the last fixes up to `fix`. `turn_rate` is in degrees per second.
-    pub fn observe(&mut self, fixes: &VecDeque<Fix>, fix: &Fix, turn_rate: f64) {
+    pub fn observe(
+        &mut self,
+        fixes: &VecDeque<Fix>,
+        fix: &Fix,
+        turn_rate: f64,
+        engine: &EngineDetection,
+    ) {
         let Release::Pending(evidence) = &mut self.release else {
             return;
         };
+        let run = engine.run().filter(|(since, _)| match self.method {
+            Some(method) => method == LaunchMethodValue::SelfLaunch,
+            // A later engine run is noise on an aerotow.
+            None => seconds_between(self.takeoff, *since) <= ENGINE_START_DELAY,
+        });
+        self.has_engine_run = run.is_some();
         let Sample { utc, position, .. } = fix.sample;
         let Some((last_utc, last_position)) = evidence.last else {
             evidence.last = Some((utc, position));
@@ -163,6 +192,31 @@ impl LaunchDetection {
             }
             return;
         }
+        let climb = start.and_then(|start| start.climb_to(fix));
+        if let Some((_, status)) = run {
+            if status == FlightStateStatus::Confirmed {
+                self.method = Some(LaunchMethodValue::SelfLaunch);
+            }
+            evidence.sum = 0.;
+            evidence.since = utc;
+            if let Some((start, climb)) = start.zip(climb) {
+                evidence.usual.add(climb, start.speed_to(fix), interval);
+            }
+            return;
+        }
+        if self.method == Some(LaunchMethodValue::SelfLaunch)
+            && let Some(stop) = engine.silent_since()
+        {
+            let limit = ENGINE_STOP_CLIMB * evidence.usual.climb.max(MIN_USUAL_CLIMB);
+            let is_weak = climb.is_some_and(|climb| climb < limit);
+            if is_weak || seconds_between(stop, utc) >= MAX_ENGINE_PAUSE {
+                self.release = Release::Confirmed(stop);
+            } else {
+                evidence.sum = PROVISIONAL_EVIDENCE;
+                evidence.since = stop;
+            }
+            return;
+        }
         let is_usable = |start: &&Fix| {
             let time = seconds_between(self.takeoff, start.sample.utc) + WINDOW;
             time >= ACCELERATION_TIME && Some(start.sample.utc) > evidence.repeated
@@ -172,7 +226,7 @@ impl LaunchDetection {
         }
         if evidence.sum >= CONFIRMED_EVIDENCE {
             self.release = Release::Confirmed(evidence.since);
-            self.method = Some(LaunchMethodValue::Aerotow);
+            self.method.get_or_insert(LaunchMethodValue::Aerotow);
         }
     }
 
@@ -192,13 +246,17 @@ impl LaunchDetection {
         })
     }
 
-    /// Returns the confirmed method, or a provisional aerotow while the launch is visible.
+    /// Returns the confirmed method, or a provisional one while the launch is visible.
     pub fn method(&self) -> Option<LaunchMethod> {
         let is_visible = matches!(self.release, Release::Pending(_));
-        let aerotow =
-            is_visible.then_some((LaunchMethodValue::Aerotow, FlightStateStatus::Provisional));
+        let likely = if self.has_engine_run {
+            LaunchMethodValue::SelfLaunch
+        } else {
+            LaunchMethodValue::Aerotow
+        };
+        let provisional = is_visible.then_some((likely, FlightStateStatus::Provisional));
         let confirmed = self.method.zip(Some(FlightStateStatus::Confirmed));
-        let (value, status) = confirmed.or(aerotow)?;
+        let (value, status) = confirmed.or(provisional)?;
         Some(LaunchMethod { value, status })
     }
 

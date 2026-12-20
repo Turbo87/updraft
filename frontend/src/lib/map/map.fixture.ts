@@ -4,7 +4,7 @@ import type Map from './Map.svelte';
 
 import { FakeClient } from '#lib/client/fake.js';
 import { instrumentsFixture } from '#lib/instruments.fixture.js';
-import { metricUnits } from '#lib/settings.fixture.js';
+import { settingsFixture } from '#lib/settings.fixture.js';
 import { TrafficStore } from '#lib/stores/traffic.svelte.js';
 import { TrailStore } from '#lib/stores/trail.svelte.js';
 
@@ -19,15 +19,11 @@ export const MAP_WAIT_TIMEOUT = 5_000;
 
 export function mapProps(mapState: MapState) {
   return {
-    hillshadeDirection: 'fixed',
     instruments: instrumentsFixture(),
     mapState,
     traffic: new TrafficStore(),
-    relativeAltitudeDistance: 10_000,
-    trafficTrailMode: 'vario',
     trail: new TrailStore(new FakeClient()),
-    trailColorMode: 'relativeVario',
-    units: metricUnits,
+    settings: settingsFixture(),
     airspace: { generation: 0, sources: [] },
     testMode: true,
   } satisfies ComponentProps<typeof Map>;

@@ -8,7 +8,7 @@
   import { FakeClient } from '#lib/client/fake.js';
   import { instrumentsFixture } from '#lib/instruments.fixture.js';
   import { MapState } from '#lib/map-state.svelte.js';
-  import { metricUnits } from '#lib/settings.fixture.js';
+  import { settingsFixture } from '#lib/settings.fixture.js';
   import { TrafficStore } from '#lib/stores/traffic.svelte.js';
   import { trafficTarget } from '#lib/traffic.fixture.js';
   import { AIRSPACE_BROWSER_FIXTURE } from './airspace.fixture';
@@ -32,8 +32,6 @@
       stale: false,
     },
   });
-
-  const units = metricUnits;
 
   const traffic = new TrafficStore();
   const testMapState = new MapState();
@@ -100,10 +98,7 @@
     title: 'Map/Map',
     component: Map,
     args: {
-      hillshadeDirection: 'fixed',
-      relativeAltitudeDistance: 10_000,
-      trafficTrailMode: 'vario',
-      trailColorMode: 'relativeVario',
+      settings: settingsFixture(),
     },
     parameters: { layout: 'fullscreen' },
   });
@@ -124,7 +119,6 @@
     instruments: instrumentsFixture(),
     mapState: new MapState(),
     traffic,
-    units,
   }}
   {template}
 />
@@ -135,7 +129,6 @@
     instruments,
     mapState: new MapState(),
     traffic,
-    units,
   }}
   {template}
 />
@@ -149,7 +142,6 @@
     instruments,
     mapState: testMapState,
     traffic,
-    units,
     testMode: true,
     testAirspaceData: AIRSPACE_BROWSER_FIXTURE,
   }}
@@ -175,7 +167,6 @@
     traffic: new TrafficStore(),
     airspace: { generation: 0, sources: [] },
     instruments: instrumentsFixture(),
-    units,
     testMode: true,
     testWaypointData: arrivalFixture,
     waypoints: {

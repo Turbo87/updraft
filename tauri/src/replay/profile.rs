@@ -1,16 +1,18 @@
-//! Serves the altitudes of a replay for the graph in the replay bar.
+//! Serves the altitudes and the engine runs of a replay for the graph in the replay bar.
 
 use super::timeline::Timeline;
 use crate::modes::{ModeId, Modes};
 use crate::trail_resource::{empty_response, json_response, query_value};
 use serde::Serialize;
+use std::ops::Range;
 use std::sync::Arc;
 use std::time::Duration;
 use tauri::http::{Response, StatusCode};
 use tauri::{AppHandle, Manager};
 use updraft_replay::{AltitudePoint, AltitudeProfile};
 
-/// The time range and the altitudes of a complete file. All times are Unix milliseconds in UTC.
+/// The time range, the altitudes, and the engine runs of a complete file. All times are Unix
+/// milliseconds in UTC.
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ReplayProfile {
@@ -21,6 +23,8 @@ pub struct ReplayProfile {
     first_fix: Option<i64>,
     /// The altitudes from the first fix on.
     points: Vec<ProfilePoint>,
+    /// All confirmed engine runs in time order, also when the active aircraft has no engine.
+    engine_runs: Vec<ProfileEngineRun>,
 }
 
 #[derive(Debug, Serialize)]
@@ -31,18 +35,34 @@ struct ProfilePoint {
     altitude_meters: f64,
 }
 
+#[derive(Debug, Serialize)]
+struct ProfileEngineRun {
+    start: i64,
+    stop: i64,
+}
+
 impl ReplayProfile {
-    pub fn new(timeline: &Timeline, profile: &AltitudeProfile) -> Self {
+    /// `engine_runs` has the replay positions of each start and stop.
+    pub fn new(
+        timeline: &Timeline,
+        profile: &AltitudeProfile,
+        engine_runs: Vec<Range<Duration>>,
+    ) -> Self {
         let utc = |at: Duration| timeline.utc(at).unix_milliseconds();
         let point = |AltitudePoint { at, altitude }: &AltitudePoint| ProfilePoint {
             unix_milliseconds: utc(*at),
             altitude_meters: altitude.as_meters(),
+        };
+        let engine_run = |run: Range<Duration>| ProfileEngineRun {
+            start: utc(run.start),
+            stop: utc(run.end),
         };
         Self {
             start: utc(Duration::ZERO),
             end: utc(timeline.duration()),
             first_fix: profile.first_fix.map(utc),
             points: profile.points.iter().map(point).collect(),
+            engine_runs: engine_runs.into_iter().map(engine_run).collect(),
         }
     }
 }

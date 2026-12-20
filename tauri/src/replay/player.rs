@@ -1,5 +1,6 @@
 use super::timeline::{EventData, Timeline};
 use std::num::NonZeroU32;
+use std::sync::Arc;
 use std::time::Duration;
 use tokio::time::Instant;
 use updraft_core::{
@@ -30,7 +31,7 @@ const MAX_UNCONFIRMED: Duration = Duration::from_secs(10);
 /// file. The core therefore gets the same inputs at the same times in each playback.
 pub struct Player {
     file_name: String,
-    timeline: Timeline,
+    timeline: Arc<Timeline>,
     /// The devices of the core that deliver the data of the file, in the order of the timeline.
     device_ids: Vec<ExternalDeviceId>,
     /// The position of the last step.
@@ -105,7 +106,11 @@ pub enum PlayerData {
 
 impl Player {
     /// Creates a paused player at the start of the file.
-    pub fn new(file_name: String, timeline: Timeline, device_ids: Vec<ExternalDeviceId>) -> Self {
+    pub fn new(
+        file_name: String,
+        timeline: Arc<Timeline>,
+        device_ids: Vec<ExternalDeviceId>,
+    ) -> Self {
         Self {
             file_name,
             timeline,
@@ -379,7 +384,7 @@ mod tests {
         let timeline = Timeline::from(&replay);
         Player::new(
             "flight.nmea".to_owned(),
-            timeline,
+            Arc::new(timeline),
             vec![ExternalDeviceId(0)],
         )
     }
@@ -449,7 +454,11 @@ mod tests {
             ],
         };
         let device_ids = vec![ExternalDeviceId(7), ExternalDeviceId(8)];
-        let mut player = Player::new("recording.pcapng".to_owned(), timeline, device_ids);
+        let mut player = Player::new(
+            "recording.pcapng".to_owned(),
+            Arc::new(timeline),
+            device_ids,
+        );
         player.seek(START + 50);
 
         let steps = std::iter::from_fn(|| player.next_seek_step());

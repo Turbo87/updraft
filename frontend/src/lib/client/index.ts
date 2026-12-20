@@ -85,7 +85,7 @@ export type TerrainStatus = {
 };
 export type TerrainSubscription = { close(): Promise<void> };
 /** The layers of the weather view. */
-export type WeatherLayer = 'satellite';
+export type WeatherLayer = 'satellite' | 'rain';
 export type WeatherImage = {
   /** The UTC of the image. */
   unixMilliseconds: number;
@@ -120,9 +120,10 @@ export type WeatherLayerStatus = {
    * The reason why no newer tiles load, or `null` without a known problem.
    *
    * `offline` means that there is no network or that the server is not reachable. `unavailable`
-   * means that the server does not deliver the images.
+   * means that the server does not deliver the images. `noCoverage` means that the visible map is
+   * outside the area of the source.
    */
-  problem: 'offline' | 'unavailable' | null;
+  problem: 'offline' | 'unavailable' | 'noCoverage' | null;
 };
 export type WeatherLayerSubscription = { close(): Promise<void> };
 /** Terrain and glide values at a selected map position. */

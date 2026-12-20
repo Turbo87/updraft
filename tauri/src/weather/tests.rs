@@ -1,4 +1,5 @@
 use super::images::IMAGE_INTERVAL;
+use super::tiles::tiles_around;
 use super::*;
 use crate::test_support::{invoke, modes, spawn_driver};
 use crate::viewport::viewport;
@@ -21,12 +22,24 @@ const OWNSHIP: LatLon = LatLon {
     longitude_degrees: 9.5,
 };
 
-/// Answers the requests with the status, the media type, and the body that `answer` returns.
+/// Answers the requests with the status, the media type, and the body that `answer` returns for the
+/// request line.
 ///
 /// A request with the status 0 gets no answer.
 async fn server(
     answer: impl Fn(&str) -> (u16, &'static str, &'static str) + Send + 'static,
 ) -> Eumetview {
+    let url = listen(move |request| {
+        let (status, media_type, body) = answer(assert_some!(request.lines().next()));
+        (status, media_type, body.as_bytes())
+    });
+    assert_ok!(Eumetview::with_url(url.await))
+}
+
+/// Answers the requests as [`server()`], but with the complete request, and returns the URL.
+async fn listen(
+    answer: impl Fn(&str) -> (u16, &'static str, &'static [u8]) + Send + 'static,
+) -> String {
     let listener = assert_ok!(TcpListener::bind("127.0.0.1:0").await);
     let url = format!("http://{}", assert_ok!(listener.local_addr()));
     tokio::spawn(async move {
@@ -37,20 +50,19 @@ async fn server(
             while !request.ends_with(b"\r\n\r\n") {
                 request.push(assert_ok!(stream.read_u8().await));
             }
-            let request = assert_ok!(String::from_utf8(request));
-            let (status, media_type, body) = answer(assert_some!(request.lines().next()));
+            let (status, media_type, body) = answer(&assert_ok!(String::from_utf8(request)));
             if status == 0 {
                 unanswered.push(stream);
                 continue;
             }
             let length = body.len();
-            let response = format!(
-                "HTTP/1.1 {status} Response\r\nContent-Type: {media_type}\r\nContent-Length: {length}\r\nConnection: close\r\n\r\n{body}"
+            let head = format!(
+                "HTTP/1.1 {status} Response\r\nContent-Type: {media_type}\r\nETag: \"1\"\r\nContent-Length: {length}\r\nConnection: close\r\n\r\n"
             );
-            assert_ok!(stream.write_all(response.as_bytes()).await);
+            assert_ok!(stream.write_all(&[head.as_bytes(), body].concat()).await);
         }
     });
-    assert_ok!(Eumetview::with_url(url))
+    url
 }
 
 const CAPABILITIES: (u16, &str, &str) = (
@@ -87,6 +99,17 @@ async fn image_server(
     (eumetview.await, requests)
 }
 
+impl From<Eumetview> for Source {
+    fn from(eumetview: Eumetview) -> Self {
+        Self::Eumetview(eumetview)
+    }
+}
+
+fn layers(satellite: Arc<LayerService>) -> WeatherLayers {
+    let rain = assert_ok!(LayerService::new(Layer::Rain));
+    WeatherLayers::new(satellite, Arc::new(rain))
+}
+
 fn driver() -> DriverHandle {
     spawn_driver(
         SettingsSnapshot::default(),
@@ -96,11 +119,11 @@ fn driver() -> DriverHandle {
 
 /// Starts a service without an open view. It stores the images in `directory`.
 fn start(
-    eumetview: Eumetview,
+    source: impl Into<Source>,
     network: &watch::Sender<NetworkState>,
     directory: &TempDir,
 ) -> (Arc<LayerService>, Arc<Modes>) {
-    let service = Arc::new(LayerService::with_server(eumetview));
+    let service = Arc::new(LayerService::with_source(source.into()));
     let driver = driver();
     let database = directory.path().join("satellite.sqlite");
     let mut loader = Loader::new(service.clone(), &driver, network.subscribe(), database);
@@ -335,7 +358,7 @@ async fn loads_no_past_images_when_background_loading_is_off() {
 #[tokio::test]
 async fn loads_the_selected_image_before_the_newest_one() {
     let newest = recent_time();
-    let service = Arc::new(assert_ok!(LayerService::new()));
+    let service = Arc::new(assert_ok!(LayerService::new(Layer::Satellite)));
     let modes = modes(driver());
     let network = watch::Sender::new(NetworkState::Unknown);
     let mut loader = Loader::new(
@@ -399,7 +422,7 @@ async fn reports_the_gaps_of_the_selected_image() {
 
 #[tokio::test]
 async fn an_old_selection_moves_to_the_oldest_past_image() {
-    let service = assert_ok!(LayerService::new());
+    let service = assert_ok!(LayerService::new(Layer::Satellite));
     let tile = Tile { x: 67, y: 43 };
     let image = TileImage {
         media_type: "image/jpeg".into(),
@@ -543,10 +566,10 @@ async fn an_unreachable_server_is_offline() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn the_viewport_command_opens_and_closes_the_view() {
-    let service = Arc::new(assert_ok!(LayerService::new()));
+    let service = Arc::new(assert_ok!(LayerService::new(Layer::Satellite)));
     let app = assert_ok!(
         tauri::test::mock_builder()
-            .manage(WeatherLayers::new(service.clone()))
+            .manage(layers(service.clone()))
             .manage(modes(driver()))
             .invoke_handler(tauri::generate_handler![
                 select_weather_image,
@@ -610,7 +633,7 @@ async fn the_viewport_command_opens_and_closes_the_view() {
 
 #[test]
 fn serves_loaded_tiles() {
-    let service = Arc::new(assert_ok!(LayerService::new()));
+    let service = Arc::new(assert_ok!(LayerService::new(Layer::Satellite)));
     let tile = Tile { x: 67, y: 43 };
     let image = TileImage {
         media_type: "image/jpeg".into(),
@@ -619,7 +642,7 @@ fn serves_loaded_tiles() {
     let time = NEWEST;
     service.images().insert(ImageTile { time, tile }, image);
     let app = tauri::test::mock_app();
-    app.manage(WeatherLayers::new(service));
+    app.manage(layers(service));
 
     let get = |path: &str| weather_resource_response(app.handle(), Layer::Satellite, path);
     let milliseconds = NEWEST.unix_timestamp() * 1000;
@@ -634,4 +657,134 @@ fn serves_loaded_tiles() {
     for path in ["", "now/67/43", "0/67", "0/67/43/1", "0/-1/43"] {
         assert_eq!(get(path).status(), StatusCode::BAD_REQUEST, "{path}");
     }
+}
+
+const OPERA_HEADER: &[u8] = include_bytes!("../../../testdata/opera/header.bin");
+const OPERA_BLOCK: &[u8] = include_bytes!("../../../testdata/opera/block_3_7.bin");
+/// The tile of [`OPERA_BLOCK`].
+const RAIN_TILE: Tile = Tile { x: 3, y: 7 };
+
+/// Answers a request for the header or the block 3/7 of any OPERA file.
+fn opera_answer(request: &str) -> (u16, &'static str, &'static [u8]) {
+    let body = if request.contains("range: bytes=0-8191\r\n") {
+        OPERA_HEADER
+    } else if request.contains("range: bytes=3948428-3969648\r\n") {
+        OPERA_BLOCK
+    } else {
+        return (416, "text/xml", b"");
+    };
+    (206, "binary/octet-stream", body)
+}
+
+fn opera(hosts: &[&str]) -> Opera {
+    let hosts = hosts.iter().map(|host| String::from(*host));
+    assert_ok!(Opera::with_hosts(hosts.collect()))
+}
+
+fn age(time: OffsetDateTime) -> time::Duration {
+    OffsetDateTime::now_utc() - time
+}
+
+#[tokio::test]
+async fn loads_rain_from_the_second_host_when_the_first_one_fails() {
+    let failing = listen(|_| (503, "text/xml", b"")).await;
+    let working = listen(opera_answer).await;
+    let directory = assert_ok!(tempfile::tempdir());
+    let network = watch::Sender::new(NetworkState::Unknown);
+    let source = Source::Opera(opera(&[&failing, &working]));
+    let (service, modes) = start(source, &network, &directory);
+    service.view.send_replace(Some(OpenView {
+        page: modes.page(),
+        viewport: assert_ok!(viewport([8., 41., 9., 41.5])),
+        selected: None,
+    }));
+
+    let status = wait_for(&service, |status| status.image.is_some()).await;
+
+    let image = assert_some!(status.image);
+    let expected = ShownTile {
+        x: 3,
+        y: 7,
+        bounds: Opera::bounds(RAIN_TILE),
+    };
+    assert_eq!(image.tiles, [expected]);
+    assert_eq!(image.unix_milliseconds % (5 * 60 * 1000), 0);
+    let time = assert_ok!(image_time(image.unix_milliseconds));
+    let tile = RAIN_TILE;
+    let image = assert_some!(service.images().get(ImageTile { time, tile }).cloned());
+    assert_eq!(image.media_type, "image/png");
+    assert!(image.bytes.starts_with(b"\x89PNG"));
+}
+
+#[tokio::test]
+async fn looks_for_older_rain_images_until_the_server_has_one() {
+    let (sender, mut requests) = unbounded_channel();
+    let host = listen(move |request| {
+        let path = assert_some!(request.split(' ').nth(1)).to_owned();
+        let _ = sender.send(path);
+        match sender.is_closed() {
+            true => opera_answer(request),
+            false => (404, "text/xml", b""),
+        }
+    })
+    .await;
+    let opera = opera(&[&host]);
+    assert_err!(opera.newest_time(false).await);
+    let mut paths = Vec::new();
+    while let Ok(path) = requests.try_recv() {
+        paths.push(path);
+    }
+    // The background loads only every second image.
+    assert_le!(5, paths.len());
+    assert_le!(paths.len(), 6);
+    assert!(paths.iter().all(|path| path.contains("0@0@DBZH.tiff")));
+
+    drop(requests);
+    let newest = assert_ok!(opera.newest_time(true).await);
+    assert_le!(time::Duration::minutes(4), age(newest));
+    assert_le!(age(newest), time::Duration::minutes(10));
+}
+
+#[tokio::test]
+async fn reads_the_layout_again_after_the_server_replaced_the_file() {
+    let replaced = std::sync::atomic::AtomicBool::new(true);
+    let host = listen(move |request| {
+        let condition = request.contains("if-match: \"1\"\r\n");
+        if condition && replaced.swap(false, std::sync::atomic::Ordering::Relaxed) {
+            return (412, "text/xml", b"");
+        }
+        opera_answer(request)
+    })
+    .await;
+    let opera = opera(&[&host]);
+    let time = NEWEST;
+    let tile = ImageTile {
+        time,
+        tile: RAIN_TILE,
+    };
+    assert_err!(opera.tile(tile).await);
+    assert_ok!(opera.tile(tile).await);
+}
+
+#[tokio::test]
+async fn reports_a_map_without_radar_coverage() {
+    let (sender, mut requests) = unbounded_channel();
+    let host = listen(move |request| {
+        let _ = sender.send(());
+        opera_answer(request)
+    })
+    .await;
+    let directory = assert_ok!(tempfile::tempdir());
+    let network = watch::Sender::new(NetworkState::Unknown);
+    let (service, modes) = start(Source::Opera(opera(&[&host])), &network, &directory);
+    service.view.send_replace(Some(OpenView {
+        page: modes.page(),
+        viewport: assert_ok!(viewport([17., -24., 19., -22.])),
+        selected: None,
+    }));
+
+    let status = wait_for(&service, |status| status.problem.is_some()).await;
+
+    assert_eq!(status.problem, Some(LayerProblem::NoCoverage));
+    assert_err!(requests.try_recv());
 }

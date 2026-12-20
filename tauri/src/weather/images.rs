@@ -11,13 +11,16 @@ const PAST_IMAGES: i32 = 12;
 
 /// Returns the times of the past images that the pilot can select, the newest one first.
 ///
-/// These are the images from the 2 hours before the image of the time `newest`, without the images
-/// that the app deletes because of their age.
+/// These are the 12 images before the image of the time `newest` at full 10 minutes, without the
+/// images that the app deletes because of their age.
 pub fn past_times(
     newest: OffsetDateTime,
     now: OffsetDateTime,
 ) -> impl DoubleEndedIterator<Item = OffsetDateTime> {
-    let times = (1..=PAST_IMAGES).map(move |index| newest - IMAGE_INTERVAL * index);
+    let interval = IMAGE_INTERVAL.whole_seconds();
+    let since_past = (newest.unix_timestamp() - 1).rem_euclid(interval) + 1;
+    let last = newest - Duration::seconds(since_past);
+    let times = (0..PAST_IMAGES).map(move |index| last - IMAGE_INTERVAL * index);
     times.filter(move |time| now - *time <= MAX_AGE)
 }
 
@@ -381,6 +384,17 @@ mod tests {
             let mut images = stored(&times, complete);
             images.update(None, &WantedTiles::default(), NOW);
             assert_some_eq!(images.shown(), expected);
+        }
+    }
+
+    /// The images of all layers must have the same times.
+    #[test]
+    fn past_images_have_full_10_minutes() {
+        for newest in [NEW + Duration::minutes(5), NEW + IMAGE_INTERVAL] {
+            let times: Vec<_> = past_times(newest, newest).collect();
+            assert_eq!(times.len(), 12);
+            assert_eq!(times[0], NEW);
+            assert_eq!(times[11], NEW - IMAGE_INTERVAL * 11);
         }
     }
 

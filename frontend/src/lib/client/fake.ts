@@ -226,7 +226,7 @@ export class FakeClient implements UpdraftClient {
   #enrouteDownloads: EnrouteDownloadStatus[] = [];
   #enrouteDownloadsListeners = new Set<(status: EnrouteDownloadStatus[]) => void>();
 
-  readonly weatherLayers = { satellite: new FakeWeatherLayer() };
+  readonly weatherLayers = { satellite: new FakeWeatherLayer(), rain: new FakeWeatherLayer() };
   #terrain: TerrainStatus = { generation: 0, sources: [] };
   #terrainListeners = new Set<(status: TerrainStatus) => void>();
 

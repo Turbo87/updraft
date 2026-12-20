@@ -5641,6 +5641,7 @@ dependencies = [
  "updraft_flarmnet",
  "updraft_geo",
  "updraft_nmea",
+ "updraft_opera",
  "updraft_replay",
  "updraft_terrain",
  "updraft_units",

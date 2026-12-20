@@ -235,11 +235,14 @@ The shell owns the files that the app downloads, and their storage, requests, an
 - `ogn` requests [OGN traffic](product/traffic.md#ogn-requests) for the visible map and the
   ownship position. Each response becomes one `OgnTraffic` input, and the core merges the
   reports with direct traffic.
-- `weather` loads the [satellite images](product/weather.md#satellite-images) and stores them in
-  `satellite.sqlite` in the app data directory. A setting selects whether it also loads images while
-  the weather view is closed. It serves the loaded tiles from memory under
-  `updraft://localhost/satellite/`. A separate status channel tells the frontend which images it can
-  show and which tiles they have.
+- `weather` loads the [satellite images](product/weather.md#satellite-images) and the
+  [rain](product/weather.md#rain). Each layer has its own loader, source, and tile grid, and stores
+  its tiles in `satellite.sqlite` or `rain.sqlite` in the app data directory. A setting selects
+  whether both also load images while the weather view is closed. The shell serves the loaded tiles
+  from memory under `updraft://localhost/satellite/` and `updraft://localhost/rain/`. One status
+  channel for each layer tells the frontend which images it can show, and which tiles they have with
+  their position. The synchronous `updraft_opera` crate reads and renders the rain radar files on a
+  blocking worker.
 
 These rules apply to the basemaps and the terrain:
 

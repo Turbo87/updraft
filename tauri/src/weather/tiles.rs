@@ -17,7 +17,9 @@ const HALF_WORLD_METERS: f64 = 20_037_508.342_789_244;
 /// Protects the server from a very large or tilted map.
 const MAX_VISIBLE_TILES: usize = 64;
 
-/// A map tile at [`ZOOM`].
+/// The position of a tile in the grid of its layer.
+///
+/// For satellite images, this is a map tile at [`ZOOM`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Tile {
     pub x: u32,

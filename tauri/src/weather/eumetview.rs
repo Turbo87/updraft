@@ -81,18 +81,6 @@ impl Eumetview {
     }
 }
 
-/// Returns whether a request failed without a response from the server.
-pub fn is_unreachable(error: &anyhow::Error) -> bool {
-    let error = error.downcast_ref::<reqwest::Error>();
-    error.is_some_and(|error| error.status().is_none())
-}
-
-/// Returns whether a request had no complete response in time.
-pub fn is_timeout(error: &anyhow::Error) -> bool {
-    let error = error.downcast_ref::<reqwest::Error>();
-    error.is_some_and(reqwest::Error::is_timeout)
-}
-
 /// Reads the default of the time dimension, which is the newest time.
 fn parse_newest_time(capabilities: &str) -> Result<OffsetDateTime> {
     let dimension = capabilities

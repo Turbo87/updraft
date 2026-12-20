@@ -116,7 +116,7 @@
     console.warn('Could not control the replay', error);
   }
 
-  const weatherOpen = $derived(mapState.satelliteImage !== undefined);
+  const weatherOpen = $derived(mapState.weatherImages !== undefined);
   const dumping = $derived(glidePerformance.dump?.running ?? false);
   const infoboxes = $derived(flightInfoboxes(instruments, units));
 </script>

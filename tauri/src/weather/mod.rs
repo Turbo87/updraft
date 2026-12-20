@@ -2,6 +2,8 @@
 
 mod eumetview;
 mod images;
+mod opera;
+mod source;
 mod storage;
 mod tiles;
 
@@ -11,9 +13,11 @@ use crate::enroute::subscriptions::StatusChannels;
 use crate::modes::Modes;
 use crate::page::Page;
 use anyhow::Result;
-use eumetview::{Eumetview, is_timeout, is_unreachable};
+use eumetview::Eumetview;
 use images::{ImageTile, LayerImages, TileImage, WantedTiles, past_times};
+use opera::Opera;
 use serde::{Deserialize, Serialize};
+use source::{Source, is_timeout, is_unreachable};
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, MutexGuard};
@@ -21,7 +25,7 @@ use std::time::Duration;
 use tauri::http::{Response, StatusCode, header};
 use tauri::ipc::Channel;
 use tauri::{AppHandle, Manager};
-use tiles::{Tile, tiles_around, visible_tiles};
+use tiles::Tile;
 use time::OffsetDateTime;
 use time::error::ComponentRange;
 use tokio::sync::watch;
@@ -30,20 +34,22 @@ use tokio::time::Instant;
 use updraft_core::{LatLon, Topic};
 use updraft_geo::BoundingBox;
 
-/// EUMETView limits the request rate, and its exact limit is not known.
+/// EUMETView limits the request rate, and its exact limit is not known. Each layer has its own
+/// requests.
 const MAX_PARALLEL_REQUESTS: usize = 4;
 /// The pause of all requests after the server was not reachable.
 const UNREACHABLE_PAUSE: Duration = Duration::from_secs(10);
 /// The time before the app repeats a request that the server did not answer correctly.
 const REFUSED_PAUSE: Duration = Duration::from_secs(60);
-/// The time between two requests for the time of the newest image.
-const CHECK_INTERVAL: Duration = Duration::from_secs(5 * 60);
 
 /// A layer of the weather view.
 #[derive(Clone, Copy, Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum Layer {
+    /// The clouds in visible light from EUMETView.
     Satellite,
+    /// The rain radar from OPERA.
+    Rain,
 }
 
 /// The images of a layer that the weather view can show.
@@ -106,6 +112,8 @@ enum LayerProblem {
     Offline,
     /// The server does not deliver the images.
     Unavailable,
+    /// The visible map is outside the area of the source.
+    NoCoverage,
 }
 
 /// The weather view while it is open.
@@ -118,7 +126,7 @@ struct OpenView {
 
 /// The loaded images of a layer and the inputs that select the tiles.
 pub struct LayerService {
-    eumetview: Eumetview,
+    source: Source,
     view: watch::Sender<Option<OpenView>>,
     images: Mutex<LayerImages>,
     status: watch::Sender<LayerStatus>,
@@ -128,13 +136,17 @@ impl LayerService {
     /// # Errors
     ///
     /// Returns an error when the HTTP client cannot start.
-    pub fn new() -> Result<Self> {
-        Ok(Self::with_server(Eumetview::new()?))
+    pub fn new(layer: Layer) -> Result<Self> {
+        let source = match layer {
+            Layer::Satellite => Source::Eumetview(Eumetview::new()?),
+            Layer::Rain => Source::Opera(Opera::new()?),
+        };
+        Ok(Self::with_source(source))
     }
 
-    fn with_server(eumetview: Eumetview) -> Self {
+    fn with_source(source: Source) -> Self {
         Self {
-            eumetview,
+            source,
             view: watch::Sender::new(None),
             images: Mutex::default(),
             status: watch::Sender::default(),
@@ -205,7 +217,8 @@ struct Loader {
     /// The requests that failed, with the time at which the app repeats them.
     refused: HashMap<Request, Instant>,
     newest: Option<OffsetDateTime>,
-    next_check: Instant,
+    /// The time of the last answer with the time of the newest image.
+    last_check: Option<Instant>,
     paused_until: Instant,
     problem: Option<LayerProblem>,
 }
@@ -242,7 +255,7 @@ impl Loader {
             pending: HashSet::new(),
             refused: HashMap::new(),
             newest: None,
-            next_check: Instant::now(),
+            last_check: None,
             paused_until: Instant::now(),
             problem: None,
         }
@@ -291,12 +304,16 @@ impl Loader {
 
     /// Returns `None` while no images are necessary.
     fn wanted_tiles(&self) -> Option<WantedTiles> {
-        let visible = self.service.viewport().map(visible_tiles);
+        let source = &self.service.source;
+        let viewport = self.service.viewport();
+        let visible = viewport.map(|viewport| source.visible_tiles(viewport));
         if visible.is_none() && !*self.background_loading.borrow() {
             return None;
         }
         let visible = visible.unwrap_or_default();
-        let ownship = self.ownship.borrow().map(tiles_around).unwrap_or_default();
+        let ownship = self.ownship.borrow();
+        let ownship = ownship.map(|ownship| source.tiles_around(ownship));
+        let ownship = ownship.unwrap_or_default();
         let wanted = WantedTiles { ownship, visible };
         (!wanted.ownship.is_empty() || !wanted.visible.is_empty()).then_some(wanted)
     }
@@ -307,7 +324,7 @@ impl Loader {
         if now < self.paused_until {
             return;
         }
-        if now >= self.next_check {
+        if self.next_check().is_none_or(|next_check| now >= next_check) {
             self.start(Request::NewestTime);
         }
         for tile in self.missing_tiles(wanted) {
@@ -354,12 +371,13 @@ impl Loader {
         if self.refused.contains_key(&request) || !self.pending.insert(request) {
             return;
         }
-        let eumetview = self.service.eumetview.clone();
+        let source = self.service.source.clone();
+        let view_open = self.service.viewport().is_some();
         self.running.spawn(async move {
             let result = match request {
-                Request::NewestTime => eumetview.newest_time().await.map(Answer::NewestTime),
+                Request::NewestTime => source.newest_time(view_open).await.map(Answer::NewestTime),
                 Request::Tile(tile) => {
-                    let image = eumetview.tile(tile).await;
+                    let image = source.tile(tile).await;
                     image.map(|image| Answer::Tile(tile, image))
                 }
             };
@@ -372,7 +390,7 @@ impl Loader {
         let now = Instant::now();
         match result {
             Ok(Answer::NewestTime(time)) => {
-                self.next_check = now + CHECK_INTERVAL;
+                self.last_check = Some(now);
                 // The server can report an older time than before, also before the last restart.
                 let stored = self.service.images().newest();
                 self.newest = self.newest.max(stored).max(Some(time));
@@ -426,7 +444,7 @@ impl Loader {
                 .map(|tile| ShownTile {
                     x: tile.x,
                     y: tile.y,
-                    bounds: tile.bounds(),
+                    bounds: self.service.source.bounds(tile),
                 })
                 .collect(),
         };
@@ -443,9 +461,12 @@ impl Loader {
         });
         let past_images = past.collect();
         drop(images);
-        let problem = match online {
+        let viewport = self.service.viewport();
+        let covers = |viewport| !self.service.source.visible_tiles(viewport).is_empty();
+        let problem = match viewport.is_none_or(covers) {
+            false => Some(LayerProblem::NoCoverage),
+            true if !online => Some(LayerProblem::Offline),
             true => self.problem,
-            false => Some(LayerProblem::Offline),
         };
         let status = LayerStatus {
             image,
@@ -473,15 +494,27 @@ impl Loader {
     fn next_wake(&self) -> Instant {
         let now = Instant::now();
         let times = self.refused.values().copied();
-        let times = times.chain([self.next_check, self.paused_until]);
+        let times = times.chain(self.next_check()).chain([self.paused_until]);
         let next = times.filter(|time| *time > now).min();
-        next.unwrap_or(now + CHECK_INTERVAL)
+        next.unwrap_or_else(|| now + self.check_interval())
+    }
+
+    /// Returns when the next request for the time of the newest image is due, or `None` before the
+    /// first answer.
+    fn next_check(&self) -> Option<Instant> {
+        Some(self.last_check? + self.check_interval())
+    }
+
+    fn check_interval(&self) -> Duration {
+        let view_open = self.service.viewport().is_some();
+        self.service.source.check_interval(view_open)
     }
 }
 
 /// The services and the status channels of all layers.
 pub struct WeatherLayers {
     satellite: ManagedLayer,
+    rain: ManagedLayer,
 }
 
 struct ManagedLayer {
@@ -490,15 +523,17 @@ struct ManagedLayer {
 }
 
 impl WeatherLayers {
-    pub fn new(satellite: Arc<LayerService>) -> Self {
+    pub fn new(satellite: Arc<LayerService>, rain: Arc<LayerService>) -> Self {
         Self {
             satellite: ManagedLayer::new(satellite),
+            rain: ManagedLayer::new(rain),
         }
     }
 
     fn get(&self, layer: Layer) -> &ManagedLayer {
         match layer {
             Layer::Satellite => &self.satellite,
+            Layer::Rain => &self.rain,
         }
     }
 }

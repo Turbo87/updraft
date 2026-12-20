@@ -443,10 +443,12 @@ pub fn run() {
             let ogn = Arc::new(ogn::OgnService::default());
             app.manage(ogn.clone());
             ogn.start(handle.clone(), network.subscribe());
-            let satellite = Arc::new(weather::LayerService::new()?);
-            app.manage(weather::WeatherLayers::new(satellite.clone()));
-            let satellite_path = data_directory.join("satellite.sqlite");
-            satellite.start(&handle, network.subscribe(), satellite_path);
+            let satellite = Arc::new(weather::LayerService::new(weather::Layer::Satellite)?);
+            let rain = Arc::new(weather::LayerService::new(weather::Layer::Rain)?);
+            app.manage(weather::WeatherLayers::new(satellite.clone(), rain.clone()));
+            for (layer, file) in [(satellite, "satellite.sqlite"), (rain, "rain.sqlite")] {
+                layer.start(&handle, network.subscribe(), data_directory.join(file));
+            }
             app.manage(waypoints::arrival_stream::ArrivalStreams::default());
             app.manage(file_picker);
             app.manage(data_import::DataImportState::default());

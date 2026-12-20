@@ -56,7 +56,7 @@ it.each([
   vi.spyOn(console, 'error').mockImplementation(() => {});
   let mapState = new MapState();
   mapState.zoom = 6;
-  mapState.satelliteImage = OLD;
+  mapState.weatherImages = { satellite: OLD, rain: null };
   await render(MapComponent, mapProps(mapState));
   await vi.waitFor(() => expect(mapState.map).toBeDefined(), MAP_WAIT_TIMEOUT);
   let map = mapState.map!;
@@ -70,7 +70,7 @@ it.each([
   let before = frames.at(-1)!;
 
   frames = [];
-  mapState.satelliteImage = NEW;
+  mapState.weatherImages = { satellite: NEW, rain: null };
   let firstTile = `satellite-${NEW.unixMilliseconds}-66-43`;
   await vi.waitFor(() => expect(map.getSource(firstTile)?.loaded()).toBe(true), MAP_WAIT_TIMEOUT);
   for (let count = 0; count < 3; count++) {

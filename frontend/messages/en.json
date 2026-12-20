@@ -981,8 +981,11 @@
   "replay_devices_locked_hint": "The replay does not use your devices. Stop the replay to change them.",
   "weather_heading": "Weather",
   "weather_close": "Close weather",
-  "weather_image_time": "Time of the satellite image",
+  "weather_image_time": "Time of the images",
+  "weather_satellite": "Satellite",
+  "weather_rain": "Rain",
   "weather_loading": "Loading",
   "weather_no_image": "No image",
+  "weather_no_coverage": "No radar coverage",
   "weather_offline": "Offline"
 }

@@ -52,6 +52,13 @@ pub fn handle_updraft_uri<R: tauri::Runtime>(
                 &path["/satellite/".len()..],
             ));
         }
+        path if path.starts_with("/rain/") => {
+            respond(weather_resource_response(
+                &app,
+                Layer::Rain,
+                &path["/rain/".len()..],
+            ));
+        }
         path if path.starts_with("/terrain/") => {
             let path = path["/terrain/".len()..].to_owned();
             spawn_response(terrain_resource_response(app, path), respond);

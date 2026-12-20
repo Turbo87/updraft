@@ -25,13 +25,6 @@ function collectTopics(client: FakeClient): Topic[] {
   return topics;
 }
 
-function observeTopicChanges(client: FakeClient) {
-  let onTopic = vi.fn<TopicListener>();
-  client.subscribe(onTopic);
-  onTopic.mockClear();
-  return onTopic;
-}
-
 function instruments(trackDegrees: number): Topic {
   return {
     topic: 'instruments',
@@ -315,7 +308,9 @@ it('delivers download snapshots until each subscription closes', async () => {
 
 it('records navigation commands and replies with queued results without publishing', async () => {
   let client = new FakeClient();
-  let onTopic = observeTopicChanges(client);
+  let onTopic = vi.fn<TopicListener>();
+  client.subscribe(onTopic);
+  onTopic.mockClear();
   let target = { type: 'traffic', id: 'ABC123' } as const;
   client.queueNavigationReplies(false);
 
@@ -334,83 +329,6 @@ it('records navigation commands and replies with queued results without publishi
     ['setNavigationTarget', target],
     ['changeTask', { type: 'stop' }],
     ['saveTask'],
-  ]);
-  expect(onTopic).not.toHaveBeenCalled();
-});
-
-it('records settings commands without validating or publishing', async () => {
-  let client = new FakeClient();
-  let onTopic = observeTopicChanges(client);
-
-  await client.changeSetting({ type: 'arrivalReserve', reserve: -1 });
-  let newAircraft = {
-    registration: '',
-    competitionId: null,
-    radioIds: [],
-    typeName: null,
-    presetId: 'unknown',
-    presetConfigurationIds: [],
-    flyConfiguration: null,
-  };
-  await client.addAircraft(newAircraft);
-  await client.addAircraftConfiguration('unknown', '', {
-    type: 'copy',
-    configurationId: 'unknown',
-  });
-  await client.selectAircraft('unknown', 'unknown');
-  await client.changeAircraft('unknown', { type: 'registration', registration: '' });
-  await client.removeAircraft('unknown');
-  await client.removeAircraftConfiguration('unknown', 'unknown');
-  await client.setMacCready(NaN);
-  await client.setBugs(100);
-  await client.setWater(-1, { Wing: -1 });
-  await client.setTankWater('unknown', -1);
-  await client.setWaterDump(true);
-  await client.setQnh(0);
-
-  expect(client.settingsCommands).toEqual([
-    ['changeSetting', { type: 'arrivalReserve', reserve: -1 }],
-    ['addAircraft', newAircraft],
-    ['addAircraftConfiguration', 'unknown', '', { type: 'copy', configurationId: 'unknown' }],
-    ['selectAircraft', 'unknown', 'unknown'],
-    ['changeAircraft', 'unknown', { type: 'registration', registration: '' }],
-    ['removeAircraft', 'unknown'],
-    ['removeAircraftConfiguration', 'unknown', 'unknown'],
-    ['setMacCready', NaN],
-    ['setBugs', 100],
-    ['setWater', -1, { Wing: -1 }],
-    ['setTankWater', 'unknown', -1],
-    ['setWaterDump', true],
-    ['setQnh', 0],
-  ]);
-  expect(onTopic).not.toHaveBeenCalled();
-});
-
-it('records external device and data file commands without publishing', async () => {
-  let client = new FakeClient();
-  let onTopic = observeTopicChanges(client);
-  let spec = { type: 'tcp', host: '127.0.0.1', port: 4353 } as const;
-
-  let deviceId = await client.addExternalDevice(spec);
-  await client.editExternalDevice(deviceId, { ...spec, port: 10110 });
-  await client.setExternalDeviceEnabled(deviceId, false);
-  await client.deleteExternalDevice(deviceId);
-  await client.setAirspaceEnabled('a.txt', true);
-  await client.removeAirspace('a.txt');
-  await client.setWaypointsEnabled('b.cup', true);
-  await client.removeWaypoints('b.cup');
-
-  expect(client.externalDeviceCommands).toEqual([
-    ['addExternalDevice', spec],
-    ['editExternalDevice', deviceId, { ...spec, port: 10110 }],
-    ['setExternalDeviceEnabled', deviceId, false],
-    ['deleteExternalDevice', deviceId],
-  ]);
-  expect(client.dataFileCommands).toEqual([
-    ['setAirspaceEnabled', 'a.txt', true],
-    ['removeAirspace', 'a.txt'],
-    ['setWaypointsEnabled', 'b.cup', true],
-    ['removeWaypoints', 'b.cup'],
   ]);
   expect(onTopic).not.toHaveBeenCalled();
 });

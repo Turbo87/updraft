@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import type { GeoJSONSourceSpecification } from 'maplibre-gl';
-import type { AppContext } from '#lib/app-context';
+import type { AppState } from '#lib/app-state.svelte';
 import type {
   AirspaceDistance,
   BasemapStatus,
@@ -28,7 +28,7 @@ import { test as base } from '@playwright/test';
 
 declare global {
   interface Window {
-    __updraftApp?: AppContext;
+    __updraftApp?: AppState;
     __updraftFake?: FakeClient;
     __updraftTestAirspaceData?: GeoJSONSourceSpecification['data'];
     __updraftTestWaypointData?: GeoJSONSourceSpecification['data'];

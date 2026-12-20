@@ -235,10 +235,13 @@ impl Core {
                 self.recent_targets.clone(),
             )));
         }
-        let task = self.task.snapshot();
-        if before.task != task {
+        let task = if self.task.is_published_as(&before.task) {
+            before.task
+        } else {
+            let task = self.task.snapshot();
             update.effects.push(Effect::Emit(Topic::Task(task.clone())));
-        }
+            task
+        };
         let pinned_targets = self.pinned_targets();
         if before.pinned_targets != pinned_targets {
             let topic = Topic::PinnedTargets(pinned_targets.clone());

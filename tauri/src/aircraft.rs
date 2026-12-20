@@ -1,3 +1,4 @@
+use crate::json_file;
 use crate::modes::{AllModes, CommandMode, Modes, SharedSetup};
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -13,6 +14,18 @@ use uuid::Uuid;
 
 const FILE_NAME: &str = "aircraft.json";
 
+/// The fields that one invalid value makes unusable as a whole.
+const SETS: &[&str] = &[
+    "centerOfGravityLimits",
+    "equipment",
+    "flaps",
+    "polar",
+    "stallSpeed",
+    "trimBallast",
+    "vne",
+    "waterTanks",
+];
+
 /// The file that stores all aircraft and the active selection.
 #[derive(Clone, Debug)]
 pub struct AircraftFile {
@@ -26,13 +39,14 @@ impl AircraftFile {
         }
     }
 
-    /// Loads the aircraft, or creates the example aircraft without a usable
-    /// file.
+    /// Loads the aircraft, or creates the example aircraft without a usable one in the file.
     ///
-    /// This renames an unreadable file to `aircraft.json.broken`, so that the
-    /// next write does not destroy the data that the pilot entered.
+    /// An invalid value counts as missing. [`SETS`] lists the fields that are then missing as a
+    /// whole.
     pub fn load(&self) -> AircraftProfiles {
-        if let Some(profiles) = crate::json_file::load_or_rename(&self.path, "aircraft") {
+        let json = json_file::read(&self.path, "aircraft");
+        let profiles = json.and_then(|json| json_file::parse_with_sets(json, "aircraft", SETS));
+        if let Some(profiles) = profiles {
             self.warn_about_unknown_presets(&profiles);
             return profiles;
         }
@@ -55,7 +69,7 @@ impl AircraftFile {
     }
 
     pub fn writer(self) -> impl Fn(AircraftProfiles) + Send + 'static {
-        crate::json_file::writer(self.path, "aircraft")
+        json_file::writer(self.path, "aircraft")
     }
 }
 
@@ -297,10 +311,9 @@ async fn check_in_all_modes<E: std::error::Error>(
 mod tests {
     use super::*;
     use crate::driver::{Callbacks, Driver, StoredState};
-    use crate::json_file;
     use crate::test_support::{example_aircraft, invoke, spawn_driver};
     use claims::{assert_err, assert_ok, assert_some};
-    use serde_json::json;
+    use serde_json::{Value, json};
     use std::path::Path;
     use std::sync::Arc;
     use std::time::Duration;
@@ -354,22 +367,157 @@ mod tests {
         assert!(!logs_contain("WARN"));
     }
 
+    /// Loads a file with an active and another aircraft. `change` changes its content first.
+    fn load_changed(change: impl FnOnce(&mut Value)) -> Value {
+        let directory = assert_ok!(tempdir());
+        let configuration = |id| json!({ "id": id, "presetConfigurationId": "15m" });
+        let mut stored = json!({
+            "activeAircraftId": Uuid::from_u128(1),
+            "activeConfigurationId": Uuid::from_u128(11),
+            "aircraft": [
+                {
+                    "id": Uuid::from_u128(1),
+                    "registration": "D-0001",
+                    "presetId": "ls-8",
+                    "configurations": [
+                        configuration(Uuid::from_u128(11)),
+                        configuration(Uuid::from_u128(12)),
+                    ],
+                },
+                {
+                    "id": Uuid::from_u128(2),
+                    "registration": "D-0002",
+                    "presetId": "ls-8",
+                    "configurations": [configuration(Uuid::from_u128(21))],
+                },
+            ],
+        });
+        change(&mut stored);
+        let path = directory.path().join("aircraft.json");
+        assert_ok!(std::fs::write(path, stored.to_string()));
+        let profiles = AircraftFile::new(directory.path()).load();
+        assert_eq!(file_names(directory.path()), ["aircraft.json"]);
+        assert_ok!(serde_json::to_value(profiles))
+    }
+
     #[test]
     #[traced_test]
-    fn unreadable_file_is_renamed_and_loads_the_example_aircraft() {
-        let directory = assert_ok!(tempdir());
-        let path = directory.path().join("aircraft.json");
-        assert_ok!(std::fs::write(path, r#"{"aircraft":[]}"#));
+    fn invalid_single_values_are_ignored_and_the_other_values_stay() {
+        let profiles = load_changed(|stored| {
+            stored["aircraft"][0]["radioIds"] = json!(["DD1234", "invalid"]);
+            let configuration = &mut stored["aircraft"][0]["configurations"][0];
+            configuration["maxTakeoffMass"] = json!(-1.0);
+            configuration["emptyMass"] = json!(250.0);
+            configuration["speeds"] = json!({ "vra": -1.0, "va": 50.0 });
+        });
 
-        let profiles = AircraftFile::new(directory.path()).load();
+        let aircraft = &profiles["aircraft"][0];
+        assert_eq!(aircraft["registration"], "D-0001");
+        assert_eq!(aircraft["radioIds"], json!(["DD1234"]));
+        let configuration = &aircraft["configurations"][0];
+        assert_eq!(configuration["maxTakeoffMass"], Value::Null);
+        assert_eq!(configuration["emptyMass"], 250.0);
+        assert_eq!(configuration["speeds"]["vra"], Value::Null);
+        assert_eq!(configuration["speeds"]["va"], 50.0);
+        assert!(logs_contain("configurations[0].maxTakeoffMass"));
+    }
 
-        assert_eq!(only_preset(&profiles), "ls-8/15m");
-        assert_eq!(file_names(directory.path()), ["aircraft.json.broken"]);
-        let broken = directory.path().join("aircraft.json.broken");
-        assert_eq!(
-            assert_ok!(std::fs::read_to_string(broken)),
-            r#"{"aircraft":[]}"#
-        );
+    #[test]
+    fn one_invalid_value_removes_the_complete_set() {
+        let tank =
+            |capacity: Value| json!({ "name": capacity.to_string(), "capacityLiters": capacity });
+        let range = json!({ "forwardMeters": 0.2, "cautionMeters": "x", "aftMeters": 0.4 });
+        let configuration_sets = [
+            ("waterTanks", json!([tank(json!(50.0)), tank(json!("x"))])),
+            (
+                "flaps",
+                json!({ "settings": [{ "name": "0" }, { "name": "L", "maxMetersPerSecond": -1.0 }] }),
+            ),
+            (
+                "polar",
+                json!({ "referenceMassKilograms": "x", "points": [] }),
+            ),
+            (
+                "centerOfGravityLimits",
+                json!({ "type": "allMasses", "range": range }),
+            ),
+        ];
+        for (name, set) in configuration_sets {
+            let profiles = load_changed(|stored| {
+                stored["aircraft"][0]["configurations"][0][name] = set;
+            });
+            let configuration = &profiles["aircraft"][0]["configurations"][0];
+            assert_eq!(configuration["id"], json!(Uuid::from_u128(11)));
+            assert_eq!(configuration[name], Value::Null, "{name}");
+        }
+
+        let speeds = [
+            (
+                "vne",
+                json!({ "speedMetersPerSecond": 70.0, "constantUpToMeters": "x", "table": [] }),
+            ),
+            (
+                "stallSpeed",
+                json!({ "speedMetersPerSecond": 20.0, "massKilograms": "x" }),
+            ),
+        ];
+        for (name, speed) in speeds {
+            let profiles = load_changed(|stored| {
+                stored["aircraft"][0]["configurations"][0]["speeds"] = json!({ name: speed });
+            });
+            let configuration = &profiles["aircraft"][0]["configurations"][0];
+            assert_eq!(configuration["speeds"][name], Value::Null, "{name}");
+        }
+
+        for name in ["equipment", "trimBallast"] {
+            let profiles = load_changed(|stored| {
+                let item = |name, mass| json!({ "name": name, "mass": mass, "pieceMass": mass, "maxPieces": 1, "maxMass": mass });
+                stored["aircraft"][0][name] = json!([item("A", 2.5), item("B", -1.0)]);
+            });
+            assert_eq!(profiles["aircraft"][0][name], Value::Null, "{name}");
+        }
+    }
+
+    #[test]
+    fn unusable_active_selection_selects_another_configuration() {
+        let selection = |profiles: &Value| {
+            let ids = ["activeAircraftId", "activeConfigurationId"];
+            ids.map(|id| profiles[id].clone())
+        };
+        let ids = |aircraft, configuration| {
+            [aircraft, configuration].map(|id| json!(Uuid::from_u128(id)))
+        };
+
+        let profiles = load_changed(|stored| {
+            stored["aircraft"][0]["configurations"][0]["id"] = json!("invalid");
+        });
+        assert_eq!(selection(&profiles), ids(1, 12));
+
+        let profiles = load_changed(|stored| {
+            stored["activeConfigurationId"] = json!("invalid");
+        });
+        assert_eq!(selection(&profiles), ids(1, 11));
+
+        let profiles = load_changed(|stored| {
+            stored["aircraft"][0]["id"] = json!("invalid");
+        });
+        assert_eq!(selection(&profiles), ids(2, 21));
+        assert_eq!(assert_some!(profiles["aircraft"].as_array()).len(), 1);
+    }
+
+    #[test]
+    #[traced_test]
+    fn file_without_usable_aircraft_loads_the_example_aircraft() {
+        for stored in [r#"{"aircraft":[]}"#, "{"] {
+            let directory = assert_ok!(tempdir());
+            let path = directory.path().join("aircraft.json");
+            assert_ok!(std::fs::write(path, stored));
+
+            let profiles = AircraftFile::new(directory.path()).load();
+
+            assert_eq!(only_preset(&profiles), "ls-8/15m");
+            assert_eq!(file_names(directory.path()), ["aircraft.json"]);
+        }
         assert!(logs_contain("Could not load aircraft"));
     }
 

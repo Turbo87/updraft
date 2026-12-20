@@ -80,7 +80,8 @@ pub struct InvalidRadioId;
 /// All aircraft of the pilot and the selection of the active one.
 ///
 /// The active configuration always belongs to the active aircraft, and both
-/// exist. Deserialization fails for a selection that breaks this rule.
+/// exist. Deserialization replaces a selection that breaks this rule, and fails if no aircraft
+/// has a configuration.
 #[derive(Clone, Debug, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AircraftProfiles {
@@ -801,23 +802,39 @@ impl<'de> Deserialize<'de> for AircraftProfiles {
         #[derive(Deserialize)]
         #[serde(rename_all = "camelCase")]
         struct Fields {
-            active_aircraft_id: AircraftId,
-            active_configuration_id: AircraftConfigurationId,
+            active_aircraft_id: Option<AircraftId>,
+            active_configuration_id: Option<AircraftConfigurationId>,
             aircraft: Vec<Aircraft>,
         }
 
         let fields = Fields::deserialize(deserializer)?;
-        let profiles = Self {
-            active_aircraft_id: fields.active_aircraft_id,
-            active_configuration_id: fields.active_configuration_id,
-            aircraft: fields.aircraft,
+        let selected = fields
+            .active_aircraft_id
+            .zip(fields.active_configuration_id);
+        let mut selections = fields.aircraft.iter().flat_map(|aircraft| {
+            let configurations = aircraft.configurations.iter();
+            configurations.map(|configuration| (aircraft.id, configuration.id))
+        });
+        let is_usable = selections.clone().any(|ids| Some(ids) == selected);
+        let selection = if is_usable {
+            selected
+        } else {
+            let mut same_aircraft = selections.clone();
+            same_aircraft
+                .find(|(id, _)| Some(*id) == fields.active_aircraft_id)
+                .or_else(|| selections.next())
         };
-        match profiles.active() {
-            Some(_) => Ok(profiles),
-            None => Err(serde::de::Error::custom(
-                "the active aircraft configuration does not exist",
-            )),
+        let Some((active_aircraft_id, active_configuration_id)) = selection else {
+            return Err(serde::de::Error::custom("no aircraft has a configuration"));
+        };
+        if !is_usable {
+            tracing::warn!("Active aircraft configuration is missing, another one is active");
         }
+        Ok(Self {
+            active_aircraft_id,
+            active_configuration_id,
+            aircraft: fields.aircraft,
+        })
     }
 }
 
@@ -1198,7 +1215,7 @@ pub struct EmptyMass {
 mod tests {
     use super::*;
     use crate::aircraft::presets::presets;
-    use claims::{assert_err, assert_err_eq, assert_none, assert_ok, assert_some};
+    use claims::{assert_err, assert_err_eq, assert_none, assert_ok, assert_ok_eq, assert_some};
     use serde_json::json;
 
     const AIRCRAFT: AircraftId = AircraftId(Uuid::from_u128(1));
@@ -1416,12 +1433,22 @@ mod tests {
     }
 
     #[test]
-    fn missing_active_aircraft_or_configuration_is_rejected() {
+    #[tracing_test::traced_test]
+    fn missing_active_aircraft_or_configuration_is_replaced() {
         let profiles = AircraftProfiles::example(AIRCRAFT, CONFIGURATION);
         for field in ["activeAircraftId", "activeConfigurationId"] {
             let mut json = assert_ok!(serde_json::to_value(&profiles));
             json[field] = json!(Uuid::from_u128(3));
-            assert_err!(serde_json::from_value::<AircraftProfiles>(json));
+            assert_ok_eq!(serde_json::from_value::<AircraftProfiles>(json), profiles);
         }
+        assert!(logs_contain("Active aircraft configuration is missing"));
+    }
+
+    #[test]
+    fn profiles_without_a_configuration_are_rejected() {
+        let profiles = AircraftProfiles::example(AIRCRAFT, CONFIGURATION);
+        let mut json = assert_ok!(serde_json::to_value(&profiles));
+        json["aircraft"][0]["configurations"] = json!([]);
+        assert_err!(serde_json::from_value::<AircraftProfiles>(json));
     }
 }

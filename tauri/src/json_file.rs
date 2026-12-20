@@ -70,7 +70,19 @@ pub fn read(path: &Path, subject: &'static str) -> Option<Value> {
 ///
 /// Each removed value causes a warning that names the `subject`. Returns `None` with a warning
 /// if no valid `T` remains.
-pub fn parse<T: DeserializeOwned>(mut json: Value, subject: &'static str) -> Option<T> {
+pub fn parse<T: DeserializeOwned>(json: Value, subject: &'static str) -> Option<T> {
+    parse_with_sets(json, subject, &[])
+}
+
+/// Converts stored JSON like [`parse()`], but removes each of the `sets` as a whole.
+///
+/// The `sets` are the names of fields whose content belongs together. Without one of its
+/// entries, such a field would look valid but be wrong.
+pub fn parse_with_sets<T: DeserializeOwned>(
+    mut json: Value,
+    subject: &'static str,
+    sets: &[&str],
+) -> Option<T> {
     loop {
         let error = match serde_path_to_error::deserialize(&json) {
             Ok(value) => return Some(value),
@@ -80,12 +92,20 @@ pub fn parse<T: DeserializeOwned>(mut json: Value, subject: &'static str) -> Opt
         // A path below an enum does not match the JSON, so this removes the complete enum.
         let is_json =
             |segment: &&Segment| matches!(segment, Segment::Seq { .. } | Segment::Map { .. });
-        let path: Vec<_> = location.iter().take_while(is_json).collect();
+        let mut path: Vec<_> = location.iter().take_while(is_json).collect();
+        let set = path.iter().enumerate().find_map(|(index, segment)| {
+            let name = sets.iter().find(|name| segment.to_string() == **name)?;
+            Some((index, *name))
+        });
+        if let Some((index, _)) = set {
+            path.truncate(index + 1);
+        }
         if remove(&mut json, &path).is_none() {
             tracing::warn!(%error, "Could not load {subject}");
             return None;
         }
-        tracing::warn!(%location, error = %error.inner(), "Ignored an invalid value in {subject}");
+        let set = set.map(|(_, name)| name);
+        tracing::warn!(%location, set, error = %error.inner(), "Ignored an invalid value in {subject}");
     }
 }
 

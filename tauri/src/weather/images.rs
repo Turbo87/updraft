@@ -2,7 +2,7 @@ use super::tiles::Tile;
 use std::collections::BTreeMap;
 use time::{Duration, OffsetDateTime};
 
-/// The time between two satellite images.
+/// The time between two images that the pilot can select.
 pub const IMAGE_INTERVAL: Duration = Duration::minutes(10);
 /// The app deletes images that are older than this.
 const MAX_AGE: Duration = Duration::hours(3);
@@ -21,7 +21,7 @@ pub fn past_times(
     times.filter(move |time| now - *time <= MAX_AGE)
 }
 
-/// One tile of the satellite image of one time.
+/// One tile of the image of one time.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct ImageTile {
     pub time: OffsetDateTime,
@@ -69,15 +69,15 @@ impl Image {
     }
 }
 
-/// The loaded satellite images, and the one that the weather view shows.
+/// The loaded images of a layer, and the one that the weather view shows.
 #[derive(Debug, Default)]
-pub struct SatelliteImages {
+pub struct LayerImages {
     images: BTreeMap<OffsetDateTime, Image>,
     shown: Option<OffsetDateTime>,
     changes: Vec<Change>,
 }
 
-impl SatelliteImages {
+impl LayerImages {
     /// Creates the images from stored tiles and the times of the complete images.
     pub fn from_stored(
         tiles: impl IntoIterator<Item = (ImageTile, TileImage)>,
@@ -235,7 +235,7 @@ mod tests {
     const NEAR: Tile = Tile { x: 67, y: 43 };
     const VISIBLE: Tile = Tile { x: 68, y: 43 };
 
-    fn insert(images: &mut SatelliteImages, time: OffsetDateTime, tile: Tile) {
+    fn insert(images: &mut LayerImages, time: OffsetDateTime, tile: Tile) {
         let image = TileImage {
             media_type: "image/jpeg".into(),
             bytes: vec![1],
@@ -252,7 +252,7 @@ mod tests {
 
     #[test]
     fn keeps_the_shown_image_until_the_newest_one_fills_the_map() {
-        let mut images = SatelliteImages::default();
+        let mut images = LayerImages::default();
         insert(&mut images, OLD, NEAR);
         images.update(Some(OLD), &wanted(), NOW);
         assert_some_eq!(images.shown(), OLD);
@@ -273,7 +273,7 @@ mod tests {
             ownship: vec![NEAR],
             visible: vec![],
         };
-        let mut images = SatelliteImages::default();
+        let mut images = LayerImages::default();
         insert(&mut images, OLD, VISIBLE);
         images.update(Some(OLD), &closed, NOW);
         assert_some_eq!(images.shown(), OLD);
@@ -302,7 +302,7 @@ mod tests {
 
     #[test]
     fn a_complete_image_stays_complete_when_the_ownship_moves() {
-        let mut images = SatelliteImages::default();
+        let mut images = LayerImages::default();
         insert(&mut images, NEW, NEAR);
         images.update(Some(NEW), &wanted(), NOW);
         let moved = WantedTiles {
@@ -317,7 +317,7 @@ mod tests {
 
     #[test]
     fn an_image_is_not_complete_without_a_position() {
-        let mut images = SatelliteImages::default();
+        let mut images = LayerImages::default();
         insert(&mut images, NEW, NEAR);
         let wanted = WantedTiles {
             ownship: vec![],
@@ -328,8 +328,8 @@ mod tests {
     }
 
     /// Returns images with one tile each.
-    fn stored(times: &[OffsetDateTime], complete: &[OffsetDateTime]) -> SatelliteImages {
-        let mut images = SatelliteImages::default();
+    fn stored(times: &[OffsetDateTime], complete: &[OffsetDateTime]) -> LayerImages {
+        let mut images = LayerImages::default();
         for time in times {
             insert(&mut images, *time, NEAR);
         }
@@ -340,7 +340,7 @@ mod tests {
                 Change::Tile(tile, image) => Some((tile, image)),
                 _ => None,
             });
-        SatelliteImages::from_stored(tiles, complete.iter().copied())
+        LayerImages::from_stored(tiles, complete.iter().copied())
     }
 
     #[test]
@@ -386,7 +386,7 @@ mod tests {
 
     #[test]
     fn loads_12_past_images_up_to_an_age_of_3_hours() {
-        let mut images = SatelliteImages::default();
+        let mut images = LayerImages::default();
         insert(&mut images, OLD, NEAR);
         let missing = |now| -> Vec<_> {
             let missing = images.missing_past(NEW, &[NEAR, VISIBLE], now).into_iter();
@@ -401,8 +401,8 @@ mod tests {
 
     #[test]
     fn loads_the_newest_image_first_and_then_gaps_of_the_shown_one() {
-        let mut images = SatelliteImages::default();
-        let order = |images: &SatelliteImages| -> Vec<_> {
+        let mut images = LayerImages::default();
+        let order = |images: &LayerImages| -> Vec<_> {
             let missing = images.missing(NEW, &wanted()).into_iter();
             missing.map(|tile| (tile.time, tile.tile)).collect()
         };

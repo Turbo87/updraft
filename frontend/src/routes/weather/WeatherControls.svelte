@@ -6,7 +6,7 @@ Without an image, the reason replaces the time.
 -->
 
 <script lang="ts">
-  import type { PastSatelliteImage, SatelliteStatus } from '#lib/client/index.js';
+  import type { PastWeatherImage, WeatherLayerStatus } from '#lib/client/index.js';
 
   import MapOverlayControl from '#lib/MapOverlayControl.svelte';
   import { m } from '#lib/paraglide/messages.js';
@@ -14,10 +14,10 @@ Without an image, the reason replaces the time.
 
   type Props = {
     /** The images that the pilot can select, the oldest one first. */
-    images: PastSatelliteImage[];
+    images: PastWeatherImage[];
     /** The image on the map, which is one of `images`. */
-    image: PastSatelliteImage | undefined;
-    problem: SatelliteStatus['problem'];
+    image: PastWeatherImage | undefined;
+    problem: WeatherLayerStatus['problem'];
     locale: string;
     /** The current time in Unix milliseconds. */
     now: number;

@@ -1,9 +1,9 @@
 use crate::airspace_resource::airspace_resource_response;
 use crate::basemap::basemap_resource_response;
 use crate::replay::profile::replay_profile_response;
-use crate::satellite::satellite_resource_response;
 use crate::terrain::terrain_resource_response;
 use crate::trail_resource::trail_resource_response;
+use crate::weather::{Layer, weather_resource_response};
 use std::future::Future;
 use tauri::http::{HeaderValue, Request, Response, StatusCode, header};
 use tauri::{UriSchemeContext, UriSchemeResponder};
@@ -46,8 +46,9 @@ pub fn handle_updraft_uri<R: tauri::Runtime>(
             spawn_response(basemap_resource_response(app, path), respond);
         }
         path if path.starts_with("/satellite/") => {
-            respond(satellite_resource_response(
+            respond(weather_resource_response(
                 &app,
+                Layer::Satellite,
                 &path["/satellite/".len()..],
             ));
         }

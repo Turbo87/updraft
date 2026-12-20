@@ -1,7 +1,7 @@
-import type { PastSatelliteImage, SatelliteStatus } from '#lib/client/index.js';
+import type { PastWeatherImage, WeatherLayerStatus } from '#lib/client/index.js';
 
 /** Returns the images that the pilot can select, the oldest one first. */
-export function selectableImages({ image, pastImages }: SatelliteStatus): PastSatelliteImage[] {
+export function selectableImages({ image, pastImages }: WeatherLayerStatus): PastWeatherImage[] {
   return image ? [...pastImages, { ...image, gaps: null }] : [];
 }
 
@@ -12,9 +12,9 @@ export function selectableImages({ image, pastImages }: SatelliteStatus): PastSa
  * the selected image has left the range, this is the oldest one, as in the shell.
  */
 export function shownImage(
-  images: PastSatelliteImage[],
+  images: PastWeatherImage[],
   selected: number | null,
-): PastSatelliteImage | undefined {
+): PastWeatherImage | undefined {
   let past = images.find((image) => selected !== null && image.unixMilliseconds >= selected);
   return past ?? images.at(-1);
 }

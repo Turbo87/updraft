@@ -9,16 +9,14 @@ change in the same frame, so the map never mixes tiles of different times.
 -->
 
 <script lang="ts">
-  import type { SatelliteImage } from '#lib/client/index.js';
+  import type { WeatherImage } from '#lib/client/index.js';
 
   import { untrack } from 'svelte';
   import { convertFileSrc } from '@tauri-apps/api/core';
   import { getMapContext, ImageSource, RasterLayer } from 'svelte-maplibre-gl';
 
-  import { tileCorners } from './satellite-tiles';
-
   type Props = {
-    image: SatelliteImage;
+    image: WeatherImage;
     testMode: boolean;
   };
 
@@ -42,7 +40,7 @@ change in the same frame, so the map never mixes tiles of different times.
       ready = image;
       return;
     }
-    let sourceIds = image.tiles.map(([x, y]) => sourceId(image, x, y));
+    let sourceIds = image.tiles.map(({ x, y }) => sourceId(image, x, y));
     // A tile that failed to load is also `loaded()`.
     function showWhenReady() {
       if (sourceIds.every((id) => map!.getSource(id)?.loaded())) ready = image;
@@ -56,18 +54,23 @@ change in the same frame, so the map never mixes tiles of different times.
     };
   });
 
-  function sourceId({ unixMilliseconds }: SatelliteImage, x: number, y: number): string {
+  function sourceId({ unixMilliseconds }: WeatherImage, x: number, y: number): string {
     return `satellite-${unixMilliseconds}-${x}-${y}`;
   }
 </script>
 
 {#each pending ? [ready, image] : [image] as shown (shown.unixMilliseconds)}
-  {#each shown.tiles as [x, y] (`${x}/${y}`)}
+  {#each shown.tiles as { x, y, bounds: [west, south, east, north] } (`${x}/${y}`)}
     {@const id = sourceId(shown, x, y)}
     <ImageSource
       {id}
-      url="{baseUrl}/{shown.unixMilliseconds}/7/{x}/{y}"
-      coordinates={tileCorners(x, y)}
+      url="{baseUrl}/{shown.unixMilliseconds}/{x}/{y}"
+      coordinates={[
+        [west, north],
+        [east, north],
+        [east, south],
+        [west, south],
+      ]}
     >
       <RasterLayer
         {id}

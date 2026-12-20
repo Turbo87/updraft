@@ -1,5 +1,5 @@
 import type { ComponentProps } from 'svelte';
-import type { PastSatelliteImage } from '#lib/client/index.js';
+import type { PastWeatherImage } from '#lib/client/index.js';
 
 import { expect, it, vi } from 'vitest';
 import { render } from 'vitest-browser-svelte';
@@ -26,8 +26,8 @@ function show(props: Partial<ComponentProps<typeof WeatherControls>>) {
   });
 }
 
-function imageOfAge(minutes: number): PastSatelliteImage {
-  return { unixMilliseconds: NOW - minutes * MINUTE, tiles: [[67, 43]], gaps: null };
+function imageOfAge(minutes: number): PastWeatherImage {
+  return { unixMilliseconds: NOW - minutes * MINUTE, tiles: [], gaps: null };
 }
 
 it('shows the reason for a missing image', async () => {

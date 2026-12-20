@@ -197,16 +197,6 @@ describe.each([
     { generation: 0, sources: [{ sourceName: 'local.terrain', type: 'active' }] },
   ],
   [
-    'subscribeSatellite',
-    'subscribe_satellite',
-    'unsubscribe_satellite',
-    {
-      image: { unixMilliseconds: 1797682200000, tiles: [[67, 43]] },
-      pastImages: [{ unixMilliseconds: 1797681600000, tiles: [], gaps: 'loading' }],
-      problem: null,
-    },
-  ],
-  [
     'subscribeEnrouteDownloads',
     'subscribe_enroute_downloads',
     'unsubscribe_enroute_downloads',
@@ -276,6 +266,28 @@ describe.each([
     let subscription = new TauriClient()[method](vi.fn(), vi.fn());
     await expect(subscription.close()).rejects.toThrow('unsubscribe failed');
   });
+});
+
+it('names the layer in all weather commands', async () => {
+  let client = new TauriClient();
+  mocks.invoke.mockResolvedValue(undefined);
+  let update = vi.fn();
+  let status = { image: null, pastImages: [], problem: 'offline' };
+
+  let subscription = client.subscribeWeatherLayer('satellite', update, vi.fn());
+  let channel = mocks.channels[0];
+  channel.onmessage(status);
+  await client.setWeatherViewport('satellite', [1, 2, 3, 4]);
+  await client.selectWeatherImage('satellite', 1797681600000);
+  await subscription.close();
+
+  expect(update).toHaveBeenCalledExactlyOnceWith(status);
+  expect(mocks.invoke.mock.calls).toEqual([
+    ['subscribe_weather_layer', { layer: 'satellite', channel }],
+    ['set_weather_viewport', { layer: 'satellite', bounds: [1, 2, 3, 4] }],
+    ['select_weather_image', { layer: 'satellite', unixMilliseconds: 1797681600000 }],
+    ['unsubscribe_weather_layer', { layer: 'satellite', channelId: 0 }],
+  ]);
 });
 
 it('lists debug recordings and propagates failures', async () => {

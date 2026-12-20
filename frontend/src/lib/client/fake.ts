@@ -37,13 +37,14 @@ import type {
   MapViewport,
   PositionInspection,
   ReplayProfile,
-  SatelliteStatus,
-  SatelliteSubscription,
   SelectedDataFile,
   TerrainStatus,
   TerrainSubscription,
   TopicListener,
   UpdraftClient,
+  WeatherLayer,
+  WeatherLayerStatus,
+  WeatherLayerSubscription,
 } from './index';
 
 import { presetFamiliesFixture, suggestionsFixture } from '#lib/aircraft-presets.fixture.js';
@@ -135,6 +136,24 @@ export type ReplayCommand =
   | ['seekReplay', number]
   | 'stopReplay';
 
+class FakeWeatherLayer {
+  #status: WeatherLayerStatus = { image: null, pastImages: [], problem: null };
+  #listeners = new Set<(status: WeatherLayerStatus) => void>();
+  /** The visible part of the layer, or `null` while the weather view is closed. */
+  viewport: MapViewport | null = null;
+  /** The Unix milliseconds of the selected past image, or `null` for the newest one. */
+  selected: number | null = null;
+
+  subscribe(onUpdate: (status: WeatherLayerStatus) => void): WeatherLayerSubscription {
+    return subscribeStatus(this.#status, this.#listeners, onUpdate);
+  }
+
+  emit(status: WeatherLayerStatus): void {
+    this.#status = status;
+    for (let listener of this.#listeners) listener(status);
+  }
+}
+
 /** Drives the frontend without a Rust process behind it. */
 export class FakeClient implements UpdraftClient {
   readonly flightCommands: FlightCommand[] = [];
@@ -207,12 +226,7 @@ export class FakeClient implements UpdraftClient {
   #enrouteDownloads: EnrouteDownloadStatus[] = [];
   #enrouteDownloadsListeners = new Set<(status: EnrouteDownloadStatus[]) => void>();
 
-  #satellite: SatelliteStatus = { image: null, pastImages: [], problem: null };
-  #satelliteListeners = new Set<(status: SatelliteStatus) => void>();
-  /** The visible part of the weather view, or `null` while it is closed. */
-  satelliteViewport: MapViewport | null = null;
-  /** The Unix milliseconds of the selected past satellite image, or `null` for the newest one. */
-  selectedSatelliteImage: number | null = null;
+  readonly weatherLayers = { satellite: new FakeWeatherLayer() };
   #terrain: TerrainStatus = { generation: 0, sources: [] };
   #terrainListeners = new Set<(status: TerrainStatus) => void>();
 
@@ -368,22 +382,20 @@ export class FakeClient implements UpdraftClient {
 
   async setTrafficViewport(): Promise<void> {}
 
-  subscribeSatellite(onUpdate: (status: SatelliteStatus) => void): SatelliteSubscription {
-    return subscribeStatus(this.#satellite, this.#satelliteListeners, onUpdate);
+  subscribeWeatherLayer(
+    layer: WeatherLayer,
+    onUpdate: (status: WeatherLayerStatus) => void,
+  ): WeatherLayerSubscription {
+    return this.weatherLayers[layer].subscribe(onUpdate);
   }
 
-  emitSatellite(status: SatelliteStatus): void {
-    this.#satellite = status;
-    for (let listener of this.#satelliteListeners) listener(status);
+  async setWeatherViewport(layer: WeatherLayer, bounds: MapViewport | null): Promise<void> {
+    this.weatherLayers[layer].viewport = bounds;
+    if (!bounds) this.weatherLayers[layer].selected = null;
   }
 
-  async setSatelliteViewport(bounds: MapViewport | null): Promise<void> {
-    this.satelliteViewport = bounds;
-    if (!bounds) this.selectedSatelliteImage = null;
-  }
-
-  async selectSatelliteImage(unixMilliseconds: number | null): Promise<void> {
-    this.selectedSatelliteImage = unixMilliseconds;
+  async selectWeatherImage(layer: WeatherLayer, unixMilliseconds: number | null): Promise<void> {
+    this.weatherLayers[layer].selected = unixMilliseconds;
   }
 
   subscribeArrivals(

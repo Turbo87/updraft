@@ -37,7 +37,6 @@
   import { positionCoordinates } from './ownship';
   import Ownship from './Ownship.svelte';
   import ReturnToPositionButton from './ReturnToPositionButton.svelte';
-  import SatelliteImage from './SatelliteImage.svelte';
   import SelectedAirspace from './SelectedAirspace.svelte';
   import TaskRoute from './TaskRoute.svelte';
   import Terrain from './Terrain.svelte';
@@ -46,6 +45,7 @@
   import TrafficViewport from './TrafficViewport.svelte';
   import Trail from './Trail.svelte';
   import Waypoints from './Waypoints.svelte';
+  import WeatherImage from './WeatherImage.svelte';
 
   type TestWindow = Window & {
     __updraftTestWaypointData?: GeoJSONSourceSpecification['data'];
@@ -438,7 +438,7 @@
       {#if weatherOpen}
         {#if spritesLoaded}
           {#if mapState.satelliteImage}
-            <SatelliteImage image={mapState.satelliteImage} {testMode} />
+            <WeatherImage image={mapState.satelliteImage} {testMode} />
           {/if}
           {#if displayed}
             <Ownship position={displayed.position} trackDegrees={displayed.trackDegrees} />

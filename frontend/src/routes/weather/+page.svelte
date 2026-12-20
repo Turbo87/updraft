@@ -1,6 +1,6 @@
 <!-- The weather view. It shows a satellite image on the zoomed-out flight map. -->
 <script lang="ts">
-  import type { SatelliteStatus } from '#lib/client/index.js';
+  import type { WeatherLayerStatus } from '#lib/client/index.js';
 
   import { onMount, untrack } from 'svelte';
   import { goto } from '$app/navigation';
@@ -16,7 +16,7 @@
 
   const { client, mapState, replay } = getAppContext();
 
-  let status = $state.raw<SatelliteStatus>({ image: null, pastImages: [], problem: null });
+  let status = $state.raw<WeatherLayerStatus>({ image: null, pastImages: [], problem: null });
   /** The time of the selected past image in Unix milliseconds, or `null` for the newest image. */
   let selected = $state<number | null>(null);
   let now = $state(Date.now());
@@ -29,7 +29,8 @@
 
   onMount(() => {
     let clock = setInterval(() => (now = Date.now()), 10_000);
-    let subscription = client.subscribeSatellite(
+    let subscription = client.subscribeWeatherLayer(
+      'satellite',
       (update) => (status = update),
       (error) => {
         console.warn('Could not subscribe to the satellite status', error);
@@ -62,15 +63,15 @@
     if (replay.current) void goto(resolve('/'), { replace: true });
   });
 
-  function setViewport(bounds: Parameters<typeof client.setSatelliteViewport>[0]) {
+  function setViewport(bounds: Parameters<typeof client.setWeatherViewport>[1]) {
     client
-      .setSatelliteViewport(bounds)
+      .setWeatherViewport('satellite', bounds)
       .catch((error: unknown) => console.warn('Could not update the satellite viewport', error));
   }
 
   function loadSelected() {
     client
-      .selectSatelliteImage(selected)
+      .selectWeatherImage('satellite', selected)
       .catch((error: unknown) => console.warn('Could not select the satellite image', error));
   }
 </script>

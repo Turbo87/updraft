@@ -1,4 +1,4 @@
-//! Loads satellite images for the weather view from EUMETView, also while the view is closed.
+//! Loads the images of the weather view, also while the view is closed.
 
 mod eumetview;
 mod images;
@@ -10,11 +10,10 @@ use crate::driver::DriverHandle;
 use crate::enroute::subscriptions::StatusChannels;
 use crate::modes::Modes;
 use crate::page::Page;
-use crate::tile_coordinates::tile_coordinates;
 use anyhow::Result;
 use eumetview::{Eumetview, is_timeout, is_unreachable};
-use images::{ImageTile, SatelliteImages, TileImage, WantedTiles, past_times};
-use serde::Serialize;
+use images::{ImageTile, LayerImages, TileImage, WantedTiles, past_times};
+use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, MutexGuard};
@@ -22,7 +21,7 @@ use std::time::Duration;
 use tauri::http::{Response, StatusCode, header};
 use tauri::ipc::Channel;
 use tauri::{AppHandle, Manager};
-use tiles::{Tile, ZOOM, tiles_around, visible_tiles};
+use tiles::{Tile, tiles_around, visible_tiles};
 use time::OffsetDateTime;
 use time::error::ComponentRange;
 use tokio::sync::watch;
@@ -40,10 +39,17 @@ const REFUSED_PAUSE: Duration = Duration::from_secs(60);
 /// The time between two requests for the time of the newest image.
 const CHECK_INTERVAL: Duration = Duration::from_secs(5 * 60);
 
-/// The satellite images that the weather view can show.
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
+/// A layer of the weather view.
+#[derive(Clone, Copy, Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub struct SatelliteStatus {
+pub enum Layer {
+    Satellite,
+}
+
+/// The images of a layer that the weather view can show.
+#[derive(Clone, Debug, Default, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LayerStatus {
     /// The image that the view shows without a selection, or `None` until the first tile has
     /// loaded.
     image: Option<ShownImage>,
@@ -52,19 +58,28 @@ pub struct SatelliteStatus {
     /// The list has an entry for each time, also without a loaded tile.
     past_images: Vec<PastImage>,
     /// The reason why no newer tiles load, or `None` without a known problem.
-    problem: Option<SatelliteProblem>,
+    problem: Option<LayerProblem>,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 struct ShownImage {
     /// The UTC in Unix milliseconds.
     unix_milliseconds: i64,
-    /// The `x` and `y` coordinates of the loaded tiles at zoom level 7.
-    tiles: Vec<[u32; 2]>,
+    /// The loaded tiles.
+    tiles: Vec<ShownTile>,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+/// A loaded tile, which the frontend requests by its `x` and `y` coordinates.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+struct ShownTile {
+    x: u32,
+    y: u32,
+    /// The west, south, east, and north edge in degrees.
+    bounds: [f64; 4],
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 struct PastImage {
     #[serde(flatten)]
@@ -86,7 +101,7 @@ enum Gaps {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
-enum SatelliteProblem {
+enum LayerProblem {
     /// There is no network, or the server is not reachable.
     Offline,
     /// The server does not deliver the images.
@@ -101,15 +116,15 @@ struct OpenView {
     selected: Option<OffsetDateTime>,
 }
 
-/// The loaded images and the inputs that select the tiles.
-pub struct SatelliteService {
+/// The loaded images of a layer and the inputs that select the tiles.
+pub struct LayerService {
     eumetview: Eumetview,
     view: watch::Sender<Option<OpenView>>,
-    images: Mutex<SatelliteImages>,
-    status: watch::Sender<SatelliteStatus>,
+    images: Mutex<LayerImages>,
+    status: watch::Sender<LayerStatus>,
 }
 
-impl SatelliteService {
+impl LayerService {
     /// # Errors
     ///
     /// Returns an error when the HTTP client cannot start.
@@ -124,10 +139,6 @@ impl SatelliteService {
             images: Mutex::default(),
             status: watch::Sender::default(),
         }
-    }
-
-    pub fn status(&self) -> watch::Receiver<SatelliteStatus> {
-        self.status.subscribe()
     }
 
     /// Starts the worker that loads the images.
@@ -147,7 +158,7 @@ impl SatelliteService {
         tauri::async_runtime::spawn(async move { loader.run().await });
     }
 
-    fn images(&self) -> MutexGuard<'_, SatelliteImages> {
+    fn images(&self) -> MutexGuard<'_, LayerImages> {
         self.images.lock().expect("no code panics with this lock")
     }
 
@@ -180,7 +191,7 @@ enum Answer {
 }
 
 struct Loader {
-    service: Arc<SatelliteService>,
+    service: Arc<LayerService>,
     view: watch::Receiver<Option<OpenView>>,
     ownship: watch::Receiver<Option<LatLon>>,
     /// Whether images load while the weather view is closed.
@@ -196,12 +207,12 @@ struct Loader {
     newest: Option<OffsetDateTime>,
     next_check: Instant,
     paused_until: Instant,
-    problem: Option<SatelliteProblem>,
+    problem: Option<LayerProblem>,
 }
 
 impl Loader {
     fn new(
-        service: Arc<SatelliteService>,
+        service: Arc<LayerService>,
         driver: &DriverHandle,
         network: watch::Receiver<NetworkState>,
         database: PathBuf,
@@ -264,7 +275,7 @@ impl Loader {
                     Ok((request, result)) => self.finish(request, result),
                     Err(error) => {
                         // The request is unknown, so all of them can start again.
-                        tracing::error!(%error, "Satellite request stopped");
+                        tracing::error!(%error, "Weather image request stopped");
                         self.pending.clear();
                     }
                 },
@@ -365,15 +376,14 @@ impl Loader {
                 // The server can report an older time than before, also before the last restart.
                 let stored = self.service.images().newest();
                 self.newest = self.newest.max(stored).max(Some(time));
-                if self.problem == Some(SatelliteProblem::Offline) {
+                if self.problem == Some(LayerProblem::Offline) {
                     self.problem = None;
                 }
             }
             Ok(Answer::Tile(tile, image)) => {
                 self.service.images().insert(tile, image);
                 // An older image does not show that the server delivers the newest one.
-                if Some(tile.time) == self.newest || self.problem == Some(SatelliteProblem::Offline)
-                {
+                if Some(tile.time) == self.newest || self.problem == Some(LayerProblem::Offline) {
                     self.problem = None;
                 }
             }
@@ -384,20 +394,20 @@ impl Loader {
                 let slow = past && is_timeout(&error);
                 let problem = if is_unreachable(&error) && !slow {
                     self.paused_until = now + UNREACHABLE_PAUSE;
-                    SatelliteProblem::Offline
+                    LayerProblem::Offline
                 } else {
                     self.refused.insert(request, now + REFUSED_PAUSE);
                     if past {
-                        tracing::debug!(?error, ?request, "Could not load older satellite image");
+                        tracing::debug!(?error, ?request, "Could not load older weather image");
                         return;
                     }
-                    SatelliteProblem::Unavailable
+                    LayerProblem::Unavailable
                 };
                 // Mobile coverage drops often in flight, so only the first failure is a warning.
                 if self.problem == Some(problem) {
-                    tracing::debug!(?error, ?request, "Could not load satellite image again");
+                    tracing::debug!(?error, ?request, "Could not load weather image again");
                 } else {
-                    tracing::warn!(?error, ?request, "Could not load satellite image");
+                    tracing::warn!(?error, ?request, "Could not load weather image");
                 }
                 self.problem = Some(problem);
             }
@@ -411,7 +421,14 @@ impl Loader {
         let images = self.service.images();
         let shown_image = |time: OffsetDateTime| ShownImage {
             unix_milliseconds: time.unix_timestamp() * 1000,
-            tiles: images.tiles(time).map(|tile| [tile.x, tile.y]).collect(),
+            tiles: images
+                .tiles(time)
+                .map(|tile| ShownTile {
+                    x: tile.x,
+                    y: tile.y,
+                    bounds: tile.bounds(),
+                })
+                .collect(),
         };
         let image = images.shown().map(shown_image);
         let newest = images.shown().into_iter();
@@ -428,9 +445,9 @@ impl Loader {
         drop(images);
         let problem = match online {
             true => self.problem,
-            false => Some(SatelliteProblem::Offline),
+            false => Some(LayerProblem::Offline),
         };
-        let status = SatelliteStatus {
+        let status = LayerStatus {
             image,
             past_images,
             problem,
@@ -443,12 +460,7 @@ impl Loader {
     }
 
     /// Returns why `visible` tiles of the image of this time are missing.
-    fn gaps(
-        &self,
-        images: &SatelliteImages,
-        time: OffsetDateTime,
-        visible: &[Tile],
-    ) -> Option<Gaps> {
+    fn gaps(&self, images: &LayerImages, time: OffsetDateTime, visible: &[Tile]) -> Option<Gaps> {
         let missing = images.missing_at(time, visible);
         let missing: Vec<_> = missing.map(Request::Tile).collect();
         if missing.iter().any(|tile| !self.refused.contains_key(tile)) {
@@ -467,24 +479,62 @@ impl Loader {
     }
 }
 
-pub type SatelliteSubscriptions = StatusChannels<SatelliteStatus>;
+/// The services and the status channels of all layers.
+pub struct WeatherLayers {
+    satellite: ManagedLayer,
+}
+
+struct ManagedLayer {
+    service: Arc<LayerService>,
+    subscriptions: StatusChannels<LayerStatus>,
+}
+
+impl WeatherLayers {
+    pub fn new(satellite: Arc<LayerService>) -> Self {
+        Self {
+            satellite: ManagedLayer::new(satellite),
+        }
+    }
+
+    fn get(&self, layer: Layer) -> &ManagedLayer {
+        match layer {
+            Layer::Satellite => &self.satellite,
+        }
+    }
+}
+
+impl ManagedLayer {
+    fn new(service: Arc<LayerService>) -> Self {
+        let subscriptions = StatusChannels::new(service.status.subscribe());
+        Self {
+            service,
+            subscriptions,
+        }
+    }
+}
 
 #[tauri::command(async)]
-pub fn subscribe_satellite(
-    channel: Channel<SatelliteStatus>,
-    state: tauri::State<'_, SatelliteSubscriptions>,
+pub fn subscribe_weather_layer(
+    layer: Layer,
+    channel: Channel<LayerStatus>,
+    layers: tauri::State<'_, WeatherLayers>,
 ) -> Result<(), &'static str> {
-    state
+    let subscriptions = &layers.get(layer).subscriptions;
+    subscriptions
         .subscribe(channel)
-        .map_err(|_| "Could not subscribe to satellite status")
+        .map_err(|_| "Could not subscribe to the weather layer")
 }
 
 #[tauri::command(async)]
-pub fn unsubscribe_satellite(channel_id: u32, state: tauri::State<'_, SatelliteSubscriptions>) {
-    state.unsubscribe(channel_id);
+pub fn unsubscribe_weather_layer(
+    layer: Layer,
+    channel_id: u32,
+    layers: tauri::State<'_, WeatherLayers>,
+) {
+    layers.get(layer).subscriptions.unsubscribe(channel_id);
 }
 
-/// Sets the visible part of the weather view, or `None` when the view closes.
+/// Sets the visible part of a layer in the weather view, or `None` when the view closes.
 ///
 /// The app loads the images for this part of the map while the view is open. A view also closes when
 /// its page ends, because Android can destroy a page without notice.
@@ -493,14 +543,15 @@ pub fn unsubscribe_satellite(channel_id: u32, state: tauri::State<'_, SatelliteS
 ///
 /// Returns an error if `bounds` is not a valid viewport.
 #[tauri::command]
-pub fn set_satellite_viewport(
+pub fn set_weather_viewport(
+    layer: Layer,
     bounds: Option<[f64; 4]>,
-    service: tauri::State<'_, Arc<SatelliteService>>,
+    layers: tauri::State<'_, WeatherLayers>,
     modes: tauri::State<'_, Arc<Modes>>,
 ) -> Result<(), &'static str> {
     let viewport = bounds.map(crate::viewport::viewport).transpose()?;
     let page = modes.page();
-    service.view.send_modify(|view| {
+    layers.get(layer).service.view.send_modify(|view| {
         let previous = view.take().filter(|view| view.page.is_current());
         let selected = previous.and_then(|view| view.selected);
         *view = viewport.map(|viewport| OpenView {
@@ -512,7 +563,7 @@ pub fn set_satellite_viewport(
     Ok(())
 }
 
-/// Selects the past image that the weather view shows, or `None` for the newest image.
+/// Selects the past image of a layer that the weather view shows, or `None` for the newest image.
 ///
 /// The app loads the missing tiles of the selected image. The selection ends when the view closes,
 /// and has no effect while the view is closed.
@@ -521,13 +572,14 @@ pub fn set_satellite_viewport(
 ///
 /// Returns an error if `unix_milliseconds` is not a valid time.
 #[tauri::command]
-pub fn select_satellite_image(
+pub fn select_weather_image(
+    layer: Layer,
     unix_milliseconds: Option<i64>,
-    service: tauri::State<'_, Arc<SatelliteService>>,
+    layers: tauri::State<'_, WeatherLayers>,
 ) -> Result<(), &'static str> {
     let selected = unix_milliseconds.map(image_time).transpose();
-    let selected = selected.map_err(|_| "Invalid time of the satellite image")?;
-    service.view.send_modify(|view| {
+    let selected = selected.map_err(|_| "Invalid time of the weather image")?;
+    layers.get(layer).service.view.send_modify(|view| {
         if let Some(view) = view {
             view.selected = selected;
         }
@@ -535,16 +587,17 @@ pub fn select_satellite_image(
     Ok(())
 }
 
-/// Serves a loaded tile for a path of the form `{unixMilliseconds}/{z}/{x}/{y}`.
+/// Serves a loaded tile of `layer` for a path of the form `{unixMilliseconds}/{x}/{y}`.
 ///
 /// The status is 400 for an invalid path and 404 for a tile that is not loaded.
-pub fn satellite_resource_response<R: tauri::Runtime>(
+pub fn weather_resource_response<R: tauri::Runtime>(
     app: &AppHandle<R>,
+    layer: Layer,
     path: &str,
 ) -> Response<Vec<u8>> {
-    let service = app.state::<Arc<SatelliteService>>();
+    let layers = app.state::<WeatherLayers>();
     let response = match image_tile(path) {
-        Some(tile) => match service.images().get(tile) {
+        Some(tile) => match layers.get(layer).service.images().get(tile) {
             Some(image) => Response::builder()
                 .header(header::CONTENT_TYPE, &image.media_type)
                 .body(image.bytes.clone()),
@@ -560,11 +613,12 @@ pub fn satellite_resource_response<R: tauri::Runtime>(
 }
 
 fn image_tile(path: &str) -> Option<ImageTile> {
-    let (time, coordinates) = path.split_once('/')?;
-    let time = image_time(time.parse().ok()?).ok()?;
-    let [z, x, y] = tile_coordinates(coordinates)?;
+    let mut parts = path.split('/');
+    let time = image_time(parts.next()?.parse().ok()?).ok()?;
+    let x = parts.next()?.parse().ok()?;
+    let y = parts.next()?.parse().ok()?;
     let tile = Tile { x, y };
-    (z == ZOOM).then_some(ImageTile { time, tile })
+    parts.next().is_none().then_some(ImageTile { time, tile })
 }
 
 fn image_time(unix_milliseconds: i64) -> Result<OffsetDateTime, ComponentRange> {

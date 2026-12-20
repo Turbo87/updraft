@@ -1,4 +1,5 @@
 import type { Map as MapLibreMap } from 'maplibre-gl';
+import type { WeatherTile } from '#lib/client/index.js';
 
 import { afterEach, expect, it, vi } from 'vitest';
 import { render } from 'vitest-browser-svelte';
@@ -8,9 +9,9 @@ import { MAP_WAIT_TIMEOUT, mapProps } from './map.fixture';
 import MapComponent from './Map.svelte';
 
 /** The two tiles at the position of the ownship and west of it. */
-const TILES: [number, number][] = [
-  [66, 43],
-  [65, 43],
+const TILES: WeatherTile[] = [
+  { x: 66, y: 43, bounds: [5.625, 48.922, 8.4375, 50.736] },
+  { x: 65, y: 43, bounds: [2.8125, 48.922, 5.625, 50.736] },
 ];
 const OLD = { unixMilliseconds: 600_000, tiles: TILES };
 const NEW = { unixMilliseconds: 1_200_000, tiles: TILES };

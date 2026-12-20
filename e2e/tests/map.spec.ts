@@ -1372,6 +1372,55 @@ for (let screen of ['list', 'details']) {
   });
 }
 
+for (let action of ['Back to map', 'Navigate here']) {
+  test(`goes to the map from an inspector that opened from Navigation with "${action}"`, async ({
+    page,
+    app,
+  }) => {
+    await app.open('/');
+    await clickMapPosition(page, { latitudeDegrees: 50.82, longitudeDegrees: 6.182 });
+    await page.getByRole('button', { name: 'Back to map' }).click();
+    await expect(page).toHaveURL((url) => url.pathname === '/');
+    await openRecentMapPosition(page, app);
+
+    await page.getByRole('button', { name: action }).click();
+    await expect(page).toHaveURL((url) => url.pathname === '/');
+    await page.goBack();
+    await expect(page).toHaveURL('/navigation');
+  });
+}
+
+test('returns to the map entry after a second map tap', async ({ page, app }) => {
+  await app.open('/');
+  await clickMapPosition(page, { latitudeDegrees: 50.82, longitudeDegrees: 6.182 });
+  let firstUrl = page.url();
+  await clickMapPosition(page, { latitudeDegrees: 50.825, longitudeDegrees: 6.19 });
+  await expect(page).not.toHaveURL(firstUrl);
+
+  await page.getByRole('button', { name: 'Back to map' }).click();
+  await expect(page).toHaveURL((url) => url.pathname === '/');
+  await page.goBack();
+  await expect(page).toHaveURL('about:blank');
+});
+
+test('returns to the map entry from an older inspector entry', async ({ page, app }) => {
+  await app.open('/');
+  await clickMapPosition(page, { latitudeDegrees: 50.82, longitudeDegrees: 6.182 });
+  let inspectorUrl = page.url();
+  await openRecentMapPosition(page, app);
+  await page.goBack();
+  await expect(page).toHaveURL('/navigation');
+  await page.goBack();
+  await expect(page).toHaveURL('/menu');
+  await page.goBack();
+  await expect(page).toHaveURL(inspectorUrl);
+
+  await page.getByRole('button', { name: 'Back to map' }).click();
+  await expect(page).toHaveURL((url) => url.pathname === '/');
+  await page.goBack();
+  await expect(page).toHaveURL('about:blank');
+});
+
 test('replaces direct airspace details with the map on close after a detour', async ({
   page,
   app,
@@ -1647,6 +1696,18 @@ async function emitAirspace(
             : [],
     },
   });
+}
+
+/** Opens a recent map position from the Navigation screen in the map inspector. */
+async function openRecentMapPosition(page: Page, app: TestApp) {
+  await app.emit({
+    topic: 'recentTargets',
+    value: [{ type: 'mapPosition', latitudeDegrees: 50.825, longitudeDegrees: 6.19 }],
+  });
+  await page.getByRole('link', { name: 'Main menu' }).click();
+  await page.getByRole('link', { name: 'Navigation', exact: true }).click();
+  await page.getByRole('link', { name: 'Map position', exact: true }).click();
+  await expect(page).toHaveURL('/nearby/50.825/6.19');
 }
 
 async function clickMapPosition(page: Page, position: MapCenter) {

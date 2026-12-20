@@ -183,12 +183,8 @@ fn manage_state<R: tauri::Runtime>(
     data_directory: &Path,
     network: watch::Sender<NetworkState>,
 ) -> Result<(), Box<dyn std::error::Error>> {
-    let catalog_path = data_directory.join("enroute-catalog.json");
-    let catalog = Arc::new(enroute::catalog::CatalogService::load(catalog_path));
-    app.manage(enroute::catalog::commands::CatalogSubscriptions::new(
-        catalog.subscribe(),
-    ));
-    app.manage(catalog);
+    enroute::set_up(app, data_directory);
+
     let settings_file = settings::SettingsFile::new(config_directory.to_owned());
     let snapshot = settings_file.load();
     let aircraft_file = aircraft::AircraftFile::new(config_directory.to_owned());
@@ -199,22 +195,11 @@ fn manage_state<R: tauri::Runtime>(
         values_of_the_day::ValuesOfTheDayFile::new(config_directory.to_owned());
     let values_of_the_day = values_of_the_day_file.load();
     let airspace = airspace_commands::set_up(app, data_directory)?;
-    if let Err(error) = enroute::storage::remove_partial_downloads(data_directory) {
-        tracing::warn!(?error, "Could not clean up partial downloads");
-    }
-    app.manage(enroute::commands::DownloadCommands::default());
     basemap::set_up(app, data_directory);
     let elevations = terrain::set_up(app, data_directory);
 
-    let debug_recordings = data_directory.join("debug-recordings");
-    debug_recording::remove_old_recordings(
-        &debug_recordings,
-        debug_recording::RETENTION_LIMIT_BYTES,
-    );
-    let recorder = debug_recording::DebugRecorder::spawn(
-        debug_recordings,
-        format!("Updraft {}", app.package_info().version),
-    )?;
+    let recorder = debug_recording::set_up(app, data_directory)?;
+
     let (handle, contest_worker) = {
         let app_handle = app.handle().clone();
         let transport_recorder = recorder.clone();
@@ -258,10 +243,6 @@ fn manage_state<R: tauri::Runtime>(
     #[cfg(target_os = "android")]
     recorder.connect_microphone(app.handle().clone(), config_directory);
     recorder.follow_setting(&handle);
-    app.manage(debug_recording::commands::StatusChannels::follow(
-        recorder.status(),
-    ));
-    app.manage(recorder);
 
     let task_file = task::set_up(app, config_directory, &handle)?;
     let navigation_file = navigation::set_up(app, config_directory, &handle)?;
@@ -272,19 +253,10 @@ fn manage_state<R: tauri::Runtime>(
     app.manage(network.clone());
     let modes = Arc::new(modes::Modes::start(handle.clone())?);
     app.manage(modes.clone());
-    let flarmnet_path = data_directory.join("united-flarmnet.json");
-    let flarmnet = Arc::new(flarmnet::FlarmnetService::new(flarmnet_path));
-    app.manage(flarmnet.clone());
-    flarmnet.start(modes, network.subscribe())?;
-    let ogn = Arc::new(ogn::OgnService::default());
-    app.manage(ogn.clone());
-    ogn.start(handle.clone(), network.subscribe());
-    let satellite = Arc::new(weather::LayerService::new(weather::Layer::Satellite)?);
-    let rain = Arc::new(weather::LayerService::new(weather::Layer::Rain)?);
-    app.manage(weather::WeatherLayers::new(satellite.clone(), rain.clone()));
-    for (layer, file) in [(satellite, "satellite.sqlite"), (rain, "rain.sqlite")] {
-        layer.start(&handle, network.subscribe(), data_directory.join(file));
-    }
+    flarmnet::set_up(app, data_directory, modes, network.subscribe())?;
+    ogn::set_up(app, handle.clone(), network.subscribe());
+    weather::set_up(app, data_directory, &handle, &network.subscribe())?;
+
     app.manage(waypoints::arrival_stream::ArrivalStreams::default());
     let file_picker = file_picker::TauriFileBytesPicker::new(app.handle().clone());
     let file_picker: file_picker::FileBytesPickerState = Box::new(file_picker);

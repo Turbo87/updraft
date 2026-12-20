@@ -3,9 +3,10 @@ use crate::modes::Modes;
 use anyhow::{Context, Result, ensure};
 use std::fs::{self, File};
 use std::io::{Read, Write};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, SystemTime};
+use tauri::Manager as _;
 use tempfile::NamedTempFile;
 use tokio::sync::{Notify, watch};
 use updraft_core::ReplaceFlarmnetDatabase;
@@ -14,6 +15,23 @@ use updraft_flarmnet::FlarmnetDatabase;
 const DATABASE_URL: &str = "https://turbo87.github.io/united-flarmnet/united.json";
 const MAX_DATABASE_BYTES: usize = 8 * 1024 * 1024;
 const MIN_RETRY_DELAY: Duration = Duration::from_secs(60);
+
+/// Sends the stored database to the modes, and starts and manages the service.
+///
+/// # Errors
+///
+/// Returns an error when the driver of normal mode stops.
+pub fn set_up<R: tauri::Runtime>(
+    app: &tauri::App<R>,
+    data_directory: &Path,
+    modes: Arc<Modes>,
+    network: watch::Receiver<NetworkState>,
+) -> Result<()> {
+    let path = data_directory.join("united-flarmnet.json");
+    let service = Arc::new(FlarmnetService::new(path));
+    app.manage(service.clone());
+    service.start(modes, network)
+}
 
 pub struct FlarmnetService {
     path: PathBuf,

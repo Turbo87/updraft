@@ -11,6 +11,7 @@ use area::{RequestArea, request_areas};
 use response::{parse_reports, server_utc};
 use std::sync::Arc;
 use std::time::Duration;
+use tauri::Manager as _;
 use tokio::sync::watch;
 use tokio::time::Instant;
 use updraft_core::{LatLon, OgnTraffic, Topic};
@@ -21,6 +22,17 @@ const MAX_RESPONSE_BYTES: usize = 4 * 1024 * 1024;
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(10);
 const FOREGROUND_INTERVAL: Duration = Duration::from_secs(3);
 const BACKGROUND_INTERVAL: Duration = Duration::from_secs(10);
+
+/// Starts and manages the service.
+pub fn set_up<R: tauri::Runtime>(
+    app: &tauri::App<R>,
+    driver: DriverHandle,
+    network: watch::Receiver<NetworkState>,
+) {
+    let service = Arc::new(OgnService::default());
+    app.manage(service.clone());
+    service.start(driver, network);
+}
 
 /// The inputs from the app that select the area and the rate of the requests.
 pub struct OgnService {

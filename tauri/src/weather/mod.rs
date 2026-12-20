@@ -19,7 +19,7 @@ use opera::Opera;
 use serde::{Deserialize, Serialize};
 use source::{Source, is_timeout, is_unreachable};
 use std::collections::{HashMap, HashSet};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Duration;
 use tauri::http::{Response, StatusCode, header};
@@ -509,6 +509,26 @@ impl Loader {
         let view_open = self.service.viewport().is_some();
         self.service.source.check_interval(view_open)
     }
+}
+
+/// Starts and manages the services of all layers.
+///
+/// # Errors
+///
+/// Returns an error when an HTTP client cannot start.
+pub fn set_up<R: tauri::Runtime>(
+    app: &tauri::App<R>,
+    data_directory: &Path,
+    driver: &DriverHandle,
+    network: &watch::Receiver<NetworkState>,
+) -> Result<()> {
+    let satellite = Arc::new(LayerService::new(Layer::Satellite)?);
+    let rain = Arc::new(LayerService::new(Layer::Rain)?);
+    app.manage(WeatherLayers::new(satellite.clone(), rain.clone()));
+    for (layer, file) in [(satellite, "satellite.sqlite"), (rain, "rain.sqlite")] {
+        layer.start(driver, network.clone(), data_directory.join(file));
+    }
+    Ok(())
 }
 
 /// The services and the status channels of all layers.

@@ -8,7 +8,10 @@ use serde::Deserialize;
 use serde_json::Value;
 use std::collections::BTreeMap;
 use std::num::NonZeroU64;
+use std::path::Path;
+use std::sync::Arc;
 use std::time::SystemTime;
+use tauri::Manager as _;
 use time::{Date, macros::format_description};
 
 pub mod catalog;
@@ -18,6 +21,23 @@ pub mod queue;
 mod regions;
 pub mod storage;
 pub mod subscriptions;
+
+/// Loads the stored catalog, removes partial downloads, and manages the state of the catalog and
+/// the downloads.
+///
+/// The catalog does not refresh until [`catalog::CatalogService::refresh()`] runs.
+pub(crate) fn set_up<R: tauri::Runtime>(app: &tauri::App<R>, data_directory: &Path) {
+    let path = data_directory.join("enroute-catalog.json");
+    let catalog = Arc::new(catalog::CatalogService::load(path));
+    let subscriptions = catalog::commands::CatalogSubscriptions::new(catalog.subscribe());
+    app.manage(subscriptions);
+    app.manage(catalog);
+
+    if let Err(error) = storage::remove_partial_downloads(data_directory) {
+        tracing::warn!(?error, "Could not clean up partial downloads");
+    }
+    app.manage(commands::DownloadCommands::default());
+}
 
 #[derive(Clone, Debug, serde::Serialize)]
 #[serde(rename_all = "camelCase")]

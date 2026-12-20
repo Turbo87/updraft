@@ -12,6 +12,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, mpsc};
 use std::time::{Duration, Instant};
+use tauri::Manager as _;
 use time::OffsetDateTime;
 use tokio::sync::{oneshot, watch};
 use updraft_core::{ConnectionSpec, Topic};
@@ -33,7 +34,27 @@ const FILE_EXTENSION: &str = ".pcapng.gz";
 const EXIT_TIMEOUT: Duration = Duration::from_secs(2);
 
 /// The retention limit for debug recordings without audio, in bytes.
-pub const RETENTION_LIMIT_BYTES: u64 = 100_000_000;
+const RETENTION_LIMIT_BYTES: u64 = 100_000_000;
+
+/// Removes old debug recordings, and starts and manages the recorder.
+///
+/// The recorder does not open a file until [`DebugRecorder::follow_setting()`] runs.
+///
+/// # Errors
+///
+/// Returns an error when the operating system cannot start the thread of the recorder.
+pub fn set_up<R: tauri::Runtime>(
+    app: &tauri::App<R>,
+    data_directory: &Path,
+) -> io::Result<DebugRecorder> {
+    let directory = data_directory.join("debug-recordings");
+    remove_old_recordings(&directory, RETENTION_LIMIT_BYTES);
+    let user_application = format!("Updraft {}", app.package_info().version);
+    let recorder = DebugRecorder::spawn(directory, user_application)?;
+    app.manage(commands::StatusChannels::follow(recorder.status()));
+    app.manage(recorder.clone());
+    Ok(recorder)
+}
 
 /// Returns the current time of the monotonic clock.
 ///

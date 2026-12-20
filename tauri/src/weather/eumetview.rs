@@ -13,7 +13,9 @@ const MAX_RESPONSE_BYTES: usize = 1024 * 1024;
 /// The width and the height of a tile in pixels.
 const TILE_SIZE: u32 = 512;
 
-/// A client for the visible light layer of the Meteosat Third Generation satellites.
+/// A client for the `GeoColour` layer of the Meteosat Third Generation satellites.
+///
+/// The layer shows natural colours by day, and infrared clouds and city lights at night.
 #[derive(Clone)]
 pub struct Eumetview {
     client: reqwest::Client,
@@ -40,7 +42,7 @@ impl Eumetview {
     /// Requests the time of the newest image.
     pub async fn newest_time(&self) -> Result<OffsetDateTime> {
         let url = format!(
-            "{}/mtg_fd/vis06_hrfi/ows?service=WMS&version=1.3.0&request=GetCapabilities",
+            "{}/mtg_fd/rgb_geocolour/ows?service=WMS&version=1.3.0&request=GetCapabilities",
             self.url
         );
         let (_, body) = self.get(url).await?;
@@ -55,7 +57,7 @@ impl Eumetview {
     pub async fn tile(&self, ImageTile { time, tile }: ImageTile) -> Result<TileImage> {
         let [west, south, east, north] = tile.projected_edges();
         let url = format!(
-            "{}/wms?service=WMS&version=1.3.0&request=GetMap&layers=mtg_fd:vis06_hrfi&styles=\
+            "{}/wms?service=WMS&version=1.3.0&request=GetMap&layers=mtg_fd:rgb_geocolour&styles=\
              &crs=EPSG:3857&bbox={west},{south},{east},{north}&width={TILE_SIZE}\
              &height={TILE_SIZE}&format=image/jpeg&time={}",
             self.url,

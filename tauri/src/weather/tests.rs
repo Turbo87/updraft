@@ -215,9 +215,9 @@ async fn loads_the_newest_image_for_the_visible_map() {
     };
     assert_eq!(status, expected);
     let request = assert_some!(requests.recv().await);
-    insta::assert_snapshot!(request, @"GET /mtg_fd/vis06_hrfi/ows?service=WMS&version=1.3.0&request=GetCapabilities HTTP/1.1");
+    insta::assert_snapshot!(request, @"GET /mtg_fd/rgb_geocolour/ows?service=WMS&version=1.3.0&request=GetCapabilities HTTP/1.1");
     let request = assert_some!(requests.recv().await);
-    insta::assert_snapshot!(request, @"GET /wms?service=WMS&version=1.3.0&request=GetMap&layers=mtg_fd:vis06_hrfi&styles=&crs=EPSG:3857&bbox=939258.2035682462,6261721.357121638,1252344.2714243282,6574807.42497772&width=512&height=512&format=image/jpeg&time=2026-12-19T12:10:00Z HTTP/1.1");
+    insta::assert_snapshot!(request, @"GET /wms?service=WMS&version=1.3.0&request=GetMap&layers=mtg_fd:rgb_geocolour&styles=&crs=EPSG:3857&bbox=939258.2035682462,6261721.357121638,1252344.2714243282,6574807.42497772&width=512&height=512&format=image/jpeg&time=2026-12-19T12:10:00Z HTTP/1.1");
 
     // The page that opened the view is gone.
     modes.subscribe(Channel::new(|_| Ok(())));

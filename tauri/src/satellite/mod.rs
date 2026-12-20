@@ -2,6 +2,7 @@
 
 mod eumetview;
 mod images;
+mod storage;
 mod tiles;
 
 use crate::connectivity::NetworkState;
@@ -15,6 +16,7 @@ use eumetview::{Eumetview, is_unreachable};
 use images::{ImageTile, SatelliteImages, TileImage, WantedTiles};
 use serde::Serialize;
 use std::collections::{HashMap, HashSet};
+use std::path::PathBuf;
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Duration;
 use tauri::http::{Response, StatusCode, header};
@@ -104,8 +106,15 @@ impl SatelliteService {
     }
 
     /// Starts the worker that loads the images while the weather view is open.
-    pub fn start(self: Arc<Self>, driver: &DriverHandle, network: watch::Receiver<NetworkState>) {
-        let mut loader = Loader::new(self, driver, network);
+    ///
+    /// The worker stores the images in the database at `database`.
+    pub fn start(
+        self: Arc<Self>,
+        driver: &DriverHandle,
+        network: watch::Receiver<NetworkState>,
+        database: PathBuf,
+    ) {
+        let mut loader = Loader::new(self, driver, network, database);
         tauri::async_runtime::spawn(async move { loader.run().await });
     }
 
@@ -137,6 +146,8 @@ struct Loader {
     view: watch::Receiver<Option<OpenView>>,
     ownship: watch::Receiver<Option<LatLon>>,
     network: watch::Receiver<NetworkState>,
+    /// The path of the database with the stored images.
+    database: PathBuf,
     running: JoinSet<(Request, Result<Answer>)>,
     /// The requests in `running`.
     pending: HashSet<Request>,
@@ -153,6 +164,7 @@ impl Loader {
         service: Arc<SatelliteService>,
         driver: &DriverHandle,
         network: watch::Receiver<NetworkState>,
+        database: PathBuf,
     ) -> Self {
         let (ownship_sender, ownship) = watch::channel(None);
         driver.subscribe(Box::new(move |topic| {
@@ -166,6 +178,7 @@ impl Loader {
             service,
             ownship,
             network,
+            database,
             running: JoinSet::new(),
             pending: HashSet::new(),
             refused: HashMap::new(),
@@ -177,6 +190,10 @@ impl Loader {
     }
 
     async fn run(&mut self) {
+        let database = self.database.clone();
+        let stored = tauri::async_runtime::spawn_blocking(move || storage::load(&database)).await;
+        let (images, store) = stored.expect("the storage does not panic");
+        *self.service.images() = images;
         loop {
             self.view.mark_unchanged();
             self.ownship.mark_unchanged();
@@ -188,6 +205,10 @@ impl Loader {
                 self.start_requests(wanted);
             }
             self.publish(wanted.unwrap_or_default(), online);
+            let changes = self.service.images().take_changes();
+            if !changes.is_empty() {
+                store(changes);
+            }
             let next_wake = self.next_wake();
             tokio::select! {
                 Some(finished) = self.running.join_next() => match finished {
@@ -268,8 +289,9 @@ impl Loader {
         match result {
             Ok(Answer::NewestTime(time)) => {
                 self.next_check = now + check_interval(time, OffsetDateTime::now_utc());
-                // The server can report an older time than before.
-                self.newest = self.newest.max(Some(time));
+                // The server can report an older time than before, also before the last restart.
+                let stored = self.service.images().newest();
+                self.newest = self.newest.max(stored).max(Some(time));
                 if self.problem == Some(SatelliteProblem::Offline) {
                     self.problem = None;
                 }
@@ -299,7 +321,7 @@ impl Loader {
 
     fn publish(&self, wanted: WantedTiles, online: bool) {
         let mut images = self.service.images();
-        images.update_shown(self.newest, &wanted.visible);
+        images.update(self.newest, &wanted, OffsetDateTime::now_utc());
         let image = images.shown().map(|time| ShownImage {
             unix_milliseconds: time.unix_timestamp() * 1000,
             tiles: images.shown_tiles().iter().map(|t| [t.x, t.y]).collect(),

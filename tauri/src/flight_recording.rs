@@ -6,8 +6,6 @@ use updraft_core::{Sample, StoredSample, TrailSample, UtcInstant, Velocity};
 use updraft_geo::LatLon;
 use updraft_units::{Length, MslAltitude, Speed};
 
-/// Each migration upgrades the database to the `user_version` that is its
-/// position plus one.
 const MIGRATIONS: &[&str] = &[
     "CREATE TABLE samples (
     utc_ms INTEGER NOT NULL,
@@ -59,36 +57,7 @@ pub struct FlightRecording {
 impl FlightRecording {
     /// Replaces an unusable database with an empty one.
     pub fn open(path: &Path) -> anyhow::Result<Self> {
-        if let Some(directory) = path.parent() {
-            std::fs::create_dir_all(directory)?;
-        }
-        let (mut connection, current) = match open_usable(path) {
-            Ok(opened) => opened,
-            Err(error) => {
-                tracing::warn!(path = %path.display(), %error, "Deleting the unusable flight recording");
-                for suffix in ["", "-wal", "-shm"] {
-                    let mut file = path.as_os_str().to_owned();
-                    file.push(suffix);
-                    if let Err(error) = std::fs::remove_file(file)
-                        && error.kind() != std::io::ErrorKind::NotFound
-                    {
-                        return Err(error.into());
-                    }
-                }
-                open_usable(path)?
-            }
-        };
-        connection.pragma_update_and_check(None, "journal_mode", "WAL", |_| Ok(()))?;
-        connection.pragma_update(None, "synchronous", "NORMAL")?;
-        for (version, migration) in (1_i64..)
-            .zip(MIGRATIONS)
-            .skip_while(|(version, _)| *version <= current)
-        {
-            let transaction = connection.transaction()?;
-            transaction.execute_batch(migration)?;
-            transaction.pragma_update(None, "user_version", version)?;
-            transaction.commit()?;
-        }
+        let connection = crate::database::open(path, MIGRATIONS, "flight recording")?;
         Ok(Self {
             connection,
             write_fails: false,
@@ -241,24 +210,6 @@ pub fn trail_samples(path: &Path, since: i64) -> rusqlite::Result<Vec<TrailSampl
             Ok(TrailSample::new(&sample(row)?, row.get(12)?))
         })?
         .collect()
-}
-
-/// Opens the database and returns its `user_version`. Fails when the
-/// database does not pass `PRAGMA quick_check` or is newer than the migrations.
-fn open_usable(path: &Path) -> anyhow::Result<(Connection, i64)> {
-    let connection = Connection::open(path)?;
-    let check: Vec<String> = connection
-        .prepare("PRAGMA quick_check")?
-        .query_map([], |row| row.get(0))?
-        .collect::<rusqlite::Result<_>>()?;
-    anyhow::ensure!(check == ["ok"], "quick check failed: {}", check.join(" "));
-    let current: i64 = connection.pragma_query_value(None, "user_version", |row| row.get(0))?;
-    let supported = MIGRATIONS.len() as i64;
-    anyhow::ensure!(
-        current <= supported,
-        "user version {current} is newer than {supported}"
-    );
-    Ok((connection, current))
 }
 
 /// Returns the terrain elevation at the position of the sample in meters.

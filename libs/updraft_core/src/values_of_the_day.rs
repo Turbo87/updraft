@@ -13,7 +13,9 @@ const PERSIST_INTERVAL_MILLISECONDS: u64 = 60 * 1000;
 pub struct ValuesOfTheDay {
     /// The shell UTC at which Updraft last ran.
     pub last_ran: UtcInstant,
+    #[serde(default)]
     pub glide_performance: GlidePerformance,
+    #[serde(default)]
     pub qnh: Qnh,
     #[serde(default)]
     pub load: Load,

@@ -1,7 +1,7 @@
 use crate::driver::DriverHandle;
+use crate::json_file;
 use crate::modes::CommandMode;
-use std::fs::File;
-use std::io::{BufReader, Write};
+use std::io::Write;
 use std::path::PathBuf;
 use tempfile::NamedTempFile;
 use updraft_core::{NavigationTarget, SetNavigationTarget};
@@ -24,25 +24,20 @@ impl NavigationFile {
         }
     }
 
-    pub fn load(&self) -> std::io::Result<Option<NavigationTarget>> {
-        let file = match File::open(&self.path) {
-            Ok(file) => file,
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
-            Err(error) => return Err(error),
-        };
-        let target: Option<NavigationTarget> = serde_json::from_reader(BufReader::new(file))?;
-        if let Some(target) = &target {
-            target.validate().map_err(std::io::Error::other)?;
+    /// Loads the navigation target, or `None` without a valid one.
+    pub fn load(&self) -> Option<NavigationTarget> {
+        let target: NavigationTarget =
+            json_file::load::<Option<_>>(&self.path, "navigation target")??;
+        if let Err(error) = target.validate() {
+            tracing::warn!(error, "Could not load navigation target");
+            return None;
         }
-        Ok(target)
+        Some(target)
     }
 
-    pub fn load_recents(&self) -> std::io::Result<Vec<NavigationTarget>> {
-        match File::open(&self.recents) {
-            Ok(file) => Ok(serde_json::from_reader(BufReader::new(file))?),
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(Vec::new()),
-            Err(error) => Err(error),
-        }
+    /// Loads the recent targets without the invalid ones.
+    pub fn load_recents(&self) -> Vec<NavigationTarget> {
+        json_file::load(&self.recents, "recent targets").unwrap_or_default()
     }
 
     pub async fn save_recents(&self, handle: &DriverHandle) -> Result<bool, String> {
@@ -113,17 +108,32 @@ pub fn save_target_file(path: PathBuf, value: &impl serde::Serialize) -> std::io
 #[cfg(test)]
 mod tests {
     use super::*;
-    use claims::{assert_err, assert_none, assert_ok};
+    use claims::{assert_none, assert_ok};
 
     #[test]
-    fn missing_target_is_empty_and_invalid_saved_coordinates_are_rejected() {
+    #[tracing_test::traced_test]
+    fn missing_target_is_empty_and_invalid_saved_targets_are_rejected() {
         let directory = assert_ok!(tempfile::tempdir());
         let file = NavigationFile::new(directory.path().to_owned());
-        assert_none!(assert_ok!(file.load()));
-        assert_ok!(std::fs::write(
-            &file.path,
-            r#"{"type":"waypoint","name":"Invalid","latitudeDegrees":91,"longitudeDegrees":0,"elevationMeters":0}"#
-        ));
-        assert_err!(file.load());
+        assert_none!(file.load());
+        assert!(!logs_contain("WARN"));
+        for latitude in ["91", "\"invalid\""] {
+            let target = format!(
+                r#"{{"type":"waypoint","name":"Invalid","latitudeDegrees":{latitude},"longitudeDegrees":0,"elevationMeters":0}}"#
+            );
+            assert_ok!(std::fs::write(&file.path, target));
+            assert_none!(file.load());
+        }
+        assert!(logs_contain("Could not load navigation target"));
+    }
+
+    #[test]
+    fn invalid_recent_targets_are_left_out() {
+        let directory = assert_ok!(tempfile::tempdir());
+        let file = NavigationFile::new(directory.path().to_owned());
+        let saved = r#"[{"type":"unknown"},{"type":"traffic","id":"ABC123"}]"#;
+        assert_ok!(std::fs::write(&file.recents, saved));
+        let recents = assert_ok!(serde_json::to_string(&file.load_recents()));
+        assert_eq!(recents, r#"[{"type":"traffic","id":"ABC123"}]"#);
     }
 }

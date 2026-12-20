@@ -591,16 +591,22 @@ for the [settings](settings.md#persistence).
 A missing file loads the example aircraft. The file remains absent until the
 pilot changes the aircraft.
 
-Updraft renames an unreadable or malformed file to `aircraft.json.broken`, logs a warning,
-and loads the example aircraft. The next write therefore does not destroy the stored data.
-A later broken file replaces the renamed one. A file without a valid active selection, with
-an unusable polar, with invalid water tanks, with invalid speeds, with invalid flap
-settings, with an invalid engine, with an invalid fuel value, with invalid equipment, with
-invalid trim ballast, with an invalid handicap, or with an invalid mass is malformed. A file
-without the registration, the competition ID, the radio IDs, the name of the type, the
-seats, the engine, the fuel values, the fuel on board, the equipment, the trim ballast, the
-name of a configuration, the polar, the wing area, the water tanks, the speeds, the flap
-settings, the handicaps, or the masses is valid.
+A file that Updraft cannot read, or that is not valid JSON, logs a warning and loads the
+example aircraft. In a valid JSON file, an invalid value costs only that value. Updraft logs a
+warning for each one, and the app shows no message:
+
+- An invalid single value, for example a mass or one speed, counts as missing. The value from
+  the preset applies, or the value is not known.
+- Some values belong together: the polar, the water tanks, the flap settings, the equipment,
+  the trim ballast, the limits of the center of gravity, the never-exceed speed with its table,
+  and the stall speed with its mass. One invalid value makes the complete set count as missing.
+  A list without one of its water tanks would look valid but be wrong.
+- An aircraft or a configuration without a valid ID is left out.
+- Without a valid active selection, the first configuration of the active aircraft becomes the
+  active one. If that aircraft is not usable, the first configuration in the file becomes active.
+- If no aircraft has a configuration, the example aircraft loads.
+
+Updraft keeps no copy of the file. The next write removes the invalid values permanently.
 
 A file can contain a preset ID that Updraft does not know, for example after a
 downgrade. Updraft then logs a warning and keeps the aircraft without preset

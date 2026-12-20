@@ -25,6 +25,7 @@ persistence. The shell creates the permanent ID of a pilot, which is a UUID.
 ## Persistence
 
 The Tauri shell stores `pilots.json` in the application configuration directory. A missing
-or unusable file loads the pilot of a new installation. Updraft handles the file in the
-same way as the [file with the aircraft](aircraft.md#persistence). It renames an unusable
-file to `pilots.json.broken`.
+or unusable file loads the pilot of a new installation. Updraft handles invalid values in the
+same way as in the [file with the aircraft](aircraft.md#persistence). An invalid mass loads
+the default of 85 kg, and an invalid name counts as missing. Without a valid selection, the
+first pilot is active.

@@ -62,25 +62,26 @@ fn pins_keep_order_snapshots_and_identity_independently_of_navigation() {
 }
 
 #[test]
-fn restore_validates_the_whole_list_and_preserves_ids() {
+fn restoring_pins_preserves_ids_and_skips_invalid_pins() {
     let mut core = Core::new(SettingsSnapshot::default());
     let at = Timestamp::default();
-    let saved = vec![SavedPinnedTarget {
-        id: 12,
-        target: waypoint("Home", 50.),
-    }];
-    assert_ok!(core.apply(RestorePinnedTargets(saved.clone()), at).response);
-    assert_eq!(pins(&core)[0].id, 12);
-    assert_err!(
-        core.apply(
-            RestorePinnedTargets(vec![saved[0].clone(), saved[0].clone()]),
-            at
-        )
-        .response
-    );
-    assert_eq!(pins(&core).len(), 1);
-    assert_ok!(core.apply(PinTarget(waypoint("Next", 51.)), at).response);
-    assert_eq!(pins(&core)[1].id, 13);
+    let pin = |id, name, latitude_degrees| SavedPinnedTarget {
+        id,
+        target: waypoint(name, latitude_degrees),
+    };
+    let saved = vec![
+        pin(12, "Home", 50.),
+        pin(13, "Home", 50.),
+        pin(12, "Same ID", 51.),
+        pin(14, "Invalid", 91.),
+        pin(u32::MAX, "Last ID", 52.),
+        pin(3, "Other", 53.),
+    ];
+    core.apply(RestorePinnedTargets(saved), at);
+    let ids = |core: &Core| pins(core).iter().map(|pin| pin.id).collect::<Vec<_>>();
+    assert_eq!(ids(&core), [12, 3]);
+    assert_ok!(core.apply(PinTarget(waypoint("Next", 54.)), at).response);
+    assert_eq!(ids(&core), [12, 3, 13]);
 }
 
 #[test]

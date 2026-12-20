@@ -58,11 +58,7 @@ fn traffic_navigation_follows_reports_retains_loss_and_waits_after_restart() {
             .response
     );
     let mut restarted = Core::new(SettingsSnapshot::default());
-    assert_ok!(
-        restarted
-            .apply(crate::RestorePinnedTargets(pins), at(0))
-            .response
-    );
+    restarted.apply(crate::RestorePinnedTargets(pins), at(0));
     assert_ok!(
         restarted
             .apply(SetNavigationTarget(Some(target)), at(0))

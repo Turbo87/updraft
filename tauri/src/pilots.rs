@@ -1,3 +1,4 @@
+use crate::json_file;
 use crate::modes::SharedSetup;
 use std::path::PathBuf;
 use updraft_core::{ChangePilot, PilotChange, PilotId, Pilots};
@@ -18,16 +19,16 @@ impl PilotsFile {
         }
     }
 
-    /// Loads the pilots, or creates one pilot without a usable file.
+    /// Loads the pilots, or creates one pilot without a usable one in the file.
     ///
-    /// This renames an unreadable file to `pilots.json.broken`.
+    /// An invalid value loads its default.
     pub fn load(&self) -> Pilots {
-        crate::json_file::load_or_rename(&self.path, "pilots")
+        json_file::load(&self.path, "pilots")
             .unwrap_or_else(|| Pilots::new_installation(PilotId(Uuid::new_v4())))
     }
 
     pub fn writer(self) -> impl Fn(Pilots) + Send + 'static {
-        crate::json_file::writer(self.path, "pilots")
+        json_file::writer(self.path, "pilots")
     }
 }
 
@@ -53,7 +54,6 @@ pub async fn change_pilot(
 mod tests {
     use super::*;
     use crate::driver::{Callbacks, Driver, StoredState};
-    use crate::json_file;
     use crate::test_support::invoke;
     use claims::{assert_err, assert_ok, assert_some};
     use serde_json::json;
@@ -77,17 +77,50 @@ mod tests {
         assert!(!logs_contain("WARN"));
     }
 
+    /// Loads a file with this content.
+    fn load(stored: &str) -> serde_json::Value {
+        let directory = assert_ok!(tempdir());
+        let path = directory.path().join(FILE_NAME);
+        assert_ok!(std::fs::write(&path, stored));
+        let pilots = PilotsFile::new(directory.path()).load();
+        assert_eq!(assert_ok!(std::fs::read_to_string(path)), stored);
+        assert_ok!(serde_json::to_value(pilots))
+    }
+
     #[test]
     #[traced_test]
-    fn file_without_the_active_pilot_is_renamed() {
-        let directory = assert_ok!(tempdir());
-        let stored = json!({ "activePilotId": Uuid::nil(), "pilots": [] }).to_string();
-        assert_ok!(std::fs::write(directory.path().join(FILE_NAME), &stored));
+    fn invalid_masses_load_their_default_and_the_other_values_stay() {
+        let id = Uuid::from_u128(1);
+        let mut stored = json!({
+            "activePilotId": id,
+            "pilots": [{ "id": id, "name": "Otto", "mass": -1.0, "secondPersonMass": 70.0 }],
+        });
 
-        PilotsFile::new(directory.path()).load();
+        let pilots = load(&stored.to_string());
 
-        let broken = std::fs::read_to_string(directory.path().join("pilots.json.broken"));
-        assert_eq!(assert_ok!(broken), stored);
+        stored["pilots"][0]["mass"] = json!(85.0);
+        assert_eq!(pilots, stored);
+        assert!(logs_contain("pilots[0].mass"));
+    }
+
+    #[test]
+    fn missing_active_pilot_selects_the_first_pilot() {
+        let id = Uuid::from_u128(1);
+        let pilot = json!({ "id": id, "name": "Otto", "mass": 90.0, "secondPersonMass": 70.0 });
+        for active in [json!("invalid"), json!(Uuid::from_u128(2))] {
+            let stored = json!({ "activePilotId": active, "pilots": [pilot] });
+            let pilots = load(&stored.to_string());
+            assert_eq!(pilots, json!({ "activePilotId": id, "pilots": [pilot] }));
+        }
+    }
+
+    #[test]
+    #[traced_test]
+    fn file_without_usable_pilots_loads_a_new_pilot() {
+        for stored in [r#"{"pilots":[]}"#, "{"] {
+            let pilots = load(stored);
+            assert_eq!(assert_some!(pilots["pilots"].as_array()).len(), 1);
+        }
         assert!(logs_contain("Could not load pilots"));
     }
 

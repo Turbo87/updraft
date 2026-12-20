@@ -159,9 +159,10 @@ pub struct RestorePinnedTargets(pub Vec<crate::SavedPinnedTarget>);
 impl Sealed for RestorePinnedTargets {}
 
 impl Input for RestorePinnedTargets {
-    type Response = Result<(), &'static str>;
-    fn apply_to(self, core: &mut Core, _: Timestamp) -> Update<Self::Response> {
-        Update::empty().with_response(core.pinned_targets.restore(self.0))
+    type Response = ();
+    fn apply_to(self, core: &mut Core, _: Timestamp) -> Update<()> {
+        core.pinned_targets.restore(self.0);
+        Update::empty()
     }
 }
 
@@ -200,17 +201,15 @@ pub struct RestoreRecentTargets(pub Vec<crate::NavigationTarget>);
 impl Sealed for RestoreRecentTargets {}
 
 impl Input for RestoreRecentTargets {
-    type Response = Result<(), &'static str>;
-    fn apply_to(self, core: &mut Core, _: Timestamp) -> Update<Self::Response> {
-        for target in &self.0 {
-            if let Err(error) = target.validate() {
-                return Update::empty().with_response(Err(error));
-            }
-        }
+    type Response = ();
+    fn apply_to(self, core: &mut Core, _: Timestamp) -> Update<()> {
         core.recent_targets.clear();
         for target in self.0.into_iter().rev() {
-            core.remember_target(target);
+            match target.validate() {
+                Ok(()) => core.remember_target(target),
+                Err(error) => tracing::warn!(error, "Ignored an invalid recent target"),
+            }
         }
-        Update::empty().with_response(Ok(()))
+        Update::empty()
     }
 }

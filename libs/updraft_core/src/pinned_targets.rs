@@ -44,25 +44,32 @@ impl PinState {
 }
 
 impl PinnedTargets {
-    pub fn restore(&mut self, targets: Vec<SavedPinnedTarget>) -> Result<(), &'static str> {
-        for (index, pin) in targets.iter().enumerate() {
-            pin.target.validate()?;
-            if targets[..index]
+    /// Replaces the pins with the valid ones of a stored list.
+    ///
+    /// This leaves out pins with an invalid target, a target or an ID that another pin has, or
+    /// the highest possible ID, which leaves no ID for the next pin.
+    pub fn restore(&mut self, targets: Vec<SavedPinnedTarget>) {
+        self.targets.clear();
+        for pin in targets {
+            let is_used = self
+                .targets
                 .iter()
-                .any(|other| other.id == pin.id || other.target.matches(&pin.target))
-            {
-                return Err("Duplicate pinned target");
+                .any(|other| other.saved.id == pin.id || other.saved.target.matches(&pin.target));
+            let after = pin.id.checked_add(1).filter(|_| !is_used);
+            let next_id = pin
+                .target
+                .validate()
+                .and(after.ok_or("Invalid or duplicate ID or target"));
+            match next_id {
+                Ok(next_id) => {
+                    self.next_id = self.next_id.max(next_id);
+                    self.targets.push(PinState::new(pin));
+                }
+                Err(error) => {
+                    tracing::warn!(id = pin.id, error, "Ignored an invalid pinned target")
+                }
             }
         }
-        let next_id = targets
-            .iter()
-            .map(|pin| pin.id)
-            .max()
-            .map_or(Some(0), |id| id.checked_add(1))
-            .ok_or("Pinned target IDs exhausted")?;
-        self.targets = targets.into_iter().map(PinState::new).collect();
-        self.next_id = self.next_id.max(next_id);
-        Ok(())
     }
 
     /// Returns the same pins without their elevations and traffic reports. Both values give the

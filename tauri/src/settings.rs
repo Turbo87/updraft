@@ -1,7 +1,7 @@
-use std::fs::File;
-use std::io::BufReader;
+use crate::json_file;
+use serde::Deserialize;
 use std::path::PathBuf;
-use updraft_core::SettingsSnapshot;
+use updraft_core::{ExternalDeviceConfig, SettingsSnapshot};
 
 const FILE_NAME: &str = "settings.json";
 
@@ -17,40 +17,46 @@ impl SettingsFile {
         }
     }
 
+    /// Loads the settings and the external devices.
+    ///
+    /// Each invalid setting loads its default. An external device with an invalid value is
+    /// left out.
     pub fn load(&self) -> SettingsSnapshot {
-        let file = match File::open(&self.path) {
-            Ok(file) => file,
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
-                return SettingsSnapshot::default();
-            }
-            Err(error) => {
-                tracing::warn!(path = %self.path.display(), %error, "Could not load settings");
-                return SettingsSnapshot::default();
-            }
-        };
+        #[derive(Default, Deserialize)]
+        #[serde(rename_all = "camelCase")]
+        struct ExternalDevices {
+            #[serde(default)]
+            external_devices: Vec<ExternalDeviceConfig>,
+        }
 
-        serde_json::from_reader(BufReader::new(file)).unwrap_or_else(|error| {
-            tracing::warn!(path = %self.path.display(), %error, "Could not load settings");
-            SettingsSnapshot::default()
-        })
+        let Some(json) = json_file::read(&self.path, "settings") else {
+            return SettingsSnapshot::default();
+        };
+        // `SettingsSnapshot` flattens the settings, and serde does not report the location of an
+        // error in a flattened struct.
+        let devices: Option<ExternalDevices> = json_file::parse(json.clone(), "settings");
+        SettingsSnapshot {
+            settings: json_file::parse(json, "settings").unwrap_or_default(),
+            external_devices: devices.unwrap_or_default().external_devices,
+        }
     }
 
     pub fn writer(self) -> impl Fn(SettingsSnapshot) + Send + 'static {
-        crate::json_file::writer(self.path, "settings")
+        json_file::writer(self.path, "settings")
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::json_file;
     use claims::{assert_err, assert_ok};
+    use serde_json::json;
     use tempfile::tempdir;
     use tracing_test::traced_test;
     use updraft_core::{
-        AltitudeUnit, CenterOfGravityUnit, ConnectionSpec, DistanceUnit, ExternalDeviceConfig,
-        Locale, MassUnit, STANDARD_SPP_SERVICE_UUID, Settings, SettingsSnapshot, SpeedUnit,
-        UnitSettings, VerticalSpeedUnit, VolumeUnit, WingLoadingUnit,
+        AltitudeUnit, CenterOfGravityUnit, ConnectionSpec, DistanceUnit, Locale, MassUnit,
+        STANDARD_SPP_SERVICE_UUID, Settings, SettingsSnapshot, SpeedUnit, UnitSettings,
+        VerticalSpeedUnit, VolumeUnit, WingLoadingUnit,
     };
     use uuid::uuid;
 
@@ -152,63 +158,93 @@ mod tests {
 
     #[test]
     #[traced_test]
-    fn bluetooth_with_invalid_service_uuid_warns_and_loads_defaults() {
+    fn invalid_devices_are_dropped_and_the_other_devices_stay() {
         let directory = assert_ok!(tempdir());
+        let stored = json!({
+            "locale": "de",
+            "externalDevices": [
+                {
+                    "enabled": true,
+                    "type": "bluetooth",
+                    "address": "00:11:22:33:44:55",
+                    "serviceUuid": "invalid",
+                },
+                { "enabled": true, "type": "unknown" },
+                { "enabled": true, "type": "tcp", "host": "127.0.0.1", "port": 4353 },
+            ],
+        });
         assert_ok!(std::fs::write(
             directory.path().join("settings.json"),
-            concat!(
-                "{\"externalDevices\":[{",
-                "\"enabled\":true,",
-                "\"type\":\"bluetooth\",",
-                "\"address\":\"00:11:22:33:44:55\",",
-                "\"serviceUuid\":\"invalid\"",
-                "}]}"
-            ),
+            stored.to_string(),
         ));
-        let file = SettingsFile::new(directory.path());
 
-        assert_eq!(file.load(), SettingsSnapshot::default());
-        assert!(logs_contain("Could not load settings"));
+        assert_eq!(
+            SettingsFile::new(directory.path()).load(),
+            SettingsSnapshot {
+                settings: Settings {
+                    locale: Some(Locale::De),
+                    ..Settings::default()
+                },
+                external_devices: vec![ExternalDeviceConfig {
+                    enabled: true,
+                    spec: ConnectionSpec::tcp("127.0.0.1", 4353),
+                }],
+            }
+        );
+        assert!(logs_contain("Ignored an invalid value in settings"));
+        assert!(logs_contain("externalDevices[0]"));
     }
 
     #[test]
     #[traced_test]
-    fn malformed_file_warns_and_loads_defaults() {
+    fn file_without_valid_json_warns_and_loads_defaults() {
         let directory = assert_ok!(tempdir());
-        assert_ok!(std::fs::write(
-            directory.path().join("settings.json"),
-            r#"{"locale":"es"}"#,
-        ));
-        let file = SettingsFile::new(directory.path());
+        let path = directory.path().join("settings.json");
+        assert_ok!(std::fs::write(&path, r#"{"locale":"de""#));
 
-        assert_eq!(file.load(), SettingsSnapshot::default());
+        assert_eq!(
+            SettingsFile::new(directory.path()).load(),
+            SettingsSnapshot::default()
+        );
         assert!(logs_contain("Could not load settings"));
         assert_eq!(
-            assert_ok!(std::fs::read_to_string(
-                directory.path().join("settings.json")
-            )),
-            r#"{"locale":"es"}"#
+            assert_ok!(std::fs::read_to_string(path)),
+            r#"{"locale":"de""#
         );
     }
 
     #[test]
     #[traced_test]
-    fn unknown_unit_warns_and_loads_defaults() {
+    fn invalid_settings_load_their_defaults_and_the_other_settings_stay() {
         let directory = assert_ok!(tempdir());
+        let stored = json!({
+            "locale": "es",
+            "trailLength": -1,
+            "hillshadeDirection": { "wind": 1 },
+            "ognTraffic": "no",
+            "debugRecording": true,
+            "units": { "altitude": "yards", "speed": "kt" },
+        });
         assert_ok!(std::fs::write(
             directory.path().join("settings.json"),
-            r#"{"locale":"de","units":{"altitude":"yards"}}"#,
+            stored.to_string(),
         ));
-        let file = SettingsFile::new(directory.path());
 
-        assert_eq!(file.load(), SettingsSnapshot::default());
-        assert!(logs_contain("Could not load settings"));
         assert_eq!(
-            assert_ok!(std::fs::read_to_string(
-                directory.path().join("settings.json")
-            )),
-            r#"{"locale":"de","units":{"altitude":"yards"}}"#
+            SettingsFile::new(directory.path()).load(),
+            SettingsSnapshot {
+                settings: Settings {
+                    debug_recording: true,
+                    units: UnitSettings {
+                        speed: SpeedUnit::Knots,
+                        ..UnitSettings::default()
+                    },
+                    ..Settings::default()
+                },
+                external_devices: Vec::new(),
+            }
         );
+        assert!(logs_contain("units.altitude"));
     }
 
     #[test]

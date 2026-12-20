@@ -433,7 +433,7 @@ fn restore_route(core: &mut Core, route: &[(&str, f64)]) {
         .collect::<Vec<_>>();
     let next_id = points.len() as u32;
     let task = Task { points, next_id };
-    assert_ok!(core.apply(RestoreTask(task), at(0)).response);
+    core.apply(RestoreTask(task), at(0));
 }
 
 #[test]

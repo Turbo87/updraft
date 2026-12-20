@@ -1,7 +1,7 @@
 use claims::assert_ok;
 use updraft_core::{
-    Core, GetRecentTargets, NavigationTarget, PinTarget, SetNavigationTarget, SettingsSnapshot,
-    Timestamp, UnpinTarget,
+    Core, GetRecentTargets, NavigationTarget, PinTarget, RestoreRecentTargets, SetNavigationTarget,
+    SettingsSnapshot, Timestamp, UnpinTarget,
 };
 
 #[test]
@@ -34,26 +34,17 @@ fn recent_targets_are_bounded_deduplicated_and_include_unpinned_targets() {
 }
 
 #[test]
-fn invalid_history_does_not_replace_the_current_list() {
+fn restoring_recent_targets_skips_invalid_ones() {
     let mut core = Core::new(SettingsSnapshot::default());
     let at = Timestamp::default();
-    let target = NavigationTarget::MapPosition {
-        latitude_degrees: 50.,
+    let target = |latitude_degrees| NavigationTarget::MapPosition {
+        latitude_degrees,
         longitude_degrees: 6.,
     };
-    assert_ok!(
-        core.apply(SetNavigationTarget(Some(target.clone())), at)
-            .response
+    let saved = vec![target(50.), target(91.), target(51.)];
+    core.apply(RestoreRecentTargets(saved), at);
+    assert_eq!(
+        core.apply(GetRecentTargets, at).response,
+        [target(50.), target(51.)]
     );
-    claims::assert_err!(
-        core.apply(
-            updraft_core::RestoreRecentTargets(vec![NavigationTarget::MapPosition {
-                latitude_degrees: 91.,
-                longitude_degrees: 0.
-            }]),
-            at
-        )
-        .response
-    );
-    assert_eq!(core.apply(GetRecentTargets, at).response, vec![target]);
 }

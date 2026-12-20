@@ -12,8 +12,8 @@ pub struct PilotId(pub Uuid);
 
 /// All pilots and the selection of the active one.
 ///
-/// The active pilot always exists. Deserialization fails for a selection that
-/// breaks this rule.
+/// The active pilot always exists. Deserialization replaces a selection that breaks this rule
+/// with the first pilot, and fails without pilots.
 #[derive(Clone, Debug, PartialEq, Serialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
@@ -31,9 +31,15 @@ pub struct Pilot {
     /// The name, or `null` if the pilot did not enter it.
     pub name: Option<String>,
     /// The mass of the pilot with the parachute.
+    #[serde(default = "default_mass")]
     pub mass: PositiveMass,
     /// The usual mass of the second person in an aircraft with two seats.
+    #[serde(default = "default_mass")]
     pub second_person_mass: PositiveMass,
+}
+
+fn default_mass() -> PositiveMass {
+    DEFAULT_MASS
 }
 
 /// A new value for a [`Pilot`].
@@ -96,7 +102,7 @@ impl<'de> Deserialize<'de> for Pilots {
         #[derive(Deserialize)]
         #[serde(rename_all = "camelCase")]
         struct Fields {
-            active_pilot_id: PilotId,
+            active_pilot_id: Option<PilotId>,
             pilots: Vec<Pilot>,
         }
 
@@ -104,11 +110,14 @@ impl<'de> Deserialize<'de> for Pilots {
             active_pilot_id,
             pilots,
         } = Fields::deserialize(deserializer)?;
-        if !pilots.iter().any(|pilot| pilot.id == active_pilot_id) {
-            return Err(serde::de::Error::custom("the active pilot does not exist"));
+        let first = pilots.first().map(|pilot| pilot.id);
+        let first = first.ok_or_else(|| serde::de::Error::custom("there is no pilot"))?;
+        let active = active_pilot_id.filter(|id| pilots.iter().any(|pilot| pilot.id == *id));
+        if active.is_none() {
+            tracing::warn!("Active pilot is missing, the first one is active");
         }
         Ok(Self {
-            active_pilot_id,
+            active_pilot_id: active.unwrap_or(first),
             pilots,
         })
     }

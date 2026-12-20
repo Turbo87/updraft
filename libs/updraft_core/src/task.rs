@@ -16,7 +16,9 @@ pub struct TaskPoint {
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct Task {
+    #[serde(default)]
     pub points: Vec<TaskPoint>,
+    #[serde(default)]
     pub next_id: u32,
 }
 
@@ -102,20 +104,31 @@ impl TaskState {
             .map(|point| &point.target)
     }
 
-    pub fn restore(&mut self, route: Task) -> Result<(), &'static str> {
-        for (index, point) in route.points.iter().enumerate() {
-            Self::validate_waypoint(&point.target)?;
-            if point.id >= route.next_id
-                || route.points[..index]
-                    .iter()
-                    .any(|other| other.id == point.id)
-            {
-                return Err("Invalid task point ID");
+    /// Replaces the route with the valid points of a stored route.
+    ///
+    /// This leaves out points with an invalid target, an ID that another point has, or the
+    /// highest possible ID, which leaves no ID for the next point. [`Task::next_id`] becomes
+    /// higher than all IDs.
+    pub fn restore(&mut self, route: Task) {
+        let mut restored = Task {
+            points: Vec::with_capacity(route.points.len()),
+            next_id: route.next_id,
+        };
+        for point in route.points {
+            let is_used = restored.points.iter().any(|other| other.id == point.id);
+            let after = point.id.checked_add(1).filter(|_| !is_used);
+            let valid = Self::validate_waypoint(&point.target);
+            let next_id = valid.and(after.ok_or("Invalid task point ID"));
+            match next_id {
+                Ok(next_id) => {
+                    restored.next_id = restored.next_id.max(next_id);
+                    restored.points.push(point);
+                }
+                Err(error) => tracing::warn!(id = point.id, error, "Ignored an invalid task point"),
             }
         }
-        self.route = route;
+        self.route = restored;
         self.derive_progress();
-        Ok(())
     }
 
     fn validate_waypoint(target: &NavigationTarget) -> Result<(), &'static str> {

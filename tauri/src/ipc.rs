@@ -370,7 +370,7 @@ mod tests {
                     "type": "waypoint", "name": name, "latitudeDegrees": 50., "longitudeDegrees": 6., "elevationMeters": 100.
                 }})
             ));
-            let target = claims::assert_some!(claims::assert_ok!(file.load()));
+            let target = claims::assert_some!(file.load());
             std::assert_matches!(target, updraft_core::NavigationTarget::Waypoint { name: saved, .. } if saved == name);
         }
         claims::assert_ok!(invoke(
@@ -378,7 +378,7 @@ mod tests {
             "set_navigation_target",
             json!({"target": null})
         ));
-        claims::assert_none!(claims::assert_ok!(file.load()));
+        claims::assert_none!(file.load());
     }
 
     #[tokio::test(flavor = "multi_thread")]
@@ -399,7 +399,7 @@ mod tests {
         insta::assert_snapshot!(saved, @r#"{"type":"traffic","id":"ABC123"}"#);
         let file = app.state::<crate::navigation::NavigationFile>();
         std::assert_matches!(
-            claims::assert_ok!(file.load()),
+            file.load(),
             Some(updraft_core::NavigationTarget::Traffic { .. })
         );
         claims::assert_err!(invoke(

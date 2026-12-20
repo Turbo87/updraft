@@ -46,6 +46,7 @@ import type {
   WeatherLayerStatus,
   WeatherLayerSubscription,
 } from './index';
+import type { InternalGpsStatus } from './internal-gps-status';
 
 import { presetFamiliesFixture, suggestionsFixture } from '#lib/aircraft-presets.fixture.js';
 import { aircraftFixture } from '#lib/aircraft.fixture.js';
@@ -249,6 +250,7 @@ export class FakeClient implements UpdraftClient {
   #listeners = new Set<TopicListener>();
   #snapshots = new Map<Topic['topic'], Topic>();
   #bondedBluetoothDevices: BondedBluetoothDevices;
+  #internalGpsStatus: InternalGpsStatus | null = null;
   #flightRecording: TrailSample[] = [];
 
   constructor(options: FakeClientOptions = {}) {
@@ -572,6 +574,15 @@ export class FakeClient implements UpdraftClient {
 
   async getBondedBluetoothDevices(): Promise<BondedBluetoothDevices> {
     return this.#bondedBluetoothDevices;
+  }
+
+  async getInternalGpsStatus(): Promise<InternalGpsStatus | null> {
+    return this.#internalGpsStatus;
+  }
+
+  /** Sets the result of the next `getInternalGpsStatus()` calls. */
+  setInternalGpsStatus(status: InternalGpsStatus | null): void {
+    this.#internalGpsStatus = status;
   }
 
   async editExternalDevice(deviceId: ExternalDeviceId, spec: ConnectionSpec): Promise<void> {

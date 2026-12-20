@@ -30,7 +30,7 @@
     "@inlang/paraglide-js": "3.5.1",
     "@inlang/plugin-m-function-matcher": "2.4.6",
     "@inlang/plugin-message-format": "4.6.4",
-    "@maplibre/maplibre-gl-style-spec": "27.3.0",
+    "@maplibre/maplibre-gl-style-spec": "27.6.0",
     "@storybook/addon-a11y": "11.0.6",
     "@storybook/addon-docs": "11.0.6",
     "@storybook/sveltekit": "11.0.6",

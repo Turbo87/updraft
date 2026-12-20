@@ -286,8 +286,8 @@ importers:
         specifier: 4.6.4
         version: 4.6.4
       '@maplibre/maplibre-gl-style-spec':
-        specifier: 27.3.0
-        version: 27.3.0
+        specifier: 27.6.0
+        version: 27.6.0
       '@storybook/addon-a11y':
         specifier: 11.0.6
         version: 11.0.6(storybook@11.0.6(@types/react@19.3.3)(prettier@3.10.3)(react@19.3.1))
@@ -830,8 +830,8 @@ packages:
   '@maplibre/geojson-vt@7.0.1':
     resolution: {integrity: sha512-xq3+TiG4hZtx9lHjq/oZginEBtJLJTJqRVmEIhPDSznlkl231z/p4foorEqASpD233EHO9+GVnnu6GNA4Pl+YQ==}
 
-  '@maplibre/maplibre-gl-style-spec@27.3.0':
-    resolution: {integrity: sha512-pKRK5YT+UB/kfVmtr7pJ6zKMYNtNYkgE6Fb7yO3kkpNb3k3mZtjy83msO4q0bttvfefvueU5wGB1W8FvOl8TPA==}
+  '@maplibre/maplibre-gl-style-spec@27.6.0':
+    resolution: {integrity: sha512-7hmM15WNG8Gyz16XGQQ2lGl6TO7RSXcqoy7FhpexzFNGgpa53/N9hgMh21QtPeiJZUd8ZwotHoKPEliD172vKw==}
     hasBin: true
 
   '@maplibre/mlt@1.4.0':
@@ -3456,7 +3456,7 @@ snapshots:
     dependencies:
       kdbush: 4.1.0
 
-  '@maplibre/maplibre-gl-style-spec@27.3.0':
+  '@maplibre/maplibre-gl-style-spec@27.6.0':
     dependencies:
       '@mapbox/jsonlint-lines-primitives': 2.0.3
       '@mapbox/unitbezier': 1.0.0
@@ -4834,7 +4834,7 @@ snapshots:
       '@mapbox/unitbezier': 1.0.0
       '@mapbox/vector-tile': 3.0.0
       '@maplibre/geojson-vt': 7.0.1
-      '@maplibre/maplibre-gl-style-spec': 27.3.0
+      '@maplibre/maplibre-gl-style-spec': 27.6.0
       '@maplibre/mlt': 1.4.0
       '@maplibre/vt-pbf': 4.3.5
       '@types/geojson': 7946.0.16

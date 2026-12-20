@@ -26,11 +26,9 @@
     formatTrafficType,
   } from '../../(map-inspector)/nearby/[latitude]/[longitude]/nearby-traffic';
 
-  /** `receivedAt` is the `performance.now()` time of the last update of the target. */
   type RetainedTarget = {
     target: PublishedTrafficTarget;
     available: boolean;
-    receivedAt: number;
   } | null;
   type StatusTone = 'normal' | 'caution' | 'success' | 'warning' | 'danger';
 
@@ -66,13 +64,8 @@
   }: Props = $props();
 
   let retainedTarget = $state.raw<RetainedTarget>();
-  let now = $state(performance.now());
-  let positionAgeSeconds = $derived(
-    retainedTarget
-      ? retainedTarget.target.positionAgeSeconds +
-          Math.max(0, now - retainedTarget.receivedAt) / 1000
-      : 0,
-  );
+  /** The time of `traffic.now()` at the last refresh of the age. */
+  let now = $state(0);
   let ownshipRelation = $derived(
     retainedTarget && instruments.current.gps?.position
       ? calculateDistanceAndBearing(
@@ -103,17 +96,18 @@
 
   function createRetainedTarget(): RetainedTarget {
     let target = traffic.current.get(id);
-    return target ? { target, available: true, receivedAt: performance.now() } : null;
+    return target ? { target, available: true } : null;
   }
 
   function handleTrafficUpdate(
     _update: TrafficUpdate,
     currentTargets: ReadonlyMap<string, PublishedTrafficTarget>,
   ) {
+    now = traffic.now();
     let updatedTarget = currentTargets.get(id);
     if (updatedTarget) {
       if (updatedTarget !== retainedTarget?.target || !retainedTarget.available) {
-        retainedTarget = { target: updatedTarget, available: true, receivedAt: performance.now() };
+        retainedTarget = { target: updatedTarget, available: true };
       }
     } else if (retainedTarget) {
       retainedTarget = { ...retainedTarget, available: false };
@@ -185,8 +179,9 @@
   }
 
   onMount(() => {
+    now = traffic.now();
     retainedTarget = createRetainedTarget();
-    let clock = setInterval(() => (now = performance.now()), 1000);
+    let clock = setInterval(() => (now = traffic.now()), 1000);
     let unsubscribe = traffic.subscribe(handleTrafficUpdate);
     return () => {
       clearInterval(clock);
@@ -299,7 +294,7 @@
           </div>
           <div>
             <dt>{m.position_age_label()}</dt>
-            <dd class="numeric">{formatAge(positionAgeSeconds)}</dd>
+            <dd class="numeric">{formatAge(traffic.positionAgeSeconds(target, now))}</dd>
           </div>
           <div>
             <dt>{m.altitude_label()}</dt>

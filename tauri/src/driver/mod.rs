@@ -410,9 +410,11 @@ impl DriverState {
 
     /// Returns the current value of every topic. `replay` is the status of the replay, or `None` in
     /// normal mode.
+    ///
+    /// The status is first, because the page needs the clock of the replay to apply the traffic.
     fn topics(&self, replay: Option<ReplayStatus>) -> Vec<Topic> {
-        let mut topics = self.core.topics();
-        topics.push(Topic::Replay(replay));
+        let mut topics = vec![Topic::Replay(replay)];
+        topics.extend(self.core.topics());
         topics
     }
 

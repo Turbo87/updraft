@@ -198,10 +198,7 @@ async fn subscribing_delivers_current_state_immediately() {
         .await
         .expect("onboarding topic within the timeout");
 
-    assert_some_eq!(
-        received,
-        Topic::Instruments(updraft_core::Instruments::default())
-    );
+    assert_some_eq!(received, Topic::Replay(None));
 }
 
 #[tokio::test]

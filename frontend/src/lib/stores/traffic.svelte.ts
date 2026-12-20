@@ -17,16 +17,29 @@ export class TrafficStore {
 
   #replayClock: number | null = null;
 
+  /** The time on the clock of `now()` at which the page received each target. */
+  #receivedAt = new WeakMap<PublishedTrafficTarget, number>();
+
   current = new SvelteMap<string, PublishedTrafficTarget>();
   initialized = $state(false);
   trails = new TrafficTrails();
 
   /**
-   * The time for the fade of the trails, in milliseconds. A replay uses its clock, so the trails
-   * fade at its speed and not during a pause. The clock can be up to 1 s behind the traffic.
+   * The time for the fade of the trails and the age of the positions, in milliseconds. A replay
+   * uses its clock, so both follow its speed and stop during a pause. The clock can be up to 1 s
+   * behind the traffic.
    */
   now(): number {
     return this.#replayClock ?? performance.now();
+  }
+
+  /**
+   * The age of the position of `target` at the time `now` on the clock of `now()`. The target must
+   * come from this store, but it can be an earlier state or a removed target.
+   */
+  positionAgeSeconds(target: PublishedTrafficTarget, now: number): number {
+    let receivedAt = this.#receivedAt.get(target) ?? now;
+    return target.positionAgeSeconds + Math.max(0, now - receivedAt) / 1000;
   }
 
   apply(topic: Topic): void {
@@ -36,11 +49,11 @@ export class TrafficStore {
     if (topic.value.type === 'snapshot') {
       this.current.clear();
       for (let target of topic.value.value) {
-        this.current.set(target.id, target);
+        this.#receive(target);
       }
     } else {
       for (let target of topic.value.value.upserts) {
-        this.current.set(target.id, target);
+        this.#receive(target);
       }
 
       for (let id of topic.value.value.removed) {
@@ -54,6 +67,11 @@ export class TrafficStore {
     for (let subscriber of this.#subscribers) {
       subscriber(topic.value, this.current);
     }
+  }
+
+  #receive(target: PublishedTrafficTarget): void {
+    this.current.set(target.id, target);
+    this.#receivedAt.set(target, this.now());
   }
 
   /**

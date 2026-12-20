@@ -287,6 +287,19 @@ async fn replay_starts_with_the_setup_of_normal_mode_and_plays() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn state_starts_with_the_clock() {
+    let app = TestApp::new(Terrain::default());
+    assert_ok!(app.open("Flight.nmea", FLIGHT));
+    assert_eq!(app.next_state(1)[0]["topic"], "replay");
+
+    app.seek(1, START + 1_000);
+    assert_eq!(app.next_state(1)[0]["topic"], "replay");
+
+    assert_ok!(app.in_mode(1, "stop_replay", json!({})));
+    assert_eq!(app.next_state(0)[0]["topic"], "replay");
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn replay_changes_its_speed() {
     let app = TestApp::new(Terrain::default());
     assert_ok!(app.open("Flight.nmea", FLIGHT));

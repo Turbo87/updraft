@@ -4,9 +4,26 @@ use crate::airspace_storage::AirspaceStorage;
 use crate::file_picker::PickedFileBytes;
 use crate::modes::{AllModes, SharedSetup};
 use serde::Serialize;
+use std::path::Path;
 use std::sync::Arc;
+use tauri::Manager as _;
 use tokio::sync::Mutex;
-use updraft_core::{AirspaceCatalog, GetAirspaceSnapshot, ReplaceAirspaceCatalog};
+use updraft_core::{AirspaceCatalog, AirspaceState, GetAirspaceSnapshot, ReplaceAirspaceCatalog};
+
+/// Loads the stored airspace files and manages the state of the airspace commands.
+///
+/// # Errors
+///
+/// Returns an error when the airspace files cannot be listed.
+pub fn set_up<R: tauri::Runtime>(
+    app: &tauri::App<R>,
+    data_directory: &Path,
+) -> std::io::Result<AirspaceState> {
+    let storage = AirspaceStorage::new(data_directory);
+    let airspace = AirspaceState::at_startup(storage.load()?);
+    app.manage(AirspaceCommandState::new(storage));
+    Ok(airspace)
+}
 
 pub struct AirspaceCommandState {
     storage: AirspaceStorage,

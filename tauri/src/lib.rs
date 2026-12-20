@@ -198,25 +198,13 @@ fn manage_state<R: tauri::Runtime>(
     let values_of_the_day_file =
         values_of_the_day::ValuesOfTheDayFile::new(config_directory.to_owned());
     let values_of_the_day = values_of_the_day_file.load();
-    let airspace_storage = airspace_storage::AirspaceStorage::new(data_directory.to_owned());
-    let airspace = updraft_core::AirspaceState::at_startup(airspace_storage.load()?);
-    let waypoint_storage = waypoints::storage::WaypointStorage::new(data_directory.to_owned());
-    let waypoint_catalog = Arc::new(waypoint_storage.load()?);
+    let airspace = airspace_commands::set_up(app, data_directory)?;
     if let Err(error) = enroute::storage::remove_partial_downloads(data_directory) {
         tracing::warn!(?error, "Could not clean up partial downloads");
     }
     app.manage(enroute::commands::DownloadCommands::default());
-    let basemaps = basemap::Basemaps::load(data_directory).unwrap_or_else(|error| {
-        tracing::warn!(%error, "Could not scan offline basemap directory");
-        basemap::Basemaps::default()
-    });
-    app.manage(Arc::new(Mutex::new(basemaps)));
-    let terrain = terrain::Terrain::load(data_directory).unwrap_or_else(|error| {
-        tracing::warn!(%error, "Could not scan offline terrain directory");
-        terrain::Terrain::default()
-    });
-    let elevations = terrain.elevation_lookups();
-    app.manage(Arc::new(Mutex::new(terrain)));
+    basemap::set_up(app, data_directory);
+    let elevations = terrain::set_up(app, data_directory);
 
     let debug_recordings = data_directory.join("debug-recordings");
     debug_recording::remove_old_recordings(
@@ -275,31 +263,12 @@ fn manage_state<R: tauri::Runtime>(
     ));
     app.manage(recorder);
 
-    let task_file = std::sync::Arc::new(task::TaskFile::new(config_directory.to_owned()));
-    let task = updraft_core::RestoreTask(task_file.load());
-    tauri::async_runtime::block_on(handle.send(task))?;
+    let task_file = task::set_up(app, config_directory, &handle)?;
+    let navigation_file = navigation::set_up(app, config_directory, &handle)?;
+    task_file.start(handle.clone(), navigation_file);
+    pinned_targets::set_up(app, config_directory, &handle)?;
+    waypoints::commands::set_up(app, data_directory, &handle)?;
 
-    let navigation_file = navigation::NavigationFile::new(config_directory.to_owned());
-    let target = updraft_core::RestoreNavigationTarget(navigation_file.load());
-    tauri::async_runtime::block_on(handle.send(target))??;
-    let recents = updraft_core::RestoreRecentTargets(navigation_file.load_recents());
-    tauri::async_runtime::block_on(handle.send(recents))?;
-    task_file.start(handle.clone(), navigation_file.clone());
-    app.manage(task_file);
-    app.manage(navigation_file);
-    let pins_file = pinned_targets::PinnedTargetsFile::new(config_directory.to_owned());
-    let pins = updraft_core::RestorePinnedTargets(pins_file.load());
-    tauri::async_runtime::block_on(handle.send(pins))?;
-    app.manage(pins_file);
-
-    let file_picker: file_picker::FileBytesPickerState =
-        Box::new(file_picker::TauriFileBytesPicker::new(app.handle().clone()));
-    tauri::async_runtime::block_on(
-        handle.send(updraft_core::ReplaceWaypointCatalog(waypoint_catalog)),
-    )?;
-    app.manage(waypoints::commands::WaypointCommandState::new(
-        waypoint_storage,
-    ));
     app.manage(network.clone());
     let modes = Arc::new(modes::Modes::start(handle.clone())?);
     app.manage(modes.clone());
@@ -317,11 +286,10 @@ fn manage_state<R: tauri::Runtime>(
         layer.start(&handle, network.subscribe(), data_directory.join(file));
     }
     app.manage(waypoints::arrival_stream::ArrivalStreams::default());
+    let file_picker = file_picker::TauriFileBytesPicker::new(app.handle().clone());
+    let file_picker: file_picker::FileBytesPickerState = Box::new(file_picker);
     app.manage(file_picker);
     app.manage(data_import::DataImportState::default());
-    app.manage(airspace_commands::AirspaceCommandState::new(
-        airspace_storage,
-    ));
     app.manage(quit::Quit::default());
     app.manage(replay::ReplayOpening::default());
 

@@ -18,6 +18,19 @@ pub mod commands;
 mod elevations;
 pub use elevations::{Elevation, ElevationLookups, ElevationTarget};
 
+/// Loads and manages the inventory of the terrain files. It is empty after an error.
+///
+/// Returns the elevation lookups for normal mode.
+pub fn set_up<R: tauri::Runtime>(app: &tauri::App<R>, data_directory: &Path) -> ElevationLookups {
+    let terrain = Terrain::load(data_directory).unwrap_or_else(|error| {
+        tracing::warn!(%error, "Could not scan offline terrain directory");
+        Terrain::default()
+    });
+    let elevations = terrain.elevation_lookups();
+    app.manage(Arc::new(Mutex::new(terrain)));
+    elevations
+}
+
 pub struct Terrain {
     files: BTreeMap<String, TerrainSource>,
     directory: PathBuf,

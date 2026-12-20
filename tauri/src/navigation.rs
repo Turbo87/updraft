@@ -2,9 +2,33 @@ use crate::driver::DriverHandle;
 use crate::json_file;
 use crate::modes::CommandMode;
 use std::io::Write;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
+use tauri::Manager as _;
 use tempfile::NamedTempFile;
-use updraft_core::{NavigationTarget, SetNavigationTarget};
+use updraft_core::{
+    NavigationTarget, RestoreNavigationTarget, RestoreRecentTargets, SetNavigationTarget,
+};
+
+/// Restores the saved navigation target and the recent targets, and manages their files.
+///
+/// The task must be restored first. Without its route, the core drops the target "task".
+///
+/// # Errors
+///
+/// Returns an error when the core rejects the navigation target or when the driver stops.
+pub fn set_up<R: tauri::Runtime>(
+    app: &tauri::App<R>,
+    config_directory: &Path,
+    driver: &DriverHandle,
+) -> anyhow::Result<NavigationFile> {
+    let file = NavigationFile::new(config_directory.to_owned());
+    let target = RestoreNavigationTarget(file.load());
+    tauri::async_runtime::block_on(driver.send(target))?.map_err(anyhow::Error::msg)?;
+    let recents = RestoreRecentTargets(file.load_recents());
+    tauri::async_runtime::block_on(driver.send(recents))?;
+    app.manage(file.clone());
+    Ok(file)
+}
 
 #[derive(Clone)]
 pub struct NavigationFile {

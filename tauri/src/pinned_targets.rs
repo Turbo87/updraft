@@ -1,6 +1,26 @@
+use crate::driver::{DriverHandle, DriverStopped};
 use crate::modes::CommandMode;
-use std::path::PathBuf;
-use updraft_core::{Input, NavigationTarget, PinTarget, SavedPinnedTarget, UnpinTarget};
+use std::path::{Path, PathBuf};
+use tauri::Manager as _;
+use updraft_core::{
+    Input, NavigationTarget, PinTarget, RestorePinnedTargets, SavedPinnedTarget, UnpinTarget,
+};
+
+/// Restores the saved pins and manages their file.
+///
+/// # Errors
+///
+/// Returns an error when the driver stops.
+pub fn set_up<R: tauri::Runtime>(
+    app: &tauri::App<R>,
+    config_directory: &Path,
+    driver: &DriverHandle,
+) -> Result<(), DriverStopped> {
+    let file = PinnedTargetsFile::new(config_directory.to_owned());
+    tauri::async_runtime::block_on(driver.send(RestorePinnedTargets(file.load())))?;
+    app.manage(file);
+    Ok(())
+}
 
 pub struct PinnedTargetsFile {
     path: PathBuf,

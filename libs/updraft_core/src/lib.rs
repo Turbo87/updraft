@@ -50,7 +50,7 @@ pub use climb::{ClimbEstimates, Velocity};
 pub use connection::{
     ConnectionSpec, ConnectionState, ExternalDeviceId, STANDARD_SPP_SERVICE_UUID,
 };
-pub use contest::{ContestScorer, HomeGlide, ScoreStart};
+pub use contest::{ContestScorer, HomeGlide, ScoreStart, ScoredFlight};
 pub use core::*;
 pub use decoder::Decoder;
 pub use effect::Effect;

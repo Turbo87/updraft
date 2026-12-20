@@ -75,10 +75,11 @@ at startup and then each recording effect. It returns each result as a
 `ContestCalculated` input with the UTC of the first sample. The core ignores the
 result of another recording. It publishes the `contest` topic, which has no
 result until the first calculation for a recording is complete. Before each
-calculation, the thread gets the takeoff with a `GetTakeoff` query and the glide
-values for the way home with a `GetGlideSnapshot` query. The thread does not detect
-the takeoff itself, so the home projection and the `flightState` topic use the same
-takeoff. See [Contest scores](product/contest-scores.md).
+calculation, the thread gets the start of the score and the takeoff with a
+`GetScoredFlight` query, and the glide values for the way home with a
+`GetGlideSnapshot` query. The thread does not detect the takeoff or the release
+itself, so the scores and the `flightState` topic use the same values. See
+[Contest scores](product/contest-scores.md).
 
 The core owns the selected goto target and ordered pinned targets. It emits
 guidance for both. The shell saves target choices and restores them at startup.

@@ -1,4 +1,5 @@
 use super::*;
+use crate::contest::ContestWorker;
 use crate::flight_recording::{self, FlightRecording};
 use crate::terrain::{
     Terrain,
@@ -20,11 +21,12 @@ use tokio::time::timeout;
 use updraft_airspace::AirspaceDataset;
 use updraft_core::{
     AddExternalDevice, AirspaceLoadError, AirspaceSource, AirspaceState, AirspaceStatus, Bytes,
-    ChangeSetting, ConnectionSpec, DeleteExternalDevice, EditExternalDevice, ExternalDeviceConfig,
-    ExternalDeviceId, Fix, GetTakeoff, InternalGps, LatLon, Locale, PublishedExternalDevice,
-    Sample, SetExternalDeviceEnabled, SettingsSnapshot, Topic, TrafficUpdate, UtcInstant,
+    ChangeSetting, ConnectionSpec, ContestResult, DeleteExternalDevice, EditExternalDevice,
+    ExternalDeviceConfig, ExternalDeviceId, Fix, GetScoredFlight, InternalGps, LatLon, Locale,
+    PublishedExternalDevice, Sample, SetExternalDeviceEnabled, SettingsSnapshot, Topic,
+    TrafficUpdate, UtcInstant,
 };
-use updraft_units::{EllipsoidAltitude, Length};
+use updraft_units::{EllipsoidAltitude, Length, MslAltitude, Speed};
 
 const RMC: &[u8] = b"$GPRMC,120000.00,A,5049.38,N,00611.16,E,45.0,270.0,010126,,,A\r\n";
 const PATIENCE: Duration = Duration::from_secs(5);
@@ -456,7 +458,7 @@ async fn fixes_of_one_data_block_get_the_terrain_elevations_of_their_positions()
 
 #[tokio::test(flavor = "multi_thread")]
 async fn replay_publishes_the_contest_result_for_the_last_fix() {
-    let (worker, record) = crate::contest::ContestWorker::new(&StoredRecording::default());
+    let (worker, record) = ContestWorker::new(&StoredRecording::default());
     let handle = Driver::spawn(
         StoredState {
             settings: snapshot(),
@@ -497,7 +499,7 @@ async fn replay_publishes_the_contest_result_for_the_last_fix() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn confirmed_takeoff_replaces_the_first_fix_as_the_contest_home() {
-    let (worker, record) = crate::contest::ContestWorker::new(&StoredRecording::default());
+    let (worker, record) = ContestWorker::new(&StoredRecording::default());
     let callbacks = Callbacks {
         record: Box::new(record),
         ..Callbacks::default()
@@ -534,13 +536,77 @@ async fn confirmed_takeoff_replaces_the_first_fix_as_the_contest_home() {
         let meters_north = (second - 9) as f64 * 30.;
         assert_ok!(handle.send(fix(second, meters_north)).await);
     }
-    let takeoff = assert_some!(assert_ok!(handle.send(GetTakeoff).await));
+    let flight = assert_ok!(handle.send(GetScoredFlight).await);
+    let takeoff = assert_some!(flight.takeoff);
     assert_ne!(takeoff.position, first.position);
     timeout(PATIENCE, async {
         while homes.recv().await.expect("worker remains active") != takeoff {}
     })
     .await
     .expect("the takeoff as home within the timeout");
+}
+
+/// Restores the samples and returns the contest result for the last one.
+async fn restored_contest_result(samples: &[StoredSample]) -> ContestResult {
+    let recording = StoredRecording {
+        samples: samples.to_vec(),
+        stored_utc: Some(device_utc()),
+    };
+    let (worker, record) = ContestWorker::new(&recording);
+    let state = StoredState {
+        recording,
+        ..StoredState::default()
+    };
+    let callbacks = Callbacks {
+        record: Box::new(record),
+        ..Callbacks::default()
+    };
+    let handle = Driver::spawn(state, callbacks, Duration::from_secs(60));
+    let mut topics = topic_stream(&handle);
+    assert_ok!(worker.start(handle, |_| None));
+    let result = async {
+        loop {
+            let topic = topics.recv().await.expect("driver remains active");
+            if let Topic::Contest(Some(contest)) = topic
+                && let Some(result) = contest.result
+            {
+                return *result;
+            }
+        }
+    };
+    let result = timeout(PATIENCE, result).await;
+    result.expect("the result within the timeout")
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn restored_contest_score_starts_at_the_release() {
+    let mut samples = Vec::new();
+    let (mut utc, mut north, mut altitude) = (0, 0., 500.);
+    let mut fly = |seconds: usize, speed: f64, climb: f64| {
+        for _ in 0..seconds {
+            utc += 1_000;
+            north += speed;
+            altitude += climb;
+            let mut stored = stale_sample();
+            stored.sample.utc = UtcInstant::from_unix_milliseconds(utc);
+            stored.sample.position = updraft_geo::LatLon::from_degrees(50. + north / 111_195., 6.);
+            stored.sample.altitude_msl = Some(MslAltitude::new(Length::from_meters(altitude)));
+            stored.sample.vertical_speed = Some(Speed::from_meters_per_second(climb));
+            samples.push(stored);
+        }
+        samples.len()
+    };
+    fly(20, 0., 0.);
+    let release = fly(200, 36., 2.5);
+    fly(120, 27., -0.8);
+
+    let in_launch = restored_contest_result(&samples[..release]).await;
+    assert_eq!(in_launch.routes, []);
+
+    let after_release = restored_contest_result(&samples).await;
+    let start = after_release.routes[0].points[0].unix_milliseconds;
+    // The tow ends at 220 s. The detected release is the last fix without a sign of it.
+    assert_eq!(start, 224_000);
 }
 
 /// A sample that ended more than 3 h before any test run.

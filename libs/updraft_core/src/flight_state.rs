@@ -13,7 +13,7 @@
 use crate::topic::{
     Airborne, FlightState, FlightStateStatus, LaunchInProgress, LaunchMethod, Turn,
 };
-use crate::{Sample, StoredSample, UtcInstant};
+use crate::{Sample, ScoreStart, ScoredFlight, StoredSample, UtcInstant};
 use std::collections::VecDeque;
 use updraft_geo::LatLon;
 
@@ -193,9 +193,22 @@ impl FlightStateDetection {
         }
     }
 
-    /// Returns the sample at the estimated liftoff of the latest confirmed takeoff.
-    pub fn takeoff(&self) -> Option<Sample> {
-        self.takeoff
+    /// Returns the latest flight for the contest scores.
+    ///
+    /// The score starts at the confirmed release, because a provisional one can disappear again.
+    /// When the release stays unknown, the score starts at the takeoff, so no free flight is lost.
+    pub fn scored_flight(&self) -> ScoredFlight {
+        let release = self.launch.and_then(|launch| launch.release());
+        let start = match (self.takeoff, release) {
+            (None, _) => ScoreStart::FirstFix,
+            (_, Some(release)) => ScoreStart::At(release),
+            (Some(_), None) if self.launch_in_progress().is_some() => ScoreStart::NewestFix,
+            (Some(takeoff), None) => ScoreStart::At(takeoff.utc),
+        };
+        ScoredFlight {
+            takeoff: self.takeoff,
+            start,
+        }
     }
 
     /// Returns the turn value while the glider is confirmed as airborne. A provisional landing can be

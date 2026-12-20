@@ -78,6 +78,17 @@ pub enum ScoreStart {
     At(UtcInstant),
 }
 
+/// The part of the flight recording that the contest scores use.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct ScoredFlight {
+    /// The sample at the takeoff of the latest flight. Its UTC is the published
+    /// [`FlightState::takeoff`](crate::FlightState::takeoff).
+    ///
+    /// This is `None` until a takeoff is confirmed, and after a start in the air.
+    pub takeoff: Option<Sample>,
+    pub start: ScoreStart,
+}
+
 /// Finds the contest routes and scores of one flight recording.
 ///
 /// The scorer keeps its state between samples, so a calculation after each

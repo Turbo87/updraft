@@ -3,6 +3,7 @@ use crate::Sample;
 use updraft_units::{Length, MslAltitude, Speed};
 
 mod launch;
+mod score_start;
 mod turn;
 
 /// Builds the samples of a simulated flight.
@@ -144,12 +145,17 @@ impl Track {
 
     /// Returns one line for each change of the description of the state.
     fn changes_of(&self, describe: fn(&FlightState) -> String) -> String {
+        self.detection_changes(|detection| describe(&detection.state()))
+    }
+
+    /// Returns one line for each change of the description of the detection.
+    fn detection_changes(&self, describe: impl Fn(&FlightStateDetection) -> String) -> String {
         let mut detection = FlightStateDetection::default();
         let mut last = String::new();
         let mut lines = Vec::new();
         for stored in &self.samples {
             detection.observe(stored);
-            let description = describe(&detection.state());
+            let description = describe(&detection);
             if description != last {
                 let time = seconds(stored.sample.utc.unix_milliseconds());
                 lines.push(format!("{time}: {description}"));

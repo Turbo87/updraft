@@ -234,21 +234,18 @@ impl Input for ContinueFlight {
     }
 }
 
-/// Asks for the sample at the takeoff of the latest flight.
-///
-/// The UTC of the sample is the published [`FlightState::takeoff`](crate::FlightState::takeoff).
-/// The response is `None` until a takeoff is confirmed, and after a start in the air.
+/// Asks for the part of the flight recording that the contest scores use.
 #[derive(Clone, Copy, Debug)]
-pub struct GetTakeoff;
+pub struct GetScoredFlight;
 
-impl Sealed for GetTakeoff {}
+impl Sealed for GetScoredFlight {}
 
-impl Input for GetTakeoff {
-    type Response = Option<crate::Sample>;
+impl Input for GetScoredFlight {
+    type Response = crate::ScoredFlight;
 
     fn apply_to(self, core: &mut Core, _: Timestamp) -> Update<Self::Response> {
-        let takeoff = core.flight_state.as_ref().and_then(|it| it.takeoff());
-        Update::empty().with_response(takeoff)
+        let flight = core.flight_state.as_ref().map(|it| it.scored_flight());
+        Update::empty().with_response(flight.unwrap_or_default())
     }
 }
 

@@ -428,7 +428,7 @@ pub struct Contest {
 /// The complete result of one calculation.
 ///
 /// [`aeroscore::Routes`] describes the routes and the scores of each contest.
-/// The projections use only the fixes after the last position jump.
+/// The projections use only the current part of the flight.
 #[derive(Clone, Debug, PartialEq, Serialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
@@ -437,7 +437,10 @@ pub struct ContestResult {
     /// milliseconds.
     #[cfg_attr(feature = "ts", ts(type = "number"))]
     pub last_fix: i64,
+    /// The best scores of all parts of the flight.
     pub best: ContestScores,
+    /// The last part of the flight, or `None` when the flight has only one part.
+    pub current_part: Option<ContestPart>,
     /// `None` when a value for the glide to home is missing, or when the wind
     /// prevents the glide.
     pub home_projection: Option<HomeProjection>,
@@ -447,6 +450,17 @@ pub struct ContestResult {
     /// The out-and-return with the longest leg that the glider can still
     /// complete. `None` when no leg is longer than the completed one.
     pub closing_out_and_return: Option<ClosingRoute>,
+}
+
+/// One part of a flight that a position jump divides.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(rename_all = "camelCase")]
+pub struct ContestPart {
+    /// The UTC of the first fix, in Unix milliseconds.
+    #[cfg_attr(feature = "ts", ts(type = "number"))]
+    pub start: i64,
+    pub scores: ContestScores,
 }
 
 /// The free distance if the glider flies home now.
@@ -501,8 +515,8 @@ pub struct ClosingRoute {
 pub struct ContestScores {
     /// The best route of each kind that has a distance above zero.
     ///
-    /// After a position jump, a score can use a route that is not the best
-    /// one of its kind. The list then also contains this route.
+    /// When a flight has more than one part, a score can use a route that is not
+    /// the best one of its kind. The list then also contains this route.
     pub routes: Vec<ContestRoute>,
     pub weglide_free: ContestScore,
     pub dmst_free: ContestScore,
@@ -1008,6 +1022,10 @@ mod tests {
                     dmst_speed: score(0., vec![]),
                     speed_olc: score(0., vec![]),
                 },
+                current_part: Some(ContestPart {
+                    start: 1_767_268_800_000,
+                    scores: ContestScores::default(),
+                }),
                 home_projection: Some(HomeProjection {
                     level_distance_meters: 500.,
                     free_distance_5_turnpoints: ProjectedRoute {

@@ -1,7 +1,7 @@
 use crate::position_jump::{PositionCheck, PositionJumpCheck};
 use crate::topic::{
-    ClosingRoute, Contest, ContestResult, ContestRoute, ContestRouteKind, ContestRoutePoint,
-    ContestScore, ContestScores, HomeProjection, LatLon, ProjectedRoute,
+    ClosingRoute, Contest, ContestPart, ContestResult, ContestRoute, ContestRouteKind,
+    ContestRoutePoint, ContestScore, ContestScores, HomeProjection, LatLon, ProjectedRoute,
 };
 use crate::{GlideSnapshot, Sample, UtcInstant};
 use aeroscore::{
@@ -242,9 +242,14 @@ impl ContestScorer {
         let current = solved.last()?;
         let closing_route =
             |route: Option<aeroscore::ClosingRoute>| route.map(|route| current.closing(&route));
+        let current_part = (solved.len() > 1).then(|| ContestPart {
+            start: current.utc[0].unix_milliseconds(),
+            scores: best_scores(std::slice::from_ref(current)),
+        });
         Some(ContestResult {
             last_fix: last_fix.unix_milliseconds(),
             best: best_scores(&solved),
+            current_part,
             home_projection: home.and_then(|routes| current.home_projection(routes)),
             closing_triangle: closing_route(closing.triangle),
             closing_out_and_return: closing_route(closing.out_and_return),

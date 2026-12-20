@@ -98,6 +98,14 @@ fn recorded_flight() -> Vec<Sample> {
         .collect()
 }
 
+/// Returns the current part that a result must have when `part` gives the scores of this part.
+fn current_part(start_minute: i64, part: ContestResult) -> Option<ContestPart> {
+    Some(ContestPart {
+        start: UTC + start_minute * 60_000,
+        scores: part.best,
+    })
+}
+
 #[test]
 fn recorded_flight_has_all_routes_and_scores() {
     insta::assert_snapshot!(describe(&solve(recorded_flight())));
@@ -168,7 +176,12 @@ fn unconfirmed_jump_is_not_used_yet() {
 #[test]
 fn longer_section_after_a_jump_gives_the_result() {
     let samples = leg(0, 50., 10).chain(leg(11, 55., 20));
-    assert_eq!(solve(samples), solve(leg(11, 55., 20)));
+    let after = solve(leg(11, 55., 20));
+    let expected = ContestResult {
+        current_part: current_part(11, after.clone()),
+        ..after
+    };
+    assert_eq!(solve(samples), expected);
 }
 
 #[test]
@@ -176,10 +189,9 @@ fn longer_section_before_a_jump_keeps_its_scores() {
     let samples = leg(0, 50., 20).chain(leg(21, 55., 10));
     let after = solve(leg(21, 55., 10));
     let expected = ContestResult {
-        last_fix: after.last_fix,
-        closing_triangle: after.closing_triangle,
-        closing_out_and_return: after.closing_out_and_return,
-        ..solve(leg(0, 50., 20))
+        best: solve(leg(0, 50., 20)).best,
+        current_part: current_part(21, after.clone()),
+        ..after
     };
     assert_eq!(solve(samples), expected);
 }

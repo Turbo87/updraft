@@ -59,6 +59,16 @@ The scores do not use the detected [engine runs](flight-state.md). The distance 
 with the engine after the release counts. Without a detected engine run, the release of a
 self-launch is often too early, so a part of its climb counts too.
 
+## Parts of the flight
+
+A [position jump](#gps-errors) divides the scored flight into parts. No route contains fixes of
+two parts. Each score uses the part that gives the most points, so different scores can use
+different parts.
+
+The current part is the last one. When the flight has more than one part, the result also has the
+start time, the routes, and the points of the current part. The pilot can then see what the present
+part gives, although an earlier part is still better. The projections use only the current part.
+
 ## Projections
 
 The projections start at the last fix that the scores use. They have distances and
@@ -99,10 +109,9 @@ the candidate was wrong, the scores never use it. Smaller position errors stay i
 the scores. The check does not apply when the fix UTC advances by more than 3 hours, so
 the distance across such a gap counts.
 
-After a confirmed position jump, the scores use the parts of the scored flight before and
-after the jump separately. Each score uses the part that gives more points. This
+A confirmed position jump divides the scored flight into [parts](#parts-of-the-flight). This
 does not wait for the answer of the pilot to the question whether a new flight
-starts. The projections use only the part after the last jump.
+starts.
 
 ## Result
 
@@ -117,6 +126,6 @@ complete, the recording has no result. A new recording also starts without a res
 A [replay](replay.md) has its own scores, which Updraft calculates on a separate thread.
 
 Each result has the best route of each kind, with its distance and its fixes. Each
-score refers to the routes that give its points. After a position jump, a score can
+score refers to the routes that give its points. With more than one part, a score can
 use a route that is not the best one of its kind. The result then also has this
 route.

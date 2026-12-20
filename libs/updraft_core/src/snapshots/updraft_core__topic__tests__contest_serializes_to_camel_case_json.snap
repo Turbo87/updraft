@@ -53,6 +53,36 @@ expression: topic
           "routes": []
         }
       },
+      "currentPart": {
+        "start": 1767268800000,
+        "scores": {
+          "routes": [],
+          "weglideFree": {
+            "points": 0.0,
+            "routes": []
+          },
+          "dmstFree": {
+            "points": 0.0,
+            "routes": []
+          },
+          "olcPlus": {
+            "points": 0.0,
+            "routes": []
+          },
+          "weglideSpeed": {
+            "points": 0.0,
+            "routes": []
+          },
+          "dmstSpeed": {
+            "points": 0.0,
+            "routes": []
+          },
+          "speedOlc": {
+            "points": 0.0,
+            "routes": []
+          }
+        }
+      },
       "homeProjection": {
         "levelDistanceMeters": 500.0,
         "freeDistance5Turnpoints": {

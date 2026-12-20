@@ -47,6 +47,7 @@ fn result() -> ContestResult {
     ContestResult {
         last_fix: UTC,
         best: Default::default(),
+        current_part: None,
         home_projection: None,
         closing_triangle: None,
         closing_out_and_return: None,

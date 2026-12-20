@@ -83,7 +83,7 @@ pub use settings::{
 pub use signal_state::SignalState;
 pub use time::Timestamp;
 pub use topic::{
-    Airborne, AltitudeInstrument, ClosingRoute, Contest, ContestResult, ContestRoute,
+    Airborne, AltitudeInstrument, ClosingRoute, Contest, ContestPart, ContestResult, ContestRoute,
     ContestRouteKind, ContestRoutePoint, ContestScore, ContestScores, DerivedAltitudeInstruments,
     DerivedBankInstruments, DerivedHeadingInstruments, DerivedInstruments, EngineRunning,
     FigureEight, FixTime as PublishedFixTime, FlightState, FlightStateStatus, GpsInstruments,

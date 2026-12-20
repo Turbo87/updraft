@@ -9,7 +9,7 @@ export type ContestScores = {
 /**
  * The best route of each kind that has a distance above zero.
  *
- * After a position jump, a score can use a route that is not the best
- * one of its kind. The list then also contains this route.
+ * When a flight has more than one part, a score can use a route that is not
+ * the best one of its kind. The list then also contains this route.
  */
 routes: Array<ContestRoute>, weglideFree: ContestScore, dmstFree: ContestScore, olcPlus: ContestScore, weglideSpeed: ContestScore, dmstSpeed: ContestScore, speedOlc: ContestScore, };

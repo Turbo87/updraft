@@ -51,15 +51,24 @@ pub struct ExternalDevice {
 }
 
 impl ExternalDevice {
+    fn new(device_id: ExternalDeviceId, config: ExternalDeviceConfig) -> Self {
+        Self {
+            device_id,
+            config,
+            decoder: Decoder::default(),
+            diagnostics: ConnectionDiagnostics::default(),
+            gps: GpsCandidate::default(),
+            flarm_reference: FlarmReference::default(),
+            pressure_altitude: None,
+            true_airspeed: None,
+            engine_noise_level: None,
+            own_traffic_id: None,
+        }
+    }
+
+    /// Clears everything except the ID and the configuration of the device.
     pub fn reset_runtime(&mut self) {
-        self.decoder = Decoder::default();
-        self.diagnostics = ConnectionDiagnostics::default();
-        self.gps = GpsCandidate::default();
-        self.flarm_reference = FlarmReference::default();
-        self.pressure_altitude = None;
-        self.true_airspeed = None;
-        self.engine_noise_level = None;
-        self.own_traffic_id = None;
+        *self = Self::new(self.device_id, self.config.clone());
     }
 }
 
@@ -93,18 +102,8 @@ impl ExternalDevices {
         let mut external_devices = Self::default();
         for config in devices {
             let device_id = external_devices.allocate_device_id();
-            external_devices.entries.push(ExternalDevice {
-                device_id,
-                config,
-                decoder: Decoder::default(),
-                diagnostics: ConnectionDiagnostics::default(),
-                gps: GpsCandidate::default(),
-                flarm_reference: FlarmReference::default(),
-                pressure_altitude: None,
-                true_airspeed: None,
-                engine_noise_level: None,
-                own_traffic_id: None,
-            });
+            let device = ExternalDevice::new(device_id, config);
+            external_devices.entries.push(device);
         }
         external_devices
     }
@@ -127,21 +126,11 @@ impl ExternalDevices {
 
     pub fn add(&mut self, spec: ConnectionSpec) -> ExternalDeviceId {
         let device_id = self.allocate_device_id();
-        self.entries.push(ExternalDevice {
-            device_id,
-            config: ExternalDeviceConfig {
-                enabled: true,
-                spec,
-            },
-            decoder: Decoder::default(),
-            diagnostics: ConnectionDiagnostics::default(),
-            gps: GpsCandidate::default(),
-            flarm_reference: FlarmReference::default(),
-            pressure_altitude: None,
-            true_airspeed: None,
-            engine_noise_level: None,
-            own_traffic_id: None,
-        });
+        let config = ExternalDeviceConfig {
+            enabled: true,
+            spec,
+        };
+        self.entries.push(ExternalDevice::new(device_id, config));
         device_id
     }
 

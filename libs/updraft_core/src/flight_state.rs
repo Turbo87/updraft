@@ -1,4 +1,4 @@
-//! Detects takeoff, landing, and circling from the recorded samples.
+//! Detects takeoff, landing, the launch, and circling from the recorded samples.
 //!
 //! The detection uses only the samples and their terrain elevations, so it gives the same state
 //! live, after a restart, and in a replay. It does not use the true airspeed.
@@ -10,11 +10,14 @@
 //! last position and altitude in flight, and the fused altitude then stops too. The vertical speed
 //! comes from the pressure altitude when a device supplies it, so it still shows a climb.
 
-use crate::topic::{Airborne, FlightState, FlightStateStatus, Turn};
+use crate::topic::{
+    Airborne, FlightState, FlightStateStatus, LaunchInProgress, LaunchMethod, Turn,
+};
 use crate::{Sample, StoredSample, UtcInstant};
 use std::collections::VecDeque;
 use updraft_geo::LatLon;
 
+mod launch;
 mod turn;
 
 // All times are in seconds, all distances in meters, and all speeds in meters per second.
@@ -92,6 +95,10 @@ pub struct FlightStateDetection {
     provisional: Option<Phase>,
     takeoff: Option<Sample>,
     landing: Option<UtcInstant>,
+    /// The launch of the latest flight with a known takeoff.
+    launch: Option<launch::LaunchDetection>,
+    /// The first fix after the last gap.
+    resumed: Option<UtcInstant>,
     turn: turn::TurnDetection,
 }
 
@@ -144,6 +151,7 @@ impl FlightStateDetection {
             if interval > MAX_GAP {
                 self.fixes.clear();
                 self.moving = None;
+                self.resumed = Some(sample.utc);
             }
         }
         let speed_before = self.speed();
@@ -162,6 +170,7 @@ impl FlightStateDetection {
             self.observe_movement(&fix, speed);
         }
         self.turn.observe(&fix);
+        self.observe_launch(&fix);
     }
 
     pub fn state(&self) -> FlightState {
@@ -172,10 +181,14 @@ impl FlightStateDetection {
             since: phase.since.utc.unix_milliseconds(),
             status,
         });
+        let release = self.launch.and_then(|launch| launch.release());
         FlightState {
             airborne,
             takeoff: self.takeoff.map(|it| it.utc.unix_milliseconds()),
             landing: self.landing.map(|utc| utc.unix_milliseconds()),
+            launch_in_progress: self.launch_in_progress(),
+            launch_method: self.launch_method(),
+            release: release.map(|utc| utc.unix_milliseconds()),
             turn: self.turn(),
         }
     }
@@ -192,6 +205,25 @@ impl FlightStateDetection {
         let mut turn = self.turn.state()?;
         turn.since = turn.since.max(flight.since.utc.unix_milliseconds());
         Some(turn)
+    }
+
+    fn launch_in_progress(&self) -> Option<LaunchInProgress> {
+        self.confirmed.filter(|phase| phase.airborne)?;
+        self.launch?.in_progress()
+    }
+
+    /// Returns the launch method. A landing before the method is confirmed leaves it unknown.
+    fn launch_method(&self) -> Option<LaunchMethod> {
+        let flying = self.confirmed.is_some_and(|phase| phase.airborne);
+        let is_final = |it: &LaunchMethod| it.status == FlightStateStatus::Confirmed;
+        self.launch?.method().filter(|it| flying || is_final(it))
+    }
+
+    fn observe_launch(&mut self, fix: &Fix) {
+        let flying = self.confirmed.is_some_and(|phase| phase.airborne);
+        if let Some(launch) = self.launch.as_mut().filter(|_| flying) {
+            launch.observe(&self.fixes, fix, self.turn.rate());
+        }
     }
 
     fn remember(&mut self, fix: Fix) {
@@ -227,15 +259,9 @@ impl FlightStateDetection {
 
     /// Returns the mean ground speed of the last seconds, or `None` after a position error.
     fn speed(&self) -> Option<f64> {
-        let speed = self.speed_start()?.speed_to(self.fixes.back()?);
+        let start = fix_before(&self.fixes, SPEED_WINDOW)?;
+        let speed = start.speed_to(self.fixes.back()?);
         Some(speed).filter(|speed| *speed < MAX_SPEED)
-    }
-
-    /// Returns the newest fix that is old enough for a speed.
-    fn speed_start(&self) -> Option<&Fix> {
-        let newest = self.fixes.back()?;
-        let mut fixes = self.fixes.iter().rev();
-        fixes.find(|fix| fix.seconds_until(newest) >= SPEED_WINDOW)
     }
 
     fn update_moving(&mut self, fix: &Fix, speed: Option<f64>) {
@@ -252,7 +278,8 @@ impl FlightStateDetection {
             self.moving = None;
             return;
         }
-        let since = self.speed_start().map_or(fix.sample, |start| start.sample);
+        let start = fix_before(&self.fixes, SPEED_WINDOW);
+        let since = start.map_or(fix.sample, |start| start.sample);
         let moving = self.moving.get_or_insert(Moving {
             since,
             liftoff: None,
@@ -345,6 +372,10 @@ impl FlightStateDetection {
             (Some(false), true) => {
                 self.takeoff = Some(phase.since);
                 self.landing = None;
+                let moving_since = self.moving.map(|moving| moving.since.utc);
+                let is_hidden = self.resumed.is_some() && moving_since == self.resumed;
+                let launch = launch::LaunchDetection::new(phase.since.utc, is_hidden);
+                self.launch = Some(launch);
             }
             (Some(true), false) => self.landing = Some(phase.since.utc),
             // The recording starts on the ground or in the air.
@@ -358,9 +389,22 @@ impl Fix {
         seconds_between(self.sample.utc, later.sample.utc)
     }
 
+    /// Returns the mean climb rate, or `None` without heights.
+    fn climb_to(&self, later: &Self) -> Option<f64> {
+        let (start, end) = self.height.zip(later.height)?;
+        Some((end - start) / self.seconds_until(later))
+    }
+
     fn speed_to(&self, later: &Self) -> f64 {
         distance(self.sample.position, later.sample.position) / self.seconds_until(later)
     }
+}
+
+/// Returns the newest fix that is at least `seconds` older than the last fix.
+fn fix_before(fixes: &VecDeque<Fix>, seconds: f64) -> Option<&Fix> {
+    let newest = fixes.back()?;
+    let mut fixes = fixes.iter().rev();
+    fixes.find(|fix| fix.seconds_until(newest) >= seconds)
 }
 
 fn altitude_meters(sample: &Sample) -> Option<f64> {

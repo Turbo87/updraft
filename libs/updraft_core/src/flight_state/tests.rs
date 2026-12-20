@@ -2,6 +2,7 @@ use super::*;
 use crate::Sample;
 use updraft_units::{Length, MslAltitude, Speed};
 
+mod launch;
 mod turn;
 
 /// Builds the samples of a simulated flight.

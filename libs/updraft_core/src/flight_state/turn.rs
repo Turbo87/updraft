@@ -99,6 +99,11 @@ impl TurnDetection {
         }
     }
 
+    /// Returns the filtered turn rate in degrees per second.
+    pub fn rate(&self) -> f64 {
+        self.rate
+    }
+
     pub fn state(&self) -> Option<Turn> {
         let confirmed = self.confirmed.map(|(value, _)| value);
         let turn = self.turn.map(|(side, turn)| (side.value(), turn.since));

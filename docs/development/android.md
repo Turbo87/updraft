@@ -6,11 +6,9 @@ Android is the primary mobile target. The Tauri application uses one Kotlin
 plugin for foreground execution, internal GNSS, Bluetooth SPP, microphone
 capture, network reports, permissions, and activity lifecycle events.
 
-## Build boundary
+## CI build
 
-The plugin has a minimum SDK of 24 and compiles against SDK 37. The generated
-application and plugin use Java 8 bytecode. CI builds one debug APK for the
-`aarch64` target and runs the plugin unit tests.
+CI builds one debug APK for the `aarch64` target and runs the plugin unit tests.
 
 ## Nightly release
 

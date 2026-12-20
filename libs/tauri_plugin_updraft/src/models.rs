@@ -56,7 +56,7 @@ pub struct Fix {
 /// The state of the internal GPS after a session start.
 ///
 /// `InternalGpsStatus.kt` sends it. A change of the fields must include both files.
-#[derive(Clone, Debug, Deserialize, PartialEq, Eq)]
+#[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
 #[serde(tag = "status", rename_all = "camelCase", deny_unknown_fields)]
 pub enum InternalGpsStatus {
     Running,

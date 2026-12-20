@@ -306,6 +306,7 @@ pub fn run() {
         .register_asynchronous_uri_scheme_protocol("updraft", updraft_uri::handle_updraft_uri)
         .invoke_handler(tauri::generate_handler![
             ipc::bonded_bluetooth_devices,
+            ipc::internal_gps_status,
             enroute::catalog::refresh_enroute_catalog,
             enroute::catalog::commands::subscribe_enroute_catalog,
             data_download::get_enroute_basemap_updates,

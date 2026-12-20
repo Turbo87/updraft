@@ -189,6 +189,19 @@ impl<R: Runtime> UpdraftMobile<R> {
             .map_err(Into::into)
     }
 
+    /// Returns the state of the internal GPS.
+    ///
+    /// Returns `None` until a session start with location access ends.
+    ///
+    /// # Errors
+    ///
+    /// Fails if the plugin cannot answer.
+    pub fn internal_gps_status(&self) -> crate::Result<Option<crate::InternalGpsStatus>> {
+        self.0
+            .run_mobile_plugin("internalGpsStatus", ())
+            .map_err(Into::into)
+    }
+
     pub fn stop_session(&self) -> crate::Result<()> {
         self.0
             .run_mobile_plugin("stopSession", ())

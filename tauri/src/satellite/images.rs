@@ -4,6 +4,8 @@ use time::{Duration, OffsetDateTime};
 
 /// The time between two satellite images.
 pub const IMAGE_INTERVAL: Duration = Duration::minutes(10);
+/// The app deletes images that are older than this.
+const MAX_AGE: Duration = Duration::hours(3);
 
 /// One tile of the satellite image of one time.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -26,19 +28,68 @@ pub struct WantedTiles {
     pub visible: Vec<Tile>,
 }
 
+/// A change of the images that the app must store.
+#[derive(Debug)]
+pub enum Change {
+    Tile(ImageTile, TileImage),
+    /// The image of this time is complete.
+    Complete(OffsetDateTime),
+    /// The image of this time and all its tiles are deleted.
+    Delete(OffsetDateTime),
+}
+
+/// All loaded tiles with the same time.
+#[derive(Debug, Default)]
+struct Image {
+    tiles: BTreeMap<Tile, TileImage>,
+    /// Whether the image had all tiles around the ownship at any time.
+    ///
+    /// The tiles around the ownship change in flight, but a complete image stays complete.
+    complete: bool,
+}
+
+impl Image {
+    /// Returns whether the image has all `tiles`, and `false` without any tiles.
+    fn covers(&self, tiles: &[Tile]) -> bool {
+        !tiles.is_empty() && tiles.iter().all(|tile| self.tiles.contains_key(tile))
+    }
+}
+
 /// The loaded satellite images, and the one that the weather view shows.
-///
-/// An image consists of all tiles with the same time.
 #[derive(Debug, Default)]
 pub struct SatelliteImages {
-    images: BTreeMap<OffsetDateTime, BTreeMap<Tile, TileImage>>,
+    images: BTreeMap<OffsetDateTime, Image>,
     shown: Option<OffsetDateTime>,
+    changes: Vec<Change>,
 }
 
 impl SatelliteImages {
+    /// Creates the images from stored tiles and the times of the complete images.
+    pub fn from_stored(
+        tiles: impl IntoIterator<Item = (ImageTile, TileImage)>,
+        complete: impl IntoIterator<Item = OffsetDateTime>,
+    ) -> Self {
+        let mut images = BTreeMap::<_, Image>::new();
+        for (ImageTile { time, tile }, image) in tiles {
+            images.entry(time).or_default().tiles.insert(tile, image);
+        }
+        for time in complete {
+            images.entry(time).or_default().complete = true;
+        }
+        Self {
+            images,
+            ..Self::default()
+        }
+    }
+
     /// The time of the shown image.
     pub fn shown(&self) -> Option<OffsetDateTime> {
         self.shown
+    }
+
+    /// The time of the newest image with a loaded tile.
+    pub fn newest(&self) -> Option<OffsetDateTime> {
+        self.images.keys().next_back().copied()
     }
 
     /// The loaded tiles of the shown image.
@@ -46,35 +97,73 @@ impl SatelliteImages {
         let image = self.shown.and_then(|time| self.images.get(&time));
         image
             .into_iter()
-            .flat_map(|tiles| tiles.keys().copied())
+            .flat_map(|image| image.tiles.keys().copied())
             .collect()
     }
 
     pub fn get(&self, ImageTile { time, tile }: ImageTile) -> Option<&TileImage> {
-        self.images.get(&time)?.get(&tile)
+        self.images.get(&time)?.tiles.get(&tile)
     }
 
-    pub fn insert(&mut self, ImageTile { time, tile }: ImageTile, image: TileImage) {
-        self.images.entry(time).or_default().insert(tile, image);
+    pub fn insert(&mut self, tile: ImageTile, image: TileImage) {
+        self.changes.push(Change::Tile(tile, image.clone()));
+        let ImageTile { time, tile } = tile;
+        let tiles = &mut self.images.entry(time).or_default().tiles;
+        tiles.insert(tile, image);
     }
 
-    /// Shows the newest image when it fills the visible map, and deletes the images that are no
-    /// longer necessary.
+    /// Returns the changes since the previous call, in order.
+    pub fn take_changes(&mut self) -> Vec<Change> {
+        std::mem::take(&mut self.changes)
+    }
+
+    /// Shows the newest image when it fills the visible map, and deletes old images.
     ///
-    /// Without a shown image, an incomplete image is better than no image.
-    pub fn update_shown(&mut self, newest: Option<OffsetDateTime>, visible: &[Tile]) {
-        let complete = newest
+    /// Without a shown image, this shows the newest complete image. An incomplete image is better
+    /// than no image.
+    ///
+    /// The shown image, the newest complete image, and the image of the time `newest` stay at any
+    /// age. The app would otherwise load a deleted `newest` image again.
+    pub fn update(
+        &mut self,
+        newest: Option<OffsetDateTime>,
+        wanted: &WantedTiles,
+        now: OffsetDateTime,
+    ) {
+        for (time, image) in &mut self.images {
+            if !image.complete && image.covers(&wanted.ownship) {
+                image.complete = true;
+                self.changes.push(Change::Complete(*time));
+            }
+        }
+        let mut newest_first = self.images.iter().rev();
+        let newest_complete = newest_first.find(|(_, image)| image.complete);
+        let newest_complete = newest_complete.map(|(time, _)| *time);
+
+        let fills_the_map = newest
             .and_then(|time| self.images.get(&time))
-            .is_some_and(|image| {
-                !visible.is_empty() && visible.iter().all(|tile| image.contains_key(tile))
-            });
-        if complete {
+            .is_some_and(|image| image.covers(&wanted.visible));
+        if fills_the_map {
             self.shown = newest;
         } else if self.shown.is_none() {
-            self.shown = self.images.keys().next_back().copied();
+            self.shown = newest_complete.or(self.newest());
         }
-        self.images
-            .retain(|time, _| Some(*time) == newest || Some(*time) == self.shown);
+
+        let kept = [newest, self.shown, newest_complete];
+        let old = self.images.extract_if(.., |time, _| {
+            now - *time > MAX_AGE && !kept.contains(&Some(*time))
+        });
+        self.changes
+            .extend(old.map(|(time, _)| Change::Delete(time)));
+    }
+
+    /// Returns the time of each image, and whether the image is complete.
+    #[cfg(test)]
+    pub fn times(&self) -> Vec<(OffsetDateTime, bool)> {
+        let images = self.images.iter();
+        images
+            .map(|(time, image)| (*time, image.complete))
+            .collect()
     }
 
     /// Returns the missing tiles in the order in which the app loads them.
@@ -101,11 +190,13 @@ impl SatelliteImages {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use claims::{assert_none, assert_some, assert_some_eq};
+    use claims::assert_some_eq;
+    use std::assert_matches;
     use time::macros::datetime;
 
     const OLD: OffsetDateTime = datetime!(2026-12-19 12:00 UTC);
     const NEW: OffsetDateTime = datetime!(2026-12-19 12:10 UTC);
+    const NOW: OffsetDateTime = datetime!(2026-12-19 12:30 UTC);
     const NEAR: Tile = Tile { x: 67, y: 43 };
     const VISIBLE: Tile = Tile { x: 68, y: 43 };
 
@@ -128,36 +219,112 @@ mod tests {
     fn keeps_the_shown_image_until_the_newest_one_fills_the_map() {
         let mut images = SatelliteImages::default();
         insert(&mut images, OLD, NEAR);
-        images.update_shown(Some(OLD), &wanted().visible);
+        images.update(Some(OLD), &wanted(), NOW);
         assert_some_eq!(images.shown(), OLD);
 
         insert(&mut images, NEW, NEAR);
-        images.update_shown(Some(NEW), &wanted().visible);
+        images.update(Some(NEW), &wanted(), NOW);
         assert_some_eq!(images.shown(), OLD);
         assert_eq!(images.shown_tiles(), [NEAR]);
 
         insert(&mut images, NEW, VISIBLE);
-        images.update_shown(Some(NEW), &wanted().visible);
+        images.update(Some(NEW), &wanted(), NOW);
         assert_some_eq!(images.shown(), NEW);
-        let old = ImageTile {
-            time: OLD,
-            tile: NEAR,
-        };
-        assert_none!(images.get(old));
     }
 
     #[test]
     fn a_closed_view_keeps_the_shown_image() {
         let mut images = SatelliteImages::default();
         insert(&mut images, OLD, NEAR);
-        images.update_shown(Some(OLD), &[]);
+        images.update(Some(OLD), &WantedTiles::default(), NOW);
         insert(&mut images, NEW, NEAR);
-        images.update_shown(Some(NEW), &[]);
+        images.update(Some(NEW), &WantedTiles::default(), NOW);
         assert_some_eq!(images.shown(), OLD);
-        assert_some!(images.get(ImageTile {
-            time: NEW,
-            tile: NEAR
-        }));
+        assert_eq!(images.times(), [(OLD, false), (NEW, false)]);
+    }
+
+    #[test]
+    fn a_complete_image_stays_complete_when_the_ownship_moves() {
+        let mut images = SatelliteImages::default();
+        insert(&mut images, NEW, NEAR);
+        images.update(Some(NEW), &wanted(), NOW);
+        let moved = WantedTiles {
+            ownship: vec![NEAR, VISIBLE],
+            visible: vec![],
+        };
+        images.update(Some(NEW), &moved, NOW);
+        assert_eq!(images.times(), [(NEW, true)]);
+        let changes = images.take_changes();
+        assert_matches!(changes[..], [Change::Tile(..), Change::Complete(time)] if time == NEW);
+    }
+
+    #[test]
+    fn an_image_is_not_complete_without_a_position() {
+        let mut images = SatelliteImages::default();
+        insert(&mut images, NEW, NEAR);
+        let wanted = WantedTiles {
+            ownship: vec![],
+            visible: vec![NEAR],
+        };
+        images.update(Some(NEW), &wanted, NOW);
+        assert_eq!(images.times(), [(NEW, false)]);
+    }
+
+    /// Returns images with one tile each.
+    fn stored(times: &[OffsetDateTime], complete: &[OffsetDateTime]) -> SatelliteImages {
+        let mut images = SatelliteImages::default();
+        for time in times {
+            insert(&mut images, *time, NEAR);
+        }
+        let tiles = images
+            .take_changes()
+            .into_iter()
+            .filter_map(|change| match change {
+                Change::Tile(tile, image) => Some((tile, image)),
+                _ => None,
+            });
+        SatelliteImages::from_stored(tiles, complete.iter().copied())
+    }
+
+    #[test]
+    fn deletes_images_older_than_3_hours_except_the_newest_complete_one() {
+        let times = [0, 10, 20, 30].map(|minutes| OLD + Duration::minutes(minutes));
+        let mut images = stored(&times, &times[..2]);
+
+        // The third image is exactly 3 hours old.
+        images.update(None, &WantedTiles::default(), times[2] + MAX_AGE);
+        let kept = [(times[1], true), (times[2], false), (times[3], false)];
+        assert_eq!(images.times(), kept);
+        let changes = images.take_changes();
+        assert_matches!(changes[..], [Change::Delete(time)] if time == times[0]);
+
+        images.update(None, &WantedTiles::default(), times[3] + Duration::days(1));
+        assert_eq!(images.times(), [(times[1], true)]);
+    }
+
+    /// The app would otherwise load the newest image again and again.
+    #[test]
+    fn keeps_the_shown_and_the_newest_image_at_any_age() {
+        let mut images = stored(&[OLD], &[]);
+        let wanted = WantedTiles {
+            ownship: vec![NEAR, VISIBLE],
+            visible: vec![NEAR, VISIBLE],
+        };
+        images.update(Some(NEW), &wanted, NOW + Duration::days(1));
+        insert(&mut images, NEW, VISIBLE);
+        images.update(Some(NEW), &wanted, NOW + Duration::days(1));
+        assert_some_eq!(images.shown(), OLD);
+        assert_eq!(images.times(), [(OLD, false), (NEW, false)]);
+    }
+
+    #[test]
+    fn starts_with_the_newest_complete_image() {
+        let times = [OLD, NEW];
+        for (complete, expected) in [(&times[..1], OLD), (&[], NEW)] {
+            let mut images = stored(&times, complete);
+            images.update(None, &WantedTiles::default(), NOW);
+            assert_some_eq!(images.shown(), expected);
+        }
     }
 
     #[test]
@@ -171,13 +338,13 @@ mod tests {
         assert_eq!(order(&images), empty);
 
         insert(&mut images, OLD, NEAR);
-        images.update_shown(Some(OLD), &wanted().visible);
+        images.update(Some(OLD), &wanted(), NOW);
         let gaps = [(NEW, NEAR), (NEW, VISIBLE), (OLD, VISIBLE)];
         assert_eq!(order(&images), gaps);
 
         insert(&mut images, NEW, NEAR);
         insert(&mut images, NEW, VISIBLE);
-        images.update_shown(Some(NEW), &wanted().visible);
+        images.update(Some(NEW), &wanted(), NOW);
         assert_eq!(order(&images), []);
     }
 }

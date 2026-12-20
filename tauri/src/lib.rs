@@ -445,7 +445,8 @@ pub fn run() {
             let satellite = Arc::new(satellite::SatelliteService::new()?);
             app.manage(satellite::SatelliteSubscriptions::new(satellite.status()));
             app.manage(satellite.clone());
-            satellite.start(&handle, network.subscribe());
+            let satellite_path = data_directory.join("satellite.sqlite");
+            satellite.start(&handle, network.subscribe(), satellite_path);
             app.manage(waypoints::arrival_stream::ArrivalStreams::default());
             app.manage(file_picker);
             app.manage(data_import::DataImportState::default());

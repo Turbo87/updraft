@@ -3,6 +3,7 @@ use crate::test_support::{invoke, modes, spawn_driver};
 use crate::viewport::viewport;
 use claims::{assert_err, assert_ok, assert_some};
 use serde_json::json;
+use tempfile::TempDir;
 use time::macros::datetime;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpListener;
@@ -49,14 +50,16 @@ fn driver() -> DriverHandle {
     )
 }
 
-/// Starts a service without an open view.
+/// Starts a service without an open view. It stores the images in `directory`.
 fn start(
     eumetview: Eumetview,
     network: &watch::Sender<NetworkState>,
+    directory: &TempDir,
 ) -> (Arc<SatelliteService>, Arc<Modes>) {
     let service = Arc::new(SatelliteService::with_server(eumetview));
     let driver = driver();
-    let mut loader = Loader::new(service.clone(), &driver, network.subscribe());
+    let database = directory.path().join("satellite.sqlite");
+    let mut loader = Loader::new(service.clone(), &driver, network.subscribe(), database);
     // `logs_contain()` finds only the logs of the test runtime.
     tokio::spawn(async move { loader.run().await });
     (service, modes(driver))
@@ -97,8 +100,9 @@ async fn loads_the_newest_image_only_while_the_view_is_open() {
         }
     })
     .await;
+    let directory = assert_ok!(tempfile::tempdir());
     let network = watch::Sender::new(NetworkState::Unknown);
-    let (service, modes) = start(eumetview, &network);
+    let (service, modes) = start(eumetview, &network, &directory);
     assert_err!(timeout(Duration::from_millis(200), requests.recv()).await);
 
     open(&service, &modes);
@@ -132,8 +136,9 @@ async fn shows_the_previous_image_when_the_server_does_not_deliver_the_newest_on
         }
     })
     .await;
+    let directory = assert_ok!(tempfile::tempdir());
     let network = watch::Sender::new(NetworkState::Unknown);
-    let (service, modes) = start(eumetview, &network);
+    let (service, modes) = start(eumetview, &network, &directory);
     open(&service, &modes);
 
     let status = wait_for(&service, |status| status.image.is_some()).await;
@@ -149,8 +154,9 @@ async fn reports_an_answer_that_is_not_an_image() {
         false => (200, "text/xml", "<ServiceException/>"),
     })
     .await;
+    let directory = assert_ok!(tempfile::tempdir());
     let network = watch::Sender::new(NetworkState::Unknown);
-    let (service, modes) = start(eumetview, &network);
+    let (service, modes) = start(eumetview, &network, &directory);
     open(&service, &modes);
 
     let status = wait_for(&service, |status| status.problem.is_some()).await;
@@ -166,8 +172,9 @@ async fn loads_immediately_when_the_network_returns() {
         false => (200, "image/jpeg", "tile"),
     })
     .await;
+    let directory = assert_ok!(tempfile::tempdir());
     let network = watch::Sender::new(NetworkState::Unavailable);
-    let (service, modes) = start(eumetview, &network);
+    let (service, modes) = start(eumetview, &network, &directory);
     open(&service, &modes);
     let status = wait_for(&service, |status| status.problem.is_some()).await;
     assert_eq!(status.problem, Some(SatelliteProblem::Offline));
@@ -178,14 +185,51 @@ async fn loads_immediately_when_the_network_returns() {
 }
 
 #[tokio::test]
+async fn shows_the_stored_image_without_a_network_after_a_restart() {
+    let eumetview = server(|request| match request.contains("GetCapabilities") {
+        true => CAPABILITIES,
+        false => (200, "image/jpeg", "tile"),
+    })
+    .await;
+    let directory = assert_ok!(tempfile::tempdir());
+    let network = watch::Sender::new(NetworkState::Validated);
+    let (service, modes) = start(eumetview.clone(), &network, &directory);
+    open(&service, &modes);
+    wait_for(&service, |status| status.image.is_some()).await;
+    let path = directory.path().join("satellite.sqlite");
+    let written = async {
+        while storage::load(&path).0.newest().is_none() {
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    };
+    assert_ok!(timeout(Duration::from_secs(10), written).await);
+
+    let network = watch::Sender::new(NetworkState::Unavailable);
+    let (service, modes) = start(eumetview, &network, &directory);
+    open(&service, &modes);
+
+    let status = wait_for(&service, |status| status.image.is_some()).await;
+    let expected = SatelliteStatus {
+        image: image(NEWEST),
+        problem: Some(SatelliteProblem::Offline),
+    };
+    assert_eq!(status, expected);
+    let tile = Tile { x: 67, y: 43 };
+    let time = NEWEST;
+    let image = assert_some!(service.images().get(ImageTile { time, tile }).cloned());
+    assert_eq!(image.bytes, b"tile");
+}
+
+#[tokio::test]
 #[tracing_test::traced_test]
 async fn an_unreachable_server_is_offline() {
     // Nothing listens on the port after the drop.
     let listener = assert_ok!(TcpListener::bind("127.0.0.1:0").await);
     let url = format!("http://{}", assert_ok!(listener.local_addr()));
     drop(listener);
+    let directory = assert_ok!(tempfile::tempdir());
     let network = watch::Sender::new(NetworkState::Unknown);
-    let (service, modes) = start(assert_ok!(Eumetview::with_url(url)), &network);
+    let (service, modes) = start(assert_ok!(Eumetview::with_url(url)), &network, &directory);
     open(&service, &modes);
 
     let status = wait_for(&service, |status| status.problem.is_some()).await;

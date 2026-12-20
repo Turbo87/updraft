@@ -44,8 +44,7 @@ The shell loads the layer `mtg_fd:vis06_hrfi` directly from the EUMETView servic
 satellite makes one image of Europe and Africa every 10 minutes. EUMETView normally publishes it
 about 16 minutes after its time.
 
-The shell loads images only while the weather view is open. It keeps them in memory until Updraft
-stops.
+The shell loads images only while the weather view is open.
 
 ### Tiles
 
@@ -61,6 +60,29 @@ do not show the exact position of the ownship.
 The view changes to a newer image when the tiles of this image fill the visible map. Until then, the
 shell also loads missing tiles of the shown image, after the tiles of the newer one. Without a shown
 image, the view shows each tile as soon as it is complete.
+
+### Stored images
+
+The shell stores all loaded tiles on the device, also the tiles outside the area around the ownship.
+The view therefore shows them without a network and after a restart.
+
+An image is complete when all tiles around the ownship are loaded. It stays complete when the
+ownship moves to other tiles. Without a position, an image cannot become complete.
+
+After a restart, the view starts with the newest complete image. Without a complete image, it starts
+with the newest incomplete one.
+
+The shell deletes an image with all its tiles when it is older than 3 hours. It always keeps these
+images:
+
+- The newest complete image
+- The shown image
+- The newest image of the server
+
+The images are in `satellite.sqlite` in the app data directory. At startup, the shell logs a warning
+and deletes this database if it is damaged, has invalid values, or has a newer version than Updraft
+supports. If the shell cannot open or write the database, it logs a warning and keeps new images
+only in memory until Updraft stops. The view shows no message.
 
 ### Requests
 

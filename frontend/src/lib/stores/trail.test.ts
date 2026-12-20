@@ -123,6 +123,23 @@ describe('TrailStore', () => {
     expect(warn).not.toHaveBeenCalled();
   });
 
+  it('shows the engine runs that arrive during the fetch and after it', async () => {
+    let { store, requests, subscriber, apply } = setup();
+    let running = () =>
+      store.segments.featureCollection().features.map(({ properties }) => properties.engineRunning);
+    apply(trail(3));
+    store.apply({ topic: 'trailEngineRuns', value: [{ start: MINUTE, stop: null }] });
+    requests[0].resolve([0, 1, 2].map(sample));
+    await vi.waitFor(() => expect(running()).toEqual([false, true, true]));
+
+    store.apply({ topic: 'trailEngineRuns', value: [{ start: MINUTE, stop: 2 * MINUTE }] });
+
+    expect(running()).toEqual([false, true, false]);
+    expect(subscriber).toHaveBeenLastCalledWith({
+      add: [expect.objectContaining({ id: 3 * MINUTE })],
+    });
+  });
+
   it('keeps the maximum altitudes of the newest trail value', () => {
     let { store, apply } = setup();
 

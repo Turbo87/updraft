@@ -1,3 +1,4 @@
+import type * as GeoJSON from 'geojson';
 import type { Trail } from '#lib/protocol/generated/Trail.js';
 import type { TrailSample } from '#lib/protocol/generated/TrailSample.js';
 
@@ -75,6 +76,8 @@ describe('TrailSegments', () => {
             "properties": {
               "altitudeAgl": 800,
               "altitudeMsl": 1000,
+              "engineMarker": null,
+              "engineRunning": false,
               "netto": 2,
               "relativeVario": null,
               "vario": 1,
@@ -258,6 +261,74 @@ function altitudeColor(property: string, top: number) {
     ],
   ];
 }
+
+describe('TrailSegments engine runs', () => {
+  function utc(minutes: number): number {
+    return RECORDING_START + minutes * MINUTE;
+  }
+
+  /** Returns the end of each segment in minutes with its engine properties. */
+  function engine(features: GeoJSON.Feature[] = []) {
+    return features.map(({ id, properties }) => [
+      (Number(id) - RECORDING_START) / MINUTE,
+      properties?.engineRunning,
+      properties?.engineMarker,
+    ]);
+  }
+
+  it('marks the segments back to the start of a late engine run', () => {
+    let segments = new TrailSegments();
+    for (let minutes of [0, 1, 2, 3]) segments.apply(trail(minutes));
+
+    let runs = [{ start: utc(1), stop: null }];
+    expect(engine(segments.setEngineRuns(runs)?.add)).toEqual([
+      [2, true, 'start'],
+      [3, true, null],
+    ]);
+    expect(engine(segments.apply(trail(4))?.add)).toEqual([[4, true, null]]);
+    expect(segments.setEngineRuns([...runs])).toBeNull();
+  });
+
+  it('restores the segments after the late stop of an engine run', () => {
+    let segments = new TrailSegments();
+    for (let minutes of [0, 1, 2, 3, 4]) segments.apply(trail(minutes));
+    segments.setEngineRuns([{ start: utc(1), stop: null }]);
+
+    let diff = segments.setEngineRuns([{ start: utc(1), stop: utc(2) }]);
+
+    expect(engine(diff?.add)).toEqual([
+      [3, false, 'stop'],
+      [4, false, null],
+    ]);
+    expect(engine(segments.featureCollection().features)).toEqual([
+      [1, false, null],
+      [2, true, 'start'],
+      [3, false, 'stop'],
+      [4, false, null],
+    ]);
+    expect(engine(segments.setEngineRuns([])?.add)).toHaveLength(2);
+  });
+
+  it('applies the engine runs to replaced samples and keeps the drift', () => {
+    let segments = new TrailSegments();
+    segments.drift(NORTH_WIND);
+    segments.setEngineRuns([{ start: utc(0), stop: null }]);
+    segments.replace(
+      RECORDING_START,
+      [0, 1, 2].map((minutes) => trail(minutes).sample),
+    );
+    let before = segments.featureCollection().features;
+    expect(engine(before)).toEqual([
+      [1, true, 'start'],
+      [2, true, null],
+    ]);
+
+    segments.setEngineRuns([]);
+
+    let after = segments.featureCollection().features;
+    expect(after.map(({ geometry }) => geometry)).toEqual(before.map(({ geometry }) => geometry));
+  });
+});
 
 describe('TrailSegments drift', () => {
   /** Returns a sample of a glider that circles at one position. */

@@ -1,6 +1,9 @@
 use super::super::*;
-use super::support::at;
-use crate::{ChangeAircraft, GetScoredFlight, RestoreRecording, Sample, StoredSample};
+use super::support::{at, trail_engine_runs};
+use crate::{
+    AircraftChange, ChangeAircraft, Drive, Engine, GetScoredFlight, RestoreRecording, Sample,
+    StoredSample,
+};
 use claims::{assert_err, assert_ok, assert_some};
 use serde_json::{Value, json};
 use uuid::Uuid;
@@ -144,7 +147,7 @@ fn fuel_volumes_must_be_above_zero() {
 }
 
 #[test]
-fn engine_runs_do_not_change_the_score_of_an_aircraft_without_an_engine() {
+fn engine_runs_change_the_score_and_the_trail_only_with_an_engine() {
     let samples = (0..60).map(|second| StoredSample {
         sample: Sample {
             utc: UtcInstant::from_unix_milliseconds(second * 1_000),
@@ -169,13 +172,22 @@ fn engine_runs_do_not_change_the_score_of_an_aircraft_without_an_engine() {
     };
     let mut core = core_with(None, None);
     core.apply(restore, at(0));
-    let mut run_count = |engine: Value| {
-        change(&mut core, json!({ "type": "engine", "engine": engine }));
+    let mut run_count = |engine| {
+        let before = trail_engine_runs(&core);
+        let change = ChangeAircraft {
+            aircraft_id: AircraftId(ID),
+            change: AircraftChange::Engine { engine },
+        };
+        let effects = core.apply(change, at(0)).effects;
+        let runs = trail_engine_runs(&core);
+        let is_emitted = effects.contains(&Effect::emit(Topic::TrailEngineRuns(runs.clone())));
+        assert_eq!(is_emitted, runs != before);
         let flight = core.apply(GetScoredFlight, at(0)).response;
-        flight.engine_runs.len()
+        assert_eq!(runs.len(), flight.engine_runs.len());
+        runs.len()
     };
-    assert_eq!(run_count(json!({ "type": "none" })), 0);
-    assert_eq!(run_count(json!(null)), 1);
-    let sustainer = json!({ "type": "sustainer", "drive": "petrol" });
-    assert_eq!(run_count(sustainer), 1);
+    assert_eq!(run_count(Some(Engine::None)), 0);
+    assert_eq!(run_count(None), 1);
+    let drive = Drive::Petrol;
+    assert_eq!(run_count(Some(Engine::Sustainer { drive })), 1);
 }

@@ -200,6 +200,7 @@ impl Input for GetAircraft {
 }
 
 fn replace_aircraft(core: &mut Core, aircraft: AircraftProfiles) -> Update<()> {
+    let runs_before = core.trail_engine_runs();
     let mut effects = vec![
         Effect::emit(Topic::Aircraft(aircraft.published())),
         Effect::PersistAircraft(aircraft.clone()),
@@ -210,5 +211,9 @@ fn replace_aircraft(core: &mut Core, aircraft: AircraftProfiles) -> Update<()> {
         }
         core.aircraft = aircraft;
     }));
+    let runs = core.trail_engine_runs();
+    if runs != runs_before {
+        effects.push(Effect::emit(Topic::TrailEngineRuns(runs)));
+    }
     Update::effects(effects)
 }

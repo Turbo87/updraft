@@ -3,7 +3,7 @@ use super::support::*;
 use crate::{
     Airborne, AircraftChange, ChangeAircraft, Drive, Engine, FlightState, FlightStateStatus,
     GetScoredFlight, RecordedSample, RestoreRecording, Sample, ScoreStart, ScoredFlight,
-    StartNewFlight, StoredSample, TurnValue,
+    StartNewFlight, StoredSample, TrailEngineRun, TurnValue,
 };
 use claims::{assert_none, assert_ok, assert_some, assert_some_eq};
 use updraft_units::EllipsoidAltitude;
@@ -116,17 +116,23 @@ fn restart_after_any_sample_gives_the_state_of_an_uninterrupted_run() {
     let mut samples = Vec::new();
     let mut states = Vec::new();
     let mut flights = Vec::new();
+    let mut engine_runs = Vec::new();
     for &(seconds, speed, climb, turn_rate) in PARTS {
         for _ in 0..seconds {
             let before = flight_state(&core);
+            let runs_before = trail_engine_runs(&core);
             let noise = if samples.len() < ENGINE_STOP { 999 } else { 20 };
             let (recorded, effects) = record(&mut core, utc, (north, east), altitude, Some(noise));
             let state = flight_state(&core);
             let is_emitted = effects.contains(&Effect::emit(Topic::FlightState(state)));
             assert_eq!(is_emitted, state != before);
+            let runs = trail_engine_runs(&core);
+            let is_emitted = effects.contains(&Effect::emit(Topic::TrailEngineRuns(runs.clone())));
+            assert_eq!(is_emitted, runs != runs_before);
             samples.push(recorded.stored);
             states.push(state);
             flights.push(scored_flight(&mut core));
+            engine_runs.push(runs);
             utc += 1_000;
             track += turn_rate.to_radians();
             north += speed * track.cos();
@@ -172,6 +178,14 @@ fn restart_after_any_sample_gives_the_state_of_an_uninterrupted_run() {
     };
     assert!(states.iter().flatten().zip(&flights).any(starts_at_release));
     assert!(flights.iter().any(|flight| !flight.engine_runs.is_empty()));
+    let run = |stop| {
+        let start = UTC;
+        vec![TrailEngineRun { start, stop }]
+    };
+    let stop = UTC + (ENGINE_STOP as i64 - 1) * 1_000;
+    let mut engine_runs_at_changes = engine_runs.clone();
+    engine_runs_at_changes.dedup();
+    assert_eq!(engine_runs_at_changes, [vec![], run(None), run(Some(stop))]);
     for (state, flight) in states.iter().flatten().zip(&flights) {
         let mut recorded = samples.iter().map(|stored| stored.sample);
         let expected =
@@ -191,6 +205,7 @@ fn restart_after_any_sample_gives_the_state_of_an_uninterrupted_run() {
         restarted.apply(restore, at(0));
         assert_eq!(flight_state(&restarted), states[count - 1]);
         assert_eq!(scored_flight(&mut restarted), flights[count - 1]);
+        assert_eq!(trail_engine_runs(&restarted), engine_runs[count - 1]);
         for stored in later {
             let recorded = RecordedSample {
                 stored: *stored,
@@ -200,7 +215,26 @@ fn restart_after_any_sample_gives_the_state_of_an_uninterrupted_run() {
         }
         assert_eq!(flight_state(&restarted).as_ref(), Some(last));
         assert_eq!(scored_flight(&mut restarted), flights[samples.len() - 1]);
+        assert_eq!(
+            trail_engine_runs(&restarted),
+            engine_runs[samples.len() - 1]
+        );
     }
+}
+
+#[test]
+fn new_recording_clears_the_trail_engine_runs() {
+    let mut core = core_with_engine();
+    for second in 0..=30 {
+        record(&mut core, UTC + second * 1_000, (0., 0.), 100., Some(999));
+    }
+    assert_eq!(trail_engine_runs(&core).len(), 1);
+
+    core.apply(StartNewFlight, at(30_500));
+    let (_, effects) = record(&mut core, UTC + 31_000, (0., 0.), 100., Some(999));
+
+    assert!(effects.contains(&Effect::emit(Topic::TrailEngineRuns(Vec::new()))));
+    assert_eq!(trail_engine_runs(&core), []);
 }
 
 #[test]

@@ -204,6 +204,31 @@ impl Trail {
     }
 }
 
+/// A confirmed engine run that the trail shows.
+///
+/// The segments that end after the start and not after the stop belong to the engine run.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(rename_all = "camelCase")]
+pub struct TrailEngineRun {
+    /// The UTC of the first sample with engine noise in Unix milliseconds.
+    #[cfg_attr(feature = "ts", ts(type = "number"))]
+    pub start: i64,
+    /// The UTC of the last sample with engine noise in Unix milliseconds, or `None` while the
+    /// engine runs.
+    #[cfg_attr(feature = "ts", ts(type = "number | null"))]
+    pub stop: Option<i64>,
+}
+
+impl From<&crate::EngineRun> for TrailEngineRun {
+    fn from(run: &crate::EngineRun) -> Self {
+        Self {
+            start: run.start.unix_milliseconds(),
+            stop: run.stop.map(|utc| utc.unix_milliseconds()),
+        }
+    }
+}
+
 /// One flight recording sample at the frontend boundary.
 ///
 /// A value is `None` when it was unavailable or stale.
@@ -628,6 +653,10 @@ pub enum Topic {
     Load(crate::PublishedLoad),
     /// `None` when no flight recording exists.
     Trail(Option<Trail>),
+    /// All confirmed engine runs of the flight recording in time order.
+    ///
+    /// The list is empty when the active aircraft has no engine.
+    TrailEngineRuns(Vec<TrailEngineRun>),
     /// `None` when no flight recording exists.
     Contest(Option<Contest>),
     /// `None` when no flight recording exists.
@@ -920,6 +949,27 @@ mod tests {
         )]));
 
         insta::assert_json_snapshot!(topic);
+    }
+
+    #[test]
+    fn trail_engine_runs_serialize_to_camel_case_json() {
+        let run = |start, stop| TrailEngineRun { start, stop };
+        let topic = Topic::TrailEngineRuns(vec![run(1_000, Some(2_000)), run(3_000, None)]);
+        insta::assert_json_snapshot!(topic, @r#"
+        {
+          "topic": "trailEngineRuns",
+          "value": [
+            {
+              "start": 1000,
+              "stop": 2000
+            },
+            {
+              "start": 3000,
+              "stop": null
+            }
+          ]
+        }
+        "#);
     }
 
     #[test]

@@ -259,6 +259,7 @@ export class FakeClient implements UpdraftClient {
       { topic: 'taskSaveFailed', value: false },
       { topic: 'flightBoundaryQuestion', value: null },
       { topic: 'pinnedTargets', value: [] },
+      { topic: 'trailEngineRuns', value: [] },
       { topic: 'contest', value: null },
       { topic: 'flightState', value: null },
       { topic: 'replay', value: null },

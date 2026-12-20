@@ -42,6 +42,9 @@ export class TrailStore {
       this.#wind = topic.value.derived?.wind ?? null;
       this.#drift();
     }
+    if (topic.topic === 'trailEngineRuns') {
+      this.#send(this.segments.setEngineRuns(topic.value));
+    }
     if (topic.topic !== 'trail') return;
 
     let trail = topic.value;

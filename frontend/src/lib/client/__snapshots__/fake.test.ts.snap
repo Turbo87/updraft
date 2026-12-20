@@ -36,6 +36,10 @@ exports[`FakeClient > delivers onboarding topics when a subscriber connects 1`] 
     "value": [],
   },
   {
+    "topic": "trailEngineRuns",
+    "value": [],
+  },
+  {
     "topic": "contest",
     "value": null,
   },

@@ -950,6 +950,36 @@ it('renders the trail segments before and after the source exists', async () => 
   }, MAP_WAIT_TIMEOUT);
 });
 
+it('outlines an engine run and shows its markers only from zoom 10', async () => {
+  let trail = new TrailStore(new FakeClient());
+  for (let seconds of [0, 10, 20]) applyTrailSample(trail, seconds);
+  let { map } = await renderTrail(trail, new SettingsStore());
+  applyTrailSample(trail, 30);
+  trail.apply({ topic: 'trailEngineRuns', value: [{ start: 10_000, stop: 20_000 }] });
+
+  /** Returns the IDs of the rendered segments, which are unique without duplicates in a tile. */
+  function rendered(layer: string): unknown[] {
+    let features = map.queryRenderedFeatures({ layers: [layer] });
+    return [...new Set(features.map(({ id }) => id))].sort();
+  }
+  await vi.waitFor(() => {
+    expect(rendered('trail-engine-markers')).toEqual([20_000, 30_000]);
+    expect(rendered('trail-engine-icons')).toEqual([20_000]);
+  }, MAP_WAIT_TIMEOUT);
+  let halos = map.queryRenderedFeatures({ layers: ['trail-halo'] });
+  let widths = halos.map(({ id, layer }) => [
+    id,
+    layer.type === 'line' && layer.paint?.['line-width'],
+  ]);
+  expect(Object.fromEntries(widths)).toEqual({ 10_000: 5, 20_000: 7, 30_000: 5 });
+
+  map.setZoom(9.9);
+  await vi.waitFor(() => {
+    expect(rendered('trail-engine-markers')).toEqual([]);
+    expect(rendered('trail')).toEqual([10_000, 20_000, 30_000]);
+  }, MAP_WAIT_TIMEOUT);
+});
+
 it.each<[string, (trail: TrailStore) => void]>([
   [
     'a drift rebuild',

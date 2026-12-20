@@ -14,7 +14,7 @@
 use crate::topic::{
     Airborne, FigureEight, FlightState, FlightStateStatus, LaunchInProgress, LaunchMethod, Turn,
 };
-use crate::{Sample, ScoreStart, ScoredFlight, StoredSample, UtcInstant};
+use crate::{EngineRun, Sample, ScoreStart, ScoredFlight, StoredSample, UtcInstant};
 use std::collections::VecDeque;
 use updraft_geo::LatLon;
 
@@ -198,6 +198,11 @@ impl FlightStateDetection {
             figure_eight: self.figure_eight(),
             engine_running: self.engine.state(),
         }
+    }
+
+    /// Returns all confirmed engine runs of the recording in time order.
+    pub fn engine_runs(&self) -> &[EngineRun] {
+        self.engine.confirmed_runs()
     }
 
     /// Returns the latest flight for the contest scores.

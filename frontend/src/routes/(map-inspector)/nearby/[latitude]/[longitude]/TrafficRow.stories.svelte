@@ -1,9 +1,8 @@
 <script module lang="ts">
-  import { defineMeta } from '@storybook/sveltekit';
-
   import { INFOBOX_INSTRUMENTS } from '#lib/flight-view/infobox/instruments.fixture.js';
   import { metricUnits } from '#lib/settings.fixture.js';
   import { trafficTarget } from '#lib/traffic.fixture.js';
+  import preview from '../../../../../../.storybook/preview';
   import TrafficRow from './TrafficRow.svelte';
 
   const ID = 'DD1234';
@@ -22,7 +21,7 @@
     },
   });
 
-  const { Story } = defineMeta({
+  const { Story } = preview.meta({
     title: 'Map inspector/TrafficRow',
     component: TrafficRow,
     parameters: {

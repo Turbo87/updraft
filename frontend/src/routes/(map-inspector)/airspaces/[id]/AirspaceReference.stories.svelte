@@ -1,12 +1,11 @@
 <script module lang="ts">
-  import { defineMeta } from '@storybook/sveltekit';
-
   import { AIRSPACE_BROWSER_FIXTURE } from '#lib/map/airspace.fixture.js';
+  import preview from '../../../../../.storybook/preview';
   import AirspaceReference from './AirspaceReference.svelte';
 
   const [complete, minimal] = AIRSPACE_BROWSER_FIXTURE.features;
 
-  const { Story } = defineMeta({
+  const { Story } = preview.meta({
     title: 'Airspace details/AirspaceReference',
     component: AirspaceReference,
     parameters: {

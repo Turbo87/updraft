@@ -1,9 +1,8 @@
 <script module lang="ts">
-  import { defineMeta } from '@storybook/sveltekit';
-
+  import preview from '../../../.storybook/preview';
   import ExternalLink from './ExternalLink.svelte';
 
-  const { Story } = defineMeta({
+  const { Story } = preview.meta({
     title: 'Components/ExternalLink',
     component: ExternalLink,
     parameters: {

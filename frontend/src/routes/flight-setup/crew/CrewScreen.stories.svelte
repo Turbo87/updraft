@@ -1,12 +1,11 @@
 <script module lang="ts">
-  import { defineMeta } from '@storybook/sveltekit';
-
   import { loadFixture, takeoffMassFixture } from '#lib/load.fixture.js';
   import { pilotsFixture } from '#lib/pilots.fixture.js';
   import { metricUnits } from '#lib/settings.fixture.js';
+  import preview from '../../../../.storybook/preview';
   import CrewScreen from './CrewScreen.svelte';
 
-  const { Story } = defineMeta({
+  const { Story } = preview.meta({
     title: 'Screens/Crew and baggage',
     component: CrewScreen,
     parameters: { layout: 'fullscreen' },

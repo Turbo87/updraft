@@ -1,6 +1,5 @@
 <script module lang="ts">
-  import { defineMeta } from '@storybook/sveltekit';
-
+  import preview from '../../.storybook/preview';
   import RadioList from './RadioList.svelte';
   import ScreenScaffold from './ScreenScaffold.svelte';
 
@@ -22,7 +21,7 @@
     { value: 'AA:BB:CC:DD:EE:FF', label: 'AA:BB:CC:DD:EE:FF' },
   ] as const;
 
-  const { Story } = defineMeta({
+  const { Story } = preview.meta({
     title: 'Components/RadioList',
     component: RadioList,
     parameters: {

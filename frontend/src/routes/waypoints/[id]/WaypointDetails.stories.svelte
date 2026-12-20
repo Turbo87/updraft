@@ -1,9 +1,9 @@
 <script module lang="ts">
   import type { WaypointFeature } from '#lib/waypoints.js';
 
-  import { defineMeta } from '@storybook/sveltekit';
   import { fn } from 'storybook/test';
 
+  import preview from '../../../../.storybook/preview';
   import WaypointDetails from './WaypointDetails.svelte';
 
   const waypoint: WaypointFeature = {
@@ -22,7 +22,7 @@
       notes: 'Circuit north of the airfield.\nCheck local procedures.',
     },
   };
-  const { Story } = defineMeta({
+  const { Story } = preview.meta({
     title: 'Components/WaypointDetails',
     component: WaypointDetails,
     args: { waypoint, altitudeUnit: 'm', onBack: fn() },

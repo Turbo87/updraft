@@ -1,16 +1,15 @@
 <script module lang="ts">
   import type { ComponentProps } from 'svelte';
 
-  import { defineMeta } from '@storybook/sveltekit';
-
   import { metricUnits } from '#lib/settings.fixture.js';
   import { EMPTY_INSTRUMENTS } from '#lib/stores/instruments.svelte.js';
+  import preview from '../../../../.storybook/preview';
   import { flightInfoboxes } from './fields';
   import InfoboxDock from './InfoboxDock.svelte';
   import { INFOBOX_INSTRUMENTS } from './instruments.fixture';
 
   const units = metricUnits;
-  const { Story } = defineMeta({
+  const { Story } = preview.meta({
     title: 'Flight View/InfoboxDock',
     component: InfoboxDock,
     parameters: { layout: 'fullscreen' },

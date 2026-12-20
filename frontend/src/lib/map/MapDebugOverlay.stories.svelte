@@ -3,10 +3,9 @@
   import type { Instruments } from '#lib/protocol/generated/Instruments.js';
   import type { UnitSettings } from '#lib/protocol/generated/UnitSettings.js';
 
-  import { defineMeta } from '@storybook/sveltekit';
-
   import { metricUnits } from '#lib/settings.fixture.js';
   import { EMPTY_DERIVED_INSTRUMENTS, EMPTY_INSTRUMENTS } from '#lib/stores/instruments.svelte.js';
+  import preview from '../../../.storybook/preview';
   import MapDebugOverlay from './MapDebugOverlay.svelte';
 
   const instruments = {
@@ -67,7 +66,7 @@
     showTileBoundaries: false,
   } as unknown as Map;
 
-  const { Story } = defineMeta({
+  const { Story } = preview.meta({
     title: 'Map/MapDebugOverlay',
     component: MapDebugOverlay,
   });

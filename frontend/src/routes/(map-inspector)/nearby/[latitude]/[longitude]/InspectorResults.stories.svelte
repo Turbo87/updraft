@@ -1,9 +1,8 @@
 <script module lang="ts">
-  import { defineMeta } from '@storybook/sveltekit';
-
   import { AIRSPACE_BROWSER_FIXTURE } from '#lib/map/airspace.fixture.js';
   import { metricUnits } from '#lib/settings.fixture.js';
   import { trafficTarget } from '#lib/traffic.fixture.js';
+  import preview from '../../../../../../.storybook/preview';
   import InspectorResults from './InspectorResults.svelte';
 
   const position = { latitudeDegrees: 50.82, longitudeDegrees: 6.18 };
@@ -22,7 +21,7 @@
   };
   const empty = { type: 'ready' as const, items: [] };
 
-  const { Story } = defineMeta({
+  const { Story } = preview.meta({
     title: 'Map inspector/InspectorResults',
     component: InspectorResults,
     parameters: {

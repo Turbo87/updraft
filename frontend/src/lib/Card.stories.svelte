@@ -1,11 +1,10 @@
 <script module lang="ts">
-  import { defineMeta } from '@storybook/sveltekit';
-
+  import preview from '../../.storybook/preview';
   import Card from './Card.svelte';
   import ResponsiveCard from './ResponsiveCard.svelte';
   import ScreenScaffold from './ScreenScaffold.svelte';
 
-  const { Story } = defineMeta({
+  const { Story } = preview.meta({
     title: 'Components/Card',
     component: Card,
     parameters: {

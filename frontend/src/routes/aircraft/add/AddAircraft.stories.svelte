@@ -1,14 +1,13 @@
 <script module lang="ts">
   import type { AircraftSuggestions } from '#lib/protocol/generated/AircraftSuggestions.js';
 
-  import { defineMeta } from '@storybook/sveltekit';
-
   import {
     ka8SuggestionsFixture,
     ls8SuggestionsFixture,
     presetFamiliesFixture,
     suggestionsFixture,
   } from '#lib/aircraft-presets.fixture.js';
+  import preview from '../../../../.storybook/preview';
   import AddAircraft from './AddAircraft.svelte';
   import { AircraftDraft } from './draft.svelte.js';
 
@@ -33,7 +32,7 @@
     return draft;
   }
 
-  const { Story } = defineMeta({
+  const { Story } = preview.meta({
     title: 'Screens/Add aircraft',
     component: AddAircraft,
     parameters: { layout: 'fullscreen' },

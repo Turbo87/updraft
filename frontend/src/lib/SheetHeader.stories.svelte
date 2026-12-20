@@ -1,10 +1,10 @@
 <script module lang="ts">
-  import { defineMeta } from '@storybook/sveltekit';
   import { action } from 'storybook/actions';
 
+  import preview from '../../.storybook/preview';
   import SheetHeader from './SheetHeader.svelte';
 
-  const { Story } = defineMeta({
+  const { Story } = preview.meta({
     title: 'Components/SheetHeader',
     component: SheetHeader,
     parameters: {

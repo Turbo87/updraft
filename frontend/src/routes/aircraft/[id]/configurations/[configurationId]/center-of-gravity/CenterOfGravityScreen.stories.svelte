@@ -1,9 +1,8 @@
 <script module lang="ts">
-  import { defineMeta } from '@storybook/sveltekit';
-
   import { fleetFixture, JS3_LIMITS } from '#lib/aircraft.fixture.js';
   import { centerOfGravityFixture } from '#lib/center-of-gravity.fixture.js';
   import { metricUnits } from '#lib/settings.fixture.js';
+  import preview from '../../../../../../../.storybook/preview';
   import CenterOfGravityScreen from './CenterOfGravityScreen.svelte';
 
   const configuration = fleetFixture().aircraft[0]!.configurations[0]!;
@@ -17,7 +16,7 @@
   const { range } = limits.type === 'allMasses' ? limits : limits.limits[0]!;
   const aft = { kilograms: 337, armMeters: 0.412, range, status: 'tooFarAft' as const };
 
-  const { Story } = defineMeta({
+  const { Story } = preview.meta({
     title: 'Screens/Aircraft center of gravity',
     component: CenterOfGravityScreen,
     parameters: { layout: 'fullscreen' },

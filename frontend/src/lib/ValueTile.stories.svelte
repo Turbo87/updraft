@@ -1,9 +1,8 @@
 <script module lang="ts">
-  import { defineMeta } from '@storybook/sveltekit';
-
+  import preview from '../../.storybook/preview';
   import ValueTile from './ValueTile.svelte';
 
-  const { Story } = defineMeta({
+  const { Story } = preview.meta({
     title: 'Components/ValueTile',
     component: ValueTile,
     parameters: {

@@ -1,11 +1,10 @@
 <script module lang="ts">
   import type { Vne } from '#lib/protocol/generated/Vne.js';
 
-  import { defineMeta } from '@storybook/sveltekit';
-
   import { fleetFixture, LS8_SPEEDS, NO_SPEEDS } from '#lib/aircraft.fixture.js';
   import { metricUnits } from '#lib/settings.fixture.js';
   import { calculateVneTableFixture } from '#lib/vne.fixture.js';
+  import preview from '../../../../../../../.storybook/preview';
   import SpeedsScreen from './SpeedsScreen.svelte';
 
   const configuration = fleetFixture().aircraft[0]!.configurations[0]!;
@@ -25,7 +24,7 @@
     vne: ownTable,
   };
 
-  const { Story } = defineMeta({
+  const { Story } = preview.meta({
     title: 'Screens/Aircraft speeds',
     component: SpeedsScreen,
     parameters: { layout: 'fullscreen' },

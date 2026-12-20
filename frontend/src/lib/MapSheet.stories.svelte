@@ -1,11 +1,10 @@
 <script module lang="ts">
   import type { SheetSize } from './sheet-sizes.js';
 
-  import { defineMeta } from '@storybook/sveltekit';
-
+  import preview from '../../.storybook/preview';
   import MapSheet from './MapSheet.svelte';
 
-  const { Story } = defineMeta({
+  const { Story } = preview.meta({
     title: 'Components/MapSheet',
     component: MapSheet,
     parameters: {

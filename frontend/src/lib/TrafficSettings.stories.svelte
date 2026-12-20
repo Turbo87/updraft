@@ -1,9 +1,8 @@
 <script module lang="ts">
-  import { defineMeta } from '@storybook/sveltekit';
-
+  import preview from '../../.storybook/preview';
   import TrafficSettings from './TrafficSettings.svelte';
 
-  const { Story } = defineMeta({
+  const { Story } = preview.meta({
     title: 'Screens/TrafficSettings',
     component: TrafficSettings,
     args: {

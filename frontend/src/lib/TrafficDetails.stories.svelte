@@ -4,7 +4,6 @@
   import type { TrafficUpdate } from '#lib/protocol/generated/TrafficUpdate.js';
   import type { TrafficSubscriber } from '#lib/stores/traffic.svelte.js';
 
-  import { defineMeta } from '@storybook/sveltekit';
   import { fn } from 'storybook/test';
 
   import { instrumentsFixture } from '#lib/instruments.fixture.js';
@@ -12,6 +11,7 @@
   import { InstrumentsStore } from '#lib/stores/instruments.svelte.js';
   import { TrafficStore } from '#lib/stores/traffic.svelte.js';
   import { trafficTarget } from '#lib/traffic.fixture.js';
+  import preview from '../../.storybook/preview';
   import TrafficDetails from '../routes/traffic/[id]/TrafficDetails.svelte';
 
   const target = trafficTarget('DDX7A2', {
@@ -81,7 +81,7 @@
 
   const instruments = createInstrumentsStore(ownship);
 
-  const { Story } = defineMeta({
+  const { Story } = preview.meta({
     title: 'Screens/Traffic details',
     component: TrafficDetails,
     args: {

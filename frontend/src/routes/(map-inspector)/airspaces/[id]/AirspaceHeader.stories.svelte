@@ -1,12 +1,11 @@
 <script module lang="ts">
-  import { defineMeta } from '@storybook/sveltekit';
-
   import { AIRSPACE_BROWSER_FIXTURE } from '#lib/map/airspace.fixture.js';
+  import preview from '../../../../../.storybook/preview';
   import AirspaceHeader from './AirspaceHeader.svelte';
 
   const airspace = AIRSPACE_BROWSER_FIXTURE.features[0];
 
-  const { Story } = defineMeta({
+  const { Story } = preview.meta({
     title: 'Airspace details/AirspaceHeader',
     component: AirspaceHeader,
     parameters: {

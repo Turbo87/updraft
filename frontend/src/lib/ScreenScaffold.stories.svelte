@@ -1,6 +1,5 @@
 <script module lang="ts">
-  import { defineMeta } from '@storybook/sveltekit';
-
+  import preview from '../../.storybook/preview';
   import Button from './Button.svelte';
   import ScreenScaffold from './ScreenScaffold.svelte';
 
@@ -19,7 +18,7 @@
     'Maecenas sed diam eget risus varius blandit sit amet non magna. Donec id elit non mi porta gravida at eget metus.',
   ];
 
-  const { Story } = defineMeta({
+  const { Story } = preview.meta({
     title: 'Components/ScreenScaffold',
     component: ScreenScaffold,
     parameters: {

@@ -1,9 +1,8 @@
 <script module lang="ts">
-  import { defineMeta } from '@storybook/sveltekit';
-
+  import preview from '../../.storybook/preview';
   import SettingsIndexScreen from './SettingsIndexScreen.svelte';
 
-  const { Story } = defineMeta({
+  const { Story } = preview.meta({
     title: 'Screens/Settings index',
     component: SettingsIndexScreen,
     parameters: {

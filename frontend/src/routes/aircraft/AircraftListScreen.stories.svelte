@@ -1,7 +1,6 @@
 <script module lang="ts">
-  import { defineMeta } from '@storybook/sveltekit';
-
   import { aircraftFixture, fleetFixture } from '#lib/aircraft.fixture.js';
+  import preview from '../../../.storybook/preview';
   import AircraftListScreen from './AircraftListScreen.svelte';
 
   const fleet = fleetFixture();
@@ -25,7 +24,7 @@
     presetTypeName: null,
   };
 
-  const { Story } = defineMeta({
+  const { Story } = preview.meta({
     title: 'Screens/Aircraft list',
     component: AircraftListScreen,
     parameters: { layout: 'fullscreen' },

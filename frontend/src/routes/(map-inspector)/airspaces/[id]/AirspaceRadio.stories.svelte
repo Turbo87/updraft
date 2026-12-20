@@ -1,13 +1,12 @@
 <script module lang="ts">
   import type { AirspaceFrequency } from '#lib/airspace.js';
 
-  import { defineMeta } from '@storybook/sveltekit';
-
+  import preview from '../../../../../.storybook/preview';
   import AirspaceRadio from './AirspaceRadio.svelte';
 
   const TOWER: AirspaceFrequency = { name: 'TOWER', primary: true, unit: 2, value: '118.805' };
 
-  const { Story } = defineMeta({
+  const { Story } = preview.meta({
     title: 'Airspace details/AirspaceRadio',
     component: AirspaceRadio,
     parameters: {

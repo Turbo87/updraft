@@ -2,11 +2,10 @@
   import type * as GeoJSON from 'geojson';
   import type { GeoJSONSource, Map } from 'maplibre-gl';
 
-  import { defineMeta } from '@storybook/sveltekit';
-
   import { INFOBOX_INSTRUMENTS } from '#lib/flight-view/infobox/instruments.fixture.js';
   import { AIRSPACE_BROWSER_FIXTURE } from '#lib/map/airspace.fixture.js';
   import { metricUnits } from '#lib/settings.fixture.js';
+  import preview from '../../../../../.storybook/preview';
   import AirspaceDetails from './AirspaceDetails.svelte';
 
   function createMap({ data, error }: { data?: GeoJSON.FeatureCollection; error?: Error }): Map {
@@ -27,7 +26,7 @@
     } as unknown as Map;
   }
 
-  const { Story } = defineMeta({
+  const { Story } = preview.meta({
     title: 'Airspace details/AirspaceDetails',
     component: AirspaceDetails,
     args: {

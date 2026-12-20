@@ -1,13 +1,12 @@
 <script module lang="ts">
-  import { defineMeta } from '@storybook/sveltekit';
-
   import { ls8SuggestionsFixture } from '#lib/aircraft-presets.fixture.js';
   import { aircraftFixture, fleetFixture } from '#lib/aircraft.fixture.js';
+  import preview from '../../../../../.storybook/preview';
   import IdentityScreen from './IdentityScreen.svelte';
 
   const ls8 = fleetFixture().aircraft[0]!;
 
-  const { Story } = defineMeta({
+  const { Story } = preview.meta({
     title: 'Screens/Aircraft identity',
     component: IdentityScreen,
     parameters: { layout: 'fullscreen' },

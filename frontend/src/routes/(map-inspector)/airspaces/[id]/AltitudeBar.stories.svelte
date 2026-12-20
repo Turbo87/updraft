@@ -1,7 +1,6 @@
 <script module lang="ts">
-  import { defineMeta } from '@storybook/sveltekit';
-
   import { airspaceBand, airspaceOutlineStyle } from '#lib/map/airspace-style.js';
+  import preview from '../../../../../.storybook/preview';
   import AltitudeBar from './AltitudeBar.svelte';
 
   const CONTROL_ZONE = 4;
@@ -16,7 +15,7 @@
     };
   }
 
-  const { Story } = defineMeta({
+  const { Story } = preview.meta({
     title: 'Airspace details/AltitudeBar',
     component: AltitudeBar,
     args: {

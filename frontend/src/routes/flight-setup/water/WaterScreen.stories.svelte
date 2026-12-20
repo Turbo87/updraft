@@ -1,12 +1,11 @@
 <script module lang="ts">
-  import { defineMeta } from '@storybook/sveltekit';
-
   import { glidePerformanceFixture } from '#lib/glide-performance.fixture.js';
   import { takeoffMassFixture } from '#lib/load.fixture.js';
   import { metricUnits } from '#lib/settings.fixture.js';
+  import preview from '../../../../.storybook/preview';
   import WaterScreen from './WaterScreen.svelte';
 
-  const { Story } = defineMeta({
+  const { Story } = preview.meta({
     title: 'Screens/Flight setup water',
     component: WaterScreen,
     parameters: { layout: 'fullscreen' },

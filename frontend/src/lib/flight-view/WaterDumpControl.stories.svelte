@@ -1,7 +1,6 @@
 <script module lang="ts">
-  import { defineMeta } from '@storybook/sveltekit';
-
   import { glidePerformanceFixture } from '#lib/glide-performance.fixture.js';
+  import preview from '../../../.storybook/preview';
   import WaterDumpControl from './WaterDumpControl.svelte';
 
   const performance = glidePerformanceFixture({
@@ -12,7 +11,7 @@
     dump: { running: true, remainingSeconds: 117.8 },
   });
 
-  const { Story } = defineMeta({
+  const { Story } = preview.meta({
     title: 'Flight View/WaterDumpControl',
     component: WaterDumpControl,
     args: { performance, unit: 'L', setWaterDump: async () => {}, onOpenPerformance: () => {} },

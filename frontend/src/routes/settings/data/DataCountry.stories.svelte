@@ -1,13 +1,13 @@
 <script module lang="ts">
   import type { ComponentProps } from 'svelte';
 
-  import { defineMeta } from '@storybook/sveltekit';
   import { fn } from 'storybook/test';
 
+  import preview from '../../../../.storybook/preview';
   import DataCountry from './DataCountry.svelte';
 
   const paths = ['Europe/France/North.mbtiles', 'Europe/France/South.mbtiles'];
-  const { Story } = defineMeta({
+  const { Story } = preview.meta({
     title: 'Screens/DataCountry',
     component: DataCountry,
     args: {

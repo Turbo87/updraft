@@ -1,9 +1,8 @@
 <script module lang="ts">
   import type { PinnedTarget } from '#lib/protocol/generated/PinnedTarget.js';
 
-  import { defineMeta } from '@storybook/sveltekit';
-
   import { settingsFixture } from '#lib/settings.fixture.js';
+  import preview from '../../../.storybook/preview';
   import PinnedTargets from './PinnedTargets.svelte';
 
   const waypoint: PinnedTarget = {
@@ -58,7 +57,7 @@
       arrival: null,
     },
   };
-  const { Story } = defineMeta({
+  const { Story } = preview.meta({
     title: 'Flight View/Pinned targets',
     component: PinnedTargets,
     args: { pins: [waypoint, traffic, map], units: settingsFixture().units, hasPrimary: false },

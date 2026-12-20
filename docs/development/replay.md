@@ -4,7 +4,7 @@ Status: Current development tool
 
 The `updraft_replay` command-line tool serves recorded flight data as a timed
 NMEA byte stream over TCP. It supports development and manual testing of Updraft
-device connections. It is not an in-application replay mode.
+device connections. It is not the in-application [replay](../product/replay.md).
 
 The library of the same crate loads the files. It also works without the `cli`
 feature, which builds the tool and is on by default.
@@ -82,8 +82,7 @@ midnight UTC. IGC playback then clamps backward time steps like NMEA playback.
 ## Excluded behavior
 
 The tool does not control Updraft, seek after startup, change playback speed,
-record device input, or provide a user interface. It does not implement the
-planned simulator or user-facing flight replay features.
+record device input, or provide a user interface.
 
 ## FLARM position correction
 

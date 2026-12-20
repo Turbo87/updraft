@@ -73,7 +73,8 @@ appear beside the time:
 
 A text that does not apply to all visible layers has the name of its layer.
 
-The satellite measures visible light, so the image is black at night.
+The satellite image has natural colours by day. At night, it shows the clouds in infrared light and the
+lights of cities.
 
 ## Background loading
 
@@ -89,16 +90,15 @@ When all tiles of the newest image of a layer are loaded, the shell loads the ti
 of the 12 images before it at full 10 minutes, the newest image first. These are the images of the
 slider. This also fills the gaps after a time without a network.
 
-In Central Europe in summer, the satellite images need about 2 to 4 MB per hour in daylight, and up to
-7 MB for the past images after the start of the app. The shell also loads the black images at night,
-which need less than 0.5 MB per hour. The rain needs about 2 to 4 MB per hour, and up to 7 MB for the
-past images. These values for rain are from December.
+In Central Europe, the satellite images need about 1.5 to 2.5 MB per hour, also at night, and up to
+5 MB for the past images after the start of the app. The rain needs about 2 to 4 MB per hour, and up
+to 7 MB for the past images. These values for rain are from December.
 
 ## Satellite images
 
-The shell loads the layer `mtg_fd:vis06_hrfi` directly from the EUMETView service of EUMETSAT. The
+The shell loads the layer `mtg_fd:rgb_geocolour` directly from the EUMETView service of EUMETSAT. The
 satellite makes one image of Europe and Africa every 10 minutes. EUMETView normally publishes it
-about 16 minutes after its time.
+about 20 minutes after its time.
 
 ### Tiles
 

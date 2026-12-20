@@ -46,7 +46,7 @@ const REFUSED_PAUSE: Duration = Duration::from_secs(60);
 #[derive(Clone, Copy, Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum Layer {
-    /// The clouds in visible light from EUMETView.
+    /// The clouds in natural colours, or in infrared at night, from EUMETView.
     Satellite,
     /// The rain radar from OPERA.
     Rain,

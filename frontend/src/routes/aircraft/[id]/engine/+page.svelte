@@ -1,7 +1,6 @@
 <script lang="ts">
   import type { AircraftId } from '#lib/protocol/generated/AircraftId.js';
 
-  import { beforeNavigate } from '$app/navigation';
   import { resolve } from '$app/paths';
   import { page } from '$app/state';
 
@@ -19,11 +18,6 @@
       ? { backHref: resolve('/flight-setup/fuel'), backLabel: m.back_to_fuel() }
       : { backHref: resolve('/aircraft/[id]', { id }), backLabel: m.back_to_aircraft() };
   }
-
-  // The system Back button does not take the focus from a field. Without this, the value is lost.
-  beforeNavigate(() => {
-    if (document.activeElement instanceof HTMLInputElement) document.activeElement.blur();
-  });
 </script>
 
 {#if current}

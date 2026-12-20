@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { beforeNavigate } from '$app/navigation';
   import { resolve } from '$app/paths';
   import { page } from '$app/state';
 
@@ -26,11 +25,6 @@
 
   $effect(() => {
     if (registration) void search.run(registration);
-  });
-
-  // The system Back button does not take the focus from a field. Without this, the text is lost.
-  beforeNavigate(() => {
-    if (document.activeElement instanceof HTMLInputElement) document.activeElement.blur();
   });
 </script>
 

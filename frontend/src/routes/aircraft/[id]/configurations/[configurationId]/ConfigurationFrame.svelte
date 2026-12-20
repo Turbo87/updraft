@@ -4,7 +4,6 @@
   import type { PublishedAircraft } from '#lib/protocol/generated/PublishedAircraft.js';
   import type { PublishedAircraftConfiguration } from '#lib/protocol/generated/PublishedAircraftConfiguration.js';
 
-  import { beforeNavigate } from '$app/navigation';
   import { resolve } from '$app/paths';
   import { page } from '$app/state';
 
@@ -37,11 +36,6 @@
   const configuration = $derived(
     current?.configurations.find(({ id }) => id === page.params.configurationId),
   );
-
-  // The system Back button does not take the focus from a field. Without this, the value is lost.
-  beforeNavigate(() => {
-    if (document.activeElement instanceof HTMLInputElement) document.activeElement.blur();
-  });
 
   /** With one configuration, no page links to the page of the configuration. */
   function content(

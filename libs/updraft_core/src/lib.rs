@@ -88,8 +88,8 @@ pub use topic::{
     DerivedBankInstruments, DerivedHeadingInstruments, DerivedInstruments, EngineRunning,
     FigureEight, FixTime as PublishedFixTime, FlightState, FlightStateStatus, GpsInstruments,
     HomeProjection, Instruments, LatLon, LaunchInProgress, LaunchMethod, LaunchMethodValue,
-    ProjectedRoute, SolarPositionInstruments, SpeedInstrument, Topic, Trail, TrailSample, Turn,
-    TurnValue,
+    ProjectedRoute, SolarPositionInstruments, SpeedInstrument, Topic, Trail, TrailEngineRun,
+    TrailSample, Turn, TurnValue,
 };
 pub use traffic::{
     FlarmBroadcastIdentity, OgnReport, PublishedTrafficTarget, TrafficAlarmLevel, TrafficChanges,

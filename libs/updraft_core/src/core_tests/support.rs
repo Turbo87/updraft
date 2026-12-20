@@ -5,7 +5,7 @@ use crate::ownship::Selected;
 use crate::settings::SettingsSnapshot;
 use crate::topic::{GpsInstruments, Instruments};
 use crate::traffic::{PublishedTrafficTarget, TrafficDelta, TrafficUpdate};
-use crate::{AddExternalDevice, Bugs, MacCready, Water};
+use crate::{AddExternalDevice, Bugs, MacCready, TrailEngineRun, Water};
 use claims::{assert_ok, assert_some};
 use updraft_geo::LatLon;
 use updraft_units::{Angle, EllipsoidAltitude, Length, Pressure, Speed};
@@ -237,4 +237,14 @@ ctor::declarative::ctor! {
     fn prepare_tests() {
         install_log_subscriber();
     }
+}
+
+pub fn trail_engine_runs(core: &Core) -> Vec<TrailEngineRun> {
+    let mut topics = core.topics().into_iter();
+    topics
+        .find_map(|topic| match topic {
+            Topic::TrailEngineRuns(runs) => Some(runs),
+            _ => None,
+        })
+        .expect("the trail engine runs topic should be published")
 }

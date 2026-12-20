@@ -93,6 +93,7 @@ fn copy_has_the_setup_and_no_flight_data() {
                 | Topic::ExternalDevices(_)
                 | Topic::Traffic(_)
                 | Topic::Trail(_)
+                | Topic::TrailEngineRuns(_)
                 | Topic::Contest(_)
                 | Topic::FlightBoundaryQuestion(_)
         )

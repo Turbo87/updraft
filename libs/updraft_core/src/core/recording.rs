@@ -108,6 +108,21 @@ impl Core {
         self.flight_state.as_ref().map(|it| it.state())
     }
 
+    /// Returns the confirmed engine runs of the flight recording in time order.
+    ///
+    /// The list is empty when the active aircraft has no engine, because other noise, such as open
+    /// vents, then caused them.
+    fn engine_runs(&self) -> &[crate::EngineRun] {
+        match &self.flight_state {
+            Some(it) if self.aircraft.active_engine() != Some(Engine::None) => it.engine_runs(),
+            _ => &[],
+        }
+    }
+
+    pub(super) fn trail_engine_runs(&self) -> Vec<crate::TrailEngineRun> {
+        self.engine_runs().iter().map(Into::into).collect()
+    }
+
     /// Opens the question unless a question is open already.
     pub(super) fn ask(&mut self, question: crate::FlightBoundaryQuestion) {
         self.flight_boundary_question.get_or_insert(question);
@@ -132,6 +147,7 @@ impl Input for RecordedSample {
     type Response = ();
     fn apply_to(self, core: &mut Core, _: Timestamp) -> Update<()> {
         let before = core.flight_state();
+        let runs_before = core.trail_engine_runs();
         if self.starts_recording {
             core.trail = None;
             core.flight_state = None;
@@ -141,6 +157,10 @@ impl Input for RecordedSample {
         let flight_state = core.flight_state();
         if flight_state != before {
             effects.push(Effect::emit(Topic::FlightState(flight_state)));
+        }
+        let runs = core.trail_engine_runs();
+        if runs != runs_before {
+            effects.push(Effect::emit(Topic::TrailEngineRuns(runs)));
         }
         Update::effects(effects)
     }
@@ -249,9 +269,7 @@ impl Input for GetScoredFlight {
     fn apply_to(self, core: &mut Core, _: Timestamp) -> Update<Self::Response> {
         let flight = core.flight_state.as_ref().map(|it| it.scored_flight());
         let mut flight = flight.unwrap_or_default();
-        if core.aircraft.active_engine() == Some(Engine::None) {
-            flight.engine_runs.clear();
-        }
+        flight.engine_runs = core.engine_runs().to_vec();
         Update::empty().with_response(flight)
     }
 }

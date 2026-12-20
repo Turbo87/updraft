@@ -63,6 +63,7 @@ pub fn describe(effect: &Effect) -> String {
             let utc = trail.map(|trail| trail.sample.unix_milliseconds);
             format!("trail {utc:?}")
         }
+        Effect::Emit(Topic::TrailEngineRuns(runs)) => format!("trail engine runs {runs:?}"),
         Effect::Emit(Topic::FlightState(state)) => format!("flight state {state:?}"),
         Effect::Emit(Topic::Contest(contest)) => format!("contest {contest:?}"),
         Effect::Emit(Topic::Replay(replay)) => format!("replay {replay:?}"),

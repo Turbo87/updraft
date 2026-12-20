@@ -373,6 +373,7 @@ impl Core {
             Topic::Waypoints(self.waypoints.status(self.waypoint_generation)),
             Topic::Traffic(TrafficUpdate::Snapshot(traffic)),
             Topic::Trail(self.trail),
+            Topic::TrailEngineRuns(self.trail_engine_runs()),
             Topic::Contest(self.contest.clone()),
             Topic::FlightState(self.flight_state()),
             Topic::Navigation(self.navigation()),

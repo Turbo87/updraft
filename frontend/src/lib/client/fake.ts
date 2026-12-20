@@ -118,21 +118,21 @@ export type DataFileCommand =
  * An answer to the flight boundary question that the fake client records.
  * The fake client closes the question for each answer.
  */
-export type FlightCommand = 'startNewFlight' | 'continueFlight';
+export type FlightCommand = ['startNewFlight'] | ['continueFlight'];
 
 /**
  * A replay command call that the fake client records.
  * The fake client does not change state or emit topics for these commands.
  */
 export type ReplayCommand =
-  | 'openReplay'
+  | ['openReplay']
   | ['replayDebugRecording', string]
-  | 'cancelReplay'
+  | ['cancelReplay']
   | ['setReplayPlaying', boolean]
-  | 'stepReplay'
+  | ['stepReplay']
   | ['setReplaySpeed', number]
   | ['seekReplay', number]
-  | 'stopReplay';
+  | ['stopReplay'];
 
 class FakeWeatherLayer {
   #status: WeatherLayerStatus = { image: null, pastImages: [], problem: null };
@@ -417,7 +417,7 @@ export class FakeClient implements UpdraftClient {
 
   /** Records the call. Tests supply the result through `replayOpening`. */
   openReplay(onReading: (fileName: string) => void): Promise<boolean> {
-    this.replayCommands.push('openReplay');
+    this.replayCommands.push(['openReplay']);
     return new Promise((resolve, reject) => {
       this.replayOpening = { onReading, resolve, reject };
     });
@@ -432,7 +432,7 @@ export class FakeClient implements UpdraftClient {
   }
 
   async cancelReplay(): Promise<void> {
-    this.replayCommands.push('cancelReplay');
+    this.replayCommands.push(['cancelReplay']);
     this.replayOpening?.resolve(false);
   }
 
@@ -441,7 +441,7 @@ export class FakeClient implements UpdraftClient {
   }
 
   async stepReplay(): Promise<void> {
-    this.replayCommands.push('stepReplay');
+    this.replayCommands.push(['stepReplay']);
   }
 
   async setReplaySpeed(speed: number): Promise<void> {
@@ -457,7 +457,7 @@ export class FakeClient implements UpdraftClient {
   }
 
   async stopReplay(): Promise<void> {
-    this.replayCommands.push('stopReplay');
+    this.replayCommands.push(['stopReplay']);
   }
 
   async selectDataFile(): Promise<SelectedDataFile | null> {
@@ -672,12 +672,12 @@ export class FakeClient implements UpdraftClient {
   }
 
   async startNewFlight(): Promise<void> {
-    this.flightCommands.push('startNewFlight');
+    this.flightCommands.push(['startNewFlight']);
     this.emit({ topic: 'flightBoundaryQuestion', value: null });
   }
 
   async continueFlight(): Promise<void> {
-    this.flightCommands.push('continueFlight');
+    this.flightCommands.push(['continueFlight']);
     this.emit({ topic: 'flightBoundaryQuestion', value: null });
   }
 

@@ -138,7 +138,7 @@ describe('FakeClient', () => {
       await answer();
     }
 
-    expect(client.flightCommands).toEqual(['startNewFlight', 'continueFlight']);
+    expect(client.flightCommands).toEqual([['startNewFlight'], ['continueFlight']]);
     expect(received.filter((topic) => topic.topic === 'flightBoundaryQuestion')).toEqual([
       { topic: 'flightBoundaryQuestion', value: null },
       question,

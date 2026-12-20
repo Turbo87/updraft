@@ -24,7 +24,7 @@ test('opens a replay from the menu and returns to normal mode', async ({ page, a
   await app.open('/');
   await page.getByRole('link', { name: 'Main menu' }).click();
   await page.getByRole('link', { name: 'Replay' }).click();
-  expect(await app.replayCommands()).toEqual(['openReplay']);
+  expect(await app.replayCommands()).toEqual([['openReplay']]);
   await expect(page.getByRole('dialog')).toBeHidden();
 
   await page.evaluate(() => window.__updraftFake!.replayOpening!.onReading('Flight.igc'));
@@ -51,7 +51,12 @@ test('opens a replay from the menu and returns to normal mode', async ({ page, a
   await bar.getByRole('button', { name: 'Stop replay' }).click();
   let commands = await app.replayCommands();
   let pause = ['setReplayPlaying', false];
-  expect(commands.slice(1)).toEqual([pause, 'stepReplay', ['setReplaySpeed', 50], 'stopReplay']);
+  expect(commands.slice(1)).toEqual([
+    pause,
+    ['stepReplay'],
+    ['setReplaySpeed', 50],
+    ['stopReplay'],
+  ]);
 
   await app.emitMode([{ topic: 'replay', value: null }]);
   await expect(bar).toBeHidden();
@@ -86,8 +91,8 @@ test('cancels the opening and offers another file after an error', async ({ page
     await error.getByRole('button', { name: 'Choose another file' }).click();
   }
 
-  let open = 'openReplay';
-  expect(await app.replayCommands()).toEqual([open, 'cancelReplay', open, open, open, open]);
+  let open = ['openReplay'];
+  expect(await app.replayCommands()).toEqual([open, ['cancelReplay'], open, open, open, open]);
 });
 
 test('follows the glider of the new mode and hides an alert of the previous mode', async ({

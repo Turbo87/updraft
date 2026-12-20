@@ -47,7 +47,7 @@ describe('FlightBoundaryDialog.svelte', () => {
 
     await page.getByRole('button', { name: 'New flight' }).click();
 
-    expect(client.flightCommands).toEqual(['startNewFlight']);
+    expect(client.flightCommands).toEqual([['startNewFlight']]);
     await expect.element(page.getByRole('alertdialog')).toBeInTheDocument();
     await view.rerender({ question: null });
     await expect.element(page.getByRole('alertdialog')).not.toBeInTheDocument();
@@ -60,7 +60,7 @@ describe('FlightBoundaryDialog.svelte', () => {
 
     await page.getByRole('button', { name: 'Continue flight' }).click();
 
-    expect(client.flightCommands).toEqual(['continueFlight']);
+    expect(client.flightCommands).toEqual([['continueFlight']]);
     await expect.element(page.getByRole('alertdialog')).toBeInTheDocument();
     await view.rerender({ question: null });
     await expect.element(page.getByRole('alertdialog')).not.toBeInTheDocument();

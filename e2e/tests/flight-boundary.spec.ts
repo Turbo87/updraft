@@ -17,5 +17,5 @@ test('asks about a position jump and closes the question after New flight', asyn
   await dialog.getByRole('button', { name: 'New flight' }).click();
 
   await expect(dialog).toBeHidden();
-  expect(await app.flightCommands()).toEqual(['startNewFlight']);
+  expect(await app.flightCommands()).toEqual([['startNewFlight']]);
 });

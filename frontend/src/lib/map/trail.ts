@@ -3,6 +3,7 @@ import type { ExpressionSpecification, GeoJSONSourceDiff } from 'maplibre-gl';
 import type { DerivedWindInstruments } from '#lib/protocol/generated/DerivedWindInstruments.js';
 import type { Trail } from '#lib/protocol/generated/Trail.js';
 import type { TrailColorMode } from '#lib/protocol/generated/TrailColorMode.js';
+import type { TrailEngineRun } from '#lib/protocol/generated/TrailEngineRun.js';
 import type { TrailLength } from '#lib/protocol/generated/TrailLength.js';
 import type { TrailSample } from '#lib/protocol/generated/TrailSample.js';
 
@@ -16,6 +17,7 @@ import {
   COLOR_RED_600,
   COLOR_SKY_400,
   COLOR_SLATE_400,
+  COLOR_SLATE_900,
   COLOR_VIOLET_800,
   COLOR_YELLOW_400,
 } from './colors.generated';
@@ -36,6 +38,9 @@ const MIN_WIND_CHANGE_METERS_PER_SECOND = 0.5;
  */
 const MAX_DRIFT_REFERENCE_AGE_MILLISECONDS = 30 * 1000;
 
+/** The colour of the outline, the marker borders, and the icon of an engine run. */
+export const ENGINE_COLOR = COLOR_SLATE_900;
+
 /** Keeps the stops of an altitude scale in ascending order. */
 const MIN_ALTITUDE_SCALE_METERS = 1;
 
@@ -45,6 +50,9 @@ type TrailSegmentProperties = {
   vario: number | null;
   netto: number | null;
   relativeVario: number | null;
+  engineRunning: boolean;
+  /** Whether an engine run starts or stops at the first point of the segment. */
+  engineMarker: 'start' | 'stop' | null;
 };
 type TrailSegment = GeoJSON.Feature<GeoJSON.LineString, TrailSegmentProperties> & { id: number };
 type WindowedSegment = { from: TrailSample; to: TrailSample; feature: TrailSegment };
@@ -131,7 +139,21 @@ function colorOrNoValue(
   return ['case', ['==', ['get', property], null], COLOR_SLATE_400, color];
 }
 
-/** Returns the `line-translate` of the trail. The pixel distance doubles with each zoom level. */
+/** The dark outline shows an engine run in each colour mode, and the colours stay comparable. */
+export const TRAIL_HALO_COLOR: ExpressionSpecification = whileEngineRuns(ENGINE_COLOR, '#ffffff');
+export const TRAIL_HALO_WIDTH: ExpressionSpecification = whileEngineRuns(7, 5);
+
+function whileEngineRuns(
+  running: string | number,
+  other: string | number,
+): ExpressionSpecification {
+  return ['case', ['get', 'engineRunning'], running, other];
+}
+
+/**
+ * Returns the `line-translate` and the `icon-translate` of the trail. The pixel distance doubles
+ * with each zoom level.
+ */
 export function trailTranslate(
   translation: TrailTranslation | null,
 ): [number, number] | ExpressionSpecification {
@@ -157,6 +179,7 @@ export class TrailSegments {
   #segments: WindowedSegment[] = [];
   #length: TrailLength = defaultSettings().trailLength;
   #drift: Drift | null = null;
+  #engineRuns: TrailEngineRun[] = [];
 
   get recordingStart(): number | null {
     return this.#recordingStart;
@@ -198,6 +221,25 @@ export class TrailSegments {
     this.#drift = velocity && { wind: velocity, reference: 0 };
     let features = this.#rebuild();
     return features.length > 0 ? { removeAll: true, add: features } : null;
+  }
+
+  /**
+   * Changes the segments that enter or leave an engine run. The core knows each start and stop
+   * late, so also older segments change. Returns `null` when the source does not change.
+   */
+  setEngineRuns(runs: TrailEngineRun[]): GeoJSONSourceDiff | null {
+    this.#engineRuns = runs;
+    let changed: TrailSegment[] = [];
+    for (let { from, to, feature } of this.#segments) {
+      let { engineRunning, engineMarker } = engineProperties(from, to, runs);
+      let { properties } = feature;
+      if (properties.engineRunning === engineRunning && properties.engineMarker === engineMarker) {
+        continue;
+      }
+      feature.properties = { ...properties, engineRunning, engineMarker };
+      changed.push(feature);
+    }
+    return changed.length > 0 ? { add: changed } : null;
   }
 
   /** Returns `null` without drift. */
@@ -278,10 +320,14 @@ export class TrailSegments {
     let removed = this.#trim(since);
     let added: TrailSegment | null = null;
     if (previous && previous.unixMilliseconds >= since) {
-      added = segment(previous, sample, this.#drift);
+      added = this.#segment(previous, sample);
       this.#segments.push({ from: previous, to: sample, feature: added });
     }
     return { removed, added };
+  }
+
+  #segment(from: TrailSample, to: TrailSample): TrailSegment {
+    return segment(from, to, this.#drift, this.#engineRuns);
   }
 
   #trim(since: number): WindowedSegment[] {
@@ -297,7 +343,7 @@ export class TrailSegments {
   #rebuild(): TrailSegment[] {
     this.#rebase();
     for (let windowed of this.#segments) {
-      windowed.feature = segment(windowed.from, windowed.to, this.#drift);
+      windowed.feature = this.#segment(windowed.from, windowed.to);
     }
     return this.#segments.map(({ feature }) => feature);
   }
@@ -321,7 +367,12 @@ function changed(a: Velocity, b: Velocity): boolean {
   return Math.hypot(east, north) > MIN_WIND_CHANGE_METERS_PER_SECOND;
 }
 
-function segment(from: TrailSample, to: TrailSample, drift: Drift | null): TrailSegment {
+function segment(
+  from: TrailSample,
+  to: TrailSample,
+  drift: Drift | null,
+  engineRuns: TrailEngineRun[],
+): TrailSegment {
   return {
     type: 'Feature',
     id: to.unixMilliseconds,
@@ -338,7 +389,21 @@ function segment(from: TrailSample, to: TrailSample, drift: Drift | null): Trail
         to.relativeVarioMetersPerSecond,
         to.estimatedRelativeVarioMetersPerSecond,
       ),
+      ...engineProperties(from, to, engineRuns),
     },
+  };
+}
+
+function engineProperties(
+  { unixMilliseconds: from }: TrailSample,
+  { unixMilliseconds: to }: TrailSample,
+  runs: TrailEngineRun[],
+): Pick<TrailSegmentProperties, 'engineRunning' | 'engineMarker'> {
+  let starts = runs.some(({ start }) => start === from);
+  let stops = runs.some(({ stop }) => stop === from);
+  return {
+    engineRunning: runs.some(({ start, stop }) => to > start && (stop === null || to <= stop)),
+    engineMarker: starts ? 'start' : stops ? 'stop' : null,
   };
 }
 

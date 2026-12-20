@@ -210,6 +210,16 @@ relative vario in the same way. A segment without a value for the selected mode 
 recolours the whole trail. The selection is saved across restarts, and a
 settings file without this field uses the default.
 
+In each mode, the parts of the trail with a running [engine](flight-state.md) have a dark
+outline instead of a white one. They keep the colours of the mode, so the pilot can compare a
+climb with the engine to a climb without it. From zoom 10, an engine icon marks the start of
+each engine run and a small ring marks its stop. The outline shows only confirmed engine
+runs. It therefore appears about 30 s after the start of the engine noise and then also on the
+older segments. After the engine stops, it continues for about 8 s and then goes back to the
+stop. An unknown engine state has no outline. When the active aircraft has
+[no engine](aircraft.md#engine), the trail shows no engine runs. This also applies to the
+example aircraft of a new installation.
+
 The Map page also sets the trail length in whole minutes from 0 to 1440. The
 presets are Off, 15 min, 60 min, 3 h, 5 h, and 10 h. The default is 60 min.
 Off, or 0 min, turns the trail off. The length counts back from the UTC of the

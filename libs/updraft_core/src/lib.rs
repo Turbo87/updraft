@@ -88,7 +88,7 @@ pub use topic::{
     DerivedBankInstruments, DerivedHeadingInstruments, DerivedInstruments,
     FixTime as PublishedFixTime, FlightState, FlightStateStatus, GpsInstruments, HomeProjection,
     Instruments, LatLon, ProjectedRoute, SolarPositionInstruments, SpeedInstrument, Topic, Trail,
-    TrailSample,
+    TrailSample, Turn, TurnValue,
 };
 pub use traffic::{
     FlarmBroadcastIdentity, OgnReport, PublishedTrafficTarget, TrafficAlarmLevel, TrafficChanges,

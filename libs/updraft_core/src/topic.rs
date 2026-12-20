@@ -272,6 +272,10 @@ pub struct FlightState {
     /// removes it.
     #[cfg_attr(feature = "ts", ts(type = "number | null"))]
     pub landing: Option<i64>,
+    /// `None` while the glider is not confirmed as airborne, and until the
+    /// samples show whether it circles. A gap in the samples or a repeated
+    /// position for more than 30 seconds also removes the value.
+    pub turn: Option<Turn>,
 }
 
 /// Whether the glider is in the air.
@@ -287,6 +291,32 @@ pub struct Airborne {
     pub status: FlightStateStatus,
 }
 
+/// Whether the glider circles.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(rename_all = "camelCase")]
+pub struct Turn {
+    pub value: TurnValue,
+    /// The estimated start of this value. It is not before the takeoff.
+    #[cfg_attr(feature = "ts", ts(type = "number"))]
+    pub since: i64,
+    /// Circling is provisional from the start of the turn and confirmed after
+    /// 180 degrees. Straight flight is always confirmed.
+    pub status: FlightStateStatus,
+}
+
+/// The direction of circling, or straight flight.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(rename_all = "camelCase")]
+pub enum TurnValue {
+    /// Flight without circling. It includes course changes of less than 180
+    /// degrees.
+    Straight,
+    CirclingLeft,
+    CirclingRight,
+}
+
 /// Whether a detected value can still change.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
@@ -294,7 +324,7 @@ pub struct Airborne {
 pub enum FlightStateStatus {
     /// The value can change its start time or disappear again.
     Provisional,
-    /// The value is final until the glider takes off or lands again.
+    /// The value is final until the movement of the glider changes.
     Confirmed,
 }
 
@@ -795,6 +825,11 @@ mod tests {
             }),
             takeoff: Some(1_767_268_800_000),
             landing: None,
+            turn: Some(Turn {
+                value: TurnValue::CirclingLeft,
+                since: 1_767_272_300_000,
+                status: FlightStateStatus::Confirmed,
+            }),
         }));
         insta::assert_json_snapshot!(topic, @r#"
         {
@@ -806,7 +841,12 @@ mod tests {
               "status": "provisional"
             },
             "takeoff": 1767268800000,
-            "landing": null
+            "landing": null,
+            "turn": {
+              "value": "circlingLeft",
+              "since": 1767272300000,
+              "status": "confirmed"
+            }
           }
         }
         "#);

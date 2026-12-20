@@ -44,6 +44,10 @@ the rear part of the permitted range of the center of gravity that the flight ma
 the mean arm of everything on board, weighted by the masses. The flight manual gives its forward and aft limits.
 _Avoid_: CG, balance
 
+**Circling**:
+flight in circles to one side, usually to climb in a thermal. Updraft confirms it after a turn of 180 degrees.
+_Avoid_: thermalling, as the name of the turn value
+
 **Client**:
 a frontend connected to the core (local Tauri webview, browser, or secondary client on another phone/tablet). Never a connected instrument.
 

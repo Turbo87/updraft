@@ -2,6 +2,8 @@ use super::*;
 use crate::Sample;
 use updraft_units::{Length, MslAltitude, Speed};
 
+mod turn;
+
 /// Builds the samples of a simulated flight.
 ///
 /// Speeds are in m/s, times in seconds, and altitudes in meters. The positions have the resolution
@@ -9,10 +11,15 @@ use updraft_units::{Length, MslAltitude, Speed};
 struct Track {
     samples: Vec<StoredSample>,
     interval: f64,
-    /// The speed of the air mass to the north. The glider always heads to the north.
+    /// The speed of the air mass to the north.
     wind: f64,
+    /// The heading in degrees. It is north until the first turn.
+    heading: f64,
+    /// The turn rate in degrees per second. Right is positive.
+    turn_rate: f64,
     time: f64,
     north: f64,
+    east: f64,
     altitude: f64,
     terrain: Option<f64>,
 }
@@ -23,8 +30,11 @@ impl Track {
             samples: Vec::new(),
             interval,
             wind: 0.,
+            heading: 0.,
+            turn_rate: 0.,
             time: 0.,
             north: 0.,
+            east: 0.,
             altitude: 500.,
             terrain: None,
         }
@@ -52,11 +62,22 @@ impl Track {
         for index in 0..count as usize {
             let share = (index as f64 + 0.5) / count;
             let airspeed = airspeed.0 + (airspeed.1 - airspeed.0) * share;
-            self.north += (airspeed + self.wind) * self.interval;
+            let heading = (self.heading + self.turn_rate * self.interval / 2.).to_radians();
+            self.heading += self.turn_rate * self.interval;
+            self.north += (airspeed * heading.cos() + self.wind) * self.interval;
+            self.east += airspeed * heading.sin() * self.interval;
             self.altitude += climb * self.interval;
             self.time += self.interval;
             self.samples.push(self.sample(climb));
         }
+        self
+    }
+
+    /// Turns by an angle in degrees at a rate in degrees per second. Right is positive.
+    fn turn(mut self, angle: f64, rate: f64) -> Self {
+        self.turn_rate = rate.copysign(angle);
+        self = self.fly((angle / rate).abs(), (28., 28.), 0.);
+        self.turn_rate = 0.;
         self
     }
 
@@ -94,13 +115,14 @@ impl Track {
     }
 
     fn sample(&self, vertical_speed: f64) -> StoredSample {
+        let round = |degrees: f64| (degrees * 60_000.).round() / 60_000.;
         let latitude = 47. + self.north / 111_195.;
-        let latitude = (latitude * 60_000.).round() / 60_000.;
+        let longitude = 10. + self.east / (111_195. * 47_f64.to_radians().cos());
         let altitude = Length::from_meters(self.altitude);
         StoredSample {
             sample: Sample {
                 utc: UtcInstant::from_unix_milliseconds((self.time * 1_000.).round() as i64),
-                position: LatLon::from_degrees(latitude, 10.),
+                position: LatLon::from_degrees(round(latitude), round(longitude)),
                 altitude_msl: Some(MslAltitude::new(altitude)),
                 vario: None,
                 vertical_speed: Some(Speed::from_meters_per_second(vertical_speed)),
@@ -114,17 +136,23 @@ impl Track {
         }
     }
 
-    /// Returns one line for each change of the state.
+    /// Returns one line for each change of airborne, the takeoff, and the landing.
     fn changes(&self) -> String {
+        self.changes_of(describe)
+    }
+
+    /// Returns one line for each change of the description of the state.
+    fn changes_of(&self, describe: fn(&FlightState) -> String) -> String {
         let mut detection = FlightStateDetection::default();
-        let mut last = None;
+        let mut last = String::new();
         let mut lines = Vec::new();
         for stored in &self.samples {
             detection.observe(stored);
-            let state = detection.state();
-            if last.replace(state) != Some(state) {
+            let description = describe(&detection.state());
+            if description != last {
                 let time = seconds(stored.sample.utc.unix_milliseconds());
-                lines.push(format!("{time}: {}", describe(&state)));
+                lines.push(format!("{time}: {description}"));
+                last = description;
             }
         }
         lines.join("\n")

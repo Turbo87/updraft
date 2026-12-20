@@ -67,13 +67,13 @@ test('shows the satellite image and restores the flight map', async ({ page, app
   await expect(page.getByRole('status')).toContainText(/\d\d:\d\d UTC/);
   await expect.poll(() => requests).toContain(`/satellite/${unixMilliseconds}/7/66/42`);
   let layers = () => page.evaluate(() => window.__updraftApp!.mapState.map!.getLayersOrder());
-  await expect.poll(layers).toContain('satellite-66-42');
+  await expect.poll(layers).toContain(`satellite-${unixMilliseconds}-66-42`);
 
   await page.getByRole('button', { name: 'Close weather' }).click();
   await expect(infoboxes).toBeVisible();
   await expect.poll(() => camera(page)).toEqual(before);
   await expect.poll(viewport).toBeNull();
-  await expect.poll(layers).not.toContain('satellite-66-42');
+  await expect.poll(layers).not.toContain(`satellite-${unixMilliseconds}-66-42`);
 });
 
 test('restores a map that does not follow the ownship', async ({ page, app }) => {

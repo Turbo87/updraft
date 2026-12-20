@@ -1,4 +1,16 @@
 import type { Settings } from '#lib/protocol/generated/Settings.js';
+import type { UnitSettings } from '#lib/protocol/generated/UnitSettings.js';
+
+export const metricUnits: UnitSettings = {
+  altitude: 'm',
+  distance: 'km',
+  speed: 'km/h',
+  verticalSpeed: 'm/s',
+  mass: 'kg',
+  wingLoading: 'kg/m²',
+  volume: 'L',
+  centerOfGravity: 'mm',
+};
 
 export function defaultSettings(): Settings {
   return {
@@ -17,15 +29,6 @@ export function defaultSettings(): Settings {
     ownshipDeadReckoning: true,
     weatherBackgroundLoading: true,
     debugRecording: false,
-    units: {
-      altitude: 'm',
-      distance: 'km',
-      speed: 'km/h',
-      verticalSpeed: 'm/s',
-      mass: 'kg',
-      wingLoading: 'kg/m²',
-      volume: 'L',
-      centerOfGravity: 'mm',
-    },
+    units: { ...metricUnits },
   };
 }

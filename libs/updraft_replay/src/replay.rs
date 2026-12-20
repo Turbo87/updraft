@@ -1777,6 +1777,16 @@ mod tests {
     }
 
     #[test]
+    fn uses_the_date_of_an_active_nmea_sentence_with_a_not_valid_mode() {
+        let input = b"$GPRMC,120000,A,,,,,,,060180,,,N\r\n\
+                      $GPRMC,120001,A,5049.40,N,00611.20,E,46.0,271.0,010126,,,A\r\n";
+        let replay = assert_ok!(Replay::from_nmea(input.to_vec(), ANY_DATE));
+
+        assert_eq!(replay.start().to_string(), "2080-01-06 12:00:00.0 +00");
+        assert_eq!(event_times(&replay), [Duration::ZERO]);
+    }
+
+    #[test]
     fn keeps_bytes_before_the_first_nmea_time_in_the_first_event() {
         let input = b"$PGRMZ,1000,f,3\r\n\
                       $GPRMC,120000,A,5049.38,N,00611.16,E,45.0,270.0,010126,,,A\r\n";

@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test';
+import type { WeatherLayer, WeatherTile } from '#lib/client/index';
 import type { GpsInstruments } from '#lib/protocol/generated/GpsInstruments';
 
 import { expect } from '@playwright/test';
@@ -14,6 +15,9 @@ const OWNSHIP: GpsInstruments = {
   fixTime: null,
   stale: false,
 };
+
+/** The tile that contains the ownship. */
+const TILES: WeatherTile[] = [{ x: 66, y: 42, bounds: [5.625, 50.736, 8.4375, 52.483] }];
 
 /** A white pixel. */
 const IMAGE = Buffer.from(
@@ -52,32 +56,30 @@ test('shows the satellite image and restores the flight map', async ({ page, app
   await expect(page.getByRole('status')).toHaveText('Loading');
   await expect(infoboxes).toBeHidden();
   await expect.poll(() => camera(page)).toEqual({ ...before, zoom: 6 });
-  let viewport = () => page.evaluate(() => window.__updraftFake!.satelliteViewport);
+  let viewport = () => page.evaluate(() => window.__updraftFake!.weatherLayers.satellite.viewport);
   await expect.poll(viewport).not.toBeNull();
 
-  let unixMilliseconds = Date.now() - 20 * 60_000;
+  let unixMilliseconds = Math.floor(Date.now() / 600_000) * 600_000 - 600_000;
   await page.evaluate(
-    (unixMilliseconds) =>
-      window.__updraftFake!.emitSatellite({
-        image: { unixMilliseconds, tiles: [[66, 42]] },
-        pastImages: [
-          { unixMilliseconds: unixMilliseconds - 600_000, tiles: [[66, 42]], gaps: null },
-        ],
+    ({ unixMilliseconds, tiles }) =>
+      window.__updraftFake!.weatherLayers.satellite.emit({
+        image: { unixMilliseconds, tiles },
+        pastImages: [{ unixMilliseconds: unixMilliseconds - 600_000, tiles, gaps: null }],
         problem: null,
       }),
-    unixMilliseconds,
+    { unixMilliseconds, tiles: TILES },
   );
   await expect(page.getByRole('status')).toContainText(/\d\d:\d\d UTC/);
-  await expect.poll(() => requests).toContain(`/satellite/${unixMilliseconds}/7/66/42`);
+  await expect.poll(() => requests).toContain(`/satellite/${unixMilliseconds}/66/42`);
   let layers = () => page.evaluate(() => window.__updraftApp!.mapState.map!.getLayersOrder());
   await expect.poll(layers).toContain(`satellite-${unixMilliseconds}-66-42`);
 
   let past = unixMilliseconds - 600_000;
   let pastTime = `${new Date(past).toISOString().slice(11, 16)} UTC`;
-  let slider = page.getByRole('slider', { name: 'Time of the satellite image' });
+  let slider = page.getByRole('slider', { name: 'Time of the images' });
   await slider.fill('0');
   await expect(page.getByRole('status')).toContainText(pastTime);
-  let selected = () => page.evaluate(() => window.__updraftFake!.selectedSatelliteImage);
+  let selected = () => page.evaluate(() => window.__updraftFake!.weatherLayers.satellite.selected);
   await expect.poll(selected).toBe(past);
   await expect.poll(layers).toContain(`satellite-${past}-66-42`);
   await expect.poll(layers).not.toContain(`satellite-${unixMilliseconds}-66-42`);
@@ -90,6 +92,66 @@ test('shows the satellite image and restores the flight map', async ({ page, app
 
   await openFromMenu(page);
   await expect(slider).toHaveValue('1');
+});
+
+test('shows rain above the satellite image and turns the layers off', async ({ page, app }) => {
+  let image = { contentType: 'image/png', body: IMAGE };
+  await page.route('**/satellite/**', (route) => route.fulfill(image));
+  await page.route('**/rain/**', (route) => route.fulfill(image));
+  await app.open('/');
+  await app.emitInstruments(OWNSHIP);
+  await openFromMenu(page);
+
+  let newest = Math.floor(Date.now() / 600_000) * 600_000 - 20 * 60_000;
+  let rainTime = newest + 5 * 60_000;
+  function emit(layer: WeatherLayer, unixMilliseconds: number, past: number[]) {
+    let pastImages = past.map((unixMilliseconds) => ({
+      unixMilliseconds,
+      tiles: TILES,
+      gaps: null,
+    }));
+    let status = { image: { unixMilliseconds, tiles: TILES }, pastImages, problem: null };
+    return page.evaluate(
+      ({ layer, status }) => window.__updraftFake!.weatherLayers[layer].emit(status),
+      { layer, status },
+    );
+  }
+  await emit('rain', rainTime, [newest - 600_000, newest]);
+  await emit('satellite', newest, [newest - 600_000]);
+
+  let weatherLayers = () =>
+    page.evaluate(() => {
+      let layers = window.__updraftApp!.mapState.map!.getLayersOrder();
+      return layers.filter((id) => /^(satellite|rain)-\d/.test(id));
+    });
+  let status = page.getByRole('status');
+  await expect(status).toContainText(/Satellite \d\d:\d\d UTC\s*Rain \d\d:\d\d UTC/);
+  await expect.poll(weatherLayers).toEqual([`satellite-${newest}-66-42`, `rain-${rainTime}-66-42`]);
+
+  // Both layers have this time.
+  let slider = page.getByRole('slider');
+  await slider.fill('1');
+  await expect(status).toHaveText(/^\s*\d\d:\d\d UTC\s*$/);
+  await slider.fill('0');
+  let past = newest - 600_000;
+  await expect.poll(weatherLayers).toEqual([`satellite-${past}-66-42`, `rain-${past}-66-42`]);
+
+  let fake = () =>
+    page.evaluate(() => {
+      let { viewport, selected } = window.__updraftFake!.weatherLayers.rain;
+      return { open: viewport !== null, selected };
+    });
+  await expect.poll(fake).toEqual({ open: true, selected: past });
+  let button = page.getByRole('button', { name: 'Rain' });
+  await button.click();
+  await expect.poll(fake).toEqual({ open: false, selected: null });
+  await expect.poll(weatherLayers).toEqual([`satellite-${past}-66-42`]);
+
+  await page.getByRole('button', { name: 'Close weather' }).click();
+  await openFromMenu(page);
+  await expect(button).toHaveAttribute('aria-pressed', 'false');
+  await button.click();
+  await expect.poll(fake).toEqual({ open: true, selected: null });
 });
 
 test('restores a map that does not follow the ownship', async ({ page, app }) => {

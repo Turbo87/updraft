@@ -1,20 +1,39 @@
-import type { PastSatelliteImage, SatelliteStatus } from '#lib/client/index.js';
+import type { PastWeatherImage, WeatherLayerStatus } from '#lib/client/index.js';
 
-/** Returns the images that the pilot can select, the oldest one first. */
-export function selectableImages({ image, pastImages }: SatelliteStatus): PastSatelliteImage[] {
+/** The time between two images that the pilot can select, as in the shell. */
+const INTERVAL_MS = 10 * 60_000;
+/** The newest images and the 2 hours before them. */
+const MAX_TIMES = 13;
+
+/** Returns the images of a layer that the pilot can select, the oldest one first. */
+export function selectableImages({ image, pastImages }: WeatherLayerStatus): PastWeatherImage[] {
   return image ? [...pastImages, { ...image, gaps: null }] : [];
 }
 
 /**
- * Returns the image that the view shows, or `undefined` without any image.
+ * Returns the positions of the slider in Unix milliseconds, the oldest one first.
  *
- * `selected` is the time of a past image in Unix milliseconds, or `null` for the newest image. After
- * the selected image has left the range, this is the oldest one, as in the shell.
+ * `layers` contains the selectable images of each visible layer. The last position is the time of
+ * the newest image of all layers. The other ones are the full 10 minutes before it.
+ */
+export function selectableTimes(layers: PastWeatherImage[][]): number[] {
+  let times = layers.flat().map((image) => image.unixMilliseconds);
+  let newest = Math.max(...times);
+  let positions = times.filter((time) => time === newest || time % INTERVAL_MS === 0);
+  return [...new Set(positions)].sort((a, b) => a - b).slice(-MAX_TIMES);
+}
+
+/**
+ * Returns the image that a layer shows, or `undefined` without any image.
+ *
+ * `selected` is a time in Unix milliseconds, or `null` for the newest image. If the layer has no
+ * image of this time yet, this is its newest image. After the selected image has left the range,
+ * this is the oldest one, as in the shell.
  */
 export function shownImage(
-  images: PastSatelliteImage[],
+  images: PastWeatherImage[],
   selected: number | null,
-): PastSatelliteImage | undefined {
+): PastWeatherImage | undefined {
   let past = images.find((image) => selected !== null && image.unixMilliseconds >= selected);
   return past ?? images.at(-1);
 }

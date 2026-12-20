@@ -38,7 +38,6 @@ mod pilots;
 mod pinned_targets;
 mod quit;
 mod replay;
-mod satellite;
 mod settings;
 mod source_files;
 mod task;
@@ -57,6 +56,7 @@ mod updraft_uri;
 mod values_of_the_day;
 mod viewport;
 pub mod waypoints;
+mod weather;
 
 /// Installs the process-wide `tracing` subscriber for the Tauri host.
 ///
@@ -197,10 +197,10 @@ pub fn run() {
             waypoints::arrival_stream::update_arrival_viewport,
             waypoints::arrival_stream::stop_arrivals,
             ogn::set_traffic_viewport,
-            satellite::select_satellite_image,
-            satellite::set_satellite_viewport,
-            satellite::subscribe_satellite,
-            satellite::unsubscribe_satellite,
+            weather::select_weather_image,
+            weather::set_weather_viewport,
+            weather::subscribe_weather_layer,
+            weather::unsubscribe_weather_layer,
             airspace_commands::remove_airspace,
             airspace_commands::set_airspace_enabled,
             ipc::change_setting,
@@ -443,11 +443,12 @@ pub fn run() {
             let ogn = Arc::new(ogn::OgnService::default());
             app.manage(ogn.clone());
             ogn.start(handle.clone(), network.subscribe());
-            let satellite = Arc::new(satellite::SatelliteService::new()?);
-            app.manage(satellite::SatelliteSubscriptions::new(satellite.status()));
-            app.manage(satellite.clone());
-            let satellite_path = data_directory.join("satellite.sqlite");
-            satellite.start(&handle, network.subscribe(), satellite_path);
+            let satellite = Arc::new(weather::LayerService::new(weather::Layer::Satellite)?);
+            let rain = Arc::new(weather::LayerService::new(weather::Layer::Rain)?);
+            app.manage(weather::WeatherLayers::new(satellite.clone(), rain.clone()));
+            for (layer, file) in [(satellite, "satellite.sqlite"), (rain, "rain.sqlite")] {
+                layer.start(&handle, network.subscribe(), data_directory.join(file));
+            }
             app.manage(waypoints::arrival_stream::ArrivalStreams::default());
             app.manage(file_picker);
             app.manage(data_import::DataImportState::default());

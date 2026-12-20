@@ -1,6 +1,6 @@
-//! Storage of the satellite images in an SQLite database.
+//! Storage of the images of a layer in an SQLite database.
 
-use super::images::{Change, ImageTile, SatelliteImages, TileImage};
+use super::images::{Change, ImageTile, LayerImages, TileImage};
 use super::tiles::Tile;
 use rusqlite::{Connection, Row, params};
 use std::path::Path;
@@ -25,15 +25,15 @@ CREATE TABLE complete_images (
 ///
 /// The worker stops after a failed write, because later changes can depend on the failed one. A
 /// complete image would otherwise be stored without all its tiles.
-pub fn load(path: &Path) -> (SatelliteImages, impl Fn(Vec<Change>) + Send + use<>) {
+pub fn load(path: &Path) -> (LayerImages, impl Fn(Vec<Change>) + Send + use<>) {
     let (connection, images) = match open(path).and_then(|connection| {
         let images = read_or_delete(&connection)?;
         Ok((connection, images))
     }) {
         Ok((connection, images)) => (Some(connection), images),
         Err(error) => {
-            tracing::warn!(path = %path.display(), %error, "Could not open the stored satellite images");
-            (None, SatelliteImages::default())
+            tracing::warn!(path = %path.display(), %error, "Could not open the stored weather images");
+            (None, LayerImages::default())
         }
     };
     let (sender, receiver) = std::sync::mpsc::channel::<Vec<Change>>();
@@ -44,7 +44,7 @@ pub fn load(path: &Path) -> (SatelliteImages, impl Fn(Vec<Change>) + Send + use<
         };
         for changes in receiver {
             if let Err(error) = write(&mut connection, &changes) {
-                tracing::warn!(%error, "Stopped storing satellite images after a failed write");
+                tracing::warn!(%error, "Stopped storing weather images after a failed write");
                 return;
             }
         }
@@ -56,20 +56,20 @@ pub fn load(path: &Path) -> (SatelliteImages, impl Fn(Vec<Change>) + Send + use<
 }
 
 fn open(path: &Path) -> anyhow::Result<Connection> {
-    crate::database::open(path, MIGRATIONS, "satellite images")
+    crate::database::open(path, MIGRATIONS, "weather images")
 }
 
 /// Reads all images. Deletes them when a value is invalid.
-fn read_or_delete(connection: &Connection) -> rusqlite::Result<SatelliteImages> {
+fn read_or_delete(connection: &Connection) -> rusqlite::Result<LayerImages> {
     read(connection).or_else(|error| {
-        tracing::warn!(%error, "Deleting the unreadable satellite images");
+        tracing::warn!(%error, "Deleting the unreadable weather images");
         connection
             .execute_batch("BEGIN; DELETE FROM tiles; DELETE FROM complete_images; COMMIT")?;
-        Ok(SatelliteImages::default())
+        Ok(LayerImages::default())
     })
 }
 
-fn read(connection: &Connection) -> rusqlite::Result<SatelliteImages> {
+fn read(connection: &Connection) -> rusqlite::Result<LayerImages> {
     let mut tiles =
         connection.prepare("SELECT image_unix_seconds, x, y, media_type, bytes FROM tiles")?;
     let tiles = tiles.query_map([], |row| {
@@ -88,7 +88,7 @@ fn read(connection: &Connection) -> rusqlite::Result<SatelliteImages> {
     let mut complete = connection.prepare("SELECT unix_seconds FROM complete_images")?;
     let complete = complete.query_map([], |row| time(row, 0))?;
     let complete = complete.collect::<rusqlite::Result<Vec<_>>>()?;
-    Ok(SatelliteImages::from_stored(tiles, complete))
+    Ok(LayerImages::from_stored(tiles, complete))
 }
 
 fn time(row: &Row<'_>, column: usize) -> rusqlite::Result<OffsetDateTime> {
@@ -199,7 +199,7 @@ mod tests {
         let (images, _) = load(&path);
 
         assert_eq!(images.times(), []);
-        assert!(logs_contain("Deleting the unusable satellite images"));
+        assert!(logs_contain("Deleting the unusable weather images"));
         assert_ok!(write(&mut assert_ok!(open(&path)), &[change(OLD, 67)]));
         assert_eq!(load(&path).0.times(), [(OLD, false)]);
     }
@@ -214,7 +214,7 @@ mod tests {
 
         assert_eq!(load(&path).0.times(), []);
 
-        assert!(logs_contain("Deleting the unreadable satellite images"));
+        assert!(logs_contain("Deleting the unreadable weather images"));
         let tiles =
             connection.query_row("SELECT count(*) FROM tiles", [], |row| row.get::<_, i64>(0));
         assert_eq!(assert_ok!(tiles), 0);
@@ -231,7 +231,7 @@ mod tests {
         store(vec![change(OLD, 67)]);
 
         assert_eq!(images.times(), []);
-        assert!(logs_contain("Could not open the stored satellite images"));
+        assert!(logs_contain("Could not open the stored weather images"));
     }
 
     /// A later change can depend on the failed one, for example a complete image on its tiles.

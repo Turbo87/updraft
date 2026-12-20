@@ -25,7 +25,7 @@ export function settingsFixture(overrides: Partial<Settings> = {}): Settings {
     trafficTrailMode: 'vario',
     ognTraffic: true,
     ownshipDeadReckoning: true,
-    satelliteBackgroundLoading: true,
+    weatherBackgroundLoading: true,
     debugRecording: false,
     energyCompensation: true,
     flarmPositionCorrection: true,

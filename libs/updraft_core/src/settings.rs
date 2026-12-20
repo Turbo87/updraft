@@ -198,10 +198,10 @@ pub struct Settings {
     /// Whether the map advances the ownship symbol between GPS fixes.
     #[serde(default = "ownship_dead_reckoning_default")]
     pub ownship_dead_reckoning: bool,
-    /// Whether the shell loads satellite images while the weather view is closed. The core
+    /// Whether the shell loads weather images while the weather view is closed. The core
     /// doesn't use this value.
-    #[serde(default = "satellite_background_loading_default")]
-    pub satellite_background_loading: bool,
+    #[serde(default = "weather_background_loading_default")]
+    pub weather_background_loading: bool,
     /// Whether the shell writes the data from devices and sensors to a debug
     /// recording. The core doesn't use this value.
     #[serde(default)]
@@ -229,7 +229,7 @@ fn ownship_dead_reckoning_default() -> bool {
     true
 }
 
-fn satellite_background_loading_default() -> bool {
+fn weather_background_loading_default() -> bool {
     true
 }
 
@@ -247,7 +247,7 @@ impl Default for Settings {
             traffic_trail_mode: TrafficTrailMode::default(),
             ogn_traffic: ogn_traffic_default(),
             ownship_dead_reckoning: ownship_dead_reckoning_default(),
-            satellite_background_loading: satellite_background_loading_default(),
+            weather_background_loading: weather_background_loading_default(),
             debug_recording: false,
             locale: None,
             arrival_reserve: ArrivalReserve::default(),

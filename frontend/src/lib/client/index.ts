@@ -84,13 +84,21 @@ export type TerrainStatus = {
   sources: { sourceName: string; type: 'active' | 'disabled' | 'unavailable' }[];
 };
 export type TerrainSubscription = { close(): Promise<void> };
-export type SatelliteImage = {
+/** The layers of the weather view. */
+export type WeatherLayer = 'satellite' | 'rain';
+export type WeatherImage = {
   /** The UTC of the image. */
   unixMilliseconds: number;
-  /** The `x` and `y` coordinates of the loaded tiles at zoom level 7. */
-  tiles: [number, number][];
+  tiles: WeatherTile[];
 };
-export type PastSatelliteImage = SatelliteImage & {
+/** A loaded tile of an image, which the map requests by its `x` and `y` coordinates. */
+export type WeatherTile = {
+  x: number;
+  y: number;
+  /** The west, south, east, and north edge in degrees. */
+  bounds: [number, number, number, number];
+};
+export type PastWeatherImage = WeatherImage & {
   /**
    * The reason for missing tiles on the visible map, or `null` without a reason to tell the pilot.
    * Only the selected image has a reason.
@@ -99,24 +107,25 @@ export type PastSatelliteImage = SatelliteImage & {
    */
   gaps: 'loading' | 'unavailable' | null;
 };
-/** The satellite images of the weather view. */
-export type SatelliteStatus = {
+/** The images of a layer of the weather view. */
+export type WeatherLayerStatus = {
   /** The image that the view shows without a selection, or `null` until the first tile has loaded. */
-  image: SatelliteImage | null;
+  image: WeatherImage | null;
   /**
    * The images before `image` that the pilot can select, the oldest one first. The list has an entry
    * for each time, also without a loaded tile.
    */
-  pastImages: PastSatelliteImage[];
+  pastImages: PastWeatherImage[];
   /**
    * The reason why no newer tiles load, or `null` without a known problem.
    *
    * `offline` means that there is no network or that the server is not reachable. `unavailable`
-   * means that the server does not deliver the images.
+   * means that the server does not deliver the images. `noCoverage` means that the visible map is
+   * outside the area of the source.
    */
-  problem: 'offline' | 'unavailable' | null;
+  problem: 'offline' | 'unavailable' | 'noCoverage' | null;
 };
-export type SatelliteSubscription = { close(): Promise<void> };
+export type WeatherLayerSubscription = { close(): Promise<void> };
 /** Terrain and glide values at a selected map position. */
 export type PositionInspection = {
   /** The terrain elevation in meters MSL, or `null` without active terrain at the position. */
@@ -222,11 +231,12 @@ export interface UpdraftClient {
     onUpdate: (status: TerrainStatus) => void,
     onError: (error: unknown) => void,
   ): TerrainSubscription;
-  /** Delivers the image of the weather view. Reports registration failures through onError. */
-  subscribeSatellite(
-    onUpdate: (status: SatelliteStatus) => void,
+  /** Delivers the images of a layer of the weather view. Reports registration failures through onError. */
+  subscribeWeatherLayer(
+    layer: WeatherLayer,
+    onUpdate: (status: WeatherLayerStatus) => void,
     onError: (error: unknown) => void,
-  ): SatelliteSubscription;
+  ): WeatherLayerSubscription;
   /** Delivers cached catalog and refresh status. Reports registration failures through onError. */
   subscribeEnrouteCatalog(
     onUpdate: (status: EnrouteCatalogStatus) => void,
@@ -254,15 +264,15 @@ export interface UpdraftClient {
   /** Sets the visible part of the map, for which the app requests OGN traffic. */
   setTrafficViewport(bounds: MapViewport): Promise<void>;
   /**
-   * Sets the visible part of the weather view, or `null` when the view closes. Satellite images
-   * load only while the view is open.
+   * Sets the visible part of a layer in the weather view, or `null` when the view closes. The images
+   * for this part load only while the view is open.
    */
-  setSatelliteViewport(bounds: MapViewport | null): Promise<void>;
+  setWeatherViewport(layer: WeatherLayer, bounds: MapViewport | null): Promise<void>;
   /**
-   * Selects the past satellite image for which the app loads the missing tiles, or `null` for the
+   * Selects the past image of a layer for which the app loads the missing tiles, or `null` for the
    * newest image. The selection ends when the weather view closes.
    */
-  selectSatelliteImage(unixMilliseconds: number | null): Promise<void>;
+  selectWeatherImage(layer: WeatherLayer, unixMilliseconds: number | null): Promise<void>;
   /** Adds an enabled external device. */
   addExternalDevice(spec: ConnectionSpec): Promise<ExternalDeviceId>;
   /** Queries the current platform-owned bonded Bluetooth state. */

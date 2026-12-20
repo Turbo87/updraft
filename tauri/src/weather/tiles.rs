@@ -1,10 +1,12 @@
+//! The tile grid of the satellite images.
+
 use std::f64::consts::PI;
 use updraft_core::LatLon;
 use updraft_geo::BoundingBox;
 use updraft_units::Length;
 
 /// The zoom level of all satellite tiles. A tile is about 200 km wide in Central Europe.
-pub const ZOOM: u32 = 7;
+const ZOOM: u32 = 7;
 /// The number of tiles around the world at this zoom level.
 const COLUMNS: i32 = 1 << ZOOM;
 /// The distance from the ownship to each edge of the area around it.
@@ -15,7 +17,9 @@ const HALF_WORLD_METERS: f64 = 20_037_508.342_789_244;
 /// Protects the server from a very large or tilted map.
 const MAX_VISIBLE_TILES: usize = 64;
 
-/// A map tile at [`ZOOM`].
+/// The position of a tile in the grid of its layer.
+///
+/// For satellite images, this is a map tile at [`ZOOM`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Tile {
     pub x: u32,
@@ -29,6 +33,17 @@ impl Tile {
         let west = f64::from(self.x) * size - HALF_WORLD_METERS;
         let north = HALF_WORLD_METERS - f64::from(self.y) * size;
         [west, north - size, west + size, north]
+    }
+
+    /// Returns the west, south, east, and north edge in degrees.
+    pub fn bounds(self) -> [f64; 4] {
+        let longitude = |x| f64::from(x) / f64::from(COLUMNS) * 360. - 180.;
+        let latitude = |y| {
+            let projected = PI * (1. - 2. * f64::from(y) / f64::from(COLUMNS));
+            projected.sinh().atan().to_degrees()
+        };
+        let Self { x, y } = self;
+        [longitude(x), latitude(y + 1), longitude(x + 1), latitude(y)]
     }
 }
 
@@ -146,6 +161,15 @@ mod tests {
     fn limits_the_tiles_of_large_areas() {
         assert_eq!(visible([-180., -85., 180., 85.]).len(), MAX_VISIBLE_TILES);
         assert_le!(around(90., 0.).len(), 1_000);
+    }
+
+    #[test]
+    fn returns_the_bounds_of_a_tile() {
+        let bounds = Tile { x: 66, y: 43 }.bounds();
+        let expected = [5.625, 48.922_499_264, 8.4375, 50.736_455_137];
+        for (edge, expected) in bounds.into_iter().zip(expected) {
+            assert_relative_eq!(edge, expected, epsilon = 1e-6);
+        }
     }
 
     #[test]

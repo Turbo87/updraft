@@ -1,6 +1,6 @@
 <!--
 @component
-Shows the loaded tiles of one satellite image.
+Shows the loaded tiles of one image of a weather layer.
 
 Each tile is an image source. A raster source would request tiles that are not
 loaded yet, and it does not repeat a failed request. After a change of the time,
@@ -9,20 +9,21 @@ change in the same frame, so the map never mixes tiles of different times.
 -->
 
 <script lang="ts">
-  import type { SatelliteImage } from '#lib/client/index.js';
+  import type { WeatherImage, WeatherLayer } from '#lib/client/index.js';
 
   import { untrack } from 'svelte';
   import { convertFileSrc } from '@tauri-apps/api/core';
   import { getMapContext, ImageSource, RasterLayer } from 'svelte-maplibre-gl';
 
-  import { tileCorners } from './satellite-tiles';
-
   type Props = {
-    image: SatelliteImage;
+    layer: WeatherLayer;
+    image: WeatherImage;
+    /** The map layer directly above the image, or `undefined` for the top of the map. */
+    beforeId: string | undefined;
     testMode: boolean;
   };
 
-  let { image, testMode }: Props = $props();
+  let { layer, image, beforeId, testMode }: Props = $props();
 
   const mapContext = getMapContext();
 
@@ -31,10 +32,8 @@ change in the same frame, so the map never mixes tiles of different times.
   const pending = $derived(image.unixMilliseconds !== ready.unixMilliseconds);
 
   const baseUrl = $derived(
-    testMode ? `${window.location.origin}/satellite` : convertFileSrc('satellite', 'updraft'),
+    testMode ? `${window.location.origin}/${layer}` : convertFileSrc(layer, 'updraft'),
   );
-  /** Borders and place names stay above the image. The blank test style has no such layers. */
-  const beforeId = $derived(testMode ? undefined : 'boundary_3');
 
   $effect(() => {
     let { map } = mapContext;
@@ -42,7 +41,7 @@ change in the same frame, so the map never mixes tiles of different times.
       ready = image;
       return;
     }
-    let sourceIds = image.tiles.map(([x, y]) => sourceId(image, x, y));
+    let sourceIds = image.tiles.map(({ x, y }) => sourceId(image, x, y));
     // A tile that failed to load is also `loaded()`.
     function showWhenReady() {
       if (sourceIds.every((id) => map!.getSource(id)?.loaded())) ready = image;
@@ -56,24 +55,31 @@ change in the same frame, so the map never mixes tiles of different times.
     };
   });
 
-  function sourceId({ unixMilliseconds }: SatelliteImage, x: number, y: number): string {
-    return `satellite-${unixMilliseconds}-${x}-${y}`;
+  function sourceId({ unixMilliseconds }: WeatherImage, x: number, y: number): string {
+    return `${layer}-${unixMilliseconds}-${x}-${y}`;
   }
 </script>
 
 {#each pending ? [ready, image] : [image] as shown (shown.unixMilliseconds)}
-  {#each shown.tiles as [x, y] (`${x}/${y}`)}
+  {#each shown.tiles as { x, y, bounds: [west, south, east, north] } (`${x}/${y}`)}
     {@const id = sourceId(shown, x, y)}
     <ImageSource
       {id}
-      url="{baseUrl}/{shown.unixMilliseconds}/7/{x}/{y}"
-      coordinates={tileCorners(x, y)}
+      url="{baseUrl}/{shown.unixMilliseconds}/{x}/{y}"
+      coordinates={[
+        [west, north],
+        [east, north],
+        [east, south],
+        [west, south],
+      ]}
     >
       <RasterLayer
         {id}
         {beforeId}
         paint={{
           'raster-fade-duration': 0,
+          // Smooth edges would show a gap between the blocks of the rain.
+          'raster-resampling': layer === 'rain' ? 'nearest' : 'linear',
           'raster-opacity': pending && shown === image ? 0 : 1,
           'raster-opacity-transition': { duration: 0 },
         }}

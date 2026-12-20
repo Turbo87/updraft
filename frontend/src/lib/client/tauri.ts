@@ -38,13 +38,14 @@ import type {
   MapViewport,
   PositionInspection,
   ReplayProfile,
-  SatelliteStatus,
-  SatelliteSubscription,
   SelectedDataFile,
   TerrainStatus,
   TerrainSubscription,
   TopicListener,
   UpdraftClient,
+  WeatherLayer,
+  WeatherLayerStatus,
+  WeatherLayerSubscription,
 } from './index';
 
 import { Channel, convertFileSrc, invoke } from '@tauri-apps/api/core';
@@ -155,19 +156,26 @@ export class TauriClient implements UpdraftClient {
     return subscribeStatus('subscribe_terrain', 'unsubscribe_terrain', onUpdate, onError);
   }
 
-  subscribeSatellite(
-    onUpdate: (status: SatelliteStatus) => void,
+  subscribeWeatherLayer(
+    layer: WeatherLayer,
+    onUpdate: (status: WeatherLayerStatus) => void,
     onError: (error: unknown) => void,
-  ): SatelliteSubscription {
-    return subscribeStatus('subscribe_satellite', 'unsubscribe_satellite', onUpdate, onError);
+  ): WeatherLayerSubscription {
+    return subscribeStatus(
+      'subscribe_weather_layer',
+      'unsubscribe_weather_layer',
+      onUpdate,
+      onError,
+      { layer },
+    );
   }
 
-  setSatelliteViewport(bounds: MapViewport | null): Promise<void> {
-    return invoke('set_satellite_viewport', { bounds });
+  setWeatherViewport(layer: WeatherLayer, bounds: MapViewport | null): Promise<void> {
+    return invoke('set_weather_viewport', { layer, bounds });
   }
 
-  selectSatelliteImage(unixMilliseconds: number | null): Promise<void> {
-    return invoke('select_satellite_image', { unixMilliseconds });
+  selectWeatherImage(layer: WeatherLayer, unixMilliseconds: number | null): Promise<void> {
+    return invoke('select_weather_image', { layer, unixMilliseconds });
   }
 
   setTrafficViewport(bounds: MapViewport): Promise<void> {
@@ -511,12 +519,13 @@ function subscribeStatus<T>(
   unsubscribe: string,
   onUpdate: (status: T) => void,
   onError: (error: unknown) => void,
+  args: Record<string, unknown> = {},
 ): { close(): Promise<void> } {
   let channel = new Channel<T>();
   channel.onmessage = onUpdate;
   let closed = false;
   let closing: Promise<void> | undefined;
-  let ready = invoke(subscribe, { channel }).then(
+  let ready = invoke(subscribe, { ...args, channel }).then(
     () => true,
     (error: unknown) => {
       channel.onmessage = () => {};
@@ -530,7 +539,7 @@ function subscribeStatus<T>(
       closed = true;
       channel.onmessage = () => {};
       closing = ready.then(async (registered) => {
-        if (registered) await invoke(unsubscribe, { channelId: channel.id });
+        if (registered) await invoke(unsubscribe, { ...args, channelId: channel.id });
       });
       return closing;
     },

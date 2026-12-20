@@ -1,6 +1,6 @@
 import type { Map } from 'maplibre-gl';
 import type { AirspaceFeature } from '#lib/airspace.js';
-import type { SatelliteImage } from '#lib/client/index.js';
+import type { WeatherImage, WeatherLayer } from '#lib/client/index.js';
 
 /** Holds the shared MapLibre map instance and camera state for one application session. */
 export class MapState {
@@ -9,11 +9,14 @@ export class MapState {
   /** The airspace that the map highlights, or `undefined` without a selection. */
   selectedAirspace = $state.raw<AirspaceFeature | undefined>(undefined);
   /**
-   * The satellite image of the weather view, or `null` while the view has no image.
+   * The image of each layer in the weather view, or `null` for a hidden layer or a layer without an
+   * image.
    *
    * It is `undefined` while the view is closed. The map then shows the flight data.
    */
-  satelliteImage = $state.raw<SatelliteImage | null | undefined>(undefined);
+  weatherImages = $state.raw<Record<WeatherLayer, WeatherImage | null> | undefined>(undefined);
+  /** Whether the weather view shows each layer. The selection of the pilot stays until Updraft stops. */
+  weatherLayers = $state<Record<WeatherLayer, boolean>>({ satellite: true, rain: true });
   center = $state({ lat: 50.823, lng: 6.186 });
   zoom = $state(11);
   bearing = $state(0);

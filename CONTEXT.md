@@ -250,5 +250,8 @@ the rate of altitude change without energy compensation. Also called uncompensat
 the estimated reduction of the water in the tanks while the pilot dumps it in flight. Updraft does not control the valves.
 
 **Weather view**:
-a zoomed-out view of the flight map that shows the newest satellite image instead of the flight data, opened by the Main Menu.
-_Avoid_: weather overlay, weather layer
+a zoomed-out view of the flight map that shows satellite images and rain instead of the flight data, opened by the Main Menu.
+_Avoid_: weather overlay
+
+**Weather layer**:
+the satellite images or the rain in the weather view. The pilot can turn each one on and off.

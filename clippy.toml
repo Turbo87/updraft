@@ -6,6 +6,7 @@ doc-valid-idents = [
     "EUMETView",
     "FlarmNet",
     "GeoJSON",
+    "GeoTIFF",
     "LXNav",
     "MacCready",
     "MapLibre",

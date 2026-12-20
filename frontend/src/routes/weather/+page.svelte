@@ -1,6 +1,6 @@
-<!-- The weather view. It shows a satellite image on the zoomed-out flight map. -->
+<!-- The weather view. It shows satellite images and rain on the zoomed-out flight map. -->
 <script lang="ts">
-  import type { SatelliteStatus } from '#lib/client/index.js';
+  import type { WeatherLayer, WeatherLayerStatus } from '#lib/client/index.js';
 
   import { onMount, untrack } from 'svelte';
   import { goto } from '$app/navigation';
@@ -11,77 +11,127 @@
   import { reportViewport } from '#lib/map-viewport.js';
   import { getLocale } from '#lib/paraglide/runtime.js';
   import { zoomOut } from './camera';
-  import { selectableImages, shownImage } from './images';
+  import { selectableImages, selectableTimes, shownImage } from './images';
   import WeatherControls from './WeatherControls.svelte';
 
   const { client, mapState, replay } = getAppContext();
 
-  let status = $state.raw<SatelliteStatus>({ image: null, pastImages: [], problem: null });
-  /** The time of the selected past image in Unix milliseconds, or `null` for the newest image. */
+  const LAYERS: WeatherLayer[] = ['satellite', 'rain'];
+  const NO_IMAGES: WeatherLayerStatus = { image: null, pastImages: [], problem: null };
+
+  let statuses = $state.raw({ satellite: NO_IMAGES, rain: NO_IMAGES });
+  /** The time that the pilot selected in Unix milliseconds, or `null` for the newest images. */
   let selected = $state<number | null>(null);
+  /** The value of `selected` when the pilot released the slider. */
+  let released = $state<number | null>(null);
   let now = $state(Date.now());
-  const images = $derived(selectableImages(status));
-  const image = $derived(shownImage(images, selected));
+
+  const images = $derived({
+    satellite: selectableImages(statuses.satellite),
+    rain: selectableImages(statuses.rain),
+  });
+  const visibleLayers = $derived(LAYERS.filter((layer) => mapState.weatherLayers[layer]));
+  const times = $derived(selectableTimes(visibleLayers.map((layer) => images[layer])));
+  const time = $derived(selectedPosition(selected));
+  const releasedTime = $derived(selectedPosition(released));
+  const layers = $derived(
+    LAYERS.map((layer) => ({
+      layer,
+      visible: mapState.weatherLayers[layer],
+      image: shownImage(images[layer], time),
+      problem: statuses[layer].problem,
+    })),
+  );
 
   $effect.pre(() => {
-    mapState.satelliteImage = image ?? null;
+    let [satellite, rain] = layers.map(({ visible, image }) => (visible && image) || null);
+    mapState.weatherImages = { satellite: satellite!, rain: rain! };
   });
 
   onMount(() => {
     let clock = setInterval(() => (now = Date.now()), 10_000);
-    let subscription = client.subscribeSatellite(
-      (update) => (status = update),
-      (error) => {
-        console.warn('Could not subscribe to the satellite status', error);
-        status = { image: null, pastImages: [], problem: 'unavailable' };
-      },
+    let subscriptions = LAYERS.map((layer) =>
+      client.subscribeWeatherLayer(
+        layer,
+        (status) => (statuses = { ...statuses, [layer]: status }),
+        (error) => {
+          console.warn('Could not subscribe to the weather layer', error);
+          statuses = { ...statuses, [layer]: { ...NO_IMAGES, problem: 'unavailable' } };
+        },
+      ),
     );
     return () => {
       clearInterval(clock);
-      void subscription.close().catch((error: unknown) => {
-        console.warn('Could not close the satellite status subscription', error);
-      });
-      mapState.satelliteImage = undefined;
+      for (let subscription of subscriptions) {
+        void subscription.close().catch((error: unknown) => {
+          console.warn('Could not close the weather layer subscription', error);
+        });
+      }
+      mapState.weatherImages = undefined;
     };
   });
 
   $effect(() => {
     let map = mapState.map;
-    if (!map) return;
-    let restore = untrack(() => zoomOut(map, mapState));
-    let stopReports = reportViewport(map, setViewport);
-    return () => {
-      stopReports();
-      setViewport(null);
-      restore();
-    };
+    if (map) return untrack(() => zoomOut(map, mapState));
   });
 
-  // The satellite image does not match the time and the place of a replay.
+  // The shell does not load a hidden layer for the visible map. It also forgets the selection, so
+  // each layer gets the selection after its viewport.
+  for (let layer of LAYERS) {
+    $effect(() => {
+      let map = mapState.map;
+      if (!map || !mapState.weatherLayers[layer]) return;
+      let stopReports = reportViewport(map, (bounds) => setViewport(layer, bounds));
+      return () => {
+        stopReports();
+        setViewport(layer, null);
+      };
+    });
+    $effect(() => {
+      if (mapState.map && mapState.weatherLayers[layer]) selectImage(layer, releasedTime);
+    });
+  }
+
+  // The weather does not match the time and the place of a replay.
   $effect(() => {
     if (replay.current) void goto(resolve('/'), { replace: true });
   });
 
-  function setViewport(bounds: Parameters<typeof client.setSatelliteViewport>[0]) {
-    client
-      .setSatelliteViewport(bounds)
-      .catch((error: unknown) => console.warn('Could not update the satellite viewport', error));
+  /**
+   * Returns the position of the slider for a selected time, or `null` for the newest images.
+   *
+   * After the time has left the range, this is the oldest position.
+   */
+  function selectedPosition(selected: number | null): number | null {
+    let position = times.find((time) => selected !== null && time >= selected);
+    return position === times.at(-1) ? null : (position ?? null);
   }
 
-  function loadSelected() {
+  function setViewport(
+    layer: WeatherLayer,
+    bounds: Parameters<typeof client.setWeatherViewport>[1],
+  ) {
     client
-      .selectSatelliteImage(selected)
-      .catch((error: unknown) => console.warn('Could not select the satellite image', error));
+      .setWeatherViewport(layer, bounds)
+      .catch((error: unknown) => console.warn('Could not update the weather viewport', error));
+  }
+
+  function selectImage(layer: WeatherLayer, unixMilliseconds: number | null) {
+    client
+      .selectWeatherImage(layer, unixMilliseconds)
+      .catch((error: unknown) => console.warn('Could not select the weather image', error));
   }
 </script>
 
 <WeatherControls
-  {images}
-  {image}
-  problem={status.problem}
+  {layers}
+  {times}
+  time={time ?? times.at(-1)}
   {now}
   locale={getLocale()}
   onSelect={(time) => (selected = time)}
-  onRelease={loadSelected}
+  onRelease={() => (released = selected)}
+  onToggle={(layer) => (mapState.weatherLayers[layer] = !mapState.weatherLayers[layer])}
   onClose={() => void closeControlSheet()}
 />

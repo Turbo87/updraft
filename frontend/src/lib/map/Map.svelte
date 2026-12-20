@@ -26,7 +26,7 @@
 
   import { untrack } from 'svelte';
   import { convertFileSrc } from '@tauri-apps/api/core';
-  import { GeoJSONSource, MapLibre } from 'svelte-maplibre-gl';
+  import { BackgroundLayer, GeoJSONSource, MapLibre } from 'svelte-maplibre-gl';
 
   import Airspace from './Airspace.svelte';
   import Arrivals from './Arrivals.svelte';
@@ -37,7 +37,6 @@
   import { positionCoordinates } from './ownship';
   import Ownship from './Ownship.svelte';
   import ReturnToPositionButton from './ReturnToPositionButton.svelte';
-  import SatelliteImage from './SatelliteImage.svelte';
   import SelectedAirspace from './SelectedAirspace.svelte';
   import TaskRoute from './TaskRoute.svelte';
   import Terrain from './Terrain.svelte';
@@ -46,6 +45,7 @@
   import TrafficViewport from './TrafficViewport.svelte';
   import Trail from './Trail.svelte';
   import Waypoints from './Waypoints.svelte';
+  import WeatherImage from './WeatherImage.svelte';
 
   type TestWindow = Window & {
     __updraftTestWaypointData?: GeoJSONSourceSpecification['data'];
@@ -53,9 +53,13 @@
   };
 
   const RETURN_DURATION_MS = 300;
-  /** This source stays on the map, because the About page reads the credits without the weather view. */
+  /** The credits stay on the map, because the About page reads them without the weather view. */
   const SATELLITE_ATTRIBUTION =
     'Satellite images contain <a href="https://view.eumetsat.int/">EUMETSAT</a> Meteosat data';
+  const RAIN_ATTRIBUTION =
+    'Rain radar from <a href="https://www.eumetnet.eu/">EUMETNET</a> OPERA (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, modified)';
+  /** The satellite image stays below this empty layer, and the rain stays above it. */
+  const RAIN_ANCHOR = 'rain-anchor';
   type Props = {
     task?: Task;
     navigation?: NavigationState | null;
@@ -121,7 +125,9 @@
   let arrivalsReady = $state(false);
   const map = $derived(mapState.map);
   /** The weather view hides the flight data. Only the ownship stays. */
-  const weatherOpen = $derived(mapState.satelliteImage !== undefined);
+  const weatherOpen = $derived(mapState.weatherImages !== undefined);
+  /** Borders and place names stay above the weather. The blank test style has no such layers. */
+  const weatherBeforeId = $derived(testMode ? undefined : 'boundary_3');
   const gps = $derived(instruments.gps);
   const latitudeDegrees = $derived(gps?.position.latitudeDegrees);
   const longitudeDegrees = $derived(gps?.position.longitudeDegrees);
@@ -423,6 +429,11 @@
       data={{ type: 'FeatureCollection', features: [] }}
       attribution={SATELLITE_ATTRIBUTION}
     />
+    <GeoJSONSource
+      id="rain-attribution"
+      data={{ type: 'FeatureCollection', features: [] }}
+      attribution={RAIN_ATTRIBUTION}
+    />
     {#if !testMode}
       <!-- A URL change does not cancel pending DEM tile requests. -->
       {#key terrainGeneration}
@@ -437,8 +448,17 @@
     {#key modeNumber}
       {#if weatherOpen}
         {#if spritesLoaded}
-          {#if mapState.satelliteImage}
-            <SatelliteImage image={mapState.satelliteImage} {testMode} />
+          {@const { satellite, rain } = mapState.weatherImages!}
+          <BackgroundLayer
+            id={RAIN_ANCHOR}
+            beforeId={weatherBeforeId}
+            layout={{ visibility: 'none' }}
+          />
+          {#if satellite}
+            <WeatherImage layer="satellite" image={satellite} beforeId={RAIN_ANCHOR} {testMode} />
+          {/if}
+          {#if rain}
+            <WeatherImage layer="rain" image={rain} beforeId={weatherBeforeId} {testMode} />
           {/if}
           {#if displayed}
             <Ownship position={displayed.position} trackDegrees={displayed.trackDegrees} />

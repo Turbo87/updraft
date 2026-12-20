@@ -1,4 +1,5 @@
 import type { Map as MapLibreMap } from 'maplibre-gl';
+import type { WeatherTile } from '#lib/client/index.js';
 
 import { afterEach, expect, it, vi } from 'vitest';
 import { render } from 'vitest-browser-svelte';
@@ -8,9 +9,9 @@ import { MAP_WAIT_TIMEOUT, mapProps } from './map.fixture';
 import MapComponent from './Map.svelte';
 
 /** The two tiles at the position of the ownship and west of it. */
-const TILES: [number, number][] = [
-  [66, 43],
-  [65, 43],
+const TILES: WeatherTile[] = [
+  { x: 66, y: 43, bounds: [5.625, 48.922, 8.4375, 50.736] },
+  { x: 65, y: 43, bounds: [2.8125, 48.922, 5.625, 50.736] },
 ];
 const OLD = { unixMilliseconds: 600_000, tiles: TILES };
 const NEW = { unixMilliseconds: 1_200_000, tiles: TILES };
@@ -55,7 +56,7 @@ it.each([
   vi.spyOn(console, 'error').mockImplementation(() => {});
   let mapState = new MapState();
   mapState.zoom = 6;
-  mapState.satelliteImage = OLD;
+  mapState.weatherImages = { satellite: OLD, rain: null };
   await render(MapComponent, mapProps(mapState));
   await vi.waitFor(() => expect(mapState.map).toBeDefined(), MAP_WAIT_TIMEOUT);
   let map = mapState.map!;
@@ -69,7 +70,7 @@ it.each([
   let before = frames.at(-1)!;
 
   frames = [];
-  mapState.satelliteImage = NEW;
+  mapState.weatherImages = { satellite: NEW, rain: null };
   let firstTile = `satellite-${NEW.unixMilliseconds}-66-43`;
   await vi.waitFor(() => expect(map.getSource(firstTile)?.loaded()).toBe(true), MAP_WAIT_TIMEOUT);
   for (let count = 0; count < 3; count++) {

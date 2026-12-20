@@ -1,5 +1,5 @@
 import type { ComponentProps } from 'svelte';
-import type { PastSatelliteImage } from '#lib/client/index.js';
+import type { PastWeatherImage } from '#lib/client/index.js';
 
 import { expect, it, vi } from 'vitest';
 import { render } from 'vitest-browser-svelte';
@@ -12,86 +12,137 @@ import WeatherControls from './WeatherControls.svelte';
 const NOW = Date.UTC(2026, 11, 20, 12, 30);
 const MINUTE = 60_000;
 
-function show(props: Partial<ComponentProps<typeof WeatherControls>>) {
+type Props = ComponentProps<typeof WeatherControls>;
+type LayerState = Props['layers'][number];
+
+function show(props: Partial<Props>) {
   return render(WeatherControls, {
-    images: [],
-    image: undefined,
-    problem: null,
+    layers: [satellite({})],
+    times: [],
+    time: undefined,
     locale: 'en',
     now: NOW,
     onSelect: () => {},
     onRelease: () => {},
+    onToggle: () => {},
     onClose: () => {},
     ...props,
   });
 }
 
-function imageOfAge(minutes: number): PastSatelliteImage {
-  return { unixMilliseconds: NOW - minutes * MINUTE, tiles: [[67, 43]], gaps: null };
+function satellite(state: Partial<LayerState>): LayerState {
+  return { layer: 'satellite', visible: true, image: undefined, problem: null, ...state };
 }
 
-it('shows the reason for a missing image', async () => {
-  let { rerender } = await show({});
-  let status = page.getByRole('status');
-  await expect.element(status).toHaveTextContent(/^Loading$/);
-  await rerender({ problem: 'unavailable' });
-  await expect.element(status).toHaveTextContent(/^No image$/);
-  await rerender({ problem: 'offline' });
-  await expect.element(status).toHaveTextContent(/^Offline$/);
+function rain(state: Partial<LayerState>): LayerState {
+  return satellite({ layer: 'rain', ...state });
+}
+
+function imageOfAge(minutes: number, gaps: PastWeatherImage['gaps'] = null): PastWeatherImage {
+  return { unixMilliseconds: NOW - minutes * MINUTE, tiles: [], gaps };
+}
+
+it.each([
+  ['shows the reason for a missing image', [satellite({})], ['Loading']],
+  [
+    'shows that the server does not deliver an image',
+    [satellite({ problem: 'unavailable' })],
+    ['No image'],
+  ],
+  ['shows that there is no network', [satellite({ problem: 'offline' })], ['Offline']],
+  [
+    'keeps the time without a network',
+    [satellite({ image: imageOfAge(20), problem: 'offline' })],
+    ['12:10 UTC', 'Offline'],
+  ],
+  [
+    'adds the date of another day',
+    [satellite({ image: imageOfAge(24 * 60), problem: 'unavailable' })],
+    ['Dec 19 12:30 UTC'],
+  ],
+  [
+    'shows the reason for the gaps of a past image',
+    [satellite({ image: imageOfAge(50, 'loading') })],
+    ['11:40 UTC', 'Loading'],
+  ],
+  [
+    'shows that a past image is not available',
+    [satellite({ image: imageOfAge(50, 'unavailable') })],
+    ['11:40 UTC', 'No image'],
+  ],
+  [
+    'names the layers with different times',
+    [satellite({ image: imageOfAge(20) }), rain({ image: imageOfAge(5) })],
+    ['Satellite 12:10 UTC', 'Rain 12:25 UTC'],
+  ],
+  [
+    'shows equal texts once',
+    [
+      satellite({ image: imageOfAge(20), problem: 'offline' }),
+      rain({ image: imageOfAge(20), problem: 'offline' }),
+    ],
+    ['12:10 UTC', 'Offline'],
+  ],
+  [
+    'names the layer with a problem',
+    [satellite({ image: imageOfAge(20) }), rain({ problem: 'noCoverage' })],
+    ['Satellite 12:10 UTC', 'Rain: No radar coverage'],
+  ],
+  [
+    'has no text for a hidden layer',
+    [satellite({ image: imageOfAge(20) }), rain({ visible: false })],
+    ['12:10 UTC'],
+  ],
+] satisfies [string, LayerState[], string[]][])('%s', async (_, layers, expected) => {
+  await show({ layers });
+  await expect.element(page.getByRole('status')).toHaveTextContent(expected.join(' '));
+  let texts = page.getByRole('status').element().children;
+  expect([...texts].map((text) => text.textContent?.trim())).toEqual(expected);
 });
 
-it('keeps the time without a network and adds the date of another day', async () => {
-  let { rerender } = await show({ image: imageOfAge(20), problem: 'offline' });
-  await expect.element(page.getByText('12:10 UTC')).toBeVisible();
-  await expect.element(page.getByText('Offline')).toBeVisible();
-
-  await rerender({ image: imageOfAge(24 * 60), problem: 'unavailable' });
-  await expect.element(page.getByRole('status')).toHaveTextContent(/^Dec 19 12:30 UTC$/);
-});
-
-it('shows the reason for the gaps of a past image beside its time', async () => {
-  let image = imageOfAge(50);
-  let { rerender } = await show({ image: { ...image, gaps: 'loading' } });
-  let status = page.getByRole('status');
-  await expect.element(status).toHaveTextContent(/^11:40 UTC Loading$/);
-  await rerender({ image: { ...image, gaps: 'unavailable' } });
-  await expect.element(status).toHaveTextContent(/^11:40 UTC No image$/);
-  await rerender({ image: { ...image, gaps: 'loading' }, problem: 'offline' });
-  await expect.element(status).toHaveTextContent(/^11:40 UTC Offline$/);
-});
-
-it('selects an image with the slider', async () => {
-  let images = [40, 30, 20].map(imageOfAge);
+it('selects a time with the slider', async () => {
+  let times = [40, 30, 20].map((age) => NOW - age * MINUTE);
   let [onSelect, onRelease] = [vi.fn(), vi.fn()];
-  let { rerender } = await show({ images, image: images[2], onSelect, onRelease });
-  let slider = page.getByRole('slider', { name: 'Time of the satellite image' });
+  let { rerender } = await show({ times, time: times[2], onSelect, onRelease });
+  let slider = page.getByRole('slider', { name: 'Time of the images' });
   await expect.element(slider).toHaveValue('2');
   await expect.element(slider).toHaveAttribute('aria-valuetext', '12:10 UTC');
 
   await slider.fill('1');
-  expect(onSelect).toHaveBeenLastCalledWith(images[1]!.unixMilliseconds);
+  expect(onSelect).toHaveBeenLastCalledWith(times[1]);
   expect(onRelease).toHaveBeenCalledOnce();
-  await rerender({ image: images[1] });
+  await rerender({ time: times[1] });
   await slider.fill('2');
   expect(onSelect).toHaveBeenLastCalledWith(null);
 });
 
-it('keeps the selected image when a newer one arrives', async () => {
-  let images = [40, 30, 20, 10].map(imageOfAge);
-  let { rerender } = await show({ images: images.slice(0, 3), image: images[1] });
+it('keeps the selected time when a newer image arrives', async () => {
+  let times = [40, 30, 20, 10].map((age) => NOW - age * MINUTE);
+  let { rerender } = await show({ times: times.slice(0, 3), time: times[1] });
   let slider = page.getByRole('slider');
   await expect.element(slider).toHaveValue('1');
-  await rerender({ images: images.slice(1) });
+  await rerender({ times: times.slice(1) });
   await expect.element(slider).toHaveValue('0');
-  await rerender({ images, image: images[3] });
+  await rerender({ times, time: times[3] });
   await expect.element(slider).toHaveValue('3');
 });
 
 it('has no slider without past images', async () => {
   let image = imageOfAge(20);
-  await show({ images: [image], image });
+  let time = image.unixMilliseconds;
+  await show({ layers: [satellite({ image })], times: [time], time });
   await expect.element(page.getByText('12:10 UTC')).toBeVisible();
   await expect.element(page.getByRole('slider')).not.toBeInTheDocument();
+});
+
+it('turns a layer on and off', async () => {
+  let onToggle = vi.fn();
+  await show({ layers: [satellite({}), rain({ visible: false })], onToggle });
+  let button = (name: string) => page.getByRole('button', { name });
+  await expect.element(button('Satellite')).toHaveAttribute('aria-pressed', 'true');
+  await expect.element(button('Rain')).toHaveAttribute('aria-pressed', 'false');
+  await button('Rain').click();
+  expect(onToggle).toHaveBeenCalledExactlyOnceWith('rain');
 });
 
 it('closes the view', async () => {

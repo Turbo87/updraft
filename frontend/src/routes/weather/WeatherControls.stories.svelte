@@ -1,40 +1,68 @@
 <script module lang="ts">
+  import type { PastWeatherImage, WeatherLayer } from '#lib/client/index.js';
+
   import { defineMeta } from '@storybook/sveltekit';
 
   import WeatherControls from './WeatherControls.svelte';
 
   const now = Date.UTC(2026, 11, 20, 12, 30);
+  const times = Array.from({ length: 13 }, (_, index) => now - (125 - index * 10) * 60_000);
 
   const { Story } = defineMeta({
     title: 'Weather/Weather controls',
     component: WeatherControls,
     args: {
-      images: [],
-      image: undefined,
-      problem: null,
+      layers: [layer('satellite', image(20)), layer('rain', image(5))],
+      times,
+      time: times[12],
       locale: 'en',
       now,
       onSelect: () => {},
       onRelease: () => {},
+      onToggle: () => {},
       onClose: () => {},
     },
   });
 
-  function image(ageMinutes: number) {
-    return { unixMilliseconds: now - ageMinutes * 60_000, tiles: [], gaps: null };
+  function image(ageMinutes: number, gaps: PastWeatherImage['gaps'] = null): PastWeatherImage {
+    return { unixMilliseconds: now - ageMinutes * 60_000, tiles: [], gaps };
   }
 
-  const images = Array.from({ length: 13 }, (_, index) => image(140 - index * 10));
+  function layer(layer: WeatherLayer, image?: PastWeatherImage) {
+    return { layer, visible: true, image, problem: null };
+  }
+
+  const satellite = layer('satellite', image(20));
+  const rain = layer('rain', image(5));
+  const past = { time: times[6] };
+  const single = { times: [], time: undefined };
 </script>
 
-<Story name="Current image" args={{ images, image: images[12] }} />
-<Story name="Offline" args={{ image: image(20), problem: 'offline' }} />
-<Story name="Past image" args={{ images, image: images[6] }} />
-<Story name="Past image loading" args={{ images, image: { ...images[6]!, gaps: 'loading' } }} />
+<Story name="Newest images" />
 <Story
-  name="Past image not available"
-  args={{ images, image: { ...images[6]!, gaps: 'unavailable' } }}
+  name="Past images"
+  args={{ ...past, layers: [layer('satellite', image(65)), layer('rain', image(65))] }}
 />
-<Story name="Image of another day" args={{ image: image(1440) }} />
-<Story name="Loading" />
-<Story name="No image" args={{ problem: 'unavailable' }} />
+<Story
+  name="Past image loading"
+  args={{ ...past, layers: [layer('satellite', image(65, 'loading')), layer('rain', image(65))] }}
+/>
+<Story name="Rain off" args={{ layers: [satellite, { ...rain, visible: false }] }} />
+<Story
+  name="Offline"
+  args={{
+    layers: [
+      { ...satellite, problem: 'offline' },
+      { ...rain, problem: 'offline' },
+    ],
+  }}
+/>
+<Story
+  name="No radar coverage"
+  args={{ layers: [satellite, { ...layer('rain'), problem: 'noCoverage' }] }}
+/>
+<Story
+  name="Image of another day"
+  args={{ ...single, layers: [layer('satellite', image(1440))] }}
+/>
+<Story name="Loading" args={{ ...single, layers: [layer('satellite'), layer('rain')] }} />

@@ -1,6 +1,6 @@
 use connectivity::NetworkState;
 use std::path::Path;
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 use tauri::Manager;
 use tokio::sync::watch;
 use tracing_appender::non_blocking::WorkerGuard;
@@ -197,6 +197,7 @@ fn manage_state<R: tauri::Runtime>(
     let airspace = airspace_commands::set_up(app, data_directory)?;
     basemap::set_up(app, data_directory);
     let elevations = terrain::set_up(app, data_directory);
+    let contest_elevation = elevations.sampler();
 
     let recorder = debug_recording::set_up(app, data_directory)?;
 
@@ -236,9 +237,8 @@ fn manage_state<R: tauri::Runtime>(
         )?;
         (handle, contest_worker)
     };
-    let contest_terrain = app.state::<Arc<Mutex<terrain::Terrain>>>().inner().clone();
     contest_worker.start(handle.clone(), move |sample| {
-        flight_recording::terrain_elevation(&contest_terrain, sample)
+        contest_elevation(sample.position)
     })?;
     #[cfg(target_os = "android")]
     recorder.connect_microphone(app.handle().clone(), config_directory);
@@ -444,6 +444,7 @@ mod tests {
     use super::*;
     use claims::assert_ok;
     use std::collections::{BTreeMap, BTreeSet};
+    use std::sync::Mutex;
 
     #[test]
     #[expect(deprecated, reason = "`run()` does not return with the mock runtime")]

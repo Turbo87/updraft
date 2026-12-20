@@ -1,7 +1,5 @@
-use crate::terrain::Terrain;
 use rusqlite::{Connection, OpenFlags, Transaction};
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
 use updraft_core::{Sample, StoredSample, TrailSample, UtcInstant, Velocity};
 use updraft_geo::LatLon;
 use updraft_units::{Length, MslAltitude, Speed};
@@ -212,17 +210,6 @@ pub fn trail_samples(path: &Path, since: i64) -> rusqlite::Result<Vec<TrailSampl
             Ok(TrailSample::new(&sample(row)?, row.get(13)?))
         })?
         .collect()
-}
-
-/// Returns the terrain elevation at the position of the sample in meters.
-///
-/// Logs a read error and returns `None`, as for a position without terrain.
-pub fn terrain_elevation(terrain: &Mutex<Terrain>, sample: &Sample) -> Option<f64> {
-    let terrain = terrain.lock().expect("terrain access should not panic");
-    terrain.elevation(sample.position).unwrap_or_else(|error| {
-        tracing::warn!(%error, "Could not sample the terrain elevation at a recorded position");
-        None
-    })
 }
 
 fn insert(

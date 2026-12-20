@@ -55,3 +55,21 @@ test('enables, edits, and deletes an external device through the client', async 
     ['deleteExternalDevice', 1],
   ]);
 });
+
+test('shows the values of the other device after a navigation between two devices', async ({
+  page,
+  app,
+}) => {
+  await app.open('/settings/devices');
+  let otherDevice = { ...device, deviceId: 2, port: 4354 };
+  await app.emit({ topic: 'externalDevices', value: [device, otherDevice] });
+  await page.getByRole('link', { name: 'Edit 127.0.0.1:4353' }).click();
+  await page.getByRole('link', { name: 'Back to external devices' }).click();
+  await page.getByRole('link', { name: 'Edit 127.0.0.1:4354' }).click();
+  await page.getByLabel('Port').fill('10110');
+
+  await page.evaluate(() => history.go(-2));
+
+  await expect(page).toHaveURL(/\/settings\/devices\/1$/);
+  await expect(page.getByLabel('Port')).toHaveValue('4353');
+});

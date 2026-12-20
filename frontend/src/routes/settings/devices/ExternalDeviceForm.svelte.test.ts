@@ -16,8 +16,8 @@ type RenderExternalDeviceFormProps = Omit<ExternalDeviceFormProps, 'getBondedBlu
 function renderExternalDeviceForm({
   getBondedBluetoothDevices = async () => ({ status: 'unsupported' }),
   ...props
-}: RenderExternalDeviceFormProps): void {
-  render(ExternalDeviceForm, { getBondedBluetoothDevices, ...props });
+}: RenderExternalDeviceFormProps): ReturnType<typeof render<typeof ExternalDeviceForm>> {
+  return render(ExternalDeviceForm, { getBondedBluetoothDevices, ...props });
 }
 
 describe('ExternalDeviceForm.svelte', () => {
@@ -390,6 +390,68 @@ describe('ExternalDeviceForm.svelte', () => {
       host: '192.0.2.2',
       port: 10110,
     });
+  });
+
+  it('resets a typed TCP endpoint when the device is published again', async () => {
+    let device = {
+      deviceId: 4,
+      enabled: true,
+      type: 'tcp' as const,
+      host: '192.0.2.1',
+      port: 4353,
+    };
+    let { rerender } = await renderExternalDeviceForm({ device, onSave: async () => {} });
+
+    await page.getByLabelText('Host').fill('192.0.2.2');
+    await page.getByLabelText('Port').fill('10110');
+    await rerender({ device: { ...device, flarmRadioId: 'DD1234' } });
+
+    await expect.element(page.getByLabelText('Host')).toHaveValue('192.0.2.1');
+    await expect.element(page.getByLabelText('Port')).toHaveValue('4353');
+  });
+
+  it('resets a selected connection type when the device is published again', async () => {
+    let device = {
+      deviceId: 4,
+      enabled: true,
+      type: 'bluetooth' as const,
+      address: '00:11:22:33:44:55',
+    };
+    let { rerender } = await renderExternalDeviceForm({
+      device,
+      getBondedBluetoothDevices: async () => ({ status: 'available', devices: [] }),
+      onSave: async () => {},
+    });
+
+    await page.getByLabelText('Connection type').selectOptions('tcp');
+    await rerender({ device: { ...device, flarmRadioId: 'DD1234' } });
+
+    await expect.element(page.getByLabelText('Connection type')).toHaveValue('bluetooth');
+  });
+
+  it('resets a selected Bluetooth device when the device is published again', async () => {
+    let device = {
+      deviceId: 4,
+      enabled: true,
+      type: 'bluetooth' as const,
+      address: '00:11:22:33:44:55',
+    };
+    let { rerender } = await renderExternalDeviceForm({
+      device,
+      getBondedBluetoothDevices: async () => ({
+        status: 'available',
+        devices: [{ address: 'AA:BB:CC:DD:EE:FF', name: 'New flight recorder' }],
+      }),
+      onSave: async () => {},
+    });
+
+    let stored = page.getByRole('radio', { name: '00:11:22:33:44:55 (not currently bonded)' });
+    let selected = page.getByRole('radio', { name: 'New flight recorder AA:BB:CC:DD:EE:FF' });
+    await selected.click();
+    await rerender({ device: { ...device, flarmRadioId: 'DD1234' } });
+
+    await expect.element(stored).toBeChecked();
+    await expect.element(selected).not.toBeChecked();
   });
 
   it('disables Save while the command is pending', async () => {

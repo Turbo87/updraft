@@ -19,6 +19,11 @@ ognTraffic: boolean,
  */
 ownshipDeadReckoning: boolean, 
 /**
+ * Whether the shell loads satellite images while the weather view is closed. The core
+ * doesn't use this value.
+ */
+satelliteBackgroundLoading: boolean, 
+/**
  * Whether the shell writes the data from devices and sensors to a debug
  * recording. The core doesn't use this value.
  */

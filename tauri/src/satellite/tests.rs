@@ -1,16 +1,25 @@
+use super::images::IMAGE_INTERVAL;
 use super::*;
 use crate::test_support::{invoke, modes, spawn_driver};
 use crate::viewport::viewport;
-use claims::{assert_err, assert_ok, assert_some};
+use claims::{assert_err, assert_le, assert_ok, assert_some};
 use serde_json::json;
 use tempfile::TempDir;
+use time::format_description::well_known::Rfc3339;
 use time::macros::datetime;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpListener;
+use tokio::sync::mpsc::{UnboundedReceiver, unbounded_channel};
 use tokio::time::timeout;
-use updraft_core::{AirspaceState, SettingsSnapshot};
+use updraft_core::{AirspaceState, ChangeSetting, Fix, InternalGps, SettingsSnapshot};
 
 const NEWEST: OffsetDateTime = datetime!(2026-12-19 12:10 UTC);
+
+/// A position in the tile 67/43.
+const OWNSHIP: LatLon = LatLon {
+    latitude_degrees: 50.5,
+    longitude_degrees: 9.5,
+};
 
 /// Answers the requests for which `answer` returns a status, a media type, and a body.
 async fn server(
@@ -43,6 +52,32 @@ const CAPABILITIES: (u16, &str, &str) = (
     r#"<Dimension name="time" default="2026-12-19T12:10:00Z" units="ISO8601">"#,
 );
 
+/// Answers all requests, and returns their request lines.
+///
+/// The newest image has the time `newest`. The server does not deliver the image of the time
+/// `refused`.
+async fn image_server(
+    newest: OffsetDateTime,
+    refused: Option<OffsetDateTime>,
+) -> (Eumetview, UnboundedReceiver<String>) {
+    let (sender, requests) = unbounded_channel();
+    let newest = assert_ok!(newest.format(&Rfc3339));
+    let capabilities = format!(r#"<Dimension name="time" default="{newest}" units="ISO8601">"#);
+    let capabilities: &str = capabilities.leak();
+    let refused = refused.map(|time| assert_ok!(time.format(&Rfc3339)));
+    let eumetview = server(move |request| {
+        let _ = sender.send(request.to_owned());
+        if request.contains("GetCapabilities") {
+            (200, "text/xml", capabilities)
+        } else if refused.as_ref().is_some_and(|time| request.contains(time)) {
+            (502, "text/html", "")
+        } else {
+            (200, "image/jpeg", "tile")
+        }
+    });
+    (eumetview.await, requests)
+}
+
 fn driver() -> DriverHandle {
     spawn_driver(
         SettingsSnapshot::default(),
@@ -73,6 +108,30 @@ fn open(service: &SatelliteService, modes: &Modes) {
     }));
 }
 
+async fn send_position(driver: &DriverHandle) {
+    let fix = Fix {
+        position: updraft_geo::LatLon::from_degrees(
+            OWNSHIP.latitude_degrees,
+            OWNSHIP.longitude_degrees,
+        ),
+        altitude_ellipsoid: None,
+        track: None,
+        ground_speed: None,
+        fix_time: None,
+    };
+    assert_ok!(driver.send(InternalGps::new(fix)).await);
+}
+
+/// Waits until the image of this time has all tiles around the ownship.
+async fn wait_until_complete(service: &SatelliteService, time: OffsetDateTime) {
+    let complete = async {
+        while !service.images().times().contains(&(time, true)) {
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    };
+    assert_ok!(timeout(Duration::from_secs(10), complete).await);
+}
+
 async fn wait_for(
     service: &SatelliteService,
     condition: impl FnMut(&SatelliteStatus) -> bool,
@@ -90,19 +149,12 @@ fn image(time: OffsetDateTime) -> Option<ShownImage> {
 }
 
 #[tokio::test]
-async fn loads_the_newest_image_only_while_the_view_is_open() {
-    let (sender, mut requests) = tokio::sync::mpsc::unbounded_channel();
-    let eumetview = server(move |request| {
-        let _ = sender.send(request.to_owned());
-        match request.contains("GetCapabilities") {
-            true => CAPABILITIES,
-            false => (200, "image/jpeg", "tile"),
-        }
-    })
-    .await;
+async fn loads_the_newest_image_for_the_visible_map() {
+    let (eumetview, mut requests) = image_server(NEWEST, None).await;
     let directory = assert_ok!(tempfile::tempdir());
     let network = watch::Sender::new(NetworkState::Unknown);
     let (service, modes) = start(eumetview, &network, &directory);
+    // Without a position and without a view, no tiles are necessary.
     assert_err!(timeout(Duration::from_millis(200), requests.recv()).await);
 
     open(&service, &modes);
@@ -124,6 +176,96 @@ async fn loads_the_newest_image_only_while_the_view_is_open() {
 }
 
 #[tokio::test]
+async fn loads_the_tiles_around_the_ownship_while_the_view_is_closed() {
+    let (eumetview, mut requests) = image_server(NEWEST, None).await;
+    let directory = assert_ok!(tempfile::tempdir());
+    let network = watch::Sender::new(NetworkState::Unknown);
+    let (service, modes) = start(eumetview, &network, &directory);
+
+    send_position(modes.normal()).await;
+    wait_until_complete(&service, NEWEST).await;
+
+    let mut tiles = service.images().shown_tiles();
+    let mut expected = tiles_around(OWNSHIP);
+    tiles.sort_unstable();
+    expected.sort_unstable();
+    assert_eq!(tiles, expected);
+    assert_eq!(requests.len(), 1 + expected.len());
+    while requests.try_recv().is_ok() {}
+    assert_err!(timeout(Duration::from_millis(200), requests.recv()).await);
+}
+
+#[tokio::test]
+async fn loads_nothing_in_the_background_when_the_setting_is_off() {
+    let (eumetview, mut requests) = image_server(NEWEST, None).await;
+    let directory = assert_ok!(tempfile::tempdir());
+    let network = watch::Sender::new(NetworkState::Unknown);
+    let (service, modes) = start(eumetview, &network, &directory);
+    let driver = modes.normal();
+    let background_loading = |enabled| ChangeSetting::SatelliteBackgroundLoading { enabled };
+    assert_ok!(driver.send(background_loading(false)).await);
+    send_position(driver).await;
+    assert_err!(timeout(Duration::from_millis(200), requests.recv()).await);
+
+    assert_ok!(driver.send(background_loading(true)).await);
+    wait_until_complete(&service, NEWEST).await;
+}
+
+/// Returns the time of an image that is between 20 and 30 minutes old.
+fn recent_time() -> OffsetDateTime {
+    let now = OffsetDateTime::now_utc().unix_timestamp();
+    assert_ok!(OffsetDateTime::from_unix_timestamp(now - now % 600 - 1200))
+}
+
+#[tokio::test]
+async fn loads_the_images_of_the_past_2_hours_after_the_newest_one() {
+    let newest = recent_time();
+    let refused = newest - IMAGE_INTERVAL;
+    let (eumetview, mut requests) = image_server(newest, Some(refused)).await;
+    let directory = assert_ok!(tempfile::tempdir());
+    let network = watch::Sender::new(NetworkState::Unknown);
+    let (service, modes) = start(eumetview, &network, &directory);
+
+    send_position(modes.normal()).await;
+    wait_until_complete(&service, newest - IMAGE_INTERVAL * 8).await;
+
+    let times = service.images().times();
+    let expected = [8, 7, 6, 5, 4, 3, 2, 0].map(|index| (newest - IMAGE_INTERVAL * index, true));
+    assert!(times.ends_with(&expected), "{times:?}");
+    let status = service.status.borrow().clone();
+    assert_eq!(
+        status.image.map(|image| image.unix_milliseconds),
+        Some(newest.unix_timestamp() * 1000)
+    );
+    assert_eq!(status.problem, None);
+    let refused = assert_ok!(refused.format(&Rfc3339));
+    let mut refused_requests = 0;
+    while let Ok(request) = requests.try_recv() {
+        refused_requests += usize::from(request.contains(&refused));
+    }
+    assert_le!(refused_requests, MAX_PARALLEL_REQUESTS);
+}
+
+#[tokio::test]
+async fn loads_no_past_images_when_background_loading_is_off() {
+    let newest = recent_time();
+    let (eumetview, _requests) = image_server(newest, None).await;
+    let directory = assert_ok!(tempfile::tempdir());
+    let network = watch::Sender::new(NetworkState::Unknown);
+    let (service, modes) = start(eumetview, &network, &directory);
+    let driver = modes.normal();
+    let background_loading = ChangeSetting::SatelliteBackgroundLoading { enabled: false };
+    assert_ok!(driver.send(background_loading).await);
+    send_position(driver).await;
+
+    open(&service, &modes);
+    wait_until_complete(&service, newest).await;
+
+    tokio::time::sleep(Duration::from_millis(200)).await;
+    assert_eq!(service.images().times(), [(newest, true)]);
+}
+
+#[tokio::test]
 #[tracing_test::traced_test]
 async fn shows_the_previous_image_when_the_server_does_not_deliver_the_newest_one() {
     let eumetview = server(|request| {
@@ -142,7 +284,7 @@ async fn shows_the_previous_image_when_the_server_does_not_deliver_the_newest_on
     open(&service, &modes);
 
     let status = wait_for(&service, |status| status.image.is_some()).await;
-    assert_eq!(status.image, image(NEWEST - images::IMAGE_INTERVAL));
+    assert_eq!(status.image, image(NEWEST - IMAGE_INTERVAL));
     assert!(logs_contain("Could not load satellite image"));
 }
 
@@ -235,17 +377,6 @@ async fn an_unreachable_server_is_offline() {
     let status = wait_for(&service, |status| status.problem.is_some()).await;
     assert_eq!(status.problem, Some(SatelliteProblem::Offline));
     assert!(logs_contain("Could not load satellite image"));
-}
-
-#[test]
-fn checks_for_a_new_image_when_it_is_probably_available() {
-    let minutes = |age: i64| {
-        let interval = check_interval(NEWEST, NEWEST + time::Duration::minutes(age));
-        interval.as_secs() / 60
-    };
-    assert_eq!([17, 20, 24, 90].map(minutes), [8, 5, 2, 2]);
-    // The system clock is wrong.
-    assert_eq!(minutes(-600), 10);
 }
 
 #[tokio::test(flavor = "multi_thread")]

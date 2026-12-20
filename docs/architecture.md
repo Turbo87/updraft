@@ -235,10 +235,11 @@ The shell owns the files that the app downloads, and their storage, requests, an
 - `ogn` requests [OGN traffic](product/traffic.md#ogn-requests) for the visible map and the
   ownship position. Each response becomes one `OgnTraffic` input, and the core merges the
   reports with direct traffic.
-- `satellite` loads the [satellite images](product/weather.md#satellite-images) while the weather
-  view is open, and stores them in `satellite.sqlite` in the app data directory. It serves the
-  loaded tiles from memory under `updraft://localhost/satellite/`. A separate status channel tells
-  the frontend which image to show and which tiles it has.
+- `satellite` loads the [satellite images](product/weather.md#satellite-images) and stores them in
+  `satellite.sqlite` in the app data directory. A setting selects whether it also loads images while
+  the weather view is closed. It serves the loaded tiles from memory under
+  `updraft://localhost/satellite/`. A separate status channel tells the frontend which image to show
+  and which tiles it has.
 
 These rules apply to the basemaps and the terrain:
 

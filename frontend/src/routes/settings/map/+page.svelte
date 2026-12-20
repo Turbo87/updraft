@@ -27,5 +27,8 @@
     ownshipDeadReckoning={settings.current.ownshipDeadReckoning}
     setOwnshipDeadReckoning={(enabled) =>
       client.changeSetting({ type: 'ownshipDeadReckoning', enabled })}
+    satelliteBackgroundLoading={settings.current.satelliteBackgroundLoading}
+    setSatelliteBackgroundLoading={(enabled) =>
+      client.changeSetting({ type: 'satelliteBackgroundLoading', enabled })}
   />
 </ScreenScaffold>

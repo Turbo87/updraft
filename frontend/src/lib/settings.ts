@@ -15,6 +15,7 @@ export function defaultSettings(): Settings {
     trafficTrailMode: 'vario',
     ognTraffic: true,
     ownshipDeadReckoning: true,
+    satelliteBackgroundLoading: true,
     debugRecording: false,
     units: {
       altitude: 'm',

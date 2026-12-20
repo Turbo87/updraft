@@ -1,4 +1,4 @@
-//! Loads satellite images for the weather view from EUMETView.
+//! Loads satellite images for the weather view from EUMETView, also while the view is closed.
 
 mod eumetview;
 mod images;
@@ -36,11 +36,8 @@ const MAX_PARALLEL_REQUESTS: usize = 4;
 const UNREACHABLE_PAUSE: Duration = Duration::from_secs(10);
 /// The time before the app repeats a request that the server did not answer correctly.
 const REFUSED_PAUSE: Duration = Duration::from_secs(60);
-/// The usual time between an image and the publication of the next one.
-const NEXT_IMAGE_AGE: time::Duration = time::Duration::minutes(25);
-const MIN_CHECK_INTERVAL: Duration = Duration::from_secs(2 * 60);
-/// Limits the effect of a wrong system clock.
-const MAX_CHECK_INTERVAL: Duration = Duration::from_secs(10 * 60);
+/// The time between two requests for the time of the newest image.
+const CHECK_INTERVAL: Duration = Duration::from_secs(5 * 60);
 
 /// The satellite image that the weather view shows.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
@@ -105,9 +102,13 @@ impl SatelliteService {
         self.status.subscribe()
     }
 
-    /// Starts the worker that loads the images while the weather view is open.
+    /// Starts the worker that loads the images.
     ///
-    /// The worker stores the images in the database at `database`.
+    /// While the weather view is closed, the worker loads images only if the setting
+    /// [`Settings::satellite_background_loading`](updraft_core::Settings) is on.
+    ///
+    /// The worker uses the position and the settings of `driver`, and stores the images in the
+    /// database at `database`.
     pub fn start(
         self: Arc<Self>,
         driver: &DriverHandle,
@@ -145,6 +146,8 @@ struct Loader {
     service: Arc<SatelliteService>,
     view: watch::Receiver<Option<OpenView>>,
     ownship: watch::Receiver<Option<LatLon>>,
+    /// Whether images load while the weather view is closed.
+    background_loading: watch::Receiver<bool>,
     network: watch::Receiver<NetworkState>,
     /// The path of the database with the stored images.
     database: PathBuf,
@@ -167,9 +170,16 @@ impl Loader {
         database: PathBuf,
     ) -> Self {
         let (ownship_sender, ownship) = watch::channel(None);
+        let (background_sender, background_loading) = watch::channel(false);
         driver.subscribe(Box::new(move |topic| {
-            if let Topic::Instruments(instruments) = topic {
-                ownship_sender.send_replace(instruments.gps.map(|gps| gps.position));
+            match topic {
+                Topic::Settings(settings) => {
+                    background_sender.send_replace(settings.satellite_background_loading);
+                }
+                Topic::Instruments(instruments) => {
+                    ownship_sender.send_replace(instruments.gps.map(|gps| gps.position));
+                }
+                _ => {}
             }
             true
         }));
@@ -177,6 +187,7 @@ impl Loader {
             view: service.view.subscribe(),
             service,
             ownship,
+            background_loading,
             network,
             database,
             running: JoinSet::new(),
@@ -197,6 +208,7 @@ impl Loader {
         loop {
             self.view.mark_unchanged();
             self.ownship.mark_unchanged();
+            self.background_loading.mark_unchanged();
             let online = *self.network.borrow_and_update() != NetworkState::Unavailable;
             let wanted = self.wanted_tiles();
             if let Some(wanted) = &wanted
@@ -221,6 +233,7 @@ impl Loader {
                 },
                 Ok(()) = self.view.changed() => {}
                 Ok(()) = self.ownship.changed() => {}
+                Ok(()) = self.background_loading.changed() => {}
                 // The network returned or changed, so the server can be reachable again.
                 Ok(()) = self.network.changed() => self.paused_until = Instant::now(),
                 _ = tokio::time::sleep_until(next_wake) => {}
@@ -228,11 +241,16 @@ impl Loader {
         }
     }
 
-    /// Returns `None` while the weather view is closed.
+    /// Returns `None` while no images are necessary.
     fn wanted_tiles(&self) -> Option<WantedTiles> {
-        let visible = visible_tiles(self.service.viewport()?);
+        let visible = self.service.viewport().map(visible_tiles);
+        if visible.is_none() && !*self.background_loading.borrow() {
+            return None;
+        }
+        let visible = visible.unwrap_or_default();
         let ownship = self.ownship.borrow().map(tiles_around).unwrap_or_default();
-        Some(WantedTiles { ownship, visible })
+        let wanted = WantedTiles { ownship, visible };
+        (!wanted.ownship.is_empty() || !wanted.visible.is_empty()).then_some(wanted)
     }
 
     fn start_requests(&mut self, wanted: &WantedTiles) {
@@ -247,22 +265,34 @@ impl Loader {
         let Some(newest) = self.newest else {
             return;
         };
-        let missing = self.service.images().missing(newest, wanted);
-        // The image before the newest one is only a replacement for an image that the server does
-        // not deliver.
-        let newest_refused = self.refused.keys().any(|request| match request {
-            Request::Tile(tile) => tile.time == newest,
-            Request::NewestTime => false,
-        });
-        let shown = self.service.images().shown();
-        for tile in missing {
+        for tile in self.missing_tiles(newest, wanted) {
             if self.running.len() >= MAX_PARALLEL_REQUESTS {
                 break;
             }
-            if tile.time == newest || Some(tile.time) == shown || newest_refused {
-                self.start(Request::Tile(tile));
-            }
+            self.start(Request::Tile(tile));
         }
+    }
+
+    /// Returns the tiles that the app can request, in the order of their priority.
+    fn missing_tiles(&self, newest: OffsetDateTime, wanted: &WantedTiles) -> Vec<ImageTile> {
+        let is_refused = |time| {
+            let mut refused = self.refused.keys();
+            refused.any(|request| matches!(request, Request::Tile(tile) if tile.time == time))
+        };
+        let images = self.service.images();
+        let shown = images.shown();
+        let mut missing = images.missing(newest, wanted);
+        // The image before the newest one is only a replacement for an image that the server does
+        // not deliver.
+        let newest_refused = is_refused(newest);
+        missing.retain(|tile| tile.time == newest || Some(tile.time) == shown || newest_refused);
+        if *self.background_loading.borrow() {
+            let mut past = images.missing_past(newest, &wanted.ownship, OffsetDateTime::now_utc());
+            // The server has gaps, so one refused tile delays the complete image.
+            past.retain(|tile| !is_refused(tile.time));
+            missing.extend(past);
+        }
+        missing
     }
 
     /// Starts a request, unless it already runs or waits for its repetition.
@@ -288,7 +318,7 @@ impl Loader {
         let now = Instant::now();
         match result {
             Ok(Answer::NewestTime(time)) => {
-                self.next_check = now + check_interval(time, OffsetDateTime::now_utc());
+                self.next_check = now + CHECK_INTERVAL;
                 // The server can report an older time than before, also before the last restart.
                 let stored = self.service.images().newest();
                 self.newest = self.newest.max(stored).max(Some(time));
@@ -298,7 +328,11 @@ impl Loader {
             }
             Ok(Answer::Tile(tile, image)) => {
                 self.service.images().insert(tile, image);
-                self.problem = None;
+                // An older image does not show that the server delivers the newest one.
+                if Some(tile.time) == self.newest || self.problem == Some(SatelliteProblem::Offline)
+                {
+                    self.problem = None;
+                }
             }
             Err(error) => {
                 let problem = if is_unreachable(&error) {
@@ -306,6 +340,10 @@ impl Loader {
                     SatelliteProblem::Offline
                 } else {
                     self.refused.insert(request, now + REFUSED_PAUSE);
+                    if matches!(request, Request::Tile(tile) if Some(tile.time) < self.newest) {
+                        tracing::debug!(?error, ?request, "Could not load older satellite image");
+                        return;
+                    }
                     SatelliteProblem::Unavailable
                 };
                 // Mobile coverage drops often in flight, so only the first failure is a warning.
@@ -345,15 +383,8 @@ impl Loader {
         let times = self.refused.values().copied();
         let times = times.chain([self.next_check, self.paused_until]);
         let next = times.filter(|time| *time > now).min();
-        next.unwrap_or(now + MAX_CHECK_INTERVAL)
+        next.unwrap_or(now + CHECK_INTERVAL)
     }
-}
-
-/// Returns the time until the next image is probably available.
-fn check_interval(newest: OffsetDateTime, now: OffsetDateTime) -> Duration {
-    let remaining = Duration::try_from(newest + NEXT_IMAGE_AGE - now);
-    let remaining = remaining.unwrap_or_default();
-    remaining.clamp(MIN_CHECK_INTERVAL, MAX_CHECK_INTERVAL)
 }
 
 pub type SatelliteSubscriptions = StatusChannels<SatelliteStatus>;
@@ -375,8 +406,8 @@ pub fn unsubscribe_satellite(channel_id: u32, state: tauri::State<'_, SatelliteS
 
 /// Sets the visible part of the weather view, or `None` when the view closes.
 ///
-/// The app loads satellite images while the view is open. A view also closes when its page ends,
-/// because Android can destroy a page without notice.
+/// The app loads the images for this part of the map while the view is open. A view also closes when
+/// its page ends, because Android can destroy a page without notice.
 ///
 /// # Errors
 ///

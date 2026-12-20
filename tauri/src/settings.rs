@@ -228,6 +228,7 @@ mod tests {
                 traffic_trail_mode: updraft_core::TrafficTrailMode::Solid,
                 ogn_traffic: false,
                 ownship_dead_reckoning: false,
+                satellite_background_loading: false,
                 debug_recording: true,
                 flarm_position_correction: false,
                 climb_average_method: updraft_core::ClimbAverageMethod::Average30s,

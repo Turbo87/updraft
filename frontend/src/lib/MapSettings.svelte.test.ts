@@ -18,6 +18,8 @@ function props(overrides: Partial<ComponentProps<typeof MapSettings>> = {}) {
     setTrailDriftCompensation: vi.fn(),
     ownshipDeadReckoning: true,
     setOwnshipDeadReckoning: vi.fn(),
+    satelliteBackgroundLoading: true,
+    setSatelliteBackgroundLoading: vi.fn(),
     ...overrides,
   } satisfies ComponentProps<typeof MapSettings>;
 }
@@ -170,4 +172,29 @@ it('turns ownship dead reckoning off and restores the published value after fail
   await expect.element(disabled).toBeChecked();
   await enabled.click();
   expect(setOwnshipDeadReckoning).toHaveBeenLastCalledWith(true);
+});
+
+it('turns background loading of satellite images off and restores the published value after failure', async () => {
+  let setSatelliteBackgroundLoading = vi.fn().mockRejectedValueOnce(new Error('driver stopped'));
+  let screen = await render(MapSettings, props({ setSatelliteBackgroundLoading }));
+  let name = 'Load satellite images in the background';
+  let group = page.getByRole('group', { name });
+  let enabled = group.getByRole('radio', { name: 'Enabled' });
+  let disabled = group.getByRole('radio', { name: 'Disabled' });
+  await expect.element(enabled).toBeChecked();
+
+  await disabled.click();
+
+  await expect
+    .element(page.getByRole('alert'))
+    .toHaveTextContent('Could not change the loading of satellite images.');
+  await expect.element(enabled).toBeChecked();
+  expect(setSatelliteBackgroundLoading).toHaveBeenCalledExactlyOnceWith(false);
+
+  setSatelliteBackgroundLoading.mockResolvedValue(undefined);
+  await disabled.click();
+  await screen.rerender({ satelliteBackgroundLoading: false });
+  await expect.element(disabled).toBeChecked();
+  await enabled.click();
+  expect(setSatelliteBackgroundLoading).toHaveBeenLastCalledWith(true);
 });

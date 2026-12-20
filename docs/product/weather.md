@@ -44,7 +44,22 @@ The shell loads the layer `mtg_fd:vis06_hrfi` directly from the EUMETView servic
 satellite makes one image of Europe and Africa every 10 minutes. EUMETView normally publishes it
 about 16 minutes after its time.
 
-The shell loads images only while the weather view is open.
+### Background loading
+
+The shell also loads images while the weather view is closed, so that recent images are available
+with bad reception. Loading continues while the screen is off, and during a replay for the real
+position. It starts with the first position after the start of the app, also on the ground.
+
+The setting [Load satellite images in the background](settings.md#map-settings) turns this off. The
+shell then loads images only while the weather view is open.
+
+When all tiles of the newest image are loaded, the shell loads the tiles around the ownship of the
+images from the past 2 hours, the newest image first. This also fills the gaps after a time without
+a network.
+
+In Central Europe in summer, background loading needs about 2 to 4 MB per hour in daylight, and up
+to 6 MB for the past images after the start of the app. It also loads the black images at night,
+which need less than 0.5 MB per hour.
 
 ### Tiles
 
@@ -52,7 +67,8 @@ Each image consists of Web Mercator tiles at zoom level 7 with 512 × 512 pixels
 200 km wide in Central Europe. The shell loads these tiles of the newest image, in this order:
 
 1. The tiles that cover about 300 km in each direction around the ownship, from the ownship outward
-2. The tiles of the visible map, from its center outward. The maximum is 64 tiles.
+2. While the view is open, the tiles of the visible map, from its center outward. The maximum is 64
+   tiles.
 
 The tiles have a fixed grid, and the order starts at the tile of the ownship. The requests therefore
 do not show the exact position of the ownship.
@@ -70,7 +86,8 @@ An image is complete when all tiles around the ownship are loaded. It stays comp
 ownship moves to other tiles. Without a position, an image cannot become complete.
 
 After a restart, the view starts with the newest complete image. Without a complete image, it starts
-with the newest incomplete one.
+with the newest incomplete one. While the view is closed, a newer complete image replaces the image
+that the view showed last.
 
 The shell deletes an image with all its tiles when it is older than 3 hours. It always keeps these
 images:
@@ -86,9 +103,8 @@ only in memory until Updraft stops. The view shows no message.
 
 ### Requests
 
-The shell reads the time of the newest image from the capabilities of the layer. It repeats this
-request when the next image is probably available, after at least 2 and at most 10 minutes. Each tile
-request contains the time, because EUMETView can otherwise send an image that is months old.
+The shell reads the time of the newest image from the capabilities of the layer every 5 minutes. Each
+tile request contains the time, because EUMETView can otherwise send an image that is months old.
 
 At most four requests run at the same time, because EUMETView limits the request rate. A request has
 a 20-second timeout and a 1 MiB limit for the decompressed response.
@@ -97,6 +113,9 @@ The requests pause while the [network state](../architecture.md#network-state) i
 resume immediately when the network returns. After a failed connection, they pause for 10 seconds.
 After an HTTP error or an answer that is not an image, the shell repeats the request after one
 minute. If the server does not deliver the newest image and the view shows no image, the shell loads
-the image before it.
+the image before it. If the server does not deliver a tile of a past image, the shell loads the other
+past images first.
 
-The shell logs the first failure as a warning. The About page credits EUMETSAT.
+The shell logs the first failure as a warning. An HTTP error for an image before the newest one is
+not a warning, because EUMETView does not have the images of all times. The About page credits
+EUMETSAT.

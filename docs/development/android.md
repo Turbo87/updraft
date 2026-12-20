@@ -140,6 +140,18 @@ The Rust boundary rejects unknown fields. The core converts ellipsoid altitude
 to mean-sea-level altitude. The plugin does not apply flight-domain source
 selection or altitude policy.
 
+## Internal barometer
+
+The barometer runs only while debug recording is on, because the core does
+not use its samples yet. The plugin requests 50 Hz. The barometers of most
+phones deliver less often, for example 25 Hz.
+
+The plugin sends the samples in batches of 200 ms through a Tauri channel.
+Rust writes each sample as one JSON packet on the `barometer` interface of the
+debug recording. The packet time is the time of the sample, which Rust
+converts from the `SensorEvent` timestamp. A barometer packet can therefore be
+up to 200 ms older than the packets of other interfaces before it.
+
 ## Bluetooth SPP
 
 Each maintained SPP connection has an independent connection ID, request,

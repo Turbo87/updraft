@@ -281,3 +281,26 @@ fn landing_keeps_the_release_until_the_next_takeoff() {
     1044 s: unknown, confirmed Aerotow, release 840 s
     ");
 }
+
+/// Runs the engine from the start, is in the air at 70 s, and circles from 172 s. The engine stops at
+/// 372 s.
+fn self_launch(interval: f64) -> Track {
+    let track = Track::new(interval).noise(999).parked(60.);
+    let mut track = track.fly(12., (0., 27.), 0.).climb(100.);
+    track.turn_rate = 12.;
+    let mut track = track.climb(200.).noise(20);
+    track.turn_rate = 0.;
+    track
+}
+
+#[test]
+fn release_after_a_self_launch_with_circles() {
+    let track = self_launch(1.).glide(120.);
+    insta::assert_snapshot!(track.launches(), @"
+    1 s: unknown
+    74 s: confirmed launch since 70 s, provisional Aerotow
+    160 s: confirmed launch since 70 s, confirmed Aerotow
+    226 s: provisional free since 180 s, confirmed Aerotow
+    269 s: confirmed free since 180 s, confirmed Aerotow, release 180 s
+    ");
+}

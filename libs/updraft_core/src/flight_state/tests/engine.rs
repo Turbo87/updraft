@@ -13,7 +13,7 @@ impl Track {
         })
     }
 
-    fn climb(self, seconds: f64) -> Self {
+    pub fn climb(self, seconds: f64) -> Self {
         self.fly(seconds, (28., 28.), 2.)
     }
 }

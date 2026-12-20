@@ -18,6 +18,7 @@ mod connectivity;
 mod contest;
 mod data_download;
 mod data_import;
+mod database;
 mod debug_recording;
 mod driver;
 pub mod enroute;

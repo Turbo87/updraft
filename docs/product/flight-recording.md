@@ -10,8 +10,9 @@ recording.
 
 Each new fix of the selected source with a UTC value adds one sample. A sample
 contains the UTC, the position, the MSL altitude, vario, vertical speed, netto,
-relative vario, Estimated netto, Estimated relative vario, terrain elevation,
-and wind. A stale or unavailable value is empty.
+relative vario, Estimated netto, Estimated relative vario,
+[engine noise level](flight-data.md#engine-noise-level), terrain elevation, and
+wind. A stale or unavailable value is empty.
 
 A fix starts a new recording when no recording exists. A fix also starts a new
 recording when the system time is more than 3 hours after the system time of

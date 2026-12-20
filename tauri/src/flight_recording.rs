@@ -39,6 +39,7 @@ ALTER TABLE samples_2 RENAME TO samples;",
     "ALTER TABLE samples ADD COLUMN vertical_speed_mps REAL",
     "ALTER TABLE samples ADD COLUMN estimated_netto_mps REAL;
 ALTER TABLE samples ADD COLUMN estimated_relative_vario_mps REAL;",
+    "ALTER TABLE samples ADD COLUMN engine_noise_level INTEGER",
 ];
 
 #[derive(Clone, Copy, Debug)]
@@ -111,9 +112,9 @@ impl FlightRecording {
         while let Some(row) = rows.next()? {
             recording.samples.push(StoredSample {
                 sample: sample(row)?,
-                terrain_elevation_meters: row.get(12)?,
+                terrain_elevation_meters: row.get(13)?,
             });
-            recording.stored_utc = Some(UtcInstant::from_unix_milliseconds(row.get(13)?));
+            recording.stored_utc = Some(UtcInstant::from_unix_milliseconds(row.get(14)?));
         }
         Ok(recording)
     }
@@ -131,7 +132,7 @@ pub struct StoredRecording {
 /// The columns that `sample()` reads, in order.
 const SAMPLE_COLUMNS: &str = "utc_ms, latitude_deg, longitude_deg, altitude_msl_m, vario_mps,
     netto_mps, relative_vario_mps, wind_east_mps, wind_north_mps, vertical_speed_mps,
-    estimated_netto_mps, estimated_relative_vario_mps";
+    estimated_netto_mps, estimated_relative_vario_mps, engine_noise_level";
 
 fn sample(row: &rusqlite::Row<'_>) -> rusqlite::Result<Sample> {
     let speed = |value: Option<f64>| value.map(Speed::from_meters_per_second);
@@ -149,6 +150,7 @@ fn sample(row: &rusqlite::Row<'_>) -> rusqlite::Result<Sample> {
         relative_vario: speed(row.get(6)?),
         estimated_netto: speed(row.get(10)?),
         estimated_relative_vario: speed(row.get(11)?),
+        engine_noise_level: row.get(12)?,
         wind: wind_east
             .zip(wind_north)
             .map(|(east, north)| Velocity { east, north }),
@@ -207,7 +209,7 @@ pub fn trail_samples(path: &Path, since: i64) -> rusqlite::Result<Vec<TrailSampl
     ))?;
     statement
         .query_map([since], |row| {
-            Ok(TrailSample::new(&sample(row)?, row.get(12)?))
+            Ok(TrailSample::new(&sample(row)?, row.get(13)?))
         })?
         .collect()
 }
@@ -231,7 +233,7 @@ fn insert(
     let sample = &stored.sample;
     let meters_per_second = |speed: Option<Speed>| speed.map(Speed::as_meters_per_second);
     transaction.execute(
-        "INSERT INTO samples VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14)",
+        "INSERT INTO samples VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15)",
         rusqlite::params![
             sample.utc.unix_milliseconds(),
             sample.position.latitude().as_degrees(),
@@ -249,6 +251,7 @@ fn insert(
             meters_per_second(sample.vertical_speed),
             meters_per_second(sample.estimated_netto),
             meters_per_second(sample.estimated_relative_vario),
+            sample.engine_noise_level,
         ],
     )?;
     Ok(())
@@ -275,6 +278,7 @@ pub mod tests {
             relative_vario: Some(Speed::from_meters_per_second(1.0)),
             estimated_netto: Some(Speed::from_meters_per_second(1.75)),
             estimated_relative_vario: Some(Speed::from_meters_per_second(0.75)),
+            engine_noise_level: Some(345),
             wind: Some(Velocity {
                 east: Speed::from_meters_per_second(-3.0),
                 north: Speed::from_meters_per_second(4.0),
@@ -310,7 +314,7 @@ pub mod tests {
     }
 
     #[test]
-    fn migrates_a_new_database_in_a_new_directory_to_version_4() {
+    fn migrates_a_new_database_in_a_new_directory_to_version_5() {
         let directory = tempfile::tempdir().unwrap();
         let path = directory.path().join("data/state.sqlite");
         assert_ok!(FlightRecording::open(&path));
@@ -318,7 +322,7 @@ pub mod tests {
         let connection = assert_ok!(Connection::open(&path));
         let version: u32 =
             assert_ok!(connection.pragma_query_value(None, "user_version", |row| row.get(0)));
-        assert_eq!(version, 4);
+        assert_eq!(version, 5);
         let journal_mode: String =
             assert_ok!(connection.pragma_query_value(None, "journal_mode", |row| row.get(0)));
         assert_eq!(journal_mode, "wal");
@@ -345,7 +349,7 @@ pub mod tests {
 
         assert_ok!(FlightRecording::open(&path));
 
-        assert_eq!(user_version(&path), 4);
+        assert_eq!(user_version(&path), 5);
         insta::assert_debug_snapshot!(rows(&path));
     }
 
@@ -364,11 +368,12 @@ pub mod tests {
 
         let (restored, _) = load(path.clone());
 
-        assert_eq!(user_version(&path), 4);
+        assert_eq!(user_version(&path), 5);
         let mut expected = sample(1_000, POSITION);
         expected.vertical_speed = None;
         expected.estimated_netto = None;
         expected.estimated_relative_vario = None;
+        expected.engine_noise_level = None;
         assert_eq!(
             restored.samples,
             [StoredSample {
@@ -445,6 +450,7 @@ pub mod tests {
         let mut recording = assert_ok!(FlightRecording::open(&path));
         let mut partial = sample(2_000, (50.0, 20.0));
         partial.altitude_msl = None;
+        partial.engine_noise_level = None;
         partial.wind = None;
         assert_ok!(recording.write(&StartRecording(stored(1_000)), SYSTEM_UTC));
         let stored_utc = UtcInstant::from_unix_milliseconds(9_500);
@@ -511,7 +517,7 @@ pub mod tests {
 
         assert_eq!(restored, StoredRecording::default());
         assert_eq!(rows(&path), Vec::<Vec<rusqlite::types::Value>>::new());
-        assert_eq!(user_version(&path), 4);
+        assert_eq!(user_version(&path), 5);
         logs_assert(|lines| {
             only_logs(lines, &[("WARN", "Deleting the unusable flight recording")])
         });
@@ -526,14 +532,14 @@ pub mod tests {
         assert_ok!(recording.write(&StartRecording(stored(1_000)), SYSTEM_UTC));
         drop(recording);
         let connection = assert_ok!(Connection::open(&path));
-        assert_ok!(connection.pragma_update(None, "user_version", 5));
+        assert_ok!(connection.pragma_update(None, "user_version", 6));
         drop(connection);
 
         let (restored, _) = load(path.clone());
 
         assert_eq!(restored, StoredRecording::default());
         assert_eq!(rows(&path), Vec::<Vec<rusqlite::types::Value>>::new());
-        assert_eq!(user_version(&path), 4);
+        assert_eq!(user_version(&path), 5);
         logs_assert(|lines| {
             only_logs(lines, &[("WARN", "Deleting the unusable flight recording")])
         });

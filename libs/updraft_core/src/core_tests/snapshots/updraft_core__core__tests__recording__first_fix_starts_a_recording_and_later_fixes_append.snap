@@ -23,6 +23,7 @@ expression: effects
             relative_vario: None,
             estimated_netto: None,
             estimated_relative_vario: None,
+            engine_noise_level: None,
             wind: None,
         },
     ),
@@ -52,6 +53,7 @@ expression: effects
             estimated_relative_vario: Some(
                 0.07437481942166235 m/s,
             ),
+            engine_noise_level: None,
             wind: None,
         },
     ),

@@ -17,6 +17,7 @@ fn sample(seconds: i64, latitude_degrees: f64, longitude_degrees: f64) -> Sample
         relative_vario: None,
         estimated_netto: None,
         estimated_relative_vario: None,
+        engine_noise_level: None,
         wind: None,
     }
 }

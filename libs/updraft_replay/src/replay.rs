@@ -106,7 +106,7 @@ impl NmeaAnchor {
     fn from_message(message: &Message, offset: usize) -> Option<Self> {
         let (time, date) = match message {
             Message::Rmc(rmc) => {
-                let date = rmc.date.filter(|_| rmc.status == RmcStatus::Active);
+                let date = rmc.date.filter(|_| rmc.is_valid());
                 (rmc.utc_time?, date.and_then(calendar_date))
             }
             Message::Gga(gga) => (gga.utc_time?, None),
@@ -1777,13 +1777,13 @@ mod tests {
     }
 
     #[test]
-    fn uses_the_date_of_an_active_nmea_sentence_with_a_not_valid_mode() {
+    fn ignores_the_date_of_an_active_nmea_sentence_with_a_not_valid_mode() {
         let input = b"$GPRMC,120000,A,,,,,,,060180,,,N\r\n\
                       $GPRMC,120001,A,5049.40,N,00611.20,E,46.0,271.0,010126,,,A\r\n";
         let replay = assert_ok!(Replay::from_nmea(input.to_vec(), ANY_DATE));
 
-        assert_eq!(replay.start().to_string(), "2080-01-06 12:00:00.0 +00");
-        assert_eq!(event_times(&replay), [Duration::ZERO]);
+        assert_eq!(replay.start().to_string(), "2026-01-01 12:00:00.0 +00");
+        assert_eq!(event_times(&replay), [0, 1].map(Duration::from_secs));
     }
 
     #[test]

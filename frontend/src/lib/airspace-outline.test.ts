@@ -49,6 +49,15 @@ describe('airspaceOutline()', () => {
     expect(outline?.path).toBe('M29.0 92.0L71.0 92.0L71.0 8.0L29.0 8.0L29.0 92.0Z');
   });
 
+  it('places the position next to an outline across the antimeridian', () => {
+    let outline = airspaceOutline(polygon(SQUARE.map(([x, y]) => [x + 179.5, y])), {
+      latitudeDegrees: 0.5,
+      longitudeDegrees: -180,
+    });
+
+    expect(outline?.point).toEqual([50, 50]);
+  });
+
   it('ignores the holes of a polygon', () => {
     let hole = [
       [0.4, 0.4],

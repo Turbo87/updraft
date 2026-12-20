@@ -3,4 +3,4 @@
 /**
  * The method of a launch.
  */
-export type LaunchMethodValue = "winch" | "aerotow";
+export type LaunchMethodValue = "winch" | "aerotow" | "selfLaunch";

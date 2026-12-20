@@ -1,5 +1,5 @@
-//! Detects takeoff, landing, the launch, circling, and figure-eight patterns from the recorded
-//! samples.
+//! Detects takeoff, landing, the launch, circling, figure-eight patterns, and engine runs from the
+//! recorded samples.
 //!
 //! The detection uses only the samples and their terrain elevations, so it gives the same state
 //! live, after a restart, and in a replay. It does not use the true airspeed.
@@ -18,6 +18,7 @@ use crate::{Sample, ScoreStart, ScoredFlight, StoredSample, UtcInstant};
 use std::collections::VecDeque;
 use updraft_geo::LatLon;
 
+mod engine;
 mod figure_eight;
 mod launch;
 mod turn;
@@ -102,6 +103,7 @@ pub struct FlightStateDetection {
     /// The first fix after the last gap.
     resumed: Option<UtcInstant>,
     turn: turn::TurnDetection,
+    engine: engine::EngineDetection,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -172,6 +174,7 @@ impl FlightStateDetection {
             self.observe_movement(&fix, speed);
         }
         self.turn.observe(&fix);
+        self.engine.observe(&fix);
         self.observe_launch(&fix);
     }
 
@@ -193,6 +196,7 @@ impl FlightStateDetection {
             release: release.map(|utc| utc.unix_milliseconds()),
             turn: self.turn(),
             figure_eight: self.figure_eight(),
+            engine_running: self.engine.state(),
         }
     }
 
@@ -246,7 +250,7 @@ impl FlightStateDetection {
     fn observe_launch(&mut self, fix: &Fix) {
         let flying = self.confirmed.is_some_and(|phase| phase.airborne);
         if let Some(launch) = self.launch.as_mut().filter(|_| flying) {
-            launch.observe(&self.fixes, fix, self.turn.rate());
+            launch.observe(&self.fixes, fix, self.turn.rate(), &self.engine);
         }
     }
 

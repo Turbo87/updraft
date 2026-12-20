@@ -3,8 +3,8 @@
 Status: Current behavior
 
 Updraft detects without pilot action when the glider takes off, releases from the launch,
-lands, circles, and flies a figure-eight pattern. It also detects the launch method. The
-`flightState` topic publishes the result. No screen shows it yet.
+lands, circles, and flies a figure-eight pattern. It also detects the launch method and a running
+engine. The `flightState` topic publishes the result. No screen shows it yet.
 
 ## Published values
 
@@ -16,12 +16,14 @@ these values:
 - **Takeoff, release, and landing:** the confirmed times of the latest flight.
 - **Launch in progress:** whether the launch continues, with the start time of this value and its
   status. The launch starts at the takeoff and ends at the release.
-- **Launch method:** winch or aerotow, with its status. It stays after the release until the next
-  takeoff.
+- **Launch method:** winch, aerotow, or self-launch, with its status. It stays after the release
+  until the next takeoff.
 - **Turn:** straight, circling left, or circling right, with the start time of this value and
   its status. It is unknown until the samples show it.
 - **Figure-eight:** the start time of the present figure-eight pattern, or nothing without a
   pattern. The start is the start of the first turn.
+- **Engine running:** whether the engine runs, with the start time of this value and its status. It
+  is unknown until the engine noise shows an engine run.
 
 All times are fix UTC. The takeoff is the estimated liftoff and not the start of the
 ground roll. Updraft publishes times and no running flight time.
@@ -34,9 +36,10 @@ A release is first provisional. When the signs of a release disappear again, the
 continues. The launch value is unknown on the ground, after a start in the air, and when a gap
 hides the takeoff or the release.
 
-The launch method is first a provisional aerotow. A winch launch is confirmed during its climb. An
-aerotow is confirmed 90 s after the takeoff, or at the confirmed release. A confirmed method is
-final, also after a gap. The method does not depend on the engine in the aircraft profile, because
+The launch method is first a provisional aerotow, or a provisional self-launch during a provisional
+engine run. A winch launch is confirmed during its climb. A self-launch is confirmed with its engine
+run. An aerotow is confirmed 90 s after the takeoff, or at the confirmed release. A confirmed method
+is final, also after a gap. The method does not depend on the engine in the aircraft profile, because
 a glider with an engine for self-launch is also often towed.
 
 Circling is provisional from the start of the turn and confirmed after 180 degrees. After a
@@ -52,17 +55,22 @@ The figure-eight value follows the same conditions. It does not change the turn 
 shows circling left or right in the turns of the pattern. A reader that needs only thermals must
 check both values.
 
+An engine run is provisional after 10 s of engine noise and confirmed after 30 s. When the noise ends
+earlier, the value before it returns. The engine counts as stopped only after a confirmed engine run.
+Without one, the value stays unknown, because silence does not show that the engine is off. The value
+does not depend on airborne or on the engine in the aircraft profile.
+
 A confirmed takeoff after a landing starts a new flight and removes the release and the
 landing. The recording continues. When a recording starts in the air, the takeoff is unknown,
 and airborne counts from the first sample.
 
 ## Detection
 
-The detection uses the UTC, the position, the altitude, the vertical speed, and the terrain
-elevation of the recorded samples. It derives the ground speed from the positions. It does
-not use the true airspeed, because a sensor that repeats an old value would prevent a
-landing. It uses at most about one sample each second, so the fix rate of the source has
-little effect.
+The detection uses the UTC, the position, the altitude, the vertical speed, the terrain
+elevation, and the [engine noise level](flight-data.md#engine-noise-level) of the recorded
+samples. It derives the ground speed from the positions. It does not use the true airspeed,
+because a sensor that repeats an old value would prevent a landing. It uses at most about
+one sample each second, so the fix rate of the source has little effect.
 
 **Takeoff:** The glider moves faster than 10 m/s. The takeoff is confirmed after 12 s if the
 glider also climbed 10 m or is faster than 20 m/s. With a climb, 5 m/s is sufficient, so a
@@ -84,13 +92,23 @@ descent then shows that the glider has not landed. A sudden stop from flying spe
 counts as a GPS error, for at most 5 minutes.
 
 **Launch method:** A climb rate of 10 m/s over 10 s in the first 90 s after the takeoff shows a winch
-launch. Each other launch is an aerotow.
+launch. An engine run that starts at most 5 s after the takeoff shows a self-launch. Each other launch
+is an aerotow.
 
 **Release:** A winch launch ends when the climb rate over 5 s falls below 1.5 m/s.
 
-No sign alone shows the release of another launch. A tow can turn, fly level, or sink, and a
-glider can climb directly after the release. The detection therefore adds up the evidence of four
-signs over time:
+A self-launch ends when the engine noise level stays below 50 for 8 s. The release is the last sample
+with a higher level. It is provisional at first, because the pilot can start the engine again. The
+launch then continues. The release is confirmed when the climb rate over 10 s is less than half of the
+usual climb rate, or after 60 s of silence. A later engine run does not change it.
+
+Some electric engines have a level between 50 and 300 at less power, and a noisy cockpit has the same
+level after the engine stop. In this range, and when the level is missing for more than 30 s, the signs
+of an aerotow show the release.
+
+No sign alone shows the release of an aerotow. A tow can turn, fly level, or sink, and a glider can
+climb directly after the release. The detection therefore adds up the evidence of four signs over
+time:
 
 - The climb rate is lower than usual in this launch.
 - The ground speed is lower than usual in this launch.
@@ -123,6 +141,15 @@ distance between consecutive turns.
 The pattern shows in the third turn. It ends with a turn of more than 300 degrees, with a second turn
 to the same side, or 75 s after the last turn.
 
+**Engine:** An engine run starts when the engine noise level stays at 500 or more. Open vents in a
+fast glide are also loud, so the glider must also climb, or sink by at most 0.5 m/s on average since
+the start of the noise. The engine run ends when the level stays below 300 for 8 s. This needs at
+least two samples, so one low value between slow fixes does not end it. The time of the stop is the
+last sample with a higher level.
+
+A missing noise level changes nothing for at most 30 s. After a longer time, the value is unknown and
+the detection starts again.
+
 **Missing positions:** The turn value is unknown after a gap of more than 30 s. A position that
 the GPS receiver repeats counts as missing, so the value stays for at most 30 s. An interval of
 more than 15 s between two positions changes nothing, because the glider can fly most of a
@@ -145,8 +172,15 @@ samples. A restart therefore gives the same state. See
   into strong lift without a turn, the release comes late.
 - A winch launch can show as an aerotow, and its release is then late. This happens with about 10 s
   between fixes, and when the GPS altitude is missing or lags behind the climb.
-- The detection does not use engine noise. A self-launch therefore shows as an aerotow, and its
-  release is often too early.
+- The engine noise level does not show jets, and it often does not show electric engines. Their engine
+  runs stay undetected. After a confirmed engine run, an engine at less power can show as stopped.
+- A self-launch without a noise level or with a quiet engine shows as an aerotow, and its release is
+  often too early. The same can happen when an electric engine becomes quiet at less power.
+- Open vents in level flight or in a climb can show as an engine run. An aerotow with open vents at the
+  takeoff can show as a self-launch, and its release is then too early or too late.
+- After a fast glide with open vents, an engine run shows late, because the sink since the start of the
+  noise still counts.
+- Old Cambridge recorders give a level of at most about 195. Their engine runs stay undetected.
 - In a wind that is stronger than the airspeed, the track does not rotate, so circles can stay
   undetected.
 - A circle that takes longer than 72 s is not detected.

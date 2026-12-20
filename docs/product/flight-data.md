@@ -227,9 +227,9 @@ fresh candidate in external-device order wins. Without a fresh candidate, the
 level is empty. An empty value or a value above 999 does not replace the
 candidate.
 
-The core does not derive whether the engine runs. It uses the level only for the
-samples of the [flight recording](flight-recording.md), without a change of the
-scale. A level of 0 also stays as it is. The IGC specification says that a
+The samples of the [flight recording](flight-recording.md) contain the level without
+a change of the scale. The [flight state](flight-state.md) derives from them whether
+the engine runs. A level of 0 also stays as it is. The IGC specification says that a
 constant 0 shows a broken sensor, but some recorders give 0 in quiet flight.
 
 ## Frontend projection

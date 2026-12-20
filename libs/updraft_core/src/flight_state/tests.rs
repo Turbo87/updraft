@@ -2,6 +2,7 @@ use super::*;
 use crate::Sample;
 use updraft_units::{Length, MslAltitude, Speed};
 
+mod engine;
 mod figure_eight;
 mod launch;
 mod score_start;
@@ -25,6 +26,7 @@ struct Track {
     east: f64,
     altitude: f64,
     terrain: Option<f64>,
+    engine_noise: Option<u16>,
 }
 
 impl Track {
@@ -40,6 +42,7 @@ impl Track {
             east: 0.,
             altitude: 500.,
             terrain: None,
+            engine_noise: None,
         }
     }
 
@@ -57,6 +60,15 @@ impl Track {
     fn terrain(self, elevation: f64) -> Self {
         let terrain = Some(elevation);
         Self { terrain, ..self }
+    }
+
+    /// Sets the engine noise level of the next samples.
+    fn noise(self, level: impl Into<Option<u16>>) -> Self {
+        let engine_noise = level.into();
+        Self {
+            engine_noise,
+            ..self
+        }
     }
 
     /// Moves with an airspeed that changes evenly, and with a constant climb rate.
@@ -137,7 +149,7 @@ impl Track {
                 relative_vario: None,
                 estimated_netto: None,
                 estimated_relative_vario: None,
-                engine_noise_level: None,
+                engine_noise_level: self.engine_noise,
                 wind: None,
             },
             terrain_elevation_meters: self.terrain,

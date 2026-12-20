@@ -294,6 +294,10 @@ pub struct FlightState {
     ///
     /// `None` without a pattern, and while `turn` is `None`.
     pub figure_eight: Option<FigureEight>,
+    /// `None` until the engine noise level shows an engine run, and again after
+    /// more than 30 seconds without a noise level. It does not mean that the
+    /// engine is off, because the noise level does not show each engine.
+    pub engine_running: Option<EngineRunning>,
 }
 
 /// Whether the glider is in the air.
@@ -328,7 +332,8 @@ pub struct LaunchInProgress {
 #[serde(rename_all = "camelCase")]
 pub struct LaunchMethod {
     pub value: LaunchMethodValue,
-    /// An aerotow is provisional until a winch launch is excluded.
+    /// An aerotow is provisional until the other methods are excluded. A
+    /// self-launch is provisional until the engine run is confirmed.
     pub status: FlightStateStatus,
 }
 
@@ -338,9 +343,11 @@ pub struct LaunchMethod {
 #[serde(rename_all = "camelCase")]
 pub enum LaunchMethodValue {
     Winch,
-    /// Each launch without the climb of a winch launch. It includes
-    /// self-launches.
+    /// Each launch without the climb of a winch launch and without an engine
+    /// run at the takeoff. It includes self-launches with an engine that the
+    /// noise level does not show.
     Aerotow,
+    SelfLaunch,
 }
 
 /// Whether the glider circles.
@@ -365,6 +372,21 @@ pub struct FigureEight {
     /// The estimated start of the first turn. It is not before the takeoff.
     #[cfg_attr(feature = "ts", ts(type = "number"))]
     pub since: i64,
+}
+
+/// Whether the engine runs, from the engine noise level.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(rename_all = "camelCase")]
+pub struct EngineRunning {
+    /// `false` only after a confirmed engine run.
+    pub value: bool,
+    /// The start of the noise, or its end when the engine stopped.
+    #[cfg_attr(feature = "ts", ts(type = "number"))]
+    pub since: i64,
+    /// An engine run is first provisional, because other noise is usually
+    /// shorter. A stop is always confirmed.
+    pub status: FlightStateStatus,
 }
 
 /// The direction of circling, or straight flight.
@@ -906,6 +928,11 @@ mod tests {
             figure_eight: Some(FigureEight {
                 since: 1_767_272_200_000,
             }),
+            engine_running: Some(EngineRunning {
+                value: true,
+                since: 1_767_272_350_000,
+                status: FlightStateStatus::Provisional,
+            }),
         }));
         insta::assert_json_snapshot!(topic, @r#"
         {
@@ -935,6 +962,11 @@ mod tests {
             },
             "figureEight": {
               "since": 1767272200000
+            },
+            "engineRunning": {
+              "value": true,
+              "since": 1767272350000,
+              "status": "provisional"
             }
           }
         }

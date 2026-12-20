@@ -7,6 +7,7 @@ import type { LaunchMethodValue } from "./LaunchMethodValue";
  */
 export type LaunchMethod = { value: LaunchMethodValue, 
 /**
- * An aerotow is provisional until a winch launch is excluded.
+ * An aerotow is provisional until the other methods are excluded. A
+ * self-launch is provisional until the engine run is confirmed.
  */
 status: FlightStateStatus, };

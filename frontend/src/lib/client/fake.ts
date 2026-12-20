@@ -62,77 +62,79 @@ export type FakeClientOptions = {
   bondedBluetoothDevices?: BondedBluetoothDevices;
 };
 
+/** The name and the arguments of a call to one of the client methods in `Method`. */
+type Call<Method extends keyof UpdraftClient> = {
+  [M in Method]: [M, ...Parameters<UpdraftClient[M]>];
+}[Method];
+
 /**
  * A navigation, pin, or task command call that the fake client records.
  * The fake client does not change state or emit topics for these commands.
  */
-export type NavigationCommand =
-  | ['saveTask']
-  | ['changeTask', TaskCommand]
-  | ['pinTarget', NavigationTarget]
-  | ['unpinTarget', number]
-  | ['setNavigationTarget', NavigationTarget | null];
+export type NavigationCommand = Call<
+  'saveTask' | 'changeTask' | 'pinTarget' | 'unpinTarget' | 'setNavigationTarget'
+>;
 
 /**
  * A settings, aircraft, pilot, glide performance, load, or QNH command call that the fake client records.
  * The fake client does not validate, change state, or emit topics for these commands.
  */
-export type SettingsCommand =
-  | ['changeSetting', ChangeSetting]
-  | ['addAircraft', NewAircraft]
-  | ['addAircraftConfiguration', AircraftId, string, AircraftConfigurationSource]
-  | ['selectAircraft', AircraftId, AircraftConfigurationId]
-  | ['changeAircraft', AircraftId, AircraftChange]
-  | ['changePilot', PilotId, PilotChange]
-  | ['removeAircraft', AircraftId]
-  | ['removeAircraftConfiguration', AircraftId, AircraftConfigurationId]
-  | ['setMacCready', number]
-  | ['setBugs', number]
-  | ['setWater', number, Record<string, number>]
-  | ['setTankWater', string, number]
-  | ['setWaterDump', boolean]
-  | ['changeLoad', LoadChange]
-  | ['setQnh', number];
+export type SettingsCommand = Call<
+  | 'changeSetting'
+  | 'addAircraft'
+  | 'addAircraftConfiguration'
+  | 'selectAircraft'
+  | 'changeAircraft'
+  | 'changePilot'
+  | 'removeAircraft'
+  | 'removeAircraftConfiguration'
+  | 'setMacCready'
+  | 'setBugs'
+  | 'setWater'
+  | 'setTankWater'
+  | 'setWaterDump'
+  | 'changeLoad'
+  | 'setQnh'
+>;
 
 /**
  * An external device command call that the fake client records.
  * The fake client does not change state or emit topics for these commands.
  */
-export type ExternalDeviceCommand =
-  | ['addExternalDevice', ConnectionSpec]
-  | ['editExternalDevice', ExternalDeviceId, ConnectionSpec]
-  | ['setExternalDeviceEnabled', ExternalDeviceId, boolean]
-  | ['deleteExternalDevice', ExternalDeviceId];
+export type ExternalDeviceCommand = Call<
+  'addExternalDevice' | 'editExternalDevice' | 'setExternalDeviceEnabled' | 'deleteExternalDevice'
+>;
 
 /**
  * An airspace or waypoint file command call that the fake client records.
  * The fake client does not change state or emit topics for these commands.
  */
-export type DataFileCommand =
-  | ['setAirspaceEnabled', string, boolean]
-  | ['removeAirspace', string]
-  | ['setWaypointsEnabled', string, boolean]
-  | ['removeWaypoints', string];
+export type DataFileCommand = Call<
+  'setAirspaceEnabled' | 'removeAirspace' | 'setWaypointsEnabled' | 'removeWaypoints'
+>;
 
 /**
  * An answer to the flight boundary question that the fake client records.
  * The fake client closes the question for each answer.
  */
-export type FlightCommand = ['startNewFlight'] | ['continueFlight'];
+export type FlightCommand = Call<'startNewFlight' | 'continueFlight'>;
 
 /**
  * A replay command call that the fake client records.
  * The fake client does not change state or emit topics for these commands.
+ * The call of `openReplay()` does not contain the callback, which `replayOpening` holds.
  */
 export type ReplayCommand =
   | ['openReplay']
-  | ['replayDebugRecording', string]
-  | ['cancelReplay']
-  | ['setReplayPlaying', boolean]
-  | ['stepReplay']
-  | ['setReplaySpeed', number]
-  | ['seekReplay', number]
-  | ['stopReplay'];
+  | Call<
+      | 'replayDebugRecording'
+      | 'cancelReplay'
+      | 'setReplayPlaying'
+      | 'stepReplay'
+      | 'setReplaySpeed'
+      | 'seekReplay'
+      | 'stopReplay'
+    >;
 
 class FakeWeatherLayer {
   #status: WeatherLayerStatus = { image: null, pastImages: [], problem: null };

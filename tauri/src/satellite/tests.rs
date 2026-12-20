@@ -224,7 +224,7 @@ async fn loads_nothing_in_the_background_when_the_setting_is_off() {
     let network = watch::Sender::new(NetworkState::Unknown);
     let (service, modes) = start(eumetview, &network, &directory);
     let driver = modes.normal();
-    let background_loading = |enabled| ChangeSetting::SatelliteBackgroundLoading { enabled };
+    let background_loading = |enabled| ChangeSetting::WeatherBackgroundLoading { enabled };
     assert_ok!(driver.send(background_loading(false)).await);
     send_position(driver).await;
     assert_err!(timeout(Duration::from_millis(200), requests.recv()).await);
@@ -295,7 +295,7 @@ async fn loads_no_past_images_when_background_loading_is_off() {
     let network = watch::Sender::new(NetworkState::Unknown);
     let (service, modes) = start(eumetview, &network, &directory);
     let driver = modes.normal();
-    let background_loading = ChangeSetting::SatelliteBackgroundLoading { enabled: false };
+    let background_loading = ChangeSetting::WeatherBackgroundLoading { enabled: false };
     assert_ok!(driver.send(background_loading).await);
     send_position(driver).await;
 

@@ -50,7 +50,7 @@ pub enum ChangeSetting {
     OwnshipDeadReckoning {
         enabled: bool,
     },
-    SatelliteBackgroundLoading {
+    WeatherBackgroundLoading {
         enabled: bool,
     },
     DebugRecording {
@@ -90,8 +90,8 @@ impl Input for ChangeSetting {
             Self::OwnshipDeadReckoning { enabled } => {
                 core.settings.ownship_dead_reckoning = enabled;
             }
-            Self::SatelliteBackgroundLoading { enabled } => {
-                core.settings.satellite_background_loading = enabled;
+            Self::WeatherBackgroundLoading { enabled } => {
+                core.settings.weather_background_loading = enabled;
             }
             Self::DebugRecording { enabled } => core.settings.debug_recording = enabled,
         }

@@ -473,14 +473,14 @@ fn ownship_dead_reckoning_defaults_to_on_and_persists_changes() {
 }
 
 #[test]
-fn satellite_background_loading_defaults_to_on_and_persists_changes() {
+fn weather_background_loading_defaults_to_on_and_persists_changes() {
     let settings: Settings = claims::assert_ok!(serde_json::from_str(r#"{"locale":null}"#));
-    assert!(settings.satellite_background_loading);
+    assert!(settings.weather_background_loading);
     let mut core = Core::new(SettingsSnapshot::default());
     for enabled in [false, true] {
-        let change = ChangeSetting::SatelliteBackgroundLoading { enabled };
+        let change = ChangeSetting::WeatherBackgroundLoading { enabled };
         let expected = Settings {
-            satellite_background_loading: enabled,
+            weather_background_loading: enabled,
             ..Settings::default()
         };
         let effects = core.apply(change, at(0)).effects;

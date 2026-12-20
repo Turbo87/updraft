@@ -133,7 +133,7 @@ impl SatelliteService {
     /// Starts the worker that loads the images.
     ///
     /// While the weather view is closed, the worker loads images only if the setting
-    /// [`Settings::satellite_background_loading`](updraft_core::Settings) is on.
+    /// [`Settings::weather_background_loading`](updraft_core::Settings) is on.
     ///
     /// The worker uses the position and the settings of `driver`, and stores the images in the
     /// database at `database`.
@@ -211,7 +211,7 @@ impl Loader {
         driver.subscribe(Box::new(move |topic| {
             match topic {
                 Topic::Settings(settings) => {
-                    background_sender.send_replace(settings.satellite_background_loading);
+                    background_sender.send_replace(settings.weather_background_loading);
                 }
                 Topic::Instruments(instruments) => {
                     ownship_sender.send_replace(instruments.gps.map(|gps| gps.position));

@@ -14,7 +14,7 @@ expression: contents
   "trafficTrailMode": "solid",
   "ognTraffic": false,
   "ownshipDeadReckoning": false,
-  "satelliteBackgroundLoading": false,
+  "weatherBackgroundLoading": false,
   "debugRecording": true,
   "locale": "de",
   "arrivalReserve": 304.8,

@@ -71,7 +71,7 @@ The shell also loads images while the weather view is closed, so that recent ima
 with bad reception. Loading continues while the screen is off, and during a replay for the real
 position. It starts with the first position after the start of the app, also on the ground.
 
-The setting [Load satellite images in the background](settings.md#map-settings) turns this off. The
+The setting [Load weather images in the background](settings.md#map-settings) turns this off. The
 shell then loads images only while the weather view is open, and past images only when the pilot
 selects them.
 

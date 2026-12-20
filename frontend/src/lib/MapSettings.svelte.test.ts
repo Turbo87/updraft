@@ -18,8 +18,8 @@ function props(overrides: Partial<ComponentProps<typeof MapSettings>> = {}) {
     setTrailDriftCompensation: vi.fn(),
     ownshipDeadReckoning: true,
     setOwnshipDeadReckoning: vi.fn(),
-    satelliteBackgroundLoading: true,
-    setSatelliteBackgroundLoading: vi.fn(),
+    weatherBackgroundLoading: true,
+    setWeatherBackgroundLoading: vi.fn(),
     ...overrides,
   } satisfies ComponentProps<typeof MapSettings>;
 }
@@ -174,10 +174,10 @@ it('turns ownship dead reckoning off and restores the published value after fail
   expect(setOwnshipDeadReckoning).toHaveBeenLastCalledWith(true);
 });
 
-it('turns background loading of satellite images off and restores the published value after failure', async () => {
-  let setSatelliteBackgroundLoading = vi.fn().mockRejectedValueOnce(new Error('driver stopped'));
-  let screen = await render(MapSettings, props({ setSatelliteBackgroundLoading }));
-  let name = 'Load satellite images in the background';
+it('turns background loading of weather images off and restores the published value after failure', async () => {
+  let setWeatherBackgroundLoading = vi.fn().mockRejectedValueOnce(new Error('driver stopped'));
+  let screen = await render(MapSettings, props({ setWeatherBackgroundLoading }));
+  let name = 'Load weather images in the background';
   let group = page.getByRole('group', { name });
   let enabled = group.getByRole('radio', { name: 'Enabled' });
   let disabled = group.getByRole('radio', { name: 'Disabled' });
@@ -187,14 +187,14 @@ it('turns background loading of satellite images off and restores the published 
 
   await expect
     .element(page.getByRole('alert'))
-    .toHaveTextContent('Could not change the loading of satellite images.');
+    .toHaveTextContent('Could not change the loading of weather images.');
   await expect.element(enabled).toBeChecked();
-  expect(setSatelliteBackgroundLoading).toHaveBeenCalledExactlyOnceWith(false);
+  expect(setWeatherBackgroundLoading).toHaveBeenCalledExactlyOnceWith(false);
 
-  setSatelliteBackgroundLoading.mockResolvedValue(undefined);
+  setWeatherBackgroundLoading.mockResolvedValue(undefined);
   await disabled.click();
-  await screen.rerender({ satelliteBackgroundLoading: false });
+  await screen.rerender({ weatherBackgroundLoading: false });
   await expect.element(disabled).toBeChecked();
   await enabled.click();
-  expect(setSatelliteBackgroundLoading).toHaveBeenLastCalledWith(true);
+  expect(setWeatherBackgroundLoading).toHaveBeenLastCalledWith(true);
 });

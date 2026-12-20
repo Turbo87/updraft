@@ -777,7 +777,7 @@ mod tests {
             "trafficTrailMode": "vario",
             "ognTraffic": true,
             "ownshipDeadReckoning": true,
-            "satelliteBackgroundLoading": true,
+            "weatherBackgroundLoading": true,
             "debugRecording": false,
             "locale": "de",
             "arrivalReserve": 200.0,

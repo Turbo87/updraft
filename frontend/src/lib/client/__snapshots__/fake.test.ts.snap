@@ -60,7 +60,6 @@ exports[`FakeClient > delivers onboarding topics when a subscriber connects 1`] 
       "ognTraffic": true,
       "ownshipDeadReckoning": true,
       "relativeAltitudeDistance": 10000,
-      "satelliteBackgroundLoading": true,
       "trafficTrailMode": "vario",
       "trailColorMode": "relativeVario",
       "trailDriftCompensation": false,
@@ -75,6 +74,7 @@ exports[`FakeClient > delivers onboarding topics when a subscriber connects 1`] 
         "volume": "L",
         "wingLoading": "kg/m²",
       },
+      "weatherBackgroundLoading": true,
     },
   },
   {

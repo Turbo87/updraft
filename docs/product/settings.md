@@ -235,7 +235,7 @@ or off. It is on by default. A pending command disables the control. Failure
 restores the published value and shows an error. The selection is saved across
 restarts, and a settings file without this field uses the default.
 
-"Load satellite images in the background" keeps recent images for the weather
+"Load weather images in the background" keeps recent images for the weather
 view. See [Background loading](weather.md#background-loading). The Map page turns
 it on or off. It is on by default. A pending command disables the control.
 Failure restores the published value and shows an error. The selection is saved

@@ -32,9 +32,8 @@ The shell applies one typed `Input` at a shell-supplied monotonic `Timestamp`.
 Each input declares its response type. `Core::apply()` returns that response and
 a list of `Effect` values.
 
-Effects request external work. The current effects publish a topic, open or
-close a transport, persist settings, aircraft, or the values of the day, or
-start, append to, or discard the flight recording. The shell matches effects exhaustively. Pure calculations stay in
+Effects request external work, such as publishing a topic, opening a transport,
+or saving data. The shell matches effects exhaustively. Pure calculations stay in
 the core.
 
 The core owns the flight recording rules. It keeps the UTC of the first and the
@@ -91,10 +90,11 @@ It supplies offline
 terrain samples for map targets. Traffic targets retain their latest reports
 in memory after traffic-list expiry. Only traffic IDs are saved. Pins and the
 primary target use separate storage files.
-The core also owns the saved ordered task and its progression. Primary navigation
-can refer to the task without copying its current waypoint. A shell worker saves
-automatic progress changes. Task restoration does not resume a stopped task or
-infer crossings across an interruption.
+The core also owns the ordered task and its progress. Primary navigation
+can refer to the task without copying its current waypoint. The shell saves only the
+route of the task. A shell worker saves the route and the primary target when the
+task changes, because the core clears the primary target at the finish without a
+command.
 
 See [Goto navigation](product/navigation.md),
 [Pinned targets](product/pinned-targets.md), and [Ordered tasks](product/tasks.md).

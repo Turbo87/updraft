@@ -3,7 +3,7 @@
   import type { ConnectionSpec } from '#lib/protocol/generated/ConnectionSpec.js';
   import type { PublishedExternalDevice } from '#lib/protocol/generated/PublishedExternalDevice.js';
 
-  import { onMount } from 'svelte';
+  import { onMount, untrack } from 'svelte';
   import { resolve } from '$app/paths';
 
   import Button from '#lib/Button.svelte';
@@ -21,11 +21,16 @@
   };
 
   let { device, getBondedBluetoothDevices, onSave, onDelete }: ExternalDeviceFormProps = $props();
+
+  // The fields keep the input of the pilot when the core publishes the device again.
+  let connectionType = $state(untrack(() => device?.type ?? 'tcp'));
+  let host = $state(untrack(() => (device?.type === 'tcp' ? device.host : '')));
+  let port = $state(untrack(() => (device?.type === 'tcp' ? String(device.port) : '')));
+  let bluetoothAddress = $state(
+    untrack(() => (device?.type === 'bluetooth' ? device.address : '')),
+  );
+
   let bondedBluetoothDevices = $state.raw<BondedBluetoothDevices>({ status: 'unsupported' });
-  let connectionType = $derived(device?.type ?? 'tcp');
-  let host = $derived(device?.type === 'tcp' ? device.host : '');
-  let port = $derived(device?.type === 'tcp' ? String(device.port) : '');
-  let bluetoothAddress = $derived(device?.type === 'bluetooth' ? device.address : '');
   let bluetoothQueryPending = $state(false);
   let bluetoothQueryFailed = $state(false);
   let submitted = $state(false);

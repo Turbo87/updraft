@@ -31,7 +31,7 @@ impl<T: Copy> Timed<T> {
         (at.saturating_since(self.ingested_at) < DOMAIN_FRESHNESS_LIMIT).then_some(self)
     }
 
-    fn fresh_value(self, at: Timestamp) -> Option<T> {
+    pub fn fresh_value(self, at: Timestamp) -> Option<T> {
         self.fresh(at).map(|timed| timed.value)
     }
 

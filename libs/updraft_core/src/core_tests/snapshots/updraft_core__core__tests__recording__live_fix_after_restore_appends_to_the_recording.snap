@@ -35,6 +35,7 @@ expression: "round_wind(record(&mut core, UTC + 1_000, 1_000))"
             estimated_relative_vario: Some(
                 0.07437481942166235 m/s,
             ),
+            engine_noise_level: None,
             wind: Some(
                 Velocity {
                     east: -3 m/s,

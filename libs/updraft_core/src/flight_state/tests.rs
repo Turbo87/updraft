@@ -137,6 +137,7 @@ impl Track {
                 relative_vario: None,
                 estimated_netto: None,
                 estimated_relative_vario: None,
+                engine_noise_level: None,
                 wind: None,
             },
             terrain_elevation_meters: self.terrain,

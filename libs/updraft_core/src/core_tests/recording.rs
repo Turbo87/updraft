@@ -40,6 +40,48 @@ fn first_fix_starts_a_recording_and_later_fixes_append() {
     insta::assert_debug_snapshot!(effects);
 }
 
+/// Records a fix at the time `at_millis` and returns the engine noise level of its sample.
+fn recorded_engine_noise(core: &mut Core, at_millis: u64) -> Option<u16> {
+    let effects = record(core, UTC + at_millis as i64, at_millis);
+    let [Effect::StartRecording(sample) | Effect::RecordSample(sample)] = effects[..] else {
+        panic!("expected one sample, got {effects:?}");
+    };
+    sample.engine_noise_level
+}
+
+#[test]
+fn sample_has_the_engine_noise_level_of_a_device() {
+    let (mut core, device_id) = core_with_external_device();
+    assert_none!(recorded_engine_noise(&mut core, 0));
+
+    core.apply(Bytes::new(device_id, b"$PCAID,N,,999,\r\n"), at(1_000));
+    assert_some_eq!(recorded_engine_noise(&mut core, 1_000), 999);
+    core.apply(Bytes::new(device_id, b"$PCAID,N,,0,\r\n"), at(2_000));
+    assert_some_eq!(recorded_engine_noise(&mut core, 2_000), 0);
+}
+
+#[test]
+fn engine_noise_level_stays_for_less_than_3_seconds_without_a_new_value() {
+    let (mut core, device_id) = core_with_external_device();
+    core.apply(Bytes::new(device_id, b"$PCAID,N,,345,\r\n"), at(0));
+
+    core.apply(Bytes::new(device_id, b"$PCAID,N,,,\r\n"), at(1_000));
+    core.apply(Bytes::new(device_id, b"$PCAID,N,,1000,\r\n"), at(2_000));
+
+    assert_some_eq!(recorded_engine_noise(&mut core, 2_999), 345);
+    assert_none!(recorded_engine_noise(&mut core, 3_000));
+}
+
+#[test]
+fn sample_has_the_engine_noise_level_of_the_first_device_with_a_current_value() {
+    let (mut core, first, second) = core_with_two_external_devices();
+    core.apply(Bytes::new(first, b"$PCAID,N,,100,\r\n"), at(0));
+    core.apply(Bytes::new(second, b"$PCAID,N,,200,\r\n"), at(1_000));
+
+    assert_some_eq!(recorded_engine_noise(&mut core, 1_000), 100);
+    assert_some_eq!(recorded_engine_noise(&mut core, 3_000), 200);
+}
+
 #[test]
 fn fix_without_utc_is_not_recorded() {
     let mut core = Core::new(SettingsSnapshot::default());
@@ -283,6 +325,7 @@ fn restored_sample(utc: i64, latitude_degrees: f64) -> StoredSample {
         relative_vario: None,
         estimated_netto: None,
         estimated_relative_vario: None,
+        engine_noise_level: None,
         wind: Some(Velocity {
             east: Speed::from_meters_per_second(-3.0),
             north: Speed::from_meters_per_second(4.0),

@@ -62,7 +62,8 @@ The file must contain at least one usable B record after a valid `DTE` header.
 B and K records before the first valid `DTE` header are invalid. The first
 usable timestamp defines replay time zero.
 
-The conversion can produce RMC, GGA, PGRMZ, LXWP0, LXWP1, and PLXVS sentences.
+The conversion can produce RMC, GGA, PGRMZ, LXWP0, LXWP1, PLXVS, and PCAID
+sentences. PCAID contains the unchanged value of the `ENL` extension.
 Available IGC fields determine which values appear. Unsupported records do not
 produce replay data. Invalid mapped records and fields produce warnings when a
 usable replay can continue.

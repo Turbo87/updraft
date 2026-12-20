@@ -51,6 +51,10 @@ use updraft_nmea::{GgaFixQuality, Message, PflalContent, PositioningMode, RmcSta
 use updraft_polar::GlidePolar;
 use updraft_units::{Length, MslAltitude, PressureAltitude, Speed};
 
+/// The highest engine noise level that the IGC specification defines. A Cambridge device can
+/// report up to 1023.
+const MAX_ENGINE_NOISE_LEVEL: u16 = 999;
+
 /// The deterministic application core.
 ///
 /// The same ordered inputs and timestamps always produce the same
@@ -246,7 +250,7 @@ impl Core {
             let topic = Topic::FlightBoundaryQuestion(self.flight_boundary_question);
             update.effects.push(Effect::Emit(topic));
         }
-        update.effects.extend(self.recording_effects());
+        update.effects.extend(self.recording_effects(at));
         update.effects.extend(self.persist_values_of_the_day());
         self.published = Some(PublishedValues {
             navigation,
@@ -270,7 +274,7 @@ impl Core {
         Some(Effect::emit(Topic::Traffic(TrafficUpdate::Delta(delta))))
     }
 
-    fn recording_effects(&mut self) -> Vec<Effect> {
+    fn recording_effects(&mut self, at: Timestamp) -> Vec<Effect> {
         let fixes = self.recorder.take_pending();
         if fixes.is_empty() {
             return Vec::new();
@@ -297,6 +301,7 @@ impl Core {
             .sensor_fusion
             .current_wind()
             .map(|wind| Velocity::from_track(wind.direction, -wind.speed));
+        let engine_noise_level = self.engine_noise_level(at);
         let mut effects = Vec::new();
         for fix in fixes {
             let sample = crate::Sample {
@@ -309,6 +314,7 @@ impl Core {
                 relative_vario,
                 estimated_netto,
                 estimated_relative_vario,
+                engine_noise_level,
                 wind,
             };
             effects.push(match fix.starts_recording {
@@ -552,6 +558,16 @@ impl Core {
                 }
                 device.true_airspeed = Some(Timed::new(true_airspeed, at));
             }
+            Message::Pcaid(pcaid) => {
+                let level = pcaid.engine_noise_level;
+                let Some(level) = level.filter(|level| *level <= MAX_ENGINE_NOISE_LEVEL) else {
+                    return;
+                };
+                let Some(device) = self.external_devices.get_mut(device_id) else {
+                    return;
+                };
+                device.engine_noise_level = Some(Timed::new(level, at));
+            }
             Message::Pflaa(pflaa) => {
                 self.reevaluate_flight_data(at);
                 let Some(device) = self.external_devices.get(device_id) else {
@@ -773,6 +789,14 @@ impl Core {
     fn select_true_airspeed_after_source_reset(&mut self, source: SourceId, at: Timestamp) {
         self.select_true_airspeed(at);
         self.true_airspeed.discard_last_known_from(source);
+    }
+
+    /// The current engine noise level of the first enabled device that has one.
+    fn engine_noise_level(&self, at: Timestamp) -> Option<u16> {
+        self.external_devices
+            .iter()
+            .filter(|device| device.config.enabled)
+            .find_map(|device| device.engine_noise_level?.fresh_value(at))
     }
 
     fn select_gps_after_source_reset(&mut self, source: SourceId, at: Timestamp) {

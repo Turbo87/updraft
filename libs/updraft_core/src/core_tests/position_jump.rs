@@ -30,6 +30,7 @@ fn restore_wind(core: &mut Core) {
         relative_vario: None,
         estimated_netto: None,
         estimated_relative_vario: None,
+        engine_noise_level: None,
         wind: Some(Velocity {
             east: Speed::from_meters_per_second(-3.0),
             north: Speed::from_meters_per_second(4.0),

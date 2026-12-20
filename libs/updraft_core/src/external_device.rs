@@ -44,6 +44,7 @@ pub struct ExternalDevice {
     pub flarm_reference: FlarmReference,
     pub pressure_altitude: Option<Timed<PressureAltitude>>,
     pub true_airspeed: Option<Timed<Speed>>,
+    pub engine_noise_level: Option<Timed<u16>>,
     /// The identity that the device transmits for the own aircraft, or `None` until the
     /// device reports it.
     pub own_traffic_id: Option<TrafficTargetId>,
@@ -57,6 +58,7 @@ impl ExternalDevice {
         self.flarm_reference = FlarmReference::default();
         self.pressure_altitude = None;
         self.true_airspeed = None;
+        self.engine_noise_level = None;
         self.own_traffic_id = None;
     }
 }
@@ -100,6 +102,7 @@ impl ExternalDevices {
                 flarm_reference: FlarmReference::default(),
                 pressure_altitude: None,
                 true_airspeed: None,
+                engine_noise_level: None,
                 own_traffic_id: None,
             });
         }
@@ -136,6 +139,7 @@ impl ExternalDevices {
             flarm_reference: FlarmReference::default(),
             pressure_altitude: None,
             true_airspeed: None,
+            engine_noise_level: None,
             own_traffic_id: None,
         });
         device_id

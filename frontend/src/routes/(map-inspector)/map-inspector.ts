@@ -17,6 +17,8 @@ export type MapInspector = {
   size: SheetSize;
   /** The scroll position of the list on the nearby page, in CSS pixels. */
   listScrollTop: number;
+  /** The header height of the nearby page while the header is not compact, in CSS pixels. */
+  listExpandedHeaderHeight: number;
   /**
    * The position of the last nearby page. `null` before the first one, and for
    * invalid route coordinates.

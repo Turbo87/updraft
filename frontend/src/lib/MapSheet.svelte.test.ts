@@ -338,6 +338,35 @@ describe('MapSheet.svelte', () => {
     });
   });
 
+  it('starts a new sheet at the end of its list with a compact header', async () => {
+    let header = createRawSnippet((state: () => { compact: boolean }) => ({
+      render: () => '<div></div>',
+      setup: (element) => {
+        $effect(() => {
+          (element as HTMLElement).style.height = state().compact ? '48px' : '88px';
+        });
+      },
+    }));
+    await withViewport(async (root) => {
+      await page.viewport(400, 800);
+      root.style.setProperty('--duration-base', '0s');
+      let sheetProps = { ...props, header, size: 'full' as const, onCoveredArea: () => {} };
+      let first = await render(MapSheet, sheetProps);
+      await measured();
+      let topHeight = () => list().previousElementSibling!.getBoundingClientRect().height;
+      let expandedHeaderHeight = topHeight();
+      list().scrollTop = list().scrollHeight;
+      await expect.poll(topHeight).toBe(expandedHeaderHeight - 40);
+      let end = list().scrollTop;
+      await first.unmount();
+
+      await render(MapSheet, { ...sheetProps, scrollTop: end, expandedHeaderHeight });
+      await expect.poll(topHeight).toBe(expandedHeaderHeight - 40);
+      await settle();
+      expect(list().scrollTop).toBe(end);
+    });
+  });
+
   it('starts with a compact header without an animation in landscape', async () => {
     await withViewport(async (root) => {
       await page.viewport(800, 400);

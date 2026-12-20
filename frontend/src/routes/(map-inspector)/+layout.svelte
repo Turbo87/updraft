@@ -100,6 +100,7 @@ get the state from `getMapInspector()`.
    */
   const mapCovered = $derived(size === 'full' && sheetInset.left === 0);
   let listScrollTop = $state(0);
+  let listExpandedHeaderHeight = $state(0);
   /** Tells whether the user dragged the map after the last selection. */
   let movedSinceSelection = false;
   /** The camera before the airspace details opened, or `null` while none are loaded. */
@@ -295,6 +296,12 @@ get the state from `getMapInspector()`.
     },
     set listScrollTop(value) {
       listScrollTop = value;
+    },
+    get listExpandedHeaderHeight() {
+      return listExpandedHeaderHeight;
+    },
+    set listExpandedHeaderHeight(value) {
+      listExpandedHeaderHeight = value;
     },
     get position() {
       return selectedPosition;

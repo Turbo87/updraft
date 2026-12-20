@@ -278,7 +278,7 @@ it('shows the age of a target that went silent before the page opened', async ()
     vi.advanceTimersByTime(40_000);
     await renderDetails(traffic, target.id);
 
-    await expect.element(positionAge()).toHaveTextContent('5 s');
+    await expect.element(positionAge()).toHaveTextContent('45 s');
   } finally {
     vi.useRealTimers();
   }
@@ -309,11 +309,11 @@ it('advances the age of the position in a replay', async () => {
 
     clock(130);
     vi.advanceTimersByTime(1_000);
-    await expect.element(positionAge()).toHaveTextContent('3 s');
+    await expect.element(positionAge()).toHaveTextContent('32 s');
 
     // The clock stands still during a pause.
     vi.advanceTimersByTime(10_000);
-    await expect.element(positionAge()).toHaveTextContent('13 s');
+    await expect.element(positionAge()).toHaveTextContent('32 s');
 
     // A seek back ends with an earlier clock and a new snapshot.
     clock(10);

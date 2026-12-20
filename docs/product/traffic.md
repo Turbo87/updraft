@@ -436,7 +436,8 @@ adds airfield, frequency, and FLARM ID. Empty fields are hidden. The identity
 aircraft model is separate from the reported aircraft category.
 
 Traffic details show the source and the age of the position. The frontend advances it between two
-updates.
+updates, from the time at which the last update arrived. A replay uses its own clock for this, so the
+age follows the replay speed and stops during a pause. The age can then be up to 1 s wrong.
 
 Traffic details show all four climb estimates in the selected vertical-speed
 unit, independent of the map method setting. Details include positive, zero,

@@ -52,13 +52,14 @@ impl<'a> FieldsIter<'a> {
     }
 
     /// A latitude/longitude pair from the next four fields (`ddmm.mmmm`,
-    /// hemisphere, `dddmm.mmmm`, hemisphere). All four fields are consumed
-    /// even when some are absent or corrupt.
+    /// hemisphere, `dddmm.mmmm`, hemisphere). A position that does not exist
+    /// on Earth reads as absent. All four fields are consumed even when some
+    /// are absent or corrupt.
     pub fn lat_lon(&mut self) -> Option<LatLon> {
         let latitude = (self.bytes(), self.bytes());
         let longitude = (self.bytes(), self.bytes());
-        let latitude = coordinate(latitude.0?, latitude.1?)?;
-        let longitude = coordinate(longitude.0?, longitude.1?)?;
+        let latitude = coordinate(latitude.0?, latitude.1?, 90.0, [b"N", b"S"])?;
+        let longitude = coordinate(longitude.0?, longitude.1?, 180.0, [b"E", b"W"])?;
         Some(LatLon::from_degrees(latitude, longitude))
     }
 }
@@ -105,7 +106,16 @@ pub(crate) fn hex_digit(byte: u8) -> Option<u8> {
 
 /// Converts an NMEA `[d]ddmm.mmmm` magnitude plus a hemisphere letter into
 /// signed decimal degrees.
-fn coordinate(value: &[u8], hemisphere: &[u8]) -> Option<f64> {
+///
+/// `limit` is the largest magnitude of the axis in degrees. `positive` and
+/// `negative` are its two hemisphere letters. Returns `None` for a value or a
+/// letter that is not possible on this axis.
+fn coordinate(
+    value: &[u8],
+    hemisphere: &[u8],
+    limit: f64,
+    [positive, negative]: [&[u8]; 2],
+) -> Option<f64> {
     let value = finite_f64(value)?;
     // A `ddmm.mmmm` magnitude is non-negative and the hemisphere carries the
     // sign. A negative or non-finite value is corrupt, not a real position.
@@ -114,11 +124,22 @@ fn coordinate(value: &[u8], hemisphere: &[u8]) -> Option<f64> {
     }
     let degrees = (value / 100.0).trunc();
     let minutes = value - degrees * 100.0;
+    // Minutes of exactly 60 are not valid NMEA. They are accepted only because
+    // of a rounding bug in some devices, which send 59.99996 minutes as
+    // `60.0000` and do not carry them into the degrees.
+    if minutes > 60.0 {
+        return None;
+    }
     let magnitude = degrees + minutes / 60.0;
-    match hemisphere {
-        b"N" | b"E" => Some(magnitude),
-        b"S" | b"W" => Some(-magnitude),
-        _ => None,
+    if magnitude > limit {
+        return None;
+    }
+    if hemisphere == positive {
+        Some(magnitude)
+    } else if hemisphere == negative {
+        Some(-magnitude)
+    } else {
+        None
     }
 }
 
@@ -126,7 +147,7 @@ fn coordinate(value: &[u8], hemisphere: &[u8]) -> Option<f64> {
 mod tests {
     use super::*;
     use approx::assert_abs_diff_eq;
-    use claims::{assert_none, assert_some, assert_some_eq};
+    use claims::{assert_none, assert_some_eq};
 
     #[test]
     fn empty_and_missing_fields_are_absent() {
@@ -216,6 +237,7 @@ mod tests {
         assert_some_eq!(fields.lat_lon(), LatLon::from_degrees(-90.0, -180.0));
     }
 
+    /// Some devices round 59.99996 minutes to 60 and do not carry them.
     #[test]
     fn carries_minutes_of_exactly_60_into_the_degrees() {
         let mut fields = FieldsIter::new(b"4860.0000,N,00760.0000,E");
@@ -223,7 +245,7 @@ mod tests {
     }
 
     #[test]
-    fn accepts_impossible_positions() {
+    fn rejects_impossible_positions() {
         for input in [
             // Degrees above the limit of the axis.
             "9949.38,N,00611.16,E",
@@ -238,7 +260,7 @@ mod tests {
             "5049.38,N,00611.16,N",
         ] {
             let position = FieldsIter::new(input.as_bytes()).lat_lon();
-            assert_some!(position, "{input}");
+            assert_none!(position, "{input}");
         }
     }
 
@@ -255,7 +277,7 @@ mod tests {
     fn rejects_a_negative_or_non_finite_magnitude() {
         // A signed magnitude would silently cancel the hemisphere's sign, so
         // treat it as corrupt instead.
-        assert_none!(coordinate(b"-4857.88170", b"S"));
-        assert_none!(coordinate(b"inf", b"N"));
+        assert_none!(coordinate(b"-4857.88170", b"S", 90.0, [b"N", b"S"]));
+        assert_none!(coordinate(b"inf", b"N", 90.0, [b"N", b"S"]));
     }
 }

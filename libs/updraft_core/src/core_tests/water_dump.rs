@@ -1,11 +1,12 @@
 use super::super::*;
-use super::support::at;
+use super::support::{at, emissions, fix, fly, instruments};
 use crate::{
     AircraftChange, ChangeAircraft, GetGlideSnapshot, PublishedWaterDump, RestoreValuesOfTheDay,
     SelectAircraft, SetTankWater, SetWaterDump, StartNewFlight, WaterTanks,
 };
 use claims::{assert_none, assert_ok, assert_some, assert_some_eq};
 use serde_json::json;
+use std::assert_matches;
 use uuid::Uuid;
 
 const START: SetWaterDump = SetWaterDump { running: true };
@@ -286,4 +287,27 @@ fn restart_keeps_the_water_and_ends_the_dump() {
     core.apply(Tick, at(10_000));
     assert_eq!(water(&core), [90., 5., 5., 5.]);
     assert_some_eq!(dump(&core), stopped(90.));
+}
+
+#[test]
+fn tick_publishes_the_instruments_with_the_polar_after_the_dump() {
+    let mut core = Core::new(SettingsSnapshot::default());
+    core.apply(set_tank("Wing", 190.), at(0));
+    core.apply(START, at(0));
+    fly(&mut core);
+    core.apply(InternalGps::new(fix(50.8, 6.2)), at(1_000));
+
+    // The first UTC gives the solar position, and the dump reduces the mass of the polar.
+    let utc = UtcInstant::from_unix_milliseconds(1_767_268_800_000);
+    let effects = emissions(core.apply(UtcTick::new(utc), at(1_000)).effects);
+
+    assert_matches!(
+        effects.as_slice(),
+        [
+            Effect::Emit(Topic::Load(_)),
+            Effect::Emit(Topic::GlidePerformance(_)),
+            Effect::Emit(Topic::Instruments(_)),
+        ]
+    );
+    assert_some_eq!(effects.last(), &Effect::emit(instruments(&core).as_topic()));
 }

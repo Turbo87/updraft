@@ -384,10 +384,8 @@ fn restore_continues_a_recording_with_an_old_fix_utc_that_the_shell_stored_recen
     let mut core = Core::new(SettingsSnapshot::default());
     let last_utc = UTC - 30 * 24 * HOURS;
 
-    assert_eq!(
-        restore_stored(&mut core, last_utc, UTC, UTC + 3 * HOURS),
-        []
-    );
+    let effects = restore_stored(&mut core, last_utc, UTC, UTC + 3 * HOURS);
+    assert_eq!(effects, [Effect::emit(instruments(&core).as_topic())]);
 
     assert_eq!(record(&mut core, last_utc, 0), []);
 }
@@ -395,7 +393,8 @@ fn restore_continues_a_recording_with_an_old_fix_utc_that_the_shell_stored_recen
 #[test]
 fn restore_seeds_the_wind_from_the_last_sample() {
     let mut core = Core::new(SettingsSnapshot::default());
-    assert_eq!(restore(&mut core, UTC, UTC + 3 * HOURS), []);
+    let effects = restore(&mut core, UTC, UTC + 3 * HOURS);
+    assert_eq!(effects, [Effect::emit(instruments(&core).as_topic())]);
     let derived = assert_some!(instruments(&core).derived);
     insta::assert_debug_snapshot!(derived.wind);
 }

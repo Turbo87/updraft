@@ -124,11 +124,11 @@ fn batches_all_traffic_changes_from_one_bytes_input() {
     let effects = emissions(core.apply(Bytes::new(device_id, input), at(100)).effects);
 
     let [
-        Effect::Emit(Topic::Instruments(_)),
         Effect::Emit(Topic::Traffic(TrafficUpdate::Delta(delta))),
+        Effect::Emit(Topic::Instruments(_)),
     ] = effects.as_slice()
     else {
-        panic!("one input should emit instruments before one traffic delta");
+        panic!("one input should emit one traffic delta before the instruments");
     };
     assert_eq!(delta.upserts.len(), 2);
     assert!(delta.removed.is_empty());

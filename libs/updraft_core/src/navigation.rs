@@ -225,7 +225,7 @@ impl Navigation {
         let arrival = elevation.zip(course);
         let arrival = arrival.and_then(|(elevation_meters, (_, distance, bearing))| {
             let elevation = updraft_units::Length::from_meters(elevation_meters);
-            let arrival = glide.arrival_after(distance, bearing, elevation)?;
+            let arrival = glide.arrival_after(distance, bearing, elevation, Some(cache))?;
             Some(NavigationArrival {
                 margin_meters: arrival.margin.as_meters(),
                 stale: arrival.stale,

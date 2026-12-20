@@ -1,3 +1,4 @@
+use crate::navigation_cache::NavigationCache;
 use crate::{
     ArrivalReserve, DerivedAltitudeInstruments, MacCready, WaypointSnapshot, WaypointSource,
     topic::Instruments,
@@ -151,7 +152,7 @@ impl GlideSnapshot {
         let (_, bearing) = position.distance_bearing(destination);
         // The ratio does not depend on the distance, so this also works at the destination.
         let distance = Length::from_kilometers(1.);
-        let glide = self.solve_glide(distance, bearing, altitude)?;
+        let glide = self.solve_glide(distance, bearing, altitude, None)?;
         Some(distance.as_meters() / glide.height_loss.as_meters())
     }
 
@@ -162,20 +163,22 @@ impl GlideSnapshot {
     ) -> Option<WaypointArrival> {
         let (position, _) = self.ownship()?;
         let (distance, bearing) = position.distance_bearing(destination);
-        self.arrival_after(distance, bearing, elevation)
+        self.arrival_after(distance, bearing, elevation, None)
     }
 
     /// Calculates the arrival at a position with a known distance and bearing from the ownship.
     /// Returns `None` in the same cases as [`Self::arrival_at()`].
+    /// The optional cache keeps the glide solution for the next calculation to the same target.
     pub(crate) fn arrival_after(
         &self,
         distance: Length,
         bearing: Angle,
         elevation: Length,
+        cache: Option<&NavigationCache>,
     ) -> Option<WaypointArrival> {
         let gps = self.instruments.gps?;
         let (_, altitude) = self.ownship()?;
-        let glide = self.solve_glide(distance, bearing, altitude)?;
+        let glide = self.solve_glide(distance, bearing, altitude, cache)?;
         let reserve = self.arrival_reserve.meters();
         let margin = altitude.altitude_msl_meters
             - glide.height_loss.as_meters()
@@ -200,6 +203,7 @@ impl GlideSnapshot {
         distance: Length,
         bearing: Angle,
         altitude: DerivedAltitudeInstruments,
+        cache: Option<&NavigationCache>,
     ) -> Option<GlideSolution> {
         let derived = self.instruments.derived.as_ref()?;
         let (tailwind, crosswind) = derived.wind.map_or((0., 0.), |wind| {
@@ -207,13 +211,17 @@ impl GlideSnapshot {
             let speed = wind.speed_meters_per_second;
             (-speed * angle.cos(), speed * angle.sin())
         });
-        self.polar?.solve_glide(
-            distance,
-            Length::from_meters(altitude.altitude_msl_meters),
-            Speed::from_meters_per_second(self.mac_cready.meters_per_second()),
-            Speed::from_meters_per_second(tailwind),
-            Speed::from_meters_per_second(crosswind),
-        )
+        let polar = self.polar?;
+        let altitude = Length::from_meters(altitude.altitude_msl_meters);
+        let mac_cready = Speed::from_meters_per_second(self.mac_cready.meters_per_second());
+        let tailwind = Speed::from_meters_per_second(tailwind);
+        let crosswind = Speed::from_meters_per_second(crosswind);
+        match cache {
+            Some(cache) => {
+                cache.solve_glide(&polar, distance, altitude, mac_cready, tailwind, crosswind)
+            }
+            None => polar.solve_glide(distance, altitude, mac_cready, tailwind, crosswind),
+        }
     }
 
     fn ownship(&self) -> Option<(LatLon, DerivedAltitudeInstruments)> {

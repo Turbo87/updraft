@@ -70,7 +70,8 @@ An image is complete when all tiles around the ownship are loaded. It stays comp
 ownship moves to other tiles. Without a position, an image cannot become complete.
 
 After a restart, the view starts with the newest complete image. Without a complete image, it starts
-with the newest incomplete one.
+with the newest incomplete one. While the view is closed, a newer complete image replaces the image
+that the view showed last.
 
 The shell deletes an image with all its tiles when it is older than 3 hours. It always keeps these
 images:

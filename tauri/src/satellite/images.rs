@@ -120,7 +120,8 @@ impl SatelliteImages {
     /// Shows the newest image when it fills the visible map, and deletes old images.
     ///
     /// Without a shown image, this shows the newest complete image. An incomplete image is better
-    /// than no image.
+    /// than no image. While the weather view is closed, a newer complete image also replaces the
+    /// shown one, so that the view opens with it.
     ///
     /// The shown image, the newest complete image, and the image of the time `newest` stay at any
     /// age. The app would otherwise load a deleted `newest` image again.
@@ -147,6 +148,8 @@ impl SatelliteImages {
             self.shown = newest;
         } else if self.shown.is_none() {
             self.shown = newest_complete.or(self.newest());
+        } else if wanted.visible.is_empty() {
+            self.shown = self.shown.max(newest_complete);
         }
 
         let kept = [newest, self.shown, newest_complete];
@@ -233,14 +236,36 @@ mod tests {
     }
 
     #[test]
-    fn a_closed_view_keeps_the_shown_image() {
+    fn a_closed_view_changes_to_a_newer_complete_image() {
+        let closed = WantedTiles {
+            ownship: vec![NEAR],
+            visible: vec![],
+        };
         let mut images = SatelliteImages::default();
-        insert(&mut images, OLD, NEAR);
-        images.update(Some(OLD), &WantedTiles::default(), NOW);
-        insert(&mut images, NEW, NEAR);
-        images.update(Some(NEW), &WantedTiles::default(), NOW);
+        insert(&mut images, OLD, VISIBLE);
+        images.update(Some(OLD), &closed, NOW);
         assert_some_eq!(images.shown(), OLD);
-        assert_eq!(images.times(), [(OLD, false), (NEW, false)]);
+
+        insert(&mut images, NEW, VISIBLE);
+        images.update(Some(NEW), &closed, NOW);
+        assert_some_eq!(images.shown(), OLD);
+
+        insert(&mut images, NEW, NEAR);
+        images.update(Some(NEW), &closed, NOW);
+        assert_some_eq!(images.shown(), NEW);
+    }
+
+    #[test]
+    fn a_closed_view_does_not_return_to_an_older_complete_image() {
+        let mut images = stored(&[OLD], &[OLD]);
+        insert(&mut images, NEW, VISIBLE);
+        let open = WantedTiles {
+            ownship: vec![],
+            visible: vec![VISIBLE],
+        };
+        images.update(Some(NEW), &open, NOW);
+        images.update(Some(NEW), &WantedTiles::default(), NOW);
+        assert_some_eq!(images.shown(), NEW);
     }
 
     #[test]

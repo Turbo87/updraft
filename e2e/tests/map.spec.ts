@@ -798,6 +798,7 @@ test('keeps the list while the airspace details are open in the sheet', async ({
   await waitForSheet(list);
   let row = list.getByRole('link', { name: /Airspace 18/ });
   await row.scrollIntoViewIfNeeded();
+  await waitForScroll(list);
   let rowBox = await row.boundingBox();
 
   for (let back of ['header', 'system']) {
@@ -923,6 +924,17 @@ async function waitForSheet(sheet: Locator) {
   await sheet.evaluate((element) =>
     Promise.all(element.getAnimations().map((animation) => animation.finished)),
   );
+}
+
+/** Waits until the header of the sheet has its final size after a scroll of the list. */
+async function waitForScroll(sheet: Locator) {
+  await sheet.evaluate(async (element) => {
+    // The browser sends the scroll event before the next animation frame.
+    await new Promise(requestAnimationFrame);
+    await Promise.all(
+      element.getAnimations({ subtree: true }).map((animation) => animation.finished),
+    );
+  });
 }
 
 test('fits the camera to the airspace while its details are open', async ({ page, app }) => {

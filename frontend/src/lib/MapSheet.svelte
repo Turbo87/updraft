@@ -45,6 +45,13 @@
      * not scroll resets it to 0.
      */
     scrollTop?: number;
+    /**
+     * The height of the header area while the header is not compact, in CSS
+     * pixels. The sheet sets it while the header is not compact. A new sheet
+     * that starts with a compact header needs it to restore a `scrollTop` near
+     * the end of the list.
+     */
+    expandedHeaderHeight?: number;
   };
 
   let {
@@ -55,6 +62,7 @@
     actions,
     onCoveredArea,
     scrollTop = $bindable(0),
+    expandedHeaderHeight = $bindable(0),
   }: Props = $props();
 
   let screenWidth = $state(0);
@@ -139,13 +147,14 @@
   /** The list scroll distance in CSS pixels that makes the header compact. */
   const SCROLLED_THRESHOLD = 8;
   const compact = $derived(scrollTop > SCROLLED_THRESHOLD && scrollable);
-  /** The last height of the header area while it was not compact. */
-  let expandedTopHeight = $state(0);
   $effect(() => {
-    if (!compact) expandedTopHeight = topHeight;
+    if (!compact) expandedHeaderHeight = topHeight;
   });
   /** The height that the list area has while the header is not compact. */
-  const expandedListHeight = $derived(topHeight + listHeight - expandedTopHeight);
+  const expandedListHeight = $derived(topHeight + listHeight - expandedHeaderHeight);
+  const endSpaceHeight = $derived(
+    `max(100% - ${expandedListHeight}px, ${expandedHeaderHeight - topHeight}px)`,
+  );
 
   /** The vertical distance in CSS pixels before a touch or mouse movement becomes a drag. */
   const DRAG_THRESHOLD = 8;
@@ -298,7 +307,7 @@
     >
       {@render children()}
       {#if compact}
-        <div class="end-space" style:height={`calc(100% - ${expandedListHeight}px)`}></div>
+        <div class="end-space" style:height={endSpaceHeight}></div>
       {/if}
     </div>
     {#if actions}
@@ -457,6 +466,9 @@
    * so the scroll range stays the same. Otherwise, a list with a small overflow
    * would fit completely and scroll back to its top, and the header would grow
    * again. A height from a measurement would come one frame too late.
+   *
+   * A new sheet restores its scroll position before it measures its list area.
+   * There, only the measured header heights give the height in time.
    */
   .end-space {
     position: absolute;

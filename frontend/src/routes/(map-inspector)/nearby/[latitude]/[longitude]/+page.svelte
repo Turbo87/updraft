@@ -46,6 +46,7 @@
   label={m.nearby_heading()}
   bind:size={inspector.size}
   bind:scrollTop={inspector.listScrollTop}
+  bind:expandedHeaderHeight={inspector.listExpandedHeaderHeight}
   onCoveredArea={inspector.setInset}
   actions={inspector.position ? actions : undefined}
 >

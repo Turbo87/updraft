@@ -21,9 +21,15 @@ import app.tauri.Logger
 import app.tauri.plugin.Channel
 import kotlin.system.exitProcess
 
-internal fun foregroundServiceTypes(location: Boolean, spp: Boolean): Int =
-    (if (location) ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION else 0) or
-        (if (spp) ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE else 0)
+/**
+ * Returns the foreground service types for a session.
+ *
+ * The connected device type needs no permission from the pilot. It covers
+ * external devices on Bluetooth and on the network.
+ */
+internal fun foregroundServiceTypes(location: Boolean): Int =
+    ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE or
+        (if (location) ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION else 0)
 
 internal const val ACTION_SPP_ATTEMPT = "aero.updraft.mobile.SPP_ATTEMPT"
 internal const val ACTION_QUIT = "aero.updraft.mobile.QUIT"
@@ -67,8 +73,8 @@ internal class ForegroundServiceTypeState {
     var isForeground = false
         private set
 
-    fun activate(location: Boolean, spp: Boolean): Int {
-        current = current or foregroundServiceTypes(location, spp)
+    fun activate(location: Boolean): Int {
+        current = current or foregroundServiceTypes(location)
         return current
     }
 
@@ -136,8 +142,7 @@ class SessionService : Service() {
 
     private fun startSession(intent: Intent): Int {
         val location = intent.getBooleanExtra(EXTRA_LOCATION, false)
-        val spp = intent.getBooleanExtra(EXTRA_SPP, false)
-        val foregroundServiceTypes = foregroundServiceTypeState.activate(location, spp)
+        val foregroundServiceTypes = foregroundServiceTypeState.activate(location)
 
         val failure = doStartForeground(foregroundServiceTypes)
         if (failure != null) {
@@ -154,7 +159,7 @@ class SessionService : Service() {
     private fun startSppAttempt(connectionId: Long): Int {
         val request = sppAttemptRegistry.pending(connectionId) ?: return finishFailedSppStart()
         val failure = doStartForeground(
-            foregroundServiceTypeState.activate(location = false, spp = true)
+            foregroundServiceTypeState.activate(location = false)
         )
         if (failure != null) {
             sppAttemptRegistry.abandon(request)
@@ -349,7 +354,6 @@ class SessionService : Service() {
 
         private const val ACTION_START = "aero.updraft.mobile.SESSION_START"
         private const val EXTRA_LOCATION = "location"
-        private const val EXTRA_SPP = "spp"
         private const val EXTRA_SPP_CONNECTION_ID = "sppConnectionId"
         private const val NOTIFICATION_ID = 1
         private const val NOTIFICATION_CHANNEL_ID = "session"
@@ -402,16 +406,14 @@ class SessionService : Service() {
          * Starts a session that reports every fix on [fixes] and each quit
          * request from the notification on [quitRequests], calling
          * [onStarted] with the state of the internal GPS once the service is
-         * in the foreground, or with the reason it could not get there. The
-         * SPP flag reserves foreground support while attempts start separately
-         * through [startSppAttempt].
+         * in the foreground, or with the reason it could not get there. SPP
+         * attempts start separately through [startSppAttempt].
          */
         internal fun start(
             context: Context,
             fixes: Channel,
             quitRequests: Channel,
             location: Boolean,
-            spp: Boolean,
             onStarted: (Result<InternalGpsStatus>) -> Unit
         ) {
             startListener = onStarted
@@ -421,7 +423,6 @@ class SessionService : Service() {
             val intent = Intent(context, SessionService::class.java)
                 .setAction(ACTION_START)
                 .putExtra(EXTRA_LOCATION, location)
-                .putExtra(EXTRA_SPP, spp)
             try {
                 ContextCompat.startForegroundService(context, intent)
             } catch (e: IllegalStateException) {

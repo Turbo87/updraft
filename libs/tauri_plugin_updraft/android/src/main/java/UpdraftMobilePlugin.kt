@@ -35,7 +35,6 @@ internal sealed class StartupAction {
     object RequestNearbyDevices : StartupAction()
     object RequestNotifications : StartupAction()
     data class StartService(val sources: SourcePermissions) : StartupAction()
-    object Reject : StartupAction()
 }
 
 internal fun sourcePermissions(
@@ -74,13 +73,7 @@ internal fun startupAction(
             startupAction(StartupStage.Finalize, sources, notificationsGranted, sdkInt)
         }
     }
-    StartupStage.Finalize -> {
-        if (sources.location || sources.spp) {
-            StartupAction.StartService(sources)
-        } else {
-            StartupAction.Reject
-        }
-    }
+    StartupStage.Finalize -> StartupAction.StartService(sources)
 }
 
 @InvokeArg
@@ -214,7 +207,10 @@ class UpdraftMobilePlugin(activity: Activity) : Plugin(activity) {
     }
 
     /**
-     * Starts foreground support for every source the pilot permits.
+     * Starts a session after the permission prompts.
+     *
+     * The session also starts if the pilot denies every prompt, because TCP
+     * devices need no permission.
      *
      * Resolves with the [InternalGpsStatus] once the service is in the
      * foreground. SPP attempts start separately.
@@ -317,9 +313,7 @@ class UpdraftMobilePlugin(activity: Activity) : Plugin(activity) {
     /**
      * Starts the session whatever the pilot answered.
      *
-     * Refusing the notification only costs its visibility. A session with an
-     * available source still runs, so treating that refusal like either source
-     * permission would trade a working session for a visible one.
+     * Refusing the notification only costs its visibility.
      */
     @PermissionCallback
     fun notificationPermissionResult(invoke: Invoke) {
@@ -350,8 +344,6 @@ class UpdraftMobilePlugin(activity: Activity) : Plugin(activity) {
                     "notificationPermissionResult"
                 )
             is StartupAction.StartService -> startService(invoke, action.sources)
-            StartupAction.Reject ->
-                invoke.reject("location and Nearby Devices permissions are not granted", "permissionDenied")
         }
     }
 
@@ -361,8 +353,7 @@ class UpdraftMobilePlugin(activity: Activity) : Plugin(activity) {
             application,
             args.fixes,
             args.quitRequests,
-            sources.location,
-            sources.spp
+            sources.location
         ) { result ->
             result.fold(
                 onSuccess = { invoke.resolve(it.toJsObject()) },

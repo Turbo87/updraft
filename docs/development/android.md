@@ -25,9 +25,15 @@ the lifecycle and generated-project checks that depend on those versions.
 
 ## Foreground session
 
-Updraft starts `SessionService` while an activity is visible. The service can
-use the `location` and `connectedDevice` foreground-service types. It displays
-one ongoing low-priority notification.
+Updraft starts `SessionService` while an activity is visible. The service
+always uses the `connectedDevice` foreground-service type. It adds the `location`
+type if the pilot allows location. It displays one ongoing low-priority
+notification.
+
+The session starts whatever the pilot answers to the permission prompts. Android
+14 and later allow the `connectedDevice` type only with one of several
+permissions. `CHANGE_NETWORK_STATE` is one of them, and it needs no prompt. The
+app does not change the network state.
 
 The service holds one non-reference-counted partial wake lock for the active
 session. The lock keeps the CPU scheduled while the screen is off. The service

@@ -157,8 +157,7 @@ impl<R: Runtime> UpdraftMobile<R> {
     ///
     /// # Errors
     ///
-    /// Fails if the pilot denies both location and Nearby Devices, or if Android
-    /// refuses the foreground service.
+    /// Fails if Android refuses the foreground service.
     pub fn start_session(
         &self,
         fixes: Channel,

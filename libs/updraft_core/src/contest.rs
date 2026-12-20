@@ -1,6 +1,8 @@
 use crate::position_jump::{PositionCheck, PositionJumpCheck};
-use crate::topic::{ClosingRoute, ContestScore, HomeProjection, LatLon, ProjectedRoute};
-use crate::topic::{Contest, ContestResult, ContestRoute, ContestRouteKind, ContestRoutePoint};
+use crate::topic::{
+    ClosingRoute, Contest, ContestPart, ContestResult, ContestRoute, ContestRouteKind,
+    ContestRoutePoint, ContestScore, ContestScores, HomeProjection, LatLon, ProjectedRoute,
+};
 use crate::{GlideSnapshot, Sample, UtcInstant};
 use aeroscore::{
     AreaBonus, ContestOptimizer, DmstFreeRoute, FinalGlide, Fix, Line, OutAndReturn,
@@ -78,8 +80,24 @@ pub enum ScoreStart {
     At(UtcInstant),
 }
 
+/// A time with a running engine. Its distance does not count for the contest scores.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct EngineRun {
+    /// The fixes up to this time still count.
+    pub start: UtcInstant,
+    /// The fixes from this time on count again. This is `None` while the engine runs.
+    pub stop: Option<UtcInstant>,
+}
+
+impl EngineRun {
+    /// Returns whether the time is after the start and not after the stop.
+    fn contains(&self, utc: UtcInstant) -> bool {
+        utc > self.start && self.stop.is_none_or(|stop| utc <= stop)
+    }
+}
+
 /// The part of the flight recording that the contest scores use.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct ScoredFlight {
     /// The sample at the takeoff of the latest flight. Its UTC is the published
     /// [`FlightState::takeoff`](crate::FlightState::takeoff).
@@ -87,6 +105,8 @@ pub struct ScoredFlight {
     /// This is `None` until a takeoff is confirmed, and after a start in the air.
     pub takeoff: Option<Sample>,
     pub start: ScoreStart,
+    /// The confirmed engine runs of the recording in time order, also before the start.
+    pub engine_runs: Vec<EngineRun>,
 }
 
 /// Finds the contest routes and scores of one flight recording.
@@ -97,10 +117,11 @@ pub struct ScoredFlight {
 ///
 /// The scorer does not use a sample without an altitude. It holds back a sample
 /// that no glider can reach until [`PositionJumpCheck`] accepts or drops its
-/// position. A confirmed position jump divides the flight into sections. A route
-/// never contains fixes of two sections, so the jump gives no distance.
+/// position. A confirmed position jump and an [`EngineRun`] divide the flight into
+/// sections. A route never contains fixes of two sections, so they give no distance.
 ///
-/// The [`ScoreStart`] can change at any time, because the scorer keeps all samples.
+/// The [`ScoreStart`] and the engine runs can change at any time, because the scorer
+/// keeps all samples.
 #[derive(Debug, Default)]
 pub struct ContestScorer {
     first: Option<Sample>,
@@ -110,6 +131,7 @@ pub struct ContestScorer {
     /// All samples with an accepted position, also before the start.
     samples: Vec<ScoredSample>,
     start: ScoreStart,
+    engine_runs: Vec<EngineRun>,
     /// The sections from the start on.
     sections: Vec<Section>,
 }
@@ -169,6 +191,20 @@ impl ContestScorer {
             return;
         }
         self.start = start;
+        self.divide();
+    }
+
+    /// Changes the engine runs that divide the flight. This also applies to later samples.
+    pub fn split_at(&mut self, engine_runs: Vec<EngineRun>) {
+        if self.engine_runs == engine_runs {
+            return;
+        }
+        self.engine_runs = engine_runs;
+        self.divide();
+    }
+
+    /// Creates the sections again from all samples.
+    fn divide(&mut self) {
         self.sections.clear();
         for index in 0..self.samples.len() {
             self.score(self.samples[index]);
@@ -193,7 +229,16 @@ impl ContestScorer {
             ScoreStart::NewestFix => self.sections.clear(),
             _ => {}
         }
-        if sample.follows_jump || self.sections.is_empty() {
+        let mut engine_runs = self.engine_runs.iter().rev();
+        let engine_run = engine_runs.find(|run| run.contains(sample.utc));
+        if let Some(run) = engine_run {
+            // The newest fix replaces the fix before it, so the engine run has no distance. The
+            // fix at the stop stays and starts the next section.
+            let in_run = |utc: &UtcInstant| *utc > run.start;
+            self.sections
+                .pop_if(|section| section.utc.first().is_none_or(in_run));
+        }
+        if engine_run.is_some() || sample.follows_jump || self.sections.is_empty() {
             self.sections.push(Section::default());
         }
         let section = self.sections.last_mut().expect("a section was added");
@@ -240,11 +285,17 @@ impl ContestScorer {
         let current = solved.last()?;
         let closing_route =
             |route: Option<aeroscore::ClosingRoute>| route.map(|route| current.closing(&route));
+        let current_part = (solved.len() > 1).then(|| ContestPart {
+            start: current.utc[0].unix_milliseconds(),
+            scores: best_scores(std::slice::from_ref(current)),
+        });
         Some(ContestResult {
+            last_fix: last_fix.unix_milliseconds(),
+            best: best_scores(&solved),
+            current_part,
             home_projection: home.and_then(|routes| current.home_projection(routes)),
             closing_triangle: closing_route(closing.triangle),
             closing_out_and_return: closing_route(closing.out_and_return),
-            ..result(&solved, last_fix)
         })
     }
 }
@@ -491,8 +542,8 @@ impl RouteList {
     }
 }
 
-/// Returns the routes and the scores, without the projections.
-fn result(sections: &[SolvedSection<'_>], last_fix: UtcInstant) -> ContestResult {
+/// Returns the best routes and scores of the sections.
+fn best_scores(sections: &[SolvedSection<'_>]) -> ContestScores {
     let mut best: Vec<ContestRoute> = Vec::new();
     for route in sections.iter().flat_map(SolvedSection::routes) {
         match best.iter_mut().find(|best| best.kind == route.kind) {
@@ -524,8 +575,7 @@ fn result(sections: &[SolvedSection<'_>], last_fix: UtcInstant) -> ContestResult
     let weglide_speed = score(|section| section.weglide_speed());
     let dmst_speed = score(|section| section.dmst_speed());
     let speed_olc = score(|section| section.speed_olc());
-    ContestResult {
-        last_fix: last_fix.unix_milliseconds(),
+    ContestScores {
         routes: routes.0,
         weglide_free,
         dmst_free,
@@ -533,9 +583,6 @@ fn result(sections: &[SolvedSection<'_>], last_fix: UtcInstant) -> ContestResult
         weglide_speed,
         dmst_speed,
         speed_olc,
-        home_projection: None,
-        closing_triangle: None,
-        closing_out_and_return: None,
     }
 }
 

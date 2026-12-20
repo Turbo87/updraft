@@ -7,8 +7,8 @@
 //! for the sensor, and a broken sensor can give a constant 0.
 
 use super::{Fix, MAX_GAP, seconds_between};
-use crate::UtcInstant;
 use crate::topic::{EngineRunning, FlightStateStatus};
+use crate::{EngineRun, UtcInstant};
 
 // All times are in seconds, and all speeds in meters per second.
 
@@ -40,6 +40,8 @@ pub struct EngineDetection {
     last_audible: Option<UtcInstant>,
     /// The end of the last confirmed engine run.
     stopped: Option<UtcInstant>,
+    /// All confirmed engine runs, also before a time without a noise level.
+    runs: Vec<EngineRun>,
 }
 
 /// A time with a high noise level.
@@ -57,7 +59,11 @@ impl EngineDetection {
         let utc = fix.sample.utc;
         let is_outdated = |last| seconds_between(last, utc) > MAX_GAP;
         if self.last.is_some_and(is_outdated) {
-            *self = Self::default();
+            self.end_noise();
+            *self = Self {
+                runs: std::mem::take(&mut self.runs),
+                ..Self::default()
+            };
         }
         let Some(level) = fix.sample.engine_noise_level else {
             return;
@@ -78,6 +84,10 @@ impl EngineDetection {
             if level >= START_LEVEL {
                 noise.last_loud = utc;
                 noise.run = noise.run_at(fix);
+                if noise.run == Some(FlightStateStatus::Confirmed) {
+                    let start = noise.start.sample.utc;
+                    self.runs.push(EngineRun { start, stop: None });
+                }
             } else {
                 self.noise = None;
             }
@@ -88,8 +98,21 @@ impl EngineDetection {
         {
             // With a long fix interval, a single quiet level can be a moment with less power.
             self.stopped = Some(noise.last_loud);
-            self.noise = None;
+            self.end_noise();
         }
+    }
+
+    /// Ends the noise. A confirmed engine run then stops at the last loud fix.
+    fn end_noise(&mut self) {
+        let last_loud = self.noise.take().map(|noise| noise.last_loud);
+        if let Some(run) = self.runs.last_mut().filter(|run| run.stop.is_none()) {
+            run.stop = last_loud;
+        }
+    }
+
+    /// Returns all confirmed engine runs in time order.
+    pub fn confirmed_runs(&self) -> &[EngineRun] {
+        &self.runs
     }
 
     /// Returns the start and the status of the present engine run.

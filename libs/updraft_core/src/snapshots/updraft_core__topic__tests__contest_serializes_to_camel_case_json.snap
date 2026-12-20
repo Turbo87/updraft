@@ -8,48 +8,80 @@ expression: topic
     "recordingStart": 1767268800000,
     "result": {
       "lastFix": 1767268860000,
-      "routes": [
-        {
-          "kind": "freeDistance5Turnpoints",
-          "distanceMeters": 1400.0,
-          "points": [
-            {
-              "unixMilliseconds": 1767268800000,
-              "position": {
-                "latitudeDegrees": 50.0,
-                "longitudeDegrees": 6.0
+      "best": {
+        "routes": [
+          {
+            "kind": "freeDistance5Turnpoints",
+            "distanceMeters": 1400.0,
+            "points": [
+              {
+                "unixMilliseconds": 1767268800000,
+                "position": {
+                  "latitudeDegrees": 50.0,
+                  "longitudeDegrees": 6.0
+                }
               }
-            }
+            ]
+          }
+        ],
+        "weglideFree": {
+          "points": 1.4,
+          "routes": [
+            0
           ]
+        },
+        "dmstFree": {
+          "points": 0.0,
+          "routes": []
+        },
+        "olcPlus": {
+          "points": 1.4,
+          "routes": [
+            0
+          ]
+        },
+        "weglideSpeed": {
+          "points": 0.0,
+          "routes": []
+        },
+        "dmstSpeed": {
+          "points": 0.0,
+          "routes": []
+        },
+        "speedOlc": {
+          "points": 0.0,
+          "routes": []
         }
-      ],
-      "weglideFree": {
-        "points": 1.4,
-        "routes": [
-          0
-        ]
       },
-      "dmstFree": {
-        "points": 0.0,
-        "routes": []
-      },
-      "olcPlus": {
-        "points": 1.4,
-        "routes": [
-          0
-        ]
-      },
-      "weglideSpeed": {
-        "points": 0.0,
-        "routes": []
-      },
-      "dmstSpeed": {
-        "points": 0.0,
-        "routes": []
-      },
-      "speedOlc": {
-        "points": 0.0,
-        "routes": []
+      "currentPart": {
+        "start": 1767268800000,
+        "scores": {
+          "routes": [],
+          "weglideFree": {
+            "points": 0.0,
+            "routes": []
+          },
+          "dmstFree": {
+            "points": 0.0,
+            "routes": []
+          },
+          "olcPlus": {
+            "points": 0.0,
+            "routes": []
+          },
+          "weglideSpeed": {
+            "points": 0.0,
+            "routes": []
+          },
+          "dmstSpeed": {
+            "points": 0.0,
+            "routes": []
+          },
+          "speedOlc": {
+            "points": 0.0,
+            "routes": []
+          }
+        }
       },
       "homeProjection": {
         "levelDistanceMeters": 500.0,

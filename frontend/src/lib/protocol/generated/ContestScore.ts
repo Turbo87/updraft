@@ -10,6 +10,6 @@ export type ContestScore = {
 points: number, 
 /**
  * The routes that give the points, as indices into
- * [`ContestResult::routes`] that count from 0.
+ * [`ContestScores::routes`] that count from 0.
  */
 routes: Array<number>, };

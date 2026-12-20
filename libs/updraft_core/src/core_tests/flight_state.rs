@@ -1,10 +1,11 @@
 use super::super::*;
 use super::support::*;
 use crate::{
-    Airborne, FlightState, FlightStateStatus, GetScoredFlight, RecordedSample, RestoreRecording,
-    Sample, ScoreStart, ScoredFlight, StartNewFlight, StoredSample, TurnValue,
+    Airborne, AircraftChange, ChangeAircraft, Drive, Engine, FlightState, FlightStateStatus,
+    GetScoredFlight, RecordedSample, RestoreRecording, Sample, ScoreStart, ScoredFlight,
+    StartNewFlight, StoredSample, TurnValue,
 };
-use claims::{assert_none, assert_some, assert_some_eq};
+use claims::{assert_none, assert_ok, assert_some, assert_some_eq};
 use updraft_units::EllipsoidAltitude;
 
 /// 2026-01-01T12:00:00Z
@@ -40,6 +41,19 @@ const PARTS: &[(i64, f64, f64, f64)] = &[
 
 /// The engine runs during the first parts of [`PARTS`] up to this time in seconds.
 const ENGINE_STOP: usize = 50;
+
+/// Returns a core whose scores use the detected engine runs. The example aircraft has no engine.
+fn core_with_engine() -> Core {
+    let mut core = Core::new(SettingsSnapshot::default());
+    let drive = Drive::Petrol;
+    let engine = Some(Engine::SelfLaunch { drive });
+    let change = ChangeAircraft {
+        aircraft_id: core.aircraft.active_aircraft_id(),
+        change: AircraftChange::Engine { engine },
+    };
+    assert_ok!(core.apply(change, at(0)).response);
+    core
+}
 
 fn flight_state(core: &Core) -> Option<FlightState> {
     let mut topics = core.topics().into_iter();
@@ -96,7 +110,7 @@ fn record(
 
 #[test]
 fn restart_after_any_sample_gives_the_state_of_an_uninterrupted_run() {
-    let mut core = Core::new(SettingsSnapshot::default());
+    let mut core = core_with_engine();
     let (mut utc, mut north, mut east, mut altitude) = (UTC, 0., 0., 100.);
     let mut track = 0_f64;
     let mut samples = Vec::new();
@@ -157,6 +171,7 @@ fn restart_after_any_sample_gives_the_state_of_an_uninterrupted_run() {
         release.is_some_and(|utc| flight.start == ScoreStart::At(utc))
     };
     assert!(states.iter().flatten().zip(&flights).any(starts_at_release));
+    assert!(flights.iter().any(|flight| !flight.engine_runs.is_empty()));
     for (state, flight) in states.iter().flatten().zip(&flights) {
         let mut recorded = samples.iter().map(|stored| stored.sample);
         let expected =
@@ -167,7 +182,7 @@ fn restart_after_any_sample_gives_the_state_of_an_uninterrupted_run() {
     for count in 1..=samples.len() {
         let (stored, later) = samples.split_at(count);
         let last_utc = stored[count - 1].sample.utc;
-        let mut restarted = Core::new(SettingsSnapshot::default());
+        let mut restarted = core_with_engine();
         let restore = RestoreRecording {
             samples: stored.to_vec(),
             stored_utc: Some(last_utc),

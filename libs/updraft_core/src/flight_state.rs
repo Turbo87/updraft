@@ -215,6 +215,7 @@ impl FlightStateDetection {
         ScoredFlight {
             takeoff: self.takeoff,
             start,
+            engine_runs: self.engine.confirmed_runs().to_vec(),
         }
     }
 

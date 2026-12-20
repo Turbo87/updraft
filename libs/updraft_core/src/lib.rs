@@ -50,7 +50,7 @@ pub use climb::{ClimbEstimates, Velocity};
 pub use connection::{
     ConnectionSpec, ConnectionState, ExternalDeviceId, STANDARD_SPP_SERVICE_UUID,
 };
-pub use contest::{ContestScorer, HomeGlide, ScoreStart, ScoredFlight};
+pub use contest::{ContestScorer, EngineRun, HomeGlide, ScoreStart, ScoredFlight};
 pub use core::*;
 pub use decoder::Decoder;
 pub use effect::Effect;
@@ -83,8 +83,8 @@ pub use settings::{
 pub use signal_state::SignalState;
 pub use time::Timestamp;
 pub use topic::{
-    Airborne, AltitudeInstrument, ClosingRoute, Contest, ContestResult, ContestRoute,
-    ContestRouteKind, ContestRoutePoint, ContestScore, DerivedAltitudeInstruments,
+    Airborne, AltitudeInstrument, ClosingRoute, Contest, ContestPart, ContestResult, ContestRoute,
+    ContestRouteKind, ContestRoutePoint, ContestScore, ContestScores, DerivedAltitudeInstruments,
     DerivedBankInstruments, DerivedHeadingInstruments, DerivedInstruments, EngineRunning,
     FigureEight, FixTime as PublishedFixTime, FlightState, FlightStateStatus, GpsInstruments,
     HomeProjection, Instruments, LatLon, LaunchInProgress, LaunchMethod, LaunchMethodValue,

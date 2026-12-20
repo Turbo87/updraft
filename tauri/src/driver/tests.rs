@@ -5,7 +5,7 @@ use crate::terrain::{
     Terrain,
     tests::{elevation_webp, write_terrain},
 };
-use crate::test_support::spawn_driver;
+use crate::test_support::{example_aircraft, spawn_driver};
 use crate::values_of_the_day::ValuesOfTheDayFile;
 use approx::assert_abs_diff_eq;
 use claims::{assert_ge, assert_ok, assert_some, assert_some_eq};
@@ -20,11 +20,11 @@ use tokio::sync::{mpsc, oneshot};
 use tokio::time::timeout;
 use updraft_airspace::AirspaceDataset;
 use updraft_core::{
-    AddExternalDevice, AirspaceLoadError, AirspaceSource, AirspaceState, AirspaceStatus, Bytes,
-    ChangeSetting, ConnectionSpec, ContestResult, DeleteExternalDevice, EditExternalDevice,
-    ExternalDeviceConfig, ExternalDeviceId, Fix, GetScoredFlight, InternalGps, LatLon, Locale,
-    PublishedExternalDevice, Sample, SetExternalDeviceEnabled, SettingsSnapshot, Topic,
-    TrafficUpdate, UtcInstant,
+    AddExternalDevice, AircraftChange, AirspaceLoadError, AirspaceSource, AirspaceState,
+    AirspaceStatus, Bytes, ChangeSetting, ConnectionSpec, ContestResult, DeleteExternalDevice,
+    Drive, EditExternalDevice, Engine, ExternalDeviceConfig, ExternalDeviceId, Fix,
+    GetScoredFlight, InternalGps, LatLon, Locale, PublishedExternalDevice, Sample,
+    SetExternalDeviceEnabled, SettingsSnapshot, Topic, TrafficUpdate, UtcInstant,
 };
 use updraft_units::{EllipsoidAltitude, Length, MslAltitude, Speed};
 
@@ -553,7 +553,15 @@ async fn restored_contest_result(samples: &[StoredSample]) -> ContestResult {
         stored_utc: Some(device_utc()),
     };
     let (worker, record) = ContestWorker::new(&recording);
+    // The example aircraft has no engine, so its scores ignore engine runs.
+    let mut aircraft = example_aircraft();
+    let engine = Some(Engine::SelfLaunch {
+        drive: Drive::Petrol,
+    });
+    let change = AircraftChange::Engine { engine };
+    assert_ok!(aircraft.change(aircraft.active_aircraft_id(), change));
     let state = StoredState {
+        aircraft,
         recording,
         ..StoredState::default()
     };
@@ -578,11 +586,12 @@ async fn restored_contest_result(samples: &[StoredSample]) -> ContestResult {
     result.expect("the result within the timeout")
 }
 
-#[tokio::test(flavor = "multi_thread")]
-async fn restored_contest_score_starts_at_the_release() {
+/// Flies to the north. Each part has a duration in seconds, a speed and a climb rate in m/s, and an
+/// engine noise level.
+fn flown_samples(parts: &[(usize, f64, f64, u16)]) -> Vec<StoredSample> {
     let mut samples = Vec::new();
     let (mut utc, mut north, mut altitude) = (0, 0., 500.);
-    let mut fly = |seconds: usize, speed: f64, climb: f64| {
+    for &(seconds, speed, climb, engine_noise_level) in parts {
         for _ in 0..seconds {
             utc += 1_000;
             north += speed;
@@ -592,21 +601,31 @@ async fn restored_contest_score_starts_at_the_release() {
             stored.sample.position = updraft_geo::LatLon::from_degrees(50. + north / 111_195., 6.);
             stored.sample.altitude_msl = Some(MslAltitude::new(Length::from_meters(altitude)));
             stored.sample.vertical_speed = Some(Speed::from_meters_per_second(climb));
+            stored.sample.engine_noise_level = Some(engine_noise_level);
             samples.push(stored);
         }
-        samples.len()
-    };
-    fly(20, 0., 0.);
-    let release = fly(200, 36., 2.5);
-    fly(120, 27., -0.8);
+    }
+    samples
+}
 
-    let in_launch = restored_contest_result(&samples[..release]).await;
-    assert_eq!(in_launch.routes, []);
+#[tokio::test(flavor = "multi_thread")]
+async fn restored_contest_score_starts_at_the_release() {
+    let samples = flown_samples(&[(20, 0., 0., 20), (200, 36., 2.5, 20), (120, 27., -0.8, 20)]);
+    let in_launch = restored_contest_result(&samples[..220]).await;
+    assert_eq!(in_launch.best.routes, []);
 
     let after_release = restored_contest_result(&samples).await;
-    let start = after_release.routes[0].points[0].unix_milliseconds;
+    let start = after_release.best.routes[0].points[0].unix_milliseconds;
     // The tow ends at 220 s. The detected release is the last fix without a sign of it.
     assert_eq!(start, 224_000);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn restored_contest_score_is_divided_by_an_engine_run() {
+    let tow = [(20, 0., 0., 20), (200, 36., 2.5, 20), (120, 27., -0.8, 20)];
+    let engine_run = [(60, 27., 2., 900), (60, 27., -0.8, 20)];
+    let result = restored_contest_result(&flown_samples(&[&tow[..], &engine_run].concat())).await;
+    assert_eq!(assert_some!(result.current_part).start, 400_000);
 }
 
 /// A sample that ended more than 3 h before any test run.

@@ -53,6 +53,21 @@ pub struct Fix {
     pub received_at_nanos: u64,
 }
 
+/// The state of the internal GPS after a session start.
+///
+/// `InternalGpsStatus.kt` sends it. A change of the fields must include both files.
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq)]
+#[serde(tag = "status", rename_all = "camelCase", deny_unknown_fields)]
+pub enum InternalGpsStatus {
+    Running,
+    /// The pilot did not allow precise location.
+    PermissionDenied,
+    /// Android could not start the receiver, for example because the device has none.
+    Unavailable {
+        reason: String,
+    },
+}
+
 /// The network that Android currently uses for the requests of the app.
 ///
 /// `NetworkSource.kt` sends these reports. A change of the fields must include both files.
@@ -109,7 +124,7 @@ impl SppConnectionId {
 
 #[cfg(test)]
 mod tests {
-    use super::{BondedBluetoothDevices, DefaultNetwork, SppEvent};
+    use super::{BondedBluetoothDevices, DefaultNetwork, InternalGpsStatus, SppEvent};
     use claims::{assert_err, assert_ok};
     use tauri::ipc::InvokeResponseBody;
 
@@ -141,6 +156,29 @@ mod tests {
         .deserialize::<BondedBluetoothDevices>();
 
         result.expect_err("unknown bonded-device fields should be rejected");
+    }
+
+    #[test]
+    fn internal_gps_states_use_a_tagged_camel_case_contract() {
+        let states = [
+            r#"{"status":"running"}"#,
+            r#"{"status":"permissionDenied"}"#,
+            r#"{"status":"unavailable","reason":"provider doesn't exist: gps"}"#,
+        ]
+        .map(|payload| {
+            let body = InvokeResponseBody::Json(payload.to_owned());
+            assert_ok!(body.deserialize::<InternalGpsStatus>())
+        });
+
+        let unavailable = InternalGpsStatus::Unavailable {
+            reason: "provider doesn't exist: gps".to_owned(),
+        };
+        let expected = [
+            InternalGpsStatus::Running,
+            InternalGpsStatus::PermissionDenied,
+            unavailable,
+        ];
+        assert_eq!(states, expected);
     }
 
     fn event(payload: &str) -> SppEvent {

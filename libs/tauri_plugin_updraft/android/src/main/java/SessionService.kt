@@ -139,15 +139,15 @@ class SessionService : Service() {
         val spp = intent.getBooleanExtra(EXTRA_SPP, false)
         val foregroundServiceTypes = foregroundServiceTypeState.activate(location, spp)
 
-        val failure = doStartForeground(foregroundServiceTypes) ?: startFixes(location)
+        val failure = doStartForeground(foregroundServiceTypes)
         if (failure != null) {
-            reportStart(failure)
+            reportStart(Result.failure(failure))
             stopSelf()
             return START_NOT_STICKY
         }
 
         acquireWakeLock()
-        reportStart(null)
+        reportStart(Result.success(startInternalGps(location, ::startFixes)))
         return START_STICKY
     }
 
@@ -214,15 +214,13 @@ class SessionService : Service() {
 
     /**
      * Points the receiver at the channel the plugin left behind, returning the
-     * reason it could not, so a session that can never report a fix fails the
-     * call that asked for it rather than looking like a receiver with no
-     * signal.
+     * reason it could not.
+     *
+     * The session continues without the receiver, because external devices do
+     * not need it. The caller reports the reason, so that the failure does not
+     * look like a receiver with no signal.
      */
-    private fun startFixes(location: Boolean): Exception? {
-        if (!location) {
-            return null
-        }
-
+    private fun startFixes(): Exception? {
         gps?.stop()
         gps = null
 
@@ -334,15 +332,16 @@ class SessionService : Service() {
         wakeLock = null
     }
 
-    private fun reportStart(failure: Exception?) {
+    private fun reportStart(result: Result<InternalGpsStatus>) {
         val listener = startListener
         startListener = null
         // Without a listener the failure has nowhere else to go: the service
         // was started by something other than the plugin.
+        val failure = result.exceptionOrNull()
         if (failure != null && listener == null) {
             Logger.error(TAG, "Could not start in the foreground", failure)
         }
-        listener?.invoke(failure)
+        listener?.invoke(result)
     }
 
     companion object {
@@ -377,7 +376,7 @@ class SessionService : Service() {
          * `onStartCommand` has run.
          */
         @Volatile
-        private var startListener: ((Exception?) -> Unit)? = null
+        private var startListener: ((Result<InternalGpsStatus>) -> Unit)? = null
 
         /**
          * The channel the service reports its fixes on.
@@ -402,18 +401,18 @@ class SessionService : Service() {
         /**
          * Starts a session that reports every fix on [fixes] and each quit
          * request from the notification on [quitRequests], calling
-         * [onStarted] with null once the service is in the foreground and its
-         * permitted Location source has started, or with the reason it could
-         * not get there. The SPP flag reserves foreground support while
-         * attempts start separately through [startSppAttempt].
+         * [onStarted] with the state of the internal GPS once the service is
+         * in the foreground, or with the reason it could not get there. The
+         * SPP flag reserves foreground support while attempts start separately
+         * through [startSppAttempt].
          */
-        fun start(
+        internal fun start(
             context: Context,
             fixes: Channel,
             quitRequests: Channel,
             location: Boolean,
             spp: Boolean,
-            onStarted: (Exception?) -> Unit
+            onStarted: (Result<InternalGpsStatus>) -> Unit
         ) {
             startListener = onStarted
             this.fixes = fixes
@@ -427,7 +426,7 @@ class SessionService : Service() {
                 ContextCompat.startForegroundService(context, intent)
             } catch (e: IllegalStateException) {
                 startListener = null
-                onStarted(e)
+                onStarted(Result.failure(e))
             }
         }
 

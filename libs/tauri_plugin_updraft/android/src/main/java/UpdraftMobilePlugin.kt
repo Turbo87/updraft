@@ -216,8 +216,8 @@ class UpdraftMobilePlugin(activity: Activity) : Plugin(activity) {
     /**
      * Starts foreground support for every source the pilot permits.
      *
-     * Resolves once the service is in the foreground and its requested
-     * Location source has initialized. SPP attempts start separately.
+     * Resolves with the [InternalGpsStatus] once the service is in the
+     * foreground. SPP attempts start separately.
      */
     @Command
     fun startSession(invoke: Invoke) {
@@ -363,12 +363,11 @@ class UpdraftMobilePlugin(activity: Activity) : Plugin(activity) {
             args.quitRequests,
             sources.location,
             sources.spp
-        ) { failure ->
-            if (failure == null) {
-                invoke.resolve()
-            } else {
-                invoke.reject(failure.toString(), "serviceStartFailed")
-            }
+        ) { result ->
+            result.fold(
+                onSuccess = { invoke.resolve(it.toJsObject()) },
+                onFailure = { invoke.reject(it.toString(), "serviceStartFailed") }
+            )
         }
     }
 

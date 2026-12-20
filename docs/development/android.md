@@ -38,8 +38,10 @@ session state. The service stops itself instead of keeping a notification and
 wake lock for a session that it cannot resume.
 
 Foreground-service startup reports success only after the service enters the
-foreground and starts the requested source. A security or lifecycle failure is
-returned to the Rust caller.
+foreground. A security or lifecycle failure is returned to the Rust caller.
+
+The session also runs without internal GNSS, because external devices do not
+need it. The start returns the reason, and the Rust shell logs it.
 
 ## Quit
 

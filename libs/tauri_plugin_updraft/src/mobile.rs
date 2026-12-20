@@ -152,7 +152,18 @@ impl<R: Runtime> UpdraftMobile<R> {
     /// The Quit action of the session notification sends a message on
     /// `quit_requests`. The platform then expects the caller to run its quit
     /// sequence and to call [`Self::quit()`].
-    pub fn start_session(&self, fixes: Channel, quit_requests: Channel) -> crate::Result<()> {
+    ///
+    /// The session also runs if the internal GPS does not.
+    ///
+    /// # Errors
+    ///
+    /// Fails if the pilot denies both location and Nearby Devices, or if Android
+    /// refuses the foreground service.
+    pub fn start_session(
+        &self,
+        fixes: Channel,
+        quit_requests: Channel,
+    ) -> crate::Result<crate::InternalGpsStatus> {
         self.0
             .run_mobile_plugin(
                 "startSession",

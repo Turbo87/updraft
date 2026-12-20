@@ -18,8 +18,15 @@ impl<R: Runtime> UpdraftMobile<R> {
         Ok(crate::BondedBluetoothDevices::Unsupported)
     }
 
-    pub fn start_session(&self, _fixes: Channel, _quit_requests: Channel) -> crate::Result<()> {
-        Ok(())
+    /// Reports that the desktop app has no internal GPS.
+    pub fn start_session(
+        &self,
+        _fixes: Channel,
+        _quit_requests: Channel,
+    ) -> crate::Result<crate::InternalGpsStatus> {
+        Ok(crate::InternalGpsStatus::Unavailable {
+            reason: "the desktop app does not use an internal GPS".to_owned(),
+        })
     }
 
     pub fn stop_session(&self) -> crate::Result<()> {

@@ -122,10 +122,28 @@ fn start_session<R: tauri::Runtime>(app: tauri::AppHandle<R>, fixes: tauri::ipc:
     });
     tauri::async_runtime::spawn_blocking(move || {
         match app.updraft_mobile().start_session(fixes, quit_requests) {
-            Ok(()) => tracing::info!("Background session started"),
+            Ok(gps) => {
+                tracing::info!("Background session started");
+                log_internal_gps(&gps);
+            }
             Err(error) => tracing::error!(%error, "Failed to start the background session"),
         }
     });
+}
+
+#[cfg(target_os = "android")]
+fn log_internal_gps(status: &tauri_plugin_updraft::InternalGpsStatus) {
+    use tauri_plugin_updraft::InternalGpsStatus;
+
+    match status {
+        InternalGpsStatus::Running => tracing::info!("Internal GPS started"),
+        InternalGpsStatus::PermissionDenied => {
+            tracing::info!("Internal GPS did not start because location access is not allowed");
+        }
+        InternalGpsStatus::Unavailable { reason } => {
+            tracing::warn!(%reason, "Internal GPS could not start");
+        }
+    }
 }
 
 /// Asks the platform plugin to report the default network to `state`.

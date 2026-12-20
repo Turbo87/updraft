@@ -11,7 +11,7 @@
 //! comes from the pressure altitude when a device supplies it, so it still shows a climb.
 
 use crate::topic::{Airborne, FlightState, FlightStateStatus, Turn};
-use crate::{StoredSample, UtcInstant};
+use crate::{Sample, StoredSample, UtcInstant};
 use std::collections::VecDeque;
 use updraft_geo::LatLon;
 
@@ -77,8 +77,7 @@ const MAX_GROUND_AGL: f64 = 200.;
 pub struct FlightStateDetection {
     /// The used samples of the last [`STILL_WITHOUT_ROLL`], without a gap.
     fixes: VecDeque<Fix>,
-    /// The UTC of the first sample.
-    first: Option<UtcInstant>,
+    first: Option<Sample>,
     /// The height of the last standstill on the ground, or the first height.
     ground_height: Option<f64>,
     moving: Option<Moving>,
@@ -91,17 +90,15 @@ pub struct FlightStateDetection {
     confirmed: Option<Phase>,
     /// The evidence for a change from the confirmed phase.
     provisional: Option<Phase>,
-    takeoff: Option<UtcInstant>,
+    /// The sample at the estimated liftoff.
+    takeoff: Option<Sample>,
     landing: Option<UtcInstant>,
     turn: turn::TurnDetection,
 }
 
 #[derive(Clone, Copy, Debug)]
 struct Fix {
-    utc: UtcInstant,
-    position: LatLon,
-    /// The fused altitude.
-    altitude: Option<f64>,
+    sample: Sample,
     /// The height for comparisons between fixes. It starts at the first altitude, and its
     /// absolute value drifts.
     height: Option<f64>,
@@ -110,27 +107,25 @@ struct Fix {
 /// A movement that can be a takeoff.
 #[derive(Clone, Copy, Debug)]
 struct Moving {
-    since: UtcInstant,
-    liftoff: Option<UtcInstant>,
+    since: Sample,
+    liftoff: Option<Sample>,
 }
 
 /// The time on the ground or in the air.
 #[derive(Clone, Copy, Debug)]
 struct Phase {
     airborne: bool,
-    since: UtcInstant,
+    since: Sample,
 }
 
 impl FlightStateDetection {
     /// Adds the next sample of the recording. Its UTC must be later than the UTC of the sample
     /// before it.
     pub fn observe(&mut self, stored: &StoredSample) {
-        let sample = &stored.sample;
-        let altitude = sample.altitude_msl.map(|it| it.into_inner().as_meters());
+        let sample = stored.sample;
+        let altitude = altitude_meters(&sample);
         let mut fix = Fix {
-            utc: sample.utc,
-            position: sample.position,
-            altitude,
+            sample,
             height: altitude,
         };
         if let Some(previous) = self.fixes.back() {
@@ -139,9 +134,10 @@ impl FlightStateDetection {
                 return;
             }
             let vertical_speed = sample.vertical_speed.filter(|_| interval <= MAX_GAP);
+            let previous_altitude = altitude_meters(&previous.sample);
             let climb = match vertical_speed {
                 Some(speed) => Some(speed.as_meters_per_second() * interval),
-                None => altitude.zip(previous.altitude).map(|(new, old)| new - old),
+                None => altitude.zip(previous_altitude).map(|(new, old)| new - old),
             };
             if let Some(height) = previous.height {
                 fix.height = Some(height + climb.unwrap_or(0.));
@@ -158,7 +154,7 @@ impl FlightStateDetection {
         let agl = altitude.zip(terrain).map(|(msl, terrain)| msl - terrain);
         let is_high = agl.is_some_and(|agl| agl > MAX_GROUND_AGL);
         if self.update_frozen(speed_before) || is_high {
-            self.excluded = Some(fix.utc);
+            self.excluded = Some(sample.utc);
         }
         let speed = self.speed();
         self.update_moving(&fix, speed);
@@ -174,12 +170,12 @@ impl FlightStateDetection {
         let confirmed = self.confirmed.zip(Some(FlightStateStatus::Confirmed));
         let airborne = provisional.or(confirmed).map(|(phase, status)| Airborne {
             value: phase.airborne,
-            since: phase.since.unix_milliseconds(),
+            since: phase.since.utc.unix_milliseconds(),
             status,
         });
         FlightState {
             airborne,
-            takeoff: self.takeoff.map(|utc| utc.unix_milliseconds()),
+            takeoff: self.takeoff.map(|it| it.utc.unix_milliseconds()),
             landing: self.landing.map(|utc| utc.unix_milliseconds()),
             turn: self.turn(),
         }
@@ -190,12 +186,12 @@ impl FlightStateDetection {
     fn turn(&self) -> Option<Turn> {
         let flight = self.confirmed.filter(|phase| phase.airborne)?;
         let mut turn = self.turn.state()?;
-        turn.since = turn.since.max(flight.since.unix_milliseconds());
+        turn.since = turn.since.max(flight.since.utc.unix_milliseconds());
         Some(turn)
     }
 
     fn remember(&mut self, fix: Fix) {
-        self.first.get_or_insert(fix.utc);
+        self.first.get_or_insert(fix.sample);
         self.ground_height = self.ground_height.or(fix.height);
         self.fixes.push_back(fix);
         while self.fixes.len() > 2 && self.fixes[1].seconds_until(&fix) >= STILL_WITHOUT_ROLL {
@@ -218,7 +214,7 @@ impl FlightStateDetection {
                 self.frozen = Some(*c);
             }
             self.frozen.take_if(|frozen| {
-                distance(frozen.position, c.position) > STILL_RADIUS
+                distance(frozen.sample.position, c.sample.position) > STILL_RADIUS
                     || frozen.seconds_until(c) > MAX_FROZEN
             });
         }
@@ -252,13 +248,13 @@ impl FlightStateDetection {
             self.moving = None;
             return;
         }
-        let since = self.speed_start().map_or(fix.utc, |start| start.utc);
+        let since = self.speed_start().map_or(fix.sample, |start| start.sample);
         let moving = self.moving.get_or_insert(Moving {
             since,
             liftoff: None,
         });
         if speed >= FAST_SPEED || rises {
-            moving.liftoff.get_or_insert(fix.utc);
+            moving.liftoff.get_or_insert(fix.sample);
         }
     }
 
@@ -284,7 +280,7 @@ impl FlightStateDetection {
         };
         let ground = Phase {
             airborne: false,
-            since: roll.map_or(start.utc, |fast| fast.utc),
+            since: roll.map_or(start.sample, |fast| fast.sample),
         };
         if duration >= confirmation {
             self.ground_height = fix.height;
@@ -304,8 +300,9 @@ impl FlightStateDetection {
     fn standstill_start(&self, newest: &Fix) -> Option<Fix> {
         let is_still = |fix: &&Fix| {
             let height = fix.height.zip(newest.height);
-            self.excluded.is_none_or(|excluded| fix.utc > excluded)
-                && distance(fix.position, newest.position) <= STILL_RADIUS
+            self.excluded
+                .is_none_or(|excluded| fix.sample.utc > excluded)
+                && distance(fix.sample.position, newest.sample.position) <= STILL_RADIUS
                 && height.is_none_or(|(a, b)| (a - b).abs() <= STILL_HEIGHT)
         };
         self.fixes.iter().rev().take_while(is_still).last().copied()
@@ -327,7 +324,7 @@ impl FlightStateDetection {
         let climb = fix.height.zip(self.ground_height);
         let flies = climb.is_none_or(|(height, ground)| (height - ground).abs() >= CLIMB)
             || speed.is_some_and(|speed| speed >= FLYING_SPEED);
-        if flies && seconds_between(moving.since, fix.utc) >= MOVING_TIME {
+        if flies && seconds_between(moving.since.utc, fix.sample.utc) >= MOVING_TIME {
             self.confirm(air);
         } else {
             self.provisional = Some(air);
@@ -345,7 +342,7 @@ impl FlightStateDetection {
                 self.takeoff = Some(phase.since);
                 self.landing = None;
             }
-            (Some(true), false) => self.landing = Some(phase.since),
+            (Some(true), false) => self.landing = Some(phase.since.utc),
             // The recording starts on the ground or in the air.
             _ => {}
         }
@@ -354,12 +351,16 @@ impl FlightStateDetection {
 
 impl Fix {
     fn seconds_until(&self, later: &Self) -> f64 {
-        seconds_between(self.utc, later.utc)
+        seconds_between(self.sample.utc, later.sample.utc)
     }
 
     fn speed_to(&self, later: &Self) -> f64 {
-        distance(self.position, later.position) / self.seconds_until(later)
+        distance(self.sample.position, later.sample.position) / self.seconds_until(later)
     }
+}
+
+fn altitude_meters(sample: &Sample) -> Option<f64> {
+    sample.altitude_msl.map(|it| it.into_inner().as_meters())
 }
 
 fn seconds_between(from: UtcInstant, to: UtcInstant) -> f64 {

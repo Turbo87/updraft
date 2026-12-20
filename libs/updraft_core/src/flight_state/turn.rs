@@ -81,7 +81,7 @@ impl TurnDetection {
             return;
         };
         // A GPS receiver can repeat its last position in flight. Such a fix counts as missing.
-        if fix.position == last.position {
+        if fix.sample.position == last.sample.position {
             if self.velocity.is_none() && self.state().is_none() {
                 *self = Self::starting_at(*fix);
             }
@@ -95,7 +95,7 @@ impl TurnDetection {
         }
         let velocity = Velocity::between(&last, fix);
         if let Some(previous) = self.velocity.replace(velocity) {
-            self.update(&previous, &velocity, last.utc, fix.utc);
+            self.update(&previous, &velocity, last.sample.utc, fix.sample.utc);
         }
     }
 
@@ -118,7 +118,7 @@ impl TurnDetection {
     fn starting_at(fix: Fix) -> Self {
         Self {
             last: Some(fix),
-            straight_since: Some(fix.utc),
+            straight_since: Some(fix.sample.utc),
             ..Self::default()
         }
     }
@@ -208,10 +208,11 @@ impl TurnDetection {
 
 impl Velocity {
     fn between(from: &Fix, to: &Fix) -> Self {
-        let ruler = CheapRuler::new(from.position.latitude());
-        let bearing = ruler.bearing(from.position, to.position);
+        let (start, end) = (from.sample.position, to.sample.position);
+        let ruler = CheapRuler::new(start.latitude());
+        let bearing = ruler.bearing(start, end);
         let interval = from.seconds_until(to);
-        let speed = ruler.distance(from.position, to.position).as_meters() / interval;
+        let speed = ruler.distance(start, end).as_meters() / interval;
         let (sin, cos) = bearing.sin_cos();
         Self {
             interval,

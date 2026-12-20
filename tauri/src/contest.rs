@@ -6,7 +6,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc;
 use updraft_core::{
-    ContestCalculated, ContestScorer, GetGlideSnapshot, HomeGlide, Sample, UtcInstant,
+    ContestCalculated, ContestScorer, GetGlideSnapshot, GetTakeoff, HomeGlide, Sample, UtcInstant,
 };
 
 /// Runs the [`ContestScorer`] for the current flight recording.
@@ -65,8 +65,9 @@ impl ContestWorker {
     /// Starts a thread that sends each result to the core until the driver
     /// stops.
     ///
-    /// Each calculation uses the glide values that the core has at its start. `elevation` looks up
-    /// the terrain elevation at a sample in meters.
+    /// Each calculation uses the takeoff and the glide values that the core has at its start.
+    /// Without a confirmed takeoff, the first sample with an altitude is the home. `elevation`
+    /// looks up the terrain elevation at a sample in meters.
     ///
     /// # Errors
     ///
@@ -79,7 +80,9 @@ impl ContestWorker {
         std::thread::Builder::new()
             .name("contest".to_owned())
             .spawn(move || {
-                let home_glide = |home: &Sample| {
+                let home_glide = |first: &Sample| {
+                    let takeoff = tauri::async_runtime::block_on(driver.send(GetTakeoff));
+                    let home = &takeoff.ok()?.unwrap_or(*first);
                     let glide = tauri::async_runtime::block_on(driver.send(GetGlideSnapshot));
                     HomeGlide::new(&glide.ok()?, home, elevation(home))
                 };
@@ -114,7 +117,7 @@ impl ContestWorker {
                     is_running()
                         && self.replacements.load(Ordering::Relaxed) == handled_replacements
                 };
-                let home = scorer.home().and_then(&home_glide);
+                let home = scorer.first_sample().and_then(&home_glide);
                 if let Some(result) = scorer.solve_while(home, is_current)
                     && !report(ContestCalculated {
                         recording_start: *start,

@@ -90,7 +90,6 @@ pub struct FlightStateDetection {
     confirmed: Option<Phase>,
     /// The evidence for a change from the confirmed phase.
     provisional: Option<Phase>,
-    /// The sample at the estimated liftoff.
     takeoff: Option<Sample>,
     landing: Option<UtcInstant>,
     turn: turn::TurnDetection,
@@ -179,6 +178,11 @@ impl FlightStateDetection {
             landing: self.landing.map(|utc| utc.unix_milliseconds()),
             turn: self.turn(),
         }
+    }
+
+    /// Returns the sample at the estimated liftoff of the latest confirmed takeoff.
+    pub fn takeoff(&self) -> Option<Sample> {
+        self.takeoff
     }
 
     /// Returns the turn value while the glider is confirmed as airborne. A provisional landing can be

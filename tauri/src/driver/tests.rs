@@ -21,9 +21,10 @@ use updraft_airspace::AirspaceDataset;
 use updraft_core::{
     AddExternalDevice, AirspaceLoadError, AirspaceSource, AirspaceState, AirspaceStatus, Bytes,
     ChangeSetting, ConnectionSpec, DeleteExternalDevice, EditExternalDevice, ExternalDeviceConfig,
-    ExternalDeviceId, LatLon, Locale, PublishedExternalDevice, Sample, SetExternalDeviceEnabled,
-    SettingsSnapshot, Topic, TrafficUpdate, UtcInstant,
+    ExternalDeviceId, Fix, GetTakeoff, InternalGps, LatLon, Locale, PublishedExternalDevice,
+    Sample, SetExternalDeviceEnabled, SettingsSnapshot, Topic, TrafficUpdate, UtcInstant,
 };
+use updraft_units::{EllipsoidAltitude, Length};
 
 const RMC: &[u8] = b"$GPRMC,120000.00,A,5049.38,N,00611.16,E,45.0,270.0,010126,,,A\r\n";
 const PATIENCE: Duration = Duration::from_secs(5);
@@ -492,6 +493,54 @@ async fn replay_publishes_the_contest_result_for_the_last_fix() {
     })
     .await
     .expect("the result within the timeout");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn confirmed_takeoff_replaces_the_first_fix_as_the_contest_home() {
+    let (worker, record) = crate::contest::ContestWorker::new(&StoredRecording::default());
+    let callbacks = Callbacks {
+        record: Box::new(record),
+        ..Callbacks::default()
+    };
+    let handle = Driver::spawn(StoredState::default(), callbacks, Duration::from_secs(60));
+    let (sender, mut homes) = mpsc::unbounded_channel();
+    let elevation = move |home: &Sample| {
+        let _ = sender.send(*home);
+        None
+    };
+    assert_ok!(worker.start(handle.clone(), elevation));
+
+    /// 2026-01-01T12:00:00Z
+    const START: i64 = 1_767_268_800_000;
+    let fix = |second: i64, meters_north: f64| {
+        InternalGps::new(Fix {
+            position: updraft_geo::LatLon::from_degrees(50. + meters_north / 111_195., 6.),
+            altitude_ellipsoid: Some(EllipsoidAltitude::new(Length::from_meters(500.))),
+            track: None,
+            ground_speed: None,
+            fix_time: Some(UtcInstant::from_unix_milliseconds(START + second * 1_000)),
+        })
+    };
+    // The glider stands for 10 s and then moves at 30 m/s. The position changes slightly on the
+    // ground, because the core ignores an equal position in the same millisecond.
+    for second in 0..10 {
+        assert_ok!(handle.send(fix(second, second as f64 * 0.1)).await);
+    }
+    let first = timeout(PATIENCE, homes.recv()).await;
+    let first = assert_some!(first.expect("a home within the timeout"));
+    assert_eq!(first.utc, UtcInstant::from_unix_milliseconds(START));
+
+    for second in 10..40 {
+        let meters_north = (second - 9) as f64 * 30.;
+        assert_ok!(handle.send(fix(second, meters_north)).await);
+    }
+    let takeoff = assert_some!(assert_ok!(handle.send(GetTakeoff).await));
+    assert_ne!(takeoff.position, first.position);
+    timeout(PATIENCE, async {
+        while homes.recv().await.expect("worker remains active") != takeoff {}
+    })
+    .await
+    .expect("the takeoff as home within the timeout");
 }
 
 /// A sample that ended more than 3 h before any test run.

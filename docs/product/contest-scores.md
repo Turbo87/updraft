@@ -38,8 +38,8 @@ at most 1000 m below the start. Updraft uses the MSL altitude of the samples for
 result for a route near the limit.
 
 Updraft does not detect the release or the engine, and the scores do not use the
-detected [takeoff and landing](flight-state.md). The distance of the tow and of a flight
-with the engine counts.
+detected [takeoff and landing](flight-state.md). Only the home projection uses the
+takeoff. The distance of the tow and of a flight with the engine counts.
 
 ## Projections
 
@@ -48,12 +48,16 @@ routes, but no points. They can need different ways home, so one flight cannot a
 complete all of them. They do not check terrain, airspace, or lift.
 
 The home projection gives the free distance with at most 5 and with at most 3
-turnpoints if the pilot flies home now. Home is the position of the first fix of the
-recording that has an altitude. It is wrong if the recording starts in the air.
+turnpoints if the pilot flies home now. Home is the position of the latest confirmed
+[takeoff](flight-state.md). Until a takeoff is confirmed, home is the position of the
+first fix of the recording that has an altitude. This is wrong if the recording starts
+in the air, because the takeoff then stays unknown. If the glider takes off during a gap
+in the recording, Updraft detects the takeoff after the gap. Home is then a position in
+the air.
 
 - The arrival altitude is the terrain elevation at home plus the [arrival
-  reserve](settings.md). Without terrain data, the altitude of the first fix replaces
-  the terrain elevation.
+  reserve](settings.md). Without terrain data, the altitude of the fix at home
+  replaces the terrain elevation.
 - The glide ratio uses the polar, the bugs, the water, the MacCready value, and the
   wind, like the [arrival margins](waypoints.md#arrival-margins).
 - If the glider is too low to glide home, the projection assumes that it first flies

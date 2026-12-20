@@ -203,12 +203,23 @@ impl Polygon {
     }
 
     /// Convert the polygon to GeoJSON coordinates with a repeated closing vertex.
+    ///
+    /// The longitudes continue from vertex to vertex without a jump at the
+    /// antimeridian, so a longitude can be outside ±180°. MapLibre draws an
+    /// edge with a jump of almost 360° around the whole globe.
     pub fn to_geojson_coordinates(&self) -> Vec<[f64; 2]> {
+        let mut previous_longitude: Option<f64> = None;
         self.vertices
             .iter()
             .chain(self.vertices.first())
-            .copied()
-            .map(LatLon::to_geojson_coordinate)
+            .map(|vertex| {
+                let [mut longitude, latitude] = vertex.to_geojson_coordinate();
+                if let Some(previous) = previous_longitude {
+                    longitude += ((previous - longitude) / 360.).round() * 360.;
+                }
+                previous_longitude = Some(longitude);
+                [longitude, latitude]
+            })
             .collect()
     }
 }
@@ -279,6 +290,19 @@ mod tests {
             let coordinates = [A, B, C, A].map(LatLon::to_geojson_coordinate);
             assert_eq!(polygon.to_geojson_coordinates(), coordinates);
         }
+    }
+
+    #[test]
+    fn geojson_coordinates_continue_across_the_antimeridian() {
+        let polygon = polygon(&[(50., 179.5), (50., -179.5), (51., -179.5), (51., 179.5)]);
+        let coordinates = [
+            [179.5, 50.],
+            [180.5, 50.],
+            [180.5, 51.],
+            [179.5, 51.],
+            [179.5, 50.],
+        ];
+        assert_eq!(polygon.to_geojson_coordinates(), coordinates);
     }
 
     fn polygon(vertices: &[(f64, f64)]) -> Polygon {

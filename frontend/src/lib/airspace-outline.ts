@@ -66,7 +66,11 @@ export function airspaceOutline(geometry: Geometry, position: LatLon): AirspaceO
       return `M${segments.join('L')}Z`;
     })
     .join('');
-  let point = project(position.longitudeDegrees, position.latitudeDegrees);
+  // The ring longitudes can be outside ±180° near the antimeridian.
+  let centerLongitude = (minX + maxX) / 2 / scale;
+  let longitude = position.longitudeDegrees;
+  longitude += Math.round((centerLongitude - longitude) / 360) * 360;
+  let point = project(longitude, position.latitudeDegrees);
   return { path, point: [round(point[0]), round(point[1])] };
 }
 

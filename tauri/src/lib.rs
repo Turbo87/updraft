@@ -1,4 +1,5 @@
 use connectivity::NetworkState;
+use std::path::Path;
 use std::sync::{Arc, Mutex};
 use tauri::Manager;
 use tokio::sync::watch;
@@ -153,17 +154,183 @@ fn resume(app: &tauri::AppHandle) {
     app.state::<Arc<ogn::OgnService>>().set_foreground(true);
 }
 
+/// Installs the process-wide TLS provider.
+///
+/// `reqwest` is built without a default TLS provider. Each client without its own TLS
+/// configuration, including clients in dependencies, uses the process-wide provider and panics if
+/// there is none.
+fn install_tls_provider() {
+    // An error means that a provider is already installed, which is sufficient.
+    let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
+}
+
 fn context<R: tauri::Runtime>() -> tauri::Context<R> {
     tauri::generate_context!()
 }
 
+/// Loads the stored data, starts the workers, and manages all state that commands and resource
+/// requests use.
+///
+/// While `network` is [`NetworkState::Unavailable`], no worker sends a request.
+///
+/// # Errors
+///
+/// Returns an error when the airspace or waypoint files cannot be listed, when a thread or an HTTP
+/// client cannot start, or when the driver stops.
+fn manage_state<R: tauri::Runtime>(
+    app: &tauri::App<R>,
+    config_directory: &Path,
+    data_directory: &Path,
+    network: watch::Sender<NetworkState>,
+) -> Result<(), Box<dyn std::error::Error>> {
+    let catalog_path = data_directory.join("enroute-catalog.json");
+    let catalog = Arc::new(enroute::catalog::CatalogService::load(catalog_path));
+    app.manage(enroute::catalog::commands::CatalogSubscriptions::new(
+        catalog.subscribe(),
+    ));
+    app.manage(catalog);
+    let settings_file = settings::SettingsFile::new(config_directory.to_owned());
+    let snapshot = settings_file.load();
+    let aircraft_file = aircraft::AircraftFile::new(config_directory.to_owned());
+    let aircraft = aircraft_file.load();
+    let pilots_file = pilots::PilotsFile::new(config_directory.to_owned());
+    let pilots = pilots_file.load();
+    let values_of_the_day_file =
+        values_of_the_day::ValuesOfTheDayFile::new(config_directory.to_owned());
+    let values_of_the_day = values_of_the_day_file.load();
+    let airspace_storage = airspace_storage::AirspaceStorage::new(data_directory.to_owned());
+    let airspace = updraft_core::AirspaceState::at_startup(airspace_storage.load()?);
+    let waypoint_storage = waypoints::storage::WaypointStorage::new(data_directory.to_owned());
+    let waypoint_catalog = Arc::new(waypoint_storage.load()?);
+    if let Err(error) = enroute::storage::remove_partial_downloads(data_directory) {
+        tracing::warn!(?error, "Could not clean up partial downloads");
+    }
+    app.manage(enroute::commands::DownloadCommands::default());
+    let basemaps = basemap::Basemaps::load(data_directory).unwrap_or_else(|error| {
+        tracing::warn!(%error, "Could not scan offline basemap directory");
+        basemap::Basemaps::default()
+    });
+    app.manage(Arc::new(Mutex::new(basemaps)));
+    let terrain = terrain::Terrain::load(data_directory).unwrap_or_else(|error| {
+        tracing::warn!(%error, "Could not scan offline terrain directory");
+        terrain::Terrain::default()
+    });
+    let elevations = terrain.elevation_lookups();
+    app.manage(Arc::new(Mutex::new(terrain)));
+
+    let debug_recordings = data_directory.join("debug-recordings");
+    debug_recording::remove_old_recordings(
+        &debug_recordings,
+        debug_recording::RETENTION_LIMIT_BYTES,
+    );
+    let recorder = debug_recording::DebugRecorder::spawn(
+        debug_recordings,
+        format!("Updraft {}", app.package_info().version),
+    )?;
+    let (handle, contest_worker) = {
+        let app_handle = app.handle().clone();
+        let transport_recorder = recorder.clone();
+        let recording_path = data_directory.join("state.sqlite");
+        let (recording, record) = flight_recording::load(recording_path.clone());
+        app.manage(flight_recording::FlightRecordingPath(recording_path));
+        let (contest_worker, score) = contest::ContestWorker::new(&recording);
+        let handle = driver::Driver::start(
+            driver::StoredState {
+                settings: snapshot,
+                aircraft,
+                pilots,
+                airspace,
+                values_of_the_day,
+                recording,
+            },
+            driver::Callbacks {
+                open: Box::new(move |device_id, spec, position, handle| {
+                    let app = app_handle.clone();
+                    transport::open(device_id, spec, position, handle, app, &transport_recorder)
+                }),
+                persist_settings: Box::new(settings_file.writer()),
+                persist_aircraft: Box::new(aircraft_file.writer()),
+                persist_pilots: Box::new(pilots_file.writer()),
+                persist_values_of_the_day: Box::new(values_of_the_day_file.writer()),
+                record: Box::new(move |write| {
+                    score(write);
+                    record(write);
+                }),
+                elevations,
+            },
+            std::time::Duration::from_millis(100),
+            tauri::async_runtime::handle().inner().clone(),
+        )?;
+        (handle, contest_worker)
+    };
+    let contest_terrain = app.state::<Arc<Mutex<terrain::Terrain>>>().inner().clone();
+    contest_worker.start(handle.clone(), move |sample| {
+        flight_recording::terrain_elevation(&contest_terrain, sample)
+    })?;
+    #[cfg(target_os = "android")]
+    recorder.connect_microphone(app.handle().clone(), config_directory);
+    recorder.follow_setting(&handle);
+    app.manage(debug_recording::commands::StatusChannels::follow(
+        recorder.status(),
+    ));
+    app.manage(recorder);
+
+    let task_file = std::sync::Arc::new(task::TaskFile::new(config_directory.to_owned()));
+    let task = updraft_core::RestoreTask(task_file.load());
+    tauri::async_runtime::block_on(handle.send(task))?;
+
+    let navigation_file = navigation::NavigationFile::new(config_directory.to_owned());
+    let target = updraft_core::RestoreNavigationTarget(navigation_file.load());
+    tauri::async_runtime::block_on(handle.send(target))??;
+    let recents = updraft_core::RestoreRecentTargets(navigation_file.load_recents());
+    tauri::async_runtime::block_on(handle.send(recents))?;
+    task_file.start(handle.clone(), navigation_file.clone());
+    app.manage(task_file);
+    app.manage(navigation_file);
+    let pins_file = pinned_targets::PinnedTargetsFile::new(config_directory.to_owned());
+    let pins = updraft_core::RestorePinnedTargets(pins_file.load());
+    tauri::async_runtime::block_on(handle.send(pins))?;
+    app.manage(pins_file);
+
+    let file_picker: file_picker::FileBytesPickerState =
+        Box::new(file_picker::TauriFileBytesPicker::new(app.handle().clone()));
+    tauri::async_runtime::block_on(
+        handle.send(updraft_core::ReplaceWaypointCatalog(waypoint_catalog)),
+    )?;
+    app.manage(waypoints::commands::WaypointCommandState::new(
+        waypoint_storage,
+    ));
+    app.manage(network.clone());
+    let modes = Arc::new(modes::Modes::start(handle.clone())?);
+    app.manage(modes.clone());
+    let flarmnet_path = data_directory.join("united-flarmnet.json");
+    let flarmnet = Arc::new(flarmnet::FlarmnetService::new(flarmnet_path));
+    app.manage(flarmnet.clone());
+    flarmnet.start(modes, network.subscribe())?;
+    let ogn = Arc::new(ogn::OgnService::default());
+    app.manage(ogn.clone());
+    ogn.start(handle.clone(), network.subscribe());
+    let satellite = Arc::new(weather::LayerService::new(weather::Layer::Satellite)?);
+    let rain = Arc::new(weather::LayerService::new(weather::Layer::Rain)?);
+    app.manage(weather::WeatherLayers::new(satellite.clone(), rain.clone()));
+    for (layer, file) in [(satellite, "satellite.sqlite"), (rain, "rain.sqlite")] {
+        layer.start(&handle, network.subscribe(), data_directory.join(file));
+    }
+    app.manage(waypoints::arrival_stream::ArrivalStreams::default());
+    app.manage(file_picker);
+    app.manage(data_import::DataImportState::default());
+    app.manage(airspace_commands::AirspaceCommandState::new(
+        airspace_storage,
+    ));
+    app.manage(quit::Quit::default());
+    app.manage(replay::ReplayOpening::default());
+
+    Ok(())
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    // `reqwest` is built without a default TLS provider. Each client without its
-    // own TLS configuration, including clients in dependencies, uses the
-    // process-wide provider and panics if there is none. An error here means
-    // that a provider is already installed, which is sufficient.
-    let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
+    install_tls_provider();
 
     tauri::Builder::default()
         .register_asynchronous_uri_scheme_protocol("updraft", updraft_uri::handle_updraft_uri)
@@ -264,169 +431,19 @@ pub fn run() {
             if let Some(guard) = init_tracing(app.handle()) {
                 app.manage(guard);
             }
-            let catalog_path = app.path().app_data_dir()?.join("enroute-catalog.json");
-            let catalog = Arc::new(enroute::catalog::CatalogService::load(catalog_path));
-            app.manage(enroute::catalog::commands::CatalogSubscriptions::new(
-                catalog.subscribe(),
-            ));
-            app.manage(catalog.clone());
-            tauri::async_runtime::spawn(async move { catalog.refresh().await });
-            let settings_file = settings::SettingsFile::new(app.path().app_config_dir()?);
-            let snapshot = settings_file.load();
-            let aircraft_file = aircraft::AircraftFile::new(app.path().app_config_dir()?);
-            let aircraft = aircraft_file.load();
-            let pilots_file = pilots::PilotsFile::new(app.path().app_config_dir()?);
-            let pilots = pilots_file.load();
-            let values_of_the_day_file =
-                values_of_the_day::ValuesOfTheDayFile::new(app.path().app_config_dir()?);
-            let values_of_the_day = values_of_the_day_file.load();
-            let airspace_storage =
-                airspace_storage::AirspaceStorage::new(app.path().app_data_dir()?);
-            let airspace = updraft_core::AirspaceState::at_startup(airspace_storage.load()?);
-            let waypoint_storage =
-                waypoints::storage::WaypointStorage::new(app.path().app_data_dir()?);
-            let waypoint_catalog = Arc::new(waypoint_storage.load()?);
-            let data_directory = app.path().app_data_dir()?;
-            if let Err(error) = enroute::storage::remove_partial_downloads(&data_directory) {
-                tracing::warn!(?error, "Could not clean up partial downloads");
-            }
-            app.manage(enroute::commands::DownloadCommands::default());
-            let basemaps = basemap::Basemaps::load(&data_directory).unwrap_or_else(|error| {
-                tracing::warn!(%error, "Could not scan offline basemap directory");
-                basemap::Basemaps::default()
-            });
-            app.manage(Arc::new(Mutex::new(basemaps)));
-            let terrain = terrain::Terrain::load(&data_directory).unwrap_or_else(|error| {
-                tracing::warn!(%error, "Could not scan offline terrain directory");
-                terrain::Terrain::default()
-            });
-            let elevations = terrain.elevation_lookups();
-            app.manage(Arc::new(Mutex::new(terrain)));
-
-            let debug_recordings = data_directory.join("debug-recordings");
-            debug_recording::remove_old_recordings(
-                &debug_recordings,
-                debug_recording::RETENTION_LIMIT_BYTES,
-            );
-            let recorder = debug_recording::DebugRecorder::spawn(
-                debug_recordings,
-                format!("Updraft {}", app.package_info().version),
-            )?;
-            let (handle, contest_worker) = {
-                let app_handle = app.handle().clone();
-                let transport_recorder = recorder.clone();
-                let recording_path = data_directory.join("state.sqlite");
-                let (recording, record) = flight_recording::load(recording_path.clone());
-                app.manage(flight_recording::FlightRecordingPath(recording_path));
-                let (contest_worker, score) = contest::ContestWorker::new(&recording);
-                let handle = driver::Driver::start(
-                    driver::StoredState {
-                        settings: snapshot,
-                        aircraft,
-                        pilots,
-                        airspace,
-                        values_of_the_day,
-                        recording,
-                    },
-                    driver::Callbacks {
-                        open: Box::new(move |device_id, spec, position, handle| {
-                            let app = app_handle.clone();
-                            transport::open(
-                                device_id,
-                                spec,
-                                position,
-                                handle,
-                                app,
-                                &transport_recorder,
-                            )
-                        }),
-                        persist_settings: Box::new(settings_file.writer()),
-                        persist_aircraft: Box::new(aircraft_file.writer()),
-                        persist_pilots: Box::new(pilots_file.writer()),
-                        persist_values_of_the_day: Box::new(values_of_the_day_file.writer()),
-                        record: Box::new(move |write| {
-                            score(write);
-                            record(write);
-                        }),
-                        elevations,
-                    },
-                    std::time::Duration::from_millis(100),
-                    tauri::async_runtime::handle().inner().clone(),
-                )?;
-                (handle, contest_worker)
-            };
-            let contest_terrain = app.state::<Arc<Mutex<terrain::Terrain>>>().inner().clone();
-            contest_worker.start(handle.clone(), move |sample| {
-                flight_recording::terrain_elevation(&contest_terrain, sample)
-            })?;
-            #[cfg(target_os = "android")]
-            recorder.connect_microphone(app.handle().clone(), &app.path().app_config_dir()?);
-            recorder.follow_setting(&handle);
-            #[cfg(target_os = "android")]
-            let gps_recording = recorder.internal_gps();
-            app.manage(debug_recording::commands::StatusChannels::follow(
-                recorder.status(),
-            ));
-            app.manage(recorder);
-
-            let task_file = std::sync::Arc::new(task::TaskFile::new(app.path().app_config_dir()?));
-            let task = updraft_core::RestoreTask(task_file.load());
-            tauri::async_runtime::block_on(handle.send(task))?;
-
-            let navigation_file = navigation::NavigationFile::new(app.path().app_config_dir()?);
-            let target = updraft_core::RestoreNavigationTarget(navigation_file.load());
-            tauri::async_runtime::block_on(handle.send(target))??;
-            let recents = updraft_core::RestoreRecentTargets(navigation_file.load_recents());
-            tauri::async_runtime::block_on(handle.send(recents))?;
-            task_file.start(handle.clone(), navigation_file.clone());
-            app.manage(task_file);
-            app.manage(navigation_file);
-            let pins_file = pinned_targets::PinnedTargetsFile::new(app.path().app_config_dir()?);
-            let pins = updraft_core::RestorePinnedTargets(pins_file.load());
-            tauri::async_runtime::block_on(handle.send(pins))?;
-            app.manage(pins_file);
-
-            #[cfg(target_os = "android")]
-            let fixes = session::fix_channel(handle.clone(), gps_recording);
-
-            let file_picker: file_picker::FileBytesPickerState =
-                Box::new(file_picker::TauriFileBytesPicker::new(app.handle().clone()));
-            tauri::async_runtime::block_on(
-                handle.send(updraft_core::ReplaceWaypointCatalog(waypoint_catalog)),
-            )?;
-            app.manage(waypoints::commands::WaypointCommandState::new(
-                waypoint_storage,
-            ));
             let network = watch::Sender::new(NetworkState::Unknown);
             #[cfg(target_os = "android")]
             start_network_reports(app.handle().clone(), network.clone());
-            app.manage(network.clone());
-            let modes = Arc::new(modes::Modes::start(handle.clone())?);
-            app.manage(modes.clone());
-            let flarmnet_path = data_directory.join("united-flarmnet.json");
-            let flarmnet = Arc::new(flarmnet::FlarmnetService::new(flarmnet_path));
-            app.manage(flarmnet.clone());
-            flarmnet.start(modes, network.subscribe())?;
-            let ogn = Arc::new(ogn::OgnService::default());
-            app.manage(ogn.clone());
-            ogn.start(handle.clone(), network.subscribe());
-            let satellite = Arc::new(weather::LayerService::new(weather::Layer::Satellite)?);
-            let rain = Arc::new(weather::LayerService::new(weather::Layer::Rain)?);
-            app.manage(weather::WeatherLayers::new(satellite.clone(), rain.clone()));
-            for (layer, file) in [(satellite, "satellite.sqlite"), (rain, "rain.sqlite")] {
-                layer.start(&handle, network.subscribe(), data_directory.join(file));
-            }
-            app.manage(waypoints::arrival_stream::ArrivalStreams::default());
-            app.manage(file_picker);
-            app.manage(data_import::DataImportState::default());
-            app.manage(airspace_commands::AirspaceCommandState::new(
-                airspace_storage,
-            ));
-            app.manage(quit::Quit::default());
-            app.manage(replay::ReplayOpening::default());
+            let config_directory = app.path().app_config_dir()?;
+            let data_directory = app.path().app_data_dir()?;
+            manage_state(app, &config_directory, &data_directory, network)?;
 
-            // Manage all state that commands and resource requests use before
-            // this point. Android can load the page while this closure runs.
+            let catalog = app.state::<Arc<enroute::catalog::CatalogService>>();
+            let catalog = catalog.inner().clone();
+            tauri::async_runtime::spawn(async move { catalog.refresh().await });
+
+            // `manage_state()` must run before this point. Android can load the
+            // page while this closure runs.
             // A request for missing state fails or panics, and the page does
             // not retry its topic subscription. `"create": false` in
             // `tauri.conf.json` stops Tauri from building the window earlier.
@@ -435,7 +452,14 @@ pub fn run() {
             }
 
             #[cfg(target_os = "android")]
-            start_session(app.handle().clone(), fixes);
+            {
+                let driver = app.state::<Arc<modes::Modes>>().normal().clone();
+                let recording = app.state::<debug_recording::DebugRecorder>().internal_gps();
+                start_session(
+                    app.handle().clone(),
+                    session::fix_channel(driver, recording),
+                );
+            }
 
             Ok(())
         })
@@ -479,6 +503,7 @@ pub fn run() {
 mod tests {
     use super::*;
     use claims::assert_ok;
+    use std::collections::{BTreeMap, BTreeSet};
 
     #[test]
     #[expect(deprecated, reason = "`run()` does not return with the mock runtime")]
@@ -492,5 +517,118 @@ mod tests {
         app.run_iteration(|_, _| {});
 
         assert_eq!(assert_ok!(receiver.try_recv()), 0);
+    }
+
+    /// Lists for each type whether `$app` manages it. The key is the type without module paths.
+    macro_rules! managed {
+        ($app:expr, $($state:ty),+ $(,)?) => {
+            BTreeMap::from([$((
+                without_paths(stringify!($state)),
+                $app.try_state::<$state>().is_some(),
+            )),+])
+        };
+    }
+
+    /// Commands and resource requests fail or panic when their state is missing, and Tauri cannot
+    /// list the state that they need. The source files therefore show whether the list is complete.
+    #[test]
+    fn all_state_in_the_source_files_is_managed() {
+        install_tls_provider();
+        let directory = assert_ok!(tempfile::tempdir());
+        let app = assert_ok!(tauri::test::mock_builder().build(context()));
+        assert_ok!(manage_state(
+            &app,
+            &directory.path().join("config"),
+            &directory.path().join("data"),
+            watch::Sender::new(NetworkState::Unavailable),
+        ));
+
+        let managed = managed!(
+            app,
+            Arc<Mutex<basemap::Basemaps>>,
+            Arc<Mutex<terrain::Terrain>>,
+            Arc<debug_recording::commands::StatusChannels>,
+            Arc<enroute::catalog::CatalogService>,
+            Arc<flarmnet::FlarmnetService>,
+            Arc<modes::Modes>,
+            Arc<ogn::OgnService>,
+            Arc<task::TaskFile>,
+            airspace_commands::AirspaceCommandState,
+            data_import::DataImportState,
+            debug_recording::DebugRecorder,
+            enroute::catalog::commands::CatalogSubscriptions,
+            enroute::commands::DownloadCommands,
+            file_picker::FileBytesPickerState,
+            flight_recording::FlightRecordingPath,
+            navigation::NavigationFile,
+            pinned_targets::PinnedTargetsFile,
+            quit::Quit,
+            replay::ReplayOpening,
+            waypoints::arrival_stream::ArrivalStreams,
+            waypoints::commands::WaypointCommandState,
+            weather::WeatherLayers,
+        );
+
+        let mut used = BTreeSet::new();
+        let sources = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+        assert_ok!(collect_used_state(&sources, &mut used));
+        let listed: BTreeSet<_> = managed.keys().cloned().collect();
+        assert_eq!(
+            listed, used,
+            "the list must match the state in the source files"
+        );
+
+        let missing: Vec<_> = managed.iter().filter(|(_, managed)| !**managed).collect();
+        assert!(
+            missing.is_empty(),
+            "`manage_state()` must manage {missing:?}"
+        );
+    }
+
+    /// Collects each `T` of `State<'_, T>` and `state::<T>()` outside of the tests.
+    ///
+    /// The test module must be the last item of its file.
+    fn collect_used_state(directory: &Path, used: &mut BTreeSet<String>) -> std::io::Result<()> {
+        for entry in std::fs::read_dir(directory)? {
+            let path = entry?.path();
+            if path.is_dir() {
+                collect_used_state(&path, used)?;
+            } else if path.extension().is_some_and(|extension| extension == "rs")
+                && !path.ends_with("tests.rs")
+            {
+                let source = std::fs::read_to_string(&path)?;
+                let source = source.split("\nmod tests {").next().unwrap_or_default();
+                for marker in [" State<", ":State<", "state::<"] {
+                    used.extend(source.split(marker).skip(1).map(first_type));
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// Returns the type before the `>` that closes the generic arguments, without a lifetime.
+    fn first_type(arguments: &str) -> String {
+        let mut depth = 1;
+        let end = arguments.find(|character| {
+            match character {
+                '<' => depth += 1,
+                '>' => depth -= 1,
+                _ => {}
+            }
+            depth == 0
+        });
+        let arguments = arguments[..end.unwrap_or(arguments.len())].trim();
+        let state = match arguments.split_once(',') {
+            Some((lifetime, state)) if lifetime.starts_with('\'') => state,
+            _ => arguments,
+        };
+        without_paths(state)
+    }
+
+    /// Removes the module paths and the whitespace, so `Arc<modes::Modes>` becomes `Arc<Modes>`.
+    fn without_paths(state: &str) -> String {
+        let parts = state.split_inclusive(['<', '>', ',']);
+        let names = parts.map(|part| part.rsplit("::").next().unwrap_or(part).trim());
+        names.collect()
     }
 }

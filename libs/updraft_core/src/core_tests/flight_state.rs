@@ -2,7 +2,7 @@ use super::super::*;
 use super::support::*;
 use crate::{
     Airborne, FlightState, FlightStateStatus, GetScoredFlight, RecordedSample, RestoreRecording,
-    ScoreStart, ScoredFlight, StartNewFlight, StoredSample, TurnValue,
+    Sample, ScoreStart, ScoredFlight, StartNewFlight, StoredSample, TurnValue,
 };
 use claims::{assert_none, assert_some, assert_some_eq};
 use updraft_units::EllipsoidAltitude;
@@ -38,6 +38,9 @@ const PARTS: &[(i64, f64, f64, f64)] = &[
     (20, 0., 0., 0.),
 ];
 
+/// The engine runs during the first parts of [`PARTS`] up to this time in seconds.
+const ENGINE_STOP: usize = 50;
+
 fn flight_state(core: &Core) -> Option<FlightState> {
     let mut topics = core.topics().into_iter();
     topics
@@ -58,6 +61,7 @@ fn record(
     utc: i64,
     (north, east): (f64, f64),
     altitude: f64,
+    engine_noise_level: Option<u16>,
 ) -> (RecordedSample, Vec<Effect>) {
     let fix = InternalGps::new(Fix {
         fix_time: Some(UtcInstant::from_unix_milliseconds(utc)),
@@ -71,6 +75,10 @@ fn record(
             Effect::StartRecording(sample) => (sample, true),
             Effect::RecordSample(sample) => (sample, false),
             _ => return None,
+        };
+        let sample = Sample {
+            engine_noise_level,
+            ..sample
         };
         let stored = StoredSample {
             sample,
@@ -97,7 +105,8 @@ fn restart_after_any_sample_gives_the_state_of_an_uninterrupted_run() {
     for &(seconds, speed, climb, turn_rate) in PARTS {
         for _ in 0..seconds {
             let before = flight_state(&core);
-            let (recorded, effects) = record(&mut core, utc, (north, east), altitude);
+            let noise = if samples.len() < ENGINE_STOP { 999 } else { 20 };
+            let (recorded, effects) = record(&mut core, utc, (north, east), altitude, Some(noise));
             let state = flight_state(&core);
             let is_emitted = effects.contains(&Effect::emit(Topic::FlightState(state)));
             assert_eq!(is_emitted, state != before);
@@ -124,6 +133,13 @@ fn restart_after_any_sample_gives_the_state_of_an_uninterrupted_run() {
     assert!(circles(FlightStateStatus::Confirmed));
     let mut patterns = states.iter().flatten().filter_map(|it| it.figure_eight);
     assert_some!(patterns.next());
+    let engine = |value, status| {
+        let mut engines = states.iter().flatten().filter_map(|it| it.engine_running);
+        engines.any(|it| it.value == value && it.status == status)
+    };
+    assert!(engine(true, FlightStateStatus::Provisional));
+    assert!(engine(true, FlightStateStatus::Confirmed));
+    assert!(engine(false, FlightStateStatus::Confirmed));
     let released = |status| {
         let launches = states.iter().flatten();
         let mut launches = launches.filter_map(|state| state.launch_in_progress);
@@ -177,7 +193,7 @@ fn new_recording_starts_without_the_state_of_the_old_one() {
     let mut core = Core::new(SettingsSnapshot::default());
     assert_none!(flight_state(&core));
     for second in 0..10 {
-        record(&mut core, UTC + second * 1_000, (0., 0.), 100.);
+        record(&mut core, UTC + second * 1_000, (0., 0.), 100., None);
     }
     let on_ground = FlightState {
         airborne: Some(Airborne {
@@ -191,7 +207,7 @@ fn new_recording_starts_without_the_state_of_the_old_one() {
 
     core.apply(StartNewFlight, at(10_000));
     assert_some_eq!(flight_state(&core), on_ground);
-    let (_, effects) = record(&mut core, UTC + 11_000, (0., 0.), 100.);
+    let (_, effects) = record(&mut core, UTC + 11_000, (0., 0.), 100., None);
     assert_some_eq!(flight_state(&core), FlightState::default());
     let topic = Topic::FlightState(Some(FlightState::default()));
     assert!(effects.contains(&Effect::emit(topic)));

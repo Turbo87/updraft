@@ -3,8 +3,8 @@
 Status: Current behavior
 
 Updraft detects without pilot action when the glider takes off, releases from the launch,
-lands, circles, and flies a figure-eight pattern. It also detects the launch method. The
-`flightState` topic publishes the result. No screen shows it yet.
+lands, circles, and flies a figure-eight pattern. It also detects the launch method and a running
+engine. The `flightState` topic publishes the result. No screen shows it yet.
 
 ## Published values
 
@@ -22,6 +22,8 @@ these values:
   its status. It is unknown until the samples show it.
 - **Figure-eight:** the start time of the present figure-eight pattern, or nothing without a
   pattern. The start is the start of the first turn.
+- **Engine running:** whether the engine runs, with the start time of this value and its status. It
+  is unknown until the engine noise shows an engine run.
 
 All times are fix UTC. The takeoff is the estimated liftoff and not the start of the
 ground roll. Updraft publishes times and no running flight time.
@@ -52,17 +54,22 @@ The figure-eight value follows the same conditions. It does not change the turn 
 shows circling left or right in the turns of the pattern. A reader that needs only thermals must
 check both values.
 
+An engine run is provisional after 10 s of engine noise and confirmed after 30 s. When the noise ends
+earlier, the value before it returns. The engine counts as stopped only after a confirmed engine run.
+Without one, the value stays unknown, because silence does not show that the engine is off. The value
+does not depend on airborne or on the engine in the aircraft profile.
+
 A confirmed takeoff after a landing starts a new flight and removes the release and the
 landing. The recording continues. When a recording starts in the air, the takeoff is unknown,
 and airborne counts from the first sample.
 
 ## Detection
 
-The detection uses the UTC, the position, the altitude, the vertical speed, and the terrain
-elevation of the recorded samples. It derives the ground speed from the positions. It does
-not use the true airspeed, because a sensor that repeats an old value would prevent a
-landing. It uses at most about one sample each second, so the fix rate of the source has
-little effect.
+The detection uses the UTC, the position, the altitude, the vertical speed, the terrain
+elevation, and the [engine noise level](flight-data.md#engine-noise-level) of the recorded
+samples. It derives the ground speed from the positions. It does not use the true airspeed,
+because a sensor that repeats an old value would prevent a landing. It uses at most about
+one sample each second, so the fix rate of the source has little effect.
 
 **Takeoff:** The glider moves faster than 10 m/s. The takeoff is confirmed after 12 s if the
 glider also climbed 10 m or is faster than 20 m/s. With a climb, 5 m/s is sufficient, so a
@@ -123,6 +130,15 @@ distance between consecutive turns.
 The pattern shows in the third turn. It ends with a turn of more than 300 degrees, with a second turn
 to the same side, or 75 s after the last turn.
 
+**Engine:** An engine run starts when the engine noise level stays at 500 or more. Open vents in a
+fast glide are also loud, so the glider must also climb, or sink by at most 0.5 m/s on average since
+the start of the noise. The engine run ends when the level stays below 300 for 8 s. This needs at
+least two samples, so one low value between slow fixes does not end it. The time of the stop is the
+last sample with a higher level.
+
+A missing noise level changes nothing for at most 30 s. After a longer time, the value is unknown and
+the detection starts again.
+
 **Missing positions:** The turn value is unknown after a gap of more than 30 s. A position that
 the GPS receiver repeats counts as missing, so the value stays for at most 30 s. An interval of
 more than 15 s between two positions changes nothing, because the glider can fly most of a
@@ -145,8 +161,13 @@ samples. A restart therefore gives the same state. See
   into strong lift without a turn, the release comes late.
 - A winch launch can show as an aerotow, and its release is then late. This happens with about 10 s
   between fixes, and when the GPS altitude is missing or lags behind the climb.
-- The detection does not use engine noise. A self-launch therefore shows as an aerotow, and its
-  release is often too early.
+- The launch and the release do not use the engine. A self-launch therefore shows as an aerotow, and
+  its release is often too early.
+- The engine noise level does not show jets, and it often does not show electric engines. Their engine
+  runs stay undetected. After a confirmed engine run, a later quiet one shows as stopped.
+- Open vents in level flight or in a climb can show as an engine run. After a fast glide with open
+  vents, an engine run shows late, because the sink since the start of the noise still counts.
+- Old Cambridge recorders give a level of at most about 195. Their engine runs stay undetected.
 - In a wind that is stronger than the airspeed, the track does not rotate, so circles can stay
   undetected.
 - A circle that takes longer than 72 s is not detected.

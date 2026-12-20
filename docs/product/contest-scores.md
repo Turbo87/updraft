@@ -55,8 +55,9 @@ A confirmed takeoff after a landing starts a new flight and removes the scores o
 before it. A drive on a road can [count as a takeoff](flight-state.md#limits), so it can also
 remove the scores after an outlanding.
 
-Updraft does not detect the engine. The distance of a flight with the engine counts. The
-detected release of a self-launch is often too early, so a part of its climb counts too.
+The scores do not use the detected [engine runs](flight-state.md). The distance of a flight
+with the engine counts. The detected release of a self-launch is often too early, so a part
+of its climb counts too.
 
 ## Projections
 

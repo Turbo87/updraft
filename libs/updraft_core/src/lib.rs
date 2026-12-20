@@ -85,10 +85,11 @@ pub use time::Timestamp;
 pub use topic::{
     Airborne, AltitudeInstrument, ClosingRoute, Contest, ContestResult, ContestRoute,
     ContestRouteKind, ContestRoutePoint, ContestScore, DerivedAltitudeInstruments,
-    DerivedBankInstruments, DerivedHeadingInstruments, DerivedInstruments, FigureEight,
-    FixTime as PublishedFixTime, FlightState, FlightStateStatus, GpsInstruments, HomeProjection,
-    Instruments, LatLon, LaunchInProgress, LaunchMethod, LaunchMethodValue, ProjectedRoute,
-    SolarPositionInstruments, SpeedInstrument, Topic, Trail, TrailSample, Turn, TurnValue,
+    DerivedBankInstruments, DerivedHeadingInstruments, DerivedInstruments, EngineRunning,
+    FigureEight, FixTime as PublishedFixTime, FlightState, FlightStateStatus, GpsInstruments,
+    HomeProjection, Instruments, LatLon, LaunchInProgress, LaunchMethod, LaunchMethodValue,
+    ProjectedRoute, SolarPositionInstruments, SpeedInstrument, Topic, Trail, TrailSample, Turn,
+    TurnValue,
 };
 pub use traffic::{
     FlarmBroadcastIdentity, OgnReport, PublishedTrafficTarget, TrafficAlarmLevel, TrafficChanges,

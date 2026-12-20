@@ -293,6 +293,10 @@ Frontend stores contain the current projection of core topics. They are not a
 second authority. A fake client must follow the same command and topic contract
 as the production client.
 
+`AppState` owns the stores that all pages share. It applies the topics, the status
+updates, and the changes of the mode. The root layout owns the routes and the
+dialogs.
+
 ## Platform integration
 
 The Tauri shell is the shipping application host. Desktop platforms use Rust

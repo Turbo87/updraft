@@ -126,7 +126,7 @@ fn coordinate(value: &[u8], hemisphere: &[u8]) -> Option<f64> {
 mod tests {
     use super::*;
     use approx::assert_abs_diff_eq;
-    use claims::{assert_none, assert_some_eq};
+    use claims::{assert_none, assert_some, assert_some_eq};
 
     #[test]
     fn empty_and_missing_fields_are_absent() {
@@ -205,6 +205,41 @@ mod tests {
     fn rejects_an_unknown_hemisphere() {
         let mut fields = FieldsIter::new(b"4857.88170,X,00705.83929,E");
         assert_none!(fields.lat_lon());
+    }
+
+    #[test]
+    fn reads_positions_at_the_coordinate_limits() {
+        let mut fields = FieldsIter::new(b"9000.0000,N,18000.0000,E");
+        assert_some_eq!(fields.lat_lon(), LatLon::from_degrees(90.0, 180.0));
+
+        let mut fields = FieldsIter::new(b"9000.0000,S,18000.0000,W");
+        assert_some_eq!(fields.lat_lon(), LatLon::from_degrees(-90.0, -180.0));
+    }
+
+    #[test]
+    fn carries_minutes_of_exactly_60_into_the_degrees() {
+        let mut fields = FieldsIter::new(b"4860.0000,N,00760.0000,E");
+        assert_some_eq!(fields.lat_lon(), LatLon::from_degrees(49.0, 8.0));
+    }
+
+    #[test]
+    fn accepts_impossible_positions() {
+        for input in [
+            // Degrees above the limit of the axis.
+            "9949.38,N,00611.16,E",
+            "9000.01,N,00611.16,E",
+            "5049.38,N,19911.16,E",
+            "5049.38,N,18000.01,W",
+            // Minutes above 60.
+            "5060.01,N,00611.16,E",
+            "5049.38,N,00699.16,E",
+            // The letter of the other axis.
+            "5049.38,E,00611.16,E",
+            "5049.38,N,00611.16,N",
+        ] {
+            let position = FieldsIter::new(input.as_bytes()).lat_lon();
+            assert_some!(position, "{input}");
+        }
     }
 
     #[test]

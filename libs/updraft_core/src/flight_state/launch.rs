@@ -1,18 +1,31 @@
-//! Detects the release from several weak signs.
+//! Detects the launch method and the release.
 //!
-//! No sign alone is sufficient: a tow can turn, fly level, or sink, and a glider can climb directly
-//! after the release. The detection therefore adds up the evidence of all signs over time. The
-//! weights come from a logistic regression on recorded aerotows with a known release.
+//! A winch launch has a climb that no other launch reaches, and it ends when this climb stops.
+//!
+//! The release of each other launch has only weak signs. No sign alone is sufficient: a tow can
+//! turn, fly level, or sink, and a glider can climb directly after the release. The detection
+//! therefore adds up the evidence of all signs over time. The weights come from a logistic
+//! regression on recorded aerotows with a known release.
 
-use super::{Fix, MAX_GAP, MAX_SPEED, seconds_between};
-use crate::topic::{FlightStateStatus, LaunchInProgress};
+use super::{Fix, MAX_GAP, MAX_SPEED, fix_before, seconds_between};
+use crate::topic::{FlightStateStatus, LaunchInProgress, LaunchMethod, LaunchMethodValue};
 use crate::{Sample, UtcInstant};
+use std::collections::VecDeque;
 use updraft_geo::LatLon;
 
 // All times are in seconds, all distances in meters, and all speeds in meters per second.
 
+/// The climb rate over [`WINDOW`] that only a winch launch reaches.
+const WINCH_CLIMB: f64 = 10.;
+/// A winch launch reaches [`WINCH_CLIMB`] before this time after the takeoff.
+const WINCH_TIME: f64 = 90.;
+/// A lower climb rate over [`WINCH_END_WINDOW`] ends a winch launch.
+const WINCH_END_CLIMB: f64 = 1.5;
+/// The climb of a winch launch stops within seconds, so a short time base is sufficient.
+const WINCH_END_WINDOW: f64 = 5.;
+
 /// The time base of the climb rate and the ground speed. It suppresses gusts.
-pub const WINDOW: f64 = 10.;
+const WINDOW: f64 = 10.;
 /// The glider still accelerates behind the tow plane before this time after the takeoff.
 const ACCELERATION_TIME: f64 = 30.;
 /// The time that gives the first usual climb rate and ground speed of the launch.
@@ -42,10 +55,12 @@ const TURN_WEIGHT: f64 = 0.18;
 /// For the height below the highest point of the launch.
 const LOSS_WEIGHT: f64 = 0.11;
 
-/// Derives the release from the fixes after a takeoff.
+/// Derives the launch method and the release from the fixes after a takeoff.
 #[derive(Clone, Copy, Debug)]
 pub struct LaunchDetection {
     takeoff: UtcInstant,
+    /// The confirmed method.
+    method: Option<LaunchMethodValue>,
     release: Release,
 }
 
@@ -97,13 +112,17 @@ impl LaunchDetection {
         } else {
             Release::Pending(evidence)
         };
-        Self { takeoff, release }
+        Self {
+            takeoff,
+            method: None,
+            release,
+        }
     }
 
     /// Adds the next fix in the air.
     ///
-    /// `start` is the fix at the start of the [`WINDOW`]. `turn_rate` is in degrees per second.
-    pub fn observe(&mut self, start: Option<&Fix>, fix: &Fix, turn_rate: f64) {
+    /// `fixes` are the last fixes up to `fix`. `turn_rate` is in degrees per second.
+    pub fn observe(&mut self, fixes: &VecDeque<Fix>, fix: &Fix, turn_rate: f64) {
         let Release::Pending(evidence) = &mut self.release else {
             return;
         };
@@ -126,6 +145,24 @@ impl LaunchDetection {
         if let Some(height) = fix.height {
             evidence.top = evidence.top.max(height);
         }
+        let start = fix_before(fixes, WINDOW);
+        if self.method.is_none() {
+            let climb = start.and_then(|start| start.climb_to(fix));
+            if climb.is_some_and(|climb| climb >= WINCH_CLIMB) {
+                self.method = Some(LaunchMethodValue::Winch);
+                evidence.sum = 0.;
+            } else if seconds_between(self.takeoff, utc) >= WINCH_TIME {
+                self.method = Some(LaunchMethodValue::Aerotow);
+            }
+        }
+        if self.method == Some(LaunchMethodValue::Winch) {
+            let start = fix_before(fixes, WINCH_END_WINDOW);
+            let climb = start.and_then(|start| start.climb_to(fix));
+            if let Some(start) = start.filter(|_| climb.is_some_and(|it| it < WINCH_END_CLIMB)) {
+                self.release = Release::Confirmed(start.sample.utc);
+            }
+            return;
+        }
         let is_usable = |start: &&Fix| {
             let time = seconds_between(self.takeoff, start.sample.utc) + WINDOW;
             time >= ACCELERATION_TIME && Some(start.sample.utc) > evidence.repeated
@@ -135,6 +172,7 @@ impl LaunchDetection {
         }
         if evidence.sum >= CONFIRMED_EVIDENCE {
             self.release = Release::Confirmed(evidence.since);
+            self.method = Some(LaunchMethodValue::Aerotow);
         }
     }
 
@@ -154,6 +192,16 @@ impl LaunchDetection {
         })
     }
 
+    /// Returns the confirmed method, or a provisional aerotow while the launch is visible.
+    pub fn method(&self) -> Option<LaunchMethod> {
+        let is_visible = matches!(self.release, Release::Pending(_));
+        let aerotow =
+            is_visible.then_some((LaunchMethodValue::Aerotow, FlightStateStatus::Provisional));
+        let confirmed = self.method.zip(Some(FlightStateStatus::Confirmed));
+        let (value, status) = confirmed.or(aerotow)?;
+        Some(LaunchMethod { value, status })
+    }
+
     /// Returns the confirmed release.
     pub fn release(&self) -> Option<UtcInstant> {
         match self.release {
@@ -165,10 +213,9 @@ impl LaunchDetection {
 
 impl Evidence {
     fn add(&mut self, start: &Fix, fix: &Fix, turn_rate: f64, interval: f64) {
-        let Some((from, height)) = start.height.zip(fix.height) else {
+        let Some((climb, height)) = start.climb_to(fix).zip(fix.height) else {
             return;
         };
-        let climb = (height - from) / start.seconds_until(fix);
         let speed = start.speed_to(fix);
         if speed >= MAX_SPEED {
             return;

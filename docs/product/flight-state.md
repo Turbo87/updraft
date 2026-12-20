@@ -3,7 +3,8 @@
 Status: Current behavior
 
 Updraft detects without pilot action when the glider takes off, releases from the launch,
-lands, and circles. The `flightState` topic publishes the result. No screen shows it yet.
+lands, and circles. It also detects the launch method. The `flightState` topic publishes the
+result. No screen shows it yet.
 
 ## Published values
 
@@ -15,6 +16,8 @@ these values:
 - **Takeoff, release, and landing:** the confirmed times of the latest flight.
 - **Launch in progress:** whether the launch continues, with the start time of this value and its
   status. The launch starts at the takeoff and ends at the release.
+- **Launch method:** winch or aerotow, with its status. It stays after the release until the next
+  takeoff.
 - **Turn:** straight, circling left, or circling right, with the start time of this value and
   its status. It is unknown until the samples show it.
 
@@ -28,6 +31,11 @@ with its original time. A confirmed takeoff, release, or landing is final.
 A release is first provisional. When the signs of a release disappear again, the launch
 continues. The launch value is unknown on the ground, after a start in the air, and when a gap
 hides the takeoff or the release.
+
+The launch method is first a provisional aerotow. A winch launch is confirmed during its climb. An
+aerotow is confirmed 90 s after the takeoff, or at the confirmed release. A confirmed method is
+final, also after a gap. The method does not depend on the engine in the aircraft profile, because
+a glider with an engine for self-launch is also often towed.
 
 Circling is provisional from the start of the turn and confirmed after 180 degrees. After a
 smaller turn, the turn value returns to the confirmed value with its original time. A course
@@ -69,9 +77,14 @@ altitude in flight. The detection therefore adds up the vertical speed, which co
 descent then shows that the glider has not landed. A sudden stop from flying speed also
 counts as a GPS error, for at most 5 minutes.
 
-**Release:** No sign alone shows a release. A tow can turn, fly level, or sink, and a glider can
-climb directly after the release. The detection therefore adds up the evidence of four signs over
-time:
+**Launch method:** A climb rate of 10 m/s over 10 s in the first 90 s after the takeoff shows a winch
+launch. Each other launch is an aerotow.
+
+**Release:** A winch launch ends when the climb rate over 5 s falls below 1.5 m/s.
+
+No sign alone shows the release of another launch. A tow can turn, fly level, or sink, and a
+glider can climb directly after the release. The detection therefore adds up the evidence of four
+signs over time:
 
 - The climb rate is lower than usual in this launch.
 - The ground speed is lower than usual in this launch.
@@ -113,8 +126,10 @@ samples. A restart therefore gives the same state. See
 - A drive on a road counts as a takeoff when it is faster than 20 m/s or climbs 10 m.
 - A tow that flies level or sinks for a long time can cause an early release. In a direct release
   into strong lift without a turn, the release comes late.
-- The detection does not use engine noise, so it cannot see the engine stop of a self-launch. The
-  release of a self-launch is often too early.
+- A winch launch can show as an aerotow, and its release is then late. This happens with about 10 s
+  between fixes, and when the GPS altitude is missing or lags behind the climb.
+- The detection does not use engine noise. A self-launch therefore shows as an aerotow, and its
+  release is often too early.
 - In a wind that is stronger than the airspeed, the track does not rotate, so circles can stay
   undetected.
 - A circle that takes longer than 72 s is not detected.

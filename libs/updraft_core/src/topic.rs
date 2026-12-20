@@ -275,6 +275,12 @@ pub struct FlightState {
     /// `None` while the glider is not confirmed as airborne, after a start in
     /// the air, and when a gap in the samples hides the takeoff or the release.
     pub launch_in_progress: Option<LaunchInProgress>,
+    /// The method of the latest launch. It stays after the release until the
+    /// next confirmed takeoff.
+    ///
+    /// `None` before the first takeoff and after a start in the air. A gap in
+    /// the samples or a landing removes a provisional method.
+    pub launch_method: Option<LaunchMethod>,
     /// The confirmed release of the latest flight. The next confirmed takeoff
     /// removes it.
     #[cfg_attr(feature = "ts", ts(type = "number | null"))]
@@ -309,6 +315,27 @@ pub struct LaunchInProgress {
     pub since: i64,
     /// A release is first provisional. The launch can then continue again.
     pub status: FlightStateStatus,
+}
+
+/// How the glider gets into the air.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(rename_all = "camelCase")]
+pub struct LaunchMethod {
+    pub value: LaunchMethodValue,
+    /// An aerotow is provisional until a winch launch is excluded.
+    pub status: FlightStateStatus,
+}
+
+/// The method of a launch.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(rename_all = "camelCase")]
+pub enum LaunchMethodValue {
+    Winch,
+    /// Each launch without the climb of a winch launch. It includes
+    /// self-launches.
+    Aerotow,
 }
 
 /// Whether the glider circles.
@@ -850,6 +877,10 @@ mod tests {
                 since: 1_767_269_100_000,
                 status: FlightStateStatus::Confirmed,
             }),
+            launch_method: Some(LaunchMethod {
+                value: LaunchMethodValue::Winch,
+                status: FlightStateStatus::Confirmed,
+            }),
             release: Some(1_767_269_100_000),
             turn: Some(Turn {
                 value: TurnValue::CirclingLeft,
@@ -871,6 +902,10 @@ mod tests {
             "launchInProgress": {
               "value": false,
               "since": 1767269100000,
+              "status": "confirmed"
+            },
+            "launchMethod": {
+              "value": "winch",
               "status": "confirmed"
             },
             "release": 1767269100000,

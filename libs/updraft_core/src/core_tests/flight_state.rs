@@ -128,6 +128,7 @@ fn restart_after_any_sample_gives_the_state_of_an_uninterrupted_run() {
     assert!(last.takeoff > Some(UTC + 100_000), "{last:?}");
     assert_some!(last.landing);
     assert_some!(last.release);
+    assert_some!(last.launch_method);
     for (state, takeoff) in states.iter().flatten().zip(&takeoffs) {
         let mut recorded = samples.iter().map(|stored| stored.sample);
         let expected =

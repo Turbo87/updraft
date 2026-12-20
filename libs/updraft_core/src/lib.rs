@@ -87,8 +87,8 @@ pub use topic::{
     ContestRouteKind, ContestRoutePoint, ContestScore, DerivedAltitudeInstruments,
     DerivedBankInstruments, DerivedHeadingInstruments, DerivedInstruments,
     FixTime as PublishedFixTime, FlightState, FlightStateStatus, GpsInstruments, HomeProjection,
-    Instruments, LatLon, LaunchInProgress, ProjectedRoute, SolarPositionInstruments,
-    SpeedInstrument, Topic, Trail, TrailSample, Turn, TurnValue,
+    Instruments, LatLon, LaunchInProgress, LaunchMethod, LaunchMethodValue, ProjectedRoute,
+    SolarPositionInstruments, SpeedInstrument, Topic, Trail, TrailSample, Turn, TurnValue,
 };
 pub use traffic::{
     FlarmBroadcastIdentity, OgnReport, PublishedTrafficTarget, TrafficAlarmLevel, TrafficChanges,

@@ -47,6 +47,8 @@ is delivered.
   flight recording, the projections, and the published result.
 - [Airspace](product/airspace.md) defines import, canonical data, storage,
   resources, and current map presentation.
+- [Weather](product/weather.md) defines the weather view, the satellite images, and their
+  requests.
 - [Waypoints](product/waypoints.md) defines CUP import, independent sources,
   map symbols, arrival margins, and waypoint details.
 - [Basemap](product/basemap.md) defines offline Enroute files, tile lookup,

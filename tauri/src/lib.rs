@@ -37,6 +37,7 @@ mod pilots;
 mod pinned_targets;
 mod quit;
 mod replay;
+mod satellite;
 mod settings;
 mod source_files;
 mod task;
@@ -195,6 +196,9 @@ pub fn run() {
             waypoints::arrival_stream::update_arrival_viewport,
             waypoints::arrival_stream::stop_arrivals,
             ogn::set_traffic_viewport,
+            satellite::set_satellite_viewport,
+            satellite::subscribe_satellite,
+            satellite::unsubscribe_satellite,
             airspace_commands::remove_airspace,
             airspace_commands::set_airspace_enabled,
             ipc::change_setting,
@@ -436,7 +440,11 @@ pub fn run() {
             flarmnet.start(modes, network.subscribe())?;
             let ogn = Arc::new(ogn::OgnService::default());
             app.manage(ogn.clone());
-            ogn.start(handle, network.subscribe());
+            ogn.start(handle.clone(), network.subscribe());
+            let satellite = Arc::new(satellite::SatelliteService::new()?);
+            app.manage(satellite::SatelliteSubscriptions::new(satellite.status()));
+            app.manage(satellite.clone());
+            satellite.start(&handle, network.subscribe());
             app.manage(waypoints::arrival_stream::ArrivalStreams::default());
             app.manage(file_picker);
             app.manage(data_import::DataImportState::default());

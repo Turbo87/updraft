@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { beforeNavigate, goto } from '$app/navigation';
+  import { goto } from '$app/navigation';
   import { resolve } from '$app/paths';
   import { page } from '$app/state';
 
@@ -14,11 +14,6 @@
   const configuration = $derived(
     current?.configurations.find(({ id }) => id === page.params.configurationId),
   );
-
-  // The system Back button does not take the focus from a field. Without this, the name is lost.
-  beforeNavigate(() => {
-    if (document.activeElement instanceof HTMLInputElement) document.activeElement.blur();
-  });
 
   async function remove(id: string, configurationId: string): Promise<void> {
     await client.removeAircraftConfiguration(id, configurationId);

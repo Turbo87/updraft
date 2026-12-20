@@ -51,6 +51,13 @@
     return target instanceof Element && target.closest('.back-control') !== null;
   }
 
+  // Some fields save when they lose the focus. After the system Back, SvelteKit takes the focus away
+  // only when the route has changed. A save at that time can update the old screen without the data
+  // of its route, and the app then shows an error page.
+  beforeNavigate(() => {
+    if (document.activeElement instanceof HTMLInputElement) document.activeElement.blur();
+  });
+
   // SvelteKit restores only the scroll position of the window, but here `main` scrolls.
   beforeNavigate(({ from }) => {
     if (from && main) scrollPositions[from.url.pathname] = main.scrollTop;

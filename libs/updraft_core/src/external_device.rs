@@ -1,6 +1,7 @@
 use crate::connection::{ConnectionSpec, ExternalDeviceId};
 use crate::connection_diagnostics::ConnectionDiagnostics;
 use crate::decoder::Decoder;
+use crate::fix::{FixTime, UtcInstant, UtcTime};
 use crate::ownship::{GpsCandidate, Selected, SourceId, Timed};
 use crate::time::Timestamp;
 use crate::traffic::TrafficTargetId;
@@ -8,7 +9,12 @@ use crate::traffic::reference::FlarmReference;
 use crate::{RadioId, Topic};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
-use updraft_units::{PressureAltitude, Speed};
+use updraft_nmea::{Message, PflalContent};
+use updraft_units::{MslAltitude, PressureAltitude, Speed};
+
+/// The highest engine noise level that the IGC specification defines. A Cambridge device can
+/// report up to 1023.
+const MAX_ENGINE_NOISE_LEVEL: u16 = 999;
 
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
@@ -69,6 +75,84 @@ impl ExternalDevice {
     /// Clears everything except the ID and the configuration of the device.
     pub fn reset_runtime(&mut self) {
         *self = Self::new(self.device_id, self.config.clone());
+    }
+
+    /// Stores the values of `message` that belong to the device.
+    ///
+    /// Returns whether the message has a valid GPS position, even if the position did not change.
+    pub fn observe(&mut self, message: &Message, at: Timestamp) -> bool {
+        self.flarm_reference.observe(message, at);
+        match message {
+            Message::Rmc(rmc) if rmc.is_valid() => {
+                let mut track_time = None;
+                if let Some(time) = rmc.utc_time {
+                    if let Some(date) = rmc.date {
+                        if let Some(fix_time) = UtcInstant::from_nmea_date_time(date, time) {
+                            self.gps.fix_time.full = Some(Timed::new(fix_time, at));
+                            self.gps.fix_time.time_only = None;
+                            track_time = Some(FixTime::UtcInstant(fix_time));
+                        }
+                    } else {
+                        let fix_time = UtcTime::from_nmea_time(time);
+                        self.gps.fix_time.time_only = Some(Timed::new(fix_time, at));
+                        track_time = Some(FixTime::UtcTimeOfDay(fix_time));
+                    }
+                }
+                if let Some(position) = rmc.position {
+                    self.gps.position = Some(Timed::new(position, at));
+                }
+                if let Some(course) = rmc.course_over_ground {
+                    self.gps.observe_track(course, track_time, at);
+                }
+                if let Some(speed) = rmc.speed_over_ground {
+                    self.gps.ground_speed = Some(Timed::new(speed, at));
+                }
+                return rmc.position.is_some();
+            }
+            Message::Gga(gga) if gga.is_valid() => {
+                if let Some(time) = gga.utc_time {
+                    let fix_time = UtcTime::from_nmea_time(time);
+                    self.gps.fix_time.time_only = Some(Timed::new(fix_time, at));
+                }
+                if let Some(position) = gga.position {
+                    self.gps.position = Some(Timed::new(position, at));
+                }
+                if let Some(altitude) = gga.altitude {
+                    let altitude = MslAltitude::new(altitude);
+                    self.gps.altitude = Some(Timed::new(altitude, at));
+                }
+                return gga.position.is_some();
+            }
+            Message::Pgrmz(pgrmz) => {
+                if let Some(altitude) = pgrmz.altitude {
+                    let altitude = PressureAltitude::new(altitude);
+                    self.pressure_altitude = Some(Timed::new(altitude, at));
+                }
+            }
+            Message::Lxwp0(lxwp0) => {
+                let previous = self.true_airspeed;
+                if let Some(true_airspeed) = lxwp0.true_airspeed
+                    && previous.is_none_or(|previous| at > previous.ingested_at)
+                {
+                    self.true_airspeed = Some(Timed::new(true_airspeed, at));
+                }
+            }
+            Message::Pcaid(pcaid) => {
+                if let Some(level) = pcaid.engine_noise_level
+                    && level <= MAX_ENGINE_NOISE_LEVEL
+                {
+                    self.engine_noise_level = Some(Timed::new(level, at));
+                }
+            }
+            Message::Pflal(pflal) => {
+                if let PflalContent::OwnId(own) = &pflal.content {
+                    let id = TrafficTargetId::new(own.id_type.into(), own.id.address);
+                    self.own_traffic_id = Some(id);
+                }
+            }
+            _ => {}
+        }
+        false
     }
 }
 

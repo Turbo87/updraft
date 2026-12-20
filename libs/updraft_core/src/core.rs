@@ -24,7 +24,7 @@ use crate::connection::{ConnectionState, ExternalDeviceId};
 use crate::course_cache::CourseCache;
 use crate::effect::Effect;
 use crate::external_device::ExternalDevices;
-use crate::fix::{Fix, FixTime, UtcInstant, UtcTime};
+use crate::fix::{Fix, FixTime, UtcInstant};
 use crate::input::private::Sealed;
 use crate::input::{Input, Update};
 use crate::ownship::{
@@ -46,13 +46,9 @@ use crate::{Load, PilotId, Pilots, TakeoffMass};
 use std::sync::Arc;
 use updraft_egm96::ellipsoidal_to_msl;
 use updraft_flarmnet::FlarmnetDatabase;
-use updraft_nmea::{Message, PflalContent};
+use updraft_nmea::Message;
 use updraft_polar::GlidePolar;
 use updraft_units::{Length, MslAltitude, PressureAltitude, Speed};
-
-/// The highest engine noise level that the IGC specification defines. A Cambridge device can
-/// report up to 1023.
-const MAX_ENGINE_NOISE_LEVEL: u16 = 999;
 
 /// The deterministic application core.
 ///
@@ -476,91 +472,11 @@ impl Core {
         at: Timestamp,
         traffic_changes: &mut TrafficChanges,
     ) {
-        if let Some(device) = self.external_devices.get_mut(device_id) {
-            device.flarm_reference.observe(&message, at);
-        }
-        let mut position_updated = false;
+        let Some(device) = self.external_devices.get_mut(device_id) else {
+            return;
+        };
+        let position_updated = device.observe(&message, at);
         match message {
-            Message::Rmc(rmc) if rmc.is_valid() => {
-                let Some(device) = self.external_devices.get_mut(device_id) else {
-                    return;
-                };
-                let mut track_time = None;
-                if let Some(time) = rmc.utc_time {
-                    if let Some(date) = rmc.date {
-                        if let Some(fix_time) = UtcInstant::from_nmea_date_time(date, time) {
-                            device.gps.fix_time.full = Some(Timed::new(fix_time, at));
-                            device.gps.fix_time.time_only = None;
-                            track_time = Some(FixTime::UtcInstant(fix_time));
-                        }
-                    } else {
-                        let fix_time = UtcTime::from_nmea_time(time);
-                        device.gps.fix_time.time_only = Some(Timed::new(fix_time, at));
-                        track_time = Some(FixTime::UtcTimeOfDay(fix_time));
-                    }
-                }
-                if let Some(position) = rmc.position {
-                    device.gps.position = Some(Timed::new(position, at));
-                    position_updated = true;
-                }
-                if let Some(course) = rmc.course_over_ground {
-                    device.gps.observe_track(course, track_time, at);
-                }
-                if let Some(speed) = rmc.speed_over_ground {
-                    device.gps.ground_speed = Some(Timed::new(speed, at));
-                }
-            }
-            Message::Gga(gga) if gga.is_valid() => {
-                let Some(device) = self.external_devices.get_mut(device_id) else {
-                    return;
-                };
-                if let Some(time) = gga.utc_time {
-                    let fix_time = UtcTime::from_nmea_time(time);
-                    device.gps.fix_time.time_only = Some(Timed::new(fix_time, at));
-                }
-                if let Some(position) = gga.position {
-                    device.gps.position = Some(Timed::new(position, at));
-                    position_updated = true;
-                }
-                if let Some(altitude) = gga.altitude {
-                    let altitude = MslAltitude::new(altitude);
-                    device.gps.altitude = Some(Timed::new(altitude, at));
-                }
-            }
-            Message::Pgrmz(pgrmz) => {
-                let Some(altitude) = pgrmz.altitude else {
-                    return;
-                };
-                let Some(device) = self.external_devices.get_mut(device_id) else {
-                    return;
-                };
-                device.pressure_altitude = Some(Timed::new(PressureAltitude::new(altitude), at));
-            }
-            Message::Lxwp0(lxwp0) => {
-                let Some(true_airspeed) = lxwp0.true_airspeed else {
-                    return;
-                };
-                let Some(device) = self.external_devices.get_mut(device_id) else {
-                    return;
-                };
-                if device
-                    .true_airspeed
-                    .is_some_and(|previous| at <= previous.ingested_at)
-                {
-                    return;
-                }
-                device.true_airspeed = Some(Timed::new(true_airspeed, at));
-            }
-            Message::Pcaid(pcaid) => {
-                let level = pcaid.engine_noise_level;
-                let Some(level) = level.filter(|level| *level <= MAX_ENGINE_NOISE_LEVEL) else {
-                    return;
-                };
-                let Some(device) = self.external_devices.get_mut(device_id) else {
-                    return;
-                };
-                device.engine_noise_level = Some(Timed::new(level, at));
-            }
             Message::Pflaa(pflaa) => {
                 self.reevaluate_flight_data(at);
                 let Some(device) = self.external_devices.get(device_id) else {
@@ -628,14 +544,6 @@ impl Core {
                     .update_climb(&mut target, altitude_source, at, motion);
                 self.traffic
                     .observe(target, at, correction.position_reference, traffic_changes);
-            }
-            Message::Pflal(pflal) => {
-                if let PflalContent::OwnId(own) = pflal.content
-                    && let Some(device) = self.external_devices.get_mut(device_id)
-                {
-                    let id = TrafficTargetId::new(own.id_type.into(), own.id.address);
-                    device.own_traffic_id = Some(id);
-                }
             }
             Message::Pflam(pflam) => {
                 let id = TrafficTargetId::new(pflam.id_type.into(), pflam.id.address);

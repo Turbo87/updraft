@@ -43,8 +43,7 @@ slider. The selection ends when the view closes.
 ## Time and status
 
 The view shows the time of the image in UTC, not its age. A time of another UTC day includes the
-date. The time has the caution colour when the image is 60 minutes old or older. An old image stays
-on the map.
+date. An old image stays on the map.
 
 Without an image, one of these texts replaces the time:
 

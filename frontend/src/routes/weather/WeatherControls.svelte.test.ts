@@ -40,13 +40,6 @@ it('shows the reason for a missing image', async () => {
   await expect.element(status).toHaveTextContent(/^Offline$/);
 });
 
-it('marks the time of an image after 60 minutes', async () => {
-  let { rerender } = await show({ image: imageOfAge(59) });
-  await expect.element(page.getByText('11:31 UTC')).not.toHaveClass('caution');
-  await rerender({ image: imageOfAge(60) });
-  await expect.element(page.getByText('11:30 UTC')).toHaveClass('caution');
-});
-
 it('keeps the time without a network and adds the date of another day', async () => {
   let { rerender } = await show({ image: imageOfAge(20), problem: 'offline' });
   await expect.element(page.getByText('12:10 UTC')).toBeVisible();

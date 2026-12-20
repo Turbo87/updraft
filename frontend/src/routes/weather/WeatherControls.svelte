@@ -12,9 +12,6 @@ Without an image, the reason replaces the time.
   import { m } from '#lib/paraglide/messages.js';
   import StatusPill from '#lib/StatusPill.svelte';
 
-  /** Cumulus clouds can change completely in this time. */
-  const OLD_IMAGE_MILLISECONDS = 60 * 60_000;
-
   type Props = {
     /** The images that the pilot can select, the oldest one first. */
     images: PastSatelliteImage[];
@@ -55,10 +52,7 @@ Without an image, the reason replaces the time.
 <div class="status" role="status">
   {#if image}
     {@const { unixMilliseconds, gaps } = image}
-    <StatusPill
-      label={formatTime(unixMilliseconds)}
-      tone={now - unixMilliseconds >= OLD_IMAGE_MILLISECONDS ? 'caution' : 'normal'}
-    />
+    <StatusPill label={formatTime(unixMilliseconds)} />
     {#if offline}
       <StatusPill label={m.weather_offline()} />
     {:else if gaps === 'loading'}

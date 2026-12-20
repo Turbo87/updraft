@@ -28,7 +28,7 @@
 </script>
 
 <Story name="Current image" args={{ images, image: images[12] }} />
-<Story name="Old image offline" args={{ image: image(90), problem: 'offline' }} />
+<Story name="Offline" args={{ image: image(20), problem: 'offline' }} />
 <Story name="Past image" args={{ images, image: images[6] }} />
 <Story name="Past image loading" args={{ images, image: { ...images[6]!, gaps: 'loading' } }} />
 <Story

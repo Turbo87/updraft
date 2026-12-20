@@ -153,7 +153,7 @@
       let data = await map?.getSource<GeoJSONSource>('traffic')?.getData();
       let featureCount = data && 'features' in data ? data.features.length : 0;
 
-      expect(featureCount).toBe(6);
+      expect(featureCount).toBe(7);
       expect(map?.getLayer('airspace-inner-band')).toBeDefined();
       expect(map?.getLayer('airspace-outline')).toBeDefined();
     });

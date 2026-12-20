@@ -1,6 +1,6 @@
 <script lang="ts">
-  import type { ClimbAverageMethod } from '#lib/protocol/generated/ClimbAverageMethod.js';
   import type { Navigation as NavigationState } from '#lib/protocol/generated/Navigation.js';
+  import type { Settings } from '#lib/protocol/generated/Settings.js';
   import type { Task } from '#lib/protocol/generated/Task.js';
 
   import 'maplibre-gl/dist/maplibre-gl.css';
@@ -10,14 +10,9 @@
   import type { UpdraftClient } from '#lib/client/index.js';
   import type { MapState } from '#lib/map-state.svelte.js';
   import type { AirspaceStatus } from '#lib/protocol/generated/AirspaceStatus.js';
-  import type { HillshadeDirection } from '#lib/protocol/generated/HillshadeDirection.js';
   import type { Instruments } from '#lib/protocol/generated/Instruments.js';
   import type { LatLon } from '#lib/protocol/generated/LatLon.js';
-  import type { RelativeAltitudeDistance } from '#lib/protocol/generated/RelativeAltitudeDistance.js';
   import type { ReplayStatus } from '#lib/protocol/generated/ReplayStatus.js';
-  import type { TrafficTrailMode } from '#lib/protocol/generated/TrafficTrailMode.js';
-  import type { TrailColorMode } from '#lib/protocol/generated/TrailColorMode.js';
-  import type { UnitSettings } from '#lib/protocol/generated/UnitSettings.js';
   import type { WaypointStatus } from '#lib/protocol/generated/WaypointStatus.js';
   import type { TrafficStore } from '#lib/stores/traffic.svelte.js';
   import type { TrailStore } from '#lib/stores/trail.svelte.js';
@@ -67,7 +62,6 @@
   type Props = {
     task?: Task;
     navigation?: NavigationState | null;
-    climbAverageMethod?: ClimbAverageMethod;
     client?: UpdraftClient;
     airspace: AirspaceStatus;
     basemapGeneration?: number;
@@ -75,7 +69,6 @@
     waypoints?: WaypointStatus;
     testWaypointData?: GeoJSONSourceSpecification['data'];
     instruments: Instruments;
-    hillshadeDirection: HillshadeDirection;
     mapState: MapState;
     /**
      * The number of the shown mode, or 0 before the first topics. Each mode has its own map layers,
@@ -85,13 +78,8 @@
     /** The shown replay, or `null` in normal mode. */
     replay?: ReplayStatus | null;
     traffic: TrafficStore;
-    relativeAltitudeDistance: RelativeAltitudeDistance;
-    trafficTrailMode: TrafficTrailMode;
     trail: TrailStore;
-    trailColorMode: TrailColorMode;
-    /** Whether the ownship symbol moves between GPS fixes. */
-    ownshipDeadReckoning?: boolean;
-    units: UnitSettings;
+    settings: Settings;
     testMode?: boolean;
     testAirspaceData?: GeoJSONSourceSpecification['data'];
     onInspect?: (position: LatLon) => void;
@@ -100,23 +88,17 @@
   let {
     task,
     navigation = null,
-    climbAverageMethod = 'smoothed20s',
     client,
     airspace,
     basemapGeneration = 0,
     terrainGeneration = 0,
     instruments,
-    hillshadeDirection,
     mapState,
     modeNumber = 1,
     replay = null,
     traffic,
-    relativeAltitudeDistance,
-    trafficTrailMode,
     trail,
-    trailColorMode,
-    ownshipDeadReckoning = true,
-    units,
+    settings,
     testMode = false,
     testAirspaceData,
     testWaypointData,
@@ -141,19 +123,20 @@
       : { latitudeDegrees, longitudeDegrees },
   );
   const altitudeMeters = $derived(gps?.altitudeMeters ?? null);
+  const units = $derived(settings.units);
   const trafficLabelOptions = $derived<TrafficLabelOptions>({
     altitudeUnit: units.altitude,
     verticalSpeedUnit: units.verticalSpeed,
-    climbAverageMethod,
+    climbAverageMethod: settings.climbAverageMethod,
     ownship: position && altitudeMeters !== null ? { position, altitudeMeters } : null,
-    relativeAltitudeDistance,
+    relativeAltitudeDistance: settings.relativeAltitudeDistance,
   });
   const trackDegrees = $derived(gps?.trackDegrees ?? null);
   const groundSpeedMetersPerSecond = $derived(gps?.groundSpeedMetersPerSecond ?? null);
   const turnRateDegreesPerSecond = $derived(gps?.turnRateDegreesPerSecond ?? null);
   const stale = $derived(gps?.stale ?? true);
   const motion = $derived(
-    ownshipDeadReckoning
+    settings.ownshipDeadReckoning
       ? groundMotion({ groundSpeedMetersPerSecond, trackDegrees, turnRateDegreesPerSecond, stale })
       : null,
   );
@@ -443,7 +426,7 @@
       {#key terrainGeneration}
         <Terrain
           generation={terrainGeneration}
-          {hillshadeDirection}
+          hillshadeDirection={settings.hillshadeDirection}
           wind={instruments.derived?.wind ?? null}
           solarPosition={instruments.solarPosition}
         />
@@ -470,12 +453,12 @@
         {/if}
       {:else}
         {#if spritesLoaded}
-          <Trail {trail} colorMode={trailColorMode} />
+          <Trail {trail} colorMode={settings.trailColorMode} />
           <TrafficTrail
             {traffic}
-            mode={trafficTrailMode}
+            mode={settings.trafficTrailMode}
             ownship={position}
-            {climbAverageMethod}
+            climbAverageMethod={settings.climbAverageMethod}
             replaySpeed={replay?.speed}
           />
           <BackgroundLayer

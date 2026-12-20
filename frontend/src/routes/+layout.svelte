@@ -283,19 +283,13 @@
     terrainGeneration={terrain.current?.generation ?? 0}
     waypoints={waypoints.current}
     instruments={instruments.current}
-    hillshadeDirection={settings.current.hillshadeDirection}
     {mapState}
     {modeNumber}
     replay={replay.current}
     replayProfile={replay.profile}
     {traffic}
-    relativeAltitudeDistance={settings.current.relativeAltitudeDistance}
-    trafficTrailMode={settings.current.trafficTrailMode}
     {trail}
-    trailColorMode={settings.current.trailColorMode}
-    ownshipDeadReckoning={settings.current.ownshipDeadReckoning}
-    units={settings.current.units}
-    climbAverageMethod={settings.current.climbAverageMethod}
+    settings={settings.current}
     {testMode}
   />
   <FlightBoundaryDialog

@@ -16,7 +16,7 @@ import { FakeClient } from '#lib/client/fake.js';
 import { waypointNavigation } from '#lib/flight-view/navigation.fixture.js';
 import { instrumentsFixture } from '#lib/instruments.fixture.js';
 import { MapState } from '#lib/map-state.svelte.js';
-import { metricUnits, settingsFixture } from '#lib/settings.fixture.js';
+import { settingsFixture } from '#lib/settings.fixture.js';
 import { EMPTY_DERIVED_INSTRUMENTS } from '#lib/stores/instruments.svelte.js';
 import { SettingsStore } from '#lib/stores/settings.svelte.js';
 import { TrafficStore } from '#lib/stores/traffic.svelte.js';
@@ -63,8 +63,6 @@ const movingInstruments = {
   },
 };
 
-const units = metricUnits;
-
 afterEach(() => {
   vi.useRealTimers();
   vi.restoreAllMocks();
@@ -91,7 +89,7 @@ async function renderLoadedMap(
   client?: UpdraftClient,
 ) {
   let mapState = new MapState();
-  let props = { ...mapProps(mapState), instruments, traffic, units, client };
+  let props = { ...mapProps(mapState), instruments, traffic, client };
   let view = await render(MapComponent, props);
   await vi.waitFor(() => {
     expect(mapState.map?.loaded()).toBe(true);
@@ -110,7 +108,6 @@ async function renderMap(
     ...mapProps(mapState),
     instruments,
     traffic,
-    units,
     airspace,
     testAirspaceData,
   });
@@ -655,7 +652,7 @@ it('shows the traffic trails independent of the relative altitude distance', asy
   }
 
   await expectClimbs(2, -2);
-  await view.rerender({ relativeAltitudeDistance: 0 });
+  await view.rerender({ settings: settingsFixture({ relativeAltitudeDistance: 0 }) });
   applyTrafficPositions(traffic, 2, [climbingTarget('000001', 3)]);
   await expectClimbs(2, 3, -2);
 });
@@ -691,7 +688,7 @@ it('shows the traffic trails in one color or not at all', async () => {
     ['solid', [COLOR_SLATE_600]],
     ['off', []],
   ] as const) {
-    await view.rerender({ trafficTrailMode });
+    await view.rerender({ settings: settingsFixture({ trafficTrailMode }) });
     await vi.waitFor(() => {
       expect(new Set(trafficTrailColors(map))).toEqual(new Set(colors.map(rgba)));
     }, MAP_WAIT_TIMEOUT);
@@ -869,7 +866,6 @@ it('rebuilds the traffic once for all ownship changes during an update', async (
   await render(MapComponent, {
     ...mapProps(mapState),
     traffic,
-    units,
     get instruments() {
       return instruments;
     },
@@ -1032,14 +1028,14 @@ it('rebuilds the trail source after a failed update', async () => {
   expect(warn).toHaveBeenCalledExactlyOnceWith(message, error);
 });
 
-/** Renders the trail with the colour mode of `settings`, as the root layout does. */
+/** Renders the trail with the current value of `settings`, as the root layout does. */
 async function renderTrail(trail: TrailStore, settings: SettingsStore) {
   let mapState = new MapState();
   await render(MapComponent, {
     ...mapProps(mapState),
     trail,
-    get trailColorMode() {
-      return settings.current.trailColorMode;
+    get settings() {
+      return settings.current;
     },
   });
   await vi.waitFor(() => expect(mapState.map?.getLayer('trail')).toBeDefined(), MAP_WAIT_TIMEOUT);
@@ -1134,7 +1130,6 @@ it('publishes the map and camera values through the shared map state', async () 
   await render(MapComponent, {
     ...mapProps(mapState),
     instruments,
-    units,
   });
   await vi.waitFor(() => {
     expect(mapState.map).toBeDefined();
@@ -1164,7 +1159,6 @@ it('returns to follow mode without a position and follows the next position', as
     ...mapProps(mapState),
     instruments,
     traffic,
-    units,
   });
   await vi.waitFor(() => {
     expect(mapState.map).toBeDefined();
@@ -1193,7 +1187,6 @@ it('returns to follow mode without a position and follows the next position', as
     instruments: positionInstruments,
     mapState,
     traffic,
-    units,
     airspace: { generation: 0, sources: [] },
     testMode: true,
   });
@@ -1211,7 +1204,6 @@ it('returns to follow mode without a position and follows the next position', as
     instruments,
     mapState,
     traffic,
-    units,
     airspace: { generation: 0, sources: [] },
     testMode: true,
   });
@@ -1293,7 +1285,7 @@ it('follows the dead-reckoned ownship position for 1.5 seconds', async () => {
 
 it('keeps the received ownship position without dead reckoning', async () => {
   let { map, view } = await renderLoadedMap();
-  await view.rerender({ ownshipDeadReckoning: false });
+  await view.rerender({ settings: settingsFixture({ ownshipDeadReckoning: false }) });
   await useFakeFrames();
   await view.rerender({ instruments: movingInstruments });
   await vi.advanceTimersByTimeAsync(2000);

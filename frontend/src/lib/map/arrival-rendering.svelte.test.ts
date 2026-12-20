@@ -6,7 +6,7 @@ import { render } from 'vitest-browser-svelte';
 
 import { FakeClient } from '#lib/client/fake.js';
 import { MapState } from '#lib/map-state.svelte.js';
-import { metricUnits } from '#lib/settings.fixture.js';
+import { metricUnits, settingsFixture } from '#lib/settings.fixture.js';
 import { arrivalFixture } from './arrival.fixture';
 import { MAP_WAIT_TIMEOUT, mapProps } from './map.fixture';
 import MapComponent from './Map.svelte';
@@ -22,11 +22,9 @@ it('renders arrival labels, colors and catalog filters while retaining waypoint 
   let client = new FakeClient();
   let subscribe = vi.spyOn(client as UpdraftClient, 'subscribeArrivals');
   let mapState = new MapState();
-  let units = metricUnits;
   let component = await render(MapComponent, {
     ...mapProps(mapState),
     client,
-    units,
     waypoints: {
       generation: 1,
       sources: [{ type: 'active', sourceName: 'fields.cup', waypointCount: 6, warnings: [] }],
@@ -117,7 +115,9 @@ it('renders arrival labels, colors and catalog filters while retaining waypoint 
       ]
     `);
     let unitsIdle = map.once('idle');
-    await component.rerender({ units: { ...units, altitude: 'ft' } });
+    await component.rerender({
+      settings: settingsFixture({ units: { ...metricUnits, altitude: 'ft' } }),
+    });
     expect(subscribe).toHaveBeenCalledTimes(1);
     await vi.waitFor(
       () =>

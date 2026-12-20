@@ -8,7 +8,7 @@ import { render } from 'vitest-browser-svelte';
 import { FakeClient } from '#lib/client/fake.js';
 import { instrumentsFixture } from '#lib/instruments.fixture.js';
 import { MapState } from '#lib/map-state.svelte.js';
-import { metricUnits } from '#lib/settings.fixture.js';
+import { settingsFixture } from '#lib/settings.fixture.js';
 import { TrafficStore } from '#lib/stores/traffic.svelte.js';
 import { TrailStore } from '#lib/stores/trail.svelte.js';
 import { MAP_WAIT_TIMEOUT } from './map.fixture';
@@ -147,14 +147,10 @@ describe.each(['macos', 'windows'] as const)('%s resource URLs', (os) => {
       let component = await render(Map, {
         mapState,
         traffic: new TrafficStore(),
-        relativeAltitudeDistance: 10_000,
-        trafficTrailMode: 'vario',
         trail: new TrailStore(new FakeClient()),
-        trailColorMode: 'relativeVario',
         airspace: { generation: 0, sources: [] },
-        hillshadeDirection: 'fixed',
         instruments: instrumentsFixture(),
-        units: metricUnits,
+        settings: settingsFixture(),
       });
       await vi.waitFor(() => expect(mapState.map).toBeDefined(), MAP_WAIT_TIMEOUT);
       let map = mapState.map!;

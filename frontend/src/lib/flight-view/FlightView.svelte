@@ -2,18 +2,13 @@
   import type { AudioStatus, ReplayProfile, UpdraftClient } from '#lib/client/index.js';
   import type { MapState } from '#lib/map-state.svelte.js';
   import type { AirspaceStatus } from '#lib/protocol/generated/AirspaceStatus.js';
-  import type { ClimbAverageMethod } from '#lib/protocol/generated/ClimbAverageMethod.js';
-  import type { HillshadeDirection } from '#lib/protocol/generated/HillshadeDirection.js';
   import type { Instruments } from '#lib/protocol/generated/Instruments.js';
   import type { Navigation as NavigationState } from '#lib/protocol/generated/Navigation.js';
   import type { PinnedTarget } from '#lib/protocol/generated/PinnedTarget.js';
   import type { PublishedGlidePerformance } from '#lib/protocol/generated/PublishedGlidePerformance.js';
-  import type { RelativeAltitudeDistance } from '#lib/protocol/generated/RelativeAltitudeDistance.js';
   import type { ReplayStatus } from '#lib/protocol/generated/ReplayStatus.js';
+  import type { Settings } from '#lib/protocol/generated/Settings.js';
   import type { Task } from '#lib/protocol/generated/Task.js';
-  import type { TrafficTrailMode } from '#lib/protocol/generated/TrafficTrailMode.js';
-  import type { TrailColorMode } from '#lib/protocol/generated/TrailColorMode.js';
-  import type { UnitSettings } from '#lib/protocol/generated/UnitSettings.js';
   import type { WaypointStatus } from '#lib/protocol/generated/WaypointStatus.js';
   import type { TrafficStore } from '#lib/stores/traffic.svelte.js';
   import type { TrailStore } from '#lib/stores/trail.svelte.js';
@@ -40,7 +35,6 @@
     task?: Task;
     taskSaveFailed?: boolean;
     navigation?: NavigationState | null;
-    climbAverageMethod?: ClimbAverageMethod;
     client: UpdraftClient;
     audio?: AudioStatus;
     glidePerformance: PublishedGlidePerformance;
@@ -51,19 +45,14 @@
     terrainGeneration?: number;
     waypoints?: WaypointStatus;
     instruments: Instruments;
-    hillshadeDirection: HillshadeDirection;
     mapState: MapState;
     modeNumber?: number;
     replay?: ReplayStatus | null;
     /** `null` until the page has loaded the profile of `replay`. */
     replayProfile?: ReplayProfile | null;
     traffic: TrafficStore;
-    relativeAltitudeDistance: RelativeAltitudeDistance;
-    trafficTrailMode: TrafficTrailMode;
     trail: TrailStore;
-    trailColorMode: TrailColorMode;
-    ownshipDeadReckoning?: boolean;
-    units: UnitSettings;
+    settings: Settings;
     testMode?: boolean;
   };
 
@@ -72,7 +61,6 @@
     taskSaveFailed = false,
     navigation = null,
     pins = [],
-    climbAverageMethod = 'smoothed20s',
     client,
     audio,
     glidePerformance,
@@ -82,18 +70,13 @@
     terrainGeneration,
     waypoints,
     instruments,
-    hillshadeDirection,
     mapState,
     modeNumber,
     replay = null,
     replayProfile = null,
     traffic,
-    relativeAltitudeDistance,
-    trafficTrailMode,
     trail,
-    trailColorMode,
-    ownshipDeadReckoning,
-    units,
+    settings,
     testMode = false,
   }: Props = $props();
 
@@ -116,6 +99,7 @@
     console.warn('Could not control the replay', error);
   }
 
+  const units = $derived(settings.units);
   const weatherOpen = $derived(mapState.weatherImages !== undefined);
   const dumping = $derived(glidePerformance.dump?.running ?? false);
   const infoboxes = $derived(flightInfoboxes(instruments, units));
@@ -137,24 +121,18 @@
       <Map
         {task}
         {navigation}
-        {climbAverageMethod}
         {client}
         {airspace}
         {basemapGeneration}
         {terrainGeneration}
         {waypoints}
         {instruments}
-        {hillshadeDirection}
         {mapState}
         {modeNumber}
         {replay}
         {traffic}
-        {relativeAltitudeDistance}
-        {trafficTrailMode}
         {trail}
-        {trailColorMode}
-        {ownshipDeadReckoning}
-        {units}
+        {settings}
         {testMode}
         onInspect={openNearby}
       />

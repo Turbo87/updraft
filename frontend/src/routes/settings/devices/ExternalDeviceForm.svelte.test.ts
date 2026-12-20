@@ -392,7 +392,7 @@ describe('ExternalDeviceForm.svelte', () => {
     });
   });
 
-  it('resets a typed TCP endpoint when the device is published again', async () => {
+  it('keeps a typed TCP endpoint when the device is published again', async () => {
     let device = {
       deviceId: 4,
       enabled: true,
@@ -406,11 +406,11 @@ describe('ExternalDeviceForm.svelte', () => {
     await page.getByLabelText('Port').fill('10110');
     await rerender({ device: { ...device, flarmRadioId: 'DD1234' } });
 
-    await expect.element(page.getByLabelText('Host')).toHaveValue('192.0.2.1');
-    await expect.element(page.getByLabelText('Port')).toHaveValue('4353');
+    await expect.element(page.getByLabelText('Host')).toHaveValue('192.0.2.2');
+    await expect.element(page.getByLabelText('Port')).toHaveValue('10110');
   });
 
-  it('resets a selected connection type when the device is published again', async () => {
+  it('keeps a selected connection type when the device is published again', async () => {
     let device = {
       deviceId: 4,
       enabled: true,
@@ -426,10 +426,10 @@ describe('ExternalDeviceForm.svelte', () => {
     await page.getByLabelText('Connection type').selectOptions('tcp');
     await rerender({ device: { ...device, flarmRadioId: 'DD1234' } });
 
-    await expect.element(page.getByLabelText('Connection type')).toHaveValue('bluetooth');
+    await expect.element(page.getByLabelText('Connection type')).toHaveValue('tcp');
   });
 
-  it('resets a selected Bluetooth device when the device is published again', async () => {
+  it('keeps a selected Bluetooth device when the device is published again', async () => {
     let device = {
       deviceId: 4,
       enabled: true,
@@ -450,8 +450,8 @@ describe('ExternalDeviceForm.svelte', () => {
     await selected.click();
     await rerender({ device: { ...device, flarmRadioId: 'DD1234' } });
 
-    await expect.element(stored).toBeChecked();
-    await expect.element(selected).not.toBeChecked();
+    await expect.element(selected).toBeChecked();
+    await expect.element(stored).not.toBeChecked();
   });
 
   it('disables Save while the command is pending', async () => {

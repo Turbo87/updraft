@@ -74,10 +74,13 @@
     <p>{m.external_device_not_found()}</p>
   </ScreenScaffold>
 {:else}
-  <ExternalDeviceForm
-    {device}
-    getBondedBluetoothDevices={() => client.getBondedBluetoothDevices()}
-    onSave={editExternalDevice}
-    onDelete={deleteExternalDevice}
-  />
+  <!-- The form reads the stored values only once, so each device needs a new form. -->
+  {#key device.deviceId}
+    <ExternalDeviceForm
+      {device}
+      getBondedBluetoothDevices={() => client.getBondedBluetoothDevices()}
+      onSave={editExternalDevice}
+      onDelete={deleteExternalDevice}
+    />
+  {/key}
 {/if}

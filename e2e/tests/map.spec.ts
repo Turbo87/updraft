@@ -1373,7 +1373,7 @@ for (let screen of ['list', 'details']) {
 }
 
 for (let action of ['Back to map', 'Navigate here']) {
-  test(`leaves an inspector that opened from Navigation with "${action}"`, async ({
+  test(`goes to the map from an inspector that opened from Navigation with "${action}"`, async ({
     page,
     app,
   }) => {
@@ -1384,6 +1384,8 @@ for (let action of ['Back to map', 'Navigate here']) {
     await openRecentMapPosition(page, app);
 
     await page.getByRole('button', { name: action }).click();
+    await expect(page).toHaveURL((url) => url.pathname === '/');
+    await page.goBack();
     await expect(page).toHaveURL('/navigation');
   });
 }

@@ -8,9 +8,6 @@ import { page } from '$app/state';
 const NEARBY_ROUTE = '/(map-inspector)/nearby/[latitude]/[longitude]';
 const AIRSPACE_ROUTE = '/(map-inspector)/airspaces/[id]';
 
-/** Tells whether the map inspector opened from the map. */
-let openedFromMap = false;
-
 let detailsOpenedFromList = $state(false);
 
 let selectingPosition = false;
@@ -22,14 +19,9 @@ let finishBack: (() => void) | undefined;
 export function recordNavigation({ from, to, type }: AfterNavigate) {
   let route = from?.route.id ?? null;
   // The first page load can be a reload or a direct URL, so the origin is unknown.
-  if (type === 'enter') {
-    openedFromMap = false;
-    detailsOpenedFromList = false;
-  } else {
-    // A return from another screen, such as the menu, keeps both values.
-    if (route === '/') openedFromMap = true;
-    if (route === NEARBY_ROUTE && to?.route.id === AIRSPACE_ROUTE) detailsOpenedFromList = true;
-  }
+  // A return from another screen, such as the menu, keeps the value.
+  if (type === 'enter') detailsOpenedFromList = false;
+  else if (route === NEARBY_ROUTE && to?.route.id === AIRSPACE_ROUTE) detailsOpenedFromList = true;
 
   finishBack?.();
   finishBack = undefined;
@@ -83,18 +75,22 @@ async function goToNearby(position: LatLon) {
     latitude: position.latitudeDegrees.toFixed(6),
     longitude: position.longitudeDegrees.toFixed(6),
   });
-  await goto(path, { replaceState: page.route.id === NEARBY_ROUTE });
+  let replace = page.route.id === NEARBY_ROUTE;
+  // A replaced entry keeps the entry before it.
+  let openedFromMap = replace ? page.state.openedFromMap : page.route.id === '/';
+  await goto(path, { replace, state: { openedFromMap } });
 }
 
 /**
  * Returns to the map without a new history entry, so that Back does not open
- * the sheet again. If the map inspector opened from the map, the map is the
- * history entry before it. Otherwise, the map replaces the entry.
+ * the sheet again. If the history entry records that the map inspector opened
+ * from the map, the map is the entry before it. Otherwise, the map replaces the
+ * entry.
  *
  * After `history.back()`, the promise resolves before the navigation ends.
  */
 export async function returnToMap() {
   if (page.route.id === AIRSPACE_ROUTE && detailsOpenedFromList) await goBackToList();
-  if (openedFromMap) history.back();
+  if (page.state.openedFromMap) history.back();
   else await goto(resolve('/'), { replaceState: true });
 }

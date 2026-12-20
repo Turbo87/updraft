@@ -15,7 +15,9 @@ declare global {
       audioPanel?: boolean;
       /**
        * Tells whether the history entry before this one is the Flight View or
-       * the map inspector. Only the Main Menu and the control sheets set it.
+       * the map inspector. Only the Main Menu, the control sheets, and the
+       * results of the map inspector set it. For the results, it is always
+       * the Flight View.
        */
       openedFromMap?: boolean;
       /**

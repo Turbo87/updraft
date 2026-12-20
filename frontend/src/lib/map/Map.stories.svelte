@@ -10,6 +10,7 @@
   import { MapState } from '#lib/map-state.svelte.js';
   import { settingsFixture } from '#lib/settings.fixture.js';
   import { TrafficStore } from '#lib/stores/traffic.svelte.js';
+  import { TrailStore } from '#lib/stores/trail.svelte.js';
   import { trafficTarget } from '#lib/traffic.fixture.js';
   import { AIRSPACE_BROWSER_FIXTURE } from './airspace.fixture';
   import { arrivalFixture } from './arrival.fixture';
@@ -99,6 +100,7 @@
     component: Map,
     args: {
       settings: settingsFixture(),
+      trail: new TrailStore(new FakeClient()),
     },
     parameters: { layout: 'fullscreen' },
   });
@@ -119,6 +121,7 @@
     instruments: instrumentsFixture(),
     mapState: new MapState(),
     traffic,
+    testMode: true,
   }}
   {template}
 />
@@ -129,6 +132,7 @@
     instruments,
     mapState: new MapState(),
     traffic,
+    testMode: true,
   }}
   {template}
 />
@@ -151,7 +155,7 @@
       let data = await map?.getSource<GeoJSONSource>('traffic')?.getData();
       let featureCount = data && 'features' in data ? data.features.length : 0;
 
-      expect(featureCount).toBe(6);
+      expect(featureCount).toBe(7);
       expect(map?.getLayer('airspace-inner-band')).toBeDefined();
       expect(map?.getLayer('airspace-outline')).toBeDefined();
     });

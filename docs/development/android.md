@@ -49,6 +49,12 @@ foreground. A security or lifecycle failure is returned to the Rust caller.
 The session also runs without internal GNSS, because external devices do not
 need it. The start returns the reason, and the Rust shell logs it.
 
+Each return to the app repeats the start without permission prompts if internal
+GNSS or the session does not run. Internal GNSS therefore starts after the pilot
+allows location in the Android settings. A running receiver continues without an
+interruption. If Android refuses the repeated start, the running session
+continues.
+
 ## Quit
 
 A quit stops `SessionService`, removes the application task from Recents, and

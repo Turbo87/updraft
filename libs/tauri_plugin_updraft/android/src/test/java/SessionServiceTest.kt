@@ -200,46 +200,57 @@ class SessionServiceTest {
     }
 
     @Test
-    fun `retains activated types across starts and resets on destruction`() {
-        val types = ForegroundServiceTypeState()
+    fun `retains foreground types across starts and resets on destruction`() {
+        val state = ForegroundServiceTypeState()
         val all = ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION or
             ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE
 
+        state.markForeground(state.requested(location = true))
+
+        assertEquals(all, state.requested(location = false))
+
+        state.reset()
+
         assertEquals(
             ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE,
-            types.activate(location = false)
+            state.requested(location = false)
         )
-        assertEquals(all, types.activate(location = true))
-        assertEquals(all, types.activate(location = false))
-
-        types.reset()
-
-        assertEquals(0, types.current)
-        assertFalse(types.isForeground)
+        assertFalse(state.isForeground)
     }
 
     @Test
-    fun `requested SPP type still stops a fresh failed service start`() {
+    fun `refused location type does not affect later SPP starts`() {
+        val state = ForegroundServiceTypeState()
+        state.markForeground(state.requested(location = false))
+
+        state.requested(location = true)
+
+        assertEquals(
+            ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE,
+            state.requested(location = false)
+        )
+    }
+
+    @Test
+    fun `failed start stops a service that is not in the foreground`() {
         val state = ForegroundServiceTypeState()
 
-        state.activate(location = false)
+        state.requested(location = true)
 
-        assertFalse(state.isForeground)
-        val failure = state.failedSppStart()
-        assertEquals(FailedSppServiceStart.Stop, failure)
+        val failure = state.failedStart()
+        assertEquals(FailedServiceStart.Stop, failure)
         assertEquals(Service.START_NOT_STICKY, failure.startMode)
     }
 
     @Test
-    fun `existing foreground session survives a failed SPP type upgrade`() {
+    fun `existing foreground session survives a failed start`() {
         val state = ForegroundServiceTypeState()
-        state.markForeground()
+        state.markForeground(state.requested(location = false))
 
-        state.activate(location = false)
+        state.requested(location = true)
 
-        assertTrue(state.isForeground)
-        val failure = state.failedSppStart()
-        assertEquals(FailedSppServiceStart.Keep, failure)
+        val failure = state.failedStart()
+        assertEquals(FailedServiceStart.Keep, failure)
         assertEquals(Service.START_STICKY, failure.startMode)
     }
 }

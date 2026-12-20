@@ -174,6 +174,21 @@ impl<R: Runtime> UpdraftMobile<R> {
             .map_err(Into::into)
     }
 
+    /// Repeats [`Self::start_session()`] with its channels when the pilot returns to the app.
+    ///
+    /// This starts the internal GPS if the pilot allowed location in the meantime. It shows
+    /// no permission prompts. Returns `None` if there was nothing to start, for example while
+    /// the pilot still answers the prompts of the first start.
+    ///
+    /// # Errors
+    ///
+    /// Fails if Android refuses the foreground service. A running session then continues.
+    pub fn resume_session(&self) -> crate::Result<Option<crate::InternalGpsStatus>> {
+        self.0
+            .run_mobile_plugin("resumeSession", ())
+            .map_err(Into::into)
+    }
+
     pub fn stop_session(&self) -> crate::Result<()> {
         self.0
             .run_mobile_plugin("stopSession", ())

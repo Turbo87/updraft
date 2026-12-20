@@ -25,6 +25,17 @@ internal fun startInternalGps(location: Boolean, start: () -> Exception?): Inter
     return InternalGpsStatus.Unavailable(failure.toString())
 }
 
+/**
+ * Returns whether a return to the app must start the session again.
+ *
+ * [gps] is the state after the last start, or null if no session runs.
+ */
+internal fun needsSessionStart(gps: InternalGpsStatus?, location: Boolean): Boolean = when (gps) {
+    null, is InternalGpsStatus.Unavailable -> true
+    InternalGpsStatus.PermissionDenied -> location
+    InternalGpsStatus.Running -> false
+}
+
 internal fun InternalGpsStatus.toJsObject(): JSObject = when (this) {
     InternalGpsStatus.Running -> JSObject().put("status", "running")
     InternalGpsStatus.PermissionDenied -> JSObject().put("status", "permissionDenied")

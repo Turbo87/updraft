@@ -1,6 +1,8 @@
 package aero.updraft.mobile
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class InternalGpsStatusTest {
@@ -30,5 +32,29 @@ class InternalGpsStatusTest {
         }
 
         assertEquals(InternalGpsStatus.PermissionDenied, status)
+    }
+
+    @Test
+    fun `starts the session again without a running session`() {
+        assertTrue(needsSessionStart(gps = null, location = false))
+        assertTrue(needsSessionStart(gps = null, location = true))
+    }
+
+    @Test
+    fun `starts the session again after the pilot allows location`() {
+        assertFalse(needsSessionStart(InternalGpsStatus.PermissionDenied, location = false))
+        assertTrue(needsSessionStart(InternalGpsStatus.PermissionDenied, location = true))
+    }
+
+    @Test
+    fun `tries an unavailable receiver again`() {
+        val unavailable = InternalGpsStatus.Unavailable("provider doesn't exist: gps")
+
+        assertTrue(needsSessionStart(unavailable, location = true))
+    }
+
+    @Test
+    fun `does not start the session again while the receiver runs`() {
+        assertFalse(needsSessionStart(InternalGpsStatus.Running, location = true))
     }
 }

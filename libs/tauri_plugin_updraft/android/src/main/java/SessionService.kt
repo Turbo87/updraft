@@ -62,7 +62,7 @@ internal fun sppAttemptConnectionId(
     action == ACTION_SPP_ATTEMPT && hasConnectionId
 }
 
-internal enum class FailedSppServiceStart(val startMode: Int) {
+internal enum class FailedServiceStart(val startMode: Int) {
     Keep(Service.START_STICKY),
     Stop(Service.START_NOT_STICKY)
 }
@@ -73,17 +73,16 @@ internal class ForegroundServiceTypeState {
     var isForeground = false
         private set
 
-    fun activate(location: Boolean): Int {
-        current = current or foregroundServiceTypes(location)
-        return current
-    }
+    /** Returns the types for the next start, which keeps the types of the running session. */
+    fun requested(location: Boolean): Int = current or foregroundServiceTypes(location)
 
-    fun markForeground() {
+    fun markForeground(types: Int) {
+        current = types
         isForeground = true
     }
 
-    fun failedSppStart(): FailedSppServiceStart =
-        if (isForeground) FailedSppServiceStart.Keep else FailedSppServiceStart.Stop
+    fun failedStart(): FailedServiceStart =
+        if (isForeground) FailedServiceStart.Keep else FailedServiceStart.Stop
 
     fun reset() {
         current = 0
@@ -132,7 +131,7 @@ class SessionService : Service() {
             return startSppAttempt(connectionId)
         }
         if (intent.action == ACTION_SPP_ATTEMPT) {
-            return finishFailedSppStart()
+            return finishFailedStart()
         }
         if (intent.action != ACTION_START) {
             return START_STICKY
@@ -142,36 +141,35 @@ class SessionService : Service() {
 
     private fun startSession(intent: Intent): Int {
         val location = intent.getBooleanExtra(EXTRA_LOCATION, false)
-        val foregroundServiceTypes = foregroundServiceTypeState.activate(location)
-
-        val failure = doStartForeground(foregroundServiceTypes)
+        val failure = doStartForeground(foregroundServiceTypeState.requested(location))
         if (failure != null) {
             reportStart(Result.failure(failure))
-            stopSelf()
-            return START_NOT_STICKY
+            return finishFailedStart()
         }
 
         acquireWakeLock()
-        reportStart(Result.success(startInternalGps(location, ::startFixes)))
+        val status = startInternalGps(location, ::startFixes)
+        gpsStatus = status
+        reportStart(Result.success(status))
         return START_STICKY
     }
 
     private fun startSppAttempt(connectionId: Long): Int {
-        val request = sppAttemptRegistry.pending(connectionId) ?: return finishFailedSppStart()
+        val request = sppAttemptRegistry.pending(connectionId) ?: return finishFailedStart()
         val failure = doStartForeground(
-            foregroundServiceTypeState.activate(location = false)
+            foregroundServiceTypeState.requested(location = false)
         )
         if (failure != null) {
             sppAttemptRegistry.abandon(request)
             request.onStarted(failure)
-            return finishFailedSppStart()
+            return finishFailedStart()
         }
 
         val (_, attempt) = sppAttemptRegistry.activate(connectionId) {
             SppSource(this, it.address, it.serviceUuid, it.events)
         } ?: run {
             request.onStarted(IllegalStateException("SPP attempt reservation was lost"))
-            return finishFailedSppStart()
+            return finishFailedStart()
         }
         Thread(
             {
@@ -188,9 +186,10 @@ class SessionService : Service() {
         return START_STICKY
     }
 
-    private fun finishFailedSppStart(): Int {
-        val failure = foregroundServiceTypeState.failedSppStart()
-        if (failure == FailedSppServiceStart.Stop) {
+    /** Stops the service unless an earlier start already runs in the foreground. */
+    private fun finishFailedStart(): Int {
+        val failure = foregroundServiceTypeState.failedStart()
+        if (failure == FailedServiceStart.Stop) {
             stopSelf()
         }
         return failure.startMode
@@ -211,7 +210,7 @@ class SessionService : Service() {
         }
         gps?.stop()
         gps = null
-        fixes = null
+        gpsStatus = null
         foregroundServiceTypeState.reset()
         releaseWakeLock()
         super.onDestroy()
@@ -226,8 +225,7 @@ class SessionService : Service() {
      * look like a receiver with no signal.
      */
     private fun startFixes(): Exception? {
-        gps?.stop()
-        gps = null
+        if (gps != null) return null
 
         val channel = fixes ?: return IllegalStateException("no channel to report fixes on")
         val source = GpsSource(this, channel)
@@ -269,7 +267,7 @@ class SessionService : Service() {
             } else {
                 startForeground(NOTIFICATION_ID, notification)
             }
-            foregroundServiceTypeState.markForeground()
+            foregroundServiceTypeState.markForeground(types)
             null
         } catch (e: SecurityException) {
             e
@@ -382,11 +380,16 @@ class SessionService : Service() {
         @Volatile
         private var startListener: ((Result<InternalGpsStatus>) -> Unit)? = null
 
+        /** The state of the internal GPS after the last start, or null if no session runs. */
+        @Volatile
+        private var gpsStatus: InternalGpsStatus? = null
+
         /**
          * The channel the service reports its fixes on.
          *
          * A `Channel` cannot travel in an `Intent`, so the plugin leaves it
-         * here for the service to pick up as it starts.
+         * here for the service to pick up as it starts. Rust reads it for the
+         * life of the process, so a later start uses it again.
          */
         @Volatile
         private var fixes: Channel? = null
@@ -416,10 +419,40 @@ class SessionService : Service() {
             location: Boolean,
             onStarted: (Result<InternalGpsStatus>) -> Unit
         ) {
-            startListener = onStarted
             this.fixes = fixes
             this.quitRequests = quitRequests
+            requestStart(context, location, onStarted)
+        }
 
+        /**
+         * Repeats the start if the session or the internal GPS does not run
+         * and can start now, for example because the pilot allowed location in
+         * the Android settings.
+         *
+         * Calls [onStarted] with the outcome, or with null if there is nothing
+         * to start. This includes the time before the first [start], while the
+         * pilot answers the permission prompts, and the time while a start is
+         * pending.
+         */
+        internal fun resume(
+            context: Context,
+            location: Boolean,
+            onStarted: (Result<InternalGpsStatus?>) -> Unit
+        ) {
+            val pending = fixes == null || startListener != null
+            if (pending || !needsSessionStart(gpsStatus, location)) {
+                onStarted(Result.success(null))
+            } else {
+                requestStart(context, location, onStarted)
+            }
+        }
+
+        private fun requestStart(
+            context: Context,
+            location: Boolean,
+            onStarted: (Result<InternalGpsStatus>) -> Unit
+        ) {
+            startListener = onStarted
             val intent = Intent(context, SessionService::class.java)
                 .setAction(ACTION_START)
                 .putExtra(EXTRA_LOCATION, location)

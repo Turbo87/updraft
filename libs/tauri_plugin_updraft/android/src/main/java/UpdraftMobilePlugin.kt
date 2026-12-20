@@ -220,6 +220,23 @@ class UpdraftMobilePlugin(activity: Activity) : Plugin(activity) {
         advanceStartup(invoke, StartupStage.Location)
     }
 
+    /**
+     * Repeats the session start when the pilot returns to the app.
+     *
+     * Shows no permission prompts. Resolves with the [InternalGpsStatus], or
+     * without a value if there was nothing to start.
+     */
+    @Command
+    fun resumeSession(invoke: Invoke) {
+        val location = currentSourcePermissions().location
+        SessionService.resume(application, location) { result ->
+            result.fold(
+                onSuccess = { if (it == null) invoke.resolve() else invoke.resolve(it.toJsObject()) },
+                onFailure = { invoke.reject(it.toString(), "serviceStartFailed") }
+            )
+        }
+    }
+
     @Command
     fun stopSession(invoke: Invoke) {
         SessionService.stop(application)

@@ -17,7 +17,8 @@
   <VarioSettings
     method={settings.current.climbAverageMethod}
     energyCompensation={settings.current.energyCompensation}
-    setEnergyCompensation={(enabled) => client.setEnergyCompensation(enabled)}
+    setEnergyCompensation={(enabled) =>
+      client.changeSetting({ type: 'energyCompensation', enabled })}
     setMethod={(method) => client.changeSetting({ type: 'climbAverageMethod', method })}
   />
 </ScreenScaffold>

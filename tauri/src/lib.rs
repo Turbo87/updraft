@@ -231,8 +231,6 @@ pub fn run() {
             ipc::set_water_dump,
             ipc::set_qnh,
             ipc::change_load,
-            ipc::set_energy_compensation,
-            ipc::set_flarm_position_correction,
             ipc::add_external_device,
             ipc::delete_external_device,
             ipc::reorder_external_devices,

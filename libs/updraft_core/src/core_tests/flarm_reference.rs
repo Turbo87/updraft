@@ -60,10 +60,16 @@ fn flarm_reference_setting_changes_the_next_report() {
     let (mut core, device) = core_with_external_device();
     core.apply(Bytes::new(device, [FIX, CYCLE, TARGET].concat()), at(0));
     let corrected = position(&core);
-    core.apply(SetFlarmPositionCorrection { enabled: false }, at(1));
+    core.apply(
+        ChangeSetting::FlarmPositionCorrection { enabled: false },
+        at(1),
+    );
     core.apply(Bytes::new(device, TARGET), at(2));
     assert_position(&core, LatLon::from_degrees(50.0, 8.0));
-    core.apply(SetFlarmPositionCorrection { enabled: true }, at(3));
+    core.apply(
+        ChangeSetting::FlarmPositionCorrection { enabled: true },
+        at(3),
+    );
     core.apply(Bytes::new(device, TARGET), at(4));
     assert_eq!(position(&core), corrected);
 }
@@ -171,10 +177,16 @@ fn flarm_altitude_uses_the_cycle_height_and_changes_only_when_enabled() {
         at(1_000),
     );
     assert_eq!(altitude(&core), 118.);
-    core.apply(SetFlarmPositionCorrection { enabled: false }, at(1_001));
+    core.apply(
+        ChangeSetting::FlarmPositionCorrection { enabled: false },
+        at(1_001),
+    );
     core.apply(Bytes::new(device, TARGET), at(1_002));
     assert_eq!(altitude(&core), 108.);
-    core.apply(SetFlarmPositionCorrection { enabled: true }, at(1_003));
+    core.apply(
+        ChangeSetting::FlarmPositionCorrection { enabled: true },
+        at(1_003),
+    );
     core.apply(Bytes::new(device, TARGET), at(1_004));
     assert_eq!(altitude(&core), 118.);
     core.apply(Bytes::new(device, [CYCLE, TARGET].concat()), at(1_005));
@@ -326,7 +338,10 @@ fn flarm_target_alignment_uses_one_second_after_the_next_gps_and_stops_when_disa
     );
     let expected = prediction.destination(Angle::from_degrees(90.), Length::from_meters(-40.));
     assert_position(&core, expected);
-    core.apply(SetFlarmPositionCorrection { enabled: false }, at(1));
+    core.apply(
+        ChangeSetting::FlarmPositionCorrection { enabled: false },
+        at(1),
+    );
     let held = position(&core);
     let later = assert_ok!(std::str::from_utf8(NEXT_FIX)).replace("120001", "120002");
     core.apply(Bytes::new(device, later.as_bytes()), at(1_000));
@@ -412,7 +427,7 @@ fn flarm_target_holds_between_reports_and_requires_motion_for_correction() {
 fn flarm_display_track_follows_adjusted_position_steps() {
     for enabled in [true, false] {
         let (mut core, device) = core_with_external_device();
-        core.apply(SetFlarmPositionCorrection { enabled }, at(0));
+        core.apply(ChangeSetting::FlarmPositionCorrection { enabled }, at(0));
         core.apply(Bytes::new(device, [FIX, CYCLE, TARGET].concat()), at(0));
         assert_some_eq!(traffic_snapshot(&core)[0].track_degrees, 90.);
         let previous = position(&core);

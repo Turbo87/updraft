@@ -567,12 +567,11 @@ fn derived_traffic_velocity_accounts_for_ownship_motion_when_either_field_is_mis
 
 #[test]
 fn energy_compensation_switch_resets_all_estimates_and_uses_raw_height_when_disabled() {
-    use crate::SetEnergyCompensation;
     let (mut core, device) = core_with_traffic_wind();
     for (index, enabled) in [true, false, true].into_iter().enumerate() {
         let millis = 60_000 + index as u64 * 2_000;
         let effects = core
-            .apply(SetEnergyCompensation { enabled }, at(millis))
+            .apply(ChangeSetting::EnergyCompensation { enabled }, at(millis))
             .effects;
         if index > 0 {
             assert_none!(traffic_snapshot(&core)[0].climb);
@@ -607,9 +606,12 @@ fn energy_compensation_switch_resets_all_estimates_and_uses_raw_height_when_disa
             }
         }
         assert!(
-            core.apply(SetEnergyCompensation { enabled }, at(millis + 1_001))
-                .effects
-                .is_empty()
+            core.apply(
+                ChangeSetting::EnergyCompensation { enabled },
+                at(millis + 1_001)
+            )
+            .effects
+            .is_empty()
         );
         assert_some_eq!(traffic_snapshot(&core)[0].climb, climb);
     }

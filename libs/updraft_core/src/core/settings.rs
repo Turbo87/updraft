@@ -26,6 +26,9 @@ pub enum ChangeSetting {
     ClimbAverageMethod {
         method: crate::ClimbAverageMethod,
     },
+    EnergyCompensation {
+        enabled: bool,
+    },
     HillshadeDirection {
         direction: crate::HillshadeDirection,
     },
@@ -47,6 +50,9 @@ pub enum ChangeSetting {
     OgnTraffic {
         enabled: bool,
     },
+    FlarmPositionCorrection {
+        enabled: bool,
+    },
     OwnshipDeadReckoning {
         enabled: bool,
     },
@@ -65,12 +71,12 @@ impl Input for ChangeSetting {
 
     fn apply_to(self, core: &mut Core, at: Timestamp) -> Update<Self::Response> {
         let previous = core.settings;
-        let mut traffic_changes = TrafficChanges::default();
         match self {
             Self::Locale { locale } => core.settings.locale = Some(locale),
             Self::Units { units } => core.settings.units = units,
             Self::ArrivalReserve { reserve } => core.settings.arrival_reserve = reserve,
             Self::ClimbAverageMethod { method } => core.settings.climb_average_method = method,
+            Self::EnergyCompensation { enabled } => core.settings.energy_compensation = enabled,
             Self::HillshadeDirection { direction } => core.settings.hillshade_direction = direction,
             Self::TrailColorMode { mode } => core.settings.trail_color_mode = mode,
             Self::TrailLength { length } => core.settings.trail_length = length,
@@ -81,11 +87,9 @@ impl Input for ChangeSetting {
                 core.settings.relative_altitude_distance = distance;
             }
             Self::TrafficTrailMode { mode } => core.settings.traffic_trail_mode = mode,
-            Self::OgnTraffic { enabled } => {
-                core.settings.ogn_traffic = enabled;
-                if !enabled {
-                    traffic_changes = core.traffic.remove_ogn_targets();
-                }
+            Self::OgnTraffic { enabled } => core.settings.ogn_traffic = enabled,
+            Self::FlarmPositionCorrection { enabled } => {
+                core.settings.flarm_position_correction = enabled;
             }
             Self::OwnshipDeadReckoning { enabled } => {
                 core.settings.ownship_dead_reckoning = enabled;
@@ -98,6 +102,15 @@ impl Input for ChangeSetting {
         if core.settings == previous {
             return Update::empty();
         }
+        let traffic_changes = match self {
+            Self::OgnTraffic { enabled: false } => core.traffic.remove_ogn_targets(),
+            Self::EnergyCompensation { .. } => core.traffic.reset_climb(),
+            Self::FlarmPositionCorrection { .. } => {
+                core.traffic.reset_position_epochs(None);
+                core.traffic.reset_climb()
+            }
+            _ => TrafficChanges::default(),
+        };
         let mut effects = vec![
             Effect::emit(core.settings.as_topic()),
             Effect::persist_settings(core.settings_snapshot()),
@@ -106,61 +119,6 @@ impl Input for ChangeSetting {
             .traffic
             .published_delta(traffic_changes, &core.flarmnet, at);
         if let Some(delta) = delta {
-            effects.push(Effect::emit(Topic::Traffic(TrafficUpdate::Delta(delta))));
-        }
-        Update::effects(effects)
-    }
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct SetFlarmPositionCorrection {
-    pub enabled: bool,
-}
-
-impl Sealed for SetFlarmPositionCorrection {}
-
-impl Input for SetFlarmPositionCorrection {
-    type Response = ();
-
-    fn apply_to(self, core: &mut Core, at: Timestamp) -> Update<()> {
-        if core.settings.flarm_position_correction == self.enabled {
-            return Update::empty();
-        }
-        core.settings.flarm_position_correction = self.enabled;
-        core.traffic.reset_position_epochs(None);
-        let mut effects = vec![
-            Effect::emit(core.settings.as_topic()),
-            Effect::persist_settings(core.settings_snapshot()),
-        ];
-        let changes = core.traffic.reset_climb();
-        if let Some(delta) = core.traffic.published_delta(changes, &core.flarmnet, at) {
-            effects.push(Effect::emit(Topic::Traffic(TrafficUpdate::Delta(delta))));
-        }
-        Update::effects(effects)
-    }
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct SetEnergyCompensation {
-    pub enabled: bool,
-}
-
-impl Sealed for SetEnergyCompensation {}
-
-impl Input for SetEnergyCompensation {
-    type Response = ();
-
-    fn apply_to(self, core: &mut Core, at: Timestamp) -> Update<()> {
-        if core.settings.energy_compensation == self.enabled {
-            return Update::empty();
-        }
-        core.settings.energy_compensation = self.enabled;
-        let mut effects = vec![
-            Effect::emit(core.settings.as_topic()),
-            Effect::persist_settings(core.settings_snapshot()),
-        ];
-        let changes = core.traffic.reset_climb();
-        if let Some(delta) = core.traffic.published_delta(changes, &core.flarmnet, at) {
             effects.push(Effect::emit(Topic::Traffic(TrafficUpdate::Delta(delta))));
         }
         Update::effects(effects)

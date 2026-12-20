@@ -16,7 +16,7 @@
 >
   <TrafficSettings
     enabled={settings.current.flarmPositionCorrection}
-    setEnabled={(enabled) => client.setFlarmPositionCorrection(enabled)}
+    setEnabled={(enabled) => client.changeSetting({ type: 'flarmPositionCorrection', enabled })}
     ognTraffic={settings.current.ognTraffic}
     setOgnTraffic={(enabled) => client.changeSetting({ type: 'ognTraffic', enabled })}
     relativeAltitudeDistance={settings.current.relativeAltitudeDistance}

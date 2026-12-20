@@ -418,14 +418,6 @@ export class TauriClient implements UpdraftClient {
     return this.#invoke('remove_aircraft_configuration', { aircraftId, configurationId });
   }
 
-  setFlarmPositionCorrection(enabled: boolean): Promise<void> {
-    return this.#invoke('set_flarm_position_correction', { enabled });
-  }
-
-  setEnergyCompensation(enabled: boolean): Promise<void> {
-    return this.#invoke('set_energy_compensation', { enabled });
-  }
-
   setMacCready(macCready: number): Promise<void> {
     return this.#invoke('set_mac_cready', { macCready });
   }

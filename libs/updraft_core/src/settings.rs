@@ -172,72 +172,37 @@ pub enum TrafficTrailMode {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
-#[serde(rename_all = "camelCase")]
+#[serde(default, rename_all = "camelCase")]
 pub struct Settings {
-    #[serde(default = "flarm_position_correction_default")]
     pub flarm_position_correction: bool,
-    #[serde(default = "energy_compensation_default")]
     pub energy_compensation: bool,
-    #[serde(default)]
     pub climb_average_method: ClimbAverageMethod,
-    #[serde(default)]
     pub hillshade_direction: HillshadeDirection,
-    #[serde(default)]
     pub trail_color_mode: TrailColorMode,
-    #[serde(default)]
     pub trail_length: TrailLength,
-    #[serde(default)]
     pub trail_drift_compensation: bool,
-    #[serde(default)]
     pub relative_altitude_distance: RelativeAltitudeDistance,
-    #[serde(default)]
     pub traffic_trail_mode: TrafficTrailMode,
     /// Whether the shell requests traffic from OGN and the core uses it.
-    #[serde(default = "ogn_traffic_default")]
     pub ogn_traffic: bool,
     /// Whether the map advances the ownship symbol between GPS fixes.
-    #[serde(default = "ownship_dead_reckoning_default")]
     pub ownship_dead_reckoning: bool,
     /// Whether the shell loads weather images while the weather view is closed. The core
     /// doesn't use this value.
-    #[serde(default = "weather_background_loading_default")]
     pub weather_background_loading: bool,
     /// Whether the shell writes the data from devices and sensors to a debug
     /// recording. The core doesn't use this value.
-    #[serde(default)]
     pub debug_recording: bool,
     pub locale: Option<Locale>,
-    #[serde(default)]
     pub arrival_reserve: ArrivalReserve,
-    #[serde(default)]
     pub units: UnitSettings,
-}
-
-fn flarm_position_correction_default() -> bool {
-    true
-}
-
-fn energy_compensation_default() -> bool {
-    true
-}
-
-fn ogn_traffic_default() -> bool {
-    true
-}
-
-fn ownship_dead_reckoning_default() -> bool {
-    true
-}
-
-fn weather_background_loading_default() -> bool {
-    true
 }
 
 impl Default for Settings {
     fn default() -> Self {
         Self {
-            energy_compensation: energy_compensation_default(),
-            flarm_position_correction: flarm_position_correction_default(),
+            energy_compensation: true,
+            flarm_position_correction: true,
             climb_average_method: ClimbAverageMethod::default(),
             hillshade_direction: HillshadeDirection::default(),
             trail_color_mode: TrailColorMode::default(),
@@ -245,9 +210,9 @@ impl Default for Settings {
             trail_drift_compensation: false,
             relative_altitude_distance: RelativeAltitudeDistance::default(),
             traffic_trail_mode: TrafficTrailMode::default(),
-            ogn_traffic: ogn_traffic_default(),
-            ownship_dead_reckoning: ownship_dead_reckoning_default(),
-            weather_background_loading: weather_background_loading_default(),
+            ogn_traffic: true,
+            ownship_dead_reckoning: true,
+            weather_background_loading: true,
             debug_recording: false,
             locale: None,
             arrival_reserve: ArrivalReserve::default(),

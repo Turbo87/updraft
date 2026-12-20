@@ -25,9 +25,15 @@ the lifecycle and generated-project checks that depend on those versions.
 
 ## Foreground session
 
-Updraft starts `SessionService` while an activity is visible. The service can
-use the `location` and `connectedDevice` foreground-service types. It displays
-one ongoing low-priority notification.
+Updraft starts `SessionService` while an activity is visible. The service
+always uses the `connectedDevice` foreground-service type. It adds the `location`
+type if the pilot allows location. It displays one ongoing low-priority
+notification.
+
+The session starts whatever the pilot answers to the permission prompts. Android
+14 and later allow the `connectedDevice` type only with one of several
+permissions. `CHANGE_NETWORK_STATE` is one of them, and it needs no prompt. The
+app does not change the network state.
 
 The service holds one non-reference-counted partial wake lock for the active
 session. The lock keeps the CPU scheduled while the screen is off. The service
@@ -38,8 +44,16 @@ session state. The service stops itself instead of keeping a notification and
 wake lock for a session that it cannot resume.
 
 Foreground-service startup reports success only after the service enters the
-foreground and starts the requested source. A security or lifecycle failure is
-returned to the Rust caller.
+foreground. A security or lifecycle failure is returned to the Rust caller.
+
+The session also runs without internal GNSS, because external devices do not
+need it. The start returns the reason, and the Rust shell logs it.
+
+Each return to the app repeats the start without permission prompts if internal
+GNSS or the session does not run. Internal GNSS therefore starts after the pilot
+allows location in the Android settings. A running receiver continues without an
+interruption. If Android refuses the repeated start, the running session
+continues.
 
 ## Quit
 

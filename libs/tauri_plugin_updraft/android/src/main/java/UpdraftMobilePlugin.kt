@@ -35,7 +35,6 @@ internal sealed class StartupAction {
     object RequestNearbyDevices : StartupAction()
     object RequestNotifications : StartupAction()
     data class StartService(val sources: SourcePermissions) : StartupAction()
-    object Reject : StartupAction()
 }
 
 internal fun sourcePermissions(
@@ -74,13 +73,7 @@ internal fun startupAction(
             startupAction(StartupStage.Finalize, sources, notificationsGranted, sdkInt)
         }
     }
-    StartupStage.Finalize -> {
-        if (sources.location || sources.spp) {
-            StartupAction.StartService(sources)
-        } else {
-            StartupAction.Reject
-        }
-    }
+    StartupStage.Finalize -> StartupAction.StartService(sources)
 }
 
 @InvokeArg
@@ -214,14 +207,34 @@ class UpdraftMobilePlugin(activity: Activity) : Plugin(activity) {
     }
 
     /**
-     * Starts foreground support for every source the pilot permits.
+     * Starts a session after the permission prompts.
      *
-     * Resolves once the service is in the foreground and its requested
-     * Location source has initialized. SPP attempts start separately.
+     * The session also starts if the pilot denies every prompt, because TCP
+     * devices need no permission.
+     *
+     * Resolves with the [InternalGpsStatus] once the service is in the
+     * foreground. SPP attempts start separately.
      */
     @Command
     fun startSession(invoke: Invoke) {
         advanceStartup(invoke, StartupStage.Location)
+    }
+
+    /**
+     * Repeats the session start when the pilot returns to the app.
+     *
+     * Shows no permission prompts. Resolves with the [InternalGpsStatus], or
+     * without a value if there was nothing to start.
+     */
+    @Command
+    fun resumeSession(invoke: Invoke) {
+        val location = currentSourcePermissions().location
+        SessionService.resume(application, location) { result ->
+            result.fold(
+                onSuccess = { if (it == null) invoke.resolve() else invoke.resolve(it.toJsObject()) },
+                onFailure = { invoke.reject(it.toString(), "serviceStartFailed") }
+            )
+        }
     }
 
     @Command
@@ -317,9 +330,7 @@ class UpdraftMobilePlugin(activity: Activity) : Plugin(activity) {
     /**
      * Starts the session whatever the pilot answered.
      *
-     * Refusing the notification only costs its visibility. A session with an
-     * available source still runs, so treating that refusal like either source
-     * permission would trade a working session for a visible one.
+     * Refusing the notification only costs its visibility.
      */
     @PermissionCallback
     fun notificationPermissionResult(invoke: Invoke) {
@@ -350,8 +361,6 @@ class UpdraftMobilePlugin(activity: Activity) : Plugin(activity) {
                     "notificationPermissionResult"
                 )
             is StartupAction.StartService -> startService(invoke, action.sources)
-            StartupAction.Reject ->
-                invoke.reject("location and Nearby Devices permissions are not granted", "permissionDenied")
         }
     }
 
@@ -361,14 +370,12 @@ class UpdraftMobilePlugin(activity: Activity) : Plugin(activity) {
             application,
             args.fixes,
             args.quitRequests,
-            sources.location,
-            sources.spp
-        ) { failure ->
-            if (failure == null) {
-                invoke.resolve()
-            } else {
-                invoke.reject(failure.toString(), "serviceStartFailed")
-            }
+            sources.location
+        ) { result ->
+            result.fold(
+                onSuccess = { invoke.resolve(it.toJsObject()) },
+                onFailure = { invoke.reject(it.toString(), "serviceStartFailed") }
+            )
         }
     }
 

@@ -121,11 +121,40 @@ fn start_session<R: tauri::Runtime>(app: tauri::AppHandle<R>, fixes: tauri::ipc:
         Ok(())
     });
     tauri::async_runtime::spawn_blocking(move || {
-        match app.updraft_mobile().start_session(fixes, quit_requests) {
-            Ok(()) => tracing::info!("Background session started"),
-            Err(error) => tracing::error!(%error, "Failed to start the background session"),
+        log_session_start(app.updraft_mobile().start_session(fixes, quit_requests));
+    });
+}
+
+/// Starts what the pilot allowed in the Android settings since the last session start.
+#[cfg(target_os = "android")]
+fn resume_session(app: tauri::AppHandle) {
+    use tauri_plugin_updraft::UpdraftMobileExt;
+
+    tauri::async_runtime::spawn_blocking(move || {
+        if let Some(result) = app.updraft_mobile().resume_session().transpose() {
+            log_session_start(result);
         }
     });
+}
+
+#[cfg(target_os = "android")]
+fn log_session_start(
+    result: tauri_plugin_updraft::Result<tauri_plugin_updraft::InternalGpsStatus>,
+) {
+    use tauri_plugin_updraft::InternalGpsStatus;
+
+    match result {
+        Ok(InternalGpsStatus::Running) => {
+            tracing::info!("Background session started with the internal GPS");
+        }
+        Ok(InternalGpsStatus::PermissionDenied) => {
+            tracing::info!("Background session started without location access");
+        }
+        Ok(InternalGpsStatus::Unavailable { reason }) => {
+            tracing::warn!(%reason, "Background session started, but the internal GPS could not");
+        }
+        Err(error) => tracing::error!(%error, "Failed to start the background session"),
+    }
 }
 
 /// Asks the platform plugin to report the default network to `state`.
@@ -147,9 +176,10 @@ fn start_network_reports<R: tauri::Runtime>(
     });
 }
 
-/// Tells the online services that the pilot sees the app again.
+/// Tells the session and the online services that the pilot sees the app again.
 #[cfg(target_os = "android")]
 fn resume(app: &tauri::AppHandle) {
+    resume_session(app.clone());
     app.state::<Arc<flarmnet::FlarmnetService>>().check_due();
     app.state::<Arc<ogn::OgnService>>().set_foreground(true);
 }

@@ -1,6 +1,6 @@
 use crate::{Replay, ReplayEvent};
 use std::time::Duration;
-use updraft_nmea::{GgaFixQuality, Message};
+use updraft_nmea::Message;
 use updraft_units::Length;
 
 /// The largest number of intervals in a profile. Each interval has at most one point.
@@ -41,9 +41,7 @@ pub enum AltitudeSource {
 /// Returns the altitude that a message has for a graph.
 pub fn altitude(message: &Message) -> Option<(AltitudeSource, Length)> {
     match message {
-        Message::Gga(gga) if gga.fix_quality != GgaFixQuality::Invalid => {
-            Some((AltitudeSource::Gps, gga.altitude?))
-        }
+        Message::Gga(gga) if gga.is_valid() => Some((AltitudeSource::Gps, gga.altitude?)),
         Message::Pgrmz(pgrmz) => Some((AltitudeSource::Pressure, pgrmz.altitude?)),
         _ => None,
     }

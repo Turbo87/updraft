@@ -47,7 +47,7 @@ use crate::{Load, PilotId, Pilots, TakeoffMass};
 use std::sync::Arc;
 use updraft_egm96::ellipsoidal_to_msl;
 use updraft_flarmnet::FlarmnetDatabase;
-use updraft_nmea::{GgaFixQuality, Message, PflalContent, PositioningMode, RmcStatus};
+use updraft_nmea::{Message, PflalContent};
 use updraft_polar::GlidePolar;
 use updraft_units::{Length, MslAltitude, PressureAltitude, Speed};
 
@@ -486,10 +486,7 @@ impl Core {
         }
         let mut position_updated = false;
         match message {
-            Message::Rmc(rmc)
-                if rmc.status == RmcStatus::Active
-                    && rmc.mode != Some(PositioningMode::NotValid) =>
-            {
+            Message::Rmc(rmc) if rmc.is_valid() => {
                 let Some(device) = self.external_devices.get_mut(device_id) else {
                     return;
                 };
@@ -518,7 +515,7 @@ impl Core {
                     device.gps.ground_speed = Some(Timed::new(speed, at));
                 }
             }
-            Message::Gga(gga) if gga.fix_quality != GgaFixQuality::Invalid => {
+            Message::Gga(gga) if gga.is_valid() => {
                 let Some(device) = self.external_devices.get_mut(device_id) else {
                     return;
                 };

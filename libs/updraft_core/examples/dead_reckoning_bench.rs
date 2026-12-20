@@ -42,7 +42,7 @@ use updraft_core::{
     Timestamp, Topic, TrafficTargetId, TrafficTargetIdType, TrafficUpdate,
 };
 use updraft_geo::LatLon;
-use updraft_nmea::{Message, RmcStatus, Step};
+use updraft_nmea::{Message, Step};
 
 /// The prediction times after the fix time, in seconds.
 const HORIZONS: [f64; 3] = [0.5, 1.0, 1.5];
@@ -164,8 +164,8 @@ fn replay(recording: &[u8], correction: bool) -> (Vec<Fix>, BTreeMap<String, Vec
                 let time = rmc
                     .utc_time
                     .map(|time| f64::from(time.milliseconds_since_midnight()) / 1000.);
-                if let (RmcStatus::Active, Some(time), Some(position), Some(speed), Some(track)) = (
-                    rmc.status,
+                if let (true, Some(time), Some(position), Some(speed), Some(track)) = (
+                    rmc.is_valid(),
                     time,
                     rmc.position,
                     rmc.speed_over_ground,

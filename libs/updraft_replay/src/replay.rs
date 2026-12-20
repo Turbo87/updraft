@@ -10,7 +10,7 @@ use time::{Date as CalendarDate, Month, UtcDateTime};
 use updraft_geo::LatLon;
 use updraft_nmea::{
     Date, EncodeError, Gga, GgaFixQuality, Lxwp0, Lxwp1, Message, Pcaid, Pgrmz, PgrmzFixDimension,
-    Plxvs, PositioningMode, Rmc, RmcStatus, Step, Talker, Time, parse,
+    Plxvs, Rmc, RmcStatus, Step, Talker, Time, parse,
 };
 use updraft_units::{Angle, EllipsoidAltitude, Length, Speed};
 
@@ -71,12 +71,8 @@ impl ReplayEvent {
 /// Whether a message is an RMC or GGA sentence with a valid GPS position.
 pub fn has_fix(message: &Message) -> bool {
     match message {
-        Message::Rmc(rmc) => {
-            let valid =
-                rmc.status == RmcStatus::Active && rmc.mode != Some(PositioningMode::NotValid);
-            valid && rmc.position.is_some()
-        }
-        Message::Gga(gga) => gga.fix_quality != GgaFixQuality::Invalid && gga.position.is_some(),
+        Message::Rmc(rmc) => rmc.is_valid() && rmc.position.is_some(),
+        Message::Gga(gga) => gga.is_valid() && gga.position.is_some(),
         _ => false,
     }
 }

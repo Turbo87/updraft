@@ -49,7 +49,7 @@ export function openReplayError(error: unknown): OpenReplayError {
   return OPEN_REPLAY_ERRORS.find((it) => it === error) ?? 'unusable';
 }
 
-/** The altitudes of a complete replay file. All times are Unix milliseconds. */
+/** The altitudes and the engine runs of a complete replay file. All times are Unix milliseconds. */
 export type ReplayProfile = {
   start: number;
   /** The time at which the playback ends. */
@@ -61,6 +61,8 @@ export type ReplayProfile = {
    * MSL, or pressure altitudes when the GPS altitude is missing.
    */
   points: { unixMilliseconds: number; altitudeMeters: number }[];
+  /** The confirmed engine runs in time order, also when the active aircraft has no engine. */
+  engineRuns: { start: number; stop: number }[];
 };
 /** Unwrapped map bounds: west, south, east, north, with east at least west. */
 export type MapViewport = [number, number, number, number];
@@ -379,7 +381,7 @@ export interface UpdraftClient {
    * listener of `subscribe()` then gets all topics.
    */
   seekReplay(unixMilliseconds: number): Promise<void>;
-  /** Reads the altitudes of the shown replay. They do not change until the replay ends. */
+  /** Reads the profile of the shown replay. It does not change until the replay ends. */
   getReplayProfile(): Promise<ReplayProfile>;
   /** Ends the shown replay and shows normal mode. */
   stopReplay(): Promise<void>;

@@ -1,9 +1,9 @@
 use super::super::*;
 use super::support::*;
 use crate::{
-    Airborne, AircraftChange, ChangeAircraft, Drive, Engine, FlightState, FlightStateStatus,
-    GetScoredFlight, RecordedSample, RestoreRecording, Sample, ScoreStart, ScoredFlight,
-    StartNewFlight, StoredSample, TrailEngineRun, TurnValue,
+    Airborne, AircraftChange, ChangeAircraft, Drive, Engine, EngineRun, FlightState,
+    FlightStateStatus, GetEngineRuns, GetScoredFlight, RecordedSample, RestoreRecording, Sample,
+    ScoreStart, ScoredFlight, StartNewFlight, StoredSample, TrailEngineRun, TurnValue,
 };
 use claims::{assert_none, assert_ok, assert_some, assert_some_eq};
 use updraft_units::EllipsoidAltitude;
@@ -235,6 +235,19 @@ fn new_recording_clears_the_trail_engine_runs() {
 
     assert!(effects.contains(&Effect::emit(Topic::TrailEngineRuns(Vec::new()))));
     assert_eq!(trail_engine_runs(&core), []);
+}
+
+#[test]
+fn engine_runs_do_not_depend_on_the_active_aircraft() {
+    let mut core = Core::new(SettingsSnapshot::default());
+    for second in 0..=30 {
+        record(&mut core, UTC + second * 1_000, (0., 0.), 100., Some(999));
+    }
+    assert_eq!(trail_engine_runs(&core), []);
+
+    let start = UtcInstant::from_unix_milliseconds(UTC);
+    let runs = core.apply(GetEngineRuns, at(30_000)).response;
+    assert_eq!(runs, [EngineRun { start, stop: None }]);
 }
 
 #[test]

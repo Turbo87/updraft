@@ -57,6 +57,8 @@
     replay?: ReplayStatus | null;
     /** `null` until the page has loaded the profile of `replay`. */
     replayProfile?: ReplayProfile | null;
+    /** Whether the active aircraft can have an engine. */
+    hasEngine?: boolean;
     traffic: TrafficStore;
     relativeAltitudeDistance: RelativeAltitudeDistance;
     trafficTrailMode: TrafficTrailMode;
@@ -87,6 +89,7 @@
     modeNumber,
     replay = null,
     replayProfile = null,
+    hasEngine = true,
     traffic,
     relativeAltitudeDistance,
     trafficTrailMode,
@@ -168,6 +171,7 @@
             onSpeedChange={(speed) => client.setReplaySpeed(speed).catch(warnReplayFailure)}
             onSeek={(time) => client.seekReplay(time).catch(warnReplayFailure)}
             altitudeUnit={units.altitude}
+            {hasEngine}
             onStop={() => client.stopReplay().catch(warnReplayFailure)}
             onCoverChange={(pixels) => (replayCover = pixels)}
             hasCenterControl={!sheetOpen && (audio !== undefined || dumping)}

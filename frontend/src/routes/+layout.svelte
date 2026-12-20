@@ -288,6 +288,7 @@
     {modeNumber}
     replay={replay.current}
     replayProfile={replay.profile}
+    hasEngine={aircraft.hasEngine}
     {traffic}
     relativeAltitudeDistance={settings.current.relativeAltitudeDistance}
     trafficTrailMode={settings.current.trafficTrailMode}

@@ -657,6 +657,7 @@ async fn profile_resource_serves_the_complete_file_until_the_replay_ends() {
         "end": START + 3_600_000,
         "firstFix": START,
         "points": [{ "unixMilliseconds": START + 1_000, "altitudeMeters": 200. }],
+        "engineRuns": [],
     });
     assert_eq!(profile, expected);
     assert_eq!(request(None).status(), StatusCode::BAD_REQUEST);

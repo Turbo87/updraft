@@ -274,6 +274,23 @@ impl Input for GetScoredFlight {
     }
 }
 
+/// Asks for the confirmed engine runs of the flight recording in time order.
+///
+/// In contrast to [`Topic::TrailEngineRuns`], the response does not depend on the active aircraft.
+#[derive(Clone, Copy, Debug)]
+pub struct GetEngineRuns;
+
+impl Sealed for GetEngineRuns {}
+
+impl Input for GetEngineRuns {
+    type Response = Vec<crate::EngineRun>;
+
+    fn apply_to(self, core: &mut Core, _: Timestamp) -> Update<Self::Response> {
+        let runs = core.flight_state.as_ref().map(|it| it.engine_runs());
+        Update::empty().with_response(runs.unwrap_or_default().to_vec())
+    }
+}
+
 /// Reports the result of [`ContestScorer`](crate::ContestScorer) for a flight
 /// recording. The core ignores it when this recording is not the current one.
 ///

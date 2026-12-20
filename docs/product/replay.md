@@ -86,6 +86,12 @@ The altitudes are GPS altitudes above MSL. The graph uses the pressure altitude 
 the GPS altitude is missing. It has at most 1,201 altitudes at equal intervals. In a flight
 of 10 hours, the interval is 30 seconds, so a short peak can be missing.
 
+Where the [engine](flight-state.md) ran, the area below the line has a deeper shade. The graph shows
+the confirmed engine runs of the complete file from the start, so the pilot can go to them. The trail
+shows a run only after the replay has reached it. When the active aircraft has
+[no engine](aircraft.md#engine), the graph shows no engine runs. A short run is at least 3 CSS pixels
+wide, so that it stays visible.
+
 Before the first GPS position, the graph shows "No position yet" and hatches this time. At
 the end of the file, it shows "End of file". The collapsed badge shows the same texts.
 

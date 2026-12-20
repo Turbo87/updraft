@@ -212,9 +212,10 @@ It buffers the topic samples during the fetch and merges them with the resource
 by UTC. The browser test client serves the samples that a test supplies.
 
 The replay profile resource `updraft://localhost/replay-profile.json?mode=<id>` serves
-the times and the altitudes of a complete replay file for the altitude graph. The shell
-calculates it once when the file opens. It has at most 1,201 altitudes, so the size does
-not depend on the length of the flight.
+the times, the altitudes, and the engine runs of a complete replay file for the altitude
+graph. The shell calculates it once when the file opens. For the engine runs, it plays the
+file in a temporary core, so the detection is the same as for the trail. The resource has
+at most 1,201 altitudes, so the length of the flight has little effect on its size.
 
 Resource projection and serialization run outside the driver thread. The
 core can own an immutable canonical dataset when domain queries need it. The

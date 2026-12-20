@@ -1,6 +1,7 @@
 <!--
 @component
-The altitudes of the flight, as the scrub bar. The played part has the color of the replay.
+The altitudes of the flight, as the scrub bar. The played part has the color of the replay. The area
+below the line has a deeper shade while the engine runs.
 
 The drawing continues to the sides of the card, beyond the start and the end of the flight.
 -->
@@ -26,11 +27,14 @@ The drawing continues to the sides of the card, beyond the start and the end of 
     window: TimeWindow;
     /** The space between each side of the graph and the ends of the flight, in CSS pixels. */
     inset: number;
+    /** Whether the graph shows the engine runs. */
+    hasEngine: boolean;
     /** Whether the graph has times below its line. */
     showTimes: boolean;
   };
 
-  let { profile, clock, target, window, inset, showTimes, ...attributes }: Props = $props();
+  let { profile, clock, target, window, inset, hasEngine, showTimes, ...attributes }: Props =
+    $props();
 
   /** The steps between two times below the graph, in milliseconds. */
   const LABEL_STEPS = [1, 2, 5, 10, 15, 30, 60, 120, 180, 240, 360].map((it) => it * 60_000);
@@ -38,6 +42,8 @@ The drawing continues to the sides of the card, beyond the start and the end of 
   /** The space above the highest and below the lowest altitude, in CSS pixels. */
   const TOP = 8;
   const BOTTOM = 5;
+  /** The width that keeps a short engine run visible, in CSS pixels. */
+  const MIN_RUN_WIDTH = 3;
   /** An altitude in meters below the visible area. */
   const FLOOR = -50_000;
 
@@ -83,6 +89,12 @@ The drawing continues to the sides of the card, beyond the start and the end of 
   });
   const transform = $derived(
     `translate(${x(profile.start)} ${y(0)}) scale(${scale * 1000} ${-verticalScale})`,
+  );
+  const engineRuns = $derived(
+    (hasEngine ? profile.engineRuns : []).map(({ start, stop }) => {
+      let width = Math.max((stop - start) * scale, MIN_RUN_WIDTH);
+      return { start, x: (x(start) + x(stop) - width) / 2, width };
+    }),
   );
   /** The right side of the time without a position, in CSS pixels. */
   const gap = $derived.by(() => {
@@ -136,10 +148,16 @@ The drawing continues to the sides of the card, beyond the start and the end of 
     <clipPath id="{uid}-played">
       <rect width={Math.max(0, x(clock))} {height} />
     </clipPath>
+    <clipPath id="{uid}-area"><path d={area} {transform} /></clipPath>
     {#if line && scale > 0}
       {#each ['ahead', 'played'] as part (part)}
         <g class={part} clip-path={part === 'played' ? `url(#${uid}-played)` : undefined}>
           <path class="area" d={area} {transform} />
+          <g clip-path="url(#{uid}-area)">
+            {#each engineRuns as run (run.start)}
+              <rect class="engine" x={run.x} width={run.width} {height} />
+            {/each}
+          </g>
           <path class="line" d="M{line}" {transform} />
         </g>
       {/each}
@@ -205,8 +223,16 @@ The drawing continues to the sides of the card, beyond the start and the end of 
     stroke: light-dark(var(--color-slate-500), var(--color-slate-400));
   }
 
+  .ahead .engine {
+    fill: light-dark(var(--color-slate-400), var(--color-slate-500));
+  }
+
   .played .area {
     fill: light-dark(var(--color-violet-300), var(--color-violet-800));
+  }
+
+  .played .engine {
+    fill: var(--color-violet-500);
   }
 
   .played .line {

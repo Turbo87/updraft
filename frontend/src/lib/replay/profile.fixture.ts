@@ -8,7 +8,7 @@ const ALTITUDES = [
   700, 800, 350, 190,
 ];
 
-/** Returns the profile of a flight from 10:04 to 15:04 UTC. */
+/** Returns the profile of a flight from 10:04 to 15:04 UTC with two engine runs. */
 export function replayProfileFixture(overrides: Partial<ReplayProfile> = {}): ReplayProfile {
   return {
     start: START,
@@ -17,6 +17,10 @@ export function replayProfileFixture(overrides: Partial<ReplayProfile> = {}): Re
     points: ALTITUDES.map((altitudeMeters, index) => {
       return { unixMilliseconds: START + index * 15 * MINUTE, altitudeMeters };
     }),
+    engineRuns: [
+      { start: START, stop: START + 15 * MINUTE },
+      { start: START + 195 * MINUTE, stop: START + 210 * MINUTE },
+    ],
     ...overrides,
   };
 }

@@ -5,6 +5,7 @@
 //! [ADR 0011](https://github.com/Turbo87/updraft/blob/main/docs/adr/0011-replay-and-demo-mode-run-in-a-second-core.md).
 
 mod debug_recording;
+mod engine_runs;
 pub mod player;
 pub mod profile;
 mod timeline;
@@ -19,6 +20,7 @@ use crate::ogn::OgnService;
 use crate::terrain::Terrain;
 use anyhow::Context as _;
 use debug_recording::DebugRecordingError;
+use engine_runs::engine_runs;
 use player::Player;
 use profile::ReplayProfile;
 use serde::Serialize;
@@ -27,7 +29,9 @@ use std::sync::{Arc, Mutex};
 use tauri::ipc::Channel;
 use timeline::Timeline;
 use tokio::sync::oneshot;
-use updraft_core::{AddExternalDevice, ConnectionSpec, CopySetup, Timestamp};
+use updraft_core::{
+    AddExternalDevice, ConnectionSpec, CopySetup, Core, ExternalDeviceId, Timestamp,
+};
 use updraft_debug_recording::{ReadError, is_debug_recording};
 use updraft_replay::Replay;
 
@@ -216,7 +220,7 @@ pub fn stop_replay(mode: CommandMode, modes: tauri::State<'_, Arc<Modes>>) {
 }
 
 /// Reads a debug recording, an IGC file with the ending `.igc`, or an NMEA file.
-fn load(file: PickedFileBytes) -> anyhow::Result<(Timeline, ReplayProfile)> {
+fn load(file: PickedFileBytes) -> anyhow::Result<(Arc<Timeline>, ReplayProfile)> {
     let PickedFileBytes {
         display_name,
         bytes,
@@ -234,7 +238,8 @@ fn load(file: PickedFileBytes) -> anyhow::Result<(Timeline, ReplayProfile)> {
         }
         (Timeline::from(&replay), replay.altitude_profile())
     };
-    let profile = ReplayProfile::new(&timeline, &profile);
+    let timeline = Arc::new(timeline);
+    let profile = ReplayProfile::new(&timeline, &profile, engine_runs(&timeline));
     Ok((timeline, profile))
 }
 
@@ -243,7 +248,7 @@ async fn show(
     modes: &Modes,
     terrain: &Mutex<Terrain>,
     file_name: String,
-    (timeline, profile): (Timeline, ReplayProfile),
+    (timeline, profile): (Arc<Timeline>, ReplayProfile),
 ) -> anyhow::Result<()> {
     let elevations = {
         let mut terrain = terrain.lock().expect("terrain access should not panic");
@@ -251,10 +256,7 @@ async fn show(
     };
     let elevation = elevations.sampler();
     let mut setup = modes.normal().send(CopySetup).await?;
-    // The core accepts data only from a device. Nothing opens these connections.
-    let device = AddExternalDevice::new(ConnectionSpec::tcp("replay", 0));
-    let mut add_device = || setup.apply(device.clone(), Timestamp::default()).response;
-    let device_ids = (0..timeline.devices).map(|_| add_device()).collect();
+    let device_ids = add_devices(&mut setup, &timeline);
 
     let (contest, record) = ContestWorker::new(&StoredRecording::default());
     let callbacks = Callbacks {
@@ -280,6 +282,15 @@ async fn show(
     driver.control_player(|player| player.set_playing(true));
     tracing::info!("Replay started");
     Ok(())
+}
+
+/// Adds the devices that deliver the data of the file, in the order of the timeline.
+///
+/// The core accepts data only from a device. Nothing opens these connections.
+fn add_devices(core: &mut Core, timeline: &Timeline) -> Vec<ExternalDeviceId> {
+    let device = AddExternalDevice::new(ConnectionSpec::tcp("replay", 0));
+    let mut add_device = || core.apply(device.clone(), Timestamp::default()).response;
+    (0..timeline.devices).map(|_| add_device()).collect()
 }
 
 #[cfg(test)]

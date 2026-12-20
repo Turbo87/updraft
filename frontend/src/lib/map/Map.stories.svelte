@@ -121,6 +121,7 @@
     instruments: instrumentsFixture(),
     mapState: new MapState(),
     traffic,
+    testMode: true,
   }}
   {template}
 />
@@ -131,6 +132,7 @@
     instruments,
     mapState: new MapState(),
     traffic,
+    testMode: true,
   }}
   {template}
 />

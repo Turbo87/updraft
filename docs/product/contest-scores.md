@@ -75,6 +75,10 @@ the projections start there.
 - **Late confirmation:** an engine run is confirmed after 30 s of noise. The scores count its
   distance until then and lose it again at the confirmation. A shorter engine run always counts as
   free flight.
+- **Aircraft without an engine:** when the active aircraft has [no engine](aircraft.md#engine), the
+  scores ignore all engine runs. This also applies to the example aircraft of a new installation. With
+  an unknown engine, the engine runs divide the flight. After a change of the aircraft or its engine,
+  the next calculation applies the new value to the complete flight.
 - **Unknown engine state:** the flight counts as free flight. When the noise level disappears during
   an engine run, the run ends at the last loud fix.
 - **Engine test after the release:** it removes only the short part before it, because each score
@@ -88,9 +92,9 @@ only one part of the flight. Their scores can therefore be lower than the scores
 
 The scores have the [limits of the detection](flight-state.md#limits). The distance of an undetected
 engine run counts, which is usual for jets and frequent for electric engines. A false engine run, for
-example from open vents, divides the flight. The closing projection then loses its earlier start.
-Without a detected engine run, the release of a self-launch is often too early, so a part of its climb
-counts too.
+example from open vents, divides the flight unless the aircraft has no engine. The closing projection
+then loses its earlier start. Without a detected engine run, the release of a self-launch is often too
+early, so a part of its climb counts too.
 
 ## Projections
 

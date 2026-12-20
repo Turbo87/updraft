@@ -11,7 +11,7 @@ use crate::input::{Input, Update};
 use crate::ownship::{DomainState, GpsSnapshot};
 use crate::time::Timestamp;
 use crate::topic::Topic;
-use crate::{GlidePerformance, Load, Qnh};
+use crate::{Engine, GlidePerformance, Load, Qnh};
 
 impl Core {
     pub(super) fn update_task(&mut self) {
@@ -235,6 +235,9 @@ impl Input for ContinueFlight {
 }
 
 /// Asks for the part of the flight recording that the contest scores use.
+///
+/// The response has no engine runs when the active aircraft has no engine, because other noise,
+/// such as open vents, then caused them.
 #[derive(Clone, Copy, Debug)]
 pub struct GetScoredFlight;
 
@@ -245,7 +248,11 @@ impl Input for GetScoredFlight {
 
     fn apply_to(self, core: &mut Core, _: Timestamp) -> Update<Self::Response> {
         let flight = core.flight_state.as_ref().map(|it| it.scored_flight());
-        Update::empty().with_response(flight.unwrap_or_default())
+        let mut flight = flight.unwrap_or_default();
+        if core.aircraft.active_engine() == Some(Engine::None) {
+            flight.engine_runs.clear();
+        }
+        Update::empty().with_response(flight)
     }
 }
 

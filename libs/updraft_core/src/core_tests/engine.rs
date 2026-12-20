@@ -1,6 +1,6 @@
 use super::super::*;
 use super::support::at;
-use crate::ChangeAircraft;
+use crate::{ChangeAircraft, GetScoredFlight, RestoreRecording, Sample, StoredSample};
 use claims::{assert_err, assert_ok, assert_some};
 use serde_json::{Value, json};
 use uuid::Uuid;
@@ -141,4 +141,41 @@ fn fuel_volumes_must_be_above_zero() {
             "The volume must be finite and above zero"
         );
     }
+}
+
+#[test]
+fn engine_runs_do_not_change_the_score_of_an_aircraft_without_an_engine() {
+    let samples = (0..60).map(|second| StoredSample {
+        sample: Sample {
+            utc: UtcInstant::from_unix_milliseconds(second * 1_000),
+            position: updraft_geo::LatLon::from_degrees(50. + second as f64 * 0.0003, 6.),
+            altitude_msl: None,
+            vario: None,
+            vertical_speed: None,
+            netto: None,
+            relative_vario: None,
+            estimated_netto: None,
+            estimated_relative_vario: None,
+            engine_noise_level: Some(900),
+            wind: None,
+        },
+        terrain_elevation_meters: None,
+    });
+    let utc = UtcInstant::from_unix_milliseconds(59_000);
+    let restore = RestoreRecording {
+        samples: samples.collect(),
+        stored_utc: Some(utc),
+        utc,
+    };
+    let mut core = core_with(None, None);
+    core.apply(restore, at(0));
+    let mut run_count = |engine: Value| {
+        change(&mut core, json!({ "type": "engine", "engine": engine }));
+        let flight = core.apply(GetScoredFlight, at(0)).response;
+        flight.engine_runs.len()
+    };
+    assert_eq!(run_count(json!({ "type": "none" })), 0);
+    assert_eq!(run_count(json!(null)), 1);
+    let sustainer = json!({ "type": "sustainer", "drive": "petrol" });
+    assert_eq!(run_count(sustainer), 1);
 }

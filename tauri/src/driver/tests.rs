@@ -5,7 +5,7 @@ use crate::terrain::{
     Terrain,
     tests::{elevation_webp, write_terrain},
 };
-use crate::test_support::spawn_driver;
+use crate::test_support::{example_aircraft, spawn_driver};
 use crate::values_of_the_day::ValuesOfTheDayFile;
 use approx::assert_abs_diff_eq;
 use claims::{assert_ge, assert_ok, assert_some, assert_some_eq};
@@ -20,11 +20,11 @@ use tokio::sync::{mpsc, oneshot};
 use tokio::time::timeout;
 use updraft_airspace::AirspaceDataset;
 use updraft_core::{
-    AddExternalDevice, AirspaceLoadError, AirspaceSource, AirspaceState, AirspaceStatus, Bytes,
-    ChangeSetting, ConnectionSpec, ContestResult, DeleteExternalDevice, EditExternalDevice,
-    ExternalDeviceConfig, ExternalDeviceId, Fix, GetScoredFlight, InternalGps, LatLon, Locale,
-    PublishedExternalDevice, Sample, SetExternalDeviceEnabled, SettingsSnapshot, Topic,
-    TrafficUpdate, UtcInstant,
+    AddExternalDevice, AircraftChange, AirspaceLoadError, AirspaceSource, AirspaceState,
+    AirspaceStatus, Bytes, ChangeSetting, ConnectionSpec, ContestResult, DeleteExternalDevice,
+    Drive, EditExternalDevice, Engine, ExternalDeviceConfig, ExternalDeviceId, Fix,
+    GetScoredFlight, InternalGps, LatLon, Locale, PublishedExternalDevice, Sample,
+    SetExternalDeviceEnabled, SettingsSnapshot, Topic, TrafficUpdate, UtcInstant,
 };
 use updraft_units::{EllipsoidAltitude, Length, MslAltitude, Speed};
 
@@ -553,7 +553,15 @@ async fn restored_contest_result(samples: &[StoredSample]) -> ContestResult {
         stored_utc: Some(device_utc()),
     };
     let (worker, record) = ContestWorker::new(&recording);
+    // The example aircraft has no engine, so its scores ignore engine runs.
+    let mut aircraft = example_aircraft();
+    let engine = Some(Engine::SelfLaunch {
+        drive: Drive::Petrol,
+    });
+    let change = AircraftChange::Engine { engine };
+    assert_ok!(aircraft.change(aircraft.active_aircraft_id(), change));
     let state = StoredState {
+        aircraft,
         recording,
         ..StoredState::default()
     };

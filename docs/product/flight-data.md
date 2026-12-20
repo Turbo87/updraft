@@ -221,9 +221,11 @@ a dash. The infobox retains the selected value's freshness state.
 ## Engine noise level
 
 The core accepts the engine noise level (ENL) from a `$PCAID` sentence of a
-Cambridge device. Each device stores its latest candidate. The first fresh
-candidate in external-device order wins. Without a fresh candidate, the level is
-empty. An empty value or a value above 999 does not replace the candidate.
+Cambridge device. A [replay](replay.md) of an IGC file with an `ENL` extension
+also supplies this sentence. Each device stores its latest candidate. The first
+fresh candidate in external-device order wins. Without a fresh candidate, the
+level is empty. An empty value or a value above 999 does not replace the
+candidate.
 
 The core does not derive whether the engine runs. It uses the level only for the
 samples of the [flight recording](flight-recording.md), without a change of the

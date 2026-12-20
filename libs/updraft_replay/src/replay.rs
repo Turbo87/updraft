@@ -1,16 +1,16 @@
 use bytes::Bytes;
 use igcfile::{
-    BRecord, ExtensionValue, Extensions, GroundSpeed, HValue, InvalidExtensionValue, Line,
-    LineError, OutsideAirTemperature, Policy, Reader, Record, Tlc, TotalEnergyVario, TrueAirspeed,
-    TrueTrack, WindDirection, WindSpeed,
+    BRecord, EngineNoiseLevel, ExtensionValue, Extensions, GroundSpeed, HValue,
+    InvalidExtensionValue, Line, LineError, OutsideAirTemperature, Policy, Reader, Record, Tlc,
+    TotalEnergyVario, TrueAirspeed, TrueTrack, WindDirection, WindSpeed,
 };
 use std::time::Duration;
 use thiserror::Error;
 use time::{Date as CalendarDate, Month, UtcDateTime};
 use updraft_geo::LatLon;
 use updraft_nmea::{
-    Date, EncodeError, Gga, GgaFixQuality, Lxwp0, Lxwp1, Message, Pgrmz, PgrmzFixDimension, Plxvs,
-    PositioningMode, Rmc, RmcStatus, Step, Talker, Time, parse,
+    Date, EncodeError, Gga, GgaFixQuality, Lxwp0, Lxwp1, Message, Pcaid, Pgrmz, PgrmzFixDimension,
+    Plxvs, PositioningMode, Rmc, RmcStatus, Step, Talker, Time, parse,
 };
 use updraft_units::{Angle, EllipsoidAltitude, Length, Speed};
 
@@ -426,6 +426,18 @@ impl IgcEventBuilder {
                 line_number,
                 warnings,
             );
+        }
+
+        let level = extension_value::<EngineNoiseLevel>(extensions, line_number, warnings);
+        if level.is_some() {
+            let pcaid = Pcaid {
+                last_point_logged: None,
+                pressure_altitude: self.pressure_altitude,
+                engine_noise_level: level,
+                log_flags: None,
+            };
+            let sentence = Vec::<u8>::try_from(&pcaid);
+            append_igc_sentence(&mut self.payload, sentence, "PCAID", line_number, warnings);
         }
     }
 
@@ -1258,6 +1270,21 @@ mod tests {
     }
 
     #[test]
+    fn maps_igc_enl_extension_to_pcaid() {
+        let replay = assert_ok!(Replay::from_igc(
+            "HFDTE040726\n\
+             I013638ENL\n\
+             B1347495200000N00700000EA0304801000345\n\
+             B1347505200000N00700000EA0304801000000\n\
+             B1347515200000N00700000EA0304801000???\n"
+        ));
+
+        let levels = replay.events().iter().map(engine_noise_level);
+        assert_eq!(levels.collect::<Vec<_>>(), [Some(345), Some(0), None]);
+        assert_eq!(replay.warnings(), ["IGC line 5: invalid ENL extension"]);
+    }
+
+    #[test]
     fn leaves_zero_pressure_altitude_empty_in_extension_sentences() {
         let replay = assert_ok!(Replay::from_igc(
             "HFDTE040726\nI023640TAS4144OAT\nB1347495200000N00700000EA000000100036000-123\n"
@@ -1286,8 +1313,8 @@ mod tests {
     fn emits_all_i_defined_flight_extensions_in_sentence_order() {
         let replay = assert_ok!(Replay::from_igc(
             "HFDTE040726\n\
-             I063637SIU3842GSP4345TRT4650TAS5155VAT5659OAT\n\
-             B1347495200000N00700000EA030480100009185202713600000123-123\n"
+             I073637SIU3842GSP4345TRT4650TAS5155VAT5659OAT6062ENL\n\
+             B1347495200000N00700000EA030480100009185202713600000123-123345\n"
         ));
 
         insta::assert_snapshot!(payload_text(&replay.events()[0]));
@@ -1868,6 +1895,13 @@ mod tests {
                 _ => None,
             })
             .collect()
+    }
+
+    fn engine_noise_level(event: &ReplayEvent) -> Option<u16> {
+        messages(event.payload()).find_map(|message| match message {
+            Message::Pcaid(value) => value.engine_noise_level,
+            _ => None,
+        })
     }
 
     fn first_plxvs(event: &ReplayEvent) -> Plxvs {

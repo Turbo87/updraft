@@ -16,7 +16,7 @@ impl Core {
             None,
             None,
             self.navigation_at,
-            &self.navigation_course,
+            &self.navigation_cache,
         );
         navigation.target = crate::NavigationTarget::Task;
         navigation
@@ -34,7 +34,7 @@ impl Core {
                 self.navigation_elevation,
                 self.navigation_report.as_ref(),
                 self.navigation_at,
-                &self.navigation_course,
+                &self.navigation_cache,
             );
             navigation.resolve_traffic_name(&self.flarmnet);
             navigation

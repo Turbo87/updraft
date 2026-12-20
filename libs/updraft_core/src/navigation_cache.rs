@@ -11,9 +11,9 @@ type Course = (Length, Angle);
 /// fix. The geodesic is the slowest part of this calculation. Each target needs its own cache,
 /// because another target replaces the course.
 #[derive(Debug, Default)]
-pub struct CourseCache(Cell<Option<((LatLon, LatLon), Course)>>);
+pub struct NavigationCache(Cell<Option<((LatLon, LatLon), Course)>>);
 
-impl CourseCache {
+impl NavigationCache {
     /// Returns the same result as [`LatLon::distance_bearing()`].
     pub fn distance_bearing(&self, from: LatLon, to: LatLon) -> Course {
         if let Some((positions, course)) = self.0.get()
@@ -34,7 +34,7 @@ mod tests {
     #[test]
     fn course_follows_each_change_of_a_position() {
         let [a, b, c] = [6., 7., 8.].map(|longitude| LatLon::from_degrees(50., longitude));
-        let cache = CourseCache::default();
+        let cache = NavigationCache::default();
         for (from, to) in [(a, b), (a, b), (a, c), (b, c), (c, b), (a, b)] {
             assert_eq!(cache.distance_bearing(from, to), from.distance_bearing(to));
         }

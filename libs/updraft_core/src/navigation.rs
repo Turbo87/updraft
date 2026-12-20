@@ -1,4 +1,4 @@
-use crate::course_cache::CourseCache;
+use crate::navigation_cache::NavigationCache;
 use crate::{
     AltitudeInstrument, GlideSnapshot, LatLon, PublishedTrafficTarget, Timestamp, TrafficTargetId,
 };
@@ -146,7 +146,7 @@ impl Navigation {
         terrain_elevation: Option<f64>,
         report: Option<&(PublishedTrafficTarget, Timestamp)>,
         at: Timestamp,
-        courses: &CourseCache,
+        cache: &NavigationCache,
     ) -> Self {
         let traffic = report.map(|(report, published_at)| {
             let position_age = Duration::from_secs(report.position_age_seconds);
@@ -201,7 +201,7 @@ impl Navigation {
             );
             let destination =
                 Position::from_degrees(position.latitude_degrees, position.longitude_degrees);
-            let (distance, bearing) = courses.distance_bearing(ownship, destination);
+            let (distance, bearing) = cache.distance_bearing(ownship, destination);
             (gps, distance, bearing)
         });
         let guidance = course.map(|(gps, distance, bearing)| {

@@ -168,30 +168,6 @@ pub async fn continue_flight(mode: NormalMode) -> Result<(), DriverCommandError>
 }
 
 #[tauri::command]
-pub async fn set_energy_compensation(
-    enabled: bool,
-    setup: SharedSetup,
-) -> Result<(), DriverCommandError> {
-    let modes = setup.lock().await;
-    modes
-        .send(updraft_core::SetEnergyCompensation { enabled })
-        .await
-        .map_err(|_| DriverCommandError::DriverStopped)
-}
-
-#[tauri::command]
-pub async fn set_flarm_position_correction(
-    enabled: bool,
-    setup: SharedSetup,
-) -> Result<(), DriverCommandError> {
-    let modes = setup.lock().await;
-    modes
-        .send(updraft_core::SetFlarmPositionCorrection { enabled })
-        .await
-        .map_err(|_| DriverCommandError::DriverStopped)
-}
-
-#[tauri::command]
 pub async fn add_external_device(
     spec: ConnectionSpec,
     mode: NormalMode,
@@ -321,8 +297,6 @@ mod tests {
                 set_water_dump,
                 set_qnh,
                 change_load,
-                set_energy_compensation,
-                set_flarm_position_correction,
                 add_external_device,
                 delete_external_device,
                 reorder_external_devices,
@@ -554,28 +528,30 @@ mod tests {
     #[tokio::test(flavor = "multi_thread")]
     async fn energy_compensation_command_accepts_only_booleans() {
         let app = app();
-        let command = "set_energy_compensation";
+        let command = "change_setting";
         for enabled in [true, false] {
-            let result = invoke(&app, command, json!({ "enabled": enabled }));
-            claims::assert_ok!(result);
+            let body = json!({ "change": { "type": "energyCompensation", "enabled": enabled } });
+            claims::assert_ok_eq!(invoke(&app, command, body), Value::Null);
         }
         for enabled in [json!(null), json!(1), json!("true")] {
-            let result = invoke(&app, command, json!({ "enabled": enabled }));
-            claims::assert_err!(result);
+            let body = json!({ "change": { "type": "energyCompensation", "enabled": enabled } });
+            claims::assert_err!(invoke(&app, command, body));
         }
     }
 
     #[tokio::test(flavor = "multi_thread")]
     async fn flarm_position_correction_command_accepts_only_booleans() {
         let app = app();
-        let command = "set_flarm_position_correction";
+        let command = "change_setting";
         for enabled in [true, false] {
-            let result = invoke(&app, command, json!({ "enabled": enabled }));
-            claims::assert_ok!(result);
+            let body =
+                json!({ "change": { "type": "flarmPositionCorrection", "enabled": enabled } });
+            claims::assert_ok_eq!(invoke(&app, command, body), Value::Null);
         }
         for enabled in [json!(null), json!(1), json!("true")] {
-            let result = invoke(&app, command, json!({ "enabled": enabled }));
-            claims::assert_err!(result);
+            let body =
+                json!({ "change": { "type": "flarmPositionCorrection", "enabled": enabled } });
+            claims::assert_err!(invoke(&app, command, body));
         }
     }
 

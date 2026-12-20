@@ -330,8 +330,6 @@ export interface UpdraftClient {
     aircraftId: AircraftId,
     configurationId: AircraftConfigurationId,
   ): Promise<void>;
-  setEnergyCompensation(enabled: boolean): Promise<void>;
-  setFlarmPositionCorrection(enabled: boolean): Promise<void>;
   setMacCready(macCready: number): Promise<void>;
   /** Answers the flight boundary question with New flight. */
   startNewFlight(): Promise<void>;

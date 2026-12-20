@@ -507,7 +507,6 @@ fn energy_compensation_defaults_to_enabled() {
 
 #[test]
 fn energy_compensation_persists_both_modes_and_ignores_noop_changes() {
-    use crate::SetEnergyCompensation;
     let mut core = Core::new(SettingsSnapshot::default());
     for enabled in [false, true] {
         let expected = Settings {
@@ -515,11 +514,12 @@ fn energy_compensation_persists_both_modes_and_ignores_noop_changes() {
             ..Settings::default()
         };
         assert_eq!(
-            core.apply(SetEnergyCompensation { enabled }, at(0)).effects,
+            core.apply(ChangeSetting::EnergyCompensation { enabled }, at(0))
+                .effects,
             settings_effects(expected)
         );
         assert!(
-            core.apply(SetEnergyCompensation { enabled }, at(0))
+            core.apply(ChangeSetting::EnergyCompensation { enabled }, at(0))
                 .effects
                 .is_empty()
         );
@@ -542,14 +542,13 @@ fn flarm_position_correction_defaults_on_for_existing_settings() {
 
 #[test]
 fn flarm_position_correction_persists_both_modes_and_ignores_noop_changes() {
-    use crate::SetFlarmPositionCorrection;
     let mut core = Core::new(SettingsSnapshot::default());
     for enabled in [false, true] {
         let expected = Settings {
             flarm_position_correction: enabled,
             ..Settings::default()
         };
-        let command = SetFlarmPositionCorrection { enabled };
+        let command = ChangeSetting::FlarmPositionCorrection { enabled };
         let effects = core.apply(command, at(0)).effects;
         assert_eq!(effects, settings_effects(expected));
         let effects = core.apply(command, at(0)).effects;

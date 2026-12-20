@@ -124,9 +124,7 @@ function airspaceStyle(map: MapLibreMap) {
   if (!source || source.type !== 'geojson') throw new Error('Airspace source is not GeoJSON');
 
   let layers = style.layers
-    .filter(
-      (layer) => 'source' in layer && layer.source === 'airspace' && layer.id !== 'airspace-hit',
-    )
+    .filter((layer) => 'source' in layer && layer.source === 'airspace')
     .map((layer) => ({
       id: layer.id,
       type: layer.type,
@@ -152,7 +150,6 @@ it.each([
   let map = await renderMap(airspace);
 
   expect(map.getSource('airspace')).toBeUndefined();
-  expect(map.getLayer('airspace-hit')).toBeUndefined();
   expect(map.getLayer('airspace-inner-band')).toBeUndefined();
   expect(map.getLayer('airspace-outline')).toBeUndefined();
 });
@@ -166,7 +163,6 @@ it('adds the airspace source and styled layers for the active state', async () =
 
   await vi.waitFor(() => {
     expect(map.getSource('airspace')).toBeDefined();
-    expect(map.getLayer('airspace-hit')).toBeDefined();
     expect(map.getLayer('airspace-inner-band')).toBeDefined();
     expect(map.getLayer('airspace-outline')).toBeDefined();
   }, MAP_WAIT_TIMEOUT);
@@ -175,32 +171,9 @@ it('adds the airspace source and styled layers for the active state', async () =
       .getStyle()
       .layers.filter((layer) => 'source' in layer && layer.source === 'airspace')
       .map(({ id }) => id),
-  ).toEqual(['airspace-hit', 'airspace-inner-band', 'airspace-outline']);
+  ).toEqual(['airspace-inner-band', 'airspace-outline']);
   expect(airspaceStyle(map)).toMatchSnapshot();
   expect(consoleError).not.toHaveBeenCalled();
-});
-
-it('queries airspace through the transparent hit layer', async () => {
-  let map = await renderMap({
-    generation: 3,
-    sources: [{ type: 'active', sourceName: 'rheinland.txt', airspaceCount: 2 }],
-  });
-
-  await vi.waitFor(() => {
-    expect(map.getLayer('airspace-hit')).toBeDefined();
-  }, MAP_WAIT_TIMEOUT);
-  await vi.waitFor(() => {
-    let features = map.queryRenderedFeatures(map.project([6.175, 50.82]), {
-      layers: ['airspace-hit'],
-    });
-    let overlappingFeatures = map.queryRenderedFeatures(map.project([6.182, 50.82]), {
-      layers: ['airspace-hit'],
-    });
-
-    expect(features.map(({ id }) => id)).toEqual(['1:0:0']);
-    expect(overlappingFeatures.map(({ id }) => id)).toEqual(['1:0:1', '1:0:0']);
-  }, MAP_WAIT_TIMEOUT);
-  expect(map.getPaintProperty('airspace-hit', 'fill-opacity')).toBe(0);
 });
 
 it.each([5, 6, 6.5, 7, 7.5, 8, 9])(
@@ -241,12 +214,7 @@ it.each([5, 6, 6.5, 7, 7.5, 8, 9])(
           .getStyle()
           .layers.filter((layer) => layer.type === 'fill' && layer.source === 'airspace')
           .map(({ id }) => id),
-      ).toEqual(['airspace-hit']);
-      expect(
-        map
-          .queryRenderedFeatures(map.project([6.182, 50.82]), { layers: ['airspace-hit'] })
-          .map(({ id }) => id),
-      ).toEqual(['1:0:1', '1:0:0']);
+      ).toEqual([]);
     }, MAP_WAIT_TIMEOUT);
   },
 );
@@ -336,11 +304,6 @@ it.each([
       expect(band.paint?.['line-color']).toMatchObject({ r: 69 / 255, g: 85 / 255, b: 108 / 255 });
       expect(band.paint?.['line-opacity']).toBe(0.2);
     }
-    expect(
-      map
-        .queryRenderedFeatures(map.project([6.175, 50.82]), { layers: ['airspace-hit'] })
-        .map(({ id }) => id),
-    ).toEqual(['1:0:0']);
   }, MAP_WAIT_TIMEOUT);
 });
 
@@ -396,8 +359,7 @@ it('highlights the selected airspace and dims the others', async () => {
     b: 11 / 255,
   });
   let layers = map.getStyle().layers.map(({ id }) => id);
-  expect(layers.slice(layers.indexOf('airspace-hit'), layers.indexOf('trail') + 1)).toEqual([
-    'airspace-hit',
+  expect(layers.slice(layers.indexOf('airspace-inner-band'), layers.indexOf('trail') + 1)).toEqual([
     'airspace-inner-band',
     'airspace-outline',
     'selected-airspace-fill',

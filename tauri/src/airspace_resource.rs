@@ -3,6 +3,7 @@ use serde_json::{Value, json};
 use std::sync::Arc;
 use tauri::http::{Response, StatusCode, header};
 use tauri::{AppHandle, Manager};
+use updraft_airspace::Airspace;
 use updraft_core::{AirspaceSnapshot, AirspaceSource, GetAirspaceSnapshot};
 
 /// Builds a `GeoJSON` response from the active airspace dataset.
@@ -34,17 +35,28 @@ fn airspace_geojson(snapshot: &AirspaceSnapshot) -> Value {
             continue;
         };
         for airspace in dataset.airspaces() {
-            let mut feature = airspace.to_geojson();
-            feature["id"] = json!(format!(
-                "{}:{source_index}:{}",
-                snapshot.generation, airspace.id.0
-            ));
-            feature["properties"]["id"] = feature["id"].clone();
-            feature["properties"]["sourceName"] = json!(name);
+            let feature = airspace_feature(snapshot.generation, source_index, name, airspace);
             features.push(feature);
         }
     }
     json!({ "type": "FeatureCollection", "features": features })
+}
+
+/// Converts an airspace to a GeoJSON feature with the ID `generation:source-index:record-id`.
+///
+/// `source_index` is the position of the source in the catalog, counted from 0. It includes
+/// disabled and unavailable sources.
+pub fn airspace_feature(
+    generation: u64,
+    source_index: usize,
+    source_name: &str,
+    airspace: &Airspace,
+) -> Value {
+    let mut feature = airspace.to_geojson();
+    feature["id"] = json!(format!("{generation}:{source_index}:{}", airspace.id.0));
+    feature["properties"]["id"] = feature["id"].clone();
+    feature["properties"]["sourceName"] = json!(source_name);
+    feature
 }
 
 #[cfg(test)]

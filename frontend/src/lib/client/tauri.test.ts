@@ -46,6 +46,17 @@ it('inspects a position and returns the inspection', async () => {
   });
 });
 
+it('finds the nearby features and returns them', async () => {
+  let features = { airspaces: [], waypoints: [] };
+  mocks.invoke.mockResolvedValue(features);
+  let position = { latitudeDegrees: 50.5, longitudeDegrees: 6.25 };
+  expect(await new TauriClient().nearbyFeatures(position, 800)).toEqual(features);
+  expect(mocks.invoke).toHaveBeenCalledExactlyOnceWith('nearby_features', {
+    ...position,
+    waypointRadiusMeters: 800,
+  });
+});
+
 it('measures an airspace distance and returns the result', async () => {
   let distance = { inside: false, distanceMeters: 3210 };
   mocks.invoke.mockResolvedValue(distance);

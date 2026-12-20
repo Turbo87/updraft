@@ -1,7 +1,5 @@
-import type { FeatureCollection } from 'geojson';
-import type { GeoJSONSource, MapEventType, Map as MapLibreMap } from 'maplibre-gl';
 import type { AirspaceFeature, AirspaceLimit } from '#lib/airspace.js';
-import type { MapState } from '#lib/map-state.svelte.js';
+import type { NearbyFeatures, UpdraftClient } from '#lib/client/index.js';
 import type { LatLon } from '#lib/protocol/generated/LatLon.js';
 import type { PublishedTrafficTarget } from '#lib/protocol/generated/PublishedTrafficTarget.js';
 import type { AirspaceStore } from '#lib/stores/airspace.svelte.js';
@@ -11,7 +9,7 @@ import type { WaypointFeature } from '#lib/waypoints.js';
 
 import { untrack } from 'svelte';
 
-import { TRAFFIC_HIT_RADIUS_PIXELS } from '#lib/map/traffic.js';
+import { calculateDistanceAndBearing } from '#lib/geographic-position.js';
 import { LANDABLE_WAYPOINT_KINDS } from '#lib/waypoints.js';
 
 /**
@@ -26,17 +24,21 @@ export type RetainedTraffic = {
   available: boolean;
 };
 
-/** The map features at the selected position, or `loading` until the query has run. */
+/** The objects at the selected position, or `loading` until the search ends. */
 export type InspectionResult<T> = { type: 'loading' } | { type: 'ready'; items: T[] };
 
-/** The waypoint result. `failed` means that the map could not load the waypoint source. */
+/** The waypoint result. `failed` means that the search failed. */
 export type WaypointInspectionResult = InspectionResult<WaypointFeature> | { type: 'failed' };
 
 type Inputs = {
-  /** The map to query. `undefined` until the map shows the selected position. */
-  map: () => MapLibreMap | undefined;
+  client: UpdraftClient;
   /** The selected position. `null` for invalid route coordinates. */
   position: () => LatLon | null;
+  /**
+   * The search radius for waypoints and traffic in meters. `undefined` until
+   * it is known.
+   */
+  hitRadiusMeters: () => number | undefined;
   /**
    * The terrain elevation at the selected position in meters MSL, `null`
    * without terrain, or `undefined` until it is known.
@@ -44,74 +46,76 @@ type Inputs = {
   groundElevation: () => number | null | undefined;
   airspace: AirspaceStore;
   waypoints: WaypointsStore;
-  waypointSourceStatus: () => MapState['waypointSourceStatus'];
   traffic: TrafficStore;
 };
+
+type FeatureSearch =
+  { type: 'loading' } | { type: 'failed' } | { type: 'ready'; features: NearbyFeatures };
 
 const LOADING = { type: 'loading' } as const;
 
 /**
- * Finds the map features at one selected map position.
+ * Finds the airspaces, waypoints, and traffic at one selected map position.
  *
- * The airspaces and the waypoints come from the MapLibre hit layers. Each
- * query runs on a rendered frame after its own source has loaded. It does not
- * wait for the map `idle` event, because camera animations, symbol fades, and
- * other sources delay that event, and a moving ownship prevents it. The
- * traffic comes from the traffic store.
+ * The backend finds the airspaces and the waypoints. The traffic comes from
+ * the traffic store, which already has all targets. No search depends on the
+ * rendered map.
  *
- * Create it during component initialization. Its effects run the queries again
- * when the map, the position or a data generation changes.
+ * Create it during component initialization. Its effects search again when the
+ * position, the radius, or a catalog generation changes.
  */
 export class MapInspection {
-  #airspaces = $state.raw<InspectionResult<AirspaceFeature>>(LOADING);
-  #waypoints = $state.raw<WaypointInspectionResult>(LOADING);
+  #search = $state.raw<FeatureSearch>(LOADING);
   #traffic = $state.raw<InspectionResult<RetainedTraffic>>(LOADING);
   #inputs: Inputs;
   #airspaceGeneration = $derived.by(() => this.#inputs.airspace.current.generation);
+  #waypointGeneration = $derived.by(() => this.#inputs.waypoints.current.generation);
   // A derived value changes only for a new elevation, not for each new inspection.
   #groundElevation = $derived.by(() => this.#inputs.groundElevation());
-  #waypointGeneration = $derived.by(() => this.#inputs.waypoints.current.generation);
-  #hasActiveWaypointSource = $derived.by(() =>
-    this.#inputs.waypoints.current.sources.some((source) => source.type === 'active'),
-  );
+
+  /** Sorted by lower limit, then by upper limit, then in catalog order. */
+  #airspaces = $derived.by((): InspectionResult<AirspaceFeature> => {
+    let search = this.#search;
+    let groundElevation = this.#groundElevation;
+    if (search.type === 'failed') return { type: 'ready', items: [] };
+    if (search.type === 'loading' || groundElevation === undefined) return LOADING;
+    return {
+      type: 'ready',
+      items: search.features.airspaces.toSorted(
+        (a, b) =>
+          compareLimits(a.properties.lowerLimit, b.properties.lowerLimit, groundElevation) ||
+          compareLimits(a.properties.upperLimit, b.properties.upperLimit, groundElevation),
+      ),
+    };
+  });
+
+  /** Landable waypoints first, and the closest waypoint first in each group. */
+  #waypoints = $derived.by((): WaypointInspectionResult => {
+    let search = this.#search;
+    if (search.type !== 'ready') return search;
+    return { type: 'ready', items: search.features.waypoints.toSorted(compareLandableFirst) };
+  });
 
   constructor(inputs: Inputs) {
     this.#inputs = inputs;
 
     $effect(() => {
-      let map = inputs.map();
       let position = inputs.position();
-      let generation = this.#airspaceGeneration;
-      let groundElevation = this.#groundElevation;
-      this.#airspaces = LOADING;
-      if (!map || !position || !inputs.airspace.initialized || groundElevation === undefined)
-        return;
-      return untrack(() => this.#queryAirspaces(map, position, generation, groundElevation));
-    });
-
-    $effect(() => {
-      let map = inputs.map();
-      let position = inputs.position();
-      let status = inputs.waypointSourceStatus();
+      let radius = inputs.hitRadiusMeters();
+      void this.#airspaceGeneration;
       void this.#waypointGeneration;
-      if (!map || !position || !inputs.waypoints.initialized) {
-        this.#waypoints = LOADING;
-      } else if (!this.#hasActiveWaypointSource) {
-        this.#waypoints = { type: 'ready', items: [] };
-      } else if (status === 'failed') {
-        this.#waypoints = { type: 'failed' };
-      } else {
-        this.#waypoints = LOADING;
-        if (status === 'ready') return untrack(() => this.#queryWaypoints(map, position));
-      }
+      this.#search = LOADING;
+      if (!position || radius === undefined) return;
+      if (!inputs.airspace.initialized || !inputs.waypoints.initialized) return;
+      return untrack(() => this.#findFeatures(position, radius));
     });
 
     $effect(() => {
-      let map = inputs.map();
       let position = inputs.position();
+      let radius = inputs.hitRadiusMeters();
       this.#traffic = LOADING;
-      if (!map || !position || !inputs.traffic.initialized) return;
-      return untrack(() => this.#captureTraffic(map, position));
+      if (!position || radius === undefined || !inputs.traffic.initialized) return;
+      return untrack(() => this.#captureTraffic(position, radius));
     });
   }
 
@@ -127,166 +131,37 @@ export class MapInspection {
     return this.#airspaces;
   }
 
-  /**
-   * Queries the airspace hits and loads their full features from the source.
-   *
-   * The result stays `loading` until the features load. A new query discards
-   * the features of an earlier one.
-   *
-   * The airspaces are sorted by lower limit. Airspaces with equal lower limits
-   * keep the hit order.
-   */
-  #queryAirspaces(
-    map: MapLibreMap,
-    position: LatLon,
-    generation: number,
-    groundElevation: number | null,
-  ): () => void {
-    let { airspace } = this.#inputs;
-    let request = 0;
-    let loadingRequest: number | undefined;
-    let query = () => {
-      if (this.#airspaces.type === 'ready' || loadingRequest === request) return;
-
-      if (!airspace.current.sources.some((source) => source.type === 'active')) {
-        this.#airspaces = { type: 'ready', items: [] };
-        return;
-      }
-
-      if (
-        !map.getSource('airspace') ||
-        !map.isSourceLoaded('airspace') ||
-        !map.getLayer('airspace-hit')
-      ) {
-        return;
-      }
-
-      let point = projectPosition(map, position);
-      let ids = [
-        // eslint-disable-next-line svelte/prefer-svelte-reactivity -- Local, not rendered.
-        ...new Set(
-          map
-            .queryRenderedFeatures(point, { layers: ['airspace-hit'] })
-            .map((feature) => String(feature.id))
-            .filter((id) => id.startsWith(`${generation}:`)),
-        ),
-      ];
-      if (ids.length === 0) {
-        this.#airspaces = { type: 'ready', items: [] };
-        return;
-      }
-
-      let current = request;
-      loadingRequest = current;
-      map
-        .getSource<GeoJSONSource>('airspace')!
-        .getData()
-        .then(
-          (data) => {
-            if (current !== request) return;
-            // eslint-disable-next-line svelte/prefer-svelte-reactivity -- Local, not rendered.
-            let features = new Map(
-              (data as FeatureCollection).features.map((feature) => [String(feature.id), feature]),
-            );
-            this.#airspaces = {
-              type: 'ready',
-              items: (ids.flatMap((id) => features.get(id) ?? []) as AirspaceFeature[]).sort(
-                (a, b) =>
-                  limitMeters(a.properties.lowerLimit, groundElevation) -
-                  limitMeters(b.properties.lowerLimit, groundElevation),
-              ),
-            };
-          },
-          (error: unknown) => {
-            if (current !== request) return;
-            console.warn('Failed to load the inspected airspaces', error);
-            this.#airspaces = { type: 'ready', items: [] };
-          },
-        );
-    };
-
-    // The query runs on the next frame, because the tiles of new data can
-    // still be loading during this event.
-    let handleSourceData = (event: MapEventType['sourcedata']) => {
-      // Only a `content` event means new data. A camera move sends the other events.
-      if (event.sourceId === 'airspace' && event.sourceDataType === 'content') {
-        request += 1;
-        this.#airspaces = LOADING;
-      }
-    };
-
-    let handleError = (event: MapEventType['error']) => {
-      if ('sourceId' in event && event.sourceId === 'airspace') {
-        request += 1;
-        this.#airspaces = { type: 'ready', items: [] };
-      }
-    };
-
-    map.on('render', query);
-    map.on('sourcedata', handleSourceData);
-    map.on('error', handleError);
-    query();
-
+  /** Searches once. The returned function discards a result that arrives later. */
+  #findFeatures(position: LatLon, radiusMeters: number): () => void {
+    let active = true;
+    this.#inputs.client.nearbyFeatures(position, radiusMeters).then(
+      (features) => {
+        if (active) this.#search = { type: 'ready', features };
+      },
+      (error: unknown) => {
+        if (!active) return;
+        console.warn('Failed to find the nearby features', error);
+        this.#search = { type: 'failed' };
+      },
+    );
     return () => {
-      request += 1;
-      map.off('render', query);
-      map.off('sourcedata', handleSourceData);
-      map.off('error', handleError);
+      active = false;
     };
   }
 
   /**
-   * Queries the waypoints once, when the source and its hit layer are loaded.
+   * Captures the traffic targets within the radius once.
    *
-   * A later pan or zoom keeps the result. A pan can move the position off the
-   * visible map, and the hit circle has a fixed size in pixels, so a zoom
-   * changes the area that it covers.
-   *
-   * Landable waypoints come first. Each group keeps the hit order.
-   */
-  #queryWaypoints(map: MapLibreMap, position: LatLon): () => void {
-    let query = () => {
-      if (!map.getLayer('waypoint-hit') || !map.isSourceLoaded('waypoints')) return;
-
-      let point = projectPosition(map, position);
-      let hits = map.queryRenderedFeatures(point, { layers: ['waypoint-hit'] });
-      // eslint-disable-next-line svelte/prefer-svelte-reactivity -- Local, not rendered.
-      let byId = new Map(
-        hits.map((feature) => [
-          feature.properties.id,
-          {
-            type: 'Feature',
-            geometry: feature.geometry,
-            properties: feature.properties,
-          } as WaypointFeature,
-        ]),
-      );
-      this.#waypoints = { type: 'ready', items: [...byId.values()].sort(compareLandableFirst) };
-      map.off('render', query);
-    };
-
-    map.on('render', query);
-    query();
-    return () => map.off('render', query);
-  }
-
-  /**
-   * Captures the traffic targets at the position once.
-   *
-   * The targets come from the store and not from the rendered map. The source
-   * data can change with each fix, so a slow device may never render a frame
-   * with a completely loaded traffic source. Later traffic updates refresh the
-   * captured targets but add no new targets.
+   * Later traffic updates refresh the captured targets but add no new targets.
    *
    * The target that the store received last is first.
    */
-  #captureTraffic(map: MapLibreMap, position: LatLon): () => void {
+  #captureTraffic(position: LatLon, radiusMeters: number): () => void {
     let { traffic } = this.#inputs;
-    let point = projectPosition(map, position);
-    let hits = [...traffic.current.values()].filter((target) => {
-      let { x, y } = projectPosition(map, target.position);
-      return Math.hypot(x - point.x, y - point.y) <= TRAFFIC_HIT_RADIUS_PIXELS;
-    });
+    let hits = [...traffic.current.values()].filter(
+      (target) =>
+        calculateDistanceAndBearing(position, target.position).distanceMeters <= radiusMeters,
+    );
     this.#traffic = {
       type: 'ready',
       items: hits.reverse().map((target) => ({ id: target.id, target, available: true })),
@@ -302,8 +177,11 @@ export class MapInspection {
   }
 }
 
-function projectPosition(map: MapLibreMap, { longitudeDegrees, latitudeDegrees }: LatLon) {
-  return map.project([longitudeDegrees, latitudeDegrees]);
+/** Orders two airspace limits from low to high. Two unlimited limits are equal. */
+function compareLimits(a: AirspaceLimit, b: AirspaceLimit, groundElevation: number | null): number {
+  let metersA = limitMeters(a, groundElevation);
+  let metersB = limitMeters(b, groundElevation);
+  return metersA === metersB ? 0 : metersA - metersB;
 }
 
 /**

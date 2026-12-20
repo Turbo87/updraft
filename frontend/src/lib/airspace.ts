@@ -62,7 +62,7 @@ export type AirspaceProperties = {
 };
 
 /**
- * A full feature of the `airspace` map source.
+ * A full airspace feature, as in the `airspace` map source.
  *
  * The features of a MapLibre hit query are not full features. They are clipped
  * to map tiles, and they keep nested properties, such as the limits, only as

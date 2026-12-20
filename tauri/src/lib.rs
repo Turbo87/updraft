@@ -33,6 +33,7 @@ mod ipc;
 mod json_file;
 mod modes;
 mod navigation;
+mod nearby_features;
 mod ogn;
 mod page;
 mod pilots;
@@ -356,6 +357,7 @@ pub fn run() {
             ipc::set_navigation_target,
             inspection::inspect_position,
             airspace_distance::airspace_distance,
+            nearby_features::nearby_features,
             task::change_task,
             task::save_task,
             pinned_targets::pin_target,

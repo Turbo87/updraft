@@ -77,18 +77,17 @@ test('keeps duplicate airspaces separate and invalidates details after any sourc
   app,
 }) => {
   let feature = AIRSPACE_BROWSER_FIXTURE.features[0];
-  let data = {
-    type: 'FeatureCollection',
-    features: ['a.txt', 'b.txt'].map((sourceName, index) => ({
-      ...feature,
-      id: `1:${index}:0`,
-      properties: { ...feature.properties, id: `1:${index}:0`, sourceName },
-    })),
-  };
+  let features = ['a.txt', 'b.txt'].map((sourceName, index) => ({
+    ...feature,
+    id: `1:${index}:0`,
+    properties: { ...feature.properties, id: `1:${index}:0`, sourceName },
+  }));
+  let data = { type: 'FeatureCollection', features };
   await page.addInitScript((data) => {
     Object.assign(window, { __updraftTestAirspaceData: data });
   }, data);
   await app.open('/nearby/50.82/6.175');
+  await app.setNearbyFeatures({ airspaces: features });
   await app.emit({
     topic: 'airspace',
     value: {

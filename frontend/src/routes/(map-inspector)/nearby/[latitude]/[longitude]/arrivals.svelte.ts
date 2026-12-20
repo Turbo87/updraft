@@ -10,8 +10,8 @@ import { LANDABLE_WAYPOINT_KINDS } from '#lib/waypoints.js';
 /**
  * The margin around the landable waypoints in the arrival box, in degrees.
  *
- * Hit features have tile-quantized coordinates, so a box without margin can
- * miss a waypoint on its edge.
+ * The backend normalizes the longitudes of the box. The rounding often excludes
+ * a waypoint on the edge of a box without margin.
  */
 const BOX_MARGIN_DEGREES = 0.01;
 

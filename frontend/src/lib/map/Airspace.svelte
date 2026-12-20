@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { GeoJSONSourceSpecification, LineLayerSpecification } from 'maplibre-gl';
 
-  import { FillLayer, GeoJSONSource, LineLayer } from 'svelte-maplibre-gl';
+  import { GeoJSONSource, LineLayer } from 'svelte-maplibre-gl';
 
   import {
     AIRSPACE_TYPE,
@@ -63,7 +63,6 @@
 </script>
 
 <GeoJSONSource id="airspace" maxzoom={24} promoteId="id" {data}>
-  <FillLayer id="airspace-hit" {beforeId} paint={{ 'fill-opacity': 0 }} />
   <LineLayer
     id="airspace-inner-band"
     {beforeId}

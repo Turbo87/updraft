@@ -35,6 +35,7 @@ import type {
   EnrouteDownloadSubscription,
   ManagedFileDetails,
   MapViewport,
+  NearbyFeatures,
   PositionInspection,
   ReplayProfile,
   SelectedDataFile,
@@ -214,6 +215,18 @@ export class FakeClient implements UpdraftClient {
 
   setPositionInspection(inspection: PositionInspection): void {
     this.#positionInspection = inspection;
+  }
+
+  #nearbyFeatures: NearbyFeatures = { airspaces: [], waypoints: [] };
+
+  /** Returns the features that `setNearbyFeatures()` set, for every position and radius. */
+  async nearbyFeatures(): Promise<NearbyFeatures> {
+    return this.#nearbyFeatures;
+  }
+
+  /** Sets the given kinds of features and keeps the others. */
+  setNearbyFeatures(features: Partial<NearbyFeatures>): void {
+    this.#nearbyFeatures = { ...this.#nearbyFeatures, ...features };
   }
 
   #airspaceDistance: AirspaceDistance | null = null;

@@ -1,6 +1,7 @@
 import type { FeatureCollection, Point } from 'geojson';
+import type { WaypointProperties } from '#lib/waypoints.js';
 
-export const waypointsFixture: FeatureCollection<Point> = {
+export const waypointsFixture: FeatureCollection<Point, WaypointProperties> = {
   type: 'FeatureCollection',
   features: [2, 3, 7].map((kind, index) => ({
     type: 'Feature',

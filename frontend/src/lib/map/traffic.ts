@@ -57,9 +57,6 @@ export type TrafficLabelOptions = {
   relativeAltitudeDistance: RelativeAltitudeDistance;
 };
 
-/** A tap this close to the position of a target selects the target. */
-export const TRAFFIC_HIT_RADIUS_PIXELS = 24;
-
 /** A climb or sink up to this value is neutral. */
 const NEUTRAL_CLIMB_METERS_PER_SECOND = 0.3;
 

@@ -16,7 +16,7 @@ Updraft always calculates these scores:
   turnpoints, the FAI triangle, the out-and-return, and the straight line.
 - **OLC Plus:** the free distance with at most 5 turnpoints, plus a bonus for the
   FAI triangle and a bonus for the OLC Distance. The OLC Distance is the longest line
-  from the first fix.
+  from the first fix of the score.
 - **WeGlide Speed and DMSt speed:** the longest route with at most 2 turnpoints that
   takes at most 2 hours.
 - **Speed-OLC:** the longest route with at most 3 turnpoints that takes at most 2
@@ -37,9 +37,26 @@ at most 1000 m below the start. Updraft uses the MSL altitude of the samples for
 1000 m rule. A contest server can use the pressure altitude, so it can give a different
 result for a route near the limit.
 
-Updraft does not detect the release or the engine, and the scores do not use the
-detected [takeoff and landing](flight-state.md). Only the home projection uses the
-takeoff. The distance of the tow and of a flight with the engine counts.
+The scores use only the latest flight of the recording. They start at the detected
+[release](flight-state.md):
+
+- **During the launch:** the score starts at the newest fix, so it has no routes and no
+  points.
+- **After the confirmed release:** the score starts at the time of the release. This includes
+  the fixes before the confirmation. A provisional release does not count, because it can
+  disappear again.
+- **Without a known release:** the score starts at the takeoff, so no free flight is lost. A gap
+  in the launch can hide the release, or the glider lands before the release is confirmed.
+  The distance of the launch then counts.
+- **Without a known takeoff:** the score starts at the first fix of the recording, for example
+  when the recording starts in the air.
+
+A confirmed takeoff after a landing starts a new flight and removes the scores of the flight
+before it. A drive on a road can [count as a takeoff](flight-state.md#limits), so it can also
+remove the scores after an outlanding.
+
+Updraft does not detect the engine. The distance of a flight with the engine counts. The
+detected release of a self-launch is often too early, so a part of its climb counts too.
 
 ## Projections
 
@@ -81,7 +98,7 @@ the candidate was wrong, the scores never use it. Smaller position errors stay i
 the scores. The check does not apply when the fix UTC advances by more than 3 hours, so
 the distance across such a gap counts.
 
-After a confirmed position jump, the scores use the parts of the flight before and
+After a confirmed position jump, the scores use the parts of the scored flight before and
 after the jump separately. Each score uses the part that gives more points. This
 does not wait for the answer of the pilot to the question whether a new flight
 starts. The projections use only the part after the last jump.

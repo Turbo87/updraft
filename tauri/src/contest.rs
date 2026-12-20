@@ -6,7 +6,8 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc;
 use updraft_core::{
-    ContestCalculated, ContestScorer, GetGlideSnapshot, GetTakeoff, HomeGlide, Sample, UtcInstant,
+    ContestCalculated, ContestScorer, GetGlideSnapshot, GetScoredFlight, HomeGlide, Sample,
+    ScoredFlight, UtcInstant,
 };
 
 /// Runs the [`ContestScorer`] for the current flight recording.
@@ -65,9 +66,9 @@ impl ContestWorker {
     /// Starts a thread that sends each result to the core until the driver
     /// stops.
     ///
-    /// Each calculation uses the takeoff and the glide values that the core has at its start.
-    /// Without a confirmed takeoff, the first sample with an altitude is the home. `elevation`
-    /// looks up the terrain elevation at a sample in meters.
+    /// Each calculation uses the start of the score, the takeoff, and the glide values that the
+    /// core has at its start. Without a confirmed takeoff, the first sample with an altitude is the
+    /// home. `elevation` looks up the terrain elevation at a sample in meters.
     ///
     /// # Errors
     ///
@@ -80,14 +81,16 @@ impl ContestWorker {
         std::thread::Builder::new()
             .name("contest".to_owned())
             .spawn(move || {
-                let home_glide = |first: &Sample| {
-                    let takeoff = tauri::async_runtime::block_on(driver.send(GetTakeoff));
-                    let home = &takeoff.ok()?.unwrap_or(*first);
+                let prepare = |scorer: &mut ContestScorer| {
+                    let flight = tauri::async_runtime::block_on(driver.send(GetScoredFlight));
+                    let ScoredFlight { takeoff, start } = flight.ok()?;
+                    scorer.start_at(start);
+                    let home = &takeoff.or(scorer.first_sample().copied())?;
                     let glide = tauri::async_runtime::block_on(driver.send(GetGlideSnapshot));
                     HomeGlide::new(&glide.ok()?, home, elevation(home))
                 };
                 let is_running = || driver.is_running();
-                self.run(home_glide, is_running, |calculated| {
+                self.run(prepare, is_running, |calculated| {
                     tauri::async_runtime::block_on(driver.send(calculated)).is_ok()
                 });
             })?;
@@ -96,13 +99,16 @@ impl ContestWorker {
 
     /// Reports a result for the restored recording and then after new writes.
     ///
+    /// `prepare` runs before each calculation. It sets the start of the score and returns the way
+    /// home.
+    ///
     /// Each calculation includes all samples that are waiting. A write that
     /// replaces or deletes the recording stops the calculation, and so does
     /// `is_running` when it returns `false`. The function returns when the
     /// writes end or when `report` returns `false`.
     fn run(
         self,
-        home_glide: impl Fn(&Sample) -> Option<HomeGlide>,
+        prepare: impl Fn(&mut ContestScorer) -> Option<HomeGlide>,
         is_running: impl Fn() -> bool,
         mut report: impl FnMut(ContestCalculated) -> bool,
     ) {
@@ -117,7 +123,7 @@ impl ContestWorker {
                     is_running()
                         && self.replacements.load(Ordering::Relaxed) == handled_replacements
                 };
-                let home = scorer.first_sample().and_then(&home_glide);
+                let home = prepare(scorer);
                 if let Some(result) = scorer.solve_while(home, is_current)
                     && !report(ContestCalculated {
                         recording_start: *start,

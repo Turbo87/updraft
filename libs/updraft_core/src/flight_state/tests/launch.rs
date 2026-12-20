@@ -7,16 +7,16 @@ impl Track {
     }
 
     /// Stands for 60 s and takes off behind a tow plane at 72 s.
-    fn aerotow(self, seconds: f64) -> Self {
+    pub fn aerotow(self, seconds: f64) -> Self {
         self.parked(60.).fly(12., (0., 36.), 0.).tow(seconds)
     }
 
-    fn tow(self, seconds: f64) -> Self {
+    pub fn tow(self, seconds: f64) -> Self {
         self.fly(seconds, (36., 36.), 2.5)
     }
 
     /// Slows down and glides after the release.
-    fn glide(self, seconds: f64) -> Self {
+    pub fn glide(self, seconds: f64) -> Self {
         self.fly(5., (36., 27.), 0.)
             .fly(seconds - 5., (27., 27.), -0.8)
     }

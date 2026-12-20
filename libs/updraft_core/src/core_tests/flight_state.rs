@@ -1,8 +1,8 @@
 use super::super::*;
 use super::support::*;
 use crate::{
-    Airborne, FlightState, FlightStateStatus, GetTakeoff, RecordedSample, RestoreRecording, Sample,
-    StartNewFlight, StoredSample, TurnValue,
+    Airborne, FlightState, FlightStateStatus, GetScoredFlight, RecordedSample, RestoreRecording,
+    ScoreStart, ScoredFlight, StartNewFlight, StoredSample, TurnValue,
 };
 use claims::{assert_none, assert_some, assert_some_eq};
 use updraft_units::EllipsoidAltitude;
@@ -43,8 +43,8 @@ fn flight_state(core: &Core) -> Option<FlightState> {
         .expect("the flight state topic should be published")
 }
 
-fn takeoff(core: &mut Core) -> Option<Sample> {
-    core.apply(GetTakeoff, at(0)).response
+fn scored_flight(core: &mut Core) -> ScoredFlight {
+    core.apply(GetScoredFlight, at(0)).response
 }
 
 /// Applies a fix and its recorded sample, like the shell does.
@@ -88,7 +88,7 @@ fn restart_after_any_sample_gives_the_state_of_an_uninterrupted_run() {
     let mut track = 0_f64;
     let mut samples = Vec::new();
     let mut states = Vec::new();
-    let mut takeoffs = Vec::new();
+    let mut flights = Vec::new();
     for &(seconds, speed, climb, turn_rate) in PARTS {
         for _ in 0..seconds {
             let before = flight_state(&core);
@@ -98,7 +98,7 @@ fn restart_after_any_sample_gives_the_state_of_an_uninterrupted_run() {
             assert_eq!(is_emitted, state != before);
             samples.push(recorded.stored);
             states.push(state);
-            takeoffs.push(takeoff(&mut core));
+            flights.push(scored_flight(&mut core));
             utc += 1_000;
             track += turn_rate.to_radians();
             north += speed * track.cos();
@@ -129,11 +129,16 @@ fn restart_after_any_sample_gives_the_state_of_an_uninterrupted_run() {
     assert_some!(last.landing);
     assert_some!(last.release);
     assert_some!(last.launch_method);
-    for (state, takeoff) in states.iter().flatten().zip(&takeoffs) {
+    let starts_at_release = |(state, flight): (&FlightState, &ScoredFlight)| {
+        let release = state.release.map(UtcInstant::from_unix_milliseconds);
+        release.is_some_and(|utc| flight.start == ScoreStart::At(utc))
+    };
+    assert!(states.iter().flatten().zip(&flights).any(starts_at_release));
+    for (state, flight) in states.iter().flatten().zip(&flights) {
         let mut recorded = samples.iter().map(|stored| stored.sample);
         let expected =
             recorded.find(|sample| Some(sample.utc.unix_milliseconds()) == state.takeoff);
-        assert_eq!(*takeoff, expected);
+        assert_eq!(flight.takeoff, expected);
     }
 
     for count in 1..=samples.len() {
@@ -147,7 +152,7 @@ fn restart_after_any_sample_gives_the_state_of_an_uninterrupted_run() {
         };
         restarted.apply(restore, at(0));
         assert_eq!(flight_state(&restarted), states[count - 1]);
-        assert_eq!(takeoff(&mut restarted), takeoffs[count - 1]);
+        assert_eq!(scored_flight(&mut restarted), flights[count - 1]);
         for stored in later {
             let recorded = RecordedSample {
                 stored: *stored,
@@ -156,7 +161,7 @@ fn restart_after_any_sample_gives_the_state_of_an_uninterrupted_run() {
             restarted.apply(recorded, at(0));
         }
         assert_eq!(flight_state(&restarted).as_ref(), Some(last));
-        assert_eq!(takeoff(&mut restarted), takeoffs[samples.len() - 1]);
+        assert_eq!(scored_flight(&mut restarted), flights[samples.len() - 1]);
     }
 }
 

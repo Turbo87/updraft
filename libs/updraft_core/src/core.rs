@@ -709,16 +709,7 @@ impl Core {
     }
 
     fn update_sensor_fusion(&mut self) {
-        if let DomainState::Current(fix) = self.gps
-            && let Some(utc) = self.fix_utc(fix)
-            && let crate::PositionCheck::Jump(distance) =
-                self.position_jump_check.observe(utc, fix.value.position)
-        {
-            self.sensor_fusion.reset();
-            let meters = distance.as_meters();
-            self.ask(crate::FlightBoundaryQuestion::PositionJump { meters });
-        }
-        // A new recording resets the fusion, so the recorder sees the fix first.
+        // A position jump or a new recording resets the fusion, so this comes first.
         self.observe_selected_fix();
         self.sensor_fusion.update(FusionInputs {
             gps: self.gps,

@@ -1,7 +1,7 @@
 //! The flight recording, the question about a new flight, and the contest result.
 //!
 //! The task also observes the recorded fixes here, because a new recording clears the progress of
-//! the task.
+//! the task. The position jump check observes the same fixes, because a jump opens the question.
 
 use super::Core;
 use crate::effect::Effect;
@@ -32,12 +32,22 @@ impl Core {
         self.observe_fix(fix);
     }
 
-    /// Passes a new fix of the selected source to the recorder and the task.
+    /// Passes a new fix of the selected source to the position jump check, the recorder, and the
+    /// task.
+    ///
+    /// Call this once for each fix. Without a fix time, a repeated fix can get a later UTC, and one
+    /// bad fix then confirms its own position jump.
     pub(super) fn observe_fix(&mut self, fix: crate::ownship::Selected<GpsSnapshot>) {
         self.observed_fix = Some(fix);
         let Some(utc) = self.fix_utc(fix) else {
             return;
         };
+        let check = self.position_jump_check.observe(utc, fix.value.position);
+        if let crate::PositionCheck::Jump(distance) = check {
+            self.sensor_fusion.reset();
+            let meters = distance.as_meters();
+            self.ask(crate::FlightBoundaryQuestion::PositionJump { meters });
+        }
         let shell_utc = self.device_utc.map(|shell_utc| {
             shell_utc
                 .value

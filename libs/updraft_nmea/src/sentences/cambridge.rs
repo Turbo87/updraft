@@ -1,3 +1,4 @@
+use crate::encode::{EncodeError, SentenceEncoder, optional_field};
 use crate::field::{FieldsIter, finite_f64, text};
 use updraft_units::{Angle, Length, Pressure, Speed};
 
@@ -79,6 +80,24 @@ impl Pcaid {
     }
 }
 
+impl TryFrom<&Pcaid> for Vec<u8> {
+    type Error = EncodeError;
+
+    fn try_from(pcaid: &Pcaid) -> Result<Self, Self::Error> {
+        let mut sentence = SentenceEncoder::new("PCAID");
+        sentence.field(match pcaid.last_point_logged {
+            Some(true) => "L",
+            Some(false) => "N",
+            None => "",
+        });
+        let pressure_altitude = pcaid.pressure_altitude.map(Length::as_meters);
+        sentence.field(&optional_field(pressure_altitude));
+        sentence.field(&optional_field(pcaid.engine_noise_level));
+        sentence.field(&optional_field(pcaid.log_flags));
+        Ok(sentence.finish())
+    }
+}
+
 /// Cambridge `!w` flight data.
 #[derive(Clone, Debug, PartialEq)]
 pub struct CaiW {
@@ -149,6 +168,49 @@ fn vario(fields: &mut FieldsIter<'_>) -> Option<Speed> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::encode::encode_sentence;
+    use crate::{Message, Step, parse};
+    use claims::assert_ok;
+
+    #[test]
+    fn encodes_complete_pcaid_sentence() {
+        insta::assert_snapshot!(encode_sentence(&complete_pcaid()));
+    }
+
+    #[test]
+    fn encodes_pcaid_sentence_with_empty_optional_fields() {
+        let pcaid = Pcaid {
+            last_point_logged: None,
+            pressure_altitude: None,
+            engine_noise_level: Some(12),
+            log_flags: None,
+        };
+
+        insta::assert_snapshot!(encode_sentence(&pcaid));
+    }
+
+    #[test]
+    fn parses_encoded_pcaid_sentence() {
+        let expected = complete_pcaid();
+        let sentence = assert_ok!(Vec::<u8>::try_from(&expected));
+        let mut input = sentence.as_slice();
+
+        let actual = match parse(&mut input) {
+            Step::Frame(Message::Pcaid(pcaid)) => pcaid,
+            step => panic!("expected encoded PCAID frame, got {step:?}"),
+        };
+
+        assert_eq!(actual, expected);
+    }
+
+    fn complete_pcaid() -> Pcaid {
+        Pcaid {
+            last_point_logged: Some(false),
+            pressure_altitude: Some(Length::from_meters(1543.2)),
+            engine_noise_level: Some(345),
+            log_flags: Some(42),
+        }
+    }
 
     #[test]
     fn malformed_settings_remain_verbatim() {

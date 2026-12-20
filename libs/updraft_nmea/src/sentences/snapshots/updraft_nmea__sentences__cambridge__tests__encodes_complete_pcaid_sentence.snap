@@ -1,0 +1,5 @@
+---
+source: libs/updraft_nmea/src/sentences/cambridge.rs
+expression: encode_sentence(&complete_pcaid())
+---
+$PCAID,N,1543.2,345,42*3A

@@ -1,4 +1,6 @@
 use super::*;
+use crate::ContestScorer;
+use claims::assert_some;
 
 impl Track {
     /// Returns one line for each change of the start of the contest score.
@@ -49,4 +51,29 @@ fn score_starts_at_the_takeoff_after_a_landing_without_a_release() {
 fn score_starts_at_the_first_fix_after_a_start_in_the_air() {
     let track = Track::new(1.).tow(200.).glide(120.);
     insta::assert_snapshot!(track.score_starts(), @"1 s: first fix");
+}
+
+/// Glides after the release, climbs with the engine from 872 s to 972 s, and glides again.
+fn engine_run_after_the_release() -> Track {
+    let track = Track::new(1.).noise(20).aerotow(200.).glide(600.);
+    let track = track.noise(900).climb(100.);
+    track.noise(20).glide(900.)
+}
+
+#[test]
+fn distance_of_an_engine_run_counts() {
+    let track = engine_run_after_the_release();
+    let mut detection = FlightStateDetection::default();
+    let mut scorer = ContestScorer::default();
+    for stored in &track.samples {
+        detection.observe(stored);
+        scorer.push(stored.sample);
+    }
+    scorer.start_at(detection.scored_flight().start);
+    let result = assert_some!(scorer.solve_while(None, || true));
+    let route = &result.routes[0];
+    let points = route.points.iter().map(|it| seconds(it.unix_milliseconds));
+    let points = points.collect::<Vec<_>>().join(", ");
+    let distance = route.distance_meters / 1_000.;
+    insta::assert_snapshot!(format!("{distance:.1} km, {points}"), @"43.2 km, 278 s, 1872 s");
 }

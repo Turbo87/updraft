@@ -283,10 +283,8 @@ mod tests {
         let mut topics = topic_stream(&handle);
         let channel = fix_channel(handle, RecordingSource::detached());
 
-        let onboarding = timeout(PATIENCE, topics.recv())
-            .await
-            .expect("the onboarding topic within the timeout");
-        assert_some_eq!(onboarding, Topic::Instruments(Instruments::default()));
+        let onboarding = next_instruments(&mut topics).await;
+        assert_eq!(onboarding, Instruments::default());
 
         report(&channel, "{}");
         report(&channel, COMPLETE);
@@ -316,10 +314,8 @@ mod tests {
         let mut topics = topic_stream(&handle);
         let channel = fix_channel(handle, RecordingSource::detached());
 
-        let onboarding = timeout(PATIENCE, topics.recv())
-            .await
-            .expect("the onboarding topic within the timeout");
-        assert_some_eq!(onboarding, Topic::Instruments(Instruments::default()));
+        let onboarding = next_instruments(&mut topics).await;
+        assert_eq!(onboarding, Instruments::default());
 
         report(&channel, RENAMED_OPTIONAL);
         report(&channel, COMPLETE);

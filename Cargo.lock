@@ -5531,6 +5531,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "updraft_opera"
+version = "0.0.0"
+dependencies = [
+ "anyhow",
+ "approx 0.7.0",
+ "claims",
+ "flate2",
+ "insta",
+ "png",
+ "updraft_geo",
+ "updraft_units",
+]
+
+[[package]]
 name = "updraft_polar"
 version = "0.0.0"
 dependencies = [

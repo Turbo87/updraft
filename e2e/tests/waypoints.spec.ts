@@ -27,19 +27,18 @@ for (let notes of ['Notes', '']) {
     page,
     app,
   }) => {
+    let features = waypointsFixture.features.map((feature) => ({
+      ...feature,
+      properties: { ...feature.properties, notes },
+    }));
     await page.addInitScript(
       (data) => {
         window.__updraftTestWaypointData = data;
       },
-      {
-        ...waypointsFixture,
-        features: waypointsFixture.features.map((feature) => ({
-          ...feature,
-          properties: { ...feature.properties, notes },
-        })),
-      },
+      { ...waypointsFixture, features },
     );
     await app.open('/');
+    await app.setNearbyFeatures({ waypoints: [features[0]] });
     await app.emit(waypointTopic);
     await page.waitForFunction(() => {
       let map = window.__updraftApp!.mapState.map;
@@ -72,6 +71,7 @@ for (let notes of ['Notes', '']) {
       ['setNavigationTarget', target],
     ]);
     await page.goBack();
+    await app.setNearbyFeatures({ waypoints: [] });
     await app.emit({ topic: 'waypoints', value: { generation: 2, sources: [] } });
     await expect(page.getByText('This waypoint is no longer available.')).toBeVisible();
     await page.goBack();
@@ -102,53 +102,3 @@ test('retries a failed waypoint resource with a new request', async ({ page, app
   await expect(page.getByRole('heading', { name: 'Point 0' })).toBeVisible();
   expect(requests).toBeGreaterThan(failedRequests);
 });
-
-for (let initialPath of ['/', '/nearby/50.823/6.186']) {
-  test(`retains waypoint source errors when opening Nearby from ${initialPath}`, async ({
-    page,
-    app,
-  }) => {
-    let available = false;
-    await page.route('**/waypoint-resource.geojson', async (route) => {
-      await route.fulfill({
-        status: available ? 200 : 503,
-        contentType: 'application/geo+json',
-        body: JSON.stringify(available ? waypointsFixture : {}),
-      });
-    });
-    await page.addInitScript(() => {
-      Object.assign(window, { __updraftTestWaypointData: '/waypoint-resource.geojson' });
-    });
-    await app.open(initialPath);
-    await page.waitForFunction(() => window.__updraftApp?.mapState.map);
-    await page.evaluate((topic) => {
-      let app = window.__updraftApp!;
-      app.mapState.map!.on('error', (event) => {
-        if ('sourceId' in event && event.sourceId === 'waypoints')
-          document.body.dataset.waypointFailed = 'true';
-      });
-      window.__updraftFake!.emit(topic);
-    }, waypointTopic);
-    await expect(page.locator('body')).toHaveAttribute('data-waypoint-failed', 'true');
-    if (initialPath === '/') {
-      await page.evaluate(() => {
-        let link = document.createElement('a');
-        link.href = '/nearby/50.823/6.186';
-        document.body.append(link);
-        link.click();
-      });
-    }
-    let waypoints = page.getByRole('region', { name: 'Waypoints', exact: true });
-    await page.evaluate(() => window.__updraftApp!.mapState.map!.fire('idle'));
-    await expect(waypoints.getByRole('alert')).toHaveText('Could not load waypoints.');
-    available = true;
-    await page.evaluate(async () => {
-      let source = window.__updraftApp!.mapState.map!.getSource(
-        'waypoints',
-      ) as import('maplibre-gl').GeoJSONSource;
-      await source.setData('/waypoint-resource.geojson');
-    });
-    await expect(waypoints.getByRole('link', { name: /Point 0/ })).toBeVisible();
-    await expect(waypoints.getByRole('alert')).not.toBeVisible();
-  });
-}

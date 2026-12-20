@@ -23,6 +23,7 @@ get the state from `getMapInspector()`.
   import { getAppContext } from '#lib/app-context.js';
   import { isSelectingPosition, recordNavigation } from '#lib/map-inspector-history.svelte.js';
   import { mapPadding, setPaddingInPlace } from '#lib/map-padding.js';
+  import { hitRadiusMeters } from '#lib/map/hit-radius.js';
   import { setMapInspector } from './map-inspector';
   import { InspectionArrivals } from './nearby/[latitude]/[longitude]/arrivals.svelte';
   import { MapInspection } from './nearby/[latitude]/[longitude]/inspection.svelte';
@@ -60,26 +61,28 @@ get the state from `getMapInspector()`.
     let [latitude, longitude] = positionKey?.split('/') ?? [];
     return parseNearbyRouteCoordinates(latitude, longitude);
   });
-  /** The `positionKey` of the last position that the map showed after a camera move. */
-  let shownPositionKey = $state<string | null>(null);
   /**
-   * The map for the hit queries, or `undefined` until it shows the selected position.
-   *
-   * MapLibre queries find only features on the visible canvas.
+   * The search radius around the selected position in meters, or `undefined`
+   * without a map. It uses the zoom at the time of the selection, so a later
+   * zoom keeps the results.
    */
-  const queryMap = $derived(shownPositionKey === positionKey ? mapState.map : undefined);
+  const selectedRadius = $derived.by(() => {
+    let map = mapState.map;
+    if (!map || !selectedPosition) return undefined;
+    return hitRadiusMeters(selectedPosition.latitudeDegrees, map.getZoom());
+  });
   const positionInspector = new PositionInspector({
     client,
     position: () => selectedPosition,
     instruments: () => instruments.current,
   });
   const inspection = new MapInspection({
-    map: () => queryMap,
+    client,
     position: () => selectedPosition,
+    hitRadiusMeters: () => selectedRadius,
     groundElevation: () => positionInspector.current?.terrainElevationMeters,
     airspace,
     waypoints,
-    waypointSourceStatus: () => mapState.waypointSourceStatus,
     traffic,
   });
   const arrivals = new InspectionArrivals({
@@ -169,7 +172,6 @@ get the state from `getMapInspector()`.
   $effect.pre(() => {
     let map = mapState.map;
     let position = selectedPosition;
-    let key = positionKey;
     if (!map || !position) return;
     untrack(() => {
       movedSinceSelection = false;
@@ -179,11 +181,6 @@ get the state from `getMapInspector()`.
       // The open details end after this effect and restore the camera.
       if (cameraBeforeDetails) cameraBeforeDetails.center = center;
     });
-    // The first frame after the jump shows the position. Tiles that it lacks
-    // are loading then, and the queries wait for their own sources.
-    let show = () => (shownPositionKey = key);
-    map.once('render', show);
-    return () => map.off('render', show);
   });
 
   // Fits the camera to the airspace when its details open, and restores the camera when they close.

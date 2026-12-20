@@ -3,6 +3,7 @@
 
   import { CircleLayer, GeoJSONSource } from 'svelte-maplibre-gl';
 
+  import { HIT_RADIUS_PIXELS } from './hit-radius';
   import WaypointLayers from './WaypointLayers.svelte';
 
   type Props = {
@@ -18,7 +19,7 @@
   <CircleLayer
     id="waypoint-hit"
     beforeId="traffic-fixed"
-    paint={{ 'circle-radius': 24, 'circle-opacity': showHitAreas ? 0.2 : 0 }}
+    paint={{ 'circle-radius': HIT_RADIUS_PIXELS, 'circle-opacity': showHitAreas ? 0.2 : 0 }}
   />
   <WaypointLayers {showLandables} />
 </GeoJSONSource>

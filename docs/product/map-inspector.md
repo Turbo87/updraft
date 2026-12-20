@@ -102,19 +102,19 @@ results load again, and the camera moves to the selected position again.
 
 ## Sources of the results
 
-Airspace results come from a MapLibre hit layer at the selected coordinate. The
-query waits for its own source and layer. It also waits until the map shows the
-selected coordinate, because MapLibre finds only features on the visible map. It
-does not wait for other sources or for camera and symbol animations, so the
-results show while the map moves.
+The results do not depend on the rendered map, so they do not wait for the camera,
+the map tiles, or the map sources.
 
-Traffic results come from the current targets and not from the map source. Each
-move of the ownship can change the source data, so a slow device may never
-finish loading the source.
+The backend finds the airspaces and the waypoints. An airspace matches when it
+contains the selected position. A waypoint matches within 24 pixels of the position.
+Traffic results come from the current targets and match within the same radius. The
+zoom at the time of the selection converts the 24 pixels to a ground distance. A later
+pan or zoom keeps the results. The distance is for a map without tilt.
 
-Airspace results refresh when the catalog or the data of the map source changes.
-A camera move does not refresh them. A source
-error produces an empty result. Catalog changes invalidate old airspace detail
-links. The traffic result keeps its initial target membership for the
-lifetime of the map inspector at one position. Traffic updates refresh the retained
-targets and mark removed targets unavailable.
+The airspace and waypoint results load again when one of the two catalogs changes.
+After a failed search, the waypoint section shows an error and the airspace section
+does not show. Catalog changes invalidate old airspace detail links.
+
+The traffic result keeps its initial target membership for the lifetime of the map
+inspector at one position. Traffic updates refresh the retained targets and mark
+removed targets unavailable.

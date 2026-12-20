@@ -17,12 +17,12 @@
     COLOR_SLATE_900,
     COLOR_WHITE,
   } from './colors.generated';
+  import { HIT_RADIUS_PIXELS } from './hit-radius';
   import { SourceUpdates } from './source-updates';
   import {
     ALARM_LEVEL_COLOR,
     hasImportantWarning,
     OLD_TRAFFIC_LABEL,
-    TRAFFIC_HIT_RADIUS_PIXELS,
     trafficFeatureCollection,
     trafficLabel,
     trafficSourceDiff,
@@ -142,7 +142,7 @@
 >
   <CircleLayer
     id="traffic-hit"
-    paint={{ 'circle-radius': TRAFFIC_HIT_RADIUS_PIXELS, 'circle-opacity': showHitAreas ? 0.2 : 0 }}
+    paint={{ 'circle-radius': HIT_RADIUS_PIXELS, 'circle-opacity': showHitAreas ? 0.2 : 0 }}
   />
 
   <CircleLayer

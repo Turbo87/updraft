@@ -61,10 +61,10 @@ padding, and give priority to landables. Arrival labels allow overlap and use a
 fixed position below the symbol. Other labels can move above or below the symbol.
 A landable with a runway direction shows an oriented runway.
 
-A map tap opens the map inspection. Waypoint results include symbols within a
-24-pixel hit radius. The query runs once for each selected position and again
+A map tap opens the map inspection. Waypoint results include waypoints within a
+24-pixel hit radius. The search runs once for each selected position and again
 after the waypoint data changes. A later pan or zoom keeps the results.
-Landable waypoints come first. Each group keeps the map hit order. Each row shows elevation, frequency, and notes, in that order, and links to details.
+Landable waypoints come first. In each group, the waypoint closest to the selected position comes first. Each row shows elevation, frequency, and notes, in that order, and links to details.
 The waypoint kind appears when notes are empty.
 The distance from the ownship is on the right side of the row. A distance of 10
 or more in the selected unit has no decimal.

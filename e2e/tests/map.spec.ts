@@ -5,6 +5,7 @@ import type { AirspaceProperties } from '#lib/airspace';
 import type { OwnshipLayer } from '#lib/map/ownship-layer';
 import type { GpsInstruments } from '#lib/protocol/generated/GpsInstruments';
 import type { PublishedTrafficTarget } from '#lib/protocol/generated/PublishedTrafficTarget';
+import type { WaypointProperties } from '#lib/waypoints';
 import type { TestApp } from './app';
 
 import { expect } from '@playwright/test';
@@ -258,7 +259,7 @@ test('shows the terrain and glide values of the selected position', async ({ pag
   await expect(sheet.getByText('99+', { exact: true })).toBeVisible();
 });
 
-test('shows overlapping nearby airspaces in MapLibre order', async ({ page, app }) => {
+test('shows overlapping nearby airspaces sorted by upper limit', async ({ page, app }) => {
   await page.setViewportSize({ width: 360, height: 780 });
   let airspaceFixture = structuredClone(AIRSPACE_BROWSER_FIXTURE);
   airspaceFixture.features[1].properties.name = 'SIV MARSEILLE NORD 1 EXTENDED AIRSPACE';
@@ -267,16 +268,17 @@ test('shows overlapping nearby airspaces in MapLibre order', async ({ page, app 
     window.__updraftTestAirspaceData = data;
   }, airspaceFixture);
   await app.open('/');
+  await app.setNearbyFeatures({ airspaces: airspaceFixture.features });
   await emitAirspace(app, { type: 'active', generation: 1 });
   await expect.poll(() => readAirspaceMapState(page)).not.toBeNull();
 
   await clickMapPosition(page, { latitudeDegrees: 50.82, longitudeDegrees: 6.182 });
   let airspaces = page.getByRole('region', { name: 'Airspaces' });
   await expect(airspaces.getByRole('listitem')).toHaveText([
-    /SIV MARSEILLE NORD 1 EXTENDED AIRSPACE\s+E\s+Class E\s+Low-altitude overflight restriction/,
     /Düsseldorf CTR\s+D\s+Class D\s+Control zone/,
+    /SIV MARSEILLE NORD 1 EXTENDED AIRSPACE\s+E\s+Class E\s+Low-altitude overflight restriction/,
   ]);
-  let firstRow = airspaces.getByRole('listitem').first();
+  let longRow = airspaces.getByRole('listitem').nth(1);
   let name = airspaces.getByText('SIV MARSEILLE NORD 1 EXTENDED AIRSPACE');
   let detail = airspaces.getByText(/Low-altitude overflight restriction/);
   let nameBox = await name.boundingBox();
@@ -296,12 +298,12 @@ test('shows overlapping nearby airspaces in MapLibre order', async ({ page, app 
       )
       .toEqual([overflow, 'ellipsis', 'nowrap']);
   }
-  let rowBox = await firstRow.boundingBox();
-  let limitBox = await firstRow.getByText('UNL').boundingBox();
+  let rowBox = await longRow.boundingBox();
+  let limitBox = await longRow.getByText('UNL').boundingBox();
   if (!rowBox || !limitBox) throw new Error('Airspace row is not visible');
   expect(detailBox.x + detailBox.width).toBeLessThanOrEqual(limitBox.x);
   expect(limitBox.x + limitBox.width).toBeLessThanOrEqual(rowBox.x + rowBox.width);
-  await expect(firstRow.getByRole('link')).toHaveCSS('border-width', '0px');
+  await expect(longRow.getByRole('link')).toHaveCSS('border-width', '0px');
   let sheet = page.getByRole('region', { name: 'Nearby' });
   expect(await sheet.evaluate((element) => element.scrollWidth)).toBe(
     await sheet.evaluate((element) => element.clientWidth),
@@ -319,6 +321,7 @@ test('sorts AGL airspace limits with the terrain elevation', async ({ page, app 
   }, airspaceFixture);
   await app.open('/');
   await app.setPositionInspection({ terrainElevationMeters: 642, glide: null });
+  await app.setNearbyFeatures({ airspaces: airspaceFixture.features });
   await emitAirspace(app, { type: 'active', generation: 1 });
   await expect.poll(() => readAirspaceMapState(page)).not.toBeNull();
 
@@ -327,7 +330,7 @@ test('sorts AGL airspace limits with the terrain elevation', async ({ page, app 
   await expect(airspaces.getByRole('listitem')).toHaveText([/Köln RMZ/, /Düsseldorf CTR/]);
 });
 
-test('shows a placeholder without rendered features', async ({ page, app }) => {
+test('shows a placeholder without nearby features', async ({ page, app }) => {
   await app.open('/nearby/50.82/6.15');
   let sheet = page.getByRole('region', { name: 'Nearby' });
   await expect(sheet.getByText('No GPS position is available.', { exact: true })).toBeVisible();
@@ -347,6 +350,7 @@ test('invalidates nearby airspaces when the catalog changes', async ({ page, app
     window.__updraftTestAirspaceData = data;
   }, AIRSPACE_BROWSER_FIXTURE);
   await app.open('/');
+  await app.setNearbyFeatures({ airspaces: [AIRSPACE_BROWSER_FIXTURE.features[1]] });
   await emitAirspace(app, { type: 'active', generation: 1 });
   await expect.poll(() => readAirspaceMapState(page)).not.toBeNull();
 
@@ -360,6 +364,7 @@ test('invalidates nearby airspaces when the catalog changes', async ({ page, app
     '/airspaces/1:0:1',
   );
 
+  await app.setNearbyFeatures({ airspaces: [] });
   await emitAirspace(app, { type: 'unavailable' });
   await expect(page.getByText('Nothing at this point')).toBeVisible();
   await expect(airspaces).not.toBeAttached();
@@ -430,6 +435,7 @@ test('shows nearby results while the ownship moves', async ({ page, app }) => {
   }, AIRSPACE_BROWSER_FIXTURE);
   await app.open('/');
   await app.emitInstruments(POSITION_A);
+  await app.setNearbyFeatures({ airspaces: AIRSPACE_BROWSER_FIXTURE.features });
   await emitAirspace(app, { type: 'active', generation: 1 });
   await expect.poll(() => readAirspaceMapState(page)).not.toBeNull();
   let target = {
@@ -486,7 +492,7 @@ test('shows nearby traffic climb with the climb average setting', async ({ page,
 
 test('centers the map on an off-screen nearby URL', async ({ page, app }) => {
   let [point] = waypointsFixture.features;
-  let offScreenWaypoints: GeoJSON.FeatureCollection = {
+  let offScreenWaypoints: GeoJSON.FeatureCollection<GeoJSON.Point, WaypointProperties> = {
     type: 'FeatureCollection',
     features: [{ ...point, geometry: { type: 'Point', coordinates: [0, 0] } }],
   };
@@ -501,6 +507,7 @@ test('centers the map on an off-screen nearby URL', async ({ page, app }) => {
     },
   );
   await app.open('/nearby/0/0');
+  await app.setNearbyFeatures({ waypoints: offScreenWaypoints.features });
   await emitAirspace(app, { type: 'active', generation: 1 });
   await app.emit({
     topic: 'waypoints',
@@ -750,21 +757,20 @@ async function openAirspaceList(
   geometry: GeoJSON.Polygon = AIRSPACE_BROWSER_FIXTURE.features[0].geometry,
 ) {
   await page.setViewportSize({ width: 360, height: 780 });
+  let features = Array.from({ length: count }, (_, index) => {
+    let [feature] = AIRSPACE_BROWSER_FIXTURE.features;
+    let id = `1:0:${index}`;
+    let name = `Airspace ${index + 1}`;
+    return { ...feature, id, geometry, properties: { ...feature.properties, id, name } };
+  });
   await page.addInitScript(
     (data) => {
       window.__updraftTestAirspaceData = data;
     },
-    {
-      ...AIRSPACE_BROWSER_FIXTURE,
-      features: Array.from({ length: count }, (_, index) => {
-        let [feature] = AIRSPACE_BROWSER_FIXTURE.features;
-        let id = `1:0:${index}`;
-        let name = `Airspace ${index + 1}`;
-        return { ...feature, id, geometry, properties: { ...feature.properties, id, name } };
-      }),
-    },
+    { ...AIRSPACE_BROWSER_FIXTURE, features },
   );
   await app.open('/');
+  await app.setNearbyFeatures({ airspaces: features });
   await emitAirspace(app, { type: 'active', generation: 1 });
   await expect.poll(() => readAirspaceMapState(page)).not.toBeNull();
   await clickMapPosition(page, TAP_POINT);
@@ -818,7 +824,8 @@ test('does not reload the list when the map moves behind the airspace details', 
   let details = page.getByRole('region', { name: 'Airspace', exact: true });
   await expect(details.getByRole('heading', { level: 1 })).toHaveText('Airspace 1');
 
-  // The selected position is off the screen, so a new query would not find the airspace.
+  // A new search would not find the airspace.
+  await app.setNearbyFeatures({ airspaces: [] });
   await page.evaluate(async () => {
     let map = window.__updraftApp!.mapState.map!;
     map.jumpTo({ center: [0, 0] });
@@ -1169,6 +1176,7 @@ test('restores the zoom for a map tap beside direct airspace details', async ({ 
   await app.emitInstruments(POSITION_B);
   await expect.poll(async () => (await readCamera(page)).zoom).toBe(12);
 
+  await app.setNearbyFeatures({ airspaces: [AIRSPACE_BROWSER_FIXTURE.features[0]] });
   await clickMapPosition(page, { latitudeDegrees: 50.82, longitudeDegrees: 6.17 });
   let list = page.getByRole('region', { name: 'Nearby' });
   await expect(list.getByRole('link')).toHaveText(/Düsseldorf CTR/);
@@ -1320,6 +1328,7 @@ test('selects a new position for a map tap beside the airspace details', async (
   let firstListUrl = page.url();
   await list.getByRole('link').click();
   await expect.poll(() => readHighlightedAirspaceIds(page)).toEqual(['1:0:0']);
+  await app.setNearbyFeatures({ airspaces: [] });
   await clickMapPosition(page, { latitudeDegrees: 50.825, longitudeDegrees: 6.19 });
   await expect(list.getByText('Nothing at this point')).toBeVisible();
   await expect(page).not.toHaveURL(firstListUrl);
@@ -1625,11 +1634,12 @@ test('shows traffic not found for missing IDs', async ({ page, app }) => {
   await expect(page.getByText('Traffic not found.')).toBeVisible();
 });
 
-test('opens inspector details and requeries the map after browser Back', async ({ page, app }) => {
+test('opens inspector details and searches again after browser Back', async ({ page, app }) => {
   await page.addInitScript((data) => {
     window.__updraftTestAirspaceData = data;
   }, AIRSPACE_BROWSER_FIXTURE);
   await app.open('/');
+  await app.setNearbyFeatures({ airspaces: AIRSPACE_BROWSER_FIXTURE.features });
   await emitAirspace(app, { type: 'active', generation: 1 });
 
   let selectedPosition = { latitudeDegrees: 50.82, longitudeDegrees: 6.182 };
@@ -1643,8 +1653,8 @@ test('opens inspector details and requeries the map after browser Back', async (
   let airspaces = page.getByRole('region', { name: 'Airspaces' });
   let traffic = page.getByRole('region', { name: 'Traffic' });
   await expect(airspaces.getByRole('listitem')).toHaveText([
-    /Köln RMZ\s+E\s+Class E\s+Radio mandatory zone/,
     /Düsseldorf CTR\s+D\s+Class D\s+Control zone/,
+    /Köln RMZ\s+E\s+Class E\s+Radio mandatory zone/,
   ]);
   await expect(traffic.getByRole('listitem')).toHaveText(/000001\s*Glider\s*400 m/);
 
@@ -1669,8 +1679,8 @@ test('opens inspector details and requeries the map after browser Back', async (
   await expect(page).toHaveURL(nearbyUrl);
   await expect(traffic).not.toBeAttached();
   await expect(airspaces.getByRole('listitem')).toHaveText([
-    /Köln RMZ\s+E\s+Class E\s+Radio mandatory zone/,
     /Düsseldorf CTR\s+D\s+Class D\s+Control zone/,
+    /Köln RMZ\s+E\s+Class E\s+Radio mandatory zone/,
   ]);
 });
 

@@ -4,6 +4,7 @@ import type { AppState } from '#lib/app-state.svelte';
 import type {
   AirspaceDistance,
   BasemapStatus,
+  NearbyFeatures,
   PositionInspection,
   TerrainStatus,
 } from '#lib/client';
@@ -98,6 +99,9 @@ function createApp(page: Page) {
     },
     async setPositionInspection(value: PositionInspection) {
       await page.evaluate((value) => window.__updraftFake!.setPositionInspection(value), value);
+    },
+    async setNearbyFeatures(value: Partial<NearbyFeatures>) {
+      await page.evaluate((value) => window.__updraftFake!.setNearbyFeatures(value), value);
     },
     async setAirspaceDistance(value: AirspaceDistance | null) {
       await page.evaluate((value) => window.__updraftFake!.setAirspaceDistance(value), value);

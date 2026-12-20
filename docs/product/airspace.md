@@ -165,8 +165,8 @@ that open fit their airspace again.
 The catalog generation changes the resource URL after an import, removal, or
 activation change.
 
-A normal map tap can select rendered airspace features. The map inspection refreshes
-its selected features when the catalog or the map source data changes. `/airspaces/[id]` displays
+A normal map tap finds the airspaces that contain the tapped position. The map
+inspection finds them again when the catalog changes. `/airspaces/[id]` displays
 one feature from the current rendered dataset in the
 [map inspector](map-inspector.md). Every import, removal, or activation
 change invalidates old detail links, including links to unchanged sources. A direct or stale ID produces an explicit not-found state
@@ -174,14 +174,12 @@ when it does not identify a current feature.
 
 Each airspace row in the map inspection shows the name, the class, the type,
 and the primary frequency. A badge shows the class as a letter. An unclassified
-airspace has no badge. The upper and the lower limit are on the right. The rows
-use the full features of the airspace source, because rendered features are
-clipped to map tiles. An icon shows the outline of the airspace shape in its
-map color and marks the selected position. The rows are sorted by lower limit.
-An AGL limit counts from the terrain elevation at the selected position.
+airspace has no badge. The upper and the lower limit are on the right. An icon
+shows the outline of the airspace shape in its map color and marks the selected
+position. The rows are sorted by lower limit. An AGL limit counts from the terrain elevation at the selected position.
 Without terrain at the position, an AGL limit counts as if the ground were at 0
 m MSL. The rows show after the terrain elevation is known, so that no row moves
-later. Rows with equal lower limits keep the map hit order.
+later. Rows with equal lower limits are sorted by upper limit.
 
 The header of the details shows the name on one line, then the class badge and
 the type. While the details are scrolled, the header shows only the name.

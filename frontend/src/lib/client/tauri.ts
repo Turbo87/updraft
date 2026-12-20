@@ -36,6 +36,7 @@ import type {
   EnrouteDownloadSubscription,
   ManagedFileDetails,
   MapViewport,
+  NearbyFeatures,
   PositionInspection,
   ReplayProfile,
   SelectedDataFile,
@@ -85,6 +86,10 @@ export class TauriClient implements UpdraftClient {
 
   inspectPosition(position: LatLon): Promise<PositionInspection> {
     return this.#invoke('inspect_position', { ...position });
+  }
+
+  nearbyFeatures(position: LatLon, waypointRadiusMeters: number): Promise<NearbyFeatures> {
+    return invoke('nearby_features', { ...position, waypointRadiusMeters });
   }
 
   airspaceDistance(id: string, position: LatLon): Promise<AirspaceDistance | null> {

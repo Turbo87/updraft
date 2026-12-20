@@ -5,6 +5,7 @@ import type { EnrouteCatalogStatus, EnrouteDownloadStatus, TopicListener } from 
 import { describe, expect, it, vi } from 'vitest';
 
 import { instrumentsFixture } from '#lib/instruments.fixture.js';
+import { AIRSPACE_BROWSER_FIXTURE } from '#lib/map/airspace.fixture.js';
 import { FakeClient } from './fake';
 
 it('delivers prepared arrival resources until the subscription closes', async () => {
@@ -161,6 +162,18 @@ describe('FakeClient', () => {
     };
     client.setPositionInspection(inspection);
     await expect(client.inspectPosition()).resolves.toEqual(inspection);
+  });
+
+  it('returns no nearby features until a test sets them', async () => {
+    let client = new FakeClient();
+    await expect(client.nearbyFeatures()).resolves.toEqual({ airspaces: [], waypoints: [] });
+
+    let [feature] = AIRSPACE_BROWSER_FIXTURE.features;
+    client.setNearbyFeatures({ airspaces: [feature] });
+    await expect(client.nearbyFeatures()).resolves.toEqual({
+      airspaces: [feature],
+      waypoints: [],
+    });
   });
 
   it('returns no airspace distance until a test sets one', async () => {

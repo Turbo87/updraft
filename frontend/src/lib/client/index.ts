@@ -1,3 +1,4 @@
+import type { AirspaceFeature } from '#lib/airspace.js';
 import type { AircraftChange } from '#lib/protocol/generated/AircraftChange.js';
 import type { AircraftConfigurationId } from '#lib/protocol/generated/AircraftConfigurationId.js';
 import type { AircraftConfigurationSource } from '#lib/protocol/generated/AircraftConfigurationSource.js';
@@ -21,6 +22,7 @@ import type { Topic } from '#lib/protocol/generated/Topic.js';
 import type { TrailSample } from '#lib/protocol/generated/TrailSample.js';
 import type { Vne } from '#lib/protocol/generated/Vne.js';
 import type { VneLimit } from '#lib/protocol/generated/VneLimit.js';
+import type { WaypointFeature } from '#lib/waypoints.js';
 import type { BondedBluetoothDevices } from './bonded-bluetooth-devices';
 import type { InternalGpsStatus } from './internal-gps-status';
 
@@ -136,6 +138,13 @@ export type PositionInspection = {
   /** The glide values, or `null` without a terrain elevation, a GPS position, or a fused altitude. */
   glide: PositionGlide | null;
 };
+/** The airspaces and waypoints at a selected map position. */
+export type NearbyFeatures = {
+  /** The airspaces that contain the position, in catalog order. */
+  airspaces: AirspaceFeature[];
+  /** The waypoints within the search radius, closest first. */
+  waypoints: WaypointFeature[];
+};
 /** The horizontal distance from a position to the boundary of one airspace. */
 export type AirspaceDistance = {
   /** Whether the airspace contains the position. */
@@ -218,6 +227,12 @@ export interface UpdraftClient {
   setNavigationTarget(target: NavigationTarget | null): Promise<boolean>;
   /** Samples the terrain at a position and calculates the glide from the current ownship state. */
   inspectPosition(position: LatLon): Promise<PositionInspection>;
+  /**
+   * Finds the airspaces that contain a position and the waypoints within a
+   * radius of it. The radius does not apply to the airspaces. Rejects for
+   * coordinates outside the valid ranges, or when the backend driver stopped.
+   */
+  nearbyFeatures(position: LatLon, waypointRadiusMeters: number): Promise<NearbyFeatures>;
   /**
    * Measures the distance from a position to the airspace with a GeoJSON ID of
    * the airspace resource. Resolves to `null` if the ID does not identify an

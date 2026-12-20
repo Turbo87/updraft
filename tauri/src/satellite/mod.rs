@@ -36,11 +36,8 @@ const MAX_PARALLEL_REQUESTS: usize = 4;
 const UNREACHABLE_PAUSE: Duration = Duration::from_secs(10);
 /// The time before the app repeats a request that the server did not answer correctly.
 const REFUSED_PAUSE: Duration = Duration::from_secs(60);
-/// The usual time between an image and the publication of the next one.
-const NEXT_IMAGE_AGE: time::Duration = time::Duration::minutes(25);
-const MIN_CHECK_INTERVAL: Duration = Duration::from_secs(2 * 60);
-/// Limits the effect of a wrong system clock.
-const MAX_CHECK_INTERVAL: Duration = Duration::from_secs(10 * 60);
+/// The time between two requests for the time of the newest image.
+const CHECK_INTERVAL: Duration = Duration::from_secs(5 * 60);
 
 /// The satellite image that the weather view shows.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
@@ -321,7 +318,7 @@ impl Loader {
         let now = Instant::now();
         match result {
             Ok(Answer::NewestTime(time)) => {
-                self.next_check = now + check_interval(time, OffsetDateTime::now_utc());
+                self.next_check = now + CHECK_INTERVAL;
                 // The server can report an older time than before, also before the last restart.
                 let stored = self.service.images().newest();
                 self.newest = self.newest.max(stored).max(Some(time));
@@ -386,15 +383,8 @@ impl Loader {
         let times = self.refused.values().copied();
         let times = times.chain([self.next_check, self.paused_until]);
         let next = times.filter(|time| *time > now).min();
-        next.unwrap_or(now + MAX_CHECK_INTERVAL)
+        next.unwrap_or(now + CHECK_INTERVAL)
     }
-}
-
-/// Returns the time until the next image is probably available.
-fn check_interval(newest: OffsetDateTime, now: OffsetDateTime) -> Duration {
-    let remaining = Duration::try_from(newest + NEXT_IMAGE_AGE - now);
-    let remaining = remaining.unwrap_or_default();
-    remaining.clamp(MIN_CHECK_INTERVAL, MAX_CHECK_INTERVAL)
 }
 
 pub type SatelliteSubscriptions = StatusChannels<SatelliteStatus>;

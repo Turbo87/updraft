@@ -379,17 +379,6 @@ async fn an_unreachable_server_is_offline() {
     assert!(logs_contain("Could not load satellite image"));
 }
 
-#[test]
-fn checks_for_a_new_image_when_it_is_probably_available() {
-    let minutes = |age: i64| {
-        let interval = check_interval(NEWEST, NEWEST + time::Duration::minutes(age));
-        interval.as_secs() / 60
-    };
-    assert_eq!([17, 20, 24, 90].map(minutes), [8, 5, 2, 2]);
-    // The system clock is wrong.
-    assert_eq!(minutes(-600), 10);
-}
-
 #[tokio::test(flavor = "multi_thread")]
 async fn the_viewport_command_opens_and_closes_the_view() {
     let service = Arc::new(assert_ok!(SatelliteService::new()));

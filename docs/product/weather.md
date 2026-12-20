@@ -103,9 +103,8 @@ only in memory until Updraft stops. The view shows no message.
 
 ### Requests
 
-The shell reads the time of the newest image from the capabilities of the layer. It repeats this
-request when the next image is probably available, after at least 2 and at most 10 minutes. Each tile
-request contains the time, because EUMETView can otherwise send an image that is months old.
+The shell reads the time of the newest image from the capabilities of the layer every 5 minutes. Each
+tile request contains the time, because EUMETView can otherwise send an image that is months old.
 
 At most four requests run at the same time, because EUMETView limits the request rate. A request has
 a 20-second timeout and a 1 MiB limit for the decompressed response.

@@ -973,5 +973,10 @@
   "replay_task_notice": "This is the replay task",
   "replay_task_notice_hint": "Changes apply only to the replay. Your own task does not change.",
   "replay_devices_locked": "Locked during a replay",
-  "replay_devices_locked_hint": "The replay does not use your devices. Stop the replay to change them."
+  "replay_devices_locked_hint": "The replay does not use your devices. Stop the replay to change them.",
+  "weather_heading": "Weather",
+  "weather_close": "Close weather",
+  "weather_loading": "Loading",
+  "weather_no_image": "No image",
+  "weather_offline": "Offline"
 }

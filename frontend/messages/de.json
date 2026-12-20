@@ -973,5 +973,10 @@
   "replay_task_notice": "Dies ist die Aufgabe des Replays",
   "replay_task_notice_hint": "Änderungen gelten nur für das Replay. Deine eigene Aufgabe ändert sich nicht.",
   "replay_devices_locked": "Während eines Replays gesperrt",
-  "replay_devices_locked_hint": "Das Replay verwendet deine Geräte nicht. Beende das Replay, um sie zu ändern."
+  "replay_devices_locked_hint": "Das Replay verwendet deine Geräte nicht. Beende das Replay, um sie zu ändern.",
+  "weather_heading": "Wetter",
+  "weather_close": "Wetter schließen",
+  "weather_loading": "Wird geladen",
+  "weather_no_image": "Kein Bild",
+  "weather_offline": "Offline"
 }

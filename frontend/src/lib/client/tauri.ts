@@ -38,6 +38,8 @@ import type {
   MapViewport,
   PositionInspection,
   ReplayProfile,
+  SatelliteStatus,
+  SatelliteSubscription,
   SelectedDataFile,
   TerrainStatus,
   TerrainSubscription,
@@ -151,6 +153,17 @@ export class TauriClient implements UpdraftClient {
     onError: (error: unknown) => void,
   ): TerrainSubscription {
     return subscribeStatus('subscribe_terrain', 'unsubscribe_terrain', onUpdate, onError);
+  }
+
+  subscribeSatellite(
+    onUpdate: (status: SatelliteStatus) => void,
+    onError: (error: unknown) => void,
+  ): SatelliteSubscription {
+    return subscribeStatus('subscribe_satellite', 'unsubscribe_satellite', onUpdate, onError);
+  }
+
+  setSatelliteViewport(bounds: MapViewport | null): Promise<void> {
+    return invoke('set_satellite_viewport', { bounds });
   }
 
   setTrafficViewport(bounds: MapViewport): Promise<void> {

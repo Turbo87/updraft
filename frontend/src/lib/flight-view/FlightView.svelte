@@ -116,6 +116,7 @@
     console.warn('Could not control the replay', error);
   }
 
+  const weatherOpen = $derived(mapState.satelliteImage !== undefined);
   const dumping = $derived(glidePerformance.dump?.running ?? false);
   const infoboxes = $derived(flightInfoboxes(instruments, units));
 </script>
@@ -123,11 +124,14 @@
 <section class="flight-view" aria-label={m.flight_view()}>
   <div class="main">
     {#if taskSaveFailed}<p role="alert"><a href={resolve('/task')}>{m.task_failed()}</a></p>{/if}
-    {#if navigation}<TargetBar {navigation} {units} />{/if}
-    <PinnedTargets {pins} {units} hasPrimary={navigation !== null} />
+    {#if !weatherOpen}
+      {#if navigation}<TargetBar {navigation} {units} />{/if}
+      <PinnedTargets {pins} {units} hasPrimary={navigation !== null} />
+    {/if}
     <div
       class="map"
-      class:has-target={navigation !== null || pins.some((pin) => !pin.primary)}
+      class:has-target={!weatherOpen && (navigation !== null || pins.some((pin) => !pin.primary))}
+      class:full-height={weatherOpen}
       style:--map-bottom-cover="{replayCover}px"
     >
       <Map
@@ -170,13 +174,15 @@
           />
         {/key}
       {/if}
-      <div class="overlay">
-        <MapOverlayControl
-          href={resolve('/menu')}
-          icon="i-mdi-menu"
-          label={m.main_menu_heading()}
-        />
-      </div>
+      {#if !weatherOpen}
+        <div class="overlay">
+          <MapOverlayControl
+            href={resolve('/menu')}
+            icon="i-mdi-menu"
+            label={m.main_menu_heading()}
+          />
+        </div>
+      {/if}
       {#if !sheetOpen}
         <div
           class="controls"
@@ -199,7 +205,7 @@
       {/if}
     </div>
   </div>
-  <InfoboxDock {infoboxes} />
+  {#if !weatherOpen}<InfoboxDock {infoboxes} />{/if}
 </section>
 
 <style>
@@ -239,6 +245,12 @@
       --safe-area-right: 0px;
       --safe-area-bottom: inherit;
     }
+  }
+
+  /* Without the infoboxes, the map touches all edges of the screen. */
+  .map.full-height {
+    --safe-area-right: inherit;
+    --safe-area-bottom: inherit;
   }
 
   .overlay {

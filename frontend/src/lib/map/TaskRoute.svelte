@@ -5,8 +5,8 @@
 
   import { taskCylinder } from './task-cylinders';
 
-  type Props = { task: Task };
-  let { task }: Props = $props();
+  type Props = { task: Task; beforeId: string };
+  let { task, beforeId }: Props = $props();
   const coordinates = $derived.by(() => {
     let points: number[][] = [];
     for (let { target } of task.points) {
@@ -25,13 +25,25 @@
     id="task-cylinders"
     data={{ type: 'MultiPolygon', coordinates: coordinates.map((point) => [taskCylinder(point)]) }}
   >
-    <FillLayer id="task-cylinder-fill" paint={{ 'fill-color': '#6366f1', 'fill-opacity': 0.1 }} />
-    <LineLayer id="task-cylinder-outline" paint={{ 'line-color': '#6366f1', 'line-width': 2 }} />
+    <FillLayer
+      id="task-cylinder-fill"
+      {beforeId}
+      paint={{ 'fill-color': '#6366f1', 'fill-opacity': 0.1 }}
+    />
+    <LineLayer
+      id="task-cylinder-outline"
+      {beforeId}
+      paint={{ 'line-color': '#6366f1', 'line-width': 2 }}
+    />
   </GeoJSONSource>
 {/if}
 
 {#if coordinates.length >= 2}
   <GeoJSONSource id="task-route" data={{ type: 'LineString', coordinates }}>
-    <LineLayer id="task-route-line" paint={{ 'line-color': '#6366f1', 'line-width': 3 }} />
+    <LineLayer
+      id="task-route-line"
+      {beforeId}
+      paint={{ 'line-color': '#6366f1', 'line-width': 3 }}
+    />
   </GeoJSONSource>
 {/if}

@@ -60,6 +60,10 @@
     'Rain radar from <a href="https://www.eumetnet.eu/">EUMETNET</a> OPERA (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, modified)';
   /** The satellite image stays below this empty layer, and the rain stays above it. */
   const RAIN_ANCHOR = 'rain-anchor';
+  /** The airspaces stay below this empty layer, and the task stays above it. */
+  const TASK_ANCHOR = 'task-anchor';
+  /** The task stays below this empty layer, and the navigation target stays above it. */
+  const NAVIGATION_ANCHOR = 'navigation-anchor';
   type Props = {
     task?: Task;
     navigation?: NavigationState | null;
@@ -474,6 +478,24 @@
             {climbAverageMethod}
             replaySpeed={replay?.speed}
           />
+          <BackgroundLayer
+            id={TASK_ANCHOR}
+            beforeId="traffic-trail"
+            layout={{ visibility: 'none' }}
+          />
+          <BackgroundLayer
+            id={NAVIGATION_ANCHOR}
+            beforeId="traffic-trail"
+            layout={{ visibility: 'none' }}
+          />
+          {#if task}<TaskRoute {task} beforeId={NAVIGATION_ANCHOR} />{/if}
+          {#if navigation?.position}
+            <Navigation
+              position={navigation.position}
+              ownship={position}
+              beforeId="traffic-trail"
+            />
+          {/if}
           <Traffic {traffic} labelOptions={trafficLabelOptions} {showHitAreas} />
           {#if displayed}
             <Ownship position={displayed.position} trackDegrees={displayed.trackDegrees} />
@@ -481,11 +503,11 @@
           {#if airspaceData}
             <Airspace
               data={airspaceData}
-              beforeId="traffic-trail"
+              beforeId={TASK_ANCHOR}
               dimmed={mapState.selectedAirspace !== undefined}
             />
             {#if mapState.selectedAirspace}
-              <SelectedAirspace airspace={mapState.selectedAirspace} beforeId="traffic-trail" />
+              <SelectedAirspace airspace={mapState.selectedAirspace} beforeId={TASK_ANCHOR} />
             {/if}
           {/if}
           {#if waypointData}
@@ -502,11 +524,6 @@
           {/if}
         {/if}
         {#if client && map && modeNumber > 0 && !replaying}<TrafficViewport {client} {map} />{/if}
-        {#if task}<TaskRoute {task} />{/if}
-        {#if navigation?.position}<Navigation
-            position={navigation.position}
-            ownship={position}
-          />{/if}
       {/if}
     {/key}
   </MapLibre>

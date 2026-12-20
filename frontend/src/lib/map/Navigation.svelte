@@ -3,8 +3,8 @@
 
   import { CircleLayer, GeoJSONSource, LineLayer } from 'svelte-maplibre-gl';
 
-  type Props = { position: LatLon; ownship: LatLon | null };
-  let { position, ownship }: Props = $props();
+  type Props = { position: LatLon; ownship: LatLon | null; beforeId: string };
+  let { position, ownship, beforeId }: Props = $props();
   const destination = $derived([position.longitudeDegrees, position.latitudeDegrees]);
   const courseDestination = $derived([
     position.longitudeDegrees +
@@ -18,6 +18,7 @@
 <GeoJSONSource id="navigation-target" data={{ type: 'Point', coordinates: destination }}>
   <CircleLayer
     id="navigation-target-marker"
+    {beforeId}
     paint={{
       'circle-radius': 9,
       'circle-color': '#d946ef',
@@ -36,6 +37,7 @@
   >
     <LineLayer
       id="navigation-course-line"
+      {beforeId}
       paint={{ 'line-color': '#d946ef', 'line-width': 3, 'line-dasharray': [3, 2] }}
     />
   </GeoJSONSource>

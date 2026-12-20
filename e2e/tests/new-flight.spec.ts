@@ -13,7 +13,7 @@ test('starts a new flight from the Main Menu after a confirmation', async ({ pag
   await dialog.getByRole('button', { name: 'New flight' }).click();
 
   await expect(dialog).toBeHidden();
-  expect(await app.flightCommands()).toEqual(['startNewFlight']);
+  expect(await app.flightCommands()).toEqual([['startNewFlight']]);
 });
 
 test('keeps the confirmation open when the new flight fails', async ({ page, app }) => {

@@ -55,6 +55,7 @@ import { pilotsFixture } from '#lib/pilots.fixture.js';
 import { previewPolarFixture } from '#lib/polar.fixture.js';
 import { replayProfileFixture } from '#lib/replay/profile.fixture.js';
 import { defaultSettings } from '#lib/settings.js';
+import { EMPTY_INSTRUMENTS } from '#lib/stores/instruments.svelte.js';
 import { calculateVneTableFixture } from '#lib/vne.fixture.js';
 
 /** Initial platform state for browser development. */
@@ -62,77 +63,87 @@ export type FakeClientOptions = {
   bondedBluetoothDevices?: BondedBluetoothDevices;
 };
 
+/** The name and the arguments of a call to one of the client methods in `Method`. */
+type Call<Method extends keyof UpdraftClient> = {
+  [M in Method]: [M, ...Parameters<UpdraftClient[M]>];
+}[Method];
+
 /**
  * A navigation, pin, or task command call that the fake client records.
  * The fake client does not change state or emit topics for these commands.
  */
-export type NavigationCommand =
-  | ['saveTask']
-  | ['changeTask', TaskCommand]
-  | ['pinTarget', NavigationTarget]
-  | ['unpinTarget', number]
-  | ['setNavigationTarget', NavigationTarget | null];
+export type NavigationCommand = Call<
+  'saveTask' | 'changeTask' | 'pinTarget' | 'unpinTarget' | 'setNavigationTarget'
+>;
 
 /**
  * A settings, aircraft, pilot, glide performance, load, or QNH command call that the fake client records.
  * The fake client does not validate, change state, or emit topics for these commands.
  */
-export type SettingsCommand =
-  | ['changeSetting', ChangeSetting]
-  | ['addAircraft', NewAircraft]
-  | ['addAircraftConfiguration', AircraftId, string, AircraftConfigurationSource]
-  | ['selectAircraft', AircraftId, AircraftConfigurationId]
-  | ['changeAircraft', AircraftId, AircraftChange]
-  | ['changePilot', PilotId, PilotChange]
-  | ['removeAircraft', AircraftId]
-  | ['removeAircraftConfiguration', AircraftId, AircraftConfigurationId]
-  | ['setMacCready', number]
-  | ['setBugs', number]
-  | ['setWater', number, Record<string, number>]
-  | ['setTankWater', string, number]
-  | ['setWaterDump', boolean]
-  | ['changeLoad', LoadChange]
-  | ['setQnh', number];
+export type SettingsCommand = Call<
+  | 'changeSetting'
+  | 'addAircraft'
+  | 'addAircraftConfiguration'
+  | 'selectAircraft'
+  | 'changeAircraft'
+  | 'changePilot'
+  | 'removeAircraft'
+  | 'removeAircraftConfiguration'
+  | 'setMacCready'
+  | 'setBugs'
+  | 'setWater'
+  | 'setTankWater'
+  | 'setWaterDump'
+  | 'changeLoad'
+  | 'setQnh'
+>;
 
 /**
  * An external device command call that the fake client records.
  * The fake client does not change state or emit topics for these commands.
  */
-export type ExternalDeviceCommand =
-  | ['addExternalDevice', ConnectionSpec]
-  | ['editExternalDevice', ExternalDeviceId, ConnectionSpec]
-  | ['setExternalDeviceEnabled', ExternalDeviceId, boolean]
-  | ['deleteExternalDevice', ExternalDeviceId];
+export type ExternalDeviceCommand = Call<
+  'addExternalDevice' | 'editExternalDevice' | 'setExternalDeviceEnabled' | 'deleteExternalDevice'
+>;
 
 /**
  * An airspace or waypoint file command call that the fake client records.
  * The fake client does not change state or emit topics for these commands.
  */
-export type DataFileCommand =
-  | ['setAirspaceEnabled', string, boolean]
-  | ['removeAirspace', string]
-  | ['setWaypointsEnabled', string, boolean]
-  | ['removeWaypoints', string];
+export type DataFileCommand = Call<
+  'setAirspaceEnabled' | 'removeAirspace' | 'setWaypointsEnabled' | 'removeWaypoints'
+>;
 
 /**
  * An answer to the flight boundary question that the fake client records.
  * The fake client closes the question for each answer.
  */
-export type FlightCommand = 'startNewFlight' | 'continueFlight';
+export type FlightCommand = Call<'startNewFlight' | 'continueFlight'>;
 
 /**
  * A replay command call that the fake client records.
  * The fake client does not change state or emit topics for these commands.
+ * The call of `openReplay()` does not contain the callback, which `replayOpening` holds.
  */
 export type ReplayCommand =
-  | 'openReplay'
-  | ['replayDebugRecording', string]
-  | 'cancelReplay'
-  | ['setReplayPlaying', boolean]
-  | 'stepReplay'
-  | ['setReplaySpeed', number]
-  | ['seekReplay', number]
-  | 'stopReplay';
+  | ['openReplay']
+  | Call<
+      | 'replayDebugRecording'
+      | 'cancelReplay'
+      | 'setReplayPlaying'
+      | 'stepReplay'
+      | 'setReplaySpeed'
+      | 'seekReplay'
+      | 'stopReplay'
+    >;
+
+/**
+ * The first value of each topic.
+ * Traffic has no entry, because each new subscriber receives an empty traffic snapshot.
+ */
+type StartValues = {
+  [K in Exclude<Topic['topic'], 'traffic'>]: Extract<Topic, { topic: K }>['value'];
+};
 
 class FakeWeatherLayer {
   #status: WeatherLayerStatus = { image: null, pastImages: [], problem: null };
@@ -242,36 +253,35 @@ export class FakeClient implements UpdraftClient {
 
   constructor(options: FakeClientOptions = {}) {
     this.#bondedBluetoothDevices = options.bondedBluetoothDevices ?? { status: 'unsupported' };
-    let onboarding: Topic[] = [
-      { topic: 'navigation', value: null },
-      { topic: 'recentTargets', value: [] },
-      {
-        topic: 'task',
-        value: {
-          points: [],
-          nextId: 0,
-          target: null,
-          progress: { reached: 0, start: null, finish: null },
-        },
+    let start: StartValues = {
+      instruments: EMPTY_INSTRUMENTS,
+      trail: null,
+      navigation: null,
+      recentTargets: [],
+      task: {
+        points: [],
+        nextId: 0,
+        target: null,
+        progress: { reached: 0, start: null, finish: null },
       },
-      { topic: 'taskSaveFailed', value: false },
-      { topic: 'flightBoundaryQuestion', value: null },
-      { topic: 'pinnedTargets', value: [] },
-      { topic: 'trailEngineRuns', value: [] },
-      { topic: 'contest', value: null },
-      { topic: 'flightState', value: null },
-      { topic: 'replay', value: null },
-      { topic: 'settings', value: defaultSettings() },
-      { topic: 'aircraft', value: aircraftFixture() },
-      { topic: 'pilots', value: pilotsFixture() },
-      { topic: 'glidePerformance', value: glidePerformanceFixture() },
-      { topic: 'load', value: loadFixture() },
-      { topic: 'qnh', value: 1013 },
-      { topic: 'externalDevices', value: [] },
-      { topic: 'airspace', value: { generation: 0, sources: [] } },
-      { topic: 'waypoints', value: { generation: 0, sources: [] } },
-    ];
-    for (let topic of onboarding) this.#snapshots.set(topic.topic, topic);
+      taskSaveFailed: false,
+      flightBoundaryQuestion: null,
+      pinnedTargets: [],
+      trailEngineRuns: [],
+      contest: null,
+      flightState: null,
+      replay: null,
+      settings: defaultSettings(),
+      aircraft: aircraftFixture(),
+      pilots: pilotsFixture(),
+      glidePerformance: glidePerformanceFixture(),
+      load: loadFixture(),
+      qnh: 1013,
+      externalDevices: [],
+      airspace: { generation: 0, sources: [] },
+      waypoints: { generation: 0, sources: [] },
+    };
+    for (let [topic, value] of Object.entries(start)) this.emit({ topic, value } as Topic);
   }
 
   subscribeBasemaps(onUpdate: (status: BasemapStatus) => void): BasemapSubscription {
@@ -417,7 +427,7 @@ export class FakeClient implements UpdraftClient {
 
   /** Records the call. Tests supply the result through `replayOpening`. */
   openReplay(onReading: (fileName: string) => void): Promise<boolean> {
-    this.replayCommands.push('openReplay');
+    this.replayCommands.push(['openReplay']);
     return new Promise((resolve, reject) => {
       this.replayOpening = { onReading, resolve, reject };
     });
@@ -432,7 +442,7 @@ export class FakeClient implements UpdraftClient {
   }
 
   async cancelReplay(): Promise<void> {
-    this.replayCommands.push('cancelReplay');
+    this.replayCommands.push(['cancelReplay']);
     this.replayOpening?.resolve(false);
   }
 
@@ -441,7 +451,7 @@ export class FakeClient implements UpdraftClient {
   }
 
   async stepReplay(): Promise<void> {
-    this.replayCommands.push('stepReplay');
+    this.replayCommands.push(['stepReplay']);
   }
 
   async setReplaySpeed(speed: number): Promise<void> {
@@ -457,7 +467,7 @@ export class FakeClient implements UpdraftClient {
   }
 
   async stopReplay(): Promise<void> {
-    this.replayCommands.push('stopReplay');
+    this.replayCommands.push(['stopReplay']);
   }
 
   async selectDataFile(): Promise<SelectedDataFile | null> {
@@ -672,12 +682,12 @@ export class FakeClient implements UpdraftClient {
   }
 
   async startNewFlight(): Promise<void> {
-    this.flightCommands.push('startNewFlight');
+    this.flightCommands.push(['startNewFlight']);
     this.emit({ topic: 'flightBoundaryQuestion', value: null });
   }
 
   async continueFlight(): Promise<void> {
-    this.flightCommands.push('continueFlight');
+    this.flightCommands.push(['continueFlight']);
     this.emit({ topic: 'flightBoundaryQuestion', value: null });
   }
 

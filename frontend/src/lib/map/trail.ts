@@ -150,6 +150,12 @@ function whileEngineRuns(
   return ['case', ['get', 'engineRunning'], running, other];
 }
 
+/** The CSS pixels for one ground meter at a latitude and a zoom, on a map without tilt. */
+export function pixelsPerMeter(latitudeDegrees: number, zoom: number): number {
+  let circumference = 2 * Math.PI * EARTH_RADIUS_METERS * Math.cos(radians(latitudeDegrees));
+  return (WORLD_PIXELS * 2 ** zoom) / circumference;
+}
+
 /**
  * Returns the `line-translate` and the `icon-translate` of the trail. The pixel distance doubles
  * with each zoom level.
@@ -160,9 +166,8 @@ export function trailTranslate(
   if (!translation) return [0, 0];
 
   let { eastMeters, northMeters, latitudeDegrees } = translation;
-  let circumference = 2 * Math.PI * EARTH_RADIUS_METERS * Math.cos(radians(latitudeDegrees));
   function pixels(zoom: number): ExpressionSpecification {
-    let scale = (WORLD_PIXELS * 2 ** zoom) / circumference;
+    let scale = pixelsPerMeter(latitudeDegrees, zoom);
     return ['literal', [eastMeters * scale, -northMeters * scale]];
   }
 

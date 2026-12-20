@@ -32,6 +32,11 @@ struct StartSessionArgs {
 }
 
 #[derive(Serialize)]
+struct StartBarometerArgs<'a> {
+    samples: &'a Channel,
+}
+
+#[derive(Serialize)]
 struct StartNetworkReportsArgs {
     reports: Channel,
 }
@@ -229,6 +234,32 @@ impl<R: Runtime> UpdraftMobile<R> {
     pub fn start_network_reports(&self, reports: Channel) -> crate::Result<()> {
         self.0
             .run_mobile_plugin("startNetworkReports", StartNetworkReportsArgs { reports })
+            .map_err(Into::into)
+    }
+
+    /// Sends the samples of the internal barometer on `samples` until
+    /// [`Self::stop_barometer()`].
+    ///
+    /// Each message is one batch of samples as JSON. A call while the
+    /// barometer runs replaces the earlier channel.
+    ///
+    /// # Errors
+    ///
+    /// Fails if the device has no barometer or Android refuses the listener.
+    pub fn start_barometer(&self, samples: &Channel) -> crate::Result<()> {
+        self.0
+            .run_mobile_plugin("startBarometer", StartBarometerArgs { samples })
+            .map_err(Into::into)
+    }
+
+    /// Stops the barometer. The batch that is not sent yet is lost.
+    ///
+    /// # Errors
+    ///
+    /// Fails if the plugin cannot run the call.
+    pub fn stop_barometer(&self) -> crate::Result<()> {
+        self.0
+            .run_mobile_plugin("stopBarometer", ())
             .map_err(Into::into)
     }
 

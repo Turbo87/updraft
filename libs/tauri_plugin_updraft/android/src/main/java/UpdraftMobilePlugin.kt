@@ -93,6 +93,11 @@ class StartSessionArgs {
 }
 
 @InvokeArg
+class StartBarometerArgs {
+    lateinit var samples: Channel
+}
+
+@InvokeArg
 class StartNetworkReportsArgs {
     lateinit var reports: Channel
 }
@@ -138,6 +143,9 @@ class UpdraftMobilePlugin(activity: Activity) : Plugin(activity) {
      * one context that does too.
      */
     private val application = activity.application
+
+    /** The barometer that sends its samples, or null if it does not run. */
+    private var barometer: BarometerSource? = null
 
     @Command
     fun documentDisplayName(invoke: Invoke) {
@@ -276,6 +284,32 @@ class UpdraftMobilePlugin(activity: Activity) : Plugin(activity) {
         } catch (error: Exception) {
             invoke.reject("Could not observe the default network", error)
         }
+    }
+
+    @Command
+    fun startBarometer(invoke: Invoke) {
+        val samples = invoke.parseArgs(StartBarometerArgs::class.java).samples
+        synchronized(this) {
+            barometer?.stop()
+            barometer = null
+            try {
+                val source = BarometerSource(application, samples)
+                source.start()
+                barometer = source
+                invoke.resolve()
+            } catch (error: Exception) {
+                invoke.reject("Could not start the barometer", error)
+            }
+        }
+    }
+
+    @Command
+    fun stopBarometer(invoke: Invoke) {
+        synchronized(this) {
+            barometer?.stop()
+            barometer = null
+        }
+        invoke.resolve()
     }
 
     @Command

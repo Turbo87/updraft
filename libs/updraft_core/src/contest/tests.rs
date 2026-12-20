@@ -35,11 +35,20 @@ fn leg(start_minute: i64, latitude_degrees: f64, steps: i64) -> impl Iterator<It
 }
 
 fn solve(samples: impl IntoIterator<Item = Sample>) -> ContestResult {
+    solve_from(ScoreStart::FirstFix, samples)
+}
+
+fn solve_from(start: ScoreStart, samples: impl IntoIterator<Item = Sample>) -> ContestResult {
     let mut scorer = ContestScorer::default();
     for sample in samples {
         scorer.push(sample);
     }
+    scorer.start_at(start);
     assert_some!(scorer.solve_while(None, || true))
+}
+
+fn at_minute(minute: i64) -> ScoreStart {
+    ScoreStart::At(UtcInstant::from_unix_milliseconds(UTC + minute * 60_000))
 }
 
 fn describe(result: &ContestResult) -> String {
@@ -172,6 +181,62 @@ fn longer_section_before_a_jump_keeps_its_scores() {
         ..solve(leg(0, 50., 20))
     };
     assert_eq!(solve(samples), expected);
+}
+
+#[test]
+fn samples_before_the_start_do_not_count() {
+    let expected = solve(leg(0, 50., 20).skip(5));
+    assert_eq!(solve_from(at_minute(5), leg(0, 50., 20)), expected);
+}
+
+#[test]
+fn launch_gives_no_distance_until_the_release_is_known() {
+    let samples: Vec<_> = leg(0, 50., 20).collect();
+    let mut scorer = ContestScorer::default();
+    scorer.push(samples[0]);
+    scorer.start_at(ScoreStart::NewestFix);
+    for &sample in &samples[1..=10] {
+        scorer.push(sample);
+        let result = assert_some!(scorer.solve_while(None, || true));
+        assert_eq!(result, solve([sample]));
+    }
+
+    scorer.start_at(at_minute(5));
+    for &sample in &samples[11..] {
+        scorer.push(sample);
+    }
+    let result = assert_some!(scorer.solve_while(None, || true));
+    assert_eq!(result, solve(samples[5..].iter().copied()));
+}
+
+#[test]
+fn samples_that_arrive_after_a_later_start_do_not_count() {
+    let samples: Vec<_> = leg(0, 50., 20).collect();
+    let mut scorer = ContestScorer::default();
+    scorer.push(samples[0]);
+    scorer.start_at(at_minute(5));
+    assert_none!(scorer.solve_while(None, || true));
+    for &sample in &samples[1..] {
+        scorer.push(sample);
+    }
+    let result = assert_some!(scorer.solve_while(None, || true));
+    assert_eq!(result, solve(samples[5..].iter().copied()));
+}
+
+#[test]
+fn bad_fix_is_not_the_newest_fix() {
+    let bad = sample(21 * 60, 55., 6.4);
+    let result = solve_from(ScoreStart::NewestFix, leg(0, 50., 20).chain([bad]));
+    assert_eq!(result, solve(leg(0, 50., 20).skip(20)));
+}
+
+#[test]
+fn start_keeps_the_sections_of_a_jump() {
+    let samples = || leg(0, 50., 20).chain(leg(21, 55., 10));
+    let expected = solve(samples().skip(5));
+    assert_eq!(solve_from(at_minute(5), samples()), expected);
+    let expected = solve(leg(21, 55., 10).skip(2));
+    assert_eq!(solve_from(at_minute(23), samples()), expected);
 }
 
 #[test]

@@ -66,6 +66,18 @@ fn whole_meters(altitude: MslAltitude) -> i32 {
     altitude.into_inner().as_meters().round() as i32
 }
 
+/// The first fix that counts for the contest scores.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub enum ScoreStart {
+    /// The first fix of the recording, when the takeoff is unknown.
+    #[default]
+    FirstFix,
+    /// Always the newest fix, so the distance of a launch in progress does not count.
+    NewestFix,
+    /// The first fix at or after this time, such as the release.
+    At(UtcInstant),
+}
+
 /// Finds the contest routes and scores of one flight recording.
 ///
 /// The scorer keeps its state between samples, so a calculation after each
@@ -76,19 +88,28 @@ fn whole_meters(altitude: MslAltitude) -> i32 {
 /// that no glider can reach until [`PositionJumpCheck`] accepts or drops its
 /// position. A confirmed position jump divides the flight into sections. A route
 /// never contains fixes of two sections, so the jump gives no distance.
+///
+/// The [`ScoreStart`] can change at any time, because the scorer keeps all samples.
 #[derive(Debug, Default)]
 pub struct ContestScorer {
     first: Option<Sample>,
     position_check: PositionJumpCheck,
     /// The samples of the open candidate for a position jump.
     held_back: Vec<ScoredSample>,
+    /// All samples with an accepted position, also before the start.
+    samples: Vec<ScoredSample>,
+    start: ScoreStart,
+    /// The sections from the start on.
     sections: Vec<Section>,
 }
 
 #[derive(Clone, Copy, Debug)]
 struct ScoredSample {
-    sample: Sample,
+    utc: UtcInstant,
+    position: updraft_geo::LatLon,
     altitude_meters: i32,
+    /// Whether this is the first sample after a confirmed position jump.
+    follows_jump: bool,
 }
 
 #[derive(Debug)]
@@ -106,31 +127,40 @@ impl ContestScorer {
             return;
         };
         self.first.get_or_insert(sample);
+        let Sample { utc, position, .. } = sample;
         let sample = ScoredSample {
-            sample,
+            utc,
+            position,
             altitude_meters: whole_meters(altitude),
+            follows_jump: false,
         };
-        match self
-            .position_check
-            .observe(sample.sample.utc, sample.sample.position)
-        {
+        match self.position_check.observe(utc, position) {
             PositionCheck::Ignored => {}
             PositionCheck::Accepted => {
                 self.held_back.clear();
-                if self.sections.is_empty() {
-                    self.sections.push(Section::default());
-                }
                 self.add(sample);
             }
             PositionCheck::Candidate => self.held_back = vec![sample],
             PositionCheck::FollowsCandidate => self.held_back.push(sample),
             PositionCheck::Jump(_) => {
-                self.sections.push(Section::default());
+                self.held_back.push(sample);
+                self.held_back[0].follows_jump = true;
                 for held_back in std::mem::take(&mut self.held_back) {
                     self.add(held_back);
                 }
-                self.add(sample);
             }
+        }
+    }
+
+    /// Changes the first sample that the result uses. This also applies to later samples.
+    pub fn start_at(&mut self, start: ScoreStart) {
+        if self.start == start {
+            return;
+        }
+        self.start = start;
+        self.sections.clear();
+        for index in 0..self.samples.len() {
+            self.score(self.samples[index]);
         }
     }
 
@@ -141,16 +171,30 @@ impl ContestScorer {
     }
 
     fn add(&mut self, sample: ScoredSample) {
+        self.samples.push(sample);
+        self.score(sample);
+    }
+
+    /// Adds the sample to the sections unless it is before the start.
+    fn score(&mut self, sample: ScoredSample) {
+        match self.start {
+            ScoreStart::At(start) if sample.utc < start => return,
+            ScoreStart::NewestFix => self.sections.clear(),
+            _ => {}
+        }
+        if sample.follows_jump || self.sections.is_empty() {
+            self.sections.push(Section::default());
+        }
         let section = self.sections.last_mut().expect("a section was added");
         section.push(sample);
     }
 
-    /// Returns the result for all samples so far.
+    /// Returns the result for all samples from the start on.
     ///
     /// The projections start at the last sample that the scorer uses. Without
     /// `home`, the result has no home projection.
     ///
-    /// Returns `None` without a usable sample, or when `keep_going` returns
+    /// Returns `None` without a usable sample from the start on, or when `keep_going` returns
     /// `false` before the calculation is complete. The next call continues the
     /// calculation. `keep_going` runs up to some million times for each second
     /// of the calculation, so it must be fast.
@@ -213,8 +257,10 @@ impl Default for Section {
 impl Section {
     fn push(&mut self, sample: ScoredSample) {
         let ScoredSample {
-            sample: Sample { utc, position, .. },
+            utc,
+            position,
             altitude_meters,
+            ..
         } = sample;
         let start = self.utc.first().unwrap_or(&utc);
         let seconds = (utc.unix_milliseconds() - start.unix_milliseconds()) / 1_000;

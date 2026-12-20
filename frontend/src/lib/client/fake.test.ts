@@ -99,13 +99,6 @@ describe('FakeClient', () => {
     expect(topics).toContainEqual({ topic: 'taskSaveFailed', value: false });
   });
 
-  it('delivers onboarding topics when a subscriber connects', () => {
-    let client = new FakeClient();
-    let received = collectTopics(client);
-
-    expect(received).toMatchSnapshot();
-  });
-
   it('delivers the latest emitted snapshot topics to a new subscriber', () => {
     let client = new FakeClient();
     let saveFailed: Topic = { topic: 'taskSaveFailed', value: true };

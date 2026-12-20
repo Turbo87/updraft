@@ -55,6 +55,7 @@ import { pilotsFixture } from '#lib/pilots.fixture.js';
 import { previewPolarFixture } from '#lib/polar.fixture.js';
 import { replayProfileFixture } from '#lib/replay/profile.fixture.js';
 import { defaultSettings } from '#lib/settings.js';
+import { EMPTY_INSTRUMENTS } from '#lib/stores/instruments.svelte.js';
 import { calculateVneTableFixture } from '#lib/vne.fixture.js';
 
 /** Initial platform state for browser development. */
@@ -135,6 +136,14 @@ export type ReplayCommand =
       | 'seekReplay'
       | 'stopReplay'
     >;
+
+/**
+ * The first value of each topic.
+ * Traffic has no entry, because each new subscriber receives an empty traffic snapshot.
+ */
+type StartValues = {
+  [K in Exclude<Topic['topic'], 'traffic'>]: Extract<Topic, { topic: K }>['value'];
+};
 
 class FakeWeatherLayer {
   #status: WeatherLayerStatus = { image: null, pastImages: [], problem: null };
@@ -244,36 +253,35 @@ export class FakeClient implements UpdraftClient {
 
   constructor(options: FakeClientOptions = {}) {
     this.#bondedBluetoothDevices = options.bondedBluetoothDevices ?? { status: 'unsupported' };
-    let onboarding: Topic[] = [
-      { topic: 'navigation', value: null },
-      { topic: 'recentTargets', value: [] },
-      {
-        topic: 'task',
-        value: {
-          points: [],
-          nextId: 0,
-          target: null,
-          progress: { reached: 0, start: null, finish: null },
-        },
+    let start: StartValues = {
+      instruments: EMPTY_INSTRUMENTS,
+      trail: null,
+      navigation: null,
+      recentTargets: [],
+      task: {
+        points: [],
+        nextId: 0,
+        target: null,
+        progress: { reached: 0, start: null, finish: null },
       },
-      { topic: 'taskSaveFailed', value: false },
-      { topic: 'flightBoundaryQuestion', value: null },
-      { topic: 'pinnedTargets', value: [] },
-      { topic: 'trailEngineRuns', value: [] },
-      { topic: 'contest', value: null },
-      { topic: 'flightState', value: null },
-      { topic: 'replay', value: null },
-      { topic: 'settings', value: defaultSettings() },
-      { topic: 'aircraft', value: aircraftFixture() },
-      { topic: 'pilots', value: pilotsFixture() },
-      { topic: 'glidePerformance', value: glidePerformanceFixture() },
-      { topic: 'load', value: loadFixture() },
-      { topic: 'qnh', value: 1013 },
-      { topic: 'externalDevices', value: [] },
-      { topic: 'airspace', value: { generation: 0, sources: [] } },
-      { topic: 'waypoints', value: { generation: 0, sources: [] } },
-    ];
-    for (let topic of onboarding) this.#snapshots.set(topic.topic, topic);
+      taskSaveFailed: false,
+      flightBoundaryQuestion: null,
+      pinnedTargets: [],
+      trailEngineRuns: [],
+      contest: null,
+      flightState: null,
+      replay: null,
+      settings: defaultSettings(),
+      aircraft: aircraftFixture(),
+      pilots: pilotsFixture(),
+      glidePerformance: glidePerformanceFixture(),
+      load: loadFixture(),
+      qnh: 1013,
+      externalDevices: [],
+      airspace: { generation: 0, sources: [] },
+      waypoints: { generation: 0, sources: [] },
+    };
+    for (let [topic, value] of Object.entries(start)) this.emit({ topic, value } as Topic);
   }
 
   subscribeBasemaps(onUpdate: (status: BasemapStatus) => void): BasemapSubscription {

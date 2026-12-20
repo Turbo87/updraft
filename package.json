@@ -15,7 +15,7 @@
     "test": "pnpm -r --filter='!@updraft/e2e' test",
     "test:e2e": "pnpm --filter @updraft/e2e test",
     "test:storybook": "pnpm --filter @updraft/frontend test:storybook",
-    "lint": "prettier --check . && eslint .",
+    "lint": "prettier --check . && eslint --concurrency=4 .",
     "format": "prettier --write .",
     "tauri": "tauri",
     "tauri:dev": "tauri dev"

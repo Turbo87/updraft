@@ -10,7 +10,7 @@ use time::{Date as CalendarDate, Month, UtcDateTime};
 use updraft_geo::LatLon;
 use updraft_nmea::{
     Date, EncodeError, Gga, GgaFixQuality, Lxwp0, Lxwp1, Message, Pcaid, Pgrmz, PgrmzFixDimension,
-    Plxvs, PositioningMode, Rmc, RmcStatus, Step, Talker, Time, parse,
+    Plxvs, Rmc, RmcStatus, Step, Talker, Time, parse,
 };
 use updraft_units::{Angle, EllipsoidAltitude, Length, Speed};
 
@@ -71,12 +71,8 @@ impl ReplayEvent {
 /// Whether a message is an RMC or GGA sentence with a valid GPS position.
 pub fn has_fix(message: &Message) -> bool {
     match message {
-        Message::Rmc(rmc) => {
-            let valid =
-                rmc.status == RmcStatus::Active && rmc.mode != Some(PositioningMode::NotValid);
-            valid && rmc.position.is_some()
-        }
-        Message::Gga(gga) => gga.fix_quality != GgaFixQuality::Invalid && gga.position.is_some(),
+        Message::Rmc(rmc) => rmc.is_valid() && rmc.position.is_some(),
+        Message::Gga(gga) => gga.is_valid() && gga.position.is_some(),
         _ => false,
     }
 }
@@ -110,7 +106,7 @@ impl NmeaAnchor {
     fn from_message(message: &Message, offset: usize) -> Option<Self> {
         let (time, date) = match message {
             Message::Rmc(rmc) => {
-                let date = rmc.date.filter(|_| rmc.status == RmcStatus::Active);
+                let date = rmc.date.filter(|_| rmc.is_valid());
                 (rmc.utc_time?, date.and_then(calendar_date))
             }
             Message::Gga(gga) => (gga.utc_time?, None),
@@ -1773,6 +1769,16 @@ mod tests {
     #[test]
     fn ignores_the_date_of_an_nmea_sentence_without_a_fix() {
         let input = b"$GPRMC,120000,V,,,,,,,060180,,,N\r\n\
+                      $GPRMC,120001,A,5049.40,N,00611.20,E,46.0,271.0,010126,,,A\r\n";
+        let replay = assert_ok!(Replay::from_nmea(input.to_vec(), ANY_DATE));
+
+        assert_eq!(replay.start().to_string(), "2026-01-01 12:00:00.0 +00");
+        assert_eq!(event_times(&replay), [0, 1].map(Duration::from_secs));
+    }
+
+    #[test]
+    fn ignores_the_date_of_an_active_nmea_sentence_with_a_not_valid_mode() {
+        let input = b"$GPRMC,120000,A,,,,,,,060180,,,N\r\n\
                       $GPRMC,120001,A,5049.40,N,00611.20,E,46.0,271.0,010126,,,A\r\n";
         let replay = assert_ok!(Replay::from_nmea(input.to_vec(), ANY_DATE));
 

@@ -42,6 +42,14 @@ impl Gga {
             dgps_station: fields.u16(),
         }
     }
+
+    /// Whether the receiver reports a valid fix.
+    ///
+    /// [`Self::position`] can still be `None`, because the field can be empty
+    /// or corrupt.
+    pub fn is_valid(&self) -> bool {
+        self.fix_quality != GgaFixQuality::Invalid
+    }
 }
 
 impl TryFrom<&Gga> for Vec<u8> {
@@ -170,6 +178,18 @@ impl Rmc {
                 .and_then(|field| field.first().copied())
                 .map(|byte| PositioningMode::from_char(char::from(byte))),
         }
+    }
+
+    /// Whether the receiver reports a valid fix.
+    ///
+    /// The status must be [`RmcStatus::Active`], and the mode must not be
+    /// [`PositioningMode::NotValid`]. A missing mode is valid, because
+    /// receivers before NMEA 2.3 do not send it.
+    ///
+    /// [`Self::position`] can still be `None`, because the field can be empty
+    /// or corrupt.
+    pub fn is_valid(&self) -> bool {
+        self.status == RmcStatus::Active && self.mode != Some(PositioningMode::NotValid)
     }
 }
 
@@ -543,6 +563,30 @@ mod tests {
         let gga = Gga::parse(Talker::Gps, fields);
         assert_none!(gga.altitude);
         assert_none!(gga.geoid_separation);
+    }
+
+    #[test]
+    fn rmc_is_valid_with_an_active_status_and_a_valid_mode() {
+        for (status, mode, expected) in [
+            ("A", "A", true),
+            ("A", "", true),
+            ("A", "N", false),
+            ("V", "A", false),
+            ("", "", false),
+        ] {
+            let fields = format!("123519,{status},4807.038,N,01131.000,E,,,230326,,,{mode}");
+            let rmc = Rmc::parse(Talker::Gps, FieldsIter::new(fields.as_bytes()));
+            assert_eq!(rmc.is_valid(), expected, "{fields}");
+        }
+    }
+
+    #[test]
+    fn gga_is_valid_with_a_fix_quality() {
+        for (quality, expected) in [("1", true), ("9", true), ("0", false), ("", false)] {
+            let fields = format!("123519,4807.038,N,01131.000,E,{quality},08,0.9,,,,,,");
+            let gga = Gga::parse(Talker::Gps, FieldsIter::new(fields.as_bytes()));
+            assert_eq!(gga.is_valid(), expected, "{fields}");
+        }
     }
 
     #[test]

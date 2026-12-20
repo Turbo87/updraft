@@ -4,7 +4,7 @@ use crate::time::Timestamp;
 use std::collections::BTreeSet;
 use std::time::Duration;
 use updraft_geo::LatLon;
-use updraft_nmea::{FlarmSource, GgaFixQuality, Message, PositioningMode, RmcStatus, Time};
+use updraft_nmea::{FlarmSource, Message, Time};
 use updraft_units::{Length, MslAltitude};
 
 const PREDICTION: Duration = Duration::from_secs(2);
@@ -43,7 +43,7 @@ impl FlarmReference {
         self.updated_at = Some(at);
         match message {
             Message::Rmc(rmc) => {
-                if rmc.status != RmcStatus::Active || rmc.mode == Some(PositioningMode::NotValid) {
+                if !rmc.is_valid() {
                     *self = Self::default();
                     return;
                 }
@@ -82,7 +82,7 @@ impl FlarmReference {
                 }
             }
             Message::Gga(gga) => {
-                if gga.fix_quality == GgaFixQuality::Invalid {
+                if !gga.is_valid() {
                     *self = Self::default();
                     return;
                 }

@@ -37,6 +37,8 @@ import type {
   MapViewport,
   PositionInspection,
   ReplayProfile,
+  SatelliteStatus,
+  SatelliteSubscription,
   SelectedDataFile,
   TerrainStatus,
   TerrainSubscription,
@@ -205,6 +207,10 @@ export class FakeClient implements UpdraftClient {
   #enrouteDownloads: EnrouteDownloadStatus[] = [];
   #enrouteDownloadsListeners = new Set<(status: EnrouteDownloadStatus[]) => void>();
 
+  #satellite: SatelliteStatus = { image: null, problem: null };
+  #satelliteListeners = new Set<(status: SatelliteStatus) => void>();
+  /** The visible part of the weather view, or `null` while it is closed. */
+  satelliteViewport: MapViewport | null = null;
   #terrain: TerrainStatus = { generation: 0, sources: [] };
   #terrainListeners = new Set<(status: TerrainStatus) => void>();
 
@@ -359,6 +365,19 @@ export class FakeClient implements UpdraftClient {
   }
 
   async setTrafficViewport(): Promise<void> {}
+
+  subscribeSatellite(onUpdate: (status: SatelliteStatus) => void): SatelliteSubscription {
+    return subscribeStatus(this.#satellite, this.#satelliteListeners, onUpdate);
+  }
+
+  emitSatellite(status: SatelliteStatus): void {
+    this.#satellite = status;
+    for (let listener of this.#satelliteListeners) listener(status);
+  }
+
+  async setSatelliteViewport(bounds: MapViewport | null): Promise<void> {
+    this.satelliteViewport = bounds;
+  }
 
   subscribeArrivals(
     _bounds: MapViewport,

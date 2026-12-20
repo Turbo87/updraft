@@ -24,6 +24,7 @@
     /** The QNH in hPa. */
     qnh: number;
     onOpenQnh: () => void;
+    onOpenWeather: () => void;
     buildDate?: string;
     /** The file name of the shown replay. */
     replayFile?: string;
@@ -44,6 +45,7 @@
     onOpenPerformance,
     qnh,
     onOpenQnh,
+    onOpenWeather,
     buildDate,
     replayFile,
     onOpenReplay,
@@ -60,6 +62,11 @@
   function openReplay(event: MouseEvent): void {
     event.preventDefault();
     onOpenReplay();
+  }
+
+  function openWeather(event: MouseEvent): void {
+    event.preventDefault();
+    onOpenWeather();
   }
 
   function openQnh(event: MouseEvent): void {
@@ -107,6 +114,14 @@
           icon="i-mdi-navigation"
           label={m.navigation_heading()}
           size="large"
+        />
+        <ListRow
+          href={resolve('/weather')}
+          icon="i-mdi-weather-partly-cloudy"
+          label={m.weather_heading()}
+          size="large"
+          disabled={replayFile !== undefined}
+          onclick={openWeather}
         />
         <ListRow
           href={resolve('/flight-setup')}

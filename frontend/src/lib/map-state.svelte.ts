@@ -1,5 +1,6 @@
 import type { Map } from 'maplibre-gl';
 import type { AirspaceFeature } from '#lib/airspace.js';
+import type { SatelliteStatus } from '#lib/client/index.js';
 
 /** Holds the shared MapLibre map instance and camera state for one application session. */
 export class MapState {
@@ -7,6 +8,12 @@ export class MapState {
   waypointSourceStatus: 'loading' | 'ready' | 'failed' = $state('loading');
   /** The airspace that the map highlights, or `undefined` without a selection. */
   selectedAirspace = $state.raw<AirspaceFeature | undefined>(undefined);
+  /**
+   * The satellite image of the weather view, or `null` while the view has no image.
+   *
+   * It is `undefined` while the view is closed. The map then shows the flight data.
+   */
+  satelliteImage = $state.raw<SatelliteStatus['image'] | undefined>(undefined);
   center = $state({ lat: 50.823, lng: 6.186 });
   zoom = $state(11);
   bearing = $state(0);

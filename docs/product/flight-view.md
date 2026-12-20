@@ -227,5 +227,5 @@ scrollable panel. They remain independent of primary navigation.
 ## Excluded behavior
 
 The current flight view does not include map orientation policy, automatic
-zoom, smart ownship offsets, flight-mode behavior, task navigation, terrain,
-weather, or configurable map layers.
+zoom, smart ownship offsets, flight-mode behavior, task navigation, terrain, or
+configurable map layers. The [weather view](weather.md) replaces the flight data on the map.

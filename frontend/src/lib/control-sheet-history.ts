@@ -4,7 +4,8 @@ import { goto } from '$app/navigation';
 import { resolve } from '$app/paths';
 import { page } from '$app/state';
 
-type ControlSheetRoute = '/(control-sheet)/performance' | '/(control-sheet)/qnh';
+/** The weather view opens and closes in the same way as a control sheet. */
+type ControlSheetRoute = '/(control-sheet)/performance' | '/(control-sheet)/qnh' | '/weather';
 
 /**
  * Records in the history entry of the Main Menu whether the entry before it is

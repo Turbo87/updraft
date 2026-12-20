@@ -129,8 +129,10 @@
   onMount(() => enrouteCatalog.watchUpdates(client, basemaps, terrain));
 
   const controlSheet = $derived(page.route.id?.startsWith('/(control-sheet)/'));
-  /** The map inspector and the control sheets show above the map. */
-  const mapOverlay = $derived(controlSheet || page.route.id?.startsWith('/(map-inspector)/'));
+  /** The map inspector, the control sheets, and the weather view show above the map. */
+  const mapOverlay = $derived(
+    controlSheet || page.route.id === '/weather' || page.route.id?.startsWith('/(map-inspector)/'),
+  );
 
   // The map inspector suspends follow mode until the user returns to the map or opens a control sheet.
   $effect(() => {

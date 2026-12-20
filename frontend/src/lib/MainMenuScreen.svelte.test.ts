@@ -15,6 +15,7 @@ const props = {
   onOpenPerformance: () => {},
   qnh: 1013,
   onOpenQnh: () => {},
+  onOpenWeather: () => {},
   onOpenReplay: () => {},
   onNewFlight: () => {},
 };
@@ -33,6 +34,9 @@ describe('MainMenuScreen.svelte', () => {
       .element(page.getByRole('link', { name: 'Navigation' }))
       .toHaveAttribute('href', '/navigation');
     await expect
+      .element(page.getByRole('link', { name: 'Weather' }))
+      .toHaveAttribute('href', '/weather');
+    await expect
       .element(page.getByRole('link', { name: 'D-0008 LS 8, 18 m' }))
       .toHaveAttribute('href', '/aircraft');
     await expect
@@ -49,7 +53,7 @@ describe('MainMenuScreen.svelte', () => {
       .toHaveAttribute('href', '/about');
     expect(
       page.getByRole('navigation', { name: 'Main menu' }).element().querySelectorAll('a'),
-    ).toHaveLength(12);
+    ).toHaveLength(13);
   });
 
   it('warns when the takeoff mass is too high', async () => {
@@ -119,6 +123,15 @@ describe('MainMenuScreen.svelte', () => {
     await rerender({ replayFile: 'Flight.igc', onNewFlight: undefined });
     await expect.element(page.getByRole('link', { name: 'Replay Flight.igc' })).toBeVisible();
     await expect.element(page.getByRole('button', { name: 'New flight' })).not.toBeInTheDocument();
+    await expect.element(page.getByText('Weather')).toBeVisible();
+    await expect.element(page.getByRole('link', { name: 'Weather' })).not.toBeInTheDocument();
+  });
+
+  it('opens the weather view', async () => {
+    let onOpenWeather = vi.fn();
+    render(MainMenuScreen, { ...props, onOpenWeather });
+    await page.getByRole('link', { name: 'Weather' }).click();
+    expect(onOpenWeather).toHaveBeenCalledOnce();
   });
 
   it('calls the quit handler from the quit action', async () => {

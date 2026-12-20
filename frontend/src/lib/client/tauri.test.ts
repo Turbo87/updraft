@@ -197,6 +197,12 @@ describe.each([
     { generation: 0, sources: [{ sourceName: 'local.terrain', type: 'active' }] },
   ],
   [
+    'subscribeSatellite',
+    'subscribe_satellite',
+    'unsubscribe_satellite',
+    { image: { unixMilliseconds: 1797682200000, tiles: [[67, 43]] }, problem: null },
+  ],
+  [
     'subscribeEnrouteDownloads',
     'subscribe_enroute_downloads',
     'unsubscribe_enroute_downloads',

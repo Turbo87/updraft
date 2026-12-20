@@ -29,6 +29,7 @@
       onOpenPerformance={() => {}}
       qnh={1013}
       onOpenQnh={() => {}}
+      onOpenWeather={() => {}}
       buildDate="15 Aug 2026"
       onOpenReplay={() => {}}
       onNewFlight={() => {}}
@@ -45,6 +46,7 @@
       onOpenPerformance={() => {}}
       qnh={1013}
       onOpenQnh={() => {}}
+      onOpenWeather={() => {}}
       onOpenReplay={() => {}}
       onNewFlight={() => {}}
     />

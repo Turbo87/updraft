@@ -3,6 +3,7 @@
 doc-valid-idents = [
     "BeiDou",
     "DMSt",
+    "EUMETView",
     "FlarmNet",
     "GeoJSON",
     "LXNav",

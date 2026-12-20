@@ -26,7 +26,7 @@
 
   import { untrack } from 'svelte';
   import { convertFileSrc } from '@tauri-apps/api/core';
-  import { MapLibre } from 'svelte-maplibre-gl';
+  import { GeoJSONSource, MapLibre } from 'svelte-maplibre-gl';
 
   import Airspace from './Airspace.svelte';
   import Arrivals from './Arrivals.svelte';
@@ -37,6 +37,7 @@
   import { positionCoordinates } from './ownship';
   import Ownship from './Ownship.svelte';
   import ReturnToPositionButton from './ReturnToPositionButton.svelte';
+  import SatelliteImage from './SatelliteImage.svelte';
   import SelectedAirspace from './SelectedAirspace.svelte';
   import TaskRoute from './TaskRoute.svelte';
   import Terrain from './Terrain.svelte';
@@ -52,6 +53,9 @@
   };
 
   const RETURN_DURATION_MS = 300;
+  /** This source stays on the map, because the About page reads the credits without the weather view. */
+  const SATELLITE_ATTRIBUTION =
+    'Satellite images contain <a href="https://view.eumetsat.int/">EUMETSAT</a> Meteosat data';
   type Props = {
     task?: Task;
     navigation?: NavigationState | null;
@@ -116,6 +120,8 @@
   let showHitAreas = $state(false);
   let arrivalsReady = $state(false);
   const map = $derived(mapState.map);
+  /** The weather view hides the flight data. Only the ownship stays. */
+  const weatherOpen = $derived(mapState.satelliteImage !== undefined);
   const gps = $derived(instruments.gps);
   const latitudeDegrees = $derived(gps?.position.latitudeDegrees);
   const longitudeDegrees = $derived(gps?.position.longitudeDegrees);
@@ -382,6 +388,7 @@
   }
 
   function inspectMapPosition(event: MapMouseEvent) {
+    if (weatherOpen) return;
     onInspect?.({
       latitudeDegrees: event.lngLat.lat,
       longitudeDegrees: event.lngLat.lng,
@@ -411,6 +418,11 @@
       spritesLoaded = true;
     }}
   >
+    <GeoJSONSource
+      id="satellite-attribution"
+      data={{ type: 'FeatureCollection', features: [] }}
+      attribution={SATELLITE_ATTRIBUTION}
+    />
     {#if !testMode}
       <!-- A URL change does not cancel pending DEM tile requests. -->
       {#key terrainGeneration}
@@ -423,48 +435,59 @@
       {/key}
     {/if}
     {#key modeNumber}
-      {#if spritesLoaded}
-        <Trail {trail} colorMode={trailColorMode} />
-        <TrafficTrail
-          {traffic}
-          mode={trafficTrailMode}
-          ownship={position}
-          {climbAverageMethod}
-          replaySpeed={replay?.speed}
-        />
-        <Traffic {traffic} labelOptions={trafficLabelOptions} {showHitAreas} />
-        {#if displayed}
-          <Ownship position={displayed.position} trackDegrees={displayed.trackDegrees} />
+      {#if weatherOpen}
+        {#if spritesLoaded}
+          {#if mapState.satelliteImage}
+            <SatelliteImage image={mapState.satelliteImage} {testMode} />
+          {/if}
+          {#if displayed}
+            <Ownship position={displayed.position} trackDegrees={displayed.trackDegrees} />
+          {/if}
         {/if}
-        {#if airspaceData}
-          <Airspace
-            data={airspaceData}
-            beforeId="traffic-trail"
-            dimmed={mapState.selectedAirspace !== undefined}
+      {:else}
+        {#if spritesLoaded}
+          <Trail {trail} colorMode={trailColorMode} />
+          <TrafficTrail
+            {traffic}
+            mode={trafficTrailMode}
+            ownship={position}
+            {climbAverageMethod}
+            replaySpeed={replay?.speed}
           />
-          {#if mapState.selectedAirspace}
-            <SelectedAirspace airspace={mapState.selectedAirspace} beforeId="traffic-trail" />
+          <Traffic {traffic} labelOptions={trafficLabelOptions} {showHitAreas} />
+          {#if displayed}
+            <Ownship position={displayed.position} trackDegrees={displayed.trackDegrees} />
           {/if}
-        {/if}
-        {#if waypointData}
-          <Waypoints data={waypointData} {showHitAreas} showLandables={!arrivalsReady} />
-          {#if client && map}
-            <Arrivals
-              {client}
-              {map}
-              generation={waypoints.generation}
-              altitudeUnit={units.altitude}
-              onReady={setArrivalsReady}
+          {#if airspaceData}
+            <Airspace
+              data={airspaceData}
+              beforeId="traffic-trail"
+              dimmed={mapState.selectedAirspace !== undefined}
             />
+            {#if mapState.selectedAirspace}
+              <SelectedAirspace airspace={mapState.selectedAirspace} beforeId="traffic-trail" />
+            {/if}
+          {/if}
+          {#if waypointData}
+            <Waypoints data={waypointData} {showHitAreas} showLandables={!arrivalsReady} />
+            {#if client && map}
+              <Arrivals
+                {client}
+                {map}
+                generation={waypoints.generation}
+                altitudeUnit={units.altitude}
+                onReady={setArrivalsReady}
+              />
+            {/if}
           {/if}
         {/if}
+        {#if client && map && modeNumber > 0 && !replaying}<TrafficViewport {client} {map} />{/if}
+        {#if task}<TaskRoute {task} />{/if}
+        {#if navigation?.position}<Navigation
+            position={navigation.position}
+            ownship={position}
+          />{/if}
       {/if}
-      {#if client && map && modeNumber > 0 && !replaying}<TrafficViewport {client} {map} />{/if}
-      {#if task}<TaskRoute {task} />{/if}
-      {#if navigation?.position}<Navigation
-          position={navigation.position}
-          ownship={position}
-        />{/if}
     {/key}
   </MapLibre>
   {#if !mapState.followMode && !mapState.followSuspension}

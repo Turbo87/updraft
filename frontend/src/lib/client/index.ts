@@ -84,6 +84,24 @@ export type TerrainStatus = {
   sources: { sourceName: string; type: 'active' | 'disabled' | 'unavailable' }[];
 };
 export type TerrainSubscription = { close(): Promise<void> };
+/** The satellite image of the weather view. */
+export type SatelliteStatus = {
+  /** `null` until the first tile has loaded. */
+  image: {
+    /** The UTC of the image. */
+    unixMilliseconds: number;
+    /** The `x` and `y` coordinates of the loaded tiles at zoom level 7. */
+    tiles: [number, number][];
+  } | null;
+  /**
+   * The reason why no newer tiles load, or `null` without a known problem.
+   *
+   * `offline` means that there is no network or that the server is not reachable. `unavailable`
+   * means that the server does not deliver the images.
+   */
+  problem: 'offline' | 'unavailable' | null;
+};
+export type SatelliteSubscription = { close(): Promise<void> };
 /** Terrain and glide values at a selected map position. */
 export type PositionInspection = {
   /** The terrain elevation in meters MSL, or `null` without active terrain at the position. */
@@ -189,6 +207,11 @@ export interface UpdraftClient {
     onUpdate: (status: TerrainStatus) => void,
     onError: (error: unknown) => void,
   ): TerrainSubscription;
+  /** Delivers the image of the weather view. Reports registration failures through onError. */
+  subscribeSatellite(
+    onUpdate: (status: SatelliteStatus) => void,
+    onError: (error: unknown) => void,
+  ): SatelliteSubscription;
   /** Delivers cached catalog and refresh status. Reports registration failures through onError. */
   subscribeEnrouteCatalog(
     onUpdate: (status: EnrouteCatalogStatus) => void,
@@ -215,6 +238,11 @@ export interface UpdraftClient {
   ): ArrivalSubscription;
   /** Sets the visible part of the map, for which the app requests OGN traffic. */
   setTrafficViewport(bounds: MapViewport): Promise<void>;
+  /**
+   * Sets the visible part of the weather view, or `null` when the view closes. Satellite images
+   * load only while the view is open.
+   */
+  setSatelliteViewport(bounds: MapViewport | null): Promise<void>;
   /** Adds an enabled external device. */
   addExternalDevice(spec: ConnectionSpec): Promise<ExternalDeviceId>;
   /** Queries the current platform-owned bonded Bluetooth state. */

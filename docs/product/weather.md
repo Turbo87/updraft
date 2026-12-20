@@ -1,0 +1,80 @@
+# Weather
+
+Status: Current behavior
+
+The weather view shows the newest satellite image of the region on the flight map. It helps the
+pilot to see the clouds outside the visible range.
+
+## Weather view
+
+The Weather row of the Main Menu opens the view at `/weather`. The row is disabled during a
+[replay](replay.md), because the image does not match the time and the place of the replay.
+
+The view uses the map of the [Flight View](flight-view.md) at zoom level 6, the smallest level of the
+[basemap](basemap.md). It follows the ownship until the pilot drags the map. The close button and the
+system Back return to the screen that opened the Main Menu, as for a
+[control sheet](flight-view.md#control-sheets). The map then has its previous position, zoom, and
+follow mode.
+
+The satellite image covers the terrain and the roads. Borders, place names, and the ownship stay
+above it. The view hides all other flight data on the map, the target bar, the pinned targets, and
+the infoboxes. A tap on the map has no effect.
+
+The map shows tiles of only one time. Areas without a loaded tile show the basemap.
+
+## Time and status
+
+The view shows the time of the image in UTC, not its age. A time of another UTC day includes the
+date. The time has the caution colour when the image is 60 minutes old or older. An old image stays
+on the map.
+
+Without an image, one of these texts replaces the time:
+
+- **Loading:** The first tile is not complete.
+- **Offline:** There is no network, or the server is not reachable.
+- **No image:** The server does not deliver the image.
+
+**Offline** also appears beside the time of an image.
+
+The satellite measures visible light, so the image is black at night.
+
+## Satellite images
+
+The shell loads the layer `mtg_fd:vis06_hrfi` directly from the EUMETView service of EUMETSAT. The
+satellite makes one image of Europe and Africa every 10 minutes. EUMETView normally publishes it
+about 16 minutes after its time.
+
+The shell loads images only while the weather view is open. It keeps them in memory until Updraft
+stops.
+
+### Tiles
+
+Each image consists of Web Mercator tiles at zoom level 7 with 512 × 512 pixels. One tile is about
+200 km wide in Central Europe. The shell loads these tiles of the newest image, in this order:
+
+1. The tiles that cover about 300 km in each direction around the ownship, from the ownship outward
+2. The tiles of the visible map, from its center outward. The maximum is 64 tiles.
+
+The tiles have a fixed grid, and the order starts at the tile of the ownship. The requests therefore
+do not show the exact position of the ownship.
+
+The view changes to a newer image when the tiles of this image fill the visible map. Until then, the
+shell also loads missing tiles of the shown image, after the tiles of the newer one. Without a shown
+image, the view shows each tile as soon as it is complete.
+
+### Requests
+
+The shell reads the time of the newest image from the capabilities of the layer. It repeats this
+request when the next image is probably available, after at least 2 and at most 10 minutes. Each tile
+request contains the time, because EUMETView can otherwise send an image that is months old.
+
+At most four requests run at the same time, because EUMETView limits the request rate. A request has
+a 20-second timeout and a 1 MiB limit for the decompressed response.
+
+The requests pause while the [network state](../architecture.md#network-state) is unavailable, and
+resume immediately when the network returns. After a failed connection, they pause for 10 seconds.
+After an HTTP error or an answer that is not an image, the shell repeats the request after one
+minute. If the server does not deliver the newest image and the view shows no image, the shell loads
+the image before it.
+
+The shell logs the first failure as a warning. The About page credits EUMETSAT.

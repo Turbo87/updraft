@@ -13,7 +13,7 @@ mod fusion_tests;
 #[cfg(test)]
 mod invariant_tests;
 #[cfg(test)]
-mod polar_support;
+pub(crate) mod polar_support;
 #[cfg(test)]
 mod recording_support;
 

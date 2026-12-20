@@ -92,6 +92,18 @@ impl TaskState {
         }
     }
 
+    /// Returns whether [`Self::snapshot()`] would return a task equal to `published`.
+    ///
+    /// This compares without the clone of the route that a snapshot needs.
+    pub fn is_published_as(&self, published: &PublishedTask) -> bool {
+        let PublishedTask {
+            route,
+            target,
+            progress,
+        } = published;
+        self.route == *route && self.target == *target && self.progress == *progress
+    }
+
     pub fn route(&self) -> &Task {
         &self.route
     }

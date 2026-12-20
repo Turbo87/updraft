@@ -1,8 +1,9 @@
 use claims::{assert_err, assert_none, assert_ok, assert_some, assert_some_eq};
 use updraft_core::{
-    ChangeTask, Core, GetNavigationTarget, GetRecentTargets, GetTask, NavigationTarget,
+    ChangeTask, Core, Effect, GetNavigationTarget, GetRecentTargets, GetTask, NavigationTarget,
     PublishedTask, RestoreTask, SetNavigationTarget, SettingsSnapshot, Task, TaskCommand,
-    TaskPoint, TaskProgress, TaskTime, Timestamp, Topic, TrafficTargetId, TrafficTargetIdType,
+    TaskPoint, TaskProgress, TaskTime, Tick, Timestamp, Topic, TrafficTargetId,
+    TrafficTargetIdType, Update,
 };
 
 fn waypoint(name: &str) -> NavigationTarget {
@@ -109,7 +110,21 @@ fn position_fix(core: &mut Core, latitude: f64, longitude: f64, millis: u64) {
     fix_with_utc(core, latitude, longitude, Some(millis as i64), millis);
 }
 
-fn fix_with_utc(core: &mut Core, latitude: f64, longitude: f64, utc: Option<i64>, millis: u64) {
+/// Returns the task of a `Task` topic that an update emits.
+fn emitted_task<R>(update: Update<R>) -> Option<PublishedTask> {
+    update.effects.into_iter().find_map(|effect| match effect {
+        Effect::Emit(Topic::Task(task)) => Some(task),
+        _ => None,
+    })
+}
+
+fn fix_with_utc(
+    core: &mut Core,
+    latitude: f64,
+    longitude: f64,
+    utc: Option<i64>,
+    millis: u64,
+) -> Update<()> {
     core.apply(
         updraft_core::InternalGps::new(updraft_core::Fix {
             position: updraft_geo::LatLon::from_degrees(latitude, longitude),
@@ -119,7 +134,22 @@ fn fix_with_utc(core: &mut Core, latitude: f64, longitude: f64, utc: Option<i64>
             fix_time: utc.map(updraft_core::UtcInstant::from_unix_milliseconds),
         }),
         Timestamp::from_millis(millis),
-    );
+    )
+}
+
+#[test]
+fn the_task_topic_follows_only_changes_of_the_task() {
+    let mut core = route();
+    fix(&mut core, 0., 1000);
+    let start_exit = emitted_task(fix_with_utc(&mut core, 0., 0.006, Some(2000), 2000));
+    assert_some_eq!(start_exit, task(&mut core));
+    assert_some_eq!(task(&mut core).target, 1);
+    let same_leg = emitted_task(fix_with_utc(&mut core, 0., 0.007, Some(3000), 3000));
+    assert_none!(same_leg);
+    assert_none!(emitted_task(core.apply(Tick, Timestamp::from_millis(3100))));
+    let select = ChangeTask(TaskCommand::Select { id: 2 });
+    let selected = emitted_task(core.apply(select, Timestamp::from_millis(3200)));
+    assert_some_eq!(assert_some!(selected).target, 2);
 }
 
 #[test]

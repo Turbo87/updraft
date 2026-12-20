@@ -3,6 +3,18 @@ use updraft_units::Length;
 
 /// Fractions along a geodesic segment where it enters and exits a 500 m cylinder.
 pub fn crossings(from: LatLon, to: LatLon, center: LatLon) -> (Option<f64>, Option<f64>) {
+    // GeographicLib can return a sub-micrometer error at an exact boundary.
+    let radius = 500. + 1e-6;
+    // By the triangle inequality, each point on the segment is at least
+    // (from_distance + to_distance - length) / 2 from the center. This first check calculates the
+    // bound with the faster distances on a sphere. A sphere differs from the WGS84 ellipsoid by
+    // less than about 0.6 %. With the 1 % margins, this bound is always lower than the bound of
+    // the geodesic distances. Thus the check skips only segments that the geodesic check skips.
+    let sphere = |a: LatLon, b: LatLon| a.haversine_distance(b).as_meters();
+    let sphere_bound = 0.99 * (sphere(from, center) + sphere(to, center)) - 1.01 * sphere(from, to);
+    if sphere_bound / 2. > radius {
+        return (None, None);
+    }
     let (length, bearing) = from.distance_bearing(to);
     if length.as_meters() < 0.001 {
         return (None, None);
@@ -12,12 +24,8 @@ pub fn crossings(from: LatLon, to: LatLon, center: LatLon) -> (Option<f64>, Opti
             .distance(center)
             .as_meters()
     };
-    // GeographicLib can return a sub-micrometer error at an exact boundary.
-    let radius = 500. + 1e-6;
     let from_distance = from.distance(center).as_meters();
     let to_distance = to.distance(center).as_meters();
-    // By the triangle inequality, each point on the segment is at least
-    // (from_distance + to_distance - length) / 2 from the center.
     if (from_distance + to_distance - length.as_meters()) / 2. > radius {
         return (None, None);
     }
@@ -92,6 +100,18 @@ mod tests {
             ),
             (None, None)
         );
+    }
+
+    #[test]
+    fn a_segment_that_the_sphere_puts_outside_can_enter() {
+        // North of the equator, the sphere is about 0.56 % longer than the ellipsoid. It puts
+        // the end of this segment 500.8 m from the center.
+        let center = LatLon::from_degrees(0., 0.);
+        let from = center.destination(Angle::ZERO, Length::from_meters(1000.));
+        let to = center.destination(Angle::ZERO, Length::from_meters(498.));
+        let (entry, exit) = crossings(from, to, center);
+        claims::assert_some!(entry);
+        claims::assert_none!(exit);
     }
 
     #[test]

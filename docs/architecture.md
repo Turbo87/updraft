@@ -65,7 +65,8 @@ The core folds the same completed samples into the flight state. Live operation,
 `RestoreRecording`, and a replay use the same fold, so the recording stores no
 flight state. The `flightState` topic publishes each change. The circling detection
 and the circling wind of the sensor fusion are separate, because the wind uses the
-live ground velocity, which the samples do not contain. See
+live ground velocity, which the samples do not contain. The figure-eight detection
+uses the turns of the circling detection. See
 [Flight state](product/flight-state.md).
 
 The shell calculates the contest routes and scores on its own thread, because a

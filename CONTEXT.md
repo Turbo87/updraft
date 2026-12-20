@@ -100,6 +100,10 @@ _Avoid_: netto fallback, uncompensated netto
 **Estimated relative vario**:
 estimated netto minus the minimum sink of the polar.
 
+**Figure-eight pattern**:
+at least three turns to alternating sides that stay in one place, usually in the lift of a ridge or a wave. Long beats are the same pattern. The search for a thermal is not, because the glider moves on.
+_Avoid_: reversing, S-turns
+
 **FLARM**:
 collision-warning system ubiquitous in European gliding.
 

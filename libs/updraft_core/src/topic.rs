@@ -289,6 +289,11 @@ pub struct FlightState {
     /// samples show whether it circles. A gap in the samples or a repeated
     /// position for more than 30 seconds also removes the value.
     pub turn: Option<Turn>,
+    /// The present figure-eight pattern. It is independent of `turn`, which
+    /// still shows circling during the pattern.
+    ///
+    /// `None` without a pattern, and while `turn` is `None`.
+    pub figure_eight: Option<FigureEight>,
 }
 
 /// Whether the glider is in the air.
@@ -350,6 +355,16 @@ pub struct Turn {
     /// Circling is provisional from the start of the turn and confirmed after
     /// 180 degrees. Straight flight is always confirmed.
     pub status: FlightStateStatus,
+}
+
+/// A pattern of turns to alternating sides in one place.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(rename_all = "camelCase")]
+pub struct FigureEight {
+    /// The estimated start of the first turn. It is not before the takeoff.
+    #[cfg_attr(feature = "ts", ts(type = "number"))]
+    pub since: i64,
 }
 
 /// The direction of circling, or straight flight.
@@ -887,6 +902,9 @@ mod tests {
                 since: 1_767_272_300_000,
                 status: FlightStateStatus::Confirmed,
             }),
+            figure_eight: Some(FigureEight {
+                since: 1_767_272_200_000,
+            }),
         }));
         insta::assert_json_snapshot!(topic, @r#"
         {
@@ -913,6 +931,9 @@ mod tests {
               "value": "circlingLeft",
               "since": 1767272300000,
               "status": "confirmed"
+            },
+            "figureEight": {
+              "since": 1767272200000
             }
           }
         }

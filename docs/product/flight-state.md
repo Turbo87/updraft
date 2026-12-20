@@ -3,8 +3,8 @@
 Status: Current behavior
 
 Updraft detects without pilot action when the glider takes off, releases from the launch,
-lands, and circles. It also detects the launch method. The `flightState` topic publishes the
-result. No screen shows it yet.
+lands, circles, and flies a figure-eight pattern. It also detects the launch method. The
+`flightState` topic publishes the result. No screen shows it yet.
 
 ## Published values
 
@@ -20,6 +20,8 @@ these values:
   takeoff.
 - **Turn:** straight, circling left, or circling right, with the start time of this value and
   its status. It is unknown until the samples show it.
+- **Figure-eight:** the start time of the present figure-eight pattern, or nothing without a
+  pattern. The start is the start of the first turn.
 
 All times are fix UTC. The takeoff is the estimated liftoff and not the start of the
 ground roll. Updraft publishes times and no running flight time.
@@ -45,6 +47,10 @@ circling. Straight flight is always confirmed.
 The turn value is unknown until airborne is confirmed, and again after a confirmed landing. A
 provisional landing keeps it, because the glider can hover. Its start time is never before the
 takeoff.
+
+The figure-eight value follows the same conditions. It does not change the turn value, which still
+shows circling left or right in the turns of the pattern. A reader that needs only thermals must
+check both values.
 
 A confirmed takeoff after a landing starts a new flight and removes the release and the
 landing. The recording continues. When a recording starts in the air, the takeoff is unknown,
@@ -106,10 +112,21 @@ degrees per second, or with a turn to the other side. In a strong wind, a small 
 heading can reverse the track. The detection therefore counts only as much rotation as a glider
 with an airspeed of 20 m/s needs for the same change of the ground velocity.
 
+**Figure-eight:** A pattern has at least three turns to alternating sides. Each turn has 120 to 300
+degrees, and the straight parts between them are at most 75 s long. Smaller turns count as part of a
+straight part. Long beats along a ridge or in a wave are the same pattern.
+
+A pilot who searches for a thermal also turns to alternating sides, but moves on. The third turn must
+therefore be near the first one. The distance between their centers is at most 0.8 times the mean
+distance between consecutive turns.
+
+The pattern shows in the third turn. It ends with a turn of more than 300 degrees, with a second turn
+to the same side, or 75 s after the last turn.
+
 **Missing positions:** The turn value is unknown after a gap of more than 30 s. A position that
 the GPS receiver repeats counts as missing, so the value stays for at most 30 s. An interval of
 more than 15 s between two positions changes nothing, because the glider can fly most of a
-circle in it.
+circle in it. A gap that makes the turn value unknown also ends a figure-eight pattern.
 
 Live operation, a restart, and a [replay](replay.md) use the same calculation on the same
 samples. A restart therefore gives the same state. See
@@ -134,6 +151,12 @@ samples. A restart therefore gives the same state. See
   undetected.
 - A circle that takes longer than 72 s is not detected.
 - With more than 15 s between fixes, the turn value stays unknown.
+- A figure-eight pattern shows late, typically about 100 s after its start. Its end shows up to 75 s
+  late.
+- The third turn can become a full circle. The pattern then shows for a short time and disappears.
+- A strong wind can move the turns of a figure-eight pattern apart, so the pattern stays undetected.
+- With about 10 s between fixes, many figure-eight patterns stay undetected, because a turn then has
+  only a few positions.
 - The end of circling shows about 13 s late. Its start time includes a correction for the delay.
 - A recording that starts in the last seconds before the liftoff can look like a start in
   the air.

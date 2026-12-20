@@ -54,7 +54,7 @@ fn at_minute(minute: i64) -> ScoreStart {
 
 fn describe(result: &ContestResult) -> String {
     let mut lines = vec![format!("last fix: {} s", (result.last_fix - UTC) / 1_000)];
-    for (index, route) in result.routes.iter().enumerate() {
+    for (index, route) in result.best.routes.iter().enumerate() {
         let seconds = route
             .points
             .iter()
@@ -67,12 +67,12 @@ fn describe(result: &ContestResult) -> String {
         ));
     }
     for (name, score) in [
-        ("WeGlide Free", &result.weglide_free),
-        ("DMSt free flight", &result.dmst_free),
-        ("OLC Plus", &result.olc_plus),
-        ("WeGlide Speed", &result.weglide_speed),
-        ("DMSt speed", &result.dmst_speed),
-        ("Speed-OLC", &result.speed_olc),
+        ("WeGlide Free", &result.best.weglide_free),
+        ("DMSt free flight", &result.best.dmst_free),
+        ("OLC Plus", &result.best.olc_plus),
+        ("WeGlide Speed", &result.best.weglide_speed),
+        ("DMSt speed", &result.best.dmst_speed),
+        ("Speed-OLC", &result.best.speed_olc),
     ] {
         let ContestScore { points, routes } = score;
         lines.push(format!("{name}: {points:.1} points, routes {routes:?}"));

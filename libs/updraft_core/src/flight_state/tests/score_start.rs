@@ -71,7 +71,7 @@ fn distance_of_an_engine_run_counts() {
     }
     scorer.start_at(detection.scored_flight().start);
     let result = assert_some!(scorer.solve_while(None, || true));
-    let route = &result.routes[0];
+    let route = &result.best.routes[0];
     let points = route.points.iter().map(|it| seconds(it.unix_milliseconds));
     let points = points.collect::<Vec<_>>().join(", ");
     let distance = route.distance_meters / 1_000.;

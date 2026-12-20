@@ -437,17 +437,7 @@ pub struct ContestResult {
     /// milliseconds.
     #[cfg_attr(feature = "ts", ts(type = "number"))]
     pub last_fix: i64,
-    /// The best route of each kind that has a distance above zero.
-    ///
-    /// After a position jump, a score can use a route that is not the best
-    /// one of its kind. The list then also contains this route.
-    pub routes: Vec<ContestRoute>,
-    pub weglide_free: ContestScore,
-    pub dmst_free: ContestScore,
-    pub olc_plus: ContestScore,
-    pub weglide_speed: ContestScore,
-    pub dmst_speed: ContestScore,
-    pub speed_olc: ContestScore,
+    pub best: ContestScores,
     /// `None` when a value for the glide to home is missing, or when the wind
     /// prevents the glide.
     pub home_projection: Option<HomeProjection>,
@@ -504,6 +494,24 @@ pub struct ClosingRoute {
     pub min_finish_altitude_msl_meters: f64,
 }
 
+/// The routes and the points of all contests.
+#[derive(Clone, Debug, Default, PartialEq, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(rename_all = "camelCase")]
+pub struct ContestScores {
+    /// The best route of each kind that has a distance above zero.
+    ///
+    /// After a position jump, a score can use a route that is not the best
+    /// one of its kind. The list then also contains this route.
+    pub routes: Vec<ContestRoute>,
+    pub weglide_free: ContestScore,
+    pub dmst_free: ContestScore,
+    pub olc_plus: ContestScore,
+    pub weglide_speed: ContestScore,
+    pub dmst_speed: ContestScore,
+    pub speed_olc: ContestScore,
+}
+
 /// The points of one contest.
 #[derive(Clone, Debug, Default, PartialEq, Serialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
@@ -512,7 +520,7 @@ pub struct ContestScore {
     /// The points for a handicap of 100, without rounding.
     pub points: f64,
     /// The routes that give the points, as indices into
-    /// [`ContestResult::routes`] that count from 0.
+    /// [`ContestScores::routes`] that count from 0.
     pub routes: Vec<usize>,
 }
 
@@ -987,17 +995,19 @@ mod tests {
             recording_start: 1_767_268_800_000,
             result: Some(Box::new(ContestResult {
                 last_fix: 1_767_268_860_000,
-                routes: vec![ContestRoute {
-                    kind: ContestRouteKind::FreeDistance5Turnpoints,
-                    distance_meters: 1_400.,
-                    points: vec![point],
-                }],
-                weglide_free: score(1.4, vec![0]),
-                dmst_free: score(0., vec![]),
-                olc_plus: score(1.4, vec![0]),
-                weglide_speed: score(0., vec![]),
-                dmst_speed: score(0., vec![]),
-                speed_olc: score(0., vec![]),
+                best: ContestScores {
+                    routes: vec![ContestRoute {
+                        kind: ContestRouteKind::FreeDistance5Turnpoints,
+                        distance_meters: 1_400.,
+                        points: vec![point],
+                    }],
+                    weglide_free: score(1.4, vec![0]),
+                    dmst_free: score(0., vec![]),
+                    olc_plus: score(1.4, vec![0]),
+                    weglide_speed: score(0., vec![]),
+                    dmst_speed: score(0., vec![]),
+                    speed_olc: score(0., vec![]),
+                },
                 home_projection: Some(HomeProjection {
                     level_distance_meters: 500.,
                     free_distance_5_turnpoints: ProjectedRoute {

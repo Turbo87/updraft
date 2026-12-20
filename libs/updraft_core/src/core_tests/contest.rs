@@ -46,13 +46,7 @@ fn contest(recording_start: i64, result: Option<ContestResult>) -> Contest {
 fn result() -> ContestResult {
     ContestResult {
         last_fix: UTC,
-        routes: Vec::new(),
-        weglide_free: Default::default(),
-        dmst_free: Default::default(),
-        olc_plus: Default::default(),
-        weglide_speed: Default::default(),
-        dmst_speed: Default::default(),
-        speed_olc: Default::default(),
+        best: Default::default(),
         home_projection: None,
         closing_triangle: None,
         closing_out_and_return: None,

@@ -601,10 +601,10 @@ async fn restored_contest_score_starts_at_the_release() {
     fly(120, 27., -0.8);
 
     let in_launch = restored_contest_result(&samples[..release]).await;
-    assert_eq!(in_launch.routes, []);
+    assert_eq!(in_launch.best.routes, []);
 
     let after_release = restored_contest_result(&samples).await;
-    let start = after_release.routes[0].points[0].unix_milliseconds;
+    let start = after_release.best.routes[0].points[0].unix_milliseconds;
     // The tow ends at 220 s. The detected release is the last fix without a sign of it.
     assert_eq!(start, 224_000);
 }

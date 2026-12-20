@@ -1,6 +1,8 @@
 use crate::position_jump::{PositionCheck, PositionJumpCheck};
-use crate::topic::{ClosingRoute, ContestScore, HomeProjection, LatLon, ProjectedRoute};
-use crate::topic::{Contest, ContestResult, ContestRoute, ContestRouteKind, ContestRoutePoint};
+use crate::topic::{
+    ClosingRoute, Contest, ContestResult, ContestRoute, ContestRouteKind, ContestRoutePoint,
+    ContestScore, ContestScores, HomeProjection, LatLon, ProjectedRoute,
+};
 use crate::{GlideSnapshot, Sample, UtcInstant};
 use aeroscore::{
     AreaBonus, ContestOptimizer, DmstFreeRoute, FinalGlide, Fix, Line, OutAndReturn,
@@ -241,10 +243,11 @@ impl ContestScorer {
         let closing_route =
             |route: Option<aeroscore::ClosingRoute>| route.map(|route| current.closing(&route));
         Some(ContestResult {
+            last_fix: last_fix.unix_milliseconds(),
+            best: best_scores(&solved),
             home_projection: home.and_then(|routes| current.home_projection(routes)),
             closing_triangle: closing_route(closing.triangle),
             closing_out_and_return: closing_route(closing.out_and_return),
-            ..result(&solved, last_fix)
         })
     }
 }
@@ -491,8 +494,8 @@ impl RouteList {
     }
 }
 
-/// Returns the routes and the scores, without the projections.
-fn result(sections: &[SolvedSection<'_>], last_fix: UtcInstant) -> ContestResult {
+/// Returns the best routes and scores of the sections.
+fn best_scores(sections: &[SolvedSection<'_>]) -> ContestScores {
     let mut best: Vec<ContestRoute> = Vec::new();
     for route in sections.iter().flat_map(SolvedSection::routes) {
         match best.iter_mut().find(|best| best.kind == route.kind) {
@@ -524,8 +527,7 @@ fn result(sections: &[SolvedSection<'_>], last_fix: UtcInstant) -> ContestResult
     let weglide_speed = score(|section| section.weglide_speed());
     let dmst_speed = score(|section| section.dmst_speed());
     let speed_olc = score(|section| section.speed_olc());
-    ContestResult {
-        last_fix: last_fix.unix_milliseconds(),
+    ContestScores {
         routes: routes.0,
         weglide_free,
         dmst_free,
@@ -533,9 +535,6 @@ fn result(sections: &[SolvedSection<'_>], last_fix: UtcInstant) -> ContestResult
         weglide_speed,
         dmst_speed,
         speed_olc,
-        home_projection: None,
-        closing_triangle: None,
-        closing_out_and_return: None,
     }
 }
 

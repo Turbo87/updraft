@@ -55,19 +55,42 @@ A confirmed takeoff after a landing starts a new flight and removes the scores o
 before it. A drive on a road can [count as a takeoff](flight-state.md#limits), so it can also
 remove the scores after an outlanding.
 
-The scores do not use the detected [engine runs](flight-state.md). The distance of a flight
-with the engine after the release counts. Without a detected engine run, the release of a
-self-launch is often too early, so a part of its climb counts too.
-
 ## Parts of the flight
 
-A [position jump](#gps-errors) divides the scored flight into parts. No route contains fixes of
-two parts. Each score uses the part that gives the most points, so different scores can use
-different parts.
+A [position jump](#gps-errors) and an [engine run](#engine-runs) divide the scored flight into
+parts. No route contains fixes of two parts. Each score uses the part that gives the most points, so
+different scores can use different parts.
 
 The current part is the last one. When the flight has more than one part, the result also has the
 start time, the routes, and the points of the current part. The pilot can then see what the present
 part gives, although an earlier part is still better. The projections use only the current part.
+
+### Engine runs
+
+The distance that the glider flies with the engine does not count. The part before a confirmed
+[engine run](flight-state.md) ends at the start of the engine noise, and the next part starts at the
+engine stop. While the engine runs, the current part is only the newest fix, so it has no points, and
+the projections start there.
+
+- **Late confirmation:** an engine run is confirmed after 30 s of noise. The scores count its
+  distance until then and lose it again at the confirmation. A shorter engine run always counts as
+  free flight.
+- **Unknown engine state:** the flight counts as free flight. When the noise level disappears during
+  an engine run, the run ends at the last loud fix.
+- **Engine test after the release:** it removes only the short part before it, because each score
+  uses its best part.
+
+[WeGlide](https://docs.weglide.org/how_to/edit_flight.html) also uses the best part for each score.
+The rules of the [DMSt](https://docs.weglide.org/contests/national/dmst.html) score a route only up to
+the start of the engine, and they do not say whether a new route can start after the engine stop. The
+[OLC](https://www.onlinecontest.org/olc-3.0/segelflugszene/cms.html?url=rules_overview%2Fb2_en) scores
+only one part of the flight. Their scores can therefore be lower than the scores in Updraft.
+
+The scores have the [limits of the detection](flight-state.md#limits). The distance of an undetected
+engine run counts, which is usual for jets and frequent for electric engines. A false engine run, for
+example from open vents, divides the flight. The closing projection then loses its earlier start.
+Without a detected engine run, the release of a self-launch is often too early, so a part of its climb
+counts too.
 
 ## Projections
 

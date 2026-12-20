@@ -66,9 +66,9 @@ impl ContestWorker {
     /// Starts a thread that sends each result to the core until the driver
     /// stops.
     ///
-    /// Each calculation uses the start of the score, the takeoff, and the glide values that the
-    /// core has at its start. Without a confirmed takeoff, the first sample with an altitude is the
-    /// home. `elevation` looks up the terrain elevation at a sample in meters.
+    /// Each calculation uses the start of the score, the takeoff, the engine runs, and the glide
+    /// values that the core has at its start. Without a confirmed takeoff, the first sample with an
+    /// altitude is the home. `elevation` looks up the terrain elevation at a sample in meters.
     ///
     /// # Errors
     ///
@@ -83,8 +83,13 @@ impl ContestWorker {
             .spawn(move || {
                 let prepare = |scorer: &mut ContestScorer| {
                     let flight = tauri::async_runtime::block_on(driver.send(GetScoredFlight));
-                    let ScoredFlight { takeoff, start } = flight.ok()?;
+                    let ScoredFlight {
+                        takeoff,
+                        start,
+                        engine_runs,
+                    } = flight.ok()?;
                     scorer.start_at(start);
+                    scorer.split_at(engine_runs);
                     let home = &takeoff.or(scorer.first_sample().copied())?;
                     let glide = tauri::async_runtime::block_on(driver.send(GetGlideSnapshot));
                     HomeGlide::new(&glide.ok()?, home, elevation(home))
@@ -99,8 +104,8 @@ impl ContestWorker {
 
     /// Reports a result for the restored recording and then after new writes.
     ///
-    /// `prepare` runs before each calculation. It sets the start of the score and returns the way
-    /// home.
+    /// `prepare` runs before each calculation. It sets the start of the score and the engine runs,
+    /// and returns the way home.
     ///
     /// Each calculation includes all samples that are waiting. A write that
     /// replaces or deletes the recording stops the calculation, and so does

@@ -452,7 +452,7 @@ pub struct ContestResult {
     pub closing_out_and_return: Option<ClosingRoute>,
 }
 
-/// One part of a flight that a position jump divides.
+/// One part of a flight that position jumps or engine runs divide.
 #[derive(Clone, Debug, PartialEq, Serialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]

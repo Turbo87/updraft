@@ -1,5 +1,5 @@
 use super::*;
-use claims::{assert_none, assert_some};
+use claims::{assert_none, assert_some, assert_some_eq};
 use igcfile::{Policy, Reader, Record};
 use updraft_units::{Length, MslAltitude};
 
@@ -250,6 +250,80 @@ fn start_keeps_the_sections_of_a_jump() {
     assert_eq!(solve_from(at_minute(5), samples()), expected);
     let expected = solve(leg(21, 55., 10).skip(2));
     assert_eq!(solve_from(at_minute(23), samples()), expected);
+}
+
+/// An engine run between two minutes, or up to now without a `stop`.
+fn engine_run(start: i64, stop: Option<i64>) -> EngineRun {
+    let utc = |minute| UtcInstant::from_unix_milliseconds(UTC + minute * 60_000);
+    EngineRun {
+        start: utc(start),
+        stop: stop.map(utc),
+    }
+}
+
+#[test]
+fn engine_run_divides_the_flight() {
+    let before = solve(leg(0, 50., 30).take(11));
+    let samples: Vec<_> = leg(0, 50., 30).collect();
+    let mut scorer = ContestScorer::default();
+    for &sample in &samples[..=12] {
+        scorer.push(sample);
+    }
+
+    // The newest fix gives the current part while the engine runs.
+    scorer.split_at(vec![engine_run(10, None)]);
+    for (minute, &sample) in (13..).zip(&samples[13..=16]) {
+        scorer.push(sample);
+        let now = solve([sample]);
+        let expected = ContestResult {
+            best: before.best.clone(),
+            current_part: current_part(minute, now.clone()),
+            ..now
+        };
+        assert_some_eq!(scorer.solve_while(None, || true), expected);
+    }
+
+    scorer.split_at(vec![engine_run(10, Some(15))]);
+    for (minutes, best_part) in [(17..=20, 0..=10), (21..=30, 15..=30)] {
+        let last = *minutes.end();
+        for &sample in &samples[minutes] {
+            scorer.push(sample);
+        }
+        let after = solve(samples[15..=last].iter().copied());
+        let expected = ContestResult {
+            best: solve(samples[best_part].iter().copied()).best,
+            current_part: current_part(15, after.clone()),
+            ..after
+        };
+        assert_some_eq!(scorer.solve_while(None, || true), expected);
+    }
+}
+
+#[test]
+fn engine_run_at_the_start_gives_only_one_part() {
+    let mut scorer = ContestScorer::default();
+    for sample in leg(0, 50., 20) {
+        scorer.push(sample);
+    }
+    scorer.start_at(at_minute(5));
+    scorer.split_at(vec![engine_run(2, Some(7))]);
+    let expected = solve(leg(0, 50., 20).skip(7));
+    assert_some_eq!(scorer.solve_while(None, || true), expected);
+}
+
+#[test]
+fn position_jump_in_an_engine_run_gives_no_part() {
+    let mut scorer = ContestScorer::default();
+    for sample in leg(0, 50., 11).chain(leg(12, 55., 20)) {
+        scorer.push(sample);
+    }
+    scorer.split_at(vec![engine_run(10, Some(15))]);
+    let after = solve(leg(12, 55., 20).skip(3));
+    let expected = ContestResult {
+        current_part: current_part(15, after.clone()),
+        ..after
+    };
+    assert_some_eq!(scorer.solve_while(None, || true), expected);
 }
 
 #[test]

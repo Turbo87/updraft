@@ -2,7 +2,7 @@
 import type { ContestScores } from "./ContestScores";
 
 /**
- * One part of a flight that a position jump divides.
+ * One part of a flight that position jumps or engine runs divide.
  */
 export type ContestPart = { 
 /**

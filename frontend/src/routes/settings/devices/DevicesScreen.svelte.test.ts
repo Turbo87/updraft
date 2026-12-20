@@ -14,6 +14,7 @@ function deviceScreenProps() {
     devices: [],
     initialized: true,
     bondedBluetoothDevices: { status: 'unsupported' },
+    internalGps: null,
     onEnabledChange: async () => {},
   } satisfies ComponentProps<typeof DevicesScreen>;
 }
@@ -268,4 +269,25 @@ describe('DevicesScreen.svelte', () => {
       .element(page.getByRole('alert'))
       .toHaveTextContent('Could not update this device.');
   });
+
+  it.each([
+    [{ status: 'permissionDenied' }, 'Location access is not allowed'],
+    [{ status: 'unavailable', reason: 'no gps provider' }, 'This device has no usable GPS'],
+  ] as const)('explains why the internal GPS does not run: %o', async (internalGps, reason) => {
+    render(DevicesScreen, { ...deviceScreenProps(), internalGps });
+
+    let notice = page.getByRole('status');
+    await expect.element(notice).toHaveTextContent('No internal GPS');
+    await expect.element(notice).toHaveTextContent(reason);
+  });
+
+  it.each([null, { status: 'running' }] as const)(
+    'shows no internal GPS notice for %o',
+    async (internalGps) => {
+      render(DevicesScreen, { ...deviceScreenProps(), internalGps });
+
+      await expect.element(page.getByText('No external devices configured.')).toBeVisible();
+      await expect.element(page.getByRole('status')).not.toBeInTheDocument();
+    },
+  );
 });

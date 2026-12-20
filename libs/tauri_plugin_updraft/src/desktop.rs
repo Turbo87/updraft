@@ -29,6 +29,11 @@ impl<R: Runtime> UpdraftMobile<R> {
         })
     }
 
+    /// Returns `None`, because the desktop app has no internal GPS.
+    pub fn internal_gps_status(&self) -> crate::Result<Option<crate::InternalGpsStatus>> {
+        Ok(None)
+    }
+
     pub fn stop_session(&self) -> crate::Result<()> {
         Ok(())
     }

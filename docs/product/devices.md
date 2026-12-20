@@ -61,6 +61,10 @@ change them. The `ExternalDevices` topic is then empty.
 connection type, endpoint, and enabled state. A Bluetooth row also shows the
 current bonded-device name when Android reports one.
 
+On Android, a notice above the list explains why the internal GPS does not run.
+Either location access is not allowed, or the device has no usable GPS receiver.
+The notice updates when the pilot returns to the app.
+
 The list does not currently show live connection status, data-source status, or
 detected capabilities.
 

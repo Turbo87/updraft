@@ -47,6 +47,7 @@ import type {
   WeatherLayerStatus,
   WeatherLayerSubscription,
 } from './index';
+import type { InternalGpsStatus } from './internal-gps-status';
 
 import { Channel, convertFileSrc, invoke } from '@tauri-apps/api/core';
 
@@ -239,6 +240,10 @@ export class TauriClient implements UpdraftClient {
 
   getBondedBluetoothDevices(): Promise<BondedBluetoothDevices> {
     return invoke('bonded_bluetooth_devices');
+  }
+
+  getInternalGpsStatus(): Promise<InternalGpsStatus | null> {
+    return invoke('internal_gps_status');
   }
 
   editExternalDevice(deviceId: ExternalDeviceId, spec: ConnectionSpec): Promise<void> {

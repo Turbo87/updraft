@@ -16,6 +16,7 @@ import type {
   ReplayCommand,
   SettingsCommand,
 } from '#lib/client/fake';
+import type { InternalGpsStatus } from '#lib/client/internal-gps-status';
 import type { GpsInstruments } from '#lib/protocol/generated/GpsInstruments';
 import type { Navigation } from '#lib/protocol/generated/Navigation';
 import type { NavigationTarget } from '#lib/protocol/generated/NavigationTarget';
@@ -100,6 +101,9 @@ function createApp(page: Page) {
     },
     async setAirspaceDistance(value: AirspaceDistance | null) {
       await page.evaluate((value) => window.__updraftFake!.setAirspaceDistance(value), value);
+    },
+    async setInternalGpsStatus(value: InternalGpsStatus | null) {
+      await page.evaluate((value) => window.__updraftFake!.setInternalGpsStatus(value), value);
     },
     async emitNavigation(target: NavigationTarget | null) {
       await this.emit({ topic: 'navigation', value: target && targetNavigation(target) });

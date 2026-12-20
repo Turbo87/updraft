@@ -36,6 +36,20 @@ internal fun needsSessionStart(gps: InternalGpsStatus?, location: Boolean): Bool
     InternalGpsStatus.Running -> false
 }
 
+/**
+ * Returns the state for the pilot, or null if it is not known.
+ *
+ * [lastStart] can be older than the permission. After the pilot allows
+ * location, the state is not known until the next start ends. The page
+ * therefore does not show a problem that the pilot already solved.
+ */
+internal fun currentInternalGps(
+    lastStart: InternalGpsStatus?,
+    location: Boolean
+): InternalGpsStatus? =
+    if (!location) InternalGpsStatus.PermissionDenied
+    else lastStart.takeUnless { it == InternalGpsStatus.PermissionDenied }
+
 internal fun InternalGpsStatus.toJsObject(): JSObject = when (this) {
     InternalGpsStatus.Running -> JSObject().put("status", "running")
     InternalGpsStatus.PermissionDenied -> JSObject().put("status", "permissionDenied")

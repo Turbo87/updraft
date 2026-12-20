@@ -73,3 +73,15 @@ test('shows the values of the other device after a navigation between two device
   await expect(page).toHaveURL(/\/settings\/devices\/1$/);
   await expect(page.getByLabel('Port')).toHaveValue('4353');
 });
+
+test('updates the internal GPS notice when the pilot returns to the app', async ({ page, app }) => {
+  await app.open('/settings');
+  await app.setInternalGpsStatus({ status: 'permissionDenied' });
+  await page.getByRole('link', { name: 'External devices' }).click();
+  await expect(page.getByText('No internal GPS')).toBeVisible();
+
+  await app.setInternalGpsStatus({ status: 'running' });
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+
+  await expect(page.getByText('No internal GPS')).toBeHidden();
+});

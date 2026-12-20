@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { BondedBluetoothDevices } from '#lib/client/bonded-bluetooth-devices.js';
+  import type { InternalGpsStatus } from '#lib/client/internal-gps-status.js';
   import type { ExternalDeviceId } from '#lib/protocol/generated/ExternalDeviceId.js';
   import type { PublishedExternalDevice } from '#lib/protocol/generated/PublishedExternalDevice.js';
 
@@ -10,16 +11,24 @@
   import ResponsiveCard from '#lib/ResponsiveCard.svelte';
   import ScreenScaffold from '#lib/ScreenScaffold.svelte';
   import StatusPill from '#lib/StatusPill.svelte';
+  import InternalGpsNotice from './InternalGpsNotice.svelte';
 
   type DevicesScreenProps = {
     devices: readonly PublishedExternalDevice[];
     initialized: boolean;
     bondedBluetoothDevices: BondedBluetoothDevices;
+    /** Null if the platform has no internal GPS or does not know the state. */
+    internalGps: InternalGpsStatus | null;
     onEnabledChange: (deviceId: ExternalDeviceId, enabled: boolean) => Promise<void>;
   };
 
-  let { devices, initialized, bondedBluetoothDevices, onEnabledChange }: DevicesScreenProps =
-    $props();
+  let {
+    devices,
+    initialized,
+    bondedBluetoothDevices,
+    internalGps,
+    onEnabledChange,
+  }: DevicesScreenProps = $props();
   let pendingDeviceIds = $state.raw<ExternalDeviceId[]>([]);
   let failedDeviceIds = $state.raw<ExternalDeviceId[]>([]);
 
@@ -78,6 +87,7 @@
   backLabel={m.back_to_settings()}
   title={m.external_devices_heading()}
 >
+  <InternalGpsNotice {internalGps} />
   {#if !initialized}
     <div class="loading-state">
       <p class="loading-label">

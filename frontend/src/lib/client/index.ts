@@ -22,6 +22,7 @@ import type { TrailSample } from '#lib/protocol/generated/TrailSample.js';
 import type { Vne } from '#lib/protocol/generated/Vne.js';
 import type { VneLimit } from '#lib/protocol/generated/VneLimit.js';
 import type { BondedBluetoothDevices } from './bonded-bluetooth-devices';
+import type { InternalGpsStatus } from './internal-gps-status';
 
 /**
  * Receives the topics that must appear in one update.
@@ -279,6 +280,8 @@ export interface UpdraftClient {
   addExternalDevice(spec: ConnectionSpec): Promise<ExternalDeviceId>;
   /** Queries the current platform-owned bonded Bluetooth state. */
   getBondedBluetoothDevices(): Promise<BondedBluetoothDevices>;
+  /** Queries the state of the internal GPS. It is null on desktop and while a start is pending. */
+  getInternalGpsStatus(): Promise<InternalGpsStatus | null>;
   /** Replaces one external-device connection specification. */
   editExternalDevice(deviceId: ExternalDeviceId, spec: ConnectionSpec): Promise<void>;
   /** Enables or disables one external device. */

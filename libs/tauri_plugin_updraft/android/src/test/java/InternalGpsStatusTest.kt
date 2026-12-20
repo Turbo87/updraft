@@ -2,6 +2,7 @@ package aero.updraft.mobile
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -56,5 +57,27 @@ class InternalGpsStatusTest {
     @Test
     fun `does not start the session again while the receiver runs`() {
         assertFalse(needsSessionStart(InternalGpsStatus.Running, location = true))
+    }
+
+    @Test
+    fun `reports the last start while location access is unchanged`() {
+        val unavailable = InternalGpsStatus.Unavailable("provider doesn't exist: gps")
+
+        for (lastStart in listOf(InternalGpsStatus.Running, unavailable)) {
+            assertEquals(lastStart, currentInternalGps(lastStart, location = true))
+        }
+    }
+
+    @Test
+    fun `reports missing location access before the first start`() {
+        assertEquals(
+            InternalGpsStatus.PermissionDenied,
+            currentInternalGps(lastStart = null, location = false)
+        )
+    }
+
+    @Test
+    fun `reports no state between a location grant and the next start`() {
+        assertNull(currentInternalGps(InternalGpsStatus.PermissionDenied, location = true))
     }
 }

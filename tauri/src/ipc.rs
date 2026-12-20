@@ -3,7 +3,7 @@ use crate::topic_router::TopicMessage;
 use serde::Serialize;
 use std::sync::Arc;
 use tauri::ipc::Channel;
-use tauri_plugin_updraft::{BondedBluetoothDevices, UpdraftMobileExt};
+use tauri_plugin_updraft::{BondedBluetoothDevices, InternalGpsStatus, UpdraftMobileExt};
 use updraft_core::{
     AddExternalDevice, ChangeSetting, ConnectionSpec, DeleteExternalDevice, EditExternalDevice,
     ExternalDeviceId, InvalidExternalDeviceOrder, ReorderExternalDevices, SetExternalDeviceEnabled,
@@ -53,6 +53,29 @@ pub fn bonded_bluetooth_devices<R: tauri::Runtime>(
     app.updraft_mobile()
         .bonded_bluetooth_devices()
         .map_err(|_| BondedBluetoothDevicesCommandError::QueryFailed)
+}
+
+#[derive(Debug, Serialize, thiserror::Error)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+pub enum InternalGpsStatusCommandError {
+    #[error("internal GPS query failed")]
+    QueryFailed,
+}
+
+/// Returns the state of the internal GPS.
+///
+/// Returns `None` on desktop, and on Android until a session start ends.
+///
+/// # Errors
+///
+/// Fails if the platform plugin cannot answer.
+#[tauri::command]
+pub fn internal_gps_status<R: tauri::Runtime>(
+    app: tauri::AppHandle<R>,
+) -> Result<Option<InternalGpsStatus>, InternalGpsStatusCommandError> {
+    app.updraft_mobile()
+        .internal_gps_status()
+        .map_err(|_| InternalGpsStatusCommandError::QueryFailed)
 }
 
 /// Ends the app at the pilot's request.
@@ -288,6 +311,7 @@ mod tests {
             .plugin(tauri_plugin_updraft::init())
             .invoke_handler(tauri::generate_handler![
                 bonded_bluetooth_devices,
+                internal_gps_status,
                 change_setting,
                 set_navigation_target,
                 set_mac_cready,
@@ -426,6 +450,16 @@ mod tests {
             .expect("the bonded-device query should succeed");
 
         assert_eq!(response, json!({ "status": "unsupported" }));
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn internal_gps_status_is_empty_on_desktop() {
+        let app = app();
+
+        let response = invoke(&app, "internal_gps_status", json!({}))
+            .expect("the internal GPS query should succeed");
+
+        assert_eq!(response, Value::Null);
     }
 
     #[tokio::test(flavor = "multi_thread")]

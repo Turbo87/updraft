@@ -86,7 +86,8 @@ not invalidate a saved Bluetooth configuration.
 
 The Settings interface reports whether bonded Bluetooth devices are
 unsupported, unavailable because permission is denied, unavailable because
-Bluetooth is disabled, or available.
+Bluetooth is disabled, or available. It also reports why internal GNSS does not
+run.
 
 ## Microphone audio in debug recordings
 

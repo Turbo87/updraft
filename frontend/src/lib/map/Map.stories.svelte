@@ -10,6 +10,7 @@
   import { MapState } from '#lib/map-state.svelte.js';
   import { settingsFixture } from '#lib/settings.fixture.js';
   import { TrafficStore } from '#lib/stores/traffic.svelte.js';
+  import { TrailStore } from '#lib/stores/trail.svelte.js';
   import { trafficTarget } from '#lib/traffic.fixture.js';
   import { AIRSPACE_BROWSER_FIXTURE } from './airspace.fixture';
   import { arrivalFixture } from './arrival.fixture';
@@ -99,6 +100,7 @@
     component: Map,
     args: {
       settings: settingsFixture(),
+      trail: new TrailStore(new FakeClient()),
     },
     parameters: { layout: 'fullscreen' },
   });

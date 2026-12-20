@@ -9,7 +9,7 @@ change in the same frame, so the map never mixes tiles of different times.
 -->
 
 <script lang="ts">
-  import type { SatelliteStatus } from '#lib/client/index.js';
+  import type { SatelliteImage } from '#lib/client/index.js';
 
   import { untrack } from 'svelte';
   import { convertFileSrc } from '@tauri-apps/api/core';
@@ -17,9 +17,8 @@ change in the same frame, so the map never mixes tiles of different times.
 
   import { tileCorners } from './satellite-tiles';
 
-  type Image = NonNullable<SatelliteStatus['image']>;
   type Props = {
-    image: Image;
+    image: SatelliteImage;
     testMode: boolean;
   };
 
@@ -57,7 +56,7 @@ change in the same frame, so the map never mixes tiles of different times.
     };
   });
 
-  function sourceId({ unixMilliseconds }: Image, x: number, y: number): string {
+  function sourceId({ unixMilliseconds }: SatelliteImage, x: number, y: number): string {
     return `satellite-${unixMilliseconds}-${x}-${y}`;
   }
 </script>

@@ -13,7 +13,7 @@ use crate::page::Page;
 use crate::tile_coordinates::tile_coordinates;
 use anyhow::Result;
 use eumetview::{Eumetview, is_timeout, is_unreachable};
-use images::{ImageTile, SatelliteImages, TileImage, WantedTiles};
+use images::{ImageTile, SatelliteImages, TileImage, WantedTiles, past_times};
 use serde::Serialize;
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
@@ -24,6 +24,7 @@ use tauri::ipc::Channel;
 use tauri::{AppHandle, Manager};
 use tiles::{Tile, ZOOM, tiles_around, visible_tiles};
 use time::OffsetDateTime;
+use time::error::ComponentRange;
 use tokio::sync::watch;
 use tokio::task::JoinSet;
 use tokio::time::Instant;
@@ -39,12 +40,17 @@ const REFUSED_PAUSE: Duration = Duration::from_secs(60);
 /// The time between two requests for the time of the newest image.
 const CHECK_INTERVAL: Duration = Duration::from_secs(5 * 60);
 
-/// The satellite image that the weather view shows.
+/// The satellite images that the weather view can show.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SatelliteStatus {
-    /// `None` until the first tile has loaded.
+    /// The image that the view shows without a selection, or `None` until the first tile has
+    /// loaded.
     image: Option<ShownImage>,
+    /// The images before `image` that the pilot can select, the oldest one first.
+    ///
+    /// The list has an entry for each time, also without a loaded tile.
+    past_images: Vec<PastImage>,
     /// The reason why no newer tiles load, or `None` without a known problem.
     problem: Option<SatelliteProblem>,
 }
@@ -56,6 +62,26 @@ struct ShownImage {
     unix_milliseconds: i64,
     /// The `x` and `y` coordinates of the loaded tiles at zoom level 7.
     tiles: Vec<[u32; 2]>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct PastImage {
+    #[serde(flatten)]
+    image: ShownImage,
+    /// Why the visible map has gaps, or `None` without a reason to tell the pilot.
+    ///
+    /// Only the selected image has a reason.
+    gaps: Option<Gaps>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+enum Gaps {
+    /// The app loads the missing tiles.
+    Loading,
+    /// The server does not deliver any visible tile of this image.
+    Unavailable,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
@@ -71,6 +97,8 @@ enum SatelliteProblem {
 struct OpenView {
     page: Page,
     viewport: BoundingBox,
+    /// The time of the past image that the pilot selected, or `None` for the newest image.
+    selected: Option<OffsetDateTime>,
 }
 
 /// The loaded images and the inputs that select the tiles.
@@ -128,6 +156,15 @@ impl SatelliteService {
         let view = self.view.borrow();
         let view = view.as_ref().filter(|view| view.page.is_current())?;
         Some(view.viewport)
+    }
+
+    /// Returns the time of the selected past image, or `None` when the view shows the newest image.
+    ///
+    /// After the selected image has left the range of the past images, this is the oldest one.
+    fn selected(&self, now: OffsetDateTime) -> Option<OffsetDateTime> {
+        let selected = self.view.borrow().as_ref()?.selected?;
+        let newest = self.images().shown()?;
+        past_times(newest, now).rfind(|time| *time >= selected)
     }
 }
 
@@ -262,10 +299,7 @@ impl Loader {
         if now >= self.next_check {
             self.start(Request::NewestTime);
         }
-        let Some(newest) = self.newest else {
-            return;
-        };
-        for tile in self.missing_tiles(newest, wanted) {
+        for tile in self.missing_tiles(wanted) {
             if self.running.len() >= MAX_PARALLEL_REQUESTS {
                 break;
             }
@@ -274,25 +308,34 @@ impl Loader {
     }
 
     /// Returns the tiles that the app can request, in the order of their priority.
-    fn missing_tiles(&self, newest: OffsetDateTime, wanted: &WantedTiles) -> Vec<ImageTile> {
+    fn missing_tiles(&self, wanted: &WantedTiles) -> Vec<ImageTile> {
         let is_refused = |time| {
             let mut refused = self.refused.keys();
             refused.any(|request| matches!(request, Request::Tile(tile) if tile.time == time))
         };
+        let now = OffsetDateTime::now_utc();
+        let selected = self.service.selected(now);
         let images = self.service.images();
+        // The pilot waits for the selected image.
+        let selected = selected.map(|time| images.missing_at(time, &wanted.visible));
+        let mut tiles: Vec<_> = selected.into_iter().flatten().collect();
+        let Some(newest) = self.newest else {
+            return tiles;
+        };
         let shown = images.shown();
         let mut missing = images.missing(newest, wanted);
         // The image before the newest one is only a replacement for an image that the server does
         // not deliver.
         let newest_refused = is_refused(newest);
         missing.retain(|tile| tile.time == newest || Some(tile.time) == shown || newest_refused);
+        tiles.extend(missing);
         if *self.background_loading.borrow() {
-            let mut past = images.missing_past(newest, &wanted.ownship, OffsetDateTime::now_utc());
+            let mut past = images.missing_past(newest, &wanted.ownship, now);
             // The server has gaps, so one refused tile delays the complete image.
             past.retain(|tile| !is_refused(tile.time));
-            missing.extend(past);
+            tiles.extend(past);
         }
-        missing
+        tiles
     }
 
     /// Starts a request, unless it already runs or waits for its repetition.
@@ -362,23 +405,56 @@ impl Loader {
     }
 
     fn publish(&self, wanted: WantedTiles, online: bool) {
-        let mut images = self.service.images();
-        images.update(self.newest, &wanted, OffsetDateTime::now_utc());
-        let image = images.shown().map(|time| ShownImage {
+        let now = OffsetDateTime::now_utc();
+        self.service.images().update(self.newest, &wanted, now);
+        let selected = self.service.selected(now);
+        let images = self.service.images();
+        let shown_image = |time: OffsetDateTime| ShownImage {
             unix_milliseconds: time.unix_timestamp() * 1000,
-            tiles: images.shown_tiles().iter().map(|t| [t.x, t.y]).collect(),
+            tiles: images.tiles(time).map(|tile| [tile.x, tile.y]).collect(),
+        };
+        let image = images.shown().map(shown_image);
+        let newest = images.shown().into_iter();
+        let past = newest.flat_map(|newest| past_times(newest, now).rev());
+        let past = past.map(|time| PastImage {
+            image: shown_image(time),
+            gaps: if selected == Some(time) {
+                self.gaps(&images, time, &wanted.visible)
+            } else {
+                None
+            },
         });
+        let past_images = past.collect();
         drop(images);
         let problem = match online {
             true => self.problem,
             false => Some(SatelliteProblem::Offline),
         };
-        let status = SatelliteStatus { image, problem };
+        let status = SatelliteStatus {
+            image,
+            past_images,
+            problem,
+        };
         self.service.status.send_if_modified(|current| {
             let changed = *current != status;
             *current = status;
             changed
         });
+    }
+
+    /// Returns why `visible` tiles of the image of this time are missing.
+    fn gaps(
+        &self,
+        images: &SatelliteImages,
+        time: OffsetDateTime,
+        visible: &[Tile],
+    ) -> Option<Gaps> {
+        let missing = images.missing_at(time, visible);
+        let missing: Vec<_> = missing.map(Request::Tile).collect();
+        if missing.iter().any(|tile| !self.refused.contains_key(tile)) {
+            return Some(Gaps::Loading);
+        }
+        (!missing.is_empty() && missing.len() == visible.len()).then_some(Gaps::Unavailable)
     }
 
     /// Returns when the next request can start without another event.
@@ -423,10 +499,39 @@ pub fn set_satellite_viewport(
     modes: tauri::State<'_, Arc<Modes>>,
 ) -> Result<(), &'static str> {
     let viewport = bounds.map(crate::viewport::viewport).transpose()?;
-    service.view.send_replace(viewport.map(|viewport| OpenView {
-        page: modes.page(),
-        viewport,
-    }));
+    let page = modes.page();
+    service.view.send_modify(|view| {
+        let previous = view.take().filter(|view| view.page.is_current());
+        let selected = previous.and_then(|view| view.selected);
+        *view = viewport.map(|viewport| OpenView {
+            page,
+            viewport,
+            selected,
+        });
+    });
+    Ok(())
+}
+
+/// Selects the past image that the weather view shows, or `None` for the newest image.
+///
+/// The app loads the missing tiles of the selected image. The selection ends when the view closes,
+/// and has no effect while the view is closed.
+///
+/// # Errors
+///
+/// Returns an error if `unix_milliseconds` is not a valid time.
+#[tauri::command]
+pub fn select_satellite_image(
+    unix_milliseconds: Option<i64>,
+    service: tauri::State<'_, Arc<SatelliteService>>,
+) -> Result<(), &'static str> {
+    let selected = unix_milliseconds.map(image_time).transpose();
+    let selected = selected.map_err(|_| "Invalid time of the satellite image")?;
+    service.view.send_modify(|view| {
+        if let Some(view) = view {
+            view.selected = selected;
+        }
+    });
     Ok(())
 }
 
@@ -456,11 +561,14 @@ pub fn satellite_resource_response<R: tauri::Runtime>(
 
 fn image_tile(path: &str) -> Option<ImageTile> {
     let (time, coordinates) = path.split_once('/')?;
-    let time = time.parse::<i64>().ok()? / 1000;
-    let time = OffsetDateTime::from_unix_timestamp(time).ok()?;
+    let time = image_time(time.parse().ok()?).ok()?;
     let [z, x, y] = tile_coordinates(coordinates)?;
     let tile = Tile { x, y };
     (z == ZOOM).then_some(ImageTile { time, tile })
+}
+
+fn image_time(unix_milliseconds: i64) -> Result<OffsetDateTime, ComponentRange> {
+    OffsetDateTime::from_unix_timestamp(unix_milliseconds / 1000)
 }
 
 #[cfg(test)]

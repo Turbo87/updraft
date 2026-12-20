@@ -114,7 +114,20 @@ fn open(service: &SatelliteService, modes: &Modes) {
     service.view.send_replace(Some(OpenView {
         page: modes.page(),
         viewport: assert_ok!(viewport([9., 50., 9.5, 50.5])),
+        selected: None,
     }));
+}
+
+fn select(service: &SatelliteService, time: OffsetDateTime) {
+    let select = |view: &mut Option<OpenView>| assert_some!(view.as_mut()).selected = Some(time);
+    service.view.send_modify(select);
+}
+
+/// Returns the past image of this time.
+fn past_image(status: &SatelliteStatus, time: OffsetDateTime) -> Option<&PastImage> {
+    let unix_milliseconds = time.unix_timestamp() * 1000;
+    let mut images = status.past_images.iter();
+    images.find(|past| past.image.unix_milliseconds == unix_milliseconds)
 }
 
 async fn send_position(driver: &DriverHandle) {
@@ -171,7 +184,7 @@ async fn loads_the_newest_image_for_the_visible_map() {
 
     let expected = SatelliteStatus {
         image: image(NEWEST),
-        problem: None,
+        ..SatelliteStatus::default()
     };
     assert_eq!(status, expected);
     let request = assert_some!(requests.recv().await);
@@ -194,7 +207,7 @@ async fn loads_the_tiles_around_the_ownship_while_the_view_is_closed() {
     send_position(modes.normal()).await;
     wait_until_complete(&service, NEWEST).await;
 
-    let mut tiles = service.images().shown_tiles();
+    let mut tiles = service.images().tiles(NEWEST).collect::<Vec<_>>();
     let mut expected = tiles_around(OWNSHIP);
     tiles.sort_unstable();
     expected.sort_unstable();
@@ -236,11 +249,14 @@ async fn loads_the_images_of_the_past_2_hours_after_the_newest_one() {
     let (service, modes) = start(eumetview, &network, &directory);
 
     send_position(modes.normal()).await;
-    wait_until_complete(&service, newest - IMAGE_INTERVAL * 8).await;
+    wait_until_complete(&service, newest - IMAGE_INTERVAL * 12).await;
 
     let times = service.images().times();
-    let expected = [8, 7, 6, 5, 4, 3, 2, 0].map(|index| (newest - IMAGE_INTERVAL * index, true));
-    assert!(times.ends_with(&expected), "{times:?}");
+    let expected = [12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 0];
+    assert_eq!(
+        times,
+        expected.map(|index| (newest - IMAGE_INTERVAL * index, true))
+    );
     let status = service.status.borrow().clone();
     assert_eq!(
         status.image.map(|image| image.unix_milliseconds),
@@ -288,6 +304,122 @@ async fn loads_no_past_images_when_background_loading_is_off() {
 
     tokio::time::sleep(Duration::from_millis(200)).await;
     assert_eq!(service.images().times(), [(newest, true)]);
+
+    // The pilot waits for a selected image, so it loads without the setting.
+    let selected = newest - IMAGE_INTERVAL * 4;
+    select(&service, selected);
+    let status = wait_for(&service, |status| {
+        past_image(status, selected).is_some_and(|past| !past.image.tiles.is_empty())
+    });
+    let status = status.await;
+    let expected = PastImage {
+        image: assert_some!(image(selected)),
+        gaps: None,
+    };
+    assert_eq!(past_image(&status, selected), Some(&expected));
+    assert_eq!(status.past_images.len(), 12);
+    assert_eq!(
+        status.image.map(|image| image.unix_milliseconds),
+        Some(newest.unix_timestamp() * 1000)
+    );
+    assert_eq!(
+        service.images().times(),
+        [(selected, false), (newest, true)]
+    );
+}
+
+#[tokio::test]
+async fn loads_the_selected_image_before_the_newest_one() {
+    let newest = recent_time();
+    let service = Arc::new(assert_ok!(SatelliteService::new()));
+    let modes = modes(driver());
+    let network = watch::Sender::new(NetworkState::Unknown);
+    let mut loader = Loader::new(
+        service.clone(),
+        modes.normal(),
+        network.subscribe(),
+        PathBuf::new(),
+    );
+    loader.newest = Some(newest);
+    let [visible, shown_only] = [43, 44].map(|y| Tile { x: 67, y });
+    let image = TileImage {
+        media_type: "image/jpeg".into(),
+        bytes: b"tile".to_vec(),
+    };
+    let shown = ImageTile {
+        time: newest,
+        tile: shown_only,
+    };
+    service.images().insert(shown, image);
+    let wanted = WantedTiles {
+        ownship: vec![],
+        visible: vec![visible],
+    };
+    service.images().update(Some(newest), &wanted, newest);
+    open(&service, &modes);
+    let selected = newest - IMAGE_INTERVAL * 3;
+    select(&service, selected);
+
+    let missing = loader.missing_tiles(&wanted);
+
+    let times: Vec<_> = missing.iter().map(|tile| tile.time).collect();
+    assert_eq!(times, [selected, newest]);
+}
+
+#[tokio::test]
+async fn reports_the_gaps_of_the_selected_image() {
+    let newest = recent_time();
+    let selected = newest - IMAGE_INTERVAL;
+    let (eumetview, _requests) = image_server(newest, Some((selected, 502))).await;
+    let directory = assert_ok!(tempfile::tempdir());
+    let network = watch::Sender::new(NetworkState::Unknown);
+    let (service, modes) = start(eumetview, &network, &directory);
+    open(&service, &modes);
+    let status = wait_for(&service, |status| status.image.is_some()).await;
+    assert_eq!(assert_some!(past_image(&status, selected)).gaps, None);
+
+    select(&service, selected);
+    let gaps = |status: &SatelliteStatus| past_image(status, selected).and_then(|past| past.gaps);
+    let status = wait_for(&service, |status| gaps(status) == Some(Gaps::Unavailable)).await;
+    assert_eq!(status.problem, None);
+
+    // Without a network, the tiles of the next image stay missing.
+    network.send_replace(NetworkState::Unavailable);
+    select(&service, newest - IMAGE_INTERVAL * 2);
+    let next = |status: &SatelliteStatus| {
+        past_image(status, newest - IMAGE_INTERVAL * 2).and_then(|past| past.gaps)
+    };
+    let status = wait_for(&service, |status| next(status) == Some(Gaps::Loading)).await;
+    assert_eq!(gaps(&status), None);
+}
+
+#[tokio::test]
+async fn an_old_selection_moves_to_the_oldest_past_image() {
+    let service = assert_ok!(SatelliteService::new());
+    let tile = Tile { x: 67, y: 43 };
+    let image = TileImage {
+        media_type: "image/jpeg".into(),
+        bytes: b"tile".to_vec(),
+    };
+    let time = NEWEST;
+    service.images().insert(ImageTile { time, tile }, image);
+    let wanted = WantedTiles::default();
+    service.images().update(Some(NEWEST), &wanted, NEWEST);
+    open(&service, &modes(driver()));
+    assert_eq!(service.selected(NEWEST), None);
+
+    let oldest = NEWEST - IMAGE_INTERVAL * 12;
+    for (time, expected) in [
+        (NEWEST, None),
+        (NEWEST - IMAGE_INTERVAL, Some(NEWEST - IMAGE_INTERVAL)),
+        (oldest, Some(oldest)),
+        (oldest - IMAGE_INTERVAL, Some(oldest)),
+    ] {
+        select(&service, time);
+        assert_eq!(service.selected(NEWEST), expected, "{time}");
+    }
+    // All past images are older than 3 hours.
+    assert_eq!(service.selected(NEWEST + time::Duration::hours(3)), None);
 }
 
 #[tokio::test]
@@ -379,6 +511,7 @@ async fn shows_the_stored_image_without_a_network_after_a_restart() {
     let expected = SatelliteStatus {
         image: image(NEWEST),
         problem: Some(SatelliteProblem::Offline),
+        ..SatelliteStatus::default()
     };
     assert_eq!(status, expected);
     let tile = Tile { x: 67, y: 43 };
@@ -411,7 +544,10 @@ async fn the_viewport_command_opens_and_closes_the_view() {
         tauri::test::mock_builder()
             .manage(service.clone())
             .manage(modes(driver()))
-            .invoke_handler(tauri::generate_handler![set_satellite_viewport])
+            .invoke_handler(tauri::generate_handler![
+                select_satellite_image,
+                set_satellite_viewport
+            ])
             .build(tauri::test::mock_context(tauri::test::noop_assets()))
     );
     let command = "set_satellite_viewport";
@@ -419,8 +555,33 @@ async fn the_viewport_command_opens_and_closes_the_view() {
     assert_eq!(service.viewport(), None);
     assert_ok!(invoke(&app, command, json!({ "bounds": [0, 0, 1, 1] })));
     assert_some!(service.viewport());
+
+    let selected = || {
+        service
+            .view
+            .borrow()
+            .as_ref()
+            .and_then(|view| view.selected)
+    };
+    let select = |time: serde_json::Value| {
+        invoke(
+            &app,
+            "select_satellite_image",
+            json!({ "unixMilliseconds": time }),
+        )
+    };
+    assert_ok!(select(json!(NEWEST.unix_timestamp() * 1000)));
+    assert_err!(select(json!(i64::MAX)));
+    assert_ok!(invoke(&app, command, json!({ "bounds": [0, 0, 2, 2] })));
+    assert_eq!(selected(), Some(NEWEST));
+    assert_ok!(select(json!(null)));
+    assert_eq!(selected(), None);
+
+    assert_ok!(select(json!(NEWEST.unix_timestamp() * 1000)));
     assert_ok!(invoke(&app, command, json!({ "bounds": null })));
     assert_eq!(service.viewport(), None);
+    assert_ok!(invoke(&app, command, json!({ "bounds": [0, 0, 1, 1] })));
+    assert_eq!(selected(), None);
 }
 
 #[test]

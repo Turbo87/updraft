@@ -60,6 +60,9 @@ test('shows the satellite image and restores the flight map', async ({ page, app
     (unixMilliseconds) =>
       window.__updraftFake!.emitSatellite({
         image: { unixMilliseconds, tiles: [[66, 42]] },
+        pastImages: [
+          { unixMilliseconds: unixMilliseconds - 600_000, tiles: [[66, 42]], gaps: null },
+        ],
         problem: null,
       }),
     unixMilliseconds,
@@ -69,11 +72,24 @@ test('shows the satellite image and restores the flight map', async ({ page, app
   let layers = () => page.evaluate(() => window.__updraftApp!.mapState.map!.getLayersOrder());
   await expect.poll(layers).toContain(`satellite-${unixMilliseconds}-66-42`);
 
+  let past = unixMilliseconds - 600_000;
+  let pastTime = `${new Date(past).toISOString().slice(11, 16)} UTC`;
+  let slider = page.getByRole('slider', { name: 'Time of the satellite image' });
+  await slider.fill('0');
+  await expect(page.getByRole('status')).toContainText(pastTime);
+  let selected = () => page.evaluate(() => window.__updraftFake!.selectedSatelliteImage);
+  await expect.poll(selected).toBe(past);
+  await expect.poll(layers).toContain(`satellite-${past}-66-42`);
+  await expect.poll(layers).not.toContain(`satellite-${unixMilliseconds}-66-42`);
+
   await page.getByRole('button', { name: 'Close weather' }).click();
   await expect(infoboxes).toBeVisible();
   await expect.poll(() => camera(page)).toEqual(before);
   await expect.poll(viewport).toBeNull();
-  await expect.poll(layers).not.toContain(`satellite-${unixMilliseconds}-66-42`);
+  await expect.poll(layers).not.toContain(`satellite-${past}-66-42`);
+
+  await openFromMenu(page);
+  await expect(slider).toHaveValue('1');
 });
 
 test('restores a map that does not follow the ownship', async ({ page, app }) => {

@@ -238,8 +238,8 @@ The shell owns the files that the app downloads, and their storage, requests, an
 - `satellite` loads the [satellite images](product/weather.md#satellite-images) and stores them in
   `satellite.sqlite` in the app data directory. A setting selects whether it also loads images while
   the weather view is closed. It serves the loaded tiles from memory under
-  `updraft://localhost/satellite/`. A separate status channel tells the frontend which image to show
-  and which tiles it has.
+  `updraft://localhost/satellite/`. A separate status channel tells the frontend which images it can
+  show and which tiles they have.
 
 These rules apply to the basemaps and the terrain:
 

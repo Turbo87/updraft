@@ -207,10 +207,12 @@ export class FakeClient implements UpdraftClient {
   #enrouteDownloads: EnrouteDownloadStatus[] = [];
   #enrouteDownloadsListeners = new Set<(status: EnrouteDownloadStatus[]) => void>();
 
-  #satellite: SatelliteStatus = { image: null, problem: null };
+  #satellite: SatelliteStatus = { image: null, pastImages: [], problem: null };
   #satelliteListeners = new Set<(status: SatelliteStatus) => void>();
   /** The visible part of the weather view, or `null` while it is closed. */
   satelliteViewport: MapViewport | null = null;
+  /** The Unix milliseconds of the selected past satellite image, or `null` for the newest one. */
+  selectedSatelliteImage: number | null = null;
   #terrain: TerrainStatus = { generation: 0, sources: [] };
   #terrainListeners = new Set<(status: TerrainStatus) => void>();
 
@@ -377,6 +379,11 @@ export class FakeClient implements UpdraftClient {
 
   async setSatelliteViewport(bounds: MapViewport | null): Promise<void> {
     this.satelliteViewport = bounds;
+    if (!bounds) this.selectedSatelliteImage = null;
+  }
+
+  async selectSatelliteImage(unixMilliseconds: number | null): Promise<void> {
+    this.selectedSatelliteImage = unixMilliseconds;
   }
 
   subscribeArrivals(

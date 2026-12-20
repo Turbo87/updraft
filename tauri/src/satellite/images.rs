@@ -6,12 +6,20 @@ use time::{Duration, OffsetDateTime};
 pub const IMAGE_INTERVAL: Duration = Duration::minutes(10);
 /// The app deletes images that are older than this.
 const MAX_AGE: Duration = Duration::hours(3);
+/// The number of past images that the pilot can select. They cover 2 hours.
+const PAST_IMAGES: i32 = 12;
 
-/// The app loads past images until this age in the background. The age is less than [`MAX_AGE`],
-/// because the app would otherwise delete these images and load them again.
-const MAX_PAST_AGE: Duration = Duration::hours(2);
-/// Limits the number of past images when the system clock is wrong.
-const MAX_PAST_IMAGES: i32 = 12;
+/// Returns the times of the past images that the pilot can select, the newest one first.
+///
+/// These are the images from the 2 hours before the image of the time `newest`, without the images
+/// that the app deletes because of their age.
+pub fn past_times(
+    newest: OffsetDateTime,
+    now: OffsetDateTime,
+) -> impl DoubleEndedIterator<Item = OffsetDateTime> {
+    let times = (1..=PAST_IMAGES).map(move |index| newest - IMAGE_INTERVAL * index);
+    times.filter(move |time| now - *time <= MAX_AGE)
+}
 
 /// One tile of the satellite image of one time.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -98,13 +106,10 @@ impl SatelliteImages {
         self.images.keys().next_back().copied()
     }
 
-    /// The loaded tiles of the shown image.
-    pub fn shown_tiles(&self) -> Vec<Tile> {
-        let image = self.shown.and_then(|time| self.images.get(&time));
-        image
-            .into_iter()
-            .flat_map(|image| image.tiles.keys().copied())
-            .collect()
+    /// The loaded tiles of the image of this time.
+    pub fn tiles(&self, time: OffsetDateTime) -> impl Iterator<Item = Tile> {
+        let image = self.images.get(&time).into_iter();
+        image.flat_map(|image| image.tiles.keys().copied())
     }
 
     pub fn get(&self, ImageTile { time, tile }: ImageTile) -> Option<&TileImage> {
@@ -195,6 +200,16 @@ impl SatelliteImages {
         missing
     }
 
+    /// Returns the missing `tiles` of the image of this time, in the same order.
+    pub fn missing_at(
+        &self,
+        time: OffsetDateTime,
+        tiles: &[Tile],
+    ) -> impl Iterator<Item = ImageTile> {
+        let tiles = tiles.iter().map(move |&tile| ImageTile { time, tile });
+        tiles.filter(|tile| self.get(*tile).is_none())
+    }
+
     /// Returns the missing `tiles` of the images before `newest`, the newest image first.
     pub fn missing_past(
         &self,
@@ -202,10 +217,8 @@ impl SatelliteImages {
         tiles: &[Tile],
         now: OffsetDateTime,
     ) -> Vec<ImageTile> {
-        let times = (1..=MAX_PAST_IMAGES).map(|index| newest - IMAGE_INTERVAL * index);
-        let times = times.filter(|time| now - *time <= MAX_PAST_AGE);
-        let past = times.flat_map(|time| tiles.iter().map(move |&tile| ImageTile { time, tile }));
-        past.filter(|tile| self.get(*tile).is_none()).collect()
+        let past = past_times(newest, now);
+        past.flat_map(|time| self.missing_at(time, tiles)).collect()
     }
 }
 
@@ -247,7 +260,7 @@ mod tests {
         insert(&mut images, NEW, NEAR);
         images.update(Some(NEW), &wanted(), NOW);
         assert_some_eq!(images.shown(), OLD);
-        assert_eq!(images.shown_tiles(), [NEAR]);
+        assert!(images.tiles(OLD).eq([NEAR]));
 
         insert(&mut images, NEW, VISIBLE);
         images.update(Some(NEW), &wanted(), NOW);
@@ -372,7 +385,7 @@ mod tests {
     }
 
     #[test]
-    fn loads_the_past_images_up_to_an_age_of_2_hours() {
+    fn loads_12_past_images_up_to_an_age_of_3_hours() {
         let mut images = SatelliteImages::default();
         insert(&mut images, OLD, NEAR);
         let missing = |now| -> Vec<_> {
@@ -381,11 +394,9 @@ mod tests {
         };
         let before = OLD - IMAGE_INTERVAL;
         let expected = [(OLD, VISIBLE), (before, NEAR), (before, VISIBLE)];
-        assert_eq!(missing(before + MAX_PAST_AGE), expected);
-        assert_eq!(missing(NEW + MAX_PAST_AGE), []);
-
-        // The system clock is wrong.
-        assert_eq!(missing(OLD - Duration::days(1)).len(), 12 * 2 - 1);
+        assert_eq!(missing(before + MAX_AGE), expected);
+        assert_eq!(missing(NEW + MAX_AGE), []);
+        assert_eq!(missing(NOW).len(), 12 * 2 - 1);
     }
 
     #[test]

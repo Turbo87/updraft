@@ -1,4 +1,4 @@
-<!-- The weather view. It shows the newest satellite image on the zoomed-out flight map. -->
+<!-- The weather view. It shows a satellite image on the zoomed-out flight map. -->
 <script lang="ts">
   import type { SatelliteStatus } from '#lib/client/index.js';
 
@@ -11,15 +11,20 @@
   import { reportViewport } from '#lib/map-viewport.js';
   import { getLocale } from '#lib/paraglide/runtime.js';
   import { zoomOut } from './camera';
+  import { selectableImages, shownImage } from './images';
   import WeatherControls from './WeatherControls.svelte';
 
   const { client, mapState, replay } = getAppContext();
 
-  let status = $state.raw<SatelliteStatus>({ image: null, problem: null });
+  let status = $state.raw<SatelliteStatus>({ image: null, pastImages: [], problem: null });
+  /** The time of the selected past image in Unix milliseconds, or `null` for the newest image. */
+  let selected = $state<number | null>(null);
   let now = $state(Date.now());
+  const images = $derived(selectableImages(status));
+  const image = $derived(shownImage(images, selected));
 
   $effect.pre(() => {
-    mapState.satelliteImage = status.image;
+    mapState.satelliteImage = image ?? null;
   });
 
   onMount(() => {
@@ -28,7 +33,7 @@
       (update) => (status = update),
       (error) => {
         console.warn('Could not subscribe to the satellite status', error);
-        status = { image: null, problem: 'unavailable' };
+        status = { image: null, pastImages: [], problem: 'unavailable' };
       },
     );
     return () => {
@@ -62,6 +67,21 @@
       .setSatelliteViewport(bounds)
       .catch((error: unknown) => console.warn('Could not update the satellite viewport', error));
   }
+
+  function loadSelected() {
+    client
+      .selectSatelliteImage(selected)
+      .catch((error: unknown) => console.warn('Could not select the satellite image', error));
+  }
 </script>
 
-<WeatherControls {status} {now} locale={getLocale()} onClose={() => void closeControlSheet()} />
+<WeatherControls
+  {images}
+  {image}
+  problem={status.problem}
+  {now}
+  locale={getLocale()}
+  onSelect={(time) => (selected = time)}
+  onRelease={loadSelected}
+  onClose={() => void closeControlSheet()}
+/>

@@ -70,7 +70,7 @@ pub struct Core {
     pinned_targets: crate::pinned_targets::PinnedTargets,
     recent_targets: Vec<crate::NavigationTarget>,
     task: crate::task::TaskState,
-    task_fix: Option<crate::ownship::Selected<GpsSnapshot>>,
+    observed_fix: Option<crate::ownship::Selected<GpsSnapshot>>,
     task_save_failed: bool,
     recorder: crate::recording::FlightRecorder,
     flight_boundary_question: Option<crate::FlightBoundaryQuestion>,
@@ -153,7 +153,7 @@ impl Core {
             pinned_targets: Default::default(),
             recent_targets: Vec::new(),
             task: Default::default(),
-            task_fix: None,
+            observed_fix: None,
             task_save_failed: false,
             recorder: Default::default(),
             flight_boundary_question: None,
@@ -211,7 +211,6 @@ impl Core {
         let mut update = input.apply_to(self, at);
         update.effects.extend(self.hide_own_traffic(at));
         self.navigation_at = self.navigation_at.max(at);
-        self.update_task();
         if let Some(crate::NavigationTarget::Traffic { id }) = self.navigation_target
             && let Some(report) = self.traffic.navigation_observation(id, &self.flarmnet, at)
         {
@@ -463,9 +462,6 @@ impl Core {
         }
 
         self.reevaluate_flight_data(at);
-        // The recorder can reset the fusion, so it sees the fix before the
-        // instruments are compared.
-        self.update_task();
         let after = self.instruments();
         if after == before {
             return Vec::new();
@@ -652,8 +648,11 @@ impl Core {
             }
             _ => {}
         }
-        if position_updated && let Some(fix) = self.gps_candidate(at) {
-            self.observe_task_fix(fix);
+        if position_updated
+            && let Some(fix) = self.gps_candidate(at)
+            && fix.source == SourceId::External(device_id)
+        {
+            self.observe_fix(fix);
         }
     }
 
@@ -719,6 +718,8 @@ impl Core {
             let meters = distance.as_meters();
             self.ask(crate::FlightBoundaryQuestion::PositionJump { meters });
         }
+        // A new recording resets the fusion, so the recorder sees the fix first.
+        self.observe_selected_fix();
         self.sensor_fusion.update(FusionInputs {
             gps: self.gps,
             true_airspeed: self.true_airspeed,

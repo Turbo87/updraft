@@ -14,25 +14,27 @@ use crate::topic::Topic;
 use crate::{Engine, GlidePerformance, Load, Qnh};
 
 impl Core {
-    pub(super) fn update_task(&mut self) {
+    /// Observes the selected fix if it is new.
+    ///
+    /// Each tick selects the same fix again, and its other values can change or expire meanwhile.
+    /// Only the source, the ingest time, and the position identify the fix.
+    pub(super) fn observe_selected_fix(&mut self) {
         let DomainState::Current(fix) = self.gps else {
             return;
         };
-        if self.task_fix.is_some_and(|previous| {
+        if self.observed_fix.is_some_and(|previous| {
             previous.source == fix.source
                 && previous.ingested_at == fix.ingested_at
                 && previous.value.position == fix.value.position
         }) {
             return;
         }
-        self.observe_task_fix(fix);
+        self.observe_fix(fix);
     }
 
-    pub(super) fn observe_task_fix(&mut self, fix: crate::ownship::Selected<GpsSnapshot>) {
-        if self.task_fix == Some(fix) {
-            return;
-        }
-        self.task_fix = Some(fix);
+    /// Passes a new fix of the selected source to the recorder and the task.
+    pub(super) fn observe_fix(&mut self, fix: crate::ownship::Selected<GpsSnapshot>) {
+        self.observed_fix = Some(fix);
         let Some(utc) = self.fix_utc(fix) else {
             return;
         };

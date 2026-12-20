@@ -1,6 +1,7 @@
 import { execFileSync } from 'node:child_process';
 
 import { paraglideVitePlugin } from '@inlang/paraglide-js';
+import { storybookTest } from '@storybook/addon-vitest/vitest-plugin';
 import adapter from '@sveltejs/adapter-static';
 import { sveltekit } from '@sveltejs/kit/vite';
 import { playwright } from '@vitest/browser-playwright';
@@ -78,6 +79,22 @@ export default defineConfig({
           exclude: ['src/lib/server/**'],
         },
       },
+
+      // `storybookTest()` loads the complete Storybook configuration. The function delays this
+      // until Vitest sets up the project, because a test that imports this file must not load
+      // Storybook. Loaded in a test worker, Storybook breaks the assertion count of the test.
+      async () => ({
+        extends: './vite.config.ts',
+        plugins: [await storybookTest()],
+        test: {
+          name: 'storybook',
+          browser: {
+            enabled: true,
+            provider: playwright(),
+            instances: [{ browser: 'chromium', headless: true }],
+          },
+        },
+      }),
 
       {
         extends: './vite.config.ts',

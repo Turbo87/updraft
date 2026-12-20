@@ -11,7 +11,8 @@
     "check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
     "check:watch": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --watch",
     "test:unit": "vitest",
-    "test": "vitest --run",
+    "test": "vitest --run --project '!storybook'",
+    "test:storybook": "vitest --run --project storybook",
     "storybook": "storybook dev -p 6006 --disable-telemetry",
     "build-storybook": "storybook build --disable-telemetry"
   },
@@ -33,6 +34,7 @@
     "@maplibre/maplibre-gl-style-spec": "27.6.0",
     "@storybook/addon-a11y": "11.0.7",
     "@storybook/addon-docs": "11.0.7",
+    "@storybook/addon-vitest": "11.0.7",
     "@storybook/sveltekit": "11.0.7",
     "@sveltejs/adapter-static": "4.0.1",
     "@sveltejs/kit": "3.5.3",

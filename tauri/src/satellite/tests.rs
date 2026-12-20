@@ -21,13 +21,16 @@ const OWNSHIP: LatLon = LatLon {
     longitude_degrees: 9.5,
 };
 
-/// Answers the requests for which `answer` returns a status, a media type, and a body.
+/// Answers the requests with the status, the media type, and the body that `answer` returns.
+///
+/// A request with the status 0 gets no answer.
 async fn server(
     answer: impl Fn(&str) -> (u16, &'static str, &'static str) + Send + 'static,
 ) -> Eumetview {
     let listener = assert_ok!(TcpListener::bind("127.0.0.1:0").await);
     let url = format!("http://{}", assert_ok!(listener.local_addr()));
     tokio::spawn(async move {
+        let mut unanswered = Vec::new();
         loop {
             let (mut stream, _) = assert_ok!(listener.accept().await);
             let mut request = Vec::new();
@@ -36,6 +39,10 @@ async fn server(
             }
             let request = assert_ok!(String::from_utf8(request));
             let (status, media_type, body) = answer(assert_some!(request.lines().next()));
+            if status == 0 {
+                unanswered.push(stream);
+                continue;
+            }
             let length = body.len();
             let response = format!(
                 "HTTP/1.1 {status} Response\r\nContent-Type: {media_type}\r\nContent-Length: {length}\r\nConnection: close\r\n\r\n{body}"
@@ -54,23 +61,25 @@ const CAPABILITIES: (u16, &str, &str) = (
 
 /// Answers all requests, and returns their request lines.
 ///
-/// The newest image has the time `newest`. The server does not deliver the image of the time
-/// `refused`.
+/// The newest image has the time `newest`. For the image of the time in `refused`, the server
+/// answers with the status in `refused`.
 async fn image_server(
     newest: OffsetDateTime,
-    refused: Option<OffsetDateTime>,
+    refused: Option<(OffsetDateTime, u16)>,
 ) -> (Eumetview, UnboundedReceiver<String>) {
     let (sender, requests) = unbounded_channel();
     let newest = assert_ok!(newest.format(&Rfc3339));
     let capabilities = format!(r#"<Dimension name="time" default="{newest}" units="ISO8601">"#);
     let capabilities: &str = capabilities.leak();
-    let refused = refused.map(|time| assert_ok!(time.format(&Rfc3339)));
+    let refused = refused.map(|(time, status)| (assert_ok!(time.format(&Rfc3339)), status));
     let eumetview = server(move |request| {
         let _ = sender.send(request.to_owned());
         if request.contains("GetCapabilities") {
             (200, "text/xml", capabilities)
-        } else if refused.as_ref().is_some_and(|time| request.contains(time)) {
-            (502, "text/html", "")
+        } else if let Some((time, status)) = &refused
+            && request.contains(time)
+        {
+            (*status, "text/html", "")
         } else {
             (200, "image/jpeg", "tile")
         }
@@ -221,7 +230,7 @@ fn recent_time() -> OffsetDateTime {
 async fn loads_the_images_of_the_past_2_hours_after_the_newest_one() {
     let newest = recent_time();
     let refused = newest - IMAGE_INTERVAL;
-    let (eumetview, mut requests) = image_server(newest, Some(refused)).await;
+    let (eumetview, mut requests) = image_server(newest, Some((refused, 502))).await;
     let directory = assert_ok!(tempfile::tempdir());
     let network = watch::Sender::new(NetworkState::Unknown);
     let (service, modes) = start(eumetview, &network, &directory);
@@ -244,6 +253,22 @@ async fn loads_the_images_of_the_past_2_hours_after_the_newest_one() {
         refused_requests += usize::from(request.contains(&refused));
     }
     assert_le!(refused_requests, MAX_PARALLEL_REQUESTS);
+}
+
+#[tokio::test]
+async fn a_past_image_without_an_answer_does_not_stop_the_other_images() {
+    let newest = recent_time();
+    let silent = (newest - IMAGE_INTERVAL, 0);
+    let (mut eumetview, _requests) = image_server(newest, Some(silent)).await;
+    eumetview.timeout = Duration::from_secs(1);
+    let directory = assert_ok!(tempfile::tempdir());
+    let network = watch::Sender::new(NetworkState::Unknown);
+    let (service, modes) = start(eumetview, &network, &directory);
+
+    send_position(modes.normal()).await;
+    wait_until_complete(&service, newest - IMAGE_INTERVAL * 2).await;
+
+    assert_eq!(service.status.borrow().problem, None);
 }
 
 #[tokio::test]

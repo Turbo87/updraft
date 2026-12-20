@@ -12,7 +12,7 @@ use crate::modes::Modes;
 use crate::page::Page;
 use crate::tile_coordinates::tile_coordinates;
 use anyhow::Result;
-use eumetview::{Eumetview, is_unreachable};
+use eumetview::{Eumetview, is_timeout, is_unreachable};
 use images::{ImageTile, SatelliteImages, TileImage, WantedTiles};
 use serde::Serialize;
 use std::collections::{HashMap, HashSet};
@@ -335,12 +335,16 @@ impl Loader {
                 }
             }
             Err(error) => {
-                let problem = if is_unreachable(&error) {
+                let past = matches!(request, Request::Tile(tile) if Some(tile.time) < self.newest);
+                // EUMETView can need more than a minute for a tile of a past image, while it answers
+                // the other requests immediately.
+                let slow = past && is_timeout(&error);
+                let problem = if is_unreachable(&error) && !slow {
                     self.paused_until = now + UNREACHABLE_PAUSE;
                     SatelliteProblem::Offline
                 } else {
                     self.refused.insert(request, now + REFUSED_PAUSE);
-                    if matches!(request, Request::Tile(tile) if Some(tile.time) < self.newest) {
+                    if past {
                         tracing::debug!(?error, ?request, "Could not load older satellite image");
                         return;
                     }

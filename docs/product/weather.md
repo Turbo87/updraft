@@ -112,10 +112,11 @@ a 20-second timeout and a 1 MiB limit for the decompressed response.
 The requests pause while the [network state](../architecture.md#network-state) is unavailable, and
 resume immediately when the network returns. After a failed connection, they pause for 10 seconds.
 After an HTTP error or an answer that is not an image, the shell repeats the request after one
-minute. If the server does not deliver the newest image and the view shows no image, the shell loads
-the image before it. If the server does not deliver a tile of a past image, the shell loads the other
-past images first.
+minute. The same applies to a timeout for a tile of an image before the newest one, because
+EUMETView can need more than a minute for such a tile. If the server does not deliver the newest
+image and the view shows no image, the shell loads the image before it. If the server does not
+deliver a tile of a past image, the shell loads the other past images first.
 
-The shell logs the first failure as a warning. An HTTP error for an image before the newest one is
-not a warning, because EUMETView does not have the images of all times. The About page credits
-EUMETSAT.
+The shell logs the first failure as a warning. An HTTP error or a timeout for an image before the
+newest one is not a warning, because EUMETView does not have the images of all times. The About page
+credits EUMETSAT.

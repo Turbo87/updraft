@@ -18,6 +18,8 @@ const TILE_SIZE: u32 = 512;
 pub struct Eumetview {
     client: reqwest::Client,
     url: String,
+    /// The maximum duration of a request.
+    pub timeout: Duration,
 }
 
 impl Eumetview {
@@ -26,8 +28,13 @@ impl Eumetview {
     }
 
     pub fn with_url(url: String) -> Result<Self> {
-        let client = crate::http::client().timeout(REQUEST_TIMEOUT).build()?;
-        Ok(Self { client, url })
+        let client = crate::http::client().build()?;
+        let timeout = REQUEST_TIMEOUT;
+        Ok(Self {
+            client,
+            url,
+            timeout,
+        })
     }
 
     /// Requests the time of the newest image.
@@ -63,7 +70,8 @@ impl Eumetview {
 
     /// Returns the media type and the body of a successful response.
     async fn get(&self, url: String) -> Result<(String, Vec<u8>)> {
-        let response = self.client.get(url).send().await?.error_for_status()?;
+        let request = self.client.get(url).timeout(self.timeout);
+        let response = request.send().await?.error_for_status()?;
         let media_type = response.headers().get(CONTENT_TYPE);
         let media_type = media_type.context("EUMETView response has no media type")?;
         let media_type = media_type.to_str()?.to_owned();
@@ -77,6 +85,12 @@ impl Eumetview {
 pub fn is_unreachable(error: &anyhow::Error) -> bool {
     let error = error.downcast_ref::<reqwest::Error>();
     error.is_some_and(|error| error.status().is_none())
+}
+
+/// Returns whether a request had no complete response in time.
+pub fn is_timeout(error: &anyhow::Error) -> bool {
+    let error = error.downcast_ref::<reqwest::Error>();
+    error.is_some_and(reqwest::Error::is_timeout)
 }
 
 /// Reads the default of the time dimension, which is the newest time.

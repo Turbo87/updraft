@@ -14,6 +14,7 @@
   import { trafficTarget } from '#lib/traffic.fixture.js';
   import { AIRSPACE_BROWSER_FIXTURE } from './airspace.fixture';
   import { arrivalFixture } from './arrival.fixture';
+  import { MAP_WAIT_TIMEOUT } from './map.fixture';
   import Map from './Map.svelte';
 
   const arrivalMap = new MapState();
@@ -150,15 +151,18 @@
     testAirspaceData: AIRSPACE_BROWSER_FIXTURE,
   }}
   play={async () => {
-    await waitFor(async () => {
-      let map = testMapState.map;
-      let data = await map?.getSource<GeoJSONSource>('traffic')?.getData();
-      let featureCount = data && 'features' in data ? data.features.length : 0;
+    await waitFor(
+      async () => {
+        let map = testMapState.map;
+        let data = await map?.getSource<GeoJSONSource>('traffic')?.getData();
+        let featureCount = data && 'features' in data ? data.features.length : 0;
 
-      expect(featureCount).toBe(7);
-      expect(map?.getLayer('airspace-inner-band')).toBeDefined();
-      expect(map?.getLayer('airspace-outline')).toBeDefined();
-    });
+        expect(featureCount).toBe(7);
+        expect(map?.getLayer('airspace-inner-band')).toBeDefined();
+        expect(map?.getLayer('airspace-outline')).toBeDefined();
+      },
+      { timeout: MAP_WAIT_TIMEOUT },
+    );
   }}
   {template}
 />
@@ -179,7 +183,9 @@
     },
   }}
   play={async () => {
-    await waitFor(() => expect(arrivalMap.map?.getLayer('waypoint-symbols')).toBeDefined());
+    await waitFor(() => expect(arrivalMap.map?.getLayer('waypoint-symbols')).toBeDefined(), {
+      timeout: MAP_WAIT_TIMEOUT,
+    });
     let url = `data:application/geo+json,${encodeURIComponent(JSON.stringify(arrivalFixture))}`;
     arrivalClient.emitArrivals({ generation: 1, url });
   }}

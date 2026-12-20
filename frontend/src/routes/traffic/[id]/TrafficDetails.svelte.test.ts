@@ -269,6 +269,61 @@ it('advances the age of the position between two reports', async () => {
   }
 });
 
+it('shows the age of a target that went silent before the page opened', async () => {
+  vi.useFakeTimers({ toFake: ['performance', 'setInterval', 'clearInterval'] });
+  try {
+    let traffic = new TrafficStore();
+    let target = trafficTarget('ABC123', { positionAgeSeconds: 5, stale: true });
+    traffic.apply({ topic: 'traffic', value: { type: 'snapshot', value: [target] } });
+    vi.advanceTimersByTime(40_000);
+    await renderDetails(traffic, target.id);
+
+    await expect.element(positionAge()).toHaveTextContent('5 s');
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it('advances the age of the position in a replay', async () => {
+  vi.useFakeTimers({ toFake: ['performance', 'setInterval', 'clearInterval'] });
+  try {
+    let traffic = new TrafficStore();
+    let target = trafficTarget('ABC123', { positionAgeSeconds: 2 });
+    let report = () =>
+      traffic.apply({ topic: 'traffic', value: { type: 'snapshot', value: [{ ...target }] } });
+    let clock = (seconds: number) =>
+      traffic.apply({
+        topic: 'replay',
+        value: {
+          fileName: 'Flight.igc',
+          unixMilliseconds: 1_783_168_772_000 + seconds * 1000,
+          seek: null,
+          playback: 'playing',
+          speed: 50,
+        },
+      });
+    clock(100);
+    report();
+    await renderDetails(traffic, target.id);
+    await expect.element(positionAge()).toHaveTextContent('2 s');
+
+    clock(130);
+    vi.advanceTimersByTime(1_000);
+    await expect.element(positionAge()).toHaveTextContent('3 s');
+
+    // The clock stands still during a pause.
+    vi.advanceTimersByTime(10_000);
+    await expect.element(positionAge()).toHaveTextContent('13 s');
+
+    // A seek back ends with an earlier clock and a new snapshot.
+    clock(10);
+    report();
+    await expect.element(positionAge()).toHaveTextContent('2 s');
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
 it('shows the source of an OGN target and its name as the callsign', async () => {
   let traffic = new TrafficStore();
   let target = trafficTarget('ABC123', { source: 'ogn', ognName: 'AB' });
@@ -287,3 +342,19 @@ it('shows the source of an OGN target and its name as the callsign', async () =>
   let identity = page.getByRole('region', { name: 'Identity' });
   await expect.element(identity).toHaveTextContent(/Callsign\s*AB/);
 });
+
+function renderDetails(traffic: TrafficStore, id: string) {
+  return render(TrafficDetails, {
+    backLabel: 'Back',
+    id,
+    locale: 'en',
+    onBack: () => {},
+    instruments: new InstrumentsStore(),
+    traffic,
+    units: metricUnits,
+  });
+}
+
+function positionAge() {
+  return page.getByRole('definition').filter({ hasText: /^\d+ (s|min|h)$/ });
+}

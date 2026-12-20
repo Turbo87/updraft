@@ -1,7 +1,7 @@
 //! The flight recording, the question about a new flight, and the contest result.
 //!
 //! The task also observes the recorded fixes here, because a new recording clears the progress of
-//! the task.
+//! the task. The position jump check observes the same fixes, because a jump opens the question.
 
 use super::Core;
 use crate::effect::Effect;
@@ -14,28 +14,40 @@ use crate::topic::Topic;
 use crate::{Engine, GlidePerformance, Load, Qnh};
 
 impl Core {
-    pub(super) fn update_task(&mut self) {
+    /// Observes the selected fix if it is new.
+    ///
+    /// Each tick selects the same fix again, and its other values can change or expire meanwhile.
+    /// Only the source, the ingest time, and the position identify the fix.
+    pub(super) fn observe_selected_fix(&mut self) {
         let DomainState::Current(fix) = self.gps else {
             return;
         };
-        if self.task_fix.is_some_and(|previous| {
+        if self.observed_fix.is_some_and(|previous| {
             previous.source == fix.source
                 && previous.ingested_at == fix.ingested_at
                 && previous.value.position == fix.value.position
         }) {
             return;
         }
-        self.observe_task_fix(fix);
+        self.observe_fix(fix);
     }
 
-    pub(super) fn observe_task_fix(&mut self, fix: crate::ownship::Selected<GpsSnapshot>) {
-        if self.task_fix == Some(fix) {
-            return;
-        }
-        self.task_fix = Some(fix);
+    /// Passes a new fix of the selected source to the position jump check, the recorder, and the
+    /// task.
+    ///
+    /// Call this once for each fix. Without a fix time, a repeated fix can get a later UTC, and one
+    /// bad fix then confirms its own position jump.
+    pub(super) fn observe_fix(&mut self, fix: crate::ownship::Selected<GpsSnapshot>) {
+        self.observed_fix = Some(fix);
         let Some(utc) = self.fix_utc(fix) else {
             return;
         };
+        let check = self.position_jump_check.observe(utc, fix.value.position);
+        if let crate::PositionCheck::Jump(distance) = check {
+            self.sensor_fusion.reset();
+            let meters = distance.as_meters();
+            self.ask(crate::FlightBoundaryQuestion::PositionJump { meters });
+        }
         let shell_utc = self.device_utc.map(|shell_utc| {
             shell_utc
                 .value

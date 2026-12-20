@@ -207,3 +207,37 @@ fn airspeed_source_change_keeps_the_wind() {
 
     assert!(!assert_some!(wind(&core)).stale);
 }
+
+#[test]
+fn ticks_do_not_confirm_one_bad_fix_without_a_fix_time() {
+    let (mut core, device_id) = core_with_external_device();
+    restore_wind(&mut core);
+    for (second, latitude) in [(1, "5000.00"), (2, "5000.00"), (3, "5100.00")] {
+        let sentence = format!("$GPGGA,,{latitude},N,00600.00,E,1,08,0.9,200.0,M,0.0,M,,\r\n");
+        core.apply(Bytes::new(device_id, sentence), at(second * 1_000));
+        for tick in 1..10 {
+            let millis = second * 1_000 + tick * 100;
+            let utc = UtcInstant::from_unix_milliseconds(UTC + millis as i64);
+            core.apply(UtcTick::new(utc), at(millis));
+        }
+    }
+
+    assert_none!(question(&core));
+    assert_some!(wind(&core));
+}
+
+#[test]
+fn position_jump_in_one_input_is_confirmed() {
+    let (mut core, device_id) = core_with_external_device();
+    restore_wind(&mut core);
+    fly_device(&mut core, device_id, 1..3);
+    let sentences = (3..7).map(|second| {
+        format!("$GPRMC,1200{second:02}.00,A,5100.00,N,00600.00,E,58.3,90.0,010126,,,A\r\n")
+    });
+
+    let input = Bytes::new(device_id, sentences.collect::<String>());
+    core.apply(input, at(6_000));
+
+    assert_some_eq!(question(&core), position_jump(50.0, 51.0));
+    assert_none!(wind(&core));
+}

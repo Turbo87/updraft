@@ -261,6 +261,21 @@ fn new_recording_after_more_than_3_hours_of_shell_time_resets_the_wind() {
 }
 
 #[test]
+fn first_sample_after_more_than_3_hours_of_shell_time_has_the_altitude_of_its_fix() {
+    let mut core = Core::new(SettingsSnapshot::default());
+    restore(&mut core, UTC, UTC + HOURS);
+    shell_utc(&mut core, UTC + 3 * HOURS + 1, 0);
+
+    let effects = core.apply(utc_fix(UTC + 1_000, 50.0), at(0)).effects;
+
+    let sample = effects.iter().find_map(|effect| match effect {
+        Effect::StartRecording(sample) => Some(sample),
+        _ => None,
+    });
+    assert_some!(assert_some!(sample).altitude_msl);
+}
+
+#[test]
 fn new_recording_after_more_than_3_hours_of_shell_time_closes_the_question() {
     let mut core = Core::new(SettingsSnapshot::default());
     shell_utc(&mut core, UTC, 0);

@@ -1,9 +1,11 @@
+use super::images::IMAGE_INTERVAL;
 use super::*;
 use crate::test_support::{invoke, modes, spawn_driver};
 use crate::viewport::viewport;
-use claims::{assert_err, assert_ok, assert_some};
+use claims::{assert_err, assert_le, assert_ok, assert_some};
 use serde_json::json;
 use tempfile::TempDir;
+use time::format_description::well_known::Rfc3339;
 use time::macros::datetime;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpListener;
@@ -51,13 +53,26 @@ const CAPABILITIES: (u16, &str, &str) = (
 );
 
 /// Answers all requests, and returns their request lines.
-async fn image_server() -> (Eumetview, UnboundedReceiver<String>) {
+///
+/// The newest image has the time `newest`. The server does not deliver the image of the time
+/// `refused`.
+async fn image_server(
+    newest: OffsetDateTime,
+    refused: Option<OffsetDateTime>,
+) -> (Eumetview, UnboundedReceiver<String>) {
     let (sender, requests) = unbounded_channel();
+    let newest = assert_ok!(newest.format(&Rfc3339));
+    let capabilities = format!(r#"<Dimension name="time" default="{newest}" units="ISO8601">"#);
+    let capabilities: &str = capabilities.leak();
+    let refused = refused.map(|time| assert_ok!(time.format(&Rfc3339)));
     let eumetview = server(move |request| {
         let _ = sender.send(request.to_owned());
-        match request.contains("GetCapabilities") {
-            true => CAPABILITIES,
-            false => (200, "image/jpeg", "tile"),
+        if request.contains("GetCapabilities") {
+            (200, "text/xml", capabilities)
+        } else if refused.as_ref().is_some_and(|time| request.contains(time)) {
+            (502, "text/html", "")
+        } else {
+            (200, "image/jpeg", "tile")
         }
     });
     (eumetview.await, requests)
@@ -135,7 +150,7 @@ fn image(time: OffsetDateTime) -> Option<ShownImage> {
 
 #[tokio::test]
 async fn loads_the_newest_image_for_the_visible_map() {
-    let (eumetview, mut requests) = image_server().await;
+    let (eumetview, mut requests) = image_server(NEWEST, None).await;
     let directory = assert_ok!(tempfile::tempdir());
     let network = watch::Sender::new(NetworkState::Unknown);
     let (service, modes) = start(eumetview, &network, &directory);
@@ -162,7 +177,7 @@ async fn loads_the_newest_image_for_the_visible_map() {
 
 #[tokio::test]
 async fn loads_the_tiles_around_the_ownship_while_the_view_is_closed() {
-    let (eumetview, mut requests) = image_server().await;
+    let (eumetview, mut requests) = image_server(NEWEST, None).await;
     let directory = assert_ok!(tempfile::tempdir());
     let network = watch::Sender::new(NetworkState::Unknown);
     let (service, modes) = start(eumetview, &network, &directory);
@@ -182,7 +197,7 @@ async fn loads_the_tiles_around_the_ownship_while_the_view_is_closed() {
 
 #[tokio::test]
 async fn loads_nothing_in_the_background_when_the_setting_is_off() {
-    let (eumetview, mut requests) = image_server().await;
+    let (eumetview, mut requests) = image_server(NEWEST, None).await;
     let directory = assert_ok!(tempfile::tempdir());
     let network = watch::Sender::new(NetworkState::Unknown);
     let (service, modes) = start(eumetview, &network, &directory);
@@ -194,6 +209,60 @@ async fn loads_nothing_in_the_background_when_the_setting_is_off() {
 
     assert_ok!(driver.send(background_loading(true)).await);
     wait_until_complete(&service, NEWEST).await;
+}
+
+/// Returns the time of an image that is between 20 and 30 minutes old.
+fn recent_time() -> OffsetDateTime {
+    let now = OffsetDateTime::now_utc().unix_timestamp();
+    assert_ok!(OffsetDateTime::from_unix_timestamp(now - now % 600 - 1200))
+}
+
+#[tokio::test]
+async fn loads_the_images_of_the_past_2_hours_after_the_newest_one() {
+    let newest = recent_time();
+    let refused = newest - IMAGE_INTERVAL;
+    let (eumetview, mut requests) = image_server(newest, Some(refused)).await;
+    let directory = assert_ok!(tempfile::tempdir());
+    let network = watch::Sender::new(NetworkState::Unknown);
+    let (service, modes) = start(eumetview, &network, &directory);
+
+    send_position(modes.normal()).await;
+    wait_until_complete(&service, newest - IMAGE_INTERVAL * 8).await;
+
+    let times = service.images().times();
+    let expected = [8, 7, 6, 5, 4, 3, 2, 0].map(|index| (newest - IMAGE_INTERVAL * index, true));
+    assert!(times.ends_with(&expected), "{times:?}");
+    let status = service.status.borrow().clone();
+    assert_eq!(
+        status.image.map(|image| image.unix_milliseconds),
+        Some(newest.unix_timestamp() * 1000)
+    );
+    assert_eq!(status.problem, None);
+    let refused = assert_ok!(refused.format(&Rfc3339));
+    let mut refused_requests = 0;
+    while let Ok(request) = requests.try_recv() {
+        refused_requests += usize::from(request.contains(&refused));
+    }
+    assert_le!(refused_requests, MAX_PARALLEL_REQUESTS);
+}
+
+#[tokio::test]
+async fn loads_no_past_images_when_background_loading_is_off() {
+    let newest = recent_time();
+    let (eumetview, _requests) = image_server(newest, None).await;
+    let directory = assert_ok!(tempfile::tempdir());
+    let network = watch::Sender::new(NetworkState::Unknown);
+    let (service, modes) = start(eumetview, &network, &directory);
+    let driver = modes.normal();
+    let background_loading = ChangeSetting::SatelliteBackgroundLoading { enabled: false };
+    assert_ok!(driver.send(background_loading).await);
+    send_position(driver).await;
+
+    open(&service, &modes);
+    wait_until_complete(&service, newest).await;
+
+    tokio::time::sleep(Duration::from_millis(200)).await;
+    assert_eq!(service.images().times(), [(newest, true)]);
 }
 
 #[tokio::test]
@@ -215,7 +284,7 @@ async fn shows_the_previous_image_when_the_server_does_not_deliver_the_newest_on
     open(&service, &modes);
 
     let status = wait_for(&service, |status| status.image.is_some()).await;
-    assert_eq!(status.image, image(NEWEST - images::IMAGE_INTERVAL));
+    assert_eq!(status.image, image(NEWEST - IMAGE_INTERVAL));
     assert!(logs_contain("Could not load satellite image"));
 }
 

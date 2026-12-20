@@ -7,6 +7,12 @@ pub const IMAGE_INTERVAL: Duration = Duration::minutes(10);
 /// The app deletes images that are older than this.
 const MAX_AGE: Duration = Duration::hours(3);
 
+/// The app loads past images until this age in the background. The age is less than [`MAX_AGE`],
+/// because the app would otherwise delete these images and load them again.
+const MAX_PAST_AGE: Duration = Duration::hours(2);
+/// Limits the number of past images when the system clock is wrong.
+const MAX_PAST_IMAGES: i32 = 12;
+
 /// One tile of the satellite image of one time.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct ImageTile {
@@ -188,6 +194,19 @@ impl SatelliteImages {
         }
         missing
     }
+
+    /// Returns the missing `tiles` of the images before `newest`, the newest image first.
+    pub fn missing_past(
+        &self,
+        newest: OffsetDateTime,
+        tiles: &[Tile],
+        now: OffsetDateTime,
+    ) -> Vec<ImageTile> {
+        let times = (1..=MAX_PAST_IMAGES).map(|index| newest - IMAGE_INTERVAL * index);
+        let times = times.filter(|time| now - *time <= MAX_PAST_AGE);
+        let past = times.flat_map(|time| tiles.iter().map(move |&tile| ImageTile { time, tile }));
+        past.filter(|tile| self.get(*tile).is_none()).collect()
+    }
 }
 
 #[cfg(test)]
@@ -350,6 +369,23 @@ mod tests {
             images.update(None, &WantedTiles::default(), NOW);
             assert_some_eq!(images.shown(), expected);
         }
+    }
+
+    #[test]
+    fn loads_the_past_images_up_to_an_age_of_2_hours() {
+        let mut images = SatelliteImages::default();
+        insert(&mut images, OLD, NEAR);
+        let missing = |now| -> Vec<_> {
+            let missing = images.missing_past(NEW, &[NEAR, VISIBLE], now).into_iter();
+            missing.map(|tile| (tile.time, tile.tile)).collect()
+        };
+        let before = OLD - IMAGE_INTERVAL;
+        let expected = [(OLD, VISIBLE), (before, NEAR), (before, VISIBLE)];
+        assert_eq!(missing(before + MAX_PAST_AGE), expected);
+        assert_eq!(missing(NEW + MAX_PAST_AGE), []);
+
+        // The system clock is wrong.
+        assert_eq!(missing(OLD - Duration::days(1)).len(), 12 * 2 - 1);
     }
 
     #[test]

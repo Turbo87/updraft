@@ -268,22 +268,34 @@ impl Loader {
         let Some(newest) = self.newest else {
             return;
         };
-        let missing = self.service.images().missing(newest, wanted);
-        // The image before the newest one is only a replacement for an image that the server does
-        // not deliver.
-        let newest_refused = self.refused.keys().any(|request| match request {
-            Request::Tile(tile) => tile.time == newest,
-            Request::NewestTime => false,
-        });
-        let shown = self.service.images().shown();
-        for tile in missing {
+        for tile in self.missing_tiles(newest, wanted) {
             if self.running.len() >= MAX_PARALLEL_REQUESTS {
                 break;
             }
-            if tile.time == newest || Some(tile.time) == shown || newest_refused {
-                self.start(Request::Tile(tile));
-            }
+            self.start(Request::Tile(tile));
         }
+    }
+
+    /// Returns the tiles that the app can request, in the order of their priority.
+    fn missing_tiles(&self, newest: OffsetDateTime, wanted: &WantedTiles) -> Vec<ImageTile> {
+        let is_refused = |time| {
+            let mut refused = self.refused.keys();
+            refused.any(|request| matches!(request, Request::Tile(tile) if tile.time == time))
+        };
+        let images = self.service.images();
+        let shown = images.shown();
+        let mut missing = images.missing(newest, wanted);
+        // The image before the newest one is only a replacement for an image that the server does
+        // not deliver.
+        let newest_refused = is_refused(newest);
+        missing.retain(|tile| tile.time == newest || Some(tile.time) == shown || newest_refused);
+        if *self.background_loading.borrow() {
+            let mut past = images.missing_past(newest, &wanted.ownship, OffsetDateTime::now_utc());
+            // The server has gaps, so one refused tile delays the complete image.
+            past.retain(|tile| !is_refused(tile.time));
+            missing.extend(past);
+        }
+        missing
     }
 
     /// Starts a request, unless it already runs or waits for its repetition.
@@ -319,7 +331,11 @@ impl Loader {
             }
             Ok(Answer::Tile(tile, image)) => {
                 self.service.images().insert(tile, image);
-                self.problem = None;
+                // An older image does not show that the server delivers the newest one.
+                if Some(tile.time) == self.newest || self.problem == Some(SatelliteProblem::Offline)
+                {
+                    self.problem = None;
+                }
             }
             Err(error) => {
                 let problem = if is_unreachable(&error) {
@@ -327,6 +343,10 @@ impl Loader {
                     SatelliteProblem::Offline
                 } else {
                     self.refused.insert(request, now + REFUSED_PAUSE);
+                    if matches!(request, Request::Tile(tile) if Some(tile.time) < self.newest) {
+                        tracing::debug!(?error, ?request, "Could not load older satellite image");
+                        return;
+                    }
                     SatelliteProblem::Unavailable
                 };
                 // Mobile coverage drops often in flight, so only the first failure is a warning.

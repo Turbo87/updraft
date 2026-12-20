@@ -53,8 +53,13 @@ position. It starts with the first position after the start of the app, also on 
 The setting [Load satellite images in the background](settings.md#map-settings) turns this off. The
 shell then loads images only while the weather view is open.
 
-In Central Europe in summer, background loading needs about 2 to 4 MB per hour in daylight. It also
-loads the black images at night, which need less than 0.5 MB per hour.
+When all tiles of the newest image are loaded, the shell loads the tiles around the ownship of the
+images from the past 2 hours, the newest image first. This also fills the gaps after a time without
+a network.
+
+In Central Europe in summer, background loading needs about 2 to 4 MB per hour in daylight, and up
+to 6 MB for the past images after the start of the app. It also loads the black images at night,
+which need less than 0.5 MB per hour.
 
 ### Tiles
 
@@ -109,6 +114,9 @@ The requests pause while the [network state](../architecture.md#network-state) i
 resume immediately when the network returns. After a failed connection, they pause for 10 seconds.
 After an HTTP error or an answer that is not an image, the shell repeats the request after one
 minute. If the server does not deliver the newest image and the view shows no image, the shell loads
-the image before it.
+the image before it. If the server does not deliver a tile of a past image, the shell loads the other
+past images first.
 
-The shell logs the first failure as a warning. The About page credits EUMETSAT.
+The shell logs the first failure as a warning. An HTTP error for an image before the newest one is
+not a warning, because EUMETView does not have the images of all times. The About page credits
+EUMETSAT.

@@ -144,17 +144,22 @@ trail colour mode, trail length, trail drift compensation, relative altitude
 distance, traffic trail mode, ownship dead reckoning, arrival reserve, and
 external-device configuration.
 
-A missing file loads defaults and remains absent until a setting changes. A
-malformed or unreadable file produces a warning and loads defaults. Updraft
-does not overwrite that file during the failed load.
+A missing file loads defaults and remains absent until a setting changes. A file
+that Updraft cannot read, or that is not valid JSON, produces a warning and loads
+defaults.
+
+Missing and invalid values load their defaults, and all other values stay. A
+stored Bluetooth device without a service UUID uses the standard SPP UUID.
+Updraft leaves out an external device with an invalid value, because the device
+could otherwise connect to a wrong address or service.
+
+Each invalid value produces a warning. The app shows no message. Updraft does not
+change the file during the load and keeps no copy of it. The next write removes
+the invalid values permanently.
 
 Writes use a background FIFO writer. Each write creates a temporary file in the
 same directory and replaces `settings.json`. A write failure produces a
 warning. It does not roll back the active core setting.
-
-Missing unit fields use metric defaults. A stored Bluetooth device without a
-service UUID uses the standard SPP UUID. Other invalid stored values make the
-complete snapshot invalid and load defaults.
 
 ## Language
 

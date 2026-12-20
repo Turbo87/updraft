@@ -2,6 +2,8 @@
 
 use serde::Serialize;
 use serde::de::DeserializeOwned;
+use serde_json::Value;
+use serde_path_to_error::Segment;
 use std::fs::File;
 use std::io::{BufReader, Error, ErrorKind, Result, Write};
 use std::path::{Path, PathBuf};
@@ -40,6 +42,70 @@ pub fn load_or_rename<T: DeserializeOwned>(path: &Path, subject: &'static str) -
             }
             None
         }
+    }
+}
+
+/// Reads the JSON file at `path`, or returns `None` without a usable file.
+///
+/// A file that cannot be read or is not valid JSON causes a warning. The warning names the
+/// `subject`, for example "settings".
+pub fn read(path: &Path, subject: &'static str) -> Option<Value> {
+    let read =
+        || -> Result<Value> { Ok(serde_json::from_reader(BufReader::new(File::open(path)?))?) };
+    match read() {
+        Ok(value) => Some(value),
+        Err(error) if error.kind() == ErrorKind::NotFound => None,
+        Err(error) => {
+            tracing::warn!(path = %path.display(), %error, "Could not load {subject}");
+            None
+        }
+    }
+}
+
+/// Converts stored JSON to `T` without the values that are not valid.
+///
+/// This removes each invalid value, so that `T` uses its default. A removed value without a
+/// default makes the object or the list entry that contains it invalid too. The types stay
+/// strict, because commands also use them.
+///
+/// Each removed value causes a warning that names the `subject`. Returns `None` with a warning
+/// if no valid `T` remains.
+pub fn parse<T: DeserializeOwned>(mut json: Value, subject: &'static str) -> Option<T> {
+    loop {
+        let error = match serde_path_to_error::deserialize(&json) {
+            Ok(value) => return Some(value),
+            Err(error) => error,
+        };
+        let location = error.path();
+        // A path below an enum does not match the JSON, so this removes the complete enum.
+        let is_json =
+            |segment: &&Segment| matches!(segment, Segment::Seq { .. } | Segment::Map { .. });
+        let path: Vec<_> = location.iter().take_while(is_json).collect();
+        if remove(&mut json, &path).is_none() {
+            tracing::warn!(%error, "Could not load {subject}");
+            return None;
+        }
+        tracing::warn!(%location, error = %error.inner(), "Ignored an invalid value in {subject}");
+    }
+}
+
+/// Removes the value at `path`, or returns `None` if there is no such value or if `path` is
+/// the complete document.
+fn remove(json: &mut Value, path: &[&Segment]) -> Option<Value> {
+    let (last, parents) = path.split_last()?;
+    let mut parents = parents.iter();
+    let parent = parents.try_fold(json, |value, segment| match segment {
+        Segment::Seq { index } => value.get_mut(index),
+        Segment::Map { key } => value.get_mut(key),
+        Segment::Enum { .. } | Segment::Unknown => None,
+    })?;
+    match last {
+        Segment::Seq { index } => {
+            let entries = parent.as_array_mut()?;
+            (*index < entries.len()).then(|| entries.remove(*index))
+        }
+        Segment::Map { key } => parent.as_object_mut()?.remove(key),
+        Segment::Enum { .. } | Segment::Unknown => None,
     }
 }
 

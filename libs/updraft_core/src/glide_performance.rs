@@ -71,7 +71,7 @@ pub struct InvalidBugs;
 ///
 /// [`crate::ValuesOfTheDay`] stores them across a restart.
 #[derive(Clone, Debug, Default, PartialEq, Deserialize, Serialize)]
-#[serde(rename_all = "camelCase")]
+#[serde(rename_all = "camelCase", default)]
 pub struct GlidePerformance {
     pub mac_cready: MacCready,
     pub bugs: Bugs,

@@ -110,9 +110,10 @@ The 3 hours use the system clock. When the stored time is in the future, the
 clock moved back, and the values stay. Updraft cannot detect a clock that moved
 forward.
 
-A missing file loads the defaults. An unreadable or malformed file causes a
-warning and also loads the defaults. The next write replaces that file, because
-the pilot can enter the values again quickly.
+A missing file loads the defaults. An invalid value causes a warning and loads its
+default, and the other values stay. All values load their defaults if Updraft cannot
+read the file, or if the stored time is invalid, because the age of the values is
+then not known. The next write replaces the file.
 
 A [replay](replay.md) starts with a copy of the values. Its changes do not reach normal
 mode and are not saved.

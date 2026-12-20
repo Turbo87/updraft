@@ -2,8 +2,7 @@
   import type { MultiPolygon, Polygon } from 'geojson';
   import type { ComponentProps } from 'svelte';
 
-  import { defineMeta } from '@storybook/sveltekit';
-
+  import preview from '../../.storybook/preview';
   import AirspaceOutline from './AirspaceOutline.svelte';
 
   const notched: Polygon = {
@@ -45,7 +44,7 @@
     ],
   };
 
-  const { Story } = defineMeta({
+  const { Story } = preview.meta({
     title: 'Components/AirspaceOutline',
     component: AirspaceOutline,
     parameters: {

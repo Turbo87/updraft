@@ -2,10 +2,10 @@
   import type { BondedBluetoothDevices } from '#lib/client/bonded-bluetooth-devices.js';
   import type { PublishedExternalDevice } from '#lib/protocol/generated/PublishedExternalDevice.js';
 
-  import { defineMeta } from '@storybook/sveltekit';
   import { fn } from 'storybook/test';
 
   import { m } from '#lib/paraglide/messages.js';
+  import preview from '../../../../.storybook/preview';
   import ExternalDeviceForm from './ExternalDeviceForm.svelte';
 
   const tcpDevice = {
@@ -49,7 +49,7 @@
     return { status: 'unsupported' };
   }
 
-  const { Story } = defineMeta({
+  const { Story } = preview.meta({
     title: 'Components/ExternalDeviceForm',
     component: ExternalDeviceForm,
     args: {

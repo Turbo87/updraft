@@ -1,8 +1,7 @@
 <script module lang="ts">
-  import { defineMeta } from '@storybook/sveltekit';
-
   import { fleetFixture, JS3_FLAPS, NO_FLAPS } from '#lib/aircraft.fixture.js';
   import { metricUnits } from '#lib/settings.fixture.js';
+  import preview from '../../../../../../../.storybook/preview';
   import FlapsScreen from './FlapsScreen.svelte';
 
   const base = fleetFixture().aircraft[0]!.configurations[0]!;
@@ -35,7 +34,7 @@
     bestFromMetersPerSecond: null,
   }));
 
-  const { Story } = defineMeta({
+  const { Story } = preview.meta({
     title: 'Screens/Aircraft flaps',
     component: FlapsScreen,
     parameters: { layout: 'fullscreen' },

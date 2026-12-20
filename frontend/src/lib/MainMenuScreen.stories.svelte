@@ -1,9 +1,8 @@
 <script module lang="ts">
-  import { defineMeta } from '@storybook/sveltekit';
-
+  import preview from '../../.storybook/preview';
   import MainMenuScreen from './MainMenuScreen.svelte';
 
-  const { Story } = defineMeta({
+  const { Story } = preview.meta({
     title: 'Screens/Main menu',
     component: MainMenuScreen,
     parameters: {

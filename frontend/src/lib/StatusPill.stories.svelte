@@ -1,9 +1,8 @@
 <script module lang="ts">
-  import { defineMeta } from '@storybook/sveltekit';
-
+  import preview from '../../.storybook/preview';
   import StatusPill from './StatusPill.svelte';
 
-  const { Story } = defineMeta({
+  const { Story } = preview.meta({
     title: 'Components/StatusPill',
     component: StatusPill,
     parameters: {

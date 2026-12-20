@@ -1,14 +1,14 @@
 <script module lang="ts">
   import type { ComponentProps } from 'svelte';
 
-  import { defineMeta } from '@storybook/sveltekit';
   import { fn } from 'storybook/test';
 
+  import preview from '../../../../.storybook/preview';
   import DataLibrary from './DataLibrary.svelte';
 
   type Args = ComponentProps<typeof DataLibrary>;
 
-  const { Story } = defineMeta({
+  const { Story } = preview.meta({
     title: 'Screens/DataLibrary',
     component: DataLibrary,
     args: {

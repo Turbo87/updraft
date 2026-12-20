@@ -1,6 +1,5 @@
 <script module lang="ts">
-  import { defineMeta } from '@storybook/sveltekit';
-
+  import preview from '../../.storybook/preview';
   import { WAYPOINT_KIND } from './waypoints';
   import WaypointSymbol from './WaypointSymbol.svelte';
 
@@ -16,7 +15,7 @@
     { label: 'Unknown', kind: WAYPOINT_KIND.UNKNOWN },
   ];
 
-  const { Story } = defineMeta({
+  const { Story } = preview.meta({
     title: 'Components/WaypointSymbol',
     component: WaypointSymbol,
     parameters: {

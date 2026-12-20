@@ -1,12 +1,11 @@
 <script module lang="ts">
-  import { defineMeta } from '@storybook/sveltekit';
-
   import { AIRSPACE_BROWSER_FIXTURE } from '#lib/map/airspace.fixture.js';
+  import preview from '../../../../../../.storybook/preview';
   import AirspaceRow from './AirspaceRow.svelte';
 
   const [controlZone, radioZone] = AIRSPACE_BROWSER_FIXTURE.features;
 
-  const { Story } = defineMeta({
+  const { Story } = preview.meta({
     title: 'Map inspector/AirspaceRow',
     component: AirspaceRow,
     parameters: {

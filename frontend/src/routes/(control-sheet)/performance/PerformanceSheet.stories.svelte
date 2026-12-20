@@ -1,10 +1,9 @@
 <script module lang="ts">
   import type { ComponentProps } from 'svelte';
 
-  import { defineMeta } from '@storybook/sveltekit';
-
   import { glidePerformanceFixture } from '#lib/glide-performance.fixture.js';
   import { metricUnits } from '#lib/settings.fixture.js';
+  import preview from '../../../../.storybook/preview';
   import PerformanceSheet from './PerformanceSheet.svelte';
 
   async function fail(): Promise<void> {
@@ -19,7 +18,7 @@
 
   const dump = { running: false, remainingSeconds: 200 };
 
-  const { Story } = defineMeta({
+  const { Story } = preview.meta({
     title: 'Components/PerformanceSheet',
     component: PerformanceSheet,
     render: template,

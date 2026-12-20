@@ -1,9 +1,8 @@
 <script module lang="ts">
-  import { defineMeta } from '@storybook/sveltekit';
-
+  import preview from '../../../../.storybook/preview';
   import Infobox from './Infobox.svelte';
 
-  const { Story } = defineMeta({
+  const { Story } = preview.meta({
     title: 'Flight View/Infobox',
     component: Infobox,
     args: { stale: false },

@@ -2,8 +2,8 @@
   import type { ComponentProps } from 'svelte';
 
   import { createRawSnippet } from 'svelte';
-  import { defineMeta } from '@storybook/sveltekit';
 
+  import preview from '../../.storybook/preview';
   import Card from './Card.svelte';
   import ListRow from './ListRow.svelte';
 
@@ -12,7 +12,7 @@
       '<span style="display:inline-flex;align-items:center;gap:var(--space-2);padding:var(--space-1) var(--space-3);border-radius:1rem;background:var(--color-success-surface);color:var(--color-success-text);font:var(--text-caption);font-weight:600"><span aria-hidden="true" style="width:0.5rem;height:0.5rem;border-radius:50%;background:currentColor"></span>Connected</span>',
   }));
 
-  const { Story } = defineMeta({
+  const { Story } = preview.meta({
     title: 'Components/ListRow',
     component: ListRow,
     parameters: {

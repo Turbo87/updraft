@@ -1,8 +1,7 @@
 <script module lang="ts">
-  import { defineMeta } from '@storybook/sveltekit';
-
   import { fleetFixture } from '#lib/aircraft.fixture.js';
   import { metricUnits } from '#lib/settings.fixture.js';
+  import preview from '../../../../../../../.storybook/preview';
   import WaterBallastScreen from './WaterBallastScreen.svelte';
 
   const configuration = fleetFixture().aircraft[0]!.configurations[0]!;
@@ -13,7 +12,7 @@
     { name: 'Trim', capacityLiters: 8.9, dump: null, armMeters: 4.51 },
   ];
 
-  const { Story } = defineMeta({
+  const { Story } = preview.meta({
     title: 'Screens/Aircraft water ballast',
     component: WaterBallastScreen,
     parameters: { layout: 'fullscreen' },

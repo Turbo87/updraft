@@ -1,9 +1,8 @@
 <script module lang="ts">
-  import { defineMeta } from '@storybook/sveltekit';
-
+  import preview from '../../.storybook/preview';
   import GlideSettings from './GlideSettings.svelte';
 
-  const { Story } = defineMeta({
+  const { Story } = preview.meta({
     title: 'Screens/GlideSettings',
     component: GlideSettings,
     args: {

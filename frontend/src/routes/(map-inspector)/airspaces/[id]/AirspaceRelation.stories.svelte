@@ -1,9 +1,8 @@
 <script module lang="ts">
-  import { defineMeta } from '@storybook/sveltekit';
-
+  import preview from '../../../../../.storybook/preview';
   import AirspaceRelation from './AirspaceRelation.svelte';
 
-  const { Story } = defineMeta({
+  const { Story } = preview.meta({
     title: 'Airspace details/AirspaceRelation',
     component: AirspaceRelation,
     args: {

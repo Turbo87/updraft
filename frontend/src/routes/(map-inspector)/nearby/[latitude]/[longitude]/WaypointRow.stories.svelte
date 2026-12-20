@@ -1,10 +1,9 @@
 <script module lang="ts">
   import type { WaypointFeature } from '#lib/waypoints.js';
 
-  import { defineMeta } from '@storybook/sveltekit';
-
   import { INFOBOX_INSTRUMENTS } from '#lib/flight-view/infobox/instruments.fixture.js';
   import { metricUnits } from '#lib/settings.fixture.js';
+  import preview from '../../../../../../.storybook/preview';
   import WaypointRow from './WaypointRow.svelte';
 
   const airfield: WaypointFeature = {
@@ -35,7 +34,7 @@
     },
   };
 
-  const { Story } = defineMeta({
+  const { Story } = preview.meta({
     title: 'Map inspector/WaypointRow',
     component: WaypointRow,
     parameters: {

@@ -1,9 +1,8 @@
 <script module lang="ts">
-  import { defineMeta } from '@storybook/sveltekit';
-
   import { fleetFixture } from '#lib/aircraft.fixture.js';
   import { takeoffMassFixture } from '#lib/load.fixture.js';
   import { metricUnits } from '#lib/settings.fixture.js';
+  import preview from '../../../../.storybook/preview';
   import EquipmentOnBoardScreen from './EquipmentOnBoardScreen.svelte';
 
   const [ls8, ask21] = fleetFixture().aircraft;
@@ -21,7 +20,7 @@
     trimBallast: [{ ballast: ls8!.presetTrimBallast[0]!, pieces: 2, maxPieces: 3 }],
   };
 
-  const { Story } = defineMeta({
+  const { Story } = preview.meta({
     title: 'Screens/Equipment on board',
     component: EquipmentOnBoardScreen,
     parameters: { layout: 'fullscreen' },

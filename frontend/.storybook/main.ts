@@ -1,6 +1,6 @@
-import type { StorybookConfig } from '@storybook/sveltekit';
+import { defineMain } from '@storybook/sveltekit/node';
 
-const config: StorybookConfig = {
+export default defineMain({
   stories: [
     '../src/lib/**/*.stories.svelte',
     '../src/routes/**/*.stories.svelte',
@@ -19,5 +19,4 @@ const config: StorybookConfig = {
     config.define = { ...config.define, __SVELTEKIT_PAYLOAD__: 'undefined' };
     return config;
   },
-};
-export default config;
+});

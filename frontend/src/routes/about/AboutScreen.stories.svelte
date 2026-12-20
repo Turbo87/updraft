@@ -1,8 +1,7 @@
 <script module lang="ts">
   import type { ComponentProps } from 'svelte';
 
-  import { defineMeta } from '@storybook/sveltekit';
-
+  import preview from '../../../.storybook/preview';
   import AboutScreen from './AboutScreen.svelte';
 
   const BUILD_TIMESTAMP = '2026-08-12T07:14:22.000Z';
@@ -13,7 +12,7 @@
 
   type Args = ComponentProps<typeof AboutScreen>;
 
-  const { Story } = defineMeta({
+  const { Story } = preview.meta({
     title: 'Screens/About',
     component: AboutScreen,
     args: {

@@ -1,8 +1,7 @@
 <script module lang="ts">
   import type { ComponentProps } from 'svelte';
 
-  import { defineMeta } from '@storybook/sveltekit';
-
+  import preview from '../../.storybook/preview';
   import TrafficSymbol from './TrafficSymbol.svelte';
 
   const symbols = [
@@ -17,7 +16,7 @@
     { label: 'Unknown', trafficType: 'unknown' },
   ] as const;
 
-  const { Story } = defineMeta({
+  const { Story } = preview.meta({
     title: 'Components/TrafficSymbol',
     component: TrafficSymbol,
     parameters: {

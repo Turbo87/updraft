@@ -2,7 +2,6 @@
   import type { GeoJSONSource } from 'maplibre-gl';
   import type { ComponentProps } from 'svelte';
 
-  import { defineMeta } from '@storybook/sveltekit';
   import { expect, waitFor } from 'storybook/test';
 
   import { FakeClient } from '#lib/client/fake.js';
@@ -12,6 +11,7 @@
   import { TrafficStore } from '#lib/stores/traffic.svelte.js';
   import { TrailStore } from '#lib/stores/trail.svelte.js';
   import { trafficTarget } from '#lib/traffic.fixture.js';
+  import preview from '../../../.storybook/preview';
   import { AIRSPACE_BROWSER_FIXTURE } from './airspace.fixture';
   import { arrivalFixture } from './arrival.fixture';
   import { MAP_WAIT_TIMEOUT } from './map.fixture';
@@ -96,7 +96,7 @@
     },
   });
 
-  const { Story } = defineMeta({
+  const { Story } = preview.meta({
     title: 'Map/Map',
     component: Map,
     args: {

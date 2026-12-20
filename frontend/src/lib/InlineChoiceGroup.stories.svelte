@@ -1,6 +1,5 @@
 <script module lang="ts">
-  import { defineMeta } from '@storybook/sveltekit';
-
+  import preview from '../../.storybook/preview';
   import InlineChoiceGroup from './InlineChoiceGroup.svelte';
 
   const altitudeOptions = [
@@ -13,7 +12,7 @@
     { value: 'ft/min', label: 'ft/min' },
   ] as const;
 
-  const { Story } = defineMeta({
+  const { Story } = preview.meta({
     title: 'Components/InlineChoiceGroup',
     component: InlineChoiceGroup,
     parameters: {

@@ -1,9 +1,8 @@
 <script module lang="ts">
-  import { defineMeta } from '@storybook/sveltekit';
-
+  import preview from '../../.storybook/preview';
   import AirspaceClassBadge from './AirspaceClassBadge.svelte';
 
-  const { Story } = defineMeta({
+  const { Story } = preview.meta({
     title: 'Components/AirspaceClassBadge',
     component: AirspaceClassBadge,
     parameters: {

@@ -1,9 +1,8 @@
 <script module lang="ts">
-  import { defineMeta } from '@storybook/sveltekit';
-
   import { fleetFixture, NO_FUEL } from '#lib/aircraft.fixture.js';
   import { loadFixture, takeoffMassFixture } from '#lib/load.fixture.js';
   import { metricUnits } from '#lib/settings.fixture.js';
+  import preview from '../../../../.storybook/preview';
   import FuelScreen from './FuelScreen.svelte';
 
   const [ls8] = fleetFixture().aircraft;
@@ -14,7 +13,7 @@
     fuelOnBoardLiters: 15,
   };
 
-  const { Story } = defineMeta({
+  const { Story } = preview.meta({
     title: 'Screens/Flight setup fuel',
     component: FuelScreen,
     parameters: { layout: 'fullscreen' },

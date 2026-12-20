@@ -1,12 +1,11 @@
 <script module lang="ts">
-  import { defineMeta } from '@storybook/sveltekit';
-
   import { fleetFixture } from '#lib/aircraft.fixture.js';
   import { centerOfGravityFixture } from '#lib/center-of-gravity.fixture.js';
   import { glidePerformanceFixture } from '#lib/glide-performance.fixture.js';
   import { loadFixture, takeoffMassFixture } from '#lib/load.fixture.js';
   import { pilotsFixture } from '#lib/pilots.fixture.js';
   import { metricUnits } from '#lib/settings.fixture.js';
+  import preview from '../../../.storybook/preview';
   import FlightSetupScreen from './FlightSetupScreen.svelte';
 
   const aircraft = fleetFixture().aircraft[0]!;
@@ -18,7 +17,7 @@
     wingLoadingKilogramsPerSquareMeter: 47.8,
   });
 
-  const { Story } = defineMeta({
+  const { Story } = preview.meta({
     title: 'Screens/Flight setup',
     component: FlightSetupScreen,
     parameters: { layout: 'fullscreen' },

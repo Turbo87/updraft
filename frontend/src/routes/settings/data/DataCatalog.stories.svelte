@@ -2,9 +2,9 @@
   import type { ComponentProps } from 'svelte';
   import type { EnrouteCatalogStatus } from '#lib/client/index.js';
 
-  import { defineMeta } from '@storybook/sveltekit';
   import { fn } from 'storybook/test';
 
+  import preview from '../../../../.storybook/preview';
   import DataCatalog from './DataCatalog.svelte';
   import { catalogEntries } from './enroute-catalog.fixture';
 
@@ -12,7 +12,7 @@
     checkedAt: Date.UTC(2026, 8, 8, 12),
     entries: catalogEntries(),
   };
-  const { Story } = defineMeta({
+  const { Story } = preview.meta({
     title: 'Screens/DataCatalog',
     component: DataCatalog,
     args: {

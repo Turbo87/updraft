@@ -1,14 +1,13 @@
 <script module lang="ts">
   import type { PastWeatherImage, WeatherLayer } from '#lib/client/index.js';
 
-  import { defineMeta } from '@storybook/sveltekit';
-
+  import preview from '../../../.storybook/preview';
   import WeatherControls from './WeatherControls.svelte';
 
   const now = Date.UTC(2026, 11, 20, 12, 30);
   const times = Array.from({ length: 13 }, (_, index) => now - (125 - index * 10) * 60_000);
 
-  const { Story } = defineMeta({
+  const { Story } = preview.meta({
     title: 'Weather/Weather controls',
     component: WeatherControls,
     args: {

@@ -1,11 +1,10 @@
 <script module lang="ts">
   import type { PositionInspection } from '#lib/client/index.js';
 
-  import { defineMeta } from '@storybook/sveltekit';
-
+  import preview from '../../../../../../.storybook/preview';
   import InspectorHeader from './InspectorHeader.svelte';
 
-  const { Story } = defineMeta({
+  const { Story } = preview.meta({
     title: 'Map inspector/InspectorHeader',
     component: InspectorHeader,
     parameters: {

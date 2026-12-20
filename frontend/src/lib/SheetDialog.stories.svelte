@@ -1,13 +1,13 @@
 <script module lang="ts">
-  import { defineMeta } from '@storybook/sveltekit';
   import { action } from 'storybook/actions';
 
+  import preview from '../../.storybook/preview';
   import Button from './Button.svelte';
   import SheetDialog from './SheetDialog.svelte';
 
   const onClose = action('onClose');
 
-  const { Story } = defineMeta({
+  const { Story } = preview.meta({
     title: 'Components/SheetDialog',
     component: SheetDialog,
     parameters: {

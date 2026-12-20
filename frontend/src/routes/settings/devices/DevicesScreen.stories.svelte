@@ -1,9 +1,9 @@
 <script module lang="ts">
   import type { PublishedExternalDevice } from '#lib/protocol/generated/PublishedExternalDevice.js';
 
-  import { defineMeta } from '@storybook/sveltekit';
   import { fn } from 'storybook/test';
 
+  import preview from '../../../../.storybook/preview';
   import DevicesScreen from './DevicesScreen.svelte';
 
   const mixedDevices = [
@@ -23,7 +23,7 @@
     },
   ] satisfies PublishedExternalDevice[];
 
-  const { Story } = defineMeta({
+  const { Story } = preview.meta({
     title: 'Screens/Devices',
     component: DevicesScreen,
     args: {

@@ -1,10 +1,10 @@
 <script module lang="ts">
-  import { defineMeta } from '@storybook/sveltekit';
   import { action } from 'storybook/actions';
 
+  import preview from '../../../.storybook/preview';
   import FlightBoundaryDialog from './FlightBoundaryDialog.svelte';
 
-  const { Story } = defineMeta({
+  const { Story } = preview.meta({
     title: 'Flight View/Flight boundary question',
     component: FlightBoundaryDialog,
     args: {

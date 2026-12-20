@@ -1,14 +1,14 @@
 <script module lang="ts">
-  import { defineMeta } from '@storybook/sveltekit';
   import { action } from 'storybook/actions';
 
+  import preview from '../../.storybook/preview';
   import Button from './Button.svelte';
   import ConfirmDialog from './ConfirmDialog.svelte';
 
   const onCancel = action('onCancel');
   const onConfirm = action('onConfirm');
 
-  const { Story } = defineMeta({
+  const { Story } = preview.meta({
     title: 'Components/ConfirmDialog',
     component: ConfirmDialog,
     parameters: {

@@ -1,8 +1,7 @@
 <script module lang="ts">
   import type { AudioStatus } from '#lib/client/index.js';
 
-  import { defineMeta } from '@storybook/sveltekit';
-
+  import preview from '../../../.storybook/preview';
   import AudioControl from './AudioControl.svelte';
 
   const status: AudioStatus = {
@@ -13,7 +12,7 @@
     low: false,
   };
 
-  const { Story } = defineMeta({
+  const { Story } = preview.meta({
     title: 'Flight View/AudioControl',
     component: AudioControl,
     args: { status, onStop: async () => {} },

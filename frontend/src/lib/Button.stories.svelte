@@ -1,7 +1,7 @@
 <script module lang="ts">
   import { createRawSnippet } from 'svelte';
-  import { defineMeta } from '@storybook/sveltekit';
 
+  import preview from '../../.storybook/preview';
   import Button from './Button.svelte';
 
   const importFile = createRawSnippet(() => ({ render: () => '<span>Import file</span>' }));
@@ -16,7 +16,7 @@
       '<span style="display:inline-flex;align-items:center;gap:var(--space-2)"><span aria-hidden="true" class="i-mdi-delete-outline" style="font-size:1.5rem"></span><span>Remove airspace source</span></span>',
   }));
 
-  const { Story } = defineMeta({
+  const { Story } = preview.meta({
     title: 'Components/Button',
     component: Button,
     parameters: {

@@ -1,12 +1,11 @@
 <script module lang="ts">
-  import { defineMeta } from '@storybook/sveltekit';
-
   import { defaultSettings } from '#lib/settings.js';
+  import preview from '../../../.storybook/preview';
   import { waypointNavigation } from './navigation.fixture';
   import TargetBar from './TargetBar.svelte';
 
   const navigation = waypointNavigation('Home airfield');
-  const { Story } = defineMeta({
+  const { Story } = preview.meta({
     title: 'Flight View/TargetBar',
     component: TargetBar,
     args: { navigation, units: defaultSettings().units },

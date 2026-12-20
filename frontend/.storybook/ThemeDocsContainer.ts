@@ -1,5 +1,5 @@
 import { DocsContainer } from '@storybook/addon-docs/blocks';
-import { jsx, themes } from 'storybook/theming';
+import { jsx, themes } from 'storybook/theming/emotion';
 
 import { applyTheme, resolveTheme } from '../src/storybook/theme';
 

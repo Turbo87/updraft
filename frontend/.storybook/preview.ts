@@ -1,4 +1,6 @@
-import type { Preview } from '@storybook/sveltekit';
+import addonA11y from '@storybook/addon-a11y';
+import addonDocs from '@storybook/addon-docs';
+import { definePreview } from '@storybook/sveltekit';
 
 import '../src/app.css';
 import 'virtual:uno.css';
@@ -6,7 +8,8 @@ import 'virtual:uno.css';
 import { applyTheme, resolveTheme } from '../src/storybook/theme';
 import { ThemeDocsContainer } from './ThemeDocsContainer';
 
-const preview: Preview = {
+export default definePreview({
+  addons: [addonA11y(), addonDocs()],
   decorators: [
     (Story, context) => {
       applyTheme(document.documentElement, resolveTheme(context.globals.theme));
@@ -62,6 +65,4 @@ const preview: Preview = {
       },
     },
   },
-};
-
-export default preview;
+});

@@ -1,9 +1,9 @@
 <script module lang="ts">
   import type { DebugRecordingFile } from './client/index.js';
 
-  import { defineMeta } from '@storybook/sveltekit';
   import { fn } from 'storybook/test';
 
+  import preview from '../../.storybook/preview';
   import DebugRecordingsScreen from './DebugRecordingsScreen.svelte';
 
   const recordings = [
@@ -29,7 +29,7 @@
     },
   ] satisfies DebugRecordingFile[];
 
-  const { Story } = defineMeta({
+  const { Story } = preview.meta({
     title: 'Screens/Debug recordings',
     component: DebugRecordingsScreen,
     args: {

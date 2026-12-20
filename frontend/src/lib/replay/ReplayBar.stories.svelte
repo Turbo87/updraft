@@ -1,8 +1,7 @@
 <script module lang="ts">
   import type { ReplayStatus } from '#lib/protocol/generated/ReplayStatus.js';
 
-  import { defineMeta } from '@storybook/sveltekit';
-
+  import preview from '../../../.storybook/preview';
   import { replayProfileFixture } from './profile.fixture';
   import ReplayBar from './ReplayBar.svelte';
 
@@ -15,7 +14,7 @@
   };
 
   const profile = replayProfileFixture();
-  const { Story } = defineMeta({
+  const { Story } = preview.meta({
     title: 'Flight View/ReplayBar',
     component: ReplayBar,
     args: {

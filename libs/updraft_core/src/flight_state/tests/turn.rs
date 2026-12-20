@@ -5,10 +5,6 @@ impl Track {
     fn turns(&self) -> String {
         self.changes_of(describe_turn)
     }
-
-    fn straight(self, seconds: f64) -> Self {
-        self.fly(seconds, (28., 28.), 0.)
-    }
 }
 
 fn describe_turn(state: &FlightState) -> String {

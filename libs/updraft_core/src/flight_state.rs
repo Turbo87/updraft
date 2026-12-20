@@ -1,4 +1,5 @@
-//! Detects takeoff, landing, the launch, and circling from the recorded samples.
+//! Detects takeoff, landing, the launch, circling, and figure-eight patterns from the recorded
+//! samples.
 //!
 //! The detection uses only the samples and their terrain elevations, so it gives the same state
 //! live, after a restart, and in a replay. It does not use the true airspeed.
@@ -11,12 +12,13 @@
 //! comes from the pressure altitude when a device supplies it, so it still shows a climb.
 
 use crate::topic::{
-    Airborne, FlightState, FlightStateStatus, LaunchInProgress, LaunchMethod, Turn,
+    Airborne, FigureEight, FlightState, FlightStateStatus, LaunchInProgress, LaunchMethod, Turn,
 };
 use crate::{Sample, ScoreStart, ScoredFlight, StoredSample, UtcInstant};
 use std::collections::VecDeque;
 use updraft_geo::LatLon;
 
+mod figure_eight;
 mod launch;
 mod turn;
 
@@ -190,6 +192,7 @@ impl FlightStateDetection {
             launch_method: self.launch_method(),
             release: release.map(|utc| utc.unix_milliseconds()),
             turn: self.turn(),
+            figure_eight: self.figure_eight(),
         }
     }
 
@@ -218,6 +221,14 @@ impl FlightStateDetection {
         let mut turn = self.turn.state()?;
         turn.since = turn.since.max(flight.since.utc.unix_milliseconds());
         Some(turn)
+    }
+
+    /// Returns the figure-eight pattern under the same conditions as [`Self::turn`].
+    fn figure_eight(&self) -> Option<FigureEight> {
+        let flight = self.confirmed.filter(|phase| phase.airborne)?;
+        let since = self.turn.figure_eight_since()?.max(flight.since.utc);
+        let since = since.unix_milliseconds();
+        Some(FigureEight { since })
     }
 
     fn launch_in_progress(&self) -> Option<LaunchInProgress> {

@@ -2,6 +2,7 @@ use super::*;
 use crate::Sample;
 use updraft_units::{Length, MslAltitude, Speed};
 
+mod figure_eight;
 mod launch;
 mod score_start;
 mod turn;
@@ -73,6 +74,10 @@ impl Track {
             self.samples.push(self.sample(climb));
         }
         self
+    }
+
+    fn straight(self, seconds: f64) -> Self {
+        self.fly(seconds, (28., 28.), 0.)
     }
 
     /// Turns by an angle in degrees at a rate in degrees per second. Right is positive.

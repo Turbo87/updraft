@@ -3,9 +3,10 @@
 //! This is independent of the circling wind, which fits circles to the live ground velocity. The
 //! samples do not contain that velocity, so a restart cannot repeat the fit.
 
+use super::figure_eight::FigureEightDetection;
 use super::{Fix, MAX_GAP, MAX_SPEED};
-use crate::UtcInstant;
 use crate::topic::{FlightStateStatus, Turn, TurnValue};
+use crate::{Sample, UtcInstant};
 use updraft_geo::CheapRuler;
 
 // All times are in seconds, all speeds in meters per second, and all angles in degrees. Angles and
@@ -49,6 +50,7 @@ pub struct TurnDetection {
     turn: Option<(Side, Rotation)>,
     straight_since: Option<UtcInstant>,
     confirmed: Option<(TurnValue, UtcInstant)>,
+    figure_eight: FigureEightDetection,
 }
 
 /// The mean ground velocity between two fixes.
@@ -61,13 +63,13 @@ struct Velocity {
 }
 
 #[derive(Clone, Copy, Debug)]
-struct Rotation {
-    since: UtcInstant,
-    angle: f64,
+pub struct Rotation {
+    pub since: UtcInstant,
+    pub angle: f64,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Side {
+pub enum Side {
     Left,
     Right,
 }
@@ -95,13 +97,20 @@ impl TurnDetection {
         }
         let velocity = Velocity::between(&last, fix);
         if let Some(previous) = self.velocity.replace(velocity) {
-            self.update(&previous, &velocity, last.sample.utc, fix.sample.utc);
+            let Sample { position, utc, .. } = fix.sample;
+            self.update(&previous, &velocity, last.sample.utc, utc);
+            self.figure_eight.observe(self.turn, position, utc);
         }
     }
 
     /// Returns the filtered turn rate in degrees per second.
     pub fn rate(&self) -> f64 {
         self.rate
+    }
+
+    /// Returns the start of the present figure-eight pattern.
+    pub fn figure_eight_since(&self) -> Option<UtcInstant> {
+        self.figure_eight.since()
     }
 
     pub fn state(&self) -> Option<Turn> {
@@ -232,7 +241,7 @@ impl Side {
         if angle < 0. { Self::Left } else { Self::Right }
     }
 
-    fn sign(self) -> f64 {
+    pub fn sign(self) -> f64 {
         match self {
             Self::Left => -1.,
             Self::Right => 1.,

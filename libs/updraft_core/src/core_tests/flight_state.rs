@@ -12,7 +12,7 @@ const UTC: i64 = 1_767_268_800_000;
 
 /// The seconds, the ground speed in m/s, the climb in m/s, and the turn rate in degrees per second
 /// of each part of two flights. The first flight has a pause that looks like a landing. The second
-/// flight has circles after the release.
+/// flight has circles and a figure-eight pattern after the release.
 const PARTS: &[(i64, f64, f64, f64)] = &[
     (10, 0., 0., 0.),
     (40, 28., 1., 0.),
@@ -27,6 +27,11 @@ const PARTS: &[(i64, f64, f64, f64)] = &[
     (20, 0., 0., 0.),
     (60, 28., 1., 0.),
     (40, 28., 1., 12.),
+    (20, 28., 0., -12.),
+    (10, 28., 0., 0.),
+    (20, 28., 0., 12.),
+    (10, 28., 0., 0.),
+    (20, 28., 0., -12.),
     (3, 21., 0., 0.),
     (3, 14., 0., 0.),
     (3, 7., 0., 0.),
@@ -117,6 +122,8 @@ fn restart_after_any_sample_gives_the_state_of_an_uninterrupted_run() {
     };
     assert!(circles(FlightStateStatus::Provisional));
     assert!(circles(FlightStateStatus::Confirmed));
+    let mut patterns = states.iter().flatten().filter_map(|it| it.figure_eight);
+    assert_some!(patterns.next());
     let released = |status| {
         let launches = states.iter().flatten();
         let mut launches = launches.filter_map(|state| state.launch_in_progress);

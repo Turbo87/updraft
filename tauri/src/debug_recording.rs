@@ -269,6 +269,15 @@ impl DebugRecorder {
         self.source(description.to_string(), Dissector::Json)
     }
 
+    /// Adds the source for the samples of the internal barometer.
+    ///
+    /// Each packet holds one batch of samples as JSON.
+    #[cfg(any(target_os = "android", test))]
+    pub fn barometer(&self) -> RecordingSource {
+        let description = serde_json::json!({ "transport": "internal", "sensor": "barometer" });
+        self.source(description.to_string(), Dissector::Json)
+    }
+
     fn source(&self, description: String, dissector: Dissector) -> RecordingSource {
         let key = self.next_source.fetch_add(1, Ordering::Relaxed);
         let _ = self.commands.send(Command::OpenSource {

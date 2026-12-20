@@ -29,6 +29,8 @@ mod flight_recording;
 mod http;
 mod inspection;
 mod internal_gps;
+#[cfg(any(target_os = "android", test))]
+mod internal_sensors;
 mod ipc;
 mod json_file;
 mod modes;
@@ -273,6 +275,12 @@ fn manage_state<R: tauri::Runtime>(
     })?;
     #[cfg(target_os = "android")]
     recorder.connect_microphone(app.handle().clone(), config_directory);
+    #[cfg(target_os = "android")]
+    internal_sensors::follow_setting(
+        app.handle().clone(),
+        &handle,
+        internal_sensors::barometer_channel(recorder.barometer()),
+    );
     recorder.follow_setting(&handle);
 
     let task_file = task::set_up(app, config_directory, &handle)?;

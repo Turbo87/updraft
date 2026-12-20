@@ -34,7 +34,8 @@ The sheet of a file on the Debug recordings page has a Replay action. It is not 
 for the file that Updraft is writing.
 
 A debug recording is a pcapng file with the ending `.pcapng.gz`, or `.pcapng` when it is not
-compressed. The replay uses the data of all external devices and of the internal GPS. Each
+compressed. The replay uses the data of all external devices and of the internal GPS. It ignores the
+data of the internal barometer. Each
 packet reaches the core with the same bytes and at the same distance in time as in the
 original session. The recorded order of the devices sets the source priority. When the settings
 of a connection changed during the recording, the data after the change comes first.

@@ -20,6 +20,8 @@
     setTrailDriftCompensation: (enabled: boolean) => Promise<void>;
     ownshipDeadReckoning: boolean;
     setOwnshipDeadReckoning: (enabled: boolean) => Promise<void>;
+    satelliteBackgroundLoading: boolean;
+    setSatelliteBackgroundLoading: (enabled: boolean) => Promise<void>;
   };
 
   let {
@@ -33,6 +35,8 @@
     setTrailDriftCompensation,
     ownshipDeadReckoning,
     setOwnshipDeadReckoning,
+    satelliteBackgroundLoading,
+    setSatelliteBackgroundLoading,
   }: Props = $props();
   let options = $derived([
     { value: 'fixed', label: m.hillshade_direction_fixed() },
@@ -147,6 +151,21 @@
     value={ownshipDeadReckoning ? 'enabled' : 'disabled'}
     onChange={(value) => setOwnshipDeadReckoning(value === 'enabled')}
     errorMessage={m.ownship_dead_reckoning_change_failed}
+  />
+  <AsyncRadioList
+    name="satellite-background-loading"
+    legend={m.satellite_background_loading_label()}
+    options={[
+      {
+        value: 'enabled',
+        label: m.satellite_background_loading_enabled(),
+        description: m.satellite_background_loading_description(),
+      },
+      { value: 'disabled', label: m.satellite_background_loading_disabled() },
+    ]}
+    value={satelliteBackgroundLoading ? 'enabled' : 'disabled'}
+    onChange={(value) => setSatelliteBackgroundLoading(value === 'enabled')}
+    errorMessage={m.satellite_background_loading_change_failed}
   />
 </div>
 

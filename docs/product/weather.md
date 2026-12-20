@@ -44,7 +44,17 @@ The shell loads the layer `mtg_fd:vis06_hrfi` directly from the EUMETView servic
 satellite makes one image of Europe and Africa every 10 minutes. EUMETView normally publishes it
 about 16 minutes after its time.
 
-The shell loads images only while the weather view is open.
+### Background loading
+
+The shell also loads images while the weather view is closed, so that recent images are available
+with bad reception. Loading continues while the screen is off, and during a replay for the real
+position. It starts with the first position after the start of the app, also on the ground.
+
+The setting [Load satellite images in the background](settings.md#map-settings) turns this off. The
+shell then loads images only while the weather view is open.
+
+In Central Europe in summer, background loading needs about 2 to 4 MB per hour in daylight. It also
+loads the black images at night, which need less than 0.5 MB per hour.
 
 ### Tiles
 
@@ -52,7 +62,8 @@ Each image consists of Web Mercator tiles at zoom level 7 with 512 × 512 pixels
 200 km wide in Central Europe. The shell loads these tiles of the newest image, in this order:
 
 1. The tiles that cover about 300 km in each direction around the ownship, from the ownship outward
-2. The tiles of the visible map, from its center outward. The maximum is 64 tiles.
+2. While the view is open, the tiles of the visible map, from its center outward. The maximum is 64
+   tiles.
 
 The tiles have a fixed grid, and the order starts at the tile of the ownship. The requests therefore
 do not show the exact position of the ownship.

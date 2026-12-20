@@ -1,4 +1,4 @@
-//! Loads satellite images for the weather view from EUMETView.
+//! Loads satellite images for the weather view from EUMETView, also while the view is closed.
 
 mod eumetview;
 mod images;
@@ -105,9 +105,13 @@ impl SatelliteService {
         self.status.subscribe()
     }
 
-    /// Starts the worker that loads the images while the weather view is open.
+    /// Starts the worker that loads the images.
     ///
-    /// The worker stores the images in the database at `database`.
+    /// While the weather view is closed, the worker loads images only if the setting
+    /// [`Settings::satellite_background_loading`](updraft_core::Settings) is on.
+    ///
+    /// The worker uses the position and the settings of `driver`, and stores the images in the
+    /// database at `database`.
     pub fn start(
         self: Arc<Self>,
         driver: &DriverHandle,
@@ -145,6 +149,8 @@ struct Loader {
     service: Arc<SatelliteService>,
     view: watch::Receiver<Option<OpenView>>,
     ownship: watch::Receiver<Option<LatLon>>,
+    /// Whether images load while the weather view is closed.
+    background_loading: watch::Receiver<bool>,
     network: watch::Receiver<NetworkState>,
     /// The path of the database with the stored images.
     database: PathBuf,
@@ -167,9 +173,16 @@ impl Loader {
         database: PathBuf,
     ) -> Self {
         let (ownship_sender, ownship) = watch::channel(None);
+        let (background_sender, background_loading) = watch::channel(false);
         driver.subscribe(Box::new(move |topic| {
-            if let Topic::Instruments(instruments) = topic {
-                ownship_sender.send_replace(instruments.gps.map(|gps| gps.position));
+            match topic {
+                Topic::Settings(settings) => {
+                    background_sender.send_replace(settings.satellite_background_loading);
+                }
+                Topic::Instruments(instruments) => {
+                    ownship_sender.send_replace(instruments.gps.map(|gps| gps.position));
+                }
+                _ => {}
             }
             true
         }));
@@ -177,6 +190,7 @@ impl Loader {
             view: service.view.subscribe(),
             service,
             ownship,
+            background_loading,
             network,
             database,
             running: JoinSet::new(),
@@ -197,6 +211,7 @@ impl Loader {
         loop {
             self.view.mark_unchanged();
             self.ownship.mark_unchanged();
+            self.background_loading.mark_unchanged();
             let online = *self.network.borrow_and_update() != NetworkState::Unavailable;
             let wanted = self.wanted_tiles();
             if let Some(wanted) = &wanted
@@ -221,6 +236,7 @@ impl Loader {
                 },
                 Ok(()) = self.view.changed() => {}
                 Ok(()) = self.ownship.changed() => {}
+                Ok(()) = self.background_loading.changed() => {}
                 // The network returned or changed, so the server can be reachable again.
                 Ok(()) = self.network.changed() => self.paused_until = Instant::now(),
                 _ = tokio::time::sleep_until(next_wake) => {}
@@ -228,11 +244,16 @@ impl Loader {
         }
     }
 
-    /// Returns `None` while the weather view is closed.
+    /// Returns `None` while no images are necessary.
     fn wanted_tiles(&self) -> Option<WantedTiles> {
-        let visible = visible_tiles(self.service.viewport()?);
+        let visible = self.service.viewport().map(visible_tiles);
+        if visible.is_none() && !*self.background_loading.borrow() {
+            return None;
+        }
+        let visible = visible.unwrap_or_default();
         let ownship = self.ownship.borrow().map(tiles_around).unwrap_or_default();
-        Some(WantedTiles { ownship, visible })
+        let wanted = WantedTiles { ownship, visible };
+        (!wanted.ownship.is_empty() || !wanted.visible.is_empty()).then_some(wanted)
     }
 
     fn start_requests(&mut self, wanted: &WantedTiles) {
@@ -375,8 +396,8 @@ pub fn unsubscribe_satellite(channel_id: u32, state: tauri::State<'_, SatelliteS
 
 /// Sets the visible part of the weather view, or `None` when the view closes.
 ///
-/// The app loads satellite images while the view is open. A view also closes when its page ends,
-/// because Android can destroy a page without notice.
+/// The app loads the images for this part of the map while the view is open. A view also closes when
+/// its page ends, because Android can destroy a page without notice.
 ///
 /// # Errors
 ///

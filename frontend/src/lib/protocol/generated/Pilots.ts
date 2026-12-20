@@ -5,7 +5,7 @@ import type { PilotId } from "./PilotId";
 /**
  * All pilots and the selection of the active one.
  *
- * The active pilot always exists. Deserialization fails for a selection that
- * breaks this rule.
+ * The active pilot always exists. Deserialization replaces a selection that breaks this rule
+ * with the first pilot, and fails without pilots.
  */
 export type Pilots = { activePilotId: PilotId, pilots: Array<Pilot>, };

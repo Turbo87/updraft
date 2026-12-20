@@ -29,6 +29,7 @@ pub fn write(path: &Path, value: &impl Serialize) -> Result<()> {
 /// This renames an unusable file to the same name with `.broken` at the end, so that the
 /// next write does not destroy the data. The warning names the `subject`, for example
 /// "aircraft".
+#[cfg(any(target_os = "android", test))]
 pub fn load_or_rename<T: DeserializeOwned>(path: &Path, subject: &'static str) -> Option<T> {
     let read = || -> Result<T> { Ok(serde_json::from_reader(BufReader::new(File::open(path)?))?) };
     match read() {
@@ -43,6 +44,13 @@ pub fn load_or_rename<T: DeserializeOwned>(path: &Path, subject: &'static str) -
             None
         }
     }
+}
+
+/// Loads the valid values from the JSON file at `path`.
+///
+/// [`read()`] and [`parse()`] describe the warnings and the cases that return `None`.
+pub fn load<T: DeserializeOwned>(path: &Path, subject: &'static str) -> Option<T> {
+    parse(read(path, subject)?, subject)
 }
 
 /// Reads the JSON file at `path`, or returns `None` without a usable file.

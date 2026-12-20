@@ -121,8 +121,8 @@ does not include OpenAIP service, audit, or ownership fields.
 
 ## Map and details
 
-MapLibre renders three layers: an independent invisible hit layer, one inner-band
-layer, and one boundary layer. Each airspace receives at most one inner band.
+MapLibre renders two layers: one inner-band layer and one boundary layer. Each
+airspace receives at most one inner band.
 Airspace type selects the boundary color, dash pattern, and band color.
 Control zones, gliding sectors, radio mandatory zones,
 airport traffic zones, and traffic information zones and areas receive bands.

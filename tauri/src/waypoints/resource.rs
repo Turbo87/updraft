@@ -6,6 +6,7 @@ use tauri::{
     http::{Response, StatusCode},
 };
 use updraft_core::{GetWaypointSnapshot, WaypointCatalog, WaypointSource};
+use updraft_waypoint::Waypoint;
 
 pub async fn waypoint_resource_response<R: tauri::Runtime>(
     app: tauri::AppHandle<R>,
@@ -36,26 +37,42 @@ pub fn waypoint_geojson(generation: u64, catalog: &WaypointCatalog) -> Value {
             continue;
         };
         for (index, point) in dataset.waypoints().iter().enumerate() {
-            let id = format!("{generation}:{source_index}:{index}");
-            let mut properties = json!({
-                "id": id, "sourceName": name, "name": point.name,
-                "kind": point.kind as u8, "elevationMeters": point.elevation.into_inner().as_meters(),
-                "frequency": point.frequency, "notes": point.notes,
-            });
-            if let Some(direction) = point.runway_direction {
-                properties["runwayDirection"] = json!(direction);
-            }
-            if let Some(length) = point.runway_length {
-                properties["runwayLengthMeters"] = json!(length.as_meters());
-            }
-            if let Some(width) = point.runway_width {
-                properties["runwayWidthMeters"] = json!(width.as_meters());
-            }
-            features.push(json!({"type":"Feature", "id":id, "properties":properties,
-                "geometry":{"type":"Point", "coordinates":point.position.to_geojson_coordinate()}}));
+            let feature = waypoint_feature(generation, source_index, name, index, point);
+            features.push(feature);
         }
     }
     json!({"type":"FeatureCollection", "features":features})
+}
+
+/// Converts a waypoint to a GeoJSON feature with the ID `generation:source-index:index`.
+///
+/// `source_index` is the position of the source in the catalog, counted from 0. It includes
+/// disabled and unavailable sources. `index` is the position of the waypoint in its dataset,
+/// counted from 0.
+pub fn waypoint_feature(
+    generation: u64,
+    source_index: usize,
+    source_name: &str,
+    index: usize,
+    point: &Waypoint,
+) -> Value {
+    let id = format!("{generation}:{source_index}:{index}");
+    let mut properties = json!({
+        "id": id, "sourceName": source_name, "name": point.name,
+        "kind": point.kind as u8, "elevationMeters": point.elevation.into_inner().as_meters(),
+        "frequency": point.frequency, "notes": point.notes,
+    });
+    if let Some(direction) = point.runway_direction {
+        properties["runwayDirection"] = json!(direction);
+    }
+    if let Some(length) = point.runway_length {
+        properties["runwayLengthMeters"] = json!(length.as_meters());
+    }
+    if let Some(width) = point.runway_width {
+        properties["runwayWidthMeters"] = json!(width.as_meters());
+    }
+    json!({"type":"Feature", "id":id, "properties":properties,
+        "geometry":{"type":"Point", "coordinates":point.position.to_geojson_coordinate()}})
 }
 
 #[cfg(test)]

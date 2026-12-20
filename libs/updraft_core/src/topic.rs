@@ -272,6 +272,13 @@ pub struct FlightState {
     /// removes it.
     #[cfg_attr(feature = "ts", ts(type = "number | null"))]
     pub landing: Option<i64>,
+    /// `None` while the glider is not confirmed as airborne, after a start in
+    /// the air, and when a gap in the samples hides the takeoff or the release.
+    pub launch_in_progress: Option<LaunchInProgress>,
+    /// The confirmed release of the latest flight. The next confirmed takeoff
+    /// removes it.
+    #[cfg_attr(feature = "ts", ts(type = "number | null"))]
+    pub release: Option<i64>,
     /// `None` while the glider is not confirmed as airborne, and until the
     /// samples show whether it circles. A gap in the samples or a repeated
     /// position for more than 30 seconds also removes the value.
@@ -288,6 +295,19 @@ pub struct Airborne {
     /// recording starts with this value.
     #[cfg_attr(feature = "ts", ts(type = "number"))]
     pub since: i64,
+    pub status: FlightStateStatus,
+}
+
+/// Whether the launch of the glider continues.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(rename_all = "camelCase")]
+pub struct LaunchInProgress {
+    pub value: bool,
+    /// The takeoff, or the estimated release.
+    #[cfg_attr(feature = "ts", ts(type = "number"))]
+    pub since: i64,
+    /// A release is first provisional. The launch can then continue again.
     pub status: FlightStateStatus,
 }
 
@@ -825,6 +845,12 @@ mod tests {
             }),
             takeoff: Some(1_767_268_800_000),
             landing: None,
+            launch_in_progress: Some(LaunchInProgress {
+                value: false,
+                since: 1_767_269_100_000,
+                status: FlightStateStatus::Confirmed,
+            }),
+            release: Some(1_767_269_100_000),
             turn: Some(Turn {
                 value: TurnValue::CirclingLeft,
                 since: 1_767_272_300_000,
@@ -842,6 +868,12 @@ mod tests {
             },
             "takeoff": 1767268800000,
             "landing": null,
+            "launchInProgress": {
+              "value": false,
+              "since": 1767269100000,
+              "status": "confirmed"
+            },
+            "release": 1767269100000,
             "turn": {
               "value": "circlingLeft",
               "since": 1767272300000,

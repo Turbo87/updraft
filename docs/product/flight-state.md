@@ -2,8 +2,8 @@
 
 Status: Current behavior
 
-Updraft detects without pilot action when the glider takes off, lands, and circles. The
-`flightState` topic publishes the result. No screen shows it yet.
+Updraft detects without pilot action when the glider takes off, releases from the launch,
+lands, and circles. The `flightState` topic publishes the result. No screen shows it yet.
 
 ## Published values
 
@@ -12,7 +12,9 @@ these values:
 
 - **Airborne:** whether the glider is in the air, the start time of this value, and its
   status. It is unknown until the samples show it.
-- **Takeoff and landing:** the confirmed times of the latest flight.
+- **Takeoff, release, and landing:** the confirmed times of the latest flight.
+- **Launch in progress:** whether the launch continues, with the start time of this value and its
+  status. The launch starts at the takeoff and ends at the release.
 - **Turn:** straight, circling left, or circling right, with the start time of this value and
   its status. It is unknown until the samples show it.
 
@@ -21,7 +23,11 @@ ground roll. Updraft publishes times and no running flight time.
 
 A value of airborne is first provisional and then confirmed. A provisional value can
 change its time, and it can disappear again. Airborne then returns to the confirmed value
-with its original time. A confirmed takeoff or landing is final.
+with its original time. A confirmed takeoff, release, or landing is final.
+
+A release is first provisional. When the signs of a release disappear again, the launch
+continues. The launch value is unknown on the ground, after a start in the air, and when a gap
+hides the takeoff or the release.
 
 Circling is provisional from the start of the turn and confirmed after 180 degrees. After a
 smaller turn, the turn value returns to the confirmed value with its original time. A course
@@ -32,9 +38,9 @@ The turn value is unknown until airborne is confirmed, and again after a confirm
 provisional landing keeps it, because the glider can hover. Its start time is never before the
 takeoff.
 
-A confirmed takeoff after a landing starts a new flight and removes the landing. The
-recording continues. When a recording starts in the air, the takeoff is unknown, and
-airborne counts from the first sample.
+A confirmed takeoff after a landing starts a new flight and removes the release and the
+landing. The recording continues. When a recording starts in the air, the takeoff is unknown,
+and airborne counts from the first sample.
 
 ## Detection
 
@@ -63,6 +69,24 @@ altitude in flight. The detection therefore adds up the vertical speed, which co
 descent then shows that the glider has not landed. A sudden stop from flying speed also
 counts as a GPS error, for at most 5 minutes.
 
+**Release:** No sign alone shows a release. A tow can turn, fly level, or sink, and a glider can
+climb directly after the release. The detection therefore adds up the evidence of four signs over
+time:
+
+- The climb rate is lower than usual in this launch.
+- The ground speed is lower than usual in this launch.
+- The glider turns.
+- The glider is below the highest point of the launch.
+
+The usual values come from the last 2 minutes of the launch. The release is the moment at which the
+evidence starts to grow. It is typically confirmed 20 s later. The weights of the signs come from
+recorded aerotows with a known release. The detection starts 50 s after the takeoff, because it
+needs the usual values first.
+
+A gap of more than 30 s in the launch hides the release. A gap directly before the takeoff hides the
+complete launch, because the glider can fly free already. A position that the GPS receiver repeats
+counts as missing.
+
 **Circling:** The detection derives the track and the turn rate from the positions. A filter
 of 4 s suppresses gusts. A turn starts above 5 degrees per second. It ends after 8 s below 2
 degrees per second, or with a turn to the other side. In a strong wind, a small change of the
@@ -87,6 +111,10 @@ samples. A restart therefore gives the same state. See
 - The landing comes late when the pilot taxis or when helpers push the glider away
   directly after the landing roll.
 - A drive on a road counts as a takeoff when it is faster than 20 m/s or climbs 10 m.
+- A tow that flies level or sinks for a long time can cause an early release. In a direct release
+  into strong lift without a turn, the release comes late.
+- The detection does not use engine noise, so it cannot see the engine stop of a self-launch. The
+  release of a self-launch is often too early.
 - In a wind that is stronger than the airspeed, the track does not rotate, so circles can stay
   undetected.
 - A circle that takes longer than 72 s is not detected.

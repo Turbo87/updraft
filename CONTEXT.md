@@ -130,6 +130,10 @@ FAI-standardized flight log format.
 **Infobox**:
 a configurable cell that shows flight information or provides a small, focused control. Its content is not limited to navigation.
 
+**Launch**:
+the way into the air from the takeoff to the release.
+_Avoid_: tow, unless it is an aerotow
+
 **Landing**:
 the end of a flight, at the end of flying speed and not at the standstill.
 _Avoid_: touchdown, as the name of the published time
@@ -185,6 +189,9 @@ the address with six hexadecimal digits that a FLARM device or a transponder of 
 
 **Reach polygon**:
 area reachable in glide from current position, terrain-aware.
+
+**Release**:
+the end of the launch, when the glider starts to fly free. On an aerotow or a winch launch, the rope leaves the glider.
 
 **Removable equipment**:
 items that the pilot can take out of the aircraft, such as a fin battery, an oxygen bottle, or the batteries of an electric engine. Each one is on board or not.

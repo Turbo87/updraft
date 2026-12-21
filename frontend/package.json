@@ -13,8 +13,8 @@
     "test:unit": "vitest",
     "test": "vitest --run --project '!storybook'",
     "test:storybook": "vitest --run --project storybook",
-    "storybook": "storybook dev -p 6006 --disable-telemetry",
-    "build-storybook": "storybook build --disable-telemetry"
+    "storybook": "storybook dev -p 6006",
+    "build-storybook": "storybook build"
   },
   "dependencies": {
     "@fontsource/barlow": "5.3.1",

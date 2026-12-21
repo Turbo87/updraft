@@ -10,6 +10,9 @@ export default defineMain({
   features: {
     backgrounds: false,
   },
+  core: {
+    disableTelemetry: true,
+  },
   framework: '@storybook/sveltekit',
   staticDirs: ['../static'],
   viteFinal(config) {

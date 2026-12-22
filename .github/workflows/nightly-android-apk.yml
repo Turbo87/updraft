@@ -59,7 +59,13 @@ jobs:
       - run: pnpm install --frozen-lockfile
 
       - name: Build release APK
-        run: pnpm tauri android build --target aarch64 --apk --ci
+        run: |
+          DATE="$(date -u +%Y%m%d)"
+          VERSION="0.0.0-nightly.$DATE+$(git rev-parse --short HEAD)"
+
+          # Tauri ignores `versionCode` if `version` is not set.
+          CONFIG="$(printf '{"version":"%s","bundle":{"android":{"versionCode":%d}}}' "$VERSION" "$DATE")"
+          pnpm tauri android build --target aarch64 --apk --ci --config "$CONFIG"
         env:
           ORG_GRADLE_PROJECT_updraftNightly: 'true'
 

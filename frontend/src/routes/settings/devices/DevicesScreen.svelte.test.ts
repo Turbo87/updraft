@@ -174,6 +174,29 @@ describe('DevicesScreen.svelte', () => {
       .not.toBeInTheDocument();
   });
 
+  it('shows the name of a bonded Bluetooth device that arrives after the device list', async () => {
+    let props = {
+      ...deviceScreenProps(),
+      devices: [
+        { deviceId: 2, enabled: true, type: 'bluetooth' as const, address: '00:11:22:33:44:55' },
+      ],
+    };
+    let view = await render(DevicesScreen, props);
+
+    let row = page.getByRole('listitem');
+    await expect.element(row.getByText('00:11:22:33:44:55', { exact: true })).toBeInTheDocument();
+
+    await view.rerender({
+      ...props,
+      bondedBluetoothDevices: {
+        status: 'available',
+        devices: [{ address: '00:11:22:33:44:55', name: 'Flight recorder' }],
+      },
+    });
+
+    await expect.element(row.getByText('Flight recorder', { exact: true })).toBeInTheDocument();
+  });
+
   it('shows the published enabled state for each device', async () => {
     render(DevicesScreen, {
       ...deviceScreenProps(),

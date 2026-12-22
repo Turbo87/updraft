@@ -49,6 +49,21 @@ impl IgcSerialId {
     pub fn as_str(&self) -> &str {
         &self.0
     }
+
+    /// Whether a file name is the name of an IGC file with this serial ID.
+    pub fn is_log_name(&self, name: &str) -> bool {
+        self.date_and_flight_number(name).is_some()
+    }
+
+    /// Returns the date and the flight number in the name of an IGC file with this serial ID.
+    fn date_and_flight_number<'a>(&self, name: &'a str) -> Option<(&'a str, u8)> {
+        let (stem, extension) = name.split_once('.')?;
+        let (date, rest) = stem.split_at_checked("2026-12-22".len())?;
+        let number = rest.strip_prefix("-XUP-")?.strip_prefix(self.as_str())?;
+        let number = number.strip_prefix('-')?.parse().ok()?;
+        let is_igc = extension.eq_ignore_ascii_case("igc");
+        is_igc.then_some((date, number))
+    }
 }
 
 impl TryFrom<String> for IgcSerialId {
@@ -146,15 +161,12 @@ impl IgcLogStart {
     /// `existing` has the names of all files in the folder. Returns `None` when the day already has
     /// the flight number 99.
     pub fn file<'a>(&self, existing: impl IntoIterator<Item = &'a str>) -> Option<IgcLogFile> {
-        let serial_id = self.recorder.serial_id.as_str();
-        let prefix = format!("{}-XUP-{serial_id}-", self.date);
-
-        let number = |name: &str| -> Option<u8> {
-            let (number, extension) = name.strip_prefix(&prefix)?.split_once('.')?;
-            let is_igc = extension.eq_ignore_ascii_case("igc");
-            number.parse().ok().filter(|_| is_igc)
-        };
-        let highest = existing.into_iter().filter_map(number).max();
+        let serial_id = &self.recorder.serial_id;
+        let today = self.date.to_string();
+        let logs = existing.into_iter();
+        let logs = logs.filter_map(|name| serial_id.date_and_flight_number(name));
+        let logs_of_today = logs.filter(|(date, _)| *date == today);
+        let highest = logs_of_today.map(|(_, number)| number).max();
         let next = highest.unwrap_or(0).checked_add(1);
         let flight_number = next.filter(|number| *number <= MAX_FLIGHT_NUMBER)?;
 
@@ -164,7 +176,7 @@ impl IgcLogStart {
         };
         let mut records = vec![Record::A(ARecord {
             manufacturer: MANUFACTURER,
-            serial: text(serial_id),
+            serial: text(serial_id.as_str()),
             flight_number: None,
             extra_data: None,
         })];
@@ -172,7 +184,7 @@ impl IgcLogStart {
         records.extend(header.map(Record::H));
         records.push(Record::I(extension_layout()));
         Some(IgcLogFile {
-            name: format!("{prefix}{flight_number:02}.igc"),
+            name: format!("{today}-XUP-{}-{flight_number:02}.igc", serial_id.as_str()),
             text: write(&records) + &self.records,
         })
     }
@@ -446,6 +458,23 @@ mod tests {
         assert_some_eq!(name(&existing), expected(5));
         assert_some_eq!(name(&["2026-01-01-XUP-K7M2QX-98.igc"]), expected(99));
         assert_none!(name(&["2026-01-01-XUP-K7M2QX-99.igc"]));
+    }
+
+    #[test]
+    fn log_name_has_the_serial_id_and_a_flight_number() {
+        let id = assert_ok!(IgcSerialId::try_from("K7M2QX".to_owned()));
+        for (name, expected) in [
+            ("2026-01-01-XUP-K7M2QX-03.igc", true),
+            ("2026-01-01-XUP-K7M2QX-04.IGC", true),
+            ("2026-01-01-XUP-K7M2QX-01 copy.igc", false),
+            ("copy of 2026-01-01-XUP-K7M2QX-01.igc", false),
+            ("2026-01-01-XUP-K7M2QX-01.txt", false),
+            ("2026-01-01-XUP-ABCDEF-01.igc", false),
+            ("serial-id", false),
+            ("ü", false),
+        ] {
+            assert_eq!(id.is_log_name(name), expected, "{name}");
+        }
     }
 
     #[test]

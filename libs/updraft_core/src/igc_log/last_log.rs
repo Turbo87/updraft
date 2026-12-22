@@ -120,7 +120,7 @@ mod tests {
             serial_id: assert_ok!(IgcSerialId::try_from("K7M2QX".to_owned())),
             app_version: "1.2.3".to_owned(),
         };
-        let start = IgcLogStart::new(recorder, HeaderNames::default(), &fixes()[0], records);
+        let start = IgcLogStart::new(recorder, HeaderNames::default(), None, &fixes()[0], records);
         assert_some!(start.file([])).text
     }
 

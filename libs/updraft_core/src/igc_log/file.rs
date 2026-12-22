@@ -127,6 +127,7 @@ impl HeaderNames {
 pub struct IgcLogStart {
     recorder: IgcRecorder,
     names: HeaderNames,
+    takeoff: UtcInstant,
     /// The UTC date of the first fix.
     date: Date,
     /// The lines after the header.
@@ -145,15 +146,22 @@ impl IgcLogStart {
     pub(super) fn new(
         recorder: IgcRecorder,
         names: HeaderNames,
+        takeoff: Option<UtcInstant>,
         first: &LogFix,
         records: String,
     ) -> Self {
         Self {
             recorder,
             names,
+            takeoff: takeoff.unwrap_or(first.utc),
             date: date_time(first.utc).date(),
             records,
         }
+    }
+
+    /// Returns the takeoff, or the first fix when the app did not see the takeoff.
+    pub fn takeoff(&self) -> UtcInstant {
+        self.takeoff
     }
 
     /// Returns the file with the next flight number of the day.
@@ -438,7 +446,7 @@ mod tests {
             app_version: app_version.to_owned(),
         };
         let names = HeaderNames::default();
-        IgcLogStart::new(recorder, names, &fix(50., 6., 200.), String::new())
+        IgcLogStart::new(recorder, names, None, &fix(50., 6., 200.), String::new())
     }
 
     #[test]

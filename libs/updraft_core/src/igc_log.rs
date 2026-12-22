@@ -309,7 +309,8 @@ impl IgcLogger {
         let mut records: String = records.collect();
         records.extend(file.takeoff.map(takeoff_line));
         let (recorder, names) = (self.recorder.clone(), self.names.clone());
-        let start = IgcLogStart::new(recorder, names, &self.memory[first], records);
+        let first = &self.memory[first];
+        let start = IgcLogStart::new(recorder, names, file.takeoff, first, records);
         self.writes.push(IgcLogWrite::Start(start));
         self.open_file = Some(file);
     }

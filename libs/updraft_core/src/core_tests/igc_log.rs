@@ -68,6 +68,8 @@ struct File {
     name: String,
     /// The text at the creation of the file.
     start: String,
+    /// The takeoff at the creation of the file in Unix milliseconds.
+    takeoff: i64,
     text: String,
     is_complete: bool,
 }
@@ -193,6 +195,7 @@ impl Logger {
                     self.files.push(File {
                         name: file.name,
                         start: file.text.clone(),
+                        takeoff: start.takeoff().unix_milliseconds(),
                         text: file.text,
                         is_complete: false,
                     });
@@ -380,6 +383,7 @@ fn new_file_already_has_the_takeoff() {
 
     let last_line = logger.files[0].start.lines().last();
     assert_some_eq!(last_line, "LXUPTAKEOFF:120103");
+    assert_eq!(logger.files[0].takeoff, NOON + 63_000);
 }
 
 #[test]

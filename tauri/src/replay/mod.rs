@@ -266,6 +266,7 @@ async fn show(
         persist_pilots: Box::new(|_| {}),
         persist_values_of_the_day: Box::new(|_| {}),
         record: Box::new(record),
+        write_igc_log: Box::new(|_| {}),
         elevations,
     };
     let player = Player::new(file_name, timeline, device_ids);

@@ -1,0 +1,313 @@
+//! Writes one IGC file for each flight, without pilot action.
+//!
+//! See [the IGC log](https://github.com/Turbo87/updraft/blob/main/docs/product/igc-log.md) for the
+//! rules.
+
+use crate::connection::ExternalDeviceId;
+use crate::flight_state::FlightStateDetection;
+use crate::ownship::Timed;
+use crate::time::Timestamp;
+use crate::{FlightStateStatus, Sample, StoredSample, UtcInstant};
+use file::{LogFix, comment, time_of_day};
+use held_fix::{HeldFix, HeldFixes};
+use std::collections::VecDeque;
+use updraft_nmea::Message;
+use updraft_units::{Length, MslAltitude};
+
+mod file;
+mod held_fix;
+
+pub use file::{IgcLogFile, IgcLogStart, IgcRecorder, IgcSerialId, InvalidIgcSerialId};
+
+// All times are in milliseconds.
+
+/// The time before the confirmation of the takeoff that a new file contains.
+///
+/// The IGC specification asks for 30 fixes in the minute before the movement starts. The rest covers
+/// the ground roll and the delay of the confirmation.
+const LEAD_IN: i64 = 2 * 60 * 1_000;
+/// The time without movement after a landing that ends the file.
+const STANDSTILL: i64 = 5 * 60 * 1_000;
+/// The largest distance in meters from the newest fix in a standstill.
+const STANDSTILL_RADIUS: f64 = 15.;
+/// The time between two fixes that ends the file.
+const LONG_PAUSE: i64 = 3 * 60 * 60 * 1_000;
+/// A fix that is further ahead of the expected time needs a second fix that confirms it.
+const MAX_LEAD: i64 = 30 * 1_000;
+/// Without an open file, a fix that is further back starts the detection again.
+const MAX_BACKWARD: i64 = 30 * 1_000;
+
+/// A change of the IGC files that the shell stores.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum IgcLogWrite {
+    /// Create a new file. The next writes belong to it.
+    Start(IgcLogStart),
+    /// Append complete lines to the file.
+    Append(String),
+    /// The file is complete.
+    End,
+}
+
+/// Selects the fixes for the IGC files, and starts and ends the files.
+///
+/// It detects the takeoff and the landing from its own fixes, independent of the flight recording.
+#[derive(Debug)]
+pub struct IgcLogger {
+    recorder: IgcRecorder,
+    held: HeldFixes,
+    /// The last fix that obeyed the rules for the order of time.
+    last: Option<Timed<LogFix>>,
+    /// A fix that is too far ahead until the next fix confirms it.
+    unconfirmed: Option<Timed<LogFix>>,
+    /// The fixes of the last [`STANDSTILL`], at most one for each second.
+    memory: VecDeque<LogFix>,
+    detection: FlightStateDetection,
+    open_file: Option<OpenFile>,
+    /// The writes that the shell has not received yet.
+    writes: Vec<IgcLogWrite>,
+}
+
+#[derive(Debug, Default)]
+struct OpenFile {
+    has_valid_fix: bool,
+    /// The last takeoff in the file.
+    takeoff: Option<UtcInstant>,
+}
+
+/// The reason for the end of a file.
+#[derive(Clone, Copy, Debug)]
+enum End {
+    Landing(UtcInstant),
+    LongPause,
+}
+
+impl IgcLogger {
+    pub fn new(recorder: IgcRecorder) -> Self {
+        Self {
+            recorder,
+            held: HeldFixes::default(),
+            last: None,
+            unconfirmed: None,
+            memory: VecDeque::new(),
+            detection: FlightStateDetection::default(),
+            open_file: None,
+            writes: Vec::new(),
+        }
+    }
+
+    /// Adds a sentence of a device.
+    ///
+    /// `utc` is the UTC of the fix when navigation uses the position of this sentence.
+    pub fn observe(
+        &mut self,
+        device_id: ExternalDeviceId,
+        message: &Message,
+        utc: Option<UtcInstant>,
+        at: Timestamp,
+    ) {
+        self.held.observe(device_id, message, utc, at);
+    }
+
+    /// Applies the rules that depend on time, and returns the new writes for the shell.
+    pub fn advance(&mut self, at: Timestamp) -> Vec<IgcLogWrite> {
+        while let Some(fix) = self.held.take_due(at) {
+            self.release(&fix);
+        }
+        let end = |logger: &Self| logger.end_at(logger.expected_utc(at)?);
+        if end(self).is_some() {
+            while let Some(fix) = self.held.take() {
+                self.release(&fix);
+            }
+            // A held fix can show that the glider moves again.
+            while let Some(end) = end(self) {
+                self.end(end);
+            }
+        }
+        std::mem::take(&mut self.writes)
+    }
+
+    /// Returns the UTC that a fix which arrives at `at` should have.
+    fn expected_utc(&self, at: Timestamp) -> Option<UtcInstant> {
+        let last = self.last?;
+        Some(utc_at(last, at))
+    }
+
+    fn release(&mut self, held: &HeldFix) {
+        let expected = self.expected_utc(held.arrived_at);
+        let reference = expected.filter(|_| self.open_file.is_some());
+        let Some(fix) = held.complete(reference) else {
+            return;
+        };
+        let utc = fix.value.utc;
+        if let Some(unconfirmed) = self.unconfirmed.take() {
+            let difference = milliseconds(utc_at(unconfirmed, fix.ingested_at), utc);
+            if utc > unconfirmed.value.utc && difference.abs() <= MAX_LEAD {
+                self.accept(unconfirmed);
+                self.accept(fix);
+                return;
+            }
+        }
+        if expected.is_none_or(|expected| milliseconds(expected, utc) > MAX_LEAD) {
+            self.unconfirmed = Some(fix);
+        } else {
+            self.accept(fix);
+        }
+    }
+
+    /// Uses a fix unless it is earlier than the last one.
+    fn accept(&mut self, fix: Timed<LogFix>) {
+        if let Some(last) = self.last
+            && fix.value.utc <= last.value.utc
+        {
+            let step = milliseconds(fix.value.utc, last.value.utc);
+            if self.open_file.is_some() || step <= MAX_BACKWARD {
+                return;
+            }
+            self.forget_flight();
+        }
+        // The device can sleep without a tick, so the end can be due before this fix.
+        while let Some(end) = self.end_at(fix.value.utc) {
+            self.end(end);
+        }
+        self.last = Some(fix);
+
+        let fix = fix.value;
+        let previous = self.memory.back();
+        if previous.is_none_or(|previous| previous.utc_second() < fix.utc_second()) {
+            self.record(fix);
+        }
+    }
+
+    fn record(&mut self, fix: LogFix) {
+        self.memory.push_back(fix);
+        let is_old = |it: &mut LogFix| milliseconds(it.utc, fix.utc) > STANDSTILL;
+        while self.memory.pop_front_if(is_old).is_some() {}
+        self.detection.observe(&sample(&fix));
+
+        if let Some(file) = &mut self.open_file {
+            let lines = file.lines(&fix);
+            self.writes.push(IgcLogWrite::Append(lines));
+        } else if self.is_airborne() {
+            self.start(fix.utc);
+        }
+        self.record_takeoff();
+    }
+
+    fn is_airborne(&self) -> bool {
+        let airborne = self.detection.state().airborne;
+        airborne.is_some_and(|it| it.value && it.status == FlightStateStatus::Confirmed)
+    }
+
+    /// Starts a file with the fixes of the last [`LEAD_IN`]. The fixes before the first valid one are
+    /// not useful.
+    fn start(&mut self, now: UtcInstant) {
+        let is_old = |fix: &LogFix| milliseconds(fix.utc, now) > LEAD_IN;
+        let oldest = self.memory.partition_point(is_old);
+        let first_valid = self.memory.range(oldest..).position(LogFix::is_valid);
+        let first = oldest + first_valid.unwrap_or(0);
+        let mut file = OpenFile::default();
+        let records = self.memory.range(first..).map(|fix| file.lines(fix));
+        let records = records.collect();
+        let start = IgcLogStart::new(self.recorder.clone(), &self.memory[first], records);
+        self.writes.push(IgcLogWrite::Start(start));
+        self.open_file = Some(file);
+    }
+
+    /// Adds a new confirmed takeoff to the open file.
+    fn record_takeoff(&mut self) {
+        let takeoff = self.detection.state().takeoff;
+        let takeoff = takeoff.map(UtcInstant::from_unix_milliseconds);
+        if let Some(file) = &mut self.open_file
+            && let Some(utc) = takeoff
+            && file.takeoff != takeoff
+        {
+            file.takeoff = takeoff;
+            let line = comment(&format!("TAKEOFF:{}", time_of_day(utc)));
+            self.writes.push(IgcLogWrite::Append(line));
+        }
+    }
+
+    /// Returns the reason when the file or the memory ends at `now` without another fix.
+    fn end_at(&self, now: UtcInstant) -> Option<End> {
+        let newest = self.memory.back()?;
+        let landing = self.detection.state().landing;
+        if let Some(landing) = landing.filter(|_| self.open_file.is_some()) {
+            let landing = UtcInstant::from_unix_milliseconds(landing);
+            let distance = |fix: &LogFix| fix.position.haversine_distance(newest.position);
+            let is_far = |fix: &&LogFix| distance(fix).as_meters() > STANDSTILL_RADIUS;
+            let moved = self.memory.iter().rev().find(is_far);
+            let still_since = moved.map_or(landing, |moved| landing.max(moved.utc));
+            if milliseconds(still_since, now) >= STANDSTILL {
+                return Some(End::Landing(landing));
+            }
+        }
+        let last = self.last?.value.utc;
+        (milliseconds(last, now) >= LONG_PAUSE).then_some(End::LongPause)
+    }
+
+    fn end(&mut self, end: End) {
+        if self.open_file.take().is_some() {
+            let reason = match end {
+                End::Landing(utc) => format!("LANDING,{}", time_of_day(utc)),
+                End::LongPause => "LONG PAUSE".to_owned(),
+            };
+            let line = comment(&format!("END:{reason}"));
+            self.writes.push(IgcLogWrite::Append(line));
+            self.writes.push(IgcLogWrite::End);
+        }
+        if matches!(end, End::LongPause) {
+            self.forget_flight();
+        }
+    }
+
+    /// Clears the memory and starts the detection again.
+    fn forget_flight(&mut self) {
+        self.memory.clear();
+        self.detection = FlightStateDetection::default();
+    }
+}
+
+impl OpenFile {
+    /// Returns the lines for the next fix.
+    fn lines(&mut self, fix: &LogFix) -> String {
+        let is_first_valid = fix.is_valid() && !self.has_valid_fix;
+        self.has_valid_fix |= fix.is_valid();
+        let event = is_first_valid.then(|| fix.blind_flying_line());
+        event.unwrap_or_default() + &fix.line()
+    }
+}
+
+/// Returns the values for the detection.
+///
+/// It gets the height above the ellipsoid, because it only compares the altitudes with each other.
+fn sample(fix: &LogFix) -> StoredSample {
+    let altitude = fix.gnss_altitude.map(f64::from).map(Length::from_meters);
+    let sample = Sample {
+        utc: fix.utc,
+        position: fix.position,
+        altitude_msl: altitude.map(MslAltitude::new),
+        vario: None,
+        vertical_speed: None,
+        netto: None,
+        relative_vario: None,
+        estimated_netto: None,
+        estimated_relative_vario: None,
+        engine_noise_level: None,
+        wind: None,
+    };
+    StoredSample {
+        sample,
+        terrain_elevation_meters: None,
+    }
+}
+
+/// Returns the UTC at `at` for a fix that arrived earlier.
+fn utc_at(fix: Timed<LogFix>, at: Timestamp) -> UtcInstant {
+    let elapsed = at.saturating_since(fix.ingested_at);
+    fix.value.utc.saturating_add(elapsed)
+}
+
+/// Returns the time from `from` to `to`, which is negative when `to` is earlier.
+fn milliseconds(from: UtcInstant, to: UtcInstant) -> i64 {
+    to.unix_milliseconds() - from.unix_milliseconds()
+}

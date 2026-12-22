@@ -8,10 +8,11 @@ use std::{
 use tokio::runtime::Handle;
 use tokio::sync::{mpsc, oneshot};
 use updraft_core::{
-    AircraftProfiles, AirspaceState, ConnectionSpec, Core, Effect, ExternalDeviceId, Input,
-    NavigationElevation, Pilots, PinnedTargetElevation, RecordedSample, ReplayStatus,
-    RestartWithSetup, RestoreRecording, RestoreValuesOfTheDay, Sample, SettingsSnapshot,
-    StoredSample, TerrainElevation, Timestamp, Topic, Update, UtcInstant, UtcTick, ValuesOfTheDay,
+    AircraftProfiles, AirspaceState, ConnectionSpec, Core, Effect, EnableIgcLog, ExternalDeviceId,
+    IgcLogWrite, IgcRecorder, Input, NavigationElevation, Pilots, PinnedTargetElevation,
+    RecordedSample, ReplayStatus, RestartWithSetup, RestoreRecording, RestoreValuesOfTheDay,
+    Sample, SettingsSnapshot, StoredSample, TerrainElevation, Timestamp, Topic, Update, UtcInstant,
+    UtcTick, ValuesOfTheDay,
 };
 
 /// Receives every emitted topic. Returns `false` once its consumer is
@@ -44,6 +45,8 @@ pub type PersistValuesOfTheDayFn = Box<dyn Fn(ValuesOfTheDay) + Send>;
 
 pub type RecordFn = Box<dyn Fn(RecordingWrite) + Send>;
 
+pub type WriteIgcLogFn = Box<dyn Fn(IgcLogWrite) + Send>;
+
 /// The state that the shell loaded before the driver starts.
 pub struct StoredState {
     pub settings: SettingsSnapshot,
@@ -53,6 +56,8 @@ pub struct StoredState {
     /// `None` without usable stored values.
     pub values_of_the_day: Option<ValuesOfTheDay>,
     pub recording: StoredRecording,
+    /// The values for the headers of the IGC files, or `None` when the app writes no IGC files.
+    pub igc_recorder: Option<IgcRecorder>,
 }
 
 #[cfg(test)]
@@ -66,6 +71,7 @@ impl Default for StoredState {
             airspace: AirspaceState::none_at_startup(),
             values_of_the_day: None,
             recording: StoredRecording::default(),
+            igc_recorder: None,
         }
     }
 }
@@ -78,6 +84,7 @@ pub struct Callbacks {
     pub persist_pilots: PersistPilotsFn,
     pub persist_values_of_the_day: PersistValuesOfTheDayFn,
     pub record: RecordFn,
+    pub write_igc_log: WriteIgcLogFn,
     pub elevations: ElevationLookups,
 }
 
@@ -92,6 +99,7 @@ impl Default for Callbacks {
             persist_pilots: Box::new(|_| {}),
             persist_values_of_the_day: Box::new(|_| {}),
             record: Box::new(|_| {}),
+            write_igc_log: Box::new(|_| {}),
             elevations: crate::terrain::Terrain::default().elevation_lookups(),
         }
     }
@@ -474,6 +482,7 @@ impl DriverState {
             Effect::StartRecording(sample) => self.record(sample, true, at),
             Effect::RecordSample(sample) => self.record(sample, false, at),
             Effect::DiscardRecording => (self.callbacks.record)(RecordingWrite::DiscardRecording),
+            Effect::IgcLog(write) => (self.callbacks.write_igc_log)(write),
         }
     }
 }
@@ -606,6 +615,7 @@ impl Driver {
             airspace,
             values_of_the_day,
             recording,
+            igc_recorder,
         } = state;
         let (sender, receiver) = mpsc::unbounded_channel();
         let handle = DriverHandle { messages: sender };
@@ -628,6 +638,9 @@ impl Driver {
                 utc,
             };
             state.apply(restore, at);
+            if let Some(recorder) = igc_recorder {
+                state.apply(EnableIgcLog(recorder), at);
+            }
             state.apply(updraft_core::Start, at);
             Self::run(state, clock, receiver).await;
         };

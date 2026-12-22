@@ -82,6 +82,7 @@ pub fn describe(effect: &Effect) -> String {
         Effect::StartRecording(sample) => format!("start recording {:?}", sample.utc),
         Effect::RecordSample(sample) => format!("record sample {:?}", sample.utc),
         Effect::DiscardRecording => "discard recording".to_owned(),
+        Effect::IgcLog(write) => format!("IGC log {write:?}"),
     }
 }
 

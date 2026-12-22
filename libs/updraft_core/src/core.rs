@@ -1,6 +1,7 @@
 mod aircraft;
 mod external_devices;
 mod glide_performance;
+mod igc_log;
 mod installed_data;
 mod navigation;
 mod recording;
@@ -14,6 +15,7 @@ mod traffic;
 pub use aircraft::*;
 pub use external_devices::*;
 pub use glide_performance::*;
+pub use igc_log::*;
 pub use installed_data::*;
 pub use navigation::*;
 pub use recording::*;
@@ -25,6 +27,7 @@ use crate::connection::{ConnectionState, ExternalDeviceId};
 use crate::effect::Effect;
 use crate::external_device::ExternalDevices;
 use crate::fix::{Fix, FixTime, UtcInstant};
+use crate::igc_log::IgcLogger;
 use crate::input::private::Sealed;
 use crate::input::{Input, Update};
 use crate::navigation_cache::NavigationCache;
@@ -72,6 +75,8 @@ pub struct Core {
     contest: Option<crate::Contest>,
     /// `None` without a flight recording.
     flight_state: Option<crate::flight_state::FlightStateDetection>,
+    /// `None` in each core that does not write IGC files, such as the core of a replay.
+    igc_logger: Option<IgcLogger>,
     settings: Settings,
     aircraft: AircraftProfiles,
     pilots: Pilots,
@@ -155,6 +160,7 @@ impl Core {
             trail: None,
             contest: None,
             flight_state: None,
+            igc_logger: None,
             navigation_target: None,
             navigation_elevation: None,
             navigation_report: None,
@@ -253,6 +259,7 @@ impl Core {
         }
         update.effects.extend(self.recording_effects(at));
         update.effects.extend(self.persist_values_of_the_day());
+        update.effects.extend(self.igc_log_effects(at));
         self.published = Some(PublishedValues {
             instruments,
             navigation,
@@ -471,6 +478,13 @@ impl Core {
             return;
         };
         let position_updated = device.observe(&message, at);
+        let fix = if position_updated {
+            let source = SourceId::External(device_id);
+            self.gps_candidate(at).filter(|fix| fix.source == source)
+        } else {
+            None
+        };
+        self.observe_igc_fix(device_id, &message, fix, at);
         match message {
             Message::Pflaa(pflaa) => {
                 self.observe_flarm_target(device_id, &pflaa, at, traffic_changes);
@@ -482,10 +496,7 @@ impl Core {
             }
             _ => {}
         }
-        if position_updated
-            && let Some(fix) = self.gps_candidate(at)
-            && fix.source == SourceId::External(device_id)
-        {
+        if let Some(fix) = fix {
             self.observe_fix(fix);
         }
     }

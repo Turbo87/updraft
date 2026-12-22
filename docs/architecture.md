@@ -66,6 +66,12 @@ flight state. The `flightState` topic publishes each change. The `trailEngineRun
 publishes the list of all confirmed engine runs for the trail. The list is separate from the
 samples, because the core confirms an engine run after it published its first samples.
 
+The core also owns the rules and the text of the [IGC log](product/igc-log.md). Its logger uses the GPS
+sentences of the selected source. It has a second takeoff and landing detection of its own, and it does
+not read the flight recording. It emits the text of the files as effects. The driver of normal mode enables the
+logger with the `EnableIgcLog` input on desktop. All other cores have no logger, so the data of a
+replay cannot reach a file.
+
 The circling detection and the circling wind of the sensor fusion are separate,
 because the wind uses the live ground velocity, which the samples do not contain. The
 figure-eight detection uses the turns of the circling detection. See
@@ -163,6 +169,10 @@ replacement, removal, and directory traversal. Their loaders own format parsing,
 catalog errors, and the policy for unreadable source directories.
 Storage changes precede catalog publication. A publication failure reports an
 error and retains the disk change. Restart reloads the stored files.
+
+The shell stores the IGC logs as files, and not in `state.sqlite`. The driver only adds the text to a
+queue, and a thread of its own writes the files. This thread selects the flight number with a
+function of the core when it creates a file, because a second app instance can write to the same folder.
 
 Transport workers send bytes and connection state back through the driver.
 The core decides which configured transports should be active. The shell owns

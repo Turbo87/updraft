@@ -50,6 +50,19 @@ impl Gga {
     pub fn is_valid(&self) -> bool {
         self.fix_quality != GgaFixQuality::Invalid
     }
+
+    /// Whether the receiver reports a valid fix that GNSS supplied.
+    ///
+    /// In contrast to [`Self::is_valid()`], a dead reckoning position and a position that a person
+    /// entered do not count. A simulated position counts, so flight simulators can use the same
+    /// functions as a real receiver.
+    pub fn is_gnss_fix(&self) -> bool {
+        let is_other_source = matches!(
+            self.fix_quality,
+            GgaFixQuality::DeadReckoning | GgaFixQuality::Manual
+        );
+        self.is_valid() && !is_other_source
+    }
 }
 
 impl TryFrom<&Gga> for Vec<u8> {
@@ -190,6 +203,18 @@ impl Rmc {
     /// or corrupt.
     pub fn is_valid(&self) -> bool {
         self.status == RmcStatus::Active && self.mode != Some(PositioningMode::NotValid)
+    }
+
+    /// Whether the receiver reports a valid fix that GNSS supplied.
+    ///
+    /// In contrast to [`Self::is_valid()`], an estimated position and a position that a person
+    /// entered do not count. A simulated position counts, as in [`Gga::is_gnss_fix()`].
+    pub fn is_gnss_fix(&self) -> bool {
+        let is_other_source = matches!(
+            self.mode,
+            Some(PositioningMode::Estimated | PositioningMode::Manual)
+        );
+        self.is_valid() && !is_other_source
     }
 }
 
@@ -586,6 +611,40 @@ mod tests {
             let fields = format!("123519,4807.038,N,01131.000,E,{quality},08,0.9,,,,,,");
             let gga = Gga::parse(Talker::Gps, FieldsIter::new(fields.as_bytes()));
             assert_eq!(gga.is_valid(), expected, "{fields}");
+        }
+    }
+
+    #[test]
+    fn rmc_with_an_estimated_or_manual_position_is_not_a_gnss_fix() {
+        for (status, mode, expected) in [
+            ("A", "A", true),
+            ("A", "", true),
+            ("A", "S", true),
+            ("A", "E", false),
+            ("A", "M", false),
+            ("A", "N", false),
+            ("V", "A", false),
+        ] {
+            let fields = format!("123519,{status},4807.038,N,01131.000,E,,,230326,,,{mode}");
+            let rmc = Rmc::parse(Talker::Gps, FieldsIter::new(fields.as_bytes()));
+            assert_eq!(rmc.is_gnss_fix(), expected, "{fields}");
+        }
+    }
+
+    #[test]
+    fn gga_with_an_estimated_or_manual_position_is_not_a_gnss_fix() {
+        for (quality, expected) in [
+            ("1", true),
+            ("8", true),
+            ("9", true),
+            ("6", false),
+            ("7", false),
+            ("0", false),
+            ("", false),
+        ] {
+            let fields = format!("123519,4807.038,N,01131.000,E,{quality},08,0.9,,,,,,");
+            let gga = Gga::parse(Talker::Gps, FieldsIter::new(fields.as_bytes()));
+            assert_eq!(gga.is_gnss_fix(), expected, "{fields}");
         }
     }
 

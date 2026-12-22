@@ -1,4 +1,5 @@
 use crate::connection::{ConnectionSpec, ExternalDeviceId};
+use crate::igc_log::IgcLogWrite;
 use crate::settings::SettingsSnapshot;
 use crate::topic::Topic;
 use crate::{AircraftProfiles, Pilots, Sample, ValuesOfTheDay};
@@ -38,6 +39,8 @@ pub enum Effect {
     RecordSample(Sample),
     /// Delete all samples of the flight recording.
     DiscardRecording,
+    /// Change the IGC files. The shell must keep the order.
+    IgcLog(IgcLogWrite),
 }
 
 impl Effect {

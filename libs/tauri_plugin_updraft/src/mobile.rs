@@ -57,8 +57,10 @@ struct CancelSppAttemptArgs {
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
-struct ShareRecordingArgs<'a> {
+struct ShareFilesArgs<'a> {
     paths: &'a [std::path::PathBuf],
+    mime_type: &'a str,
+    label: &'a str,
 }
 
 #[derive(Serialize)]
@@ -96,14 +98,27 @@ impl<R: Runtime> UpdraftMobile<R> {
             .map_err(Into::into)
     }
 
-    /// Shares a closed debug recording and the selected audio segments.
+    /// Opens the share sheet for one or more files.
+    ///
+    /// `mime_type` applies only to a single file. Android can show `label` to the pilot. The folder of
+    /// the files must be in `file_paths.xml`.
     ///
     /// # Errors
     ///
     /// Fails if Android cannot grant read access or open the share sheet.
-    pub fn share_recording(&self, paths: &[std::path::PathBuf]) -> crate::Result<()> {
+    pub fn share_files(
+        &self,
+        paths: &[std::path::PathBuf],
+        mime_type: &str,
+        label: &str,
+    ) -> crate::Result<()> {
+        let args = ShareFilesArgs {
+            paths,
+            mime_type,
+            label,
+        };
         self.0
-            .run_mobile_plugin("shareRecording", ShareRecordingArgs { paths })
+            .run_mobile_plugin("shareFiles", args)
             .map_err(Into::into)
     }
 

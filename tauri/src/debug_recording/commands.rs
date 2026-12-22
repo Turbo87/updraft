@@ -145,7 +145,8 @@ pub async fn share_debug_recording<R: tauri::Runtime>(
         #[cfg(mobile)]
         {
             use tauri_plugin_updraft::UpdraftMobileExt;
-            app.updraft_mobile().share_recording(&paths)?;
+            let mobile = app.updraft_mobile();
+            mobile.share_files(&paths, "application/gzip", "Debug recording")?;
         }
         Ok(())
     })

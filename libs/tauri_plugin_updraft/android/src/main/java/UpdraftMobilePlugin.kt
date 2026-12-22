@@ -83,8 +83,10 @@ class DocumentDisplayNameArgs {
 }
 
 @InvokeArg
-class ShareRecordingArgs {
+class ShareFilesArgs {
     lateinit var paths: List<String>
+    lateinit var mimeType: String
+    lateinit var label: String
 }
 
 @InvokeArg
@@ -213,13 +215,13 @@ class UpdraftMobilePlugin(activity: Activity) : Plugin(activity) {
     }
 
     @Command
-    fun shareRecording(invoke: Invoke) {
-        val args = invoke.parseArgs(ShareRecordingArgs::class.java)
+    fun shareFiles(invoke: Invoke) {
+        val args = invoke.parseArgs(ShareFilesArgs::class.java)
         try {
-            shareRecording(application, args.paths)
+            shareFiles(application, args.paths, args.mimeType, args.label)
             invoke.resolve()
         } catch (error: Exception) {
-            invoke.reject("Could not share the debug recording", error)
+            invoke.reject("Could not share the files", error)
         }
     }
 

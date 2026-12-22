@@ -53,20 +53,20 @@ pub fn set_up<R: tauri::Runtime>(
     Ok((igc_log, writer))
 }
 
-/// Starts the thread with the newest file when an earlier app start did not end it.
+/// Starts the thread, with the newest file when an earlier app start did not end it.
 fn start(directory: PathBuf, recorder: IgcRecorder) -> io::Result<(EnableIgcLog, IgcLogWriter)> {
     let (last_log, file) = open_newest_log(&directory, &recorder.serial_id).unzip();
-    let writer = IgcLogWriter::spawn(directory, file, SYNC_INTERVAL)?;
+    let writer = IgcLogWriter::spawn(directory, file.flatten(), SYNC_INTERVAL)?;
     Ok((EnableIgcLog { recorder, last_log }, writer))
 }
 
-/// Opens the newest file for more text when it has no end.
+/// Reads the newest file, and opens it for more text when it has no end.
 ///
 /// An error only means that the next flight gets a new file.
 fn open_newest_log(
     directory: &Path,
     serial_id: &IgcSerialId,
-) -> Option<(LastIgcLog, LogFile<File>)> {
+) -> Option<(LastIgcLog, Option<LogFile<File>>)> {
     let path = match newest_log(directory, serial_id) {
         Ok(path) => path?,
         Err(error) => {
@@ -76,7 +76,7 @@ fn open_newest_log(
     };
     match open_log(&path) {
         Ok(log) => {
-            if log.is_some() {
+            if log.as_ref().is_some_and(|(_, file)| file.is_some()) {
                 tracing::info!(path = %path.display(), "Continuing the IGC log");
             }
             log
@@ -112,15 +112,16 @@ fn newest_log(directory: &Path, serial_id: &IgcSerialId) -> io::Result<Option<Pa
     Ok(newest.map(|(_, path)| path))
 }
 
-/// Opens and locks a file. Returns `None` when the file has an end.
+/// Opens and locks a file. Returns `None` when the core does not need its content.
 ///
-/// This does not change the file. The first append removes an incomplete last line.
+/// The [`LogFile`] is only there for a file without an end. This does not change the file. The first
+/// append removes an incomplete last line.
 ///
 /// # Errors
 ///
 /// Returns an error when the file cannot be read and written, when another app instance writes it, or
 /// when the core cannot continue it.
-fn open_log(path: &Path) -> anyhow::Result<Option<(LastIgcLog, LogFile<File>)>> {
+fn open_log(path: &Path) -> anyhow::Result<Option<(LastIgcLog, Option<LogFile<File>>)>> {
     let mut file = OpenOptions::new().read(true).write(true).open(path)?;
     file.try_lock()?;
     let mut text = Vec::new();
@@ -131,8 +132,12 @@ fn open_log(path: &Path) -> anyhow::Result<Option<(LastIgcLog, LogFile<File>)>> 
     let incomplete_line = text.split_off(length);
     let is_changed = incomplete_line.contains(&b'\n');
     anyhow::ensure!(!is_changed, "another program changed the line ends");
-    let log = LastIgcLog::read(text)?;
-    Ok(log.map(|log| (log, LogFile::existing(file, length as u64))))
+    let Some(log) = LastIgcLog::read(text)? else {
+        return Ok(None);
+    };
+    let is_open = log.is_open();
+    let file = is_open.then(|| LogFile::existing(file, length as u64));
+    Ok(Some((log, file)))
 }
 
 /// Returns the stored serial ID, or stores a new one.

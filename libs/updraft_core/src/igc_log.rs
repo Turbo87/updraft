@@ -109,7 +109,8 @@ impl IgcLogger {
         }
     }
 
-    /// Continues a file of an earlier app start. The pause ends with the first accepted fix.
+    /// Continues with the last file of an earlier app start, or with its stop in flight. The pause ends
+    /// with the first accepted fix.
     pub fn restore(&mut self, log: LastIgcLog, at: Timestamp) {
         let mut file = OpenFile {
             has_valid_fix: log.has_blind_flying_event,
@@ -124,9 +125,16 @@ impl IgcLogger {
         if log.ends_with_takeoff {
             file.takeoff = self.takeoff();
         }
-        self.open_file = Some(file);
         self.is_restored = true;
-        self.record_takeoff();
+        if log.is_open {
+            self.open_file = Some(file);
+            self.record_takeoff();
+            return;
+        }
+        self.is_stopped = self.is_stop_in_flight();
+        if !self.is_stopped {
+            self.forget_flight();
+        }
     }
 
     /// Adds a sentence of a device.
@@ -180,9 +188,19 @@ impl IgcLogger {
         }
         // A fix after a long pause can already end the file.
         if self.open_file.is_some() {
-            self.is_stopped = self.landing().is_none();
+            self.is_stopped = self.is_stop_in_flight();
             self.end(End::Stopped);
         }
+    }
+
+    /// Returns whether a stop after the last fix is a stop in flight.
+    ///
+    /// The app can exit before it confirms a landing. The next flight needs a file, so a provisional
+    /// landing is sufficient after a restart.
+    fn is_stop_in_flight(&self) -> bool {
+        let airborne = self.detection.state().airborne;
+        let is_on_ground = airborne.is_some_and(|it| !it.value);
+        self.landing().is_none() && !(self.is_restored && is_on_ground)
     }
 
     /// Returns the UTC that a fix which arrives at `at` should have.

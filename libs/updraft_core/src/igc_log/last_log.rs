@@ -1,11 +1,12 @@
-//! Reads an IGC file that has no end yet.
+//! Reads the last IGC file of an earlier app start.
 
 use super::file::{BLIND_FLYING, LogFix, MANUFACTURER};
 use igcfile::{Policy, Reader, Record};
 
-/// The content of an IGC file that an earlier app start did not end.
+/// The content of the last IGC file of an earlier app start.
 ///
-/// [`EnableIgcLog`](crate::EnableIgcLog) continues the file with it.
+/// [`EnableIgcLog`](crate::EnableIgcLog) continues an open file with it. After a stop in flight, it
+/// prevents a new file of the same flight.
 #[derive(Clone, Debug)]
 pub struct LastIgcLog {
     /// The fixes in file order. There is at least one.
@@ -13,6 +14,8 @@ pub struct LastIgcLog {
     pub(super) has_blind_flying_event: bool,
     /// Whether the line for a takeoff follows the last fix.
     pub(super) ends_with_takeoff: bool,
+    /// Whether the file has no end. Otherwise the pilot stopped it.
+    pub(super) is_open: bool,
 }
 
 /// The app cannot continue the file, because it has no fix in the form that the app writes.
@@ -21,7 +24,13 @@ pub struct LastIgcLog {
 pub struct UnusableIgcLog;
 
 impl LastIgcLog {
-    /// Reads the complete lines of a file. Returns `None` when the file has an end.
+    /// Whether the core continues the file. Otherwise the pilot stopped it, and it must not change.
+    pub fn is_open(&self) -> bool {
+        self.is_open
+    }
+
+    /// Reads the complete lines of a file. Returns `None` when the file ends with a landing or a long
+    /// pause, because it does not affect the next file.
     ///
     /// A damaged line is ignored, because the other lines still show the flight.
     ///
@@ -34,6 +43,7 @@ impl LastIgcLog {
             fixes: Vec::new(),
             has_blind_flying_event: false,
             ends_with_takeoff: false,
+            is_open: true,
         };
         // The names in the header are UTF-8.
         let policy = Policy::strict().allow_bytes_outside_charset(true);
@@ -48,6 +58,10 @@ impl LastIgcLog {
                 Record::E(event) => log.has_blind_flying_event |= event.code == BLIND_FLYING,
                 Record::L(comment) if comment.source == Some(MANUFACTURER) => {
                     let text = comment.text.as_bytes();
+                    if text == b"END:STOPPED" {
+                        log.is_open = false;
+                        break;
+                    }
                     if text.starts_with(b"END:") {
                         return Ok(None);
                     }
@@ -144,6 +158,16 @@ mod tests {
         for end in ["END:LANDING,120000", "END:LONG PAUSE"] {
             let text = text() + &comment(end);
             assert_none!(assert_ok!(LastIgcLog::read(text.into_bytes())));
+        }
+    }
+
+    #[test]
+    fn stopped_file_has_its_fixes_and_is_not_open() {
+        for (end, is_open) in [("STOPPED", true), ("END:STOPPED", false)] {
+            let text = text() + &comment(end);
+            let log = assert_some!(assert_ok!(LastIgcLog::read(text.into_bytes())));
+            assert_eq!(log.fixes.len(), 4);
+            assert_eq!(log.is_open(), is_open);
         }
     }
 

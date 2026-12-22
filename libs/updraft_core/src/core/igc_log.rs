@@ -48,8 +48,9 @@ impl Core {
 #[derive(Clone, Debug)]
 pub struct EnableIgcLog {
     pub recorder: IgcRecorder,
-    /// The file that the core continues. The first [`IgcLogWrite::Append`](crate::IgcLogWrite) or
-    /// [`IgcLogWrite::End`](crate::IgcLogWrite) belongs to it.
+    /// The last file of an earlier app start. When it is open, the first
+    /// [`IgcLogWrite::Append`](crate::IgcLogWrite) or [`IgcLogWrite::End`](crate::IgcLogWrite)
+    /// belongs to it.
     pub last_log: Option<LastIgcLog>,
 }
 
@@ -70,7 +71,8 @@ impl Input for EnableIgcLog {
 
 /// Ends the open IGC file, if there is one.
 ///
-/// After a stop in flight, the next file needs a landing and a new takeoff.
+/// After a stop in flight, the next file needs a landing and a new takeoff, or a pause of 3 hours.
+/// This also applies after a restart when [`EnableIgcLog`] gets the stopped file.
 #[derive(Clone, Copy, Debug)]
 pub struct StopIgcLog;
 

@@ -1171,6 +1171,81 @@ fn stop_after_the_landing_and_a_restart_does_not_affect_the_next_file() {
 }
 
 #[test]
+fn stop_in_flight_holds_after_a_restart_for_three_hours() {
+    for (pause, files) in [(HOUR, 1), (4 * HOUR, 2)] {
+        let mut logger = Logger::new();
+        logger.fly(60, 30., 0.);
+        logger.apply(StopIgcLog);
+        logger.restart(pause);
+        logger.fly(60, 30., 0.);
+
+        assert_eq!(logger.files.len(), files, "{pause}");
+    }
+}
+
+#[test]
+fn landing_after_a_restart_ends_the_stop() {
+    let mut logger = Logger::new();
+    logger.stand(60);
+    logger.take_off();
+    logger.apply(StopIgcLog);
+    logger.restart(HOUR);
+    logger.land();
+    logger.stand(30);
+    logger.take_off();
+
+    let [_, second] = &logger.files[..] else {
+        panic!("each flight should have a file");
+    };
+    // The first fix is from the landing.
+    assert_eq!(second.times()[0], "130307");
+}
+
+/// The first flight has a landing roll before the standstill. A landing is provisional after 10 s.
+#[test]
+fn stop_on_the_ground_does_not_hold_after_a_restart() {
+    let cases = [(5, 1), (12, 2), (60, 2)];
+    let cases = cases.map(|case| [(case, false), (case, true)]);
+    for ((standstill, files), restart_first) in cases.into_iter().flatten() {
+        let mut logger = Logger::new();
+        logger.stand(60);
+        logger.take_off();
+        logger.land();
+        logger.stand(standstill);
+        if restart_first {
+            logger.write_held_fixes();
+            logger.restart(HOUR);
+            logger.apply(StopIgcLog);
+        } else {
+            logger.apply(StopIgcLog);
+            logger.restart(HOUR);
+        }
+        logger.fly(60, 30., 0.);
+
+        assert_eq!(logger.files.len(), files, "{standstill}, {restart_first}");
+        // The app did not see the takeoff.
+        assert_eq!(logger.files[files - 1].text.contains("TAKEOFF"), files == 1);
+    }
+}
+
+#[test]
+fn stop_in_a_takeoff_roll_does_not_hold_after_a_restart() {
+    for roll in [5, 8] {
+        let mut logger = Logger::new();
+        logger.stand(60);
+        logger.take_off();
+        logger.land();
+        logger.stand(30);
+        logger.fly(roll, 30., 2.);
+        logger.apply(StopIgcLog);
+        logger.restart(HOUR);
+        logger.fly(60, 30., 0.);
+
+        assert_eq!(logger.files.len(), 2, "{roll}");
+    }
+}
+
+#[test]
 fn restart_gives_the_same_file_as_a_gap() {
     // Directly after the first takeoff, in flight, in the landing roll, before and after the landing is
     // confirmed, in the second takeoff roll, in flight, and before the end.

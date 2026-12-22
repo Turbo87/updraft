@@ -6,7 +6,7 @@ use std::time::SystemTime;
 use tracing_test::traced_test;
 use updraft_core::{
     AddExternalDevice, Bytes, ConnectionSpec, Core, Effect, EnableIgcLog, ExternalDeviceId, Input,
-    SettingsSnapshot, Tick, Timestamp,
+    SettingsSnapshot, StopIgcLog, Tick, Timestamp,
 };
 use updraft_replay::Replay;
 
@@ -400,6 +400,30 @@ async fn next_flight_after_a_continued_file_gets_a_new_file() {
     assert!(read(directory.path(), FIRST).ends_with("LXUPEND:LONG PAUSE\r\n"));
     let second = flight_text().replace("DATE:010126,01", "DATE:010126,02");
     assert_eq!(read(directory.path(), SECOND), second);
+}
+
+#[tokio::test]
+async fn stop_in_flight_holds_after_a_restart() {
+    let directory = assert_ok!(tempfile::tempdir());
+    let mut app = App::start(directory.path());
+    app.fly(0..60).await;
+    for write in writes(&mut app.core, StopIgcLog, 60) {
+        app.writer.write(write);
+    }
+    app.stop(&directory.path().join(FIRST));
+    let stopped = read(directory.path(), FIRST);
+    assert!(stopped.ends_with("LXUPEND:STOPPED\r\n"));
+
+    let mut app = App::start(directory.path());
+    app.fly(300..360).await;
+    assert_eq!(names(directory.path()), [FIRST]);
+
+    for write in flight() {
+        app.writer.write(write);
+    }
+    app.writer.flush_before_exit().await;
+    assert_eq!(names(directory.path()), [FIRST, SECOND]);
+    assert_eq!(read(directory.path(), FIRST), stopped);
 }
 
 #[tokio::test]

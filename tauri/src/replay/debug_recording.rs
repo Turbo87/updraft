@@ -266,7 +266,7 @@ pub mod tests {
     pub fn fix(second: i64) -> String {
         let utc = GPS_START + second * 1_000;
         format!(
-            r#"{{"latitudeDegrees":50.8,"longitudeDegrees":6.2,"unixTimeMilliseconds":{utc},"altitudeEllipsoidMeters":247.0,"trackDegrees":null,"groundSpeedMetersPerSecond":null,"receivedAtNanos":1}}"#
+            r#"{{"latitudeDegrees":50.8,"longitudeDegrees":6.2,"unixTimeMilliseconds":{utc},"altitudeEllipsoidMeters":247.0,"trackDegrees":null,"groundSpeedMetersPerSecond":null,"horizontalAccuracyMeters":null,"usedSatellites":null,"mock":false,"elapsedRealtimeNanos":2,"receivedAtNanos":1}}"#
         )
     }
 
@@ -391,6 +391,15 @@ pub mod tests {
         // The geoid is 47 m above the ellipsoid here.
         let expected = [(0, 100.), (1_200, 300.), (2_000, 200.)];
         assert_eq!(points.collect::<Vec<_>>(), expected);
+    }
+
+    #[test]
+    fn fixes_from_before_the_accuracy_and_the_mock_flag_replay() {
+        let old = r#"{"latitudeDegrees":50.8,"longitudeDegrees":6.2,"unixTimeMilliseconds":1767268801000,"altitudeEllipsoidMeters":247.0,"trackDegrees":null,"groundSpeedMetersPerSecond":null,"receivedAtNanos":1}"#;
+
+        let (timeline, _) = assert_ok!(load(&recording(&[INTERNAL_GPS], &[(0, 0, old)])));
+
+        insta::assert_snapshot!(events(&timeline), @"0ns internal GPS 1767268801000 (fix)");
     }
 
     #[test]

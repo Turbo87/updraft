@@ -1,0 +1,64 @@
+---
+source: libs/tauri_plugin_updraft/src/models.rs
+expression: assert_ok!(fix(FIX))
+---
+Fix {
+    latitude_degrees: 50.823,
+    longitude_degrees: 6.186,
+    unix_time_milliseconds: 1767268800000,
+    altitude_ellipsoid_meters: Some(
+        247.0,
+    ),
+    track_degrees: Some(
+        270.0,
+    ),
+    ground_speed_meters_per_second: Some(
+        23.15,
+    ),
+    horizontal_accuracy_meters: Some(
+        3.79,
+    ),
+    used_satellites: Some(
+        [
+            Satellite {
+                constellation: Gps,
+                number: 12,
+            },
+            Satellite {
+                constellation: Sbas,
+                number: 123,
+            },
+            Satellite {
+                constellation: Glonass,
+                number: 93,
+            },
+            Satellite {
+                constellation: Qzss,
+                number: 194,
+            },
+            Satellite {
+                constellation: Beidou,
+                number: 12,
+            },
+            Satellite {
+                constellation: Galileo,
+                number: 36,
+            },
+            Satellite {
+                constellation: Irnss,
+                number: 5,
+            },
+            Satellite {
+                constellation: Unknown,
+                number: 1,
+            },
+        ],
+    ),
+    mock: Some(
+        true,
+    ),
+    elapsed_realtime_nanos: Some(
+        2000000000,
+    ),
+    received_at_nanos: 1000000000,
+}

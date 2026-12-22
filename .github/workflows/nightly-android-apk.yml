@@ -16,8 +16,8 @@ permissions: {}
 env:
   ANDROID_BUILD_TOOLS_VERSION: 36.0.0
   NDK_VERSION: 30.0.16248370
-  UPDRAFT_NIGHTLY_APK: tauri/gen/android/app/build/outputs/apk/universal/release/updraft-nightly-arm64.apk
-  UPDRAFT_UNSIGNED_APK: tauri/gen/android/app/build/outputs/apk/universal/release/app-universal-release-unsigned.apk
+  UPDRAFT_NIGHTLY_APK: updraft-nightly-arm64.apk
+  UPDRAFT_UNSIGNED_APK: updraft-nightly-arm64-unsigned.apk
 
 jobs:
   build-nightly-android-apk:
@@ -26,9 +26,6 @@ jobs:
     timeout-minutes: 45
     permissions:
       contents: read
-    environment:
-      name: nightly
-      deployment: false
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -72,6 +69,35 @@ jobs:
         env:
           ORG_GRADLE_PROJECT_updraftNightly: 'true'
 
+      # With `archive: false`, the file name becomes the artifact name.
+      - name: Rename unsigned APK
+        run: |
+          mv tauri/gen/android/app/build/outputs/apk/universal/release/app-universal-release-unsigned.apk \
+            "$UPDRAFT_UNSIGNED_APK"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          path: ${{ env.UPDRAFT_UNSIGNED_APK }}
+          if-no-files-found: error
+          retention-days: 1
+          archive: false
+
+  # This job has access to the signing keystore. It must not check out the
+  # repository, restore a cache, or install dependencies, because code from
+  # these sources could steal the key.
+  sign-nightly-android-apk:
+    needs: build-nightly-android-apk
+    runs-on: ubuntu-latest
+    environment:
+      name: nightly
+      deployment: false
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ env.UPDRAFT_UNSIGNED_APK }}
+          # An APK is a ZIP file. The action must not extract it.
+          skip-decompress: true
+
       - name: Sign release APK
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
@@ -110,7 +136,7 @@ jobs:
           archive: false
 
   publish-nightly-release:
-    needs: build-nightly-android-apk
+    needs: sign-nightly-android-apk
     runs-on: ubuntu-latest
     permissions:
       contents: write

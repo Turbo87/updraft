@@ -24,6 +24,10 @@ workflow on another branch can thus not sign an APK with the nightly
 certificate. Do not add these secrets to the repository secrets, because all
 branches can read those.
 
+A separate job signs the APK. Only this job uses the `nightly` environment. It
+runs no build scripts and no project dependencies, so these cannot steal the
+key. They can still change the APK before the job signs it.
+
 The version code of a nightly build is the UTC date of the build, for example
 `20261222`. Builds of the same day have the same version code. The version name
 also contains the commit, for example `0.0.0-nightly.20261222+76b4eac3`.

@@ -7,15 +7,16 @@ position data and the pressure altitude of the [sources](flight-data.md#sources-
 navigation selects. They can be different devices. Updraft never deletes these files. On Android,
 Updraft writes no IGC files yet.
 
-The files are not signed, and the app has no page for them yet. They are in the folder `igc-logs` in
-the application data directory. The IGC log is separate from the
+The files are not signed. They are in the folder `igc-logs` in the application data directory. The
+[Flights page](#flights-page) lists them. The IGC log is separate from the
 [flight recording](flight-recording.md), which Updraft keeps only for the current flight.
 
 ## Start
 
 The file starts when the takeoff is confirmed, or when Updraft confirms that the app started in the
 air. It contains the fixes of the last 2 minutes before the confirmation. It begins with the first of
-these fixes that has an altitude. When no fix has one, it begins with the first fix.
+these fixes that has an altitude. When no fix has one, it begins with the first fix. It never begins
+before the last landing.
 
 The IGC log detects the takeoff and the landing with the rules of the [flight state](flight-state.md),
 but only from its own fixes. Its vertical speed is the change of the pressure altitude between two
@@ -26,6 +27,7 @@ it uses the change of the GNSS altitude. It uses no terrain elevation.
 
 The file ends when one of these conditions is true:
 
+- The pilot [stops](#stop) it.
 - The landing is confirmed, and all fixes of the last 5 minutes are at most 15 m from the newest fix.
   The 5 minutes start at the landing at the earliest. Time without a fix counts as time without
   movement.
@@ -35,6 +37,15 @@ The file ends when one of these conditions is true:
 The **New flight** action and the question about a new flight do not affect the IGC log.
 
 When the app exits in flight, the file has no record for its end.
+
+### Stop
+
+Stop on the Flights page ends the file with all fixes that arrived. Updraft asks for a confirmation,
+because a stop in flight loses the rest of the flight.
+
+After a stop in flight, the next file needs a confirmed landing and a new takeoff, or a pause of 3 hours
+or more in GNSS time. A hover does not count as a landing. After a stop on the ground with a confirmed
+landing, the next takeoff starts a new file.
 
 ## Restart
 
@@ -49,6 +60,11 @@ use the pause in GNSS time:
   the file ends with `LXUPEND:LANDING`. This also applies when the glider is at another place now.
 - After 3 hours or more, the file ends with `LXUPEND:LONG PAUSE`.
 - After a shorter pause, the file continues.
+
+A [stop in flight](#stop) also holds after a restart when the pause is less than 3 hours. The pause
+starts at the last fix in the file. When the glider already stood still for about 10 s at the end of the
+file, the stop counts as a stop on the ground. This also applies to a stop before the first fix after a
+restart.
 
 A flight after the end gets a new file. When this flight is already in the air, the file has no takeoff.
 
@@ -87,7 +103,7 @@ The first valid fix has the event `BFIUN`, because Updraft does not know the sta
 instruments. `LXUP` records are comments of Updraft. Their times are UTC:
 
 - `LXUPTAKEOFF:<time>` for each confirmed takeoff. A start in the air has none.
-- `LXUPEND:LANDING,<time>` with the time of the landing, or `LXUPEND:LONG PAUSE`.
+- `LXUPEND:LANDING,<time>` with the time of the landing, `LXUPEND:STOPPED`, or `LXUPEND:LONG PAUSE`.
 
 ## Order of time
 
@@ -125,11 +141,46 @@ for the second person is always empty, because Updraft stores no name for this p
 
 Updraft forces the file to the disk after the start, every 10 s, and at the end. A power loss can delete
 about 10 s of the flight. When Updraft cannot write, it removes an incomplete line, keeps the missing text
-in memory, and tries again every 10 s. The app log contains the error. Updraft shows no warning to the
-pilot.
+in memory, and tries again every 10 s. The app log contains the error. The Flights page shows it until a
+write succeeds. The map shows no warning.
+
+## Flights page
+
+The Main Menu opens the page at `/flights`. On Android, the Main Menu does not show it yet.
+
+The file of the present flight has a card at the top with the date, the takeoff time, and Stop. During a
+[replay](replay.md), Stop is disabled, but Updraft continues to write the file.
+
+The other files are in a list with the newest takeoff first. Each has its date, its takeoff time, its
+duration, and the action Show in folder. All dates and times are in the time zone of the device.
+
+- **Takeoff time:** the first `LXUPTAKEOFF` time, or the first fix when the file has none.
+- **Duration:** the time from the takeoff to the landing in `LXUPEND:LANDING`. Without this landing, it
+  goes to the last fix.
+
+A flight simulator can use any date, so its newest flight can be far down in the list. A file without a
+usable time shows only the UTC date from its name.
+
+The list has all files of Updraft in the folder, also with another serial ID. It ignores files with other
+names, such as copies. A file that another app instance writes looks like a finished file. On Windows, it
+shows only the UTC date, because the other instance locks it.
 
 ## Limits
 
+- After a stop in flight, a second flight can stay without a file. This occurs when the app starts again
+  less than 3 hours after the stop, and the glider is already in the air or takes off in the next minute.
+- After a restart, a stop in the landing roll or in the first 10 s after it counts as a stop in flight,
+  because the file does not show the landing.
+- After a stop in flight, a fix that is more than 30 s earlier than the last one starts the detection
+  again. A hover of 5 s can then count as a landing. A flight simulator that starts a flight in the air at
+  an earlier time gets no file until the next landing.
+- When the app started in the air, the card shows the first fix as the takeoff. A later takeoff in the same
+  file changes the takeoff time in the list, but in the card only after a restart.
+- After a restart, a file without an end shows as the present flight until the first fixes arrive, also when
+  the flight is over. Stop ends this file.
+- When Updraft cannot write the end of a stopped file before the app exits, the stop is lost. A restart can
+  then continue the file.
+- After flight number 99, the Flights page shows no error, although Updraft writes no file.
 - When the glider lands while the app does not run, the landing gets the time of the first fix after
   the restart. The app can also exit before it confirms the landing. The next flight is then in the same
   file when the pause is less than 3 hours.

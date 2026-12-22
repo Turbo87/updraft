@@ -229,6 +229,12 @@ describe.each([
     'unsubscribe_debug_recording_status',
     { activeFile: '2026-12-09T14-03-27Z.pcapng.gz', lastError: null },
   ],
+  [
+    'subscribeIgcLogStatus',
+    'subscribe_igc_log_status',
+    'unsubscribe_igc_log_status',
+    { openLog: { takeoff: 1_767_268_800_000 }, writeFailed: false },
+  ],
 ] as const)('%s', (method, subscribe, unsubscribe, status) => {
   it('delivers status and closes native registration after pending startup', async () => {
     let start = Promise.withResolvers<void>();
@@ -298,6 +304,23 @@ it('names the layer in all weather commands', async () => {
     ['set_weather_viewport', { layer: 'satellite', bounds: [1, 2, 3, 4] }],
     ['select_weather_image', { layer: 'satellite', unixMilliseconds: 1797681600000 }],
     ['unsubscribe_weather_layer', { layer: 'satellite', channelId: 0 }],
+  ]);
+});
+
+it('sends the commands for the IGC logs', async () => {
+  let client = new TauriClient();
+  let name = '2026-01-01-XUP-K7M2QX-01.igc';
+  let logs = [{ name, date: 1_767_225_600_000, flight: null }];
+  mocks.invoke.mockResolvedValue(undefined).mockResolvedValueOnce(logs);
+
+  expect(await client.listIgcLogs()).toEqual(logs);
+  await client.showIgcLogInFolder(name);
+  await client.stopIgcLog();
+
+  expect(mocks.invoke.mock.calls).toEqual([
+    ['list_igc_logs'],
+    ['show_igc_log_in_folder', { name }],
+    ['stop_igc_log', { mode: null }],
   ]);
 });
 

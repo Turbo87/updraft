@@ -33,12 +33,15 @@ import type {
   EnrouteCatalogSubscription,
   EnrouteDownloadStatus,
   EnrouteDownloadSubscription,
+  IgcLogStatus,
+  IgcLogSubscription,
   ManagedFileDetails,
   MapViewport,
   NearbyFeatures,
   PositionInspection,
   ReplayProfile,
   SelectedDataFile,
+  StoredIgcLog,
   TerrainStatus,
   TerrainSubscription,
   TopicListener,
@@ -121,6 +124,12 @@ export type DataFileCommand = Call<
  * The fake client closes the question for each answer.
  */
 export type FlightCommand = Call<'startNewFlight' | 'continueFlight'>;
+
+/**
+ * An IGC log command call that the fake client records.
+ * The fake client does not change the status or the list for these commands.
+ */
+export type IgcLogCommand = Call<'stopIgcLog' | 'showIgcLogInFolder'>;
 
 /**
  * A replay command call that the fake client records.
@@ -258,6 +267,11 @@ export class FakeClient implements UpdraftClient {
   #debugRecordings: DebugRecordingFile[] = [];
   /** The names of the debug recordings that were shared, in order. */
   readonly sharedDebugRecordings: string[] = [];
+
+  #igcLogStatus: IgcLogStatus = { openLog: null, writeFailed: false };
+  #igcLogListeners = new Set<(status: IgcLogStatus) => void>();
+  #igcLogs: StoredIgcLog[] = [];
+  readonly igcLogCommands: IgcLogCommand[] = [];
 
   #arrivalListeners = new Set<(update: ArrivalUpdate) => void>();
   #listeners = new Set<TopicListener>();
@@ -553,6 +567,32 @@ export class FakeClient implements UpdraftClient {
 
   async shareDebugRecording(name: string): Promise<void> {
     this.sharedDebugRecordings.push(name);
+  }
+
+  subscribeIgcLogStatus(onUpdate: (status: IgcLogStatus) => void): IgcLogSubscription {
+    return subscribeStatus(this.#igcLogStatus, this.#igcLogListeners, onUpdate);
+  }
+
+  emitIgcLogStatus(status: IgcLogStatus): void {
+    this.#igcLogStatus = status;
+    for (let listener of this.#igcLogListeners) listener(status);
+  }
+
+  /** Replaces the logs that `listIgcLogs()` returns. */
+  setIgcLogs(logs: StoredIgcLog[]): void {
+    this.#igcLogs = [...logs];
+  }
+
+  async listIgcLogs(): Promise<StoredIgcLog[]> {
+    return [...this.#igcLogs];
+  }
+
+  async stopIgcLog(): Promise<void> {
+    this.igcLogCommands.push(['stopIgcLog']);
+  }
+
+  async showIgcLogInFolder(name: string): Promise<void> {
+    this.igcLogCommands.push(['showIgcLogInFolder', name]);
   }
 
   async quit(): Promise<void> {}

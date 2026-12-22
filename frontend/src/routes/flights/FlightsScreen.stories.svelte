@@ -1,0 +1,66 @@
+<script module lang="ts">
+  import type { ComponentProps } from 'svelte';
+
+  import preview from '../../../.storybook/preview';
+  import FlightsScreen from './FlightsScreen.svelte';
+
+  const openLog = { takeoff: Date.UTC(2026, 11, 22, 10, 42) };
+  const flights: [string, number, number][] = [
+    ['2026-12-22', Date.UTC(2026, 11, 22, 8, 14), 2_040],
+    ['2026-12-20', Date.UTC(2026, 11, 20, 9, 52), 7_860],
+    ['2026-08-29', Date.UTC(2026, 7, 29, 8, 21), 24_480],
+  ];
+  const logs = flights.map(([date, takeoff, duration]) => ({
+    name: `${date}-XUP-K7M2QX-01.igc`,
+    date: Date.parse(date),
+    flight: { takeoff, duration },
+  }));
+  const damaged = {
+    name: '2026-05-23-XUP-K7M2QX-01.igc',
+    date: Date.UTC(2026, 4, 23),
+    flight: null,
+  };
+
+  type Args = ComponentProps<typeof FlightsScreen>;
+
+  const { Story } = preview.meta({
+    title: 'Screens/Flights',
+    component: FlightsScreen,
+    args: {
+      status: { openLog, writeFailed: false },
+      logs: [...logs, damaged],
+      listFailed: false,
+      replaying: false,
+      locale: 'en',
+      onStop: async () => {},
+      onShowInFolder: async () => {},
+    },
+    parameters: {
+      layout: 'fullscreen',
+      docs: {
+        description: {
+          component:
+            'The Flights screen lists the IGC logs, newest flight first. The open log has a card of its own with Stop. A finished log has its action directly in its row. All times are local.',
+        },
+      },
+    },
+  });
+</script>
+
+{#snippet template(args: Args)}
+  <div class="flights-screen-story">
+    <FlightsScreen {...args} />
+  </div>
+{/snippet}
+
+<Story name="In flight" {template} />
+<Story name="On the ground" args={{ status: { openLog: null, writeFailed: false } }} {template} />
+<Story name="Write error" args={{ status: { openLog, writeFailed: true } }} {template} />
+<Story name="Replay" args={{ replaying: true }} {template} />
+<Story name="Empty" args={{ status: { openLog: null, writeFailed: false }, logs: [] }} {template} />
+
+<style>
+  .flights-screen-story {
+    height: 100vh;
+  }
+</style>

@@ -18,6 +18,7 @@ pages:
 - `/performance`, the [performance sheet](flight-view.md#performance-sheet) for MC,
   bugs, and the water
 - `/qnh`, the [control sheet](flight-view.md#control-sheets) for the QNH
+- `/flights`, the [flights](igc-log.md#flights-page), only on desktop
 - `/pilot`, the [pilot](pilot.md)
 - `/settings`
 - `/about`

@@ -116,7 +116,7 @@
   {:else}
     <ul class="devices">
       {#each devices as device (device.deviceId)}
-        {let bondedName = bondedBluetoothName(device)}
+        {let bondedName = $derived(bondedBluetoothName(device))}
         <li>
           <ResponsiveCard>
             <div class="summary">

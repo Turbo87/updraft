@@ -174,7 +174,7 @@ describe('DevicesScreen.svelte', () => {
       .not.toBeInTheDocument();
   });
 
-  it('does not show the name of a bonded Bluetooth device that arrives after the device list', async () => {
+  it('shows the name of a bonded Bluetooth device that arrives after the device list', async () => {
     let props = {
       ...deviceScreenProps(),
       devices: [
@@ -194,7 +194,7 @@ describe('DevicesScreen.svelte', () => {
       },
     });
 
-    await expect.element(row.getByText('Flight recorder', { exact: true })).not.toBeInTheDocument();
+    await expect.element(row.getByText('Flight recorder', { exact: true })).toBeInTheDocument();
   });
 
   it('shows the published enabled state for each device', async () => {

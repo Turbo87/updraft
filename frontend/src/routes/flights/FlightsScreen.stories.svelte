@@ -32,9 +32,11 @@
       listFailed: false,
       replaying: false,
       locale: 'en',
+      android: false,
+      internalGps: null,
       onStop: async () => {},
       onReplay: () => {},
-      onShowInFolder: async () => {},
+      onShare: async () => {},
       onDelete: async () => {},
     },
     parameters: {
@@ -42,7 +44,7 @@
       docs: {
         description: {
           component:
-            'The Flights screen lists the IGC logs, newest flight first. The open log has a card of its own with Stop. A finished log has Replay directly in its row and the other actions in a menu. All times are local.',
+            'The Flights screen lists the IGC logs, newest flight first. The open log has a card of its own with Stop. On Android, a notice explains why the internal GPS does not run, because no log is possible without it. A finished log has Replay directly in its row and the other actions in a menu. All times are local.',
         },
       },
     },
@@ -59,6 +61,16 @@
 <Story name="On the ground" args={{ status: { openLog: null, writeFailed: false } }} {template} />
 <Story name="Write error" args={{ status: { openLog, writeFailed: true } }} {template} />
 <Story name="Replay" args={{ replaying: true }} {template} />
+<Story name="Android" args={{ android: true }} {template} />
+<Story
+  name="Android without the internal GPS"
+  args={{
+    status: { openLog: null, writeFailed: false },
+    android: true,
+    internalGps: { status: 'locationOff' },
+  }}
+  {template}
+/>
 <Story name="Empty" args={{ status: { openLog: null, writeFailed: false }, logs: [] }} {template} />
 
 <style>

@@ -11,9 +11,11 @@ Explains why the internal GPS does not run. Shows nothing if there is no known p
 
   type InternalGpsNoticeProps = {
     internalGps: InternalGpsStatus | null;
+    /** What the pilot cannot do without the internal GPS. */
+    consequence?: string;
   };
 
-  let { internalGps }: InternalGpsNoticeProps = $props();
+  let { internalGps, consequence }: InternalGpsNoticeProps = $props();
 
   const reasons = {
     permissionDenied: m.internal_gps_permission_denied,
@@ -30,6 +32,7 @@ Explains why the internal GPS does not run. Shows nothing if there is no known p
         <div>
           <h2>{m.internal_gps_notice()}</h2>
           <p>{reasons[internalGps.status]()}</p>
+          {#if consequence}<p>{consequence}</p>{/if}
         </div>
       </div>
     </ResponsiveCard>

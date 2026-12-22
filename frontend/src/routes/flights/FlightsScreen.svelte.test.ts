@@ -27,9 +27,11 @@ function screenProps() {
     listFailed: false,
     replaying: false,
     locale: 'en-GB',
+    android: false,
+    internalGps: null,
     onStop: vi.fn(async () => {}),
     onReplay: vi.fn(),
-    onShowInFolder: vi.fn(async () => {}),
+    onShare: vi.fn(async () => {}),
     onDelete: vi.fn(async () => {}),
   } satisfies ComponentProps<typeof FlightsScreen>;
 }
@@ -64,24 +66,48 @@ describe('FlightsScreen.svelte', () => {
       .toBeVisible();
   });
 
-  it('shows a finished log in the folder and reports a failure', async () => {
-    let props = screenProps();
-    props.onShowInFolder.mockRejectedValueOnce(new Error('no file manager'));
-    render(FlightsScreen, props);
+  it.each([
+    [false, 'Show in folder', 'Could not show the file in the folder.'],
+    [true, 'Share', 'Could not share the file.'],
+  ])(
+    'shares a finished log and reports a failure on Android: %o',
+    async (android, name, message) => {
+      let props = { ...screenProps(), android };
+      props.onShare.mockRejectedValueOnce(new Error('failed'));
+      render(FlightsScreen, props);
 
-    let showInFolder = page.getByRole('menuitem', { name: 'Show in folder' });
-    await damagedMenu.click();
-    await showInFolder.click();
-    // The error is in the row, because the list can be longer than the screen.
-    let damagedRow = page.getByRole('listitem').nth(1);
+      let share = page.getByRole('menuitem', { name });
+      await damagedMenu.click();
+      await share.click();
+      // The error is in the row, because the list can be longer than the screen.
+      let damagedRow = page.getByRole('listitem').nth(1);
+      await expect.element(damagedRow.getByRole('alert')).toHaveTextContent(message);
+
+      await newerMenu.click();
+      await share.click();
+      await expect.element(page.getByRole('alert')).not.toBeInTheDocument();
+      expect(props.onShare.mock.calls).toEqual([[damaged.name], [newer.name]]);
+    },
+  );
+
+  it('warns about the backup and an uninstall on Android', async () => {
+    let { rerender } = await render(FlightsScreen, { ...screenProps(), android: true });
+    let warning = page.getByText('An Android backup does not contain them');
+    await expect.element(warning).toHaveTextContent('an uninstall deletes them');
+
+    await rerender({ android: false });
+    await expect.element(warning).not.toBeInTheDocument();
+  });
+
+  it('explains that no log is possible without the internal GPS', async () => {
+    let props = { ...screenProps(), android: true };
+    render(FlightsScreen, { ...props, status: closed, internalGps: { status: 'locationOff' } });
+
+    let notice = page.getByRole('status');
+    await expect.element(notice).toHaveTextContent('Location is turned off');
     await expect
-      .element(damagedRow.getByRole('alert'))
-      .toHaveTextContent('Could not show the file in the folder.');
-
-    await newerMenu.click();
-    await showInFolder.click();
-    await expect.element(page.getByRole('alert')).not.toBeInTheDocument();
-    expect(props.onShowInFolder.mock.calls).toEqual([[damaged.name], [newer.name]]);
+      .element(notice)
+      .toHaveTextContent('Updraft records flights only with the internal GPS.');
   });
 
   it('replays each finished log', async () => {

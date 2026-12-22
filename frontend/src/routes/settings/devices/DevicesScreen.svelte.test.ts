@@ -295,6 +295,7 @@ describe('DevicesScreen.svelte', () => {
 
   it.each([
     [{ status: 'permissionDenied' }, 'Location access is not allowed'],
+    [{ status: 'locationOff' }, 'Location is turned off'],
     [{ status: 'unavailable', reason: 'no gps provider' }, 'This device has no usable GPS'],
   ] as const)('explains why the internal GPS does not run: %o', async (internalGps, reason) => {
     render(DevicesScreen, { ...deviceScreenProps(), internalGps });

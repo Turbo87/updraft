@@ -2,4 +2,5 @@
 export type InternalGpsStatus =
   | { status: 'running' }
   | { status: 'permissionDenied' }
+  | { status: 'locationOff' }
   | { status: 'unavailable'; reason: string };

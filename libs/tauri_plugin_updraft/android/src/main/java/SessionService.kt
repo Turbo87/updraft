@@ -448,8 +448,8 @@ class SessionService : Service() {
         }
 
         /** Returns the state of the internal GPS, or null if it is not known. */
-        internal fun internalGps(location: Boolean): InternalGpsStatus? =
-            currentInternalGps(gpsStatus, location)
+        internal fun internalGps(context: Context, location: Boolean): InternalGpsStatus? =
+            currentInternalGps(gpsStatus, location, isGpsEnabled(context))
 
         private fun requestStart(
             context: Context,

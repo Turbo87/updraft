@@ -651,6 +651,7 @@
   "loading_external_devices": "Externe Geräte werden geladen…",
   "internal_gps_notice": "Kein internes GPS",
   "internal_gps_permission_denied": "Der Standortzugriff ist nicht erlaubt. Erlaube Updraft in den Android-Einstellungen den genauen Standort.",
+  "internal_gps_location_off": "Der Standort ist ausgeschaltet. Schalte ihn in den Android-Einstellungen ein.",
   "internal_gps_unavailable": "Dieses Gerät hat keinen nutzbaren GPS-Empfänger.",
   "no_external_devices_configured": "Keine externen Geräte konfiguriert.",
   "external_devices_empty_description": "Füge eine TCP- oder Bluetooth-Verbindung hinzu, um GPS-, Höhen- und Verkehrsdaten zu empfangen.",

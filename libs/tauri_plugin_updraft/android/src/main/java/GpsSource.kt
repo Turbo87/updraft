@@ -119,6 +119,12 @@ class GpsSource(private val context: Context, private val fixes: Channel) : Loca
     }
 }
 
+/** Returns false while location is off for the whole device, and also without a receiver. */
+internal fun isGpsEnabled(context: Context): Boolean {
+    val manager = context.getSystemService(Context.LOCATION_SERVICE) as? LocationManager
+    return manager?.isProviderEnabled(LocationManager.GPS_PROVIDER) ?: false
+}
+
 /**
  * Renders a fix as the JSON the session channel carries.
  *

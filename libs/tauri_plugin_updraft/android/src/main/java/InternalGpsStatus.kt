@@ -14,6 +14,13 @@ internal sealed class InternalGpsStatus {
     /** The pilot did not allow precise location. */
     object PermissionDenied : InternalGpsStatus()
 
+    /**
+     * Location is off for the whole device. The receiver started, and its fixes
+     * arrive when the pilot turns location on. Only [currentInternalGps]
+     * returns this state.
+     */
+    object LocationOff : InternalGpsStatus()
+
     /** Android could not start the receiver, for example because the device has none. */
     data class Unavailable(val reason: String) : InternalGpsStatus()
 }
@@ -33,7 +40,7 @@ internal fun startInternalGps(location: Boolean, start: () -> Exception?): Inter
 internal fun needsSessionStart(gps: InternalGpsStatus?, location: Boolean): Boolean = when (gps) {
     null, is InternalGpsStatus.Unavailable -> true
     InternalGpsStatus.PermissionDenied -> location
-    InternalGpsStatus.Running -> false
+    InternalGpsStatus.Running, InternalGpsStatus.LocationOff -> false
 }
 
 /**
@@ -42,17 +49,26 @@ internal fun needsSessionStart(gps: InternalGpsStatus?, location: Boolean): Bool
  * [lastStart] can be older than the permission. After the pilot allows
  * location, the state is not known until the next start ends. The page
  * therefore does not show a problem that the pilot already solved.
+ *
+ * [gpsEnabled] is false while location is off for the whole device. It is also
+ * false without a receiver, so only a receiver that started can report
+ * [InternalGpsStatus.LocationOff].
  */
 internal fun currentInternalGps(
     lastStart: InternalGpsStatus?,
-    location: Boolean
-): InternalGpsStatus? =
-    if (!location) InternalGpsStatus.PermissionDenied
-    else lastStart.takeUnless { it == InternalGpsStatus.PermissionDenied }
+    location: Boolean,
+    gpsEnabled: Boolean
+): InternalGpsStatus? = when {
+    !location -> InternalGpsStatus.PermissionDenied
+    lastStart == InternalGpsStatus.PermissionDenied -> null
+    lastStart == InternalGpsStatus.Running && !gpsEnabled -> InternalGpsStatus.LocationOff
+    else -> lastStart
+}
 
 internal fun InternalGpsStatus.toJsObject(): JSObject = when (this) {
     InternalGpsStatus.Running -> JSObject().put("status", "running")
     InternalGpsStatus.PermissionDenied -> JSObject().put("status", "permissionDenied")
+    InternalGpsStatus.LocationOff -> JSObject().put("status", "locationOff")
     is InternalGpsStatus.Unavailable -> JSObject()
         .put("status", "unavailable")
         .put("reason", reason)

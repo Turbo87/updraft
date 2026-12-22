@@ -67,6 +67,10 @@ allows location in the Android settings. A running receiver continues without an
 interruption. If Android refuses the repeated start, the running session
 continues.
 
+A session start succeeds while location is off for the whole device. Fixes
+arrive when the pilot turns location on, without a repeated start. The status
+query reports this state separately from the start.
+
 ## Quit
 
 A quit stops `SessionService`, removes the application task from Recents, and

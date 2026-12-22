@@ -248,7 +248,7 @@ class UpdraftMobilePlugin(activity: Activity) : Plugin(activity) {
     /** Resolves with the current [InternalGpsStatus], or without a value if it is not known. */
     @Command
     fun internalGpsStatus(invoke: Invoke) {
-        val status = SessionService.internalGps(currentSourcePermissions().location)
+        val status = SessionService.internalGps(application, currentSourcePermissions().location)
         if (status == null) invoke.resolve() else invoke.resolve(status.toJsObject())
     }
 

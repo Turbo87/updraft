@@ -148,7 +148,7 @@ fn log_session_start(
     use tauri_plugin_updraft::InternalGpsStatus;
 
     match result {
-        Ok(InternalGpsStatus::Running) => {
+        Ok(InternalGpsStatus::Running | InternalGpsStatus::LocationOff) => {
             tracing::info!("Background session started with the internal GPS");
         }
         Ok(InternalGpsStatus::PermissionDenied) => {

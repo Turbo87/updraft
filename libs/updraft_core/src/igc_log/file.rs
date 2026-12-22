@@ -10,7 +10,7 @@ use igcfile::{
 use std::sync::Arc;
 use time::{Date, Month, OffsetDateTime, UtcDateTime};
 use updraft_geo::LatLon;
-use updraft_units::{Length, MslAltitude, PressureAltitude};
+use updraft_units::{EllipsoidAltitude, Length, PressureAltitude};
 
 pub(super) const MANUFACTURER: Tlc = Tlc::new(*b"XUP");
 const SATELLITES_IN_USE: Tlc = Tlc::new(*b"SIU");
@@ -364,12 +364,11 @@ impl LogFix {
     pub fn new(
         utc: UtcInstant,
         position: LatLon,
-        altitude: Option<MslAltitude>,
+        altitude: Option<EllipsoidAltitude>,
         pressure_altitude: Option<Selected<PressureAltitude>>,
         satellites: Option<u8>,
     ) -> Option<Self> {
         record_date_time(utc)?;
-        let altitude = altitude.map(|it| updraft_egm96::msl_to_ellipsoidal(position, it));
         let gnss_altitude = altitude.and_then(|it| record_altitude(it.into_inner()));
         let source = pressure_altitude.map(|it| it.source);
         let pressure = pressure_altitude.and_then(|it| record_altitude(it.value.into_inner()));
@@ -547,7 +546,7 @@ mod tests {
 
     fn fix(latitude: f64, longitude: f64, altitude: f64) -> LogFix {
         let position = LatLon::from_degrees(latitude, longitude);
-        let altitude = MslAltitude::new(Length::from_meters(altitude));
+        let altitude = EllipsoidAltitude::new(Length::from_meters(altitude));
         assert_some!(LogFix::new(UTC, position, Some(altitude), None, Some(8)))
     }
 
@@ -741,9 +740,9 @@ mod tests {
         ];
         let lines: String = records.iter().map(LogFix::line).collect();
         insta::assert_snapshot!(lines, @"
-        B1200005100000N00630000EA0000000247???08???250
-        B1200003307407S18000000WA0000000042???08???250
-        B1200003130000N03530000EA00000-0410???08???250
+        B1200005100000N00630000EA0000000200???08???250
+        B1200003307407S18000000WA0000000000???08???250
+        B1200003130000N03530000EA00000-0430???08???250
         ");
     }
 
@@ -779,7 +778,7 @@ mod tests {
             (None, 3, Some(3)),
         ] {
             let position = LatLon::from_degrees(50., 6.);
-            let altitude = altitude.map(|it| MslAltitude::new(Length::from_meters(it)));
+            let altitude = altitude.map(|it| EllipsoidAltitude::new(Length::from_meters(it)));
             let fix = LogFix::new(UTC, position, altitude, None, Some(satellites));
             assert_eq!(assert_some!(fix).satellites, expected);
         }

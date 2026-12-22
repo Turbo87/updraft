@@ -90,13 +90,13 @@ mod tests {
     use claims::{assert_err_eq, assert_none, assert_ok, assert_some};
     use igcfile::Writer;
     use updraft_geo::LatLon;
-    use updraft_units::{Length, MslAltitude, PressureAltitude};
+    use updraft_units::{EllipsoidAltitude, Length, PressureAltitude};
 
     /// Returns a fix after 2026-01-01T23:59:58.250Z.
     fn fix(seconds: i64, altitude: Option<f64>, pressure_altitude: Option<f64>) -> LogFix {
         let utc = UtcInstant::from_unix_milliseconds(1_767_311_998_250 + seconds * 1_000);
         let position = LatLon::from_degrees(50.123_456, -6.5);
-        let altitude = altitude.map(|it| MslAltitude::new(Length::from_meters(it)));
+        let altitude = altitude.map(|it| EllipsoidAltitude::new(Length::from_meters(it)));
         let pressure = pressure_altitude.map(|it| Selected {
             source: SourceId::External(ExternalDeviceId(1)),
             ingested_at: Timestamp::default(),

@@ -156,7 +156,9 @@ impl HeldFix {
             utc = expected.nearest_with_time_of_day(UtcTime::from_nmea_time(self.time));
         }
         let pressure = self.pressure_altitude;
-        let fix = LogFix::new(utc, position, self.altitude, pressure, self.satellites)?;
+        let altitude = self.altitude;
+        let altitude = altitude.map(|it| updraft_egm96::msl_to_ellipsoidal(position, it));
+        let fix = LogFix::new(utc, position, altitude, pressure, self.satellites)?;
         Some(Timed::new(fix, self.arrived_at))
     }
 }

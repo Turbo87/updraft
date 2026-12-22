@@ -18,7 +18,9 @@ air. It contains the fixes of the last 2 minutes before the confirmation. It beg
 these fixes that has an altitude. When no fix has one, it begins with the first fix.
 
 The IGC log detects the takeoff and the landing with the rules of the [flight state](flight-state.md),
-but only from its own fixes. It uses the GNSS altitude, and no vertical speed and no terrain elevation.
+but only from its own fixes. Its vertical speed is the change of the pressure altitude between two
+records. When one of them has no pressure altitude, or when the two values come from different devices,
+it uses the change of the GNSS altitude. It uses no terrain elevation.
 
 ## End
 
@@ -102,4 +104,5 @@ pilot.
 - Two flights with less than 5 minutes on the ground between them are in one file.
 - A real pressure altitude of 0 m is also `00000`. A program that reads the file cannot distinguish it
   from a missing value.
-- Without a pressure altitude, a GNSS altitude that drifts on the ground can delay the end of the file.
+- Without a source for the pressure altitude, a GNSS altitude that drifts on the ground can delay the end
+  of the file.

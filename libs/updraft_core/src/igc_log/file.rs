@@ -1,6 +1,7 @@
 //! The name and the text of an IGC file.
 
 use crate::UtcInstant;
+use crate::ownship::Selected;
 use igcfile::{
     ARecord, AltitudeDatum, BRecord, ERecord, ExtensionRecord, Extensions, FlightDate, HRecord,
     HSource, HValue, LRecord, Record, Text, Tlc, Writer, split_latitude, split_longitude,
@@ -200,8 +201,8 @@ pub struct LogFix {
     /// The height above the WGS84 ellipsoid in meters, or `None` for a fix without a usable
     /// altitude.
     pub gnss_altitude: Option<i16>,
-    /// The pressure altitude in meters, or `None` for a fix without a usable one.
-    pub pressure_altitude: Option<i16>,
+    /// The pressure altitude in meters with its source, or `None` for a fix without a usable one.
+    pub pressure_altitude: Option<Selected<i16>>,
     pub satellites: Option<u8>,
 }
 
@@ -214,7 +215,7 @@ impl LogFix {
         utc: UtcInstant,
         position: LatLon,
         altitude: Option<MslAltitude>,
-        pressure_altitude: Option<PressureAltitude>,
+        pressure_altitude: Option<Selected<PressureAltitude>>,
         satellites: Option<u8>,
     ) -> Option<Self> {
         let date_time = OffsetDateTime::from_unix_timestamp(unix_seconds(utc)).ok()?;
@@ -222,13 +223,20 @@ impl LogFix {
             return None;
         }
         let altitude = altitude.map(|it| updraft_egm96::msl_to_ellipsoidal(position, it));
+        let pressure_altitude = pressure_altitude.and_then(|it| {
+            Some(Selected {
+                source: it.source,
+                ingested_at: it.ingested_at,
+                value: record_altitude(it.value.into_inner())?,
+            })
+        });
         let (latitude, []) = split_latitude(position.latitude().as_degrees());
         let (longitude, []) = split_longitude(position.longitude().as_degrees());
         Some(Self {
             utc,
             position: LatLon::from_degrees(latitude, longitude),
             gnss_altitude: altitude.and_then(|it| record_altitude(it.into_inner())),
-            pressure_altitude: pressure_altitude.and_then(|it| record_altitude(it.into_inner())),
+            pressure_altitude,
             satellites,
         })
     }
@@ -255,7 +263,7 @@ impl LogFix {
             latitude: self.position.latitude().as_degrees(),
             longitude: self.position.longitude().as_degrees(),
             valid: self.is_valid(),
-            pressure_altitude: self.pressure_altitude.unwrap_or(0),
+            pressure_altitude: self.pressure_altitude.map_or(0, |it| it.value),
             gnss_altitude: self.gnss_altitude.unwrap_or(0),
             extensions: extensions.expect("the values have the width of the layout"),
         }))

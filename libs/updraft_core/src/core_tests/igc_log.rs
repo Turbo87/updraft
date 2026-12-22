@@ -346,6 +346,61 @@ fn slow_movement_after_the_landing_delays_the_end() {
 }
 
 #[test]
+fn drifting_gnss_altitude_delays_the_end_only_without_a_pressure_altitude() {
+    for (has_pressure_altitude, is_complete) in [(false, false), (true, true)] {
+        let mut logger = Logger::new();
+        logger.stand(60);
+        logger.take_off();
+        logger.land();
+        logger.fly_with(400, (0., 0.5), |fix| {
+            let pressure = has_pressure_altitude.then(|| pgrmz(150.));
+            rmc_and_gga(fix) + &pressure.unwrap_or_default()
+        });
+        assert_eq!(logger.files[0].is_complete, is_complete);
+    }
+}
+
+#[test]
+fn pressure_altitude_change_across_a_gap_is_no_climb() {
+    let mut logger = Logger::new();
+    logger.stand(60);
+    logger.take_off();
+    logger.land();
+    // Each value is also the nearest one of the fixes 1 s before and after it. The fixes between them
+    // have none.
+    for block in 0..80 {
+        logger.stand(4);
+        let altitude = 100. * f64::from(block);
+        logger.step(0., 0., |fix| rmc_and_gga(fix) + &pgrmz(altitude));
+    }
+
+    let file = &logger.files[0];
+    assert!(file.is_complete);
+    assert!(file.pressure_altitudes().contains(&"00200"));
+}
+
+#[test]
+fn change_of_the_pressure_altitude_source_is_no_climb() {
+    let mut logger = Logger::new();
+    logger.stand(60);
+    logger.take_off();
+    logger.land();
+    for second in 0..400 {
+        logger.step(0., 0., rmc_and_gga);
+        logger.send_from(1, pgrmz(200.));
+        // Navigation selects the first device for 3 s after each of its values.
+        if second % 5 == 0 {
+            logger.send(pgrmz(100.));
+        }
+    }
+
+    let file = &logger.files[0];
+    assert!(file.is_complete);
+    let altitudes = file.pressure_altitudes();
+    assert!(altitudes.contains(&"00100") && altitudes.contains(&"00200"));
+}
+
+#[test]
 fn time_without_fixes_after_the_landing_ends_the_file() {
     let mut logger = Logger::new();
     logger.stand(60);

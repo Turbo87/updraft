@@ -159,7 +159,7 @@ impl HeldFix {
         if let Some(expected) = expected.filter(|_| !self.is_dated) {
             utc = expected.nearest_with_time_of_day(UtcTime::from_nmea_time(self.time));
         }
-        let pressure = self.pressure_altitude.map(|it| it.value);
+        let pressure = self.pressure_altitude;
         let fix = LogFix::new(utc, position, self.altitude, pressure, self.satellites)?;
         Some(Timed::new(fix, self.arrived_at))
     }

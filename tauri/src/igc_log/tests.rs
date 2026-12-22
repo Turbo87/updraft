@@ -5,8 +5,9 @@ use std::ops::Range;
 use std::time::SystemTime;
 use tracing_test::traced_test;
 use updraft_core::{
-    AddExternalDevice, Bytes, ConnectionSpec, Core, Effect, EnableIgcLog, ExternalDeviceId, Input,
-    SettingsSnapshot, StopIgcLog, Tick, Timestamp,
+    AddExternalDevice, Bytes, ChangeTask, ConnectionSpec, Core, Effect, EnableIgcLog,
+    ExternalDeviceId, Input, NavigationTarget, SettingsSnapshot, StopIgcLog, TaskCommand, Tick,
+    Timestamp,
 };
 use updraft_replay::Replay;
 
@@ -57,10 +58,21 @@ fn writes(core: &mut Core, input: impl Input, seconds: u64) -> Vec<IgcLogWrite> 
     writes.collect()
 }
 
-/// Returns the writes of the core for a flight of 1 minute that ends with a long pause.
+/// Returns the writes of the core for a flight of 1 minute that ends with a long pause. The core has
+/// a task with two points.
 pub(super) fn flight() -> Vec<IgcLogWrite> {
     let mut core = Core::new(SettingsSnapshot::default());
     core.apply(new_igc_log(), Timestamp::default());
+    for name in ["Aérodrome", "Finish"] {
+        let target = NavigationTarget::Waypoint {
+            name: name.to_owned(),
+            latitude_degrees: 50.,
+            longitude_degrees: 6.,
+            elevation_meters: 0.,
+        };
+        let add = ChangeTask(TaskCommand::Add { target });
+        assert_ok!(core.apply(add, Timestamp::default()).response);
+    }
     let device = AddExternalDevice::new(ConnectionSpec::tcp("127.0.0.1", 4353));
     let device = core.apply(device, Timestamp::default()).response;
     let mut flight = Vec::new();
@@ -318,7 +330,9 @@ fn status_shows_a_write_error_until_the_next_success() {
 
 #[test]
 fn replay_reads_a_file_without_a_warning() {
-    let replay = assert_ok!(Replay::from_igc(flight_text().into_bytes()));
+    let text = flight_text();
+    assert!(text.contains("\r\nC5000000N00600000EAérodrome\r\n"));
+    let replay = assert_ok!(Replay::from_igc(text.into_bytes()));
 
     assert_eq!(replay.warnings(), [""; 0]);
     let fixes = replay.events().iter().filter(|event| event.has_fix());

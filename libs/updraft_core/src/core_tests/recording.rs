@@ -445,8 +445,11 @@ fn restore_route(core: &mut Core, route: &[(&str, f64)]) {
             target: waypoint(name, latitude_degrees),
         })
         .collect::<Vec<_>>();
-    let next_id = points.len() as u32;
-    let task = Task { points, next_id };
+    let task = Task {
+        next_id: points.len() as u32,
+        points,
+        changed_at: None,
+    };
     core.apply(RestoreTask(task), at(0));
 }
 

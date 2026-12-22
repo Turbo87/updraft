@@ -523,6 +523,13 @@ impl Core {
         self.update_sensor_fusion();
     }
 
+    /// Returns the UTC of the device clock at `at`, or `None` before the first [`UtcTick`].
+    fn device_utc_at(&self, at: Timestamp) -> Option<UtcInstant> {
+        let utc = self.device_utc?;
+        let elapsed = at.saturating_since(utc.ingested_at);
+        Some(utc.value.saturating_add(elapsed))
+    }
+
     /// Calculates the solar position again when the UTC minute changes.
     ///
     /// The sun moves only about 0.25° per minute, and a tick arrives every 100 ms.
@@ -921,7 +928,7 @@ impl Input for RestartWithSetup {
             .water_dumped_until
             .filter(|since| *since == Timestamp::default());
         if let Some(id) = core.task.snapshot().target {
-            let selected = copy.task.change(crate::TaskCommand::Select { id });
+            let selected = copy.task.change(crate::TaskCommand::Select { id }, None);
             selected.expect("the target of a task should be one of its points");
         }
         Update::empty().with_response(copy)

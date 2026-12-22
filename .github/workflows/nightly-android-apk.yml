@@ -26,6 +26,9 @@ jobs:
     timeout-minutes: 45
     permissions:
       contents: read
+    environment:
+      name: nightly
+      deployment: false
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -71,21 +74,21 @@ jobs:
 
       - name: Sign release APK
         env:
-          ANDROID_NIGHTLY_KEYSTORE_BASE64: ${{ secrets.ANDROID_NIGHTLY_KEYSTORE_BASE64 }}
-          ANDROID_NIGHTLY_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_NIGHTLY_KEYSTORE_PASSWORD }}
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
         run: |
-          if [[ -z "$ANDROID_NIGHTLY_KEYSTORE_BASE64" ]]; then
-            echo "::error::ANDROID_NIGHTLY_KEYSTORE_BASE64 is not configured"
+          if [[ -z "$ANDROID_KEYSTORE_BASE64" ]]; then
+            echo "::error::ANDROID_KEYSTORE_BASE64 is not configured"
             exit 1
           fi
-          if [[ -z "$ANDROID_NIGHTLY_KEYSTORE_PASSWORD" ]]; then
-            echo "::error::ANDROID_NIGHTLY_KEYSTORE_PASSWORD is not configured"
+          if [[ -z "$ANDROID_KEYSTORE_PASSWORD" ]]; then
+            echo "::error::ANDROID_KEYSTORE_PASSWORD is not configured"
             exit 1
           fi
 
           UPDRAFT_KEYSTORE="$RUNNER_TEMP/updraft-nightly.keystore"
           trap 'rm -f "$UPDRAFT_KEYSTORE"' EXIT
-          printf '%s' "$ANDROID_NIGHTLY_KEYSTORE_BASE64" \
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" \
             | base64 --decode > "$UPDRAFT_KEYSTORE"
           chmod 600 "$UPDRAFT_KEYSTORE"
 
@@ -93,7 +96,7 @@ jobs:
             -c -P 16 4 "$UPDRAFT_UNSIGNED_APK"
           "$ANDROID_HOME/build-tools/$ANDROID_BUILD_TOOLS_VERSION/apksigner" sign \
             --ks "$UPDRAFT_KEYSTORE" \
-            --ks-pass env:ANDROID_NIGHTLY_KEYSTORE_PASSWORD \
+            --ks-pass env:ANDROID_KEYSTORE_PASSWORD \
             --out "$UPDRAFT_NIGHTLY_APK" \
             "$UPDRAFT_UNSIGNED_APK"
           "$ANDROID_HOME/build-tools/$ANDROID_BUILD_TOOLS_VERSION/apksigner" verify \

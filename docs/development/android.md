@@ -18,6 +18,12 @@ replaces the APK in the `nightly` prerelease and moves the `nightly` tag to the
 commit of the build. The download URL of the APK does not change. The workflow
 builds only `main`. A manual run on another branch skips all jobs.
 
+The signing keystore and its password are secrets of the `nightly` GitHub
+environment. Only workflow runs on `main` can use this environment. A changed
+workflow on another branch can thus not sign an APK with the nightly
+certificate. Do not add these secrets to the repository secrets, because all
+branches can read those.
+
 The version code of a nightly build is the UTC date of the build, for example
 `20261222`. Builds of the same day have the same version code. The version name
 also contains the commit, for example `0.0.0-nightly.20261222+76b4eac3`.

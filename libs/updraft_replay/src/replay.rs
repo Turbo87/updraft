@@ -996,11 +996,18 @@ fn declares(extensions: &Extensions, code: Tlc) -> bool {
     entries.iter().any(|entry| entry.code == code)
 }
 
+/// Reports whether the record holds only `?` bytes for the extension `code`.
+fn is_unavailable(extensions: &Extensions, code: Tlc) -> bool {
+    let bytes = extensions.get_bytes(code);
+    bytes.is_some_and(|bytes| bytes.iter().all(|&byte| byte == b'?'))
+}
+
 /// Returns the value of the extension `code`, and warns when the layout
-/// declares `code` but the record holds no value for it.
+/// declares `code` but the record holds an invalid value for it.
 ///
-/// The record holds no value when its length differs from the layout or when
-/// the bytes do not decode.
+/// The value is invalid when the length of the record differs from the layout
+/// or when the bytes do not decode. A value of only `?` bytes gives no warning,
+/// because the IGC specification uses it for data that is not available.
 fn declared_extension_value<T>(
     extensions: &Extensions,
     code: Tlc,
@@ -1008,7 +1015,7 @@ fn declared_extension_value<T>(
     line_number: usize,
     warnings: &mut Vec<String>,
 ) -> Option<T> {
-    if value.is_none() && declares(extensions, code) {
+    if value.is_none() && declares(extensions, code) && !is_unavailable(extensions, code) {
         warnings.push(format!(
             "IGC line {line_number}: invalid {code} extension",
             code = code.as_str()
@@ -1277,7 +1284,45 @@ mod tests {
 
         let levels = replay.events().iter().map(engine_noise_level);
         assert_eq!(levels.collect::<Vec<_>>(), [Some(345), Some(0), None]);
-        assert_eq!(replay.warnings(), ["IGC line 5: invalid ENL extension"]);
+        assert!(replay.warnings().is_empty());
+    }
+
+    #[test]
+    fn warns_about_a_partly_unavailable_value_and_a_wrong_record_length() {
+        let replay = assert_ok!(Replay::from_igc(
+            "HFDTE040726\n\
+             I013638ENL\n\
+             B1347495200000N00700000EA03048010001?3\n\
+             B1347505200000N00700000EA0304801000??\n\
+             B1347515200000N00700000EA0304801000????\n"
+        ));
+
+        let levels = replay.events().iter().map(engine_noise_level);
+        assert_eq!(levels.collect::<Vec<_>>(), [None, None, None]);
+        assert_eq!(
+            replay.warnings(),
+            [
+                "IGC line 3: invalid ENL extension",
+                "IGC line 4: invalid ENL extension",
+                "IGC line 5: invalid ENL extension",
+            ]
+        );
+    }
+
+    #[test]
+    fn omits_unavailable_i_defined_extensions_without_a_warning() {
+        let unavailable = assert_ok!(Replay::from_igc(
+            "HFDTE040726\n\
+             I073637SIU3842GSP4345TRT4650TAS5155VAT5659OAT6062ENL\n\
+             B1347495200000N00700000EA0304801000???????????????????????????\n"
+        ));
+        let undeclared = assert_ok!(Replay::from_igc(
+            "HFDTE040726\nB1347495200000N00700000EA0304801000\n"
+        ));
+
+        let payload = payload_text(&unavailable.events()[0]);
+        assert_eq!(payload, payload_text(&undeclared.events()[0]));
+        assert!(unavailable.warnings().is_empty());
     }
 
     #[test]
@@ -1398,6 +1443,35 @@ mod tests {
             wind.wind_speed.map(|speed| speed.as_kilometers_per_hour()),
             185.2
         );
+    }
+
+    #[test]
+    fn uses_wve_without_a_warning_when_wsp_is_unavailable() {
+        let replay = assert_ok!(Replay::from_igc(
+            "HFDTE040726\n\
+             J030810WDI1115WSP1620WVE\n\
+             K134749????????18520\n\
+             B1347505200000N00700000EA0304801000\n"
+        ));
+
+        let wind = first_lxwp0(&replay.events()[0]);
+        assert_none!(wind.wind_direction);
+        let speed = assert_some!(wind.wind_speed);
+        assert_eq!(speed.as_kilometers_per_hour(), 185.2);
+        assert!(replay.warnings().is_empty());
+    }
+
+    #[test]
+    fn ignores_a_k_record_with_only_unavailable_wind_extensions() {
+        let replay = assert_ok!(Replay::from_igc(
+            "HFDTE040726\n\
+             J030810WDI1115WSP1620WVE\n\
+             K134749?????????????\n\
+             B1347505200000N00700000EA0304801000\n"
+        ));
+
+        assert_eq!(event_times(&replay), [Duration::ZERO]);
+        assert!(replay.warnings().is_empty());
     }
 
     #[test]

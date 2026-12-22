@@ -785,6 +785,9 @@ impl Input for ConnectionChanged {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct InternalGps {
     pub fix: Fix,
+    /// The radius around the position that contains the true position with a probability of 68 %, or
+    /// `None` when it is not known.
+    pub accuracy: Option<Length>,
     /// The number of satellites that the receiver used, or `None` when it is not known.
     pub satellites: Option<u8>,
     /// Whether another app supplied the position. `None` means that this is not known.
@@ -798,6 +801,7 @@ impl InternalGps {
     pub fn new(fix: Fix) -> Self {
         Self {
             fix,
+            accuracy: None,
             satellites: None,
             is_mock: None,
         }

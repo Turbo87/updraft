@@ -77,6 +77,7 @@ impl GpsFix {
             fix_time: Some(UtcInstant::from_unix_milliseconds(self.utc)),
         };
         InternalGps {
+            accuracy: Some(Length::from_meters(3.8)),
             satellites: Some(12),
             is_mock: Some(false),
             ..InternalGps::new(fix)

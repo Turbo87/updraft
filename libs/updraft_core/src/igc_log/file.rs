@@ -31,6 +31,13 @@ const LONGITUDES: std::ops::RangeInclusive<f64> = -180. ..=180.;
 /// The altitudes in meters that a `B` record can contain.
 const ALTITUDES: std::ops::RangeInclusive<f64> = -9_999. ..=32_767.;
 
+/// Converts a radius with a probability of 68 % to one with 95 %, for an error that is the same in
+/// all directions.
+const ACCURACY_FACTOR: f64 = 1.62;
+
+/// The highest accuracy in meters that a `B` record can contain.
+const MAX_ACCURACY: f64 = 999.;
+
 /// The years that the two digits of a date can show.
 const YEARS: std::ops::RangeInclusive<i32> = 1993..=2092;
 
@@ -378,6 +385,9 @@ pub struct LogFix {
     /// The source of the pressure altitude. It is `None` for a fix from a file, because a file does
     /// not contain the source.
     pub pressure_altitude_source: Option<SourceId>,
+    /// The radius in meters around the position that contains the true position with a probability of
+    /// 95 %.
+    pub accuracy: Option<u16>,
     /// The number of satellites in use. Without a GNSS altitude, 0 shows that GNSS is lost.
     pub satellites: Option<u8>,
 }
@@ -412,8 +422,22 @@ impl LogFix {
             gnss_altitude,
             pressure_altitude: pressure,
             pressure_altitude_source: source,
+            accuracy: None,
             satellites: satellites.filter(|it| gnss_altitude.is_some() || *it > 0),
         })
+    }
+
+    /// Adds the radius around the position that contains the true position with a probability of 68 %.
+    ///
+    /// A radius that is not above 0 or not finite counts as missing.
+    pub fn with_accuracy(self, radius: Length) -> Self {
+        let radius = radius.as_meters();
+        let is_known = radius.is_finite() && radius > 0.;
+        let accuracy = (radius * ACCURACY_FACTOR).ceil().min(MAX_ACCURACY);
+        Self {
+            accuracy: is_known.then_some(accuracy as u16),
+            ..self
+        }
     }
 
     /// Returns the record for a later time while GNSS is lost, with the position of this fix.
@@ -431,6 +455,7 @@ impl LogFix {
             gnss_altitude: None,
             pressure_altitude: Some(pressure),
             pressure_altitude_source: Some(pressure_altitude.source),
+            accuracy: None,
             satellites: Some(0),
         })
     }
@@ -447,14 +472,16 @@ impl LogFix {
         if *record.extensions.layout() != extension_layout() {
             return None;
         }
-        let satellites = record.extensions.get_bytes(SATELLITES_IN_USE)?;
-        let satellites = str::from_utf8(satellites).ok()?.parse().ok();
+        let extension = |code| str::from_utf8(record.extensions.get_bytes(code)?).ok();
+        let accuracy = extension(Tlc::FXA)?.parse().ok();
+        let satellites = extension(SATELLITES_IN_USE)?.parse().ok();
         Some(Self {
             utc: line_utc(line)?,
             position: LatLon::from_degrees(record.latitude, record.longitude),
             gnss_altitude: record.valid.then_some(record.gnss_altitude),
             pressure_altitude: Some(record.pressure_altitude).filter(|it| *it != 0),
             pressure_altitude_source: None,
+            accuracy,
             satellites,
         })
     }
@@ -476,10 +503,12 @@ impl LogFix {
 
     /// Returns the `B` record.
     pub fn line(&self) -> String {
+        let accuracy = self.accuracy.map(|it| format!("{it:03}"));
+        let accuracy = accuracy.as_deref().unwrap_or("???");
         let satellites = self.satellites.map(|it| format!("{:02}", it.min(99)));
         let satellites = satellites.as_deref().unwrap_or("??");
         let milliseconds = self.utc.unix_milliseconds().rem_euclid(1_000);
-        let extensions = format!("???{satellites}???{milliseconds:03}");
+        let extensions = format!("{accuracy}{satellites}???{milliseconds:03}");
         let extensions = Extensions::new(extension_layout(), extensions);
         self::line(Record::B(BRecord {
             time: whole_second(self.utc),
@@ -836,6 +865,25 @@ mod tests {
         assert_eq!(&line(Some(7))[35..43], "???07???");
         assert_eq!(&line(Some(120))[35..43], "???99???");
         assert_eq!(&line(None)[35..43], "????????");
+    }
+
+    #[test]
+    fn accuracy_has_a_probability_of_95_percent_and_three_digits() {
+        for (radius, expected) in [
+            (3.8, "007"),
+            (5., "009"),
+            (100., "162"),
+            (616., "998"),
+            (617., "999"),
+            (5_000., "999"),
+            (0., "???"),
+            (-1., "???"),
+            (f64::NAN, "???"),
+            (f64::INFINITY, "???"),
+        ] {
+            let fix = fix(50., 6., 0.).with_accuracy(Length::from_meters(radius));
+            assert_eq!(&fix.line()[35..38], expected, "{radius}");
+        }
     }
 
     #[test]

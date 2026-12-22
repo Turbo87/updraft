@@ -183,7 +183,10 @@ impl IgcLogger {
             return;
         };
         let altitude = fix.altitude_ellipsoid;
-        if let Some(fix) = LogFix::new(utc, fix.position, altitude, None, gps.satellites) {
+        if let Some(mut fix) = LogFix::new(utc, fix.position, altitude, None, gps.satellites) {
+            if let Some(radius) = gps.accuracy {
+                fix = fix.with_accuracy(radius);
+            }
             self.held.observe_internal_gnss(fix, at);
         }
     }

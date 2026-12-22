@@ -144,6 +144,18 @@ pub enum DefaultNetwork {
     },
 }
 
+/// The names of the phone and of its GNSS receiver.
+///
+/// `UpdraftMobilePlugin.phoneInfo()` sends them. A change of the fields must include both files.
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct PhoneInfo {
+    pub manufacturer: String,
+    pub model: String,
+    /// `None` before Android 9, or when the driver of the receiver does not supply its name.
+    pub gnss_receiver: Option<String>,
+}
+
 /// One event from an Android Bluetooth SPP connection attempt.
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
 #[serde(
@@ -178,7 +190,9 @@ impl SppConnectionId {
 
 #[cfg(test)]
 mod tests {
-    use super::{BondedBluetoothDevices, DefaultNetwork, Fix, InternalGpsStatus, SppEvent};
+    use super::{
+        BondedBluetoothDevices, DefaultNetwork, Fix, InternalGpsStatus, PhoneInfo, SppEvent,
+    };
     use claims::{assert_err, assert_none, assert_ok, assert_some_eq};
     use tauri::ipc::InvokeResponseBody;
 
@@ -235,6 +249,24 @@ mod tests {
             unavailable,
         ];
         assert_eq!(states, expected);
+    }
+
+    #[test]
+    fn phone_info_can_lack_the_name_of_the_receiver() {
+        let phone_info = |receiver: &str| {
+            let payload = format!(
+                r#"{{"manufacturer":"samsung","model":"SM-S911B","gnssReceiver":{receiver}}}"#
+            );
+            assert_ok!(InvokeResponseBody::Json(payload).deserialize::<PhoneInfo>())
+        };
+
+        let named = phone_info(r#""Qualcomm GNSS GEN9""#);
+        assert_eq!(
+            (&*named.manufacturer, &*named.model),
+            ("samsung", "SM-S911B")
+        );
+        assert_some_eq!(named.gnss_receiver, "Qualcomm GNSS GEN9");
+        assert_none!(phone_info("null").gnss_receiver);
     }
 
     const FIX: &str = r#"{

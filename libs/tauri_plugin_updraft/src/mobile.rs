@@ -83,6 +83,19 @@ impl<R: Runtime> UpdraftMobile<R> {
         Ok(result.name)
     }
 
+    /// Returns the names of the phone and of its GNSS receiver.
+    ///
+    /// This shows no prompt, so it can block the app start for a moment.
+    ///
+    /// # Errors
+    ///
+    /// Fails if the plugin cannot answer.
+    pub fn phone_info(&self) -> crate::Result<crate::PhoneInfo> {
+        self.0
+            .run_mobile_plugin("phoneInfo", ())
+            .map_err(Into::into)
+    }
+
     /// Shares a closed debug recording and the selected audio segments.
     ///
     /// # Errors

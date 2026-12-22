@@ -15,7 +15,7 @@ impl Core {
     /// Passes a sentence of a device to the IGC logger.
     ///
     /// `fix` is the selected fix when the sentence supplied its position.
-    pub(super) fn observe_igc_fix(
+    pub(super) fn observe_igc_message(
         &mut self,
         device_id: ExternalDeviceId,
         message: &Message,
@@ -23,8 +23,12 @@ impl Core {
         at: Timestamp,
     ) {
         let utc = fix.and_then(|fix| self.fix_utc(fix));
+        let pressure_altitude = self.pressure_altitude_candidate(at);
         if let Some(logger) = &mut self.igc_logger {
             logger.observe(device_id, message, utc, at);
+            if let Some(altitude) = pressure_altitude {
+                logger.observe_pressure_altitude(altitude);
+            }
         }
     }
 

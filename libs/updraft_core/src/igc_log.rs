@@ -5,14 +5,14 @@
 
 use crate::connection::ExternalDeviceId;
 use crate::flight_state::FlightStateDetection;
-use crate::ownship::Timed;
+use crate::ownship::{Selected, Timed};
 use crate::time::Timestamp;
 use crate::{FlightStateStatus, Sample, StoredSample, UtcInstant};
 use file::{LogFix, comment, time_of_day};
 use held_fix::{HeldFix, HeldFixes};
 use std::collections::VecDeque;
 use updraft_nmea::Message;
-use updraft_units::{Length, MslAltitude};
+use updraft_units::{Length, MslAltitude, PressureAltitude};
 
 mod file;
 mod held_fix;
@@ -106,6 +106,13 @@ impl IgcLogger {
         at: Timestamp,
     ) {
         self.held.observe(device_id, message, utc, at);
+    }
+
+    /// Offers the pressure altitude that navigation selects now to the fixes that wait.
+    ///
+    /// Call this after each sentence. A new fix can then use a value that arrived before it.
+    pub fn observe_pressure_altitude(&mut self, altitude: Selected<PressureAltitude>) {
+        self.held.observe_pressure_altitude(altitude);
     }
 
     /// Applies the rules that depend on time, and returns the new writes for the shell.

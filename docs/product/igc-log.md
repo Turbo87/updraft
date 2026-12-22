@@ -3,8 +3,9 @@
 Status: Current behavior
 
 On desktop, Updraft writes one IGC file for each flight without pilot action. The file has the
-position data of the selected [GPS source](flight-data.md#sources-and-priority). Updraft never deletes
-these files. On Android, Updraft writes no IGC files yet.
+position data and the pressure altitude of the [sources](flight-data.md#sources-and-priority) that
+navigation selects. They can be different devices. Updraft never deletes these files. On Android,
+Updraft writes no IGC files yet.
 
 The files are not signed, and the app has no page for them yet. They are in the folder `igc-logs` in
 the application data directory. The IGC log is separate from the
@@ -48,12 +49,15 @@ a flight simulator also get files.
   file, and otherwise from the device clock.
 - **Altitude:** the height above the WGS84 ellipsoid. A fix without an altitude has the validity `V` and
   the altitude `00000`.
-- **Pressure altitude:** always `00000`.
+- **Pressure altitude:** the value of the selected
+  [pressure altitude source](flight-data.md#pressure-altitude) that arrived nearest to the fix, at most
+  1 s before or after it. Devices send no measurement time, so Updraft compares the arrival times.
+  Without such a value, the record has `00000`.
 - **Extensions:** `SIU` has the number of satellites from the GGA sentence. `FXA` and `ENL` are always
   `???`, and `SIU` is `??` when it is not available.
 
-When navigation changes the GPS source in flight, the file continues with the new source. A loss of GNSS
-leaves a gap in the file.
+When navigation changes one of the sources in flight, the file continues with the new source. A loss of
+GNSS leaves a gap in the file.
 
 The first valid fix has the event `BFIUN`, because Updraft does not know the state of the blind flying
 instruments. `LXUP` records are comments of Updraft. Their times are UTC:
@@ -96,4 +100,6 @@ pilot.
   confirmation can take more than 2 minutes. The file then does not contain the first part of the flight.
 - A drive can start a file. About 40 km/h on a hill is sufficient.
 - Two flights with less than 5 minutes on the ground between them are in one file.
+- A real pressure altitude of 0 m is also `00000`. A program that reads the file cannot distinguish it
+  from a missing value.
 - Without a pressure altitude, a GNSS altitude that drifts on the ground can delay the end of the file.

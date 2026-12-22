@@ -1,7 +1,7 @@
 //! The name and the text of an IGC file.
 
-use crate::UtcInstant;
 use crate::ownship::Selected;
+use crate::{Aircraft, Pilot, UtcInstant};
 use igcfile::{
     ARecord, AltitudeDatum, BRecord, ERecord, ExtensionRecord, Extensions, FlightDate, HRecord,
     HSource, HValue, LRecord, Record, Text, Tlc, Writer, split_latitude, split_longitude,
@@ -75,6 +75,34 @@ pub struct IgcRecorder {
     pub app_version: String,
 }
 
+/// The pilot and the aircraft for the header of an IGC file. A missing value is empty.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct HeaderNames {
+    pilot: String,
+    aircraft_type: String,
+    registration: String,
+    /// `None` omits the line, because only this one is optional.
+    competition_id: Option<String>,
+}
+
+impl HeaderNames {
+    /// Returns the names of the pilot and the aircraft.
+    ///
+    /// Only the example aircraft has no registration. It is not a real aircraft, so its type is
+    /// missing too. A competition ID comes from the pilot, so it stays.
+    pub fn new(pilot: &Pilot, aircraft: Option<&Aircraft>) -> Self {
+        let registration = aircraft.and_then(|aircraft| aircraft.registration.clone());
+        let aircraft_type = aircraft.filter(|_| registration.is_some());
+        let aircraft_type = aircraft_type.and_then(Aircraft::type_name);
+        Self {
+            pilot: pilot.name.clone().unwrap_or_default(),
+            aircraft_type: aircraft_type.unwrap_or_default().to_owned(),
+            registration: registration.unwrap_or_default(),
+            competition_id: aircraft.and_then(|aircraft| aircraft.competition_id.clone()),
+        }
+    }
+}
+
 /// The start of a new IGC file, without its flight number.
 ///
 /// The flight number depends on the other files at the moment when the shell creates this one,
@@ -82,6 +110,7 @@ pub struct IgcRecorder {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct IgcLogStart {
     recorder: IgcRecorder,
+    names: HeaderNames,
     /// The UTC date of the first fix.
     date: Date,
     /// The lines after the header.
@@ -97,9 +126,15 @@ pub struct IgcLogFile {
 
 impl IgcLogStart {
     /// Creates the start of a file that begins with `first`.
-    pub(super) fn new(recorder: IgcRecorder, first: &LogFix, records: String) -> Self {
+    pub(super) fn new(
+        recorder: IgcRecorder,
+        names: HeaderNames,
+        first: &LogFix,
+        records: String,
+    ) -> Self {
         Self {
             recorder,
+            names,
             date: date_time(first.utc).date(),
             records,
         }
@@ -132,7 +167,8 @@ impl IgcLogStart {
             flight_number: None,
             extra_data: None,
         })];
-        records.extend(header(flight_date, &self.recorder.app_version).map(Record::H));
+        let header = header(flight_date, &self.names, &self.recorder.app_version);
+        records.extend(header.map(Record::H));
         records.push(Record::I(extension_layout()));
         Some(IgcLogFile {
             name: format!("{prefix}{flight_number:02}.igc"),
@@ -144,17 +180,21 @@ impl IgcLogStart {
 /// Returns the header in the order of the IGC specification.
 ///
 /// A mandatory line without a value stays, with an empty value.
-fn header(flight_date: FlightDate, app_version: &str) -> impl Iterator<Item = HRecord> {
+fn header(
+    flight_date: FlightDate,
+    names: &HeaderNames,
+    app_version: &str,
+) -> impl Iterator<Item = HRecord> {
     let version = HValue::other(Tlc::new(*b"FSP"), text("3.0"));
     let firmware = HValue::FirmwareVersion(text(app_version));
     let security = HValue::RecorderSecurity(text(" NOT SIGNED"));
     let lines = [
         ("SPECIFICATION VERSION", version),
         ("DATE", HValue::FlightDate(flight_date)),
-        ("PILOT", HValue::Pilot(text(""))),
+        ("PILOT", HValue::Pilot(text(&names.pilot))),
         ("CREW2", HValue::SecondCrewMember(text(""))),
-        ("GLIDERTYPE", HValue::GliderType(text(""))),
-        ("GLIDERID", HValue::GliderId(text(""))),
+        ("GLIDERTYPE", HValue::GliderType(text(&names.aircraft_type))),
+        ("GLIDERID", HValue::GliderId(text(&names.registration))),
         ("GPSDATUM", HValue::GeodeticDatum(text("WGS84"))),
         ("FIRMWAREVERSION", firmware),
         ("HARDWAREVERSION", HValue::HardwareVersion(text(""))),
@@ -165,8 +205,11 @@ fn header(flight_date: FlightDate, app_version: &str) -> impl Iterator<Item = HR
         ("ALTGPS", HValue::AltitudeDatum(AltitudeDatum::Ellipsoid)),
         ("ALTPRESSURE", HValue::PressureAltitudeDatum(text("ISA"))),
     ];
-    let source = HSource::FlightRecorder;
+    let competition_id = names.competition_id.as_deref();
+    let competition_id = competition_id.map(|id| HValue::CompetitionId(text(id)));
     let lines = lines.into_iter();
+    let lines = lines.chain(competition_id.map(|id| ("COMPETITIONID", id)));
+    let source = HSource::FlightRecorder;
     lines.map(move |(name, value)| HRecord::new(source, Some(text(name)), value))
 }
 
@@ -352,7 +395,8 @@ mod tests {
             serial_id: assert_ok!(IgcSerialId::try_from("K7M2QX".to_owned())),
             app_version: app_version.to_owned(),
         };
-        IgcLogStart::new(recorder, &fix(50., 6., 200.), String::new())
+        let names = HeaderNames::default();
+        IgcLogStart::new(recorder, names, &fix(50., 6., 200.), String::new())
     }
 
     #[test]
@@ -380,12 +424,29 @@ mod tests {
     }
 
     #[test]
-    fn app_version_cannot_add_a_line() {
-        let file = assert_some!(start("1\r\n2\u{85}3\u{2028}4\u{2029}5").file([]));
-        assert!(
-            file.text
-                .contains("\r\nHFRFWFIRMWAREVERSION:1  2 3 4 5\r\n")
-        );
+    fn text_cannot_add_a_line() {
+        let text = "1\r\n2\u{85}3\u{2028}4\u{2029}5";
+        let names = HeaderNames {
+            pilot: text.to_owned(),
+            aircraft_type: text.to_owned(),
+            registration: text.to_owned(),
+            competition_id: Some(text.to_owned()),
+        };
+        let start = IgcLogStart {
+            names,
+            ..start(text)
+        };
+        let file = assert_some!(start.file([]));
+
+        let lines = file.text.split("\r\n");
+        let lines: Vec<_> = lines.filter(|line| line.contains('5')).collect();
+        insta::assert_snapshot!(lines.join("\n"), @"
+        HFPLTPILOT:1  2 3 4 5
+        HFGTYGLIDERTYPE:1  2 3 4 5
+        HFGIDGLIDERID:1  2 3 4 5
+        HFRFWFIRMWAREVERSION:1  2 3 4 5
+        HFCIDCOMPETITIONID:1  2 3 4 5
+        ");
     }
 
     #[test]

@@ -4,7 +4,7 @@ use super::Core;
 use crate::IgcRecorder;
 use crate::connection::ExternalDeviceId;
 use crate::effect::Effect;
-use crate::igc_log::IgcLogger;
+use crate::igc_log::{HeaderNames, IgcLogger};
 use crate::input::private::Sealed;
 use crate::input::{Input, Update};
 use crate::ownship::{GpsSnapshot, Selected};
@@ -36,7 +36,8 @@ impl Core {
         let Some(logger) = &mut self.igc_logger else {
             return Vec::new();
         };
-        let writes = logger.advance(at).into_iter();
+        let names = HeaderNames::new(self.pilots.active(), self.aircraft.active_aircraft());
+        let writes = logger.advance(at, names).into_iter();
         writes.map(Effect::IgcLog).collect()
     }
 }

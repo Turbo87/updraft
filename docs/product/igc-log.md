@@ -89,7 +89,17 @@ A name such as `2026-12-22-XUP-K7M2QX-01.igc` has the UTC date of the first fix,
   date.
 
 The header follows version 3.0 of the IGC specification and contains the version and the commit of the
-app. The lines for the pilot, the second person, and the aircraft are present but empty.
+app. It has the values from the start of the file, so a later change of the pilot or the aircraft affects
+only the next file:
+
+- **`PLT`:** the name of the active [pilot](pilot.md).
+- **`GTY`:** the type of the active [aircraft](aircraft.md#identity), without its configuration.
+- **`GID`:** the registration.
+- **`CID`:** the competition ID. Without one, the line is missing.
+
+The other lines stay, with an empty value, when Updraft does not know the value. The example aircraft gives
+an empty type and registration. The file still has a competition ID that the pilot entered for it. The line
+for the second person is always empty, because Updraft stores no name for this person.
 
 Updraft forces the file to the disk after the start, every 10 s, and at the end. A power loss can delete
 about 10 s of the flight. When Updraft cannot write, it removes an incomplete line, keeps the missing text

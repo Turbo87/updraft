@@ -54,6 +54,14 @@ export default defineConfig({
           filename.split(/[/\\]/).includes('node_modules') ? undefined : true,
       },
       adapter: adapter({ fallback: 'index.html' }),
+      // CI must fail on compiler warnings. `svelte-check --fail-on-warnings` does not cover
+      // `.svelte.ts` modules, because `svelte-check` does not compile them.
+      onwarn(warning, defaultHandler) {
+        defaultHandler(warning);
+        if (process.env.CI && !warning.filename?.split(/[/\\]/).includes('node_modules')) {
+          throw new Error(warning.message);
+        }
+      },
     }),
   ],
   server: {

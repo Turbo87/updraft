@@ -44,7 +44,11 @@ fn flight() -> Vec<IgcLogWrite> {
     }
 
     let mut core = Core::new(SettingsSnapshot::default());
-    core.apply(EnableIgcLog(recorder()), Timestamp::default());
+    let enable = EnableIgcLog {
+        recorder: recorder(),
+        open_log: None,
+    };
+    core.apply(enable, Timestamp::default());
     let device = AddExternalDevice::new(ConnectionSpec::tcp("127.0.0.1", 4353));
     let device = core.apply(device, Timestamp::default()).response;
     let mut flight = Vec::new();

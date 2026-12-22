@@ -639,7 +639,8 @@ impl Driver {
             };
             state.apply(restore, at);
             if let Some(recorder) = igc_recorder {
-                state.apply(EnableIgcLog(recorder), at);
+                let open_log = None;
+                state.apply(EnableIgcLog { recorder, open_log }, at);
             }
             state.apply(updraft_core::Start, at);
             Self::run(state, clock, receiver).await;

@@ -1,18 +1,19 @@
 //! The name and the text of an IGC file.
 
-use crate::ownship::Selected;
+use crate::ownship::{Selected, SourceId};
 use crate::{Aircraft, Pilot, UtcInstant};
 use igcfile::{
     ARecord, AltitudeDatum, BRecord, ERecord, ExtensionRecord, Extensions, FlightDate, HRecord,
-    HSource, HValue, LRecord, Record, Text, Tlc, Writer, split_latitude, split_longitude,
+    HSource, HValue, LRecord, Line, Record, Text, Tlc, Writer, split_latitude, split_longitude,
 };
 use std::sync::Arc;
-use time::{Date, OffsetDateTime};
+use time::{Date, OffsetDateTime, UtcDateTime};
 use updraft_geo::LatLon;
 use updraft_units::{Length, MslAltitude, PressureAltitude};
 
-const MANUFACTURER: Tlc = Tlc::new(*b"XUP");
+pub(super) const MANUFACTURER: Tlc = Tlc::new(*b"XUP");
 const SATELLITES_IN_USE: Tlc = Tlc::new(*b"SIU");
+pub(super) const BLIND_FLYING: Tlc = Tlc::new(*b"BFI");
 
 /// The highest flight number that the header can contain.
 const MAX_FLIGHT_NUMBER: u8 = 99;
@@ -222,7 +223,7 @@ fn text(text: &str) -> Text {
 }
 
 /// Returns the extensions that each `B` record contains, with their widths.
-fn extension_layout() -> Arc<ExtensionRecord> {
+pub(super) fn extension_layout() -> Arc<ExtensionRecord> {
     let extensions = [
         (Tlc::FXA, 3),
         (SATELLITES_IN_USE, 2),
@@ -244,8 +245,11 @@ pub struct LogFix {
     /// The height above the WGS84 ellipsoid in meters, or `None` for a fix without a usable
     /// altitude.
     pub gnss_altitude: Option<i16>,
-    /// The pressure altitude in meters with its source, or `None` for a fix without a usable one.
-    pub pressure_altitude: Option<Selected<i16>>,
+    /// The pressure altitude in meters, or `None` for a fix without a usable one.
+    pub pressure_altitude: Option<i16>,
+    /// The source of the pressure altitude. It is `None` for a fix from a file, because a file does
+    /// not contain the source.
+    pub pressure_altitude_source: Option<SourceId>,
     pub satellites: Option<u8>,
 }
 
@@ -266,20 +270,41 @@ impl LogFix {
             return None;
         }
         let altitude = altitude.map(|it| updraft_egm96::msl_to_ellipsoidal(position, it));
-        let pressure_altitude = pressure_altitude.and_then(|it| {
-            Some(Selected {
-                source: it.source,
-                ingested_at: it.ingested_at,
-                value: record_altitude(it.value.into_inner())?,
-            })
-        });
+        let source = pressure_altitude.map(|it| it.source);
+        let pressure = pressure_altitude.and_then(|it| record_altitude(it.value.into_inner()));
         let (latitude, []) = split_latitude(position.latitude().as_degrees());
         let (longitude, []) = split_longitude(position.longitude().as_degrees());
         Some(Self {
             utc,
             position: LatLon::from_degrees(latitude, longitude),
             gnss_altitude: altitude.and_then(|it| record_altitude(it.into_inner())),
-            pressure_altitude,
+            pressure_altitude: pressure,
+            pressure_altitude_source: source,
+            satellites,
+        })
+    }
+
+    /// Returns the fix of a `B` record with the extensions of [`Self::line()`], or `None` for any
+    /// other line.
+    ///
+    /// A real pressure altitude of 0 m counts as missing, because the record does not show the
+    /// difference.
+    pub fn from_line(line: &Line) -> Option<Self> {
+        let Record::B(record) = &line.record else {
+            return None;
+        };
+        if *record.extensions.layout() != extension_layout() {
+            return None;
+        }
+        let utc = UtcDateTime::try_from(line.timestamp?).ok()?;
+        let satellites = record.extensions.get_bytes(SATELLITES_IN_USE)?;
+        let satellites = str::from_utf8(satellites).ok()?.parse().ok();
+        Some(Self {
+            utc: UtcInstant::from_offset_date_time(utc.into()),
+            position: LatLon::from_degrees(record.latitude, record.longitude),
+            gnss_altitude: record.valid.then_some(record.gnss_altitude),
+            pressure_altitude: Some(record.pressure_altitude).filter(|it| *it != 0),
+            pressure_altitude_source: None,
             satellites,
         })
     }
@@ -306,7 +331,7 @@ impl LogFix {
             latitude: self.position.latitude().as_degrees(),
             longitude: self.position.longitude().as_degrees(),
             valid: self.is_valid(),
-            pressure_altitude: self.pressure_altitude.map_or(0, |it| it.value),
+            pressure_altitude: self.pressure_altitude.unwrap_or(0),
             gnss_altitude: self.gnss_altitude.unwrap_or(0),
             extensions: extensions.expect("the values have the width of the layout"),
         }))
@@ -317,7 +342,7 @@ impl LogFix {
     pub fn blind_flying_line(&self) -> String {
         line(Record::E(ERecord {
             time: whole_second(self.utc),
-            code: Tlc::new(*b"BFI"),
+            code: BLIND_FLYING,
             text: text("UN"),
         }))
     }

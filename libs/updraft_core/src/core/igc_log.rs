@@ -4,7 +4,7 @@ use super::Core;
 use crate::IgcRecorder;
 use crate::connection::ExternalDeviceId;
 use crate::effect::Effect;
-use crate::igc_log::{HeaderNames, IgcLogger};
+use crate::igc_log::{HeaderNames, IgcLogger, OpenIgcLog};
 use crate::input::private::Sealed;
 use crate::input::{Input, Update};
 use crate::ownship::{GpsSnapshot, Selected};
@@ -46,15 +46,24 @@ impl Core {
 ///
 /// Only the core of normal mode gets this input, so the data of a replay never reaches a file.
 #[derive(Clone, Debug)]
-pub struct EnableIgcLog(pub IgcRecorder);
+pub struct EnableIgcLog {
+    pub recorder: IgcRecorder,
+    /// The file that the core continues. The first [`IgcLogWrite::Append`](crate::IgcLogWrite) or
+    /// [`IgcLogWrite::End`](crate::IgcLogWrite) belongs to it.
+    pub open_log: Option<OpenIgcLog>,
+}
 
 impl Sealed for EnableIgcLog {}
 
 impl Input for EnableIgcLog {
     type Response = ();
 
-    fn apply_to(self, core: &mut Core, _: Timestamp) -> Update<()> {
-        core.igc_logger = Some(IgcLogger::new(self.0));
+    fn apply_to(self, core: &mut Core, at: Timestamp) -> Update<()> {
+        let mut logger = IgcLogger::new(self.recorder);
+        if let Some(log) = self.open_log {
+            logger.restore(log, at);
+        }
+        core.igc_logger = Some(logger);
         Update::empty()
     }
 }

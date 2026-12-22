@@ -263,6 +263,7 @@ fn manage_state<R: tauri::Runtime>(
                     score(write);
                     record(write);
                 }),
+                write_igc_log: Box::new(|_| {}),
                 elevations,
             },
             std::time::Duration::from_millis(100),

@@ -20,6 +20,7 @@ mod fix;
 mod flight_state;
 mod glide;
 mod glide_performance;
+mod igc_log;
 mod input;
 mod navigation;
 mod navigation_cache;
@@ -66,6 +67,9 @@ pub use glide::{
 pub use glide_performance::{
     Bugs, GlidePerformance, InvalidBugs, InvalidMacCready, MacCready, PublishedGlidePerformance,
     PublishedTankWater, PublishedWaterDump,
+};
+pub use igc_log::{
+    IgcLogFile, IgcLogStart, IgcLogWrite, IgcRecorder, IgcSerialId, InvalidIgcSerialId,
 };
 pub use input::{Input, Update};
 pub use ownship::{DomainState, GpsSnapshot, Selected, SourceId, Timed};

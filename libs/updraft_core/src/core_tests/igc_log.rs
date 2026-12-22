@@ -1,0 +1,737 @@
+use super::super::*;
+use super::support::*;
+use crate::{
+    AddExternalDevice, ConnectionSpec, CopySetup, EnableIgcLog, IgcLogWrite, IgcRecorder,
+    IgcSerialId, RestartWithSetup,
+};
+use claims::{assert_ok, assert_some};
+use igcfile::{Policy, Reader, Record};
+use std::fmt::Write as _;
+
+/// 2026-01-01T12:00:00Z
+const NOON: i64 = 1_767_268_800_000;
+const HOUR: i64 = 3_600_000;
+const DAY: i64 = 24 * HOUR;
+
+/// The time between two ticks in milliseconds.
+const TICK: u64 = 250;
+
+/// One fix of a simulated receiver.
+#[derive(Clone, Copy)]
+struct GpsFix {
+    utc: i64,
+    north: f64,
+    altitude: f64,
+}
+
+impl GpsFix {
+    fn time(&self) -> String {
+        let utc = self.utc.rem_euclid(DAY);
+        let (seconds, millis) = (utc / 1_000, utc % 1_000);
+        let (hour, minute, second) = (seconds / 3_600, seconds / 60 % 60, seconds % 60);
+        format!("{hour:02}{minute:02}{second:02}.{millis:03}")
+    }
+
+    fn position(&self) -> String {
+        let minutes = self.north / 1_852.;
+        format!("50{minutes:08.5},N,00611.16000,E")
+    }
+
+    fn date(&self) -> String {
+        let date = time::OffsetDateTime::from_unix_timestamp(self.utc / 1_000).unwrap();
+        let (year, month, day) = date.to_calendar_date();
+        format!("{day:02}{:02}{:02}", u8::from(month), year % 100)
+    }
+
+    fn rmc(&self) -> String {
+        self.rmc_with(&self.date(), "A")
+    }
+
+    fn rmc_with(&self, date: &str, mode: &str) -> String {
+        let (time, position) = (self.time(), self.position());
+        format!("$GPRMC,{time},A,{position},,,{date},,,{mode}\r\n")
+    }
+
+    fn gga(&self) -> String {
+        self.gga_with(1)
+    }
+
+    fn gga_with(&self, quality: u8) -> String {
+        let (time, position, altitude) = (self.time(), self.position(), self.altitude);
+        format!("$GPGGA,{time},{position},{quality},08,1.0,{altitude:.1},M,,M,,\r\n")
+    }
+}
+
+#[derive(Default)]
+struct File {
+    name: String,
+    text: String,
+    is_complete: bool,
+}
+
+impl File {
+    /// Returns the lines, with only the first and the last of consecutive `B` records.
+    fn summary(&self) -> String {
+        let lines: Vec<_> = self.text.lines().collect();
+        let mut summary = format!("{}\n", self.name);
+        for run in lines.chunk_by(|a, b| a.starts_with('B') && b.starts_with('B')) {
+            match run {
+                [first, _, .., last] => {
+                    let hidden = run.len() - 2;
+                    write!(summary, "{first}\n... {hidden} B records\n{last}\n").unwrap();
+                }
+                _ => run.iter().for_each(|it| writeln!(summary, "{it}").unwrap()),
+            }
+        }
+        let end = if self.is_complete { "complete" } else { "open" };
+        summary + end
+    }
+
+    fn fixes(&self) -> Vec<&str> {
+        let lines = self.text.lines();
+        lines.filter(|line| line.starts_with('B')).collect()
+    }
+
+    /// Returns the times of the `B` records as `HHMMSS`.
+    fn times(&self) -> Vec<&str> {
+        self.fixes().iter().map(|line| &line[1..7]).collect()
+    }
+
+    fn comments(&self) -> Vec<&str> {
+        let lines = self.text.lines();
+        lines.filter(|line| line.starts_with('L')).collect()
+    }
+}
+
+/// A core that gets the data of simulated receivers, and the files that it writes.
+struct Logger {
+    core: Core,
+    devices: [ExternalDeviceId; 2],
+    /// The monotonic time in milliseconds.
+    at: u64,
+    fix: GpsFix,
+    /// The time between two fixes in milliseconds.
+    interval: i64,
+    files: Vec<File>,
+}
+
+impl Logger {
+    fn new() -> Self {
+        Self::at_utc(NOON)
+    }
+
+    fn at_utc(utc: i64) -> Self {
+        let (mut core, first, second) = core_with_two_external_devices();
+        let recorder = IgcRecorder {
+            serial_id: assert_ok!(IgcSerialId::try_from("K7M2QX".to_owned())),
+            app_version: "1.2.3+abcdef12".to_owned(),
+        };
+        core.apply(EnableIgcLog(recorder), at(0));
+        Self {
+            core,
+            devices: [first, second],
+            at: 0,
+            fix: GpsFix {
+                utc,
+                north: 0.,
+                altitude: 200.,
+            },
+            interval: 1_000,
+            files: Vec::new(),
+        }
+    }
+
+    fn apply(&mut self, input: impl Input) {
+        for effect in self.core.apply(input, at(self.at)).effects {
+            let Effect::IgcLog(write) = effect else {
+                continue;
+            };
+            match write {
+                IgcLogWrite::Start(start) => {
+                    assert!(self.files.last().is_none_or(|file| file.is_complete));
+                    let names = self.files.iter().map(|file| file.name.as_str());
+                    let file = assert_some!(start.file(names));
+                    self.files.push(File {
+                        name: file.name,
+                        text: file.text,
+                        is_complete: false,
+                    });
+                }
+                IgcLogWrite::Append(text) => self.open_file().text += &text,
+                IgcLogWrite::End => self.open_file().is_complete = true,
+            }
+        }
+    }
+
+    fn open_file(&mut self) -> &mut File {
+        let file = self.files.last_mut().filter(|file| !file.is_complete);
+        file.expect("a file should be open")
+    }
+
+    /// Advances only the monotonic clock.
+    fn wait(&mut self, millis: u64) {
+        let end = self.at + millis;
+        while self.at < end {
+            self.at = end.min((self.at / TICK + 1) * TICK);
+            self.apply(Tick);
+        }
+    }
+
+    /// Changes the time of the receiver, but not the monotonic clock.
+    fn jump(&mut self, millis: i64) {
+        self.fix.utc += millis;
+    }
+
+    fn send(&mut self, sentences: impl Into<String>) {
+        self.send_from(0, sentences);
+    }
+
+    fn send_from(&mut self, device: usize, sentences: impl Into<String>) {
+        let bytes = Bytes::new(self.devices[device], sentences.into());
+        self.apply(bytes);
+    }
+
+    /// Waits for the next fix, and sends the sentences for it.
+    fn step(&mut self, speed: f64, climb: f64, sentences: impl Fn(&GpsFix) -> String) {
+        self.wait(self.interval as u64);
+        self.fix.utc += self.interval;
+        let seconds = self.interval as f64 / 1_000.;
+        self.fix.north += speed * seconds;
+        self.fix.altitude += climb * seconds;
+        self.send(sentences(&self.fix));
+    }
+
+    /// Flies with a ground speed and a climb rate in m/s.
+    fn fly_with(
+        &mut self,
+        seconds: i64,
+        (speed, climb): (f64, f64),
+        sentences: impl Fn(&GpsFix) -> String,
+    ) {
+        for _ in 0..seconds * 1_000 / self.interval {
+            self.step(speed, climb, &sentences);
+        }
+    }
+
+    fn fly(&mut self, seconds: i64, speed: f64, climb: f64) {
+        self.fly_with(seconds, (speed, climb), rmc_and_gga);
+    }
+
+    fn stand(&mut self, seconds: i64) {
+        self.fly(seconds, 0., 0.);
+    }
+
+    fn take_off(&mut self) {
+        self.fly(60, 30., 2.);
+    }
+
+    /// Flies down to the ground and rolls until the standstill.
+    fn land(&mut self) {
+        self.fly(60, 30., -2.);
+        for speed in [25., 20., 15., 10., 5.] {
+            self.fly(2, speed, 0.);
+        }
+    }
+}
+
+fn rmc_and_gga(fix: &GpsFix) -> String {
+    fix.rmc() + &fix.gga()
+}
+
+/// Checks that no second is missing between the first and the last record.
+#[track_caller]
+fn assert_no_gap(file: &File) {
+    let seconds = |time: &&str| {
+        let time: u32 = time.parse().unwrap();
+        time / 10_000 * 3_600 + time / 100 % 100 * 60 + time % 100
+    };
+    let times: Vec<_> = file.times().iter().map(seconds).collect();
+    assert!(times.windows(2).all(|pair| pair[1] == pair[0] + 1));
+}
+
+#[test]
+fn flight_gives_one_file_from_before_the_takeoff_to_after_the_landing() {
+    let mut logger = Logger::new();
+    logger.stand(400);
+    assert!(logger.files.is_empty());
+    logger.take_off();
+    logger.land();
+    logger.stand(400);
+
+    let [file] = &logger.files[..] else {
+        panic!("the flight should give one file");
+    };
+    insta::assert_snapshot!(file.summary());
+    assert_no_gap(file);
+
+    let reader = Reader::new(file.text.clone().into_bytes(), Policy::strict());
+    let records: Vec<_> = reader.map(|line| assert_ok!(line).record).collect();
+    let fixes = records.iter().filter(|it| matches!(it, Record::B(_)));
+    assert_eq!(fixes.count(), file.fixes().len());
+}
+
+#[test]
+fn next_flight_gets_the_next_number_and_no_record_from_before_the_landing() {
+    let mut logger = Logger::new();
+    for _ in 0..2 {
+        logger.stand(60);
+        logger.take_off();
+        logger.land();
+        logger.stand(310);
+    }
+
+    let files: Vec<_> = logger.files.iter().map(File::summary).collect();
+    insta::assert_snapshot!(files.join("\n\n"));
+}
+
+#[test]
+fn short_stop_on_the_ground_continues_the_file() {
+    let mut logger = Logger::new();
+    logger.stand(60);
+    logger.take_off();
+    logger.land();
+    logger.stand(120);
+    logger.take_off();
+
+    let [file] = &logger.files[..] else {
+        panic!("both flights should be in one file");
+    };
+    assert_eq!(
+        file.comments(),
+        ["LXUPTAKEOFF:120103", "LXUPTAKEOFF:120513"]
+    );
+}
+
+#[test]
+fn start_in_the_air_has_no_takeoff() {
+    let mut logger = Logger::new();
+    logger.fly(60, 30., 0.);
+
+    insta::assert_snapshot!(logger.files[0].summary());
+}
+
+#[test]
+fn file_without_a_landing_stays_open() {
+    let mut logger = Logger::new();
+    logger.fly(3_600, 30., 0.);
+
+    assert_eq!(logger.files.len(), 1);
+    assert!(!logger.files[0].is_complete);
+    assert_no_gap(&logger.files[0]);
+}
+
+#[test]
+fn slow_movement_after_the_landing_delays_the_end() {
+    let mut logger = Logger::new();
+    logger.stand(60);
+    logger.take_off();
+    logger.land();
+    logger.stand(240);
+    logger.fly(20, 1., 0.);
+    // The first meters of the movement are more than 15 m from the last position.
+    logger.stand(280);
+    assert!(!logger.files[0].is_complete);
+
+    logger.stand(10);
+    assert!(logger.files[0].is_complete);
+}
+
+#[test]
+fn time_without_fixes_after_the_landing_ends_the_file() {
+    let mut logger = Logger::new();
+    logger.stand(60);
+    logger.take_off();
+    logger.land();
+    logger.stand(60);
+    logger.wait(200_000);
+    assert!(!logger.files[0].is_complete);
+
+    logger.wait(100_000);
+    assert!(logger.files[0].is_complete);
+}
+
+#[test]
+fn flight_after_a_sleep_of_the_device_gets_a_new_file() {
+    for pause in [HOUR, 4 * HOUR] {
+        let mut logger = Logger::new();
+        logger.stand(60);
+        logger.take_off();
+        logger.land();
+        logger.stand(60);
+        let last = logger.fix.utc;
+        // The monotonic clock stops during the sleep.
+        logger.jump(pause);
+        logger.fly(60, 30., 0.);
+
+        let [first, second] = &logger.files[..] else {
+            panic!("each flight should have a file");
+        };
+        assert_eq!(first.comments().last(), Some(&"LXUPEND:LANDING,120307"));
+        let last = GpsFix {
+            utc: last,
+            ..logger.fix
+        }
+        .time();
+        assert_some!(first.times().last().filter(|time| last.starts_with(**time)));
+        assert!(second.comments().iter().all(|it| !it.contains("END")));
+    }
+}
+
+#[test]
+fn pause_of_three_hours_between_two_fixes_starts_a_new_file() {
+    let mut logger = Logger::new();
+    logger.fly(60, 30., 0.);
+    logger.jump(3 * HOUR - 1_000);
+    logger.fly(60, 30., 0.);
+
+    let files: Vec<_> = logger.files.iter().map(File::summary).collect();
+    insta::assert_snapshot!(files.join("\n\n"));
+}
+
+#[test]
+fn shorter_pause_continues_the_file() {
+    let mut logger = Logger::new();
+    logger.fly(60, 30., 0.);
+    logger.jump(3 * HOUR - 2_000);
+    logger.fly(60, 30., 0.);
+
+    assert_eq!(logger.files.len(), 1);
+    assert_eq!(logger.files[0].fixes().len(), 118);
+}
+
+#[test]
+fn three_hours_without_a_fix_end_the_file() {
+    let mut logger = Logger::new();
+    logger.fly(60, 30., 0.);
+    logger.wait(3 * HOUR as u64 - 1_000);
+    assert!(!logger.files[0].is_complete);
+
+    logger.wait(1_000);
+    assert!(logger.files[0].is_complete);
+    assert_eq!(logger.files[0].comments(), ["LXUPEND:LONG PAUSE"]);
+    assert_eq!(logger.files[0].fixes().len(), 60);
+}
+
+#[test]
+fn lost_gnss_leaves_a_gap() {
+    let mut logger = Logger::new();
+    logger.fly(60, 30., 0.);
+    logger.fly_with(120, (30., 0.), |fix| fix.gga_with(0));
+    logger.fly(60, 30., 0.);
+
+    assert_eq!(logger.files.len(), 1);
+    // The newest two fixes are held.
+    assert_eq!(logger.files[0].fixes().len(), 118);
+}
+
+#[test]
+fn order_of_the_sentences_does_not_matter() {
+    let record = |sentences: fn(&GpsFix) -> String| {
+        let mut logger = Logger::new();
+        logger.stand(60);
+        logger.fly_with(60, (30., 2.), sentences);
+        logger.files.remove(0).text
+    };
+
+    let expected = record(rmc_and_gga);
+    assert_eq!(record(|fix| fix.gga() + &fix.rmc()), expected);
+}
+
+#[test]
+fn second_sentence_can_arrive_until_the_end_of_the_hold_time() {
+    let mut logger = Logger::new();
+    logger.fly(60, 30., 0.);
+    for (delay, validity) in [(1_250, "A"), (1_750, "V")] {
+        logger.step(30., 0., GpsFix::rmc);
+        let fix = logger.fix;
+        logger.wait(delay);
+        logger.send(fix.gga());
+        logger.wait(2_000 - delay);
+
+        logger.jump(1_000);
+        let record = *logger.files[0].fixes().last().unwrap();
+        assert_eq!(&record[1..7], &fix.time()[..6]);
+        assert_eq!(&record[24..25], validity, "{delay}");
+    }
+}
+
+#[test]
+fn fast_source_gives_the_first_fix_of_each_second() {
+    let mut logger = Logger::new();
+    logger.jump(350);
+    logger.interval = 100;
+    logger.fly(60, 30., 0.);
+
+    let file = &logger.files[0];
+    assert_no_gap(file);
+    let fractions: Vec<_> = file.fixes().iter().map(|it| &it[43..]).collect();
+    assert_eq!(fractions[0], "450");
+    assert!(fractions[1..].iter().all(|fraction| *fraction == "050"));
+}
+
+#[test]
+fn fix_without_an_altitude_is_not_valid() {
+    let mut logger = Logger::new();
+    logger.fly_with(5, (30., 0.), GpsFix::rmc);
+    logger.fly(20, 30., 0.);
+    logger.step(30., 0., GpsFix::rmc);
+    logger.fly(5, 30., 0.);
+
+    insta::assert_snapshot!(logger.files[0].text);
+}
+
+#[test]
+fn file_of_a_source_without_altitude_begins_with_the_first_record() {
+    let mut logger = Logger::new();
+    logger.fly_with(60, (30., 0.), GpsFix::rmc);
+
+    let file = &logger.files[0];
+    assert_eq!(file.times()[0], "120001");
+    assert!(!file.text.contains("BFI"));
+}
+
+#[test]
+fn estimated_and_manual_positions_are_not_fixes() {
+    let sentences: [fn(&GpsFix) -> String; 4] = [
+        |fix| fix.rmc_with(&fix.date(), "E") + &fix.gga(),
+        |fix| fix.gga() + &fix.rmc_with(&fix.date(), "M"),
+        |fix| fix.rmc() + &fix.gga_with(6),
+        |fix| fix.gga_with(0) + &fix.rmc(),
+    ];
+    for sentences in sentences {
+        let mut logger = Logger::new();
+        logger.fly_with(60, (30., 0.), sentences);
+        assert!(logger.files.is_empty());
+    }
+}
+
+#[test]
+fn simulated_positions_are_fixes() {
+    let mut logger = Logger::new();
+    logger.fly_with(60, (30., 0.), |fix| {
+        fix.rmc_with(&fix.date(), "S") + &fix.gga_with(8)
+    });
+
+    assert_eq!(logger.files.len(), 1);
+}
+
+#[test]
+fn late_fix_is_dropped() {
+    let mut logger = Logger::new();
+    logger.fly(60, 30., 0.);
+    let late = GpsFix {
+        utc: logger.fix.utc - 10_000,
+        ..logger.fix
+    };
+    logger.send(rmc_and_gga(&late));
+    logger.fly(60, 30., 0.);
+
+    assert_eq!(logger.files.len(), 1);
+    assert_no_gap(&logger.files[0]);
+}
+
+#[test]
+fn time_that_goes_back_keeps_an_open_file() {
+    let mut logger = Logger::new();
+    logger.fly(60, 30., 0.);
+    logger.jump(-HOUR);
+    logger.fly(60, 30., 0.);
+    assert_eq!(logger.files.len(), 1);
+    assert_eq!(logger.files[0].fixes().len(), 60);
+
+    logger.jump(HOUR);
+    logger.fly(60, 30., 0.);
+    assert_eq!(logger.files.len(), 1);
+    assert_eq!(logger.files[0].fixes().len(), 118);
+}
+
+#[test]
+fn time_that_goes_back_before_the_takeoff_clears_the_memory() {
+    let mut logger = Logger::new();
+    logger.stand(60);
+    logger.jump(-DAY);
+    logger.stand(60);
+    logger.take_off();
+
+    let file = &logger.files[0];
+    assert_eq!(file.name, "2025-12-31-XUP-K7M2QX-01.igc");
+    assert_eq!(file.times()[0], "120101");
+    assert_no_gap(file);
+}
+
+#[test]
+fn single_fix_with_a_future_time_is_dropped() {
+    for seconds in [20, 60] {
+        let mut logger = Logger::new();
+        logger.fly(seconds, 30., 0.);
+        let wrong = GpsFix {
+            utc: logger.fix.utc + DAY,
+            ..logger.fix
+        };
+        logger.send(rmc_and_gga(&wrong));
+        logger.fly(60, 30., 0.);
+
+        assert_eq!(logger.files.len(), 1);
+        assert_eq!(logger.files[0].name, "2026-01-01-XUP-K7M2QX-01.igc");
+        assert_no_gap(&logger.files[0]);
+    }
+}
+
+#[test]
+fn wrong_time_after_the_app_start_does_not_prevent_the_file() {
+    let mut logger = Logger::at_utc(NOON + 30 * DAY);
+    logger.stand(10);
+    logger.jump(-30 * DAY);
+    logger.stand(60);
+    logger.take_off();
+
+    assert_eq!(logger.files[0].name, "2026-01-01-XUP-K7M2QX-01.igc");
+}
+
+#[test]
+fn later_fix_after_a_gap_continues_the_file() {
+    let mut logger = Logger::new();
+    logger.fly(60, 30., 0.);
+    // The device clock also advances, so the fix has the expected time.
+    logger.wait(60_000);
+    logger.jump(60_000);
+    logger.fly(10, 30., 0.);
+
+    assert_eq!(logger.files[0].fixes().len(), 68);
+}
+
+#[test]
+fn flight_over_midnight_keeps_the_date_of_its_first_fix() {
+    let mut logger = Logger::at_utc(NOON + 12 * HOUR - 60_000);
+    // The time of the first sentence after midnight has no date.
+    logger.fly_with(120, (30., 0.), |fix| fix.gga() + &fix.rmc());
+
+    let file = &logger.files[0];
+    assert_eq!(file.name, "2026-01-01-XUP-K7M2QX-01.igc");
+    assert_eq!(file.fixes().len(), 118);
+    assert_eq!(file.times().last(), Some(&"000058"));
+}
+
+#[test]
+fn sentences_without_a_date_use_the_device_clock() {
+    let mut logger = Logger::new();
+    // The device clock is 3 minutes slow.
+    let utc = crate::UtcInstant::from_unix_milliseconds(NOON - 180_000);
+    logger.apply(UtcTick::new(utc));
+    logger.fly_with(60, (30., 0.), GpsFix::gga);
+
+    let file = &logger.files[0];
+    assert_eq!(file.name, "2026-01-01-XUP-K7M2QX-01.igc");
+    assert_eq!(file.times()[0], "120001");
+}
+
+#[test]
+fn wrong_date_of_the_device_does_not_affect_an_open_file() {
+    for days in [-1, 1] {
+        let mut logger = Logger::new();
+        let utc = crate::UtcInstant::from_unix_milliseconds(NOON + days * DAY);
+        logger.apply(UtcTick::new(utc));
+        logger.fly(60, 30., 0.);
+        logger.wait(5_000);
+        logger.jump(5_000);
+        logger.fly_with(10, (30., 0.), GpsFix::gga);
+        logger.fly(10, 30., 0.);
+
+        assert_eq!(logger.files.len(), 1);
+        assert_eq!(logger.files[0].fixes().len(), 78);
+    }
+}
+
+#[test]
+fn file_continues_with_another_source() {
+    let mut logger = Logger::new();
+    logger.fly(60, 30., 0.);
+    // Navigation uses the second device when the first one is silent for 3 s, so 2 fixes are missing.
+    for _ in 0..10 {
+        logger.step(30., 0., |_| String::new());
+        logger.send_from(1, rmc_and_gga(&logger.fix));
+    }
+    logger.fly(10, 30., 0.);
+
+    assert_eq!(logger.files.len(), 1);
+    let times = logger.files[0].times();
+    // The newest two fixes are held.
+    assert_eq!(times.len(), 60 + 8 + 8);
+    assert!(times.is_sorted());
+}
+
+#[test]
+fn sentences_of_an_unselected_source_are_ignored() {
+    let mut logger = Logger::new();
+    for _ in 0..60 {
+        logger.step(30., 0., rmc_and_gga);
+        let other = GpsFix {
+            north: 0.,
+            altitude: 9_000.,
+            utc: logger.fix.utc + 500,
+        };
+        logger.send_from(1, rmc_and_gga(&other));
+    }
+
+    let expected = {
+        let mut logger = Logger::new();
+        logger.fly(60, 30., 0.);
+        logger.files.remove(0).text
+    };
+    assert_eq!(logger.files[0].text, expected);
+}
+
+#[test]
+fn file_starts_with_the_two_minutes_before_the_confirmation() {
+    let mut logger = Logger::new();
+    logger.stand(1_000);
+    logger.take_off();
+
+    let file = &logger.files[0];
+    let takeoff = file.text.find("LXUPTAKEOFF").unwrap();
+    let memory = file.text[..takeoff].lines();
+    assert_eq!(memory.filter(|line| line.starts_with('B')).count(), 121);
+}
+
+#[test]
+fn recorded_flarm_data_gives_one_record_for_each_fix() {
+    let recording =
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../testdata/flight_1.nmea");
+    let recording = assert_ok!(std::fs::read_to_string(recording));
+    let mut logger = Logger::new();
+    for line in recording.split_inclusive('\n') {
+        if line.starts_with("$GPRMC") {
+            logger.wait(1_000);
+        }
+        logger.send(line);
+    }
+    logger.wait(2_000);
+
+    insta::assert_snapshot!(logger.files[0].summary());
+}
+
+#[test]
+fn copies_of_the_core_write_no_file() {
+    let mut logger = Logger::new();
+    let copy = logger.core.apply(CopySetup, at(0)).response;
+    let restarted = logger.core.apply(RestartWithSetup, at(0)).response;
+    let new = Core::new(config());
+
+    for core in [copy, restarted, new] {
+        let mut logger = Logger {
+            core,
+            ..Logger::new()
+        };
+        if logger
+            .core
+            .external_device_position(logger.devices[0])
+            .is_none()
+        {
+            let device = AddExternalDevice::new(ConnectionSpec::tcp("replay", 0));
+            logger.devices[0] = logger.core.apply(device, at(0)).response;
+        }
+        logger.fly(60, 30., 0.);
+        assert_some!(instruments(&logger.core).gps);
+        assert!(logger.files.is_empty());
+    }
+}

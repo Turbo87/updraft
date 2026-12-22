@@ -9,6 +9,7 @@ mod equipment;
 mod external_devices;
 mod flarm_reference;
 mod flight_state;
+mod igc_log;
 mod load;
 mod navigation;
 mod ogn;

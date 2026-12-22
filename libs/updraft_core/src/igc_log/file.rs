@@ -1,0 +1,435 @@
+//! The name and the text of an IGC file.
+
+use crate::UtcInstant;
+use igcfile::{
+    ARecord, AltitudeDatum, BRecord, ERecord, ExtensionRecord, Extensions, FlightDate, HRecord,
+    HSource, HValue, LRecord, Record, Text, Tlc, Writer, split_latitude, split_longitude,
+};
+use std::sync::Arc;
+use time::{Date, OffsetDateTime};
+use updraft_geo::LatLon;
+use updraft_units::MslAltitude;
+
+const MANUFACTURER: Tlc = Tlc::new(*b"XUP");
+const SATELLITES_IN_USE: Tlc = Tlc::new(*b"SIU");
+
+/// The highest flight number that the header can contain.
+const MAX_FLIGHT_NUMBER: u8 = 99;
+
+/// The altitudes in meters that a `B` record can contain.
+const ALTITUDES: std::ops::RangeInclusive<f64> = -9_999. ..=32_767.;
+
+/// The years that the two digits of the flight date can show.
+const YEARS: std::ops::RangeInclusive<i32> = 1993..=2092;
+
+/// Identifies one installation of Updraft in the names and headers of its IGC files.
+///
+/// It has 6 capital letters or digits.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct IgcSerialId(String);
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
+#[error("the serial ID does not have 6 capital letters or digits")]
+pub struct InvalidIgcSerialId;
+
+impl IgcSerialId {
+    /// Creates an ID from random bits. The core cannot create them itself.
+    pub fn from_random(mut bits: u64) -> Self {
+        const CHARACTERS: &[u8; 36] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
+        let characters = (0..6).map(|_| {
+            let index = bits % 36;
+            bits /= 36;
+            char::from(CHARACTERS[index as usize])
+        });
+        Self(characters.collect())
+    }
+
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+impl TryFrom<String> for IgcSerialId {
+    type Error = InvalidIgcSerialId;
+
+    /// Creates an ID from a stored text.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the text does not have exactly 6 capital letters or digits.
+    fn try_from(id: String) -> Result<Self, InvalidIgcSerialId> {
+        let is_valid = |byte: u8| byte.is_ascii_uppercase() || byte.is_ascii_digit();
+        if id.len() != 6 || !id.bytes().all(is_valid) {
+            return Err(InvalidIgcSerialId);
+        }
+        Ok(Self(id))
+    }
+}
+
+/// The values of the app that the header of each IGC file contains.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct IgcRecorder {
+    pub serial_id: IgcSerialId,
+    /// The version and the commit of the app.
+    pub app_version: String,
+}
+
+/// The start of a new IGC file, without its flight number.
+///
+/// The flight number depends on the other files at the moment when the shell creates this one,
+/// because a second app instance can write files into the same folder.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct IgcLogStart {
+    recorder: IgcRecorder,
+    /// The UTC date of the first fix.
+    date: Date,
+    /// The lines after the header.
+    records: String,
+}
+
+/// The name and the first lines of an IGC file.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct IgcLogFile {
+    pub name: String,
+    pub text: String,
+}
+
+impl IgcLogStart {
+    /// Creates the start of a file that begins with `first`.
+    pub(super) fn new(recorder: IgcRecorder, first: &LogFix, records: String) -> Self {
+        Self {
+            recorder,
+            date: date_time(first.utc).date(),
+            records,
+        }
+    }
+
+    /// Returns the file with the next flight number of the day.
+    ///
+    /// `existing` has the names of all files in the folder. Returns `None` when the day already has
+    /// the flight number 99.
+    pub fn file<'a>(&self, existing: impl IntoIterator<Item = &'a str>) -> Option<IgcLogFile> {
+        let serial_id = self.recorder.serial_id.as_str();
+        let prefix = format!("{}-XUP-{serial_id}-", self.date);
+
+        let number = |name: &str| -> Option<u8> {
+            let (number, extension) = name.strip_prefix(&prefix)?.split_once('.')?;
+            let is_igc = extension.eq_ignore_ascii_case("igc");
+            number.parse().ok().filter(|_| is_igc)
+        };
+        let highest = existing.into_iter().filter_map(number).max();
+        let next = highest.unwrap_or(0).checked_add(1);
+        let flight_number = next.filter(|number| *number <= MAX_FLIGHT_NUMBER)?;
+
+        let flight_date = FlightDate {
+            date: self.date.try_into().expect("a fix has a year from 1993"),
+            flight_number: Some(flight_number),
+        };
+        let mut records = vec![Record::A(ARecord {
+            manufacturer: MANUFACTURER,
+            serial: text(serial_id),
+            flight_number: None,
+            extra_data: None,
+        })];
+        records.extend(header(flight_date, &self.recorder.app_version).map(Record::H));
+        records.push(Record::I(extension_layout()));
+        Some(IgcLogFile {
+            name: format!("{prefix}{flight_number:02}.igc"),
+            text: write(&records) + &self.records,
+        })
+    }
+}
+
+/// Returns the header in the order of the IGC specification.
+///
+/// A mandatory line without a value stays, with an empty value.
+fn header(flight_date: FlightDate, app_version: &str) -> impl Iterator<Item = HRecord> {
+    let version = HValue::other(Tlc::new(*b"FSP"), text("3.0"));
+    let firmware = HValue::FirmwareVersion(text(app_version));
+    let security = HValue::RecorderSecurity(text(" NOT SIGNED"));
+    let lines = [
+        ("SPECIFICATION VERSION", version),
+        ("DATE", HValue::FlightDate(flight_date)),
+        ("PILOT", HValue::Pilot(text(""))),
+        ("CREW2", HValue::SecondCrewMember(text(""))),
+        ("GLIDERTYPE", HValue::GliderType(text(""))),
+        ("GLIDERID", HValue::GliderId(text(""))),
+        ("GPSDATUM", HValue::GeodeticDatum(text("WGS84"))),
+        ("FIRMWAREVERSION", firmware),
+        ("HARDWAREVERSION", HValue::HardwareVersion(text(""))),
+        ("FRTYPE", HValue::RecorderType(text("XUP,Updraft"))),
+        ("RECEIVER", HValue::GnssReceiver(text(""))),
+        ("PRESSALTSENSOR", HValue::PressureSensor(text(""))),
+        ("SECURITY SUSPECT", security),
+        ("ALTGPS", HValue::AltitudeDatum(AltitudeDatum::Ellipsoid)),
+        ("ALTPRESSURE", HValue::PressureAltitudeDatum(text("ISA"))),
+    ];
+    let source = HSource::FlightRecorder;
+    let lines = lines.into_iter();
+    lines.map(move |(name, value)| HRecord::new(source, Some(text(name)), value))
+}
+
+/// Replaces the characters that end a line in some programs, because the rest of the text can then
+/// be a false record.
+fn text(text: &str) -> Text {
+    let ends_line = |it: char| it.is_control() || matches!(it, '\u{2028}' | '\u{2029}');
+    let text = text.replace(ends_line, " ");
+    Text::from_bytes(text).expect("the text has no control characters")
+}
+
+/// Returns the extensions that each `B` record contains, with their widths.
+fn extension_layout() -> Arc<ExtensionRecord> {
+    let extensions = [
+        (Tlc::FXA, 3),
+        (SATELLITES_IN_USE, 2),
+        (Tlc::ENL, 3),
+        (Tlc::TDS, 3),
+    ];
+    let layout = ExtensionRecord::contiguous(extensions);
+    Arc::new(layout.expect("the extensions fit into one line"))
+}
+
+/// A fix with the values that its `B` record contains.
+///
+/// The position and the altitude are rounded like in the record, so the takeoff and landing detection
+/// uses the same data as a reader of the file.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct LogFix {
+    pub utc: UtcInstant,
+    pub position: LatLon,
+    /// The height above the WGS84 ellipsoid in meters, or `None` for a fix without a usable
+    /// altitude.
+    pub gnss_altitude: Option<i16>,
+    pub satellites: Option<u8>,
+}
+
+impl LogFix {
+    /// Returns `None` when the header cannot contain the date.
+    ///
+    /// The position must be on Earth. An altitude that does not fit into the record counts as
+    /// missing.
+    pub fn new(
+        utc: UtcInstant,
+        position: LatLon,
+        altitude: Option<MslAltitude>,
+        satellites: Option<u8>,
+    ) -> Option<Self> {
+        let date_time = OffsetDateTime::from_unix_timestamp(unix_seconds(utc)).ok()?;
+        if !YEARS.contains(&date_time.year()) {
+            return None;
+        }
+        let gnss_altitude = altitude
+            .map(|it| updraft_egm96::msl_to_ellipsoidal(position, it))
+            .map(|it| it.into_inner().as_meters().round())
+            .filter(|meters| ALTITUDES.contains(meters))
+            .map(|meters| meters as i16);
+        let (latitude, []) = split_latitude(position.latitude().as_degrees());
+        let (longitude, []) = split_longitude(position.longitude().as_degrees());
+        Some(Self {
+            utc,
+            position: LatLon::from_degrees(latitude, longitude),
+            gnss_altitude,
+            satellites,
+        })
+    }
+
+    /// Whether the record has the validity `A`, which needs an altitude.
+    pub fn is_valid(&self) -> bool {
+        self.gnss_altitude.is_some()
+    }
+
+    /// Returns the seconds since the Unix epoch. The file has one record for each of them.
+    pub fn utc_second(&self) -> i64 {
+        unix_seconds(self.utc)
+    }
+
+    /// Returns the `B` record.
+    pub fn line(&self) -> String {
+        let satellites = self.satellites.map(|it| format!("{:02}", it.min(99)));
+        let satellites = satellites.as_deref().unwrap_or("??");
+        let milliseconds = self.utc.unix_milliseconds().rem_euclid(1_000);
+        let extensions = format!("???{satellites}???{milliseconds:03}");
+        let extensions = Extensions::new(extension_layout(), extensions);
+        self::line(Record::B(BRecord {
+            time: whole_second(self.utc),
+            latitude: self.position.latitude().as_degrees(),
+            longitude: self.position.longitude().as_degrees(),
+            valid: self.is_valid(),
+            pressure_altitude: 0,
+            gnss_altitude: self.gnss_altitude.unwrap_or(0),
+            extensions: extensions.expect("the values have the width of the layout"),
+        }))
+    }
+
+    /// Returns the event for the first valid fix. The app does not know the state of the blind
+    /// flying instruments.
+    pub fn blind_flying_line(&self) -> String {
+        line(Record::E(ERecord {
+            time: whole_second(self.utc),
+            code: Tlc::new(*b"BFI"),
+            text: text("UN"),
+        }))
+    }
+}
+
+/// Returns a comment of the logger.
+pub fn comment(comment: &str) -> String {
+    line(Record::L(LRecord {
+        source: Some(MANUFACTURER),
+        text: text(comment),
+    }))
+}
+
+/// Formats a UTC as `HHMMSS`.
+pub fn time_of_day(utc: UtcInstant) -> String {
+    let (hour, minute, second) = date_time(utc).to_hms();
+    format!("{hour:02}{minute:02}{second:02}")
+}
+
+/// Returns the line of one record after the header.
+///
+/// [`Writer`] accepts a `B` record only after its `I` record and gives no access to its output, so
+/// each line needs a new writer.
+fn line(record: Record) -> String {
+    let layout = Record::I(extension_layout());
+    let layout_length = write(std::slice::from_ref(&layout)).len();
+    write(&[layout, record]).split_off(layout_length)
+}
+
+fn write(records: &[Record]) -> String {
+    let mut writer = Writer::new(Vec::new());
+    for record in records {
+        let result = writer.write(record);
+        result.expect("the values fit into the record");
+    }
+    String::from_utf8(writer.into_inner()).expect("the records are UTF-8")
+}
+
+fn whole_second(utc: UtcInstant) -> igcfile::Time {
+    date_time(utc).time().into()
+}
+
+/// Returns the date and the time without the fraction of the second.
+fn date_time(utc: UtcInstant) -> OffsetDateTime {
+    let date_time = OffsetDateTime::from_unix_timestamp(unix_seconds(utc));
+    date_time.expect("a fix has a year from 1993 to 2092")
+}
+
+fn unix_seconds(utc: UtcInstant) -> i64 {
+    utc.unix_milliseconds().div_euclid(1_000)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use claims::{assert_err_eq, assert_none, assert_ok, assert_some, assert_some_eq};
+    use updraft_units::Length;
+
+    /// 2026-01-01T12:00:00.250Z
+    const UTC: UtcInstant = UtcInstant::from_unix_milliseconds(1_767_268_800_250);
+
+    fn fix(latitude: f64, longitude: f64, altitude: f64) -> LogFix {
+        let position = LatLon::from_degrees(latitude, longitude);
+        let altitude = MslAltitude::new(Length::from_meters(altitude));
+        assert_some!(LogFix::new(UTC, position, Some(altitude), Some(8)))
+    }
+
+    fn start(app_version: &str) -> IgcLogStart {
+        let recorder = IgcRecorder {
+            serial_id: assert_ok!(IgcSerialId::try_from("K7M2QX".to_owned())),
+            app_version: app_version.to_owned(),
+        };
+        IgcLogStart::new(recorder, &fix(50., 6., 200.), String::new())
+    }
+
+    #[test]
+    fn flight_number_follows_the_highest_one_of_the_day() {
+        let name = |existing: &[&str]| {
+            let file = start("1.2.3").file(existing.iter().copied());
+            file.map(|file| file.name)
+        };
+        let expected = |number: u8| format!("2026-01-01-XUP-K7M2QX-{number:02}.igc");
+
+        assert_some_eq!(name(&[]), expected(1));
+        let existing = [
+            "2026-01-01-XUP-K7M2QX-03.igc",
+            "2026-01-01-XUP-K7M2QX-04.IGC",
+            "2026-01-01-XUP-K7M2QX-01.igc",
+            "2026-01-01-XUP-K7M2QX-07.txt",
+            "2026-01-01-XUP-K7M2QX-copy.igc",
+            "2026-01-01-XUP-ABCDEF-08.igc",
+            "2026-01-02-XUP-K7M2QX-09.igc",
+            "serial-id",
+        ];
+        assert_some_eq!(name(&existing), expected(5));
+        assert_some_eq!(name(&["2026-01-01-XUP-K7M2QX-98.igc"]), expected(99));
+        assert_none!(name(&["2026-01-01-XUP-K7M2QX-99.igc"]));
+    }
+
+    #[test]
+    fn app_version_cannot_add_a_line() {
+        let file = assert_some!(start("1\r\n2\u{85}3\u{2028}4\u{2029}5").file([]));
+        assert!(
+            file.text
+                .contains("\r\nHFRFWFIRMWAREVERSION:1  2 3 4 5\r\n")
+        );
+    }
+
+    #[test]
+    fn record_has_the_rounded_values() {
+        let records = [
+            fix(50.999_999_9, 6.5, 200.),
+            fix(-33.123_456, -179.999_999_99, 0.),
+            fix(31.5, 35.5, -430.),
+        ];
+        let lines: String = records.iter().map(LogFix::line).collect();
+        insta::assert_snapshot!(lines, @"
+        B1200005100000N00630000EA0000000247???08???250
+        B1200003307407S18000000WA0000000042???08???250
+        B1200003130000N03530000EA00000-0410???08???250
+        ");
+    }
+
+    #[test]
+    fn altitude_that_does_not_fit_is_missing() {
+        for altitude in [-20_000., 40_000.] {
+            let fix = fix(50., 6., altitude);
+            assert_none!(fix.gnss_altitude);
+            assert!(fix.line().contains("EV0000000000"));
+        }
+    }
+
+    #[test]
+    fn satellites_have_two_digits() {
+        let line = |satellites| {
+            LogFix {
+                satellites,
+                ..fix(50., 6., 0.)
+            }
+            .line()
+        };
+        assert_eq!(&line(Some(7))[35..43], "???07???");
+        assert_eq!(&line(Some(120))[35..43], "???99???");
+        assert_eq!(&line(None)[35..43], "????????");
+    }
+
+    #[test]
+    fn fix_outside_the_years_of_the_header_is_not_usable() {
+        for (year, is_usable) in [(1992, false), (1993, true), (2092, true), (2093, false)] {
+            let date = assert_ok!(Date::from_ordinal_date(year, 1));
+            let utc = UtcInstant::from_offset_date_time(date.midnight().assume_utc());
+            let fix = LogFix::new(utc, LatLon::from_degrees(50., 6.), None, None);
+            assert_eq!(fix.is_some(), is_usable, "{year}");
+        }
+    }
+
+    #[test]
+    fn serial_id_has_six_capital_letters_or_digits() {
+        for id in ["", "K7M2Q", "K7M2QXA", "k7m2qx", "K7M2Q\n", "K7M2Ü"] {
+            assert_err_eq!(IgcSerialId::try_from(id.to_owned()), InvalidIgcSerialId);
+        }
+        assert_eq!(IgcSerialId::from_random(0).as_str(), "AAAAAA");
+        let id = IgcSerialId::from_random(u64::MAX);
+        assert_ok!(IgcSerialId::try_from(id.as_str().to_owned()));
+    }
+}

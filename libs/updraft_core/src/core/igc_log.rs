@@ -1,0 +1,55 @@
+//! The IGC files of normal mode.
+
+use super::Core;
+use crate::IgcRecorder;
+use crate::connection::ExternalDeviceId;
+use crate::effect::Effect;
+use crate::igc_log::IgcLogger;
+use crate::input::private::Sealed;
+use crate::input::{Input, Update};
+use crate::ownship::{GpsSnapshot, Selected};
+use crate::time::Timestamp;
+use updraft_nmea::Message;
+
+impl Core {
+    /// Passes a sentence of a device to the IGC logger.
+    ///
+    /// `fix` is the selected fix when the sentence supplied its position.
+    pub(super) fn observe_igc_fix(
+        &mut self,
+        device_id: ExternalDeviceId,
+        message: &Message,
+        fix: Option<Selected<GpsSnapshot>>,
+        at: Timestamp,
+    ) {
+        let utc = fix.and_then(|fix| self.fix_utc(fix));
+        if let Some(logger) = &mut self.igc_logger {
+            logger.observe(device_id, message, utc, at);
+        }
+    }
+
+    pub(super) fn igc_log_effects(&mut self, at: Timestamp) -> Vec<Effect> {
+        let Some(logger) = &mut self.igc_logger else {
+            return Vec::new();
+        };
+        let writes = logger.advance(at).into_iter();
+        writes.map(Effect::IgcLog).collect()
+    }
+}
+
+/// Starts to write IGC files with [`Effect::IgcLog`].
+///
+/// Only the core of normal mode gets this input, so the data of a replay never reaches a file.
+#[derive(Clone, Debug)]
+pub struct EnableIgcLog(pub IgcRecorder);
+
+impl Sealed for EnableIgcLog {}
+
+impl Input for EnableIgcLog {
+    type Response = ();
+
+    fn apply_to(self, core: &mut Core, _: Timestamp) -> Update<()> {
+        core.igc_logger = Some(IgcLogger::new(self.0));
+        Update::empty()
+    }
+}

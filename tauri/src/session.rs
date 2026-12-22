@@ -72,6 +72,10 @@ mod tests {
         "altitudeEllipsoidMeters": 247.0,
         "trackDegrees": 270.0,
         "groundSpeedMetersPerSecond": 23.15,
+        "horizontalAccuracyMeters": 3.79,
+        "usedSatellites": [{"constellation": "gps", "number": 12}],
+        "mock": false,
+        "elapsedRealtimeNanos": 2000000000,
         "receivedAtNanos": 1000000000
     }"#;
 
@@ -84,11 +88,15 @@ mod tests {
         "altitudeEllipsoidMeters": 247.0,
         "trackDegreesss": 270.0,
         "groundSpeedMetersPerSecond": 23.15,
+        "horizontalAccuracyMeters": 3.79,
+        "usedSatellites": [{"constellation": "gps", "number": 12}],
+        "mock": false,
+        "elapsedRealtimeNanos": 2000000000,
         "receivedAtNanos": 1000000000
     }"#;
 
-    /// What the platform reports while the receiver has a position but no
-    /// track, speed or altitude yet.
+    /// What the platform reports while the receiver has a position, but none of
+    /// the optional values yet.
     const POSITION_ONLY: &str = r#"{
         "latitudeDegrees": 51.0,
         "longitudeDegrees": 7.0,
@@ -96,6 +104,10 @@ mod tests {
         "altitudeEllipsoidMeters": null,
         "trackDegrees": null,
         "groundSpeedMetersPerSecond": null,
+        "horizontalAccuracyMeters": null,
+        "usedSatellites": null,
+        "mock": false,
+        "elapsedRealtimeNanos": 2000000000,
         "receivedAtNanos": 1000000000
     }"#;
 
@@ -124,7 +136,7 @@ mod tests {
     fn fix_received_at(received_at: Duration) -> String {
         let nanos = received_at.as_nanos();
         format!(
-            r#"{{"latitudeDegrees":50.823,"longitudeDegrees":6.186,"unixTimeMilliseconds":1767268800000,"altitudeEllipsoidMeters":null,"trackDegrees":null,"groundSpeedMetersPerSecond":null,"receivedAtNanos":{nanos}}}"#
+            r#"{{"latitudeDegrees":50.823,"longitudeDegrees":6.186,"unixTimeMilliseconds":1767268800000,"altitudeEllipsoidMeters":null,"trackDegrees":null,"groundSpeedMetersPerSecond":null,"horizontalAccuracyMeters":3.79,"usedSatellites":[{{"constellation":"gps","number":12}}],"mock":false,"elapsedRealtimeNanos":2000000000,"receivedAtNanos":{nanos}}}"#
         )
     }
 
@@ -161,8 +173,8 @@ mod tests {
             .replace(&received_at.as_nanos().to_string(), "FIRST");
         insta::assert_snapshot!(summary, @r#"
         interface {"sensor":"gps","transport":"internal"}
-        packet interface=0 dissector=json after=0ns data="{\"latitudeDegrees\":50.823,\"longitudeDegrees\":6.186,\"unixTimeMilliseconds\":1767268800000,\"altitudeEllipsoidMeters\":null,\"trackDegrees\":null,\"groundSpeedMetersPerSecond\":null,\"receivedAtNanos\":FIRST}"
-        packet interface=0 dissector=json after=1.5s data="{\"latitudeDegrees\":50.823,\"longitudeDegrees\":6.186,\"unixTimeMilliseconds\":1767268800000,\"altitudeEllipsoidMeters\":null,\"trackDegrees\":null,\"groundSpeedMetersPerSecond\":null,\"receivedAtNanos\":SECOND}"
+        packet interface=0 dissector=json after=0ns data="{\"latitudeDegrees\":50.823,\"longitudeDegrees\":6.186,\"unixTimeMilliseconds\":1767268800000,\"altitudeEllipsoidMeters\":null,\"trackDegrees\":null,\"groundSpeedMetersPerSecond\":null,\"horizontalAccuracyMeters\":3.79,\"usedSatellites\":[{\"constellation\":\"gps\",\"number\":12}],\"mock\":false,\"elapsedRealtimeNanos\":2000000000,\"receivedAtNanos\":FIRST}"
+        packet interface=0 dissector=json after=1.5s data="{\"latitudeDegrees\":50.823,\"longitudeDegrees\":6.186,\"unixTimeMilliseconds\":1767268800000,\"altitudeEllipsoidMeters\":null,\"trackDegrees\":null,\"groundSpeedMetersPerSecond\":null,\"horizontalAccuracyMeters\":3.79,\"usedSatellites\":[{\"constellation\":\"gps\",\"number\":12}],\"mock\":false,\"elapsedRealtimeNanos\":2000000000,\"receivedAtNanos\":SECOND}"
         "#);
     }
 

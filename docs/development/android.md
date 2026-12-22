@@ -147,8 +147,22 @@ the debug file last so a failed segment deletion can be retried.
 ## Internal GNSS
 
 The plugin sends typed fixes through a Tauri channel. A fix contains latitude,
-longitude, UTC time, and optional ellipsoid altitude, ground track, and ground
-speed.
+longitude, UTC time, the time on the `elapsedRealtimeNanos` clock, and a flag for
+mock locations. Ellipsoid altitude, ground track, ground
+speed, horizontal accuracy, and the used satellites are optional.
+
+The core does not use the accuracy, the satellites, the mock flag, and the
+`elapsedRealtimeNanos` time yet. Navigation therefore accepts mock locations.
+Debug recordings contain all values.
+
+The accuracy is the radius that Android reports. It contains the true position
+with a probability of 68 %.
+
+Android marks the signals that a fix uses, and sends them separately from the
+fix. The plugin lists each satellite once, also when the phone uses two of its
+signals. It adds the satellites of the latest report to each fix. A fix has no
+satellite list if the latest report is more than 3 s older than the fix. An empty
+list means that the report contained no used satellites.
 
 The Rust boundary rejects unknown fields. The core converts ellipsoid altitude
 to mean-sea-level altitude. The plugin does not apply flight-domain source

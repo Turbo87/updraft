@@ -37,6 +37,10 @@ mod tests {
             track_degrees: None,
             ground_speed_meters_per_second: None,
             unix_time_milliseconds: 1_767_268_800_000,
+            horizontal_accuracy_meters: None,
+            used_satellites: None,
+            mock: None,
+            elapsed_realtime_nanos: None,
             received_at_nanos: 1_000_000_000,
         });
 

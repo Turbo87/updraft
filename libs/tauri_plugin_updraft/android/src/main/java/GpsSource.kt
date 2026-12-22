@@ -3,15 +3,20 @@ package aero.updraft.mobile
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
+import android.location.GnssStatus
 import android.location.Location
 import android.location.LocationListener
 import android.location.LocationManager
+import android.os.Build
 import android.os.Bundle
+import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import androidx.core.content.ContextCompat
 import app.tauri.Logger
 import app.tauri.plugin.Channel
 import app.tauri.plugin.JSObject
+import org.json.JSONArray
 import org.json.JSONObject
 
 /**
@@ -26,6 +31,14 @@ import org.json.JSONObject
  */
 class GpsSource(private val context: Context, private val fixes: Channel) : LocationListener {
     private var locationManager: LocationManager? = null
+    private val usedSatellites = UsedSatellites()
+
+    /** Runs on the main thread, like [onLocationChanged]. */
+    private val gnssStatusCallback = object : GnssStatus.Callback() {
+        override fun onSatelliteStatusChanged(status: GnssStatus) {
+            usedSatellites.update(status.usedSignals(), SystemClock.elapsedRealtimeNanos())
+        }
+    }
 
     /**
      * Subscribes to the receiver, returning the reason it could not be reached
@@ -45,6 +58,7 @@ class GpsSource(private val context: Context, private val fixes: Channel) : Loca
         val manager = context.getSystemService(Context.LOCATION_SERVICE) as? LocationManager
             ?: return IllegalStateException("the device has no location service")
 
+        locationManager = manager
         return try {
             manager.requestLocationUpdates(
                 LocationManager.GPS_PROVIDER,
@@ -53,16 +67,22 @@ class GpsSource(private val context: Context, private val fixes: Channel) : Loca
                 this,
                 Looper.getMainLooper()
             )
-            locationManager = manager
+            manager.registerGnssStatusCallback(
+                gnssStatusCallback,
+                Handler(Looper.getMainLooper())
+            )
             null
         } catch (e: SecurityException) {
+            stop()
             e
         } catch (e: IllegalArgumentException) {
+            stop()
             e
         }
     }
 
     fun stop() {
+        locationManager?.unregisterGnssStatusCallback(gnssStatusCallback)
         locationManager?.removeUpdates(this)
         locationManager = null
     }
@@ -71,7 +91,10 @@ class GpsSource(private val context: Context, private val fixes: Channel) : Loca
         // Rust reads CLOCK_MONOTONIC for debug recording timestamps. System.nanoTime() uses the
         // same clock. Location.getElapsedRealtimeNanos() does not, because it also counts deep
         // sleep.
-        val fix = location.toFix(receivedAtNanos = System.nanoTime())
+        val fix = location.toFix(
+            usedSatellites = usedSatellites.at(location.elapsedRealtimeNanos),
+            receivedAtNanos = System.nanoTime()
+        )
         Logger.debug(TAG, "Fix $fix")
         fixes.send(fix)
     }
@@ -108,14 +131,44 @@ class GpsSource(private val context: Context, private val fixes: Channel) : Loca
  * explicit: the correction to mean sea level is a domain conversion and
  * belongs to the core, not here.
  */
-private fun Location.toFix(receivedAtNanos: Long): JSObject = JSObject()
+private fun Location.toFix(
+    usedSatellites: Set<Satellite>?,
+    receivedAtNanos: Long
+): JSObject = JSObject()
     .put("latitudeDegrees", latitude)
     .put("longitudeDegrees", longitude)
     .put("unixTimeMilliseconds", time)
     .put("altitudeEllipsoidMeters", orNull(hasAltitude(), altitude))
     .put("trackDegrees", orNull(hasBearing(), bearing.toDouble()))
     .put("groundSpeedMetersPerSecond", orNull(hasSpeed(), speed.toDouble()))
+    // A boxed `Float` keeps its short decimal form in the JSON. A `Double` would
+    // add the digits of the conversion.
+    .put("horizontalAccuracyMeters", orNull(hasAccuracy(), accuracy))
+    .put("usedSatellites", usedSatellites?.toJsonArray() ?: JSONObject.NULL)
+    .put("mock", isMockFix())
+    .put("elapsedRealtimeNanos", elapsedRealtimeNanos)
     .put("receivedAtNanos", receivedAtNanos)
+
+private fun Set<Satellite>.toJsonArray(): JSONArray {
+    val array = JSONArray()
+    for (satellite in this) {
+        array.put(
+            JSObject()
+                .put("constellation", satellite.constellation)
+                .put("number", satellite.number)
+        )
+    }
+    return array
+}
+
+@Suppress("DEPRECATION")
+private fun Location.isMockFix(): Boolean =
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) isMock else isFromMockProvider
+
+/** Returns the satellite of each used signal, so a satellite can appear twice. */
+private fun GnssStatus.usedSignals(): List<Satellite> = (0 until satelliteCount)
+    .filter(::usedInFix)
+    .map { Satellite(constellationName(getConstellationType(it)), getSvid(it)) }
 
 /**
  * `Location` reports 0.0 rather than nothing for a value it does not have, so
@@ -123,4 +176,4 @@ private fun Location.toFix(receivedAtNanos: Long): JSObject = JSObject()
  * north at sea level. An explicit null instead leaves the last real reading
  * standing.
  */
-private fun orNull(has: Boolean, value: Double): Any = if (has) value else JSONObject.NULL
+private fun orNull(has: Boolean, value: Number): Any = if (has) value else JSONObject.NULL

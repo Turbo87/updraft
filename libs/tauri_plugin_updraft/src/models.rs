@@ -36,10 +36,10 @@ pub enum BondedBluetoothDevices {
 /// reports. Correcting it to mean sea level is a domain conversion and stays
 /// out of the plugin.
 ///
-/// Track, speed, and altitude are optional. A receiver can have a position
-/// and time without those values. A placeholder would be indistinguishable
-/// from a real reading.
-#[derive(Clone, Copy, Debug, Deserialize, PartialEq)]
+/// Track, speed, altitude, accuracy, and satellites are optional. A receiver
+/// can have a position and time without those values. A placeholder would be
+/// indistinguishable from a real reading.
+#[derive(Clone, Debug, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Fix {
     pub latitude_degrees: f64,
@@ -48,9 +48,60 @@ pub struct Fix {
     pub altitude_ellipsoid_meters: Option<f64>,
     pub track_degrees: Option<f64>,
     pub ground_speed_meters_per_second: Option<f64>,
+    /// The radius around the position that contains the true position with a
+    /// probability of 68 %.
+    pub horizontal_accuracy_meters: Option<f64>,
+    /// The satellites that the receiver used, each listed once.
+    ///
+    /// Android reports them separately from the fix, so they can belong to an
+    /// earlier or a later fix. `None` means that the last report is missing or
+    /// more than 3 s older than the fix. An empty list means that the last report
+    /// contained no used satellite.
+    pub used_satellites: Option<Vec<Satellite>>,
+    /// Another app supplied the position through a test provider of Android.
+    /// `used_satellites` can still contain the satellites of the real receiver.
+    ///
+    /// The plugin always sends a value. `None` means that the fix comes from an
+    /// older debug recording without this field.
+    pub mock: Option<bool>,
+    /// The time of the fix, in nanoseconds of the Android `elapsedRealtimeNanos`
+    /// clock. This clock also counts deep sleep, so the value is not comparable
+    /// with `received_at_nanos`.
+    ///
+    /// Some older Android versions use the time at which they got the fix from
+    /// the receiver. `None` has the same meaning as for `mock`.
+    pub elapsed_realtime_nanos: Option<u64>,
     /// The time at which the app received the fix, in nanoseconds of the
     /// Android `CLOCK_MONOTONIC` clock.
     pub received_at_nanos: u64,
+}
+
+/// A navigation satellite.
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct Satellite {
+    pub constellation: Constellation,
+    /// The number from the Android method `GnssStatus.getSvid()`, which is only
+    /// unique within the constellation.
+    ///
+    /// For GLONASS, this is the orbital slot. If the slot is unknown, it is the
+    /// frequency channel plus 100, from 93 to 106.
+    pub number: i32,
+}
+
+/// The satellite system that a [`Satellite`] belongs to.
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub enum Constellation {
+    Gps,
+    Sbas,
+    Glonass,
+    Qzss,
+    Beidou,
+    Galileo,
+    Irnss,
+    /// Android does not know the constellation, or the plugin has no name for it.
+    Unknown,
 }
 
 /// The state of the internal GPS after a session start.
@@ -124,8 +175,8 @@ impl SppConnectionId {
 
 #[cfg(test)]
 mod tests {
-    use super::{BondedBluetoothDevices, DefaultNetwork, InternalGpsStatus, SppEvent};
-    use claims::{assert_err, assert_ok};
+    use super::{BondedBluetoothDevices, DefaultNetwork, Fix, InternalGpsStatus, SppEvent};
+    use claims::{assert_err, assert_none, assert_ok, assert_some_eq};
     use tauri::ipc::InvokeResponseBody;
 
     fn bonded_devices(payload: &str) -> BondedBluetoothDevices {
@@ -179,6 +230,49 @@ mod tests {
             unavailable,
         ];
         assert_eq!(states, expected);
+    }
+
+    const FIX: &str = r#"{
+        "latitudeDegrees": 50.823,
+        "longitudeDegrees": 6.186,
+        "unixTimeMilliseconds": 1767268800000,
+        "altitudeEllipsoidMeters": 247.0,
+        "trackDegrees": 270.0,
+        "groundSpeedMetersPerSecond": 23.15,
+        "horizontalAccuracyMeters": 3.79,
+        "usedSatellites": [
+            {"constellation": "gps", "number": 12},
+            {"constellation": "sbas", "number": 123},
+            {"constellation": "glonass", "number": 93},
+            {"constellation": "qzss", "number": 194},
+            {"constellation": "beidou", "number": 12},
+            {"constellation": "galileo", "number": 36},
+            {"constellation": "irnss", "number": 5},
+            {"constellation": "unknown", "number": 1}
+        ],
+        "mock": true,
+        "elapsedRealtimeNanos": 2000000000,
+        "receivedAtNanos": 1000000000
+    }"#;
+
+    fn fix(payload: &str) -> Result<Fix, impl std::fmt::Debug> {
+        InvokeResponseBody::Json(payload.to_owned()).deserialize()
+    }
+
+    #[test]
+    fn fixes_use_a_camel_case_contract() {
+        insta::assert_debug_snapshot!(assert_ok!(fix(FIX)));
+    }
+
+    #[test]
+    fn fixes_keep_missing_values_apart_from_zero() {
+        let payload = r#"{"latitudeDegrees":50.823,"longitudeDegrees":6.186,"unixTimeMilliseconds":1767268800000,"altitudeEllipsoidMeters":null,"trackDegrees":null,"groundSpeedMetersPerSecond":null,"horizontalAccuracyMeters":null,"usedSatellites":null,"mock":false,"elapsedRealtimeNanos":2000000000,"receivedAtNanos":1000000000}"#;
+        let missing = assert_ok!(fix(payload));
+        assert_none!(missing.horizontal_accuracy_meters);
+        assert_none!(missing.used_satellites);
+
+        let payload = payload.replace(r#""usedSatellites":null"#, r#""usedSatellites":[]"#);
+        assert_some_eq!(assert_ok!(fix(&payload)).used_satellites, vec![]);
     }
 
     fn event(payload: &str) -> SppEvent {

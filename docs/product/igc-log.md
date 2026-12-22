@@ -2,14 +2,21 @@
 
 Status: Current behavior
 
-On desktop, Updraft writes one IGC file for each flight without pilot action. The file has the
-position data and the pressure altitude of the [sources](flight-data.md#sources-and-priority) that
-navigation selects. They can be different devices. Updraft never deletes these files automatically. On
-Android, Updraft writes no IGC files yet.
+Updraft writes one IGC file for each flight without pilot action. The source of the data depends on the
+platform:
 
-The files are not signed. They are in the folder `igc-logs` in the application data directory. The
-[Flights page](#flights-page) lists them. The IGC log is separate from the
-[flight recording](flight-recording.md), which Updraft keeps only for the current flight.
+- **Android:** the file has only the fixes of the internal GNSS receiver. External devices do not change
+  it, also when navigation uses them. The file has no pressure altitude, also when the phone has a
+  barometer.
+- **Desktop:** the file has the position data and the pressure altitude of the
+  [sources](flight-data.md#sources-and-priority) that navigation selects. They can be different devices.
+
+Updraft never deletes these files automatically. The files are not signed. They are in the folder
+`igc-logs`. On desktop, this folder is in the application data directory. On Android, it is in the folder
+`no_backup`, so a backup does not contain the files. The [Flights page](#flights-page) lists them.
+
+The IGC log is separate from the [flight recording](flight-recording.md), which Updraft keeps only for
+the current flight.
 
 ## Start
 
@@ -85,26 +92,32 @@ a file that has no usable fix, or that another app instance has open. A flight t
 
 ## Fixes
 
-The file has one `B` record for each second, with the first fix of this UTC second. RMC and GGA
-sentences of one device with the same time are one fix. Updraft waits 1.5 s for the second sentence.
+The file has one `B` record for each second, with the first fix of this UTC second. Updraft writes it
+1.5 s after the fix arrived.
 
-When one sentence of a fix reports no fix, an estimated position, or a manual position, the fix does not
-count. Navigation still uses estimated and manual positions. Simulated positions count, so the flights of
-a flight simulator also get files.
+On Android, a position from another app (a mock location) is not a fix, although navigation uses it.
+
+On desktop, RMC and GGA sentences of one device with the same time are one fix. When one sentence of a
+fix reports no fix, an estimated position, or a manual position, the fix does not count. Navigation still
+uses estimated and manual positions. Simulated positions count, so the flights of a flight simulator also
+get files.
 
 - **Time:** the time of the fix, with 3 digits for the fraction of the second in the extension `TDS`.
-  The RMC sentence supplies the date. A fix without a date gets it from the fixes before it in an open
-  file, and otherwise from the device clock. The first fix after a restart also gets it from the device
-  clock.
+  On desktop, the RMC sentence supplies the date. A fix without a date gets it from the fixes before it
+  in an open file, and otherwise from the device clock. The first fix after a restart also gets it from
+  the device clock.
 - **Altitude:** the height above the WGS84 ellipsoid. A fix without an altitude has the validity `V` and
   the altitude `00000`.
 - **Pressure altitude:** the value of the selected
   [pressure altitude source](flight-data.md#pressure-altitude) that arrived nearest to the fix, at most
   1 s before or after it. Devices send no measurement time, so Updraft compares the arrival times.
   Without such a value, the record has `00000`.
-- **Extensions:** `SIU` has the number of satellites from the GGA sentence. `FXA` and `ENL` are always
-  `???`, and `SIU` is `??` when it is not available. This also applies to a fix without an altitude that
-  has 0 satellites.
+- **`SIU`:** the number of satellites in use, or `??` when it is not available. This also applies to a fix
+  without an altitude that has 0 satellites. On desktop, the number comes from the GGA sentence.
+- **`FXA`:** the radius in meters that contains the true position with a probability of 95 %, at most
+  `999`. Android reports a radius for 68 %, and Updraft multiplies it by 1.62. Without a radius above 0,
+  and always on desktop, it is `???`.
+- **`ENL`:** always `???`.
 
 When navigation changes one of the sources in flight, the file continues with the new source.
 
@@ -117,8 +130,8 @@ instruments. `LXUP` records are comments of Updraft. Their times are UTC:
 ### Loss of GNSS
 
 The next fix is due 1 s after the last one. When it is more than 0.5 s late, GNSS counts as lost. The
-file then has one `B` record for each second in which a new pressure altitude arrives. Without one, the
-file has a gap.
+file then has one `B` record for each second in which a new pressure altitude arrives. Without one, and
+thus always on Android, the file has a gap.
 
 This record has the validity `V`, the last known position, the GNSS altitude `00000`, and the
 satellite count `00` in `SIU`. This count distinguishes it from a fix without an altitude. Its time is the
@@ -158,6 +171,10 @@ only the next file:
 - **`GTY`:** the type of the active [aircraft](aircraft.md#identity), without its configuration.
 - **`GID`:** the registration.
 - **`CID`:** the competition ID. Without one, the line is missing.
+- **`RHW`:** the manufacturer and the model of the phone, such as `samsung SM-S911B`. Empty on desktop.
+- **`GPS`:** the name of the internal GNSS receiver. Empty on desktop, before Android 9, and when the phone
+  does not supply it.
+- **`ALP`:** `NIL` on Android, because the file has no pressure altitude. `ISA` on desktop.
 
 The other lines stay, with an empty value, when Updraft does not know the value. The example aircraft gives
 an empty type and registration. The file still has a competition ID that the pilot entered for it. The line
@@ -185,14 +202,19 @@ it is finished, or when navigation follows another target.
 
 ## Flights page
 
-The Main Menu opens the page at `/flights`. On Android, the Main Menu does not show it yet.
+The Main Menu opens the page at `/flights`.
+
+On Android, a notice at the top explains why the internal GPS does not run, because no file is possible
+without it. It has the same reasons and the same limits as the notice in the
+[device settings](devices.md#settings-interface). The page also says that a backup does not contain the
+files and that an uninstall deletes them. An empty page does not say this.
 
 The file of the present flight has a card at the top with the date, the takeoff time, and Stop. During a
 [replay](replay.md), Stop is disabled, but Updraft continues to write the file.
 
 The other files are in a list with the newest takeoff first. Each has its date, its takeoff time, its
-duration, a Replay button, and a menu with Show in folder and [Delete](#delete). All dates and times are
-in the time zone of the device.
+duration, a Replay button, and a menu with [Delete](#delete) and Show in folder. On Android, the menu has
+Share in place of Show in folder. All dates and times are in the time zone of the device.
 
 - **Takeoff time:** the first `LXUPTAKEOFF` time, or the first fix when the file has none.
 - **Duration:** the time from the takeoff to the landing in `LXUPEND:LANDING`. Without this landing, it
@@ -261,9 +283,16 @@ writes. On a file system without file locks, it refuses to delete all files.
 - The file does not show which device supplied the pressure altitude. When the source changed often, the
   landing after a restart can be late or missing.
 - On Windows, other programs cannot read the open file, because Updraft locks it.
+- On Android, the position decides about the takeoff and the landing, together with the GNSS altitude. When
+  this altitude changes by more than 3 m on the ground, the landing can be late or missing. The next flight
+  can then be in the same file.
+- On Android, a switched-off location, a missing permission, and mock locations prevent the file. The page
+  shows no reason for mock locations.
+- When Android ends the app in flight, the file has a gap until the pilot opens the app again.
 - When the app starts in the air and the glider flies slowly without a change of the height, the
   confirmation can take more than 2 minutes. The file then does not contain the first part of the flight.
-- A drive can start a file. About 40 km/h on a hill is sufficient.
+- A drive can start a file. About 40 km/h on a hill or 72 km/h on a flat road is sufficient. A phone still
+  records in the background until the pilot quits Updraft.
 - Two flights with less than 5 minutes on the ground between them are in one file.
 - A real pressure altitude of 0 m is also `00000`. A program that reads the file cannot distinguish it
   from a missing value.

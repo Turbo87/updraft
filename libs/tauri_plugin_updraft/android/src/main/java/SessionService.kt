@@ -366,9 +366,10 @@ class SessionService : Service() {
          * ends the process without Rust, in milliseconds.
          *
          * The service waits up to 1.5 s for the microphone. The Rust quit
-         * sequence then waits up to 2 s for the debug recording.
+         * sequence then waits up to 2 s for the end of the IGC log, 2 s for its
+         * file, and 2 s for the debug recording.
          */
-        private const val QUIT_FALLBACK_DELAY_MS = 5_000L
+        private const val QUIT_FALLBACK_DELAY_MS = 8_000L
 
         /**
          * Reports the outcome of the pending start back to the plugin.

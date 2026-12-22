@@ -66,13 +66,16 @@ flight state. The `flightState` topic publishes each change. The `trailEngineRun
 publishes the list of all confirmed engine runs for the trail. The list is separate from the
 samples, because the core confirms an engine run after it published its first samples.
 
-The core also owns the rules and the text of the [IGC log](product/igc-log.md). Its logger uses the GPS
-sentences and the pressure altitude of the selected sources. It has a second takeoff and landing
-detection of its own, and it does not read the flight recording. It emits the text of the files as
-effects. The driver of normal mode enables the logger with the `EnableIgcLog` input on desktop. All other cores have no logger, so the data of a
-replay cannot reach a file. After a restart, this input also contains the last file when it has no end
-or when the pilot stopped it.
-The logger passes the fixes of the file through its detection again, so no other state is stored.
+The core also owns the rules and the text of the [IGC log](product/igc-log.md). On desktop, its logger
+uses the GPS sentences and the pressure altitude of the selected sources. On Android, it uses only the
+fixes of the internal GNSS, before the core converts their altitude to MSL. The logger has a second
+takeoff and landing detection of its own, and it does not read the flight recording. It emits the text of
+the files as effects.
+
+The driver of normal mode enables the logger with the `EnableIgcLog` input. All other cores have no
+logger, so the data of a replay cannot reach a file. After a restart, this input also contains the last
+file when it has no end or when the pilot stopped it. The logger passes the fixes of the file through its
+detection again, so no other state is stored.
 
 The circling detection and the circling wind of the sensor fusion are separate,
 because the wind uses the live ground velocity, which the samples do not contain. The

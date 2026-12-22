@@ -449,7 +449,7 @@ export interface UpdraftClient {
   setDebugAudio(enabled: boolean): Promise<void>;
   /**
    * Delivers the status of the IGC log now and after each change, also during a replay. Reports
-   * registration failures through `onError`. The status exists only on desktop.
+   * registration failures through `onError`.
    */
   subscribeIgcLogStatus(
     onUpdate: (status: IgcLogStatus) => void,

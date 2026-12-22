@@ -12,7 +12,6 @@ export.
   altitude, and the GNSS altitude above the ellipsoid. All values in one record
   must be from within 0.1 s of the record time. The FXA, SIU, and ENL extensions
   are mandatory for approved recorders.
-- The core has no input for an internal barometer. Its `Fix` type has no
-  accuracy and no satellite count. The core converts the internal ellipsoid
-  altitude to MSL when the fix arrives. The IGC log needs these values before
-  conversion.
+- The core has no input for an internal barometer. The core converts the internal
+  ellipsoid altitude to MSL when the fix arrives. The IGC log gets the fix before
+  this conversion, with its accuracy and its satellite count.

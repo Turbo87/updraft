@@ -73,12 +73,21 @@ test('replays a finished log and deletes it', async ({ page, app }) => {
   await expect(page.getByRole('heading', { name: 'No flights yet' })).toBeVisible();
 });
 
-test('Main Menu on Android has no link to the flights', async ({ browser, baseURL }) => {
-  let userAgent = 'Mozilla/5.0 (Linux; Android 15; wv) Chrome/140.0';
-  let page = await browser.newPage({ userAgent, ...(baseURL && { baseURL }) });
-  await page.goto('/menu?testMode=1');
+test.describe('on Android', () => {
+  test.use({ userAgent: 'Mozilla/5.0 (Linux; Android 15; wv) Chrome/140.0' });
 
-  await expect(page.getByRole('link', { name: 'Replay' })).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Flights' })).toBeHidden();
-  await page.close();
+  test('shares a log', async ({ page, app }) => {
+    await app.open('/menu');
+    await app.setInternalGpsStatus({ status: 'locationOff' });
+    await page.evaluate((log) => window.__updraftFake!.setIgcLogs([log]), finished);
+
+    await page.getByRole('link', { name: 'Flights' }).click();
+    await expect(page.getByText('Location is turned off.')).toBeVisible();
+    await page.getByRole('button', { name: 'More actions' }).click();
+    await page.getByRole('menuitem', { name: 'Share' }).click();
+
+    await expect
+      .poll(() => page.evaluate(() => window.__updraftFake!.igcLogCommands))
+      .toEqual([['shareIgcLog', finished.name]]);
+  });
 });

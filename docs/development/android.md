@@ -87,7 +87,7 @@ can destroy the activity while the microphone still records. The service
 therefore asks the microphone to stop directly. It waits up to 1.5 s for
 the encoder to finish the FLAC file before it forwards the request to Rust.
 Without a Rust channel, the service then quits on its own. If the process
-still runs 5 s after the notification action, the service ends it.
+still runs 8 s after the notification action, the service ends it.
 
 ## Permissions
 
@@ -155,9 +155,10 @@ longitude, UTC time, the time on the `elapsedRealtimeNanos` clock, and a flag fo
 mock locations. Ellipsoid altitude, ground track, ground
 speed, horizontal accuracy, and the used satellites are optional.
 
-The core does not use the accuracy, the satellites, the mock flag, and the
-`elapsedRealtimeNanos` time yet. Navigation therefore accepts mock locations.
-Debug recordings contain all values.
+The accuracy, the number of satellites, and the mock flag go only into the
+[IGC log](../product/igc-log.md#fixes). Navigation therefore accepts mock
+locations. The core does not use the `elapsedRealtimeNanos` time yet. Debug
+recordings contain all values.
 
 The accuracy is the radius that Android reports. It contains the true position
 with a probability of 68 %.

@@ -88,3 +88,22 @@ impl Input for StopIgcLog {
         Update::empty()
     }
 }
+
+/// Ends the open IGC file before the app exits, if the glider is on the ground.
+///
+/// In flight, this does not change the file, so [`EnableIgcLog`] can continue it after a restart.
+#[derive(Clone, Copy, Debug)]
+pub struct EndLandedIgcLog;
+
+impl Sealed for EndLandedIgcLog {}
+
+impl Input for EndLandedIgcLog {
+    type Response = ();
+
+    fn apply_to(self, core: &mut Core, at: Timestamp) -> Update<()> {
+        if let Some(logger) = &mut core.igc_logger {
+            logger.end_after_landing(at);
+        }
+        Update::empty()
+    }
+}

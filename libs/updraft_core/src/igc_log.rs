@@ -222,6 +222,22 @@ impl IgcLogger {
         }
     }
 
+    /// Ends the open file with its landing before the app exits. In flight, the file stays open.
+    ///
+    /// The app can exit before it confirms the landing, so a provisional one is sufficient.
+    pub fn end_after_landing(&mut self, at: Timestamp) {
+        if self.open_file.is_none() || self.likely_landing().is_none() {
+            return;
+        }
+        self.release_all(at);
+        // A fix after a long pause can already end the file.
+        if self.open_file.is_some()
+            && let Some(landing) = self.likely_landing()
+        {
+            self.end(End::Landing(landing));
+        }
+    }
+
     /// Returns whether a stop after the last fix is a stop in flight.
     ///
     /// The app can exit before it confirms a landing. The next flight needs a file, so a provisional

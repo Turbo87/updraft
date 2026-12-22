@@ -2,8 +2,9 @@ use super::super::*;
 use super::support::*;
 use crate::{
     AddAircraft, AddExternalDevice, AircraftChange, ChangeAircraft, ChangePilot, ChangeTask,
-    ConnectionSpec, CopySetup, EnableIgcLog, IgcFlightTimes, IgcLogWrite, IgcRecorder, IgcSerialId,
-    LastIgcLog, NavigationTarget, PilotChange, RestartWithSetup, StopIgcLog, TaskCommand,
+    ConnectionSpec, CopySetup, EnableIgcLog, EndLandedIgcLog, IgcFlightTimes, IgcLogWrite,
+    IgcRecorder, IgcSerialId, LastIgcLog, NavigationTarget, PilotChange, RestartWithSetup,
+    StopIgcLog, TaskCommand,
 };
 use claims::{assert_ok, assert_some, assert_some_eq};
 use igcfile::{Policy, Reader, Record};
@@ -1586,6 +1587,77 @@ fn stop_in_a_takeoff_roll_does_not_hold_after_a_restart() {
 
         assert_eq!(logger.files.len(), 2, "{roll}");
     }
+}
+
+/// A landing is provisional after a standstill of 10 s and confirmed after 15 s.
+#[test]
+fn quit_on_the_ground_ends_the_file_with_the_landing() {
+    for (standstill, restart_first) in [(12, false), (60, false), (12, true), (60, true)] {
+        let mut logger = Logger::new();
+        logger.stand(60);
+        logger.take_off();
+        logger.land();
+        logger.stand(standstill);
+        if restart_first {
+            logger.write_held_fixes();
+            logger.restart(HOUR);
+        }
+        logger.apply(EndLandedIgcLog);
+
+        let file = &logger.files[0];
+        assert!(file.is_complete, "{standstill}, {restart_first}");
+        assert_eq!(
+            file.comments(),
+            ["LXUPTAKEOFF:120103", "LXUPEND:LANDING,120307"]
+        );
+
+        logger.restart(HOUR);
+        logger.fly(60, 30., 0.);
+        assert_eq!(logger.files.len(), 2, "{standstill}, {restart_first}");
+    }
+}
+
+#[test]
+fn quit_on_the_ground_writes_the_fixes_that_wait() {
+    let mut logger = Logger::new();
+    logger.stand(60);
+    logger.take_off();
+    logger.land();
+    logger.stand(60);
+    logger.apply(EndLandedIgcLog);
+
+    assert_eq!(logger.files[0].times().last(), Some(&"120410"));
+}
+
+#[test]
+fn quit_in_flight_keeps_the_file_for_the_next_start() {
+    // In flight, and in the landing roll before the landing is provisional.
+    for landing in [false, true] {
+        let mut logger = Logger::new();
+        logger.stand(60);
+        logger.take_off();
+        if landing {
+            logger.land();
+            logger.stand(5);
+        }
+        logger.apply(EndLandedIgcLog);
+        assert!(!logger.files[0].is_complete);
+
+        logger.restart(60_000);
+        logger.fly(60, 30., 0.);
+        assert_eq!(logger.files.len(), 1);
+    }
+}
+
+#[test]
+fn quit_without_an_open_file_has_no_effect() {
+    let mut logger = Logger::new();
+    logger.stand(60);
+    logger.apply(EndLandedIgcLog);
+    logger.take_off();
+
+    assert_eq!(logger.files.len(), 1);
+    assert_eq!(logger.files[0].comments(), ["LXUPTAKEOFF:120103"]);
 }
 
 #[test]

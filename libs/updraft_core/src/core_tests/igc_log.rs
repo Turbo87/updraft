@@ -5,7 +5,7 @@ use crate::{
     CopySetup, EnableIgcLog, IgcLogWrite, IgcRecorder, IgcSerialId, OpenIgcLog, PilotChange,
     RestartWithSetup,
 };
-use claims::{assert_ok, assert_some};
+use claims::{assert_ok, assert_some, assert_some_eq};
 use igcfile::{Policy, Reader, Record};
 use std::fmt::Write as _;
 
@@ -66,6 +66,8 @@ impl GpsFix {
 #[derive(Default)]
 struct File {
     name: String,
+    /// The text at the creation of the file.
+    start: String,
     text: String,
     is_complete: bool,
 }
@@ -190,6 +192,7 @@ impl Logger {
                     let file = assert_some!(start.file(names));
                     self.files.push(File {
                         name: file.name,
+                        start: file.text.clone(),
                         text: file.text,
                         is_complete: false,
                     });
@@ -367,6 +370,16 @@ fn flight_gives_one_file_from_before_the_takeoff_to_after_the_landing() {
     let records: Vec<_> = reader.map(|line| assert_ok!(line).record).collect();
     let fixes = records.iter().filter(|it| matches!(it, Record::B(_)));
     assert_eq!(fixes.count(), file.fixes().len());
+}
+
+#[test]
+fn new_file_already_has_the_takeoff() {
+    let mut logger = Logger::new();
+    logger.stand(60);
+    logger.take_off();
+
+    let last_line = logger.files[0].start.lines().last();
+    assert_some_eq!(last_line, "LXUPTAKEOFF:120103");
 }
 
 #[test]

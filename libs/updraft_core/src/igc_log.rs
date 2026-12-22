@@ -245,16 +245,20 @@ impl IgcLogger {
         airborne.is_some_and(|it| it.value && it.status == FlightStateStatus::Confirmed)
     }
 
-    /// Starts a file with the fixes of the last [`LEAD_IN`]. The fixes before the first valid one are
-    /// not useful.
+    /// Starts a file with the fixes of the last [`LEAD_IN`] and the takeoff. The fixes before the first
+    /// valid one are not useful.
     fn start(&mut self, now: UtcInstant) {
         let is_old = |fix: &LogFix| milliseconds(fix.utc, now) > LEAD_IN;
         let oldest = self.memory.partition_point(is_old);
         let first_valid = self.memory.range(oldest..).position(LogFix::is_valid);
         let first = oldest + first_valid.unwrap_or(0);
-        let mut file = OpenFile::default();
+        let mut file = OpenFile {
+            takeoff: self.takeoff(),
+            ..OpenFile::default()
+        };
         let records = self.memory.range(first..).map(|fix| file.lines(fix));
-        let records = records.collect();
+        let mut records: String = records.collect();
+        records.extend(file.takeoff.map(takeoff_line));
         let (recorder, names) = (self.recorder.clone(), self.names.clone());
         let start = IgcLogStart::new(recorder, names, &self.memory[first], records);
         self.writes.push(IgcLogWrite::Start(start));
@@ -275,8 +279,7 @@ impl IgcLogger {
             && file.takeoff != takeoff
         {
             file.takeoff = takeoff;
-            let line = comment(&format!("TAKEOFF:{}", time_of_day(utc)));
-            self.writes.push(IgcLogWrite::Append(line));
+            self.writes.push(IgcLogWrite::Append(takeoff_line(utc)));
         }
     }
 
@@ -330,6 +333,10 @@ impl OpenFile {
         let event = is_first_valid.then(|| fix.blind_flying_line());
         event.unwrap_or_default() + &fix.line()
     }
+}
+
+fn takeoff_line(utc: UtcInstant) -> String {
+    comment(&format!("TAKEOFF:{}", time_of_day(utc)))
 }
 
 /// Returns the values for the detection.

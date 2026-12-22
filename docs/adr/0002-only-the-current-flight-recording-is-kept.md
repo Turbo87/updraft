@@ -10,6 +10,6 @@ the one stored recording.
 
 - When `state.sqlite` cannot be opened, fails `PRAGMA quick_check`, or has a
   newer schema version than the app supports, the shell deletes the database
-  and starts again. Before other state moves into `state.sqlite`, for example
-  the IGC log, this rule must be checked again, because it deletes that state
-  too.
+  and starts again. Before other state moves into `state.sqlite`, this rule
+  must be checked again, because it deletes that state too. The IGC logs are
+  separate files, so the rule cannot delete them.

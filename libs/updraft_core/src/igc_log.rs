@@ -1,4 +1,7 @@
 //! Writes one IGC file for each flight, without pilot action.
+//!
+//! See [the IGC log](https://github.com/Turbo87/updraft/blob/main/docs/product/igc-log.md) for the
+//! rules.
 
 use crate::connection::ExternalDeviceId;
 use crate::flight_state::FlightStateDetection;

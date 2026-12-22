@@ -1,0 +1,99 @@
+# IGC log
+
+Status: Current behavior
+
+On desktop, Updraft writes one IGC file for each flight without pilot action. The file has the
+position data of the selected [GPS source](flight-data.md#sources-and-priority). Updraft never deletes
+these files. On Android, Updraft writes no IGC files yet.
+
+The files are not signed, and the app has no page for them yet. They are in the folder `igc-logs` in
+the application data directory. The IGC log is separate from the
+[flight recording](flight-recording.md), which Updraft keeps only for the current flight.
+
+## Start
+
+The file starts when the takeoff is confirmed, or when Updraft confirms that the app started in the
+air. It contains the fixes of the last 2 minutes before the confirmation. It begins with the first of
+these fixes that has an altitude. When no fix has one, it begins with the first fix.
+
+The IGC log detects the takeoff and the landing with the rules of the [flight state](flight-state.md),
+but only from its own fixes. It uses the GNSS altitude, and no vertical speed and no terrain elevation.
+
+## End
+
+The file ends when one of these conditions is true:
+
+- The landing is confirmed, and all fixes of the last 5 minutes are at most 15 m from the newest fix.
+  The 5 minutes start at the landing at the earliest. Time without a fix counts as time without
+  movement.
+- 3 hours or more pass between two fixes in GNSS time, or no fix arrives for 3 hours. The detection
+  then starts again, so a glider in flight gets a new file.
+
+The **New flight** action and the question about a new flight do not affect the IGC log.
+
+When the app exits in flight, the file has no record for its end. After a restart in flight, Updraft
+starts a new file and does not change the old one.
+
+## Fixes
+
+The file has one `B` record for each second, with the first fix of this UTC second. RMC and GGA
+sentences of one device with the same time are one fix. Updraft waits 1.5 s for the second sentence.
+
+When one sentence of a fix reports no fix, an estimated position, or a manual position, the fix does not
+count. Navigation still uses estimated and manual positions. Simulated positions count, so the flights of
+a flight simulator also get files.
+
+- **Time:** the time of the fix, with 3 digits for the fraction of the second in the extension `TDS`.
+  The RMC sentence supplies the date. A fix without a date gets it from the fixes before it in an open
+  file, and otherwise from the device clock.
+- **Altitude:** the height above the WGS84 ellipsoid. A fix without an altitude has the validity `V` and
+  the altitude `00000`.
+- **Pressure altitude:** always `00000`.
+- **Extensions:** `SIU` has the number of satellites from the GGA sentence. `FXA` and `ENL` are always
+  `???`, and `SIU` is `??` when it is not available.
+
+When navigation changes the GPS source in flight, the file continues with the new source. A loss of GNSS
+leaves a gap in the file.
+
+The first valid fix has the event `BFIUN`, because Updraft does not know the state of the blind flying
+instruments. `LXUP` records are comments of Updraft. Their times are UTC:
+
+- `LXUPTAKEOFF:<time>` for each confirmed takeoff. A start in the air has none.
+- `LXUPEND:LANDING,<time>` with the time of the landing, or `LXUPEND:LONG PAUSE`.
+
+## Order of time
+
+Each record is later than the one before it. Updraft ignores an earlier fix and keeps the file.
+
+Without an open file, a fix that is more than 30 s earlier than the last one starts the detection again,
+and Updraft forgets the fixes before it. A wrong time before the takeoff then does not prevent the file.
+
+A fix that is more than 30 s ahead of the expected time counts only when the next fix confirms it. The
+first fix after an app start also needs this confirmation.
+
+## Files
+
+A name such as `2026-12-22-XUP-K7M2QX-01.igc` has the UTC date of the first fix, the manufacturer code
+`XUP`, the serial ID, and the flight number.
+
+- **Serial ID:** 6 random capital letters and digits. Updraft makes it at the first start and stores it in
+  the file `serial-id` in the same folder. An unusable ID is replaced.
+- **Flight number:** the highest number of the day plus one. Updraft selects it when it creates the file,
+  so two app instances do not use the same number. After number 99, Updraft writes no more files for this
+  date.
+
+The header follows version 3.0 of the IGC specification and contains the version and the commit of the
+app. The lines for the pilot, the second person, and the aircraft are present but empty.
+
+Updraft forces the file to the disk after the start, every 10 s, and at the end. A power loss can delete
+about 10 s of the flight. When Updraft cannot write, it removes an incomplete line, keeps the missing text
+in memory, and tries again every 10 s. The app log contains the error. Updraft shows no warning to the
+pilot.
+
+## Limits
+
+- When the app starts in the air and the glider flies slowly without a change of the height, the
+  confirmation can take more than 2 minutes. The file then does not contain the first part of the flight.
+- A drive can start a file. About 40 km/h on a hill is sufficient.
+- Two flights with less than 5 minutes on the ground between them are in one file.
+- Without a pressure altitude, a GNSS altitude that drifts on the ground can delay the end of the file.

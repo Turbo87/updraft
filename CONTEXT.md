@@ -131,6 +131,9 @@ a setup whose only flight-data input is GPS. It has no pressure altitude, no air
 **IGC file**:
 FAI-standardized flight log format.
 
+**IGC log**:
+the IGC file that Updraft writes for one flight, and that stays after the next flight. Not the flight recording.
+
 **Infobox**:
 a configurable cell that shows flight information or provides a small, focused control. Its content is not limited to navigation.
 

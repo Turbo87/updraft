@@ -182,7 +182,7 @@ settings:
   excludeLinksFromLockfile: false
 
 patchedDependencies:
-  maplibre-gl@6.22.0: 3e835ce1ee1e86124f27f83efc742d8f64e15f7c6a3e651d179e01c3d0e48d87
+  maplibre-gl: 3e835ce1ee1e86124f27f83efc742d8f64e15f7c6a3e651d179e01c3d0e48d87
 
 importers:
 

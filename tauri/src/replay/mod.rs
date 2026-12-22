@@ -15,6 +15,7 @@ use crate::debug_recording::{DebugRecorder, closed_recording};
 use crate::driver::{Callbacks, Driver};
 use crate::file_picker::{FileBytesPickerState, PickedFileBytes};
 use crate::flight_recording::StoredRecording;
+use crate::igc_log::IgcLogWriter;
 use crate::modes::{CommandMode, Modes, Overlay};
 use crate::ogn::OgnService;
 use crate::terrain::Terrain;
@@ -124,6 +125,31 @@ pub async fn replay_debug_recording(
 ) -> Result<bool, OpenReplayError> {
     let directory = recorder.directory().to_owned();
     let file = read_stored_file(name, move |name| Ok(closed_recording(&directory, name)?));
+    open(file, &opening, &modes, &terrain, &ogn).await
+}
+
+/// Shows the replay of a stored IGC log.
+///
+/// The shown mode does not change until the replay is ready. Returns `false` when the pilot
+/// cancelled.
+///
+/// A file that another app instance writes replays up to its present end. This does not try to lock
+/// the file, because the lock could prevent that a starting instance continues it.
+///
+/// # Errors
+///
+/// Returns an error when the file is not usable.
+#[tauri::command]
+pub async fn replay_igc_log(
+    name: String,
+    writer: tauri::State<'_, IgcLogWriter>,
+    opening: tauri::State<'_, ReplayOpening>,
+    modes: tauri::State<'_, Arc<Modes>>,
+    terrain: tauri::State<'_, Arc<Mutex<Terrain>>>,
+    ogn: tauri::State<'_, Arc<OgnService>>,
+) -> Result<bool, OpenReplayError> {
+    let writer = writer.inner().clone();
+    let file = read_stored_file(name, move |name| writer.log_path(name));
     open(file, &opening, &modes, &terrain, &ogn).await
 }
 

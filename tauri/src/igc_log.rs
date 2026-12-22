@@ -145,12 +145,17 @@ struct Worker {
 
 /// An IGC log that is not completely stored.
 struct Log {
-    start: IgcLogStart,
-    /// `None` until the file exists.
-    file: Option<LogFile<File>>,
+    target: Target,
     /// The text that is not in the file.
     unstored: String,
     is_complete: bool,
+}
+
+/// The file of a [`Log`].
+enum Target {
+    /// The file does not exist yet.
+    New(IgcLogStart),
+    Existing(LogFile<File>),
 }
 
 impl Worker {
@@ -180,8 +185,7 @@ impl Worker {
     fn write(&mut self, write: IgcLogWrite) {
         match write {
             IgcLogWrite::Start(start) => self.logs.push_back(Log {
-                start,
-                file: None,
+                target: Target::New(start),
                 unstored: String::new(),
                 is_complete: false,
             }),
@@ -221,21 +225,22 @@ impl Worker {
     /// This always syncs a new file and a complete log.
     fn store_logs(&mut self, sync: bool) -> anyhow::Result<()> {
         while let Some(log) = self.logs.front_mut() {
-            let must_sync = sync || log.is_complete || log.file.is_none();
-            let file = match &mut log.file {
-                Some(file) => file,
-                None => {
-                    let names = file_names(&self.directory).context("failed to list the folder")?;
-                    let created = create(&self.directory, &log.start, names);
-                    let created = created.context("failed to create the file")?;
-                    let Some((file, text)) = created else {
-                        tracing::error!("Dropped an IGC log, because the day has 99 flights");
-                        self.logs.pop_front();
-                        continue;
-                    };
-                    log.unstored.insert_str(0, &text);
-                    log.file.insert(LogFile::new(file))
-                }
+            let mut must_sync = sync || log.is_complete;
+            if let Target::New(start) = &log.target {
+                let names = file_names(&self.directory).context("failed to list the folder")?;
+                let created = create(&self.directory, start, names);
+                let created = created.context("failed to create the file")?;
+                let Some((file, text)) = created else {
+                    tracing::error!("Dropped an IGC log, because the day has 99 flights");
+                    self.logs.pop_front();
+                    continue;
+                };
+                log.unstored.insert_str(0, &text);
+                log.target = Target::Existing(LogFile::new(file));
+                must_sync = true;
+            }
+            let Target::Existing(file) = &mut log.target else {
+                unreachable!("the file exists now");
             };
             file.append(log.unstored.as_bytes())
                 .context("failed to write the file")?;

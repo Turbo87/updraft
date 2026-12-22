@@ -7,7 +7,7 @@ use igcfile::{
     HSource, HValue, LRecord, Line, Record, Text, Tlc, Writer, split_latitude, split_longitude,
 };
 use std::sync::Arc;
-use time::{Date, OffsetDateTime, UtcDateTime};
+use time::{Date, Month, OffsetDateTime, UtcDateTime};
 use updraft_geo::LatLon;
 use updraft_units::{Length, MslAltitude, PressureAltitude};
 
@@ -57,13 +57,33 @@ impl IgcSerialId {
 
     /// Returns the date and the flight number in the name of an IGC file with this serial ID.
     fn date_and_flight_number<'a>(&self, name: &'a str) -> Option<(&'a str, u8)> {
-        let (stem, extension) = name.split_once('.')?;
-        let (date, rest) = stem.split_at_checked("2026-12-22".len())?;
-        let number = rest.strip_prefix("-XUP-")?.strip_prefix(self.as_str())?;
-        let number = number.strip_prefix('-')?.parse().ok()?;
-        let is_igc = extension.eq_ignore_ascii_case("igc");
-        is_igc.then_some((date, number))
+        let (date, serial_id, number) = split_name(name)?;
+        (serial_id == self.as_str()).then_some((date, number))
     }
+}
+
+/// Returns the start of the UTC date in the name of an IGC file of the app, or `None` for any other
+/// name.
+///
+/// The file can have another serial ID, because the app replaces an unusable one.
+pub fn igc_log_date(name: &str) -> Option<UtcInstant> {
+    let (date, serial_id, _) = split_name(name)?;
+    IgcSerialId::try_from(serial_id.to_owned()).ok()?;
+    let mut parts = date.split('-');
+    let (year, month, day) = (parts.next()?, parts.next()?, parts.next()?);
+    let month = Month::try_from(month.parse::<u8>().ok()?).ok()?;
+    let date = Date::from_calendar_date(year.parse().ok()?, month, day.parse().ok()?).ok()?;
+    let midnight = date.midnight().assume_utc();
+    Some(UtcInstant::from_offset_date_time(midnight))
+}
+
+/// Returns the date, the serial ID, and the flight number in the name of an IGC file.
+fn split_name(name: &str) -> Option<(&str, &str, u8)> {
+    let (stem, extension) = name.split_once('.')?;
+    let (date, rest) = stem.split_at_checked("2026-12-22".len())?;
+    let (serial_id, number) = rest.strip_prefix("-XUP-")?.split_once('-')?;
+    let is_igc = extension.eq_ignore_ascii_case("igc");
+    is_igc.then_some((date, serial_id, number.parse().ok()?))
 }
 
 impl TryFrom<String> for IgcSerialId {
@@ -127,6 +147,7 @@ impl HeaderNames {
 pub struct IgcLogStart {
     recorder: IgcRecorder,
     names: HeaderNames,
+    takeoff: UtcInstant,
     /// The UTC date of the first fix.
     date: Date,
     /// The lines after the header.
@@ -145,15 +166,22 @@ impl IgcLogStart {
     pub(super) fn new(
         recorder: IgcRecorder,
         names: HeaderNames,
+        takeoff: Option<UtcInstant>,
         first: &LogFix,
         records: String,
     ) -> Self {
         Self {
             recorder,
             names,
+            takeoff: takeoff.unwrap_or(first.utc),
             date: date_time(first.utc).date(),
             records,
         }
+    }
+
+    /// Returns the takeoff, or the first fix when the app did not see the takeoff.
+    pub fn takeoff(&self) -> UtcInstant {
+        self.takeoff
     }
 
     /// Returns the file with the next flight number of the day.
@@ -308,11 +336,10 @@ impl LogFix {
         if *record.extensions.layout() != extension_layout() {
             return None;
         }
-        let utc = UtcDateTime::try_from(line.timestamp?).ok()?;
         let satellites = record.extensions.get_bytes(SATELLITES_IN_USE)?;
         let satellites = str::from_utf8(satellites).ok()?.parse().ok();
         Some(Self {
-            utc: UtcInstant::from_offset_date_time(utc.into()),
+            utc: line_utc(line)?,
             position: LatLon::from_degrees(record.latitude, record.longitude),
             gnss_altitude: record.valid.then_some(record.gnss_altitude),
             pressure_altitude: Some(record.pressure_altitude).filter(|it| *it != 0),
@@ -358,6 +385,12 @@ impl LogFix {
             text: text("UN"),
         }))
     }
+}
+
+/// Returns the UTC of a record with a time, or `None` when the date is not known.
+pub(super) fn line_utc(line: &Line) -> Option<UtcInstant> {
+    let utc = UtcDateTime::try_from(line.timestamp?).ok()?;
+    Some(UtcInstant::from_offset_date_time(utc.into()))
 }
 
 /// Returns the altitude in full meters, or `None` when it does not fit into a `B` record.
@@ -433,7 +466,7 @@ mod tests {
             app_version: app_version.to_owned(),
         };
         let names = HeaderNames::default();
-        IgcLogStart::new(recorder, names, &fix(50., 6., 200.), String::new())
+        IgcLogStart::new(recorder, names, None, &fix(50., 6., 200.), String::new())
     }
 
     #[test]
@@ -474,6 +507,25 @@ mod tests {
             ("ü", false),
         ] {
             assert_eq!(id.is_log_name(name), expected, "{name}");
+        }
+    }
+
+    #[test]
+    fn date_comes_from_the_name_of_a_file_with_any_serial_id() {
+        let date = UtcInstant::from_unix_milliseconds(1_767_225_600_000);
+        for (name, expected) in [
+            ("2026-01-01-XUP-K7M2QX-01.igc", Some(date)),
+            ("2026-01-01-XUP-ABCDEF-99.IGC", Some(date)),
+            ("2026-02-30-XUP-K7M2QX-01.igc", None),
+            ("2026/01/01-XUP-K7M2QX-01.igc", None),
+            ("2026-01-01-XUP-ABC/EF-01.igc", None),
+            ("2026-01-01-XUP-ABC\\EF-01.igc", None),
+            ("2026-01-01-XUP-k7m2qx-01.igc", None),
+            ("2026-01-01-XUP-K7M2QX-01 copy.igc", None),
+            ("2026-01-01-XCS-K7M2QX-01.igc", None),
+            ("serial-id", None),
+        ] {
+            assert_eq!(igc_log_date(name), expected, "{name}");
         }
     }
 

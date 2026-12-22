@@ -15,6 +15,9 @@
   const { aircraft, client, glidePerformance, load, pilots, qnh, replay, settings } =
     getAppContext();
 
+  // Android writes no IGC logs yet.
+  const showFlights = !/Android/.test(navigator.userAgent);
+
   afterNavigate(recordMenuOrigin);
 
   let newFlightDialogOpen = $state(false);
@@ -100,6 +103,7 @@
   onOpenWeather={() => void openControlSheet('/weather')}
   {buildDate}
   onOpenReplay={() => void replay.open()}
+  {showFlights}
   {...replay.current
     ? { replayFile: replay.current.fileName }
     : { onNewFlight: openNewFlightDialog }}

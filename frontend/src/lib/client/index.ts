@@ -202,6 +202,24 @@ export type DebugRecordingFile = {
   /** Segment names in capture order. Interrupted writes end in .part. */
   audio?: string[];
 };
+export type IgcLogStatus = {
+  /** The log that the app writes now. The takeoff is in Unix milliseconds. */
+  openLog: { takeoff: number } | null;
+  /** The last attempt to store text failed. The app tries again every 10 s. */
+  writeFailed: boolean;
+};
+export type IgcLogSubscription = { close(): Promise<void> };
+/** An IGC log that the app does not write now. */
+export type StoredIgcLog = {
+  name: string;
+  /** The start of the UTC date in the name, in Unix milliseconds. */
+  date: number;
+  /**
+   * The takeoff in Unix milliseconds and the duration in seconds. It is `null` when the file is
+   * unreadable or has no usable time.
+   */
+  flight: { takeoff: number; duration: number } | null;
+};
 export type SelectedDataFile = {
   selectionId: string;
   sourceName: string;
@@ -423,6 +441,23 @@ export interface UpdraftClient {
    * The status subscription reports the actual capture state.
    */
   setDebugAudio(enabled: boolean): Promise<void>;
+  /**
+   * Delivers the status of the IGC log now and after each change, also during a replay. Reports
+   * registration failures through `onError`. The status exists only on desktop.
+   */
+  subscribeIgcLogStatus(
+    onUpdate: (status: IgcLogStatus) => void,
+    onError: (error: unknown) => void,
+  ): IgcLogSubscription;
+  /** Lists the finished IGC logs, newest flight first. */
+  listIgcLogs(): Promise<StoredIgcLog[]>;
+  /**
+   * Ends the open IGC log. The status changes when the app has written the end, or when it
+   * could not write it. Rejects during a replay.
+   */
+  stopIgcLog(): Promise<void>;
+  /** Shows an IGC log in the file manager. */
+  showIgcLogInFolder(name: string): Promise<void>;
   /** Lists the debug recordings, newest first. */
   listDebugRecordings(): Promise<DebugRecordingFile[]>;
   /** Deletes a debug recording and its audio. Rejects for a file that is being written. */

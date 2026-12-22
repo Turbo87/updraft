@@ -2,10 +2,10 @@ use super::super::*;
 use super::support::*;
 use crate::{
     AddAircraft, AddExternalDevice, AircraftChange, ChangeAircraft, ChangePilot, ConnectionSpec,
-    CopySetup, EnableIgcLog, IgcLogWrite, IgcRecorder, IgcSerialId, OpenIgcLog, PilotChange,
-    RestartWithSetup,
+    CopySetup, EnableIgcLog, IgcFlightTimes, IgcLogWrite, IgcRecorder, IgcSerialId, LastIgcLog,
+    PilotChange, RestartWithSetup, StopIgcLog,
 };
-use claims::{assert_ok, assert_some};
+use claims::{assert_ok, assert_some, assert_some_eq};
 use igcfile::{Policy, Reader, Record};
 use std::fmt::Write as _;
 
@@ -66,6 +66,10 @@ impl GpsFix {
 #[derive(Default)]
 struct File {
     name: String,
+    /// The text at the creation of the file.
+    start: String,
+    /// The takeoff at the creation of the file in Unix milliseconds.
+    takeoff: i64,
     text: String,
     is_complete: bool,
 }
@@ -152,12 +156,12 @@ impl Logger {
         logger
     }
 
-    fn enable(&mut self, open_log: Option<OpenIgcLog>) {
+    fn enable(&mut self, last_log: Option<LastIgcLog>) {
         let recorder = IgcRecorder {
             serial_id: assert_ok!(IgcSerialId::try_from("K7M2QX".to_owned())),
             app_version: "1.2.3+abcdef12".to_owned(),
         };
-        self.apply(EnableIgcLog { recorder, open_log });
+        self.apply(EnableIgcLog { recorder, last_log });
     }
 
     /// Starts the app again after `pause` milliseconds, with the text of the last file.
@@ -168,8 +172,8 @@ impl Logger {
         self.at = 0;
         self.jump(pause);
         let text = self.files.last().map(|file| file.text.clone().into_bytes());
-        let open_log = text.and_then(|text| assert_ok!(OpenIgcLog::read(text)));
-        self.enable(open_log);
+        let last_log = text.and_then(|text| assert_ok!(LastIgcLog::read(text)));
+        self.enable(last_log);
     }
 
     /// Waits until the file has all fixes.
@@ -190,6 +194,8 @@ impl Logger {
                     let file = assert_some!(start.file(names));
                     self.files.push(File {
                         name: file.name,
+                        start: file.text.clone(),
+                        takeoff: start.takeoff().unix_milliseconds(),
                         text: file.text,
                         is_complete: false,
                     });
@@ -367,6 +373,17 @@ fn flight_gives_one_file_from_before_the_takeoff_to_after_the_landing() {
     let records: Vec<_> = reader.map(|line| assert_ok!(line).record).collect();
     let fixes = records.iter().filter(|it| matches!(it, Record::B(_)));
     assert_eq!(fixes.count(), file.fixes().len());
+}
+
+#[test]
+fn new_file_already_has_the_takeoff() {
+    let mut logger = Logger::new();
+    logger.stand(60);
+    logger.take_off();
+
+    let last_line = logger.files[0].start.lines().last();
+    assert_some_eq!(last_line, "LXUPTAKEOFF:120103");
+    assert_eq!(logger.files[0].takeoff, NOON + 63_000);
 }
 
 #[test]
@@ -996,6 +1013,243 @@ fn copies_of_the_core_write_no_file() {
 }
 
 #[test]
+fn stop_in_flight_ends_the_file_until_the_next_takeoff() {
+    let mut logger = Logger::new();
+    logger.stand(60);
+    logger.take_off();
+    logger.apply(StopIgcLog);
+    logger.fly(60, 30., 0.);
+    logger.land();
+    logger.stand(30);
+    logger.take_off();
+
+    let files: Vec<_> = logger.files.iter().map(File::summary).collect();
+    insta::assert_snapshot!(files.join("\n\n"));
+}
+
+#[test]
+fn stop_after_the_landing_does_not_prevent_the_next_file() {
+    // The next takeoff can start before the stop. After 9 s, it is confirmed.
+    for roll in [0, 5, 8] {
+        let mut logger = Logger::new();
+        logger.stand(60);
+        logger.take_off();
+        logger.land();
+        logger.stand(30);
+        logger.fly(roll, 30., 2.);
+        logger.apply(StopIgcLog);
+        logger.take_off();
+
+        let [first, second] = &logger.files[..] else {
+            panic!("each flight should have a file");
+        };
+        assert_eq!(first.comments(), ["LXUPTAKEOFF:120103", "LXUPEND:STOPPED"]);
+        assert_eq!(second.comments(), ["LXUPTAKEOFF:120343"]);
+        // The first fix is from the landing.
+        assert_eq!(second.times()[0], "120307");
+    }
+}
+
+/// A hover of more than 10 s is a provisional landing.
+#[test]
+fn stop_holds_while_the_glider_hovers() {
+    for (before, after) in [(0, 14), (14, 0), (7, 7)] {
+        let mut logger = Logger::new();
+        logger.stand(60);
+        logger.take_off();
+        // A sudden standstill would count as a GPS error.
+        for speed in [20., 10., 5.] {
+            logger.fly(2, speed, 0.);
+        }
+        logger.stand(before);
+        logger.apply(StopIgcLog);
+        logger.stand(after);
+        logger.fly(60, 30., 0.);
+
+        assert_eq!(logger.files.len(), 1, "{before}, {after}");
+    }
+}
+
+#[test]
+fn stop_holds_for_a_pause_of_less_than_three_hours() {
+    for (pause, files) in [(3 * HOUR - 2_000, 1), (3 * HOUR, 2)] {
+        let mut logger = Logger::new();
+        logger.fly(60, 30., 0.);
+        logger.apply(StopIgcLog);
+        logger.jump(pause);
+        logger.fly(60, 30., 0.);
+
+        assert_eq!(logger.files.len(), files, "{pause}");
+    }
+}
+
+#[test]
+fn stop_writes_the_fixes_that_wait() {
+    let mut logger = Logger::new();
+    logger.fly(60, 30., 0.);
+    logger.apply(StopIgcLog);
+
+    let file = &logger.files[0];
+    assert!(file.is_complete);
+    assert_eq!(file.times().last(), Some(&"120100"));
+    assert!(file.text.ends_with("LXUPEND:STOPPED\r\n"));
+}
+
+#[test]
+fn stop_without_an_open_file_has_no_effect() {
+    let mut logger = Logger::new();
+    logger.stand(60);
+    logger.apply(StopIgcLog);
+    logger.take_off();
+    logger.apply(StopIgcLog);
+    logger.apply(StopIgcLog);
+    logger.land();
+    logger.stand(30);
+    logger.apply(StopIgcLog);
+    logger.take_off();
+
+    let stopped = ["LXUPTAKEOFF:120103", "LXUPEND:STOPPED"];
+    assert_eq!(logger.files.len(), 2);
+    assert_eq!(logger.files[0].comments(), stopped);
+}
+
+#[test]
+fn stop_does_not_change_a_file_that_a_long_pause_ends() {
+    let mut logger = Logger::new();
+    logger.fly(60, 30., 0.);
+    logger.jump(4 * HOUR);
+    // Both fixes still wait. The second one confirms the pause.
+    logger.fly(2, 30., 0.);
+    logger.apply(StopIgcLog);
+    logger.fly(60, 30., 0.);
+
+    assert_eq!(logger.files.len(), 2);
+    assert_eq!(logger.files[0].comments(), ["LXUPEND:LONG PAUSE"]);
+}
+
+#[test]
+fn stop_without_an_open_file_keeps_the_fix_that_waits() {
+    let mut logger = Logger::new();
+    logger.stand(60);
+    logger.step(0., 0., GpsFix::rmc);
+    logger.apply(StopIgcLog);
+    logger.send(logger.fix.gga());
+    logger.take_off();
+
+    // A record without the GGA sentence would have the validity `V`.
+    let fixes = logger.files[0].fixes();
+    assert!(fixes.iter().all(|line| &line[24..25] == "A"));
+}
+
+#[test]
+fn stop_before_the_first_fix_after_a_restart_holds_for_three_hours() {
+    for (pause, files) in [(HOUR, 1), (4 * HOUR, 2)] {
+        let mut logger = Logger::new();
+        logger.fly(60, 30., 0.);
+        logger.restart(pause);
+        logger.apply(StopIgcLog);
+        logger.fly(60, 30., 0.);
+
+        assert_eq!(logger.files.len(), files, "{pause}");
+        assert_eq!(logger.files[0].comments(), ["LXUPEND:STOPPED"]);
+    }
+}
+
+#[test]
+fn stop_after_the_landing_and_a_restart_does_not_affect_the_next_file() {
+    let mut logger = Logger::new();
+    logger.stand(60);
+    logger.take_off();
+    logger.land();
+    logger.stand(60);
+    logger.restart(HOUR);
+    logger.apply(StopIgcLog);
+    logger.fly(60, 30., 0.);
+
+    let [first, second] = &logger.files[..] else {
+        panic!("each flight should have a file");
+    };
+    assert_eq!(first.comments().last(), Some(&"LXUPEND:STOPPED"));
+    // The app did not see the takeoff.
+    assert_eq!(second.comments(), [""; 0]);
+}
+
+#[test]
+fn stop_in_flight_holds_after_a_restart_for_three_hours() {
+    for (pause, files) in [(HOUR, 1), (4 * HOUR, 2)] {
+        let mut logger = Logger::new();
+        logger.fly(60, 30., 0.);
+        logger.apply(StopIgcLog);
+        logger.restart(pause);
+        logger.fly(60, 30., 0.);
+
+        assert_eq!(logger.files.len(), files, "{pause}");
+    }
+}
+
+#[test]
+fn landing_after_a_restart_ends_the_stop() {
+    let mut logger = Logger::new();
+    logger.stand(60);
+    logger.take_off();
+    logger.apply(StopIgcLog);
+    logger.restart(HOUR);
+    logger.land();
+    logger.stand(30);
+    logger.take_off();
+
+    let [_, second] = &logger.files[..] else {
+        panic!("each flight should have a file");
+    };
+    // The first fix is from the landing.
+    assert_eq!(second.times()[0], "130307");
+}
+
+/// The first flight has a landing roll before the standstill. A landing is provisional after 10 s.
+#[test]
+fn stop_on_the_ground_does_not_hold_after_a_restart() {
+    let cases = [(5, 1), (12, 2), (60, 2)];
+    let cases = cases.map(|case| [(case, false), (case, true)]);
+    for ((standstill, files), restart_first) in cases.into_iter().flatten() {
+        let mut logger = Logger::new();
+        logger.stand(60);
+        logger.take_off();
+        logger.land();
+        logger.stand(standstill);
+        if restart_first {
+            logger.write_held_fixes();
+            logger.restart(HOUR);
+            logger.apply(StopIgcLog);
+        } else {
+            logger.apply(StopIgcLog);
+            logger.restart(HOUR);
+        }
+        logger.fly(60, 30., 0.);
+
+        assert_eq!(logger.files.len(), files, "{standstill}, {restart_first}");
+        // The app did not see the takeoff.
+        assert_eq!(logger.files[files - 1].text.contains("TAKEOFF"), files == 1);
+    }
+}
+
+#[test]
+fn stop_in_a_takeoff_roll_does_not_hold_after_a_restart() {
+    for roll in [5, 8] {
+        let mut logger = Logger::new();
+        logger.stand(60);
+        logger.take_off();
+        logger.land();
+        logger.stand(30);
+        logger.fly(roll, 30., 2.);
+        logger.apply(StopIgcLog);
+        logger.restart(HOUR);
+        logger.fly(60, 30., 0.);
+
+        assert_eq!(logger.files.len(), 2, "{roll}");
+    }
+}
+
+#[test]
 fn restart_gives_the_same_file_as_a_gap() {
     // Directly after the first takeoff, in flight, in the landing roll, before and after the landing is
     // confirmed, in the second takeoff roll, in flight, and before the end.
@@ -1174,5 +1428,134 @@ fn fixes_without_a_date_use_the_device_clock_after_a_restart() {
 
         let names: Vec<_> = logger.files.iter().map(|file| &file.name[..10]).collect();
         assert_eq!(names, dates);
+    }
+}
+
+/// Returns the takeoff as `<day>T<time>` and the duration in seconds.
+fn flight_times(text: impl Into<Vec<u8>>) -> Option<(String, u64)> {
+    let times = IgcFlightTimes::read(text.into())?;
+    let takeoff = times.takeoff.unix_milliseconds() / 1_000;
+    let takeoff = time::OffsetDateTime::from_unix_timestamp(takeoff).unwrap();
+    let takeoff = format!("{}T{}", takeoff.day(), takeoff.time());
+    Some((takeoff, times.duration.as_secs()))
+}
+
+#[test]
+fn flight_goes_from_the_takeoff_to_the_landing() {
+    let mut logger = Logger::new();
+    logger.stand(60);
+    logger.take_off();
+    logger.land();
+    logger.stand(60);
+    // The landing is confirmed, but the file has no end yet.
+    logger.write_held_fixes();
+    let expected = ("1T12:01:03.0".to_owned(), 187);
+    assert_some_eq!(flight_times(&*logger.files[0].text), expected);
+
+    logger.stand(250);
+    assert!(logger.files[0].is_complete);
+    let expected = ("1T12:01:03.0".to_owned(), 124);
+    assert_some_eq!(flight_times(&*logger.files[0].text), expected);
+}
+
+#[test]
+fn flight_without_a_takeoff_and_a_landing_goes_from_the_first_to_the_last_fix() {
+    let mut logger = Logger::new();
+    logger.fly(60, 30., 0.);
+    logger.apply(StopIgcLog);
+
+    let expected = ("1T12:00:01.0".to_owned(), 59);
+    assert_some_eq!(flight_times(&*logger.files[0].text), expected);
+}
+
+#[test]
+fn second_takeoff_in_a_file_does_not_change_the_takeoff_time() {
+    let [text] = &two_flights(0, |_| {})[..] else {
+        panic!("a short stop should not start a new file");
+    };
+    assert_eq!(text.matches("TAKEOFF").count(), 2);
+    let (takeoff, _) = assert_some!(flight_times(&**text));
+    assert_eq!(takeoff, "1T12:01:03.0");
+}
+
+#[test]
+fn flight_times_have_the_correct_date_around_midnight() {
+    // The takeoff, the first fix, the confirmation, and the landing are on different days.
+    for before_midnight in [30, 62, 70, 100, 300] {
+        let mut logger = Logger::at_utc(NOON + 12 * HOUR - before_midnight * 1_000);
+        logger.stand(60);
+        logger.take_off();
+        logger.land();
+        logger.stand(310);
+
+        let takeoff = if before_midnight < 63 { 2 } else { 1 };
+        let (time, duration) = assert_some!(flight_times(&*logger.files[0].text));
+        assert!(time.starts_with(&takeoff.to_string()), "{time}");
+        assert_eq!(duration, 124);
+    }
+}
+
+#[test]
+fn takeoff_can_be_before_the_first_fix() {
+    let mut logger = Logger::at_utc(NOON + 12 * HOUR - 300_000);
+    logger.stand(60);
+    // A long roll without a climb delays the confirmation of the takeoff.
+    logger.fly(400, 16., 0.);
+    logger.fly(60, 30., 2.);
+    logger.apply(StopIgcLog);
+
+    let file = &logger.files[0];
+    assert!(file.name.starts_with("2026-01-02"));
+    let (takeoff, _) = assert_some!(flight_times(&*file.text));
+    assert!(takeoff.starts_with("1T23:56:0"), "{takeoff}");
+}
+
+#[test]
+fn damaged_lines_do_not_change_the_flight_times() {
+    let mut logger = Logger::new();
+    logger.fly(300, 30., 0.);
+    logger.apply(StopIgcLog);
+    let text = &logger.files[0].text;
+    let expected = flight_times(&**text);
+    assert_some!(&expected);
+
+    let damaged = [
+        text.replace("B120230", "B190230"),
+        text.replace("B120230", "B050230"),
+        text.replace("B120230", "B12"),
+        text.replace("LXUPEND:STOPPED\r\n", "\0\0\0"),
+        text.replace("LXUPEND:STOPPED", "LXUPTAKEOFF:9\r\nLXUPEND:LANDING,256060"),
+    ];
+    for text in damaged {
+        assert_eq!(flight_times(text), expected);
+    }
+}
+
+#[test]
+fn file_without_a_fix_or_a_date_has_no_flight_times() {
+    let mut logger = Logger::new();
+    logger.fly(60, 30., 0.);
+    let text = &logger.files[0].text;
+    let header = &text[..text.find("\r\nB").unwrap() + 2];
+
+    for text in ["", header, &text.replace("HFDTE", "HFXXX")] {
+        assert_eq!(flight_times(text), None);
+    }
+}
+
+#[test]
+fn flight_times_of_cut_or_changed_text_do_not_panic() {
+    let mut logger = Logger::new();
+    logger.fly(15, 30., 0.);
+    logger.apply(StopIgcLog);
+    let text = logger.files[0].text.clone() + "LXUPEND:LANDING,120010\r\n";
+    let text = text.into_bytes();
+    for index in 0..text.len() {
+        let _ = IgcFlightTimes::read(text[..index].to_vec());
+        for byte in [0, b'\n', b'9', 0xff] {
+            let mut changed = text.clone();
+            changed[index] = byte;
+            let _ = IgcFlightTimes::read(changed);
+        }
     }
 }

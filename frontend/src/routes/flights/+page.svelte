@@ -1,0 +1,61 @@
+<script lang="ts">
+  import type { IgcLogStatus, StoredIgcLog } from '#lib/client/index.js';
+
+  import { onMount } from 'svelte';
+
+  import { getAppContext } from '#lib/app-context.js';
+  import { getLocale } from '#lib/paraglide/runtime.js';
+  import FlightsScreen from './FlightsScreen.svelte';
+
+  const { client, replay, settings } = getAppContext();
+
+  let status = $state.raw<IgcLogStatus>({ openLog: null, writeFailed: false });
+  let logs = $state.raw<StoredIgcLog[]>();
+  let listFailed = $state(false);
+  let request = 0;
+
+  async function loadLogs(): Promise<void> {
+    let id = ++request;
+    // An old empty list would say that no flight exists directly after the first one.
+    if (logs?.length === 0) logs = undefined;
+    try {
+      let stored = await client.listIgcLogs();
+      if (id !== request) return;
+      logs = stored;
+      listFailed = false;
+    } catch (error) {
+      if (id !== request) return;
+      console.warn('Could not list the IGC logs', error);
+      listFailed = true;
+    }
+  }
+
+  onMount(() => {
+    // The first status arrives at once. Each change can start or end a file.
+    let subscription = client.subscribeIgcLogStatus(
+      (next) => {
+        status = next;
+        void loadLogs();
+      },
+      (error) => {
+        console.warn('Could not subscribe to the status of the IGC log', error);
+        void loadLogs();
+      },
+    );
+    return () => {
+      void subscription.close().catch((error: unknown) => {
+        console.warn('Could not close the subscription to the IGC log', error);
+      });
+    };
+  });
+</script>
+
+<FlightsScreen
+  {status}
+  {logs}
+  {listFailed}
+  replaying={replay.current !== null}
+  locale={settings.current.locale ?? getLocale()}
+  onStop={() => client.stopIgcLog()}
+  onShowInFolder={(name) => client.showIgcLogInFolder(name)}
+/>

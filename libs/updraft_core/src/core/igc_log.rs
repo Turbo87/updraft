@@ -4,7 +4,7 @@ use super::Core;
 use crate::IgcRecorder;
 use crate::connection::ExternalDeviceId;
 use crate::effect::Effect;
-use crate::igc_log::{HeaderNames, IgcLogger, OpenIgcLog};
+use crate::igc_log::{HeaderNames, IgcLogger, LastIgcLog};
 use crate::input::private::Sealed;
 use crate::input::{Input, Update};
 use crate::ownship::{GpsSnapshot, Selected};
@@ -48,9 +48,10 @@ impl Core {
 #[derive(Clone, Debug)]
 pub struct EnableIgcLog {
     pub recorder: IgcRecorder,
-    /// The file that the core continues. The first [`IgcLogWrite::Append`](crate::IgcLogWrite) or
-    /// [`IgcLogWrite::End`](crate::IgcLogWrite) belongs to it.
-    pub open_log: Option<OpenIgcLog>,
+    /// The last file of an earlier app start. When it is open, the first
+    /// [`IgcLogWrite::Append`](crate::IgcLogWrite) or [`IgcLogWrite::End`](crate::IgcLogWrite)
+    /// belongs to it.
+    pub last_log: Option<LastIgcLog>,
 }
 
 impl Sealed for EnableIgcLog {}
@@ -60,10 +61,30 @@ impl Input for EnableIgcLog {
 
     fn apply_to(self, core: &mut Core, at: Timestamp) -> Update<()> {
         let mut logger = IgcLogger::new(self.recorder);
-        if let Some(log) = self.open_log {
+        if let Some(log) = self.last_log {
             logger.restore(log, at);
         }
         core.igc_logger = Some(logger);
+        Update::empty()
+    }
+}
+
+/// Ends the open IGC file, if there is one.
+///
+/// After a stop in flight, the next file needs a landing and a new takeoff, or a pause of 3 hours.
+/// This also applies after a restart when [`EnableIgcLog`] gets the stopped file.
+#[derive(Clone, Copy, Debug)]
+pub struct StopIgcLog;
+
+impl Sealed for StopIgcLog {}
+
+impl Input for StopIgcLog {
+    type Response = ();
+
+    fn apply_to(self, core: &mut Core, _at: Timestamp) -> Update<()> {
+        if let Some(logger) = &mut core.igc_logger {
+            logger.stop();
+        }
         Update::empty()
     }
 }

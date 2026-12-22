@@ -4,6 +4,7 @@
 //! so a slow disk does not delay normal mode.
 
 use anyhow::Context as _;
+use serde::Serialize;
 use std::collections::VecDeque;
 use std::fs::{File, OpenOptions};
 use std::io::{self, ErrorKind, Read as _, Seek, SeekFrom, Write};
@@ -12,9 +13,13 @@ use std::sync::mpsc::{self, RecvTimeoutError};
 use std::time::{Duration, Instant};
 use tauri::Manager as _;
 use tempfile::NamedTempFile;
-use tokio::sync::oneshot;
-use updraft_core::{EnableIgcLog, IgcLogStart, IgcLogWrite, IgcRecorder, IgcSerialId, OpenIgcLog};
+use tokio::sync::{oneshot, watch};
+use updraft_core::{
+    EnableIgcLog, IgcFlightTimes, IgcLogFile, IgcLogStart, IgcLogWrite, IgcRecorder, IgcSerialId,
+    LastIgcLog, UtcInstant, igc_log_date,
+};
 
+pub mod commands;
 #[cfg(test)]
 pub(crate) mod tests;
 
@@ -49,24 +54,22 @@ pub fn set_up<R: tauri::Runtime>(
         },
     };
     let (igc_log, writer) = start(directory, recorder)?;
+    app.manage(commands::IgcLogSubscriptions::new(writer.status()));
     app.manage(writer.clone());
     Ok((igc_log, writer))
 }
 
-/// Starts the thread with the newest file when an earlier app start did not end it.
+/// Starts the thread, with the newest file when an earlier app start did not end it.
 fn start(directory: PathBuf, recorder: IgcRecorder) -> io::Result<(EnableIgcLog, IgcLogWriter)> {
-    let (open_log, file) = open_newest_log(&directory, &recorder.serial_id).unzip();
-    let writer = IgcLogWriter::spawn(directory, file, SYNC_INTERVAL)?;
-    Ok((EnableIgcLog { recorder, open_log }, writer))
+    let (last_log, open_log) = open_newest_log(&directory, &recorder.serial_id).unzip();
+    let writer = IgcLogWriter::spawn(directory, open_log.flatten(), SYNC_INTERVAL)?;
+    Ok((EnableIgcLog { recorder, last_log }, writer))
 }
 
-/// Opens the newest file for more text when it has no end.
+/// Reads the newest file, and opens it for more text when it has no end.
 ///
 /// An error only means that the next flight gets a new file.
-fn open_newest_log(
-    directory: &Path,
-    serial_id: &IgcSerialId,
-) -> Option<(OpenIgcLog, LogFile<File>)> {
+fn open_newest_log(directory: &Path, serial_id: &IgcSerialId) -> Option<(LastIgcLog, Option<Log>)> {
     let path = match newest_log(directory, serial_id) {
         Ok(path) => path?,
         Err(error) => {
@@ -76,7 +79,7 @@ fn open_newest_log(
     };
     match open_log(&path) {
         Ok(log) => {
-            if log.is_some() {
+            if log.as_ref().is_some_and(|(_, open_log)| open_log.is_some()) {
                 tracing::info!(path = %path.display(), "Continuing the IGC log");
             }
             log
@@ -112,15 +115,16 @@ fn newest_log(directory: &Path, serial_id: &IgcSerialId) -> io::Result<Option<Pa
     Ok(newest.map(|(_, path)| path))
 }
 
-/// Opens and locks a file. Returns `None` when the file has an end.
+/// Opens and locks a file. Returns `None` when the core does not need its content.
 ///
-/// This does not change the file. The first append removes an incomplete last line.
+/// The [`Log`] is only there for a file without an end. This does not change the file. The first
+/// append removes an incomplete last line.
 ///
 /// # Errors
 ///
 /// Returns an error when the file cannot be read and written, when another app instance writes it, or
 /// when the core cannot continue it.
-fn open_log(path: &Path) -> anyhow::Result<Option<(OpenIgcLog, LogFile<File>)>> {
+fn open_log(path: &Path) -> anyhow::Result<Option<(LastIgcLog, Option<Log>)>> {
     let mut file = OpenOptions::new().read(true).write(true).open(path)?;
     file.try_lock()?;
     let mut text = Vec::new();
@@ -131,8 +135,80 @@ fn open_log(path: &Path) -> anyhow::Result<Option<(OpenIgcLog, LogFile<File>)>> 
     let incomplete_line = text.split_off(length);
     let is_changed = incomplete_line.contains(&b'\n');
     anyhow::ensure!(!is_changed, "another program changed the line ends");
-    let log = OpenIgcLog::read(text)?;
-    Ok(log.map(|log| (log, LogFile::existing(file, length as u64))))
+    let Some(last_log) = LastIgcLog::read(text.clone())? else {
+        return Ok(None);
+    };
+    if !last_log.is_open() {
+        return Ok(Some((last_log, None)));
+    }
+    let times = IgcFlightTimes::read(text).context("the file has no flight times")?;
+    let name = path.file_name().context("the path has no file name")?;
+    let target = Target::Existing {
+        name: name.to_string_lossy().into_owned(),
+        file: LogFile::existing(file, length as u64),
+    };
+    Ok(Some((last_log, Some(Log::new(target, times.takeoff)))))
+}
+
+/// An IGC file that the app does not write now.
+#[derive(Debug, PartialEq, Eq, Serialize)]
+pub struct StoredLog {
+    pub name: String,
+    /// The start of the UTC date in the name, in Unix milliseconds.
+    pub date: i64,
+    /// `None` when the file is unreadable or has no usable fix.
+    pub flight: Option<StoredFlight>,
+}
+
+#[derive(Debug, PartialEq, Eq, Serialize)]
+pub struct StoredFlight {
+    /// The takeoff in Unix milliseconds, or the first fix of a file without a takeoff.
+    pub takeoff: i64,
+    /// The duration in seconds.
+    pub duration: u64,
+}
+
+/// Lists the IGC files of the app with any serial ID, newest flight first.
+///
+/// `open_log` is the name of the file that the app writes now. The list does not contain it.
+fn list_logs(directory: &Path, open_log: Option<&str>) -> io::Result<Vec<StoredLog>> {
+    let entries = match std::fs::read_dir(directory) {
+        Err(error) if error.kind() == ErrorKind::NotFound => return Ok(Vec::new()),
+        entries => entries?,
+    };
+    let mut logs = Vec::new();
+    for entry in entries {
+        let entry = entry?;
+        let name = entry.file_name().to_string_lossy().into_owned();
+        let Some(date) = igc_log_date(&name).filter(|_| open_log != Some(&name)) else {
+            continue;
+        };
+        // Another app instance can delete the file, or it has just created an empty one.
+        let metadata = std::fs::metadata(entry.path());
+        if !metadata.is_ok_and(|metadata| metadata.is_file() && metadata.len() > 0) {
+            continue;
+        }
+        logs.push(StoredLog {
+            flight: stored_flight(&entry.path()),
+            date: date.unix_milliseconds(),
+            name,
+        });
+    }
+    let start = |log: &StoredLog| log.flight.as_ref().map_or(log.date, |it| it.takeoff);
+    logs.sort_by(|a, b| (start(b), &b.name).cmp(&(start(a), &a.name)));
+    Ok(logs)
+}
+
+fn stored_flight(path: &Path) -> Option<StoredFlight> {
+    // On Windows, the file of another app instance is not readable.
+    let text = std::fs::read(path).inspect_err(|error| {
+        tracing::debug!(path = %path.display(), %error, "Could not read an IGC log for the list");
+    });
+    let times = IgcFlightTimes::read(text.ok()?)?;
+    Some(StoredFlight {
+        takeoff: times.takeoff.unix_milliseconds(),
+        duration: times.duration.as_secs(),
+    })
 }
 
 /// Returns the stored serial ID, or stores a new one.
@@ -170,6 +246,26 @@ fn store_serial_id(directory: &Path, path: &Path, id: &IgcSerialId) -> io::Resul
     Ok(())
 }
 
+/// What the file thread stores at the moment.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct IgcLogStatus {
+    pub open_log: Option<OpenLogStatus>,
+    /// Whether the last attempt to store text failed. The thread tries again every 10 s.
+    pub write_failed: bool,
+}
+
+/// The log of the present flight.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct OpenLogStatus {
+    /// The name of the file. It is `None` until the thread can create the file. The webview does not
+    /// need it.
+    #[serde(skip)]
+    pub name: Option<String>,
+    /// The takeoff in Unix milliseconds, or the first fix when the app did not see the takeoff.
+    pub takeoff: i64,
+}
+
 enum Command {
     Write(IgcLogWrite),
     /// Store and sync all text that is already in the queue.
@@ -179,34 +275,45 @@ enum Command {
 /// Sends the text of the IGC files to the thread that stores them.
 #[derive(Clone)]
 pub struct IgcLogWriter {
+    directory: PathBuf,
     commands: mpsc::Sender<Command>,
+    status: watch::Receiver<IgcLogStatus>,
 }
 
 impl IgcLogWriter {
-    /// Starts the thread. The first writes belong to `open_file` if there is one.
+    /// Starts the thread. The first writes belong to `open_log` if there is one.
     fn spawn(
         directory: PathBuf,
-        open_file: Option<LogFile<File>>,
+        open_log: Option<Log>,
         sync_interval: Duration,
     ) -> io::Result<Self> {
-        let open_log = open_file.map(|file| Log {
-            target: Target::Existing(file),
-            unstored: String::new(),
-            is_complete: false,
-        });
         let (commands, receiver) = mpsc::channel();
+        let (publisher, status) = watch::channel(IgcLogStatus::default());
         let worker = Worker {
-            directory,
+            directory: directory.clone(),
             sync_interval,
             next_sync: Instant::now(),
             logs: open_log.into_iter().collect(),
             has_failed: false,
+            status: publisher,
         };
+        // The status is correct before the first command.
+        worker.publish_status();
         let span = tracing::Span::current();
         std::thread::Builder::new()
             .name("igc-log".to_owned())
             .spawn(move || span.in_scope(|| worker.run(&receiver)))?;
-        Ok(Self { commands })
+        Ok(Self {
+            directory,
+            commands,
+            status,
+        })
+    }
+
+    /// Returns the status, which changes when a log starts or ends, or when an attempt to store it
+    /// fails or succeeds again.
+    pub fn status(&self) -> watch::Receiver<IgcLogStatus> {
+        self.status.clone()
     }
 
     /// Queues a write. This does not wait for the disk.
@@ -234,21 +341,40 @@ struct Worker {
     logs: VecDeque<Log>,
     /// Whether the last attempt failed. The worker then waits for the next sync.
     has_failed: bool,
+    status: watch::Sender<IgcLogStatus>,
 }
 
 /// An IGC log that is not completely stored.
+#[derive(Debug)]
 struct Log {
     target: Target,
+    /// The takeoff, or the first fix when the app did not see the takeoff.
+    takeoff: UtcInstant,
     /// The text that is not in the file.
     unstored: String,
     is_complete: bool,
 }
 
 /// The file of a [`Log`].
+#[derive(Debug)]
 enum Target {
     /// The file does not exist yet.
     New(IgcLogStart),
-    Existing(LogFile<File>),
+    Existing {
+        name: String,
+        file: LogFile<File>,
+    },
+}
+
+impl Log {
+    fn new(target: Target, takeoff: UtcInstant) -> Self {
+        Self {
+            target,
+            takeoff,
+            unstored: String::new(),
+            is_complete: false,
+        }
+    }
 }
 
 impl Worker {
@@ -271,17 +397,17 @@ impl Worker {
             if Instant::now() >= self.next_sync {
                 self.store(true);
             }
+            self.publish_status();
         }
         self.store(true);
     }
 
     fn write(&mut self, write: IgcLogWrite) {
         match write {
-            IgcLogWrite::Start(start) => self.logs.push_back(Log {
-                target: Target::New(start),
-                unstored: String::new(),
-                is_complete: false,
-            }),
+            IgcLogWrite::Start(start) => {
+                let takeoff = start.takeoff();
+                self.logs.push_back(Log::new(Target::New(start), takeoff));
+            }
             IgcLogWrite::Append(text) => {
                 if let Some(log) = self.logs.back_mut() {
                     log.unstored += &text;
@@ -296,6 +422,26 @@ impl Worker {
         if !self.has_failed {
             self.store(false);
         }
+    }
+
+    fn publish_status(&self) {
+        let open_log = self.logs.back().filter(|log| !log.is_complete);
+        let open_log = open_log.map(|log| OpenLogStatus {
+            name: match &log.target {
+                Target::New(_) => None,
+                Target::Existing { name, .. } => Some(name.clone()),
+            },
+            takeoff: log.takeoff.unix_milliseconds(),
+        });
+        let status = IgcLogStatus {
+            open_log,
+            write_failed: self.has_failed,
+        };
+        self.status.send_if_modified(|published| {
+            let is_modified = *published != status;
+            *published = status;
+            is_modified
+        });
     }
 
     /// Stores all text. Logs only the first failure of a series and the next success, because the
@@ -323,16 +469,17 @@ impl Worker {
                 let names = file_names(&self.directory).context("failed to list the folder")?;
                 let created = create(&self.directory, start, names);
                 let created = created.context("failed to create the file")?;
-                let Some((file, text)) = created else {
+                let Some((file, IgcLogFile { name, text })) = created else {
                     tracing::error!("Dropped an IGC log, because the day has 99 flights");
                     self.logs.pop_front();
                     continue;
                 };
                 log.unstored.insert_str(0, &text);
-                log.target = Target::Existing(LogFile::new(file));
+                let file = LogFile::new(file);
+                log.target = Target::Existing { name, file };
                 must_sync = true;
             }
-            let Target::Existing(file) = &mut log.target else {
+            let Target::Existing { file, .. } = &mut log.target else {
                 unreachable!("the file exists now");
             };
             file.append(log.unstored.as_bytes())
@@ -358,7 +505,7 @@ fn file_names(directory: &Path) -> io::Result<Vec<String>> {
     names.collect()
 }
 
-/// Creates the file with the next flight number. Returns it with the text for its start.
+/// Creates the file with the next flight number. Returns it with its name and the text for its start.
 ///
 /// `names` has the names in the folder. A second app instance can create a file in the meantime, so
 /// a name that exists gives the next number. Returns `None` after the last number.
@@ -366,7 +513,7 @@ fn create(
     directory: &Path,
     start: &IgcLogStart,
     mut names: Vec<String>,
-) -> io::Result<Option<(File, String)>> {
+) -> io::Result<Option<(File, IgcLogFile)>> {
     while let Some(file) = start.file(names.iter().map(String::as_str)) {
         let path = directory.join(&file.name);
         match OpenOptions::new().write(true).create_new(true).open(&path) {
@@ -377,7 +524,7 @@ fn create(
                 if let Err(error) = created.try_lock() {
                     tracing::warn!(path = %path.display(), %error, "Could not lock the IGC log");
                 }
-                return Ok(Some((created, file.text)));
+                return Ok(Some((created, file)));
             }
             Err(error) if error.kind() == ErrorKind::AlreadyExists => names.push(file.name),
             Err(error) => return Err(error),

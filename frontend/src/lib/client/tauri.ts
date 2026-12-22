@@ -34,12 +34,15 @@ import type {
   EnrouteCatalogSubscription,
   EnrouteDownloadStatus,
   EnrouteDownloadSubscription,
+  IgcLogStatus,
+  IgcLogSubscription,
   ManagedFileDetails,
   MapViewport,
   NearbyFeatures,
   PositionInspection,
   ReplayProfile,
   SelectedDataFile,
+  StoredIgcLog,
   TerrainStatus,
   TerrainSubscription,
   TopicListener,
@@ -355,6 +358,30 @@ export class TauriClient implements UpdraftClient {
 
   setDebugAudio(enabled: boolean): Promise<void> {
     return invoke('set_debug_audio', { enabled });
+  }
+
+  subscribeIgcLogStatus(
+    onUpdate: (status: IgcLogStatus) => void,
+    onError: (error: unknown) => void,
+  ): IgcLogSubscription {
+    return subscribeStatus(
+      'subscribe_igc_log_status',
+      'unsubscribe_igc_log_status',
+      onUpdate,
+      onError,
+    );
+  }
+
+  listIgcLogs(): Promise<StoredIgcLog[]> {
+    return invoke('list_igc_logs');
+  }
+
+  stopIgcLog(): Promise<void> {
+    return this.#invoke('stop_igc_log');
+  }
+
+  showIgcLogInFolder(name: string): Promise<void> {
+    return invoke('show_igc_log_in_folder', { name });
   }
 
   listDebugRecordings(): Promise<DebugRecordingFile[]> {

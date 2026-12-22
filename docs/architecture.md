@@ -70,7 +70,8 @@ The core also owns the rules and the text of the [IGC log](product/igc-log.md). 
 sentences and the pressure altitude of the selected sources. It has a second takeoff and landing
 detection of its own, and it does not read the flight recording. It emits the text of the files as
 effects. The driver of normal mode enables the logger with the `EnableIgcLog` input on desktop. All other cores have no logger, so the data of a
-replay cannot reach a file. After a restart, this input also contains the last file when it has no end.
+replay cannot reach a file. After a restart, this input also contains the last file when it has no end
+or when the pilot stopped it.
 The logger passes the fixes of the file through its detection again, so no other state is stored.
 
 The circling detection and the circling wind of the sensor fusion are separate,
@@ -175,6 +176,9 @@ The shell stores the IGC logs as files, and not in `state.sqlite`. The driver on
 queue, and a thread of its own writes the files. This thread selects the flight number with a
 function of the core when it creates a file, because a second app instance can write to the same folder.
 It locks the open file, so at startup another instance does not continue it.
+The thread also publishes the takeoff of the open log and the last write error. This status and the list of the
+files do not depend on the mode, so the webview also gets them during a replay. The core does not know the
+names of the files or the write errors.
 
 Transport workers send bytes and connection state back through the driver.
 The core decides which configured transports should be active. The shell owns

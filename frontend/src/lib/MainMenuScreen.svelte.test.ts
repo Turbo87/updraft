@@ -17,6 +17,7 @@ const props = {
   onOpenQnh: () => {},
   onOpenWeather: () => {},
   onOpenReplay: () => {},
+  showFlights: true,
   onNewFlight: () => {},
 };
 
@@ -40,6 +41,9 @@ describe('MainMenuScreen.svelte', () => {
       .element(page.getByRole('link', { name: 'D-0008 LS 8, 18 m' }))
       .toHaveAttribute('href', '/aircraft');
     await expect
+      .element(page.getByRole('link', { name: 'Flights' }))
+      .toHaveAttribute('href', '/flights');
+    await expect
       .element(page.getByRole('link', { name: 'Pilot Otto' }))
       .toHaveAttribute('href', '/pilot');
     await expect
@@ -53,7 +57,13 @@ describe('MainMenuScreen.svelte', () => {
       .toHaveAttribute('href', '/about');
     expect(
       page.getByRole('navigation', { name: 'Main menu' }).element().querySelectorAll('a'),
-    ).toHaveLength(13);
+    ).toHaveLength(14);
+  });
+
+  it('hides the flights on a platform without IGC logs', async () => {
+    render(MainMenuScreen, { ...props, showFlights: false });
+    await expect.element(page.getByRole('link', { name: 'Replay' })).toBeVisible();
+    await expect.element(page.getByRole('link', { name: 'Flights' })).not.toBeInTheDocument();
   });
 
   it('warns when the takeoff mass is too high', async () => {

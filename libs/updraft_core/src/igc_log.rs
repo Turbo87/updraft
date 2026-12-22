@@ -15,13 +15,16 @@ use updraft_nmea::Message;
 use updraft_units::{Length, MslAltitude, PressureAltitude, Speed};
 
 mod file;
+mod flight_times;
 mod held_fix;
-mod open_log;
+mod last_log;
 
 pub use file::{
     HeaderNames, IgcLogFile, IgcLogStart, IgcRecorder, IgcSerialId, InvalidIgcSerialId,
+    igc_log_date,
 };
-pub use open_log::{OpenIgcLog, UnusableIgcLog};
+pub use flight_times::IgcFlightTimes;
+pub use last_log::{LastIgcLog, UnusableIgcLog};
 
 // All times are in milliseconds.
 
@@ -71,6 +74,8 @@ pub struct IgcLogger {
     open_file: Option<OpenFile>,
     /// Whether the last fix is from a file of an earlier app start. The pause is then not known yet.
     is_restored: bool,
+    /// Whether the pilot stopped the last file in flight. The next file then needs a landing.
+    is_stopped: bool,
     /// The writes that the shell has not received yet.
     writes: Vec<IgcLogWrite>,
 }
@@ -87,6 +92,7 @@ struct OpenFile {
 enum End {
     Landing(UtcInstant),
     LongPause,
+    Stopped,
 }
 
 impl IgcLogger {
@@ -101,12 +107,14 @@ impl IgcLogger {
             detection: FlightStateDetection::default(),
             open_file: None,
             is_restored: false,
+            is_stopped: false,
             writes: Vec::new(),
         }
     }
 
-    /// Continues a file of an earlier app start. The pause ends with the first accepted fix.
-    pub fn restore(&mut self, log: OpenIgcLog, at: Timestamp) {
+    /// Continues with the last file of an earlier app start, or with its stop in flight. The pause ends
+    /// with the first accepted fix.
+    pub fn restore(&mut self, log: LastIgcLog, at: Timestamp) {
         let mut file = OpenFile {
             has_valid_fix: log.has_blind_flying_event,
             takeoff: None,
@@ -120,9 +128,16 @@ impl IgcLogger {
         if log.ends_with_takeoff {
             file.takeoff = self.takeoff();
         }
-        self.open_file = Some(file);
         self.is_restored = true;
-        self.record_takeoff();
+        if log.is_open {
+            self.open_file = Some(file);
+            self.record_takeoff();
+            return;
+        }
+        self.is_stopped = self.is_stop_in_flight();
+        if !self.is_stopped {
+            self.forget_flight();
+        }
     }
 
     /// Adds a sentence of a device.
@@ -164,6 +179,31 @@ impl IgcLogger {
             }
         }
         std::mem::take(&mut self.writes)
+    }
+
+    /// Ends the open file with all fixes that arrived.
+    pub fn stop(&mut self) {
+        if self.open_file.is_none() {
+            return;
+        }
+        while let Some(fix) = self.held.take() {
+            self.release(&fix);
+        }
+        // A fix after a long pause can already end the file.
+        if self.open_file.is_some() {
+            self.is_stopped = self.is_stop_in_flight();
+            self.end(End::Stopped);
+        }
+    }
+
+    /// Returns whether a stop after the last fix is a stop in flight.
+    ///
+    /// The app can exit before it confirms a landing. The next flight needs a file, so a provisional
+    /// landing is sufficient after a restart.
+    fn is_stop_in_flight(&self) -> bool {
+        let airborne = self.detection.state().airborne;
+        let is_on_ground = airborne.is_some_and(|it| !it.value);
+        self.landing().is_none() && !(self.is_restored && is_on_ground)
     }
 
     /// Returns the UTC that a fix which arrives at `at` should have.
@@ -221,12 +261,21 @@ impl IgcLogger {
     }
 
     fn record(&mut self, fix: LogFix) {
+        // The next takeoff clears the landing, and a new file has no fixes from before the landing.
+        if let Some(landing) = self.landing().filter(|_| self.open_file.is_none()) {
+            let is_old = |it: &mut LogFix| it.utc < landing;
+            while self.memory.pop_front_if(is_old).is_some() {}
+        }
         self.remember(fix);
         if let Some(file) = &mut self.open_file {
             let lines = file.lines(&fix);
             self.writes.push(IgcLogWrite::Append(lines));
-        } else if self.is_airborne() {
-            self.start(fix.utc);
+        } else {
+            match self.confirmed_airborne() {
+                Some(true) if !self.is_stopped => self.start(fix.utc),
+                Some(false) => self.is_stopped = false,
+                _ => {}
+            }
         }
         self.record_takeoff();
     }
@@ -240,23 +289,29 @@ impl IgcLogger {
         self.detection.observe(&sample(&fix, vertical_speed));
     }
 
-    fn is_airborne(&self) -> bool {
-        let airborne = self.detection.state().airborne;
-        airborne.is_some_and(|it| it.value && it.status == FlightStateStatus::Confirmed)
+    /// Returns whether the glider is in the air, or `None` while this is unknown or provisional.
+    fn confirmed_airborne(&self) -> Option<bool> {
+        let airborne = self.detection.state().airborne?;
+        (airborne.status == FlightStateStatus::Confirmed).then_some(airborne.value)
     }
 
-    /// Starts a file with the fixes of the last [`LEAD_IN`]. The fixes before the first valid one are
-    /// not useful.
+    /// Starts a file with the fixes of the last [`LEAD_IN`] and the takeoff. The fixes before the first
+    /// valid one are not useful.
     fn start(&mut self, now: UtcInstant) {
         let is_old = |fix: &LogFix| milliseconds(fix.utc, now) > LEAD_IN;
         let oldest = self.memory.partition_point(is_old);
         let first_valid = self.memory.range(oldest..).position(LogFix::is_valid);
         let first = oldest + first_valid.unwrap_or(0);
-        let mut file = OpenFile::default();
+        let mut file = OpenFile {
+            takeoff: self.takeoff(),
+            ..OpenFile::default()
+        };
         let records = self.memory.range(first..).map(|fix| file.lines(fix));
-        let records = records.collect();
+        let mut records: String = records.collect();
+        records.extend(file.takeoff.map(takeoff_line));
         let (recorder, names) = (self.recorder.clone(), self.names.clone());
-        let start = IgcLogStart::new(recorder, names, &self.memory[first], records);
+        let first = &self.memory[first];
+        let start = IgcLogStart::new(recorder, names, file.takeoff, first, records);
         self.writes.push(IgcLogWrite::Start(start));
         self.open_file = Some(file);
     }
@@ -267,6 +322,12 @@ impl IgcLogger {
         takeoff.map(UtcInstant::from_unix_milliseconds)
     }
 
+    /// Returns the confirmed landing after the last takeoff.
+    fn landing(&self) -> Option<UtcInstant> {
+        let landing = self.detection.state().landing;
+        landing.map(UtcInstant::from_unix_milliseconds)
+    }
+
     /// Adds a new confirmed takeoff to the open file.
     fn record_takeoff(&mut self) {
         let takeoff = self.takeoff();
@@ -275,17 +336,14 @@ impl IgcLogger {
             && file.takeoff != takeoff
         {
             file.takeoff = takeoff;
-            let line = comment(&format!("TAKEOFF:{}", time_of_day(utc)));
-            self.writes.push(IgcLogWrite::Append(line));
+            self.writes.push(IgcLogWrite::Append(takeoff_line(utc)));
         }
     }
 
     /// Returns the reason when the file or the memory ends at `now` without another fix.
     fn end_at(&self, now: UtcInstant) -> Option<End> {
         let newest = self.memory.back()?;
-        let landing = self.detection.state().landing;
-        if let Some(landing) = landing.filter(|_| self.open_file.is_some()) {
-            let landing = UtcInstant::from_unix_milliseconds(landing);
+        if let Some(landing) = self.landing().filter(|_| self.open_file.is_some()) {
             let distance = |fix: &LogFix| fix.position.haversine_distance(newest.position);
             let is_far = |fix: &&LogFix| distance(fix).as_meters() > STANDSTILL_RADIUS;
             let moved = self.memory.iter().rev().find(is_far);
@@ -303,14 +361,18 @@ impl IgcLogger {
             let reason = match end {
                 End::Landing(utc) => format!("LANDING,{}", time_of_day(utc)),
                 End::LongPause => "LONG PAUSE".to_owned(),
+                End::Stopped => "STOPPED".to_owned(),
             };
             let line = comment(&format!("END:{reason}"));
             self.writes.push(IgcLogWrite::Append(line));
             self.writes.push(IgcLogWrite::End);
         }
+        if matches!(end, End::LongPause) {
+            self.is_stopped = false;
+        }
         // After a restart, the glider can already fly again. The old landing would then give a false
-        // takeoff.
-        if matches!(end, End::LongPause) || self.is_restored {
+        // takeoff. A stop in flight has no landing, and it needs the last fix to measure the pause.
+        if matches!(end, End::LongPause) || self.is_restored && !self.is_stopped {
             self.forget_flight();
         }
     }
@@ -330,6 +392,10 @@ impl OpenFile {
         let event = is_first_valid.then(|| fix.blind_flying_line());
         event.unwrap_or_default() + &fix.line()
     }
+}
+
+fn takeoff_line(utc: UtcInstant) -> String {
+    comment(&format!("TAKEOFF:{}", time_of_day(utc)))
 }
 
 /// Returns the values for the detection.

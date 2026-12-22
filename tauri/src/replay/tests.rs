@@ -5,6 +5,7 @@ use crate::debug_recording::DebugRecorder;
 use crate::driver::{DriverHandle, StoredState};
 use crate::file_picker::{FileBytesPicker, FileBytesPickerFuture, OnRead};
 use crate::flight_recording::FlightRecordingPath;
+use crate::igc_log::tests::{recorder, sentences};
 use crate::navigation::NavigationFile;
 use crate::ogn::OgnService;
 use crate::pinned_targets::PinnedTargetsFile;
@@ -18,13 +19,14 @@ use claims::{
     assert_some_eq,
 };
 use serde_json::{Value, json};
+use std::assert_matches;
 use std::collections::VecDeque;
 use std::sync::mpsc;
 use std::time::Duration;
 use tauri::Manager as _;
 use tauri::http::StatusCode;
 use tauri::test::MockRuntime;
-use updraft_core::{AircraftProfiles, Qnh, SetQnh, SettingsSnapshot, Topic};
+use updraft_core::{AircraftProfiles, Bytes, IgcLogWrite, Qnh, SetQnh, SettingsSnapshot, Topic};
 use updraft_units::Pressure;
 use uuid::Uuid;
 
@@ -70,6 +72,8 @@ struct TestApp {
     messages: mpsc::Receiver<Value>,
     /// The aircraft, pilots, and settings that the app saves.
     saved: mpsc::Receiver<Value>,
+    /// The writes for the IGC files.
+    igc_log: mpsc::Receiver<IgcLogWrite>,
     /// The directory of the files with the task and the targets.
     files: tempfile::TempDir,
 }
@@ -128,9 +132,15 @@ impl TestApp {
         let (save, saved) = mpsc::channel();
         let state = StoredState {
             aircraft: aircraft(),
+            igc_recorder: Some(recorder()),
             ..StoredState::default()
         };
-        let normal = Driver::spawn(state, callbacks(save), Duration::from_millis(100));
+        let (write_igc_log, igc_log) = mpsc::channel();
+        let callbacks = Callbacks {
+            write_igc_log: Box::new(move |write| drop(write_igc_log.send(write))),
+            ..callbacks(save)
+        };
+        let normal = Driver::spawn(state, callbacks, Duration::from_millis(100));
         let picker = Picker::default();
         let files = assert_ok!(tempfile::tempdir());
         let recorder = DebugRecorder::spawn(files.path().to_owned(), "Updraft".to_owned());
@@ -186,6 +196,7 @@ impl TestApp {
             picker,
             messages,
             saved,
+            igc_log,
             files,
         };
         app.load_page();
@@ -284,6 +295,27 @@ async fn replay_starts_with_the_setup_of_normal_mode_and_plays() {
     let longitudes: Vec<_> = longitudes.collect();
     assert_eq!(longitudes.len(), 2);
     assert_eq!(longitudes[0], first);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn only_the_data_of_normal_mode_gets_an_igc_file() {
+    let app = TestApp::new(Terrain::default());
+    let flight: Vec<_> = sentences(60).collect();
+    let device = AddExternalDevice::new(ConnectionSpec::tcp("127.0.0.1", 4353));
+    let device = assert_ok!(app.normal.send(device).await);
+
+    assert_ok!(app.open("Flight.nmea", flight.concat()));
+    app.next_state(1);
+    app.seek(1, START + 59_000);
+    let state = app.next_state(1);
+    assert_eq!(value(&state, "flightState")["airborne"]["value"], true);
+    assert_err!(app.igc_log.try_recv());
+
+    for data in flight {
+        assert_ok!(app.normal.send(Bytes::new(device, data)).await);
+    }
+    let write = assert_ok!(app.igc_log.recv_timeout(PATIENCE));
+    assert_matches!(write, IgcLogWrite::Start(_));
 }
 
 #[tokio::test(flavor = "multi_thread")]

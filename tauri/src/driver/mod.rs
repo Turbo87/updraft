@@ -8,10 +8,11 @@ use std::{
 use tokio::runtime::Handle;
 use tokio::sync::{mpsc, oneshot};
 use updraft_core::{
-    AircraftProfiles, AirspaceState, ConnectionSpec, Core, Effect, ExternalDeviceId, IgcLogWrite,
-    Input, NavigationElevation, Pilots, PinnedTargetElevation, RecordedSample, ReplayStatus,
-    RestartWithSetup, RestoreRecording, RestoreValuesOfTheDay, Sample, SettingsSnapshot,
-    StoredSample, TerrainElevation, Timestamp, Topic, Update, UtcInstant, UtcTick, ValuesOfTheDay,
+    AircraftProfiles, AirspaceState, ConnectionSpec, Core, Effect, EnableIgcLog, ExternalDeviceId,
+    IgcLogWrite, IgcRecorder, Input, NavigationElevation, Pilots, PinnedTargetElevation,
+    RecordedSample, ReplayStatus, RestartWithSetup, RestoreRecording, RestoreValuesOfTheDay,
+    Sample, SettingsSnapshot, StoredSample, TerrainElevation, Timestamp, Topic, Update, UtcInstant,
+    UtcTick, ValuesOfTheDay,
 };
 
 /// Receives every emitted topic. Returns `false` once its consumer is
@@ -55,6 +56,8 @@ pub struct StoredState {
     /// `None` without usable stored values.
     pub values_of_the_day: Option<ValuesOfTheDay>,
     pub recording: StoredRecording,
+    /// The values for the headers of the IGC files, or `None` when the app writes no IGC files.
+    pub igc_recorder: Option<IgcRecorder>,
 }
 
 #[cfg(test)]
@@ -68,6 +71,7 @@ impl Default for StoredState {
             airspace: AirspaceState::none_at_startup(),
             values_of_the_day: None,
             recording: StoredRecording::default(),
+            igc_recorder: None,
         }
     }
 }
@@ -611,6 +615,7 @@ impl Driver {
             airspace,
             values_of_the_day,
             recording,
+            igc_recorder,
         } = state;
         let (sender, receiver) = mpsc::unbounded_channel();
         let handle = DriverHandle { messages: sender };
@@ -633,6 +638,9 @@ impl Driver {
                 utc,
             };
             state.apply(restore, at);
+            if let Some(recorder) = igc_recorder {
+                state.apply(EnableIgcLog(recorder), at);
+            }
             state.apply(updraft_core::Start, at);
             Self::run(state, clock, receiver).await;
         };

@@ -1,0 +1,299 @@
+use super::*;
+use claims::{assert_err, assert_none, assert_ok, assert_some};
+use std::assert_matches;
+use tracing_test::traced_test;
+use updraft_core::{
+    AddExternalDevice, Bytes, ConnectionSpec, Core, Effect, EnableIgcLog, Input, SettingsSnapshot,
+    Tick, Timestamp,
+};
+use updraft_replay::Replay;
+
+const PATIENCE: Duration = Duration::from_secs(5);
+const FIRST: &str = "2026-01-01-XUP-K7M2QX-01.igc";
+const SECOND: &str = "2026-01-01-XUP-K7M2QX-02.igc";
+
+pub(crate) fn recorder() -> IgcRecorder {
+    IgcRecorder {
+        serial_id: assert_ok!(IgcSerialId::try_from("K7M2QX".to_owned())),
+        app_version: "1.2.3".to_owned(),
+    }
+}
+
+/// Returns the sentences of a glider in flight, one element for each second after 12:00:00.
+pub(crate) fn sentences(seconds: u32) -> impl Iterator<Item = String> {
+    (0..seconds).map(|second| {
+        let time = format!("12{:02}{:02}.00", second / 60, second % 60);
+        let position = format!("50{:06.3},N,00611.160,E", f64::from(second) * 0.02);
+        format!(
+            "$GPRMC,{time},A,{position},,,010126,,,A\r\n\
+             $GPGGA,{time},{position},1,08,1.0,1000.0,M,,M,,\r\n"
+        )
+    })
+}
+
+/// Returns the writes of the core for a flight of 1 minute that ends with a long pause.
+fn flight() -> Vec<IgcLogWrite> {
+    fn writes(core: &mut Core, input: impl Input, seconds: u64) -> Vec<IgcLogWrite> {
+        let effects = core.apply(input, Timestamp::from_millis(seconds * 1_000));
+        let effects = effects.effects.into_iter();
+        let writes = effects.filter_map(|effect| match effect {
+            Effect::IgcLog(write) => Some(write),
+            _ => None,
+        });
+        writes.collect()
+    }
+
+    let mut core = Core::new(SettingsSnapshot::default());
+    core.apply(EnableIgcLog(recorder()), Timestamp::default());
+    let device = AddExternalDevice::new(ConnectionSpec::tcp("127.0.0.1", 4353));
+    let device = core.apply(device, Timestamp::default()).response;
+    let mut flight = Vec::new();
+    for (second, data) in (0..).zip(sentences(60)) {
+        flight.extend(writes(&mut core, Bytes::new(device, data), second));
+    }
+    flight.extend(writes(&mut core, Tick, 4 * 3_600));
+    assert_matches!(flight[0], IgcLogWrite::Start(_));
+    assert_eq!(flight.last(), Some(&IgcLogWrite::End));
+    flight
+}
+
+/// Returns the complete text of [`flight()`] for a new folder.
+fn flight_text() -> String {
+    let texts = flight().into_iter().map(|write| match write {
+        IgcLogWrite::Start(start) => assert_some!(start.file([])).text,
+        IgcLogWrite::Append(text) => text,
+        IgcLogWrite::End => String::new(),
+    });
+    texts.collect()
+}
+
+fn flight_start() -> IgcLogStart {
+    match flight().remove(0) {
+        IgcLogWrite::Start(start) => start,
+        write => panic!("a flight should begin with a start, got {write:?}"),
+    }
+}
+
+fn read(directory: &Path, name: &str) -> String {
+    assert_ok!(std::fs::read_to_string(directory.join(name)))
+}
+
+fn names(directory: &Path) -> Vec<String> {
+    let mut names = assert_ok!(file_names(directory));
+    names.sort();
+    names
+}
+
+fn wait_until(condition: impl Fn() -> bool) {
+    let deadline = Instant::now() + PATIENCE;
+    while !condition() {
+        assert!(
+            Instant::now() < deadline,
+            "the condition should become true"
+        );
+        std::thread::sleep(Duration::from_millis(5));
+    }
+}
+
+#[tokio::test]
+async fn each_flight_gets_a_file_with_its_text() {
+    let directory = assert_ok!(tempfile::tempdir());
+    let directory = directory.path().join("igc-logs");
+    let writer = assert_ok!(IgcLogWriter::spawn(directory.clone(), SYNC_INTERVAL));
+    for write in flight().into_iter().chain(flight()) {
+        writer.write(write);
+    }
+    writer.flush_before_exit().await;
+
+    assert_eq!(names(&directory), [FIRST, SECOND]);
+    assert_eq!(read(&directory, FIRST), flight_text());
+    let second = flight_text().replace("DATE:010126,01", "DATE:010126,02");
+    assert_eq!(read(&directory, SECOND), second);
+}
+
+#[test]
+fn open_file_already_has_each_line() {
+    let directory = assert_ok!(tempfile::tempdir());
+    let writer = IgcLogWriter::spawn(directory.path().to_owned(), SYNC_INTERVAL);
+    let writer = assert_ok!(writer);
+    let mut writes = flight();
+    writes.truncate(10);
+    for write in writes {
+        writer.write(write);
+    }
+
+    let lines = |text: &str| text.lines().filter(|line| line.starts_with('B')).count();
+    let path = directory.path().join(FIRST);
+    let expected = lines(&assert_some!(flight_start().file([])).text) + 9;
+    wait_until(|| std::fs::read_to_string(&path).is_ok_and(|text| lines(&text) == expected));
+}
+
+#[test]
+fn existing_files_are_never_overwritten() {
+    let directory = assert_ok!(tempfile::tempdir());
+    assert_ok!(std::fs::write(directory.path().join(FIRST), "other"));
+
+    // The list is older than the file of the other app instance.
+    let created = assert_ok!(create(directory.path(), &flight_start(), Vec::new()));
+
+    let (_, text) = assert_some!(created);
+    assert!(text.contains("DATE:010126,02"));
+    assert_eq!(read(directory.path(), FIRST), "other");
+    assert_eq!(names(directory.path()), [FIRST, SECOND]);
+}
+
+#[test]
+fn log_after_the_last_flight_number_is_not_created() {
+    let directory = assert_ok!(tempfile::tempdir());
+    let names = vec!["2026-01-01-XUP-K7M2QX-99.igc".to_owned()];
+    assert_none!(assert_ok!(create(directory.path(), &flight_start(), names)));
+}
+
+#[test]
+#[traced_test]
+fn flights_are_stored_in_order_when_the_folder_becomes_usable() {
+    let directory = assert_ok!(tempfile::tempdir());
+    let folder = directory.path().join("igc-logs");
+    // A file with the name of the folder prevents the folder.
+    assert_ok!(std::fs::write(&folder, ""));
+    let writer = IgcLogWriter::spawn(folder.clone(), Duration::from_millis(50));
+    let writer = assert_ok!(writer);
+
+    let first = flight();
+    let (start, rest) = assert_some!(first.split_first());
+    writer.write(start.clone());
+    wait_until(|| logs_contain("Could not store the IGC log"));
+    for write in rest.iter().cloned().chain(flight()) {
+        writer.write(write);
+    }
+    assert_ok!(std::fs::remove_file(&folder));
+
+    let second = folder.join(SECOND);
+    wait_until(|| std::fs::read_to_string(&second).is_ok_and(|text| text.ends_with("PAUSE\r\n")));
+    wait_until(|| logs_contain("Resumed storing the IGC log"));
+    assert_eq!(read(&folder, FIRST), flight_text());
+    logs_assert(|lines| {
+        let failures = lines.iter().filter(|line| line.contains("Could not store"));
+        match failures.count() {
+            1 => Ok(()),
+            count => Err(format!("{count} failures are in the log")),
+        }
+    });
+}
+
+#[test]
+fn replay_reads_a_file_without_a_warning() {
+    let replay = assert_ok!(Replay::from_igc(flight_text().into_bytes()));
+
+    assert_eq!(replay.warnings(), [""; 0]);
+    let fixes = replay.events().iter().filter(|event| event.has_fix());
+    assert_eq!(fixes.count(), 60);
+}
+
+/// A file on a disk with limited space.
+struct FullDisk {
+    file: File,
+    free: usize,
+    can_truncate: bool,
+}
+
+impl Write for FullDisk {
+    fn write(&mut self, data: &[u8]) -> io::Result<usize> {
+        if self.free == 0 {
+            return Err(ErrorKind::StorageFull.into());
+        }
+        let written = self.file.write(&data[..data.len().min(self.free)])?;
+        self.free -= written;
+        Ok(written)
+    }
+
+    fn flush(&mut self) -> io::Result<()> {
+        self.file.flush()
+    }
+}
+
+impl Seek for FullDisk {
+    fn seek(&mut self, position: SeekFrom) -> io::Result<u64> {
+        self.file.seek(position)
+    }
+}
+
+impl Storage for FullDisk {
+    fn set_len(&mut self, length: u64) -> io::Result<()> {
+        if !self.can_truncate {
+            return Err(ErrorKind::PermissionDenied.into());
+        }
+        File::set_len(&self.file, length)
+    }
+
+    fn sync(&mut self) -> io::Result<()> {
+        self.file.sync_data()
+    }
+}
+
+#[test]
+fn partial_line_is_removed_before_the_next_attempt() {
+    for can_truncate in [true, false] {
+        let directory = assert_ok!(tempfile::tempdir());
+        let path = directory.path().join(FIRST);
+        let mut file = LogFile::new(FullDisk {
+            file: assert_ok!(File::create_new(&path)),
+            free: 10,
+            can_truncate,
+        });
+
+        assert_ok!(file.append(b"first\r\n"));
+        assert_err!(file.append(b"second\r\n"));
+        let expected = if can_truncate {
+            "first\r\n"
+        } else {
+            "first\r\nsec"
+        };
+        assert_eq!(read(directory.path(), FIRST), expected);
+
+        file.file.free = 100;
+        file.file.can_truncate = true;
+        assert_ok!(file.append(b"second\r\nthird\r\n"));
+        assert_eq!(
+            read(directory.path(), FIRST),
+            "first\r\nsecond\r\nthird\r\n"
+        );
+    }
+}
+
+#[test]
+fn serial_id_stays_after_a_restart() {
+    let directory = assert_ok!(tempfile::tempdir());
+    let directory = directory.path().join("igc-logs");
+    let first = serial_id(&directory);
+
+    assert_eq!(serial_id(&directory), first);
+    assert_eq!(read(&directory, SERIAL_ID_FILE), first.as_str());
+}
+
+#[test]
+#[traced_test]
+fn unusable_serial_id_is_replaced() {
+    let directory = assert_ok!(tempfile::tempdir());
+    for stored in [&b""[..], b"k7m2qx", b"\xff\xff\xff"] {
+        assert_ok!(std::fs::write(
+            directory.path().join(SERIAL_ID_FILE),
+            stored
+        ));
+        let id = serial_id(directory.path());
+        assert_eq!(read(directory.path(), SERIAL_ID_FILE), id.as_str());
+    }
+    assert!(logs_contain("Replacing the IGC serial ID"));
+}
+
+#[test]
+#[traced_test]
+fn serial_id_that_cannot_be_stored_is_still_usable() {
+    let directory = assert_ok!(tempfile::tempdir());
+    let file = directory.path().join("file");
+    assert_ok!(std::fs::write(&file, ""));
+
+    serial_id(&file.join("igc-logs"));
+
+    assert!(logs_contain("the IGC serial ID"));
+}

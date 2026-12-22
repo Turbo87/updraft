@@ -27,6 +27,7 @@ mod file_picker;
 mod flarmnet;
 mod flight_recording;
 mod http;
+mod igc_log;
 mod inspection;
 mod internal_gps;
 #[cfg(any(target_os = "android", test))]
@@ -233,6 +234,12 @@ fn manage_state<R: tauri::Runtime>(
     let contest_elevation = elevations.sampler();
 
     let recorder = debug_recording::set_up(app, data_directory)?;
+    let (igc_recorder, write_igc_log): (_, driver::WriteIgcLogFn) = if cfg!(desktop) {
+        let (recorder, writer) = igc_log::set_up(app, data_directory)?;
+        (Some(recorder), Box::new(move |write| writer.write(write)))
+    } else {
+        (None, Box::new(|_| {}))
+    };
 
     let (handle, contest_worker) = {
         let app_handle = app.handle().clone();
@@ -249,6 +256,7 @@ fn manage_state<R: tauri::Runtime>(
                 airspace,
                 values_of_the_day,
                 recording,
+                igc_recorder,
             },
             driver::Callbacks {
                 open: Box::new(move |device_id, spec, position, handle| {
@@ -263,7 +271,7 @@ fn manage_state<R: tauri::Runtime>(
                     score(write);
                     record(write);
                 }),
-                write_igc_log: Box::new(|_| {}),
+                write_igc_log,
                 elevations,
             },
             std::time::Duration::from_millis(100),
@@ -541,6 +549,7 @@ mod tests {
             enroute::commands::DownloadCommands,
             file_picker::FileBytesPickerState,
             flight_recording::FlightRecordingPath,
+            igc_log::IgcLogWriter,
             navigation::NavigationFile,
             pinned_targets::PinnedTargetsFile,
             quit::Quit,

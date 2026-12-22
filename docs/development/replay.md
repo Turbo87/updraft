@@ -66,7 +66,8 @@ The conversion can produce RMC, GGA, PGRMZ, LXWP0, LXWP1, PLXVS, and PCAID
 sentences. PCAID contains the unchanged value of the `ENL` extension.
 Available IGC fields determine which values appear. Unsupported records do not
 produce replay data. Invalid mapped records and fields produce warnings when a
-usable replay can continue.
+usable replay can continue. An extension value of only `?` characters is not
+available. The conversion omits it without a warning.
 
 When the file does not declare the `GSP` or `TRT` extension, the conversion
 derives the missing ground speed or track. It uses the straight line between the

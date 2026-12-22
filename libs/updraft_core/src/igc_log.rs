@@ -7,8 +7,8 @@ use crate::connection::ExternalDeviceId;
 use crate::flight_state::FlightStateDetection;
 use crate::ownship::{Selected, Timed};
 use crate::time::Timestamp;
-use crate::{FlightStateStatus, Sample, StoredSample, UtcInstant};
-use file::{LogFix, comment, time_of_day, unix_seconds};
+use crate::{FlightStateStatus, Sample, StoredSample, Task, UtcInstant};
+use file::{LogFix, comment, declaration, time_of_day, unix_seconds};
 use held_fix::{HOLD_TIME, HeldFix, HeldFixes};
 use std::collections::VecDeque;
 use std::time::Duration;
@@ -71,6 +71,8 @@ pub struct IgcLogger {
     recorder: IgcRecorder,
     /// The names for the next new file.
     names: HeaderNames,
+    /// The task that the next new file declares.
+    task: Task,
     held: HeldFixes,
     /// The pressure altitudes of the last [`PRESSURE_ALTITUDE_AGE`].
     pressure_altitudes: VecDeque<Selected<PressureAltitude>>,
@@ -114,6 +116,7 @@ impl IgcLogger {
         Self {
             recorder,
             names: HeaderNames::default(),
+            task: Task::default(),
             held: HeldFixes::default(),
             pressure_altitudes: VecDeque::new(),
             next_fix_due: Timestamp::default(),
@@ -183,9 +186,14 @@ impl IgcLogger {
 
     /// Applies the rules that depend on time, and returns the new writes for the shell.
     ///
-    /// The header of a file that starts now gets `names`. An open file keeps its header.
-    pub fn advance(&mut self, at: Timestamp, names: HeaderNames) -> Vec<IgcLogWrite> {
+    /// A file that starts now gets `names` in its header and declares `task`. An open file does not
+    /// change.
+    pub fn advance(&mut self, at: Timestamp, names: HeaderNames, task: &Task) -> Vec<IgcLogWrite> {
         self.names = names;
+        // Each input calls this, so it does not copy the same route again.
+        if self.task != *task {
+            self.task = task.clone();
+        }
         while self.release_next(at, HOLD_TIME) {}
         let end = |logger: &Self| logger.end_at(logger.expected_utc(at)?);
         if end(self).is_some() {
@@ -399,8 +407,10 @@ impl IgcLogger {
         (airborne.status == FlightStateStatus::Confirmed).then_some(airborne.value)
     }
 
-    /// Starts a file with the records of the last [`LEAD_IN`] and the takeoff. The records before the
-    /// first valid fix are not useful. Without a valid one, the file starts with the first fix.
+    /// Starts a file with the task, the records of the last [`LEAD_IN`], and the takeoff.
+    ///
+    /// The records before the first valid fix are not useful. Without a valid one, the file starts
+    /// with the first fix.
     fn start(&mut self, now: UtcInstant) {
         let is_old = |fix: &LogFix| milliseconds(fix.utc, now) > LEAD_IN;
         let oldest = self.memory.partition_point(is_old);
@@ -412,8 +422,8 @@ impl IgcLogger {
             takeoff: self.takeoff(),
             ..OpenFile::default()
         };
-        let records = self.memory.range(first..).map(|fix| file.lines(fix));
-        let mut records: String = records.collect();
+        let mut records = declaration(&self.task, self.memory[first].utc);
+        records.extend(self.memory.range(first..).map(|fix| file.lines(fix)));
         records.extend(file.takeoff.map(takeoff_line));
         let (recorder, names) = (self.recorder.clone(), self.names.clone());
         let first = &self.memory[first];

@@ -37,7 +37,7 @@ impl Core {
             return Vec::new();
         };
         let names = HeaderNames::new(self.pilots.active(), self.aircraft.active_aircraft());
-        let writes = logger.advance(at, names).into_iter();
+        let writes = logger.advance(at, names, self.task.route()).into_iter();
         writes.map(Effect::IgcLog).collect()
     }
 }

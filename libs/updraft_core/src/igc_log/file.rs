@@ -1,10 +1,11 @@
 //! The name and the text of an IGC file.
 
 use crate::ownship::{Selected, SourceId};
-use crate::{Aircraft, Pilot, UtcInstant};
+use crate::{Aircraft, NavigationTarget, Pilot, Task, TaskPoint, UtcInstant};
 use igcfile::{
-    ARecord, AltitudeDatum, BRecord, ERecord, ExtensionRecord, Extensions, FlightDate, HRecord,
-    HSource, HValue, LRecord, Line, Record, Text, Tlc, Writer, split_latitude, split_longitude,
+    ARecord, AltitudeDatum, BRecord, CRecord, ERecord, ExtensionRecord, Extensions, FlightDate,
+    HRecord, HSource, HValue, LRecord, Line, Record, TaskDeclaration, Text, Tlc, Writer,
+    split_latitude, split_longitude,
 };
 use std::sync::Arc;
 use time::{Date, Month, OffsetDateTime, UtcDateTime};
@@ -18,10 +19,13 @@ pub(super) const BLIND_FLYING: Tlc = Tlc::new(*b"BFI");
 /// The highest flight number that the header can contain.
 const MAX_FLIGHT_NUMBER: u8 = 99;
 
+/// The highest number of turnpoints that a declaration can contain.
+const MAX_TURNPOINTS: usize = 99;
+
 /// The altitudes in meters that a `B` record can contain.
 const ALTITUDES: std::ops::RangeInclusive<f64> = -9_999. ..=32_767.;
 
-/// The years that the two digits of the flight date can show.
+/// The years that the two digits of a date can show.
 const YEARS: std::ops::RangeInclusive<i32> = 1993..=2092;
 
 /// Identifies one installation of Updraft in the names and headers of its IGC files.
@@ -254,6 +258,60 @@ fn header(
     lines.map(move |(name, value)| HRecord::new(source, Some(text(name)), value))
 }
 
+/// Returns the lines that declare a task, or no text when it has fewer than two points.
+///
+/// Without a time that the record can contain, the declaration has the time of the first fix.
+///
+/// The names have no `START`, `TURN`, or `FINISH` before them. The IGC specification shows these
+/// words, but flight recorders do not write them, and other programs would show them as a part of the
+/// name.
+pub(super) fn declaration(task: &Task, first_fix: UtcInstant) -> String {
+    let points: Vec<_> = task.points.iter().filter_map(declared_point).collect();
+    let [start, turnpoints @ .., finish] = &points[..] else {
+        return String::new();
+    };
+    let turnpoints = &turnpoints[..turnpoints.len().min(MAX_TURNPOINTS)];
+    let changed_at = task.changed_at.and_then(record_date_time);
+    let declared_at = changed_at.unwrap_or_else(|| date_time(first_fix));
+    let declaration = TaskDeclaration {
+        date: declared_at.date().try_into().expect("the year fits"),
+        time: declared_at.time().into(),
+        flight_date: None,
+        task_number: 1,
+        turnpoints: turnpoints.len() as i8,
+        text: text(""),
+    };
+    // The app does not know these points, and the IGC specification permits zeros.
+    let [takeoff, landing] = ["TAKEOFF", "LANDING"].map(|name| igcfile::TaskPoint {
+        latitude: 0.,
+        longitude: 0.,
+        name: text(name),
+    });
+    let points = [&takeoff, start].into_iter().chain(turnpoints);
+    let points = points.chain([finish, &landing]).cloned();
+    let mut records = vec![Record::C(CRecord::Declaration(declaration))];
+    records.extend(points.map(CRecord::Point).map(Record::C));
+    write(&records)
+}
+
+/// Returns a point for the declaration. Each point of a task is a waypoint.
+fn declared_point(point: &TaskPoint) -> Option<igcfile::TaskPoint> {
+    let NavigationTarget::Waypoint {
+        name,
+        latitude_degrees,
+        longitude_degrees,
+        ..
+    } = &point.target
+    else {
+        return None;
+    };
+    Some(igcfile::TaskPoint {
+        latitude: *latitude_degrees,
+        longitude: *longitude_degrees,
+        name: text(name),
+    })
+}
+
 /// Replaces the characters that end a line in some programs, because the rest of the text can then
 /// be a false record.
 fn text(text: &str) -> Text {
@@ -310,10 +368,7 @@ impl LogFix {
         pressure_altitude: Option<Selected<PressureAltitude>>,
         satellites: Option<u8>,
     ) -> Option<Self> {
-        let date_time = OffsetDateTime::from_unix_timestamp(unix_seconds(utc)).ok()?;
-        if !YEARS.contains(&date_time.year()) {
-            return None;
-        }
+        record_date_time(utc)?;
         let altitude = altitude.map(|it| updraft_egm96::msl_to_ellipsoidal(position, it));
         let gnss_altitude = altitude.and_then(|it| record_altitude(it.into_inner()));
         let source = pressure_altitude.map(|it| it.source);
@@ -466,10 +521,16 @@ fn whole_second(utc: UtcInstant) -> igcfile::Time {
     date_time(utc).time().into()
 }
 
-/// Returns the date and the time without the fraction of the second.
+/// Returns the date and the time of a fix without the fraction of the second.
 fn date_time(utc: UtcInstant) -> OffsetDateTime {
-    let date_time = OffsetDateTime::from_unix_timestamp(unix_seconds(utc));
-    date_time.expect("a fix has a year from 1993 to 2092")
+    record_date_time(utc).expect("a fix has a year from 1993 to 2092")
+}
+
+/// Returns the date and the time without the fraction of the second, or `None` when a record cannot
+/// contain the date.
+fn record_date_time(utc: UtcInstant) -> Option<OffsetDateTime> {
+    let date_time = OffsetDateTime::from_unix_timestamp(unix_seconds(utc)).ok()?;
+    YEARS.contains(&date_time.year()).then_some(date_time)
 }
 
 pub(super) fn unix_seconds(utc: UtcInstant) -> i64 {
@@ -557,6 +618,92 @@ mod tests {
         ] {
             assert_eq!(igc_log_date(name), expected, "{name}");
         }
+    }
+
+    /// Returns a task with `count` points on the equator, which have the names 0, 1, and so on.
+    fn task(count: u32) -> Task {
+        let point = |id: u32| TaskPoint {
+            id,
+            target: NavigationTarget::Waypoint {
+                name: id.to_string(),
+                latitude_degrees: 0.,
+                longitude_degrees: f64::from(id),
+                elevation_meters: 0.,
+            },
+        };
+        Task {
+            points: (0..count).map(point).collect(),
+            next_id: count,
+            changed_at: Some(UTC),
+        }
+    }
+
+    #[test]
+    fn declaration_needs_two_points() {
+        assert_eq!(declaration(&task(0), UTC), "");
+        assert_eq!(declaration(&task(1), UTC), "");
+        insta::assert_snapshot!(declaration(&task(2), UTC), @"
+        C010126120000000000000100
+        C0000000N00000000ETAKEOFF
+        C0000000N00000000E0
+        C0000000N00100000E1
+        C0000000N00000000ELANDING
+        ");
+    }
+
+    #[test]
+    fn declaration_has_the_first_99_turnpoints_and_the_finish() {
+        for points in [101, 102, 150] {
+            let text = declaration(&task(points), UTC);
+            let lines: Vec<_> = text.lines().collect();
+            assert_eq!(lines.len(), 1 + 101 + 2);
+            assert!(lines[0].ends_with("000000000199"));
+            let names = [lines[2], lines[101], lines[102]].map(|line| &line[18..]);
+            assert_eq!(names, ["0", "99", &(points - 1).to_string()]);
+        }
+    }
+
+    #[test]
+    fn declaration_without_a_usable_time_has_the_time_of_the_first_fix() {
+        let day = |year, ordinal| {
+            let date = assert_ok!(Date::from_ordinal_date(year, ordinal));
+            UtcInstant::from_offset_date_time(date.midnight().assume_utc())
+        };
+        let first_fix = "C010126120000";
+        for (changed_at, expected) in [
+            (None, first_fix),
+            (Some(UtcInstant::UNIX_EPOCH), first_fix),
+            (Some(day(1992, 366)), first_fix),
+            (Some(day(1993, 1)), "C010193000000"),
+            (Some(day(2092, 366)), "C311292000000"),
+            (Some(day(2093, 1)), first_fix),
+            (
+                Some(UtcInstant::from_unix_milliseconds(i64::MAX)),
+                first_fix,
+            ),
+        ] {
+            let text = declaration(
+                &Task {
+                    changed_at,
+                    ..task(2)
+                },
+                UTC,
+            );
+            assert_eq!(&text[..13], expected, "{changed_at:?}");
+        }
+    }
+
+    #[test]
+    fn name_of_a_task_point_cannot_add_a_line() {
+        let mut task = task(2);
+        let NavigationTarget::Waypoint { name, .. } = &mut task.points[0].target else {
+            panic!("the point should be a waypoint");
+        };
+        *name = "1\r\nB2\u{2028}3".to_owned();
+
+        let text = declaration(&task, UTC);
+        assert_some_eq!(text.lines().nth(2), "C0000000N00000000E1  B2 3");
+        assert_eq!(text.lines().count(), 5);
     }
 
     #[test]

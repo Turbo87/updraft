@@ -50,8 +50,9 @@ landing, the next takeoff starts a new file.
 ## Restart
 
 After a restart, Updraft continues the newest file when it has no end. The newest file is the last
-written one with the serial ID of the app. The missing time stays visible as a gap. The header does not
-change, also when the pilot or the aircraft is different after the restart.
+written one with the serial ID of the app. The missing time stays visible as a gap. The header and the
+[declared task](#task) do not change, also when the pilot, the aircraft, or the task is different after
+the restart.
 
 The first fix after the restart needs a second fix that confirms it. The rules for the [end](#end) then
 use the pause in GNSS time:
@@ -159,6 +160,21 @@ about 10 s of the flight. When Updraft cannot write, it removes an incomplete li
 in memory, and tries again every 10 s. The app log contains the error. The Flights page shows it until a
 write succeeds. The map shows no warning.
 
+### Task
+
+A file declares the [task](tasks.md) with `C` records when the task has at least two points. It has the
+task from the start of the file, so a later change affects only the next file. The task also counts when
+it is finished, or when navigation follows another target.
+
+- **Time:** the UTC of the last change of the route, from the device clock. An old task is thus visible as
+  old. The declaration has the time of the first fix in the file when a task from an earlier version of
+  Updraft has no time, or when the year is not from 1993 to 2092.
+- **Points:** the names and the positions of the start, the turnpoints, and the finish. The IGC
+  specification shows words such as `START` before the names. Updraft leaves them out, because other
+  recorders do not write them, and programs would show them as a part of the name.
+- **Fixed values:** the positions of the takeoff and the landing are zeros, because the task does not
+  contain them. The flight date is also zeros, and the task number is `0001`.
+
 ## Flights page
 
 The Main Menu opens the page at `/flights`. On Android, the Main Menu does not show it yet.
@@ -211,6 +227,15 @@ writes. On a file system without file locks, it refuses to delete all files.
   the flight is over. Replay and Delete are available after Stop ends this file.
 - When Updraft cannot write the end of a stopped file before the app exits, the stop is lost. A restart can
   then continue the file.
+- A task stays until the pilot changes or stops it. The file of the next flight or of another pilot thus
+  declares the same task.
+- A task that the pilot enters in the air before the file starts is also declared. This is possible before
+  the takeoff is confirmed, and when the app starts in the air.
+- The time of the declaration can be after the flight, because it comes from the device clock and not from
+  the fixes. This occurs with a wrong device clock, and with a flight simulator that uses another date.
+- A task with more than 99 turnpoints is declared with its first 99 turnpoints and its finish.
+- When Updraft leaves out a damaged point of the stored task, the declaration has the other points and the
+  time of the complete task.
 - After flight number 99, the Flights page shows no error, although Updraft writes no file.
 - A replay shows no position for a fix without an altitude and during a loss of GNSS, because the file
   marks these records as invalid.

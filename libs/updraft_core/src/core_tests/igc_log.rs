@@ -1,9 +1,9 @@
 use super::super::*;
 use super::support::*;
 use crate::{
-    AddAircraft, AddExternalDevice, AircraftChange, ChangeAircraft, ChangePilot, ConnectionSpec,
-    CopySetup, EnableIgcLog, IgcFlightTimes, IgcLogWrite, IgcRecorder, IgcSerialId, LastIgcLog,
-    PilotChange, RestartWithSetup, StopIgcLog,
+    AddAircraft, AddExternalDevice, AircraftChange, ChangeAircraft, ChangePilot, ChangeTask,
+    ConnectionSpec, CopySetup, EnableIgcLog, IgcFlightTimes, IgcLogWrite, IgcRecorder, IgcSerialId,
+    LastIgcLog, NavigationTarget, PilotChange, RestartWithSetup, StopIgcLog, TaskCommand,
 };
 use claims::{assert_ok, assert_some, assert_some_eq};
 use igcfile::{Policy, Reader, Record};
@@ -113,6 +113,12 @@ impl File {
         let lines = self.text.lines();
         let names = lines.filter(|line| codes.iter().any(|code| line.starts_with(code)));
         names.collect()
+    }
+
+    /// Returns the lines of the declared task.
+    fn declaration(&self) -> Vec<&str> {
+        let lines = self.text.lines();
+        lines.filter(|line| line.starts_with('C')).collect()
     }
 
     /// Returns the times of the records for a loss of GNSS as `HHMMSS`.
@@ -239,6 +245,17 @@ impl Logger {
             aircraft: assert_ok!(serde_json::from_value(aircraft)),
             fly: Some(AircraftConfigurationId(second)),
         };
+        assert_ok!(self.core.apply(add, at(self.at)).response);
+    }
+
+    fn add_task_point(&mut self, name: &str, latitude_degrees: f64, longitude_degrees: f64) {
+        let target = NavigationTarget::Waypoint {
+            name: name.to_owned(),
+            latitude_degrees,
+            longitude_degrees,
+            elevation_meters: 0.,
+        };
+        let add = ChangeTask(TaskCommand::Add { target });
         assert_ok!(self.core.apply(add, at(self.at)).response);
     }
 
@@ -464,6 +481,45 @@ fn example_aircraft_has_only_a_competition_id_in_the_header() {
         "HFCIDCOMPETITIONID:aB",
     ];
     assert_eq!(names, expected);
+}
+
+#[test]
+fn file_declares_the_task_from_its_start() {
+    let mut logger = Logger::new();
+    logger.apply(UtcTick::new(UtcInstant::from_unix_milliseconds(NOON - DAY)));
+    logger.stand(60);
+    logger.add_task_point("Stolberg", 50.7685, 6.3045);
+    logger.add_task_point("Río Cuarto", -33.0851, -64.2613);
+    logger.stand(60);
+    logger.take_off();
+    logger.add_task_point("Utscheid", 49.9904, 6.3512);
+    logger.land();
+    logger.stand(310);
+    logger.take_off();
+
+    let [first, second] = &logger.files[..] else {
+        panic!("each flight should have a file");
+    };
+    let declarations = [first.declaration(), second.declaration()];
+    insta::assert_snapshot!(declarations.map(|it| it.join("\n")).join("\n\n"), @"
+    C311225120100000000000100
+    C0000000N00000000ETAKEOFF
+    C5046110N00618270EStolberg
+    C3305106S06415678WRío Cuarto
+    C0000000N00000000ELANDING
+
+    C311225120300000000000101
+    C0000000N00000000ETAKEOFF
+    C5046110N00618270EStolberg
+    C3305106S06415678WRío Cuarto
+    C4959424N00621072EUtscheid
+    C0000000N00000000ELANDING
+    ");
+
+    let types: Vec<_> = first.text.lines().map(|line| &line[..1]).collect();
+    let mut types = types.chunk_by(|a, b| a == b).map(|run| run[0]);
+    assert_eq!(types.by_ref().take(6).collect::<String>(), "AHICEB");
+    assert!(!types.any(|it| it == "C"));
 }
 
 #[test]
@@ -1574,10 +1630,18 @@ fn restart_after_a_loss_of_gnss_gives_the_same_file_as_a_gap() {
 #[test]
 fn restart_in_flight_leaves_a_gap_and_keeps_the_header() {
     let mut logger = Logger::new();
+    logger.add_task_point("Start", 50., 6.);
+    logger.add_task_point("Finish", 51., 6.);
     logger.stand(60);
     logger.take_off();
     logger.write_held_fixes();
+    let declaration = logger.files[0].declaration().join("\n");
+    // Without a device clock, the task has no time.
+    let first_fix = logger.files[0].times()[0];
+    assert!(declaration.starts_with(&format!("C010126{first_fix}")));
     logger.restart(3 * HOUR - 4_000);
+    logger.add_task_point("Other start", 52., 6.);
+    logger.add_task_point("Other finish", 53., 6.);
     logger.name_pilot("Otto");
     logger.fly_ls_8(10, "D-0008", Some("aB"));
     logger.fly(60, 30., 0.);
@@ -1592,6 +1656,8 @@ fn restart_in_flight_leaves_a_gap_and_keeps_the_header() {
         file.names(),
         ["HFPLTPILOT:", "HFGTYGLIDERTYPE:", "HFGIDGLIDERID:"]
     );
+    assert_eq!(file.declaration().len(), 5);
+    assert_eq!(file.declaration().join("\n"), declaration);
     assert_eq!(file.text.matches("BFIUN").count(), 1);
     let times = file.times();
     assert!(times.windows(2).any(|pair| pair == ["120200", "150159"]));

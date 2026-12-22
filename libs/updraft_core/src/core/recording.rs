@@ -48,11 +48,7 @@ impl Core {
             let meters = distance.as_meters();
             self.ask(crate::FlightBoundaryQuestion::PositionJump { meters });
         }
-        let shell_utc = self.device_utc.map(|shell_utc| {
-            shell_utc
-                .value
-                .saturating_add(fix.ingested_at.saturating_since(shell_utc.ingested_at))
-        });
+        let shell_utc = self.device_utc_at(fix.ingested_at);
         let observation = self.recorder.observe(utc, fix.value.position, shell_utc);
         if observation.shell_gap_exceeded {
             self.sensor_fusion.reset();
@@ -88,11 +84,8 @@ impl Core {
                 _ => None,
             })
             .or_else(|| {
-                self.device_utc.map(|utc| {
-                    utc.value
-                        .saturating_add(fix.ingested_at.saturating_since(utc.ingested_at))
-                        .unix_milliseconds()
-                })
+                let utc = self.device_utc_at(fix.ingested_at);
+                utc.map(UtcInstant::unix_milliseconds)
             });
         let time_of_day = fix.value.fix_time.and_then(|time| match time.value {
             crate::FixTime::UtcTimeOfDay(time) => Some(time),

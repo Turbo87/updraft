@@ -69,7 +69,8 @@ pub use glide_performance::{
     PublishedTankWater, PublishedWaterDump,
 };
 pub use igc_log::{
-    IgcLogFile, IgcLogStart, IgcLogWrite, IgcRecorder, IgcSerialId, InvalidIgcSerialId,
+    IgcLogFile, IgcLogStart, IgcLogWrite, IgcRecorder, IgcSerialId, InvalidIgcSerialId, OpenIgcLog,
+    UnusableIgcLog,
 };
 pub use input::{Input, Update};
 pub use ownship::{DomainState, GpsSnapshot, Selected, SourceId, Timed};

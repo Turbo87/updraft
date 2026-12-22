@@ -16,10 +16,12 @@ use updraft_units::{Length, MslAltitude, PressureAltitude, Speed};
 
 mod file;
 mod held_fix;
+mod open_log;
 
 pub use file::{
     HeaderNames, IgcLogFile, IgcLogStart, IgcRecorder, IgcSerialId, InvalidIgcSerialId,
 };
+pub use open_log::{OpenIgcLog, UnusableIgcLog};
 
 // All times are in milliseconds.
 
@@ -67,6 +69,8 @@ pub struct IgcLogger {
     memory: VecDeque<LogFix>,
     detection: FlightStateDetection,
     open_file: Option<OpenFile>,
+    /// Whether the last fix is from a file of an earlier app start. The pause is then not known yet.
+    is_restored: bool,
     /// The writes that the shell has not received yet.
     writes: Vec<IgcLogWrite>,
 }
@@ -96,8 +100,29 @@ impl IgcLogger {
             memory: VecDeque::new(),
             detection: FlightStateDetection::default(),
             open_file: None,
+            is_restored: false,
             writes: Vec::new(),
         }
+    }
+
+    /// Continues a file of an earlier app start. The pause ends with the first accepted fix.
+    pub fn restore(&mut self, log: OpenIgcLog, at: Timestamp) {
+        let mut file = OpenFile {
+            has_valid_fix: log.has_blind_flying_event,
+            takeoff: None,
+        };
+        for fix in log.fixes {
+            // Only the last fix can lack the line for its takeoff.
+            file.takeoff = self.takeoff();
+            self.remember(fix);
+            self.last = Some(Timed::new(fix, at));
+        }
+        if log.ends_with_takeoff {
+            file.takeoff = self.takeoff();
+        }
+        self.open_file = Some(file);
+        self.is_restored = true;
+        self.record_takeoff();
     }
 
     /// Adds a sentence of a device.
@@ -149,6 +174,7 @@ impl IgcLogger {
 
     fn release(&mut self, held: &HeldFix) {
         let expected = self.expected_utc(held.arrived_at);
+        let expected = expected.filter(|_| !self.is_restored);
         let reference = expected.filter(|_| self.open_file.is_some());
         let Some(fix) = held.complete(reference) else {
             return;
@@ -185,6 +211,7 @@ impl IgcLogger {
             self.end(end);
         }
         self.last = Some(fix);
+        self.is_restored = false;
 
         let fix = fix.value;
         let previous = self.memory.back();
@@ -194,12 +221,7 @@ impl IgcLogger {
     }
 
     fn record(&mut self, fix: LogFix) {
-        let vertical_speed = self.memory.back().and_then(|it| vertical_speed(it, &fix));
-        self.memory.push_back(fix);
-        let is_old = |it: &mut LogFix| milliseconds(it.utc, fix.utc) > STANDSTILL;
-        while self.memory.pop_front_if(is_old).is_some() {}
-        self.detection.observe(&sample(&fix, vertical_speed));
-
+        self.remember(fix);
         if let Some(file) = &mut self.open_file {
             let lines = file.lines(&fix);
             self.writes.push(IgcLogWrite::Append(lines));
@@ -207,6 +229,15 @@ impl IgcLogger {
             self.start(fix.utc);
         }
         self.record_takeoff();
+    }
+
+    /// Adds a fix to the memory and to the detection.
+    fn remember(&mut self, fix: LogFix) {
+        let vertical_speed = self.memory.back().and_then(|it| vertical_speed(it, &fix));
+        self.memory.push_back(fix);
+        let is_old = |it: &mut LogFix| milliseconds(it.utc, fix.utc) > STANDSTILL;
+        while self.memory.pop_front_if(is_old).is_some() {}
+        self.detection.observe(&sample(&fix, vertical_speed));
     }
 
     fn is_airborne(&self) -> bool {
@@ -230,10 +261,15 @@ impl IgcLogger {
         self.open_file = Some(file);
     }
 
+    /// Returns the last confirmed takeoff.
+    fn takeoff(&self) -> Option<UtcInstant> {
+        let takeoff = self.detection.state().takeoff;
+        takeoff.map(UtcInstant::from_unix_milliseconds)
+    }
+
     /// Adds a new confirmed takeoff to the open file.
     fn record_takeoff(&mut self) {
-        let takeoff = self.detection.state().takeoff;
-        let takeoff = takeoff.map(UtcInstant::from_unix_milliseconds);
+        let takeoff = self.takeoff();
         if let Some(file) = &mut self.open_file
             && let Some(utc) = takeoff
             && file.takeoff != takeoff
@@ -272,7 +308,9 @@ impl IgcLogger {
             self.writes.push(IgcLogWrite::Append(line));
             self.writes.push(IgcLogWrite::End);
         }
-        if matches!(end, End::LongPause) {
+        // After a restart, the glider can already fly again. The old landing would then give a false
+        // takeoff.
+        if matches!(end, End::LongPause) || self.is_restored {
             self.forget_flight();
         }
     }
@@ -321,13 +359,14 @@ fn sample(fix: &LogFix, vertical_speed: Option<Speed>) -> StoredSample {
 /// Returns the mean change of the pressure altitude between two records.
 ///
 /// Returns `None` when one of them has no pressure altitude, or when the values come from different
-/// sources. The offset between two devices is no climb.
+/// sources. The offset between two devices is no climb. The fixes of a continued file count as one
+/// source, because the file does not show a change.
 fn vertical_speed(previous: &LogFix, fix: &LogFix) -> Option<Speed> {
     let (old, new) = previous.pressure_altitude.zip(fix.pressure_altitude)?;
-    if old.source != new.source {
+    if previous.pressure_altitude_source != fix.pressure_altitude_source {
         return None;
     }
-    let climb = f64::from(new.value) - f64::from(old.value);
+    let climb = f64::from(new) - f64::from(old);
     let seconds = milliseconds(previous.utc, fix.utc) as f64 / 1_000.;
     Some(Speed::from_meters_per_second(climb / seconds))
 }
@@ -351,7 +390,7 @@ mod tests {
     use updraft_geo::LatLon;
 
     #[test]
-    fn vertical_speed_needs_the_pressure_altitude_of_both_records() {
+    fn vertical_speed_needs_two_pressure_altitudes_of_one_source() {
         let position = LatLon::from_degrees(50., 6.);
         let fix = |milliseconds: i64, altitude: Option<f64>| {
             let utc = UtcInstant::from_unix_milliseconds(1_767_268_800_000 + milliseconds);
@@ -370,5 +409,13 @@ mod tests {
         assert_some_eq!(vertical_speed(&high, &low), sink);
         assert_none!(vertical_speed(&missing, &low));
         assert_none!(vertical_speed(&high, &fix(2_500, None)));
+
+        // The source of a continued file is not known.
+        let restored = |fix| LogFix {
+            pressure_altitude_source: None,
+            ..fix
+        };
+        assert_none!(vertical_speed(&restored(high), &low));
+        assert_some_eq!(vertical_speed(&restored(high), &restored(low)), sink);
     }
 }

@@ -1,18 +1,19 @@
 //! The name and the text of an IGC file.
 
-use crate::ownship::Selected;
+use crate::ownship::{Selected, SourceId};
 use crate::{Aircraft, Pilot, UtcInstant};
 use igcfile::{
     ARecord, AltitudeDatum, BRecord, ERecord, ExtensionRecord, Extensions, FlightDate, HRecord,
-    HSource, HValue, LRecord, Record, Text, Tlc, Writer, split_latitude, split_longitude,
+    HSource, HValue, LRecord, Line, Record, Text, Tlc, Writer, split_latitude, split_longitude,
 };
 use std::sync::Arc;
-use time::{Date, OffsetDateTime};
+use time::{Date, OffsetDateTime, UtcDateTime};
 use updraft_geo::LatLon;
 use updraft_units::{Length, MslAltitude, PressureAltitude};
 
-const MANUFACTURER: Tlc = Tlc::new(*b"XUP");
+pub(super) const MANUFACTURER: Tlc = Tlc::new(*b"XUP");
 const SATELLITES_IN_USE: Tlc = Tlc::new(*b"SIU");
+pub(super) const BLIND_FLYING: Tlc = Tlc::new(*b"BFI");
 
 /// The highest flight number that the header can contain.
 const MAX_FLIGHT_NUMBER: u8 = 99;
@@ -47,6 +48,21 @@ impl IgcSerialId {
 
     pub fn as_str(&self) -> &str {
         &self.0
+    }
+
+    /// Whether a file name is the name of an IGC file with this serial ID.
+    pub fn is_log_name(&self, name: &str) -> bool {
+        self.date_and_flight_number(name).is_some()
+    }
+
+    /// Returns the date and the flight number in the name of an IGC file with this serial ID.
+    fn date_and_flight_number<'a>(&self, name: &'a str) -> Option<(&'a str, u8)> {
+        let (stem, extension) = name.split_once('.')?;
+        let (date, rest) = stem.split_at_checked("2026-12-22".len())?;
+        let number = rest.strip_prefix("-XUP-")?.strip_prefix(self.as_str())?;
+        let number = number.strip_prefix('-')?.parse().ok()?;
+        let is_igc = extension.eq_ignore_ascii_case("igc");
+        is_igc.then_some((date, number))
     }
 }
 
@@ -145,15 +161,12 @@ impl IgcLogStart {
     /// `existing` has the names of all files in the folder. Returns `None` when the day already has
     /// the flight number 99.
     pub fn file<'a>(&self, existing: impl IntoIterator<Item = &'a str>) -> Option<IgcLogFile> {
-        let serial_id = self.recorder.serial_id.as_str();
-        let prefix = format!("{}-XUP-{serial_id}-", self.date);
-
-        let number = |name: &str| -> Option<u8> {
-            let (number, extension) = name.strip_prefix(&prefix)?.split_once('.')?;
-            let is_igc = extension.eq_ignore_ascii_case("igc");
-            number.parse().ok().filter(|_| is_igc)
-        };
-        let highest = existing.into_iter().filter_map(number).max();
+        let serial_id = &self.recorder.serial_id;
+        let today = self.date.to_string();
+        let logs = existing.into_iter();
+        let logs = logs.filter_map(|name| serial_id.date_and_flight_number(name));
+        let logs_of_today = logs.filter(|(date, _)| *date == today);
+        let highest = logs_of_today.map(|(_, number)| number).max();
         let next = highest.unwrap_or(0).checked_add(1);
         let flight_number = next.filter(|number| *number <= MAX_FLIGHT_NUMBER)?;
 
@@ -163,7 +176,7 @@ impl IgcLogStart {
         };
         let mut records = vec![Record::A(ARecord {
             manufacturer: MANUFACTURER,
-            serial: text(serial_id),
+            serial: text(serial_id.as_str()),
             flight_number: None,
             extra_data: None,
         })];
@@ -171,7 +184,7 @@ impl IgcLogStart {
         records.extend(header.map(Record::H));
         records.push(Record::I(extension_layout()));
         Some(IgcLogFile {
-            name: format!("{prefix}{flight_number:02}.igc"),
+            name: format!("{today}-XUP-{}-{flight_number:02}.igc", serial_id.as_str()),
             text: write(&records) + &self.records,
         })
     }
@@ -222,7 +235,7 @@ fn text(text: &str) -> Text {
 }
 
 /// Returns the extensions that each `B` record contains, with their widths.
-fn extension_layout() -> Arc<ExtensionRecord> {
+pub(super) fn extension_layout() -> Arc<ExtensionRecord> {
     let extensions = [
         (Tlc::FXA, 3),
         (SATELLITES_IN_USE, 2),
@@ -244,8 +257,11 @@ pub struct LogFix {
     /// The height above the WGS84 ellipsoid in meters, or `None` for a fix without a usable
     /// altitude.
     pub gnss_altitude: Option<i16>,
-    /// The pressure altitude in meters with its source, or `None` for a fix without a usable one.
-    pub pressure_altitude: Option<Selected<i16>>,
+    /// The pressure altitude in meters, or `None` for a fix without a usable one.
+    pub pressure_altitude: Option<i16>,
+    /// The source of the pressure altitude. It is `None` for a fix from a file, because a file does
+    /// not contain the source.
+    pub pressure_altitude_source: Option<SourceId>,
     pub satellites: Option<u8>,
 }
 
@@ -266,20 +282,41 @@ impl LogFix {
             return None;
         }
         let altitude = altitude.map(|it| updraft_egm96::msl_to_ellipsoidal(position, it));
-        let pressure_altitude = pressure_altitude.and_then(|it| {
-            Some(Selected {
-                source: it.source,
-                ingested_at: it.ingested_at,
-                value: record_altitude(it.value.into_inner())?,
-            })
-        });
+        let source = pressure_altitude.map(|it| it.source);
+        let pressure = pressure_altitude.and_then(|it| record_altitude(it.value.into_inner()));
         let (latitude, []) = split_latitude(position.latitude().as_degrees());
         let (longitude, []) = split_longitude(position.longitude().as_degrees());
         Some(Self {
             utc,
             position: LatLon::from_degrees(latitude, longitude),
             gnss_altitude: altitude.and_then(|it| record_altitude(it.into_inner())),
-            pressure_altitude,
+            pressure_altitude: pressure,
+            pressure_altitude_source: source,
+            satellites,
+        })
+    }
+
+    /// Returns the fix of a `B` record with the extensions of [`Self::line()`], or `None` for any
+    /// other line.
+    ///
+    /// A real pressure altitude of 0 m counts as missing, because the record does not show the
+    /// difference.
+    pub fn from_line(line: &Line) -> Option<Self> {
+        let Record::B(record) = &line.record else {
+            return None;
+        };
+        if *record.extensions.layout() != extension_layout() {
+            return None;
+        }
+        let utc = UtcDateTime::try_from(line.timestamp?).ok()?;
+        let satellites = record.extensions.get_bytes(SATELLITES_IN_USE)?;
+        let satellites = str::from_utf8(satellites).ok()?.parse().ok();
+        Some(Self {
+            utc: UtcInstant::from_offset_date_time(utc.into()),
+            position: LatLon::from_degrees(record.latitude, record.longitude),
+            gnss_altitude: record.valid.then_some(record.gnss_altitude),
+            pressure_altitude: Some(record.pressure_altitude).filter(|it| *it != 0),
+            pressure_altitude_source: None,
             satellites,
         })
     }
@@ -306,7 +343,7 @@ impl LogFix {
             latitude: self.position.latitude().as_degrees(),
             longitude: self.position.longitude().as_degrees(),
             valid: self.is_valid(),
-            pressure_altitude: self.pressure_altitude.map_or(0, |it| it.value),
+            pressure_altitude: self.pressure_altitude.unwrap_or(0),
             gnss_altitude: self.gnss_altitude.unwrap_or(0),
             extensions: extensions.expect("the values have the width of the layout"),
         }))
@@ -317,7 +354,7 @@ impl LogFix {
     pub fn blind_flying_line(&self) -> String {
         line(Record::E(ERecord {
             time: whole_second(self.utc),
-            code: Tlc::new(*b"BFI"),
+            code: BLIND_FLYING,
             text: text("UN"),
         }))
     }
@@ -421,6 +458,23 @@ mod tests {
         assert_some_eq!(name(&existing), expected(5));
         assert_some_eq!(name(&["2026-01-01-XUP-K7M2QX-98.igc"]), expected(99));
         assert_none!(name(&["2026-01-01-XUP-K7M2QX-99.igc"]));
+    }
+
+    #[test]
+    fn log_name_has_the_serial_id_and_a_flight_number() {
+        let id = assert_ok!(IgcSerialId::try_from("K7M2QX".to_owned()));
+        for (name, expected) in [
+            ("2026-01-01-XUP-K7M2QX-03.igc", true),
+            ("2026-01-01-XUP-K7M2QX-04.IGC", true),
+            ("2026-01-01-XUP-K7M2QX-01 copy.igc", false),
+            ("copy of 2026-01-01-XUP-K7M2QX-01.igc", false),
+            ("2026-01-01-XUP-K7M2QX-01.txt", false),
+            ("2026-01-01-XUP-ABCDEF-01.igc", false),
+            ("serial-id", false),
+            ("ü", false),
+        ] {
+            assert_eq!(id.is_log_name(name), expected, "{name}");
+        }
     }
 
     #[test]

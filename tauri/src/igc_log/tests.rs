@@ -11,8 +11,8 @@ use updraft_core::{
 use updraft_replay::Replay;
 
 const PATIENCE: Duration = Duration::from_secs(5);
-const FIRST: &str = "2026-01-01-XUP-K7M2QX-01.igc";
-const SECOND: &str = "2026-01-01-XUP-K7M2QX-02.igc";
+pub(super) const FIRST: &str = "2026-01-01-XUP-K7M2QX-01.igc";
+pub(super) const SECOND: &str = "2026-01-01-XUP-K7M2QX-02.igc";
 
 fn recorder() -> IgcRecorder {
     IgcRecorder {
@@ -89,7 +89,7 @@ fn read(directory: &Path, name: &str) -> String {
     assert_ok!(std::fs::read_to_string(directory.join(name)))
 }
 
-fn names(directory: &Path) -> Vec<String> {
+pub(super) fn names(directory: &Path) -> Vec<String> {
     let mut names = assert_ok!(file_names(directory));
     names.sort();
     names

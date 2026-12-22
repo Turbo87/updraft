@@ -211,6 +211,20 @@ fn stored_flight(path: &Path) -> Option<StoredFlight> {
     })
 }
 
+/// Deletes a file unless this or another app instance writes it.
+///
+/// The other instance would write the rest of its flight into a deleted file without an error.
+fn delete_log(path: &Path) -> anyhow::Result<()> {
+    let file = match File::open(path) {
+        Err(error) if error.kind() == ErrorKind::NotFound => return Ok(()),
+        file => file?,
+    };
+    // `file` holds the lock until the end of this function, so that no other instance can continue the
+    // file before its removal.
+    file.try_lock().context("could not lock the file")?;
+    Ok(std::fs::remove_file(path)?)
+}
+
 /// Returns the stored serial ID, or stores a new one.
 ///
 /// When the ID cannot be stored, it is valid until the app exits.
@@ -314,6 +328,17 @@ impl IgcLogWriter {
     /// fails or succeeds again.
     pub fn status(&self) -> watch::Receiver<IgcLogStatus> {
         self.status.clone()
+    }
+
+    /// Returns the path of the log with this name.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error for the name of any other file, because it could be a path to another folder.
+    pub fn log_path(&self, name: &str) -> anyhow::Result<PathBuf> {
+        let is_log = igc_log_date(name).is_some();
+        anyhow::ensure!(is_log, "this is not the name of an IGC log");
+        Ok(self.directory.join(name))
     }
 
     /// Queues a write. This does not wait for the disk.

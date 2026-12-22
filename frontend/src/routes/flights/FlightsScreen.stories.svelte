@@ -33,14 +33,16 @@
       replaying: false,
       locale: 'en',
       onStop: async () => {},
+      onReplay: () => {},
       onShowInFolder: async () => {},
+      onDelete: async () => {},
     },
     parameters: {
       layout: 'fullscreen',
       docs: {
         description: {
           component:
-            'The Flights screen lists the IGC logs, newest flight first. The open log has a card of its own with Stop. A finished log has its action directly in its row. All times are local.',
+            'The Flights screen lists the IGC logs, newest flight first. The open log has a card of its own with Stop. A finished log has Replay directly in its row and the other actions in a menu. All times are local.',
         },
       },
     },

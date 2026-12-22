@@ -1,4 +1,5 @@
 import type { StoredIgcLog } from '#lib/client';
+import type { ReplayStatus } from '#lib/protocol/generated/ReplayStatus';
 
 import { expect } from '@playwright/test';
 
@@ -31,11 +32,45 @@ test('stops the open log and shows the finished one in the folder', async ({ pag
     fake.emitIgcLogStatus({ openLog: null, writeFailed: false });
   }, finished);
   await expect(page.getByRole('listitem')).toContainText('1:13 h');
-  await page.getByRole('button', { name: 'Show in folder' }).click();
+  await page.getByRole('button', { name: 'More actions' }).click();
+  await page.getByRole('menuitem', { name: 'Show in folder' }).click();
 
   await expect
     .poll(() => page.evaluate(() => window.__updraftFake!.igcLogCommands))
     .toEqual([['stopIgcLog'], ['showIgcLogInFolder', finished.name]]);
+});
+
+test('replays a finished log and deletes it', async ({ page, app }) => {
+  await app.open('/flights');
+  await page.evaluate((finished) => {
+    let fake = window.__updraftFake!;
+    fake.setIgcLogs([finished]);
+    fake.emitIgcLogStatus({ openLog: null, writeFailed: false });
+  }, finished);
+
+  await page.getByRole('button', { name: 'Replay' }).click();
+  await expect(page.getByRole('dialog', { name: 'Opening replay' })).toContainText(finished.name);
+  expect(await app.replayCommands()).toEqual([['replayIgcLog', finished.name]]);
+  let status: ReplayStatus = {
+    fileName: finished.name,
+    unixMilliseconds: TAKEOFF,
+    seek: null,
+    playback: 'playing',
+    speed: 1,
+  };
+  await app.emitMode([{ topic: 'replay', value: status }]);
+  await page.evaluate(() => window.__updraftFake!.replayOpening!.resolve(true));
+  await expect(page.getByRole('region', { name: 'Replay' })).toBeVisible();
+  await expect(page).toHaveURL(/\/(\?.*)?$/);
+
+  // The replay continues without its file.
+  await page.goBack();
+  await page.getByRole('button', { name: 'More actions' }).click();
+  await page.getByRole('menuitem', { name: 'Delete' }).click();
+  let confirm = page.getByRole('alertdialog', { name: 'Delete the flight?' });
+  await confirm.getByRole('button', { name: 'Delete' }).click();
+  await expect(confirm).toBeHidden();
+  await expect(page.getByRole('heading', { name: 'No flights yet' })).toBeVisible();
 });
 
 test('Main Menu on Android has no link to the flights', async ({ browser, baseURL }) => {

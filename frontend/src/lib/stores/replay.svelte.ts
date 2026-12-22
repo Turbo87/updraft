@@ -13,7 +13,7 @@ export type ReplayOpening = {
 
 type ReplayClient = Pick<
   UpdraftClient,
-  'openReplay' | 'replayDebugRecording' | 'cancelReplay' | 'getReplayProfile'
+  'openReplay' | 'replayDebugRecording' | 'replayIgcLog' | 'cancelReplay' | 'getReplayProfile'
 >;
 
 export class ReplayStore {
@@ -59,6 +59,13 @@ export class ReplayStore {
     return this.#open((onReading) => {
       onReading(name);
       return this.#client.replayDebugRecording(name);
+    });
+  }
+
+  openIgcLog(name: string): Promise<void> {
+    return this.#open((onReading) => {
+      onReading(name);
+      return this.#client.replayIgcLog(name);
     });
   }
 

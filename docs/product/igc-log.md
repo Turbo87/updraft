@@ -4,8 +4,8 @@ Status: Current behavior
 
 On desktop, Updraft writes one IGC file for each flight without pilot action. The file has the
 position data and the pressure altitude of the [sources](flight-data.md#sources-and-priority) that
-navigation selects. They can be different devices. Updraft never deletes these files. On Android,
-Updraft writes no IGC files yet.
+navigation selects. They can be different devices. Updraft never deletes these files automatically. On
+Android, Updraft writes no IGC files yet.
 
 The files are not signed. They are in the folder `igc-logs` in the application data directory. The
 [Flights page](#flights-page) lists them. The IGC log is separate from the
@@ -123,8 +123,8 @@ A name such as `2026-12-22-XUP-K7M2QX-01.igc` has the UTC date of the first fix,
 - **Serial ID:** 6 random capital letters and digits. Updraft makes it at the first start and stores it in
   the file `serial-id` in the same folder. An unusable ID is replaced.
 - **Flight number:** the highest number of the day plus one. Updraft selects it when it creates the file,
-  so two app instances do not use the same number. After number 99, Updraft writes no more files for this
-  date.
+  so two app instances do not use the same number. When the pilot deletes the file with the highest number,
+  the next flight of this day gets the same name. After number 99, Updraft writes no more files for this date.
 
 The header follows version 3.0 of the IGC specification and contains the version and the commit of the
 app. It has the values from the start of the file, so a later change of the pilot or the aircraft affects
@@ -152,7 +152,8 @@ The file of the present flight has a card at the top with the date, the takeoff 
 [replay](replay.md), Stop is disabled, but Updraft continues to write the file.
 
 The other files are in a list with the newest takeoff first. Each has its date, its takeoff time, its
-duration, and the action Show in folder. All dates and times are in the time zone of the device.
+duration, a Replay button, and a menu with Show in folder and [Delete](#delete). All dates and times are
+in the time zone of the device.
 
 - **Takeoff time:** the first `LXUPTAKEOFF` time, or the first fix when the file has none.
 - **Duration:** the time from the takeoff to the landing in `LXUPEND:LANDING`. Without this landing, it
@@ -165,6 +166,16 @@ The list has all files of Updraft in the folder, also with another serial ID. It
 names, such as copies. A file that another app instance writes looks like a finished file. On Windows, it
 shows only the UTC date, because the other instance locks it.
 
+Replay opens the file as a [replay](replay.md), also during another replay. A file that another app
+instance writes plays up to its present end. On Windows, it causes an error. Replay is also available for
+a file without a usable time, because the replay accepts more files than the list.
+
+### Delete
+
+Delete asks for a confirmation and removes the file from the device. It is also available during a replay,
+and a replay of the file continues. Updraft refuses to delete a file that it or another app instance still
+writes. On a file system without file locks, it refuses to delete all files.
+
 ## Limits
 
 - After a stop in flight, a second flight can stay without a file. This occurs when the app starts again
@@ -174,13 +185,19 @@ shows only the UTC date, because the other instance locks it.
 - After a stop in flight, a fix that is more than 30 s earlier than the last one starts the detection
   again. A hover of 5 s can then count as a landing. A flight simulator that starts a flight in the air at
   an earlier time gets no file until the next landing.
+- After a restart, Updraft uses the newest file that is left. When the pilot stopped a flight and deleted
+  its file, a restart in the same flight thus gives a new file.
+- When the pilot deletes the newest file, an older stop in flight can apply again after a restart. The next
+  flight then gets no file when the glider is already in the air or takes off in the next minute. This
+  normally ends 3 hours after the last fix before that stop.
 - When the app started in the air, the card shows the first fix as the takeoff. A later takeoff in the same
   file changes the takeoff time in the list, but in the card only after a restart.
 - After a restart, a file without an end shows as the present flight until the first fixes arrive, also when
-  the flight is over. Stop ends this file.
+  the flight is over. Replay and Delete are available after Stop ends this file.
 - When Updraft cannot write the end of a stopped file before the app exits, the stop is lost. A restart can
   then continue the file.
 - After flight number 99, the Flights page shows no error, although Updraft writes no file.
+- A replay shows no position for a fix without an altitude, because the file marks it as invalid.
 - When the glider lands while the app does not run, the landing gets the time of the first fix after
   the restart. The app can also exit before it confirms the landing. The next flight is then in the same
   file when the pause is less than 3 hours.

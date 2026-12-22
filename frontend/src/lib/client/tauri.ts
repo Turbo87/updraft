@@ -276,6 +276,10 @@ export class TauriClient implements UpdraftClient {
     return invoke('replay_debug_recording', { name });
   }
 
+  replayIgcLog(name: string): Promise<boolean> {
+    return invoke('replay_igc_log', { name });
+  }
+
   cancelReplay(): Promise<void> {
     return invoke('cancel_replay');
   }
@@ -378,6 +382,10 @@ export class TauriClient implements UpdraftClient {
 
   stopIgcLog(): Promise<void> {
     return this.#invoke('stop_igc_log');
+  }
+
+  deleteIgcLog(name: string): Promise<void> {
+    return invoke('delete_igc_log', { name });
   }
 
   showIgcLogInFolder(name: string): Promise<void> {

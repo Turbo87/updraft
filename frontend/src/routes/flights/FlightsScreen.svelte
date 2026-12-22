@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { IgcLogStatus, StoredIgcLog } from '#lib/client/index.js';
 
+  import { tick } from 'svelte';
   import { resolve } from '$app/paths';
 
   import Button from '#lib/Button.svelte';
@@ -9,6 +10,7 @@
   import IconButton from '#lib/IconButton.svelte';
   import { m } from '#lib/paraglide/messages.js';
   import ScreenScaffold from '#lib/ScreenScaffold.svelte';
+  import LogMenu from './LogMenu.svelte';
 
   type Props = {
     status: IgcLogStatus;
@@ -20,10 +22,22 @@
     replaying: boolean;
     locale: string;
     onStop: () => Promise<void>;
+    onReplay: (name: string) => void;
     onShowInFolder: (name: string) => Promise<void>;
+    onDelete: (name: string) => Promise<void>;
   };
 
-  let { status, logs, listFailed, replaying, locale, onStop, onShowInFolder }: Props = $props();
+  let {
+    status,
+    logs,
+    listFailed,
+    replaying,
+    locale,
+    onStop,
+    onReplay,
+    onShowInFolder,
+    onDelete,
+  }: Props = $props();
 
   const id = $props.id();
   const openLog = $derived(status.openLog);
@@ -36,6 +50,11 @@
   let stopFailed = $state(false);
   /** The name of the log that the file manager could not show. */
   let failedLog = $state<string>();
+  /** The log in the confirmation. A reload of the list does not close the confirmation. */
+  let deletingLog = $state.raw<StoredIgcLog>();
+  let deletePending = $state(false);
+  let deleteFailed = $state(false);
+  let layout = $state<HTMLElement>();
 
   const confirmOpen = $derived(openLog !== null && openLog.takeoff === confirmingLog);
   const stopping = $derived(openLog !== null && openLog.takeoff === stoppingLog);
@@ -94,6 +113,28 @@
       failedLog = name;
     }
   }
+
+  function openDeleteConfirm(log: StoredIgcLog): void {
+    deleteFailed = false;
+    deletingLog = log;
+  }
+
+  async function confirmDelete({ name }: StoredIgcLog): Promise<void> {
+    deleteFailed = false;
+    deletePending = true;
+    try {
+      await onDelete(name);
+      deletingLog = undefined;
+    } catch {
+      deleteFailed = true;
+      return;
+    } finally {
+      deletePending = false;
+    }
+    // The button that opened the menu is gone. The dialog keeps the focus until it is closed.
+    await tick();
+    layout?.closest('main')?.focus({ preventScroll: true });
+  }
 </script>
 
 {#snippet error(text: string)}
@@ -108,7 +149,7 @@
   backLabel={m.back_to_main_menu()}
   title={m.flights_heading()}
 >
-  <div class="layout">
+  <div bind:this={layout} class="layout">
     {#if openLog}
       <Card error={status.writeFailed}>
         <section aria-labelledby="{id}-recording" class="open-log">
@@ -161,7 +202,8 @@
       <Card>
         <ul class="logs">
           {#each logs as log (log.name)}
-            {@const label = m.flights_show_in_folder({ flight: describe(log) })}
+            {@const flight = describe(log)}
+            {@const replayLabel = m.flights_replay({ flight })}
             <li>
               <div class="log">
                 {#if log.flight}
@@ -197,10 +239,15 @@
                 {/if}
               </div>
               <IconButton
-                icon="i-mdi-folder-open-outline"
-                {label}
-                title={label}
-                onclick={() => void showInFolder(log.name)}
+                icon="i-updraft-replay"
+                label={replayLabel}
+                title={replayLabel}
+                onclick={() => onReplay(log.name)}
+              />
+              <LogMenu
+                label={m.flights_more_actions({ flight })}
+                onShowInFolder={() => void showInFolder(log.name)}
+                onDelete={() => openDeleteConfirm(log)}
               />
             </li>
           {/each}
@@ -235,6 +282,25 @@
   title={m.flights_stop_confirm_title()}
   onCancel={closeConfirm}
   onConfirm={() => void stop()}
+/>
+
+<ConfirmDialog
+  bind:open={
+    () => deletingLog !== undefined,
+    (open) => {
+      if (!open) deletingLog = undefined;
+    }
+  }
+  cancelLabel={m.cancel()}
+  confirmLabel={m.confirm_delete()}
+  description={deletingLog ? m.flights_delete_confirm_hint({ flight: describe(deletingLog) }) : ''}
+  error={deleteFailed ? m.flights_delete_failed() : undefined}
+  pending={deletePending}
+  title={m.flights_delete_confirm_title()}
+  onCancel={() => (deletingLog = undefined)}
+  onConfirm={() => {
+    if (deletingLog) void confirmDelete(deletingLog);
+  }}
 />
 
 <style>

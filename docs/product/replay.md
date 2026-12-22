@@ -27,7 +27,11 @@ change until the replay is ready, so an error or Cancel changes nothing.
 
 The Flight View then opens, the map follows the glider, and the replay plays at the
 speed of the flight from the start of the file. Updraft keeps no copy and no list of
-the files.
+the files from the file picker.
+
+### IGC logs
+
+Each finished file on the [Flights page](igc-log.md#flights-page) has a Replay button.
 
 ### Debug recordings
 

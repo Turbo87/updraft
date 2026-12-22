@@ -57,6 +57,40 @@ test('closes the debug recording sheet and its confirmation one after the other'
   await expect(page).toHaveURL(/\/menu/);
 });
 
+test('closes the menu of a flight, and later only the confirmation that it opened', async ({
+  page,
+  app,
+}) => {
+  await app.open('/menu');
+  await page.getByRole('link', { name: 'Flights' }).click();
+  await page.evaluate(() => {
+    let fake = window.__updraftFake!;
+    fake.setIgcLogs([{ name: '2026-12-22-XUP-K7M2QX-01.igc', date: 0, flight: null }]);
+    fake.emitIgcLogStatus({ openLog: null, writeFailed: false });
+  });
+  let openMenu = page.getByRole('button', { name: 'More actions' });
+  let menu = page.getByRole('menu');
+  await openMenu.click();
+  await expect(menu).toBeVisible();
+
+  await pressBack(page);
+  await expect(menu).toBeHidden();
+  await expect(page).toHaveURL(/\/flights/);
+
+  await openMenu.click();
+  await menu.getByRole('menuitem', { name: 'Delete' }).click();
+  let confirmation = page.getByRole('alertdialog');
+  await expect(confirmation).toBeVisible();
+
+  await pressBack(page);
+  await expect(confirmation).toBeHidden();
+  await expect(menu).toBeHidden();
+  await expect(page).toHaveURL(/\/flights/);
+
+  await pressBack(page);
+  await expect(page).toHaveURL(/\/menu/);
+});
+
 test('closes the import question before the data catalog', async ({ page, app }) => {
   await app.open('/settings');
   await page.getByRole('link', { name: 'Data', exact: true }).click();

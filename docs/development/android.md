@@ -13,10 +13,14 @@ CI builds one debug APK for the `aarch64` target and runs the plugin unit tests.
 ## Nightly release
 
 The `nightly-android-apk.yml` workflow builds and signs the nightly APK once per
-day. GitHub can start a scheduled run many hours late, or skip it. A run on
-`main` replaces the APK in the `nightly` prerelease and moves the `nightly` tag
-to the commit of the build. The download URL of the APK does not change. Runs on
-other branches keep the APK only as a workflow artifact.
+day. GitHub can start a scheduled run many hours late, or skip it. Each run
+replaces the APK in the `nightly` prerelease and moves the `nightly` tag to the
+commit of the build. The download URL of the APK does not change. The workflow
+builds only `main`. A manual run on another branch skips all jobs.
+
+The version code of a nightly build is the UTC date of the build, for example
+`20261222`. Builds of the same day have the same version code. The version name
+also contains the commit, for example `0.0.0-nightly.20261222+76b4eac3`.
 
 The Tauri and Android dependency versions are pinned. An upgrade must repeat
 the lifecycle and generated-project checks that depend on those versions.

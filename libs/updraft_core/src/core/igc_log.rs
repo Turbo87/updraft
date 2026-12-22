@@ -1,6 +1,6 @@
 //! The IGC files of normal mode.
 
-use super::Core;
+use super::{Core, InternalGps};
 use crate::IgcRecorder;
 use crate::connection::ExternalDeviceId;
 use crate::effect::Effect;
@@ -12,7 +12,7 @@ use crate::time::Timestamp;
 use updraft_nmea::Message;
 
 impl Core {
-    /// Passes a sentence of a device to the IGC logger.
+    /// Passes a sentence of a device to an IGC logger of the navigation sources.
     ///
     /// `fix` is the selected fix when the sentence supplied its position.
     pub(super) fn observe_igc_message(
@@ -24,11 +24,22 @@ impl Core {
     ) {
         let utc = fix.and_then(|fix| self.fix_utc(fix));
         let pressure_altitude = self.pressure_altitude_candidate(at);
-        if let Some(logger) = &mut self.igc_logger {
+        let logger = self.igc_logger.as_mut();
+        if let Some(logger) = logger.filter(|it| it.uses_navigation_sources()) {
             logger.observe(device_id, message, utc, at);
             if let Some(altitude) = pressure_altitude {
                 logger.observe_pressure_altitude(altitude);
             }
+        }
+    }
+
+    /// Passes a fix to an IGC logger of the internal GNSS.
+    ///
+    /// Navigation can select another source at the same time.
+    pub(super) fn observe_igc_internal_gnss(&mut self, gps: &InternalGps, at: Timestamp) {
+        let logger = self.igc_logger.as_mut();
+        if let Some(logger) = logger.filter(|it| !it.uses_navigation_sources()) {
+            logger.observe_internal_gnss(gps, at);
         }
     }
 

@@ -7,7 +7,7 @@ use crate::connection::ExternalDeviceId;
 use crate::flight_state::FlightStateDetection;
 use crate::ownship::{Selected, Timed};
 use crate::time::Timestamp;
-use crate::{FlightStateStatus, Sample, StoredSample, Task, UtcInstant};
+use crate::{FlightStateStatus, InternalGps, Sample, StoredSample, Task, UtcInstant};
 use file::{LogFix, comment, declaration, time_of_day, unix_seconds};
 use held_fix::{HOLD_TIME, HeldFix, HeldFixes};
 use std::collections::VecDeque;
@@ -172,6 +172,25 @@ impl IgcLogger {
         at: Timestamp,
     ) {
         self.held.observe(device_id, message, utc, at);
+    }
+
+    /// Adds a fix of the internal GNSS.
+    ///
+    /// This ignores a position that another app supplied, or that can come from another app.
+    pub fn observe_internal_gnss(&mut self, gps: &InternalGps, at: Timestamp) {
+        let InternalGps { fix, .. } = gps;
+        let Some(utc) = fix.fix_time.filter(|_| gps.is_mock == Some(false)) else {
+            return;
+        };
+        let altitude = fix.altitude_ellipsoid;
+        if let Some(fix) = LogFix::new(utc, fix.position, altitude, None, gps.satellites) {
+            self.held.observe_internal_gnss(fix, at);
+        }
+    }
+
+    /// Whether the files have the fixes of the sources that navigation selects.
+    pub fn uses_navigation_sources(&self) -> bool {
+        self.recorder.source == IgcSource::Navigation
     }
 
     /// Offers the pressure altitude that navigation selects now to the fixes that wait.

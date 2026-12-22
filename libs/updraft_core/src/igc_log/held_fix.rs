@@ -30,7 +30,14 @@ pub struct HeldFix {
     pub arrived_at: Timestamp,
     /// The pressure altitude that arrived nearest to the fix.
     pressure_altitude: Option<Selected<PressureAltitude>>,
-    sentences: Sentences,
+    source: HeldSource,
+}
+
+#[derive(Clone, Copy, Debug)]
+enum HeldSource {
+    Sentences(Sentences),
+    /// A fix of the internal GNSS, which arrives complete.
+    InternalGnss(LogFix),
 }
 
 /// The sentences of one device with the same time.
@@ -75,6 +82,16 @@ impl HeldFixes {
         }
     }
 
+    /// Adds a fix of the internal GNSS.
+    pub fn observe_internal_gnss(&mut self, fix: LogFix, at: Timestamp) {
+        let Self(fixes) = self;
+        fixes.push_back(HeldFix {
+            arrived_at: at,
+            pressure_altitude: None,
+            source: HeldSource::InternalGnss(fix),
+        });
+    }
+
     /// Offers a pressure altitude to all fixes. It can be the same value again.
     pub fn observe_pressure_altitude(&mut self, altitude: Selected<PressureAltitude>) {
         let Self(fixes) = self;
@@ -93,14 +110,15 @@ impl HeldFixes {
     ) -> Option<&mut Sentences> {
         let time = time?;
         let Self(fixes) = self;
-        let is_same = |HeldFix { sentences, .. }: &HeldFix| {
-            sentences.device_id == device_id && sentences.time == time
+        let is_same = |fix: &HeldFix| match fix.source {
+            HeldSource::Sentences(it) => it.device_id == device_id && it.time == time,
+            HeldSource::InternalGnss(_) => false,
         };
         let index = fixes.iter().position(is_same).unwrap_or_else(|| {
             fixes.push_back(HeldFix {
                 arrived_at: at,
                 pressure_altitude: None,
-                sentences: Sentences {
+                source: HeldSource::Sentences(Sentences {
                     device_id,
                     time,
                     is_gnss_fix: true,
@@ -109,11 +127,14 @@ impl HeldFixes {
                     position: None,
                     altitude: None,
                     satellites: None,
-                },
+                }),
             });
             fixes.len() - 1
         });
-        fixes.get_mut(index).map(|fix| &mut fix.sentences)
+        match &mut fixes.get_mut(index)?.source {
+            HeldSource::Sentences(sentences) => Some(sentences),
+            HeldSource::InternalGnss(_) => None,
+        }
     }
 
     pub fn iter(&self) -> impl Iterator<Item = &HeldFix> {
@@ -145,7 +166,10 @@ impl HeldFix {
     /// `expected` is the UTC that the open file expects now. A fix without a date takes its date from
     /// it, because the date of the device clock can be wrong.
     pub fn complete(&self, expected: Option<UtcInstant>) -> Option<Timed<LogFix>> {
-        let fix = self.sentences.fix(expected, self.pressure_altitude)?;
+        let fix = match self.source {
+            HeldSource::Sentences(sentences) => sentences.fix(expected, self.pressure_altitude)?,
+            HeldSource::InternalGnss(fix) => fix,
+        };
         Some(Timed::new(fix, self.arrived_at))
     }
 }

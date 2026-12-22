@@ -67,3 +67,22 @@ impl Input for EnableIgcLog {
         Update::empty()
     }
 }
+
+/// Ends the open IGC file, if there is one.
+///
+/// After a stop in flight, the next file needs a landing and a new takeoff.
+#[derive(Clone, Copy, Debug)]
+pub struct StopIgcLog;
+
+impl Sealed for StopIgcLog {}
+
+impl Input for StopIgcLog {
+    type Response = ();
+
+    fn apply_to(self, core: &mut Core, _at: Timestamp) -> Update<()> {
+        if let Some(logger) = &mut core.igc_logger {
+            logger.stop();
+        }
+        Update::empty()
+    }
+}

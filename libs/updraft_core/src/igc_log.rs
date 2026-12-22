@@ -194,12 +194,7 @@ impl IgcLogger {
     }
 
     fn record(&mut self, fix: LogFix) {
-        let vertical_speed = self.memory.back().and_then(|it| vertical_speed(it, &fix));
-        self.memory.push_back(fix);
-        let is_old = |it: &mut LogFix| milliseconds(it.utc, fix.utc) > STANDSTILL;
-        while self.memory.pop_front_if(is_old).is_some() {}
-        self.detection.observe(&sample(&fix, vertical_speed));
-
+        self.remember(fix);
         if let Some(file) = &mut self.open_file {
             let lines = file.lines(&fix);
             self.writes.push(IgcLogWrite::Append(lines));
@@ -207,6 +202,15 @@ impl IgcLogger {
             self.start(fix.utc);
         }
         self.record_takeoff();
+    }
+
+    /// Adds a fix to the memory and to the detection.
+    fn remember(&mut self, fix: LogFix) {
+        let vertical_speed = self.memory.back().and_then(|it| vertical_speed(it, &fix));
+        self.memory.push_back(fix);
+        let is_old = |it: &mut LogFix| milliseconds(it.utc, fix.utc) > STANDSTILL;
+        while self.memory.pop_front_if(is_old).is_some() {}
+        self.detection.observe(&sample(&fix, vertical_speed));
     }
 
     fn is_airborne(&self) -> bool {
@@ -230,10 +234,15 @@ impl IgcLogger {
         self.open_file = Some(file);
     }
 
+    /// Returns the last confirmed takeoff.
+    fn takeoff(&self) -> Option<UtcInstant> {
+        let takeoff = self.detection.state().takeoff;
+        takeoff.map(UtcInstant::from_unix_milliseconds)
+    }
+
     /// Adds a new confirmed takeoff to the open file.
     fn record_takeoff(&mut self) {
-        let takeoff = self.detection.state().takeoff;
-        let takeoff = takeoff.map(UtcInstant::from_unix_milliseconds);
+        let takeoff = self.takeoff();
         if let Some(file) = &mut self.open_file
             && let Some(utc) = takeoff
             && file.takeoff != takeoff

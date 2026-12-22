@@ -1,9 +1,9 @@
 //! Reads the times of a flight from an IGC file.
 
-use super::file::{MANUFACTURER, line_utc};
+use super::file::{LogFix, MANUFACTURER, line_utc};
 use super::milliseconds;
 use crate::UtcInstant;
-use igcfile::{Policy, Reader, Record};
+use igcfile::{Line, Policy, Reader, Record};
 use std::time::Duration;
 
 const HALF_DAY: Duration = Duration::from_secs(12 * 60 * 60);
@@ -33,6 +33,8 @@ impl IgcFlightTimes {
         let (mut takeoff, mut landing) = (None, None);
         for line in Reader::new(text, policy).flatten() {
             match &line.record {
+                // GNSS can stay lost for hours after the flight.
+                Record::B(_) if is_gnss_lost(&line) => {}
                 Record::B(_) => {
                     if let Some(utc) = line_utc(&line) {
                         let first = fixes.map_or(utc, |(first, _)| first);
@@ -58,6 +60,10 @@ impl IgcFlightTimes {
             duration: Duration::from_millis(duration.try_into().unwrap_or(0)),
         })
     }
+}
+
+fn is_gnss_lost(line: &Line) -> bool {
+    LogFix::from_line(line).is_some_and(|it| it.is_gnss_lost())
 }
 
 /// Returns the latest UTC at or before `limit` with the given `HHMMSS`.

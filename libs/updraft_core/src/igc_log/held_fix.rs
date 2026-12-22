@@ -13,7 +13,7 @@ use updraft_nmea::{Message, Time};
 use updraft_units::{MslAltitude, PressureAltitude};
 
 /// The time that a fix waits for its other sentence and for a nearer pressure altitude.
-const HOLD_TIME: Duration = Duration::from_millis(1_500);
+pub const HOLD_TIME: Duration = Duration::from_millis(1_500);
 /// The longest time between the arrival of a fix and the arrival of its pressure altitude.
 ///
 /// Devices do not send the time of the measurement.
@@ -106,16 +106,15 @@ impl HeldFixes {
         fixes.get_mut(index)
     }
 
-    /// Takes the oldest fix when its hold time is over.
-    pub fn take_due(&mut self, at: Timestamp) -> Option<HeldFix> {
+    pub fn iter(&self) -> impl Iterator<Item = &HeldFix> {
         let Self(fixes) = self;
-        fixes.pop_front_if(|fix| at.saturating_since(fix.arrived_at) >= HOLD_TIME)
+        fixes.iter()
     }
 
-    /// Takes the oldest fix, also before the end of its hold time.
-    pub fn take(&mut self) -> Option<HeldFix> {
+    /// Takes the oldest fix when it waited for `hold_time`.
+    pub fn take_due(&mut self, at: Timestamp, hold_time: Duration) -> Option<HeldFix> {
         let Self(fixes) = self;
-        fixes.pop_front()
+        fixes.pop_front_if(|fix| at.saturating_since(fix.arrived_at) >= hold_time)
     }
 }
 
@@ -138,10 +137,7 @@ impl HeldFix {
     /// Uses the pressure altitude when it arrived nearer to the fix than the present one.
     fn offer_pressure_altitude(&mut self, altitude: Selected<PressureAltitude>) {
         let fix_at = self.arrived_at;
-        let offset = |it: Selected<PressureAltitude>| {
-            let at = it.ingested_at;
-            at.max(fix_at).saturating_since(at.min(fix_at))
-        };
+        let offset = |it: Selected<PressureAltitude>| it.ingested_at.abs_diff(fix_at);
         let new = offset(altitude);
         let is_nearer = self.pressure_altitude.is_none_or(|it| new < offset(it));
         if is_nearer && new <= MAX_PRESSURE_ALTITUDE_OFFSET {

@@ -94,10 +94,10 @@ a flight simulator also get files.
   1 s before or after it. Devices send no measurement time, so Updraft compares the arrival times.
   Without such a value, the record has `00000`.
 - **Extensions:** `SIU` has the number of satellites from the GGA sentence. `FXA` and `ENL` are always
-  `???`, and `SIU` is `??` when it is not available.
+  `???`, and `SIU` is `??` when it is not available. This also applies to a fix without an altitude that
+  has 0 satellites.
 
-When navigation changes one of the sources in flight, the file continues with the new source. A loss of
-GNSS leaves a gap in the file.
+When navigation changes one of the sources in flight, the file continues with the new source.
 
 The first valid fix has the event `BFIUN`, because Updraft does not know the state of the blind flying
 instruments. `LXUP` records are comments of Updraft. Their times are UTC:
@@ -105,9 +105,24 @@ instruments. `LXUP` records are comments of Updraft. Their times are UTC:
 - `LXUPTAKEOFF:<time>` for each confirmed takeoff. A start in the air has none.
 - `LXUPEND:LANDING,<time>` with the time of the landing, `LXUPEND:STOPPED`, or `LXUPEND:LONG PAUSE`.
 
+### Loss of GNSS
+
+The next fix is due 1 s after the last one. When it is more than 0.5 s late, GNSS counts as lost. The
+file then has one `B` record for each second in which a new pressure altitude arrives. Without one, the
+file has a gap.
+
+This record has the validity `V`, the last known position, the GNSS altitude `00000`, and the
+satellite count `00` in `SIU`. This count distinguishes it from a fix without an altitude. Its time is the
+time of the last fix plus the time that passed since then. Updraft writes it 1.5 s after the fix was
+due. A late fix of the same second that arrives before that replaces it.
+
+These records are not fixes. They show no landing and no movement, and the pause of 3 hours starts at the
+last fix. The file has none before the first fix, and none between a restart and the first fix.
+
 ## Order of time
 
-Each record is later than the one before it. Updraft ignores an earlier fix and keeps the file.
+Each record is later than the one before it. Updraft ignores an earlier fix and keeps the file. This also
+applies to a fix that is earlier than the last record for a [loss of GNSS](#loss-of-gnss).
 
 Without an open file, a fix that is more than 30 s earlier than the last one starts the detection again,
 and Updraft forgets the fixes before it. A wrong time before the takeoff then does not prevent the file.
@@ -197,7 +212,11 @@ writes. On a file system without file locks, it refuses to delete all files.
 - When Updraft cannot write the end of a stopped file before the app exits, the stop is lost. A restart can
   then continue the file.
 - After flight number 99, the Flights page shows no error, although Updraft writes no file.
-- A replay shows no position for a fix without an altitude, because the file marks it as invalid.
+- A replay shows no position for a fix without an altitude and during a loss of GNSS, because the file
+  marks these records as invalid.
+- When the source sends less than one fix each second and another device sends the pressure altitude, the
+  file shows a loss of GNSS between two fixes.
+- When GNSS is lost until the end of the file, the duration on the Flights page ends at the last fix.
 - When the glider lands while the app does not run, the landing gets the time of the first fix after
   the restart. The app can also exit before it confirms the landing. The next flight is then in the same
   file when the pause is less than 3 hours.

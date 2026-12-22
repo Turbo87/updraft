@@ -81,9 +81,9 @@ impl Sealed for StopIgcLog {}
 impl Input for StopIgcLog {
     type Response = ();
 
-    fn apply_to(self, core: &mut Core, _at: Timestamp) -> Update<()> {
+    fn apply_to(self, core: &mut Core, at: Timestamp) -> Update<()> {
         if let Some(logger) = &mut core.igc_logger {
-            logger.stop();
+            logger.stop(at);
         }
         Update::empty()
     }

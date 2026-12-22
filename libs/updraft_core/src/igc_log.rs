@@ -68,7 +68,8 @@ pub struct IgcLogger {
     last: Option<Timed<LogFix>>,
     /// A fix that is too far ahead until the next fix confirms it.
     unconfirmed: Option<Timed<LogFix>>,
-    /// The fixes of the last [`STANDSTILL`], at most one for each second.
+    /// The fixes of the last [`STANDSTILL`] and the records for a loss of GNSS between them, at most
+    /// one for each second.
     memory: VecDeque<LogFix>,
     detection: FlightStateDetection,
     open_file: Option<OpenFile>,
@@ -123,7 +124,9 @@ impl IgcLogger {
             // Only the last fix can lack the line for its takeoff.
             file.takeoff = self.takeoff();
             self.remember(fix);
-            self.last = Some(Timed::new(fix, at));
+            if !fix.is_gnss_lost() {
+                self.last = Some(Timed::new(fix, at));
+            }
         }
         if log.ends_with_takeoff {
             file.takeoff = self.takeoff();
@@ -280,13 +283,17 @@ impl IgcLogger {
         self.record_takeoff();
     }
 
-    /// Adds a fix to the memory and to the detection.
+    /// Adds a record to the memory. A fix also goes into the detection, but not the repeated position
+    /// of a loss of GNSS, because the glider can still fly.
     fn remember(&mut self, fix: LogFix) {
-        let vertical_speed = self.memory.back().and_then(|it| vertical_speed(it, &fix));
+        let previous = self.memory.iter().rfind(|it| !it.is_gnss_lost());
+        let vertical_speed = previous.and_then(|it| vertical_speed(it, &fix));
         self.memory.push_back(fix);
         let is_old = |it: &mut LogFix| milliseconds(it.utc, fix.utc) > STANDSTILL;
         while self.memory.pop_front_if(is_old).is_some() {}
-        self.detection.observe(&sample(&fix, vertical_speed));
+        if !fix.is_gnss_lost() {
+            self.detection.observe(&sample(&fix, vertical_speed));
+        }
     }
 
     /// Returns whether the glider is in the air, or `None` while this is unknown or provisional.

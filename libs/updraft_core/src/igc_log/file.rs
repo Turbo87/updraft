@@ -276,6 +276,9 @@ pub(super) fn extension_layout() -> Arc<ExtensionRecord> {
 
 /// A fix with the values that its `B` record contains.
 ///
+/// While GNSS is lost, the file also has records that are not fixes. They repeat the last known
+/// position, and [`Self::is_gnss_lost()`] is true for them.
+///
 /// The position and the altitudes are rounded like in the record, so the takeoff and landing
 /// detection uses the same data as a reader of the file.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -290,6 +293,7 @@ pub struct LogFix {
     /// The source of the pressure altitude. It is `None` for a fix from a file, because a file does
     /// not contain the source.
     pub pressure_altitude_source: Option<SourceId>,
+    /// The number of satellites in use. Without a GNSS altitude, 0 shows that GNSS is lost.
     pub satellites: Option<u8>,
 }
 
@@ -297,7 +301,8 @@ impl LogFix {
     /// Returns `None` when the header cannot contain the date.
     ///
     /// The position must be on Earth. An altitude that does not fit into the record counts as
-    /// missing.
+    /// missing. Without an altitude, a count of 0 satellites also counts as missing, because the
+    /// record is otherwise the same as during a loss of GNSS.
     pub fn new(
         utc: UtcInstant,
         position: LatLon,
@@ -310,6 +315,7 @@ impl LogFix {
             return None;
         }
         let altitude = altitude.map(|it| updraft_egm96::msl_to_ellipsoidal(position, it));
+        let gnss_altitude = altitude.and_then(|it| record_altitude(it.into_inner()));
         let source = pressure_altitude.map(|it| it.source);
         let pressure = pressure_altitude.and_then(|it| record_altitude(it.value.into_inner()));
         let (latitude, []) = split_latitude(position.latitude().as_degrees());
@@ -317,10 +323,10 @@ impl LogFix {
         Some(Self {
             utc,
             position: LatLon::from_degrees(latitude, longitude),
-            gnss_altitude: altitude.and_then(|it| record_altitude(it.into_inner())),
+            gnss_altitude,
             pressure_altitude: pressure,
             pressure_altitude_source: source,
-            satellites,
+            satellites: satellites.filter(|it| gnss_altitude.is_some() || *it > 0),
         })
     }
 
@@ -351,6 +357,11 @@ impl LogFix {
     /// Whether the record has the validity `A`, which needs an altitude.
     pub fn is_valid(&self) -> bool {
         self.gnss_altitude.is_some()
+    }
+
+    /// Whether this is not a fix, but the record for a second while GNSS is lost.
+    pub fn is_gnss_lost(&self) -> bool {
+        !self.is_valid() && self.satellites == Some(0)
     }
 
     /// Returns the seconds since the Unix epoch. The file has one record for each of them.
@@ -591,6 +602,21 @@ mod tests {
         assert_eq!(&line(Some(7))[35..43], "???07???");
         assert_eq!(&line(Some(120))[35..43], "???99???");
         assert_eq!(&line(None)[35..43], "????????");
+    }
+
+    #[test]
+    fn zero_satellites_stay_only_in_a_fix_with_an_altitude() {
+        for (altitude, satellites, expected) in [
+            (Some(200.), 0, Some(0)),
+            (Some(40_000.), 0, None),
+            (None, 0, None),
+            (None, 3, Some(3)),
+        ] {
+            let position = LatLon::from_degrees(50., 6.);
+            let altitude = altitude.map(|it| MslAltitude::new(Length::from_meters(it)));
+            let fix = LogFix::new(UTC, position, altitude, None, Some(satellites));
+            assert_eq!(assert_some!(fix).satellites, expected);
+        }
     }
 
     #[test]

@@ -9,7 +9,8 @@ use igcfile::{Policy, Reader, Record};
 /// prevents a new file of the same flight.
 #[derive(Clone, Debug)]
 pub struct LastIgcLog {
-    /// The fixes in file order. There is at least one.
+    /// The `B` records in file order. At least one is a fix, but the others can be from a loss of
+    /// GNSS.
     pub(super) fixes: Vec<LogFix>,
     pub(super) has_blind_flying_event: bool,
     /// Whether the line for a takeoff follows the last fix.
@@ -70,7 +71,7 @@ impl LastIgcLog {
                 _ => {}
             }
         }
-        if log.fixes.is_empty() {
+        if log.fixes.iter().all(LogFix::is_gnss_lost) {
             return Err(UnusableIgcLog);
         }
         Ok(Some(log))
@@ -103,6 +104,14 @@ mod tests {
         });
         let satellites = altitude.map(|_| 8);
         assert_some!(LogFix::new(utc, position, altitude, pressure, satellites))
+    }
+
+    /// Returns a record for a loss of GNSS.
+    fn gnss_loss(seconds: i64) -> LogFix {
+        LogFix {
+            satellites: Some(0),
+            ..fix(seconds, None, Some(100.))
+        }
     }
 
     fn fixes() -> [LogFix; 4] {
@@ -198,6 +207,7 @@ mod tests {
             text().replace("HFDTE", "HFXXX").into_bytes(),
             text().replace(&layout, "").into_bytes(),
             text().replace("SIU", "XXX").into_bytes(),
+            file(gnss_loss(1).line()).into_bytes(),
             text().replace("\r\n", "\n").into_bytes(),
             assert_ok!(std::fs::read(recorded)),
         ];

@@ -1431,6 +1431,43 @@ fn fixes_without_a_date_use_the_device_clock_after_a_restart() {
     }
 }
 
+/// Returns the lines for a loss of GNSS from 1 s after the last fix in `text`.
+fn gnss_loss(text: &str, seconds: u32) -> String {
+    let last = text.lines().rfind(|line| line.starts_with('B')).unwrap();
+    let time: u32 = last[1..7].parse().unwrap();
+    let time = time / 10_000 * 3_600 + time / 100 % 100 * 60 + time % 100;
+    let lines = (1..=seconds).map(|second| {
+        let time = time + second;
+        let (hour, minute, second) = (time / 3_600, time / 60 % 60, time % 60);
+        let position = &last[7..24];
+        let milliseconds = &last[43..];
+        format!("B{hour:02}{minute:02}{second:02}{position}V0050000000???00???{milliseconds}\r\n")
+    });
+    lines.collect()
+}
+
+#[test]
+fn pause_before_a_restart_does_not_include_a_loss_of_gnss() {
+    // The records of the loss go to 13:01:10. The fixes of the first case start before that.
+    for (pause, records) in [
+        (HOUR, &[60 + 3_610 + 50][..]),
+        (3 * HOUR, &[60 + 3_610, 58]),
+    ] {
+        let mut logger = Logger::new();
+        logger.fly(60, 30., 0.);
+        logger.write_held_fixes();
+        let loss = gnss_loss(&logger.files[0].text, 3_610);
+        logger.files[0].text += &loss;
+        logger.restart(pause);
+        logger.fly(60, 30., 0.);
+
+        let counts: Vec<_> = logger.files.iter().map(|it| it.fixes().len()).collect();
+        assert_eq!(counts, records);
+        let times = logger.files[0].times();
+        assert!(times.is_sorted_by(|a, b| a < b));
+    }
+}
+
 /// Returns the takeoff as `<day>T<time>` and the duration in seconds.
 fn flight_times(text: impl Into<Vec<u8>>) -> Option<(String, u64)> {
     let times = IgcFlightTimes::read(text.into())?;
@@ -1466,6 +1503,17 @@ fn flight_without_a_takeoff_and_a_landing_goes_from_the_first_to_the_last_fix() 
 
     let expected = ("1T12:00:01.0".to_owned(), 59);
     assert_some_eq!(flight_times(&*logger.files[0].text), expected);
+}
+
+#[test]
+fn flight_times_ignore_a_loss_of_gnss() {
+    let mut logger = Logger::new();
+    logger.fly(60, 30., 0.);
+    logger.write_held_fixes();
+    let text = &logger.files[0].text;
+    let expected = flight_times(&**text);
+
+    assert_eq!(flight_times(text.clone() + &gnss_loss(text, 100)), expected);
 }
 
 #[test]

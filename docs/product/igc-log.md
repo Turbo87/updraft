@@ -94,7 +94,8 @@ a flight simulator also get files.
   1 s before or after it. Devices send no measurement time, so Updraft compares the arrival times.
   Without such a value, the record has `00000`.
 - **Extensions:** `SIU` has the number of satellites from the GGA sentence. `FXA` and `ENL` are always
-  `???`, and `SIU` is `??` when it is not available.
+  `???`, and `SIU` is `??` when it is not available. This also applies to a fix without an altitude that
+  has 0 satellites.
 
 When navigation changes one of the sources in flight, the file continues with the new source. A loss of
 GNSS leaves a gap in the file.

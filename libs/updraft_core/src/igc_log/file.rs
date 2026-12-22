@@ -330,6 +330,25 @@ impl LogFix {
         })
     }
 
+    /// Returns the record for a later time while GNSS is lost, with the position of this fix.
+    ///
+    /// Returns `None` when the pressure altitude does not fit into the record.
+    pub fn gnss_lost(
+        &self,
+        utc: UtcInstant,
+        pressure_altitude: Selected<PressureAltitude>,
+    ) -> Option<Self> {
+        let pressure = record_altitude(pressure_altitude.value.into_inner())?;
+        Some(Self {
+            utc,
+            position: self.position,
+            gnss_altitude: None,
+            pressure_altitude: Some(pressure),
+            pressure_altitude_source: Some(pressure_altitude.source),
+            satellites: Some(0),
+        })
+    }
+
     /// Returns the fix of a `B` record with the extensions of [`Self::line()`], or `None` for any
     /// other line.
     ///
@@ -453,7 +472,7 @@ fn date_time(utc: UtcInstant) -> OffsetDateTime {
     date_time.expect("a fix has a year from 1993 to 2092")
 }
 
-fn unix_seconds(utc: UtcInstant) -> i64 {
+pub(super) fn unix_seconds(utc: UtcInstant) -> i64 {
     utc.unix_milliseconds().div_euclid(1_000)
 }
 

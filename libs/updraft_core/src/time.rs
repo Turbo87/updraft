@@ -21,10 +21,20 @@ impl Timestamp {
         self.0
     }
 
+    /// Returns the time after `duration`, clamped at the largest time.
+    pub fn saturating_add(self, duration: Duration) -> Self {
+        Self(self.0.saturating_add(duration))
+    }
+
     /// Time elapsed since `earlier`, clamped at zero so a late or
     /// out-of-order input can never produce a negative duration.
     pub fn saturating_since(self, earlier: Timestamp) -> Duration {
         self.0.saturating_sub(earlier.0)
+    }
+
+    /// Returns the time between two timestamps in any order.
+    pub fn abs_diff(self, other: Timestamp) -> Duration {
+        self.0.abs_diff(other.0)
     }
 }
 

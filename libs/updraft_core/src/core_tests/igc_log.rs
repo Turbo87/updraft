@@ -115,6 +115,13 @@ impl File {
         names.collect()
     }
 
+    /// Returns the times of the records for a loss of GNSS as `HHMMSS`.
+    fn lost_times(&self) -> Vec<&str> {
+        let fixes = self.fixes();
+        let lost = fixes.iter().filter(|line| &line[38..40] == "00");
+        lost.map(|line| &line[1..7]).collect()
+    }
+
     fn comments(&self) -> Vec<&str> {
         let lines = self.text.lines();
         lines.filter(|line| line.starts_with('L')).collect()
@@ -310,6 +317,16 @@ fn rmc_and_gga(fix: &GpsFix) -> String {
     fix.rmc() + &fix.gga()
 }
 
+/// Returns the sentences of a device with a pressure sensor.
+fn fix_and_pressure(fix: &GpsFix) -> String {
+    rmc_and_gga(fix) + &pressure(fix)
+}
+
+/// Returns the sentences of a device with a pressure sensor that lost GNSS.
+fn pressure(fix: &GpsFix) -> String {
+    pgrmz(fix.altitude - 50.)
+}
+
 fn pgrmz(altitude: f64) -> String {
     format!("$PGRMZ,{altitude:.1},m,3\r\n")
 }
@@ -336,9 +353,7 @@ fn two_flights(second: usize, mut interrupt: impl FnMut(&mut Logger)) -> Vec<Str
         if index == second {
             interrupt(&mut logger);
         }
-        logger.step(speed, climb, |fix| {
-            rmc_and_gga(fix) + &pgrmz(fix.altitude - 50.)
-        });
+        logger.step(speed, climb, fix_and_pressure);
     }
     logger.files.into_iter().map(|file| file.text).collect()
 }
@@ -647,6 +662,273 @@ fn lost_gnss_leaves_a_gap() {
 }
 
 #[test]
+fn lost_gnss_gives_one_record_for_each_second_with_a_pressure_altitude() {
+    let mut logger = Logger::new();
+    logger.jump(250);
+    logger.fly_with(20, (30., 0.), fix_and_pressure);
+    logger.fly_with(3, (30., 2.), pressure);
+    // Without a new pressure altitude, the file has a gap.
+    logger.fly_with(2, (30., 2.), |_| String::new());
+    logger.fly_with(3, (30., 2.), pressure);
+    logger.fly_with(5, (30., 2.), fix_and_pressure);
+
+    let file = &logger.files[0];
+    insta::assert_snapshot!(file.fixes()[18..].join("\n"), @"
+    B1200195000308N00611160EA0015000248???08???250
+    B1200205000324N00611160EA0015000248???08???250
+    B1200215000324N00611160EV0015200000???00???250
+    B1200225000324N00611160EV0015400000???00???250
+    B1200235000324N00611160EV0015600000???00???250
+    B1200265000324N00611160EV0016200000???00???250
+    B1200275000324N00611160EV0016400000???00???250
+    B1200285000324N00611160EV0016600000???00???250
+    B1200295000470N00611160EA0016800266???08???250
+    B1200305000486N00611160EA0017000268???08???250
+    B1200315000502N00611160EA0017200270???08???250
+    ");
+}
+
+#[test]
+fn position_that_is_no_fix_gives_records_with_the_last_fix() {
+    let mut logger = Logger::new();
+    logger.fly_with(20, (30., 0.), fix_and_pressure);
+    logger.fly_with(10, (30., 0.), |fix| {
+        fix.gga_with(0) + &fix.rmc_with(&fix.date(), "E") + &pressure(fix)
+    });
+    logger.write_held_fixes();
+
+    let file = &logger.files[0];
+    assert_no_gap(file);
+    let fixes = file.fixes();
+    assert_eq!(fixes.len(), 30);
+    assert!(fixes[19..].iter().all(|it| it[7..24] == fixes[19][7..24]));
+}
+
+#[test]
+fn late_fix_replaces_the_record_for_a_loss_of_gnss() {
+    // The delays are in milliseconds.
+    for (delay, is_lost) in [(500, false), (1_250, false), (1_750, true)] {
+        let mut logger = Logger::new();
+        logger.fly_with(20, (30., 0.), fix_and_pressure);
+        logger.step(30., 0., pressure);
+        let fix = logger.fix;
+        logger.wait(delay);
+        logger.send(rmc_and_gga(&fix));
+        logger.write_held_fixes();
+
+        let file = &logger.files[0];
+        assert_eq!(file.fixes().len(), 21, "{delay}");
+        assert_eq!(!file.lost_times().is_empty(), is_lost, "{delay}");
+    }
+}
+
+#[test]
+fn fixes_without_a_delay_give_no_record_for_a_loss_of_gnss() {
+    let mut logger = Logger::new();
+    logger.jump(-1);
+    logger.fly_with(20, (30., 0.), fix_and_pressure);
+    // No fix is in the second between these two fixes.
+    logger.jump(2);
+    logger.fly_with(5, (30., 0.), fix_and_pressure);
+    logger.interval = 2_000;
+    logger.fly_with(20, (30., 0.), fix_and_pressure);
+    logger.interval = 100;
+    logger.fly_with(20, (30., 0.), fix_and_pressure);
+
+    let lost = logger.files[0].lost_times();
+    assert_eq!(lost, [""; 0]);
+}
+
+#[test]
+fn fixes_after_a_loss_of_gnss_are_later_than_its_records() {
+    let mut logger = Logger::new();
+    logger.fly_with(20, (30., 0.), fix_and_pressure);
+    logger.fly_with(10, (30., 0.), pressure);
+    // The receiver now sends its fixes 5 s late, and then loses GNSS again.
+    logger.jump(-5_000);
+    logger.fly_with(3, (30., 0.), fix_and_pressure);
+    logger.fly_with(10, (30., 0.), pressure);
+    logger.fly_with(5, (30., 0.), fix_and_pressure);
+
+    assert_eq!(logger.files[0].fixes().len(), 20 + 10 + 11);
+    assert_no_gap(&logger.files[0]);
+}
+
+#[test]
+fn future_time_before_a_loss_of_gnss_does_not_prevent_its_records() {
+    let mut logger = Logger::new();
+    logger.fly_with(20, (30., 0.), fix_and_pressure);
+    logger.step(30., 0., |fix| {
+        let wrong = GpsFix {
+            utc: fix.utc + HOUR,
+            ..*fix
+        };
+        fix_and_pressure(&wrong)
+    });
+    logger.fly_with(10, (30., 0.), pressure);
+    logger.fly_with(5, (30., 0.), fix_and_pressure);
+
+    let lost = logger.files[0].lost_times();
+    assert_eq!((lost.len(), lost[0]), (10, "120022"));
+}
+
+#[test]
+fn loss_of_gnss_over_midnight_continues_on_the_next_day() {
+    let mut logger = Logger::at_utc(NOON + 12 * HOUR - 25_000);
+    logger.fly_with(20, (30., 0.), fix_and_pressure);
+    logger.fly_with(10, (30., 0.), pressure);
+    logger.fly_with(5, (30., 0.), fix_and_pressure);
+
+    assert_eq!(logger.files.len(), 1);
+    let times = logger.files[0].times();
+    assert_eq!(times.len(), 33);
+    assert_eq!(times[23..26], ["235959", "000000", "000001"]);
+}
+
+#[test]
+fn loss_of_gnss_in_flight_is_no_landing() {
+    let mut logger = Logger::new();
+    logger.stand(60);
+    logger.fly_with(60, (30., 2.), fix_and_pressure);
+    logger.fly_with(1_200, (30., 0.), pressure);
+    logger.fly_with(60, (30., 0.), fix_and_pressure);
+
+    let file = &logger.files[0];
+    assert_no_gap(file);
+    assert_eq!(file.comments(), ["LXUPTAKEOFF:120103"]);
+}
+
+#[test]
+fn loss_of_gnss_ends_the_file_after_three_hours() {
+    let mut logger = Logger::new();
+    logger.fly_with(60, (30., 0.), fix_and_pressure);
+    logger.fly_with(3 * 3_600 + 60, (0., 0.), pressure);
+    logger.fly_with(60, (30., 0.), fix_and_pressure);
+
+    let [first, second] = &logger.files[..] else {
+        panic!("the long pause should start a new file");
+    };
+    assert_no_gap(first);
+    assert_eq!(first.times().last(), Some(&"150059"));
+    assert_eq!(first.comments(), ["LXUPEND:LONG PAUSE"]);
+    assert_eq!(second.lost_times(), [""; 0]);
+}
+
+#[test]
+fn loss_of_gnss_after_the_landing_ends_the_file() {
+    let mut logger = Logger::new();
+    logger.stand(60);
+    logger.take_off();
+    logger.land();
+    logger.fly_with(60, (0., 0.), fix_and_pressure);
+    logger.fly_with(400, (0., 0.), pressure);
+
+    let file = &logger.files[0];
+    assert!(file.is_complete);
+    assert_no_gap(file);
+    // The standstill starts at 12:03:07.
+    assert_eq!(file.times().last(), Some(&"120806"));
+}
+
+#[test]
+fn records_for_a_loss_of_gnss_are_no_movement() {
+    let mut logger = Logger::new();
+    logger.stand(60);
+    logger.take_off();
+    logger.land();
+    logger.fly_with(60, (0., 0.), fix_and_pressure);
+    // Single fixes at different places follow after some minutes.
+    for _ in 0..2 {
+        logger.fly_with(210, (0.2, 0.), pressure);
+        logger.step(0., 0., fix_and_pressure);
+    }
+
+    // The last fix before the first of these places is at 12:04:10.
+    let file = &logger.files[0];
+    assert!(file.is_complete);
+    assert_eq!(file.times().last(), Some(&"120909"));
+}
+
+#[test]
+fn parked_source_without_an_altitude_ends_the_file() {
+    let mut logger = Logger::new();
+    let sentences = |fix: &GpsFix| fix.rmc() + &pressure(fix);
+    logger.fly_with(60, (0., 0.), sentences);
+    logger.fly_with(60, (30., 2.), sentences);
+    logger.fly_with(60, (30., -2.), sentences);
+    for speed in [25., 20., 15., 10., 5.] {
+        logger.fly_with(2, (speed, 0.), sentences);
+    }
+    logger.fly_with(310, (0., 0.), sentences);
+
+    assert!(logger.files[0].is_complete);
+    assert_eq!(logger.files[0].lost_times(), [""; 0]);
+}
+
+#[test]
+fn file_contains_the_loss_of_gnss_before_the_takeoff() {
+    let mut logger = Logger::new();
+    logger.fly_with(60, (0., 0.), fix_and_pressure);
+    logger.fly_with(20, (0., 0.), pressure);
+    logger.fly_with(60, (30., 2.), fix_and_pressure);
+
+    assert_no_gap(&logger.files[0]);
+    assert_eq!(logger.files[0].lost_times().len(), 20);
+}
+
+#[test]
+fn file_does_not_begin_with_a_loss_of_gnss() {
+    let mut logger = Logger::new();
+    let sentences = |fix: &GpsFix| fix.rmc() + &pressure(fix);
+    logger.fly_with(20, (0., 0.), sentences);
+    logger.fly_with(140, (0., 0.), pressure);
+    logger.fly_with(60, (30., 2.), sentences);
+
+    let file = &logger.files[0];
+    assert_eq!(file.times()[0], "120241");
+    assert_eq!(file.lost_times(), [""; 0]);
+}
+
+#[test]
+fn no_record_for_a_loss_of_gnss_is_before_the_first_fix() {
+    let mut logger = Logger::new();
+    logger.fly_with(20, (30., 0.), pressure);
+    logger.fly_with(20, (30., 0.), fix_and_pressure);
+    logger.write_held_fixes();
+    logger.restart(0);
+    logger.fly_with(20, (30., 0.), pressure);
+    logger.fly_with(20, (30., 0.), fix_and_pressure);
+
+    assert_eq!(logger.files[0].fixes().len(), 20 + 18);
+    assert_eq!(logger.files[0].lost_times(), [""; 0]);
+}
+
+#[test]
+fn wrong_time_before_a_loss_of_gnss_does_not_hide_the_takeoff() {
+    let mut logger = Logger::at_utc(NOON + 20 * 60_000);
+    logger.fly_with(60, (0., 0.), fix_and_pressure);
+    logger.fly_with(1_500, (0., 0.), pressure);
+    logger.jump(-20 * 60_000);
+    logger.fly_with(60, (0., 0.), fix_and_pressure);
+    logger.fly_with(60, (30., 2.), fix_and_pressure);
+
+    assert_eq!(logger.files[0].comments(), ["LXUPTAKEOFF:122703"]);
+    assert!(logger.files[0].times().is_sorted_by(|a, b| a < b));
+}
+
+#[test]
+fn stop_writes_the_waiting_records_for_a_loss_of_gnss() {
+    let mut logger = Logger::new();
+    logger.fly_with(20, (30., 0.), fix_and_pressure);
+    logger.fly_with(5, (30., 0.), pressure);
+    logger.wait(500);
+    logger.apply(StopIgcLog);
+
+    assert_eq!(logger.files[0].fixes().len(), 25);
+    assert_no_gap(&logger.files[0]);
+}
+
+#[test]
 fn order_of_the_sentences_does_not_matter() {
     let record = |sentences: fn(&GpsFix) -> String| {
         let mut logger = Logger::new();
@@ -931,9 +1213,10 @@ fn record_has_the_nearest_pressure_altitude_within_one_second() {
         }
         logger.wait(1_500);
 
-        let records = logger.files[0].pressure_altitudes();
-        assert_eq!(records.len(), 61);
-        assert_eq!(records[60], expected, "{altitudes:?}");
+        // The seconds before and after the fix can also have a record.
+        let file = &logger.files[0];
+        let index = assert_some!(file.times().iter().position(|time| *time == "120102"));
+        assert_eq!(file.pressure_altitudes()[index], expected, "{altitudes:?}");
     }
 }
 
@@ -1264,6 +1547,26 @@ fn restart_gives_the_same_file_as_a_gap() {
                 logger.restart(pause);
             });
             assert_eq!(restarted, expected, "{second}, {pause}");
+        }
+    }
+}
+
+#[test]
+fn restart_after_a_loss_of_gnss_gives_the_same_file_as_a_gap() {
+    for second in [75, 150, 185, 195, 250, 315, 370, 500] {
+        for lost in [10, 100] {
+            let lose_gnss = |logger: &mut Logger| {
+                logger.fly_with(lost, (0., 0.), pressure);
+                logger.write_held_fixes();
+            };
+            let expected = two_flights(second, lose_gnss);
+            let restarted = two_flights(second, |logger| {
+                lose_gnss(logger);
+                logger.restart(0);
+            });
+            assert_eq!(restarted, expected, "{second}, {lost}");
+            let records = expected.join("").matches("???00???").count();
+            assert_eq!(records as i64, lost, "{second}");
         }
     }
 }

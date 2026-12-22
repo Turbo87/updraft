@@ -8,9 +8,10 @@ use crate::flight_state::FlightStateDetection;
 use crate::ownship::{Selected, Timed};
 use crate::time::Timestamp;
 use crate::{FlightStateStatus, Sample, StoredSample, UtcInstant};
-use file::{LogFix, comment, time_of_day};
-use held_fix::{HeldFix, HeldFixes};
+use file::{LogFix, comment, time_of_day, unix_seconds};
+use held_fix::{HOLD_TIME, HeldFix, HeldFixes};
 use std::collections::VecDeque;
+use std::time::Duration;
 use updraft_nmea::Message;
 use updraft_units::{Length, MslAltitude, PressureAltitude, Speed};
 
@@ -26,7 +27,7 @@ pub use file::{
 pub use flight_times::IgcFlightTimes;
 pub use last_log::{LastIgcLog, UnusableIgcLog};
 
-// All times are in milliseconds.
+// All integer times are in milliseconds.
 
 /// The time before the confirmation of the takeoff that a new file contains.
 ///
@@ -43,6 +44,13 @@ const LONG_PAUSE: i64 = 3 * 60 * 60 * 1_000;
 const MAX_LEAD: i64 = 30 * 1_000;
 /// Without an open file, a fix that is further back starts the detection again.
 const MAX_BACKWARD: i64 = 30 * 1_000;
+/// The time from a fix to the next one, and between two records while GNSS is lost.
+const FIX_INTERVAL: Duration = Duration::from_secs(1);
+/// GNSS counts as lost when the next fix is later than this.
+const MAX_FIX_DELAY: Duration = Duration::from_millis(500);
+/// The time that a pressure altitude stays available for a record without a fix. It is longer than
+/// the time that such a record waits for a late fix.
+const PRESSURE_ALTITUDE_AGE: Duration = Duration::from_secs(5);
 
 /// A change of the IGC files that the shell stores.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -64,6 +72,11 @@ pub struct IgcLogger {
     /// The names for the next new file.
     names: HeaderNames,
     held: HeldFixes,
+    /// The pressure altitudes of the last [`PRESSURE_ALTITUDE_AGE`].
+    pressure_altitudes: VecDeque<Selected<PressureAltitude>>,
+    /// The time when the next fix should arrive. While GNSS is lost, this is the time of the next
+    /// record without a fix.
+    next_fix_due: Timestamp,
     /// The last fix that obeyed the rules for the order of time.
     last: Option<Timed<LogFix>>,
     /// A fix that is too far ahead until the next fix confirms it.
@@ -102,6 +115,8 @@ impl IgcLogger {
             recorder,
             names: HeaderNames::default(),
             held: HeldFixes::default(),
+            pressure_altitudes: VecDeque::new(),
+            next_fix_due: Timestamp::default(),
             last: None,
             unconfirmed: None,
             memory: VecDeque::new(),
@@ -161,6 +176,9 @@ impl IgcLogger {
     /// Call this after each sentence. A new fix can then use a value that arrived before it.
     pub fn observe_pressure_altitude(&mut self, altitude: Selected<PressureAltitude>) {
         self.held.observe_pressure_altitude(altitude);
+        if self.pressure_altitudes.back() != Some(&altitude) {
+            self.pressure_altitudes.push_back(altitude);
+        }
     }
 
     /// Applies the rules that depend on time, and returns the new writes for the shell.
@@ -168,30 +186,27 @@ impl IgcLogger {
     /// The header of a file that starts now gets `names`. An open file keeps its header.
     pub fn advance(&mut self, at: Timestamp, names: HeaderNames) -> Vec<IgcLogWrite> {
         self.names = names;
-        while let Some(fix) = self.held.take_due(at) {
-            self.release(&fix);
-        }
+        while self.release_next(at, HOLD_TIME) {}
         let end = |logger: &Self| logger.end_at(logger.expected_utc(at)?);
         if end(self).is_some() {
-            while let Some(fix) = self.held.take() {
-                self.release(&fix);
-            }
+            self.release_all(at);
             // A held fix can show that the glider moves again.
             while let Some(end) = end(self) {
                 self.end(end);
             }
         }
+        let age = |it: &Selected<_>| at.saturating_since(it.ingested_at);
+        let is_old = |it: &mut Selected<_>| age(it) > PRESSURE_ALTITUDE_AGE;
+        while self.pressure_altitudes.pop_front_if(is_old).is_some() {}
         std::mem::take(&mut self.writes)
     }
 
-    /// Ends the open file with all fixes that arrived.
-    pub fn stop(&mut self) {
+    /// Ends the open file with all fixes that arrived until `at`.
+    pub fn stop(&mut self, at: Timestamp) {
         if self.open_file.is_none() {
             return;
         }
-        while let Some(fix) = self.held.take() {
-            self.release(&fix);
-        }
+        self.release_all(at);
         // A fix after a long pause can already end the file.
         if self.open_file.is_some() {
             self.is_stopped = self.is_stop_in_flight();
@@ -215,13 +230,83 @@ impl IgcLogger {
         Some(utc_at(last, at))
     }
 
-    fn release(&mut self, held: &HeldFix) {
+    /// Releases all fixes that wait, and the records for the time without a fix up to `at`.
+    fn release_all(&mut self, at: Timestamp) {
+        while self.release_next(at, Duration::ZERO) {}
+    }
+
+    /// Releases the next fix or the record for the next second without a fix, when it waited for
+    /// `hold_time`. Returns `false` when there is none.
+    fn release_next(&mut self, at: Timestamp, hold_time: Duration) -> bool {
+        if self.release_gnss_loss(at, hold_time) {
+            return true;
+        }
+        let held = self.held.take_due(at, hold_time);
+        held.inspect(|fix| self.release(fix)).is_some()
+    }
+
+    /// Continues the records while no fix arrives. Returns whether the next fix is now due one second
+    /// later.
+    fn release_gnss_loss(&mut self, at: Timestamp, hold_time: Duration) -> bool {
+        let due = self.next_fix_due;
+        let is_waiting = at.saturating_since(due) < hold_time.max(MAX_FIX_DELAY);
+        // The memory is empty before the first fix and after a long pause.
+        if is_waiting || self.is_restored || self.memory.is_empty() {
+            return false;
+        }
+        let Some(last) = self.last else {
+            return false;
+        };
+        let utc = utc_at(last, due);
+        let is_replaced = |held: &HeldFix| {
+            self.complete(held).is_some_and(|fix| {
+                let is_in_time = fix.ingested_at.saturating_since(due) <= MAX_FIX_DELAY;
+                is_in_time || fix.value.utc_second() <= unix_seconds(utc)
+            })
+        };
+        if self.held.iter().any(is_replaced) {
+            return false;
+        }
+        self.next_fix_due = due.saturating_add(FIX_INTERVAL);
+
+        let pressure_altitude = self.pressure_altitude_at(due);
+        let record = pressure_altitude.and_then(|it| last.value.gnss_lost(utc, it));
+        if let Some(record) = record.filter(|it| self.is_next(it) && self.end_at(utc).is_none()) {
+            self.record(record);
+        }
+        true
+    }
+
+    /// Returns the pressure altitude that arrived nearest to `due`.
+    ///
+    /// It must be nearer to `due` than to the records 1 s before and after it, so two records for a
+    /// loss of GNSS never have the same value.
+    fn pressure_altitude_at(&self, due: Timestamp) -> Option<Selected<PressureAltitude>> {
+        let half = FIX_INTERVAL / 2;
+        let is_near = |it: &&Selected<_>| {
+            let arrived_at = it.ingested_at;
+            due < arrived_at.saturating_add(half) && arrived_at <= due.saturating_add(half)
+        };
+        let altitudes = self.pressure_altitudes.iter().filter(is_near);
+        let nearest = altitudes.min_by_key(|it| it.ingested_at.abs_diff(due));
+        nearest.copied()
+    }
+
+    /// Returns the values of a held fix, or `None` when it is not a fix of the selected source.
+    fn complete(&self, held: &HeldFix) -> Option<Timed<LogFix>> {
+        let is_known = self.open_file.is_some() && !self.is_restored;
         let expected = self.expected_utc(held.arrived_at);
-        let expected = expected.filter(|_| !self.is_restored);
-        let reference = expected.filter(|_| self.open_file.is_some());
-        let Some(fix) = held.complete(reference) else {
+        held.complete(expected.filter(|_| is_known))
+    }
+
+    fn release(&mut self, held: &HeldFix) {
+        let Some(fix) = self.complete(held) else {
             return;
         };
+        // GNSS works, also when the time of this fix is wrong.
+        self.next_fix_due = fix.ingested_at.saturating_add(FIX_INTERVAL);
+        let expected = self.expected_utc(held.arrived_at);
+        let expected = expected.filter(|_| !self.is_restored);
         let utc = fix.value.utc;
         if let Some(unconfirmed) = self.unconfirmed.take() {
             let difference = milliseconds(utc_at(unconfirmed, fix.ingested_at), utc);
@@ -257,10 +342,22 @@ impl IgcLogger {
         self.is_restored = false;
 
         let fix = fix.value;
-        let previous = self.memory.back();
-        if previous.is_none_or(|previous| previous.utc_second() < fix.utc_second()) {
+        if self.open_file.is_none() {
+            // The time before the loss of GNSS can be wrong. No file has these records yet, so they
+            // must not hide the fix.
+            let second = fix.utc_second();
+            let is_wrong = |it: &mut LogFix| it.is_gnss_lost() && it.utc_second() >= second;
+            while self.memory.pop_back_if(is_wrong).is_some() {}
+        }
+        if self.is_next(&fix) {
             self.record(fix);
         }
+    }
+
+    /// Whether a record is for a later second than all records before it.
+    fn is_next(&self, record: &LogFix) -> bool {
+        let previous = self.memory.back();
+        previous.is_none_or(|previous| previous.utc_second() < record.utc_second())
     }
 
     fn record(&mut self, fix: LogFix) {
@@ -302,13 +399,15 @@ impl IgcLogger {
         (airborne.status == FlightStateStatus::Confirmed).then_some(airborne.value)
     }
 
-    /// Starts a file with the fixes of the last [`LEAD_IN`] and the takeoff. The fixes before the first
-    /// valid one are not useful.
+    /// Starts a file with the records of the last [`LEAD_IN`] and the takeoff. The records before the
+    /// first valid fix are not useful. Without a valid one, the file starts with the first fix.
     fn start(&mut self, now: UtcInstant) {
         let is_old = |fix: &LogFix| milliseconds(fix.utc, now) > LEAD_IN;
         let oldest = self.memory.partition_point(is_old);
         let first_valid = self.memory.range(oldest..).position(LogFix::is_valid);
-        let first = oldest + first_valid.unwrap_or(0);
+        let is_fix = |it: &LogFix| !it.is_gnss_lost();
+        let first = first_valid.or_else(|| self.memory.range(oldest..).position(is_fix));
+        let first = oldest + first.unwrap_or(0);
         let mut file = OpenFile {
             takeoff: self.takeoff(),
             ..OpenFile::default()
@@ -352,7 +451,10 @@ impl IgcLogger {
         let newest = self.memory.back()?;
         if let Some(landing) = self.landing().filter(|_| self.open_file.is_some()) {
             let distance = |fix: &LogFix| fix.position.haversine_distance(newest.position);
-            let is_far = |fix: &&LogFix| distance(fix).as_meters() > STANDSTILL_RADIUS;
+            // Time without a fix counts as time without movement.
+            let is_far = |fix: &&LogFix| {
+                !fix.is_gnss_lost() && distance(fix).as_meters() > STANDSTILL_RADIUS
+            };
             let moved = self.memory.iter().rev().find(is_far);
             let still_since = moved.map_or(landing, |moved| landing.max(moved.utc));
             if milliseconds(still_since, now) >= STANDSTILL {

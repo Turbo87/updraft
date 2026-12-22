@@ -22,6 +22,12 @@ const MAX_FLIGHT_NUMBER: u8 = 99;
 /// The highest number of turnpoints that a declaration can contain.
 const MAX_TURNPOINTS: usize = 99;
 
+/// The latitudes in degrees that a `B` record can contain.
+const LATITUDES: std::ops::RangeInclusive<f64> = -90. ..=90.;
+
+/// The longitudes in degrees that a `B` record can contain.
+const LONGITUDES: std::ops::RangeInclusive<f64> = -180. ..=180.;
+
 /// The altitudes in meters that a `B` record can contain.
 const ALTITUDES: std::ops::RangeInclusive<f64> = -9_999. ..=32_767.;
 
@@ -356,9 +362,9 @@ pub struct LogFix {
 }
 
 impl LogFix {
-    /// Returns `None` when the header cannot contain the date.
+    /// Returns `None` when the header cannot contain the date, or when the position is not on Earth.
     ///
-    /// The position must be on Earth. An altitude that does not fit into the record counts as
+    /// An altitude that does not fit into the record counts as
     /// missing. Without an altitude, a count of 0 satellites also counts as missing, because the
     /// record is otherwise the same as during a loss of GNSS.
     pub fn new(
@@ -369,11 +375,16 @@ impl LogFix {
         satellites: Option<u8>,
     ) -> Option<Self> {
         record_date_time(utc)?;
+        let (latitude, longitude) = (position.latitude(), position.longitude());
+        let (latitude, longitude) = (latitude.as_degrees(), longitude.as_degrees());
+        if !LATITUDES.contains(&latitude) || !LONGITUDES.contains(&longitude) {
+            return None;
+        }
         let gnss_altitude = altitude.and_then(|it| record_altitude(it.into_inner()));
         let source = pressure_altitude.map(|it| it.source);
         let pressure = pressure_altitude.and_then(|it| record_altitude(it.value.into_inner()));
-        let (latitude, []) = split_latitude(position.latitude().as_degrees());
-        let (longitude, []) = split_longitude(position.longitude().as_degrees());
+        let (latitude, []) = split_latitude(latitude);
+        let (longitude, []) = split_longitude(longitude);
         Some(Self {
             utc,
             position: LatLon::from_degrees(latitude, longitude),
@@ -791,6 +802,25 @@ mod tests {
             let utc = UtcInstant::from_offset_date_time(date.midnight().assume_utc());
             let fix = LogFix::new(utc, LatLon::from_degrees(50., 6.), None, None, None);
             assert_eq!(fix.is_some(), is_usable, "{year}");
+        }
+    }
+
+    #[test]
+    fn position_that_is_not_on_earth_is_not_usable() {
+        for (latitude, longitude, is_usable) in [
+            (90., 180., true),
+            (-90., -180., true),
+            (90.1, 6., false),
+            (-90.1, 6., false),
+            (50., 180.1, false),
+            (50., -180.1, false),
+            (f64::NAN, 6., false),
+        ] {
+            let position = LatLon::from_degrees(latitude, longitude);
+            let fix = LogFix::new(UTC, position, None, None, None);
+            assert_eq!(fix.is_some(), is_usable, "{latitude}, {longitude}");
+            // The record must accept each usable position.
+            fix.inspect(|fix| assert!(!fix.line().is_empty()));
         }
     }
 

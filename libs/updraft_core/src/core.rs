@@ -32,7 +32,7 @@ use crate::input::private::Sealed;
 use crate::input::{Input, Update};
 use crate::navigation_cache::NavigationCache;
 use crate::ownship::{
-    DomainState, GpsCandidate, GpsSnapshot, SourceId, Timed, select_gps_candidate,
+    DomainState, GpsCandidate, GpsSnapshot, Selected, SourceId, Timed, select_gps_candidate,
 };
 use crate::sensor_fusion::{FusionInputs, SensorFusion};
 use crate::settings::{Settings, SettingsSnapshot};
@@ -484,7 +484,7 @@ impl Core {
         } else {
             None
         };
-        self.observe_igc_fix(device_id, &message, fix, at);
+        self.observe_igc_message(device_id, &message, fix, at);
         match message {
             Message::Pflaa(pflaa) => {
                 self.observe_flarm_target(device_id, &pflaa, at, traffic_changes);
@@ -584,10 +584,13 @@ impl Core {
         }
     }
 
-    fn select_pressure_altitude(&mut self, at: Timestamp) {
+    fn pressure_altitude_candidate(&self, at: Timestamp) -> Option<Selected<PressureAltitude>> {
         let devices = &self.external_devices;
-        let selected = devices.select(|device| device.pressure_altitude, at);
-        match selected {
+        devices.select(|device| device.pressure_altitude, at)
+    }
+
+    fn select_pressure_altitude(&mut self, at: Timestamp) {
+        match self.pressure_altitude_candidate(at) {
             Some(selected) => self.pressure_altitude.update(selected),
             None => self.pressure_altitude.mark_stale(),
         }

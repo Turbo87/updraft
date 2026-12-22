@@ -4,18 +4,23 @@ use super::file::LogFix;
 use crate::UtcInstant;
 use crate::connection::ExternalDeviceId;
 use crate::fix::UtcTime;
-use crate::ownship::Timed;
+use crate::ownship::{Selected, Timed};
 use crate::time::Timestamp;
 use std::collections::VecDeque;
 use std::time::Duration;
 use updraft_geo::LatLon;
 use updraft_nmea::{Message, Time};
-use updraft_units::MslAltitude;
+use updraft_units::{MslAltitude, PressureAltitude};
 
-/// The time that a fix waits for its other sentence.
+/// The time that a fix waits for its other sentence and for a nearer pressure altitude.
 const HOLD_TIME: Duration = Duration::from_millis(1_500);
+/// The longest time between the arrival of a fix and the arrival of its pressure altitude.
+///
+/// Devices do not send the time of the measurement.
+const MAX_PRESSURE_ALTITUDE_OFFSET: Duration = Duration::from_secs(1);
 
-/// The fixes that wait for their other sentence, in the order of their arrival.
+/// The fixes that wait for their other sentence and their pressure altitude, in the order of their
+/// arrival.
 #[derive(Debug, Default)]
 pub struct HeldFixes(VecDeque<HeldFix>);
 
@@ -33,6 +38,8 @@ pub struct HeldFix {
     is_dated: bool,
     position: Option<LatLon>,
     altitude: Option<MslAltitude>,
+    /// The pressure altitude that arrived nearest to the fix.
+    pressure_altitude: Option<Selected<PressureAltitude>>,
     satellites: Option<u8>,
 }
 
@@ -62,6 +69,14 @@ impl HeldFixes {
         }
     }
 
+    /// Offers a pressure altitude to all fixes. It can be the same value again.
+    pub fn observe_pressure_altitude(&mut self, altitude: Selected<PressureAltitude>) {
+        let Self(fixes) = self;
+        for fix in fixes {
+            fix.offer_pressure_altitude(altitude);
+        }
+    }
+
     /// Returns the fix with this time, and starts a new one if necessary. A sentence without a time
     /// belongs to no fix.
     fn fix(
@@ -83,6 +98,7 @@ impl HeldFixes {
                 is_dated: false,
                 position: None,
                 altitude: None,
+                pressure_altitude: None,
                 satellites: None,
             });
             fixes.len() - 1
@@ -119,6 +135,20 @@ impl HeldFix {
         }
     }
 
+    /// Uses the pressure altitude when it arrived nearer to the fix than the present one.
+    fn offer_pressure_altitude(&mut self, altitude: Selected<PressureAltitude>) {
+        let fix_at = self.arrived_at;
+        let offset = |it: Selected<PressureAltitude>| {
+            let at = it.ingested_at;
+            at.max(fix_at).saturating_since(at.min(fix_at))
+        };
+        let new = offset(altitude);
+        let is_nearer = self.pressure_altitude.is_none_or(|it| new < offset(it));
+        if is_nearer && new <= MAX_PRESSURE_ALTITUDE_OFFSET {
+            self.pressure_altitude = Some(altitude);
+        }
+    }
+
     /// Returns the values for the file, or `None` when this is not a fix of the selected source.
     ///
     /// `expected` is the UTC that the open file expects now. A fix without a date takes its date from
@@ -129,7 +159,8 @@ impl HeldFix {
         if let Some(expected) = expected.filter(|_| !self.is_dated) {
             utc = expected.nearest_with_time_of_day(UtcTime::from_nmea_time(self.time));
         }
-        let fix = LogFix::new(utc, position, self.altitude, self.satellites)?;
+        let pressure = self.pressure_altitude;
+        let fix = LogFix::new(utc, position, self.altitude, pressure, self.satellites)?;
         Some(Timed::new(fix, self.arrived_at))
     }
 }

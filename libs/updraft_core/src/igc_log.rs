@@ -5,14 +5,14 @@
 
 use crate::connection::ExternalDeviceId;
 use crate::flight_state::FlightStateDetection;
-use crate::ownship::Timed;
+use crate::ownship::{Selected, Timed};
 use crate::time::Timestamp;
 use crate::{FlightStateStatus, Sample, StoredSample, UtcInstant};
 use file::{LogFix, comment, time_of_day};
 use held_fix::{HeldFix, HeldFixes};
 use std::collections::VecDeque;
 use updraft_nmea::Message;
-use updraft_units::{Length, MslAltitude};
+use updraft_units::{Length, MslAltitude, PressureAltitude, Speed};
 
 mod file;
 mod held_fix;
@@ -108,6 +108,13 @@ impl IgcLogger {
         self.held.observe(device_id, message, utc, at);
     }
 
+    /// Offers the pressure altitude that navigation selects now to the fixes that wait.
+    ///
+    /// Call this after each sentence. A new fix can then use a value that arrived before it.
+    pub fn observe_pressure_altitude(&mut self, altitude: Selected<PressureAltitude>) {
+        self.held.observe_pressure_altitude(altitude);
+    }
+
     /// Applies the rules that depend on time, and returns the new writes for the shell.
     pub fn advance(&mut self, at: Timestamp) -> Vec<IgcLogWrite> {
         while let Some(fix) = self.held.take_due(at) {
@@ -179,10 +186,11 @@ impl IgcLogger {
     }
 
     fn record(&mut self, fix: LogFix) {
+        let vertical_speed = self.memory.back().and_then(|it| vertical_speed(it, &fix));
         self.memory.push_back(fix);
         let is_old = |it: &mut LogFix| milliseconds(it.utc, fix.utc) > STANDSTILL;
         while self.memory.pop_front_if(is_old).is_some() {}
-        self.detection.observe(&sample(&fix));
+        self.detection.observe(&sample(&fix, vertical_speed));
 
         if let Some(file) = &mut self.open_file {
             let lines = file.lines(&fix);
@@ -280,14 +288,14 @@ impl OpenFile {
 /// Returns the values for the detection.
 ///
 /// It gets the height above the ellipsoid, because it only compares the altitudes with each other.
-fn sample(fix: &LogFix) -> StoredSample {
+fn sample(fix: &LogFix, vertical_speed: Option<Speed>) -> StoredSample {
     let altitude = fix.gnss_altitude.map(f64::from).map(Length::from_meters);
     let sample = Sample {
         utc: fix.utc,
         position: fix.position,
         altitude_msl: altitude.map(MslAltitude::new),
         vario: None,
-        vertical_speed: None,
+        vertical_speed,
         netto: None,
         relative_vario: None,
         estimated_netto: None,
@@ -301,6 +309,20 @@ fn sample(fix: &LogFix) -> StoredSample {
     }
 }
 
+/// Returns the mean change of the pressure altitude between two records.
+///
+/// Returns `None` when one of them has no pressure altitude, or when the values come from different
+/// sources. The offset between two devices is no climb.
+fn vertical_speed(previous: &LogFix, fix: &LogFix) -> Option<Speed> {
+    let (old, new) = previous.pressure_altitude.zip(fix.pressure_altitude)?;
+    if old.source != new.source {
+        return None;
+    }
+    let climb = f64::from(new.value) - f64::from(old.value);
+    let seconds = milliseconds(previous.utc, fix.utc) as f64 / 1_000.;
+    Some(Speed::from_meters_per_second(climb / seconds))
+}
+
 /// Returns the UTC at `at` for a fix that arrived earlier.
 fn utc_at(fix: Timed<LogFix>, at: Timestamp) -> UtcInstant {
     let elapsed = at.saturating_since(fix.ingested_at);
@@ -310,4 +332,34 @@ fn utc_at(fix: Timed<LogFix>, at: Timestamp) -> UtcInstant {
 /// Returns the time from `from` to `to`, which is negative when `to` is earlier.
 fn milliseconds(from: UtcInstant, to: UtcInstant) -> i64 {
     to.unix_milliseconds() - from.unix_milliseconds()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::ownship::SourceId;
+    use claims::{assert_none, assert_some, assert_some_eq};
+    use updraft_geo::LatLon;
+
+    #[test]
+    fn vertical_speed_needs_the_pressure_altitude_of_both_records() {
+        let position = LatLon::from_degrees(50., 6.);
+        let fix = |milliseconds: i64, altitude: Option<f64>| {
+            let utc = UtcInstant::from_unix_milliseconds(1_767_268_800_000 + milliseconds);
+            let altitude = altitude.map(|meters| Selected {
+                source: SourceId::External(ExternalDeviceId(1)),
+                ingested_at: Timestamp::default(),
+                value: PressureAltitude::new(Length::from_meters(meters)),
+            });
+            assert_some!(LogFix::new(utc, position, None, altitude, None))
+        };
+        let high = fix(0, Some(500.));
+        let low = fix(2_500, Some(490.));
+        let missing = fix(0, None);
+
+        let sink = Speed::from_meters_per_second(-4.);
+        assert_some_eq!(vertical_speed(&high, &low), sink);
+        assert_none!(vertical_speed(&missing, &low));
+        assert_none!(vertical_speed(&high, &fix(2_500, None)));
+    }
 }

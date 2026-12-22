@@ -1,6 +1,7 @@
 //! The name and the text of an IGC file.
 
 use crate::UtcInstant;
+use crate::ownship::Selected;
 use igcfile::{
     ARecord, AltitudeDatum, BRecord, ERecord, ExtensionRecord, Extensions, FlightDate, HRecord,
     HSource, HValue, LRecord, Record, Text, Tlc, Writer, split_latitude, split_longitude,
@@ -8,7 +9,7 @@ use igcfile::{
 use std::sync::Arc;
 use time::{Date, OffsetDateTime};
 use updraft_geo::LatLon;
-use updraft_units::MslAltitude;
+use updraft_units::{Length, MslAltitude, PressureAltitude};
 
 const MANUFACTURER: Tlc = Tlc::new(*b"XUP");
 const SATELLITES_IN_USE: Tlc = Tlc::new(*b"SIU");
@@ -191,8 +192,8 @@ fn extension_layout() -> Arc<ExtensionRecord> {
 
 /// A fix with the values that its `B` record contains.
 ///
-/// The position and the altitude are rounded like in the record, so the takeoff and landing detection
-/// uses the same data as a reader of the file.
+/// The position and the altitudes are rounded like in the record, so the takeoff and landing
+/// detection uses the same data as a reader of the file.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct LogFix {
     pub utc: UtcInstant,
@@ -200,6 +201,8 @@ pub struct LogFix {
     /// The height above the WGS84 ellipsoid in meters, or `None` for a fix without a usable
     /// altitude.
     pub gnss_altitude: Option<i16>,
+    /// The pressure altitude in meters with its source, or `None` for a fix without a usable one.
+    pub pressure_altitude: Option<Selected<i16>>,
     pub satellites: Option<u8>,
 }
 
@@ -212,23 +215,28 @@ impl LogFix {
         utc: UtcInstant,
         position: LatLon,
         altitude: Option<MslAltitude>,
+        pressure_altitude: Option<Selected<PressureAltitude>>,
         satellites: Option<u8>,
     ) -> Option<Self> {
         let date_time = OffsetDateTime::from_unix_timestamp(unix_seconds(utc)).ok()?;
         if !YEARS.contains(&date_time.year()) {
             return None;
         }
-        let gnss_altitude = altitude
-            .map(|it| updraft_egm96::msl_to_ellipsoidal(position, it))
-            .map(|it| it.into_inner().as_meters().round())
-            .filter(|meters| ALTITUDES.contains(meters))
-            .map(|meters| meters as i16);
+        let altitude = altitude.map(|it| updraft_egm96::msl_to_ellipsoidal(position, it));
+        let pressure_altitude = pressure_altitude.and_then(|it| {
+            Some(Selected {
+                source: it.source,
+                ingested_at: it.ingested_at,
+                value: record_altitude(it.value.into_inner())?,
+            })
+        });
         let (latitude, []) = split_latitude(position.latitude().as_degrees());
         let (longitude, []) = split_longitude(position.longitude().as_degrees());
         Some(Self {
             utc,
             position: LatLon::from_degrees(latitude, longitude),
-            gnss_altitude,
+            gnss_altitude: altitude.and_then(|it| record_altitude(it.into_inner())),
+            pressure_altitude,
             satellites,
         })
     }
@@ -255,7 +263,7 @@ impl LogFix {
             latitude: self.position.latitude().as_degrees(),
             longitude: self.position.longitude().as_degrees(),
             valid: self.is_valid(),
-            pressure_altitude: 0,
+            pressure_altitude: self.pressure_altitude.map_or(0, |it| it.value),
             gnss_altitude: self.gnss_altitude.unwrap_or(0),
             extensions: extensions.expect("the values have the width of the layout"),
         }))
@@ -270,6 +278,12 @@ impl LogFix {
             text: text("UN"),
         }))
     }
+}
+
+/// Returns the altitude in full meters, or `None` when it does not fit into a `B` record.
+fn record_altitude(altitude: Length) -> Option<i16> {
+    let meters = altitude.as_meters().round();
+    ALTITUDES.contains(&meters).then_some(meters as i16)
 }
 
 /// Returns a comment of the logger.
@@ -323,7 +337,6 @@ fn unix_seconds(utc: UtcInstant) -> i64 {
 mod tests {
     use super::*;
     use claims::{assert_err_eq, assert_none, assert_ok, assert_some, assert_some_eq};
-    use updraft_units::Length;
 
     /// 2026-01-01T12:00:00.250Z
     const UTC: UtcInstant = UtcInstant::from_unix_milliseconds(1_767_268_800_250);
@@ -331,7 +344,7 @@ mod tests {
     fn fix(latitude: f64, longitude: f64, altitude: f64) -> LogFix {
         let position = LatLon::from_degrees(latitude, longitude);
         let altitude = MslAltitude::new(Length::from_meters(altitude));
-        assert_some!(LogFix::new(UTC, position, Some(altitude), Some(8)))
+        assert_some!(LogFix::new(UTC, position, Some(altitude), None, Some(8)))
     }
 
     fn start(app_version: &str) -> IgcLogStart {
@@ -418,7 +431,7 @@ mod tests {
         for (year, is_usable) in [(1992, false), (1993, true), (2092, true), (2093, false)] {
             let date = assert_ok!(Date::from_ordinal_date(year, 1));
             let utc = UtcInstant::from_offset_date_time(date.midnight().assume_utc());
-            let fix = LogFix::new(utc, LatLon::from_degrees(50., 6.), None, None);
+            let fix = LogFix::new(utc, LatLon::from_degrees(50., 6.), None, None, None);
             assert_eq!(fix.is_some(), is_usable, "{year}");
         }
     }

@@ -97,6 +97,11 @@ impl File {
         self.fixes().iter().map(|line| &line[1..7]).collect()
     }
 
+    /// Returns the pressure altitudes of the `B` records.
+    fn pressure_altitudes(&self) -> Vec<&str> {
+        self.fixes().iter().map(|line| &line[25..30]).collect()
+    }
+
     fn comments(&self) -> Vec<&str> {
         let lines = self.text.lines();
         lines.filter(|line| line.starts_with('L')).collect()
@@ -238,6 +243,10 @@ fn rmc_and_gga(fix: &GpsFix) -> String {
     fix.rmc() + &fix.gga()
 }
 
+fn pgrmz(altitude: f64) -> String {
+    format!("$PGRMZ,{altitude:.1},m,3\r\n")
+}
+
 /// Checks that no second is missing between the first and the last record.
 #[track_caller]
 fn assert_no_gap(file: &File) {
@@ -334,6 +343,61 @@ fn slow_movement_after_the_landing_delays_the_end() {
 
     logger.stand(10);
     assert!(logger.files[0].is_complete);
+}
+
+#[test]
+fn drifting_gnss_altitude_delays_the_end_only_without_a_pressure_altitude() {
+    for (has_pressure_altitude, is_complete) in [(false, false), (true, true)] {
+        let mut logger = Logger::new();
+        logger.stand(60);
+        logger.take_off();
+        logger.land();
+        logger.fly_with(400, (0., 0.5), |fix| {
+            let pressure = has_pressure_altitude.then(|| pgrmz(150.));
+            rmc_and_gga(fix) + &pressure.unwrap_or_default()
+        });
+        assert_eq!(logger.files[0].is_complete, is_complete);
+    }
+}
+
+#[test]
+fn pressure_altitude_change_across_a_gap_is_no_climb() {
+    let mut logger = Logger::new();
+    logger.stand(60);
+    logger.take_off();
+    logger.land();
+    // Each value is also the nearest one of the fixes 1 s before and after it. The fixes between them
+    // have none.
+    for block in 0..80 {
+        logger.stand(4);
+        let altitude = 100. * f64::from(block);
+        logger.step(0., 0., |fix| rmc_and_gga(fix) + &pgrmz(altitude));
+    }
+
+    let file = &logger.files[0];
+    assert!(file.is_complete);
+    assert!(file.pressure_altitudes().contains(&"00200"));
+}
+
+#[test]
+fn change_of_the_pressure_altitude_source_is_no_climb() {
+    let mut logger = Logger::new();
+    logger.stand(60);
+    logger.take_off();
+    logger.land();
+    for second in 0..400 {
+        logger.step(0., 0., rmc_and_gga);
+        logger.send_from(1, pgrmz(200.));
+        // Navigation selects the first device for 3 s after each of its values.
+        if second % 5 == 0 {
+            logger.send(pgrmz(100.));
+        }
+    }
+
+    let file = &logger.files[0];
+    assert!(file.is_complete);
+    let altitudes = file.pressure_altitudes();
+    assert!(altitudes.contains(&"00100") && altitudes.contains(&"00200"));
 }
 
 #[test]
@@ -679,6 +743,60 @@ fn sentences_of_an_unselected_source_are_ignored() {
         logger.files.remove(0).text
     };
     assert_eq!(logger.files[0].text, expected);
+}
+
+#[test]
+fn record_has_the_nearest_pressure_altitude_within_one_second() {
+    // The arrival times are in milliseconds after the arrival of the fix.
+    let cases: [(&[(i64, f64)], &str); 9] = [
+        (&[(-1_000, 500.)], "00500"),
+        (&[(-1_001, 500.)], "00000"),
+        (&[(1_000, 500.)], "00500"),
+        (&[(1_001, 500.)], "00000"),
+        (&[(-600, 500.), (400, 600.)], "00600"),
+        (&[(-400, 500.), (600, 600.)], "00500"),
+        (&[(-900, 400.), (-200, 500.), (300, 600.)], "00500"),
+        (&[(0, -50.4)], "-0050"),
+        (&[(0, 40_000.)], "00000"),
+    ];
+    for (altitudes, expected) in cases {
+        let mut logger = Logger::new();
+        logger.fly(60, 30., 0.);
+        let fix_at = logger.at as i64 + 2_000;
+        logger.jump(2_000);
+        let mut inputs = vec![(0, rmc_and_gga(&logger.fix))];
+        inputs.extend(altitudes.iter().map(|(offset, it)| (*offset, pgrmz(*it))));
+        inputs.sort_by_key(|(offset, _)| *offset);
+        for (offset, sentences) in inputs {
+            logger.wait((fix_at + offset) as u64 - logger.at);
+            logger.send(sentences);
+        }
+        logger.wait(1_500);
+
+        let records = logger.files[0].pressure_altitudes();
+        assert_eq!(records.len(), 61);
+        assert_eq!(records[60], expected, "{altitudes:?}");
+    }
+}
+
+#[test]
+fn pressure_altitude_comes_from_the_source_that_navigation_selects() {
+    let mut logger = Logger::new();
+    for second in 0..60 {
+        logger.step(30., 0., rmc_and_gga);
+        logger.send_from(1, pgrmz(200.));
+        if (20..40).contains(&second) {
+            logger.send(pgrmz(100.));
+        }
+    }
+
+    let altitudes = logger.files[0].pressure_altitudes();
+    let runs = altitudes.chunk_by(|a, b| a == b);
+    let runs: Vec<_> = runs.map(|run| (run[0], run.len())).collect();
+    // The first device is selected from its first value until its last one is 3 s old. A fix that
+    // still waits then gets the value that the second device sent for it.
+    let expected = [("00200", 21), ("00100", 20), ("00200", 17)];
+    assert_eq!(runs, expected);
 }
 
 #[test]

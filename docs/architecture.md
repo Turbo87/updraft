@@ -67,9 +67,9 @@ publishes the list of all confirmed engine runs for the trail. The list is separ
 samples, because the core confirms an engine run after it published its first samples.
 
 The core also owns the rules and the text of the [IGC log](product/igc-log.md). Its logger uses the GPS
-sentences of the selected source. It has a second takeoff and landing detection of its own, and it does
-not read the flight recording. It emits the text of the files as effects. The driver of normal mode enables the
-logger with the `EnableIgcLog` input on desktop. All other cores have no logger, so the data of a
+sentences and the pressure altitude of the selected sources. It has a second takeoff and landing
+detection of its own, and it does not read the flight recording. It emits the text of the files as
+effects. The driver of normal mode enables the logger with the `EnableIgcLog` input on desktop. All other cores have no logger, so the data of a
 replay cannot reach a file.
 
 The circling detection and the circling wind of the sensor fusion are separate,

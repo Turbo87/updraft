@@ -17,6 +17,8 @@ env:
   RUSTFLAGS: '-D warnings'
   RUSTDOCFLAGS: '-D warnings'
 
+# The ruleset for `main` requires these jobs by name. Update the ruleset when
+# you add, rename, or remove a job.
 jobs:
   rust:
     runs-on: ubuntu-latest

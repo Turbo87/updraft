@@ -357,7 +357,7 @@ pub fn run() {
             weather::set_weather_viewport,
             igc_log::commands::delete_igc_log,
             igc_log::commands::list_igc_logs,
-            igc_log::commands::show_igc_log_in_folder,
+            igc_log::commands::share_igc_log,
             igc_log::commands::stop_igc_log,
             igc_log::commands::subscribe_igc_log_status,
             igc_log::commands::unsubscribe_igc_log_status,

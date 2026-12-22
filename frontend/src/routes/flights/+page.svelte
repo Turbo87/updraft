@@ -58,7 +58,7 @@
   locale={settings.current.locale ?? getLocale()}
   onStop={() => client.stopIgcLog()}
   onReplay={(name) => void replay.openIgcLog(name)}
-  onShowInFolder={(name) => client.showIgcLogInFolder(name)}
+  onShowInFolder={(name) => client.shareIgcLog(name)}
   onDelete={async (name) => {
     // The status does not change. After a failure, the file can also be different or gone.
     try {

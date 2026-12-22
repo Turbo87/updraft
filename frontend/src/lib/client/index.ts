@@ -467,8 +467,8 @@ export interface UpdraftClient {
    * file is already gone.
    */
   deleteIgcLog(name: string): Promise<void>;
-  /** Shows an IGC log in the file manager. */
-  showIgcLogInFolder(name: string): Promise<void>;
+  /** Opens the share sheet on Android or shows the file in the file manager on desktop. */
+  shareIgcLog(name: string): Promise<void>;
   /** Lists the debug recordings, newest first. */
   listDebugRecordings(): Promise<DebugRecordingFile[]>;
   /** Deletes a debug recording and its audio. Rejects for a file that is being written. */

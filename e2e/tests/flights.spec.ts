@@ -37,7 +37,7 @@ test('stops the open log and shows the finished one in the folder', async ({ pag
 
   await expect
     .poll(() => page.evaluate(() => window.__updraftFake!.igcLogCommands))
-    .toEqual([['stopIgcLog'], ['showIgcLogInFolder', finished.name]]);
+    .toEqual([['stopIgcLog'], ['shareIgcLog', finished.name]]);
 });
 
 test('replays a finished log and deletes it', async ({ page, app }) => {

@@ -129,7 +129,7 @@ export type FlightCommand = Call<'startNewFlight' | 'continueFlight'>;
  * An IGC log command call that the fake client records.
  * The fake client does not change the status or the list for these commands.
  */
-export type IgcLogCommand = Call<'stopIgcLog' | 'showIgcLogInFolder'>;
+export type IgcLogCommand = Call<'stopIgcLog' | 'shareIgcLog'>;
 
 /**
  * A replay command call that the fake client records.
@@ -604,8 +604,8 @@ export class FakeClient implements UpdraftClient {
     this.#igcLogs = this.#igcLogs.filter((log) => log.name !== name);
   }
 
-  async showIgcLogInFolder(name: string): Promise<void> {
-    this.igcLogCommands.push(['showIgcLogInFolder', name]);
+  async shareIgcLog(name: string): Promise<void> {
+    this.igcLogCommands.push(['shareIgcLog', name]);
   }
 
   async quit(): Promise<void> {}

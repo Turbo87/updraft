@@ -314,12 +314,12 @@ it('sends the commands for the IGC logs', async () => {
   mocks.invoke.mockResolvedValue(undefined).mockResolvedValueOnce(logs);
 
   expect(await client.listIgcLogs()).toEqual(logs);
-  await client.showIgcLogInFolder(name);
+  await client.shareIgcLog(name);
   await client.stopIgcLog();
 
   expect(mocks.invoke.mock.calls).toEqual([
     ['list_igc_logs'],
-    ['show_igc_log_in_folder', { name }],
+    ['share_igc_log', { name }],
     ['stop_igc_log', { mode: null }],
   ]);
 });

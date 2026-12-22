@@ -388,8 +388,8 @@ export class TauriClient implements UpdraftClient {
     return invoke('delete_igc_log', { name });
   }
 
-  showIgcLogInFolder(name: string): Promise<void> {
-    return invoke('show_igc_log_in_folder', { name });
+  shareIgcLog(name: string): Promise<void> {
+    return invoke('share_igc_log', { name });
   }
 
   listDebugRecordings(): Promise<DebugRecordingFile[]> {

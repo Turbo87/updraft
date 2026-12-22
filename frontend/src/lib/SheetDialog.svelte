@@ -24,10 +24,12 @@
      * centered dialog otherwise.
      */
     layout?: 'dialog' | 'adaptive';
+    /** Whether a tap on the scrim requests a close. The default is `true`. */
+    closeOnScrim?: boolean;
     children: Snippet;
     /**
-     * Requests a close after the close button, Escape, the system Back, or a tap on the scrim.
-     * The dialog stays open until the parent sets `open` to `false`.
+     * Requests a close after the close button, Escape, the system Back, or a tap on the scrim with
+     * `closeOnScrim`. The dialog stays open until the parent sets `open` to `false`.
      */
     onClose: () => void;
     /**
@@ -44,6 +46,7 @@
     description,
     icon,
     layout = 'dialog',
+    closeOnScrim = true,
     children,
     onClose,
     onCloseAutoFocus,
@@ -65,7 +68,11 @@
 >
   <Dialog.Portal>
     <Dialog.Overlay class="sheet-dialog-overlay" />
-    <Dialog.Content class={['sheet-dialog-content', layout]} {onCloseAutoFocus}>
+    <Dialog.Content
+      class={['sheet-dialog-content', layout]}
+      interactOutsideBehavior={closeOnScrim ? 'close' : 'ignore'}
+      {onCloseAutoFocus}
+    >
       <div class="header">
         {#if icon}
           <span aria-hidden="true" class={[icon, 'icon']}></span>

@@ -11,8 +11,8 @@ use updraft_core::{
 use updraft_replay::Replay;
 
 const PATIENCE: Duration = Duration::from_secs(5);
-const FIRST: &str = "2026-01-01-XUP-K7M2QX-01.igc";
-const SECOND: &str = "2026-01-01-XUP-K7M2QX-02.igc";
+pub(crate) const FIRST: &str = "2026-01-01-XUP-K7M2QX-01.igc";
+pub(super) const SECOND: &str = "2026-01-01-XUP-K7M2QX-02.igc";
 
 fn recorder() -> IgcRecorder {
     IgcRecorder {
@@ -27,6 +27,11 @@ pub(crate) fn new_igc_log() -> EnableIgcLog {
         recorder: recorder(),
         last_log: None,
     }
+}
+
+/// Returns a writer without an open file.
+pub(crate) fn new_writer(directory: PathBuf) -> IgcLogWriter {
+    assert_ok!(IgcLogWriter::spawn(directory, None, SYNC_INTERVAL))
 }
 
 /// Returns the sentences of a glider in flight, one element for each second after 12:00:00.
@@ -69,7 +74,7 @@ pub(super) fn flight() -> Vec<IgcLogWrite> {
 }
 
 /// Returns the complete text of [`flight()`] for a new folder.
-fn flight_text() -> String {
+pub(crate) fn flight_text() -> String {
     let texts = flight().into_iter().map(|write| match write {
         IgcLogWrite::Start(start) => assert_some!(start.file([])).text,
         IgcLogWrite::Append(text) => text,
@@ -89,7 +94,7 @@ fn read(directory: &Path, name: &str) -> String {
     assert_ok!(std::fs::read_to_string(directory.join(name)))
 }
 
-fn names(directory: &Path) -> Vec<String> {
+pub(super) fn names(directory: &Path) -> Vec<String> {
     let mut names = assert_ok!(file_names(directory));
     names.sort();
     names

@@ -402,7 +402,13 @@ export interface UpdraftClient {
    * for the file that is being written.
    */
   replayDebugRecording(name: string): Promise<boolean>;
-  /** Cancels `openReplay()` or `replayDebugRecording()` while it runs. */
+  /**
+   * Shows the replay of an IGC log.
+   *
+   * Resolves to `false` if the pilot cancelled. Otherwise rejects with an `OpenReplayError`.
+   */
+  replayIgcLog(name: string): Promise<boolean>;
+  /** Cancels the opening of a replay while it runs. */
   cancelReplay(): Promise<void>;
   /** Starts or pauses the shown replay. */
   setReplayPlaying(playing: boolean): Promise<void>;
@@ -456,6 +462,11 @@ export interface UpdraftClient {
    * could not write it. Rejects during a replay.
    */
   stopIgcLog(): Promise<void>;
+  /**
+   * Deletes a finished IGC log. Rejects when an app instance still writes the file. Resolves when the
+   * file is already gone.
+   */
+  deleteIgcLog(name: string): Promise<void>;
   /** Shows an IGC log in the file manager. */
   showIgcLogInFolder(name: string): Promise<void>;
   /** Lists the debug recordings, newest first. */

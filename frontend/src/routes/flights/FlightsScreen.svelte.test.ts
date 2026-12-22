@@ -2,7 +2,7 @@ import type { ComponentProps } from 'svelte';
 
 import { describe, expect, it, vi } from 'vitest';
 import { render } from 'vitest-browser-svelte';
-import { page } from 'vitest/browser';
+import { page, userEvent } from 'vitest/browser';
 
 import '../../app.css';
 
@@ -28,13 +28,20 @@ function screenProps() {
     replaying: false,
     locale: 'en-GB',
     onStop: vi.fn(async () => {}),
+    onReplay: vi.fn(),
     onShowInFolder: vi.fn(async () => {}),
+    onDelete: vi.fn(async () => {}),
   } satisfies ComponentProps<typeof FlightsScreen>;
 }
 
 const closed = { openLog: null, writeFailed: false };
 const stop = page.getByRole('button', { name: 'Stop', exact: true });
 const dialog = page.getByRole('alertdialog', { name: 'Stop the recording?' });
+
+const confirmDelete = page.getByRole('alertdialog', { name: 'Delete the flight?' });
+const newerMenu = page.getByRole('button', { name: 'More actions: Sun, 20 Dec 2026, 10:52' });
+const damagedMenu = page.getByRole('button', { name: 'More actions: Sat, 19 Dec 2026' });
+const deleteItem = page.getByRole('menuitem', { name: 'Delete' });
 
 function text(element: Element): string | undefined {
   return element.textContent?.replace(/\s+/g, ' ').trim();
@@ -62,16 +69,72 @@ describe('FlightsScreen.svelte', () => {
     props.onShowInFolder.mockRejectedValueOnce(new Error('no file manager'));
     render(FlightsScreen, props);
 
-    await page.getByRole('button', { name: 'Show in folder: Sat, 19 Dec 2026' }).click();
+    let showInFolder = page.getByRole('menuitem', { name: 'Show in folder' });
+    await damagedMenu.click();
+    await showInFolder.click();
     // The error is in the row, because the list can be longer than the screen.
     let damagedRow = page.getByRole('listitem').nth(1);
     await expect
       .element(damagedRow.getByRole('alert'))
       .toHaveTextContent('Could not show the file in the folder.');
 
-    await page.getByRole('button', { name: 'Show in folder: Sun, 20 Dec 2026, 10:52' }).click();
+    await newerMenu.click();
+    await showInFolder.click();
     await expect.element(page.getByRole('alert')).not.toBeInTheDocument();
     expect(props.onShowInFolder.mock.calls).toEqual([[damaged.name], [newer.name]]);
+  });
+
+  it('replays each finished log', async () => {
+    let props = screenProps();
+    render(FlightsScreen, props);
+
+    // Some files without usable times still have data for a replay.
+    await page.getByRole('button', { name: 'Replay: Sat, 19 Dec 2026' }).click();
+    await page.getByRole('button', { name: 'Replay: Sun, 20 Dec 2026, 10:52' }).click();
+    expect(props.onReplay.mock.calls).toEqual([[damaged.name], [newer.name]]);
+  });
+
+  it('deletes a finished log only after a confirmation', async () => {
+    let props = screenProps();
+    let { rerender } = await render(FlightsScreen, props);
+
+    await newerMenu.click();
+    await deleteItem.click();
+    await expect.element(confirmDelete).toHaveTextContent('Sun, 20 Dec 2026, 10:52');
+    let cancel = confirmDelete.getByRole('button', { name: 'Cancel' });
+    await expect.element(cancel).toHaveFocus();
+    await userEvent.keyboard('{Escape}');
+    await expect.element(confirmDelete).not.toBeInTheDocument();
+    await expect.element(newerMenu).toHaveFocus();
+    expect(props.onDelete).not.toHaveBeenCalled();
+
+    props.onDelete.mockImplementationOnce(() => rerender({ logs: [damaged] }));
+    await newerMenu.click();
+    await deleteItem.click();
+    await confirmDelete.getByRole('button', { name: 'Delete' }).click();
+    await expect.element(confirmDelete).not.toBeInTheDocument();
+    expect(props.onDelete).toHaveBeenCalledExactlyOnceWith(newer.name);
+    // The button that opened the menu is gone.
+    await expect.element(page.getByRole('main')).toHaveFocus();
+  });
+
+  it('reports a failed deletion', async () => {
+    let props = screenProps();
+    props.onDelete.mockRejectedValueOnce(new Error('locked'));
+    render(FlightsScreen, props);
+
+    await newerMenu.click();
+    await deleteItem.click();
+    await confirmDelete.getByRole('button', { name: 'Delete' }).click();
+    await expect
+      .element(confirmDelete.getByRole('alert'))
+      .toHaveTextContent('Could not delete the flight.');
+
+    await confirmDelete.getByRole('button', { name: 'Cancel' }).click();
+    await damagedMenu.click();
+    await deleteItem.click();
+    await expect.element(confirmDelete).toBeVisible();
+    await expect.element(confirmDelete.getByRole('alert')).not.toBeInTheDocument();
   });
 
   it('stops the open log only after a confirmation', async () => {

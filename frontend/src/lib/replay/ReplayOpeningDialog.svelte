@@ -29,10 +29,13 @@ Shows the progress while the app reads a replay file, and the error when it cann
   const error = $derived(opening?.error && ERRORS[opening.error]());
 </script>
 
+<!-- The second tap of a double tap on a Replay button can hit the scrim. It must not cancel the
+  opening. -->
 <SheetDialog
   open={opening !== null}
   title={error ? m.replay_open_failed_title() : m.replay_opening()}
   icon={error ? 'i-mdi-alert-circle-outline' : 'i-updraft-replay'}
+  closeOnScrim={Boolean(error)}
   onClose={onCancel}
 >
   <div class="body">

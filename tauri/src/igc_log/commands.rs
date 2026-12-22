@@ -6,7 +6,7 @@ use std::io;
 use tauri::ipc::Channel;
 use tauri::{AppHandle, Runtime, State};
 use tauri_plugin_opener::OpenerExt as _;
-use updraft_core::{StopIgcLog, igc_log_date};
+use updraft_core::StopIgcLog;
 
 pub type IgcLogSubscriptions = StatusChannels<IgcLogStatus>;
 
@@ -53,6 +53,27 @@ pub async fn list_igc_logs(
     })
 }
 
+/// Deletes a finished log.
+///
+/// # Errors
+///
+/// Returns an error when this or another app instance writes the file, or when the file cannot be
+/// deleted. A file that is already gone is not an error.
+#[tauri::command]
+pub async fn delete_igc_log(
+    name: String,
+    writer: State<'_, IgcLogWriter>,
+) -> Result<(), &'static str> {
+    let path = writer.log_path(&name);
+    let delete = move || super::delete_log(&path?);
+    let deleted = tauri::async_runtime::spawn_blocking(delete).await;
+    let deleted = deleted.unwrap_or_else(|error| Err(error.into()));
+    deleted.map_err(|error| {
+        tracing::warn!(?error, name, "Could not delete the IGC log");
+        "Could not delete the IGC log"
+    })
+}
+
 /// Shows a log in the file manager.
 #[tauri::command]
 pub async fn show_igc_log_in_folder<R: Runtime>(
@@ -60,11 +81,9 @@ pub async fn show_igc_log_in_folder<R: Runtime>(
     app: AppHandle<R>,
     writer: State<'_, IgcLogWriter>,
 ) -> Result<(), &'static str> {
-    let is_log = igc_log_date(&name).is_some();
-    let path = writer.directory.join(&name);
+    let path = writer.log_path(&name);
     let show = move || -> anyhow::Result<()> {
-        // Any other name could be a path to another folder.
-        anyhow::ensure!(is_log, "this is not the name of an IGC log");
+        let path = path?;
         Ok(app.opener().reveal_item_in_dir(path)?)
     };
     let shown = tauri::async_runtime::spawn_blocking(show).await;
@@ -78,14 +97,16 @@ pub async fn show_igc_log_in_folder<R: Runtime>(
 #[cfg(test)]
 mod tests {
     use super::super::SYNC_INTERVAL;
-    use super::super::tests::flight;
+    use super::super::tests::{FIRST, SECOND, flight, names};
     use super::*;
     use crate::test_support::{capture_channels, invoke};
-    use claims::assert_ok;
+    use claims::{assert_err, assert_ok};
     use serde_json::json;
+    use std::path::Path;
     use std::sync::mpsc;
     use std::time::Duration;
     use tauri::Manager as _;
+    use tauri::test::MockRuntime;
 
     #[test]
     fn status_is_sent_through_ipc() {
@@ -118,20 +139,18 @@ mod tests {
         assert!(app.state::<IgcLogSubscriptions>().is_empty());
     }
 
-    #[test]
-    #[tracing_test::traced_test]
-    fn finished_logs_are_listed_and_other_files_are_not_shown_through_ipc() {
-        let directory = assert_ok!(tempfile::tempdir());
-        let writer = IgcLogWriter::spawn(directory.path().to_owned(), None, SYNC_INTERVAL);
+    /// Returns an app with the finished log [`FIRST`] and the open log [`SECOND`].
+    fn app_with_logs(directory: &Path) -> tauri::App<MockRuntime> {
+        let writer = IgcLogWriter::spawn(directory.to_owned(), None, SYNC_INTERVAL);
         let writer = assert_ok!(writer);
         let app = tauri::test::mock_builder()
             .manage(writer.clone())
             .invoke_handler(tauri::generate_handler![
+                delete_igc_log,
                 list_igc_logs,
                 show_igc_log_in_folder
             ])
             .build(tauri::test::mock_context(tauri::test::noop_assets()));
-        let app = assert_ok!(app);
         let mut writes = flight();
         writes.extend(flight().drain(..1));
         for write in writes {
@@ -141,22 +160,52 @@ mod tests {
         let runtime = assert_ok!(tokio::runtime::Runtime::new());
         let second = |status: &IgcLogStatus| {
             let name = status.open_log.as_ref().and_then(|log| log.name.as_deref());
-            name == Some("2026-01-01-XUP-K7M2QX-02.igc")
+            name == Some(SECOND)
         };
         assert_ok!(runtime.block_on(status.wait_for(second)));
+        assert_ok!(app)
+    }
+
+    #[test]
+    #[tracing_test::traced_test]
+    fn finished_logs_are_listed_and_other_files_are_not_shown_through_ipc() {
+        let directory = assert_ok!(tempfile::tempdir());
+        let app = app_with_logs(directory.path());
 
         // The second log is still open.
         let logs = assert_ok!(invoke(&app, "list_igc_logs", json!({})));
-        assert_eq!(logs[0]["name"], "2026-01-01-XUP-K7M2QX-01.igc");
+        assert_eq!(logs[0]["name"], FIRST);
         assert_eq!(logs.as_array().map(Vec::len), Some(1));
 
         for name in ["../state.sqlite", "../2026-01-01-XUP-K7M2QX-01.igc"] {
             let other = json!({ "name": name });
-            let error = claims::assert_err!(invoke(&app, "show_igc_log_in_folder", other));
+            let error = assert_err!(invoke(&app, "show_igc_log_in_folder", other));
             assert_eq!(error, "Could not show the IGC log in the folder");
         }
         // The command runs outside of the span of this test.
         let logs = tracing_test::internal::global_buf().lock().unwrap().clone();
         assert!(String::from_utf8_lossy(&logs).contains("this is not the name of an IGC log"));
+    }
+
+    #[test]
+    #[tracing_test::traced_test]
+    fn only_finished_logs_are_deleted_through_ipc() {
+        let directory = assert_ok!(tempfile::tempdir());
+        let app = app_with_logs(directory.path());
+        let delete = |name: &str| invoke(&app, "delete_igc_log", json!({ "name": name }));
+
+        assert_ok!(delete(FIRST));
+        assert_eq!(names(directory.path()), [SECOND]);
+        // The file is already gone.
+        assert_ok!(delete(FIRST));
+
+        // The second log is still open, and the other name is a path to another folder.
+        for name in [SECOND, "../2026-01-01-XUP-K7M2QX-01.igc"] {
+            assert_eq!(assert_err!(delete(name)), "Could not delete the IGC log");
+        }
+        assert_eq!(names(directory.path()), [SECOND]);
+        // The command runs outside of the span of this test.
+        let logs = tracing_test::internal::global_buf().lock().unwrap().clone();
+        assert!(String::from_utf8_lossy(&logs).contains("could not lock the file"));
     }
 }

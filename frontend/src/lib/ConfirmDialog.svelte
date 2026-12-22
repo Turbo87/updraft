@@ -20,6 +20,7 @@
      * must not give.
      */
     onBack?: () => void;
+    /** Runs after the confirm button, but not after the second click of a double click. */
     onConfirm: () => void;
   };
 
@@ -57,6 +58,12 @@
     }
 
     onCancel();
+  }
+
+  function handleConfirm(event: MouseEvent) {
+    // The first click can open this dialog with the confirm button below the pointer.
+    if (event.detail > 1) return;
+    onConfirm();
   }
 </script>
 
@@ -97,7 +104,7 @@
               size="large"
               variant="destructive"
               style="width: 100%"
-              onclick={onConfirm}
+              onclick={handleConfirm}
             >
               {confirmLabel}
             </Button>

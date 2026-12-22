@@ -175,7 +175,7 @@ error and retains the disk change. Restart reloads the stored files.
 The shell stores the IGC logs as files, and not in `state.sqlite`. The driver only adds the text to a
 queue, and a thread of its own writes the files. This thread selects the flight number with a
 function of the core when it creates a file, because a second app instance can write to the same folder.
-It locks the open file, so at startup another instance does not continue it.
+It locks the open file, so another instance does not continue it at startup and does not delete it.
 The thread also publishes the takeoff of the open log and the last write error. This status and the list of the
 files do not depend on the mode, so the webview also gets them during a replay. The core does not know the
 names of the files or the write errors.

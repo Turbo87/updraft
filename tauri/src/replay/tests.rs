@@ -5,7 +5,7 @@ use crate::debug_recording::DebugRecorder;
 use crate::driver::{DriverHandle, StoredState};
 use crate::file_picker::{FileBytesPicker, FileBytesPickerFuture, OnRead};
 use crate::flight_recording::FlightRecordingPath;
-use crate::igc_log::tests::{new_igc_log, sentences};
+use crate::igc_log::tests::{FIRST, flight_text, new_igc_log, new_writer, sentences};
 use crate::navigation::NavigationFile;
 use crate::ogn::OgnService;
 use crate::pinned_targets::PinnedTargetsFile;
@@ -151,6 +151,7 @@ impl TestApp {
             .manage(Box::new(picker.clone()) as FileBytesPickerState)
             .manage(ReplayOpening::default())
             .manage(recorder)
+            .manage(new_writer(files.path().to_owned()))
             .manage(Arc::new(OgnService::default()))
             .manage(Arc::new(TaskFile::new(files.path().to_owned())))
             .manage(NavigationFile::new(files.path().to_owned()))
@@ -181,6 +182,7 @@ impl TestApp {
                 crate::aircraft::remove_aircraft_configuration,
                 open_replay,
                 replay_debug_recording,
+                replay_igc_log,
                 cancel_replay,
                 set_replay_playing,
                 set_replay_speed,
@@ -503,6 +505,21 @@ async fn stored_debug_recording_opens_by_its_name_after_the_recording_stops() {
         longitude(&app.next_topic("instruments", |it| Some(it.clone()))),
         Some(6. + 11.15 / 60.)
     );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn stored_igc_log_opens_by_its_name() {
+    let app = TestApp::new(Terrain::default());
+    assert_ok!(std::fs::write(app.files.path().join(FIRST), flight_text()));
+    let open = |name: &str| invoke(&app.app, "replay_igc_log", json!({ "name": name }));
+
+    // The file exists, but the name is not the name of an IGC log.
+    let path = app.files.path().join(FIRST);
+    assert_err_eq!(open(&path.to_string_lossy()), json!("unusable"));
+    assert_ok_eq!(open(FIRST), json!(true));
+
+    let state = app.next_state(1);
+    assert_eq!(value(&state, "replay")["fileName"], FIRST);
 }
 
 #[tokio::test(flavor = "multi_thread")]

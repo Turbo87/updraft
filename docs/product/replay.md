@@ -19,14 +19,19 @@ files, a name with the ending `.igc` selects the IGC format, and Updraft reads t
 NMEA. The [replay server](../development/replay.md) uses the same conversion for IGC and NMEA
 files and documents it.
 
-While Updraft reads the file, a dialog shows its name and a Cancel button. The
+While Updraft reads the file, a dialog shows its name and a Cancel button. A tap outside of
+the dialog does not cancel, because it can be the second tap of a double tap. The
 progress bar has no percentage, because Updraft does not know how long this takes. A
 IGC or NMEA file without usable GPS times causes an error message. The shown mode does not
 change until the replay is ready, so an error or Cancel changes nothing.
 
 The Flight View then opens, the map follows the glider, and the replay plays at the
 speed of the flight from the start of the file. Updraft keeps no copy and no list of
-the files.
+the files from the file picker.
+
+### IGC logs
+
+Each finished file on the [Flights page](igc-log.md#flights-page) has a Replay button.
 
 ### Debug recordings
 

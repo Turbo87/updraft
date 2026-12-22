@@ -140,6 +140,7 @@ export type ReplayCommand =
   | ['openReplay']
   | Call<
       | 'replayDebugRecording'
+      | 'replayIgcLog'
       | 'cancelReplay'
       | 'setReplayPlaying'
       | 'stepReplay'
@@ -470,6 +471,14 @@ export class FakeClient implements UpdraftClient {
     });
   }
 
+  /** Records the call. Tests supply the result through `replayOpening`. */
+  replayIgcLog(name: string): Promise<boolean> {
+    this.replayCommands.push(['replayIgcLog', name]);
+    return new Promise((resolve, reject) => {
+      this.replayOpening = { onReading: () => {}, resolve, reject };
+    });
+  }
+
   async cancelReplay(): Promise<void> {
     this.replayCommands.push(['cancelReplay']);
     this.replayOpening?.resolve(false);
@@ -589,6 +598,10 @@ export class FakeClient implements UpdraftClient {
 
   async stopIgcLog(): Promise<void> {
     this.igcLogCommands.push(['stopIgcLog']);
+  }
+
+  async deleteIgcLog(name: string): Promise<void> {
+    this.#igcLogs = this.#igcLogs.filter((log) => log.name !== name);
   }
 
   async showIgcLogInFolder(name: string): Promise<void> {

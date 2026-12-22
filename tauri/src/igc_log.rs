@@ -16,7 +16,7 @@ use tempfile::NamedTempFile;
 use tokio::sync::{oneshot, watch};
 use updraft_core::{
     EnableIgcLog, IgcFlightTimes, IgcLogFile, IgcLogStart, IgcLogWrite, IgcRecorder, IgcSerialId,
-    LastIgcLog, UtcInstant,
+    LastIgcLog, UtcInstant, igc_log_date,
 };
 
 pub mod commands;
@@ -150,6 +150,67 @@ fn open_log(path: &Path) -> anyhow::Result<Option<(LastIgcLog, Option<Log>)>> {
     Ok(Some((last_log, Some(Log::new(target, times.takeoff)))))
 }
 
+/// An IGC file that the app does not write now.
+#[derive(Debug, PartialEq, Eq, Serialize)]
+pub struct StoredLog {
+    pub name: String,
+    /// The start of the UTC date in the name, in Unix milliseconds.
+    pub date: i64,
+    /// `None` when the file is unreadable or has no usable fix.
+    pub flight: Option<StoredFlight>,
+}
+
+#[derive(Debug, PartialEq, Eq, Serialize)]
+pub struct StoredFlight {
+    /// The takeoff in Unix milliseconds, or the first fix of a file without a takeoff.
+    pub takeoff: i64,
+    /// The duration in seconds.
+    pub duration: u64,
+}
+
+/// Lists the IGC files of the app with any serial ID, newest flight first.
+///
+/// `open_log` is the name of the file that the app writes now. The list does not contain it.
+fn list_logs(directory: &Path, open_log: Option<&str>) -> io::Result<Vec<StoredLog>> {
+    let entries = match std::fs::read_dir(directory) {
+        Err(error) if error.kind() == ErrorKind::NotFound => return Ok(Vec::new()),
+        entries => entries?,
+    };
+    let mut logs = Vec::new();
+    for entry in entries {
+        let entry = entry?;
+        let name = entry.file_name().to_string_lossy().into_owned();
+        let Some(date) = igc_log_date(&name).filter(|_| open_log != Some(&name)) else {
+            continue;
+        };
+        // Another app instance can delete the file, or it has just created an empty one.
+        let metadata = std::fs::metadata(entry.path());
+        if !metadata.is_ok_and(|metadata| metadata.is_file() && metadata.len() > 0) {
+            continue;
+        }
+        logs.push(StoredLog {
+            flight: stored_flight(&entry.path()),
+            date: date.unix_milliseconds(),
+            name,
+        });
+    }
+    let start = |log: &StoredLog| log.flight.as_ref().map_or(log.date, |it| it.takeoff);
+    logs.sort_by(|a, b| (start(b), &b.name).cmp(&(start(a), &a.name)));
+    Ok(logs)
+}
+
+fn stored_flight(path: &Path) -> Option<StoredFlight> {
+    // On Windows, the file of another app instance is not readable.
+    let text = std::fs::read(path).inspect_err(|error| {
+        tracing::debug!(path = %path.display(), %error, "Could not read an IGC log for the list");
+    });
+    let times = IgcFlightTimes::read(text.ok()?)?;
+    Some(StoredFlight {
+        takeoff: times.takeoff.unix_milliseconds(),
+        duration: times.duration.as_secs(),
+    })
+}
+
 /// Returns the stored serial ID, or stores a new one.
 ///
 /// When the ID cannot be stored, it is valid until the app exits.
@@ -214,6 +275,7 @@ enum Command {
 /// Sends the text of the IGC files to the thread that stores them.
 #[derive(Clone)]
 pub struct IgcLogWriter {
+    directory: PathBuf,
     commands: mpsc::Sender<Command>,
     status: watch::Receiver<IgcLogStatus>,
 }
@@ -228,7 +290,7 @@ impl IgcLogWriter {
         let (commands, receiver) = mpsc::channel();
         let (publisher, status) = watch::channel(IgcLogStatus::default());
         let worker = Worker {
-            directory,
+            directory: directory.clone(),
             sync_interval,
             next_sync: Instant::now(),
             logs: open_log.into_iter().collect(),
@@ -241,7 +303,11 @@ impl IgcLogWriter {
         std::thread::Builder::new()
             .name("igc-log".to_owned())
             .spawn(move || span.in_scope(|| worker.run(&receiver)))?;
-        Ok(Self { commands, status })
+        Ok(Self {
+            directory,
+            commands,
+            status,
+        })
     }
 
     /// Returns the status, which changes when a log starts or ends, or when an attempt to store it

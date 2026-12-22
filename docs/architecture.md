@@ -176,6 +176,9 @@ The shell stores the IGC logs as files, and not in `state.sqlite`. The driver on
 queue, and a thread of its own writes the files. This thread selects the flight number with a
 function of the core when it creates a file, because a second app instance can write to the same folder.
 It locks the open file, so at startup another instance does not continue it.
+The thread also publishes the takeoff of the open log and the last write error. This status and the list of the
+files do not depend on the mode, so the webview also gets them during a replay. The core does not know the
+names of the files or the write errors.
 
 Transport workers send bytes and connection state back through the driver.
 The core decides which configured transports should be active. The shell owns

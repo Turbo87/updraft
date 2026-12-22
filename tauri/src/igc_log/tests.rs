@@ -193,6 +193,58 @@ fn flights_are_stored_in_order_when_the_folder_becomes_usable() {
     });
 }
 
+#[test]
+fn list_has_each_log_of_the_app_with_the_newest_flight_first() {
+    let directory = assert_ok!(tempfile::tempdir());
+    let write = |name: &str, text: &str| {
+        assert_ok!(std::fs::write(directory.path().join(name), text));
+    };
+    let next_day = flight_text().replace("DATE:010126", "DATE:020126");
+    write(FIRST, &flight_text());
+    write("2026-01-02-XUP-ABCDEF-01.igc", &next_day);
+    // A file without a usable time has the start of its date.
+    write("2026-01-02-XUP-K7M2QX-02.igc", "damaged");
+    write(SECOND, &flight_text());
+    // Another app instance has just created this file.
+    write("2026-01-03-XUP-K7M2QX-01.igc", "");
+    write("2026-01-01-XUP-K7M2QX-01 copy.igc", &flight_text());
+    write("other.igc", &flight_text());
+    write(SERIAL_ID_FILE, "K7M2QX");
+    assert_ok!(std::fs::create_dir(
+        directory.path().join("2026-01-04-XUP-K7M2QX-01.igc")
+    ));
+
+    let logs = assert_ok!(list_logs(directory.path(), Some(SECOND)));
+
+    insta::assert_json_snapshot!(logs, @r#"
+    [
+      {
+        "name": "2026-01-02-XUP-ABCDEF-01.igc",
+        "date": 1767312000000,
+        "flight": {
+          "takeoff": 1767355200000,
+          "duration": 59
+        }
+      },
+      {
+        "name": "2026-01-02-XUP-K7M2QX-02.igc",
+        "date": 1767312000000,
+        "flight": null
+      },
+      {
+        "name": "2026-01-01-XUP-K7M2QX-01.igc",
+        "date": 1767225600000,
+        "flight": {
+          "takeoff": 1767268800000,
+          "duration": 59
+        }
+      }
+    ]
+    "#);
+    let missing = directory.path().join("missing");
+    assert_eq!(assert_ok!(list_logs(&missing, None)), []);
+}
+
 /// Returns the status with an open log of [`flight()`].
 fn open_status(name: Option<&str>, write_failed: bool) -> IgcLogStatus {
     let open_log = OpenLogStatus {

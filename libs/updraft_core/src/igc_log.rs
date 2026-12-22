@@ -21,6 +21,7 @@ mod last_log;
 
 pub use file::{
     HeaderNames, IgcLogFile, IgcLogStart, IgcRecorder, IgcSerialId, InvalidIgcSerialId,
+    igc_log_date,
 };
 pub use flight_times::IgcFlightTimes;
 pub use last_log::{LastIgcLog, UnusableIgcLog};

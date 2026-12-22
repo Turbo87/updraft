@@ -161,6 +161,7 @@ impl TestApp {
                 crate::ipc::change_setting,
                 crate::ipc::start_new_flight,
                 crate::ipc::continue_flight,
+                crate::igc_log::commands::stop_igc_log,
                 crate::ipc::add_external_device,
                 crate::ipc::delete_external_device,
                 crate::ipc::reorder_external_devices,
@@ -316,6 +317,9 @@ async fn only_the_data_of_normal_mode_gets_an_igc_file() {
     }
     let write = assert_ok!(app.igc_log.recv_timeout(PATIENCE));
     assert_matches!(write, IgcLogWrite::Start(_));
+
+    assert_ok!(app.in_mode(0, "stop_igc_log", json!({})));
+    assert_some_eq!(app.igc_log.try_iter().last(), IgcLogWrite::End);
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -861,6 +865,7 @@ async fn replay_rejects_the_commands_for_devices_the_flight_and_live_traffic() {
     for (command, arguments) in [
         ("start_new_flight", json!({})),
         ("continue_flight", json!({})),
+        ("stop_igc_log", json!({})),
         ("add_external_device", json!({ "spec": spec })),
         (
             "edit_external_device",

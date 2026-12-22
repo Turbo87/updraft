@@ -7,7 +7,7 @@ use igcfile::{
     HSource, HValue, LRecord, Line, Record, Text, Tlc, Writer, split_latitude, split_longitude,
 };
 use std::sync::Arc;
-use time::{Date, OffsetDateTime, UtcDateTime};
+use time::{Date, Month, OffsetDateTime, UtcDateTime};
 use updraft_geo::LatLon;
 use updraft_units::{Length, MslAltitude, PressureAltitude};
 
@@ -57,13 +57,33 @@ impl IgcSerialId {
 
     /// Returns the date and the flight number in the name of an IGC file with this serial ID.
     fn date_and_flight_number<'a>(&self, name: &'a str) -> Option<(&'a str, u8)> {
-        let (stem, extension) = name.split_once('.')?;
-        let (date, rest) = stem.split_at_checked("2026-12-22".len())?;
-        let number = rest.strip_prefix("-XUP-")?.strip_prefix(self.as_str())?;
-        let number = number.strip_prefix('-')?.parse().ok()?;
-        let is_igc = extension.eq_ignore_ascii_case("igc");
-        is_igc.then_some((date, number))
+        let (date, serial_id, number) = split_name(name)?;
+        (serial_id == self.as_str()).then_some((date, number))
     }
+}
+
+/// Returns the start of the UTC date in the name of an IGC file of the app, or `None` for any other
+/// name.
+///
+/// The file can have another serial ID, because the app replaces an unusable one.
+pub fn igc_log_date(name: &str) -> Option<UtcInstant> {
+    let (date, serial_id, _) = split_name(name)?;
+    IgcSerialId::try_from(serial_id.to_owned()).ok()?;
+    let mut parts = date.split('-');
+    let (year, month, day) = (parts.next()?, parts.next()?, parts.next()?);
+    let month = Month::try_from(month.parse::<u8>().ok()?).ok()?;
+    let date = Date::from_calendar_date(year.parse().ok()?, month, day.parse().ok()?).ok()?;
+    let midnight = date.midnight().assume_utc();
+    Some(UtcInstant::from_offset_date_time(midnight))
+}
+
+/// Returns the date, the serial ID, and the flight number in the name of an IGC file.
+fn split_name(name: &str) -> Option<(&str, &str, u8)> {
+    let (stem, extension) = name.split_once('.')?;
+    let (date, rest) = stem.split_at_checked("2026-12-22".len())?;
+    let (serial_id, number) = rest.strip_prefix("-XUP-")?.split_once('-')?;
+    let is_igc = extension.eq_ignore_ascii_case("igc");
+    is_igc.then_some((date, serial_id, number.parse().ok()?))
 }
 
 impl TryFrom<String> for IgcSerialId {
@@ -487,6 +507,25 @@ mod tests {
             ("ü", false),
         ] {
             assert_eq!(id.is_log_name(name), expected, "{name}");
+        }
+    }
+
+    #[test]
+    fn date_comes_from_the_name_of_a_file_with_any_serial_id() {
+        let date = UtcInstant::from_unix_milliseconds(1_767_225_600_000);
+        for (name, expected) in [
+            ("2026-01-01-XUP-K7M2QX-01.igc", Some(date)),
+            ("2026-01-01-XUP-ABCDEF-99.IGC", Some(date)),
+            ("2026-02-30-XUP-K7M2QX-01.igc", None),
+            ("2026/01/01-XUP-K7M2QX-01.igc", None),
+            ("2026-01-01-XUP-ABC/EF-01.igc", None),
+            ("2026-01-01-XUP-ABC\\EF-01.igc", None),
+            ("2026-01-01-XUP-k7m2qx-01.igc", None),
+            ("2026-01-01-XUP-K7M2QX-01 copy.igc", None),
+            ("2026-01-01-XCS-K7M2QX-01.igc", None),
+            ("serial-id", None),
+        ] {
+            assert_eq!(igc_log_date(name), expected, "{name}");
         }
     }
 

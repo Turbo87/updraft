@@ -17,7 +17,7 @@ use tempfile::NamedTempFile;
 use tokio::sync::{oneshot, watch};
 use updraft_core::{
     EnableIgcLog, EndLandedIgcLog, IgcFlightTimes, IgcLogFile, IgcLogStart, IgcLogWrite,
-    IgcRecorder, IgcSerialId, LastIgcLog, UtcInstant, igc_log_date,
+    IgcRecorder, IgcSerialId, IgcSource, LastIgcLog, UtcInstant, igc_log_date,
 };
 
 pub mod commands;
@@ -53,6 +53,7 @@ pub fn set_up<R: tauri::Runtime>(
             Some(commit) => format!("{version}+{commit}"),
             None => version.to_string(),
         },
+        source: IgcSource::Navigation,
     };
     let (igc_log, writer) = start(directory, recorder)?;
     app.manage(commands::IgcLogSubscriptions::new(writer.status()));
@@ -442,7 +443,7 @@ impl Worker {
         match write {
             IgcLogWrite::Start(start) => {
                 let takeoff = start.takeoff();
-                self.logs.push_back(Log::new(Target::New(start), takeoff));
+                self.logs.push_back(Log::new(Target::New(*start), takeoff));
             }
             IgcLogWrite::Append(text) => {
                 if let Some(log) = self.logs.back_mut() {

@@ -84,7 +84,7 @@ mod tests {
     use super::*;
     use crate::UtcInstant;
     use crate::connection::ExternalDeviceId;
-    use crate::igc_log::{HeaderNames, IgcLogStart, IgcRecorder, IgcSerialId};
+    use crate::igc_log::{HeaderNames, IgcLogStart, IgcRecorder, IgcSerialId, IgcSource};
     use crate::ownship::{Selected, SourceId};
     use crate::time::Timestamp;
     use claims::{assert_err_eq, assert_none, assert_ok, assert_some};
@@ -128,6 +128,7 @@ mod tests {
         let recorder = IgcRecorder {
             serial_id: assert_ok!(IgcSerialId::try_from("K7M2QX".to_owned())),
             app_version: "1.2.3".to_owned(),
+            source: IgcSource::Navigation,
         };
         let start = IgcLogStart::new(recorder, HeaderNames::default(), None, &fixes()[0], records);
         assert_some!(start.file([])).text

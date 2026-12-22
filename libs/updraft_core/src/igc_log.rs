@@ -21,7 +21,7 @@ mod held_fix;
 mod last_log;
 
 pub use file::{
-    HeaderNames, IgcLogFile, IgcLogStart, IgcRecorder, IgcSerialId, InvalidIgcSerialId,
+    HeaderNames, IgcLogFile, IgcLogStart, IgcRecorder, IgcSerialId, IgcSource, InvalidIgcSerialId,
     igc_log_date,
 };
 pub use flight_times::IgcFlightTimes;
@@ -56,7 +56,7 @@ const PRESSURE_ALTITUDE_AGE: Duration = Duration::from_secs(5);
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum IgcLogWrite {
     /// Create a new file. The next writes belong to it.
-    Start(IgcLogStart),
+    Start(Box<IgcLogStart>),
     /// Append complete lines to the file.
     Append(String),
     /// The file is complete.
@@ -447,7 +447,7 @@ impl IgcLogger {
         let (recorder, names) = (self.recorder.clone(), self.names.clone());
         let first = &self.memory[first];
         let start = IgcLogStart::new(recorder, names, file.takeoff, first, records);
-        self.writes.push(IgcLogWrite::Start(start));
+        self.writes.push(IgcLogWrite::Start(Box::new(start)));
         self.open_file = Some(file);
     }
 

@@ -21,6 +21,7 @@ fn recorder() -> IgcRecorder {
     IgcRecorder {
         serial_id: assert_ok!(IgcSerialId::try_from("K7M2QX".to_owned())),
         app_version: "1.2.3".to_owned(),
+        source: IgcSource::Navigation,
     }
 }
 
@@ -102,7 +103,7 @@ pub(crate) fn flight_text() -> String {
 
 fn flight_start() -> IgcLogStart {
     match flight().remove(0) {
-        IgcLogWrite::Start(start) => start,
+        IgcLogWrite::Start(start) => *start,
         write => panic!("a flight should begin with a start, got {write:?}"),
     }
 }

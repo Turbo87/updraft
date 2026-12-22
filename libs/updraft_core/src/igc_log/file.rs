@@ -119,6 +119,21 @@ pub struct IgcRecorder {
     pub serial_id: IgcSerialId,
     /// The version and the commit of the app.
     pub app_version: String,
+    pub source: IgcSource,
+}
+
+/// The source of the fixes in an IGC file.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum IgcSource {
+    /// The sources that navigation selects.
+    Navigation,
+    /// The GNSS receiver of the phone.
+    InternalGnss {
+        /// The manufacturer and the model of the phone.
+        phone: String,
+        /// The name of the receiver, or an empty text when it is not known.
+        receiver: String,
+    },
 }
 
 /// The pilot and the aircraft for the header of an IGC file. A missing value is empty.
@@ -218,7 +233,7 @@ impl IgcLogStart {
             flight_number: None,
             extra_data: None,
         })];
-        let header = header(flight_date, &self.names, &self.recorder.app_version);
+        let header = header(flight_date, &self.names, &self.recorder);
         records.extend(header.map(Record::H));
         records.push(Record::I(extension_layout()));
         Some(IgcLogFile {
@@ -234,10 +249,16 @@ impl IgcLogStart {
 fn header(
     flight_date: FlightDate,
     names: &HeaderNames,
-    app_version: &str,
+    recorder: &IgcRecorder,
 ) -> impl Iterator<Item = HRecord> {
     let version = HValue::other(Tlc::new(*b"FSP"), text("3.0"));
-    let firmware = HValue::FirmwareVersion(text(app_version));
+    let firmware = HValue::FirmwareVersion(text(&recorder.app_version));
+    let (phone, receiver, pressure_datum) = match &recorder.source {
+        IgcSource::Navigation => ("", "", "ISA"),
+        // The log does not have the pressure altitude of the phone.
+        IgcSource::InternalGnss { phone, receiver } => (phone.as_str(), receiver.as_str(), "NIL"),
+    };
+    let pressure_datum = HValue::PressureAltitudeDatum(text(pressure_datum));
     let security = HValue::RecorderSecurity(text(" NOT SIGNED"));
     let lines = [
         ("SPECIFICATION VERSION", version),
@@ -248,13 +269,13 @@ fn header(
         ("GLIDERID", HValue::GliderId(text(&names.registration))),
         ("GPSDATUM", HValue::GeodeticDatum(text("WGS84"))),
         ("FIRMWAREVERSION", firmware),
-        ("HARDWAREVERSION", HValue::HardwareVersion(text(""))),
+        ("HARDWAREVERSION", HValue::HardwareVersion(text(phone))),
         ("FRTYPE", HValue::RecorderType(text("XUP,Updraft"))),
-        ("RECEIVER", HValue::GnssReceiver(text(""))),
+        ("RECEIVER", HValue::GnssReceiver(text(receiver))),
         ("PRESSALTSENSOR", HValue::PressureSensor(text(""))),
         ("SECURITY SUSPECT", security),
         ("ALTGPS", HValue::AltitudeDatum(AltitudeDatum::Ellipsoid)),
-        ("ALTPRESSURE", HValue::PressureAltitudeDatum(text("ISA"))),
+        ("ALTPRESSURE", pressure_datum),
     ];
     let competition_id = names.competition_id.as_deref();
     let competition_id = competition_id.map(|id| HValue::CompetitionId(text(id)));
@@ -565,6 +586,7 @@ mod tests {
         let recorder = IgcRecorder {
             serial_id: assert_ok!(IgcSerialId::try_from("K7M2QX".to_owned())),
             app_version: app_version.to_owned(),
+            source: IgcSource::Navigation,
         };
         let names = HeaderNames::default();
         IgcLogStart::new(recorder, names, None, &fix(50., 6., 200.), String::new())
@@ -717,6 +739,36 @@ mod tests {
     }
 
     #[test]
+    fn header_shows_the_internal_gnss_without_a_pressure_altitude() {
+        let mut start = start("1.2.3");
+        start.recorder.source = IgcSource::InternalGnss {
+            phone: "samsung SM-S911B".to_owned(),
+            receiver: "Qualcomm GNSS GEN9".to_owned(),
+        };
+        let file = assert_some!(start.file([]));
+
+        insta::assert_snapshot!(file.text.replace("\r\n", "\n"), @"
+        AXUPK7M2QX
+        HFFSPSPECIFICATION VERSION:3.0
+        HFDTEDATE:010126,01
+        HFPLTPILOT:
+        HFCM2CREW2:
+        HFGTYGLIDERTYPE:
+        HFGIDGLIDERID:
+        HFDTMGPSDATUM:WGS84
+        HFRFWFIRMWAREVERSION:1.2.3
+        HFRHWHARDWAREVERSION:samsung SM-S911B
+        HFFTYFRTYPE:XUP,Updraft
+        HFGPSRECEIVER:Qualcomm GNSS GEN9
+        HFPRSPRESSALTSENSOR:
+        HFFRSSECURITY SUSPECT: NOT SIGNED
+        HFALGALTGPS:ELL
+        HFALPALTPRESSURE:NIL
+        I043638FXA3940SIU4143ENL4446TDS
+        ");
+    }
+
+    #[test]
     fn text_cannot_add_a_line() {
         let text = "1\r\n2\u{85}3\u{2028}4\u{2029}5";
         let names = HeaderNames {
@@ -725,9 +777,13 @@ mod tests {
             registration: text.to_owned(),
             competition_id: Some(text.to_owned()),
         };
-        let start = IgcLogStart {
+        let mut start = IgcLogStart {
             names,
             ..start(text)
+        };
+        start.recorder.source = IgcSource::InternalGnss {
+            phone: text.to_owned(),
+            receiver: text.to_owned(),
         };
         let file = assert_some!(start.file([]));
 
@@ -738,6 +794,8 @@ mod tests {
         HFGTYGLIDERTYPE:1  2 3 4 5
         HFGIDGLIDERID:1  2 3 4 5
         HFRFWFIRMWAREVERSION:1  2 3 4 5
+        HFRHWHARDWAREVERSION:1  2 3 4 5
+        HFGPSRECEIVER:1  2 3 4 5
         HFCIDCOMPETITIONID:1  2 3 4 5
         ");
     }

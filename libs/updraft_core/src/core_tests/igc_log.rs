@@ -3,8 +3,8 @@ use super::support::*;
 use crate::{
     AddAircraft, AddExternalDevice, AircraftChange, ChangeAircraft, ChangePilot, ChangeTask,
     ConnectionSpec, CopySetup, EnableIgcLog, EndLandedIgcLog, IgcFlightTimes, IgcLogWrite,
-    IgcRecorder, IgcSerialId, LastIgcLog, NavigationTarget, PilotChange, RestartWithSetup,
-    StopIgcLog, TaskCommand,
+    IgcRecorder, IgcSerialId, IgcSource, LastIgcLog, NavigationTarget, PilotChange,
+    RestartWithSetup, StopIgcLog, TaskCommand,
 };
 use claims::{assert_ok, assert_some, assert_some_eq};
 use igcfile::{Policy, Reader, Record};
@@ -174,6 +174,7 @@ impl Logger {
         let recorder = IgcRecorder {
             serial_id: assert_ok!(IgcSerialId::try_from("K7M2QX".to_owned())),
             app_version: "1.2.3+abcdef12".to_owned(),
+            source: IgcSource::Navigation,
         };
         self.apply(EnableIgcLog { recorder, last_log });
     }

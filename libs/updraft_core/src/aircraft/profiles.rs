@@ -847,6 +847,12 @@ impl Aircraft {
         refers_to_preset && self.preset_configuration(configuration).is_none()
     }
 
+    /// Returns the own name of the type, or the name from the preset.
+    pub fn type_name(&self) -> Option<&str> {
+        let own = self.type_name.as_deref();
+        own.or_else(|| self.preset().map(|preset| preset.name))
+    }
+
     fn preset(&self) -> Option<&'static Preset> {
         preset(self.preset_id.as_deref()?)
     }
@@ -1171,13 +1177,12 @@ impl Aircraft {
     fn published(&self) -> PublishedAircraft {
         let configurations = self.configurations.iter();
         let preset_type_name = self.preset().map(|preset| preset.name);
-        let type_name = self.type_name.as_deref().or(preset_type_name);
         PublishedAircraft {
             id: self.id,
             registration: self.registration.clone(),
             competition_id: self.competition_id.clone(),
             radio_ids: self.radio_ids.clone(),
-            type_name: type_name.map(Into::into),
+            type_name: self.type_name().map(Into::into),
             preset_id: self.preset_id.clone(),
             preset_type_name,
             seats: self.seats(),

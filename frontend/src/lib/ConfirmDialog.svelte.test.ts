@@ -64,6 +64,19 @@ describe('ConfirmDialog.svelte', () => {
     expect(onConfirm).toHaveBeenCalledOnce();
   });
 
+  it('ignores the second click of a double click', async () => {
+    let onConfirm = vi.fn();
+    await render(ConfirmDialog, { ...props, onConfirm });
+
+    // The first click opened the dialog.
+    let confirm = page.getByRole('button', { name: props.confirmLabel }).element();
+    confirm.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 2 }));
+    expect(onConfirm).not.toHaveBeenCalled();
+
+    confirm.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
+    expect(onConfirm).toHaveBeenCalledOnce();
+  });
+
   it('disables its actions while confirmation is pending', async () => {
     let onCancel = vi.fn();
     let view = await render(ConfirmDialog, { ...props, pending: true, onCancel });

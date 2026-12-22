@@ -25,6 +25,7 @@ use player::Player;
 use profile::ReplayProfile;
 use serde::Serialize;
 use std::num::NonZeroU32;
+use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use tauri::ipc::Channel;
 use timeline::Timeline;
@@ -122,14 +123,22 @@ pub async fn replay_debug_recording(
     ogn: tauri::State<'_, Arc<OgnService>>,
 ) -> Result<bool, OpenReplayError> {
     let directory = recorder.directory().to_owned();
-    let read = move || -> anyhow::Result<_> {
+    let file = read_stored_file(name, move |name| Ok(closed_recording(&directory, name)?));
+    open(file, &opening, &modes, &terrain, &ogn).await
+}
+
+/// Reads a file of the app. `path` checks the name and returns the path of the file.
+async fn read_stored_file(
+    name: String,
+    path: impl FnOnce(&str) -> anyhow::Result<PathBuf> + Send + 'static,
+) -> anyhow::Result<Option<PickedFileBytes>> {
+    let read = move || {
         Ok(Some(PickedFileBytes {
-            bytes: std::fs::read(closed_recording(&directory, &name)?)?,
+            bytes: std::fs::read(path(&name)?)?,
             display_name: Some(name),
         }))
     };
-    let file = async { tauri::async_runtime::spawn_blocking(read).await? };
-    open(file, &opening, &modes, &terrain, &ogn).await
+    tauri::async_runtime::spawn_blocking(read).await?
 }
 
 /// Loads a file and shows its replay. Returns `false` without a file or after a cancel.

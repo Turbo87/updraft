@@ -15,12 +15,14 @@ use updraft_nmea::Message;
 use updraft_units::{Length, MslAltitude, PressureAltitude, Speed};
 
 mod file;
+mod flight_times;
 mod held_fix;
 mod last_log;
 
 pub use file::{
     HeaderNames, IgcLogFile, IgcLogStart, IgcRecorder, IgcSerialId, InvalidIgcSerialId,
 };
+pub use flight_times::IgcFlightTimes;
 pub use last_log::{LastIgcLog, UnusableIgcLog};
 
 // All times are in milliseconds.

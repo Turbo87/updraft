@@ -308,11 +308,10 @@ impl LogFix {
         if *record.extensions.layout() != extension_layout() {
             return None;
         }
-        let utc = UtcDateTime::try_from(line.timestamp?).ok()?;
         let satellites = record.extensions.get_bytes(SATELLITES_IN_USE)?;
         let satellites = str::from_utf8(satellites).ok()?.parse().ok();
         Some(Self {
-            utc: UtcInstant::from_offset_date_time(utc.into()),
+            utc: line_utc(line)?,
             position: LatLon::from_degrees(record.latitude, record.longitude),
             gnss_altitude: record.valid.then_some(record.gnss_altitude),
             pressure_altitude: Some(record.pressure_altitude).filter(|it| *it != 0),
@@ -358,6 +357,12 @@ impl LogFix {
             text: text("UN"),
         }))
     }
+}
+
+/// Returns the UTC of a record with a time, or `None` when the date is not known.
+pub(super) fn line_utc(line: &Line) -> Option<UtcInstant> {
+    let utc = UtcDateTime::try_from(line.timestamp?).ok()?;
+    Some(UtcInstant::from_offset_date_time(utc.into()))
 }
 
 /// Returns the altitude in full meters, or `None` when it does not fit into a `B` record.

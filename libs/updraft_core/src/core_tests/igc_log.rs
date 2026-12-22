@@ -2,8 +2,8 @@ use super::super::*;
 use super::support::*;
 use crate::{
     AddAircraft, AddExternalDevice, AircraftChange, ChangeAircraft, ChangePilot, ConnectionSpec,
-    CopySetup, EnableIgcLog, IgcLogWrite, IgcRecorder, IgcSerialId, LastIgcLog, PilotChange,
-    RestartWithSetup, StopIgcLog,
+    CopySetup, EnableIgcLog, IgcFlightTimes, IgcLogWrite, IgcRecorder, IgcSerialId, LastIgcLog,
+    PilotChange, RestartWithSetup, StopIgcLog,
 };
 use claims::{assert_ok, assert_some, assert_some_eq};
 use igcfile::{Policy, Reader, Record};
@@ -1424,5 +1424,134 @@ fn fixes_without_a_date_use_the_device_clock_after_a_restart() {
 
         let names: Vec<_> = logger.files.iter().map(|file| &file.name[..10]).collect();
         assert_eq!(names, dates);
+    }
+}
+
+/// Returns the takeoff as `<day>T<time>` and the duration in seconds.
+fn flight_times(text: impl Into<Vec<u8>>) -> Option<(String, u64)> {
+    let times = IgcFlightTimes::read(text.into())?;
+    let takeoff = times.takeoff.unix_milliseconds() / 1_000;
+    let takeoff = time::OffsetDateTime::from_unix_timestamp(takeoff).unwrap();
+    let takeoff = format!("{}T{}", takeoff.day(), takeoff.time());
+    Some((takeoff, times.duration.as_secs()))
+}
+
+#[test]
+fn flight_goes_from_the_takeoff_to_the_landing() {
+    let mut logger = Logger::new();
+    logger.stand(60);
+    logger.take_off();
+    logger.land();
+    logger.stand(60);
+    // The landing is confirmed, but the file has no end yet.
+    logger.write_held_fixes();
+    let expected = ("1T12:01:03.0".to_owned(), 187);
+    assert_some_eq!(flight_times(&*logger.files[0].text), expected);
+
+    logger.stand(250);
+    assert!(logger.files[0].is_complete);
+    let expected = ("1T12:01:03.0".to_owned(), 124);
+    assert_some_eq!(flight_times(&*logger.files[0].text), expected);
+}
+
+#[test]
+fn flight_without_a_takeoff_and_a_landing_goes_from_the_first_to_the_last_fix() {
+    let mut logger = Logger::new();
+    logger.fly(60, 30., 0.);
+    logger.apply(StopIgcLog);
+
+    let expected = ("1T12:00:01.0".to_owned(), 59);
+    assert_some_eq!(flight_times(&*logger.files[0].text), expected);
+}
+
+#[test]
+fn second_takeoff_in_a_file_does_not_change_the_takeoff_time() {
+    let [text] = &two_flights(0, |_| {})[..] else {
+        panic!("a short stop should not start a new file");
+    };
+    assert_eq!(text.matches("TAKEOFF").count(), 2);
+    let (takeoff, _) = assert_some!(flight_times(&**text));
+    assert_eq!(takeoff, "1T12:01:03.0");
+}
+
+#[test]
+fn flight_times_have_the_correct_date_around_midnight() {
+    // The takeoff, the first fix, the confirmation, and the landing are on different days.
+    for before_midnight in [30, 62, 70, 100, 300] {
+        let mut logger = Logger::at_utc(NOON + 12 * HOUR - before_midnight * 1_000);
+        logger.stand(60);
+        logger.take_off();
+        logger.land();
+        logger.stand(310);
+
+        let takeoff = if before_midnight < 63 { 2 } else { 1 };
+        let (time, duration) = assert_some!(flight_times(&*logger.files[0].text));
+        assert!(time.starts_with(&takeoff.to_string()), "{time}");
+        assert_eq!(duration, 124);
+    }
+}
+
+#[test]
+fn takeoff_can_be_before_the_first_fix() {
+    let mut logger = Logger::at_utc(NOON + 12 * HOUR - 300_000);
+    logger.stand(60);
+    // A long roll without a climb delays the confirmation of the takeoff.
+    logger.fly(400, 16., 0.);
+    logger.fly(60, 30., 2.);
+    logger.apply(StopIgcLog);
+
+    let file = &logger.files[0];
+    assert!(file.name.starts_with("2026-01-02"));
+    let (takeoff, _) = assert_some!(flight_times(&*file.text));
+    assert!(takeoff.starts_with("1T23:56:0"), "{takeoff}");
+}
+
+#[test]
+fn damaged_lines_do_not_change_the_flight_times() {
+    let mut logger = Logger::new();
+    logger.fly(300, 30., 0.);
+    logger.apply(StopIgcLog);
+    let text = &logger.files[0].text;
+    let expected = flight_times(&**text);
+    assert_some!(&expected);
+
+    let damaged = [
+        text.replace("B120230", "B190230"),
+        text.replace("B120230", "B050230"),
+        text.replace("B120230", "B12"),
+        text.replace("LXUPEND:STOPPED\r\n", "\0\0\0"),
+        text.replace("LXUPEND:STOPPED", "LXUPTAKEOFF:9\r\nLXUPEND:LANDING,256060"),
+    ];
+    for text in damaged {
+        assert_eq!(flight_times(text), expected);
+    }
+}
+
+#[test]
+fn file_without_a_fix_or_a_date_has_no_flight_times() {
+    let mut logger = Logger::new();
+    logger.fly(60, 30., 0.);
+    let text = &logger.files[0].text;
+    let header = &text[..text.find("\r\nB").unwrap() + 2];
+
+    for text in ["", header, &text.replace("HFDTE", "HFXXX")] {
+        assert_eq!(flight_times(text), None);
+    }
+}
+
+#[test]
+fn flight_times_of_cut_or_changed_text_do_not_panic() {
+    let mut logger = Logger::new();
+    logger.fly(15, 30., 0.);
+    logger.apply(StopIgcLog);
+    let text = logger.files[0].text.clone() + "LXUPEND:LANDING,120010\r\n";
+    let text = text.into_bytes();
+    for index in 0..text.len() {
+        let _ = IgcFlightTimes::read(text[..index].to_vec());
+        for byte in [0, b'\n', b'9', 0xff] {
+            let mut changed = text.clone();
+            changed[index] = byte;
+            let _ = IgcFlightTimes::read(changed);
+        }
     }
 }

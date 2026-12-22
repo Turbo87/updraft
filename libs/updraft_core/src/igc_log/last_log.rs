@@ -7,7 +7,7 @@ use igcfile::{Policy, Reader, Record};
 ///
 /// [`EnableIgcLog`](crate::EnableIgcLog) continues the file with it.
 #[derive(Clone, Debug)]
-pub struct OpenIgcLog {
+pub struct LastIgcLog {
     /// The fixes in file order. There is at least one.
     pub(super) fixes: Vec<LogFix>,
     pub(super) has_blind_flying_event: bool,
@@ -20,7 +20,7 @@ pub struct OpenIgcLog {
 #[error("the IGC file has no fix that the app can continue")]
 pub struct UnusableIgcLog;
 
-impl OpenIgcLog {
+impl LastIgcLog {
     /// Reads the complete lines of a file. Returns `None` when the file has an end.
     ///
     /// A damaged line is ignored, because the other lines still show the flight.
@@ -116,7 +116,7 @@ mod tests {
 
     #[test]
     fn fixes_have_all_values_of_their_lines() {
-        let log = assert_some!(assert_ok!(OpenIgcLog::read(text().into_bytes())));
+        let log = assert_some!(assert_ok!(LastIgcLog::read(text().into_bytes())));
 
         let expected = fixes().map(|fix| LogFix {
             pressure_altitude_source: None,
@@ -134,7 +134,7 @@ mod tests {
             (format!("{first}{second}{takeoff}"), true),
             (format!("{first}{takeoff}{second}"), false),
         ] {
-            let log = assert_some!(assert_ok!(OpenIgcLog::read(file(records).into_bytes())));
+            let log = assert_some!(assert_ok!(LastIgcLog::read(file(records).into_bytes())));
             assert_eq!(log.ends_with_takeoff, expected);
         }
     }
@@ -143,7 +143,7 @@ mod tests {
     fn file_with_an_end_is_not_open() {
         for end in ["END:LANDING,120000", "END:LONG PAUSE"] {
             let text = text() + &comment(end);
-            assert_none!(assert_ok!(OpenIgcLog::read(text.into_bytes())));
+            assert_none!(assert_ok!(LastIgcLog::read(text.into_bytes())));
         }
     }
 
@@ -152,7 +152,7 @@ mod tests {
         let damaged = [&b"\0\0\0\0\r\n"[..], b"B1200\r\n", b"\xff\xfe\r\n", b"LXUP"];
         for line in damaged {
             let text = [text().as_bytes(), line].concat();
-            let log = assert_some!(assert_ok!(OpenIgcLog::read(text)));
+            let log = assert_some!(assert_ok!(LastIgcLog::read(text)));
             assert_eq!(log.fixes.len(), 4);
         }
     }
@@ -178,7 +178,7 @@ mod tests {
             assert_ok!(std::fs::read(recorded)),
         ];
         for text in unusable {
-            assert_err_eq!(OpenIgcLog::read(text), UnusableIgcLog);
+            assert_err_eq!(LastIgcLog::read(text), UnusableIgcLog);
         }
     }
 
@@ -186,11 +186,11 @@ mod tests {
     fn cut_or_changed_text_does_not_panic() {
         let text = text().into_bytes();
         for index in 0..text.len() {
-            let _ = OpenIgcLog::read(text[..index].to_vec());
+            let _ = LastIgcLog::read(text[..index].to_vec());
             for byte in [0, b'\n', b'9', b'?', 0xff] {
                 let mut changed = text.clone();
                 changed[index] = byte;
-                let _ = OpenIgcLog::read(changed);
+                let _ = LastIgcLog::read(changed);
             }
         }
     }

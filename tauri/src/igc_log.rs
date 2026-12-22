@@ -13,7 +13,7 @@ use std::time::{Duration, Instant};
 use tauri::Manager as _;
 use tempfile::NamedTempFile;
 use tokio::sync::oneshot;
-use updraft_core::{EnableIgcLog, IgcLogStart, IgcLogWrite, IgcRecorder, IgcSerialId, OpenIgcLog};
+use updraft_core::{EnableIgcLog, IgcLogStart, IgcLogWrite, IgcRecorder, IgcSerialId, LastIgcLog};
 
 #[cfg(test)]
 pub(crate) mod tests;
@@ -55,9 +55,9 @@ pub fn set_up<R: tauri::Runtime>(
 
 /// Starts the thread with the newest file when an earlier app start did not end it.
 fn start(directory: PathBuf, recorder: IgcRecorder) -> io::Result<(EnableIgcLog, IgcLogWriter)> {
-    let (open_log, file) = open_newest_log(&directory, &recorder.serial_id).unzip();
+    let (last_log, file) = open_newest_log(&directory, &recorder.serial_id).unzip();
     let writer = IgcLogWriter::spawn(directory, file, SYNC_INTERVAL)?;
-    Ok((EnableIgcLog { recorder, open_log }, writer))
+    Ok((EnableIgcLog { recorder, last_log }, writer))
 }
 
 /// Opens the newest file for more text when it has no end.
@@ -66,7 +66,7 @@ fn start(directory: PathBuf, recorder: IgcRecorder) -> io::Result<(EnableIgcLog,
 fn open_newest_log(
     directory: &Path,
     serial_id: &IgcSerialId,
-) -> Option<(OpenIgcLog, LogFile<File>)> {
+) -> Option<(LastIgcLog, LogFile<File>)> {
     let path = match newest_log(directory, serial_id) {
         Ok(path) => path?,
         Err(error) => {
@@ -120,7 +120,7 @@ fn newest_log(directory: &Path, serial_id: &IgcSerialId) -> io::Result<Option<Pa
 ///
 /// Returns an error when the file cannot be read and written, when another app instance writes it, or
 /// when the core cannot continue it.
-fn open_log(path: &Path) -> anyhow::Result<Option<(OpenIgcLog, LogFile<File>)>> {
+fn open_log(path: &Path) -> anyhow::Result<Option<(LastIgcLog, LogFile<File>)>> {
     let mut file = OpenOptions::new().read(true).write(true).open(path)?;
     file.try_lock()?;
     let mut text = Vec::new();
@@ -131,7 +131,7 @@ fn open_log(path: &Path) -> anyhow::Result<Option<(OpenIgcLog, LogFile<File>)>> 
     let incomplete_line = text.split_off(length);
     let is_changed = incomplete_line.contains(&b'\n');
     anyhow::ensure!(!is_changed, "another program changed the line ends");
-    let log = OpenIgcLog::read(text)?;
+    let log = LastIgcLog::read(text)?;
     Ok(log.map(|log| (log, LogFile::existing(file, length as u64))))
 }
 

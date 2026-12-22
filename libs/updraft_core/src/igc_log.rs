@@ -16,12 +16,12 @@ use updraft_units::{Length, MslAltitude, PressureAltitude, Speed};
 
 mod file;
 mod held_fix;
-mod open_log;
+mod last_log;
 
 pub use file::{
     HeaderNames, IgcLogFile, IgcLogStart, IgcRecorder, IgcSerialId, InvalidIgcSerialId,
 };
-pub use open_log::{OpenIgcLog, UnusableIgcLog};
+pub use last_log::{LastIgcLog, UnusableIgcLog};
 
 // All times are in milliseconds.
 
@@ -110,7 +110,7 @@ impl IgcLogger {
     }
 
     /// Continues a file of an earlier app start. The pause ends with the first accepted fix.
-    pub fn restore(&mut self, log: OpenIgcLog, at: Timestamp) {
+    pub fn restore(&mut self, log: LastIgcLog, at: Timestamp) {
         let mut file = OpenFile {
             has_valid_fix: log.has_blind_flying_event,
             takeoff: None,

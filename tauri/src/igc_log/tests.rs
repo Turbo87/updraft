@@ -25,7 +25,7 @@ fn recorder() -> IgcRecorder {
 pub(crate) fn new_igc_log() -> EnableIgcLog {
     EnableIgcLog {
         recorder: recorder(),
-        open_log: None,
+        last_log: None,
     }
 }
 

@@ -2,7 +2,7 @@ use super::super::*;
 use super::support::*;
 use crate::{
     AddAircraft, AddExternalDevice, AircraftChange, ChangeAircraft, ChangePilot, ConnectionSpec,
-    CopySetup, EnableIgcLog, IgcLogWrite, IgcRecorder, IgcSerialId, OpenIgcLog, PilotChange,
+    CopySetup, EnableIgcLog, IgcLogWrite, IgcRecorder, IgcSerialId, LastIgcLog, PilotChange,
     RestartWithSetup, StopIgcLog,
 };
 use claims::{assert_ok, assert_some, assert_some_eq};
@@ -154,12 +154,12 @@ impl Logger {
         logger
     }
 
-    fn enable(&mut self, open_log: Option<OpenIgcLog>) {
+    fn enable(&mut self, last_log: Option<LastIgcLog>) {
         let recorder = IgcRecorder {
             serial_id: assert_ok!(IgcSerialId::try_from("K7M2QX".to_owned())),
             app_version: "1.2.3+abcdef12".to_owned(),
         };
-        self.apply(EnableIgcLog { recorder, open_log });
+        self.apply(EnableIgcLog { recorder, last_log });
     }
 
     /// Starts the app again after `pause` milliseconds, with the text of the last file.
@@ -170,8 +170,8 @@ impl Logger {
         self.at = 0;
         self.jump(pause);
         let text = self.files.last().map(|file| file.text.clone().into_bytes());
-        let open_log = text.and_then(|text| assert_ok!(OpenIgcLog::read(text)));
-        self.enable(open_log);
+        let last_log = text.and_then(|text| assert_ok!(LastIgcLog::read(text)));
+        self.enable(last_log);
     }
 
     /// Waits until the file has all fixes.

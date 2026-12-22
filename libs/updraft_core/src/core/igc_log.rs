@@ -4,7 +4,7 @@ use super::Core;
 use crate::IgcRecorder;
 use crate::connection::ExternalDeviceId;
 use crate::effect::Effect;
-use crate::igc_log::{HeaderNames, IgcLogger, OpenIgcLog};
+use crate::igc_log::{HeaderNames, IgcLogger, LastIgcLog};
 use crate::input::private::Sealed;
 use crate::input::{Input, Update};
 use crate::ownship::{GpsSnapshot, Selected};
@@ -50,7 +50,7 @@ pub struct EnableIgcLog {
     pub recorder: IgcRecorder,
     /// The file that the core continues. The first [`IgcLogWrite::Append`](crate::IgcLogWrite) or
     /// [`IgcLogWrite::End`](crate::IgcLogWrite) belongs to it.
-    pub open_log: Option<OpenIgcLog>,
+    pub last_log: Option<LastIgcLog>,
 }
 
 impl Sealed for EnableIgcLog {}
@@ -60,7 +60,7 @@ impl Input for EnableIgcLog {
 
     fn apply_to(self, core: &mut Core, at: Timestamp) -> Update<()> {
         let mut logger = IgcLogger::new(self.recorder);
-        if let Some(log) = self.open_log {
+        if let Some(log) = self.last_log {
             logger.restore(log, at);
         }
         core.igc_logger = Some(logger);

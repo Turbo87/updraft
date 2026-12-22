@@ -34,8 +34,29 @@ The file ends when one of these conditions is true:
 
 The **New flight** action and the question about a new flight do not affect the IGC log.
 
-When the app exits in flight, the file has no record for its end. After a restart in flight, Updraft
-starts a new file and does not change the old one.
+When the app exits in flight, the file has no record for its end.
+
+## Restart
+
+After a restart, Updraft continues the newest file when it has no end. The newest file is the last
+written one with the serial ID of the app. The missing time stays visible as a gap. The header does not
+change, also when the pilot or the aircraft is different after the restart.
+
+The first fix after the restart needs a second fix that confirms it. The rules for the [end](#end) then
+use the pause in GNSS time:
+
+- When the landing was confirmed before the restart, and the last movement was at least 5 minutes ago,
+  the file ends with `LXUPEND:LANDING`. This also applies when the glider is at another place now.
+- After 3 hours or more, the file ends with `LXUPEND:LONG PAUSE`.
+- After a shorter pause, the file continues.
+
+A flight after the end gets a new file. When this flight is already in the air, the file has no takeoff.
+
+Without a fix, Updraft does not know the pause and does not use the device clock for it. It counts only
+the time while the app runs, so the file can stay without an end until the next fix.
+
+Updraft removes an incomplete last line and ignores other damaged lines. It does not continue or change
+a file that has no usable fix, or that another app instance has open. A flight then gets a new file.
 
 ## Fixes
 
@@ -48,7 +69,8 @@ a flight simulator also get files.
 
 - **Time:** the time of the fix, with 3 digits for the fraction of the second in the extension `TDS`.
   The RMC sentence supplies the date. A fix without a date gets it from the fixes before it in an open
-  file, and otherwise from the device clock.
+  file, and otherwise from the device clock. The first fix after a restart also gets it from the device
+  clock.
 - **Altitude:** the height above the WGS84 ellipsoid. A fix without an altitude has the validity `V` and
   the altitude `00000`.
 - **Pressure altitude:** the value of the selected
@@ -108,6 +130,15 @@ pilot.
 
 ## Limits
 
+- When the glider lands while the app does not run, the landing gets the time of the first fix after
+  the restart. The app can also exit before it confirms the landing. The next flight is then in the same
+  file when the pause is less than 3 hours.
+- After a restart, Updraft also ignores the fixes that are earlier than the last fix in the open file.
+  A flight simulator with an earlier start time, or a wrong date in the file, can thus prevent the files
+  of later flights. This ends when the time is later than the last fix, or when the app runs for 3 hours.
+- The file does not show which device supplied the pressure altitude. When the source changed often, the
+  landing after a restart can be late or missing.
+- On Windows, other programs cannot read the open file, because Updraft locks it.
 - When the app starts in the air and the glider flies slowly without a change of the height, the
   confirmation can take more than 2 minutes. The file then does not contain the first part of the flight.
 - A drive can start a file. About 40 km/h on a hill is sufficient.

@@ -1,10 +1,12 @@
 use super::*;
-use claims::{assert_err, assert_none, assert_ok, assert_some};
+use claims::{assert_err, assert_none, assert_ok, assert_some, assert_some_eq};
 use std::assert_matches;
+use std::ops::Range;
+use std::time::SystemTime;
 use tracing_test::traced_test;
 use updraft_core::{
-    AddExternalDevice, Bytes, ConnectionSpec, Core, Effect, EnableIgcLog, Input, SettingsSnapshot,
-    Tick, Timestamp,
+    AddExternalDevice, Bytes, ConnectionSpec, Core, Effect, EnableIgcLog, ExternalDeviceId, Input,
+    SettingsSnapshot, Tick, Timestamp,
 };
 use updraft_replay::Replay;
 
@@ -12,10 +14,18 @@ const PATIENCE: Duration = Duration::from_secs(5);
 const FIRST: &str = "2026-01-01-XUP-K7M2QX-01.igc";
 const SECOND: &str = "2026-01-01-XUP-K7M2QX-02.igc";
 
-pub(crate) fn recorder() -> IgcRecorder {
+fn recorder() -> IgcRecorder {
     IgcRecorder {
         serial_id: assert_ok!(IgcSerialId::try_from("K7M2QX".to_owned())),
         app_version: "1.2.3".to_owned(),
+    }
+}
+
+/// Returns the input that enables the IGC log without an open file.
+pub(crate) fn new_igc_log() -> EnableIgcLog {
+    EnableIgcLog {
+        recorder: recorder(),
+        open_log: None,
     }
 }
 
@@ -31,24 +41,21 @@ pub(crate) fn sentences(seconds: u32) -> impl Iterator<Item = String> {
     })
 }
 
+/// Applies an input at a time in seconds, and returns the writes of the core.
+fn writes(core: &mut Core, input: impl Input, seconds: u64) -> Vec<IgcLogWrite> {
+    let effects = core.apply(input, Timestamp::from_millis(seconds * 1_000));
+    let effects = effects.effects.into_iter();
+    let writes = effects.filter_map(|effect| match effect {
+        Effect::IgcLog(write) => Some(write),
+        _ => None,
+    });
+    writes.collect()
+}
+
 /// Returns the writes of the core for a flight of 1 minute that ends with a long pause.
 fn flight() -> Vec<IgcLogWrite> {
-    fn writes(core: &mut Core, input: impl Input, seconds: u64) -> Vec<IgcLogWrite> {
-        let effects = core.apply(input, Timestamp::from_millis(seconds * 1_000));
-        let effects = effects.effects.into_iter();
-        let writes = effects.filter_map(|effect| match effect {
-            Effect::IgcLog(write) => Some(write),
-            _ => None,
-        });
-        writes.collect()
-    }
-
     let mut core = Core::new(SettingsSnapshot::default());
-    let enable = EnableIgcLog {
-        recorder: recorder(),
-        open_log: None,
-    };
-    core.apply(enable, Timestamp::default());
+    core.apply(new_igc_log(), Timestamp::default());
     let device = AddExternalDevice::new(ConnectionSpec::tcp("127.0.0.1", 4353));
     let device = core.apply(device, Timestamp::default()).response;
     let mut flight = Vec::new();
@@ -103,7 +110,7 @@ fn wait_until(condition: impl Fn() -> bool) {
 async fn each_flight_gets_a_file_with_its_text() {
     let directory = assert_ok!(tempfile::tempdir());
     let directory = directory.path().join("igc-logs");
-    let writer = assert_ok!(IgcLogWriter::spawn(directory.clone(), SYNC_INTERVAL));
+    let writer = assert_ok!(IgcLogWriter::spawn(directory.clone(), None, SYNC_INTERVAL));
     for write in flight().into_iter().chain(flight()) {
         writer.write(write);
     }
@@ -118,7 +125,7 @@ async fn each_flight_gets_a_file_with_its_text() {
 #[test]
 fn open_file_already_has_each_line() {
     let directory = assert_ok!(tempfile::tempdir());
-    let writer = IgcLogWriter::spawn(directory.path().to_owned(), SYNC_INTERVAL);
+    let writer = IgcLogWriter::spawn(directory.path().to_owned(), None, SYNC_INTERVAL);
     let writer = assert_ok!(writer);
     let mut writes = flight();
     writes.truncate(10);
@@ -160,7 +167,7 @@ fn flights_are_stored_in_order_when_the_folder_becomes_usable() {
     let folder = directory.path().join("igc-logs");
     // A file with the name of the folder prevents the folder.
     assert_ok!(std::fs::write(&folder, ""));
-    let writer = IgcLogWriter::spawn(folder.clone(), Duration::from_millis(50));
+    let writer = IgcLogWriter::spawn(folder.clone(), None, Duration::from_millis(50));
     let writer = assert_ok!(writer);
 
     let first = flight();
@@ -300,4 +307,159 @@ fn serial_id_that_cannot_be_stored_is_still_usable() {
     serial_id(&file.join("igc-logs"));
 
     assert!(logs_contain("the IGC serial ID"));
+}
+
+/// The IGC log of one app start, with a simulated device.
+struct App {
+    core: Core,
+    device: ExternalDeviceId,
+    writer: IgcLogWriter,
+}
+
+impl App {
+    fn start(directory: &Path) -> Self {
+        let (igc_log, writer) = assert_ok!(start(directory.to_owned(), recorder()));
+        let mut core = Core::new(SettingsSnapshot::default());
+        for write in writes(&mut core, igc_log, 0) {
+            writer.write(write);
+        }
+        let device = AddExternalDevice::new(ConnectionSpec::tcp("127.0.0.1", 4353));
+        let device = core.apply(device, Timestamp::default()).response;
+        Self {
+            core,
+            device,
+            writer,
+        }
+    }
+
+    /// Flies in the given seconds after 12:00:00, and stores all complete fixes.
+    async fn fly(&mut self, seconds: Range<u32>) {
+        let sentences = sentences(seconds.end).skip(seconds.start as usize);
+        for (second, data) in (0..).zip(sentences) {
+            for write in writes(&mut self.core, Bytes::new(self.device, data), second) {
+                self.writer.write(write);
+            }
+        }
+        self.writer.flush_before_exit().await;
+    }
+
+    /// Stops the app without an end of the open file.
+    fn stop(self, file: &Path) {
+        drop(self);
+        let file = assert_ok!(File::open(file));
+        wait_until(|| file.try_lock().is_ok());
+    }
+}
+
+fn times(text: &str) -> Vec<&str> {
+    let fixes = text.lines().filter(|line| line.starts_with('B'));
+    fixes.map(|line| &line[1..7]).collect()
+}
+
+#[tokio::test]
+async fn flight_continues_in_its_file_after_a_restart() {
+    let directory = assert_ok!(tempfile::tempdir());
+    let path = directory.path().join(FIRST);
+    let mut app = App::start(directory.path());
+    app.fly(0..60).await;
+    app.stop(&path);
+    let before = read(directory.path(), FIRST);
+    let mut file = assert_ok!(OpenOptions::new().append(true).open(&path));
+    assert_ok!(file.write_all(b"B1200595001"));
+
+    let mut app = App::start(directory.path());
+    app.fly(300..360).await;
+
+    assert_eq!(names(directory.path()), [FIRST]);
+    let text = read(directory.path(), FIRST);
+    let added = assert_some!(text.strip_prefix(&before));
+    let added = times(added);
+    assert_eq!(added.len(), 58);
+    assert_eq!(added[0], "120500");
+    let replay = assert_ok!(Replay::from_igc(text.into_bytes()));
+    assert_eq!(replay.warnings(), [""; 0]);
+}
+
+#[tokio::test]
+async fn next_flight_after_a_continued_file_gets_a_new_file() {
+    let directory = assert_ok!(tempfile::tempdir());
+    let mut app = App::start(directory.path());
+    app.fly(0..60).await;
+    app.stop(&directory.path().join(FIRST));
+
+    let app = App::start(directory.path());
+    app.writer
+        .write(IgcLogWrite::Append("LXUPEND:LONG PAUSE\r\n".to_owned()));
+    app.writer.write(IgcLogWrite::End);
+    for write in flight() {
+        app.writer.write(write);
+    }
+    app.writer.flush_before_exit().await;
+
+    assert_eq!(names(directory.path()), [FIRST, SECOND]);
+    assert!(read(directory.path(), FIRST).ends_with("LXUPEND:LONG PAUSE\r\n"));
+    let second = flight_text().replace("DATE:010126,01", "DATE:010126,02");
+    assert_eq!(read(directory.path(), SECOND), second);
+}
+
+#[tokio::test]
+#[traced_test]
+async fn second_app_instance_does_not_continue_the_open_file() {
+    let directory = assert_ok!(tempfile::tempdir());
+    let mut first = App::start(directory.path());
+    first.fly(0..60).await;
+    let text = read(directory.path(), FIRST);
+
+    let mut second = App::start(directory.path());
+    second.fly(100..160).await;
+
+    assert!(logs_contain("Could not continue the IGC log"));
+    assert_eq!(names(directory.path()), [FIRST, SECOND]);
+    assert_eq!(read(directory.path(), FIRST), text);
+    assert_eq!(times(&read(directory.path(), SECOND))[0], "120140");
+}
+
+#[test]
+fn file_that_the_app_cannot_continue_does_not_change() {
+    let open = flight_text().replace("LXUPEND:LONG PAUSE\r\n", "");
+    let cases = [
+        (FIRST, flight_text() + "LXUP"),
+        (FIRST, "other\r\nother".to_owned()),
+        (FIRST, String::new()),
+        // Another program changed the line ends of the last lines.
+        (FIRST, open.clone() + "B12\nB12\n"),
+        ("2026-01-01-XUP-ABCDEF-01.igc", open.clone()),
+        ("2026-01-01-XUP-K7M2QX-01 copy.igc", open.clone()),
+    ];
+    for (name, text) in cases {
+        let directory = assert_ok!(tempfile::tempdir());
+        assert_ok!(std::fs::write(directory.path().join(name), &text));
+        assert_none!(open_newest_log(directory.path(), &recorder().serial_id));
+        assert_eq!(read(directory.path(), name), text);
+    }
+
+    let directory = assert_ok!(tempfile::tempdir());
+    assert_ok!(std::fs::write(directory.path().join(FIRST), &open));
+    assert_some!(open_newest_log(directory.path(), &recorder().serial_id));
+}
+
+#[test]
+fn newest_file_is_the_last_written_one() {
+    let directory = assert_ok!(tempfile::tempdir());
+    let write = |name: &str, seconds: u64| {
+        let file = assert_ok!(File::create(directory.path().join(name)));
+        assert_ok!((&file).write_all(b"text"));
+        let time = SystemTime::UNIX_EPOCH + Duration::from_secs(1_767_268_800 + seconds);
+        assert_ok!(file.set_modified(time));
+    };
+    // A flight simulator can have any date.
+    write("2030-01-01-XUP-K7M2QX-01.igc", 1);
+    write(FIRST, 2);
+    write("notes.txt", 3);
+
+    let newest = assert_ok!(newest_log(directory.path(), &recorder().serial_id));
+    assert_some_eq!(newest, directory.path().join(FIRST));
+
+    let missing = directory.path().join("missing");
+    assert_none!(assert_ok!(newest_log(&missing, &recorder().serial_id)));
 }

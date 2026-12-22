@@ -6,14 +6,14 @@
 use anyhow::Context as _;
 use std::collections::VecDeque;
 use std::fs::{File, OpenOptions};
-use std::io::{self, ErrorKind, Seek, SeekFrom, Write};
+use std::io::{self, ErrorKind, Read as _, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{self, RecvTimeoutError};
 use std::time::{Duration, Instant};
 use tauri::Manager as _;
 use tempfile::NamedTempFile;
 use tokio::sync::oneshot;
-use updraft_core::{IgcLogStart, IgcLogWrite, IgcRecorder, IgcSerialId};
+use updraft_core::{EnableIgcLog, IgcLogStart, IgcLogWrite, IgcRecorder, IgcSerialId, OpenIgcLog};
 
 #[cfg(test)]
 pub(crate) mod tests;
@@ -29,7 +29,8 @@ const EXIT_TIMEOUT: Duration = Duration::from_secs(2);
 /// The name of the file with the serial ID, in the folder of the IGC files.
 const SERIAL_ID_FILE: &str = "serial-id";
 
-/// Starts the thread that stores the IGC files. Returns the values for the headers.
+/// Starts the thread that stores the IGC files. Returns the input that enables the IGC log in the
+/// core.
 ///
 /// # Errors
 ///
@@ -37,7 +38,7 @@ const SERIAL_ID_FILE: &str = "serial-id";
 pub fn set_up<R: tauri::Runtime>(
     app: &tauri::App<R>,
     data_directory: &Path,
-) -> io::Result<(IgcRecorder, IgcLogWriter)> {
+) -> io::Result<(EnableIgcLog, IgcLogWriter)> {
     let directory = data_directory.join("igc-logs");
     let version = &app.package_info().version;
     let recorder = IgcRecorder {
@@ -47,9 +48,91 @@ pub fn set_up<R: tauri::Runtime>(
             None => version.to_string(),
         },
     };
-    let writer = IgcLogWriter::spawn(directory, SYNC_INTERVAL)?;
+    let (igc_log, writer) = start(directory, recorder)?;
     app.manage(writer.clone());
-    Ok((recorder, writer))
+    Ok((igc_log, writer))
+}
+
+/// Starts the thread with the newest file when an earlier app start did not end it.
+fn start(directory: PathBuf, recorder: IgcRecorder) -> io::Result<(EnableIgcLog, IgcLogWriter)> {
+    let (open_log, file) = open_newest_log(&directory, &recorder.serial_id).unzip();
+    let writer = IgcLogWriter::spawn(directory, file, SYNC_INTERVAL)?;
+    Ok((EnableIgcLog { recorder, open_log }, writer))
+}
+
+/// Opens the newest file for more text when it has no end.
+///
+/// An error only means that the next flight gets a new file.
+fn open_newest_log(
+    directory: &Path,
+    serial_id: &IgcSerialId,
+) -> Option<(OpenIgcLog, LogFile<File>)> {
+    let path = match newest_log(directory, serial_id) {
+        Ok(path) => path?,
+        Err(error) => {
+            tracing::warn!(%error, "Could not look for an open IGC log");
+            return None;
+        }
+    };
+    match open_log(&path) {
+        Ok(log) => {
+            if log.is_some() {
+                tracing::info!(path = %path.display(), "Continuing the IGC log");
+            }
+            log
+        }
+        Err(error) => {
+            tracing::warn!(path = %path.display(), ?error, "Could not continue the IGC log");
+            None
+        }
+    }
+}
+
+/// Returns the last written IGC file with this serial ID.
+///
+/// The dates in the names do not show it, because a flight simulator can have any date.
+fn newest_log(directory: &Path, serial_id: &IgcSerialId) -> io::Result<Option<PathBuf>> {
+    let entries = match std::fs::read_dir(directory) {
+        Err(error) if error.kind() == ErrorKind::NotFound => return Ok(None),
+        entries => entries?,
+    };
+    let mut newest = None;
+    for entry in entries {
+        let path = entry?.path();
+        let name = path.file_name().and_then(|name| name.to_str());
+        if !name.is_some_and(|name| serial_id.is_log_name(name)) {
+            continue;
+        }
+        let metadata = std::fs::metadata(&path)?;
+        // Another app instance creates an empty file before it can lock it.
+        if metadata.len() > 0 {
+            newest = newest.max(Some((metadata.modified()?, path)));
+        }
+    }
+    Ok(newest.map(|(_, path)| path))
+}
+
+/// Opens and locks a file. Returns `None` when the file has an end.
+///
+/// This does not change the file. The first append removes an incomplete last line.
+///
+/// # Errors
+///
+/// Returns an error when the file cannot be read and written, when another app instance writes it, or
+/// when the core cannot continue it.
+fn open_log(path: &Path) -> anyhow::Result<Option<(OpenIgcLog, LogFile<File>)>> {
+    let mut file = OpenOptions::new().read(true).write(true).open(path)?;
+    file.try_lock()?;
+    let mut text = Vec::new();
+    file.read_to_end(&mut text)?;
+
+    let line_end = text.windows(2).rposition(|bytes| bytes == b"\r\n");
+    let length = line_end.map_or(0, |index| index + 2);
+    let incomplete_line = text.split_off(length);
+    let is_changed = incomplete_line.contains(&b'\n');
+    anyhow::ensure!(!is_changed, "another program changed the line ends");
+    let log = OpenIgcLog::read(text)?;
+    Ok(log.map(|log| (log, LogFile::existing(file, length as u64))))
 }
 
 /// Returns the stored serial ID, or stores a new one.
@@ -100,13 +183,23 @@ pub struct IgcLogWriter {
 }
 
 impl IgcLogWriter {
-    fn spawn(directory: PathBuf, sync_interval: Duration) -> io::Result<Self> {
+    /// Starts the thread. The first writes belong to `open_file` if there is one.
+    fn spawn(
+        directory: PathBuf,
+        open_file: Option<LogFile<File>>,
+        sync_interval: Duration,
+    ) -> io::Result<Self> {
+        let open_log = open_file.map(|file| Log {
+            target: Target::Existing(file),
+            unstored: String::new(),
+            is_complete: false,
+        });
         let (commands, receiver) = mpsc::channel();
         let worker = Worker {
             directory,
             sync_interval,
             next_sync: Instant::now(),
-            logs: VecDeque::new(),
+            logs: open_log.into_iter().collect(),
             has_failed: false,
         };
         let span = tracing::Span::current();
@@ -279,6 +372,11 @@ fn create(
         match OpenOptions::new().write(true).create_new(true).open(&path) {
             Ok(created) => {
                 tracing::info!(path = %path.display(), "IGC log started");
+                // The lock prevents that another app instance continues this file. A file system
+                // without locks still stores the flight.
+                if let Err(error) = created.try_lock() {
+                    tracing::warn!(path = %path.display(), %error, "Could not lock the IGC log");
+                }
                 return Ok(Some((created, file.text)));
             }
             Err(error) if error.kind() == ErrorKind::AlreadyExists => names.push(file.name),
@@ -305,6 +403,7 @@ impl Storage for File {
 }
 
 /// A file that keeps only complete lines.
+#[derive(Debug)]
 struct LogFile<F> {
     file: F,
     /// The length of the text that is completely written.
@@ -319,6 +418,16 @@ impl<F: Storage> LogFile<F> {
             file,
             length: 0,
             has_partial_text: false,
+        }
+    }
+
+    /// Uses a file with `length` bytes of complete lines. The first append removes the bytes after
+    /// them.
+    fn existing(file: F, length: u64) -> Self {
+        Self {
+            file,
+            length,
+            has_partial_text: true,
         }
     }
 

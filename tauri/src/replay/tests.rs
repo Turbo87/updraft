@@ -5,7 +5,7 @@ use crate::debug_recording::DebugRecorder;
 use crate::driver::{DriverHandle, StoredState};
 use crate::file_picker::{FileBytesPicker, FileBytesPickerFuture, OnRead};
 use crate::flight_recording::FlightRecordingPath;
-use crate::igc_log::tests::{recorder, sentences};
+use crate::igc_log::tests::{new_igc_log, sentences};
 use crate::navigation::NavigationFile;
 use crate::ogn::OgnService;
 use crate::pinned_targets::PinnedTargetsFile;
@@ -132,7 +132,7 @@ impl TestApp {
         let (save, saved) = mpsc::channel();
         let state = StoredState {
             aircraft: aircraft(),
-            igc_recorder: Some(recorder()),
+            igc_log: Some(new_igc_log()),
             ..StoredState::default()
         };
         let (write_igc_log, igc_log) = mpsc::channel();

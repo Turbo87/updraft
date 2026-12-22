@@ -234,9 +234,9 @@ fn manage_state<R: tauri::Runtime>(
     let contest_elevation = elevations.sampler();
 
     let recorder = debug_recording::set_up(app, data_directory)?;
-    let (igc_recorder, write_igc_log): (_, driver::WriteIgcLogFn) = if cfg!(desktop) {
-        let (recorder, writer) = igc_log::set_up(app, data_directory)?;
-        (Some(recorder), Box::new(move |write| writer.write(write)))
+    let (igc_log, write_igc_log): (_, driver::WriteIgcLogFn) = if cfg!(desktop) {
+        let (igc_log, writer) = igc_log::set_up(app, data_directory)?;
+        (Some(igc_log), Box::new(move |write| writer.write(write)))
     } else {
         (None, Box::new(|_| {}))
     };
@@ -256,7 +256,7 @@ fn manage_state<R: tauri::Runtime>(
                 airspace,
                 values_of_the_day,
                 recording,
-                igc_recorder,
+                igc_log,
             },
             driver::Callbacks {
                 open: Box::new(move |device_id, spec, position, handle| {

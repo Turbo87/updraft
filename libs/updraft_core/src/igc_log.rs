@@ -17,7 +17,9 @@ use updraft_units::{Length, MslAltitude, PressureAltitude, Speed};
 mod file;
 mod held_fix;
 
-pub use file::{IgcLogFile, IgcLogStart, IgcRecorder, IgcSerialId, InvalidIgcSerialId};
+pub use file::{
+    HeaderNames, IgcLogFile, IgcLogStart, IgcRecorder, IgcSerialId, InvalidIgcSerialId,
+};
 
 // All times are in milliseconds.
 
@@ -54,6 +56,8 @@ pub enum IgcLogWrite {
 #[derive(Debug)]
 pub struct IgcLogger {
     recorder: IgcRecorder,
+    /// The names for the next new file.
+    names: HeaderNames,
     held: HeldFixes,
     /// The last fix that obeyed the rules for the order of time.
     last: Option<Timed<LogFix>>,
@@ -85,6 +89,7 @@ impl IgcLogger {
     pub fn new(recorder: IgcRecorder) -> Self {
         Self {
             recorder,
+            names: HeaderNames::default(),
             held: HeldFixes::default(),
             last: None,
             unconfirmed: None,
@@ -116,7 +121,10 @@ impl IgcLogger {
     }
 
     /// Applies the rules that depend on time, and returns the new writes for the shell.
-    pub fn advance(&mut self, at: Timestamp) -> Vec<IgcLogWrite> {
+    ///
+    /// The header of a file that starts now gets `names`. An open file keeps its header.
+    pub fn advance(&mut self, at: Timestamp, names: HeaderNames) -> Vec<IgcLogWrite> {
+        self.names = names;
         while let Some(fix) = self.held.take_due(at) {
             self.release(&fix);
         }
@@ -216,7 +224,8 @@ impl IgcLogger {
         let mut file = OpenFile::default();
         let records = self.memory.range(first..).map(|fix| file.lines(fix));
         let records = records.collect();
-        let start = IgcLogStart::new(self.recorder.clone(), &self.memory[first], records);
+        let (recorder, names) = (self.recorder.clone(), self.names.clone());
+        let start = IgcLogStart::new(recorder, names, &self.memory[first], records);
         self.writes.push(IgcLogWrite::Start(start));
         self.open_file = Some(file);
     }

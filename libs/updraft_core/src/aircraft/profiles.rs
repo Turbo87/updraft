@@ -279,6 +279,11 @@ impl AircraftProfiles {
         self.active_aircraft_id
     }
 
+    /// Returns the active aircraft.
+    pub fn active_aircraft(&self) -> Option<&Aircraft> {
+        self.active().map(|(aircraft, _)| aircraft)
+    }
+
     pub fn active_radio_ids(&self) -> &[RadioId] {
         self.active()
             .map_or(&[], |(aircraft, _)| &aircraft.radio_ids)

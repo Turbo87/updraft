@@ -1,8 +1,8 @@
 use super::super::*;
 use super::support::*;
 use crate::{
-    AddExternalDevice, ConnectionSpec, CopySetup, EnableIgcLog, IgcLogWrite, IgcRecorder,
-    IgcSerialId, RestartWithSetup,
+    AddAircraft, AddExternalDevice, AircraftChange, ChangeAircraft, ChangePilot, ConnectionSpec,
+    CopySetup, EnableIgcLog, IgcLogWrite, IgcRecorder, IgcSerialId, PilotChange, RestartWithSetup,
 };
 use claims::{assert_ok, assert_some};
 use igcfile::{Policy, Reader, Record};
@@ -102,6 +102,14 @@ impl File {
         self.fixes().iter().map(|line| &line[25..30]).collect()
     }
 
+    /// Returns the header lines for the pilot and the aircraft.
+    fn names(&self) -> Vec<&str> {
+        let codes = ["HFPLT", "HFGTY", "HFGID", "HFCID"];
+        let lines = self.text.lines();
+        let names = lines.filter(|line| codes.iter().any(|code| line.starts_with(code)));
+        names.collect()
+    }
+
     fn comments(&self) -> Vec<&str> {
         let lines = self.text.lines();
         lines.filter(|line| line.starts_with('L')).collect()
@@ -166,6 +174,35 @@ impl Logger {
                 IgcLogWrite::End => self.open_file().is_complete = true,
             }
         }
+    }
+
+    fn name_pilot(&mut self, name: &str) {
+        let name = Some(name.to_owned());
+        let change = ChangePilot {
+            pilot_id: PilotId(uuid::Uuid::nil()),
+            change: PilotChange::Name { name },
+        };
+        assert_ok!(self.core.apply(change, at(self.at)).response);
+    }
+
+    /// Adds an LS 8 with two configurations and makes it active.
+    fn fly_ls_8(&mut self, id: u128, registration: &str, competition_id: Option<&str>) {
+        let [id, second] = [id, id + 1].map(uuid::Uuid::from_u128);
+        let aircraft = serde_json::json!({
+            "id": id,
+            "registration": registration,
+            "competitionId": competition_id,
+            "presetId": "ls-8",
+            "configurations": [
+                { "id": id, "presetConfigurationId": "15m" },
+                { "id": second, "presetConfigurationId": "18m" },
+            ],
+        });
+        let add = AddAircraft {
+            aircraft: assert_ok!(serde_json::from_value(aircraft)),
+            fly: Some(AircraftConfigurationId(second)),
+        };
+        assert_ok!(self.core.apply(add, at(self.at)).response);
     }
 
     fn open_file(&mut self) -> &mut File {
@@ -291,6 +328,57 @@ fn next_flight_gets_the_next_number_and_no_record_from_before_the_landing() {
 
     let files: Vec<_> = logger.files.iter().map(File::summary).collect();
     insta::assert_snapshot!(files.join("\n\n"));
+}
+
+#[test]
+fn header_has_the_pilot_and_the_aircraft_at_the_start_of_the_file() {
+    let mut logger = Logger::new();
+    logger.stand(60);
+    logger.name_pilot("Luka Žnidaršič");
+    logger.fly_ls_8(10, "D-0008", Some("aB"));
+    logger.take_off();
+    logger.name_pilot("Otto");
+    logger.fly_ls_8(20, "D-0009", None);
+    logger.land();
+    logger.stand(310);
+    logger.take_off();
+
+    let [first, second] = &logger.files[..] else {
+        panic!("each flight should have a file");
+    };
+    let names = [first.names().join("\n"), second.names().join("\n")];
+    insta::assert_snapshot!(names.join("\n\n"), @"
+    HFPLTPILOT:Luka Žnidaršič
+    HFGTYGLIDERTYPE:LS 8
+    HFGIDGLIDERID:D-0008
+    HFCIDCOMPETITIONID:aB
+
+    HFPLTPILOT:Otto
+    HFGTYGLIDERTYPE:LS 8
+    HFGIDGLIDERID:D-0009
+    ");
+}
+
+#[test]
+fn example_aircraft_has_only_a_competition_id_in_the_header() {
+    let mut logger = Logger::new();
+    let change = ChangeAircraft {
+        aircraft_id: AircraftId(uuid::Uuid::nil()),
+        change: AircraftChange::CompetitionId {
+            competition_id: Some("aB".to_owned()),
+        },
+    };
+    assert_ok!(logger.core.apply(change, at(0)).response);
+    logger.fly(60, 30., 0.);
+
+    let names = logger.files[0].names();
+    let expected = [
+        "HFPLTPILOT:",
+        "HFGTYGLIDERTYPE:",
+        "HFGIDGLIDERID:",
+        "HFCIDCOMPETITIONID:aB",
+    ];
+    assert_eq!(names, expected);
 }
 
 #[test]

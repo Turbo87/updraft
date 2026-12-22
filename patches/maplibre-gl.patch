@@ -1,8 +1,8 @@
 diff --git a/dist/maplibre-gl.mjs b/dist/maplibre-gl.mjs
-index 0ad81b05b94d422dbbe4dafe948c69afb9c39c29..0fb26b05af11b830adc8b107df6cdf76b043365b 100644
+index f78516c8b765011f7643cd36b82fbbdb9ab898ad..eba789f9bec18a0634960cf3fdc0b0b79ae1a1a6 100644
 --- a/dist/maplibre-gl.mjs
 +++ b/dist/maplibre-gl.mjs
-@@ -777,7 +777,7 @@ void main() {
+@@ -824,7 +824,7 @@ void main() {
  #pragma maplibre: initialize highp vec4 halo_color
  #pragma maplibre: initialize lowp float halo_width
  #pragma maplibre: initialize lowp float halo_blur

@@ -182,7 +182,7 @@ settings:
   excludeLinksFromLockfile: false
 
 patchedDependencies:
-  maplibre-gl: 3e835ce1ee1e86124f27f83efc742d8f64e15f7c6a3e651d179e01c3d0e48d87
+  maplibre-gl: d63a91f3f1b1880884be54c2e4d2680503c22bd8214e6ef748bfaa480673f09d
 
 importers:
 
@@ -240,8 +240,8 @@ importers:
         specifier: 26.6.12
         version: 26.6.12
       maplibre-gl:
-        specifier: 6.22.0
-        version: 6.22.0(patch_hash=3e835ce1ee1e86124f27f83efc742d8f64e15f7c6a3e651d179e01c3d0e48d87)(@types/react@19.3.3)(react@19.3.1)
+        specifier: 6.23.0
+        version: 6.23.0(patch_hash=d63a91f3f1b1880884be54c2e4d2680503c22bd8214e6ef748bfaa480673f09d)(@types/react@19.3.3)(react@19.3.1)
       typescript:
         specifier: 6.0.3
         version: 6.0.3
@@ -325,8 +325,8 @@ importers:
         specifier: 1.33.0
         version: 1.33.0
       maplibre-gl:
-        specifier: 6.22.0
-        version: 6.22.0(patch_hash=3e835ce1ee1e86124f27f83efc742d8f64e15f7c6a3e651d179e01c3d0e48d87)(@types/react@19.3.3)(react@19.3.1)
+        specifier: 6.23.0
+        version: 6.23.0(patch_hash=d63a91f3f1b1880884be54c2e4d2680503c22bd8214e6ef748bfaa480673f09d)(@types/react@19.3.3)(react@19.3.1)
       normalize.css:
         specifier: 8.0.1
         version: 8.0.1
@@ -344,7 +344,7 @@ importers:
         version: 4.8.1(picomatch@4.0.7)(svelte@5.61.1(@typescript-eslint/types@8.76.0))(typescript@6.0.3)
       svelte-maplibre-gl:
         specifier: 2.4.1
-        version: 2.4.1(maplibre-gl@6.22.0(patch_hash=3e835ce1ee1e86124f27f83efc742d8f64e15f7c6a3e651d179e01c3d0e48d87)(@types/react@19.3.3)(react@19.3.1))(svelte@5.61.1(@typescript-eslint/types@8.76.0))
+        version: 2.4.1(maplibre-gl@6.23.0(patch_hash=d63a91f3f1b1880884be54c2e4d2680503c22bd8214e6ef748bfaa480673f09d)(@types/react@19.3.3)(react@19.3.1))(svelte@5.61.1(@typescript-eslint/types@8.76.0))
       typescript:
         specifier: 6.0.3
         version: 6.0.3
@@ -837,8 +837,8 @@ packages:
     resolution: {integrity: sha512-7hmM15WNG8Gyz16XGQQ2lGl6TO7RSXcqoy7FhpexzFNGgpa53/N9hgMh21QtPeiJZUd8ZwotHoKPEliD172vKw==}
     hasBin: true
 
-  '@maplibre/mlt@1.4.0':
-    resolution: {integrity: sha512-kDjapA8mGAkSAAZr+ZF875w38PdJg7xS79oEADD7S/QdXELmd4hNHgZR/o5WRkWLBgWjKHJdHj/yRyYmU9Inbg==}
+  '@maplibre/mlt@1.6.1':
+    resolution: {integrity: sha512-694WeDCy2pqlrbgY6wjNLz+IUzkgOUi/2xfDhoXWXTMciiSPBS+Q7g/KNZpNwg1pJlJe12dMQ9IWMHiPugRb8g==}
 
   '@maplibre/vt-pbf@4.3.5':
     resolution: {integrity: sha512-2loiHy9DHRxNihvx59J1S8xl2xf75DztBQjkrWeBiO7sv7yP0i8CrPH9zN/x594APWnQMxWe7dnmJaG8MeeXvA==}
@@ -2425,8 +2425,8 @@ packages:
   magic-string@1.4.5:
     resolution: {integrity: sha512-oLLC2+YvQUfAa+vxoufE/yc1icb87M9iXIRqAoR/2EhE/8cb3SF/+Gi0c2By1B+5Vz2e2vQtUvHiu1+63Znh+w==}
 
-  maplibre-gl@6.22.0:
-    resolution: {integrity: sha512-lJvy2ribYNUFdCkhbQd2O4vxIFXMidCwvmGb9t8YVoghX9OEjjr4aerE55heC0QbjkQ7Ajby2U7zjBj4jcxCNg==}
+  maplibre-gl@6.23.0:
+    resolution: {integrity: sha512-/kOeMwJjW2AcxMjN6N2ygvE2XtsesllucSF+SdWKwX6s4eqVKYWCvin4auSTckbzcUuJ4EqJjv/194duoxFtLw==}
     engines: {node: '>=16.14.0', npm: '>=8.1.0'}
 
   mdn-data@2.27.1:
@@ -3483,7 +3483,7 @@ snapshots:
       quickselect: 3.0.0
       tinyqueue: 3.0.0
 
-  '@maplibre/mlt@1.4.0':
+  '@maplibre/mlt@1.6.1':
     dependencies:
       '@mapbox/point-geometry': 1.1.0
 
@@ -4856,7 +4856,7 @@ snapshots:
     dependencies:
       '@jridgewell/sourcemap-codec': 1.6.0
 
-  maplibre-gl@6.22.0(patch_hash=3e835ce1ee1e86124f27f83efc742d8f64e15f7c6a3e651d179e01c3d0e48d87)(@types/react@19.3.3)(react@19.3.1):
+  maplibre-gl@6.23.0(patch_hash=d63a91f3f1b1880884be54c2e4d2680503c22bd8214e6ef748bfaa480673f09d)(@types/react@19.3.3)(react@19.3.1):
     dependencies:
       '@mapbox/point-geometry': 1.1.0
       '@mapbox/tiny-sdf': 2.3.0
@@ -4864,7 +4864,7 @@ snapshots:
       '@mapbox/vector-tile': 3.0.0
       '@maplibre/geojson-vt': 7.0.1
       '@maplibre/maplibre-gl-style-spec': 27.6.0
-      '@maplibre/mlt': 1.4.0
+      '@maplibre/mlt': 1.6.1
       '@maplibre/vt-pbf': 4.3.5
       '@types/geojson': 7946.0.16
       bidi-js: 1.1.0
@@ -4874,7 +4874,6 @@ snapshots:
       murmurhash-js: 1.0.0
       pbf: 5.2.1
       potpack: 2.1.0
-      quickselect: 3.0.0
       tinyqueue: 3.0.0
       zustand: 5.1.0(@types/react@19.3.3)(react@19.3.1)
     transitivePeerDependencies:
@@ -5235,9 +5234,9 @@ snapshots:
     optionalDependencies:
       svelte: 5.61.1(@typescript-eslint/types@8.76.0)
 
-  svelte-maplibre-gl@2.4.1(maplibre-gl@6.22.0(patch_hash=3e835ce1ee1e86124f27f83efc742d8f64e15f7c6a3e651d179e01c3d0e48d87)(@types/react@19.3.3)(react@19.3.1))(svelte@5.61.1(@typescript-eslint/types@8.76.0)):
+  svelte-maplibre-gl@2.4.1(maplibre-gl@6.23.0(patch_hash=d63a91f3f1b1880884be54c2e4d2680503c22bd8214e6ef748bfaa480673f09d)(@types/react@19.3.3)(react@19.3.1))(svelte@5.61.1(@typescript-eslint/types@8.76.0)):
     dependencies:
-      maplibre-gl: 6.22.0(patch_hash=3e835ce1ee1e86124f27f83efc742d8f64e15f7c6a3e651d179e01c3d0e48d87)(@types/react@19.3.3)(react@19.3.1)
+      maplibre-gl: 6.23.0(patch_hash=d63a91f3f1b1880884be54c2e4d2680503c22bd8214e6ef748bfaa480673f09d)(@types/react@19.3.3)(react@19.3.1)
       svelte: 5.61.1(@typescript-eslint/types@8.76.0)
 
   svelte-toolbelt@0.10.7(@sveltejs/kit@3.5.3(@sveltejs/vite-plugin-svelte@7.3.3(svelte@5.61.1(@typescript-eslint/types@8.76.0))(vite@8.4.4(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)))(svelte@5.61.1(@typescript-eslint/types@8.76.0))(typescript@6.0.3)(vite@8.4.4(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)))(svelte@5.61.1(@typescript-eslint/types@8.76.0)):

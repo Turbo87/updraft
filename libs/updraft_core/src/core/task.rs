@@ -37,9 +37,10 @@ impl Sealed for ChangeTask {}
 
 impl Input for ChangeTask {
     type Response = Result<(), &'static str>;
-    fn apply_to(self, core: &mut Core, _: Timestamp) -> Update<Self::Response> {
+    fn apply_to(self, core: &mut Core, at: Timestamp) -> Update<Self::Response> {
         let select = matches!(self.0, crate::TaskCommand::Select { .. });
-        if let Err(error) = core.task.change(self.0) {
+        let utc = core.device_utc_at(at);
+        if let Err(error) = core.task.change(self.0, utc) {
             return Update::empty().with_response(Err(error));
         }
         if select {

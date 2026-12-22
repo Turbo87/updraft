@@ -3,7 +3,7 @@ use updraft_core::{
     ChangeTask, Core, Effect, GetNavigationTarget, GetRecentTargets, GetTask, NavigationTarget,
     PublishedTask, RestoreTask, SetNavigationTarget, SettingsSnapshot, Task, TaskCommand,
     TaskPoint, TaskProgress, TaskTime, Tick, Timestamp, Topic, TrafficTargetId,
-    TrafficTargetIdType, Update,
+    TrafficTargetIdType, Update, UtcInstant, UtcTick,
 };
 
 fn waypoint(name: &str) -> NavigationTarget {
@@ -384,6 +384,74 @@ fn a_route_edit_targets_the_first_unreached_point() {
     assert_none!(task.target);
 }
 
+/// Returns the UTC of the last route change in Unix milliseconds.
+fn changed_at(core: &mut Core) -> Option<i64> {
+    let changed_at = task(core).route.changed_at;
+    changed_at.map(UtcInstant::unix_milliseconds)
+}
+
+#[test]
+fn only_a_changed_route_gets_the_time_of_the_device_clock() {
+    let mut core = Core::new(SettingsSnapshot::default());
+    let tick = UtcTick::new(UtcInstant::from_unix_milliseconds(1_000_000));
+    core.apply(tick, Timestamp::default());
+    let add = |name| TaskCommand::Add {
+        target: waypoint(name),
+    };
+
+    for (millis, command, expected) in [
+        (100, add("A"), Some(1_000_100)),
+        (200, add("B"), Some(1_000_200)),
+        (300, TaskCommand::Select { id: 1 }, Some(1_000_200)),
+        (400, TaskCommand::Move { id: 1, index: 1 }, Some(1_000_200)),
+        (500, TaskCommand::Move { id: 1, index: 0 }, Some(1_000_500)),
+        (600, TaskCommand::Remove { id: 0 }, Some(1_000_600)),
+        (700, TaskCommand::Stop, None),
+    ] {
+        let change = ChangeTask(command.clone());
+        assert_ok!(core.apply(change, Timestamp::from_millis(millis)).response);
+        assert_eq!(changed_at(&mut core), expected, "{command:?}");
+    }
+}
+
+#[test]
+fn rejected_change_keeps_the_time_of_the_route() {
+    let mut core = Core::new(SettingsSnapshot::default());
+    let route = Task {
+        changed_at: Some(UtcInstant::from_unix_milliseconds(1_000)),
+        ..task(&mut route()).route
+    };
+    core.apply(RestoreTask(route), Timestamp::default());
+    let tick = UtcTick::new(UtcInstant::from_unix_milliseconds(2_000));
+    core.apply(tick, Timestamp::default());
+
+    for command in [
+        TaskCommand::Move { id: 0, index: 3 },
+        TaskCommand::Move { id: 9, index: 0 },
+        TaskCommand::Remove { id: 9 },
+        TaskCommand::Add {
+            target: NavigationTarget::Task,
+        },
+    ] {
+        let change = ChangeTask(command);
+        assert_err!(core.apply(change, Timestamp::default()).response);
+        assert_some_eq!(changed_at(&mut core), 1_000);
+    }
+}
+
+#[test]
+fn change_without_a_device_clock_removes_the_old_time() {
+    let mut core = Core::new(SettingsSnapshot::default());
+    let route = Task {
+        changed_at: Some(UtcInstant::from_unix_milliseconds(1_000)),
+        ..task(&mut route()).route
+    };
+    core.apply(RestoreTask(route), Timestamp::default());
+
+    change(&mut core, TaskCommand::Remove { id: 0 });
+    assert_none!(changed_at(&mut core));
+}
+
 #[test]
 fn restoring_a_route_targets_its_start() {
     let route = task(&mut route()).route;
@@ -418,7 +486,11 @@ fn restoring_a_route_skips_invalid_points_and_corrects_the_next_id() {
         point(2, waypoint("Finish")),
     ];
     let mut core = Core::new(SettingsSnapshot::default());
-    let restore = RestoreTask(Task { points, next_id: 0 });
+    let restore = RestoreTask(Task {
+        points,
+        next_id: 0,
+        changed_at: Some(UtcInstant::from_unix_milliseconds(1_000)),
+    });
     core.apply(restore, Timestamp::default());
     let route = task(&mut core).route;
     assert_eq!(
@@ -426,6 +498,7 @@ fn restoring_a_route_skips_invalid_points_and_corrects_the_next_id() {
         Task {
             points: vec![point(4, waypoint("Start")), point(2, waypoint("Finish"))],
             next_id: 5,
+            changed_at: Some(UtcInstant::from_unix_milliseconds(1_000)),
         }
     );
 }

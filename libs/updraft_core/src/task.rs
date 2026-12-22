@@ -11,7 +11,7 @@ pub struct TaskPoint {
     pub target: NavigationTarget,
 }
 
-/// The route of the task. The task file stores only the route.
+/// The route of the task and the time of its last change. The task file stores only these values.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
@@ -20,6 +20,12 @@ pub struct Task {
     pub points: Vec<TaskPoint>,
     #[serde(default)]
     pub next_id: u32,
+    /// The UTC of the device clock at the last change of the points, in Unix milliseconds.
+    ///
+    /// `None` when it is not known, such as for a task file from an earlier version.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional, type = "number"))]
+    pub changed_at: Option<UtcInstant>,
 }
 
 /// The reached task points and the start and finish times.
@@ -125,6 +131,7 @@ impl TaskState {
         let mut restored = Task {
             points: Vec::with_capacity(route.points.len()),
             next_id: route.next_id,
+            changed_at: route.changed_at,
         };
         for point in route.points {
             let is_used = restored.points.iter().any(|other| other.id == point.id);
@@ -150,13 +157,26 @@ impl TaskState {
         target.validate()
     }
 
-    pub fn change(&mut self, command: TaskCommand) -> Result<(), &'static str> {
+    /// Applies a command of the pilot. `utc` is the UTC of the device clock, or `None` when it is
+    /// not known.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the target is not a valid waypoint, when the point or the position does
+    /// not exist, when no point ID is left, or when the pilot selects a point of a task with fewer
+    /// than two points. The route then does not change.
+    pub fn change(
+        &mut self,
+        command: TaskCommand,
+        utc: Option<UtcInstant>,
+    ) -> Result<(), &'static str> {
         match command {
             TaskCommand::Add { target } => {
                 Self::validate_waypoint(&target)?;
                 let id = self.route.next_id;
                 self.route.next_id = id.checked_add(1).ok_or("Task point IDs exhausted")?;
                 self.route.points.push(TaskPoint { id, target });
+                self.route.changed_at = utc;
             }
             TaskCommand::Move { id, index } => {
                 if index >= self.route.points.len() {
@@ -165,10 +185,14 @@ impl TaskState {
                 let old = self.index(id)?;
                 let point = self.route.points.remove(old);
                 self.route.points.insert(index, point);
+                if index != old {
+                    self.route.changed_at = utc;
+                }
             }
             TaskCommand::Remove { id } => {
                 let index = self.index(id)?;
                 self.route.points.remove(index);
+                self.route.changed_at = utc;
             }
             TaskCommand::Select { id } => {
                 self.index(id)?;

@@ -928,7 +928,7 @@ impl Input for RestartWithSetup {
             .water_dumped_until
             .filter(|since| *since == Timestamp::default());
         if let Some(id) = core.task.snapshot().target {
-            let selected = copy.task.change(crate::TaskCommand::Select { id });
+            let selected = copy.task.change(crate::TaskCommand::Select { id }, None);
             selected.expect("the target of a task should be one of its points");
         }
         Update::empty().with_response(copy)

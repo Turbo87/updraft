@@ -2,6 +2,12 @@
 import type { TaskPoint } from "./TaskPoint";
 
 /**
- * The route of the task. The task file stores only the route.
+ * The route of the task and the time of its last change. The task file stores only these values.
  */
-export type Task = { points: Array<TaskPoint>, nextId: number, };
+export type Task = { points: Array<TaskPoint>, nextId: number, 
+/**
+ * The UTC of the device clock at the last change of the points, in Unix milliseconds.
+ *
+ * `None` when it is not known, such as for a task file from an earlier version.
+ */
+changedAt?: number, };

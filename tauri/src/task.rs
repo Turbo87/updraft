@@ -144,7 +144,7 @@ async fn persist(
 mod tests {
     use super::*;
     use crate::test_support::{invoke, spawn_driver};
-    use claims::assert_ok;
+    use claims::{assert_ok, assert_some};
     use serde_json::json;
     use tauri::Manager;
 
@@ -152,15 +152,16 @@ mod tests {
     #[tracing_test::traced_test]
     async fn commands_save_the_route_and_primary_selection() {
         let directory = assert_ok!(tempfile::tempdir());
+        let driver = spawn_driver(
+            Default::default(),
+            updraft_core::AirspaceState::none_at_startup(),
+        );
         let app = tauri::test::mock_builder()
             .manage(Arc::new(TaskFile::new(directory.path().to_owned())))
             .manage(crate::navigation::NavigationFile::new(
                 directory.path().to_owned(),
             ))
-            .manage(crate::test_support::modes(spawn_driver(
-                Default::default(),
-                updraft_core::AirspaceState::none_at_startup(),
-            )))
+            .manage(crate::test_support::modes(driver.clone()))
             .invoke_handler(tauri::generate_handler![change_task, save_task])
             .build(tauri::test::mock_context(tauri::test::noop_assets()))
             .unwrap();
@@ -183,7 +184,9 @@ mod tests {
             json!(true)
         );
         let saved = assert_ok!(std::fs::read_to_string(directory.path().join("task.json")));
-        let saved: serde_json::Value = assert_ok!(serde_json::from_str(&saved));
+        let mut saved: serde_json::Value = assert_ok!(serde_json::from_str(&saved));
+        let changed_at = saved.as_object_mut().and_then(|it| it.remove("changedAt"));
+        assert_some!(changed_at.and_then(|it| it.as_i64()));
         let point = |id, name| json!({"id":id,"target":{"type":"waypoint","name":name,"latitudeDegrees":50.,"longitudeDegrees":6.,"elevationMeters":100.}});
         assert_eq!(
             saved,
@@ -215,11 +218,14 @@ mod tests {
             json!(false)
         );
         assert_ok!(std::fs::remove_dir(&file.path));
+        let unsaved = assert_ok!(driver.send(GetTask).await).route;
         assert_eq!(
             assert_ok!(invoke(&app, "save_task", json!({}))),
             json!(true)
         );
-        assert_eq!(file.load().points.len(), 1);
+        assert_eq!(unsaved.points.len(), 1);
+        assert_some!(unsaved.changed_at);
+        assert_eq!(file.load(), unsaved);
         let logs = tracing_test::internal::global_buf().lock().unwrap().clone();
         assert!(String::from_utf8_lossy(&logs).contains("Could not save task"));
     }

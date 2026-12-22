@@ -80,11 +80,14 @@ task has two points again.
 progress. It clears primary navigation only when that follows the task.
 
 The core owns the route, the progress, and the navigation target. The task file
-stores only the route. Task files with saved progress from earlier versions load
-as their route. Invalid points are left out, and the other points stay. Updraft logs
-a warning for each invalid point, and the app shows no message. After a restart, the core derives progress from the restored
-flight recording. A failed save retains live state and exposes a retry action
-that saves the current route without repeating an edit.
+stores only the route and the UTC of its last change. This is the time of the device
+clock when the pilot adds, moves, or removes a point. The selection of a navigation
+target, a restart, and a retry after a failed save do not change it. Task files with
+saved progress from earlier versions load as their route. Invalid points are left
+out, and the other points stay. Updraft logs a warning for each invalid point, and
+the app shows no message. After a restart, the core derives progress from the
+restored flight recording. A failed save retains live state and exposes a retry
+action that saves the current route without repeating an edit.
 
 A [replay](replay.md) starts with a copy of the route and has its own progress. The task
 page then has the title "Replay task" and a note. Changes do not reach the task of normal

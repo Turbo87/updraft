@@ -25,6 +25,7 @@ PublishedTask {
             },
         ],
         next_id: 2,
+        changed_at: None,
     },
     target: Some(
         1,

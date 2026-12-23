@@ -49,3 +49,12 @@ pub use revoked_keys::{InvalidRevokedKeys, RevokedKeys};
 pub use signed_file::LineError;
 pub use signed_text::signed_message;
 pub use verify::{VerifiedFile, VerifyError, verify, verify_key};
+
+/// The version that a verifier reports.
+///
+/// The environment variable `UPDRAFT_VERSION` sets it at compile time, so that a verifier can have the
+/// version of the app. Without this variable, it is the version of this crate.
+pub const VERSION: &str = match option_env!("UPDRAFT_VERSION") {
+    Some(version) => version,
+    None => env!("CARGO_PKG_VERSION"),
+};

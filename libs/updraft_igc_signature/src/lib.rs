@@ -8,15 +8,30 @@
 //!
 //! The key signs the [signed message](signed_message()) with ECDSA on P-384 and SHA-384. This message
 //! contains a hash of the signed text. The [`G` records](g_records()) follow the last line of the text.
+//!
+//! # Verification
+//!
+//! [`verify()`] checks the text, the signature, and the certificates of a file. It trusts only one root
+//! of Google, and in its chains only keys from Remote Key Provisioning (RKP). A phone gets the
+//! certificates of these keys from Google for some weeks. Older phones have factory keys, and some of
+//! them have leaked.
 
+mod app;
+mod attestation;
+mod certificates;
 mod flight;
 mod g_records;
 mod signed_file;
 mod signed_text;
 #[cfg(test)]
+mod test_chain;
+#[cfg(test)]
 mod test_support;
 mod verify;
 
+pub use app::{ACCEPTED_APPS, AcceptedApp};
+pub use attestation::AttestationError;
+pub use certificates::CertificateError;
 pub use g_records::g_records;
 pub use signed_file::LineError;
 pub use signed_text::signed_message;

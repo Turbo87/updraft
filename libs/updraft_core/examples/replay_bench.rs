@@ -37,9 +37,8 @@
 //! recorded flights can hold personal data.
 
 use igcfile::{
-    EngineNoiseLevel, ExtensionRecord, ExtensionValue, GroundSpeed, HValue, InvalidExtensionValue,
-    Policy, Reader, Record, Tlc, TotalEnergyVario, TrueAirspeed, TrueTrack, WindDirection,
-    WindVelocity,
+    EngineNoiseLevel, ExtensionRecord, GroundSpeed, HValue, Policy, Reader, Record, Tlc,
+    TotalEnergyVario, TrueAirspeed, TrueTrack, WindDirection, WindSpeed, WindVelocity,
 };
 use std::collections::BTreeMap;
 use std::fmt;
@@ -212,34 +211,6 @@ impl fmt::Display for Exclusion {
     }
 }
 
-/// The wind speed (`WSP`) that LXNAV recorders write, in km/h.
-///
-/// The extension holds hundredths of a km/h, like `WVE`.
-struct LxnavWindSpeed;
-
-impl ExtensionValue for LxnavWindSpeed {
-    const CODE: Tlc = Tlc::new(*b"WSP");
-    type Value = f64;
-
-    fn decode(bytes: &[u8]) -> Option<f64> {
-        decimal_digits(bytes).map(|value| f64::from(value) / 100.)
-    }
-
-    /// The bench never writes IGC files.
-    fn encode(_value: f64, _field: &mut [u8]) -> Result<(), InvalidExtensionValue> {
-        Err(InvalidExtensionValue)
-    }
-}
-
-/// Returns the number that `bytes` spell, or `None` when a byte is not an
-/// ASCII digit or the number does not fit in a `u32`.
-fn decimal_digits(bytes: &[u8]) -> Option<u32> {
-    if bytes.is_empty() || !bytes.iter().all(u8::is_ascii_digit) {
-        return None;
-    }
-    std::str::from_utf8(bytes).ok()?.parse().ok()
-}
-
 /// Checks that a B record layout declares the extensions that the bench
 /// needs.
 fn check_fix_layout(layout: &ExtensionRecord) -> Result<(), Exclusion> {
@@ -311,7 +282,7 @@ fn parse(recording: Vec<u8>) -> Result<Flight, Exclusion> {
             (Record::K(record), _) => {
                 let extensions = &record.extensions;
                 let speed = extensions
-                    .get::<LxnavWindSpeed>()
+                    .get::<WindSpeed>()
                     .or_else(|| extensions.get::<WindVelocity>());
                 if let (Some(sample), Some(direction), Some(speed)) =
                     (samples.last_mut(), extensions.get::<WindDirection>(), speed)

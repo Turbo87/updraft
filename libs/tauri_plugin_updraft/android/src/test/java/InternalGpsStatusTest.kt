@@ -64,20 +64,47 @@ class InternalGpsStatusTest {
         val unavailable = InternalGpsStatus.Unavailable("provider doesn't exist: gps")
 
         for (lastStart in listOf(InternalGpsStatus.Running, unavailable)) {
-            assertEquals(lastStart, currentInternalGps(lastStart, location = true))
+            assertEquals(
+                lastStart,
+                currentInternalGps(lastStart, location = true, gpsEnabled = true)
+            )
         }
+    }
+
+    @Test
+    fun `reports that location is off while the receiver runs`() {
+        assertEquals(
+            InternalGpsStatus.LocationOff,
+            currentInternalGps(InternalGpsStatus.Running, location = true, gpsEnabled = false)
+        )
+    }
+
+    @Test
+    fun `reports a missing receiver and not that its provider is off`() {
+        val unavailable = InternalGpsStatus.Unavailable("provider doesn't exist: gps")
+
+        assertEquals(
+            unavailable,
+            currentInternalGps(unavailable, location = true, gpsEnabled = false)
+        )
     }
 
     @Test
     fun `reports missing location access before the first start`() {
         assertEquals(
             InternalGpsStatus.PermissionDenied,
-            currentInternalGps(lastStart = null, location = false)
+            currentInternalGps(lastStart = null, location = false, gpsEnabled = false)
         )
     }
 
     @Test
     fun `reports no state between a location grant and the next start`() {
-        assertNull(currentInternalGps(InternalGpsStatus.PermissionDenied, location = true))
+        assertNull(
+            currentInternalGps(
+                InternalGpsStatus.PermissionDenied,
+                location = true,
+                gpsEnabled = true
+            )
+        )
     }
 }

@@ -54,6 +54,8 @@
   args={{ devices: mixedDevices, internalGps: { status: 'permissionDenied' } }}
 />
 
+<Story name="Location off" args={{ internalGps: { status: 'locationOff' } }} />
+
 <Story
   name="No GPS receiver"
   args={{ internalGps: { status: 'unavailable', reason: "provider doesn't exist: gps" } }}

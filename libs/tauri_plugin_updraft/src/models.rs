@@ -104,7 +104,7 @@ pub enum Constellation {
     Unknown,
 }
 
-/// The state of the internal GPS after a session start.
+/// The state of the internal GPS.
 ///
 /// `InternalGpsStatus.kt` sends it. A change of the fields must include both files.
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
@@ -113,6 +113,9 @@ pub enum InternalGpsStatus {
     Running,
     /// The pilot did not allow precise location.
     PermissionDenied,
+    /// Location is off for the whole device. A session start does not report this state, because the
+    /// receiver starts and sends its fixes when the pilot turns location on.
+    LocationOff,
     /// Android could not start the receiver, for example because the device has none.
     Unavailable {
         reason: String,
@@ -214,6 +217,7 @@ mod tests {
         let states = [
             r#"{"status":"running"}"#,
             r#"{"status":"permissionDenied"}"#,
+            r#"{"status":"locationOff"}"#,
             r#"{"status":"unavailable","reason":"provider doesn't exist: gps"}"#,
         ]
         .map(|payload| {
@@ -227,6 +231,7 @@ mod tests {
         let expected = [
             InternalGpsStatus::Running,
             InternalGpsStatus::PermissionDenied,
+            InternalGpsStatus::LocationOff,
             unavailable,
         ];
         assert_eq!(states, expected);

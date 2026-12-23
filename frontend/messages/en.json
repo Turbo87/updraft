@@ -651,6 +651,7 @@
   "loading_external_devices": "Loading external devices…",
   "internal_gps_notice": "No internal GPS",
   "internal_gps_permission_denied": "Location access is not allowed. Allow precise location for Updraft in the Android settings.",
+  "internal_gps_location_off": "Location is turned off. Turn it on in the Android settings.",
   "internal_gps_unavailable": "This device has no usable GPS receiver.",
   "no_external_devices_configured": "No external devices configured.",
   "external_devices_empty_description": "Add a TCP or Bluetooth connection to receive GPS, altitude, and traffic.",

@@ -1,11 +1,12 @@
 //! The name and the text of an IGC file.
 
+use super::satellites::SatelliteIds;
 use crate::ownship::{Selected, SourceId};
 use crate::{Aircraft, NavigationTarget, Pilot, Task, TaskPoint, UtcInstant};
 use igcfile::{
-    ARecord, AltitudeDatum, BRecord, CRecord, ERecord, ExtensionRecord, Extensions, FlightDate,
-    HRecord, HSource, HValue, LRecord, Line, Record, TaskDeclaration, Text, Tlc, Writer,
-    split_latitude, split_longitude,
+    ARecord, AltitudeDatum, BRecord, CRecord, ERecord, ExtensionRecord, Extensions, FRecord,
+    FlightDate, HRecord, HSource, HValue, LRecord, Line, Record, TaskDeclaration, Text, Tlc,
+    Writer, split_latitude, split_longitude,
 };
 use std::sync::Arc;
 use time::{Date, Month, OffsetDateTime, UtcDateTime};
@@ -399,6 +400,9 @@ pub struct LogFix {
     pub accuracy: Option<u16>,
     /// The number of satellites in use. Without a GNSS altitude, 0 shows that GNSS is lost.
     pub satellites: Option<u8>,
+    /// The satellites for an `F` record. It is empty for a fix of an external device and for a fix from
+    /// a file.
+    pub satellite_ids: SatelliteIds,
 }
 
 impl LogFix {
@@ -431,6 +435,7 @@ impl LogFix {
             pressure_altitude_source: None,
             accuracy: None,
             satellites: satellites.filter(|it| gnss_altitude.is_some() || *it > 0),
+            satellite_ids: SatelliteIds::default(),
         };
         Some(fix.with_pressure_altitude(pressure_altitude))
     }
@@ -474,6 +479,7 @@ impl LogFix {
             pressure_altitude_source: Some(pressure_altitude.source),
             accuracy: None,
             satellites: Some(0),
+            satellite_ids: SatelliteIds::default(),
         })
     }
 
@@ -500,6 +506,7 @@ impl LogFix {
             pressure_altitude_source: None,
             accuracy,
             satellites,
+            satellite_ids: SatelliteIds::default(),
         })
     }
 
@@ -535,6 +542,15 @@ impl LogFix {
             pressure_altitude: self.pressure_altitude.unwrap_or(0),
             gnss_altitude: self.gnss_altitude.unwrap_or(0),
             extensions: extensions.expect("the values have the width of the layout"),
+        }))
+    }
+
+    /// Returns the `F` record with the satellite IDs.
+    pub fn satellites_line(&self) -> String {
+        let ids = self.satellite_ids.iter().map(|id| format!("{id:02}"));
+        line(Record::F(FRecord {
+            time: whole_second(self.utc),
+            satellites: ids.collect::<String>().into(),
         }))
     }
 

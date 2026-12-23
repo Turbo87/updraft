@@ -13,7 +13,8 @@ mod models;
 pub use error::{Error, Result};
 pub use models::{
     AudioEvent, AudioState, BarometerInfo, BondedBluetoothDevice, BondedBluetoothDevices,
-    DefaultNetwork, Fix, InternalGpsStatus, PhoneInfo, SppConnectionId, SppEvent,
+    Constellation, DefaultNetwork, Fix, InternalGpsStatus, PhoneInfo, Satellite, SppConnectionId,
+    SppEvent,
 };
 
 #[cfg(desktop)]

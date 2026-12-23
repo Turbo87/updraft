@@ -3,9 +3,9 @@ use crate::driver::DriverHandle;
 use crate::internal_gps::core_fix;
 use std::time::Duration;
 use tauri::ipc::{Channel, InvokeResponseBody};
-use tauri_plugin_updraft::Fix as ReportedFix;
+use tauri_plugin_updraft::{Constellation, Fix as ReportedFix, Satellite as ReportedSatellite};
 use tokio::sync::mpsc;
-use updraft_core::InternalGps;
+use updraft_core::{InternalGps, Satellite};
 use updraft_units::Length;
 
 /// Builds the channel a platform session reports its GNSS fixes on.
@@ -51,13 +51,21 @@ pub fn fix_channel(handle: DriverHandle, recording: RecordingSource) -> Channel 
 
 /// Converts a fix that the platform reported, with the values that only the IGC log needs.
 fn internal_gps(reported: ReportedFix) -> InternalGps {
-    let satellites = reported.used_satellites.as_ref().map(Vec::len);
+    let satellites = reported.used_satellites.as_ref();
     InternalGps {
         accuracy: reported.horizontal_accuracy_meters.map(Length::from_meters),
-        satellites: satellites.map(|count| count.try_into().unwrap_or(u8::MAX)),
+        satellites: satellites.map(|it| it.iter().map(core_satellite).collect()),
         is_mock: reported.mock,
         measured_at: reported.elapsed_realtime_nanos.map(Duration::from_nanos),
         ..InternalGps::new(core_fix(reported))
+    }
+}
+
+fn core_satellite(reported: &ReportedSatellite) -> Satellite {
+    match reported.constellation {
+        Constellation::Gps => Satellite::Gps(reported.number),
+        Constellation::Glonass => Satellite::Glonass(reported.number),
+        _ => Satellite::Other,
     }
 }
 
@@ -73,7 +81,7 @@ mod tests {
     use tokio::sync::mpsc;
     use tokio::time::{Instant, timeout, timeout_at};
     use tracing_test::traced_test;
-    use updraft_core::{AirspaceState, Instruments, SettingsSnapshot, Topic};
+    use updraft_core::{AirspaceState, Instruments, SettingsSnapshot, Topic, UsedSatellites};
 
     const PATIENCE: Duration = Duration::from_secs(5);
 
@@ -85,7 +93,11 @@ mod tests {
         "trackDegrees": 270.0,
         "groundSpeedMetersPerSecond": 23.15,
         "horizontalAccuracyMeters": 3.79,
-        "usedSatellites": [{"constellation": "gps", "number": 12}],
+        "usedSatellites": [
+            {"constellation": "gps", "number": 12},
+            {"constellation": "glonass", "number": 3},
+            {"constellation": "galileo", "number": 12}
+        ],
         "mock": false,
         "elapsedRealtimeNanos": 2000000000,
         "receivedAtNanos": 1000000000
@@ -129,7 +141,8 @@ mod tests {
 
         let complete = gps(COMPLETE);
         assert_some_eq!(complete.accuracy, Length::from_meters(3.79));
-        assert_some_eq!(complete.satellites, 1);
+        let satellites = [Satellite::Gps(12), Satellite::Glonass(3), Satellite::Other];
+        assert_some_eq!(complete.satellites, UsedSatellites::from_iter(satellites));
         assert_some_eq!(complete.is_mock, false);
         assert_some_eq!(complete.measured_at, Duration::from_secs(2));
 

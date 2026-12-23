@@ -27,7 +27,7 @@ use crate::connection::{ConnectionState, ExternalDeviceId};
 use crate::effect::Effect;
 use crate::external_device::ExternalDevices;
 use crate::fix::{Fix, FixTime, UtcInstant};
-use crate::igc_log::IgcLogger;
+use crate::igc_log::{IgcLogger, UsedSatellites};
 use crate::input::private::Sealed;
 use crate::input::{Input, Update};
 use crate::navigation_cache::NavigationCache;
@@ -789,8 +789,8 @@ pub struct InternalGps {
     /// The radius around the position that contains the true position with a probability of 68 %, or
     /// `None` when it is not known.
     pub accuracy: Option<Length>,
-    /// The number of satellites that the receiver used, or `None` when it is not known.
-    pub satellites: Option<u8>,
+    /// The satellites that the receiver used, or `None` when they are not known.
+    pub satellites: Option<UsedSatellites>,
     /// Whether another app supplied the position. `None` means that this is not known.
     ///
     /// The IGC log uses only a fix with `Some(false)`. Navigation uses all fixes.

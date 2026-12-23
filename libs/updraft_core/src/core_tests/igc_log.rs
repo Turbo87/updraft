@@ -4,7 +4,8 @@ use crate::{
     AddAircraft, AddExternalDevice, AircraftChange, ChangeAircraft, ChangePilot, ChangeTask,
     ConnectionSpec, CopySetup, DeleteExternalDevice, EnableIgcLog, EndLandedIgcLog, IgcFlightTimes,
     IgcLogWrite, IgcRecorder, IgcSerialId, IgcSource, InternalBarometer, LastIgcLog,
-    NavigationTarget, PilotChange, PressureSample, RestartWithSetup, StopIgcLog, TaskCommand,
+    NavigationTarget, PilotChange, PressureSample, RestartWithSetup, Satellite, StopIgcLog,
+    TaskCommand, UsedSatellites,
 };
 use claims::{assert_ok, assert_some, assert_some_eq};
 use igcfile::{Policy, Reader, Record};
@@ -77,9 +78,11 @@ impl GpsFix {
             ground_speed: None,
             fix_time: Some(UtcInstant::from_unix_milliseconds(self.utc)),
         };
+        let satellites = [Satellite::Glonass(3), Satellite::Gps(24), Satellite::Gps(5)];
+        let satellites = satellites.into_iter().chain([Satellite::Other; 9]);
         InternalGps {
             accuracy: Some(Length::from_meters(3.8)),
-            satellites: Some(12),
+            satellites: Some(satellites.collect()),
             is_mock: Some(false),
             measured_at: Some(sensor_time(at)),
             ..InternalGps::new(fix)
@@ -143,6 +146,12 @@ impl File {
     /// Returns the pressure altitudes of the `B` records.
     fn pressure_altitudes(&self) -> Vec<&str> {
         self.fixes().iter().map(|line| &line[25..30]).collect()
+    }
+
+    /// Returns the `F` records.
+    fn satellites(&self) -> Vec<&str> {
+        let lines = self.text.lines();
+        lines.filter(|line| line.starts_with('F')).collect()
     }
 
     /// Returns the header lines for the pilot and the aircraft.
@@ -2198,7 +2207,7 @@ fn internal_fix_without_an_altitude_and_satellites_is_not_a_loss_of_gnss() {
     logger.fly_on_phone(|logger, fix| {
         if logger.fix.utc == NOON + 100_000 {
             fix.fix.altitude_ellipsoid = None;
-            fix.satellites = Some(0);
+            fix.satellites = Some(UsedSatellites::default());
         }
     });
 
@@ -2244,6 +2253,57 @@ fn internal_gnss_continues_its_file_after_a_restart() {
 
     assert_eq!(logger.files.len(), 1);
     assert!(logger.files[0].is_complete);
+    let satellites = ["F120001052467", "F120230052467", "F120730052467"];
+    assert_eq!(logger.files[0].satellites(), satellites);
+}
+
+#[test]
+fn satellites_are_in_the_file_every_five_minutes_without_a_drift() {
+    let mut logger = Logger::on_phone();
+    logger.fly_on_phone(|logger, fix| {
+        // The first fix is late in its second.
+        if logger.fix.utc == NOON + 1_000 {
+            let utc = UtcInstant::from_unix_milliseconds(NOON + 1_900);
+            fix.fix.fix_time = Some(utc);
+        }
+    });
+
+    let satellites = ["F120001052467", "F120501052467"];
+    assert_eq!(logger.files[0].satellites(), satellites);
+}
+
+#[test]
+fn satellites_wait_for_the_next_fix_with_an_id() {
+    let without_id = UsedSatellites::from_iter([Satellite::Other, Satellite::Glonass(93)]);
+    for satellites in [None, Some(without_id)] {
+        let mut logger = Logger::on_phone();
+        logger.fly_on_phone(|logger, fix| {
+            if logger.fix.utc < NOON + 100_000 {
+                fix.satellites = satellites;
+            }
+        });
+
+        let satellites = ["F120140052467", "F120640052467"];
+        assert_eq!(logger.files[0].satellites(), satellites);
+    }
+}
+
+#[test]
+fn satellites_wait_for_the_end_of_a_loss_of_gnss() {
+    let mut logger = Logger::on_phone_with(BAROMETER);
+    logger.fly_on_phone(|logger, fix| {
+        let sample = pressure_sample(logger.at, logger.fix.altitude);
+        logger.apply(InternalBarometer(vec![sample]));
+        let second = (logger.fix.utc - NOON) / 1_000;
+        // Only the second loss is at the time of a record.
+        if (100..110).contains(&second) || (295..305).contains(&second) {
+            fix.is_mock = Some(true);
+        }
+    });
+
+    let file = &logger.files[0];
+    assert_eq!(file.lost_times().len(), 20);
+    assert_eq!(file.satellites(), ["F120001052467", "F120505052467"]);
 }
 
 const BAROMETER: Option<&str> = Some("STMicro,lps22hh");

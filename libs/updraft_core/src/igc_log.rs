@@ -22,6 +22,7 @@ mod file;
 mod flight_times;
 mod held_fix;
 mod last_log;
+mod satellites;
 
 pub use file::{
     HeaderNames, IgcLogFile, IgcLogStart, IgcRecorder, IgcSerialId, IgcSource, InvalidIgcSerialId,
@@ -29,8 +30,9 @@ pub use file::{
 };
 pub use flight_times::IgcFlightTimes;
 pub use last_log::{LastIgcLog, UnusableIgcLog};
+pub use satellites::{Satellite, UsedSatellites};
 
-// All integer times are in milliseconds.
+// All integer times are in milliseconds, unless the comment says otherwise.
 
 /// The time before the confirmation of the takeoff that a new file contains.
 ///
@@ -47,6 +49,8 @@ const LONG_PAUSE: i64 = 3 * 60 * 60 * 1_000;
 const MAX_LEAD: i64 = 30 * 1_000;
 /// Without an open file, a fix that is further back starts the detection again.
 const MAX_BACKWARD: i64 = 30 * 1_000;
+/// The time in seconds from one `F` record to the next one, which the IGC specification requires.
+const SATELLITES_INTERVAL: i64 = 5 * 60;
 /// The time from a fix to the next one, and between two records while GNSS is lost.
 const FIX_INTERVAL: Duration = Duration::from_secs(1);
 /// GNSS counts as lost when the next fix is later than this.
@@ -107,6 +111,9 @@ struct OpenFile {
     has_valid_fix: bool,
     /// The last takeoff in the file.
     takeoff: Option<UtcInstant>,
+    /// The UTC second from which the next fix with a satellite ID gets an `F` record. It is 0 at the
+    /// start of the file and after a restart, so the first fix with an ID gets one.
+    satellites_due: i64,
 }
 
 /// The reason for the end of a file.
@@ -143,7 +150,7 @@ impl IgcLogger {
     pub fn restore(&mut self, log: LastIgcLog, at: Timestamp) {
         let mut file = OpenFile {
             has_valid_fix: log.has_blind_flying_event,
-            takeoff: None,
+            ..OpenFile::default()
         };
         for fix in log.fixes {
             // Only the last fix can lack the line for its takeoff.
@@ -192,7 +199,9 @@ impl IgcLogger {
             return;
         };
         let altitude = fix.altitude_ellipsoid;
-        if let Some(mut fix) = LogFix::new(utc, fix.position, altitude, None, gps.satellites) {
+        let count = gps.satellites.map(|it| it.count);
+        if let Some(mut fix) = LogFix::new(utc, fix.position, altitude, None, count) {
+            fix.satellite_ids = gps.satellites.unwrap_or_default().ids;
             if let Some(radius) = gps.accuracy {
                 fix = fix.with_accuracy(radius);
             }
@@ -593,10 +602,17 @@ impl IgcLogger {
 impl OpenFile {
     /// Returns the lines for the next fix.
     fn lines(&mut self, fix: &LogFix) -> String {
-        let is_first_valid = fix.is_valid() && !self.has_valid_fix;
-        self.has_valid_fix |= fix.is_valid();
-        let event = is_first_valid.then(|| fix.blind_flying_line());
-        event.unwrap_or_default() + &fix.line()
+        let mut lines = String::new();
+        let second = fix.utc_second();
+        if second >= self.satellites_due && !fix.satellite_ids.is_empty() {
+            self.satellites_due = second + SATELLITES_INTERVAL;
+            lines += &fix.satellites_line();
+        }
+        if fix.is_valid() && !self.has_valid_fix {
+            self.has_valid_fix = true;
+            lines += &fix.blind_flying_line();
+        }
+        lines + &fix.line()
     }
 }
 

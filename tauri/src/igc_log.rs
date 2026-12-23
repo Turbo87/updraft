@@ -405,7 +405,8 @@ impl IgcLogWriter {
         self.status.clone()
     }
 
-    /// Prepares a key for the next file if necessary, because the pilot returned to the app.
+    /// Repeats the signatures that failed, and prepares a key for the next file if necessary. Call this when
+    /// the pilot returns to the app.
     ///
     /// The keystore works only while the app has a window.
     #[cfg(target_os = "android")]

@@ -59,6 +59,31 @@ impl TryFrom<&str> for IgcKeyId {
     }
 }
 
+/// Whether an IGC file has its signature.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum IgcSignatureState {
+    /// The file has no end yet, so it cannot have a signature.
+    Open,
+    /// The file has an end and no signature.
+    Unsigned,
+    Signed,
+}
+
+impl IgcSignatureState {
+    /// Reads the last line of a file. `text` can be only the end of the file, but it must contain this
+    /// complete line.
+    pub fn read(text: &[u8]) -> Self {
+        let mut lines = text.split_inclusive(|byte| *byte == b'\n');
+        match lines.next_back() {
+            Some([b'G', ..]) => Self::Signed,
+            Some(line) if line.starts_with(b"LXUPEND:") && line.ends_with(b"\r\n") => {
+                Self::Unsigned
+            }
+            _ => Self::Open,
+        }
+    }
+}
+
 /// A complete IGC file that has a key and no signature.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct UnsignedIgcLog {
@@ -74,8 +99,7 @@ impl UnsignedIgcLog {
         let lines = || text.split_inclusive(|byte| *byte == b'\n');
         let mut header = lines().take_while(|line| !line.starts_with(b"B"));
         let key_id = header.find_map(IgcKeyId::from_line)?;
-        let last = lines().next_back()?;
-        if !last.starts_with(b"LXUPEND:") || !last.ends_with(b"\r\n") {
+        if IgcSignatureState::read(text) != IgcSignatureState::Unsigned {
             return None;
         }
         let is_security = |line: &[u8]| line.starts_with(SECURITY);
@@ -149,6 +173,20 @@ mod tests {
             String::new(),
         ] {
             assert_none!(UnsignedIgcLog::read(text.as_bytes()), "{text}");
+        }
+    }
+
+    #[test]
+    fn last_line_shows_the_state_of_the_signature() {
+        for (text, expected) in [
+            ("", IgcSignatureState::Open),
+            ("B12\r\n", IgcSignatureState::Open),
+            ("LXUPEND:STOPPED\r\nB12\r\n", IgcSignatureState::Open),
+            ("LXUPEND:LANDING,12", IgcSignatureState::Open),
+            ("LXUPEND:LANDING,120000\r\n", IgcSignatureState::Unsigned),
+            ("LXUPEND:STOPPED\r\nGAAAA\r\n", IgcSignatureState::Signed),
+        ] {
+            assert_eq!(IgcSignatureState::read(text.as_bytes()), expected, "{text}");
         }
     }
 }

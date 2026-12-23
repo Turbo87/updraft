@@ -111,6 +111,12 @@ impl Keystore for Phone {
         Ok(state.keys.get(id.as_str()).map(|key| key.sign(message)))
     }
 
+    fn ids(&self) -> anyhow::Result<Vec<IgcKeyId>> {
+        let state = self.state()?;
+        let ids = state.keys.keys().map(|id| id.as_str().try_into());
+        Ok(ids.collect::<Result<_, _>>()?)
+    }
+
     fn delete(&self, id: &IgcKeyId) -> anyhow::Result<()> {
         self.state()?.keys.remove(id.as_str());
         Ok(())
@@ -160,8 +166,8 @@ fn fly(directory: &TempDir, signer: &Signer, name: &str) -> Option<String> {
     let writer = writer_with_flight(directory, signer);
     tauri::async_runtime::block_on(writer.flush_before_exit());
     let path = directory.path();
-    let id = assert_ok!(key_id(&path.join(name)));
-    id.map(|id| id.as_str().to_owned())
+    let log = assert_ok!(KeyedLog::read(&path.join(name)));
+    log.map(|log| log.key_id.as_str().to_owned())
 }
 
 #[test]
@@ -365,7 +371,7 @@ fn stored_key_is_not_lost_when_the_keystore_does_not_answer() {
 
     phone.change(|phone| phone.is_broken = true);
     let signer = phone.start(&directory, VERSION);
-    wait_until(|| logs_contain("Could not read the key for the next IGC file"));
+    wait_until(|| logs_contain("Could not read the keys for the IGC files"));
     assert_none!(signer.waiting_id());
 
     phone.change(|phone| phone.is_broken = false);
@@ -586,4 +592,99 @@ fn quit_does_not_wait_for_the_creation_of_a_key() {
     assert_eq!(read(directory.path(), FIRST), text_with_key(&id));
     assert!(logs_contain("IGC log was not signed before the exit"));
     drop(resume);
+}
+
+/// Creates a key and a complete file with it that has no signature. Returns the ID of the key.
+fn unsigned_log(phone: &Phone, directory: &TempDir, name: &str, number: u64) -> String {
+    let id = IgcKeyId::from_random(number);
+    assert_ok!(phone.create(&id));
+    let id = id.as_str().to_owned();
+    assert_ok!(std::fs::write(
+        directory.path().join(name),
+        text_with_key(&id)
+    ));
+    id
+}
+
+#[test]
+#[traced_test]
+fn failed_signature_is_tried_again() {
+    let (phone, directory) = (Phone::default(), assert_ok!(tempfile::tempdir()));
+    let signer = phone.start(&directory, VERSION);
+    let id = signer.next_id(None);
+    phone.change(|phone| phone.is_broken = true);
+    fly(&directory, &signer, FIRST);
+    assert!(logs_contain("Could not sign the IGC log"));
+    assert_eq!(read(directory.path(), FIRST), text_with_key(&id));
+
+    signer.try_again();
+    phone.change(|phone| phone.is_broken = false);
+    signer.try_again();
+    signer.stop();
+    signed_text(&directory, FIRST);
+}
+
+#[test]
+fn app_start_signs_the_files_of_an_earlier_start() {
+    let (phone, directory) = (Phone::default(), assert_ok!(tempfile::tempdir()));
+    unsigned_log(&phone, &directory, FIRST, 1);
+    // The file of another serial ID also needs its signature.
+    let other = "2026-01-02-XUP-ABCDEF-01.igc";
+    unsigned_log(&phone, &directory, other, 2);
+    // The app crashed during a signature.
+    assert_ok!(std::fs::write(
+        directory.path().join(TEMPORARY_FILE),
+        "AXUP"
+    ));
+
+    phone.start(&directory, VERSION).stop();
+    signed_text(&directory, FIRST);
+    signed_text(&directory, other);
+    assert_eq!(names(directory.path()), [FIRST, other, WAITING_KEY_FILE]);
+}
+
+#[test]
+fn app_start_deletes_the_keys_that_no_file_needs() {
+    let (phone, directory) = (Phone::default(), assert_ok!(tempfile::tempdir()));
+    let signer = phone.start(&directory, VERSION);
+    let signed = signer.next_id(None);
+    fly(&directory, &signer, FIRST);
+    let waiting = signer.next_id(Some(&signed));
+    signer.stop();
+    let ended = unsigned_log(&phone, &directory, SECOND, 1);
+    let open = "2026-01-01-XUP-K7M2QX-03.igc";
+    let open_id = unsigned_log(&phone, &directory, open, 2);
+    let text = text_with_key(&open_id).replace("LXUPEND:LONG PAUSE\r\n", "");
+    assert_ok!(std::fs::write(directory.path().join(open), &text));
+    let deleted = "2026-01-01-XUP-K7M2QX-04.igc";
+    unsigned_log(&phone, &directory, deleted, 3);
+    assert_ok!(std::fs::remove_file(directory.path().join(deleted)));
+    assert_eq!(phone.keys().len(), 5);
+
+    let key_ids = |mut ids: Vec<String>| {
+        ids.sort();
+        ids
+    };
+    phone.start(&directory, VERSION).stop();
+    let expected = vec![waiting.clone(), ended, open_id.clone()];
+    assert_eq!(key_ids(phone.keys()), key_ids(expected));
+    signed_text(&directory, SECOND);
+    assert_eq!(read(directory.path(), open), text);
+
+    // The signature of the second file is safe now.
+    phone.start(&directory, VERSION).stop();
+    assert_eq!(key_ids(phone.keys()), key_ids(vec![waiting, open_id]));
+}
+
+#[test]
+#[traced_test]
+fn app_start_deletes_no_key_when_a_file_is_not_readable() {
+    let (phone, directory) = (Phone::default(), assert_ok!(tempfile::tempdir()));
+    let id = IgcKeyId::from_random(1);
+    assert_ok!(phone.create(&id));
+    assert_ok!(std::fs::create_dir(directory.path().join(FIRST)));
+
+    phone.start(&directory, VERSION).stop();
+    assert!(logs_contain("Could not read the key of an IGC log"));
+    assert!(phone.keys().contains(&id.as_str().to_owned()));
 }

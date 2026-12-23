@@ -9,14 +9,14 @@ use super::replace_file;
 use crate::connectivity::NetworkState;
 use anyhow::Context as _;
 use std::fs::File;
-use std::io::{self, BufRead as _, BufReader, ErrorKind, Write as _};
+use std::io::{self, BufRead, BufReader, ErrorKind, Read as _, Seek as _, SeekFrom, Write as _};
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{self, RecvTimeoutError};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Duration;
 use time::UtcDateTime;
 use tokio::sync::watch;
-use updraft_core::{IgcKeyId, UnsignedIgcLog, igc_log_date};
+use updraft_core::{IgcKeyId, IgcSignatureState, UnsignedIgcLog, igc_log_date};
 use updraft_igc_signature::{VerifiedFile, VerifyError, g_records, signed_message};
 
 #[cfg(target_os = "android")]
@@ -35,6 +35,10 @@ const TEMPORARY_FILE: &str = "signed-log";
 /// The app replaces a waiting key when its certificates expire in less than this time.
 const RENEWAL_TIME: Duration = Duration::from_secs(60 * 60);
 
+/// The number of bytes at the end of a file that contain its complete last line. The last line of a
+/// complete file has less than 100 bytes.
+const TAIL_LENGTH: u64 = 1024;
+
 /// The keys in the secure hardware of the phone. Tests replace it with generated keys.
 ///
 /// An error means that the answer is not known. The caller can try again later.
@@ -47,6 +51,9 @@ pub trait Keystore: Send {
 
     /// Returns the signature of a message in DER form, or `None` when the key does not exist.
     fn sign(&self, id: &IgcKeyId, message: &str) -> anyhow::Result<Option<Vec<u8>>>;
+
+    /// Returns the IDs of all keys. A key can be missing after an internal error of the keystore.
+    fn ids(&self) -> anyhow::Result<Vec<IgcKeyId>>;
 
     /// Deletes a key. A missing key is no error.
     fn delete(&self, id: &IgcKeyId) -> anyhow::Result<()>;
@@ -82,7 +89,7 @@ enum Command {
     Sign(PathBuf),
     /// A file has this waiting key now.
     KeyTaken(IgcKeyId),
-    /// The phone could be able to create a key now.
+    /// The phone could be able to sign and to create a key now.
     TryAgain,
 }
 
@@ -113,6 +120,7 @@ impl Signer {
             app_version,
             waiting: waiting.clone(),
             unsigned: unsigned.clone(),
+            failed: Vec::new(),
             is_restored: false,
         };
         let span = tracing::Span::current();
@@ -160,7 +168,7 @@ impl Signer {
         let _ = unsigned.wait_for(|count| *count == 0).await;
     }
 
-    /// Creates or replaces the waiting key if this is necessary. The last attempt could have failed.
+    /// Repeats the signatures that failed, and creates or replaces the waiting key if necessary.
     pub fn try_again(&self) {
         let _ = self.commands.send(Command::TryAgain);
     }
@@ -187,13 +195,15 @@ struct Worker {
     app_version: String,
     waiting: Arc<Mutex<Option<WaitingKey>>>,
     unsigned: watch::Sender<usize>,
+    /// The files whose signature failed.
+    failed: Vec<PathBuf>,
     /// Whether [`Self::restore()`] was successful.
     is_restored: bool,
 }
 
 impl Worker {
     fn run(mut self, receiver: &mpsc::Receiver<Command>) {
-        self.prepare_key();
+        self.try_again();
         loop {
             let received = match self.time_to_renewal() {
                 Some(time) => receiver.recv_timeout(time),
@@ -201,17 +211,40 @@ impl Worker {
             };
             match received {
                 Ok(Command::Sign(path)) => {
-                    if let Err(error) = self.sign(&path) {
-                        tracing::warn!(path = %path.display(), ?error, "Could not sign the IGC log");
-                    }
+                    self.try_to_sign(path);
                     self.unsigned.send_modify(|count| *count -= 1);
-                    continue;
                 }
-                Ok(Command::KeyTaken(id)) => self.forget_stored_key(&id),
-                Ok(Command::TryAgain) | Err(RecvTimeoutError::Timeout) => {}
+                Ok(Command::KeyTaken(id)) => {
+                    self.forget_stored_key(&id);
+                    self.prepare_key();
+                }
+                Ok(Command::TryAgain) => self.try_again(),
+                Err(RecvTimeoutError::Timeout) => self.prepare_key(),
                 Err(RecvTimeoutError::Disconnected) => break,
             }
-            self.prepare_key();
+        }
+    }
+
+    fn try_again(&mut self) {
+        if !self.is_restored {
+            // A new key would replace a stored one that is perhaps still valid.
+            if let Err(error) = self.restore() {
+                tracing::warn!(?error, "Could not read the keys for the IGC files");
+                return;
+            }
+            self.is_restored = true;
+        }
+        // The creation of a key can take about 20 s, so the signatures come first.
+        for path in std::mem::take(&mut self.failed) {
+            self.try_to_sign(path);
+        }
+        self.prepare_key();
+    }
+
+    fn try_to_sign(&mut self, path: PathBuf) {
+        if let Err(error) = self.sign(&path) {
+            tracing::warn!(path = %path.display(), ?error, "Could not sign the IGC log");
+            self.failed.push(path);
         }
     }
 
@@ -284,15 +317,7 @@ impl Worker {
     }
 
     /// Creates a key when none waits, or when the waiting one needs a replacement.
-    fn prepare_key(&mut self) {
-        if !self.is_restored {
-            // A new key would replace a stored one that is perhaps still valid.
-            if let Err(error) = self.restore() {
-                tracing::warn!(?error, "Could not read the key for the next IGC file");
-                return;
-            }
-            self.is_restored = true;
-        }
+    fn prepare_key(&self) {
         let is_good = |key: &WaitingKey| key.is_from_this_version && key.is_valid_for(RENEWAL_TIME);
         if lock(&self.waiting).as_ref().is_some_and(is_good) {
             return;
@@ -343,30 +368,65 @@ impl Worker {
         }
     }
 
-    /// Uses the stored key of an earlier app start again when it is valid and when no file has it.
-    fn restore(&self) -> anyhow::Result<()> {
-        let Some((id, app_version)) = self.stored_key()? else {
-            return Ok(());
-        };
-        // The app can end after a file took the key and before the thread forgets it.
-        if used_keys(&self.directory)?.contains(&id) {
-            self.forget_stored_key(&id);
+    /// Finds the files and the waiting key of an earlier app start, and deletes the keys that are not
+    /// necessary.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the keystore does not answer, or when the folder is not readable.
+    fn restore(&mut self) -> anyhow::Result<()> {
+        let KeyedLogs { logs, is_complete } = KeyedLogs::read(&self.directory)?;
+        let waiting = self.restore_key(&logs)?;
+        let ids = self.signing.keystore.ids()?;
+
+        let mut necessary: Vec<_> = waiting.iter().map(|key| key.id.clone()).collect();
+        for log in logs {
+            if log.state == IgcSignatureState::Unsigned {
+                self.failed.push(log.path);
+            }
+            if log.state != IgcSignatureState::Signed {
+                necessary.push(log.key_id);
+            }
+        }
+        *lock(&self.waiting) = waiting;
+
+        if !is_complete {
             return Ok(());
         }
-        let Some(certificates) = self.signing.keystore.certificates(&id)? else {
+        if let Err(error) = sync_directory(&self.directory) {
+            tracing::warn!(%error, "Could not sync the folder of the IGC logs");
             return Ok(());
-        };
-        match (self.signing.check_key)(&certificates, UtcDateTime::now()) {
-            Ok(valid_until) => {
-                *lock(&self.waiting) = Some(WaitingKey {
-                    id,
-                    valid_until,
-                    is_from_this_version: app_version == self.app_version,
-                });
-            }
-            Err(error) => tracing::info!(%error, "Stored key for the next IGC file is not valid"),
+        }
+        for id in ids.iter().filter(|id| !necessary.contains(id)) {
+            self.delete_key(id);
         }
         Ok(())
+    }
+
+    /// Returns the stored key when it is valid and when no file has it.
+    fn restore_key(&self, logs: &[KeyedLog]) -> anyhow::Result<Option<WaitingKey>> {
+        let Some((id, app_version)) = self.stored_key()? else {
+            return Ok(None);
+        };
+        // The app can end after a file took the key and before the thread forgets it.
+        if logs.iter().any(|log| log.key_id == id) {
+            self.forget_stored_key(&id);
+            return Ok(None);
+        }
+        let Some(certificates) = self.signing.keystore.certificates(&id)? else {
+            return Ok(None);
+        };
+        match (self.signing.check_key)(&certificates, UtcDateTime::now()) {
+            Ok(valid_until) => Ok(Some(WaitingKey {
+                id,
+                valid_until,
+                is_from_this_version: app_version == self.app_version,
+            })),
+            Err(error) => {
+                tracing::info!(%error, "Stored key for the next IGC file is not valid");
+                Ok(None)
+            }
+        }
     }
 
     /// Returns the ID of the stored key and the version of the app that created it.
@@ -394,28 +454,71 @@ impl Worker {
     }
 }
 
-/// Returns the IDs of the keys in all IGC files of the app. It ignores a file that is not readable.
-fn used_keys(directory: &Path) -> io::Result<Vec<IgcKeyId>> {
-    let mut keys = Vec::new();
-    for entry in std::fs::read_dir(directory)? {
-        let entry = entry?;
-        if igc_log_date(&entry.file_name().to_string_lossy()).is_none() {
-            continue;
-        }
-        let path = entry.path();
-        match key_id(&path) {
-            Ok(id) => keys.extend(id),
-            Err(error) => {
-                tracing::warn!(path = %path.display(), %error, "Could not read the key of an IGC log");
+/// The IGC files of the app that have a key.
+struct KeyedLogs {
+    logs: Vec<KeyedLog>,
+    /// Whether all files were readable.
+    is_complete: bool,
+}
+
+struct KeyedLog {
+    path: PathBuf,
+    key_id: IgcKeyId,
+    state: IgcSignatureState,
+}
+
+impl KeyedLogs {
+    /// Reads the files with any serial ID.
+    fn read(directory: &Path) -> io::Result<Self> {
+        let mut keyed = Self {
+            logs: Vec::new(),
+            is_complete: true,
+        };
+        let entries = match std::fs::read_dir(directory) {
+            Err(error) if error.kind() == ErrorKind::NotFound => return Ok(keyed),
+            entries => entries?,
+        };
+        for entry in entries {
+            let entry = entry?;
+            if igc_log_date(&entry.file_name().to_string_lossy()).is_none() {
+                continue;
+            }
+            let path = entry.path();
+            match KeyedLog::read(&path) {
+                Ok(log) => keyed.logs.extend(log),
+                Err(error) => {
+                    tracing::warn!(path = %path.display(), %error, "Could not read the key of an IGC log");
+                    keyed.is_complete = false;
+                }
             }
         }
+        Ok(keyed)
     }
-    Ok(keys)
+}
+
+impl KeyedLog {
+    /// Reads only the header and the end, because a folder can have many large files. Returns `None` for
+    /// a file without a key.
+    fn read(path: &Path) -> io::Result<Option<Self>> {
+        let mut file = BufReader::new(File::open(path)?);
+        let Some(key_id) = read_key_id(&mut file)? else {
+            return Ok(None);
+        };
+        let length = file.get_ref().metadata()?.len();
+        file.seek(SeekFrom::Start(length.saturating_sub(TAIL_LENGTH)))?;
+        let mut tail = Vec::new();
+        file.read_to_end(&mut tail)?;
+        Ok(Some(Self {
+            path: path.to_owned(),
+            key_id,
+            state: IgcSignatureState::read(&tail),
+        }))
+    }
 }
 
 /// Returns the ID of the key in the header of an IGC file.
-fn key_id(path: &Path) -> io::Result<Option<IgcKeyId>> {
-    for line in BufReader::new(File::open(path)?).split(b'\n') {
+fn read_key_id(file: impl BufRead) -> io::Result<Option<IgcKeyId>> {
+    for line in file.split(b'\n') {
         let line = line?;
         let id = IgcKeyId::from_line(&line);
         if id.is_some() || line.starts_with(b"B") {
@@ -423,4 +526,15 @@ fn key_id(path: &Path) -> io::Result<Option<IgcKeyId>> {
         }
     }
     Ok(None)
+}
+
+/// Forces the names in a folder to the disk.
+///
+/// After a power loss, a file without its signature could otherwise come back when its key is already
+/// deleted.
+fn sync_directory(directory: &Path) -> io::Result<()> {
+    match File::open(directory) {
+        Err(error) if error.kind() == ErrorKind::NotFound => Ok(()),
+        directory => directory?.sync_all(),
+    }
 }

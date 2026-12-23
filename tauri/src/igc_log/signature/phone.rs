@@ -27,9 +27,11 @@ impl Signing {
 
 struct PhoneKeystore<R: Runtime>(AppHandle<R>);
 
-/// Returns the name of a key in the keystore of the app.
+/// The start of the names of the keys in the keystore of the app. A library can store other keys there.
+const ALIAS_PREFIX: &str = "igc-log-";
+
 fn alias(id: &IgcKeyId) -> String {
-    format!("igc-log-{}", id.as_str())
+    format!("{ALIAS_PREFIX}{}", id.as_str())
 }
 
 impl<R: Runtime> Keystore for PhoneKeystore<R> {
@@ -56,6 +58,14 @@ impl<R: Runtime> Keystore for PhoneKeystore<R> {
         let signature = self.0.updraft_mobile().sign(&alias(id), message)?;
         let signature = signature.map(|it| BASE64_STANDARD.decode(it)).transpose();
         signature.context("the signature is not Base64")
+    }
+
+    fn ids(&self) -> anyhow::Result<Vec<IgcKeyId>> {
+        let aliases = self.0.updraft_mobile().signing_key_aliases()?;
+        let ids = aliases
+            .iter()
+            .filter_map(|it| it.strip_prefix(ALIAS_PREFIX));
+        Ok(ids.filter_map(|id| id.try_into().ok()).collect())
     }
 
     fn delete(&self, id: &IgcKeyId) -> anyhow::Result<()> {

@@ -70,8 +70,8 @@ pub use glide_performance::{
 };
 pub use igc_log::{
     IgcFlightTimes, IgcKeyId, IgcLogFile, IgcLogStart, IgcLogWrite, IgcRecorder, IgcSerialId,
-    IgcSource, InvalidIgcKeyId, InvalidIgcSerialId, LastIgcLog, Satellite, UnsignedIgcLog,
-    UnusableIgcLog, UsedSatellites, igc_log_date,
+    IgcSignatureState, IgcSource, InvalidIgcKeyId, InvalidIgcSerialId, LastIgcLog, Satellite,
+    UnsignedIgcLog, UnusableIgcLog, UsedSatellites, igc_log_date,
 };
 pub use input::{Input, Update};
 pub use ownship::{DomainState, GpsSnapshot, Selected, SourceId, Timed};

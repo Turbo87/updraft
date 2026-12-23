@@ -236,6 +236,9 @@ signature, and its line `LXUPEND:STOPPED` shows the stop. In the same step, the 
 and the certificates follow the last line. Updraft checks the signed file with the rules of the verifier
 before it replaces the old one. When this check fails or the key is lost, the file stays unsigned.
 
+A crash, a quit, or an error of the phone can prevent the signature. Updraft then tries again at the next
+app start, when the pilot returns to the app, and when Android confirms the internet access of a network.
+
 A signature never delays the record of the flight. At a [quit](#quit), Updraft waits at most 2 s for the
 last lines and the signature together.
 
@@ -264,6 +267,9 @@ stays when Google supplies no certificates that last longer. Updraft tries this 
 - when Android confirms the internet access of a network
 - after a file took the key
 - when the last hour of the waiting key begins
+
+At the app start, Updraft deletes each key that is not the waiting key and that belongs to no unsigned
+file. When it cannot read the folder or one of the files, it deletes no key.
 
 The phone gets certificates for about two weeks from Google when it is online. In this time, it can create
 keys offline.

@@ -14,7 +14,7 @@
   <legend>{legend}</legend>
   <div class="options" style:--choice-count={options.length}>
     {#each options as option (option.value)}
-      <label class:selected={option.value === value}>
+      <label class={{ selected: option.value === value }}>
         <input
           type="radio"
           {name}

@@ -104,6 +104,10 @@
 
   const units = $derived(settings.units);
   const weatherOpen = $derived(mapState.weatherImages !== undefined);
+  const hasTarget = $derived(
+    !weatherOpen && (navigation !== null || pins.some((pin) => !pin.primary)),
+  );
+  const hasReturnControl = $derived(!mapState.followMode && !mapState.followSuspension);
   const dumping = $derived(glidePerformance.dump?.running ?? false);
   const infoboxes = $derived(flightInfoboxes(instruments, units));
 </script>
@@ -116,9 +120,7 @@
       <PinnedTargets {pins} {units} hasPrimary={navigation !== null} />
     {/if}
     <div
-      class="map"
-      class:has-target={!weatherOpen && (navigation !== null || pins.some((pin) => !pin.primary))}
-      class:full-height={weatherOpen}
+      class={['map', { 'has-target': hasTarget, 'full-height': weatherOpen }]}
       style:--map-bottom-cover="{replayCover}px"
     >
       <Map
@@ -166,10 +168,7 @@
         </div>
       {/if}
       {#if !sheetOpen}
-        <div
-          class="controls"
-          class:beside-control={!mapState.followMode && !mapState.followSuspension}
-        >
+        <div class={['controls', { 'beside-control': hasReturnControl }]}>
           {#if audio}
             <AudioControl
               bind:open={() => audioPanel, setAudioPanel}

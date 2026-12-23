@@ -16,7 +16,7 @@
   let { upper, lower, altitudeUnit, large = false }: Props = $props();
 </script>
 
-<span class="airspace-limits" class:large>
+<span class={['airspace-limits', { large }]}>
   <span>
     <span class="sr-only">{m.upper_limit_label()}</span>
     <span>{formatAirspaceLimit(upper, altitudeUnit)}</span>

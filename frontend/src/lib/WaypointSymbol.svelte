@@ -9,7 +9,7 @@
   let landable = $derived(LANDABLE_WAYPOINT_KINDS.includes(kind));
 </script>
 
-<span class="waypoint-symbol" class:landable aria-hidden="true">
+<span class={['waypoint-symbol', { landable }]} aria-hidden="true">
   <span class="shape" style:mask-image={`url("${symbol.image}")`}></span>
   {#if landable && runwayDirection !== undefined}
     <span class="runway" style:transform={`rotate(${runwayDirection}deg)`}></span>

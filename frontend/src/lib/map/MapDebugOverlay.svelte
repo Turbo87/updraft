@@ -123,7 +123,7 @@
       <dt>Center</dt>
       <dd>{lat.toFixed(5)}, {lng.toFixed(5)}</dd>
       <dt>Position</dt>
-      <dd class:stale={gps?.stale}>
+      <dd class={{ stale: gps?.stale }}>
         {#if gps}
           {gps.position.latitudeDegrees.toFixed(5)},
           {gps.position.longitudeDegrees.toFixed(5)}
@@ -132,73 +132,73 @@
         {/if}
       </dd>
       <dt>GPS fix time</dt>
-      <dd class:stale={gps?.stale}>{fixTime}</dd>
+      <dd class={{ stale: gps?.stale }}>{fixTime}</dd>
       <dt>MSL altitude</dt>
-      <dd class:stale={gps?.stale}>
+      <dd class={{ stale: gps?.stale }}>
         {altitudeMeters === null
           ? '–'
           : `${convertAltitude(altitudeMeters, units.altitude).toFixed(0)} ${units.altitude}`}
       </dd>
       <dt>Ground speed</dt>
-      <dd class:stale={gps?.stale}>
+      <dd class={{ stale: gps?.stale }}>
         {groundSpeedMetersPerSecond === null
           ? '–'
           : `${convertSpeed(groundSpeedMetersPerSecond, units.speed).toFixed(1)} ${units.speed}`}
       </dd>
       <dt>True airspeed</dt>
-      <dd class:stale={trueAirspeed?.stale}>
+      <dd class={{ stale: trueAirspeed?.stale }}>
         {trueAirspeed === null
           ? '–'
           : `${convertSpeed(trueAirspeed.metersPerSecond, units.speed).toFixed(1)} ${units.speed}`}
       </dd>
       <dt>Pressure altitude</dt>
-      <dd class:stale={pressureAltitude?.stale}>
+      <dd class={{ stale: pressureAltitude?.stale }}>
         {pressureAltitude === null
           ? '–'
           : `${convertAltitude(pressureAltitude.meters, units.altitude).toFixed(0)} ${units.altitude}`}
       </dd>
       <dt>Raw vertical speed</dt>
-      <dd class:stale={derivedInstruments?.rawVerticalSpeed?.stale}>
+      <dd class={{ stale: derivedInstruments?.rawVerticalSpeed?.stale }}>
         {verticalSpeed(derivedInstruments?.rawVerticalSpeed?.metersPerSecond)}
       </dd>
       <dt>Vertical speed</dt>
-      <dd class:stale={derivedInstruments?.verticalSpeed?.stale}>
+      <dd class={{ stale: derivedInstruments?.verticalSpeed?.stale }}>
         {verticalSpeed(derivedInstruments?.verticalSpeed?.metersPerSecond)}
       </dd>
       <dt>Vario</dt>
-      <dd class:stale={derivedInstruments?.vario?.stale}>
+      <dd class={{ stale: derivedInstruments?.vario?.stale }}>
         {verticalSpeed(derivedInstruments?.vario?.metersPerSecond)}
       </dd>
       <dt>Netto</dt>
-      <dd class:stale={derivedInstruments?.netto?.stale}>
+      <dd class={{ stale: derivedInstruments?.netto?.stale }}>
         {verticalSpeed(derivedInstruments?.netto?.metersPerSecond)}
       </dd>
       <dt>Relative vario</dt>
-      <dd class:stale={derivedInstruments?.relativeVario?.stale}>
+      <dd class={{ stale: derivedInstruments?.relativeVario?.stale }}>
         {verticalSpeed(derivedInstruments?.relativeVario?.metersPerSecond)}
       </dd>
       <dt>Air speed</dt>
-      <dd class:stale={derivedInstruments?.airspeed?.stale}>
+      <dd class={{ stale: derivedInstruments?.airspeed?.stale }}>
         {speed(derivedInstruments?.airspeed?.metersPerSecond)}
       </dd>
       <dt>Heading</dt>
-      <dd class:stale={derivedInstruments?.heading?.stale}>{heading()}</dd>
+      <dd class={{ stale: derivedInstruments?.heading?.stale }}>{heading()}</dd>
       <dt>Bank angle</dt>
-      <dd class:stale={derivedInstruments?.bank?.stale}>
+      <dd class={{ stale: derivedInstruments?.bank?.stale }}>
         {degrees(derivedInstruments?.bank?.angleDegrees)}
       </dd>
       <dt>Wind</dt>
-      <dd class:stale={derivedInstruments?.wind?.stale}>{wind()}</dd>
+      <dd class={{ stale: derivedInstruments?.wind?.stale }}>{wind()}</dd>
       <dt>Derived altitude</dt>
-      <dd class:stale={derivedInstruments?.altitude?.stale}>
+      <dd class={{ stale: derivedInstruments?.altitude?.stale }}>
         {altitude(derivedInstruments?.altitude?.altitudeMslMeters)}
       </dd>
       <dt>Terrain elevation</dt>
-      <dd class:stale={instruments.terrainElevation?.stale}>
+      <dd class={{ stale: instruments.terrainElevation?.stale }}>
         {altitude(instruments.terrainElevation?.meters)}
       </dd>
       <dt>AGL altitude</dt>
-      <dd class:stale={instruments.altitudeAgl?.stale}>
+      <dd class={{ stale: instruments.altitudeAgl?.stale }}>
         {altitude(instruments.altitudeAgl?.meters)}
       </dd>
     </dl>

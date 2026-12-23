@@ -85,7 +85,7 @@
   }
 </script>
 
-<div class:unusable bind:clientWidth={width}>
+<div class={{ unusable }} bind:clientWidth={width}>
   <svg {width} height={HEIGHT} role="img" aria-label={m.polar_chart_label()}>
     {#each sinkTicks as tick (tick)}
       {@const position = y(tick / sinkUnit.factor)}

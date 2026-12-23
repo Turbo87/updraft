@@ -63,7 +63,7 @@
   {#if value || trailing || (navigates && !disabled)}
     <span class="end">
       {#if value}
-        <span class:numeric class="value">{value}</span>
+        <span class={['value', { numeric }]}>{value}</span>
       {:else if trailing}
         <span class="trailing">{@render trailing()}</span>
       {/if}

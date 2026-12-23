@@ -38,7 +38,7 @@
   }
 </script>
 
-<a {href} aria-label={label} class:compact class:stale={guidance?.stale}>
+<a {href} aria-label={label} class={{ compact, stale: guidance?.stale }}>
   {#if compact}<span
       aria-hidden="true"
       class={navigation.target.type === 'task'
@@ -73,14 +73,14 @@
   {#if navigation.target.type === 'traffic'}
     <span
       aria-label={m.navigation_relative_altitude()}
-      class:stale={navigation.traffic?.relativeAltitude?.stale}
+      class={{ stale: navigation.traffic?.relativeAltitude?.stale }}
     >
       {navigation.traffic?.relativeAltitude
         ? `${altitude.format(convertAltitude(navigation.traffic.relativeAltitude.meters, units.altitude))} ${units.altitude}`
         : '–'}
     </span>
   {:else}
-    <span aria-label={m.navigation_arrival()} class:stale={navigation.arrival?.stale}>
+    <span aria-label={m.navigation_arrival()} class={{ stale: navigation.arrival?.stale }}>
       {navigation.arrival
         ? `${altitude.format(convertAltitude(navigation.arrival.marginMeters, units.altitude))} ${units.altitude}`
         : '–'}

@@ -87,8 +87,7 @@ Opens the microphone controls on the map. Only Stop audio changes the saved pref
   {:else}
     <button
       type="button"
-      class="indicator"
-      class:warning={status.low}
+      class={['indicator', { warning: status.low }]}
       aria-label={status.low ? `${m.audio_active()}, ${m.audio_low()}` : m.audio_active()}
       onclick={() => (open = true)}
     >

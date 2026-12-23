@@ -143,7 +143,7 @@ follow from them: the speed to fly (STF), the glide ratio (L/D), and the wing lo
   {#snippet header({ compact }: { compact: boolean })}
     <!-- The content has the space below the header, so that it does not touch the line. -->
     <SheetHeader compact {onClose}>
-      <dl class:compact>
+      <dl class={{ compact }}>
         {@render figure(
           'STF',
           speedToFly === null ? null : convertSpeed(speedToFly, units.speed).toFixed(0),

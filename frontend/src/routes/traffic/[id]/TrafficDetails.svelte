@@ -213,6 +213,7 @@
   {:else}
     {@const target = retainedTarget.target}
     {@const relativeAltitude = formatRelativeAltitude(target)}
+    {let relativeAltitudeStale = $derived(valueStale || relativeAltitude === '—')}
     <Card>
       <div class="summary">
         <ValueTile
@@ -304,15 +305,16 @@
                   ? '—'
                   : `${formatAltitude(target.altitudeMslMeters)} MSL`}
               </span>
-              <span class:stale={valueStale || relativeAltitude === '—'} class="relative-altitude">
+              <span class={['relative-altitude', { stale: relativeAltitudeStale }]}>
                 {relativeAltitude}
               </span>
             </dd>
           </div>
           {#each [{ label: m.climb_20s_label(), value: target.climb?.average20s }, { label: m.climb_30s_label(), value: target.climb?.average30s }, { label: m.climb_ema_label(), value: target.climb?.normalizedEma }, { label: m.climb_smoothed_20s_label(), value: target.climb?.smoothed20s }] as estimate (estimate.label)}
+            {let stale = $derived(valueStale || estimate.value === undefined)}
             <div>
               <dt>{estimate.label}</dt>
-              <dd class="climb numeric" class:stale={valueStale || estimate.value === undefined}>
+              <dd class={['climb', 'numeric', { stale }]}>
                 {formatClimb(estimate.value)}
               </dd>
             </div>

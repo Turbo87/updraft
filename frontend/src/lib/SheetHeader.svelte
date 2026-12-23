@@ -24,7 +24,7 @@ space between the buttons.
   let { compact, back, children, onClose }: Props = $props();
 </script>
 
-<header class:compact class:with-back={back}>
+<header class={{ compact, 'with-back': back }}>
   {#if back}
     <IconButton icon="i-mdi-arrow-left" label={back.label} variant="plain" onclick={back.onclick} />
   {/if}

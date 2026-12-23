@@ -48,15 +48,21 @@
     onOpen,
     onDownloadAction,
     onUpdate,
+    class: className,
     ...rest
   }: Props = $props();
 </script>
 
 <li
   {...rest}
-  class:disabled={!!source && !enabled}
-  class:unavailable={source?.type === 'unavailable' && enabled}
-  class:download-failed={download?.type === 'failed'}
+  class={[
+    {
+      disabled: !!source && !enabled,
+      unavailable: source?.type === 'unavailable' && enabled,
+      'download-failed': download?.type === 'failed',
+    },
+    className,
+  ]}
 >
   {#snippet description()}
     <span aria-hidden="true" class={[icon, 'type-icon']}></span>
@@ -66,7 +72,7 @@
         {#if source && !enabled}<StatusPill label={m.data_disabled()} />{/if}
       </span>
       {#if source && isManaged(type)}
-        <span class="metadata installed-metadata" class:error={details === null}>
+        <span class={['metadata', 'installed-metadata', { error: details === null }]}>
           {#if details}
             {let date = $derived(
               new Intl.DateTimeFormat(getLocale(), {
@@ -93,7 +99,7 @@
         {#if summary}<span class="metadata">{summary}</span>{/if}
       {/if}
       {#if download}
-        <span class="download-status" class:active={download.type === 'downloading'}>
+        <span class={['download-status', { active: download.type === 'downloading' }]}>
           {downloadStatus}
         </span>
         {#if download.type === 'downloading'}

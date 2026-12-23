@@ -68,7 +68,7 @@
   });
 </script>
 
-<div class="screen-scaffold" class:responsive-actions={responsiveActions} class:replaying>
+<div class={['screen-scaffold', { 'responsive-actions': responsiveActions, replaying }]}>
   <header>
     {#if backHref}
       <a class="back-control" aria-label={backLabel} href={backHref}>

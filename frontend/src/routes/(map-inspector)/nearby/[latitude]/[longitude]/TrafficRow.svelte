@@ -60,7 +60,7 @@
   });
 </script>
 
-<a href={resolve('/traffic/[id]', { id: traffic.id })} class:stale>
+<a href={resolve('/traffic/[id]', { id: traffic.id })} class={{ stale }}>
   <span class="lead">
     <TrafficSymbol
       --traffic-symbol-size="2.5rem"

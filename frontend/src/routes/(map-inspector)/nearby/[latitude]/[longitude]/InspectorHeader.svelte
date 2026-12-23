@@ -56,7 +56,7 @@
 
 <SheetHeader {compact} {onClose}>
   {#if ownship}
-    <div class="values" class:compact {@attach fitRow}>
+    <div class={['values', { compact }]} {@attach fitRow}>
       <p class="primary">
         <span class="label">{m.distance_label()}</span>
         <span class="value">
@@ -85,12 +85,12 @@
         </p>
         <p>
           <span class="secondary-label">{m.required_glide_ratio_label()}</span>
-          <span class:missing={!glideRatio} class:stale={glide?.stale}>{glideRatio ?? '—'}</span>
+          <span class={{ missing: !glideRatio, stale: glide?.stale }}>{glideRatio ?? '—'}</span>
         </p>
       </div>
     </div>
   {:else}
-    <div class="values" class:compact>
+    <div class={['values', { compact }]}>
       {#if elevation !== null}{@render elevationValue()}{/if}
       <p class="notice">{m.nearby_position_unavailable()}</p>
     </div>

@@ -2,7 +2,7 @@ use bytes::Bytes;
 use igcfile::{
     BRecord, EngineNoiseLevel, ExtensionValue, Extensions, GroundSpeed, HValue,
     InvalidExtensionValue, Line, LineError, OutsideAirTemperature, Policy, Reader, Record, Tlc,
-    TotalEnergyVario, TrueAirspeed, TrueTrack, WindDirection, WindSpeed,
+    TotalEnergyVario, TrueAirspeed, TrueTrack, WindDirection, WindVelocity,
 };
 use std::time::Duration;
 use thiserror::Error;
@@ -349,7 +349,7 @@ impl IgcEventBuilder {
             warnings,
         );
 
-        let (altitude, geoid_separation) = if fix.gnss_altitude == 0 {
+        let (altitude, geoid_separation) = if fix.gnss_altitude == 0. {
             (None, None)
         } else {
             let ellipsoid_altitude =
@@ -379,7 +379,7 @@ impl IgcEventBuilder {
             warnings,
         );
 
-        self.pressure_altitude = (fix.pressure_altitude != 0)
+        self.pressure_altitude = (fix.pressure_altitude != 0.)
             .then(|| Length::from_meters(f64::from(fix.pressure_altitude)));
         if let Some(pressure_altitude) = self.pressure_altitude {
             append_igc_sentence(
@@ -679,7 +679,11 @@ impl Replay {
                     let wind_speed =
                         extension_value::<LxnavWindSpeed>(extensions, line_number, &mut warnings)
                             .or_else(|| {
-                                extension_value::<WindSpeed>(extensions, line_number, &mut warnings)
+                                extension_value::<WindVelocity>(
+                                    extensions,
+                                    line_number,
+                                    &mut warnings,
+                                )
                             })
                             .map(Speed::from_kilometers_per_hour);
                     if wind_direction.is_none() && wind_speed.is_none() {
@@ -931,8 +935,6 @@ fn omit_invalid_igc_identification_field(
 }
 
 /// The number of satellites in use (`SIU`), which LXNAV recorders write.
-///
-/// `igcfile` has no type for this extension.
 struct SatellitesInUse;
 
 impl ExtensionValue for SatellitesInUse {
@@ -951,8 +953,7 @@ impl ExtensionValue for SatellitesInUse {
 
 /// The wind speed (`WSP`) that LXNAV recorders write, in km/h.
 ///
-/// The extension holds hundredths of a km/h, like `WVE`. `igcfile` has no type
-/// for this extension.
+/// The extension holds hundredths of a km/h, like `WVE`.
 struct LxnavWindSpeed;
 
 impl ExtensionValue for LxnavWindSpeed {

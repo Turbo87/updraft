@@ -498,11 +498,12 @@ impl LogFix {
         let extension = |code| str::from_utf8(record.extensions.get_bytes(code)?).ok();
         let accuracy = extension(Tlc::FXA)?.parse().ok();
         let satellites = extension(SATELLITES_IN_USE)?.parse().ok();
+        let altitude = |meters: f32| record_altitude(Length::from_meters(meters.into()));
         Some(Self {
             utc: line_utc(line)?,
             position: LatLon::from_degrees(record.latitude, record.longitude),
-            gnss_altitude: record.valid.then_some(record.gnss_altitude),
-            pressure_altitude: Some(record.pressure_altitude).filter(|it| *it != 0),
+            gnss_altitude: altitude(record.gnss_altitude).filter(|_| record.valid),
+            pressure_altitude: altitude(record.pressure_altitude).filter(|it| *it != 0),
             pressure_altitude_source: None,
             accuracy,
             satellites,
@@ -539,8 +540,8 @@ impl LogFix {
             latitude: self.position.latitude().as_degrees(),
             longitude: self.position.longitude().as_degrees(),
             valid: self.is_valid(),
-            pressure_altitude: self.pressure_altitude.unwrap_or(0),
-            gnss_altitude: self.gnss_altitude.unwrap_or(0),
+            pressure_altitude: self.pressure_altitude.unwrap_or(0).into(),
+            gnss_altitude: self.gnss_altitude.unwrap_or(0).into(),
             extensions: extensions.expect("the values have the width of the layout"),
         }))
     }

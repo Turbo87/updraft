@@ -44,7 +44,7 @@ fn replay() -> Vec<Sample> {
                     )),
                 },
             );
-            if record.gnss_altitude != 0 {
+            if record.gnss_altitude != 0. {
                 let _ = estimator.gnss_altitude(
                     time,
                     EllipsoidAltitude::new(Length::from_meters(f64::from(record.gnss_altitude))),

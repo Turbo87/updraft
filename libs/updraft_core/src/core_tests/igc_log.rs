@@ -614,6 +614,51 @@ fn file_declares_the_task_from_its_start() {
     assert!(!types.any(|it| it == "C"));
 }
 
+/// Returns a logger whose pilot added the task point "Utscheid" during a provisional takeoff.
+fn task_change_during_a_provisional_takeoff() -> Logger {
+    let mut logger = Logger::new();
+    logger.add_task_point("Start", 50., 6.);
+    logger.add_task_point("Finish", 51., 6.);
+    logger.stand(60);
+    logger.fly(8, 15., 0.);
+    assert!(logger.files.is_empty());
+    logger.add_task_point("Utscheid", 49.9904, 6.3512);
+    logger
+}
+
+#[test]
+fn file_declares_a_task_change_during_a_provisional_takeoff() {
+    let mut logger = task_change_during_a_provisional_takeoff();
+    logger.take_off();
+
+    insta::assert_snapshot!(logger.files[0].declaration().join("\n"), @"
+    C010126120001000000000101
+    C0000000N00000000ETAKEOFF
+    C5000000N00600000EStart
+    C5100000N00600000EFinish
+    C4959424N00621072EUtscheid
+    C0000000N00000000ELANDING
+    ");
+}
+
+#[test]
+fn file_declares_a_task_change_during_a_takeoff_that_disappears() {
+    let mut logger = task_change_during_a_provisional_takeoff();
+    logger.fly(2, 8., 0.);
+    logger.stand(60);
+    assert!(logger.files.is_empty());
+    logger.take_off();
+
+    insta::assert_snapshot!(logger.files[0].declaration().join("\n"), @"
+    C010126120019000000000101
+    C0000000N00000000ETAKEOFF
+    C5000000N00600000EStart
+    C5100000N00600000EFinish
+    C4959424N00621072EUtscheid
+    C0000000N00000000ELANDING
+    ");
+}
+
 #[test]
 fn short_stop_on_the_ground_continues_the_file() {
     let mut logger = Logger::new();

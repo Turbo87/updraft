@@ -23,6 +23,12 @@ const MAX_FLIGHT_NUMBER: u8 = 99;
 /// The highest number of turnpoints that a declaration can contain.
 const MAX_TURNPOINTS: usize = 99;
 
+/// The highest number of characters of a name or another text in a line.
+///
+/// Some programs read a line of more than 999 bytes as two lines, and a signed file with such a line is
+/// not valid. A character has at most 4 bytes.
+const MAX_TEXT_LENGTH: usize = 100;
+
 /// The latitudes in degrees that a `B` record can contain.
 const LATITUDES: std::ops::RangeInclusive<f64> = -90. ..=90.;
 
@@ -356,11 +362,15 @@ fn declared_point(point: &TaskPoint) -> Option<igcfile::TaskPoint> {
     })
 }
 
-/// Replaces the characters that end a line in some programs, because the rest of the text can then
-/// be a false record.
+/// Cuts the text to [`MAX_TEXT_LENGTH`].
+///
+/// This also replaces the characters that end a line in some programs, because the rest of the text can
+/// then be a false record.
 fn text(text: &str) -> Text {
     let ends_line = |it: char| it.is_control() || matches!(it, '\u{2028}' | '\u{2029}');
-    let text = text.replace(ends_line, " ");
+    let characters = text.chars().take(MAX_TEXT_LENGTH);
+    let characters = characters.map(|it| if ends_line(it) { ' ' } else { it });
+    let text: String = characters.collect();
     Text::from_bytes(text).expect("the text has no control characters")
 }
 
@@ -875,6 +885,39 @@ mod tests {
         HFPRSPRESSALTSENSOR:1  2 3 4 5
         HFCIDCOMPETITIONID:1  2 3 4 5
         ");
+    }
+
+    #[test]
+    fn long_text_is_cut_after_100_characters() {
+        let text = |length| "ü".repeat(length);
+        let names = HeaderNames {
+            pilot: text(100),
+            aircraft_type: text(101),
+            registration: text(1_000),
+            competition_id: Some(text(1_000)),
+        };
+        let start = IgcLogStart {
+            names,
+            ..start("1.2.3")
+        };
+        let file = assert_some!(start.file([]));
+        for line in [
+            "PLTPILOT",
+            "GTYGLIDERTYPE",
+            "GIDGLIDERID",
+            "CIDCOMPETITIONID",
+        ] {
+            let line = format!("\r\nHF{line}:{}\r\n", text(100));
+            assert!(file.text.contains(&line), "{line}");
+        }
+
+        let mut task = task(2);
+        let NavigationTarget::Waypoint { name, .. } = &mut task.points[0].target else {
+            panic!("the point should be a waypoint");
+        };
+        *name = text(101);
+        let point = format!("C0000000N00000000E{}", text(100));
+        assert_some_eq!(declaration(&task, UTC).lines().nth(2), point);
     }
 
     #[test]

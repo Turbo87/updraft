@@ -191,6 +191,9 @@ only the next file:
 - **`ALP`:** `NIL` on a phone without a barometer, because the file has no pressure altitude. Otherwise
   `ISA`.
 
+Updraft cuts each of these texts, and the names of the [task](#task) points, after 100 characters. Some
+programs read a very long line as two lines.
+
 The other lines stay, with an empty value, when Updraft does not know the value. The example aircraft gives
 an empty type and registration. The file still has a competition ID that the pilot entered for it. The line
 for the second person is always empty, because Updraft stores no name for this person.

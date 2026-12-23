@@ -7,11 +7,11 @@
   import { resolve } from '$app/paths';
 
   import Checkbox from '#lib/Checkbox.svelte';
+  import InternalGpsNotice from '#lib/InternalGpsNotice.svelte';
   import { m } from '#lib/paraglide/messages.js';
   import ResponsiveCard from '#lib/ResponsiveCard.svelte';
   import ScreenScaffold from '#lib/ScreenScaffold.svelte';
   import StatusPill from '#lib/StatusPill.svelte';
-  import InternalGpsNotice from './InternalGpsNotice.svelte';
 
   type DevicesScreenProps = {
     devices: readonly PublishedExternalDevice[];

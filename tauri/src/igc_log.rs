@@ -17,7 +17,7 @@ use tempfile::NamedTempFile;
 use tokio::sync::{oneshot, watch};
 use updraft_core::{
     EnableIgcLog, EndLandedIgcLog, IgcFlightTimes, IgcLogFile, IgcLogStart, IgcLogWrite,
-    IgcRecorder, IgcSerialId, LastIgcLog, UtcInstant, igc_log_date,
+    IgcRecorder, IgcSerialId, IgcSource, LastIgcLog, UtcInstant, igc_log_date,
 };
 
 pub mod commands;
@@ -45,6 +45,9 @@ pub fn set_up<R: tauri::Runtime>(
     app: &tauri::App<R>,
     data_directory: &Path,
 ) -> io::Result<(EnableIgcLog, IgcLogWriter)> {
+    // Android never backs up this folder or copies it to another phone.
+    #[cfg(target_os = "android")]
+    let data_directory = &data_directory.join("no_backup");
     let directory = data_directory.join("igc-logs");
     let version = &app.package_info().version;
     let recorder = IgcRecorder {
@@ -53,11 +56,36 @@ pub fn set_up<R: tauri::Runtime>(
             Some(commit) => format!("{version}+{commit}"),
             None => version.to_string(),
         },
+        source: source(app),
     };
     let (igc_log, writer) = start(directory, recorder)?;
     app.manage(commands::IgcLogSubscriptions::new(writer.status()));
     app.manage(writer.clone());
     Ok((igc_log, writer))
+}
+
+/// Desktop has no internal sensors, so its logs have the data of the navigation sources.
+#[cfg(not(target_os = "android"))]
+fn source<R: tauri::Runtime>(_app: &tauri::App<R>) -> IgcSource {
+    IgcSource::Navigation
+}
+
+/// Returns the internal GNSS with the names for the header. A missing name does not prevent the log.
+#[cfg(target_os = "android")]
+fn source<R: tauri::Runtime>(app: &tauri::App<R>) -> IgcSource {
+    use tauri_plugin_updraft::UpdraftMobileExt as _;
+
+    let (phone, receiver) = match app.updraft_mobile().phone_info() {
+        Ok(info) => {
+            let phone = format!("{} {}", info.manufacturer, info.model);
+            (phone, info.gnss_receiver.unwrap_or_default())
+        }
+        Err(error) => {
+            tracing::warn!(%error, "Could not read the names of the phone for the IGC log");
+            Default::default()
+        }
+    };
+    IgcSource::InternalGnss { phone, receiver }
 }
 
 /// Ends the open log before the app exits when the glider is on the ground.
@@ -442,7 +470,7 @@ impl Worker {
         match write {
             IgcLogWrite::Start(start) => {
                 let takeoff = start.takeoff();
-                self.logs.push_back(Log::new(Target::New(start), takeoff));
+                self.logs.push_back(Log::new(Target::New(*start), takeoff));
             }
             IgcLogWrite::Append(text) => {
                 if let Some(log) = self.logs.back_mut() {

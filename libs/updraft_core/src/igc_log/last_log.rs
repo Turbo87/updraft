@@ -84,19 +84,19 @@ mod tests {
     use super::*;
     use crate::UtcInstant;
     use crate::connection::ExternalDeviceId;
-    use crate::igc_log::{HeaderNames, IgcLogStart, IgcRecorder, IgcSerialId};
+    use crate::igc_log::{HeaderNames, IgcLogStart, IgcRecorder, IgcSerialId, IgcSource};
     use crate::ownship::{Selected, SourceId};
     use crate::time::Timestamp;
     use claims::{assert_err_eq, assert_none, assert_ok, assert_some};
     use igcfile::Writer;
     use updraft_geo::LatLon;
-    use updraft_units::{Length, MslAltitude, PressureAltitude};
+    use updraft_units::{EllipsoidAltitude, Length, PressureAltitude};
 
     /// Returns a fix after 2026-01-01T23:59:58.250Z.
     fn fix(seconds: i64, altitude: Option<f64>, pressure_altitude: Option<f64>) -> LogFix {
         let utc = UtcInstant::from_unix_milliseconds(1_767_311_998_250 + seconds * 1_000);
         let position = LatLon::from_degrees(50.123_456, -6.5);
-        let altitude = altitude.map(|it| MslAltitude::new(Length::from_meters(it)));
+        let altitude = altitude.map(|it| EllipsoidAltitude::new(Length::from_meters(it)));
         let pressure = pressure_altitude.map(|it| Selected {
             source: SourceId::External(ExternalDeviceId(1)),
             ingested_at: Timestamp::default(),
@@ -117,7 +117,7 @@ mod tests {
     fn fixes() -> [LogFix; 4] {
         [
             fix(0, None, Some(-20.)),
-            fix(1, Some(200.), None),
+            fix(1, Some(200.), None).with_accuracy(Length::from_meters(5.)),
             fix(3, Some(210.), Some(100.)),
             fix(600, Some(-430.), Some(110.)),
         ]
@@ -128,6 +128,7 @@ mod tests {
         let recorder = IgcRecorder {
             serial_id: assert_ok!(IgcSerialId::try_from("K7M2QX".to_owned())),
             app_version: "1.2.3".to_owned(),
+            source: IgcSource::Navigation,
         };
         let start = IgcLogStart::new(recorder, HeaderNames::default(), None, &fixes()[0], records);
         assert_some!(start.file([])).text

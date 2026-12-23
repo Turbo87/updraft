@@ -10,7 +10,7 @@ use igcfile::{
 use std::sync::Arc;
 use time::{Date, Month, OffsetDateTime, UtcDateTime};
 use updraft_geo::LatLon;
-use updraft_units::{Length, MslAltitude, PressureAltitude};
+use updraft_units::{EllipsoidAltitude, Length, PressureAltitude};
 
 pub(super) const MANUFACTURER: Tlc = Tlc::new(*b"XUP");
 const SATELLITES_IN_USE: Tlc = Tlc::new(*b"SIU");
@@ -22,8 +22,21 @@ const MAX_FLIGHT_NUMBER: u8 = 99;
 /// The highest number of turnpoints that a declaration can contain.
 const MAX_TURNPOINTS: usize = 99;
 
+/// The latitudes in degrees that a `B` record can contain.
+const LATITUDES: std::ops::RangeInclusive<f64> = -90. ..=90.;
+
+/// The longitudes in degrees that a `B` record can contain.
+const LONGITUDES: std::ops::RangeInclusive<f64> = -180. ..=180.;
+
 /// The altitudes in meters that a `B` record can contain.
 const ALTITUDES: std::ops::RangeInclusive<f64> = -9_999. ..=32_767.;
+
+/// Converts a radius with a probability of 68 % to one with 95 %, for an error that is the same in
+/// all directions.
+const ACCURACY_FACTOR: f64 = 1.62;
+
+/// The highest accuracy in meters that a `B` record can contain.
+const MAX_ACCURACY: f64 = 999.;
 
 /// The years that the two digits of a date can show.
 const YEARS: std::ops::RangeInclusive<i32> = 1993..=2092;
@@ -113,6 +126,21 @@ pub struct IgcRecorder {
     pub serial_id: IgcSerialId,
     /// The version and the commit of the app.
     pub app_version: String,
+    pub source: IgcSource,
+}
+
+/// The source of the fixes in an IGC file.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum IgcSource {
+    /// The sources that navigation selects.
+    Navigation,
+    /// The GNSS receiver of the phone.
+    InternalGnss {
+        /// The manufacturer and the model of the phone.
+        phone: String,
+        /// The name of the receiver, or an empty text when it is not known.
+        receiver: String,
+    },
 }
 
 /// The pilot and the aircraft for the header of an IGC file. A missing value is empty.
@@ -212,7 +240,7 @@ impl IgcLogStart {
             flight_number: None,
             extra_data: None,
         })];
-        let header = header(flight_date, &self.names, &self.recorder.app_version);
+        let header = header(flight_date, &self.names, &self.recorder);
         records.extend(header.map(Record::H));
         records.push(Record::I(extension_layout()));
         Some(IgcLogFile {
@@ -228,10 +256,16 @@ impl IgcLogStart {
 fn header(
     flight_date: FlightDate,
     names: &HeaderNames,
-    app_version: &str,
+    recorder: &IgcRecorder,
 ) -> impl Iterator<Item = HRecord> {
     let version = HValue::other(Tlc::new(*b"FSP"), text("3.0"));
-    let firmware = HValue::FirmwareVersion(text(app_version));
+    let firmware = HValue::FirmwareVersion(text(&recorder.app_version));
+    let (phone, receiver, pressure_datum) = match &recorder.source {
+        IgcSource::Navigation => ("", "", "ISA"),
+        // The log does not have the pressure altitude of the phone.
+        IgcSource::InternalGnss { phone, receiver } => (phone.as_str(), receiver.as_str(), "NIL"),
+    };
+    let pressure_datum = HValue::PressureAltitudeDatum(text(pressure_datum));
     let security = HValue::RecorderSecurity(text(" NOT SIGNED"));
     let lines = [
         ("SPECIFICATION VERSION", version),
@@ -242,13 +276,13 @@ fn header(
         ("GLIDERID", HValue::GliderId(text(&names.registration))),
         ("GPSDATUM", HValue::GeodeticDatum(text("WGS84"))),
         ("FIRMWAREVERSION", firmware),
-        ("HARDWAREVERSION", HValue::HardwareVersion(text(""))),
+        ("HARDWAREVERSION", HValue::HardwareVersion(text(phone))),
         ("FRTYPE", HValue::RecorderType(text("XUP,Updraft"))),
-        ("RECEIVER", HValue::GnssReceiver(text(""))),
+        ("RECEIVER", HValue::GnssReceiver(text(receiver))),
         ("PRESSALTSENSOR", HValue::PressureSensor(text(""))),
         ("SECURITY SUSPECT", security),
         ("ALTGPS", HValue::AltitudeDatum(AltitudeDatum::Ellipsoid)),
-        ("ALTPRESSURE", HValue::PressureAltitudeDatum(text("ISA"))),
+        ("ALTPRESSURE", pressure_datum),
     ];
     let competition_id = names.competition_id.as_deref();
     let competition_id = competition_id.map(|id| HValue::CompetitionId(text(id)));
@@ -351,38 +385,59 @@ pub struct LogFix {
     /// The source of the pressure altitude. It is `None` for a fix from a file, because a file does
     /// not contain the source.
     pub pressure_altitude_source: Option<SourceId>,
+    /// The radius in meters around the position that contains the true position with a probability of
+    /// 95 %.
+    pub accuracy: Option<u16>,
     /// The number of satellites in use. Without a GNSS altitude, 0 shows that GNSS is lost.
     pub satellites: Option<u8>,
 }
 
 impl LogFix {
-    /// Returns `None` when the header cannot contain the date.
+    /// Returns `None` when the header cannot contain the date, or when the position is not on Earth.
     ///
-    /// The position must be on Earth. An altitude that does not fit into the record counts as
+    /// An altitude that does not fit into the record counts as
     /// missing. Without an altitude, a count of 0 satellites also counts as missing, because the
     /// record is otherwise the same as during a loss of GNSS.
     pub fn new(
         utc: UtcInstant,
         position: LatLon,
-        altitude: Option<MslAltitude>,
+        altitude: Option<EllipsoidAltitude>,
         pressure_altitude: Option<Selected<PressureAltitude>>,
         satellites: Option<u8>,
     ) -> Option<Self> {
         record_date_time(utc)?;
-        let altitude = altitude.map(|it| updraft_egm96::msl_to_ellipsoidal(position, it));
+        let (latitude, longitude) = (position.latitude(), position.longitude());
+        let (latitude, longitude) = (latitude.as_degrees(), longitude.as_degrees());
+        if !LATITUDES.contains(&latitude) || !LONGITUDES.contains(&longitude) {
+            return None;
+        }
         let gnss_altitude = altitude.and_then(|it| record_altitude(it.into_inner()));
         let source = pressure_altitude.map(|it| it.source);
         let pressure = pressure_altitude.and_then(|it| record_altitude(it.value.into_inner()));
-        let (latitude, []) = split_latitude(position.latitude().as_degrees());
-        let (longitude, []) = split_longitude(position.longitude().as_degrees());
+        let (latitude, []) = split_latitude(latitude);
+        let (longitude, []) = split_longitude(longitude);
         Some(Self {
             utc,
             position: LatLon::from_degrees(latitude, longitude),
             gnss_altitude,
             pressure_altitude: pressure,
             pressure_altitude_source: source,
+            accuracy: None,
             satellites: satellites.filter(|it| gnss_altitude.is_some() || *it > 0),
         })
+    }
+
+    /// Adds the radius around the position that contains the true position with a probability of 68 %.
+    ///
+    /// A radius that is not above 0 or not finite counts as missing.
+    pub fn with_accuracy(self, radius: Length) -> Self {
+        let radius = radius.as_meters();
+        let is_known = radius.is_finite() && radius > 0.;
+        let accuracy = (radius * ACCURACY_FACTOR).ceil().min(MAX_ACCURACY);
+        Self {
+            accuracy: is_known.then_some(accuracy as u16),
+            ..self
+        }
     }
 
     /// Returns the record for a later time while GNSS is lost, with the position of this fix.
@@ -400,6 +455,7 @@ impl LogFix {
             gnss_altitude: None,
             pressure_altitude: Some(pressure),
             pressure_altitude_source: Some(pressure_altitude.source),
+            accuracy: None,
             satellites: Some(0),
         })
     }
@@ -416,14 +472,16 @@ impl LogFix {
         if *record.extensions.layout() != extension_layout() {
             return None;
         }
-        let satellites = record.extensions.get_bytes(SATELLITES_IN_USE)?;
-        let satellites = str::from_utf8(satellites).ok()?.parse().ok();
+        let extension = |code| str::from_utf8(record.extensions.get_bytes(code)?).ok();
+        let accuracy = extension(Tlc::FXA)?.parse().ok();
+        let satellites = extension(SATELLITES_IN_USE)?.parse().ok();
         Some(Self {
             utc: line_utc(line)?,
             position: LatLon::from_degrees(record.latitude, record.longitude),
             gnss_altitude: record.valid.then_some(record.gnss_altitude),
             pressure_altitude: Some(record.pressure_altitude).filter(|it| *it != 0),
             pressure_altitude_source: None,
+            accuracy,
             satellites,
         })
     }
@@ -445,10 +503,12 @@ impl LogFix {
 
     /// Returns the `B` record.
     pub fn line(&self) -> String {
+        let accuracy = self.accuracy.map(|it| format!("{it:03}"));
+        let accuracy = accuracy.as_deref().unwrap_or("???");
         let satellites = self.satellites.map(|it| format!("{:02}", it.min(99)));
         let satellites = satellites.as_deref().unwrap_or("??");
         let milliseconds = self.utc.unix_milliseconds().rem_euclid(1_000);
-        let extensions = format!("???{satellites}???{milliseconds:03}");
+        let extensions = format!("{accuracy}{satellites}???{milliseconds:03}");
         let extensions = Extensions::new(extension_layout(), extensions);
         self::line(Record::B(BRecord {
             time: whole_second(self.utc),
@@ -547,7 +607,7 @@ mod tests {
 
     fn fix(latitude: f64, longitude: f64, altitude: f64) -> LogFix {
         let position = LatLon::from_degrees(latitude, longitude);
-        let altitude = MslAltitude::new(Length::from_meters(altitude));
+        let altitude = EllipsoidAltitude::new(Length::from_meters(altitude));
         assert_some!(LogFix::new(UTC, position, Some(altitude), None, Some(8)))
     }
 
@@ -555,6 +615,7 @@ mod tests {
         let recorder = IgcRecorder {
             serial_id: assert_ok!(IgcSerialId::try_from("K7M2QX".to_owned())),
             app_version: app_version.to_owned(),
+            source: IgcSource::Navigation,
         };
         let names = HeaderNames::default();
         IgcLogStart::new(recorder, names, None, &fix(50., 6., 200.), String::new())
@@ -707,6 +768,36 @@ mod tests {
     }
 
     #[test]
+    fn header_shows_the_internal_gnss_without_a_pressure_altitude() {
+        let mut start = start("1.2.3");
+        start.recorder.source = IgcSource::InternalGnss {
+            phone: "samsung SM-S911B".to_owned(),
+            receiver: "Qualcomm GNSS GEN9".to_owned(),
+        };
+        let file = assert_some!(start.file([]));
+
+        insta::assert_snapshot!(file.text.replace("\r\n", "\n"), @"
+        AXUPK7M2QX
+        HFFSPSPECIFICATION VERSION:3.0
+        HFDTEDATE:010126,01
+        HFPLTPILOT:
+        HFCM2CREW2:
+        HFGTYGLIDERTYPE:
+        HFGIDGLIDERID:
+        HFDTMGPSDATUM:WGS84
+        HFRFWFIRMWAREVERSION:1.2.3
+        HFRHWHARDWAREVERSION:samsung SM-S911B
+        HFFTYFRTYPE:XUP,Updraft
+        HFGPSRECEIVER:Qualcomm GNSS GEN9
+        HFPRSPRESSALTSENSOR:
+        HFFRSSECURITY SUSPECT: NOT SIGNED
+        HFALGALTGPS:ELL
+        HFALPALTPRESSURE:NIL
+        I043638FXA3940SIU4143ENL4446TDS
+        ");
+    }
+
+    #[test]
     fn text_cannot_add_a_line() {
         let text = "1\r\n2\u{85}3\u{2028}4\u{2029}5";
         let names = HeaderNames {
@@ -715,9 +806,13 @@ mod tests {
             registration: text.to_owned(),
             competition_id: Some(text.to_owned()),
         };
-        let start = IgcLogStart {
+        let mut start = IgcLogStart {
             names,
             ..start(text)
+        };
+        start.recorder.source = IgcSource::InternalGnss {
+            phone: text.to_owned(),
+            receiver: text.to_owned(),
         };
         let file = assert_some!(start.file([]));
 
@@ -728,6 +823,8 @@ mod tests {
         HFGTYGLIDERTYPE:1  2 3 4 5
         HFGIDGLIDERID:1  2 3 4 5
         HFRFWFIRMWAREVERSION:1  2 3 4 5
+        HFRHWHARDWAREVERSION:1  2 3 4 5
+        HFGPSRECEIVER:1  2 3 4 5
         HFCIDCOMPETITIONID:1  2 3 4 5
         ");
     }
@@ -741,9 +838,9 @@ mod tests {
         ];
         let lines: String = records.iter().map(LogFix::line).collect();
         insta::assert_snapshot!(lines, @"
-        B1200005100000N00630000EA0000000247???08???250
-        B1200003307407S18000000WA0000000042???08???250
-        B1200003130000N03530000EA00000-0410???08???250
+        B1200005100000N00630000EA0000000200???08???250
+        B1200003307407S18000000WA0000000000???08???250
+        B1200003130000N03530000EA00000-0430???08???250
         ");
     }
 
@@ -771,6 +868,25 @@ mod tests {
     }
 
     #[test]
+    fn accuracy_has_a_probability_of_95_percent_and_three_digits() {
+        for (radius, expected) in [
+            (3.8, "007"),
+            (5., "009"),
+            (100., "162"),
+            (616., "998"),
+            (617., "999"),
+            (5_000., "999"),
+            (0., "???"),
+            (-1., "???"),
+            (f64::NAN, "???"),
+            (f64::INFINITY, "???"),
+        ] {
+            let fix = fix(50., 6., 0.).with_accuracy(Length::from_meters(radius));
+            assert_eq!(&fix.line()[35..38], expected, "{radius}");
+        }
+    }
+
+    #[test]
     fn zero_satellites_stay_only_in_a_fix_with_an_altitude() {
         for (altitude, satellites, expected) in [
             (Some(200.), 0, Some(0)),
@@ -779,7 +895,7 @@ mod tests {
             (None, 3, Some(3)),
         ] {
             let position = LatLon::from_degrees(50., 6.);
-            let altitude = altitude.map(|it| MslAltitude::new(Length::from_meters(it)));
+            let altitude = altitude.map(|it| EllipsoidAltitude::new(Length::from_meters(it)));
             let fix = LogFix::new(UTC, position, altitude, None, Some(satellites));
             assert_eq!(assert_some!(fix).satellites, expected);
         }
@@ -792,6 +908,25 @@ mod tests {
             let utc = UtcInstant::from_offset_date_time(date.midnight().assume_utc());
             let fix = LogFix::new(utc, LatLon::from_degrees(50., 6.), None, None, None);
             assert_eq!(fix.is_some(), is_usable, "{year}");
+        }
+    }
+
+    #[test]
+    fn position_that_is_not_on_earth_is_not_usable() {
+        for (latitude, longitude, is_usable) in [
+            (90., 180., true),
+            (-90., -180., true),
+            (90.1, 6., false),
+            (-90.1, 6., false),
+            (50., 180.1, false),
+            (50., -180.1, false),
+            (f64::NAN, 6., false),
+        ] {
+            let position = LatLon::from_degrees(latitude, longitude);
+            let fix = LogFix::new(UTC, position, None, None, None);
+            assert_eq!(fix.is_some(), is_usable, "{latitude}, {longitude}");
+            // The record must accept each usable position.
+            fix.inspect(|fix| assert!(!fix.line().is_empty()));
         }
     }
 

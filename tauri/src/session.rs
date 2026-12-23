@@ -6,6 +6,7 @@ use tauri::ipc::{Channel, InvokeResponseBody};
 use tauri_plugin_updraft::Fix as ReportedFix;
 use tokio::sync::mpsc;
 use updraft_core::InternalGps;
+use updraft_units::Length;
 
 /// Builds the channel a platform session reports its GNSS fixes on.
 ///
@@ -19,9 +20,8 @@ use updraft_core::InternalGps;
 pub fn fix_channel(handle: DriverHandle, recording: RecordingSource) -> Channel {
     let (sender, mut receiver) = mpsc::unbounded_channel();
     tauri::async_runtime::spawn(async move {
-        while let Some(fix) = receiver.recv().await {
-            let input = InternalGps::new(fix);
-            if handle.send(input).await.is_err() {
+        while let Some(gps) = receiver.recv().await {
+            if handle.send(gps).await.is_err() {
                 break;
             }
         }
@@ -36,7 +36,7 @@ pub fn fix_channel(handle: DriverHandle, recording: RecordingSource) -> Channel 
             Ok(reported) => {
                 let received_at = Duration::from_nanos(reported.received_at_nanos);
                 recording.record_at(received_at, &json);
-                let _ = sender.send(core_fix(reported));
+                let _ = sender.send(internal_gps(reported));
             }
             // A fix that cannot be read is a map that stops moving, which
             // looks exactly like a receiver with no signal.
@@ -49,6 +49,17 @@ pub fn fix_channel(handle: DriverHandle, recording: RecordingSource) -> Channel 
     })
 }
 
+/// Converts a fix that the platform reported, with the values that only the IGC log needs.
+fn internal_gps(reported: ReportedFix) -> InternalGps {
+    let satellites = reported.used_satellites.as_ref().map(Vec::len);
+    InternalGps {
+        accuracy: reported.horizontal_accuracy_meters.map(Length::from_meters),
+        satellites: satellites.map(|count| count.try_into().unwrap_or(u8::MAX)),
+        is_mock: reported.mock,
+        ..InternalGps::new(core_fix(reported))
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -56,7 +67,7 @@ mod tests {
     use crate::debug_recording::{DebugRecorder, monotonic_now};
     use crate::test_support::spawn_driver;
     use approx::assert_abs_diff_eq;
-    use claims::{assert_ok, assert_some, assert_some_eq};
+    use claims::{assert_none, assert_ok, assert_some, assert_some_eq};
     use std::time::Duration;
     use tokio::sync::mpsc;
     use tokio::time::{Instant, timeout, timeout_at};
@@ -110,6 +121,20 @@ mod tests {
         "elapsedRealtimeNanos": 2000000000,
         "receivedAtNanos": 1000000000
     }"#;
+
+    #[test]
+    fn fix_has_the_values_for_the_igc_log() {
+        let gps = |payload| internal_gps(assert_ok!(serde_json::from_str(payload)));
+
+        let complete = gps(COMPLETE);
+        assert_some_eq!(complete.accuracy, Length::from_meters(3.79));
+        assert_some_eq!(complete.satellites, 1);
+        assert_some_eq!(complete.is_mock, false);
+
+        let position_only = gps(POSITION_ONLY);
+        assert_none!(position_only.accuracy);
+        assert_none!(position_only.satellites);
+    }
 
     fn driver() -> DriverHandle {
         spawn_driver(

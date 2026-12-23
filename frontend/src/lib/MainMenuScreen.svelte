@@ -29,8 +29,6 @@
     /** The file name of the shown replay. */
     replayFile?: string;
     onOpenReplay: () => void;
-    /** Whether the platform writes IGC logs. */
-    showFlights?: boolean;
     /** Without it, the menu does not offer a new flight. */
     onNewFlight?: () => void;
     /** The takeoff mass is above the maximum takeoff mass. */
@@ -51,7 +49,6 @@
     buildDate,
     replayFile,
     onOpenReplay,
-    showFlights = false,
     onNewFlight,
     tooHeavy = false,
     onQuit,
@@ -148,14 +145,12 @@
           size="large"
           onclick={openReplay}
         />
-        {#if showFlights}
-          <ListRow
-            href={resolve('/flights')}
-            icon="i-mdi-airplane-clock"
-            label={m.flights_heading()}
-            size="large"
-          />
-        {/if}
+        <ListRow
+          href={resolve('/flights')}
+          icon="i-mdi-airplane-clock"
+          label={m.flights_heading()}
+          size="large"
+        />
       </div>
     </Card>
     <Card>

@@ -17,7 +17,6 @@ const props = {
   onOpenQnh: () => {},
   onOpenWeather: () => {},
   onOpenReplay: () => {},
-  showFlights: true,
   onNewFlight: () => {},
 };
 
@@ -58,12 +57,6 @@ describe('MainMenuScreen.svelte', () => {
     expect(
       page.getByRole('navigation', { name: 'Main menu' }).element().querySelectorAll('a'),
     ).toHaveLength(14);
-  });
-
-  it('hides the flights on a platform without IGC logs', async () => {
-    render(MainMenuScreen, { ...props, showFlights: false });
-    await expect.element(page.getByRole('link', { name: 'Replay' })).toBeVisible();
-    await expect.element(page.getByRole('link', { name: 'Flights' })).not.toBeInTheDocument();
   });
 
   it('warns when the takeoff mass is too high', async () => {

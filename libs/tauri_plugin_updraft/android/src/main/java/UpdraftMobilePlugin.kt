@@ -2,6 +2,7 @@ package aero.updraft.mobile
 
 import android.Manifest
 import android.app.Activity
+import android.location.LocationManager
 import android.net.Uri
 import android.provider.OpenableColumns
 import app.tauri.plugin.JSObject
@@ -82,8 +83,10 @@ class DocumentDisplayNameArgs {
 }
 
 @InvokeArg
-class ShareRecordingArgs {
+class ShareFilesArgs {
     lateinit var paths: List<String>
+    lateinit var mimeType: String
+    lateinit var label: String
 }
 
 @InvokeArg
@@ -163,6 +166,25 @@ class UpdraftMobilePlugin(activity: Activity) : Plugin(activity) {
         }
     }
 
+    /**
+     * Resolves with the names of the phone and of its GNSS receiver.
+     *
+     * Rust waits for the answer during the app start, so this must not wait for the pilot.
+     */
+    @Command
+    fun phoneInfo(invoke: Invoke) {
+        val manager = application.getSystemService(LocationManager::class.java)
+        val receiver =
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) manager?.gnssHardwareModelName
+            else null
+        invoke.resolve(
+            JSObject()
+                .put("manufacturer", Build.MANUFACTURER)
+                .put("model", Build.MODEL)
+                .put("gnssReceiver", receiver ?: org.json.JSONObject.NULL)
+        )
+    }
+
     @Command
     fun requestMicrophone(invoke: Invoke) {
         if (getPermissionState(MICROPHONE_ALIAS) == PermissionState.GRANTED) {
@@ -193,13 +215,13 @@ class UpdraftMobilePlugin(activity: Activity) : Plugin(activity) {
     }
 
     @Command
-    fun shareRecording(invoke: Invoke) {
-        val args = invoke.parseArgs(ShareRecordingArgs::class.java)
+    fun shareFiles(invoke: Invoke) {
+        val args = invoke.parseArgs(ShareFilesArgs::class.java)
         try {
-            shareRecording(application, args.paths)
+            shareFiles(application, args.paths, args.mimeType, args.label)
             invoke.resolve()
         } catch (error: Exception) {
-            invoke.reject("Could not share the debug recording", error)
+            invoke.reject("Could not share the files", error)
         }
     }
 

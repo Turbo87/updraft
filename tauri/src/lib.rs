@@ -234,12 +234,13 @@ fn manage_state<R: tauri::Runtime>(
     let contest_elevation = elevations.sampler();
 
     let recorder = debug_recording::set_up(app, data_directory)?;
-    let (igc_log, write_igc_log): (_, driver::WriteIgcLogFn) = if cfg!(desktop) {
-        let (igc_log, writer) = igc_log::set_up(app, data_directory)?;
-        (Some(igc_log), Box::new(move |write| writer.write(write)))
-    } else {
-        (None, Box::new(|_| {}))
-    };
+    let (igc_log, write_igc_log): (_, driver::WriteIgcLogFn) =
+        if cfg!(any(desktop, target_os = "android")) {
+            let (igc_log, writer) = igc_log::set_up(app, data_directory)?;
+            (Some(igc_log), Box::new(move |write| writer.write(write)))
+        } else {
+            (None, Box::new(|_| {}))
+        };
 
     let (handle, contest_worker) = {
         let app_handle = app.handle().clone();
@@ -357,7 +358,7 @@ pub fn run() {
             weather::set_weather_viewport,
             igc_log::commands::delete_igc_log,
             igc_log::commands::list_igc_logs,
-            igc_log::commands::show_igc_log_in_folder,
+            igc_log::commands::share_igc_log,
             igc_log::commands::stop_igc_log,
             igc_log::commands::subscribe_igc_log_status,
             igc_log::commands::unsubscribe_igc_log_status,

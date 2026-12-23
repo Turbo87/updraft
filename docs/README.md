@@ -39,8 +39,7 @@ is delivered.
   selection, and frontend projection.
 - [Flight recording](product/flight-recording.md) defines the recording rules
   and recovery after a restart.
-- [IGC log](product/igc-log.md) defines the IGC file that Updraft writes for each flight on
-  desktop.
+- [IGC log](product/igc-log.md) defines the IGC file that Updraft writes for each flight.
 - [Flight state](product/flight-state.md) defines the detection of takeoff, launch
   method, release, landing, and circling, and the published values.
 - [Replay](product/replay.md) defines the replay of IGC files, NMEA files, and debug

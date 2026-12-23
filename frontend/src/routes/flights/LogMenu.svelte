@@ -13,11 +13,13 @@ The button with the three dots in the row of a finished log, and its menu.
   type Props = {
     /** The accessible name of the button and the menu. It includes the flight. */
     label: string;
-    onShowInFolder: () => void;
+    /** Android has a share sheet and no file manager. */
+    android: boolean;
+    onShare: () => void;
     onDelete: () => void;
   };
 
-  let { label, onShowInFolder, onDelete }: Props = $props();
+  let { label, android, onShare, onDelete }: Props = $props();
 
   let open = $state(false);
 
@@ -41,9 +43,14 @@ The button with the three dots in the row of a finished log, and its menu.
       collisionPadding={16}
       sideOffset={4}
     >
-      <DropdownMenu.Item class="log-menu-item" onSelect={onShowInFolder}>
-        <span aria-hidden="true" class="i-mdi-folder-open-outline"></span>
-        {m.flights_show_in_folder()}
+      <DropdownMenu.Item class="log-menu-item" onSelect={onShare}>
+        {#if android}
+          <span aria-hidden="true" class="i-mdi-share-variant"></span>
+          {m.flights_share()}
+        {:else}
+          <span aria-hidden="true" class="i-mdi-folder-open-outline"></span>
+          {m.flights_show_in_folder()}
+        {/if}
       </DropdownMenu.Item>
       <DropdownMenu.Item class="log-menu-item log-menu-delete" onSelect={onDelete}>
         <span aria-hidden="true" class="i-mdi-delete-outline"></span>

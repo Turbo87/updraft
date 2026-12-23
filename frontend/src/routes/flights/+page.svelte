@@ -4,10 +4,13 @@
   import { onMount } from 'svelte';
 
   import { getAppContext } from '#lib/app-context.js';
+  import { queryInternalGps } from '#lib/internal-gps.svelte.js';
   import { getLocale } from '#lib/paraglide/runtime.js';
   import FlightsScreen from './FlightsScreen.svelte';
 
   const { client, replay, settings } = getAppContext();
+  const android = /Android/.test(navigator.userAgent);
+  const internalGps = queryInternalGps(client);
 
   let status = $state.raw<IgcLogStatus>({ openLog: null, writeFailed: false });
   let logs = $state.raw<StoredIgcLog[]>();
@@ -56,9 +59,11 @@
   {listFailed}
   replaying={replay.current !== null}
   locale={settings.current.locale ?? getLocale()}
+  {android}
+  internalGps={internalGps.current}
   onStop={() => client.stopIgcLog()}
   onReplay={(name) => void replay.openIgcLog(name)}
-  onShowInFolder={(name) => client.showIgcLogInFolder(name)}
+  onShare={(name) => client.shareIgcLog(name)}
   onDelete={async (name) => {
     // The status does not change. After a failure, the file can also be different or gone.
     try {

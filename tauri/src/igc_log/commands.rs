@@ -5,7 +5,6 @@ use crate::modes::NormalMode;
 use std::io;
 use tauri::ipc::Channel;
 use tauri::{AppHandle, Runtime, State};
-use tauri_plugin_opener::OpenerExt as _;
 use updraft_core::StopIgcLog;
 
 pub type IgcLogSubscriptions = StatusChannels<IgcLogStatus>;
@@ -74,23 +73,37 @@ pub async fn delete_igc_log(
     })
 }
 
-/// Shows a log in the file manager.
+/// Shows a finished log in the file manager on desktop, or opens the share sheet for it on Android.
 #[tauri::command]
-pub async fn show_igc_log_in_folder<R: Runtime>(
+pub async fn share_igc_log<R: Runtime>(
     name: String,
     app: AppHandle<R>,
     writer: State<'_, IgcLogWriter>,
 ) -> Result<(), &'static str> {
     let path = writer.log_path(&name);
-    let show = move || -> anyhow::Result<()> {
+    let share = move || -> anyhow::Result<()> {
         let path = path?;
-        Ok(app.opener().reveal_item_in_dir(path)?)
+        #[cfg(desktop)]
+        {
+            use tauri_plugin_opener::OpenerExt as _;
+            app.opener().reveal_item_in_dir(path)?;
+        }
+        #[cfg(mobile)]
+        {
+            use tauri_plugin_updraft::UpdraftMobileExt as _;
+            // The share sheet opens for a missing file too, and the other app then fails.
+            anyhow::ensure!(path.is_file(), "the IGC log does not exist");
+            let mobile = app.updraft_mobile();
+            // Android knows no type for `.igc`, and its file provider reports this one.
+            mobile.share_files(&[path], "application/octet-stream", "IGC file")?;
+        }
+        Ok(())
     };
-    let shown = tauri::async_runtime::spawn_blocking(show).await;
-    let shown = shown.unwrap_or_else(|error| Err(error.into()));
-    shown.map_err(|error| {
-        tracing::warn!(%error, name, "Could not show the IGC log in the folder");
-        "Could not show the IGC log in the folder"
+    let shared = tauri::async_runtime::spawn_blocking(share).await;
+    let shared = shared.unwrap_or_else(|error| Err(error.into()));
+    shared.map_err(|error| {
+        tracing::warn!(?error, name, "Could not share the IGC log");
+        "Could not share the IGC log"
     })
 }
 
@@ -148,7 +161,7 @@ mod tests {
             .invoke_handler(tauri::generate_handler![
                 delete_igc_log,
                 list_igc_logs,
-                show_igc_log_in_folder
+                share_igc_log
             ])
             .build(tauri::test::mock_context(tauri::test::noop_assets()));
         let mut writes = flight();
@@ -168,7 +181,7 @@ mod tests {
 
     #[test]
     #[tracing_test::traced_test]
-    fn finished_logs_are_listed_and_other_files_are_not_shown_through_ipc() {
+    fn finished_logs_are_listed_and_other_files_are_not_shared_through_ipc() {
         let directory = assert_ok!(tempfile::tempdir());
         let app = app_with_logs(directory.path());
 
@@ -179,8 +192,8 @@ mod tests {
 
         for name in ["../state.sqlite", "../2026-01-01-XUP-K7M2QX-01.igc"] {
             let other = json!({ "name": name });
-            let error = assert_err!(invoke(&app, "show_igc_log_in_folder", other));
-            assert_eq!(error, "Could not show the IGC log in the folder");
+            let error = assert_err!(invoke(&app, "share_igc_log", other));
+            assert_eq!(error, "Could not share the IGC log");
         }
         // The command runs outside of the span of this test.
         let logs = tracing_test::internal::global_buf().lock().unwrap().clone();

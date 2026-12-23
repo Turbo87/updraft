@@ -2,13 +2,15 @@ use super::super::*;
 use super::support::*;
 use crate::{
     AddAircraft, AddExternalDevice, AircraftChange, ChangeAircraft, ChangePilot, ChangeTask,
-    ConnectionSpec, CopySetup, EnableIgcLog, EndLandedIgcLog, IgcFlightTimes, IgcLogWrite,
-    IgcRecorder, IgcSerialId, LastIgcLog, NavigationTarget, PilotChange, RestartWithSetup,
-    StopIgcLog, TaskCommand,
+    ConnectionSpec, CopySetup, DeleteExternalDevice, EnableIgcLog, EndLandedIgcLog, IgcFlightTimes,
+    IgcLogWrite, IgcRecorder, IgcSerialId, IgcSource, LastIgcLog, NavigationTarget, PilotChange,
+    RestartWithSetup, StopIgcLog, TaskCommand,
 };
 use claims::{assert_ok, assert_some, assert_some_eq};
 use igcfile::{Policy, Reader, Record};
 use std::fmt::Write as _;
+use updraft_geo::LatLon;
+use updraft_units::{EllipsoidAltitude, Length};
 
 /// 2026-01-01T12:00:00Z
 const NOON: i64 = 1_767_268_800_000;
@@ -61,6 +63,25 @@ impl GpsFix {
     fn gga_with(&self, quality: u8) -> String {
         let (time, position, altitude) = (self.time(), self.position(), self.altitude);
         format!("$GPGGA,{time},{position},{quality},08,1.0,{altitude:.1},M,,M,,\r\n")
+    }
+
+    /// Returns the fix as the internal GNSS of a phone reports it. The altitude is above the
+    /// ellipsoid.
+    fn internal(&self) -> InternalGps {
+        let north = 50. + self.north / 1_852. / 60.;
+        let fix = Fix {
+            position: LatLon::from_degrees(north, 6.186),
+            altitude_ellipsoid: Some(EllipsoidAltitude::new(Length::from_meters(self.altitude))),
+            track: None,
+            ground_speed: None,
+            fix_time: Some(UtcInstant::from_unix_milliseconds(self.utc)),
+        };
+        InternalGps {
+            accuracy: Some(Length::from_meters(3.8)),
+            satellites: Some(12),
+            is_mock: Some(false),
+            ..InternalGps::new(fix)
+        }
     }
 }
 
@@ -144,12 +165,25 @@ struct Logger {
     fix: GpsFix,
     /// The time between two fixes in milliseconds.
     interval: i64,
+    /// The source of the files after the next start.
+    source: IgcSource,
     files: Vec<File>,
 }
 
 impl Logger {
     fn new() -> Self {
         Self::at_utc(NOON)
+    }
+
+    /// Returns a phone that writes the fixes of its internal GNSS.
+    fn on_phone() -> Self {
+        let mut logger = Self::new();
+        logger.source = IgcSource::InternalGnss {
+            phone: "samsung SM-S911B".to_owned(),
+            receiver: "Qualcomm GNSS GEN9".to_owned(),
+        };
+        logger.enable(None);
+        logger
     }
 
     fn at_utc(utc: i64) -> Self {
@@ -164,6 +198,7 @@ impl Logger {
                 altitude: 200.,
             },
             interval: 1_000,
+            source: IgcSource::Navigation,
             files: Vec::new(),
         };
         logger.enable(None);
@@ -174,6 +209,7 @@ impl Logger {
         let recorder = IgcRecorder {
             serial_id: assert_ok!(IgcSerialId::try_from("K7M2QX".to_owned())),
             app_version: "1.2.3+abcdef12".to_owned(),
+            source: self.source.clone(),
         };
         self.apply(EnableIgcLog { recorder, last_log });
     }
@@ -288,14 +324,39 @@ impl Logger {
         self.apply(bytes);
     }
 
-    /// Waits for the next fix, and sends the sentences for it.
-    fn step(&mut self, speed: f64, climb: f64, sentences: impl Fn(&GpsFix) -> String) {
+    /// Waits for the next fix.
+    fn advance(&mut self, speed: f64, climb: f64) {
         self.wait(self.interval as u64);
         self.fix.utc += self.interval;
         let seconds = self.interval as f64 / 1_000.;
         self.fix.north += speed * seconds;
         self.fix.altitude += climb * seconds;
+    }
+
+    /// Waits for the next fix, and sends the sentences for it.
+    fn step(&mut self, speed: f64, climb: f64, sentences: impl Fn(&GpsFix) -> String) {
+        self.advance(speed, climb);
         self.send(sentences(&self.fix));
+    }
+
+    /// Flies from a standstill to the next one. The internal GNSS reports each fix, after `report`
+    /// changed it.
+    fn fly_on_phone(&mut self, mut report: impl FnMut(&mut Self, &mut InternalGps)) {
+        let mut fly = |seconds, speed, climb| {
+            for _ in 0..seconds {
+                self.advance(speed, climb);
+                let mut input = self.fix.internal();
+                report(self, &mut input);
+                self.apply(input);
+            }
+        };
+        fly(60, 0., 0.);
+        fly(60, 30., 2.);
+        fly(60, 30., -2.);
+        for speed in [25., 20., 15., 10., 5.] {
+            fly(2, speed, 0.);
+        }
+        fly(310, 0., 0.);
     }
 
     /// Flies with a ground speed and a climb rate in m/s.
@@ -2047,4 +2108,119 @@ fn flight_times_of_cut_or_changed_text_do_not_panic() {
             let _ = IgcFlightTimes::read(changed);
         }
     }
+}
+
+#[test]
+fn internal_gnss_gives_one_file_from_before_the_takeoff_to_after_the_landing() {
+    let mut logger = Logger::on_phone();
+    logger.fly_on_phone(|_, _| {});
+
+    assert_eq!(logger.files.len(), 1);
+    insta::assert_snapshot!(logger.files[0].summary());
+}
+
+#[test]
+fn external_devices_do_not_change_the_file_of_the_internal_gnss() {
+    let fly = |with_device: bool| {
+        let mut logger = Logger::on_phone();
+        logger.fly_on_phone(|logger, fix| {
+            let second = (logger.fix.utc - NOON) / 1_000;
+            if with_device && second < 150 {
+                let other = GpsFix {
+                    north: 50_000.,
+                    altitude: 3_000.,
+                    ..logger.fix
+                };
+                logger.send(fix_and_pressure(&other));
+            }
+            if with_device && second == 150 {
+                let device_id = logger.devices[0];
+                logger.apply(DeleteExternalDevice { device_id });
+            }
+            // Without a fix, the pressure altitude of the device must not give a record.
+            if (100..110).contains(&second) {
+                fix.is_mock = Some(true);
+            }
+        });
+        let [file] = &logger.files[..] else {
+            panic!("the flight should have one file");
+        };
+        assert_eq!(file.lost_times(), [""; 0]);
+        file.text.clone()
+    };
+
+    assert_eq!(fly(true), fly(false));
+}
+
+#[test]
+fn internal_gnss_does_not_change_a_log_of_the_navigation_sources() {
+    let mut logger = Logger::new();
+    logger.fly_on_phone(|_, _| {});
+
+    assert!(logger.files.is_empty());
+}
+
+#[test]
+fn mock_and_unknown_locations_are_not_fixes() {
+    for is_mock in [Some(true), None] {
+        let mut logger = Logger::on_phone();
+        logger.fly_on_phone(|_, fix| fix.is_mock = is_mock);
+
+        assert!(logger.files.is_empty(), "{is_mock:?}");
+    }
+}
+
+/// `V` with 0 satellites would show a loss of GNSS.
+#[test]
+fn internal_fix_without_an_altitude_and_satellites_is_not_a_loss_of_gnss() {
+    let mut logger = Logger::on_phone();
+    logger.fly_on_phone(|logger, fix| {
+        if logger.fix.utc == NOON + 100_000 {
+            fix.fix.altitude_ellipsoid = None;
+            fix.satellites = Some(0);
+        }
+    });
+
+    let fixes = logger.files[0].fixes();
+    let fix = assert_some!(fixes.iter().find(|line| line.starts_with("B120140")));
+    assert_eq!((&fix[24..35], &fix[38..40]), ("V0000000000", "??"));
+}
+
+/// Android can deliver the fixes late, for example after a pause of the app.
+#[test]
+fn late_internal_fixes_that_arrive_together_are_all_in_the_file() {
+    let mut logger = Logger::on_phone();
+    let mut waiting = Vec::new();
+    logger.fly_on_phone(|logger, fix| {
+        let second = (logger.fix.utc - NOON) / 1_000;
+        if (100..120).contains(&second) {
+            waiting.push(*fix);
+            // The core does not use this fix.
+            fix.fix.fix_time = None;
+        }
+        if second == 120 {
+            waiting.drain(..).for_each(|fix| logger.apply(fix));
+        }
+    });
+
+    let [file] = &logger.files[..] else {
+        panic!("the flight should have one file");
+    };
+    assert_no_gap(file);
+}
+
+#[test]
+fn internal_gnss_continues_its_file_after_a_restart() {
+    let mut logger = Logger::on_phone();
+    logger.fly_on_phone(|logger, _| {
+        if logger.fix.utc == NOON + 150_000 {
+            let fix = logger.fix;
+            logger.write_held_fixes();
+            logger.fix = fix;
+            logger.restart(0);
+        }
+    });
+
+    assert_eq!(logger.files.len(), 1);
+    assert!(logger.files[0].is_complete);
 }

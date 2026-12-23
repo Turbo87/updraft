@@ -7,7 +7,7 @@ use crate::connection::ExternalDeviceId;
 use crate::flight_state::FlightStateDetection;
 use crate::ownship::{Selected, Timed};
 use crate::time::Timestamp;
-use crate::{FlightStateStatus, Sample, StoredSample, Task, UtcInstant};
+use crate::{FlightStateStatus, InternalGps, Sample, StoredSample, Task, UtcInstant};
 use file::{LogFix, comment, declaration, time_of_day, unix_seconds};
 use held_fix::{HOLD_TIME, HeldFix, HeldFixes};
 use std::collections::VecDeque;
@@ -21,7 +21,7 @@ mod held_fix;
 mod last_log;
 
 pub use file::{
-    HeaderNames, IgcLogFile, IgcLogStart, IgcRecorder, IgcSerialId, InvalidIgcSerialId,
+    HeaderNames, IgcLogFile, IgcLogStart, IgcRecorder, IgcSerialId, IgcSource, InvalidIgcSerialId,
     igc_log_date,
 };
 pub use flight_times::IgcFlightTimes;
@@ -56,7 +56,7 @@ const PRESSURE_ALTITUDE_AGE: Duration = Duration::from_secs(5);
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum IgcLogWrite {
     /// Create a new file. The next writes belong to it.
-    Start(IgcLogStart),
+    Start(Box<IgcLogStart>),
     /// Append complete lines to the file.
     Append(String),
     /// The file is complete.
@@ -172,6 +172,28 @@ impl IgcLogger {
         at: Timestamp,
     ) {
         self.held.observe(device_id, message, utc, at);
+    }
+
+    /// Adds a fix of the internal GNSS.
+    ///
+    /// This ignores a position that another app supplied, or that can come from another app.
+    pub fn observe_internal_gnss(&mut self, gps: &InternalGps, at: Timestamp) {
+        let InternalGps { fix, .. } = gps;
+        let Some(utc) = fix.fix_time.filter(|_| gps.is_mock == Some(false)) else {
+            return;
+        };
+        let altitude = fix.altitude_ellipsoid;
+        if let Some(mut fix) = LogFix::new(utc, fix.position, altitude, None, gps.satellites) {
+            if let Some(radius) = gps.accuracy {
+                fix = fix.with_accuracy(radius);
+            }
+            self.held.observe_internal_gnss(fix, at);
+        }
+    }
+
+    /// Whether the files have the fixes of the sources that navigation selects.
+    pub fn uses_navigation_sources(&self) -> bool {
+        self.recorder.source == IgcSource::Navigation
     }
 
     /// Offers the pressure altitude that navigation selects now to the fixes that wait.
@@ -447,7 +469,7 @@ impl IgcLogger {
         let (recorder, names) = (self.recorder.clone(), self.names.clone());
         let first = &self.memory[first];
         let start = IgcLogStart::new(recorder, names, file.takeoff, first, records);
-        self.writes.push(IgcLogWrite::Start(start));
+        self.writes.push(IgcLogWrite::Start(Box::new(start)));
         self.open_file = Some(file);
     }
 

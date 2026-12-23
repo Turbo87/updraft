@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { IgcLogStatus, StoredIgcLog } from '#lib/client/index.js';
+  import type { InternalGpsStatus } from '#lib/client/internal-gps-status.js';
 
   import { tick } from 'svelte';
   import { resolve } from '$app/paths';
@@ -8,6 +9,7 @@
   import Card from '#lib/Card.svelte';
   import ConfirmDialog from '#lib/ConfirmDialog.svelte';
   import IconButton from '#lib/IconButton.svelte';
+  import InternalGpsNotice from '#lib/InternalGpsNotice.svelte';
   import { m } from '#lib/paraglide/messages.js';
   import ScreenScaffold from '#lib/ScreenScaffold.svelte';
   import LogMenu from './LogMenu.svelte';
@@ -21,9 +23,14 @@
     /** The pilot sees a replay. The real flight cannot change now. */
     replaying: boolean;
     locale: string;
+    /** Android has a share sheet and no file manager. An uninstall deletes the logs there. */
+    android: boolean;
+    /** The state of the internal GPS on Android, where only its fixes give a log. */
+    internalGps: InternalGpsStatus | null;
     onStop: () => Promise<void>;
     onReplay: (name: string) => void;
-    onShowInFolder: (name: string) => Promise<void>;
+    /** Opens the share sheet on Android, or shows the file in the file manager on desktop. */
+    onShare: (name: string) => Promise<void>;
     onDelete: (name: string) => Promise<void>;
   };
 
@@ -33,9 +40,11 @@
     listFailed,
     replaying,
     locale,
+    android,
+    internalGps,
     onStop,
     onReplay,
-    onShowInFolder,
+    onShare,
     onDelete,
   }: Props = $props();
 
@@ -48,7 +57,7 @@
   let stoppingLog = $state<number>();
   let stopRequested = $state(false);
   let stopFailed = $state(false);
-  /** The name of the log that the file manager could not show. */
+  /** The name of the log that the app could not share. */
   let failedLog = $state<string>();
   /** The log in the confirmation. A reload of the list does not close the confirmation. */
   let deletingLog = $state.raw<StoredIgcLog>();
@@ -105,10 +114,10 @@
     }
   }
 
-  async function showInFolder(name: string): Promise<void> {
+  async function share(name: string): Promise<void> {
     failedLog = undefined;
     try {
-      await onShowInFolder(name);
+      await onShare(name);
     } catch {
       failedLog = name;
     }
@@ -149,6 +158,7 @@
   backLabel={m.back_to_main_menu()}
   title={m.flights_heading()}
 >
+  <InternalGpsNotice {internalGps} consequence={m.flights_internal_gps_only()} />
   <div bind:this={layout} class="layout">
     {#if openLog}
       <Card error={status.writeFailed}>
@@ -235,7 +245,9 @@
                   <span class="no-times">{m.flights_no_times()}</span>
                 {/if}
                 {#if failedLog === log.name}
-                  <span class="row-error" role="alert">{m.flights_show_in_folder_failed()}</span>
+                  <span class="row-error" role="alert">
+                    {android ? m.flights_share_failed() : m.flights_show_in_folder_failed()}
+                  </span>
                 {/if}
               </div>
               <IconButton
@@ -246,7 +258,8 @@
               />
               <LogMenu
                 label={m.flights_more_actions({ flight })}
-                onShowInFolder={() => void showInFolder(log.name)}
+                {android}
+                onShare={() => void share(log.name)}
                 onDelete={() => openDeleteConfirm(log)}
               />
             </li>
@@ -256,7 +269,9 @@
     {/if}
 
     {#if logs?.length || openLog}
-      <p class="hint">{m.flights_never_deleted()}</p>
+      <p class="hint">
+        {android ? m.flights_never_deleted_android() : m.flights_never_deleted()}
+      </p>
     {:else if logs && !listFailed}
       <div class="empty-state">
         <span aria-hidden="true" class="i-mdi-file-document-multiple-outline empty-icon"></span>

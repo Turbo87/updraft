@@ -781,14 +781,30 @@ impl Input for ConnectionChanged {
     }
 }
 
+/// A fix of the GNSS receiver of the phone.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct InternalGps {
     pub fix: Fix,
+    /// The radius around the position that contains the true position with a probability of 68 %, or
+    /// `None` when it is not known.
+    pub accuracy: Option<Length>,
+    /// The number of satellites that the receiver used, or `None` when it is not known.
+    pub satellites: Option<u8>,
+    /// Whether another app supplied the position. `None` means that this is not known.
+    ///
+    /// The IGC log uses only a fix with `Some(false)`. Navigation uses all fixes.
+    pub is_mock: Option<bool>,
 }
 
 impl InternalGps {
+    /// Creates a fix without the values that only the IGC log needs.
     pub fn new(fix: Fix) -> Self {
-        Self { fix }
+        Self {
+            fix,
+            accuracy: None,
+            satellites: None,
+            is_mock: None,
+        }
     }
 }
 
@@ -799,6 +815,7 @@ impl Input for InternalGps {
 
     fn apply_to(self, core: &mut Core, at: Timestamp) -> Update<Self::Response> {
         core.apply_fix(self.fix, at);
+        core.observe_igc_internal_gnss(&self, at);
         Update::empty()
     }
 }

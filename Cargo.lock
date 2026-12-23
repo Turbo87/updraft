@@ -5807,8 +5807,10 @@ dependencies = [
 name = "updraft_igc_signature"
 version = "0.0.0"
 dependencies = [
+ "anyhow",
  "base64 0.23.1",
  "claims",
+ "clap",
  "der",
  "igcfile",
  "insta",

@@ -8,6 +8,7 @@ use der::{Decode, DecodeOwned, Enumerated, Sequence, Tag, TagNumber, ValueOrd};
 
 const ORIGIN: TagNumber = TagNumber(702);
 const ROOT_OF_TRUST: TagNumber = TagNumber(704);
+const OS_PATCH_LEVEL: TagNumber = TagNumber(706);
 const ATTESTATION_APPLICATION_ID: TagNumber = TagNumber(709);
 
 /// The origin of a key that the secure hardware generated. Other keys come from outside of it.
@@ -40,6 +41,14 @@ pub enum AttestationError {
     UnknownApp { package: String },
     #[error("the app version {version_code} is older than {minimum}")]
     OldApp { version_code: i64, minimum: i64 },
+}
+
+/// The values of a correct attestation.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Attested {
+    pub package: &'static str,
+    pub version_code: i64,
+    pub security_update: Option<u32>,
 }
 
 /// The content of the attestation extension.
@@ -106,7 +115,7 @@ impl AssociatedOid for KeyDescription {
 
 impl KeyDescription {
     /// Checks the rules for the key, the phone, and the app.
-    pub fn check(&self, accepted_apps: &[AcceptedApp]) -> Result<(), AttestationError> {
+    pub fn check(&self, accepted_apps: &[AcceptedApp]) -> Result<Attested, AttestationError> {
         let levels = [self.attestation_security_level, self.keymint_security_level];
         if levels != [SecurityLevel::TrustedEnvironment; 2] {
             return Err(AttestationError::SecurityLevel);
@@ -126,10 +135,20 @@ impl KeyDescription {
         if root_of_trust.verified_boot_state != BootState::Verified {
             return Err(AttestationError::BootState);
         }
-        self.check_app(accepted_apps)
+
+        let (package, version_code) = self.check_app(accepted_apps)?;
+        Ok(Attested {
+            package,
+            version_code,
+            security_update: find(&self.hardware_enforced, OS_PATCH_LEVEL)?,
+        })
     }
 
-    fn check_app(&self, accepted_apps: &[AcceptedApp]) -> Result<(), AttestationError> {
+    /// Returns the package and the version code of the app.
+    fn check_app(
+        &self,
+        accepted_apps: &[AcceptedApp],
+    ) -> Result<(&'static str, i64), AttestationError> {
         let id = find::<OctetString>(&self.software_enforced, ATTESTATION_APPLICATION_ID)?;
         let id = id.ok_or(AttestationError::NotOneApp)?;
         let id = ApplicationId::from_der(id.as_bytes()).map_err(|_| AttestationError::Malformed)?;
@@ -152,7 +171,7 @@ impl KeyDescription {
                 minimum,
             });
         }
-        Ok(())
+        Ok((app.package, version_code))
     }
 }
 
@@ -183,10 +202,10 @@ mod tests {
         APP, OTHER_SHA256, application_id, key_description, octets, root_of_trust, tagged,
     };
     use crate::test_support::assert_no_panic;
-    use claims::{assert_err_eq, assert_ok};
+    use claims::{assert_err_eq, assert_none, assert_ok, assert_ok_eq};
     use der::Encode;
 
-    fn check(change: impl FnOnce(&mut KeyDescription)) -> Result<(), AttestationError> {
+    fn check(change: impl FnOnce(&mut KeyDescription)) -> Result<Attested, AttestationError> {
         let mut description = key_description();
         change(&mut description);
         let description = KeyDescription::from_der(&description.to_der().unwrap()).unwrap();
@@ -203,7 +222,18 @@ mod tests {
 
     #[test]
     fn accepts_a_correct_attestation() {
-        assert_ok!(check(|_| {}));
+        let expected = Attested {
+            package: APP.package,
+            version_code: 5,
+            security_update: Some(202_611),
+        };
+        assert_ok_eq!(check(|_| {}), expected);
+    }
+
+    #[test]
+    fn needs_no_date_of_the_security_update() {
+        let result = check(|it| _ = it.hardware_enforced.pop());
+        assert_none!(assert_ok!(result).security_update);
     }
 
     #[test]

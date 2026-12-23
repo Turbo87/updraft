@@ -7,8 +7,24 @@ license = "MIT OR Apache-2.0"
 [lints]
 workspace = true
 
+[features]
+default = ["cli"]
+# The command-line tool. Crates that use only the library turn the default
+# features off, so that they do not compile the dependencies of the tool.
+cli = ["dep:anyhow", "dep:clap"]
+
+[[bin]]
+name = "updraft_igc_signature"
+required-features = ["cli"]
+
+[[test]]
+name = "tool"
+required-features = ["cli"]
+
 [dependencies]
+anyhow = { version = "=1.0.105", optional = true }
 base64 = "=0.23.1"
+clap = { version = "=4.6.10", optional = true, features = ["derive"] }
 der = { version = "=0.8.3", features = ["alloc", "derive", "oid"] }
 igcfile = { version = "=0.1.0", features = ["time"] }
 p256 = { version = "=0.14.0", default-features = false, features = ["alloc", "ecdsa", "pkcs8"] }

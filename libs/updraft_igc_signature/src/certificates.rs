@@ -1,6 +1,6 @@
 //! The rules for the certificate chain of a key.
 
-use crate::attestation::{AttestationError, KeyDescription};
+use crate::attestation::{AttestationError, Attested, KeyDescription};
 use crate::{AcceptedApp, RevokedKeys, VerifyError};
 use der::asn1::AnyRef;
 use der::oid::AssociatedOid;
@@ -175,7 +175,7 @@ impl<'a> ChainCertificate<'a> {
     }
 }
 
-/// Checks all rules for the certificates of a key.
+/// Checks all rules for the certificates of a key, and returns the values of its attestation.
 ///
 /// `chain` goes from the certificate of the key to the one below the root. Each certificate must be
 /// valid at `time`.
@@ -183,7 +183,7 @@ pub fn check_chain(
     chain: &[ChainCertificate<'_>],
     time: UtcDateTime,
     trust: &Trust<'_>,
-) -> Result<(), VerifyError> {
+) -> Result<Attested, VerifyError> {
     // The loop starts at the root, so it checks each issuer before the certificates that it signed.
     let mut issuer = trust.root;
     for (index, certificate) in chain.iter().enumerate().rev() {
@@ -227,7 +227,7 @@ mod tests {
 
     const TIME: UtcDateTime = utc_datetime!(2026-12-23 12:00);
 
-    fn check(chain: &TestChain) -> Result<(), VerifyError> {
+    fn check(chain: &TestChain) -> Result<Attested, VerifyError> {
         check_chain(&parse(&chain.sign()), TIME, &trust(&chain.root()))
     }
 

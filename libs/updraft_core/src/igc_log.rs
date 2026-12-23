@@ -32,7 +32,7 @@ pub use file::{
 pub use flight_times::IgcFlightTimes;
 pub use last_log::{LastIgcLog, UnusableIgcLog};
 pub use satellites::{Satellite, UsedSatellites};
-pub use signature::{IgcKeyId, InvalidIgcKeyId};
+pub use signature::{IgcKeyId, InvalidIgcKeyId, UnsignedIgcLog};
 
 // All integer times are in milliseconds, unless the comment says otherwise.
 

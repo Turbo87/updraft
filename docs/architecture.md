@@ -20,7 +20,8 @@ Supporting Rust crates own parsers, units, geometry, airspace data, replay
 tools, and other reusable domain functions. They do not depend on Tauri.
 
 `updraft_igc_signature` owns the format of signed IGC files and all rules for their verification. Its
-command-line tool checks a file without the app. The app does not sign files yet.
+command-line tool checks a file without the app. The app uses the same rules for its keys and before it
+stores a signed file.
 
 Updraft does not use an HTTP server in its current application path. Remote
 clients and multiple displays are deferred. They must not shape the current
@@ -187,6 +188,14 @@ The thread also publishes the takeoff of the open log and the last write error. 
 files do not depend on the mode, so the webview also gets them during a replay. The core does not know the
 names of the files or the write errors.
 
+On Android, another thread owns the [signatures](product/igc-log.md#signature) and their keys, because the
+phone can need about 20 s to create a key. It keeps a key ready and shares it with the thread that writes
+the files, which only takes it. The core writes the ID of the key into the file, so the shell finds the key
+again after a restart. The writer thread closes a complete file and passes its path to the other thread,
+which replaces the file atomically. An error there is not a write error. The plugin only creates, uses,
+lists, and deletes keys. All rules are in Rust, so the tests run without a phone. See
+[ADR 0012](adr/0012-each-igc-file-has-its-own-hardware-key.md).
+
 Transport workers send bytes and connection state back through the driver.
 The core decides which configured transports should be active. The shell owns
 connection attempts, cancellation, retries, and platform APIs.
@@ -324,7 +333,7 @@ dialogs.
 
 The Tauri shell is the shipping application host. Desktop platforms use Rust
 adapters where available. Android integration uses one Kotlin plugin for the
-foreground service, permissions, internal GNSS, internal barometer, and Bluetooth SPP.
+foreground service, permissions, internal GNSS, internal barometer, signing keys, and Bluetooth SPP.
 
 Platform code converts native events into typed shell inputs. It does not own
 flight-domain policy. The core does not know whether bytes came from TCP,

@@ -32,7 +32,7 @@ pub(crate) mod tests;
 /// A power loss deletes the part of the flight after the last sync.
 const SYNC_INTERVAL: Duration = Duration::from_secs(10);
 
-/// The longest time that an app exit waits for the driver, and then for the last write.
+/// The longest time that an app exit waits for the driver, and then for the last write and its signature.
 const EXIT_TIMEOUT: Duration = Duration::from_secs(2);
 
 /// The name of the file with the serial ID, in the folder of the IGC files.
@@ -431,14 +431,23 @@ impl IgcLogWriter {
         let _ = self.commands.send(Command::Write(write));
     }
 
-    /// Stores the queued text before the app exits.
+    /// Stores the queued text and signs the complete files before the app exits.
     ///
-    /// This waits at most 2 s, so a slow disk does not stop the exit.
+    /// This waits at most 2 s, so a slow disk or a slow keystore does not stop the exit.
     pub async fn flush_before_exit(&self) {
+        let deadline = tokio::time::Instant::now() + EXIT_TIMEOUT;
         let (done, flushed) = oneshot::channel();
         let _ = self.commands.send(Command::Flush(done));
-        if tokio::time::timeout(EXIT_TIMEOUT, flushed).await.is_err() {
+        if tokio::time::timeout_at(deadline, flushed).await.is_err() {
             tracing::warn!("IGC log was not stored completely before the exit");
+            return;
+        }
+        let Some(signer) = &self.signer else {
+            return;
+        };
+        let signed = signer.wait_for_signatures();
+        if tokio::time::timeout_at(deadline, signed).await.is_err() {
+            tracing::warn!("IGC log was not signed before the exit");
         }
     }
 }
@@ -594,7 +603,7 @@ impl Worker {
                 log.target = Target::Existing { name, file };
                 must_sync = true;
             }
-            let Target::Existing { file, .. } = &mut log.target else {
+            let Target::Existing { name, file } = &mut log.target else {
                 unreachable!("the file exists now");
             };
             file.append(log.unstored.as_bytes())
@@ -606,7 +615,12 @@ impl Worker {
             if !log.is_complete {
                 break;
             }
+            let path = self.directory.join(name);
+            // This closes the file and releases its lock.
             self.logs.pop_front();
+            if let Some(signer) = &self.signer {
+                signer.sign(path);
+            }
         }
         Ok(())
     }

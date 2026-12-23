@@ -10,7 +10,7 @@ use updraft_core::IgcKeyId;
 use updraft_igc_signature::ACCEPTED_APPS as APPS;
 #[cfg(debug_assertions)]
 use updraft_igc_signature::DEBUG_APPS as APPS;
-use updraft_igc_signature::{KEY_CHALLENGE, RevokedKeys, verify_key};
+use updraft_igc_signature::{KEY_CHALLENGE, RevokedKeys, verify, verify_key};
 
 impl Signing {
     /// Uses the keys of this phone, with the rules that the verifier has for this build of the app.
@@ -20,6 +20,7 @@ impl Signing {
             check_key: |certificates, time| {
                 verify_key(certificates, time, RevokedKeys::built_in(), APPS)
             },
+            check_file: |file| verify(file, RevokedKeys::built_in(), APPS),
         }
     }
 }
@@ -49,6 +50,12 @@ impl<R: Runtime> Keystore for PhoneKeystore<R> {
         certificates
             .map(Some)
             .context("a certificate is not Base64")
+    }
+
+    fn sign(&self, id: &IgcKeyId, message: &str) -> anyhow::Result<Option<Vec<u8>>> {
+        let signature = self.0.updraft_mobile().sign(&alias(id), message)?;
+        let signature = signature.map(|it| BASE64_STANDARD.decode(it)).transpose();
+        signature.context("the signature is not Base64")
     }
 
     fn delete(&self, id: &IgcKeyId) -> anyhow::Result<()> {

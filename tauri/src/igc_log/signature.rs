@@ -1,21 +1,23 @@
-//! Keeps a key ready that signs the next IGC file on Android.
+//! Signs the IGC files on Android.
 //!
-//! A thread of its own owns the keys, because the creation of a key can take about 20 s. The thread that
-//! stores the IGC files only takes the **waiting key** when a file starts, and never waits for a new one.
+//! A thread of its own owns the keys and makes the signatures, because the creation of a key can take
+//! about 20 s. The thread that stores the IGC files only takes the **waiting key** when a file starts, and
+//! passes the path of the file after its end. It never waits, so an error never changes the record of the
+//! flight.
 
 use super::replace_file;
 use crate::connectivity::NetworkState;
 use anyhow::Context as _;
 use std::fs::File;
-use std::io::{self, BufRead as _, BufReader, ErrorKind};
+use std::io::{self, BufRead as _, BufReader, ErrorKind, Write as _};
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{self, RecvTimeoutError};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Duration;
 use time::UtcDateTime;
 use tokio::sync::watch;
-use updraft_core::{IgcKeyId, igc_log_date};
-use updraft_igc_signature::VerifyError;
+use updraft_core::{IgcKeyId, UnsignedIgcLog, igc_log_date};
+use updraft_igc_signature::{VerifiedFile, VerifyError, g_records, signed_message};
 
 #[cfg(target_os = "android")]
 mod phone;
@@ -25,6 +27,10 @@ mod tests;
 /// The name of the file with the ID of the waiting key, in the folder of the IGC files. The second line
 /// is the version of the app that created the key.
 const WAITING_KEY_FILE: &str = "signing-key";
+
+/// The name of the signed file until it replaces the one without a signature. It is always the same, so
+/// the next signature overwrites a file that a crash left.
+const TEMPORARY_FILE: &str = "signed-log";
 
 /// The app replaces a waiting key when its certificates expire in less than this time.
 const RENEWAL_TIME: Duration = Duration::from_secs(60 * 60);
@@ -39,6 +45,9 @@ pub trait Keystore: Send {
     /// `None` when the key does not exist.
     fn certificates(&self, id: &IgcKeyId) -> anyhow::Result<Option<Vec<Vec<u8>>>>;
 
+    /// Returns the signature of a message in DER form, or `None` when the key does not exist.
+    fn sign(&self, id: &IgcKeyId, message: &str) -> anyhow::Result<Option<Vec<u8>>>;
+
     /// Deletes a key. A missing key is no error.
     fn delete(&self, id: &IgcKeyId) -> anyhow::Result<()>;
 }
@@ -48,6 +57,8 @@ pub struct Signing {
     pub keystore: Box<dyn Keystore>,
     /// Checks the certificates of a key at a time, and returns when they expire.
     pub check_key: fn(&[Vec<u8>], UtcDateTime) -> Result<UtcDateTime, VerifyError>,
+    /// Checks a complete signed file.
+    pub check_file: fn(&[u8]) -> Result<VerifiedFile, VerifyError>,
 }
 
 /// A valid key that no file has yet.
@@ -67,16 +78,20 @@ impl WaitingKey {
 }
 
 enum Command {
+    /// The file is complete and closed.
+    Sign(PathBuf),
     /// A file has this waiting key now.
     KeyTaken(IgcKeyId),
     /// The phone could be able to create a key now.
     TryAgain,
 }
 
-/// Gives keys to new files, and tells the thread of the keys what happened.
+/// Gives keys to new files, and passes complete files to the thread that signs them.
 #[derive(Clone)]
 pub struct Signer {
     waiting: Arc<Mutex<Option<WaitingKey>>>,
+    /// The number of files that the thread has not tried to sign yet.
+    unsigned: watch::Sender<usize>,
     commands: mpsc::Sender<Command>,
 }
 
@@ -91,18 +106,24 @@ impl Signer {
     pub fn spawn(signing: Signing, directory: PathBuf, app_version: String) -> io::Result<Self> {
         let (commands, receiver) = mpsc::channel();
         let waiting = Arc::<Mutex<_>>::default();
+        let unsigned = watch::Sender::new(0);
         let worker = Worker {
             signing,
             directory,
             app_version,
             waiting: waiting.clone(),
+            unsigned: unsigned.clone(),
             is_restored: false,
         };
         let span = tracing::Span::current();
         std::thread::Builder::new()
             .name("igc-signature".to_owned())
             .spawn(move || span.in_scope(|| worker.run(&receiver)))?;
-        Ok(Self { waiting, commands })
+        Ok(Self {
+            waiting,
+            unsigned,
+            commands,
+        })
     }
 
     /// Calls `create` with the waiting key if it is valid. When `create` returns a file, the key belongs
@@ -124,6 +145,19 @@ impl Signer {
             let _ = self.commands.send(Command::KeyTaken(id));
         }
         Ok(file)
+    }
+
+    /// Signs a complete file if it has a key. The caller must close the file first, because the thread
+    /// locks it.
+    pub fn sign(&self, path: PathBuf) {
+        self.unsigned.send_modify(|count| *count += 1);
+        let _ = self.commands.send(Command::Sign(path));
+    }
+
+    /// Waits until the thread has tried to sign all files of [`Self::sign()`].
+    pub async fn wait_for_signatures(&self) {
+        let mut unsigned = self.unsigned.subscribe();
+        let _ = unsigned.wait_for(|count| *count == 0).await;
     }
 
     /// Creates or replaces the waiting key if this is necessary. The last attempt could have failed.
@@ -152,6 +186,7 @@ struct Worker {
     directory: PathBuf,
     app_version: String,
     waiting: Arc<Mutex<Option<WaitingKey>>>,
+    unsigned: watch::Sender<usize>,
     /// Whether [`Self::restore()`] was successful.
     is_restored: bool,
 }
@@ -165,12 +200,79 @@ impl Worker {
                 None => receiver.recv().map_err(|_| RecvTimeoutError::Disconnected),
             };
             match received {
+                Ok(Command::Sign(path)) => {
+                    if let Err(error) = self.sign(&path) {
+                        tracing::warn!(path = %path.display(), ?error, "Could not sign the IGC log");
+                    }
+                    self.unsigned.send_modify(|count| *count -= 1);
+                    continue;
+                }
                 Ok(Command::KeyTaken(id)) => self.forget_stored_key(&id),
                 Ok(Command::TryAgain) | Err(RecvTimeoutError::Timeout) => {}
                 Err(RecvTimeoutError::Disconnected) => break,
             }
             self.prepare_key();
         }
+    }
+
+    /// Replaces a complete file by its signed form. The file stays unsigned when its key is lost or when
+    /// the signed form is not valid.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when another attempt can be successful.
+    fn sign(&self, path: &Path) -> anyhow::Result<()> {
+        let file = match File::open(path) {
+            Err(error) if error.kind() == ErrorKind::NotFound => return Ok(()),
+            file => file?,
+        };
+        // `file` holds the lock until the end of this function, so that the pilot cannot delete the file
+        // before the replacement, which would then create it again.
+        file.try_lock().context("failed to lock the file")?;
+        // This reads the file by its path, because the pilot can have deleted it before the lock.
+        let text = match std::fs::read(path) {
+            Err(error) if error.kind() == ErrorKind::NotFound => return Ok(()),
+            text => text?,
+        };
+        let Some(UnsignedIgcLog { key_id, text }) = UnsignedIgcLog::read(&text) else {
+            return Ok(());
+        };
+
+        let keystore = &self.signing.keystore;
+        let signature = keystore.sign(&key_id, &signed_message(&text))?;
+        let Some((signature, certificates)) = signature.zip(keystore.certificates(&key_id)?) else {
+            tracing::warn!(path = %path.display(), "IGC log stays unsigned without its key");
+            return Ok(());
+        };
+        let signed = [text, g_records(&signature, &certificates).into_bytes()].concat();
+        if let Err(error) = (self.signing.check_file)(&signed) {
+            tracing::warn!(path = %path.display(), %error, "IGC log cannot have a valid signature");
+            self.delete_key(&key_id);
+            return Ok(());
+        }
+        self.replace_log(path, &file, &signed)?;
+        tracing::info!(path = %path.display(), "IGC log signed");
+        Ok(())
+    }
+
+    /// Replaces a file by its signed form, which gets the modification time of the old one. The next app
+    /// start continues the newest file, or uses its stop in flight.
+    fn replace_log(&self, path: &Path, old: &File, signed: &[u8]) -> anyhow::Result<()> {
+        let temporary = self.directory.join(TEMPORARY_FILE);
+        let replace = || -> io::Result<()> {
+            let mut file = File::create(&temporary)?;
+            file.write_all(signed)?;
+            file.set_modified(old.metadata()?.modified()?)?;
+            // Without a sync, a power loss can leave an empty file with the final name.
+            file.sync_all()?;
+            std::fs::rename(&temporary, path)
+        };
+        let replaced = replace();
+        if replaced.is_err() {
+            // The open file of the present flight can need the space on a full disk.
+            let _ = std::fs::remove_file(&temporary);
+        }
+        replaced.context("failed to replace the file")
     }
 
     /// Returns the time until the last hour of the waiting key begins. Returns `None` when it has already

@@ -1,11 +1,14 @@
-use super::super::tests::{FIRST, SECOND, flight, wait_until};
-use super::super::{IgcLogWriter, SYNC_INTERVAL};
+use super::super::tests::{App, FIRST, SECOND, flight, flight_text, names, read, wait_until};
+use super::super::{IgcLogWriter, SYNC_INTERVAL, delete_log, list_logs, open_newest_log};
 use super::*;
-use claims::{assert_err, assert_none, assert_ok, assert_some, assert_some_eq};
+use claims::{assert_err, assert_none, assert_ok, assert_ok_eq, assert_some, assert_some_eq};
 use std::collections::HashMap;
+use std::fs::OpenOptions;
+use std::time::SystemTime;
 use tempfile::TempDir;
 use tracing_test::traced_test;
 use updraft_igc_signature::testing::{self, TestSigningKey};
+use updraft_replay::Replay;
 
 const DAY: Duration = Duration::from_secs(24 * 60 * 60);
 const VERSION: &str = "1.2.3";
@@ -25,6 +28,8 @@ struct PhoneState {
     is_broken: bool,
     /// The next creation waits until this channel closes.
     pause: Option<mpsc::Receiver<()>>,
+    /// The next signature calls this first.
+    before_signature: Option<Box<dyn FnOnce() + Send>>,
 }
 
 impl Default for PhoneState {
@@ -36,6 +41,7 @@ impl Default for PhoneState {
             is_revoked: false,
             is_broken: false,
             pause: None,
+            before_signature: None,
         }
     }
 }
@@ -60,12 +66,17 @@ impl Phone {
         self.0.lock().unwrap().keys.keys().cloned().collect()
     }
 
-    /// Starts the thread of an app with this version.
-    fn start(&self, directory: &TempDir, app_version: &str) -> Signer {
-        let signing = Signing {
+    fn signing(&self) -> Signing {
+        Signing {
             keystore: Box::new(self.clone()),
             check_key: testing::verify_key,
-        };
+            check_file: testing::verify,
+        }
+    }
+
+    /// Starts the thread of an app with this version.
+    fn start(&self, directory: &TempDir, app_version: &str) -> Signer {
+        let signing = self.signing();
         let directory = directory.path().to_owned();
         assert_ok!(Signer::spawn(signing, directory, app_version.to_owned()))
     }
@@ -93,6 +104,13 @@ impl Keystore for Phone {
             .map(TestSigningKey::certificates))
     }
 
+    fn sign(&self, id: &IgcKeyId, message: &str) -> anyhow::Result<Option<Vec<u8>>> {
+        let before_signature = self.state()?.before_signature.take();
+        before_signature.into_iter().for_each(|call| call());
+        let state = self.state()?;
+        Ok(state.keys.get(id.as_str()).map(|key| key.sign(message)))
+    }
+
     fn delete(&self, id: &IgcKeyId) -> anyhow::Result<()> {
         self.state()?.keys.remove(id.as_str());
         Ok(())
@@ -113,7 +131,9 @@ impl Signer {
 
     /// Stops the thread after all commands.
     fn stop(self) {
-        let Self { waiting, commands } = self;
+        let Self {
+            waiting, commands, ..
+        } = self;
         drop(commands);
         wait_until(|| Arc::strong_count(&waiting) == 1);
     }
@@ -124,16 +144,22 @@ fn stored_id(directory: &TempDir) -> Option<String> {
     stored.lines().next().map(str::to_owned)
 }
 
-/// Stores a complete flight, and returns the ID of the key in the file with this name.
-fn fly(directory: &TempDir, signer: &Signer, name: &str) -> Option<String> {
-    let path = directory.path();
-    let signer = Some(signer.clone());
-    let writer = IgcLogWriter::spawn(path.to_owned(), None, signer, SYNC_INTERVAL);
-    let writer = assert_ok!(writer);
+/// Stores a complete flight.
+fn writer_with_flight(directory: &TempDir, signer: &Signer) -> IgcLogWriter {
+    let (path, signer) = (directory.path().to_owned(), Some(signer.clone()));
+    let writer = assert_ok!(IgcLogWriter::spawn(path, None, signer, SYNC_INTERVAL));
     for write in flight() {
         writer.write(write);
     }
-    wait_until(|| std::fs::read(path.join(name)).is_ok_and(|text| text.ends_with(b"PAUSE\r\n")));
+    writer
+}
+
+/// Stores a complete flight and waits for its signature. Returns the ID of the key in the file with this
+/// name.
+fn fly(directory: &TempDir, signer: &Signer, name: &str) -> Option<String> {
+    let writer = writer_with_flight(directory, signer);
+    tauri::async_runtime::block_on(writer.flush_before_exit());
+    let path = directory.path();
     let id = assert_ok!(key_id(&path.join(name)));
     id.map(|id| id.as_str().to_owned())
 }
@@ -384,4 +410,180 @@ async fn confirmed_network_starts_a_new_attempt() {
     phone.change(|phone| phone.is_revoked = false);
     network.send_replace(NetworkState::Validated);
     signer.next_id(None);
+}
+
+/// Returns the text of [`flight()`] in a file with this key.
+fn text_with_key(id: &str) -> String {
+    let layout = "4446TDS\r\n";
+    flight_text().replace(layout, &format!("{layout}LXUPKEY:{id}\r\n"))
+}
+
+/// Checks the signature of a file, and returns its text before the signature.
+#[track_caller]
+fn signed_text(directory: &TempDir, name: &str) -> String {
+    let file = read(directory.path(), name);
+    assert_ok!(testing::verify(file.as_bytes()));
+    let start = assert_some!(file.find("\r\nG"));
+    file[..start + 2].to_owned()
+}
+
+#[test]
+fn complete_file_is_replaced_by_its_signed_form() {
+    let (phone, directory) = (Phone::default(), assert_ok!(tempfile::tempdir()));
+    let signer = phone.start(&directory, VERSION);
+    signer.next_id(None);
+    let id = assert_some!(fly(&directory, &signer, FIRST));
+
+    let expected = text_with_key(&id).replace("SECURITY SUSPECT: NOT SIGNED", "SECURITY OK");
+    assert_eq!(signed_text(&directory, FIRST), expected);
+    assert_eq!(names(directory.path()), [FIRST, WAITING_KEY_FILE]);
+    // A power loss can bring the file without a signature back.
+    assert!(phone.keys().contains(&id));
+
+    let logs = assert_ok!(list_logs(directory.path(), None));
+    assert_eq!(assert_some!(&logs[0].flight).duration, 59);
+    let replay = assert_ok!(Replay::from_igc(read(directory.path(), FIRST).into_bytes()));
+    assert_eq!(replay.warnings(), [""; 0]);
+}
+
+#[test]
+fn signed_file_keeps_the_modification_time() {
+    let (phone, directory) = (Phone::default(), assert_ok!(tempfile::tempdir()));
+    let signer = phone.start(&directory, VERSION);
+    let id = signer.next_id(None);
+    let path = directory.path().join(FIRST);
+    assert_ok!(std::fs::write(&path, text_with_key(&id)));
+    let time = SystemTime::UNIX_EPOCH + DAY;
+    let file = OpenOptions::new().write(true).open(&path);
+    assert_ok!(file.and_then(|file| file.set_modified(time)));
+
+    signer.sign(path.clone());
+    tauri::async_runtime::block_on(signer.wait_for_signatures());
+    signed_text(&directory, FIRST);
+    let modified = std::fs::metadata(&path).and_then(|metadata| metadata.modified());
+    assert_ok_eq!(modified, time);
+}
+
+#[tokio::test]
+async fn file_is_signed_after_its_end_in_a_later_app_start() {
+    let (phone, directory) = (Phone::default(), assert_ok!(tempfile::tempdir()));
+    let path = directory.path().join(FIRST);
+    let mut app = App::start_with(directory.path(), Some(phone.signing()));
+    let id = assert_some!(&app.writer.signer).next_id(None);
+    app.fly(0..60).await;
+    app.stop(&path);
+    assert!(read(directory.path(), FIRST).contains("NOT SIGNED"));
+
+    let mut app = App::start_with(directory.path(), Some(phone.signing()));
+    app.fly(300..360).await;
+    assert!(read(directory.path(), FIRST).contains("NOT SIGNED"));
+    app.stop_log();
+    app.writer.flush_before_exit().await;
+    let text = signed_text(&directory, FIRST);
+    assert!(text.contains(&format!("LXUPKEY:{id}\r\n")));
+    assert!(text.ends_with("LXUPEND:STOPPED\r\n"));
+
+    // The next app start still knows the stop in flight.
+    let serial_id = assert_ok!("K7M2QX".to_owned().try_into());
+    let (last_log, open_log) = assert_some!(open_newest_log(directory.path(), &serial_id));
+    assert!(!last_log.is_open());
+    assert_none!(open_log);
+}
+
+#[test]
+#[traced_test]
+fn file_without_its_key_stays_unsigned() {
+    let (phone, directory) = (Phone::default(), assert_ok!(tempfile::tempdir()));
+    let signer = phone.start(&directory, VERSION);
+    let id = signer.next_id(None);
+    phone.change(|phone| phone.keys.clear());
+
+    assert_some_eq!(fly(&directory, &signer, FIRST), id.clone());
+    assert_eq!(read(directory.path(), FIRST), text_with_key(&id));
+    assert!(logs_contain("IGC log stays unsigned without its key"));
+}
+
+#[test]
+#[traced_test]
+fn file_that_the_verifier_rejects_stays_unsigned_without_its_key() {
+    let (phone, directory) = (Phone::default(), assert_ok!(tempfile::tempdir()));
+    let signing = Signing {
+        check_file: |_| Err(VerifyError::Signature),
+        ..phone.signing()
+    };
+    let path = directory.path().to_owned();
+    let signer = assert_ok!(Signer::spawn(signing, path, VERSION.to_owned()));
+    let id = signer.next_id(None);
+
+    assert_some_eq!(fly(&directory, &signer, FIRST), id.clone());
+    assert_eq!(read(directory.path(), FIRST), text_with_key(&id));
+    assert!(!phone.keys().contains(&id));
+    assert!(logs_contain("the signature does not match the file"));
+}
+
+#[test]
+fn file_is_not_signed_during_its_deletion() {
+    let (phone, directory) = (Phone::default(), assert_ok!(tempfile::tempdir()));
+    let signer = phone.start(&directory, VERSION);
+    let id = signer.next_id(None);
+    let path = directory.path().join(FIRST);
+    assert_ok!(std::fs::write(&path, text_with_key(&id)));
+    let sign = || {
+        signer.sign(path.clone());
+        tauri::async_runtime::block_on(signer.wait_for_signatures());
+    };
+
+    // The deletion has the lock.
+    let file = assert_ok!(File::open(&path));
+    assert_ok!(file.try_lock());
+    sign();
+    assert_eq!(read(directory.path(), FIRST), text_with_key(&id));
+    drop(file);
+
+    assert_ok!(delete_log(&path));
+    sign();
+    assert_eq!(names(directory.path()), [WAITING_KEY_FILE]);
+}
+
+#[test]
+fn file_is_not_deleted_during_its_signature() {
+    let (phone, directory) = (Phone::default(), assert_ok!(tempfile::tempdir()));
+    let signer = phone.start(&directory, VERSION);
+    signer.next_id(None);
+    let path = directory.path().join(FIRST);
+    let (sender, deletion) = mpsc::channel();
+    let delete = move || drop(sender.send(delete_log(&path)));
+    phone.change(|phone| phone.before_signature = Some(Box::new(delete)));
+
+    fly(&directory, &signer, FIRST);
+    assert_err!(assert_ok!(deletion.recv()));
+    signed_text(&directory, FIRST);
+}
+
+#[test]
+fn failed_replacement_leaves_the_file_unchanged() {
+    let (phone, directory) = (Phone::default(), assert_ok!(tempfile::tempdir()));
+    let signer = phone.start(&directory, VERSION);
+    let id = signer.next_id(None);
+    // The folder prevents the temporary file.
+    assert_ok!(std::fs::create_dir(directory.path().join(TEMPORARY_FILE)));
+
+    fly(&directory, &signer, FIRST);
+    assert_eq!(read(directory.path(), FIRST), text_with_key(&id));
+}
+
+#[test]
+#[traced_test]
+fn quit_does_not_wait_for_the_creation_of_a_key() {
+    let (phone, directory) = (Phone::default(), assert_ok!(tempfile::tempdir()));
+    let signer = phone.start(&directory, VERSION);
+    let id = signer.next_id(None);
+    let (resume, pause) = mpsc::channel();
+    phone.change(|phone| phone.pause = Some(pause));
+
+    // The file took its key, and the thread now waits for the next one.
+    fly(&directory, &signer, FIRST);
+    assert_eq!(read(directory.path(), FIRST), text_with_key(&id));
+    assert!(logs_contain("IGC log was not signed before the exit"));
+    drop(resume);
 }

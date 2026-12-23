@@ -1,6 +1,12 @@
-//! The ID of the key that signs an IGC file.
+//! The key and the text for the signature of an IGC file.
 
 use super::file::comment;
+
+/// The start of the header line that shows if the file is signed.
+const SECURITY: &[u8] = b"HFFRS";
+
+/// The header line of a signed file.
+const SECURITY_OK: &[u8] = b"HFFRSSECURITY OK\r\n";
 
 /// Identifies the key that signs one IGC file.
 ///
@@ -53,10 +59,43 @@ impl TryFrom<&str> for IgcKeyId {
     }
 }
 
+/// A complete IGC file that has a key and no signature.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct UnsignedIgcLog {
+    pub key_id: IgcKeyId,
+    /// The lines of the file. The header already says that the file is signed, because the signature
+    /// covers this line.
+    pub text: Vec<u8>,
+}
+
+impl UnsignedIgcLog {
+    /// Reads a file. Returns `None` when it has no key, no end, or already a signature.
+    pub fn read(text: &[u8]) -> Option<Self> {
+        let lines = || text.split_inclusive(|byte| *byte == b'\n');
+        let mut header = lines().take_while(|line| !line.starts_with(b"B"));
+        let key_id = header.find_map(IgcKeyId::from_line)?;
+        let last = lines().next_back()?;
+        if !last.starts_with(b"LXUPEND:") || !last.ends_with(b"\r\n") {
+            return None;
+        }
+        let is_security = |line: &[u8]| line.starts_with(SECURITY);
+        let lines = lines().map(|line| if is_security(line) { SECURITY_OK } else { line });
+        let text = lines.collect::<Vec<_>>().concat();
+        Some(Self { key_id, text })
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
-    use claims::{assert_err_eq, assert_none, assert_ok, assert_some_eq};
+    use claims::{assert_err_eq, assert_none, assert_ok, assert_some, assert_some_eq};
+
+    const FILE: &str = "AXUPK7M2QX\r\n\
+        HFFRSSECURITY SUSPECT: NOT SIGNED\r\n\
+        HFALGALTGPS:ELL\r\n\
+        LXUPKEY:0123456789abcdef\r\n\
+        B1200005000000N00600000EV0000000000\r\n\
+        LXUPEND:STOPPED\r\n";
 
     #[test]
     fn key_id_has_16_lowercase_hexadecimal_digits() {
@@ -85,6 +124,31 @@ mod tests {
             b"LXUPKEY:\xff\r\n",
         ] {
             assert_none!(IgcKeyId::from_line(line));
+        }
+    }
+
+    #[test]
+    fn complete_file_is_ready_for_its_signature() {
+        let log = assert_some!(UnsignedIgcLog::read(FILE.as_bytes()));
+        assert_eq!(log.key_id.as_str(), "0123456789abcdef");
+        let expected = FILE.replace("SECURITY SUSPECT: NOT SIGNED", "SECURITY OK");
+        assert_eq!(assert_ok!(String::from_utf8(log.text)), expected);
+    }
+
+    #[test]
+    fn file_that_cannot_get_a_signature_is_ignored() {
+        let key = "LXUPKEY:0123456789abcdef\r\n";
+        let end = "LXUPEND:STOPPED\r\n";
+        for text in [
+            FILE.replace(key, ""),
+            // Only the app writes this line, and always before the first fix.
+            FILE.replace(key, "").replace(end, &format!("{key}{end}")),
+            FILE.replace(end, ""),
+            FILE.replace(end, "LXUPEND:STOPPED"),
+            format!("{FILE}GAAAA\r\n"),
+            String::new(),
+        ] {
+            assert_none!(UnsignedIgcLog::read(text.as_bytes()), "{text}");
         }
     }
 }

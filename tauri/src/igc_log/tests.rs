@@ -108,7 +108,7 @@ fn flight_start() -> IgcLogStart {
     }
 }
 
-fn read(directory: &Path, name: &str) -> String {
+pub(super) fn read(directory: &Path, name: &str) -> String {
     assert_ok!(std::fs::read_to_string(directory.join(name)))
 }
 
@@ -464,15 +464,19 @@ fn serial_id_that_cannot_be_stored_is_still_usable() {
 }
 
 /// The IGC log of one app start, with a simulated device.
-struct App {
+pub(super) struct App {
     core: Core,
     device: ExternalDeviceId,
-    writer: IgcLogWriter,
+    pub writer: IgcLogWriter,
 }
 
 impl App {
     fn start(directory: &Path) -> Self {
-        let (igc_log, writer) = assert_ok!(start(directory.to_owned(), recorder(), None));
+        Self::start_with(directory, None)
+    }
+
+    pub fn start_with(directory: &Path, signing: Option<Signing>) -> Self {
+        let (igc_log, writer) = assert_ok!(start(directory.to_owned(), recorder(), signing));
         let mut core = Core::new(SettingsSnapshot::default());
         for write in writes(&mut core, igc_log, 0) {
             writer.write(write);
@@ -487,7 +491,7 @@ impl App {
     }
 
     /// Flies in the given seconds after 12:00:00, and stores all complete fixes.
-    async fn fly(&mut self, seconds: Range<u32>) {
+    pub async fn fly(&mut self, seconds: Range<u32>) {
         let sentences = sentences(seconds.end).skip(seconds.start as usize);
         self.receive(sentences).await;
     }
@@ -502,8 +506,15 @@ impl App {
         self.writer.flush_before_exit().await;
     }
 
+    /// Ends the open file like Stop on the Flights page, 1 minute after the start.
+    pub fn stop_log(&mut self) {
+        for write in writes(&mut self.core, StopIgcLog, 60) {
+            self.writer.write(write);
+        }
+    }
+
     /// Stops the app without an end of the open file.
-    fn stop(self, file: &Path) {
+    pub fn stop(self, file: &Path) {
         drop(self);
         let file = assert_ok!(File::open(file));
         wait_until(|| file.try_lock().is_ok());
@@ -568,9 +579,7 @@ async fn stop_in_flight_holds_after_a_restart() {
     let directory = assert_ok!(tempfile::tempdir());
     let mut app = App::start(directory.path());
     app.fly(0..60).await;
-    for write in writes(&mut app.core, StopIgcLog, 60) {
-        app.writer.write(write);
-    }
+    app.stop_log();
     app.stop(&directory.path().join(FIRST));
     let stopped = read(directory.path(), FIRST);
     assert!(stopped.ends_with("LXUPEND:STOPPED\r\n"));

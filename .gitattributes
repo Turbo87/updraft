@@ -1,2 +1,5 @@
 # Preserve signed IGC fixture bytes and avoid enormous text diffs.
 testdata/*.igc -text -diff
+
+# The signatures include the line ends.
+testdata/signed_igc/* -text

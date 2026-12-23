@@ -5524,6 +5524,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "updraft_igc_signature"
+version = "0.0.0"
+dependencies = [
+ "base64 0.23.1",
+ "insta",
+ "sha2",
+]
+
+[[package]]
 name = "updraft_nmea"
 version = "0.0.0"
 dependencies = [

@@ -213,6 +213,12 @@ a full-screen destination opened from Main Menu, such as Devices or Flight Revie
 the person in the second seat, such as a guest, a student, or an instructor.
 _Avoid_: passenger, copilot
 
+**Signed IGC file**:
+an IGC file with a signature and a certificate chain in its `G` records. They show that the file is unchanged, and that an official Updraft app wrote it on a phone with a locked bootloader and unchanged Android software.
+
+**Signed text**:
+the lines of an IGC file that its signature covers. Observers and other programs can add other lines after the flight.
+
 **Situation Bar**:
 the fixed Flight View region that normally shows the focused target and is temporarily replaced by the highest-priority warning.
 

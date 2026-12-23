@@ -1,0 +1,15 @@
+[package]
+name = "updraft_igc_signature"
+version = "0.0.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+
+[lints]
+workspace = true
+
+[dependencies]
+base64 = "=0.23.1"
+sha2 = "=0.11.3"
+
+[dev-dependencies]
+insta = "=1.49.0"

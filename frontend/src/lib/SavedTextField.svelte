@@ -12,6 +12,7 @@
     | 'unit'
     | 'placeholder'
     | 'inputmode'
+    | 'maxlength'
     | 'autocapitalize'
     | 'spellcheck'
   > & {

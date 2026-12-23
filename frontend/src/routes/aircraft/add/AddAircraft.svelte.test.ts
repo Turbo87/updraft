@@ -2,7 +2,7 @@ import type { AddAircraftPage } from './draft.svelte.js';
 
 import { describe, expect, it, vi } from 'vitest';
 import { cleanup, render } from 'vitest-browser-svelte';
-import { page } from 'vitest/browser';
+import { page, userEvent } from 'vitest/browser';
 
 import {
   ka8SuggestionsFixture,
@@ -202,6 +202,20 @@ describe('AddAircraft.svelte', () => {
     await field.fill('');
     await button('Skip').click();
     expect(props.onOpen).toHaveBeenCalledTimes(2);
+  });
+
+  it('limits the length of each text', async () => {
+    for (let [addAircraftPage, name, limit] of [
+      ['registration', 'Registration', 100],
+      ['type-name', 'Type', 100],
+      ['competition-id', 'Competition ID', 10],
+    ] as const) {
+      await renderPage(addAircraftPage, { registration: '' });
+      let field = page.getByRole('textbox', { name });
+      await userEvent.type(field, 'A'.repeat(limit + 1));
+      await expect.element(field).toHaveValue('A'.repeat(limit));
+      await cleanup();
+    }
   });
 
   it('flies an aircraft without a preset', async () => {

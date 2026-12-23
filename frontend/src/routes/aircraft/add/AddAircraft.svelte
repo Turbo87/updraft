@@ -6,6 +6,7 @@
 
   import Button from '#lib/Button.svelte';
   import { m } from '#lib/paraglide/messages.js';
+  import { MAX_COMPETITION_ID_LENGTH, MAX_NAME_LENGTH } from '#lib/text-limits.js';
   import TextField from '#lib/TextField.svelte';
   import { comparisonKey } from '../comparison-key.js';
   import { distinctValues } from '../flarmnet-search.svelte.js';
@@ -124,6 +125,7 @@
           label={m.registration_label()}
           placeholder="D-1234"
           hint={known ? m.aircraft_already_listed({ registration: draft.name }) : undefined}
+          maxlength={MAX_NAME_LENGTH}
           autofocus={focusRegistration}
           autocapitalize="characters"
           autocomplete="off"
@@ -197,6 +199,7 @@
       <form onsubmit={submitTypeName}>
         <TextField
           label={m.aircraft_type_label()}
+          maxlength={MAX_NAME_LENGTH}
           autocomplete="off"
           enterkeyhint="next"
           spellcheck={false}
@@ -241,6 +244,7 @@
           <TextField
             label={m.competition_id_label()}
             placeholder="AB"
+            maxlength={MAX_COMPETITION_ID_LENGTH}
             autocapitalize="characters"
             autocomplete="off"
             enterkeyhint="next"

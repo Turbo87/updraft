@@ -51,6 +51,13 @@ describe('PilotScreen.svelte', () => {
     expect(onChange.mock.calls).toEqual([[{ type: 'name', name: null }]]);
   });
 
+  it('limits the name to 100 characters', async () => {
+    await renderScreen();
+
+    await userEvent.type(name, 'a'.repeat(101));
+    await expect.element(name).toHaveValue('a'.repeat(100));
+  });
+
   it('uses the mass unit', async () => {
     let onChange = await renderScreen({}, { ...metricUnits, mass: 'lb' });
 

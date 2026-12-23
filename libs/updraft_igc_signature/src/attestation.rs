@@ -11,6 +11,11 @@ const ROOT_OF_TRUST: TagNumber = TagNumber(704);
 const OS_PATCH_LEVEL: TagNumber = TagNumber(706);
 const ATTESTATION_APPLICATION_ID: TagNumber = TagNumber(709);
 
+/// The attestation challenge with which the app must create each key.
+///
+/// It shows that the key is only for signed IGC files.
+pub const KEY_CHALLENGE: &str = LABEL;
+
 /// The origin of a key that the secure hardware generated. Other keys come from outside of it.
 const GENERATED: u32 = 0;
 
@@ -124,7 +129,7 @@ impl KeyDescription {
         if origin != Some(GENERATED) {
             return Err(AttestationError::Origin);
         }
-        if self.challenge.as_bytes() != LABEL.as_bytes() {
+        if self.challenge.as_bytes() != KEY_CHALLENGE.as_bytes() {
             return Err(AttestationError::Challenge);
         }
         let root_of_trust = find::<RootOfTrust>(&self.hardware_enforced, ROOT_OF_TRUST)?;

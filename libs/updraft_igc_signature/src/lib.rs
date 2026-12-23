@@ -16,6 +16,9 @@
 //! certificates of these keys from Google for some weeks. Older phones have factory keys, and some of
 //! them have leaked.
 //!
+//! [`verify_key()`] checks the certificates of a key that has not signed a file yet. The app must create
+//! each key with the challenge [`KEY_CHALLENGE`].
+//!
 //! The feature `cli` adds the tool `updraft_igc_signature`. It prints if a file is valid, or the first
 //! rule that the file breaks. Its exit code is 0 only for a valid file.
 
@@ -34,11 +37,11 @@ mod test_support;
 mod verify;
 
 pub use app::{ACCEPTED_APPS, AcceptedApp};
-pub use attestation::AttestationError;
+pub use attestation::{AttestationError, KEY_CHALLENGE};
 pub use certificates::CertificateError;
 pub use flight::FlightEnd;
 pub use g_records::g_records;
 pub use revoked_keys::{InvalidRevokedKeys, RevokedKeys};
 pub use signed_file::LineError;
 pub use signed_text::signed_message;
-pub use verify::{VerifiedFile, VerifyError, verify};
+pub use verify::{VerifiedFile, VerifyError, verify, verify_key};

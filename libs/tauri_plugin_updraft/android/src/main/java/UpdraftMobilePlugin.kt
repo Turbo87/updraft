@@ -7,6 +7,7 @@ import android.net.Uri
 import android.provider.OpenableColumns
 import app.tauri.plugin.JSObject
 import android.os.Build
+import android.util.Base64
 import app.tauri.PermissionState
 import app.tauri.annotation.Command
 import app.tauri.annotation.InvokeArg
@@ -15,6 +16,7 @@ import app.tauri.annotation.PermissionCallback
 import app.tauri.annotation.TauriPlugin
 import app.tauri.plugin.Channel
 import app.tauri.plugin.Invoke
+import app.tauri.plugin.JSArray
 import app.tauri.plugin.Plugin
 
 private const val MICROPHONE_ALIAS = "microphone"
@@ -113,6 +115,23 @@ class StartSppAttemptArgs {
 }
 
 @InvokeArg
+class CreateSigningKeyArgs {
+    lateinit var alias: String
+    lateinit var challenge: String
+}
+
+@InvokeArg
+class SigningKeyArgs {
+    lateinit var alias: String
+}
+
+@InvokeArg
+class SignArgs {
+    lateinit var alias: String
+    lateinit var message: String
+}
+
+@InvokeArg
 class CancelSppAttemptArgs {
     var connectionId: Long? = null
 }
@@ -146,6 +165,7 @@ class UpdraftMobilePlugin(activity: Activity) : Plugin(activity) {
      * one context that does too.
      */
     private val application = activity.application
+    private val keystoreThread = KeystoreThread()
 
     @Command
     fun documentDisplayName(invoke: Invoke) {
@@ -326,6 +346,40 @@ class UpdraftMobilePlugin(activity: Activity) : Plugin(activity) {
         }
     }
 
+    /** Resolves without a value when the key exists, which can take about 20 s. */
+    @Command
+    fun createSigningKey(invoke: Invoke) = withKeystore(invoke) {
+        val args = invoke.parseArgs(CreateSigningKeyArgs::class.java)
+        SigningKeys.create(args.alias, args.challenge)
+        null
+    }
+
+    /** Resolves with the certificates in Base64, or without a value if the key does not exist. */
+    @Command
+    fun signingKeyCertificates(invoke: Invoke) = withKeystore(invoke) {
+        val certificates = SigningKeys.certificates(invoke.parseArgs(SigningKeyArgs::class.java).alias)
+        certificates?.let { JSObject().put("certificates", JSArray(it.map(::base64))) }
+    }
+
+    /** Resolves with the signature in Base64, or without a value if the key does not exist. */
+    @Command
+    fun sign(invoke: Invoke) = withKeystore(invoke) {
+        val args = invoke.parseArgs(SignArgs::class.java)
+        SigningKeys.sign(args.alias, args.message)?.let { JSObject().put("signature", base64(it)) }
+    }
+
+    /** Resolves with the aliases of all keys of the app. */
+    @Command
+    fun signingKeyAliases(invoke: Invoke) = withKeystore(invoke) {
+        JSObject().put("aliases", JSArray(SigningKeys.aliases()))
+    }
+
+    @Command
+    fun deleteSigningKey(invoke: Invoke) = withKeystore(invoke) {
+        SigningKeys.delete(invoke.parseArgs(SigningKeyArgs::class.java).alias)
+        null
+    }
+
     @Command
     fun startSppAttempt(invoke: Invoke) {
         if (
@@ -433,6 +487,23 @@ class UpdraftMobilePlugin(activity: Activity) : Plugin(activity) {
             )
         }
     }
+
+    /**
+     * Resolves with the object from [task], or without a value if it returns null.
+     *
+     * Tauri does not catch the exceptions of another thread. Without an answer, the thread in Rust
+     * would wait forever.
+     */
+    private fun withKeystore(invoke: Invoke, task: () -> JSObject?) {
+        keystoreThread.run(task) { result ->
+            result.fold(
+                onSuccess = { if (it == null) invoke.resolve() else invoke.resolve(it) },
+                onFailure = { invoke.reject(it.describe(), "keystoreFailed") }
+            )
+        }
+    }
+
+    private fun base64(bytes: ByteArray): String = Base64.encodeToString(bytes, Base64.NO_WRAP)
 
     private fun currentSourcePermissions(): SourcePermissions = sourcePermissions(
         locationGranted = getPermissionState(LOCATION_ALIAS) == PermissionState.GRANTED,

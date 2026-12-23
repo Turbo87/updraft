@@ -125,6 +125,8 @@ When navigation changes one of the sources in flight, the file continues with th
 The first valid fix has the event `BFIUN`, because Updraft does not know the state of the blind flying
 instruments. `LXUP` records are comments of Updraft. Their times are UTC:
 
+- `LXUPKEY:<ID>` after the header when the file has a [signing key](#signing-key). The ID has 16
+  hexadecimal digits.
 - `LXUPTAKEOFF:<time>` for each confirmed takeoff. A start in the air has none.
 - `LXUPEND:LANDING,<time>` with the time of the landing, `LXUPEND:STOPPED`, or `LXUPEND:LONG PAUSE`.
 
@@ -222,6 +224,32 @@ task counts again. An open file never changes its declaration. Navigation always
 - **Fixed values:** the positions of the takeoff and the landing are zeros, because the task does not
   contain them. The flight date is also zeros, and the task number is `0001`.
 
+## Signing key
+
+This applies only to Android. Each file has a key of its own in the secure hardware of the phone. Google
+certifies the key, the app, and the state of the phone.
+
+Updraft keeps one key ready for the next file, the **waiting key**, because the creation can take about
+20 s. A file takes this key when it starts. Without a valid waiting key, the file has no key, and Updraft
+never adds one later. The waiting key stays when the app exits.
+
+A key is valid when it obeys the rules of the verifier for the certificates at this time. The phone must
+thus have a locked bootloader, unchanged Android software, and certificates from Google that are not
+blocked. Only the official app and debug builds get a valid key.
+
+Updraft creates a key when none waits. It replaces a valid one from another version of the app, and one
+with certificates that expire in less than 1 hour. The old key stays until the new one is ready. When the
+new certificates do not last longer, the old key also stays. Updraft tries this at these times:
+
+- at the app start
+- when the pilot returns to the app
+- when Android confirms the internet access of a network
+- after a file took the key
+- when the last hour of the waiting key begins
+
+The phone gets certificates for about two weeks from Google when it is online. In this time, it can create
+keys offline.
+
 ## Flights page
 
 The Main Menu opens the page at `/flights`.
@@ -261,6 +289,8 @@ writes. On a file system without file locks, it refuses to delete all files.
 
 ## Limits
 
+- After Android closed the window of the app, the app can create no key, although it still writes the
+  files. Only the next flight then gets a key, until the pilot opens the app again.
 - After a stop in flight, a second flight can stay without a file. This occurs when the app starts again
   less than 3 hours after the stop, and the glider is already in the air or takes off in the next minute.
 - After a restart, a stop in the landing roll or in the first 10 s after it counts as a stop in flight,

@@ -35,7 +35,7 @@ pub(crate) fn new_igc_log() -> EnableIgcLog {
 
 /// Returns a writer without an open file.
 pub(crate) fn new_writer(directory: PathBuf) -> IgcLogWriter {
-    assert_ok!(IgcLogWriter::spawn(directory, None, SYNC_INTERVAL))
+    assert_ok!(IgcLogWriter::spawn(directory, None, None, SYNC_INTERVAL))
 }
 
 /// Returns the sentences of a glider in flight, one element for each second after 12:00:00.
@@ -118,7 +118,7 @@ pub(super) fn names(directory: &Path) -> Vec<String> {
     names
 }
 
-fn wait_until(condition: impl Fn() -> bool) {
+pub(super) fn wait_until(condition: impl Fn() -> bool) {
     let deadline = Instant::now() + PATIENCE;
     while !condition() {
         assert!(
@@ -133,7 +133,12 @@ fn wait_until(condition: impl Fn() -> bool) {
 async fn each_flight_gets_a_file_with_its_text() {
     let directory = assert_ok!(tempfile::tempdir());
     let directory = directory.path().join("igc-logs");
-    let writer = assert_ok!(IgcLogWriter::spawn(directory.clone(), None, SYNC_INTERVAL));
+    let writer = assert_ok!(IgcLogWriter::spawn(
+        directory.clone(),
+        None,
+        None,
+        SYNC_INTERVAL
+    ));
     for write in flight().into_iter().chain(flight()) {
         writer.write(write);
     }
@@ -148,7 +153,7 @@ async fn each_flight_gets_a_file_with_its_text() {
 #[test]
 fn open_file_already_has_each_line() {
     let directory = assert_ok!(tempfile::tempdir());
-    let writer = IgcLogWriter::spawn(directory.path().to_owned(), None, SYNC_INTERVAL);
+    let writer = IgcLogWriter::spawn(directory.path().to_owned(), None, None, SYNC_INTERVAL);
     let writer = assert_ok!(writer);
     let mut writes = flight();
     writes.truncate(10);
@@ -168,7 +173,7 @@ fn existing_files_are_never_overwritten() {
     assert_ok!(std::fs::write(directory.path().join(FIRST), "other"));
 
     // The list is older than the file of the other app instance.
-    let created = assert_ok!(create(directory.path(), &flight_start(), Vec::new()));
+    let created = assert_ok!(create(directory.path(), &flight_start(), Vec::new(), None));
 
     let (_, file) = assert_some!(created);
     assert_eq!(file.name, SECOND);
@@ -181,7 +186,12 @@ fn existing_files_are_never_overwritten() {
 fn log_after_the_last_flight_number_is_not_created() {
     let directory = assert_ok!(tempfile::tempdir());
     let names = vec!["2026-01-01-XUP-K7M2QX-99.igc".to_owned()];
-    assert_none!(assert_ok!(create(directory.path(), &flight_start(), names)));
+    assert_none!(assert_ok!(create(
+        directory.path(),
+        &flight_start(),
+        names,
+        None
+    )));
 }
 
 #[test]
@@ -191,7 +201,7 @@ fn flights_are_stored_in_order_when_the_folder_becomes_usable() {
     let folder = directory.path().join("igc-logs");
     // A file with the name of the folder prevents the folder.
     assert_ok!(std::fs::write(&folder, ""));
-    let writer = IgcLogWriter::spawn(folder.clone(), None, Duration::from_millis(50));
+    let writer = IgcLogWriter::spawn(folder.clone(), None, None, Duration::from_millis(50));
     let writer = assert_ok!(writer);
 
     let first = flight();
@@ -283,7 +293,7 @@ fn open_status(name: Option<&str>, write_failed: bool) -> IgcLogStatus {
 #[test]
 fn status_shows_the_open_log() {
     let directory = assert_ok!(tempfile::tempdir());
-    let writer = IgcLogWriter::spawn(directory.path().to_owned(), None, SYNC_INTERVAL);
+    let writer = IgcLogWriter::spawn(directory.path().to_owned(), None, None, SYNC_INTERVAL);
     let writer = assert_ok!(writer);
     let status = writer.status();
     assert_eq!(*status.borrow(), IgcLogStatus::default());
@@ -309,7 +319,7 @@ fn status_shows_a_write_error_until_the_next_success() {
     let folder = directory.path().join("igc-logs");
     // A file with the name of the folder prevents the folder.
     assert_ok!(std::fs::write(&folder, ""));
-    let writer = IgcLogWriter::spawn(folder.clone(), None, Duration::from_millis(50));
+    let writer = IgcLogWriter::spawn(folder.clone(), None, None, Duration::from_millis(50));
     let writer = assert_ok!(writer);
     let status = writer.status();
 
@@ -462,7 +472,7 @@ struct App {
 
 impl App {
     fn start(directory: &Path) -> Self {
-        let (igc_log, writer) = assert_ok!(start(directory.to_owned(), recorder()));
+        let (igc_log, writer) = assert_ok!(start(directory.to_owned(), recorder(), None));
         let mut core = Core::new(SettingsSnapshot::default());
         for write in writes(&mut core, igc_log, 0) {
             writer.write(write);
@@ -592,7 +602,7 @@ async fn quit_ends_the_log_after_the_landing() {
     app.stop(&directory.path().join(FIRST));
     assert!(!read(directory.path(), FIRST).contains("LXUPEND"));
 
-    let (igc_log, writer) = assert_ok!(start(directory.path().to_owned(), recorder()));
+    let (igc_log, writer) = assert_ok!(start(directory.path().to_owned(), recorder(), None));
     let state = StoredState {
         igc_log: Some(igc_log),
         ..StoredState::default()

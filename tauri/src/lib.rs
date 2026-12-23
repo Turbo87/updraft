@@ -180,10 +180,11 @@ fn start_network_reports<R: tauri::Runtime>(
     });
 }
 
-/// Tells the session and the online services that the pilot sees the app again.
+/// Tells the session, the IGC log, and the online services that the pilot sees the app again.
 #[cfg(target_os = "android")]
 fn resume(app: &tauri::AppHandle) {
     resume_session(app.clone());
+    app.state::<igc_log::IgcLogWriter>().resume();
     app.state::<Arc<flarmnet::FlarmnetService>>().check_due();
     app.state::<Arc<ogn::OgnService>>().set_foreground(true);
 }
@@ -236,7 +237,7 @@ fn manage_state<R: tauri::Runtime>(
     let recorder = debug_recording::set_up(app, data_directory)?;
     let (igc_log, write_igc_log): (_, driver::WriteIgcLogFn) =
         if cfg!(any(desktop, target_os = "android")) {
-            let (igc_log, writer) = igc_log::set_up(app, data_directory)?;
+            let (igc_log, writer) = igc_log::set_up(app, data_directory, network.subscribe())?;
             (Some(igc_log), Box::new(move |write| writer.write(write)))
         } else {
             (None, Box::new(|_| {}))

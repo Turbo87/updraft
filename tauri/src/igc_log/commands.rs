@@ -124,7 +124,7 @@ mod tests {
     #[test]
     fn status_is_sent_through_ipc() {
         let directory = assert_ok!(tempfile::tempdir());
-        let writer = IgcLogWriter::spawn(directory.path().to_owned(), None, SYNC_INTERVAL);
+        let writer = IgcLogWriter::spawn(directory.path().to_owned(), None, None, SYNC_INTERVAL);
         let writer = assert_ok!(writer);
         let (sender, messages) = mpsc::channel();
         let app = capture_channels(move |message| drop(sender.send(message)))
@@ -154,7 +154,7 @@ mod tests {
 
     /// Returns an app with the finished log [`FIRST`] and the open log [`SECOND`].
     fn app_with_logs(directory: &Path) -> tauri::App<MockRuntime> {
-        let writer = IgcLogWriter::spawn(directory.to_owned(), None, SYNC_INTERVAL);
+        let writer = IgcLogWriter::spawn(directory.to_owned(), None, None, SYNC_INTERVAL);
         let writer = assert_ok!(writer);
         let app = tauri::test::mock_builder()
             .manage(writer.clone())

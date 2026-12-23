@@ -23,5 +23,8 @@ pnpm-lock.yaml
 # Plugin permission schema, rewritten by the tauri-plugin build script
 /libs/tauri_plugin_updraft/permissions/schemas/
 
+# Google's list of revoked attestation keys, kept byte-exact
+/libs/updraft_igc_signature/revoked-keys.json
+
 # Upstream cheap-ruler test fixture, kept byte-exact
 /libs/updraft_geo/tests/fixtures/cheap_ruler/

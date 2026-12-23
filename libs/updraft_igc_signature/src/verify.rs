@@ -3,7 +3,7 @@ use crate::flight::first_valid_fix;
 use crate::g_records::split_content;
 use crate::signed_file::{LineError, SignedFile};
 use crate::signed_text::signed_message;
-use crate::{AcceptedApp, AttestationError, CertificateError};
+use crate::{AcceptedApp, AttestationError, CertificateError, RevokedKeys};
 use der::referenced::OwnedToRef;
 use p384::ecdsa::signature::Verifier;
 use p384::ecdsa::{DerSignature, VerifyingKey};
@@ -50,14 +50,20 @@ pub enum VerifyError {
 /// [`ACCEPTED_APPS`](crate::ACCEPTED_APPS) for the official apps.
 ///
 /// The certificates must be valid at the time of the first valid fix, and not at the time of the
-/// check. An old file thus stays valid.
+/// check. An old file thus stays valid until Google revokes one of its certificates. Use
+/// [`RevokedKeys::built_in()`] when no newer list is available.
 ///
 /// # Errors
 ///
 /// Returns the first rule that the file breaks.
-pub fn verify(file: &[u8], accepted_apps: &[AcceptedApp]) -> Result<(), VerifyError> {
+pub fn verify(
+    file: &[u8],
+    revoked_keys: &RevokedKeys,
+    accepted_apps: &[AcceptedApp],
+) -> Result<(), VerifyError> {
     let trust = Trust {
         root: &GOOGLE_ROOT,
+        revoked_keys,
         accepted_apps,
     };
     verify_with(file, &trust)
@@ -100,7 +106,7 @@ mod tests {
 
     /// Checks a file of the test app.
     fn check(file: &[u8]) -> Result<(), VerifyError> {
-        verify(file, &[TEST_APP])
+        verify(file, RevokedKeys::built_in(), &[TEST_APP])
     }
 
     #[test]
@@ -177,7 +183,10 @@ mod tests {
     fn official_files_are_not_from_the_test_app() {
         let package = TEST_APP.package.to_owned();
         let error = AttestationError::UnknownApp { package };
-        assert_err_eq!(verify(ONLINE, ACCEPTED_APPS), error.into());
+        assert_err_eq!(
+            verify(ONLINE, RevokedKeys::built_in(), ACCEPTED_APPS),
+            error.into()
+        );
     }
 
     #[test]

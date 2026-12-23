@@ -5,7 +5,7 @@ use crate::attestation::{
     SecurityLevel,
 };
 use crate::certificates::{ChainCertificate, Trust};
-use crate::{AcceptedApp, g_records, signed_message};
+use crate::{AcceptedApp, RevokedKeys, g_records, signed_message};
 use der::asn1::{Any, BitString, OctetString, SetOfVec, UintRef};
 use der::flagset::FlagSet;
 use der::oid::db::rfc5912::{ECDSA_WITH_SHA_256, ECDSA_WITH_SHA_384};
@@ -218,10 +218,11 @@ fn p384_key(byte: u8) -> p384::ecdsa::SigningKey {
     p384::ecdsa::SigningKey::from_slice(&[byte; 48]).unwrap()
 }
 
-/// Trusts this root and [`APP`].
+/// Trusts this root and [`APP`], and uses the built-in list of revoked keys.
 pub fn trust(root: &x509_cert::Certificate) -> Trust<'_> {
     Trust {
         root,
+        revoked_keys: RevokedKeys::built_in(),
         accepted_apps: &[APP],
     }
 }

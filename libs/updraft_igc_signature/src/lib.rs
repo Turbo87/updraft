@@ -21,6 +21,7 @@ mod attestation;
 mod certificates;
 mod flight;
 mod g_records;
+mod revoked_keys;
 mod signed_file;
 mod signed_text;
 #[cfg(test)]
@@ -33,6 +34,7 @@ pub use app::{ACCEPTED_APPS, AcceptedApp};
 pub use attestation::AttestationError;
 pub use certificates::CertificateError;
 pub use g_records::g_records;
+pub use revoked_keys::{InvalidRevokedKeys, RevokedKeys};
 pub use signed_file::LineError;
 pub use signed_text::signed_message;
 pub use verify::{VerifyError, verify};

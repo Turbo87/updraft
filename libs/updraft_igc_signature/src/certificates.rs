@@ -1,7 +1,7 @@
 //! The rules for the certificate chain of a key.
 
 use crate::attestation::{AttestationError, KeyDescription};
-use crate::{AcceptedApp, VerifyError};
+use crate::{AcceptedApp, RevokedKeys, VerifyError};
 use der::asn1::AnyRef;
 use der::oid::AssociatedOid;
 use der::oid::db::rfc5912::{ECDSA_WITH_SHA_256, ECDSA_WITH_SHA_384};
@@ -32,6 +32,7 @@ const KNOWN_EXTENSIONS: [der::oid::ObjectIdentifier; 3] =
 /// What the verifier trusts.
 pub struct Trust<'a> {
     pub root: &'a x509_cert::Certificate,
+    pub revoked_keys: &'a RevokedKeys,
     pub accepted_apps: &'a [AcceptedApp],
 }
 
@@ -42,6 +43,8 @@ pub enum CertificateError {
     Issuer,
     #[error("the signature is not from the issuer")]
     Signature,
+    #[error("Google has revoked the certificate")]
+    Revoked,
     #[error("the certificate was not valid at the time of the first fix")]
     Validity,
     /// An extension is damaged, repeated, or critical and unknown.
@@ -186,6 +189,10 @@ pub fn check_chain(
     for (index, certificate) in chain.iter().enumerate().rev() {
         let result = certificate.check(index, issuer, time);
         result.map_err(|error| error.at(index))?;
+        let serial_number = certificate.content.tbs_certificate().serial_number();
+        if trust.revoked_keys.contains(serial_number) {
+            return Err(CertificateError::Revoked.at(index));
+        }
         issuer = &certificate.content;
     }
     if let Some(certificate) = chain.last() {
@@ -258,6 +265,7 @@ mod tests {
             );
             let trust = Trust {
                 root: &GOOGLE_ROOT,
+                revoked_keys: RevokedKeys::built_in(),
                 accepted_apps: &[TEST_APP],
             };
             assert_ok!(check_chain(&parse(&chain), TIME, &trust));
@@ -308,6 +316,25 @@ mod tests {
         }
         let result = check_chain(&[], TIME, &trust(&root));
         assert_err_eq!(result, AttestationError::Missing.into());
+    }
+
+    #[test]
+    fn rejects_revoked_certificates() {
+        let json = br#"{"entries": {"abcdef0123": {"status": "REVOKED"}}}"#;
+        let revoked_keys = RevokedKeys::from_json(json).unwrap();
+        for index in 0..4 {
+            let mut chain = TestChain::default();
+            chain.certificates[index].serial = vec![0xab, 0xcd, 0xef, 0x01, 0x23];
+            assert_ok!(check(&chain));
+
+            let root = chain.root();
+            let trust = Trust {
+                revoked_keys: &revoked_keys,
+                ..trust(&root)
+            };
+            let result = check_chain(&parse(&chain.sign()), TIME, &trust);
+            assert_err_eq!(result, CertificateError::Revoked.at(index));
+        }
     }
 
     #[test]

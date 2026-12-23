@@ -128,6 +128,16 @@ instruments. `LXUP` records are comments of Updraft. Their times are UTC:
 - `LXUPTAKEOFF:<time>` for each confirmed takeoff. A start in the air has none.
 - `LXUPEND:LANDING,<time>` with the time of the landing, `LXUPEND:STOPPED`, or `LXUPEND:LONG PAUSE`.
 
+### Satellites
+
+On Android, the file has an `F` record with the IDs of the satellites in use at the first fix, at the first
+fix after a [restart](#restart), and every 5 minutes. When no ID is known, for example during a loss of GNSS,
+the record waits for the next fix with an ID. On desktop, the file has no `F` records.
+
+The IDs are 01 to 32 for GPS, and the orbital slot plus 64 for GLONASS. The record does not contain the
+satellites of other systems, because their numbers overlap. It also does not contain a GLONASS satellite
+when Android does not know its slot. `SIU` counts all satellites, so it can be higher than the number of IDs.
+
 ### Loss of GNSS
 
 The next fix is due 1 s after the last one. When it is more than 0.5 s late, GNSS counts as lost. The

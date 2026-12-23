@@ -15,4 +15,4 @@ export.
 - The core passes the samples of the internal barometer only to the IGC log, with
   the times of their measurement. The core converts the internal ellipsoid
   altitude to MSL when the fix arrives. The IGC log gets the fix before this
-  conversion, with its accuracy and its satellite count.
+  conversion, with its accuracy and its used satellites.

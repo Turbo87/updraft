@@ -156,7 +156,7 @@ longitude, UTC time, the time on the `elapsedRealtimeNanos` clock, and a flag fo
 mock locations. Ellipsoid altitude, ground track, ground
 speed, horizontal accuracy, and the used satellites are optional.
 
-Only the [IGC log](../product/igc-log.md#fixes) uses the accuracy, the number of
+Only the [IGC log](../product/igc-log.md#fixes) uses the accuracy, the used
 satellites, the mock flag, and the `elapsedRealtimeNanos` time. Navigation
 therefore accepts mock locations. Debug recordings contain all values.
 

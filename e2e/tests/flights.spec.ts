@@ -10,6 +10,7 @@ const finished: StoredIgcLog = {
   name: '2026-12-22-XUP-K7M2QX-01.igc',
   date: Date.UTC(2026, 11, 22),
   flight: { takeoff: TAKEOFF, duration: 4_380 },
+  signed: false,
 };
 
 test('stops the open log and shows the finished one in the folder', async ({ page, app }) => {
@@ -18,7 +19,11 @@ test('stops the open log and shows the finished one in the folder', async ({ pag
   await expect(page.getByRole('heading', { name: 'No flights yet' })).toBeVisible();
 
   await page.evaluate((takeoff) => {
-    window.__updraftFake!.emitIgcLogStatus({ openLog: { takeoff }, writeFailed: false });
+    window.__updraftFake!.emitIgcLogStatus({
+      openLog: { takeoff },
+      writeFailed: false,
+      missingKey: null,
+    });
   }, TAKEOFF);
   await page.getByRole('button', { name: 'Stop' }).click();
   let confirm = page.getByRole('alertdialog', { name: 'Stop the recording?' });
@@ -29,7 +34,7 @@ test('stops the open log and shows the finished one in the folder', async ({ pag
   await page.evaluate((finished) => {
     let fake = window.__updraftFake!;
     fake.setIgcLogs([finished]);
-    fake.emitIgcLogStatus({ openLog: null, writeFailed: false });
+    fake.emitIgcLogStatus({ openLog: null, writeFailed: false, missingKey: null });
   }, finished);
   await expect(page.getByRole('listitem')).toContainText('1:13 h');
   await page.getByRole('button', { name: 'More actions' }).click();
@@ -45,7 +50,7 @@ test('replays a finished log and deletes it', async ({ page, app }) => {
   await page.evaluate((finished) => {
     let fake = window.__updraftFake!;
     fake.setIgcLogs([finished]);
-    fake.emitIgcLogStatus({ openLog: null, writeFailed: false });
+    fake.emitIgcLogStatus({ openLog: null, writeFailed: false, missingKey: null });
   }, finished);
 
   await page.getByRole('button', { name: 'Replay' }).click();
@@ -76,13 +81,15 @@ test('replays a finished log and deletes it', async ({ page, app }) => {
 test.describe('on Android', () => {
   test.use({ userAgent: 'Mozilla/5.0 (Linux; Android 15; wv) Chrome/140.0' });
 
-  test('shares a log', async ({ page, app }) => {
+  test('marks a signed log and shares it', async ({ page, app }) => {
     await app.open('/menu');
     await app.setInternalGpsStatus({ status: 'locationOff' });
-    await page.evaluate((log) => window.__updraftFake!.setIgcLogs([log]), finished);
+    let signed = { ...finished, signed: true };
+    await page.evaluate((log) => window.__updraftFake!.setIgcLogs([log]), signed);
 
     await page.getByRole('link', { name: 'Flights' }).click();
     await expect(page.getByText('Location is turned off.')).toBeVisible();
+    await expect(page.getByRole('img', { name: 'Signed' })).toBeVisible();
     await page.getByRole('button', { name: 'More actions' }).click();
     await page.getByRole('menuitem', { name: 'Share' }).click();
 

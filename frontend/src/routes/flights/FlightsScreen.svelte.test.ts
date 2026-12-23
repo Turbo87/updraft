@@ -12,17 +12,19 @@ const newer = {
   name: '2026-12-20-XUP-K7M2QX-01.igc',
   date: Date.UTC(2026, 11, 20),
   flight: { takeoff: new Date(2026, 11, 20, 10, 52, 40).getTime(), duration: 24_480 },
+  signed: false,
 };
 const damaged = {
   name: '2026-12-19-XUP-K7M2QX-01.igc',
   date: Date.UTC(2026, 11, 19),
   flight: null,
+  signed: false,
 };
 const openLog = { takeoff: new Date(2026, 11, 22, 11, 42).getTime() };
 
 function screenProps() {
   return {
-    status: { openLog, writeFailed: false },
+    status: { openLog, writeFailed: false, missingKey: null },
     logs: [newer, damaged],
     listFailed: false,
     replaying: false,
@@ -36,7 +38,7 @@ function screenProps() {
   } satisfies ComponentProps<typeof FlightsScreen>;
 }
 
-const closed = { openLog: null, writeFailed: false };
+const closed = { openLog: null, writeFailed: false, missingKey: null };
 const stop = page.getByRole('button', { name: 'Stop', exact: true });
 const dialog = page.getByRole('alertdialog', { name: 'Stop the recording?' });
 
@@ -99,6 +101,19 @@ describe('FlightsScreen.svelte', () => {
     await expect.element(warning).not.toBeInTheDocument();
   });
 
+  it('marks signed logs on Android', async () => {
+    let logs = [{ ...newer, signed: true }, damaged];
+    let { rerender } = await render(FlightsScreen, { ...screenProps(), logs, android: true });
+    let mark = page.getByRole('img', { name: 'Signed' });
+    await expect.element(page.getByRole('listitem').first()).toContainElement(mark.element());
+
+    await rerender({ android: false });
+    await expect.element(mark).not.toBeInTheDocument();
+
+    await rerender({ android: true, logs: [newer, damaged] });
+    await expect.element(mark).not.toBeInTheDocument();
+  });
+
   it('explains that no log is possible without the internal GPS', async () => {
     let props = { ...screenProps(), android: true };
     render(FlightsScreen, { ...props, status: closed, internalGps: { status: 'locationOff' } });
@@ -108,6 +123,21 @@ describe('FlightsScreen.svelte', () => {
     await expect
       .element(notice)
       .toHaveTextContent('Updraft records flights only with the internal GPS.');
+  });
+
+  it.each([
+    ['preparing', 'Preparing to sign flights…'],
+    ['noInternet', 'New flights cannot be signed. Connect to the internet.'],
+    ['revoked', 'Google has blocked the keys of this phone. New flights cannot be signed.'],
+    ['failed', 'This phone cannot sign new flights at the moment.'],
+  ] as const)('explains the missing key: %s', async (missingKey, text) => {
+    let props = { ...screenProps(), android: true };
+    let { rerender } = await render(FlightsScreen, { ...props, status: { ...closed, missingKey } });
+    let notice = page.getByRole('status');
+    await expect.element(notice).toHaveTextContent(text);
+
+    await rerender({ status: closed });
+    await expect.element(notice).not.toBeInTheDocument();
   });
 
   it('replays each finished log', async () => {
@@ -185,7 +215,9 @@ describe('FlightsScreen.svelte', () => {
     await rerender({ status: closed });
     await expect.element(stop).not.toBeInTheDocument();
 
-    await rerender({ status: { openLog: { takeoff: openLog.takeoff + 1 }, writeFailed: false } });
+    await rerender({
+      status: { openLog: { takeoff: openLog.takeoff + 1 }, writeFailed: false, missingKey: null },
+    });
     await expect.element(stop).toBeEnabled();
   });
 
@@ -212,7 +244,9 @@ describe('FlightsScreen.svelte', () => {
     await rerender({ status: closed });
     await expect.element(dialog).not.toBeInTheDocument();
 
-    await rerender({ status: { openLog: { takeoff: openLog.takeoff + 1 }, writeFailed: false } });
+    await rerender({
+      status: { openLog: { takeoff: openLog.takeoff + 1 }, writeFailed: false, missingKey: null },
+    });
     await expect.element(stop).toBeVisible();
     await expect.element(dialog).not.toBeInTheDocument();
   });
@@ -225,7 +259,10 @@ describe('FlightsScreen.svelte', () => {
   });
 
   it.each([openLog, null])('shows a write error with the open log %o', async (openLog) => {
-    render(FlightsScreen, { ...screenProps(), status: { openLog, writeFailed: true } });
+    render(FlightsScreen, {
+      ...screenProps(),
+      status: { openLog, writeFailed: true, missingKey: null },
+    });
 
     await expect
       .element(page.getByRole('alert'))
@@ -252,7 +289,7 @@ describe('FlightsScreen.svelte', () => {
     await rerender({ logs: [], listFailed: false });
     await expect.element(page.getByRole('heading', { name: 'No flights yet' })).toBeVisible();
 
-    await rerender({ status: { openLog, writeFailed: false } });
+    await rerender({ status: { openLog, writeFailed: false, missingKey: null } });
     await expect.element(stop).toBeVisible();
     await expect.element(page.getByText('No flights yet')).not.toBeInTheDocument();
   });

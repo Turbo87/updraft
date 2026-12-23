@@ -310,7 +310,7 @@ it('names the layer in all weather commands', async () => {
 it('sends the commands for the IGC logs', async () => {
   let client = new TauriClient();
   let name = '2026-01-01-XUP-K7M2QX-01.igc';
-  let logs = [{ name, date: 1_767_225_600_000, flight: null }];
+  let logs = [{ name, date: 1_767_225_600_000, flight: null, signed: false }];
   mocks.invoke.mockResolvedValue(undefined).mockResolvedValueOnce(logs);
 
   expect(await client.listIgcLogs()).toEqual(logs);

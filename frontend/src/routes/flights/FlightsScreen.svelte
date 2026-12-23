@@ -23,7 +23,10 @@
     /** The pilot sees a replay. The real flight cannot change now. */
     replaying: boolean;
     locale: string;
-    /** Android has a share sheet and no file manager. An uninstall deletes the logs there. */
+    /**
+     * Android has a share sheet and no file manager. An uninstall deletes the logs there, and only
+     * there the app signs them.
+     */
     android: boolean;
     /** The state of the internal GPS on Android, where only its fixes give a log. */
     internalGps: InternalGpsStatus | null;
@@ -64,6 +67,13 @@
   let deletePending = $state(false);
   let deleteFailed = $state(false);
   let layout = $state<HTMLElement>();
+
+  const missingKeyTexts = {
+    preparing: m.flights_signing_preparing,
+    noInternet: m.flights_signing_no_internet,
+    revoked: m.flights_signing_revoked,
+    failed: m.flights_signing_failed,
+  };
 
   const confirmOpen = $derived(openLog !== null && openLog.takeoff === confirmingLog);
   const stopping = $derived(openLog !== null && openLog.takeoff === stoppingLog);
@@ -160,6 +170,17 @@
 >
   <InternalGpsNotice {internalGps} consequence={m.flights_internal_gps_only()} />
   <div bind:this={layout} class="layout">
+    {#if status.missingKey}
+      <div class="missing-key" role="status">
+        {#if status.missingKey === 'preparing'}
+          <span aria-hidden="true" class="i-mdi-loading spinner"></span>
+        {:else}
+          <span aria-hidden="true" class="i-mdi-shield-off-outline"></span>
+        {/if}
+        <p>{missingKeyTexts[status.missingKey]()}</p>
+      </div>
+    {/if}
+
     {#if openLog}
       <Card error={status.writeFailed}>
         <section aria-labelledby="{id}-recording" class="open-log">
@@ -239,6 +260,18 @@
                       </dt>
                       <dd>{formatDuration(log.flight.duration)}</dd>
                     </div>
+                    {#if android && log.signed}
+                      <div>
+                        <dt class="sr-only">{m.flights_signature()}</dt>
+                        <dd class="signed">
+                          <span
+                            class="i-mdi-shield-check-outline icon"
+                            role="img"
+                            aria-label={m.flights_signed()}
+                          ></span>
+                        </dd>
+                      </div>
+                    {/if}
                   </dl>
                 {:else}
                   <span class="log-date">{fileDate.format(log.date)}</span>
@@ -329,6 +362,20 @@
   dl,
   dd {
     margin: 0;
+  }
+
+  .missing-key {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-2);
+    padding-inline: var(--space-1);
+    color: var(--color-text-muted);
+    font: var(--text-row-detail);
+  }
+
+  .missing-key > span {
+    flex: 0 0 auto;
+    font-size: 1.375rem;
   }
 
   .open-log {
@@ -453,7 +500,8 @@
     white-space: nowrap;
   }
 
-  .log-times dt {
+  .log-times dt,
+  .signed {
     display: inline-flex;
     color: var(--color-text-muted);
     font-size: 1.125rem;

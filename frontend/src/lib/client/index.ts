@@ -207,7 +207,14 @@ export type IgcLogStatus = {
   openLog: { takeoff: number } | null;
   /** The last attempt to store text failed. The app tries again every 10 s. */
   writeFailed: boolean;
+  missingKey: MissingKey | null;
 };
+/**
+ * Why new IGC logs stay unsigned on Android. With `preparing`, the app creates a key for the next log
+ * now. The other values show why the last attempt failed. `revoked` means that Google no longer trusts
+ * the keys of the phone.
+ */
+export type MissingKey = 'preparing' | 'noInternet' | 'revoked' | 'failed';
 export type IgcLogSubscription = { close(): Promise<void> };
 /** An IGC log that the app does not write now. */
 export type StoredIgcLog = {
@@ -219,6 +226,7 @@ export type StoredIgcLog = {
    * unreadable or has no usable time.
    */
   flight: { takeoff: number; duration: number } | null;
+  signed: boolean;
 };
 export type SelectedDataFile = {
   selectionId: string;
@@ -448,8 +456,8 @@ export interface UpdraftClient {
    */
   setDebugAudio(enabled: boolean): Promise<void>;
   /**
-   * Delivers the status of the IGC log now and after each change, also during a replay. Reports
-   * registration failures through `onError`.
+   * Delivers the status of the IGC log now, after each change, and after each signature of a file,
+   * also during a replay. Reports registration failures through `onError`.
    */
   subscribeIgcLogStatus(
     onUpdate: (status: IgcLogStatus) => void,

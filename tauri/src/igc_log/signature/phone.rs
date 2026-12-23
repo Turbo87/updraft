@@ -1,10 +1,12 @@
 //! The keys in the Android Keystore.
 
 use super::{Keystore, Signing};
+use crate::connectivity::NetworkState;
 use anyhow::Context as _;
 use base64::prelude::*;
 use tauri::{AppHandle, Runtime};
 use tauri_plugin_updraft::UpdraftMobileExt as _;
+use tokio::sync::watch;
 use updraft_core::IgcKeyId;
 #[cfg(not(debug_assertions))]
 use updraft_igc_signature::ACCEPTED_APPS as APPS;
@@ -14,13 +16,14 @@ use updraft_igc_signature::{KEY_CHALLENGE, RevokedKeys, verify, verify_key};
 
 impl Signing {
     /// Uses the keys of this phone, with the rules that the verifier has for this build of the app.
-    pub fn on_phone<R: Runtime>(app: AppHandle<R>) -> Self {
+    pub fn on_phone<R: Runtime>(app: AppHandle<R>, network: watch::Receiver<NetworkState>) -> Self {
         Self {
             keystore: Box::new(PhoneKeystore(app)),
             check_key: |certificates, time| {
                 verify_key(certificates, time, RevokedKeys::built_in(), APPS)
             },
             check_file: |file| verify(file, RevokedKeys::built_in(), APPS),
+            network,
         }
     }
 }

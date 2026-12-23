@@ -26,6 +26,7 @@ struct PhoneState {
     is_revoked: bool,
     /// Whether each request fails.
     is_broken: bool,
+    network: watch::Sender<NetworkState>,
     /// The next creation waits until this channel closes.
     pause: Option<mpsc::Receiver<()>>,
     /// The next signature calls this first.
@@ -40,6 +41,7 @@ impl Default for PhoneState {
             validity: 14 * DAY,
             is_revoked: false,
             is_broken: false,
+            network: watch::Sender::new(NetworkState::Validated),
             pause: None,
             before_signature: None,
         }
@@ -61,6 +63,10 @@ impl Phone {
         self.0.lock().unwrap().created
     }
 
+    fn network(&self) -> watch::Sender<NetworkState> {
+        self.0.lock().unwrap().network.clone()
+    }
+
     /// Returns the IDs of all keys on the phone.
     fn keys(&self) -> Vec<String> {
         self.0.lock().unwrap().keys.keys().cloned().collect()
@@ -71,6 +77,7 @@ impl Phone {
             keystore: Box::new(self.clone()),
             check_key: testing::verify_key,
             check_file: testing::verify,
+            network: self.network().subscribe(),
         }
     }
 
@@ -133,6 +140,11 @@ impl Signer {
     fn next_id(&self, old: Option<&str>) -> String {
         wait_until(|| self.waiting_id().is_some_and(|id| Some(&*id) != old));
         assert_some!(self.waiting_id())
+    }
+
+    #[track_caller]
+    fn wait_for_missing_key(&self, expected: Option<MissingKey>) {
+        wait_until(|| self.status.borrow().missing_key == expected);
     }
 
     /// Stops the thread after all commands.
@@ -314,6 +326,8 @@ fn key_of_another_app_version_is_replaced() {
     phone.change(|phone| phone.pause = Some(pause));
     let signer = phone.start(&directory, "1.2.4");
     assert_eq!(signer.next_id(None), old);
+    wait_until(|| phone.0.lock().unwrap().pause.is_none());
+    signer.wait_for_missing_key(None);
     drop(resume);
     let new = signer.next_id(Some(&old));
     wait_until(|| phone.keys() == [new.clone()]);
@@ -332,6 +346,7 @@ fn file_that_starts_during_a_replacement_keeps_the_old_key() {
     let signer = phone.start(&directory, "1.2.4");
     assert_eq!(signer.next_id(None), old);
     assert_some_eq!(fly(&directory, &signer, FIRST), old.clone());
+    signer.wait_for_missing_key(Some(MissingKey::Preparing));
     drop(resume);
     let new = signer.next_id(Some(&old));
     signer.stop();
@@ -373,10 +388,12 @@ fn stored_key_is_not_lost_when_the_keystore_does_not_answer() {
     let signer = phone.start(&directory, VERSION);
     wait_until(|| logs_contain("Could not read the keys for the IGC files"));
     assert_none!(signer.waiting_id());
+    signer.wait_for_missing_key(Some(MissingKey::Failed));
 
     phone.change(|phone| phone.is_broken = false);
     signer.try_again();
     assert_eq!(signer.next_id(None), id);
+    signer.wait_for_missing_key(None);
     assert_eq!(phone.created(), 1);
 }
 
@@ -406,7 +423,7 @@ async fn confirmed_network_starts_a_new_attempt() {
     phone.change(|phone| phone.is_revoked = true);
     let signer = phone.start(&directory, VERSION);
     wait_until(|| phone.created() == 1);
-    let network = watch::Sender::new(NetworkState::Unavailable);
+    let network = phone.network();
     signer.clone().follow_network(network.subscribe());
 
     network.send_replace(NetworkState::Unvalidated);
@@ -416,6 +433,133 @@ async fn confirmed_network_starts_a_new_attempt() {
     phone.change(|phone| phone.is_revoked = false);
     network.send_replace(NetworkState::Validated);
     signer.next_id(None);
+}
+
+#[test]
+fn status_shows_the_creation_of_a_missing_key() {
+    let (phone, directory) = (Phone::default(), assert_ok!(tempfile::tempdir()));
+    let (resume, pause) = mpsc::channel();
+    phone.change(|phone| phone.pause = Some(pause));
+    let signer = phone.start(&directory, VERSION);
+    signer.wait_for_missing_key(Some(MissingKey::Preparing));
+    phone.change(|phone| phone.is_revoked = true);
+    drop(resume);
+    signer.wait_for_missing_key(Some(MissingKey::Revoked));
+
+    let (resume, pause) = mpsc::channel();
+    phone.change(|phone| (phone.is_revoked, phone.pause) = (false, Some(pause)));
+    signer.try_again();
+    signer.wait_for_missing_key(Some(MissingKey::Preparing));
+    drop(resume);
+    signer.wait_for_missing_key(None);
+}
+
+#[test]
+fn status_shows_why_a_key_is_missing() {
+    let (phone, directory) = (Phone::default(), assert_ok!(tempfile::tempdir()));
+    let signer = phone.start(&directory, VERSION);
+    signer.next_id(None);
+    // The file takes the key, and the phone cannot create the next one.
+    phone.change(|phone| phone.is_revoked = true);
+    fly(&directory, &signer, FIRST);
+    signer.wait_for_missing_key(Some(MissingKey::Revoked));
+
+    phone.change(|phone| phone.is_broken = true);
+    for (network, expected) in [
+        (NetworkState::Validated, MissingKey::Failed),
+        (NetworkState::Unavailable, MissingKey::NoInternet),
+        (NetworkState::Unknown, MissingKey::Failed),
+        (NetworkState::Unvalidated, MissingKey::NoInternet),
+    ] {
+        phone.network().send_replace(network);
+        signer.try_again();
+        signer.wait_for_missing_key(Some(expected));
+    }
+
+    // The internet does not help against a revoked key.
+    phone.change(|phone| phone.is_broken = false);
+    signer.try_again();
+    signer.wait_for_missing_key(Some(MissingKey::Revoked));
+
+    phone.change(|phone| phone.is_revoked = false);
+    signer.try_again();
+    signer.wait_for_missing_key(None);
+}
+
+#[tokio::test]
+async fn status_follows_the_network_after_a_failed_attempt() {
+    let (phone, directory) = (Phone::default(), assert_ok!(tempfile::tempdir()));
+    // At the app start, the first attempt can fail before Android reports the network.
+    let network = phone.network();
+    network.send_replace(NetworkState::Unknown);
+    phone.change(|phone| phone.is_broken = true);
+    let signer = phone.start(&directory, VERSION);
+    signer.clone().follow_network(network.subscribe());
+    signer.wait_for_missing_key(Some(MissingKey::Failed));
+
+    network.send_replace(NetworkState::Unavailable);
+    signer.wait_for_missing_key(Some(MissingKey::NoInternet));
+}
+
+#[test]
+fn status_shows_the_missing_key_after_the_waiting_one_expires() {
+    let (phone, directory) = (Phone::default(), assert_ok!(tempfile::tempdir()));
+    // The certificates have full seconds.
+    phone.change(|phone| phone.validity = Duration::from_secs(3));
+    let signer = phone.start(&directory, VERSION);
+    signer.next_id(None);
+    signer.wait_for_missing_key(None);
+
+    phone.change(|phone| phone.is_revoked = true);
+    signer.wait_for_missing_key(Some(MissingKey::Revoked));
+    std::thread::sleep(Duration::from_millis(100));
+    assert_eq!(phone.created(), 2);
+}
+
+#[test]
+fn key_that_expires_during_a_signature_is_missing_after_it() {
+    let (phone, directory) = (Phone::default(), assert_ok!(tempfile::tempdir()));
+    phone.change(|phone| phone.validity = Duration::from_secs(3));
+    let signer = phone.start(&directory, VERSION);
+    signer.next_id(None);
+    let valid_until = assert_some!(lock(&signer.waiting).as_ref()).valid_until;
+    let wait = move || {
+        while UtcDateTime::now() <= valid_until {
+            std::thread::sleep(Duration::from_millis(10));
+        }
+    };
+    unsigned_log(&phone, &directory, FIRST, 1);
+    phone.change(|phone| {
+        phone.is_revoked = true;
+        phone.before_signature = Some(Box::new(wait));
+    });
+
+    signer.sign(directory.path().join(FIRST));
+    signer.wait_for_missing_key(Some(MissingKey::Revoked));
+}
+
+#[test]
+fn status_has_the_open_log_and_the_missing_key() {
+    let (phone, directory) = (Phone::default(), assert_ok!(tempfile::tempdir()));
+    phone.change(|phone| phone.is_broken = true);
+    phone.network().send_replace(NetworkState::Unavailable);
+    let signer = phone.start(&directory, VERSION);
+    signer.wait_for_missing_key(Some(MissingKey::NoInternet));
+
+    let (folder, signing) = (directory.path().to_owned(), Some(signer.clone()));
+    let writer = assert_ok!(IgcLogWriter::spawn(folder, None, signing, SYNC_INTERVAL));
+    writer.write(flight().remove(0));
+    let status = writer.status();
+    wait_until(|| status.borrow().open_log.is_some());
+    insta::assert_json_snapshot!(*status.borrow(), @r#"
+    {
+      "openLog": {
+        "takeoff": 1767268800000
+      },
+      "writeFailed": false,
+      "missingKey": "noInternet"
+    }
+    "#);
 }
 
 /// Returns the text of [`flight()`] in a file with this key.
@@ -448,8 +592,29 @@ fn complete_file_is_replaced_by_its_signed_form() {
 
     let logs = assert_ok!(list_logs(directory.path(), None));
     assert_eq!(assert_some!(&logs[0].flight).duration, 59);
+    assert!(logs[0].signed);
     let replay = assert_ok!(Replay::from_igc(read(directory.path(), FIRST).into_bytes()));
     assert_eq!(replay.warnings(), [""; 0]);
+}
+
+#[tokio::test]
+async fn status_update_follows_each_signature() {
+    let (phone, directory) = (Phone::default(), assert_ok!(tempfile::tempdir()));
+    let signer = phone.start(&directory, VERSION);
+    let id = signer.next_id(None);
+    let path = directory.path().join(FIRST);
+    assert_ok!(std::fs::write(&path, text_with_key(&id)));
+
+    let (folder, signing) = (directory.path().to_owned(), Some(signer.clone()));
+    let writer = assert_ok!(IgcLogWriter::spawn(folder, None, signing, SYNC_INTERVAL));
+    let mut status = writer.status();
+    // The Flights page loads the list for the first status and after each update.
+    let is_signed = || assert_ok!(list_logs(directory.path(), None))[0].signed;
+    assert!(!is_signed());
+    signer.sign(path);
+    let signed = status.wait_for(|_| is_signed());
+    let signed = tokio::time::timeout(Duration::from_secs(5), signed);
+    assert_ok!(assert_ok!(signed.await));
 }
 
 #[test]

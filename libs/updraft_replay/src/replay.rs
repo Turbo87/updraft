@@ -1414,6 +1414,41 @@ mod tests {
     }
 
     #[test]
+    fn maps_a_three_digit_igc_wsp_extension() {
+        let recorders = [
+            ("Example,Recorder", "1.0"),
+            ("Naviter,Oudie N IGC", "3.11.0+3595"),
+            ("Naviter,Oudie N IGC", "3.11.0+3589"),
+            ("Naviter,Oudie N", "2.4.0"),
+        ];
+        let winds = recorders.map(|(recorder, firmware)| {
+            let replay = assert_ok!(Replay::from_igc(format!(
+                "HFDTE040726\n\
+                 HFFTYFRTYPE:{recorder}\n\
+                 HFRFWFIRMWAREVERSION:{firmware}\n\
+                 J020810WDI1113WSP\n\
+                 K134749271014\n\
+                 B1347505200000N00700000EA0304801000\n"
+            )));
+            assert!(replay.warnings().is_empty());
+
+            let wind = first_lxwp0(&replay.events()[0]);
+            let direction = assert_some!(wind.wind_direction).as_degrees();
+            let speed = wind.wind_speed.map_or("-".to_owned(), |speed| {
+                format!("{:.2} km/h", speed.as_kilometers_per_hour())
+            });
+            format!("{recorder} {firmware}: {direction:.0}° {speed}")
+        });
+
+        insta::assert_snapshot!(winds.join("\n"), @r"
+        Example,Recorder 1.0: 271° 0.14 km/h
+        Naviter,Oudie N IGC 3.11.0+3595: 271° 0.14 km/h
+        Naviter,Oudie N IGC 3.11.0+3589: 271° 0.14 km/h
+        Naviter,Oudie N 2.4.0: 271° 0.14 km/h
+        ");
+    }
+
+    #[test]
     fn maps_wve_to_lxwp0_wind_speed() {
         let replay = assert_ok!(Replay::from_igc(
             "HFDTE040726\n\

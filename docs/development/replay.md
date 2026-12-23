@@ -69,6 +69,10 @@ produce replay data. Invalid mapped records and fields produce warnings when a
 usable replay can continue. An extension value of only `?` characters is not
 available. The conversion omits it without a warning.
 
+Naviter recorders with firmware up to `3.11.0+3589` write wind speeds in the
+wrong unit and limit them to 9.99 km/h. The conversion omits these speeds without
+a warning and keeps the wind direction.
+
 When the file does not declare the `GSP` or `TRT` extension, the conversion
 derives the missing ground speed or track. It uses the straight line between the
 valid fix before and the valid fix after, because this direction stays close to

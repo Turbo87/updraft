@@ -219,6 +219,7 @@ export type StoredIgcLog = {
    * unreadable or has no usable time.
    */
   flight: { takeoff: number; duration: number } | null;
+  signed: boolean;
 };
 export type SelectedDataFile = {
   selectionId: string;
@@ -448,8 +449,8 @@ export interface UpdraftClient {
    */
   setDebugAudio(enabled: boolean): Promise<void>;
   /**
-   * Delivers the status of the IGC log now and after each change, also during a replay. Reports
-   * registration failures through `onError`.
+   * Delivers the status of the IGC log now, after each change, and after each signature of a file,
+   * also during a replay. Reports registration failures through `onError`.
    */
   subscribeIgcLogStatus(
     onUpdate: (status: IgcLogStatus) => void,

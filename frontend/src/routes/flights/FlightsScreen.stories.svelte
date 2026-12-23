@@ -14,12 +14,17 @@
     name: `${date}-XUP-K7M2QX-01.igc`,
     date: Date.parse(date),
     flight: { takeoff, duration },
+    signed: false,
   }));
   const damaged = {
     name: '2026-05-23-XUP-K7M2QX-01.igc',
     date: Date.UTC(2026, 4, 23),
     flight: null,
+    signed: false,
   };
+
+  /** The oldest flight is from before the first signatures. */
+  const androidLogs = logs.map((log, index) => ({ ...log, signed: index < 2 }));
 
   type Args = ComponentProps<typeof FlightsScreen>;
 
@@ -44,7 +49,7 @@
       docs: {
         description: {
           component:
-            'The Flights screen lists the IGC logs, newest flight first. The open log has a card of its own with Stop. On Android, a notice explains why the internal GPS does not run, because no log is possible without it. A finished log has Replay directly in its row and the other actions in a menu. All times are local.',
+            'The Flights screen lists the IGC logs, newest flight first. The open log has a card of its own with Stop. On Android, a notice explains why the internal GPS does not run, because no log is possible without it, and a shield marks each signed log. A finished log has Replay directly in its row and the other actions in a menu. All times are local.',
         },
       },
     },
@@ -61,7 +66,7 @@
 <Story name="On the ground" args={{ status: { openLog: null, writeFailed: false } }} {template} />
 <Story name="Write error" args={{ status: { openLog, writeFailed: true } }} {template} />
 <Story name="Replay" args={{ replaying: true }} {template} />
-<Story name="Android" args={{ android: true }} {template} />
+<Story name="Android" args={{ android: true, logs: androidLogs }} {template} />
 <Story
   name="Android without the internal GPS"
   args={{

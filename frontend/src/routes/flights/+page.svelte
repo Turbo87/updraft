@@ -34,7 +34,7 @@
   }
 
   onMount(() => {
-    // The first status arrives at once. Each change can start or end a file.
+    // The first status arrives at once. Each update can start, end, or sign a file.
     let subscription = client.subscribeIgcLogStatus(
       (next) => {
         status = next;

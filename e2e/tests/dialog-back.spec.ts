@@ -65,7 +65,9 @@ test('closes the menu of a flight, and later only the confirmation that it opene
   await page.getByRole('link', { name: 'Flights' }).click();
   await page.evaluate(() => {
     let fake = window.__updraftFake!;
-    fake.setIgcLogs([{ name: '2026-12-22-XUP-K7M2QX-01.igc', date: 0, flight: null }]);
+    fake.setIgcLogs([
+      { name: '2026-12-22-XUP-K7M2QX-01.igc', date: 0, flight: null, signed: false },
+    ]);
     fake.emitIgcLogStatus({ openLog: null, writeFailed: false });
   });
   let openMenu = page.getByRole('button', { name: 'More actions' });

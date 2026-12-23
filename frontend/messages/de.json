@@ -996,6 +996,8 @@
   "flights_recording": "Aufzeichnung läuft",
   "flights_takeoff": "Start",
   "flights_duration": "Dauer",
+  "flights_signature": "Signatur",
+  "flights_signed": "Signiert",
   "flights_stop": "Beenden",
   "flights_stop_confirm_title": "Aufzeichnung beenden?",
   "flights_stop_confirm_hint": "Im Flug wird der Rest dieses Flugs nicht aufgezeichnet. Der nächste Flug bekommt nach einer Landung und einem neuen Start eine neue Datei.",

@@ -448,8 +448,29 @@ fn complete_file_is_replaced_by_its_signed_form() {
 
     let logs = assert_ok!(list_logs(directory.path(), None));
     assert_eq!(assert_some!(&logs[0].flight).duration, 59);
+    assert!(logs[0].signed);
     let replay = assert_ok!(Replay::from_igc(read(directory.path(), FIRST).into_bytes()));
     assert_eq!(replay.warnings(), [""; 0]);
+}
+
+#[tokio::test]
+async fn status_update_follows_each_signature() {
+    let (phone, directory) = (Phone::default(), assert_ok!(tempfile::tempdir()));
+    let signer = phone.start(&directory, VERSION);
+    let id = signer.next_id(None);
+    let path = directory.path().join(FIRST);
+    assert_ok!(std::fs::write(&path, text_with_key(&id)));
+
+    let (folder, signing) = (directory.path().to_owned(), Some(signer.clone()));
+    let writer = assert_ok!(IgcLogWriter::spawn(folder, None, signing, SYNC_INTERVAL));
+    let mut status = writer.status();
+    // The Flights page loads the list for the first status and after each update.
+    let is_signed = || assert_ok!(list_logs(directory.path(), None))[0].signed;
+    assert!(!is_signed());
+    signer.sign(path);
+    let signed = status.wait_for(|_| is_signed());
+    let signed = tokio::time::timeout(Duration::from_secs(5), signed);
+    assert_ok!(assert_ok!(signed.await));
 }
 
 #[test]

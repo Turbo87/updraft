@@ -9,7 +9,7 @@ use updraft_core::StopIgcLog;
 
 pub type IgcLogSubscriptions = StatusChannels<IgcLogStatus>;
 
-/// Sends the status of the IGC log now and after each change.
+/// Sends the status of the IGC log now, after each change, and after each signature of a file.
 #[tauri::command]
 pub fn subscribe_igc_log_status(
     channel: Channel<IgcLogStatus>,

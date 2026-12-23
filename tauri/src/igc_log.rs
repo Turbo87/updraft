@@ -19,7 +19,7 @@ use tempfile::NamedTempFile;
 use tokio::sync::{oneshot, watch};
 use updraft_core::{
     EnableIgcLog, EndLandedIgcLog, IgcFlightTimes, IgcKeyId, IgcLogFile, IgcLogStart, IgcLogWrite,
-    IgcRecorder, IgcSerialId, IgcSource, LastIgcLog, UtcInstant, igc_log_date,
+    IgcRecorder, IgcSerialId, IgcSignatureState, IgcSource, LastIgcLog, UtcInstant, igc_log_date,
 };
 
 pub mod commands;
@@ -227,6 +227,8 @@ pub struct StoredLog {
     pub date: i64,
     /// `None` when the file is unreadable or has no usable fix.
     pub flight: Option<StoredFlight>,
+    /// Whether the file has a signature. The list does not check if it is valid.
+    pub signed: bool,
 }
 
 #[derive(Debug, PartialEq, Eq, Serialize)]
@@ -257,8 +259,14 @@ fn list_logs(directory: &Path, open_log: Option<&str>) -> io::Result<Vec<StoredL
         if !metadata.is_ok_and(|metadata| metadata.is_file() && metadata.len() > 0) {
             continue;
         }
+        // On Windows, the file of another app instance is not readable.
+        let text = std::fs::read(entry.path()).inspect_err(|error| {
+            tracing::debug!(name, %error, "Could not read an IGC log for the list");
+        });
+        let text = text.unwrap_or_default();
         logs.push(StoredLog {
-            flight: stored_flight(&entry.path()),
+            signed: IgcSignatureState::read(&text) == IgcSignatureState::Signed,
+            flight: stored_flight(text),
             date: date.unix_milliseconds(),
             name,
         });
@@ -268,12 +276,8 @@ fn list_logs(directory: &Path, open_log: Option<&str>) -> io::Result<Vec<StoredL
     Ok(logs)
 }
 
-fn stored_flight(path: &Path) -> Option<StoredFlight> {
-    // On Windows, the file of another app instance is not readable.
-    let text = std::fs::read(path).inspect_err(|error| {
-        tracing::debug!(path = %path.display(), %error, "Could not read an IGC log for the list");
-    });
-    let times = IgcFlightTimes::read(text.ok()?)?;
+fn stored_flight(text: Vec<u8>) -> Option<StoredFlight> {
+    let times = IgcFlightTimes::read(text)?;
     Some(StoredFlight {
         takeoff: times.takeoff.unix_milliseconds(),
         duration: times.duration.as_secs(),
@@ -375,7 +379,9 @@ impl IgcLogWriter {
         sync_interval: Duration,
     ) -> io::Result<Self> {
         let (commands, receiver) = mpsc::channel();
-        let (publisher, status) = watch::channel(IgcLogStatus::default());
+        let publisher = signer.as_ref().map(|signer| signer.status.clone());
+        let publisher = publisher.unwrap_or_default();
+        let status = publisher.subscribe();
         let worker = Worker {
             directory: directory.clone(),
             signer: signer.clone(),
@@ -400,7 +406,7 @@ impl IgcLogWriter {
     }
 
     /// Returns the status, which changes when a log starts or ends, or when an attempt to store it
-    /// fails or succeeds again.
+    /// fails or succeeds again. A new signature gives an update without a change.
     pub fn status(&self) -> watch::Receiver<IgcLogStatus> {
         self.status.clone()
     }

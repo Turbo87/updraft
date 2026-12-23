@@ -257,12 +257,14 @@ fn list_has_each_log_of_the_app_with_the_newest_flight_first() {
         "flight": {
           "takeoff": 1767355200000,
           "duration": 59
-        }
+        },
+        "signed": false
       },
       {
         "name": "2026-01-02-XUP-K7M2QX-02.igc",
         "date": 1767312000000,
-        "flight": null
+        "flight": null,
+        "signed": false
       },
       {
         "name": "2026-01-01-XUP-K7M2QX-01.igc",
@@ -270,7 +272,8 @@ fn list_has_each_log_of_the_app_with_the_newest_flight_first() {
         "flight": {
           "takeoff": 1767268800000,
           "duration": 59
-        }
+        },
+        "signed": false
       }
     ]
     "#);

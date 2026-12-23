@@ -5,7 +5,7 @@
 //! passes the path of the file after its end. It never waits, so an error never changes the record of the
 //! flight.
 
-use super::replace_file;
+use super::{IgcLogStatus, replace_file};
 use crate::connectivity::NetworkState;
 use anyhow::Context as _;
 use std::fs::File;
@@ -99,6 +99,8 @@ pub struct Signer {
     waiting: Arc<Mutex<Option<WaitingKey>>>,
     /// The number of files that the thread has not tried to sign yet.
     unsigned: watch::Sender<usize>,
+    /// The status of the IGC log. The thread that stores the files also changes it.
+    pub(super) status: watch::Sender<IgcLogStatus>,
     commands: mpsc::Sender<Command>,
 }
 
@@ -114,12 +116,14 @@ impl Signer {
         let (commands, receiver) = mpsc::channel();
         let waiting = Arc::<Mutex<_>>::default();
         let unsigned = watch::Sender::new(0);
+        let status = watch::Sender::default();
         let worker = Worker {
             signing,
             directory,
             app_version,
             waiting: waiting.clone(),
             unsigned: unsigned.clone(),
+            status: status.clone(),
             failed: Vec::new(),
             is_restored: false,
         };
@@ -130,6 +134,7 @@ impl Signer {
         Ok(Self {
             waiting,
             unsigned,
+            status,
             commands,
         })
     }
@@ -195,6 +200,7 @@ struct Worker {
     app_version: String,
     waiting: Arc<Mutex<Option<WaitingKey>>>,
     unsigned: watch::Sender<usize>,
+    status: watch::Sender<IgcLogStatus>,
     /// The files whose signature failed.
     failed: Vec<PathBuf>,
     /// Whether [`Self::restore()`] was successful.
@@ -285,6 +291,8 @@ impl Worker {
         }
         self.replace_log(path, &file, &signed)?;
         tracing::info!(path = %path.display(), "IGC log signed");
+        // The Flights page loads the list again after each update, also when the status is the same.
+        self.status.send_modify(|_| ());
         Ok(())
     }
 

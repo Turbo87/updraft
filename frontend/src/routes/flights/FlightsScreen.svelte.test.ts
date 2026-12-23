@@ -12,11 +12,13 @@ const newer = {
   name: '2026-12-20-XUP-K7M2QX-01.igc',
   date: Date.UTC(2026, 11, 20),
   flight: { takeoff: new Date(2026, 11, 20, 10, 52, 40).getTime(), duration: 24_480 },
+  signed: false,
 };
 const damaged = {
   name: '2026-12-19-XUP-K7M2QX-01.igc',
   date: Date.UTC(2026, 11, 19),
   flight: null,
+  signed: false,
 };
 const openLog = { takeoff: new Date(2026, 11, 22, 11, 42).getTime() };
 
@@ -97,6 +99,19 @@ describe('FlightsScreen.svelte', () => {
 
     await rerender({ android: false });
     await expect.element(warning).not.toBeInTheDocument();
+  });
+
+  it('marks signed logs on Android', async () => {
+    let logs = [{ ...newer, signed: true }, damaged];
+    let { rerender } = await render(FlightsScreen, { ...screenProps(), logs, android: true });
+    let mark = page.getByRole('img', { name: 'Signed' });
+    await expect.element(page.getByRole('listitem').first()).toContainElement(mark.element());
+
+    await rerender({ android: false });
+    await expect.element(mark).not.toBeInTheDocument();
+
+    await rerender({ android: true, logs: [newer, damaged] });
+    await expect.element(mark).not.toBeInTheDocument();
   });
 
   it('explains that no log is possible without the internal GPS', async () => {

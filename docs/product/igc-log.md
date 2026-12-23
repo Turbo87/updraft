@@ -293,6 +293,8 @@ Share in place of Show in folder. All dates and times are in the time zone of th
 - **Takeoff time:** the first `LXUPTAKEOFF` time, or the first fix when the file has none.
 - **Duration:** the time from the takeoff to the landing in `LXUPEND:LANDING`. Without this landing, it
   goes to the last fix.
+- **Shield:** the file has a [signature](#signature). It appears when the signature is complete, also while
+  the page is open. The page does not check if the signature is still valid. Only Android shows it.
 
 A flight simulator can use any date, so its newest flight can be far down in the list. A file without a
 usable time shows only the UTC date from its name.

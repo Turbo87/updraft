@@ -23,7 +23,10 @@
     /** The pilot sees a replay. The real flight cannot change now. */
     replaying: boolean;
     locale: string;
-    /** Android has a share sheet and no file manager. An uninstall deletes the logs there. */
+    /**
+     * Android has a share sheet and no file manager. An uninstall deletes the logs there, and only
+     * there the app signs them.
+     */
     android: boolean;
     /** The state of the internal GPS on Android, where only its fixes give a log. */
     internalGps: InternalGpsStatus | null;
@@ -239,6 +242,18 @@
                       </dt>
                       <dd>{formatDuration(log.flight.duration)}</dd>
                     </div>
+                    {#if android && log.signed}
+                      <div>
+                        <dt class="sr-only">{m.flights_signature()}</dt>
+                        <dd class="signed">
+                          <span
+                            class="i-mdi-shield-check-outline icon"
+                            role="img"
+                            aria-label={m.flights_signed()}
+                          ></span>
+                        </dd>
+                      </div>
+                    {/if}
                   </dl>
                 {:else}
                   <span class="log-date">{fileDate.format(log.date)}</span>
@@ -453,7 +468,8 @@
     white-space: nowrap;
   }
 
-  .log-times dt {
+  .log-times dt,
+  .signed {
     display: inline-flex;
     color: var(--color-text-muted);
     font-size: 1.125rem;

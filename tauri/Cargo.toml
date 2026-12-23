@@ -44,6 +44,7 @@ updraft_debug_recording = { path = "../libs/updraft_debug_recording" }
 updraft_egm96 = { path = "../libs/updraft_egm96" }
 updraft_flarmnet = { path = "../libs/updraft_flarmnet" }
 updraft_geo = { path = "../libs/updraft_geo" }
+updraft_igc_signature = { path = "../libs/updraft_igc_signature", default-features = false }
 updraft_nmea = { path = "../libs/updraft_nmea" }
 updraft_opera = { path = "../libs/updraft_opera" }
 updraft_replay = { path = "../libs/updraft_replay", default-features = false }
@@ -66,3 +67,4 @@ pcap-file = "=3.0.0"
 tauri = { version = "=2.13.1", features = ["test"] }
 tokio = { version = "=1.54.2", features = ["test-util"] }
 tracing-test = "=0.2.6"
+updraft_igc_signature = { path = "../libs/updraft_igc_signature", default-features = false, features = ["testing"] }

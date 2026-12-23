@@ -12,6 +12,8 @@ default = ["cli"]
 # The command-line tool. Crates that use only the library turn the default
 # features off, so that they do not compile the dependencies of the tool.
 cli = ["dep:anyhow", "dep:clap"]
+# Generated keys for the tests of the app. No other target turns this on.
+testing = []
 
 [[bin]]
 name = "updraft_igc_signature"

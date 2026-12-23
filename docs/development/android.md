@@ -4,8 +4,8 @@ Status: Current behavior
 
 Android is the primary mobile target. The Tauri application uses one Kotlin
 plugin for foreground execution, internal GNSS, the internal barometer,
-Bluetooth SPP, microphone capture, network reports, permissions, and activity
-lifecycle events.
+Bluetooth SPP, microphone capture, network reports, signing keys, permissions, and
+activity lifecycle events.
 
 ## CI build
 
@@ -221,6 +221,24 @@ declares `ACCESS_NETWORK_STATE`, which does not show a prompt.
 
 Android 8 and older cannot report a suspended network. Android 9 and older
 cannot report a blocked network. The plugin then reports these flags as false.
+
+## Signing keys
+
+The plugin creates, uses, lists, and deletes keys in the Android Keystore. Rust
+decides when a key is necessary, and checks it. The keys are P-384 keys in the TEE
+and not in the StrongBox, because the StrongBox supports only P-256.
+
+Android normally creates a key in less than 1 s, but this can take about 20 s when
+the phone must get new certificates from Google. The plugin therefore uses the
+Keystore on a thread of its own, and not on the main thread.
+
+A phone that cannot get these certificates uses its factory key without an error.
+The Keystore also hides some errors. It then returns no certificates, or a list
+without some keys. A key is missing only when the plugin returns no value for this
+key.
+
+A plugin command fails while no activity exists. The app can then neither create nor
+use a key.
 
 ## Activity and screen lifecycle
 

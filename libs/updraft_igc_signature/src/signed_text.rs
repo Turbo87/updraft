@@ -1,8 +1,6 @@
 use sha2::{Digest, Sha384};
 
 /// The name and the version of the signature format.
-///
-/// The challenge of each key is the same text. It shows that the key is for signed IGC files.
 pub const LABEL: &str = "updraft-igc-1";
 
 /// Returns the message that the key of a file signs.

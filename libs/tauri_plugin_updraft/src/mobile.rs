@@ -73,6 +73,38 @@ struct DocumentDisplayName {
     name: Option<String>,
 }
 
+#[derive(Serialize)]
+struct CreateSigningKeyArgs<'a> {
+    alias: &'a str,
+    challenge: &'a str,
+}
+
+#[derive(Serialize)]
+struct SigningKeyArgs<'a> {
+    alias: &'a str,
+}
+
+#[derive(Deserialize)]
+struct SigningKeyCertificates {
+    certificates: Vec<String>,
+}
+
+#[derive(Serialize)]
+struct SignArgs<'a> {
+    alias: &'a str,
+    message: &'a str,
+}
+
+#[derive(Deserialize)]
+struct SignatureOfMessage {
+    signature: String,
+}
+
+#[derive(Deserialize)]
+struct SigningKeyAliases {
+    aliases: Vec<String>,
+}
+
 /// Access to the session controls the Kotlin plugin implements.
 pub struct UpdraftMobile<R: Runtime>(PluginHandle<R>);
 
@@ -277,6 +309,72 @@ impl<R: Runtime> UpdraftMobile<R> {
     pub fn start_barometer(&self, samples: Channel) -> crate::Result<()> {
         self.0
             .run_mobile_plugin("startBarometer", StartBarometerArgs { samples })
+            .map_err(Into::into)
+    }
+
+    /// Creates a P-384 key in the secure hardware of the phone, with certificates from Google.
+    ///
+    /// This normally takes less than 1 s, but it can block for about 20 s. A phone that cannot get the
+    /// certificates can use its factory key without an error, so the caller must check the
+    /// [certificates](Self::signing_key_certificates()).
+    ///
+    /// # Errors
+    ///
+    /// Fails if the phone cannot create the key, or if no activity exists.
+    pub fn create_signing_key(&self, alias: &str, challenge: &str) -> crate::Result<()> {
+        let args = CreateSigningKeyArgs { alias, challenge };
+        self.0
+            .run_mobile_plugin("createSigningKey", args)
+            .map_err(Into::into)
+    }
+
+    /// Returns the certificates of a key in DER form as Base64, from the one of the key to the root.
+    ///
+    /// Returns `None` if the key does not exist.
+    ///
+    /// # Errors
+    ///
+    /// Fails if the keystore cannot answer, or if no activity exists.
+    pub fn signing_key_certificates(&self, alias: &str) -> crate::Result<Option<Vec<String>>> {
+        let args = SigningKeyArgs { alias };
+        let result: Option<SigningKeyCertificates> =
+            self.0.run_mobile_plugin("signingKeyCertificates", args)?;
+        Ok(result.map(|it| it.certificates))
+    }
+
+    /// Returns the ECDSA signature of a message with SHA-384, in DER form as Base64.
+    ///
+    /// Returns `None` if the key does not exist.
+    ///
+    /// # Errors
+    ///
+    /// Fails if the keystore cannot answer, or if no activity exists.
+    pub fn sign(&self, alias: &str, message: &str) -> crate::Result<Option<String>> {
+        let args = SignArgs { alias, message };
+        let result: Option<SignatureOfMessage> = self.0.run_mobile_plugin("sign", args)?;
+        Ok(result.map(|it| it.signature))
+    }
+
+    /// Returns the aliases of all keys of the app.
+    ///
+    /// Android hides some errors of the keystore, so a key can exist although its alias is missing.
+    ///
+    /// # Errors
+    ///
+    /// Fails if the keystore cannot answer, or if no activity exists.
+    pub fn signing_key_aliases(&self) -> crate::Result<Vec<String>> {
+        let result: SigningKeyAliases = self.0.run_mobile_plugin("signingKeyAliases", ())?;
+        Ok(result.aliases)
+    }
+
+    /// Deletes a key. A missing key is no error.
+    ///
+    /// # Errors
+    ///
+    /// Fails if the keystore cannot answer, or if no activity exists.
+    pub fn delete_signing_key(&self, alias: &str) -> crate::Result<()> {
+        self.0
+            .run_mobile_plugin("deleteSigningKey", SigningKeyArgs { alias })
             .map_err(Into::into)
     }
 

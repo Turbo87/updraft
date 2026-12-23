@@ -1,6 +1,7 @@
 //! The name and the text of an IGC file.
 
 use super::satellites::SatelliteIds;
+use super::signature::IgcKeyId;
 use crate::ownship::{Selected, SourceId};
 use crate::{Aircraft, NavigationTarget, Pilot, Task, TaskPoint, UtcInstant};
 use igcfile::{
@@ -22,6 +23,12 @@ const MAX_FLIGHT_NUMBER: u8 = 99;
 
 /// The highest number of turnpoints that a declaration can contain.
 const MAX_TURNPOINTS: usize = 99;
+
+/// The highest number of characters of a name or another text in a line.
+///
+/// Some programs read a line of more than 999 bytes as two lines, and a signed file with such a line is
+/// not valid. A character has at most 4 bytes.
+const MAX_TEXT_LENGTH: usize = 100;
 
 /// The latitudes in degrees that a `B` record can contain.
 const LATITUDES: std::ops::RangeInclusive<f64> = -90. ..=90.;
@@ -222,9 +229,13 @@ impl IgcLogStart {
 
     /// Returns the file with the next flight number of the day.
     ///
-    /// `existing` has the names of all files in the folder. Returns `None` when the day already has
-    /// the flight number 99.
-    pub fn file<'a>(&self, existing: impl IntoIterator<Item = &'a str>) -> Option<IgcLogFile> {
+    /// `existing` has the names of all files in the folder. `key` signs the file after its end. Returns
+    /// `None` when the day already has the flight number 99.
+    pub fn file<'a>(
+        &self,
+        existing: impl IntoIterator<Item = &'a str>,
+        key: Option<&IgcKeyId>,
+    ) -> Option<IgcLogFile> {
         let serial_id = &self.recorder.serial_id;
         let today = self.date.to_string();
         let logs = existing.into_iter();
@@ -247,9 +258,10 @@ impl IgcLogStart {
         let header = header(flight_date, &self.names, &self.recorder);
         records.extend(header.map(Record::H));
         records.push(Record::I(extension_layout()));
+        let key_line = key.map(IgcKeyId::line).unwrap_or_default();
         Some(IgcLogFile {
             name: format!("{today}-XUP-{}-{flight_number:02}.igc", serial_id.as_str()),
-            text: write(&records) + &self.records,
+            text: write(&records) + &key_line + &self.records,
         })
     }
 }
@@ -356,11 +368,15 @@ fn declared_point(point: &TaskPoint) -> Option<igcfile::TaskPoint> {
     })
 }
 
-/// Replaces the characters that end a line in some programs, because the rest of the text can then
-/// be a false record.
+/// Cuts the text to [`MAX_TEXT_LENGTH`].
+///
+/// This also replaces the characters that end a line in some programs, because the rest of the text can
+/// then be a false record.
 fn text(text: &str) -> Text {
     let ends_line = |it: char| it.is_control() || matches!(it, '\u{2028}' | '\u{2029}');
-    let text = text.replace(ends_line, " ");
+    let characters = text.chars().take(MAX_TEXT_LENGTH);
+    let characters = characters.map(|it| if ends_line(it) { ' ' } else { it });
+    let text: String = characters.collect();
     Text::from_bytes(text).expect("the text has no control characters")
 }
 
@@ -658,7 +674,7 @@ mod tests {
     #[test]
     fn flight_number_follows_the_highest_one_of_the_day() {
         let name = |existing: &[&str]| {
-            let file = start("1.2.3").file(existing.iter().copied());
+            let file = start("1.2.3").file(existing.iter().copied(), None);
             file.map(|file| file.name)
         };
         let expected = |number: u8| format!("2026-01-01-XUP-K7M2QX-{number:02}.igc");
@@ -810,7 +826,9 @@ mod tests {
                 receiver: "Qualcomm GNSS GEN9".to_owned(),
                 barometer: barometer.map(str::to_owned),
             };
-            assert_some!(start.file([])).text.replace("\r\n", "\n")
+            assert_some!(start.file([], None))
+                .text
+                .replace("\r\n", "\n")
         };
 
         insta::assert_snapshot!(text(None), @"
@@ -845,6 +863,17 @@ mod tests {
     }
 
     #[test]
+    fn key_id_follows_the_layout_of_the_fixes() {
+        let start = start("1.2.3");
+        let key = IgcKeyId::from_random(0xab);
+        let without_key = assert_some!(start.file([], None)).text;
+        let with_key = assert_some!(start.file([], Some(&key))).text;
+        let line = "LXUPKEY:00000000000000ab\r\n";
+        assert_eq!(with_key, without_key + line);
+        assert!(with_key.contains(&format!("4446TDS\r\n{line}")));
+    }
+
+    #[test]
     fn text_cannot_add_a_line() {
         let text = "1\r\n2\u{85}3\u{2028}4\u{2029}5";
         let names = HeaderNames {
@@ -862,7 +891,7 @@ mod tests {
             receiver: text.to_owned(),
             barometer: Some(text.to_owned()),
         };
-        let file = assert_some!(start.file([]));
+        let file = assert_some!(start.file([], None));
 
         let lines = file.text.split("\r\n");
         let lines: Vec<_> = lines.filter(|line| line.contains('5')).collect();
@@ -876,6 +905,39 @@ mod tests {
         HFPRSPRESSALTSENSOR:1  2 3 4 5
         HFCIDCOMPETITIONID:1  2 3 4 5
         ");
+    }
+
+    #[test]
+    fn long_text_is_cut_after_100_characters() {
+        let text = |length| "ü".repeat(length);
+        let names = HeaderNames {
+            pilot: text(100),
+            aircraft_type: text(101),
+            registration: text(1_000),
+            competition_id: Some(text(1_000)),
+        };
+        let start = IgcLogStart {
+            names,
+            ..start("1.2.3")
+        };
+        let file = assert_some!(start.file([], None));
+        for line in [
+            "PLTPILOT",
+            "GTYGLIDERTYPE",
+            "GIDGLIDERID",
+            "CIDCOMPETITIONID",
+        ] {
+            let line = format!("\r\nHF{line}:{}\r\n", text(100));
+            assert!(file.text.contains(&line), "{line}");
+        }
+
+        let mut task = task(2);
+        let NavigationTarget::Waypoint { name, .. } = &mut task.points[0].target else {
+            panic!("the point should be a waypoint");
+        };
+        *name = text(101);
+        let point = format!("C0000000N00000000E{}", text(100));
+        assert_some_eq!(declaration(&task, UTC).lines().nth(2), point);
     }
 
     #[test]

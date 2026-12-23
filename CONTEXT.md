@@ -258,6 +258,9 @@ _Avoid_: TE vario
 **Vertical speed**:
 the rate of altitude change without energy compensation. Also called uncompensated vario.
 
+**Waiting key**:
+the key in the secure hardware of the phone that signs the next IGC file. Updraft creates it before the flight, because this can take about 20 s.
+
 **Water dump**:
 the estimated reduction of the water in the tanks while the pilot dumps it in flight. Updraft does not control the valves.
 

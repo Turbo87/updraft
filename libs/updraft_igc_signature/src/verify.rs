@@ -28,7 +28,7 @@ pub struct VerifiedFile {
     pub end: Option<FlightEnd>,
 }
 
-/// The first rule that a file breaks.
+/// The first rule that a file or a key breaks.
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum VerifyError {
     /// The file has no `G` record.
@@ -40,8 +40,8 @@ pub enum VerifyError {
     #[error("the `G` records are not valid Base64")]
     Base64,
     /// The `G` records do not contain a signature and at least one certificate, or they contain other
-    /// bytes.
-    #[error("the `G` records do not contain a signature with certificates")]
+    /// bytes. For a key, a certificate is not readable, or there is none.
+    #[error("the signature or its certificates are missing or damaged")]
     Content,
     /// The first certificate is not for a key on the curve P-384.
     #[error("the key of the file is not a P-384 key")]
@@ -88,13 +88,11 @@ pub fn verify(
     verify_with(file, &trust)
 }
 
-fn verify_with(file: &[u8], trust: &Trust<'_>) -> Result<VerifiedFile, VerifyError> {
+pub fn verify_with(file: &[u8], trust: &Trust<'_>) -> Result<VerifiedFile, VerifyError> {
     let file = SignedFile::parse(file)?;
     let content = split_content(&file.content);
-    let (signature, chain) = content.map_err(|_| VerifyError::Content)?;
-    let chain = chain.into_iter().map(ChainCertificate::from_der);
-    let chain = chain.collect::<Result<Vec<_>, _>>();
-    let chain = chain.map_err(|_| VerifyError::Content)?;
+    let (signature, certificates) = content.map_err(|_| VerifyError::Content)?;
+    let chain = parse_chain(&certificates)?;
     let leaf = chain.first().ok_or(VerifyError::Content)?;
     check_signature(&leaf.content, file.text, signature)?;
     let flight = Flight::read(file.text).ok_or(VerifyError::NoValidFix)?;
@@ -108,6 +106,59 @@ fn verify_with(file: &[u8], trust: &Trust<'_>) -> Result<VerifiedFile, VerifyErr
     })
 }
 
+/// Checks the certificates of a key before it signs a file.
+///
+/// `certificates` has the certificates in DER form, as in [`g_records()`](crate::g_records()). They must
+/// obey all rules for the certificates of a file, but they must be valid at `time`, because no fix
+/// exists yet. This does not check that the key can sign.
+///
+/// Returns the time at which the first certificate expires.
+///
+/// # Errors
+///
+/// Returns the first rule that the key breaks. This is [`VerifyError::Content`] when a certificate is
+/// not readable or when there is none. When Google has blocked the key, this is
+/// [`VerifyError::Certificate`] with [`CertificateError::Revoked`].
+pub fn verify_key(
+    certificates: &[impl AsRef<[u8]>],
+    time: UtcDateTime,
+    revoked_keys: &RevokedKeys,
+    accepted_apps: &[AcceptedApp],
+) -> Result<UtcDateTime, VerifyError> {
+    let trust = Trust {
+        root: &GOOGLE_ROOT,
+        revoked_keys,
+        accepted_apps,
+    };
+    verify_key_with(certificates, time, &trust)
+}
+
+pub fn verify_key_with(
+    certificates: &[impl AsRef<[u8]>],
+    time: UtcDateTime,
+    trust: &Trust<'_>,
+) -> Result<UtcDateTime, VerifyError> {
+    let chain = parse_chain(certificates)?;
+    let leaf = chain.first().ok_or(VerifyError::Content)?;
+    signing_key(&leaf.content)?;
+    check_chain(&chain, time, trust)?;
+    let ends = chain.iter().map(ChainCertificate::valid_until);
+    ends.min().ok_or(VerifyError::Content)
+}
+
+fn parse_chain(
+    certificates: &[impl AsRef<[u8]>],
+) -> Result<Vec<ChainCertificate<'_>>, VerifyError> {
+    let certificates = certificates.iter().map(AsRef::as_ref);
+    let chain: Result<_, _> = certificates.map(ChainCertificate::from_der).collect();
+    chain.map_err(|_| VerifyError::Content)
+}
+
+fn signing_key(certificate: &Certificate) -> Result<VerifyingKey, VerifyError> {
+    let key = certificate.tbs_certificate().subject_public_key_info();
+    VerifyingKey::try_from(key.owned_to_ref()).map_err(|_| VerifyError::KeyCurve)
+}
+
 /// Checks the signature of the text with the key of a certificate.
 fn check_signature(
     certificate: &Certificate,
@@ -115,10 +166,9 @@ fn check_signature(
     signature: &[u8],
 ) -> Result<(), VerifyError> {
     let signature = DerSignature::from_bytes(signature).map_err(|_| VerifyError::Content)?;
-    let key = certificate.tbs_certificate().subject_public_key_info();
-    let key = VerifyingKey::try_from(key.owned_to_ref()).map_err(|_| VerifyError::KeyCurve)?;
     let message = signed_message(text);
-    key.verify(message.as_bytes(), &signature)
+    signing_key(certificate)?
+        .verify(message.as_bytes(), &signature)
         .map_err(|_| VerifyError::Signature)
 }
 
@@ -126,10 +176,16 @@ fn check_signature(
 mod tests {
     use super::*;
     use crate::g_records;
-    use crate::test_chain::{TestChain, trust};
-    use crate::test_support::{OFFLINE, ONLINE, TEST_APP, split_at_g_records};
+    use crate::test_chain::{TestChain, TestKey, trust};
+    use crate::test_support::{
+        OFFLINE, ONLINE, ONLINE_CHAIN, TEST_APP, certificates, split_at_g_records,
+    };
     use claims::{assert_err, assert_err_eq, assert_ok, assert_ok_eq};
+    use time::Duration;
     use time::macros::utc_datetime;
+
+    /// A time at which the certificates of all test keys are valid.
+    const TIME: UtcDateTime = utc_datetime!(2026-12-23 12:00);
 
     /// Checks a file of the test app.
     fn check(file: &[u8]) -> Result<VerifiedFile, VerifyError> {
@@ -240,6 +296,51 @@ mod tests {
         assert_err_eq!(check("191226", ["235958", "235959"]), error);
         assert_err_eq!(check("231226", ["235959", "000001"]), error);
         assert_err_eq!(check("231296", ["120000", "120001"]), error);
+    }
+
+    #[test]
+    fn a_real_key_is_valid_until_its_first_certificate_expires() {
+        let mut chain = certificates(ONLINE_CHAIN);
+        chain.pop();
+        let check = |time| verify_key(&chain, time, RevokedKeys::built_in(), &[TEST_APP]);
+
+        let end = utc_datetime!(2027-01-03 22:20:50);
+        assert_ok_eq!(check(TIME), end);
+        assert_ok_eq!(check(end), end);
+        let error = CertificateError::Validity;
+        let error = VerifyError::Certificate { number: 2, error };
+        assert_err_eq!(check(end + Duration::SECOND), error);
+    }
+
+    #[test]
+    fn a_key_obeys_the_rules_for_the_certificates_of_a_file() {
+        let chain = TestChain::default();
+        let root = chain.root();
+        assert_ok!(verify_key_with(&chain.sign(), TIME, &trust(&root)));
+
+        let revoked_keys = RevokedKeys::from_json(br#"{"entries": {"2": {}}}"#).unwrap();
+        let trust = Trust {
+            revoked_keys: &revoked_keys,
+            ..trust(&root)
+        };
+        let error = CertificateError::Revoked;
+        let error = VerifyError::Certificate { number: 2, error };
+        assert_err_eq!(verify_key_with(&chain.sign(), TIME, &trust), error);
+    }
+
+    #[test]
+    fn a_key_needs_the_curve_p384_and_readable_certificates() {
+        let mut chain = TestChain::default();
+        let root = chain.root();
+        let certificates = chain.sign();
+        chain.certificates[0].key = TestKey::P256(1);
+        let result = verify_key_with(&chain.sign(), TIME, &trust(&root));
+        assert_err_eq!(result, VerifyError::KeyCurve);
+
+        for certificates in [&[], &[vec![0]][..], &[certificates[0].clone(), vec![0]]] {
+            let result = verify_key_with(certificates, TIME, &trust(&root));
+            assert_err_eq!(result, VerifyError::Content);
+        }
     }
 
     #[test]

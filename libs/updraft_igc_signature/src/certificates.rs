@@ -45,7 +45,9 @@ pub enum CertificateError {
     Signature,
     #[error("Google has revoked the certificate")]
     Revoked,
-    #[error("the certificate was not valid at the time of the first fix")]
+    /// For a file, this is the time of its first valid fix. For a key without a file, it is the time of
+    /// the check.
+    #[error("the certificate was not valid at the time of its use")]
     Validity,
     /// An extension is damaged, repeated, or critical and unknown.
     #[error("the certificate has an extension that is not valid")]
@@ -86,6 +88,13 @@ impl<'a> ChainCertificate<'a> {
         let mut elements = SliceReader::new(AnyRef::from_der(der)?.value())?;
         let signed = elements.tlv_bytes()?;
         Ok(Self { signed, content })
+    }
+
+    /// Returns the last second in which the certificate is valid.
+    pub fn valid_until(&self) -> UtcDateTime {
+        let end = self.content.tbs_certificate().validity().not_after;
+        let end = UtcDateTime::from_unix_timestamp(end.to_unix_duration().as_secs() as i64);
+        end.expect("a certificate has a year up to 9999")
     }
 
     /// Checks the issuer, the signature, the validity period, and the extensions.
@@ -214,7 +223,7 @@ mod tests {
     use super::*;
     use crate::test_chain::{
         TestCertificate, TestChain, TestKey, VALIDITY, attestation, constraints, key_description,
-        octets, parse, trust, usage,
+        octets, parse, trust, usage, validity,
     };
     use crate::test_support::{
         OFFLINE_CHAIN, ONLINE_CHAIN, TEST_APP, assert_no_panic, certificates,
@@ -340,15 +349,16 @@ mod tests {
     #[test]
     fn needs_certificates_that_are_valid_at_the_time() {
         let [start, end] = VALIDITY;
-        for validity in [
+        for times in [
             [start, "2026-12-23T11:59:59Z"],
             ["2026-12-23T12:00:01Z", end],
         ] {
-            assert_error_at_each_position(CertificateError::Validity, |it| it.validity = validity);
+            let error = CertificateError::Validity;
+            assert_error_at_each_position(error, |it| it.validity = validity(times));
         }
 
         let mut chain = TestChain::default();
-        chain.certificates[0].validity = ["2026-12-23T12:00:00Z"; 2];
+        chain.certificates[0].validity = validity(["2026-12-23T12:00:00Z"; 2]);
         assert_ok!(check(&chain));
     }
 

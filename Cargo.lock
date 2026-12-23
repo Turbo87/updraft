@@ -5960,6 +5960,7 @@ dependencies = [
  "updraft_egm96",
  "updraft_flarmnet",
  "updraft_geo",
+ "updraft_igc_signature",
  "updraft_nmea",
  "updraft_opera",
  "updraft_replay",

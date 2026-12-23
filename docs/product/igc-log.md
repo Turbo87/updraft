@@ -11,8 +11,8 @@ platform:
 - **Desktop:** the file has the position data and the pressure altitude of the
   [sources](flight-data.md#sources-and-priority) that navigation selects. They can be different devices.
 
-Updraft never deletes these files automatically. The files are not signed. They are in the folder
-`igc-logs`. On desktop, this folder is in the application data directory. On Android, it is in the folder
+Updraft never deletes these files automatically. On Android, it [signs](#signature) each file after its
+end. The files are in the folder `igc-logs`. On desktop, this folder is in the application data directory. On Android, it is in the folder
 `no_backup`, so a backup does not contain the files. The [Flights page](#flights-page) lists them.
 
 The IGC log is separate from the [flight recording](flight-recording.md), which Updraft keeps only for
@@ -125,6 +125,8 @@ When navigation changes one of the sources in flight, the file continues with th
 The first valid fix has the event `BFIUN`, because Updraft does not know the state of the blind flying
 instruments. `LXUP` records are comments of Updraft. Their times are UTC:
 
+- `LXUPKEY:<ID>` after the header when the file has a [signing key](#key). The ID has 16
+  hexadecimal digits.
 - `LXUPTAKEOFF:<time>` for each confirmed takeoff. A start in the air has none.
 - `LXUPEND:LANDING,<time>` with the time of the landing, `LXUPEND:STOPPED`, or `LXUPEND:LONG PAUSE`.
 
@@ -191,6 +193,9 @@ only the next file:
 - **`ALP`:** `NIL` on a phone without a barometer, because the file has no pressure altitude. Otherwise
   `ISA`.
 
+Updraft cuts each of these texts, and the names of the [task](#task) points, after 100 characters. Some
+programs read a very long line as two lines.
+
 The other lines stay, with an empty value, when Updraft does not know the value. The example aircraft gives
 an empty type and registration. The file still has a competition ID that the pilot entered for it. The line
 for the second person is always empty, because Updraft stores no name for this person.
@@ -218,6 +223,56 @@ task counts again. An open file never changes its declaration. Navigation always
   recorders do not write them, and programs would show them as a part of the name.
 - **Fixed values:** the positions of the takeoff and the landing are zeros, because the task does not
   contain them. The flight date is also zeros, and the task number is `0001`.
+
+## Signature
+
+Updraft signs the files only on Android. The signature shows if a file is unchanged. It also shows if an
+official Updraft app wrote the file on a phone with a locked bootloader and unchanged Android software.
+The tool `updraft_igc_signature` checks this. No contest accepts these files yet.
+
+Updraft signs a file once, after its [end](#end). A file that the pilot stopped in flight also gets a
+signature, and its line `LXUPEND:STOPPED` shows the stop. In the same step, the header line
+`HFFRSSECURITY SUSPECT: NOT SIGNED` changes to `HFFRSSECURITY OK`, and the `G` records with the signature
+and the certificates follow the last line. Updraft checks the signed file with the rules of the verifier
+before it replaces the old one. When this check fails or the key is lost, the file stays unsigned.
+
+A crash, a quit, or an error of the phone can prevent the signature. Updraft then tries again at the next
+app start, when the pilot returns to the app, and when Android confirms the internet access of a network.
+
+A signature never delays the record of the flight. At a [quit](#quit), Updraft waits at most 2 s for the
+last lines and the signature together.
+
+The signature does not cover `HO`, `M`, and `N` lines, and `L` lines of other programs. Observers and
+programs can thus add such lines after the flight, but not change the others.
+
+### Key
+
+Each file has a key of its own in the secure hardware of the phone. Google certifies the key, the app, and
+the state of the phone.
+
+Updraft keeps one key ready for the next file, the **waiting key**, because the creation can take about
+20 s. A file takes this key when it starts. Without a valid waiting key, the file has no key, and Updraft
+never adds one later. The waiting key stays when the app exits.
+
+A key is valid when it obeys the rules of the verifier for the certificates at this time. The phone must
+thus have a locked bootloader, unchanged Android software, and certificates from Google that are not
+blocked. Only the official app and debug builds get a valid key.
+
+Updraft creates a key when none waits. It replaces a valid one from another version of the app, and one
+with certificates that expire in less than 1 hour. The old key stays until the new one is ready. It also
+stays when Google supplies no certificates that last longer. Updraft tries this at these times:
+
+- at the app start
+- when the pilot returns to the app
+- when Android confirms the internet access of a network
+- after a file took the key
+- when the last hour of the waiting key begins
+
+At the app start, Updraft deletes each key that is not the waiting key and that belongs to no unsigned
+file. When it cannot read the folder or one of the files, it deletes no key.
+
+The phone gets certificates for about two weeks from Google when it is online. In this time, it can create
+keys offline.
 
 ## Flights page
 
@@ -254,10 +309,18 @@ a file without a usable time, because the replay accepts more files than the lis
 
 Delete asks for a confirmation and removes the file from the device. It is also available during a replay,
 and a replay of the file continues. Updraft refuses to delete a file that it or another app instance still
-writes. On a file system without file locks, it refuses to delete all files.
+writes or signs. On a file system without file locks, it refuses to delete all files.
 
 ## Limits
 
+- After Android closed the window of the app, the app can neither create a key nor sign, although it still
+  writes the files. Only the next flight then gets a key, until the pilot opens the app again.
+- No line of a signed file proves that the file has the complete flight, and the clock of the phone proves
+  no time. Android and not the secure hardware supplies the name of the app, so an attacker can falsify it
+  on a phone with a known security hole.
+- A signed file shows the exact Android version of the phone. The certificates also connect the files of
+  one app installation for about two weeks, but the serial ID already does this.
+- The files of debug builds have a signature, but the verifier rejects them.
 - After a stop in flight, a second flight can stay without a file. This occurs when the app starts again
   less than 3 hours after the stop, and the glider is already in the air or takes off in the next minute.
 - After a restart, a stop in the landing roll or in the first 10 s after it counts as a stop in flight,

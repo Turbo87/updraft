@@ -131,7 +131,7 @@ mod tests {
             source: IgcSource::Navigation,
         };
         let start = IgcLogStart::new(recorder, HeaderNames::default(), None, &fixes()[0], records);
-        assert_some!(start.file([])).text
+        assert_some!(start.file([], None)).text
     }
 
     fn text() -> String {

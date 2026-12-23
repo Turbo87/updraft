@@ -3,9 +3,11 @@
 //! A background thread owns the files. The driver sends the text to it through an unbounded queue,
 //! so a slow disk does not delay normal mode.
 
+use crate::connectivity::NetworkState;
 use crate::driver::DriverHandle;
 use anyhow::Context as _;
 use serde::Serialize;
+use signature::{Signer, Signing};
 use std::collections::VecDeque;
 use std::fs::{File, OpenOptions};
 use std::io::{self, ErrorKind, Read as _, Seek, SeekFrom, Write};
@@ -16,11 +18,12 @@ use tauri::Manager as _;
 use tempfile::NamedTempFile;
 use tokio::sync::{oneshot, watch};
 use updraft_core::{
-    EnableIgcLog, EndLandedIgcLog, IgcFlightTimes, IgcLogFile, IgcLogStart, IgcLogWrite,
+    EnableIgcLog, EndLandedIgcLog, IgcFlightTimes, IgcKeyId, IgcLogFile, IgcLogStart, IgcLogWrite,
     IgcRecorder, IgcSerialId, IgcSource, LastIgcLog, UtcInstant, igc_log_date,
 };
 
 pub mod commands;
+mod signature;
 #[cfg(test)]
 pub(crate) mod tests;
 
@@ -29,21 +32,22 @@ pub(crate) mod tests;
 /// A power loss deletes the part of the flight after the last sync.
 const SYNC_INTERVAL: Duration = Duration::from_secs(10);
 
-/// The longest time that an app exit waits for the driver, and then for the last write.
+/// The longest time that an app exit waits for the driver, and then for the last write and its signature.
 const EXIT_TIMEOUT: Duration = Duration::from_secs(2);
 
 /// The name of the file with the serial ID, in the folder of the IGC files.
 const SERIAL_ID_FILE: &str = "serial-id";
 
-/// Starts the thread that stores the IGC files. Returns the input that enables the IGC log in the
-/// core.
+/// Starts the thread that stores the IGC files, and on Android the one for their keys. Returns the
+/// input that enables the IGC log in the core.
 ///
 /// # Errors
 ///
-/// Returns an error when the operating system cannot start the thread.
+/// Returns an error when the operating system cannot start a thread.
 pub fn set_up<R: tauri::Runtime>(
     app: &tauri::App<R>,
     data_directory: &Path,
+    network: watch::Receiver<NetworkState>,
 ) -> io::Result<(EnableIgcLog, IgcLogWriter)> {
     // Android never backs up this folder or copies it to another phone.
     #[cfg(target_os = "android")]
@@ -58,7 +62,14 @@ pub fn set_up<R: tauri::Runtime>(
         },
         source: source(app),
     };
-    let (igc_log, writer) = start(directory, recorder)?;
+    #[cfg(target_os = "android")]
+    let signing = Some(Signing::on_phone(app.handle().clone()));
+    #[cfg(not(target_os = "android"))]
+    let signing = None;
+    let (igc_log, writer) = start(directory, recorder, signing)?;
+    if let Some(signer) = writer.signer.clone() {
+        signer.follow_network(network);
+    }
     app.manage(commands::IgcLogSubscriptions::new(writer.status()));
     app.manage(writer.clone());
     Ok((igc_log, writer))
@@ -108,10 +119,19 @@ pub async fn end_after_landing(driver: &DriverHandle) {
     }
 }
 
-/// Starts the thread, with the newest file when an earlier app start did not end it.
-fn start(directory: PathBuf, recorder: IgcRecorder) -> io::Result<(EnableIgcLog, IgcLogWriter)> {
+/// Starts the threads, with the newest file when an earlier app start did not end it.
+///
+/// The files get keys only with `signing`.
+fn start(
+    directory: PathBuf,
+    recorder: IgcRecorder,
+    signing: Option<Signing>,
+) -> io::Result<(EnableIgcLog, IgcLogWriter)> {
     let (last_log, open_log) = open_newest_log(&directory, &recorder.serial_id).unzip();
-    let writer = IgcLogWriter::spawn(directory, open_log.flatten(), SYNC_INTERVAL)?;
+    let app_version = recorder.app_version.clone();
+    let signer = signing.map(|signing| Signer::spawn(signing, directory.clone(), app_version));
+    let signer = signer.transpose()?;
+    let writer = IgcLogWriter::spawn(directory, open_log.flatten(), signer, SYNC_INTERVAL)?;
     Ok((EnableIgcLog { recorder, last_log }, writer))
 }
 
@@ -293,18 +313,20 @@ fn serial_id(directory: &Path) -> IgcSerialId {
             return new;
         }
     }
-    if let Err(error) = store_serial_id(directory, &path, &new) {
+    if let Err(error) = replace_file(directory, SERIAL_ID_FILE, new.as_str().as_bytes()) {
         tracing::error!(path = %path.display(), %error, "Could not store the IGC serial ID");
     }
     new
 }
 
-fn store_serial_id(directory: &Path, path: &Path, id: &IgcSerialId) -> io::Result<()> {
+/// Creates or replaces a small file in the folder of the IGC files, and creates the folder if necessary.
+fn replace_file(directory: &Path, name: &str, content: &[u8]) -> io::Result<()> {
     std::fs::create_dir_all(directory)?;
     let mut temporary = NamedTempFile::new_in(directory)?;
-    temporary.write_all(id.as_str().as_bytes())?;
+    temporary.write_all(content)?;
     // Without a sync, a power loss can leave an empty file with the final name.
     temporary.as_file().sync_all()?;
+    let path = directory.join(name);
     temporary.persist(path).map_err(|error| error.error)?;
     Ok(())
 }
@@ -341,6 +363,7 @@ pub struct IgcLogWriter {
     directory: PathBuf,
     commands: mpsc::Sender<Command>,
     status: watch::Receiver<IgcLogStatus>,
+    signer: Option<Signer>,
 }
 
 impl IgcLogWriter {
@@ -348,12 +371,14 @@ impl IgcLogWriter {
     fn spawn(
         directory: PathBuf,
         open_log: Option<Log>,
+        signer: Option<Signer>,
         sync_interval: Duration,
     ) -> io::Result<Self> {
         let (commands, receiver) = mpsc::channel();
         let (publisher, status) = watch::channel(IgcLogStatus::default());
         let worker = Worker {
             directory: directory.clone(),
+            signer: signer.clone(),
             sync_interval,
             next_sync: Instant::now(),
             logs: open_log.into_iter().collect(),
@@ -370,6 +395,7 @@ impl IgcLogWriter {
             directory,
             commands,
             status,
+            signer,
         })
     }
 
@@ -377,6 +403,17 @@ impl IgcLogWriter {
     /// fails or succeeds again.
     pub fn status(&self) -> watch::Receiver<IgcLogStatus> {
         self.status.clone()
+    }
+
+    /// Repeats the signatures that failed, and prepares a key for the next file if necessary. Call this when
+    /// the pilot returns to the app.
+    ///
+    /// The keystore works only while the app has a window.
+    #[cfg(target_os = "android")]
+    pub fn resume(&self) {
+        if let Some(signer) = &self.signer {
+            signer.try_again();
+        }
     }
 
     /// Returns the path of the log with this name.
@@ -395,20 +432,30 @@ impl IgcLogWriter {
         let _ = self.commands.send(Command::Write(write));
     }
 
-    /// Stores the queued text before the app exits.
+    /// Stores the queued text and signs the complete files before the app exits.
     ///
-    /// This waits at most 2 s, so a slow disk does not stop the exit.
+    /// This waits at most 2 s, so a slow disk or a slow keystore does not stop the exit.
     pub async fn flush_before_exit(&self) {
+        let deadline = tokio::time::Instant::now() + EXIT_TIMEOUT;
         let (done, flushed) = oneshot::channel();
         let _ = self.commands.send(Command::Flush(done));
-        if tokio::time::timeout(EXIT_TIMEOUT, flushed).await.is_err() {
+        if tokio::time::timeout_at(deadline, flushed).await.is_err() {
             tracing::warn!("IGC log was not stored completely before the exit");
+            return;
+        }
+        let Some(signer) = &self.signer else {
+            return;
+        };
+        let signed = signer.wait_for_signatures();
+        if tokio::time::timeout_at(deadline, signed).await.is_err() {
+            tracing::warn!("IGC log was not signed before the exit");
         }
     }
 }
 
 struct Worker {
     directory: PathBuf,
+    signer: Option<Signer>,
     sync_interval: Duration,
     next_sync: Instant,
     /// The logs with text that is not stored yet, and the open log. The oldest log is first.
@@ -541,7 +588,11 @@ impl Worker {
             let mut must_sync = sync || log.is_complete;
             if let Target::New(start) = &log.target {
                 let names = file_names(&self.directory).context("failed to list the folder")?;
-                let created = create(&self.directory, start, names);
+                let create = |key: Option<&_>| create(&self.directory, start, names, key);
+                let created = match &self.signer {
+                    Some(signer) => signer.create_file(create),
+                    None => create(None),
+                };
                 let created = created.context("failed to create the file")?;
                 let Some((file, IgcLogFile { name, text })) = created else {
                     tracing::error!("Dropped an IGC log, because the day has 99 flights");
@@ -553,7 +604,7 @@ impl Worker {
                 log.target = Target::Existing { name, file };
                 must_sync = true;
             }
-            let Target::Existing { file, .. } = &mut log.target else {
+            let Target::Existing { name, file } = &mut log.target else {
                 unreachable!("the file exists now");
             };
             file.append(log.unstored.as_bytes())
@@ -565,7 +616,12 @@ impl Worker {
             if !log.is_complete {
                 break;
             }
+            let path = self.directory.join(name);
+            // This closes the file and releases its lock.
             self.logs.pop_front();
+            if let Some(signer) = &self.signer {
+                signer.sign(path);
+            }
         }
         Ok(())
     }
@@ -582,13 +638,15 @@ fn file_names(directory: &Path) -> io::Result<Vec<String>> {
 /// Creates the file with the next flight number. Returns it with its name and the text for its start.
 ///
 /// `names` has the names in the folder. A second app instance can create a file in the meantime, so
-/// a name that exists gives the next number. Returns `None` after the last number.
+/// a name that exists gives the next number. `key` signs the file after its end. Returns `None` after
+/// the last number.
 fn create(
     directory: &Path,
     start: &IgcLogStart,
     mut names: Vec<String>,
+    key: Option<&IgcKeyId>,
 ) -> io::Result<Option<(File, IgcLogFile)>> {
-    while let Some(file) = start.file(names.iter().map(String::as_str)) {
+    while let Some(file) = start.file(names.iter().map(String::as_str), key) {
         let path = directory.join(&file.name);
         match OpenOptions::new().write(true).create_new(true).open(&path) {
             Ok(created) => {

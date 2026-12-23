@@ -9,7 +9,7 @@ use crate::ownship::{Selected, Timed};
 use crate::time::Timestamp;
 use crate::{FlightStateStatus, InternalGps, Sample, StoredSample, Task, UtcInstant};
 use file::{LogFix, comment, declaration, time_of_day, unix_seconds};
-use held_fix::{HOLD_TIME, HeldFix, HeldFixes};
+use held_fix::{HOLD_TIME, HeldFix, HeldFixes, MeasuredAltitude};
 use std::collections::VecDeque;
 use std::time::Duration;
 use updraft_nmea::Message;
@@ -75,10 +75,13 @@ pub struct IgcLogger {
     task: Task,
     held: HeldFixes,
     /// The pressure altitudes of the last [`PRESSURE_ALTITUDE_AGE`].
-    pressure_altitudes: VecDeque<Selected<PressureAltitude>>,
+    pressure_altitudes: VecDeque<MeasuredAltitude>,
     /// The time when the next fix should arrive. While GNSS is lost, this is the time of the next
     /// record without a fix.
     next_fix_due: Timestamp,
+    /// When the measurement of the fix at [`Self::next_fix_due`] should occur, on the clock of
+    /// [`MeasuredAltitude::measured_at`].
+    next_measurement: Duration,
     /// The last fix that obeyed the rules for the order of time.
     last: Option<Timed<LogFix>>,
     /// A fix that is too far ahead until the next fix confirms it.
@@ -120,6 +123,7 @@ impl IgcLogger {
             held: HeldFixes::default(),
             pressure_altitudes: VecDeque::new(),
             next_fix_due: Timestamp::default(),
+            next_measurement: Duration::ZERO,
             last: None,
             unconfirmed: None,
             memory: VecDeque::new(),
@@ -200,6 +204,15 @@ impl IgcLogger {
     ///
     /// Call this after each sentence. A new fix can then use a value that arrived before it.
     pub fn observe_pressure_altitude(&mut self, altitude: Selected<PressureAltitude>) {
+        self.add_pressure_altitude(MeasuredAltitude {
+            measured_at: altitude.ingested_at.since_start(),
+            altitude,
+        });
+    }
+
+    /// Offers a pressure altitude to the fixes that wait, and keeps it for later records. It can be
+    /// the last value again.
+    fn add_pressure_altitude(&mut self, altitude: MeasuredAltitude) {
         self.held.observe_pressure_altitude(altitude);
         if self.pressure_altitudes.back() != Some(&altitude) {
             self.pressure_altitudes.push_back(altitude);
@@ -225,8 +238,8 @@ impl IgcLogger {
                 self.end(end);
             }
         }
-        let age = |it: &Selected<_>| at.saturating_since(it.ingested_at);
-        let is_old = |it: &mut Selected<_>| age(it) > PRESSURE_ALTITUDE_AGE;
+        let age = |it: &MeasuredAltitude| at.saturating_since(it.altitude.ingested_at);
+        let is_old = |it: &mut MeasuredAltitude| age(it) > PRESSURE_ALTITUDE_AGE;
         while self.pressure_altitudes.pop_front_if(is_old).is_some() {}
         std::mem::take(&mut self.writes)
     }
@@ -317,8 +330,10 @@ impl IgcLogger {
             return false;
         }
         self.next_fix_due = due.saturating_add(FIX_INTERVAL);
+        let measured_at = self.next_measurement;
+        self.next_measurement = measured_at.saturating_add(FIX_INTERVAL);
 
-        let pressure_altitude = self.pressure_altitude_at(due);
+        let pressure_altitude = self.pressure_altitude_at(measured_at);
         let record = pressure_altitude.and_then(|it| last.value.gnss_lost(utc, it));
         if let Some(record) = record.filter(|it| self.is_next(it) && self.end_at(utc).is_none()) {
             self.record(record);
@@ -326,19 +341,19 @@ impl IgcLogger {
         true
     }
 
-    /// Returns the pressure altitude that arrived nearest to `due`.
+    /// Returns the pressure altitude that was measured nearest to `time`.
     ///
-    /// It must be nearer to `due` than to the records 1 s before and after it, so two records for a
+    /// It must be nearer to `time` than to the records 1 s before and after it, so two records for a
     /// loss of GNSS never have the same value.
-    fn pressure_altitude_at(&self, due: Timestamp) -> Option<Selected<PressureAltitude>> {
+    fn pressure_altitude_at(&self, time: Duration) -> Option<Selected<PressureAltitude>> {
         let half = FIX_INTERVAL / 2;
-        let is_near = |it: &&Selected<_>| {
-            let arrived_at = it.ingested_at;
-            due < arrived_at.saturating_add(half) && arrived_at <= due.saturating_add(half)
+        let is_near = |it: &&MeasuredAltitude| {
+            let measured_at = it.measured_at;
+            time < measured_at.saturating_add(half) && measured_at <= time.saturating_add(half)
         };
         let altitudes = self.pressure_altitudes.iter().filter(is_near);
-        let nearest = altitudes.min_by_key(|it| it.ingested_at.abs_diff(due));
-        nearest.copied()
+        let nearest = altitudes.min_by_key(|it| it.measured_at.abs_diff(time));
+        nearest.map(|it| it.altitude)
     }
 
     /// Returns the values of a held fix, or `None` when it is not a fix of the selected source.
@@ -353,7 +368,8 @@ impl IgcLogger {
             return;
         };
         // GNSS works, also when the time of this fix is wrong.
-        self.next_fix_due = fix.ingested_at.saturating_add(FIX_INTERVAL);
+        self.next_fix_due = held.arrived_at.saturating_add(FIX_INTERVAL);
+        self.next_measurement = held.measured_at.saturating_add(FIX_INTERVAL);
         let expected = self.expected_utc(held.arrived_at);
         let expected = expected.filter(|_| !self.is_restored);
         let utc = fix.value.utc;

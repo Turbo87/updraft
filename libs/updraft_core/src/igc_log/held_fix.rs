@@ -14,10 +14,17 @@ use updraft_units::{MslAltitude, PressureAltitude};
 
 /// The time that a fix waits for its other sentence and for a nearer pressure altitude.
 pub const HOLD_TIME: Duration = Duration::from_millis(1_500);
-/// The longest time between the arrival of a fix and the arrival of its pressure altitude.
-///
-/// Devices do not send the time of the measurement.
+/// The longest time between the measurement of a fix and the measurement of its pressure altitude.
 const MAX_PRESSURE_ALTITUDE_OFFSET: Duration = Duration::from_secs(1);
+
+/// A pressure altitude with the time of its measurement.
+///
+/// External devices do not send this time, so it is the monotonic time of the arrival.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct MeasuredAltitude {
+    pub measured_at: Duration,
+    pub altitude: Selected<PressureAltitude>,
+}
 
 /// The fixes that wait for their other sentence and their pressure altitude, in the order of their
 /// arrival.
@@ -28,8 +35,10 @@ pub struct HeldFixes(VecDeque<HeldFix>);
 #[derive(Clone, Copy, Debug)]
 pub struct HeldFix {
     pub arrived_at: Timestamp,
-    /// The pressure altitude that arrived nearest to the fix.
-    pressure_altitude: Option<Selected<PressureAltitude>>,
+    /// The time of the measurement, on the clock of [`MeasuredAltitude::measured_at`].
+    pub measured_at: Duration,
+    /// The pressure altitude that was measured nearest to the fix.
+    pressure_altitude: Option<MeasuredAltitude>,
     source: HeldSource,
 }
 
@@ -87,13 +96,14 @@ impl HeldFixes {
         let Self(fixes) = self;
         fixes.push_back(HeldFix {
             arrived_at: at,
+            measured_at: at.since_start(),
             pressure_altitude: None,
             source: HeldSource::InternalGnss(fix),
         });
     }
 
     /// Offers a pressure altitude to all fixes. It can be the same value again.
-    pub fn observe_pressure_altitude(&mut self, altitude: Selected<PressureAltitude>) {
+    pub fn observe_pressure_altitude(&mut self, altitude: MeasuredAltitude) {
         let Self(fixes) = self;
         for fix in fixes {
             fix.offer_pressure_altitude(altitude);
@@ -117,6 +127,7 @@ impl HeldFixes {
         let index = fixes.iter().position(is_same).unwrap_or_else(|| {
             fixes.push_back(HeldFix {
                 arrived_at: at,
+                measured_at: at.since_start(),
                 pressure_altitude: None,
                 source: HeldSource::Sentences(Sentences {
                     device_id,
@@ -150,10 +161,10 @@ impl HeldFixes {
 }
 
 impl HeldFix {
-    /// Uses the pressure altitude when it arrived nearer to the fix than the present one.
-    fn offer_pressure_altitude(&mut self, altitude: Selected<PressureAltitude>) {
-        let fix_at = self.arrived_at;
-        let offset = |it: Selected<PressureAltitude>| it.ingested_at.abs_diff(fix_at);
+    /// Uses the pressure altitude when its measurement is nearer to the fix than the present one.
+    fn offer_pressure_altitude(&mut self, altitude: MeasuredAltitude) {
+        let fix_at = self.measured_at;
+        let offset = |it: MeasuredAltitude| it.measured_at.abs_diff(fix_at);
         let new = offset(altitude);
         let is_nearer = self.pressure_altitude.is_none_or(|it| new < offset(it));
         if is_nearer && new <= MAX_PRESSURE_ALTITUDE_OFFSET {
@@ -166,8 +177,9 @@ impl HeldFix {
     /// `expected` is the UTC that the open file expects now. A fix without a date takes its date from
     /// it, because the date of the device clock can be wrong.
     pub fn complete(&self, expected: Option<UtcInstant>) -> Option<Timed<LogFix>> {
+        let pressure_altitude = self.pressure_altitude.map(|it| it.altitude);
         let fix = match self.source {
-            HeldSource::Sentences(sentences) => sentences.fix(expected, self.pressure_altitude)?,
+            HeldSource::Sentences(sentences) => sentences.fix(expected, pressure_altitude)?,
             HeldSource::InternalGnss(fix) => fix,
         };
         Some(Timed::new(fix, self.arrived_at))

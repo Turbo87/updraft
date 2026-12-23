@@ -163,8 +163,9 @@ impl KeyDescription {
         };
 
         let app = accepted_apps.iter().find(|app| {
+            let sha256 = app.certificate_sha256;
             app.package.as_bytes() == package.name.as_bytes()
-                && app.certificate_sha256 == certificate.as_bytes()
+                && sha256.is_none_or(|sha256| sha256 == certificate.as_bytes())
         });
         let app = app.ok_or_else(|| AttestationError::UnknownApp {
             package: String::from_utf8_lossy(package.name.as_bytes()).into_owned(),
@@ -204,7 +205,8 @@ where
 mod tests {
     use super::*;
     use crate::test_chain::{
-        APP, OTHER_SHA256, application_id, key_description, octets, root_of_trust, tagged,
+        APP, APP_SHA256, OTHER_SHA256, application_id, key_description, octets, root_of_trust,
+        tagged,
     };
     use crate::test_support::assert_no_panic;
     use claims::{assert_err_eq, assert_none, assert_ok, assert_ok_eq};
@@ -317,7 +319,7 @@ mod tests {
 
     #[test]
     fn needs_exactly_one_app_and_one_signing_certificate() {
-        let sha256 = APP.certificate_sha256;
+        let sha256 = APP_SHA256;
         let lists = [
             vec![],
             application_id(&[], &[sha256]),
@@ -334,8 +336,8 @@ mod tests {
     #[test]
     fn needs_an_accepted_app() {
         for (package, sha256) in [
-            ("org.example.other", APP.certificate_sha256),
-            ("org.example.app.debug", APP.certificate_sha256),
+            ("org.example.other", APP_SHA256),
+            ("org.example.app.debug", APP_SHA256),
             (APP.package, OTHER_SHA256),
         ] {
             let list = application_id(&[(package, 5)], &[sha256]);
@@ -346,9 +348,25 @@ mod tests {
     }
 
     #[test]
+    fn an_app_without_a_certificate_needs_only_the_package() {
+        let app = AcceptedApp {
+            certificate_sha256: None,
+            ..APP
+        };
+        let check = |package| {
+            let mut description = key_description();
+            description.software_enforced = application_id(&[(package, 5)], &[OTHER_SHA256]);
+            description.check(&[app])
+        };
+        assert_ok!(check(APP.package));
+        let package = "org.example.other".to_owned();
+        assert_err_eq!(check(&package), AttestationError::UnknownApp { package });
+    }
+
+    #[test]
     fn needs_the_minimum_version() {
         for (version_code, is_valid) in [(-1, false), (4, false), (5, true), (i64::MAX, true)] {
-            let list = application_id(&[(APP.package, version_code)], &[APP.certificate_sha256]);
+            let list = application_id(&[(APP.package, version_code)], &[APP_SHA256]);
             let result = check(|it| it.software_enforced = list);
             if is_valid {
                 assert_ok!(result);

@@ -36,6 +36,8 @@ mod test_chain;
 mod test_support;
 mod verify;
 
+#[cfg(debug_assertions)]
+pub use app::DEBUG_APPS;
 pub use app::{ACCEPTED_APPS, AcceptedApp};
 pub use attestation::{AttestationError, KEY_CHALLENGE};
 pub use certificates::CertificateError;

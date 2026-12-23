@@ -22,12 +22,15 @@ use x509_cert::time::{Time, Validity};
 /// The app of the generated chains.
 pub const APP: AcceptedApp = AcceptedApp {
     package: "org.example.app",
-    certificate_sha256: [7; 32],
+    certificate_sha256: Some(APP_SHA256),
     minimum_version_code: 5,
 };
 
 /// The first and the last second in which the generated certificates are valid.
 pub const VALIDITY: [&str; 2] = ["2026-12-20T00:00:00Z", "2026-12-24T00:00:00Z"];
+
+/// The SHA-256 of the signing certificate of [`APP`].
+pub const APP_SHA256: [u8; 32] = [7; 32];
 
 /// The SHA-256 of a signing certificate that no accepted app has.
 pub const OTHER_SHA256: [u8; 32] = [8; 32];
@@ -269,7 +272,7 @@ pub fn key_description() -> KeyDescription {
         keymint_security_level: SecurityLevel::TrustedEnvironment,
         challenge: octets(b"updraft-igc-1"),
         unique_id: octets(b""),
-        software_enforced: application_id(&[(APP.package, 5)], &[APP.certificate_sha256]),
+        software_enforced: application_id(&[(APP.package, 5)], &[APP_SHA256]),
         hardware_enforced: vec![
             tagged(702, &0u8),
             tagged(704, &root_of_trust()),

@@ -207,7 +207,14 @@ export type IgcLogStatus = {
   openLog: { takeoff: number } | null;
   /** The last attempt to store text failed. The app tries again every 10 s. */
   writeFailed: boolean;
+  missingKey: MissingKey | null;
 };
+/**
+ * Why new IGC logs stay unsigned on Android. With `preparing`, the app creates a key for the next log
+ * now. The other values show why the last attempt failed. `revoked` means that Google no longer trusts
+ * the keys of the phone.
+ */
+export type MissingKey = 'preparing' | 'noInternet' | 'revoked' | 'failed';
 export type IgcLogSubscription = { close(): Promise<void> };
 /** An IGC log that the app does not write now. */
 export type StoredIgcLog = {

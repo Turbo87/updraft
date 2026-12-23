@@ -269,7 +269,7 @@ export class FakeClient implements UpdraftClient {
   /** The names of the debug recordings that were shared, in order. */
   readonly sharedDebugRecordings: string[] = [];
 
-  #igcLogStatus: IgcLogStatus = { openLog: null, writeFailed: false };
+  #igcLogStatus: IgcLogStatus = { openLog: null, writeFailed: false, missingKey: null };
   #igcLogListeners = new Set<(status: IgcLogStatus) => void>();
   #igcLogs: StoredIgcLog[] = [];
   readonly igcLogCommands: IgcLogCommand[] = [];

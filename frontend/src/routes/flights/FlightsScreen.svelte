@@ -68,6 +68,13 @@
   let deleteFailed = $state(false);
   let layout = $state<HTMLElement>();
 
+  const missingKeyTexts = {
+    preparing: m.flights_signing_preparing,
+    noInternet: m.flights_signing_no_internet,
+    revoked: m.flights_signing_revoked,
+    failed: m.flights_signing_failed,
+  };
+
   const confirmOpen = $derived(openLog !== null && openLog.takeoff === confirmingLog);
   const stopping = $derived(openLog !== null && openLog.takeoff === stoppingLog);
 
@@ -163,6 +170,17 @@
 >
   <InternalGpsNotice {internalGps} consequence={m.flights_internal_gps_only()} />
   <div bind:this={layout} class="layout">
+    {#if status.missingKey}
+      <div class="missing-key" role="status">
+        {#if status.missingKey === 'preparing'}
+          <span aria-hidden="true" class="i-mdi-loading spinner"></span>
+        {:else}
+          <span aria-hidden="true" class="i-mdi-shield-off-outline"></span>
+        {/if}
+        <p>{missingKeyTexts[status.missingKey]()}</p>
+      </div>
+    {/if}
+
     {#if openLog}
       <Card error={status.writeFailed}>
         <section aria-labelledby="{id}-recording" class="open-log">
@@ -344,6 +362,20 @@
   dl,
   dd {
     margin: 0;
+  }
+
+  .missing-key {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-2);
+    padding-inline: var(--space-1);
+    color: var(--color-text-muted);
+    font: var(--text-row-detail);
+  }
+
+  .missing-key > span {
+    flex: 0 0 auto;
+    font-size: 1.375rem;
   }
 
   .open-log {

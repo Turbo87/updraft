@@ -266,7 +266,7 @@ stays when Google supplies no certificates that last longer. Updraft tries this 
 - when the pilot returns to the app
 - when Android confirms the internet access of a network
 - after a file took the key
-- when the last hour of the waiting key begins
+- when the last hour of the waiting key begins, and when the key expires
 
 At the app start, Updraft deletes each key that is not the waiting key and that belongs to no unsigned
 file. When it cannot read the folder or one of the files, it deletes no key.
@@ -282,6 +282,17 @@ On Android, a notice at the top explains why the internal GPS does not run, beca
 without it. It has the same reasons and the same limits as the notice in the
 [device settings](devices.md#settings-interface). The page also says that a backup does not contain the
 files and that an uninstall deletes them. An empty page does not say this.
+
+On Android, a line at the top shows when no valid key waits for the next file. While Updraft creates one,
+the line has a spinner. After a failed attempt, it shows the reason:
+
+- Google has [revoked](../../CONTEXT.md) the certificates of the phone.
+- Android reports no network, or did not confirm its internet access. The line tells the pilot to connect to
+  the internet. The text also changes when the network changes later.
+- For all other reasons, the line only says that the phone cannot sign new flights at the moment.
+
+The page shows no line while a valid key waits, also when Updraft replaces it. The line is about new flights.
+When the present flight has no key, the page does not show this.
 
 The file of the present flight has a card at the top with the date, the takeoff time, and Stop. During a
 [replay](replay.md), Stop is disabled, but Updraft continues to write the file.

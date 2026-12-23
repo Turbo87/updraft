@@ -5,7 +5,7 @@
 //! passes the path of the file after its end. It never waits, so an error never changes the record of the
 //! flight.
 
-use super::{IgcLogStatus, replace_file};
+use super::{IgcLogStatus, MissingKey, replace_file};
 use crate::connectivity::NetworkState;
 use anyhow::Context as _;
 use std::fs::File;
@@ -17,7 +17,9 @@ use std::time::Duration;
 use time::UtcDateTime;
 use tokio::sync::watch;
 use updraft_core::{IgcKeyId, IgcSignatureState, UnsignedIgcLog, igc_log_date};
-use updraft_igc_signature::{VerifiedFile, VerifyError, g_records, signed_message};
+use updraft_igc_signature::{
+    CertificateError, VerifiedFile, VerifyError, g_records, signed_message,
+};
 
 #[cfg(target_os = "android")]
 mod phone;
@@ -59,13 +61,14 @@ pub trait Keystore: Send {
     fn delete(&self, id: &IgcKeyId) -> anyhow::Result<()>;
 }
 
-/// The keys of the phone and the rules of the verifier for them.
+/// The keys of the phone, the rules of the verifier for them, and the state of the network.
 pub struct Signing {
     pub keystore: Box<dyn Keystore>,
     /// Checks the certificates of a key at a time, and returns when they expire.
     pub check_key: fn(&[Vec<u8>], UtcDateTime) -> Result<UtcDateTime, VerifyError>,
     /// Checks a complete signed file.
     pub check_file: fn(&[u8]) -> Result<VerifiedFile, VerifyError>,
+    pub network: watch::Receiver<NetworkState>,
 }
 
 /// A valid key that no file has yet.
@@ -91,6 +94,16 @@ enum Command {
     KeyTaken(IgcKeyId),
     /// The phone could be able to sign and to create a key now.
     TryAgain,
+    /// The reason for a missing key can be different now.
+    NetworkChanged,
+}
+
+/// The last attempt to get a waiting key.
+#[derive(Clone, Copy, Debug)]
+enum Attempt {
+    Running,
+    Revoked,
+    Failed,
 }
 
 /// Gives keys to new files, and passes complete files to the thread that signs them.
@@ -124,6 +137,8 @@ impl Signer {
             waiting: waiting.clone(),
             unsigned: unsigned.clone(),
             status: status.clone(),
+            attempt: Attempt::Running,
+            next_attempt: None,
             failed: Vec::new(),
             is_restored: false,
         };
@@ -155,6 +170,8 @@ impl Signer {
             && file.is_some()
         {
             *waiting = None;
+            // The thread can be busy with the replacement of this key, and it updates the status only later.
+            set_missing_key(&self.status, Some(MissingKey::Preparing));
             let _ = self.commands.send(Command::KeyTaken(id));
         }
         Ok(file)
@@ -178,12 +195,15 @@ impl Signer {
         let _ = self.commands.send(Command::TryAgain);
     }
 
-    /// Tries again each time when Android confirms the internet access of a network.
+    /// Tries again each time when Android confirms the internet access of a network. After other changes,
+    /// this only updates the status.
     pub fn follow_network(self, mut network: watch::Receiver<NetworkState>) {
         tauri::async_runtime::spawn(async move {
             while network.changed().await.is_ok() {
                 if *network.borrow_and_update() == NetworkState::Validated {
                     self.try_again();
+                } else {
+                    let _ = self.commands.send(Command::NetworkChanged);
                 }
             }
         });
@@ -194,6 +214,12 @@ fn lock(waiting: &Mutex<Option<WaitingKey>>) -> MutexGuard<'_, Option<WaitingKey
     waiting.lock().expect("no code panics with this lock")
 }
 
+fn set_missing_key(status: &watch::Sender<IgcLogStatus>, missing_key: Option<MissingKey>) {
+    status.send_if_modified(|status| {
+        std::mem::replace(&mut status.missing_key, missing_key) != missing_key
+    });
+}
+
 struct Worker {
     signing: Signing,
     directory: PathBuf,
@@ -201,6 +227,9 @@ struct Worker {
     waiting: Arc<Mutex<Option<WaitingKey>>>,
     unsigned: watch::Sender<usize>,
     status: watch::Sender<IgcLogStatus>,
+    attempt: Attempt,
+    /// When the waiting key needs a replacement, also without a command.
+    next_attempt: Option<UtcDateTime>,
     /// The files whose signature failed.
     failed: Vec<PathBuf>,
     /// Whether [`Self::restore()`] was successful.
@@ -211,8 +240,11 @@ impl Worker {
     fn run(mut self, receiver: &mpsc::Receiver<Command>) {
         self.try_again();
         loop {
-            let received = match self.time_to_renewal() {
-                Some(time) => receiver.recv_timeout(time),
+            let received = match self.next_attempt {
+                Some(time) => {
+                    let time_left = time - UtcDateTime::now();
+                    receiver.recv_timeout(time_left.try_into().unwrap_or_default())
+                }
                 None => receiver.recv().map_err(|_| RecvTimeoutError::Disconnected),
             };
             match received {
@@ -225,6 +257,7 @@ impl Worker {
                     self.prepare_key();
                 }
                 Ok(Command::TryAgain) => self.try_again(),
+                Ok(Command::NetworkChanged) => self.publish_missing_key(),
                 Err(RecvTimeoutError::Timeout) => self.prepare_key(),
                 Err(RecvTimeoutError::Disconnected) => break,
             }
@@ -236,6 +269,8 @@ impl Worker {
             // A new key would replace a stored one that is perhaps still valid.
             if let Err(error) = self.restore() {
                 tracing::warn!(?error, "Could not read the keys for the IGC files");
+                self.attempt = Attempt::Failed;
+                self.publish_missing_key();
                 return;
             }
             self.is_restored = true;
@@ -316,23 +351,57 @@ impl Worker {
         replaced.context("failed to replace the file")
     }
 
-    /// Returns the time until the last hour of the waiting key begins. Returns `None` when it has already
-    /// begun, so that a failed attempt does not repeat without a pause.
-    fn time_to_renewal(&self) -> Option<Duration> {
+    /// Returns when the last hour of the waiting key begins, or in this hour when the key expires. Returns
+    /// `None` after that, so that a failed attempt does not repeat without a pause.
+    fn time_of_next_attempt(&self) -> Option<UtcDateTime> {
         let valid_until = lock(&self.waiting).as_ref()?.valid_until;
-        let time = valid_until - RENEWAL_TIME - UtcDateTime::now();
-        Duration::try_from(time).ok()
+        let now = UtcDateTime::now();
+        let times = [valid_until - RENEWAL_TIME, valid_until];
+        times.into_iter().find(|time| *time > now)
+    }
+
+    /// Updates why no valid key waits in the status of the IGC log.
+    fn publish_missing_key(&self) {
+        let is_valid = |key: &WaitingKey| key.is_valid_for(Duration::ZERO);
+        // The lock prevents that a file takes the key before the status changes.
+        let waiting = lock(&self.waiting);
+        let is_waiting = waiting.as_ref().is_some_and(is_valid);
+        let missing_key = (!is_waiting).then(|| match self.attempt {
+            Attempt::Running => MissingKey::Preparing,
+            Attempt::Revoked => MissingKey::Revoked,
+            Attempt::Failed => match *self.signing.network.borrow() {
+                NetworkState::Unavailable | NetworkState::Unvalidated => MissingKey::NoInternet,
+                NetworkState::Unknown | NetworkState::Validated => MissingKey::Failed,
+            },
+        });
+        set_missing_key(&self.status, missing_key);
     }
 
     /// Creates a key when none waits, or when the waiting one needs a replacement.
-    fn prepare_key(&self) {
+    fn prepare_key(&mut self) {
         let is_good = |key: &WaitingKey| key.is_from_this_version && key.is_valid_for(RENEWAL_TIME);
-        if lock(&self.waiting).as_ref().is_some_and(is_good) {
-            return;
+        let is_ready = lock(&self.waiting).as_ref().is_some_and(is_good);
+        if !is_ready {
+            self.attempt = Attempt::Running;
+            self.publish_missing_key();
+            self.replace_key();
         }
+        self.publish_missing_key();
+        self.next_attempt = self.time_of_next_attempt();
+    }
+
+    /// Tries to create a key and to replace the waiting one.
+    fn replace_key(&mut self) {
         let id = IgcKeyId::from_random(uuid::Uuid::new_v4().as_u64_pair().1);
         let is_waiting = self.create_key(&id).unwrap_or_else(|error| {
             tracing::warn!(?error, "Could not create a key for the next IGC file");
+            self.attempt = match error.downcast_ref() {
+                Some(VerifyError::Certificate {
+                    error: CertificateError::Revoked,
+                    ..
+                }) => Attempt::Revoked,
+                _ => Attempt::Failed,
+            };
             false
         });
         if !is_waiting {

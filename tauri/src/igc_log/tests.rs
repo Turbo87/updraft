@@ -290,6 +290,7 @@ fn open_status(name: Option<&str>, write_failed: bool) -> IgcLogStatus {
     IgcLogStatus {
         open_log: Some(open_log),
         write_failed,
+        missing_key: None,
     }
 }
 
@@ -338,6 +339,7 @@ fn status_shows_a_write_error_until_the_next_success() {
     let failed = IgcLogStatus {
         open_log: None,
         write_failed: true,
+        missing_key: None,
     };
     wait_until(|| *status.borrow() == failed);
 

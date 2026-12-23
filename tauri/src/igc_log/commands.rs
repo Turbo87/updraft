@@ -139,12 +139,13 @@ mod tests {
 
         let channel = json!({ "channel": "__CHANNEL__:7" });
         assert_ok!(invoke(&app, "subscribe_igc_log_status", channel));
-        let closed = json!({ "openLog": null, "writeFailed": false });
+        let closed = json!({ "openLog": null, "writeFailed": false, "missingKey": null });
         assert_eq!(assert_ok!(next()), closed);
 
         writer.write(flight().remove(0));
         let takeoff = 1_767_268_800_000_u64;
-        let open = json!({ "openLog": { "takeoff": takeoff }, "writeFailed": false });
+        let open =
+            json!({ "openLog": { "takeoff": takeoff }, "writeFailed": false, "missingKey": null });
         assert_eq!(assert_ok!(next()), open);
 
         let channel = json!({ "channelId": 7 });

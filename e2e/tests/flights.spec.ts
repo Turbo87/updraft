@@ -19,7 +19,11 @@ test('stops the open log and shows the finished one in the folder', async ({ pag
   await expect(page.getByRole('heading', { name: 'No flights yet' })).toBeVisible();
 
   await page.evaluate((takeoff) => {
-    window.__updraftFake!.emitIgcLogStatus({ openLog: { takeoff }, writeFailed: false });
+    window.__updraftFake!.emitIgcLogStatus({
+      openLog: { takeoff },
+      writeFailed: false,
+      missingKey: null,
+    });
   }, TAKEOFF);
   await page.getByRole('button', { name: 'Stop' }).click();
   let confirm = page.getByRole('alertdialog', { name: 'Stop the recording?' });
@@ -30,7 +34,7 @@ test('stops the open log and shows the finished one in the folder', async ({ pag
   await page.evaluate((finished) => {
     let fake = window.__updraftFake!;
     fake.setIgcLogs([finished]);
-    fake.emitIgcLogStatus({ openLog: null, writeFailed: false });
+    fake.emitIgcLogStatus({ openLog: null, writeFailed: false, missingKey: null });
   }, finished);
   await expect(page.getByRole('listitem')).toContainText('1:13 h');
   await page.getByRole('button', { name: 'More actions' }).click();
@@ -46,7 +50,7 @@ test('replays a finished log and deletes it', async ({ page, app }) => {
   await page.evaluate((finished) => {
     let fake = window.__updraftFake!;
     fake.setIgcLogs([finished]);
-    fake.emitIgcLogStatus({ openLog: null, writeFailed: false });
+    fake.emitIgcLogStatus({ openLog: null, writeFailed: false, missingKey: null });
   }, finished);
 
   await page.getByRole('button', { name: 'Replay' }).click();

@@ -12,15 +12,13 @@
   const android = /Android/.test(navigator.userAgent);
   const internalGps = queryInternalGps(client);
 
-  let status = $state.raw<IgcLogStatus>({ openLog: null, writeFailed: false });
+  let status = $state.raw<IgcLogStatus>({ openLog: null, writeFailed: false, missingKey: null });
   let logs = $state.raw<StoredIgcLog[]>();
   let listFailed = $state(false);
   let request = 0;
 
   async function loadLogs(): Promise<void> {
     let id = ++request;
-    // An old empty list would say that no flight exists directly after the first one.
-    if (logs?.length === 0) logs = undefined;
     try {
       let stored = await client.listIgcLogs();
       if (id !== request) return;
@@ -37,6 +35,8 @@
     // The first status arrives at once. Each update can start, end, or sign a file.
     let subscription = client.subscribeIgcLogStatus(
       (next) => {
+        // An old empty list would say that no flight exists directly after the first one.
+        if (status.openLog && !next.openLog && logs?.length === 0) logs = undefined;
         status = next;
         void loadLogs();
       },

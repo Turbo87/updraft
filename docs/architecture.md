@@ -196,9 +196,10 @@ On Android, another thread owns the [signatures](product/igc-log.md#signature) a
 phone can need about 20 s to create a key. It keeps a key ready and shares it with the thread that writes
 the files, which only takes it. The core writes the ID of the key into the file, so the shell finds the key
 again after a restart. The writer thread closes a complete file and passes its path to the other thread,
-which replaces the file atomically. An error there is not a write error. The plugin only creates, uses,
-lists, and deletes keys. All rules are in Rust, so the tests run without a phone. See
-[ADR 0012](adr/0012-each-igc-file-has-its-own-hardware-key.md).
+which replaces the file atomically. An error there is not a write error. The thread adds the reason for a
+missing key to the status of the IGC log, and sends the status after each signature, so that the webview
+loads the list again. The plugin only creates, uses, lists, and deletes keys. All rules are in Rust, so the
+tests run without a phone. See [ADR 0012](adr/0012-each-igc-file-has-its-own-hardware-key.md).
 
 Transport workers send bytes and connection state back through the driver.
 The core decides which configured transports should be active. The shell owns

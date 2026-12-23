@@ -63,7 +63,7 @@ pub fn set_up<R: tauri::Runtime>(
         source: source(app),
     };
     #[cfg(target_os = "android")]
-    let signing = Some(Signing::on_phone(app.handle().clone()));
+    let signing = Some(Signing::on_phone(app.handle().clone(), network.clone()));
     #[cfg(not(target_os = "android"))]
     let signing = None;
     let (igc_log, writer) = start(directory, recorder, signing)?;
@@ -335,13 +335,29 @@ fn replace_file(directory: &Path, name: &str, content: &[u8]) -> io::Result<()> 
     Ok(())
 }
 
-/// What the file thread stores at the moment.
+/// What the file thread stores at the moment, and why new files stay unsigned.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct IgcLogStatus {
     pub open_log: Option<OpenLogStatus>,
     /// Whether the last attempt to store text failed. The thread tries again every 10 s.
     pub write_failed: bool,
+    /// Why no valid key waits for the next file. It is `None` while a key waits, and always on desktop.
+    pub missing_key: Option<MissingKey>,
+}
+
+/// Why new files stay unsigned.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum MissingKey {
+    /// The app creates a key now.
+    Preparing,
+    /// The last attempt failed. Android reports no network, or did not confirm its internet access.
+    NoInternet,
+    /// Google has revoked the certificates of the phone.
+    Revoked,
+    /// The last attempt failed for another reason.
+    Failed,
 }
 
 /// The log of the present flight.
@@ -405,8 +421,9 @@ impl IgcLogWriter {
         })
     }
 
-    /// Returns the status, which changes when a log starts or ends, or when an attempt to store it
-    /// fails or succeeds again. A new signature gives an update without a change.
+    /// Returns the status, which changes when a log starts or ends, when an attempt to store it fails or
+    /// succeeds again, or when the reason for a missing key changes. A new signature gives an update
+    /// without a change.
     pub fn status(&self) -> watch::Receiver<IgcLogStatus> {
         self.status.clone()
     }
@@ -560,13 +577,11 @@ impl Worker {
             },
             takeoff: log.takeoff.unix_milliseconds(),
         });
-        let status = IgcLogStatus {
-            open_log,
-            write_failed: self.has_failed,
-        };
-        self.status.send_if_modified(|published| {
-            let is_modified = *published != status;
-            *published = status;
+        // The thread for the signatures changes the other field.
+        self.status.send_if_modified(|status| {
+            let is_modified = status.open_log != open_log || status.write_failed != self.has_failed;
+            status.open_log = open_log;
+            status.write_failed = self.has_failed;
             is_modified
         });
     }

@@ -32,7 +32,7 @@
     title: 'Screens/Flights',
     component: FlightsScreen,
     args: {
-      status: { openLog, writeFailed: false },
+      status: { openLog, writeFailed: false, missingKey: null },
       logs: [...logs, damaged],
       listFailed: false,
       replaying: false,
@@ -49,7 +49,7 @@
       docs: {
         description: {
           component:
-            'The Flights screen lists the IGC logs, newest flight first. The open log has a card of its own with Stop. On Android, a notice explains why the internal GPS does not run, because no log is possible without it, and a shield marks each signed log. A finished log has Replay directly in its row and the other actions in a menu. All times are local.',
+            'The Flights screen lists the IGC logs, newest flight first. The open log has a card of its own with Stop. On Android, a notice explains why the internal GPS does not run, because no log is possible without it. Also only on Android, a shield marks each signed log, and a line at the top explains why new logs stay unsigned. A finished log has Replay directly in its row and the other actions in a menu. All times are local.',
         },
       },
     },
@@ -63,20 +63,50 @@
 {/snippet}
 
 <Story name="In flight" {template} />
-<Story name="On the ground" args={{ status: { openLog: null, writeFailed: false } }} {template} />
-<Story name="Write error" args={{ status: { openLog, writeFailed: true } }} {template} />
+<Story
+  name="On the ground"
+  args={{ status: { openLog: null, writeFailed: false, missingKey: null } }}
+  {template}
+/>
+<Story
+  name="Write error"
+  args={{ status: { openLog, writeFailed: true, missingKey: null } }}
+  {template}
+/>
 <Story name="Replay" args={{ replaying: true }} {template} />
 <Story name="Android" args={{ android: true, logs: androidLogs }} {template} />
 <Story
   name="Android without the internal GPS"
   args={{
-    status: { openLog: null, writeFailed: false },
+    status: { openLog: null, writeFailed: false, missingKey: null },
     android: true,
     internalGps: { status: 'locationOff' },
   }}
   {template}
 />
-<Story name="Empty" args={{ status: { openLog: null, writeFailed: false }, logs: [] }} {template} />
+<Story
+  name="Android creates a key"
+  args={{
+    status: { openLog: null, writeFailed: false, missingKey: 'preparing' },
+    android: true,
+    logs: androidLogs,
+  }}
+  {template}
+/>
+<Story
+  name="Android without a key"
+  args={{
+    status: { openLog: null, writeFailed: false, missingKey: 'noInternet' },
+    android: true,
+    logs: androidLogs,
+  }}
+  {template}
+/>
+<Story
+  name="Empty"
+  args={{ status: { openLog: null, writeFailed: false, missingKey: null }, logs: [] }}
+  {template}
+/>
 
 <style>
   .flights-screen-story {

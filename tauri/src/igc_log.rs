@@ -293,18 +293,20 @@ fn serial_id(directory: &Path) -> IgcSerialId {
             return new;
         }
     }
-    if let Err(error) = store_serial_id(directory, &path, &new) {
+    if let Err(error) = replace_file(directory, SERIAL_ID_FILE, new.as_str().as_bytes()) {
         tracing::error!(path = %path.display(), %error, "Could not store the IGC serial ID");
     }
     new
 }
 
-fn store_serial_id(directory: &Path, path: &Path, id: &IgcSerialId) -> io::Result<()> {
+/// Creates or replaces a small file in the folder of the IGC files, and creates the folder if necessary.
+fn replace_file(directory: &Path, name: &str, content: &[u8]) -> io::Result<()> {
     std::fs::create_dir_all(directory)?;
     let mut temporary = NamedTempFile::new_in(directory)?;
-    temporary.write_all(id.as_str().as_bytes())?;
+    temporary.write_all(content)?;
     // Without a sync, a power loss can leave an empty file with the final name.
     temporary.as_file().sync_all()?;
+    let path = directory.join(name);
     temporary.persist(path).map_err(|error| error.error)?;
     Ok(())
 }

@@ -202,9 +202,13 @@ write succeeds. The map shows no warning.
 
 ### Task
 
-A file declares the [task](tasks.md) with `C` records when the task has at least two points. It has the
-task from the start of the file, so a later change affects only the next file. The task also counts when
-it is finished, or when navigation follows another target.
+A file declares the [task](tasks.md) with `C` records when the task has at least two points. The task also
+counts when it is finished, or when navigation follows another target.
+
+The file has the last task from before its first takeoff. While the [detection](#start) of the IGC log says
+that the glider is in the air, a change of the task affects only the next file. This also applies while the
+takeoff is provisional. When a provisional takeoff disappears, for example after a fast taxi, the newest
+task counts again. An open file never changes its declaration. Navigation always uses the newest task.
 
 - **Time:** the UTC of the last change of the route, from the device clock. An old task is thus visible as
   old. The declaration has the time of the first fix in the file when a task from an earlier version of
@@ -274,8 +278,13 @@ writes. On a file system without file locks, it refuses to delete all files.
   then continue the file.
 - A task stays until the pilot changes or stops it. The file of the next flight or of another pilot thus
   declares the same task.
-- A task that the pilot enters in the air before the file starts is also declared. This is possible before
-  the takeoff is confirmed, and when the app starts in the air.
+- When the detection starts in the air, the file can declare a task that the pilot entered in the air. This
+  occurs at an app start in flight and after a pause of 3 hours. The file then has no `LXUPTAKEOFF` line for
+  the start of the flight.
+- The detection sees a takeoff only after some seconds of the ground roll, so a task change in this time is
+  still declared. When GNSS is lost for more than 30 s before the takeoff is confirmed, a provisional
+  takeoff disappears. A task change in the air can then be declared, until the detection sees the flight
+  again.
 - The time of the declaration can be after the flight, because it comes from the device clock and not from
   the fixes. This occurs with a wrong device clock, and with a flight simulator that uses another date.
 - A task with more than 99 turnpoints is declared with its first 99 turnpoints and its finish.

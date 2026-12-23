@@ -576,7 +576,7 @@ fn example_aircraft_has_only_a_competition_id_in_the_header() {
 }
 
 #[test]
-fn file_declares_the_task_from_its_start() {
+fn task_change_in_flight_affects_only_the_next_file() {
     let mut logger = Logger::new();
     logger.apply(UtcTick::new(UtcInstant::from_unix_milliseconds(NOON - DAY)));
     logger.stand(60);
@@ -627,16 +627,15 @@ fn task_change_during_a_provisional_takeoff() -> Logger {
 }
 
 #[test]
-fn file_declares_a_task_change_during_a_provisional_takeoff() {
+fn task_change_during_a_provisional_takeoff_does_not_affect_the_file() {
     let mut logger = task_change_during_a_provisional_takeoff();
     logger.take_off();
 
     insta::assert_snapshot!(logger.files[0].declaration().join("\n"), @"
-    C010126120001000000000101
+    C010126120001000000000100
     C0000000N00000000ETAKEOFF
     C5000000N00600000EStart
     C5100000N00600000EFinish
-    C4959424N00621072EUtscheid
     C0000000N00000000ELANDING
     ");
 }

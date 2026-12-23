@@ -6,7 +6,7 @@
 </script>
 
 {#if pilots.active}
-  {@const pilot = pilots.active}
+  {let pilot = $derived(pilots.active)}
   <PilotScreen
     {pilot}
     units={settings.current.units}

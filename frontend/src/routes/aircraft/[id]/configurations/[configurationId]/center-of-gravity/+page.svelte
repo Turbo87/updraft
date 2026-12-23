@@ -9,7 +9,7 @@
 
 <ConfigurationFrame title={m.center_of_gravity_label()}>
   {#snippet children({ aircraft, configuration, ...frame })}
-    {@const active = configuration.id === profiles.current?.activeConfigurationId}
+    {let active = $derived(configuration.id === profiles.current?.activeConfigurationId)}
     <CenterOfGravityScreen
       {...frame}
       {configuration}

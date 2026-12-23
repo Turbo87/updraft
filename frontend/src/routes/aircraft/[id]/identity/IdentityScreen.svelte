@@ -153,8 +153,10 @@
             </li>
           {/each}
           {#each suggestedRadioIds as radioId (radioId)}
-            {@const record = records.find((record) => record.radioId === radioId)}
-            {@const detail = [record?.typeName, record?.competitionId].filter(Boolean).join(', ')}
+            {let record = $derived(records.find((record) => record.radioId === radioId))}
+            {let detail = $derived(
+              [record?.typeName, record?.competitionId].filter(Boolean).join(', '),
+            )}
             <li class="suggestion">
               <div>
                 <span class="radio-id">{radioId}</span>

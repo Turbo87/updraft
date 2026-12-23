@@ -129,14 +129,14 @@ axes.
 <div bind:clientWidth={width}>
   <svg {width} height={HEIGHT} role="img" aria-label={m.center_of_gravity_chart_label()}>
     {#each ticks(massAxis, massUnit.factor, 5) as { value, text } (text)}
-      {@const position = y(value)}
+      {let position = $derived(y(value))}
       <line class="grid" x1={MARGIN.left} x2={width - MARGIN.right} y1={position} y2={position} />
       {#if isBesideMark(position, markY, MARK.height)}
         <text x={MARGIN.left - 6} y={position + 5} text-anchor="end">{text}</text>
       {/if}
     {/each}
     {#each ticks(armAxis, armUnit.factor, width / 70) as { value, text } (text)}
-      {@const position = x(value)}
+      {let position = $derived(x(value))}
       <line class="grid" x1={position} x2={position} y1={MARGIN.top} y2={HEIGHT - MARGIN.bottom} />
       {#if isBesideMark(position, markX, MARK.width)}
         <text x={position} y={HEIGHT - 10} text-anchor="middle">{text}</text>
@@ -145,7 +145,7 @@ axes.
     <polygon points={outline} />
     {#if cautionOutline}<polygon class="caution" points={cautionOutline} />{/if}
     {#if current && markX !== null && markY !== null}
-      {@const bottom = HEIGHT - MARGIN.bottom}
+      {let bottom = $derived(HEIGHT - MARGIN.bottom)}
       <g class={['current', { outside: isOutside(current.status) }]}>
         <path class="lines" d="M{MARGIN.left},{markY}H{markX}V{bottom}" />
         <rect

@@ -25,7 +25,7 @@
 </script>
 
 {#snippet row(preset: AircraftPreset, nested: boolean)}
-  {@const detail = configurationNames(preset)}
+  {let detail = $derived(configurationNames(preset))}
   <button type="button" class={{ nested }} onclick={() => onSelect(preset)}>
     <span class="text">
       <strong>{preset.name}</strong>
@@ -49,12 +49,12 @@
     <Card responsive>
       <ul>
         {#each results as family (family.name)}
-          {@const [first, ...others] = family.presets}
+          {let [first, ...others] = $derived(family.presets)}
           <li>
             {#if first && others.length === 0}
               {@render row(first, false)}
             {:else}
-              {@const open = searching || opened.has(family.name)}
+              {let open = $derived(searching || opened.has(family.name))}
               <button
                 type="button"
                 aria-expanded={open}

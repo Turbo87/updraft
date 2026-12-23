@@ -211,8 +211,8 @@
       <p class="empty-state">{m.traffic_not_found()}</p>
     </Card>
   {:else}
-    {@const target = retainedTarget.target}
-    {@const relativeAltitude = formatRelativeAltitude(target)}
+    {let target = $derived(retainedTarget.target)}
+    {let relativeAltitude = $derived(formatRelativeAltitude(target))}
     {let relativeAltitudeStale = $derived(valueStale || relativeAltitude === '—')}
     <Card>
       <div class="summary">

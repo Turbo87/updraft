@@ -181,7 +181,7 @@
 </ScreenScaffold>
 
 {#if edited?.type === 'trimBallast'}
-  {@const { index, ballast, otherNames } = edited}
+  {let { index, ballast, otherNames } = $derived(edited)}
   <SheetDialog
     {open}
     title={ballast?.name ?? m.add_trim_ballast()}
@@ -197,7 +197,7 @@
     />
   </SheetDialog>
 {:else if edited}
-  {@const { index, item, otherNames } = edited}
+  {let { index, item, otherNames } = $derived(edited)}
   <SheetDialog
     {open}
     title={item?.name ?? m.add_equipment()}

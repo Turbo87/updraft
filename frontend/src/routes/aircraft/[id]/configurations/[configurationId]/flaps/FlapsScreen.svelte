@@ -179,7 +179,7 @@
   {#if edited === 'mass'}
     <ReferenceMassForm {mass} unit={units.mass} onSave={(mass) => store(settings, mass)} />
   {:else if edited}
-    {@const { index, setting, otherSettings } = edited}
+    {let { index, setting, otherSettings } = $derived(edited)}
     <FlapSettingForm
       {setting}
       unit={units.speed}

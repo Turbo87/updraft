@@ -124,9 +124,11 @@
   {:else if queryState.type === 'notFound'}
     <p class="status">{m.airspace_not_found()}</p>
   {:else}
-    {@const properties = queryState.airspace.properties}
-    {@const limits = relativeLimits(properties.lowerLimit, properties.upperLimit, instruments, qnh)}
-    {@const outlineColor = airspaceOutlineStyle(properties.type).color}
+    {let properties = $derived(queryState.airspace.properties)}
+    {let limits = $derived(
+      relativeLimits(properties.lowerLimit, properties.upperLimit, instruments, qnh),
+    )}
+    {let outlineColor = $derived(airspaceOutlineStyle(properties.type).color)}
     <div class="overview">
       <AirspaceRelation
         {horizontalDistance}

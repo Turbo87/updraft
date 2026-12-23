@@ -212,8 +212,8 @@
       <Card>
         <ul class="logs">
           {#each logs as log (log.name)}
-            {@const flight = describe(log)}
-            {@const replayLabel = m.flights_replay({ flight })}
+            {let flight = $derived(describe(log))}
+            {let replayLabel = $derived(m.flights_replay({ flight }))}
             <li>
               <div class="log">
                 {#if log.flight}

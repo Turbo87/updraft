@@ -10,7 +10,7 @@
 </script>
 
 {#if profiles && active && pilots.active}
-  {@const pilot = pilots.active}
+  {let pilot = $derived(pilots.active)}
   <CrewScreen
     seats={active.seats}
     {pilot}

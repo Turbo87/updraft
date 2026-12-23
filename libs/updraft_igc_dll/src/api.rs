@@ -4,7 +4,7 @@
 //! nothing, and they return the value for "no" or "not available".
 
 use crate::check::check;
-use crate::system::{decode_path, show_message};
+use crate::system::{decode_path, dll_path, show_message};
 #[cfg(test)]
 use crate::test_app::TEST_APPS as ACCEPTED_APPS;
 use anyhow::{Context, Result, bail};
@@ -18,6 +18,9 @@ use updraft_igc_signature::VERSION;
 use windows_sys::Win32::Foundation::{FALSE, HWND, TRUE};
 use windows_sys::Win32::UI::WindowsAndMessaging::HICON;
 use windows_sys::core::BOOL;
+
+/// The file next to the DLL that replaces the built-in list of revoked keys.
+const REVOKED_KEYS_FILE: &str = "IGC-XUP-revoked-keys.json";
 
 /// The window of the program, which can be null.
 static WINDOW: AtomicPtr<c_void> = AtomicPtr::new(ptr::null_mut());
@@ -165,7 +168,8 @@ unsafe fn validate(file_name: *const c_char) -> Result<()> {
     // SAFETY: The pointer is not null, and the caller promises the final NUL.
     let file_name = unsafe { CStr::from_ptr(file_name) };
     let file = decode_path(file_name).context("failed to read the file name")?;
-    check(&file, ACCEPTED_APPS)
+    let dll = dll_path().context("failed to find the folder of the DLL")?;
+    check(&file, &dll.with_file_name(REVOKED_KEYS_FILE), ACCEPTED_APPS)
 }
 
 #[cfg(test)]

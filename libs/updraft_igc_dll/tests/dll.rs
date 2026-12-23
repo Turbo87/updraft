@@ -6,7 +6,7 @@
 #![cfg(all(windows, target_arch = "x86"))]
 #![expect(unsafe_code, reason = "the functions of a DLL are `unsafe`")]
 
-use claims::{assert_le, assert_none, assert_ok};
+use claims::{assert_le, assert_none, assert_ok, assert_some};
 use libloading::Library;
 use std::ffi::{CString, c_char, c_void};
 use std::path::{Path, PathBuf};
@@ -222,6 +222,30 @@ fn reads_a_file_name_in_the_ansi_code_page() {
     let name = [before.as_bytes(), b"\xe4", after.as_bytes()].concat();
     dll.initialize(0);
     assert_eq!(dll.validate(&name), (0, Some(OTHER_APP.to_owned())));
+}
+
+#[test]
+#[ignore = "needs the path of the DLL"]
+fn uses_the_list_of_revoked_keys_in_its_own_folder() {
+    let dll = Dll::load("revoked_keys");
+    let list = dll.folder.join("IGC-XUP-revoked-keys.json");
+    dll.initialize(0);
+    let validate = || assert_some!(dll.validate(SIGNED_FILE.as_bytes()).1);
+
+    fs::copy("../updraft_igc_signature/tests/revoked-keys.json", &list).unwrap();
+    let revoked = "Not valid: certificate 4: Google has revoked the certificate";
+    assert_eq!(validate(), revoked);
+
+    fs::write(&list, "x").unwrap();
+    let message = validate();
+    assert!(
+        message.starts_with("Not valid: failed to read "),
+        "{message}"
+    );
+    assert!(message.contains("IGC-XUP-revoked-keys.json"), "{message}");
+
+    fs::remove_file(&list).unwrap();
+    assert_eq!(validate(), OTHER_APP);
 }
 
 /// A program can run on a PC without the redistributable files of Visual C++.

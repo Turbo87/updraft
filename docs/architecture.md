@@ -24,7 +24,8 @@ command-line tool checks a file without the app. The app uses the same rules for
 stores a signed file.
 
 `updraft_igc_dll` is the 32-bit Windows DLL `IGC-XUP.DLL`. IGC Shell and similar programs load it to
-verify a file. It uses the rules of `updraft_igc_signature` and adds no rules of its own.
+verify a file. It uses the rules of `updraft_igc_signature` and adds no rules of its own. A file
+next to the DLL can replace the built-in list of revoked keys.
 
 Updraft does not use an HTTP server in its current application path. Remote
 clients and multiple displays are deferred. They must not shape the current

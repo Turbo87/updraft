@@ -39,7 +39,7 @@
 use igcfile::{
     EngineNoiseLevel, ExtensionRecord, ExtensionValue, GroundSpeed, HValue, InvalidExtensionValue,
     Policy, Reader, Record, Tlc, TotalEnergyVario, TrueAirspeed, TrueTrack, WindDirection,
-    WindSpeed,
+    WindVelocity,
 };
 use std::collections::BTreeMap;
 use std::fmt;
@@ -214,8 +214,7 @@ impl fmt::Display for Exclusion {
 
 /// The wind speed (`WSP`) that LXNAV recorders write, in km/h.
 ///
-/// The extension holds hundredths of a km/h, like `WVE`. `igcfile` has no type
-/// for this extension.
+/// The extension holds hundredths of a km/h, like `WVE`.
 struct LxnavWindSpeed;
 
 impl ExtensionValue for LxnavWindSpeed {
@@ -291,7 +290,7 @@ fn parse(recording: Vec<u8>) -> Result<Flight, Exclusion> {
                 let engine_noise = extensions.get::<EngineNoiseLevel>().map(f64::from);
                 let position = LatLon::from_degrees(record.lat(), record.lon());
                 // A zero GNSS altitude means the recorder had no fix.
-                let gnss_altitude = (record.gnss_altitude != 0).then(|| {
+                let gnss_altitude = (record.gnss_altitude != 0.).then(|| {
                     let altitude = Length::from_meters(f64::from(record.gnss_altitude));
                     updraft_egm96::ellipsoidal_to_msl(position, EllipsoidAltitude::new(altitude))
                 });
@@ -313,7 +312,7 @@ fn parse(recording: Vec<u8>) -> Result<Flight, Exclusion> {
                 let extensions = &record.extensions;
                 let speed = extensions
                     .get::<LxnavWindSpeed>()
-                    .or_else(|| extensions.get::<WindSpeed>());
+                    .or_else(|| extensions.get::<WindVelocity>());
                 if let (Some(sample), Some(direction), Some(speed)) =
                     (samples.last_mut(), extensions.get::<WindDirection>(), speed)
                 {

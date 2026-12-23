@@ -31,7 +31,7 @@ anyhow = { version = "=1.0.105", optional = true }
 bytes = "=1.12.2"
 clap = { version = "=4.6.10", optional = true, features = ["derive"] }
 indicatif = { version = "=0.18.6", optional = true }
-igcfile = { version = "=0.1.0", features = ["time"] }
+igcfile = { version = "=0.2.0", features = ["time"] }
 thiserror = "=2.0.21"
 time = { version = "=0.3.55", default-features = false }
 tokio = { version = "=1.54.2", optional = true, features = ["fs", "io-util", "macros", "net", "rt-multi-thread", "sync", "time"] }

@@ -119,12 +119,12 @@
     zoom: var(--fit-zoom, 1);
   }
 
-  /* `fitRow()` sets these classes, so the compiler cannot see them. */
-  .values:global(.without-secondary) .secondary {
+  /* `fitRow()` sets these attributes, so the compiler cannot see them. */
+  .values:global([data-without-secondary]) .secondary {
     display: none;
   }
 
-  .values:global(.fitting) * {
+  .values:global([data-fitting]) * {
     transition: none;
   }
 

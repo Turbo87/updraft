@@ -25,12 +25,12 @@ pub fn signed_message(text: &[u8]) -> String {
 }
 
 /// Returns the lines of the signed text with their line ends.
-fn signed_lines(text: &[u8]) -> impl Iterator<Item = &[u8]> {
+pub fn signed_lines(text: &[u8]) -> impl Iterator<Item = &[u8]> {
     let lines = text.split_inclusive(|byte| *byte == b'\n');
     lines.filter(|line| is_signed(line))
 }
 
-fn is_signed(line: &[u8]) -> bool {
+pub fn is_signed(line: &[u8]) -> bool {
     match line {
         [b'H', b'O', ..] | [b'M' | b'N', ..] => false,
         [b'L', rest @ ..] => rest.starts_with(b"XUP"),
@@ -53,15 +53,67 @@ mod tests {
     }
 
     #[test]
-    fn ignores_the_lines_that_are_not_signed() {
-        let text = b"AXUPK7M2QX\r\nHFPLTPILOT:A\r\nLXUPEND:STOPPED\r\n";
-        let extended = b"HOPLTPILOT:B\r\nAXUPK7M2QX\r\nM01\r\nHFPLTPILOT:A\r\nN1\r\nLPLTB\r\nLXU\r\nL\r\nLXUPEND:STOPPED\r\nHO\r\n";
-
-        assert_eq!(signed_message(extended), signed_message(text));
+    fn ignores_unsigned_lines_at_each_position() {
+        let text = split_at_g_records(ONLINE).0;
+        let lines: Vec<_> = text.split_inclusive(|byte| *byte == b'\n').collect();
+        for unsigned in [
+            "HO",
+            "HOPLTPILOT:B",
+            "M",
+            "M01",
+            "N1",
+            "L",
+            "LX",
+            "LXU",
+            "LPLT",
+        ] {
+            for index in 0..=lines.len() {
+                let line = format!("{unsigned}\r\n");
+                let (before, after) = lines.split_at(index);
+                let extended = [&before.concat(), line.as_bytes(), &after.concat()].concat();
+                assert_eq!(
+                    signed_message(&extended),
+                    signed_message(text),
+                    "{line} at {index}"
+                );
+            }
+        }
     }
 
     #[test]
-    fn includes_all_other_lines_and_the_line_ends() {
+    fn covers_a_change_of_each_signed_line() {
+        let text = split_at_g_records(ONLINE).0;
+        let lines: Vec<_> = text.split_inclusive(|byte| *byte == b'\n').collect();
+        for index in 0..lines.len() {
+            let mut changed = lines.clone();
+            let line = [lines[index].trim_ascii_end(), b"0\r\n"].concat();
+            changed[index] = &line;
+
+            let mut other_line_end = lines.clone();
+            let line = [lines[index].trim_ascii_end(), b"\n"].concat();
+            other_line_end[index] = &line;
+
+            let mut removed = lines.clone();
+            let line = removed.remove(index);
+
+            let mut added = lines.clone();
+            added.insert(index, line);
+
+            let mut moved = removed.clone();
+            moved.insert((index + 1) % lines.len(), line);
+
+            for lines in [changed, other_line_end, removed, added, moved] {
+                assert_ne!(
+                    signed_message(&lines.concat()),
+                    signed_message(text),
+                    "line {index}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn covers_each_other_line_at_the_end() {
         let message = signed_message(b"AXUPK7M2QX\r\n");
 
         let others = [
@@ -71,6 +123,5 @@ mod tests {
             let text = format!("AXUPK7M2QX\r\n{other}\r\n");
             assert_ne!(signed_message(text.as_bytes()), message, "{other:?}");
         }
-        assert_ne!(signed_message(b"AXUPK7M2QX\n"), message);
     }
 }

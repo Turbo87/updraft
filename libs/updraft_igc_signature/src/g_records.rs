@@ -1,4 +1,5 @@
 use base64::prelude::*;
+use der::{Reader as _, SliceReader};
 
 /// The number of characters after the `G` of a full record.
 const RECORD_LENGTH: usize = 75;
@@ -23,29 +24,60 @@ pub fn g_records(signature: &[u8], certificates: &[impl AsRef<[u8]>]) -> String 
         .collect()
 }
 
+/// Splits the content of the `G` records into the signature and the certificates.
+///
+/// All parts are in DER form. The signature is the first element.
+pub fn split_content(content: &[u8]) -> der::Result<(&[u8], Vec<&[u8]>)> {
+    let mut reader = SliceReader::new(content)?;
+    let signature = reader.tlv_bytes()?;
+    let mut certificates = Vec::new();
+    while !reader.is_finished() {
+        certificates.push(reader.tlv_bytes()?);
+    }
+    Ok((signature, certificates))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::signed_file::SignedFile;
     use crate::test_support::{
-        OFFLINE, OFFLINE_CHAIN, ONLINE, ONLINE_CHAIN, certificates, split_at_g_records,
+        OFFLINE, OFFLINE_CHAIN, ONLINE, ONLINE_CHAIN, assert_no_panic, certificates,
+        split_at_g_records,
     };
+    use claims::{assert_err, assert_ok};
 
     #[test]
-    fn writes_the_records_of_real_files() {
+    fn reads_and_writes_the_records_of_real_files() {
         for (file, chain) in [(ONLINE, ONLINE_CHAIN), (OFFLINE, OFFLINE_CHAIN)] {
             let (_, records) = split_at_g_records(file);
-            let mut certificates = certificates(chain);
+            let mut chain = certificates(chain);
             // The file does not contain the root.
-            certificates.pop();
+            chain.pop();
 
-            let lines = str::from_utf8(records).unwrap().lines();
-            let base64: String = lines.map(|line| &line[1..]).collect();
-            let content = BASE64_STANDARD.decode(base64).unwrap();
-            let signature_length = content.len() - certificates.concat().len();
+            let content = assert_ok!(SignedFile::parse(file)).content;
+            let (signature, certificates) = assert_ok!(split_content(&content));
+            assert_eq!(certificates, chain);
 
-            let written = g_records(&content[..signature_length], &certificates);
+            let written = g_records(signature, &certificates);
             assert_eq!(written.as_bytes(), records);
             assert_eq!(written.lines().count(), 51);
         }
+    }
+
+    #[test]
+    fn rejects_bytes_after_the_last_certificate() {
+        assert_ok!(split_content(&[0x30, 0x00, 0x30, 0x00]));
+        assert_err!(split_content(&[]));
+        assert_err!(split_content(&[0x30, 0x00, 0x30]));
+        assert_err!(split_content(&[0x30, 0x00, 0x30, 0x01]));
+        // This length is longer than the content.
+        assert_err!(split_content(&[0x30, 0x84, 0xff, 0xff, 0xff, 0xff]));
+    }
+
+    #[test]
+    fn cut_or_changed_content_does_not_panic() {
+        let content = [0x30, 0x03, 0x02, 0x01, 0x05, 0x30, 0x81, 0x80];
+        assert_no_panic(&content, |content| _ = split_content(content));
     }
 }

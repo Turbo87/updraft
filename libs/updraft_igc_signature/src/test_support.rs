@@ -1,4 +1,4 @@
-//! The signed files and certificates from a real phone.
+//! The signed files and certificates from a real phone, and helpers for tests.
 
 use base64::prelude::*;
 
@@ -24,4 +24,18 @@ pub fn certificates(pem: &str) -> Vec<Vec<u8>> {
     certificates
         .map(|base64| BASE64_STANDARD.decode(base64).unwrap())
         .collect()
+}
+
+/// Passes each cut version of `input` and each version with one changed byte to `parse`.
+pub fn assert_no_panic(input: &[u8], parse: impl Fn(&[u8])) {
+    for length in 0..=input.len() {
+        parse(&input[..length]);
+    }
+    for index in 0..input.len() {
+        let mut changed = input.to_vec();
+        for value in 0..=u8::MAX {
+            changed[index] = value;
+            parse(&changed);
+        }
+    }
 }

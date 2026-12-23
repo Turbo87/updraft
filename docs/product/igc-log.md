@@ -5,9 +5,9 @@ Status: Current behavior
 Updraft writes one IGC file for each flight without pilot action. The source of the data depends on the
 platform:
 
-- **Android:** the file has only the fixes of the internal GNSS receiver. External devices do not change
-  it, also when navigation uses them. The file has no pressure altitude, also when the phone has a
-  barometer.
+- **Android:** the file has only the fixes of the internal GNSS receiver and the pressure altitude of the
+  internal barometer. External devices do not change it, also when navigation uses them. Without a
+  barometer, the file has no pressure altitude.
 - **Desktop:** the file has the position data and the pressure altitude of the
   [sources](flight-data.md#sources-and-priority) that navigation selects. They can be different devices.
 
@@ -108,10 +108,11 @@ get files.
   the device clock.
 - **Altitude:** the height above the WGS84 ellipsoid. A fix without an altitude has the validity `V` and
   the altitude `00000`.
-- **Pressure altitude:** the value of the selected
-  [pressure altitude source](flight-data.md#pressure-altitude) that arrived nearest to the fix, at most
-  1 s before or after it. Devices send no measurement time, so Updraft compares the arrival times.
-  Without such a value, the record has `00000`.
+- **Pressure altitude:** the value that was measured nearest to the fix, at most 1 s before or after it.
+  Without such a value, the record has `00000`. On Android, Updraft compares the measurement times, and it
+  converts the pressure with the ICAO standard atmosphere and 1013.25 hPa. On desktop, the value comes from
+  the selected [pressure altitude source](flight-data.md#pressure-altitude). Devices send no measurement
+  time, so Updraft compares the arrival times.
 - **`SIU`:** the number of satellites in use, or `??` when it is not available. This also applies to a fix
   without an altitude that has 0 satellites. On desktop, the number comes from the GGA sentence.
 - **`FXA`:** the radius in meters that contains the true position with a probability of 95 %, at most
@@ -130,8 +131,8 @@ instruments. `LXUP` records are comments of Updraft. Their times are UTC:
 ### Loss of GNSS
 
 The next fix is due 1 s after the last one. When it is more than 0.5 s late, GNSS counts as lost. The
-file then has one `B` record for each second in which a new pressure altitude arrives. Without one, and
-thus always on Android, the file has a gap.
+file then has one `B` record for each second with a new pressure altitude. Without one, and thus always on
+a phone without a barometer, the file has a gap.
 
 This record has the validity `V`, the last known position, the GNSS altitude `00000`, and the
 satellite count `00` in `SIU`. This count distinguishes it from a fix without an altitude. Its time is the
@@ -174,7 +175,11 @@ only the next file:
 - **`RHW`:** the manufacturer and the model of the phone, such as `samsung SM-S911B`. Empty on desktop.
 - **`GPS`:** the name of the internal GNSS receiver. Empty on desktop, before Android 9, and when the phone
   does not supply it.
-- **`ALP`:** `NIL` on Android, because the file has no pressure altitude. `ISA` on desktop.
+- **`PRS`:** the manufacturer and the name of the internal barometer, such as `STMicro,lps22hh`. The IGC
+  specification also wants the maximum altitude, but Android does not supply it. Empty on desktop and on a
+  phone without a barometer.
+- **`ALP`:** `NIL` on a phone without a barometer, because the file has no pressure altitude. Otherwise
+  `ISA`.
 
 The other lines stay, with an empty value, when Updraft does not know the value. The example aircraft gives
 an empty type and registration. The file still has a competition ID that the pilot entered for it. The line
@@ -269,8 +274,8 @@ writes. On a file system without file locks, it refuses to delete all files.
 - After flight number 99, the Flights page shows no error, although Updraft writes no file.
 - A replay shows no position for a fix without an altitude and during a loss of GNSS, because the file
   marks these records as invalid.
-- When the source sends less than one fix each second and another device sends the pressure altitude, the
-  file shows a loss of GNSS between two fixes.
+- When the source sends less than one fix each second and the file has a pressure altitude, it shows a loss
+  of GNSS between two fixes. This also occurs when a phone skips a single fix.
 - When GNSS is lost until the end of the file, the duration on the Flights page ends at the last fix.
 - When the glider lands while the app does not run, the landing gets the time of the first fix after
   the restart. The app can also crash before it confirms the landing. The next flight is then in the same
@@ -280,12 +285,19 @@ writes. On a file system without file locks, it refuses to delete all files.
 - After a restart, Updraft also ignores the fixes that are earlier than the last fix in the open file.
   A flight simulator with an earlier start time, or a wrong date in the file, can thus prevent the files
   of later flights. This ends when the time is later than the last fix, or when the app runs for 3 hours.
-- The file does not show which device supplied the pressure altitude. When the source changed often, the
-  landing after a restart can be late or missing.
+- On desktop, the file does not show which device supplied the pressure altitude. When the source changed
+  often, the landing after a restart can be late or missing.
 - On Windows, other programs cannot read the open file, because Updraft locks it.
-- On Android, the position decides about the takeoff and the landing, together with the GNSS altitude. When
-  this altitude changes by more than 3 m on the ground, the landing can be late or missing. The next flight
-  can then be in the same file.
+- On a phone without a barometer, the GNSS altitude decides about the takeoff and the landing, together with
+  the position. When this altitude changes by more than 3 m on the ground, the landing can be late or
+  missing. The next flight can then be in the same file.
+- The barometer of a phone measures the pressure in the cockpit. The airspeed, the vents, and the canopy
+  change this pressure, so the pressure altitude is less exact than the one of a device with a static port.
+- When Android delivers the fixes more than about 2.5 s late, records for a loss of GNSS replace them.
+- When Android refuses the access to the barometer, the records have no pressure altitude, although the
+  header names the barometer.
+- When the location is switched off in flight, or when another app supplies the position, the file has
+  records for a loss of GNSS.
 - On Android, a switched-off location, a missing permission, and mock locations prevent the file. The page
   shows no reason for mock locations.
 - When Android ends the app in flight, the file has a gap until the pilot opens the app again.

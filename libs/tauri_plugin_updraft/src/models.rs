@@ -144,7 +144,7 @@ pub enum DefaultNetwork {
     },
 }
 
-/// The names of the phone and of its GNSS receiver.
+/// The names of the phone, of its GNSS receiver, and of its barometer.
 ///
 /// `UpdraftMobilePlugin.phoneInfo()` sends them. A change of the fields must include both files.
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq)]
@@ -154,6 +154,16 @@ pub struct PhoneInfo {
     pub model: String,
     /// `None` before Android 9, or when the driver of the receiver does not supply its name.
     pub gnss_receiver: Option<String>,
+    /// `None` when the phone has no barometer.
+    pub barometer: Option<BarometerInfo>,
+}
+
+/// The names that the driver of a barometer supplies. Android does not define their format.
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct BarometerInfo {
+    pub manufacturer: String,
+    pub name: String,
 }
 
 /// One event from an Android Bluetooth SPP connection attempt.
@@ -193,7 +203,7 @@ mod tests {
     use super::{
         BondedBluetoothDevices, DefaultNetwork, Fix, InternalGpsStatus, PhoneInfo, SppEvent,
     };
-    use claims::{assert_err, assert_none, assert_ok, assert_some_eq};
+    use claims::{assert_err, assert_none, assert_ok, assert_some, assert_some_eq};
     use tauri::ipc::InvokeResponseBody;
 
     fn bonded_devices(payload: &str) -> BondedBluetoothDevices {
@@ -252,21 +262,28 @@ mod tests {
     }
 
     #[test]
-    fn phone_info_can_lack_the_name_of_the_receiver() {
-        let phone_info = |receiver: &str| {
+    fn phone_info_can_lack_the_names_of_the_sensors() {
+        let phone_info = |receiver: &str, barometer: &str| {
             let payload = format!(
-                r#"{{"manufacturer":"samsung","model":"SM-S911B","gnssReceiver":{receiver}}}"#
+                r#"{{"manufacturer":"samsung","model":"SM-S911B","gnssReceiver":{receiver},"barometer":{barometer}}}"#
             );
             assert_ok!(InvokeResponseBody::Json(payload).deserialize::<PhoneInfo>())
         };
 
-        let named = phone_info(r#""Qualcomm GNSS GEN9""#);
+        let barometer = r#"{"manufacturer":"STMicro","name":"lps22hh"}"#;
+        let named = phone_info(r#""Qualcomm GNSS GEN9""#, barometer);
         assert_eq!(
             (&*named.manufacturer, &*named.model),
             ("samsung", "SM-S911B")
         );
         assert_some_eq!(named.gnss_receiver, "Qualcomm GNSS GEN9");
-        assert_none!(phone_info("null").gnss_receiver);
+        let barometer = assert_some!(named.barometer);
+        let barometer = (&*barometer.manufacturer, &*barometer.name);
+        assert_eq!(barometer, ("STMicro", "lps22hh"));
+
+        let unnamed = phone_info("null", "null");
+        assert_none!(unnamed.gnss_receiver);
+        assert_none!(unnamed.barometer);
     }
 
     const FIX: &str = r#"{

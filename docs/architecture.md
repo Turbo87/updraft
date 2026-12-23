@@ -68,9 +68,10 @@ samples, because the core confirms an engine run after it published its first sa
 
 The core also owns the rules and the text of the [IGC log](product/igc-log.md). On desktop, its logger
 uses the GPS sentences and the pressure altitude of the selected sources. On Android, it uses only the
-fixes of the internal GNSS, before the core converts their altitude to MSL. The logger has a second
-takeoff and landing detection of its own, and it does not read the flight recording. It emits the text of
-the files as effects.
+fixes of the internal GNSS, before the core converts their altitude to MSL, and the pressure of the
+internal barometer. No other part of the core uses this pressure. The logger has a second takeoff and
+landing detection of its own, and it does not read the flight recording. It emits the text of the files
+as effects.
 
 The driver of normal mode enables the logger with the `EnableIgcLog` input. All other cores have no
 logger, so the data of a replay cannot reach a file. After a restart, this input also contains the last
@@ -163,7 +164,7 @@ full state and the ID of the mode. Each command declares the modes that it reach
 The shell owns work that crosses a process or platform boundary. This includes:
 
 - TCP and Android Bluetooth SPP connections
-- Android foreground execution and internal GNSS
+- Android foreground execution, internal GNSS, and internal barometer
 - application settings, aircraft, and airspace-source storage
 - native file selection
 - Tauri commands and channels
@@ -320,7 +321,7 @@ dialogs.
 
 The Tauri shell is the shipping application host. Desktop platforms use Rust
 adapters where available. Android integration uses one Kotlin plugin for the
-foreground service, permissions, internal GNSS, and Bluetooth SPP.
+foreground service, permissions, internal GNSS, internal barometer, and Bluetooth SPP.
 
 Platform code converts native events into typed shell inputs. It does not own
 flight-domain policy. The core does not know whether bytes came from TCP,

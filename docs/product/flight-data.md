@@ -98,7 +98,7 @@ than 3 hours of system time counts as a new flight. See
 
 The current core accepts pressure altitude from a valid `$PGRMZ` value. Each
 device stores its latest candidate. The first fresh candidate in external-device
-order wins.
+order wins. Only the [IGC log](igc-log.md) uses the barometer of an Android phone.
 
 Pressure altitude is independent from GPS altitude. The two values can come
 from different devices.

@@ -32,8 +32,8 @@ struct StartSessionArgs {
 }
 
 #[derive(Serialize)]
-struct StartBarometerArgs<'a> {
-    samples: &'a Channel,
+struct StartBarometerArgs {
+    samples: Channel,
 }
 
 #[derive(Serialize)]
@@ -85,7 +85,7 @@ impl<R: Runtime> UpdraftMobile<R> {
         Ok(result.name)
     }
 
-    /// Returns the names of the phone and of its GNSS receiver.
+    /// Returns the names of the phone, of its GNSS receiver, and of its barometer.
     ///
     /// This shows no prompt, so it can block the app start for a moment.
     ///
@@ -265,29 +265,18 @@ impl<R: Runtime> UpdraftMobile<R> {
             .map_err(Into::into)
     }
 
-    /// Sends the samples of the internal barometer on `samples` until
-    /// [`Self::stop_barometer()`].
+    /// Sends the samples of the internal barometer on `samples` for the life of
+    /// the process.
     ///
-    /// Each message is one batch of samples as JSON. A call while the
-    /// barometer runs replaces the earlier channel.
+    /// Each message is one batch of samples as JSON. A device without a
+    /// barometer sends none.
     ///
     /// # Errors
     ///
-    /// Fails if the device has no barometer or Android refuses the listener.
-    pub fn start_barometer(&self, samples: &Channel) -> crate::Result<()> {
+    /// Fails if Android refuses the listener.
+    pub fn start_barometer(&self, samples: Channel) -> crate::Result<()> {
         self.0
             .run_mobile_plugin("startBarometer", StartBarometerArgs { samples })
-            .map_err(Into::into)
-    }
-
-    /// Stops the barometer. The batch that is not sent yet is lost.
-    ///
-    /// # Errors
-    ///
-    /// Fails if the plugin cannot run the call.
-    pub fn stop_barometer(&self) -> crate::Result<()> {
-        self.0
-            .run_mobile_plugin("stopBarometer", ())
             .map_err(Into::into)
     }
 

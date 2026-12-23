@@ -12,8 +12,12 @@ import app.tauri.plugin.Channel
 import app.tauri.plugin.JSObject
 import org.json.JSONArray
 
+/** Returns the barometer of the device, or null if it has none. */
+internal fun findBarometer(context: Context): Sensor? =
+    context.getSystemService(SensorManager::class.java)?.getDefaultSensor(Sensor.TYPE_PRESSURE)
+
 /**
- * Sends the samples of the internal barometer in batches on a channel.
+ * Sends the samples of the internal barometer in batches on a channel for the life of the process.
  *
  * A batch is a JSON object with these fields:
  *
@@ -30,18 +34,19 @@ import org.json.JSONArray
  * clock values to find the time of each sample on the clock of
  * `receivedAtNanos`.
  */
-internal class BarometerSource(context: Context, private val samples: Channel) :
-    SensorEventListener {
+internal class BarometerSource(
+    context: Context,
+    private val sensor: Sensor,
+    private val samples: Channel
+) : SensorEventListener {
     private val manager = context.getSystemService(SensorManager::class.java)
     private val thread = HandlerThread("updraft-barometer")
     private var handler: Handler? = null
     private val batch = SampleBatch()
     private val flush = Runnable { flush() }
 
-    /** Throws an exception if the device has no barometer or Android refuses the listener. */
+    /** Throws an exception if Android refuses the listener. */
     fun start() {
-        val sensor = manager?.getDefaultSensor(Sensor.TYPE_PRESSURE)
-            ?: throw IllegalStateException("the device has no barometer")
         thread.start()
         val handler = Handler(thread.looper)
         if (!manager.registerListener(this, sensor, SAMPLING_PERIOD_MICROS, handler)) {
@@ -50,12 +55,6 @@ internal class BarometerSource(context: Context, private val samples: Channel) :
         }
         this.handler = handler
         handler.postDelayed(flush, BATCH_INTERVAL_MILLIS)
-    }
-
-    /** Stops the barometer. The batch that is not sent yet is lost. */
-    fun stop() {
-        manager?.unregisterListener(this)
-        thread.quit()
     }
 
     override fun onSensorChanged(event: SensorEvent) {

@@ -22,7 +22,7 @@
 <div class="infobox" role="group" aria-label={label}>
   <span class="label">{label}</span>
   <div class="readout-area" {@attach fitReadout}>
-    <span class="numeric-value" class:stale class:unavailable={presentation.text === '–'}>
+    <span class={['numeric-value', { stale, unavailable: presentation.text === '–' }]}>
       {#if presentation.direction === -1 || presentation.direction === 0}
         <span class="chevron chevron-left i-mdi-chevron-left" aria-hidden="true"></span>
       {/if}
@@ -34,7 +34,7 @@
           <span class="unit-label sr-only">{presentation.unit}</span>
         </span>
       {:else if presentation.unit}
-        <span class="unit" class:degree={presentation.unit === '°'}>{presentation.unit}</span>
+        <span class={['unit', { degree: presentation.unit === '°' }]}>{presentation.unit}</span>
       {/if}
       {#if presentation.direction === 1 || presentation.direction === 0}
         <span class="chevron chevron-right i-mdi-chevron-right" aria-hidden="true"></span>

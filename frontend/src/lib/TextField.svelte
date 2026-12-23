@@ -40,7 +40,7 @@
     bind:value
     aria-describedby={hint || error ? descriptionId : undefined}
     aria-invalid={error ? 'true' : undefined}
-    class:numeric={inputmode === 'numeric' || inputmode === 'decimal'}
+    class={{ numeric: inputmode === 'numeric' || inputmode === 'decimal' }}
   />
 {/snippet}
 

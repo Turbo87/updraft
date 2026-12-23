@@ -288,7 +288,7 @@ describe('InspectorHeader.svelte', () => {
       await expect.element(page.getByText('271°')).not.toBeVisible();
 
       await view.rerender({ compact: true });
-      expect(view.container.querySelector('.values')).toHaveClass('without-secondary');
+      expect(page.getByText('271°').element()).not.toBeVisible();
     });
 
     it('fits the compact row', async () => {

@@ -14,7 +14,7 @@
 </script>
 
 {#if visible.length}
-  <section aria-label={m.pins_heading()} class:standalone={!hasPrimary}>
+  <section aria-label={m.pins_heading()} class={{ standalone: !hasPrimary }}>
     {#each visible as pin (pin.id)}
       <TargetBar
         navigation={pin.navigation}

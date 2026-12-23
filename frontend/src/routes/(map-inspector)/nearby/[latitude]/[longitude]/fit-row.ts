@@ -10,9 +10,12 @@ const MAX_SCALE_PASSES = 5;
  * The row first hides its `.secondary` column. If the row still does not fit,
  * the `.primary` values scale down with the `--fit-zoom` property.
  *
- * The `fitting` class turns off the transitions of the row during a fit.
- * Otherwise a changed zoom would start a transition, the measurement would
+ * The `data-fitting` attribute turns off the transitions of the row during a
+ * fit. Otherwise a changed zoom would start a transition, the measurement would
  * read the old size, and each `transitionend` would start a new fit.
+ *
+ * The state is in data attributes instead of classes, because Svelte replaces
+ * all classes of the row when its `class` attribute changes.
  */
 export function fitRow(row: HTMLElement) {
   function fits() {
@@ -20,11 +23,11 @@ export function fitRow(row: HTMLElement) {
   }
 
   function fit() {
-    row.classList.add('fitting');
-    row.classList.remove('without-secondary');
+    row.dataset.fitting = '';
+    delete row.dataset.withoutSecondary;
     row.style.removeProperty('--fit-zoom');
     if (row.clientWidth && !fits()) {
-      row.classList.add('without-secondary');
+      row.dataset.withoutSecondary = '';
       let zoom = 1;
       for (let pass = 0; pass < MAX_SCALE_PASSES && !fits(); pass++) {
         zoom = Math.floor((zoom * row.clientWidth * 1000) / row.scrollWidth) / 1000;
@@ -34,7 +37,7 @@ export function fitRow(row: HTMLElement) {
     // Applies the new style before the transitions return, so that they do not
     // animate the change.
     void row.offsetWidth;
-    row.classList.remove('fitting');
+    delete row.dataset.fitting;
   }
 
   // A fit changes only the row height. A fit in the next frame keeps that

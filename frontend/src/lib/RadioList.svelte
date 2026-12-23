@@ -29,7 +29,7 @@
 </script>
 
 <fieldset {disabled} aria-describedby={error ? errorId : undefined}>
-  <legend class:sr-only={hideLegend}>{legend}</legend>
+  <legend class={{ 'sr-only': hideLegend }}>{legend}</legend>
   <ResponsiveCard error={Boolean(error)}>
     {#each options as option (option.value)}
       <label>

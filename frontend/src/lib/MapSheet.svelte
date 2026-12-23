@@ -263,14 +263,12 @@
 </script>
 
 <div class="screen" bind:clientWidth={screenWidth} bind:clientHeight={screenHeight}>
-  <div class="limit" class:panel={panel && !size} bind:clientHeight={limitHeight}></div>
+  <div class={['limit', { panel: panel && !size }]} bind:clientHeight={limitHeight}></div>
   <section
-    class="sheet"
-    class:dragging={dragHeight !== null}
-    class:panel
-    class:content-height={!size}
-    class:compact
-    class:placed
+    class={[
+      'sheet',
+      { dragging: dragHeight !== null, panel, 'content-height': !size, compact, placed },
+    ]}
     aria-label={label}
     style:height={screenHeight > 0 && !panel && size ? `${dragHeight ?? heights[size]}px` : null}
     bind:this={sheet}
@@ -279,9 +277,10 @@
     {@attach gestures}
   >
     <div
-      class="top"
-      class:without-grabber={panel || !size}
-      class:without-line={!size && sheetHeight < limitHeight}
+      class={[
+        'top',
+        { 'without-grabber': panel || !size, 'without-line': !size && sheetHeight < limitHeight },
+      ]}
       bind:clientHeight={topHeight}
     >
       {#if size && !panel}
@@ -299,8 +298,7 @@
       {@render header({ compact })}
     </div>
     <div
-      class="list"
-      class:scrollable
+      class={['list', { scrollable }]}
       bind:clientHeight={listHeight}
       bind:this={list}
       onscroll={() => (scrollTop = list?.scrollTop ?? 0)}

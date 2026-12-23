@@ -35,8 +35,8 @@
   {#if hasChoice}
     <div class="configurations">
       {#each aircraft.configurations as configuration (configuration.id)}
-        {@const name = configurationName(configuration)}
-        {@const selected = configuration.id === activeConfigurationId}
+        {let name = $derived(configurationName(configuration))}
+        {let selected = $derived(configuration.id === activeConfigurationId)}
         <button
           type="button"
           class={{ long: name.length > 14 }}
@@ -50,7 +50,7 @@
       {/each}
     </div>
   {:else}
-    {@const label = active ? m.active_aircraft() : m.fly_this_aircraft()}
+    {let label = $derived(active ? m.active_aircraft() : m.fly_this_aircraft())}
     {#each aircraft.configurations as configuration (configuration.id)}
       <div class="configurations">
         <button

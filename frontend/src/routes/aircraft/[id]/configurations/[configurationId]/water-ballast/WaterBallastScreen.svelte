@@ -130,7 +130,7 @@
   onClose={() => (open = false)}
 >
   {#if edited}
-    {@const { index, tank, otherTanks } = edited}
+    {let { index, tank, otherTanks } = $derived(edited)}
     <WaterTankForm
       {tank}
       {otherTanks}

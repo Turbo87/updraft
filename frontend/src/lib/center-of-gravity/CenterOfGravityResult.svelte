@@ -81,7 +81,7 @@ values.
       {/each}
     </ul>
   {:else}
-    {@const { current, dump, limits } = centerOfGravity}
+    {let { current, dump, limits } = $derived(centerOfGravity)}
     <ul class="points">
       <li>
         <span aria-hidden="true" class={['key', { outside: isOutside(current.status) }]}></span>

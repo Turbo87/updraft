@@ -135,7 +135,7 @@
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 <form onsubmit={save} onkeydown={focusNextField}>
   {#if otherWithoutMass}
-    {@const range = rangeText(otherWithoutMass.range, units.centerOfGravity)}
+    {let range = $derived(rangeText(otherWithoutMass.range, units.centerOfGravity))}
     {@render massField(
       m.center_of_gravity_existing_mass({ range }),
       otherMass,

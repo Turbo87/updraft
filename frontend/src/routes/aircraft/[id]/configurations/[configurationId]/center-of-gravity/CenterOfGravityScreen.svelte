@@ -150,8 +150,8 @@
 
 <SheetDialog {open} title={title()} layout="adaptive" onClose={() => (open = false)}>
   {#if edited}
-    {@const { limits, otherLimits } = edited}
-    {@const restoresPreset = otherLimits.length === 0 && presetLimits !== null}
+    {let { limits, otherLimits } = $derived(edited)}
+    {let restoresPreset = $derived(otherLimits.length === 0 && presetLimits !== null)}
     <LimitsForm
       {limits}
       {otherLimits}

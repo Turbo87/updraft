@@ -62,7 +62,7 @@ change in the same frame, so the map never mixes tiles of different times.
 
 {#each pending ? [ready, image] : [image] as shown (shown.unixMilliseconds)}
   {#each shown.tiles as { x, y, bounds: [west, south, east, north] } (`${x}/${y}`)}
-    {@const id = sourceId(shown, x, y)}
+    {let id = $derived(sourceId(shown, x, y))}
     <ImageSource
       {id}
       url="{baseUrl}/{shown.unixMilliseconds}/{x}/{y}"

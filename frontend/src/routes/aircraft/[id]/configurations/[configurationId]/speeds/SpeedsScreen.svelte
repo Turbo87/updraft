@@ -151,7 +151,7 @@
 {#snippet symbols(text: string)}<SpeedSymbols {text} />{/snippet}
 
 {#snippet row(kind: Kind)}
-  {@const label = LABELS[kind]()}
+  {let label = $derived(LABELS[kind]())}
   {#snippet mark()}<SpeedMark {kind} />{/snippet}
   <ValueRow
     {...!isMaxSpeed(kind) && { mark }}
@@ -210,7 +210,7 @@
       onSave={(vne) => save(vneChange(vne))}
     />
   {:else}
-    {@const kind = edited}
+    {let kind = $derived(edited)}
     <SpeedForm
       label={LABELS[kind]()}
       speed={kind === 'va' ? speeds.va : speedOf(speeds, kind)}

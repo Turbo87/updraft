@@ -271,7 +271,7 @@
     {#key modeNumber}
       {#if weatherOpen}
         {#if spritesLoaded}
-          {@const { satellite, rain } = mapState.weatherImages!}
+          {let { satellite, rain } = $derived(mapState.weatherImages!)}
           <BackgroundLayer
             id={RAIN_ANCHOR}
             beforeId={weatherBeforeId}

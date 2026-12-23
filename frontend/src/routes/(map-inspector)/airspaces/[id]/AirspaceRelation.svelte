@@ -45,7 +45,7 @@
     {#if horizontalDistance === null}
       {@render unavailable()}
     {:else}
-      {@const inside = horizontalDistance.meters === 0}
+      {let inside = $derived(horizontalDistance.meters === 0)}
       <dd class={['value', { inside, stale: horizontalDistance.stale }]}>
         {#if inside}
           {m.airspace_relation_inside()}

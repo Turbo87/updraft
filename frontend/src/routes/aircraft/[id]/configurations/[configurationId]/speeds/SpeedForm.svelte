@@ -107,7 +107,7 @@
   {#if failed}<p class="error" role="alert">{m.change_failed()}</p>{/if}
   <div class="buttons">
     {#if preset}
-      {@const { speed, mass } = preset}
+      {let { speed, mass } = $derived(preset)}
       <Button size="large" variant="secondary" onclick={() => usePreset(speed, mass)}>
         {m.use_preset_polar()}
       </Button>

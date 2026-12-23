@@ -203,7 +203,7 @@ follow from them: the speed to fly (STF), the glide ratio (L/D), and the wing lo
           </button>
         {/if}
         {#if dump}
-          {@const { running, remainingSeconds } = dump}
+          {let { running, remainingSeconds } = $derived(dump)}
           <button
             class={running ? 'stop' : 'dump'}
             type="button"

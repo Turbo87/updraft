@@ -42,7 +42,7 @@
 </script>
 
 {#snippet limitValue(limit: AirspaceLimit, official = formatOfficialLimit(limit))}
-  {@const conversion = formatLimitConversion(limit, altitudeUnit, qnh)}
+  {let conversion = $derived(formatLimitConversion(limit, altitudeUnit, qnh))}
   <span class="value">
     <span class="numeric">{official}</span>
     {#if conversion}<span class="numeric secondary">{conversion}</span>{/if}

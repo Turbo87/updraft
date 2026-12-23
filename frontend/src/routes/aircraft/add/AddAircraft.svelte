@@ -274,7 +274,7 @@
       hint={m.radio_ids_hint()}
     >
       {#each records as { radioId, typeName, competitionId } (radioId)}
-        {@const detail = [typeName, competitionId].filter(Boolean).join(', ')}
+        {let detail = $derived([typeName, competitionId].filter(Boolean).join(', '))}
         <AnswerCard
           kind="check"
           label={radioId}
@@ -299,7 +299,7 @@
       </Button>
     </WalkFrame>
   {:else}
-    {@const configurations = draft.configurationNames}
+    {let configurations = $derived(draft.configurationNames)}
     <WalkFrame
       {...frame}
       title={m.fly_now_question({ registration: draft.name })}

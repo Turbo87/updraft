@@ -88,7 +88,7 @@
 <div class={{ unusable }} bind:clientWidth={width}>
   <svg {width} height={HEIGHT} role="img" aria-label={m.polar_chart_label()}>
     {#each sinkTicks as tick (tick)}
-      {@const position = y(tick / sinkUnit.factor)}
+      {let position = $derived(y(tick / sinkUnit.factor))}
       <line x1={MARGIN.left} x2={width - MARGIN.right} y1={position} y2={position} />
       <text x={MARGIN.left - 6} y={position + 5} text-anchor="end">{tick ? `−${tick}` : 0}</text>
     {/each}

@@ -44,6 +44,30 @@ jobs:
         # `rust-cache` only saves a new cache after an inexact match.
         if: ${{ steps.rust-cache.outputs.cache-hit != 'true' }}
 
+  igc-dll:
+    runs-on: windows-latest
+    # A message box of the DLL blocks the tests when they cannot find and close it.
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    env:
+      CARGO_BUILD_TARGET: i686-pc-windows-msvc
+      # The DLL must not need a separate C runtime.
+      RUSTFLAGS: '-D warnings -C target-feature=+crt-static'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - run: rustup target add "$env:CARGO_BUILD_TARGET"
+      - run: rustup component add clippy
+      - run: cargo clippy -p updraft_igc_dll --all-targets -- -D warnings
+      - run: cargo test --release -p updraft_igc_signature -p updraft_igc_dll
+      - run: cargo build --release -p updraft_igc_dll
+      - run: cargo test --release -p updraft_igc_dll --test dll -- --ignored
+        env:
+          UPDRAFT_IGC_DLL: ${{ github.workspace }}/target/i686-pc-windows-msvc/release/updraft_igc_dll.dll
+
   frontend:
     runs-on: ubuntu-latest
     permissions:

@@ -20,8 +20,23 @@ env:
   UPDRAFT_UNSIGNED_APK: updraft-nightly-arm64-unsigned.apk
 
 jobs:
-  build-nightly-android-apk:
+  # All builds of one run have the same version, also when the run starts shortly
+  # before midnight.
+  version:
     if: ${{ github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      version-code: ${{ steps.version.outputs.version-code }}
+    steps:
+      - id: version
+        run: |
+          DATE="$(date -u +%Y%m%d)"
+          echo "version=0.0.0-nightly.$DATE+${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+          echo "version-code=$DATE" >> "$GITHUB_OUTPUT"
+
+  build-nightly-android-apk:
+    needs: version
     runs-on: ubuntu-latest
     timeout-minutes: 45
     permissions:
@@ -60,13 +75,12 @@ jobs:
 
       - name: Build release APK
         run: |
-          DATE="$(date -u +%Y%m%d)"
-          VERSION="0.0.0-nightly.$DATE+$(git rev-parse --short HEAD)"
-
           # Tauri ignores `versionCode` if `version` is not set.
-          CONFIG="$(printf '{"version":"%s","bundle":{"android":{"versionCode":%d}}}' "$VERSION" "$DATE")"
+          CONFIG="$(printf '{"version":"%s","bundle":{"android":{"versionCode":%d}}}' "$UPDRAFT_VERSION" "$UPDRAFT_VERSION_CODE")"
           pnpm tauri android build --target aarch64 --apk --ci --config "$CONFIG"
         env:
+          UPDRAFT_VERSION: ${{ needs.version.outputs.version }}
+          UPDRAFT_VERSION_CODE: ${{ needs.version.outputs.version-code }}
           ORG_GRADLE_PROJECT_updraftNightly: 'true'
 
       # With `archive: false`, the file name becomes the artifact name.
@@ -81,6 +95,44 @@ jobs:
           if-no-files-found: error
           retention-days: 1
           archive: false
+
+  build-nightly-igc-dll:
+    needs: version
+    runs-on: windows-latest
+    # A message box of the DLL blocks the tests when they cannot find and close it.
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    env:
+      CARGO_BUILD_TARGET: i686-pc-windows-msvc
+      # The DLL must not need a separate C runtime.
+      RUSTFLAGS: '-C target-feature=+crt-static'
+      UPDRAFT_VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - run: rustup target add "$env:CARGO_BUILD_TARGET"
+      - run: cargo build --release -p updraft_igc_dll
+
+      - name: Collect the files for the user
+        shell: bash
+        run: |
+          mkdir igc-xup-dll
+          cp "target/$CARGO_BUILD_TARGET/release/updraft_igc_dll.dll" igc-xup-dll/IGC-XUP.DLL
+          cp libs/updraft_igc_dll/README.txt igc-xup-dll/
+
+      - run: cargo test --release -p updraft_igc_dll --test dll -- --ignored
+        env:
+          UPDRAFT_IGC_DLL: ${{ github.workspace }}/igc-xup-dll/IGC-XUP.DLL
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: igc-xup-dll
+          path: igc-xup-dll
+          if-no-files-found: error
+          retention-days: 14
 
   # This job has access to the signing keystore. It must not check out the
   # repository, restore a cache, or install dependencies, because code from

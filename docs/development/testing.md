@@ -30,6 +30,14 @@ cargo clippy -p tauri-plugin-updraft --all-targets --all-features -- -D warnings
 cargo test -p tauri-plugin-updraft --all-features
 ```
 
+Most code of `updraft_igc_dll` compiles only for Windows. The CI job `igc-dll` loads
+the built DLL with a 32-bit test program on Windows. Other platforms can only check
+this code, after `rustup target add i686-pc-windows-msvc`:
+
+```console
+cargo clippy -p updraft_igc_dll --all-targets --target i686-pc-windows-msvc -- -D warnings
+```
+
 Use direct assertions for small deterministic values. Use Insta snapshots for
 structured, multiline, serialized, or scenario output. Keep parser fixtures in
 `testdata/` byte-exact when their line endings, checksums, signatures, or

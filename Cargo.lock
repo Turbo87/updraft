@@ -5811,6 +5811,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "updraft_igc_dll"
+version = "0.0.0"
+dependencies = [
+ "anyhow",
+ "claims",
+ "insta",
+ "libloading",
+ "updraft_igc_signature",
+ "windows-sys 0.101.0",
+]
+
+[[package]]
 name = "updraft_igc_signature"
 version = "0.0.0"
 dependencies = [

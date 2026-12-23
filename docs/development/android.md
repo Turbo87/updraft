@@ -31,7 +31,11 @@ key. They can still change the APK before the job signs it.
 
 The version code of a nightly build is the UTC date of the build, for example
 `20261222`. Builds of the same day have the same version code. The version name
-also contains the commit, for example `0.0.0-nightly.20261222+76b4eac3`.
+also contains the commit, for example `0.0.0-nightly.20261222+76b4eac`.
+
+The same workflow builds `IGC-XUP.DLL` with this version name and keeps it with its
+`README.txt` as the artifact `igc-xup-dll` for 14 days. It does not add the DLL to
+the `nightly` prerelease. The APK does not depend on this job.
 
 The Tauri and Android dependency versions are pinned. An upgrade must repeat
 the lifecycle and generated-project checks that depend on those versions.

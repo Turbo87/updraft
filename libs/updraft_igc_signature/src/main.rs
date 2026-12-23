@@ -3,11 +3,11 @@ use clap::{ArgAction, Parser};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use time::UtcDateTime;
-use updraft_igc_signature::{ACCEPTED_APPS, FlightEnd, RevokedKeys, VerifiedFile, verify};
+use updraft_igc_signature::{ACCEPTED_APPS, FlightEnd, RevokedKeys, VERSION, VerifiedFile, verify};
 
 /// Check if Updraft signed an IGC file, and if the file is unchanged.
 #[derive(Parser)]
-#[command(version, disable_help_flag = true, disable_version_flag = true)]
+#[command(version = VERSION, disable_help_flag = true, disable_version_flag = true)]
 struct Args {
     /// Signed IGC file.
     file: PathBuf,
@@ -29,7 +29,7 @@ struct Args {
 
 fn main() -> Result<ExitCode> {
     let args = Args::parse();
-    println!("Verifier: {}", env!("CARGO_PKG_VERSION"));
+    println!("Verifier: {VERSION}");
 
     let list = args.revocation_list.as_deref();
     let revoked_keys = list.map(read_revoked_keys).transpose()?;

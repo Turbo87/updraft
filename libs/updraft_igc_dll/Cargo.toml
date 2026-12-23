@@ -1,0 +1,30 @@
+[package]
+name = "updraft_igc_dll"
+version = "0.0.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+
+[lints]
+workspace = true
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+anyhow = "=1.0.105"
+updraft_igc_signature = { path = "../updraft_igc_signature", default-features = false }
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "=0.101.0", features = [
+    "Win32_Foundation",
+    "Win32_Globalization",
+    "Win32_System_LibraryLoader",
+    "Win32_UI_WindowsAndMessaging",
+] }
+
+[dev-dependencies]
+claims = "=0.8.0"
+insta = "=1.49.0"
+
+[target.'cfg(windows)'.dev-dependencies]
+libloading = "=0.9.1"

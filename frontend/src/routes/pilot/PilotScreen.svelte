@@ -10,6 +10,7 @@
   import { formatDisplayQuantity, massQuantity, parseQuantity } from '#lib/quantity.js';
   import SavedTextField from '#lib/SavedTextField.svelte';
   import ScreenScaffold from '#lib/ScreenScaffold.svelte';
+  import { MAX_NAME_LENGTH } from '#lib/text-limits.js';
 
   type Props = {
     pilot: Pilot;
@@ -39,6 +40,7 @@
     <div class="fields">
       <SavedTextField
         label={m.pilot_name_label()}
+        maxlength={MAX_NAME_LENGTH}
         autocapitalize="words"
         spellcheck="false"
         value={pilot.name ?? ''}

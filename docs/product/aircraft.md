@@ -100,6 +100,10 @@ field again.
   belong to the aircraft. The page marks an ID that a connected FLARM device transmits.
   If the aircraft does not have this ID, one tap adds it.
 
+The fields for the registration and the type accept at most 100 characters, because
+an [IGC file](igc-log.md) contains no more. The field for the competition ID accepts
+at most 10. The pages that [add an aircraft](#adding-an-aircraft) have the same limits.
+
 Updraft searches the [aircraft database](../../CONTEXT.md) for the stored
 registration. The page offers the competition IDs and the radio IDs that it
 finds and that the aircraft does not have. One tap adds a value. The type in the

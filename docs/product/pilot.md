@@ -7,7 +7,7 @@ installation has a pilot without a name.
 
 The Main Menu shows the name and opens the page at `/pilot`:
 
-- **Name:** optional.
+- **Name:** optional, with at most 100 characters.
 - **Your mass, with parachute:** the default is 85 kg.
 - **Usual mass of the second person:** for an aircraft with two seats. The default is
   85 kg.

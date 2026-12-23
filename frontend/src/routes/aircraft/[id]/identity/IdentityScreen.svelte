@@ -10,6 +10,7 @@
   import { m } from '#lib/paraglide/messages.js';
   import SavedTextField from '#lib/SavedTextField.svelte';
   import ScreenScaffold from '#lib/ScreenScaffold.svelte';
+  import { MAX_COMPETITION_ID_LENGTH, MAX_NAME_LENGTH } from '#lib/text-limits.js';
   import TextField from '#lib/TextField.svelte';
   import AircraftDatabaseValue from '../../AircraftDatabaseValue.svelte';
   import { comparisonKey } from '../../comparison-key.js';
@@ -99,6 +100,7 @@
         <SavedTextField
           label={m.registration_label()}
           placeholder="D-1234"
+          maxlength={MAX_NAME_LENGTH}
           autocapitalize="characters"
           spellcheck={false}
           value={aircraft.registration ?? ''}
@@ -111,6 +113,7 @@
           bind:this={typeNameField}
           label={m.aircraft_type_label()}
           placeholder={aircraft.presetTypeName ?? undefined}
+          maxlength={MAX_NAME_LENGTH}
           spellcheck={false}
           value={aircraft.typeName ?? ''}
           presetValue={aircraft.presetTypeName}
@@ -123,6 +126,7 @@
         <SavedTextField
           bind:this={competitionIdField}
           label={m.competition_id_label()}
+          maxlength={MAX_COMPETITION_ID_LENGTH}
           autocapitalize="characters"
           spellcheck={false}
           value={aircraft.competitionId ?? ''}

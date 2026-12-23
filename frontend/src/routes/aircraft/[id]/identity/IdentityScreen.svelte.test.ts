@@ -97,6 +97,19 @@ describe('IdentityScreen.svelte', () => {
     await expect.element(page.getByRole('alert')).not.toBeInTheDocument();
   });
 
+  it('limits the length of each text', async () => {
+    renderScreen({ registration: null, typeName: null, competitionId: null });
+
+    for (let [field, limit] of [
+      [registration, 100],
+      [typeName, 100],
+      [competitionId, 10],
+    ] as const) {
+      await userEvent.type(field, 'A'.repeat(limit + 1));
+      await expect.element(field).toHaveValue('A'.repeat(limit));
+    }
+  });
+
   it('permits the example aircraft without a registration', async () => {
     let { onChange } = renderScreen({}, { aircraft: example });
     await expect

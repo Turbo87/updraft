@@ -30,10 +30,12 @@ mod g_records;
 mod revoked_keys;
 mod signed_file;
 mod signed_text;
-#[cfg(test)]
+#[cfg(any(test, feature = "testing"))]
 mod test_chain;
 #[cfg(test)]
 mod test_support;
+#[cfg(any(test, feature = "testing"))]
+pub mod testing;
 mod verify;
 
 #[cfg(debug_assertions)]

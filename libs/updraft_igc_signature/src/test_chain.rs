@@ -4,8 +4,10 @@ use crate::attestation::{
     ApplicationId, AuthorizationList, BootState, KeyDescription, Package, RootOfTrust,
     SecurityLevel,
 };
-use crate::certificates::{ChainCertificate, Trust};
-use crate::{AcceptedApp, RevokedKeys, g_records, signed_message};
+#[cfg(test)]
+use crate::certificates::ChainCertificate;
+use crate::certificates::Trust;
+use crate::{AcceptedApp, RevokedKeys};
 use der::asn1::{Any, BitString, OctetString, SetOfVec, UintRef};
 use der::flagset::FlagSet;
 use der::oid::db::rfc5912::{ECDSA_WITH_SHA_256, ECDSA_WITH_SHA_384};
@@ -29,10 +31,17 @@ pub const APP: AcceptedApp = AcceptedApp {
 /// The first and the last second in which the generated certificates are valid.
 pub const VALIDITY: [&str; 2] = ["2026-12-20T00:00:00Z", "2026-12-24T00:00:00Z"];
 
+/// Returns the period between two times such as the ones in [`VALIDITY`].
+pub fn validity(times: [&str; 2]) -> Validity {
+    let [start, end] = times.map(|time| time.parse::<Time>().unwrap());
+    Validity::new(start, end)
+}
+
 /// The SHA-256 of the signing certificate of [`APP`].
 pub const APP_SHA256: [u8; 32] = [7; 32];
 
 /// The SHA-256 of a signing certificate that no accepted app has.
+#[cfg(test)]
 pub const OTHER_SHA256: [u8; 32] = [8; 32];
 
 /// A chain like the one of a Galaxy S23.
@@ -54,7 +63,7 @@ pub struct TestCertificate {
     pub signer: Option<TestKey>,
     /// The name of the signature algorithm in the signed part. Without it, this is the correct one.
     pub signed_algorithm: Option<ObjectIdentifier>,
-    pub validity: [&'static str; 2],
+    pub validity: Validity,
     pub extensions: Vec<Extension>,
 }
 
@@ -95,7 +104,7 @@ impl Default for TestChain {
             key,
             signer: None,
             signed_algorithm: None,
-            validity: VALIDITY,
+            validity: validity(VALIDITY),
             extensions,
         };
         let leaf = vec![
@@ -117,15 +126,6 @@ impl Default for TestChain {
 }
 
 impl TestChain {
-    /// Returns a chain with another attestation.
-    pub fn with_attestation(change: impl FnOnce(&mut KeyDescription)) -> Self {
-        let mut description = key_description();
-        change(&mut description);
-        let mut chain = Self::default();
-        chain.certificates[0].extensions[1] = attestation(&description);
-        chain
-    }
-
     pub fn root(&self) -> x509_cert::Certificate {
         x509_cert::Certificate::from_der(&self.root.sign(&self.root)).unwrap()
     }
@@ -138,12 +138,24 @@ impl TestChain {
             .map(|(certificate, issuer)| certificate.sign(issuer))
             .collect()
     }
+}
+
+#[cfg(test)]
+impl TestChain {
+    /// Returns a chain with another attestation.
+    pub fn with_attestation(change: impl FnOnce(&mut KeyDescription)) -> Self {
+        let mut description = key_description();
+        change(&mut description);
+        let mut chain = Self::default();
+        chain.certificates[0].extensions[1] = attestation(&description);
+        chain
+    }
 
     /// Returns a file with this text and its `G` records.
     pub fn sign_file(&self, text: &str) -> Vec<u8> {
-        let message = signed_message(text.as_bytes());
+        let message = crate::signed_message(text.as_bytes());
         let signature = self.certificates[0].key.sign(message.as_bytes());
-        let records = g_records(&signature, &self.sign());
+        let records = crate::g_records(&signature, &self.sign());
         (text.to_owned() + &records).into_bytes()
     }
 }
@@ -155,7 +167,6 @@ impl TestCertificate {
             oid: signer.algorithm(),
             parameters: None,
         };
-        let [not_before, not_after] = self.validity.map(|time| time.parse::<Time>().unwrap());
         let tbs = Tbs {
             version: 2,
             serial: UintRef::new(&self.serial).unwrap(),
@@ -164,7 +175,7 @@ impl TestCertificate {
                 parameters: None,
             },
             issuer: self.issuer.unwrap_or(issuer.subject).parse().unwrap(),
-            validity: Validity::new(not_before, not_after),
+            validity: self.validity,
             subject: self.subject.parse().unwrap(),
             key: self.key.public_key(),
             extensions: self.extensions.clone(),
@@ -199,7 +210,7 @@ impl TestKey {
     }
 
     /// Returns a signature in DER form.
-    fn sign(self, message: &[u8]) -> Vec<u8> {
+    pub fn sign(self, message: &[u8]) -> Vec<u8> {
         match self {
             Self::P256(byte) => {
                 let signature: p256::ecdsa::DerSignature = p256_key(byte).sign(message);
@@ -231,6 +242,7 @@ pub fn trust(root: &x509_cert::Certificate) -> Trust<'_> {
 }
 
 /// Parses each certificate of a chain.
+#[cfg(test)]
 pub fn parse(chain: &[Vec<u8>]) -> Vec<ChainCertificate<'_>> {
     let certificates = chain.iter().map(|der| ChainCertificate::from_der(der));
     certificates.collect::<Result<_, _>>().unwrap()

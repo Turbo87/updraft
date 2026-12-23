@@ -223,7 +223,7 @@ mod tests {
     use super::*;
     use crate::test_chain::{
         TestCertificate, TestChain, TestKey, VALIDITY, attestation, constraints, key_description,
-        octets, parse, trust, usage,
+        octets, parse, trust, usage, validity,
     };
     use crate::test_support::{
         OFFLINE_CHAIN, ONLINE_CHAIN, TEST_APP, assert_no_panic, certificates,
@@ -349,15 +349,16 @@ mod tests {
     #[test]
     fn needs_certificates_that_are_valid_at_the_time() {
         let [start, end] = VALIDITY;
-        for validity in [
+        for times in [
             [start, "2026-12-23T11:59:59Z"],
             ["2026-12-23T12:00:01Z", end],
         ] {
-            assert_error_at_each_position(CertificateError::Validity, |it| it.validity = validity);
+            let error = CertificateError::Validity;
+            assert_error_at_each_position(error, |it| it.validity = validity(times));
         }
 
         let mut chain = TestChain::default();
-        chain.certificates[0].validity = ["2026-12-23T12:00:00Z"; 2];
+        chain.certificates[0].validity = validity(["2026-12-23T12:00:00Z"; 2]);
         assert_ok!(check(&chain));
     }
 

@@ -88,7 +88,7 @@ pub fn verify(
     verify_with(file, &trust)
 }
 
-fn verify_with(file: &[u8], trust: &Trust<'_>) -> Result<VerifiedFile, VerifyError> {
+pub fn verify_with(file: &[u8], trust: &Trust<'_>) -> Result<VerifiedFile, VerifyError> {
     let file = SignedFile::parse(file)?;
     let content = split_content(&file.content);
     let (signature, certificates) = content.map_err(|_| VerifyError::Content)?;
@@ -133,7 +133,7 @@ pub fn verify_key(
     verify_key_with(certificates, time, &trust)
 }
 
-fn verify_key_with(
+pub fn verify_key_with(
     certificates: &[impl AsRef<[u8]>],
     time: UtcDateTime,
     trust: &Trust<'_>,

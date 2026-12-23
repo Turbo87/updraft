@@ -78,7 +78,8 @@ pub struct IgcLogger {
     recorder: IgcRecorder,
     /// The names for the next new file.
     names: HeaderNames,
-    /// The task that the next new file declares.
+    /// The task for the declaration of the next new file. It does not change while the glider is in the
+    /// air.
     task: Task,
     held: HeldFixes,
     /// The pressure altitudes of the last [`PRESSURE_ALTITUDE_AGE`].
@@ -253,12 +254,12 @@ impl IgcLogger {
 
     /// Applies the rules that depend on time, and returns the new writes for the shell.
     ///
-    /// A file that starts now gets `names` in its header and declares `task`. An open file does not
-    /// change.
+    /// A file that starts now gets `names` in its header. It declares the last `task` from before the
+    /// takeoff. An open file does not change.
     pub fn advance(&mut self, at: Timestamp, names: HeaderNames, task: &Task) -> Vec<IgcLogWrite> {
         self.names = names;
         // Each input calls this, so it does not copy the same route again.
-        if self.task != *task {
+        if self.task != *task && !self.is_airborne() {
             self.task = task.clone();
         }
         while self.release_next(at, HOLD_TIME) {}
@@ -494,6 +495,12 @@ impl IgcLogger {
     fn confirmed_airborne(&self) -> Option<bool> {
         let airborne = self.detection.state().airborne?;
         (airborne.status == FlightStateStatus::Confirmed).then_some(airborne.value)
+    }
+
+    /// Returns whether the glider is in the air, also when this is provisional.
+    fn is_airborne(&self) -> bool {
+        let airborne = self.detection.state().airborne;
+        airborne.is_some_and(|it| it.value)
     }
 
     /// Starts a file with the task, the records of the last [`LEAD_IN`], and the takeoff.

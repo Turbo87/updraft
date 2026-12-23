@@ -576,7 +576,7 @@ fn example_aircraft_has_only_a_competition_id_in_the_header() {
 }
 
 #[test]
-fn file_declares_the_task_from_its_start() {
+fn task_change_in_flight_affects_only_the_next_file() {
     let mut logger = Logger::new();
     logger.apply(UtcTick::new(UtcInstant::from_unix_milliseconds(NOON - DAY)));
     logger.stand(60);
@@ -612,6 +612,50 @@ fn file_declares_the_task_from_its_start() {
     let mut types = types.chunk_by(|a, b| a == b).map(|run| run[0]);
     assert_eq!(types.by_ref().take(6).collect::<String>(), "AHICEB");
     assert!(!types.any(|it| it == "C"));
+}
+
+/// Returns a logger whose pilot added the task point "Utscheid" during a provisional takeoff.
+fn task_change_during_a_provisional_takeoff() -> Logger {
+    let mut logger = Logger::new();
+    logger.add_task_point("Start", 50., 6.);
+    logger.add_task_point("Finish", 51., 6.);
+    logger.stand(60);
+    logger.fly(8, 15., 0.);
+    assert!(logger.files.is_empty());
+    logger.add_task_point("Utscheid", 49.9904, 6.3512);
+    logger
+}
+
+#[test]
+fn task_change_during_a_provisional_takeoff_does_not_affect_the_file() {
+    let mut logger = task_change_during_a_provisional_takeoff();
+    logger.take_off();
+
+    insta::assert_snapshot!(logger.files[0].declaration().join("\n"), @"
+    C010126120001000000000100
+    C0000000N00000000ETAKEOFF
+    C5000000N00600000EStart
+    C5100000N00600000EFinish
+    C0000000N00000000ELANDING
+    ");
+}
+
+#[test]
+fn file_declares_a_task_change_during_a_takeoff_that_disappears() {
+    let mut logger = task_change_during_a_provisional_takeoff();
+    logger.fly(2, 8., 0.);
+    logger.stand(60);
+    assert!(logger.files.is_empty());
+    logger.take_off();
+
+    insta::assert_snapshot!(logger.files[0].declaration().join("\n"), @"
+    C010126120019000000000101
+    C0000000N00000000ETAKEOFF
+    C5000000N00600000EStart
+    C5100000N00600000EFinish
+    C4959424N00621072EUtscheid
+    C0000000N00000000ELANDING
+    ");
 }
 
 #[test]

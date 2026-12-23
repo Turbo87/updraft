@@ -1,8 +1,8 @@
 use bytes::Bytes;
 use igcfile::{
     BRecord, EngineNoiseLevel, ExtensionValue, Extensions, GroundSpeed, HValue,
-    InvalidExtensionValue, Line, LineError, OutsideAirTemperature, Policy, Reader, Record, Tlc,
-    TotalEnergyVario, TrueAirspeed, TrueTrack, WindDirection, WindVelocity,
+    InvalidExtensionValue, Line, LineError, OutsideAirTemperature, Policy, Reader, Record,
+    SatellitesInUse, Tlc, TotalEnergyVario, TrueAirspeed, TrueTrack, WindDirection, WindVelocity,
 };
 use std::time::Duration;
 use thiserror::Error;
@@ -932,23 +932,6 @@ fn omit_invalid_igc_identification_field(
         _ => unreachable!("mapped IGC identification field"),
     }
     warnings.push(format!("IGC line {line_number}: invalid {field} field"));
-}
-
-/// The number of satellites in use (`SIU`), which LXNAV recorders write.
-struct SatellitesInUse;
-
-impl ExtensionValue for SatellitesInUse {
-    const CODE: Tlc = Tlc::new(*b"SIU");
-    type Value = u8;
-
-    fn decode(bytes: &[u8]) -> Option<u8> {
-        u8::try_from(decimal_digits(bytes)?).ok()
-    }
-
-    /// The replay never writes IGC files.
-    fn encode(_value: u8, _field: &mut [u8]) -> Result<(), InvalidExtensionValue> {
-        Err(InvalidExtensionValue)
-    }
 }
 
 /// The wind speed (`WSP`) that LXNAV recorders write, in km/h.

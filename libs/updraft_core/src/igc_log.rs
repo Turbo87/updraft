@@ -23,6 +23,7 @@ mod flight_times;
 mod held_fix;
 mod last_log;
 mod satellites;
+mod signature;
 
 pub use file::{
     HeaderNames, IgcLogFile, IgcLogStart, IgcRecorder, IgcSerialId, IgcSource, InvalidIgcSerialId,
@@ -31,6 +32,7 @@ pub use file::{
 pub use flight_times::IgcFlightTimes;
 pub use last_log::{LastIgcLog, UnusableIgcLog};
 pub use satellites::{Satellite, UsedSatellites};
+pub use signature::{IgcKeyId, InvalidIgcKeyId};
 
 // All integer times are in milliseconds, unless the comment says otherwise.
 

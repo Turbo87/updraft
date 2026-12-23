@@ -271,7 +271,7 @@ impl Logger {
                 IgcLogWrite::Start(start) => {
                     assert!(self.files.last().is_none_or(|file| file.is_complete));
                     let names = self.files.iter().map(|file| file.name.as_str());
-                    let file = assert_some!(start.file(names));
+                    let file = assert_some!(start.file(names, None));
                     self.files.push(File {
                         name: file.name,
                         start: file.text.clone(),

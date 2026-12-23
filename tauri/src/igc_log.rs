@@ -588,7 +588,7 @@ fn create(
     start: &IgcLogStart,
     mut names: Vec<String>,
 ) -> io::Result<Option<(File, IgcLogFile)>> {
-    while let Some(file) = start.file(names.iter().map(String::as_str)) {
+    while let Some(file) = start.file(names.iter().map(String::as_str), None) {
         let path = directory.join(&file.name);
         match OpenOptions::new().write(true).create_new(true).open(&path) {
             Ok(created) => {

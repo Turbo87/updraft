@@ -94,7 +94,7 @@ pub(super) fn flight() -> Vec<IgcLogWrite> {
 /// Returns the complete text of [`flight()`] for a new folder.
 pub(crate) fn flight_text() -> String {
     let texts = flight().into_iter().map(|write| match write {
-        IgcLogWrite::Start(start) => assert_some!(start.file([])).text,
+        IgcLogWrite::Start(start) => assert_some!(start.file([], None)).text,
         IgcLogWrite::Append(text) => text,
         IgcLogWrite::End => String::new(),
     });
@@ -158,7 +158,7 @@ fn open_file_already_has_each_line() {
 
     let lines = |text: &str| text.lines().filter(|line| line.starts_with('B')).count();
     let path = directory.path().join(FIRST);
-    let expected = lines(&assert_some!(flight_start().file([])).text) + 9;
+    let expected = lines(&assert_some!(flight_start().file([], None)).text) + 9;
     wait_until(|| std::fs::read_to_string(&path).is_ok_and(|text| lines(&text) == expected));
 }
 

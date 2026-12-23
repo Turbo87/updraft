@@ -212,6 +212,10 @@ jobs:
               -f sha="$GITHUB_SHA" -F force=true
             gh release edit nightly --notes "$NOTES"
             gh release upload nightly "$APK" --clobber
+
+            # GitHub updates the release date only when it publishes a draft.
+            gh release edit nightly --draft
+            gh release edit nightly --draft=false
           else
             gh release create nightly "$APK" --prerelease --target "$GITHUB_SHA" \
               --title "Updraft Nightly" --notes "$NOTES"

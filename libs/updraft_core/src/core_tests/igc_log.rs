@@ -3,14 +3,15 @@ use super::support::*;
 use crate::{
     AddAircraft, AddExternalDevice, AircraftChange, ChangeAircraft, ChangePilot, ChangeTask,
     ConnectionSpec, CopySetup, DeleteExternalDevice, EnableIgcLog, EndLandedIgcLog, IgcFlightTimes,
-    IgcLogWrite, IgcRecorder, IgcSerialId, IgcSource, LastIgcLog, NavigationTarget, PilotChange,
-    RestartWithSetup, StopIgcLog, TaskCommand,
+    IgcLogWrite, IgcRecorder, IgcSerialId, IgcSource, InternalBarometer, LastIgcLog,
+    NavigationTarget, PilotChange, PressureSample, RestartWithSetup, StopIgcLog, TaskCommand,
 };
 use claims::{assert_ok, assert_some, assert_some_eq};
 use igcfile::{Policy, Reader, Record};
 use std::fmt::Write as _;
+use std::time::Duration;
 use updraft_geo::LatLon;
-use updraft_units::{EllipsoidAltitude, Length};
+use updraft_units::{EllipsoidAltitude, Length, Pressure};
 
 /// 2026-01-01T12:00:00Z
 const NOON: i64 = 1_767_268_800_000;
@@ -65,9 +66,9 @@ impl GpsFix {
         format!("$GPGGA,{time},{position},{quality},08,1.0,{altitude:.1},M,,M,,\r\n")
     }
 
-    /// Returns the fix as the internal GNSS of a phone reports it. The altitude is above the
-    /// ellipsoid.
-    fn internal(&self) -> InternalGps {
+    /// Returns the fix as the internal GNSS of a phone reports it after a measurement at the
+    /// monotonic time `at`. The altitude is above the ellipsoid.
+    fn internal(&self, at: u64) -> InternalGps {
         let north = 50. + self.north / 1_852. / 60.;
         let fix = Fix {
             position: LatLon::from_degrees(north, 6.186),
@@ -80,8 +81,23 @@ impl GpsFix {
             accuracy: Some(Length::from_meters(3.8)),
             satellites: Some(12),
             is_mock: Some(false),
+            measured_at: Some(sensor_time(at)),
             ..InternalGps::new(fix)
         }
+    }
+}
+
+/// Returns a monotonic time in milliseconds on the clock of the sensors, which has another origin.
+fn sensor_time(at: u64) -> Duration {
+    Duration::from_millis(3_600_000 + at)
+}
+
+/// Returns a sample of the barometer at a pressure altitude in meters.
+fn pressure_sample(at: u64, altitude: f64) -> PressureSample {
+    let ratio = (1. - altitude / 44_330.769).powf(1. / 0.190_263);
+    PressureSample {
+        measured_at: sensor_time(at),
+        pressure: Pressure::from_hectopascals(1013.25 * ratio),
     }
 }
 
@@ -175,12 +191,17 @@ impl Logger {
         Self::at_utc(NOON)
     }
 
-    /// Returns a phone that writes the fixes of its internal GNSS.
+    /// Returns a phone without a barometer that writes the fixes of its internal GNSS.
     fn on_phone() -> Self {
+        Self::on_phone_with(None)
+    }
+
+    fn on_phone_with(barometer: Option<&str>) -> Self {
         let mut logger = Self::new();
         logger.source = IgcSource::InternalGnss {
             phone: "samsung SM-S911B".to_owned(),
             receiver: "Qualcomm GNSS GEN9".to_owned(),
+            barometer: barometer.map(str::to_owned),
         };
         logger.enable(None);
         logger
@@ -345,7 +366,7 @@ impl Logger {
         let mut fly = |seconds, speed, climb| {
             for _ in 0..seconds {
                 self.advance(speed, climb);
-                let mut input = self.fix.internal();
+                let mut input = self.fix.internal(self.at);
                 report(self, &mut input);
                 self.apply(input);
             }
@@ -2223,4 +2244,93 @@ fn internal_gnss_continues_its_file_after_a_restart() {
 
     assert_eq!(logger.files.len(), 1);
     assert!(logger.files[0].is_complete);
+}
+
+const BAROMETER: Option<&str> = Some("STMicro,lps22hh");
+
+/// The sensors measure at the same time, but the values arrive with different delays.
+#[test]
+fn records_have_the_pressure_altitude_from_the_time_of_their_measurement() {
+    // The delays are in milliseconds. A Galaxy S23 had at most 673 ms for a fix and 1 s for a sample.
+    for (fix_delay, sample_delay) in [(0, 0), (0, 1_200), (700, 0), (700, 1_200)] {
+        let mut logger = Logger::on_phone_with(BAROMETER);
+        for now in (2_000..60_000).step_by(100) {
+            logger.wait(now - logger.at);
+            // The glider climbs with 10 m/s.
+            let measured_at = now - sample_delay;
+            let sample = pressure_sample(measured_at, measured_at as f64 / 100.);
+            logger.apply(InternalBarometer(vec![sample]));
+
+            let measured_at = now - fix_delay;
+            let is_lost = (40_000..50_000).contains(&measured_at);
+            if measured_at % 1_000 == 0 && !is_lost {
+                logger.fix.utc = NOON + measured_at as i64;
+                logger.fix.north = measured_at as f64 / 50.;
+                logger.apply(logger.fix.internal(measured_at));
+            }
+        }
+
+        let file = &logger.files[0];
+        assert_no_gap(file);
+        assert_eq!(file.lost_times().len(), 10);
+        for (time, altitude) in file.times().iter().zip(file.pressure_altitudes()) {
+            let expected = format!("00{}0", &time[4..]);
+            assert_eq!(altitude, expected, "{fix_delay} {sample_delay}");
+        }
+    }
+}
+
+#[test]
+fn pressure_altitude_of_an_internal_fix_is_at_most_one_second_away() {
+    // The times are in milliseconds after the measurement of the fix.
+    for (offset, expected) in [
+        (-1_001, "00000"),
+        (-1_000, "00500"),
+        (1_000, "00500"),
+        (1_001, "00000"),
+    ] {
+        let mut logger = Logger::on_phone_with(BAROMETER);
+        logger.fly_on_phone(|logger, _| {
+            if logger.fix.utc == NOON + 100_000 {
+                let measured_at = logger.at.saturating_add_signed(offset);
+                let sample = pressure_sample(measured_at, 500.);
+                logger.apply(InternalBarometer(vec![sample]));
+            }
+        });
+
+        let file = &logger.files[0];
+        let index = assert_some!(file.times().iter().position(|time| *time == "120140"));
+        assert_eq!(file.pressure_altitudes()[index], expected, "{offset}");
+    }
+}
+
+#[test]
+fn barometer_shows_the_landing_while_the_gnss_altitude_drifts() {
+    for (barometer, is_complete) in [(None, false), (BAROMETER, true)] {
+        let mut logger = Logger::on_phone_with(barometer);
+        logger.fly_on_phone(|logger, fix| {
+            if barometer.is_some() {
+                let sample = pressure_sample(logger.at, logger.fix.altitude);
+                logger.apply(InternalBarometer(vec![sample]));
+            }
+            let drift = (logger.fix.utc - NOON) as f64 / 2_000.;
+            let altitude = Length::from_meters(logger.fix.altitude + drift);
+            fix.fix.altitude_ellipsoid = Some(EllipsoidAltitude::new(altitude));
+        });
+
+        assert_eq!(logger.files[0].is_complete, is_complete);
+    }
+}
+
+#[test]
+fn internal_barometer_does_not_change_a_log_of_the_navigation_sources() {
+    let mut logger = Logger::new();
+    for _ in 0..60 {
+        logger.step(30., 0., rmc_and_gga);
+        let sample = pressure_sample(logger.at, 500.);
+        logger.apply(InternalBarometer(vec![sample]));
+    }
+
+    let altitudes = logger.files[0].pressure_altitudes();
+    assert!(altitudes.iter().all(|altitude| *altitude == "00000"));
 }

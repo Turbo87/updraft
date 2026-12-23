@@ -7,7 +7,10 @@ use crate::connection::ExternalDeviceId;
 use crate::flight_state::FlightStateDetection;
 use crate::ownship::{Selected, Timed};
 use crate::time::Timestamp;
-use crate::{FlightStateStatus, InternalGps, Sample, StoredSample, Task, UtcInstant};
+use crate::{
+    FlightStateStatus, InternalGps, PressureSample, Sample, SourceId, StoredSample, Task,
+    UtcInstant,
+};
 use file::{LogFix, comment, declaration, time_of_day, unix_seconds};
 use held_fix::{HOLD_TIME, HeldFix, HeldFixes, MeasuredAltitude};
 use std::collections::VecDeque;
@@ -48,8 +51,8 @@ const MAX_BACKWARD: i64 = 30 * 1_000;
 const FIX_INTERVAL: Duration = Duration::from_secs(1);
 /// GNSS counts as lost when the next fix is later than this.
 const MAX_FIX_DELAY: Duration = Duration::from_millis(500);
-/// The time that a pressure altitude stays available for a record without a fix. It is longer than
-/// the time that such a record waits for a late fix.
+/// The time that a pressure altitude stays available after its arrival. It is longer than the delay of
+/// an internal fix, and than the time that a record without a fix waits for a late fix.
 const PRESSURE_ALTITUDE_AGE: Duration = Duration::from_secs(5);
 
 /// A change of the IGC files that the shell stores.
@@ -180,10 +183,12 @@ impl IgcLogger {
 
     /// Adds a fix of the internal GNSS.
     ///
-    /// This ignores a position that another app supplied, or that can come from another app.
+    /// This ignores a position that another app supplied, or that can come from another app. It also
+    /// ignores a fix without the time of its measurement.
     pub fn observe_internal_gnss(&mut self, gps: &InternalGps, at: Timestamp) {
         let InternalGps { fix, .. } = gps;
-        let Some(utc) = fix.fix_time.filter(|_| gps.is_mock == Some(false)) else {
+        let times = fix.fix_time.zip(gps.measured_at);
+        let Some((utc, measured_at)) = times.filter(|_| gps.is_mock == Some(false)) else {
             return;
         };
         let altitude = fix.altitude_ellipsoid;
@@ -191,7 +196,25 @@ impl IgcLogger {
             if let Some(radius) = gps.accuracy {
                 fix = fix.with_accuracy(radius);
             }
-            self.held.observe_internal_gnss(fix, at);
+            self.held.observe_internal_gnss(fix, measured_at, at);
+            // The nearest pressure altitude can arrive before the fix.
+            for altitude in &self.pressure_altitudes {
+                self.held.observe_pressure_altitude(*altitude);
+            }
+        }
+    }
+
+    /// Adds samples of the internal barometer.
+    pub fn observe_internal_barometer(&mut self, samples: &[PressureSample], at: Timestamp) {
+        for sample in samples {
+            self.add_pressure_altitude(MeasuredAltitude {
+                measured_at: sample.measured_at,
+                altitude: Selected {
+                    source: SourceId::InternalBarometer,
+                    ingested_at: at,
+                    value: PressureAltitude::from_pressure(sample.pressure),
+                },
+            });
         }
     }
 

@@ -56,6 +56,7 @@ fn internal_gps(reported: ReportedFix) -> InternalGps {
         accuracy: reported.horizontal_accuracy_meters.map(Length::from_meters),
         satellites: satellites.map(|count| count.try_into().unwrap_or(u8::MAX)),
         is_mock: reported.mock,
+        measured_at: reported.elapsed_realtime_nanos.map(Duration::from_nanos),
         ..InternalGps::new(core_fix(reported))
     }
 }
@@ -130,6 +131,7 @@ mod tests {
         assert_some_eq!(complete.accuracy, Length::from_meters(3.79));
         assert_some_eq!(complete.satellites, 1);
         assert_some_eq!(complete.is_mock, false);
+        assert_some_eq!(complete.measured_at, Duration::from_secs(2));
 
         let position_only = gps(POSITION_ONLY);
         assert_none!(position_only.accuracy);

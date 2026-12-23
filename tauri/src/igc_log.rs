@@ -85,7 +85,11 @@ fn source<R: tauri::Runtime>(app: &tauri::App<R>) -> IgcSource {
             Default::default()
         }
     };
-    IgcSource::InternalGnss { phone, receiver }
+    IgcSource::InternalGnss {
+        phone,
+        receiver,
+        barometer: None,
+    }
 }
 
 /// Ends the open log before the app exits when the glider is on the ground.
@@ -423,7 +427,7 @@ struct Log {
 #[derive(Debug)]
 enum Target {
     /// The file does not exist yet.
-    New(IgcLogStart),
+    New(Box<IgcLogStart>),
     Existing {
         name: String,
         file: LogFile<File>,
@@ -470,7 +474,7 @@ impl Worker {
         match write {
             IgcLogWrite::Start(start) => {
                 let takeoff = start.takeoff();
-                self.logs.push_back(Log::new(Target::New(*start), takeoff));
+                self.logs.push_back(Log::new(Target::New(start), takeoff));
             }
             IgcLogWrite::Append(text) => {
                 if let Some(log) = self.logs.back_mut() {

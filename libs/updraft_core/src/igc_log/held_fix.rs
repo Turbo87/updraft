@@ -19,7 +19,8 @@ const MAX_PRESSURE_ALTITUDE_OFFSET: Duration = Duration::from_secs(1);
 
 /// A pressure altitude with the time of its measurement.
 ///
-/// External devices do not send this time, so it is the monotonic time of the arrival.
+/// External devices do not send this time, so it is the monotonic time of the arrival. The internal
+/// sensors have a clock of their own. A log has the values of only one of the two clocks.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct MeasuredAltitude {
     pub measured_at: Duration,
@@ -45,7 +46,7 @@ pub struct HeldFix {
 #[derive(Clone, Copy, Debug)]
 enum HeldSource {
     Sentences(Sentences),
-    /// A fix of the internal GNSS, which arrives complete.
+    /// A fix of the internal GNSS, which has all values except the pressure altitude.
     InternalGnss(LogFix),
 }
 
@@ -92,11 +93,11 @@ impl HeldFixes {
     }
 
     /// Adds a fix of the internal GNSS.
-    pub fn observe_internal_gnss(&mut self, fix: LogFix, at: Timestamp) {
+    pub fn observe_internal_gnss(&mut self, fix: LogFix, measured_at: Duration, at: Timestamp) {
         let Self(fixes) = self;
         fixes.push_back(HeldFix {
             arrived_at: at,
-            measured_at: at.since_start(),
+            measured_at,
             pressure_altitude: None,
             source: HeldSource::InternalGnss(fix),
         });
@@ -180,7 +181,7 @@ impl HeldFix {
         let pressure_altitude = self.pressure_altitude.map(|it| it.altitude);
         let fix = match self.source {
             HeldSource::Sentences(sentences) => sentences.fix(expected, pressure_altitude)?,
-            HeldSource::InternalGnss(fix) => fix,
+            HeldSource::InternalGnss(fix) => fix.with_pressure_altitude(pressure_altitude),
         };
         Some(Timed::new(fix, self.arrived_at))
     }

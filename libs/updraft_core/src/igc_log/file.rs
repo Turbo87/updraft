@@ -140,6 +140,9 @@ pub enum IgcSource {
         phone: String,
         /// The name of the receiver, or an empty text when it is not known.
         receiver: String,
+        /// The manufacturer and the name of the barometer, separated by a comma. `None` when the phone
+        /// has no barometer.
+        barometer: Option<String>,
     },
 }
 
@@ -260,12 +263,18 @@ fn header(
 ) -> impl Iterator<Item = HRecord> {
     let version = HValue::other(Tlc::new(*b"FSP"), text("3.0"));
     let firmware = HValue::FirmwareVersion(text(&recorder.app_version));
-    let (phone, receiver, pressure_datum) = match &recorder.source {
-        IgcSource::Navigation => ("", "", "ISA"),
-        // The log does not have the pressure altitude of the phone.
-        IgcSource::InternalGnss { phone, receiver } => (phone.as_str(), receiver.as_str(), "NIL"),
+    let (phone, receiver, barometer) = match &recorder.source {
+        IgcSource::Navigation => ("", "", Some("")),
+        IgcSource::InternalGnss {
+            phone,
+            receiver,
+            barometer,
+        } => (phone.as_str(), receiver.as_str(), barometer.as_deref()),
     };
+    // `NIL` means that no record has a pressure altitude.
+    let pressure_datum = barometer.map_or("NIL", |_| "ISA");
     let pressure_datum = HValue::PressureAltitudeDatum(text(pressure_datum));
+    let barometer = HValue::PressureSensor(text(barometer.unwrap_or_default()));
     let security = HValue::RecorderSecurity(text(" NOT SIGNED"));
     let lines = [
         ("SPECIFICATION VERSION", version),
@@ -279,7 +288,7 @@ fn header(
         ("HARDWAREVERSION", HValue::HardwareVersion(text(phone))),
         ("FRTYPE", HValue::RecorderType(text("XUP,Updraft"))),
         ("RECEIVER", HValue::GnssReceiver(text(receiver))),
-        ("PRESSALTSENSOR", HValue::PressureSensor(text(""))),
+        ("PRESSALTSENSOR", barometer),
         ("SECURITY SUSPECT", security),
         ("ALTGPS", HValue::AltitudeDatum(AltitudeDatum::Ellipsoid)),
         ("ALTPRESSURE", pressure_datum),
@@ -412,19 +421,27 @@ impl LogFix {
             return None;
         }
         let gnss_altitude = altitude.and_then(|it| record_altitude(it.into_inner()));
-        let source = pressure_altitude.map(|it| it.source);
-        let pressure = pressure_altitude.and_then(|it| record_altitude(it.value.into_inner()));
         let (latitude, []) = split_latitude(latitude);
         let (longitude, []) = split_longitude(longitude);
-        Some(Self {
+        let fix = Self {
             utc,
             position: LatLon::from_degrees(latitude, longitude),
             gnss_altitude,
-            pressure_altitude: pressure,
-            pressure_altitude_source: source,
+            pressure_altitude: None,
+            pressure_altitude_source: None,
             accuracy: None,
             satellites: satellites.filter(|it| gnss_altitude.is_some() || *it > 0),
-        })
+        };
+        Some(fix.with_pressure_altitude(pressure_altitude))
+    }
+
+    /// Replaces the pressure altitude. A value that does not fit into the record counts as missing.
+    pub fn with_pressure_altitude(self, altitude: Option<Selected<PressureAltitude>>) -> Self {
+        Self {
+            pressure_altitude: altitude.and_then(|it| record_altitude(it.value.into_inner())),
+            pressure_altitude_source: altitude.map(|it| it.source),
+            ..self
+        }
     }
 
     /// Adds the radius around the position that contains the true position with a probability of 68 %.
@@ -768,15 +785,18 @@ mod tests {
     }
 
     #[test]
-    fn header_shows_the_internal_gnss_without_a_pressure_altitude() {
-        let mut start = start("1.2.3");
-        start.recorder.source = IgcSource::InternalGnss {
-            phone: "samsung SM-S911B".to_owned(),
-            receiver: "Qualcomm GNSS GEN9".to_owned(),
+    fn header_shows_the_internal_sensors() {
+        let text = |barometer: Option<&str>| {
+            let mut start = start("1.2.3");
+            start.recorder.source = IgcSource::InternalGnss {
+                phone: "samsung SM-S911B".to_owned(),
+                receiver: "Qualcomm GNSS GEN9".to_owned(),
+                barometer: barometer.map(str::to_owned),
+            };
+            assert_some!(start.file([])).text.replace("\r\n", "\n")
         };
-        let file = assert_some!(start.file([]));
 
-        insta::assert_snapshot!(file.text.replace("\r\n", "\n"), @"
+        insta::assert_snapshot!(text(None), @"
         AXUPK7M2QX
         HFFSPSPECIFICATION VERSION:3.0
         HFDTEDATE:010126,01
@@ -795,6 +815,16 @@ mod tests {
         HFALPALTPRESSURE:NIL
         I043638FXA3940SIU4143ENL4446TDS
         ");
+
+        let text = text(Some("STMicro,lps22hh"));
+        let codes = ["HFPRS", "HFALP"];
+        let lines = text.lines();
+        let lines = lines.filter(|line| codes.iter().any(|code| line.starts_with(code)));
+        let expected = [
+            "HFPRSPRESSALTSENSOR:STMicro,lps22hh",
+            "HFALPALTPRESSURE:ISA",
+        ];
+        assert_eq!(lines.collect::<Vec<_>>(), expected);
     }
 
     #[test]
@@ -813,6 +843,7 @@ mod tests {
         start.recorder.source = IgcSource::InternalGnss {
             phone: text.to_owned(),
             receiver: text.to_owned(),
+            barometer: Some(text.to_owned()),
         };
         let file = assert_some!(start.file([]));
 
@@ -825,6 +856,7 @@ mod tests {
         HFRFWFIRMWAREVERSION:1  2 3 4 5
         HFRHWHARDWAREVERSION:1  2 3 4 5
         HFGPSRECEIVER:1  2 3 4 5
+        HFPRSPRESSALTSENSOR:1  2 3 4 5
         HFCIDCOMPETITIONID:1  2 3 4 5
         ");
     }

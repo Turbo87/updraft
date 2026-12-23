@@ -171,8 +171,10 @@ impl DebugRecorder {
     /// A file that is open already is closed first. If the file can't be
     /// created, the recording stops and the next call tries again.
     pub fn start(&self) {
-        // The start time is taken here and not in the worker. Data that a
-        // source records after this call is never older than the file.
+        // The start time is taken here and not in the worker, so that data which
+        // arrives after this call is not older than the file. Only the first
+        // samples of the barometer can be older, because it sends them later.
+        // They get the start time.
         let started_at = monotonic_now();
         let utc = OffsetDateTime::now_utc();
         self.active.store(true, Ordering::Relaxed);
@@ -271,7 +273,7 @@ impl DebugRecorder {
 
     /// Adds the source for the samples of the internal barometer.
     ///
-    /// Each packet holds one batch of samples as JSON.
+    /// Each packet holds one sample as JSON.
     #[cfg(any(target_os = "android", test))]
     pub fn barometer(&self) -> RecordingSource {
         let description = serde_json::json!({ "transport": "internal", "sensor": "barometer" });

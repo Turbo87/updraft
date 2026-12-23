@@ -45,6 +45,7 @@ use crate::{AircraftConfigurationId, AircraftId, AircraftProfiles, AirspaceState
 use crate::{GlidePerformance, Qnh, ValuesOfTheDay};
 use crate::{Load, PilotId, Pilots, TakeoffMass};
 use std::sync::Arc;
+use std::time::Duration;
 use updraft_egm96::ellipsoidal_to_msl;
 use updraft_flarmnet::FlarmnetDatabase;
 use updraft_nmea::Message;
@@ -794,6 +795,11 @@ pub struct InternalGps {
     ///
     /// The IGC log uses only a fix with `Some(false)`. Navigation uses all fixes.
     pub is_mock: Option<bool>,
+    /// The time of the measurement, on the clock of [`PressureSample::measured_at`]. `None` means that
+    /// this is not known.
+    ///
+    /// The IGC log uses only a fix with this time. Navigation uses all fixes.
+    pub measured_at: Option<Duration>,
 }
 
 impl InternalGps {
@@ -804,6 +810,7 @@ impl InternalGps {
             accuracy: None,
             satellites: None,
             is_mock: None,
+            measured_at: None,
         }
     }
 }

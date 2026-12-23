@@ -114,6 +114,7 @@ pub struct GpsTimeCandidate {
 pub enum SourceId {
     External(ExternalDeviceId),
     InternalGps,
+    InternalBarometer,
 }
 
 /// Stores a selected domain snapshot with its source and anchor ingestion time.

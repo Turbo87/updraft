@@ -9,7 +9,9 @@ use crate::input::private::Sealed;
 use crate::input::{Input, Update};
 use crate::ownship::{GpsSnapshot, Selected};
 use crate::time::Timestamp;
+use std::time::Duration;
 use updraft_nmea::Message;
+use updraft_units::Pressure;
 
 impl Core {
     /// Passes a sentence of a device to an IGC logger of the navigation sources.
@@ -50,6 +52,36 @@ impl Core {
         let names = HeaderNames::new(self.pilots.active(), self.aircraft.active_aircraft());
         let writes = logger.advance(at, names, self.task.route()).into_iter();
         writes.map(Effect::IgcLog).collect()
+    }
+}
+
+/// New samples of the barometer of the phone.
+///
+/// Only the IGC log of the internal GNSS uses them. Navigation does not.
+#[derive(Clone, Debug, PartialEq)]
+pub struct InternalBarometer(pub Vec<PressureSample>);
+
+/// One measurement of the static pressure.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct PressureSample {
+    /// The time of the measurement, on the clock that the sensors of the phone share. On Android,
+    /// this is the time since the boot of the phone.
+    pub measured_at: Duration,
+    pub pressure: Pressure,
+}
+
+impl Sealed for InternalBarometer {}
+
+impl Input for InternalBarometer {
+    type Response = ();
+
+    fn apply_to(self, core: &mut Core, at: Timestamp) -> Update<()> {
+        let Self(samples) = self;
+        let logger = core.igc_logger.as_mut();
+        if let Some(logger) = logger.filter(|it| !it.uses_navigation_sources()) {
+            logger.observe_internal_barometer(&samples, at);
+        }
+        Update::empty()
     }
 }
 

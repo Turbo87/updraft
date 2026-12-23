@@ -286,10 +286,9 @@ fn manage_state<R: tauri::Runtime>(
     #[cfg(target_os = "android")]
     recorder.connect_microphone(app.handle().clone(), config_directory);
     #[cfg(target_os = "android")]
-    internal_sensors::follow_setting(
+    internal_sensors::start_barometer(
         app.handle().clone(),
-        &handle,
-        internal_sensors::barometer_channel(recorder.barometer()),
+        internal_sensors::barometer_channel(handle.clone(), recorder.barometer()),
     );
     recorder.follow_setting(&handle);
 

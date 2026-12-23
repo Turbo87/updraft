@@ -147,9 +147,6 @@ class UpdraftMobilePlugin(activity: Activity) : Plugin(activity) {
      */
     private val application = activity.application
 
-    /** The barometer that sends its samples, or null if it does not run. */
-    private var barometer: BarometerSource? = null
-
     @Command
     fun documentDisplayName(invoke: Invoke) {
         val args = invoke.parseArgs(DocumentDisplayNameArgs::class.java)
@@ -167,7 +164,7 @@ class UpdraftMobilePlugin(activity: Activity) : Plugin(activity) {
     }
 
     /**
-     * Resolves with the names of the phone and of its GNSS receiver.
+     * Resolves with the names of the phone, of its GNSS receiver, and of its barometer.
      *
      * Rust waits for the answer during the app start, so this must not wait for the pilot.
      */
@@ -177,11 +174,15 @@ class UpdraftMobilePlugin(activity: Activity) : Plugin(activity) {
         val receiver =
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) manager?.gnssHardwareModelName
             else null
+        val barometer = findBarometer(application)?.let {
+            JSObject().put("manufacturer", it.vendor).put("name", it.name)
+        }
         invoke.resolve(
             JSObject()
                 .put("manufacturer", Build.MANUFACTURER)
                 .put("model", Build.MODEL)
                 .put("gnssReceiver", receiver ?: org.json.JSONObject.NULL)
+                .put("barometer", barometer ?: org.json.JSONObject.NULL)
         )
     }
 
@@ -308,30 +309,21 @@ class UpdraftMobilePlugin(activity: Activity) : Plugin(activity) {
         }
     }
 
+    /**
+     * Sends the samples of the barometer for the life of the process.
+     *
+     * Android sends none in the background without the foreground service of a session. A device
+     * without a barometer is no error.
+     */
     @Command
     fun startBarometer(invoke: Invoke) {
         val samples = invoke.parseArgs(StartBarometerArgs::class.java).samples
-        synchronized(this) {
-            barometer?.stop()
-            barometer = null
-            try {
-                val source = BarometerSource(application, samples)
-                source.start()
-                barometer = source
-                invoke.resolve()
-            } catch (error: Exception) {
-                invoke.reject("Could not start the barometer", error)
-            }
+        try {
+            findBarometer(application)?.let { BarometerSource(application, it, samples).start() }
+            invoke.resolve()
+        } catch (error: Exception) {
+            invoke.reject("Could not start the barometer", error)
         }
-    }
-
-    @Command
-    fun stopBarometer(invoke: Invoke) {
-        synchronized(this) {
-            barometer?.stop()
-            barometer = null
-        }
-        invoke.resolve()
     }
 
     @Command

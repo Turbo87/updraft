@@ -71,21 +71,31 @@ fn source<R: tauri::Runtime>(_app: &tauri::App<R>) -> IgcSource {
 }
 
 /// Returns the internal GNSS with the names for the header. A missing name does not prevent the log.
+///
+/// Without an answer from the phone, the header shows no barometer, although the records can have its
+/// values.
 #[cfg(target_os = "android")]
 fn source<R: tauri::Runtime>(app: &tauri::App<R>) -> IgcSource {
     use tauri_plugin_updraft::UpdraftMobileExt as _;
 
-    let (phone, receiver) = match app.updraft_mobile().phone_info() {
+    let (phone, receiver, barometer) = match app.updraft_mobile().phone_info() {
         Ok(info) => {
             let phone = format!("{} {}", info.manufacturer, info.model);
-            (phone, info.gnss_receiver.unwrap_or_default())
+            // The IGC specification also wants the maximum altitude, but Android does not supply it.
+            let barometer = info.barometer;
+            let barometer = barometer.map(|it| format!("{},{}", it.manufacturer, it.name));
+            (phone, info.gnss_receiver.unwrap_or_default(), barometer)
         }
         Err(error) => {
             tracing::warn!(%error, "Could not read the names of the phone for the IGC log");
             Default::default()
         }
     };
-    IgcSource::InternalGnss { phone, receiver }
+    IgcSource::InternalGnss {
+        phone,
+        receiver,
+        barometer,
+    }
 }
 
 /// Ends the open log before the app exits when the glider is on the ground.
@@ -423,7 +433,7 @@ struct Log {
 #[derive(Debug)]
 enum Target {
     /// The file does not exist yet.
-    New(IgcLogStart),
+    New(Box<IgcLogStart>),
     Existing {
         name: String,
         file: LogFile<File>,
@@ -470,7 +480,7 @@ impl Worker {
         match write {
             IgcLogWrite::Start(start) => {
                 let takeoff = start.takeoff();
-                self.logs.push_back(Log::new(Target::New(*start), takeoff));
+                self.logs.push_back(Log::new(Target::New(start), takeoff));
             }
             IgcLogWrite::Append(text) => {
                 if let Some(log) = self.logs.back_mut() {

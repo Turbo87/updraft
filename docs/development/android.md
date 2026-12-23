@@ -3,8 +3,9 @@
 Status: Current behavior
 
 Android is the primary mobile target. The Tauri application uses one Kotlin
-plugin for foreground execution, internal GNSS, Bluetooth SPP, microphone
-capture, network reports, permissions, and activity lifecycle events.
+plugin for foreground execution, internal GNSS, the internal barometer,
+Bluetooth SPP, microphone capture, network reports, permissions, and activity
+lifecycle events.
 
 ## CI build
 
@@ -155,10 +156,9 @@ longitude, UTC time, the time on the `elapsedRealtimeNanos` clock, and a flag fo
 mock locations. Ellipsoid altitude, ground track, ground
 speed, horizontal accuracy, and the used satellites are optional.
 
-The accuracy, the number of satellites, and the mock flag go only into the
-[IGC log](../product/igc-log.md#fixes). Navigation therefore accepts mock
-locations. The core does not use the `elapsedRealtimeNanos` time yet. Debug
-recordings contain all values.
+Only the [IGC log](../product/igc-log.md#fixes) uses the accuracy, the number of
+satellites, the mock flag, and the `elapsedRealtimeNanos` time. Navigation
+therefore accepts mock locations. Debug recordings contain all values.
 
 The accuracy is the radius that Android reports. It contains the true position
 with a probability of 68 %.
@@ -175,15 +175,24 @@ selection or altitude policy.
 
 ## Internal barometer
 
-The barometer runs only while debug recording is on, because the core does
-not use its samples yet. The plugin requests 50 Hz. The barometers of most
-phones deliver less often, for example 25 Hz.
+The barometer runs from the app start to the end of the process. Android sends
+samples in the background only while the foreground service of the session runs.
+The plugin requests 50 Hz. The barometers of most phones deliver less often, for
+example 25 Hz.
 
-The plugin sends the samples in batches of 200 ms through a Tauri channel.
-Rust writes each sample as one JSON packet on the `barometer` interface of the
-debug recording. The packet time is the time of the sample, which Rust
-converts from the `SensorEvent` timestamp. A barometer packet can therefore be
-up to 200 ms older than the packets of other interfaces before it.
+The plugin sends the samples in batches of 200 ms through a Tauri channel. Rust
+passes each batch to the core, which uses it only for the
+[IGC log](../product/igc-log.md#fixes). The `SensorEvent` timestamp of a sample
+and the `elapsedRealtimeNanos` time of a fix are on the same clock, so the core
+compares them directly. A sample can arrive late, for example 1 s when the screen
+turns on. The hold time of the IGC log is longer than this delay and a batch
+together.
+
+Rust also writes each sample as one JSON packet on the `barometer` interface of a
+debug recording. The packet time is the time of the sample, which Rust converts
+from the `SensorEvent` timestamp. A barometer packet can therefore be older than
+the packets of other interfaces before it. The first samples of a file can be
+older than its start. Their packets have the time of the start.
 
 ## Bluetooth SPP
 

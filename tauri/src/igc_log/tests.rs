@@ -1,4 +1,6 @@
 use super::*;
+use crate::driver::{Callbacks, Driver, StoredState};
+use crate::test_support::modes;
 use claims::{assert_err, assert_none, assert_ok, assert_some, assert_some_eq};
 use std::assert_matches;
 use std::ops::Range;
@@ -37,14 +39,17 @@ pub(crate) fn new_writer(directory: PathBuf) -> IgcLogWriter {
 
 /// Returns the sentences of a glider in flight, one element for each second after 12:00:00.
 pub(crate) fn sentences(seconds: u32) -> impl Iterator<Item = String> {
-    (0..seconds).map(|second| {
-        let time = format!("12{:02}{:02}.00", second / 60, second % 60);
-        let position = format!("50{:06.3},N,00611.160,E", f64::from(second) * 0.02);
-        format!(
-            "$GPRMC,{time},A,{position},,,010126,,,A\r\n\
-             $GPGGA,{time},{position},1,08,1.0,1000.0,M,,M,,\r\n"
-        )
-    })
+    (0..seconds).map(|second| sentences_at(second, f64::from(second) * 0.02))
+}
+
+/// Returns the sentences of a fix at a position in minutes north of 50°.
+fn sentences_at(second: u32, north: f64) -> String {
+    let time = format!("12{:02}{:02}.00", second / 60, second % 60);
+    let position = format!("50{north:06.3},N,00611.160,E");
+    format!(
+        "$GPRMC,{time},A,{position},,,010126,,,A\r\n\
+         $GPGGA,{time},{position},1,08,1.0,1000.0,M,,M,,\r\n"
+    )
 }
 
 /// Applies an input at a time in seconds, and returns the writes of the core.
@@ -473,6 +478,11 @@ impl App {
     /// Flies in the given seconds after 12:00:00, and stores all complete fixes.
     async fn fly(&mut self, seconds: Range<u32>) {
         let sentences = sentences(seconds.end).skip(seconds.start as usize);
+        self.receive(sentences).await;
+    }
+
+    /// Sends the sentences of one fix in each second, and stores all complete fixes.
+    async fn receive(&mut self, sentences: impl Iterator<Item = String>) {
         for (second, data) in (0..).zip(sentences) {
             for write in writes(&mut self.core, Bytes::new(self.device, data), second) {
                 self.writer.write(write);
@@ -564,6 +574,41 @@ async fn stop_in_flight_holds_after_a_restart() {
     app.writer.flush_before_exit().await;
     assert_eq!(names(directory.path()), [FIRST, SECOND]);
     assert_eq!(read(directory.path(), FIRST), stopped);
+}
+
+#[tokio::test]
+async fn quit_ends_the_log_after_the_landing() {
+    let directory = assert_ok!(tempfile::tempdir());
+    let mut app = App::start(directory.path());
+    // The glider rolls until second 75 and then stands still.
+    let speeds = (0..150).map(|second| (0.02 * f64::from(75 - second) / 15.).clamp(0., 0.02));
+    let mut north = 0.;
+    let fixes = (0..).zip(speeds).map(|(second, speed)| {
+        north += speed;
+        sentences_at(second, north)
+    });
+    app.receive(fixes).await;
+    app.stop(&directory.path().join(FIRST));
+    assert!(!read(directory.path(), FIRST).contains("LXUPEND"));
+
+    let (igc_log, writer) = assert_ok!(start(directory.path().to_owned(), recorder()));
+    let state = StoredState {
+        igc_log: Some(igc_log),
+        ..StoredState::default()
+    };
+    let queue = writer.clone();
+    let callbacks = Callbacks {
+        write_igc_log: Box::new(move |write| queue.write(write)),
+        ..Callbacks::default()
+    };
+    let driver = Driver::spawn(state, callbacks, Duration::from_millis(100));
+    let app = tauri::test::mock_app();
+    app.manage(writer);
+    app.manage(modes(driver));
+    crate::quit::shut_down(app.handle()).await;
+
+    let text = read(directory.path(), FIRST);
+    assert!(text.ends_with("LXUPEND:LANDING,120110\r\n"), "{text}");
 }
 
 #[tokio::test]

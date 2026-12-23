@@ -3,6 +3,7 @@
 //! A background thread owns the files. The driver sends the text to it through an unbounded queue,
 //! so a slow disk does not delay normal mode.
 
+use crate::driver::DriverHandle;
 use anyhow::Context as _;
 use serde::Serialize;
 use std::collections::VecDeque;
@@ -15,8 +16,8 @@ use tauri::Manager as _;
 use tempfile::NamedTempFile;
 use tokio::sync::{oneshot, watch};
 use updraft_core::{
-    EnableIgcLog, IgcFlightTimes, IgcLogFile, IgcLogStart, IgcLogWrite, IgcRecorder, IgcSerialId,
-    LastIgcLog, UtcInstant, igc_log_date,
+    EnableIgcLog, EndLandedIgcLog, IgcFlightTimes, IgcLogFile, IgcLogStart, IgcLogWrite,
+    IgcRecorder, IgcSerialId, LastIgcLog, UtcInstant, igc_log_date,
 };
 
 pub mod commands;
@@ -28,7 +29,7 @@ pub(crate) mod tests;
 /// A power loss deletes the part of the flight after the last sync.
 const SYNC_INTERVAL: Duration = Duration::from_secs(10);
 
-/// The longest time that an app exit waits for the last write.
+/// The longest time that an app exit waits for the driver, and then for the last write.
 const EXIT_TIMEOUT: Duration = Duration::from_secs(2);
 
 /// The name of the file with the serial ID, in the folder of the IGC files.
@@ -57,6 +58,16 @@ pub fn set_up<R: tauri::Runtime>(
     app.manage(commands::IgcLogSubscriptions::new(writer.status()));
     app.manage(writer.clone());
     Ok((igc_log, writer))
+}
+
+/// Ends the open log before the app exits when the glider is on the ground.
+///
+/// This only queues the end. [`IgcLogWriter::flush_before_exit()`] stores it.
+pub async fn end_after_landing(driver: &DriverHandle) {
+    let ended = tokio::time::timeout(EXIT_TIMEOUT, driver.send(EndLandedIgcLog)).await;
+    if !matches!(ended, Ok(Ok(()))) {
+        tracing::warn!("Driver did not end the IGC log before the exit");
+    }
 }
 
 /// Starts the thread, with the newest file when an earlier app start did not end it.

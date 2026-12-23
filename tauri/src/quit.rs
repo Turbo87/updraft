@@ -1,7 +1,9 @@
 //! Ends the app.
 
 use crate::debug_recording::DebugRecorder;
-use crate::igc_log::IgcLogWriter;
+use crate::igc_log::{self, IgcLogWriter};
+use crate::modes::Modes;
+use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use tauri::Manager as _;
 use tauri_plugin_updraft::UpdraftMobileExt as _;
@@ -11,6 +13,9 @@ use tauri_plugin_updraft::UpdraftMobileExt as _;
 /// Each quit path calls this function, so a new step applies to all of them.
 pub async fn shut_down<R: tauri::Runtime>(app: &tauri::AppHandle<R>) {
     if let Some(igc_log) = app.try_state::<IgcLogWriter>() {
+        if let Some(modes) = app.try_state::<Arc<Modes>>() {
+            igc_log::end_after_landing(modes.normal()).await;
+        }
         igc_log.flush_before_exit().await;
     }
     if let Some(recorder) = app.try_state::<DebugRecorder>() {
@@ -59,7 +64,6 @@ impl Quit {
 mod tests {
     use super::*;
     use claims::assert_ok;
-    use std::sync::Arc;
     use std::sync::atomic::AtomicUsize;
     use tokio::sync::oneshot;
     use tracing_test::traced_test;

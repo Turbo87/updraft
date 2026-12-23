@@ -222,14 +222,33 @@ impl IgcLogger {
         }
     }
 
+    /// Ends the open file with its landing before the app exits. In flight, the file stays open.
+    ///
+    /// The app can exit before it confirms the landing, so a provisional one is sufficient.
+    pub fn end_after_landing(&mut self, at: Timestamp) {
+        if self.open_file.is_none() || self.likely_landing().is_none() {
+            return;
+        }
+        self.release_all(at);
+        // A fix after a long pause can already end the file.
+        if self.open_file.is_some()
+            && let Some(landing) = self.likely_landing()
+        {
+            self.end(End::Landing(landing));
+        }
+    }
+
     /// Returns whether a stop after the last fix is a stop in flight.
     ///
     /// The app can exit before it confirms a landing. The next flight needs a file, so a provisional
     /// landing is sufficient after a restart.
     fn is_stop_in_flight(&self) -> bool {
-        let airborne = self.detection.state().airborne;
-        let is_on_ground = airborne.is_some_and(|it| !it.value);
-        self.landing().is_none() && !(self.is_restored && is_on_ground)
+        let landing = if self.is_restored {
+            self.likely_landing()
+        } else {
+            self.landing()
+        };
+        landing.is_none()
     }
 
     /// Returns the UTC that a fix which arrives at `at` should have.
@@ -442,6 +461,13 @@ impl IgcLogger {
     fn landing(&self) -> Option<UtcInstant> {
         let landing = self.detection.state().landing;
         landing.map(UtcInstant::from_unix_milliseconds)
+    }
+
+    /// Returns the confirmed landing, or the provisional one while the glider stands still.
+    fn likely_landing(&self) -> Option<UtcInstant> {
+        let ground = self.detection.state().airborne.filter(|it| !it.value);
+        let since = ground.map(|it| UtcInstant::from_unix_milliseconds(it.since));
+        self.landing().or(since)
     }
 
     /// Adds a new confirmed takeoff to the open file.

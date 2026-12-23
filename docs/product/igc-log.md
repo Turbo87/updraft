@@ -33,10 +33,18 @@ The file ends when one of these conditions is true:
   movement.
 - 3 hours or more pass between two fixes in GNSS time, or no fix arrives for 3 hours. The detection
   then starts again, so a glider in flight gets a new file.
+- The pilot [quits](#quit) Updraft after the landing.
 
 The **New flight** action and the question about a new flight do not affect the IGC log.
 
-When the app exits in flight, the file has no record for its end.
+### Quit
+
+A quit on the ground ends the file immediately with the landing. The landing does not need to be
+confirmed. A standstill of about 10 s is sufficient.
+
+A quit in flight does not end the file, because the pilot can restart the app after a problem. The file
+then has no record for its end, and Updraft continues it after the [restart](#restart). This also applies
+when the app ends without a quit, for example after a crash.
 
 ### Stop
 
@@ -243,8 +251,10 @@ writes. On a file system without file locks, it refuses to delete all files.
   file shows a loss of GNSS between two fixes.
 - When GNSS is lost until the end of the file, the duration on the Flights page ends at the last fix.
 - When the glider lands while the app does not run, the landing gets the time of the first fix after
-  the restart. The app can also exit before it confirms the landing. The next flight is then in the same
+  the restart. The app can also crash before it confirms the landing. The next flight is then in the same
   file when the pause is less than 3 hours.
+- A quit during a hover of about 10 s or more ends the file. After a restart, the rest of the flight gets
+  a new file.
 - After a restart, Updraft also ignores the fixes that are earlier than the last fix in the open file.
   A flight simulator with an earlier start time, or a wrong date in the file, can thus prevent the files
   of later flights. This ends when the time is later than the last fix, or when the app runs for 3 hours.

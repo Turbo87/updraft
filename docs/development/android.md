@@ -19,6 +19,11 @@ replaces the APK in the `nightly` prerelease and moves the `nightly` tag to the
 commit of the build. The download URL of the APK does not change. The workflow
 builds only `main`. A manual run on another branch skips all jobs.
 
+GitHub updates the date of a release only when it publishes a draft. Each run
+thus changes the prerelease to a draft after the upload and publishes it again.
+The download URL does not work during this short time. If the second step fails,
+the prerelease stays hidden until a later run or a rerun of the job publishes it.
+
 The signing keystore and its password are secrets of the `nightly` GitHub
 environment. Only workflow runs on `main` can use this environment. A changed
 workflow on another branch can thus not sign an APK with the nightly

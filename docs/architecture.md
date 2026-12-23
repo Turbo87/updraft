@@ -19,6 +19,9 @@ The application has three main parts:
 Supporting Rust crates own parsers, units, geometry, airspace data, replay
 tools, and other reusable domain functions. They do not depend on Tauri.
 
+`updraft_igc_signature` owns the format of signed IGC files and all rules for their verification. Its
+command-line tool checks a file without the app. The app does not sign files yet.
+
 Updraft does not use an HTTP server in its current application path. Remote
 clients and multiple displays are deferred. They must not shape the current
 architecture without a concrete requirement.

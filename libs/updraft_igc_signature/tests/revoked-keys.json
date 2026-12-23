@@ -1,0 +1,8 @@
+{
+  "entries": {
+    "b184cb05ec50fdc985f0ec53297cf823": {
+      "status": "REVOKED",
+      "reason": "KEY_COMPROMISE"
+    }
+  }
+}

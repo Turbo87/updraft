@@ -206,12 +206,21 @@ items that the pilot can take out of the aircraft, such as a fin battery, an oxy
 **Replay**:
 the overlay that plays a recorded flight or a debug recording.
 
+**Revoked key**:
+a key that Google no longer trusts, for example because it leaked. Google publishes a list with the serial numbers of the certificates of these keys. A signature with such a key is not valid.
+
 **Screen**:
 a full-screen destination opened from Main Menu, such as Devices or Flight Review.
 
 **Second person**:
 the person in the second seat, such as a guest, a student, or an instructor.
 _Avoid_: passenger, copilot
+
+**Signed IGC file**:
+an IGC file with a signature and a certificate chain in its `G` records. They show that the file is unchanged, and that an official Updraft app wrote it on a phone with a locked bootloader and unchanged Android software.
+
+**Signed text**:
+the lines of an IGC file that its signature covers. Observers and other programs can add other lines after the flight.
 
 **Situation Bar**:
 the fixed Flight View region that normally shows the focused target and is temporarily replaced by the highest-priority warning.

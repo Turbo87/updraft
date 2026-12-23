@@ -1,8 +1,8 @@
 use bytes::Bytes;
 use igcfile::{
-    BRecord, EngineNoiseLevel, ExtensionValue, Extensions, GroundSpeed, HValue,
-    InvalidExtensionValue, Line, LineError, OutsideAirTemperature, Policy, Reader, Record,
-    SatellitesInUse, Tlc, TotalEnergyVario, TrueAirspeed, TrueTrack, WindDirection, WindVelocity,
+    BRecord, EngineNoiseLevel, ExtensionValue, Extensions, GroundSpeed, HValue, Line, LineError,
+    OutsideAirTemperature, Policy, Reader, Record, SatellitesInUse, Tlc, TotalEnergyVario,
+    TrueAirspeed, TrueTrack, WindDirection, WindSpeed, WindVelocity,
 };
 use std::time::Duration;
 use thiserror::Error;
@@ -576,6 +576,8 @@ impl Replay {
         let mut event_builder = None;
         let mut timeline = ReplayTimeline::default();
         let mut identification = empty_lxwp1();
+        let mut recorder_type = String::new();
+        let mut firmware_version = String::new();
         let mut has_fix = false;
         let mut warnings = Vec::new();
 
@@ -612,8 +614,9 @@ impl Replay {
                         warnings.push(format!("IGC line {line_number}: invalid DTE field"));
                     }
                     HValue::RecorderType(text) => {
+                        recorder_type = text.decode().into_owned();
                         identification.product =
-                            text.decode().rsplit(',').next().and_then(nonempty_text);
+                            recorder_type.rsplit(',').next().and_then(nonempty_text);
                         omit_invalid_igc_identification_field(
                             &mut identification,
                             "FTY",
@@ -622,7 +625,8 @@ impl Replay {
                         );
                     }
                     HValue::FirmwareVersion(text) => {
-                        identification.software_version = nonempty_text(&text.decode());
+                        firmware_version = text.decode().into_owned();
+                        identification.software_version = nonempty_text(&firmware_version);
                         omit_invalid_igc_identification_field(
                             &mut identification,
                             "RFW",
@@ -677,7 +681,8 @@ impl Replay {
                         extension_value::<WindDirection>(extensions, line_number, &mut warnings)
                             .map(|direction| Angle::from_degrees(f64::from(direction)));
                     let wind_speed =
-                        extension_value::<LxnavWindSpeed>(extensions, line_number, &mut warnings)
+                        extension_value::<WindSpeed>(extensions, line_number, &mut warnings)
+                            .filter(|_| has_usable_wind_speed(&recorder_type, &firmware_version))
                             .or_else(|| {
                                 extension_value::<WindVelocity>(
                                     extensions,
@@ -934,32 +939,19 @@ fn omit_invalid_igc_identification_field(
     warnings.push(format!("IGC line {line_number}: invalid {field} field"));
 }
 
-/// The wind speed (`WSP`) that LXNAV recorders write, in km/h.
+/// Whether the `WSP` values of a flight recorder have the unit that their width
+/// defines.
 ///
-/// The extension holds hundredths of a km/h, like `WVE`.
-struct LxnavWindSpeed;
+/// Naviter recorders write 3 digits, which means whole km/h. Up to the firmware
+/// `3.11.0+3589`, the values are hundredths of a km/h with an upper limit of
+/// `999` instead. Most winds are above this limit, so these values are not
+/// usable. The first firmware versions have no build number.
+fn has_usable_wind_speed(recorder_type: &str, firmware_version: &str) -> bool {
+    const LAST_WRONG_BUILD: u32 = 3589;
 
-impl ExtensionValue for LxnavWindSpeed {
-    const CODE: Tlc = Tlc::new(*b"WSP");
-    type Value = f64;
-
-    fn decode(bytes: &[u8]) -> Option<f64> {
-        decimal_digits(bytes).map(|value| f64::from(value) / 100.)
-    }
-
-    /// The replay never writes IGC files.
-    fn encode(_value: f64, _field: &mut [u8]) -> Result<(), InvalidExtensionValue> {
-        Err(InvalidExtensionValue)
-    }
-}
-
-/// Returns the number that `bytes` spell, or `None` when a byte is not an
-/// ASCII digit or the number does not fit in a `u32`.
-fn decimal_digits(bytes: &[u8]) -> Option<u32> {
-    if bytes.is_empty() || !bytes.iter().all(u8::is_ascii_digit) {
-        return None;
-    }
-    str::from_utf8(bytes).ok()?.parse().ok()
+    let build = firmware_version.rsplit_once('+');
+    let build = build.and_then(|(_, build)| build.trim().parse::<u32>().ok());
+    !recorder_type.starts_with("Naviter,") || build.is_some_and(|build| build > LAST_WRONG_BUILD)
 }
 
 /// Reads the typed value of one extension that the layout declares.
@@ -1411,6 +1403,41 @@ mod tests {
             wind.wind_speed.map(|speed| speed.as_kilometers_per_hour()),
             185.2
         );
+    }
+
+    #[test]
+    fn maps_a_three_digit_igc_wsp_extension() {
+        let recorders = [
+            ("Example,Recorder", "1.0"),
+            ("Naviter,Oudie N IGC", "3.11.0+3595"),
+            ("Naviter,Oudie N IGC", "3.11.0+3589"),
+            ("Naviter,Oudie N", "2.4.0"),
+        ];
+        let winds = recorders.map(|(recorder, firmware)| {
+            let replay = assert_ok!(Replay::from_igc(format!(
+                "HFDTE040726\n\
+                 HFFTYFRTYPE:{recorder}\n\
+                 HFRFWFIRMWAREVERSION:{firmware}\n\
+                 J020810WDI1113WSP\n\
+                 K134749271014\n\
+                 B1347505200000N00700000EA0304801000\n"
+            )));
+            assert!(replay.warnings().is_empty());
+
+            let wind = first_lxwp0(&replay.events()[0]);
+            let direction = assert_some!(wind.wind_direction).as_degrees();
+            let speed = wind.wind_speed.map_or("-".to_owned(), |speed| {
+                format!("{:.2} km/h", speed.as_kilometers_per_hour())
+            });
+            format!("{recorder} {firmware}: {direction:.0}° {speed}")
+        });
+
+        insta::assert_snapshot!(winds.join("\n"), @r"
+        Example,Recorder 1.0: 271° 14.00 km/h
+        Naviter,Oudie N IGC 3.11.0+3595: 271° 14.00 km/h
+        Naviter,Oudie N IGC 3.11.0+3589: 271° -
+        Naviter,Oudie N 2.4.0: 271° -
+        ");
     }
 
     #[test]

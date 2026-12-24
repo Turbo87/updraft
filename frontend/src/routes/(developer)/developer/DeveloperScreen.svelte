@@ -14,7 +14,7 @@ The page for the developer tools. It opens only while developer mode is on.
   import ListRow from '#lib/ListRow.svelte';
   import { m } from '#lib/paraglide/messages.js';
   import ScreenScaffold from '#lib/ScreenScaffold.svelte';
-  import DeveloperSwitch from './DeveloperSwitch.svelte';
+  import SwitchRow from '#lib/SwitchRow.svelte';
   import OgnRequests from './OgnRequests.svelte';
 
   type Props = {
@@ -70,7 +70,7 @@ The page for the developer tools. It opens only while developer mode is on.
 >
   <div class="cards">
     <Card>
-      <DeveloperSwitch
+      <SwitchRow
         label={m.debug_panel_switch()}
         checked={settings.debugPanel}
         onChange={(enabled) => changeSetting({ type: 'debugPanel', enabled })}
@@ -82,9 +82,9 @@ The page for the developer tools. It opens only while developer mode is on.
         <ul>
           {#each mapOptions as { type, label, warning } (type)}
             <li>
-              <DeveloperSwitch
+              <SwitchRow
                 {label}
-                {warning}
+                description={warning}
                 checked={settings[type]}
                 onChange={(enabled) => changeSetting({ type, enabled })}
               />

@@ -1,290 +1,152 @@
+import type { ComponentProps } from 'svelte';
+import type { PublishedTrafficTarget } from '#lib/protocol/generated/PublishedTrafficTarget.js';
+
 import { expect, it, vi } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 import { page } from 'vitest/browser';
 
+import { FakeClient } from '#lib/client/fake.js';
 import { metricUnits } from '#lib/settings.fixture.js';
-
-import '../../../../app.css';
-
-import { InstrumentsStore } from '#lib/stores/instruments.svelte.js';
 import { TrafficStore } from '#lib/stores/traffic.svelte.js';
 import { trafficTarget } from '#lib/traffic.fixture.js';
-import { withViewport } from '#lib/viewport.fixture.js';
 import TrafficDetails from './TrafficDetails.svelte';
 
-it.each([413, 544, 915])('lays out traffic detail cards at width %s', async (width) => {
-  await withViewport(async (root) => {
-    await page.viewport(width, 600);
-    root.style.setProperty('--safe-area-left', '24px');
-    root.style.setProperty('--safe-area-right', '12px');
-    let traffic = new TrafficStore();
-    traffic.apply({
-      topic: 'traffic',
-      value: {
-        type: 'snapshot',
-        value: [
-          trafficTarget('ABC123', {
-            position: { latitudeDegrees: 50.82, longitudeDegrees: 6.24 },
-            altitudeMslMeters: 1180,
-            trackDegrees: 241,
-          }),
-        ],
-      },
-    });
-    await render(TrafficDetails, {
-      id: 'ABC123',
-      locale: 'en',
-      instruments: new InstrumentsStore(),
-      traffic,
-      units: metricUnits,
-    });
-    let lists = [...document.querySelectorAll('dl')];
-    expect(lists).toHaveLength(2);
-    for (let list of lists) {
-      let bounds = list.getBoundingClientRect();
-      let sectionBounds = list.closest('section')!.getBoundingClientRect();
-      expect([bounds.left, bounds.right]).toEqual(
-        width <= 544 ? [0, width] : [sectionBounds.left, sectionBounds.right],
-      );
-      let row = list.children[1];
-      expect([getComputedStyle(row).paddingLeft, getComputedStyle(row).paddingRight]).toEqual(
-        width <= 544 ? ['44px', '32px'] : ['20px', '20px'],
-      );
-      expect(getComputedStyle(row).borderTopWidth).toBe('1px');
-    }
-    let summaryBounds = document.querySelector('.summary')!.getBoundingClientRect();
-    let sectionBounds = lists[0].closest('section')!.getBoundingClientRect();
-    expect([summaryBounds.left, summaryBounds.right]).toEqual([
-      sectionBounds.left,
-      sectionBounds.right,
-    ]);
-    expect(sectionBounds.top - summaryBounds.bottom).toBe(24);
-  });
+const target = trafficTarget('ABC123', {
+  identity: { frequency: '123.450' },
+  altitudeMslMeters: 1180,
+  climb: { average20s: 2, average30s: 0, normalizedEma: -1, smoothed20s: 1 },
 });
 
-it('shows available identity fields and follows database replacements', async () => {
+function createStore(...targets: PublishedTrafficTarget[]): TrafficStore {
   let traffic = new TrafficStore();
-  let target = trafficTarget('ABC123', {
-    position: { latitudeDegrees: 50.82, longitudeDegrees: 6.24 },
-    altitudeMslMeters: 1180,
-    trackDegrees: 241,
-  });
-  let identity = {
-    competitionId: 'EL',
-    registration: 'D-TEST',
-    pilot: 'Example Pilot',
-    aircraftModel: 'AS 33',
-    airfield: 'Example Airfield',
-    frequency: '123.450',
-    flarmId: 'ABC123',
-  };
-  traffic.apply({
-    topic: 'traffic',
-    value: { type: 'snapshot', value: [{ ...target, identity }] },
-  });
-  await render(TrafficDetails, {
-    id: target.id,
-    locale: 'en',
-    instruments: new InstrumentsStore(),
-    traffic,
-    units: metricUnits,
-  });
-  let region = page.getByRole('region', { name: 'Identity' });
-  await expect.element(region).toBeVisible();
-  let rows = [...region.element().querySelectorAll('dl > div')].map((row) => [
-    row.querySelector('dt')!.textContent,
-    row.querySelector('dd')!.textContent,
-  ]);
-  expect(Object.fromEntries(rows)).toMatchInlineSnapshot(`
-    {
-      "Airfield": "Example Airfield",
-      "FLARM ID": "ABC123",
-      "Frequency": "123.450",
-    }
-  `);
-  traffic.apply({
-    topic: 'traffic',
-    value: {
-      type: 'snapshot',
-      value: [{ ...target, identity: { frequency: '123.450' } }],
-    },
-  });
-  await expect.element(region.getByText('Airfield', { exact: true })).not.toBeInTheDocument();
-  await expect.element(region.getByText('FLARM ID', { exact: true })).not.toBeInTheDocument();
-  await expect.element(region.getByText('123.450', { exact: true })).toBeVisible();
-  traffic.apply({ topic: 'traffic', value: { type: 'snapshot', value: [target] } });
-  await expect.element(region).not.toBeInTheDocument();
-});
+  traffic.apply({ topic: 'traffic', value: { type: 'snapshot', value: targets } });
+  return traffic;
+}
 
-it('shows all signed climb estimates and updates their units and availability', async () => {
-  let traffic = new TrafficStore();
-  let target = trafficTarget('ABC123', {
-    position: { latitudeDegrees: 50.82, longitudeDegrees: 6.24 },
-    altitudeMslMeters: 1180,
-    trackDegrees: 241,
-    climb: { average20s: 2, average30s: 0, normalizedEma: -1, smoothed20s: 1 },
-  });
-  traffic.apply({ topic: 'traffic', value: { type: 'snapshot', value: [target] } });
-  let screen = await render(TrafficDetails, {
-    id: target.id,
-    locale: 'en',
-    instruments: new InstrumentsStore(),
-    traffic,
-    units: metricUnits,
-  });
-  function values() {
-    return [...document.querySelectorAll('.climb')].map((row) => row.textContent?.trim());
-  }
-  await expect.poll(values).toEqual(['+2.0 m/s', '0.0 m/s', '-1.0 m/s', '+1.0 m/s']);
-  await screen.rerender({
-    units: { ...metricUnits, verticalSpeed: 'ft/min' },
-  });
-  await expect.poll(values).toEqual(['+394 ft/min', '0 ft/min', '-197 ft/min', '+197 ft/min']);
-  await screen.rerender({
-    units: { ...metricUnits, verticalSpeed: 'kt' },
-  });
-  traffic.apply({
-    topic: 'traffic',
-    value: {
-      type: 'delta',
-      value: {
-        upserts: [
-          {
-            ...target,
-            climb: { average20s: -2, average30s: 0.001, normalizedEma: 3, smoothed20s: -1 },
-          },
-        ],
-        removed: [],
-      },
-    },
-  });
-  await expect.poll(values).toEqual(['-3.9 kt', '0.0 kt', '+5.8 kt', '-1.9 kt']);
+function createClient(terrainElevationMeters: number | null): FakeClient {
+  let client = new FakeClient();
+  client.setPositionInspection({ terrainElevationMeters, glide: null });
+  return client;
+}
 
-  traffic.apply({
-    topic: 'traffic',
-    value: { type: 'delta', value: { upserts: [{ ...target, stale: true }], removed: [] } },
-  });
-  await expect.poll(() => document.querySelectorAll('.climb.stale').length).toBe(4);
-  traffic.apply({
-    topic: 'traffic',
-    value: { type: 'delta', value: { upserts: [], removed: [target.id] } },
-  });
-  await expect.poll(values).toEqual(['+3.9 kt', '0.0 kt', '-1.9 kt', '+1.9 kt']);
-  await expect.poll(() => document.querySelectorAll('.climb.stale').length).toBe(4);
-
-  traffic.apply({
-    topic: 'traffic',
-    value: { type: 'delta', value: { upserts: [{ ...target, climb: undefined }], removed: [] } },
-  });
-  await expect.poll(values).toEqual(['—', '—', '—', '—']);
-});
-
-it('advances the age of the position between two reports', async () => {
-  vi.useFakeTimers({ toFake: ['performance', 'setInterval', 'clearInterval'] });
-  try {
-    let traffic = new TrafficStore();
-    let target = trafficTarget('ABC123', { positionAgeSeconds: 57 });
-    traffic.apply({ topic: 'traffic', value: { type: 'snapshot', value: [target] } });
-    await render(TrafficDetails, {
-      id: target.id,
-      locale: 'en',
-      instruments: new InstrumentsStore(),
-      traffic,
-      units: metricUnits,
-    });
-    let age = page.getByRole('definition').filter({ hasText: /^\d+ (s|min)$/ });
-    await expect.element(age).toHaveTextContent('57 s');
-    vi.advanceTimersByTime(4_000);
-    await expect.element(age).toHaveTextContent('1 min');
-
-    let upserts = [{ ...target, positionAgeSeconds: 2 }];
-    traffic.apply({ topic: 'traffic', value: { type: 'delta', value: { upserts, removed: [] } } });
-    await expect.element(age).toHaveTextContent('2 s');
-  } finally {
-    vi.useRealTimers();
-  }
-});
-
-it('shows the age of a target that went silent before the page opened', async () => {
-  vi.useFakeTimers({ toFake: ['performance', 'setInterval', 'clearInterval'] });
-  try {
-    let traffic = new TrafficStore();
-    let target = trafficTarget('ABC123', { positionAgeSeconds: 5, stale: true });
-    traffic.apply({ topic: 'traffic', value: { type: 'snapshot', value: [target] } });
-    vi.advanceTimersByTime(40_000);
-    await renderDetails(traffic, target.id);
-
-    await expect.element(positionAge()).toHaveTextContent('45 s');
-  } finally {
-    vi.useRealTimers();
-  }
-});
-
-it('advances the age of the position in a replay', async () => {
-  vi.useFakeTimers({ toFake: ['performance', 'setInterval', 'clearInterval'] });
-  try {
-    let traffic = new TrafficStore();
-    let target = trafficTarget('ABC123', { positionAgeSeconds: 2 });
-    let report = () =>
-      traffic.apply({ topic: 'traffic', value: { type: 'snapshot', value: [{ ...target }] } });
-    let clock = (seconds: number) =>
-      traffic.apply({
-        topic: 'replay',
-        value: {
-          fileName: 'Flight.igc',
-          unixMilliseconds: 1_783_168_772_000 + seconds * 1000,
-          seek: null,
-          playback: 'playing',
-          speed: 50,
-        },
-      });
-    clock(100);
-    report();
-    await renderDetails(traffic, target.id);
-    await expect.element(positionAge()).toHaveTextContent('2 s');
-
-    clock(130);
-    vi.advanceTimersByTime(1_000);
-    await expect.element(positionAge()).toHaveTextContent('32 s');
-
-    // The clock stands still during a pause.
-    vi.advanceTimersByTime(10_000);
-    await expect.element(positionAge()).toHaveTextContent('32 s');
-
-    // A seek back ends with an earlier clock and a new snapshot.
-    clock(10);
-    report();
-    await expect.element(positionAge()).toHaveTextContent('2 s');
-  } finally {
-    vi.useRealTimers();
-  }
-});
-
-it('shows the source of an OGN target', async () => {
-  let traffic = new TrafficStore();
-  let target = trafficTarget('ABC123', { source: 'ogn' });
-  traffic.apply({ topic: 'traffic', value: { type: 'snapshot', value: [target] } });
-  await render(TrafficDetails, {
-    id: target.id,
-    locale: 'en',
-    instruments: new InstrumentsStore(),
-    traffic,
-    units: metricUnits,
-  });
-
-  await expect.element(page.getByText('OGN', { exact: true })).toBeVisible();
-});
-
-function renderDetails(traffic: TrafficStore, id: string) {
+function renderDetails(props: Partial<ComponentProps<typeof TrafficDetails>> = {}) {
   return render(TrafficDetails, {
-    id,
-    locale: 'en',
-    instruments: new InstrumentsStore(),
-    traffic,
+    id: target.id,
+    client: createClient(270),
+    traffic: createStore(target),
     units: metricUnits,
+    climbAverageMethod: 'average20s',
+    ...props,
   });
 }
 
-function positionAge() {
-  return page.getByRole('definition').filter({ hasText: /^\d+ (s|min|h)$/ });
+/** Returns the label and the value of each row and cell. */
+function readValues(): Record<string, string> {
+  let labels = [...document.querySelectorAll('dt')];
+  let text = (element: Element) => element.textContent.trim().replace(/\s+/g, ' ');
+  return Object.fromEntries(labels.map((dt) => [text(dt), text(dt.nextElementSibling!)]));
 }
+
+it('shows the frequency, the values, the receiver, and the ID', async () => {
+  await renderDetails();
+
+  await expect.poll(readValues).toEqual({
+    Frequency: '123.450 MHz',
+    Altitude: '1180 m MSL',
+    'Above ground': '910 m',
+    Climb: '+2.0 m/s',
+    'Received by': 'FLARM',
+    ID: 'ABC123',
+  });
+});
+
+it('shows no cell for an unknown value', async () => {
+  let id = 'random:ABC123';
+  let unknown = trafficTarget(id, { source: 'ogn', altitudeMslMeters: null });
+  await renderDetails({ id, traffic: createStore(unknown) });
+
+  expect(readValues()).toEqual({ 'Received by': 'OGN', ID: 'RANDOM ABC123' });
+});
+
+it('shows no height above ground without terrain data', async () => {
+  await renderDetails({ client: createClient(null) });
+
+  expect(readValues()).toMatchObject({ Altitude: '1180 m MSL' });
+  expect(readValues()).not.toHaveProperty('Above ground');
+});
+
+it('shows a negative height below the terrain', async () => {
+  await renderDetails({ client: createClient(1200) });
+
+  await expect.poll(readValues).toMatchObject({ 'Above ground': '−20 m' });
+});
+
+it('shows the climb with the selected method and unit', async () => {
+  let { rerender } = await renderDetails({ climbAverageMethod: 'normalizedEma' });
+  expect(readValues().Climb).toBe('−1.0 m/s');
+
+  await rerender({ units: { ...metricUnits, verticalSpeed: 'ft/min', altitude: 'ft' } });
+  expect(readValues()).toMatchObject({ Altitude: '3871 ft MSL', Climb: '−197 ft/min' });
+});
+
+it('updates the values and hides the climb of a stale target', async () => {
+  let traffic = createStore(target);
+  await renderDetails({ traffic });
+
+  let upserts = [{ ...target, altitudeMslMeters: 1200, stale: true }];
+  traffic.apply({ topic: 'traffic', value: { type: 'delta', value: { upserts, removed: [] } } });
+
+  await expect.poll(readValues).toMatchObject({
+    Altitude: '1200 m MSL',
+    'Above ground': '930 m',
+  });
+  expect(readValues()).not.toHaveProperty('Climb');
+});
+
+it('keeps the last values of a target that leaves the traffic', async () => {
+  vi.useFakeTimers({ toFake: ['performance', 'setInterval', 'clearInterval'] });
+  try {
+    let traffic = createStore(target);
+    await renderDetails({ traffic });
+
+    let value = { upserts: [], removed: [target.id] };
+    traffic.apply({ topic: 'traffic', value: { type: 'delta', value } });
+    await expect.poll(readValues).not.toHaveProperty('Climb');
+    expect(readValues()).toMatchObject({ Altitude: '1180 m MSL' });
+
+    vi.advanceTimersByTime(60_000);
+    await expect.poll(readValues).toEqual({
+      Frequency: '123.450 MHz',
+      'Last altitude': '1180 m MSL',
+      'Above ground then': '910 m',
+      'Received by': 'FLARM',
+      ID: 'ABC123',
+    });
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it('shows no values without a target', async () => {
+  await renderDetails({ traffic: createStore() });
+
+  await expect.element(page.getByText('Traffic not found.')).toBeVisible();
+  expect(readValues()).toEqual({});
+});
+
+it('marks the own aircraft with a switch and takes the mark back', async () => {
+  let onChange = vi.fn().mockResolvedValue(undefined);
+  let { rerender } = await renderDetails({ ownAircraft: { marked: false, onChange } });
+  let control = page.getByRole('switch', { name: 'This is me' });
+  await expect.element(control).not.toBeChecked();
+  await expect.element(page.getByText('Do not show my own aircraft as traffic')).toBeVisible();
+
+  await control.click();
+  expect(onChange).toHaveBeenLastCalledWith(true);
+  await rerender({ ownAircraft: { marked: true, onChange } });
+  await expect.element(control).toBeChecked();
+  await expect.element(page.getByText('Updraft hides your own aircraft.')).toBeVisible();
+
+  await control.click();
+  expect(onChange).toHaveBeenLastCalledWith(false);
+});

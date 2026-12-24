@@ -156,7 +156,7 @@ export type OgnStatus = {
   lastSuccess: { unixMilliseconds: number; reports: number } | null;
 };
 export type OgnStatusSubscription = { close(): Promise<void> };
-/** Terrain and glide values at a selected map position. */
+/** Terrain and glide values at a position. */
 export type PositionInspection = {
   /** The terrain elevation in meters MSL, or `null` without active terrain at the position. */
   terrainElevationMeters: number | null;

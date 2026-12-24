@@ -146,14 +146,14 @@ state.
 
 ## Names
 
-The core publishes one value for each name of a target and for the other data that
-identifies it. The first source with a value wins:
+The core publishes one value for each name of a target and for its frequency. The first
+source with a value wins:
 
-| Value                         | Sources                                         |
-| ----------------------------- | ----------------------------------------------- |
-| Competition ID, registration  | Broadcast identity, aircraft database, OGN name |
-| Pilot, aircraft model         | Broadcast identity, aircraft database           |
-| Airfield, frequency, FLARM ID | Aircraft database                               |
+| Value                        | Sources                                         |
+| ---------------------------- | ----------------------------------------------- |
+| Competition ID, registration | Broadcast identity, aircraft database, OGN name |
+| Pilot, aircraft model        | Broadcast identity, aircraft database           |
+| Frequency                    | Aircraft database                               |
 
 OGN sends one name for each target. This is the competition ID, or the registration of a
 glider without a competition ID. A competition ID in the aircraft database has at most three
@@ -181,11 +181,11 @@ The core continues to store reports for a hidden target but does not publish the
 target appears again when neither case applies anymore. Navigation and pins to a hidden
 target continue.
 
-The traffic details of a target with an address have a "This is me" button. It adds the
+The traffic details of a target with an address have a "This is me" switch. It adds the
 address to the radio IDs of the active aircraft without a confirmation. The details stay
 open, and a second tap removes the address. After that, the pilot can remove the address
 on the [identity page](aircraft.md#identity-page) of the aircraft. Targets with a random or
-other ID type do not have the button, because their ID can change.
+other ID type do not have the switch, because their ID can change.
 
 ## OGN reports
 
@@ -503,17 +503,27 @@ With a FLARM warning, the plate has the color of the symbol on the map: amber fo
 for important, and red for urgent. The header does not name the level, because "Low" next to
 the values of a glider can look like a low altitude. Screen readers get the level as text.
 
-Below the header, the traffic details show the airfield, the frequency, and the FLARM ID
-from the [published values](#names). Empty fields are hidden.
+Below the header, the traffic details show these parts:
 
-Traffic details show the source and the age of the position. The frontend advances it between two
-updates, from the time at which the last update arrived. A replay uses its own clock for this, so the
-age follows the replay speed and stops during a pause. The age can then be up to 1 s wrong.
+1. The frequency from the [published values](#names).
+2. The MSL altitude, the height above ground, and the climb, in the selected units.
+3. The receiver, FLARM or OGN, and the ID.
+4. The ["This is me" switch](#own-aircraft).
 
-Traffic details show all four climb estimates in the selected vertical-speed
-unit, independent of the map method setting. Details include positive, zero,
-and negative values. Missing estimates show a dash. Retained values use the
-existing stale presentation when the target is stale or unavailable.
+A value that is not known does not appear. The climb is the average climb with the shared
+climb averaging method, as on the map and in the results. Traffic types without a climb on
+the map have none in the details either. A stale or unavailable target
+keeps its other last values in grey, and has no climb. When the position is 60 seconds old,
+their labels are "Last altitude" and "Above ground then".
+
+The height above ground is the MSL altitude minus the terrain elevation below the target. It
+is negative for an altitude below the terrain elevation. The frontend asks for the elevation
+at most every 10 seconds, so it can belong to an earlier position. It also asks for the last
+position of a target without contact. In a replay, the 10 seconds count on its own clock.
+
+The frontend advances the age of a position between two updates, from the time at which the last
+update arrived. A replay uses its own clock for this, so the age follows the replay speed and stops
+during a pause. The age can then be up to 1 s wrong.
 
 ## Database refresh
 

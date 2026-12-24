@@ -5,7 +5,7 @@ use updraft_core::{GetGlideSnapshot, PositionGlide};
 use updraft_geo::LatLon;
 use updraft_units::Length;
 
-/// Terrain and glide values at a selected map position.
+/// Terrain and glide values at a position.
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PositionInspection {

@@ -1,6 +1,8 @@
 import type { PublishedTrafficTarget } from '#lib/protocol/generated/PublishedTrafficTarget.js';
 import type { TrafficStore } from '#lib/stores/traffic.svelte.js';
 
+const OLD_AFTER_SECONDS = 60;
+
 type Inputs = {
   /** The store that the target comes from. */
   traffic: () => TrafficStore;
@@ -35,5 +37,13 @@ export class PositionAge {
   get seconds(): number {
     let target = this.#inputs.target();
     return target ? this.#inputs.traffic().positionAgeSeconds(target, this.#now) : 0;
+  }
+
+  /**
+   * Whether the position is at least 60 seconds old. The core does not mark a target that left the
+   * traffic as old, so this uses the age.
+   */
+  get old(): boolean {
+    return this.seconds >= OLD_AFTER_SECONDS;
   }
 }

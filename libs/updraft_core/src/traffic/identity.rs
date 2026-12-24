@@ -5,7 +5,7 @@ use updraft_flarmnet::FlarmnetRecord;
 /// The maximum number of characters of a competition ID in the aircraft database.
 const MAX_COMPETITION_ID_LENGTH: usize = 3;
 
-/// The names of a traffic target and other data that identifies it.
+/// The names of a traffic target and its radio frequency.
 ///
 /// Each field has the value of the first source that has one, in this order:
 ///
@@ -34,17 +34,10 @@ pub struct TrafficIdentity {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts", ts(optional))]
     pub aircraft_model: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    #[cfg_attr(feature = "ts", ts(optional))]
-    pub airfield: Option<String>,
     /// The radio frequency as text in MHz, such as `123.500`.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts", ts(optional))]
     pub frequency: Option<String>,
-    /// The ID of the target in the aircraft database, or `None` without a database record.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    #[cfg_attr(feature = "ts", ts(optional))]
-    pub flarm_id: Option<String>,
 }
 
 impl TrafficIdentity {
@@ -78,9 +71,7 @@ impl TrafficIdentity {
             registration: registration.cloned(),
             pilot: first_text([broadcast.pilot_name, Some(record.pilot_name)]),
             aircraft_model: first_text([broadcast.aircraft_type, Some(record.plane_type)]),
-            airfield: first_text([Some(record.airfield)]),
             frequency: first_text([Some(record.frequency)]),
-            flarm_id: first_text([Some(record.flarm_id)]),
         }
     }
 
@@ -161,9 +152,7 @@ mod tests {
           "registration": "D-TEST",
           "pilot": "Ada Lovelace",
           "aircraftModel": "ASW 27",
-          "airfield": "Example Airfield",
-          "frequency": "123.500",
-          "flarmId": "ABC123"
+          "frequency": "123.500"
         }
         "#);
     }
@@ -182,9 +171,7 @@ mod tests {
           "registration": "D-DATA",
           "pilot": "Example Pilot",
           "aircraftModel": "LS 8",
-          "airfield": "Example Airfield",
-          "frequency": "123.500",
-          "flarmId": "ABC123"
+          "frequency": "123.500"
         }
         "#);
     }

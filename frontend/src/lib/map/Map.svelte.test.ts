@@ -446,7 +446,7 @@ function climbingTarget(
   return trafficTarget(id, {
     position: positionInstruments.gps.position,
     altitudeMslMeters: 700,
-    broadcastIdentity: { callsign: 'AB' },
+    identity: { competitionId: 'AB' },
     climb: { average20s: 0, average30s: 0, normalizedEma: 0, smoothed20s },
     ...overrides,
   });

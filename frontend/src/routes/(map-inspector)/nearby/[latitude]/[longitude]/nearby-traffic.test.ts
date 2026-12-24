@@ -1,17 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { trafficTarget } from '#lib/traffic.fixture.js';
-import {
-  formatTrafficAlarmLevel,
-  formatTrafficId,
-  formatTrafficName,
-  formatTrafficType,
-} from './nearby-traffic';
-
-it('formats a canonical traffic ID for display', () => {
-  expect(formatTrafficId('ABC123')).toBe('ABC123');
-  expect(formatTrafficId('random:ABC123')).toBe('RANDOM ABC123');
-});
+import { formatTrafficAlarmLevel, formatTrafficName, formatTrafficType } from './nearby-traffic';
 
 it('formats a traffic type for the selected locale', () => {
   expect(formatTrafficType('towPlane', 'en')).toBe('Tow plane');
@@ -24,48 +14,17 @@ it('formats a traffic alarm level for the selected locale', () => {
 });
 
 describe('formatTrafficName()', () => {
-  let flarmnet = {
-    flarmId: 'ABC123',
-    callSign: 'DB',
-    registration: 'D-1234',
-    planeType: 'LS 8',
-    pilotName: '',
-    airfield: '',
-    frequency: '',
-  };
-
-  it('joins the callsign and the registration', () => {
-    let target = trafficTarget('ABC123', {
-      broadcastIdentity: { callsign: 'LIVE', registration: 'D-5678' },
-      flarmnet,
-    });
-
-    expect(formatTrafficName('ABC123', target)).toBe('LIVE · D-5678');
+  it.each([
+    [{ competitionId: 'EL', registration: 'D-1234' }, 'EL · D-1234'],
+    [{ competitionId: 'EL' }, 'EL'],
+    [{ registration: 'D-1234' }, 'D-1234'],
+    [{ pilot: 'Jane Doe' }, 'RANDOM ABC123'],
+  ])('names a target with the identity %o', (identity, expected) => {
+    let id = 'random:ABC123';
+    expect(formatTrafficName(id, trafficTarget(id, { identity }))).toBe(expected);
   });
 
-  it('takes each missing broadcast field from FlarmNet', () => {
-    let target = trafficTarget('ABC123', {
-      broadcastIdentity: { callsign: 'LIVE', registration: '' },
-      flarmnet,
-    });
-
-    expect(formatTrafficName('ABC123', target)).toBe('LIVE · D-1234');
-  });
-
-  it('shows one field when the other is missing', () => {
-    let target = trafficTarget('ABC123', { flarmnet: { ...flarmnet, callSign: '' } });
-
-    expect(formatTrafficName('ABC123', target)).toBe('D-1234');
-  });
-
-  it('uses the OGN name only without another callsign', () => {
-    let target = trafficTarget('ABC123', { ognName: 'OGN' });
-    expect(formatTrafficName('ABC123', target)).toBe('OGN');
-    expect(formatTrafficName('ABC123', { ...target, flarmnet })).toBe('DB · D-1234');
-  });
-
-  it('shows the traffic ID without a callsign and a registration', () => {
-    expect(formatTrafficName('ABC123', trafficTarget('ABC123'))).toBe('ABC123');
+  it('shows the traffic ID without a target', () => {
     expect(formatTrafficName('ABC123', null)).toBe('ABC123');
   });
 });

@@ -30,11 +30,8 @@
   const stale = $derived(!traffic.available || (target?.stale ?? false));
   const detail = $derived(
     [
-      target?.broadcastIdentity?.pilotName || target?.flarmnet?.pilotName,
-      target &&
-        (target.broadcastIdentity?.aircraftType ||
-          target.flarmnet?.planeType ||
-          formatTrafficType(target.trafficType, locale)),
+      target?.identity.pilot,
+      target && (target.identity.aircraftModel ?? formatTrafficType(target.trafficType, locale)),
       !traffic.available && m.unavailable_value(),
     ]
       .filter(Boolean)

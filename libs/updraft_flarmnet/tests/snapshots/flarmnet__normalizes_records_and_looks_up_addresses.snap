@@ -2,12 +2,12 @@
 source: libs/updraft_flarmnet/tests/flarmnet.rs
 expression: record
 ---
-{
-  "flarmId": "ABC123",
-  "callSign": "EL",
-  "registration": "D-TEST",
-  "planeType": "AS 33",
-  "pilotName": "Example Pilot",
-  "airfield": "Example",
-  "frequency": "123.450"
+FlarmnetRecord {
+    flarm_id: "ABC123",
+    call_sign: "EL",
+    registration: "D-TEST",
+    plane_type: "AS 33",
+    pilot_name: "Example Pilot",
+    airfield: "Example",
+    frequency: "123.450",
 }

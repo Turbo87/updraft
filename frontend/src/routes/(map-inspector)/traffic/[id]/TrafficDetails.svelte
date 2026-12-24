@@ -67,17 +67,16 @@
 
   let identityFields = $derived.by(() => {
     if (!target) return [];
-    let broadcast = target.broadcastIdentity;
-    let record = target.flarmnet;
+    let { identity } = target;
     return [
-      [m.callsign_label(), broadcast?.callsign || record?.callSign || target.ognName],
-      [m.registration_label(), broadcast?.registration || record?.registration],
-      [m.aircraft_model_label(), broadcast?.aircraftType || record?.planeType],
-      [m.pilot_label(), broadcast?.pilotName || record?.pilotName],
-      [m.airfield_label(), record?.airfield],
-      [m.frequency_label(), record?.frequency],
-      [m.flarm_id_label(), record?.flarmId],
-    ];
+      [m.callsign_label(), identity.competitionId],
+      [m.registration_label(), identity.registration],
+      [m.aircraft_model_label(), identity.aircraftModel],
+      [m.pilot_label(), identity.pilot],
+      [m.airfield_label(), identity.airfield],
+      [m.frequency_label(), identity.frequency],
+      [m.flarm_id_label(), identity.flarmId],
+    ].filter(([, value]) => value);
   });
 
   $effect.pre(() => {
@@ -230,18 +229,16 @@
       </ResponsiveCard>
     </section>
 
-    {#if target.broadcastIdentity || target.flarmnet || target.ognName}
+    {#if identityFields.length > 0}
       <section aria-labelledby="identity-heading">
         <h2 id="identity-heading">{m.identity_heading()}</h2>
         <ResponsiveCard>
           <dl>
             {#each identityFields as [label, value] (label)}
-              {#if value}
-                <div>
-                  <dt>{label}</dt>
-                  <dd>{value}</dd>
-                </div>
-              {/if}
+              <div>
+                <dt>{label}</dt>
+                <dd>{value}</dd>
+              </div>
             {/each}
           </dl>
         </ResponsiveCard>

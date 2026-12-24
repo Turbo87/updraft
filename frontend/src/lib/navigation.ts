@@ -1,10 +1,9 @@
 import type { Navigation } from '#lib/protocol/generated/Navigation.js';
 
 import { m } from '#lib/paraglide/messages.js';
+import { formatTrafficId } from '#lib/traffic-id.js';
 
-export function navigationLabel(
-  navigation: Pick<Navigation, 'target' | 'traffic' | 'trafficName'>,
-): string {
+export function navigationLabel(navigation: Pick<Navigation, 'target' | 'trafficName'>): string {
   switch (navigation.target.type) {
     case 'task':
       return m.task_heading();
@@ -13,6 +12,6 @@ export function navigationLabel(
     case 'mapPosition':
       return m.navigation_map_position();
     case 'traffic':
-      return navigation.traffic?.name ?? navigation.trafficName ?? navigation.target.id;
+      return navigation.trafficName ?? formatTrafficId(navigation.target.id);
   }
 }

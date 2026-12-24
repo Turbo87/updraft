@@ -8,7 +8,7 @@ fn normalizes_records_and_looks_up_addresses() {
         "frequency":"123.450"}]"#;
     let database = assert_ok!(FlarmnetDatabase::from_json(json));
     let record = assert_some!(database.lookup(0xABC123));
-    insta::assert_json_snapshot!(record);
+    insta::assert_debug_snapshot!(record);
     assert_none!(database.lookup(1));
 }
 

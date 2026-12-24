@@ -1,9 +1,11 @@
 use crate::navigation_cache::NavigationCache;
 use crate::{
-    AltitudeInstrument, GlideSnapshot, LatLon, PublishedTrafficTarget, Timestamp, TrafficTargetId,
+    AltitudeInstrument, GlideSnapshot, LatLon, PublishedTrafficTarget, Timestamp, TrafficState,
+    TrafficTargetId,
 };
 use serde::{Deserialize, Serialize};
 use std::time::Duration;
+use updraft_flarmnet::FlarmnetDatabase;
 use updraft_geo::LatLon as Position;
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -90,6 +92,7 @@ pub struct Navigation {
     pub guidance: Option<NavigationGuidance>,
     pub arrival: Option<NavigationArrival>,
     pub traffic: Option<NavigationTraffic>,
+    /// The competition ID of a traffic target, else its registration.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts", ts(optional))]
     pub traffic_name: Option<String>,
@@ -117,7 +120,6 @@ pub struct NavigationArrival {
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct NavigationTraffic {
-    pub name: String,
     #[cfg_attr(feature = "ts", ts(type = "number"))]
     pub age_seconds: u64,
     pub stale: bool,
@@ -125,19 +127,14 @@ pub struct NavigationTraffic {
 }
 
 impl Navigation {
-    pub fn resolve_traffic_name(&mut self, database: &updraft_flarmnet::FlarmnetDatabase) {
-        let NavigationTarget::Traffic { id } = self.target else {
-            return;
-        };
-        if id.id_type != crate::TrafficTargetIdType::Address {
-            return;
+    /// Names a traffic target without a name in its last report, for example before its first
+    /// report.
+    pub fn resolve_traffic_name(&mut self, traffic: &TrafficState, database: &FlarmnetDatabase) {
+        if let NavigationTarget::Traffic { id } = self.target
+            && self.traffic_name.is_none()
+        {
+            self.traffic_name = traffic.identity(id, database).name().map(Into::into);
         }
-        self.traffic_name = database.lookup(id.value).and_then(|record| {
-            [&record.call_sign, &record.registration]
-                .into_iter()
-                .find(|name| !name.is_empty())
-                .cloned()
-        });
     }
 
     pub fn new(
@@ -152,28 +149,6 @@ impl Navigation {
             let position_age = Duration::from_secs(report.position_age_seconds);
             let age = position_age + at.saturating_since(*published_at);
             let stale = report.stale || age >= crate::traffic::OLD_AFTER;
-            let name = report
-                .broadcast_identity
-                .as_ref()
-                .and_then(|identity| {
-                    identity
-                        .callsign
-                        .as_ref()
-                        .or(identity.registration.as_ref())
-                })
-                .or_else(|| {
-                    report.flarmnet.as_ref().map(|record| {
-                        if record.call_sign.is_empty() {
-                            &record.registration
-                        } else {
-                            &record.call_sign
-                        }
-                    })
-                })
-                .filter(|name| !name.is_empty())
-                .or(report.ogn_name.as_ref())
-                .cloned()
-                .unwrap_or_else(|| report.id.clone());
             let relative_altitude = glide
                 .instruments
                 .derived
@@ -185,7 +160,6 @@ impl Navigation {
                     stale: stale || ownship.stale,
                 });
             NavigationTraffic {
-                name,
                 age_seconds: age.as_secs(),
                 stale,
                 relative_altitude,
@@ -232,7 +206,7 @@ impl Navigation {
             })
         });
         Self {
-            traffic_name: None,
+            traffic_name: report.and_then(|(report, _)| report.identity.name().map(Into::into)),
             traffic,
             arrival,
             target,

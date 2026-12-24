@@ -61,7 +61,6 @@ it.each([false, true])(
           stale: true,
         },
         traffic: {
-          name: 'ABC',
           ageSeconds: 35,
           stale: true,
           relativeAltitude: { meters: -50, stale: true },
@@ -80,10 +79,11 @@ it.each([false, true])(
   async (compact) => {
     let navigation = {
       target: { type: 'traffic' as const, id: 'ABC123' },
+      trafficName: 'ABC',
       position: null,
       guidance: null,
       arrival: null,
-      traffic: { name: 'ABC', ageSeconds: 30, stale: true, relativeAltitude: null },
+      traffic: { ageSeconds: 30, stale: true, relativeAltitude: null },
     };
     let screen = await render(TargetBar, { navigation, compact, units: defaultSettings().units });
     for (let [seconds, suffix] of [

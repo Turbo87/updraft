@@ -272,7 +272,7 @@ The shell owns the files that the app downloads, and their storage, requests, an
   mode, and the sampling of a replay have separate readers, so they do not delay each other.
 - `flarmnet` downloads the [United FlarmNet database](product/traffic.md#database-refresh).
   `updraft_flarmnet` owns the parser and the lookup by address or registration. The core
-  owns the parsed database and adds the records to published traffic.
+  owns the parsed database and uses it for the [names of traffic](product/traffic.md#names).
 - `ogn` requests [OGN traffic](product/traffic.md#ogn-requests) for the visible map and the
   ownship position. Each response becomes one `OgnTraffic` input, and the core merges the
   reports with direct traffic.

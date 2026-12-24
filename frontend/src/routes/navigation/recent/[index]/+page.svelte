@@ -23,7 +23,7 @@
 </script>
 
 <ScreenScaffold
-  title={target ? navigationLabel({ target, traffic: null }) : m.navigation_none()}
+  title={target ? navigationLabel({ target }) : m.navigation_none()}
   backHref={resolve('/navigation')}
   backLabel={m.navigation_heading()}
 >

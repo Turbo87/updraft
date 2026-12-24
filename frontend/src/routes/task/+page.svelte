@@ -122,7 +122,7 @@
             onclick={() => change({ type: 'select', id: point.id })}
             disabled={busy || task.points.length < 2}
           >
-            {navigationLabel({ target: point.target, traffic: null })}
+            {navigationLabel({ target: point.target })}
           </Button>
           <Button
             aria-label={m.task_up()}

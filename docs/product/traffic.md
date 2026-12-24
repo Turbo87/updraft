@@ -31,11 +31,11 @@ A target stores its identity, absolute position, optional MSL altitude,
 aircraft type, optional track, FLARM alarm level, and freshness state. Reports
 update this data subject to the horizontal position acceptance rules below.
 
-The core caches registration, pilot name, aircraft type, and callsign from
-periodic FLARM Messaging sentences. It attaches cached identity to a matching
-target, including a target with `no_track` set. An identity update publishes an
-active target again without changing its report age. The cache lasts for the
-current application session.
+The core caches the registration, the pilot, the aircraft model, and the competition ID
+from periodic FLARM Messaging sentences. This broadcast identity is the first source of
+the [names](#names) of a target, including a target with `no_track` set. An update of the
+broadcast identity publishes an active target again without changing its report age. The
+cache lasts for the current application session.
 
 ## FLARM correction
 
@@ -141,9 +141,30 @@ The core resolves addresses through the United FlarmNet database. Lookup uses th
 six-digit hexadecimal value and ignores letter case. Random and other ID types are
 excluded.
 
-Published targets include the matching database record, when available. Database
-replacement refreshes current targets without changing their report age or stale
+Database replacement refreshes current targets without changing their report age or stale
 state.
+
+## Names
+
+The core publishes one value for each name of a target and for the other data that
+identifies it. The first source with a value wins:
+
+| Value                         | Sources                                         |
+| ----------------------------- | ----------------------------------------------- |
+| Competition ID, registration  | Broadcast identity, aircraft database, OGN name |
+| Pilot, aircraft model         | Broadcast identity, aircraft database           |
+| Airfield, frequency, FLARM ID | Aircraft database                               |
+
+OGN sends one name for each target. This is the competition ID, or the registration of a
+glider without a competition ID. A competition ID in the aircraft database has at most three
+characters. Thus an OGN name with up to three characters is a competition ID, and a longer
+name is a registration.
+
+Some sources have the same text as the competition ID and as the registration. Such a text
+counts only as the competition ID with up to three characters, else only as the registration.
+
+The short name of a target is its competition ID, else its registration.
+[Navigation](navigation.md) and pins show this name, or the ID of a target without a name.
 
 ## Own aircraft
 
@@ -344,9 +365,7 @@ targets use reduced opacity.
 The label is one line below the symbol, such as `AB +290 m +1.2`. Labels can
 overlap. The label has three parts:
 
-- The name is the callsign, with the registration as the fallback. Broadcast
-  identity has priority. United FlarmNet supplies missing values. The name from OGN is
-  the last fallback. It appears from zoom level 8.
+- The name is the [short name](#names) of the target. It appears from zoom level 8.
 - The altitude uses whole numbers in the selected altitude unit. It appears from
   zoom level 9.
 - The climb is the selected climb estimate. It also shows sink. It has no unit. It
@@ -450,22 +469,20 @@ direct visits and the same live or unavailable behavior. A target that is not in
 traffic when the details open shows "Traffic not found". When a replay ends, the details show
 the live target with the same ID, or "Traffic not found".
 
-Each traffic row in the map inspection shows the callsign and the registration,
-from the same sources as the details. Without both, the row shows the FLARM
-ID. Below are the pilot and the aircraft model, or the traffic type without a
-model. The altitude relative to the ownship is on the right, above the MSL
-altitude. Stale and unavailable rows are grey. Gliders, hang gliders,
-paragliders, and unknown traffic show the average climb with the shared climb
-averaging method instead. The climb has the same color scale as the map labels.
-Warnings do not change the climb colors in the rows. The relative altitude
-moves below the climb, or the MSL altitude without an ownship altitude. Stale
-and unavailable targets show no climb. An old target shows the age of its position instead
-of the altitudes.
+Each traffic row in the map inspection shows the competition ID and the registration.
+Without both, the row shows the ID of the target. Below are the pilot and the aircraft
+model, or the traffic type without a model. The altitude relative to the ownship is on
+the right, above the MSL altitude. Stale and unavailable rows are grey. Gliders, hang
+gliders, paragliders, and unknown traffic show the average climb with the shared climb
+averaging method instead. The climb has the same color scale as the map labels. Warnings
+do not change the climb colors in the rows. The relative altitude moves below the climb,
+or the MSL altitude without an ownship altitude. Stale and unavailable targets show no
+climb. An old target shows the age of its position instead of the altitudes.
 
-Traffic details show callsign, registration, aircraft model, and pilot from
-broadcast identity when available. United FlarmNet supplies missing values and
-adds airfield, frequency, and FLARM ID. Empty fields are hidden. The identity
-aircraft model is separate from the reported aircraft category.
+Traffic details show the competition ID, the registration, the aircraft model, the
+pilot, the airfield, the frequency, and the FLARM ID from the [published values](#names).
+Empty fields are hidden. The identity aircraft model is separate from the reported
+aircraft category.
 
 Traffic details show the source and the age of the position. The frontend advances it between two
 updates, from the time at which the last update arrived. A replay uses its own clock for this, so the

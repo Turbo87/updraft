@@ -5,4 +5,8 @@ import type { NavigationGuidance } from "./NavigationGuidance";
 import type { NavigationTarget } from "./NavigationTarget";
 import type { NavigationTraffic } from "./NavigationTraffic";
 
-export type Navigation = { target: NavigationTarget, position: LatLon | null, guidance: NavigationGuidance | null, arrival: NavigationArrival | null, traffic: NavigationTraffic | null, trafficName?: string, };
+export type Navigation = { target: NavigationTarget, position: LatLon | null, guidance: NavigationGuidance | null, arrival: NavigationArrival | null, traffic: NavigationTraffic | null, 
+/**
+ * The competition ID of a traffic target, else its registration.
+ */
+trafficName?: string, };

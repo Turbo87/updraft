@@ -6,6 +6,7 @@ export function trafficTarget(
 ): PublishedTrafficTarget {
   return {
     id,
+    identity: {},
     source: 'direct',
     position: { latitudeDegrees: 50.823, longitudeDegrees: 6.186 },
     altitudeMslMeters: 200,

@@ -5791,7 +5791,6 @@ dependencies = [
  "insta",
  "serde",
  "serde_json",
- "ts-rs",
 ]
 
 [[package]]

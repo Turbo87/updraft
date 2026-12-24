@@ -25,15 +25,11 @@ const ownship: GpsInstruments = {
 const target = trafficTarget(ID, {
   altitudeMslMeters: 1250,
   trafficType: 'towPlane',
-  broadcastIdentity: { callsign: 'TOW', registration: 'D-EFGH', pilotName: 'Jane Doe' },
-  flarmnet: {
-    flarmId: 'ABC123',
-    callSign: '',
-    registration: '',
-    planeType: 'Robin DR400',
-    pilotName: 'John Doe',
-    airfield: '',
-    frequency: '',
+  identity: {
+    competitionId: 'TOW',
+    registration: 'D-EFGH',
+    pilot: 'Jane Doe',
+    aircraftModel: 'Robin DR400',
   },
 });
 

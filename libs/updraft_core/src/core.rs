@@ -350,7 +350,8 @@ impl Core {
             self.navigation_at,
         );
         for pin in &mut pins {
-            pin.navigation.resolve_traffic_name(&self.flarmnet);
+            pin.navigation
+                .resolve_traffic_name(&self.traffic, &self.flarmnet);
             if pin.navigation.target == crate::NavigationTarget::Task {
                 pin.navigation = self.task_navigation();
             }

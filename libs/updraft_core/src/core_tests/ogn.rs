@@ -1,8 +1,13 @@
 use super::super::*;
 use super::support::*;
 use crate::traffic::{PublishedTrafficTarget, TrafficAlarmLevel, TrafficSource, TrafficType};
-use crate::{NavigationTarget, OgnReport, OgnTraffic, RadioId, SetNavigationTarget};
+use crate::{
+    NavigationTarget, OgnReport, OgnTraffic, PinTarget, RadioId, ReplaceFlarmnetDatabase,
+    SetNavigationTarget,
+};
 use claims::{assert_none, assert_ok, assert_some, assert_some_eq};
+use std::sync::Arc;
+use updraft_flarmnet::FlarmnetDatabase;
 use updraft_geo::LatLon;
 use updraft_units::Angle;
 
@@ -201,8 +206,8 @@ fn navigation_follows_an_ogn_target_and_uses_its_name_and_its_age() {
 
     receive(&mut core, 10, vec![report(2, 1_200.)]);
     let current = traffic(&core);
-    assert_eq!((current.name.as_str(), current.age_seconds), ("AB", 8));
-    assert!(!current.stale);
+    assert_eq!((current.age_seconds, current.stale), (8, false));
+    assert_some_eq!(assert_some!(core.navigation()).traffic_name, "AB");
 
     core.apply(Tick, at(62_000));
     assert!(traffic(&core).stale);
@@ -230,4 +235,69 @@ fn the_setting_is_on_by_default_and_turning_it_off_removes_ogn_targets() {
     core.apply(change(true), at(11_000));
     receive(&mut core, 12, vec![other]);
     assert_eq!(traffic_snapshot(&core).len(), 2);
+}
+
+/// Returns a core with navigation to the target `ABC123` and a pin of this target, before any
+/// position of the target. The aircraft database has only the given record.
+fn core_with_navigation_to_traffic(record: serde_json::Value) -> (Core, ExternalDeviceId) {
+    let (mut core, device_id) = core_with_external_device();
+    let id = assert_ok!(TrafficTargetId::try_from("ABC123".to_owned()));
+    let target = NavigationTarget::Traffic { id };
+    assert_ok!(core.apply(PinTarget(target.clone()), at(0)).response);
+    let navigate = SetNavigationTarget(Some(target));
+    assert_ok!(core.apply(navigate, at(0)).response);
+
+    let json = serde_json::json!([record]).to_string();
+    let database = Arc::new(assert_ok!(FlarmnetDatabase::from_json(json.as_bytes())));
+    core.apply(ReplaceFlarmnetDatabase(database), at(0));
+    (core, device_id)
+}
+
+/// Returns the name of the navigation target, which must also be the name of its pin.
+fn navigation_name(core: &Core) -> Option<String> {
+    let pinned = core.pinned_targets().remove(0).navigation.traffic_name;
+    let current = assert_some!(core.navigation()).traffic_name;
+    assert_eq!(pinned, current);
+    current
+}
+
+#[test]
+fn navigation_and_pins_show_the_competition_id_or_the_registration() {
+    let id = serde_json::json!({ "flarm_id": "ABC123" });
+    let registered = serde_json::json!({ "flarm_id": "ABC123", "registration": "D-DATA" });
+    let mut complete = registered.clone();
+    complete["call_sign"] = "DB".into();
+    for (broadcast, record, ogn_name, expected) in [
+        (PFLAM_A_REGISTRATION, &complete, Some("AB"), Some("DB")),
+        (b"", &registered, Some("AB"), Some("AB")),
+        (b"", &registered, None, Some("D-DATA")),
+        (b"", &id, None, None),
+    ] {
+        let (mut core, device_id) = core_with_navigation_to_traffic(record.clone());
+        core.apply(Bytes::new(device_id, broadcast), at(0));
+        let mut report = report(6, 1_200.);
+        report.name = ogn_name.map(Into::into);
+        receive(&mut core, 8, vec![report]);
+        assert_eq!(navigation_name(&core).as_deref(), expected);
+    }
+}
+
+#[test]
+fn navigation_to_a_target_without_a_position_uses_all_known_names() {
+    let record = serde_json::json!({ "flarm_id": "ABC123", "call_sign": "DB" });
+    let (mut core, device_id) = core_with_navigation_to_traffic(record);
+    assert_some_eq!(navigation_name(&core), "DB");
+
+    core.apply(Bytes::new(device_id, PFLAM_A_CALLSIGN), at(0));
+    assert_some_eq!(navigation_name(&core), "XYZ");
+}
+
+#[test]
+fn navigation_keeps_the_name_of_a_target_that_leaves_the_traffic() {
+    let record = serde_json::json!({ "flarm_id": "ABC123" });
+    let (mut core, _) = core_with_navigation_to_traffic(record);
+    receive(&mut core, 10, vec![report(6, 1_200.)]);
+    core.apply(Tick, at(3_606_000));
+    assert!(traffic_snapshot(&core).is_empty());
+    assert_some_eq!(navigation_name(&core), "AB");
 }

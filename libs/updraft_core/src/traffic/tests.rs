@@ -388,14 +388,15 @@ fn converts_target_ids_to_text_and_back() {
 fn flarmnet_does_not_match_random_and_other_ids() {
     let json = br#"[{"flarm_id":"ABC123","call_sign":"EL"}]"#;
     let database = assert_ok!(FlarmnetDatabase::from_json(json));
-    let record = assert_some!(target(0xABC123).publish(&database, None).flarmnet);
-    assert_eq!(record.call_sign, "EL");
-    for id_type in [TrafficTargetIdType::Random, TrafficTargetIdType::Other(4)] {
-        let mut target = target(0xABC123);
-        target.id.id_type = id_type;
-        assert_none!(target.publish(&database, None).flarmnet);
-    }
-    assert_none!(target(1).publish(&database, None).flarmnet);
+    let competition_id = |id_type, value| {
+        let id = TrafficTargetId::new(id_type, value);
+        let identity = TrafficState::default().identity(id, &database);
+        identity.competition_id
+    };
+    assert_some_eq!(competition_id(TrafficTargetIdType::Address, 0xABC123), "EL");
+    assert_none!(competition_id(TrafficTargetIdType::Random, 0xABC123));
+    assert_none!(competition_id(TrafficTargetIdType::Other(4), 0xABC123));
+    assert_none!(competition_id(TrafficTargetIdType::Address, 1));
 }
 
 #[test]

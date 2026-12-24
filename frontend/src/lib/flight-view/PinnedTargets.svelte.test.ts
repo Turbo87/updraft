@@ -60,8 +60,8 @@ it('displays pin guidance with units and updates missing and stale values', asyn
           ...pin.navigation,
           target: { type: 'traffic', id: 'ABC123' },
           arrival: null,
+          trafficName: 'ABC',
           traffic: {
-            name: 'ABC',
             ageSeconds: 31,
             stale: true,
             relativeAltitude: { meters: -304.8, stale: true },

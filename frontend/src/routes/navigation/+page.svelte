@@ -84,7 +84,7 @@
       <NavigationSelectionRow
         onPinFailure={pinFailed}
         {target}
-        label={navigationLabel({ target, traffic: null })}
+        label={navigationLabel({ target })}
         href={resolve('/navigation/recent/[index]', { index: String(index) })}
       />
     {/if}

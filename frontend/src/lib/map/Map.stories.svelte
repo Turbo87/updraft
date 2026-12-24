@@ -45,14 +45,14 @@
         trafficTarget('000001', {
           position: { latitudeDegrees: 50.826, longitudeDegrees: 6.18 },
           altitudeMslMeters: 350,
-          broadcastIdentity: { callsign: 'AB' },
+          identity: { competitionId: 'AB' },
           climb: { average20s: 2.1, average30s: 2.1, normalizedEma: 2.1, smoothed20s: 2.1 },
           trackDegrees: 45,
         }),
         trafficTarget('000002', {
           position: { latitudeDegrees: 50.819, longitudeDegrees: 6.19 },
           altitudeMslMeters: 280,
-          broadcastIdentity: { callsign: 'XY' },
+          identity: { competitionId: 'XY' },
           climb: { average20s: -0.8, average30s: -0.8, normalizedEma: -0.8, smoothed20s: -0.8 },
           trafficType: 'paraglider',
           trackDegrees: 225,
@@ -87,7 +87,7 @@
         }),
         trafficTarget('000007', {
           position: { latitudeDegrees: 50.832, longitudeDegrees: 6.185 },
-          broadcastIdentity: { callsign: 'OLD' },
+          identity: { competitionId: 'OLD' },
           stale: true,
           old: true,
           positionAgeSeconds: 750,

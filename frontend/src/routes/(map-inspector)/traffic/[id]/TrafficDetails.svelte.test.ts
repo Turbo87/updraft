@@ -69,18 +69,18 @@ it('shows available identity fields and follows database replacements', async ()
     altitudeMslMeters: 1180,
     trackDegrees: 241,
   });
-  let record = {
-    flarmId: 'ABC123',
-    callSign: 'EL',
+  let identity = {
+    competitionId: 'EL',
     registration: 'D-TEST',
-    planeType: 'AS 33',
-    pilotName: 'Example Pilot',
+    pilot: 'Example Pilot',
+    aircraftModel: 'AS 33',
     airfield: 'Example Airfield',
     frequency: '123.450',
+    flarmId: 'ABC123',
   };
   traffic.apply({
     topic: 'traffic',
-    value: { type: 'snapshot', value: [{ ...target, flarmnet: record }] },
+    value: { type: 'snapshot', value: [{ ...target, identity }] },
   });
   await render(TrafficDetails, {
     id: target.id,
@@ -110,12 +110,7 @@ it('shows available identity fields and follows database replacements', async ()
     topic: 'traffic',
     value: {
       type: 'snapshot',
-      value: [
-        {
-          ...target,
-          flarmnet: { ...record, callSign: '', pilotName: '', airfield: '', frequency: '' },
-        },
-      ],
+      value: [{ ...target, identity: { registration: 'D-TEST' } }],
     },
   });
   await expect.element(region.getByText('Pilot', { exact: true })).not.toBeInTheDocument();
@@ -125,49 +120,6 @@ it('shows available identity fields and follows database replacements', async ()
   await expect.element(region.getByText('D-TEST', { exact: true })).toBeVisible();
   traffic.apply({ topic: 'traffic', value: { type: 'snapshot', value: [target] } });
   await expect.element(region).not.toBeInTheDocument();
-});
-
-it('prefers broadcast identity fields and uses FlarmNet for missing fields', async () => {
-  let traffic = new TrafficStore();
-  let target = trafficTarget('ABC123', {
-    position: { latitudeDegrees: 50.82, longitudeDegrees: 6.24 },
-    altitudeMslMeters: 1180,
-    trackDegrees: 241,
-    broadcastIdentity: { callsign: 'LIVE', aircraftType: 'ASW 27' },
-    flarmnet: {
-      flarmId: 'ABC123',
-      callSign: 'DB',
-      registration: 'D-TEST',
-      planeType: 'AS 33',
-      pilotName: 'Example Pilot',
-      airfield: 'Example Airfield',
-      frequency: '123.450',
-    },
-  });
-  traffic.apply({ topic: 'traffic', value: { type: 'snapshot', value: [target] } });
-
-  await render(TrafficDetails, {
-    id: target.id,
-    locale: 'en',
-    instruments: new InstrumentsStore(),
-    traffic,
-    units: metricUnits,
-  });
-
-  let region = page.getByRole('region', { name: 'Identity' });
-  let rows = [...region.element().querySelectorAll('dl > div')].map((row) => [
-    row.querySelector('dt')!.textContent,
-    row.querySelector('dd')!.textContent,
-  ]);
-  expect(Object.fromEntries(rows)).toMatchObject({
-    Callsign: 'LIVE',
-    Registration: 'D-TEST',
-    'Aircraft model': 'ASW 27',
-    Pilot: 'Example Pilot',
-    Airfield: 'Example Airfield',
-    Frequency: '123.450',
-    'FLARM ID': 'ABC123',
-  });
 });
 
 it('shows all signed climb estimates and updates their units and availability', async () => {
@@ -314,9 +266,9 @@ it('advances the age of the position in a replay', async () => {
   }
 });
 
-it('shows the source of an OGN target and its name as the callsign', async () => {
+it('shows the source of an OGN target', async () => {
   let traffic = new TrafficStore();
-  let target = trafficTarget('ABC123', { source: 'ogn', ognName: 'AB' });
+  let target = trafficTarget('ABC123', { source: 'ogn' });
   traffic.apply({ topic: 'traffic', value: { type: 'snapshot', value: [target] } });
   await render(TrafficDetails, {
     id: target.id,
@@ -327,8 +279,6 @@ it('shows the source of an OGN target and its name as the callsign', async () =>
   });
 
   await expect.element(page.getByText('OGN', { exact: true })).toBeVisible();
-  let identity = page.getByRole('region', { name: 'Identity' });
-  await expect.element(identity).toHaveTextContent(/Callsign\s*AB/);
 });
 
 function renderDetails(traffic: TrafficStore, id: string) {

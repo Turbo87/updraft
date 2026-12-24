@@ -479,10 +479,26 @@ do not change the climb colors in the rows. The relative altitude moves below th
 or the MSL altitude without an ownship altitude. Stale and unavailable targets show no
 climb. An old target shows the age of its position instead of the altitudes.
 
-Traffic details show the competition ID, the registration, the aircraft model, the
-pilot, the airfield, the frequency, and the FLARM ID from the [published values](#names).
-Empty fields are hidden. The identity aircraft model is separate from the reported
-aircraft category.
+The header of the traffic details starts with a plate that shows the competition ID as on
+the fin of a glider. Without a competition ID, the plate shows the registration, and
+without both the symbol of the aircraft type. The first line is the pilot, else the
+aircraft model. The second line has the other names, without the registration if the plate
+shows it. Without a pilot and an aircraft model, the first line is the aircraft type, or
+"Unknown aircraft" for an unknown type. The second line is then the registration, or the ID
+if the plate already shows the registration or there is none. While the details are
+scrolled, the header shows only a smaller plate and the first line. While the traffic
+loads, and for a target that is not found, the header shows only the ID.
+
+An icon after the names shows the receiver: radio waves for direct reception and a cloud
+for OGN. An OGN target also shows the age of its position there. A stale or unavailable
+target has a crossed-out icon and the age in the caution color.
+
+With a FLARM warning, the plate has the color of the symbol on the map: amber for low, orange
+for important, and red for urgent. The header does not name the level, because "Low" next to
+the values of a glider can look like a low altitude. Screen readers get the level as text.
+
+Below the header, the traffic details show the airfield, the frequency, and the FLARM ID
+from the [published values](#names). Empty fields are hidden.
 
 Traffic details show the source and the age of the position. The frontend advances it between two
 updates, from the time at which the last update arrived. A replay uses its own clock for this, so the

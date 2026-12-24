@@ -97,27 +97,21 @@ it('shows available identity fields and follows database replacements', async ()
   ]);
   expect(Object.fromEntries(rows)).toMatchInlineSnapshot(`
     {
-      "Aircraft model": "AS 33",
       "Airfield": "Example Airfield",
-      "Callsign": "EL",
       "FLARM ID": "ABC123",
       "Frequency": "123.450",
-      "Pilot": "Example Pilot",
-      "Registration": "D-TEST",
     }
   `);
   traffic.apply({
     topic: 'traffic',
     value: {
       type: 'snapshot',
-      value: [{ ...target, identity: { registration: 'D-TEST' } }],
+      value: [{ ...target, identity: { frequency: '123.450' } }],
     },
   });
-  await expect.element(region.getByText('Pilot', { exact: true })).not.toBeInTheDocument();
-  await expect.element(region.getByText('Callsign', { exact: true })).not.toBeInTheDocument();
   await expect.element(region.getByText('Airfield', { exact: true })).not.toBeInTheDocument();
-  await expect.element(region.getByText('Frequency', { exact: true })).not.toBeInTheDocument();
-  await expect.element(region.getByText('D-TEST', { exact: true })).toBeVisible();
+  await expect.element(region.getByText('FLARM ID', { exact: true })).not.toBeInTheDocument();
+  await expect.element(region.getByText('123.450', { exact: true })).toBeVisible();
   traffic.apply({ topic: 'traffic', value: { type: 'snapshot', value: [target] } });
   await expect.element(region).not.toBeInTheDocument();
 });

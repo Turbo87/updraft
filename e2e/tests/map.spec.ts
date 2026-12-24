@@ -1584,11 +1584,11 @@ test('shows complete traffic details on direct visits and reloads', async ({ pag
   await app.emitTraffic({ type: 'snapshot', value: [TRAFFIC_A] });
 
   let details = page.getByRole('region', { name: 'Traffic' });
-  await expect(details.getByRole('heading', { level: 1 })).toHaveText('000001');
+  await expect(details.getByRole('heading', { level: 1 })).toHaveText('Glider');
   await expect(details.getByRole('button', { name: 'Back', exact: true })).not.toBeAttached();
   await expect(details).toMatchAriaSnapshot(`
     - region "Traffic":
-      - text: Distance 0.0 km Bearing 000 ° Alarm level None
+      - text: Distance 0.0 km Bearing 000 °
       - heading "Target" [level=2]
       - term: ID
       - definition: "000001"
@@ -1612,7 +1612,7 @@ test('shows complete traffic details on direct visits and reloads', async ({ pag
   await page.reload();
   await page.waitForFunction(() => '__updraftFake' in window);
   await app.emitTraffic({ type: 'snapshot', value: [TRAFFIC_A] });
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('000001');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Glider');
 });
 
 test('updates and retains traffic details', async ({ page, app }) => {
@@ -1625,7 +1625,6 @@ test('updates and retains traffic details', async ({ page, app }) => {
     position: POSITION_B.position,
     altitudeMslMeters: null,
     trackDegrees: null,
-    alarmLevel: 'important' as const,
     stale: true,
   };
   await app.emitTraffic({
@@ -1636,7 +1635,6 @@ test('updates and retains traffic details', async ({ page, app }) => {
   await expect(page.getByText('0.1 km', { exact: true })).toBeVisible();
   await expect(page.getByText('032', { exact: true })).toBeVisible();
   await expect(page.getByText('Stale', { exact: true })).toBeVisible();
-  await expect(page.getByText('Important', { exact: true })).toBeVisible();
   await expect(page.getByText('—', { exact: true })).toHaveCount(7);
 
   await app.emitInstruments(POSITION_C);
@@ -1647,6 +1645,7 @@ test('updates and retains traffic details', async ({ page, app }) => {
     value: { upserts: [], removed: [TRAFFIC_A.id] },
   });
   await expect(page.getByText('Unavailable', { exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Glider');
   await expect(page.getByText('50.82400° N, 6.18700° E')).toBeVisible();
   // The map keeps the mark at the last position, but not the symbol.
   await expect.poll(() => readTrafficIdsAt(page, POSITION_B.position)).toEqual([]);
@@ -1712,6 +1711,7 @@ test('shows traffic not found for missing IDs', async ({ page, app }) => {
   await app.open('/traffic/999999');
   await app.emitTraffic({ type: 'snapshot', value: [TRAFFIC_A] });
   await expect(page.getByText('Traffic not found.')).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('999999');
 });
 
 test('keeps the results while the inspector details are open', async ({ page, app }) => {
@@ -1745,7 +1745,7 @@ test('keeps the results while the inspector details are open', async ({ page, ap
   await expect(traffic.getByRole('link', { name: /^000001/ })).toBeVisible();
 
   await traffic.getByRole('link', { name: /^000001/ }).click();
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('000001');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Glider');
   await app.emitTraffic({
     type: 'delta',
     value: {
@@ -1775,7 +1775,7 @@ async function openTrafficFromList(page: Page, app: TestApp) {
   let list = page.getByRole('region', { name: 'Nearby' });
   await list.getByRole('link', { name: /^000001/ }).click();
   let details = page.getByRole('region', { name: 'Traffic' });
-  await expect(details.getByRole('heading', { level: 1 })).toHaveText('000001');
+  await expect(details.getByRole('heading', { level: 1 })).toHaveText('Glider');
   return { list, details };
 }
 
@@ -1873,7 +1873,7 @@ async function openTrafficWithOwnship(page: Page, app: TestApp, target: Publishe
   let listCamera = await readCamera(page);
   await list.getByRole('link', { name: /^000001/ }).click();
   let details = page.getByRole('region', { name: 'Traffic' });
-  await expect(details.getByRole('heading', { level: 1 })).toHaveText('000001');
+  await expect(details.getByRole('heading', { level: 1 })).toHaveText('Glider');
   return { list, details, listCamera };
 }
 

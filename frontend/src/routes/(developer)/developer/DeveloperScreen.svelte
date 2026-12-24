@@ -25,6 +25,8 @@ developer mode can only turn the mode off.
   const mapOptions = $derived([
     { type: 'tileBoundaries', label: m.tile_boundaries_switch() },
     { type: 'hitAreas', label: m.hit_areas_switch() },
+    { type: 'collisionBoxes', label: m.collision_boxes_switch() },
+    { type: 'mapPadding', label: m.map_padding_switch() },
   ] as const);
 </script>
 

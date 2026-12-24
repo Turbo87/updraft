@@ -164,9 +164,13 @@
       : null,
   );
 
-  // The `showTileBoundaries` prop of `MapLibre` ignores its initial value.
+  // The debug props of `MapLibre` ignore their initial values.
   $effect(() => {
-    if (map) map.showTileBoundaries = settings.developerMode && settings.tileBoundaries;
+    if (!map) return;
+    let { developerMode } = settings;
+    map.showTileBoundaries = developerMode && settings.tileBoundaries;
+    map.showCollisionBoxes = developerMode && settings.collisionBoxes;
+    map.showPadding = developerMode && settings.mapPadding;
   });
 
   $effect(() => {

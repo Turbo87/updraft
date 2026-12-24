@@ -41,6 +41,8 @@ it.each([
   { type: 'debugPanel', name: 'Debug panel' },
   { type: 'tileBoundaries', name: 'Tile boundaries' },
   { type: 'hitAreas', name: 'Hit areas of traffic and waypoints' },
+  { type: 'collisionBoxes', name: 'Label collision boxes' },
+  { type: 'mapPadding', name: 'Map padding' },
 ] as const)('turns $type on and off', async ({ type, name }) => {
   let { promise, resolve } = Promise.withResolvers<void>();
   let changeSetting = vi.fn().mockReturnValueOnce(promise).mockRejectedValueOnce(new Error());

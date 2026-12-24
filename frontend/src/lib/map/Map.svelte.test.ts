@@ -782,23 +782,30 @@ it('queries traffic within the transparent 24 pixel hit radius', async () => {
   expect(visible.map(({ id }) => id)).toEqual(inside.map(({ id }) => id));
 });
 
-it('shows the tile boundaries only in developer mode, also in the weather view', async () => {
-  let mapState = new MapState();
-  let settings = settingsFixture({ developerMode: true, tileBoundaries: true });
-  let view = await render(MapComponent, { ...mapProps(mapState), settings });
-  await vi.waitFor(() => expect(mapState.map?.showTileBoundaries).toBe(true), MAP_WAIT_TIMEOUT);
-  let map = mapState.map!;
+it.each([
+  { option: 'tileBoundaries', property: 'showTileBoundaries' },
+  { option: 'collisionBoxes', property: 'showCollisionBoxes' },
+  { option: 'mapPadding', property: 'showPadding' },
+] as const)(
+  'applies $option only in developer mode, also in the weather view',
+  async ({ option, property }) => {
+    let mapState = new MapState();
+    let settings = settingsFixture({ developerMode: true, [option]: true });
+    let view = await render(MapComponent, { ...mapProps(mapState), settings });
+    await vi.waitFor(() => expect(mapState.map?.[property]).toBe(true), MAP_WAIT_TIMEOUT);
+    let map = mapState.map!;
 
-  mapState.weatherImages = { satellite: null, rain: null };
-  await view.rerender({ settings: { ...settings, developerMode: false } });
-  expect(map.showTileBoundaries).toBe(false);
+    mapState.weatherImages = { satellite: null, rain: null };
+    await view.rerender({ settings: { ...settings, developerMode: false } });
+    expect(map[property]).toBe(false);
 
-  await view.rerender({ settings });
-  expect(map.showTileBoundaries).toBe(true);
+    await view.rerender({ settings });
+    expect(map[property]).toBe(true);
 
-  await view.rerender({ settings: { ...settings, tileBoundaries: false } });
-  expect(map.showTileBoundaries).toBe(false);
-});
+    await view.rerender({ settings: { ...settings, [option]: false } });
+    expect(map[property]).toBe(false);
+  },
+);
 
 it('merges the traffic changes of one frame into one source update', async () => {
   let traffic = new TrafficStore();

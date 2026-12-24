@@ -399,13 +399,21 @@ A pending command disables its switch. Failure keeps the saved value and shows a
 
 ### Map options
 
-The map options do not need the debug panel.
+The map options do not need the debug panel. They also apply in the
+[weather view](weather.md).
 
 - **Tile boundaries:** The map outlines the tiles of one source and shows their tile IDs.
-  This is normally the base map, also in the [weather view](weather.md).
+  This is normally the base map.
 - **Hit areas of traffic and waypoints:** The map shows the circle around each traffic
   target and each waypoint within which a tap finds it. The weather view shows no traffic
   and no waypoints, so this option has no effect there.
+- **Label collision boxes:** The map outlines the space that each label and icon needs. The
+  outline is blue for a shown label and red for a label that the map hides because of a
+  collision. A label along a line, such as a river name, has circles instead of a box.
+- **Map padding:** Lines mark the left, right, and bottom padding of the map, and a cross
+  marks the center of the area between them. A sheet that covers a part of the map sets the
+  padding, so that the map uses only the visible area. Without padding, the lines are at
+  the edges of the map. There is no line at the top, because the top padding is always zero.
 
 ### Debug recordings
 

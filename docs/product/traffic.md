@@ -146,14 +146,14 @@ state.
 
 ## Names
 
-The core publishes one value for each name of a target and for the other data that
-identifies it. The first source with a value wins:
+The core publishes one value for each name of a target and for its frequency. The first
+source with a value wins:
 
-| Value                         | Sources                                         |
-| ----------------------------- | ----------------------------------------------- |
-| Competition ID, registration  | Broadcast identity, aircraft database, OGN name |
-| Pilot, aircraft model         | Broadcast identity, aircraft database           |
-| Airfield, frequency, FLARM ID | Aircraft database                               |
+| Value                        | Sources                                         |
+| ---------------------------- | ----------------------------------------------- |
+| Competition ID, registration | Broadcast identity, aircraft database, OGN name |
+| Pilot, aircraft model        | Broadcast identity, aircraft database           |
+| Frequency                    | Aircraft database                               |
 
 OGN sends one name for each target. This is the competition ID, or the registration of a
 glider without a competition ID. A competition ID in the aircraft database has at most three

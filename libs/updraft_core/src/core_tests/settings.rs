@@ -13,6 +13,7 @@ use crate::{
     SetQnh,
 };
 use claims::{assert_ok, assert_some_eq};
+use serde_json::json;
 use updraft_units::{Mass, Pressure};
 
 #[test]
@@ -476,32 +477,22 @@ fn debug_panel_defaults_to_off_and_persists_changes() {
 
 #[test]
 fn map_options_default_to_off_and_persist_changes() {
-    let settings: Settings = claims::assert_ok!(serde_json::from_str(r#"{"locale":null}"#));
-    assert!(!settings.tile_boundaries);
-    assert!(!settings.hit_areas);
-    let mut core = Core::new(SettingsSnapshot::default());
-    let changes = [
-        (ChangeSetting::TileBoundaries { enabled: true }, true, false),
-        (ChangeSetting::HitAreas { enabled: true }, true, true),
-        (
-            ChangeSetting::TileBoundaries { enabled: false },
-            false,
-            true,
-        ),
-        (ChangeSetting::HitAreas { enabled: false }, false, false),
-    ];
-    for (change, tile_boundaries, hit_areas) in changes {
-        let expected = Settings {
-            tile_boundaries,
-            hit_areas,
-            ..Settings::default()
-        };
-        let effects = core.apply(change, at(0)).effects;
-        assert_eq!(effects, settings_effects(expected));
-        assert!(core.apply(change, at(1)).effects.is_empty());
-        let json = claims::assert_ok!(serde_json::to_string(&core.settings_snapshot()));
-        let restored = Core::new(claims::assert_ok!(serde_json::from_str(&json)));
-        assert_eq!(restored.settings, expected);
+    let old_settings: Settings = assert_ok!(serde_json::from_str(r#"{"locale":null}"#));
+    let old_settings = assert_ok!(serde_json::to_value(old_settings));
+    for option in ["tileBoundaries", "hitAreas"] {
+        assert_eq!(old_settings[option], false, "{option}");
+        let mut core = Core::new(SettingsSnapshot::default());
+        for enabled in [true, false] {
+            let change = json!({ "type": option, "enabled": enabled });
+            let change: ChangeSetting = assert_ok!(serde_json::from_value(change));
+            let expected: Settings = assert_ok!(serde_json::from_value(json!({ option: enabled })));
+            let effects = core.apply(change, at(0)).effects;
+            assert_eq!(effects, settings_effects(expected), "{option}");
+            assert!(core.apply(change, at(1)).effects.is_empty());
+            let json = assert_ok!(serde_json::to_string(&core.settings_snapshot()));
+            let restored = Core::new(assert_ok!(serde_json::from_str(&json)));
+            assert_eq!(restored.settings, expected);
+        }
     }
 }
 

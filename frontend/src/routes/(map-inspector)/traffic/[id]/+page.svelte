@@ -8,7 +8,6 @@
   import { getLocale } from '#lib/paraglide/runtime.js';
   import { getMapInspector } from '../../map-inspector';
   import TargetActions from '../../TargetActions.svelte';
-  import OwnAircraftButton from './OwnAircraftButton.svelte';
   import TrafficDetails from './TrafficDetails.svelte';
   import TrafficHeader from './TrafficHeader.svelte';
 
@@ -23,6 +22,15 @@
   const activeAircraft = $derived(
     aircraft.current?.aircraft.find(({ id }) => id === aircraft.current?.activeAircraftId),
   );
+  const ownAircraft = $derived.by(() => {
+    if (!activeAircraft || !radioId) return undefined;
+    let { id, radioIds } = activeAircraft;
+    return {
+      marked: radioIds.includes(radioId),
+      onChange: (marked: boolean) =>
+        client.changeAircraft(id, { type: marked ? 'addRadioId' : 'removeRadioId', radioId }),
+    };
+  });
 </script>
 
 <MapSheet label={m.traffic_heading()} bind:size={inspector.size} onCoveredArea={inspector.setInset}>
@@ -46,26 +54,13 @@
   <!-- The end of a replay also replaces the traffic. -->
   {#key `${app.modeNumber}/${trafficId}`}
     <TrafficDetails
-      {ownAircraftAction}
       id={trafficId}
       {client}
       {traffic}
       units={settings.current.units}
       climbAverageMethod={settings.current.climbAverageMethod}
+      {ownAircraft}
       bind:selected={mapState.selectedTraffic}
     />
   {/key}
 </MapSheet>
-
-{#snippet ownAircraftAction()}
-  {#if activeAircraft && radioId}
-    <OwnAircraftButton
-      marked={activeAircraft.radioIds.includes(radioId)}
-      onChange={(marked) =>
-        client.changeAircraft(activeAircraft.id, {
-          type: marked ? 'addRadioId' : 'removeRadioId',
-          radioId,
-        })}
-    />
-  {/if}
-{/snippet}

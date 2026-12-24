@@ -180,9 +180,9 @@
     }
   ],
   "traffic_details_loading": "Verkehr wird geladen…",
-  "own_aircraft_mark": "Das bin ich",
-  "own_aircraft_unmark": "Das bin ich nicht",
-  "own_aircraft_hint": "Updraft blendet dein eigenes Flugzeug aus. Seine Radio-IDs stehen in den Flugzeugeinstellungen.",
+  "own_aircraft_label": "Das bin ich",
+  "own_aircraft_description": "Mein eigenes Flugzeug nicht als Verkehr anzeigen",
+  "own_aircraft_hidden": "Updraft blendet dein eigenes Flugzeug aus. Seine Radio-IDs stehen in den Flugzeugeinstellungen.",
   "traffic_not_found": "Verkehr nicht gefunden.",
   "traffic_back": "Zurück",
   "traffic_id_label": "ID",

@@ -181,11 +181,11 @@ The core continues to store reports for a hidden target but does not publish the
 target appears again when neither case applies anymore. Navigation and pins to a hidden
 target continue.
 
-The traffic details of a target with an address have a "This is me" button. It adds the
+The traffic details of a target with an address have a "This is me" switch. It adds the
 address to the radio IDs of the active aircraft without a confirmation. The details stay
 open, and a second tap removes the address. After that, the pilot can remove the address
 on the [identity page](aircraft.md#identity-page) of the aircraft. Targets with a random or
-other ID type do not have the button, because their ID can change.
+other ID type do not have the switch, because their ID can change.
 
 ## OGN reports
 
@@ -508,6 +508,7 @@ Below the header, the traffic details show these parts:
 1. The frequency from the [published values](#names).
 2. The MSL altitude, the height above ground, and the climb, in the selected units.
 3. The receiver, FLARM or OGN, and the ID.
+4. The ["This is me" switch](#own-aircraft).
 
 A value that is not known does not appear. The climb is the average climb with the shared
 climb averaging method, as on the map and in the results. Traffic types without a climb on

@@ -2,6 +2,8 @@
 @component
 A row with a label and a switch that changes a value. A pending change disables the switch, and a
 failed change shows an error below the row.
+
+`--switch-row-inset` sets the space at the start and the end of the row.
 -->
 
 <script lang="ts">
@@ -57,14 +59,14 @@ failed change shows an error below the row.
     justify-content: space-between;
     gap: var(--space-3);
     min-height: var(--target-min);
-    padding: var(--space-2) var(--space-5);
+    padding: var(--space-2) var(--switch-row-inset, var(--space-5));
     font: var(--text-row-label);
     cursor: pointer;
   }
 
   .description {
     display: block;
-    color: var(--color-text-muted);
+    color: var(--color-normal-text);
     font: var(--text-caption);
   }
 
@@ -74,7 +76,7 @@ failed change shows an error below the row.
 
   p {
     margin: 0;
-    padding: var(--space-3) var(--space-5);
+    padding: var(--space-3) var(--switch-row-inset, var(--space-5));
     border-block-start: 1px solid var(--color-separator);
     color: var(--color-error-text);
     font: var(--text-row-detail);

@@ -1667,11 +1667,13 @@ test('marks a traffic target as the own aircraft in its details', async ({ page,
   await app.emit({ topic: 'aircraft', value: fleet });
   await app.emitTraffic({ type: 'snapshot', value: [TRAFFIC_A] });
 
-  await page.getByRole('button', { name: 'This is me' }).click();
+  let ownAircraft = page.getByRole('switch', { name: 'This is me' });
+  await ownAircraft.click();
   ls8!.radioIds.push(TRAFFIC_A.id);
   await app.emit({ topic: 'aircraft', value: fleet });
   await app.emitTraffic({ type: 'delta', value: { upserts: [], removed: [TRAFFIC_A.id] } });
-  await page.getByRole('button', { name: 'This is not me' }).click();
+  await expect(ownAircraft).toBeChecked();
+  await ownAircraft.click();
 
   expect(await app.settingsCommands()).toEqual([
     ['changeAircraft', ls8!.id, { type: 'addRadioId', radioId: TRAFFIC_A.id }],
@@ -1683,7 +1685,7 @@ test('marks a traffic target as the own aircraft in its details', async ({ page,
   await app.emit({ topic: 'aircraft', value: fleetFixture() });
   await app.emitTraffic({ type: 'snapshot', value: [random] });
   await expect(page.getByText('Received by')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'This is me' })).toBeHidden();
+  await expect(ownAircraft).toBeHidden();
 });
 
 test('shows traffic not found for missing IDs', async ({ page, app }) => {

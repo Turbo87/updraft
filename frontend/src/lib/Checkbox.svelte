@@ -1,6 +1,8 @@
 <!--
 @component
 A checkbox that assistive technology announces as a switch. Put it into a `<label>`.
+
+`--checkbox-border` sets the color of the border while the checkbox is off.
 -->
 
 <script lang="ts">
@@ -44,7 +46,7 @@ A checkbox that assistive technology announces as a switch. Put it into a `<labe
     height: 100%;
     align-items: center;
     justify-content: center;
-    border: 2px solid var(--color-border-strong);
+    border: 2px solid var(--checkbox-border, var(--color-border-strong));
     border-radius: 0.1875rem;
     background: var(--color-card-surface);
     color: var(--color-white);

@@ -54,12 +54,13 @@
       client: createClient(270),
       units: metricUnits,
       climbAverageMethod: 'average20s',
+      ownAircraft: { marked: false, onChange: async () => {} },
     },
     parameters: {
       docs: {
         description: {
           component:
-            'The traffic details show the frequency, the values, the receiver, and the ID. An unknown value has no cell. A stale or unavailable target has no climb, and its other values have the stale color. When the position is 60 seconds old, the labels say that the values are the last ones.',
+            'The traffic details show the frequency, the values, the receiver, the ID, and the switch for the own aircraft. An unknown value has no cell. A stale or unavailable target has no climb, and its other values have the stale color. When the position is 60 seconds old, the labels say that the values are the last ones.',
         },
       },
     },
@@ -81,5 +82,9 @@
   args={targetArgs({ ...target, stale: true, old: true, positionAgeSeconds: 720 })}
 />
 <Story name="Unavailable target" args={{ traffic: new UnavailableTrafficStore(target) }} />
-<Story name="Random ID" args={targetArgs({ ...target, id: 'random:ABC123' })} />
+<Story name="Own aircraft" args={{ ownAircraft: { marked: true, onChange: async () => {} } }} />
+<Story
+  name="Random ID"
+  args={{ ...targetArgs({ ...target, id: 'random:ABC123' }), ownAircraft: undefined }}
+/>
 <Story name="Not found" args={{ traffic: createTrafficStore() }} />

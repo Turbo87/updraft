@@ -133,3 +133,20 @@ it('shows no values without a target', async () => {
   await expect.element(page.getByText('Traffic not found.')).toBeVisible();
   expect(readValues()).toEqual({});
 });
+
+it('marks the own aircraft with a switch and takes the mark back', async () => {
+  let onChange = vi.fn().mockResolvedValue(undefined);
+  let { rerender } = await renderDetails({ ownAircraft: { marked: false, onChange } });
+  let control = page.getByRole('switch', { name: 'This is me' });
+  await expect.element(control).not.toBeChecked();
+  await expect.element(page.getByText('Do not show my own aircraft as traffic')).toBeVisible();
+
+  await control.click();
+  expect(onChange).toHaveBeenLastCalledWith(true);
+  await rerender({ ownAircraft: { marked: true, onChange } });
+  await expect.element(control).toBeChecked();
+  await expect.element(page.getByText('Updraft hides your own aircraft.')).toBeVisible();
+
+  await control.click();
+  expect(onChange).toHaveBeenLastCalledWith(false);
+});

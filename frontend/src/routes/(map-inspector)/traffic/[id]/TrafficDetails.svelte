@@ -1,5 +1,4 @@
 <script lang="ts">
-  import type { Snippet } from 'svelte';
   import type { UpdraftClient } from '#lib/client/index.js';
   import type { ClimbAverageMethod } from '#lib/protocol/generated/ClimbAverageMethod.js';
   import type { PublishedTrafficTarget } from '#lib/protocol/generated/PublishedTrafficTarget.js';
@@ -10,10 +9,17 @@
   import { onMount } from 'svelte';
 
   import { m } from '#lib/paraglide/messages.js';
+  import SwitchRow from '#lib/SwitchRow.svelte';
   import { formatTrafficId } from '#lib/traffic-id.js';
   import { PositionAge } from './position-age.svelte';
   import { TerrainElevation } from './terrain-elevation.svelte';
   import TrafficValues from './TrafficValues.svelte';
+
+  type OwnAircraft = {
+    /** Whether the target is marked as the own aircraft. */
+    marked: boolean;
+    onChange: (marked: boolean) => Promise<void>;
+  };
 
   type Props = {
     id: string;
@@ -26,8 +32,8 @@
      * the traffic loads and for a target that is not in the traffic when the details open.
      */
     selected?: PublishedTrafficTarget;
-    /** Shown below the details of a target. */
-    ownAircraftAction?: Snippet;
+    /** The "This is me" switch. `undefined` hides it. */
+    ownAircraft?: OwnAircraft;
   };
 
   let {
@@ -37,7 +43,7 @@
     units,
     climbAverageMethod,
     selected = $bindable(),
-    ownAircraftAction,
+    ownAircraft,
   }: Props = $props();
 
   /**
@@ -95,17 +101,29 @@
       {units}
       {climbAverageMethod}
     />
-    <dl class="rows">
-      <div>
-        <dt>{m.traffic_receiver_label()}</dt>
-        <dd>{target.source === 'ogn' ? 'OGN' : 'FLARM'}</dd>
-      </div>
-      <div>
-        <dt>{m.traffic_id_label()}</dt>
-        <dd class="numeric">{formatTrafficId(id)}</dd>
-      </div>
-    </dl>
-    {@render ownAircraftAction?.()}
+    <div class="rows">
+      <dl>
+        <div>
+          <dt>{m.traffic_receiver_label()}</dt>
+          <dd>{target.source === 'ogn' ? 'OGN' : 'FLARM'}</dd>
+        </div>
+        <div>
+          <dt>{m.traffic_id_label()}</dt>
+          <dd class="numeric">{formatTrafficId(id)}</dd>
+        </div>
+      </dl>
+      {#if ownAircraft}
+        {let { marked, onChange } = $derived(ownAircraft)}
+        <div class="switch">
+          <SwitchRow
+            label={m.own_aircraft_label()}
+            description={marked ? m.own_aircraft_hidden() : m.own_aircraft_description()}
+            checked={marked}
+            {onChange}
+          />
+        </div>
+      {/if}
+    </div>
   {/if}
 </div>
 
@@ -159,14 +177,29 @@
     border-radius: var(--radius-card);
   }
 
-  .rows > div {
+  .rows dl {
+    display: grid;
+    gap: 2px;
+  }
+
+  .rows dl > div {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: var(--space-3);
     min-height: 2.75rem;
     padding: var(--space-2) var(--space-3);
+  }
+
+  .rows dl > div,
+  .switch {
     background: var(--color-control-surface-raised);
+  }
+
+  .switch {
+    --switch-row-inset: var(--space-3);
+    /* The default border has the same color as this surface in the dark theme. */
+    --checkbox-border: var(--color-text-muted);
   }
 
   .rows dt {

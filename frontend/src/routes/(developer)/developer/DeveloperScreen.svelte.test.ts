@@ -10,7 +10,7 @@ import DeveloperScreen from './DeveloperScreen.svelte';
 it('disables developer mode and blocks the button until the change ends', async () => {
   let { promise, resolve } = Promise.withResolvers<void>();
   let changeSetting = vi.fn(() => promise);
-  render(DeveloperScreen, { settings: settingsFixture(), changeSetting });
+  render(DeveloperScreen, { settings: settingsFixture(), canDisable: true, changeSetting });
   let disable = page.getByRole('button', { name: 'Disable developer mode' });
 
   await disable.click();
@@ -23,7 +23,7 @@ it('disables developer mode and blocks the button until the change ends', async 
 
 it('shows an error when developer mode stays on and accepts another tap', async () => {
   let changeSetting = vi.fn().mockRejectedValueOnce(new Error()).mockResolvedValueOnce(undefined);
-  render(DeveloperScreen, { settings: settingsFixture(), changeSetting });
+  render(DeveloperScreen, { settings: settingsFixture(), canDisable: true, changeSetting });
   let disable = page.getByRole('button', { name: 'Disable developer mode' });
 
   await disable.click();
@@ -32,6 +32,19 @@ it('shows an error when developer mode stays on and accepts another tap', async 
 
   await disable.click();
   await expect.element(error).not.toBeInTheDocument();
+});
+
+it('has no button while developer mode cannot be disabled', async () => {
+  render(DeveloperScreen, {
+    settings: settingsFixture(),
+    canDisable: false,
+    changeSetting: async () => {},
+  });
+
+  await expect.element(page.getByRole('link', { name: 'Debug recordings' })).toBeVisible();
+  await expect
+    .element(page.getByRole('button', { name: 'Disable developer mode' }))
+    .not.toBeInTheDocument();
 });
 
 it.each([
@@ -47,7 +60,7 @@ it.each([
   let changeSetting = vi.fn().mockReturnValueOnce(promise).mockRejectedValueOnce(new Error());
   let view = await render(DeveloperScreen, {
     settings: settingsFixture(),
-
+    canDisable: true,
     changeSetting,
   });
   let option = page.getByRole('switch', { name });

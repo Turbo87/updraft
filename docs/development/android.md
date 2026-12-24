@@ -36,7 +36,9 @@ key. They can still change the APK before the job signs it.
 
 The version code of a nightly build is the UTC date of the build, for example
 `20261222`. Builds of the same day have the same version code. The version name
-also contains the commit, for example `0.0.0-nightly.20261222+76b4eac`.
+also contains the commit, for example `0.0.0-nightly.20261222+76b4eac`. The app
+recognizes a nightly build by `-nightly.` in this version name. In such a build,
+[developer mode](../product/settings.md#developer-mode) is always on.
 
 The same workflow builds `IGC-XUP.DLL` with this version name and keeps it with its
 `README.txt` as the artifact `igc-xup-dll` for 14 days. It does not add the DLL to

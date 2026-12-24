@@ -7,7 +7,7 @@
     title: 'Screens/Developer',
     component: DeveloperScreen,
     parameters: { layout: 'fullscreen' },
-    args: { settings: settingsFixture(), changeSetting: async () => {} },
+    args: { settings: settingsFixture(), canDisable: true, changeSetting: async () => {} },
   });
 </script>
 
@@ -26,3 +26,4 @@
     }),
   }}
 />
+<Story name="Debug or nightly build" args={{ canDisable: false }} />

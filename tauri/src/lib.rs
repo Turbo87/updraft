@@ -21,6 +21,7 @@ mod data_download;
 mod data_import;
 mod database;
 mod debug_recording;
+mod developer_mode;
 mod driver;
 pub mod enroute;
 mod file_picker;
@@ -221,7 +222,10 @@ fn manage_state<R: tauri::Runtime>(
     enroute::set_up(app, data_directory);
 
     let settings_file = settings::SettingsFile::new(config_directory.to_owned());
-    let snapshot = settings_file.load();
+    let mut snapshot = settings_file.load();
+    if developer_mode::is_always_on(app.package_info()) {
+        snapshot.settings.developer_mode = true;
+    }
     let aircraft_file = aircraft::AircraftFile::new(config_directory.to_owned());
     let aircraft = aircraft_file.load();
     let pilots_file = pilots::PilotsFile::new(config_directory.to_owned());
@@ -324,6 +328,7 @@ pub fn run() {
     tauri::Builder::default()
         .register_asynchronous_uri_scheme_protocol("updraft", updraft_uri::handle_updraft_uri)
         .invoke_handler(tauri::generate_handler![
+            developer_mode::is_developer_mode_always_on,
             ipc::bonded_bluetooth_devices,
             ipc::internal_gps_status,
             enroute::catalog::refresh_enroute_catalog,
@@ -501,6 +506,8 @@ mod tests {
     use claims::assert_ok;
     use std::collections::{BTreeMap, BTreeSet};
     use std::sync::Mutex;
+    use std::time::Duration;
+    use updraft_core::{Settings, Topic};
 
     #[test]
     #[expect(deprecated, reason = "`run()` does not return with the mock runtime")]
@@ -524,6 +531,40 @@ mod tests {
                 $app.try_state::<$state>().is_some(),
             )),+])
         };
+    }
+
+    #[test]
+    fn a_debug_build_starts_in_developer_mode() {
+        install_tls_provider();
+        let directory = assert_ok!(tempfile::tempdir());
+        assert_ok!(std::fs::write(
+            directory.path().join("settings.json"),
+            r#"{"developerMode":false,"debugPanel":true}"#,
+        ));
+        let app = assert_ok!(tauri::test::mock_builder().build(context()));
+        assert_ok!(manage_state(
+            &app,
+            directory.path(),
+            &directory.path().join("data"),
+            watch::Sender::new(NetworkState::Unavailable),
+        ));
+
+        let (sender, receiver) = std::sync::mpsc::channel();
+        let modes = app.state::<Arc<modes::Modes>>();
+        modes.normal().subscribe(Box::new(move |topic| {
+            if let Topic::Settings(settings) = topic {
+                let _ = sender.send(*settings);
+            }
+            true
+        }));
+
+        let settings = assert_ok!(receiver.recv_timeout(Duration::from_secs(2)));
+        let expected = Settings {
+            developer_mode: true,
+            debug_panel: true,
+            ..Settings::default()
+        };
+        assert_eq!(settings, expected);
     }
 
     /// Commands and resource requests fail or panic when their state is missing, and Tauri cannot

@@ -83,7 +83,7 @@ true airspeed that Updraft calculates from ground velocity and wind when no airs
 _Avoid_: inferred airspeed, estimated airspeed
 
 **Developer mode**:
-the saved setting that shows the Developer page in the Main Menu. Unlike normal mode, a replay, or demo mode, it has no flight data of its own.
+the setting that shows the Developer page in the Main Menu. It is always on in debug and nightly builds, and saved in release builds. Unlike normal mode, a replay, or demo mode, it has no flight data of its own.
 
 **Device**:
 a connected instrument (GPS, vario, FLARM). Never a phone/tablet running the app, which is a client.

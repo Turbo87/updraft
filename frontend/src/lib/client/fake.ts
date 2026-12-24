@@ -66,6 +66,8 @@ import { calculateVneTableFixture } from '#lib/vne.fixture.js';
 /** Initial platform state for browser development. */
 export type FakeClientOptions = {
   bondedBluetoothDevices?: BondedBluetoothDevices;
+  /** Whether the app behaves like a debug or nightly build. */
+  developerModeAlwaysOn?: boolean;
 };
 
 /** The name and the arguments of a call to one of the client methods in `Method`. */
@@ -191,6 +193,8 @@ export class FakeClient implements UpdraftClient {
   } | null = null;
   /** The profile that `getReplayProfile()` serves. */
   replayProfile = replayProfileFixture();
+  /** The value that `isDeveloperModeAlwaysOn()` serves. */
+  developerModeAlwaysOn: boolean;
   #navigationReplies: boolean[] = [];
   /** Sets the results of the next navigation commands. Later commands reply true. */
   queueNavigationReplies(...replies: boolean[]): void {
@@ -283,6 +287,7 @@ export class FakeClient implements UpdraftClient {
 
   constructor(options: FakeClientOptions = {}) {
     this.#bondedBluetoothDevices = options.bondedBluetoothDevices ?? { status: 'unsupported' };
+    this.developerModeAlwaysOn = options.developerModeAlwaysOn ?? false;
     let start: StartValues = {
       instruments: EMPTY_INSTRUMENTS,
       trail: null,
@@ -301,7 +306,7 @@ export class FakeClient implements UpdraftClient {
       contest: null,
       flightState: null,
       replay: null,
-      settings: defaultSettings(),
+      settings: { ...defaultSettings(), developerMode: this.developerModeAlwaysOn },
       aircraft: aircraftFixture(),
       pilots: pilotsFixture(),
       glidePerformance: glidePerformanceFixture(),
@@ -636,6 +641,10 @@ export class FakeClient implements UpdraftClient {
   async addExternalDevice(spec: ConnectionSpec): Promise<ExternalDeviceId> {
     this.externalDeviceCommands.push(['addExternalDevice', spec]);
     return 1;
+  }
+
+  async isDeveloperModeAlwaysOn(): Promise<boolean> {
+    return this.developerModeAlwaysOn;
   }
 
   async getBondedBluetoothDevices(): Promise<BondedBluetoothDevices> {

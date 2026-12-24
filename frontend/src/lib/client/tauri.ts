@@ -246,6 +246,10 @@ export class TauriClient implements UpdraftClient {
     return this.#invoke('add_external_device', { spec });
   }
 
+  isDeveloperModeAlwaysOn(): Promise<boolean> {
+    return invoke('is_developer_mode_always_on');
+  }
+
   getBondedBluetoothDevices(): Promise<BondedBluetoothDevices> {
     return invoke('bonded_bluetooth_devices');
   }

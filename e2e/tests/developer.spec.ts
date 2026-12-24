@@ -39,6 +39,16 @@ test('returns to the Main Menu when developer mode goes off', async ({ page, app
   await expect(page.getByRole('link', { name: 'Developer' })).toBeHidden();
 });
 
+test('has no button to disable developer mode while it is always on', async ({ page, app }) => {
+  await app.open('/menu');
+  await page.evaluate(() => (window.__updraftFake!.developerModeAlwaysOn = true));
+  await app.emitDeveloperMode(true);
+  await page.getByRole('link', { name: 'Developer' }).click();
+
+  await expect(page.getByRole('link', { name: 'Debug recordings' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Disable developer mode' })).toBeHidden();
+});
+
 test('opens the Main Menu instead of the Developer page while developer mode is off', async ({
   page,
   app,

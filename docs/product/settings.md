@@ -377,18 +377,25 @@ for catalog, installation, cancellation, and update behavior.
 ## Developer mode
 
 Developer mode shows the tools for developers and beta testers. It is available in all
-builds and on all platforms. It is off by default, so that the tools stay out of the way of
-other pilots. The selection is saved across restarts, and a settings file without this
-field uses the default.
+builds and on all platforms.
 
-Seven taps on the build time row of the [About page](#about) turn on developer mode. The page
-then confirms this and shows a link to the Developer page. Nothing on the page tells the
-pilot about the taps. The count starts again each time the page opens and after a failed
-change, which shows an error. In developer mode, the taps have no effect.
+In debug and [nightly builds](../development/android.md#nightly-release), developer mode is
+always on. These builds ignore the saved selection, and save it as on with the next change of
+a setting.
+
+In release builds, it is off by default, so that the tools stay out of the way of other
+pilots. The selection is saved across restarts, and a settings file without this field uses
+the default.
+
+In a release build, seven taps on the build time row of the [About page](#about) turn on
+developer mode. The page then confirms this and shows a link to the Developer page. Nothing
+on the page tells the pilot about the taps. The count starts again each time the page opens
+and after a failed change, which shows an error. In developer mode, the taps have no effect.
 
 In developer mode, the Main Menu shows a Developer row, which opens the page `/developer`.
-The button **Disable developer mode** at the bottom of this page turns developer mode off, and
-Updraft then returns to the Main Menu.
+In release builds, the button **Disable developer mode** at the bottom of this page turns
+developer mode off, and Updraft then returns to the Main Menu. Other builds do not show the
+button.
 
 The page has switches for the [debug panel](flight-view.md#debug-panel) and for the
 [map options](#map-options). They are off by default, and their values are saved across
@@ -440,8 +447,8 @@ The system Back can otherwise return to them after the mode went off.
 
 The About page shows the source repository, build commit, build time, and the
 attributions reported by the active map style. Attribution text is rendered as
-text and links. The page does not render source-provided HTML. Taps on the build time
-turn on [developer mode](#developer-mode).
+text and links. The page does not render source-provided HTML. In release builds, taps on
+the build time turn on [developer mode](#developer-mode).
 
 ## Planned settings
 

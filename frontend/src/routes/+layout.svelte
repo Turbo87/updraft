@@ -34,7 +34,9 @@
 
   const testMode = new URLSearchParams(window.location.search).get('testMode') === '1';
   const inTauri = '__TAURI_INTERNALS__' in window;
-  const client = inTauri ? new TauriClient() : new FakeClient();
+  const client = inTauri
+    ? new TauriClient()
+    : new FakeClient({ developerModeAlwaysOn: import.meta.env.DEV });
   const app = new AppState(client);
   const {
     aircraft,

@@ -17,6 +17,8 @@ The page for the developer tools. It opens only while developer mode is on.
 
   type Props = {
     settings: Settings;
+    /** Whether the page shows the button that turns off developer mode. */
+    canDisable: boolean;
     changeSetting: (change: ChangeSetting) => Promise<void>;
   };
 
@@ -26,7 +28,7 @@ The page for the developer tools. It opens only while developer mode is on.
     warning?: string;
   };
 
-  let { settings, changeSetting }: Props = $props();
+  let { settings, canDisable, changeSetting }: Props = $props();
 
   let disabling = $state(false);
   let disableFailed = $state(false);
@@ -95,18 +97,20 @@ The page for the developer tools. It opens only while developer mode is on.
         size="large"
       />
     </Card>
-    <div>
-      <Button
-        size="large"
-        style="width: 100%"
-        variant="secondary"
-        loading={disabling}
-        onclick={disable}
-      >
-        {m.developer_mode_disable()}
-      </Button>
-      {#if disableFailed}<p role="alert">{m.developer_mode_change_failed()}</p>{/if}
-    </div>
+    {#if canDisable}
+      <div>
+        <Button
+          size="large"
+          style="width: 100%"
+          variant="secondary"
+          loading={disabling}
+          onclick={disable}
+        >
+          {m.developer_mode_disable()}
+        </Button>
+        {#if disableFailed}<p role="alert">{m.developer_mode_change_failed()}</p>{/if}
+      </div>
+    {/if}
   </div>
 </ScreenScaffold>
 

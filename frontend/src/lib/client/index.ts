@@ -319,6 +319,8 @@ export interface UpdraftClient {
   selectWeatherImage(layer: WeatherLayer, unixMilliseconds: number | null): Promise<void>;
   /** Adds an enabled external device. */
   addExternalDevice(spec: ConnectionSpec): Promise<ExternalDeviceId>;
+  /** Resolves to true in debug and nightly builds, in which developer mode is always on. */
+  isDeveloperModeAlwaysOn(): Promise<boolean>;
   /** Queries the current platform-owned bonded Bluetooth state. */
   getBondedBluetoothDevices(): Promise<BondedBluetoothDevices>;
   /** Queries the state of the internal GPS. It is null on desktop and while a start is pending. */

@@ -6,6 +6,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { instrumentsFixture } from '#lib/instruments.fixture.js';
 import { AIRSPACE_BROWSER_FIXTURE } from '#lib/map/airspace.fixture.js';
+import { settingsFixture } from '#lib/settings.fixture.js';
 import { FakeClient } from './fake';
 
 it('delivers prepared arrival resources until the subscription closes', async () => {
@@ -134,6 +135,17 @@ describe('FakeClient', () => {
       { topic: 'flightBoundaryQuestion', value: null },
     ]);
   });
+
+  it.each([false, true])(
+    'starts in developer mode only if it is always on: %s',
+    async (developerModeAlwaysOn) => {
+      let client = new FakeClient({ developerModeAlwaysOn });
+
+      await expect(client.isDeveloperModeAlwaysOn()).resolves.toBe(developerModeAlwaysOn);
+      let settings = collectTopics(client).find(({ topic }) => topic === 'settings');
+      expect(settings?.value).toEqual(settingsFixture({ developerMode: developerModeAlwaysOn }));
+    },
+  );
 
   it('returns its configured bonded Bluetooth state', async () => {
     let bondedBluetoothDevices: BondedBluetoothDevices = {

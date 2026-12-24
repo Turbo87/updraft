@@ -5,17 +5,17 @@ failed change shows an error below it.
 -->
 <script lang="ts">
   import Checkbox from '#lib/Checkbox.svelte';
+  import { m } from '#lib/paraglide/messages.js';
 
   type Props = {
     label: string;
     /** A drawback of the switched-on state. It shows below the label in both states. */
     warning?: string;
     checked: boolean;
-    errorMessage: string;
     onChange: (checked: boolean) => Promise<void>;
   };
 
-  let { label, warning, checked, errorMessage, onChange }: Props = $props();
+  let { label, warning, checked, onChange }: Props = $props();
 
   let pending = $state(false);
   let failed = $state(false);
@@ -46,7 +46,7 @@ failed change shows an error below it.
   <Checkbox {checked} disabled={pending} onchange={change} />
 </label>
 {#if failed}
-  <p role="alert">{errorMessage}</p>
+  <p role="alert">{m.change_failed()}</p>
 {/if}
 
 <style>

@@ -830,6 +830,7 @@ mod tests {
             "ownshipDeadReckoning": true,
             "weatherBackgroundLoading": true,
             "developerMode": false,
+            "debugPanel": false,
             "tileBoundaries": false,
             "hitAreas": false,
             "debugRecording": false,

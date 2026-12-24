@@ -62,6 +62,9 @@ pub enum ChangeSetting {
     DeveloperMode {
         enabled: bool,
     },
+    DebugPanel {
+        enabled: bool,
+    },
     TileBoundaries {
         enabled: bool,
     },
@@ -107,6 +110,7 @@ impl Input for ChangeSetting {
                 core.settings.weather_background_loading = enabled;
             }
             Self::DeveloperMode { enabled } => core.settings.developer_mode = enabled,
+            Self::DebugPanel { enabled } => core.settings.debug_panel = enabled,
             Self::TileBoundaries { enabled } => core.settings.tile_boundaries = enabled,
             Self::HitAreas { enabled } => core.settings.hit_areas = enabled,
             Self::DebugRecording { enabled } => core.settings.debug_recording = enabled,

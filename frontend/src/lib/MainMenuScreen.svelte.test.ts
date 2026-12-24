@@ -59,6 +59,16 @@ describe('MainMenuScreen.svelte', () => {
     ).toHaveLength(14);
   });
 
+  it('shows the Developer row only in developer mode', async () => {
+    let { rerender } = await render(MainMenuScreen, props);
+    await expect.element(page.getByRole('link', { name: 'Settings' })).toBeVisible();
+    let link = page.getByRole('link', { name: 'Developer' });
+    await expect.element(link).not.toBeInTheDocument();
+
+    await rerender({ developerMode: true });
+    await expect.element(link).toHaveAttribute('href', '/developer');
+  });
+
   it('warns when the takeoff mass is too high', async () => {
     let { rerender } = await render(MainMenuScreen, props);
     await expect

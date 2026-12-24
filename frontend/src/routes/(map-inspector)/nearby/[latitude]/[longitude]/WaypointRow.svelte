@@ -8,9 +8,9 @@
 
   import { calculateDistanceAndBearing } from '#lib/geographic-position.js';
   import { m } from '#lib/paraglide/messages.js';
-  import { convertAltitude } from '#lib/units.js';
+  import { convertAltitude, formatDistance } from '#lib/units.js';
   import WaypointSymbol from '#lib/WaypointSymbol.svelte';
-  import { formatArrivalHeight, formatInspectorDistance } from './format';
+  import { formatArrivalHeight } from './format';
 
   type Props = {
     waypoint: WaypointFeature;
@@ -40,7 +40,7 @@
       latitudeDegrees,
       longitudeDegrees,
     });
-    return `${formatInspectorDistance(distanceMeters, units.distance)} ${units.distance}`;
+    return `${formatDistance(distanceMeters, units.distance)} ${units.distance}`;
   });
   /** The color of the arrival height and the symbol: the arrival status, or grey when stale. */
   const tone = $derived(arrival && (arrival.stale ? 'stale' : arrival.status));

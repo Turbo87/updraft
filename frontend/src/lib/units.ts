@@ -31,6 +31,15 @@ export function convertDistance(meters: number, unit: DistanceUnit): number {
   }
 }
 
+/**
+ * Formats a distance in the selected unit, without the unit itself. Distances of 10 or more have no
+ * decimal, so that they fit on narrow screens.
+ */
+export function formatDistance(meters: number, unit: DistanceUnit): string {
+  let distance = convertDistance(meters, unit);
+  return Number(distance.toFixed(1)) >= 10 ? distance.toFixed(0) : distance.toFixed(1);
+}
+
 export function convertSpeed(metersPerSecond: number, unit: SpeedUnit): number {
   switch (unit) {
     case 'km/h':

@@ -120,7 +120,7 @@ run.
 **Include microphone audio** is off on first use. Enabling it requests
 `RECORD_AUDIO`. The app saves the choice across sessions. A debug recording
 can start without microphone access. In this case the pilot can grant access
-and retry from **Debug recordings**. Audio can include conversations.
+and retry from **Debug recordings** on the Developer page. Audio can include conversations.
 Get permission from all occupants before recording.
 
 `MicrophoneService` runs in the foreground during capture. **Close** and

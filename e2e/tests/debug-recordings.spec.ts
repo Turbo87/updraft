@@ -54,9 +54,8 @@ test('closes the map panel only once when two audio updates arrive before Back c
   expect(backRequests).toBe(1);
 });
 
-test('turns on debug recording from the Main Menu', async ({ page, app }) => {
-  await app.open('/menu');
-  await page.getByRole('link', { name: 'Debug recordings' }).click();
+test('turns on debug recording from the Developer page', async ({ page, app }) => {
+  await app.openDebugRecordings();
 
   await expect(page.getByRole('heading', { name: 'Debug recordings', exact: true })).toBeVisible();
   await expect(page.getByText('No debug recordings')).toBeVisible();
@@ -68,8 +67,7 @@ test('turns on debug recording from the Main Menu', async ({ page, app }) => {
 });
 
 test('replays a recording', async ({ page, app }) => {
-  await app.open('/menu');
-  await page.getByRole('link', { name: 'Debug recordings' }).click();
+  await app.openDebugRecordings();
   await expect(page.getByText('No debug recordings')).toBeVisible();
   await page.evaluate((closed) => {
     let fake = window.__updraftFake!;
@@ -98,7 +96,7 @@ test('replays a recording', async ({ page, app }) => {
 });
 
 test('shares and deletes a recording that is not being written', async ({ page, app }) => {
-  await app.open('/debug-recordings');
+  await app.openDebugRecordings();
   await page.evaluate(
     ({ active, closed }) => {
       let fake = window.__updraftFake!;

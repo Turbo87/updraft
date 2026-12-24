@@ -8,6 +8,7 @@ turn the mode off.
 
   import Card from '#lib/Card.svelte';
   import Checkbox from '#lib/Checkbox.svelte';
+  import ListRow from '#lib/ListRow.svelte';
   import { m } from '#lib/paraglide/messages.js';
   import ScreenScaffold from '#lib/ScreenScaffold.svelte';
 
@@ -40,18 +41,33 @@ turn the mode off.
   backLabel={m.back_to_main_menu()}
   title={m.developer_heading()}
 >
-  <Card>
-    <label class={{ pending }}>
-      {m.developer_mode_switch()}
-      <Checkbox checked disabled={pending} onchange={turnOff} />
-    </label>
-    {#if failed}
-      <p role="alert">{m.developer_mode_change_failed()}</p>
-    {/if}
-  </Card>
+  <div class="cards">
+    <Card>
+      <label class={{ pending }}>
+        {m.developer_mode_switch()}
+        <Checkbox checked disabled={pending} onchange={turnOff} />
+      </label>
+      {#if failed}
+        <p role="alert">{m.developer_mode_change_failed()}</p>
+      {/if}
+    </Card>
+    <Card>
+      <ListRow
+        href={resolve('/(developer)/debug-recordings')}
+        icon="i-mdi-bug-outline"
+        label={m.debug_recordings_heading()}
+        size="large"
+      />
+    </Card>
+  </div>
 </ScreenScaffold>
 
 <style>
+  .cards {
+    display: grid;
+    gap: var(--space-6);
+  }
+
   label {
     display: flex;
     align-items: center;

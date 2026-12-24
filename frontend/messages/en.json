@@ -906,6 +906,7 @@
   "new_flight_confirm_hint": "This resets MC, bugs, water, QNH, the second person, and baggage, and deletes the current flight recording.",
   "new_flight_failed": "Could not start a new flight.",
   "developer_heading": "Developer",
+  "back_to_developer": "Back to the Developer page",
   "developer_mode_unlocked": "Developer mode is on.",
   "developer_mode_switch": "Developer mode",
   "developer_mode_change_failed": "Could not change developer mode.",

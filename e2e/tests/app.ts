@@ -28,6 +28,8 @@ import type { TrailSample } from '#lib/protocol/generated/TrailSample';
 
 import { test as base } from '@playwright/test';
 
+import { settingsFixture } from '../../frontend/src/lib/settings.fixture';
+
 declare global {
   interface Window {
     __updraftApp?: AppState;
@@ -114,6 +116,16 @@ function createApp(page: Page) {
     },
     async emitPins(value: PinnedTarget[]) {
       await this.emit({ topic: 'pinnedTargets', value });
+    },
+    async emitDeveloperMode(developerMode: boolean) {
+      await this.emit({ topic: 'settings', value: settingsFixture({ developerMode }) });
+    },
+    /** Turns on developer mode and opens the Debug recordings page from the Main Menu. */
+    async openDebugRecordings() {
+      await this.open('/menu');
+      await this.emitDeveloperMode(true);
+      await page.getByRole('link', { name: 'Developer' }).click();
+      await page.getByRole('link', { name: 'Debug recordings' }).click();
     },
     settingsCommands(): Promise<SettingsCommand[]> {
       return page.evaluate(() => window.__updraftFake!.settingsCommands);

@@ -32,8 +32,7 @@ test('closes the debug recording sheet and its confirmation one after the other'
   page,
   app,
 }) => {
-  await app.open('/menu');
-  await page.getByRole('link', { name: 'Debug recordings' }).click();
+  await app.openDebugRecordings();
   await page.evaluate(() => {
     let fake = window.__updraftFake!;
     fake.setDebugRecordings([{ name: '2026.pcapng.gz', startedAt: 0, size: 6_400_000 }]);
@@ -54,7 +53,7 @@ test('closes the debug recording sheet and its confirmation one after the other'
   await expect(page).toHaveURL(/\/debug-recordings/);
 
   await pressBack(page);
-  await expect(page).toHaveURL(/\/menu/);
+  await expect(page).toHaveURL(/\/developer/);
 });
 
 test('closes the menu of a flight, and later only the confirmation that it opened', async ({
@@ -163,8 +162,7 @@ test('does nothing while the flight boundary question is open', async ({ page, a
 });
 
 test('keeps a confirmation open while its action runs', async ({ page, app }) => {
-  await app.open('/menu');
-  await page.getByRole('link', { name: 'Debug recordings' }).click();
+  await app.openDebugRecordings();
   await page.evaluate(() => {
     let fake = window.__updraftFake!;
     fake.deleteDebugRecording = () => new Promise(() => {});

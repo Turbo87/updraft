@@ -8,6 +8,7 @@ still reach them after the mode went off.
 
   import { goto } from '$app/navigation';
   import { resolve } from '$app/paths';
+  import { page } from '$app/state';
 
   import { getAppContext } from '#lib/app-context.js';
 
@@ -17,8 +18,10 @@ still reach them after the mode went off.
 
   const app = getAppContext();
 
-  // The saved settings are not known before the first topics.
   $effect(() => {
+    // A link between two developer pages can replace the navigation to the Main Menu.
+    void page.route.id;
+    // The saved settings are not known before the first topics.
     if (app.modeNumber === 0 || app.settings.current.developerMode) return;
     void goto(resolve('/menu'), { replace: true });
   });

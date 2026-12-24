@@ -390,14 +390,17 @@ In developer mode, the Main Menu shows a Developer row, which opens the page `/d
 The switch on this page turns developer mode off, and Updraft then returns to the Main
 Menu. A pending command disables the switch. Failure keeps it on and shows an error.
 
+The page also links to the debug recordings at `/debug-recordings`. That page records the
+data from devices and sensors, and manages the files. It links back to the Developer page.
+
 While developer mode is off, no debug recording runs, even if its switch is on. Updraft
 closes the current debug recording when the mode goes off. The switches for the debug
 recording and its [microphone audio](../development/android.md#microphone-audio-in-debug-recordings)
 keep their values. The next unlock therefore starts a new debug recording if its switch is
 on, with the microphone audio if that switch is also on.
 
-While developer mode is off, `/developer` opens the Main Menu instead. The system Back can
-otherwise return to the page after the mode went off.
+While developer mode is off, both pages open the Main Menu instead. The system Back can
+otherwise return to them after the mode went off.
 
 ## About
 

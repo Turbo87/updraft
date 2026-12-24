@@ -11,6 +11,7 @@
     trafficNames,
   } from '../../nearby/[latitude]/[longitude]/nearby-traffic';
   import FinPlate from './FinPlate.svelte';
+  import { PositionAge } from './position-age.svelte';
   import TrafficReceiver from './TrafficReceiver.svelte';
 
   type Props = {
@@ -44,14 +45,7 @@
     return alarmLevel === 'none' || alarmLevel === 'unknown' ? undefined : alarmLevel;
   });
 
-  /** The time of `traffic.now()`, which is not reactive, at the last refresh of the age. */
-  let now = $state(0);
-  $effect.pre(() => {
-    void target;
-    now = traffic.now();
-    let clock = setInterval(() => (now = traffic.now()), 1000);
-    return () => clearInterval(clock);
-  });
+  const positionAge = new PositionAge({ traffic: () => traffic, target: () => target });
 </script>
 
 <SheetHeader {compact} back={onBack && { label: m.traffic_back(), onclick: onBack }} {onClose}>
@@ -71,12 +65,7 @@
         {#if otherNames.length > 0}
           <span class="names">{otherNames.join(' · ')}</span>
         {/if}
-        <TrafficReceiver
-          ageSeconds={traffic.positionAgeSeconds(target, now)}
-          source={target.source}
-          {stale}
-          {locale}
-        />
+        <TrafficReceiver ageSeconds={positionAge.seconds} source={target.source} {stale} {locale} />
       </p>
     {/if}
   </div>

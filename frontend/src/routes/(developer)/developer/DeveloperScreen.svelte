@@ -20,14 +20,26 @@ developer mode can only turn the mode off.
     changeSetting: (change: ChangeSetting) => Promise<void>;
   };
 
+  type MapOption = {
+    type: Extract<ChangeSetting, { enabled: boolean }>['type'];
+    label: string;
+    warning?: string;
+  };
+
   let { settings, changeSetting }: Props = $props();
 
-  const mapOptions = $derived([
+  const mapOptions = $derived<MapOption[]>([
     { type: 'tileBoundaries', label: m.tile_boundaries_switch() },
     { type: 'hitAreas', label: m.hit_areas_switch() },
     { type: 'collisionBoxes', label: m.collision_boxes_switch() },
     { type: 'mapPadding', label: m.map_padding_switch() },
-  ] as const);
+    { type: 'overdraw', label: m.overdraw_switch(), warning: m.overdraw_warning() },
+    {
+      type: 'continuousRedraw',
+      label: m.continuous_redraw_switch(),
+      warning: m.continuous_redraw_warning(),
+    },
+  ]);
 </script>
 
 <ScreenScaffold
@@ -56,10 +68,11 @@ developer mode can only turn the mode off.
       <h2 id="map-options">{m.map_options_heading()}</h2>
       <Card>
         <ul>
-          {#each mapOptions as { type, label } (type)}
+          {#each mapOptions as { type, label, warning } (type)}
             <li>
               <DeveloperSwitch
                 {label}
+                {warning}
                 checked={settings[type]}
                 errorMessage={m.change_failed()}
                 onChange={(enabled) => changeSetting({ type, enabled })}

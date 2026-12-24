@@ -21,6 +21,8 @@
       hitAreas: true,
       collisionBoxes: true,
       mapPadding: true,
+      overdraw: true,
+      continuousRedraw: true,
     }),
   }}
 />

@@ -786,6 +786,8 @@ it.each([
   { option: 'tileBoundaries', property: 'showTileBoundaries' },
   { option: 'collisionBoxes', property: 'showCollisionBoxes' },
   { option: 'mapPadding', property: 'showPadding' },
+  { option: 'overdraw', property: 'showOverdrawInspector' },
+  { option: 'continuousRedraw', property: 'repaint' },
 ] as const)(
   'applies $option only in developer mode, also in the weather view',
   async ({ option, property }) => {
@@ -806,6 +808,19 @@ it.each([
     expect(map[property]).toBe(false);
   },
 );
+
+it('starts the continuous redraw after the first idle event', async () => {
+  let mapState = new MapState();
+  let settings = settingsFixture({ developerMode: true, continuousRedraw: true });
+  let idle = vi.fn();
+  render(MapComponent, { ...mapProps(mapState), settings });
+  await vi.waitFor(() => expect(mapState.map).toBeDefined(), MAP_WAIT_TIMEOUT);
+  mapState.map!.once('idle', idle);
+
+  await vi.waitFor(() => expect(mapState.map!.repaint).toBe(true), MAP_WAIT_TIMEOUT);
+
+  expect(idle).toHaveBeenCalledOnce();
+});
 
 it('merges the traffic changes of one frame into one source update', async () => {
   let traffic = new TrafficStore();

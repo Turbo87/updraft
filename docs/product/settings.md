@@ -414,6 +414,11 @@ The map options do not need the debug panel. They also apply in the
   marks the center of the area between them. A sheet that covers a part of the map sets the
   padding, so that the map uses only the visible area. Without padding, the lines are at
   the edges of the map. There is no line at the top, because the top padding is always zero.
+- **Overdraw:** The more often the map draws a pixel in one frame, the brighter the pixel
+  is. The page warns that this hides the normal map colours. The ownship symbol is also
+  almost invisible.
+- **Continuous redraw:** The map draws frame after frame, also when nothing changes. The
+  page warns that this uses more battery.
 
 ### Debug recordings
 

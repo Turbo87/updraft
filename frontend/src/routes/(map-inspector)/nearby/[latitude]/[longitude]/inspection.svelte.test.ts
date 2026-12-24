@@ -43,7 +43,8 @@ function setup() {
     radius: number | undefined;
     /** The position inspection, like the route page passes it. */
     ground: { elevation: number | null } | undefined;
-  }>({ position: POSITION, radius: RADIUS_METERS, ground: { elevation: null } });
+    modeNumber: number;
+  }>({ position: POSITION, radius: RADIUS_METERS, ground: { elevation: null }, modeNumber: 1 });
   let inspection!: MapInspection;
   dispose = $effect.root(() => {
     inspection = new MapInspection({
@@ -51,6 +52,7 @@ function setup() {
       position: () => inputs.position,
       hitRadiusMeters: () => inputs.radius,
       groundElevation: () => inputs.ground?.elevation,
+      modeNumber: () => inputs.modeNumber,
       airspace,
       waypoints,
       traffic,
@@ -271,7 +273,7 @@ function trafficSummary(inspection: MapInspection) {
   if (result.type === 'loading') return result;
   return result.items.map(({ id, target, available }) => ({
     id,
-    altitude: target?.altitudeMslMeters ?? null,
+    altitude: target.altitudeMslMeters,
     available,
   }));
 }
@@ -330,6 +332,16 @@ describe('traffic', () => {
       { id: '000001', altitude: 300, available: true },
       { id: '000002', altitude: 400, available: true },
     ]);
+  });
+
+  it('captures the targets again when a replay ends', () => {
+    let { traffic, inputs, inspection } = setup();
+    sendSnapshot(traffic, [targetAt('000001')]);
+
+    sendSnapshot(traffic, [targetAt('000002')]);
+    inputs.modeNumber += 1;
+    flushSync();
+    expect(trafficSummary(inspection)).toEqual([{ id: '000002', altitude: 200, available: true }]);
   });
 
   it('captures the targets again for a new position', () => {

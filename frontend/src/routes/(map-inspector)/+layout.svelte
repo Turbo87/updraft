@@ -56,7 +56,8 @@ get the state from `getMapInspector()`.
 
   let { children }: Props = $props();
 
-  const { client, airspace, instruments, mapState, traffic, waypoints } = getAppContext();
+  const app = getAppContext();
+  const { client, airspace, instruments, mapState, traffic, waypoints } = app;
   let lastPositionKey: string | null = null;
   /**
    * The coordinates of the last nearby route as text, so that equal positions
@@ -96,6 +97,7 @@ get the state from `getMapInspector()`.
     position: () => selectedPosition,
     hitRadiusMeters: () => selectedRadius,
     groundElevation: () => positionInspector.current?.terrainElevationMeters,
+    modeNumber: () => app.modeNumber,
     airspace,
     waypoints,
     traffic,

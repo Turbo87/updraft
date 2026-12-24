@@ -8,9 +8,10 @@
   import { formatTrafficId } from '#lib/traffic-id.js';
   import {
     formatTrafficAlarmLevel,
-    formatTrafficType,
+    trafficNames,
   } from '../../nearby/[latitude]/[longitude]/nearby-traffic';
   import FinPlate from './FinPlate.svelte';
+  import { PositionAge } from './position-age.svelte';
   import TrafficReceiver from './TrafficReceiver.svelte';
 
   type Props = {
@@ -30,16 +31,9 @@
   let { id, target, traffic, locale, compact, onBack, onClose }: Props = $props();
 
   /** The title, and then the names for the second line. */
-  const [title, ...otherNames] = $derived.by(() => {
-    if (!target) return [formatTrafficId(id)];
-    let { competitionId, registration, pilot, aircraftModel } = target.identity;
-    // Without a competition ID, the plate shows the registration.
-    let otherRegistration = competitionId ? registration : undefined;
-    if (!pilot && !aircraftModel) {
-      return [aircraftTitle(target), otherRegistration ?? formatTrafficId(id)];
-    }
-    return [pilot, aircraftModel, otherRegistration].filter((name) => name !== undefined);
-  });
+  const [title, ...otherNames] = $derived(
+    target ? trafficNames(target, locale) : [formatTrafficId(id)],
+  );
 
   /** A target that left the traffic keeps its last values, which are no longer current. */
   const stale = $derived(target !== undefined && (target.stale || !traffic.current.has(id)));
@@ -51,19 +45,7 @@
     return alarmLevel === 'none' || alarmLevel === 'unknown' ? undefined : alarmLevel;
   });
 
-  /** The time of `traffic.now()`, which is not reactive, at the last refresh of the age. */
-  let now = $state(0);
-  $effect.pre(() => {
-    void target;
-    now = traffic.now();
-    let clock = setInterval(() => (now = traffic.now()), 1000);
-    return () => clearInterval(clock);
-  });
-
-  function aircraftTitle({ trafficType }: PublishedTrafficTarget): string {
-    if (trafficType === 'unknown') return m.unknown_aircraft({}, { locale });
-    return formatTrafficType(trafficType, locale);
-  }
+  const positionAge = new PositionAge({ traffic: () => traffic, target: () => target });
 </script>
 
 <SheetHeader {compact} back={onBack && { label: m.traffic_back(), onclick: onBack }} {onClose}>
@@ -83,12 +65,7 @@
         {#if otherNames.length > 0}
           <span class="names">{otherNames.join(' · ')}</span>
         {/if}
-        <TrafficReceiver
-          ageSeconds={traffic.positionAgeSeconds(target, now)}
-          source={target.source}
-          {stale}
-          {locale}
-        />
+        <TrafficReceiver ageSeconds={positionAge.seconds} source={target.source} {stale} {locale} />
       </p>
     {/if}
   </div>

@@ -5,6 +5,7 @@
   import type { LatLon } from '#lib/protocol/generated/LatLon.js';
   import type { Locale } from '#lib/protocol/generated/Locale.js';
   import type { UnitSettings } from '#lib/protocol/generated/UnitSettings.js';
+  import type { TrafficStore } from '#lib/stores/traffic.svelte.js';
   import type { WaypointArrival } from './arrivals.svelte';
   import type {
     InspectionResult,
@@ -25,6 +26,8 @@
     arrivals: ReadonlyMap<string, WaypointArrival>;
     airspaces: InspectionResult<AirspaceFeature>;
     traffic: InspectionResult<RetainedTraffic>;
+    /** The store that the targets of `traffic` come from. */
+    trafficStore: TrafficStore;
     locale: Locale;
     ownship: GpsInstruments | null;
     units: UnitSettings;
@@ -37,6 +40,7 @@
     arrivals,
     airspaces,
     traffic,
+    trafficStore,
     locale,
     ownship,
     units,
@@ -106,7 +110,14 @@
         <ul>
           {#each traffic.items as retained, index (index)}
             <li>
-              <TrafficRow traffic={retained} {ownship} {units} {climbAverageMethod} {locale} />
+              <TrafficRow
+                traffic={retained}
+                {trafficStore}
+                {ownship}
+                {units}
+                {climbAverageMethod}
+                {locale}
+              />
             </li>
           {/each}
         </ul>

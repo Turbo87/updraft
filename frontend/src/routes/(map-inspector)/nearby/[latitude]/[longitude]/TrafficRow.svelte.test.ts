@@ -1,7 +1,9 @@
 import type { ComponentProps } from 'svelte';
 import type { GpsInstruments } from '#lib/protocol/generated/GpsInstruments.js';
+import type { PublishedTrafficTarget } from '#lib/protocol/generated/PublishedTrafficTarget.js';
+import type { TrafficIdentity } from '#lib/protocol/generated/TrafficIdentity.js';
 
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 import { page } from 'vitest/browser';
 
@@ -9,6 +11,7 @@ import { metricUnits } from '#lib/settings.fixture.js';
 
 import '../../../../../app.css';
 
+import { TrafficStore } from '#lib/stores/traffic.svelte.js';
 import { trafficTarget } from '#lib/traffic.fixture.js';
 import TrafficRow from './TrafficRow.svelte';
 
@@ -36,12 +39,27 @@ const target = trafficTarget(ID, {
 function renderRow(props: Partial<ComponentProps<typeof TrafficRow>> = {}) {
   return render(TrafficRow, {
     traffic: { id: ID, target, available: true },
+    trafficStore: new TrafficStore(),
     ownship,
     units: metricUnits,
     climbAverageMethod: 'smoothed20s',
     locale: 'en',
     ...props,
   });
+}
+
+function readRow() {
+  let text = (selector: string) => document.querySelector(selector)?.textContent.trim();
+  return { name: text('.name'), names: text('.names') };
+}
+
+/** Returns the text beside each receiver icon. It is empty for a current direct target. */
+function readReceivers() {
+  let ages = (selector: string) =>
+    [...document.querySelectorAll(`${selector} .receiver`)].map(({ textContent }) =>
+      textContent.trim(),
+    );
+  return { detail: ages('.detail'), values: ages('.values') };
 }
 
 const glider = trafficTarget(ID, {
@@ -55,22 +73,77 @@ describe('TrafficRow.svelte', () => {
     await renderRow();
 
     await expect
-      .element(page.getByRole('link', { name: /TOW · D-EFGH/ }))
+      .element(page.getByRole('link', { name: /TOW · Jane Doe/ }))
       .toHaveAttribute('href', '/traffic/ABC123');
   });
 
-  it('shows the pilot and the aircraft model', async () => {
-    await renderRow();
+  it.each<[string, TrafficIdentity, ReturnType<typeof readRow>]>([
+    ['all names', target.identity, { name: 'TOW · Jane Doe', names: 'Robin DR400 · D-EFGH' }],
+    [
+      'no competition ID',
+      { registration: 'D-EFGH', aircraftModel: 'Robin DR400' },
+      { name: 'D-EFGH · Robin DR400', names: undefined },
+    ],
+    ['no names', {}, { name: 'Tow plane', names: 'ABC123' }],
+  ])('shows a target with %s', async (_, identity, expected) => {
+    await renderRow({ traffic: { id: ID, target: { ...target, identity }, available: true } });
 
-    await expect.element(page.getByText('Jane Doe · Robin DR400')).toBeVisible();
+    expect(readRow()).toEqual(expected);
   });
 
-  it('shows the traffic type without an aircraft model', async () => {
-    await renderRow({
-      traffic: { id: ID, target: trafficTarget(ID, { trafficType: 'towPlane' }), available: true },
-    });
+  it('shows an unknown aircraft with a random ID', async () => {
+    let id = 'random:ABC123';
+    let target = trafficTarget(id, { trafficType: 'unknown' });
+    await renderRow({ traffic: { id, target, available: true }, locale: 'de' });
 
-    await expect.element(page.getByText('Tow plane', { exact: true })).toBeVisible();
+    expect(readRow()).toEqual({ name: 'Unbekanntes Flugzeug', names: 'RANDOM ABC123' });
+  });
+
+  it('keeps long names and the receiver inside the row', async () => {
+    let identity = {
+      competitionId: 'MM7',
+      registration: 'D-KABCDEFGHIJK',
+      pilot: 'Maximiliane Musterfrau-Beispielmann',
+      aircraftModel: 'Schempp-Hirth Duo Discus XLT',
+    };
+    let long = { ...glider, identity, source: 'ogn' as const, positionAgeSeconds: 14 };
+    let { container } = await renderRow({ traffic: { id: ID, target: long, available: true } });
+    container.style.width = '320px';
+
+    let row = container.querySelector('a')!;
+    expect(row.scrollWidth).toBe(row.clientWidth);
+    let receiver = container.querySelector('.receiver')!.getBoundingClientRect();
+    let values = container.querySelector('.values')!.getBoundingClientRect();
+    expect(receiver.right).toBeLessThanOrEqual(values.left);
+    expect(container.querySelector('.names')!.clientWidth).toBeGreaterThan(40);
+  });
+
+  it.each<[string, Partial<PublishedTrafficTarget>, string, ReturnType<typeof readReceivers>]>([
+    ['a direct target', {}, 'Direct reception', { detail: [''], values: [] }],
+    [
+      'an OGN target',
+      { source: 'ogn', positionAgeSeconds: 14 },
+      'OGN',
+      { detail: ['14 s'], values: [] },
+    ],
+    [
+      'a stale target',
+      { stale: true, positionAgeSeconds: 20 },
+      'Direct reception, Stale',
+      { detail: ['20 s'], values: [] },
+    ],
+    [
+      'an old OGN target',
+      { source: 'ogn', stale: true, old: true, positionAgeSeconds: 60 },
+      'OGN, Stale',
+      { detail: [], values: ['1 min'] },
+    ],
+  ])('shows the receiver of %s once', async (_, overrides, name, expected) => {
+    let changed = { ...target, ...overrides };
+    await renderRow({ traffic: { id: ID, target: changed, available: true } });
+
+    await expect.element(page.getByRole('img', { name, exact: true })).toBeVisible();
+    expect(readReceivers()).toEqual(expected);
   });
 
   it('shows the relative altitude above the MSL altitude', async () => {
@@ -102,10 +175,49 @@ describe('TrafficRow.svelte', () => {
     await expect.element(page.getByRole('link')).not.toHaveTextContent(/[+−]\d/);
   });
 
-  it('marks an unavailable target', async () => {
-    await renderRow({ traffic: { id: ID, target, available: false } });
+  it('keeps the second line of an old target without other names', async () => {
+    let old = { ...target, stale: true, old: true, positionAgeSeconds: 60 };
+    let { container, rerender } = await renderRow({
+      traffic: { id: ID, target: old, available: true },
+    });
+    let row = container.querySelector('a')!;
+    let height = row.clientHeight;
 
-    await expect.element(page.getByText('Jane Doe · Robin DR400 · Unavailable')).toBeVisible();
+    let identity = { registration: 'D-EFGH', aircraftModel: 'LS 8' };
+    await rerender({ traffic: { id: ID, target: { ...old, identity }, available: true } });
+
+    expect(readRow()).toEqual({ name: 'D-EFGH · LS 8', names: undefined });
+    expect(row.clientHeight).toBe(height);
+  });
+
+  it('shows an unavailable target as stale', async () => {
+    let warning = { ...target, alarmLevel: 'urgent' as const };
+    await renderRow({ traffic: { id: ID, target: warning, available: false } });
+
+    let icon = page.getByRole('img', { name: 'Direct reception, Stale' });
+    await expect.element(icon).toBeVisible();
+    await expect.element(page.getByRole('link')).not.toHaveTextContent(/Unavailable/);
+    let symbol = document.querySelector('.traffic-symbol')!;
+    expect(symbol.classList).not.toContain('urgent');
+  });
+
+  it('replaces the altitude of an unavailable target after 60 seconds', async () => {
+    vi.useFakeTimers({ toFake: ['performance', 'setInterval', 'clearInterval'] });
+    try {
+      let trafficStore = new TrafficStore();
+      trafficStore.apply({ topic: 'traffic', value: { type: 'snapshot', value: [target] } });
+      await renderRow({ traffic: { id: ID, target, available: false }, trafficStore });
+
+      vi.advanceTimersByTime(59_000);
+      await expect.poll(readReceivers).toEqual({ detail: ['59 s'], values: [] });
+      await expect.element(page.getByText('1250 m', { exact: true })).toBeVisible();
+
+      vi.advanceTimersByTime(1_000);
+      await expect.poll(readReceivers).toEqual({ detail: [], values: ['1 min'] });
+      await expect.element(page.getByText('1250 m', { exact: true })).not.toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('shows the age instead of the altitude for an old position', async () => {
@@ -114,12 +226,6 @@ describe('TrafficRow.svelte', () => {
 
     await expect.element(page.getByText('12 min', { exact: true })).toBeVisible();
     await expect.element(page.getByRole('link')).not.toHaveTextContent(/\d\s*m(\/s)?\b(?!in)/);
-  });
-
-  it('shows the traffic ID for a target without data', async () => {
-    await renderRow({ traffic: { id: ID, target: null, available: false } });
-
-    await expect.element(page.getByRole('link')).toHaveTextContent(/ABC123\s*Unavailable/);
   });
 
   it('shows the average climb above the relative altitude for a glider', async () => {

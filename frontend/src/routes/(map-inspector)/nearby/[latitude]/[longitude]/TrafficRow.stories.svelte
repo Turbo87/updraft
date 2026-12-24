@@ -1,6 +1,7 @@
 <script module lang="ts">
   import { INFOBOX_INSTRUMENTS } from '#lib/flight-view/infobox/instruments.fixture.js';
   import { metricUnits } from '#lib/settings.fixture.js';
+  import { TrafficStore } from '#lib/stores/traffic.svelte.js';
   import { trafficTarget } from '#lib/traffic.fixture.js';
   import preview from '../../../../../../.storybook/preview';
   import TrafficRow from './TrafficRow.svelte';
@@ -24,12 +25,13 @@
       docs: {
         description: {
           component:
-            'A traffic row shows the competition ID and the registration, then the pilot and the aircraft model. Traffic that can climb in thermals shows its average climb on the right, with the method of the climb average setting, above the altitude relative to the ownship. The climb has the same color as in the map labels, also for a target with a warning. Other traffic shows the relative altitude above the MSL altitude. Without an aircraft model, the row shows the traffic type. A stale or unavailable target is grey. The row links to the traffic details.',
+            'A traffic row starts with the symbol of the aircraft type, which shows the direction of flight and the color of a FLARM warning. The first line has the competition ID, else the registration, and then the pilot, else the aircraft model, else the aircraft type. The second line has the other names, or the ID of a target without names. Behind them is an icon for the receiver. An OGN target also shows the age of its position. Traffic that can climb in thermals shows its average climb on the right, with the method of the climb average setting, above the altitude relative to the ownship. The climb has the same color as in the map labels, also for a target with a warning. Other traffic shows the relative altitude above the MSL altitude. A stale or unavailable target is grey and shows no warning. It has a crossed-out icon with the age in the caution color. From an age of 60 seconds, the icon and the age are on the right instead of the climb and the altitude. The row links to the traffic details.',
         },
       },
     },
     args: {
       traffic: { id: ID, target, available: true },
+      trafficStore: new TrafficStore(),
       ownship: INFOBOX_INSTRUMENTS.gps,
       units: metricUnits,
       climbAverageMethod: 'smoothed20s',
@@ -67,14 +69,20 @@
   }}
 />
 <Story
-  name="Without identity"
+  name="Without names"
   args={{
     traffic: { id: ID, target: trafficTarget(ID, { altitudeMslMeters: 900 }), available: true },
   }}
 />
 <Story
   name="Stale"
-  args={{ traffic: { id: ID, target: { ...target, stale: true }, available: true } }}
+  args={{
+    traffic: {
+      id: ID,
+      target: { ...target, stale: true, positionAgeSeconds: 20 },
+      available: true,
+    },
+  }}
 />
 
 <Story
@@ -87,8 +95,56 @@
     },
   }}
 />
-<Story name="Unavailable" args={{ traffic: { id: ID, target, available: false } }} />
 <Story
-  name="Unavailable without data"
-  args={{ traffic: { id: ID, target: null, available: false } }}
+  name="OGN target"
+  args={{
+    traffic: {
+      id: ID,
+      target: { ...target, source: 'ogn', positionAgeSeconds: 14 },
+      available: true,
+    },
+  }}
 />
+<Story
+  name="Without a competition ID"
+  args={{
+    traffic: {
+      id: ID,
+      target: { ...target, identity: { registration: 'D-EFGH', aircraftModel: 'Robin DR400' } },
+      available: true,
+    },
+  }}
+/>
+<Story
+  name="Long names"
+  args={{
+    traffic: {
+      id: ID,
+      target: {
+        ...target,
+        identity: {
+          competitionId: 'MM7',
+          registration: 'D-KMMM',
+          pilot: 'Maximiliane Musterfrau',
+          aircraftModel: 'Duo Discus XLT',
+        },
+      },
+      available: true,
+    },
+  }}
+/>
+<Story
+  name="Random ID of an unknown aircraft"
+  args={{
+    traffic: {
+      id: 'random:ABC123',
+      target: trafficTarget('random:ABC123', { trafficType: 'unknown' }),
+      available: true,
+    },
+  }}
+/>
+<Story
+  name="Warning"
+  args={{ traffic: { id: ID, target: { ...target, alarmLevel: 'important' }, available: true } }}
+/>
+<Story name="Unavailable" args={{ traffic: { id: ID, target, available: false } }} />

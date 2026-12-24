@@ -16,6 +16,8 @@ expression: contents
   "ownshipDeadReckoning": false,
   "weatherBackgroundLoading": false,
   "developerMode": true,
+  "tileBoundaries": true,
+  "hitAreas": true,
   "debugRecording": true,
   "locale": "de",
   "arrivalReserve": 304.8,

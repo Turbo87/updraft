@@ -192,6 +192,12 @@ pub struct Settings {
     pub weather_background_loading: bool,
     /// Whether the app offers the developer tools. The core doesn't use this value.
     pub developer_mode: bool,
+    /// Whether the map outlines and labels its tiles while developer mode is on. The core
+    /// doesn't use this value.
+    pub tile_boundaries: bool,
+    /// Whether the map shows the hit areas of traffic and waypoints while developer mode is
+    /// on. The core doesn't use this value.
+    pub hit_areas: bool,
     /// Whether the shell writes the data from devices and sensors to a debug
     /// recording while developer mode is on. The core doesn't use this value.
     pub debug_recording: bool,
@@ -216,6 +222,8 @@ impl Default for Settings {
             ownship_dead_reckoning: true,
             weather_background_loading: true,
             developer_mode: false,
+            tile_boundaries: false,
+            hit_areas: false,
             debug_recording: false,
             locale: None,
             arrival_reserve: ArrivalReserve::default(),

@@ -830,6 +830,8 @@ mod tests {
             "ownshipDeadReckoning": true,
             "weatherBackgroundLoading": true,
             "developerMode": false,
+            "tileBoundaries": false,
+            "hitAreas": false,
             "debugRecording": false,
             "locale": "de",
             "arrivalReserve": 200.0,

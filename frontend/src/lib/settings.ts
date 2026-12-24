@@ -29,6 +29,8 @@ export function defaultSettings(): Settings {
     ownshipDeadReckoning: true,
     weatherBackgroundLoading: true,
     developerMode: false,
+    tileBoundaries: false,
+    hitAreas: false,
     debugRecording: false,
     units: { ...metricUnits },
   };

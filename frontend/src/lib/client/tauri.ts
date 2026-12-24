@@ -408,6 +408,10 @@ export class TauriClient implements UpdraftClient {
     return invoke('share_debug_recording', { name, ...(includeAudio && { includeAudio }) });
   }
 
+  logMapError(message: string): Promise<void> {
+    return invoke('log_map_error', { message });
+  }
+
   quit(): Promise<void> {
     return invoke('quit');
   }

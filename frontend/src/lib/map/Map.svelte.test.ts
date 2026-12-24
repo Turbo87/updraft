@@ -1116,8 +1116,10 @@ it.each<[string, (trail: TrailStore) => void]>([
 it('logs the errors of a tile and of the style', async () => {
   addProtocol('failing', () => Promise.reject(new Error('Could not read the tile')));
   let warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+  let client: UpdraftClient = new FakeClient();
+  let logMapError = vi.spyOn(client, 'logMapError');
   let mapState = new MapState();
-  await render(MapComponent, mapProps(mapState));
+  await render(MapComponent, { ...mapProps(mapState), client });
   await vi.waitFor(() => expect(mapState.map?.loaded()).toBe(true), MAP_WAIT_TIMEOUT);
   let map = mapState.map!;
 
@@ -1133,6 +1135,25 @@ it('logs the errors of a tile and of the style', async () => {
   expect(warn.mock.calls).toEqual([
     ['Map error in source test, tile 6/32/31: Could not read the tile'],
     ['Map error: Cannot remove non-existing layer "unknown".'],
+  ]);
+  expect(logMapError.mock.calls).toEqual(warn.mock.calls);
+});
+
+it('warns when a map error does not reach the log of the app', async () => {
+  let warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+  let client: UpdraftClient = new FakeClient();
+  let error = new Error('IPC failed');
+  vi.spyOn(client, 'logMapError').mockRejectedValue(error);
+  let mapState = new MapState();
+  await render(MapComponent, { ...mapProps(mapState), client });
+  await vi.waitFor(() => expect(mapState.map?.loaded()).toBe(true), MAP_WAIT_TIMEOUT);
+
+  mapState.map!.removeLayer('unknown');
+
+  await vi.waitFor(() => expect(warn).toHaveBeenCalledTimes(2));
+  expect(warn.mock.calls).toEqual([
+    ['Map error: Cannot remove non-existing layer "unknown".'],
+    ['Could not send a map error to the log', error],
   ]);
 });
 

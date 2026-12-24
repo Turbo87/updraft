@@ -488,6 +488,8 @@ export interface UpdraftClient {
    * desktop. Audio requires explicit selection. Rejects for an active recording.
    */
   shareDebugRecording(name: string, includeAudio?: boolean): Promise<void>;
+  /** Writes the text of a map error to the log of the app. */
+  logMapError(message: string): Promise<void>;
   /**
    * Stops the platform session and ends the app.
    *

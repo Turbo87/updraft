@@ -682,6 +682,34 @@ it('removes the color of the traffic trails during an important or urgent warnin
   expect(map.getPaintProperty('trail', 'line-color')).toEqual(ownColor);
 });
 
+it('dims the trails of other traffic as soon as the details of a target open', async () => {
+  vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+  let traffic = new TrafficStore();
+  let targets = [climbingTarget('000001', 2), climbingTarget('000002', -2)];
+  for (let seconds of [0, 1]) applyTrafficPositions(traffic, seconds, targets);
+  let { map, mapState } = await renderLoadedMap(positionInstruments, traffic);
+  async function expectOpacities(climbing: number, sinking: number) {
+    await vi.waitFor(async () => {
+      let features = await trafficTrailFeatures(map);
+      let opacities = features.map(({ properties }) => [properties?.vario, properties?.opacity]);
+      expect(Object.fromEntries(opacities)).toEqual({ 2: climbing, '-2': sinking });
+    }, MAP_WAIT_TIMEOUT);
+  }
+
+  await expectOpacities(1, 1);
+  mapState.selectedTraffic = targets[0];
+  await expectOpacities(1, 0.35);
+
+  // A new report of the open target waits for the interval.
+  let setData = vi.spyOn(map.getSource<GeoJSONSource>('traffic-trail')!, 'setData');
+  mapState.selectedTraffic = { ...targets[0] };
+  await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  expect(setData).not.toHaveBeenCalled();
+
+  mapState.selectedTraffic = undefined;
+  await expectOpacities(1, 1);
+});
+
 it('reports the visible area for the traffic requests while the map moves', async () => {
   let client: UpdraftClient = new FakeClient();
   let setViewport = vi.spyOn(client, 'setTrafficViewport');

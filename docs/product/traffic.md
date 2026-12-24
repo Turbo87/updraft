@@ -399,6 +399,9 @@ climb estimate is grey. The trails of traffic types without a climb in the label
 grey. The other selection shows all traffic trails in one dark grey. With an important or
 urgent warning, all traffic trails also have this dark grey. The own trail keeps its colors.
 
+While the details of a target are open, the trails of the other targets have 35% of their
+normal opacity. The trail of a target with a FLARM warning of any level is not dimmed.
+
 Older parts fade in steps of 15 seconds to 25% opacity. The trail also fades while no report
 arrives, so the trail of an old target disappears 3 minutes after its last position.
 

@@ -299,6 +299,7 @@
             mode={settings.trafficTrailMode}
             ownship={position}
             climbAverageMethod={settings.climbAverageMethod}
+            openId={mapState.selectedTraffic?.id}
             replaySpeed={replay?.speed}
           />
           <BackgroundLayer

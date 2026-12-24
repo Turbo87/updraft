@@ -191,48 +191,14 @@ describe('trafficSourceDiff', () => {
 
 describe('traffic identity labels', () => {
   it.each([
-    ['EL', 'D-TEST', 200, 'EL  200 m'],
-    ['', 'D-TEST', 200, 'D-TEST  200 m'],
-    ['EL', 'D-TEST', null, 'EL'],
-    ['', 'D-TEST', null, 'D-TEST'],
-    ['', '', 200, '200 m'],
-    ['', '', null, ''],
-  ])(
-    'formats callsign %s, registration %s, and altitude %s',
-    (callSign, registration, altitudeMslMeters, expected) => {
-      let traffic = trafficTarget('ABC123', {
-        altitudeMslMeters,
-        flarmnet: {
-          flarmId: 'ABC123',
-          callSign,
-          registration,
-          planeType: '',
-          pilotName: '',
-          airfield: '',
-          frequency: '',
-        },
-      });
-      expect(label(traffic)).toBe(expected);
-    },
-  );
-
-  it('prefers broadcast callsign and registration over FlarmNet', () => {
-    let traffic = trafficTarget('ABC123', {
-      broadcastIdentity: { callsign: 'LIVE', registration: 'D-LIVE' },
-      flarmnet: {
-        flarmId: 'ABC123',
-        callSign: 'DB',
-        registration: 'D-DATA',
-        planeType: '',
-        pilotName: '',
-        airfield: '',
-        frequency: '',
-      },
-    });
-
-    expect(label(traffic)).toBe('LIVE  200 m');
-    traffic.broadcastIdentity = { registration: 'D-LIVE' };
-    expect(label(traffic)).toBe('D-LIVE  200 m');
+    [{ competitionId: 'EL', registration: 'D-TEST' }, 200, 'EL  200 m'],
+    [{ registration: 'D-TEST' }, 200, 'D-TEST  200 m'],
+    [{ competitionId: 'EL', registration: 'D-TEST' }, null, 'EL'],
+    [{ registration: 'D-TEST' }, null, 'D-TEST'],
+    [{}, 200, '200 m'],
+    [{}, null, ''],
+  ])('formats the identity %o and the altitude %s', (identity, altitudeMslMeters, expected) => {
+    expect(label(trafficTarget('ABC123', { altitudeMslMeters, identity }))).toBe(expected);
   });
 });
 
@@ -260,16 +226,8 @@ describe('traffic climb labels', () => {
   });
 
   it('shows the climb after the name without an altitude', () => {
-    let target = { ...aircraft, altitudeMslMeters: null, broadcastIdentity: { callsign: 'AB' } };
+    let target = { ...aircraft, altitudeMslMeters: null, identity: { competitionId: 'AB' } };
     expect(label(target)).toBe('AB  +2.1');
-  });
-
-  it('uses the OGN name only without another name', () => {
-    let target = { ...aircraft, stale: true, ognName: 'OGN' };
-    expect(label(target)).toBe('OGN  200 m');
-    expect(label({ ...target, broadcastIdentity: { registration: 'D-1234' } })).toBe(
-      'D-1234  200 m',
-    );
   });
 
   it('omits the climb of a stale target', () => {

@@ -21,14 +21,14 @@
   const identifiedTarget = {
     ...target,
     id: 'ABC123',
-    flarmnet: {
-      flarmId: 'ABC123',
-      callSign: 'EL',
+    identity: {
+      competitionId: 'EL',
       registration: 'D-TEST',
-      planeType: 'AS 33',
-      pilotName: 'Example Pilot',
+      pilot: 'Example Pilot',
+      aircraftModel: 'AS 33',
       airfield: 'Example Airfield',
       frequency: '123.450',
+      flarmId: 'ABC123',
     },
   } satisfies PublishedTrafficTarget;
 
@@ -119,7 +119,7 @@
     traffic: createTrafficStore({
       ...target,
       source: 'ogn',
-      ognName: 'AB',
+      identity: { competitionId: 'AB' },
       positionAgeSeconds: 4,
     }),
   }}
@@ -132,23 +132,17 @@
 <Story name="Not found" args={{ traffic: createTrafficStore(null) }} />
 
 <Story
-  name="FlarmNet record"
+  name="Identity"
   args={{ id: identifiedTarget.id, traffic: createTrafficStore(identifiedTarget) }}
 />
 
 <Story
-  name="Partial FlarmNet record"
+  name="Partial identity"
   args={{
     id: identifiedTarget.id,
     traffic: createTrafficStore({
       ...identifiedTarget,
-      flarmnet: {
-        ...identifiedTarget.flarmnet,
-        callSign: '',
-        pilotName: '',
-        airfield: '',
-        frequency: '',
-      },
+      identity: { registration: 'D-TEST', aircraftModel: 'AS 33', flarmId: 'ABC123' },
     }),
   }}
 />

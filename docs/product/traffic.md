@@ -366,9 +366,7 @@ targets use reduced opacity.
 The label is one line below the symbol, such as `AB +290 m +1.2`. Labels can
 overlap. The label has three parts:
 
-- The name is the callsign, with the registration as the fallback. Broadcast
-  identity has priority. United FlarmNet supplies missing values. The name from OGN is
-  the last fallback. It appears from zoom level 8.
+- The name is the [short name](#names) of the target. It appears from zoom level 8.
 - The altitude uses whole numbers in the selected altitude unit. It appears from
   zoom level 9.
 - The climb is the selected climb estimate. It also shows sink. It has no unit. It
@@ -472,22 +470,20 @@ direct visits and the same live or unavailable behavior. A target that is not in
 traffic when the details open shows "Traffic not found". When a replay ends, the details show
 the live target with the same ID, or "Traffic not found".
 
-Each traffic row in the map inspection shows the callsign and the registration,
-from the same sources as the details. Without both, the row shows the FLARM
-ID. Below are the pilot and the aircraft model, or the traffic type without a
-model. The altitude relative to the ownship is on the right, above the MSL
-altitude. Stale and unavailable rows are grey. Gliders, hang gliders,
-paragliders, and unknown traffic show the average climb with the shared climb
-averaging method instead. The climb has the same color scale as the map labels.
-Warnings do not change the climb colors in the rows. The relative altitude
-moves below the climb, or the MSL altitude without an ownship altitude. Stale
-and unavailable targets show no climb. An old target shows the age of its position instead
-of the altitudes.
+Each traffic row in the map inspection shows the competition ID and the registration.
+Without both, the row shows the ID of the target. Below are the pilot and the aircraft
+model, or the traffic type without a model. The altitude relative to the ownship is on
+the right, above the MSL altitude. Stale and unavailable rows are grey. Gliders, hang
+gliders, paragliders, and unknown traffic show the average climb with the shared climb
+averaging method instead. The climb has the same color scale as the map labels. Warnings
+do not change the climb colors in the rows. The relative altitude moves below the climb,
+or the MSL altitude without an ownship altitude. Stale and unavailable targets show no
+climb. An old target shows the age of its position instead of the altitudes.
 
-Traffic details show callsign, registration, aircraft model, and pilot from
-broadcast identity when available. United FlarmNet supplies missing values and
-adds airfield, frequency, and FLARM ID. Empty fields are hidden. The identity
-aircraft model is separate from the reported aircraft category.
+Traffic details show the competition ID, the registration, the aircraft model, the
+pilot, the airfield, the frequency, and the FLARM ID from the [published values](#names).
+Empty fields are hidden. The identity aircraft model is separate from the reported
+aircraft category.
 
 Traffic details show the source and the age of the position. The frontend advances it between two
 updates, from the time at which the last update arrived. A replay uses its own clock for this, so the

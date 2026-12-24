@@ -9,15 +9,11 @@
   const target = trafficTarget(ID, {
     altitudeMslMeters: 1480,
     trafficType: 'towPlane',
-    broadcastIdentity: { callsign: 'TOW', registration: 'D-EFGH', pilotName: 'Jane Doe' },
-    flarmnet: {
-      flarmId: 'DD1234',
-      callSign: '',
-      registration: '',
-      planeType: 'Robin DR400',
-      pilotName: '',
-      airfield: '',
-      frequency: '',
+    identity: {
+      competitionId: 'TOW',
+      registration: 'D-EFGH',
+      pilot: 'Jane Doe',
+      aircraftModel: 'Robin DR400',
     },
   });
 
@@ -28,7 +24,7 @@
       docs: {
         description: {
           component:
-            'A traffic row shows the callsign and the registration, then the pilot and the aircraft model. Traffic that can climb in thermals shows its average climb on the right, with the method of the climb average setting, above the altitude relative to the ownship. The climb has the same color as in the map labels, also for a target with a warning. Other traffic shows the relative altitude above the MSL altitude. Without an aircraft model, the row shows the traffic type. A stale or unavailable target is grey. The row links to the traffic details.',
+            'A traffic row shows the competition ID and the registration, then the pilot and the aircraft model. Traffic that can climb in thermals shows its average climb on the right, with the method of the climb average setting, above the altitude relative to the ownship. The climb has the same color as in the map labels, also for a target with a warning. Other traffic shows the relative altitude above the MSL altitude. Without an aircraft model, the row shows the traffic type. A stale or unavailable target is grey. The row links to the traffic details.',
         },
       },
     },
@@ -50,7 +46,7 @@
       id: ID,
       target: trafficTarget(ID, {
         altitudeMslMeters: 1620,
-        broadcastIdentity: { callsign: 'LS8', registration: 'D-1234', aircraftType: 'LS 8' },
+        identity: { competitionId: 'LS8', registration: 'D-1234', aircraftModel: 'LS 8' },
         climb: { average20s: 1.8, average30s: 1.6, normalizedEma: 1.7, smoothed20s: 2.1 },
       }),
       available: true,

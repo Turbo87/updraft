@@ -7,17 +7,13 @@ import { m } from '#lib/paraglide/messages.js';
 import { formatTrafficId } from '#lib/traffic-id.js';
 
 /**
- * Names a traffic target by its callsign and its registration.
+ * Names a traffic target by its competition ID and its registration.
  *
- * Each field comes from the broadcast identity, else from FlarmNet. The OGN name
- * replaces a missing callsign. Without both fields, or without a target, the name
- * is the formatted traffic ID.
+ * Without both, or without a target, the name is the formatted traffic ID.
  */
 export function formatTrafficName(id: string, target: PublishedTrafficTarget | null): string {
-  let callsign =
-    target?.broadcastIdentity?.callsign || target?.flarmnet?.callSign || target?.ognName;
-  let registration = target?.broadcastIdentity?.registration || target?.flarmnet?.registration;
-  return [callsign, registration].filter(Boolean).join(' · ') || formatTrafficId(id);
+  let { competitionId, registration } = target?.identity ?? {};
+  return [competitionId, registration].filter(Boolean).join(' · ') || formatTrafficId(id);
 }
 
 export function formatTrafficType(trafficType: TrafficType, locale: Locale): string {

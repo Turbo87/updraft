@@ -238,13 +238,7 @@ export function trafficFeature(
   target: PublishedTrafficTarget,
   options: TrafficLabelOptions,
 ): GeoJSON.Feature<GeoJSON.Point, TrafficFeatureProperties> {
-  let name =
-    target.broadcastIdentity?.callsign ||
-    target.broadcastIdentity?.registration ||
-    target.flarmnet?.callSign ||
-    target.flarmnet?.registration ||
-    target.ognName ||
-    '';
+  let name = target.identity.competitionId ?? target.identity.registration ?? '';
   let altitude = target.old ? '' : formatAltitude(target, options);
   let age = target.old ? formatAge(target.positionAgeSeconds) : '';
   let climbMetersPerSecond = trafficClimb(target, options.climbAverageMethod);

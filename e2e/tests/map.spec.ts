@@ -1095,9 +1095,22 @@ test('limits the zoom for a small airspace', async ({ page, app }) => {
     });
 });
 
-/** Records the zoom of each camera move that follows. */
+/**
+ * Records the zoom of each camera move that follows.
+ *
+ * The clock of the page then advances by 100 ms in each animation frame, so a late frame does not
+ * skip an animation.
+ */
 async function recordZooms(page: Page) {
   await page.evaluate(() => {
+    let now = performance.now();
+    performance.now = () => now;
+    function advance() {
+      now += 100;
+      requestAnimationFrame(advance);
+    }
+    requestAnimationFrame(advance);
+
     let map = window.__updraftApp!.mapState.map!;
     let zooms = (window.__zooms = [] as number[]);
     map.on('zoom', () => zooms.push(map.getZoom()));

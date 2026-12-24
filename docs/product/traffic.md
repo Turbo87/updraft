@@ -411,12 +411,14 @@ The frontend collects the positions. After a restart of the frontend, the trails
 ## Inspection and details
 
 The map inspection captures the target IDs that match the selected map point. That
-membership stays fixed while the route remains mounted. Later topic updates
-refresh retained targets with the same ID.
+membership stays fixed while the map inspector shows the results or the details.
+Later topic updates refresh retained targets with the same ID.
 
-A removed target remains in that mounted result as unavailable. A later update
-for the same ID restores it. `/traffic/[id]` supports direct visits and the same
-live or unavailable behavior.
+A removed target remains in that result as unavailable. A later update
+for the same ID restores it. `/traffic/[id]` opens in the
+[map inspector](map-inspector.md#navigation-between-results-and-details). It supports
+direct visits and the same live or unavailable behavior. A target that is not in the
+traffic when the details open shows "Traffic not found".
 
 Each traffic row in the map inspection shows the callsign and the registration,
 from the same sources as the details. Without both, the row shows the FLARM

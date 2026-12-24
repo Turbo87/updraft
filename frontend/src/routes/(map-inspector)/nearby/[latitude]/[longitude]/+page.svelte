@@ -1,38 +1,18 @@
 <script lang="ts">
   import { getAppContext } from '#lib/app-context.js';
-  import Button from '#lib/Button.svelte';
   import { calculateDistanceAndBearing } from '#lib/geographic-position.js';
-  import { returnToMap } from '#lib/map-inspector-history.svelte.js';
+  import { returnToMap } from '#lib/map-inspector-history.js';
   import MapSheet from '#lib/MapSheet.svelte';
   import { m } from '#lib/paraglide/messages.js';
   import { getLocale } from '#lib/paraglide/runtime.js';
-  import PinTargetButton from '#lib/PinTargetButton.svelte';
   import SheetHeader from '#lib/SheetHeader.svelte';
   import { getMapInspector } from '../../../map-inspector';
+  import TargetActions from '../../../TargetActions.svelte';
   import InspectorHeader from './InspectorHeader.svelte';
   import InspectorResults from './InspectorResults.svelte';
 
-  const { client, instruments, settings } = getAppContext();
+  const { instruments, settings } = getAppContext();
   const inspector = getMapInspector();
-
-  let error = $state(false);
-  let busy = $state(false);
-  async function navigate() {
-    if (!inspector.position) return;
-    busy = true;
-    error = false;
-    try {
-      if (await client.setNavigationTarget({ type: 'mapPosition', ...inspector.position })) {
-        await returnToMap();
-      } else {
-        error = true;
-      }
-    } catch {
-      error = true;
-    } finally {
-      busy = false;
-    }
-  }
 
   const locale = $derived(settings.current.locale ?? getLocale());
   const ownship = $derived.by(() => {
@@ -81,19 +61,11 @@
 </MapSheet>
 
 {#snippet actions()}
-  {#if error}<p class="error" role="alert">{m.navigation_failed()}</p>{/if}
   {#if inspector.position}
-    <div class="action-row">
-      <Button class="navigate" loading={busy} onclick={navigate}>
-        <span aria-hidden="true" class="i-mdi-navigation-variant"></span>
-        {m.navigation_here()}
-      </Button>
-      <PinTargetButton
-        iconOnly
-        variant="secondary"
-        target={{ type: 'mapPosition', ...inspector.position }}
-      />
-    </div>
+    <TargetActions
+      target={{ type: 'mapPosition', ...inspector.position }}
+      navigateLabel={m.navigation_here()}
+    />
   {/if}
 {/snippet}
 
@@ -102,21 +74,5 @@
     margin: 0;
     padding: var(--space-5) var(--space-4);
     font: var(--text-body);
-  }
-
-  .error {
-    margin: 0 0 var(--space-2);
-    color: var(--color-error-text);
-    font: var(--text-caption);
-  }
-
-  .action-row {
-    display: flex;
-    align-items: flex-start;
-    gap: var(--space-2);
-  }
-
-  .action-row :global(.navigate) {
-    flex: 1;
   }
 </style>

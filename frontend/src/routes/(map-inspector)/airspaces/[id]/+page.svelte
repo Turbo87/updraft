@@ -2,7 +2,7 @@
   import { page } from '$app/state';
 
   import { getAppContext } from '#lib/app-context.js';
-  import { canGoBackToList, goBackToList, returnToMap } from '#lib/map-inspector-history.svelte.js';
+  import { canGoBackToList, goBackToList, returnToMap } from '#lib/map-inspector-history.js';
   import MapSheet from '#lib/MapSheet.svelte';
   import { m } from '#lib/paraglide/messages.js';
   import { getLocale } from '#lib/paraglide/runtime.js';

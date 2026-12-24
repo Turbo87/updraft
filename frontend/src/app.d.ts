@@ -21,6 +21,11 @@ declare global {
        */
       openedFromMap?: boolean;
       /**
+       * Tells whether the history entry before this one is the list of the map
+       * inspector. Only the details in the map inspector set it.
+       */
+      openedFromList?: boolean;
+      /**
        * Tells whether the flight setup opened the page. Only the pages with values of an
        * aircraft use it.
        */

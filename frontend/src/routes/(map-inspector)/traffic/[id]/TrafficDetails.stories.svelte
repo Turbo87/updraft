@@ -4,15 +4,13 @@
   import type { TrafficUpdate } from '#lib/protocol/generated/TrafficUpdate.js';
   import type { TrafficSubscriber } from '#lib/stores/traffic.svelte.js';
 
-  import { fn } from 'storybook/test';
-
   import { instrumentsFixture } from '#lib/instruments.fixture.js';
   import { metricUnits } from '#lib/settings.fixture.js';
   import { InstrumentsStore } from '#lib/stores/instruments.svelte.js';
   import { TrafficStore } from '#lib/stores/traffic.svelte.js';
   import { trafficTarget } from '#lib/traffic.fixture.js';
-  import preview from '../../.storybook/preview';
-  import TrafficDetails from '../routes/traffic/[id]/TrafficDetails.svelte';
+  import preview from '../../../../../.storybook/preview';
+  import TrafficDetails from './TrafficDetails.svelte';
 
   const target = trafficTarget('DDX7A2', {
     position: { latitudeDegrees: 50.82902, longitudeDegrees: 6.24417 },
@@ -82,14 +80,12 @@
   const instruments = createInstrumentsStore(ownship);
 
   const { Story } = preview.meta({
-    title: 'Screens/Traffic details',
+    title: 'Traffic details/TrafficDetails',
     component: TrafficDetails,
     args: {
-      backLabel: 'Back',
       id: target.id,
       instruments,
       locale: 'en',
-      onBack: fn(),
       traffic: createTrafficStore(target),
       units: metricUnits,
     },

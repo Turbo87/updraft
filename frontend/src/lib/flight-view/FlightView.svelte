@@ -18,7 +18,7 @@
   import { page } from '$app/state';
 
   import { openPerformanceFromMap } from '#lib/control-sheet-history.js';
-  import { openNearby } from '#lib/map-inspector-history.svelte.js';
+  import { openNearby } from '#lib/map-inspector-history.js';
   import Map from '#lib/map/Map.svelte';
   import MapOverlayControl from '#lib/MapOverlayControl.svelte';
   import { m } from '#lib/paraglide/messages.js';

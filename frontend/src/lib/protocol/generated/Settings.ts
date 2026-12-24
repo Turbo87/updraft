@@ -43,6 +43,26 @@ tileBoundaries: boolean,
  */
 hitAreas: boolean, 
 /**
+ * Whether the map outlines the collision boxes of its labels and icons while developer
+ * mode is on. The core doesn't use this value.
+ */
+collisionBoxes: boolean, 
+/**
+ * Whether the map marks its padding and its center while developer mode is on. The core
+ * doesn't use this value.
+ */
+mapPadding: boolean, 
+/**
+ * Whether the map shows how often it draws each pixel, instead of its normal colors,
+ * while developer mode is on. The core doesn't use this value.
+ */
+overdraw: boolean, 
+/**
+ * Whether the map draws new frames without a pause, also when nothing changes, while
+ * developer mode is on. The core doesn't use this value.
+ */
+continuousRedraw: boolean, 
+/**
  * Whether the shell writes the data from devices and sensors to a debug
  * recording while developer mode is on. The core doesn't use this value.
  */

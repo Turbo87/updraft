@@ -743,7 +743,14 @@ mod tests {
     async fn map_option_commands_accept_only_booleans() {
         let app = app();
         let command = "change_setting";
-        for option in ["tileBoundaries", "hitAreas"] {
+        for option in [
+            "tileBoundaries",
+            "hitAreas",
+            "collisionBoxes",
+            "mapPadding",
+            "overdraw",
+            "continuousRedraw",
+        ] {
             let body = |enabled| json!({ "change": { "type": option, "enabled": enabled } });
             for enabled in [json!(true), json!(false)] {
                 claims::assert_ok_eq!(invoke(&app, command, body(enabled)), Value::Null);

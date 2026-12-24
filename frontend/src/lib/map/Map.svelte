@@ -104,6 +104,7 @@
   }: Props = $props();
 
   let spritesLoaded = $state(false);
+  let idleReached = $state(false);
   let arrivalsReady = $state(false);
   const map = $derived(mapState.map);
   /** The weather view hides the flight data. Only the ownship stays. */
@@ -165,9 +166,17 @@
       : null,
   );
 
-  // The `showTileBoundaries` prop of `MapLibre` ignores its initial value.
+  // The debug props of `MapLibre` ignore their initial values.
   $effect(() => {
-    if (map) map.showTileBoundaries = settings.developerMode && settings.tileBoundaries;
+    if (!map) return;
+    let { developerMode } = settings;
+    map.showTileBoundaries = developerMode && settings.tileBoundaries;
+    map.showCollisionBoxes = developerMode && settings.collisionBoxes;
+    map.showPadding = developerMode && settings.mapPadding;
+    map.showOverdrawInspector = developerMode && settings.overdraw;
+    // A continuous redraw prevents the first `idle` event. Without this event, labels never
+    // fade, and the map places all labels again in each frame.
+    map.repaint = idleReached && developerMode && settings.continuousRedraw;
   });
 
   $effect(() => {
@@ -250,6 +259,9 @@
     onmoveend={ownshipFollower.requestFrame}
     onload={() => {
       spritesLoaded = true;
+    }}
+    onidle={() => {
+      idleReached = true;
     }}
   >
     <GeoJSONSource

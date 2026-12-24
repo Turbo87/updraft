@@ -15,6 +15,14 @@
 <Story
   name="All options on"
   args={{
-    settings: settingsFixture({ debugPanel: true, tileBoundaries: true, hitAreas: true }),
+    settings: settingsFixture({
+      debugPanel: true,
+      tileBoundaries: true,
+      hitAreas: true,
+      collisionBoxes: true,
+      mapPadding: true,
+      overdraw: true,
+      continuousRedraw: true,
+    }),
   }}
 />

@@ -8,12 +8,14 @@ failed change shows an error below it.
 
   type Props = {
     label: string;
+    /** A drawback of the switched-on state. It shows below the label in both states. */
+    warning?: string;
     checked: boolean;
     errorMessage: string;
     onChange: (checked: boolean) => Promise<void>;
   };
 
-  let { label, checked, errorMessage, onChange }: Props = $props();
+  let { label, warning, checked, errorMessage, onChange }: Props = $props();
 
   let pending = $state(false);
   let failed = $state(false);
@@ -35,7 +37,12 @@ failed change shows an error below it.
 </script>
 
 <label class={{ pending }}>
-  {label}
+  <span>
+    {label}
+    {#if warning}
+      <span class="warning">{warning}</span>
+    {/if}
+  </span>
   <Checkbox {checked} disabled={pending} onchange={change} />
 </label>
 {#if failed}
@@ -52,6 +59,12 @@ failed change shows an error below it.
     padding: var(--space-2) var(--space-5);
     font: var(--text-row-label);
     cursor: pointer;
+  }
+
+  .warning {
+    display: block;
+    color: var(--color-text-muted);
+    font: var(--text-caption);
   }
 
   .pending {

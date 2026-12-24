@@ -32,6 +32,10 @@ export function defaultSettings(): Settings {
     debugPanel: false,
     tileBoundaries: false,
     hitAreas: false,
+    collisionBoxes: false,
+    mapPadding: false,
+    overdraw: false,
+    continuousRedraw: false,
     debugRecording: false,
     units: { ...metricUnits },
   };

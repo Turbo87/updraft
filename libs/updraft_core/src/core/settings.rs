@@ -71,6 +71,18 @@ pub enum ChangeSetting {
     HitAreas {
         enabled: bool,
     },
+    CollisionBoxes {
+        enabled: bool,
+    },
+    MapPadding {
+        enabled: bool,
+    },
+    Overdraw {
+        enabled: bool,
+    },
+    ContinuousRedraw {
+        enabled: bool,
+    },
     DebugRecording {
         enabled: bool,
     },
@@ -113,6 +125,10 @@ impl Input for ChangeSetting {
             Self::DebugPanel { enabled } => core.settings.debug_panel = enabled,
             Self::TileBoundaries { enabled } => core.settings.tile_boundaries = enabled,
             Self::HitAreas { enabled } => core.settings.hit_areas = enabled,
+            Self::CollisionBoxes { enabled } => core.settings.collision_boxes = enabled,
+            Self::MapPadding { enabled } => core.settings.map_padding = enabled,
+            Self::Overdraw { enabled } => core.settings.overdraw = enabled,
+            Self::ContinuousRedraw { enabled } => core.settings.continuous_redraw = enabled,
             Self::DebugRecording { enabled } => core.settings.debug_recording = enabled,
         }
         if core.settings == previous {

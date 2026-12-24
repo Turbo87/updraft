@@ -503,6 +503,40 @@ fn climb_resets_when_reporting_device_or_fallback_altitude_source_changes() {
     assert_none!(traffic_snapshot(&core)[0].climb);
 }
 
+#[test]
+fn counts_each_change_of_the_ownship_altitude_or_the_reporting_device() {
+    let mut core = Core::new(SettingsSnapshot {
+        settings: Settings::default(),
+        external_devices: (4353..4355)
+            .map(|port| device_config(true, ConnectionSpec::tcp("127.0.0.1", port)))
+            .collect(),
+    });
+    let gps = device_id(&core, 0);
+    let reporter = device_id(&core, 1);
+    let without_altitude: &[u8] = b"$PFLAA,0,1000,200,,1,ABC123,90,0,25,0,1,0\r\n";
+    let changes = |core: &Core| traffic_snapshot(core)[0].altitude_source_changes;
+
+    core.apply(Bytes::new(gps, GGA), at(0));
+    core.apply(Bytes::new(reporter, PFLAA_A), at(0));
+    core.apply(Bytes::new(reporter, without_altitude), at(1_000));
+    core.apply(Bytes::new(reporter, PFLAA_A), at(2_000));
+    assert_eq!(changes(&core), 0);
+
+    // While the ownship altitude is too old, each altitude is wrong by another amount.
+    core.apply(Bytes::new(reporter, PFLAA_A), at(3_000));
+    assert_eq!(changes(&core), 1);
+    core.apply(Bytes::new(reporter, PFLAA_A), at(3_500));
+    assert_eq!(changes(&core), 2);
+    core.apply(Bytes::new(reporter, without_altitude), at(3_600));
+    assert_eq!(changes(&core), 2);
+    core.apply(Bytes::new(gps, GGA), at(4_000));
+    core.apply(Bytes::new(reporter, PFLAA_A), at(4_000));
+    assert_eq!(changes(&core), 3);
+
+    core.apply(Bytes::new(gps, PFLAA_A), at(5_000));
+    assert_eq!(changes(&core), 4);
+}
+
 /// Returns the sentences of a device that circles with one turn per minute.
 fn circling(second: u64) -> String {
     let track = second * 6 % 360;

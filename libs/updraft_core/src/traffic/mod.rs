@@ -6,12 +6,11 @@ pub mod reference;
 mod velocity;
 
 use crate::climb::ClimbEstimates;
-use crate::ownship::SourceId;
 use crate::time::Timestamp;
 use crate::topic::LatLon;
 use crate::{ExternalDeviceId, RadioId, UtcInstant};
-pub use climb::TrafficMotion;
-use climb::{ClimbSource, TrafficClimb};
+use climb::TrafficClimb;
+pub use climb::{ClimbSource, TrafficMotion};
 pub use correction::FlarmCorrection;
 pub use identity::TrafficIdentity;
 pub use ogn::OgnReport;
@@ -201,6 +200,8 @@ pub struct TrafficTarget {
     pub id: TrafficTargetId,
     pub position: GeoLatLon,
     pub altitude_msl: Option<MslAltitude>,
+    /// The source of the altitude, or `None` if the ownship altitude in it is too old.
+    pub altitude_source: Option<ClimbSource>,
     pub climb: Option<ClimbEstimates>,
     pub traffic_type: TrafficType,
     pub track: Option<Angle>,
@@ -216,6 +217,8 @@ struct StoredTrafficTarget {
     position_observed_at: Timestamp,
     /// The age of the position when the core received it. It is zero for a direct report.
     position_delay: Duration,
+    /// See [`PublishedTrafficTarget::altitude_source_changes`].
+    altitude_source_changes: u32,
     /// The time of an OGN position on the clock of the server, or `None` for a direct report.
     ogn_utc: Option<UtcInstant>,
     /// The age of the position in minutes, or `None` while the target is not old.
@@ -317,15 +320,14 @@ impl TrafficState {
     pub fn update_climb(
         &mut self,
         target: &mut TrafficTarget,
-        source: Option<(ExternalDeviceId, SourceId)>,
         at: Timestamp,
         motion: TrafficMotion,
     ) {
         target.climb =
-            source
+            target
+                .altitude_source
                 .zip(target.altitude_msl)
-                .and_then(|((device_id, altitude_source), altitude)| {
-                    let source = ClimbSource::Direct(device_id, altitude_source);
+                .and_then(|(source, altitude)| {
                     let meters = altitude.into_inner().as_meters();
                     if !meters.is_finite() {
                         return None;
@@ -382,12 +384,14 @@ impl TrafficState {
             }
         }
         target.stale = false;
+        let altitude_source_changes = self.count_altitude_source_change(&mut target);
         let stored = StoredTrafficTarget {
             target,
             observed_at: at,
             position_epoch,
             position_observed_at,
             position_delay: Duration::ZERO,
+            altitude_source_changes,
             ogn_utc: None,
             old_minutes: None,
         };
@@ -400,6 +404,25 @@ impl TrafficState {
         if changed {
             changes.upsert(stored);
         }
+    }
+
+    /// Returns the number of altitude source changes of a target after the report `target`.
+    ///
+    /// A `target` without an altitude gets the previous source, so that the next altitude from this
+    /// source is not a change. An altitude without a source is always a change, because an outdated
+    /// ownship altitude makes each altitude of the target wrong by another amount.
+    fn count_altitude_source_change(&self, target: &mut TrafficTarget) -> u32 {
+        let Some(previous) = self.targets.get(&target.id) else {
+            return 0;
+        };
+        let changes = previous.altitude_source_changes;
+        let previous_source = previous.target.altitude_source;
+        if target.altitude_msl.is_none() {
+            target.altitude_source = previous_source;
+            return changes;
+        }
+        let same = target.altitude_source.is_some() && target.altitude_source == previous_source;
+        changes + u32::from(!same)
     }
 
     /// Uses an OGN report if it is better than the current data of the target.
@@ -444,21 +467,25 @@ impl TrafficState {
             Some(name) => self.ogn_names.insert(id, name),
             None => self.ogn_names.remove(&id),
         };
+        let mut target = TrafficTarget {
+            id,
+            position: report.position,
+            altitude_msl: Some(report.altitude_msl),
+            altitude_source: Some(ClimbSource::Ogn),
+            climb: climb.or(Some(ClimbEstimates::from_reported(report.climb))),
+            traffic_type,
+            track: Some(report.track.normalized()),
+            alarm_level: TrafficAlarmLevel::None,
+            stale: false,
+        };
+        let altitude_source_changes = self.count_altitude_source_change(&mut target);
         let mut stored = StoredTrafficTarget {
-            target: TrafficTarget {
-                id,
-                position: report.position,
-                altitude_msl: Some(report.altitude_msl),
-                climb: climb.or(Some(ClimbEstimates::from_reported(report.climb))),
-                traffic_type,
-                track: Some(report.track.normalized()),
-                alarm_level: TrafficAlarmLevel::None,
-                stale: false,
-            },
+            target,
             observed_at: at,
             position_epoch: None,
             position_observed_at: at,
             position_delay: delay,
+            altitude_source_changes,
             ogn_utc: Some(report.utc),
             old_minutes: None,
         };
@@ -558,6 +585,7 @@ impl TrafficState {
             position_age_seconds: stored.position_age(at).as_secs(),
             position_time_milliseconds: stored.position_time_milliseconds(),
             old: stored.old_minutes.is_some(),
+            altitude_source_changes: stored.altitude_source_changes,
             ..stored.target.into()
         }
     }
@@ -663,6 +691,12 @@ pub struct PublishedTrafficTarget {
     pub source: TrafficSource,
     pub position: LatLon,
     pub altitude_msl_meters: Option<f64>,
+    /// How often the source of the altitude has changed since the core first received the target.
+    ///
+    /// The source changes between direct and OGN reports, to another external device, and to
+    /// another ownship altitude. Each altitude from an outdated ownship altitude is also a change.
+    /// The difference between two altitudes with different counts is not a climb.
+    pub altitude_source_changes: u32,
     #[serde(skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts", ts(optional))]
     pub climb: Option<ClimbEstimates>,
@@ -712,6 +746,7 @@ impl From<TrafficTarget> for PublishedTrafficTarget {
             altitude_msl_meters: target
                 .altitude_msl
                 .map(|altitude| altitude.into_inner().as_meters()),
+            altitude_source_changes: 0,
             climb: target.climb,
             traffic_type: target.traffic_type,
             track_degrees: target.track.map(Angle::as_degrees),
@@ -786,6 +821,7 @@ pub fn target_from_pflaa(
         id,
         position,
         altitude_msl,
+        altitude_source: None,
         climb: None,
         traffic_type: pflaa.aircraft_type.into(),
         track: pflaa.track,

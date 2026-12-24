@@ -10,6 +10,7 @@ export function trafficTarget(
     source: 'direct',
     position: { latitudeDegrees: 50.823, longitudeDegrees: 6.186 },
     altitudeMslMeters: 200,
+    altitudeSourceChanges: 0,
     trafficType: 'glider',
     trackDegrees: 270,
     alarmLevel: 'none',

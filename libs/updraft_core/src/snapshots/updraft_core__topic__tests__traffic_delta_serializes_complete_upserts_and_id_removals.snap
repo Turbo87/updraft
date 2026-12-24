@@ -17,6 +17,7 @@ expression: topic
             "longitudeDegrees": 6.189
           },
           "altitudeMslMeters": 350.0,
+          "altitudeSourceChanges": 0,
           "trafficType": "glider",
           "trackDegrees": 90.0,
           "alarmLevel": "low",

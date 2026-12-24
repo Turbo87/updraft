@@ -6,7 +6,15 @@ import type { TrafficIdentity } from "./TrafficIdentity";
 import type { TrafficSource } from "./TrafficSource";
 import type { TrafficType } from "./TrafficType";
 
-export type PublishedTrafficTarget = { identity: TrafficIdentity, id: string, source: TrafficSource, position: LatLon, altitudeMslMeters: number | null, climb?: ClimbEstimates, trafficType: TrafficType, trackDegrees: number | null, alarmLevel: TrafficAlarmLevel, stale: boolean, 
+export type PublishedTrafficTarget = { identity: TrafficIdentity, id: string, source: TrafficSource, position: LatLon, altitudeMslMeters: number | null, 
+/**
+ * How often the source of the altitude has changed since the core first received the target.
+ *
+ * The source changes between direct and OGN reports, to another external device, and to
+ * another ownship altitude. Each altitude from an outdated ownship altitude is also a change.
+ * The difference between two altitudes with different counts is not a climb.
+ */
+altitudeSourceChanges: number, climb?: ClimbEstimates, trafficType: TrafficType, trackDegrees: number | null, alarmLevel: TrafficAlarmLevel, stale: boolean, 
 /**
  * Whether the position is at least 60 seconds old. An old target is also stale.
  */

@@ -258,6 +258,12 @@ Each published target contains the age of its position at the time of the public
 also contains the time of its position on the monotonic clock of the core. This time changes
 only with a new position, so clients can tell a new position from a repeated publication.
 
+Each published target also counts the changes of its altitude source. The source changes
+between direct and OGN reports, to another reporting device, and to another ownship altitude.
+Such a change can move the altitude by a step, which is not a climb. While the ownship altitude
+is too old for the [climb estimates](#climb-estimates), each altitude of a direct target counts
+as a change, because the movement of the ownship makes it wrong.
+
 A newer report before removal replaces the stale target and clears the stale
 state. Tick inputs apply stale and removal transitions.
 

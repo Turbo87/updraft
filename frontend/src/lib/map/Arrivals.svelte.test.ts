@@ -44,14 +44,13 @@ it('updates viewport arrivals and closes subscriptions on catalog changes and un
     await vi.waitFor(() => expect(map.getLayer('arrival-symbols')).toBeDefined(), MAP_WAIT_TIMEOUT);
     expect(map.getLayer('arrival-labels')).toBeDefined();
     let invalidUrl = URL.createObjectURL(new Blob(['invalid GeoJSON']));
-    let loadError = vi.spyOn(console, 'error').mockImplementation(() => {});
+    let loadError = vi.spyOn(console, 'warn').mockImplementation(() => {});
     try {
       client.emitArrivals({ generation: 1, url: invalidUrl });
       await vi.waitFor(
         () =>
           expect(loadError).toHaveBeenCalledExactlyOnceWith(
-            'Failed to load arrival resource',
-            expect.any(Error),
+            expect.stringMatching(/^Map error in source arrivals: /),
           ),
         MAP_WAIT_TIMEOUT,
       );

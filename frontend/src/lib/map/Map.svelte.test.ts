@@ -7,7 +7,7 @@ import type { ReplayStatus } from '#lib/protocol/generated/ReplayStatus.js';
 import type { TrafficAlarmLevel } from '#lib/protocol/generated/TrafficAlarmLevel.js';
 import type { TrailColorMode } from '#lib/protocol/generated/TrailColorMode.js';
 
-import { ErrorEvent } from 'maplibre-gl';
+import { addProtocol, ErrorEvent, removeProtocol } from 'maplibre-gl';
 import { afterEach, expect, it, vi } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 import { page } from 'vitest/browser';
@@ -64,6 +64,7 @@ const movingInstruments = {
 };
 
 afterEach(() => {
+  removeProtocol('failing');
   vi.useRealTimers();
   vi.restoreAllMocks();
 });
@@ -1112,6 +1113,29 @@ it.each<[string, (trail: TrailStore) => void]>([
   expect(updateData).toHaveBeenCalledOnce();
 });
 
+it('logs the errors of a tile and of the style', async () => {
+  addProtocol('failing', () => Promise.reject(new Error('Could not read the tile')));
+  let warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+  let mapState = new MapState();
+  await render(MapComponent, mapProps(mapState));
+  await vi.waitFor(() => expect(mapState.map?.loaded()).toBe(true), MAP_WAIT_TIMEOUT);
+  let map = mapState.map!;
+
+  map.jumpTo({ center: [1.5, 1.5], zoom: 6 });
+  // The bounds are inside one tile.
+  let bounds: [number, number, number, number] = [1, 1, 2, 2];
+  let tiles = ['failing://{z}/{x}/{y}'];
+  map.addSource('test', { type: 'vector', tiles, bounds, maxzoom: 6 });
+  map.addLayer({ id: 'test', type: 'line', source: 'test', 'source-layer': 'test' });
+  await vi.waitFor(() => expect(warn).toHaveBeenCalledOnce(), MAP_WAIT_TIMEOUT);
+  map.removeLayer('unknown');
+
+  expect(warn.mock.calls).toEqual([
+    ['Map error in source test, tile 6/32/31: Could not read the tile'],
+    ['Map error: Cannot remove non-existing layer "unknown".'],
+  ]);
+});
+
 it('rebuilds the trail source after a failed update', async () => {
   let trail = new TrailStore(new FakeClient());
   for (let seconds of [0, 1, 2]) applyTrailSample(trail, seconds);
@@ -1128,8 +1152,10 @@ it('rebuilds the trail source after a failed update', async () => {
     expect(await source.getData()).toEqual(trail.segments.featureCollection());
   }, MAP_WAIT_TIMEOUT);
   expect(trail.segments.featureCollection().features).toHaveLength(3);
-  let message = 'Trail source update failed. Rebuilding the source.';
-  expect(warn).toHaveBeenCalledExactlyOnceWith(message, error);
+  expect(warn.mock.calls).toEqual([
+    ['Map error in source trail: worker update failed'],
+    ['Trail source update failed. Rebuilding the source.', error],
+  ]);
 });
 
 /** Renders the trail with the current value of `settings`, as the root layout does. */

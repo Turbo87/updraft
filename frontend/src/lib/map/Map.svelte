@@ -6,7 +6,7 @@
   import 'maplibre-gl/dist/maplibre-gl.css';
   import 'svelte-maplibre-gl/vite';
 
-  import type { GeoJSONSourceSpecification, MapEventType, MapMouseEvent } from 'maplibre-gl';
+  import type { GeoJSONSourceSpecification, MapEventType, MapMouseEvent, Tile } from 'maplibre-gl';
   import type { UpdraftClient } from '#lib/client/index.js';
   import type { MapState } from '#lib/map-state.svelte.js';
   import type { AirspaceStatus } from '#lib/protocol/generated/AirspaceStatus.js';
@@ -195,13 +195,17 @@
     arrivalsReady = ready;
   }
 
-  function handleSourceError(event: MapEventType['error']) {
-    if ('sourceId' in event && event.sourceId === 'waypoints') {
-      mapState.waypointSourceStatus = 'failed';
+  /** MapLibre prints no errors itself while the map has a listener for them. */
+  function handleError(event: MapEventType['error']) {
+    let origin = '';
+    if ('sourceId' in event) {
+      if (event.sourceId === 'waypoints') mapState.waypointSourceStatus = 'failed';
+      origin = ` in source ${event.sourceId}`;
     }
-    if ('sourceId' in event && event.sourceId === 'arrivals') {
-      console.error('Failed to load arrival resource', event.error);
-    }
+    // Some messages, such as those of image decoding errors, do not identify the tile.
+    if ('tile' in event) origin += `, tile ${(event.tile as Tile).tileID.canonical}`;
+    // Errors from the MapLibre worker lose their text when a log converts the object to a string.
+    console.warn(`Map error${origin}: ${event.error.message}`);
   }
 
   const ownshipFollower = createOwnshipFollower({
@@ -252,7 +256,7 @@
     bind:pitch={mapState.pitch}
     bind:zoom={mapState.zoom}
     onsourcedata={handleSourceData}
-    onerror={handleSourceError}
+    onerror={handleError}
     onclick={inspectMapPosition}
     ondragstart={handleDragStart}
     onmoveend={ownshipFollower.requestFrame}

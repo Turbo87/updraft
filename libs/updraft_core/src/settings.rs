@@ -193,7 +193,7 @@ pub struct Settings {
     /// Whether the app offers the developer tools. The core doesn't use this value.
     pub developer_mode: bool,
     /// Whether the shell writes the data from devices and sensors to a debug
-    /// recording. The core doesn't use this value.
+    /// recording while developer mode is on. The core doesn't use this value.
     pub debug_recording: bool,
     pub locale: Option<Locale>,
     pub arrival_reserve: ArrivalReserve,

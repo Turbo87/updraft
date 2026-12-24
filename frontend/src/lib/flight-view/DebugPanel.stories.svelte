@@ -1,8 +1,8 @@
 <script module lang="ts">
-  import type { Map } from 'maplibre-gl';
   import type { Instruments } from '#lib/protocol/generated/Instruments.js';
   import type { UnitSettings } from '#lib/protocol/generated/UnitSettings.js';
 
+  import { MapState } from '#lib/map-state.svelte.js';
   import { metricUnits } from '#lib/settings.fixture.js';
   import { EMPTY_DERIVED_INSTRUMENTS, EMPTY_INSTRUMENTS } from '#lib/stores/instruments.svelte.js';
   import preview from '../../../.storybook/preview';
@@ -66,39 +66,13 @@
     verticalSpeed: 'ft/min',
   };
 
-  const map = {
-    getZoom: () => 11.25,
-    getCenter: () => ({ lng: 6.186, lat: 50.823 }),
-    on: () => map,
-    off: () => map,
-  } as unknown as Map;
-
   const { Story } = preview.meta({
     title: 'Flight View/DebugPanel',
     component: DebugPanel,
+    args: { mapState: new MapState() },
   });
 </script>
 
-<Story name="Hidden" args={{ map, instruments, units: metricUnits }} />
-<Story
-  name="Metric"
-  args={{ map, instruments, units: metricUnits }}
-  play={async ({ userEvent }) => {
-    await userEvent.keyboard('d');
-  }}
-/>
-<Story
-  name="Aviation"
-  args={{ map, instruments: staleInstruments, units: aviationUnits }}
-  play={async ({ userEvent }) => {
-    await userEvent.keyboard('d');
-  }}
-/>
-
-<Story
-  name="Unavailable"
-  args={{ map, instruments: EMPTY_INSTRUMENTS, units: metricUnits }}
-  play={async ({ userEvent }) => {
-    await userEvent.keyboard('d');
-  }}
-/>
+<Story name="Metric" args={{ instruments, units: metricUnits }} />
+<Story name="Aviation" args={{ instruments: staleInstruments, units: aviationUnits }} />
+<Story name="Unavailable" args={{ instruments: EMPTY_INSTRUMENTS, units: metricUnits }} />

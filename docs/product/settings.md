@@ -388,22 +388,24 @@ change, which shows an error. In developer mode, the taps have no effect.
 
 In developer mode, the Main Menu shows a Developer row, which opens the page `/developer`.
 The switch on this page turns developer mode off, and Updraft then returns to the Main
-Menu. A pending command disables the switch. Failure keeps it on and shows an error.
+Menu.
+
+The page also has switches for the [debug panel](flight-view.md#debug-panel) and for the
+[map options](#map-options). They are off by default, and their values are saved across
+restarts. While developer mode is off, these switches have no effect. They keep their
+values and apply again after the next unlock.
+
+A pending command disables its switch. Failure keeps the saved value and shows an error.
 
 ### Map options
 
-The Developer page has a switch for each map option. The options are off by default, and
-the selection is saved across restarts. A pending command disables the switch. Failure
-keeps the saved value and shows an error.
+The map options do not need the debug panel.
 
 - **Tile boundaries:** The map outlines the tiles of one source and shows their tile IDs.
   This is normally the base map, also in the [weather view](weather.md).
 - **Hit areas of traffic and waypoints:** The map shows the circle around each traffic
   target and each waypoint within which a tap finds it. The weather view shows no traffic
   and no waypoints, so this option has no effect there.
-
-While developer mode is off, the map options have no effect. They keep their values and
-apply again after the next unlock.
 
 ### Debug recordings
 

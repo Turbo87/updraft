@@ -41,6 +41,8 @@
     glidePerformance: PublishedGlidePerformance;
     /** A sheet covers a part of the map, so the map has no space for the water dump. */
     sheetOpen?: boolean;
+    /** Whether no page, no sheet, and no weather view covers the Flight View. */
+    uncovered?: boolean;
     airspace: AirspaceStatus;
     basemapGeneration?: number;
     terrainGeneration?: number;
@@ -68,6 +70,7 @@
     audio,
     glidePerformance,
     sheetOpen = false,
+    uncovered = false,
     airspace,
     basemapGeneration,
     terrainGeneration,
@@ -103,6 +106,14 @@
     console.warn('Could not control the replay', error);
   }
 
+  function toggleDebugPanel(event: KeyboardEvent) {
+    if (!uncovered || !settings.developerMode) return;
+    if (event.repeat || event.key.toLowerCase() !== 'd') return;
+    client
+      .changeSetting({ type: 'debugPanel', enabled: !settings.debugPanel })
+      .catch((error) => console.warn('Could not change the debug panel', error));
+  }
+
   const units = $derived(settings.units);
   const weatherOpen = $derived(mapState.weatherImages !== undefined);
   const hasTarget = $derived(
@@ -112,6 +123,8 @@
   const dumping = $derived(glidePerformance.dump?.running ?? false);
   const infoboxes = $derived(flightInfoboxes(instruments, units));
 </script>
+
+<svelte:window onkeydown={toggleDebugPanel} />
 
 <section class="flight-view" aria-label={m.flight_view()}>
   <div class="main">
@@ -142,7 +155,9 @@
         {testMode}
         onInspect={openNearby}
       />
-      <DebugPanel map={mapState.map} {instruments} {units} />
+      {#if uncovered && settings.developerMode && settings.debugPanel}
+        <DebugPanel {mapState} {instruments} {units} />
+      {/if}
       {#if replay}
         {#key modeNumber}
           <ReplayBar

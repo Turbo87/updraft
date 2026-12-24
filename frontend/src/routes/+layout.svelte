@@ -66,6 +66,8 @@
     controlSheet || page.route.id === '/weather' || page.route.id?.startsWith('/(map-inspector)/'),
   );
 
+  const flightViewUncovered = $derived(page.route.id === '/');
+
   // The map inspector suspends follow mode until the user returns to the map or opens a control sheet.
   $effect(() => {
     if (page.url.pathname === '/' || controlSheet) untrack(() => mapState.resumeFollow());
@@ -96,7 +98,8 @@
     {client}
     glidePerformance={glidePerformance.current}
     sheetOpen={mapOverlay}
-    audio={page.route.id === '/' ? app.debugRecording.audio : undefined}
+    uncovered={flightViewUncovered}
+    audio={flightViewUncovered ? app.debugRecording.audio : undefined}
     airspace={airspace.current}
     basemapGeneration={basemaps.current?.generation ?? 0}
     terrainGeneration={terrain.current?.generation ?? 0}

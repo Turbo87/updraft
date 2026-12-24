@@ -38,6 +38,7 @@ it('keeps the switch on and shows an error when the change fails', async () => {
 });
 
 it.each([
+  { type: 'debugPanel', name: 'Debug panel' },
   { type: 'tileBoundaries', name: 'Tile boundaries' },
   { type: 'hitAreas', name: 'Hit areas of traffic and waypoints' },
 ] as const)('turns $type on and off', async ({ type, name }) => {

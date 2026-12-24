@@ -125,6 +125,27 @@ The map inspector and the [control sheets](#control-sheets) hide the control, be
 cover this part of the map. The dump continues. The performance sheet has its own Stop
 button.
 
+## Debug panel
+
+The debug panel shows developers the values that no infobox shows directly:
+
+- the zoom and the center of the map
+- the position, the fix time, and the altitude of the selected GPS
+- the pressure altitude and the terrain elevation
+- the raw vertical speed, the smoothed vertical speed, and the relative vario
+- the derived airspeed and the heading
+
+A switch on the [Developer page](settings.md#developer-mode) turns the panel on and off. The
+`D` key changes the same saved switch while the Flight View shows. Both have an effect only
+in developer mode.
+
+The panel is at the top left of the map, inside the safe area and beside the Main Menu
+control. It has one column of values in portrait and two in landscape. It has no controls,
+and a tap on it reaches the map below it. Its labels are always in English.
+
+The weather view, the map inspector, the control sheets, and all other pages hide the
+panel, and the `D` key then has no effect.
+
 ## Map inspection
 
 A normal map tap opens the [map inspector](map-inspector.md), a sheet above the flight view.

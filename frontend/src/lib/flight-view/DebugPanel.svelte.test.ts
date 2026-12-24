@@ -3,9 +3,10 @@ import type { UnitSettings } from '#lib/protocol/generated/UnitSettings.js';
 
 import { describe, expect, it } from 'vitest';
 import { render } from 'vitest-browser-svelte';
-import { page, userEvent } from 'vitest/browser';
+import { page } from 'vitest/browser';
 
 import { instrumentsFixture } from '#lib/instruments.fixture.js';
+import { MapState } from '#lib/map-state.svelte.js';
 import { metricUnits } from '#lib/settings.fixture.js';
 import { EMPTY_DERIVED_INSTRUMENTS, EMPTY_INSTRUMENTS } from '#lib/stores/instruments.svelte.js';
 import DebugPanel from './DebugPanel.svelte';
@@ -28,32 +29,17 @@ function readValues(container: HTMLElement): { label: string; value: string }[] 
 }
 
 describe('DebugPanel.svelte', () => {
-  it('is hidden until the D key is pressed, then toggles off again', async () => {
-    render(DebugPanel, { map: undefined, instruments: emptyInstruments, units: metricUnits });
-
-    let zoom = page.getByText('Zoom');
-    await expect.element(zoom).not.toBeInTheDocument();
-
-    await userEvent.keyboard('d');
-    await expect.element(zoom).toBeInTheDocument();
-
-    await userEvent.keyboard('d');
-    await expect.element(zoom).not.toBeInTheDocument();
-  });
-
-  it('keeps missing values and map coordinates unchanged', async () => {
+  it('shows the map view and a dash for each missing value', async () => {
     let view = await render(DebugPanel, {
-      map: undefined,
+      mapState: new MapState(),
       instruments: emptyInstruments,
       units: metricUnits,
     });
 
-    await userEvent.keyboard('d');
-
     expect(readValues(view.container)).toMatchSnapshot();
   });
 
-  it('shows the current flight values once visible', async () => {
+  it('shows the current flight values', async () => {
     let instruments: Instruments = {
       gps: {
         position: { latitudeDegrees: 50.823, longitudeDegrees: 6.186 },
@@ -72,12 +58,10 @@ describe('DebugPanel.svelte', () => {
       derived: null,
     };
     let view = await render(DebugPanel, {
-      map: undefined,
+      mapState: new MapState(),
       instruments,
       units: metricUnits,
     });
-
-    await userEvent.keyboard('d');
 
     expect(readValues(view.container)).toMatchSnapshot();
     expect(view.container.querySelectorAll('dd.stale')).toHaveLength(0);
@@ -95,9 +79,7 @@ describe('DebugPanel.svelte', () => {
         heading: { degrees: 265.4, stale: false },
       },
     };
-    render(DebugPanel, { map: undefined, instruments, units: metricUnits });
-
-    await userEvent.keyboard('d');
+    render(DebugPanel, { mapState: new MapState(), instruments, units: metricUnits });
 
     await expect.element(page.getByText('1.70 m/s', { exact: true })).toBeInTheDocument();
     await expect.element(page.getByText('1.60 m/s', { exact: true })).toBeInTheDocument();
@@ -114,9 +96,7 @@ describe('DebugPanel.svelte', () => {
         heading: { degrees: 359.6, stale: false },
       },
     };
-    render(DebugPanel, { map: undefined, instruments, units: metricUnits });
-
-    await userEvent.keyboard('d');
+    render(DebugPanel, { mapState: new MapState(), instruments, units: metricUnits });
 
     await expect.element(page.getByText('0°', { exact: true })).toBeInTheDocument();
   });
@@ -131,9 +111,7 @@ describe('DebugPanel.svelte', () => {
       },
     };
     let units: UnitSettings = { ...metricUnits, verticalSpeed: 'ft/min' };
-    let view = await render(DebugPanel, { map: undefined, instruments, units });
-
-    await userEvent.keyboard('d');
+    let view = await render(DebugPanel, { mapState: new MapState(), instruments, units });
 
     await expect.element(page.getByText('196.85 ft/min', { exact: true })).toBeInTheDocument();
     expect(Array.from(view.container.querySelectorAll('dd.stale'), text)).toEqual([
@@ -149,7 +127,7 @@ describe('DebugPanel.svelte', () => {
         relativeVario: { metersPerSecond: 3, stale: true },
       },
     };
-    await view.rerender({ map: undefined, instruments, units });
+    await view.rerender({ mapState: new MapState(), instruments, units });
 
     await expect.element(page.getByText('393.70 ft/min', { exact: true })).toBeInTheDocument();
     await expect.element(page.getByText('590.55 ft/min', { exact: true })).toBeInTheDocument();
@@ -184,9 +162,7 @@ describe('DebugPanel.svelte', () => {
       speed: 'kt',
       verticalSpeed: 'ft/min',
     };
-    let view = await render(DebugPanel, { map: undefined, instruments, units });
-
-    await userEvent.keyboard('d');
+    let view = await render(DebugPanel, { mapState: new MapState(), instruments, units });
 
     expect(readValues(view.container)).toMatchSnapshot();
     expect(Array.from(view.container.querySelectorAll('dd.stale'), text)).toEqual([
@@ -203,9 +179,7 @@ describe('DebugPanel.svelte', () => {
   ])('shows the terrain elevation in $unit', async ({ unit, elevation }) => {
     let instruments = { ...EMPTY_INSTRUMENTS, terrainElevation: { meters: 100, stale: true } };
     let units = { ...metricUnits, altitude: unit };
-    let view = await render(DebugPanel, { map: undefined, instruments, units });
-
-    await userEvent.keyboard('d');
+    let view = await render(DebugPanel, { mapState: new MapState(), instruments, units });
 
     expect(readValues(view.container).at(-1)).toEqual({
       label: 'Terrain elevation',

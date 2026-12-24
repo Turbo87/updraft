@@ -22,6 +22,7 @@ import type { GpsInstruments } from '#lib/protocol/generated/GpsInstruments';
 import type { Navigation } from '#lib/protocol/generated/Navigation';
 import type { NavigationTarget } from '#lib/protocol/generated/NavigationTarget';
 import type { PinnedTarget } from '#lib/protocol/generated/PinnedTarget';
+import type { Settings } from '#lib/protocol/generated/Settings';
 import type { Topic } from '#lib/protocol/generated/Topic';
 import type { TrafficUpdate } from '#lib/protocol/generated/TrafficUpdate';
 import type { TrailSample } from '#lib/protocol/generated/TrailSample';
@@ -118,7 +119,11 @@ function createApp(page: Page) {
       await this.emit({ topic: 'pinnedTargets', value });
     },
     async emitDeveloperMode(developerMode: boolean) {
-      await this.emit({ topic: 'settings', value: settingsFixture({ developerMode }) });
+      await this.emitSettings({ developerMode });
+    },
+    /** Publishes the default settings with `overrides`. */
+    async emitSettings(overrides: Partial<Settings>) {
+      await this.emit({ topic: 'settings', value: settingsFixture(overrides) });
     },
     /** Turns on developer mode and opens the Debug recordings page from the Main Menu. */
     async openDebugRecordings() {

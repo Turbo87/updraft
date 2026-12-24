@@ -1,5 +1,10 @@
+<!--
+@component
+The debug panel shows the values that no infobox shows directly. It has no controls. Its labels are
+not translated, because it is a tool for developers.
+-->
 <script lang="ts">
-  import type { Map } from 'maplibre-gl';
+  import type { MapState } from '#lib/map-state.svelte.js';
   import type { FixTime } from '#lib/protocol/generated/FixTime.js';
   import type { Instruments } from '#lib/protocol/generated/Instruments.js';
   import type { UnitSettings } from '#lib/protocol/generated/UnitSettings.js';
@@ -7,12 +12,12 @@
   import { convertAltitude, convertSpeed, convertVerticalSpeed } from '#lib/units.js';
 
   type Props = {
-    map: Map | undefined;
+    mapState: MapState;
     instruments: Instruments;
     units: UnitSettings;
   };
 
-  let { map, instruments, units }: Props = $props();
+  let { mapState, instruments, units }: Props = $props();
   const gps = $derived(instruments.gps);
   const fixTime = $derived(formatFixTime(gps?.fixTime ?? null));
   const pressureAltitude = $derived(instruments.pressureAltitude);
@@ -50,123 +55,93 @@
     let time = `${iso.slice(11, 23)} UTC`;
     return value.type === 'utcInstant' ? `${iso.slice(0, 10)} ${time}` : time;
   }
-
-  let visible = $state(false);
-
-  let zoom = $state(0);
-  let lng = $state(0);
-  let lat = $state(0);
-
-  function syncView() {
-    if (!map) return;
-    zoom = map.getZoom();
-    let center = map.getCenter();
-    lng = center.lng;
-    lat = center.lat;
-  }
-
-  function onKeydown(event: KeyboardEvent) {
-    if (event.key !== 'd' && event.key !== 'D') return;
-
-    let target = event.target as HTMLElement | null;
-    if (
-      target &&
-      (target.isContentEditable ||
-        target.tagName === 'INPUT' ||
-        target.tagName === 'TEXTAREA' ||
-        target.tagName === 'SELECT')
-    ) {
-      return;
-    }
-
-    visible = !visible;
-  }
-
-  // Keep the readout in sync with the map while the panel is visible.
-  $effect(() => {
-    let activeMap = map;
-    if (!activeMap || !visible) return;
-    syncView();
-    activeMap.on('move', syncView);
-    return () => activeMap.off('move', syncView);
-  });
 </script>
 
-<svelte:window onkeydown={onKeydown} />
-
-{#if visible}
-  <div class="debug-panel">
-    <dl>
-      <dt>Zoom</dt>
-      <dd>{zoom.toFixed(2)}</dd>
-      <dt>Center</dt>
-      <dd>{lat.toFixed(5)}, {lng.toFixed(5)}</dd>
-      <dt>Position</dt>
-      <dd class={{ stale: gps?.stale }}>
-        {#if gps}
-          {gps.position.latitudeDegrees.toFixed(5)},
-          {gps.position.longitudeDegrees.toFixed(5)}
-        {:else}
-          –
-        {/if}
-      </dd>
-      <dt>GPS fix time</dt>
-      <dd class={{ stale: gps?.stale }}>{fixTime}</dd>
-      <dt>GPS altitude</dt>
-      <dd class={{ stale: gps?.stale }}>{altitude(gps?.altitudeMeters)}</dd>
-      <dt>Pressure altitude</dt>
-      <dd class={{ stale: pressureAltitude?.stale }}>{altitude(pressureAltitude?.meters)}</dd>
-      <dt>Raw vertical speed</dt>
-      <dd class={{ stale: derivedInstruments?.rawVerticalSpeed?.stale }}>
-        {verticalSpeed(derivedInstruments?.rawVerticalSpeed?.metersPerSecond)}
-      </dd>
-      <dt>Vertical speed</dt>
-      <dd class={{ stale: derivedInstruments?.verticalSpeed?.stale }}>
-        {verticalSpeed(derivedInstruments?.verticalSpeed?.metersPerSecond)}
-      </dd>
-      <dt>Relative vario</dt>
-      <dd class={{ stale: derivedInstruments?.relativeVario?.stale }}>
-        {verticalSpeed(derivedInstruments?.relativeVario?.metersPerSecond)}
-      </dd>
-      <dt>Derived airspeed</dt>
-      <dd class={{ stale: derivedInstruments?.airspeed?.stale }}>
-        {speed(derivedInstruments?.airspeed?.metersPerSecond)}
-      </dd>
-      <dt>Heading</dt>
-      <dd class={{ stale: derivedInstruments?.heading?.stale }}>{heading()}</dd>
-      <dt>Terrain elevation</dt>
-      <dd class={{ stale: instruments.terrainElevation?.stale }}>
-        {altitude(instruments.terrainElevation?.meters)}
-      </dd>
-    </dl>
-  </div>
-{/if}
+<section aria-label="Debug panel">
+  <dl>
+    <dt>Zoom</dt>
+    <dd>{mapState.zoom.toFixed(2)}</dd>
+    <dt>Center</dt>
+    <dd>{mapState.center.lat.toFixed(5)}, {mapState.center.lng.toFixed(5)}</dd>
+    <dt>Position</dt>
+    <dd class={{ stale: gps?.stale }}>
+      {#if gps}
+        {gps.position.latitudeDegrees.toFixed(5)},
+        {gps.position.longitudeDegrees.toFixed(5)}
+      {:else}
+        –
+      {/if}
+    </dd>
+    <dt>GPS fix time</dt>
+    <dd class={{ stale: gps?.stale }}>{fixTime}</dd>
+    <dt>GPS altitude</dt>
+    <dd class={{ stale: gps?.stale }}>{altitude(gps?.altitudeMeters)}</dd>
+    <dt>Pressure altitude</dt>
+    <dd class={{ stale: pressureAltitude?.stale }}>{altitude(pressureAltitude?.meters)}</dd>
+    <dt>Raw vertical speed</dt>
+    <dd class={{ stale: derivedInstruments?.rawVerticalSpeed?.stale }}>
+      {verticalSpeed(derivedInstruments?.rawVerticalSpeed?.metersPerSecond)}
+    </dd>
+    <dt>Vertical speed</dt>
+    <dd class={{ stale: derivedInstruments?.verticalSpeed?.stale }}>
+      {verticalSpeed(derivedInstruments?.verticalSpeed?.metersPerSecond)}
+    </dd>
+    <dt>Relative vario</dt>
+    <dd class={{ stale: derivedInstruments?.relativeVario?.stale }}>
+      {verticalSpeed(derivedInstruments?.relativeVario?.metersPerSecond)}
+    </dd>
+    <dt>Derived airspeed</dt>
+    <dd class={{ stale: derivedInstruments?.airspeed?.stale }}>
+      {speed(derivedInstruments?.airspeed?.metersPerSecond)}
+    </dd>
+    <dt>Heading</dt>
+    <dd class={{ stale: derivedInstruments?.heading?.stale }}>{heading()}</dd>
+    <dt>Terrain elevation</dt>
+    <dd class={{ stale: instruments.terrainElevation?.stale }}>
+      {altitude(instruments.terrainElevation?.meters)}
+    </dd>
+  </dl>
+</section>
 
 <style>
-  .debug-panel {
+  section {
     position: absolute;
-    top: 0.5rem;
-    left: 0.5rem;
-    z-index: 10;
-    padding: 0.5rem 0.75rem;
-    border-radius: 0.25rem;
-    background: rgb(0 0 0 / 75%);
-    color: var(--color-white);
-    font-family: monospace;
-    font-size: 0.75rem;
-    line-height: 1.4;
-    pointer-events: auto;
+    top: calc(var(--space-2) + var(--safe-area-top));
+    /* The panel ends before the Main Menu control. */
+    right: calc(1.5rem + var(--target-flight) + var(--safe-area-right));
+    left: calc(var(--space-2) + var(--safe-area-left));
+    width: fit-content;
+    padding: var(--space-1) var(--space-2);
+    border-radius: var(--radius-control);
+    background: light-dark(rgb(255 255 255 / 80%), rgb(2 6 23 / 80%));
+    color: var(--color-map-overlay-text);
+    font: 500 0.8125rem / 1.3 var(--font-numeric);
+    font-variant-numeric: tabular-nums;
+    /* Taps reach the map and the controls below the panel. */
+    pointer-events: none;
   }
 
   dl {
     display: grid;
     grid-template-columns: auto auto;
-    gap: 0 0.5rem;
+    gap: 0 var(--space-2);
     margin: 0;
   }
 
+  /* Long values wrap instead, so that the panel stays low on a small screen. */
   dt {
-    font-weight: bold;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+
+  @media (orientation: landscape) {
+    dl {
+      grid-template-columns: repeat(4, auto);
+    }
+
+    dt:nth-of-type(even) {
+      margin-inline-start: var(--space-2);
+    }
   }
 
   dd {

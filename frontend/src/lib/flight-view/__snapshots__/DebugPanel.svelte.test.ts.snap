@@ -1,67 +1,14 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
-exports[`DebugPanel.svelte > keeps missing values and map coordinates unchanged 1`] = `
+exports[`DebugPanel.svelte > shows the current flight values 1`] = `
 [
   {
     "label": "Zoom",
-    "value": "0.00",
+    "value": "11.00",
   },
   {
     "label": "Center",
-    "value": "0.00000, 0.00000",
-  },
-  {
-    "label": "Position",
-    "value": "–",
-  },
-  {
-    "label": "GPS fix time",
-    "value": "–",
-  },
-  {
-    "label": "GPS altitude",
-    "value": "–",
-  },
-  {
-    "label": "Pressure altitude",
-    "value": "–",
-  },
-  {
-    "label": "Raw vertical speed",
-    "value": "–",
-  },
-  {
-    "label": "Vertical speed",
-    "value": "–",
-  },
-  {
-    "label": "Relative vario",
-    "value": "–",
-  },
-  {
-    "label": "Derived airspeed",
-    "value": "–",
-  },
-  {
-    "label": "Heading",
-    "value": "–",
-  },
-  {
-    "label": "Terrain elevation",
-    "value": "–",
-  },
-]
-`;
-
-exports[`DebugPanel.svelte > shows the current flight values once visible 1`] = `
-[
-  {
-    "label": "Zoom",
-    "value": "0.00",
-  },
-  {
-    "label": "Center",
-    "value": "0.00000, 0.00000",
+    "value": "50.82300, 6.18600",
   },
   {
     "label": "Position",
@@ -106,15 +53,68 @@ exports[`DebugPanel.svelte > shows the current flight values once visible 1`] = 
 ]
 `;
 
+exports[`DebugPanel.svelte > shows the map view and a dash for each missing value 1`] = `
+[
+  {
+    "label": "Zoom",
+    "value": "11.00",
+  },
+  {
+    "label": "Center",
+    "value": "50.82300, 6.18600",
+  },
+  {
+    "label": "Position",
+    "value": "–",
+  },
+  {
+    "label": "GPS fix time",
+    "value": "–",
+  },
+  {
+    "label": "GPS altitude",
+    "value": "–",
+  },
+  {
+    "label": "Pressure altitude",
+    "value": "–",
+  },
+  {
+    "label": "Raw vertical speed",
+    "value": "–",
+  },
+  {
+    "label": "Vertical speed",
+    "value": "–",
+  },
+  {
+    "label": "Relative vario",
+    "value": "–",
+  },
+  {
+    "label": "Derived airspeed",
+    "value": "–",
+  },
+  {
+    "label": "Heading",
+    "value": "–",
+  },
+  {
+    "label": "Terrain elevation",
+    "value": "–",
+  },
+]
+`;
+
 exports[`DebugPanel.svelte > uses the selected altitude and speed units 1`] = `
 [
   {
     "label": "Zoom",
-    "value": "0.00",
+    "value": "11.00",
   },
   {
     "label": "Center",
-    "value": "0.00000, 0.00000",
+    "value": "50.82300, 6.18600",
   },
   {
     "label": "Position",

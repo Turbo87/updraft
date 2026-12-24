@@ -13,6 +13,8 @@
 
 <Story name="All options off" />
 <Story
-  name="Map options on"
-  args={{ settings: settingsFixture({ tileBoundaries: true, hitAreas: true }) }}
+  name="All options on"
+  args={{
+    settings: settingsFixture({ debugPanel: true, tileBoundaries: true, hitAreas: true }),
+  }}
 />

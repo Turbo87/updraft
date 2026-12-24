@@ -42,6 +42,14 @@ developer mode can only turn the mode off.
         onChange={() => changeSetting({ type: 'developerMode', enabled: false })}
       />
     </Card>
+    <Card>
+      <DeveloperSwitch
+        label={m.debug_panel_switch()}
+        checked={settings.debugPanel}
+        errorMessage={m.change_failed()}
+        onChange={(enabled) => changeSetting({ type: 'debugPanel', enabled })}
+      />
+    </Card>
     <section aria-labelledby="map-options">
       <h2 id="map-options">{m.map_options_heading()}</h2>
       <Card>

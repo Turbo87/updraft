@@ -25,6 +25,8 @@ declare global {
        * inspector. Only the details in the map inspector set it.
        */
       openedFromList?: boolean;
+      /** The map zoom at the tap that opened the results of the map inspector. */
+      tapZoom?: number;
       /**
        * Tells whether the flight setup opened the page. Only the pages with values of an
        * aircraft use it.

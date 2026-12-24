@@ -79,7 +79,8 @@
     settings: Settings;
     testMode?: boolean;
     testAirspaceData?: GeoJSONSourceSpecification['data'];
-    onInspect?: (position: LatLon) => void;
+    /** Runs for a map tap with its position and the map zoom at the tap. */
+    onInspect?: (position: LatLon, zoom: number) => void;
   };
 
   let {
@@ -232,10 +233,8 @@
 
   function inspectMapPosition(event: MapMouseEvent) {
     if (weatherOpen) return;
-    onInspect?.({
-      latitudeDegrees: event.lngLat.lat,
-      longitudeDegrees: event.lngLat.lng,
-    });
+    let { lat: latitudeDegrees, lng: longitudeDegrees } = event.lngLat;
+    onInspect?.({ latitudeDegrees, longitudeDegrees }, event.target.getZoom());
   }
 </script>
 

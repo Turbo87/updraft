@@ -425,6 +425,18 @@ The line starts at the received position of the ownship, without
 shows only the ring. The ring, the line, and the label stay at the last position of a target that
 leaves the traffic. The map then no longer shows its symbol.
 
+When the details open, the camera shows the target and the ownship in the map area that the
+sheet does not cover. A margin of 64 pixels stays around both, and 124 pixels at the top because
+of the menu button. The camera does not zoom in closer than zoom 12, so that both stay in view
+for some time. A target farther than 60 km away shows alone in the middle of this area, at zoom
+12. This also applies without an ownship position.
+
+After that, the map does not move by itself while the gliders fly, because a moving map can cause
+wrong taps. The camera fits the current positions again only when the sheet changes between peek
+and half or when the device rotates. At full height in portrait, the camera does not move. A move
+of the map by the user and the end of the details have the same rules as for the
+[airspace details](airspace.md#map-and-details).
+
 ## Inspection and details
 
 The map inspection captures the target IDs that match the selected map point. That

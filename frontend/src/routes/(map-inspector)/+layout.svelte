@@ -12,6 +12,8 @@ get the state from `getMapInspector()`.
   import type { LngLatLike, Map as MapLibreMap } from 'maplibre-gl';
   import type { Snippet } from 'svelte';
   import type { AirspaceFeature } from '#lib/airspace.js';
+  import type { MapPadding } from '#lib/map-padding.js';
+  import type { LatLon } from '#lib/protocol/generated/LatLon.js';
   import type { SheetSize } from '#lib/sheet-sizes.js';
 
   import { untrack } from 'svelte';
@@ -21,6 +23,7 @@ get the state from `getMapInspector()`.
 
   import { outerRings } from '#lib/airspace-outline.js';
   import { getAppContext } from '#lib/app-context.js';
+  import { calculateDistanceAndBearing, closestLongitude } from '#lib/geographic-position.js';
   import { isSelectingPosition, recordNavigation } from '#lib/map-inspector-history.js';
   import { mapPadding, setPaddingInPlace } from '#lib/map-padding.js';
   import { hitRadiusMeters } from '#lib/map/hit-radius.js';
@@ -30,10 +33,20 @@ get the state from `getMapInspector()`.
   import { parseNearbyRouteCoordinates } from './nearby/[latitude]/[longitude]/params';
   import { PositionInspector } from './nearby/[latitude]/[longitude]/position-inspection.svelte';
 
-  /** The space between a fitted airspace and the edge of the visible map area, in CSS pixels. */
-  const FIT_MARGIN = 32;
-  /** The largest zoom of a fit. It keeps the surroundings of a small airspace visible. */
+  /** The space between a fitted airspace and the edges of the visible map area, in CSS pixels. */
+  const AIRSPACE_MARGIN: MapPadding = { top: 32, right: 32, bottom: 32, left: 32 };
+  /**
+   * The space between fitted gliders and the edges of the visible map area, in CSS pixels. It
+   * contains their symbols and labels, and the menu button at the top.
+   */
+  const TRAFFIC_MARGIN: MapPadding = { top: 124, right: 64, bottom: 64, left: 64 };
+  /**
+   * The largest zoom of a fit. It keeps the surroundings of a small airspace visible, and flying
+   * gliders stay in view for some time.
+   */
   const FIT_MAX_ZOOM = 12;
+  /** The camera shows only a target farther away, because both gliders would need a low zoom. */
+  const MAX_BOTH_GLIDERS_METERS = 60_000;
 
   type Camera = { center: LngLatLike; zoom: number };
 
@@ -63,12 +76,15 @@ get the state from `getMapInspector()`.
   /**
    * The search radius around the selected position in meters, or `undefined`
    * without a map. It uses the zoom at the time of the selection, so a later
-   * zoom keeps the results.
+   * zoom keeps the results. The end of open details restores an earlier zoom
+   * before the new position arrives, so a map tap records its zoom.
    */
   const selectedRadius = $derived.by(() => {
     let map = mapState.map;
     if (!map || !selectedPosition) return undefined;
-    return hitRadiusMeters(selectedPosition.latitudeDegrees, map.getZoom());
+    // The open details have another page state, but must not change the results.
+    let zoom = untrack(() => page.state.tapZoom) ?? map.getZoom();
+    return hitRadiusMeters(selectedPosition.latitudeDegrees, zoom);
   });
   const positionInspector = new PositionInspector({
     client,
@@ -90,6 +106,12 @@ get the state from `getMapInspector()`.
     generation: () => waypoints.current.generation,
   });
 
+  /**
+   * Identifies the loaded airspace or traffic target with open details, or `undefined` without one.
+   * It stays the same while a traffic target moves.
+   */
+  const openObject = $derived(mapState.selectedAirspace ?? mapState.selectedTraffic?.id);
+
   /** A traffic target moves, so the selected position does not show where it is. */
   const trafficOpen = $derived(page.route.id === '/(map-inspector)/traffic/[id]');
 
@@ -105,13 +127,13 @@ get the state from `getMapInspector()`.
   let listExpandedHeaderHeight = $state(0);
   /** Tells whether the user dragged the map after the last selection. */
   let movedSinceSelection = false;
-  /** The camera before the airspace details opened, or `null` while none are loaded. */
+  /** The camera before the details opened, or `null` while none are loaded. */
   let cameraBeforeDetails: Camera | null = null;
   /** The camera at the end of the running animation that restores it, or `null` without one. */
   let restoring: Camera | null = null;
   /** Tells whether the last navigation goes to the map. An effect cleanup reads the old `page`. */
   let closingToMap = false;
-  /** Tells whether the user moved the map in any way after the airspace details opened. */
+  /** Tells whether the user moved the map in any way after the details opened. */
   let movedSinceDetails = false;
 
   /**
@@ -133,34 +155,74 @@ get the state from `getMapInspector()`.
     if (!points) return;
     let bounds = new LngLatBounds();
     for (let [longitude, latitude] of points) bounds.extend([longitude, latitude]);
+    fitBounds(map, bounds, AIRSPACE_MARGIN, selectedPosition);
+  }
 
+  /**
+   * Shows a traffic target and the ownship in the visible map area.
+   *
+   * Without an ownship position or with a distant target, it shows only the target.
+   */
+  function fitTraffic(map: MapLibreMap, target: LatLon) {
+    let { latitudeDegrees, longitudeDegrees } = target;
+    let bounds = new LngLatBounds().extend([longitudeDegrees, latitudeDegrees]);
+    let ownship = instruments.current.gps?.position;
+    if (
+      ownship &&
+      calculateDistanceAndBearing(ownship, target).distanceMeters <= MAX_BOTH_GLIDERS_METERS
+    ) {
+      let longitude = closestLongitude(ownship.longitudeDegrees, longitudeDegrees);
+      bounds.extend([longitude, ownship.latitudeDegrees]);
+    }
+    fitBounds(map, bounds, TRAFFIC_MARGIN);
+  }
+
+  /** Shows the airspace or the traffic target with open details. */
+  function fitDetails(map: MapLibreMap) {
+    let { selectedAirspace, selectedTraffic } = mapState;
+    if (selectedAirspace) fitAirspace(map, selectedAirspace);
+    else if (selectedTraffic) fitTraffic(map, selectedTraffic.position);
+  }
+
+  /**
+   * Shows `bounds` with a margin in the visible map area. Bounds that are too large for the minimum
+   * zoom show around `fallbackCenter`, or around their center without it.
+   */
+  function fitBounds(
+    map: MapLibreMap,
+    bounds: LngLatBounds,
+    margin: MapPadding,
+    fallbackCenter: LatLon | null = null,
+  ) {
     let padding = mapPadding(map, sheetInset);
     let camera = map.cameraForBounds(bounds, {
       bearing: map.getBearing(),
       maxZoom: FIT_MAX_ZOOM,
       absolutePadding: true,
       padding: {
-        top: padding.top + FIT_MARGIN,
-        right: padding.right + FIT_MARGIN,
-        bottom: padding.bottom + FIT_MARGIN,
-        left: padding.left + FIT_MARGIN,
+        top: padding.top + margin.top,
+        right: padding.right + margin.right,
+        bottom: padding.bottom + margin.bottom,
+        left: padding.left + margin.left,
       },
     });
-    // Without space for the margins, no camera fits the airspace.
+    // Without space for the margins, no camera fits the bounds.
     if (camera?.zoom === undefined) return;
 
     let tooLarge = camera.zoom < map.getMinZoom();
     map.easeTo({
       center:
-        tooLarge && selectedPosition
-          ? [selectedPosition.longitudeDegrees, selectedPosition.latitudeDegrees]
+        tooLarge && fallbackCenter
+          ? [fallbackCenter.longitudeDegrees, fallbackCenter.latitudeDegrees]
           : camera.center,
       zoom: camera.zoom,
+      // The padding does not contain the margin, so uneven margins move the center.
+      offset: [(margin.left - margin.right) / 2, (margin.top - margin.bottom) / 2],
       padding,
     });
   }
 
-  /** Animates the map to a camera from before the airspace details. */
+  /** Animates the map to a camera from before the details. */
   function restoreCamera(map: MapLibreMap, camera: Camera, padding = map.getPadding()) {
     map.easeTo({ ...camera, padding });
     // An animation that a new one replaces has already sent its `moveend`.
@@ -186,15 +248,19 @@ get the state from `getMapInspector()`.
     });
   });
 
-  // Fits the camera to the airspace when its details open, and restores the camera when they close.
+  // The airspace can load after its details open, so a move before that also counts.
+  $effect.pre(() => {
+    if (page.params.id !== undefined) movedSinceDetails = false;
+  });
+
+  // Fits the camera to the airspace or the traffic when the details open, and restores the camera
+  // when they close.
   $effect(() => {
     let map = mapState.map;
-    let airspace = mapState.selectedAirspace;
-    if (!map || !airspace) return;
+    if (!map || !openObject) return;
     untrack(() => {
       cameraBeforeDetails = restoring ?? { center: map.getCenter(), zoom: map.getZoom() };
-      movedSinceDetails = false;
-      if (!mapCovered) fitAirspace(map, airspace);
+      if (!mapCovered && !movedSinceDetails) fitDetails(map);
     });
     return () => {
       if (movedSinceDetails) movedSinceSelection = true;
@@ -207,19 +273,17 @@ get the state from `getMapInspector()`.
     };
   });
 
-  // A new sheet inset fits the open airspace again. Without one, it keeps the
-  // selected position in the middle of the visible map area. While the traffic
-  // details are open, it keeps the current map center there.
-  // While the sheet covers almost all of the map, the camera stays.
+  // A new sheet inset fits the open airspace or the open traffic target again.
+  // Without one, it keeps the selected position in the middle of the visible map
+  // area. While the sheet covers almost all of the map, the camera stays.
   $effect(() => {
     let map = mapState.map;
     void sheetInset;
     if (!map || mapCovered) return;
     untrack(() => {
-      let airspace = mapState.selectedAirspace;
-      if (airspace) {
+      if (openObject) {
         if (movedSinceDetails) setPaddingInPlace(map, mapPadding(map, sheetInset));
-        else fitAirspace(map, airspace);
+        else fitDetails(map);
         return;
       }
       if (restoring) {
@@ -230,7 +294,6 @@ get the state from `getMapInspector()`.
       map.easeTo({
         padding: mapPadding(map, sheetInset),
         ...(position &&
-          !trafficOpen &&
           !movedSinceSelection && {
             center: [position.longitudeDegrees, position.latitudeDegrees] as [number, number],
           }),

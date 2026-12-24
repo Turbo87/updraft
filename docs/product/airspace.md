@@ -159,8 +159,8 @@ sheet, taps the map, or opens another screen, and when the detail link becomes
 invalid.
 
 When the user drags, zooms, rotates, or tilts the map while the details are
-open, the camera neither fits the airspace again nor returns. The next details
-that open fit their airspace again.
+open, the camera neither fits the airspace again nor returns. This also applies to a
+move before the airspace loads. The next details that open fit their airspace again.
 
 The catalog generation changes the resource URL after an import, removal, or
 activation change.

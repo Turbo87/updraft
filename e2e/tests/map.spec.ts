@@ -630,6 +630,7 @@ for (let viewport of [
     let sheet = page.getByRole('region', { name: 'Nearby' });
     await expect(sheet.getByText('Nothing at this point')).toBeVisible();
 
+    await waitForCamera(page);
     let selected = await page.evaluate(() => {
       let map = window.__updraftApp!.mapState.map!;
       let point = map.project([6.15, 50.82]);
@@ -1622,6 +1623,7 @@ test('updates and retains traffic details', async ({ page, app }) => {
   await expect(page.getByText('450 m MSL')).toBeVisible();
 
   await app.emitInstruments(POSITION_C);
+  await expect.poll(() => readTrafficIdsAt(page, POSITION_B.position)).toEqual([TRAFFIC_A.id]);
   await app.emitTraffic({
     type: 'delta',
     value: { upserts: [], removed: [TRAFFIC_A.id] },

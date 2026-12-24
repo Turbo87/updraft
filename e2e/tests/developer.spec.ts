@@ -18,7 +18,8 @@ test('unlocks developer mode on the About page', async ({ page, app }) => {
   await app.emitDeveloperMode(true);
 
   await page.getByRole('link', { name: 'Developer' }).click();
-  await expect(page.getByRole('switch', { name: 'Developer mode' })).toBeChecked();
+  await expect(page).toHaveURL(/\/developer/);
+  await expect(page.getByRole('button', { name: 'Disable developer mode' })).toBeVisible();
 });
 
 test('returns to the Main Menu when developer mode goes off', async ({ page, app }) => {
@@ -26,7 +27,7 @@ test('returns to the Main Menu when developer mode goes off', async ({ page, app
   await app.emitDeveloperMode(true);
   await page.getByRole('link', { name: 'Developer' }).click();
 
-  await page.getByRole('switch', { name: 'Developer mode' }).click();
+  await page.getByRole('button', { name: 'Disable developer mode' }).click();
   await expect
     .poll(() => app.settingsCommands())
     .toEqual([['changeSetting', { type: 'developerMode', enabled: false }]]);

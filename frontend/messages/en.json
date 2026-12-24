@@ -908,7 +908,7 @@
   "developer_heading": "Developer",
   "back_to_developer": "Back to the Developer page",
   "developer_mode_unlocked": "Developer mode is on.",
-  "developer_mode_switch": "Developer mode",
+  "developer_mode_disable": "Disable developer mode",
   "developer_mode_change_failed": "Could not change developer mode.",
   "debug_panel_switch": "Debug panel",
   "map_options_heading": "Map options",

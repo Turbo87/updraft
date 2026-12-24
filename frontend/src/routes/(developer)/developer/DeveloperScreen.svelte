@@ -1,7 +1,6 @@
 <!--
 @component
-The page for the developer tools. It opens only while developer mode is on, so the switch for
-developer mode can only turn the mode off.
+The page for the developer tools. It opens only while developer mode is on.
 -->
 <script lang="ts">
   import type { ChangeSetting } from '#lib/protocol/generated/ChangeSetting.js';
@@ -9,6 +8,7 @@ developer mode can only turn the mode off.
 
   import { resolve } from '$app/paths';
 
+  import Button from '#lib/Button.svelte';
   import Card from '#lib/Card.svelte';
   import ListRow from '#lib/ListRow.svelte';
   import { m } from '#lib/paraglide/messages.js';
@@ -28,6 +28,9 @@ developer mode can only turn the mode off.
 
   let { settings, changeSetting }: Props = $props();
 
+  let disabling = $state(false);
+  let disableFailed = $state(false);
+
   const mapOptions = $derived<MapOption[]>([
     { type: 'tileBoundaries', label: m.tile_boundaries_switch() },
     { type: 'hitAreas', label: m.hit_areas_switch() },
@@ -40,6 +43,18 @@ developer mode can only turn the mode off.
       warning: m.continuous_redraw_warning(),
     },
   ]);
+
+  async function disable(): Promise<void> {
+    disabling = true;
+    disableFailed = false;
+    try {
+      await changeSetting({ type: 'developerMode', enabled: false });
+    } catch {
+      disableFailed = true;
+    } finally {
+      disabling = false;
+    }
+  }
 </script>
 
 <ScreenScaffold
@@ -50,17 +65,8 @@ developer mode can only turn the mode off.
   <div class="cards">
     <Card>
       <DeveloperSwitch
-        label={m.developer_mode_switch()}
-        checked
-        errorMessage={m.developer_mode_change_failed()}
-        onChange={() => changeSetting({ type: 'developerMode', enabled: false })}
-      />
-    </Card>
-    <Card>
-      <DeveloperSwitch
         label={m.debug_panel_switch()}
         checked={settings.debugPanel}
-        errorMessage={m.change_failed()}
         onChange={(enabled) => changeSetting({ type: 'debugPanel', enabled })}
       />
     </Card>
@@ -74,7 +80,6 @@ developer mode can only turn the mode off.
                 {label}
                 {warning}
                 checked={settings[type]}
-                errorMessage={m.change_failed()}
                 onChange={(enabled) => changeSetting({ type, enabled })}
               />
             </li>
@@ -90,6 +95,18 @@ developer mode can only turn the mode off.
         size="large"
       />
     </Card>
+    <div>
+      <Button
+        size="large"
+        style="width: 100%"
+        variant="secondary"
+        loading={disabling}
+        onclick={disable}
+      >
+        {m.developer_mode_disable()}
+      </Button>
+      {#if disableFailed}<p role="alert">{m.developer_mode_change_failed()}</p>{/if}
+    </div>
   </div>
 </ScreenScaffold>
 
@@ -112,6 +129,13 @@ developer mode can only turn the mode off.
     margin: 0;
     padding: 0;
     list-style: none;
+  }
+
+  p {
+    margin: var(--space-2) 0 0;
+    padding-inline: var(--space-1);
+    color: var(--color-error-text);
+    font: var(--text-row-detail);
   }
 
   li + li {

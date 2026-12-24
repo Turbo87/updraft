@@ -7,33 +7,30 @@ import '../../../app.css';
 import { settingsFixture } from '#lib/settings.fixture.js';
 import DeveloperScreen from './DeveloperScreen.svelte';
 
-it('turns off developer mode and blocks the switch until the change ends', async () => {
+it('disables developer mode and blocks the button until the change ends', async () => {
   let { promise, resolve } = Promise.withResolvers<void>();
   let changeSetting = vi.fn(() => promise);
   render(DeveloperScreen, { settings: settingsFixture(), changeSetting });
-  let developerMode = page.getByRole('switch', { name: 'Developer mode' });
-  await expect.element(developerMode).toBeChecked();
+  let disable = page.getByRole('button', { name: 'Disable developer mode' });
 
-  await developerMode.click();
+  await disable.click();
 
   expect(changeSetting).toHaveBeenCalledExactlyOnceWith({ type: 'developerMode', enabled: false });
-  await expect.element(developerMode).toBeDisabled();
-  await expect.element(developerMode).toBeChecked();
+  await expect.element(disable).toBeDisabled();
   resolve();
-  await expect.element(developerMode).toBeEnabled();
+  await expect.element(disable).toBeEnabled();
 });
 
-it('keeps the switch on and shows an error when the change fails', async () => {
+it('shows an error when developer mode stays on and accepts another tap', async () => {
   let changeSetting = vi.fn().mockRejectedValueOnce(new Error()).mockResolvedValueOnce(undefined);
   render(DeveloperScreen, { settings: settingsFixture(), changeSetting });
-  let developerMode = page.getByRole('switch', { name: 'Developer mode' });
+  let disable = page.getByRole('button', { name: 'Disable developer mode' });
 
-  await developerMode.click();
+  await disable.click();
   let error = page.getByRole('alert');
   await expect.element(error).toHaveTextContent('Could not change developer mode.');
-  await expect.element(developerMode).toBeChecked();
 
-  await developerMode.click();
+  await disable.click();
   await expect.element(error).not.toBeInTheDocument();
 });
 
@@ -48,7 +45,11 @@ it.each([
 ] as const)('turns $type on and off', async ({ type, name }) => {
   let { promise, resolve } = Promise.withResolvers<void>();
   let changeSetting = vi.fn().mockReturnValueOnce(promise).mockRejectedValueOnce(new Error());
-  let view = await render(DeveloperScreen, { settings: settingsFixture(), changeSetting });
+  let view = await render(DeveloperScreen, {
+    settings: settingsFixture(),
+
+    changeSetting,
+  });
   let option = page.getByRole('switch', { name });
   await expect.element(option).not.toBeChecked();
 
@@ -61,7 +62,7 @@ it.each([
   resolve();
   await expect.element(option).toBeEnabled();
   await expect.element(option).toBeChecked();
-  expect(page.getByRole('switch', { checked: true }).elements()).toHaveLength(2);
+  expect(page.getByRole('switch', { checked: true }).elements()).toHaveLength(1);
 
   await option.click();
 

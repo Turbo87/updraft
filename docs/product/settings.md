@@ -387,15 +387,16 @@ pilot about the taps. The count starts again each time the page opens and after 
 change, which shows an error. In developer mode, the taps have no effect.
 
 In developer mode, the Main Menu shows a Developer row, which opens the page `/developer`.
-The switch on this page turns developer mode off, and Updraft then returns to the Main
-Menu.
+The button **Disable developer mode** at the bottom of this page turns developer mode off, and
+Updraft then returns to the Main Menu.
 
-The page also has switches for the [debug panel](flight-view.md#debug-panel) and for the
+The page has switches for the [debug panel](flight-view.md#debug-panel) and for the
 [map options](#map-options). They are off by default, and their values are saved across
 restarts. While developer mode is off, these switches have no effect. They keep their
 values and apply again after the next unlock.
 
-A pending command disables its switch. Failure keeps the saved value and shows an error.
+A pending command disables its switch or button. Failure keeps the saved value and shows an
+error.
 
 ### Map options
 

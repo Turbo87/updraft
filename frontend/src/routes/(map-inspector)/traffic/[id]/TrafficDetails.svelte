@@ -23,10 +23,6 @@
     formatTrafficType,
   } from '../../nearby/[latitude]/[longitude]/nearby-traffic';
 
-  type RetainedTarget = {
-    target: PublishedTrafficTarget;
-    available: boolean;
-  } | null;
   type StatusTone = 'normal' | 'caution' | 'success' | 'warning' | 'danger';
 
   type Props = {
@@ -35,29 +31,41 @@
     locale: Locale;
     traffic: TrafficStore;
     units: UnitSettings;
+    /**
+     * Receives the target with its last values, also after it leaves the traffic. `undefined` while
+     * the traffic loads and for a target that is not in the traffic when the details open.
+     */
+    selected?: PublishedTrafficTarget;
     /** Shown below the details of a target. */
     ownAircraftAction?: Snippet;
   };
 
-  let { id, instruments, locale, traffic, units, ownAircraftAction }: Props = $props();
+  let {
+    id,
+    instruments,
+    locale,
+    traffic,
+    units,
+    selected = $bindable(),
+    ownAircraftAction,
+  }: Props = $props();
 
-  let retainedTarget = $state.raw<RetainedTarget>();
+  /**
+   * The latest state of the target. The store finds the age of a target by its object identity, so
+   * this must not be a proxy.
+   */
+  let target = $state.raw<PublishedTrafficTarget>();
   /** The time of `traffic.now()` at the last refresh of the age. */
   let now = $state(0);
   let ownshipRelation = $derived(
-    retainedTarget && instruments.current.gps?.position
-      ? calculateDistanceAndBearing(
-          instruments.current.gps.position,
-          retainedTarget.target.position,
-        )
+    target && instruments.current.gps?.position
+      ? calculateDistanceAndBearing(instruments.current.gps.position, target.position)
       : null,
   );
-  let valueStale = $derived(
-    retainedTarget ? retainedTarget.target.stale || !retainedTarget.available : true,
-  );
+  let available = $derived(traffic.current.has(id));
+  let valueStale = $derived(target ? target.stale || !available : true);
 
   let identityFields = $derived.by(() => {
-    let target = retainedTarget?.target;
     if (!target) return [];
     let broadcast = target.broadcastIdentity;
     let record = target.flarmnet;
@@ -72,24 +80,16 @@
     ];
   });
 
-  function createRetainedTarget(): RetainedTarget {
-    let target = traffic.current.get(id);
-    return target ? { target, available: true } : null;
-  }
+  $effect.pre(() => {
+    selected = target;
+  });
 
   function handleTrafficUpdate(
     _update: TrafficUpdate,
     currentTargets: ReadonlyMap<string, PublishedTrafficTarget>,
   ) {
     now = traffic.now();
-    let updatedTarget = currentTargets.get(id);
-    if (updatedTarget) {
-      if (updatedTarget !== retainedTarget?.target || !retainedTarget.available) {
-        retainedTarget = { target: updatedTarget, available: true };
-      }
-    } else if (retainedTarget) {
-      retainedTarget = { ...retainedTarget, available: false };
-    }
+    target = currentTargets.get(id) ?? target;
   }
 
   function alarmTone(alarmLevel: TrafficAlarmLevel): StatusTone {
@@ -106,14 +106,14 @@
     }
   }
 
-  function stateLabel(target: RetainedTarget): string {
-    if (!target?.available) return m.unavailable_value();
-    return target.target.stale ? m.stale_value() : m.fresh_value();
+  function stateLabel(target: PublishedTrafficTarget): string {
+    if (!available) return m.unavailable_value();
+    return target.stale ? m.stale_value() : m.fresh_value();
   }
 
-  function stateTone(target: RetainedTarget): StatusTone {
-    if (!target?.available) return 'normal';
-    return target.target.stale ? 'caution' : 'success';
+  function stateTone(target: PublishedTrafficTarget): StatusTone {
+    if (!available) return 'normal';
+    return target.stale ? 'caution' : 'success';
   }
 
   function formatPosition(target: PublishedTrafficTarget): string {
@@ -158,27 +158,27 @@
 
   onMount(() => {
     now = traffic.now();
-    retainedTarget = createRetainedTarget();
+    target = traffic.current.get(id);
     let clock = setInterval(() => (now = traffic.now()), 1000);
     let unsubscribe = traffic.subscribe(handleTrafficUpdate);
     return () => {
       clearInterval(clock);
       unsubscribe();
+      selected = undefined;
     };
   });
 </script>
 
 <div class="details">
-  {#if !traffic.initialized || retainedTarget === undefined}
+  {#if !traffic.initialized}
     <Card>
       <p class="empty-state">{m.traffic_details_loading()}</p>
     </Card>
-  {:else if retainedTarget === null}
+  {:else if !target}
     <Card>
       <p class="empty-state">{m.traffic_not_found()}</p>
     </Card>
   {:else}
-    {let target = $derived(retainedTarget.target)}
     {let relativeAltitude = $derived(formatRelativeAltitude(target))}
     {let relativeAltitudeStale = $derived(valueStale || relativeAltitude === '—')}
     <Card>
@@ -223,7 +223,7 @@
           <div>
             <dt>{m.state_label()}</dt>
             <dd>
-              <StatusPill label={stateLabel(retainedTarget)} tone={stateTone(retainedTarget)} />
+              <StatusPill label={stateLabel(target)} tone={stateTone(target)} />
             </dd>
           </div>
         </dl>

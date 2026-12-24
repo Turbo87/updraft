@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { calculateDistanceAndBearing } from './geographic-position';
+import { calculateDistanceAndBearing, closestLongitude } from './geographic-position';
 
 describe('calculateDistanceAndBearing', () => {
   it('calculates geographic distance and initial true bearing', () => {
@@ -31,5 +31,15 @@ describe('calculateDistanceAndBearing', () => {
       distanceMeters: 0,
       bearingDegrees: 0,
     });
+  });
+});
+
+describe('closestLongitude()', () => {
+  it.each([
+    [6, 7, 6],
+    [-179, 179, 181],
+    [179, -179, -181],
+  ])('moves %d next to %d as %d', (longitude, reference, expected) => {
+    expect(closestLongitude(longitude, reference)).toBe(expected);
   });
 });

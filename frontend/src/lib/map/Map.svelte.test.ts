@@ -367,6 +367,8 @@ it('highlights the selected airspace and dims the others', async () => {
     'selected-airspace-outline',
     'task-anchor',
     'navigation-anchor',
+    'selected-traffic-line-halo',
+    'selected-traffic-line',
     'traffic-trail',
     'trail-halo',
     'trail',
@@ -680,6 +682,108 @@ it('removes the color of the traffic trails during an important or urgent warnin
     }, MAP_WAIT_TIMEOUT);
   }
   expect(map.getPaintProperty('trail', 'line-color')).toEqual(ownColor);
+});
+
+it('dims the trails of other traffic as soon as the details of a target open', async () => {
+  vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+  let traffic = new TrafficStore();
+  let targets = [climbingTarget('000001', 2), climbingTarget('000002', -2)];
+  for (let seconds of [0, 1]) applyTrafficPositions(traffic, seconds, targets);
+  let { map, mapState } = await renderLoadedMap(positionInstruments, traffic);
+  async function expectOpacities(climbing: number, sinking: number) {
+    await vi.waitFor(async () => {
+      let features = await trafficTrailFeatures(map);
+      let opacities = features.map(({ properties }) => [properties?.vario, properties?.opacity]);
+      expect(Object.fromEntries(opacities)).toEqual({ 2: climbing, '-2': sinking });
+    }, MAP_WAIT_TIMEOUT);
+  }
+
+  await expectOpacities(1, 1);
+  mapState.selectedTraffic = targets[0];
+  await expectOpacities(1, 0.35);
+
+  // A new report of the open target waits for the interval.
+  let setData = vi.spyOn(map.getSource<GeoJSONSource>('traffic-trail')!, 'setData');
+  mapState.selectedTraffic = { ...targets[0] };
+  await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  expect(setData).not.toHaveBeenCalled();
+
+  mapState.selectedTraffic = undefined;
+  await expectOpacities(1, 1);
+});
+
+/** Returns the marked target as its position, the ends of the line, and the label with its position. */
+async function selectedTraffic(map: MapLibreMap) {
+  let data = await map.getSource<GeoJSONSource>('selected-traffic')!.getData();
+  if (data.type !== 'FeatureCollection') throw new Error('The marked target is not a collection');
+  let parts = data.features.map(({ properties, geometry }) => {
+    if (geometry.type !== 'Point' && geometry.type !== 'LineString') throw new Error(geometry.type);
+    return [properties?.kind, { ...properties, coordinates: geometry.coordinates }];
+  });
+  return Object.fromEntries(parts);
+}
+
+it('marks the open traffic target and links it to the ownship', async () => {
+  let { map, mapState, view } = await renderLoadedMap(positionInstruments);
+  let expectMarked = (expected: object) =>
+    vi.waitFor(async () => expect(await selectedTraffic(map)).toEqual(expected), MAP_WAIT_TIMEOUT);
+  let ownship = [6.187, 50.824];
+  await expectMarked({});
+
+  // At zoom 12, the ends of the line are about 180 pixels apart.
+  map.jumpTo({ zoom: 12 });
+  let target = trafficTarget('000001', {
+    position: { latitudeDegrees: 50.824, longitudeDegrees: 6.217 },
+  });
+  mapState.selectedTraffic = target;
+  let line = { kind: 'line', coordinates: [ownship, [6.217, 50.824]] };
+  let marked = { kind: 'target', coordinates: [6.217, 50.824] };
+  let label = { kind: 'label', text: '2.1 km  090°' };
+  let onLine = { ...label, onLine: true, coordinates: [expect.closeTo(6.202, 6), 50.824] };
+  let nextToTarget = { ...label, onLine: false, coordinates: [6.217, 50.824] };
+  await expectMarked({ target: marked, line, label: onLine });
+
+  // The line is too short.
+  map.jumpTo({ zoom: 11 });
+  await expectMarked({ target: marked, line, label: nextToTarget });
+  map.jumpTo({ zoom: 12 });
+  await expectMarked({ target: marked, line, label: onLine });
+
+  // A sheet covers the middle of the line.
+  mapState.followMode = false;
+  map.jumpTo({ center: [6.217, 50.824], padding: { left: map.getCanvas().clientWidth - 100 } });
+  await expectMarked({ target: marked, line, label: nextToTarget });
+  map.jumpTo({ center: [6.202, 50.824], padding: { left: 0 } });
+  await expectMarked({ target: marked, line, label: onLine });
+  // The middle of the line is outside the map.
+  map.jumpTo({ center: [6.202, 50.924] });
+  await expectMarked({ target: marked, line, label: nextToTarget });
+
+  await view.rerender({ instruments });
+  await expectMarked({ target: marked });
+  mapState.selectedTraffic = undefined;
+  await expectMarked({});
+});
+
+it('links a target across the antimeridian on the short way', async () => {
+  let gps = { ...positionInstruments.gps, position: { latitudeDegrees: 0, longitudeDegrees: 179 } };
+  let { map, mapState } = await renderLoadedMap({ ...positionInstruments, gps });
+  mapState.selectedTraffic = trafficTarget('000001', {
+    position: { latitudeDegrees: 0, longitudeDegrees: -179 },
+  });
+
+  await vi.waitFor(async () => {
+    expect(await selectedTraffic(map)).toMatchObject({
+      target: { coordinates: [-179, 0] },
+      line: {
+        coordinates: [
+          [179, 0],
+          [181, 0],
+        ],
+      },
+      label: { text: '222 km  090°', coordinates: [181, 0] },
+    });
+  }, MAP_WAIT_TIMEOUT);
 });
 
 it('reports the visible area for the traffic requests while the map moves', async () => {
@@ -1370,10 +1474,13 @@ it('keeps the order of the target, task, and airspace layers that appear late', 
     'task-route-line',
     'navigation-target-marker',
     'navigation-course-line',
+    'selected-traffic-line',
     'traffic-trail',
     'trail-halo',
+    'selected-traffic-ring',
     'traffic-hit',
     'traffic-urgent-directional',
+    'selected-traffic-label',
     'ownship-symbol',
   ];
   let order = () => map.getLayersOrder().filter((id) => layers.includes(id));

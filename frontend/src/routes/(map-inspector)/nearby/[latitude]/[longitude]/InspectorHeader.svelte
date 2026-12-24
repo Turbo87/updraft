@@ -4,9 +4,9 @@
 
   import { m } from '#lib/paraglide/messages.js';
   import SheetHeader from '#lib/SheetHeader.svelte';
-  import { convertAltitude } from '#lib/units.js';
+  import { convertAltitude, formatDistance } from '#lib/units.js';
   import { fitRow } from './fit-row';
-  import { formatArrivalHeight, formatInspectorDistance } from './format';
+  import { formatArrivalHeight } from './format';
 
   type Props = {
     /** The distance in meters and the true bearing in degrees from the ownship, or `null` without a GPS position. */
@@ -60,7 +60,7 @@
       <p class="primary">
         <span class="label">{m.distance_label()}</span>
         <span class="value">
-          {formatInspectorDistance(ownship.distanceMeters, units.distance)}<span class="unit">
+          {formatDistance(ownship.distanceMeters, units.distance)}<span class="unit">
             {units.distance}
           </span>
         </span>

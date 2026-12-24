@@ -6,8 +6,7 @@
 
   import { WARNING_LABELS } from '#lib/airspace-warning.js';
   import { m } from '#lib/paraglide/messages.js';
-  import { convertAltitude } from '#lib/units.js';
-  import { formatInspectorDistance } from '../../nearby/[latitude]/[longitude]/format';
+  import { convertAltitude, formatDistance } from '#lib/units.js';
 
   type Props = {
     /** `null` if the distance is unknown. */
@@ -50,7 +49,7 @@
         {#if inside}
           {m.airspace_relation_inside()}
         {:else}
-          {formatInspectorDistance(horizontalDistance.meters, distanceUnit)}
+          {formatDistance(horizontalDistance.meters, distanceUnit)}
           <span class="unit">{distanceUnit}</span>
         {/if}
         {#if horizontalDistance.stale}<span class="sr-only">{m.stale_value()}</span>{/if}

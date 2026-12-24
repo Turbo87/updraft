@@ -1,4 +1,5 @@
 import type { PublishedTrafficTarget } from '#lib/protocol/generated/PublishedTrafficTarget.js';
+import type { TrafficAlarmLevel } from '#lib/protocol/generated/TrafficAlarmLevel.js';
 
 import { describe, expect, it } from 'vitest';
 
@@ -156,6 +157,30 @@ describe('TrafficTrails', () => {
 
     expect(features.map(({ properties }) => `${properties.vario}`)).toEqual(ids.slice(1, 51));
   });
+});
+
+describe('the trails while a target is open', () => {
+  /** Returns the opacity of the trail of `ABC123` while the details of `openId` are open. */
+  function opacity(openId: string | undefined, alarmLevel: TrafficAlarmLevel): number {
+    let trails = trailOf(target(0), target(1));
+    let targets = [target(1, 2, { alarmLevel })];
+    let now = 1000 + CLOCK_DIFFERENCE;
+    let { features } = trails.featureCollection(targets, 'smoothed20s', now, openId);
+    return features[0]!.properties.opacity;
+  }
+
+  it('dims the trails of the other targets without a warning', () => {
+    expect(opacity(undefined, 'none')).toBe(1);
+    expect(opacity('ABC123', 'none')).toBe(1);
+    expect(opacity('DEF456', 'none')).toBe(0.35);
+  });
+
+  it.each(['low', 'important', 'urgent'] as const)(
+    'does not dim the trail of a target with the warning level %s',
+    (alarmLevel) => {
+      expect(opacity('DEF456', alarmLevel)).toBe(1);
+    },
+  );
 });
 
 describe('targetsByDistance', () => {

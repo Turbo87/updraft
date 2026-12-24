@@ -27,6 +27,9 @@ const CLIMB_STEP_METERS_PER_SECOND = 0.5;
 /** The opacity of the oldest part. */
 const MIN_OPACITY = 0.25;
 
+/** Multiplies the opacity of the other trails while the details of a target are open. */
+const DIMMED_OPACITY = 0.35;
+
 type TrailPoint = {
   /** The time on the monotonic clock of the core. */
   milliseconds: number;
@@ -82,17 +85,23 @@ export class TrafficTrails {
    *
    * Consecutive positions with the same rounded climb and the same step of the fade are one
    * line. This makes the source small, and MapLibre draws no overlap between two positions.
+   *
+   * `openId` is the target with open details. The trails of the other targets are dimmed then,
+   * except for targets with a FLARM warning.
    */
   featureCollection(
     targets: Iterable<PublishedTrafficTarget>,
     method: ClimbAverageMethod,
     now: number,
+    openId?: string,
   ): GeoJSON.FeatureCollection<GeoJSON.LineString, TrafficTrailProperties> {
     let coreNow = now + this.#clockDifference;
     let trails: TrafficTrailLine[][] = [];
-    for (let { id } of targets) {
+    for (let { id, alarmLevel } of targets) {
       if (trails.length === MAX_TRAILS) break;
       let lines = trailLines(this.#points.get(id) ?? [], method, coreNow);
+      let dimmed = openId !== undefined && id !== openId && alarmLevel === 'none';
+      if (dimmed) for (let { properties } of lines) properties.opacity *= DIMMED_OPACITY;
       if (lines.length > 0) trails.push(lines);
     }
     return { type: 'FeatureCollection', features: trails.flat() };

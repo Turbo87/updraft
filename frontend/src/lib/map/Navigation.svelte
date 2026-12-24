@@ -3,14 +3,13 @@
 
   import { CircleLayer, GeoJSONSource, LineLayer } from 'svelte-maplibre-gl';
 
+  import { closestLongitude } from '#lib/geographic-position.js';
+
   type Props = { position: LatLon; ownship: LatLon | null; beforeId: string };
   let { position, ownship, beforeId }: Props = $props();
   const destination = $derived([position.longitudeDegrees, position.latitudeDegrees]);
   const courseDestination = $derived([
-    position.longitudeDegrees +
-      (ownship
-        ? 360 * Math.round((ownship.longitudeDegrees - position.longitudeDegrees) / 360)
-        : 0),
+    closestLongitude(position.longitudeDegrees, ownship?.longitudeDegrees ?? 0),
     position.latitudeDegrees,
   ]);
 </script>

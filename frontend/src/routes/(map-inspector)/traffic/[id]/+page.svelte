@@ -13,7 +13,8 @@
   import OwnAircraftButton from './OwnAircraftButton.svelte';
   import TrafficDetails from './TrafficDetails.svelte';
 
-  const { aircraft, client, instruments, settings, traffic } = getAppContext();
+  const app = getAppContext();
+  const { aircraft, client, instruments, mapState, settings, traffic } = app;
   const inspector = getMapInspector();
   const trafficId = $derived(page.params.id ?? '');
   const locale = $derived(settings.current.locale ?? getLocale());
@@ -41,14 +42,18 @@
       navigateLabel={m.navigation_traffic()}
     />
   {/snippet}
-  <TrafficDetails
-    {ownAircraftAction}
-    id={trafficId}
-    {instruments}
-    {locale}
-    {traffic}
-    units={settings.current.units}
-  />
+  <!-- The end of a replay also replaces the traffic. -->
+  {#key `${app.modeNumber}/${trafficId}`}
+    <TrafficDetails
+      {ownAircraftAction}
+      id={trafficId}
+      {instruments}
+      {locale}
+      {traffic}
+      units={settings.current.units}
+      bind:selected={mapState.selectedTraffic}
+    />
+  {/key}
 </MapSheet>
 
 {#snippet ownAircraftAction()}

@@ -399,6 +399,9 @@ climb estimate is grey. The trails of traffic types without a climb in the label
 grey. The other selection shows all traffic trails in one dark grey. With an important or
 urgent warning, all traffic trails also have this dark grey. The own trail keeps its colors.
 
+While the details of a target are open, the trails of the other targets have 35% of their
+normal opacity. The trail of a target with a FLARM warning of any level is not dimmed.
+
 Older parts fade in steps of 15 seconds to 25% opacity. The trail also fades while no report
 arrives, so the trail of an old target disappears 3 minutes after its last position.
 
@@ -407,6 +410,20 @@ trail. The map updates them once per second, and in a fast [replay](replay.md) u
 to one second behind its symbol.
 
 The frontend collects the positions. After a restart of the frontend, the trails start again.
+
+## Open target on the map
+
+While the details of a target are open, a magenta ring marks the target on the map. A dashed
+magenta line goes from the ownship to the target. Its label shows the distance and the true
+bearing, such as `12 km  045°`. A distance of 10 or more in the selected unit has no decimal.
+
+The label is in the middle of the line. It is above the target instead when the line is shorter
+than 150 pixels, or when the sheet or the edge of the map hides the middle.
+
+The line starts at the received position of the ownship, without
+[dead reckoning](flight-view.md#ownship-dead-reckoning). Without an ownship position, the map
+shows only the ring. The ring, the line, and the label stay at the last position of a target that
+leaves the traffic. The map then no longer shows its symbol.
 
 ## Inspection and details
 
@@ -418,7 +435,8 @@ A removed target remains in that result as unavailable. A later update
 for the same ID restores it. `/traffic/[id]` opens in the
 [map inspector](map-inspector.md#navigation-between-results-and-details). It supports
 direct visits and the same live or unavailable behavior. A target that is not in the
-traffic when the details open shows "Traffic not found".
+traffic when the details open shows "Traffic not found". When a replay ends, the details show
+the live target with the same ID, or "Traffic not found".
 
 Each traffic row in the map inspection shows the callsign and the registration,
 from the same sources as the details. Without both, the row shows the FLARM

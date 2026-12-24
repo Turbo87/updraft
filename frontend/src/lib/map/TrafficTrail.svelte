@@ -28,11 +28,13 @@
     /** Without a position, no target has a trail. */
     ownship: LatLon | null;
     climbAverageMethod: ClimbAverageMethod;
+    /** The ID of the target with open details. The other trails are dimmed then. */
+    openId?: string;
     /** How many times faster than the flight a replay plays. */
     replaySpeed?: number;
   };
 
-  let { traffic, mode, ownship, climbAverageMethod, replaySpeed = 1 }: Props = $props();
+  let { traffic, mode, ownship, climbAverageMethod, openId, replaySpeed = 1 }: Props = $props();
 
   let source: MapLibreGeoJSONSource | undefined = $state();
   let importantWarning = $derived([...traffic.current.values()].some(hasImportantWarning));
@@ -42,7 +44,7 @@
   function trails() {
     let targets =
       mode !== 'off' && ownship ? targetsByDistance(traffic.current.values(), ownship) : [];
-    return traffic.trails.featureCollection(targets, climbAverageMethod, traffic.now());
+    return traffic.trails.featureCollection(targets, climbAverageMethod, traffic.now(), openId);
   }
 
   $effect(() => {
@@ -56,7 +58,11 @@
       // An update makes the map render again, also when the source stays empty.
       if (previous.features.length > 0 || data.features.length > 0) updates.rebuild();
     }
-    untrack(rebuild);
+    // The nested effect keeps the queue when the details of another target open.
+    $effect(() => {
+      void openId;
+      untrack(rebuild);
+    });
     let interval = REBUILD_INTERVAL_MILLISECONDS / replaySpeed;
     interval = Math.max(interval, MIN_REBUILD_INTERVAL_MILLISECONDS);
     let timer = setInterval(rebuild, interval);

@@ -17,3 +17,13 @@ export function calculateDistanceAndBearing(
     bearingDegrees: (bearingDegrees + 360) % 360,
   };
 }
+
+/**
+ * Moves a longitude by full turns next to a reference longitude, both in degrees.
+ *
+ * The result can be outside ±180°. A map line between both longitudes then crosses the antimeridian
+ * and does not go around the world.
+ */
+export function closestLongitude(longitude: number, reference: number): number {
+  return longitude + 360 * Math.round((reference - longitude) / 360);
+}

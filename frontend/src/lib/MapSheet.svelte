@@ -347,6 +347,8 @@
     left: 0;
     display: flex;
     flex-direction: column;
+    width: min(100%, 34rem);
+    margin-inline: auto;
     overflow: hidden;
     border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
     background: var(--color-card-surface);
@@ -371,9 +373,7 @@
 
   .sheet.content-height {
     --max-height: var(--full-height);
-    width: min(100%, 34rem);
     max-height: var(--max-height);
-    margin-inline: auto;
   }
 
   /*

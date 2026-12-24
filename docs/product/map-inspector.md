@@ -32,9 +32,10 @@ results.
 
 ## Sheet heights
 
-In portrait, the sheet is at the bottom and covers the infobox dock. It has
-three fixed heights that do not depend on its content. Peek shows only the
-header and the action bar. Half covers 55 % of the screen. Full stops 24 pixels
+In portrait, the sheet is at the bottom center and covers the infobox dock. It is
+at most 34rem wide, so a part of the dock stays visible on each side on a tablet.
+The sheet has three fixed heights that do not depend on its content. Peek shows
+only the header and the action bar. Half covers 55 % of the screen. Full stops 24 pixels
 below the top safe area. The sheet opens at half, and a new selection at peek
 opens it at half again. A tap on the grabber changes to the next height. A drag
 anywhere on the sheet changes its height before the list scrolls. The list

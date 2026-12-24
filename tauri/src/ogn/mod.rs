@@ -55,7 +55,8 @@ impl OgnService {
     /// Starts the worker that sends the traffic to the core while the app runs.
     pub fn start(self: Arc<Self>, driver: DriverHandle, network: watch::Receiver<NetworkState>) {
         tauri::async_runtime::spawn(async move {
-            if let Err(error) = self.run(driver, network).await {
+            let conditions = self.conditions(&driver, network);
+            if let Err(error) = self.run(driver, conditions).await {
                 tracing::error!(?error, "OGN traffic worker stopped");
             }
         });
@@ -79,37 +80,34 @@ impl OgnService {
         self.viewport.borrow().is_some()
     }
 
-    async fn run(
-        &self,
-        driver: DriverHandle,
-        network: watch::Receiver<NetworkState>,
-    ) -> Result<()> {
+    async fn run(&self, driver: DriverHandle, mut conditions: RequestConditions) -> Result<()> {
         let client = crate::http::client().timeout(REQUEST_TIMEOUT).build()?;
-        let mut conditions = self.conditions(&driver, network);
         let mut last_request = None;
         let mut failing = false;
         loop {
             let areas = conditions.wait(last_request).await;
             last_request = Some(Instant::now());
+            let mut failed = false;
             for area in areas {
                 match self.request(&client, area).await {
-                    Ok(traffic) => {
-                        driver.send(traffic).await?;
-                        if failing {
-                            tracing::info!("OGN traffic is available again");
-                        }
-                        failing = false;
-                    }
-                    // Mobile coverage drops often in flight, so only the first failure is a
-                    // warning.
-                    Err(error) if failing => {
-                        tracing::debug!(?error, "Could not request OGN traffic again");
-                    }
+                    Ok(traffic) => driver.send(traffic).await?,
                     Err(error) => {
-                        tracing::warn!(?error, "Could not request OGN traffic");
+                        // Mobile coverage drops often in flight, so only the first failure is a
+                        // warning.
+                        if failing {
+                            tracing::debug!(?error, "Could not request OGN traffic again");
+                        } else {
+                            tracing::warn!(?error, "Could not request OGN traffic");
+                        }
                         failing = true;
+                        failed = true;
                     }
                 }
+            }
+            // One area can fail again and again while the other one works.
+            if failing && !failed {
+                tracing::info!("OGN traffic is available again");
+                failing = false;
             }
         }
     }

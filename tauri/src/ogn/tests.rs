@@ -192,8 +192,8 @@ async fn sends_traffic_to_the_core_after_a_failed_request() {
         true
     }));
     let network = watch::Sender::new(NetworkState::Unknown);
-    let receiver = network.subscribe();
-    let worker = tokio::spawn(async move { service.run(driver, receiver).await });
+    let conditions = service.conditions(&driver, network.subscribe());
+    let worker = tokio::spawn(async move { service.run(driver, conditions).await });
 
     let delta = assert_ok!(timeout(Duration::from_secs(10), deltas.recv()).await);
     worker.abort();
@@ -205,6 +205,36 @@ async fn sends_traffic_to_the_core_after_a_failed_request() {
     assert_eq!(assert_ok!(server.await), [request; 2]);
     assert!(logs_contain("Could not request OGN traffic"));
     assert!(logs_contain("OGN traffic is available again"));
+}
+
+#[tokio::test]
+#[tracing_test::traced_test]
+async fn success_for_one_of_two_areas_does_not_end_a_failure() {
+    let responses = [200, 503, 200, 503].map(|status| response(status, DATE, "[]"));
+    let (url, server) = server(responses.into()).await;
+    let service = OgnService {
+        url,
+        ..OgnService::default()
+    };
+    let (inputs, conditions) = conditions();
+    inputs.ownship.send_replace(Some(LatLon {
+        latitude_degrees: 0.05,
+        longitude_degrees: 0.05,
+    }));
+    let driver = spawn_driver(
+        SettingsSnapshot::default(),
+        AirspaceState::none_at_startup(),
+    );
+    let worker = tokio::spawn(async move { service.run(driver, conditions).await });
+
+    let requests = assert_ok!(timeout(Duration::from_secs(10), server).await);
+    worker.abort();
+
+    let viewport = "GET /locations?format=json&bbox=1.0%7C45.0%7C12.0%7C56.0 HTTP/1.1";
+    let ownship = "GET /locations?format=json&bbox=-0.3%7C-0.3%7C0.4%7C0.4 HTTP/1.1";
+    assert_eq!(assert_ok!(requests), [viewport, ownship, viewport, ownship]);
+    assert!(logs_contain("Could not request OGN traffic"));
+    assert!(!logs_contain("OGN traffic is available again"));
 }
 
 #[tokio::test(flavor = "multi_thread")]

@@ -237,7 +237,7 @@ A request has a 10-second timeout and a 4 MiB limit for the decompressed respons
 rejects a response without a valid `Date` header, because the position ages need the server
 time. It skips reports without a valid address or position. After a failed request, the known
 targets stay and become older. The shell logs the first failure as a warning and does not
-notify the pilot.
+notify the pilot. The failure ends when the requests for all boxes succeed.
 
 The About page credits the Open Glider Network and WeGlide.
 

@@ -26,7 +26,12 @@ fn handle_request<R: tauri::Runtime>(
     request: Request<Vec<u8>>,
     send: impl FnOnce(Response<Vec<u8>>) + Send + 'static,
 ) {
+    let uri = request.uri().to_string();
     let respond = move |mut response: Response<Vec<u8>>| {
+        // Other errors can be normal, such as the status 404 for a missing terrain tile.
+        if response.status() == StatusCode::BAD_REQUEST {
+            tracing::warn!(uri, "Rejected a malformed request for an updraft URL");
+        }
         response.headers_mut().insert(
             header::ACCESS_CONTROL_ALLOW_ORIGIN,
             HeaderValue::from_static("*"),
@@ -74,7 +79,11 @@ fn handle_request<R: tauri::Runtime>(
             let path = path["/terrain/".len()..].to_owned();
             spawn_response(terrain_resource_response(app, path), respond);
         }
-        _ => respond(not_found_response()),
+        _ => {
+            let uri = request.uri().to_string();
+            tracing::warn!(uri, "Rejected a request for an unknown updraft URL");
+            respond(not_found_response());
+        }
     }
 }
 
@@ -98,7 +107,7 @@ fn not_found_response() -> Response<Vec<u8>> {
 mod tests {
     use super::*;
     use crate::waypoints::arrival_stream::ArrivalStreams;
-    use claims::assert_ok;
+    use claims::{assert_ok, assert_some};
     use tauri::Manager;
 
     /// Returns the status for `uri`, and the log line with the URI without its timestamp.
@@ -124,16 +133,20 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn unknown_url_is_not_found() {
+    async fn unknown_url_is_logged() {
         // The encoded slash prevents a match with `/terrain/`.
         let uri = "updraft://localhost/terrain%2F0/metadata.json";
-        assert_eq!(request(uri).await, (StatusCode::NOT_FOUND, None));
+        let (status, event) = request(uri).await;
+        assert_eq!(status, StatusCode::NOT_FOUND);
+        insta::assert_snapshot!(assert_some!(event), @r#"WARN updraft_tauri_lib::updraft_uri: Rejected a request for an unknown updraft URL uri="updraft://localhost/terrain%2F0/metadata.json""#);
     }
 
     #[tokio::test]
-    async fn request_without_a_required_query_value_is_malformed() {
+    async fn request_without_a_required_query_value_is_logged() {
         let uri = "updraft://localhost/trail.json?mode=0";
-        assert_eq!(request(uri).await, (StatusCode::BAD_REQUEST, None));
+        let (status, event) = request(uri).await;
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+        insta::assert_snapshot!(assert_some!(event), @r#"WARN updraft_tauri_lib::updraft_uri: Rejected a malformed request for an updraft URL uri="updraft://localhost/trail.json?mode=0""#);
     }
 
     #[tokio::test]

@@ -211,18 +211,18 @@ impl DebugRecorder {
         closed
     }
 
-    /// Starts and stops the recording when the `debugRecording` setting
-    /// changes.
+    /// Starts and stops the recording when the `developerMode` or the
+    /// `debugRecording` setting changes. It runs only while both are on.
     ///
-    /// The driver sends the current settings when the subscription starts, so
-    /// a setting that is on at app start starts a new file.
+    /// The driver sends the current settings when the subscription starts. If
+    /// both are on at app start, the recording starts a new file.
     pub fn follow_setting(&self, driver: &DriverHandle) {
         let recorder = self.clone();
-        let enabled = AtomicBool::new(false);
+        let was_enabled = AtomicBool::new(false);
         driver.subscribe(Box::new(move |topic| {
             if let Topic::Settings(settings) = topic {
-                let was_enabled = enabled.swap(settings.debug_recording, Ordering::Relaxed);
-                match (was_enabled, settings.debug_recording) {
+                let enabled = settings.developer_mode && settings.debug_recording;
+                match (was_enabled.swap(enabled, Ordering::Relaxed), enabled) {
                     (false, true) => recorder.start(),
                     (true, false) => drop(recorder.stop()),
                     _ => {}

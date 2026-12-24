@@ -33,6 +33,8 @@
     onNewFlight?: () => void;
     /** The takeoff mass is above the maximum takeoff mass. */
     tooHeavy?: boolean;
+    /** Shows the row of the Developer page. */
+    developerMode?: boolean;
     onQuit?: () => void;
   };
 
@@ -51,6 +53,7 @@
     onOpenReplay,
     onNewFlight,
     tooHeavy = false,
+    developerMode = false,
     onQuit,
   }: Props = $props();
 
@@ -168,12 +171,14 @@
           label={m.settings_heading()}
           size="large"
         />
-        <ListRow
-          href={resolve('/debug-recordings')}
-          icon="i-mdi-bug-outline"
-          label={m.debug_recordings_heading()}
-          size="large"
-        />
+        {#if developerMode}
+          <ListRow
+            href={resolve('/(developer)/developer')}
+            icon="i-mdi-code-tags"
+            label={m.developer_heading()}
+            size="large"
+          />
+        {/if}
         <ListRow
           href={resolve('/about')}
           icon="i-mdi-information-outline"

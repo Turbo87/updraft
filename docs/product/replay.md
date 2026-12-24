@@ -35,8 +35,9 @@ Each finished file on the [Flights page](igc-log.md#flights-page) has a Replay b
 
 ### Debug recordings
 
-The sheet of a file on the Debug recordings page has a Replay action. It is not available
-for the file that Updraft is writing.
+The Debug recordings page is available in [developer mode](settings.md#developer-mode). The
+sheet of a file on this page has a Replay action. It is not available for the file that
+Updraft is writing.
 
 A debug recording is a pcapng file with the ending `.pcapng.gz`, or `.pcapng` when it is not
 compressed. The replay uses the data of all external devices and of the internal GPS. It ignores the

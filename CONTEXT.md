@@ -78,6 +78,9 @@ _Avoid_: simulator mode
 true airspeed that Updraft calculates from ground velocity and wind when no airspeed source supplies it.
 _Avoid_: inferred airspeed, estimated airspeed
 
+**Developer mode**:
+the saved setting that shows the Developer page in the Main Menu. Unlike normal mode, a replay, or demo mode, it has no flight data of its own.
+
 **Device**:
 a connected instrument (GPS, vario, FLARM). Never a phone/tablet running the app, which is a client.
 

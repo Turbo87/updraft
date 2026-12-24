@@ -21,6 +21,7 @@ pages:
 - `/flights`, the [flights](igc-log.md#flights-page)
 - `/pilot`, the [pilot](pilot.md)
 - `/settings`
+- `/developer`, only in [developer mode](#developer-mode)
 - `/about`
 
 The Replay row opens a [replay](replay.md) and has no page.
@@ -51,8 +52,8 @@ pages:
 During a replay, the row for the devices is disabled, and its pages show that they are
 locked.
 
-Each category page links back to `/settings`. The aircraft list, the About
-page, and `/settings` link back to `/menu`. The aircraft list links back to the flight
+Each category page links back to `/settings`. The aircraft list, the Developer page,
+the About page, and `/settings` link back to `/menu`. The aircraft list links back to the flight
 setup instead if the flight setup opened it. Navigation links back to the
 screen that opened it, the Main Menu or the Flight View. Its detail pages keep
 this origin. Device creation and editing use routes below `/settings/devices`.
@@ -373,11 +374,40 @@ have a notice that opens Updates. Both views share file rows and transfer
 controls. Update all skips active and queued files. See [Basemap](basemap.md)
 for catalog, installation, cancellation, and update behavior.
 
+## Developer mode
+
+Developer mode shows the tools for developers and beta testers. It is available in all
+builds and on all platforms. It is off by default, so that the tools stay out of the way of
+other pilots. The selection is saved across restarts, and a settings file without this
+field uses the default.
+
+Seven taps on the build time row of the [About page](#about) turn on developer mode. The page
+then confirms this and shows a link to the Developer page. Nothing on the page tells the
+pilot about the taps. The count starts again each time the page opens and after a failed
+change, which shows an error. In developer mode, the taps have no effect.
+
+In developer mode, the Main Menu shows a Developer row, which opens the page `/developer`.
+The switch on this page turns developer mode off, and Updraft then returns to the Main
+Menu. A pending command disables the switch. Failure keeps it on and shows an error.
+
+The page also links to the debug recordings at `/debug-recordings`. That page records the
+data from devices and sensors, and manages the files. It links back to the Developer page.
+
+While developer mode is off, no debug recording runs, even if its switch is on. Updraft
+closes the current debug recording when the mode goes off. The switches for the debug
+recording and its [microphone audio](../development/android.md#microphone-audio-in-debug-recordings)
+keep their values. The next unlock therefore starts a new debug recording if its switch is
+on, with the microphone audio if that switch is also on.
+
+While developer mode is off, both pages open the Main Menu instead. The system Back can
+otherwise return to them after the mode went off.
+
 ## About
 
 The About page shows the source repository, build commit, build time, and the
 attributions reported by the active map style. Attribution text is rendered as
-text and links. The page does not render source-provided HTML.
+text and links. The page does not render source-provided HTML. Taps on the build time
+turn on [developer mode](#developer-mode).
 
 ## Planned settings
 

@@ -59,6 +59,9 @@ pub enum ChangeSetting {
     WeatherBackgroundLoading {
         enabled: bool,
     },
+    DeveloperMode {
+        enabled: bool,
+    },
     DebugRecording {
         enabled: bool,
     },
@@ -97,6 +100,7 @@ impl Input for ChangeSetting {
             Self::WeatherBackgroundLoading { enabled } => {
                 core.settings.weather_background_loading = enabled;
             }
+            Self::DeveloperMode { enabled } => core.settings.developer_mode = enabled,
             Self::DebugRecording { enabled } => core.settings.debug_recording = enabled,
         }
         if core.settings == previous {

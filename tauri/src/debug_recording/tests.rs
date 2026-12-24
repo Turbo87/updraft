@@ -1,5 +1,5 @@
 use super::*;
-use claims::{assert_ok, assert_ok_eq, assert_some};
+use claims::{assert_err, assert_ok, assert_ok_eq, assert_some};
 use flate2::read::GzDecoder;
 use pcap_file::pcapng::blocks::interface_description::InterfaceDescriptionOption;
 use pcap_file::pcapng::{Block, PcapNgReader};
@@ -272,6 +272,7 @@ async fn the_setting_starts_and_stops_the_recording() {
     let recorder = recorder(directory.path());
     let snapshot = SettingsSnapshot {
         settings: Settings {
+            developer_mode: true,
             debug_recording: true,
             ..Settings::default()
         },
@@ -293,6 +294,48 @@ async fn the_setting_starts_and_stops_the_recording() {
         let pcapng = decompress(&directory.path().join(name));
         assert_ok!(PcapNgReader::new(pcapng.as_slice()));
     }
+}
+
+/// Waits until the worker has handled all earlier commands.
+///
+/// The command has no effect, because the recorder has no microphone.
+async fn wait_for_worker(recorder: &DebugRecorder) {
+    let (done, handled) = oneshot::channel();
+    assert_ok!(recorder.commands.send(Command::SetAudio(false, done)));
+    assert_err!(assert_ok!(handled.await));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_recording_runs_only_in_developer_mode() {
+    let directory = assert_ok!(tempfile::tempdir());
+    let recorder = recorder(directory.path());
+    let snapshot = SettingsSnapshot {
+        settings: Settings {
+            debug_recording: true,
+            ..Settings::default()
+        },
+        ..SettingsSnapshot::default()
+    };
+    let driver = crate::test_support::spawn_driver(snapshot, AirspaceState::default());
+    recorder.follow_setting(&driver);
+
+    let developer_mode = |enabled| ChangeSetting::DeveloperMode { enabled };
+    let debug_recording = |enabled| ChangeSetting::DebugRecording { enabled };
+    for (change, active) in [
+        (developer_mode(false), false),
+        (debug_recording(false), false),
+        (debug_recording(true), false),
+        (developer_mode(true), true),
+        (developer_mode(false), false),
+        (developer_mode(true), true),
+        (debug_recording(false), false),
+    ] {
+        assert_ok!(driver.send(change).await);
+        wait_for_worker(&recorder).await;
+        assert_eq!(recorder.is_active(), active, "after {change:?}");
+    }
+
+    assert_eq!(recording_names(directory.path()).len(), 2);
 }
 
 fn write_recording(directory: &Path, name: &str, bytes: usize) {

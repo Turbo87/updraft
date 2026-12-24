@@ -15,6 +15,7 @@ expression: contents
   "ognTraffic": false,
   "ownshipDeadReckoning": false,
   "weatherBackgroundLoading": false,
+  "developerMode": true,
   "debugRecording": true,
   "locale": "de",
   "arrivalReserve": 304.8,

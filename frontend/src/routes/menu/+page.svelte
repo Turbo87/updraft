@@ -91,6 +91,7 @@
   aircraft={activeAircraft}
   {...pilots.active?.name && { pilot: pilots.active.name }}
   {tooHeavy}
+  developerMode={settings.current.developerMode}
   {macCready}
   bugs={glidePerformance.current.bugs}
   {water}

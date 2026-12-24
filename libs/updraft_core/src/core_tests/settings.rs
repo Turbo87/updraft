@@ -435,6 +435,26 @@ fn trail_drift_compensation_defaults_to_off_and_persists_changes() {
 }
 
 #[test]
+fn developer_mode_defaults_to_off_and_persists_changes() {
+    let settings: Settings = claims::assert_ok!(serde_json::from_str(r#"{"locale":null}"#));
+    assert!(!settings.developer_mode);
+    let mut core = Core::new(SettingsSnapshot::default());
+    for enabled in [true, false] {
+        let change = ChangeSetting::DeveloperMode { enabled };
+        let expected = Settings {
+            developer_mode: enabled,
+            ..Settings::default()
+        };
+        let effects = core.apply(change, at(0)).effects;
+        assert_eq!(effects, settings_effects(expected));
+        assert!(core.apply(change, at(1)).effects.is_empty());
+        let json = claims::assert_ok!(serde_json::to_string(&core.settings_snapshot()));
+        let restored = Core::new(claims::assert_ok!(serde_json::from_str(&json)));
+        assert_eq!(restored.settings, expected);
+    }
+}
+
+#[test]
 fn debug_recording_defaults_to_off_and_persists_changes() {
     let settings: Settings = claims::assert_ok!(serde_json::from_str(r#"{"locale":null}"#));
     assert!(!settings.debug_recording);

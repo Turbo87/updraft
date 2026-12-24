@@ -90,8 +90,8 @@
 </script>
 
 <ScreenScaffold
-  backHref={resolve('/menu')}
-  backLabel={m.back_to_main_menu()}
+  backHref={resolve('/(developer)/developer')}
+  backLabel={m.back_to_developer()}
   title={m.debug_recordings_heading()}
 >
   <div class="layout">

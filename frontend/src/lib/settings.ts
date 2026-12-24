@@ -28,6 +28,7 @@ export function defaultSettings(): Settings {
     ognTraffic: true,
     ownshipDeadReckoning: true,
     weatherBackgroundLoading: true,
+    developerMode: false,
     debugRecording: false,
     units: { ...metricUnits },
   };

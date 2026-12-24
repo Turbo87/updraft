@@ -265,6 +265,7 @@ mod tests {
                 ogn_traffic: false,
                 ownship_dead_reckoning: false,
                 weather_background_loading: false,
+                developer_mode: true,
                 debug_recording: true,
                 flarm_position_correction: false,
                 climb_average_method: updraft_core::ClimbAverageMethod::Average30s,

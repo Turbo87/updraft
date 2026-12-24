@@ -55,7 +55,7 @@ Opens the microphone controls on the map. Only Stop audio changes the saved pref
 </script>
 
 {#if error}
-  <a class="indicator warning" href={resolve('/debug-recordings')}>
+  <a class="indicator warning" href={resolve('/(developer)/debug-recordings')}>
     <span class="i-mdi-microphone-off" aria-hidden="true"></span>
     {error}
     <span class="i-mdi-chevron-right" aria-hidden="true"></span>
@@ -97,7 +97,9 @@ Opens the microphone controls on the map. Only Stop audio changes the saved pref
     </button>
   {/if}
 {:else if failed}
-  <a class="indicator warning" href={resolve('/debug-recordings')}>{m.audio_change_error()}</a>
+  <a class="indicator warning" href={resolve('/(developer)/debug-recordings')}>
+    {m.audio_change_error()}
+  </a>
 {:else if stopped}
   <p role="status">{m.audio_stopped()} {m.audio_continues()}</p>
 {/if}

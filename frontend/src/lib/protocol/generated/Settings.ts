@@ -24,7 +24,11 @@ ownshipDeadReckoning: boolean,
  */
 weatherBackgroundLoading: boolean, 
 /**
+ * Whether the app offers the developer tools. The core doesn't use this value.
+ */
+developerMode: boolean, 
+/**
  * Whether the shell writes the data from devices and sensors to a debug
- * recording. The core doesn't use this value.
+ * recording while developer mode is on. The core doesn't use this value.
  */
 debugRecording: boolean, locale: Locale | null, arrivalReserve: ArrivalReserve, units: UnitSettings, };

@@ -49,14 +49,21 @@ describe('MainMenuScreen.svelte', () => {
       .element(page.getByRole('link', { name: 'Settings' }))
       .toHaveAttribute('href', '/settings');
     await expect
-      .element(page.getByRole('link', { name: 'Debug recordings' }))
-      .toHaveAttribute('href', '/debug-recordings');
-    await expect
       .element(page.getByRole('link', { name: 'About 15 Aug 2026' }))
       .toHaveAttribute('href', '/about');
     expect(
       page.getByRole('navigation', { name: 'Main menu' }).element().querySelectorAll('a'),
-    ).toHaveLength(14);
+    ).toHaveLength(13);
+  });
+
+  it('shows the Developer row only in developer mode', async () => {
+    let { rerender } = await render(MainMenuScreen, props);
+    await expect.element(page.getByRole('link', { name: 'Settings' })).toBeVisible();
+    let link = page.getByRole('link', { name: 'Developer' });
+    await expect.element(link).not.toBeInTheDocument();
+
+    await rerender({ developerMode: true });
+    await expect.element(link).toHaveAttribute('href', '/developer');
   });
 
   it('warns when the takeoff mass is too high', async () => {

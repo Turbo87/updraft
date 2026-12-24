@@ -1,9 +1,12 @@
 <!--
 @component
-The page for the developer tools. It opens only while developer mode is on, so its switch can only
-turn the mode off.
+The page for the developer tools. It opens only while developer mode is on, so the switch for
+developer mode can only turn the mode off.
 -->
 <script lang="ts">
+  import type { ChangeSetting } from '#lib/protocol/generated/ChangeSetting.js';
+  import type { Settings } from '#lib/protocol/generated/Settings.js';
+
   import { resolve } from '$app/paths';
 
   import Card from '#lib/Card.svelte';
@@ -13,10 +16,16 @@ turn the mode off.
   import DeveloperSwitch from './DeveloperSwitch.svelte';
 
   type Props = {
-    onTurnOff: () => Promise<void>;
+    settings: Settings;
+    changeSetting: (change: ChangeSetting) => Promise<void>;
   };
 
-  let { onTurnOff }: Props = $props();
+  let { settings, changeSetting }: Props = $props();
+
+  const mapOptions = $derived([
+    { type: 'tileBoundaries', label: m.tile_boundaries_switch() },
+    { type: 'hitAreas', label: m.hit_areas_switch() },
+  ] as const);
 </script>
 
 <ScreenScaffold
@@ -30,9 +39,26 @@ turn the mode off.
         label={m.developer_mode_switch()}
         checked
         errorMessage={m.developer_mode_change_failed()}
-        onChange={onTurnOff}
+        onChange={() => changeSetting({ type: 'developerMode', enabled: false })}
       />
     </Card>
+    <section aria-labelledby="map-options">
+      <h2 id="map-options">{m.map_options_heading()}</h2>
+      <Card>
+        <ul>
+          {#each mapOptions as { type, label } (type)}
+            <li>
+              <DeveloperSwitch
+                {label}
+                checked={settings[type]}
+                errorMessage={m.change_failed()}
+                onChange={(enabled) => changeSetting({ type, enabled })}
+              />
+            </li>
+          {/each}
+        </ul>
+      </Card>
+    </section>
     <Card>
       <ListRow
         href={resolve('/(developer)/debug-recordings')}
@@ -48,5 +74,24 @@ turn the mode off.
   .cards {
     display: grid;
     gap: var(--space-6);
+  }
+
+  h2 {
+    margin: 0 0 var(--space-2);
+    padding-inline: var(--space-1);
+    color: var(--color-text-muted);
+    font: var(--text-section-title);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+
+  ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  li + li {
+    border-block-start: 1px solid var(--color-separator);
   }
 </style>

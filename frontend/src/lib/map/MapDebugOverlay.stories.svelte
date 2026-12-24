@@ -63,7 +63,6 @@
     getCenter: () => ({ lng: 6.186, lat: 50.823 }),
     on: () => map,
     off: () => map,
-    showTileBoundaries: false,
   } as unknown as Map;
 
   const { Story } = preview.meta({

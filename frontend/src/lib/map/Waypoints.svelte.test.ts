@@ -1,8 +1,8 @@
 import { expect, it, vi } from 'vitest';
 import { render } from 'vitest-browser-svelte';
-import { page, userEvent } from 'vitest/browser';
 
 import { MapState } from '#lib/map-state.svelte.js';
+import { settingsFixture } from '#lib/settings.fixture.js';
 import { MAP_WAIT_TIMEOUT, mapProps } from './map.fixture';
 import MapComponent from './Map.svelte';
 import { waypointsFixture } from './waypoint.fixture';
@@ -45,14 +45,13 @@ it('renders waypoint types and removes the source when all files are removed', a
     map.getPaintProperty('traffic-hit', 'circle-radius'),
   );
   expect(map.getPaintProperty('waypoint-hit', 'circle-opacity')).toBe(0);
-  await userEvent.keyboard('d');
-  let checkbox = page.getByRole('checkbox', { name: 'Traffic and waypoint hit areas' });
-  await checkbox.click();
+  let settings = settingsFixture({ developerMode: true, hitAreas: true });
+  await component.rerender({ settings });
   await vi.waitFor(() => {
     expect(map.getPaintProperty('traffic-hit', 'circle-opacity')).toBe(0.2);
     expect(map.getPaintProperty('waypoint-hit', 'circle-opacity')).toBe(0.2);
   }, MAP_WAIT_TIMEOUT);
-  await checkbox.click();
+  await component.rerender({ settings: { ...settings, developerMode: false } });
   await vi.waitFor(() => {
     expect(map.getPaintProperty('traffic-hit', 'circle-opacity')).toBe(0);
     expect(map.getPaintProperty('waypoint-hit', 'circle-opacity')).toBe(0);

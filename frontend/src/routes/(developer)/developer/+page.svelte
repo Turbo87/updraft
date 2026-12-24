@@ -2,9 +2,10 @@
   import { getAppContext } from '#lib/app-context.js';
   import DeveloperScreen from './DeveloperScreen.svelte';
 
-  const { client } = getAppContext();
+  const { client, settings } = getAppContext();
 </script>
 
 <DeveloperScreen
-  onTurnOff={() => client.changeSetting({ type: 'developerMode', enabled: false })}
+  settings={settings.current}
+  changeSetting={(change) => client.changeSetting(change)}
 />

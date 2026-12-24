@@ -41,33 +41,6 @@ describe('MapDebugOverlay.svelte', () => {
     await expect.element(zoom).not.toBeInTheDocument();
   });
 
-  it('offers a tile-boundaries checkbox once visible', async () => {
-    render(MapDebugOverlay, { map: undefined, instruments: emptyInstruments, units: metricUnits });
-
-    await userEvent.keyboard('d');
-
-    let checkbox = page.getByRole('checkbox', { name: 'Tile boundaries' });
-    await expect.element(checkbox).not.toBeChecked();
-    await checkbox.click();
-    await expect.element(checkbox).toBeChecked();
-  });
-
-  it('offers an independent hit-area checkbox once visible', async () => {
-    render(MapDebugOverlay, { map: undefined, instruments: emptyInstruments, units: metricUnits });
-
-    await userEvent.keyboard('d');
-
-    let hitAreas = page.getByRole('checkbox', { name: 'Traffic and waypoint hit areas' });
-    let tileBoundaries = page.getByRole('checkbox', { name: 'Tile boundaries' });
-    await expect.element(hitAreas).not.toBeChecked();
-    await expect.element(tileBoundaries).not.toBeChecked();
-
-    await hitAreas.click();
-
-    await expect.element(hitAreas).toBeChecked();
-    await expect.element(tileBoundaries).not.toBeChecked();
-  });
-
   it('keeps missing values and map coordinates unchanged', async () => {
     let view = await render(MapDebugOverlay, {
       map: undefined,

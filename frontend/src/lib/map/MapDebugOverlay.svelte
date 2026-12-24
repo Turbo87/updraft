@@ -10,10 +10,9 @@
     map: Map | undefined;
     instruments: Instruments;
     units: UnitSettings;
-    showHitAreas?: boolean;
   };
 
-  let { map, instruments, units, showHitAreas = $bindable(false) }: Props = $props();
+  let { map, instruments, units }: Props = $props();
   const gps = $derived(instruments.gps);
   const altitudeMeters = $derived(gps?.altitudeMeters ?? null);
   const groundSpeedMetersPerSecond = $derived(gps?.groundSpeedMetersPerSecond ?? null);
@@ -66,7 +65,6 @@
   }
 
   let visible = $state(false);
-  let showTileBoundaries = $state(false);
 
   let zoom = $state(0);
   let lng = $state(0);
@@ -104,12 +102,6 @@
     syncView();
     activeMap.on('move', syncView);
     return () => activeMap.off('move', syncView);
-  });
-
-  // MapLibre's tile-boundary debug mode outlines each tile and labels it with
-  // its tile ID, which is handy when debugging map rendering.
-  $effect(() => {
-    if (map) map.showTileBoundaries = showTileBoundaries;
   });
 </script>
 
@@ -202,14 +194,6 @@
         {altitude(instruments.altitudeAgl?.meters)}
       </dd>
     </dl>
-    <label>
-      <input type="checkbox" bind:checked={showTileBoundaries} />
-      Tile boundaries
-    </label>
-    <label>
-      <input type="checkbox" bind:checked={showHitAreas} />
-      Traffic and waypoint hit areas
-    </label>
   </div>
 {/if}
 
@@ -233,7 +217,7 @@
     display: grid;
     grid-template-columns: auto auto;
     gap: 0 0.5rem;
-    margin: 0 0 0.5rem;
+    margin: 0;
   }
 
   dt {
@@ -246,12 +230,5 @@
 
   dd.stale {
     color: var(--color-value-stale);
-  }
-
-  label {
-    display: flex;
-    align-items: center;
-    gap: 0.25rem;
-    cursor: pointer;
   }
 </style>

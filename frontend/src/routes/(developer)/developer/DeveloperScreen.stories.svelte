@@ -1,4 +1,5 @@
 <script module lang="ts">
+  import { settingsFixture } from '#lib/settings.fixture.js';
   import preview from '../../../../.storybook/preview';
   import DeveloperScreen from './DeveloperScreen.svelte';
 
@@ -6,8 +7,12 @@
     title: 'Screens/Developer',
     component: DeveloperScreen,
     parameters: { layout: 'fullscreen' },
-    args: { onTurnOff: async () => {} },
+    args: { settings: settingsFixture(), changeSetting: async () => {} },
   });
 </script>
 
-<Story name="Developer mode on" />
+<Story name="All options off" />
+<Story
+  name="Map options on"
+  args={{ settings: settingsFixture({ tileBoundaries: true, hitAreas: true }) }}
+/>

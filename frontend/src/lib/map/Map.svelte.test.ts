@@ -702,6 +702,8 @@ it('dims the trails of other traffic as soon as the details of a target open', a
   await expectOpacities(1, 1);
   mapState.selectedTraffic = targets[0];
   await expectOpacities(1, 0.35);
+  // `vi.waitFor()` advances the interval, which then requests an update for the next frame.
+  await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
 
   // A new report of the open target waits for the interval.
   let setData = vi.spyOn(map.getSource<GeoJSONSource>('traffic-trail')!, 'setData');

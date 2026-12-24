@@ -1584,7 +1584,7 @@ test('shows complete traffic details on direct visits and reloads', async ({ pag
   await app.emitTraffic({ type: 'snapshot', value: [TRAFFIC_A] });
 
   let details = page.getByRole('region', { name: 'Traffic' });
-  await expect(details.getByRole('heading', { level: 1 })).toHaveText('000001');
+  await expect(details.getByRole('heading', { level: 1 })).toHaveText('Glider');
   await expect(details.getByRole('button', { name: 'Back', exact: true })).not.toBeAttached();
   await expect(details).toMatchAriaSnapshot(`
     - region "Traffic":
@@ -1612,7 +1612,7 @@ test('shows complete traffic details on direct visits and reloads', async ({ pag
   await page.reload();
   await page.waitForFunction(() => '__updraftFake' in window);
   await app.emitTraffic({ type: 'snapshot', value: [TRAFFIC_A] });
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('000001');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Glider');
 });
 
 test('updates and retains traffic details', async ({ page, app }) => {
@@ -1712,6 +1712,7 @@ test('shows traffic not found for missing IDs', async ({ page, app }) => {
   await app.open('/traffic/999999');
   await app.emitTraffic({ type: 'snapshot', value: [TRAFFIC_A] });
   await expect(page.getByText('Traffic not found.')).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('999999');
 });
 
 test('keeps the results while the inspector details are open', async ({ page, app }) => {
@@ -1745,7 +1746,7 @@ test('keeps the results while the inspector details are open', async ({ page, ap
   await expect(traffic.getByRole('link', { name: /^000001/ })).toBeVisible();
 
   await traffic.getByRole('link', { name: /^000001/ }).click();
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('000001');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Glider');
   await app.emitTraffic({
     type: 'delta',
     value: {
@@ -1775,7 +1776,7 @@ async function openTrafficFromList(page: Page, app: TestApp) {
   let list = page.getByRole('region', { name: 'Nearby' });
   await list.getByRole('link', { name: /^000001/ }).click();
   let details = page.getByRole('region', { name: 'Traffic' });
-  await expect(details.getByRole('heading', { level: 1 })).toHaveText('000001');
+  await expect(details.getByRole('heading', { level: 1 })).toHaveText('Glider');
   return { list, details };
 }
 
@@ -1873,7 +1874,7 @@ async function openTrafficWithOwnship(page: Page, app: TestApp, target: Publishe
   let listCamera = await readCamera(page);
   await list.getByRole('link', { name: /^000001/ }).click();
   let details = page.getByRole('region', { name: 'Traffic' });
-  await expect(details.getByRole('heading', { level: 1 })).toHaveText('000001');
+  await expect(details.getByRole('heading', { level: 1 })).toHaveText('Glider');
   return { list, details, listCamera };
 }
 

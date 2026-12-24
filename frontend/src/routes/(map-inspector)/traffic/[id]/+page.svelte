@@ -6,12 +6,11 @@
   import MapSheet from '#lib/MapSheet.svelte';
   import { m } from '#lib/paraglide/messages.js';
   import { getLocale } from '#lib/paraglide/runtime.js';
-  import SheetHeader from '#lib/SheetHeader.svelte';
-  import { formatTrafficId } from '#lib/traffic-id.js';
   import { getMapInspector } from '../../map-inspector';
   import TargetActions from '../../TargetActions.svelte';
   import OwnAircraftButton from './OwnAircraftButton.svelte';
   import TrafficDetails from './TrafficDetails.svelte';
+  import TrafficHeader from './TrafficHeader.svelte';
 
   const app = getAppContext();
   const { aircraft, client, instruments, mapState, settings, traffic } = app;
@@ -28,13 +27,14 @@
 
 <MapSheet label={m.traffic_heading()} bind:size={inspector.size} onCoveredArea={inspector.setInset}>
   {#snippet header({ compact }: { compact: boolean })}
-    <SheetHeader
+    <TrafficHeader
+      id={trafficId}
+      target={mapState.selectedTraffic}
+      {locale}
       {compact}
-      back={canGoBackToList() ? { label: m.traffic_back(), onclick: goBackToList } : undefined}
+      onBack={canGoBackToList() ? goBackToList : undefined}
       onClose={returnToMap}
-    >
-      <h1>{formatTrafficId(trafficId)}</h1>
-    </SheetHeader>
+    />
   {/snippet}
   {#snippet actions()}
     <TargetActions
@@ -68,15 +68,3 @@
     />
   {/if}
 {/snippet}
-
-<style>
-  h1 {
-    flex: 1;
-    min-width: 0;
-    margin: 0;
-    overflow: hidden;
-    font: var(--text-row-label);
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-</style>

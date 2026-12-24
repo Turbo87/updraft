@@ -1,0 +1,90 @@
+<script lang="ts">
+  import type { Locale } from '#lib/protocol/generated/Locale.js';
+  import type { PublishedTrafficTarget } from '#lib/protocol/generated/PublishedTrafficTarget.js';
+
+  import { m } from '#lib/paraglide/messages.js';
+  import SheetHeader from '#lib/SheetHeader.svelte';
+  import { formatTrafficId } from '#lib/traffic-id.js';
+  import { formatTrafficType } from '../../nearby/[latitude]/[longitude]/nearby-traffic';
+  import FinPlate from './FinPlate.svelte';
+
+  type Props = {
+    id: string;
+    /** The target with its last values, or `undefined` while it is not available. */
+    target: PublishedTrafficTarget | undefined;
+    locale: Locale;
+    /** Shows only the plate and the first line, while the details are scrolled. */
+    compact: boolean;
+    /** Returns to the list. `undefined` hides the button. */
+    onBack: (() => void) | undefined;
+    onClose: () => void;
+  };
+
+  let { id, target, locale, compact, onBack, onClose }: Props = $props();
+
+  /** The title, and then the names for the second line. */
+  const [title, ...otherNames] = $derived.by(() => {
+    if (!target) return [formatTrafficId(id)];
+    let { competitionId, registration, pilot, aircraftModel } = target.identity;
+    // Without a competition ID, the plate shows the registration.
+    let otherRegistration = competitionId ? registration : undefined;
+    if (!pilot && !aircraftModel) {
+      return [aircraftTitle(target), otherRegistration ?? formatTrafficId(id)];
+    }
+    return [pilot, aircraftModel, otherRegistration].filter((name) => name !== undefined);
+  });
+
+  function aircraftTitle({ trafficType }: PublishedTrafficTarget): string {
+    if (trafficType === 'unknown') return m.unknown_aircraft({}, { locale });
+    return formatTrafficType(trafficType, locale);
+  }
+</script>
+
+<SheetHeader {compact} back={onBack && { label: m.traffic_back(), onclick: onBack }} {onClose}>
+  {#if target}
+    <div class={['plate', { compact }]}><FinPlate {target} /></div>
+  {/if}
+  <div class="identity">
+    <h1 class={{ long: title.length > 17 }}>{title}</h1>
+    {#if otherNames.length > 0 && !compact}
+      <p class="names">{otherNames.join(' · ')}</p>
+    {/if}
+  </div>
+</SheetHeader>
+
+<style>
+  .plate {
+    margin-inline-end: var(--space-2);
+  }
+
+  .plate.compact {
+    --fin-plate-height: 2.25rem;
+  }
+
+  .identity {
+    flex: 1;
+    min-width: 0;
+  }
+
+  h1,
+  p {
+    margin: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  h1 {
+    font: 700 1.3125rem / 1.2 var(--font-ui);
+  }
+
+  /* A smaller text shows more of a long name. */
+  h1.long {
+    font-size: 1.0625rem;
+  }
+
+  p {
+    color: var(--color-text-muted);
+    font: var(--text-row-detail);
+  }
+</style>

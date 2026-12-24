@@ -1,0 +1,144 @@
+import type { ComponentProps } from 'svelte';
+import type { TrafficIdentity } from '#lib/protocol/generated/TrafficIdentity.js';
+import type { TrafficType } from '#lib/protocol/generated/TrafficType.js';
+
+import { describe, expect, it, vi } from 'vitest';
+import { render } from 'vitest-browser-svelte';
+import { page } from 'vitest/browser';
+
+import '../../../../app.css';
+
+import { trafficTarget } from '#lib/traffic.fixture.js';
+import TrafficHeader from './TrafficHeader.svelte';
+
+const ID = 'DD1234';
+const competitionId = 'AB';
+const registration = 'D-1234';
+const pilot = 'Jane Doe';
+const aircraftModel = 'LS 8';
+const target = trafficTarget(ID, {
+  identity: { competitionId, registration, pilot, aircraftModel },
+});
+
+function renderHeader(props: Partial<ComponentProps<typeof TrafficHeader>> = {}) {
+  // `render()` has an option `target` of its own, so the props need the `props` option.
+  return render(TrafficHeader, {
+    props: {
+      id: ID,
+      target,
+      locale: 'en',
+      compact: false,
+      onBack: () => {},
+      onClose: () => {},
+      ...props,
+    },
+  });
+}
+
+function readHeader() {
+  let text = (selector: string) => document.querySelector(selector)?.textContent?.trim();
+  return { plate: text('.fin-plate'), title: text('h1'), names: text('.names') };
+}
+
+describe('TrafficHeader.svelte', () => {
+  it.each<[string, TrafficIdentity, ReturnType<typeof readHeader>]>([
+    [
+      'all names',
+      { competitionId, registration, pilot, aircraftModel },
+      { plate: 'AB', title: 'Jane Doe', names: 'LS 8 · D-1234' },
+    ],
+    [
+      'no pilot',
+      { competitionId, registration, aircraftModel },
+      { plate: 'AB', title: 'LS 8', names: 'D-1234' },
+    ],
+    [
+      'no competition ID',
+      { registration, pilot, aircraftModel },
+      { plate: 'D-1234', title: 'Jane Doe', names: 'LS 8' },
+    ],
+    [
+      'only a registration and a model',
+      { registration, aircraftModel },
+      { plate: 'D-1234', title: 'LS 8', names: undefined },
+    ],
+    [
+      'only a competition ID and a registration',
+      { competitionId, registration },
+      { plate: 'AB', title: 'Glider', names: 'D-1234' },
+    ],
+    ['only a competition ID', { competitionId }, { plate: 'AB', title: 'Glider', names: 'DD1234' }],
+    [
+      'only a registration',
+      { registration },
+      { plate: 'D-1234', title: 'Glider', names: 'DD1234' },
+    ],
+    ['no names', {}, { plate: '', title: 'Glider', names: 'DD1234' }],
+  ])('shows a target with %s', async (_, identity, expected) => {
+    await renderHeader({ target: { ...target, identity } });
+
+    expect(readHeader()).toEqual(expected);
+  });
+
+  it.each<[TrafficType, 'en' | 'de', string]>([
+    ['towPlane', 'de', 'Schleppflugzeug'],
+    ['unknown', 'en', 'Unknown aircraft'],
+    ['unknown', 'de', 'Unbekanntes Flugzeug'],
+  ])('names the type %s in %s', async (trafficType, locale, title) => {
+    await renderHeader({ target: trafficTarget(ID, { trafficType }), locale });
+
+    expect(readHeader().title).toBe(title);
+    expect(document.querySelector('.fin-plate .traffic-symbol')).not.toBeNull();
+  });
+
+  it('shows a random ID', async () => {
+    let id = 'random:ABC123';
+    await renderHeader({ id, target: trafficTarget(id) });
+
+    expect(readHeader()).toEqual({ plate: '', title: 'Glider', names: 'RANDOM ABC123' });
+  });
+
+  it('shows only the plate and the first line when compact', async () => {
+    await renderHeader({ compact: true });
+
+    expect(readHeader()).toEqual({ plate: 'AB', title: 'Jane Doe', names: undefined });
+  });
+
+  it('shows the ID without a target and then keeps its height', async () => {
+    let { container, rerender } = await renderHeader({ target: undefined });
+    expect(readHeader()).toEqual({ plate: undefined, title: 'DD1234', names: undefined });
+    let header = container.querySelector('header')!;
+    let height = header.clientHeight;
+
+    await rerender({ target });
+
+    expect(readHeader().title).toBe('Jane Doe');
+    expect(header.clientHeight).toBe(height);
+  });
+
+  it('keeps long names inside the header', async () => {
+    let identity = {
+      registration: 'D-KABCDEFGHIJK',
+      pilot: 'Maximiliane Musterfrau-Beispielmann',
+      aircraftModel: 'Schempp-Hirth Duo Discus XLT',
+    };
+    let { container } = await renderHeader({ target: { ...target, identity } });
+    container.style.width = '320px';
+
+    let header = container.querySelector('header')!;
+    expect(header.scrollWidth).toBe(header.clientWidth);
+    let titleWidth = container.querySelector('h1')!.clientWidth;
+    expect(titleWidth).toBeGreaterThan(80);
+  });
+
+  it('goes back and closes', async () => {
+    let onBack = vi.fn();
+    let onClose = vi.fn();
+    await renderHeader({ onBack, onClose });
+
+    await page.getByRole('button', { name: 'Back', exact: true }).click();
+    expect(onBack).toHaveBeenCalledOnce();
+    await page.getByRole('button', { name: 'Back to map' }).click();
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+});

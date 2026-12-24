@@ -69,10 +69,6 @@
     if (!target) return [];
     let { identity } = target;
     return [
-      [m.callsign_label(), identity.competitionId],
-      [m.registration_label(), identity.registration],
-      [m.aircraft_model_label(), identity.aircraftModel],
-      [m.pilot_label(), identity.pilot],
       [m.airfield_label(), identity.airfield],
       [m.frequency_label(), identity.frequency],
       [m.flarm_id_label(), identity.flarmId],

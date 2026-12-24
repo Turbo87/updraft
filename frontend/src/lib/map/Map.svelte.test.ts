@@ -1124,10 +1124,10 @@ it('logs the errors of a tile and of the style', async () => {
   let map = mapState.map!;
 
   map.jumpTo({ center: [1.5, 1.5], zoom: 6 });
-  // The bounds are inside one tile.
+  // The bounds are inside one tile. MapLibre loads the parents of a failed tile down to `minzoom`.
   let bounds: [number, number, number, number] = [1, 1, 2, 2];
   let tiles = ['failing://{z}/{x}/{y}'];
-  map.addSource('test', { type: 'vector', tiles, bounds, maxzoom: 6 });
+  map.addSource('test', { type: 'vector', tiles, bounds, minzoom: 6, maxzoom: 6 });
   map.addLayer({ id: 'test', type: 'line', source: 'test', 'source-layer': 'test' });
   await vi.waitFor(() => expect(warn).toHaveBeenCalledOnce(), MAP_WAIT_TIMEOUT);
   map.removeLayer('unknown');

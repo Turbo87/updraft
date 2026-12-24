@@ -1,11 +1,14 @@
 import type { ComponentProps } from 'svelte';
 import type { PublishedTrafficTarget } from '#lib/protocol/generated/PublishedTrafficTarget.js';
+import type { TrafficType } from '#lib/protocol/generated/TrafficType.js';
 
-import { expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 import { page } from 'vitest/browser';
 
 import { FakeClient } from '#lib/client/fake.js';
+import { gpsFixture, instrumentsFixture } from '#lib/instruments.fixture.js';
+import { trafficClimbColor } from '#lib/map/traffic.js';
 import { metricUnits } from '#lib/settings.fixture.js';
 import { TrafficStore } from '#lib/stores/traffic.svelte.js';
 import { trafficTarget } from '#lib/traffic.fixture.js';
@@ -125,6 +128,134 @@ it('keeps the last values of a target that leaves the traffic', async () => {
   } finally {
     vi.useRealTimers();
   }
+});
+
+describe('the altitude graph', () => {
+  let now = 1_000_000;
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['performance', 'setInterval', 'clearInterval'] });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  function receive(
+    traffic: TrafficStore,
+    seconds: number,
+    altitudeMslMeters: number | null,
+    overrides: Partial<PublishedTrafficTarget> = {},
+  ) {
+    let positionTimeMilliseconds = now + seconds * 1000;
+    let upserts = [{ ...target, altitudeMslMeters, positionTimeMilliseconds, ...overrides }];
+    traffic.apply({ topic: 'traffic', value: { type: 'delta', value: { upserts, removed: [] } } });
+  }
+
+  function receiveOwnship(traffic: TrafficStore, altitudeMeters: number) {
+    let gps = gpsFixture({ altitudeMeters });
+    traffic.apply({ topic: 'instruments', value: instrumentsFixture({ gps }) });
+  }
+
+  /** Returns the texts of the graph with `|` between them, or `undefined` without a graph. */
+  function readGraph(): string | undefined {
+    let texts = document.querySelectorAll('figure > :not(figcaption) span:not(.unit)');
+    if (!document.querySelector('figure')) return undefined;
+    return [...texts].map(({ textContent }) => textContent.trim()).join('|');
+  }
+
+  it('appears with the second altitude', async () => {
+    let traffic = createStore();
+    receive(traffic, 0, 1200);
+    await renderDetails({ traffic });
+    expect(readGraph()).toBeUndefined();
+
+    receive(traffic, 1, 1210);
+    await expect.poll(readGraph).toBe('1150|1250|1210m|90 s ago|60|30|now');
+    let caption = page.getByRole('figure', { name: 'Altitude in the last 2 minutes' });
+    await expect.element(caption).toBeInTheDocument();
+  });
+
+  it('shows the ownship while the line of the target does not become too flat', async () => {
+    let traffic = createStore();
+    receive(traffic, 0, 1200);
+    receiveOwnship(traffic, 1000);
+    receive(traffic, 1, 1210);
+    await renderDetails({ traffic });
+    expect(readGraph()).toContain('You');
+
+    vi.advanceTimersByTime(1000);
+    receiveOwnship(traffic, 500);
+    receive(traffic, 2, 1220);
+    await expect.poll(readGraph).not.toContain('You');
+  });
+
+  it('ends at the last contact of a target that left the traffic', async () => {
+    let traffic = createStore();
+    receive(traffic, 0, 1200);
+    receive(traffic, 1, 1210);
+    await renderDetails({ traffic });
+    let removed = { upserts: [], removed: [target.id] };
+    traffic.apply({ topic: 'traffic', value: { type: 'delta', value: removed } });
+
+    vi.advanceTimersByTime(59_000);
+    await expect.poll(readGraph).toContain('now');
+    vi.advanceTimersByTime(12 * 60_000);
+    await expect.poll(readGraph).toBe('1150|1250|1210m|13|12 min ago');
+    vi.advanceTimersByTime(48 * 60_000);
+    await expect.poll(readGraph).toBe('1150|1250|1210m|1 h ago');
+  });
+
+  it('hides the name of the ownship when its altitude is more than 20 seconds old', async () => {
+    let traffic = createStore();
+    receive(traffic, 0, 1200);
+    receiveOwnship(traffic, 1100);
+    receive(traffic, 20, 1210);
+    await renderDetails({ traffic });
+    expect(readGraph()).toContain('You');
+
+    receive(traffic, 21, 1210);
+    await expect.poll(readGraph).not.toContain('You');
+    expect(document.querySelector('path.ownship')).not.toBeNull();
+  });
+
+  it('marks the last altitude as stale when new reports have no altitude', async () => {
+    let traffic = createStore();
+    receive(traffic, 0, 1200);
+    receive(traffic, 1, 1210);
+    await renderDetails({ traffic });
+    let isStale = () => document.querySelector('figure circle')!.classList.contains('stale');
+    expect(isStale()).toBe(false);
+
+    receive(traffic, 2, null);
+    await expect.poll(isStale).toBe(true);
+  });
+
+  it('has climb colors only for traffic that climbs in thermals', async () => {
+    let colors = async (trafficType: TrafficType) => {
+      let traffic = createStore();
+      for (let seconds of [0, 10, 20])
+        receive(traffic, seconds, 1200 + 3 * seconds, { trafficType });
+      let { unmount } = await renderDetails({ traffic });
+      let stops = [...document.querySelectorAll('figure stop')];
+      let colors = new Set(stops.map((stop) => stop.getAttribute('stop-color')));
+      await unmount();
+      return [...colors];
+    };
+
+    expect(await colors('glider')).toEqual([trafficClimbColor(3)]);
+    expect(await colors('towPlane')).toEqual([trafficClimbColor(0)]);
+  });
+
+  it('is empty after a seek', async () => {
+    let traffic = createStore();
+    receive(traffic, 100, 1200);
+    receive(traffic, 101, 1210);
+    await renderDetails({ traffic });
+    expect(readGraph()).toBeDefined();
+
+    traffic.clearTrails();
+    receive(traffic, 50, 1100);
+    await expect.poll(readGraph).toBeUndefined();
+  });
 });
 
 it('shows no values without a target', async () => {

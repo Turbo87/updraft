@@ -8,10 +8,14 @@
 
   import { onMount } from 'svelte';
 
+  import { HISTORY_MILLISECONDS } from '#lib/map/traffic-trail.js';
+  import { climbsInThermals } from '#lib/map/traffic.js';
   import { m } from '#lib/paraglide/messages.js';
   import SwitchRow from '#lib/SwitchRow.svelte';
   import { formatTrafficId } from '#lib/traffic-id.js';
+  import AltitudeGraph from './AltitudeGraph.svelte';
   import { PositionAge } from './position-age.svelte';
+  import { TargetAltitudes } from './target-altitudes.svelte';
   import { TerrainElevation } from './terrain-elevation.svelte';
   import TrafficValues from './TrafficValues.svelte';
 
@@ -51,10 +55,24 @@
    * this must not be a proxy.
    */
   let target = $state.raw<PublishedTrafficTarget>();
-  const available = $derived(traffic.current.has(id));
+  const stale = $derived(target?.stale || !traffic.current.has(id));
   const inputs = { traffic: () => traffic, target: () => target };
   const positionAge = new PositionAge(inputs);
+  const targetAltitudes = new TargetAltitudes();
   const terrainElevation = new TerrainElevation({ client: () => client, ...inputs });
+
+  /** The values of the altitude graph, or `undefined` with fewer than two altitudes in its time. */
+  const graph = $derived.by(() => {
+    if (!target) return undefined;
+    let { old, seconds } = positionAge;
+    // The graph ends now, or at the last contact of an old target.
+    let end = target.positionTimeMilliseconds + (old ? 0 : seconds * 1000);
+    let start = end - HISTORY_MILLISECONDS;
+    let altitudes = targetAltitudes.current.filter(({ milliseconds }) => milliseconds >= start);
+    return altitudes.length < 2
+      ? undefined
+      : { altitudes, end, lostSeconds: old ? seconds : null, colored: climbsInThermals(target) };
+  });
 
   $effect.pre(() => {
     selected = target;
@@ -65,10 +83,12 @@
     currentTargets: ReadonlyMap<string, PublishedTrafficTarget>,
   ) {
     target = currentTargets.get(id) ?? target;
+    targetAltitudes.update(traffic.trails, id);
   }
 
   onMount(() => {
     target = traffic.current.get(id);
+    targetAltitudes.update(traffic.trails, id);
     let unsubscribe = traffic.subscribe(handleTrafficUpdate);
     return () => {
       unsubscribe();
@@ -83,6 +103,17 @@
   {:else if !target}
     <p>{m.traffic_not_found()}</p>
   {:else}
+    {#if graph}
+      <div class="graph">
+        <!-- The store changes the array of the ownship. The graph reads it again with each new end. -->
+        <AltitudeGraph
+          {...graph}
+          ownship={traffic.trails.ownshipAltitudes}
+          stale={stale || target.altitudeMslMeters === null}
+          altitudeUnit={units.altitude}
+        />
+      </div>
+    {/if}
     {let { frequency } = $derived(target.identity)}
     {#if frequency}
       <dl class="frequency">
@@ -96,7 +127,7 @@
     <TrafficValues
       {target}
       terrainElevation={terrainElevation.meters}
-      stale={target.stale || !available}
+      {stale}
       old={positionAge.old}
       {units}
       {climbAverageMethod}
@@ -133,6 +164,12 @@
     flex-direction: column;
     gap: var(--space-2);
     padding: var(--space-3) var(--space-4) var(--space-6);
+  }
+
+  /* The graph starts at the edge of the sheet. */
+  .graph {
+    --altitude-graph-height: min(11.25rem, 23vh);
+    margin-inline: calc(-1 * var(--space-4));
   }
 
   p,

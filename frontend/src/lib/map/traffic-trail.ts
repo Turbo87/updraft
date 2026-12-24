@@ -15,7 +15,7 @@ const MAX_TRAILS = 50;
 const TRAIL_MILLISECONDS = 3 * 60 * 1000;
 
 /** The time that the history of a target covers before its last position. */
-const HISTORY_MILLISECONDS = 10 * 60 * 1000;
+export const HISTORY_MILLISECONDS = 10 * 60 * 1000;
 
 /**
  * The time that the history of the ownship covers. It includes the history of a target that the
@@ -30,7 +30,7 @@ const OWNSHIP_INTERVAL_MILLISECONDS = 1000;
  * A longer time between two positions is a gap in the trail. A glider flies a
  * circle in 20 to 30 seconds, so a longer line would cut across the circle.
  */
-const MAX_LINE_MILLISECONDS = 20 * 1000;
+export const MAX_LINE_MILLISECONDS = 20 * 1000;
 
 /** Each step of the fade and of the climb starts a new line, so fewer steps make fewer lines. */
 const FADE_STEPS = 12;

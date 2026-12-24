@@ -109,13 +109,17 @@ const CLIMB_MIN_ZOOM = 10;
 /** The traffic types that can climb in thermals. */
 const THERMAL_TRAFFIC_TYPES: TrafficType[] = ['unknown', 'glider', 'hangGlider', 'paraglider'];
 
+export function climbsInThermals({ trafficType }: PublishedTrafficTarget): boolean {
+  return THERMAL_TRAFFIC_TYPES.includes(trafficType);
+}
+
 /**
  * Returns the climb estimates of a traffic target, in m/s.
  *
  * Only traffic that can climb in thermals has estimates. A stale target gives `null`.
  */
 export function thermalClimb(target: PublishedTrafficTarget): ClimbEstimates | null {
-  if (target.stale || !THERMAL_TRAFFIC_TYPES.includes(target.trafficType)) return null;
+  if (target.stale || !climbsInThermals(target)) return null;
   return target.climb ?? null;
 }
 

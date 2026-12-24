@@ -2,7 +2,7 @@ use anyhow::{Context, Result};
 use serde::Deserialize;
 use time::PrimitiveDateTime;
 use time::macros::format_description;
-use updraft_core::{OgnReport, RadioId, UtcInstant};
+use updraft_core::{OgnReport, UtcInstant};
 use updraft_geo::LatLon;
 use updraft_units::{Angle, Length, MslAltitude, Speed};
 
@@ -46,7 +46,7 @@ impl Location {
         }
         let name = self.name.map(|name| name.trim().to_owned());
         Some(OgnReport {
-            radio_id: RadioId::try_from(self.id.as_str()).ok()?,
+            radio_id: self.id.parse().ok()?,
             name: name.filter(|name| !name.is_empty()),
             utc: UtcInstant::from_unix_milliseconds(self.time.saturating_mul(1_000)),
             position: LatLon::from_degrees(self.latitude, self.longitude),

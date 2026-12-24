@@ -502,7 +502,7 @@ fn identity_of_an_aircraft_can_change() {
         assert_eq!(change_ask_21(&mut core, change), expected);
     }
 
-    let [first, second] = ["DD0021", "3E0021"].map(|id| assert_ok!(RadioId::try_from(id)));
+    let [first, second] = ["DD0021", "3E0021"].map(|id| assert_ok!(id.parse::<RadioId>()));
     for (change, radio_ids) in [
         (AircraftChange::AddRadioId { radio_id: first }, vec![first]),
         (
@@ -538,10 +538,10 @@ fn type_name_of_the_preset_is_not_stored() {
 #[test]
 fn unchanged_identity_has_no_effects() {
     let mut core = core_with(fleet());
-    let radio_id = assert_ok!(RadioId::try_from("DD0021"));
+    let radio_id = assert_ok!("DD0021".parse::<RadioId>());
     change_ask_21(&mut core, AircraftChange::AddRadioId { radio_id });
 
-    let unknown = assert_ok!(RadioId::try_from("3E0021"));
+    let unknown = assert_ok!("3E0021".parse::<RadioId>());
     for change in [
         AircraftChange::Registration {
             registration: "D-0021".into(),

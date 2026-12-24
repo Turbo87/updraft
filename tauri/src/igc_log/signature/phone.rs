@@ -68,7 +68,7 @@ impl<R: Runtime> Keystore for PhoneKeystore<R> {
         let ids = aliases
             .iter()
             .filter_map(|it| it.strip_prefix(ALIAS_PREFIX));
-        Ok(ids.filter_map(|id| id.try_into().ok()).collect())
+        Ok(ids.filter_map(|id| id.parse().ok()).collect())
     }
 
     fn delete(&self, id: &IgcKeyId) -> anyhow::Result<()> {

@@ -514,7 +514,7 @@ impl Worker {
         };
         let stored = String::from_utf8_lossy(&stored);
         let mut lines = stored.lines();
-        let id = lines.next().and_then(|id| id.try_into().ok());
+        let id = lines.next().and_then(|id| id.parse().ok());
         Ok(id.zip(lines.next().map(str::to_owned)))
     }
 

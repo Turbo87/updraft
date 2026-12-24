@@ -4,13 +4,7 @@ import type { TrafficAlarmLevel } from '#lib/protocol/generated/TrafficAlarmLeve
 import type { TrafficType } from '#lib/protocol/generated/TrafficType.js';
 
 import { m } from '#lib/paraglide/messages.js';
-
-export function formatTrafficId(id: string): string {
-  let separator = id.indexOf(':');
-  return separator === -1
-    ? id
-    : `${id.slice(0, separator).toUpperCase()} ${id.slice(separator + 1)}`;
-}
+import { formatTrafficId } from '#lib/traffic-id.js';
 
 /**
  * Names a traffic target by its callsign and its registration.

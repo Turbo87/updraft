@@ -1,17 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { trafficTarget } from '#lib/traffic.fixture.js';
-import {
-  formatTrafficAlarmLevel,
-  formatTrafficId,
-  formatTrafficName,
-  formatTrafficType,
-} from './nearby-traffic';
-
-it('formats a canonical traffic ID for display', () => {
-  expect(formatTrafficId('ABC123')).toBe('ABC123');
-  expect(formatTrafficId('random:ABC123')).toBe('RANDOM ABC123');
-});
+import { formatTrafficAlarmLevel, formatTrafficName, formatTrafficType } from './nearby-traffic';
 
 it('formats a traffic type for the selected locale', () => {
   expect(formatTrafficType('towPlane', 'en')).toBe('Tow plane');

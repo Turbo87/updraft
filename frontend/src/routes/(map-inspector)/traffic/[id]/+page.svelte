@@ -7,8 +7,8 @@
   import { m } from '#lib/paraglide/messages.js';
   import { getLocale } from '#lib/paraglide/runtime.js';
   import SheetHeader from '#lib/SheetHeader.svelte';
+  import { formatTrafficId } from '#lib/traffic-id.js';
   import { getMapInspector } from '../../map-inspector';
-  import { formatTrafficId } from '../../nearby/[latitude]/[longitude]/nearby-traffic';
   import TargetActions from '../../TargetActions.svelte';
   import OwnAircraftButton from './OwnAircraftButton.svelte';
   import TrafficDetails from './TrafficDetails.svelte';

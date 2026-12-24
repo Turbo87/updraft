@@ -1,5 +1,6 @@
 mod climb;
 mod correction;
+mod identity;
 mod ogn;
 pub mod reference;
 mod velocity;
@@ -12,6 +13,7 @@ use crate::{ExternalDeviceId, RadioId, UtcInstant};
 pub use climb::TrafficMotion;
 use climb::{ClimbSource, TrafficClimb};
 pub use correction::FlarmCorrection;
+pub use identity::TrafficIdentity;
 pub use ogn::OgnReport;
 use serde::Serialize;
 use std::collections::btree_map::Entry;
@@ -533,15 +535,25 @@ impl TrafficState {
         Some((self.publish(stored, database, at), at))
     }
 
+    /// Returns the identity of a target, also when the core has no position of it.
+    fn identity(&self, id: TrafficTargetId, database: &FlarmnetDatabase) -> TrafficIdentity {
+        let broadcast = self.broadcast_identities.get(&id);
+        let address = id.radio_id().map(RadioId::address);
+        let record = address.and_then(|address| database.lookup(address));
+        TrafficIdentity::new(broadcast, record, self.ogn_names.get(&id))
+    }
+
     fn publish(
         &self,
         stored: &StoredTrafficTarget,
         database: &FlarmnetDatabase,
         at: Timestamp,
     ) -> PublishedTrafficTarget {
-        let identity = self.broadcast_identities.get(&stored.target.id);
+        let id = stored.target.id;
+        let broadcast_identity = self.broadcast_identities.get(&id);
         PublishedTrafficTarget {
-            ogn_name: self.ogn_names.get(&stored.target.id).cloned(),
+            ogn_name: self.ogn_names.get(&id).cloned(),
+            identity: self.identity(id, database),
             source: match stored.ogn_utc {
                 Some(_) => TrafficSource::Ogn,
                 None => TrafficSource::Direct,
@@ -549,7 +561,7 @@ impl TrafficState {
             position_age_seconds: stored.position_age(at).as_secs(),
             position_time_milliseconds: stored.position_time_milliseconds(),
             old: stored.old_minutes.is_some(),
-            ..stored.target.publish(database, identity)
+            ..stored.target.publish(database, broadcast_identity)
         }
     }
 
@@ -605,7 +617,7 @@ impl TrafficChanges {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct FlarmBroadcastIdentity {
@@ -625,12 +637,7 @@ pub struct FlarmBroadcastIdentity {
 
 impl FlarmBroadcastIdentity {
     fn new(identity: PflamIdentity) -> Option<Self> {
-        let mut result = Self {
-            registration: None,
-            pilot_name: None,
-            aircraft_type: None,
-            callsign: None,
-        };
+        let mut result = Self::default();
         result.update(identity).then_some(result)
     }
 
@@ -674,6 +681,7 @@ pub struct PublishedTrafficTarget {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts", ts(optional))]
     pub ogn_name: Option<String>,
+    pub identity: TrafficIdentity,
     pub id: String,
     pub source: TrafficSource,
     pub position: LatLon,
@@ -720,6 +728,7 @@ impl From<TrafficTarget> for PublishedTrafficTarget {
             broadcast_identity: None,
             flarmnet: None,
             ogn_name: None,
+            identity: TrafficIdentity::default(),
             id: target.id.to_string(),
             source: TrafficSource::Direct,
             position: LatLon {

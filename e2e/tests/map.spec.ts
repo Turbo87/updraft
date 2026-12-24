@@ -65,6 +65,7 @@ const POSITION_C: GpsInstruments = {
 
 const TRAFFIC_A: PublishedTrafficTarget = {
   id: '000001',
+  identity: {},
   source: 'direct',
   position: { latitudeDegrees: 50.823, longitudeDegrees: 6.186 },
   altitudeMslMeters: 400,
@@ -79,6 +80,7 @@ const TRAFFIC_A: PublishedTrafficTarget = {
 
 const TRAFFIC_B: PublishedTrafficTarget = {
   id: '000002',
+  identity: {},
   source: 'direct',
   position: { latitudeDegrees: 50.823, longitudeDegrees: 6.186 },
   altitudeMslMeters: 500,

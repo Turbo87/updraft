@@ -99,8 +99,8 @@ pub use topic::{
 };
 pub use traffic::{
     FlarmBroadcastIdentity, OgnReport, PublishedTrafficTarget, TrafficAlarmLevel, TrafficChanges,
-    TrafficDelta, TrafficSource, TrafficState, TrafficTarget, TrafficTargetId, TrafficTargetIdType,
-    TrafficType, TrafficUpdate, target_from_pflaa,
+    TrafficDelta, TrafficIdentity, TrafficSource, TrafficState, TrafficTarget, TrafficTargetId,
+    TrafficTargetIdType, TrafficType, TrafficUpdate, target_from_pflaa,
 };
 pub use trail_length::{InvalidTrailLength, TrailLength};
 pub use values_of_the_day::ValuesOfTheDay;

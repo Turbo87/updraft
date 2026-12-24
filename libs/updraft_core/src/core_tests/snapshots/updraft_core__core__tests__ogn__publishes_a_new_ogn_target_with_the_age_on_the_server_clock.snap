@@ -4,6 +4,9 @@ expression: "upserts[0]"
 ---
 {
   "ognName": "AB",
+  "identity": {
+    "competitionId": "AB"
+  },
   "id": "ABC123",
   "source": "ogn",
   "position": {

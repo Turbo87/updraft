@@ -9,6 +9,7 @@ expression: topic
     "value": {
       "upserts": [
         {
+          "identity": {},
           "id": "ABC123",
           "source": "direct",
           "position": {

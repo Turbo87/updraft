@@ -4,6 +4,7 @@ import type { FlarmBroadcastIdentity } from "./FlarmBroadcastIdentity";
 import type { FlarmnetRecord } from "./FlarmnetRecord";
 import type { LatLon } from "./LatLon";
 import type { TrafficAlarmLevel } from "./TrafficAlarmLevel";
+import type { TrafficIdentity } from "./TrafficIdentity";
 import type { TrafficSource } from "./TrafficSource";
 import type { TrafficType } from "./TrafficType";
 
@@ -11,7 +12,7 @@ export type PublishedTrafficTarget = { broadcastIdentity?: FlarmBroadcastIdentit
 /**
  * The name from OGN, which is usually the competition ID.
  */
-ognName?: string, id: string, source: TrafficSource, position: LatLon, altitudeMslMeters: number | null, climb?: ClimbEstimates, trafficType: TrafficType, trackDegrees: number | null, alarmLevel: TrafficAlarmLevel, stale: boolean, 
+ognName?: string, identity: TrafficIdentity, id: string, source: TrafficSource, position: LatLon, altitudeMslMeters: number | null, climb?: ClimbEstimates, trafficType: TrafficType, trackDegrees: number | null, alarmLevel: TrafficAlarmLevel, stale: boolean, 
 /**
  * Whether the position is at least 60 seconds old. An old target is also stale.
  */

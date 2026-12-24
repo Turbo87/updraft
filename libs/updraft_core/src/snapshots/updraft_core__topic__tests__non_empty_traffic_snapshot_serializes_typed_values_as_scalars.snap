@@ -8,6 +8,7 @@ expression: topic
     "type": "snapshot",
     "value": [
       {
+        "identity": {},
         "id": "ABC123",
         "source": "direct",
         "position": {

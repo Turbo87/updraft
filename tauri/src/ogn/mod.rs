@@ -2,6 +2,7 @@
 
 mod area;
 mod response;
+pub mod status;
 
 use crate::connectivity::NetworkState;
 use crate::driver::DriverHandle;
@@ -9,9 +10,11 @@ use crate::modes::NormalMode;
 use anyhow::{Context, Result};
 use area::{RequestArea, request_areas};
 use response::{parse_reports, server_utc};
+use status::{OgnStatus, OgnSubscriptions, PauseReason, RequestState, Success, error_text};
 use std::sync::Arc;
 use std::time::Duration;
 use tauri::Manager as _;
+use time::OffsetDateTime;
 use tokio::sync::watch;
 use tokio::time::Instant;
 use updraft_core::{LatLon, OgnTraffic, Topic};
@@ -30,15 +33,17 @@ pub fn set_up<R: tauri::Runtime>(
     network: watch::Receiver<NetworkState>,
 ) {
     let service = Arc::new(OgnService::default());
+    app.manage(OgnSubscriptions::new(service.status.subscribe()));
     app.manage(service.clone());
     service.start(driver, network);
 }
 
-/// The inputs from the app that select the area and the rate of the requests.
+/// The status of the requests, and the inputs from the app that select their area and rate.
 pub struct OgnService {
     url: String,
     viewport: watch::Sender<Option<BoundingBox>>,
     foreground: watch::Sender<bool>,
+    status: watch::Sender<OgnStatus>,
 }
 
 impl Default for OgnService {
@@ -47,6 +52,7 @@ impl Default for OgnService {
             url: LOCATIONS_URL.into(),
             viewport: watch::Sender::new(None),
             foreground: watch::Sender::new(true),
+            status: watch::Sender::default(),
         }
     }
 }
@@ -87,10 +93,14 @@ impl OgnService {
         loop {
             let areas = conditions.wait(last_request).await;
             last_request = Some(Instant::now());
-            let mut failed = false;
+            let mut reports = 0;
+            let mut failure = None;
             for area in areas {
                 match self.request(&client, area).await {
-                    Ok(traffic) => driver.send(traffic).await?,
+                    Ok(traffic) => {
+                        reports += traffic.reports.len();
+                        driver.send(traffic).await?;
+                    }
                     Err(error) => {
                         // Mobile coverage drops often in flight, so only the first failure is a
                         // warning.
@@ -100,15 +110,25 @@ impl OgnService {
                             tracing::warn!(?error, "Could not request OGN traffic");
                         }
                         failing = true;
-                        failed = true;
+                        failure.get_or_insert_with(|| error_text(error));
                     }
                 }
             }
             // One area can fail again and again while the other one works.
-            if failing && !failed {
+            if failing && failure.is_none() {
                 tracing::info!("OGN traffic is available again");
                 failing = false;
             }
+            self.status.send_modify(|status| match failure {
+                Some(error) => status.state = RequestState::Failing { error },
+                None => {
+                    status.state = RequestState::Working;
+                    status.last_success = Some(Success {
+                        unix_milliseconds: OffsetDateTime::now_utc().unix_timestamp() * 1000,
+                        reports,
+                    });
+                }
+            });
         }
     }
 
@@ -137,6 +157,7 @@ impl OgnService {
             viewport: self.viewport.subscribe(),
             ownship,
             foreground: self.foreground.subscribe(),
+            status: self.status.clone(),
         }
     }
 
@@ -163,27 +184,38 @@ struct RequestConditions {
     viewport: watch::Receiver<Option<BoundingBox>>,
     ownship: watch::Receiver<Option<LatLon>>,
     foreground: watch::Receiver<bool>,
+    status: watch::Sender<OgnStatus>,
 }
 
 impl RequestConditions {
     /// Waits until the next request is due and returns its areas, which are never empty.
     ///
     /// This also waits while OGN traffic is off, while the network is unavailable, and while
-    /// no area is known.
+    /// no area is known. The status shows the reason for such a pause, and its end.
     async fn wait(&mut self, last_request: Option<Instant>) -> Vec<RequestArea> {
         loop {
             let viewport = *self.viewport.borrow_and_update();
             let ownship = *self.ownship.borrow_and_update();
             let areas = request_areas(viewport, ownship);
+            let enabled = *self.enabled.borrow_and_update();
             let online = *self.network.borrow_and_update() != NetworkState::Unavailable;
-            let possible = *self.enabled.borrow_and_update() && online && !areas.is_empty();
+            let pause = if !enabled {
+                Some(PauseReason::Disabled)
+            } else if !online {
+                Some(PauseReason::NoNetwork)
+            } else if areas.is_empty() {
+                Some(PauseReason::NoArea)
+            } else {
+                None
+            };
+            self.publish_pause(pause);
             let interval = match *self.foreground.borrow_and_update() {
                 true => FOREGROUND_INTERVAL,
                 false => BACKGROUND_INTERVAL,
             };
             let due = last_request.map_or_else(Instant::now, |last| last + interval);
             tokio::select! {
-                _ = tokio::time::sleep_until(due), if possible => return areas,
+                _ = tokio::time::sleep_until(due), if pause.is_none() => return areas,
                 Ok(()) = self.viewport.changed() => {}
                 Ok(()) = self.ownship.changed() => {}
                 Ok(()) = self.network.changed() => {}
@@ -191,6 +223,23 @@ impl RequestConditions {
                 Ok(()) = self.foreground.changed() => {}
             }
         }
+    }
+
+    /// Shows the pause in the status, or its end. Without a pause, the result of the last request
+    /// cycle stays.
+    fn publish_pause(&self, pause: Option<PauseReason>) {
+        self.status.send_if_modified(|status| {
+            let state = match pause {
+                Some(reason) => RequestState::Paused { reason },
+                None if matches!(status.state, RequestState::Paused { .. }) => {
+                    RequestState::Waiting
+                }
+                None => return false,
+            };
+            let changed = status.state != state;
+            status.state = state;
+            changed
+        });
     }
 }
 

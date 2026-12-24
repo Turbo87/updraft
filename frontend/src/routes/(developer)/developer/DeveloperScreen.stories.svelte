@@ -7,7 +7,15 @@
     title: 'Screens/Developer',
     component: DeveloperScreen,
     parameters: { layout: 'fullscreen' },
-    args: { settings: settingsFixture(), canDisable: true, changeSetting: async () => {} },
+    args: {
+      settings: settingsFixture(),
+      ognStatus: {
+        state: { type: 'working' },
+        lastSuccess: { unixMilliseconds: Date.now() - 2_000, reports: 142 },
+      },
+      canDisable: true,
+      changeSetting: async () => {},
+    },
   });
 </script>
 

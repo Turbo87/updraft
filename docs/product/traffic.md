@@ -238,6 +238,7 @@ rejects a response without a valid `Date` header, because the position ages need
 time. It skips reports without a valid address or position. After a failed request, the known
 targets stay and become older. The shell logs the first failure as a warning and does not
 notify the pilot. The failure ends when the requests for all boxes succeed.
+The [Developer page](settings.md#ogn-requests) shows whether the requests work.
 
 The About page credits the Open Glider Network and WeGlide.
 

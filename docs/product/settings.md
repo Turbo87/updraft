@@ -428,6 +428,26 @@ The map options do not need the debug panel. They also apply in the
 - **Continuous redraw:** The map draws frame after frame, also when nothing changes. The
   page warns that this uses more battery.
 
+### OGN requests
+
+A map without OGN traffic can have many causes. The section **OGN traffic** shows whether the
+[requests](traffic.md#ogn-requests) are the cause:
+
+- **State:** The requests are paused, wait for a response, work, or fail. For a pause, the
+  page shows the first reason that applies: OGN traffic is turned off, no network is
+  available, or the app knows no area. After a pause, the page shows that the app waits for a
+  response, because an earlier success does not prove that the requests work again.
+- **Last response:** The age of the last success. It stays visible during a pause and during
+  failures.
+- **Reports:** The number of usable reports in the last success. Zero normally means
+  that no glider is in the requested area.
+- **Error:** The error text while the requests fail. The text is in English and does not
+  contain the URL, because the URL shows the approximate position of the aircraft.
+
+A request cycle has one request for each [box](traffic.md#ogn-requests), so one or two. The
+page shows one combined state. A cycle fails if one of its requests fails, and the page shows
+the first error. The number of reports is the sum of its requests.
+
 ### Debug recordings
 
 The Developer page also links to the debug recordings at `/debug-recordings`. That page

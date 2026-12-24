@@ -230,6 +230,15 @@ describe.each([
     { activeFile: '2026-12-09T14-03-27Z.pcapng.gz', lastError: null },
   ],
   [
+    'subscribeOgnStatus',
+    'subscribe_ogn_status',
+    'unsubscribe_ogn_status',
+    {
+      state: { type: 'working' },
+      lastSuccess: { unixMilliseconds: 1_797_626_740_000, reports: 3 },
+    },
+  ],
+  [
     'subscribeIgcLogStatus',
     'subscribe_igc_log_status',
     'unsubscribe_igc_log_status',

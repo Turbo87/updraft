@@ -418,7 +418,8 @@ A removed target remains in that result as unavailable. A later update
 for the same ID restores it. `/traffic/[id]` opens in the
 [map inspector](map-inspector.md#navigation-between-results-and-details). It supports
 direct visits and the same live or unavailable behavior. A target that is not in the
-traffic when the details open shows "Traffic not found".
+traffic when the details open shows "Traffic not found". When a replay ends, the details show
+the live target with the same ID, or "Traffic not found".
 
 Each traffic row in the map inspection shows the callsign and the registration,
 from the same sources as the details. Without both, the row shows the FLARM

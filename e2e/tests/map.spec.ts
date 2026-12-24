@@ -1615,6 +1615,18 @@ test('updates and retains traffic details', async ({ page, app }) => {
   await expect(page.getByText('50.82300° N, 6.18600° E')).toBeVisible();
 });
 
+test('forgets the open traffic target of a replay when the replay ends', async ({ page, app }) => {
+  await app.open(`/traffic/${TRAFFIC_A.id}`);
+  await app.emitTraffic({ type: 'snapshot', value: [TRAFFIC_A] });
+  await expect(page.getByText('Fresh', { exact: true })).toBeVisible();
+
+  await app.emitMode([{ topic: 'replay', value: null }]);
+  await expect(page.getByText('Traffic not found.')).toBeVisible();
+
+  await app.emitTraffic({ type: 'snapshot', value: [TRAFFIC_A] });
+  await expect(page.getByText('Fresh', { exact: true })).toBeVisible();
+});
+
 test('marks a traffic target as the own aircraft in its details', async ({ page, app }) => {
   let fleet = fleetFixture();
   let [ls8] = fleet.aircraft;

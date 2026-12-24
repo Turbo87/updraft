@@ -1588,7 +1588,7 @@ test('shows complete traffic details on direct visits and reloads', async ({ pag
   await expect(details.getByRole('button', { name: 'Back', exact: true })).not.toBeAttached();
   await expect(details).toMatchAriaSnapshot(`
     - region "Traffic":
-      - text: Distance 0.0 km Bearing 000 ° Alarm level None
+      - text: Distance 0.0 km Bearing 000 °
       - heading "Target" [level=2]
       - term: ID
       - definition: "000001"
@@ -1625,7 +1625,6 @@ test('updates and retains traffic details', async ({ page, app }) => {
     position: POSITION_B.position,
     altitudeMslMeters: null,
     trackDegrees: null,
-    alarmLevel: 'important' as const,
     stale: true,
   };
   await app.emitTraffic({
@@ -1636,7 +1635,6 @@ test('updates and retains traffic details', async ({ page, app }) => {
   await expect(page.getByText('0.1 km', { exact: true })).toBeVisible();
   await expect(page.getByText('032', { exact: true })).toBeVisible();
   await expect(page.getByText('Stale', { exact: true })).toBeVisible();
-  await expect(page.getByText('Important', { exact: true })).toBeVisible();
   await expect(page.getByText('—', { exact: true })).toHaveCount(7);
 
   await app.emitInstruments(POSITION_C);
@@ -1647,6 +1645,7 @@ test('updates and retains traffic details', async ({ page, app }) => {
     value: { upserts: [], removed: [TRAFFIC_A.id] },
   });
   await expect(page.getByText('Unavailable', { exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Glider');
   await expect(page.getByText('50.82400° N, 6.18700° E')).toBeVisible();
   // The map keeps the mark at the last position, but not the symbol.
   await expect.poll(() => readTrafficIdsAt(page, POSITION_B.position)).toEqual([]);

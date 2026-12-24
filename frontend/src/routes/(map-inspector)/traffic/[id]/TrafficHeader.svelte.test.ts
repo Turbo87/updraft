@@ -1,5 +1,6 @@
 import type { ComponentProps } from 'svelte';
 import type { PublishedTrafficTarget } from '#lib/protocol/generated/PublishedTrafficTarget.js';
+import type { TrafficAlarmLevel } from '#lib/protocol/generated/TrafficAlarmLevel.js';
 import type { TrafficIdentity } from '#lib/protocol/generated/TrafficIdentity.js';
 import type { TrafficType } from '#lib/protocol/generated/TrafficType.js';
 
@@ -48,6 +49,10 @@ function renderHeader(props: Partial<ComponentProps<typeof TrafficHeader>> = {})
 function readHeader() {
   let text = (selector: string) => document.querySelector(selector)?.textContent?.trim();
   return { plate: text('.fin-plate'), title: text('h1'), names: text('.names') };
+}
+
+function plateSurface(): string {
+  return getComputedStyle(document.querySelector('.fin-plate')!, '::before').backgroundColor;
 }
 
 describe('TrafficHeader.svelte', () => {
@@ -200,5 +205,38 @@ describe('TrafficHeader.svelte', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it.each<[TrafficAlarmLevel, string]>([
+    ['low', 'Alarm level Low'],
+    ['important', 'Alarm level Important'],
+    ['urgent', 'Alarm level Urgent'],
+  ])('colors the plate for the warning level %s', async (alarmLevel, label) => {
+    let { rerender } = await renderHeader();
+    let surface = plateSurface();
+
+    await rerender({ target: { ...target, alarmLevel } });
+    await expect.element(page.getByText(label)).toBeInTheDocument();
+    let warningSurface = plateSurface();
+    expect(warningSurface).not.toBe(surface);
+    expect(document.querySelector('.receiver')).not.toBeNull();
+
+    await rerender({ compact: true });
+    await expect.element(page.getByText(label)).toBeInTheDocument();
+    expect(plateSurface()).toBe(warningSurface);
+  });
+
+  it.each<[string, Partial<PublishedTrafficTarget>, boolean]>([
+    ['with an unknown alarm level', { alarmLevel: 'unknown' }, true],
+    ['that left the traffic', { alarmLevel: 'urgent' }, false],
+  ])('shows no warning for a target %s', async (_, overrides, available) => {
+    let { rerender } = await renderHeader();
+    let surface = plateSurface();
+
+    let changed = { ...target, ...overrides };
+    await rerender({ target: changed, traffic: available ? createStore(changed) : createStore() });
+
+    expect(plateSurface()).toBe(surface);
+    await expect.element(page.getByText('Alarm level')).not.toBeInTheDocument();
   });
 });

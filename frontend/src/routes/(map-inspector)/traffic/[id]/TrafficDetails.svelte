@@ -2,7 +2,6 @@
   import type { Snippet } from 'svelte';
   import type { Locale } from '#lib/protocol/generated/Locale.js';
   import type { PublishedTrafficTarget } from '#lib/protocol/generated/PublishedTrafficTarget.js';
-  import type { TrafficAlarmLevel } from '#lib/protocol/generated/TrafficAlarmLevel.js';
   import type { TrafficUpdate } from '#lib/protocol/generated/TrafficUpdate.js';
   import type { UnitSettings } from '#lib/protocol/generated/UnitSettings.js';
   import type { InstrumentsStore } from '#lib/stores/instruments.svelte.js';
@@ -18,12 +17,9 @@
   import StatusPill from '#lib/StatusPill.svelte';
   import { convertAltitude, convertDistance, convertVerticalSpeed } from '#lib/units.js';
   import ValueTile from '#lib/ValueTile.svelte';
-  import {
-    formatTrafficAlarmLevel,
-    formatTrafficType,
-  } from '../../nearby/[latitude]/[longitude]/nearby-traffic';
+  import { formatTrafficType } from '../../nearby/[latitude]/[longitude]/nearby-traffic';
 
-  type StatusTone = 'normal' | 'caution' | 'success' | 'warning' | 'danger';
+  type StatusTone = 'normal' | 'caution' | 'success';
 
   type Props = {
     id: string;
@@ -85,20 +81,6 @@
   ) {
     now = traffic.now();
     target = currentTargets.get(id) ?? target;
-  }
-
-  function alarmTone(alarmLevel: TrafficAlarmLevel): StatusTone {
-    switch (alarmLevel) {
-      case 'unknown':
-      case 'none':
-        return 'normal';
-      case 'low':
-        return 'caution';
-      case 'important':
-        return 'warning';
-      case 'urgent':
-        return 'danger';
-    }
   }
 
   function stateLabel(target: PublishedTrafficTarget): string {
@@ -192,14 +174,6 @@
           unit={ownshipRelation ? '°' : undefined}
           value={ownshipRelation ? ownshipRelation.bearingDegrees.toFixed(0).padStart(3, '0') : '—'}
         />
-        <div class="alarm-summary">
-          <span>{m.alarm_level_label()}</span>
-          <StatusPill
-            icon={target.alarmLevel === 'none' ? undefined : 'i-mdi-alert'}
-            label={formatTrafficAlarmLevel(target.alarmLevel, locale)}
-            tone={alarmTone(target.alarmLevel)}
-          />
-        </div>
       </div>
     </Card>
 
@@ -317,23 +291,6 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 1px;
     background: var(--color-separator);
-  }
-
-  .alarm-summary {
-    display: flex;
-    grid-column: 1 / -1;
-    align-items: center;
-    justify-content: center;
-    gap: var(--space-3);
-    padding: var(--space-3);
-    background: var(--color-card-surface);
-  }
-
-  .alarm-summary > span {
-    color: var(--color-text-muted);
-    font: var(--text-section-title);
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
   }
 
   section {

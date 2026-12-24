@@ -493,6 +493,10 @@ An icon after the names shows the receiver: radio waves for direct reception and
 for OGN. An OGN target also shows the age of its position there. A stale or unavailable
 target has a crossed-out icon and the age in the caution color.
 
+With a FLARM warning, the plate has the color of the symbol on the map: amber for low, orange
+for important, and red for urgent. The header does not name the level, because "Low" next to
+the values of a glider can look like a low altitude. Screen readers get the level as text.
+
 Below the header, the traffic details show the airfield, the frequency, and the FLARM ID
 from the [published values](#names). Empty fields are hidden.
 

@@ -6,7 +6,10 @@
   import { m } from '#lib/paraglide/messages.js';
   import SheetHeader from '#lib/SheetHeader.svelte';
   import { formatTrafficId } from '#lib/traffic-id.js';
-  import { formatTrafficType } from '../../nearby/[latitude]/[longitude]/nearby-traffic';
+  import {
+    formatTrafficAlarmLevel,
+    formatTrafficType,
+  } from '../../nearby/[latitude]/[longitude]/nearby-traffic';
   import FinPlate from './FinPlate.svelte';
   import TrafficReceiver from './TrafficReceiver.svelte';
 
@@ -41,6 +44,13 @@
   /** A target that left the traffic keeps its last values, which are no longer current. */
   const stale = $derived(target !== undefined && (target.stale || !traffic.current.has(id)));
 
+  /** The level of a current FLARM warning, or `undefined` without one. */
+  const warningLevel = $derived.by(() => {
+    if (!target || stale) return undefined;
+    let { alarmLevel } = target;
+    return alarmLevel === 'none' || alarmLevel === 'unknown' ? undefined : alarmLevel;
+  });
+
   /** The time of `traffic.now()`, which is not reactive, at the last refresh of the age. */
   let now = $state(0);
   $effect.pre(() => {
@@ -58,7 +68,13 @@
 
 <SheetHeader {compact} back={onBack && { label: m.traffic_back(), onclick: onBack }} {onClose}>
   {#if target}
-    <div class={['plate', { compact }]}><FinPlate {target} /></div>
+    <div class={['plate', { compact }]}><FinPlate {target} {warningLevel} /></div>
+    {#if warningLevel}
+      <span class="sr-only">
+        {m.alarm_level_label({}, { locale })}
+        {formatTrafficAlarmLevel(warningLevel, locale)}
+      </span>
+    {/if}
   {/if}
   <div class="identity">
     <h1 class={{ long: title.length > 17 }}>{title}</h1>

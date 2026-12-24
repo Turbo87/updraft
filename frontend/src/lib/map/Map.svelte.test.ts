@@ -1743,6 +1743,8 @@ it('zooms around the center while it follows the ownship', async () => {
   await vi.waitFor(() => expectCenter(map, target), MAP_WAIT_TIMEOUT);
   let touchZoom = vi.spyOn(map.touchZoomRotate, 'enable');
   await useFakeFrames();
+  // At time 0, MapLibre takes the event for a trackpad zoom, which ends after 200 ms of real time.
+  await vi.advanceTimersByTimeAsync(16);
 
   let canvas = map.getCanvas();
   let { left, top } = canvas.getBoundingClientRect();

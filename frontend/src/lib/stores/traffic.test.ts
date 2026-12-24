@@ -1,8 +1,24 @@
+import type { GpsInstruments } from '#lib/protocol/generated/GpsInstruments.js';
+
 import { describe, expect, it, vi } from 'vitest';
 
+import { gpsFixture, instrumentsFixture } from '#lib/instruments.fixture.js';
 import { settingsFixture } from '#lib/settings.fixture.js';
 import { trafficTarget } from '#lib/traffic.fixture.js';
 import { TrafficStore } from './traffic.svelte';
+
+function setReplayClock(store: TrafficStore, seconds: number) {
+  store.apply({
+    topic: 'replay',
+    value: {
+      fileName: 'Flight.igc',
+      unixMilliseconds: 1_783_168_772_000 + seconds * 1000,
+      seek: null,
+      playback: 'playing',
+      speed: 50,
+    },
+  });
+}
 
 describe('TrafficStore', () => {
   it('starts uninitialized without targets', () => {
@@ -126,17 +142,6 @@ describe('TrafficStore', () => {
 
   it('fades the trails with the clock of a replay', () => {
     let store = new TrafficStore();
-    let clock = (seconds: number) =>
-      store.apply({
-        topic: 'replay',
-        value: {
-          fileName: 'Flight.igc',
-          unixMilliseconds: 1_783_168_772_000 + seconds * 1000,
-          seek: null,
-          playback: 'playing',
-          speed: 50,
-        },
-      });
     let opacity = () => {
       let trails = store.trails.featureCollection(
         store.current.values(),
@@ -147,16 +152,40 @@ describe('TrafficStore', () => {
     };
 
     for (let seconds of [0, 1]) {
-      clock(seconds);
+      setReplayClock(store, seconds);
       let target = trafficTarget('ABC123', { positionTimeMilliseconds: seconds * 1000 });
       store.apply({ topic: 'traffic', value: { type: 'snapshot', value: [target] } });
     }
     expect(opacity()).toEqual([1]);
 
-    clock(179);
+    setReplayClock(store, 179);
     expect(opacity()).toEqual([0.25]);
-    clock(182);
+    setReplayClock(store, 182);
     expect(opacity()).toEqual([]);
+  });
+
+  it('keeps the current altitudes of the ownship until it clears the trails', () => {
+    let store = new TrafficStore();
+    let fly = (seconds: number, overrides: Partial<GpsInstruments>) => {
+      setReplayClock(store, seconds);
+      let gps = gpsFixture(overrides);
+      store.apply({ topic: 'instruments', value: instrumentsFixture({ gps }) });
+    };
+    setReplayClock(store, 5);
+    let target = trafficTarget('ABC123', { positionTimeMilliseconds: 5000 });
+    store.apply({ topic: 'traffic', value: { type: 'snapshot', value: [target] } });
+
+    fly(6, { altitudeMeters: 1010 });
+    fly(8, { altitudeMeters: 1010, stale: true });
+    fly(10, { altitudeMeters: null });
+    fly(12, { altitudeMeters: 1020 });
+
+    expect(store.trails.ownshipAltitudes).toEqual([
+      { milliseconds: 6000, altitudeMeters: 1010 },
+      { milliseconds: 12_000, altitudeMeters: 1020 },
+    ]);
+    store.clearTrails();
+    expect(store.trails.ownshipAltitudes).toEqual([]);
   });
 
   it('stops notifications after unsubscribe', () => {

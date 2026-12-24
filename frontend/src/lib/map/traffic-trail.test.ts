@@ -159,6 +159,61 @@ describe('TrafficTrails', () => {
   });
 });
 
+describe('the altitudes', () => {
+  /** Returns the seconds of the altitudes of `ABC123`. */
+  function altitudeSeconds(trails: TrafficTrails): number[] {
+    return trails.altitudes('ABC123').map(({ milliseconds }) => milliseconds / 1000);
+  }
+
+  it('contain the changes of the altitude source and omit positions without an altitude', () => {
+    let trails = trailOf(
+      target(0, 2, { altitudeMslMeters: 1000 }),
+      target(1, 2, { altitudeMslMeters: null }),
+      target(2, 2, { altitudeMslMeters: 1050, altitudeSourceChanges: 1 }),
+    );
+
+    expect(trails.altitudes('ABC123')).toEqual([
+      { milliseconds: 0, altitudeMeters: 1000, sourceChanges: 0 },
+      { milliseconds: 2000, altitudeMeters: 1050, sourceChanges: 1 },
+    ]);
+    expect(trails.altitudes('DEF456')).toEqual([]);
+  });
+
+  it('of a target cover the 10 minutes before its last position', () => {
+    let trails = trailOf(target(0), target(1), target(600));
+    expect(altitudeSeconds(trails)).toEqual([0, 1, 600]);
+
+    upsert(trails, target(601));
+    expect(altitudeSeconds(trails)).toEqual([1, 600, 601]);
+  });
+
+  it('of the ownship are on the core clock and have a distance of at least 1 second', () => {
+    let trails = new TrafficTrails();
+    // Without traffic, the difference between the clocks is not known.
+    trails.applyOwnship(900, CLOCK_DIFFERENCE);
+    upsert(trails, target(1));
+    for (let milliseconds of [1000, 1200, 2000, 2900, 3100]) {
+      trails.applyOwnship(1000 + milliseconds / 1000, milliseconds + CLOCK_DIFFERENCE);
+    }
+
+    expect(trails.ownshipAltitudes).toEqual([
+      { milliseconds: 1000, altitudeMeters: 1001 },
+      { milliseconds: 2000, altitudeMeters: 1002 },
+      { milliseconds: 3100, altitudeMeters: 1003.1 },
+    ]);
+  });
+
+  it('of the ownship cover the 10 minutes before a last contact 1 hour ago', () => {
+    let trails = trailOf(target(0));
+    for (let seconds of [0, 1, 70 * 60, 70 * 60 + 1]) {
+      trails.applyOwnship(1000, seconds * 1000 + CLOCK_DIFFERENCE);
+    }
+
+    let seconds = trails.ownshipAltitudes.map(({ milliseconds }) => milliseconds / 1000);
+    expect(seconds).toEqual([1, 4200, 4201]);
+  });
+});
+
 describe('the trails while a target is open', () => {
   /** Returns the opacity of the trail of `ABC123` while the details of `openId` are open. */
   function opacity(openId: string | undefined, alarmLevel: TrafficAlarmLevel): number {

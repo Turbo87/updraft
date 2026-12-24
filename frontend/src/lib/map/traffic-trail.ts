@@ -14,6 +14,18 @@ const MAX_TRAILS = 50;
 
 const TRAIL_MILLISECONDS = 3 * 60 * 1000;
 
+/** The time that the history of a target covers before its last position. */
+const HISTORY_MILLISECONDS = 10 * 60 * 1000;
+
+/**
+ * The time that the history of the ownship covers. It includes the history of a target that the
+ * core removes 1 hour after its last position.
+ */
+const OWNSHIP_HISTORY_MILLISECONDS = 60 * 60 * 1000 + HISTORY_MILLISECONDS;
+
+/** The instruments change several times per second, so the history omits some altitudes. */
+const OWNSHIP_INTERVAL_MILLISECONDS = 1000;
+
 /**
  * A longer time between two positions is a gap in the trail. A glider flies a
  * circle in 20 to 30 seconds, so a longer line would cut across the circle.
@@ -35,6 +47,17 @@ type TrailPoint = {
   milliseconds: number;
   coordinates: [number, number];
   climb: ClimbEstimates | null;
+  altitudeMeters: number | null;
+  sourceChanges: number;
+};
+
+/** The altitude of an aircraft above MSL at a time on the monotonic clock of the core. */
+export type AltitudeSample = { milliseconds: number; altitudeMeters: number };
+
+/** An altitude of a traffic target. */
+export type TrafficAltitudeSample = AltitudeSample & {
+  /** See `PublishedTrafficTarget.altitudeSourceChanges`. */
+  sourceChanges: number;
 };
 
 type TrafficTrailProperties = {
@@ -57,15 +80,21 @@ export function targetsByDistance(
     .map(({ target }) => target);
 }
 
-/** Keeps the positions of each traffic target for the length of its trail. */
+/**
+ * Keeps the positions and the altitudes of each traffic target for 10 minutes. The trails show only
+ * the last 3 minutes. It also keeps the altitudes of the ownship for a comparison.
+ */
 export class TrafficTrails {
   #points = new Map<string, TrailPoint[]>();
   /**
-   * The difference between the clock of the core and the clock of the caller at the latest update.
+   * The difference between the clock of the core and the clock of the caller at the latest update,
+   * or `null` before the first target.
    *
    * It is not constant, because the clocks can behave differently while the device sleeps.
    */
-  #clockDifference = 0;
+  #clockDifference: number | null = null;
+  /** The altitudes of the ownship, with the oldest first. */
+  readonly ownshipAltitudes: AltitudeSample[] = [];
 
   /** `receivedAt` is the time at which the frontend received the update, on the clock of `now`. */
   apply(update: TrafficUpdate, receivedAt: number): void {
@@ -95,7 +124,7 @@ export class TrafficTrails {
     now: number,
     openId?: string,
   ): GeoJSON.FeatureCollection<GeoJSON.LineString, TrafficTrailProperties> {
-    let coreNow = now + this.#clockDifference;
+    let coreNow = now + (this.#clockDifference ?? 0);
     let trails: TrafficTrailLine[][] = [];
     for (let { id, alarmLevel } of targets) {
       if (trails.length === MAX_TRAILS) break;
@@ -107,6 +136,32 @@ export class TrafficTrails {
     return { type: 'FeatureCollection', features: trails.flat() };
   }
 
+  /**
+   * Adds an altitude of the ownship. `receivedAt` is the time at which the frontend received it, on
+   * the same clock as in `apply()`. Before the first target, the time on the clock of the core is
+   * not known, so the altitude is ignored.
+   */
+  applyOwnship(altitudeMeters: number, receivedAt: number): void {
+    if (this.#clockDifference === null) return;
+    let milliseconds = receivedAt + this.#clockDifference;
+    let altitudes = this.ownshipAltitudes;
+    let distance = milliseconds - (altitudes.at(-1)?.milliseconds ?? -Infinity);
+    if (Math.abs(distance) < OWNSHIP_INTERVAL_MILLISECONDS) return;
+
+    // A corrected clock difference can set an earlier time.
+    while (altitudes.length > 0 && altitudes.at(-1)!.milliseconds > milliseconds) altitudes.pop();
+    altitudes.push({ milliseconds, altitudeMeters });
+    removeBefore(altitudes, milliseconds - OWNSHIP_HISTORY_MILLISECONDS);
+  }
+
+  /** Returns the known altitudes of a target, with the oldest first. */
+  altitudes(id: string): TrafficAltitudeSample[] {
+    let points = this.#points.get(id) ?? [];
+    return points.flatMap(({ milliseconds, altitudeMeters, sourceChanges }) =>
+      altitudeMeters === null ? [] : { milliseconds, altitudeMeters, sourceChanges },
+    );
+  }
+
   #append(target: PublishedTrafficTarget, receivedAt: number): void {
     let milliseconds = target.positionTimeMilliseconds;
     let publishedAt = milliseconds + target.positionAgeSeconds * 1000;
@@ -115,12 +170,22 @@ export class TrafficTrails {
     let points = this.#points.get(target.id) ?? [];
     if (points.length > 0 && milliseconds <= points.at(-1)!.milliseconds) return;
 
-    let start = milliseconds - TRAIL_MILLISECONDS;
-    points = points.filter((point) => point.milliseconds >= start);
-    let coordinates = positionCoordinates(target.position);
-    points.push({ milliseconds, coordinates, climb: thermalClimb(target) });
+    points.push({
+      milliseconds,
+      coordinates: positionCoordinates(target.position),
+      climb: thermalClimb(target),
+      altitudeMeters: target.altitudeMslMeters,
+      sourceChanges: target.altitudeSourceChanges,
+    });
+    removeBefore(points, milliseconds - HISTORY_MILLISECONDS);
     this.#points.set(target.id, points);
   }
+}
+
+/** Removes the samples before `start`. The oldest sample is first. */
+function removeBefore(samples: { milliseconds: number }[], start: number): void {
+  let count = samples.findIndex(({ milliseconds }) => milliseconds >= start);
+  if (count > 0) samples.splice(0, count);
 }
 
 function trailLines(

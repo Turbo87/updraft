@@ -1,3 +1,4 @@
+import type { GpsInstruments } from '#lib/protocol/generated/GpsInstruments.js';
 import type { PublishedTrafficTarget } from '#lib/protocol/generated/PublishedTrafficTarget.js';
 import type { Topic } from '#lib/protocol/generated/Topic.js';
 import type { TrafficUpdate } from '#lib/protocol/generated/TrafficUpdate.js';
@@ -44,6 +45,7 @@ export class TrafficStore {
 
   apply(topic: Topic): void {
     if (topic.topic === 'replay') this.#replayClock = topic.value?.unixMilliseconds ?? null;
+    if (topic.topic === 'instruments') this.#receiveOwnship(topic.value.gps);
     if (topic.topic !== 'traffic') return;
 
     if (topic.value.type === 'snapshot') {
@@ -74,9 +76,14 @@ export class TrafficStore {
     this.#receivedAt.set(target, this.now());
   }
 
+  #receiveOwnship(gps: GpsInstruments | null): void {
+    if (!gps || gps.stale || gps.altitudeMeters === null) return;
+    this.trails.applyOwnship(gps.altitudeMeters, this.now());
+  }
+
   /**
-   * Removes the trails when the page shows another mode or after a seek. The target can be the same as
-   * before, but its clock is different.
+   * Removes the trails and all altitudes when the page shows another mode or after a seek. The target
+   * can be the same as before, but its clock is different.
    */
   clearTrails(): void {
     this.trails = new TrafficTrails();

@@ -1,6 +1,7 @@
 import type { Map } from 'maplibre-gl';
 import type { AirspaceFeature } from '#lib/airspace.js';
 import type { WeatherImage, WeatherLayer } from '#lib/client/index.js';
+import type { PublishedTrafficTarget } from '#lib/protocol/generated/PublishedTrafficTarget.js';
 
 /** Holds the shared MapLibre map instance and camera state for one application session. */
 export class MapState {
@@ -8,6 +9,11 @@ export class MapState {
   waypointSourceStatus: 'loading' | 'ready' | 'failed' = $state('loading');
   /** The airspace that the map highlights, or `undefined` without a selection. */
   selectedAirspace = $state.raw<AirspaceFeature | undefined>(undefined);
+  /**
+   * The traffic target whose details are open, or `undefined` without one. It keeps its last values
+   * after it leaves the traffic.
+   */
+  selectedTraffic = $state.raw<PublishedTrafficTarget | undefined>(undefined);
   /**
    * The image of each layer in the weather view, or `null` for a hidden layer or a layer without an
    * image.

@@ -1,7 +1,6 @@
 <script module lang="ts">
   import type { GpsInstruments } from '#lib/protocol/generated/GpsInstruments.js';
   import type { PublishedTrafficTarget } from '#lib/protocol/generated/PublishedTrafficTarget.js';
-  import type { TrafficUpdate } from '#lib/protocol/generated/TrafficUpdate.js';
   import type { TrafficSubscriber } from '#lib/stores/traffic.svelte.js';
 
   import { instrumentsFixture } from '#lib/instruments.fixture.js';
@@ -61,6 +60,7 @@
     return traffic;
   }
 
+  /** Loses its target as soon as the details subscribe. */
   class UnavailableTrafficStore extends TrafficStore {
     constructor(value: PublishedTrafficTarget) {
       super();
@@ -68,12 +68,10 @@
     }
 
     override subscribe(subscriber: TrafficSubscriber): () => void {
-      let update: TrafficUpdate = {
-        type: 'delta',
-        value: { upserts: [], removed: [target.id] },
-      };
-      subscriber(update, new Map());
-      return () => {};
+      let unsubscribe = super.subscribe(subscriber);
+      let value = { upserts: [], removed: [target.id] };
+      this.apply({ topic: 'traffic', value: { type: 'delta', value } });
+      return unsubscribe;
     }
   }
 

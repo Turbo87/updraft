@@ -82,7 +82,7 @@
     visible = !visible;
   }
 
-  // Keep the readout in sync with the map while the overlay is visible.
+  // Keep the readout in sync with the map while the panel is visible.
   $effect(() => {
     let activeMap = map;
     if (!activeMap || !visible) return;
@@ -95,7 +95,7 @@
 <svelte:window onkeydown={onKeydown} />
 
 {#if visible}
-  <div class="map-debug-overlay">
+  <div class="debug-panel">
     <dl>
       <dt>Zoom</dt>
       <dd>{zoom.toFixed(2)}</dd>
@@ -143,7 +143,7 @@
 {/if}
 
 <style>
-  .map-debug-overlay {
+  .debug-panel {
     position: absolute;
     top: 0.5rem;
     left: 0.5rem;

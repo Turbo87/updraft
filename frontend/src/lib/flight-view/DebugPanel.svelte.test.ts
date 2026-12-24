@@ -8,7 +8,7 @@ import { page, userEvent } from 'vitest/browser';
 import { instrumentsFixture } from '#lib/instruments.fixture.js';
 import { metricUnits } from '#lib/settings.fixture.js';
 import { EMPTY_DERIVED_INSTRUMENTS, EMPTY_INSTRUMENTS } from '#lib/stores/instruments.svelte.js';
-import MapDebugOverlay from './MapDebugOverlay.svelte';
+import DebugPanel from './DebugPanel.svelte';
 
 const emptyInstruments = instrumentsFixture();
 
@@ -27,9 +27,9 @@ function readValues(container: HTMLElement): { label: string; value: string }[] 
   }));
 }
 
-describe('MapDebugOverlay.svelte', () => {
+describe('DebugPanel.svelte', () => {
   it('is hidden until the D key is pressed, then toggles off again', async () => {
-    render(MapDebugOverlay, { map: undefined, instruments: emptyInstruments, units: metricUnits });
+    render(DebugPanel, { map: undefined, instruments: emptyInstruments, units: metricUnits });
 
     let zoom = page.getByText('Zoom');
     await expect.element(zoom).not.toBeInTheDocument();
@@ -42,7 +42,7 @@ describe('MapDebugOverlay.svelte', () => {
   });
 
   it('keeps missing values and map coordinates unchanged', async () => {
-    let view = await render(MapDebugOverlay, {
+    let view = await render(DebugPanel, {
       map: undefined,
       instruments: emptyInstruments,
       units: metricUnits,
@@ -71,7 +71,7 @@ describe('MapDebugOverlay.svelte', () => {
       solarPosition: null,
       derived: null,
     };
-    let view = await render(MapDebugOverlay, {
+    let view = await render(DebugPanel, {
       map: undefined,
       instruments,
       units: metricUnits,
@@ -95,7 +95,7 @@ describe('MapDebugOverlay.svelte', () => {
         heading: { degrees: 265.4, stale: false },
       },
     };
-    render(MapDebugOverlay, { map: undefined, instruments, units: metricUnits });
+    render(DebugPanel, { map: undefined, instruments, units: metricUnits });
 
     await userEvent.keyboard('d');
 
@@ -114,7 +114,7 @@ describe('MapDebugOverlay.svelte', () => {
         heading: { degrees: 359.6, stale: false },
       },
     };
-    render(MapDebugOverlay, { map: undefined, instruments, units: metricUnits });
+    render(DebugPanel, { map: undefined, instruments, units: metricUnits });
 
     await userEvent.keyboard('d');
 
@@ -131,7 +131,7 @@ describe('MapDebugOverlay.svelte', () => {
       },
     };
     let units: UnitSettings = { ...metricUnits, verticalSpeed: 'ft/min' };
-    let view = await render(MapDebugOverlay, { map: undefined, instruments, units });
+    let view = await render(DebugPanel, { map: undefined, instruments, units });
 
     await userEvent.keyboard('d');
 
@@ -184,7 +184,7 @@ describe('MapDebugOverlay.svelte', () => {
       speed: 'kt',
       verticalSpeed: 'ft/min',
     };
-    let view = await render(MapDebugOverlay, { map: undefined, instruments, units });
+    let view = await render(DebugPanel, { map: undefined, instruments, units });
 
     await userEvent.keyboard('d');
 
@@ -203,7 +203,7 @@ describe('MapDebugOverlay.svelte', () => {
   ])('shows the terrain elevation in $unit', async ({ unit, elevation }) => {
     let instruments = { ...EMPTY_INSTRUMENTS, terrainElevation: { meters: 100, stale: true } };
     let units = { ...metricUnits, altitude: unit };
-    let view = await render(MapDebugOverlay, { map: undefined, instruments, units });
+    let view = await render(DebugPanel, { map: undefined, instruments, units });
 
     await userEvent.keyboard('d');
 

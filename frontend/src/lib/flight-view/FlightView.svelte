@@ -24,6 +24,7 @@
   import { m } from '#lib/paraglide/messages.js';
   import ReplayBar from '#lib/replay/ReplayBar.svelte';
   import AudioControl from './AudioControl.svelte';
+  import DebugPanel from './DebugPanel.svelte';
   import { flightInfoboxes } from './infobox/fields';
   import InfoboxDock from './infobox/InfoboxDock.svelte';
   import PinnedTargets from './PinnedTargets.svelte';
@@ -141,6 +142,7 @@
         {testMode}
         onInspect={openNearby}
       />
+      <DebugPanel map={mapState.map} {instruments} {units} />
       {#if replay}
         {#key modeNumber}
           <ReplayBar

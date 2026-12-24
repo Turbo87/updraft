@@ -6,7 +6,7 @@
   import { metricUnits } from '#lib/settings.fixture.js';
   import { EMPTY_DERIVED_INSTRUMENTS, EMPTY_INSTRUMENTS } from '#lib/stores/instruments.svelte.js';
   import preview from '../../../.storybook/preview';
-  import MapDebugOverlay from './MapDebugOverlay.svelte';
+  import DebugPanel from './DebugPanel.svelte';
 
   const instruments = {
     gps: {
@@ -74,8 +74,8 @@
   } as unknown as Map;
 
   const { Story } = preview.meta({
-    title: 'Map/MapDebugOverlay',
-    component: MapDebugOverlay,
+    title: 'Flight View/DebugPanel',
+    component: DebugPanel,
   });
 </script>
 

@@ -67,6 +67,10 @@ SeeYou waypoint/task file format.
 the short, display-only advance of an aircraft symbol from its latest received position along its ground speed, track, and turn rate.
 _Avoid_: projection, interpolation, animation
 
+**Debug panel**:
+the panel on the Flight View with the values that no infobox shows directly, such as the raw vertical speed. It is a tool for developers.
+_Avoid_: debug overlay
+
 **Debug recording**:
 a developer file with the data that devices and sensors exchanged with normal mode, and the time of each exchange. Not a flight recording.
 

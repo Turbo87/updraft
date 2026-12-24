@@ -25,7 +25,6 @@
   import Arrivals from './Arrivals.svelte';
   import { BASEMAP_MIN_ZOOM, getBasemapStyle } from './basemap-style';
   import { groundMotion } from './dead-reckoning';
-  import MapDebugOverlay from './MapDebugOverlay.svelte';
   import Navigation from './Navigation.svelte';
   import { createOwnshipFollower } from './ownship-follower.svelte.js';
   import Ownship from './Ownship.svelte';
@@ -354,7 +353,6 @@
   {#if !mapState.followMode && !mapState.followSuspension}
     <ReturnToPositionButton onClick={resumeFollowing} />
   {/if}
-  <MapDebugOverlay {map} {instruments} {units} />
 </div>
 
 <style>

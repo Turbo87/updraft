@@ -1,6 +1,6 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
-exports[`MapDebugOverlay.svelte > keeps missing values and map coordinates unchanged 1`] = `
+exports[`DebugPanel.svelte > keeps missing values and map coordinates unchanged 1`] = `
 [
   {
     "label": "Zoom",
@@ -53,7 +53,7 @@ exports[`MapDebugOverlay.svelte > keeps missing values and map coordinates uncha
 ]
 `;
 
-exports[`MapDebugOverlay.svelte > shows the current flight values once visible 1`] = `
+exports[`DebugPanel.svelte > shows the current flight values once visible 1`] = `
 [
   {
     "label": "Zoom",
@@ -106,7 +106,7 @@ exports[`MapDebugOverlay.svelte > shows the current flight values once visible 1
 ]
 `;
 
-exports[`MapDebugOverlay.svelte > uses the selected altitude and speed units 1`] = `
+exports[`DebugPanel.svelte > uses the selected altitude and speed units 1`] = `
 [
   {
     "label": "Zoom",

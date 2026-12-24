@@ -129,7 +129,7 @@ changes. While no current airspeed exists, the vario is unavailable.
 The instruments topic retains each previous vertical-speed value with
 `stale: true` while its input is stale or a new series waits for its second
 sample. The vario becomes stale only with its altitude input. A stale vario
-and a stale vertical speed then have the same age. The debug overlay displays
+and a stale vertical speed then have the same age. The debug panel displays
 the raw and the smoothed vertical speed with the configured vertical-speed unit.
 
 The Flight View Vario infobox prefers the fresh vario, then the fresh smoothed
@@ -181,7 +181,7 @@ density, and turn load, as for netto. Estimated relative vario subtracts the
 same minimum sink rate as relative vario. Both values require the vertical
 speed and a polar. They become stale with the vertical speed.
 
-The instruments topic publishes all four values. The debug overlay displays
+The instruments topic publishes all four values. The debug panel displays
 relative vario with the configured vertical-speed unit.
 
 The Flight View Netto infobox prefers the fresh netto, then the fresh Estimated

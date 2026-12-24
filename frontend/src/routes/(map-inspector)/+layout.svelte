@@ -47,8 +47,7 @@ get the state from `getMapInspector()`.
   let lastPositionKey: string | null = null;
   /**
    * The coordinates of the last nearby route as text, so that equal positions
-   * compare as equal. The airspace details have no coordinates and keep the
-   * last ones.
+   * compare as equal. The details have no coordinates and keep the last ones.
    */
   const positionKey = $derived.by(() => {
     let { latitude, longitude } = page.params;
@@ -90,6 +89,9 @@ get the state from `getMapInspector()`.
     waypoints: () => inspection.waypoints,
     generation: () => waypoints.current.generation,
   });
+
+  /** A traffic target moves, so the selected position does not show where it is. */
+  const trafficOpen = $derived(page.route.id === '/(map-inspector)/traffic/[id]');
 
   let size = $state<SheetSize>('half');
   /** The screen area that the sheet covers, in CSS pixels from the bottom and the left edge. */
@@ -206,7 +208,8 @@ get the state from `getMapInspector()`.
   });
 
   // A new sheet inset fits the open airspace again. Without one, it keeps the
-  // selected position in the middle of the visible map area.
+  // selected position in the middle of the visible map area. While the traffic
+  // details are open, it keeps the current map center there.
   // While the sheet covers almost all of the map, the camera stays.
   $effect(() => {
     let map = mapState.map;
@@ -227,6 +230,7 @@ get the state from `getMapInspector()`.
       map.easeTo({
         padding: mapPadding(map, sheetInset),
         ...(position &&
+          !trafficOpen &&
           !movedSinceSelection && {
             center: [position.longitudeDegrees, position.latitudeDegrees] as [number, number],
           }),
@@ -266,11 +270,11 @@ get the state from `getMapInspector()`.
     };
   });
 
-  // Marks the selected position on the map.
+  // Marks the selected position on the map, except while the traffic details are open.
   $effect(() => {
     let map = mapState.map;
     let position = selectedPosition;
-    if (!map || !position) return;
+    if (!map || !position || trafficOpen) return;
     let element = document.createElement('div');
     element.className = 'selection-marker';
     let marker = new Marker({ element })

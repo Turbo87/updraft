@@ -19,7 +19,7 @@
 <div class="row">
   <a
     href={target.type === 'traffic'
-      ? resolve('/traffic/[id]', { id: target.id })
+      ? resolve('/(map-inspector)/traffic/[id]', { id: target.id })
       : target.type === 'mapPosition'
         ? resolve('/(map-inspector)/nearby/[latitude]/[longitude]', {
             latitude: String(target.latitudeDegrees),

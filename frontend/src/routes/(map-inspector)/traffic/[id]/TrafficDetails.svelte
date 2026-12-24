@@ -11,20 +11,17 @@
   import { onMount } from 'svelte';
 
   import { formatAge } from '#lib/age.js';
-  import Button from '#lib/Button.svelte';
   import Card from '#lib/Card.svelte';
   import { calculateDistanceAndBearing } from '#lib/geographic-position.js';
   import { m } from '#lib/paraglide/messages.js';
   import ResponsiveCard from '#lib/ResponsiveCard.svelte';
-  import ScreenScaffold from '#lib/ScreenScaffold.svelte';
   import StatusPill from '#lib/StatusPill.svelte';
   import { convertAltitude, convertDistance, convertVerticalSpeed } from '#lib/units.js';
   import ValueTile from '#lib/ValueTile.svelte';
   import {
     formatTrafficAlarmLevel,
-    formatTrafficId,
     formatTrafficType,
-  } from '../../(map-inspector)/nearby/[latitude]/[longitude]/nearby-traffic';
+  } from '../../nearby/[latitude]/[longitude]/nearby-traffic';
 
   type RetainedTarget = {
     target: PublishedTrafficTarget;
@@ -33,35 +30,16 @@
   type StatusTone = 'normal' | 'caution' | 'success' | 'warning' | 'danger';
 
   type Props = {
-    backLabel: string;
     id: string;
     instruments: InstrumentsStore;
     locale: Locale;
-    onBack: (event: MouseEvent) => void;
     traffic: TrafficStore;
     units: UnitSettings;
-    pinAction?: Snippet;
     /** Shown below the details of a target. */
     ownAircraftAction?: Snippet;
-    onNavigate?: () => void;
-    navigationError?: boolean;
-    navigating?: boolean;
   };
 
-  let {
-    backLabel,
-    id,
-    instruments,
-    locale,
-    onBack,
-    traffic,
-    units,
-    onNavigate,
-    pinAction,
-    ownAircraftAction,
-    navigationError = false,
-    navigating = false,
-  }: Props = $props();
+  let { id, instruments, locale, traffic, units, ownAircraftAction }: Props = $props();
 
   let retainedTarget = $state.raw<RetainedTarget>();
   /** The time of `traffic.now()` at the last refresh of the age. */
@@ -190,18 +168,7 @@
   });
 </script>
 
-{#snippet navigationAction()}<Button onclick={onNavigate} loading={navigating}>
-    {m.navigation_traffic()}
-  </Button>
-  {@render pinAction?.()}
-{/snippet}
-<ScreenScaffold
-  {backLabel}
-  {onBack}
-  title={formatTrafficId(id)}
-  actions={onNavigate ? navigationAction : undefined}
->
-  {#if navigationError}<p role="alert">{m.navigation_failed()}</p>{/if}
+<div class="details">
   {#if !traffic.initialized || retainedTarget === undefined}
     <Card>
       <p class="empty-state">{m.traffic_details_loading()}</p>
@@ -330,9 +297,21 @@
     </section>
     {@render ownAircraftAction?.()}
   {/if}
-</ScreenScaffold>
+</div>
 
 <style>
+  .details {
+    --content-inset-start: var(--space-5);
+    --content-inset-end: var(--space-5);
+    box-sizing: border-box;
+    min-height: 100%;
+    padding: var(--space-4) var(--space-5) var(--space-6);
+    /* The cards have the color of the sheet. */
+    background: var(--color-screen-surface-sunken);
+    /* Colors the space that the sheet adds below a scrolled list. */
+    box-shadow: 0 var(--space-6) var(--color-screen-surface-sunken);
+  }
+
   .empty-state {
     margin: 0;
     padding: var(--space-5);

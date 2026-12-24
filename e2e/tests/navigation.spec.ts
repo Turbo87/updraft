@@ -84,6 +84,9 @@ test('selects traffic by ID and shows an unavailable suffix without a saved posi
   await app.emitNavigation(traffic);
   let bar = page.getByRole('link', { name: 'Target details' });
   await expect(bar).toContainText('ABC123 (n/a)');
+
+  await page.goBack();
+  await expect(page).toHaveURL('about:blank');
 });
 
 test('reports navigation changes that were not saved', async ({ page, app }) => {

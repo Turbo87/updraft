@@ -1541,10 +1541,11 @@ test('shows complete traffic details on direct visits and reloads', async ({ pag
   await app.emitInstruments(POSITION_A);
   await app.emitTraffic({ type: 'snapshot', value: [TRAFFIC_A] });
 
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('000001');
-  await expect(page.getByRole('button', { name: 'Back' })).toBeVisible();
-  await expect(page.locator('main')).toMatchAriaSnapshot(`
-    - main:
+  let details = page.getByRole('region', { name: 'Traffic' });
+  await expect(details.getByRole('heading', { level: 1 })).toHaveText('000001');
+  await expect(details.getByRole('button', { name: 'Back', exact: true })).not.toBeAttached();
+  await expect(details).toMatchAriaSnapshot(`
+    - region "Traffic":
       - text: Distance 0.0 km Bearing 000 ° Alarm level None
       - heading "Target" [level=2]
       - term: ID
@@ -1646,7 +1647,7 @@ test('shows traffic not found for missing IDs', async ({ page, app }) => {
   await expect(page.getByText('Traffic not found.')).toBeVisible();
 });
 
-test('opens inspector details and searches again after browser Back', async ({ page, app }) => {
+test('keeps the results while the inspector details are open', async ({ page, app }) => {
   await page.addInitScript((data) => {
     window.__updraftTestAirspaceData = data;
   }, AIRSPACE_BROWSER_FIXTURE);
@@ -1687,13 +1688,95 @@ test('opens inspector details and searches again after browser Back', async ({ p
   });
   await expect.poll(() => readTrafficIdsAt(page, selectedPosition)).toEqual([]);
 
-  await page.getByRole('button', { name: 'Back' }).click();
+  // A new search would find neither the airspaces nor the target.
+  await app.setNearbyFeatures({ airspaces: [] });
+  await page.getByRole('button', { name: 'Back', exact: true }).click();
   await expect(page).toHaveURL(nearbyUrl);
-  await expect(traffic).not.toBeAttached();
+  await expect(traffic.getByRole('link', { name: /^000001/ })).toBeVisible();
   await expect(airspaces.getByRole('listitem')).toHaveText([
     /Düsseldorf CTR\s+D\s+Class D\s+Control zone/,
     /Köln RMZ\s+E\s+Class E\s+Radio mandatory zone/,
   ]);
+});
+
+/** Opens the details of `TRAFFIC_A` from the results at its position. */
+async function openTrafficFromList(page: Page, app: TestApp) {
+  await page.setViewportSize({ width: 360, height: 780 });
+  await app.open('/');
+  await app.emitTraffic({ type: 'snapshot', value: [TRAFFIC_A] });
+  await clickMapPosition(page, TRAFFIC_A.position);
+  let list = page.getByRole('region', { name: 'Nearby' });
+  await list.getByRole('link', { name: /^000001/ }).click();
+  let details = page.getByRole('region', { name: 'Traffic' });
+  await expect(details.getByRole('heading', { level: 1 })).toHaveText('000001');
+  return { list, details };
+}
+
+test('keeps the origin of traffic details from the results and from Navigation', async ({
+  page,
+  app,
+}) => {
+  let { list, details } = await openTrafficFromList(page, app);
+  let back = details.getByRole('button', { name: 'Back', exact: true });
+  await expect(back).toBeVisible();
+
+  let recent = { type: 'traffic', id: TRAFFIC_A.id } as const;
+  await app.emit({ topic: 'recentTargets', value: [recent] });
+  await page.getByRole('link', { name: 'Main menu' }).click();
+  await page.getByRole('link', { name: 'Navigation', exact: true }).click();
+  await page.getByRole('link', { name: TRAFFIC_A.id, exact: true }).click();
+  await expect(details).toBeVisible();
+  await expect(back).not.toBeAttached();
+  await page.goBack();
+  await expect(page).toHaveURL('/navigation');
+
+  await page.goForward();
+  await details.getByRole('button', { name: 'Back to map' }).click();
+  await expect(page).toHaveURL((url) => url.pathname === '/');
+  await page.goBack();
+  await expect(page).toHaveURL('/navigation');
+
+  await page.goBack();
+  await expect(page).toHaveURL('/menu');
+  await page.goBack();
+  await expect(details).toBeVisible();
+  await back.click();
+  await expect(list).toBeVisible();
+  await list.getByRole('button', { name: 'Back to map' }).click();
+  await expect(page).toHaveURL((url) => url.pathname === '/');
+  await page.goBack();
+  await expect(page).toHaveURL('about:blank');
+});
+
+test('keeps the map center while the traffic details are open', async ({ page, app }) => {
+  let { list, details } = await openTrafficFromList(page, app);
+  let marker = page.locator('.selection-marker');
+  await expect(marker).not.toBeAttached();
+
+  // The zoom of a mouse wheel also moves the center without a drag.
+  await page.evaluate(() => window.__updraftApp!.mapState.map!.jumpTo({ center: [6.3, 50.9] }));
+  // Full, then peek.
+  let grabber = details.getByRole('button', { name: 'Resize panel' });
+  await grabber.click();
+  await grabber.click();
+  await waitForSheet(details);
+  await waitForCamera(page);
+  expect(await readCamera(page)).toMatchObject({
+    latitudeDegrees: expect.closeTo(50.9, 6),
+    longitudeDegrees: expect.closeTo(6.3, 6),
+  });
+  // The center is in the middle of the visible map area.
+  let centerY = await page.evaluate(() => {
+    let map = window.__updraftApp!.mapState.map!;
+    return map.project(map.getCenter()).y;
+  });
+  let mapTop = (await page.locator('.maplibregl-canvas').boundingBox())!.y;
+  let sheetTop = (await details.boundingBox())!.y;
+  expect(centerY).toBeCloseTo((sheetTop - mapTop) / 2, 0);
+
+  await details.getByRole('button', { name: 'Back', exact: true }).click();
+  await expect(list).toBeVisible();
+  await expect(marker).toBeVisible();
 });
 
 async function emitAirspace(

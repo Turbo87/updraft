@@ -14,8 +14,9 @@ did not open from the map, the map replaces the route entry.
 
 ## Navigation between results and details
 
-The [airspace details](airspace.md#map-and-details) open in the same sheet. The
-history is never deeper than the map, the results, and the details:
+The [airspace details](airspace.md#map-and-details) and the
+[traffic details](traffic.md#inspection-and-details) open in the same sheet. From the
+map, the history is never deeper than the map, the results, and the details:
 
 - The back button in the header and the system Back return to the results. The
   sheet keeps its height, and the results keep their scroll position and do not
@@ -24,6 +25,10 @@ history is never deeper than the map, the results, and the details:
 - The close button returns to the map. A later Back opens neither the details
   nor the results.
 - A map tap shows the results at the new position. Back then returns to the map.
+
+The traffic details also open from the Navigation page. They then have no back button
+in the header, and the system Back returns to that page. The map replaces their entry
+when they close, so a later Back also returns to that page.
 
 Details from a direct URL or a reload do not know their previous entry. They
 have no back button in the header, the system Back leaves them, and the map
@@ -87,6 +92,8 @@ The map inspector suspends follow mode. The nearby route moves the camera so tha
 selected position is in the middle of the map area that the sheet does not cover. A
 direct nearby URL also moves the camera. The
 [airspace details](airspace.md#map-and-details) fit the camera to the airspace.
+The traffic details keep the current map center in the middle of that area and hide the
+marker of the selected position, because the target moves.
 While the results are open and the sheet changes its height or the device
 rotates, the camera keeps the position in the middle of that area, unless the
 user dragged the map after the selection. At full height in portrait, the camera
@@ -97,9 +104,9 @@ off if it was off before the sheet opened, or if the user dragged the
 map in the meantime.
 
 The results link to waypoint, airspace, and traffic detail routes. Follow mode
-stays suspended while a detail route is open. The waypoint and traffic details
-cover the map. When the user goes back from them, the sheet shows again, the
-results load again, and the camera moves to the selected position again.
+stays suspended while a detail route is open. The waypoint details cover the map.
+When the user goes back from them, the sheet shows again, the results load again, and
+the camera moves to the selected position again.
 
 ## Sources of the results
 

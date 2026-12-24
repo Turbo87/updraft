@@ -4,7 +4,7 @@ import { page } from 'vitest/browser';
 
 import { metricUnits } from '#lib/settings.fixture.js';
 
-import '../../../app.css';
+import '../../../../app.css';
 
 import { InstrumentsStore } from '#lib/stores/instruments.svelte.js';
 import { TrafficStore } from '#lib/stores/traffic.svelte.js';
@@ -32,10 +32,8 @@ it.each([413, 544, 915])('lays out traffic detail cards at width %s', async (wid
       },
     });
     await render(TrafficDetails, {
-      backLabel: 'Back',
       id: 'ABC123',
       locale: 'en',
-      onBack: () => {},
       instruments: new InstrumentsStore(),
       traffic,
       units: metricUnits,
@@ -85,10 +83,8 @@ it('shows available identity fields and follows database replacements', async ()
     value: { type: 'snapshot', value: [{ ...target, flarmnet: record }] },
   });
   await render(TrafficDetails, {
-    backLabel: 'Back',
     id: target.id,
     locale: 'en',
-    onBack: () => {},
     instruments: new InstrumentsStore(),
     traffic,
     units: metricUnits,
@@ -151,10 +147,8 @@ it('prefers broadcast identity fields and uses FlarmNet for missing fields', asy
   traffic.apply({ topic: 'traffic', value: { type: 'snapshot', value: [target] } });
 
   await render(TrafficDetails, {
-    backLabel: 'Back',
     id: target.id,
     locale: 'en',
-    onBack: () => {},
     instruments: new InstrumentsStore(),
     traffic,
     units: metricUnits,
@@ -186,10 +180,8 @@ it('shows all signed climb estimates and updates their units and availability', 
   });
   traffic.apply({ topic: 'traffic', value: { type: 'snapshot', value: [target] } });
   let screen = await render(TrafficDetails, {
-    backLabel: 'Back',
     id: target.id,
     locale: 'en',
-    onBack: () => {},
     instruments: new InstrumentsStore(),
     traffic,
     units: metricUnits,
@@ -248,10 +240,8 @@ it('advances the age of the position between two reports', async () => {
     let target = trafficTarget('ABC123', { positionAgeSeconds: 57 });
     traffic.apply({ topic: 'traffic', value: { type: 'snapshot', value: [target] } });
     await render(TrafficDetails, {
-      backLabel: 'Back',
       id: target.id,
       locale: 'en',
-      onBack: () => {},
       instruments: new InstrumentsStore(),
       traffic,
       units: metricUnits,
@@ -329,10 +319,8 @@ it('shows the source of an OGN target and its name as the callsign', async () =>
   let target = trafficTarget('ABC123', { source: 'ogn', ognName: 'AB' });
   traffic.apply({ topic: 'traffic', value: { type: 'snapshot', value: [target] } });
   await render(TrafficDetails, {
-    backLabel: 'Back',
     id: target.id,
     locale: 'en',
-    onBack: () => {},
     instruments: new InstrumentsStore(),
     traffic,
     units: metricUnits,
@@ -345,10 +333,8 @@ it('shows the source of an OGN target and its name as the callsign', async () =>
 
 function renderDetails(traffic: TrafficStore, id: string) {
   return render(TrafficDetails, {
-    backLabel: 'Back',
     id,
     locale: 'en',
-    onBack: () => {},
     instruments: new InstrumentsStore(),
     traffic,
     units: metricUnits,

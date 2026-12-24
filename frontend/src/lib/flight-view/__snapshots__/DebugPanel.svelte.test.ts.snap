@@ -1,0 +1,160 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`DebugPanel.svelte > shows the current flight values 1`] = `
+[
+  {
+    "label": "Zoom",
+    "value": "11.00",
+  },
+  {
+    "label": "Center",
+    "value": "50.82300, 6.18600",
+  },
+  {
+    "label": "Position",
+    "value": "50.82300, 6.18600",
+  },
+  {
+    "label": "GPS fix time",
+    "value": "2026-01-01 12:00:00.000 UTC",
+  },
+  {
+    "label": "GPS altitude",
+    "value": "190 m",
+  },
+  {
+    "label": "Pressure altitude",
+    "value": "1000 m",
+  },
+  {
+    "label": "Raw vertical speed",
+    "value": "–",
+  },
+  {
+    "label": "Vertical speed",
+    "value": "–",
+  },
+  {
+    "label": "Relative vario",
+    "value": "–",
+  },
+  {
+    "label": "Derived airspeed",
+    "value": "–",
+  },
+  {
+    "label": "Heading",
+    "value": "–",
+  },
+  {
+    "label": "Terrain elevation",
+    "value": "–",
+  },
+]
+`;
+
+exports[`DebugPanel.svelte > shows the map view and a dash for each missing value 1`] = `
+[
+  {
+    "label": "Zoom",
+    "value": "11.00",
+  },
+  {
+    "label": "Center",
+    "value": "50.82300, 6.18600",
+  },
+  {
+    "label": "Position",
+    "value": "–",
+  },
+  {
+    "label": "GPS fix time",
+    "value": "–",
+  },
+  {
+    "label": "GPS altitude",
+    "value": "–",
+  },
+  {
+    "label": "Pressure altitude",
+    "value": "–",
+  },
+  {
+    "label": "Raw vertical speed",
+    "value": "–",
+  },
+  {
+    "label": "Vertical speed",
+    "value": "–",
+  },
+  {
+    "label": "Relative vario",
+    "value": "–",
+  },
+  {
+    "label": "Derived airspeed",
+    "value": "–",
+  },
+  {
+    "label": "Heading",
+    "value": "–",
+  },
+  {
+    "label": "Terrain elevation",
+    "value": "–",
+  },
+]
+`;
+
+exports[`DebugPanel.svelte > uses the selected altitude and speed units 1`] = `
+[
+  {
+    "label": "Zoom",
+    "value": "11.00",
+  },
+  {
+    "label": "Center",
+    "value": "50.82300, 6.18600",
+  },
+  {
+    "label": "Position",
+    "value": "50.82300, 6.18600",
+  },
+  {
+    "label": "GPS fix time",
+    "value": "12:00:01.250 UTC",
+  },
+  {
+    "label": "GPS altitude",
+    "value": "623 ft",
+  },
+  {
+    "label": "Pressure altitude",
+    "value": "3281 ft",
+  },
+  {
+    "label": "Raw vertical speed",
+    "value": "–",
+  },
+  {
+    "label": "Vertical speed",
+    "value": "–",
+  },
+  {
+    "label": "Relative vario",
+    "value": "–",
+  },
+  {
+    "label": "Derived airspeed",
+    "value": "–",
+  },
+  {
+    "label": "Heading",
+    "value": "–",
+  },
+  {
+    "label": "Terrain elevation",
+    "value": "–",
+  },
+]
+`;

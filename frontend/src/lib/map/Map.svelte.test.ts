@@ -10,7 +10,7 @@ import type { TrailColorMode } from '#lib/protocol/generated/TrailColorMode.js';
 import { ErrorEvent } from 'maplibre-gl';
 import { afterEach, expect, it, vi } from 'vitest';
 import { render } from 'vitest-browser-svelte';
-import { page, userEvent } from 'vitest/browser';
+import { page } from 'vitest/browser';
 
 import { FakeClient } from '#lib/client/fake.js';
 import { waypointNavigation } from '#lib/flight-view/navigation.fixture.js';
@@ -746,7 +746,7 @@ it('queries traffic within the transparent 24 pixel hit radius', async () => {
       ],
     },
   });
-  let map = await renderMap({ generation: 0, sources: [] }, traffic);
+  let { map, view } = await renderLoadedMap(instruments, traffic);
 
   await vi.waitFor(() => {
     expect(map.getLayer('traffic-hit')).toBeDefined();
@@ -770,9 +770,7 @@ it('queries traffic within the transparent 24 pixel hit radius', async () => {
   expect(inside.map(({ id }) => id)).toEqual(['000001']);
   expect(outside).toEqual([]);
 
-  await userEvent.keyboard('d');
-  let checkbox = page.getByRole('checkbox', { name: 'Traffic and waypoint hit areas' });
-  await checkbox.click();
+  await view.rerender({ settings: settingsFixture({ developerMode: true, hitAreas: true }) });
   await vi.waitFor(() => {
     expect(map.getPaintProperty('traffic-hit', 'circle-opacity')).toBe(0.2);
   }, MAP_WAIT_TIMEOUT);
@@ -782,6 +780,24 @@ it('queries traffic within the transparent 24 pixel hit radius', async () => {
   });
   expect(map.getPaintProperty('traffic-hit', 'circle-radius')).toBe(24);
   expect(visible.map(({ id }) => id)).toEqual(inside.map(({ id }) => id));
+});
+
+it('shows the tile boundaries only in developer mode, also in the weather view', async () => {
+  let mapState = new MapState();
+  let settings = settingsFixture({ developerMode: true, tileBoundaries: true });
+  let view = await render(MapComponent, { ...mapProps(mapState), settings });
+  await vi.waitFor(() => expect(mapState.map?.showTileBoundaries).toBe(true), MAP_WAIT_TIMEOUT);
+  let map = mapState.map!;
+
+  mapState.weatherImages = { satellite: null, rain: null };
+  await view.rerender({ settings: { ...settings, developerMode: false } });
+  expect(map.showTileBoundaries).toBe(false);
+
+  await view.rerender({ settings });
+  expect(map.showTileBoundaries).toBe(true);
+
+  await view.rerender({ settings: { ...settings, tileBoundaries: false } });
+  expect(map.showTileBoundaries).toBe(false);
 });
 
 it('merges the traffic changes of one frame into one source update', async () => {

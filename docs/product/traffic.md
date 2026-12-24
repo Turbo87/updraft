@@ -377,8 +377,8 @@ An old target is a grey dot below all other traffic. From zoom level 8, its labe
 the name and the age of the position, such as `AB 12 min`. It shows no altitude, climb, or
 direction.
 
-A target matches a selected map point within 24 pixels of its position. The debug
-overlay can make this hit area visible.
+A target matches a selected map point within 24 pixels of its position. A
+[map option](settings.md#map-options) can make this hit area visible.
 
 ## Trails
 

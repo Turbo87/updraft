@@ -28,6 +28,21 @@ weatherBackgroundLoading: boolean,
  */
 developerMode: boolean, 
 /**
+ * Whether the Flight View shows the debug panel while developer mode is on. The core
+ * doesn't use this value.
+ */
+debugPanel: boolean, 
+/**
+ * Whether the map outlines and labels its tiles while developer mode is on. The core
+ * doesn't use this value.
+ */
+tileBoundaries: boolean, 
+/**
+ * Whether the map shows the hit areas of traffic and waypoints while developer mode is
+ * on. The core doesn't use this value.
+ */
+hitAreas: boolean, 
+/**
  * Whether the shell writes the data from devices and sensors to a debug
  * recording while developer mode is on. The core doesn't use this value.
  */

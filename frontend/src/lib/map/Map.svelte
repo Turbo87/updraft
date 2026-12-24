@@ -25,7 +25,6 @@
   import Arrivals from './Arrivals.svelte';
   import { BASEMAP_MIN_ZOOM, getBasemapStyle } from './basemap-style';
   import { groundMotion } from './dead-reckoning';
-  import MapDebugOverlay from './MapDebugOverlay.svelte';
   import Navigation from './Navigation.svelte';
   import { createOwnshipFollower } from './ownship-follower.svelte.js';
   import Ownship from './Ownship.svelte';
@@ -104,7 +103,6 @@
   }: Props = $props();
 
   let spritesLoaded = $state(false);
-  let showHitAreas = $state(false);
   let arrivalsReady = $state(false);
   const map = $derived(mapState.map);
   /** The weather view hides the flight data. Only the ownship stays. */
@@ -121,6 +119,7 @@
   );
   const altitudeMeters = $derived(gps?.altitudeMeters ?? null);
   const units = $derived(settings.units);
+  const showHitAreas = $derived(settings.developerMode && settings.hitAreas);
   const trafficLabelOptions = $derived<TrafficLabelOptions>({
     altitudeUnit: units.altitude,
     verticalSpeedUnit: units.verticalSpeed,
@@ -164,6 +163,11 @@
         : `${convertFileSrc('waypoints.geojson', 'updraft')}?v=${waypoints.generation}`
       : null,
   );
+
+  // The `showTileBoundaries` prop of `MapLibre` ignores its initial value.
+  $effect(() => {
+    if (map) map.showTileBoundaries = settings.developerMode && settings.tileBoundaries;
+  });
 
   $effect(() => {
     void waypointData;
@@ -349,7 +353,6 @@
   {#if !mapState.followMode && !mapState.followSuspension}
     <ReturnToPositionButton onClick={resumeFollowing} />
   {/if}
-  <MapDebugOverlay {map} {instruments} {units} bind:showHitAreas />
 </div>
 
 <style>

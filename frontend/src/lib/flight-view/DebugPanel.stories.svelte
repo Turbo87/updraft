@@ -1,12 +1,12 @@
 <script module lang="ts">
-  import type { Map } from 'maplibre-gl';
   import type { Instruments } from '#lib/protocol/generated/Instruments.js';
   import type { UnitSettings } from '#lib/protocol/generated/UnitSettings.js';
 
+  import { MapState } from '#lib/map-state.svelte.js';
   import { metricUnits } from '#lib/settings.fixture.js';
   import { EMPTY_DERIVED_INSTRUMENTS, EMPTY_INSTRUMENTS } from '#lib/stores/instruments.svelte.js';
   import preview from '../../../.storybook/preview';
-  import MapDebugOverlay from './MapDebugOverlay.svelte';
+  import DebugPanel from './DebugPanel.svelte';
 
   const instruments = {
     gps: {
@@ -19,13 +19,17 @@
       stale: false,
     },
     pressureAltitude: { meters: 1_000, stale: false },
-    trueAirspeed: { metersPerSecond: 50, stale: false },
+    trueAirspeed: null,
     terrainElevation: { meters: 100, stale: false },
-    altitudeAgl: { meters: 110, stale: false },
+    altitudeAgl: null,
     solarPosition: null,
     derived: {
       ...EMPTY_DERIVED_INSTRUMENTS,
-      altitude: { altitudeMslMeters: 210, stale: false },
+      rawVerticalSpeed: { metersPerSecond: -1.72, stale: false },
+      verticalSpeed: { metersPerSecond: -1.64, stale: false },
+      relativeVario: { metersPerSecond: 0.31, stale: false },
+      airspeed: { metersPerSecond: 28.4, stale: false },
+      heading: { degrees: 265, stale: false },
     },
   } satisfies Instruments;
 
@@ -40,13 +44,17 @@
       stale: true,
     },
     pressureAltitude: { meters: 1_000, stale: true },
-    trueAirspeed: { metersPerSecond: 50, stale: true },
+    trueAirspeed: null,
     terrainElevation: { meters: 200, stale: true },
-    altitudeAgl: { meters: -10, stale: true },
+    altitudeAgl: null,
     solarPosition: null,
     derived: {
       ...EMPTY_DERIVED_INSTRUMENTS,
-      altitude: { altitudeMslMeters: 190, stale: true },
+      rawVerticalSpeed: { metersPerSecond: -1.72, stale: true },
+      verticalSpeed: { metersPerSecond: -1.64, stale: true },
+      relativeVario: { metersPerSecond: 0.31, stale: true },
+      airspeed: { metersPerSecond: 28.4, stale: true },
+      heading: { degrees: 265, stale: true },
     },
   } satisfies Instruments;
 
@@ -58,40 +66,13 @@
     verticalSpeed: 'ft/min',
   };
 
-  const map = {
-    getZoom: () => 11.25,
-    getCenter: () => ({ lng: 6.186, lat: 50.823 }),
-    on: () => map,
-    off: () => map,
-    showTileBoundaries: false,
-  } as unknown as Map;
-
   const { Story } = preview.meta({
-    title: 'Map/MapDebugOverlay',
-    component: MapDebugOverlay,
+    title: 'Flight View/DebugPanel',
+    component: DebugPanel,
+    args: { mapState: new MapState() },
   });
 </script>
 
-<Story name="Hidden" args={{ map, instruments, units: metricUnits }} />
-<Story
-  name="Metric"
-  args={{ map, instruments, units: metricUnits }}
-  play={async ({ userEvent }) => {
-    await userEvent.keyboard('d');
-  }}
-/>
-<Story
-  name="Aviation"
-  args={{ map, instruments: staleInstruments, units: aviationUnits }}
-  play={async ({ userEvent }) => {
-    await userEvent.keyboard('d');
-  }}
-/>
-
-<Story
-  name="Unavailable"
-  args={{ map, instruments: EMPTY_INSTRUMENTS, units: metricUnits }}
-  play={async ({ userEvent }) => {
-    await userEvent.keyboard('d');
-  }}
-/>
+<Story name="Metric" args={{ instruments, units: metricUnits }} />
+<Story name="Aviation" args={{ instruments: staleInstruments, units: aviationUnits }} />
+<Story name="Unavailable" args={{ instruments: EMPTY_INSTRUMENTS, units: metricUnits }} />

@@ -1,39 +1,31 @@
 <!--
 @component
-The page for the developer tools. It opens only while developer mode is on, so its switch can only
-turn the mode off.
+The page for the developer tools. It opens only while developer mode is on, so the switch for
+developer mode can only turn the mode off.
 -->
 <script lang="ts">
+  import type { ChangeSetting } from '#lib/protocol/generated/ChangeSetting.js';
+  import type { Settings } from '#lib/protocol/generated/Settings.js';
+
   import { resolve } from '$app/paths';
 
   import Card from '#lib/Card.svelte';
-  import Checkbox from '#lib/Checkbox.svelte';
   import ListRow from '#lib/ListRow.svelte';
   import { m } from '#lib/paraglide/messages.js';
   import ScreenScaffold from '#lib/ScreenScaffold.svelte';
+  import DeveloperSwitch from './DeveloperSwitch.svelte';
 
   type Props = {
-    onTurnOff: () => Promise<void>;
+    settings: Settings;
+    changeSetting: (change: ChangeSetting) => Promise<void>;
   };
 
-  let { onTurnOff }: Props = $props();
+  let { settings, changeSetting }: Props = $props();
 
-  let pending = $state(false);
-  let failed = $state(false);
-
-  async function turnOff(event: Event & { currentTarget: HTMLInputElement }): Promise<void> {
-    // The switch stays on until the setting has changed.
-    event.currentTarget.checked = true;
-    pending = true;
-    failed = false;
-    try {
-      await onTurnOff();
-    } catch {
-      failed = true;
-    } finally {
-      pending = false;
-    }
-  }
+  const mapOptions = $derived([
+    { type: 'tileBoundaries', label: m.tile_boundaries_switch() },
+    { type: 'hitAreas', label: m.hit_areas_switch() },
+  ] as const);
 </script>
 
 <ScreenScaffold
@@ -43,14 +35,38 @@ turn the mode off.
 >
   <div class="cards">
     <Card>
-      <label class={{ pending }}>
-        {m.developer_mode_switch()}
-        <Checkbox checked disabled={pending} onchange={turnOff} />
-      </label>
-      {#if failed}
-        <p role="alert">{m.developer_mode_change_failed()}</p>
-      {/if}
+      <DeveloperSwitch
+        label={m.developer_mode_switch()}
+        checked
+        errorMessage={m.developer_mode_change_failed()}
+        onChange={() => changeSetting({ type: 'developerMode', enabled: false })}
+      />
     </Card>
+    <Card>
+      <DeveloperSwitch
+        label={m.debug_panel_switch()}
+        checked={settings.debugPanel}
+        errorMessage={m.change_failed()}
+        onChange={(enabled) => changeSetting({ type: 'debugPanel', enabled })}
+      />
+    </Card>
+    <section aria-labelledby="map-options">
+      <h2 id="map-options">{m.map_options_heading()}</h2>
+      <Card>
+        <ul>
+          {#each mapOptions as { type, label } (type)}
+            <li>
+              <DeveloperSwitch
+                {label}
+                checked={settings[type]}
+                errorMessage={m.change_failed()}
+                onChange={(enabled) => changeSetting({ type, enabled })}
+              />
+            </li>
+          {/each}
+        </ul>
+      </Card>
+    </section>
     <Card>
       <ListRow
         href={resolve('/(developer)/debug-recordings')}
@@ -68,26 +84,22 @@ turn the mode off.
     gap: var(--space-6);
   }
 
-  label {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--space-3);
-    min-height: var(--target-min);
-    padding: var(--space-2) var(--space-5);
-    font: var(--text-row-label);
-    cursor: pointer;
+  h2 {
+    margin: 0 0 var(--space-2);
+    padding-inline: var(--space-1);
+    color: var(--color-text-muted);
+    font: var(--text-section-title);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
   }
 
-  .pending {
-    cursor: wait;
-  }
-
-  p {
+  ul {
     margin: 0;
-    padding: var(--space-3) var(--space-5);
+    padding: 0;
+    list-style: none;
+  }
+
+  li + li {
     border-block-start: 1px solid var(--color-separator);
-    color: var(--color-error-text);
-    font: var(--text-row-detail);
   }
 </style>

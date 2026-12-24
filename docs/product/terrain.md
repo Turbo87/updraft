@@ -150,7 +150,7 @@ Each sample of the [flight recording](flight-recording.md) has the terrain eleva
 position. The live trail and the restored trail use the same value. After a read failure, new
 samples have no terrain elevation for five seconds.
 
-The debug overlay shows terrain elevation and AGL beside the fused altitude.
-Both values use the selected altitude unit. Unavailable values show `–`.
+The debug panel shows the terrain elevation in the selected altitude unit. An
+unavailable value shows `–`. The [infoboxes](flight-view.md#flight-infoboxes) show AGL.
 
 This version does not provide custom file import controls or online fallback.

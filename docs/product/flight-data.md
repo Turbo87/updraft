@@ -129,8 +129,8 @@ changes. While no current airspeed exists, the vario is unavailable.
 The instruments topic retains each previous vertical-speed value with
 `stale: true` while its input is stale or a new series waits for its second
 sample. The vario becomes stale only with its altitude input. A stale vario
-and a stale vertical speed then have the same age. The debug overlay displays
-all three values with the configured vertical-speed unit.
+and a stale vertical speed then have the same age. The debug panel displays
+the raw and the smoothed vertical speed with the configured vertical-speed unit.
 
 The Flight View Vario infobox prefers the fresh vario, then the fresh smoothed
 vertical speed. If both are unavailable or stale, it uses the stale vario, then
@@ -181,8 +181,8 @@ density, and turn load, as for netto. Estimated relative vario subtracts the
 same minimum sink rate as relative vario. Both values require the vertical
 speed and a polar. They become stale with the vertical speed.
 
-The instruments topic publishes all four values. The debug overlay displays
-netto and relative vario with the configured vertical-speed unit.
+The instruments topic publishes all four values. The debug panel displays
+relative vario with the configured vertical-speed unit.
 
 The Flight View Netto infobox prefers the fresh netto, then the fresh Estimated
 netto. If both are unavailable or stale, it uses the stale netto, then the stale
@@ -212,11 +212,10 @@ The current core accepts true airspeed from `$LXWP0`. It does not calculate TAS
 from IAS, altitude, or temperature. It does not ingest IAS.
 
 TAS uses the same external-device ordering and three-second freshness boundary
-as pressure altitude. The debug overlay displays the selected value with the
-configured horizontal-speed unit. The Flight View TAS infobox prefers fresh
-direct TAS, then fresh derived airspeed. If both are unavailable or stale, it
-uses stale direct TAS, then stale derived airspeed. If neither exists, it shows
-a dash. The infobox retains the selected value's freshness state.
+as pressure altitude. The Flight View TAS infobox prefers fresh direct TAS, then
+fresh derived airspeed. If both are unavailable or stale, it uses stale direct
+TAS, then stale derived airspeed. If neither exists, it shows a dash. The infobox
+retains the selected value's freshness state.
 
 ## Engine noise level
 

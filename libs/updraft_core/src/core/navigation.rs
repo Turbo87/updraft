@@ -36,7 +36,7 @@ impl Core {
                 self.navigation_at,
                 &self.navigation_cache,
             );
-            navigation.resolve_traffic_name(&self.flarmnet);
+            navigation.resolve_traffic_name(&self.traffic, &self.flarmnet);
             navigation
         })
     }

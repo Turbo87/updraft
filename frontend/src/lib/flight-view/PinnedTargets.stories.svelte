@@ -40,8 +40,8 @@
         stale: true,
       },
       arrival: null,
+      trafficName: 'D-1234',
       traffic: {
-        name: 'D-1234',
         ageSeconds: 31,
         stale: true,
         relativeAltitude: { meters: -110, stale: true },

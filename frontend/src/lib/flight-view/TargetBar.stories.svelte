@@ -38,8 +38,8 @@
       target: { type: 'traffic', id: 'ABC123' },
       arrival: null,
       guidance: { ...navigation.guidance, stale: true },
+      trafficName: 'D-TEST',
       traffic: {
-        name: 'D-TEST',
         ageSeconds: 35,
         stale: true,
         relativeAltitude: { meters: -150, stale: true },

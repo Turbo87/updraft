@@ -31,11 +31,11 @@ A target stores its identity, absolute position, optional MSL altitude,
 aircraft type, optional track, FLARM alarm level, and freshness state. Reports
 update this data subject to the horizontal position acceptance rules below.
 
-The core caches registration, pilot name, aircraft type, and callsign from
-periodic FLARM Messaging sentences. It attaches cached identity to a matching
-target, including a target with `no_track` set. An identity update publishes an
-active target again without changing its report age. The cache lasts for the
-current application session.
+The core caches the registration, the pilot, the aircraft model, and the competition ID
+from periodic FLARM Messaging sentences. This broadcast identity is the first source of
+the [names](#names) of a target, including a target with `no_track` set. An update of the
+broadcast identity publishes an active target again without changing its report age. The
+cache lasts for the current application session.
 
 ## FLARM correction
 
@@ -144,6 +144,28 @@ excluded.
 Published targets include the matching database record, when available. Database
 replacement refreshes current targets without changing their report age or stale
 state.
+
+## Names
+
+The core publishes one value for each name of a target and for the other data that
+identifies it. The first source with a value wins:
+
+| Value                         | Sources                                         |
+| ----------------------------- | ----------------------------------------------- |
+| Competition ID, registration  | Broadcast identity, aircraft database, OGN name |
+| Pilot, aircraft model         | Broadcast identity, aircraft database           |
+| Airfield, frequency, FLARM ID | Aircraft database                               |
+
+OGN sends one name for each target. This is the competition ID, or the registration of a
+glider without a competition ID. A competition ID in the aircraft database has at most three
+characters. Thus an OGN name with up to three characters is a competition ID, and a longer
+name is a registration.
+
+Some sources have the same text as the competition ID and as the registration. Such a text
+counts only as the competition ID with up to three characters, else only as the registration.
+
+The short name of a target is its competition ID, else its registration.
+[Navigation](navigation.md) and pins show this name, or the ID of a target without a name.
 
 ## Own aircraft
 

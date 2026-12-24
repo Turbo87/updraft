@@ -536,7 +536,7 @@ impl TrafficState {
     }
 
     /// Returns the identity of a target, also when the core has no position of it.
-    fn identity(&self, id: TrafficTargetId, database: &FlarmnetDatabase) -> TrafficIdentity {
+    pub fn identity(&self, id: TrafficTargetId, database: &FlarmnetDatabase) -> TrafficIdentity {
         let broadcast = self.broadcast_identities.get(&id);
         let address = id.radio_id().map(RadioId::address);
         let record = address.and_then(|address| database.lookup(address));

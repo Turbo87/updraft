@@ -83,6 +83,13 @@ impl TrafficIdentity {
             flarm_id: first_text([Some(record.flarm_id)]),
         }
     }
+
+    /// Returns the competition ID, else the registration.
+    pub fn name(&self) -> Option<&str> {
+        self.competition_id
+            .as_deref()
+            .or(self.registration.as_deref())
+    }
 }
 
 fn has_competition_id_length(text: &str) -> bool {

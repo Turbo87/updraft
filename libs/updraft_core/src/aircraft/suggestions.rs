@@ -130,7 +130,9 @@ impl From<&FlarmnetRecord> for AircraftSuggestionRecord {
     fn from(record: &FlarmnetRecord) -> Self {
         let text = |text: &str| (!text.is_empty()).then(|| text.to_owned());
         Self {
-            radio_id: RadioId::try_from(record.flarm_id.as_str())
+            radio_id: record
+                .flarm_id
+                .parse()
                 .expect("a FlarmNet ID has six hexadecimal digits"),
             competition_id: text(&record.call_sign),
             type_name: text(&record.plane_type),

@@ -13,6 +13,7 @@ use crate::{
 };
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use std::collections::BTreeMap;
+use std::str::FromStr;
 use updraft_aircraft_presets::{Preset, PresetConfiguration};
 use updraft_polar::GlidePolar;
 use updraft_units::Length;
@@ -46,11 +47,11 @@ impl RadioId {
     }
 }
 
-impl TryFrom<&str> for RadioId {
-    type Error = InvalidRadioId;
+impl FromStr for RadioId {
+    type Err = InvalidRadioId;
 
     /// Parses six hexadecimal digits in uppercase or lowercase.
-    fn try_from(id: &str) -> Result<Self, InvalidRadioId> {
+    fn from_str(id: &str) -> Result<Self, InvalidRadioId> {
         if id.len() != 6 || !id.bytes().all(|byte| byte.is_ascii_hexdigit()) {
             return Err(InvalidRadioId);
         }
@@ -69,7 +70,7 @@ impl Serialize for RadioId {
 impl<'de> Deserialize<'de> for RadioId {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         let id = String::deserialize(deserializer)?;
-        Self::try_from(id.as_str()).map_err(serde::de::Error::custom)
+        id.parse().map_err(serde::de::Error::custom)
     }
 }
 
@@ -1374,9 +1375,9 @@ mod tests {
 
     #[test]
     fn radio_ids_have_six_hexadecimal_digits() {
-        assert_eq!(assert_ok!(RadioId::try_from("dd1234")), RadioId(0xDD1234));
+        assert_eq!(assert_ok!("dd1234".parse::<RadioId>()), RadioId(0xDD1234));
         for id in ["", "DD123", "DD12345", "GG1234", "+D1234"] {
-            assert_err_eq!(RadioId::try_from(id), InvalidRadioId);
+            assert_err_eq!(id.parse::<RadioId>(), InvalidRadioId);
         }
     }
 

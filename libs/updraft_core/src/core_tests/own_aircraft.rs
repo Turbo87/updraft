@@ -47,7 +47,7 @@ fn published_flarm_radio_id(effects: &[Effect]) -> Option<serde_json::Value> {
 #[test]
 fn radio_ids_of_the_active_aircraft_hide_traffic() {
     let (mut core, device_id) = core_with_traffic();
-    let radio_id = assert_ok!(RadioId::try_from("ABC123"));
+    let radio_id = assert_ok!("ABC123".parse::<RadioId>());
 
     let effects = change_aircraft(&mut core, AircraftChange::AddRadioId { radio_id });
     assert_eq!(traffic_delta(&effects).removed, ["ABC123"]);

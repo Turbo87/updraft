@@ -1,6 +1,7 @@
 //! The key and the text for the signature of an IGC file.
 
 use super::file::comment;
+use std::str::FromStr;
 
 /// The start of the header line that shows if the file is signed.
 const SECURITY: &[u8] = b"HFFRS";
@@ -34,7 +35,7 @@ impl IgcKeyId {
     /// The line comes before the first `B` record.
     pub fn from_line(line: &[u8]) -> Option<Self> {
         let id = line.trim_ascii_end().strip_prefix(b"LXUPKEY:")?;
-        str::from_utf8(id).ok()?.try_into().ok()
+        str::from_utf8(id).ok()?.parse().ok()
     }
 
     pub(super) fn line(&self) -> String {
@@ -42,15 +43,15 @@ impl IgcKeyId {
     }
 }
 
-impl TryFrom<&str> for IgcKeyId {
-    type Error = InvalidIgcKeyId;
+impl FromStr for IgcKeyId {
+    type Err = InvalidIgcKeyId;
 
     /// Creates an ID from a stored text.
     ///
     /// # Errors
     ///
     /// Returns an error when the text does not have exactly 16 lowercase hexadecimal digits.
-    fn try_from(id: &str) -> Result<Self, InvalidIgcKeyId> {
+    fn from_str(id: &str) -> Result<Self, InvalidIgcKeyId> {
         let is_valid = |byte: u8| matches!(byte, b'0'..=b'9' | b'a'..=b'f');
         if id.len() != 16 || !id.bytes().all(is_valid) {
             return Err(InvalidIgcKeyId);
@@ -125,7 +126,7 @@ mod tests {
     fn key_id_has_16_lowercase_hexadecimal_digits() {
         assert_eq!(IgcKeyId::from_random(0xab).as_str(), "00000000000000ab");
         let id = IgcKeyId::from_random(u64::MAX);
-        assert_ok!(IgcKeyId::try_from(id.as_str()));
+        assert_ok!(id.as_str().parse::<IgcKeyId>());
         for id in [
             "",
             "0123456789abcde",
@@ -133,7 +134,7 @@ mod tests {
             "0123456789ABCDEF",
             "0123456789abcdeg",
         ] {
-            assert_err_eq!(IgcKeyId::try_from(id), InvalidIgcKeyId);
+            assert_err_eq!(id.parse::<IgcKeyId>(), InvalidIgcKeyId);
         }
     }
 

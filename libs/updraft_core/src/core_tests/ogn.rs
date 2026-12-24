@@ -2,7 +2,7 @@ use super::super::*;
 use super::support::*;
 use crate::traffic::{PublishedTrafficTarget, TrafficAlarmLevel, TrafficSource, TrafficType};
 use crate::{
-    NavigationTarget, OgnReport, OgnTraffic, PinTarget, RadioId, ReplaceFlarmnetDatabase,
+    NavigationTarget, OgnReport, OgnTraffic, PinTarget, ReplaceFlarmnetDatabase,
     SetNavigationTarget,
 };
 use claims::{assert_none, assert_ok, assert_some, assert_some_eq};
@@ -17,7 +17,7 @@ const SERVER_UTC: i64 = 1_797_626_700_000;
 /// Returns a report for the target `ABC123` from `seconds` after `SERVER_UTC`.
 fn report(seconds: i64, altitude_meters: f64) -> OgnReport {
     OgnReport {
-        radio_id: assert_ok!(RadioId::try_from("ABC123")),
+        radio_id: assert_ok!("ABC123".parse()),
         name: Some("AB".into()),
         utc: UtcInstant::from_unix_milliseconds(SERVER_UTC + seconds * 1_000),
         position: LatLon::from_degrees(50. + seconds as f64 / 1_000., 7.),
@@ -218,7 +218,7 @@ fn navigation_follows_an_ogn_target_and_uses_its_name_and_its_age() {
 fn the_setting_is_on_by_default_and_turning_it_off_removes_ogn_targets() {
     let (mut core, _) = core_with_direct_target();
     let mut other = report(6, 1_200.);
-    other.radio_id = assert_ok!(RadioId::try_from("DD1234"));
+    other.radio_id = assert_ok!("DD1234".parse());
     receive(&mut core, 8, vec![other.clone()]);
     assert_eq!(traffic_snapshot(&core).len(), 2);
     let change = |enabled| {

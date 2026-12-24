@@ -120,7 +120,7 @@ impl Keystore for Phone {
 
     fn ids(&self) -> anyhow::Result<Vec<IgcKeyId>> {
         let state = self.state()?;
-        let ids = state.keys.keys().map(|id| id.as_str().try_into());
+        let ids = state.keys.keys().map(|id| id.as_str().parse());
         Ok(ids.collect::<Result<_, _>>()?)
     }
 

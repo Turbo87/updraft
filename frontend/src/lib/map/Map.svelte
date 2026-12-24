@@ -205,7 +205,11 @@
     // Some messages, such as those of image decoding errors, do not identify the tile.
     if ('tile' in event) origin += `, tile ${(event.tile as Tile).tileID.canonical}`;
     // Errors from the MapLibre worker lose their text when a log converts the object to a string.
-    console.warn(`Map error${origin}: ${event.error.message}`);
+    let message = `Map error${origin}: ${event.error.message}`;
+    console.warn(message);
+    client?.logMapError(message).catch((error: unknown) => {
+      console.warn('Could not send a map error to the log', error);
+    });
   }
 
   const ownshipFollower = createOwnshipFollower({

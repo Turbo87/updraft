@@ -613,6 +613,8 @@ export class FakeClient implements UpdraftClient {
     this.igcLogCommands.push(['shareIgcLog', name]);
   }
 
+  async logMapError(): Promise<void> {}
+
   async quit(): Promise<void> {}
 
   subscribe(onTopics: TopicListener): () => void {

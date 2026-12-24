@@ -87,6 +87,15 @@ pub async fn quit<R: tauri::Runtime>(app: tauri::AppHandle<R>) {
     crate::quit::end_app(&app).await;
 }
 
+/// Logs an error of the map in the webview.
+///
+/// Release builds on Android drop all console messages. There, this line is the only trace of an
+/// error that occurs only in the webview.
+#[tauri::command]
+pub fn log_map_error(message: String) {
+    tracing::warn!(error = message, "Map reported an error");
+}
+
 #[tauri::command]
 pub async fn change_setting(
     change: ChangeSetting,
@@ -440,6 +449,22 @@ mod tests {
         ));
         let logs = tracing_test::internal::global_buf().lock().unwrap().clone();
         assert!(String::from_utf8_lossy(&logs).contains("Could not save navigation target"));
+    }
+
+    #[test]
+    fn map_error_is_logged_on_one_line() {
+        let app = tauri::test::mock_builder()
+            .invoke_handler(tauri::generate_handler![log_map_error])
+            .build(tauri::test::mock_context(tauri::test::noop_assets()))
+            .expect("the IPC test app should build");
+        let message = "Map error in source test: first line\nsecond line";
+
+        claims::assert_ok!(invoke(&app, "log_map_error", json!({"message": message})));
+
+        assert!(tracing_test::internal::logs_with_scope_contain(
+            module_path!().trim_end_matches("::tests"),
+            r#"Map reported an error error="Map error in source test: first line\nsecond line""#
+        ));
     }
 
     #[tokio::test(flavor = "multi_thread")]

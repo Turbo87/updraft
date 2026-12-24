@@ -1398,6 +1398,8 @@ test('closes the sheet after a detour from the airspace details', async ({ page,
   let list = await openAirspaceList(page, app);
   let listUrl = page.url();
   await list.getByRole('link').click();
+  // A second click would cancel the navigation to the details.
+  await expect(list).not.toBeAttached();
   await page.getByRole('link', { name: 'Main menu' }).click();
   await expect(page).toHaveURL('/menu');
   await page.goBack();

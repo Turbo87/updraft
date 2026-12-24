@@ -116,6 +116,8 @@ test('selection rows open details and send pin and navigation commands', async (
   await page.getByRole('link', { name: 'Home', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Home' })).toBeVisible();
   await page.goBack();
+  // The details also have an Unpin target button.
+  await expect(page.getByRole('heading', { name: 'Navigation', exact: true })).toBeVisible();
   await app.queueNavigationReplies(false);
   await page.getByRole('button', { name: 'Unpin target', exact: true }).click();
   await app.emitPins([]);

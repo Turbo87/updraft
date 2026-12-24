@@ -21,7 +21,7 @@ get the state from `getMapInspector()`.
 
   import { outerRings } from '#lib/airspace-outline.js';
   import { getAppContext } from '#lib/app-context.js';
-  import { isSelectingPosition, recordNavigation } from '#lib/map-inspector-history.svelte.js';
+  import { isSelectingPosition, recordNavigation } from '#lib/map-inspector-history.js';
   import { mapPadding, setPaddingInPlace } from '#lib/map-padding.js';
   import { hitRadiusMeters } from '#lib/map/hit-radius.js';
   import { setMapInspector } from './map-inspector';

@@ -2,7 +2,7 @@
   import { getAppContext } from '#lib/app-context.js';
   import Button from '#lib/Button.svelte';
   import { calculateDistanceAndBearing } from '#lib/geographic-position.js';
-  import { returnToMap } from '#lib/map-inspector-history.svelte.js';
+  import { returnToMap } from '#lib/map-inspector-history.js';
   import MapSheet from '#lib/MapSheet.svelte';
   import { m } from '#lib/paraglide/messages.js';
   import { getLocale } from '#lib/paraglide/runtime.js';

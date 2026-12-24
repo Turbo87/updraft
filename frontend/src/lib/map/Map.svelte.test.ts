@@ -1113,16 +1113,13 @@ it.each<[string, (trail: TrailStore) => void]>([
   expect(updateData).toHaveBeenCalledOnce();
 });
 
-it('prints no message for the errors of a tile and of the style', async () => {
+it('logs the errors of a tile and of the style', async () => {
   addProtocol('failing', () => Promise.reject(new Error('Could not read the tile')));
-  let error = vi.spyOn(console, 'error').mockImplementation(() => {});
   let warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
   let mapState = new MapState();
   await render(MapComponent, mapProps(mapState));
   await vi.waitFor(() => expect(mapState.map?.loaded()).toBe(true), MAP_WAIT_TIMEOUT);
   let map = mapState.map!;
-  let errors: string[] = [];
-  map.on('error', ({ error }) => errors.push(error.message));
 
   map.jumpTo({ center: [1.5, 1.5], zoom: 6 });
   // The bounds are inside one tile.
@@ -1130,12 +1127,13 @@ it('prints no message for the errors of a tile and of the style', async () => {
   let tiles = ['failing://{z}/{x}/{y}'];
   map.addSource('test', { type: 'vector', tiles, bounds, maxzoom: 6 });
   map.addLayer({ id: 'test', type: 'line', source: 'test', 'source-layer': 'test' });
-  await vi.waitFor(() => expect(errors).toHaveLength(1), MAP_WAIT_TIMEOUT);
+  await vi.waitFor(() => expect(warn).toHaveBeenCalledOnce(), MAP_WAIT_TIMEOUT);
   map.removeLayer('unknown');
 
-  expect(errors).toHaveLength(2);
-  expect(error).not.toHaveBeenCalled();
-  expect(warn).not.toHaveBeenCalled();
+  expect(warn.mock.calls).toEqual([
+    ['Map error in source test, tile 6/32/31: Could not read the tile'],
+    ['Map error: Cannot remove non-existing layer "unknown".'],
+  ]);
 });
 
 it('rebuilds the trail source after a failed update', async () => {
@@ -1154,8 +1152,10 @@ it('rebuilds the trail source after a failed update', async () => {
     expect(await source.getData()).toEqual(trail.segments.featureCollection());
   }, MAP_WAIT_TIMEOUT);
   expect(trail.segments.featureCollection().features).toHaveLength(3);
-  let message = 'Trail source update failed. Rebuilding the source.';
-  expect(warn).toHaveBeenCalledExactlyOnceWith(message, error);
+  expect(warn.mock.calls).toEqual([
+    ['Map error in source trail: worker update failed'],
+    ['Trail source update failed. Rebuilding the source.', error],
+  ]);
 });
 
 /** Renders the trail with the current value of `settings`, as the root layout does. */

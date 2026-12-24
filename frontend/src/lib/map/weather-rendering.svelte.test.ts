@@ -53,7 +53,7 @@ it.each([
       ? lastTile.promise.then((tile) => tile.clone())
       : solidTile('blue');
   });
-  vi.spyOn(console, 'error').mockImplementation(() => {});
+  vi.spyOn(console, 'warn').mockImplementation(() => {});
   let mapState = new MapState();
   mapState.zoom = 6;
   mapState.weatherImages = { satellite: OLD, rain: null };

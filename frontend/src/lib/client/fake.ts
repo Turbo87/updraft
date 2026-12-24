@@ -38,6 +38,8 @@ import type {
   ManagedFileDetails,
   MapViewport,
   NearbyFeatures,
+  OgnStatus,
+  OgnStatusSubscription,
   PositionInspection,
   ReplayProfile,
   SelectedDataFile,
@@ -272,6 +274,9 @@ export class FakeClient implements UpdraftClient {
   #debugRecordings: DebugRecordingFile[] = [];
   /** The names of the debug recordings that were shared, in order. */
   readonly sharedDebugRecordings: string[] = [];
+
+  #ognStatus: OgnStatus = { state: { type: 'waiting' }, lastSuccess: null };
+  #ognStatusListeners = new Set<(status: OgnStatus) => void>();
 
   #igcLogStatus: IgcLogStatus = { openLog: null, writeFailed: false, missingKey: null };
   #igcLogListeners = new Set<(status: IgcLogStatus) => void>();
@@ -581,6 +586,15 @@ export class FakeClient implements UpdraftClient {
 
   async shareDebugRecording(name: string): Promise<void> {
     this.sharedDebugRecordings.push(name);
+  }
+
+  subscribeOgnStatus(onUpdate: (status: OgnStatus) => void): OgnStatusSubscription {
+    return subscribeStatus(this.#ognStatus, this.#ognStatusListeners, onUpdate);
+  }
+
+  emitOgnStatus(status: OgnStatus): void {
+    this.#ognStatus = status;
+    for (let listener of this.#ognStatusListeners) listener(status);
   }
 
   subscribeIgcLogStatus(onUpdate: (status: IgcLogStatus) => void): IgcLogSubscription {

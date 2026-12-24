@@ -5,13 +5,14 @@ use claims::{assert_err, assert_ok, assert_some};
 use serde_json::json;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpListener;
+use tokio::task::JoinHandle;
 use tokio::time::timeout;
 use updraft_core::{AirspaceState, SettingsSnapshot, TrafficUpdate};
 
 const BODY: &str = r#"[{"id":"DD1234","name":"AB","time":1797626737,"longitude":7.5,"latitude":50.5,"altitude":1702,"bearing":42,"vario":1.4}]"#;
 
 /// Answers one request per response and returns the request lines.
-async fn server(responses: Vec<String>) -> (String, tokio::task::JoinHandle<Vec<String>>) {
+async fn server(responses: Vec<String>) -> (String, JoinHandle<Vec<String>>) {
     let listener = assert_ok!(TcpListener::bind("127.0.0.1:0").await);
     let url = format!("http://{}/locations", assert_ok!(listener.local_addr()));
     let task = tokio::spawn(async move {
@@ -48,6 +49,15 @@ struct Inputs {
     foreground: watch::Sender<bool>,
 }
 
+async fn wait_for_status(
+    status: &mut watch::Receiver<OgnStatus>,
+    state: &RequestState,
+) -> OgnStatus {
+    let status = status.wait_for(|status| status.state == *state);
+    let status = assert_ok!(timeout(Duration::from_secs(10), status).await);
+    assert_ok!(status).clone()
+}
+
 /// Returns conditions that permit a request.
 fn conditions() -> (Inputs, RequestConditions) {
     let bounds = assert_ok!(viewport([6., 50., 7., 51.]));
@@ -64,6 +74,7 @@ fn conditions() -> (Inputs, RequestConditions) {
         viewport: inputs.viewport.subscribe(),
         ownship: inputs.ownship.subscribe(),
         foreground: inputs.foreground.subscribe(),
+        status: watch::Sender::default(),
     };
     (inputs, conditions)
 }
@@ -75,6 +86,13 @@ async fn wait_time(conditions: &mut RequestConditions, last: Option<Instant>) ->
     let areas = areas.ok()?;
     assert_eq!(areas.len(), 1);
     Some(start.elapsed())
+}
+
+/// Checks that no request starts and that the status shows the reason.
+async fn assert_paused(conditions: &mut RequestConditions, reason: PauseReason) {
+    assert_eq!(wait_time(conditions, None).await, None);
+    let paused = RequestState::Paused { reason };
+    assert_eq!(conditions.status.borrow().state, paused);
 }
 
 #[tokio::test(start_paused = true)]
@@ -106,13 +124,14 @@ async fn requests_immediately_and_then_at_the_interval_of_the_app_state() {
 
 #[tokio::test(start_paused = true)]
 async fn pauses_without_network_setting_or_area_and_resumes_immediately() {
-    async fn check(stop: impl Fn(&Inputs), resume: impl Fn(&Inputs)) {
+    async fn check(reason: PauseReason, stop: impl Fn(&Inputs), resume: impl Fn(&Inputs)) {
         let (inputs, mut conditions) = conditions();
         stop(&inputs);
         let last = Some(Instant::now());
-        assert_eq!(wait_time(&mut conditions, last).await, None);
+        assert_paused(&mut conditions, reason).await;
         resume(&inputs);
         assert_eq!(wait_time(&mut conditions, last).await, Some(Duration::ZERO));
+        assert_eq!(conditions.status.borrow().state, RequestState::Waiting);
     }
     fn set_network(state: NetworkState) -> impl Fn(&Inputs) {
         move |inputs| {
@@ -124,9 +143,11 @@ async fn pauses_without_network_setting_or_area_and_resumes_immediately() {
         NetworkState::Validated,
         NetworkState::Unknown,
     ] {
-        check(set_network(NetworkState::Unavailable), set_network(state)).await;
+        let stop = set_network(NetworkState::Unavailable);
+        check(PauseReason::NoNetwork, stop, set_network(state)).await;
     }
     check(
+        PauseReason::Disabled,
         |inputs| {
             inputs.enabled.send_replace(false);
         },
@@ -136,6 +157,7 @@ async fn pauses_without_network_setting_or_area_and_resumes_immediately() {
     )
     .await;
     check(
+        PauseReason::NoArea,
         |inputs| {
             inputs.viewport.send_replace(None);
         },
@@ -146,6 +168,35 @@ async fn pauses_without_network_setting_or_area_and_resumes_immediately() {
         },
     )
     .await;
+}
+
+#[tokio::test(start_paused = true)]
+async fn status_shows_the_first_of_several_pause_reasons() {
+    let (inputs, mut conditions) = conditions();
+    inputs.enabled.send_replace(false);
+    inputs.network.send_replace(NetworkState::Unavailable);
+    inputs.viewport.send_replace(None);
+
+    assert_paused(&mut conditions, PauseReason::Disabled).await;
+    inputs.enabled.send_replace(true);
+    assert_paused(&mut conditions, PauseReason::NoNetwork).await;
+    inputs.network.send_replace(NetworkState::Validated);
+    assert_paused(&mut conditions, PauseReason::NoArea).await;
+}
+
+#[tokio::test(start_paused = true)]
+async fn status_keeps_the_result_of_the_last_cycle_without_a_pause() {
+    let (_inputs, mut conditions) = conditions();
+    let status = conditions.status.clone();
+    let working = OgnStatus {
+        state: RequestState::Working,
+        last_success: None,
+    };
+    status.send_replace(working.clone());
+
+    assert_some!(wait_time(&mut conditions, Some(Instant::now())).await);
+
+    assert_eq!(*status.borrow(), working);
 }
 
 #[tokio::test]
@@ -191,11 +242,22 @@ async fn sends_traffic_to_the_core_after_a_failed_request() {
         }
         true
     }));
+    let mut status = service.status.subscribe();
     let network = watch::Sender::new(NetworkState::Unknown);
-    let receiver = network.subscribe();
-    let worker = tokio::spawn(async move { service.run(driver, receiver).await });
+    let conditions = service.conditions(&driver, network.subscribe());
+    let worker = tokio::spawn(async move { service.run(driver, conditions).await });
+
+    // The text has no URL, because the URL contains the requested area.
+    let error = "HTTP status server error (503 Response)".into();
+    let failing = OgnStatus {
+        state: RequestState::Failing { error },
+        last_success: None,
+    };
+    assert_eq!(wait_for_status(&mut status, &failing.state).await, failing);
 
     let delta = assert_ok!(timeout(Duration::from_secs(10), deltas.recv()).await);
+    let working = wait_for_status(&mut status, &RequestState::Working).await;
+    assert_eq!(assert_some!(working.last_success).reports, 1);
     worker.abort();
 
     let target = &assert_some!(delta).upserts[0];
@@ -205,6 +267,58 @@ async fn sends_traffic_to_the_core_after_a_failed_request() {
     assert_eq!(assert_ok!(server.await), [request; 2]);
     assert!(logs_contain("Could not request OGN traffic"));
     assert!(logs_contain("OGN traffic is available again"));
+}
+
+/// Starts a worker that requests an area for the visible map and one for the ownship.
+fn start_with_two_areas(url: String) -> (watch::Receiver<OgnStatus>, JoinHandle<Result<()>>) {
+    let service = OgnService {
+        url,
+        ..OgnService::default()
+    };
+    let (inputs, mut conditions) = conditions();
+    inputs.ownship.send_replace(Some(LatLon {
+        latitude_degrees: 0.05,
+        longitude_degrees: 0.05,
+    }));
+    conditions.status = service.status.clone();
+    let driver = spawn_driver(
+        SettingsSnapshot::default(),
+        AirspaceState::none_at_startup(),
+    );
+    let status = service.status.subscribe();
+    let worker = tokio::spawn(async move { service.run(driver, conditions).await });
+    (status, worker)
+}
+
+#[tokio::test]
+#[tracing_test::traced_test]
+async fn success_for_one_of_two_areas_does_not_end_a_failure() {
+    let responses = [200, 503, 200, 503].map(|status| response(status, DATE, "[]"));
+    let (url, server) = server(responses.into()).await;
+    let (mut status, worker) = start_with_two_areas(url);
+
+    let error = "HTTP status server error (503 Response)".into();
+    let failing = wait_for_status(&mut status, &RequestState::Failing { error }).await;
+    assert_eq!(failing.last_success, None);
+    let requests = assert_ok!(timeout(Duration::from_secs(10), server).await);
+    worker.abort();
+
+    let viewport = "GET /locations?format=json&bbox=1.0%7C45.0%7C12.0%7C56.0 HTTP/1.1";
+    let ownship = "GET /locations?format=json&bbox=-0.3%7C-0.3%7C0.4%7C0.4 HTTP/1.1";
+    assert_eq!(assert_ok!(requests), [viewport, ownship, viewport, ownship]);
+    assert!(logs_contain("Could not request OGN traffic"));
+    assert!(!logs_contain("OGN traffic is available again"));
+}
+
+#[tokio::test]
+async fn status_adds_up_the_reports_of_both_areas() {
+    let (url, _server) = server(vec![response(200, DATE, BODY); 2]).await;
+    let (mut status, worker) = start_with_two_areas(url);
+
+    let working = wait_for_status(&mut status, &RequestState::Working).await;
+    worker.abort();
+
+    assert_eq!(assert_some!(working.last_success).reports, 2);
 }
 
 #[tokio::test(flavor = "multi_thread")]

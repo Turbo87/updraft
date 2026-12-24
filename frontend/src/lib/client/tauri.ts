@@ -39,6 +39,8 @@ import type {
   ManagedFileDetails,
   MapViewport,
   NearbyFeatures,
+  OgnStatus,
+  OgnStatusSubscription,
   PositionInspection,
   ReplayProfile,
   SelectedDataFile,
@@ -366,6 +368,13 @@ export class TauriClient implements UpdraftClient {
 
   setDebugAudio(enabled: boolean): Promise<void> {
     return invoke('set_debug_audio', { enabled });
+  }
+
+  subscribeOgnStatus(
+    onUpdate: (status: OgnStatus) => void,
+    onError: (error: unknown) => void,
+  ): OgnStatusSubscription {
+    return subscribeStatus('subscribe_ogn_status', 'unsubscribe_ogn_status', onUpdate, onError);
   }
 
   subscribeIgcLogStatus(

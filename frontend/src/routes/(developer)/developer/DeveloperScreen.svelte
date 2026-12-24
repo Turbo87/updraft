@@ -3,6 +3,7 @@
 The page for the developer tools. It opens only while developer mode is on.
 -->
 <script lang="ts">
+  import type { OgnStatus } from '#lib/client/index.js';
   import type { ChangeSetting } from '#lib/protocol/generated/ChangeSetting.js';
   import type { Settings } from '#lib/protocol/generated/Settings.js';
 
@@ -14,9 +15,12 @@ The page for the developer tools. It opens only while developer mode is on.
   import { m } from '#lib/paraglide/messages.js';
   import ScreenScaffold from '#lib/ScreenScaffold.svelte';
   import DeveloperSwitch from './DeveloperSwitch.svelte';
+  import OgnRequests from './OgnRequests.svelte';
 
   type Props = {
     settings: Settings;
+    /** The status of the OGN requests, or `null` until the app has reported it. */
+    ognStatus: OgnStatus | null;
     /** Whether the page shows the button that turns off developer mode. */
     canDisable: boolean;
     changeSetting: (change: ChangeSetting) => Promise<void>;
@@ -28,7 +32,7 @@ The page for the developer tools. It opens only while developer mode is on.
     warning?: string;
   };
 
-  let { settings, canDisable, changeSetting }: Props = $props();
+  let { settings, ognStatus, canDisable, changeSetting }: Props = $props();
 
   let disabling = $state(false);
   let disableFailed = $state(false);
@@ -89,6 +93,12 @@ The page for the developer tools. It opens only while developer mode is on.
         </ul>
       </Card>
     </section>
+    {#if ognStatus}
+      <section aria-labelledby="ogn-requests">
+        <h2 id="ogn-requests">{m.ogn_traffic_label()}</h2>
+        <OgnRequests status={ognStatus} />
+      </section>
+    {/if}
     <Card>
       <ListRow
         href={resolve('/(developer)/debug-recordings')}

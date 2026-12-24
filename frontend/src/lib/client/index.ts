@@ -131,6 +131,31 @@ export type WeatherLayerStatus = {
   problem: 'offline' | 'unavailable' | 'noCoverage' | null;
 };
 export type WeatherLayerSubscription = { close(): Promise<void> };
+/**
+ * Whether the requests for OGN traffic work.
+ *
+ * A request cycle covers one or two areas. It fails if the request for one of them fails.
+ */
+export type OgnStatus = {
+  /**
+   * The app sends no requests in the state `paused`. The state is `waiting` until the first request
+   * cycle after the start or after a pause ends. Then it shows whether the last cycle failed.
+   *
+   * `noArea` means that the app knows neither the visible part of the map nor its own position.
+   * `error` is an English text without the requested URL.
+   */
+  state:
+    | { type: 'paused'; reason: 'disabled' | 'noNetwork' | 'noArea' }
+    | { type: 'waiting' }
+    | { type: 'working' }
+    | { type: 'failing'; error: string };
+  /**
+   * The last request cycle that did not fail, with its end in Unix milliseconds and the number of
+   * usable reports. It stays during a pause and during failures.
+   */
+  lastSuccess: { unixMilliseconds: number; reports: number } | null;
+};
+export type OgnStatusSubscription = { close(): Promise<void> };
 /** Terrain and glide values at a selected map position. */
 export type PositionInspection = {
   /** The terrain elevation in meters MSL, or `null` without active terrain at the position. */
@@ -281,6 +306,14 @@ export interface UpdraftClient {
     onUpdate: (status: WeatherLayerStatus) => void,
     onError: (error: unknown) => void,
   ): WeatherLayerSubscription;
+  /**
+   * Delivers the status of the OGN requests now and after each change, also during a replay.
+   * Reports registration failures through `onError`.
+   */
+  subscribeOgnStatus(
+    onUpdate: (status: OgnStatus) => void,
+    onError: (error: unknown) => void,
+  ): OgnStatusSubscription;
   /** Delivers cached catalog and refresh status. Reports registration failures through onError. */
   subscribeEnrouteCatalog(
     onUpdate: (status: EnrouteCatalogStatus) => void,

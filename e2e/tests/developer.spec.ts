@@ -49,6 +49,23 @@ test('has no button to disable developer mode while it is always on', async ({ p
   await expect(page.getByRole('button', { name: 'Disable developer mode' })).toBeHidden();
 });
 
+test('follows the status of the OGN requests', async ({ page, app }) => {
+  await app.open('/menu');
+  await app.emitDeveloperMode(true);
+  await page.getByRole('link', { name: 'Developer' }).click();
+  let section = page.getByRole('region', { name: 'OGN traffic' });
+  await expect(section).toContainText('Waiting for a response');
+
+  await page.evaluate(() =>
+    window.__updraftFake!.emitOgnStatus({
+      state: { type: 'paused', reason: 'noNetwork' },
+      lastSuccess: null,
+    }),
+  );
+
+  await expect(section).toContainText('No network');
+});
+
 test('opens the Main Menu instead of the Developer page while developer mode is off', async ({
   page,
   app,

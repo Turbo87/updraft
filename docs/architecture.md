@@ -275,7 +275,8 @@ The shell owns the files that the app downloads, and their storage, requests, an
   owns the parsed database and uses it for the [names of traffic](product/traffic.md#names).
 - `ogn` requests [OGN traffic](product/traffic.md#ogn-requests) for the visible map and the
   ownship position. Each response becomes one `OgnTraffic` input, and the core merges the
-  reports with direct traffic.
+  reports with direct traffic. A status channel tells the Developer page whether the requests
+  work.
 - `weather` loads the [satellite images](product/weather.md#satellite-images) and the
   [rain](product/weather.md#rain). Each layer has its own loader, source, and tile grid, and stores
   its tiles in `satellite.sqlite` or `rain.sqlite` in the app data directory. A setting selects

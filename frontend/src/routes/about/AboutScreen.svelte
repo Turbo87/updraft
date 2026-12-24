@@ -10,6 +10,9 @@
   import Logo from './Logo.svelte';
   import { parseMapAttributions } from './map-attribution';
 
+  /** The number of taps on the build time that turn on developer mode. */
+  const UNLOCK_TAPS = 7;
+
   type AttributionLink = AttributionPart & { href: string };
 
   type Props = {
@@ -17,9 +20,17 @@
     commitSha?: string;
     locale: string;
     timestamp: string;
+    developerMode: boolean;
+    /** Turns on developer mode. */
+    onUnlock: () => Promise<void>;
   };
 
-  let { attributions, commitSha, locale, timestamp }: Props = $props();
+  let { attributions, commitSha, locale, timestamp, developerMode, onUnlock }: Props = $props();
+
+  let taps = 0;
+  /** Whether the taps on this page requested developer mode, and the request did not fail. */
+  let unlockRequested = $state(false);
+  let unlockFailed = $state(false);
 
   const abbreviatedCommitSha = $derived(commitSha?.slice(0, 7));
   const commitUrl = $derived(
@@ -31,6 +42,19 @@
     ),
   );
   const parsedAttributions = $derived(parseMapAttributions(attributions));
+
+  async function countTap(): Promise<void> {
+    if (developerMode || unlockRequested || ++taps < UNLOCK_TAPS) return;
+    unlockRequested = true;
+    unlockFailed = false;
+    try {
+      await onUnlock();
+    } catch {
+      taps = 0;
+      unlockRequested = false;
+      unlockFailed = true;
+    }
+  }
 
   function attributionText(parts: AttributionPart[]): string {
     return parts.map(({ text }) => text).join('');
@@ -71,11 +95,23 @@
             {/if}
           </dd>
         </div>
-        <div class="row">
+        <!-- The unlock is hidden, so assistive technology does not announce a control. -->
+        <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+        <div class="row build-time" onclick={countTap}>
           <dt>{m.about_build_time()}</dt>
           <dd><time datetime={timestamp}>{formattedTimestamp}</time></dd>
         </div>
       </dl>
+      {#if unlockFailed}
+        <p class="unlock error" role="alert">{m.developer_mode_change_failed()}</p>
+      {:else if unlockRequested && developerMode}
+        <p class="unlock" role="status">{m.developer_mode_unlocked()}</p>
+        <a class="link-row" href={resolve('/(developer)/developer')}>
+          <span aria-hidden="true" class="i-mdi-code-tags leading-icon"></span>
+          <span>{m.developer_heading()}</span>
+          <span aria-hidden="true" class="i-mdi-chevron-right external-icon"></span>
+        </a>
+      {/if}
       <ExternalLink class="external-link link-row" href="https://github.com/Turbo87/updraft">
         <span aria-hidden="true" class="i-mdi-github leading-icon"></span>
         <span>{m.about_repository_link()}</span>
@@ -157,9 +193,15 @@
   }
 
   .row + .row,
+  .unlock,
   section :global(.link-row),
   .credits > :not(:first-child) {
     border-block-start: 1px solid var(--color-separator);
+  }
+
+  /* Fast taps must not zoom the page. */
+  .build-time {
+    touch-action: manipulation;
   }
 
   dt {
@@ -213,7 +255,8 @@
   }
 
   .credits p,
-  .licence {
+  .licence,
+  .unlock {
     padding-block: var(--space-3);
     padding-inline: calc(var(--space-5) + var(--card-safe-area-start))
       calc(var(--space-5) + var(--card-safe-area-end));
@@ -222,7 +265,12 @@
   }
 
   .credits p,
-  .licence {
+  .licence,
+  .unlock {
     margin: 0;
+  }
+
+  .unlock.error {
+    color: var(--color-error-text);
   }
 </style>

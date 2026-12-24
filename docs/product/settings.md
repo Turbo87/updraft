@@ -381,6 +381,11 @@ builds and on all platforms. It is off by default, so that the tools stay out of
 other pilots. The selection is saved across restarts, and a settings file without this
 field uses the default.
 
+Seven taps on the build time row of the [About page](#about) turn on developer mode. The page
+then confirms this and shows a link to the Developer page. Nothing on the page tells the
+pilot about the taps. The count starts again each time the page opens and after a failed
+change, which shows an error. In developer mode, the taps have no effect.
+
 In developer mode, the Main Menu shows a Developer row, which opens the page `/developer`.
 The switch on this page turns developer mode off, and Updraft then returns to the Main
 Menu. A pending command disables the switch. Failure keeps it on and shows an error.
@@ -392,7 +397,8 @@ otherwise return to the page after the mode went off.
 
 The About page shows the source repository, build commit, build time, and the
 attributions reported by the active map style. Attribution text is rendered as
-text and links. The page does not render source-provided HTML.
+text and links. The page does not render source-provided HTML. Taps on the build time
+turn on [developer mode](#developer-mode).
 
 ## Planned settings
 

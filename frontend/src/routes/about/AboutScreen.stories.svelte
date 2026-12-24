@@ -20,6 +20,8 @@
       commitSha: FULL_COMMIT_SHA,
       locale: 'en',
       timestamp: BUILD_TIMESTAMP,
+      developerMode: false,
+      onUnlock: async () => {},
     },
     parameters: {
       layout: 'fullscreen',

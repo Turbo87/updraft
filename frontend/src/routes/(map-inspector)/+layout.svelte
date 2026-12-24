@@ -63,12 +63,15 @@ get the state from `getMapInspector()`.
   /**
    * The search radius around the selected position in meters, or `undefined`
    * without a map. It uses the zoom at the time of the selection, so a later
-   * zoom keeps the results.
+   * zoom keeps the results. The end of open details restores an earlier zoom
+   * before the new position arrives, so a map tap records its zoom.
    */
   const selectedRadius = $derived.by(() => {
     let map = mapState.map;
     if (!map || !selectedPosition) return undefined;
-    return hitRadiusMeters(selectedPosition.latitudeDegrees, map.getZoom());
+    // The open details have another page state, but must not change the results.
+    let zoom = untrack(() => page.state.tapZoom) ?? map.getZoom();
+    return hitRadiusMeters(selectedPosition.latitudeDegrees, zoom);
   });
   const positionInspector = new PositionInspector({
     client,

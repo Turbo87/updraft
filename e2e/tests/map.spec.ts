@@ -1209,6 +1209,26 @@ test('restores the zoom for a map tap beside the airspace details', async ({ pag
   });
 });
 
+test('searches with the zoom of the map tap beside the airspace details', async ({ page, app }) => {
+  let list = await openAirspaceList(page, app, 1, WIDE_AIRSPACE);
+  await openFirstAirspace(page, list);
+  expect((await readCamera(page)).zoom).toBeLessThan(10);
+
+  let tap = { latitudeDegrees: 50.85, longitudeDegrees: 6.4 };
+  // The target is 18 pixels from the tap, but more than 60 pixels at the restored zoom.
+  let position = await page.evaluate(({ latitudeDegrees, longitudeDegrees }) => {
+    let map = window.__updraftApp!.mapState.map!;
+    let { x, y } = map.project([longitudeDegrees, latitudeDegrees]);
+    let { lng, lat } = map.unproject([x + 18, y]);
+    return { latitudeDegrees: lat, longitudeDegrees: lng };
+  }, tap);
+  await app.emitTraffic({ type: 'snapshot', value: [{ ...TRAFFIC_A, position }] });
+
+  await clickMapPosition(page, tap);
+  await expect(list.getByRole('link', { name: /^000001/ })).toBeVisible();
+  expect((await readCamera(page)).zoom).toBe(11);
+});
+
 test('restores the zoom at the tap point after a detour from the airspace details', async ({
   page,
   app,

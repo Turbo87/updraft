@@ -59,21 +59,21 @@ export function isSelectingPosition(): boolean {
 }
 
 /**
- * Opens the map inspector at a position.
+ * Opens the map inspector at a tapped position. `zoom` is the map zoom at the tap.
  *
  * A new selection replaces the open inspection, so that one Back closes it.
  * From the details, it also removes their entry.
  */
-export async function openNearby(position: LatLon) {
+export async function openNearby(position: LatLon, zoom: number) {
   selectingPosition = true;
   try {
-    await goToNearby(position);
+    await goToNearby(position, zoom);
   } finally {
     selectingPosition = false;
   }
 }
 
-async function goToNearby(position: LatLon) {
+async function goToNearby(position: LatLon, zoom: number) {
   if (canGoBackToList()) await goBackToList();
   // Puts the map below the map inspector.
   else if (isDetailsRoute(page.route.id)) await goto(resolve('/'), { replaceState: true });
@@ -85,7 +85,7 @@ async function goToNearby(position: LatLon) {
   let replace = page.route.id === NEARBY_ROUTE;
   // A replaced entry keeps the entry before it.
   let openedFromMap = replace ? page.state.openedFromMap : page.route.id === '/';
-  await goto(path, { replace, state: { openedFromMap } });
+  await goto(path, { replace, state: { openedFromMap, tapZoom: zoom } });
 }
 
 /**

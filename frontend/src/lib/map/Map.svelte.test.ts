@@ -7,7 +7,7 @@ import type { ReplayStatus } from '#lib/protocol/generated/ReplayStatus.js';
 import type { TrafficAlarmLevel } from '#lib/protocol/generated/TrafficAlarmLevel.js';
 import type { TrailColorMode } from '#lib/protocol/generated/TrailColorMode.js';
 
-import { ErrorEvent } from 'maplibre-gl';
+import { addProtocol, ErrorEvent, removeProtocol } from 'maplibre-gl';
 import { afterEach, expect, it, vi } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 import { page } from 'vitest/browser';
@@ -64,6 +64,7 @@ const movingInstruments = {
 };
 
 afterEach(() => {
+  removeProtocol('failing');
   vi.useRealTimers();
   vi.restoreAllMocks();
 });
@@ -1110,6 +1111,31 @@ it.each<[string, (trail: TrailStore) => void]>([
     expect(await source.getData()).toEqual({ type: 'FeatureCollection', features });
   }, MAP_WAIT_TIMEOUT);
   expect(updateData).toHaveBeenCalledOnce();
+});
+
+it('prints no message for the errors of a tile and of the style', async () => {
+  addProtocol('failing', () => Promise.reject(new Error('Could not read the tile')));
+  let error = vi.spyOn(console, 'error').mockImplementation(() => {});
+  let warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+  let mapState = new MapState();
+  await render(MapComponent, mapProps(mapState));
+  await vi.waitFor(() => expect(mapState.map?.loaded()).toBe(true), MAP_WAIT_TIMEOUT);
+  let map = mapState.map!;
+  let errors: string[] = [];
+  map.on('error', ({ error }) => errors.push(error.message));
+
+  map.jumpTo({ center: [1.5, 1.5], zoom: 6 });
+  // The bounds are inside one tile.
+  let bounds: [number, number, number, number] = [1, 1, 2, 2];
+  let tiles = ['failing://{z}/{x}/{y}'];
+  map.addSource('test', { type: 'vector', tiles, bounds, maxzoom: 6 });
+  map.addLayer({ id: 'test', type: 'line', source: 'test', 'source-layer': 'test' });
+  await vi.waitFor(() => expect(errors).toHaveLength(1), MAP_WAIT_TIMEOUT);
+  map.removeLayer('unknown');
+
+  expect(errors).toHaveLength(2);
+  expect(error).not.toHaveBeenCalled();
+  expect(warn).not.toHaveBeenCalled();
 });
 
 it('rebuilds the trail source after a failed update', async () => {

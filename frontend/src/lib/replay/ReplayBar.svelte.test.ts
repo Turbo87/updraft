@@ -242,7 +242,7 @@ it('collapses to a badge with the clock and frees the space for other controls',
     .not.toBeInTheDocument();
   let after = tag.element().getBoundingClientRect();
   expect([after.left, after.bottom]).toEqual([before.left, before.bottom]);
-  await vi.waitFor(() => expect(props.onCoverChange).toHaveBeenLastCalledWith(0));
+  await expect.poll(() => props.onCoverChange).toHaveBeenLastCalledWith(0);
 });
 
 /** The times at the ends of the graph, in pixels from its sides. */

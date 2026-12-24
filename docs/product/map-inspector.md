@@ -125,4 +125,5 @@ does not show. Catalog changes invalidate old airspace detail links.
 
 The traffic result keeps its initial target membership for the lifetime of the map
 inspector at one position. Traffic updates refresh the retained targets and mark
-removed targets unavailable.
+removed targets unavailable. When a replay ends, the inspector finds the traffic at the
+position again, because the targets of the replay have no relation to the live traffic.

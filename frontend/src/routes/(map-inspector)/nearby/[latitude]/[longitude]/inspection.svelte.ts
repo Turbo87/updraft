@@ -44,6 +44,8 @@ type Inputs = {
    * without terrain, or `undefined` until it is known.
    */
   groundElevation: () => number | null | undefined;
+  /** Changes when a replay starts or ends, which replaces the traffic. */
+  modeNumber: () => number;
   airspace: AirspaceStore;
   waypoints: WaypointsStore;
   traffic: TrafficStore;
@@ -62,7 +64,8 @@ const LOADING = { type: 'loading' } as const;
  * rendered map.
  *
  * Create it during component initialization. Its effects search again when the
- * position, the radius, or a catalog generation changes.
+ * position, the radius, or a catalog generation changes. They also search the
+ * traffic again when a replay starts or ends.
  */
 export class MapInspection {
   #search = $state.raw<FeatureSearch>(LOADING);
@@ -113,6 +116,7 @@ export class MapInspection {
     $effect(() => {
       let position = inputs.position();
       let radius = inputs.hitRadiusMeters();
+      void inputs.modeNumber();
       this.#traffic = LOADING;
       if (!position || radius === undefined || !inputs.traffic.initialized) return;
       return untrack(() => this.#captureTraffic(position, radius));

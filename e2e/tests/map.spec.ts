@@ -1253,6 +1253,26 @@ test('restores the zoom at the tap point after a detour from the airspace detail
     });
 });
 
+test('keeps the camera after a drag before the airspace loads', async ({ page, app }) => {
+  await page.setViewportSize({ width: 360, height: 780 });
+  await page.addInitScript((data) => {
+    window.__updraftTestAirspaceData = data;
+  }, AIRSPACE_BROWSER_FIXTURE);
+  await app.open('/airspaces/1:0:0');
+  let details = page.getByRole('region', { name: 'Airspace', exact: true });
+  await expect(details.getByText('Airspace not found.')).toBeVisible();
+  await waitForSheet(details);
+  await page.mouse.move(180, 150);
+  await page.mouse.down();
+  await page.mouse.move(240, 200, { steps: 5 });
+  await page.mouse.up();
+  let moved = await readCamera(page);
+
+  await emitAirspace(app, { type: 'active', generation: 1 });
+  await expect.poll(() => readHighlightedAirspaceIds(page)).toEqual(['1:0:0']);
+  expect(await readCamera(page)).toEqual(moved);
+});
+
 for (let gesture of ['drag', 'zoom']) {
   test(`keeps the camera after a ${gesture} while the airspace details are open`, async ({
     page,

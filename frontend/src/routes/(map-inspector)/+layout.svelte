@@ -114,7 +114,7 @@ get the state from `getMapInspector()`.
   let restoring: Camera | null = null;
   /** Tells whether the last navigation goes to the map. An effect cleanup reads the old `page`. */
   let closingToMap = false;
-  /** Tells whether the user moved the map in any way after the airspace details opened. */
+  /** Tells whether the user moved the map in any way after the details opened. */
   let movedSinceDetails = false;
 
   /**
@@ -189,6 +189,11 @@ get the state from `getMapInspector()`.
     });
   });
 
+  // The airspace can load after its details open, so a move before that also counts.
+  $effect.pre(() => {
+    if (page.params.id !== undefined) movedSinceDetails = false;
+  });
+
   // Fits the camera to the airspace when its details open, and restores the camera when they close.
   $effect(() => {
     let map = mapState.map;
@@ -196,8 +201,7 @@ get the state from `getMapInspector()`.
     if (!map || !airspace) return;
     untrack(() => {
       cameraBeforeDetails = restoring ?? { center: map.getCenter(), zoom: map.getZoom() };
-      movedSinceDetails = false;
-      if (!mapCovered) fitAirspace(map, airspace);
+      if (!mapCovered && !movedSinceDetails) fitAirspace(map, airspace);
     });
     return () => {
       if (movedSinceDetails) movedSinceSelection = true;

@@ -411,6 +411,20 @@ to one second behind its symbol.
 
 The frontend collects the positions. After a restart of the frontend, the trails start again.
 
+## Open target on the map
+
+While the details of a target are open, a magenta ring marks the target on the map. A dashed
+magenta line goes from the ownship to the target. Its label shows the distance and the true
+bearing, such as `12 km  045°`. A distance of 10 or more in the selected unit has no decimal.
+
+The label is in the middle of the line. It is above the target instead when the line is shorter
+than 150 pixels, or when the sheet or the edge of the map hides the middle.
+
+The line starts at the received position of the ownship, without
+[dead reckoning](flight-view.md#ownship-dead-reckoning). Without an ownship position, the map
+shows only the ring. The ring, the line, and the label stay at the last position of a target that
+leaves the traffic. The map then no longer shows its symbol.
+
 ## Inspection and details
 
 The map inspection captures the target IDs that match the selected map point. That

@@ -30,6 +30,7 @@
   import Ownship from './Ownship.svelte';
   import ReturnToPositionButton from './ReturnToPositionButton.svelte';
   import SelectedAirspace from './SelectedAirspace.svelte';
+  import SelectedTraffic from './SelectedTraffic.svelte';
   import TaskRoute from './TaskRoute.svelte';
   import Terrain from './Terrain.svelte';
   import Traffic from './Traffic.svelte';
@@ -313,14 +314,19 @@
             layout={{ visibility: 'none' }}
           />
           {#if task}<TaskRoute {task} beforeId={NAVIGATION_ANCHOR} />{/if}
+          <Traffic {traffic} labelOptions={trafficLabelOptions} {showHitAreas} />
+          <SelectedTraffic
+            target={mapState.selectedTraffic?.position}
+            ownship={position}
+            distanceUnit={units.distance}
+          />
           {#if navigation?.position}
             <Navigation
               position={navigation.position}
               ownship={position}
-              beforeId="traffic-trail"
+              beforeId="selected-traffic-line-halo"
             />
           {/if}
-          <Traffic {traffic} labelOptions={trafficLabelOptions} {showHitAreas} />
           {#if displayed}
             <Ownship position={displayed.position} trackDegrees={displayed.trackDegrees} />
           {/if}

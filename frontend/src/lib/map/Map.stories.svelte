@@ -96,6 +96,9 @@
     },
   });
 
+  const openTargetMapState = new MapState();
+  openTargetMapState.selectedTraffic = traffic.current.get('000006');
+
   const { Story } = preview.meta({
     title: 'Map/Map',
     component: Map,
@@ -132,6 +135,17 @@
     airspace: { generation: 0, sources: [] },
     instruments,
     mapState: new MapState(),
+    traffic,
+    testMode: true,
+  }}
+  {template}
+/>
+<Story
+  name="Open traffic target"
+  args={{
+    airspace: { generation: 0, sources: [] },
+    instruments,
+    mapState: openTargetMapState,
     traffic,
     testMode: true,
   }}

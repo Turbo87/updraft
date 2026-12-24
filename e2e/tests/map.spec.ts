@@ -1606,6 +1606,19 @@ test('updates and retains traffic details', async ({ page, app }) => {
   });
   await expect(page.getByText('Unavailable', { exact: true })).toBeVisible();
   await expect(page.getByText('50.82400° N, 6.18700° E')).toBeVisible();
+  // The map keeps the mark at the last position, but not the symbol.
+  await expect.poll(() => readTrafficIdsAt(page, POSITION_B.position)).toEqual([]);
+  let mark = await page.evaluate(() => {
+    let source = window.__updraftApp!.mapState.map!.getSource<GeoJSONSource>('selected-traffic');
+    return source!.getData();
+  });
+  expect(mark).toMatchObject({
+    features: [
+      { properties: { kind: 'target' }, geometry: { coordinates: [6.187, 50.824] } },
+      { properties: { kind: 'line' } },
+      { properties: { kind: 'label', text: '0.1 km  212°' } },
+    ],
+  });
 
   await app.emitTraffic({
     type: 'delta',

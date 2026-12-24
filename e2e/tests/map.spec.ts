@@ -1813,35 +1813,156 @@ test('keeps the origin of traffic details from the results and from Navigation',
   await expect(page).toHaveURL('about:blank');
 });
 
-test('keeps the map center while the traffic details are open', async ({ page, app }) => {
-  let { list, details } = await openTrafficFromList(page, app);
+/** 12 km east and 5 km north of `POSITION_A`. */
+const TRAFFIC_FAR: PublishedTrafficTarget = {
+  ...TRAFFIC_A,
+  position: { latitudeDegrees: 50.868, longitudeDegrees: 6.356 },
+};
+
+/** Reads the screen positions of map positions after the camera stops, in CSS pixels. */
+async function readScreenPositions(page: Page, positions: MapCenter[]) {
+  await waitForCamera(page);
+  return page.evaluate((positions) => {
+    let map = window.__updraftApp!.mapState.map!;
+    let canvas = map.getCanvas().getBoundingClientRect();
+    return positions.map(({ latitudeDegrees, longitudeDegrees }) => {
+      let { x, y } = map.project([longitudeDegrees, latitudeDegrees]);
+      return { x: canvas.left + x, y: canvas.top + y };
+    });
+  }, positions);
+}
+
+/**
+ * Expects that the camera shows both gliders as large as possible in `visible`. The margin is 64 px,
+ * and 124 px at the top because of the menu button.
+ */
+async function expectGlidersFit(page: Page, target: MapCenter, visible: Box) {
+  let gliders = await readScreenPositions(page, [POSITION_A.position, target]);
+  let left = Math.min(...gliders.map(({ x }) => x));
+  let right = Math.max(...gliders.map(({ x }) => x));
+  let top = Math.min(...gliders.map(({ y }) => y));
+  let bottom = Math.max(...gliders.map(({ y }) => y));
+  expect((left + right) / 2).toBeCloseTo((visible.left + visible.right) / 2, 0);
+  expect((top + bottom) / 2).toBeCloseTo((visible.top + 60 + visible.bottom) / 2, 0);
+  let free = Math.min(left - visible.left - 64, top - visible.top - 124);
+  expect(free).toBeCloseTo(0, 0);
+}
+
+async function readPortraitMapArea(details: Locator): Promise<Box> {
+  await waitForSheet(details);
+  return { left: 0, top: 0, right: 360, bottom: (await details.boundingBox())!.y };
+}
+
+/** Opens the details of `target` from the results, and returns the camera of the results. */
+async function openTrafficWithOwnship(page: Page, app: TestApp, target: PublishedTrafficTarget) {
+  await page.setViewportSize({ width: 360, height: 780 });
+  await app.open('/');
+  await app.emitInstruments(POSITION_A);
+  await app.emitTraffic({ type: 'snapshot', value: [target] });
+  await expectMapPosition(page, POSITION_A);
+  await page.evaluate(({ latitudeDegrees, longitudeDegrees }) => {
+    let { mapState } = window.__updraftApp!;
+    mapState.followMode = false;
+    mapState.map!.jumpTo({ center: [longitudeDegrees, latitudeDegrees] });
+  }, target.position);
+  await clickMapPosition(page, target.position);
+  let list = page.getByRole('region', { name: 'Nearby' });
+  await expect(list.getByRole('link', { name: /^000001/ })).toBeVisible();
+  let listCamera = await readCamera(page);
+  await list.getByRole('link', { name: /^000001/ }).click();
+  let details = page.getByRole('region', { name: 'Traffic' });
+  await expect(details.getByRole('heading', { level: 1 })).toHaveText('000001');
+  return { list, details, listCamera };
+}
+
+test('shows both gliders when the traffic details open and then keeps the camera', async ({
+  page,
+  app,
+}) => {
+  let { list, details, listCamera } = await openTrafficWithOwnship(page, app, TRAFFIC_FAR);
   let marker = page.locator('.selection-marker');
   await expect(marker).not.toBeAttached();
+  await expectGlidersFit(page, TRAFFIC_FAR.position, await readPortraitMapArea(details));
+  let halfCamera = await readCamera(page);
 
-  // The zoom of a mouse wheel also moves the center without a drag.
-  await page.evaluate(() => window.__updraftApp!.mapState.map!.jumpTo({ center: [6.3, 50.9] }));
+  // The map does not move by itself while the gliders fly.
+  let moved = { ...TRAFFIC_FAR, position: { latitudeDegrees: 50.8, longitudeDegrees: 6.4 } };
+  await app.emitTraffic({ type: 'delta', value: { upserts: [moved], removed: [] } });
+  await expect(details.getByText('50.80000° N, 6.40000° E')).toBeVisible();
+  expect(await readCamera(page)).toEqual(halfCamera);
+
+  // The camera stays at full height and fits the new positions at peek.
+  let grabber = details.getByRole('button', { name: 'Resize panel' });
+  await grabber.click();
+  await waitForSheet(details);
+  expect(await readCamera(page)).toEqual(halfCamera);
+  await grabber.click();
+  await expectGlidersFit(page, moved.position, await readPortraitMapArea(details));
+
+  await details.getByRole('button', { name: 'Back', exact: true }).click();
+  await expect(list).toBeVisible();
+  await expect(marker).toBeVisible();
+  await expect
+    .poll(() => readCamera(page))
+    .toEqual({
+      latitudeDegrees: expect.closeTo(listCamera.latitudeDegrees, 6),
+      longitudeDegrees: expect.closeTo(listCamera.longitudeDegrees, 6),
+      zoom: listCamera.zoom,
+    });
+});
+
+test('shows both gliders beside the sheet in landscape', async ({ page, app }) => {
+  let { details } = await openTrafficWithOwnship(page, app, TRAFFIC_FAR);
+  await page.setViewportSize({ width: 844, height: 390 });
+  await expect(async () => {
+    let visible = await readVisibleMapArea(page, details);
+    await expectGlidersFit(page, TRAFFIC_FAR.position, visible);
+  }).toPass();
+});
+
+for (let [name, instruments, position] of [
+  ['farther than 60 km away', POSITION_A, { latitudeDegrees: 51.4, longitudeDegrees: 6.186 }],
+  ['without an ownship position', null, TRAFFIC_FAR.position],
+] as const) {
+  test(`shows only a traffic target ${name}`, async ({ page, app }) => {
+    await page.setViewportSize({ width: 360, height: 780 });
+    await app.open(`/traffic/${TRAFFIC_A.id}`);
+    if (instruments) await app.emitInstruments(instruments);
+    await app.emitTraffic({ type: 'snapshot', value: [{ ...TRAFFIC_A, position }] });
+
+    let details = page.getByRole('region', { name: 'Traffic' });
+    await expect(details.getByText('Fresh', { exact: true })).toBeVisible();
+    await expect.poll(async () => (await readCamera(page)).zoom).toBe(12);
+    let [target] = await readScreenPositions(page, [position]);
+    let { right, bottom } = await readPortraitMapArea(details);
+    expect(target!.x).toBeCloseTo(right / 2, 0);
+    expect(target!.y).toBeCloseTo((60 + bottom) / 2, 0);
+  });
+}
+
+test('keeps the camera of the user while the traffic details are open', async ({ page, app }) => {
+  let { list, details } = await openTrafficWithOwnship(page, app, TRAFFIC_FAR);
+  let fitted = await readCamera(page);
+  await page.mouse.move(180, 150);
+  await page.mouse.wheel(0, -300);
+  await expect.poll(() => readCamera(page)).not.toEqual(fitted);
+  let positions = [POSITION_A.position, TRAFFIC_FAR.position];
+  let moved = await readScreenPositions(page, positions);
+
   // Full, then peek.
   let grabber = details.getByRole('button', { name: 'Resize panel' });
   await grabber.click();
   await grabber.click();
   await waitForSheet(details);
-  await waitForCamera(page);
-  expect(await readCamera(page)).toMatchObject({
-    latitudeDegrees: expect.closeTo(50.9, 6),
-    longitudeDegrees: expect.closeTo(6.3, 6),
-  });
-  // The center is in the middle of the visible map area.
-  let centerY = await page.evaluate(() => {
-    let map = window.__updraftApp!.mapState.map!;
-    return map.project(map.getCenter()).y;
-  });
-  let mapTop = (await page.locator('.maplibregl-canvas').boundingBox())!.y;
-  let sheetTop = (await details.boundingBox())!.y;
-  expect(centerY).toBeCloseTo((sheetTop - mapTop) / 2, 0);
-
+  let kept = await readScreenPositions(page, positions);
   await details.getByRole('button', { name: 'Back', exact: true }).click();
   await expect(list).toBeVisible();
-  await expect(marker).toBeVisible();
+  for (let screen of [kept, await readScreenPositions(page, positions)]) {
+    for (let [index, { x, y }] of screen.entries()) {
+      expect(x).toBeCloseTo(moved[index]!.x, 2);
+      expect(y).toBeCloseTo(moved[index]!.y, 2);
+    }
+  }
 });
 
 async function emitAirspace(

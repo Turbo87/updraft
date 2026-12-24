@@ -7,6 +7,8 @@
   "traffic_source_direct": "Direktempfang",
   "altitude_label": "Höhe",
   "last_altitude_label": "Letzte Höhe",
+  "height_above_ground_label": "Über Grund",
+  "last_height_above_ground_label": "Damals über Grund",
   "climb_label": "Steigen",
   "distance_label": "Distanz",
   "bearing_label": "Peilung",

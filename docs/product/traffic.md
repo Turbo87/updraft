@@ -506,14 +506,19 @@ the values of a glider can look like a low altitude. Screen readers get the leve
 Below the header, the traffic details show these parts:
 
 1. The frequency from the [published values](#names).
-2. The MSL altitude and the climb, in the selected units.
+2. The MSL altitude, the height above ground, and the climb, in the selected units.
 3. The receiver, FLARM or OGN, and the ID.
 
 A value that is not known does not appear. The climb is the average climb with the shared
 climb averaging method, as on the map and in the results. Traffic types without a climb on
-the map have none in the details either. A stale or unavailable target keeps its
-last altitude in grey, and has no climb. When the position is 60 seconds old, the label is
-"Last altitude".
+the map have none in the details either. A stale or unavailable target
+keeps its other last values in grey, and has no climb. When the position is 60 seconds old,
+their labels are "Last altitude" and "Above ground then".
+
+The height above ground is the MSL altitude minus the terrain elevation below the target. It
+is negative for an altitude below the terrain elevation. The frontend asks for the elevation
+at most every 10 seconds, so it can belong to an earlier position. It also asks for the last
+position of a target without contact. In a replay, the 10 seconds count on its own clock.
 
 The frontend advances the age of a position between two updates, from the time at which the last
 update arrived. A replay uses its own clock for this, so the age follows the replay speed and stops

@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
+  import type { UpdraftClient } from '#lib/client/index.js';
   import type { ClimbAverageMethod } from '#lib/protocol/generated/ClimbAverageMethod.js';
   import type { PublishedTrafficTarget } from '#lib/protocol/generated/PublishedTrafficTarget.js';
   import type { TrafficUpdate } from '#lib/protocol/generated/TrafficUpdate.js';
@@ -11,10 +12,12 @@
   import { m } from '#lib/paraglide/messages.js';
   import { formatTrafficId } from '#lib/traffic-id.js';
   import { PositionAge } from './position-age.svelte';
+  import { TerrainElevation } from './terrain-elevation.svelte';
   import TrafficValues from './TrafficValues.svelte';
 
   type Props = {
     id: string;
+    client: UpdraftClient;
     traffic: TrafficStore;
     units: UnitSettings;
     climbAverageMethod: ClimbAverageMethod;
@@ -29,6 +32,7 @@
 
   let {
     id,
+    client,
     traffic,
     units,
     climbAverageMethod,
@@ -42,7 +46,9 @@
    */
   let target = $state.raw<PublishedTrafficTarget>();
   const available = $derived(traffic.current.has(id));
-  const positionAge = new PositionAge({ traffic: () => traffic, target: () => target });
+  const inputs = { traffic: () => traffic, target: () => target };
+  const positionAge = new PositionAge(inputs);
+  const terrainElevation = new TerrainElevation({ client: () => client, ...inputs });
 
   $effect.pre(() => {
     selected = target;
@@ -83,6 +89,7 @@
     {/if}
     <TrafficValues
       {target}
+      terrainElevation={terrainElevation.meters}
       stale={target.stale || !available}
       old={positionAge.old}
       {units}

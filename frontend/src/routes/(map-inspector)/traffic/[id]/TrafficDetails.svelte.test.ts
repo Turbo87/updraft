@@ -5,6 +5,7 @@ import { expect, it, vi } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 import { page } from 'vitest/browser';
 
+import { FakeClient } from '#lib/client/fake.js';
 import { metricUnits } from '#lib/settings.fixture.js';
 import { TrafficStore } from '#lib/stores/traffic.svelte.js';
 import { trafficTarget } from '#lib/traffic.fixture.js';
@@ -22,9 +23,16 @@ function createStore(...targets: PublishedTrafficTarget[]): TrafficStore {
   return traffic;
 }
 
+function createClient(terrainElevationMeters: number | null): FakeClient {
+  let client = new FakeClient();
+  client.setPositionInspection({ terrainElevationMeters, glide: null });
+  return client;
+}
+
 function renderDetails(props: Partial<ComponentProps<typeof TrafficDetails>> = {}) {
   return render(TrafficDetails, {
     id: target.id,
+    client: createClient(270),
     traffic: createStore(target),
     units: metricUnits,
     climbAverageMethod: 'average20s',
@@ -42,9 +50,10 @@ function readValues(): Record<string, string> {
 it('shows the frequency, the values, the receiver, and the ID', async () => {
   await renderDetails();
 
-  expect(readValues()).toEqual({
+  await expect.poll(readValues).toEqual({
     Frequency: '123.450 MHz',
     Altitude: '1180 m MSL',
+    'Above ground': '910 m',
     Climb: '+2.0 m/s',
     'Received by': 'FLARM',
     ID: 'ABC123',
@@ -57,6 +66,19 @@ it('shows no cell for an unknown value', async () => {
   await renderDetails({ id, traffic: createStore(unknown) });
 
   expect(readValues()).toEqual({ 'Received by': 'OGN', ID: 'RANDOM ABC123' });
+});
+
+it('shows no height above ground without terrain data', async () => {
+  await renderDetails({ client: createClient(null) });
+
+  expect(readValues()).toMatchObject({ Altitude: '1180 m MSL' });
+  expect(readValues()).not.toHaveProperty('Above ground');
+});
+
+it('shows a negative height below the terrain', async () => {
+  await renderDetails({ client: createClient(1200) });
+
+  await expect.poll(readValues).toMatchObject({ 'Above ground': '−20 m' });
 });
 
 it('shows the climb with the selected method and unit', async () => {
@@ -74,7 +96,10 @@ it('updates the values and hides the climb of a stale target', async () => {
   let upserts = [{ ...target, altitudeMslMeters: 1200, stale: true }];
   traffic.apply({ topic: 'traffic', value: { type: 'delta', value: { upserts, removed: [] } } });
 
-  await expect.poll(readValues).toMatchObject({ Altitude: '1200 m MSL' });
+  await expect.poll(readValues).toMatchObject({
+    Altitude: '1200 m MSL',
+    'Above ground': '930 m',
+  });
   expect(readValues()).not.toHaveProperty('Climb');
 });
 
@@ -93,6 +118,7 @@ it('keeps the last values of a target that leaves the traffic', async () => {
     await expect.poll(readValues).toEqual({
       Frequency: '123.450 MHz',
       'Last altitude': '1180 m MSL',
+      'Above ground then': '910 m',
       'Received by': 'FLARM',
       ID: 'ABC123',
     });

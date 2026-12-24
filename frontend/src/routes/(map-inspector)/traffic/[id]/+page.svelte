@@ -48,6 +48,7 @@
     <TrafficDetails
       {ownAircraftAction}
       id={trafficId}
+      {client}
       {traffic}
       units={settings.current.units}
       climbAverageMethod={settings.current.climbAverageMethod}

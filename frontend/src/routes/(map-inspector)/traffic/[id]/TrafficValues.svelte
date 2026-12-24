@@ -15,6 +15,8 @@ The values of a traffic target in two columns. An unknown value has no cell.
 
   type Props = {
     target: PublishedTrafficTarget;
+    /** The terrain below the target in meters MSL, or `null` if it is not known. */
+    terrainElevation: number | null;
     /** Whether the target is stale or left the traffic. */
     stale: boolean;
     /** Whether the labels say that the values are the last ones. */
@@ -23,7 +25,7 @@ The values of a traffic target in two columns. An unknown value has no cell.
     climbAverageMethod: ClimbAverageMethod;
   };
 
-  let { target, stale, old, units, climbAverageMethod }: Props = $props();
+  let { target, terrainElevation, stale, old, units, climbAverageMethod }: Props = $props();
 
   type Value = { label: string; text: string; unit: string };
 
@@ -37,6 +39,16 @@ The values of a traffic target in two columns. An unknown value has no cell.
     };
   });
 
+  const heightAboveGround = $derived.by((): Value | undefined => {
+    let { altitudeMslMeters } = target;
+    if (altitudeMslMeters === null || terrainElevation === null) return undefined;
+    return {
+      label: old ? m.last_height_above_ground_label() : m.height_above_ground_label(),
+      text: formatAltitude(altitudeMslMeters - terrainElevation),
+      unit: units.altitude,
+    };
+  });
+
   const climb = $derived.by((): Value | undefined => {
     let climb = stale ? null : trafficClimb(target, climbAverageMethod);
     if (climb === null) return undefined;
@@ -45,10 +57,13 @@ The values of a traffic target in two columns. An unknown value has no cell.
     return { label: m.climb_label(), text, unit: units.verticalSpeed };
   });
 
-  const values = $derived([altitude, climb].filter((value) => value !== undefined));
+  const values = $derived(
+    [altitude, heightAboveGround, climb].filter((value) => value !== undefined),
+  );
 
   function formatAltitude(meters: number): string {
-    return `${Math.round(convertAltitude(meters, units.altitude))}`;
+    let text = `${Math.round(convertAltitude(meters, units.altitude))}`;
+    return text.replace('-', '−');
   }
 </script>
 

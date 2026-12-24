@@ -2,6 +2,7 @@
   import type { PublishedTrafficTarget } from '#lib/protocol/generated/PublishedTrafficTarget.js';
   import type { TrafficSubscriber } from '#lib/stores/traffic.svelte.js';
 
+  import { FakeClient } from '#lib/client/fake.js';
   import { metricUnits } from '#lib/settings.fixture.js';
   import { TrafficStore } from '#lib/stores/traffic.svelte.js';
   import { trafficTarget } from '#lib/traffic.fixture.js';
@@ -18,6 +19,12 @@
     let traffic = new TrafficStore();
     traffic.apply({ topic: 'traffic', value: { type: 'snapshot', value: targets } });
     return traffic;
+  }
+
+  function createClient(terrainElevationMeters: number | null): FakeClient {
+    let client = new FakeClient();
+    client.setPositionInspection({ terrainElevationMeters, glide: null });
+    return client;
   }
 
   function targetArgs(target: PublishedTrafficTarget) {
@@ -42,7 +49,12 @@
   const { Story } = preview.meta({
     title: 'Traffic details/TrafficDetails',
     component: TrafficDetails,
-    args: { ...targetArgs(target), units: metricUnits, climbAverageMethod: 'average20s' },
+    args: {
+      ...targetArgs(target),
+      client: createClient(270),
+      units: metricUnits,
+      climbAverageMethod: 'average20s',
+    },
     parameters: {
       docs: {
         description: {
@@ -60,6 +72,8 @@
   args={targetArgs({ ...target, identity: {}, altitudeMslMeters: null, climb: undefined })}
 />
 <Story name="Sinking" args={{ climbAverageMethod: 'normalizedEma' }} />
+<Story name="Without terrain data" args={{ client: createClient(null) }} />
+<Story name="Below the terrain" args={{ client: createClient(1380) }} />
 <Story name="OGN target" args={targetArgs({ ...target, source: 'ogn', positionAgeSeconds: 14 })} />
 <Story name="Stale target" args={targetArgs({ ...target, stale: true, positionAgeSeconds: 12 })} />
 <Story

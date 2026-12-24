@@ -221,6 +221,20 @@ describe('MapSheet.svelte', () => {
     });
   });
 
+  it('is centered with a limited width on a tablet in portrait', async () => {
+    await withViewport(async (root) => {
+      await page.viewport(800, 1280);
+      root.style.setProperty('--duration-base', '0s');
+      let onCoveredArea = vi.fn();
+      await render(MapSheet, { ...props, size: 'half', onCoveredArea });
+
+      await expect.poll(sheetHeight).toBe(704);
+      let bounds = page.getByRole('region', { name: 'Nearby' }).element().getBoundingClientRect();
+      expect([bounds.left, bounds.top, bounds.width]).toEqual([128, 576, 544]);
+      await expect.poll(() => onCoveredArea.mock.lastCall).toEqual([{ bottom: 704, left: 0 }]);
+    });
+  });
+
   it('shows a full-height side panel in landscape', async () => {
     await withViewport(async (root) => {
       await page.viewport(800, 400);

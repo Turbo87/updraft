@@ -32,8 +32,6 @@
   const target = $derived(traffic.target);
   const stale = $derived(!traffic.available || target.stale);
   const positionAge = new PositionAge({ traffic: () => trafficStore, target: () => target });
-  /** The core does not mark an unavailable target as old, so this uses the age. */
-  const old = $derived(positionAge.seconds >= 60);
   const [title, ...otherNames] = $derived(trafficNames(target, locale));
   const name = $derived.by(() => {
     let { competitionId, registration } = target.identity;
@@ -75,10 +73,10 @@
       {#if otherNames.length > 0}
         <span class="names">{otherNames.join(' · ')}</span>
       {/if}
-      {#if !old}{@render receiver()}{/if}
+      {#if !positionAge.old}{@render receiver()}{/if}
     </span>
   </span>
-  {#if old}
+  {#if positionAge.old}
     <span class="values">{@render receiver()}</span>
   {:else if altitude !== null}
     <span class="values">

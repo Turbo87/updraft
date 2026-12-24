@@ -98,8 +98,8 @@ pub use topic::{
     TrailSample, Turn, TurnValue,
 };
 pub use traffic::{
-    FlarmBroadcastIdentity, OgnReport, PublishedTrafficTarget, TrafficAlarmLevel, TrafficChanges,
-    TrafficDelta, TrafficIdentity, TrafficSource, TrafficState, TrafficTarget, TrafficTargetId,
+    OgnReport, PublishedTrafficTarget, TrafficAlarmLevel, TrafficChanges, TrafficDelta,
+    TrafficIdentity, TrafficSource, TrafficState, TrafficTarget, TrafficTargetId,
     TrafficTargetIdType, TrafficType, TrafficUpdate, target_from_pflaa,
 };
 pub use trail_length::{InvalidTrailLength, TrailLength};

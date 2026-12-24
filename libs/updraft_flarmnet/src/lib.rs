@@ -1,14 +1,13 @@
 //! United FlarmNet records, JSON validation, and lookup by aircraft address or
 //! registration.
 
+use serde::Deserialize;
 use serde::de::Error as _;
-use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
 /// United FlarmNet fields. Missing text is represented by an empty string.
-#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize, Serialize)]
-#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(rename_all = "camelCase"))]
-#[serde(default, rename_all(serialize = "camelCase"))]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(default)]
 pub struct FlarmnetRecord {
     pub flarm_id: String,
     pub call_sign: String,

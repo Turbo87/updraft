@@ -360,7 +360,6 @@ fn flarmnet_updates_existing_targets_without_refreshing_report_age() {
         panic!("Database replacement should refresh existing traffic");
     };
     let mut target = targets[0].clone();
-    assert_eq!(assert_some!(target.flarmnet.take()).call_sign, "EL");
     let identity = std::mem::take(&mut target.identity);
     assert_some_eq!(identity.competition_id, "EL");
     assert_eq!(target, expected);
@@ -370,7 +369,7 @@ fn flarmnet_updates_existing_targets_without_refreshing_report_age() {
 
     let empty = Arc::new(FlarmnetDatabase::default());
     core.apply(ReplaceFlarmnetDatabase(empty), at(8_000));
-    assert_none!(&traffic_snapshot(&core)[0].flarmnet);
+    assert_none!(&traffic_snapshot(&core)[0].identity.competition_id);
     core.apply(Tick, at(3_600_000));
     assert!(traffic_snapshot(&core).is_empty());
 }
@@ -384,10 +383,10 @@ fn flarmnet_enriches_report_and_expiry_deltas() {
     core.apply(Bytes::new(device_id, RMC), at(0));
     let report = core.apply(Bytes::new(device_id, PFLAA_A), at(0));
     let reported = traffic_delta(&report.effects).upserts[0].clone();
-    assert_eq!(assert_some!(&reported.flarmnet).registration, "D-TEST");
+    assert_some_eq!(&reported.identity.registration, "D-TEST");
     let expiry = core.apply(Tick, at(5_000));
     let stale = traffic_delta(&expiry.effects).upserts[0].clone();
-    assert_eq!(stale.flarmnet, reported.flarmnet);
+    assert_eq!(stale.identity, reported.identity);
     assert!(stale.stale);
 }
 
@@ -411,11 +410,10 @@ fn periodic_identity_enriches_a_later_no_track_report() {
 
     let report = core.apply(Bytes::new(device_id, PFLAA_A_NO_TRACK), at(2));
     let target = &traffic_delta(&report.effects).upserts[0];
-    let identity = assert_some!(&target.broadcast_identity);
-    assert_some_eq!(&identity.registration, "D-TEST");
-    assert_some_eq!(&identity.pilot_name, "Ada Lovelace");
-    assert_some_eq!(&identity.aircraft_type, "ASW 27");
-    assert_some_eq!(&identity.callsign, "XYZ");
+    assert_some_eq!(&target.identity.registration, "D-TEST");
+    assert_some_eq!(&target.identity.pilot, "Ada Lovelace");
+    assert_some_eq!(&target.identity.aircraft_model, "ASW 27");
+    assert_some_eq!(&target.identity.competition_id, "XYZ");
 }
 
 #[test]
@@ -426,7 +424,7 @@ fn periodic_identity_updates_a_target_without_refreshing_report_age() {
 
     let update = core.apply(Bytes::new(device_id, PFLAM_A_CALLSIGN), at(4_999));
     let target = &traffic_delta(&update.effects).upserts[0];
-    assert_some_eq!(&assert_some!(&target.broadcast_identity).callsign, "XYZ");
+    assert_some_eq!(&target.identity.competition_id, "XYZ");
 
     let expiry = core.apply(Tick, at(5_000));
     assert!(traffic_delta(&expiry.effects).upserts[0].stale);

@@ -20,7 +20,7 @@ use std::collections::btree_map::Entry;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 use std::time::Duration;
-use updraft_flarmnet::{FlarmnetDatabase, FlarmnetRecord};
+use updraft_flarmnet::FlarmnetDatabase;
 use updraft_geo::LatLon as GeoLatLon;
 use updraft_nmea::{FlarmAircraftType, FlarmAlarmLevel, FlarmIdType, Pflaa, PflamIdentity};
 use updraft_units::{Angle, Length, MslAltitude};
@@ -549,11 +549,8 @@ impl TrafficState {
         database: &FlarmnetDatabase,
         at: Timestamp,
     ) -> PublishedTrafficTarget {
-        let id = stored.target.id;
-        let broadcast_identity = self.broadcast_identities.get(&id);
         PublishedTrafficTarget {
-            ogn_name: self.ogn_names.get(&id).cloned(),
-            identity: self.identity(id, database),
+            identity: self.identity(stored.target.id, database),
             source: match stored.ogn_utc {
                 Some(_) => TrafficSource::Ogn,
                 None => TrafficSource::Direct,
@@ -561,7 +558,7 @@ impl TrafficState {
             position_age_seconds: stored.position_age(at).as_secs(),
             position_time_milliseconds: stored.position_time_milliseconds(),
             old: stored.old_minutes.is_some(),
-            ..stored.target.publish(database, broadcast_identity)
+            ..stored.target.into()
         }
     }
 
@@ -617,22 +614,12 @@ impl TrafficChanges {
     }
 }
 
-#[derive(Clone, Debug, Default, PartialEq, Serialize)]
-#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
-#[serde(rename_all = "camelCase")]
-pub struct FlarmBroadcastIdentity {
-    #[serde(skip_serializing_if = "Option::is_none")]
-    #[cfg_attr(feature = "ts", ts(optional))]
-    pub registration: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    #[cfg_attr(feature = "ts", ts(optional))]
-    pub pilot_name: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    #[cfg_attr(feature = "ts", ts(optional))]
-    pub aircraft_type: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    #[cfg_attr(feature = "ts", ts(optional))]
-    pub callsign: Option<String>,
+#[derive(Clone, Debug, Default)]
+struct FlarmBroadcastIdentity {
+    registration: Option<String>,
+    pilot_name: Option<String>,
+    aircraft_type: Option<String>,
+    callsign: Option<String>,
 }
 
 impl FlarmBroadcastIdentity {
@@ -671,16 +658,6 @@ pub enum TrafficSource {
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct PublishedTrafficTarget {
-    #[serde(skip_serializing_if = "Option::is_none")]
-    #[cfg_attr(feature = "ts", ts(optional))]
-    pub broadcast_identity: Option<FlarmBroadcastIdentity>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    #[cfg_attr(feature = "ts", ts(optional))]
-    pub flarmnet: Option<FlarmnetRecord>,
-    /// The name from OGN, which is usually the competition ID.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    #[cfg_attr(feature = "ts", ts(optional))]
-    pub ogn_name: Option<String>,
     pub identity: TrafficIdentity,
     pub id: String,
     pub source: TrafficSource,
@@ -725,9 +702,6 @@ pub enum TrafficUpdate {
 impl From<TrafficTarget> for PublishedTrafficTarget {
     fn from(target: TrafficTarget) -> Self {
         Self {
-            broadcast_identity: None,
-            flarmnet: None,
-            ogn_name: None,
             identity: TrafficIdentity::default(),
             id: target.id.to_string(),
             source: TrafficSource::Direct,
@@ -776,25 +750,6 @@ impl StoredTrafficTarget {
         if position_age >= OLD_AFTER {
             self.old_minutes = Some(position_age.as_secs() / 60);
             self.position_epoch = None;
-        }
-    }
-}
-
-impl TrafficTarget {
-    fn publish(
-        self,
-        database: &FlarmnetDatabase,
-        broadcast_identity: Option<&FlarmBroadcastIdentity>,
-    ) -> PublishedTrafficTarget {
-        let id = self.id;
-        let flarmnet = match id.id_type {
-            TrafficTargetIdType::Address => database.lookup(id.value),
-            TrafficTargetIdType::Random | TrafficTargetIdType::Other(_) => None,
-        };
-        PublishedTrafficTarget {
-            broadcast_identity: broadcast_identity.cloned(),
-            flarmnet: flarmnet.cloned(),
-            ..self.into()
         }
     }
 }

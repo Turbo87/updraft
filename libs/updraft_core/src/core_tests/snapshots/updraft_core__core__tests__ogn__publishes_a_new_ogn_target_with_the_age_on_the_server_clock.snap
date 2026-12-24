@@ -3,7 +3,6 @@ source: libs/updraft_core/src/core_tests/ogn.rs
 expression: "upserts[0]"
 ---
 {
-  "ognName": "AB",
   "identity": {
     "competitionId": "AB"
   },

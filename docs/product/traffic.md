@@ -141,8 +141,7 @@ The core resolves addresses through the United FlarmNet database. Lookup uses th
 six-digit hexadecimal value and ignores letter case. Random and other ID types are
 excluded.
 
-Published targets include the matching database record, when available. Database
-replacement refreshes current targets without changing their report age or stale
+Database replacement refreshes current targets without changing their report age or stale
 state.
 
 ## Names

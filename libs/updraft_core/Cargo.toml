@@ -29,7 +29,7 @@ updraft_units = { path = "../updraft_units", features = ["serde"] }
 uuid = { version = "=1.29.3", features = ["serde"] }
 
 [features]
-ts = ["dep:ts-rs", "updraft_flarmnet/ts"]
+ts = ["dep:ts-rs"]
 
 [dev-dependencies]
 approx = "=0.7.0"

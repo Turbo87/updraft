@@ -7,16 +7,6 @@ import { m } from '#lib/paraglide/messages.js';
 import { formatTrafficId } from '#lib/traffic-id.js';
 
 /**
- * Names a traffic target by its competition ID and its registration.
- *
- * Without both, the name is the formatted traffic ID.
- */
-export function formatTrafficName(id: string, target: PublishedTrafficTarget): string {
-  let { competitionId, registration } = target.identity;
-  return [competitionId, registration].filter(Boolean).join(' · ') || formatTrafficId(id);
-}
-
-/**
  * Lists the names that a traffic target has besides its competition ID, the most important first.
  *
  * These are the pilot, the aircraft model, and the registration. Without a competition ID, the

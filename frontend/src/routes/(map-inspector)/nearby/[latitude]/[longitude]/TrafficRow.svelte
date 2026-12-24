@@ -3,20 +3,23 @@
   import type { GpsInstruments } from '#lib/protocol/generated/GpsInstruments.js';
   import type { Locale } from '#lib/protocol/generated/Locale.js';
   import type { UnitSettings } from '#lib/protocol/generated/UnitSettings.js';
+  import type { TrafficStore } from '#lib/stores/traffic.svelte.js';
   import type { RetainedTraffic } from './inspection.svelte';
 
   import { resolve } from '$app/paths';
 
-  import { formatAge } from '#lib/age.js';
   import { trafficClimb, trafficClimbColor } from '#lib/map/traffic.js';
-  import { m } from '#lib/paraglide/messages.js';
   import { formatSigned } from '#lib/quantity.js';
   import TrafficSymbol from '#lib/TrafficSymbol.svelte';
   import { convertAltitude, convertVerticalSpeed } from '#lib/units.js';
-  import { formatTrafficName, formatTrafficType } from './nearby-traffic';
+  import { PositionAge } from '../../../traffic/[id]/position-age.svelte';
+  import TrafficReceiver from '../../../traffic/[id]/TrafficReceiver.svelte';
+  import { trafficNames } from './nearby-traffic';
 
   type Props = {
     traffic: RetainedTraffic;
+    /** The store that the target of `traffic` comes from. */
+    trafficStore: TrafficStore;
     /** The ownship for the relative altitude. `null` without a GPS position. */
     ownship: GpsInstruments | null;
     units: UnitSettings;
@@ -24,19 +27,18 @@
     locale: Locale;
   };
 
-  let { traffic, ownship, units, climbAverageMethod, locale }: Props = $props();
+  let { traffic, trafficStore, ownship, units, climbAverageMethod, locale }: Props = $props();
 
   const target = $derived(traffic.target);
   const stale = $derived(!traffic.available || target.stale);
-  const detail = $derived(
-    [
-      target.identity.pilot,
-      target.identity.aircraftModel ?? formatTrafficType(target.trafficType, locale),
-      !traffic.available && m.unavailable_value(),
-    ]
-      .filter(Boolean)
-      .join(' · '),
-  );
+  const positionAge = new PositionAge({ traffic: () => trafficStore, target: () => target });
+  /** The core does not mark an unavailable target as old, so this uses the age. */
+  const old = $derived(positionAge.seconds >= 60);
+  const [title, ...otherNames] = $derived(trafficNames(target, locale));
+  const name = $derived.by(() => {
+    let { competitionId, registration } = target.identity;
+    return [competitionId ?? registration, title].filter(Boolean).join(' · ');
+  });
   const altitude = $derived(target.altitudeMslMeters);
   const mslAltitude = $derived(
     altitude === null
@@ -61,18 +63,23 @@
   <span class="lead">
     <TrafficSymbol
       --traffic-symbol-size="2.5rem"
-      alarmLevel={target.alarmLevel}
+      alarmLevel={stale ? 'none' : target.alarmLevel}
       {stale}
       trackDegrees={target.trackDegrees}
       trafficType={target.trafficType}
     />
   </span>
   <span class="text">
-    <span class="name">{formatTrafficName(traffic.id, target)}</span>
-    <span class="detail">{detail}</span>
+    <span class="name">{name}</span>
+    <span class="detail">
+      {#if otherNames.length > 0}
+        <span class="names">{otherNames.join(' · ')}</span>
+      {/if}
+      {#if !old}{@render receiver()}{/if}
+    </span>
   </span>
-  {#if target.old}
-    <span class="values"><span class="sub">{formatAge(target.positionAgeSeconds)}</span></span>
+  {#if old}
+    <span class="values">{@render receiver()}</span>
   {:else if altitude !== null}
     <span class="values">
       {#if climb !== null}
@@ -91,6 +98,10 @@
     </span>
   {/if}
 </a>
+
+{#snippet receiver()}
+  <TrafficReceiver ageSeconds={positionAge.seconds} source={target.source} {stale} {locale} />
+{/snippet}
 
 <style>
   a {
@@ -125,7 +136,7 @@
   }
 
   .name,
-  .detail {
+  .names {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -136,6 +147,11 @@
   }
 
   .detail {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    /* Keeps the empty line of an old target without other names. */
+    min-height: 1lh;
     color: var(--color-text-muted);
     font: var(--text-row-detail);
   }

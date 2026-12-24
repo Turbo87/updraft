@@ -1,6 +1,7 @@
 <script module lang="ts">
   import { AIRSPACE_BROWSER_FIXTURE } from '#lib/map/airspace.fixture.js';
   import { metricUnits } from '#lib/settings.fixture.js';
+  import { TrafficStore } from '#lib/stores/traffic.svelte.js';
   import { trafficTarget } from '#lib/traffic.fixture.js';
   import preview from '../../../../../../.storybook/preview';
   import InspectorResults from './InspectorResults.svelte';
@@ -35,6 +36,7 @@
     args: {
       arrivals: new Map(),
       position,
+      trafficStore: new TrafficStore(),
       locale: 'en',
       ownship: null,
       units: metricUnits,

@@ -469,15 +469,20 @@ direct visits and the same live or unavailable behavior. A target that is not in
 traffic when the details open shows "Traffic not found". When a replay ends, the details show
 the live target with the same ID, or "Traffic not found".
 
-Each traffic row in the map inspection shows the competition ID and the registration.
-Without both, the row shows the ID of the target. Below are the pilot and the aircraft
-model, or the traffic type without a model. The altitude relative to the ownship is on
-the right, above the MSL altitude. Stale and unavailable rows are grey. Gliders, hang
+Each traffic row in the map inspection starts with the symbol of the aircraft type,
+which shows the direction of flight and the color of a FLARM warning. The first line has
+the competition ID, else the registration, and then the first line of the details header
+below. The second line has the other names of this header and the icon of the receiver.
+An OGN target also shows the age of its position there, and a stale or unavailable
+target shows it in the caution color. When the position is 60 seconds old, the icon and
+the age are on the right instead of the climb and the altitudes.
+
+The altitude relative to the ownship is on the right, above the MSL altitude. Gliders, hang
 gliders, paragliders, and unknown traffic show the average climb with the shared climb
 averaging method instead. The climb has the same color scale as the map labels. Warnings
 do not change the climb colors in the rows. The relative altitude moves below the climb,
-or the MSL altitude without an ownship altitude. Stale and unavailable targets show no
-climb. An old target shows the age of its position instead of the altitudes.
+or the MSL altitude without an ownship altitude. Stale and unavailable rows are grey, and
+show no climb and no warning.
 
 The header of the traffic details starts with a plate that shows the competition ID as on
 the fin of a glider. Without a competition ID, the plate shows the registration, and

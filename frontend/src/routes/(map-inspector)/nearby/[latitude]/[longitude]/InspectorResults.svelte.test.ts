@@ -9,6 +9,7 @@ import { metricUnits } from '#lib/settings.fixture.js';
 import '../../../../../app.css';
 
 import { AIRSPACE_BROWSER_FIXTURE } from '#lib/map/airspace.fixture.js';
+import { TrafficStore } from '#lib/stores/traffic.svelte.js';
 import { trafficTarget } from '#lib/traffic.fixture.js';
 import InspectorResults from './InspectorResults.svelte';
 
@@ -39,6 +40,7 @@ type Props = ComponentProps<typeof InspectorResults>;
 function renderResults(results: Pick<Props, 'waypoints' | 'airspaces' | 'traffic'>) {
   return render(InspectorResults, {
     ...results,
+    trafficStore: new TrafficStore(),
     arrivals: new Map(),
     position,
     locale: 'en',

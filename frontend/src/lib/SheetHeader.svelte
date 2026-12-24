@@ -44,7 +44,7 @@ space between the buttons.
     align-items: center;
     gap: var(--space-1);
     padding: 0 var(--space-2) var(--space-2) var(--space-4);
-    transition: padding var(--duration-base) var(--ease-standard);
+    transition: padding-bottom var(--duration-base) var(--ease-standard);
   }
 
   .with-back {

@@ -201,6 +201,18 @@ pub struct Settings {
     /// Whether the map shows the hit areas of traffic and waypoints while developer mode is
     /// on. The core doesn't use this value.
     pub hit_areas: bool,
+    /// Whether the map outlines the collision boxes of its labels and icons while developer
+    /// mode is on. The core doesn't use this value.
+    pub collision_boxes: bool,
+    /// Whether the map marks its padding and its center while developer mode is on. The core
+    /// doesn't use this value.
+    pub map_padding: bool,
+    /// Whether the map shows how often it draws each pixel, instead of its normal colors,
+    /// while developer mode is on. The core doesn't use this value.
+    pub overdraw: bool,
+    /// Whether the map draws new frames without a pause, also when nothing changes, while
+    /// developer mode is on. The core doesn't use this value.
+    pub continuous_redraw: bool,
     /// Whether the shell writes the data from devices and sensors to a debug
     /// recording while developer mode is on. The core doesn't use this value.
     pub debug_recording: bool,
@@ -228,6 +240,10 @@ impl Default for Settings {
             debug_panel: false,
             tile_boundaries: false,
             hit_areas: false,
+            collision_boxes: false,
+            map_padding: false,
+            overdraw: false,
+            continuous_redraw: false,
             debug_recording: false,
             locale: None,
             arrival_reserve: ArrivalReserve::default(),

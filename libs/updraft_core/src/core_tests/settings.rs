@@ -479,7 +479,14 @@ fn debug_panel_defaults_to_off_and_persists_changes() {
 fn map_options_default_to_off_and_persist_changes() {
     let old_settings: Settings = assert_ok!(serde_json::from_str(r#"{"locale":null}"#));
     let old_settings = assert_ok!(serde_json::to_value(old_settings));
-    for option in ["tileBoundaries", "hitAreas"] {
+    for option in [
+        "tileBoundaries",
+        "hitAreas",
+        "collisionBoxes",
+        "mapPadding",
+        "overdraw",
+        "continuousRedraw",
+    ] {
         assert_eq!(old_settings[option], false, "{option}");
         let mut core = Core::new(SettingsSnapshot::default());
         for enabled in [true, false] {

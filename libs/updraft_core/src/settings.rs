@@ -190,6 +190,8 @@ pub struct Settings {
     /// Whether the shell loads weather images while the weather view is closed. The core
     /// doesn't use this value.
     pub weather_background_loading: bool,
+    /// Whether the app offers the developer tools. The core doesn't use this value.
+    pub developer_mode: bool,
     /// Whether the shell writes the data from devices and sensors to a debug
     /// recording. The core doesn't use this value.
     pub debug_recording: bool,
@@ -213,6 +215,7 @@ impl Default for Settings {
             ogn_traffic: true,
             ownship_dead_reckoning: true,
             weather_background_loading: true,
+            developer_mode: false,
             debug_recording: false,
             locale: None,
             arrival_reserve: ArrivalReserve::default(),

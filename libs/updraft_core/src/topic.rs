@@ -829,6 +829,7 @@ mod tests {
             "ognTraffic": true,
             "ownshipDeadReckoning": true,
             "weatherBackgroundLoading": true,
+            "developerMode": false,
             "debugRecording": false,
             "locale": "de",
             "arrivalReserve": 200.0,

@@ -9,10 +9,10 @@ import { formatTrafficId } from '#lib/traffic-id.js';
 /**
  * Names a traffic target by its competition ID and its registration.
  *
- * Without both, or without a target, the name is the formatted traffic ID.
+ * Without both, the name is the formatted traffic ID.
  */
-export function formatTrafficName(id: string, target: PublishedTrafficTarget | null): string {
-  let { competitionId, registration } = target?.identity ?? {};
+export function formatTrafficName(id: string, target: PublishedTrafficTarget): string {
+  let { competitionId, registration } = target.identity;
   return [competitionId, registration].filter(Boolean).join(' · ') || formatTrafficId(id);
 }
 

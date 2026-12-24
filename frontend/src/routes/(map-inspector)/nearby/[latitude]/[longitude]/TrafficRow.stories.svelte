@@ -88,7 +88,3 @@
   }}
 />
 <Story name="Unavailable" args={{ traffic: { id: ID, target, available: false } }} />
-<Story
-  name="Unavailable without data"
-  args={{ traffic: { id: ID, target: null, available: false } }}
-/>

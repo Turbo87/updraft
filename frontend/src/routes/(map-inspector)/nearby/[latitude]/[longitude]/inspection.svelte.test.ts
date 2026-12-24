@@ -271,7 +271,7 @@ function trafficSummary(inspection: MapInspection) {
   if (result.type === 'loading') return result;
   return result.items.map(({ id, target, available }) => ({
     id,
-    altitude: target?.altitudeMslMeters ?? null,
+    altitude: target.altitudeMslMeters,
     available,
   }));
 }

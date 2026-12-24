@@ -20,7 +20,7 @@ import { LANDABLE_WAYPOINT_KINDS } from '#lib/waypoints.js';
  */
 export type RetainedTraffic = {
   id: string;
-  target: PublishedTrafficTarget | null;
+  target: PublishedTrafficTarget;
   available: boolean;
 };
 

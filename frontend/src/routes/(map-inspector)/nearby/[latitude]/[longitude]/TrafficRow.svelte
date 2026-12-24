@@ -27,17 +27,17 @@
   let { traffic, ownship, units, climbAverageMethod, locale }: Props = $props();
 
   const target = $derived(traffic.target);
-  const stale = $derived(!traffic.available || (target?.stale ?? false));
+  const stale = $derived(!traffic.available || target.stale);
   const detail = $derived(
     [
-      target?.identity.pilot,
-      target && (target.identity.aircraftModel ?? formatTrafficType(target.trafficType, locale)),
+      target.identity.pilot,
+      target.identity.aircraftModel ?? formatTrafficType(target.trafficType, locale),
       !traffic.available && m.unavailable_value(),
     ]
       .filter(Boolean)
       .join(' · '),
   );
-  const altitude = $derived(target?.altitudeMslMeters ?? null);
+  const altitude = $derived(target.altitudeMslMeters);
   const mslAltitude = $derived(
     altitude === null
       ? null
@@ -49,7 +49,7 @@
   });
   /** The average climb, only for an available target that can climb in thermals. */
   const climb = $derived.by(() => {
-    let climb = target && traffic.available ? trafficClimb(target, climbAverageMethod) : null;
+    let climb = traffic.available ? trafficClimb(target, climbAverageMethod) : null;
     if (climb === null) return null;
     let value = convertVerticalSpeed(climb, units.verticalSpeed);
     let text = formatSigned(value, units.verticalSpeed === 'ft/min' ? 0 : 1);
@@ -61,17 +61,17 @@
   <span class="lead">
     <TrafficSymbol
       --traffic-symbol-size="2.5rem"
-      alarmLevel={target?.alarmLevel}
+      alarmLevel={target.alarmLevel}
       {stale}
-      trackDegrees={target?.trackDegrees}
-      trafficType={target?.trafficType ?? 'unknown'}
+      trackDegrees={target.trackDegrees}
+      trafficType={target.trafficType}
     />
   </span>
   <span class="text">
     <span class="name">{formatTrafficName(traffic.id, target)}</span>
     <span class="detail">{detail}</span>
   </span>
-  {#if target?.old}
+  {#if target.old}
     <span class="values"><span class="sub">{formatAge(target.positionAgeSeconds)}</span></span>
   {:else if altitude !== null}
     <span class="values">

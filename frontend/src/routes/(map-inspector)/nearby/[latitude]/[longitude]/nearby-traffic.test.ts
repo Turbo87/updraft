@@ -23,8 +23,4 @@ describe('formatTrafficName()', () => {
     let id = 'random:ABC123';
     expect(formatTrafficName(id, trafficTarget(id, { identity }))).toBe(expected);
   });
-
-  it('shows the traffic ID without a target', () => {
-    expect(formatTrafficName('ABC123', null)).toBe('ABC123');
-  });
 });

@@ -19,13 +19,17 @@
       stale: false,
     },
     pressureAltitude: { meters: 1_000, stale: false },
-    trueAirspeed: { metersPerSecond: 50, stale: false },
+    trueAirspeed: null,
     terrainElevation: { meters: 100, stale: false },
-    altitudeAgl: { meters: 110, stale: false },
+    altitudeAgl: null,
     solarPosition: null,
     derived: {
       ...EMPTY_DERIVED_INSTRUMENTS,
-      altitude: { altitudeMslMeters: 210, stale: false },
+      rawVerticalSpeed: { metersPerSecond: -1.72, stale: false },
+      verticalSpeed: { metersPerSecond: -1.64, stale: false },
+      relativeVario: { metersPerSecond: 0.31, stale: false },
+      airspeed: { metersPerSecond: 28.4, stale: false },
+      heading: { degrees: 265, stale: false },
     },
   } satisfies Instruments;
 
@@ -40,13 +44,17 @@
       stale: true,
     },
     pressureAltitude: { meters: 1_000, stale: true },
-    trueAirspeed: { metersPerSecond: 50, stale: true },
+    trueAirspeed: null,
     terrainElevation: { meters: 200, stale: true },
-    altitudeAgl: { meters: -10, stale: true },
+    altitudeAgl: null,
     solarPosition: null,
     derived: {
       ...EMPTY_DERIVED_INSTRUMENTS,
-      altitude: { altitudeMslMeters: 190, stale: true },
+      rawVerticalSpeed: { metersPerSecond: -1.72, stale: true },
+      verticalSpeed: { metersPerSecond: -1.64, stale: true },
+      relativeVario: { metersPerSecond: 0.31, stale: true },
+      airspeed: { metersPerSecond: 28.4, stale: true },
+      heading: { degrees: 265, stale: true },
     },
   } satisfies Instruments;
 

@@ -19,15 +19,7 @@ exports[`MapDebugOverlay.svelte > keeps missing values and map coordinates uncha
     "value": "–",
   },
   {
-    "label": "MSL altitude",
-    "value": "–",
-  },
-  {
-    "label": "Ground speed",
-    "value": "–",
-  },
-  {
-    "label": "True airspeed",
+    "label": "GPS altitude",
     "value": "–",
   },
   {
@@ -43,19 +35,11 @@ exports[`MapDebugOverlay.svelte > keeps missing values and map coordinates uncha
     "value": "–",
   },
   {
-    "label": "Vario",
-    "value": "–",
-  },
-  {
-    "label": "Netto",
-    "value": "–",
-  },
-  {
     "label": "Relative vario",
     "value": "–",
   },
   {
-    "label": "Air speed",
+    "label": "Derived airspeed",
     "value": "–",
   },
   {
@@ -63,23 +47,7 @@ exports[`MapDebugOverlay.svelte > keeps missing values and map coordinates uncha
     "value": "–",
   },
   {
-    "label": "Bank angle",
-    "value": "–",
-  },
-  {
-    "label": "Wind",
-    "value": "–",
-  },
-  {
-    "label": "Derived altitude",
-    "value": "–",
-  },
-  {
     "label": "Terrain elevation",
-    "value": "–",
-  },
-  {
-    "label": "AGL altitude",
     "value": "–",
   },
 ]
@@ -104,16 +72,8 @@ exports[`MapDebugOverlay.svelte > shows the current flight values once visible 1
     "value": "2026-01-01 12:00:00.000 UTC",
   },
   {
-    "label": "MSL altitude",
+    "label": "GPS altitude",
     "value": "190 m",
-  },
-  {
-    "label": "Ground speed",
-    "value": "108.0 km/h",
-  },
-  {
-    "label": "True airspeed",
-    "value": "180.0 km/h",
   },
   {
     "label": "Pressure altitude",
@@ -128,19 +88,11 @@ exports[`MapDebugOverlay.svelte > shows the current flight values once visible 1
     "value": "–",
   },
   {
-    "label": "Vario",
-    "value": "–",
-  },
-  {
-    "label": "Netto",
-    "value": "–",
-  },
-  {
     "label": "Relative vario",
     "value": "–",
   },
   {
-    "label": "Air speed",
+    "label": "Derived airspeed",
     "value": "–",
   },
   {
@@ -148,23 +100,7 @@ exports[`MapDebugOverlay.svelte > shows the current flight values once visible 1
     "value": "–",
   },
   {
-    "label": "Bank angle",
-    "value": "–",
-  },
-  {
-    "label": "Wind",
-    "value": "–",
-  },
-  {
-    "label": "Derived altitude",
-    "value": "–",
-  },
-  {
     "label": "Terrain elevation",
-    "value": "–",
-  },
-  {
-    "label": "AGL altitude",
     "value": "–",
   },
 ]
@@ -189,16 +125,8 @@ exports[`MapDebugOverlay.svelte > uses the selected altitude and speed units 1`]
     "value": "12:00:01.250 UTC",
   },
   {
-    "label": "MSL altitude",
+    "label": "GPS altitude",
     "value": "623 ft",
-  },
-  {
-    "label": "Ground speed",
-    "value": "58.3 kt",
-  },
-  {
-    "label": "True airspeed",
-    "value": "97.2 kt",
   },
   {
     "label": "Pressure altitude",
@@ -213,19 +141,11 @@ exports[`MapDebugOverlay.svelte > uses the selected altitude and speed units 1`]
     "value": "–",
   },
   {
-    "label": "Vario",
-    "value": "–",
-  },
-  {
-    "label": "Netto",
-    "value": "–",
-  },
-  {
     "label": "Relative vario",
     "value": "–",
   },
   {
-    "label": "Air speed",
+    "label": "Derived airspeed",
     "value": "–",
   },
   {
@@ -233,23 +153,7 @@ exports[`MapDebugOverlay.svelte > uses the selected altitude and speed units 1`]
     "value": "–",
   },
   {
-    "label": "Bank angle",
-    "value": "–",
-  },
-  {
-    "label": "Wind",
-    "value": "–",
-  },
-  {
-    "label": "Derived altitude",
-    "value": "–",
-  },
-  {
     "label": "Terrain elevation",
-    "value": "–",
-  },
-  {
-    "label": "AGL altitude",
     "value": "–",
   },
 ]

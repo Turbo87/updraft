@@ -90,15 +90,8 @@ describe('MapDebugOverlay.svelte', () => {
         ...EMPTY_DERIVED_INSTRUMENTS,
         rawVerticalSpeed: { metersPerSecond: 1.7, stale: false },
         verticalSpeed: { metersPerSecond: 1.6, stale: false },
-        vario: { metersPerSecond: 1.8, stale: false },
-        netto: { metersPerSecond: 2.4, stale: true },
         relativeVario: { metersPerSecond: 1.3, stale: true },
-        bank: { angleDegrees: -38, stale: false },
-        wind: {
-          directionDegrees: 240,
-          speedMetersPerSecond: 5.2,
-          stale: false,
-        },
+        airspeed: { metersPerSecond: 25, stale: false },
         heading: { degrees: 265.4, stale: false },
       },
     };
@@ -106,34 +99,11 @@ describe('MapDebugOverlay.svelte', () => {
 
     await userEvent.keyboard('d');
 
-    await expect.element(page.getByText('1.80 m/s', { exact: true })).toBeInTheDocument();
     await expect.element(page.getByText('1.70 m/s', { exact: true })).toBeInTheDocument();
     await expect.element(page.getByText('1.60 m/s', { exact: true })).toBeInTheDocument();
-    await expect.element(page.getByText('265°', { exact: true })).toBeInTheDocument();
-    let staleNetto = page.getByText('2.40 m/s', { exact: true });
-    await expect.element(staleNetto).toHaveClass('stale');
     await expect.element(page.getByText('1.30 m/s', { exact: true })).toHaveClass('stale');
-    await expect.element(page.getByText('-38°', { exact: true })).toBeInTheDocument();
-    await expect.element(page.getByText('240° / 18.7 km/h', { exact: true })).toBeInTheDocument();
-  });
-
-  it('wraps a rounded wind direction at north', async () => {
-    let instruments: Instruments = {
-      ...EMPTY_INSTRUMENTS,
-      derived: {
-        ...EMPTY_DERIVED_INSTRUMENTS,
-        wind: {
-          directionDegrees: 359.6,
-          speedMetersPerSecond: 5.2,
-          stale: false,
-        },
-      },
-    };
-    render(MapDebugOverlay, { map: undefined, instruments, units: metricUnits });
-
-    await userEvent.keyboard('d');
-
-    await expect.element(page.getByText('0° / 18.7 km/h', { exact: true })).toBeInTheDocument();
+    await expect.element(page.getByText('90.0 km/h', { exact: true })).toBeInTheDocument();
+    await expect.element(page.getByText('265°', { exact: true })).toBeInTheDocument();
   });
 
   it('wraps a rounded heading at north', async () => {
@@ -176,7 +146,7 @@ describe('MapDebugOverlay.svelte', () => {
         ...EMPTY_DERIVED_INSTRUMENTS,
         rawVerticalSpeed: { metersPerSecond: 1, stale: false },
         verticalSpeed: { metersPerSecond: 2, stale: true },
-        vario: { metersPerSecond: 3, stale: true },
+        relativeVario: { metersPerSecond: 3, stale: true },
       },
     };
     await view.rerender({ map: undefined, instruments, units });
@@ -223,33 +193,24 @@ describe('MapDebugOverlay.svelte', () => {
       '50.82300, 6.18600',
       '12:00:01.250 UTC',
       '623 ft',
-      '58.3 kt',
-      '97.2 kt',
       '3281 ft',
     ]);
   });
+
   it.each([
-    { unit: 'm' as const, elevation: '100 m', agl: '-10 m' },
-    { unit: 'ft' as const, elevation: '328 ft', agl: '-33 ft' },
-  ])(
-    'shows terrain and negative AGL in $unit with independent freshness',
-    async ({ unit, elevation, agl }) => {
-      let view = await render(MapDebugOverlay, {
-        map: undefined,
-        instruments: {
-          ...EMPTY_INSTRUMENTS,
-          terrainElevation: { meters: 100, stale: false },
-          altitudeAgl: { meters: -10, stale: true },
-          solarPosition: null,
-        },
-        units: { ...metricUnits, altitude: unit },
-      });
-      await userEvent.keyboard('d');
-      expect(readValues(view.container).slice(-2)).toEqual([
-        { label: 'Terrain elevation', value: elevation },
-        { label: 'AGL altitude', value: agl },
-      ]);
-      expect(Array.from(view.container.querySelectorAll('dd.stale'), text)).toEqual([agl]);
-    },
-  );
+    { unit: 'm' as const, elevation: '100 m' },
+    { unit: 'ft' as const, elevation: '328 ft' },
+  ])('shows the terrain elevation in $unit', async ({ unit, elevation }) => {
+    let instruments = { ...EMPTY_INSTRUMENTS, terrainElevation: { meters: 100, stale: true } };
+    let units = { ...metricUnits, altitude: unit };
+    let view = await render(MapDebugOverlay, { map: undefined, instruments, units });
+
+    await userEvent.keyboard('d');
+
+    expect(readValues(view.container).at(-1)).toEqual({
+      label: 'Terrain elevation',
+      value: elevation,
+    });
+    expect(Array.from(view.container.querySelectorAll('dd.stale'), text)).toEqual([elevation]);
+  });
 });

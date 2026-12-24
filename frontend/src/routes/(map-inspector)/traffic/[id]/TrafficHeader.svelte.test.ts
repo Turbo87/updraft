@@ -207,6 +207,61 @@ describe('TrafficHeader.svelte', () => {
     }
   });
 
+  it('shows the age of a target that went silent before the page opened', async () => {
+    vi.useFakeTimers({ toFake: ['performance', 'setInterval', 'clearInterval'] });
+    try {
+      let silent = { ...target, positionAgeSeconds: 5, stale: true };
+      let traffic = createStore(silent);
+      vi.advanceTimersByTime(40_000);
+      await renderHeader({ target: silent, traffic });
+
+      await expect.element(page.getByText('45 s', { exact: true })).toBeVisible();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('advances the age of the position in a replay', async () => {
+    vi.useFakeTimers({ toFake: ['performance', 'setInterval', 'clearInterval'] });
+    try {
+      let traffic = new TrafficStore();
+      let report = () => {
+        let value = { ...target, positionAgeSeconds: 2, stale: true };
+        traffic.apply({ topic: 'traffic', value: { type: 'snapshot', value: [value] } });
+        return value;
+      };
+      let clock = (seconds: number) =>
+        traffic.apply({
+          topic: 'replay',
+          value: {
+            fileName: 'Flight.igc',
+            unixMilliseconds: 1_783_168_772_000 + seconds * 1000,
+            seek: null,
+            playback: 'playing',
+            speed: 50,
+          },
+        });
+      clock(100);
+      let { rerender } = await renderHeader({ target: report(), traffic });
+      await expect.element(page.getByText('2 s', { exact: true })).toBeVisible();
+
+      clock(130);
+      vi.advanceTimersByTime(1_000);
+      await expect.element(page.getByText('32 s', { exact: true })).toBeVisible();
+
+      // The clock stands still during a pause.
+      vi.advanceTimersByTime(10_000);
+      await expect.element(page.getByText('32 s', { exact: true })).toBeVisible();
+
+      // A seek back ends with an earlier clock and a new snapshot.
+      clock(10);
+      await rerender({ target: report() });
+      await expect.element(page.getByText('2 s', { exact: true })).toBeVisible();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it.each<[TrafficAlarmLevel, string]>([
     ['low', 'Alarm level Low'],
     ['important', 'Alarm level Important'],

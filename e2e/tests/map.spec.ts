@@ -1588,25 +1588,12 @@ test('shows complete traffic details on direct visits and reloads', async ({ pag
   await expect(details.getByRole('button', { name: 'Back', exact: true })).not.toBeAttached();
   await expect(details).toMatchAriaSnapshot(`
     - region "Traffic":
-      - text: Distance 0.0 km Bearing 000 °
-      - heading "Target" [level=2]
+      - term: Altitude
+      - definition: 400 m MSL
+      - term: Received by
+      - definition: FLARM
       - term: ID
       - definition: "000001"
-      - term: Type
-      - definition: Glider
-      - term: State
-      - definition: Fresh
-      - heading "Position" [level=2]
-      - term: Source
-      - definition: Direct reception
-      - term: Position
-      - definition: 50.82300° N, 6.18600° E
-      - term: Position age
-      - definition: /\\d+ s/
-      - term: Altitude
-      - definition: 400 m MSL 0 m
-      - term: Track
-      - definition: 45° true
   `);
 
   await page.reload();
@@ -1623,37 +1610,30 @@ test('updates and retains traffic details', async ({ page, app }) => {
   let movedTarget = {
     ...TRAFFIC_A,
     position: POSITION_B.position,
-    altitudeMslMeters: null,
-    trackDegrees: null,
+    altitudeMslMeters: 450,
     stale: true,
   };
   await app.emitTraffic({
     type: 'delta',
     value: { upserts: [movedTarget], removed: [] },
   });
-  await expect(page.getByText('50.82400° N, 6.18700° E')).toBeVisible();
-  await expect(page.getByText('0.1 km', { exact: true })).toBeVisible();
-  await expect(page.getByText('032', { exact: true })).toBeVisible();
-  await expect(page.getByText('Stale', { exact: true })).toBeVisible();
-  await expect(page.getByText('—', { exact: true })).toHaveCount(7);
+  await expect(page.getByText('450 m MSL')).toBeVisible();
 
   await app.emitInstruments(POSITION_C);
-  await expect(page.getByText('212', { exact: true })).toBeVisible();
-
   await app.emitTraffic({
     type: 'delta',
     value: { upserts: [], removed: [TRAFFIC_A.id] },
   });
-  await expect(page.getByText('Unavailable', { exact: true })).toBeVisible();
+  await expect(page.getByText('450 m MSL')).toBeVisible();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Glider');
-  await expect(page.getByText('50.82400° N, 6.18700° E')).toBeVisible();
   // The map keeps the mark at the last position, but not the symbol.
   await expect.poll(() => readTrafficIdsAt(page, POSITION_B.position)).toEqual([]);
-  let mark = await page.evaluate(() => {
-    let source = window.__updraftApp!.mapState.map!.getSource<GeoJSONSource>('selected-traffic');
-    return source!.getData();
-  });
-  expect(mark).toMatchObject({
+  let readMark = () =>
+    page.evaluate(() => {
+      let source = window.__updraftApp!.mapState.map!.getSource<GeoJSONSource>('selected-traffic');
+      return source!.getData();
+    });
+  await expect.poll(readMark).toMatchObject({
     features: [
       { properties: { kind: 'target' }, geometry: { coordinates: [6.187, 50.824] } },
       { properties: { kind: 'line' } },
@@ -1665,20 +1645,19 @@ test('updates and retains traffic details', async ({ page, app }) => {
     type: 'delta',
     value: { upserts: [TRAFFIC_A], removed: [] },
   });
-  await expect(page.getByText('Fresh', { exact: true })).toBeVisible();
-  await expect(page.getByText('50.82300° N, 6.18600° E')).toBeVisible();
+  await expect(page.getByText('400 m MSL')).toBeVisible();
 });
 
 test('forgets the open traffic target of a replay when the replay ends', async ({ page, app }) => {
   await app.open(`/traffic/${TRAFFIC_A.id}`);
   await app.emitTraffic({ type: 'snapshot', value: [TRAFFIC_A] });
-  await expect(page.getByText('Fresh', { exact: true })).toBeVisible();
+  await expect(page.getByText('Received by')).toBeVisible();
 
   await app.emitMode([{ topic: 'replay', value: null }]);
   await expect(page.getByText('Traffic not found.')).toBeVisible();
 
   await app.emitTraffic({ type: 'snapshot', value: [TRAFFIC_A] });
-  await expect(page.getByText('Fresh', { exact: true })).toBeVisible();
+  await expect(page.getByText('Received by')).toBeVisible();
 });
 
 test('marks a traffic target as the own aircraft in its details', async ({ page, app }) => {
@@ -1703,7 +1682,7 @@ test('marks a traffic target as the own aircraft in its details', async ({ page,
   await app.open(`/traffic/${random.id}`);
   await app.emit({ topic: 'aircraft', value: fleetFixture() });
   await app.emitTraffic({ type: 'snapshot', value: [random] });
-  await expect(page.getByText('Fresh', { exact: true })).toBeVisible();
+  await expect(page.getByText('Received by')).toBeVisible();
   await expect(page.getByRole('button', { name: 'This is me' })).toBeHidden();
 });
 
@@ -1888,9 +1867,13 @@ test('shows both gliders when the traffic details open and then keeps the camera
   let halfCamera = await readCamera(page);
 
   // The map does not move by itself while the gliders fly.
-  let moved = { ...TRAFFIC_FAR, position: { latitudeDegrees: 50.8, longitudeDegrees: 6.4 } };
+  let moved = {
+    ...TRAFFIC_FAR,
+    position: { latitudeDegrees: 50.8, longitudeDegrees: 6.4 },
+    altitudeMslMeters: 450,
+  };
   await app.emitTraffic({ type: 'delta', value: { upserts: [moved], removed: [] } });
-  await expect(details.getByText('50.80000° N, 6.40000° E')).toBeVisible();
+  await expect(details.getByText('450 m MSL')).toBeVisible();
   expect(await readCamera(page)).toEqual(halfCamera);
 
   // The camera stays at full height and fits the new positions at peek.
@@ -1933,7 +1916,7 @@ for (let [name, instruments, position] of [
     await app.emitTraffic({ type: 'snapshot', value: [{ ...TRAFFIC_A, position }] });
 
     let details = page.getByRole('region', { name: 'Traffic' });
-    await expect(details.getByText('Fresh', { exact: true })).toBeVisible();
+    await expect(details.getByText('Received by')).toBeVisible();
     await expect.poll(async () => (await readCamera(page)).zoom).toBe(12);
     let [target] = await readScreenPositions(page, [position]);
     let { right, bottom } = await readPortraitMapArea(details);

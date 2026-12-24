@@ -1,32 +1,23 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
-  import type { Locale } from '#lib/protocol/generated/Locale.js';
+  import type { ClimbAverageMethod } from '#lib/protocol/generated/ClimbAverageMethod.js';
   import type { PublishedTrafficTarget } from '#lib/protocol/generated/PublishedTrafficTarget.js';
   import type { TrafficUpdate } from '#lib/protocol/generated/TrafficUpdate.js';
   import type { UnitSettings } from '#lib/protocol/generated/UnitSettings.js';
-  import type { InstrumentsStore } from '#lib/stores/instruments.svelte.js';
   import type { TrafficStore } from '#lib/stores/traffic.svelte.js';
 
   import { onMount } from 'svelte';
 
-  import { formatAge } from '#lib/age.js';
-  import Card from '#lib/Card.svelte';
-  import { calculateDistanceAndBearing } from '#lib/geographic-position.js';
   import { m } from '#lib/paraglide/messages.js';
-  import ResponsiveCard from '#lib/ResponsiveCard.svelte';
-  import StatusPill from '#lib/StatusPill.svelte';
-  import { convertAltitude, convertDistance, convertVerticalSpeed } from '#lib/units.js';
-  import ValueTile from '#lib/ValueTile.svelte';
-  import { formatTrafficType } from '../../nearby/[latitude]/[longitude]/nearby-traffic';
-
-  type StatusTone = 'normal' | 'caution' | 'success';
+  import { formatTrafficId } from '#lib/traffic-id.js';
+  import { PositionAge } from './position-age.svelte';
+  import TrafficValues from './TrafficValues.svelte';
 
   type Props = {
     id: string;
-    instruments: InstrumentsStore;
-    locale: Locale;
     traffic: TrafficStore;
     units: UnitSettings;
+    climbAverageMethod: ClimbAverageMethod;
     /**
      * Receives the target with its last values, also after it leaves the traffic. `undefined` while
      * the traffic loads and for a target that is not in the traffic when the details open.
@@ -38,10 +29,9 @@
 
   let {
     id,
-    instruments,
-    locale,
     traffic,
     units,
+    climbAverageMethod,
     selected = $bindable(),
     ownAircraftAction,
   }: Props = $props();
@@ -51,25 +41,8 @@
    * this must not be a proxy.
    */
   let target = $state.raw<PublishedTrafficTarget>();
-  /** The time of `traffic.now()` at the last refresh of the age. */
-  let now = $state(0);
-  let ownshipRelation = $derived(
-    target && instruments.current.gps?.position
-      ? calculateDistanceAndBearing(instruments.current.gps.position, target.position)
-      : null,
-  );
-  let available = $derived(traffic.current.has(id));
-  let valueStale = $derived(target ? target.stale || !available : true);
-
-  let identityFields = $derived.by(() => {
-    if (!target) return [];
-    let { identity } = target;
-    return [
-      [m.airfield_label(), identity.airfield],
-      [m.frequency_label(), identity.frequency],
-      [m.flarm_id_label(), identity.flarmId],
-    ].filter(([, value]) => value);
-  });
+  const available = $derived(traffic.current.has(id));
+  const positionAge = new PositionAge({ traffic: () => traffic, target: () => target });
 
   $effect.pre(() => {
     selected = target;
@@ -79,67 +52,13 @@
     _update: TrafficUpdate,
     currentTargets: ReadonlyMap<string, PublishedTrafficTarget>,
   ) {
-    now = traffic.now();
     target = currentTargets.get(id) ?? target;
   }
 
-  function stateLabel(target: PublishedTrafficTarget): string {
-    if (!available) return m.unavailable_value();
-    return target.stale ? m.stale_value() : m.fresh_value();
-  }
-
-  function stateTone(target: PublishedTrafficTarget): StatusTone {
-    if (!available) return 'normal';
-    return target.stale ? 'caution' : 'success';
-  }
-
-  function formatPosition(target: PublishedTrafficTarget): string {
-    let { latitudeDegrees, longitudeDegrees } = target.position;
-    let latitudeHemisphere = latitudeDegrees >= 0 ? 'N' : 'S';
-    let longitudeHemisphere = longitudeDegrees >= 0 ? 'E' : 'W';
-    return `${Math.abs(latitudeDegrees).toFixed(5)}° ${latitudeHemisphere}, ${Math.abs(longitudeDegrees).toFixed(5)}° ${longitudeHemisphere}`;
-  }
-
-  function formatAltitude(meters: number): string {
-    return `${convertAltitude(meters, units.altitude).toFixed(0)} ${units.altitude}`;
-  }
-
-  function formatClimb(metersPerSecond: number | undefined): string {
-    if (metersPerSecond === undefined) return '—';
-    let digits = units.verticalSpeed === 'ft/min' ? 0 : 1;
-    let value = new Intl.NumberFormat(locale, {
-      minimumFractionDigits: digits,
-      maximumFractionDigits: digits,
-      signDisplay: 'exceptZero',
-      useGrouping: false,
-    }).format(convertVerticalSpeed(metersPerSecond, units.verticalSpeed));
-    return `${value} ${units.verticalSpeed}`;
-  }
-
-  function formatRelativeAltitude(target: PublishedTrafficTarget): string {
-    let ownshipAltitude = instruments.current.gps?.altitudeMeters;
-    if (
-      target.altitudeMslMeters === null ||
-      ownshipAltitude === null ||
-      ownshipAltitude === undefined
-    ) {
-      return '—';
-    }
-
-    let altitude = Math.round(
-      convertAltitude(target.altitudeMslMeters - ownshipAltitude, units.altitude),
-    );
-    let value = altitude > 0 ? `+${altitude}` : altitude < 0 ? `−${Math.abs(altitude)}` : '0';
-    return `${value} ${units.altitude}`;
-  }
-
   onMount(() => {
-    now = traffic.now();
     target = traffic.current.get(id);
-    let clock = setInterval(() => (now = traffic.now()), 1000);
     let unsubscribe = traffic.subscribe(handleTrafficUpdate);
     return () => {
-      clearInterval(clock);
       unsubscribe();
       selected = undefined;
     };
@@ -148,215 +67,112 @@
 
 <div class="details">
   {#if !traffic.initialized}
-    <Card>
-      <p class="empty-state">{m.traffic_details_loading()}</p>
-    </Card>
+    <p>{m.traffic_details_loading()}</p>
   {:else if !target}
-    <Card>
-      <p class="empty-state">{m.traffic_not_found()}</p>
-    </Card>
+    <p>{m.traffic_not_found()}</p>
   {:else}
-    {let relativeAltitude = $derived(formatRelativeAltitude(target))}
-    {let relativeAltitudeStale = $derived(valueStale || relativeAltitude === '—')}
-    <Card>
-      <div class="summary">
-        <ValueTile
-          label={m.distance_label()}
-          stale={valueStale || !ownshipRelation}
-          unit={ownshipRelation ? units.distance : undefined}
-          value={ownshipRelation
-            ? convertDistance(ownshipRelation.distanceMeters, units.distance).toFixed(1)
-            : '—'}
-        />
-        <ValueTile
-          label={m.bearing_label()}
-          stale={valueStale || !ownshipRelation}
-          unit={ownshipRelation ? '°' : undefined}
-          value={ownshipRelation ? ownshipRelation.bearingDegrees.toFixed(0).padStart(3, '0') : '—'}
-        />
-      </div>
-    </Card>
-
-    <section>
-      <h2>{m.traffic_target_heading()}</h2>
-      <ResponsiveCard>
-        <dl>
-          <div>
-            <dt>{m.traffic_id_label()}</dt>
-            <dd>{target.id}</dd>
-          </div>
-          <div>
-            <dt>{m.traffic_type_label()}</dt>
-            <dd>{formatTrafficType(target.trafficType, locale)}</dd>
-          </div>
-          <div>
-            <dt>{m.state_label()}</dt>
-            <dd>
-              <StatusPill label={stateLabel(target)} tone={stateTone(target)} />
-            </dd>
-          </div>
-        </dl>
-      </ResponsiveCard>
-    </section>
-
-    {#if identityFields.length > 0}
-      <section aria-labelledby="identity-heading">
-        <h2 id="identity-heading">{m.identity_heading()}</h2>
-        <ResponsiveCard>
-          <dl>
-            {#each identityFields as [label, value] (label)}
-              <div>
-                <dt>{label}</dt>
-                <dd>{value}</dd>
-              </div>
-            {/each}
-          </dl>
-        </ResponsiveCard>
-      </section>
+    {let { frequency } = $derived(target.identity)}
+    {#if frequency}
+      <dl class="frequency">
+        <dt class="sr-only">{m.frequency_label()}</dt>
+        <dd>
+          <span class="i-mdi-radio-handheld icon" aria-hidden="true"></span>
+          <span>{frequency} <span class="unit">MHz</span></span>
+        </dd>
+      </dl>
     {/if}
-
-    <section>
-      <h2>{m.position_label()}</h2>
-      <ResponsiveCard>
-        <dl>
-          <div>
-            <dt>{m.traffic_source_label()}</dt>
-            <dd>{target.source === 'ogn' ? 'OGN' : m.traffic_source_direct()}</dd>
-          </div>
-          <div>
-            <dt>{m.position_label()}</dt>
-            <dd class="numeric">{formatPosition(target)}</dd>
-          </div>
-          <div>
-            <dt>{m.position_age_label()}</dt>
-            <dd class="numeric">{formatAge(traffic.positionAgeSeconds(target, now))}</dd>
-          </div>
-          <div>
-            <dt>{m.altitude_label()}</dt>
-            <dd class="altitude numeric">
-              <span>
-                {target.altitudeMslMeters === null
-                  ? '—'
-                  : `${formatAltitude(target.altitudeMslMeters)} MSL`}
-              </span>
-              <span class={['relative-altitude', { stale: relativeAltitudeStale }]}>
-                {relativeAltitude}
-              </span>
-            </dd>
-          </div>
-          {#each [{ label: m.climb_20s_label(), value: target.climb?.average20s }, { label: m.climb_30s_label(), value: target.climb?.average30s }, { label: m.climb_ema_label(), value: target.climb?.normalizedEma }, { label: m.climb_smoothed_20s_label(), value: target.climb?.smoothed20s }] as estimate (estimate.label)}
-            {let stale = $derived(valueStale || estimate.value === undefined)}
-            <div>
-              <dt>{estimate.label}</dt>
-              <dd class={['climb', 'numeric', { stale }]}>
-                {formatClimb(estimate.value)}
-              </dd>
-            </div>
-          {/each}
-          <div>
-            <dt>{m.track_label()}</dt>
-            <dd class="numeric">
-              {target.trackDegrees === null ? '—' : `${target.trackDegrees.toFixed(0)}° true`}
-            </dd>
-          </div>
-        </dl>
-      </ResponsiveCard>
-    </section>
+    <TrafficValues
+      {target}
+      stale={target.stale || !available}
+      old={positionAge.old}
+      {units}
+      {climbAverageMethod}
+    />
+    <dl class="rows">
+      <div>
+        <dt>{m.traffic_receiver_label()}</dt>
+        <dd>{target.source === 'ogn' ? 'OGN' : 'FLARM'}</dd>
+      </div>
+      <div>
+        <dt>{m.traffic_id_label()}</dt>
+        <dd class="numeric">{formatTrafficId(id)}</dd>
+      </div>
+    </dl>
     {@render ownAircraftAction?.()}
   {/if}
 </div>
 
 <style>
   .details {
-    --content-inset-start: var(--space-5);
-    --content-inset-end: var(--space-5);
-    box-sizing: border-box;
-    min-height: 100%;
-    padding: var(--space-4) var(--space-5) var(--space-6);
-    /* The cards have the color of the sheet. */
-    background: var(--color-screen-surface-sunken);
-    /* Colors the space that the sheet adds below a scrolled list. */
-    box-shadow: 0 var(--space-6) var(--color-screen-surface-sunken);
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    padding: var(--space-3) var(--space-4) var(--space-6);
   }
 
-  .empty-state {
+  p,
+  dl,
+  dd {
     margin: 0;
-    padding: var(--space-5);
+  }
+
+  p {
     color: var(--color-text-muted);
     font: var(--text-body);
   }
 
-  .summary {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 1px;
-    background: var(--color-separator);
-  }
-
-  section {
-    margin-block-start: var(--space-6);
-  }
-
-  h2 {
-    margin: 0 var(--space-1) var(--space-2);
-    color: var(--color-text-muted);
-    font: var(--text-section-title);
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-  }
-
-  dl {
-    margin: 0;
-  }
-
-  dl > div {
-    box-sizing: border-box;
+  .frequency dd {
     display: flex;
     align-items: center;
-    justify-content: space-between;
-    gap: var(--space-4);
+    gap: var(--space-2);
     min-height: var(--target-min);
-    padding-block: var(--space-2);
-    padding-inline: calc(var(--space-5) + var(--card-safe-area-start))
-      calc(var(--space-5) + var(--card-safe-area-end));
-  }
-
-  dl > div + div {
-    border-block-start: 1px solid var(--color-separator);
-  }
-
-  dt {
-    flex: 0 0 auto;
-    font: var(--text-row-label);
-  }
-
-  dd {
-    min-width: 0;
-    margin: 0;
-    color: var(--color-text-muted);
-    font: var(--text-row-detail);
-    text-align: end;
-  }
-
-  dd.numeric {
     color: var(--color-value-text);
-    font-family: var(--font-numeric);
+    font: var(--text-value-sm);
+    font-size: 1.625rem;
     font-variant-numeric: tabular-nums;
   }
 
-  .altitude {
+  .icon {
+    flex: none;
+    width: 1.375rem;
+    height: 1.375rem;
+    color: var(--color-text-muted);
+  }
+
+  .unit {
+    color: var(--color-text-muted);
+    font-size: 0.6em;
+    font-weight: 600;
+  }
+
+  .rows {
+    display: grid;
+    gap: 2px;
+    overflow: hidden;
+    border-radius: var(--radius-card);
+  }
+
+  .rows > div {
     display: flex;
-    flex-wrap: wrap;
-    justify-content: flex-end;
-    gap: var(--space-2);
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    min-height: 2.75rem;
+    padding: var(--space-2) var(--space-3);
+    background: var(--color-control-surface-raised);
   }
 
-  .relative-altitude {
-    color: var(--color-success-text);
+  .rows dt {
+    font: var(--text-row-label);
   }
 
-  .relative-altitude.stale,
-  .climb.stale {
-    color: var(--color-value-stale);
+  .rows dd {
+    color: var(--color-normal-text);
+    font: var(--text-row-detail);
+  }
+
+  .rows .numeric {
+    font-family: var(--font-numeric);
+    font-weight: 600;
   }
 </style>

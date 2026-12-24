@@ -13,7 +13,7 @@
   import TrafficHeader from './TrafficHeader.svelte';
 
   const app = getAppContext();
-  const { aircraft, client, instruments, mapState, settings, traffic } = app;
+  const { aircraft, client, mapState, settings, traffic } = app;
   const inspector = getMapInspector();
   const trafficId = $derived(page.params.id ?? '');
   const locale = $derived(settings.current.locale ?? getLocale());
@@ -48,10 +48,9 @@
     <TrafficDetails
       {ownAircraftAction}
       id={trafficId}
-      {instruments}
-      {locale}
       {traffic}
       units={settings.current.units}
+      climbAverageMethod={settings.current.climbAverageMethod}
       bind:selected={mapState.selectedTraffic}
     />
   {/key}

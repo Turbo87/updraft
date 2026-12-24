@@ -503,17 +503,21 @@ With a FLARM warning, the plate has the color of the symbol on the map: amber fo
 for important, and red for urgent. The header does not name the level, because "Low" next to
 the values of a glider can look like a low altitude. Screen readers get the level as text.
 
-Below the header, the traffic details show the airfield, the frequency, and the FLARM ID
-from the [published values](#names). Empty fields are hidden.
+Below the header, the traffic details show these parts:
 
-Traffic details show the source and the age of the position. The frontend advances it between two
-updates, from the time at which the last update arrived. A replay uses its own clock for this, so the
-age follows the replay speed and stops during a pause. The age can then be up to 1 s wrong.
+1. The frequency from the [published values](#names).
+2. The MSL altitude and the climb, in the selected units.
+3. The receiver, FLARM or OGN, and the ID.
 
-Traffic details show all four climb estimates in the selected vertical-speed
-unit, independent of the map method setting. Details include positive, zero,
-and negative values. Missing estimates show a dash. Retained values use the
-existing stale presentation when the target is stale or unavailable.
+A value that is not known does not appear. The climb is the average climb with the shared
+climb averaging method, as on the map and in the results. Traffic types without a climb on
+the map have none in the details either. A stale or unavailable target keeps its
+last altitude in grey, and has no climb. When the position is 60 seconds old, the label is
+"Last altitude".
+
+The frontend advances the age of a position between two updates, from the time at which the last
+update arrived. A replay uses its own clock for this, so the age follows the replay speed and stops
+during a pause. The age can then be up to 1 s wrong.
 
 ## Database refresh
 

@@ -1,63 +1,27 @@
 <script module lang="ts">
-  import type { GpsInstruments } from '#lib/protocol/generated/GpsInstruments.js';
   import type { PublishedTrafficTarget } from '#lib/protocol/generated/PublishedTrafficTarget.js';
   import type { TrafficSubscriber } from '#lib/stores/traffic.svelte.js';
 
-  import { instrumentsFixture } from '#lib/instruments.fixture.js';
   import { metricUnits } from '#lib/settings.fixture.js';
-  import { InstrumentsStore } from '#lib/stores/instruments.svelte.js';
   import { TrafficStore } from '#lib/stores/traffic.svelte.js';
   import { trafficTarget } from '#lib/traffic.fixture.js';
   import preview from '../../../../../.storybook/preview';
   import TrafficDetails from './TrafficDetails.svelte';
 
-  const target = trafficTarget('DDX7A2', {
-    position: { latitudeDegrees: 50.82902, longitudeDegrees: 6.24417 },
-    altitudeMslMeters: 1180,
+  const target = trafficTarget('DD1234', {
+    identity: { frequency: '123.450' },
+    altitudeMslMeters: 1350,
     climb: { average20s: 2.1, average30s: 0, normalizedEma: -0.5, smoothed20s: 1.5 },
-    trackDegrees: 241,
   });
 
-  const identifiedTarget = {
-    ...target,
-    id: 'ABC123',
-    identity: {
-      competitionId: 'EL',
-      registration: 'D-TEST',
-      pilot: 'Example Pilot',
-      aircraftModel: 'AS 33',
-      airfield: 'Example Airfield',
-      frequency: '123.450',
-      flarmId: 'ABC123',
-    },
-  } satisfies PublishedTrafficTarget;
-
-  const ownship = {
-    position: { latitudeDegrees: 50.806, longitudeDegrees: 6.19 },
-    altitudeMeters: 1115,
-    groundSpeedMetersPerSecond: 31,
-    trackDegrees: 225,
-    turnRateDegreesPerSecond: null,
-    fixTime: null,
-    stale: false,
-  } satisfies GpsInstruments;
-
-  function createInstrumentsStore(gps: GpsInstruments | null): InstrumentsStore {
-    let instruments = new InstrumentsStore();
-    instruments.apply({
-      topic: 'instruments',
-      value: instrumentsFixture({ gps }),
-    });
-    return instruments;
+  function createTrafficStore(...targets: PublishedTrafficTarget[]): TrafficStore {
+    let traffic = new TrafficStore();
+    traffic.apply({ topic: 'traffic', value: { type: 'snapshot', value: targets } });
+    return traffic;
   }
 
-  function createTrafficStore(value: PublishedTrafficTarget | null): TrafficStore {
-    let traffic = new TrafficStore();
-    traffic.apply({
-      topic: 'traffic',
-      value: { type: 'snapshot', value: value ? [value] : [] },
-    });
-    return traffic;
+  function targetArgs(target: PublishedTrafficTarget) {
+    return { id: target.id, traffic: createTrafficStore(target) };
   }
 
   /** Loses its target as soon as the details subscribe. */
@@ -75,74 +39,33 @@
     }
   }
 
-  const instruments = createInstrumentsStore(ownship);
-
   const { Story } = preview.meta({
     title: 'Traffic details/TrafficDetails',
     component: TrafficDetails,
-    args: {
-      id: target.id,
-      instruments,
-      locale: 'en',
-      traffic: createTrafficStore(target),
-      units: metricUnits,
-    },
+    args: { ...targetArgs(target), units: metricUnits, climbAverageMethod: 'average20s' },
     parameters: {
-      layout: 'fullscreen',
       docs: {
         description: {
           component:
-            'Traffic details show the latest target report and its relation to ownship. A stale report keeps its last values. A target that disappears from the live traffic set remains visible as unavailable. Distance and bearing stay visible as unavailable until ownship has a position.',
+            'The traffic details show the frequency, the values, the receiver, and the ID. An unknown value has no cell. A stale or unavailable target has no climb, and its other values have the stale color. When the position is 60 seconds old, the labels say that the values are the last ones.',
         },
       },
     },
   });
 </script>
 
-<Story name="Fresh target" />
-
+<Story name="All data" />
 <Story
-  name="Stale target"
-  args={{
-    traffic: createTrafficStore({
-      ...target,
-      altitudeMslMeters: null,
-      trackDegrees: null,
-      stale: true,
-    }),
-  }}
+  name="Without data"
+  args={targetArgs({ ...target, identity: {}, altitudeMslMeters: null, climb: undefined })}
 />
-
+<Story name="Sinking" args={{ climbAverageMethod: 'normalizedEma' }} />
+<Story name="OGN target" args={targetArgs({ ...target, source: 'ogn', positionAgeSeconds: 14 })} />
+<Story name="Stale target" args={targetArgs({ ...target, stale: true, positionAgeSeconds: 12 })} />
 <Story
-  name="OGN target"
-  args={{
-    traffic: createTrafficStore({
-      ...target,
-      source: 'ogn',
-      identity: { competitionId: 'AB' },
-      positionAgeSeconds: 4,
-    }),
-  }}
+  name="Old target"
+  args={targetArgs({ ...target, stale: true, old: true, positionAgeSeconds: 720 })}
 />
-
 <Story name="Unavailable target" args={{ traffic: new UnavailableTrafficStore(target) }} />
-
-<Story name="No ownship position" args={{ instruments: createInstrumentsStore(null) }} />
-
-<Story name="Not found" args={{ traffic: createTrafficStore(null) }} />
-
-<Story
-  name="Identity"
-  args={{ id: identifiedTarget.id, traffic: createTrafficStore(identifiedTarget) }}
-/>
-
-<Story
-  name="Partial identity"
-  args={{
-    id: identifiedTarget.id,
-    traffic: createTrafficStore({
-      ...identifiedTarget,
-      identity: { registration: 'D-TEST', aircraftModel: 'AS 33', flarmId: 'ABC123' },
-    }),
-  }}
-/>
+<Story name="Random ID" args={targetArgs({ ...target, id: 'random:ABC123' })} />
+<Story name="Not found" args={{ traffic: createTrafficStore() }} />

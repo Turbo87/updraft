@@ -1,17 +1,21 @@
 <script lang="ts">
   import type { Locale } from '#lib/protocol/generated/Locale.js';
   import type { PublishedTrafficTarget } from '#lib/protocol/generated/PublishedTrafficTarget.js';
+  import type { TrafficStore } from '#lib/stores/traffic.svelte.js';
 
   import { m } from '#lib/paraglide/messages.js';
   import SheetHeader from '#lib/SheetHeader.svelte';
   import { formatTrafficId } from '#lib/traffic-id.js';
   import { formatTrafficType } from '../../nearby/[latitude]/[longitude]/nearby-traffic';
   import FinPlate from './FinPlate.svelte';
+  import TrafficReceiver from './TrafficReceiver.svelte';
 
   type Props = {
     id: string;
     /** The target with its last values, or `undefined` while it is not available. */
     target: PublishedTrafficTarget | undefined;
+    /** The store that `target` comes from. */
+    traffic: TrafficStore;
     locale: Locale;
     /** Shows only the plate and the first line, while the details are scrolled. */
     compact: boolean;
@@ -20,7 +24,7 @@
     onClose: () => void;
   };
 
-  let { id, target, locale, compact, onBack, onClose }: Props = $props();
+  let { id, target, traffic, locale, compact, onBack, onClose }: Props = $props();
 
   /** The title, and then the names for the second line. */
   const [title, ...otherNames] = $derived.by(() => {
@@ -32,6 +36,18 @@
       return [aircraftTitle(target), otherRegistration ?? formatTrafficId(id)];
     }
     return [pilot, aircraftModel, otherRegistration].filter((name) => name !== undefined);
+  });
+
+  /** A target that left the traffic keeps its last values, which are no longer current. */
+  const stale = $derived(target !== undefined && (target.stale || !traffic.current.has(id)));
+
+  /** The time of `traffic.now()`, which is not reactive, at the last refresh of the age. */
+  let now = $state(0);
+  $effect.pre(() => {
+    void target;
+    now = traffic.now();
+    let clock = setInterval(() => (now = traffic.now()), 1000);
+    return () => clearInterval(clock);
   });
 
   function aircraftTitle({ trafficType }: PublishedTrafficTarget): string {
@@ -46,8 +62,18 @@
   {/if}
   <div class="identity">
     <h1 class={{ long: title.length > 17 }}>{title}</h1>
-    {#if otherNames.length > 0 && !compact}
-      <p class="names">{otherNames.join(' · ')}</p>
+    {#if target && !compact}
+      <p>
+        {#if otherNames.length > 0}
+          <span class="names">{otherNames.join(' · ')}</span>
+        {/if}
+        <TrafficReceiver
+          ageSeconds={traffic.positionAgeSeconds(target, now)}
+          source={target.source}
+          {stale}
+          {locale}
+        />
+      </p>
     {/if}
   </div>
 </SheetHeader>
@@ -69,6 +95,10 @@
   h1,
   p {
     margin: 0;
+  }
+
+  h1,
+  .names {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -84,6 +114,9 @@
   }
 
   p {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
     color: var(--color-text-muted);
     font: var(--text-row-detail);
   }

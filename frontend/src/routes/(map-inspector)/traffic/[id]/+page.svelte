@@ -30,6 +30,7 @@
     <TrafficHeader
       id={trafficId}
       target={mapState.selectedTraffic}
+      {traffic}
       {locale}
       {compact}
       onBack={canGoBackToList() ? goBackToList : undefined}

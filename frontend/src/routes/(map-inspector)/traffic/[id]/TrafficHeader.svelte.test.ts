@@ -1,4 +1,5 @@
 import type { ComponentProps } from 'svelte';
+import type { PublishedTrafficTarget } from '#lib/protocol/generated/PublishedTrafficTarget.js';
 import type { TrafficIdentity } from '#lib/protocol/generated/TrafficIdentity.js';
 import type { TrafficType } from '#lib/protocol/generated/TrafficType.js';
 
@@ -8,6 +9,7 @@ import { page } from 'vitest/browser';
 
 import '../../../../app.css';
 
+import { TrafficStore } from '#lib/stores/traffic.svelte.js';
 import { trafficTarget } from '#lib/traffic.fixture.js';
 import TrafficHeader from './TrafficHeader.svelte';
 
@@ -20,12 +22,20 @@ const target = trafficTarget(ID, {
   identity: { competitionId, registration, pilot, aircraftModel },
 });
 
+function createStore(...targets: PublishedTrafficTarget[]): TrafficStore {
+  let traffic = new TrafficStore();
+  traffic.apply({ topic: 'traffic', value: { type: 'snapshot', value: targets } });
+  return traffic;
+}
+
 function renderHeader(props: Partial<ComponentProps<typeof TrafficHeader>> = {}) {
+  let shownTarget = 'target' in props ? props.target : target;
   // `render()` has an option `target` of its own, so the props need the `props` option.
   return render(TrafficHeader, {
     props: {
       id: ID,
       target,
+      traffic: createStore(...(shownTarget ? [shownTarget] : [])),
       locale: 'en',
       compact: false,
       onBack: () => {},
@@ -140,5 +150,55 @@ describe('TrafficHeader.svelte', () => {
     expect(onBack).toHaveBeenCalledOnce();
     await page.getByRole('button', { name: 'Back to map' }).click();
     expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  it.each<[string, Partial<PublishedTrafficTarget>, string, string]>([
+    ['a direct target', {}, 'Direct reception', ''],
+    ['an OGN target', { source: 'ogn', positionAgeSeconds: 14 }, 'OGN', '14 s'],
+    [
+      'a stale direct target',
+      { stale: true, positionAgeSeconds: 8 },
+      'Direct reception, Stale',
+      '8 s',
+    ],
+    [
+      'an old OGN target',
+      { source: 'ogn', stale: true, old: true, positionAgeSeconds: 130 },
+      'OGN, Stale',
+      '2 min',
+    ],
+  ])('shows the receiver of %s', async (_, overrides, name, age) => {
+    await renderHeader({ target: { ...target, ...overrides } });
+
+    let icon = page.getByRole('img', { name, exact: true });
+    await expect.element(icon).toBeVisible();
+    expect(document.querySelector('.receiver')!.textContent.trim()).toBe(age);
+  });
+
+  it('shows no receiver when compact or without a target', async () => {
+    let { rerender } = await renderHeader({ compact: true });
+    expect(document.querySelector('.receiver')).toBeNull();
+
+    await rerender({ compact: false, target: undefined });
+    expect(document.querySelector('.receiver')).toBeNull();
+  });
+
+  it('shows the advancing age of a target that leaves the traffic', async () => {
+    vi.useFakeTimers({ toFake: ['performance', 'setInterval', 'clearInterval'] });
+    try {
+      let traffic = createStore(target);
+      await renderHeader({ traffic });
+      let receiver = page.getByRole('img', { name: 'Direct reception' });
+      await expect.element(receiver).toHaveAccessibleName('Direct reception');
+
+      let value = { upserts: [], removed: [ID] };
+      traffic.apply({ topic: 'traffic', value: { type: 'delta', value } });
+      await expect.element(receiver).toHaveAccessibleName('Direct reception, Stale');
+
+      vi.advanceTimersByTime(7_000);
+      await expect.element(page.getByText('7 s', { exact: true })).toBeVisible();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

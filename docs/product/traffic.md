@@ -489,6 +489,10 @@ if the plate already shows the registration or there is none. While the details 
 scrolled, the header shows only a smaller plate and the first line. While the traffic
 loads, and for a target that is not found, the header shows only the ID.
 
+An icon after the names shows the receiver: radio waves for direct reception and a cloud
+for OGN. An OGN target also shows the age of its position there. A stale or unavailable
+target has a crossed-out icon and the age in the caution color.
+
 Below the header, the traffic details show the airfield, the frequency, and the FLARM ID
 from the [published values](#names). Empty fields are hidden.
 

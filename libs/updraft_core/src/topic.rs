@@ -639,7 +639,7 @@ pub enum Topic {
     TaskSaveFailed(bool),
     /// `None` when no question is open.
     FlightBoundaryQuestion(Option<crate::FlightBoundaryQuestion>),
-    RecentTargets(Vec<crate::NavigationTarget>),
+    RecentTargets(Vec<crate::RecentTarget>),
     Instruments(Instruments),
     Settings(Settings),
     Aircraft(crate::PublishedAircraftProfiles),

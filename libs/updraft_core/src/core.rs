@@ -65,7 +65,7 @@ pub struct Core {
     navigation_at: Timestamp,
     navigation_cache: NavigationCache,
     pinned_targets: crate::pinned_targets::PinnedTargets,
-    recent_targets: Vec<crate::NavigationTarget>,
+    recent_targets: Vec<crate::RecentTarget>,
     task: crate::task::TaskState,
     observed_fix: Option<crate::ownship::Selected<GpsSnapshot>>,
     task_save_failed: bool,

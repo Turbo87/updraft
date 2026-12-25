@@ -17,7 +17,7 @@
   const target = $derived(selected?.index === index ? selected?.target : null);
   $effect(() => {
     if (selected?.index !== index && navigation.recents[Number(index)]) {
-      selected = { index, target: navigation.recents[Number(index)] };
+      selected = { index, target: navigation.recents[Number(index)].target };
     }
   });
 </script>

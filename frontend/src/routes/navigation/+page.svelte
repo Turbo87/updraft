@@ -79,12 +79,12 @@
     />
   {/each}
   <h2>{m.navigation_recent()}</h2>
-  {#each navigation.recents as target, index (JSON.stringify(target))}
-    {#if !navigation.pins.some( (pin) => targetsMatch(pin.navigation.target, target) ) && !(navigation.current && targetsMatch(navigation.current.target, target))}
+  {#each navigation.recents as recent, index (JSON.stringify(recent.target))}
+    {#if !navigation.pins.some( (pin) => targetsMatch(pin.navigation.target, recent.target) ) && !(navigation.current && targetsMatch(navigation.current.target, recent.target))}
       <NavigationSelectionRow
         onPinFailure={pinFailed}
-        {target}
-        label={navigationLabel({ target })}
+        target={recent.target}
+        label={navigationLabel(recent)}
         href={resolve('/navigation/recent/[index]', { index: String(index) })}
       />
     {/if}

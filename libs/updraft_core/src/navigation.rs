@@ -83,6 +83,14 @@ impl NavigationTarget {
     }
 }
 
+/// A target that the pilot recently selected for the navigation or unpinned.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(rename_all = "camelCase")]
+pub struct RecentTarget {
+    pub target: NavigationTarget,
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]

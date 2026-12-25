@@ -5,7 +5,6 @@ import type { FlightBoundaryQuestion } from "./FlightBoundaryQuestion";
 import type { FlightState } from "./FlightState";
 import type { Instruments } from "./Instruments";
 import type { Navigation } from "./Navigation";
-import type { NavigationTarget } from "./NavigationTarget";
 import type { Pilots } from "./Pilots";
 import type { PinnedTarget } from "./PinnedTarget";
 import type { PublishedAircraftProfiles } from "./PublishedAircraftProfiles";
@@ -14,6 +13,7 @@ import type { PublishedGlidePerformance } from "./PublishedGlidePerformance";
 import type { PublishedLoad } from "./PublishedLoad";
 import type { PublishedTask } from "./PublishedTask";
 import type { Qnh } from "./Qnh";
+import type { RecentTarget } from "./RecentTarget";
 import type { ReplayStatus } from "./ReplayStatus";
 import type { Settings } from "./Settings";
 import type { TrafficUpdate } from "./TrafficUpdate";
@@ -33,4 +33,4 @@ import type { WaypointStatus } from "./WaypointStatus";
  * and the generated TypeScript. An internally tagged enum would generate
  * an intersection type, which is awkward to narrow on in the frontend.
  */
-export type Topic = { "topic": "navigation", "value": Navigation | null } | { "topic": "pinnedTargets", "value": Array<PinnedTarget> } | { "topic": "task", "value": PublishedTask } | { "topic": "taskSaveFailed", "value": boolean } | { "topic": "flightBoundaryQuestion", "value": FlightBoundaryQuestion | null } | { "topic": "recentTargets", "value": Array<NavigationTarget> } | { "topic": "instruments", "value": Instruments } | { "topic": "settings", "value": Settings } | { "topic": "aircraft", "value": PublishedAircraftProfiles } | { "topic": "pilots", "value": Pilots } | { "topic": "externalDevices", "value": Array<PublishedExternalDevice> } | { "topic": "airspace", "value": AirspaceStatus } | { "topic": "waypoints", "value": WaypointStatus } | { "topic": "traffic", "value": TrafficUpdate } | { "topic": "qnh", "value": Qnh } | { "topic": "glidePerformance", "value": PublishedGlidePerformance } | { "topic": "load", "value": PublishedLoad } | { "topic": "trail", "value": Trail | null } | { "topic": "trailEngineRuns", "value": Array<TrailEngineRun> } | { "topic": "contest", "value": Contest | null } | { "topic": "flightState", "value": FlightState | null } | { "topic": "replay", "value": ReplayStatus | null };
+export type Topic = { "topic": "navigation", "value": Navigation | null } | { "topic": "pinnedTargets", "value": Array<PinnedTarget> } | { "topic": "task", "value": PublishedTask } | { "topic": "taskSaveFailed", "value": boolean } | { "topic": "flightBoundaryQuestion", "value": FlightBoundaryQuestion | null } | { "topic": "recentTargets", "value": Array<RecentTarget> } | { "topic": "instruments", "value": Instruments } | { "topic": "settings", "value": Settings } | { "topic": "aircraft", "value": PublishedAircraftProfiles } | { "topic": "pilots", "value": Pilots } | { "topic": "externalDevices", "value": Array<PublishedExternalDevice> } | { "topic": "airspace", "value": AirspaceStatus } | { "topic": "waypoints", "value": WaypointStatus } | { "topic": "traffic", "value": TrafficUpdate } | { "topic": "qnh", "value": Qnh } | { "topic": "glidePerformance", "value": PublishedGlidePerformance } | { "topic": "load", "value": PublishedLoad } | { "topic": "trail", "value": Trail | null } | { "topic": "trailEngineRuns", "value": Array<TrailEngineRun> } | { "topic": "contest", "value": Contest | null } | { "topic": "flightState", "value": FlightState | null } | { "topic": "replay", "value": ReplayStatus | null };

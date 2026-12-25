@@ -45,9 +45,10 @@ impl Core {
         if target == crate::NavigationTarget::Task {
             return;
         }
-        self.recent_targets.retain(|other| !other.matches(&target));
-        self.recent_targets.insert(0, target);
-        self.recent_targets.truncate(30);
+        let recents = &mut self.recent_targets;
+        recents.retain(|other| !other.target.matches(&target));
+        recents.insert(0, crate::RecentTarget { target });
+        recents.truncate(30);
     }
 }
 
@@ -191,7 +192,8 @@ impl Sealed for GetRecentTargets {}
 impl Input for GetRecentTargets {
     type Response = Vec<crate::NavigationTarget>;
     fn apply_to(self, core: &mut Core, _: Timestamp) -> Update<Self::Response> {
-        Update::empty().with_response(core.recent_targets.clone())
+        let targets = core.recent_targets.iter().map(|it| it.target.clone());
+        Update::empty().with_response(targets.collect())
     }
 }
 

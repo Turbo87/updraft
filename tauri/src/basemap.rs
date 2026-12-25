@@ -2,7 +2,7 @@ use self::commands::BasemapStatus;
 use crate::enroute::{CatalogEntry, download::DownloadFile};
 use anyhow::{Context, Result, ensure};
 use flate2::read::GzDecoder;
-use rusqlite::{Connection, OpenFlags, OptionalExtension};
+use rusqlite::{Connection, MAIN_DB, OpenFlags, OptionalExtension};
 use std::collections::BTreeMap;
 use std::fs;
 use std::io::{ErrorKind, Read};
@@ -13,6 +13,12 @@ use tauri::ipc::Channel;
 use tauri::{AppHandle, Manager};
 
 pub mod commands;
+
+/// The MBTiles file with the zoom levels below the Enroute files. `world-map/README.md` describes it.
+const WORLD_MAP: &[u8] = include_bytes!("../world-map/world.mbtiles");
+
+/// The lowest zoom level of the Enroute files.
+const ENROUTE_MIN_ZOOM: u32 = 6;
 
 const TILE_QUERY: &str =
     "SELECT tile_data FROM tiles WHERE zoom_level = ?1 AND tile_column = ?2 AND tile_row = ?3";
@@ -185,6 +191,9 @@ impl Basemaps {
     }
 
     fn tile(&self, z: u32, x: u32, y: u32) -> Result<Option<Vec<u8>>> {
+        if z < ENROUTE_MIN_ZOOM {
+            return read_tile(&open_world_map()?, z, x, y);
+        }
         for source in self.files.values() {
             let BasemapSource::Active(connection) = source else {
                 continue;
@@ -231,6 +240,15 @@ pub async fn basemap_resource_response<R: tauri::Runtime>(
             .body(Vec::new())
             .expect("the fixed error response should be valid")
     })
+}
+
+/// Opens the embedded world map.
+///
+/// SQLite reads the embedded bytes without a copy. This is fast enough to open the map for each tile.
+fn open_world_map() -> Result<Connection> {
+    let mut connection = Connection::open_in_memory()?;
+    connection.deserialize_bytes(MAIN_DB, WORLD_MAP)?;
+    Ok(connection)
 }
 
 fn open_basemap(path: &Path) -> Result<Connection> {

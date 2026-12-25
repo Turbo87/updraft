@@ -1,6 +1,8 @@
 # World map
 
-`world.mbtiles` contains the vector tiles of the zoom levels 4 and 5 for the complete world.
+`world.mbtiles` contains the vector tiles of the zoom levels 4 and 5 for the complete world. The
+shell embeds it, because the Enroute files start at level 6. The
+[basemap document](../../docs/product/basemap.md) describes its use.
 
 The tiles have the OpenMapTiles schema, but the build keeps only these parts:
 

@@ -259,6 +259,27 @@ fn missing_directory_has_no_tiles() {
 }
 
 #[test]
+fn serves_the_world_map_below_level_6_without_installed_files() {
+    let basemaps = Basemaps::default();
+    for (path, city) in [
+        ("4/8/5", "Berlin"),
+        ("4/8/9", "Windhoek"),
+        ("5/16/10", "Frankfurt"),
+    ] {
+        let response = basemaps.resource_response(&format!("0/{path}.pbf"));
+        assert_eq!(response.status(), StatusCode::OK, "{path}");
+        assert!(
+            String::from_utf8_lossy(response.body()).contains(city),
+            "{path}"
+        );
+    }
+    for path in ["3/4/2", "6/33/20"] {
+        let response = basemaps.resource_response(&format!("0/{path}.pbf"));
+        assert_eq!(response.status(), StatusCode::NO_CONTENT, "{path}");
+    }
+}
+
+#[test]
 fn looks_in_later_files_and_serves_both_antimeridian_columns() {
     let directory = tempfile::tempdir().unwrap();
     fs::create_dir_all(directory.path().join("enroute/Europe")).unwrap();

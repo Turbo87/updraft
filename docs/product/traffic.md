@@ -519,15 +519,16 @@ Below the header, the traffic details show these parts:
 
 1. The [altitude graph](#altitude-graph).
 2. The frequency from the [published values](#names).
-3. The MSL altitude, the height above ground, and the climb, in the selected units.
+3. The MSL altitude, the height above ground, the climb, and the ground speed, in the
+   selected units.
 4. The receiver, FLARM or OGN, and the ID.
 5. The ["This is me" switch](#own-aircraft).
 
 A value that is not known does not appear. The climb is the average climb with the shared
 climb averaging method, as on the map and in the results. Traffic types without a climb on
 the map have none in the details either. A stale or unavailable target
-keeps its other last values in grey, and has no climb. When the position is 60 seconds old,
-their labels are "Last altitude" and "Above ground then".
+has no climb and no ground speed, and keeps its other last values in grey. When the position
+is 60 seconds old, their labels are "Last altitude" and "Above ground then".
 
 The height above ground is the MSL altitude minus the terrain elevation below the target. It
 is negative for an altitude below the terrain elevation. The frontend asks for the elevation

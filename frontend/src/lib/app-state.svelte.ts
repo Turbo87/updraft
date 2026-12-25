@@ -136,7 +136,7 @@ export class AppState {
     let newMode = update === 'mode';
     if (update !== 'topic') {
       this.trail.clear();
-      this.traffic.clearTrails();
+      this.traffic.clearHistory();
     }
     if (newMode) {
       if (this.modeNumber > 0) this.mapState.startFollow();

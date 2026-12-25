@@ -42,7 +42,7 @@
       positionTimeMilliseconds: milliseconds,
     }));
     let traffic = createTrafficStore(targets.at(-1)!);
-    traffic.clearTrails();
+    traffic.clearHistory();
     for (let target of targets) traffic.trails.apply({ type: 'snapshot', value: [target] }, 0);
     return traffic;
   }

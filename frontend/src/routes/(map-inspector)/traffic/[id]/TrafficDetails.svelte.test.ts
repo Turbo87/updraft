@@ -293,7 +293,7 @@ describe('the altitude graph', () => {
     await renderDetails({ traffic });
     expect(readGraph()).toBeDefined();
 
-    traffic.clearTrails();
+    traffic.clearHistory();
     receive(traffic, 50, 1100);
     await expect.poll(readGraph).toBeUndefined();
   });

@@ -85,7 +85,7 @@ export class TrafficStore {
    * Removes the trails and all altitudes when the page shows another mode or after a seek. The target
    * can be the same as before, but its clock is different.
    */
-  clearTrails(): void {
+  clearHistory(): void {
     this.trails = new TrafficTrails();
   }
 

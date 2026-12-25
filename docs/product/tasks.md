@@ -17,7 +17,7 @@ spherical approximation. Crossing detection uses WGS84 geometry.
 The editor and the map show each change at once, also when the pilot is faster than the core.
 It sends the changes one after the other, in the order of the pilot. When the core
 rejects a change, the editor drops the later ones. It then shows the task of the
-core again with a message. When a replay starts or ends, the editor also drops the
+core again with an error text. When a replay starts or ends, the editor also drops the
 changes that it has not sent yet, because they belong to the other task.
 
 **Fly here** in the [details of a point](#points) makes this point the navigation target of the task
@@ -74,10 +74,42 @@ A tap on a row opens the details of the point in the sheet, at the same height:
 - Two buttons move the point earlier or later in the task.
 
 These buttons ignore taps for 600 ms after the details open, so that a double tap on a row does not
-change the task.
+change the task. When a tap on another button closes the details, for example **Remove**, a second tap at the
+same place has no effect for 600 ms. It would otherwise hit the list.
 
 The back button and the system Back return to the list, which keeps its scroll position. The close
 button closes the editor.
+
+### Undo and redo
+
+The pilot can undo and redo each change of the points: an added or removed point, a new order,
+**Reverse**, and **Stop task**. A complete drag is one step. A canceled drag and a drop at the old
+place are no steps. A new change removes the steps that the pilot can redo. **Fly here** does not
+change the task, so it has no step.
+
+The buttons **Undo** and **Redo** are on the map, at the right above the sheet. They show from the first
+change on. A button without a step is then disabled and keeps its place, so that a fast tap cannot hit
+the other button or the map. At the lowest height of the sheet, both buttons move when an undo or a redo
+adds the first point or removes the last one. A second tap at the same place then has no effect for
+600 ms.
+
+At full height in portrait, the sheet covers the map, and the buttons are in the header of the list. In
+the details of a point, they are below the order, because the header has no space for them next to a long
+name. The details close when an undo removes their point.
+
+The steps stay when the editor closes. They are lost when Updraft restarts, and also when Android loads
+the page again while Updraft runs, for example after a change of the system font size. After a rejected
+change, the steps are those from after the last change that the core accepted. A failed save keeps all
+steps.
+
+An undo brings back the points, and the core then applies the rules for the
+[navigation target](#navigation-target). The result can differ from the target before the change:
+
+- When a new order or a removal makes a selected point the first unreached point, the selection ends. The
+  undo does not bring it back.
+- When the pilot removes a selected point, another point becomes the target, and the undo does not select
+  the removed point again. After the start, this other point stays the target after the undo.
+- When a change leaves fewer than two points, the undo does not start the task navigation again.
 
 ### Distances
 
@@ -97,8 +129,8 @@ The camera shows the complete task in the map area that the sheet does not cover
   order of the points does not move it, because the points stay the same. At full height in portrait,
   the camera uses the area from before, because the sheet leaves only a strip of the map.
 - After the pilot moves the map, the camera stays in place. If the task has points, the button **Show
-  the whole task** then shows on the map above the sheet. It moves the camera to the task and turns
-  the automatic movement on again.
+  the whole task** then shows on the map, at the left above the sheet. It moves the camera to the task
+  and turns the automatic movement on again.
 - The smallest zoom is 4, and not 6 as in the Flight View. An out-and-return task of 1000 km thus fits
   on a phone. Below zoom 6, the [basemap](basemap.md#display) is empty.
 - A task without points shows the ownship in the middle of the area, and a task with one point shows
@@ -180,7 +212,7 @@ task has two points again.
 
 ## Stopping and storage
 
-**Stop task** asks for a confirmation. It then clears the route and the
+**Stop task** asks for a confirmation. It then removes all points and the
 progress. It clears primary navigation only when that follows the task.
 
 The core owns the route, the progress, and the navigation target. The task file
@@ -195,7 +227,8 @@ action that saves the current route without repeating an edit.
 
 A [replay](replay.md) starts with a copy of the route and has its own progress. The task
 editor then has the title "Replay task" and a note. Changes do not reach the task of normal
-mode, and the task file does not change.
+mode, and the task file does not change. Each replay has [undo steps](#undo-and-redo) of its own. After
+the replay, the steps of normal mode are there again.
 
 Competition rules, additional observation zones, task import, a named task
 library, and record validation require later slices. Physical Android lifecycle

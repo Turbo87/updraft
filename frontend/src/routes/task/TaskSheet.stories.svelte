@@ -27,6 +27,12 @@
       actions: createRawSnippet(() => ({ render: () => '<span>Actions</span>' })),
     },
   });
+
+  function changedTask() {
+    let { task, taskEditor } = taskFixture([AACHEN, MARBURG, PADERBORN]);
+    taskEditor.reverse();
+    return { task, taskEditor };
+  }
 </script>
 
 {#snippet template(args: ComponentProps<typeof TaskSheet>)}
@@ -42,6 +48,7 @@
     { ...MARBURG, name: 'Llanfairpwllgwyngyllgogerychwyrn' },
   ])}
 />
+<Story name="Undo and redo" args={{ ...changedTask(), showsHistory: true }} />
 <Story name="Replay" args={{ replaying: true }} />
 <Story name="Failed save" args={{ onSave: () => {} }} />
 <Story name="Failed waypoints" args={{ waypoints: [], waypointsFailed: true }} />

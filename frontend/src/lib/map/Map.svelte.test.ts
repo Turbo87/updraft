@@ -768,6 +768,27 @@ it('marks the open traffic target and links it to the ownship', async () => {
   await expectMarked({});
 });
 
+it('keeps the mark of a target that is not in the traffic after a seek', async () => {
+  let traffic = new TrafficStore();
+  let target = trafficTarget('000001');
+  traffic.apply({ topic: 'traffic', value: { type: 'snapshot', value: [target] } });
+  let { map, mapState } = await renderLoadedMap(positionInstruments, traffic);
+  let expectParts = (parts: string[]) =>
+    vi.waitFor(async () => {
+      expect(Object.keys(await selectedTraffic(map))).toEqual(parts);
+    }, MAP_WAIT_TIMEOUT);
+  mapState.selectedTraffic = target;
+  await expectParts(['target', 'line', 'label']);
+
+  traffic.clearHistory();
+  traffic.apply({ topic: 'traffic', value: { type: 'snapshot', value: [] } });
+  await vi.waitFor(async () => {
+    let data = await map.getSource<GeoJSONSource>('traffic')!.getData();
+    expect(data).toMatchObject({ features: [] });
+  }, MAP_WAIT_TIMEOUT);
+  await expectParts(['target', 'line', 'label']);
+});
+
 it('links a target across the antimeridian on the short way', async () => {
   let gps = { ...positionInstruments.gps, position: { latitudeDegrees: 0, longitudeDegrees: 179 } };
   let { map, mapState } = await renderLoadedMap({ ...positionInstruments, gps });

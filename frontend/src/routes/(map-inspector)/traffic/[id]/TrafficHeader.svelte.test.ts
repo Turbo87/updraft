@@ -262,6 +262,19 @@ describe('TrafficHeader.svelte', () => {
     }
   });
 
+  it('shows an age of 0 s for a target that is not in the traffic after a seek', async () => {
+    let traffic = createStore(target);
+    await renderHeader({ traffic });
+
+    traffic.clearHistory();
+    traffic.apply({ topic: 'traffic', value: { type: 'snapshot', value: [] } });
+
+    let receiver = page.getByRole('img', { name: 'Direct reception, Stale' });
+    await expect.element(receiver).toBeVisible();
+    expect(document.querySelector('.receiver')!.textContent.trim()).toBe('0 s');
+    expect(readHeader()).toEqual({ plate: 'AB', title: 'Jane Doe', names: 'LS 8 · D-1234' });
+  });
+
   it.each<[TrafficAlarmLevel, string]>([
     ['low', 'Alarm level Low'],
     ['important', 'Alarm level Important'],

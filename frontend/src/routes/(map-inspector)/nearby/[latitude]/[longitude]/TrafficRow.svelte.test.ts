@@ -220,6 +220,24 @@ describe('TrafficRow.svelte', () => {
     }
   });
 
+  it('keeps the altitude and the direction of an unavailable target after a seek', async () => {
+    let trafficStore = new TrafficStore();
+    let turned = { ...target, trackDegrees: 90 };
+    trafficStore.apply({ topic: 'traffic', value: { type: 'snapshot', value: [turned] } });
+    let props = { traffic: { id: ID, target: turned, available: true }, trafficStore };
+    let { rerender } = await renderRow(props);
+    let direction = () => document.querySelector<HTMLElement>('.traffic-symbol')!.style.transform;
+    expect(direction()).toBe('rotate(90deg)');
+
+    trafficStore.clearHistory();
+    await rerender({ traffic: { ...props.traffic, available: false } });
+
+    await expect.poll(readReceivers).toEqual({ detail: ['0 s'], values: [] });
+    expect(readRow()).toEqual({ name: 'TOW · Jane Doe', names: 'Robin DR400 · D-EFGH' });
+    await expect.element(page.getByText('1250 m', { exact: true })).toBeVisible();
+    expect(direction()).toBe('rotate(90deg)');
+  });
+
   it('shows the age instead of the altitude for an old position', async () => {
     let old = { ...glider, stale: true, old: true, positionAgeSeconds: 750 };
     await renderRow({ traffic: { id: ID, target: old, available: true } });

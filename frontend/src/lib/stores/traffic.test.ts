@@ -164,6 +164,21 @@ describe('TrafficStore', () => {
     expect(opacity()).toEqual([]);
   });
 
+  it('has an age of 0 s for a target that is not in the traffic after a seek back', () => {
+    let store = new TrafficStore();
+    let target = trafficTarget('ABC123');
+    let age = () => store.positionAgeSeconds(target, store.now());
+    setReplayClock(store, 100);
+    store.apply({ topic: 'traffic', value: { type: 'snapshot', value: [target] } });
+    setReplayClock(store, 130);
+    expect(age()).toBe(30);
+
+    store.clearHistory();
+    setReplayClock(store, 10);
+    store.apply({ topic: 'traffic', value: { type: 'snapshot', value: [] } });
+    expect(age()).toBe(0);
+  });
+
   it('keeps the current altitudes of the ownship until it clears the history', () => {
     let store = new TrafficStore();
     let fly = (seconds: number, overrides: Partial<GpsInstruments>) => {

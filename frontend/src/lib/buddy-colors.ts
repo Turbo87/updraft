@@ -31,4 +31,21 @@ export const BUDDY_COLORS: Record<BuddyColor, string> = {
   red: COLOR_RED_400,
 };
 
+/**
+ * The ring colors while a warning needs the attention of the pilot. They have 40% of the chroma of
+ * `BUDDY_COLORS`, measured in OKLCH, and the same lightness.
+ */
+export const MUTED_BUDDY_COLORS: Record<BuddyColor, string> = {
+  green: '#aad8c3',
+  blue: '#637395',
+  yellow: '#f4efc7',
+  violet: '#c2bcda',
+  pink: '#ddb9cb',
+  cyan: '#ccebee',
+  white: COLOR_WHITE,
+  grey: '#99a0aa',
+  peach: '#dfc3a6',
+  red: '#ca8d8a',
+};
+
 export const BUDDY_COLOR_NAMES = Object.keys(BUDDY_COLORS) as BuddyColor[];

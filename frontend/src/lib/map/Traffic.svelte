@@ -5,6 +5,7 @@
     SymbolLayerSpecification,
   } from 'maplibre-gl';
   import type { TrafficAlarmLevel } from '#lib/protocol/generated/TrafficAlarmLevel.js';
+  import type { TrafficRecords } from '#lib/protocol/generated/TrafficRecords.js';
   import type { TrafficStore } from '#lib/stores/traffic.svelte.js';
   import type { TrafficLabelOptions } from './traffic';
 
@@ -21,8 +22,10 @@
   import { SourceUpdates } from './source-updates';
   import {
     ALARM_LEVEL_COLOR,
+    buddyRing,
     hasImportantWarning,
     OLD_TRAFFIC_LABEL,
+    TRAFFIC_OPACITY,
     trafficFeatureCollection,
     trafficLabel,
     trafficSourceDiff,
@@ -46,7 +49,25 @@
 
   const IF_STALE: ExpressionSpecification = ['boolean', ['get', 'stale'], false];
 
-  const TRAFFIC_OPACITY: ExpressionSpecification = ['case', IF_STALE, 0.45, 1];
+  const IF_BUDDY: ExpressionSpecification = ['!=', ['get', 'buddyColor'], null];
+
+  /** The parts of a buddy ring from the inside to the outside, in pixels from its inner radius. */
+  const BUDDY_RING_PARTS = [
+    { id: 'traffic-buddy-inner-edge', offset: 0, width: 1 },
+    { id: 'traffic-buddy-ring', offset: 1, width: 3 },
+    { id: 'traffic-buddy-outer-edge', offset: 4, width: 1 },
+  ];
+
+  /** The ring grows with the traffic symbols. The dot of an old target has a smaller ring. */
+  function buddyRingRadius(offset: number): ExpressionSpecification {
+    let radius = (normal: number, old: number): ExpressionSpecification => [
+      'case',
+      IF_OLD,
+      old + offset,
+      normal + offset,
+    ];
+    return ['interpolate', ['linear'], ['zoom'], 6, radius(6, 4), 10, radius(14, 7)];
+  }
 
   function symbolSize(scale: number): ExpressionSpecification {
     return ['case', ['==', ['get', 'alarmLevel'], 'none'], 0.47 * scale, 0.59 * scale];
@@ -100,30 +121,33 @@
   type Props = {
     traffic: TrafficStore;
     labelOptions: TrafficLabelOptions;
+    records: TrafficRecords;
     showHitAreas: boolean;
   };
 
-  let { traffic, labelOptions, showHitAreas }: Props = $props();
+  let { traffic, labelOptions, records, showHitAreas }: Props = $props();
 
   let source: MapLibreGeoJSONSource | undefined = $state();
   let importantWarning = $derived([...traffic.current.values()].some(hasImportantWarning));
   let label = $derived(trafficLabel(importantWarning));
+  let ring = $derived(buddyRing(importantWarning));
 
   $effect(() => {
     if (!source) return;
 
     let updates = new SourceUpdates(source, 'Traffic', () =>
-      trafficFeatureCollection(traffic.current.values(), labelOptions),
+      trafficFeatureCollection(traffic.current.values(), labelOptions, records),
     );
     // The options contain the ownship, so they can change with each fix. The nested effect keeps
     // the queue on a change, so that a rebuild waits for the previous update.
     $effect(() => {
       void labelOptions;
+      void records;
       updates.rebuild();
     });
     let unsubscribe = traffic.subscribe((update) => {
       if (update.type === 'snapshot') updates.rebuild();
-      else updates.update(trafficSourceDiff(update.value, labelOptions));
+      else updates.update(trafficSourceDiff(update.value, labelOptions, records));
     });
     return () => {
       unsubscribe();
@@ -144,6 +168,24 @@
     id="traffic-hit"
     paint={{ 'circle-radius': HIT_RADIUS_PIXELS, 'circle-opacity': showHitAreas ? 0.2 : 0 }}
   />
+
+  <!--
+  MapLibre has no outline for a stroke. The edges are rings beside the colored one, because a wide
+  dark ring below it would show through a faded ring.
+  -->
+  {#each BUDDY_RING_PARTS as { id, offset, width } (id)}
+    <CircleLayer
+      {id}
+      filter={IF_BUDDY}
+      paint={{
+        'circle-radius': buddyRingRadius(offset),
+        'circle-opacity': 0,
+        'circle-stroke-width': width,
+        'circle-stroke-color': id === 'traffic-buddy-ring' ? ring.color : COLOR_SLATE_900,
+        'circle-stroke-opacity': ring.opacity,
+      }}
+    />
+  {/each}
 
   <CircleLayer
     id="traffic-old"

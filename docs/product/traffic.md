@@ -221,6 +221,9 @@ cause a wrong tap. Only a color from the dialog moves to the first place.
 The button opens a dialog with the names of all colors, and "Remove buddy" for a buddy. The
 competition ID in the details keeps its neutral color.
 
+On the map and in the results, a buddy has a [ring](#rings-of-buddies) in its color around its
+symbol.
+
 The `trafficRecords` topic publishes all records, and not only those of the received targets,
 because the order of the colors depends on all buddies. A change in a [replay](replay.md) also
 applies to normal mode and is saved.
@@ -392,9 +395,9 @@ The frontend store replaces all entries for a snapshot. For a delta, it applies
 upserts and then removals. Store subscribers receive the update after the store
 is current.
 
-A change of the ownship position, the ownship altitude, or a label setting
-rebuilds the MapLibre source. Thus the relative altitudes stay correct when no
-traffic report arrives.
+A change of the ownship position, the ownship altitude, a label setting, or a buddy
+rebuilds the MapLibre source. Thus the relative altitudes and the rings stay correct
+when no traffic report arrives.
 
 If an incremental MapLibre source update fails, the frontend logs a warning and
 rebuilds the source from the complete traffic store. It does not report success
@@ -403,8 +406,8 @@ while leaving the map source partially updated.
 ## Map presentation
 
 MapLibre uses one GeoJSON point per target. The feature contains the ID,
-aircraft type, FLARM alarm level, stale state, optional track, and the parts of
-the label.
+aircraft type, FLARM alarm level, stale state, optional track, optional buddy color, and
+the parts of the label.
 
 Symbols use aircraft-type icons. Directional targets rotate with the map track.
 Balloons and targets without track use fixed symbols. The symbols are smaller at
@@ -441,7 +444,8 @@ at 5 m/s.
 
 Warnings take priority over the climb colors. With a low warning, the climb of the
 target has no color. With an important or urgent warning, the climb of all other
-targets has no color, so that the warning is the only traffic color on the map. The
+targets has no color, and the [rings of buddies](#rings-of-buddies) are muted, so that the
+warning is the only strong traffic color on the map. The
 target with the warning shows its complete label at every zoom level. This label is
 bold and has the color of the symbol, so that the pilot finds it between other labels.
 
@@ -451,6 +455,21 @@ direction.
 
 A target matches a selected map point within 24 pixels of its position. A
 [map option](settings.md#map-options) can make this hit area visible.
+
+## Rings of buddies
+
+A [buddy](#buddies) has a ring in its color around its symbol. The ring has a dark edge on both
+sides, because the light colors have little contrast with the map. The rings are below all
+symbols and labels. A ring grows with the symbol, and it fits inside the magenta ring of the
+[open target](#open-target-on-the-map).
+
+The ring of a stale target fades with its symbol. An old target has a small faded ring around its
+dot.
+
+A warning does not change the ring of its own target, because the symbol already has the color of
+the warning. With an important or urgent warning, the rings of all targets without such a warning
+are muted: they have 40% of their chroma and 45% of their opacity. Thus the warning stands out,
+and the pilot can still tell the buddies apart.
 
 ## Trails
 
@@ -535,7 +554,8 @@ that normally stay the same during a flight: the names, the aircraft type, the f
 receiver, and the ID. They show no age, no altitude, and no direction until the target reports again.
 
 Each traffic row in the map inspection starts with the symbol of the aircraft type,
-which shows the direction of flight and the color of a FLARM warning. The first line has
+which shows the direction of flight and the color of a FLARM warning. A
+[buddy](#buddies) has a ring in its color around the symbol. The first line has
 the competition ID, else the registration, and then the first line of the details header
 below. The second line has the other names of this header and the icon of the receiver.
 An OGN target also shows the age of its position there, and a stale or unavailable
@@ -547,7 +567,8 @@ gliders, paragliders, and unknown traffic show the average climb with the shared
 averaging method instead. The climb has the same color scale as the map labels. Warnings
 do not change the climb colors in the rows. The relative altitude moves below the climb,
 or the MSL altitude without an ownship altitude. Stale and unavailable rows are grey, and
-show no climb and no warning.
+show no climb and no warning. Their ring fades with the symbol. A warning does not mute the rings
+in the rows.
 
 The header of the traffic details starts with a plate that shows the competition ID as on
 the fin of a glider. Without a competition ID, the plate shows the registration, and

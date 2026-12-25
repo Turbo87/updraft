@@ -69,6 +69,26 @@ const glider = trafficTarget(ID, {
 });
 
 describe('TrafficRow.svelte', () => {
+  it('shows a ring in the color of a buddy, which fades with a stale symbol', async () => {
+    let { rerender } = await renderRow();
+    let readRing = () => {
+      let ring = document.querySelector('.buddy-ring');
+      if (!ring) return null;
+      let { borderTopColor, opacity } = getComputedStyle(ring);
+      return [borderTopColor, opacity];
+    };
+    let nameStart = () => document.querySelector('.name')!.getBoundingClientRect().left;
+    let start = nameStart();
+    expect(readRing()).toBeNull();
+
+    await rerender({ buddyColor: 'blue' });
+    expect(readRing()).toEqual(['rgb(74, 111, 196)', '1']);
+    expect(nameStart()).toBe(start);
+
+    await rerender({ traffic: { id: ID, target, available: false } });
+    expect(readRing()).toEqual(['rgb(74, 111, 196)', '0.45']);
+  });
+
   it('links to the traffic details', async () => {
     await renderRow();
 

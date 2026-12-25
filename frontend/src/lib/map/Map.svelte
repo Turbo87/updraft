@@ -13,6 +13,7 @@
   import type { Instruments } from '#lib/protocol/generated/Instruments.js';
   import type { LatLon } from '#lib/protocol/generated/LatLon.js';
   import type { ReplayStatus } from '#lib/protocol/generated/ReplayStatus.js';
+  import type { TrafficRecords } from '#lib/protocol/generated/TrafficRecords.js';
   import type { WaypointStatus } from '#lib/protocol/generated/WaypointStatus.js';
   import type { TrafficStore } from '#lib/stores/traffic.svelte.js';
   import type { TrailStore } from '#lib/stores/trail.svelte.js';
@@ -75,6 +76,7 @@
     /** The shown replay, or `null` in normal mode. */
     replay?: ReplayStatus | null;
     traffic: TrafficStore;
+    trafficRecords?: TrafficRecords;
     trail: TrailStore;
     settings: Settings;
     testMode?: boolean;
@@ -95,6 +97,7 @@
     modeNumber = 1,
     replay = null,
     traffic,
+    trafficRecords = {},
     trail,
     settings,
     testMode = false,
@@ -333,7 +336,12 @@
             layout={{ visibility: 'none' }}
           />
           {#if task}<TaskRoute {task} beforeId={NAVIGATION_ANCHOR} />{/if}
-          <Traffic {traffic} labelOptions={trafficLabelOptions} {showHitAreas} />
+          <Traffic
+            {traffic}
+            labelOptions={trafficLabelOptions}
+            records={trafficRecords}
+            {showHitAreas}
+          />
           {let { selectedTraffic } = $derived(mapState)}
           <SelectedTraffic
             target={selectedTraffic && !traffic.isFromBeforeSeek(selectedTraffic)

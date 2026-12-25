@@ -4,6 +4,7 @@
   import type { GpsInstruments } from '#lib/protocol/generated/GpsInstruments.js';
   import type { LatLon } from '#lib/protocol/generated/LatLon.js';
   import type { Locale } from '#lib/protocol/generated/Locale.js';
+  import type { TrafficRecords } from '#lib/protocol/generated/TrafficRecords.js';
   import type { UnitSettings } from '#lib/protocol/generated/UnitSettings.js';
   import type { TrafficStore } from '#lib/stores/traffic.svelte.js';
   import type { WaypointArrival } from './arrivals.svelte';
@@ -28,6 +29,8 @@
     traffic: InspectionResult<RetainedTraffic>;
     /** The store that the targets of `traffic` come from. */
     trafficStore: TrafficStore;
+    /** The records with the colors of the buddies. */
+    trafficRecords?: TrafficRecords;
     locale: Locale;
     ownship: GpsInstruments | null;
     units: UnitSettings;
@@ -41,6 +44,7 @@
     airspaces,
     traffic,
     trafficStore,
+    trafficRecords = {},
     locale,
     ownship,
     units,
@@ -113,6 +117,7 @@
               <TrafficRow
                 traffic={retained}
                 {trafficStore}
+                buddyColor={trafficRecords[retained.id]?.buddyColor}
                 {ownship}
                 {units}
                 {climbAverageMethod}

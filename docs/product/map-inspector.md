@@ -83,7 +83,8 @@ sheet.
 
 The results show waypoints, airspaces, and traffic, in this order. A kind
 without results has no section. One loading line shows until all results are
-ready, so that no row moves while the user taps it. When nothing is at the
+ready, so that no row moves while the user taps it. A traffic row shows a
+[buddy](traffic.md#buddies) with a ring around the symbol. When nothing is at the
 position, a placeholder shows.
 
 ## Follow mode and camera

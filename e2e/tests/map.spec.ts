@@ -1681,6 +1681,25 @@ test('forgets the open traffic target of a replay when the replay ends', async (
   await expect(page.getByText('Received by')).toBeVisible();
 });
 
+test('shows a buddy on the map and in the results', async ({ page, app }) => {
+  await app.open('/');
+  await app.emitTraffic({ type: 'snapshot', value: [TRAFFIC_A] });
+  let record = { buddyColor: 'yellow' as const, lastBuddyColor: null };
+  await app.emit({ topic: 'trafficRecords', value: { [TRAFFIC_A.id]: record } });
+  let readRings = () =>
+    page.evaluate(() => {
+      let { map } = window.__updraftApp!.mapState;
+      if (!map?.getLayer('traffic-buddy-ring')) return [];
+      let rings = map.queryRenderedFeatures({ layers: ['traffic-buddy-ring'] });
+      return rings.map(({ id, properties }) => [id, properties.buddyColor]);
+    });
+  await expect.poll(readRings).toEqual([[TRAFFIC_A.id, 'yellow']]);
+
+  await clickMapPosition(page, TRAFFIC_A.position);
+  let row = page.getByRole('region', { name: 'Traffic' }).getByRole('listitem');
+  await expect(row.locator('.buddy-ring')).toHaveCSS('border-color', 'rgb(255, 240, 133)');
+});
+
 test('marks a traffic target as the own aircraft in its details', async ({ page, app }) => {
   let fleet = fleetFixture();
   let [ls8] = fleet.aircraft;

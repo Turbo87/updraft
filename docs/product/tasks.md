@@ -32,12 +32,11 @@ It is a function of the route and the fixes that the flight recorder records.
 The navigation target and manual selection do not change it.
 
 Progress uses only the recorded fixes, in order. A fix without UTC, or a fix
-that the recorder drops, does not count. A new recording resets progress and
-keeps the navigation target. The detector checks the geodesic segment between
-two consecutive recorded fixes, including a complete cylinder passage between
-them. A segment has no maximum length, and a source change does not interrupt
-it. A numerical tolerance of one micrometer applies when a reported position
-lies on a cylinder boundary.
+that the recorder drops, does not count. A new recording resets progress. The
+detector checks the geodesic segment between two consecutive recorded fixes,
+including a complete cylinder passage between them. A segment has no maximum
+length, and a source change does not interrupt it. A numerical tolerance of one
+micrometer applies when a reported position lies on a cylinder boundary.
 
 The start is the last exit from the start cylinder before the pilot reaches the
 second point. Later start exits do not count. For a two-point task, the second
@@ -79,6 +78,10 @@ route. For example, the pilot flies to the second point and inserts a point befo
 it. The inserted point becomes the target. If the second point stayed the target,
 the pilot could miss the inserted point, and Updraft would not detect the finish. A
 point that the pilot inserts behind the glider also becomes the target.
+
+**New flight** resets progress and targets the start at once, also after a
+selection. A recording that starts without this action, or after it, keeps a target
+that the pilot selected.
 
 A route change that leaves fewer than two points clears primary navigation only
 when primary navigation follows the task. A point that the pilot adds later does

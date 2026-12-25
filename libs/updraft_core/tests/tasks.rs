@@ -1,8 +1,8 @@
 use claims::{assert_err, assert_none, assert_ok, assert_some, assert_some_eq};
 use updraft_core::{
     ChangeTask, Core, Effect, GetNavigationTarget, GetRecentTargets, GetTask, NavigationTarget,
-    PublishedTask, RestoreTask, SetNavigationTarget, SettingsSnapshot, Task, TaskCommand,
-    TaskPoint, TaskProgress, TaskTime, Tick, Timestamp, Topic, TrafficTargetId,
+    PublishedTask, RestoreTask, SetNavigationTarget, SettingsSnapshot, StartNewFlight, Task,
+    TaskCommand, TaskPoint, TaskProgress, TaskTime, Tick, Timestamp, Topic, TrafficTargetId,
     TrafficTargetIdType, Update, UtcInstant, UtcTick,
 };
 
@@ -489,6 +489,43 @@ fn an_edit_that_leaves_one_point_clears_the_target() {
     let task = task(&mut core);
     assert_eq!(task.route.points.len(), 1);
     assert_none!(task.target);
+}
+
+#[test]
+fn a_new_flight_after_the_finish_targets_the_start() {
+    let mut core = started_route();
+    fix(&mut core, 0.02, 3000);
+    fix(&mut core, 0.04, 4000);
+    core.apply(StartNewFlight, Timestamp::from_millis(5000));
+    fix(&mut core, 0., 6000);
+    assert_some_eq!(task(&mut core).target, 0);
+}
+
+#[test]
+fn a_new_flight_after_a_skipped_point_targets_the_start() {
+    let mut core = route_through(&[(0., 0.), (0.02, 0.02), (0., 0.04), (0., 0.06)]);
+    fix(&mut core, 0., 1000);
+    fix(&mut core, 0.006, 2000);
+    change(&mut core, TaskCommand::Select { id: 2 });
+    fix(&mut core, 0.04, 3000);
+    assert_some_eq!(task(&mut core).target, 3);
+    core.apply(StartNewFlight, Timestamp::from_millis(4000));
+    let task_before_the_fix = task(&mut core);
+    assert_some_eq!(task_before_the_fix.target, 0);
+    assert_eq!(task_before_the_fix.progress, TaskProgress::default());
+    fix(&mut core, 0., 5000);
+    assert_some_eq!(task(&mut core).target, 0);
+}
+
+#[test]
+fn a_new_flight_keeps_a_point_that_the_pilot_selects_after_it() {
+    let mut core = started_route();
+    core.apply(StartNewFlight, Timestamp::from_millis(3000));
+    change(&mut core, TaskCommand::Select { id: 2 });
+    fix(&mut core, 0., 4000);
+    let task = task(&mut core);
+    assert_eq!(task.progress, TaskProgress::default());
+    assert_some_eq!(task.target, 2);
 }
 
 /// Returns the UTC of the last route change in Unix milliseconds.

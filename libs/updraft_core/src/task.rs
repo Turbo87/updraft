@@ -170,8 +170,7 @@ impl TaskState {
         command: TaskCommand,
         utc: Option<UtcInstant>,
     ) -> Result<(), &'static str> {
-        let first_unreached = self.first_unreached();
-        let selected = self.target.filter(|_| self.target != first_unreached);
+        let selected = self.selected();
         let before = self.route.points.clone();
         match command {
             TaskCommand::Add { target } => {
@@ -258,12 +257,20 @@ impl TaskState {
     /// Returns the ID of the first unreached point, or `None` with fewer than two points or when all
     /// points are reached.
     ///
-    /// This point is the target until the pilot selects another one. Any other target thus comes from
-    /// a selection of the pilot, or from an earlier recording.
+    /// This point is the target until the pilot selects another one.
     fn first_unreached(&self) -> Option<u32> {
         let points = &self.route.points;
         let point = points.get(self.progress.reached);
         point.filter(|_| points.len() >= 2).map(|point| point.id)
+    }
+
+    /// Returns the ID of the target when it comes from a selection of the pilot.
+    ///
+    /// Without a selection, the target is always the first unreached point. A selection of this point
+    /// thus does not count as one.
+    fn selected(&self) -> Option<u32> {
+        let first_unreached = self.first_unreached();
+        self.target.filter(|_| self.target != first_unreached)
     }
 
     /// Replaces the fixes with the samples of the restored recording and
@@ -279,10 +286,19 @@ impl TaskState {
         self.derive_progress();
     }
 
-    /// Starts a new recording without fixes and progress.
+    /// Removes the fixes and the progress of the flight, and targets the start.
+    pub fn start_new_flight(&mut self) {
+        self.fixes.clear();
+        self.derive_progress();
+    }
+
+    /// Starts a new recording without fixes and progress. The start becomes the target, unless the
+    /// pilot selected another point.
     pub fn start_recording(&mut self) {
+        let selected = self.selected();
         self.fixes.clear();
         self.progress = TaskProgress::default();
+        self.target = selected.or_else(|| self.first_unreached());
     }
 
     /// Observes a fix that the flight recorder records. Returns whether

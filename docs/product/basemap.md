@@ -102,7 +102,8 @@ on a physical Android device remains pending.
 ## Display
 
 The style uses the Enroute zoom range of 6 through 10. The camera cannot zoom
-out below level 6. MapLibre reuses zoom-10 tiles at higher camera zooms.
+out below level 6, except in the [task editor](tasks.md#camera). The basemap is blank
+below this level. MapLibre reuses zoom-10 tiles at higher camera zooms.
 
 A missing directory, empty directory, or missing tile leaves the basemap
 blank. Flight overlays remain available. Tile read and decompression failures

@@ -34,8 +34,8 @@ These parts of the map have a fixed order, from bottom to top:
 The order does not depend on when a part appears. Both lines are below the own trail,
 because the colors of the trail show the climb while the pilot circles.
 
-Opening the Main Menu, settings, the map inspection, or detail routes keeps the map
-and camera state alive. A new application session creates a new map state.
+Opening the Main Menu, settings, the map inspection, the task editor, or detail routes
+keeps the map and camera state alive. A new application session creates a new map state.
 
 ## Ownship dead reckoning
 
@@ -125,9 +125,9 @@ the water in all tanks, the remaining time, and Stop. A tap on Stop stops the du
 anywhere else on the control opens the [performance sheet](#performance-sheet), and Back
 returns to the map. The total includes the water in tanks that a dump does not reduce.
 
-The map inspector and the [control sheets](#control-sheets) hide the control, because they
-cover this part of the map. The dump continues. The performance sheet has its own Stop
-button.
+The map inspector, the [task editor](tasks.md#task-editor), and the
+[control sheets](#control-sheets) hide the control, because they cover this part of the map.
+The dump continues. The performance sheet has its own Stop button.
 
 ## Debug panel
 
@@ -147,8 +147,8 @@ The panel is at the top left of the map, inside the safe area and beside the Mai
 control. It has one column of values in portrait and two in landscape. It has no controls,
 and a tap on it reaches the map below it. Its labels are always in English.
 
-The weather view, the map inspector, the control sheets, and all other pages hide the
-panel, and the `D` key then has no effect.
+The weather view, the map inspector, the task editor, the control sheets, and all other
+pages hide the panel, and the `D` key then has no effect.
 
 ## Map inspection
 
@@ -267,3 +267,5 @@ scrollable panel. They remain independent of primary navigation.
 The current flight view does not include map orientation policy, automatic
 zoom, smart ownship offsets, flight-mode behavior, task navigation, terrain, or
 configurable map layers. The [weather view](weather.md) replaces the flight data on the map.
+The [task editor](tasks.md#task-editor) keeps this data, but it hides the infoboxes, the target
+bar, and the map controls.

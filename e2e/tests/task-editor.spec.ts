@@ -1,0 +1,379 @@
+import type { Page } from '@playwright/test';
+import type { GpsInstruments } from '#lib/protocol/generated/GpsInstruments';
+import type { TaskPoint } from '#lib/protocol/generated/TaskPoint';
+import type { TestApp } from './app';
+
+import { expect } from '@playwright/test';
+
+import { pinnedTarget, test } from './app';
+
+const PORTRAIT = { width: 390, height: 844 };
+const LANDSCAPE = { width: 844, height: 390 };
+
+test.use({ viewport: PORTRAIT });
+
+const OWNSHIP: GpsInstruments = {
+  position: { latitudeDegrees: 50.83, longitudeDegrees: 6.2 },
+  trackDegrees: 45,
+  groundSpeedMetersPerSecond: null,
+  turnRateDegreesPerSecond: null,
+  altitudeMeters: 400,
+  fixTime: null,
+  stale: false,
+};
+
+const MOVED_OWNSHIP: GpsInstruments = {
+  ...OWNSHIP,
+  position: { latitudeDegrees: 50.84, longitudeDegrees: 6.22 },
+};
+
+function point(id: number, latitudeDegrees: number, longitudeDegrees: number): TaskPoint {
+  let target = { name: `Point ${id}`, latitudeDegrees, longitudeDegrees, elevationMeters: 100 };
+  return { id, target: { type: 'waypoint', ...target } };
+}
+
+/** The legs have a total length of 1130 km. */
+const LARGE_TASK = [point(0, 50.82, 6.19), point(1, 52.63, 11.82), point(2, 49.98, 11.64)];
+
+function taskSheet(page: Page) {
+  return page.getByRole('region', { name: 'Task', exact: true });
+}
+
+async function emitTask(app: TestApp, points: TaskPoint[]) {
+  let progress = { reached: 0, start: null, finish: null };
+  let target = points[0]?.id ?? null;
+  await app.emit({ topic: 'task', value: { points, nextId: 9, target, progress } });
+}
+
+/** Opens the Flight View with the ownship, and then the editor from the pin of the task. */
+async function openEditor(page: Page, app: TestApp, points: TaskPoint[]) {
+  await app.open('/');
+  await app.emitInstruments(OWNSHIP);
+  await emitTask(app, points);
+  await app.emitPins([pinnedTarget(0, { type: 'task' })]);
+  await expect.poll(async () => (await camera(page)).center).toEqual([6.2, 50.83]);
+  let before = await camera(page);
+  await page.getByRole('link', { name: 'Pinned target details: Task' }).click();
+  await expect(taskSheet(page)).toBeVisible();
+  return before;
+}
+
+function camera(page: Page) {
+  return page.evaluate(() => {
+    let { followMode, map } = window.__updraftApp!.mapState;
+    let { lng, lat } = map!.getCenter();
+    let zoom = map!.getZoom();
+    return {
+      center: [lng, lat],
+      zoom,
+      minZoom: map!.getMinZoom(),
+      pitch: map!.getPitch(),
+      followMode,
+    };
+  });
+}
+
+async function waitForCamera(page: Page) {
+  // The sheet reports its size after the first frame, and the camera moves after that.
+  await page.waitForTimeout(200);
+  await page.waitForFunction(() => !window.__updraftApp!.mapState.map!.isMoving());
+}
+
+/** Reads the screen positions of map coordinates in CSS pixels. */
+function screenPoints(page: Page, coordinates: [number, number][]) {
+  return page.evaluate((coordinates) => {
+    let map = window.__updraftApp!.mapState.map!;
+    let canvas = map.getCanvas().getBoundingClientRect();
+    return coordinates.map((position) => {
+      let { x, y } = map.project(position);
+      return { x: canvas.x + x, y: canvas.y + y };
+    });
+  }, coordinates);
+}
+
+function coordinates(points: TaskPoint[]): [number, number][] {
+  return points.map(({ target }) =>
+    target.type === 'waypoint' ? [target.longitudeDegrees, target.latitudeDegrees] : [0, 0],
+  );
+}
+
+/** Returns the edges of the map area that the sheet does not cover, in CSS pixels. */
+async function freeMapArea(page: Page) {
+  let { width, height } = page.viewportSize()!;
+  let sheet = await taskSheet(page).boundingBox();
+  if (!sheet) throw new Error('The sheet is not visible');
+  let panel = width > height;
+  return {
+    left: panel ? sheet.x + sheet.width : 0,
+    right: width,
+    top: 0,
+    bottom: panel ? height : sheet.y,
+  };
+}
+
+async function expectInFreeMapArea(page: Page, points: TaskPoint[]) {
+  await expect(async () => {
+    let { left, right, top, bottom } = await freeMapArea(page);
+    for (let { x, y } of await screenPoints(page, coordinates(points))) {
+      expect(x).toBeGreaterThan(left);
+      expect(x).toBeLessThan(right);
+      expect(y).toBeGreaterThan(top);
+      expect(y).toBeLessThan(bottom);
+    }
+  }).toPass({ timeout: 5000 });
+}
+
+async function expectInMiddleOfFreeMapArea(page: Page, position: [number, number]) {
+  await expect(async () => {
+    let { left, right, top, bottom } = await freeMapArea(page);
+    let [{ x, y }] = await screenPoints(page, [position]);
+    expect(Math.abs(x - (left + right) / 2)).toBeLessThan(1);
+    expect(Math.abs(y - (top + bottom) / 2)).toBeLessThan(1);
+  }).toPass({ timeout: 5000 });
+}
+
+async function dragMap(page: Page) {
+  await waitForCamera(page);
+  let { right } = await freeMapArea(page);
+  await page.mouse.move(right - 150, 60);
+  await page.mouse.down();
+  await page.mouse.move(right - 50, 120, { steps: 5 });
+  await page.mouse.up();
+  await waitForCamera(page);
+}
+
+for (let { name, viewport, sheetMargin, heightWithKeyboard } of [
+  { name: 'portrait', viewport: PORTRAIT, sheetMargin: 24, heightWithKeyboard: 500 },
+  { name: 'landscape', viewport: LANDSCAPE, sheetMargin: 16, heightWithKeyboard: 150 },
+]) {
+  test.describe(name, () => {
+    test.use({ viewport });
+
+    test('shows the complete task without the flight data', async ({ page, app }) => {
+      await openEditor(page, app, LARGE_TASK);
+
+      await expectInFreeMapArea(page, LARGE_TASK);
+      await expect(page.getByRole('link', { name: 'Main menu' })).toBeHidden();
+      await expect(page.getByRole('link', { name: /^Pinned target details/ })).toBeHidden();
+      await expect(page.getByText('Netto', { exact: true })).toBeHidden();
+      await expect(page.getByRole('button', { name: 'Return to position' })).toBeHidden();
+      expect((await camera(page)).zoom).toBeLessThan(6);
+    });
+
+    test('puts the glider or a single point in the middle', async ({ page, app }) => {
+      let { zoom } = await openEditor(page, app, []);
+      await expectInMiddleOfFreeMapArea(page, [6.2, 50.83]);
+
+      await emitTask(app, LARGE_TASK.slice(1, 2));
+      await expectInMiddleOfFreeMapArea(page, [11.82, 52.63]);
+      expect((await camera(page)).zoom).toBe(zoom);
+    });
+
+    test('keeps the search above the on-screen keyboard', async ({ page, app }) => {
+      await openEditor(page, app, LARGE_TASK);
+      let sheet = taskSheet(page);
+      let sheetHeight = async () => (await sheet.boundingBox())!.height;
+      let stop = sheet.getByRole('button', { name: 'Stop task' });
+      await expect(stop).toBeVisible();
+      let search = sheet.getByRole('searchbox', { name: 'Find a waypoint' });
+      await search.focus();
+      await expect.poll(sheetHeight).toBe(viewport.height - sheetMargin);
+      await expect(stop).toBeHidden();
+
+      // Without matches, the list is short. The field must not move when the sheet becomes lower.
+      let height = heightWithKeyboard;
+      await page.setViewportSize({ ...viewport, height });
+      await expect.poll(sheetHeight).toBe(height - sheetMargin);
+      await expect(search).toBeInViewport({ ratio: 1 });
+
+      // Android closes the keyboard without a change of the focus.
+      await page.setViewportSize(viewport);
+      await expect(stop).toBeVisible();
+    });
+  });
+}
+
+test('follows the glider again after the editor closes', async ({ page, app }) => {
+  let before = await openEditor(page, app, LARGE_TASK);
+  await waitForCamera(page);
+  let fitted = await camera(page);
+  await app.emitInstruments(MOVED_OWNSHIP);
+  await waitForCamera(page);
+  expect(await camera(page)).toEqual(fitted);
+
+  await dragMap(page);
+  await page.goBack();
+  await expect(page).toHaveURL((url) => url.pathname === '/');
+  await expect.poll(() => camera(page)).toEqual({ ...before, center: [6.22, 50.84] });
+});
+
+test('restores a map that did not follow the glider', async ({ page, app }) => {
+  await app.open('/');
+  await app.emitInstruments(OWNSHIP);
+  await emitTask(app, LARGE_TASK);
+  await app.emit({ topic: 'taskSaveFailed', value: true });
+  await waitForCamera(page);
+  await page.mouse.move(100, 200);
+  await page.mouse.down();
+  await page.mouse.move(150, 260, { steps: 5 });
+  await page.mouse.up();
+  await waitForCamera(page);
+  await page.evaluate(() => window.__updraftApp!.mapState.map!.setPitch(50));
+  let before = await camera(page);
+  expect(before).toMatchObject({ followMode: false, pitch: 50 });
+
+  await page.getByRole('link', { name: 'The task change failed or was not saved.' }).click();
+  await expectInFreeMapArea(page, LARGE_TASK);
+  expect((await camera(page)).pitch).toBe(0);
+  await page.goBack();
+  await expect.poll(() => camera(page)).toEqual(before);
+});
+
+test('keeps the middle of the map after a rotation when the pilot moved it', async ({
+  page,
+  app,
+}) => {
+  await openEditor(page, app, LARGE_TASK);
+  await dragMap(page);
+  let { center } = await camera(page);
+  await page.setViewportSize(LANDSCAPE);
+  await expectInMiddleOfFreeMapArea(page, center as [number, number]);
+  await page.setViewportSize(PORTRAIT);
+  await expectInMiddleOfFreeMapArea(page, center as [number, number]);
+});
+
+test('centers the glider when its first position arrives in the editor', async ({ page, app }) => {
+  await app.open('/task');
+  await waitForCamera(page);
+  await app.emitInstruments(MOVED_OWNSHIP);
+  await expectInMiddleOfFreeMapArea(page, [6.22, 50.84]);
+
+  await waitForCamera(page);
+  let before = await camera(page);
+  await app.emitInstruments(OWNSHIP);
+  await waitForCamera(page);
+  expect(await camera(page)).toEqual(before);
+});
+
+test('shows the complete task after an edit until the pilot moves the map', async ({
+  page,
+  app,
+}) => {
+  await openEditor(page, app, LARGE_TASK.slice(0, 2));
+  await expectInFreeMapArea(page, LARGE_TASK.slice(0, 2));
+  await emitTask(app, LARGE_TASK);
+  await expectInFreeMapArea(page, LARGE_TASK);
+
+  await dragMap(page);
+  let moved = await camera(page);
+  await taskSheet(page).getByRole('button', { name: 'Remove point' }).first().click();
+  await expect(taskSheet(page).getByRole('listitem')).toHaveCount(2);
+  await waitForCamera(page);
+  expect(await camera(page)).toEqual(moved);
+
+  await page.getByRole('button', { name: 'Show the whole task' }).click();
+  await expectInFreeMapArea(page, LARGE_TASK.slice(1));
+  await expect(page.getByRole('button', { name: 'Show the whole task' })).toBeHidden();
+});
+
+test('shows an edit on the map before the core publishes it', async ({ page, app }) => {
+  await openEditor(page, app, LARGE_TASK);
+  await taskSheet(page).getByRole('button', { name: 'Remove point' }).first().click();
+  await expect
+    .poll(() =>
+      page.evaluate(async () => {
+        let source = window.__updraftApp!.mapState.map!.getSource('task-route');
+        let data = await (source as import('maplibre-gl').GeoJSONSource).getData();
+        return (data as unknown as GeoJSON.LineString).coordinates;
+      }),
+    )
+    .toEqual(coordinates(LARGE_TASK.slice(1)));
+});
+
+test('ignores a tap on the map', async ({ page, app }) => {
+  await openEditor(page, app, LARGE_TASK);
+  await waitForCamera(page);
+  await page.mouse.click(200, 100);
+  await waitForCamera(page);
+  await expect(page).toHaveURL((url) => url.pathname === '/task');
+  await expect(taskSheet(page)).toBeVisible();
+});
+
+test.describe('history', () => {
+  for (let [way, leave] of [
+    ['Close', (page: Page) => page.getByRole('button', { name: 'Back to map' }).click()],
+    ['Back', (page: Page) => page.goBack()],
+  ] as const) {
+    test(`${way} returns to the Flight View without a new entry`, async ({ page, app }) => {
+      await openEditor(page, app, LARGE_TASK);
+      await leave(page);
+      await expect(page).toHaveURL((url) => url.pathname === '/');
+      await page.goBack();
+      await expect(page).toHaveURL('about:blank');
+    });
+  }
+
+  test('opens from the Main Menu and returns to the Flight View', async ({ page, app }) => {
+    await app.open('/');
+    await page.getByRole('link', { name: 'Main menu' }).click();
+    await page.getByRole('link', { name: 'Task', exact: true }).click();
+    await expect(taskSheet(page)).toBeVisible();
+    await page.goBack();
+    await expect(page).toHaveURL((url) => url.pathname === '/');
+    await page.goBack();
+    await expect(page).toHaveURL('about:blank');
+  });
+
+  test('returns to the map inspection that was open before', async ({ page, app }) => {
+    await app.open('/');
+    await app.emitInstruments(OWNSHIP);
+    await emitTask(app, LARGE_TASK);
+    await waitForCamera(page);
+    await page.mouse.click(100, 200);
+    await expect(page.getByRole('region', { name: 'Nearby' })).toBeVisible();
+    let inspection = page.url();
+    await waitForCamera(page);
+    let before = await camera(page);
+    await page.getByRole('link', { name: 'Main menu' }).click();
+    await page.getByRole('link', { name: 'Task', exact: true }).click();
+    await expectInFreeMapArea(page, LARGE_TASK);
+
+    await page.getByRole('button', { name: 'Back to map' }).click();
+    await expect(page).toHaveURL(inspection);
+    await waitForCamera(page);
+    let { center, ...after } = await camera(page);
+    expect(after).toEqual({ ...before, center: undefined });
+    expect(center).toEqual(before.center.map((degrees) => expect.closeTo(degrees, 6)));
+
+    await page.goBack();
+    await expect(page).toHaveURL((url) => url.pathname === '/');
+    await expect.poll(async () => (await camera(page)).center).toEqual([6.2, 50.83]);
+  });
+
+  test('returns to the Navigation page with Back and to the map with Close', async ({
+    page,
+    app,
+  }) => {
+    await app.open('/navigation');
+    let link = page.getByRole('link', { name: 'Task', exact: true });
+    await link.click();
+    await expect(taskSheet(page)).toBeVisible();
+    await page.goBack();
+    await expect(page).toHaveURL((url) => url.pathname === '/navigation');
+
+    await link.click();
+    await page.getByRole('button', { name: 'Back to map' }).click();
+    await expect(page).toHaveURL((url) => url.pathname === '/');
+    await page.goBack();
+    await expect(page).toHaveURL((url) => url.pathname === '/navigation');
+  });
+
+  test('Navigate returns to the Flight View without a new entry', async ({ page, app }) => {
+    await openEditor(page, app, LARGE_TASK);
+    await page.getByRole('button', { name: 'Navigate to target' }).click();
+    await expect(page).toHaveURL((url) => url.pathname === '/');
+    expect(await app.navigationCommands()).toEqual([['setNavigationTarget', { type: 'task' }]]);
+    await page.goBack();
+    await expect(page).toHaveURL('about:blank');
+  });
+});

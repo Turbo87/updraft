@@ -9,13 +9,12 @@ A task with fewer than two points has no progress and no navigation target.
 
 ## Planning and navigation
 
-Open **Navigation** from the menu or the active navigation bar, then open
-**Task**. The editor searches the enabled waypoint data. Add points, move them
+The [task editor](#task-editor) searches the enabled waypoint data. Add points, move them
 up or down, or remove them. The map displays the route and each point’s
 500 m cylinder with an outline and a light fill. Cylinder display uses a
 spherical approximation. Crossing detection uses WGS84 geometry.
 
-The editor shows each change at once, also when the pilot is faster than the core.
+The editor and the map show each change at once, also when the pilot is faster than the core.
 It sends the changes one after the other, in the order of the pilot. When the core
 rejects a change, the editor drops the later ones. It then shows the task of the
 core again with a message. When a replay starts or ends, the editor also drops the
@@ -26,10 +25,50 @@ task guidance as primary navigation. The pilot can skip ahead or return to an
 earlier point. A separate goto does not change the task. Returning primary
 navigation to the task follows its navigation target.
 
-The task can be pinned. Its pinned guidance follows the navigation target.
-The navigation selection screen shows the task once: as the current target,
+The [Navigation page](navigation.md#selection-and-display) pins the task. The guidance of the
+pin follows the navigation target. The Navigation page shows the task once: as the current target,
 otherwise as a pin, otherwise as its dedicated entry. The task never enters
 recent goto history.
+
+## Task editor
+
+The task editor is a sheet above the map at `/task`. It opens from the Main Menu, from the Navigation
+page, from a task pin, and from the warning about a failed save.
+
+The sheet has the same [heights](map-inspector.md#sheet-heights) as the map inspector, and it opens at
+half. A tap into the waypoint search makes it full and hides the action bar, because the on-screen
+keyboard covers a large part of the screen. The action bar returns when the keyboard closes. In landscape, the sheet is a panel on the left.
+
+The editor hides the infoboxes, the target bar, the pinned targets, and the map controls of the
+Flight View. It also hides the bar of a [replay](replay.md), which plays on. The flight data on the
+map stays visible, such as the ownship, traffic, airspaces, and warnings. A tap on the map has no
+effect.
+
+### Camera
+
+The camera shows the complete task in the map area that the sheet does not cover:
+
+- It moves when the editor opens, after each change of the route, and when this area changes. At full
+  height in portrait, the camera uses the area from before, because the sheet leaves only a strip of
+  the map.
+- After the pilot moves the map, the camera stays in place. If the task has points, the button **Show
+  the whole task** then shows on the map above the sheet. It moves the camera to the task and turns
+  the automatic movement on again.
+- The smallest zoom is 4, and not 6 as in the Flight View. An out-and-return task of 1000 km thus fits
+  on a phone. Below zoom 6, the [basemap](basemap.md#display) is empty.
+- A task without points shows the ownship in the middle of the area, and a task with one point shows
+  this point. The zoom is then the zoom from before the editor.
+- The camera removes the tilt of the map, and it does not follow the ownship.
+
+When the editor closes, the map returns to its previous center, zoom, bearing, and pitch. Follow mode
+turns on again if it was on before, also when the pilot moved the map in the editor.
+
+### Close
+
+From the Main Menu, the editor opens as a [control sheet](flight-view.md#control-sheets), so it closes
+to the Flight View or to the map inspection. From the Navigation page, the system Back returns to
+that page. The close button and **Navigate to target** then open the Flight View. The history keeps
+no entry of a closed editor.
 
 ## Progress
 
@@ -52,7 +91,7 @@ first entry into the finish cylinder after the last turnpoint is reached.
 Nothing changes after the finish.
 
 Crossing times interpolate along the segment from the UTC of its fixes. The
-details page displays the start and finish times in UTC.
+task editor displays the start and finish times in UTC.
 
 Each route change derives progress again from all recorded fixes of the current
 recording. These include the samples that the core restored at startup. Restarts
@@ -110,7 +149,7 @@ restored flight recording. A failed save retains live state and exposes a retry
 action that saves the current route without repeating an edit.
 
 A [replay](replay.md) starts with a copy of the route and has its own progress. The task
-page then has the title "Replay task" and a note. Changes do not reach the task of normal
+editor then has the title "Replay task" and a note. Changes do not reach the task of normal
 mode, and the task file does not change.
 
 Competition rules, additional observation zones, task import, a named task

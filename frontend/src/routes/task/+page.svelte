@@ -1,32 +1,53 @@
+<!-- The task editor. Its sheet shows above the map, and the map shows the complete task. -->
 <script lang="ts">
   import type { FeatureCollection, Point } from 'geojson';
-  import type { GeoJSONSource } from 'maplibre-gl';
-  import type { TaskTime } from '#lib/protocol/generated/TaskTime.js';
+  import type { GeoJSONSource, Map as MapLibreMap } from 'maplibre-gl';
+  import type { SheetSize } from '#lib/sheet-sizes.js';
   import type { WaypointFeature, WaypointProperties } from '#lib/waypoints.js';
 
-  import { resolve } from '$app/paths';
+  import { untrack } from 'svelte';
+  import { afterNavigate } from '$app/navigation';
 
   import { getAppContext } from '#lib/app-context.js';
   import Button from '#lib/Button.svelte';
   import ConfirmDialog from '#lib/ConfirmDialog.svelte';
+  import { closeControlSheet, recordMapOrigin } from '#lib/control-sheet-history.js';
+  import { mapPadding } from '#lib/map-padding.js';
+  import { positionCoordinates } from '#lib/map/ownship.js';
+  import { routeCoordinates } from '#lib/map/task-route.js';
+  import MapOverlayControl from '#lib/MapOverlayControl.svelte';
   import NavigateButton from '#lib/NavigateButton.svelte';
-  import { waypointTarget } from '#lib/navigation-target.js';
-  import { navigationLabel } from '#lib/navigation.js';
   import { m } from '#lib/paraglide/messages.js';
-  import { getLocale } from '#lib/paraglide/runtime.js';
-  import PinTargetButton from '#lib/PinTargetButton.svelte';
-  import ReplayTaskNotice from '#lib/replay/ReplayTaskNotice.svelte';
-  import ScreenScaffold from '#lib/ScreenScaffold.svelte';
+  import { releaseCamera, showRoute } from './camera';
+  import TaskSheet from './TaskSheet.svelte';
 
-  const { client, navigation, mapState, replay, taskEditor, waypoints } = getAppContext();
+  const { client, instruments, navigation, mapState, replay, taskEditor, waypoints } =
+    getAppContext();
   const task = $derived(navigation.task);
   const points = $derived(taskEditor.points);
   let available = $state.raw<WaypointFeature[]>([]);
-  let query = $state('');
   let saving = $state(false);
   let confirmingStop = $state(false);
   let loadError = $state(false);
   let retryCount = $state(0);
+
+  let size = $state<SheetSize>('half');
+  /**
+   * The screen area that the sheet covers, in CSS pixels from the bottom and the left edge. It is
+   * `null` until the sheet has its place, and does not change while the sheet covers the map.
+   */
+  let covered = $state.raw<{ bottom: number; left: number } | null>(null);
+  /** Whether the pilot moved the map after it showed the complete task. */
+  let moved = $state(false);
+  /** The zoom from before the editor. */
+  let previousZoom = 0;
+  /** Changes when the first position arrives, but not when the glider moves. */
+  const showsGlider = $derived(points.length === 0 && instruments.current.gps !== null);
+  /** The core also publishes the task without a change of the route, such as after a seek. */
+  const routeKey = $derived(JSON.stringify(routeCoordinates(points)));
+
+  afterNavigate(recordMapOrigin);
+
   $effect(() => {
     let map = mapState.map;
     void waypoints.current.generation;
@@ -53,21 +74,67 @@
       map?.off('styledata', load);
     };
   });
-  const matches = $derived(
-    available
-      .filter((point) =>
-        point.properties.name.toLocaleLowerCase().includes(query.toLocaleLowerCase()),
-      )
-      .slice(0, 30),
-  );
+
+  $effect(() => {
+    let map = mapState.map;
+    if (!map) return;
+    previousZoom = map.getZoom();
+    return untrack(() => releaseCamera(map, mapState));
+  });
+
+  $effect(() => {
+    let map = mapState.map;
+    if (!map) return;
+    // Only a camera move by the user has an `originalEvent`, except for a single wheel step.
+    let move = (event: { type: string; originalEvent?: unknown }) => {
+      if (event.originalEvent || event.type === 'wheel') moved = true;
+    };
+    let resize = () => updateCamera(map);
+    map.on('move', move);
+    map.on('wheel', move);
+    map.on('resize', resize);
+    return () => {
+      map.off('move', move);
+      map.off('wheel', move);
+      map.off('resize', resize);
+    };
+  });
+
+  $effect(() => {
+    let map = mapState.map;
+    void covered;
+    if (map) untrack(() => updateCamera(map));
+  });
+  $effect(() => {
+    let map = mapState.map;
+    void [routeKey, showsGlider];
+    if (map && !moved) untrack(() => updateCamera(map));
+  });
+
+  /** Shows the complete task beside the sheet, except after the pilot moved the map. */
+  function updateCamera(map: MapLibreMap) {
+    if (!covered) return;
+    let padding = mapPadding(map, covered);
+    if (moved) {
+      // The middle of the area stays in the middle, also after a rotation of the device.
+      map.easeTo({ padding });
+      return;
+    }
+    let position = instruments.current.gps?.position;
+    let ownship = position ? positionCoordinates(position) : null;
+    showRoute(map, routeCoordinates(points), { ownship, zoom: previousZoom, padding });
+  }
+
+  function setCoveredArea(area: { bottom: number; left: number }) {
+    // The full sheet in portrait leaves only a strip of the map.
+    if (size !== 'full' || area.left > 0) covered = area;
+  }
+
   function retryLoad() {
     let source = mapState.map?.getSource<GeoJSONSource>('waypoints');
     let data = source?.serialize().data;
     if (source && data) void source.setData(data);
     retryCount++;
-  }
-  function utcTime({ unixMilliseconds }: TaskTime) {
-    return new Date(unixMilliseconds).toLocaleTimeString(getLocale(), { timeZone: 'UTC' });
   }
   function stop() {
     taskEditor.stop();
@@ -85,76 +152,41 @@
   }
 </script>
 
-<ScreenScaffold
-  title={replay.current ? m.replay_task_heading() : m.task_heading()}
-  backHref={resolve('/navigation')}
-  backLabel={m.navigation_heading()}
+{#if moved && covered && points.length > 0}
+  <div class="show-all" style:--covered-bottom="{covered.bottom}px">
+    <MapOverlayControl
+      icon="i-mdi-fit-to-screen-outline"
+      label={m.task_show_all()}
+      onClick={() => (moved = false)}
+    />
+  </div>
+{/if}
+
+<TaskSheet
+  {task}
+  {taskEditor}
+  replaying={replay.current !== null}
+  waypoints={available}
+  waypointsFailed={loadError}
+  onRetryWaypoints={retryLoad}
+  onSave={navigation.taskSaveFailed ? save : undefined}
+  {saving}
+  bind:size
+  onCoveredArea={setCoveredArea}
+  onClose={closeControlSheet}
 >
-  {#if replay.current}<ReplayTaskNotice />{/if}
-  {#if task.progress.start}<p>{m.task_start()}: {utcTime(task.progress.start)} UTC</p>{/if}
-  {#if task.progress.finish}<p>{m.task_finish()}: {utcTime(task.progress.finish)} UTC</p>{/if}
-  <ol>
-    {#each points as point, index (point.id)}
-      <li aria-current={point.id === task.target ? 'step' : undefined}>
-        <span>
-          {index === 0
-            ? m.task_start()
-            : index === points.length - 1
-              ? m.task_finish()
-              : m.task_turnpoint()} · 500 m
-        </span>
-        <div class="point">
-          <Button
-            variant="secondary"
-            onclick={() => taskEditor.select(point)}
-            disabled={points.length < 2}
-          >
-            {navigationLabel({ target: point.target })}
-          </Button>
-          <Button
-            aria-label={m.task_up()}
-            disabled={index === 0}
-            onclick={() => taskEditor.move(point, index - 1)}
-          >
-            ↑
-          </Button>
-          <Button
-            aria-label={m.task_down()}
-            disabled={index === points.length - 1}
-            onclick={() => taskEditor.move(point, index + 1)}
-          >
-            ↓
-          </Button>
-          <Button aria-label={m.task_remove()} onclick={() => taskEditor.remove(point)}>×</Button>
-        </div>
-      </li>
-    {/each}
-  </ol>
-  <h2>{m.task_add()}</h2>
-  <label>{m.task_search()}<input type="search" bind:value={query} /></label>
-  {#if loadError}<p role="alert">{m.waypoint_load_failed()}</p>
-    <Button onclick={retryLoad}>{m.retry()}</Button>{/if}
-  {#each matches as waypoint (waypoint.properties.id)}
-    <Button variant="secondary" onclick={() => taskEditor.add(waypointTarget(waypoint))}>
-      {waypoint.properties.name}
-    </Button>
-  {/each}
-  {#if taskEditor.failed || navigation.taskSaveFailed}<p role="alert">{m.task_failed()}</p>{/if}
-  {#if navigation.taskSaveFailed}<Button onclick={save} loading={saving}>
-      {m.retry()}
-    </Button>{/if}
   {#snippet actions()}
-    <!-- The core rejects the task as a target before it has two points. -->
-    {#if task.points.length >= 2}<NavigateButton target={{ type: 'task' }} />{/if}
-    {#if points.length}<PinTargetButton target={{ type: 'task' }} />{/if}
-    {#if points.length}<Button
-        variant="destructive-outline"
-        onclick={() => (confirmingStop = true)}
-      >
+    <div class="actions">
+      <!-- The core rejects the task as a target before it has two points. -->
+      {#if task.points.length >= 2}
+        <NavigateButton target={{ type: 'task' }} onNavigate={closeControlSheet} />
+      {/if}
+      <Button variant="destructive-outline" onclick={() => (confirmingStop = true)}>
         {m.task_stop()}
-      </Button>{/if}
+      </Button>
+    </div>
   {/snippet}
-</ScreenScaffold>
+</TaskSheet>
 
 <ConfirmDialog
   bind:open={confirmingStop}
@@ -167,20 +199,17 @@
 />
 
 <style>
-  li {
-    margin-block: var(--space-3);
+  .show-all {
+    position: absolute;
+    right: calc(1rem + var(--safe-area-right));
+    bottom: calc(1rem + max(var(--covered-bottom), var(--safe-area-bottom)));
+    pointer-events: auto;
   }
-  li[aria-current] {
-    border-left: 3px solid currentColor;
-    padding-left: var(--space-2);
-  }
-  .point {
+
+  .actions {
     display: flex;
     flex-wrap: wrap;
+    align-items: center;
     gap: var(--space-2);
-  }
-  input {
-    display: block;
-    width: 100%;
   }
 </style>

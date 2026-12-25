@@ -28,6 +28,7 @@
       onOpenPerformance={() => {}}
       qnh={1013}
       onOpenQnh={() => {}}
+      onOpenTask={() => {}}
       onOpenWeather={() => {}}
       buildDate="15 Aug 2026"
       onOpenReplay={() => {}}
@@ -45,6 +46,7 @@
       onOpenPerformance={() => {}}
       qnh={1013}
       onOpenQnh={() => {}}
+      onOpenTask={() => {}}
       onOpenWeather={() => {}}
       onOpenReplay={() => {}}
       onNewFlight={() => {}}
@@ -61,6 +63,7 @@
       onOpenPerformance={() => {}}
       qnh={1013}
       onOpenQnh={() => {}}
+      onOpenTask={() => {}}
       onOpenWeather={() => {}}
       onOpenReplay={() => {}}
       onNewFlight={() => {}}

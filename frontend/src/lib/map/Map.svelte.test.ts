@@ -1652,16 +1652,13 @@ it('keeps the order of the target, task, and airspace layers that appear late', 
   let order = () => map.getLayersOrder().filter((id) => layers.includes(id));
   let navigation = waypointNavigation('Aachen');
   let { target } = navigation;
-  let task = {
-    points: [
-      { id: 0, target },
-      { id: 1, target: { ...target, latitudeDegrees: 51 } },
-    ],
-    nextId: 2,
-  };
+  let taskPoints = [
+    { id: 0, target },
+    { id: 1, target: { ...target, latitudeDegrees: 51 } },
+  ];
 
   await view.rerender({ navigation });
-  await view.rerender({ task });
+  await view.rerender({ taskPoints });
   await view.rerender({
     airspace: {
       generation: 1,

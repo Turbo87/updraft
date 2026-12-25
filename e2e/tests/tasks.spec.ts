@@ -12,7 +12,7 @@ const targets = waypointsFixture.features.map((feature) =>
   waypointTarget(feature as WaypointFeature),
 );
 
-/** Returns the points that the task page creates for the waypoints of the fixture. */
+/** Returns the points that the task editor creates for the waypoints of the fixture. */
 function points(order: number[]): TaskPoint[] {
   return order.map((id) => ({ id, target: targets[id] }));
 }
@@ -47,8 +47,9 @@ for (let viewport of [
       },
     });
     let rows = page.getByRole('list').getByRole('listitem');
-    // The page shows all points before the core publishes the first one.
+    // The sheet shows all points before the core publishes the first one.
     for (let id of [0, 1, 2]) {
+      await page.getByRole('searchbox', { name: 'Find a waypoint' }).fill(`point ${id}`);
       await page.getByRole('button', { name: `Point ${id}`, exact: true }).click();
       await expect(rows).toHaveCount(id + 1);
     }
@@ -70,9 +71,11 @@ for (let viewport of [
     await app.emit({ topic: 'task', value: task([0, 2, 1], 2) });
     await app.emitNavigation({ type: 'task' });
     await expect(rows.nth(1)).toHaveAttribute('aria-current', 'step');
+    await page.getByRole('button', { name: 'Back to map' }).click();
+    await page.getByRole('link', { name: 'Main menu' }).click();
+    await page.getByRole('link', { name: 'Navigation', exact: true }).click();
     await page.getByRole('button', { name: 'Pin target', exact: true }).click();
     await app.emitPins([pinnedTarget(0, { type: 'task' }, true)]);
-    await page.getByRole('link', { name: 'Navigation', exact: true }).click();
     await expect(page.getByRole('link', { name: 'Task', exact: true })).toHaveCount(1);
     await app.emitNavigation({ type: 'traffic', id: 'ABC123' });
     await app.emitPins([pinnedTarget(0, { type: 'task' })]);

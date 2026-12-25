@@ -7,6 +7,15 @@ export function targetsMatch(a: NavigationTarget, b: NavigationTarget): boolean 
     return a.type === 'traffic' && b.type === 'traffic' && a.id === b.id;
   if (a.type !== b.type) return false;
   if (a.type === 'waypoint' && b.type === 'waypoint' && a.name !== b.name) return false;
+  return areAtSamePlace(a, b);
+}
+
+/**
+ * Tells whether two targets have the same position, with a tolerance of 0.0001°. The tolerance is up
+ * to 11 m. Only waypoints and positions can be at the same place.
+ */
+export function areAtSamePlace(a: NavigationTarget, b: NavigationTarget): boolean {
+  if (!('latitudeDegrees' in a && 'latitudeDegrees' in b)) return false;
   let longitude = Math.abs(a.longitudeDegrees - b.longitudeDegrees);
   return (
     Math.abs(a.latitudeDegrees - b.latitudeDegrees) <= 0.0001 &&

@@ -77,6 +77,9 @@ export default defineConfig({
         },
         test: {
           name: 'client',
+          // The pages of parallel test files share the CPU. Then Chromium can draw no frame for more
+          // than a second, which is the default timeout. Observers and scroll events wait for frames.
+          expect: { poll: { timeout: 5_000 } },
           browser: {
             enabled: true,
             provider: playwright(),

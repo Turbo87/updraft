@@ -630,6 +630,7 @@ for (let viewport of [
     let sheet = page.getByRole('region', { name: 'Nearby' });
     await expect(sheet.getByText('Nothing at this point')).toBeVisible();
 
+    await waitForCamera(page);
     let selected = await page.evaluate(() => {
       let map = window.__updraftApp!.mapState.map!;
       let point = map.project([6.15, 50.82]);
@@ -1094,9 +1095,22 @@ test('limits the zoom for a small airspace', async ({ page, app }) => {
     });
 });
 
-/** Records the zoom of each camera move that follows. */
+/**
+ * Records the zoom of each camera move that follows.
+ *
+ * The clock of the page then advances by 100 ms in each animation frame, so a late frame does not
+ * skip an animation.
+ */
 async function recordZooms(page: Page) {
   await page.evaluate(() => {
+    let now = performance.now();
+    performance.now = () => now;
+    function advance() {
+      now += 100;
+      requestAnimationFrame(advance);
+    }
+    requestAnimationFrame(advance);
+
     let map = window.__updraftApp!.mapState.map!;
     let zooms = (window.__zooms = [] as number[]);
     map.on('zoom', () => zooms.push(map.getZoom()));
@@ -1398,6 +1412,8 @@ test('closes the sheet after a detour from the airspace details', async ({ page,
   let list = await openAirspaceList(page, app);
   let listUrl = page.url();
   await list.getByRole('link').click();
+  // A second click would cancel the navigation to the details.
+  await expect(list).not.toBeAttached();
   await page.getByRole('link', { name: 'Main menu' }).click();
   await expect(page).toHaveURL('/menu');
   await page.goBack();
@@ -1620,6 +1636,7 @@ test('updates and retains traffic details', async ({ page, app }) => {
   await expect(page.getByText('450 m MSL')).toBeVisible();
 
   await app.emitInstruments(POSITION_C);
+  await expect.poll(() => readTrafficIdsAt(page, POSITION_B.position)).toEqual([TRAFFIC_A.id]);
   await app.emitTraffic({
     type: 'delta',
     value: { upserts: [], removed: [TRAFFIC_A.id] },

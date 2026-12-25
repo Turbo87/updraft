@@ -95,6 +95,9 @@ test('shows the satellite image and restores the flight map', async ({ page, app
 });
 
 test('shows rain above the satellite image and turns the layers off', async ({ page, app }) => {
+  // Shortly after midnight UTC, the times also have a date.
+  let now = Date.UTC(2026, 0, 2, 12);
+  await page.clock.setFixedTime(now);
   let image = { contentType: 'image/png', body: IMAGE };
   await page.route('**/satellite/**', (route) => route.fulfill(image));
   await page.route('**/rain/**', (route) => route.fulfill(image));
@@ -102,7 +105,7 @@ test('shows rain above the satellite image and turns the layers off', async ({ p
   await app.emitInstruments(OWNSHIP);
   await openFromMenu(page);
 
-  let newest = Math.floor(Date.now() / 600_000) * 600_000 - 20 * 60_000;
+  let newest = now - 20 * 60_000;
   let rainTime = newest + 5 * 60_000;
   function emit(layer: WeatherLayer, unixMilliseconds: number, past: number[]) {
     let pastImages = past.map((unixMilliseconds) => ({

@@ -702,6 +702,8 @@ it('dims the trails of other traffic as soon as the details of a target open', a
   await expectOpacities(1, 1);
   mapState.selectedTraffic = targets[0];
   await expectOpacities(1, 0.35);
+  // `vi.waitFor()` advances the interval, which then requests an update for the next frame.
+  await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
 
   // A new report of the open target waits for the interval.
   let setData = vi.spyOn(map.getSource<GeoJSONSource>('traffic-trail')!, 'setData');
@@ -1124,10 +1126,10 @@ it('logs the errors of a tile and of the style', async () => {
   let map = mapState.map!;
 
   map.jumpTo({ center: [1.5, 1.5], zoom: 6 });
-  // The bounds are inside one tile.
+  // The bounds are inside one tile. MapLibre loads the parents of a failed tile down to `minzoom`.
   let bounds: [number, number, number, number] = [1, 1, 2, 2];
   let tiles = ['failing://{z}/{x}/{y}'];
-  map.addSource('test', { type: 'vector', tiles, bounds, maxzoom: 6 });
+  map.addSource('test', { type: 'vector', tiles, bounds, minzoom: 6, maxzoom: 6 });
   map.addLayer({ id: 'test', type: 'line', source: 'test', 'source-layer': 'test' });
   await vi.waitFor(() => expect(warn).toHaveBeenCalledOnce(), MAP_WAIT_TIMEOUT);
   map.removeLayer('unknown');
@@ -1741,6 +1743,8 @@ it('zooms around the center while it follows the ownship', async () => {
   await vi.waitFor(() => expectCenter(map, target), MAP_WAIT_TIMEOUT);
   let touchZoom = vi.spyOn(map.touchZoomRotate, 'enable');
   await useFakeFrames();
+  // At time 0, MapLibre takes the event for a trackpad zoom, which ends after 200 ms of real time.
+  await vi.advanceTimersByTimeAsync(16);
 
   let canvas = map.getCanvas();
   let { left, top } = canvas.getBoundingClientRect();

@@ -55,6 +55,15 @@ mod tests {
 
     const BASIC: &[u8] = include_bytes!("../../../testdata/nmea/basic.nmea");
 
+    /// Waits until the server sends the events to this number of clients.
+    ///
+    /// A client can be connected before the server accepts it and subscribes for it.
+    async fn wait_for_receivers(sender: &broadcast::Sender<Bytes>, count: usize) {
+        while sender.receiver_count() < count {
+            tokio::task::yield_now().await;
+        }
+    }
+
     #[tokio::test(start_paused = true)]
     async fn broadcasts_the_current_replay_position_to_all_clients() {
         // Keep Tokio from advancing paused time while real sockets connect.
@@ -87,7 +96,7 @@ mod tests {
         let mut first = TcpStream::connect(address)
             .await
             .expect("connects first client");
-        tokio::task::yield_now().await;
+        wait_for_receivers(&sender, 1).await;
 
         tokio::time::advance(Duration::from_secs(1)).await;
         let mut received = vec![0; second.len()];
@@ -100,7 +109,7 @@ mod tests {
         let mut second_client = TcpStream::connect(address)
             .await
             .expect("connects second client");
-        tokio::task::yield_now().await;
+        wait_for_receivers(&sender, 2).await;
 
         tokio::time::advance(Duration::from_secs(1)).await;
         let mut first_received = vec![0; third.len()];

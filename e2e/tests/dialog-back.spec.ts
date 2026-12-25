@@ -142,6 +142,8 @@ test('cancels a confirmation in the Main Menu', async ({ page, app }) => {
 test('does nothing while the flight boundary question is open', async ({ page, app }) => {
   await app.open('/');
   await page.getByRole('link', { name: 'Main menu' }).click();
+  // Back leaves the app while the history has no entry for the menu.
+  await expect(page).toHaveURL(/\/menu/);
   await app.emit({
     topic: 'flightBoundaryQuestion',
     value: { cause: 'positionJump', meters: 120_400 },

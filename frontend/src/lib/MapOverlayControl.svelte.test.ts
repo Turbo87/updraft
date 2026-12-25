@@ -38,4 +38,15 @@ describe('MapOverlayControl.svelte', () => {
 
     expect(onClick).toHaveBeenCalledOnce();
   });
+
+  it('can disable a button', async () => {
+    render(MapOverlayControl, {
+      icon: 'i-mdi-undo',
+      label: 'Undo',
+      disabled: true,
+      onClick: () => {},
+    });
+
+    await expect.element(page.getByRole('button', { name: 'Undo' })).toBeDisabled();
+  });
 });

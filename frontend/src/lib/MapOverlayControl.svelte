@@ -9,16 +9,17 @@
 
   type Props = CommonProps &
     (
-      | { href: ResolvedPathname; onClick?: never; pressed?: never }
+      | { href: ResolvedPathname; onClick?: never; pressed?: never; disabled?: never }
       | {
           href?: never;
           onClick: () => void;
           /** The state of a toggle button, or `undefined` for another button. */
           pressed?: boolean;
+          disabled?: boolean;
         }
     );
 
-  let { icon, label, href, onClick, pressed, class: className }: Props = $props();
+  let { icon, label, href, onClick, pressed, disabled, class: className }: Props = $props();
 </script>
 
 {#snippet content()}
@@ -34,6 +35,7 @@
     type="button"
     aria-label={label}
     aria-pressed={pressed}
+    {disabled}
     class={['map-overlay-control', className]}
     onclick={onClick}
   >
@@ -60,7 +62,7 @@
     transition: background-color var(--duration-fast) var(--ease-standard);
   }
 
-  .map-overlay-control:active {
+  .map-overlay-control:active:not(:disabled) {
     background: var(--color-map-overlay-scrim-pressed);
   }
 
@@ -68,8 +70,13 @@
     background: var(--color-map-overlay-scrim-pressed);
   }
 
-  .map-overlay-control[aria-pressed='false'] .icon {
+  .map-overlay-control[aria-pressed='false'] .icon,
+  .map-overlay-control:disabled .icon {
     opacity: 0.5;
+  }
+
+  .map-overlay-control:disabled {
+    cursor: not-allowed;
   }
 
   .map-overlay-control:focus-visible {

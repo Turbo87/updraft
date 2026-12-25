@@ -8,7 +8,7 @@ import { fitBounds } from '#lib/map/fit-bounds.js';
 
 /**
  * The smallest zoom in the task editor. An out-and-return task of 1000 km fits on a phone in
- * portrait. The base map has no tiles below level 6, so its area is then empty.
+ * portrait.
  */
 const MIN_ZOOM = 4;
 

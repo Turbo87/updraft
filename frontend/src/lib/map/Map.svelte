@@ -334,8 +334,11 @@
           />
           {#if task}<TaskRoute {task} beforeId={NAVIGATION_ANCHOR} />{/if}
           <Traffic {traffic} labelOptions={trafficLabelOptions} {showHitAreas} />
+          {let { selectedTraffic } = $derived(mapState)}
           <SelectedTraffic
-            target={mapState.selectedTraffic?.position}
+            target={selectedTraffic && !traffic.isFromBeforeSeek(selectedTraffic)
+              ? selectedTraffic.position
+              : undefined}
             ownship={position}
             distanceUnit={units.distance}
           />

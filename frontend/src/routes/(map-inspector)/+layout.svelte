@@ -179,11 +179,16 @@ get the state from `getMapInspector()`.
     fitBounds(map, bounds, TRAFFIC_MARGIN);
   }
 
-  /** Shows the airspace or the traffic target with open details. */
+  /**
+   * Shows the airspace or the traffic target with open details. The map stays in place for a target
+   * from before a seek, because its position is from another time of the replay.
+   */
   function fitDetails(map: MapLibreMap) {
     let { selectedAirspace, selectedTraffic } = mapState;
     if (selectedAirspace) fitAirspace(map, selectedAirspace);
-    else if (selectedTraffic) fitTraffic(map, selectedTraffic.position);
+    else if (selectedTraffic && traffic.isFromBeforeSeek(selectedTraffic)) {
+      setPaddingInPlace(map, mapPadding(map, sheetInset));
+    } else if (selectedTraffic) fitTraffic(map, selectedTraffic.position);
   }
 
   /**

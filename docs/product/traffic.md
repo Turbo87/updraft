@@ -462,6 +462,10 @@ The line starts at the received position of the ownship, without
 shows only the ring. The ring, the line, and the label stay at the last position of a target that
 leaves the traffic. The map then no longer shows its symbol.
 
+After a [seek](replay.md#seek) in a replay to a time without the open target, the map shows no ring,
+line, and label, because the last position belongs to another time. They come back with the next
+report of the target. Until then, the camera also stays in place when the sheet changes.
+
 When the details open, the camera shows the target and the ownship in the map area that the
 sheet does not cover. A margin of 64 pixels stays around both, and 124 pixels at the top because
 of the menu button. The camera does not zoom in closer than zoom 12, so that both stay in view

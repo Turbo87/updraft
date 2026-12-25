@@ -8,8 +8,13 @@
   import Button from '#lib/Button.svelte';
   import { m } from '#lib/paraglide/messages.js';
 
-  type Props = { target: NavigationTarget; iconOnly?: boolean };
-  let { target, iconOnly = false }: Props = $props();
+  type Props = {
+    target: NavigationTarget;
+    iconOnly?: boolean;
+    /** Runs after the target is saved. The default opens the Flight View. */
+    onNavigate?: () => Promise<void>;
+  };
+  let { target, iconOnly = false, onNavigate = () => goto(resolve('/')) }: Props = $props();
   const { client } = getAppContext();
   let busy = $state(false);
   let error = $state(false);
@@ -17,7 +22,7 @@
     busy = true;
     error = false;
     try {
-      if (await client.setNavigationTarget(target)) await goto(resolve('/'));
+      if (await client.setNavigationTarget(target)) await onNavigate();
       else error = true;
     } catch {
       error = true;

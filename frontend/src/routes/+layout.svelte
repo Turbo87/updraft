@@ -49,6 +49,7 @@
     navigation,
     replay,
     settings,
+    taskEditor,
     terrain,
     traffic,
     trafficRecords,
@@ -64,14 +65,19 @@
   onMount(() => app.connect(() => void goto(resolve('/'))));
 
   const controlSheet = $derived(page.route.id?.startsWith('/(control-sheet)/'));
-  /** The map inspector, the control sheets, and the weather view show above the map. */
+  const taskEditorOpen = $derived(page.route.id === '/task');
+  /** The map inspector, the control sheets, the task editor, and the weather view show above the map. */
   const mapOverlay = $derived(
-    controlSheet || page.route.id === '/weather' || page.route.id?.startsWith('/(map-inspector)/'),
+    controlSheet ||
+      taskEditorOpen ||
+      page.route.id === '/weather' ||
+      page.route.id?.startsWith('/(map-inspector)/'),
   );
 
   const flightViewUncovered = $derived(page.route.id === '/');
 
-  // The map inspector suspends follow mode until the user returns to the map or opens a control sheet.
+  // The map inspector and the task editor suspend follow mode until the user returns to the map or
+  // opens a control sheet.
   $effect(() => {
     if (page.url.pathname === '/' || controlSheet) untrack(() => mapState.resumeFollow());
   });
@@ -95,12 +101,13 @@
 <div class="app">
   <FlightView
     taskSaveFailed={navigation.taskSaveFailed}
-    taskPoints={navigation.task.points}
+    taskPoints={taskEditor.points}
     navigation={navigation.current}
     pins={navigation.pins}
     {client}
     glidePerformance={glidePerformance.current}
     sheetOpen={mapOverlay}
+    {taskEditorOpen}
     uncovered={flightViewUncovered}
     audio={flightViewUncovered ? app.debugRecording.audio : undefined}
     airspace={airspace.current}

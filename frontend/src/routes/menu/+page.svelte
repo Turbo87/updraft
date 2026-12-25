@@ -4,7 +4,7 @@
   import { aircraftRegistration } from '#lib/aircraft-label.js';
   import { getAppContext } from '#lib/app-context.js';
   import ConfirmDialog from '#lib/ConfirmDialog.svelte';
-  import { openControlSheet, recordMenuOrigin } from '#lib/control-sheet-history.js';
+  import { openControlSheet, recordMapOrigin } from '#lib/control-sheet-history.js';
   import MainMenuScreen from '#lib/MainMenuScreen.svelte';
   import { m } from '#lib/paraglide/messages.js';
   import { getLocale } from '#lib/paraglide/runtime.js';
@@ -15,7 +15,7 @@
   const { aircraft, client, glidePerformance, load, pilots, qnh, replay, settings } =
     getAppContext();
 
-  afterNavigate(recordMenuOrigin);
+  afterNavigate(recordMapOrigin);
 
   let newFlightDialogOpen = $state(false);
   let newFlightPending = $state(false);

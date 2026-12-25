@@ -125,6 +125,7 @@ test('shows the replay on other screens and locks the devices', async ({ page, a
   await page.getByRole('link', { name: 'Task' }).click();
   await expect(page.getByRole('heading', { name: 'Replay task', exact: true })).toBeVisible();
   await expect(page.getByText('Changes apply only to the replay.')).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Replay', exact: true })).toBeHidden();
 
   await app.emitMode([{ topic: 'replay', value: null }]);
   await expect(page.getByRole('heading', { name: 'Task', exact: true })).toBeVisible();

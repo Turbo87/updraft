@@ -34,6 +34,7 @@
 
   type Props = {
     pins?: PinnedTarget[];
+    /** The points of the task with the changes that the core has not published yet. */
     taskPoints?: TaskPoint[];
     taskSaveFailed?: boolean;
     navigation?: NavigationState | null;
@@ -42,6 +43,8 @@
     glidePerformance: PublishedGlidePerformance;
     /** A sheet covers a part of the map, so the map has no space for the water dump. */
     sheetOpen?: boolean;
+    /** The task editor is the open sheet. A tap on the map must not open the map inspector. */
+    taskEditorOpen?: boolean;
     /** Whether no page, no sheet, and no weather view covers the Flight View. */
     uncovered?: boolean;
     airspace: AirspaceStatus;
@@ -72,6 +75,7 @@
     audio,
     glidePerformance,
     sheetOpen = false,
+    taskEditorOpen = false,
     uncovered = false,
     airspace,
     basemapGeneration,
@@ -119,9 +123,9 @@
 
   const units = $derived(settings.units);
   const weatherOpen = $derived(mapState.weatherImages !== undefined);
-  const hasTarget = $derived(
-    !weatherOpen && (navigation !== null || pins.some((pin) => !pin.primary)),
-  );
+  /** The weather view and the task editor hide the infoboxes, the targets, and the map controls. */
+  const mapOnly = $derived(weatherOpen || taskEditorOpen);
+  const hasTarget = $derived(!mapOnly && (navigation !== null || pins.some((pin) => !pin.primary)));
   const hasReturnControl = $derived(!mapState.followMode && !mapState.followSuspension);
   const dumping = $derived(glidePerformance.dump?.running ?? false);
   const infoboxes = $derived(flightInfoboxes(instruments, units));
@@ -131,13 +135,15 @@
 
 <section class="flight-view" aria-label={m.flight_view()}>
   <div class="main">
-    {#if taskSaveFailed}<p role="alert"><a href={resolve('/task')}>{m.task_failed()}</a></p>{/if}
-    {#if !weatherOpen}
+    {#if taskSaveFailed && !taskEditorOpen}
+      <p role="alert"><a href={resolve('/task')}>{m.task_failed()}</a></p>
+    {/if}
+    {#if !mapOnly}
       {#if navigation}<TargetBar {navigation} {units} />{/if}
       <PinnedTargets {pins} {units} hasPrimary={navigation !== null} />
     {/if}
     <div
-      class={['map', { 'has-target': hasTarget, 'full-height': weatherOpen }]}
+      class={['map', { 'has-target': hasTarget, 'full-height': mapOnly }]}
       style:--map-bottom-cover="{replayCover}px"
     >
       <Map
@@ -157,12 +163,12 @@
         {trail}
         {settings}
         {testMode}
-        onInspect={openNearby}
+        onInspect={taskEditorOpen ? undefined : openNearby}
       />
       {#if uncovered && settings.developerMode && settings.debugPanel}
         <DebugPanel {mapState} {instruments} {units} />
       {/if}
-      {#if replay}
+      {#if replay && !mapOnly}
         {#key modeNumber}
           <ReplayBar
             status={replay}
@@ -179,7 +185,7 @@
           />
         {/key}
       {/if}
-      {#if !weatherOpen}
+      {#if !mapOnly}
         <div class="overlay">
           <MapOverlayControl
             href={resolve('/menu')}
@@ -207,7 +213,7 @@
       {/if}
     </div>
   </div>
-  {#if !weatherOpen}<InfoboxDock {infoboxes} />{/if}
+  {#if !mapOnly}<InfoboxDock {infoboxes} />{/if}
 </section>
 
 <style>

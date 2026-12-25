@@ -8,17 +8,19 @@ import { page } from '$app/state';
 type ControlSheetRoute = '/(control-sheet)/performance' | '/(control-sheet)/qnh' | '/weather';
 
 /**
- * Records in the history entry of the Main Menu whether the entry before it is
+ * Records in the history entry of the open page whether the entry before it is
  * the Flight View or the map inspector. Call this function after each
- * navigation to the Main Menu.
+ * navigation to the Main Menu or the task editor.
  *
  * A return to the entry with the system Back keeps the recorded value.
  */
-export async function recordMenuOrigin({ from, type }: AfterNavigate) {
+export async function recordMapOrigin({ from, type }: AfterNavigate) {
   if (type === 'enter' || type === 'popstate') return;
   let route = from?.route.id;
   if (route !== '/' && !route?.startsWith('/(map-inspector)/')) return;
-  await goto(resolve('/menu'), { shallow: true, replace: true, state: { openedFromMap: true } });
+  let state = { openedFromMap: true };
+  // eslint-disable-next-line svelte/no-navigation-without-resolve -- The URL does not change.
+  await goto(page.url.href, { shallow: true, replace: true, state });
 }
 
 /**
@@ -41,9 +43,10 @@ export async function openPerformanceFromMap() {
 }
 
 /**
- * Closes the control sheet and returns to the entry below it. After a direct
- * URL or a reload, that entry is unknown, and the Flight View replaces the
- * sheet.
+ * Closes the control sheet and returns to the Flight View or the map inspector
+ * below it. If the history entry does not record one of them, the Flight View
+ * replaces the sheet. This is so after a direct URL or a reload, and for a task
+ * editor from the Navigation page.
  */
 export async function closeControlSheet() {
   if (page.state.openedFromMap) history.back();

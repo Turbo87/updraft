@@ -352,6 +352,32 @@ describe('MapSheet.svelte', () => {
     });
   });
 
+  it('keeps the scroll position when the browser reports a scroll after the sheet closed', async () => {
+    let scrollTop = 0;
+    await withViewport(async () => {
+      await page.viewport(400, 800);
+      let { unmount } = await render(MapSheet, {
+        ...props,
+        size: 'full',
+        onCoveredArea: () => {},
+        get scrollTop() {
+          return scrollTop;
+        },
+        set scrollTop(value) {
+          scrollTop = value;
+        },
+      });
+      await settle();
+      let element = list();
+      element.scrollTop = 100;
+      await expect.poll(() => scrollTop).toBe(100);
+
+      await unmount();
+      element.dispatchEvent(new Event('scroll'));
+      expect(scrollTop).toBe(100);
+    });
+  });
+
   it('starts a new sheet at the end of its list with a compact header', async () => {
     let header = createRawSnippet((state: () => { compact: boolean }) => ({
       render: () => '<div></div>',

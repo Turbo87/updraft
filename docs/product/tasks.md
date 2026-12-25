@@ -9,8 +9,8 @@ A task with fewer than two points has no progress and no navigation target.
 
 ## Planning and navigation
 
-The [task editor](#task-editor) searches the enabled waypoint data. Add points, move them
-up or down, or remove them. The map displays the route and each point’s
+The [task editor](#task-editor) searches the enabled waypoint data. Add points, change their
+order, or remove them. The map displays the route and each point’s
 500 m cylinder with an outline and a light fill. Cylinder display uses a
 spherical approximation. Crossing detection uses WGS84 geometry.
 
@@ -20,8 +20,9 @@ rejects a change, the editor drops the later ones. It then shows the task of the
 core again with a message. When a replay starts or ends, the editor also drops the
 changes that it has not sent yet, because they belong to the other task.
 
-Selecting a task point makes it the navigation target of the task and selects
-task guidance as primary navigation. The pilot can skip ahead or return to an
+**Fly here** in the [details of a point](#points) makes this point the navigation target of the task
+and selects task guidance as primary navigation. An edit does not change the primary navigation
+target, except when it leaves fewer than two points. The pilot can skip ahead or return to an
 earlier point. A separate goto does not change the task. Returning primary
 navigation to the task follows its navigation target.
 
@@ -43,6 +44,37 @@ The editor hides the infoboxes, the target bar, the pinned targets, and the map 
 Flight View. It also hides the bar of a [replay](replay.md), which plays on. The flight data on the
 map stays visible, such as the ownship, traffic, airspaces, and warnings. A tap on the map has no
 effect.
+
+### Points
+
+The list has one row for each point, with the leg to this point above it. The row shows the name and
+the cylinder. A circle shows the role: S for the start, the number of a turnpoint, and F for the
+finish. The mark "Next" shows the navigation target of the task, also while the primary navigation
+target is another one. The rows of the start and the finish show the UTC at which Updraft detected
+them.
+
+A tap on a row opens the details of the point in the sheet, at the same height:
+
+- **Fly here** keeps the editor open. It is disabled while Updraft flies to this point, and in a task
+  with one point.
+- **Remove** removes the point without a question and returns to the list.
+- Two buttons move the point earlier or later in the task.
+
+These buttons ignore taps for 600 ms after the details open, so that a double tap on a row does not
+change the task.
+
+The back button and the system Back return to the list, which keeps its scroll position. The close
+button closes the editor.
+
+### Distances
+
+The header shows the total distance of a task with at least two points. Each leg shows its length, its
+part of the total distance, and the true direction at its start, for example "185 km · 39 % · 087°".
+The total is the sum of the legs between the centers of the points. It is not a scored distance.
+
+The editor calculates these values itself, so that each edit shows at once. It uses the WGS84
+ellipsoid, as the core does. The distances use the selected [unit](settings.md#display-units) and the
+number format of the language. A distance of 10 or more in this unit has no decimal.
 
 ### Camera
 
@@ -91,7 +123,7 @@ first entry into the finish cylinder after the last turnpoint is reached.
 Nothing changes after the finish.
 
 Crossing times interpolate along the segment from the UTC of its fixes. The
-task editor displays the start and finish times in UTC.
+[task editor](#points) displays the start and finish times in UTC.
 
 Each route change derives progress again from all recorded fixes of the current
 recording. These include the samples that the core restored at startup. Restarts

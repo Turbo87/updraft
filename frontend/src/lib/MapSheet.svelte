@@ -144,6 +144,11 @@
     });
   });
 
+  function saveScrollTop() {
+    // The browser can report the last scroll after the sheet closed. `list` is then not set.
+    if (list) scrollTop = list.scrollTop;
+  }
+
   /** The list scroll distance in CSS pixels that makes the header compact. */
   const SCROLLED_THRESHOLD = 8;
   const compact = $derived(scrollTop > SCROLLED_THRESHOLD && scrollable);
@@ -301,7 +306,7 @@
       class={['list', { scrollable }]}
       bind:clientHeight={listHeight}
       bind:this={list}
-      onscroll={() => (scrollTop = list?.scrollTop ?? 0)}
+      onscroll={saveScrollTop}
     >
       {@render children()}
       {#if compact}

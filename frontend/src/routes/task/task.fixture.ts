@@ -1,0 +1,41 @@
+import type { PublishedTask } from '#lib/protocol/generated/PublishedTask.js';
+import type { TaskPoint } from '#lib/protocol/generated/TaskPoint.js';
+
+import { NavigationStore } from '#lib/stores/navigation.svelte.js';
+import { TaskEditor } from '#lib/stores/task-editor.svelte.js';
+
+export const AACHEN = taskPoint('Aachen Merzbrück', 50.823, 6.186);
+export const MARBURG = taskPoint('Marburg Schönstadt', 50.878, 8.817);
+export const PADERBORN = taskPoint('Paderborn Haxterberg', 51.688, 8.774);
+
+function taskPoint(name: string, latitudeDegrees: number, longitudeDegrees: number) {
+  return {
+    type: 'waypoint',
+    name,
+    latitudeDegrees,
+    longitudeDegrees,
+    elevationMeters: 190,
+  } as const;
+}
+
+/**
+ * Returns the task properties of `TaskSheet` for a task with these points. Its IDs count from 0. The
+ * glider started and flies to the second point.
+ */
+export function taskFixture(
+  targets: TaskPoint['target'][],
+  task: Partial<PublishedTask> = {},
+): { task: PublishedTask; taskEditor: TaskEditor } {
+  let points = targets.map((target, id) => ({ id, target }));
+  let start = { unixMilliseconds: Date.UTC(2026, 5, 20, 10, 15) };
+  let navigation = new NavigationStore();
+  navigation.task = {
+    points,
+    nextId: points.length,
+    target: points[1]?.id ?? null,
+    progress: { reached: 1, start: points.length ? start : null, finish: null },
+    ...task,
+  };
+  let taskEditor = new TaskEditor({ changeTask: async () => true }, navigation);
+  return { task: navigation.task, taskEditor };
+}

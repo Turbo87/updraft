@@ -1,14 +1,12 @@
 <script module lang="ts">
   import type { ComponentProps } from 'svelte';
-  import type { TaskPoint } from '#lib/protocol/generated/TaskPoint.js';
   import type { WaypointFeature } from '#lib/waypoints.js';
 
   import { createRawSnippet } from 'svelte';
 
   import { waypointsFixture } from '#lib/map/waypoint.fixture.js';
-  import { NavigationStore } from '#lib/stores/navigation.svelte.js';
-  import { TaskEditor } from '#lib/stores/task-editor.svelte.js';
   import preview from '../../../.storybook/preview';
+  import { AACHEN, MARBURG, PADERBORN, taskFixture } from './task.fixture';
   import TaskSheet from './TaskSheet.svelte';
 
   const { Story } = preview.meta({
@@ -16,35 +14,19 @@
     component: TaskSheet,
     render: template,
     args: {
-      ...taskProps(['Aachen Merzbrück', 'Marburg', 'Paderborn', 'Aachen Merzbrück']),
+      ...taskFixture([AACHEN, MARBURG, PADERBORN, AACHEN]),
+      distanceUnit: 'km',
       replaying: false,
       waypoints: waypointsFixture.features as WaypointFeature[],
       waypointsFailed: false,
       onRetryWaypoints: () => {},
       size: 'full',
       onCoveredArea: () => {},
+      onSelect: () => {},
       onClose: () => {},
       actions: createRawSnippet(() => ({ render: () => '<span>Actions</span>' })),
     },
   });
-
-  /** Builds a task that flies to its second point. */
-  function taskProps(names: string[]) {
-    let points = names.map((name, id): TaskPoint => {
-      let position = { latitudeDegrees: 50.8, longitudeDegrees: 6.2, elevationMeters: 190 };
-      return { id, target: { type: 'waypoint', name, ...position } };
-    });
-    let navigation = new NavigationStore();
-    let start = { unixMilliseconds: Date.UTC(2026, 5, 20, 10, 15) };
-    navigation.task = {
-      points,
-      nextId: points.length,
-      target: points[1]?.id ?? null,
-      progress: { reached: 1, start: points.length ? start : null, finish: null },
-    };
-    let client = { changeTask: async () => true };
-    return { task: navigation.task, taskEditor: new TaskEditor(client, navigation) };
-  }
 </script>
 
 {#snippet template(args: ComponentProps<typeof TaskSheet>)}
@@ -52,12 +34,12 @@
 {/snippet}
 
 <Story name="Default" />
-<Story name="Empty task" args={taskProps([])} />
+<Story name="Empty task" args={taskFixture([])} />
 <Story
   name="Long names"
-  args={taskProps([
-    'Donaueschingen-Villingen Segelfluggelände',
-    'Llanfairpwllgwyngyllgogerychwyrn',
+  args={taskFixture([
+    { ...AACHEN, name: 'Donaueschingen-Villingen Segelfluggelände' },
+    { ...MARBURG, name: 'Llanfairpwllgwyngyllgogerychwyrn' },
   ])}
 />
 <Story name="Replay" args={{ replaying: true }} />

@@ -160,6 +160,9 @@ _Avoid_: tow, unless it is an aerotow
 the end of a flight, at the end of flying speed and not at the standstill.
 _Avoid_: touchdown, as the name of the published time
 
+**Leg**:
+the line between two task points that follow each other. Its length and its direction apply to the centers of the points.
+
 **MacCready**:
 speed-to-fly theory parameter (expected climb rate).
 
@@ -171,6 +174,9 @@ the full-screen root for screens outside the Flight View, opened by the Flight V
 
 **Mode clock**:
 the clock of an overlay. It can pause and, in a replay, run faster than real time.
+
+**Next point**:
+the task point to which the pilot flies, and the target of task navigation. Also called the navigation target of the task.
 
 **NMEA**:
 serial sentence protocol used by GPS and avionics devices, extended by vendors with proprietary `$P...` sentences.
@@ -250,6 +256,9 @@ _Avoid_: launch, which is the way into the air up to the release
 **Takeoff mass**:
 the mass of the active aircraft with everything on board. It includes the current water, so it also changes in flight.
 _Avoid_: total mass, gross mass
+
+**Task point**:
+one place of a task: the start, a turnpoint, or the finish.
 
 **Task progress**:
 the reached task points and the start and finish times, derived from the flight recording and the route, independent of the navigation target.

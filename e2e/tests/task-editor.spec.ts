@@ -32,11 +32,28 @@ function point(id: number, latitudeDegrees: number, longitudeDegrees: number): T
   return { id, target: { type: 'waypoint', ...target } };
 }
 
-/** The legs have a total length of 1130 km. */
+/** The legs have a total length of 733 km. */
 const LARGE_TASK = [point(0, 50.82, 6.19), point(1, 52.63, 11.82), point(2, 49.98, 11.64)];
 
 function taskSheet(page: Page) {
   return page.getByRole('region', { name: 'Task', exact: true });
+}
+
+function pointSheet(page: Page) {
+  return page.getByRole('region', { name: 'Task point', exact: true });
+}
+
+/** Opens the details of the point in this row, which counts from 0. */
+async function openPoint(page: Page, row: number) {
+  await taskSheet(page).getByRole('listitem').nth(row).getByRole('button').click();
+  await expect(pointSheet(page)).toBeVisible();
+  // The details ignore the second tap of a double tap.
+  await page.waitForTimeout(600);
+}
+
+async function removePoint(page: Page, row: number) {
+  await openPoint(page, row);
+  await pointSheet(page).getByRole('button', { name: 'Remove' }).click();
 }
 
 async function emitTask(app: TestApp, points: TaskPoint[]) {
@@ -266,7 +283,7 @@ test('shows the complete task after an edit until the pilot moves the map', asyn
 
   await dragMap(page);
   let moved = await camera(page);
-  await taskSheet(page).getByRole('button', { name: 'Remove point' }).first().click();
+  await removePoint(page, 0);
   await expect(taskSheet(page).getByRole('listitem')).toHaveCount(2);
   await waitForCamera(page);
   expect(await camera(page)).toEqual(moved);
@@ -278,7 +295,7 @@ test('shows the complete task after an edit until the pilot moves the map', asyn
 
 test('shows an edit on the map before the core publishes it', async ({ page, app }) => {
   await openEditor(page, app, LARGE_TASK);
-  await taskSheet(page).getByRole('button', { name: 'Remove point' }).first().click();
+  await removePoint(page, 0);
   await expect
     .poll(() =>
       page.evaluate(async () => {
@@ -288,6 +305,46 @@ test('shows an edit on the map before the core publishes it', async ({ page, app
       }),
     )
     .toEqual(coordinates(LARGE_TASK.slice(1)));
+});
+
+test('shows the distances of an edit before the core publishes it', async ({ page, app }) => {
+  await openEditor(page, app, LARGE_TASK);
+  await expect(taskSheet(page).getByText('733 km', { exact: true })).toBeVisible();
+  await removePoint(page, 0);
+  await expect(taskSheet(page).getByText('295 km', { exact: true })).toBeVisible();
+});
+
+test('keeps the scroll position of the list behind the details', async ({ page, app }) => {
+  let points = Array.from({ length: 20 }, (_, id) => point(id, 50 + id / 10, 6 + (id % 2)));
+  await openEditor(page, app, points);
+  await page.getByRole('button', { name: 'Resize panel' }).click();
+  let sheetHeight = async () => (await taskSheet(page).boundingBox())!.height;
+  await expect.poll(sheetHeight).toBe(PORTRAIT.height - 24);
+  let row = taskSheet(page).getByRole('listitem').nth(15).getByRole('button');
+  await row.scrollIntoViewIfNeeded();
+  await openPoint(page, 15);
+  await page.getByRole('button', { name: 'Back', exact: true }).click();
+  await expect(row).toBeInViewport({ ratio: 1 });
+});
+
+test('opens the details with a tap that ends the search', async ({ page, app }) => {
+  await openEditor(page, app, LARGE_TASK);
+  await taskSheet(page).getByRole('searchbox', { name: 'Find a waypoint' }).fill('no match');
+  await expect.poll(async () => (await taskSheet(page).boundingBox())!.height).toBe(820);
+  // The end of the search makes the list shorter, so it scrolls to its top.
+  let row = taskSheet(page).getByRole('listitem').nth(2).getByRole('button');
+  await row.scrollIntoViewIfNeeded();
+  await row.click();
+  await expect(pointSheet(page)).toBeVisible();
+});
+
+test('closes the details when the task no longer has the point', async ({ page, app }) => {
+  await openEditor(page, app, LARGE_TASK);
+  await openPoint(page, 2);
+  await emitTask(app, LARGE_TASK.slice(0, 2));
+  await expect(taskSheet(page)).toBeVisible();
+  await emitTask(app, LARGE_TASK);
+  await expect(taskSheet(page).getByRole('listitem')).toHaveCount(3);
 });
 
 test('ignores a tap on the map', async ({ page, app }) => {
@@ -366,6 +423,20 @@ test.describe('history', () => {
     await expect(page).toHaveURL((url) => url.pathname === '/');
     await page.goBack();
     await expect(page).toHaveURL((url) => url.pathname === '/navigation');
+  });
+
+  test('Back closes the details first, and Close also closes the editor', async ({ page, app }) => {
+    await openEditor(page, app, LARGE_TASK);
+    await openPoint(page, 1);
+    await page.goBack();
+    await expect(taskSheet(page)).toBeVisible();
+    await expect(page).toHaveURL((url) => url.pathname === '/task');
+
+    await openPoint(page, 1);
+    await page.getByRole('button', { name: 'Back to map' }).click();
+    await expect(page).toHaveURL((url) => url.pathname === '/');
+    await page.goBack();
+    await expect(page).toHaveURL('about:blank');
   });
 
   test('Navigate returns to the Flight View without a new entry', async ({ page, app }) => {

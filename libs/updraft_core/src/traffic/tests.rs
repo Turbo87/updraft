@@ -38,6 +38,7 @@ fn target(value: u32) -> TrafficTarget {
         altitude_source: None,
         traffic_type: TrafficType::Glider,
         track: Some(Angle::from_degrees(180.0)),
+        ground_speed: Some(Speed::from_meters_per_second(30.0)),
         alarm_level: TrafficAlarmLevel::None,
         stale: false,
     }
@@ -69,6 +70,7 @@ fn projects_pflaa_with_typed_reference_values() {
     );
     assert_eq!(target.traffic_type, TrafficType::Glider);
     assert_some_eq!(target.track, Angle::from_degrees(180.0));
+    assert_some_eq!(target.ground_speed, Speed::from_meters_per_second(30.0));
     assert_eq!(target.alarm_level, TrafficAlarmLevel::None);
     assert!(!target.stale);
 }

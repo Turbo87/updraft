@@ -675,7 +675,7 @@ mod tests {
     };
     use crate::{AirspaceLoadError, AirspaceStatus};
     use updraft_geo::LatLon as GeoLatLon;
-    use updraft_units::{Angle, Length, MslAltitude};
+    use updraft_units::{Angle, Length, MslAltitude, Speed};
 
     fn published_target(id_type: TrafficTargetIdType) -> PublishedTrafficTarget {
         TrafficTarget {
@@ -689,6 +689,7 @@ mod tests {
             altitude_source: None,
             traffic_type: TrafficType::Glider,
             track: Some(Angle::from_degrees(90.0)),
+            ground_speed: Some(Speed::from_meters_per_second(30.0)),
             alarm_level: TrafficAlarmLevel::Low,
             stale: false,
         }

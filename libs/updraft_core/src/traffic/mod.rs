@@ -22,7 +22,7 @@ use std::time::Duration;
 use updraft_flarmnet::FlarmnetDatabase;
 use updraft_geo::LatLon as GeoLatLon;
 use updraft_nmea::{FlarmAircraftType, FlarmAlarmLevel, FlarmIdType, Pflaa, PflamIdentity};
-use updraft_units::{Angle, Length, MslAltitude};
+use updraft_units::{Angle, Length, MslAltitude, Speed};
 
 const REFERENCE_HOLD: Duration = Duration::from_secs(2);
 pub const STALE_AFTER: Duration = Duration::from_secs(5);
@@ -205,6 +205,7 @@ pub struct TrafficTarget {
     pub climb: Option<ClimbEstimates>,
     pub traffic_type: TrafficType,
     pub track: Option<Angle>,
+    pub ground_speed: Option<Speed>,
     pub alarm_level: TrafficAlarmLevel,
     pub stale: bool,
 }
@@ -475,6 +476,7 @@ impl TrafficState {
             climb: climb.or(Some(ClimbEstimates::from_reported(report.climb))),
             traffic_type,
             track: Some(report.track.normalized()),
+            ground_speed: None,
             alarm_level: TrafficAlarmLevel::None,
             stale: false,
         };
@@ -672,7 +674,7 @@ impl FlarmBroadcastIdentity {
     }
 }
 
-/// The origin of the position, altitude, track, and climb of a target.
+/// The origin of the position, altitude, track, ground speed, and climb of a target.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
@@ -702,6 +704,10 @@ pub struct PublishedTrafficTarget {
     pub climb: Option<ClimbEstimates>,
     pub traffic_type: TrafficType,
     pub track_degrees: Option<f64>,
+    /// The ground speed in the last report, or `None` if the report does not contain it.
+    ///
+    /// OGN reports never contain it. A stale target keeps its last value.
+    pub ground_speed_meters_per_second: Option<f64>,
     pub alarm_level: TrafficAlarmLevel,
     pub stale: bool,
     /// Whether the position is at least 60 seconds old. An old target is also stale.
@@ -750,6 +756,7 @@ impl From<TrafficTarget> for PublishedTrafficTarget {
             climb: target.climb,
             traffic_type: target.traffic_type,
             track_degrees: target.track.map(Angle::as_degrees),
+            ground_speed_meters_per_second: target.ground_speed.map(Speed::as_meters_per_second),
             alarm_level: target.alarm_level,
             stale: target.stale,
             old: false,
@@ -825,6 +832,7 @@ pub fn target_from_pflaa(
         climb: None,
         traffic_type: pflaa.aircraft_type.into(),
         track: pflaa.track,
+        ground_speed: pflaa.ground_speed,
         alarm_level: pflaa.alarm_level.into(),
         stale: false,
     })

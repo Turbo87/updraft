@@ -15,6 +15,7 @@
   "height_above_ground_label": "Above ground",
   "last_height_above_ground_label": "Above ground then",
   "climb_label": "Climb",
+  "ground_speed_label": "Ground speed",
   "distance_label": "Distance",
   "bearing_label": "Bearing",
   "speed_label": "Speed",

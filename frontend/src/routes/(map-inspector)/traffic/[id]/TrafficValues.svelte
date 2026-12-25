@@ -11,7 +11,7 @@ The values of a traffic target in two columns. An unknown value has no cell.
   import { trafficClimb } from '#lib/map/traffic.js';
   import { m } from '#lib/paraglide/messages.js';
   import { formatClimb } from '#lib/quantity.js';
-  import { formatAltitude } from '#lib/units.js';
+  import { convertSpeed, formatAltitude } from '#lib/units.js';
 
   type Props = {
     target: PublishedTrafficTarget;
@@ -56,8 +56,15 @@ The values of a traffic target in two columns. An unknown value has no cell.
     return { label: m.climb_label(), text, unit: units.verticalSpeed };
   });
 
+  const groundSpeed = $derived.by((): Value | undefined => {
+    let speed = stale ? null : target.groundSpeedMetersPerSecond;
+    if (speed === null) return undefined;
+    let text = convertSpeed(speed, units.speed).toFixed(0);
+    return { label: m.ground_speed_label(), text, unit: units.speed };
+  });
+
   const values = $derived(
-    [altitude, heightAboveGround, climb].filter((value) => value !== undefined),
+    [altitude, heightAboveGround, climb, groundSpeed].filter((value) => value !== undefined),
   );
 </script>
 

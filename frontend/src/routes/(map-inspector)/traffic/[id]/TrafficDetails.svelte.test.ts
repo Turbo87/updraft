@@ -21,6 +21,7 @@ const target = trafficTarget('ABC123', {
   identity: { frequency: '123.450' },
   altitudeMslMeters: 1180,
   climb: { average20s: 2, average30s: 0, normalizedEma: -1, smoothed20s: 1 },
+  groundSpeedMetersPerSecond: 30,
 });
 
 function createStore(...targets: PublishedTrafficTarget[]): TrafficStore {
@@ -61,6 +62,7 @@ it('shows the frequency, the values, the receiver, and the ID', async () => {
     Altitude: '1180 m MSL',
     'Above ground': '910 m',
     Climb: '+2.0 m/s',
+    'Ground speed': '108 km/h',
     'Received by': 'FLARM',
     ID: 'ABC123',
   });
@@ -95,7 +97,20 @@ it('shows the climb with the selected method and unit', async () => {
   expect(readValues()).toMatchObject({ Altitude: '3871 ft MSL', Climb: '−197 ft/min' });
 });
 
-it('updates the values and hides the climb of a stale target', async () => {
+it('shows the ground speed in the selected unit', async () => {
+  await renderDetails({ units: { ...metricUnits, speed: 'kt' } });
+
+  expect(readValues()['Ground speed']).toBe('58 kt');
+});
+
+it('shows a ground speed of zero', async () => {
+  let landed = { ...target, groundSpeedMetersPerSecond: 0 };
+  await renderDetails({ traffic: createStore(landed) });
+
+  expect(readValues()['Ground speed']).toBe('0 km/h');
+});
+
+it('updates the values and hides the climb and the ground speed of a stale target', async () => {
   let traffic = createStore(target);
   await renderDetails({ traffic });
 
@@ -107,6 +122,7 @@ it('updates the values and hides the climb of a stale target', async () => {
     'Above ground': '930 m',
   });
   expect(readValues()).not.toHaveProperty('Climb');
+  expect(readValues()).not.toHaveProperty('Ground speed');
 });
 
 it('keeps the last values of a target that leaves the traffic', async () => {

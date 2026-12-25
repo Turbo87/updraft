@@ -14,6 +14,7 @@
     identity: { frequency: '123.450' },
     altitudeMslMeters: 1350,
     climb: { average20s: 2.1, average30s: 0, normalizedEma: -0.5, smoothed20s: 1.5 },
+    groundSpeedMetersPerSecond: 30,
   });
 
   function createTrafficStore(...targets: PublishedTrafficTarget[]): TrafficStore {
@@ -75,7 +76,7 @@
       docs: {
         description: {
           component:
-            'The traffic details show the altitude of the last 10 minutes, the frequency, the values, the receiver, the ID, and the switch for the own aircraft. An unknown value has no cell. A stale or unavailable target has no climb, and its other values have the stale color. When the position is 60 seconds old, the labels say that the values are the last ones.',
+            'The traffic details show the altitude of the last 10 minutes, the frequency, the values, the receiver, the ID, and the switch for the own aircraft. An unknown value has no cell. A stale or unavailable target has no climb and no ground speed, and its other values have the stale color. When the position is 60 seconds old, the labels say that the values are the last ones.',
         },
       },
     },
@@ -86,12 +87,26 @@
 <Story name="Without altitude history" />
 <Story
   name="Without data"
-  args={targetArgs({ ...target, identity: {}, altitudeMslMeters: null, climb: undefined })}
+  args={targetArgs({
+    ...target,
+    identity: {},
+    altitudeMslMeters: null,
+    climb: undefined,
+    groundSpeedMetersPerSecond: null,
+  })}
 />
 <Story name="Sinking" args={{ climbAverageMethod: 'normalizedEma' }} />
 <Story name="Without terrain data" args={{ client: createClient(null) }} />
 <Story name="Below the terrain" args={{ client: createClient(1380) }} />
-<Story name="OGN target" args={targetArgs({ ...target, source: 'ogn', positionAgeSeconds: 14 })} />
+<Story
+  name="OGN target"
+  args={targetArgs({
+    ...target,
+    source: 'ogn',
+    groundSpeedMetersPerSecond: null,
+    positionAgeSeconds: 14,
+  })}
+/>
 <Story name="Stale target" args={targetArgs({ ...target, stale: true, positionAgeSeconds: 12 })} />
 <Story
   name="Old target"

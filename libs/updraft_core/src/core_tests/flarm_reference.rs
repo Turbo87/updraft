@@ -460,7 +460,7 @@ fn flarm_display_track_uses_reported_track_for_small_steps_and_old_positions() {
 }
 
 #[test]
-fn flarm_keeps_first_position_per_gps_epoch_but_refreshes_alarm_and_age() {
+fn flarm_keeps_first_position_per_gps_epoch_but_refreshes_speed_alarm_and_age() {
     let (mut core, device) = core_with_external_device();
     core.apply(
         Bytes::new(device, [FIX, CYCLE, NEXT_FIX, TARGET].concat()),
@@ -468,12 +468,13 @@ fn flarm_keeps_first_position_per_gps_epoch_but_refreshes_alarm_and_age() {
     );
     let first = position(&core);
     let track = traffic_snapshot(&core)[0].track_degrees;
-    let revised = b"$PFLAA,3,40,0,0,1,ABC123,180,0,0,0,1,0,0\r\n";
+    let revised = b"$PFLAA,3,40,0,0,1,ABC123,180,0,30,0,1,0,0\r\n";
     core.apply(Bytes::new(device, [CYCLE, revised].concat()), at(1_000));
     assert_eq!(position(&core), first);
     let target = &traffic_snapshot(&core)[0];
     assert_eq!(target.track_degrees, track);
     assert_eq!(target.position_time_milliseconds, 0);
+    assert_some_eq!(target.ground_speed_meters_per_second, 30.);
     assert_eq!(target.alarm_level, TrafficAlarmLevel::Urgent);
     core.apply(Tick, at(5_000));
     assert!(!traffic_snapshot(&core)[0].stale);

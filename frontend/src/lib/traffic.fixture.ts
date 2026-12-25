@@ -13,6 +13,7 @@ export function trafficTarget(
     altitudeSourceChanges: 0,
     trafficType: 'glider',
     trackDegrees: 270,
+    groundSpeedMetersPerSecond: null,
     alarmLevel: 'none',
     stale: false,
     old: false,

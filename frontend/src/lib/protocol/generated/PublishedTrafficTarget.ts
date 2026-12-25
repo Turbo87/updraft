@@ -14,7 +14,13 @@ export type PublishedTrafficTarget = { identity: TrafficIdentity, id: string, so
  * another ownship altitude. Each altitude from an outdated ownship altitude is also a change.
  * The difference between two altitudes with different counts is not a climb.
  */
-altitudeSourceChanges: number, climb?: ClimbEstimates, trafficType: TrafficType, trackDegrees: number | null, alarmLevel: TrafficAlarmLevel, stale: boolean, 
+altitudeSourceChanges: number, climb?: ClimbEstimates, trafficType: TrafficType, trackDegrees: number | null, 
+/**
+ * The ground speed in the last report, or `None` if the report does not contain it.
+ *
+ * OGN reports never contain it. A stale target keeps its last value.
+ */
+groundSpeedMetersPerSecond: number | null, alarmLevel: TrafficAlarmLevel, stale: boolean, 
 /**
  * Whether the position is at least 60 seconds old. An old target is also stale.
  */

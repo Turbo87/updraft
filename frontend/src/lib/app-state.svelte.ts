@@ -146,7 +146,8 @@ export class AppState {
     if (newMode) {
       if (this.modeNumber > 0) this.mapState.startFollow();
       this.modeNumber++;
-      this.taskEditor.reset();
+      let replay = topics.some((topic) => topic.topic === 'replay' && topic.value !== null);
+      this.taskEditor.changeMode({ replay });
     }
     for (let topic of topics) this.#applyTopic(topic);
     if (newMode) void this.replay.loadProfile();

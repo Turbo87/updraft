@@ -225,6 +225,11 @@ them. Each command contains the complete points. The editor therefore sends the 
 after the core has replied to the last one and published its result. A drag in the list of the points
 is a preview in `TaskEditor`, and only the drop sends a command.
 
+`TaskEditor` also has the undo steps, and the core does not know them. Each step has the complete
+points, so an undo is a normal command with earlier points and their old IDs. Normal mode and each
+replay have their own steps. After a rejected command, the steps are those from after the last command
+that the core accepted.
+
 Each command that uses the core names the mode that the pilot saw. The shell
 rejects a command for a mode that has ended.
 

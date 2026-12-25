@@ -203,17 +203,171 @@ it('shows the task of the core again after a rejected command', async () => {
   expect(sent()).toEqual([[1], [0]]);
 });
 
-it('drops the edits and ignores the last reply after a reset', async () => {
+it('drops the edits and ignores a late rejection in a new mode', async () => {
   let { editor, publish, reply, sent, shown } = setup(0, 1);
 
   editor.remove(point(0));
   editor.remove(point(1));
   editor.previewMove(point(1), 0);
-  editor.reset();
+  editor.changeMode({ replay: true });
   publish(5, 6);
   await reply(new Error('rejected'));
 
   expect(editor.failed).toBe(false);
   expect(shown()).toEqual([5, 6]);
   expect(sent()).toEqual([[1]]);
+});
+
+it('undoes and redoes each type of edit as one step', () => {
+  let { editor, sent, shown } = setup(0, 1, 2);
+  expect(editor.canUndo).toBe(false);
+  let states = [shown()];
+  for (let edit of [
+    () => editor.add(waypoint('Point 3')),
+    () => editor.move(point(3), 0),
+    () => editor.remove(point(1)),
+    () => editor.reverse(),
+    () => editor.stop(),
+  ]) {
+    edit();
+    states.push(shown());
+  }
+  expect(states).toEqual([[0, 1, 2], [0, 1, 2, 3], [3, 0, 1, 2], [3, 0, 2], [2, 0, 3], []]);
+  expect(editor.canRedo).toBe(false);
+
+  for (let state of states.toReversed().slice(1)) {
+    editor.undo();
+    expect(shown()).toEqual(state);
+  }
+  expect(editor.canUndo).toBe(false);
+  editor.undo();
+  expect(shown()).toEqual([0, 1, 2]);
+
+  for (let state of states.slice(1)) {
+    editor.redo();
+    expect(shown()).toEqual(state);
+  }
+  expect(editor.canRedo).toBe(false);
+  editor.redo();
+  expect(shown()).toEqual([]);
+  // The other commands wait for the first one.
+  expect(sent()).toEqual([[0, 1, 2, 3]]);
+});
+
+it('keeps the steps after the core published the edits', async () => {
+  let { editor, publish, reply, sent, shown } = setup(0, 1);
+
+  editor.remove(point(0));
+  await reply();
+  publish(1);
+  editor.undo();
+  await reply();
+  publish(0, 1);
+
+  expect(editor.canUndo).toBe(false);
+  expect(editor.canRedo).toBe(true);
+  editor.redo();
+  expect(shown()).toEqual([1]);
+  expect(sent()).toEqual([[1], [0, 1], [1]]);
+});
+
+it('drops the undone steps with a new edit, but not with a new next point', () => {
+  let { editor } = setup(0, 1, 2);
+
+  editor.remove(point(0));
+  editor.undo();
+  editor.select(point(1));
+  expect(editor.canRedo).toBe(true);
+  editor.reverse();
+  expect(editor.canRedo).toBe(false);
+});
+
+it('gives a new ID to a point after the undo of another new point', () => {
+  let { editor, shown } = setup(0, 1);
+
+  editor.add(waypoint('Point 2'));
+  editor.undo();
+  editor.add(waypoint('Point 3'));
+  expect(shown()).toEqual([0, 1, 3]);
+});
+
+it('removes only the preview with an undo', () => {
+  let { editor, shown } = setup(0, 1, 2);
+
+  editor.remove(point(2));
+  editor.previewMove(point(0), 1);
+  editor.undo();
+  expect(editor.previewing).toBe(false);
+  expect(shown()).toEqual([0, 1]);
+
+  editor.previewMove(point(0), 1);
+  editor.move(point(0), 1);
+  editor.undo();
+  expect(shown()).toEqual([0, 1]);
+  editor.undo();
+  expect(shown()).toEqual([0, 1, 2]);
+});
+
+it('returns to the steps of the last accepted edit after a rejected command', async () => {
+  vi.spyOn(console, 'warn').mockImplementation(() => {});
+  let { editor, publish, reply, shown } = setup(0, 1, 2);
+
+  editor.remove(point(0));
+  await reply();
+  publish(1, 2);
+  editor.undo();
+  editor.redo();
+  editor.reverse();
+  await reply(new Error('rejected'));
+
+  expect(shown()).toEqual([1, 2]);
+  expect(editor.canRedo).toBe(false);
+  editor.undo();
+  expect(shown()).toEqual([0, 1, 2]);
+  expect(editor.canUndo).toBe(false);
+});
+
+it('has separate steps for each replay and keeps the steps of normal mode', async () => {
+  let { editor, publish, reply, shown } = setup(0, 1, 2);
+
+  editor.remove(point(2));
+  editor.remove(point(1));
+  editor.changeMode({ replay: true });
+  publish(0, 1, 2);
+  // The core of normal mode gets the first command, but not the second one.
+  await reply();
+  expect(editor.canUndo).toBe(false);
+  editor.remove(point(0));
+  expect(editor.canUndo).toBe(true);
+  await reply();
+  publish(1, 2);
+
+  editor.changeMode({ replay: true });
+  publish(0, 1);
+  expect(editor.canUndo).toBe(false);
+
+  editor.changeMode({ replay: false });
+  publish(0, 1);
+  editor.undo();
+  expect(shown()).toEqual([0, 1, 2]);
+  expect(editor.canUndo).toBe(false);
+});
+
+it('names the last change until the core rejects a command or the mode changes', async () => {
+  vi.spyOn(console, 'warn').mockImplementation(() => {});
+  let { editor, reply } = setup(0, 1);
+  expect(editor.lastChange).toBeNull();
+
+  editor.reverse();
+  expect(editor.lastChange).toEqual({ change: 'reverse', by: 'edit' });
+  editor.undo();
+  expect(editor.lastChange).toEqual({ change: 'reverse', by: 'undo' });
+  editor.redo();
+  expect(editor.lastChange).toEqual({ change: 'reverse', by: 'redo' });
+  await reply(new Error('rejected'));
+  expect(editor.lastChange).toBeNull();
+
+  editor.remove(point(0));
+  editor.changeMode({ replay: true });
+  expect(editor.lastChange).toBeNull();
 });

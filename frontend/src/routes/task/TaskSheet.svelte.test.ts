@@ -227,7 +227,7 @@ describe('drag of a handle', () => {
       pointer('pointerdown', handle, y);
       pointer('pointermove', window, end);
       await expect.poll(ids).toEqual([1, 2, 0]);
-      taskEditor.reset();
+      taskEditor.changeMode({ replay: true });
       pointer('pointerup', window, end);
       expect(ids()).toEqual([0, 1, 2]);
       expect(sent()).toBe(0);

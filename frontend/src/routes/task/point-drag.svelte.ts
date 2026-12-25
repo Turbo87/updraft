@@ -44,8 +44,8 @@ type Drag = {
  *
  * The row follows the finger, and `TaskEditor` shows each new order as a preview. The drop changes
  * the task. A second finger, a change of the screen size, the loss of the window focus, a system
- * gesture, and a reset of the editor cancel the drag. The list then has its old order and its old
- * scroll position again.
+ * gesture, an undo, a rejected command, and a new mode cancel the drag. The list then has its old
+ * order and its old scroll position again.
  */
 export class PointDrag {
   /** The ID of the dragged point, or `null` without a drag. */
@@ -152,7 +152,7 @@ export class PointDrag {
 
   #update = (now: number): void => {
     if (!this.#drag) return;
-    // A reset of the editor drops the preview.
+    // An undo, a rejected command, or a new mode drops the preview.
     if (!this.#options.taskEditor().previewing) {
       this.#cancel();
       return;

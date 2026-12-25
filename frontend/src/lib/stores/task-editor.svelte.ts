@@ -6,24 +6,57 @@ import type { TaskPoint } from '#lib/protocol/generated/TaskPoint.js';
 import type { Topic } from '#lib/protocol/generated/Topic.js';
 import type { NavigationStore } from './navigation.svelte';
 
+export type TaskChange = 'add' | 'remove' | 'move' | 'reverse' | 'stop';
+/** A change of the task, with the points that the undo or the redo of this change brings back. */
+type Step = { change: TaskChange; points: TaskPoint[] };
+/** The steps that the pilot can undo and redo. The next one is the last of each list. */
+type Steps = { undo: Step[]; redo: Step[] };
+
+/** The steps of one mode after the last command that its core accepted. */
+class AcceptedSteps {
+  current = $state.raw<Steps>({ undo: [], redo: [] });
+}
+
+type QueuedCommand = {
+  command: TaskCommand;
+  /** The steps after this command. */
+  steps: Steps;
+  /** Gets `steps` when the core accepts the command. */
+  accepted: AcceptedSteps;
+  replied: boolean;
+};
+
 /**
- * Changes the task, also when the pilot is faster than the core.
+ * Changes the task, also when the pilot is faster than the core, and can undo each change.
  *
  * Each edit applies at once to a copy of the points. The commands wait in a queue, because each
  * one contains the complete points and the shell does not keep the order of parallel commands.
+ *
+ * An undo and a redo are edits too. They send the points from before or after the change with their
+ * old IDs. The steps last as long as the page.
  */
 export class TaskEditor {
   /** Whether the core rejected a command. The next edit clears this. */
   failed = $state(false);
 
-  /** The points with the edits that the core has not published yet, or `null` without such edits. */
-  #copy = $state.raw<Pick<Task, 'points' | 'nextId'> | null>(null);
+  /**
+   * The last change of the points and how the pilot made it. It is `null` before the first one, after
+   * a rejected command, and in a new mode.
+   */
+  lastChange = $state.raw<{ change: TaskChange; by: 'edit' | 'undo' | 'redo' } | null>(null);
+
+  /** The task with the edits that the core has not published yet, or `null` without such edits. */
+  #copy = $state.raw<(Pick<Task, 'points' | 'nextId'> & { steps: Steps }) | null>(null);
   /** The points during a move that the pilot has not finished, or `null` without such a move. */
   #preview = $state.raw<TaskPoint[] | null>(null);
   /** The commands that wait for `#sent`. */
-  #queue: TaskCommand[] = [];
+  #queue: QueuedCommand[] = [];
   /** The last command, until the core has replied and published its result. */
-  #sent: { command: TaskCommand; replied: boolean } | null = null;
+  #sent: QueuedCommand | null = null;
+
+  #normalSteps = new AcceptedSteps();
+  /** The steps of the shown mode. */
+  #acceptedSteps = $state.raw(this.#normalSteps);
 
   constructor(
     private client: Pick<UpdraftClient, 'changeTask'>,
@@ -40,24 +73,42 @@ export class TaskEditor {
     return this.#preview !== null;
   }
 
+  /** Whether there is a step to undo or to redo. */
+  get hasSteps(): boolean {
+    return this.canUndo || this.canRedo;
+  }
+
+  /** Whether `undo()` has a step. A preview does not count. */
+  get canUndo(): boolean {
+    return this.#steps.undo.length > 0;
+  }
+
+  get canRedo(): boolean {
+    return this.#steps.redo.length > 0;
+  }
+
   get #task(): Pick<Task, 'points' | 'nextId'> {
     return this.#copy ?? this.navigation.task;
+  }
+
+  get #steps(): Steps {
+    return this.#copy?.steps ?? this.#acceptedSteps.current;
   }
 
   /** Adds a point at the end of the task. */
   add(target: NavigationTarget): void {
     let { points, nextId } = this.#task;
-    this.#setPoints([...points, { id: nextId, target }], nextId + 1);
+    this.#edit('add', [...points, { id: nextId, target }], nextId + 1);
   }
 
   /** Moves a point to `index`, which counts from 0 in the points after the move. */
   move(point: TaskPoint, index: number): void {
-    this.#setPoints(this.#moved(point, index));
+    this.#edit('move', this.#moved(point, index));
   }
 
   /**
    * Shows the points as `move()` does, but sends no command. The preview ends with the next edit,
-   * `cancelPreview()`, or `reset()`.
+   * `cancelPreview()`, `undo()`, a rejected command, or a new mode.
    */
   previewMove(point: TaskPoint, index: number): void {
     this.#preview = this.#moved(point, index);
@@ -70,11 +121,11 @@ export class TaskEditor {
 
   /** Reverses the order of all points. */
   reverse(): void {
-    this.#setPoints(this.#task.points.toReversed());
+    this.#edit('reverse', this.#task.points.toReversed());
   }
 
   remove(point: TaskPoint): void {
-    this.#setPoints(this.#without(point));
+    this.#edit('remove', this.#without(point));
   }
 
   /** Makes a point the target of the task, and the task the primary navigation target. */
@@ -84,24 +135,54 @@ export class TaskEditor {
 
   /** Removes all points. */
   stop(): void {
-    this.#setPoints([]);
+    this.#edit('stop', []);
+  }
+
+  /** Ends the preview, or takes back the last change when there is no preview. */
+  undo(): void {
+    let { undo, redo } = this.#steps;
+    let step = undo.at(-1);
+    if (this.previewing) this.cancelPreview();
+    else if (step) {
+      let undone = { change: step.change, points: this.#task.points };
+      this.#setPoints(step.points, { undo: undo.slice(0, -1), redo: [...redo, undone] });
+      this.lastChange = { change: step.change, by: 'undo' };
+    }
+  }
+
+  /** Makes the last undone change again. This also ends the preview. */
+  redo(): void {
+    let { undo, redo } = this.#steps;
+    let step = redo.at(-1);
+    if (!step) return;
+    let redone = { change: step.change, points: this.#task.points };
+    this.#setPoints(step.points, { undo: [...undo, redone], redo: redo.slice(0, -1) });
+    this.lastChange = { change: step.change, by: 'redo' };
   }
 
   /**
-   * Drops the preview and all edits that the core has not confirmed. Their commands must not reach
-   * another mode.
+   * Prepares the editor for the task of another mode. Call this before the topics of this mode.
+   *
+   * This drops the preview and all edits that wait for the core, because their commands must not
+   * reach another mode. Each replay starts without steps. Normal mode gets its own steps back.
    */
-  reset(): void {
-    this.failed = false;
-    this.#preview = null;
-    this.#copy = null;
-    this.#queue = [];
-    this.#sent = null;
+  changeMode({ replay }: { replay: boolean }): void {
+    this.#dropEdits();
+    this.#acceptedSteps = replay ? new AcceptedSteps() : this.#normalSteps;
   }
 
   /** Continues with the next command. The navigation store must have the topic already. */
   apply(topic: Topic): void {
     if (topic.topic === 'task') this.#continue();
+  }
+
+  #dropEdits(): void {
+    this.failed = false;
+    this.lastChange = null;
+    this.#preview = null;
+    this.#copy = null;
+    this.#queue = [];
+    this.#sent = null;
   }
 
   #without(point: TaskPoint): TaskPoint[] {
@@ -112,36 +193,44 @@ export class TaskEditor {
     return this.#without(point).toSpliced(index, 0, point);
   }
 
-  #setPoints(points: TaskPoint[], nextId = this.#task.nextId): void {
-    this.#copy = { points, nextId };
+  #edit(change: TaskChange, points: TaskPoint[], nextId?: number): void {
+    let undo = [...this.#steps.undo, { change, points: this.#task.points }];
+    this.#setPoints(points, { undo, redo: [] }, nextId);
+    this.lastChange = { change, by: 'edit' };
+  }
+
+  #setPoints(points: TaskPoint[], steps: Steps, nextId = this.#task.nextId): void {
+    this.#copy = { points, nextId, steps };
     this.#send({ type: 'setPoints', points });
   }
 
   #send(command: TaskCommand): void {
     this.failed = false;
     this.#preview = null;
-    this.#queue.push(command);
+    let accepted = this.#acceptedSteps;
+    this.#queue.push({ command, steps: this.#steps, accepted, replied: false });
     if (!this.#sent) void this.#sendNext();
   }
 
   async #sendNext(): Promise<void> {
-    let command = this.#queue.shift();
-    if (!command) {
+    let sent = this.#queue.shift();
+    if (!sent) {
       this.#sent = null;
       this.#copy = null;
       return;
     }
-    let sent = { command, replied: false };
     this.#sent = sent;
     try {
-      await this.client.changeTask(command);
+      await this.client.changeTask(sent.command);
     } catch (error) {
       if (this.#sent !== sent) return;
       console.warn('The task change was rejected', error);
-      this.reset();
+      this.#dropEdits();
       this.failed = true;
       return;
     }
+    // This also counts after a change of the mode, because the core of the old mode has the edit.
+    sent.accepted.current = sent.steps;
     sent.replied = true;
     if (this.#sent === sent) this.#continue();
   }

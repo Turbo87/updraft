@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 
+import { applyLocaleSetting } from './i18n.svelte.js';
 import {
   convertAltitude,
   convertDistance,
@@ -40,15 +41,23 @@ describe('convertVerticalSpeed', () => {
 });
 
 describe('formatDistance()', () => {
+  afterEach(() => applyLocaleSetting('en'));
+
   it.each([
     [0, 'km', '0.0'],
-    [9_940, 'km', '9.9'],
-    [9_960, 'km', '10'],
+    [9_949, 'km', '9.9'],
+    [9_950, 'km', '10'],
     [12_400, 'km', '12'],
     [152_600, 'km', '153'],
+    [1_130_000, 'km', '1130'],
     [18_520, 'nm', '10'],
     [12_400, 'nm', '6.7'],
   ] as const)('formats %d m in %s as %s', (meters, unit, expected) => {
     expect(formatDistance(meters, unit)).toBe(expected);
+  });
+
+  it('uses the decimal comma of the language', () => {
+    applyLocaleSetting('de');
+    expect(formatDistance(8_400, 'km')).toBe('8,4');
   });
 });

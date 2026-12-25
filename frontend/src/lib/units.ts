@@ -3,6 +3,8 @@ import type { DistanceUnit } from '#lib/protocol/generated/DistanceUnit.js';
 import type { SpeedUnit } from '#lib/protocol/generated/SpeedUnit.js';
 import type { VerticalSpeedUnit } from '#lib/protocol/generated/VerticalSpeedUnit.js';
 
+import { getLocale } from './paraglide/runtime.js';
+
 export type { AltitudeUnit, DistanceUnit, SpeedUnit, VerticalSpeedUnit };
 
 const metersPerFoot = 0.3048;
@@ -37,12 +39,17 @@ export function convertDistance(meters: number, unit: DistanceUnit): number {
 }
 
 /**
- * Formats a distance in the selected unit, without the unit itself. Distances of 10 or more have no
- * decimal, so that they fit on narrow screens.
+ * Formats a distance in the selected unit and the format of the current locale, without the unit
+ * itself. Distances that round to 10 or more have no decimal, so that they fit on narrow screens.
  */
 export function formatDistance(meters: number, unit: DistanceUnit): string {
   let distance = convertDistance(meters, unit);
-  return Number(distance.toFixed(1)) >= 10 ? distance.toFixed(0) : distance.toFixed(1);
+  let decimals = distance < 9.95 ? 1 : 0;
+  return new Intl.NumberFormat(getLocale(), {
+    minimumFractionDigits: decimals,
+    maximumFractionDigits: decimals,
+    useGrouping: false,
+  }).format(distance);
 }
 
 export function convertSpeed(metersPerSecond: number, unit: SpeedUnit): number {

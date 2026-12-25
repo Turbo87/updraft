@@ -77,12 +77,7 @@ its handle changes the order.
           class={['row', { dragged }]}
           style:transform={dragged ? `translateY(${drag.offset}px)` : null}
         >
-          <!-- The end of the search moves the rows, so it must not happen before the click. -->
-          <button
-            type="button"
-            onmousedown={(event) => event.preventDefault()}
-            onclick={() => onSelect(point.id)}
-          >
+          <button type="button" onclick={() => onSelect(point.id)}>
             <PointBadge {index} count={points.length} />
             <span class="text">
               <span class="sr-only">{pointRole(index, points.length)}</span>
@@ -103,7 +98,6 @@ its handle changes the order.
               class="handle"
               aria-hidden="true"
               onpointerdowncapture={(event) => drag.start(event, index)}
-              onmousedown={(event) => event.preventDefault()}
             >
               <span class="i-mdi-drag-horizontal-variant"></span>
             </span>

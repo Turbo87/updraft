@@ -1,10 +1,11 @@
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import type { GpsInstruments } from '#lib/protocol/generated/GpsInstruments';
 import type { TaskPoint } from '#lib/protocol/generated/TaskPoint';
 import type { TestApp } from './app';
 
 import { expect } from '@playwright/test';
 
+import { waypointsFixture } from '../../frontend/src/lib/map/waypoint.fixture';
 import { pinnedTarget, test } from './app';
 
 const PORTRAIT = { width: 390, height: 844 };
@@ -41,6 +42,26 @@ function taskSheet(page: Page) {
 
 function pointSheet(page: Page) {
   return page.getByRole('region', { name: 'Task point', exact: true });
+}
+
+function searchSheet(page: Page) {
+  return page.getByRole('region', { name: 'Add by name', exact: true });
+}
+
+/** Opens the editor with a waypoint file, which has `Point 0` to `Point 2` near the ownship. */
+async function openEditorWithWaypoints(page: Page, app: TestApp, points: TaskPoint[]) {
+  await page.addInitScript((data) => {
+    window.__updraftTestWaypointData = data;
+  }, waypointsFixture);
+  await openEditor(page, app, points);
+  let source = { type: 'active' as const, sourceName: 'local.cup', waypointCount: 3, warnings: [] };
+  await app.emit({ topic: 'waypoints', value: { generation: 1, sources: [source] } });
+}
+
+/** Opens the search from the list of a task with at least two points. */
+async function openSearch(page: Page) {
+  await taskSheet(page).getByRole('button', { name: 'Add by name' }).click();
+  await expect(searchSheet(page).getByRole('listitem')).toHaveCount(3);
 }
 
 /** Opens the details of the point in this row, which counts from 0. */
@@ -224,9 +245,8 @@ for (let { name, viewport, sheetMargin, heightWithKeyboard } of [
       await expectInFreeMapArea(page, LARGE_TASK);
       await emitTask(app, LARGE_TASK);
 
-      // The search gives a bottom sheet its full height, so that it covers the map.
-      await taskSheet(page).getByRole('searchbox', { name: 'Find a waypoint' }).focus();
       let inSheet = name === 'portrait' ? 1 : 0;
+      if (inSheet) await page.getByRole('button', { name: 'Resize panel' }).click();
       await expect(taskSheet(page).getByRole('button', { name: 'Redo' })).toHaveCount(inSheet);
       await redo.click();
       await expect(taskSheet(page).getByRole('listitem')).toHaveCount(2);
@@ -302,26 +322,33 @@ for (let { name, viewport, sheetMargin, heightWithKeyboard } of [
       });
     });
 
-    test('keeps the search above the on-screen keyboard', async ({ page, app }) => {
-      await openEditor(page, app, LARGE_TASK);
-      let sheet = taskSheet(page);
-      let sheetHeight = async () => (await sheet.boundingBox())!.height;
-      let stop = sheet.getByRole('button', { name: 'Stop task' });
-      await expect(stop).toBeVisible();
+    test('adds a point by its name and returns to the list', async ({ page, app }) => {
+      await openEditorWithWaypoints(page, app, LARGE_TASK);
+      let bounds = await taskSheet(page).boundingBox();
+      await openSearch(page);
+      let sheet = searchSheet(page);
       let search = sheet.getByRole('searchbox', { name: 'Find a waypoint' });
-      await search.focus();
+      await expect(search).toBeFocused();
+      let sheetHeight = async () => (await sheet.boundingBox())!.height;
       await expect.poll(sheetHeight).toBe(viewport.height - sheetMargin);
-      await expect(stop).toBeHidden();
 
-      // Without matches, the list is short. The field must not move when the sheet becomes lower.
-      let height = heightWithKeyboard;
-      await page.setViewportSize({ ...viewport, height });
-      await expect.poll(sheetHeight).toBe(height - sheetMargin);
+      // The on-screen keyboard makes the page lower.
+      await page.setViewportSize({ ...viewport, height: heightWithKeyboard });
+      await expect.poll(sheetHeight).toBe(heightWithKeyboard - sheetMargin);
+      await search.fill('1 point');
       await expect(search).toBeInViewport({ ratio: 1 });
-
-      // Android closes the keyboard without a change of the focus.
+      let result = sheet.getByRole('button', { name: 'Point 1' });
+      await expect(result).toBeInViewport({ ratio: 1 });
+      await result.click();
       await page.setViewportSize(viewport);
-      await expect(stop).toBeVisible();
+
+      let target = { ...point(1, 50.823, 6.191).target };
+      expect(await app.navigationCommands()).toEqual([
+        ['changeTask', { type: 'setPoints', points: [...LARGE_TASK, { id: 9, target }] }],
+      ]);
+      await expect(taskSheet(page).getByRole('listitem')).toHaveCount(4);
+      await expect.poll(() => taskSheet(page).boundingBox()).toEqual(bounds);
+      await expect(page.getByRole('status')).toHaveText('Point added');
     });
   });
 }
@@ -469,15 +496,74 @@ test('keeps the scroll position of the list behind the details', async ({ page, 
   await expect(row).toBeInViewport({ ratio: 1 });
 });
 
-test('opens the details with a tap that ends the search', async ({ page, app }) => {
-  await openEditor(page, app, LARGE_TASK);
-  await taskSheet(page).getByRole('searchbox', { name: 'Find a waypoint' }).fill('no match');
+test('ignores the second tap of a double tap that opens or closes the search', async ({
+  page,
+  app,
+}) => {
+  await openEditorWithWaypoints(page, app, LARGE_TASK);
+  await page.getByRole('button', { name: 'Resize panel' }).click();
   await expect.poll(async () => (await taskSheet(page).boundingBox())!.height).toBe(820);
-  // The end of the search makes the list shorter, so it scrolls to its top.
-  let row = taskSheet(page).getByRole('listitem').nth(2).getByRole('button');
-  await row.scrollIntoViewIfNeeded();
-  await row.click();
-  await expect(pointSheet(page)).toBeVisible();
+  let doubleClick = async (locator: Locator) => {
+    let { x, y } = (await locator.boundingBox())!;
+    await page.mouse.click(x + 100, y + 20);
+    await page.waitForTimeout(150);
+    await page.mouse.click(x + 100, y + 20);
+    await page.waitForTimeout(600);
+  };
+  await doubleClick(taskSheet(page).getByRole('button', { name: 'Add by name' }));
+  await expect(searchSheet(page)).toBeVisible();
+  expect(await app.navigationCommands()).toEqual([]);
+
+  await doubleClick(searchSheet(page).getByRole('button', { name: 'Point 0' }));
+  await expect(taskSheet(page).getByRole('listitem')).toHaveCount(4);
+  expect(await app.navigationCommands()).toHaveLength(1);
+});
+
+test('Back closes the search first, and Close also closes the editor', async ({ page, app }) => {
+  await openEditorWithWaypoints(page, app, LARGE_TASK);
+  await openSearch(page);
+  await page.goBack();
+  await expect(taskSheet(page)).toBeVisible();
+  await expect(page).toHaveURL((url) => url.pathname === '/task');
+
+  // A second tap at the same place has no effect for a moment.
+  await page.waitForTimeout(600);
+  await openSearch(page);
+  await page.getByRole('button', { name: 'Back to map' }).click();
+  await expect(page).toHaveURL((url) => url.pathname === '/');
+  expect(await app.navigationCommands()).toEqual([]);
+});
+
+test('keeps the camera while the search covers the map', async ({ page, app }) => {
+  let warnings: string[] = [];
+  page.on('console', (message) => {
+    if (message.text().includes('Map cannot fit')) warnings.push(message.text());
+  });
+  await openEditorWithWaypoints(page, app, LARGE_TASK);
+  await openSearch(page);
+  await waitForCamera(page);
+  let { center, zoom } = await camera(page);
+  await page.setViewportSize({ ...PORTRAIT, height: 500 });
+  await waitForCamera(page);
+  let withKeyboard = await camera(page);
+  expect(withKeyboard.center).toEqual(center);
+  expect(withKeyboard.zoom).toBe(zoom);
+
+  await searchSheet(page).getByRole('button', { name: 'Point 0' }).click();
+  await page.setViewportSize(PORTRAIT);
+  await expectInFreeMapArea(page, LARGE_TASK);
+  expect(warnings).toEqual([]);
+});
+
+test('starts the first point of a task with a fixed button', async ({ page, app }) => {
+  await openEditorWithWaypoints(page, app, []);
+  let add = taskSheet(page).getByRole('button', { name: 'Add by name' });
+  await add.click();
+  await expect(searchSheet(page).getByText('Distances from your position')).toBeVisible();
+  await searchSheet(page).getByRole('button', { name: 'Point 2' }).click();
+  await expect(taskSheet(page).getByRole('listitem')).toHaveCount(1);
+  await expect(add).toHaveCount(1);
+  await expect(taskSheet(page).getByRole('button', { name: 'Stop task' })).toBeVisible();
 });
 
 test('undoes a change in the details of a point', async ({ page, app }) => {
@@ -495,32 +581,32 @@ test('ignores the second tap of a double tap when an undo moves the buttons', as
   page,
   app,
 }) => {
-  await openEditor(page, app, LARGE_TASK);
-  let sheetHeight = async () => (await taskSheet(page).boundingBox())!.height;
-  let grabber = page.getByRole('button', { name: 'Resize panel' });
+  // In German, only a task with one point needs two rows in the action bar of this screen.
+  await page.setViewportSize({ width: 384, height: 800 });
+  await openEditor(page, app, LARGE_TASK.slice(0, 2));
+  await app.emitSettings({ locale: 'de' });
+  let sheet = page.getByRole('region', { name: 'Aufgabe', exact: true });
+  let sheetHeight = async () => (await sheet.boundingBox())!.height;
+  await sheet.getByRole('listitem').nth(0).getByRole('button').click();
+  await page.waitForTimeout(600);
+  await page.getByRole('button', { name: 'Entfernen' }).click();
   // The lowest height follows the full height.
-  await grabber.click();
-  await grabber.click();
-  await expect.poll(sheetHeight).toBeLessThan(200);
+  await sheet.locator('.grabber').click();
+  await sheet.locator('.grabber').click();
+  await expect.poll(sheetHeight).toBeLessThan(250);
   await waitForCamera(page);
   let height = await sheetHeight();
-  await page.getByRole('button', { name: 'Stop task' }).click();
-  let dialog = page.getByRole('alertdialog', { name: 'Stop the task?' });
-  await dialog.getByRole('button', { name: 'Stop task' }).click();
-  // Without points, the sheet has no action bar.
-  await expect(dialog).toBeHidden();
-  await expect.poll(sheetHeight).toBeLessThan(height);
-  await waitForCamera(page);
 
-  // The action bar returns after the first tap, and the grabber is then below the finger.
-  let undo = (await page.getByRole('button', { name: 'Undo' }).boundingBox())!;
+  // The second row disappears after the first tap, and "Redo" is then below the finger.
+  let undo = (await page.getByRole('button', { name: 'Rückgängig' }).boundingBox())!;
   let finger = [undo.x + undo.width / 2, undo.y + undo.height / 2] as const;
   await page.mouse.click(...finger);
-  await page.waitForTimeout(150);
+  await page.waitForTimeout(100);
   await page.mouse.click(...finger);
-  await expect(taskSheet(page).getByRole('listitem')).toHaveCount(3);
+  await expect(sheet.getByRole('listitem')).toHaveCount(2);
+  await expect.poll(sheetHeight).toBeLessThan(height);
   await page.waitForTimeout(300);
-  expect(await sheetHeight()).toBe(height);
+  await expect(sheet.getByRole('listitem')).toHaveCount(2);
 });
 
 test('ignores the second tap of a double tap on "Remove"', async ({ page, app }) => {

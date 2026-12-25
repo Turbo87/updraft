@@ -49,8 +49,9 @@ for (let viewport of [
     let rows = page.getByRole('list').getByRole('listitem');
     // The sheet shows all points before the core publishes the first one.
     for (let id of [0, 1, 2]) {
+      await page.getByRole('button', { name: 'Add by name' }).click();
       await page.getByRole('searchbox', { name: 'Find a waypoint' }).fill(`point ${id}`);
-      await page.getByRole('button', { name: `Point ${id}`, exact: true }).click();
+      await page.getByRole('button', { name: `Point ${id}` }).click();
       await expect(rows).toHaveCount(id + 1);
     }
     for (let order of [[0], [0, 1], [0, 1, 2]]) {

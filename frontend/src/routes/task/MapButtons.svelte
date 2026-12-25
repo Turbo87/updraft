@@ -18,12 +18,14 @@ the left, and undo and redo at the right. A short message between them names eac
      * screen.
      */
     covered: { bottom: number; left: number };
+    /** Whether the sheet covers the map. The message of a change from this time shows afterwards. */
+    hidden?: boolean;
     taskEditor: TaskEditor;
     /** Shows the complete task on the map. Without it, the button is not visible. */
     onShowAll?: () => void;
   };
 
-  let { covered, taskEditor, onShowAll }: Props = $props();
+  let { covered, hidden = false, taskEditor, onShowAll }: Props = $props();
 
   /** The time for which a message shows, in milliseconds. */
   const MESSAGE_TIME = 3000;
@@ -54,7 +56,7 @@ the left, and undo and redo at the right. A short message between them names eac
 </script>
 
 <div
-  class="buttons"
+  class={['buttons', { hidden }]}
   style:--covered-bottom="{covered.bottom}px"
   style:--covered-left="{covered.left}px"
 >
@@ -103,6 +105,10 @@ the left, and undo and redo at the right. A short message between them names eac
     grid-template-columns: var(--target-flight) 1fr var(--target-flight);
     gap: var(--space-2);
     align-items: end;
+  }
+
+  .hidden {
+    visibility: hidden;
   }
 
   .side {

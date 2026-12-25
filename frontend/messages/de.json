@@ -186,6 +186,28 @@
     }
   ],
   "traffic_details_loading": "Verkehr wird geladen…",
+  "buddy_label": "Buddy",
+  "buddy_color_heading": "Buddy-Farbe",
+  "buddy_color_description": "Der Ring um {name} auf der Karte bekommt diese Farbe.",
+  "buddy_all_colors": "Alle Farben",
+  "buddy_remove": "Buddy entfernen",
+  "buddy_color_value": [
+    {
+      "match": {
+        "color=green": "Grün",
+        "color=blue": "Blau",
+        "color=yellow": "Gelb",
+        "color=violet": "Violett",
+        "color=pink": "Rosa",
+        "color=cyan": "Türkis",
+        "color=white": "Weiß",
+        "color=grey": "Grau",
+        "color=peach": "Pfirsich",
+        "color=red": "Rot",
+        "color=*": "{color}"
+      }
+    }
+  ],
   "own_aircraft_label": "Das bin ich",
   "own_aircraft_description": "Mein eigenes Flugzeug nicht als Verkehr anzeigen",
   "own_aircraft_hidden": "Updraft blendet dein eigenes Flugzeug aus. Seine Radio-IDs stehen in den Flugzeugeinstellungen.",

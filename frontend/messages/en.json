@@ -186,6 +186,28 @@
     }
   ],
   "traffic_details_loading": "Loading traffic…",
+  "buddy_label": "Buddy",
+  "buddy_color_heading": "Buddy colour",
+  "buddy_color_description": "The ring around {name} on the map gets this colour.",
+  "buddy_all_colors": "All colours",
+  "buddy_remove": "Remove buddy",
+  "buddy_color_value": [
+    {
+      "match": {
+        "color=green": "Green",
+        "color=blue": "Blue",
+        "color=yellow": "Yellow",
+        "color=violet": "Violet",
+        "color=pink": "Pink",
+        "color=cyan": "Cyan",
+        "color=white": "White",
+        "color=grey": "Grey",
+        "color=peach": "Peach",
+        "color=red": "Red",
+        "color=*": "{color}"
+      }
+    }
+  ],
   "own_aircraft_label": "This is me",
   "own_aircraft_description": "Do not show my own aircraft as traffic",
   "own_aircraft_hidden": "Updraft hides your own aircraft. Its radio IDs are in the aircraft settings.",

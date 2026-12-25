@@ -210,6 +210,17 @@ buddy, or the last color of a removed buddy. A target with a random or other ID 
 buddy, because its ID can change. A record stays without a time limit, also while its target is
 not in the traffic.
 
+The [details](#inspection-and-details) of a target have a "Buddy" row with four colors and a
+button for all colors. A tap on a color marks the target as a buddy, and a tap on the selected
+color removes the mark. The first color is the current or the last color of this target. The next
+ones are the colors with the largest number of other buddies, and then the order of the list
+above. The order
+does not change while the details are open, because a color that moves under the finger would
+cause a wrong tap. Only a color from the dialog moves to the first place.
+
+The button opens a dialog with the names of all colors, and "Remove buddy" for a buddy. The
+competition ID in the details keeps its neutral color.
+
 The `trafficRecords` topic publishes all records, and not only those of the received targets,
 because the order of the colors depends on all buddies. A change in a [replay](replay.md) also
 applies to normal mode and is saved.
@@ -559,11 +570,12 @@ the values of a glider can look like a low altitude. Screen readers get the leve
 Below the header, the traffic details show these parts:
 
 1. The [altitude graph](#altitude-graph).
-2. The frequency from the [published values](#names).
-3. The MSL altitude, the height above ground, the climb, and the ground speed, in the
+2. The colors of a [buddy](#buddies).
+3. The frequency from the [published values](#names).
+4. The MSL altitude, the height above ground, the climb, and the ground speed, in the
    selected units.
-4. The receiver, FLARM or OGN, and the ID.
-5. The ["This is me" switch](#own-aircraft).
+5. The receiver, FLARM or OGN, and the ID.
+6. The ["This is me" switch](#own-aircraft).
 
 A value that is not known does not appear. The climb is the average climb with the shared
 climb averaging method, as on the map and in the results. Traffic types without a climb on

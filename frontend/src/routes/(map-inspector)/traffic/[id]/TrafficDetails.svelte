@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { ComponentProps } from 'svelte';
   import type { UpdraftClient } from '#lib/client/index.js';
   import type { ClimbAverageMethod } from '#lib/protocol/generated/ClimbAverageMethod.js';
   import type { PublishedTrafficTarget } from '#lib/protocol/generated/PublishedTrafficTarget.js';
@@ -14,6 +15,7 @@
   import SwitchRow from '#lib/SwitchRow.svelte';
   import { formatTrafficId } from '#lib/traffic-id.js';
   import AltitudeGraph from './AltitudeGraph.svelte';
+  import BuddyColors from './BuddyColors.svelte';
   import { PositionAge } from './position-age.svelte';
   import { TargetAltitudes } from './target-altitudes.svelte';
   import { TerrainElevation } from './terrain-elevation.svelte';
@@ -36,6 +38,8 @@
      * the traffic loads and for a target that is not in the traffic when the details open.
      */
     selected?: PublishedTrafficTarget;
+    /** The buddy colors. `undefined` hides them for a target that cannot be a buddy. */
+    buddy?: Omit<ComponentProps<typeof BuddyColors>, 'name'>;
     /** The "This is me" switch. `undefined` hides it. */
     ownAircraft?: OwnAircraft;
   };
@@ -47,6 +51,7 @@
     units,
     climbAverageMethod,
     selected = $bindable(),
+    buddy,
     ownAircraft,
   }: Props = $props();
 
@@ -115,7 +120,10 @@
         />
       </div>
     {/if}
-    {let { frequency } = $derived(target.identity)}
+    {let { competitionId, registration, frequency } = $derived(target.identity)}
+    {#if buddy}
+      <BuddyColors {...buddy} name={competitionId ?? registration ?? formatTrafficId(id)} />
+    {/if}
     {#if frequency}
       <dl class="frequency">
         <dt class="sr-only">{m.frequency_label()}</dt>

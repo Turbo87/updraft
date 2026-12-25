@@ -1709,6 +1709,28 @@ test('marks a traffic target as the own aircraft in its details', async ({ page,
   await expect(ownAircraft).toBeHidden();
 });
 
+test('marks a traffic target as a buddy in its details', async ({ page, app }) => {
+  await app.open(`/traffic/${TRAFFIC_A.id}`);
+  await app.emitTraffic({ type: 'snapshot', value: [TRAFFIC_A] });
+
+  let buddy = page.getByRole('group', { name: 'Buddy' });
+  await buddy.getByRole('button', { name: 'Blue' }).click();
+  let record = { buddyColor: 'blue' as const, lastBuddyColor: null };
+  await app.emit({ topic: 'trafficRecords', value: { [TRAFFIC_A.id]: record } });
+  await buddy.getByRole('button', { name: 'Blue', pressed: true }).click();
+
+  expect(await app.settingsCommands()).toEqual([
+    ['setBuddyColor', TRAFFIC_A.id, 'blue'],
+    ['setBuddyColor', TRAFFIC_A.id, null],
+  ]);
+
+  let random = { ...TRAFFIC_A, id: `random:${TRAFFIC_A.id}` };
+  await app.open(`/traffic/${random.id}`);
+  await app.emitTraffic({ type: 'snapshot', value: [random] });
+  await expect(page.getByText('Received by')).toBeVisible();
+  await expect(buddy).toBeHidden();
+});
+
 test('shows traffic not found for missing IDs', async ({ page, app }) => {
   await app.open('/traffic/999999');
   await app.emitTraffic({ type: 'snapshot', value: [TRAFFIC_A] });

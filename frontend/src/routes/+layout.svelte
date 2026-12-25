@@ -95,7 +95,7 @@
 <div class="app">
   <FlightView
     taskSaveFailed={navigation.taskSaveFailed}
-    task={navigation.task}
+    taskPoints={navigation.task.points}
     navigation={navigation.current}
     pins={navigation.pins}
     {client}

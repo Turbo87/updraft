@@ -1,23 +1,14 @@
 <script lang="ts">
-  import type { Task } from '#lib/protocol/generated/Task.js';
+  import type { TaskPoint } from '#lib/protocol/generated/TaskPoint.js';
 
   import { FillLayer, GeoJSONSource, LineLayer } from 'svelte-maplibre-gl';
 
   import { taskCylinder } from './task-cylinders';
+  import { routeCoordinates } from './task-route';
 
-  type Props = { task: Task; beforeId: string };
-  let { task, beforeId }: Props = $props();
-  const coordinates = $derived.by(() => {
-    let points: number[][] = [];
-    for (let { target } of task.points) {
-      if (target.type !== 'waypoint') continue;
-      let longitude = target.longitudeDegrees;
-      let previous = points.at(-1)?.[0];
-      if (previous !== undefined) longitude += 360 * Math.round((previous - longitude) / 360);
-      points.push([longitude, target.latitudeDegrees]);
-    }
-    return points;
-  });
+  type Props = { points: TaskPoint[]; beforeId: string };
+  let { points, beforeId }: Props = $props();
+  const coordinates = $derived(routeCoordinates(points));
 </script>
 
 {#if coordinates.length}

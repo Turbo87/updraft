@@ -8,7 +8,7 @@
   import type { PublishedGlidePerformance } from '#lib/protocol/generated/PublishedGlidePerformance.js';
   import type { ReplayStatus } from '#lib/protocol/generated/ReplayStatus.js';
   import type { Settings } from '#lib/protocol/generated/Settings.js';
-  import type { Task } from '#lib/protocol/generated/Task.js';
+  import type { TaskPoint } from '#lib/protocol/generated/TaskPoint.js';
   import type { TrafficRecords } from '#lib/protocol/generated/TrafficRecords.js';
   import type { WaypointStatus } from '#lib/protocol/generated/WaypointStatus.js';
   import type { TrafficStore } from '#lib/stores/traffic.svelte.js';
@@ -34,7 +34,7 @@
 
   type Props = {
     pins?: PinnedTarget[];
-    task?: Task;
+    taskPoints?: TaskPoint[];
     taskSaveFailed?: boolean;
     navigation?: NavigationState | null;
     client: UpdraftClient;
@@ -64,7 +64,7 @@
   };
 
   let {
-    task,
+    taskPoints,
     taskSaveFailed = false,
     navigation = null,
     pins = [],
@@ -141,7 +141,7 @@
       style:--map-bottom-cover="{replayCover}px"
     >
       <Map
-        {task}
+        {taskPoints}
         {navigation}
         {client}
         {airspace}

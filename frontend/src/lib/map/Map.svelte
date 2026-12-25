@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { Navigation as NavigationState } from '#lib/protocol/generated/Navigation.js';
   import type { Settings } from '#lib/protocol/generated/Settings.js';
-  import type { Task } from '#lib/protocol/generated/Task.js';
+  import type { TaskPoint } from '#lib/protocol/generated/TaskPoint.js';
 
   import 'maplibre-gl/dist/maplibre-gl.css';
   import 'svelte-maplibre-gl/vite';
@@ -58,7 +58,7 @@
   /** The task stays below this empty layer, and the navigation target stays above it. */
   const NAVIGATION_ANCHOR = 'navigation-anchor';
   type Props = {
-    task?: Task;
+    taskPoints?: TaskPoint[];
     navigation?: NavigationState | null;
     client?: UpdraftClient;
     airspace: AirspaceStatus;
@@ -86,7 +86,7 @@
   };
 
   let {
-    task,
+    taskPoints = [],
     navigation = null,
     client,
     airspace,
@@ -335,7 +335,7 @@
             beforeId="traffic-trail"
             layout={{ visibility: 'none' }}
           />
-          {#if task}<TaskRoute {task} beforeId={NAVIGATION_ANCHOR} />{/if}
+          <TaskRoute points={taskPoints} beforeId={NAVIGATION_ANCHOR} />
           <Traffic
             {traffic}
             labelOptions={trafficLabelOptions}

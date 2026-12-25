@@ -18,6 +18,7 @@ pub struct TaskPoint {
 pub struct Task {
     #[serde(default)]
     pub points: Vec<TaskPoint>,
+    /// A number that is higher than the ID of each point that the task has or had.
     #[serde(default)]
     pub next_id: u32,
     /// The UTC of the device clock at the last change of the points, in Unix milliseconds.
@@ -90,10 +91,26 @@ struct PositionReport {
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(tag = "type", rename_all = "camelCase")]
 pub enum TaskCommand {
-    Add { target: NavigationTarget },
-    Move { id: u32, index: usize },
-    Remove { id: u32 },
-    Select { id: u32 },
+    Add {
+        target: NavigationTarget,
+    },
+    Move {
+        id: u32,
+        index: usize,
+    },
+    Remove {
+        id: u32,
+    },
+    /// Replaces all points of the task.
+    ///
+    /// A point with a new ID is a new point. The sender takes the ID from [`Task::next_id`] upwards.
+    /// A point that moves or gets another target keeps its ID, so that a selection of it stays.
+    SetPoints {
+        points: Vec<TaskPoint>,
+    },
+    Select {
+        id: u32,
+    },
     Stop,
 }
 
@@ -168,9 +185,9 @@ impl TaskState {
     ///
     /// # Errors
     ///
-    /// Returns an error when the target is not a valid waypoint, when the point or the position does
-    /// not exist, when no point ID is left, or when the pilot selects a point of a task with fewer
-    /// than two points. The route then does not change.
+    /// Returns an error when [`Task::push()`] rejects a point, when the point or the position does not
+    /// exist, or when the pilot selects a point of a task with fewer than two points. The task then
+    /// does not change.
     pub fn change(
         &mut self,
         command: TaskCommand,
@@ -201,6 +218,19 @@ impl TaskState {
                 let index = self.index(id)?;
                 self.route.points.remove(index);
                 self.route.changed_at = utc;
+            }
+            TaskCommand::SetPoints { points } => {
+                let mut route = Task {
+                    points: Vec::with_capacity(points.len()),
+                    next_id: self.route.next_id,
+                    changed_at: utc,
+                };
+                for point in points {
+                    route.push(point)?;
+                }
+                if route.points != self.route.points {
+                    self.route = route;
+                }
             }
             TaskCommand::Select { id } => {
                 self.index(id)?;

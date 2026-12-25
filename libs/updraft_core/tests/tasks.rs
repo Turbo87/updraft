@@ -542,6 +542,13 @@ fn only_a_changed_route_gets_the_time_of_the_device_clock() {
     let add = |name| TaskCommand::Add {
         target: waypoint(name),
     };
+    let point = |id, name| TaskPoint {
+        id,
+        target: waypoint(name),
+    };
+    let set_points = |points: &[TaskPoint]| TaskCommand::SetPoints {
+        points: points.to_vec(),
+    };
 
     for (millis, command, expected) in [
         (100, add("A"), Some(1_000_100)),
@@ -550,7 +557,9 @@ fn only_a_changed_route_gets_the_time_of_the_device_clock() {
         (400, TaskCommand::Move { id: 1, index: 1 }, Some(1_000_200)),
         (500, TaskCommand::Move { id: 1, index: 0 }, Some(1_000_500)),
         (600, TaskCommand::Remove { id: 0 }, Some(1_000_600)),
-        (700, TaskCommand::Stop, None),
+        (700, set_points(&[point(1, "B")]), Some(1_000_600)),
+        (800, set_points(&[point(1, "C")]), Some(1_000_800)),
+        (900, TaskCommand::Stop, None),
     ] {
         let change = ChangeTask(command.clone());
         assert_ok!(core.apply(change, Timestamp::from_millis(millis)).response);
@@ -580,6 +589,70 @@ fn rejected_change_keeps_the_time_of_the_route() {
         let change = ChangeTask(command);
         assert_err!(core.apply(change, Timestamp::default()).response);
         assert_some_eq!(changed_at(&mut core), 1_000);
+    }
+}
+
+/// Returns the points of the task with the given IDs, in the order of the IDs.
+fn points(core: &mut Core, ids: &[u32]) -> Vec<TaskPoint> {
+    let points = task(core).route.points;
+    let find = |id: &u32| points.iter().find(|point| point.id == *id).cloned();
+    ids.iter().map(|id| assert_some!(find(id))).collect()
+}
+
+#[test]
+fn new_points_replace_the_route() {
+    let mut core = started_route();
+    let added = TaskPoint {
+        id: 7,
+        target: waypoint("Added"),
+    };
+    let mut points = points(&mut core, &[2, 0]);
+    points.insert(1, added);
+    let set_points = TaskCommand::SetPoints {
+        points: points.clone(),
+    };
+    change(&mut core, set_points);
+    let task = task(&mut core);
+    assert_eq!(task.route.points, points);
+    assert_eq!(task.route.next_id, 8);
+    assert_eq!(task.progress, TaskProgress::default());
+    assert_some_eq!(task.target, 2);
+}
+
+#[test]
+fn removing_the_selected_and_the_following_point_targets_the_next_one() {
+    let mut core = started_route();
+    add(&mut core, 0.06);
+    add(&mut core, 0.08);
+    change(&mut core, TaskCommand::Select { id: 2 });
+    let points = points(&mut core, &[0, 1, 4]);
+    change(&mut core, TaskCommand::SetPoints { points });
+    assert_some_eq!(task(&mut core).target, 4);
+}
+
+#[test]
+fn new_points_keep_the_next_id_above_the_removed_points() {
+    let mut core = route();
+    let points = points(&mut core, &[0, 1]);
+    change(&mut core, TaskCommand::SetPoints { points });
+    assert_eq!(task(&mut core).route.next_id, 3);
+}
+
+#[test]
+fn an_invalid_point_rejects_all_new_points() {
+    let mut core = route();
+    let before = task(&mut core);
+    let invalid = [
+        (0, waypoint("Same ID")),
+        (3, NavigationTarget::Task),
+        (u32::MAX, waypoint("Last ID")),
+    ];
+    for (id, target) in invalid {
+        let mut points = points(&mut core, &[1, 0]);
+        points.push(TaskPoint { id, target });
+        let change = ChangeTask(TaskCommand::SetPoints { points });
+        assert_err!(core.apply(change, Timestamp::default()).response);
+        assert_eq!(task(&mut core), before, "{id}");
     }
 }
 

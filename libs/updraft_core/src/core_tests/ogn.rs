@@ -180,6 +180,47 @@ fn repeated_and_earlier_ogn_positions_do_not_change_a_target() {
 }
 
 #[test]
+fn an_ogn_report_does_not_change_the_name_of_a_fresh_direct_target() {
+    let (mut core, _) = core_with_direct_target();
+
+    assert_eq!(receive(&mut core, 4, vec![report(3, 1_200.)]), []);
+    assert_none!(target(&core).identity.competition_id);
+}
+
+#[test]
+fn only_an_ogn_report_with_a_newer_position_changes_the_name() {
+    let mut core = Core::new(SettingsSnapshot::default());
+    for (seconds, name, expected) in [
+        (6, Some("AB"), Some("AB")),
+        (6, Some("CD"), Some("AB")),
+        (5, Some("EF"), Some("AB")),
+        (7, None, None),
+        (8, Some("GH"), Some("GH")),
+        (-3_590, Some("IJ"), Some("GH")),
+    ] {
+        let mut report = report(seconds, 1_200.);
+        report.name = name.map(Into::into);
+        receive(&mut core, 10, vec![report]);
+        assert_eq!(target(&core).identity.competition_id.as_deref(), expected);
+    }
+}
+
+#[test]
+fn turning_ogn_off_does_not_publish_the_removed_name_of_a_direct_target() {
+    let (mut core, device_id) = core_with_direct_target();
+    receive(&mut core, 8, vec![report(6, 1_200.)]);
+    core.apply(Bytes::new(device_id, PFLAA_A_REPLACEMENT), at(8_000));
+    assert_eq!(target(&core).source, TrafficSource::Direct);
+    assert_some_eq!(target(&core).identity.competition_id, "AB");
+
+    let disable = ChangeSetting::OgnTraffic { enabled: false };
+    let effects = core.apply(disable, at(9_000)).effects;
+    let is_traffic = |effect: &Effect| matches!(effect, Effect::Emit(Topic::Traffic(_)));
+    assert!(!effects.iter().any(is_traffic));
+    assert_none!(target(&core).identity.competition_id);
+}
+
+#[test]
 fn ogn_climb_is_reported_until_the_first_average_of_ogn_altitudes() {
     let (mut core, device_id) = core_with_direct_target();
     core.apply(Bytes::new(device_id, GGA), at(1_000));

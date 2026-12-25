@@ -1,12 +1,18 @@
 import type { HTMLInputAttributes } from 'svelte/elements';
 import type { EnteredValues } from '#lib/protocol/generated/EnteredValues.js';
-import type { ReceivedValue } from '#lib/protocol/generated/ReceivedValue.js';
 import type { ReceivedValues } from '#lib/protocol/generated/ReceivedValues.js';
+import type { ReceivedValueSource } from '#lib/protocol/generated/ReceivedValueSource.js';
 
 import { m } from '#lib/paraglide/messages.js';
 import { MAX_COMPETITION_ID_LENGTH, MAX_NAME_LENGTH } from '#lib/text-limits.js';
 
 export type FieldKey = keyof EnteredValues;
+
+/** The origin of a value that the pilot did not enter. The core does not know the WeGlide data. */
+export type ValueSource = ReceivedValueSource | 'weglide';
+type SourcedValue = { text: string; source: ValueSource };
+/** The received values from the core, and the pilot from WeGlide if the core has none. */
+export type SourcedValues = { [Key in keyof ReceivedValues]: SourcedValue };
 
 type Field = {
   key: FieldKey;
@@ -49,12 +55,12 @@ export const FIELDS: Field[] = [
 ];
 
 /** Returns the received value of a field, or `undefined` without one. A note has none. */
-export function receivedValue(key: FieldKey, received: ReceivedValues): ReceivedValue | undefined {
+export function receivedValue(key: FieldKey, received: SourcedValues): SourcedValue | undefined {
   return key === 'note' ? undefined : received[key];
 }
 
 /** Returns whether the pilot sees another value than the received one. */
-export function isChanged(key: FieldKey, text: string, received: ReceivedValues): boolean {
+export function isChanged(key: FieldKey, text: string, received: SourcedValues): boolean {
   let normalize = (text = '') => (key === 'frequency' && formatFrequency(text)) || text.trim();
   return normalize(text) !== normalize(receivedValue(key, received)?.text);
 }

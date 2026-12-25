@@ -84,6 +84,22 @@ it('shows the entered values, else the received values', async () => {
   });
 });
 
+it('shows the pilot from WeGlide and saves only another name', async () => {
+  let withPilot = { ...received, pilot: { text: 'Lena Vogt', source: 'weglide' as const } };
+  let { onSave } = await renderRow({ received: withPilot });
+  await row.click();
+  expect(readFields()).toMatchObject({ Pilot: 'Lena Vogt [Lena Vogt]' });
+
+  await save.click();
+  expect(onSave).toHaveBeenLastCalledWith(enteredValues());
+
+  await row.click();
+  await field('Pilot').fill('Leni');
+  expect(readFields()).toMatchObject({ Pilot: 'Leni [Lena Vogt, WeGlide: Lena Vogt]' });
+  await save.click();
+  expect(onSave).toHaveBeenLastCalledWith(enteredValues({ pilot: 'Leni' }));
+});
+
 it('saves the entered values without the received values', async () => {
   let entered = enteredValues({ competitionId: 'XY', pilot: 'Jane Doe', note: 'Tow pilot' });
   let { onSave } = await renderRow({ entered });

@@ -313,7 +313,7 @@ fn manage_state<R: tauri::Runtime>(
     let modes = Arc::new(modes::Modes::start(handle.clone())?);
     app.manage(modes.clone());
     flarmnet::set_up(app, data_directory, modes, network.subscribe())?;
-    ogn::set_up(app, handle.clone(), network.subscribe());
+    ogn::set_up(app, handle.clone(), network.subscribe())?;
     weather::set_up(app, data_directory, &handle, &network.subscribe())?;
 
     app.manage(waypoints::arrival_stream::ArrivalStreams::default());
@@ -365,6 +365,8 @@ pub fn run() {
             waypoints::arrival_stream::update_arrival_viewport,
             waypoints::arrival_stream::stop_arrivals,
             ogn::set_traffic_viewport,
+            ogn::flight::load_weglide_glider,
+            ogn::flight::load_weglide_picture,
             ogn::status::subscribe_ogn_status,
             ogn::status::unsubscribe_ogn_status,
             weather::select_weather_image,
@@ -612,6 +614,7 @@ mod tests {
             igc_log::IgcLogWriter,
             igc_log::commands::IgcLogSubscriptions,
             navigation::NavigationFile,
+            ogn::flight::WeglideClient,
             ogn::status::OgnSubscriptions,
             pinned_targets::PinnedTargetsFile,
             quit::Quit,

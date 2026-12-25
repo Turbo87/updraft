@@ -7,9 +7,7 @@ follows a new received value while it is open.
 
 <script lang="ts">
   import type { EnteredValues } from '#lib/protocol/generated/EnteredValues.js';
-  import type { ReceivedValues } from '#lib/protocol/generated/ReceivedValues.js';
-  import type { ReceivedValueSource } from '#lib/protocol/generated/ReceivedValueSource.js';
-  import type { FieldKey } from './entered-fields';
+  import type { FieldKey, SourcedValues, ValueSource } from './entered-fields';
 
   import { tick } from 'svelte';
 
@@ -22,16 +20,17 @@ follows a new received value while it is open.
   type Props = {
     /** The stored values, or `undefined` for an aircraft without a record. */
     entered?: EnteredValues;
-    received: ReceivedValues;
+    received: SourcedValues;
     onSave: (values: EnteredValues) => Promise<void>;
   };
 
   let { entered, received, onSave }: Props = $props();
 
-  const SOURCE_NAMES: Record<ReceivedValueSource, string> = {
+  const SOURCE_NAMES: Record<ValueSource, string> = {
     broadcast: 'FLARM',
     database: 'FlarmNet',
     ogn: 'OGN',
+    weglide: 'WeGlide',
   };
 
   /** The texts that the pilot changed since the form opened. */

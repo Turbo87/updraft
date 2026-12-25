@@ -7,6 +7,7 @@ import type {
   NearbyFeatures,
   PositionInspection,
   TerrainStatus,
+  WeglideGlider,
 } from '#lib/client';
 import type {
   DataFileCommand,
@@ -39,6 +40,8 @@ declare global {
     __updraftTestWaypointData?: GeoJSONSourceSpecification['data'];
     /** The map zooms that a test records. */
     __zooms?: number[];
+    /** The latitudes of the requests to WeGlide that a test records. */
+    __weglideLatitudes?: number[];
   }
 }
 
@@ -102,6 +105,9 @@ function createApp(page: Page) {
     },
     async setPositionInspection(value: PositionInspection) {
       await page.evaluate((value) => window.__updraftFake!.setPositionInspection(value), value);
+    },
+    async setWeglideGlider(value: WeglideGlider | null) {
+      await page.evaluate((value) => window.__updraftFake!.setWeglideGlider(value), value);
     },
     async setNearbyFeatures(value: Partial<NearbyFeatures>) {
       await page.evaluate((value) => window.__updraftFake!.setNearbyFeatures(value), value);

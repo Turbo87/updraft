@@ -13,9 +13,10 @@
   import TargetActions from '../../TargetActions.svelte';
   import TrafficDetails from './TrafficDetails.svelte';
   import TrafficHeader from './TrafficHeader.svelte';
+  import { WeglideData } from './weglide-data.svelte';
 
   const app = getAppContext();
-  const { aircraft, client, mapState, settings, traffic, trafficRecords } = app;
+  const { aircraft, client, mapState, replay, settings, traffic, trafficRecords } = app;
   const inspector = getMapInspector();
   const trafficId = $derived(page.params.id ?? '');
   const locale = $derived(settings.current.locale ?? getLocale());
@@ -49,6 +50,19 @@
         client.changeAircraft(id, { type: marked ? 'addRadioId' : 'removeRadioId', radioId }),
     };
   });
+
+  /** WeGlide has only the flights of today, so a replay shows none of its data. */
+  const weglideRadioId = $derived(settings.current.ognTraffic && !replay.current ? radioId : null);
+  const weglide = new WeglideData({
+    client: () => client,
+    radioId: () => weglideRadioId,
+    position: () => {
+      let target = mapState.selectedTraffic;
+      // For a moment after a replay ends, this is still the target of the replay.
+      if (target?.id !== trafficId || traffic.isFromBeforeSeek(target)) return undefined;
+      return target.position;
+    },
+  });
 </script>
 
 <MapSheet label={m.traffic_heading()} bind:size={inspector.size} onCoveredArea={inspector.setInset}>
@@ -57,6 +71,7 @@
       id={trafficId}
       target={mapState.selectedTraffic}
       {traffic}
+      weglidePilot={weglide.glider?.pilot?.name}
       {locale}
       {compact}
       onBack={canGoBackToList() ? goBackToList : undefined}
@@ -80,6 +95,7 @@
       {buddy}
       {entered}
       {ownAircraft}
+      weglide={weglideRadioId ? weglide : undefined}
       bind:selected={mapState.selectedTraffic}
     />
   {/key}

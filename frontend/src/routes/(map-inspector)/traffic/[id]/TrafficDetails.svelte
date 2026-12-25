@@ -7,6 +7,8 @@
   import type { TrafficUpdate } from '#lib/protocol/generated/TrafficUpdate.js';
   import type { UnitSettings } from '#lib/protocol/generated/UnitSettings.js';
   import type { TrafficStore } from '#lib/stores/traffic.svelte.js';
+  import type { SourcedValues } from './entered-fields';
+  import type { WeglideData } from './weglide-data.svelte';
 
   import { onMount } from 'svelte';
 
@@ -18,10 +20,12 @@
   import AltitudeGraph from './AltitudeGraph.svelte';
   import BuddyColors from './BuddyColors.svelte';
   import EditTraffic from './EditTraffic.svelte';
+  import FlightFacts from './FlightFacts.svelte';
   import { PositionAge } from './position-age.svelte';
   import { TargetAltitudes } from './target-altitudes.svelte';
   import { TerrainElevation } from './terrain-elevation.svelte';
   import TrafficValues from './TrafficValues.svelte';
+  import WeglideLink from './WeglideLink.svelte';
 
   type OwnAircraft = {
     /** Whether the target is marked as the own aircraft. */
@@ -52,6 +56,8 @@
     entered?: Entered;
     /** The "This is me" switch. `undefined` hides it. */
     ownAircraft?: OwnAircraft;
+    /** The data from WeGlide. `undefined` hides it and its placeholders. */
+    weglide?: Pick<WeglideData, 'glider' | 'picture' | 'loading'>;
   };
 
   let {
@@ -64,6 +70,7 @@
     buddy,
     entered,
     ownAircraft,
+    weglide,
   }: Props = $props();
 
   /**
@@ -77,6 +84,13 @@
   const positionAge = new PositionAge(inputs);
   const targetAltitudes = new TargetAltitudes();
   const terrainElevation = new TerrainElevation({ client: () => client, ...inputs });
+
+  /** The received values for the edit form, with the pilot from WeGlide if they have none. */
+  const received = $derived.by((): SourcedValues => {
+    let name = weglide?.glider?.pilot?.name;
+    if (!name) return target?.received ?? {};
+    return { pilot: { text: name, source: 'weglide' }, ...target?.received };
+  });
 
   /** The values of the altitude graph, or `undefined` with fewer than two altitudes in its time. */
   const graph = $derived.by(() => {
@@ -120,8 +134,9 @@
   {:else if !target}
     <p>{m.traffic_not_found()}</p>
   {:else}
+    {let flight = $derived(weglide?.glider?.flight)}
     {#if graph}
-      <div class="graph">
+      <div class={['graph', weglide && (flight || weglide.loading ? 'with-flight' : 'tall')]}>
         <!-- The store changes the array of the ownship. The graph reads it again with each new end. -->
         <AltitudeGraph
           {...graph}
@@ -131,6 +146,11 @@
           verticalSpeedUnit={units.verticalSpeed}
         />
       </div>
+    {/if}
+    {#if flight}
+      <FlightFacts {flight} {units} />
+    {:else if weglide && (weglide.loading || !graph)}
+      <div class={['flight-space', { placeholder: weglide.loading }]}></div>
     {/if}
     {let { competitionId, registration, frequency } = $derived(target.identity)}
     {let name = $derived(competitionId ?? registration ?? formatTrafficId(id))}
@@ -155,12 +175,20 @@
         {climbAverageMethod}
       />
     {/if}
+    {#if weglide}
+      {let pilot = $derived(weglide.glider?.pilot ?? null)}
+      {#if pilot || flight}
+        <WeglideLink radioId={id} {pilot} picture={weglide.picture} />
+      {:else if weglide.loading}
+        <div class="link-space placeholder"></div>
+      {/if}
+    {/if}
     {#if entered}
       <!-- The core publishes no new names of a target that left the traffic. -->
       <EditTraffic
         {name}
         entered={entered.values}
-        received={target.received}
+        {received}
         disabled={!available}
         onSave={entered.onSave}
       />
@@ -193,6 +221,10 @@
 
 <style>
   .details {
+    /* The data from WeGlide has the same space while it loads, so it does not move the other parts. */
+    --graph-height-with-flight: min(7.625rem, 15.6vh);
+    --flight-facts-height: 3.375rem;
+    --weglide-link-height: 3.75rem;
     display: flex;
     flex-direction: column;
     gap: var(--space-2);
@@ -203,6 +235,31 @@
   .graph {
     --altitude-graph-height: min(11.25rem, 23vh);
     margin-inline: calc(-1 * var(--space-4));
+  }
+
+  .graph.with-flight {
+    --altitude-graph-height: var(--graph-height-with-flight);
+  }
+
+  /* Without a flight, the graph also uses its space. */
+  .graph.tall {
+    --altitude-graph-height: calc(
+      var(--graph-height-with-flight) + var(--space-2) + var(--flight-facts-height)
+    );
+  }
+
+  .flight-space {
+    height: var(--flight-facts-height);
+  }
+
+  .link-space {
+    height: var(--weglide-link-height);
+  }
+
+  .placeholder {
+    border-radius: var(--radius-card);
+    background: var(--color-control-surface-raised);
+    opacity: 0.5;
   }
 
   p,

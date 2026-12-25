@@ -1,0 +1,170 @@
+use super::*;
+use crate::ogn::tests::{response, server};
+use crate::test_support::{invoke, modes, spawn_driver};
+use claims::{assert_err, assert_err_eq, assert_ok, assert_ok_eq};
+use serde_json::{Value, json};
+use tokio::task::JoinHandle;
+use updraft_core::{AirspaceState, SettingsSnapshot};
+
+/// A recorded response with invented identities.
+///
+/// The server leaves out the `user` or its `image` when it has none. A glider that has landed, such as
+/// `3E0001`, has the same fields as a glider in the air.
+const RANKING: &str = r#"[
+    {"id":"DD1234","distance":386.412,"speed":92.16,"takeoff":1798189320,"aircraft":{"name":"LS 8 neo","registration":"D-1234","competition_id":"AB"},"user":{"id":1234,"name":" Jane Doe ","image":"u/profile/Example.jpg"},"takeoff_airport":{"id":5678,"name":"Example Airfield"}},
+    {"id":"DD0001","distance":0.0,"speed":0.0,"takeoff":null,"aircraft":{"name":"Discus 2b","registration":"D-0001","competition_id":"D1"},"user":{"id":1,"name":"John Doe"},"takeoff_airport":{"id":5678,"name":"Example Airfield"}},
+    {"id":"3E0001","distance":1012.03,"speed":108.0,"takeoff":1798186000,"aircraft":{"name":"Arcus M","registration":"D-KXYZ","competition_id":"XY"},"takeoff_airport":{"id":5678,"name":"Example Airfield"}},
+    {"id":"DD0002","distance":0.0,"speed":0.0,"takeoff":1798200000,"aircraft":{"name":"ASK 21","registration":"D-0002","competition_id":"2"}}
+]"#;
+
+/// Starts an app that loads the gliders and the pictures from this server.
+fn app(url: &str, network: NetworkState) -> tauri::App<tauri::test::MockRuntime> {
+    let driver = spawn_driver(
+        SettingsSnapshot::default(),
+        AirspaceState::none_at_startup(),
+    );
+    let network = watch::Sender::new(network).subscribe();
+    let client = WeglideClient {
+        ranking_url: url.into(),
+        pictures_url: url.into(),
+        ..assert_ok!(WeglideClient::new(network))
+    };
+    let app = tauri::test::mock_builder()
+        .manage(modes(driver))
+        .manage(client)
+        .invoke_handler(tauri::generate_handler![
+            load_weglide_glider,
+            load_weglide_picture
+        ])
+        .build(tauri::test::mock_context(tauri::test::noop_assets()));
+    assert_ok!(app)
+}
+
+/// Returns an app and the requests that its server receives.
+async fn app_with_server(
+    responses: Vec<String>,
+) -> (
+    tauri::App<tauri::test::MockRuntime>,
+    JoinHandle<Vec<String>>,
+) {
+    let (url, requests) = server(responses).await;
+    (app(&url, NetworkState::Unknown), requests)
+}
+
+fn load_glider(app: &tauri::App<tauri::test::MockRuntime>, radio_id: &str) -> Result<Value, Value> {
+    let body = json!({ "radioId": radio_id, "latitudeDegrees": 50.05, "longitudeDegrees": 7.05 });
+    invoke(app, "load_weglide_glider", body)
+}
+
+/// Returns the log lines of the commands. Other tests in this module can also add lines.
+fn command_logs() -> String {
+    let logs = tracing_test::internal::global_buf().lock().unwrap().clone();
+    let logs = assert_ok!(String::from_utf8(logs));
+    let lines = logs.lines().filter(|line| line.contains("ogn::flight"));
+    lines.collect::<Vec<_>>().join("\n")
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn returns_the_flight_and_the_pilot_of_one_glider() {
+    let responses = vec![response(200, "", RANKING); 5];
+    let (app, requests) = app_with_server(responses).await;
+
+    let load = |radio_id| assert_ok!(load_glider(&app, radio_id));
+    insta::assert_json_snapshot!(json!({
+        "in the air": load("DD1234"),
+        "before the takeoff": load("DD0001"),
+        "after the landing, without a pilot": load("3E0001"),
+        "without an airfield": load("DD0002"),
+        "not in the response": load("DD9999"),
+    }));
+
+    let request = "GET /locations?bbox=6.6%7C49.7%7C7.5%7C50.4 HTTP/1.1";
+    assert_eq!(assert_ok!(requests.await), [request; 5]);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn failure_does_not_log_the_area_or_personal_data() {
+    let too_long = format!("[{}]", " ".repeat(MAX_RANKING_BYTES));
+    let wrong_type = r#"[{"id":"DD1234","distance":"Jane Doe"}]"#;
+    let responses = [
+        response(503, "", "[]"),
+        response(200, "", wrong_type),
+        response(200, "", &RANKING[..200]),
+        response(200, "", &too_long),
+    ];
+    for response in responses {
+        let (app, _requests) = app_with_server(vec![response]).await;
+        let error = json!("Could not load the glider from WeGlide");
+        assert_err_eq!(load_glider(&app, "DD1234"), error);
+    }
+
+    let logs = command_logs();
+    let causes = [
+        "HTTP status server error (503 Response)",
+        "Invalid WeGlide ranking at line 1 column 37",
+        "Invalid WeGlide ranking at line 2 column 198",
+        "WeGlide ranking exceeds size limit",
+    ];
+    for cause in causes {
+        let line = format!("Could not load a glider from WeGlide error=\"{cause}\"");
+        assert!(logs.contains(&line), "{line}\n{logs}");
+    }
+    assert!(!logs.contains("bbox"));
+    assert!(!logs.contains("Jane Doe"));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn sends_no_request_without_a_network() {
+    let (url, _requests) = server(vec![response(200, "", RANKING)]).await;
+    let app = app(&url, NetworkState::Unavailable);
+
+    // With a request, the glider of the response would be here.
+    assert_ok_eq!(load_glider(&app, "DD1234"), Value::Null);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn rejects_an_invalid_position() {
+    let (app, _requests) = app_with_server(vec![response(200, "", RANKING)]).await;
+
+    let body = json!({ "radioId": "DD1234", "latitudeDegrees": 91, "longitudeDegrees": 0 });
+    let error = json!("Invalid position");
+    assert_err_eq!(invoke(&app, "load_weglide_glider", body), error);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn returns_the_picture_as_a_data_url() {
+    let too_long = "x".repeat(MAX_PICTURE_BYTES + 1);
+    let responses = vec![
+        response(200, "", "JPEG"),
+        response(404, "", ""),
+        response(200, "", &too_long),
+    ];
+    let (app, requests) = app_with_server(responses).await;
+    let load = || {
+        let body = json!({ "path": "u/profile/Example.jpg" });
+        invoke(&app, "load_weglide_picture", body)
+    };
+
+    assert_ok_eq!(load(), json!("data:image/jpeg;base64,SlBFRw=="));
+    assert_err!(load());
+    assert_err!(load());
+
+    let request = "GET /locations/u/profile/Example.jpg HTTP/1.1";
+    assert_eq!(assert_ok!(requests.await), [request; 3]);
+    let logs = command_logs();
+    assert!(logs.contains("Could not load a profile picture from WeGlide"));
+    assert!(!logs.contains("Example.jpg"));
+}
+
+#[test]
+fn malformed_rankings_do_not_panic() {
+    let radio_id = assert_ok!("DD1234".parse());
+    for end in 0..RANKING.len() {
+        assert_err!(find_glider(&RANKING.as_bytes()[..end], radio_id));
+    }
+    for ranking in ["{}", "[{}]", "[1]", "\u{0}"] {
+        assert_err!(find_glider(ranking.as_bytes(), radio_id));
+    }
+    let extreme = RANKING.replace("1798189320", "9223372036854775807");
+    assert_ok!(find_glider(extreme.as_bytes(), radio_id));
+}

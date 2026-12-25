@@ -56,6 +56,18 @@ function plateSurface(): string {
 }
 
 describe('TrafficHeader.svelte', () => {
+  it('shows the pilot from WeGlide only without another source of a pilot', async () => {
+    let unknown = trafficTarget(ID, { identity: { competitionId, registration, aircraftModel } });
+    let { rerender } = await renderHeader({ target: unknown, weglidePilot: 'Lena Vogt' });
+    expect(readHeader()).toEqual({ plate: 'AB', title: 'Lena Vogt', names: 'LS 8 · D-1234' });
+
+    await rerender({ target });
+    expect(readHeader()).toMatchObject({ title: 'Jane Doe' });
+
+    await rerender({ target: trafficTarget(ID) });
+    expect(readHeader()).toMatchObject({ title: 'Lena Vogt', names: undefined });
+  });
+
   it.each<[string, TrafficIdentity, ReturnType<typeof readHeader>]>([
     [
       'all names',

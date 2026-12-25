@@ -309,8 +309,9 @@ saved across restarts, and a settings file without this field uses the default. 
 The Traffic page offers enabled and disabled options for OGN traffic. It defaults to
 enabled, because it shows gliders that FLARM cannot receive. It is saved across
 restarts, and a settings file without this field enables it. The core removes all OGN
-targets, and all OGN names from the traffic, when the pilot disables it. A pending command
-disables the control. Failure restores the published value and shows an error. See
+targets, and all OGN names from the traffic, when the pilot disables it. The traffic details then
+also show no [data from WeGlide](traffic.md#data-from-weglide). A pending command disables the
+control. Failure restores the published value and shows an error. See
 [Traffic](traffic.md#ogn-reports).
 
 The Traffic page also offers enabled and disabled options for experimental FLARM

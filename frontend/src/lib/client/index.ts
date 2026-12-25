@@ -159,6 +159,26 @@ export type OgnStatus = {
   lastSuccess: { unixMilliseconds: number; reports: number } | null;
 };
 export type OgnStatusSubscription = { close(): Promise<void> };
+/** What WeGlide knows about a glider today. */
+export type WeglideGlider = {
+  /** `null` before the first takeoff of the day. */
+  flight: WeglideFlight | null;
+  /** `null` if no WeGlide account is linked to the glider. */
+  pilot: WeglidePilot | null;
+};
+export type WeglideFlight = {
+  takeoffUnixMilliseconds: number;
+  /** The name of the airfield of the takeoff. */
+  airfield: string | null;
+  /** The scored distance. */
+  distanceMeters: number;
+  averageSpeedMetersPerSecond: number;
+};
+export type WeglidePilot = {
+  name: string;
+  /** The path of the profile picture for `loadWeglidePicture()`. */
+  picture: string | null;
+};
 /** Terrain and glide values at a position. */
 export type PositionInspection = {
   /** The terrain elevation in meters MSL, or `null` without active terrain at the position. */
@@ -414,6 +434,17 @@ export interface UpdraftClient {
    * store a value that is equal to the received one. Rejects a frequency outside the band.
    */
   setEnteredValues(radioId: RadioId, values: EnteredValues): Promise<void>;
+  /**
+   * Loads the flight of today and the pilot of a glider from WeGlide. `position` is the last known
+   * position of the glider. Returns `null` if WeGlide does not know the glider, and without a
+   * network. Rejects after a failed request and during a replay.
+   */
+  loadWeglideGlider(radioId: RadioId, position: LatLon): Promise<WeglideGlider | null>;
+  /**
+   * Loads the profile picture of a pilot from WeGlide as a data URL. Rejects after a failed request
+   * and during a replay.
+   */
+  loadWeglidePicture(path: string): Promise<string>;
   /** Removes an aircraft. Rejects the active aircraft. */
   removeAircraft(aircraftId: AircraftId): Promise<void>;
   /** Removes a configuration of an aircraft. Rejects the active and the last one. */

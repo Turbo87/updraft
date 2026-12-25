@@ -54,6 +54,7 @@ import type {
   WeatherLayer,
   WeatherLayerStatus,
   WeatherLayerSubscription,
+  WeglideGlider,
 } from './index';
 import type { InternalGpsStatus } from './internal-gps-status';
 
@@ -237,6 +238,22 @@ export class FakeClient implements UpdraftClient {
 
   setPositionInspection(inspection: PositionInspection): void {
     this.#positionInspection = inspection;
+  }
+
+  #weglideGlider: WeglideGlider | null = null;
+
+  /** Returns the glider that `setWeglideGlider()` set, for every radio ID and position. */
+  async loadWeglideGlider(): Promise<WeglideGlider | null> {
+    return this.#weglideGlider;
+  }
+
+  setWeglideGlider(glider: WeglideGlider | null): void {
+    this.#weglideGlider = glider;
+  }
+
+  /** Returns the path, so a test or a story sets a data URL as the picture of the pilot. */
+  async loadWeglidePicture(path: string): Promise<string> {
+    return path;
   }
 
   #nearbyFeatures: NearbyFeatures = { airspaces: [], waypoints: [] };

@@ -1,4 +1,5 @@
 import type { ComponentProps } from 'svelte';
+import type { WeglideGlider } from '#lib/client/index.js';
 import type { PublishedTrafficTarget } from '#lib/protocol/generated/PublishedTrafficTarget.js';
 import type { TrafficType } from '#lib/protocol/generated/TrafficType.js';
 
@@ -15,6 +16,7 @@ import { metricUnits } from '#lib/settings.fixture.js';
 import { TrafficStore } from '#lib/stores/traffic.svelte.js';
 import { enteredValues, trafficRecord, trafficTarget } from '#lib/traffic.fixture.js';
 import { withViewport } from '#lib/viewport.fixture.js';
+import { weglideFlight, weglideGlider, weglidePilot } from '#lib/weglide.fixture.js';
 import TrafficDetails from './TrafficDetails.svelte';
 
 const target = trafficTarget('ABC123', {
@@ -314,6 +316,115 @@ describe('the altitude graph', () => {
     traffic.clearHistory();
     receive(traffic, 50, 1100);
     await expect.poll(readGraph).toBeUndefined();
+  });
+});
+
+describe('the data from WeGlide', () => {
+  let link = page.getByRole('link');
+  let readPicture = () => document.querySelector('a img')?.getAttribute('src');
+  let takeoff = new Intl.DateTimeFormat('en', { timeStyle: 'short' }).format(
+    weglideFlight().takeoffUnixMilliseconds,
+  );
+
+  function weglide(glider: WeglideGlider | null, loading = false) {
+    return { glider, picture: glider?.pilot?.picture ?? null, loading };
+  }
+
+  it('shows the flight in the selected units, and a link to it with the pilot', async () => {
+    let { rerender } = await renderDetails({ weglide: weglide(weglideGlider()) });
+    expect(readValues()).toMatchObject({
+      Distance: '268 km',
+      Average: '90 km/h',
+      [`Takeoff ${takeoff}`]: 'Unterwössen',
+    });
+    await expect.element(link).toHaveTextContent('Lena Vogt Live flight on WeGlide');
+    await expect.element(link).toHaveAttribute('href', 'https://www.weglide.org/live/ABC123');
+    expect(readPicture()).toBe(weglidePilot().picture);
+
+    await rerender({ units: { ...metricUnits, distance: 'nm', speed: 'kt' } });
+    expect(readValues()).toMatchObject({ Distance: '145 nm', Average: '49 kt' });
+  });
+
+  it('hides a distance of zero with its average speed', async () => {
+    let flight = weglideFlight({ distanceMeters: 0, averageSpeedMetersPerSecond: 0 });
+    await renderDetails({ weglide: weglide(weglideGlider({ flight })) });
+
+    expect(readValues()).toHaveProperty(`Takeoff ${takeoff}`);
+    expect(readValues()).not.toHaveProperty('Distance');
+    expect(readValues()).not.toHaveProperty('Average');
+  });
+
+  it('shows the takeoff time without a known airfield', async () => {
+    let flight = weglideFlight({ airfield: null });
+    await renderDetails({ weglide: weglide(weglideGlider({ flight })) });
+
+    expect(readValues()).toMatchObject({ Takeoff: takeoff });
+  });
+
+  it('shows only the pilot before the takeoff', async () => {
+    let pilot = weglidePilot({ picture: null });
+    let { rerender } = await renderDetails({ weglide: weglide({ flight: null, pilot }) });
+    expect(readValues()).not.toHaveProperty('Distance');
+    await expect.element(link).toHaveTextContent('Lena Vogt Live flight on WeGlide');
+    expect(readPicture()).toBeUndefined();
+
+    await rerender({ weglide: weglide({ flight: null, pilot: null }) });
+    await expect.element(link).not.toBeInTheDocument();
+  });
+
+  it('shows the link without a known pilot', async () => {
+    await renderDetails({ weglide: weglide(weglideGlider({ pilot: null })) });
+
+    await expect.element(link).toHaveTextContent('Live flight on WeGlide');
+    await expect.element(link).toHaveAttribute('href', 'https://www.weglide.org/live/ABC123');
+  });
+
+  it('uses the pilot in the edit form only without another received pilot', async () => {
+    let entered = { values: undefined, onSave: async () => {} };
+    let pilot = page.getByRole('textbox', { name: 'Pilot' });
+    let known = trafficTarget('ABC123', {
+      received: { pilot: { text: 'Jane Doe', source: 'database' } },
+    });
+    let traffic = createStore(known);
+    await renderDetails({ traffic, entered, weglide: weglide(weglideGlider()) });
+    await page.getByRole('button', { name: 'Edit data' }).click();
+    await expect.element(pilot).toHaveValue('Jane Doe');
+
+    let upserts = [trafficTarget('ABC123')];
+    traffic.apply({ topic: 'traffic', value: { type: 'delta', value: { upserts, removed: [] } } });
+    await expect.element(pilot).toHaveValue('Lena Vogt');
+  });
+
+  it.each(['with', 'without'])('keeps the places of the other parts %s a graph', async (graph) => {
+    let traffic = createStore(target);
+    if (graph === 'with') {
+      let upserts = [{ ...target, altitudeMslMeters: 1190, positionTimeMilliseconds: 1000 }];
+      traffic.apply({
+        topic: 'traffic',
+        value: { type: 'delta', value: { upserts, removed: [] } },
+      });
+    }
+    let buddy = { radioId: target.id, records: {}, onChange: async () => {} };
+    let { rerender } = await renderDetails({ traffic, buddy, weglide: weglide(null, true) });
+    let readPlaces = () =>
+      [page.getByRole('group', { name: 'Buddy' }), page.getByText('Received by')].map(
+        (part) => part.element().getBoundingClientRect().top,
+      );
+    await expect.poll(readValues).toHaveProperty('Above ground');
+    expect(document.querySelector('figure') !== null).toBe(graph === 'with');
+    expect(document.querySelectorAll('.placeholder')).toHaveLength(2);
+    let places = readPlaces();
+
+    await rerender({ weglide: weglide(weglideGlider()) });
+    expect(readPlaces()).toEqual(places);
+    let long = weglideFlight({ airfield: 'Agathazeller Moos/Sonthofen' });
+    await rerender({ weglide: weglide(weglideGlider({ flight: long })) });
+    expect(readPlaces()).toEqual(places);
+    // Only the parts below the missing link move up, by the height of the link and its gap.
+    await rerender({ weglide: weglide(null) });
+    let [buddyPlace, receiverPlace] = places;
+    expect(readPlaces()).toEqual([buddyPlace, receiverPlace! - 68]);
+    expect(document.querySelectorAll('.placeholder')).toHaveLength(0);
   });
 });
 

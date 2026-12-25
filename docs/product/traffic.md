@@ -158,6 +158,9 @@ first source with a value wins:
 | Pilot, aircraft model        | Broadcast identity, aircraft database           |
 | Frequency                    | Aircraft database                               |
 
+The core does not know the pilot from [WeGlide](#data-from-weglide). Only the details show it, for a
+target without another source of a pilot.
+
 OGN sends one name for each target. This is the competition ID, or the registration of a
 glider without a competition ID. A competition ID in the aircraft database has at most three
 characters. Thus an OGN name with up to three characters is a competition ID, and a longer
@@ -204,8 +207,10 @@ publishes no new names of it. An open form then stays open.
 
 Each field of the form shows the entered value, else the received value. An empty field uses the
 received value and shows it as a placeholder. A field with another value than the received one
-shows the received value and its source below: FLARM, FlarmNet, or OGN. The form follows a new
-received value, except in a field that the pilot changed since the form opened.
+shows the received value and its source below: FLARM, FlarmNet, OGN, or WeGlide. The form follows a new
+received value, except in a field that the pilot changed since the form opened. The pilot from
+[WeGlide](#data-from-weglide) is a received value in the form, if no other source has a pilot. The core
+does not store it unless the pilot enters a name.
 
 The frequency must be at least 118 MHz and less than 137 MHz. The form accepts a decimal comma and
 shows an error for another text.
@@ -326,6 +331,27 @@ notify the pilot. The failure ends when the requests for all boxes succeed.
 The [Developer page](settings.md#ogn-requests) shows whether the requests work.
 
 The About page credits the Open Glider Network and WeGlide.
+
+## WeGlide requests
+
+WeGlide has more data about many gliders than an OGN report. The shell requests the flight of
+today and the pilot of a single glider from the WeGlide Live API:
+
+- The flight has the takeoff time, the airfield, the scored distance, and the average speed. A
+  glider without a takeoff has no flight.
+- The pilot has a name, and usually a profile picture. Most gliders have no pilot, because this
+  needs a WeGlide account that is linked to the glider.
+
+The API has no request for one glider. It returns all gliders of today whose last position on
+WeGlide is in a bounding box, also a long time after the landing or the last contact. The box covers
+about 30 km in each direction around the last known position of the target, because WeGlide often
+receives no position while a glider flies 10 km to 30 km. The edges move outward to the next 0.1
+degrees, as for the [OGN requests](#ogn-requests).
+
+The shell sends no request during a [replay](replay.md), and no request for a glider while the
+[network state](../architecture.md#network-state) is unavailable. A request has a 10-second timeout.
+The limits are 1 MiB for the decompressed list of gliders and 128 KiB for a profile picture. The shell
+logs a failure as a warning, without the box and without data of a pilot.
 
 ## Freshness
 
@@ -593,7 +619,8 @@ Each traffic row in the map inspection starts with the symbol of the aircraft ty
 which shows the direction of flight and the color of a FLARM warning. A
 [buddy](#buddies) has a ring in its color around the symbol. The first line has
 the competition ID, else the registration, and then the first line of the details header
-below. The second line has the other names of this header and the icon of the receiver.
+below. The second line has the other names of this header and the icon of the receiver. A row does
+not use the pilot from [WeGlide](#data-from-weglide).
 An OGN target also shows the age of its position there, and a stale or unavailable
 target shows it in the caution color. When the position is 60 seconds old, the icon and
 the age are on the right instead of the climb and the altitudes.
@@ -610,7 +637,8 @@ The header of the traffic details starts with a plate that shows the competition
 the fin of a glider. Without a competition ID, the plate shows the registration, and
 without both the symbol of the aircraft type. The first line is the pilot, else the
 aircraft model. The second line has the other names, without the registration if the plate
-shows it. Without a pilot and an aircraft model, the first line is the aircraft type, or
+shows it. A target without a pilot shows the pilot from [WeGlide](#data-from-weglide). Without a
+pilot and an aircraft model, the first line is the aircraft type, or
 "Unknown aircraft" for an unknown type. The second line is then the registration, or the ID
 if the plate already shows the registration or there is none. While the details are
 scrolled, the header shows only a smaller plate and the first line. While the traffic
@@ -627,14 +655,16 @@ the values of a glider can look like a low altitude. Screen readers get the leve
 Below the header, the traffic details show these parts:
 
 1. The [altitude graph](#altitude-graph).
-2. The colors of a [buddy](#buddies).
-3. The note from the [entered values](#entered-values). It does not show in any other place.
-4. The frequency from the [published values](#names).
-5. The MSL altitude, the height above ground, the climb, and the ground speed, in the
+2. The [flight of today](#data-from-weglide) from WeGlide.
+3. The colors of a [buddy](#buddies).
+4. The note from the [entered values](#entered-values). It does not show in any other place.
+5. The frequency from the [published values](#names).
+6. The MSL altitude, the height above ground, the climb, and the ground speed, in the
    selected units.
-6. The "Edit data" row for the [entered values](#entered-values).
-7. The receiver, FLARM or OGN, and the ID.
-8. The ["This is me" switch](#own-aircraft).
+7. The [link to WeGlide](#data-from-weglide).
+8. The "Edit data" row for the [entered values](#entered-values).
+9. The receiver, FLARM or OGN, and the ID.
+10. The ["This is me" switch](#own-aircraft).
 
 A value that is not known does not appear. The climb is the average climb with the shared
 climb averaging method, as on the map and in the results. Traffic types without a climb on
@@ -650,6 +680,29 @@ position of a target without contact. In a replay, the 10 seconds count on its o
 The frontend advances the age of a position between two updates, from the time at which the last
 update arrived. A replay uses its own clock for this, so the age follows the replay speed and stops
 during a pause. The age can then be up to 1 s wrong.
+
+## Data from WeGlide
+
+The traffic details show data from [WeGlide](#weglide-requests) for a target with an address, while
+OGN traffic is on, and never in a [replay](replay.md). The frontend asks for the data when the details
+open, and then each minute while they are open. The map and the results do not show this data, also not
+the pilot, because Updraft loads it only for the open target.
+
+The flight of today has the scored distance, the average speed, and the takeoff time with the
+airfield. The time is in the time zone of the device. A glider without a takeoff has no flight. A
+distance of zero is hidden with its average speed.
+
+The link opens the live flight on WeGlide, also after the landing. It shows the name and the profile
+picture of a known pilot. It does not open the profile of the pilot, because the page of the live
+flight has a link to it. A glider without a pilot and without a flight has no link.
+
+Placeholders keep the space of the flight and of the link while the first answer is missing, because a
+part that moves under the finger would cause a wrong tap. Without data, or after a failed request,
+nothing from WeGlide appears, and there is no error message. The graph then also uses the space of the
+flight, so the parts between the graph and the link do not move. Without a graph, this space stays
+empty. The parts below a missing link move up once, because an empty space there would look like an
+error, and they are not visible at half height. When a later request fails or gives no data, the last
+data stays while the details are open.
 
 ## Altitude graph
 

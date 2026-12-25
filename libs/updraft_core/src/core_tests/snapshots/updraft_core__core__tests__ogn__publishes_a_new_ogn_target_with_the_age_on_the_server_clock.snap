@@ -22,6 +22,7 @@ expression: "upserts[0]"
   },
   "trafficType": "glider",
   "trackDegrees": 270.0,
+  "groundSpeedMetersPerSecond": null,
   "alarmLevel": "none",
   "stale": false,
   "old": false,

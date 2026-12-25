@@ -28,8 +28,9 @@ Traffic is a merged domain. It does not use flight-data source selection. Two
 devices that report the same [identity](#identity) update the same target.
 
 A target stores its identity, absolute position, optional MSL altitude,
-aircraft type, optional track, FLARM alarm level, and freshness state. Reports
-update this data subject to the horizontal position acceptance rules below.
+aircraft type, optional track, optional ground speed, FLARM alarm level, and
+freshness state. Reports update this data subject to the horizontal position
+acceptance rules below.
 
 The core caches the registration, the pilot, the aircraft model, and the competition ID
 from periodic FLARM Messaging sentences. This broadcast identity is the first source of
@@ -99,8 +100,9 @@ stored targets or add climb samples.
 With FLARM position correction enabled and available, the core accepts the first
 horizontal position for each target GPS timestamp immediately. Later reports for
 the same timestamp retain that position and track. They still update report age,
-alarm level, and other target data. This prevents position revisions at one time
-from appearing as flight movement. Some discarded revisions can be more accurate.
+ground speed, alarm level, and other target data. This prevents position
+revisions at one time from appearing as flight movement. Some discarded
+revisions can be more accurate.
 
 The displayed track follows the bearing between accepted positions at advancing
 GPS timestamps. Steps shorter than 5 meters and report gaps of 5 seconds or more
@@ -194,7 +196,8 @@ reports from external devices. An OGN report contains the address, a name, the p
 MSL altitude, the track, and the climb. It has no address type, aircraft type, or speed. An
 OGN report and a direct report with the same address are one target.
 
-Position, altitude, track, and climb of a target always come from the same source:
+Position, altitude, track, ground speed, and climb of a target always come from the same
+source:
 
 - A direct target keeps its data while its last report is less than five seconds old.
 - After that, an OGN report replaces the data if its position is newer.
@@ -203,7 +206,8 @@ Position, altitude, track, and climb of a target always come from the same sourc
 - An OGN report replaces an earlier OGN report only if its position is newer.
 
 The WeGlide server sends only gliders, so an OGN target is a glider. A known aircraft type
-from an earlier direct report stays. An OGN target has no warning.
+from an earlier direct report stays. An OGN target has no warning and no ground speed. Updraft
+does not derive a ground speed from OGN positions.
 
 The age of an OGN position is the difference between the server time of the response and the
 time of the position. It does not depend on the clock of the device. The core ignores a

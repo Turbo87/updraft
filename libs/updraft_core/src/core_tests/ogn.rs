@@ -128,6 +128,7 @@ fn ogn_takes_over_only_from_a_stale_direct_target_with_a_newer_position() {
     let direct = source(&core);
     assert_eq!(direct.0, TrafficSource::Direct);
     assert_eq!(target(&core).alarm_level, TrafficAlarmLevel::Important);
+    assert_some_eq!(target(&core).ground_speed_meters_per_second, 30.);
 
     receive(&mut core, 4, vec![report(3, 1_200.)]);
     assert_eq!(source(&core), direct);
@@ -142,6 +143,7 @@ fn ogn_takes_over_only_from_a_stale_direct_target_with_a_newer_position() {
     assert_eq!(ogn.traffic_type, TrafficType::Glider);
     assert_some_eq!(ogn.altitude_msl_meters, 1_200.);
     assert_some_eq!(ogn.track_degrees, 270.);
+    assert_none!(ogn.ground_speed_meters_per_second);
 
     core.apply(Bytes::new(device_id, PFLAA_A_MISSING_EAST), at(9_000));
     assert_eq!(source(&core).0, TrafficSource::Ogn);

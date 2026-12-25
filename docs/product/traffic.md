@@ -162,6 +162,11 @@ glider without a competition ID. A competition ID in the aircraft database has a
 characters. Thus an OGN name with up to three characters is a competition ID, and a longer
 name is a registration.
 
+The last OGN report sets or removes the OGN name of a target, also while the target uses
+[direct data](#ogn-reports) and also if the position in the report is not newer. If the core
+uses only the name of a report, a changed name publishes the target again without a change of
+its position or its report age.
+
 Some sources have the same text as the competition ID and as the registration. Such a text
 counts only as the competition ID with up to three characters, else only as the registration.
 
@@ -196,14 +201,14 @@ reports from external devices. An OGN report contains the address, a name, the p
 MSL altitude, the track, and the climb. It has no address type, aircraft type, or speed. An
 OGN report and a direct report with the same address are one target.
 
-Position, altitude, track, ground speed, and climb of a target always come from the same
-source:
+The [OGN name](#names) of a target does not depend on the source of its other data. Position,
+altitude, track, ground speed, and climb of a target always come from the same source:
 
 - A direct target keeps its data while its last report is less than five seconds old.
 - After that, an OGN report replaces the data if its position is newer.
 - The next direct report takes over again. A direct report without a position does not
   replace anything.
-- An OGN report replaces an earlier OGN report only if its position is newer.
+- An OGN report replaces the data of an earlier OGN report only if its position is newer.
 
 The WeGlide server sends only gliders, so an OGN target is a glider. A known aircraft type
 from an earlier direct report stays. An OGN target has no warning and no ground speed. Updraft
@@ -211,7 +216,7 @@ does not derive a ground speed from OGN positions.
 
 The age of an OGN position is the difference between the server time of the response and the
 time of the position. It does not depend on the clock of the device. The core ignores a
-position that is older than one hour.
+report with a position that is at least one hour old, also its name.
 
 The symbol jumps when the source changes. The map does not show the source.
 

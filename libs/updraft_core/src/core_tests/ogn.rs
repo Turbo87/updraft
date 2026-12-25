@@ -180,6 +180,53 @@ fn repeated_and_earlier_ogn_positions_do_not_change_a_target() {
 }
 
 #[test]
+fn an_ogn_report_changes_only_the_name_of_a_fresh_direct_target() {
+    let (mut core, _) = core_with_direct_target();
+    let mut expected = target(&core);
+    expected.identity.competition_id = Some("AB".into());
+    expected.position_age_seconds = 4;
+
+    let effects = receive(&mut core, 4, vec![report(3, 1_200.)]);
+    assert_eq!(traffic_delta(&effects).upserts, [expected]);
+    assert_eq!(receive(&mut core, 4, vec![report(4, 1_200.)]), []);
+
+    core.apply(Tick, at(5_000));
+    assert!(target(&core).stale);
+}
+
+#[test]
+fn the_last_ogn_report_sets_the_name_also_without_a_newer_position() {
+    let mut core = Core::new(SettingsSnapshot::default());
+    for (seconds, name, expected) in [
+        (6, Some("AB"), Some("AB")),
+        (6, Some("CD"), Some("CD")),
+        (5, Some("EF"), Some("EF")),
+        (5, None, None),
+        (8, Some("GH"), Some("GH")),
+        (-3_590, Some("IJ"), Some("GH")),
+    ] {
+        let mut report = report(seconds, 1_200.);
+        report.name = name.map(Into::into);
+        receive(&mut core, 10, vec![report]);
+        assert_eq!(target(&core).identity.competition_id.as_deref(), expected);
+    }
+}
+
+#[test]
+fn turning_ogn_off_publishes_a_direct_target_without_its_ogn_name() {
+    let (mut core, device_id) = core_with_direct_target();
+    receive(&mut core, 8, vec![report(6, 1_200.)]);
+    core.apply(Bytes::new(device_id, PFLAA_A_REPLACEMENT), at(8_000));
+    assert_eq!(target(&core).source, TrafficSource::Direct);
+    assert_some_eq!(target(&core).identity.competition_id, "AB");
+
+    let disable = ChangeSetting::OgnTraffic { enabled: false };
+    let effects = core.apply(disable, at(9_000)).effects;
+    assert_none!(target(&core).identity.competition_id);
+    assert_eq!(traffic_delta(&effects).upserts, [target(&core)]);
+}
+
+#[test]
 fn ogn_climb_is_reported_until_the_first_average_of_ogn_altitudes() {
     let (mut core, device_id) = core_with_direct_target();
     core.apply(Bytes::new(device_id, GGA), at(1_000));

@@ -426,10 +426,13 @@ impl TrafficState {
         changes + u32::from(!same)
     }
 
-    /// Uses an OGN report if it is better than the current data of the target.
+    /// Uses the name of an OGN report, and its data if it is better than the current data.
     ///
     /// A direct target keeps its data while it is fresh, and while its position is not older
-    /// than the OGN position. `server_utc` is the server time when the report arrived.
+    /// than the OGN position. The name does not depend on this, because direct reports contain
+    /// no name. A report with a position that is at least one hour old has no effect.
+    ///
+    /// `server_utc` is the server time when the report arrived.
     pub fn observe_ogn(
         &mut self,
         report: OgnReport,
@@ -439,6 +442,13 @@ impl TrafficState {
     ) {
         let id = TrafficTargetId::from(report.radio_id);
         let delay = server_utc.saturating_since(report.utc);
+        if delay >= REMOVE_AFTER {
+            return;
+        }
+        let previous_name = match &report.name {
+            Some(name) => self.ogn_names.insert(id, name.clone()),
+            None => self.ogn_names.remove(&id),
+        };
         let previous = self.targets.get(&id);
         let better = previous.is_none_or(|previous| match previous.ogn_utc {
             Some(utc) => report.utc > utc,
@@ -447,7 +457,12 @@ impl TrafficState {
                 silence >= STALE_AFTER && delay < previous.position_age(at)
             }
         });
-        if !better || delay >= REMOVE_AFTER {
+        if !better {
+            if let Some(previous) = previous
+                && previous_name != report.name
+            {
+                changes.upsert(*previous);
+            }
             return;
         }
         // The server sends no aircraft type, but it sends only gliders.
@@ -464,10 +479,6 @@ impl TrafficState {
         let climb = self.climbs.entry(id).or_default();
         let climb = climb.observe(ClimbSource::Ogn, at, altitude, motion);
 
-        match report.name {
-            Some(name) => self.ogn_names.insert(id, name),
-            None => self.ogn_names.remove(&id),
-        };
         let mut target = TrafficTarget {
             id,
             position: report.position,
@@ -496,13 +507,16 @@ impl TrafficState {
         changes.upsert(stored);
     }
 
+    /// Removes the OGN targets, and the OGN names of the direct targets.
     pub fn remove_ogn_targets(&mut self) -> TrafficChanges {
         let mut changes = TrafficChanges::default();
-        self.ogn_names.clear();
+        let names = std::mem::take(&mut self.ogn_names);
         self.targets.retain(|id, stored| {
             let ogn = stored.ogn_utc.is_some();
             if ogn {
                 changes.remove(*id);
+            } else if names.contains_key(id) {
+                changes.upsert(*stored);
             }
             !ogn
         });

@@ -10,8 +10,8 @@ The values of a traffic target in two columns. An unknown value has no cell.
 
   import { trafficClimb } from '#lib/map/traffic.js';
   import { m } from '#lib/paraglide/messages.js';
-  import { formatSigned } from '#lib/quantity.js';
-  import { convertVerticalSpeed, formatAltitude } from '#lib/units.js';
+  import { formatClimb } from '#lib/quantity.js';
+  import { formatAltitude } from '#lib/units.js';
 
   type Props = {
     target: PublishedTrafficTarget;
@@ -52,8 +52,7 @@ The values of a traffic target in two columns. An unknown value has no cell.
   const climb = $derived.by((): Value | undefined => {
     let climb = stale ? null : trafficClimb(target, climbAverageMethod);
     if (climb === null) return undefined;
-    let value = convertVerticalSpeed(climb, units.verticalSpeed);
-    let text = formatSigned(value, units.verticalSpeed === 'ft/min' ? 0 : 1);
+    let text = formatClimb(climb, units.verticalSpeed);
     return { label: m.climb_label(), text, unit: units.verticalSpeed };
   });
 

@@ -10,7 +10,7 @@
   import { settingsFixture } from '#lib/settings.fixture.js';
   import { TrafficStore } from '#lib/stores/traffic.svelte.js';
   import { TrailStore } from '#lib/stores/trail.svelte.js';
-  import { trafficTarget } from '#lib/traffic.fixture.js';
+  import { trafficRecord, trafficTarget } from '#lib/traffic.fixture.js';
   import preview from '../../../.storybook/preview';
   import { AIRSPACE_BROWSER_FIXTURE } from './airspace.fixture';
   import { arrivalFixture } from './arrival.fixture';
@@ -161,10 +161,10 @@
     mapState: buddiesMapState,
     traffic,
     trafficRecords: {
-      '000001': { buddyColor: 'yellow', lastBuddyColor: null },
-      '000002': { buddyColor: 'blue', lastBuddyColor: null },
-      '000006': { buddyColor: 'red', lastBuddyColor: null },
-      '000007': { buddyColor: 'pink', lastBuddyColor: null },
+      '000001': trafficRecord({ buddyColor: 'yellow' }),
+      '000002': trafficRecord({ buddyColor: 'blue' }),
+      '000006': trafficRecord({ buddyColor: 'red' }),
+      '000007': trafficRecord({ buddyColor: 'pink' }),
     },
     testMode: true,
   }}

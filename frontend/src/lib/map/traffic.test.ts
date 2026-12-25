@@ -3,7 +3,7 @@ import type { TrafficLabelOptions } from './traffic';
 
 import { describe, expect, it } from 'vitest';
 
-import { trafficTarget } from '#lib/traffic.fixture.js';
+import { trafficRecord, trafficTarget } from '#lib/traffic.fixture.js';
 import { trafficFeature, trafficFeatureCollection, trafficSourceDiff } from './traffic';
 
 const METRIC: TrafficLabelOptions = {
@@ -138,8 +138,8 @@ describe('relative altitude labels', () => {
 
 it('projects the color of a buddy but not the last color of a removed one', () => {
   let records = {
-    '000001': { buddyColor: 'blue' as const, lastBuddyColor: null },
-    '000002': { buddyColor: null, lastBuddyColor: 'red' as const },
+    '000001': trafficRecord({ buddyColor: 'blue' }),
+    '000002': trafficRecord({ lastBuddyColor: 'red' }),
   };
   let colorOf = (id: string) =>
     trafficFeature(trafficTarget(id), METRIC, records).properties.buddyColor;

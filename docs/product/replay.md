@@ -161,7 +161,7 @@ on the screen. Updraft never skips data of the file.
 | Scope | Values |
 | --- | --- |
 | Replay only, starts as a copy of normal mode | Active aircraft and configuration, MC, bugs, water, water dump, QNH, second person, baggage, task, navigation target, pinned targets, recent targets |
-| Both modes, saved | Settings, aircraft, pilots, [buddies](traffic.md#buddies), airspace, waypoints, FlarmNet data, basemaps, terrain |
+| Both modes, saved | Settings, aircraft, pilots, [buddies](traffic.md#buddies), [entered values](traffic.md#entered-values) of traffic, airspace, waypoints, FlarmNet data, basemaps, terrain |
 | Locked | External devices |
 
 A replay saves none of its own values. The next replay starts with a new copy.
@@ -174,8 +174,9 @@ The replay shows the traffic in the file. It does not show the live traffic of n
 mode, also not from the [OGN](traffic.md#ogn-requests). It uses the installed airspace,
 waypoints, terrain, and FlarmNet data of today, also for an old flight.
 
-The [names of traffic](traffic.md#names) come from the file and from the FlarmNet data. Thus a pin
-or a recent target can show its ID, although normal mode knows a name from OGN.
+The [names of traffic](traffic.md#names) come from the [entered values](traffic.md#entered-values),
+from the file, and from the FlarmNet data. Thus a pin or a recent target can show its ID, although
+normal mode knows a name from OGN.
 
 The trail and the [contest scores](contest-scores.md) come from the replayed flight. They
 exist only until the replay ends.

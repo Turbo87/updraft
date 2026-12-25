@@ -105,7 +105,8 @@ an engine run itself, so the scores and the `flightState` topic use the same val
 [Contest scores](product/contest-scores.md).
 
 The core owns one record for each radio ID with the data that the pilot saved for this aircraft,
-such as the color of a [buddy](product/traffic.md#buddies). The `trafficRecords` topic publishes
+such as the color of a [buddy](product/traffic.md#buddies) and the
+[entered values](product/traffic.md#entered-values). The `trafficRecords` topic publishes
 all records, also for aircraft that are not in the traffic, and the shell saves them in one file.
 
 The core owns the selected goto target and ordered pinned targets. It emits
@@ -214,7 +215,7 @@ connection attempts, cancellation, retries, and platform APIs.
 The frontend uses one `UpdraftClient` interface. The production implementation
 uses concrete Tauri commands. Browser tests and Storybook use a fake client.
 The fake client does not copy core rules for navigation, pinned targets,
-recent targets, tasks, settings, aircraft, buddies, glide performance, QNH, and
+recent targets, tasks, settings, aircraft, traffic records, glide performance, QNH, and
 external devices. It also does not copy the shell rules for airspace and waypoint files.
 It records these commands, and tests emit the resulting topics.
 Components do not import a client implementation directly.

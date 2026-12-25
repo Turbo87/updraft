@@ -141,6 +141,21 @@ impl PinnedTargets {
         }
     }
 
+    /// Replaces the identity in the last reports of a traffic target.
+    pub fn set_report_identity(
+        &mut self,
+        target: &NavigationTarget,
+        identity: crate::TrafficIdentity,
+    ) {
+        for pin in &mut self.targets {
+            if pin.saved.target.matches(target)
+                && let Some((report, _)) = &mut pin.report
+            {
+                report.identity = identity.clone();
+            }
+        }
+    }
+
     pub fn update_reports(
         &mut self,
         traffic: &crate::TrafficState,

@@ -8,6 +8,7 @@ import type { AircraftSuggestions } from '#lib/protocol/generated/AircraftSugges
 import type { BuddyColor } from '#lib/protocol/generated/BuddyColor.js';
 import type { ChangeSetting } from '#lib/protocol/generated/ChangeSetting.js';
 import type { ConnectionSpec } from '#lib/protocol/generated/ConnectionSpec.js';
+import type { EnteredValues } from '#lib/protocol/generated/EnteredValues.js';
 import type { ExternalDeviceId } from '#lib/protocol/generated/ExternalDeviceId.js';
 import type { LatLon } from '#lib/protocol/generated/LatLon.js';
 import type { LoadChange } from '#lib/protocol/generated/LoadChange.js';
@@ -408,6 +409,11 @@ export interface UpdraftClient {
   changePilot(pilotId: PilotId, change: PilotChange): Promise<void>;
   /** Marks the aircraft with a radio ID as a buddy, or removes the mark with `null`. */
   setBuddyColor(radioId: RadioId, color: BuddyColor | null): Promise<void>;
+  /**
+   * Replaces all data that the pilot entered for the aircraft with a radio ID. The core does not
+   * store a value that is equal to the received one. Rejects a frequency outside the band.
+   */
+  setEnteredValues(radioId: RadioId, values: EnteredValues): Promise<void>;
   /** Removes an aircraft. Rejects the active aircraft. */
   removeAircraft(aircraftId: AircraftId): Promise<void>;
   /** Removes a configuration of an aircraft. Rejects the active and the last one. */

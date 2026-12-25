@@ -208,6 +208,13 @@
       }
     }
   ],
+  "traffic_edit_label": "Edit data",
+  "traffic_edit_description": "Pilot, frequency, note",
+  "traffic_edit_changed": "From you: {fields}",
+  "traffic_edit_heading": "Edit {name}",
+  "traffic_edit_hint": "Your data stays on this device. An empty field uses the received data.",
+  "note_label": "Note",
+  "frequency_invalid": "Enter a frequency from 118.000 to 136.990.",
   "own_aircraft_label": "This is me",
   "own_aircraft_description": "Do not show my own aircraft as traffic",
   "own_aircraft_hidden": "Updraft hides your own aircraft. Its radio IDs are in the aircraft settings.",

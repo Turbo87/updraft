@@ -362,6 +362,8 @@ fn flarmnet_updates_existing_targets_without_refreshing_report_age() {
     let mut target = targets[0].clone();
     let identity = std::mem::take(&mut target.identity);
     assert_some_eq!(identity.competition_id, "EL");
+    let received = std::mem::take(&mut target.received);
+    assert_some_eq!(received.competition_id.map(|id| id.text), "EL");
     assert_eq!(target, expected);
     assert_eq!(&traffic_snapshot(&core), targets);
     let unchanged = core.apply(ReplaceFlarmnetDatabase(database), at(7_000));

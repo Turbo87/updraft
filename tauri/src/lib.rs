@@ -392,6 +392,7 @@ pub fn run() {
             aircraft::remove_aircraft_configuration,
             pilots::change_pilot,
             traffic_records::set_buddy_color,
+            traffic_records::set_entered_values,
             ipc::set_navigation_target,
             inspection::inspect_position,
             airspace_distance::airspace_distance,

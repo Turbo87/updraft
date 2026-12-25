@@ -26,7 +26,11 @@ use std::time::Duration;
 use tauri::Manager as _;
 use tauri::http::StatusCode;
 use tauri::test::MockRuntime;
-use updraft_core::{AircraftProfiles, Bytes, IgcLogWrite, Qnh, SetQnh, SettingsSnapshot, Topic};
+use updraft_core::{
+    AircraftProfiles, Bytes, IgcLogWrite, Qnh, ReplaceFlarmnetDatabase, SetQnh, SettingsSnapshot,
+    Topic,
+};
+use updraft_flarmnet::FlarmnetDatabase;
 use updraft_units::Pressure;
 use uuid::Uuid;
 
@@ -177,6 +181,7 @@ impl TestApp {
                 crate::pinned_targets::unpin_target,
                 crate::pilots::change_pilot,
                 crate::traffic_records::set_buddy_color,
+                crate::traffic_records::set_entered_values,
                 crate::aircraft::add_aircraft,
                 crate::aircraft::change_aircraft,
                 crate::aircraft::select_aircraft,
@@ -770,6 +775,11 @@ async fn lasting_setup_changes_in_both_modes_and_is_saved_once() {
             "trafficRecords",
         ),
         (
+            "set_entered_values",
+            json!({ "radioId": "DD1234", "values": { "pilot": "Example Pilot" } }),
+            "trafficRecords",
+        ),
+        (
             "change_aircraft",
             json!({ "aircraftId": LS_8, "change": { "type": "registration", "registration": "D-1234" } }),
             "aircraft",
@@ -782,6 +792,32 @@ async fn lasting_setup_changes_in_both_modes_and_is_saved_once() {
         assert_eq!(normal, replay, "{command}");
         assert_eq!(app.saved().len(), 1, "{command}");
     }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn only_the_received_values_of_the_shown_mode_decide_which_entered_values_are_stored() {
+    let app = TestApp::new(Terrain::default());
+    assert_ok!(app.open("Flight.nmea", FLIGHT));
+    let json = br#"[{"flarm_id":"DD1234","call_sign":"AB"}]"#;
+    let database = Arc::new(assert_ok!(FlarmnetDatabase::from_json(json)));
+    let replace = ReplaceFlarmnetDatabase(database);
+    assert_ok!(app.normal.send(replace).await);
+    let enter = |mode, values| {
+        let arguments = json!({ "radioId": "DD1234", "values": values });
+        app.in_mode(mode, "set_entered_values", arguments)
+    };
+
+    assert_ok!(enter(1, json!({ "competitionId": "AB" })));
+    let [normal, replay] = app.in_both_modes("trafficRecords").await;
+    assert_eq!(normal["DD1234"]["entered"]["competitionId"], "AB");
+    assert_eq!(normal, replay);
+
+    assert_ok!(enter(0, json!({ "competitionId": "AB" })));
+    assert_eq!(
+        app.in_both_modes("trafficRecords").await,
+        [json!({}), json!({})]
+    );
+    assert_err!(enter(0, json!({ "frequency": "99.5" })));
 }
 
 #[tokio::test(flavor = "multi_thread")]

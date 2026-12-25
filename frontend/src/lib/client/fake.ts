@@ -7,6 +7,7 @@ import type { AircraftSuggestions } from '#lib/protocol/generated/AircraftSugges
 import type { BuddyColor } from '#lib/protocol/generated/BuddyColor.js';
 import type { ChangeSetting } from '#lib/protocol/generated/ChangeSetting.js';
 import type { ConnectionSpec } from '#lib/protocol/generated/ConnectionSpec.js';
+import type { EnteredValues } from '#lib/protocol/generated/EnteredValues.js';
 import type { ExternalDeviceId } from '#lib/protocol/generated/ExternalDeviceId.js';
 import type { LoadChange } from '#lib/protocol/generated/LoadChange.js';
 import type { NavigationTarget } from '#lib/protocol/generated/NavigationTarget.js';
@@ -88,8 +89,9 @@ export type NavigationCommand = Call<
 >;
 
 /**
- * A settings, aircraft, pilot, buddy, glide performance, load, or QNH command call that the fake
- * client records. The fake client does not validate, change state, or emit topics for these commands.
+ * A settings, aircraft, pilot, traffic record, glide performance, load, or QNH command call that
+ * the fake client records. The fake client does not validate, change state, or emit topics for these
+ * commands.
  */
 export type SettingsCommand = Call<
   | 'changeSetting'
@@ -99,6 +101,7 @@ export type SettingsCommand = Call<
   | 'changeAircraft'
   | 'changePilot'
   | 'setBuddyColor'
+  | 'setEnteredValues'
   | 'removeAircraft'
   | 'removeAircraftConfiguration'
   | 'setMacCready'
@@ -750,6 +753,10 @@ export class FakeClient implements UpdraftClient {
 
   async setBuddyColor(radioId: RadioId, color: BuddyColor | null): Promise<void> {
     this.settingsCommands.push(['setBuddyColor', radioId, color]);
+  }
+
+  async setEnteredValues(radioId: RadioId, values: EnteredValues): Promise<void> {
+    this.settingsCommands.push(['setEnteredValues', radioId, values]);
   }
 
   async removeAircraft(aircraftId: AircraftId): Promise<void> {

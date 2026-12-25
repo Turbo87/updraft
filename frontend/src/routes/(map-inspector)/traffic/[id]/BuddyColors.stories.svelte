@@ -1,13 +1,14 @@
 <script module lang="ts">
   import type { BuddyColor } from '#lib/protocol/generated/BuddyColor.js';
 
+  import { trafficRecord } from '#lib/traffic.fixture.js';
   import preview from '../../../../../.storybook/preview';
   import BuddyColors from './BuddyColors.svelte';
 
   const ID = 'DD1234';
 
   function buddy(buddyColor: BuddyColor) {
-    return { [ID]: { buddyColor, lastBuddyColor: null } };
+    return { [ID]: trafficRecord({ buddyColor }) };
   }
 
   const { Story } = preview.meta({

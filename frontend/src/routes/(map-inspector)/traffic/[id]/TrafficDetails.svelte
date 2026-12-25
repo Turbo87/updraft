@@ -2,6 +2,7 @@
   import type { ComponentProps } from 'svelte';
   import type { UpdraftClient } from '#lib/client/index.js';
   import type { ClimbAverageMethod } from '#lib/protocol/generated/ClimbAverageMethod.js';
+  import type { EnteredValues } from '#lib/protocol/generated/EnteredValues.js';
   import type { PublishedTrafficTarget } from '#lib/protocol/generated/PublishedTrafficTarget.js';
   import type { TrafficUpdate } from '#lib/protocol/generated/TrafficUpdate.js';
   import type { UnitSettings } from '#lib/protocol/generated/UnitSettings.js';
@@ -16,6 +17,7 @@
   import { formatTrafficId } from '#lib/traffic-id.js';
   import AltitudeGraph from './AltitudeGraph.svelte';
   import BuddyColors from './BuddyColors.svelte';
+  import EditTraffic from './EditTraffic.svelte';
   import { PositionAge } from './position-age.svelte';
   import { TargetAltitudes } from './target-altitudes.svelte';
   import { TerrainElevation } from './terrain-elevation.svelte';
@@ -25,6 +27,12 @@
     /** Whether the target is marked as the own aircraft. */
     marked: boolean;
     onChange: (marked: boolean) => Promise<void>;
+  };
+
+  type Entered = {
+    /** The stored values, or `undefined` for an aircraft without a record. */
+    values: EnteredValues | undefined;
+    onSave: (values: EnteredValues) => Promise<void>;
   };
 
   type Props = {
@@ -40,6 +48,8 @@
     selected?: PublishedTrafficTarget;
     /** The buddy colors. `undefined` hides them for a target that cannot be a buddy. */
     buddy?: Omit<ComponentProps<typeof BuddyColors>, 'name'>;
+    /** The data from the pilot. `undefined` hides the edit row for a target that cannot have it. */
+    entered?: Entered;
     /** The "This is me" switch. `undefined` hides it. */
     ownAircraft?: OwnAircraft;
   };
@@ -52,6 +62,7 @@
     climbAverageMethod,
     selected = $bindable(),
     buddy,
+    entered,
     ownAircraft,
   }: Props = $props();
 
@@ -60,7 +71,8 @@
    * this must not be a proxy.
    */
   let target = $state.raw<PublishedTrafficTarget>();
-  const stale = $derived(target?.stale || !traffic.current.has(id));
+  const available = $derived(traffic.current.has(id));
+  const stale = $derived(target?.stale || !available);
   const inputs = { traffic: () => traffic, target: () => target };
   const positionAge = new PositionAge(inputs);
   const targetAltitudes = new TargetAltitudes();
@@ -121,9 +133,9 @@
       </div>
     {/if}
     {let { competitionId, registration, frequency } = $derived(target.identity)}
-    {#if buddy}
-      <BuddyColors {...buddy} name={competitionId ?? registration ?? formatTrafficId(id)} />
-    {/if}
+    {let name = $derived(competitionId ?? registration ?? formatTrafficId(id))}
+    {#if buddy}<BuddyColors {...buddy} {name} />{/if}
+    {#if entered?.values?.note}<p class="note">{entered.values.note}</p>{/if}
     {#if frequency}
       <dl class="frequency">
         <dt class="sr-only">{m.frequency_label()}</dt>
@@ -141,6 +153,16 @@
         old={positionAge.old}
         {units}
         {climbAverageMethod}
+      />
+    {/if}
+    {#if entered}
+      <!-- The core publishes no new names of a target that left the traffic. -->
+      <EditTraffic
+        {name}
+        entered={entered.values}
+        received={target.received}
+        disabled={!available}
+        onSave={entered.onSave}
       />
     {/if}
     <div class="rows">
@@ -192,6 +214,13 @@
   p {
     color: var(--color-text-muted);
     font: var(--text-body);
+  }
+
+  .note {
+    padding-block: var(--space-1);
+    color: var(--color-text);
+    font: var(--text-row-detail);
+    overflow-wrap: anywhere;
   }
 
   .frequency dd {

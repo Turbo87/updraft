@@ -53,6 +53,8 @@ finish. The mark "Next" shows the navigation target of the task, also while the 
 target is another one. The rows of the start and the finish show the UTC at which Updraft detected
 them.
 
+The button **Reverse** below the last point reverses the order of a task with at least two points.
+
 A tap on a row opens the details of the point in the sheet, at the same height:
 
 - **Fly here** keeps the editor open. It is disabled while Updraft flies to this point, and in a task

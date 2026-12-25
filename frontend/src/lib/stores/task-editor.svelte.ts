@@ -48,6 +48,11 @@ export class TaskEditor {
     this.#setPoints(this.#without(point).toSpliced(index, 0, point));
   }
 
+  /** Reverses the order of all points. */
+  reverse(): void {
+    this.#setPoints(this.points.toReversed());
+  }
+
   remove(point: TaskPoint): void {
     this.#setPoints(this.#without(point));
   }

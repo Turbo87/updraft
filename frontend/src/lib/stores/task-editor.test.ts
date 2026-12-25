@@ -116,6 +116,14 @@ it('waits for the published task when the reply arrives first', async () => {
   expect(shown()).toEqual([0]);
 });
 
+it('reverses the order and keeps the IDs of the points', () => {
+  let { editor, sent, shown } = setup(0, 1, 2);
+
+  editor.reverse();
+  expect(shown()).toEqual([2, 1, 0]);
+  expect(sent()).toEqual([[2, 1, 0]]);
+});
+
 it('selects a new point after the core has it', async () => {
   let { editor, publish, reply, sent } = setup(0, 1);
 

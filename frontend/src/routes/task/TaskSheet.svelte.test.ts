@@ -8,6 +8,7 @@ import { page } from 'vitest/browser';
 import '../../app.css';
 
 import { applyLocaleSetting } from '#lib/i18n.svelte.js';
+import { withViewport } from '#lib/viewport.fixture.js';
 import { AACHEN, MARBURG, PADERBORN, taskFixture } from './task.fixture';
 import TaskSheet from './TaskSheet.svelte';
 
@@ -92,4 +93,39 @@ it('selects a point with a tap on its row', async () => {
 
   await sheet.getByRole('button', { name: /Paderborn/ }).click();
   expect(onSelect).toHaveBeenCalledExactlyOnceWith(2);
+});
+
+it('reverses the points with a button below the last one', async () => {
+  await renderSheet(taskFixture([AACHEN, MARBURG, PADERBORN]));
+  let reverse = sheet.getByRole('button', { name: 'Reverse' });
+
+  await reverse.click();
+  await expect.element(rows.nth(0)).toHaveTextContent('Start Paderborn Haxterberg');
+  await expect.element(rows.nth(1)).toHaveTextContent('Turnpoint 1 Marburg Schönstadt');
+  await expect.element(rows.nth(2)).toHaveTextContent('Finish Aachen Merzbrück');
+});
+
+it('reverses the points with a tap that ends the search', async () => {
+  await withViewport(async (root) => {
+    await page.viewport(400, 800);
+    root.style.setProperty('--duration-base', '0s');
+    let { task, taskEditor } = taskFixture(Array.from({ length: 12 }, () => AACHEN));
+    await renderSheet({ task, taskEditor });
+    let reverse = sheet.getByRole('button', { name: 'Reverse' });
+    await sheet.getByRole('searchbox').click();
+    await expect.element(sheet.getByText('Actions')).not.toBeInTheDocument();
+    // The action bar returns to this place when the search ends.
+    reverse.element().scrollIntoView({ block: 'end' });
+    await expect.poll(() => reverse.element().getBoundingClientRect().bottom).toBeCloseTo(800, 0);
+
+    await reverse.click();
+    expect(taskEditor.points[0].id).toBe(11);
+  });
+});
+
+it('has no button to reverse a task with one point', async () => {
+  await renderSheet(taskFixture([AACHEN]));
+
+  await expect.element(rows).toHaveLength(1);
+  await expect.element(sheet.getByRole('button', { name: 'Reverse' })).not.toBeInTheDocument();
 });

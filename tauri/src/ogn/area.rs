@@ -4,7 +4,7 @@ use updraft_geo::BoundingBox;
 
 const VIEWPORT_MARGIN_DEGREES: f64 = 5.;
 /// About 30 km in latitude.
-const OWNSHIP_MARGIN_DEGREES: f64 = 0.27;
+const POSITION_MARGIN_DEGREES: f64 = 0.27;
 /// 360 degrees in tenths of a degree.
 const FULL_CIRCLE: i32 = 3600;
 
@@ -27,7 +27,7 @@ pub struct RequestArea {
 /// viewport and a position.
 pub fn request_areas(viewport: Option<BoundingBox>, ownship: Option<LatLon>) -> Vec<RequestArea> {
     let viewport = viewport.map(RequestArea::around_viewport);
-    let ownship = ownship.map(RequestArea::around_ownship);
+    let ownship = ownship.map(RequestArea::around_position);
     let covered = viewport
         .zip(ownship)
         .is_some_and(|(viewport, ownship)| viewport.contains(ownship));
@@ -47,17 +47,17 @@ impl RequestArea {
         )
     }
 
-    fn around_ownship(position: LatLon) -> Self {
+    fn around_position(position: LatLon) -> Self {
         let LatLon {
             latitude_degrees,
             longitude_degrees,
         } = position;
         // At the poles, the quotient is infinite or very large.
         let cosine = latitude_degrees.to_radians().cos().abs();
-        let longitude_margin = (OWNSHIP_MARGIN_DEGREES / cosine).min(180.);
+        let longitude_margin = (POSITION_MARGIN_DEGREES / cosine).min(180.);
         Self::new(
-            latitude_degrees - OWNSHIP_MARGIN_DEGREES,
-            latitude_degrees + OWNSHIP_MARGIN_DEGREES,
+            latitude_degrees - POSITION_MARGIN_DEGREES,
+            latitude_degrees + POSITION_MARGIN_DEGREES,
             longitude_degrees - longitude_margin,
             longitude_degrees + longitude_margin,
         )

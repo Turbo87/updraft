@@ -15,6 +15,12 @@ up or down, or remove them. The map displays the route and each point’s
 500 m cylinder with an outline and a light fill. Cylinder display uses a
 spherical approximation. Crossing detection uses WGS84 geometry.
 
+The editor shows each change at once, also when the pilot is faster than the core.
+It sends the changes one after the other, in the order of the pilot. When the core
+rejects a change, the editor drops the later ones. It then shows the task of the
+core again with a message. When a replay starts or ends, the editor also drops the
+changes that it has not sent yet, because they belong to the other task.
+
 Selecting a task point makes it the navigation target of the task and selects
 task guidance as primary navigation. The pilot can skip ahead or return to an
 earlier point. A separate goto does not change the task. Returning primary

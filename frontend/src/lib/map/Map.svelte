@@ -26,6 +26,7 @@
   import Arrivals from './Arrivals.svelte';
   import { BASEMAP_MIN_ZOOM, getBasemapStyle } from './basemap-style';
   import { groundMotion } from './dead-reckoning';
+  import FlightTrack from './FlightTrack.svelte';
   import Navigation from './Navigation.svelte';
   import { createOwnshipFollower } from './ownship-follower.svelte.js';
   import Ownship from './Ownship.svelte';
@@ -34,6 +35,7 @@
   import SelectedTraffic from './SelectedTraffic.svelte';
   import TaskRoute from './TaskRoute.svelte';
   import Terrain from './Terrain.svelte';
+  import { climbsInThermals, hasImportantWarning } from './traffic';
   import Traffic from './Traffic.svelte';
   import TrafficTrail from './TrafficTrail.svelte';
   import TrafficViewport from './TrafficViewport.svelte';
@@ -125,6 +127,7 @@
   );
   const altitudeMeters = $derived(gps?.altitudeMeters ?? null);
   const units = $derived(settings.units);
+  const importantWarning = $derived([...traffic.current.values()].some(hasImportantWarning));
   const showHitAreas = $derived(settings.developerMode && settings.hitAreas);
   const trafficLabelOptions = $derived<TrafficLabelOptions>({
     altitudeUnit: units.altitude,
@@ -350,6 +353,16 @@
             ownship={position}
             distanceUnit={units.distance}
           />
+          {#if mapState.flightTrack}
+            <!-- The names of the places stay readable. The blank test style has no such layer. -->
+            <FlightTrack
+              track={mapState.flightTrack}
+              colored={!importantWarning &&
+                selectedTraffic !== undefined &&
+                climbsInThermals(selectedTraffic)}
+              beforeId={testMode ? TASK_ANCHOR : 'waterway_line_label'}
+            />
+          {/if}
           {#if navigation?.position}
             <Navigation
               position={navigation.position}

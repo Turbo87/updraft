@@ -60,6 +60,9 @@ export type TrafficAltitudeSample = AltitudeSample & {
   sourceChanges: number;
 };
 
+/** A position of a traffic target with its altitude. */
+export type TrafficPositionSample = TrafficAltitudeSample & { coordinates: [number, number] };
+
 type TrafficTrailProperties = {
   /** The rounded climb in m/s, or `null` without a climb in thermals. */
   vario: number | null;
@@ -109,6 +112,14 @@ export class TrafficTrails {
   }
 
   /**
+   * Returns the time on the clock of the core at the time `now` on the clock of the caller. Before the
+   * first target, the difference is not known, and the result is `now`.
+   */
+  coreTime(now: number): number {
+    return now + (this.#clockDifference ?? 0);
+  }
+
+  /**
    * Returns the trails of the first 50 `targets` with a trail at the time `now` in
    * milliseconds.
    *
@@ -124,7 +135,7 @@ export class TrafficTrails {
     now: number,
     openId?: string,
   ): GeoJSON.FeatureCollection<GeoJSON.LineString, TrafficTrailProperties> {
-    let coreNow = now + (this.#clockDifference ?? 0);
+    let coreNow = this.coreTime(now);
     let trails: TrafficTrailLine[][] = [];
     for (let { id, alarmLevel } of targets) {
       if (trails.length === MAX_TRAILS) break;
@@ -156,9 +167,16 @@ export class TrafficTrails {
 
   /** Returns the known altitudes of a target, with the oldest first. */
   altitudes(id: string): TrafficAltitudeSample[] {
+    return this.positions(id).map(({ milliseconds, altitudeMeters, sourceChanges }) => {
+      return { milliseconds, altitudeMeters, sourceChanges };
+    });
+  }
+
+  /** Returns the positions of a target with a known altitude, with the oldest first. */
+  positions(id: string): TrafficPositionSample[] {
     let points = this.#points.get(id) ?? [];
-    return points.flatMap(({ milliseconds, altitudeMeters, sourceChanges }) =>
-      altitudeMeters === null ? [] : { milliseconds, altitudeMeters, sourceChanges },
+    return points.flatMap(({ milliseconds, coordinates, altitudeMeters, sourceChanges }) =>
+      altitudeMeters === null ? [] : { milliseconds, coordinates, altitudeMeters, sourceChanges },
     );
   }
 

@@ -55,6 +55,7 @@ import type {
   WeatherLayer,
   WeatherLayerStatus,
   WeatherLayerSubscription,
+  WeglideFlightTrack,
   WeglideGlider,
 } from './index';
 import type { InternalGpsStatus } from './internal-gps-status';
@@ -475,6 +476,10 @@ export class TauriClient implements UpdraftClient {
 
   loadWeglideGlider(radioId: RadioId, position: LatLon): Promise<WeglideGlider | null> {
     return this.#invoke('load_weglide_glider', { radioId, ...position });
+  }
+
+  loadWeglideFlightTrack(radioId: RadioId): Promise<WeglideFlightTrack | null> {
+    return this.#invoke('load_weglide_flight_track', { radioId });
   }
 
   loadWeglidePicture(path: string): Promise<string> {

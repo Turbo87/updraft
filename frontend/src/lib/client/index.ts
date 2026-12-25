@@ -179,6 +179,18 @@ export type WeglidePilot = {
   /** The path of the profile picture for `loadWeglidePicture()`. */
   picture: string | null;
 };
+/** All positions of a glider today from WeGlide. */
+export type WeglideFlightTrack = {
+  /** The current time on the clock of WeGlide, which also gives the times of the points. */
+  serverUnixMilliseconds: number;
+  /** The parts between the gaps in the reception, with the oldest first. Each part has a point. */
+  parts: WeglideTrackPoint[][];
+};
+export type WeglideTrackPoint = {
+  unixMilliseconds: number;
+  position: LatLon;
+  altitudeMslMeters: number;
+};
 /** Terrain and glide values at a position. */
 export type PositionInspection = {
   /** The terrain elevation in meters MSL, or `null` without active terrain at the position. */
@@ -440,6 +452,11 @@ export interface UpdraftClient {
    * network. Rejects after a failed request and during a replay.
    */
   loadWeglideGlider(radioId: RadioId, position: LatLon): Promise<WeglideGlider | null>;
+  /**
+   * Loads all positions of a glider today from WeGlide. Returns `null` if WeGlide has none, and
+   * without a network. Rejects after a failed request and during a replay.
+   */
+  loadWeglideFlightTrack(radioId: RadioId): Promise<WeglideFlightTrack | null>;
   /**
    * Loads the profile picture of a pilot from WeGlide as a data URL. Rejects after a failed request
    * and during a replay.

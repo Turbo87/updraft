@@ -609,6 +609,36 @@ and half or when the device rotates. At full height in portrait, the camera does
 of the map by the user and the end of the details have the same rules as for the
 [airspace details](airspace.md#map-and-details).
 
+## Flight track
+
+While the details of a target are open, the map shows its flight track, which contains all positions
+of today. It has the same conditions as the other [data from WeGlide](#data-from-weglide): only for a
+target with an address, only while OGN traffic is on, and never in a [replay](replay.md). Without a
+track, for example without a network, the map shows only the [trail](#trails), and there is no error
+message. The frontend then asks again each minute. A glider without a takeoff has no track, because it
+has only positions on the ground. The track thus waits for the first answer about the flight of today.
+
+The [shell](#weglide-requests) loads the track when the details open. Then the traffic reports of the
+target continue it while the details are open. The frontend uses the server time of the response to
+find the time of each position, so a wrong clock of the device does not matter.
+
+If a glider flew more than once today, the track shows all its flights. The takeoff in the details is
+then the one of the first flight. Updraft cannot find each landing, because it can be in a gap of the
+reception.
+
+The track has the climb colors of the trails, and level flight up to 0.3 m/s is grey. Each line has the
+average climb of a part in which the altitude stays within 15 m of a steady climb. Thus circles and
+gusts do not make stripes. Older parts are paler, mostly in the last hour before the details opened.
+Climbs keep more of their color than glides, because a pale climb would look like a weak climb.
+
+More than 20 seconds without a position are a gap, as is a change of the altitude source. The change
+from the record to the traffic reports also counts as a gap, because their altitudes can differ. A gap
+has a grey dotted line, because the flight path or the climb is not known.
+
+The [setting](settings.md) for the trails does not change the track. Like the trails, the track is grey
+for traffic types without a climb in the label, and during an important or urgent warning. It is below
+the names of the places, the airspaces, and all trails.
+
 ## Inspection and details
 
 The map inspection captures the target IDs that match the selected map point. That
@@ -698,8 +728,8 @@ during a pause. The age can then be up to 1 s wrong.
 
 The traffic details show data from [WeGlide](#weglide-requests) for a target with an address, while
 OGN traffic is on, and never in a [replay](replay.md). The frontend asks for the data when the details
-open, and then each minute while they are open. The map and the results do not show this data, also not
-the pilot, because Updraft loads it only for the open target.
+open, and then each minute while they are open. The results do not show this data, and the map shows
+only the [flight track](#flight-track), because Updraft loads the data only for the open target.
 
 The flight of today has the scored distance, the average speed, and the takeoff time with the
 airfield. The time is in the time zone of the device. A glider without a takeoff has no flight. A

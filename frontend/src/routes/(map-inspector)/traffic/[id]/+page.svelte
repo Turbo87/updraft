@@ -55,6 +55,7 @@
   const weglideRadioId = $derived(settings.current.ognTraffic && !replay.current ? radioId : null);
   const weglide = new WeglideData({
     client: () => client,
+    traffic: () => traffic,
     radioId: () => weglideRadioId,
     position: () => {
       let target = mapState.selectedTraffic;
@@ -62,6 +63,10 @@
       if (target?.id !== trafficId || traffic.isFromBeforeSeek(target)) return undefined;
       return target.position;
     },
+  });
+  $effect.pre(() => {
+    mapState.flightTrack = weglide.flightTrack ?? undefined;
+    return () => (mapState.flightTrack = undefined);
   });
 </script>
 

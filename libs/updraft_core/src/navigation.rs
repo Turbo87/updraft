@@ -68,6 +68,18 @@ impl NavigationTarget {
         }
     }
 
+    /// Returns the last known name of a traffic target, or `None` for all other targets.
+    pub fn traffic_name(
+        &self,
+        traffic: &TrafficState,
+        database: &FlarmnetDatabase,
+    ) -> Option<String> {
+        let Self::Traffic { id } = *self else {
+            return None;
+        };
+        traffic.last_known_name(id, database)
+    }
+
     pub fn validate(&self) -> Result<(), &'static str> {
         let Some(position) = self.position() else {
             return Ok(());
@@ -89,6 +101,10 @@ impl NavigationTarget {
 #[serde(rename_all = "camelCase")]
 pub struct RecentTarget {
     pub target: NavigationTarget,
+    /// The competition ID of a traffic target, else its registration.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub traffic_name: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -138,10 +154,8 @@ impl Navigation {
     /// Names a traffic target without a name in its last report, for example before its first
     /// report.
     pub fn resolve_traffic_name(&mut self, traffic: &TrafficState, database: &FlarmnetDatabase) {
-        if let NavigationTarget::Traffic { id } = self.target
-            && self.traffic_name.is_none()
-        {
-            self.traffic_name = traffic.identity(id, database).name().map(Into::into);
+        if self.traffic_name.is_none() {
+            self.traffic_name = self.target.traffic_name(traffic, database);
         }
     }
 

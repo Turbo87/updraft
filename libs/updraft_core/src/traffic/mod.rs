@@ -261,6 +261,9 @@ pub struct TrafficState {
     climbs: BTreeMap<TrafficTargetId, TrafficClimb>,
     broadcast_identities: BTreeMap<TrafficTargetId, FlarmBroadcastIdentity>,
     ogn_names: BTreeMap<TrafficTargetId, String>,
+    /// The OGN names for [`Self::last_known_name()`]. In contrast to `ogn_names`, they stay after a
+    /// target leaves the traffic and after the pilot turns OGN traffic off.
+    last_ogn_names: BTreeMap<TrafficTargetId, String>,
     /// The identities of the own aircraft. Their targets are stored but not published.
     own_ids: BTreeSet<TrafficTargetId>,
 }
@@ -446,8 +449,14 @@ impl TrafficState {
             return;
         }
         let previous_name = match &report.name {
-            Some(name) => self.ogn_names.insert(id, name.clone()),
-            None => self.ogn_names.remove(&id),
+            Some(name) => {
+                self.last_ogn_names.insert(id, name.clone());
+                self.ogn_names.insert(id, name.clone())
+            }
+            None => {
+                self.last_ogn_names.remove(&id);
+                self.ogn_names.remove(&id)
+            }
         };
         let previous = self.targets.get(&id);
         let better = previous.is_none_or(|previous| match previous.ogn_utc {
@@ -580,10 +589,30 @@ impl TrafficState {
 
     /// Returns the identity of a target, also when the core has no position of it.
     pub fn identity(&self, id: TrafficTargetId, database: &FlarmnetDatabase) -> TrafficIdentity {
+        self.identity_with_ogn_name(id, database, self.ogn_names.get(&id))
+    }
+
+    /// Returns the name of a target, also when its OGN name is not in [`Self::identity()`] anymore.
+    pub fn last_known_name(
+        &self,
+        id: TrafficTargetId,
+        database: &FlarmnetDatabase,
+    ) -> Option<String> {
+        let ogn_name = self.last_ogn_names.get(&id);
+        let identity = self.identity_with_ogn_name(id, database, ogn_name);
+        identity.name().map(Into::into)
+    }
+
+    fn identity_with_ogn_name(
+        &self,
+        id: TrafficTargetId,
+        database: &FlarmnetDatabase,
+        ogn_name: Option<&String>,
+    ) -> TrafficIdentity {
         let broadcast = self.broadcast_identities.get(&id);
         let address = id.radio_id().map(RadioId::address);
         let record = address.and_then(|address| database.lookup(address));
-        TrafficIdentity::new(broadcast, record, self.ogn_names.get(&id))
+        TrafficIdentity::new(broadcast, record, ogn_name)
     }
 
     fn publish(

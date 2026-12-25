@@ -21,7 +21,11 @@ without changing primary navigation. The screen also provides the stop action.
 Recent targets retain the latest 30 distinct standalone goto selections and
 unpinned targets across restarts. Selecting or unpinning a target moves it to the
 top. Waypoints retain snapshots, map positions retain coordinates, and traffic
-retains only IDs. Task selections and task unpinning do not enter this history.
+retains only IDs. A recent traffic target shows its [name](traffic.md#names), or its ID
+without a known name. A name that arrives later replaces the ID. The target keeps its last
+known name until the app restarts, also after it leaves the traffic or the pilot turns OGN
+traffic off.
+Task selections and task unpinning do not enter this history.
 
 The bar shows direct distance and bearing relative to ownship ground track.
 If ground track is unavailable, it shows true bearing with a `T` suffix.

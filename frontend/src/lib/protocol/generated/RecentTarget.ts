@@ -4,4 +4,8 @@ import type { NavigationTarget } from "./NavigationTarget";
 /**
  * A target that the pilot recently selected for the navigation or unpinned.
  */
-export type RecentTarget = { target: NavigationTarget, };
+export type RecentTarget = { target: NavigationTarget, 
+/**
+ * The competition ID of a traffic target, else its registration.
+ */
+trafficName?: string, };

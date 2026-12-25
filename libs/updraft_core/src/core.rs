@@ -495,6 +495,7 @@ impl Core {
                 let id = TrafficTargetId::new(pflam.id_type.into(), pflam.id.address);
                 self.traffic
                     .observe_broadcast_identity(id, pflam.identity, traffic_changes);
+                self.update_recent_names(|recent| recent == id);
             }
             _ => {}
         }
@@ -851,8 +852,10 @@ impl Input for OgnTraffic {
         }
         let mut changes = TrafficChanges::default();
         for report in self.reports {
+            let id = TrafficTargetId::from(report.radio_id);
             core.traffic
                 .observe_ogn(report, self.server_utc, at, &mut changes);
+            core.update_recent_names(|recent| recent == id);
         }
         let delta = core.traffic.published_delta(changes, &core.flarmnet, at);
         let topic = delta.map(|delta| Topic::Traffic(TrafficUpdate::Delta(delta)));
@@ -977,7 +980,9 @@ impl Core {
         copy.waypoints = self.waypoints.clone();
         copy.waypoint_generation = self.waypoint_generation;
         copy.flarmnet = self.flarmnet.clone();
-        copy.recent_targets = self.recent_targets.clone();
+        for recent in self.recent_targets.iter().rev() {
+            copy.remember_target(recent.target.clone());
+        }
         copy.pinned_targets = self.pinned_targets.without_reports();
         copy.task.restore(self.task.route().clone());
         copy.navigation_target = self.navigation_target.clone();

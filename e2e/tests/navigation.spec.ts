@@ -176,3 +176,20 @@ test('recent details wait for restored history and keep the selected snapshot', 
     '/traffic/ABC123',
   );
 });
+
+test('recent traffic shows a name that arrives after its ID', async ({ page, app }) => {
+  let target = { type: 'traffic', id: 'ABC123' } as const;
+  let named = { target, trafficName: 'AB' };
+
+  await app.open('/navigation');
+  await app.emit({ topic: 'recentTargets', value: [{ target }] });
+  await expect(page.getByRole('link', { name: 'ABC123', exact: true })).toBeVisible();
+  await app.emit({ topic: 'recentTargets', value: [named] });
+  await expect(page.getByRole('link', { name: 'AB', exact: true })).toBeVisible();
+
+  await app.open('/navigation/recent/0');
+  await app.emit({ topic: 'recentTargets', value: [{ target }] });
+  await expect(page.getByRole('heading', { name: 'ABC123', exact: true })).toBeVisible();
+  await app.emit({ topic: 'recentTargets', value: [named] });
+  await expect(page.getByRole('heading', { name: 'AB', exact: true })).toBeVisible();
+});

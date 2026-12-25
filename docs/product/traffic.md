@@ -171,7 +171,10 @@ Some sources have the same text as the competition ID and as the registration. S
 counts only as the competition ID with up to three characters, else only as the registration.
 
 The short name of a target is its competition ID, else its registration.
-[Navigation](navigation.md) and pins show this name, or the ID of a target without a name.
+[Navigation](navigation.md), pins, and recent targets show this name, or the ID of a target
+without a name. Recent targets, and a navigation target or a pin without a name in its last
+report, also use the last OGN name of a target that is not in the traffic anymore, and of all
+targets after the pilot turned OGN traffic off.
 
 ## Own aircraft
 

@@ -97,6 +97,9 @@ At full height in portrait, the sheet covers the map, and the buttons are in the
 the details of a point, they are below the order, because the header has no space for them next to a long
 name. The details close when an undo removes their point.
 
+A short message on the map names each change, each undo, and each redo for 3 seconds, for example
+"Undone: Point removed". At full height in portrait, there is no message.
+
 The steps stay when the editor closes. They are lost when Updraft restarts, and also when Android loads
 the page again while Updraft runs, for example after a change of the system font size. After a rejected
 change, the steps are those from after the last change that the core accepted. A failed save keeps all

@@ -327,6 +327,27 @@ The [Developer page](settings.md#ogn-requests) shows whether the requests work.
 
 The About page credits the Open Glider Network and WeGlide.
 
+## WeGlide requests
+
+WeGlide has more data about many gliders than an OGN report. The shell requests the flight of
+today and the pilot of a single glider from the WeGlide Live API:
+
+- The flight has the takeoff time, the airfield, the scored distance, and the average speed. A
+  glider without a takeoff has no flight.
+- The pilot has a name, and usually a profile picture. Most gliders have no pilot, because this
+  needs a WeGlide account that is linked to the glider.
+
+The API has no request for one glider. It returns all gliders of today whose last position on
+WeGlide is in a bounding box, also a long time after the landing or the last contact. The box covers
+about 30 km in each direction around the last known position of the target, because WeGlide often
+receives no position while a glider flies 10 km to 30 km. The edges move outward to the next 0.1
+degrees, as for the [OGN requests](#ogn-requests).
+
+The shell sends no request during a [replay](replay.md), and no request for a glider while the
+[network state](../architecture.md#network-state) is unavailable. A request has a 10-second timeout.
+The limits are 1 MiB for the decompressed list of gliders and 128 KiB for a profile picture. The shell
+logs a failure as a warning, without the box and without data of a pilot.
+
 ## Freshness
 
 A new report marks a target as current. A direct target becomes stale five seconds after

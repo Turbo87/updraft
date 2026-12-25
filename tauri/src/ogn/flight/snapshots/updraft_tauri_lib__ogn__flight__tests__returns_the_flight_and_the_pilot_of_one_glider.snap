@@ -1,0 +1,44 @@
+---
+source: tauri/src/ogn/flight/tests.rs
+expression: "json!({\n    \"in the air\": load(\"DD1234\"), \"before the takeoff\": load(\"DD0001\"),\n    \"after the landing, without a pilot\": load(\"3E0001\"),\n    \"without an airfield\": load(\"DD0002\"), \"not in the response\":\n    load(\"DD9999\"),\n})"
+---
+{
+  "after the landing, without a pilot": {
+    "flight": {
+      "airfield": "Example Airfield",
+      "averageSpeedMetersPerSecond": 30.0,
+      "distanceMeters": 1012030.0,
+      "takeoffUnixMilliseconds": 1798186000000
+    },
+    "pilot": null
+  },
+  "before the takeoff": {
+    "flight": null,
+    "pilot": {
+      "name": "John Doe",
+      "picture": null
+    }
+  },
+  "in the air": {
+    "flight": {
+      "airfield": "Example Airfield",
+      "averageSpeedMetersPerSecond": 25.6,
+      "distanceMeters": 386412.0,
+      "takeoffUnixMilliseconds": 1798189320000
+    },
+    "pilot": {
+      "name": "Jane Doe",
+      "picture": "u/profile/Example.jpg"
+    }
+  },
+  "not in the response": null,
+  "without an airfield": {
+    "flight": {
+      "airfield": null,
+      "averageSpeedMetersPerSecond": 0.0,
+      "distanceMeters": 0.0,
+      "takeoffUnixMilliseconds": 1798200000000
+    },
+    "pilot": null
+  }
+}

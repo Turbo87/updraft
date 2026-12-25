@@ -47,7 +47,7 @@ impl RequestArea {
         )
     }
 
-    fn around_position(position: LatLon) -> Self {
+    pub fn around_position(position: LatLon) -> Self {
         let LatLon {
             latitude_degrees,
             longitude_degrees,

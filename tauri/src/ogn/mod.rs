@@ -1,6 +1,8 @@
-//! Requests the traffic of the Open Glider Network (OGN) from the WeGlide Live API.
+//! Requests the traffic of the Open Glider Network (OGN) and the flights of single gliders from the
+//! WeGlide Live API.
 
 mod area;
+pub mod flight;
 mod response;
 pub mod status;
 
@@ -9,6 +11,7 @@ use crate::driver::DriverHandle;
 use crate::modes::NormalMode;
 use anyhow::{Context, Result};
 use area::{RequestArea, request_areas};
+use flight::WeglideClient;
 use response::{parse_reports, server_utc};
 use status::{OgnStatus, OgnSubscriptions, PauseReason, RequestState, Success, error_text};
 use std::sync::Arc;
@@ -26,16 +29,22 @@ const REQUEST_TIMEOUT: Duration = Duration::from_secs(10);
 const FOREGROUND_INTERVAL: Duration = Duration::from_secs(3);
 const BACKGROUND_INTERVAL: Duration = Duration::from_secs(10);
 
-/// Starts and manages the service.
+/// Starts and manages the service, and manages the client for single gliders.
+///
+/// # Errors
+///
+/// Returns an error when the HTTP client cannot start.
 pub fn set_up<R: tauri::Runtime>(
     app: &tauri::App<R>,
     driver: DriverHandle,
     network: watch::Receiver<NetworkState>,
-) {
+) -> Result<()> {
+    app.manage(WeglideClient::new(network.clone())?);
     let service = Arc::new(OgnService::default());
     app.manage(OgnSubscriptions::new(service.status.subscribe()));
     app.manage(service.clone());
     service.start(driver, network);
+    Ok(())
 }
 
 /// The status of the requests, and the inputs from the app that select their area and rate.

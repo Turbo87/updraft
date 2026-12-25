@@ -12,7 +12,7 @@ use updraft_core::{AirspaceState, SettingsSnapshot, TrafficUpdate};
 const BODY: &str = r#"[{"id":"DD1234","name":"AB","time":1797626737,"longitude":7.5,"latitude":50.5,"altitude":1702,"bearing":42,"vario":1.4}]"#;
 
 /// Answers one request per response and returns the request lines.
-async fn server(responses: Vec<String>) -> (String, JoinHandle<Vec<String>>) {
+pub async fn server(responses: Vec<String>) -> (String, JoinHandle<Vec<String>>) {
     let listener = assert_ok!(TcpListener::bind("127.0.0.1:0").await);
     let url = format!("http://{}/locations", assert_ok!(listener.local_addr()));
     let task = tokio::spawn(async move {
@@ -32,7 +32,7 @@ async fn server(responses: Vec<String>) -> (String, JoinHandle<Vec<String>>) {
     (url, task)
 }
 
-fn response(status: u16, headers: &str, body: &str) -> String {
+pub fn response(status: u16, headers: &str, body: &str) -> String {
     let length = body.len();
     format!(
         "HTTP/1.1 {status} Response\r\n{headers}Content-Length: {length}\r\nConnection: close\r\n\r\n{body}"

@@ -1,0 +1,46 @@
+<script module lang="ts">
+  import type { ComponentProps } from 'svelte';
+
+  import preview from '../../../.storybook/preview';
+  import PointSheet from './PointSheet.svelte';
+  import { AACHEN, MARBURG, PADERBORN, taskFixture } from './task.fixture';
+
+  const { Story } = preview.meta({
+    title: 'Components/PointSheet',
+    component: PointSheet,
+    render: template,
+    args: {
+      ...pointProps(1),
+      isTaskTarget: true,
+      size: 'half',
+      onCoveredArea: () => {},
+      onBack: () => {},
+      onClose: () => {},
+    },
+  });
+
+  /** Returns the properties for a point of a task that flies to its second point. */
+  function pointProps(index: number, name = 'Marburg Schönstadt') {
+    let targets = [AACHEN, { ...MARBURG, name }, PADERBORN, AACHEN];
+    let { task, taskEditor } = taskFixture(targets);
+    return { point: taskEditor.points[index], task, taskEditor };
+  }
+</script>
+
+{#snippet template(args: ComponentProps<typeof PointSheet>)}
+  <div class="map-placeholder"><PointSheet {...args} /></div>
+{/snippet}
+
+<Story name="Next point" />
+<Story name="Start" args={pointProps(0)} />
+<Story name="Long name" args={pointProps(1, 'Donaueschingen-Villingen Segelfluggelände')} />
+<Story name="Failed save" args={{ onSave: () => {} }} />
+
+<style>
+  .map-placeholder {
+    position: relative;
+    height: 44rem;
+    overflow: hidden;
+    background: light-dark(var(--color-slate-300), var(--color-slate-700));
+  }
+</style>

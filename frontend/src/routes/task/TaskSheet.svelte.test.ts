@@ -1,7 +1,7 @@
 import type { ComponentProps } from 'svelte';
 
 import { createRawSnippet } from 'svelte';
-import { afterEach, expect, it } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 import { page } from 'vitest/browser';
 
@@ -27,6 +27,7 @@ async function renderSheet(props: Partial<ComponentProps<typeof TaskSheet>> = {}
     actions: createRawSnippet(() => ({ render: () => '<span>Actions</span>' })),
     size: 'full',
     onCoveredArea: () => {},
+    onSelect: () => {},
     onClose: () => {},
     ...props,
   });
@@ -63,4 +64,32 @@ it('shows no share of the total when all points are at the same place', async ()
   await renderSheet(taskFixture([AACHEN, AACHEN]));
 
   await expect.element(rows.nth(1)).toHaveTextContent('0.0 km · 0 %');
+});
+
+it('marks the next point and shows when the start and the finish were detected', async () => {
+  let progress = {
+    reached: 2,
+    start: { unixMilliseconds: Date.UTC(2026, 5, 20, 10, 15, 7) },
+    finish: { unixMilliseconds: Date.UTC(2026, 5, 20, 14, 2, 30) },
+  };
+  await renderSheet(taskFixture([AACHEN, MARBURG, PADERBORN], { target: 1, progress }));
+
+  await expect
+    .element(rows.nth(0))
+    .toHaveTextContent('Start Aachen Merzbrück Cylinder 500 m · 10:15:07 UTC');
+  await expect
+    .element(rows.nth(1))
+    .toHaveTextContent('Turnpoint 1 Marburg Schönstadt Next · Cylinder 500 m');
+  await expect
+    .element(rows.nth(2))
+    .toHaveTextContent('Finish Paderborn Haxterberg Cylinder 500 m · 14:02:30 UTC');
+  await expect.element(sheet.getByText('Next')).toHaveLength(1);
+});
+
+it('selects a point with a tap on its row', async () => {
+  let onSelect = vi.fn();
+  await renderSheet({ onSelect });
+
+  await sheet.getByRole('button', { name: /Paderborn/ }).click();
+  expect(onSelect).toHaveBeenCalledExactlyOnceWith(2);
 });

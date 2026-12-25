@@ -1,0 +1,150 @@
+import type { ComponentProps } from 'svelte';
+
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { render } from 'vitest-browser-svelte';
+import { page } from 'vitest/browser';
+
+import '../../app.css';
+
+import { applyLocaleSetting } from '#lib/i18n.svelte.js';
+import { withViewport } from '#lib/viewport.fixture.js';
+import PointSheet from './PointSheet.svelte';
+import { AACHEN, MARBURG, PADERBORN, taskFixture } from './task.fixture';
+
+const sheet = page.getByRole('region', { name: 'Task point', exact: true });
+const order = sheet.getByRole('group', { name: 'Order' });
+const flyHere = sheet.getByRole('button', { name: 'Fly here' });
+
+let now = 0;
+beforeEach(() => {
+  now = performance.now();
+  vi.spyOn(performance, 'now').mockImplementation(() => now);
+});
+afterEach(() => {
+  vi.restoreAllMocks();
+  applyLocaleSetting('en');
+});
+
+/**
+ * Shows the point with this ID, and waits until the sheet accepts taps. The IDs of the fixture count
+ * from 0.
+ */
+async function renderPoint(id: number, props: Partial<ComponentProps<typeof PointSheet>> = {}) {
+  let { task, taskEditor } = taskFixture([AACHEN, MARBURG, PADERBORN, AACHEN]);
+  await render(PointSheet, {
+    point: taskEditor.points[id],
+    task,
+    taskEditor,
+    isTaskTarget: true,
+    size: 'half',
+    onCoveredArea: () => {},
+    onBack: () => {},
+    onClose: () => {},
+    ...props,
+  });
+  now += 600;
+  return taskEditor;
+}
+
+it('shows the name, the role, and the cylinder of the point', async () => {
+  await renderPoint(2);
+
+  await expect.element(sheet.getByRole('heading')).toHaveTextContent('Paderborn Haxterberg');
+  await expect.element(sheet.getByText('Turnpoint 2', { exact: true })).toBeVisible();
+  await expect.element(sheet.getByText('Cylinder 500 m', { exact: true })).toBeVisible();
+  await expect.element(sheet.getByText('Next')).not.toBeInTheDocument();
+});
+
+it('moves the point until it is the first or the last one', async () => {
+  let taskEditor = await renderPoint(2);
+  let earlier = order.getByRole('button', { name: 'Move earlier' });
+  let later = order.getByRole('button', { name: 'Move later' });
+  let ids = () => taskEditor.points.map(({ id }) => id);
+
+  await expect.element(order.getByText('After 1')).toBeVisible();
+  await later.click();
+  expect(ids()).toEqual([0, 1, 3, 2]);
+  await expect.element(sheet.getByText('Finish', { exact: true })).toBeVisible();
+  await expect.element(later).toBeDisabled();
+
+  await earlier.click();
+  await earlier.click();
+  await expect.element(order.getByText('After S')).toBeVisible();
+  await earlier.click();
+  expect(ids()).toEqual([2, 0, 1, 3]);
+  await expect.element(sheet.getByText('Start', { exact: true })).toBeVisible();
+  await expect.element(order.getByText('First')).toBeVisible();
+  await expect.element(earlier).toBeDisabled();
+});
+
+it('has no order in a task with one point', async () => {
+  let { task, taskEditor } = taskFixture([AACHEN]);
+  await renderPoint(0, { point: taskEditor.points[0], task, taskEditor });
+
+  await expect.element(sheet.getByRole('heading')).toBeVisible();
+  await expect.element(order).not.toBeInTheDocument();
+  await expect.element(flyHere).toBeDisabled();
+});
+
+it('ignores the second tap of a double tap that opened the details', async () => {
+  let taskEditor = await renderPoint(1);
+  let later = order.getByRole('button', { name: 'Move later' });
+  let ids = () => taskEditor.points.map(({ id }) => id);
+
+  now -= 1;
+  await later.click();
+  await sheet.getByRole('button', { name: 'Remove' }).click();
+  expect(ids()).toEqual([0, 1, 2, 3]);
+  now += 1;
+  await later.click();
+  await later.click();
+  expect(ids()).toEqual([0, 2, 3, 1]);
+});
+
+it('keeps all buttons inside the narrow panel of a small phone in landscape', async () => {
+  applyLocaleSetting('de');
+  await withViewport(async () => {
+    await page.viewport(568, 320);
+    await renderPoint(1);
+    let panel = page.getByRole('region', { name: 'Aufgabenpunkt' });
+    await expect.poll(() => panel.element().getBoundingClientRect().width).toBeLessThan(270);
+    let { right } = panel.element().getBoundingClientRect();
+    for (let name of ['Später anfliegen', 'Hierhin fliegen', 'Entfernen']) {
+      let button = panel.getByRole('button', { name }).element();
+      expect(button.getBoundingClientRect().right, name).toBeLessThan(right);
+    }
+  });
+});
+
+it('removes the point', async () => {
+  let taskEditor = await renderPoint(1);
+
+  await sheet.getByRole('button', { name: 'Remove' }).click();
+  expect(taskEditor.points.map(({ id }) => id)).toEqual([0, 2, 3]);
+});
+
+it('flies to a point that is not the target', async () => {
+  let taskEditor = await renderPoint(2);
+  let select = vi.spyOn(taskEditor, 'select');
+
+  await flyHere.click();
+  expect(select).toHaveBeenCalledExactlyOnceWith(taskEditor.points[2]);
+});
+
+it('disables "Fly here" only while Updraft flies to the point', async () => {
+  await renderPoint(1);
+  await expect.element(sheet.getByText('Next')).toBeVisible();
+  await expect.element(flyHere).toBeDisabled();
+});
+
+it('returns from another target to the next point of the task', async () => {
+  await renderPoint(1, { isTaskTarget: false });
+  await expect.element(sheet.getByText('Next')).toBeVisible();
+  await expect.element(flyHere).toBeEnabled();
+});
+
+it('shows a rejected change', async () => {
+  let taskEditor = await renderPoint(1);
+  taskEditor.failed = true;
+  await expect.element(sheet.getByRole('alert')).toHaveTextContent('The task change failed');
+});

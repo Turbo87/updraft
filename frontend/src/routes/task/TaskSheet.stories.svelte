@@ -22,6 +22,7 @@
       onRetryWaypoints: () => {},
       size: 'full',
       onCoveredArea: () => {},
+      onSelect: () => {},
       onClose: () => {},
       actions: createRawSnippet(() => ({ render: () => '<span>Actions</span>' })),
     },

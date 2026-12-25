@@ -64,13 +64,19 @@ for (let viewport of [
         window.__updraftApp!.mapState.map?.getLayer('task-route-line') &&
         window.__updraftApp!.mapState.map?.getLayer('task-cylinder-outline'),
     );
-    await rows.nth(2).getByRole('button', { name: 'Move up' }).click();
+    await rows.nth(2).getByRole('button').click();
+    // The details ignore the second tap of a double tap.
+    await page.waitForTimeout(600);
+    await page.getByRole('button', { name: 'Move earlier' }).click();
     await app.emit({ topic: 'task', value: task([0, 2, 1]) });
-    await expect(rows.nth(1)).toContainText('Point 2');
-    await rows.nth(1).getByRole('button', { name: 'Point 2', exact: true }).click();
+    let flyHere = page.getByRole('button', { name: 'Fly here' });
+    await flyHere.click();
     await app.emit({ topic: 'task', value: task([0, 2, 1], 2) });
     await app.emitNavigation({ type: 'task' });
-    await expect(rows.nth(1)).toHaveAttribute('aria-current', 'step');
+    await expect(flyHere).toBeDisabled();
+    await page.getByRole('button', { name: 'Back', exact: true }).click();
+    await expect(rows.nth(1)).toContainText('Point 2');
+    await expect(rows.nth(1)).toContainText('Next');
     await page.getByRole('button', { name: 'Back to map' }).click();
     await page.getByRole('link', { name: 'Main menu' }).click();
     await page.getByRole('link', { name: 'Navigation', exact: true }).click();
@@ -80,7 +86,7 @@ for (let viewport of [
     await app.emitNavigation({ type: 'traffic', id: 'ABC123' });
     await app.emitPins([pinnedTarget(0, { type: 'task' })]);
     await page.getByRole('link', { name: 'Task', exact: true }).click();
-    await expect(rows.nth(1)).toHaveAttribute('aria-current', 'step');
+    await expect(rows.nth(1)).toContainText('Next');
     await page.getByRole('button', { name: 'Stop task' }).click();
     let dialog = page.getByRole('alertdialog', { name: 'Stop the task?' });
     await dialog.getByRole('button', { name: 'Stop task' }).click();

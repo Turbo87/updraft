@@ -5,11 +5,12 @@
   import type { SheetSize } from '#lib/sheet-sizes.js';
   import type { WaypointFeature, WaypointProperties } from '#lib/waypoints.js';
 
-  import { untrack } from 'svelte';
+  import { tick, untrack } from 'svelte';
   import { afterNavigate } from '$app/navigation';
 
   import { getAppContext } from '#lib/app-context.js';
   import Button from '#lib/Button.svelte';
+  import { closeOnBack } from '#lib/close-on-back.svelte.js';
   import ConfirmDialog from '#lib/ConfirmDialog.svelte';
   import { closeControlSheet, recordMapOrigin } from '#lib/control-sheet-history.js';
   import { mapPadding } from '#lib/map-padding.js';
@@ -19,19 +20,28 @@
   import NavigateButton from '#lib/NavigateButton.svelte';
   import { m } from '#lib/paraglide/messages.js';
   import { releaseCamera, showRoute } from './camera';
+  import PointSheet from './PointSheet.svelte';
   import TaskSheet from './TaskSheet.svelte';
 
   const { client, instruments, navigation, mapState, replay, settings, taskEditor, waypoints } =
     getAppContext();
   const task = $derived(navigation.task);
   const points = $derived(taskEditor.points);
+  const onSave = $derived(navigation.taskSaveFailed ? save : undefined);
   let available = $state.raw<WaypointFeature[]>([]);
   let saving = $state(false);
   let confirmingStop = $state(false);
   let loadError = $state(false);
   let retryCount = $state(0);
 
+  /** The ID of the point whose details are open. */
+  let selectedId = $state<number | null>(null);
+  const selected = $derived(points.find(({ id }) => id === selectedId));
+
   let size = $state<SheetSize>('half');
+  /** The scroll position of the list, which must not change while the details of a point are open. */
+  let listScrollTop = $state(0);
+  let listHeaderHeight = $state(0);
   /**
    * The screen area that the sheet covers, in CSS pixels from the bottom and the left edge. It is
    * `null` until the sheet has its place, and does not change while the sheet covers the map.
@@ -47,6 +57,12 @@
   const routeKey = $derived(JSON.stringify(routeCoordinates(points)));
 
   afterNavigate(recordMapOrigin);
+
+  closeOnBack(() => selected !== undefined, closeDetails);
+  $effect(() => {
+    // A new point can get the ID of a point that the core rejected or that a replay had.
+    if (!selected) closeDetails();
+  });
 
   $effect(() => {
     let map = mapState.map;
@@ -126,8 +142,22 @@
   }
 
   function setCoveredArea(area: { bottom: number; left: number }) {
+    // The list and the details of a point cover the same area, so the camera must not move.
+    if (area.bottom === covered?.bottom && area.left === covered.left) return;
     // The full sheet in portrait leaves only a strip of the map.
     if (size !== 'full' || area.left > 0) covered = area;
+  }
+
+  function closeDetails() {
+    selectedId = null;
+  }
+
+  /** Closes the details and the editor. */
+  async function closeEditor() {
+    closeDetails();
+    // `closeControlSheet()` can go back in the history. Open details would stop this navigation.
+    await tick();
+    await closeControlSheet();
   }
 
   function retryLoad() {
@@ -162,32 +192,50 @@
   </div>
 {/if}
 
-<TaskSheet
-  {task}
-  {taskEditor}
-  distanceUnit={settings.current.units.distance}
-  replaying={replay.current !== null}
-  waypoints={available}
-  waypointsFailed={loadError}
-  onRetryWaypoints={retryLoad}
-  onSave={navigation.taskSaveFailed ? save : undefined}
-  {saving}
-  bind:size
-  onCoveredArea={setCoveredArea}
-  onClose={closeControlSheet}
->
-  {#snippet actions()}
-    <div class="actions">
-      <!-- The core rejects the task as a target before it has two points. -->
-      {#if task.points.length >= 2}
-        <NavigateButton target={{ type: 'task' }} onNavigate={closeControlSheet} />
-      {/if}
-      <Button variant="destructive-outline" onclick={() => (confirmingStop = true)}>
-        {m.task_stop()}
-      </Button>
-    </div>
-  {/snippet}
-</TaskSheet>
+{#if selected}
+  <PointSheet
+    point={selected}
+    {task}
+    {taskEditor}
+    isTaskTarget={navigation.current?.target.type === 'task'}
+    {onSave}
+    {saving}
+    bind:size
+    onCoveredArea={setCoveredArea}
+    onBack={closeDetails}
+    onClose={closeEditor}
+  />
+{:else}
+  <TaskSheet
+    {task}
+    {taskEditor}
+    distanceUnit={settings.current.units.distance}
+    replaying={replay.current !== null}
+    waypoints={available}
+    waypointsFailed={loadError}
+    onRetryWaypoints={retryLoad}
+    {onSave}
+    {saving}
+    bind:size
+    bind:scrollTop={listScrollTop}
+    bind:expandedHeaderHeight={listHeaderHeight}
+    onCoveredArea={setCoveredArea}
+    onSelect={(id) => (selectedId = id)}
+    onClose={closeControlSheet}
+  >
+    {#snippet actions()}
+      <div class="actions">
+        <!-- The core rejects the task as a target before it has two points. -->
+        {#if task.points.length >= 2}
+          <NavigateButton target={{ type: 'task' }} onNavigate={closeControlSheet} />
+        {/if}
+        <Button variant="destructive-outline" onclick={() => (confirmingStop = true)}>
+          {m.task_stop()}
+        </Button>
+      </div>
+    {/snippet}
+  </TaskSheet>
+{/if}
 
 <ConfirmDialog
   bind:open={confirmingStop}

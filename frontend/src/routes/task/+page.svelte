@@ -15,6 +15,7 @@
   import { mapPadding } from '#lib/map-padding.js';
   import { positionCoordinates } from '#lib/map/ownship.js';
   import { routeCoordinates } from '#lib/map/task-route.js';
+  import MapOverlayControl from '#lib/MapOverlayControl.svelte';
   import NavigateButton from '#lib/NavigateButton.svelte';
   import { m } from '#lib/paraglide/messages.js';
   import { releaseCamera, showRoute } from './camera';
@@ -151,6 +152,16 @@
   }
 </script>
 
+{#if moved && covered && points.length > 0}
+  <div class="show-all" style:--covered-bottom="{covered.bottom}px">
+    <MapOverlayControl
+      icon="i-mdi-fit-to-screen-outline"
+      label={m.task_show_all()}
+      onClick={() => (moved = false)}
+    />
+  </div>
+{/if}
+
 <TaskSheet
   {task}
   {taskEditor}
@@ -188,6 +199,13 @@
 />
 
 <style>
+  .show-all {
+    position: absolute;
+    right: calc(1rem + var(--safe-area-right));
+    bottom: calc(1rem + max(var(--covered-bottom), var(--safe-area-bottom)));
+    pointer-events: auto;
+  }
+
   .actions {
     display: flex;
     flex-wrap: wrap;

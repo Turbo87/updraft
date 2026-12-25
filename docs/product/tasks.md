@@ -51,7 +51,9 @@ The camera shows the complete task in the map area that the sheet does not cover
 - It moves when the editor opens, after each change of the route, and when this area changes. At full
   height in portrait, the camera uses the area from before, because the sheet leaves only a strip of
   the map.
-- After the pilot moves the map, the camera stays in place until the editor opens again.
+- After the pilot moves the map, the camera stays in place. If the task has points, the button **Show
+  the whole task** then shows on the map above the sheet. It moves the camera to the task and turns
+  the automatic movement on again.
 - The smallest zoom is 4, and not 6 as in the Flight View. An out-and-return task of 1000 km thus fits
   on a phone. Below zoom 6, the [basemap](basemap.md#display) is empty.
 - A task without points shows the ownship in the middle of the area, and a task with one point shows

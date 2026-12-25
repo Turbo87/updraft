@@ -270,6 +270,10 @@ test('shows the complete task after an edit until the pilot moves the map', asyn
   await expect(taskSheet(page).getByRole('listitem')).toHaveCount(2);
   await waitForCamera(page);
   expect(await camera(page)).toEqual(moved);
+
+  await page.getByRole('button', { name: 'Show the whole task' }).click();
+  await expectInFreeMapArea(page, LARGE_TASK.slice(1));
+  await expect(page.getByRole('button', { name: 'Show the whole task' })).toBeHidden();
 });
 
 test('shows an edit on the map before the core publishes it', async ({ page, app }) => {

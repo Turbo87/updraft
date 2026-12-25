@@ -915,6 +915,7 @@
   "task_stop_hint": "This removes all task points.",
   "task_failed": "The task change failed or was not saved.",
   "task_search": "Find a waypoint",
+  "task_show_all": "Show the whole task",
   "flight_boundary_title": "New flight?",
   "flight_boundary_position_jump": "Position jumped {distance}.",
   "flight_boundary_time_jump_forward": "GPS time jumped forward {duration}.",

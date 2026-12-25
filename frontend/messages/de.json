@@ -915,6 +915,7 @@
   "task_stop_hint": "Alle Aufgabenpunkte werden entfernt.",
   "task_failed": "Die Aufgabenänderung ist fehlgeschlagen oder wurde nicht gespeichert.",
   "task_search": "Wegpunkt suchen",
+  "task_show_all": "Ganze Aufgabe anzeigen",
   "flight_boundary_title": "Neuer Flug?",
   "flight_boundary_position_jump": "Die Position ist um {distance} gesprungen.",
   "flight_boundary_time_jump_forward": "Die GPS-Zeit ist um {duration} vorgesprungen.",

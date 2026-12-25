@@ -26,6 +26,7 @@ get the state from `getMapInspector()`.
   import { calculateDistanceAndBearing, closestLongitude } from '#lib/geographic-position.js';
   import { isSelectingPosition, recordNavigation } from '#lib/map-inspector-history.js';
   import { mapPadding, setPaddingInPlace } from '#lib/map-padding.js';
+  import { fitBounds } from '#lib/map/fit-bounds.js';
   import { hitRadiusMeters } from '#lib/map/hit-radius.js';
   import { setMapInspector } from './map-inspector';
   import { InspectionArrivals } from './nearby/[latitude]/[longitude]/arrivals.svelte';
@@ -40,11 +41,6 @@ get the state from `getMapInspector()`.
    * contains their symbols and labels, and the menu button at the top.
    */
   const TRAFFIC_MARGIN: MapPadding = { top: 124, right: 64, bottom: 64, left: 64 };
-  /**
-   * The largest zoom of a fit. It keeps the surroundings of a small airspace visible, and flying
-   * gliders stay in view for some time.
-   */
-  const FIT_MAX_ZOOM = 12;
   /** The camera shows only a target farther away, because both gliders would need a low zoom. */
   const MAX_BOTH_GLIDERS_METERS = 60_000;
 
@@ -157,7 +153,11 @@ get the state from `getMapInspector()`.
     if (!points) return;
     let bounds = new LngLatBounds();
     for (let [longitude, latitude] of points) bounds.extend([longitude, latitude]);
-    fitBounds(map, bounds, AIRSPACE_MARGIN, selectedPosition);
+    fitBounds(map, bounds, {
+      padding: mapPadding(map, sheetInset),
+      margin: AIRSPACE_MARGIN,
+      fallbackCenter: selectedPosition,
+    });
   }
 
   /**
@@ -176,7 +176,7 @@ get the state from `getMapInspector()`.
       let longitude = closestLongitude(ownship.longitudeDegrees, longitudeDegrees);
       bounds.extend([longitude, ownship.latitudeDegrees]);
     }
-    fitBounds(map, bounds, TRAFFIC_MARGIN);
+    fitBounds(map, bounds, { padding: mapPadding(map, sheetInset), margin: TRAFFIC_MARGIN });
   }
 
   /**
@@ -189,44 +189,6 @@ get the state from `getMapInspector()`.
     else if (selectedTraffic && traffic.isFromBeforeSeek(selectedTraffic)) {
       setPaddingInPlace(map, mapPadding(map, sheetInset));
     } else if (selectedTraffic) fitTraffic(map, selectedTraffic.position);
-  }
-
-  /**
-   * Shows `bounds` with a margin in the visible map area. Bounds that are too large for the minimum
-   * zoom show around `fallbackCenter`, or around their center without it.
-   */
-  function fitBounds(
-    map: MapLibreMap,
-    bounds: LngLatBounds,
-    margin: MapPadding,
-    fallbackCenter: LatLon | null = null,
-  ) {
-    let padding = mapPadding(map, sheetInset);
-    let camera = map.cameraForBounds(bounds, {
-      bearing: map.getBearing(),
-      maxZoom: FIT_MAX_ZOOM,
-      absolutePadding: true,
-      padding: {
-        top: padding.top + margin.top,
-        right: padding.right + margin.right,
-        bottom: padding.bottom + margin.bottom,
-        left: padding.left + margin.left,
-      },
-    });
-    // Without space for the margins, no camera fits the bounds.
-    if (camera?.zoom === undefined) return;
-
-    let tooLarge = camera.zoom < map.getMinZoom();
-    map.easeTo({
-      center:
-        tooLarge && fallbackCenter
-          ? [fallbackCenter.longitudeDegrees, fallbackCenter.latitudeDegrees]
-          : camera.center,
-      zoom: camera.zoom,
-      // The padding does not contain the margin, so uneven margins move the center.
-      offset: [(margin.left - margin.right) / 2, (margin.top - margin.bottom) / 2],
-      padding,
-    });
   }
 
   /** Animates the map to a camera from before the details. */

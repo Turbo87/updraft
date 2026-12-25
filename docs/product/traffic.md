@@ -648,14 +648,16 @@ the values of a glider can look like a low altitude. Screen readers get the leve
 Below the header, the traffic details show these parts:
 
 1. The [altitude graph](#altitude-graph).
-2. The colors of a [buddy](#buddies).
-3. The note from the [entered values](#entered-values). It does not show in any other place.
-4. The frequency from the [published values](#names).
-5. The MSL altitude, the height above ground, the climb, and the ground speed, in the
+2. The [flight of today](#data-from-weglide) from WeGlide.
+3. The colors of a [buddy](#buddies).
+4. The note from the [entered values](#entered-values). It does not show in any other place.
+5. The frequency from the [published values](#names).
+6. The MSL altitude, the height above ground, the climb, and the ground speed, in the
    selected units.
-6. The "Edit data" row for the [entered values](#entered-values).
-7. The receiver, FLARM or OGN, and the ID.
-8. The ["This is me" switch](#own-aircraft).
+7. The [link to WeGlide](#data-from-weglide).
+8. The "Edit data" row for the [entered values](#entered-values).
+9. The receiver, FLARM or OGN, and the ID.
+10. The ["This is me" switch](#own-aircraft).
 
 A value that is not known does not appear. The climb is the average climb with the shared
 climb averaging method, as on the map and in the results. Traffic types without a climb on
@@ -671,6 +673,29 @@ position of a target without contact. In a replay, the 10 seconds count on its o
 The frontend advances the age of a position between two updates, from the time at which the last
 update arrived. A replay uses its own clock for this, so the age follows the replay speed and stops
 during a pause. The age can then be up to 1 s wrong.
+
+## Data from WeGlide
+
+The traffic details show data from [WeGlide](#weglide-requests) for a target with an address, while
+OGN traffic is on, and never in a [replay](replay.md). The frontend asks for the data when the details
+open, and then each minute while they are open. The map and the results do not show this data, because
+Updraft loads it only for the open target.
+
+The flight of today has the scored distance, the average speed, and the takeoff time with the
+airfield. The time is in the time zone of the device. A glider without a takeoff has no flight. A
+distance of zero is hidden with its average speed.
+
+The link opens the live flight on WeGlide, also after the landing. It shows the name and the profile
+picture of a known pilot. It does not open the profile of the pilot, because the page of the live
+flight has a link to it. A glider without a pilot and without a flight has no link.
+
+Placeholders keep the space of the flight and of the link while the first answer is missing, because a
+part that moves under the finger would cause a wrong tap. Without data, or after a failed request,
+nothing from WeGlide appears, and there is no error message. The graph then also uses the space of the
+flight, so the parts between the graph and the link do not move. Without a graph, this space stays
+empty. The parts below a missing link move up once, because an empty space there would look like an
+error, and they are not visible at half height. When a later request fails or gives no data, the last
+data stays while the details are open.
 
 ## Altitude graph
 

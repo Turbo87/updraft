@@ -46,6 +46,20 @@ it('inspects a position and returns the inspection', async () => {
   });
 });
 
+it('loads a glider and a profile picture from WeGlide', async () => {
+  let client = new TauriClient();
+  let glider = { flight: null, pilot: { name: 'Jane Doe', picture: 'u/Example.jpg' } };
+  mocks.invoke.mockResolvedValueOnce(glider).mockResolvedValueOnce('data:image/jpeg;base64,');
+  let position = { latitudeDegrees: 50.5, longitudeDegrees: 6.25 };
+
+  expect(await client.loadWeglideGlider('DD1234', position)).toEqual(glider);
+  expect(await client.loadWeglidePicture('u/Example.jpg')).toBe('data:image/jpeg;base64,');
+  expect(mocks.invoke.mock.calls).toEqual([
+    ['load_weglide_glider', { radioId: 'DD1234', ...position, mode: null }],
+    ['load_weglide_picture', { path: 'u/Example.jpg', mode: null }],
+  ]);
+});
+
 it('finds the nearby features and returns them', async () => {
   let features = { airspaces: [], waypoints: [] };
   mocks.invoke.mockResolvedValue(features);

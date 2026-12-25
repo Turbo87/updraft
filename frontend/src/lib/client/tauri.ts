@@ -55,6 +55,7 @@ import type {
   WeatherLayer,
   WeatherLayerStatus,
   WeatherLayerSubscription,
+  WeglideGlider,
 } from './index';
 import type { InternalGpsStatus } from './internal-gps-status';
 
@@ -470,6 +471,14 @@ export class TauriClient implements UpdraftClient {
 
   setEnteredValues(radioId: RadioId, values: EnteredValues): Promise<void> {
     return this.#invoke('set_entered_values', { radioId, values });
+  }
+
+  loadWeglideGlider(radioId: RadioId, position: LatLon): Promise<WeglideGlider | null> {
+    return this.#invoke('load_weglide_glider', { radioId, ...position });
+  }
+
+  loadWeglidePicture(path: string): Promise<string> {
+    return this.#invoke('load_weglide_picture', { path });
   }
 
   previewPolar(polar: PolarValues): Promise<PolarPreview> {

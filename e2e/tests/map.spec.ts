@@ -2,9 +2,11 @@ import type { Locator, Page } from '@playwright/test';
 import type * as GeoJSON from 'geojson';
 import type { GeoJSONSource } from 'maplibre-gl';
 import type { AirspaceProperties } from '#lib/airspace';
+import type { UpdraftClient } from '#lib/client';
 import type { OwnshipLayer } from '#lib/map/ownship-layer';
 import type { GpsInstruments } from '#lib/protocol/generated/GpsInstruments';
 import type { PublishedTrafficTarget } from '#lib/protocol/generated/PublishedTrafficTarget';
+import type { ReplayStatus } from '#lib/protocol/generated/ReplayStatus';
 import type { WaypointProperties } from '#lib/waypoints';
 import type { TestApp } from './app';
 
@@ -15,6 +17,7 @@ import { AIRSPACE_BROWSER_FIXTURE } from '../../frontend/src/lib/map/airspace.fi
 import { waypointsFixture } from '../../frontend/src/lib/map/waypoint.fixture';
 import { settingsFixture } from '../../frontend/src/lib/settings.fixture';
 import { enteredValues, trafficRecord } from '../../frontend/src/lib/traffic.fixture';
+import { weglideGlider } from '../../frontend/src/lib/weglide.fixture';
 import { test } from './app';
 
 type MapState = {
@@ -98,6 +101,14 @@ const TRAFFIC_B: PublishedTrafficTarget = {
   old: false,
   positionAgeSeconds: 0,
   positionTimeMilliseconds: 0,
+};
+
+const REPLAY: ReplayStatus = {
+  fileName: 'Flight.igc',
+  unixMilliseconds: Date.UTC(2026, 6, 4, 12, 39, 32),
+  seek: null,
+  playback: 'playing',
+  speed: 1,
 };
 
 test('follows live positions until the user pans and returns', async ({ page, app }) => {
@@ -1682,6 +1693,53 @@ test('forgets the open traffic target of a replay when the replay ends', async (
 
   await app.emitTraffic({ type: 'snapshot', value: [TRAFFIC_A] });
   await expect(page.getByText('Received by')).toBeVisible();
+});
+
+test('shows data from WeGlide only with OGN traffic, and not in a replay', async ({
+  page,
+  app,
+}) => {
+  await app.open(`/traffic/${TRAFFIC_A.id}`);
+  await app.setWeglideGlider(weglideGlider());
+  await app.emitTraffic({ type: 'snapshot', value: [TRAFFIC_A] });
+  let link = page.getByRole('link', { name: 'Lena Vogt' });
+  await expect(link).toBeVisible();
+
+  await app.emit({ topic: 'settings', value: settingsFixture({ ognTraffic: false }) });
+  await expect(link).not.toBeAttached();
+  await app.emit({ topic: 'settings', value: settingsFixture() });
+  await expect(link).toBeVisible();
+
+  await app.emitMode([{ topic: 'replay', value: REPLAY }]);
+  await app.emitInstruments(POSITION_A);
+  await app.emitTraffic({ type: 'snapshot', value: [TRAFFIC_A] });
+  await clickMapPosition(page, TRAFFIC_A.position);
+  await page.getByRole('link', { name: /Glider/ }).click();
+  await expect(page.getByText('Received by')).toBeVisible();
+  await expect(link).not.toBeAttached();
+});
+
+test('does not ask WeGlide about the position of a replay', async ({ page, app }) => {
+  await app.open(`/traffic/${TRAFFIC_A.id}`);
+  await page.evaluate(() => {
+    window.__weglideLatitudes = [];
+    let client: UpdraftClient = window.__updraftFake!;
+    client.loadWeglideGlider = async (_radioId, { latitudeDegrees }) => {
+      window.__weglideLatitudes!.push(latitudeDegrees);
+      return null;
+    };
+  });
+  await app.emit({ topic: 'replay', value: REPLAY });
+  let replayed = { ...TRAFFIC_A, position: { latitudeDegrees: 10, longitudeDegrees: 6 } };
+  await app.emitTraffic({ type: 'snapshot', value: [replayed] });
+  await expect(page.getByText('Received by')).toBeVisible();
+
+  await app.emitMode([{ topic: 'replay', value: null }]);
+  await app.emitTraffic({ type: 'snapshot', value: [TRAFFIC_A] });
+  await expect(page.getByText('Received by')).toBeVisible();
+  await expect
+    .poll(() => page.evaluate(() => window.__weglideLatitudes))
+    .toEqual([TRAFFIC_A.position.latitudeDegrees]);
 });
 
 test('shows a buddy on the map and in the results', async ({ page, app }) => {

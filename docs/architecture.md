@@ -222,7 +222,8 @@ Components do not import a client implementation directly.
 
 `TaskEditor` keeps a copy of the task points with the changes of the pilot, until the core publishes
 them. Each command contains the complete points. The editor therefore sends the next command only
-after the core has replied to the last one and published its result.
+after the core has replied to the last one and published its result. A drag in the list of the points
+is a preview in `TaskEditor`, and only the drop sends a command.
 
 Each command that uses the core names the mode that the pilot saw. The shell
 rejects a command for a mode that has ended.

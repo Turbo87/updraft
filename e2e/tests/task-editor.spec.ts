@@ -159,6 +159,31 @@ async function dragMap(page: Page) {
   await waitForCamera(page);
 }
 
+/** Reads the route that the map shows. */
+function mapRoute(page: Page) {
+  return page.evaluate(async () => {
+    let source = window.__updraftApp!.mapState.map!.getSource('task-route');
+    let data = await (source as import('maplibre-gl').GeoJSONSource).getData();
+    return (data as unknown as GeoJSON.LineString).coordinates;
+  });
+}
+
+/** Touches the screen with fingers at these positions. */
+async function touchscreen(page: Page) {
+  let cdp = await page.context().newCDPSession(page);
+  return (type: 'touchStart' | 'touchMove' | 'touchEnd', ...fingers: { x: number; y: number }[]) =>
+    cdp.send('Input.dispatchTouchEvent', {
+      type,
+      touchPoints: fingers.map((finger, id) => ({ ...finger, id })),
+    });
+}
+
+/** Returns the middle of the handle in this row, which counts from 0. */
+async function handle(page: Page, row: number) {
+  let box = await taskSheet(page).getByRole('listitem').nth(row).locator('.handle').boundingBox();
+  return { x: box!.x + box!.width / 2, y: box!.y + box!.height / 2 };
+}
+
 for (let { name, viewport, sheetMargin, heightWithKeyboard } of [
   { name: 'portrait', viewport: PORTRAIT, sheetMargin: 24, heightWithKeyboard: 500 },
   { name: 'landscape', viewport: LANDSCAPE, sheetMargin: 16, heightWithKeyboard: 150 },
@@ -184,6 +209,71 @@ for (let { name, viewport, sheetMargin, heightWithKeyboard } of [
       await emitTask(app, LARGE_TASK.slice(1, 2));
       await expectInMiddleOfFreeMapArea(page, [11.82, 52.63]);
       expect((await camera(page)).zoom).toBe(zoom);
+    });
+
+    test.describe('touch', () => {
+      test.use({ hasTouch: true });
+
+      test('changes the order with a drag of a handle', async ({ page, app }) => {
+        await openEditor(page, app, LARGE_TASK);
+        await waitForCamera(page);
+        let before = await camera(page);
+        let bounds = await taskSheet(page).boundingBox();
+        let start = await handle(page, 0);
+        let end = await handle(page, 1);
+        let touch = await touchscreen(page);
+        let [first, second, third] = LARGE_TASK;
+
+        await touch('touchStart', start);
+        await touch('touchMove', { ...start, y: start.y + 10 });
+        await touch('touchMove', end);
+        await expect.poll(() => mapRoute(page)).toEqual(coordinates([second, first, third]));
+        expect(await app.navigationCommands()).toEqual([]);
+        await touch('touchEnd');
+        await waitForCamera(page);
+        expect(await app.navigationCommands()).toEqual([
+          ['changeTask', { type: 'setPoints', points: [second, first, third] }],
+        ]);
+        expect(await taskSheet(page).boundingBox()).toEqual(bounds);
+        // The camera shows the same points.
+        let after = await camera(page);
+        expect(after.zoom).toBeCloseTo(before.zoom, 6);
+        expect(after.center[0]).toBeCloseTo(before.center[0], 6);
+        expect(after.center[1]).toBeCloseTo(before.center[1], 6);
+      });
+
+      test('cancels a drag with a second finger or a rotation', async ({ page, app }) => {
+        await openEditor(page, app, LARGE_TASK);
+        await waitForCamera(page);
+        let bounds = await taskSheet(page).boundingBox();
+        let start = await handle(page, 0);
+        let end = await handle(page, 1);
+        let secondFinger = { x: end.x - 150, y: end.y };
+        let touch = await touchscreen(page);
+        let changed = coordinates([LARGE_TASK[1], LARGE_TASK[0], LARGE_TASK[2]]);
+
+        await touch('touchStart', start);
+        await touch('touchMove', end);
+        await expect.poll(() => mapRoute(page)).toEqual(changed);
+        await touch('touchStart', end, secondFinger);
+        await expect.poll(() => mapRoute(page)).toEqual(coordinates(LARGE_TASK));
+        // Neither finger moves the sheet after that.
+        for (let offset of [20, 60, 100]) {
+          let move = (finger: { x: number; y: number }) => ({ ...finger, y: finger.y - offset });
+          await touch('touchMove', move(end), move(secondFinger));
+        }
+        await touch('touchEnd');
+        await waitForCamera(page);
+        expect(await taskSheet(page).boundingBox()).toEqual(bounds);
+
+        await touch('touchStart', start);
+        await touch('touchMove', end);
+        await expect.poll(() => mapRoute(page)).toEqual(changed);
+        await page.setViewportSize({ width: viewport.height, height: viewport.width });
+        await expect.poll(() => mapRoute(page)).toEqual(coordinates(LARGE_TASK));
+        await touch('touchEnd');
+        expect(await app.navigationCommands()).toEqual([]);
+      });
     });
 
     test('keeps the search above the on-screen keyboard', async ({ page, app }) => {
@@ -296,15 +386,41 @@ test('shows the complete task after an edit until the pilot moves the map', asyn
 test('shows an edit on the map before the core publishes it', async ({ page, app }) => {
   await openEditor(page, app, LARGE_TASK);
   await removePoint(page, 0);
-  await expect
-    .poll(() =>
-      page.evaluate(async () => {
-        let source = window.__updraftApp!.mapState.map!.getSource('task-route');
-        let data = await (source as import('maplibre-gl').GeoJSONSource).getData();
-        return (data as unknown as GeoJSON.LineString).coordinates;
-      }),
-    )
-    .toEqual(coordinates(LARGE_TASK.slice(1)));
+  await expect.poll(() => mapRoute(page)).toEqual(coordinates(LARGE_TASK.slice(1)));
+});
+
+test('changes the order with the mouse and keeps the sheet height', async ({ page, app }) => {
+  await openEditor(page, app, LARGE_TASK);
+  await waitForCamera(page);
+  let bounds = await taskSheet(page).boundingBox();
+  let start = await handle(page, 1);
+  let end = await handle(page, 0);
+  await page.mouse.move(start.x, start.y);
+  await page.mouse.down();
+  await page.mouse.move(end.x, end.y, { steps: 5 });
+  let [first, second, third] = LARGE_TASK;
+  await expect.poll(() => mapRoute(page)).toEqual(coordinates([second, first, third]));
+  expect(await taskSheet(page).boundingBox()).toEqual(bounds);
+
+  // Back closes the editor and must not change the task.
+  await page.goBack();
+  await expect(taskSheet(page)).toBeHidden();
+  await page.mouse.up();
+  expect(await app.navigationCommands()).toEqual([]);
+  await expect.poll(() => mapRoute(page)).toEqual(coordinates(LARGE_TASK));
+});
+
+test('resizes the sheet with a drag on the rest of a row', async ({ page, app }) => {
+  await openEditor(page, app, LARGE_TASK);
+  await waitForCamera(page);
+  let { x, y } = await handle(page, 1);
+  await page.mouse.move(x - 150, y);
+  await page.mouse.down();
+  await page.mouse.move(x - 150, y - 200, { steps: 5 });
+  await page.mouse.up();
+  await expect.poll(async () => (await taskSheet(page).boundingBox())!.height).toBe(820);
+  expect(await app.navigationCommands()).toEqual([]);
+  await expect(taskSheet(page)).toBeVisible();
 });
 
 test('shows the distances of an edit before the core publishes it', async ({ page, app }) => {

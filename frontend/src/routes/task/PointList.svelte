@@ -1,77 +1,127 @@
 <!--
 @component
-The points of the task with the legs between them. A tap on a point opens its details.
+The points of the task with the legs between them. A tap on a point opens its details, and a drag of
+its handle changes the order.
 -->
 
 <script lang="ts">
   import type { DistanceUnit } from '#lib/protocol/generated/DistanceUnit.js';
   import type { PublishedTask } from '#lib/protocol/generated/PublishedTask.js';
-  import type { TaskPoint } from '#lib/protocol/generated/TaskPoint.js';
+  import type { TaskEditor } from '#lib/stores/task-editor.svelte.js';
   import type { Leg } from './legs';
 
   import { navigationLabel } from '#lib/navigation.js';
   import { m } from '#lib/paraglide/messages.js';
   import { formatLeg, totalDistance } from './legs';
   import NextMark from './NextMark.svelte';
+  import { PointDrag } from './point-drag.svelte';
   import PointBadge from './PointBadge.svelte';
   import { pointRole } from './points';
 
   type Props = {
-    points: TaskPoint[];
-    /** The legs between `points`. */
+    /** Has the points with the changes that the core has not published yet. */
+    taskEditor: TaskEditor;
+    /** The legs between the points of `taskEditor`. */
     legs: Leg[];
     /** The task that the core published last. It has the next point and the times. */
     task: PublishedTask;
     distanceUnit: DistanceUnit;
     /** Receives the ID of the point that the pilot tapped. */
     onSelect: (id: number) => void;
+    /** Returns the element that scrolls the list. */
+    scroller: () => HTMLElement | undefined;
+    /** Runs after each drag that was not canceled. The drag can have scrolled the list. */
+    onDrop: () => void;
   };
 
-  let { points, legs, task, distanceUnit, onSelect }: Props = $props();
+  let { taskEditor, legs, task, distanceUnit, onSelect, scroller, onDrop }: Props = $props();
 
+  let list = $state<HTMLElement>();
+  const drag = new PointDrag({
+    taskEditor: () => taskEditor,
+    list: () => list,
+    scroller: () => scroller(),
+    onDrop: () => onDrop(),
+  });
+  $effect(() => () => drag.destroy());
+
+  const points = $derived(taskEditor.points);
   const total = $derived(totalDistance(legs));
 
-  /** Returns the time when Updraft detected the start or the finish, such as `12:39:32 UTC`. */
+  /**
+   * Returns the time when Updraft detected the start or the finish, such as `12:39:32 UTC`. A point
+   * that became the start or the finish with the last edit has no time yet.
+   */
   function detectionTime(index: number): string | null {
     let { start, finish } = task.progress;
-    let time = index === 0 ? start : index === points.length - 1 ? finish : null;
+    let time =
+      index === 0 && points[index].id === task.points[0]?.id
+        ? start
+        : index === points.length - 1 && points[index].id === task.points.at(-1)?.id
+          ? finish
+          : null;
     return time && `${new Date(time.unixMilliseconds).toISOString().slice(11, 19)} UTC`;
   }
 </script>
 
-<ol>
+<ol bind:this={list}>
   {#each points as point, index (point.id)}
     {let time = $derived(detectionTime(index))}
+    {let dragged = $derived(point.id === drag.id)}
     <li>
       {#if index > 0}
         <p class="leg">{formatLeg(legs[index - 1], total, distanceUnit)}</p>
       {/if}
-      <!-- The end of the search moves the rows, so it must not happen before the click. -->
-      <button
-        type="button"
-        onmousedown={(event) => event.preventDefault()}
-        onclick={() => onSelect(point.id)}
-      >
-        <PointBadge {index} count={points.length} />
-        <span class="text">
-          <span class="sr-only">{pointRole(index, points.length)}</span>
-          <span class="name">{navigationLabel({ target: point.target })}</span>
-          <span class="detail">
-            {#if point.id === task.target}<NextMark /> ·{/if}
-            {m.task_cylinder({ radius: '500\u00a0m' })}
-            {#if time}· <span class="time">{time}</span>{/if}
-          </span>
-        </span>
-      </button>
+      <div class="slot">
+        <div
+          class={['row', { dragged }]}
+          style:transform={dragged ? `translateY(${drag.offset}px)` : null}
+        >
+          <!-- The end of the search moves the rows, so it must not happen before the click. -->
+          <button
+            type="button"
+            onmousedown={(event) => event.preventDefault()}
+            onclick={() => onSelect(point.id)}
+          >
+            <PointBadge {index} count={points.length} />
+            <span class="text">
+              <span class="sr-only">{pointRole(index, points.length)}</span>
+              <span class="name">{navigationLabel({ target: point.target })}</span>
+              <span class="detail">
+                {#if point.id === task.target}<NextMark /> ·{/if}
+                {m.task_cylinder({ radius: '500\u00a0m' })}
+                {#if time}· <span class="time">{time}</span>{/if}
+              </span>
+            </span>
+          </button>
+          {#if points.length >= 2}
+            <!--
+              The details have buttons that change the order without a drag. Svelte handles
+              `onpointerdown` at the root, which is too late to keep the event from the sheet.
+            -->
+            <span
+              class="handle"
+              aria-hidden="true"
+              onpointerdowncapture={(event) => drag.start(event, index)}
+              onmousedown={(event) => event.preventDefault()}
+            >
+              <span class="i-mdi-drag-horizontal-variant"></span>
+            </span>
+          {/if}
+        </div>
+      </div>
     </li>
   {/each}
 </ol>
 
 <style>
   ol {
+    position: relative;
     margin: 0;
     padding: var(--space-1) 0;
     list-style: none;
+    /* A new order must not scroll the list. The browser would follow a row that changes its place. */
+    overflow-anchor: none;
   }
 
   .leg {
@@ -84,8 +134,12 @@ The points of the task with the legs between them. A tap on a point opens its de
     font-variant-numeric: tabular-nums;
   }
 
-  /* The lines of the legs and the rows join the circles of all points. */
+  /*
+   * The lines join the circles of all points. The line of the slot fills the gap below a dragged row,
+   * and the line of the button covers the background of a pressed button.
+   */
   .leg::before,
+  .slot::before,
   button::before {
     content: '';
     position: absolute;
@@ -96,20 +150,43 @@ The points of the task with the legs between them. A tap on a point opens its de
     background: var(--color-indigo-600);
   }
 
+  li:first-child .slot::before,
   li:first-child button::before {
     top: 50%;
   }
 
+  li:last-child .slot::before,
   li:last-child button::before {
     bottom: 50%;
+  }
+
+  /* The place of a row. The row of a dragged point leaves it. */
+  .slot {
+    position: relative;
+  }
+
+  .row {
+    position: relative;
+    display: flex;
+  }
+
+  .dragged {
+    z-index: 1;
+    background: var(--color-card-surface);
+    box-shadow: var(--shadow-overlay);
+  }
+
+  .dragged button::before {
+    content: none;
   }
 
   button {
     position: relative;
     display: flex;
+    flex: 1;
     align-items: center;
     gap: var(--space-3);
-    width: 100%;
+    min-width: 0;
     min-height: var(--target-flight);
     padding: var(--space-1) var(--space-4);
     border: 0;
@@ -126,6 +203,21 @@ The points of the task with the legs between them. A tap on a point opens its de
   button:focus-visible {
     outline: 2px solid var(--color-focus-ring);
     outline-offset: -2px;
+  }
+
+  .handle {
+    display: grid;
+    flex: 0 0 auto;
+    place-items: center;
+    width: var(--target-flight);
+    color: var(--color-text-muted);
+    font-size: 1.75rem;
+    cursor: grab;
+    touch-action: none;
+  }
+
+  .dragged .handle {
+    cursor: grabbing;
   }
 
   .text {

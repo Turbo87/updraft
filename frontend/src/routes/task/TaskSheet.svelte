@@ -83,6 +83,7 @@ keyboard covers a large part of the screen.
   let query = $state('');
   let searching = $state(false);
   let searchField = $state<HTMLElement>();
+  let sheet = $state<MapSheet>();
   /** The height of the page before the on-screen keyboard made it lower, in CSS pixels. */
   let heightWithoutKeyboard = 0;
 
@@ -126,6 +127,7 @@ keyboard covers a large part of the screen.
 <svelte:window onresize={endSearchWithoutKeyboard} />
 
 <MapSheet
+  bind:this={sheet}
   label={title}
   bind:size
   bind:scrollTop
@@ -146,7 +148,15 @@ keyboard covers a large part of the screen.
 
   <FailureNotice rejected={taskEditor.failed} {onSave} {saving} />
   {#if replaying}<div class="replay"><ReplayTaskNotice /></div>{/if}
-  <PointList {points} {legs} {task} {distanceUnit} {onSelect} />
+  <PointList
+    {taskEditor}
+    {legs}
+    {task}
+    {distanceUnit}
+    {onSelect}
+    scroller={() => sheet?.scroller()}
+    onDrop={() => sheet?.keepScrollPosition()}
+  />
   {#if points.length >= 2}
     <div class="order">
       <!-- The end of the search moves the button, so it must not happen before the click. -->

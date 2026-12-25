@@ -213,7 +213,7 @@ fn the_last_ogn_report_sets_the_name_also_without_a_newer_position() {
 }
 
 #[test]
-fn turning_ogn_off_does_not_publish_the_removed_name_of_a_direct_target() {
+fn turning_ogn_off_publishes_a_direct_target_without_its_ogn_name() {
     let (mut core, device_id) = core_with_direct_target();
     receive(&mut core, 8, vec![report(6, 1_200.)]);
     core.apply(Bytes::new(device_id, PFLAA_A_REPLACEMENT), at(8_000));
@@ -222,9 +222,8 @@ fn turning_ogn_off_does_not_publish_the_removed_name_of_a_direct_target() {
 
     let disable = ChangeSetting::OgnTraffic { enabled: false };
     let effects = core.apply(disable, at(9_000)).effects;
-    let is_traffic = |effect: &Effect| matches!(effect, Effect::Emit(Topic::Traffic(_)));
-    assert!(!effects.iter().any(is_traffic));
     assert_none!(target(&core).identity.competition_id);
+    assert_eq!(traffic_delta(&effects).upserts, [target(&core)]);
 }
 
 #[test]

@@ -507,13 +507,16 @@ impl TrafficState {
         changes.upsert(stored);
     }
 
+    /// Removes the OGN targets, and the OGN names of the direct targets.
     pub fn remove_ogn_targets(&mut self) -> TrafficChanges {
         let mut changes = TrafficChanges::default();
-        self.ogn_names.clear();
+        let names = std::mem::take(&mut self.ogn_names);
         self.targets.retain(|id, stored| {
             let ogn = stored.ogn_utc.is_some();
             if ogn {
                 changes.remove(*id);
+            } else if names.contains_key(id) {
+                changes.upsert(*stored);
             }
             !ogn
         });

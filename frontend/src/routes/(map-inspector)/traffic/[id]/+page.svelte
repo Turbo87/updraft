@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { BuddyColor } from '#lib/protocol/generated/BuddyColor.js';
+  import type { EnteredValues } from '#lib/protocol/generated/EnteredValues.js';
 
   import { page } from '$app/state';
 
@@ -27,6 +28,13 @@
       radioId,
       records: trafficRecords.current,
       onChange: (color: BuddyColor | null) => client.setBuddyColor(radioId, color),
+    };
+  });
+  const entered = $derived.by(() => {
+    if (!radioId) return undefined;
+    return {
+      values: trafficRecords.current[radioId]?.entered,
+      onSave: (values: EnteredValues) => client.setEnteredValues(radioId, values),
     };
   });
   const activeAircraft = $derived(
@@ -70,6 +78,7 @@
       units={settings.current.units}
       climbAverageMethod={settings.current.climbAverageMethod}
       {buddy}
+      {entered}
       {ownAircraft}
       bind:selected={mapState.selectedTraffic}
     />

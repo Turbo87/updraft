@@ -14,7 +14,7 @@ import { fleetFixture } from '../../frontend/src/lib/aircraft.fixture';
 import { AIRSPACE_BROWSER_FIXTURE } from '../../frontend/src/lib/map/airspace.fixture';
 import { waypointsFixture } from '../../frontend/src/lib/map/waypoint.fixture';
 import { settingsFixture } from '../../frontend/src/lib/settings.fixture';
-import { trafficRecord } from '../../frontend/src/lib/traffic.fixture';
+import { enteredValues, trafficRecord } from '../../frontend/src/lib/traffic.fixture';
 import { test } from './app';
 
 type MapState = {
@@ -1751,6 +1751,28 @@ test('marks a traffic target as a buddy in its details', async ({ page, app }) =
   await app.emitTraffic({ type: 'snapshot', value: [random] });
   await expect(page.getByText('Received by')).toBeVisible();
   await expect(buddy).toBeHidden();
+});
+
+test('edits the data of a traffic target in its details', async ({ page, app }) => {
+  await app.open(`/traffic/${TRAFFIC_A.id}`);
+  await app.emitTraffic({ type: 'snapshot', value: [TRAFFIC_A] });
+
+  await page.getByRole('button', { name: 'Edit data' }).click();
+  await page.getByLabel('Pilot').fill('Jane Doe');
+  await page.getByLabel('Note').fill('Tow pilot');
+  await page.getByRole('button', { name: 'Save' }).click();
+  let entered = enteredValues({ pilot: 'Jane Doe', note: 'Tow pilot' });
+  expect(await app.settingsCommands()).toEqual([['setEnteredValues', TRAFFIC_A.id, entered]]);
+
+  let value = { [TRAFFIC_A.id]: trafficRecord({ entered }) };
+  await app.emit({ topic: 'trafficRecords', value });
+  await expect(page.getByRole('button', { name: 'From you: Pilot, Note' })).toBeVisible();
+
+  let random = { ...TRAFFIC_A, id: `random:${TRAFFIC_A.id}` };
+  await app.open(`/traffic/${random.id}`);
+  await app.emitTraffic({ type: 'snapshot', value: [random] });
+  await expect(page.getByText('Received by')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Edit data' })).toBeHidden();
 });
 
 test('shows traffic not found for missing IDs', async ({ page, app }) => {

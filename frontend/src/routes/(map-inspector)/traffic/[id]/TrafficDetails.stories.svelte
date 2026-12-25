@@ -5,7 +5,7 @@
   import { FakeClient } from '#lib/client/fake.js';
   import { metricUnits } from '#lib/settings.fixture.js';
   import { TrafficStore } from '#lib/stores/traffic.svelte.js';
-  import { trafficTarget } from '#lib/traffic.fixture.js';
+  import { enteredValues, trafficTarget } from '#lib/traffic.fixture.js';
   import preview from '../../../../../.storybook/preview';
   import { altitudesFixture } from './altitude.fixture';
   import TrafficDetails from './TrafficDetails.svelte';
@@ -81,13 +81,14 @@
       units: metricUnits,
       climbAverageMethod: 'average20s',
       buddy: { radioId: 'DD1234', records: {}, onChange: async () => {} },
+      entered: { values: undefined, onSave: async () => {} },
       ownAircraft: { marked: false, onChange: async () => {} },
     },
     parameters: {
       docs: {
         description: {
           component:
-            'The traffic details show the altitude of the last 10 minutes, the buddy colors, the frequency, the values, the receiver, the ID, and the switch for the own aircraft. An unknown value has no cell. A stale or unavailable target has no climb and no ground speed, and its other values have the stale color. When the position is 60 seconds old, the labels say that the values are the last ones. After a seek in a replay to a time without the target, only the buddy colors, the frequency, the receiver, the ID, and the switch show.',
+            'The traffic details show the altitude of the last 10 minutes, the buddy colors, the note, the frequency, the values, the edit row, the receiver, the ID, and the switch for the own aircraft. An unknown value has no cell. A stale or unavailable target has no climb and no ground speed, and its other values have the stale color. When the position is 60 seconds old, the labels say that the values are the last ones. After a seek in a replay to a time without the target, only the buddy colors, the note, the frequency, the disabled edit row, the receiver, the ID, and the switch show.',
         },
       },
     },
@@ -125,12 +126,17 @@
 />
 <Story name="Unavailable target" args={{ traffic: new UnavailableTrafficStore(target) }} />
 <Story name="Unavailable after a seek" args={{ traffic: new SeekTrafficStore(target) }} />
+<Story
+  name="Note"
+  args={{ entered: { values: enteredValues({ note: 'Tow pilot' }), onSave: async () => {} } }}
+/>
 <Story name="Own aircraft" args={{ ownAircraft: { marked: true, onChange: async () => {} } }} />
 <Story
   name="Random ID"
   args={{
     ...targetArgs({ ...target, id: 'random:ABC123' }),
     buddy: undefined,
+    entered: undefined,
     ownAircraft: undefined,
   }}
 />

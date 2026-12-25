@@ -215,7 +215,7 @@ connection attempts, cancellation, retries, and platform APIs.
 The frontend uses one `UpdraftClient` interface. The production implementation
 uses concrete Tauri commands. Browser tests and Storybook use a fake client.
 The fake client does not copy core rules for navigation, pinned targets,
-recent targets, tasks, settings, aircraft, buddies, glide performance, QNH, and
+recent targets, tasks, settings, aircraft, traffic records, glide performance, QNH, and
 external devices. It also does not copy the shell rules for airspace and waypoint files.
 It records these commands, and tests emit the resulting topics.
 Components do not import a client implementation directly.

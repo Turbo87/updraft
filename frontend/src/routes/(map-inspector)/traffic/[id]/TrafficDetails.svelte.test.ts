@@ -13,7 +13,7 @@ import { gpsFixture, instrumentsFixture } from '#lib/instruments.fixture.js';
 import { trafficClimbColor } from '#lib/map/traffic.js';
 import { metricUnits } from '#lib/settings.fixture.js';
 import { TrafficStore } from '#lib/stores/traffic.svelte.js';
-import { trafficRecord, trafficTarget } from '#lib/traffic.fixture.js';
+import { enteredValues, trafficRecord, trafficTarget } from '#lib/traffic.fixture.js';
 import { withViewport } from '#lib/viewport.fixture.js';
 import TrafficDetails from './TrafficDetails.svelte';
 
@@ -339,6 +339,29 @@ it('marks the own aircraft with a switch and takes the mark back', async () => {
 
   await control.click();
   expect(onChange).toHaveBeenLastCalledWith(false);
+});
+
+it('shows the note, and edits the data only of a target that can have a record', async () => {
+  let onSave = vi.fn().mockResolvedValue(undefined);
+  let values = enteredValues({ note: 'Tow pilot' });
+  let traffic = createStore(target);
+  let { rerender } = await renderDetails({ traffic, entered: { values, onSave } });
+  let note = page.getByText('Tow pilot');
+  let edit = page.getByRole('button', { name: 'Edit data' });
+  await expect.element(note).toBeVisible();
+  await edit.click();
+  await expect.element(page.getByRole('dialog', { name: 'Edit ABC123' })).toBeVisible();
+  await page.getByRole('button', { name: 'Close' }).click();
+
+  // The core publishes no new identity for a target that left the traffic.
+  let update = { type: 'delta' as const, value: { upserts: [], removed: [target.id] } };
+  traffic.apply({ topic: 'traffic', value: update });
+  await expect.element(edit).toBeDisabled();
+  await expect.element(note).toBeVisible();
+
+  await rerender({ entered: undefined });
+  await expect.element(edit).not.toBeInTheDocument();
+  await expect.element(note).not.toBeInTheDocument();
 });
 
 it('shows the buddy colors only for a target that can be a buddy', async () => {

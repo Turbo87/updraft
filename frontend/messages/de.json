@@ -208,6 +208,13 @@
       }
     }
   ],
+  "traffic_edit_label": "Daten bearbeiten",
+  "traffic_edit_description": "Pilot, Frequenz, Notiz",
+  "traffic_edit_changed": "Von dir: {fields}",
+  "traffic_edit_heading": "{name} bearbeiten",
+  "traffic_edit_hint": "Deine Daten bleiben auf diesem Gerät. Ein leeres Feld verwendet die empfangenen Daten.",
+  "note_label": "Notiz",
+  "frequency_invalid": "Gib eine Frequenz von 118.000 bis 136.990 ein.",
   "own_aircraft_label": "Das bin ich",
   "own_aircraft_description": "Mein eigenes Flugzeug nicht als Verkehr anzeigen",
   "own_aircraft_hidden": "Updraft blendet dein eigenes Flugzeug aus. Seine Radio-IDs stehen in den Flugzeugeinstellungen.",

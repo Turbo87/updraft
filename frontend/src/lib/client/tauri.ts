@@ -7,6 +7,7 @@ import type { AircraftSuggestions } from '#lib/protocol/generated/AircraftSugges
 import type { BuddyColor } from '#lib/protocol/generated/BuddyColor.js';
 import type { ChangeSetting } from '#lib/protocol/generated/ChangeSetting.js';
 import type { ConnectionSpec } from '#lib/protocol/generated/ConnectionSpec.js';
+import type { EnteredValues } from '#lib/protocol/generated/EnteredValues.js';
 import type { ExternalDeviceId } from '#lib/protocol/generated/ExternalDeviceId.js';
 import type { LatLon } from '#lib/protocol/generated/LatLon.js';
 import type { LoadChange } from '#lib/protocol/generated/LoadChange.js';
@@ -465,6 +466,10 @@ export class TauriClient implements UpdraftClient {
 
   setBuddyColor(radioId: RadioId, color: BuddyColor | null): Promise<void> {
     return this.#invoke('set_buddy_color', { radioId, color });
+  }
+
+  setEnteredValues(radioId: RadioId, values: EnteredValues): Promise<void> {
+    return this.#invoke('set_entered_values', { radioId, values });
   }
 
   previewPolar(polar: PolarValues): Promise<PolarPreview> {

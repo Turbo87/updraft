@@ -197,7 +197,18 @@ An entered value stays when the received value becomes equal to it later. The re
 change again, for example when the FLARM device of the aircraft transmits a name on only one day.
 The next edit of the same aircraft then removes the equal value.
 
-The frequency must be at least 118 MHz and less than 137 MHz.
+The [details](#inspection-and-details) have an "Edit data" row, which opens a form with a field
+for each value. The row lists the fields that the pilot changed, without a value that is equal to
+the received one. The row is disabled for a target that left the traffic, because the core
+publishes no new names of it. An open form then stays open.
+
+Each field of the form shows the entered value, else the received value. An empty field uses the
+received value and shows it as a placeholder. A field with another value than the received one
+shows the received value and its source below: FLARM, FlarmNet, or OGN. The form follows a new
+received value, except in a field that the pilot changed since the form opened.
+
+The frequency must be at least 118 MHz and less than 137 MHz. The form accepts a decimal comma and
+shows an error for another text.
 
 With each target, the core also publishes its received values and the source of each one.
 
@@ -575,8 +586,8 @@ or moves back as at the end of the details.
 
 After a [seek](replay.md#seek) in a replay, the last values of a target belong to another time. If
 the target is not in the traffic at the new time, the details and the results show only the values
-that normally stay the same during a flight: the names, the aircraft type, the frequency, the
-receiver, and the ID. They show no age, no altitude, and no direction until the target reports again.
+that normally stay the same during a flight: the names, the aircraft type, the note, the frequency,
+the receiver, and the ID. They show no age, no altitude, and no direction until the target reports again.
 
 Each traffic row in the map inspection starts with the symbol of the aircraft type,
 which shows the direction of flight and the color of a FLARM warning. A
@@ -617,11 +628,13 @@ Below the header, the traffic details show these parts:
 
 1. The [altitude graph](#altitude-graph).
 2. The colors of a [buddy](#buddies).
-3. The frequency from the [published values](#names).
-4. The MSL altitude, the height above ground, the climb, and the ground speed, in the
+3. The note from the [entered values](#entered-values). It does not show in any other place.
+4. The frequency from the [published values](#names).
+5. The MSL altitude, the height above ground, the climb, and the ground speed, in the
    selected units.
-5. The receiver, FLARM or OGN, and the ID.
-6. The ["This is me" switch](#own-aircraft).
+6. The "Edit data" row for the [entered values](#entered-values).
+7. The receiver, FLARM or OGN, and the ID.
+8. The ["This is me" switch](#own-aircraft).
 
 A value that is not known does not appear. The climb is the average climb with the shared
 climb averaging method, as on the map and in the results. Traffic types without a climb on

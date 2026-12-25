@@ -43,8 +43,10 @@ fn a_task_can_be_edited_selected_and_pinned_independently_of_goto() {
         .response
     );
     assert_eq!(core.apply(GetTask, at).response, task);
-    assert_ok!(core.apply(ChangeTask(TaskCommand::Stop), at).response);
-    assert_eq!(core.apply(GetTask, at).response, PublishedTask::default());
+    set_points(&mut core, &[]);
+    let empty = core.apply(GetTask, at).response;
+    assert_eq!(empty.route.points, []);
+    assert_none!(empty.target);
 }
 
 fn waypoint_at(latitude_degrees: f64, longitude_degrees: f64) -> NavigationTarget {
@@ -541,7 +543,7 @@ fn only_a_changed_route_gets_the_time_of_the_device_clock() {
         (500, set_points(&[&b, &a]), Some(1_000_500)),
         (600, set_points(&[&b]), Some(1_000_600)),
         (700, set_points(&[&c]), Some(1_000_700)),
-        (800, TaskCommand::Stop, None),
+        (800, set_points(&[]), Some(1_000_800)),
     ] {
         let change = ChangeTask(command.clone());
         assert_ok!(core.apply(change, Timestamp::from_millis(millis)).response);
@@ -608,6 +610,8 @@ fn removing_the_selected_and_the_following_point_targets_the_next_one() {
 fn new_points_keep_the_next_id_above_the_removed_points() {
     let mut core = route();
     set_points(&mut core, &[0, 1]);
+    assert_eq!(task(&mut core).route.next_id, 3);
+    set_points(&mut core, &[]);
     assert_eq!(task(&mut core).route.next_id, 3);
 }
 
@@ -734,12 +738,12 @@ fn selecting_a_moved_point_navigates_to_the_task_without_a_recent_target() {
 }
 
 #[test]
-fn stopping_a_task_clears_only_task_navigation() {
+fn removing_all_points_clears_only_task_navigation() {
     let mut core = route();
     let at = Timestamp::default();
     let select = ChangeTask(TaskCommand::Select { id: 0 });
     assert_ok!(core.apply(select, at).response);
-    assert_ok!(core.apply(ChangeTask(TaskCommand::Stop), at).response);
+    set_points(&mut core, &[]);
     assert_none!(core.apply(GetNavigationTarget, at).response);
     let mut core = route();
     let traffic = NavigationTarget::Traffic {
@@ -747,7 +751,7 @@ fn stopping_a_task_clears_only_task_navigation() {
     };
     let goto = SetNavigationTarget(Some(traffic.clone()));
     assert_ok!(core.apply(goto, at).response);
-    assert_ok!(core.apply(ChangeTask(TaskCommand::Stop), at).response);
+    set_points(&mut core, &[]);
     assert_some_eq!(core.apply(GetNavigationTarget, at).response, traffic);
 }
 

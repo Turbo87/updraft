@@ -177,7 +177,7 @@ it('gives new IDs to the points after a stop', async () => {
   publish();
   await reply();
 
-  expect(sent()).toEqual([{ type: 'stop' }, [2]]);
+  expect(sent()).toEqual([[], [2]]);
   expect(shown()).toEqual([2]);
 });
 

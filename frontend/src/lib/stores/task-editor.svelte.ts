@@ -84,8 +84,7 @@ export class TaskEditor {
 
   /** Removes all points. */
   stop(): void {
-    this.#copy = { points: [], nextId: this.#task.nextId };
-    this.#send({ type: 'stop' });
+    this.#setPoints([]);
   }
 
   /**
@@ -155,7 +154,6 @@ export class TaskEditor {
 
   #isPublished(command: TaskCommand): boolean {
     let { points } = this.navigation.task;
-    if (command.type === 'stop') return points.length === 0;
     if (command.type !== 'setPoints') return true;
     let isSame = (point: TaskPoint, index: number) => point.id === points[index]?.id;
     return command.points.length === points.length && command.points.every(isSame);

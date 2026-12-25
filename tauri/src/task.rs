@@ -196,11 +196,11 @@ mod tests {
             assert_ok!(invoke(
                 &app,
                 "change_task",
-                json!({"command":{"type":"stop"}})
+                json!({"command":{"type":"setPoints","points":[]}})
             )),
             json!(true)
         );
-        assert_eq!(app.state::<Arc<TaskFile>>().load(), Task::default());
+        assert_eq!(app.state::<Arc<TaskFile>>().load().points, []);
         claims::assert_none!(app.state::<crate::navigation::NavigationFile>().load());
         let file = app.state::<Arc<TaskFile>>();
         assert_ok!(std::fs::remove_file(&file.path));

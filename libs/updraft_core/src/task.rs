@@ -101,7 +101,6 @@ pub enum TaskCommand {
     Select {
         id: u32,
     },
-    Stop,
 }
 
 #[derive(Debug, Default)]
@@ -204,7 +203,6 @@ impl TaskState {
                 }
                 self.target = Some(id);
             }
-            TaskCommand::Stop => self.replace_route(Task::default()),
         }
         Ok(())
     }

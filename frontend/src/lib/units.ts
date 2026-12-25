@@ -73,3 +73,8 @@ export function convertVerticalSpeed(metersPerSecond: number, unit: VerticalSpee
       return (metersPerSecond * secondsPerHour) / metersPerNauticalMile;
   }
 }
+
+/** Formats a direction in degrees from 0 to 360 with three digits, such as `045°`. */
+export function formatBearing(degrees: number): string {
+  return `${String(Math.round(degrees) % 360).padStart(3, '0')}°`;
+}

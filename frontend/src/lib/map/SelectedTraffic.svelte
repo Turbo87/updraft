@@ -22,7 +22,7 @@ or when a sheet or the edge of the map hides the middle.
   } from 'svelte-maplibre-gl';
 
   import { calculateDistanceAndBearing, closestLongitude } from '#lib/geographic-position.js';
-  import { formatDistance } from '#lib/units.js';
+  import { formatBearing, formatDistance } from '#lib/units.js';
   import { FONT_BOLD } from './basemap-style';
   import { COLOR_FUCHSIA_600, COLOR_FUCHSIA_700, COLOR_WHITE } from './colors.generated';
   import { positionCoordinates } from './ownship';
@@ -52,8 +52,8 @@ or when a sheet or the edge of the map hides the middle.
     let to: [number, number] = [longitude, target.latitudeDegrees];
 
     let { distanceMeters, bearingDegrees } = calculateDistanceAndBearing(ownship, target);
-    let bearing = String(Math.round(bearingDegrees) % 360).padStart(3, '0');
-    let text = `${formatDistance(distanceMeters, distanceUnit)} ${distanceUnit}  ${bearing}°`;
+    let distance = `${formatDistance(distanceMeters, distanceUnit)} ${distanceUnit}`;
+    let text = `${distance}  ${formatBearing(bearingDegrees)}`;
     return { from, to, text };
   });
 

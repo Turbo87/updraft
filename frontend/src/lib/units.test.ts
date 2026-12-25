@@ -6,6 +6,7 @@ import {
   convertDistance,
   convertSpeed,
   convertVerticalSpeed,
+  formatBearing,
   formatDistance,
 } from './units.js';
 
@@ -59,5 +60,15 @@ describe('formatDistance()', () => {
   it('uses the decimal comma of the language', () => {
     applyLocaleSetting('de');
     expect(formatDistance(8_400, 'km')).toBe('8,4');
+  });
+});
+
+describe('formatBearing()', () => {
+  it.each([
+    [44.6, '045°'],
+    [359.4, '359°'],
+    [359.6, '000°'],
+  ])('formats %d as %s', (degrees, expected) => {
+    expect(formatBearing(degrees)).toBe(expected);
   });
 });

@@ -111,6 +111,7 @@
           ownship={traffic.trails.ownshipAltitudes}
           stale={stale || target.altitudeMslMeters === null}
           altitudeUnit={units.altitude}
+          verticalSpeedUnit={units.verticalSpeed}
         />
       </div>
     {/if}

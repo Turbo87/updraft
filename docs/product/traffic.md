@@ -551,6 +551,24 @@ altitude source is also a gap, because it can move the altitude by a step. A gap
 no colored area below it. When two devices with different sources report the same target in turn, each
 altitude is a dot between two gaps, and there are no climb colors.
 
+Labels below the line describe the climbs and the glides. A climb has its average climb, and its gain
+where there is space. A glide has its loss. The gain and the loss have steps of 10 in the selected
+altitude unit. A traffic type without a climb on the map has the same labels, but its sink is a descent
+and not a glide.
+
+A climb counts when the altitude gets more than 50 m ahead of a steady climb of 0.3 m/s, and when it
+takes at least 20 seconds. It ends when the altitude falls more than 50 m behind this steady climb. A
+glide has the same rule with sink. Thus, a short pull-up does not split a glide, and level flight before
+or after a climb does not change its average. A climb or glide continues after a gap of up to 60 seconds,
+and never after a change of the altitude source. The rule ignores a single altitude when the climb or
+sink to it and back is faster than 20 m/s. These limits are a basic heuristic from limited recordings.
+Check them again when more debug recordings are available.
+
+A label covers neither the line of the target nor the line of the ownship, and it moves only with
+the time axis. It gets another place when a line, another label, or the edge of the graph would touch it,
+and when a climb gets the space for its gain. A climb or glide has no label when it is narrower than
+0.8 times its label, or when no place below the line is free.
+
 The scale covers at least 200 m, because a smaller range would show the noise of level flight as
 climbs. Its lines have round values in the selected altitude unit. The scale stays the same while
 the altitudes fit in it and use at least half of it. A range below 200 m counts as 200 m for this.

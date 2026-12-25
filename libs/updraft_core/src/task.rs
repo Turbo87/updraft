@@ -28,6 +28,23 @@ pub struct Task {
     pub changed_at: Option<UtcInstant>,
 }
 
+impl Task {
+    /// Adds `point` as the last point. [`Self::next_id`] becomes higher than its ID.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the target is not a valid waypoint, when another point has the same ID,
+    /// or when the ID is the highest possible one, which leaves no ID for the next point.
+    fn push(&mut self, point: TaskPoint) -> Result<(), &'static str> {
+        TaskState::validate_waypoint(&point.target)?;
+        let is_used = self.points.iter().any(|other| other.id == point.id);
+        let after = point.id.checked_add(1).filter(|_| !is_used);
+        self.next_id = self.next_id.max(after.ok_or("Invalid task point ID")?);
+        self.points.push(point);
+        Ok(())
+    }
+}
+
 /// The reached task points and the start and finish times.
 ///
 /// Progress is derived from the route and the recorded fixes. The
@@ -122,28 +139,17 @@ impl TaskState {
             .map(|point| &point.target)
     }
 
-    /// Replaces the route with the valid points of a stored route.
-    ///
-    /// This leaves out points with an invalid target, an ID that another point has, or the
-    /// highest possible ID, which leaves no ID for the next point. [`Task::next_id`] becomes
-    /// higher than all IDs.
+    /// Replaces the route with a stored route. This leaves out the points that [`Task::push()`]
+    /// rejects.
     pub fn restore(&mut self, route: Task) {
         let mut restored = Task {
             points: Vec::with_capacity(route.points.len()),
-            next_id: route.next_id,
-            changed_at: route.changed_at,
+            ..route
         };
         for point in route.points {
-            let is_used = restored.points.iter().any(|other| other.id == point.id);
-            let after = point.id.checked_add(1).filter(|_| !is_used);
-            let valid = Self::validate_waypoint(&point.target);
-            let next_id = valid.and(after.ok_or("Invalid task point ID"));
-            match next_id {
-                Ok(next_id) => {
-                    restored.next_id = restored.next_id.max(next_id);
-                    restored.points.push(point);
-                }
-                Err(error) => tracing::warn!(id = point.id, error, "Ignored an invalid task point"),
+            let id = point.id;
+            if let Err(error) = restored.push(point) {
+                tracing::warn!(id, error, "Ignored an invalid task point");
             }
         }
         self.route = restored;

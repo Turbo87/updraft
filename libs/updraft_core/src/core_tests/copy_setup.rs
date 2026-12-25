@@ -45,7 +45,8 @@ fn core_in_flight() -> Core {
     for pin in [waypoint("Pin", 52.), NavigationTarget::Task] {
         assert_ok!(core.apply(PinTarget(pin), at(0)).response);
     }
-    for target in [waypoint("Recent", 53.), NavigationTarget::Task] {
+    let recents = [waypoint("Earlier", 54.), waypoint("Recent", 53.)];
+    for target in recents.into_iter().chain([NavigationTarget::Task]) {
         assert_ok!(
             core.apply(SetNavigationTarget(Some(target)), at(0))
                 .response

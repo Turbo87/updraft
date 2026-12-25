@@ -4,6 +4,7 @@ use super::Core;
 use crate::input::private::Sealed;
 use crate::input::{Input, Update};
 use crate::time::Timestamp;
+use crate::traffic::TrafficTargetId;
 
 impl Core {
     pub(super) fn task_navigation(&self) -> crate::Navigation {
@@ -41,13 +42,32 @@ impl Core {
         })
     }
 
-    fn remember_target(&mut self, target: crate::NavigationTarget) {
+    pub(super) fn remember_target(&mut self, target: crate::NavigationTarget) {
         if target == crate::NavigationTarget::Task {
             return;
         }
-        self.recent_targets.retain(|other| !other.matches(&target));
-        self.recent_targets.insert(0, target);
-        self.recent_targets.truncate(30);
+        let recent = crate::RecentTarget {
+            traffic_name: target.traffic_name(&self.traffic, &self.flarmnet),
+            target,
+        };
+        let recents = &mut self.recent_targets;
+        recents.retain(|other| !other.target.matches(&recent.target));
+        recents.insert(0, recent);
+        recents.truncate(30);
+    }
+
+    /// Updates the names of the recent traffic targets for which `has_new_name` returns `true`.
+    ///
+    /// Call it after each change of a name source. A lookup of all names for each input would make
+    /// a seek in a replay too slow.
+    pub(super) fn update_recent_names(&mut self, has_new_name: impl Fn(TrafficTargetId) -> bool) {
+        for recent in &mut self.recent_targets {
+            if let crate::NavigationTarget::Traffic { id } = recent.target
+                && has_new_name(id)
+            {
+                recent.traffic_name = recent.target.traffic_name(&self.traffic, &self.flarmnet);
+            }
+        }
     }
 }
 
@@ -191,7 +211,8 @@ impl Sealed for GetRecentTargets {}
 impl Input for GetRecentTargets {
     type Response = Vec<crate::NavigationTarget>;
     fn apply_to(self, core: &mut Core, _: Timestamp) -> Update<Self::Response> {
-        Update::empty().with_response(core.recent_targets.clone())
+        let targets = core.recent_targets.iter().map(|it| it.target.clone());
+        Update::empty().with_response(targets.collect())
     }
 }
 

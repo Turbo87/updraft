@@ -1,7 +1,7 @@
 import type { Navigation } from '#lib/protocol/generated/Navigation.js';
-import type { NavigationTarget } from '#lib/protocol/generated/NavigationTarget.js';
 import type { PinnedTarget } from '#lib/protocol/generated/PinnedTarget.js';
 import type { PublishedTask } from '#lib/protocol/generated/PublishedTask.js';
+import type { RecentTarget } from '#lib/protocol/generated/RecentTarget.js';
 import type { Topic } from '#lib/protocol/generated/Topic.js';
 
 export class NavigationStore {
@@ -12,7 +12,7 @@ export class NavigationStore {
     progress: { reached: 0, start: null, finish: null },
   });
   taskSaveFailed = $state(false);
-  recents = $state.raw<NavigationTarget[]>([]);
+  recents = $state.raw<RecentTarget[]>([]);
   pins = $state.raw<PinnedTarget[]>([]);
   current = $state.raw<Navigation | null>(null);
   apply(topic: Topic): void {

@@ -128,7 +128,7 @@ test('selection rows open details and send pin and navigation commands', async (
     ['unpinTarget', 0],
     ['unpinTarget', 0],
   ]);
-  await app.emit({ topic: 'recentTargets', value: [home] });
+  await app.emit({ topic: 'recentTargets', value: [{ target: home }] });
   await expect(page.getByRole('link', { name: 'Home', exact: true })).toHaveAttribute(
     'href',
     '/navigation/recent/0',
@@ -143,7 +143,7 @@ test('selection rows open details and send pin and navigation commands', async (
 
 test('returns from Navigation to the screen that opened it', async ({ page, app }) => {
   await app.open('/');
-  await app.emit({ topic: 'recentTargets', value: [home] });
+  await app.emit({ topic: 'recentTargets', value: [{ target: home }] });
   await page.getByRole('link', { name: 'Main menu' }).click();
   await page.getByRole('link', { name: 'Navigation', exact: true }).click();
   await page.getByRole('link', { name: 'Home', exact: true }).click();
@@ -165,14 +165,31 @@ test('recent details wait for restored history and keep the selected snapshot', 
 }) => {
   await app.open('/navigation/recent/0');
   let restored = { ...home, name: 'Restored' };
-  await app.emit({ topic: 'recentTargets', value: [restored] });
+  await app.emit({ topic: 'recentTargets', value: [{ target: restored }] });
   await expect(page.getByRole('heading', { name: 'Restored', exact: true })).toBeVisible();
   let traffic = { type: 'traffic', id: 'ABC123' } as const;
-  await app.emit({ topic: 'recentTargets', value: [traffic, restored] });
+  await app.emit({ topic: 'recentTargets', value: [{ target: traffic }, { target: restored }] });
   await expect(page.getByRole('heading', { name: 'Restored', exact: true })).toBeVisible();
   await page.getByRole('link', { name: 'Navigation', exact: true }).click();
   await expect(page.getByRole('link', { name: 'ABC123', exact: true })).toHaveAttribute(
     'href',
     '/traffic/ABC123',
   );
+});
+
+test('recent traffic shows a name that arrives after its ID', async ({ page, app }) => {
+  let target = { type: 'traffic', id: 'ABC123' } as const;
+  let named = { target, trafficName: 'AB' };
+
+  await app.open('/navigation');
+  await app.emit({ topic: 'recentTargets', value: [{ target }] });
+  await expect(page.getByRole('link', { name: 'ABC123', exact: true })).toBeVisible();
+  await app.emit({ topic: 'recentTargets', value: [named] });
+  await expect(page.getByRole('link', { name: 'AB', exact: true })).toBeVisible();
+
+  await app.open('/navigation/recent/0');
+  await app.emit({ topic: 'recentTargets', value: [{ target }] });
+  await expect(page.getByRole('heading', { name: 'ABC123', exact: true })).toBeVisible();
+  await app.emit({ topic: 'recentTargets', value: [named] });
+  await expect(page.getByRole('heading', { name: 'AB', exact: true })).toBeVisible();
 });

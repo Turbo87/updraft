@@ -172,6 +172,9 @@ The replay shows the traffic in the file. It does not show the live traffic of n
 mode, also not from the [OGN](traffic.md#ogn-requests). It uses the installed airspace,
 waypoints, terrain, and FlarmNet data of today, also for an old flight.
 
+The [names of traffic](traffic.md#names) come from the file and from the FlarmNet data. Thus a pin
+or a recent target can show its ID, although normal mode knows a name from OGN.
+
 The trail and the [contest scores](contest-scores.md) come from the replayed flight. They
 exist only until the replay ends.
 

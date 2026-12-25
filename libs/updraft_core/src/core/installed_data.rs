@@ -113,6 +113,7 @@ impl Input for ReplaceFlarmnetDatabase {
     fn apply_to(self, core: &mut Core, at: Timestamp) -> Update<()> {
         let before = core.traffic.published_targets(&core.flarmnet, at);
         core.flarmnet = self.0;
+        core.update_recent_names(|_| true);
         let after = core.traffic.published_targets(&core.flarmnet, at);
         if before == after {
             return Update::empty();

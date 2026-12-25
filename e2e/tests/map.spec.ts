@@ -1790,7 +1790,7 @@ test('keeps the origin of traffic details from the results and from Navigation',
   await expect(back).toBeVisible();
 
   let recent = { type: 'traffic', id: TRAFFIC_A.id } as const;
-  await app.emit({ topic: 'recentTargets', value: [recent] });
+  await app.emit({ topic: 'recentTargets', value: [{ target: recent }] });
   await page.getByRole('link', { name: 'Main menu' }).click();
   await page.getByRole('link', { name: 'Navigation', exact: true }).click();
   await page.getByRole('link', { name: TRAFFIC_A.id, exact: true }).click();
@@ -2023,7 +2023,7 @@ async function emitAirspace(
 async function openRecentMapPosition(page: Page, app: TestApp) {
   await app.emit({
     topic: 'recentTargets',
-    value: [{ type: 'mapPosition', latitudeDegrees: 50.825, longitudeDegrees: 6.19 }],
+    value: [{ target: { type: 'mapPosition', latitudeDegrees: 50.825, longitudeDegrees: 6.19 } }],
   });
   await page.getByRole('link', { name: 'Main menu' }).click();
   await page.getByRole('link', { name: 'Navigation', exact: true }).click();

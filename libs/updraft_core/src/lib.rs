@@ -109,7 +109,7 @@ pub use waypoints::{
     WaypointSourceStatus, WaypointStatus,
 };
 
-pub use navigation::{Navigation, NavigationGuidance, NavigationTarget};
+pub use navigation::{Navigation, NavigationGuidance, NavigationTarget, RecentTarget};
 
 pub use pinned_targets::{PinnedTarget, SavedPinnedTarget};
 

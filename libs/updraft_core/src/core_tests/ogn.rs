@@ -2,8 +2,8 @@ use super::super::*;
 use super::support::*;
 use crate::traffic::{PublishedTrafficTarget, TrafficAlarmLevel, TrafficSource, TrafficType};
 use crate::{
-    NavigationTarget, OgnReport, OgnTraffic, PinTarget, ReplaceFlarmnetDatabase,
-    SetNavigationTarget,
+    CopySetup, NavigationTarget, OgnReport, OgnTraffic, PinTarget, ReplaceFlarmnetDatabase,
+    RestoreRecentTargets, SetNavigationTarget, UnpinTarget,
 };
 use claims::{assert_none, assert_ok, assert_some, assert_some_eq};
 use std::sync::Arc;
@@ -312,10 +312,15 @@ fn core_with_navigation_to_traffic(record: serde_json::Value) -> (Core, External
     let navigate = SetNavigationTarget(Some(target));
     assert_ok!(core.apply(navigate, at(0)).response);
 
-    let json = serde_json::json!([record]).to_string();
-    let database = Arc::new(assert_ok!(FlarmnetDatabase::from_json(json.as_bytes())));
-    core.apply(ReplaceFlarmnetDatabase(database), at(0));
+    core.apply(database(record), at(0));
     (core, device_id)
+}
+
+/// Returns an input that replaces the aircraft database with one that has only the given record.
+fn database(record: serde_json::Value) -> ReplaceFlarmnetDatabase {
+    let json = serde_json::json!([record]).to_string();
+    let database = assert_ok!(FlarmnetDatabase::from_json(json.as_bytes()));
+    ReplaceFlarmnetDatabase(Arc::new(database))
 }
 
 /// Returns the name of the navigation target, which must also be the name of its pin.
@@ -365,4 +370,95 @@ fn navigation_keeps_the_name_of_a_target_that_leaves_the_traffic() {
     core.apply(Tick, at(3_606_000));
     assert!(traffic_snapshot(&core).is_empty());
     assert_some_eq!(navigation_name(&core), "AB");
+}
+
+/// Returns a core with the recent target `ABC123`, which is neither the navigation target nor a pin.
+fn core_with_recent_traffic() -> (Core, ExternalDeviceId, NavigationTarget) {
+    let (mut core, device_id) = core_with_external_device();
+    let id = assert_ok!(TrafficTargetId::try_from("ABC123".to_owned()));
+    let target = NavigationTarget::Traffic { id };
+    core.apply(RestoreRecentTargets(vec![target.clone()]), at(0));
+    (core, device_id, target)
+}
+
+/// Returns the name of the only recent target.
+fn recent_name(core: &Core) -> Option<String> {
+    assert_eq!(core.recent_targets.len(), 1);
+    core.recent_targets[0].traffic_name.clone()
+}
+
+/// Returns the published name of the first recent target, or `None` if the effects do not contain
+/// the recent targets.
+fn published_recent_name(effects: &[Effect]) -> Option<Option<String>> {
+    effects.iter().find_map(|effect| match effect {
+        Effect::Emit(Topic::RecentTargets(recents)) => Some(recents[0].traffic_name.clone()),
+        _ => None,
+    })
+}
+
+#[test]
+fn a_new_name_of_a_recent_target_publishes_the_recent_targets() {
+    let (mut core, device_id, _) = core_with_recent_traffic();
+    assert_none!(recent_name(&core));
+
+    let effects = receive(&mut core, 8, vec![report(6, 1_200.)]);
+    assert_some_eq!(published_recent_name(&effects), Some("AB".into()));
+    let effects = receive(&mut core, 11, vec![report(9, 1_200.)]);
+    assert_none!(published_recent_name(&effects));
+    let mut unnamed = report(9, 1_200.);
+    unnamed.name = None;
+    let effects = receive(&mut core, 11, vec![unnamed]);
+    assert_some_eq!(published_recent_name(&effects), None);
+
+    let record = serde_json::json!({ "flarm_id": "ABC123", "call_sign": "DB" });
+    let effects = core.apply(database(record), at(12_000)).effects;
+    assert_some_eq!(published_recent_name(&effects), Some("DB".into()));
+
+    let broadcast = Bytes::new(device_id, PFLAM_A_CALLSIGN);
+    let effects = core.apply(broadcast, at(13_000)).effects;
+    assert_some_eq!(published_recent_name(&effects), Some("XYZ".into()));
+}
+
+#[test]
+fn a_recent_target_keeps_its_name_after_it_leaves_the_traffic() {
+    let (mut core, device_id, target) = core_with_recent_traffic();
+    receive(&mut core, 10, vec![report(6, 1_200.)]);
+    core.apply(ChangeSetting::OgnTraffic { enabled: false }, at(11_000));
+    assert!(traffic_snapshot(&core).is_empty());
+
+    let record = serde_json::json!({ "flarm_id": "ABC123", "registration": "D-DATA" });
+    core.apply(database(record), at(12_000));
+    core.apply(Bytes::new(device_id, PFLAM_A_REGISTRATION), at(13_000));
+    assert_some_eq!(recent_name(&core), "AB");
+
+    let navigate = SetNavigationTarget(Some(target.clone()));
+    assert_ok!(core.apply(navigate, at(14_000)).response);
+    assert_ok!(core.apply(PinTarget(target), at(14_000)).response);
+    assert_some_eq!(navigation_name(&core), "AB");
+    assert_some_eq!(recent_name(&core), "AB");
+}
+
+#[test]
+fn an_unpinned_target_has_its_name_in_the_recent_targets() {
+    let mut core = Core::new(SettingsSnapshot::default());
+    let id = assert_ok!(TrafficTargetId::try_from("ABC123".to_owned()));
+    let pin = PinTarget(NavigationTarget::Traffic { id });
+    let pins = assert_ok!(core.apply(pin, at(0)).response);
+    receive(&mut core, 10, vec![report(6, 1_200.)]);
+
+    let effects = core.apply(UnpinTarget(pins[0].id), at(11_000)).effects;
+    assert_some_eq!(published_recent_name(&effects), Some("AB".into()));
+}
+
+#[test]
+fn a_copy_names_the_recent_targets_only_from_the_aircraft_database() {
+    let (mut core, _, _) = core_with_recent_traffic();
+    receive(&mut core, 10, vec![report(6, 1_200.)]);
+    let copy = core.apply(CopySetup, at(11_000)).response;
+    assert_none!(recent_name(&copy));
+
+    let record = serde_json::json!({ "flarm_id": "ABC123", "registration": "D-DATA" });
+    core.apply(database(record), at(12_000));
+    let copy = core.apply(CopySetup, at(13_000)).response;
+    assert_some_eq!(recent_name(&copy), "D-DATA");
 }

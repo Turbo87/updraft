@@ -926,6 +926,7 @@
   "task_order_after": "Nach {symbol}",
   "task_earlier": "Früher anfliegen",
   "task_later": "Später anfliegen",
+  "task_reverse": "Umkehren",
   "task_stop": "Aufgabe stoppen",
   "task_stop_confirm_title": "Aufgabe stoppen?",
   "task_stop_hint": "Alle Aufgabenpunkte werden entfernt.",

@@ -116,6 +116,47 @@ it('waits for the published task when the reply arrives first', async () => {
   expect(shown()).toEqual([0]);
 });
 
+it('reverses the order and keeps the IDs of the points', () => {
+  let { editor, sent, shown } = setup(0, 1, 2);
+
+  editor.reverse();
+  expect(shown()).toEqual([2, 1, 0]);
+  expect(sent()).toEqual([[2, 1, 0]]);
+});
+
+it('sends one command for a move with a preview', async () => {
+  let { editor, publish, reply, sent, shown } = setup(0, 1, 2);
+
+  editor.remove(point(1));
+  editor.previewMove(point(0), 1);
+  expect(shown()).toEqual([2, 0]);
+  publish(0, 2);
+  await reply();
+  expect(shown()).toEqual([2, 0]);
+  editor.previewMove(point(0), 0);
+  expect(shown()).toEqual([0, 2]);
+  expect(sent()).toEqual([[0, 2]]);
+
+  editor.move(point(0), 1);
+  expect(editor.previewing).toBe(false);
+  expect(shown()).toEqual([2, 0]);
+  expect(sent()).toEqual([
+    [0, 2],
+    [2, 0],
+  ]);
+});
+
+it('shows the previous order again after a canceled preview', () => {
+  let { editor, sent, shown } = setup(0, 1, 2);
+
+  editor.previewMove(point(0), 2);
+  expect(editor.previewing).toBe(true);
+  editor.cancelPreview();
+  expect(editor.previewing).toBe(false);
+  expect(shown()).toEqual([0, 1, 2]);
+  expect(sent()).toEqual([]);
+});
+
 it('selects a new point after the core has it', async () => {
   let { editor, publish, reply, sent } = setup(0, 1);
 
@@ -167,6 +208,7 @@ it('drops the edits and ignores the last reply after a reset', async () => {
 
   editor.remove(point(0));
   editor.remove(point(1));
+  editor.previewMove(point(1), 0);
   editor.reset();
   publish(5, 6);
   await reply(new Error('rejected'));

@@ -926,6 +926,7 @@
   "task_order_after": "After {symbol}",
   "task_earlier": "Move earlier",
   "task_later": "Move later",
+  "task_reverse": "Reverse",
   "task_stop": "Stop task",
   "task_stop_confirm_title": "Stop the task?",
   "task_stop_hint": "This removes all task points.",

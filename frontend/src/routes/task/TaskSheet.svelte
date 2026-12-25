@@ -1,6 +1,7 @@
 <!--
 @component
-The sheet of the task editor with the points of the task and the search for waypoints.
+The sheet of the task editor with the points of the task, a button that reverses their order, and the
+search for waypoints.
 
 A focus of the search gives the sheet its full height and hides the action bar, because the on-screen
 keyboard covers a large part of the screen.
@@ -82,6 +83,7 @@ keyboard covers a large part of the screen.
   let query = $state('');
   let searching = $state(false);
   let searchField = $state<HTMLElement>();
+  let sheet = $state<MapSheet>();
   /** The height of the page before the on-screen keyboard made it lower, in CSS pixels. */
   let heightWithoutKeyboard = 0;
 
@@ -125,6 +127,7 @@ keyboard covers a large part of the screen.
 <svelte:window onresize={endSearchWithoutKeyboard} />
 
 <MapSheet
+  bind:this={sheet}
   label={title}
   bind:size
   bind:scrollTop
@@ -145,7 +148,28 @@ keyboard covers a large part of the screen.
 
   <FailureNotice rejected={taskEditor.failed} {onSave} {saving} />
   {#if replaying}<div class="replay"><ReplayTaskNotice /></div>{/if}
-  <PointList {points} {legs} {task} {distanceUnit} {onSelect} />
+  <PointList
+    {taskEditor}
+    {legs}
+    {task}
+    {distanceUnit}
+    {onSelect}
+    scroller={() => sheet?.scroller()}
+    onDrop={() => sheet?.keepScrollPosition()}
+  />
+  {#if points.length >= 2}
+    <div class="order">
+      <!-- The end of the search moves the button, so it must not happen before the click. -->
+      <Button
+        variant="secondary"
+        onmousedown={(event) => event.preventDefault()}
+        onclick={() => taskEditor.reverse()}
+      >
+        <span class="i-mdi-swap-vertical" aria-hidden="true"></span>
+        {m.task_reverse()}
+      </Button>
+    </div>
+  {/if}
   <section class={{ searching }}>
     <h2>{m.task_add()}</h2>
     <div bind:this={searchField}>
@@ -208,6 +232,14 @@ keyboard covers a large part of the screen.
 
   .replay {
     padding: var(--space-3) var(--space-4) 0;
+  }
+
+  .order {
+    padding: var(--space-2) var(--space-4) 0;
+  }
+
+  .order span {
+    font-size: 1.5rem;
   }
 
   p {

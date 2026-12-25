@@ -1,13 +1,14 @@
 import type { ComponentProps } from 'svelte';
 
 import { createRawSnippet } from 'svelte';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { render } from 'vitest-browser-svelte';
-import { page } from 'vitest/browser';
+import { page, userEvent } from 'vitest/browser';
 
 import '../../app.css';
 
 import { applyLocaleSetting } from '#lib/i18n.svelte.js';
+import { withViewport } from '#lib/viewport.fixture.js';
 import { AACHEN, MARBURG, PADERBORN, taskFixture } from './task.fixture';
 import TaskSheet from './TaskSheet.svelte';
 
@@ -92,4 +93,292 @@ it('selects a point with a tap on its row', async () => {
 
   await sheet.getByRole('button', { name: /Paderborn/ }).click();
   expect(onSelect).toHaveBeenCalledExactlyOnceWith(2);
+});
+
+describe('drag of a handle', () => {
+  /** Returns the middle of the handle in this row, which counts from 0. */
+  function handleAt(row: number): { handle: Element; x: number; y: number } {
+    let handle = rows.nth(row).element().querySelector('.handle')!;
+    let { left, top, width, height } = handle.getBoundingClientRect();
+    return { handle, x: left + width / 2, y: top + height / 2 };
+  }
+
+  function pointer(type: string, target: EventTarget, y: number, pointerType = 'mouse') {
+    let event = { pointerId: 1, pointerType, button: 0, clientY: y, bubbles: true };
+    target.dispatchEvent(new PointerEvent(type, event));
+  }
+
+  function touchStart(target: Element, count: number): TouchEvent {
+    let touches = Array.from(
+      { length: count },
+      (_, identifier) => new Touch({ identifier, target }),
+    );
+    let event = new TouchEvent('touchstart', { touches, bubbles: true, cancelable: true });
+    target.dispatchEvent(event);
+    return event;
+  }
+
+  /** Renders a task on a phone in portrait, and records its commands. */
+  async function renderTask(
+    run: (
+      task: ReturnType<typeof taskFixture> & { ids: () => number[]; sent: () => number },
+    ) => Promise<void>,
+    {
+      targets = [AACHEN, MARBURG, PADERBORN],
+      ...props
+    }: Partial<ComponentProps<typeof TaskSheet>> & { targets?: (typeof AACHEN)[] } = {},
+  ) {
+    await withViewport(async (root) => {
+      await page.viewport(400, 800);
+      root.style.setProperty('--duration-base', '0s');
+      // The `resize` event comes after the new size, and it cancels a drag.
+      await new Promise(requestAnimationFrame);
+      let fixture = taskFixture(targets);
+      let move = vi.spyOn(fixture.taskEditor, 'move');
+      await renderSheet({ ...fixture, ...props });
+      await expect.poll(() => sheet.element().getBoundingClientRect().height).toBeGreaterThan(400);
+      let ids = () => fixture.taskEditor.points.map(({ id }) => id);
+      await run({ ...fixture, ids, sent: () => move.mock.calls.length });
+    });
+  }
+
+  it('changes the order, the roles, and the legs live, and the task after the drop', async () => {
+    await renderTask(async ({ ids, sent }) => {
+      let { handle, y } = handleAt(0);
+      pointer('pointerdown', handle, y);
+      pointer('pointermove', window, handleAt(2).y);
+      await expect.poll(ids).toEqual([1, 2, 0]);
+      await expect.element(rows.nth(2)).toHaveTextContent('205 km · 69 % · 243°');
+      await expect.element(rows.nth(2)).toHaveTextContent('Finish Aachen Merzbrück');
+      expect(sent()).toBe(0);
+
+      pointer('pointerup', window, handleAt(2).y);
+      expect(ids()).toEqual([1, 2, 0]);
+      expect(sent()).toBe(1);
+    });
+  });
+
+  it('keeps the row below the finger', async () => {
+    await renderTask(async ({ ids }) => {
+      let { handle, y } = handleAt(2);
+      let target = handleAt(1).y + 5;
+      pointer('pointerdown', handle, y);
+      pointer('pointermove', window, target);
+      await expect.poll(ids).toEqual([0, 2, 1]);
+      await expect.poll(() => handleAt(1).y).toBeCloseTo(target, 0);
+    });
+  });
+
+  it('sends nothing after a drop at the old place', async () => {
+    await renderTask(async ({ ids, sent, taskEditor }) => {
+      let { handle, y } = handleAt(0);
+      pointer('pointerdown', handle, y);
+      pointer('pointermove', window, handleAt(1).y);
+      await expect.poll(ids).toEqual([1, 0, 2]);
+      pointer('pointermove', window, y);
+      await expect.poll(ids).toEqual([0, 1, 2]);
+      pointer('pointerup', window, y);
+      expect(taskEditor.previewing).toBe(false);
+      expect(sent()).toBe(0);
+    });
+  });
+
+  it('can drag a point back after the task was closed on the way', async () => {
+    await renderTask(
+      async ({ ids }) => {
+        let { handle, y } = handleAt(3);
+        pointer('pointerdown', handle, y);
+        pointer('pointermove', window, handleAt(2).y);
+        await expect.poll(ids).toEqual([0, 1, 3, 2]);
+        pointer('pointermove', window, y);
+        await expect.poll(ids).toEqual([0, 1, 2, 3]);
+      },
+      { targets: [AACHEN, MARBURG, AACHEN, PADERBORN] },
+    );
+  });
+
+  it.each([
+    ['a second finger', (handle: Element) => touchStart(handle, 2)],
+    ['a rotation of the screen', () => window.dispatchEvent(new Event('resize'))],
+    ['the loss of the focus', () => window.dispatchEvent(new Event('blur'))],
+    ['a system gesture', () => pointer('pointercancel', window, 0, 'touch')],
+  ])('is canceled by %s', async (_name, interrupt) => {
+    await renderTask(async ({ ids, sent }) => {
+      let { handle, y } = handleAt(0);
+      let end = handleAt(2).y;
+      pointer('pointerdown', handle, y, 'touch');
+      touchStart(handle, 1);
+      pointer('pointermove', window, end, 'touch');
+      await expect.poll(ids).toEqual([1, 2, 0]);
+
+      interrupt(handle);
+      expect(ids()).toEqual([0, 1, 2]);
+      pointer('pointermove', window, end, 'touch');
+      pointer('pointerup', window, end, 'touch');
+      expect(ids()).toEqual([0, 1, 2]);
+      expect(sent()).toBe(0);
+    });
+  });
+
+  it('is canceled when the editor drops its edits', async () => {
+    await renderTask(async ({ ids, sent, taskEditor }) => {
+      let { handle, y } = handleAt(0);
+      let end = handleAt(2).y;
+      pointer('pointerdown', handle, y);
+      pointer('pointermove', window, end);
+      await expect.poll(ids).toEqual([1, 2, 0]);
+      taskEditor.reset();
+      pointer('pointerup', window, end);
+      expect(ids()).toEqual([0, 1, 2]);
+      expect(sent()).toBe(0);
+    });
+  });
+
+  it('does not open the details with a tap', async () => {
+    let onSelect = vi.fn();
+    await renderTask(
+      async ({ sent }) => {
+        await userEvent.click(handleAt(1).handle);
+        expect(onSelect).not.toHaveBeenCalled();
+        expect(sent()).toBe(0);
+      },
+      { onSelect },
+    );
+  });
+
+  it('scrolls the list at its bottom edge and shows the dropped point in the full sheet', async () => {
+    let targets = Array.from({ length: 12 }, (_, id) => ({ ...AACHEN, name: `Point ${id}` }));
+    await renderTask(
+      async ({ ids }) => {
+        let height = () => sheet.element().getBoundingClientRect().height;
+        await expect.poll(height).toBe(440);
+        let { handle, y } = handleAt(0);
+        pointer('pointerdown', handle, y);
+        pointer('pointermove', window, 790);
+        await expect.poll(() => ids().indexOf(0), { timeout: 10_000 }).toBe(11);
+        expect(height()).toBe(440);
+        pointer('pointerup', window, 790);
+        await expect.poll(height).toBeGreaterThan(700);
+        await expect.element(rows.nth(11)).toBeInViewport({ ratio: 1 });
+      },
+      { targets, size: 'half' },
+    );
+  });
+
+  it('scrolls a scrolled list steadily at its top edge', async () => {
+    let targets = Array.from({ length: 20 }, (_, id) => ({ ...AACHEN, name: `Point ${id}` }));
+    await renderTask(
+      async () => {
+        let scroller = rows.nth(0).element().closest('ol')!.parentElement!;
+        scroller.scrollTop = 800;
+        await expect.poll(() => handleAt(12).y).toBeLessThan(400);
+        let { handle, y } = handleAt(12);
+        pointer('pointerdown', handle, y);
+        pointer('pointermove', window, scroller.getBoundingClientRect().top);
+        let steps: number[] = [];
+        while (scroller.scrollTop > 300) {
+          let before = scroller.scrollTop;
+          await new Promise(requestAnimationFrame);
+          steps.push(before - scroller.scrollTop);
+        }
+        // 400 pixels for each second in steps of up to 50 ms.
+        expect(Math.max(...steps)).toBeLessThanOrEqual(21);
+        pointer('pointerup', window, y);
+      },
+      { targets },
+    );
+  });
+
+  it('keeps the order after a tap on the handle of a row that the edge of the list cuts', async () => {
+    let name = 'Donaueschingen-Villingen Segelfluggelände Nord';
+    let targets = Array.from({ length: 12 }, () => ({ ...AACHEN, name }));
+    await renderTask(
+      async ({ sent }) => {
+        let row = rows.nth(5).element().querySelector('.row')!;
+        let scroller = row.closest('ol')!.parentElement!;
+        let visible = () =>
+          row.getBoundingClientRect().bottom - scroller.getBoundingClientRect().top;
+        await expect
+          .poll(() => {
+            scroller.scrollTop += visible() - 10;
+            return visible();
+          })
+          .toBeCloseTo(10, 0);
+        let { handle } = handleAt(5);
+        let y = scroller.getBoundingClientRect().top + 5;
+        pointer('pointerdown', handle, y);
+        pointer('pointerup', window, y);
+        expect(sent()).toBe(0);
+      },
+      { targets },
+    );
+  });
+
+  it('scrolls back to the start of a canceled drag', async () => {
+    let targets = Array.from({ length: 12 }, (_, id) => ({ ...AACHEN, name: `Point ${id}` }));
+    await renderTask(
+      async ({ ids }) => {
+        let { handle, y } = handleAt(0);
+        pointer('pointerdown', handle, y);
+        pointer('pointermove', window, 790);
+        await expect.poll(() => ids().indexOf(0), { timeout: 10_000 }).toBeGreaterThan(6);
+        pointer('pointercancel', window, 790);
+        await expect.poll(() => handleAt(0).y).toBeCloseTo(y, 0);
+      },
+      { targets, size: 'half' },
+    );
+  });
+
+  it('shows the time of the start only at the point where Updraft detected it', async () => {
+    await renderTask(async ({ ids }) => {
+      await expect.element(rows.nth(0)).toHaveTextContent('10:15:00 UTC');
+      let { handle, y } = handleAt(1);
+      pointer('pointerdown', handle, y);
+      pointer('pointermove', window, y - 80);
+      await expect.poll(ids).toEqual([1, 0, 2]);
+      await expect.element(sheet).not.toHaveTextContent('UTC');
+    });
+  });
+});
+
+it('has no handle in a task with one point', async () => {
+  await renderSheet(taskFixture([AACHEN]));
+
+  await expect.element(rows).toHaveLength(1);
+  expect(rows.nth(0).element().querySelector('.handle')).toBeNull();
+});
+
+it('reverses the points with a button below the last one', async () => {
+  await renderSheet(taskFixture([AACHEN, MARBURG, PADERBORN]));
+  let reverse = sheet.getByRole('button', { name: 'Reverse' });
+
+  await reverse.click();
+  await expect.element(rows.nth(0)).toHaveTextContent('Start Paderborn Haxterberg');
+  await expect.element(rows.nth(1)).toHaveTextContent('Turnpoint 1 Marburg Schönstadt');
+  await expect.element(rows.nth(2)).toHaveTextContent('Finish Aachen Merzbrück');
+});
+
+it('reverses the points with a tap that ends the search', async () => {
+  await withViewport(async (root) => {
+    await page.viewport(400, 800);
+    root.style.setProperty('--duration-base', '0s');
+    let { task, taskEditor } = taskFixture(Array.from({ length: 12 }, () => AACHEN));
+    await renderSheet({ task, taskEditor });
+    let reverse = sheet.getByRole('button', { name: 'Reverse' });
+    await sheet.getByRole('searchbox').click();
+    await expect.element(sheet.getByText('Actions')).not.toBeInTheDocument();
+    // The action bar returns to this place when the search ends.
+    reverse.element().scrollIntoView({ block: 'end' });
+    await expect.poll(() => reverse.element().getBoundingClientRect().bottom).toBeCloseTo(800, 0);
+
+    await reverse.click();
+    expect(taskEditor.points[0].id).toBe(11);
+  });
+});
+
+it('has no button to reverse a task with one point', async () => {
+  await renderSheet(taskFixture([AACHEN]));
+
+  await expect.element(rows).toHaveLength(1);
+  await expect.element(sheet.getByRole('button', { name: 'Reverse' })).not.toBeInTheDocument();
 });

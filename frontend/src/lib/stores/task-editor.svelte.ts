@@ -18,6 +18,8 @@ export class TaskEditor {
 
   /** The points with the edits that the core has not published yet, or `null` without such edits. */
   #copy = $state.raw<Pick<Task, 'points' | 'nextId'> | null>(null);
+  /** The points during a move that the pilot has not finished, or `null` without such a move. */
+  #preview = $state.raw<TaskPoint[] | null>(null);
   /** The commands that wait for `#sent`. */
   #queue: TaskCommand[] = [];
   /** The last command, until the core has replied and published its result. */
@@ -28,9 +30,14 @@ export class TaskEditor {
     private navigation: NavigationStore,
   ) {}
 
-  /** The points of the task with all edits. */
+  /** The points of the task with all edits and the preview. */
   get points(): TaskPoint[] {
-    return this.#task.points;
+    return this.#preview ?? this.#task.points;
+  }
+
+  /** Whether `points` contains a preview. */
+  get previewing(): boolean {
+    return this.#preview !== null;
   }
 
   get #task(): Pick<Task, 'points' | 'nextId'> {
@@ -45,7 +52,25 @@ export class TaskEditor {
 
   /** Moves a point to `index`, which counts from 0 in the points after the move. */
   move(point: TaskPoint, index: number): void {
-    this.#setPoints(this.#without(point).toSpliced(index, 0, point));
+    this.#setPoints(this.#moved(point, index));
+  }
+
+  /**
+   * Shows the points as `move()` does, but sends no command. The preview ends with the next edit,
+   * `cancelPreview()`, or `reset()`.
+   */
+  previewMove(point: TaskPoint, index: number): void {
+    this.#preview = this.#moved(point, index);
+  }
+
+  /** Shows the points from before the preview again. */
+  cancelPreview(): void {
+    this.#preview = null;
+  }
+
+  /** Reverses the order of all points. */
+  reverse(): void {
+    this.#setPoints(this.#task.points.toReversed());
   }
 
   remove(point: TaskPoint): void {
@@ -63,9 +88,13 @@ export class TaskEditor {
     this.#send({ type: 'stop' });
   }
 
-  /** Drops all edits that the core has not confirmed. Their commands must not reach another mode. */
+  /**
+   * Drops the preview and all edits that the core has not confirmed. Their commands must not reach
+   * another mode.
+   */
   reset(): void {
     this.failed = false;
+    this.#preview = null;
     this.#copy = null;
     this.#queue = [];
     this.#sent = null;
@@ -77,7 +106,11 @@ export class TaskEditor {
   }
 
   #without(point: TaskPoint): TaskPoint[] {
-    return this.points.filter(({ id }) => id !== point.id);
+    return this.#task.points.filter(({ id }) => id !== point.id);
+  }
+
+  #moved(point: TaskPoint, index: number): TaskPoint[] {
+    return this.#without(point).toSpliced(index, 0, point);
   }
 
   #setPoints(points: TaskPoint[], nextId = this.#task.nextId): void {
@@ -87,6 +120,7 @@ export class TaskEditor {
 
   #send(command: TaskCommand): void {
     this.failed = false;
+    this.#preview = null;
     this.#queue.push(command);
     if (!this.#sent) void this.#sendNext();
   }

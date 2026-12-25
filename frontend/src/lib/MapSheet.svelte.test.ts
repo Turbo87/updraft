@@ -443,6 +443,45 @@ describe('MapSheet.svelte', () => {
     );
   });
 
+  it('grows to full size to keep a list that a script scrolled', async () => {
+    await renderSheet(async (_onCoveredArea, { component }) => {
+      await expect.poll(sheetHeight).toBe(440);
+      component.keepScrollPosition();
+      await settle();
+      expect(sheetHeight()).toBe(440);
+
+      let scroller = component.scroller()!;
+      scroller.scrollTop = 100;
+      await settle();
+      expect([sheetHeight(), scroller.scrollTop]).toEqual([440, 100]);
+      component.keepScrollPosition();
+      await expect.poll(sheetHeight).toBe(756);
+      await settle();
+      expect(scroller.scrollTop).toBe(100);
+    });
+  });
+
+  it('keeps its size when a script scrolls the list of a side panel', async () => {
+    await withViewport(async () => {
+      let size = 'half';
+      await page.viewport(800, 400);
+      let { component } = await render(MapSheet, {
+        ...props,
+        onCoveredArea: () => {},
+        get size() {
+          return size as 'half';
+        },
+        set size(value) {
+          size = value;
+        },
+      });
+      await expect.poll(sheetHeight).toBe(384);
+      component.scroller()!.scrollTop = 100;
+      component.keepScrollPosition();
+      expect(size).toBe('half');
+    });
+  });
+
   it('keeps the header above the bottom safe area without an action bar', async () => {
     await withViewport(async (root) => {
       await page.viewport(400, 800);

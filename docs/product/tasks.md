@@ -53,6 +53,19 @@ finish. The mark "Next" shows the navigation target of the task, also while the 
 target is another one. The rows of the start and the finish show the UTC at which Updraft detected
 them.
 
+In a task with at least two points, each row has a handle. A drag of the handle changes the order at
+once, without a hold. The roles, the distances, and the route on the map follow the drag, and the drop
+changes the task. A drop at the old place has no effect. Each point can go to each place, also when
+the start and the finish are at the same place. A tap on the handle has no effect, and a drag on the
+rest of the row scrolls the list or changes the height of the sheet.
+
+The list scrolls while the finger is near its top or bottom edge, also at half height in portrait. If
+the list is not at its top after a drop at half height, the sheet opens at full height. Otherwise, the
+moved point could be hidden. A second finger, a rotation of the screen, a system gesture, or a change
+to another app cancels the drag.
+
+The button **Reverse** below the last point reverses the order of a task with at least two points.
+
 A tap on a row opens the details of the point in the sheet, at the same height:
 
 - **Fly here** keeps the editor open. It is disabled while Updraft flies to this point, and in a task
@@ -80,9 +93,9 @@ number format of the language. A distance of 10 or more in this unit has no deci
 
 The camera shows the complete task in the map area that the sheet does not cover:
 
-- It moves when the editor opens, after each change of the route, and when this area changes. At full
-  height in portrait, the camera uses the area from before, because the sheet leaves only a strip of
-  the map.
+- It moves when the editor opens, after each change of the route, and when this area changes. A new
+  order of the points does not move it, because the points stay the same. At full height in portrait,
+  the camera uses the area from before, because the sheet leaves only a strip of the map.
 - After the pilot moves the map, the camera stays in place. If the task has points, the button **Show
   the whole task** then shows on the map above the sheet. It moves the camera to the task and turns
   the automatic movement on again.

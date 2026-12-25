@@ -149,6 +149,25 @@
     if (list) scrollTop = list.scrollTop;
   }
 
+  /**
+   * Returns the element that scrolls the list, or `undefined` while the sheet is not in the DOM. A
+   * script can scroll it at each size, also when the user cannot. In that case, call
+   * `keepScrollPosition()` or scroll back to 0 at the end.
+   */
+  export function scroller(): HTMLElement | undefined {
+    return list;
+  }
+
+  /**
+   * Lets the user scroll on from a position that a script set with `scroller()`. A bottom sheet
+   * below full size grows to full size if its list is not at the top.
+   */
+  export function keepScrollPosition(): void {
+    if (scrollable || !list || list.scrollTop === 0) return;
+    scrollTop = list.scrollTop;
+    size = 'full';
+  }
+
   /** The list scroll distance in CSS pixels that makes the header compact. */
   const SCROLLED_THRESHOLD = 8;
   const compact = $derived(scrollTop > SCROLLED_THRESHOLD && scrollable);

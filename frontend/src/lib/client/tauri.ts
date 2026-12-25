@@ -4,6 +4,7 @@ import type { AircraftConfigurationSource } from '#lib/protocol/generated/Aircra
 import type { AircraftId } from '#lib/protocol/generated/AircraftId.js';
 import type { AircraftPresetFamily } from '#lib/protocol/generated/AircraftPresetFamily.js';
 import type { AircraftSuggestions } from '#lib/protocol/generated/AircraftSuggestions.js';
+import type { BuddyColor } from '#lib/protocol/generated/BuddyColor.js';
 import type { ChangeSetting } from '#lib/protocol/generated/ChangeSetting.js';
 import type { ConnectionSpec } from '#lib/protocol/generated/ConnectionSpec.js';
 import type { ExternalDeviceId } from '#lib/protocol/generated/ExternalDeviceId.js';
@@ -15,6 +16,7 @@ import type { PilotChange } from '#lib/protocol/generated/PilotChange.js';
 import type { PilotId } from '#lib/protocol/generated/PilotId.js';
 import type { PolarPreview } from '#lib/protocol/generated/PolarPreview.js';
 import type { PolarValues } from '#lib/protocol/generated/PolarValues.js';
+import type { RadioId } from '#lib/protocol/generated/RadioId.js';
 import type { TaskCommand } from '#lib/protocol/generated/TaskCommand.js';
 import type { Topic } from '#lib/protocol/generated/Topic.js';
 import type { TrailSample } from '#lib/protocol/generated/TrailSample.js';
@@ -459,6 +461,10 @@ export class TauriClient implements UpdraftClient {
 
   changePilot(pilotId: PilotId, change: PilotChange): Promise<void> {
     return this.#invoke('change_pilot', { pilotId, change });
+  }
+
+  setBuddyColor(radioId: RadioId, color: BuddyColor | null): Promise<void> {
+    return this.#invoke('set_buddy_color', { radioId, color });
   }
 
   previewPolar(polar: PolarValues): Promise<PolarPreview> {

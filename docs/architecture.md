@@ -104,6 +104,10 @@ runs with a `GetScoredFlight` query, and the glide values for the way home with 
 an engine run itself, so the scores and the `flightState` topic use the same values. See
 [Contest scores](product/contest-scores.md).
 
+The core owns one record for each radio ID with the data that the pilot saved for this aircraft,
+such as the color of a [buddy](product/traffic.md#buddies). The `trafficRecords` topic publishes
+all records, also for aircraft that are not in the traffic, and the shell saves them in one file.
+
 The core owns the selected goto target and ordered pinned targets. It emits
 guidance for both. The shell saves target choices and restores them at startup.
 It supplies offline
@@ -173,7 +177,7 @@ The shell owns work that crosses a process or platform boundary. This includes:
 
 - TCP and Android Bluetooth SPP connections
 - Android foreground execution, internal GNSS, and internal barometer
-- application settings, aircraft, and airspace-source storage
+- application settings, aircraft, traffic-record, and airspace-source storage
 - native file selection
 - Tauri commands and channels
 - custom resource responses
@@ -210,8 +214,8 @@ connection attempts, cancellation, retries, and platform APIs.
 The frontend uses one `UpdraftClient` interface. The production implementation
 uses concrete Tauri commands. Browser tests and Storybook use a fake client.
 The fake client does not copy core rules for navigation, pinned targets,
-recent targets, tasks, settings, aircraft, glide performance, QNH, and external
-devices. It also does not copy the shell rules for airspace and waypoint files.
+recent targets, tasks, settings, aircraft, buddies, glide performance, QNH, and
+external devices. It also does not copy the shell rules for airspace and waypoint files.
 It records these commands, and tests emit the resulting topics.
 Components do not import a client implementation directly.
 
@@ -323,8 +327,8 @@ pauses while the network is unavailable and retries early when it returns.
 
 Shared domain state has one owner:
 
-- The core owns flight instruments, selected source state, traffic, airspace
-  status, application settings, aircraft, the values of the day, and configured
+- The core owns flight instruments, selected source state, traffic, traffic
+  records, airspace status, application settings, aircraft, the values of the day, and configured
   external devices.
 - The shell owns platform handles, files, sockets, retries, and subscriber
   delivery.

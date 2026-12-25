@@ -1,9 +1,9 @@
 use super::super::*;
 use super::support::*;
 use crate::{
-    AirspaceCatalog, ChangeLoad, ChangeTask, ConnectionSpec, CopySetup, LoadChange,
-    NavigationTarget, PinTarget, ReplaceWaypointCatalog, RestartWithSetup, SetNavigationTarget,
-    TaskCommand, UnpinTarget, WaypointCatalog,
+    AirspaceCatalog, BuddyColor, ChangeLoad, ChangeTask, ConnectionSpec, CopySetup, LoadChange,
+    NavigationTarget, PinTarget, ReplaceWaypointCatalog, RestartWithSetup, SetBuddyColor,
+    SetNavigationTarget, TaskCommand, UnpinTarget, WaypointCatalog,
 };
 use claims::{assert_none, assert_ok, assert_some, assert_some_eq};
 
@@ -49,6 +49,12 @@ fn core_in_flight() -> Core {
         );
     }
 
+    let buddy = SetBuddyColor {
+        radio_id: assert_ok!("DD1234".parse()),
+        color: Some(BuddyColor::Green),
+    };
+    core.apply(buddy, at(0));
+
     let data = [RMC, GGA, PFLAA_A].concat();
     core.apply(Bytes::new(device, data), at(1_000));
     core
@@ -60,6 +66,7 @@ fn is_setup(topic: &Topic) -> bool {
         Topic::Settings(_)
             | Topic::Aircraft(_)
             | Topic::Pilots(_)
+            | Topic::TrafficRecords(_)
             | Topic::Airspace(_)
             | Topic::Waypoints(_)
             | Topic::RecentTargets(_)

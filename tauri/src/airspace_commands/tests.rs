@@ -574,6 +574,7 @@ async fn failed_airspace_publication_keeps_stored_changes() {
             SettingsSnapshot::default(),
             crate::test_support::example_aircraft(),
             updraft_core::Pilots::new_installation(updraft_core::PilotId(uuid::Uuid::nil())),
+            updraft_core::TrafficRecords::default(),
             airspace,
         );
         let app = airspace_app(

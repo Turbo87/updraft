@@ -161,7 +161,7 @@ on the screen. Updraft never skips data of the file.
 | Scope | Values |
 | --- | --- |
 | Replay only, starts as a copy of normal mode | Active aircraft and configuration, MC, bugs, water, water dump, QNH, second person, baggage, task, navigation target, pinned targets, recent targets |
-| Both modes, saved | Settings, aircraft, pilots, airspace, waypoints, FlarmNet data, basemaps, terrain |
+| Both modes, saved | Settings, aircraft, pilots, [buddies](traffic.md#buddies), airspace, waypoints, FlarmNet data, basemaps, terrain |
 | Locked | External devices |
 
 A replay saves none of its own values. The next replay starts with a new copy.

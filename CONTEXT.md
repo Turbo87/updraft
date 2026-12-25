@@ -37,6 +37,10 @@ _Avoid_: lever arm, moment arm
 **BLE**:
 Bluetooth Low Energy.
 
+**Buddy**:
+an aircraft that the pilot marked with a color, to find it again on the map and in lists.
+_Avoid_: friend, team member
+
 **Caution zone**:
 the rear part of the permitted range of the center of gravity that the flight manual permits but advises against. It ends at the aft limit.
 

@@ -299,6 +299,7 @@ async fn show(
         persist_settings: Box::new(|_| {}),
         persist_aircraft: Box::new(|_| {}),
         persist_pilots: Box::new(|_| {}),
+        persist_traffic_records: Box::new(|_| {}),
         persist_values_of_the_day: Box::new(|_| {}),
         record: Box::new(record),
         write_igc_log: Box::new(|_| {}),

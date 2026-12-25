@@ -2,6 +2,7 @@ mod climb;
 mod correction;
 mod identity;
 mod ogn;
+mod records;
 pub mod reference;
 mod velocity;
 
@@ -14,6 +15,7 @@ pub use climb::{ClimbSource, TrafficMotion};
 pub use correction::FlarmCorrection;
 pub use identity::TrafficIdentity;
 pub use ogn::OgnReport;
+pub use records::{BuddyColor, TrafficRecord, TrafficRecords};
 use serde::Serialize;
 use std::collections::btree_map::Entry;
 use std::collections::{BTreeMap, BTreeSet};

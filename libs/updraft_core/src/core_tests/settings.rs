@@ -105,7 +105,7 @@ fn topics_include_settings_and_external_devices() {
     });
 
     let topics = core.topics();
-    assert_eq!(topics.len(), 21);
+    assert_eq!(topics.len(), 22);
     assert_eq!(topics[0], Topic::Instruments(Instruments::default()));
     assert_eq!(topics[1], Topic::Settings(settings));
     let Topic::ExternalDevices(devices) = &topics[4] else {
@@ -144,6 +144,7 @@ fn setting_locale_updates_the_topic_and_requests_persistence() {
             Topic::Airspace(AirspaceStatus::default()),
             Topic::Waypoints(crate::WaypointStatus::default()),
             Topic::Traffic(TrafficUpdate::Snapshot(Vec::new())),
+            Topic::TrafficRecords(TrafficRecords::default()),
             Topic::Trail(None),
             Topic::TrailEngineRuns(Vec::new()),
             Topic::Contest(None),
@@ -213,6 +214,7 @@ fn setting_units_updates_the_topic_and_requests_persistence() {
             Topic::Airspace(AirspaceStatus::default()),
             Topic::Waypoints(crate::WaypointStatus::default()),
             Topic::Traffic(TrafficUpdate::Snapshot(Vec::new())),
+            Topic::TrafficRecords(TrafficRecords::default()),
             Topic::Trail(None),
             Topic::TrailEngineRuns(Vec::new()),
             Topic::Contest(None),

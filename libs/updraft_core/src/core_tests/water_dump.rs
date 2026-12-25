@@ -59,6 +59,7 @@ fn core() -> Core {
         SettingsSnapshot::default(),
         profiles,
         Pilots::new_installation(PilotId(Uuid::nil())),
+        TrafficRecords::default(),
         AirspaceState::none_at_startup(),
     )
 }

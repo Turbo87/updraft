@@ -42,6 +42,7 @@ fn core() -> Core {
         SettingsSnapshot::default(),
         assert_ok!(serde_json::from_value(profiles)),
         Pilots::new_installation(PILOT),
+        TrafficRecords::default(),
         AirspaceState::none_at_startup(),
     );
     let target = NavigationTarget::Waypoint {

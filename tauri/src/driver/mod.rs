@@ -11,8 +11,8 @@ use updraft_core::{
     AircraftProfiles, AirspaceState, ConnectionSpec, Core, Effect, EnableIgcLog, ExternalDeviceId,
     IgcLogWrite, Input, NavigationElevation, Pilots, PinnedTargetElevation, RecordedSample,
     ReplayStatus, RestartWithSetup, RestoreRecording, RestoreValuesOfTheDay, Sample,
-    SettingsSnapshot, StoredSample, TerrainElevation, Timestamp, Topic, Update, UtcInstant,
-    UtcTick, ValuesOfTheDay,
+    SettingsSnapshot, StoredSample, TerrainElevation, Timestamp, Topic, TrafficRecords, Update,
+    UtcInstant, UtcTick, ValuesOfTheDay,
 };
 
 /// Receives every emitted topic. Returns `false` once its consumer is
@@ -41,6 +41,8 @@ pub type PersistAircraftFn = Box<dyn Fn(AircraftProfiles) + Send>;
 
 pub type PersistPilotsFn = Box<dyn Fn(Pilots) + Send>;
 
+pub type PersistTrafficRecordsFn = Box<dyn Fn(TrafficRecords) + Send>;
+
 pub type PersistValuesOfTheDayFn = Box<dyn Fn(ValuesOfTheDay) + Send>;
 
 pub type RecordFn = Box<dyn Fn(RecordingWrite) + Send>;
@@ -52,6 +54,7 @@ pub struct StoredState {
     pub settings: SettingsSnapshot,
     pub aircraft: AircraftProfiles,
     pub pilots: Pilots,
+    pub traffic_records: TrafficRecords,
     pub airspace: AirspaceState,
     /// `None` without usable stored values.
     pub values_of_the_day: Option<ValuesOfTheDay>,
@@ -68,6 +71,7 @@ impl Default for StoredState {
             settings: SettingsSnapshot::default(),
             aircraft: crate::test_support::example_aircraft(),
             pilots: Pilots::new_installation(updraft_core::PilotId(uuid::Uuid::new_v4())),
+            traffic_records: TrafficRecords::default(),
             airspace: AirspaceState::none_at_startup(),
             values_of_the_day: None,
             recording: StoredRecording::default(),
@@ -82,6 +86,7 @@ pub struct Callbacks {
     pub persist_settings: PersistSettingsFn,
     pub persist_aircraft: PersistAircraftFn,
     pub persist_pilots: PersistPilotsFn,
+    pub persist_traffic_records: PersistTrafficRecordsFn,
     pub persist_values_of_the_day: PersistValuesOfTheDayFn,
     pub record: RecordFn,
     pub write_igc_log: WriteIgcLogFn,
@@ -97,6 +102,7 @@ impl Default for Callbacks {
             persist_settings: Box::new(|_| {}),
             persist_aircraft: Box::new(|_| {}),
             persist_pilots: Box::new(|_| {}),
+            persist_traffic_records: Box::new(|_| {}),
             persist_values_of_the_day: Box::new(|_| {}),
             record: Box::new(|_| {}),
             write_igc_log: Box::new(|_| {}),
@@ -466,6 +472,9 @@ impl DriverState {
             Effect::PersistSettings(snapshot) => (self.callbacks.persist_settings)(snapshot),
             Effect::PersistAircraft(aircraft) => (self.callbacks.persist_aircraft)(aircraft),
             Effect::PersistPilots(pilots) => (self.callbacks.persist_pilots)(pilots),
+            Effect::PersistTrafficRecords(records) => {
+                (self.callbacks.persist_traffic_records)(records)
+            }
             Effect::PersistValuesOfTheDay(values) => {
                 (self.callbacks.persist_values_of_the_day)(values)
             }
@@ -612,6 +621,7 @@ impl Driver {
             settings,
             aircraft,
             pilots,
+            traffic_records,
             airspace,
             values_of_the_day,
             recording,
@@ -623,7 +633,8 @@ impl Driver {
 
         let driver = async move {
             let clock = Clock::device(tick_interval);
-            let core = Core::with_stored_state(settings, aircraft, pilots, airspace);
+            let core =
+                Core::with_stored_state(settings, aircraft, pilots, traffic_records, airspace);
             let mut state = DriverState::new(core, callbacks, driver_handle);
 
             let at = Timestamp::from_millis(0);

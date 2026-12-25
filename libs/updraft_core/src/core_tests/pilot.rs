@@ -15,6 +15,7 @@ fn core() -> Core {
             AircraftConfigurationId(Uuid::from_u128(3)),
         ),
         Pilots::new_installation(PILOT),
+        TrafficRecords::default(),
         AirspaceState::none_at_startup(),
     )
 }

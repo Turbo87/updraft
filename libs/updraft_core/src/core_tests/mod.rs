@@ -24,6 +24,7 @@ mod solar;
 mod support;
 mod terrain;
 mod traffic;
+mod traffic_records;
 mod trail;
 mod transport;
 mod true_airspeed;

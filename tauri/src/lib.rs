@@ -52,6 +52,7 @@ mod terrain;
 mod test_support;
 mod tile_coordinates;
 mod topic_router;
+mod traffic_records;
 mod trail_resource;
 // A session only exists on Android. `test` keeps the adapter, and the tests
 // that pin the wire contract it implements, compiling on the host.
@@ -230,6 +231,9 @@ fn manage_state<R: tauri::Runtime>(
     let aircraft = aircraft_file.load();
     let pilots_file = pilots::PilotsFile::new(config_directory.to_owned());
     let pilots = pilots_file.load();
+    let traffic_records_file =
+        traffic_records::TrafficRecordsFile::new(config_directory.to_owned());
+    let traffic_records = traffic_records_file.load();
     let values_of_the_day_file =
         values_of_the_day::ValuesOfTheDayFile::new(config_directory.to_owned());
     let values_of_the_day = values_of_the_day_file.load();
@@ -259,6 +263,7 @@ fn manage_state<R: tauri::Runtime>(
                 settings: snapshot,
                 aircraft,
                 pilots,
+                traffic_records,
                 airspace,
                 values_of_the_day,
                 recording,
@@ -272,6 +277,7 @@ fn manage_state<R: tauri::Runtime>(
                 persist_settings: Box::new(settings_file.writer()),
                 persist_aircraft: Box::new(aircraft_file.writer()),
                 persist_pilots: Box::new(pilots_file.writer()),
+                persist_traffic_records: Box::new(traffic_records_file.writer()),
                 persist_values_of_the_day: Box::new(values_of_the_day_file.writer()),
                 record: Box::new(move |write| {
                     score(write);
@@ -385,6 +391,7 @@ pub fn run() {
             aircraft::remove_aircraft,
             aircraft::remove_aircraft_configuration,
             pilots::change_pilot,
+            traffic_records::set_buddy_color,
             ipc::set_navigation_target,
             inspection::inspect_position,
             airspace_distance::airspace_distance,

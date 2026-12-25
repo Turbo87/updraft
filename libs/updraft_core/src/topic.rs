@@ -648,6 +648,7 @@ pub enum Topic {
     Airspace(AirspaceStatus),
     Waypoints(crate::WaypointStatus),
     Traffic(TrafficUpdate),
+    TrafficRecords(crate::TrafficRecords),
     Qnh(crate::Qnh),
     GlidePerformance(crate::PublishedGlidePerformance),
     Load(crate::PublishedLoad),

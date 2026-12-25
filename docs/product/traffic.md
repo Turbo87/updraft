@@ -197,6 +197,29 @@ open, and a second tap removes the address. After that, the pilot can remove the
 on the [identity page](aircraft.md#identity-page) of the aircraft. Targets with a random or
 other ID type do not have the switch, because their ID can change.
 
+## Buddies
+
+The pilot can mark a target as a buddy with a color. There are ten colors: green, blue, yellow,
+violet, pink, cyan, white, grey, peach, and red. They are paler than the red and the orange of
+climbs and warnings, and than the magenta of the [open target](#open-target-on-the-map). Only
+the blue is a stronger color. It is darker than the light blue of sink, because a pale blue
+would look like it.
+
+The core stores one record for each [radio ID](../../CONTEXT.md). A record has the color of a
+buddy, or the last color of a removed buddy. A target with a random or other ID type cannot be a
+buddy, because its ID can change. A record stays without a time limit, also while its target is
+not in the traffic.
+
+The `trafficRecords` topic publishes all records, and not only those of the received targets,
+because the order of the colors depends on all buddies. A change in a [replay](replay.md) also
+applies to normal mode and is saved.
+
+The Tauri shell stores `traffic_records.json` in the application configuration directory. A
+missing or unusable file loads no records. Updraft ignores a record with an invalid radio ID and
+each invalid color.
+
+The buddies belong to the device and not to the [pilot](pilot.md).
+
 ## OGN reports
 
 The core accepts reports from the Open Glider Network (OGN) in addition to the direct

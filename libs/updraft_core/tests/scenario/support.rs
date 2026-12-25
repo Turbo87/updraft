@@ -59,6 +59,7 @@ pub fn describe(effect: &Effect) -> String {
         Effect::Emit(Topic::Waypoints(status)) => format!("waypoints {status:?}"),
         Effect::Emit(Topic::Airspace(status)) => format!("airspace {status:?}"),
         Effect::Emit(Topic::Traffic(update)) => format!("traffic {update:?}"),
+        Effect::Emit(Topic::TrafficRecords(records)) => format!("traffic records {records:?}"),
         Effect::Emit(Topic::Trail(trail)) => {
             let utc = trail.map(|trail| trail.sample.unix_milliseconds);
             format!("trail {utc:?}")
@@ -70,6 +71,7 @@ pub fn describe(effect: &Effect) -> String {
         Effect::OpenConnection { device_id, spec } => format!("open {device_id:?} {spec:?}"),
         Effect::CloseConnection { device_id } => format!("close {device_id:?}"),
         Effect::PersistPilots(pilots) => format!("persist pilots {pilots:?}"),
+        Effect::PersistTrafficRecords(records) => format!("persist traffic records {records:?}"),
         Effect::PersistAircraft(aircraft) => format!("persist aircraft {aircraft:?}"),
         Effect::PersistValuesOfTheDay(values) => format!("persist values of the day {values:?}"),
         Effect::PersistSettings(snapshot) => {

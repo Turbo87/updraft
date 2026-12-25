@@ -28,6 +28,7 @@ mod ownship;
 mod pinned_targets;
 mod position_jump;
 mod qnh;
+mod radio_frequency;
 mod recording;
 mod relative_altitude_distance;
 mod replay;
@@ -77,6 +78,7 @@ pub use input::{Input, Update};
 pub use ownship::{DomainState, GpsSnapshot, Selected, SourceId, Timed};
 pub use position_jump::{PositionCheck, PositionJumpCheck};
 pub use qnh::{InvalidQnh, Qnh};
+pub use radio_frequency::{InvalidRadioFrequency, RadioFrequency};
 pub use recording::{FlightBoundaryQuestion, Sample, StoredSample};
 pub use relative_altitude_distance::{InvalidRelativeAltitudeDistance, RelativeAltitudeDistance};
 pub use replay::{Playback, ReplaySeek, ReplayStatus};
@@ -98,7 +100,8 @@ pub use topic::{
     TrailSample, Turn, TurnValue,
 };
 pub use traffic::{
-    BuddyColor, OgnReport, PublishedTrafficTarget, TrafficAlarmLevel, TrafficChanges, TrafficDelta,
+    BuddyColor, EnteredValues, OgnReport, PublishedTrafficTarget, ReceivedValue,
+    ReceivedValueSource, ReceivedValues, TrafficAlarmLevel, TrafficChanges, TrafficDelta,
     TrafficIdentity, TrafficRecord, TrafficRecords, TrafficSource, TrafficState, TrafficTarget,
     TrafficTargetId, TrafficTargetIdType, TrafficType, TrafficUpdate, target_from_pflaa,
 };

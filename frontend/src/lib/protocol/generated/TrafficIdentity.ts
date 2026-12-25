@@ -3,17 +3,8 @@
 /**
  * The names of a traffic target and its radio frequency.
  *
- * Each field has the value of the first source that has one, in this order:
- *
- * 1. The broadcast identity
- * 2. The aircraft database
- * 3. The name from OGN, which is a competition ID with up to three characters, and a
- *    registration if it is longer
- *
- * Some sources have the same text as the competition ID and as the registration. Such a text
- * counts only as the competition ID with up to three characters, else only as the registration.
- *
- * A field without a value is `None`, and never an empty text.
+ * Each field has the value that the pilot entered, else the received value. A field without a
+ * value is `None`, and never an empty text.
  */
 export type TrafficIdentity = { competitionId?: string, registration?: string, pilot?: string, aircraftModel?: string, 
 /**

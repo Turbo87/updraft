@@ -9,6 +9,7 @@ expression: topic
     "value": [
       {
         "identity": {},
+        "received": {},
         "id": "other:7:ABC123",
         "source": "direct",
         "position": {

@@ -34,8 +34,8 @@ acceptance rules below.
 
 The core caches the registration, the pilot, the aircraft model, and the competition ID
 from periodic FLARM Messaging sentences. This broadcast identity is the first source of
-the [names](#names) of a target, including a target with `no_track` set. An update of the
-broadcast identity publishes an active target again without changing its report age. The
+the received [names](#names) of a target, including a target with `no_track` set. An update of
+the broadcast identity publishes an active target again without changing its report age. The
 cache lasts for the current application session.
 
 ## FLARM correction
@@ -148,8 +148,9 @@ state.
 
 ## Names
 
-The core publishes one value for each name of a target and for its frequency. The first
-source with a value wins:
+The core publishes one value for each name of a target and for its frequency. An
+[entered value](#entered-values) comes before all received values. For the received values, the
+first source with a value wins:
 
 | Value                        | Sources                                         |
 | ---------------------------- | ----------------------------------------------- |
@@ -175,6 +176,30 @@ The short name of a target is its competition ID, else its registration.
 without a name. Recent targets, and a navigation target or a pin without a name in its last
 report, also use the last OGN name of a target that is not in the traffic anymore, and of all
 targets after the pilot turned OGN traffic off.
+
+## Entered values
+
+The pilot can enter the competition ID, the pilot, the registration, the aircraft model, and the
+frequency of a target, and a note about it. An entered value replaces the received value on the
+map, in the results, in the details, and for navigation, pins, and recent targets. The rule that
+a text with up to three characters is a competition ID applies only to received values.
+
+The core stores the entered values in the record of the [radio ID](../../CONTEXT.md), together
+with the color of a [buddy](#buddies). A target with a random or other ID type has no entered
+values, because its ID can change. An edit does not change the color, and a new color does not
+change the entered values.
+
+The core does not store a value that is equal to the received one. Thus a later correction of the
+aircraft database still arrives. During a [replay](replay.md), the comparison uses the values that
+the replay received. A frequency is equal in each notation, for example `123.5` and `123.500`.
+
+An entered value stays when the received value becomes equal to it later. The received value can
+change again, for example when the FLARM device of the aircraft transmits a name on only one day.
+The next edit of the same aircraft then removes the equal value.
+
+The frequency must be at least 118 MHz and less than 137 MHz.
+
+With each target, the core also publishes its received values and the source of each one.
 
 ## Own aircraft
 
@@ -206,9 +231,9 @@ the blue is a stronger color. It is darker than the light blue of sink, because 
 would look like it.
 
 The core stores one record for each [radio ID](../../CONTEXT.md). A record has the color of a
-buddy, or the last color of a removed buddy. A target with a random or other ID type cannot be a
-buddy, because its ID can change. A record stays without a time limit, also while its target is
-not in the traffic.
+buddy, or the last color of a removed buddy, and the [entered values](#entered-values). A target
+with a random or other ID type cannot be a buddy, because its ID can change. A record stays
+without a time limit, also while its target is not in the traffic.
 
 The [details](#inspection-and-details) of a target have a "Buddy" row with four colors and a
 button for all colors. A tap on a color marks the target as a buddy, and a tap on the selected
@@ -230,9 +255,9 @@ applies to normal mode and is saved.
 
 The Tauri shell stores `traffic_records.json` in the application configuration directory. A
 missing or unusable file loads no records. Updraft ignores a record with an invalid radio ID and
-each invalid color.
+each invalid color and entered value.
 
-The buddies belong to the device and not to the [pilot](pilot.md).
+The records belong to the device and not to the [pilot](pilot.md).
 
 ## OGN reports
 

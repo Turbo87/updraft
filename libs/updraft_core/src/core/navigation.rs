@@ -69,6 +69,20 @@ impl Core {
             }
         }
     }
+
+    /// Updates the identity in the last reports of a navigation target and its pins.
+    ///
+    /// Call it after an edit, because a target that left the traffic gets no new report.
+    pub(super) fn update_report_identities(&mut self, id: TrafficTargetId) {
+        let target = crate::NavigationTarget::Traffic { id };
+        let identity = self.traffic.last_known_identity(id, &self.flarmnet);
+        if self.navigation_target.as_ref() == Some(&target)
+            && let Some((report, _)) = &mut self.navigation_report
+        {
+            report.identity = identity.clone();
+        }
+        self.pinned_targets.set_report_identity(&target, identity);
+    }
 }
 
 #[derive(Clone, Debug)]

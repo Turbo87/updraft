@@ -104,6 +104,10 @@ a 0 to 999 measure of engine noise, as defined by the IGC specification, from a 
 **Engine running**:
 the state that Updraft derives from the engine noise level.
 
+**Entered value**:
+a name, a frequency, or a note that the pilot typed for the aircraft of a traffic target. It replaces the received value.
+_Avoid_: own value, custom name
+
 **Estimated netto**:
 netto from vertical speed and the polar sink at ground speed, used when no measured or derived airspeed exists.
 _Avoid_: netto fallback, uncompensated netto

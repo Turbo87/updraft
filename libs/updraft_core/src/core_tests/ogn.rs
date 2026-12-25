@@ -2,8 +2,9 @@ use super::super::*;
 use super::support::*;
 use crate::traffic::{PublishedTrafficTarget, TrafficAlarmLevel, TrafficSource, TrafficType};
 use crate::{
-    CopySetup, NavigationTarget, OgnReport, OgnTraffic, PinTarget, ReplaceFlarmnetDatabase,
-    RestoreRecentTargets, SetNavigationTarget, UnpinTarget,
+    CopySetup, NavigationTarget, OgnReport, OgnTraffic, PinTarget, ReceivedValue,
+    ReceivedValueSource, ReplaceFlarmnetDatabase, RestoreRecentTargets, SetNavigationTarget,
+    UnpinTarget,
 };
 use claims::{assert_none, assert_ok, assert_some, assert_some_eq};
 use std::sync::Arc;
@@ -15,7 +16,7 @@ use updraft_units::Angle;
 const SERVER_UTC: i64 = 1_797_626_700_000;
 
 /// Returns a report for the target `ABC123` from `seconds` after `SERVER_UTC`.
-fn report(seconds: i64, altitude_meters: f64) -> OgnReport {
+pub(super) fn report(seconds: i64, altitude_meters: f64) -> OgnReport {
     OgnReport {
         radio_id: assert_ok!("ABC123".parse()),
         name: Some("AB".into()),
@@ -28,7 +29,7 @@ fn report(seconds: i64, altitude_meters: f64) -> OgnReport {
 }
 
 /// Applies a server response `seconds` after the start.
-fn receive(core: &mut Core, seconds: i64, reports: Vec<OgnReport>) -> Vec<Effect> {
+pub(super) fn receive(core: &mut Core, seconds: i64, reports: Vec<OgnReport>) -> Vec<Effect> {
     let server_utc = UtcInstant::from_unix_milliseconds(SERVER_UTC + seconds * 1_000);
     let input = OgnTraffic {
         server_utc,
@@ -184,6 +185,10 @@ fn an_ogn_report_changes_only_the_name_of_a_fresh_direct_target() {
     let (mut core, _) = core_with_direct_target();
     let mut expected = target(&core);
     expected.identity.competition_id = Some("AB".into());
+    expected.received.competition_id = Some(ReceivedValue {
+        text: "AB".into(),
+        source: ReceivedValueSource::Ogn,
+    });
     expected.position_age_seconds = 4;
 
     let effects = receive(&mut core, 4, vec![report(3, 1_200.)]);
@@ -304,7 +309,9 @@ fn the_setting_is_on_by_default_and_turning_it_off_removes_ogn_targets() {
 
 /// Returns a core with navigation to the target `ABC123` and a pin of this target, before any
 /// position of the target. The aircraft database has only the given record.
-fn core_with_navigation_to_traffic(record: serde_json::Value) -> (Core, ExternalDeviceId) {
+pub(super) fn core_with_navigation_to_traffic(
+    record: serde_json::Value,
+) -> (Core, ExternalDeviceId) {
     let (mut core, device_id) = core_with_external_device();
     let id = assert_ok!(TrafficTargetId::try_from("ABC123".to_owned()));
     let target = NavigationTarget::Traffic { id };
@@ -317,14 +324,14 @@ fn core_with_navigation_to_traffic(record: serde_json::Value) -> (Core, External
 }
 
 /// Returns an input that replaces the aircraft database with one that has only the given record.
-fn database(record: serde_json::Value) -> ReplaceFlarmnetDatabase {
+pub(super) fn database(record: serde_json::Value) -> ReplaceFlarmnetDatabase {
     let json = serde_json::json!([record]).to_string();
     let database = assert_ok!(FlarmnetDatabase::from_json(json.as_bytes()));
     ReplaceFlarmnetDatabase(Arc::new(database))
 }
 
 /// Returns the name of the navigation target, which must also be the name of its pin.
-fn navigation_name(core: &Core) -> Option<String> {
+pub(super) fn navigation_name(core: &Core) -> Option<String> {
     let pinned = core.pinned_targets().remove(0).navigation.traffic_name;
     let current = assert_some!(core.navigation()).traffic_name;
     assert_eq!(pinned, current);

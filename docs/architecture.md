@@ -105,7 +105,8 @@ an engine run itself, so the scores and the `flightState` topic use the same val
 [Contest scores](product/contest-scores.md).
 
 The core owns one record for each radio ID with the data that the pilot saved for this aircraft,
-such as the color of a [buddy](product/traffic.md#buddies). The `trafficRecords` topic publishes
+such as the color of a [buddy](product/traffic.md#buddies) and the
+[entered values](product/traffic.md#entered-values). The `trafficRecords` topic publishes
 all records, also for aircraft that are not in the traffic, and the shell saves them in one file.
 
 The core owns the selected goto target and ordered pinned targets. It emits

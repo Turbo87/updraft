@@ -13,9 +13,9 @@ use crate::{ExternalDeviceId, RadioId, UtcInstant};
 use climb::TrafficClimb;
 pub use climb::{ClimbSource, TrafficMotion};
 pub use correction::FlarmCorrection;
-pub use identity::TrafficIdentity;
+pub use identity::{ReceivedValue, ReceivedValueSource, ReceivedValues, TrafficIdentity};
 pub use ogn::OgnReport;
-pub use records::{BuddyColor, TrafficRecord, TrafficRecords};
+pub use records::{BuddyColor, EnteredValues, TrafficRecord, TrafficRecords};
 use serde::Serialize;
 use std::collections::btree_map::Entry;
 use std::collections::{BTreeMap, BTreeSet};
@@ -263,8 +263,8 @@ pub struct TrafficState {
     climbs: BTreeMap<TrafficTargetId, TrafficClimb>,
     broadcast_identities: BTreeMap<TrafficTargetId, FlarmBroadcastIdentity>,
     ogn_names: BTreeMap<TrafficTargetId, String>,
-    /// The OGN names for [`Self::last_known_name()`]. In contrast to `ogn_names`, they stay after a
-    /// target leaves the traffic and after the pilot turns OGN traffic off.
+    /// The OGN names for [`Self::last_known_identity()`]. In contrast to `ogn_names`, they stay
+    /// after a target leaves the traffic and after the pilot turns OGN traffic off.
     last_ogn_names: BTreeMap<TrafficTargetId, String>,
     /// The identities of the own aircraft. Their targets are stored but not published.
     own_ids: BTreeSet<TrafficTargetId>,
@@ -287,6 +287,15 @@ impl TrafficState {
 
     pub fn records(&self) -> &TrafficRecords {
         &self.records
+    }
+
+    /// Returns a change that publishes a target again. It is empty for a target that is not stored.
+    pub fn republish(&self, id: TrafficTargetId) -> TrafficChanges {
+        let mut changes = TrafficChanges::default();
+        if let Some(stored) = self.targets.get(&id) {
+            changes.upsert(*stored);
+        }
+        changes
     }
 
     pub fn set_records(&mut self, records: TrafficRecords) {
@@ -607,30 +616,55 @@ impl TrafficState {
 
     /// Returns the identity of a target, also when the core has no position of it.
     pub fn identity(&self, id: TrafficTargetId, database: &FlarmnetDatabase) -> TrafficIdentity {
-        self.identity_with_ogn_name(id, database, self.ogn_names.get(&id))
+        self.combine(id, &self.received_values(id, database))
     }
 
-    /// Returns the name of a target, also when its OGN name is not in [`Self::identity()`] anymore.
+    /// Returns the values of [`Self::identity()`] without the values that the pilot entered.
+    pub fn received_values(
+        &self,
+        id: TrafficTargetId,
+        database: &FlarmnetDatabase,
+    ) -> ReceivedValues {
+        self.received_with_ogn_name(id, database, self.ogn_names.get(&id))
+    }
+
+    /// Returns the identity of a target, also with an OGN name that is not in [`Self::identity()`]
+    /// anymore.
+    pub fn last_known_identity(
+        &self,
+        id: TrafficTargetId,
+        database: &FlarmnetDatabase,
+    ) -> TrafficIdentity {
+        let ogn_name = self.last_ogn_names.get(&id);
+        self.combine(id, &self.received_with_ogn_name(id, database, ogn_name))
+    }
+
+    /// Returns the name in [`Self::last_known_identity()`].
     pub fn last_known_name(
         &self,
         id: TrafficTargetId,
         database: &FlarmnetDatabase,
     ) -> Option<String> {
-        let ogn_name = self.last_ogn_names.get(&id);
-        let identity = self.identity_with_ogn_name(id, database, ogn_name);
+        let identity = self.last_known_identity(id, database);
         identity.name().map(Into::into)
     }
 
-    fn identity_with_ogn_name(
+    fn combine(&self, id: TrafficTargetId, received: &ReceivedValues) -> TrafficIdentity {
+        let radio_id = id.radio_id();
+        let entered = radio_id.and_then(|radio_id| self.records.entered_values(radio_id));
+        TrafficIdentity::new(received, entered)
+    }
+
+    fn received_with_ogn_name(
         &self,
         id: TrafficTargetId,
         database: &FlarmnetDatabase,
         ogn_name: Option<&String>,
-    ) -> TrafficIdentity {
+    ) -> ReceivedValues {
         let broadcast = self.broadcast_identities.get(&id);
         let address = id.radio_id().map(RadioId::address);
         let record = address.and_then(|address| database.lookup(address));
-        TrafficIdentity::new(broadcast, record, ogn_name)
+        ReceivedValues::new(broadcast, record, ogn_name)
     }
 
     fn publish(
@@ -639,8 +673,11 @@ impl TrafficState {
         database: &FlarmnetDatabase,
         at: Timestamp,
     ) -> PublishedTrafficTarget {
+        let id = stored.target.id;
+        let received = self.received_values(id, database);
         PublishedTrafficTarget {
-            identity: self.identity(stored.target.id, database),
+            identity: self.combine(id, &received),
+            received,
             source: match stored.ogn_utc {
                 Some(_) => TrafficSource::Ogn,
                 None => TrafficSource::Direct,
@@ -750,6 +787,8 @@ pub enum TrafficSource {
 #[serde(rename_all = "camelCase")]
 pub struct PublishedTrafficTarget {
     pub identity: TrafficIdentity,
+    /// The values that `identity` has without the values that the pilot entered.
+    pub received: ReceivedValues,
     pub id: String,
     pub source: TrafficSource,
     pub position: LatLon,
@@ -804,6 +843,7 @@ impl From<TrafficTarget> for PublishedTrafficTarget {
     fn from(target: TrafficTarget) -> Self {
         Self {
             identity: TrafficIdentity::default(),
+            received: ReceivedValues::default(),
             id: target.id.to_string(),
             source: TrafficSource::Direct,
             position: LatLon {

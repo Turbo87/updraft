@@ -6,6 +6,12 @@ expression: "upserts[0]"
   "identity": {
     "competitionId": "AB"
   },
+  "received": {
+    "competitionId": {
+      "text": "AB",
+      "source": "ogn"
+    }
+  },
   "id": "ABC123",
   "source": "ogn",
   "position": {

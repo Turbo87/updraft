@@ -10,6 +10,7 @@ expression: topic
       "upserts": [
         {
           "identity": {},
+          "received": {},
           "id": "ABC123",
           "source": "direct",
           "position": {

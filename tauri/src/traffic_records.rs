@@ -1,7 +1,10 @@
 use crate::json_file;
-use crate::modes::SharedSetup;
+use crate::modes::{CommandMode, SharedSetup};
 use std::path::PathBuf;
-use updraft_core::{BuddyColor, RadioId, SetBuddyColor, TrafficRecords};
+use updraft_core::{
+    BuddyColor, EnteredValues, GetEnteredChanges, RadioId, SetBuddyColor, SetEnteredValues,
+    TrafficRecords,
+};
 
 const FILE_NAME: &str = "traffic_records.json";
 
@@ -47,6 +50,28 @@ pub async fn set_buddy_color(
     result.map_err(|error| error.to_string())
 }
 
+/// Replaces all values that the pilot entered for an aircraft.
+///
+/// This does not store a value that is equal to the received one in the mode that the pilot sees.
+///
+/// # Errors
+///
+/// Returns an error if a driver stopped.
+#[tauri::command]
+pub async fn set_entered_values(
+    radio_id: RadioId,
+    values: EnteredValues,
+    mode: CommandMode,
+    setup: SharedSetup,
+) -> Result<(), String> {
+    let modes = setup.lock().await;
+    let changes = GetEnteredChanges { radio_id, values };
+    let values = mode.driver.send(changes).await;
+    let values = values.map_err(|error| error.to_string())?;
+    let result = modes.send(SetEnteredValues { radio_id, values }).await;
+    result.map_err(|error| error.to_string())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -57,6 +82,7 @@ mod tests {
     use std::time::Duration;
     use tempfile::tempdir;
     use tracing_test::traced_test;
+    use updraft_core::TrafficRecord;
 
     #[test]
     #[traced_test]
@@ -67,6 +93,8 @@ mod tests {
 
         let mut records = TrafficRecords::default();
         let [green, removed] = ["DD1234", "3E0001"].map(|id| assert_ok!(id.parse()));
+        let entered = json!({ "pilot": "Example Pilot", "frequency": "123.505" });
+        records.set_entered_values(green, assert_ok!(serde_json::from_value(entered)));
         records.set_buddy_color(green, Some(BuddyColor::Green));
         records.set_buddy_color(removed, Some(BuddyColor::Blue));
         records.set_buddy_color(removed, None);
@@ -74,6 +102,12 @@ mod tests {
 
         assert_eq!(file.load(), records);
         assert!(!logs_contain("WARN"));
+    }
+
+    /// Returns a complete record with these fields. All others have no value.
+    fn record(fields: serde_json::Value) -> serde_json::Value {
+        let record: TrafficRecord = assert_ok!(serde_json::from_value(fields));
+        assert_ok!(serde_json::to_value(record))
     }
 
     /// Loads a file with this content.
@@ -87,17 +121,23 @@ mod tests {
     #[test]
     #[traced_test]
     fn invalid_values_are_ignored_and_the_other_values_stay() {
-        let green = json!({ "buddyColor": "green", "lastBuddyColor": null });
+        let green = record(json!({ "buddyColor": "green" }));
         let stored = json!({
             "DD1234": green,
             "3E0001": { "buddyColor": "brown", "lastBuddyColor": "blue" },
+            "3E0002": { "entered": { "pilot": 5, "frequency": "99.5", "note": "Tow pilot" } },
             "random:ABC123": green,
         });
 
-        let blue = json!({ "buddyColor": null, "lastBuddyColor": "blue" });
-        let expected = json!({ "DD1234": green, "3E0001": blue });
+        let expected = json!({
+            "DD1234": green,
+            "3E0001": record(json!({ "lastBuddyColor": "blue" })),
+            "3E0002": record(json!({ "entered": { "note": "Tow pilot" } })),
+        });
         assert_eq!(load(&stored.to_string()), expected);
         assert!(logs_contain("3E0001.buddyColor"));
+        assert!(logs_contain("3E0002.entered.pilot"));
+        assert!(logs_contain("3E0002.entered.frequency"));
         assert!(logs_contain("random:ABC123"));
     }
 
@@ -131,20 +171,14 @@ mod tests {
             invoke(&app, "set_buddy_color", arguments)
         };
 
-        for (color, record) in [
-            (
-                json!("cyan"),
-                json!({ "buddyColor": "cyan", "lastBuddyColor": null }),
-            ),
-            (
-                json!(null),
-                json!({ "buddyColor": null, "lastBuddyColor": "cyan" }),
-            ),
+        for (color, fields) in [
+            (json!("cyan"), json!({ "buddyColor": "cyan" })),
+            (json!(null), json!({ "lastBuddyColor": "cyan" })),
         ] {
             assert_ok!(set("DD1234", color));
             let persisted = assert_some!(persisted_rx.recv().await);
             let persisted = assert_ok!(serde_json::to_value(persisted));
-            assert_eq!(persisted, json!({ "DD1234": record }));
+            assert_eq!(persisted, json!({ "DD1234": record(fields) }));
         }
         assert_err!(set("random:ABC123", json!("cyan")));
         assert_err!(set("DD1234", json!("brown")));

@@ -180,21 +180,28 @@ fn repeated_and_earlier_ogn_positions_do_not_change_a_target() {
 }
 
 #[test]
-fn an_ogn_report_does_not_change_the_name_of_a_fresh_direct_target() {
+fn an_ogn_report_changes_only_the_name_of_a_fresh_direct_target() {
     let (mut core, _) = core_with_direct_target();
+    let mut expected = target(&core);
+    expected.identity.competition_id = Some("AB".into());
+    expected.position_age_seconds = 4;
 
-    assert_eq!(receive(&mut core, 4, vec![report(3, 1_200.)]), []);
-    assert_none!(target(&core).identity.competition_id);
+    let effects = receive(&mut core, 4, vec![report(3, 1_200.)]);
+    assert_eq!(traffic_delta(&effects).upserts, [expected]);
+    assert_eq!(receive(&mut core, 4, vec![report(4, 1_200.)]), []);
+
+    core.apply(Tick, at(5_000));
+    assert!(target(&core).stale);
 }
 
 #[test]
-fn only_an_ogn_report_with_a_newer_position_changes_the_name() {
+fn the_last_ogn_report_sets_the_name_also_without_a_newer_position() {
     let mut core = Core::new(SettingsSnapshot::default());
     for (seconds, name, expected) in [
         (6, Some("AB"), Some("AB")),
-        (6, Some("CD"), Some("AB")),
-        (5, Some("EF"), Some("AB")),
-        (7, None, None),
+        (6, Some("CD"), Some("CD")),
+        (5, Some("EF"), Some("EF")),
+        (5, None, None),
         (8, Some("GH"), Some("GH")),
         (-3_590, Some("IJ"), Some("GH")),
     ] {

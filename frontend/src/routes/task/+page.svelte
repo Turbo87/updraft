@@ -1,7 +1,6 @@
 <script lang="ts">
   import type { FeatureCollection, Point } from 'geojson';
   import type { GeoJSONSource } from 'maplibre-gl';
-  import type { TaskCommand } from '#lib/protocol/generated/TaskCommand.js';
   import type { TaskTime } from '#lib/protocol/generated/TaskTime.js';
   import type { WaypointFeature, WaypointProperties } from '#lib/waypoints.js';
 
@@ -19,13 +18,12 @@
   import ReplayTaskNotice from '#lib/replay/ReplayTaskNotice.svelte';
   import ScreenScaffold from '#lib/ScreenScaffold.svelte';
 
-  const { client, navigation, mapState, replay, waypoints } = getAppContext();
+  const { client, navigation, mapState, replay, taskEditor, waypoints } = getAppContext();
   const task = $derived(navigation.task);
+  const points = $derived(taskEditor.points);
   let available = $state.raw<WaypointFeature[]>([]);
   let query = $state('');
-  let busy = $state(false);
-  let error = $state(false);
-  let notSaved = $state(false);
+  let saving = $state(false);
   let confirmingStop = $state(false);
   let loadError = $state(false);
   let retryCount = $state(0);
@@ -68,32 +66,21 @@
     if (source && data) void source.setData(data);
     retryCount++;
   }
-  async function change(command: TaskCommand) {
-    busy = true;
-    error = false;
-    try {
-      notSaved = !(await client.changeTask(command));
-    } catch {
-      error = true;
-    } finally {
-      busy = false;
-    }
-  }
   function utcTime({ unixMilliseconds }: TaskTime) {
     return new Date(unixMilliseconds).toLocaleTimeString(getLocale(), { timeZone: 'UTC' });
   }
-  async function stop() {
-    await change({ type: 'stop' });
-    if (!error) confirmingStop = false;
+  function stop() {
+    taskEditor.stop();
+    confirmingStop = false;
   }
   async function save() {
-    busy = true;
+    saving = true;
     try {
-      notSaved = !(await client.saveTask());
-    } catch {
-      notSaved = true;
+      await client.saveTask();
+    } catch (error) {
+      console.warn('Could not save the task', error);
     } finally {
-      busy = false;
+      saving = false;
     }
   }
 </script>
@@ -107,44 +94,38 @@
   {#if task.progress.start}<p>{m.task_start()}: {utcTime(task.progress.start)} UTC</p>{/if}
   {#if task.progress.finish}<p>{m.task_finish()}: {utcTime(task.progress.finish)} UTC</p>{/if}
   <ol>
-    {#each task.points as point, index (point.id)}
+    {#each points as point, index (point.id)}
       <li aria-current={point.id === task.target ? 'step' : undefined}>
         <span>
           {index === 0
             ? m.task_start()
-            : index === task.points.length - 1
+            : index === points.length - 1
               ? m.task_finish()
               : m.task_turnpoint()} · 500 m
         </span>
         <div class="point">
           <Button
             variant="secondary"
-            onclick={() => change({ type: 'select', id: point.id })}
-            disabled={busy || task.points.length < 2}
+            onclick={() => taskEditor.select(point)}
+            disabled={points.length < 2}
           >
             {navigationLabel({ target: point.target })}
           </Button>
           <Button
             aria-label={m.task_up()}
-            disabled={busy || index === 0}
-            onclick={() => change({ type: 'move', id: point.id, index: index - 1 })}
+            disabled={index === 0}
+            onclick={() => taskEditor.move(point, index - 1)}
           >
             ↑
           </Button>
           <Button
             aria-label={m.task_down()}
-            disabled={busy || index === task.points.length - 1}
-            onclick={() => change({ type: 'move', id: point.id, index: index + 1 })}
+            disabled={index === points.length - 1}
+            onclick={() => taskEditor.move(point, index + 1)}
           >
             ↓
           </Button>
-          <Button
-            aria-label={m.task_remove()}
-            disabled={busy}
-            onclick={() => change({ type: 'remove', id: point.id })}
-          >
-            ×
-          </Button>
+          <Button aria-label={m.task_remove()} onclick={() => taskEditor.remove(point)}>×</Button>
         </div>
       </li>
     {/each}
@@ -154,25 +135,21 @@
   {#if loadError}<p role="alert">{m.waypoint_load_failed()}</p>
     <Button onclick={retryLoad}>{m.retry()}</Button>{/if}
   {#each matches as waypoint (waypoint.properties.id)}
-    <Button
-      variant="secondary"
-      disabled={busy}
-      onclick={() => change({ type: 'add', target: waypointTarget(waypoint) })}
-    >
+    <Button variant="secondary" onclick={() => taskEditor.add(waypointTarget(waypoint))}>
       {waypoint.properties.name}
     </Button>
   {/each}
-  {#if error || notSaved || navigation.taskSaveFailed}<p role="alert">{m.task_failed()}</p>{/if}
-  {#if notSaved || navigation.taskSaveFailed}<Button onclick={save} loading={busy}>
+  {#if taskEditor.failed || navigation.taskSaveFailed}<p role="alert">{m.task_failed()}</p>{/if}
+  {#if navigation.taskSaveFailed}<Button onclick={save} loading={saving}>
       {m.retry()}
     </Button>{/if}
   {#snippet actions()}
+    <!-- The core rejects the task as a target before it has two points. -->
     {#if task.points.length >= 2}<NavigateButton target={{ type: 'task' }} />{/if}
-    {#if task.points.length}<PinTargetButton target={{ type: 'task' }} />{/if}
-    {#if task.points.length}<Button
+    {#if points.length}<PinTargetButton target={{ type: 'task' }} />{/if}
+    {#if points.length}<Button
         variant="destructive-outline"
         onclick={() => (confirmingStop = true)}
-        disabled={busy}
       >
         {m.task_stop()}
       </Button>{/if}
@@ -185,10 +162,8 @@
   description={m.task_stop_hint()}
   cancelLabel={m.cancel()}
   confirmLabel={m.task_stop()}
-  pending={busy}
-  error={error ? m.task_failed() : undefined}
   onCancel={() => (confirmingStop = false)}
-  onConfirm={() => void stop()}
+  onConfirm={stop}
 />
 
 <style>

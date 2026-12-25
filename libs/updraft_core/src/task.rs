@@ -18,6 +18,7 @@ pub struct TaskPoint {
 pub struct Task {
     #[serde(default)]
     pub points: Vec<TaskPoint>,
+    /// A number that is higher than the ID of each point that the task has or had.
     #[serde(default)]
     pub next_id: u32,
     /// The UTC of the device clock at the last change of the points, in Unix milliseconds.
@@ -26,6 +27,23 @@ pub struct Task {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts", ts(optional, type = "number"))]
     pub changed_at: Option<UtcInstant>,
+}
+
+impl Task {
+    /// Adds `point` as the last point. [`Self::next_id`] becomes higher than its ID.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the target is not a valid waypoint, when another point has the same ID,
+    /// or when the ID is the highest possible one, which leaves no ID for the next point.
+    fn push(&mut self, point: TaskPoint) -> Result<(), &'static str> {
+        TaskState::validate_waypoint(&point.target)?;
+        let is_used = self.points.iter().any(|other| other.id == point.id);
+        let after = point.id.checked_add(1).filter(|_| !is_used);
+        self.next_id = self.next_id.max(after.ok_or("Invalid task point ID")?);
+        self.points.push(point);
+        Ok(())
+    }
 }
 
 /// The reached task points and the start and finish times.
@@ -73,10 +91,16 @@ struct PositionReport {
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(tag = "type", rename_all = "camelCase")]
 pub enum TaskCommand {
-    Add { target: NavigationTarget },
-    Move { id: u32, index: usize },
-    Remove { id: u32 },
-    Select { id: u32 },
+    /// Replaces all points of the task.
+    ///
+    /// A point with a new ID is a new point. The sender takes the ID from [`Task::next_id`] upwards.
+    /// A point that moves or gets another target keeps its ID, so that a selection of it stays.
+    SetPoints {
+        points: Vec<TaskPoint>,
+    },
+    Select {
+        id: u32,
+    },
     Stop,
 }
 
@@ -122,28 +146,17 @@ impl TaskState {
             .map(|point| &point.target)
     }
 
-    /// Replaces the route with the valid points of a stored route.
-    ///
-    /// This leaves out points with an invalid target, an ID that another point has, or the
-    /// highest possible ID, which leaves no ID for the next point. [`Task::next_id`] becomes
-    /// higher than all IDs.
+    /// Replaces the route with a stored route. This leaves out the points that [`Task::push()`]
+    /// rejects.
     pub fn restore(&mut self, route: Task) {
         let mut restored = Task {
             points: Vec::with_capacity(route.points.len()),
-            next_id: route.next_id,
-            changed_at: route.changed_at,
+            ..route
         };
         for point in route.points {
-            let is_used = restored.points.iter().any(|other| other.id == point.id);
-            let after = point.id.checked_add(1).filter(|_| !is_used);
-            let valid = Self::validate_waypoint(&point.target);
-            let next_id = valid.and(after.ok_or("Invalid task point ID"));
-            match next_id {
-                Ok(next_id) => {
-                    restored.next_id = restored.next_id.max(next_id);
-                    restored.points.push(point);
-                }
-                Err(error) => tracing::warn!(id = point.id, error, "Ignored an invalid task point"),
+            let id = point.id;
+            if let Err(error) = restored.push(point) {
+                tracing::warn!(id, error, "Ignored an invalid task point");
             }
         }
         self.route = restored;
@@ -162,37 +175,27 @@ impl TaskState {
     ///
     /// # Errors
     ///
-    /// Returns an error when the target is not a valid waypoint, when the point or the position does
-    /// not exist, when no point ID is left, or when the pilot selects a point of a task with fewer
-    /// than two points. The route then does not change.
+    /// Returns an error when [`Task::push()`] rejects a point, when the selected point does not exist,
+    /// or when the pilot selects a point of a task with fewer than two points. The task then does not
+    /// change.
     pub fn change(
         &mut self,
         command: TaskCommand,
         utc: Option<UtcInstant>,
     ) -> Result<(), &'static str> {
         match command {
-            TaskCommand::Add { target } => {
-                Self::validate_waypoint(&target)?;
-                let id = self.route.next_id;
-                self.route.next_id = id.checked_add(1).ok_or("Task point IDs exhausted")?;
-                self.route.points.push(TaskPoint { id, target });
-                self.route.changed_at = utc;
-            }
-            TaskCommand::Move { id, index } => {
-                if index >= self.route.points.len() {
-                    return Err("Invalid task point position");
+            TaskCommand::SetPoints { points } => {
+                let mut route = Task {
+                    points: Vec::with_capacity(points.len()),
+                    next_id: self.route.next_id,
+                    changed_at: utc,
+                };
+                for point in points {
+                    route.push(point)?;
                 }
-                let old = self.index(id)?;
-                let point = self.route.points.remove(old);
-                self.route.points.insert(index, point);
-                if index != old {
-                    self.route.changed_at = utc;
+                if route.points != self.route.points {
+                    self.replace_route(route);
                 }
-            }
-            TaskCommand::Remove { id } => {
-                let index = self.index(id)?;
-                self.route.points.remove(index);
-                self.route.changed_at = utc;
             }
             TaskCommand::Select { id } => {
                 self.index(id)?;
@@ -200,12 +203,42 @@ impl TaskState {
                     return Err("A task needs two points");
                 }
                 self.target = Some(id);
-                return Ok(());
             }
-            TaskCommand::Stop => self.route = Task::default(),
+            TaskCommand::Stop => self.replace_route(Task::default()),
         }
-        self.derive_progress();
         Ok(())
+    }
+
+    /// Replaces the route and derives the progress. A target that the pilot selected stays.
+    fn replace_route(&mut self, route: Task) {
+        let selected = self.selected();
+        let before = std::mem::replace(&mut self.route, route).points;
+        self.derive_progress();
+        if let Some(id) = selected.and_then(|id| self.selected_after_edit(id, &before)) {
+            self.target = Some(id);
+        }
+    }
+
+    /// Returns the target after an edit of the points `before`, or `None` when it is the first
+    /// unreached point.
+    ///
+    /// `selected` is the ID of the point that the pilot had selected. It stays the target. When the
+    /// edit removed it after the start, the following unreached point takes its place.
+    fn selected_after_edit(&self, selected: u32, before: &[TaskPoint]) -> Option<u32> {
+        let points = &self.route.points;
+        if points.len() < 2 {
+            return None;
+        }
+        if self.index(selected).is_ok() {
+            return Some(selected);
+        }
+        if self.progress.reached == 0 {
+            return None;
+        }
+        let unreached = &points[self.progress.reached..];
+        let following = before.iter().skip_while(|point| point.id != selected);
+        let mut following = following.map(|point| point.id);
+        following.find(|id| unreached.iter().any(|point| point.id == *id))
     }
 
     fn index(&self, id: u32) -> Result<usize, &'static str> {
@@ -224,14 +257,26 @@ impl TaskState {
             self.progress
                 .advance(&self.route.points, segment[0], segment[1]);
         }
-        self.target = match self.route.points.len() {
-            0 | 1 => None,
-            _ => self
-                .route
-                .points
-                .get(self.progress.reached)
-                .map(|point| point.id),
-        };
+        self.target = self.first_unreached();
+    }
+
+    /// Returns the ID of the first unreached point, or `None` with fewer than two points or when all
+    /// points are reached.
+    ///
+    /// This point is the target until the pilot selects another one.
+    fn first_unreached(&self) -> Option<u32> {
+        let points = &self.route.points;
+        let point = points.get(self.progress.reached);
+        point.filter(|_| points.len() >= 2).map(|point| point.id)
+    }
+
+    /// Returns the ID of the target when it comes from a selection of the pilot.
+    ///
+    /// Without a selection, the target is always the first unreached point. A selection of this point
+    /// thus does not count as one.
+    fn selected(&self) -> Option<u32> {
+        let first_unreached = self.first_unreached();
+        self.target.filter(|_| self.target != first_unreached)
     }
 
     /// Replaces the fixes with the samples of the restored recording and
@@ -247,10 +292,19 @@ impl TaskState {
         self.derive_progress();
     }
 
-    /// Starts a new recording without fixes and progress.
+    /// Removes the fixes and the progress of the flight, and targets the start.
+    pub fn start_new_flight(&mut self) {
+        self.fixes.clear();
+        self.derive_progress();
+    }
+
+    /// Starts a new recording without fixes and progress. The start becomes the target, unless the
+    /// pilot selected another point.
     pub fn start_recording(&mut self) {
+        let selected = self.selected();
         self.fixes.clear();
         self.progress = TaskProgress::default();
+        self.target = selected.or_else(|| self.first_unreached());
     }
 
     /// Observes a fix that the flight recorder records. Returns whether

@@ -36,11 +36,7 @@ fn core_in_flight() -> Core {
     let change = LoadChange::SecondPersonOnBoard { on_board: true };
     core.apply(ChangeLoad { change }, at(0));
     for (name, latitude_degrees) in [("Start", 50.), ("Finish", 51.)] {
-        let target = waypoint(name, latitude_degrees);
-        assert_ok!(
-            core.apply(ChangeTask(TaskCommand::Add { target }), at(0))
-                .response
-        );
+        add_task_point(&mut core, waypoint(name, latitude_degrees), at(0));
     }
     for pin in [waypoint("Pin", 52.), NavigationTarget::Task] {
         assert_ok!(core.apply(PinTarget(pin), at(0)).response);
@@ -173,6 +169,22 @@ fn restart_keeps_the_choices_of_the_pilot() {
     assert_eq!(pin_ids(&mut restarted), pin_ids(&mut setup));
     restarted.apply(Bytes::new(device, RMC), at(0));
     assert_some!(instruments(&restarted).gps);
+}
+
+#[test]
+fn restart_after_the_removal_of_the_selected_point_targets_the_start() {
+    let mut setup = core_in_flight().apply(CopySetup, at(0)).response;
+    add_task_point(&mut setup, waypoint("Added", 52.), at(0));
+    let select = ChangeTask(TaskCommand::Select { id: 1 });
+    assert_ok!(setup.apply(select, at(0)).response);
+    let mut points = setup.task.route().points.clone();
+    points.remove(1);
+    for (points, target) in [(points, Some(0)), (Vec::new(), None)] {
+        let change = ChangeTask(TaskCommand::SetPoints { points });
+        assert_ok!(setup.apply(change, at(0)).response);
+        let restarted = setup.apply(RestartWithSetup, at(0)).response;
+        assert_eq!(restarted.task.snapshot().target, target);
+    }
 }
 
 #[test]

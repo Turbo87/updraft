@@ -219,8 +219,8 @@ impl Input for RestoreRecording {
 /// Starts a new flight at the request of the pilot, also as the answer to
 /// the flight boundary question.
 ///
-/// This resets the values of the day and the fused values immediately. The
-/// next fix starts a new recording.
+/// This resets the values of the day, the fused values, and the task progress
+/// immediately. The next fix starts a new recording.
 #[derive(Clone, Debug)]
 pub struct StartNewFlight;
 
@@ -231,6 +231,7 @@ impl Input for StartNewFlight {
     fn apply_to(self, core: &mut Core, _: Timestamp) -> Update<()> {
         core.flight_boundary_question = None;
         core.recorder.start_new_flight();
+        core.task.start_new_flight();
         let mut effects = Vec::new();
         if core.qnh != Qnh::default() {
             core.qnh = Qnh::default();

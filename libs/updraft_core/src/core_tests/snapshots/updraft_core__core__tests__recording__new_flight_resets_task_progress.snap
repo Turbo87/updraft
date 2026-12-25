@@ -28,7 +28,7 @@ PublishedTask {
         changed_at: None,
     },
     target: Some(
-        1,
+        0,
     ),
     progress: TaskProgress {
         reached: 0,

@@ -1,11 +1,10 @@
 use super::super::*;
 use super::support::*;
 use crate::{
-    AddAircraft, AddExternalDevice, AircraftChange, ChangeAircraft, ChangePilot, ChangeTask,
-    ConnectionSpec, CopySetup, DeleteExternalDevice, EnableIgcLog, EndLandedIgcLog, IgcFlightTimes,
-    IgcLogWrite, IgcRecorder, IgcSerialId, IgcSource, InternalBarometer, LastIgcLog,
-    NavigationTarget, PilotChange, PressureSample, RestartWithSetup, Satellite, StopIgcLog,
-    TaskCommand, UsedSatellites,
+    AddAircraft, AddExternalDevice, AircraftChange, ChangeAircraft, ChangePilot, ConnectionSpec,
+    CopySetup, DeleteExternalDevice, EnableIgcLog, EndLandedIgcLog, IgcFlightTimes, IgcLogWrite,
+    IgcRecorder, IgcSerialId, IgcSource, InternalBarometer, LastIgcLog, NavigationTarget,
+    PilotChange, PressureSample, RestartWithSetup, Satellite, StopIgcLog, UsedSatellites,
 };
 use claims::{assert_ok, assert_some, assert_some_eq};
 use igcfile::{Policy, Reader, Record};
@@ -322,8 +321,7 @@ impl Logger {
             longitude_degrees,
             elevation_meters: 0.,
         };
-        let add = ChangeTask(TaskCommand::Add { target });
-        assert_ok!(self.core.apply(add, at(self.at)).response);
+        add_task_point(&mut self.core, target, at(self.at));
     }
 
     fn open_file(&mut self) -> &mut File {

@@ -19,6 +19,7 @@ import { PilotsStore } from '#lib/stores/pilots.svelte.js';
 import { QnhStore } from '#lib/stores/qnh.svelte.js';
 import { ReplayStore } from '#lib/stores/replay.svelte.js';
 import { SettingsStore } from '#lib/stores/settings.svelte.js';
+import { TaskEditor } from '#lib/stores/task-editor.svelte.js';
 import { TerrainStore } from '#lib/stores/terrain.svelte.js';
 import { TrafficStore } from '#lib/stores/traffic.svelte.js';
 import { TrailStore } from '#lib/stores/trail.svelte.js';
@@ -50,6 +51,7 @@ export class AppState {
   readonly waypoints = new WaypointsStore();
   readonly dataActivation: DataActivation;
   readonly replay: ReplayStore;
+  readonly taskEditor: TaskEditor;
   readonly trail: TrailStore;
 
   debugRecording = $state.raw<DebugRecordingStatus>({ activeFile: null, lastError: null });
@@ -67,6 +69,7 @@ export class AppState {
       this.terrain,
     );
     this.replay = new ReplayStore(client);
+    this.taskEditor = new TaskEditor(client, this.navigation);
     this.trail = new TrailStore(client);
   }
 
@@ -141,6 +144,7 @@ export class AppState {
     if (newMode) {
       if (this.modeNumber > 0) this.mapState.startFollow();
       this.modeNumber++;
+      this.taskEditor.reset();
     }
     for (let topic of topics) this.#applyTopic(topic);
     if (newMode) void this.replay.loadProfile();
@@ -164,6 +168,8 @@ export class AppState {
     this.traffic.apply(topic);
     this.trail.apply(topic);
     this.navigation.apply(topic);
+    // This reads the navigation store, so it needs the topic first.
+    this.taskEditor.apply(topic);
     this.flightBoundaryQuestion.apply(topic);
     if (topic.topic === 'settings') applyLocaleSetting(topic.value.locale);
   }

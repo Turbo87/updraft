@@ -113,6 +113,18 @@ describe('a change of the mode', () => {
     expect(state.replay.profile).toBeNull();
   });
 
+  it('drops the unconfirmed task edits of the previous mode', () => {
+    let { client, state, connect } = setup();
+    connect();
+    client.emitMode([REPLAY_MODE]);
+    state.taskEditor.add({ type: 'mapPosition', latitudeDegrees: 50, longitudeDegrees: 6 });
+    expect(state.taskEditor.points).toHaveLength(1);
+
+    client.emitMode([NORMAL_MODE]);
+
+    expect(state.taskEditor.points).toEqual([]);
+  });
+
   it('replaces the trails of the previous mode', async () => {
     let { client, state, connect } = setup();
     connect();

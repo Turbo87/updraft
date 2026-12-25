@@ -1,4 +1,5 @@
 import type { PublishedTask } from '#lib/protocol/generated/PublishedTask';
+import type { TaskPoint } from '#lib/protocol/generated/TaskPoint';
 import type { WaypointFeature } from '#lib/waypoints';
 
 import { expect } from '@playwright/test';
@@ -11,9 +12,14 @@ const targets = waypointsFixture.features.map((feature) =>
   waypointTarget(feature as WaypointFeature),
 );
 
+/** Returns the points that the task page creates for the waypoints of the fixture. */
+function points(order: number[]): TaskPoint[] {
+  return order.map((id) => ({ id, target: targets[id] }));
+}
+
 function task(order: number[], target = order[0] ?? null): PublishedTask {
   return {
-    points: order.map((id) => ({ id, target: targets[id] })),
+    points: points(order),
     nextId: targets.length,
     target,
     progress: { reached: 0, start: null, finish: null },
@@ -40,25 +46,30 @@ for (let viewport of [
         sources: [{ type: 'active', sourceName: 'local.cup', waypointCount: 3, warnings: [] }],
       },
     });
-    await page.getByRole('button', { name: 'Point 0', exact: true }).click();
-    expect(await app.navigationCommands()).toEqual([
-      ['changeTask', { type: 'add', target: targets[0] }],
-    ]);
-    await app.emit({ topic: 'task', value: task([0, 1, 2]) });
-    let points = page.getByRole('list').getByRole('listitem');
-    await expect(points).toHaveCount(3);
+    let rows = page.getByRole('list').getByRole('listitem');
+    // The page shows all points before the core publishes the first one.
+    for (let id of [0, 1, 2]) {
+      await page.getByRole('button', { name: `Point ${id}`, exact: true }).click();
+      await expect(rows).toHaveCount(id + 1);
+    }
+    for (let order of [[0], [0, 1], [0, 1, 2]]) {
+      let command = ['changeTask', { type: 'setPoints', points: points(order) }];
+      expect((await app.navigationCommands()).slice(order.length - 1)).toEqual([command]);
+      await app.emit({ topic: 'task', value: task(order) });
+    }
+    await expect(rows).toHaveCount(3);
     await page.waitForFunction(
       () =>
         window.__updraftApp!.mapState.map?.getLayer('task-route-line') &&
         window.__updraftApp!.mapState.map?.getLayer('task-cylinder-outline'),
     );
-    await points.nth(2).getByRole('button', { name: 'Move up' }).click();
+    await rows.nth(2).getByRole('button', { name: 'Move up' }).click();
     await app.emit({ topic: 'task', value: task([0, 2, 1]) });
-    await expect(points.nth(1)).toContainText('Point 2');
-    await points.nth(1).getByRole('button', { name: 'Point 2', exact: true }).click();
+    await expect(rows.nth(1)).toContainText('Point 2');
+    await rows.nth(1).getByRole('button', { name: 'Point 2', exact: true }).click();
     await app.emit({ topic: 'task', value: task([0, 2, 1], 2) });
     await app.emitNavigation({ type: 'task' });
-    await expect(points.nth(1)).toHaveAttribute('aria-current', 'step');
+    await expect(rows.nth(1)).toHaveAttribute('aria-current', 'step');
     await page.getByRole('button', { name: 'Pin target', exact: true }).click();
     await app.emitPins([pinnedTarget(0, { type: 'task' }, true)]);
     await page.getByRole('link', { name: 'Navigation', exact: true }).click();
@@ -66,15 +77,15 @@ for (let viewport of [
     await app.emitNavigation({ type: 'traffic', id: 'ABC123' });
     await app.emitPins([pinnedTarget(0, { type: 'task' })]);
     await page.getByRole('link', { name: 'Task', exact: true }).click();
-    await expect(points.nth(1)).toHaveAttribute('aria-current', 'step');
+    await expect(rows.nth(1)).toHaveAttribute('aria-current', 'step');
     await page.getByRole('button', { name: 'Stop task' }).click();
     let dialog = page.getByRole('alertdialog', { name: 'Stop the task?' });
     await dialog.getByRole('button', { name: 'Stop task' }).click();
     await app.emit({ topic: 'task', value: task([]) });
     await expect(dialog).toBeHidden();
-    await expect(points).toHaveCount(0);
-    expect((await app.navigationCommands()).slice(1)).toEqual([
-      ['changeTask', { type: 'move', id: 2, index: 1 }],
+    await expect(rows).toHaveCount(0);
+    expect((await app.navigationCommands()).slice(3)).toEqual([
+      ['changeTask', { type: 'setPoints', points: points([0, 2, 1]) }],
       ['changeTask', { type: 'select', id: 2 }],
       ['pinTarget', { type: 'task' }],
       ['changeTask', { type: 'stop' }],

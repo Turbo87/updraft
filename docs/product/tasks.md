@@ -15,6 +15,12 @@ up or down, or remove them. The map displays the route and each point’s
 500 m cylinder with an outline and a light fill. Cylinder display uses a
 spherical approximation. Crossing detection uses WGS84 geometry.
 
+The editor shows each change at once, also when the pilot is faster than the core.
+It sends the changes one after the other, in the order of the pilot. When the core
+rejects a change, the editor drops the later ones. It then shows the task of the
+core again with a message. When a replay starts or ends, the editor also drops the
+changes that it has not sent yet, because they belong to the other task.
+
 Selecting a task point makes it the navigation target of the task and selects
 task guidance as primary navigation. The pilot can skip ahead or return to an
 earlier point. A separate goto does not change the task. Returning primary
@@ -32,12 +38,11 @@ It is a function of the route and the fixes that the flight recorder records.
 The navigation target and manual selection do not change it.
 
 Progress uses only the recorded fixes, in order. A fix without UTC, or a fix
-that the recorder drops, does not count. A new recording resets progress and
-keeps the navigation target. The detector checks the geodesic segment between
-two consecutive recorded fixes, including a complete cylinder passage between
-them. A segment has no maximum length, and a source change does not interrupt
-it. A numerical tolerance of one micrometer applies when a reported position
-lies on a cylinder boundary.
+that the recorder drops, does not count. A new recording resets progress. The
+detector checks the geodesic segment between two consecutive recorded fixes,
+including a complete cylinder passage between them. A segment has no maximum
+length, and a source change does not interrupt it. A numerical tolerance of one
+micrometer applies when a reported position lies on a cylinder boundary.
 
 The start is the last exit from the start cylinder before the pilot reaches the
 second point. Later start exits do not count. For a two-point task, the second
@@ -55,19 +60,34 @@ after the second point and competition start gates wait for competition rules.
 
 ## Navigation target
 
-After startup or a route change, the navigation target is the first unreached
-point. With nothing reached, that is the start. While the start is the target, a
-start exit moves the target to the second point. Entry into the cylinder of the
-target moves the target to the following point, also when the entry does not
-count for progress. For example, the pilot skips the second point and selects
-the third point. Entry into the third point moves the target to the fourth
-point, and the second point stays unreached.
+The navigation target is the first unreached point until the pilot selects
+another one. With nothing reached, that is the start. A restart of the app loses
+the selection. While the start is the target, a start exit moves the target to the
+second point. Entry into the cylinder of the target moves the target to the
+following point, also when the entry does not count for progress. For example, the
+pilot skips the second point and selects the third point. Entry into the third
+point moves the target to the fourth point, and the second point stays unreached.
 
 Entry into the finish cylinder while the finish is the target removes the
 target. This clears primary navigation only when primary navigation follows the
 task. A separate goto remains unchanged. A manual selection holds until one of
 these rules moves the target. Selecting a point while inside its cylinder
 requires leaving and re-entering.
+
+A route change keeps a target that the pilot selected. When the pilot removes this
+point after the start, the following unreached point becomes the target. Before the
+start, or without a following point, it is the first unreached point. A selection
+ends when the selected point becomes the first unreached point.
+
+Without a selection, a route change targets the first unreached point of the new
+route. For example, the pilot flies to the second point and inserts a point before
+it. The inserted point becomes the target. If the second point stayed the target,
+the pilot could miss the inserted point, and Updraft would not detect the finish. A
+point that the pilot inserts behind the glider also becomes the target.
+
+**New flight** resets progress and targets the start at once, also after a
+selection. A recording that starts without this action, or after it, keeps a target
+that the pilot selected.
 
 A route change that leaves fewer than two points clears primary navigation only
 when primary navigation follows the task. A point that the pilot adds later does

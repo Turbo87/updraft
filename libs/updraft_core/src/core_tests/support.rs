@@ -5,7 +5,10 @@ use crate::ownship::Selected;
 use crate::settings::SettingsSnapshot;
 use crate::topic::{GpsInstruments, Instruments};
 use crate::traffic::{PublishedTrafficTarget, TrafficDelta, TrafficUpdate};
-use crate::{AddExternalDevice, Bugs, MacCready, TrailEngineRun, Water};
+use crate::{
+    AddExternalDevice, Bugs, ChangeTask, MacCready, NavigationTarget, TaskCommand, TaskPoint,
+    TrailEngineRun, Water,
+};
 use claims::{assert_ok, assert_some};
 use updraft_geo::LatLon;
 use updraft_units::{Angle, EllipsoidAltitude, Length, Pressure, Speed};
@@ -63,6 +66,16 @@ pub fn device_id(core: &Core, index: usize) -> ExternalDeviceId {
         panic!("the configured external devices topic should be published");
     };
     devices[index].device_id
+}
+
+/// Adds `target` as the last point of the task.
+pub fn add_task_point(core: &mut Core, target: NavigationTarget, at: Timestamp) {
+    let route = core.task.route();
+    let id = route.next_id;
+    let mut points = route.points.clone();
+    points.push(TaskPoint { id, target });
+    let change = ChangeTask(TaskCommand::SetPoints { points });
+    assert_ok!(core.apply(change, at).response);
 }
 
 pub fn core_with_external_device() -> (Core, ExternalDeviceId) {

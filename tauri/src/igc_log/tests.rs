@@ -8,8 +8,8 @@ use std::time::SystemTime;
 use tracing_test::traced_test;
 use updraft_core::{
     AddExternalDevice, Bytes, ChangeTask, ConnectionSpec, Core, Effect, EnableIgcLog,
-    ExternalDeviceId, Input, NavigationTarget, SettingsSnapshot, StopIgcLog, TaskCommand, Tick,
-    Timestamp,
+    ExternalDeviceId, Input, NavigationTarget, SettingsSnapshot, StopIgcLog, TaskCommand,
+    TaskPoint, Tick, Timestamp,
 };
 use updraft_replay::Replay;
 
@@ -69,16 +69,18 @@ fn writes(core: &mut Core, input: impl Input, seconds: u64) -> Vec<IgcLogWrite> 
 pub(super) fn flight() -> Vec<IgcLogWrite> {
     let mut core = Core::new(SettingsSnapshot::default());
     core.apply(new_igc_log(), Timestamp::default());
-    for name in ["Aérodrome", "Finish"] {
-        let target = NavigationTarget::Waypoint {
+    let points = [(0, "Aérodrome"), (1, "Finish")].map(|(id, name)| TaskPoint {
+        id,
+        target: NavigationTarget::Waypoint {
             name: name.to_owned(),
             latitude_degrees: 50.,
             longitude_degrees: 6.,
             elevation_meters: 0.,
-        };
-        let add = ChangeTask(TaskCommand::Add { target });
-        assert_ok!(core.apply(add, Timestamp::default()).response);
-    }
+        },
+    });
+    let points = points.into();
+    let change = ChangeTask(TaskCommand::SetPoints { points });
+    assert_ok!(core.apply(change, Timestamp::default()).response);
     let device = AddExternalDevice::new(ConnectionSpec::tcp("127.0.0.1", 4353));
     let device = core.apply(device, Timestamp::default()).response;
     let mut flight = Vec::new();

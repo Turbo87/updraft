@@ -9,7 +9,11 @@ export type PublishedTask = {
 /**
  * The ID of the point that task navigation guides to.
  */
-target: number | null, progress: TaskProgress, points: Array<TaskPoint>, nextId: number, 
+target: number | null, progress: TaskProgress, points: Array<TaskPoint>, 
+/**
+ * A number that is higher than the ID of each point that the task has or had.
+ */
+nextId: number, 
 /**
  * The UTC of the device clock at the last change of the points, in Unix milliseconds.
  *

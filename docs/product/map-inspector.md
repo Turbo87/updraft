@@ -103,6 +103,11 @@ camera moves back to the ownship as for Return to position. Follow mode stays
 off if it was off before the sheet opened, or if the user dragged the
 map in the meantime.
 
+Follow mode also stays suspended when a replay ends while the sheet is open. The results and
+the airspace details keep their camera, although the ownship is then in another place. When
+the user returns to the map, follow mode turns on, also if it was off before the end of the
+replay. It stays off only if the user dragged the map after the end of the replay.
+
 The results link to waypoint, airspace, and traffic detail routes. Follow mode
 stays suspended while a detail route is open. The waypoint details cover the map.
 When the user goes back from them, the sheet shows again, the results load again, and

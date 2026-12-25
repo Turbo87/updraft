@@ -61,7 +61,8 @@ positions.
 ## Position follow mode
 
 The map starts in follow mode. It also turns on at the start and at the end of a
-[replay](replay.md). On each animation frame, follow mode centers the
+[replay](replay.md). If the [map inspector](map-inspector.md#follow-mode-and-camera) is
+open at that time, follow mode turns on when it closes. On each animation frame, follow mode centers the
 map on the ownship symbol. The camera keeps the current zoom, bearing, and
 pitch. Zoom, rotation, and pitch gestures do not interrupt this. While gesture
 inertia or an animation moves the map, follow mode does not change the camera.

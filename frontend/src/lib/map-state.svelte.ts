@@ -31,8 +31,8 @@ export class MapState {
   /**
    * The suspension of follow mode, or `null` when follow mode is not suspended.
    *
-   * `resume` tells whether follow mode turns on again when the suspension ends.
-   * A user drag during the suspension sets it to `false`.
+   * `resume` tells whether follow mode turns on when the suspension ends.
+   * A user drag during the suspension sets it to `false`, and `startFollow()` sets it to `true`.
    */
   followSuspension = $state<{ resume: boolean } | null>(null);
 
@@ -42,11 +42,11 @@ export class MapState {
    */
   returnZoom: number | null = null;
 
-  /** Follows the ownship of another mode. This ends a suspension without its effect. */
+  /** Follows the ownship of another mode. During a suspension, this waits for `resumeFollow()`. */
   startFollow() {
     this.returnZoom = null;
-    this.followSuspension = null;
-    this.followMode = true;
+    if (this.followSuspension) this.followSuspension.resume = true;
+    else this.followMode = true;
   }
 
   /**
@@ -61,8 +61,8 @@ export class MapState {
   }
 
   /**
-   * Ends the suspension and turns follow mode on again if it was on before
-   * and the user did not drag the map. Does nothing without a suspension.
+   * Ends the suspension and turns follow mode on if `resume` is set. Does
+   * nothing without a suspension.
    */
   resumeFollow() {
     if (!this.followSuspension) return;

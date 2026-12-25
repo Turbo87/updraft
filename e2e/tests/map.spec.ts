@@ -1973,6 +1973,28 @@ test('keeps the camera of the user while the traffic details are open', async ({
   }
 });
 
+test('follows the ownship after the end of a replay only when the inspector closes', async ({
+  page,
+  app,
+}) => {
+  let { details, listCamera } = await openTrafficWithOwnship(page, app, TRAFFIC_FAR);
+  await expectGlidersFit(page, TRAFFIC_FAR.position, await readPortraitMapArea(details));
+
+  await app.emitMode([{ topic: 'replay', value: null }]);
+  await expect(details.getByText('Traffic not found.')).toBeVisible();
+  await app.emitInstruments(POSITION_B);
+  // The camera from before the details shows the tapped position.
+  let { latitudeDegrees, longitudeDegrees, zoom } = listCamera;
+  await expectMapPosition(page, POSITION_B, { latitudeDegrees, longitudeDegrees });
+  expect((await readCamera(page)).zoom).toBe(zoom);
+
+  // Follow mode was off before the inspector opened. The new mode turns it on.
+  await details.getByRole('button', { name: 'Back to map' }).click();
+  await expect(page).toHaveURL((url) => url.pathname === '/');
+  await app.emitInstruments(POSITION_C);
+  await expectMapPosition(page, POSITION_C);
+});
+
 async function emitAirspace(
   app: TestApp,
   state: { type: 'none' } | { type: 'unavailable' } | { type: 'active'; generation: number },

@@ -73,7 +73,8 @@ The replay bar is a card over the bottom of the map. It has:
 - The speed: 1x, 2x, 5x, 10x, 20x, or 50x. The choice opens over the graph. A pause keeps the
   speed, and each replay starts at 1x.
 - Stop, which ends the replay without a confirmation and shows normal mode. The map
-  follows the ownship again.
+  follows the ownship again. If the [map inspector](map-inspector.md#follow-mode-and-camera)
+  is open, this waits until it closes.
 
 The bar moves the other controls at the bottom of the map up when they do not fit
 beside it. At the end of the file, the replay pauses on the last fix. Play does not

@@ -37,7 +37,8 @@
     let { competitionId, registration } = target.identity;
     return [competitionId ?? registration, title].filter(Boolean).join(' · ');
   });
-  const altitude = $derived(target.altitudeMslMeters);
+  const fromBeforeSeek = $derived(trafficStore.isFromBeforeSeek(target));
+  const altitude = $derived(fromBeforeSeek ? null : target.altitudeMslMeters);
   const mslAltitude = $derived(
     altitude === null
       ? null
@@ -61,7 +62,7 @@
       --traffic-symbol-size="2.5rem"
       alarmLevel={stale ? 'none' : target.alarmLevel}
       {stale}
-      trackDegrees={target.trackDegrees}
+      trackDegrees={fromBeforeSeek ? null : target.trackDegrees}
       trafficType={target.trafficType}
     />
   </span>

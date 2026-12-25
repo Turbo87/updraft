@@ -18,6 +18,14 @@
     },
   });
 
+  /** Returns a store after a seek in a replay to a time without the target. */
+  function createStoreAfterSeek(): TrafficStore {
+    let traffic = new TrafficStore();
+    traffic.apply({ topic: 'traffic', value: { type: 'snapshot', value: [target] } });
+    traffic.clearHistory();
+    return traffic;
+  }
+
   const { Story } = preview.meta({
     title: 'Map inspector/TrafficRow',
     component: TrafficRow,
@@ -25,7 +33,7 @@
       docs: {
         description: {
           component:
-            'A traffic row starts with the symbol of the aircraft type, which shows the direction of flight and the color of a FLARM warning. The first line has the competition ID, else the registration, and then the pilot, else the aircraft model, else the aircraft type. The second line has the other names, or the ID of a target without names. Behind them is an icon for the receiver. An OGN target also shows the age of its position. Traffic that can climb in thermals shows its average climb on the right, with the method of the climb average setting, above the altitude relative to the ownship. The climb has the same color as in the map labels, also for a target with a warning. Other traffic shows the relative altitude above the MSL altitude. A stale or unavailable target is grey and shows no warning. It has a crossed-out icon with the age in the caution color. From an age of 60 seconds, the icon and the age are on the right instead of the climb and the altitude. The row links to the traffic details.',
+            'A traffic row starts with the symbol of the aircraft type, which shows the direction of flight and the color of a FLARM warning. The first line has the competition ID, else the registration, and then the pilot, else the aircraft model, else the aircraft type. The second line has the other names, or the ID of a target without names. Behind them is an icon for the receiver. An OGN target also shows the age of its position. Traffic that can climb in thermals shows its average climb on the right, with the method of the climb average setting, above the altitude relative to the ownship. The climb has the same color as in the map labels, also for a target with a warning. Other traffic shows the relative altitude above the MSL altitude. A stale or unavailable target is grey and shows no warning. It has a crossed-out icon with the age in the caution color. From an age of 60 seconds, the icon and the age are on the right instead of the climb and the altitude. After a seek in a replay to a time without the target, the row has no age, no altitude, and no direction. The row links to the traffic details.',
         },
       },
     },
@@ -148,3 +156,7 @@
   args={{ traffic: { id: ID, target: { ...target, alarmLevel: 'important' }, available: true } }}
 />
 <Story name="Unavailable" args={{ traffic: { id: ID, target, available: false } }} />
+<Story
+  name="Unavailable after a seek"
+  args={{ traffic: { id: ID, target, available: false }, trafficStore: createStoreAfterSeek() }}
+/>

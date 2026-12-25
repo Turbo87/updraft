@@ -1948,6 +1948,37 @@ for (let [name, instruments, position] of [
   });
 }
 
+test('keeps the camera after a seek to a time without the open traffic target', async ({
+  page,
+  app,
+}) => {
+  let { details } = await openTrafficWithOwnship(page, app, TRAFFIC_FAR);
+  await expect(details.getByText('400 m MSL')).toBeVisible();
+  let positions = [POSITION_A.position, TRAFFIC_FAR.position];
+  let before = await readScreenPositions(page, positions);
+
+  await app.emitSeek([]);
+  await expect(details.getByText('400 m MSL')).toBeHidden();
+  await expect(details.getByRole('heading', { level: 1 })).toHaveText('Glider');
+  let afterSeek = await readScreenPositions(page, positions);
+
+  // Full, then peek.
+  let grabber = details.getByRole('button', { name: 'Resize panel' });
+  await grabber.click();
+  await grabber.click();
+  await waitForSheet(details);
+  let afterResize = await readScreenPositions(page, positions);
+
+  await app.emitTraffic({ type: 'snapshot', value: [TRAFFIC_FAR] });
+  await expect(details.getByText('400 m MSL')).toBeAttached();
+  for (let screen of [afterSeek, afterResize, await readScreenPositions(page, positions)]) {
+    for (let [index, { x, y }] of screen.entries()) {
+      expect(x).toBeCloseTo(before[index]!.x, 2);
+      expect(y).toBeCloseTo(before[index]!.y, 2);
+    }
+  }
+});
+
 test('keeps the camera of the user while the traffic details are open', async ({ page, app }) => {
   let { list, details } = await openTrafficWithOwnship(page, app, TRAFFIC_FAR);
   let fitted = await readCamera(page);

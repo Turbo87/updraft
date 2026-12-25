@@ -122,7 +122,9 @@ applies all other changes of the pilot after the seek, in their order.
 
 A replay that plays continues after the seek. The state is the same as after the playback to this
 time with the same setup. The [trail](flight-view.md) loads again. The traffic trails and the
-[altitude graph of traffic](traffic.md#altitude-graph) are empty and grow again.
+[altitude graph of traffic](traffic.md#altitude-graph) are empty and grow again. The map inspector shows
+[no age and no altitude](traffic.md#inspection-and-details) of a target that is not in the traffic at
+the new time.
 
 To go back, Updraft calculates the flight again from the start of the file. It uses the current
 settings, the installed data, and the choices of the pilot:

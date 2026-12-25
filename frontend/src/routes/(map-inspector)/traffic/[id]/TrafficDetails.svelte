@@ -63,8 +63,8 @@
 
   /** The values of the altitude graph, or `undefined` with fewer than two altitudes in its time. */
   const graph = $derived.by(() => {
-    if (!target) return undefined;
     let { old, seconds } = positionAge;
+    if (!target || seconds === null) return undefined;
     // The graph ends now, or at the last contact of an old target.
     let end = target.positionTimeMilliseconds + (old ? 0 : seconds * 1000);
     let start = end - HISTORY_MILLISECONDS;
@@ -125,14 +125,16 @@
         </dd>
       </dl>
     {/if}
-    <TrafficValues
-      {target}
-      terrainElevation={terrainElevation.meters}
-      {stale}
-      old={positionAge.old}
-      {units}
-      {climbAverageMethod}
-    />
+    {#if !traffic.isFromBeforeSeek(target)}
+      <TrafficValues
+        {target}
+        terrainElevation={terrainElevation.meters}
+        {stale}
+        old={positionAge.old}
+        {units}
+        {climbAverageMethod}
+      />
+    {/if}
     <div class="rows">
       <dl>
         <div>

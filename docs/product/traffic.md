@@ -465,6 +465,10 @@ The line starts at the received position of the ownship, without
 shows only the ring. The ring, the line, and the label stay at the last position of a target that
 leaves the traffic. The map then no longer shows its symbol.
 
+After a [seek](replay.md#seek) in a replay to a time without the open target, the map shows no ring,
+line, and label, because the last position belongs to another time. They come back with the next
+report of the target. Until then, the camera also stays in place when the sheet changes.
+
 When the details open, the camera shows the target and the ownship in the map area that the
 sheet does not cover. A margin of 64 pixels stays around both, and 124 pixels at the top because
 of the menu button. The camera does not zoom in closer than zoom 12, so that both stay in view
@@ -490,6 +494,11 @@ direct visits and the same live or unavailable behavior. A target that is not in
 traffic when the details open shows "Traffic not found". When a replay ends, the details show
 the live target with the same ID, or "Traffic not found". The camera then fits the live target,
 or moves back as at the end of the details.
+
+After a [seek](replay.md#seek) in a replay, the last values of a target belong to another time. If
+the target is not in the traffic at the new time, the details and the results show only the values
+that normally stay the same during a flight: the names, the aircraft type, the frequency, the
+receiver, and the ID. They show no age, no altitude, and no direction until the target reports again.
 
 Each traffic row in the map inspection starts with the symbol of the aircraft type,
 which shows the direction of flight and the color of a FLARM warning. The first line has

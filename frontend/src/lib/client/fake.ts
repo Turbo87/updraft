@@ -814,9 +814,13 @@ export class FakeClient implements UpdraftClient {
     this.#emitState(changes, 'seek');
   }
 
+  /** The traffic is empty unless `changes` contains it. */
   #emitState(changes: Topic[], update: 'mode' | 'seek'): void {
-    for (let topic of changes) this.#snapshots.set(topic.topic, topic);
     let traffic: Topic = { topic: 'traffic', value: { type: 'snapshot', value: [] } };
+    for (let topic of changes) {
+      if (topic.topic === 'traffic') traffic = topic;
+      else this.#snapshots.set(topic.topic, topic);
+    }
     for (let listener of this.#listeners) {
       listener([...this.#snapshots.values(), traffic], update);
     }

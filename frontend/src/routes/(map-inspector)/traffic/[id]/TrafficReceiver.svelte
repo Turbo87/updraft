@@ -18,7 +18,8 @@ The icon for direct reception is neutral, because the FLARM logo is a trademark.
   type Props = {
     source: TrafficSource;
     stale: boolean;
-    ageSeconds: number;
+    /** `null` shows no age. */
+    ageSeconds: number | null;
     locale: Locale;
   };
 
@@ -38,7 +39,7 @@ The icon for direct reception is neutral, because the FLARM logo is a trademark.
 <span class={['receiver', { stale }]}>
   <span class={['icon', ICONS[source][stale ? 'stale' : 'current']]} role="img" aria-label={label}
   ></span>
-  {#if source === 'ogn' || stale}{formatAge(ageSeconds)}{/if}
+  {#if ageSeconds !== null && (source === 'ogn' || stale)}{formatAge(ageSeconds)}{/if}
 </span>
 
 <style>

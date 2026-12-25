@@ -32,8 +32,8 @@ recent goto history.
 
 ## Task editor
 
-The task editor is a sheet above the map at `/task`. It opens from the Navigation page, from a task
-pin, and from the warning about a failed save.
+The task editor is a sheet above the map at `/task`. It opens from the Main Menu, from the Navigation
+page, from a task pin, and from the warning about a failed save.
 
 The sheet has the same [heights](map-inspector.md#sheet-heights) as the map inspector, and it opens at
 half. A tap into the waypoint search makes it full and hides the action bar, because the on-screen
@@ -63,8 +63,10 @@ turns on again if it was on before, also when the pilot moved the map in the edi
 
 ### Close
 
-The system Back returns to the previous screen. The close button and **Navigate to target** return to
-the Flight View. They leave no entry of the editor in the history.
+From the Main Menu, the editor opens as a [control sheet](flight-view.md#control-sheets), so it closes
+to the Flight View or to the map inspection. From the Navigation page, the system Back returns to
+that page. The close button and **Navigate to target** then open the Flight View. The history keeps
+no entry of a closed editor.
 
 ## Progress
 

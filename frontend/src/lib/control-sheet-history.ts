@@ -4,8 +4,9 @@ import { goto } from '$app/navigation';
 import { resolve } from '$app/paths';
 import { page } from '$app/state';
 
-/** The weather view opens and closes in the same way as a control sheet. */
-type ControlSheetRoute = '/(control-sheet)/performance' | '/(control-sheet)/qnh' | '/weather';
+/** The task editor and the weather view open and close in the same way as a control sheet. */
+type ControlSheetRoute =
+  '/(control-sheet)/performance' | '/(control-sheet)/qnh' | '/task' | '/weather';
 
 /**
  * Records in the history entry of the open page whether the entry before it is

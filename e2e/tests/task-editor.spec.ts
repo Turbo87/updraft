@@ -309,6 +309,43 @@ test.describe('history', () => {
     });
   }
 
+  test('opens from the Main Menu and returns to the Flight View', async ({ page, app }) => {
+    await app.open('/');
+    await page.getByRole('link', { name: 'Main menu' }).click();
+    await page.getByRole('link', { name: 'Task', exact: true }).click();
+    await expect(taskSheet(page)).toBeVisible();
+    await page.goBack();
+    await expect(page).toHaveURL((url) => url.pathname === '/');
+    await page.goBack();
+    await expect(page).toHaveURL('about:blank');
+  });
+
+  test('returns to the map inspection that was open before', async ({ page, app }) => {
+    await app.open('/');
+    await app.emitInstruments(OWNSHIP);
+    await emitTask(app, LARGE_TASK);
+    await waitForCamera(page);
+    await page.mouse.click(100, 200);
+    await expect(page.getByRole('region', { name: 'Nearby' })).toBeVisible();
+    let inspection = page.url();
+    await waitForCamera(page);
+    let before = await camera(page);
+    await page.getByRole('link', { name: 'Main menu' }).click();
+    await page.getByRole('link', { name: 'Task', exact: true }).click();
+    await expectInFreeMapArea(page, LARGE_TASK);
+
+    await page.getByRole('button', { name: 'Back to map' }).click();
+    await expect(page).toHaveURL(inspection);
+    await waitForCamera(page);
+    let { center, ...after } = await camera(page);
+    expect(after).toEqual({ ...before, center: undefined });
+    expect(center).toEqual(before.center.map((degrees) => expect.closeTo(degrees, 6)));
+
+    await page.goBack();
+    await expect(page).toHaveURL((url) => url.pathname === '/');
+    await expect.poll(async () => (await camera(page)).center).toEqual([6.2, 50.83]);
+  });
+
   test('returns to the Navigation page with Back and to the map with Close', async ({
     page,
     app,

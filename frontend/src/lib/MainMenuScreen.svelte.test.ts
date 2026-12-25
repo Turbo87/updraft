@@ -15,6 +15,7 @@ const props = {
   onOpenPerformance: () => {},
   qnh: 1013,
   onOpenQnh: () => {},
+  onOpenTask: () => {},
   onOpenWeather: () => {},
   onOpenReplay: () => {},
   onNewFlight: () => {},
@@ -33,6 +34,7 @@ describe('MainMenuScreen.svelte', () => {
     await expect
       .element(page.getByRole('link', { name: 'Navigation' }))
       .toHaveAttribute('href', '/navigation');
+    await expect.element(page.getByRole('link', { name: 'Task' })).toHaveAttribute('href', '/task');
     await expect
       .element(page.getByRole('link', { name: 'Weather' }))
       .toHaveAttribute('href', '/weather');
@@ -53,7 +55,7 @@ describe('MainMenuScreen.svelte', () => {
       .toHaveAttribute('href', '/about');
     expect(
       page.getByRole('navigation', { name: 'Main menu' }).element().querySelectorAll('a'),
-    ).toHaveLength(13);
+    ).toHaveLength(14);
   });
 
   it('shows the Developer row only in developer mode', async () => {
@@ -135,6 +137,13 @@ describe('MainMenuScreen.svelte', () => {
     await expect.element(page.getByRole('button', { name: 'New flight' })).not.toBeInTheDocument();
     await expect.element(page.getByText('Weather')).toBeVisible();
     await expect.element(page.getByRole('link', { name: 'Weather' })).not.toBeInTheDocument();
+  });
+
+  it('opens the task editor, also in a replay', async () => {
+    let onOpenTask = vi.fn();
+    render(MainMenuScreen, { ...props, replayFile: 'Flight.igc', onOpenTask });
+    await page.getByRole('link', { name: 'Task' }).click();
+    expect(onOpenTask).toHaveBeenCalledOnce();
   });
 
   it('opens the weather view', async () => {

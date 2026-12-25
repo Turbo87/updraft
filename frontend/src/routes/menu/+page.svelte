@@ -98,6 +98,7 @@
   onOpenPerformance={() => void openControlSheet('/(control-sheet)/performance')}
   qnh={qnh.current}
   onOpenQnh={() => void openControlSheet('/(control-sheet)/qnh')}
+  onOpenTask={() => void openControlSheet('/task')}
   onOpenWeather={() => void openControlSheet('/weather')}
   {buildDate}
   onOpenReplay={() => void replay.open()}

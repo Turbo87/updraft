@@ -24,6 +24,7 @@
     /** The QNH in hPa. */
     qnh: number;
     onOpenQnh: () => void;
+    onOpenTask: () => void;
     onOpenWeather: () => void;
     buildDate?: string;
     /** The file name of the shown replay. */
@@ -47,6 +48,7 @@
     onOpenPerformance,
     qnh,
     onOpenQnh,
+    onOpenTask,
     onOpenWeather,
     buildDate,
     replayFile,
@@ -65,6 +67,11 @@
   function openReplay(event: MouseEvent): void {
     event.preventDefault();
     onOpenReplay();
+  }
+
+  function openTask(event: MouseEvent): void {
+    event.preventDefault();
+    onOpenTask();
   }
 
   function openWeather(event: MouseEvent): void {
@@ -117,6 +124,13 @@
           icon="i-mdi-navigation"
           label={m.navigation_heading()}
           size="large"
+        />
+        <ListRow
+          href={resolve('/task')}
+          icon="i-mdi-map-marker-path"
+          label={m.task_heading()}
+          size="large"
+          onclick={openTask}
         />
         <ListRow
           href={resolve('/weather')}

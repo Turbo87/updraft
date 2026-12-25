@@ -12,6 +12,7 @@ The Flight View Menu control opens the Main Menu at `/menu`. It links to these
 pages:
 
 - `/navigation`
+- `/task`, the [task editor](tasks.md#task-editor)
 - `/weather`, the [weather view](weather.md)
 - `/flight-setup`, the [flight setup](flight-setup.md)
 - `/aircraft`, the [aircraft list](aircraft.md#aircraft-list)

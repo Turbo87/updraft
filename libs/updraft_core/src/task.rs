@@ -170,6 +170,9 @@ impl TaskState {
         command: TaskCommand,
         utc: Option<UtcInstant>,
     ) -> Result<(), &'static str> {
+        let first_unreached = self.first_unreached();
+        let selected = self.target.filter(|_| self.target != first_unreached);
+        let before = self.route.points.clone();
         match command {
             TaskCommand::Add { target } => {
                 Self::validate_waypoint(&target)?;
@@ -205,7 +208,32 @@ impl TaskState {
             TaskCommand::Stop => self.route = Task::default(),
         }
         self.derive_progress();
+        if let Some(id) = selected.and_then(|id| self.selected_after_edit(id, &before)) {
+            self.target = Some(id);
+        }
         Ok(())
+    }
+
+    /// Returns the target after an edit of the points `before`, or `None` when it is the first
+    /// unreached point.
+    ///
+    /// `selected` is the ID of the point that the pilot had selected. It stays the target. When the
+    /// edit removed it after the start, the following unreached point takes its place.
+    fn selected_after_edit(&self, selected: u32, before: &[TaskPoint]) -> Option<u32> {
+        let points = &self.route.points;
+        if points.len() < 2 {
+            return None;
+        }
+        if self.index(selected).is_ok() {
+            return Some(selected);
+        }
+        if self.progress.reached == 0 {
+            return None;
+        }
+        let unreached = &points[self.progress.reached..];
+        let following = before.iter().skip_while(|point| point.id != selected);
+        let mut following = following.map(|point| point.id);
+        following.find(|id| unreached.iter().any(|point| point.id == *id))
     }
 
     fn index(&self, id: u32) -> Result<usize, &'static str> {
@@ -224,14 +252,18 @@ impl TaskState {
             self.progress
                 .advance(&self.route.points, segment[0], segment[1]);
         }
-        self.target = match self.route.points.len() {
-            0 | 1 => None,
-            _ => self
-                .route
-                .points
-                .get(self.progress.reached)
-                .map(|point| point.id),
-        };
+        self.target = self.first_unreached();
+    }
+
+    /// Returns the ID of the first unreached point, or `None` with fewer than two points or when all
+    /// points are reached.
+    ///
+    /// This point is the target until the pilot selects another one. Any other target thus comes from
+    /// a selection of the pilot, or from an earlier recording.
+    fn first_unreached(&self) -> Option<u32> {
+        let points = &self.route.points;
+        let point = points.get(self.progress.reached);
+        point.filter(|_| points.len() >= 2).map(|point| point.id)
     }
 
     /// Replaces the fixes with the samples of the restored recording and

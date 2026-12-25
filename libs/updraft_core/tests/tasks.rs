@@ -387,11 +387,11 @@ fn an_edit_before_the_start_targets_the_new_start() {
 }
 
 #[test]
-fn an_edit_before_the_start_targets_the_start_after_a_selection() {
+fn an_edit_before_the_start_keeps_a_selected_point_until_its_removal() {
     let mut core = route();
     change(&mut core, TaskCommand::Select { id: 1 });
     change(&mut core, TaskCommand::Move { id: 1, index: 2 });
-    assert_some_eq!(task(&mut core).target, 0);
+    assert_some_eq!(task(&mut core).target, 1);
     change(&mut core, TaskCommand::Remove { id: 1 });
     assert_some_eq!(task(&mut core).target, 0);
 }
@@ -419,22 +419,22 @@ fn a_new_start_that_the_glider_did_not_leave_is_the_target() {
 }
 
 #[test]
-fn an_edit_after_the_start_replaces_a_selected_point() {
+fn an_edit_after_the_start_keeps_a_selected_point() {
     let mut core = started_route();
     change(&mut core, TaskCommand::Select { id: 2 });
     add(&mut core, 0.06);
-    assert_some_eq!(task(&mut core).target, 1);
+    assert_some_eq!(task(&mut core).target, 2);
     change(&mut core, TaskCommand::Move { id: 2, index: 3 });
-    assert_some_eq!(task(&mut core).target, 1);
+    assert_some_eq!(task(&mut core).target, 2);
 }
 
 #[test]
-fn removing_a_selected_point_after_the_start_targets_the_first_unreached_one() {
+fn removing_a_selected_point_after_the_start_targets_the_following_one() {
     let mut core = started_route();
     add(&mut core, 0.06);
     change(&mut core, TaskCommand::Select { id: 2 });
     change(&mut core, TaskCommand::Remove { id: 2 });
-    assert_some_eq!(task(&mut core).target, 1);
+    assert_some_eq!(task(&mut core).target, 3);
     change(&mut core, TaskCommand::Remove { id: 3 });
     assert_some_eq!(task(&mut core).target, 1);
 }

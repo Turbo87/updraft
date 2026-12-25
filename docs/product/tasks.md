@@ -55,19 +55,30 @@ after the second point and competition start gates wait for competition rules.
 
 ## Navigation target
 
-After startup or a route change, the navigation target is the first unreached
-point. With nothing reached, that is the start. While the start is the target, a
-start exit moves the target to the second point. Entry into the cylinder of the
-target moves the target to the following point, also when the entry does not
-count for progress. For example, the pilot skips the second point and selects
-the third point. Entry into the third point moves the target to the fourth
-point, and the second point stays unreached.
+The navigation target is the first unreached point until the pilot selects
+another one. With nothing reached, that is the start. A restart of the app loses
+the selection. While the start is the target, a start exit moves the target to the
+second point. Entry into the cylinder of the target moves the target to the
+following point, also when the entry does not count for progress. For example, the
+pilot skips the second point and selects the third point. Entry into the third
+point moves the target to the fourth point, and the second point stays unreached.
 
 Entry into the finish cylinder while the finish is the target removes the
 target. This clears primary navigation only when primary navigation follows the
 task. A separate goto remains unchanged. A manual selection holds until one of
 these rules moves the target. Selecting a point while inside its cylinder
 requires leaving and re-entering.
+
+A route change keeps a target that the pilot selected. When the pilot removes this
+point after the start, the following unreached point becomes the target. Before the
+start, or without a following point, it is the first unreached point. A selection
+ends when the selected point becomes the first unreached point.
+
+Without a selection, a route change targets the first unreached point of the new
+route. For example, the pilot flies to the second point and inserts a point before
+it. The inserted point becomes the target. If the second point stayed the target,
+the pilot could miss the inserted point, and Updraft would not detect the finish. A
+point that the pilot inserts behind the glider also becomes the target.
 
 A route change that leaves fewer than two points clears primary navigation only
 when primary navigation follows the task. A point that the pilot adds later does

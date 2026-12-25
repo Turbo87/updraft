@@ -1,0 +1,42 @@
+---
+source: tauri/src/ogn/flight/tests.rs
+expression: "track[\"parts\"]"
+---
+[
+  [
+    {
+      "altitudeMslMeters": 902.0,
+      "position": {
+        "latitudeDegrees": 50.05,
+        "longitudeDegrees": 7.05
+      },
+      "unixMilliseconds": 1798231400000
+    },
+    {
+      "altitudeMslMeters": 900.0,
+      "position": {
+        "latitudeDegrees": 50.05,
+        "longitudeDegrees": 7.0506
+      },
+      "unixMilliseconds": 1798231402000
+    }
+  ],
+  [
+    {
+      "altitudeMslMeters": 820.0,
+      "position": {
+        "latitudeDegrees": 50.06,
+        "longitudeDegrees": 7.08
+      },
+      "unixMilliseconds": 1798231500000
+    },
+    {
+      "altitudeMslMeters": 821.0,
+      "position": {
+        "latitudeDegrees": 50.06,
+        "longitudeDegrees": 7.0803
+      },
+      "unixMilliseconds": 1798231501000
+    }
+  ]
+]

@@ -342,16 +342,29 @@ today and the pilot of a single glider from the WeGlide Live API:
 - The pilot has a name, and usually a profile picture. Most gliders have no pilot, because this
   needs a WeGlide account that is linked to the glider.
 
-The API has no request for one glider. It returns all gliders of today whose last position on
+The API has no request for the flight and the pilot of one glider. It returns all gliders of today whose last position on
 WeGlide is in a bounding box, also a long time after the landing or the last contact. The box covers
 about 30 km in each direction around the last known position of the target, because WeGlide often
 receives no position while a glider flies 10 km to 30 km. The edges move outward to the next 0.1
 degrees, as for the [OGN requests](#ogn-requests).
 
+Another request returns the record of one glider with all its positions of today and their
+altitudes, about one for each second. The shell makes a flight track from it:
+
+- A time of more than 20 seconds between two positions is a gap, as in the [trails](#trails). Many
+  records have gaps of more than 10 minutes.
+- The shell omits positions on an almost straight line with a constant speed and climb. The track
+  stays within 10 m of each omitted position and of its altitude. Thus a long flight has about 6,000
+  positions instead of 30,000, and its circles stay round.
+
+The shell keeps the last track for 5 minutes, so that the pilot can open the same details again
+without another request. A record needs up to 0.4 MB of mobile data.
+
 The shell sends no request during a [replay](replay.md), and no request for a glider while the
-[network state](../architecture.md#network-state) is unavailable. A request has a 10-second timeout.
-The limits are 1 MiB for the decompressed list of gliders and 128 KiB for a profile picture. The shell
-logs a failure as a warning, without the box and without data of a pilot.
+[network state](../architecture.md#network-state) is unavailable. A request has a 10-second timeout,
+and 30 seconds for a record. The limits are 1 MiB for the decompressed list of gliders, 8 MiB for a
+record, and 128 KiB for a profile picture. The shell logs a failure as a warning, without the box, the
+address of the glider, and data of a pilot.
 
 ## Freshness
 

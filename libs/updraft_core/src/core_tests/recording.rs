@@ -303,11 +303,7 @@ fn waypoint(name: &str, latitude_degrees: f64) -> NavigationTarget {
 fn new_flight_resets_task_progress() {
     let mut core = Core::new(SettingsSnapshot::default());
     for (name, latitude_degrees) in [("Start", 50.0), ("Finish", 51.0)] {
-        let target = waypoint(name, latitude_degrees);
-        assert_ok!(
-            core.apply(ChangeTask(TaskCommand::Add { target }), at(0))
-                .response
-        );
+        add_task_point(&mut core, waypoint(name, latitude_degrees), at(0));
     }
     assert_ok!(
         core.apply(ChangeTask(TaskCommand::Select { id: 0 }), at(0))
@@ -480,8 +476,10 @@ fn route_change_after_restore_derives_task_progress_from_restored_and_live_sampl
     restore_route(&mut core, &route);
     core.apply(utc_fix(UTC + 120_000, 50.195), at(1_000));
     core.apply(utc_fix(UTC + 121_000, 50.2), at(2_000));
-    let remove = ChangeTask(TaskCommand::Remove { id: 1 });
-    assert_ok!(core.apply(remove, at(3_000)).response);
+    let mut points = core.task.route().points.clone();
+    points.remove(1);
+    let change = ChangeTask(TaskCommand::SetPoints { points });
+    assert_ok!(core.apply(change, at(3_000)).response);
     let task = core.task.snapshot();
     insta::assert_debug_snapshot!((task.target, task.progress));
 }

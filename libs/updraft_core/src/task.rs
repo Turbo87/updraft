@@ -91,16 +91,6 @@ struct PositionReport {
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(tag = "type", rename_all = "camelCase")]
 pub enum TaskCommand {
-    Add {
-        target: NavigationTarget,
-    },
-    Move {
-        id: u32,
-        index: usize,
-    },
-    Remove {
-        id: u32,
-    },
     /// Replaces all points of the task.
     ///
     /// A point with a new ID is a new point. The sender takes the ID from [`Task::next_id`] upwards.
@@ -185,40 +175,15 @@ impl TaskState {
     ///
     /// # Errors
     ///
-    /// Returns an error when [`Task::push()`] rejects a point, when the point or the position does not
-    /// exist, or when the pilot selects a point of a task with fewer than two points. The task then
-    /// does not change.
+    /// Returns an error when [`Task::push()`] rejects a point, when the selected point does not exist,
+    /// or when the pilot selects a point of a task with fewer than two points. The task then does not
+    /// change.
     pub fn change(
         &mut self,
         command: TaskCommand,
         utc: Option<UtcInstant>,
     ) -> Result<(), &'static str> {
-        let selected = self.selected();
-        let before = self.route.points.clone();
         match command {
-            TaskCommand::Add { target } => {
-                Self::validate_waypoint(&target)?;
-                let id = self.route.next_id;
-                self.route.next_id = id.checked_add(1).ok_or("Task point IDs exhausted")?;
-                self.route.points.push(TaskPoint { id, target });
-                self.route.changed_at = utc;
-            }
-            TaskCommand::Move { id, index } => {
-                if index >= self.route.points.len() {
-                    return Err("Invalid task point position");
-                }
-                let old = self.index(id)?;
-                let point = self.route.points.remove(old);
-                self.route.points.insert(index, point);
-                if index != old {
-                    self.route.changed_at = utc;
-                }
-            }
-            TaskCommand::Remove { id } => {
-                let index = self.index(id)?;
-                self.route.points.remove(index);
-                self.route.changed_at = utc;
-            }
             TaskCommand::SetPoints { points } => {
                 let mut route = Task {
                     points: Vec::with_capacity(points.len()),
@@ -229,7 +194,7 @@ impl TaskState {
                     route.push(point)?;
                 }
                 if route.points != self.route.points {
-                    self.route = route;
+                    self.replace_route(route);
                 }
             }
             TaskCommand::Select { id } => {
@@ -238,15 +203,20 @@ impl TaskState {
                     return Err("A task needs two points");
                 }
                 self.target = Some(id);
-                return Ok(());
             }
-            TaskCommand::Stop => self.route = Task::default(),
+            TaskCommand::Stop => self.replace_route(Task::default()),
         }
+        Ok(())
+    }
+
+    /// Replaces the route and derives the progress. A target that the pilot selected stays.
+    fn replace_route(&mut self, route: Task) {
+        let selected = self.selected();
+        let before = std::mem::replace(&mut self.route, route).points;
         self.derive_progress();
         if let Some(id) = selected.and_then(|id| self.selected_after_edit(id, &before)) {
             self.target = Some(id);
         }
-        Ok(())
     }
 
     /// Returns the target after an edit of the points `before`, or `None` when it is the first

@@ -165,16 +165,16 @@ mod tests {
             .invoke_handler(tauri::generate_handler![change_task, save_task])
             .build(tauri::test::mock_context(tauri::test::noop_assets()))
             .unwrap();
-        for name in ["Start", "Finish"] {
-            assert_eq!(
-                assert_ok!(invoke(
-                    &app,
-                    "change_task",
-                    json!({"command":{"type":"add","target":{"type":"waypoint","name":name,"latitudeDegrees":50.,"longitudeDegrees":6.,"elevationMeters":100.}}})
-                )),
-                json!(true)
-            );
-        }
+        let point = |id, name| json!({"id":id,"target":{"type":"waypoint","name":name,"latitudeDegrees":50.,"longitudeDegrees":6.,"elevationMeters":100.}});
+        let points = [point(0, "Start"), point(1, "Finish")];
+        assert_eq!(
+            assert_ok!(invoke(
+                &app,
+                "change_task",
+                json!({"command":{"type":"setPoints","points":points}})
+            )),
+            json!(true)
+        );
         assert_eq!(
             assert_ok!(invoke(
                 &app,
@@ -187,11 +187,7 @@ mod tests {
         let mut saved: serde_json::Value = assert_ok!(serde_json::from_str(&saved));
         let changed_at = saved.as_object_mut().and_then(|it| it.remove("changedAt"));
         assert_some!(changed_at.and_then(|it| it.as_i64()));
-        let point = |id, name| json!({"id":id,"target":{"type":"waypoint","name":name,"latitudeDegrees":50.,"longitudeDegrees":6.,"elevationMeters":100.}});
-        assert_eq!(
-            saved,
-            json!({"points":[point(0, "Start"), point(1, "Finish")],"nextId":2})
-        );
+        assert_eq!(saved, json!({"points":points,"nextId":2}));
         claims::assert_some_eq!(
             app.state::<crate::navigation::NavigationFile>().load(),
             updraft_core::NavigationTarget::Task
@@ -213,7 +209,7 @@ mod tests {
             assert_ok!(invoke(
                 &app,
                 "change_task",
-                json!({"command":{"type":"add","target":{"type":"waypoint","name":"Extra","latitudeDegrees":51.,"longitudeDegrees":6.,"elevationMeters":100.}}})
+                json!({"command":{"type":"setPoints","points":[point(0, "Extra")]}})
             )),
             json!(false)
         );
@@ -272,13 +268,16 @@ mod tests {
         file.start(handle.clone(), navigation);
         assert_ok!(
             handle
-                .send(ChangeTask(TaskCommand::Add {
-                    target: updraft_core::NavigationTarget::Waypoint {
-                        name: "Start".into(),
-                        latitude_degrees: 50.,
-                        longitude_degrees: 6.,
-                        elevation_meters: 100.
-                    }
+                .send(ChangeTask(TaskCommand::SetPoints {
+                    points: vec![updraft_core::TaskPoint {
+                        id: 0,
+                        target: updraft_core::NavigationTarget::Waypoint {
+                            name: "Start".into(),
+                            latitude_degrees: 50.,
+                            longitude_degrees: 6.,
+                            elevation_meters: 100.
+                        }
+                    }]
                 }))
                 .await
         )

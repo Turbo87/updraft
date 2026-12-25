@@ -848,7 +848,7 @@ async fn task_and_targets_of_a_replay_are_not_saved() {
     for (command, arguments) in [
         (
             "change_task",
-            json!({ "command": { "type": "add", "target": target } }),
+            json!({ "command": { "type": "setPoints", "points": [{ "id": 0, "target": target }] } }),
         ),
         ("save_task", json!({})),
         ("set_navigation_target", json!({ "target": target })),
@@ -999,10 +999,13 @@ async fn assert_seek_gives_the_state_of_the_playback(file_name: &str, flight: &[
             "elevationMeters": 200.,
         })
     };
-    for (name, latitude) in [("Start", 50.8), ("Turn", 50.9), ("Finish", 51.)] {
-        let command = json!({ "type": "add", "target": waypoint(name, latitude) });
-        assert_ok!(app.in_mode(0, "change_task", json!({ "command": command })));
-    }
+    let points = [
+        json!({ "id": 0, "target": waypoint("Start", 50.8) }),
+        json!({ "id": 1, "target": waypoint("Turn", 50.9) }),
+        json!({ "id": 2, "target": waypoint("Finish", 51.) }),
+    ];
+    let command = json!({ "type": "setPoints", "points": points });
+    assert_ok!(app.in_mode(0, "change_task", json!({ "command": command })));
     let select = json!({ "type": "select", "id": 1 });
     assert_ok!(app.in_mode(0, "change_task", json!({ "command": select })));
     let position =

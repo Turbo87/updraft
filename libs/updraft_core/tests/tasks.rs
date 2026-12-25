@@ -19,28 +19,12 @@ fn waypoint(name: &str) -> NavigationTarget {
 fn a_task_can_be_edited_selected_and_pinned_independently_of_goto() {
     let mut core = Core::new(SettingsSnapshot::default());
     let at = Timestamp::default();
-    assert_ok!(
-        core.apply(
-            ChangeTask(TaskCommand::Add {
-                target: waypoint("Start")
-            }),
-            at
-        )
-        .response
-    );
+    add(&mut core, waypoint("Start"));
     assert_err!(
         core.apply(ChangeTask(TaskCommand::Select { id: 0 }), at)
             .response
     );
-    assert_ok!(
-        core.apply(
-            ChangeTask(TaskCommand::Add {
-                target: waypoint("Finish")
-            }),
-            at
-        )
-        .response
-    );
+    add(&mut core, waypoint("Finish"));
     assert_ok!(
         core.apply(ChangeTask(TaskCommand::Select { id: 1 }), at)
             .response
@@ -63,18 +47,42 @@ fn a_task_can_be_edited_selected_and_pinned_independently_of_goto() {
     assert_eq!(core.apply(GetTask, at).response, PublishedTask::default());
 }
 
-/// Adds waypoints at the given latitudes and longitudes as a task.
+fn waypoint_at(latitude_degrees: f64, longitude_degrees: f64) -> NavigationTarget {
+    NavigationTarget::Waypoint {
+        name: "Point".into(),
+        latitude_degrees,
+        longitude_degrees,
+        elevation_meters: 0.,
+    }
+}
+
+/// Adds `target` as the last point of the task.
+fn add(core: &mut Core, target: NavigationTarget) {
+    let route = task(core).route;
+    let mut points = route.points;
+    let id = route.next_id;
+    points.push(TaskPoint { id, target });
+    change(core, TaskCommand::SetPoints { points });
+}
+
+/// Returns the points of the task with the given IDs, in the order of the IDs.
+fn points(core: &mut Core, ids: &[u32]) -> Vec<TaskPoint> {
+    let points = task(core).route.points;
+    let find = |id: &u32| points.iter().find(|point| point.id == *id).cloned();
+    ids.iter().map(|id| assert_some!(find(id))).collect()
+}
+
+/// Keeps only the points with the given IDs, in the order of the IDs.
+fn set_points(core: &mut Core, ids: &[u32]) {
+    let points = points(core, ids);
+    change(core, TaskCommand::SetPoints { points });
+}
+
+/// Returns a core with a task through the given latitudes and longitudes.
 fn route_through(points: &[(f64, f64)]) -> Core {
     let mut core = Core::new(SettingsSnapshot::default());
     for &(latitude_degrees, longitude_degrees) in points {
-        let target = NavigationTarget::Waypoint {
-            name: "Point".into(),
-            latitude_degrees,
-            longitude_degrees,
-            elevation_meters: 0.,
-        };
-        let add = ChangeTask(TaskCommand::Add { target });
-        assert_ok!(core.apply(add, Timestamp::default()).response);
+        add(&mut core, waypoint_at(latitude_degrees, longitude_degrees));
     }
     core
 }
@@ -332,19 +340,8 @@ fn a_route_edit_derives_progress_again_from_the_recorded_fixes() {
     fix(&mut core, 0., 1000);
     fix(&mut core, 0.006, 2000);
     fix(&mut core, 0.026, 3000);
-    let target = NavigationTarget::Waypoint {
-        name: "Turn".into(),
-        latitude_degrees: 0.,
-        longitude_degrees: 0.02,
-        elevation_meters: 0.,
-    };
-    let at = Timestamp::from_millis(3000);
-    assert_ok!(
-        core.apply(ChangeTask(TaskCommand::Add { target }), at)
-            .response
-    );
-    let move_up = ChangeTask(TaskCommand::Move { id: 2, index: 1 });
-    assert_ok!(core.apply(move_up, at).response);
+    add(&mut core, waypoint_at(0., 0.02));
+    set_points(&mut core, &[0, 2, 1]);
     let task = task(&mut core);
     assert_some_eq!(task.target, 1);
     assert_eq!(
@@ -355,17 +352,6 @@ fn a_route_edit_derives_progress_again_from_the_recorded_fixes() {
             finish: None,
         }
     );
-}
-
-/// Adds a waypoint on the equator as the last point.
-fn add(core: &mut Core, longitude_degrees: f64) {
-    let target = NavigationTarget::Waypoint {
-        name: "Added".into(),
-        latitude_degrees: 0.,
-        longitude_degrees,
-        elevation_meters: 0.,
-    };
-    change(core, TaskCommand::Add { target });
 }
 
 /// Returns [`route()`] after an exit from the start toward the turnpoint.
@@ -380,9 +366,9 @@ fn started_route() -> Core {
 #[test]
 fn an_edit_before_the_start_targets_the_new_start() {
     let mut core = route();
-    change(&mut core, TaskCommand::Move { id: 2, index: 0 });
+    set_points(&mut core, &[2, 0, 1]);
     assert_some_eq!(task(&mut core).target, 2);
-    change(&mut core, TaskCommand::Remove { id: 2 });
+    set_points(&mut core, &[0, 1]);
     assert_some_eq!(task(&mut core).target, 0);
 }
 
@@ -390,29 +376,29 @@ fn an_edit_before_the_start_targets_the_new_start() {
 fn an_edit_before_the_start_keeps_a_selected_point_until_its_removal() {
     let mut core = route();
     change(&mut core, TaskCommand::Select { id: 1 });
-    change(&mut core, TaskCommand::Move { id: 1, index: 2 });
+    set_points(&mut core, &[0, 2, 1]);
     assert_some_eq!(task(&mut core).target, 1);
-    change(&mut core, TaskCommand::Remove { id: 1 });
+    set_points(&mut core, &[0, 2]);
     assert_some_eq!(task(&mut core).target, 0);
 }
 
 #[test]
 fn an_edit_after_the_start_targets_the_first_unreached_point() {
     let mut core = started_route();
-    add(&mut core, 0.06);
+    add(&mut core, waypoint_at(0., 0.06));
     assert_some_eq!(task(&mut core).target, 1);
-    change(&mut core, TaskCommand::Move { id: 3, index: 1 });
+    set_points(&mut core, &[0, 3, 1, 2]);
     assert_some_eq!(task(&mut core).target, 3);
-    change(&mut core, TaskCommand::Remove { id: 3 });
+    set_points(&mut core, &[0, 1, 2]);
     assert_some_eq!(task(&mut core).target, 1);
 }
 
 #[test]
 fn a_new_start_that_the_glider_did_not_leave_is_the_target() {
     let mut core = started_route();
-    add(&mut core, 0.06);
-    change(&mut core, TaskCommand::Move { id: 3, index: 0 });
-    change(&mut core, TaskCommand::Remove { id: 0 });
+    add(&mut core, waypoint_at(0., 0.06));
+    set_points(&mut core, &[3, 0, 1, 2]);
+    set_points(&mut core, &[3, 1, 2]);
     let task = task(&mut core);
     assert_eq!(task.progress, TaskProgress::default());
     assert_some_eq!(task.target, 3);
@@ -422,20 +408,20 @@ fn a_new_start_that_the_glider_did_not_leave_is_the_target() {
 fn an_edit_after_the_start_keeps_a_selected_point() {
     let mut core = started_route();
     change(&mut core, TaskCommand::Select { id: 2 });
-    add(&mut core, 0.06);
+    add(&mut core, waypoint_at(0., 0.06));
     assert_some_eq!(task(&mut core).target, 2);
-    change(&mut core, TaskCommand::Move { id: 2, index: 3 });
+    set_points(&mut core, &[0, 1, 3, 2]);
     assert_some_eq!(task(&mut core).target, 2);
 }
 
 #[test]
 fn removing_a_selected_point_after_the_start_targets_the_following_one() {
     let mut core = started_route();
-    add(&mut core, 0.06);
+    add(&mut core, waypoint_at(0., 0.06));
     change(&mut core, TaskCommand::Select { id: 2 });
-    change(&mut core, TaskCommand::Remove { id: 2 });
+    set_points(&mut core, &[0, 1, 3]);
     assert_some_eq!(task(&mut core).target, 3);
-    change(&mut core, TaskCommand::Remove { id: 3 });
+    set_points(&mut core, &[0, 1]);
     assert_some_eq!(task(&mut core).target, 1);
 }
 
@@ -447,7 +433,7 @@ fn removing_a_missed_point_does_not_target_a_point_that_then_counts() {
     fix(&mut core, 0.04, 3000);
     fix(&mut core, 0.05, 4000);
     assert_some_eq!(task(&mut core).target, 1);
-    change(&mut core, TaskCommand::Remove { id: 1 });
+    set_points(&mut core, &[0, 2, 3]);
     let task = task(&mut core);
     assert_eq!(task.progress.reached, 2);
     assert_some_eq!(task.target, 3);
@@ -462,7 +448,7 @@ fn removing_a_selected_point_skips_a_following_point_that_then_counts() {
     position_fix(&mut core, 0.02, 0.02, 4000);
     assert_eq!(task(&mut core).progress.reached, 2);
     change(&mut core, TaskCommand::Select { id: 1 });
-    change(&mut core, TaskCommand::Remove { id: 1 });
+    set_points(&mut core, &[0, 2, 3]);
     let task = task(&mut core);
     assert_eq!(task.progress.reached, 2);
     assert_some_eq!(task.target, 3);
@@ -474,7 +460,7 @@ fn a_point_that_the_pilot_adds_after_the_finish_is_the_target() {
     fix(&mut core, 0.02, 3000);
     fix(&mut core, 0.04, 4000);
     assert_none!(task(&mut core).target);
-    add(&mut core, 0.06);
+    add(&mut core, waypoint_at(0., 0.06));
     let task = task(&mut core);
     assert_none!(task.progress.finish);
     assert_some_eq!(task.target, 3);
@@ -484,8 +470,8 @@ fn a_point_that_the_pilot_adds_after_the_finish_is_the_target() {
 fn an_edit_that_leaves_one_point_clears_the_target() {
     let mut core = route();
     change(&mut core, TaskCommand::Select { id: 2 });
-    change(&mut core, TaskCommand::Remove { id: 1 });
-    change(&mut core, TaskCommand::Remove { id: 0 });
+    set_points(&mut core, &[0, 2]);
+    set_points(&mut core, &[2]);
     let task = task(&mut core);
     assert_eq!(task.route.points.len(), 1);
     assert_none!(task.target);
@@ -539,27 +525,23 @@ fn only_a_changed_route_gets_the_time_of_the_device_clock() {
     let mut core = Core::new(SettingsSnapshot::default());
     let tick = UtcTick::new(UtcInstant::from_unix_milliseconds(1_000_000));
     core.apply(tick, Timestamp::default());
-    let add = |name| TaskCommand::Add {
-        target: waypoint(name),
-    };
-    let point = |id, name| TaskPoint {
+    let [a, b, c] = [(0, "A"), (1, "B"), (1, "C")].map(|(id, name)| TaskPoint {
         id,
         target: waypoint(name),
-    };
-    let set_points = |points: &[TaskPoint]| TaskCommand::SetPoints {
-        points: points.to_vec(),
+    });
+    let set_points = |points: &[&TaskPoint]| TaskCommand::SetPoints {
+        points: points.iter().copied().cloned().collect(),
     };
 
     for (millis, command, expected) in [
-        (100, add("A"), Some(1_000_100)),
-        (200, add("B"), Some(1_000_200)),
+        (100, set_points(&[&a]), Some(1_000_100)),
+        (200, set_points(&[&a, &b]), Some(1_000_200)),
         (300, TaskCommand::Select { id: 1 }, Some(1_000_200)),
-        (400, TaskCommand::Move { id: 1, index: 1 }, Some(1_000_200)),
-        (500, TaskCommand::Move { id: 1, index: 0 }, Some(1_000_500)),
-        (600, TaskCommand::Remove { id: 0 }, Some(1_000_600)),
-        (700, set_points(&[point(1, "B")]), Some(1_000_600)),
-        (800, set_points(&[point(1, "C")]), Some(1_000_800)),
-        (900, TaskCommand::Stop, None),
+        (400, set_points(&[&a, &b]), Some(1_000_200)),
+        (500, set_points(&[&b, &a]), Some(1_000_500)),
+        (600, set_points(&[&b]), Some(1_000_600)),
+        (700, set_points(&[&c]), Some(1_000_700)),
+        (800, TaskCommand::Stop, None),
     ] {
         let change = ChangeTask(command.clone());
         assert_ok!(core.apply(change, Timestamp::from_millis(millis)).response);
@@ -578,25 +560,18 @@ fn rejected_change_keeps_the_time_of_the_route() {
     let tick = UtcTick::new(UtcInstant::from_unix_milliseconds(2_000));
     core.apply(tick, Timestamp::default());
 
+    let points = vec![TaskPoint {
+        id: 0,
+        target: NavigationTarget::Task,
+    }];
     for command in [
-        TaskCommand::Move { id: 0, index: 3 },
-        TaskCommand::Move { id: 9, index: 0 },
-        TaskCommand::Remove { id: 9 },
-        TaskCommand::Add {
-            target: NavigationTarget::Task,
-        },
+        TaskCommand::Select { id: 9 },
+        TaskCommand::SetPoints { points },
     ] {
         let change = ChangeTask(command);
         assert_err!(core.apply(change, Timestamp::default()).response);
         assert_some_eq!(changed_at(&mut core), 1_000);
     }
-}
-
-/// Returns the points of the task with the given IDs, in the order of the IDs.
-fn points(core: &mut Core, ids: &[u32]) -> Vec<TaskPoint> {
-    let points = task(core).route.points;
-    let find = |id: &u32| points.iter().find(|point| point.id == *id).cloned();
-    ids.iter().map(|id| assert_some!(find(id))).collect()
 }
 
 #[test]
@@ -622,19 +597,17 @@ fn new_points_replace_the_route() {
 #[test]
 fn removing_the_selected_and_the_following_point_targets_the_next_one() {
     let mut core = started_route();
-    add(&mut core, 0.06);
-    add(&mut core, 0.08);
+    add(&mut core, waypoint_at(0., 0.06));
+    add(&mut core, waypoint_at(0., 0.08));
     change(&mut core, TaskCommand::Select { id: 2 });
-    let points = points(&mut core, &[0, 1, 4]);
-    change(&mut core, TaskCommand::SetPoints { points });
+    set_points(&mut core, &[0, 1, 4]);
     assert_some_eq!(task(&mut core).target, 4);
 }
 
 #[test]
 fn new_points_keep_the_next_id_above_the_removed_points() {
     let mut core = route();
-    let points = points(&mut core, &[0, 1]);
-    change(&mut core, TaskCommand::SetPoints { points });
+    set_points(&mut core, &[0, 1]);
     assert_eq!(task(&mut core).route.next_id, 3);
 }
 
@@ -665,7 +638,7 @@ fn change_without_a_device_clock_removes_the_old_time() {
     };
     core.apply(RestoreTask(route), Timestamp::default());
 
-    change(&mut core, TaskCommand::Remove { id: 0 });
+    set_points(&mut core, &[1, 2]);
     assert_none!(changed_at(&mut core));
 }
 
@@ -741,12 +714,9 @@ fn selecting_a_moved_point_navigates_to_the_task_without_a_recent_target() {
     let mut core = Core::new(SettingsSnapshot::default());
     let at = Timestamp::default();
     for name in ["Start", "Turn", "Finish"] {
-        let target = waypoint(name);
-        let add = ChangeTask(TaskCommand::Add { target });
-        assert_ok!(core.apply(add, at).response);
+        add(&mut core, waypoint(name));
     }
-    let move_up = ChangeTask(TaskCommand::Move { id: 2, index: 1 });
-    assert_ok!(core.apply(move_up, at).response);
+    set_points(&mut core, &[0, 2, 1]);
     let task = core.apply(GetTask, at).response;
     let ids = task
         .route
@@ -785,12 +755,11 @@ fn stopping_a_task_clears_only_task_navigation() {
 fn removing_points_stops_task_navigation_below_two_points() {
     let mut core = route();
     change(&mut core, TaskCommand::Select { id: 0 });
-    change(&mut core, TaskCommand::Remove { id: 2 });
+    set_points(&mut core, &[0, 1]);
     assert_some_eq!(navigation_target(&mut core), NavigationTarget::Task);
-    change(&mut core, TaskCommand::Remove { id: 1 });
+    set_points(&mut core, &[0]);
     assert_none!(navigation_target(&mut core));
-    let target = waypoint("Finish");
-    change(&mut core, TaskCommand::Add { target });
+    add(&mut core, waypoint("Finish"));
     assert_none!(navigation_target(&mut core));
 }
 
@@ -814,8 +783,8 @@ fn a_route_below_two_points_keeps_a_separate_goto() {
     let mut core = route();
     let goto = SetNavigationTarget(Some(waypoint("Elsewhere")));
     assert_ok!(core.apply(goto, Timestamp::default()).response);
-    change(&mut core, TaskCommand::Remove { id: 2 });
-    change(&mut core, TaskCommand::Remove { id: 1 });
+    set_points(&mut core, &[0, 1]);
+    set_points(&mut core, &[0]);
     assert_some_eq!(navigation_target(&mut core), waypoint("Elsewhere"));
     let restore = RestoreTask(Task::default());
     core.apply(restore, Timestamp::default());
@@ -841,9 +810,8 @@ fn a_task_pin_stays_when_the_route_drops_below_two_points() {
         (pin.primary, pin.navigation.guidance.is_some())
     };
     assert_eq!(task_pin(&core), (true, true));
-    change(&mut core, TaskCommand::Remove { id: 1 });
+    set_points(&mut core, &[0]);
     assert_eq!(task_pin(&core), (false, false));
-    let target = waypoint("Finish");
-    change(&mut core, TaskCommand::Add { target });
+    add(&mut core, waypoint("Finish"));
     assert_eq!(task_pin(&core), (false, true));
 }

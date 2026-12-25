@@ -1,28 +1,30 @@
 use super::support::core_with_external_device;
 use claims::assert_ok;
 use updraft_core::{
-    Bytes, ChangeTask, Effect, NavigationTarget, SetNavigationTarget, TaskCommand, Timestamp, Topic,
+    Bytes, ChangeTask, Core, Effect, NavigationTarget, SetNavigationTarget, TaskCommand, TaskPoint,
+    Timestamp, Topic,
 };
+
+/// Sets a task with a start, a turnpoint, and a finish on the equator.
+fn set_task(core: &mut Core) {
+    let points = [(0, 0.), (1, 0.02), (2, 0.04)].map(|(id, longitude_degrees)| TaskPoint {
+        id,
+        target: NavigationTarget::Waypoint {
+            name: "Point".into(),
+            latitude_degrees: 0.,
+            longitude_degrees,
+            elevation_meters: 0.,
+        },
+    });
+    let points = points.into();
+    let change = ChangeTask(TaskCommand::SetPoints { points });
+    assert_ok!(core.apply(change, Timestamp::default()).response);
+}
 
 #[test]
 fn replayed_nmea_positions_advance_the_task_while_a_goto_remains_selected() {
     let (mut core, device_id) = core_with_external_device();
-    for (name, longitude_degrees) in [("Start", 0.), ("Turn", 0.02), ("Finish", 0.04)] {
-        assert_ok!(
-            core.apply(
-                ChangeTask(TaskCommand::Add {
-                    target: NavigationTarget::Waypoint {
-                        name: name.into(),
-                        latitude_degrees: 0.,
-                        longitude_degrees,
-                        elevation_meters: 0.
-                    }
-                }),
-                Timestamp::default()
-            )
-            .response
-        );
-    }
+    set_task(&mut core);
     assert_ok!(
         core.apply(
             ChangeTask(TaskCommand::Select { id: 0 }),
@@ -92,22 +94,7 @@ fn batched_gga_reports_cross_midnight() {
 
 fn check_batched_positions(gga: bool, start_seconds: usize) {
     let (mut core, device_id) = core_with_external_device();
-    for longitude_degrees in [0., 0.02, 0.04] {
-        assert_ok!(
-            core.apply(
-                ChangeTask(TaskCommand::Add {
-                    target: NavigationTarget::Waypoint {
-                        name: "Point".into(),
-                        latitude_degrees: 0.,
-                        longitude_degrees,
-                        elevation_meters: 0.
-                    }
-                }),
-                Timestamp::default()
-            )
-            .response
-        );
-    }
+    set_task(&mut core);
     assert_ok!(
         core.apply(
             ChangeTask(TaskCommand::Select { id: 0 }),

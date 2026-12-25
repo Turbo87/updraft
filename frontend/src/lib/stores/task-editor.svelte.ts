@@ -6,7 +6,9 @@ import type { TaskPoint } from '#lib/protocol/generated/TaskPoint.js';
 import type { Topic } from '#lib/protocol/generated/Topic.js';
 import type { NavigationStore } from './navigation.svelte';
 
-export type TaskChange = 'add' | 'remove' | 'move' | 'reverse' | 'stop';
+import { targetsMatch } from '#lib/navigation-target.js';
+
+export type TaskChange = 'add' | 'replace' | 'remove' | 'move' | 'reverse' | 'stop';
 /** A change of the task, with the points that the undo or the redo of this change brings back. */
 type Step = { change: TaskChange; points: TaskPoint[] };
 /** The steps that the pilot can undo and redo. The next one is the last of each list. */
@@ -99,6 +101,12 @@ export class TaskEditor {
   add(target: NavigationTarget): void {
     let { points, nextId } = this.#task;
     this.#edit('add', [...points, { id: nextId, target }], nextId + 1);
+  }
+
+  /** Gives a point another waypoint. The point keeps its ID and its place in the order. */
+  replace({ id }: TaskPoint, target: NavigationTarget): void {
+    let replaced = (point: TaskPoint) => (point.id === id ? { id, target } : point);
+    this.#edit('replace', this.#task.points.map(replaced));
   }
 
   /** Moves a point to `index`, which counts from 0 in the points after the move. */
@@ -244,7 +252,12 @@ export class TaskEditor {
   #isPublished(command: TaskCommand): boolean {
     let { points } = this.navigation.task;
     if (command.type !== 'setPoints') return true;
-    let isSame = (point: TaskPoint, index: number) => point.id === points[index]?.id;
-    return command.points.length === points.length && command.points.every(isSame);
+    if (command.points.length !== points.length) return false;
+    // `targetsMatch()` has a tolerance. A coordinate can get a rounding error on its way through the
+    // core, and an exact comparison would then stop the queue.
+    return command.points.every(
+      ({ id, target }, index) =>
+        id === points[index].id && targetsMatch(target, points[index].target),
+    );
   }
 }

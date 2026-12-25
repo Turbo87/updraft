@@ -29,6 +29,7 @@ the left, and undo and redo at the right. A short message between them names eac
   const MESSAGE_TIME = 3000;
   const CHANGE_TEXTS: Record<TaskChange, () => string> = {
     add: m.task_point_added,
+    replace: m.task_point_replaced,
     remove: m.task_point_removed,
     move: m.task_order_changed,
     reverse: m.task_reversed,

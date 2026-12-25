@@ -943,6 +943,7 @@
   "task_undo": "Undo",
   "task_redo": "Redo",
   "task_point_added": "Point added",
+  "task_point_replaced": "Point replaced",
   "task_point_removed": "Point removed",
   "task_order_changed": "Order changed",
   "task_reversed": "Direction reversed",

@@ -943,6 +943,7 @@
   "task_undo": "Rückgängig",
   "task_redo": "Wiederholen",
   "task_point_added": "Punkt hinzugefügt",
+  "task_point_replaced": "Punkt ersetzt",
   "task_point_removed": "Punkt entfernt",
   "task_order_changed": "Reihenfolge geändert",
   "task_reversed": "Richtung umgekehrt",

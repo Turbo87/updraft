@@ -35,6 +35,7 @@ fn target(value: u32) -> TrafficTarget {
         id: TrafficTargetId::new(TrafficTargetIdType::Address, value),
         position: GeoLatLon::from_degrees(50.823, 6.186),
         altitude_msl: Some(MslAltitude::new(Length::from_meters(200.0))),
+        altitude_source: None,
         traffic_type: TrafficType::Glider,
         track: Some(Angle::from_degrees(180.0)),
         alarm_level: TrafficAlarmLevel::None,
@@ -328,6 +329,7 @@ fn projects_ordered_and_mutually_exclusive_traffic_deltas() {
         position_epoch: None,
         position_observed_at: Timestamp::default(),
         position_delay: Duration::ZERO,
+        altitude_source_changes: 0,
         ogn_utc: None,
         old_minutes: None,
     };

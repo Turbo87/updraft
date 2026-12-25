@@ -13,6 +13,7 @@ expression: "upserts[0]"
     "longitudeDegrees": 7.0
   },
   "altitudeMslMeters": 1200.0,
+  "altitudeSourceChanges": 0,
   "climb": {
     "average20s": 1.5,
     "average30s": 1.5,

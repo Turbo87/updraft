@@ -197,6 +197,22 @@ fn ogn_climb_is_reported_until_the_first_average_of_ogn_altitudes() {
 }
 
 #[test]
+fn counts_each_change_between_direct_and_ogn_altitudes() {
+    let (mut core, device_id) = core_with_direct_target();
+    core.apply(Bytes::new(device_id, PFLAA_A), at(1_000));
+    assert_eq!(target(&core).altitude_source_changes, 0);
+
+    receive(&mut core, 8, vec![report(6, 1_200.)]);
+    assert_eq!(target(&core).altitude_source_changes, 1);
+    receive(&mut core, 11, vec![report(10, 1_212.)]);
+    assert_eq!(target(&core).altitude_source_changes, 1);
+
+    core.apply(Bytes::new(device_id, GGA), at(12_000));
+    core.apply(Bytes::new(device_id, PFLAA_A), at(12_000));
+    assert_eq!(target(&core).altitude_source_changes, 2);
+}
+
+#[test]
 fn navigation_follows_an_ogn_target_and_uses_its_name_and_its_age() {
     let mut core = Core::new(SettingsSnapshot::default());
     let id = assert_ok!(TrafficTargetId::try_from("ABC123".to_owned()));

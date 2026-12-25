@@ -686,6 +686,7 @@ mod tests {
             },
             position: GeoLatLon::from_degrees(50.832, 6.189),
             altitude_msl: Some(MslAltitude::new(Length::from_meters(350.0))),
+            altitude_source: None,
             traffic_type: TrafficType::Glider,
             track: Some(Angle::from_degrees(90.0)),
             alarm_level: TrafficAlarmLevel::Low,

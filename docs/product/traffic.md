@@ -258,6 +258,12 @@ Each published target contains the age of its position at the time of the public
 also contains the time of its position on the monotonic clock of the core. This time changes
 only with a new position, so clients can tell a new position from a repeated publication.
 
+Each published target also counts the changes of its altitude source. The source changes
+between direct and OGN reports, to another reporting device, and to another ownship altitude.
+Such a change can move the altitude by a step, which is not a climb. While the ownship altitude
+is too old for the [climb estimates](#climb-estimates), each altitude of a direct target counts
+as a change, because the movement of the ownship makes it wrong.
+
 A newer report before removal replaces the stale target and clears the stale
 state. Tick inputs apply stale and removal transitions.
 
@@ -429,7 +435,9 @@ The trails are two pixels wide, without a halo. They are above the airspaces and
 trail. The map updates them once per second, and in a fast [replay](replay.md) up to 10 times per second. After a report, the end of a trail can thus be up
 to one second behind its symbol.
 
-The frontend collects the positions. After a restart of the frontend, the trails start again.
+The frontend collects the positions. It keeps the positions and the altitudes of the last 10
+minutes for the [altitude graph](#altitude-graph). After a restart of the frontend and after a seek
+in a replay, the trails and the graph start again.
 
 ## Open target on the map
 
@@ -505,10 +513,11 @@ the values of a glider can look like a low altitude. Screen readers get the leve
 
 Below the header, the traffic details show these parts:
 
-1. The frequency from the [published values](#names).
-2. The MSL altitude, the height above ground, and the climb, in the selected units.
-3. The receiver, FLARM or OGN, and the ID.
-4. The ["This is me" switch](#own-aircraft).
+1. The [altitude graph](#altitude-graph).
+2. The frequency from the [published values](#names).
+3. The MSL altitude, the height above ground, and the climb, in the selected units.
+4. The receiver, FLARM or OGN, and the ID.
+5. The ["This is me" switch](#own-aircraft).
 
 A value that is not known does not appear. The climb is the average climb with the shared
 climb averaging method, as on the map and in the results. Traffic types without a climb on
@@ -524,6 +533,40 @@ position of a target without contact. In a replay, the 10 seconds count on its o
 The frontend advances the age of a position between two updates, from the time at which the last
 update arrived. A replay uses its own clock for this, so the age follows the replay speed and stops
 during a pause. The age can then be up to 1 s wrong.
+
+## Altitude graph
+
+The graph in the traffic details shows the received altitudes of the last 10 minutes. A shorter
+history uses a window of 2 or 5 minutes. A target with fewer than two altitudes in this time has no
+graph.
+
+The line has the colors of the climbs in the map labels. The climb is the average from 13 seconds
+before to 13 seconds after each altitude, so that the color belongs to the slope of the line. If
+there is no other altitude in this time, the altitudes beside it give the climb. The colors do not
+use the climb averaging method. In the dark theme, the line is lighter. Traffic types without a
+climb on the map have a grey line.
+
+More than 20 seconds without an altitude are a gap, as in the [trails](#trails). A change of the
+altitude source is also a gap, because it can move the altitude by a step. A gap has a dotted line and
+no colored area below it. When two devices with different sources report the same target in turn, each
+altitude is a dot between two gaps, and there are no climb colors.
+
+The scale covers at least 200 m, because a smaller range would show the noise of level flight as
+climbs. Its lines have round values in the selected altitude unit. The scale stays the same while
+the altitudes fit in it and use at least half of it. A range below 200 m counts as 200 m for this.
+
+A thin line shows the altitude of the ownship for comparison. It appears when both aircraft
+together need at most 2 times the altitude range of the target, and it is hidden above 2.5 times this
+range. Otherwise, the line of the target would be too flat. The two limits prevent that the line
+blinks. A range of the target below 150 m counts as 150 m. The frontend collects the altitudes of the
+ownship itself, so the graph does not depend on the length of the own trail. This line starts when
+Updraft receives the first target. The label "You" is hidden when the last altitude of the ownship is
+more than 20 seconds old.
+
+The right edge is the current time. When the last position is 60 seconds old, the graph ends at the
+last contact instead, and shows the 10 minutes before it. Its right edge then shows the age, such as
+"12 min ago". From an age of 1 hour, the graph shows no other times. A target that leaves the traffic
+keeps its graph while the details are open.
 
 ## Database refresh
 

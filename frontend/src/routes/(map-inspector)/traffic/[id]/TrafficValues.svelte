@@ -11,7 +11,7 @@ The values of a traffic target in two columns. An unknown value has no cell.
   import { trafficClimb } from '#lib/map/traffic.js';
   import { m } from '#lib/paraglide/messages.js';
   import { formatSigned } from '#lib/quantity.js';
-  import { convertAltitude, convertVerticalSpeed } from '#lib/units.js';
+  import { convertVerticalSpeed, formatAltitude } from '#lib/units.js';
 
   type Props = {
     target: PublishedTrafficTarget;
@@ -34,7 +34,7 @@ The values of a traffic target in two columns. An unknown value has no cell.
     if (altitudeMslMeters === null) return undefined;
     return {
       label: old ? m.last_altitude_label() : m.altitude_label(),
-      text: formatAltitude(altitudeMslMeters),
+      text: formatAltitude(altitudeMslMeters, units.altitude),
       unit: `${units.altitude} MSL`,
     };
   });
@@ -44,7 +44,7 @@ The values of a traffic target in two columns. An unknown value has no cell.
     if (altitudeMslMeters === null || terrainElevation === null) return undefined;
     return {
       label: old ? m.last_height_above_ground_label() : m.height_above_ground_label(),
-      text: formatAltitude(altitudeMslMeters - terrainElevation),
+      text: formatAltitude(altitudeMslMeters - terrainElevation, units.altitude),
       unit: units.altitude,
     };
   });
@@ -60,11 +60,6 @@ The values of a traffic target in two columns. An unknown value has no cell.
   const values = $derived(
     [altitude, heightAboveGround, climb].filter((value) => value !== undefined),
   );
-
-  function formatAltitude(meters: number): string {
-    let text = `${Math.round(convertAltitude(meters, units.altitude))}`;
-    return text.replace('-', '−');
-  }
 </script>
 
 {#if values.length > 0}

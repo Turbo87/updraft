@@ -7,6 +7,7 @@
   import { TrafficStore } from '#lib/stores/traffic.svelte.js';
   import { trafficTarget } from '#lib/traffic.fixture.js';
   import preview from '../../../../../.storybook/preview';
+  import { altitudesFixture } from './altitude.fixture';
   import TrafficDetails from './TrafficDetails.svelte';
 
   const target = trafficTarget('DD1234', {
@@ -29,6 +30,20 @@
 
   function targetArgs(target: PublishedTrafficTarget) {
     return { id: target.id, traffic: createTrafficStore(target) };
+  }
+
+  /** Returns a store that received `target` for 10 minutes. */
+  function createFlightStore(): TrafficStore {
+    let end = target.positionTimeMilliseconds;
+    let targets = altitudesFixture(10, { end }).map(({ milliseconds, altitudeMeters }) => ({
+      ...target,
+      altitudeMslMeters: altitudeMeters,
+      positionTimeMilliseconds: milliseconds,
+    }));
+    let traffic = createTrafficStore(targets.at(-1)!);
+    traffic.clearTrails();
+    for (let target of targets) traffic.trails.apply({ type: 'snapshot', value: [target] }, 0);
+    return traffic;
   }
 
   /** Loses its target as soon as the details subscribe. */
@@ -60,14 +75,15 @@
       docs: {
         description: {
           component:
-            'The traffic details show the frequency, the values, the receiver, the ID, and the switch for the own aircraft. An unknown value has no cell. A stale or unavailable target has no climb, and its other values have the stale color. When the position is 60 seconds old, the labels say that the values are the last ones.',
+            'The traffic details show the altitude of the last 10 minutes, the frequency, the values, the receiver, the ID, and the switch for the own aircraft. An unknown value has no cell. A stale or unavailable target has no climb, and its other values have the stale color. When the position is 60 seconds old, the labels say that the values are the last ones.',
         },
       },
     },
   });
 </script>
 
-<Story name="All data" />
+<Story name="All data" args={{ traffic: createFlightStore() }} />
+<Story name="Without altitude history" />
 <Story
   name="Without data"
   args={targetArgs({ ...target, identity: {}, altitudeMslMeters: null, climb: undefined })}

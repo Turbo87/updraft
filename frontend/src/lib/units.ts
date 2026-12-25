@@ -20,6 +20,11 @@ export function convertAltitude(meters: number, unit: AltitudeUnit): number {
   }
 }
 
+/** Formats an altitude as a whole number in the selected unit, without the unit itself. */
+export function formatAltitude(meters: number, unit: AltitudeUnit): string {
+  return `${Math.round(convertAltitude(meters, unit))}`.replace('-', '−');
+}
+
 export function convertDistance(meters: number, unit: DistanceUnit): number {
   switch (unit) {
     case 'km':

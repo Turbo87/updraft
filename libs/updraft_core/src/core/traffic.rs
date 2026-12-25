@@ -6,7 +6,8 @@ use crate::connection::ExternalDeviceId;
 use crate::ownship::{SourceId, Timed};
 use crate::time::Timestamp;
 use crate::traffic::{
-    FlarmCorrection, TrafficChanges, TrafficMotion, target_from_pflaa, within_wind_range,
+    ClimbSource, FlarmCorrection, TrafficChanges, TrafficMotion, target_from_pflaa,
+    within_wind_range,
 };
 use updraft_nmea::Pflaa;
 
@@ -64,9 +65,9 @@ impl Core {
             return;
         };
         correction.align(&mut target);
-        let altitude_source = altitude_reference
+        target.altitude_source = altitude_reference
             .filter(|(altitude, _)| altitude.fresh(at).is_some())
-            .map(|(_, source)| (device_id, source));
+            .map(|(_, source)| ClimbSource::Direct(device_id, source));
         let velocity = pflaa
             .track
             .zip(pflaa.ground_speed)
@@ -84,8 +85,7 @@ impl Core {
                 .fresh(at)
                 .map(|_| (position_source, target.position)),
         };
-        self.traffic
-            .update_climb(&mut target, altitude_source, at, motion);
+        self.traffic.update_climb(&mut target, at, motion);
         self.traffic
             .observe(target, at, correction.position_reference, traffic_changes);
     }

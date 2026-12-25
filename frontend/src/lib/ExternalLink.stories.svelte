@@ -1,5 +1,5 @@
 <script module lang="ts">
-  import preview from '../../../.storybook/preview';
+  import preview from '../../.storybook/preview';
   import ExternalLink from './ExternalLink.svelte';
 
   const { Story } = preview.meta({

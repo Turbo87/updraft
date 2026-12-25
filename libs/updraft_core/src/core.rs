@@ -11,6 +11,7 @@ mod task;
 #[path = "core_tests/mod.rs"]
 mod tests;
 mod traffic;
+mod traffic_records;
 
 pub use aircraft::*;
 pub use external_devices::*;
@@ -21,6 +22,7 @@ pub use navigation::*;
 pub use recording::*;
 pub use settings::*;
 pub use task::*;
+pub use traffic_records::*;
 
 use crate::climb::Velocity;
 use crate::connection::{ConnectionState, ExternalDeviceId};
@@ -40,7 +42,9 @@ use crate::time::Timestamp;
 use crate::topic::{
     DerivedInstruments, Instruments, SolarPositionInstruments, SpeedInstrument, Topic,
 };
-use crate::traffic::{TrafficChanges, TrafficState, TrafficTargetId, TrafficUpdate};
+use crate::traffic::{
+    TrafficChanges, TrafficRecords, TrafficState, TrafficTargetId, TrafficUpdate,
+};
 use crate::{AircraftConfigurationId, AircraftId, AircraftProfiles, AirspaceState};
 use crate::{GlidePerformance, Qnh, ValuesOfTheDay};
 use crate::{Load, PilotId, Pilots, TakeoffMass};
@@ -101,6 +105,7 @@ pub struct Core {
     true_airspeed: DomainState<Speed>,
     sensor_fusion: SensorFusion,
     traffic: TrafficState,
+    traffic_records: TrafficRecords,
     flarmnet: Arc<FlarmnetDatabase>,
     terrain_elevation: Option<(crate::LatLon, f64)>,
     device_utc: Option<Timed<UtcInstant>>,
@@ -129,7 +134,8 @@ impl Core {
         let aircraft = AircraftProfiles::example(AircraftId(nil), AircraftConfigurationId(nil));
         let pilots = Pilots::new_installation(PilotId(nil));
         let airspace = AirspaceState::none_at_startup();
-        Self::with_stored_state(snapshot, aircraft, pilots, airspace)
+        let traffic_records = TrafficRecords::default();
+        Self::with_stored_state(snapshot, aircraft, pilots, traffic_records, airspace)
     }
 
     /// Creates the core with the state that the shell loaded.
@@ -137,6 +143,7 @@ impl Core {
         snapshot: SettingsSnapshot,
         aircraft: AircraftProfiles,
         pilots: Pilots,
+        traffic_records: TrafficRecords,
         airspace: AirspaceState,
     ) -> Self {
         let SettingsSnapshot {
@@ -186,6 +193,7 @@ impl Core {
             true_airspeed: DomainState::Unavailable,
             sensor_fusion: SensorFusion::default(),
             traffic: TrafficState::default(),
+            traffic_records,
             flarmnet: Arc::default(),
             terrain_elevation: None,
             device_utc: None,
@@ -383,6 +391,7 @@ impl Core {
             Topic::Airspace(self.airspace.status()),
             Topic::Waypoints(self.waypoints.status(self.waypoint_generation)),
             Topic::Traffic(TrafficUpdate::Snapshot(traffic)),
+            Topic::TrafficRecords(self.traffic_records.clone()),
             Topic::Trail(self.trail),
             Topic::TrailEngineRuns(self.trail_engine_runs()),
             Topic::Contest(self.contest.clone()),
@@ -919,8 +928,9 @@ impl Core {
 /// Returns a new core with the setup of this core and without its flight data.
 ///
 /// The setup is everything that the pilot chose or installed: the settings, the aircraft, the
-/// pilots, the values of the day, the installed data, the task route, and the targets. The new
-/// core has no external devices, and its time starts at zero. A running water dump continues.
+/// pilots, the traffic records, the values of the day, the installed data, the task route, and the
+/// targets. The new core has no external devices, and its time starts at zero. A running water
+/// dump continues.
 ///
 /// Both cores give the installed airspace and waypoints the same generations.
 #[derive(Clone, Debug)]
@@ -972,7 +982,9 @@ impl Core {
         };
         let aircraft = self.aircraft.clone();
         let airspace = self.airspace.clone();
-        let mut copy = Self::with_stored_state(settings, aircraft, self.pilots.clone(), airspace);
+        let pilots = self.pilots.clone();
+        let records = self.traffic_records.clone();
+        let mut copy = Self::with_stored_state(settings, aircraft, pilots, records, airspace);
         copy.glide_performance = self.glide_performance.clone();
         copy.load = self.load;
         copy.apply_glide_performance();

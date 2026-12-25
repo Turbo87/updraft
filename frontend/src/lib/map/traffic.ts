@@ -1,6 +1,7 @@
 import type * as GeoJSON from 'geojson';
 import type { ExpressionSpecification, GeoJSONSourceDiff } from 'maplibre-gl';
 import type { AltitudeUnit } from '#lib/protocol/generated/AltitudeUnit.js';
+import type { BuddyColor } from '#lib/protocol/generated/BuddyColor.js';
 import type { ClimbAverageMethod } from '#lib/protocol/generated/ClimbAverageMethod.js';
 import type { ClimbEstimates } from '#lib/protocol/generated/ClimbEstimates.js';
 import type { LatLon } from '#lib/protocol/generated/LatLon.js';
@@ -8,12 +9,14 @@ import type { PublishedTrafficTarget } from '#lib/protocol/generated/PublishedTr
 import type { RelativeAltitudeDistance } from '#lib/protocol/generated/RelativeAltitudeDistance.js';
 import type { TrafficAlarmLevel } from '#lib/protocol/generated/TrafficAlarmLevel.js';
 import type { TrafficDelta } from '#lib/protocol/generated/TrafficDelta.js';
+import type { TrafficRecords } from '#lib/protocol/generated/TrafficRecords.js';
 import type { TrafficType } from '#lib/protocol/generated/TrafficType.js';
 import type { VerticalSpeedUnit } from '#lib/protocol/generated/VerticalSpeedUnit.js';
 
 import { createExpression } from '@maplibre/maplibre-gl-style-spec';
 
 import { formatAge } from '#lib/age.js';
+import { BUDDY_COLORS, MUTED_BUDDY_COLORS } from '#lib/buddy-colors.js';
 import { calculateDistanceAndBearing } from '#lib/geographic-position.js';
 import { formatSigned } from '#lib/quantity.js';
 import { convertAltitude, convertVerticalSpeed } from '#lib/units.js';
@@ -36,6 +39,8 @@ export type TrafficFeatureProperties = {
   stale: boolean;
   old: boolean;
   trackDegrees: number | null;
+  /** The color of the ring around a buddy. */
+  buddyColor: BuddyColor | null;
   /** The parts of the label. Each part is empty without a value. */
   name: string;
   altitude: string;
@@ -142,6 +147,12 @@ export function hasImportantWarning({ alarmLevel }: PublishedTrafficTarget): boo
   return IMPORTANT_ALARM_LEVELS.includes(alarmLevel);
 }
 
+const IF_IMPORTANT_WARNING: ExpressionSpecification = [
+  'in',
+  ['get', 'alarmLevel'],
+  ['literal', IMPORTANT_ALARM_LEVELS],
+];
+
 /** The color of a traffic symbol, which shows only the warning level. */
 export const ALARM_LEVEL_COLOR: ExpressionSpecification = [
   'match',
@@ -189,23 +200,51 @@ export function trafficLabel(importantWarning: boolean): ExpressionSpecification
     climb,
     warningStyle,
   ];
-  let ifImportant: ExpressionSpecification = [
-    'in',
-    ['get', 'alarmLevel'],
-    ['literal', IMPORTANT_ALARM_LEVELS],
-  ];
 
   return [
     'step',
     ['zoom'],
-    ['case', ifImportant, warning, ['format', '', {}]],
+    ['case', IF_IMPORTANT_WARNING, warning, ['format', '', {}]],
     NAME_MIN_ZOOM,
-    ['case', ifImportant, warning, ['format', name, {}]],
+    ['case', IF_IMPORTANT_WARNING, warning, ['format', name, {}]],
     ALTITUDE_MIN_ZOOM,
-    ['case', ifImportant, warning, ['format', name, {}, altitude, {}]],
+    ['case', IF_IMPORTANT_WARNING, warning, ['format', name, {}, altitude, {}]],
     CLIMB_MIN_ZOOM,
-    ['case', ifImportant, warning, complete],
+    ['case', IF_IMPORTANT_WARNING, warning, complete],
   ];
+}
+
+/** The opacity of the symbol, the label, and the ring of a target. */
+export const TRAFFIC_OPACITY: ExpressionSpecification = [
+  'case',
+  ['boolean', ['get', 'stale'], false],
+  0.45,
+  1,
+];
+
+/** The opacity of a muted ring in relation to `TRAFFIC_OPACITY`. */
+const MUTED_RING_OPACITY = 0.45;
+
+function buddyColorExpression(colors: Record<BuddyColor, string>): ExpressionSpecification {
+  return ['to-color', ['get', ['get', 'buddyColor'], ['literal', colors]]];
+}
+
+/**
+ * Returns the color and the opacity of the rings around buddies.
+ *
+ * With `importantWarning`, only the targets with an important or urgent warning keep their ring
+ * color. The other rings are muted, so that the warning stands out.
+ */
+export function buddyRing(importantWarning: boolean): {
+  color: ExpressionSpecification;
+  opacity: ExpressionSpecification;
+} {
+  let color = buddyColorExpression(BUDDY_COLORS);
+  if (!importantWarning) return { color, opacity: TRAFFIC_OPACITY };
+  return {
+    color: ['case', IF_IMPORTANT_WARNING, color, buddyColorExpression(MUTED_BUDDY_COLORS)],
+    opacity: ['*', TRAFFIC_OPACITY, ['case', IF_IMPORTANT_WARNING, 1, MUTED_RING_OPACITY]],
+  };
 }
 
 /** The `text-field` of the labels of old positions. */
@@ -241,6 +280,7 @@ function formatClimb(climb: number | null, unit: VerticalSpeedUnit): string {
 export function trafficFeature(
   target: PublishedTrafficTarget,
   options: TrafficLabelOptions,
+  records: TrafficRecords = {},
 ): GeoJSON.Feature<GeoJSON.Point, TrafficFeatureProperties> {
   let name = target.identity.competitionId ?? target.identity.registration ?? '';
   let altitude = target.old ? '' : formatAltitude(target, options);
@@ -262,6 +302,7 @@ export function trafficFeature(
       stale: target.stale,
       old: target.old,
       trackDegrees: target.trackDegrees,
+      buddyColor: records[target.id]?.buddyColor ?? null,
       name,
       // The gap belongs to the later part, so that a missing part leaves no gap.
       altitude: name && altitude ? PART_GAP + altitude : altitude,
@@ -275,21 +316,23 @@ export function trafficFeature(
 export function trafficFeatureCollection(
   targets: Iterable<PublishedTrafficTarget>,
   options: TrafficLabelOptions,
+  records: TrafficRecords = {},
 ): GeoJSON.FeatureCollection<GeoJSON.Point, TrafficFeatureProperties> {
   return {
     type: 'FeatureCollection',
-    features: Array.from(targets, (target) => trafficFeature(target, options)),
+    features: Array.from(targets, (target) => trafficFeature(target, options, records)),
   };
 }
 
 export function trafficSourceDiff(
   delta: TrafficDelta,
   options: TrafficLabelOptions,
+  records: TrafficRecords = {},
 ): GeoJSONSourceDiff {
   return {
     ...(delta.removed.length > 0 && { remove: delta.removed }),
     ...(delta.upserts.length > 0 && {
-      add: delta.upserts.map((target) => trafficFeature(target, options)),
+      add: delta.upserts.map((target) => trafficFeature(target, options, records)),
     }),
   };
 }

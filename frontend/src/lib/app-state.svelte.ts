@@ -21,6 +21,7 @@ import { ReplayStore } from '#lib/stores/replay.svelte.js';
 import { SettingsStore } from '#lib/stores/settings.svelte.js';
 import { TaskEditor } from '#lib/stores/task-editor.svelte.js';
 import { TerrainStore } from '#lib/stores/terrain.svelte.js';
+import { TrafficRecordsStore } from '#lib/stores/traffic-records.svelte.js';
 import { TrafficStore } from '#lib/stores/traffic.svelte.js';
 import { TrailStore } from '#lib/stores/trail.svelte.js';
 import { WaypointsStore } from '#lib/stores/waypoints.svelte.js';
@@ -48,6 +49,7 @@ export class AppState {
   readonly settings = new SettingsStore();
   readonly terrain = new TerrainStore();
   readonly traffic = new TrafficStore();
+  readonly trafficRecords = new TrafficRecordsStore();
   readonly waypoints = new WaypointsStore();
   readonly dataActivation: DataActivation;
   readonly replay: ReplayStore;
@@ -166,6 +168,7 @@ export class AppState {
     this.qnh.apply(topic);
     this.replay.apply(topic);
     this.traffic.apply(topic);
+    this.trafficRecords.apply(topic);
     this.trail.apply(topic);
     this.navigation.apply(topic);
     // This reads the navigation store, so it needs the topic first.

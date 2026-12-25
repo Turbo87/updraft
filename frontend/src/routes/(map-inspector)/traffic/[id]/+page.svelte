@@ -1,4 +1,6 @@
 <script lang="ts">
+  import type { BuddyColor } from '#lib/protocol/generated/BuddyColor.js';
+
   import { page } from '$app/state';
 
   import { getAppContext } from '#lib/app-context.js';
@@ -12,13 +14,21 @@
   import TrafficHeader from './TrafficHeader.svelte';
 
   const app = getAppContext();
-  const { aircraft, client, mapState, settings, traffic } = app;
+  const { aircraft, client, mapState, settings, traffic, trafficRecords } = app;
   const inspector = getMapInspector();
   const trafficId = $derived(page.params.id ?? '');
   const locale = $derived(settings.current.locale ?? getLocale());
 
   /** The address of the target, or `null` for an ID with a type prefix such as `random:`. */
   const radioId = $derived(trafficId.includes(':') ? null : trafficId);
+  const buddy = $derived.by(() => {
+    if (!radioId) return undefined;
+    return {
+      radioId,
+      records: trafficRecords.current,
+      onChange: (color: BuddyColor | null) => client.setBuddyColor(radioId, color),
+    };
+  });
   const activeAircraft = $derived(
     aircraft.current?.aircraft.find(({ id }) => id === aircraft.current?.activeAircraftId),
   );
@@ -59,6 +69,7 @@
       {traffic}
       units={settings.current.units}
       climbAverageMethod={settings.current.climbAverageMethod}
+      {buddy}
       {ownAircraft}
       bind:selected={mapState.selectedTraffic}
     />

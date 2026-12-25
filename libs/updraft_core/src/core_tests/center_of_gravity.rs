@@ -23,6 +23,7 @@ fn core_with(preset: Option<&str>, configuration: Option<&str>) -> Core {
         SettingsSnapshot::default(),
         assert_ok!(serde_json::from_value(profiles)),
         Pilots::new_installation(PilotId(ID)),
+        TrafficRecords::default(),
         AirspaceState::none_at_startup(),
     )
 }
@@ -197,6 +198,7 @@ fn balanced_core(water_tanks: Value) -> Core {
         SettingsSnapshot::default(),
         assert_ok!(serde_json::from_value(profiles)),
         assert_ok!(serde_json::from_value(pilots)),
+        TrafficRecords::default(),
         AirspaceState::none_at_startup(),
     )
 }

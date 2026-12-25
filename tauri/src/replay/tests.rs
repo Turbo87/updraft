@@ -70,7 +70,7 @@ struct TestApp {
     normal: DriverHandle,
     picker: Picker,
     messages: mpsc::Receiver<Value>,
-    /// The aircraft, pilots, and settings that the app saves.
+    /// The aircraft, pilots, traffic records, and settings that the app saves.
     saved: mpsc::Receiver<Value>,
     /// The writes for the IGC files.
     igc_log: mpsc::Receiver<IgcLogWrite>,
@@ -90,6 +90,7 @@ fn callbacks(saved: mpsc::Sender<Value>) -> Callbacks {
         persist_settings: report(&saved),
         persist_aircraft: report(&saved),
         persist_pilots: report(&saved),
+        persist_traffic_records: report(&saved),
         ..Callbacks::default()
     }
 }
@@ -175,6 +176,7 @@ impl TestApp {
                 crate::pinned_targets::pin_target,
                 crate::pinned_targets::unpin_target,
                 crate::pilots::change_pilot,
+                crate::traffic_records::set_buddy_color,
                 crate::aircraft::add_aircraft,
                 crate::aircraft::change_aircraft,
                 crate::aircraft::select_aircraft,
@@ -761,6 +763,11 @@ async fn lasting_setup_changes_in_both_modes_and_is_saved_once() {
             "change_pilot",
             json!({ "pilotId": pilot_id, "change": { "type": "name", "name": "Otto" } }),
             "pilots",
+        ),
+        (
+            "set_buddy_color",
+            json!({ "radioId": "DD1234", "color": "green" }),
+            "trafficRecords",
         ),
         (
             "change_aircraft",

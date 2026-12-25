@@ -340,3 +340,16 @@ it('marks the own aircraft with a switch and takes the mark back', async () => {
   await control.click();
   expect(onChange).toHaveBeenLastCalledWith(false);
 });
+
+it('shows the buddy colors only for a target that can be a buddy', async () => {
+  let onChange = vi.fn().mockResolvedValue(undefined);
+  let records = { ABC123: { buddyColor: 'cyan' as const, lastBuddyColor: null } };
+  let { rerender } = await renderDetails({ buddy: { radioId: 'ABC123', records, onChange } });
+  let group = page.getByRole('group', { name: 'Buddy' });
+
+  await group.getByRole('button', { name: 'Cyan' }).click();
+  expect(onChange).toHaveBeenCalledExactlyOnceWith(null);
+
+  await rerender({ buddy: undefined });
+  await expect.element(group).not.toBeInTheDocument();
+});

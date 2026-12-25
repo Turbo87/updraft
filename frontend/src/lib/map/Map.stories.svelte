@@ -98,6 +98,8 @@
 
   const openTargetMapState = new MapState();
   openTargetMapState.selectedTraffic = traffic.current.get('000006');
+  const buddiesMapState = new MapState();
+  buddiesMapState.selectedTraffic = traffic.current.get('000006');
 
   const { Story } = preview.meta({
     title: 'Map/Map',
@@ -147,6 +149,23 @@
     instruments,
     mapState: openTargetMapState,
     traffic,
+    testMode: true,
+  }}
+  {template}
+/>
+<Story
+  name="Buddies"
+  args={{
+    airspace: { generation: 0, sources: [] },
+    instruments,
+    mapState: buddiesMapState,
+    traffic,
+    trafficRecords: {
+      '000001': { buddyColor: 'yellow', lastBuddyColor: null },
+      '000002': { buddyColor: 'blue', lastBuddyColor: null },
+      '000006': { buddyColor: 'red', lastBuddyColor: null },
+      '000007': { buddyColor: 'pink', lastBuddyColor: null },
+    },
     testMode: true,
   }}
   {template}

@@ -80,13 +80,14 @@
       client: createClient(270),
       units: metricUnits,
       climbAverageMethod: 'average20s',
+      buddy: { radioId: 'DD1234', records: {}, onChange: async () => {} },
       ownAircraft: { marked: false, onChange: async () => {} },
     },
     parameters: {
       docs: {
         description: {
           component:
-            'The traffic details show the altitude of the last 10 minutes, the frequency, the values, the receiver, the ID, and the switch for the own aircraft. An unknown value has no cell. A stale or unavailable target has no climb and no ground speed, and its other values have the stale color. When the position is 60 seconds old, the labels say that the values are the last ones. After a seek in a replay to a time without the target, only the frequency, the receiver, the ID, and the switch show.',
+            'The traffic details show the altitude of the last 10 minutes, the buddy colors, the frequency, the values, the receiver, the ID, and the switch for the own aircraft. An unknown value has no cell. A stale or unavailable target has no climb and no ground speed, and its other values have the stale color. When the position is 60 seconds old, the labels say that the values are the last ones. After a seek in a replay to a time without the target, only the buddy colors, the frequency, the receiver, the ID, and the switch show.',
         },
       },
     },
@@ -127,6 +128,10 @@
 <Story name="Own aircraft" args={{ ownAircraft: { marked: true, onChange: async () => {} } }} />
 <Story
   name="Random ID"
-  args={{ ...targetArgs({ ...target, id: 'random:ABC123' }), ownAircraft: undefined }}
+  args={{
+    ...targetArgs({ ...target, id: 'random:ABC123' }),
+    buddy: undefined,
+    ownAircraft: undefined,
+  }}
 />
 <Story name="Not found" args={{ traffic: createTrafficStore() }} />

@@ -32,7 +32,7 @@ pub struct AircraftConfigurationId(pub Uuid);
 /// The address that a transponder or a FLARM device transmits for an aircraft.
 ///
 /// The serialized form has six hexadecimal digits, for example `DD1234`.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(type = "string"))]
 pub struct RadioId(u32);
 

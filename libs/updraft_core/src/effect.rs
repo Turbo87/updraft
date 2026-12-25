@@ -2,7 +2,7 @@ use crate::connection::{ConnectionSpec, ExternalDeviceId};
 use crate::igc_log::IgcLogWrite;
 use crate::settings::SettingsSnapshot;
 use crate::topic::Topic;
-use crate::{AircraftProfiles, Pilots, Sample, ValuesOfTheDay};
+use crate::{AircraftProfiles, Pilots, Sample, TrafficRecords, ValuesOfTheDay};
 
 /// A request for work that crosses the process boundary.
 ///
@@ -26,6 +26,7 @@ pub enum Effect {
     PersistSettings(SettingsSnapshot),
     PersistAircraft(AircraftProfiles),
     PersistPilots(Pilots),
+    PersistTrafficRecords(TrafficRecords),
     PersistValuesOfTheDay(ValuesOfTheDay),
     /// Replace the flight recording with a new recording that contains
     /// only this sample.

@@ -1,6 +1,7 @@
 import type { GeoJSONSource, GeoJSONSourceSpecification, Map as MapLibreMap } from 'maplibre-gl';
 import type { UpdraftClient } from '#lib/client/index.js';
 import type { AirspaceStatus } from '#lib/protocol/generated/AirspaceStatus.js';
+import type { BuddyColor } from '#lib/protocol/generated/BuddyColor.js';
 import type { GpsInstruments } from '#lib/protocol/generated/GpsInstruments.js';
 import type { PublishedTrafficTarget } from '#lib/protocol/generated/PublishedTrafficTarget.js';
 import type { ReplayStatus } from '#lib/protocol/generated/ReplayStatus.js';
@@ -8,10 +9,11 @@ import type { TrafficAlarmLevel } from '#lib/protocol/generated/TrafficAlarmLeve
 import type { TrailColorMode } from '#lib/protocol/generated/TrailColorMode.js';
 
 import { addProtocol, ErrorEvent, removeProtocol } from 'maplibre-gl';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 import { page } from 'vitest/browser';
 
+import { MUTED_BUDDY_COLORS } from '#lib/buddy-colors.js';
 import { FakeClient } from '#lib/client/fake.js';
 import { waypointNavigation } from '#lib/flight-view/navigation.fixture.js';
 import { instrumentsFixture } from '#lib/instruments.fixture.js';
@@ -24,10 +26,13 @@ import { TrailStore } from '#lib/stores/trail.svelte.js';
 import { trafficTarget } from '#lib/traffic.fixture.js';
 import { AIRSPACE_BROWSER_FIXTURE } from './airspace.fixture';
 import {
+  COLOR_EMERALD_300,
   COLOR_INDIGO_700,
   COLOR_ORANGE_500,
+  COLOR_RED_400,
   COLOR_RED_600,
   COLOR_SLATE_600,
+  COLOR_WHITE,
 } from './colors.generated';
 import { deadReckon, groundMotion } from './dead-reckoning';
 import { useFakeFrames } from './frames.fixture';
@@ -852,6 +857,79 @@ it('shows an old traffic position as a dot with the name and the age', async () 
     ['000002', 'traffic-directional'],
     ['000001', 'traffic-old-label'],
   ]);
+});
+
+describe('the rings of buddies', () => {
+  let buddy = (buddyColor: BuddyColor) => ({ buddyColor, lastBuddyColor: null });
+  let records = { '000001': buddy('red'), '000002': buddy('green'), '000003': buddy('white') };
+
+  /** Returns the evaluated color, opacity, and radius of the ring around each target. */
+  function readRings(map: MapLibreMap) {
+    let rings = map.queryRenderedFeatures({ layers: ['traffic-buddy-ring'] });
+    return Object.fromEntries(
+      rings.map(({ id, layer }) => {
+        let paint = layer.paint as Record<string, object | number>;
+        let color = paint['circle-stroke-color']!.toString();
+        return [id, [color, paint['circle-stroke-opacity'], paint['circle-radius']]];
+      }),
+    );
+  }
+
+  it('follow the records and the age of the target', async () => {
+    let traffic = new TrafficStore();
+    let targets = [
+      climbingTarget('000001', 0),
+      climbingTarget('000002', 0, { stale: true }),
+      climbingTarget('000003', 0, { stale: true, old: true, positionAgeSeconds: 750 }),
+      climbingTarget('000004', 0),
+    ];
+    traffic.apply({ topic: 'traffic', value: { type: 'snapshot', value: targets } });
+    let { map, view } = await renderLoadedMap(positionInstruments, traffic);
+    map.jumpTo({ zoom: 12 });
+    expect(readRings(map)).toEqual({});
+
+    await view.rerender({ trafficRecords: records });
+    await vi.waitFor(() => {
+      expect(readRings(map)).toEqual({
+        '000001': [rgba(COLOR_RED_400), 1, 15],
+        '000002': [rgba(COLOR_EMERALD_300), 0.45, 15],
+        '000003': [rgba(COLOR_WHITE), 0.45, 8],
+      });
+    }, MAP_WAIT_TIMEOUT);
+
+    await view.rerender({ trafficRecords: { '000001': buddy('white') } });
+    await vi.waitFor(() => {
+      expect(readRings(map)).toEqual({ '000001': [rgba(COLOR_WHITE), 1, 15] });
+    }, MAP_WAIT_TIMEOUT);
+  });
+
+  it('are muted during an important or urgent warning of another target', async () => {
+    let traffic = new TrafficStore();
+    let targets = ['000001', '000002'].map((id) => climbingTarget(id, 0));
+    traffic.apply({ topic: 'traffic', value: { type: 'snapshot', value: targets } });
+    let { map, view } = await renderLoadedMap(positionInstruments, traffic);
+    map.jumpTo({ zoom: 12 });
+    await view.rerender({ trafficRecords: records });
+
+    let red = [rgba(COLOR_RED_400), 1, 15];
+    let green = [rgba(COLOR_EMERALD_300), 1, 15];
+    let mutedGreen = [rgba(MUTED_BUDDY_COLORS.green), 0.45, 15];
+    for (let [alarmLevel, expected] of [
+      ['low', green],
+      ['important', mutedGreen],
+      ['urgent', mutedGreen],
+      ['none', green],
+    ] as const) {
+      let upserts = [{ ...targets[0]!, alarmLevel }];
+      traffic.apply({
+        topic: 'traffic',
+        value: { type: 'delta', value: { upserts, removed: [] } },
+      });
+      await vi.waitFor(() => {
+        expect(readRings(map)).toEqual({ '000001': red, '000002': expected });
+      }, MAP_WAIT_TIMEOUT);
+    }
+  });
 });
 
 it('queries traffic within the transparent 24 pixel hit radius', async () => {

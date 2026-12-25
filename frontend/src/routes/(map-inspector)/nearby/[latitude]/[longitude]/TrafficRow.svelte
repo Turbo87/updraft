@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { BuddyColor } from '#lib/protocol/generated/BuddyColor.js';
   import type { ClimbAverageMethod } from '#lib/protocol/generated/ClimbAverageMethod.js';
   import type { GpsInstruments } from '#lib/protocol/generated/GpsInstruments.js';
   import type { Locale } from '#lib/protocol/generated/Locale.js';
@@ -8,6 +9,7 @@
 
   import { resolve } from '$app/paths';
 
+  import { BUDDY_COLORS } from '#lib/buddy-colors.js';
   import { trafficClimb, trafficClimbColor } from '#lib/map/traffic.js';
   import { formatClimb, formatSigned } from '#lib/quantity.js';
   import TrafficSymbol from '#lib/TrafficSymbol.svelte';
@@ -20,6 +22,8 @@
     traffic: RetainedTraffic;
     /** The store that the target of `traffic` comes from. */
     trafficStore: TrafficStore;
+    /** The color of a buddy, or `null` for another target. */
+    buddyColor?: BuddyColor | null;
     /** The ownship for the relative altitude. `null` without a GPS position. */
     ownship: GpsInstruments | null;
     units: UnitSettings;
@@ -27,7 +31,15 @@
     locale: Locale;
   };
 
-  let { traffic, trafficStore, ownship, units, climbAverageMethod, locale }: Props = $props();
+  let {
+    traffic,
+    trafficStore,
+    buddyColor = null,
+    ownship,
+    units,
+    climbAverageMethod,
+    locale,
+  }: Props = $props();
 
   const target = $derived(traffic.target);
   const stale = $derived(!traffic.available || target.stale);
@@ -58,8 +70,11 @@
 
 <a href={resolve('/(map-inspector)/traffic/[id]', { id: traffic.id })} class={{ stale }}>
   <span class="lead">
+    {#if buddyColor}
+      <span class="buddy-ring" style:border-color={BUDDY_COLORS[buddyColor]}></span>
+    {/if}
     <TrafficSymbol
-      --traffic-symbol-size="2.5rem"
+      --traffic-symbol-size={buddyColor ? '2rem' : '2.5rem'}
       alarmLevel={stale ? 'none' : target.alarmLevel}
       {stale}
       trackDegrees={fromBeforeSeek ? null : target.trackDegrees}
@@ -120,9 +135,25 @@
   }
 
   .lead {
+    position: relative;
     display: flex;
-    flex: 0 0 2rem;
+    flex: 0 0 2.5rem;
     justify-content: center;
+  }
+
+  /* The ring looks as on the map. It is a little larger than its column. */
+  .buddy-ring {
+    position: absolute;
+    inset: calc(50% - 1.3125rem);
+    border: 3px solid;
+    border-radius: 50%;
+    box-shadow:
+      0 0 0 1px var(--color-slate-900),
+      inset 0 0 0 1px var(--color-slate-900);
+  }
+
+  .stale .buddy-ring {
+    opacity: 0.45;
   }
 
   .text {

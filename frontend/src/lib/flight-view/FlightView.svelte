@@ -9,6 +9,7 @@
   import type { ReplayStatus } from '#lib/protocol/generated/ReplayStatus.js';
   import type { Settings } from '#lib/protocol/generated/Settings.js';
   import type { Task } from '#lib/protocol/generated/Task.js';
+  import type { TrafficRecords } from '#lib/protocol/generated/TrafficRecords.js';
   import type { WaypointStatus } from '#lib/protocol/generated/WaypointStatus.js';
   import type { TrafficStore } from '#lib/stores/traffic.svelte.js';
   import type { TrailStore } from '#lib/stores/trail.svelte.js';
@@ -56,6 +57,7 @@
     /** Whether the active aircraft can have an engine. */
     hasEngine?: boolean;
     traffic: TrafficStore;
+    trafficRecords?: TrafficRecords;
     trail: TrailStore;
     settings: Settings;
     testMode?: boolean;
@@ -82,6 +84,7 @@
     replayProfile = null,
     hasEngine = true,
     traffic,
+    trafficRecords,
     trail,
     settings,
     testMode = false,
@@ -150,6 +153,7 @@
         {modeNumber}
         {replay}
         {traffic}
+        {trafficRecords}
         {trail}
         {settings}
         {testMode}

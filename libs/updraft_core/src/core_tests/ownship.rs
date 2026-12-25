@@ -518,6 +518,7 @@ fn internal_gps_altitude_is_converted_to_msl() {
         Topic::Airspace(_),
         Topic::Waypoints(_),
         Topic::Traffic(_),
+        Topic::TrafficRecords(_),
         Topic::Trail(_),
         Topic::TrailEngineRuns(_),
         Topic::Contest(_),

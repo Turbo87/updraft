@@ -51,6 +51,7 @@
     settings,
     terrain,
     traffic,
+    trafficRecords,
     trail,
     waypoints,
   } = app;
@@ -113,6 +114,7 @@
     replayProfile={replay.profile}
     hasEngine={aircraft.hasEngine}
     {traffic}
+    trafficRecords={trafficRecords.current}
     {trail}
     settings={settings.current}
     {testMode}

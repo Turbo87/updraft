@@ -98,9 +98,9 @@ pub use topic::{
     TrailSample, Turn, TurnValue,
 };
 pub use traffic::{
-    OgnReport, PublishedTrafficTarget, TrafficAlarmLevel, TrafficChanges, TrafficDelta,
-    TrafficIdentity, TrafficSource, TrafficState, TrafficTarget, TrafficTargetId,
-    TrafficTargetIdType, TrafficType, TrafficUpdate, target_from_pflaa,
+    BuddyColor, OgnReport, PublishedTrafficTarget, TrafficAlarmLevel, TrafficChanges, TrafficDelta,
+    TrafficIdentity, TrafficRecord, TrafficRecords, TrafficSource, TrafficState, TrafficTarget,
+    TrafficTargetId, TrafficTargetIdType, TrafficType, TrafficUpdate, target_from_pflaa,
 };
 pub use trail_length::{InvalidTrailLength, TrailLength};
 pub use values_of_the_day::ValuesOfTheDay;

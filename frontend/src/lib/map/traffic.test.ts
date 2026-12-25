@@ -38,6 +38,7 @@ describe('trafficFeature', () => {
           "age": "",
           "alarmLevel": "none",
           "altitude": "200 m",
+          "buddyColor": null,
           "climb": "",
           "climbMetersPerSecond": null,
           "id": "000123",
@@ -72,6 +73,7 @@ describe('trafficFeature', () => {
           "age": "",
           "alarmLevel": "none",
           "altitude": "",
+          "buddyColor": null,
           "climb": "",
           "climbMetersPerSecond": null,
           "id": "000123",
@@ -132,6 +134,22 @@ describe('relative altitude labels', () => {
     let ownship = { position: POSITION, altitudeMeters: 910 };
     expect(label({ ...target, altitudeMslMeters: null }, { ownship })).toBe('');
   });
+});
+
+it('projects the color of a buddy but not the last color of a removed one', () => {
+  let records = {
+    '000001': { buddyColor: 'blue' as const, lastBuddyColor: null },
+    '000002': { buddyColor: null, lastBuddyColor: 'red' as const },
+  };
+  let colorOf = (id: string) =>
+    trafficFeature(trafficTarget(id), METRIC, records).properties.buddyColor;
+
+  expect(['000001', '000002', '000003', 'random:000001'].map(colorOf)).toEqual([
+    'blue',
+    null,
+    null,
+    null,
+  ]);
 });
 
 describe('trafficFeatureCollection', () => {

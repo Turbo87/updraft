@@ -11,7 +11,7 @@
   import InspectorHeader from './InspectorHeader.svelte';
   import InspectorResults from './InspectorResults.svelte';
 
-  const { instruments, settings, traffic } = getAppContext();
+  const { instruments, settings, traffic, trafficRecords } = getAppContext();
   const inspector = getMapInspector();
 
   const locale = $derived(settings.current.locale ?? getLocale());
@@ -51,6 +51,7 @@
       airspaces={inspector.inspection.airspaces}
       traffic={inspector.inspection.traffic}
       trafficStore={traffic}
+      trafficRecords={trafficRecords.current}
       {locale}
       ownship={instruments.current.gps}
       units={settings.current.units}

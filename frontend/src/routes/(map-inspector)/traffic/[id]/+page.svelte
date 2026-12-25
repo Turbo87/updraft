@@ -71,6 +71,7 @@
       id={trafficId}
       target={mapState.selectedTraffic}
       {traffic}
+      weglidePilot={weglide.glider?.pilot?.name}
       {locale}
       {compact}
       onBack={canGoBackToList() ? goBackToList : undefined}

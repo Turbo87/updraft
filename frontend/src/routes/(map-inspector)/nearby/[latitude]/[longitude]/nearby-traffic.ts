@@ -14,9 +14,15 @@ import { formatTrafficId } from '#lib/traffic-id.js';
  *
  * Without a pilot and an aircraft model, the list starts with the aircraft type. The formatted
  * traffic ID follows if the list has no registration.
+ *
+ * `weglidePilot` is the pilot from WeGlide. It counts only if the target has no other pilot.
  */
-export function trafficNames(target: PublishedTrafficTarget, locale: Locale): string[] {
-  let { competitionId, registration, pilot, aircraftModel } = target.identity;
+export function trafficNames(
+  target: PublishedTrafficTarget,
+  locale: Locale,
+  weglidePilot?: string,
+): string[] {
+  let { competitionId, registration, pilot = weglidePilot, aircraftModel } = target.identity;
   let otherRegistration = competitionId ? registration : undefined;
   if (!pilot && !aircraftModel) {
     let { id, trafficType } = target;

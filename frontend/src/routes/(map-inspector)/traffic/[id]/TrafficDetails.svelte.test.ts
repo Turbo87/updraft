@@ -379,6 +379,22 @@ describe('the data from WeGlide', () => {
     await expect.element(link).toHaveAttribute('href', 'https://www.weglide.org/live/ABC123');
   });
 
+  it('uses the pilot in the edit form only without another received pilot', async () => {
+    let entered = { values: undefined, onSave: async () => {} };
+    let pilot = page.getByRole('textbox', { name: 'Pilot' });
+    let known = trafficTarget('ABC123', {
+      received: { pilot: { text: 'Jane Doe', source: 'database' } },
+    });
+    let traffic = createStore(known);
+    await renderDetails({ traffic, entered, weglide: weglide(weglideGlider()) });
+    await page.getByRole('button', { name: 'Edit data' }).click();
+    await expect.element(pilot).toHaveValue('Jane Doe');
+
+    let upserts = [trafficTarget('ABC123')];
+    traffic.apply({ topic: 'traffic', value: { type: 'delta', value: { upserts, removed: [] } } });
+    await expect.element(pilot).toHaveValue('Lena Vogt');
+  });
+
   it.each(['with', 'without'])('keeps the places of the other parts %s a graph', async (graph) => {
     let traffic = createStore(target);
     if (graph === 'with') {

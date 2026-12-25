@@ -7,6 +7,7 @@
   import type { TrafficUpdate } from '#lib/protocol/generated/TrafficUpdate.js';
   import type { UnitSettings } from '#lib/protocol/generated/UnitSettings.js';
   import type { TrafficStore } from '#lib/stores/traffic.svelte.js';
+  import type { SourcedValues } from './entered-fields';
   import type { WeglideData } from './weglide-data.svelte';
 
   import { onMount } from 'svelte';
@@ -83,6 +84,13 @@
   const positionAge = new PositionAge(inputs);
   const targetAltitudes = new TargetAltitudes();
   const terrainElevation = new TerrainElevation({ client: () => client, ...inputs });
+
+  /** The received values for the edit form, with the pilot from WeGlide if they have none. */
+  const received = $derived.by((): SourcedValues => {
+    let name = weglide?.glider?.pilot?.name;
+    if (!name) return target?.received ?? {};
+    return { pilot: { text: name, source: 'weglide' }, ...target?.received };
+  });
 
   /** The values of the altitude graph, or `undefined` with fewer than two altitudes in its time. */
   const graph = $derived.by(() => {
@@ -180,7 +188,7 @@
       <EditTraffic
         {name}
         entered={entered.values}
-        received={target.received}
+        {received}
         disabled={!available}
         onSave={entered.onSave}
       />

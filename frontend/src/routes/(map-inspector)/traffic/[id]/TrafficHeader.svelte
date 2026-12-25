@@ -20,6 +20,8 @@
     target: PublishedTrafficTarget | undefined;
     /** The store that `target` comes from. */
     traffic: TrafficStore;
+    /** The pilot from WeGlide, for a target without another source of a pilot. */
+    weglidePilot?: string;
     locale: Locale;
     /** Shows only the plate and the first line, while the details are scrolled. */
     compact: boolean;
@@ -28,11 +30,11 @@
     onClose: () => void;
   };
 
-  let { id, target, traffic, locale, compact, onBack, onClose }: Props = $props();
+  let { id, target, traffic, weglidePilot, locale, compact, onBack, onClose }: Props = $props();
 
   /** The title, and then the names for the second line. */
   const [title, ...otherNames] = $derived(
-    target ? trafficNames(target, locale) : [formatTrafficId(id)],
+    target ? trafficNames(target, locale, weglidePilot) : [formatTrafficId(id)],
   );
 
   /** A target that left the traffic keeps its last values, which are no longer current. */

@@ -158,6 +158,9 @@ first source with a value wins:
 | Pilot, aircraft model        | Broadcast identity, aircraft database           |
 | Frequency                    | Aircraft database                               |
 
+The core does not know the pilot from [WeGlide](#data-from-weglide). Only the details show it, for a
+target without another source of a pilot.
+
 OGN sends one name for each target. This is the competition ID, or the registration of a
 glider without a competition ID. A competition ID in the aircraft database has at most three
 characters. Thus an OGN name with up to three characters is a competition ID, and a longer
@@ -204,8 +207,10 @@ publishes no new names of it. An open form then stays open.
 
 Each field of the form shows the entered value, else the received value. An empty field uses the
 received value and shows it as a placeholder. A field with another value than the received one
-shows the received value and its source below: FLARM, FlarmNet, or OGN. The form follows a new
-received value, except in a field that the pilot changed since the form opened.
+shows the received value and its source below: FLARM, FlarmNet, OGN, or WeGlide. The form follows a new
+received value, except in a field that the pilot changed since the form opened. The pilot from
+[WeGlide](#data-from-weglide) is a received value in the form, if no other source has a pilot. The core
+does not store it unless the pilot enters a name.
 
 The frequency must be at least 118 MHz and less than 137 MHz. The form accepts a decimal comma and
 shows an error for another text.
@@ -614,7 +619,8 @@ Each traffic row in the map inspection starts with the symbol of the aircraft ty
 which shows the direction of flight and the color of a FLARM warning. A
 [buddy](#buddies) has a ring in its color around the symbol. The first line has
 the competition ID, else the registration, and then the first line of the details header
-below. The second line has the other names of this header and the icon of the receiver.
+below. The second line has the other names of this header and the icon of the receiver. A row does
+not use the pilot from [WeGlide](#data-from-weglide).
 An OGN target also shows the age of its position there, and a stale or unavailable
 target shows it in the caution color. When the position is 60 seconds old, the icon and
 the age are on the right instead of the climb and the altitudes.
@@ -631,7 +637,8 @@ The header of the traffic details starts with a plate that shows the competition
 the fin of a glider. Without a competition ID, the plate shows the registration, and
 without both the symbol of the aircraft type. The first line is the pilot, else the
 aircraft model. The second line has the other names, without the registration if the plate
-shows it. Without a pilot and an aircraft model, the first line is the aircraft type, or
+shows it. A target without a pilot shows the pilot from [WeGlide](#data-from-weglide). Without a
+pilot and an aircraft model, the first line is the aircraft type, or
 "Unknown aircraft" for an unknown type. The second line is then the registration, or the ID
 if the plate already shows the registration or there is none. While the details are
 scrolled, the header shows only a smaller plate and the first line. While the traffic
@@ -678,8 +685,8 @@ during a pause. The age can then be up to 1 s wrong.
 
 The traffic details show data from [WeGlide](#weglide-requests) for a target with an address, while
 OGN traffic is on, and never in a [replay](replay.md). The frontend asks for the data when the details
-open, and then each minute while they are open. The map and the results do not show this data, because
-Updraft loads it only for the open target.
+open, and then each minute while they are open. The map and the results do not show this data, also not
+the pilot, because Updraft loads it only for the open target.
 
 The flight of today has the scored distance, the average speed, and the takeoff time with the
 airfield. The time is in the time zone of the device. A glider without a takeoff has no flight. A

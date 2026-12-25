@@ -5,7 +5,7 @@ A row that lists the data of a traffic target that the pilot changed, and opens 
 
 <script lang="ts">
   import type { EnteredValues } from '#lib/protocol/generated/EnteredValues.js';
-  import type { ReceivedValues } from '#lib/protocol/generated/ReceivedValues.js';
+  import type { SourcedValues } from './entered-fields';
 
   import { m } from '#lib/paraglide/messages.js';
   import SheetDialog from '#lib/SheetDialog.svelte';
@@ -17,7 +17,7 @@ A row that lists the data of a traffic target that the pilot changed, and opens 
     name: string;
     /** The stored values, or `undefined` for an aircraft without a record. */
     entered?: EnteredValues;
-    received: ReceivedValues;
+    received: SourcedValues;
     /** Disables the row. An open form stays open. */
     disabled?: boolean;
     onSave: (values: EnteredValues) => Promise<void>;

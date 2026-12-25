@@ -1704,9 +1704,15 @@ test('shows data from WeGlide only with OGN traffic, and not in a replay', async
   await app.emitTraffic({ type: 'snapshot', value: [TRAFFIC_A] });
   let link = page.getByRole('link', { name: 'Lena Vogt' });
   await expect(link).toBeVisible();
+  let title = page.getByRole('heading', { level: 1 });
+  await expect(title).toHaveText('Lena Vogt');
+  await page.getByRole('button', { name: 'Edit data' }).click();
+  await expect(page.getByRole('textbox', { name: 'Pilot' })).toHaveValue('Lena Vogt');
+  await page.getByRole('button', { name: 'Close' }).last().click();
 
   await app.emit({ topic: 'settings', value: settingsFixture({ ognTraffic: false }) });
   await expect(link).not.toBeAttached();
+  await expect(title).toHaveText('Glider');
   await app.emit({ topic: 'settings', value: settingsFixture() });
   await expect(link).toBeVisible();
 
@@ -1716,6 +1722,7 @@ test('shows data from WeGlide only with OGN traffic, and not in a replay', async
   await clickMapPosition(page, TRAFFIC_A.position);
   await page.getByRole('link', { name: /Glider/ }).click();
   await expect(page.getByText('Received by')).toBeVisible();
+  await expect(title).toHaveText('Glider');
   await expect(link).not.toBeAttached();
 });
 

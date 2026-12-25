@@ -78,6 +78,7 @@
     // A redo brings the point back, and a new point can get the ID of a point that the core
     // rejected or that a replay had.
     if (selectedId === null || selected) return;
+    closeSearch();
     closeDetails();
     lockTapPlace();
   });
@@ -207,6 +208,7 @@
     selectedId = null;
   }
 
+  /** Opens the search for the selected point, or for a new last point without a selected one. */
   function openSearch() {
     searching = true;
     searchSize = 'full';
@@ -219,7 +221,8 @@
   }
 
   function pick(target: NavigationTarget) {
-    taskEditor.add(target);
+    if (selected) taskEditor.replace(selected, target);
+    else taskEditor.add(target);
     closeSearch();
   }
 
@@ -268,6 +271,7 @@
 {#if searching}
   <WaypointSearchSheet
     {taskEditor}
+    replaced={selected}
     waypoints={available}
     onRetry={retryLoad}
     glider={instruments.current.gps?.position ?? null}
@@ -289,6 +293,7 @@
     bind:size
     showsHistory={mapCovered}
     onCoveredArea={setCoveredArea}
+    onReplace={openSearch}
     onBack={closeDetails}
     onClose={closeEditor}
   />

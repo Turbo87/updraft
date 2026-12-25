@@ -72,6 +72,8 @@ A tap on a row opens the details of the point in the sheet, at the same height:
 
 - **Fly here** keeps the editor open. It is disabled while Updraft flies to this point, and in a task
   with one point.
+- **Replace** opens the [search](#search) and gives the point another waypoint. The point keeps its place
+  in the order, and it stays the navigation target if the pilot selected it.
 - **Remove** removes the point without a question and returns to the list.
 - Two buttons move the point earlier or later in the task.
 
@@ -85,22 +87,25 @@ button closes the editor.
 ### Search
 
 The search is a page of the sheet that finds the waypoints of all enabled files by name. It opens at full
-height, and the on-screen keyboard opens with it. A tap on a waypoint adds it at the end of the task,
-also when the start and the finish are at the same place. The page then closes, and the sheet has its
-earlier height again.
+height, and the on-screen keyboard opens with it. After **Add by name**, a tap on a waypoint adds it at the
+end of the task, also when the start and the finish are at the same place. After **Replace**, it gives the
+waypoint to the point of the details. When this point is the start or the finish, the other one does not
+change. The page then closes, and the sheet has its earlier height again.
 
-The waypoints nearest to the last point come first, also without a text. The page shows up to 50
-waypoints with their distance and their true direction from this point. In a task without points, both
-start at the position of the glider when the page opened. The list thus does not move below the finger.
-Without a position, the waypoints are in alphabetical order without distances.
+The nearest waypoints come first, also without a text. The page shows up to 50 waypoints with their
+distance and their true direction. Both start at the last point, or at the point that the pilot replaces.
+In a task without points, they start at the position of the glider when the page opened. The list thus
+does not move below the finger. Without a position, the waypoints are in alphabetical order without
+distances.
 
 The search finds all words of the text in any order, and a word can be a part of the name. It ignores
 case and accents. An umlaut also matches both spellings without one: "Merzbrück" finds "Merzbrueck" and
 "Merzbruck", and both of them find "Merzbrück".
 
 The search does not put two points that follow each other at the same place. The page shows a waypoint at
-the place of the last point in grey with the reason, and a tap on it has no effect. Without this row, a
-search for its name would look like missing data.
+the place of the last point in grey with the reason, and a tap on it has no effect. For **Replace**, this
+applies to the point itself and to the points before and after it. Without these rows, a search for their
+names would look like missing data.
 
 The page tells when no waypoint has the name, when Updraft has no waypoints, and while it loads them. When
 Updraft cannot load them, the page shows an error with a retry.
@@ -109,12 +114,14 @@ At full height in portrait, the page has no buttons for undo and redo, because i
 map, and the pilot could not see the result. At a lower height and in landscape, the buttons are on the
 map.
 
-The back button and the system Back return to the list. The close button closes the editor. When a tap opens
-or closes the page, a second tap at the same place has no effect for 600 ms.
+The back button and the system Back return to the list or to the details. The close button closes the
+editor. When the task no longer has the point to replace, for example after an undo in landscape, the page
+closes and the list shows. When a tap opens or closes the page, a second tap at the same place has no
+effect for 600 ms.
 
 ### Undo and redo
 
-The pilot can undo and redo each change of the points: an added or removed point, a new order,
+The pilot can undo and redo each change of the points: an added, replaced, or removed point, a new order,
 **Reverse**, and **Stop task**. A complete drag is one step. A canceled drag and a drop at the old
 place are no steps. A new change removes the steps that the pilot can redo. **Fly here** does not
 change the task, so it has no step.
@@ -254,7 +261,7 @@ progress. It clears primary navigation only when that follows the task.
 
 The core owns the route, the progress, and the navigation target. The task file
 stores only the route and the UTC of its last change. This is the time of the device
-clock when the pilot adds, moves, or removes a point. The selection of a navigation
+clock when the pilot adds, replaces, moves, or removes a point. The selection of a navigation
 target, a restart, and a retry after a failed save do not change it. Task files with
 saved progress from earlier versions load as their route. Invalid points are left
 out, and the other points stay. Updraft logs a warning for each invalid point, and

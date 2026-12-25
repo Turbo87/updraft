@@ -519,6 +519,23 @@ test('ignores the second tap of a double tap that opens or closes the search', a
   expect(await app.navigationCommands()).toHaveLength(1);
 });
 
+test('ignores the second tap of a double tap on the back button of the search', async ({
+  page,
+  app,
+}) => {
+  await page.setViewportSize(LANDSCAPE);
+  await openEditorWithWaypoints(page, app, LARGE_TASK);
+  await openPoint(page, 1);
+  await pointSheet(page).getByRole('button', { name: 'Replace' }).click();
+  await page.waitForTimeout(600);
+  let back = (await page.getByRole('button', { name: 'Back', exact: true }).boundingBox())!;
+  await page.mouse.click(back.x + 20, back.y + 20);
+  await page.waitForTimeout(150);
+  await page.mouse.click(back.x + 20, back.y + 20);
+  await page.waitForTimeout(300);
+  await expect(pointSheet(page)).toBeVisible();
+});
+
 test('Back closes the search first, and Close also closes the editor', async ({ page, app }) => {
   await openEditorWithWaypoints(page, app, LARGE_TASK);
   await openSearch(page);
@@ -532,6 +549,45 @@ test('Back closes the search first, and Close also closes the editor', async ({ 
   await page.getByRole('button', { name: 'Back to map' }).click();
   await expect(page).toHaveURL((url) => url.pathname === '/');
   expect(await app.navigationCommands()).toEqual([]);
+});
+
+test('replaces a point and returns to its details', async ({ page, app }) => {
+  await openEditorWithWaypoints(page, app, LARGE_TASK);
+  let bounds = await taskSheet(page).boundingBox();
+  await openPoint(page, 1);
+  let replace = pointSheet(page).getByRole('button', { name: 'Replace' });
+  let search = page.getByRole('region', { name: 'Replace Point 1' });
+  await replace.click();
+  await expect(search).toBeVisible();
+  await page.goBack();
+  await expect(pointSheet(page)).toBeVisible();
+
+  // The details ignore taps for a moment.
+  await page.waitForTimeout(600);
+  await replace.click();
+  await search.getByRole('button', { name: 'Point 2' }).click();
+  await expect(pointSheet(page).getByRole('heading', { name: 'Point 2' })).toBeVisible();
+  await expect(page.getByText('Point replaced', { exact: true })).toBeVisible();
+  expect(await pointSheet(page).boundingBox()).toEqual(bounds);
+  let points = [LARGE_TASK[0], { id: 1, target: point(2, 50.823, 6.196).target }, LARGE_TASK[2]];
+  expect(await app.navigationCommands()).toEqual([['changeTask', { type: 'setPoints', points }]]);
+  await emitTask(app, points);
+  await expect.poll(() => mapRoute(page)).toEqual(coordinates(points));
+
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(pointSheet(page).getByRole('heading', { name: 'Point 1' })).toBeVisible();
+});
+
+test('returns to the list when the task no longer has the point to replace', async ({
+  page,
+  app,
+}) => {
+  await openEditorWithWaypoints(page, app, LARGE_TASK);
+  await openPoint(page, 2);
+  await pointSheet(page).getByRole('button', { name: 'Replace' }).click();
+  await expect(page.getByRole('region', { name: 'Replace Point 2' })).toBeVisible();
+  await emitTask(app, LARGE_TASK.slice(0, 2));
+  await expect(taskSheet(page).getByRole('listitem')).toHaveCount(2);
 });
 
 test('keeps the camera while the search covers the map', async ({ page, app }) => {

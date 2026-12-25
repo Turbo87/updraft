@@ -28,6 +28,12 @@
   </div>
 </Story>
 
+<Story name="Disabled" asChild>
+  <div class="map-placeholder">
+    <MapOverlayControl icon="i-mdi-undo" label="Undo" disabled onClick={() => {}} />
+  </div>
+</Story>
+
 <style>
   .map-placeholder {
     display: grid;

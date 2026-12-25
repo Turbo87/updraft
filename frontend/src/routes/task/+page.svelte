@@ -16,10 +16,10 @@
   import { mapPadding } from '#lib/map-padding.js';
   import { positionCoordinates } from '#lib/map/ownship.js';
   import { routeCoordinates } from '#lib/map/task-route.js';
-  import MapOverlayControl from '#lib/MapOverlayControl.svelte';
   import NavigateButton from '#lib/NavigateButton.svelte';
   import { m } from '#lib/paraglide/messages.js';
   import { releaseCamera, showRoute } from './camera';
+  import MapButtons from './MapButtons.svelte';
   import PointSheet from './PointSheet.svelte';
   import TaskSheet from './TaskSheet.svelte';
 
@@ -47,6 +47,8 @@
    * `null` until the sheet has its place, and does not change while the sheet covers the map.
    */
   let covered = $state.raw<{ bottom: number; left: number } | null>(null);
+  /** Whether the sheet leaves only a strip of the map, as the full sheet in portrait does. */
+  let mapCovered = $state(false);
   /** Whether the pilot moved the map after it showed the complete task. */
   let moved = $state(false);
   /** The zoom from before the editor. */
@@ -60,8 +62,43 @@
 
   closeOnBack(() => selected !== undefined, closeDetails);
   $effect(() => {
-    // A new point can get the ID of a point that the core rejected or that a replay had.
-    if (!selected) closeDetails();
+    // A redo brings the point back, and a new point can get the ID of a point that the core
+    // rejected or that a replay had.
+    if (selectedId === null || selected) return;
+    closeDetails();
+    lockTapPlace();
+  });
+
+  /** The time after `lockTapPlace()` for which the place of the last tap is locked, in milliseconds. */
+  const TAP_LOCK_MS = 600;
+  /** The largest distance between the two taps of a double tap, in CSS pixels. */
+  const DOUBLE_TAP_DISTANCE = 32;
+  let lockedUntil = 0;
+  let lastTap = { x: 0, y: 0 };
+
+  /**
+   * Ignores another tap at the place of the last one. Call this when the last tap can move another
+   * button below the finger, because a double tap would hit it.
+   */
+  function lockTapPlace() {
+    lockedUntil = performance.now() + TAP_LOCK_MS;
+  }
+
+  function dropSecondTap(event: MouseEvent) {
+    let { clientX: x, clientY: y } = event;
+    let distance = Math.hypot(x - lastTap.x, y - lastTap.y);
+    if (performance.now() < lockedUntil && distance < DOUBLE_TAP_DISTANCE) event.stopPropagation();
+    lastTap = { x, y };
+  }
+
+  let hadPoints = false;
+  $effect(() => {
+    let hasPoints = points.length > 0;
+    let by = taskEditor.lastChange?.by;
+    // The action bar shows only with points. It changes the lowest height of the sheet, and the
+    // buttons on the map move with it.
+    if (hasPoints !== hadPoints && (by === 'undo' || by === 'redo')) lockTapPlace();
+    hadPoints = hasPoints;
   });
 
   $effect(() => {
@@ -142,10 +179,10 @@
   }
 
   function setCoveredArea(area: { bottom: number; left: number }) {
+    mapCovered = size === 'full' && area.left === 0;
     // The list and the details of a point cover the same area, so the camera must not move.
     if (area.bottom === covered?.bottom && area.left === covered.left) return;
-    // The full sheet in portrait leaves only a strip of the map.
-    if (size !== 'full' || area.left > 0) covered = area;
+    if (!mapCovered) covered = area;
   }
 
   function closeDetails() {
@@ -182,14 +219,14 @@
   }
 </script>
 
-{#if moved && covered && points.length > 0}
-  <div class="show-all" style:--covered-bottom="{covered.bottom}px">
-    <MapOverlayControl
-      icon="i-mdi-fit-to-screen-outline"
-      label={m.task_show_all()}
-      onClick={() => (moved = false)}
-    />
-  </div>
+<svelte:window onclickcapture={dropSecondTap} />
+
+{#if covered && !mapCovered}
+  <MapButtons
+    {covered}
+    {taskEditor}
+    onShowAll={moved && points.length > 0 ? () => (moved = false) : undefined}
+  />
 {/if}
 
 {#if selected}
@@ -201,6 +238,7 @@
     {onSave}
     {saving}
     bind:size
+    showsHistory={mapCovered}
     onCoveredArea={setCoveredArea}
     onBack={closeDetails}
     onClose={closeEditor}
@@ -217,6 +255,7 @@
     {onSave}
     {saving}
     bind:size
+    showsHistory={mapCovered}
     bind:scrollTop={listScrollTop}
     bind:expandedHeaderHeight={listHeaderHeight}
     onCoveredArea={setCoveredArea}
@@ -248,13 +287,6 @@
 />
 
 <style>
-  .show-all {
-    position: absolute;
-    right: calc(1rem + var(--safe-area-right));
-    bottom: calc(1rem + max(var(--covered-bottom), var(--safe-area-bottom)));
-    pointer-events: auto;
-  }
-
   .actions {
     display: flex;
     flex-wrap: wrap;

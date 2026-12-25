@@ -125,6 +125,19 @@ describe('a change of the mode', () => {
     expect(state.taskEditor.points).toEqual([]);
   });
 
+  it('keeps the undo steps of the task until normal mode returns', async () => {
+    let { client, state, connect } = setup();
+    connect();
+    state.taskEditor.add({ type: 'mapPosition', latitudeDegrees: 50, longitudeDegrees: 6 });
+    // The core accepts the change before the replay starts.
+    await new Promise((resolve) => setTimeout(resolve));
+
+    client.emitMode([REPLAY_MODE]);
+    expect(state.taskEditor.canUndo).toBe(false);
+    client.emitMode([NORMAL_MODE]);
+    expect(state.taskEditor.canUndo).toBe(true);
+  });
+
   it('replaces the trails of the previous mode', async () => {
     let { client, state, connect } = setup();
     connect();

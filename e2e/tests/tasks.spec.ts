@@ -97,7 +97,7 @@ for (let viewport of [
       ['changeTask', { type: 'setPoints', points: points([0, 2, 1]) }],
       ['changeTask', { type: 'select', id: 2 }],
       ['pinTarget', { type: 'task' }],
-      ['changeTask', { type: 'stop' }],
+      ['changeTask', { type: 'setPoints', points: [] }],
     ]);
   });
 }

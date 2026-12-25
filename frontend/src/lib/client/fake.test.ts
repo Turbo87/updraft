@@ -343,7 +343,7 @@ it('records navigation commands and replies with queued results without publishi
     await client.pinTarget(target),
     await client.unpinTarget(0),
     await client.setNavigationTarget(target),
-    await client.changeTask({ type: 'stop' }),
+    await client.changeTask({ type: 'setPoints', points: [] }),
     await client.saveTask(),
   ];
 
@@ -352,7 +352,7 @@ it('records navigation commands and replies with queued results without publishi
     ['pinTarget', target],
     ['unpinTarget', 0],
     ['setNavigationTarget', target],
-    ['changeTask', { type: 'stop' }],
+    ['changeTask', { type: 'setPoints', points: [] }],
     ['saveTask'],
   ]);
   expect(onTopic).not.toHaveBeenCalled();

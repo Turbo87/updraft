@@ -211,6 +211,32 @@ for (let { name, viewport, sheetMargin, heightWithKeyboard } of [
       expect((await camera(page)).zoom).toBe(zoom);
     });
 
+    test('undoes and redoes a change at each sheet height', async ({ page, app }) => {
+      await openEditor(page, app, LARGE_TASK);
+      let undo = page.getByRole('button', { name: 'Undo' });
+      let redo = page.getByRole('button', { name: 'Redo' });
+      await expect(undo).toBeHidden();
+      await removePoint(page, 0);
+      await emitTask(app, LARGE_TASK.slice(1));
+
+      await undo.click();
+      await expect(taskSheet(page).getByRole('listitem')).toHaveCount(3);
+      await expectInFreeMapArea(page, LARGE_TASK);
+      await emitTask(app, LARGE_TASK);
+
+      // The search gives a bottom sheet its full height, so that it covers the map.
+      await taskSheet(page).getByRole('searchbox', { name: 'Find a waypoint' }).focus();
+      let inSheet = name === 'portrait' ? 1 : 0;
+      await expect(taskSheet(page).getByRole('button', { name: 'Redo' })).toHaveCount(inSheet);
+      await redo.click();
+      await expect(taskSheet(page).getByRole('listitem')).toHaveCount(2);
+      expect(await app.navigationCommands()).toEqual([
+        ['changeTask', { type: 'setPoints', points: LARGE_TASK.slice(1) }],
+        ['changeTask', { type: 'setPoints', points: LARGE_TASK }],
+        ['changeTask', { type: 'setPoints', points: LARGE_TASK.slice(1) }],
+      ]);
+    });
+
     test.describe('touch', () => {
       test.use({ hasTouch: true });
 
@@ -452,6 +478,57 @@ test('opens the details with a tap that ends the search', async ({ page, app }) 
   await row.scrollIntoViewIfNeeded();
   await row.click();
   await expect(pointSheet(page)).toBeVisible();
+});
+
+test('undoes a change in the details of a point', async ({ page, app }) => {
+  await openEditor(page, app, LARGE_TASK);
+  await openPoint(page, 1);
+  await pointSheet(page).getByRole('button', { name: 'Move later' }).click();
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(pointSheet(page).getByText('After S')).toBeVisible();
+  await pointSheet(page).getByRole('button', { name: 'Resize panel' }).click();
+  await pointSheet(page).getByRole('button', { name: 'Redo' }).click();
+  await expect(pointSheet(page).getByText('After 1')).toBeVisible();
+});
+
+test('ignores the second tap of a double tap when an undo moves the buttons', async ({
+  page,
+  app,
+}) => {
+  await openEditor(page, app, LARGE_TASK);
+  let sheetHeight = async () => (await taskSheet(page).boundingBox())!.height;
+  let grabber = page.getByRole('button', { name: 'Resize panel' });
+  // The lowest height follows the full height.
+  await grabber.click();
+  await grabber.click();
+  await expect.poll(sheetHeight).toBeLessThan(200);
+  await waitForCamera(page);
+  let height = await sheetHeight();
+  await page.getByRole('button', { name: 'Stop task' }).click();
+  let dialog = page.getByRole('alertdialog', { name: 'Stop the task?' });
+  await dialog.getByRole('button', { name: 'Stop task' }).click();
+  // Without points, the sheet has no action bar.
+  await expect(dialog).toBeHidden();
+  await expect.poll(sheetHeight).toBeLessThan(height);
+  await waitForCamera(page);
+
+  // The action bar returns after the first tap, and the grabber is then below the finger.
+  let undo = (await page.getByRole('button', { name: 'Undo' }).boundingBox())!;
+  let finger = [undo.x + undo.width / 2, undo.y + undo.height / 2] as const;
+  await page.mouse.click(...finger);
+  await page.waitForTimeout(150);
+  await page.mouse.click(...finger);
+  await expect(taskSheet(page).getByRole('listitem')).toHaveCount(3);
+  await page.waitForTimeout(300);
+  expect(await sheetHeight()).toBe(height);
+});
+
+test('ignores the second tap of a double tap on "Remove"', async ({ page, app }) => {
+  await openEditor(page, app, LARGE_TASK);
+  await openPoint(page, 0);
+  await pointSheet(page).getByRole('button', { name: 'Remove' }).dblclick();
+  await expect(taskSheet(page).getByRole('listitem')).toHaveCount(2);
+  await expect(page.getByRole('alertdialog')).toBeHidden();
 });
 
 test('closes the details when the task no longer has the point', async ({ page, app }) => {

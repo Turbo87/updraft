@@ -20,6 +20,7 @@ after the sheet opens. The second tap of a double tap on a row of the list then 
   import { m } from '#lib/paraglide/messages.js';
   import SheetHeader from '#lib/SheetHeader.svelte';
   import FailureNotice from './FailureNotice.svelte';
+  import HistoryButtons from './HistoryButtons.svelte';
   import NextMark from './NextMark.svelte';
   import PointBadge from './PointBadge.svelte';
   import { pointRole, pointSymbol } from './points';
@@ -38,6 +39,8 @@ after the sheet opens. The second tap of a double tap on a row of the list then 
     /** See `FailureNotice`. */
     saving?: boolean;
     size: SheetSize;
+    /** Whether the sheet has the buttons for undo and redo. */
+    showsHistory?: boolean;
     /** Receives the screen area that the sheet covers. See `MapSheet`. */
     onCoveredArea: ComponentProps<typeof MapSheet>['onCoveredArea'];
     /** Returns to the list of the points. */
@@ -53,6 +56,7 @@ after the sheet opens. The second tap of a double tap on a row of the list then 
     onSave,
     saving,
     size = $bindable(),
+    showsHistory = false,
     onCoveredArea,
     onBack,
     onClose,
@@ -128,6 +132,10 @@ after the sheet opens. The second tap of a double tap on a row of the list then 
       </div>
     </div>
   {/if}
+  <!-- The header has no space for these buttons next to a long name. -->
+  {#if showsHistory && taskEditor.hasSteps}
+    <div class="history"><HistoryButtons {taskEditor} onTap={tap} /></div>
+  {/if}
 </MapSheet>
 
 <style>
@@ -174,6 +182,12 @@ after the sheet opens. The second tap of a double tap on a row of the list then 
   .order {
     flex-wrap: wrap;
     padding: var(--space-3) var(--space-4);
+  }
+
+  .history {
+    display: flex;
+    justify-content: flex-end;
+    padding-inline: var(--space-4);
   }
 
   .label {

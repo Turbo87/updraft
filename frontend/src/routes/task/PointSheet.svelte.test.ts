@@ -101,6 +101,30 @@ it('ignores the second tap of a double tap that opened the details', async () =>
   expect(ids()).toEqual([0, 2, 3, 1]);
 });
 
+it('undoes a change, but not with the second tap of a double tap', async () => {
+  let taskEditor = await renderPoint(1, { showsHistory: true });
+  let ids = () => taskEditor.points.map(({ id }) => id);
+  let undo = sheet.getByRole('button', { name: 'Undo' });
+  await expect.element(undo).not.toBeInTheDocument();
+
+  let later = order.getByRole('button', { name: 'Move later' });
+  let { top } = later.element().getBoundingClientRect();
+  await later.click();
+  expect(ids()).toEqual([0, 2, 1, 3]);
+  await expect.element(undo).toBeEnabled();
+  // The new row must not move the button below the finger.
+  expect(later.element().getBoundingClientRect().top).toBe(top);
+
+  now -= 1;
+  await undo.click();
+  expect(ids()).toEqual([0, 2, 1, 3]);
+  now += 1;
+  await undo.click();
+  expect(ids()).toEqual([0, 1, 2, 3]);
+  await sheet.getByRole('button', { name: 'Redo' }).click();
+  expect(ids()).toEqual([0, 2, 1, 3]);
+});
+
 it('keeps all buttons inside the narrow panel of a small phone in landscape', async () => {
   applyLocaleSetting('de');
   await withViewport(async () => {

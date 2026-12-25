@@ -26,6 +26,7 @@ keyboard covers a large part of the screen.
   import TextField from '#lib/TextField.svelte';
   import { formatDistance } from '#lib/units.js';
   import FailureNotice from './FailureNotice.svelte';
+  import HistoryButtons from './HistoryButtons.svelte';
   import { taskLegs, totalDistance } from './legs';
   import PointList from './PointList.svelte';
 
@@ -48,6 +49,8 @@ keyboard covers a large part of the screen.
     /** The action bar for a task with points. */
     actions: Snippet;
     size: SheetSize;
+    /** Whether the sheet has the buttons for undo and redo. */
+    showsHistory?: boolean;
     /** The scroll position of the list. See `MapSheet`. */
     scrollTop?: number;
     /** See `MapSheet`. */
@@ -71,6 +74,7 @@ keyboard covers a large part of the screen.
     saving,
     actions,
     size = $bindable(),
+    showsHistory = false,
     scrollTop = $bindable(0),
     expandedHeaderHeight = $bindable(0),
     onCoveredArea,
@@ -143,6 +147,9 @@ keyboard covers a large part of the screen.
         {/if}
         <h1 class={{ 'below-total': legs.length > 0 }}>{title}</h1>
       </div>
+      {#if showsHistory && taskEditor.hasSteps}
+        <HistoryButtons {taskEditor} variant="plain" />
+      {/if}
     </SheetHeader>
   {/snippet}
 
@@ -205,6 +212,7 @@ keyboard covers a large part of the screen.
 
 <style>
   .heading {
+    flex: 1;
     min-width: 0;
   }
 

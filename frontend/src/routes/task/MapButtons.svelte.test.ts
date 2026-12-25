@@ -1,0 +1,105 @@
+import { tick } from 'svelte';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { render } from 'vitest-browser-svelte';
+import { page } from 'vitest/browser';
+
+import '../../app.css';
+
+import MapButtons from './MapButtons.svelte';
+import { AACHEN, MARBURG, PADERBORN, taskFixture } from './task.fixture';
+
+const undo = page.getByRole('button', { name: 'Undo' });
+const redo = page.getByRole('button', { name: 'Redo' });
+const message = page.getByRole('status');
+const covered = { bottom: 100, left: 0 };
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+it('shows undo and redo from the first change on, always at the same place', async () => {
+  let { taskEditor } = taskFixture([AACHEN]);
+  await render(MapButtons, { covered, taskEditor, onShowAll: () => {} });
+  await expect.element(page.getByRole('button', { name: 'Show the whole task' })).toBeVisible();
+  await expect.element(undo).not.toBeInTheDocument();
+  await expect.element(redo).not.toBeInTheDocument();
+
+  taskEditor.add(MARBURG);
+  await expect.element(undo).toBeEnabled();
+  await expect.element(redo).toBeDisabled();
+  let places = () => [undo, redo].map((button) => button.element().getBoundingClientRect());
+  let before = places();
+
+  await undo.click();
+  expect(taskEditor.points).toHaveLength(1);
+  await expect.element(undo).toBeDisabled();
+  expect(places()).toEqual(before);
+
+  await redo.click();
+  expect(taskEditor.points).toHaveLength(2);
+  await expect.element(redo).toBeDisabled();
+  expect(places()).toEqual(before);
+});
+
+it('shows the whole task only on request', async () => {
+  let { taskEditor } = taskFixture([AACHEN]);
+  let onShowAll = vi.fn<() => void>();
+  let { rerender } = await render(MapButtons, { covered, taskEditor, onShowAll });
+  let showAll = page.getByRole('button', { name: 'Show the whole task' });
+
+  await showAll.click();
+  expect(onShowAll).toHaveBeenCalledOnce();
+  await rerender({ onShowAll: undefined });
+  await expect.element(showAll).not.toBeInTheDocument();
+});
+
+it('names each change, each undo, and each redo for 3 seconds', async () => {
+  let { taskEditor } = taskFixture([AACHEN, MARBURG]);
+  await render(MapButtons, { covered, taskEditor });
+  await expect.element(message).toHaveTextContent('');
+
+  for (let [change, text] of [
+    [() => taskEditor.add(PADERBORN), 'Point added'],
+    [() => taskEditor.move(taskEditor.points[0], 1), 'Order changed'],
+    [() => taskEditor.reverse(), 'Direction reversed'],
+    [() => taskEditor.remove(taskEditor.points[0]), 'Point removed'],
+    [() => taskEditor.stop(), 'All points removed'],
+    [() => taskEditor.undo(), 'Undone: All points removed'],
+    [() => taskEditor.redo(), 'Redone: All points removed'],
+  ] as const) {
+    change();
+    await expect.element(message).toHaveTextContent(text);
+    vi.advanceTimersByTime(2000);
+  }
+  await tick();
+  expect(message.element()).toHaveTextContent('Redone: All points removed');
+  vi.advanceTimersByTime(1000);
+  await tick();
+  expect(message.element()).toHaveTextContent('');
+});
+
+it('announces two equal changes', async () => {
+  let { taskEditor } = taskFixture([AACHEN, MARBURG, PADERBORN]);
+  await render(MapButtons, { covered, taskEditor });
+
+  taskEditor.remove(taskEditor.points[0]);
+  await expect.element(message).toHaveTextContent('Point removed');
+  let first = message.element().firstElementChild;
+  taskEditor.remove(taskEditor.points[0]);
+  await tick();
+  // A screen reader announces only a change of the DOM.
+  expect(message.element().firstElementChild).not.toBe(first);
+  expect(message.element()).toHaveTextContent('Point removed');
+});
+
+it('does not name a change from before', async () => {
+  let { taskEditor } = taskFixture([AACHEN, MARBURG]);
+  taskEditor.reverse();
+  await render(MapButtons, { covered, taskEditor });
+
+  await expect.element(undo).toBeVisible();
+  expect(message.element()).toHaveTextContent('');
+});

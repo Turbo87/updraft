@@ -488,6 +488,11 @@ traffic when the details open shows "Traffic not found". When a replay ends, the
 the live target with the same ID, or "Traffic not found". The camera then fits the live target,
 or moves back as at the end of the details.
 
+After a [seek](replay.md#seek) in a replay, the last values of a target belong to another time. If
+the target is not in the traffic at the new time, the details and the results show only the values
+that normally stay the same during a flight: the names, the aircraft type, the frequency, the
+receiver, and the ID. They show no age, no altitude, and no direction until the target reports again.
+
 Each traffic row in the map inspection starts with the symbol of the aircraft type,
 which shows the direction of flight and the color of a FLARM warning. The first line has
 the competition ID, else the registration, and then the first line of the details header

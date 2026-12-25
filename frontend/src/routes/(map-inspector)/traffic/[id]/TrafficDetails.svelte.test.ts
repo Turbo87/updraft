@@ -149,7 +149,7 @@ it('keeps the last values of a target that leaves the traffic', async () => {
   }
 });
 
-it('keeps the altitude of a target that is not in the traffic after a seek', async () => {
+it('hides the values of a target that is not in the traffic after a seek', async () => {
   let traffic = createStore(target);
   await renderDetails({ traffic });
   await expect.poll(readValues).toHaveProperty('Above ground');
@@ -158,8 +158,6 @@ it('keeps the altitude of a target that is not in the traffic after a seek', asy
   traffic.apply({ topic: 'traffic', value: { type: 'snapshot', value: [] } });
   await expect.poll(readValues).toEqual({
     Frequency: '123.450 MHz',
-    Altitude: '1180 m MSL',
-    'Above ground': '910 m',
     'Received by': 'FLARM',
     ID: 'ABC123',
   });

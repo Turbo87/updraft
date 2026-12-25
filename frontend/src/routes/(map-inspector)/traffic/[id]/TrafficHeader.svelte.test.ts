@@ -262,7 +262,7 @@ describe('TrafficHeader.svelte', () => {
     }
   });
 
-  it('shows an age of 0 s for a target that is not in the traffic after a seek', async () => {
+  it('shows only the names of a target that is not in the traffic after a seek', async () => {
     let traffic = createStore(target);
     await renderHeader({ traffic });
 
@@ -271,7 +271,7 @@ describe('TrafficHeader.svelte', () => {
 
     let receiver = page.getByRole('img', { name: 'Direct reception, Stale' });
     await expect.element(receiver).toBeVisible();
-    expect(document.querySelector('.receiver')!.textContent.trim()).toBe('0 s');
+    expect(document.querySelector('.receiver')!.textContent.trim()).toBe('');
     expect(readHeader()).toEqual({ plate: 'AB', title: 'Jane Doe', names: 'LS 8 · D-1234' });
   });
 

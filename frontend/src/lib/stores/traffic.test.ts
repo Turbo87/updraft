@@ -164,7 +164,7 @@ describe('TrafficStore', () => {
     expect(opacity()).toEqual([]);
   });
 
-  it('has an age of 0 s for a target that is not in the traffic after a seek back', () => {
+  it('has no age for a target from before a seek until it reports again', () => {
     let store = new TrafficStore();
     let target = trafficTarget('ABC123');
     let age = () => store.positionAgeSeconds(target, store.now());
@@ -172,11 +172,18 @@ describe('TrafficStore', () => {
     store.apply({ topic: 'traffic', value: { type: 'snapshot', value: [target] } });
     setReplayClock(store, 130);
     expect(age()).toBe(30);
+    expect(store.isFromBeforeSeek(target)).toBe(false);
 
     store.clearHistory();
     setReplayClock(store, 10);
     store.apply({ topic: 'traffic', value: { type: 'snapshot', value: [] } });
+    expect(age()).toBeNull();
+    expect(store.isFromBeforeSeek(target)).toBe(true);
+
+    target = { ...target };
+    store.apply({ topic: 'traffic', value: { type: 'snapshot', value: [target] } });
     expect(age()).toBe(0);
+    expect(store.isFromBeforeSeek(target)).toBe(false);
   });
 
   it('keeps the current altitudes of the ownship until it clears the history', () => {

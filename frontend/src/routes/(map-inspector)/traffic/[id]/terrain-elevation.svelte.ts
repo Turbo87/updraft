@@ -19,8 +19,9 @@ type Inputs = {
  * The elevation of the terrain below a traffic target.
  *
  * It asks the client again at most every 10 seconds, so the elevation can belong to an earlier
- * position. The last position of a silent target also gets its elevation. The interval uses the
- * clock of the store, because a target in a fast replay flies far in 10 real seconds.
+ * position. The last position of a silent target also gets its elevation, but not the position of a
+ * target from before a seek. The interval uses the clock of the store, because a target in a fast
+ * replay flies far in 10 real seconds.
  *
  * Create the instance during component initialization.
  */
@@ -33,9 +34,13 @@ export class TerrainElevation {
     let requested: { position: LatLon; at: number } | undefined;
 
     let request = async () => {
-      let position = inputs.target()?.position;
-      let now = inputs.traffic().now();
-      if (running || !position || position === requested?.position) return;
+      let target = inputs.target();
+      let traffic = inputs.traffic();
+      // A request for the old position would delay the request for the next report.
+      if (!target || traffic.isFromBeforeSeek(target)) return;
+      let { position } = target;
+      let now = traffic.now();
+      if (running || position === requested?.position) return;
       // A seek in a replay can set an earlier clock.
       if (requested && Math.abs(now - requested.at) < REQUEST_INTERVAL_MILLISECONDS) return;
 

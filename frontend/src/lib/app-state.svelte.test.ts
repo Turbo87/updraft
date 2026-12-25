@@ -150,6 +150,20 @@ it('replaces only the trails after a seek', async () => {
   await vi.waitFor(() => expect(trailLines(state)).toBe(1));
 });
 
+it('separates the targets of the new time from the earlier targets after a seek', () => {
+  let { client, state, connect } = setup();
+  connect();
+  let earlier = trafficTarget('000001');
+  let current = trafficTarget('000001');
+  client.emit({ topic: 'traffic', value: { type: 'snapshot', value: [earlier] } });
+  expect(state.traffic.isFromBeforeSeek(earlier)).toBe(false);
+
+  client.emitSeek([{ topic: 'traffic', value: { type: 'snapshot', value: [current] } }]);
+
+  expect(state.traffic.isFromBeforeSeek(earlier)).toBe(true);
+  expect(state.traffic.isFromBeforeSeek(current)).toBe(false);
+});
+
 it('keeps the trails and the mode for a changed topic', () => {
   let { client, state, connect } = setup();
   connect();

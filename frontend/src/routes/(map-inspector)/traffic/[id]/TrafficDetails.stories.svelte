@@ -41,9 +41,10 @@
       altitudeMslMeters: altitudeMeters,
       positionTimeMilliseconds: milliseconds,
     }));
-    let traffic = createTrafficStore(targets.at(-1)!);
-    traffic.clearHistory();
-    for (let target of targets) traffic.trails.apply({ type: 'snapshot', value: [target] }, 0);
+    let traffic = new TrafficStore();
+    for (let target of targets) {
+      traffic.apply({ topic: 'traffic', value: { type: 'snapshot', value: [target] } });
+    }
     return traffic;
   }
 
@@ -62,6 +63,15 @@
     }
   }
 
+  /** Seeks to a time without its target as soon as the details subscribe. */
+  class SeekTrafficStore extends UnavailableTrafficStore {
+    override subscribe(subscriber: TrafficSubscriber): () => void {
+      let unsubscribe = super.subscribe(subscriber);
+      this.clearHistory();
+      return unsubscribe;
+    }
+  }
+
   const { Story } = preview.meta({
     title: 'Traffic details/TrafficDetails',
     component: TrafficDetails,
@@ -76,7 +86,7 @@
       docs: {
         description: {
           component:
-            'The traffic details show the altitude of the last 10 minutes, the frequency, the values, the receiver, the ID, and the switch for the own aircraft. An unknown value has no cell. A stale or unavailable target has no climb and no ground speed, and its other values have the stale color. When the position is 60 seconds old, the labels say that the values are the last ones.',
+            'The traffic details show the altitude of the last 10 minutes, the frequency, the values, the receiver, the ID, and the switch for the own aircraft. An unknown value has no cell. A stale or unavailable target has no climb and no ground speed, and its other values have the stale color. When the position is 60 seconds old, the labels say that the values are the last ones. After a seek in a replay to a time without the target, only the frequency, the receiver, the ID, and the switch show.',
         },
       },
     },
@@ -113,6 +123,7 @@
   args={targetArgs({ ...target, stale: true, old: true, positionAgeSeconds: 720 })}
 />
 <Story name="Unavailable target" args={{ traffic: new UnavailableTrafficStore(target) }} />
+<Story name="Unavailable after a seek" args={{ traffic: new SeekTrafficStore(target) }} />
 <Story name="Own aircraft" args={{ ownAircraft: { marked: true, onChange: async () => {} } }} />
 <Story
   name="Random ID"

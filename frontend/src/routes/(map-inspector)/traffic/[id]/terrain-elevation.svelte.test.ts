@@ -53,7 +53,9 @@ function setup(target?: PublishedTrafficTarget) {
     traffic,
     terrain,
     move(latitudeDegrees: number) {
-      inputs = { target: targetAt(latitudeDegrees) };
+      let target = targetAt(latitudeDegrees);
+      traffic.apply({ topic: 'traffic', value: { type: 'snapshot', value: [target] } });
+      inputs = { target };
       flushSync();
     },
     async respond(terrainElevationMeters: number | null) {
@@ -144,6 +146,22 @@ it('counts the 10 seconds on the clock of a replay', async () => {
   clock(10);
   move(53);
   expect(latitudes).toEqual([50, 52, 53]);
+});
+
+it('does not ask for the position of a target from before a seek', async () => {
+  let { latitudes, traffic, respond, move } = setup();
+  move(50);
+  await respond(642);
+  vi.advanceTimersByTime(1_000);
+  move(51);
+
+  traffic.clearHistory();
+  vi.advanceTimersByTime(20_000);
+  expect(latitudes).toEqual([50]);
+
+  // The next report must not wait for 10 seconds.
+  move(52);
+  expect(latitudes).toEqual([50, 52]);
 });
 
 it('has no elevation after a failure and asks again', async () => {

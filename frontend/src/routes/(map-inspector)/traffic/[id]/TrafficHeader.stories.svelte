@@ -25,6 +25,14 @@
     return { id: target.id, target, traffic: createStore(target) };
   }
 
+  /** Returns a store after a seek in a replay to a time without `target`. */
+  function createStoreAfterSeek(target: PublishedTrafficTarget): TrafficStore {
+    let traffic = createStore(target);
+    traffic.clearHistory();
+    traffic.apply({ topic: 'traffic', value: { type: 'snapshot', value: [] } });
+    return traffic;
+  }
+
   const { Story } = preview.meta({
     title: 'Traffic details/TrafficHeader',
     component: TrafficHeader,
@@ -32,7 +40,7 @@
       docs: {
         description: {
           component:
-            'The header of the traffic details starts with a plate that shows the competition ID, else the registration, else the symbol of the aircraft type. The first line is the pilot, else the aircraft model, else the aircraft type. The second line has the other names, or the ID of a target without names. Behind them is an icon for the receiver. An OGN target also shows the age of its position. A stale or unavailable target has a crossed-out icon with the age in the caution color. With a FLARM warning, the plate has the color of the symbol on the map: amber, orange, or red. While the details are scrolled, the header is compact and shows only the plate and the first line. The back button is absent when the details did not open from the list.',
+            'The header of the traffic details starts with a plate that shows the competition ID, else the registration, else the symbol of the aircraft type. The first line is the pilot, else the aircraft model, else the aircraft type. The second line has the other names, or the ID of a target without names. Behind them is an icon for the receiver. An OGN target also shows the age of its position. A stale or unavailable target has a crossed-out icon with the age in the caution color. After a seek in a replay to a time without the target, the icon has no age. With a FLARM warning, the plate has the color of the symbol on the map: amber, orange, or red. While the details are scrolled, the header is compact and shows only the plate and the first line. The back button is absent when the details did not open from the list.',
         },
       },
     },
@@ -73,6 +81,7 @@
   name="Old OGN target"
   args={targetArgs({ ...target, source: 'ogn', stale: true, old: true, positionAgeSeconds: 720 })}
 />
+<Story name="Unavailable after a seek" args={{ traffic: createStoreAfterSeek(target) }} />
 <Story name="Low warning" args={targetArgs({ ...target, alarmLevel: 'low' })} />
 <Story name="Important warning" args={targetArgs({ ...target, alarmLevel: 'important' })} />
 <Story name="Urgent warning" args={targetArgs({ ...target, alarmLevel: 'urgent' })} />

@@ -33,10 +33,10 @@ export class PositionAge {
     });
   }
 
-  /** The age in seconds, or 0 without a target. */
-  get seconds(): number {
+  /** The age in seconds, or `null` without a target and for a target from before a seek. */
+  get seconds(): number | null {
     let target = this.#inputs.target();
-    return target ? this.#inputs.traffic().positionAgeSeconds(target, this.#now) : 0;
+    return target ? this.#inputs.traffic().positionAgeSeconds(target, this.#now) : null;
   }
 
   /**
@@ -44,6 +44,6 @@ export class PositionAge {
    * traffic as old, so this uses the age.
    */
   get old(): boolean {
-    return this.seconds >= OLD_AFTER_SECONDS;
+    return (this.seconds ?? 0) >= OLD_AFTER_SECONDS;
   }
 }

@@ -220,7 +220,7 @@ describe('TrafficRow.svelte', () => {
     }
   });
 
-  it('keeps the altitude and the direction of an unavailable target after a seek', async () => {
+  it('hides the altitude and the direction of an unavailable target after a seek', async () => {
     let trafficStore = new TrafficStore();
     let turned = { ...target, trackDegrees: 90 };
     trafficStore.apply({ topic: 'traffic', value: { type: 'snapshot', value: [turned] } });
@@ -232,10 +232,10 @@ describe('TrafficRow.svelte', () => {
     trafficStore.clearHistory();
     await rerender({ traffic: { ...props.traffic, available: false } });
 
-    await expect.poll(readReceivers).toEqual({ detail: ['0 s'], values: [] });
+    await expect.poll(readReceivers).toEqual({ detail: [''], values: [] });
     expect(readRow()).toEqual({ name: 'TOW · Jane Doe', names: 'Robin DR400 · D-EFGH' });
-    await expect.element(page.getByText('1250 m', { exact: true })).toBeVisible();
-    expect(direction()).toBe('rotate(90deg)');
+    expect(document.querySelector('.values')).toBeNull();
+    expect(direction()).toBe('');
   });
 
   it('shows the age instead of the altitude for an old position', async () => {

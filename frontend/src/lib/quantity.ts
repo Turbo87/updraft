@@ -126,6 +126,11 @@ export function formatSigned(value: number, decimals = 0): string {
   return `${value > 0 ? '+' : '−'}${text}`;
 }
 
+/** Formats a climb or sink with its sign in the selected unit, without the unit itself. */
+export function formatClimb(metersPerSecond: number, unit: VerticalSpeedUnit): string {
+  return formatSigned(convertVerticalSpeed(metersPerSecond, unit), unit === 'ft/min' ? 0 : 1);
+}
+
 /** Returns the value in SI units or liters, or `null` if the text is not a number. */
 export function parseQuantity(text: string, { factor }: Quantity): number | null {
   let normalized = text.trim().replace(',', '.');

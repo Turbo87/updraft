@@ -6,12 +6,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 import { page } from 'vitest/browser';
 
+import '../../../../app.css';
+
 import { FakeClient } from '#lib/client/fake.js';
 import { gpsFixture, instrumentsFixture } from '#lib/instruments.fixture.js';
 import { trafficClimbColor } from '#lib/map/traffic.js';
 import { metricUnits } from '#lib/settings.fixture.js';
 import { TrafficStore } from '#lib/stores/traffic.svelte.js';
 import { trafficTarget } from '#lib/traffic.fixture.js';
+import { withViewport } from '#lib/viewport.fixture.js';
 import TrafficDetails from './TrafficDetails.svelte';
 
 const target = trafficTarget('ABC123', {
@@ -243,6 +246,28 @@ describe('the altitude graph', () => {
 
     expect(await colors('glider')).toEqual([trafficClimbColor(3)]);
     expect(await colors('towPlane')).toEqual([trafficClimbColor(0)]);
+  });
+
+  it('shows the average and the gain of a climb, and the loss of a glide', async () => {
+    let traffic = createStore();
+    let altitude = 1200;
+    for (let seconds = 0; seconds <= 100; seconds++) {
+      receive(traffic, seconds, altitude);
+      altitude += seconds < 50 ? 3 : -2;
+    }
+    let readLabels = () =>
+      [...document.querySelectorAll('figure p:not(.measure)')].map((label) =>
+        label.textContent.trim().replace(/\s+/g, ' '),
+      );
+
+    await withViewport(async () => {
+      await page.viewport(400, 800);
+      let { rerender } = await renderDetails({ traffic });
+      await expect.poll(readLabels).toEqual(['+3.0 150 m', '−100 m']);
+
+      await rerender({ units: { ...metricUnits, verticalSpeed: 'ft/min', altitude: 'ft' } });
+      await expect.poll(readLabels).toEqual(['+591 490 ft', '−330 ft']);
+    });
   });
 
   it('is empty after a seek', async () => {

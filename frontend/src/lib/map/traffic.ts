@@ -58,7 +58,7 @@ export type TrafficLabelOptions = {
 };
 
 /** A climb or sink up to this value is neutral. */
-const NEUTRAL_CLIMB_METERS_PER_SECOND = 0.3;
+export const NEUTRAL_CLIMB_METERS_PER_SECOND = 0.3;
 
 /**
  * The trail uses the same outer colors. The weak values are darker here,

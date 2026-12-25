@@ -9,9 +9,9 @@
   import { resolve } from '$app/paths';
 
   import { trafficClimb, trafficClimbColor } from '#lib/map/traffic.js';
-  import { formatSigned } from '#lib/quantity.js';
+  import { formatClimb, formatSigned } from '#lib/quantity.js';
   import TrafficSymbol from '#lib/TrafficSymbol.svelte';
-  import { convertAltitude, convertVerticalSpeed } from '#lib/units.js';
+  import { convertAltitude } from '#lib/units.js';
   import { PositionAge } from '../../../traffic/[id]/position-age.svelte';
   import TrafficReceiver from '../../../traffic/[id]/TrafficReceiver.svelte';
   import { trafficNames } from './nearby-traffic';
@@ -51,9 +51,7 @@
   const climb = $derived.by(() => {
     let climb = traffic.available ? trafficClimb(target, climbAverageMethod) : null;
     if (climb === null) return null;
-    let value = convertVerticalSpeed(climb, units.verticalSpeed);
-    let text = formatSigned(value, units.verticalSpeed === 'ft/min' ? 0 : 1);
-    return { text, color: trafficClimbColor(climb) };
+    return { text: formatClimb(climb, units.verticalSpeed), color: trafficClimbColor(climb) };
   });
 </script>
 

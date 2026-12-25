@@ -15,18 +15,20 @@ export function graphWindow(oldestMilliseconds: number): number {
 /**
  * Splits altitudes into parts without a gap.
  *
- * A gap is a time without an altitude of more than 20 seconds, as in the traffic trails. A change
- * of the altitude source is also a gap, because it can move the altitude by a step.
+ * A gap is a time without an altitude of more than `maxMilliseconds`. The default is 20 seconds, as
+ * in the traffic trails. A change of the altitude source is also a gap, because it can move the
+ * altitude by a step.
  */
 export function splitAtGaps<Sample extends AltitudeSample & { sourceChanges?: number }>(
   samples: readonly Sample[],
+  maxMilliseconds = MAX_LINE_MILLISECONDS,
 ): Sample[][] {
   let parts: Sample[][] = [];
   let previous: Sample | undefined;
   for (let sample of samples) {
     let continues =
       previous &&
-      sample.milliseconds - previous.milliseconds <= MAX_LINE_MILLISECONDS &&
+      sample.milliseconds - previous.milliseconds <= maxMilliseconds &&
       sample.sourceChanges === previous.sourceChanges;
     if (continues) parts.at(-1)!.push(sample);
     else parts.push([sample]);

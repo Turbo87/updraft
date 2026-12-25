@@ -6,21 +6,29 @@ The line has the climb colors of the map labels. A time without reception and a 
 altitude source are a dotted line without an area below it. The altitudes are on the right. The thin
 line is the altitude of the ownship, while it does not make the line of the target too flat.
 
+A label below the line shows the average climb and the gain of each climb, and the loss of each glide.
+Without enough space, a climb has no gain, and then no label.
+
 The graph is as wide as its container and has the height `--altitude-graph-height`.
 -->
 
 <script lang="ts">
   import type { AltitudeSample, TrafficAltitudeSample } from '#lib/map/traffic-trail.js';
-  import type { AltitudeUnit } from '#lib/units.js';
+  import type { AltitudeUnit, VerticalSpeedUnit } from '#lib/units.js';
+  import type { AltitudeChange } from './altitude-changes';
   import type { ClimbSample } from './altitude-graph';
+  import type { Point } from './change-labels';
 
   import { formatAge } from '#lib/age.js';
   import { MAX_LINE_MILLISECONDS } from '#lib/map/traffic-trail.js';
   import { trafficClimbColor } from '#lib/map/traffic.js';
   import { m } from '#lib/paraglide/messages.js';
+  import { formatClimb } from '#lib/quantity.js';
   import { convertAltitude, formatAltitude } from '#lib/units.js';
+  import { altitudeChanges } from './altitude-changes';
   import { graphWindow, splitAtGaps, withClimb } from './altitude-graph';
   import { AltitudeScale } from './altitude-scale';
+  import { ChangeLabels } from './change-labels';
 
   type Props = {
     /** The altitudes of the target with the oldest first. There must be at least one. */
@@ -36,17 +44,31 @@ The graph is as wide as its container and has the height `--altitude-graph-heigh
     /** Whether the last altitude is not current. */
     stale: boolean;
     altitudeUnit: AltitudeUnit;
+    verticalSpeedUnit: VerticalSpeedUnit;
   };
 
-  let { altitudes, ownship, end, lostSeconds, colored, stale, altitudeUnit }: Props = $props();
+  let {
+    altitudes,
+    ownship,
+    end,
+    lostSeconds,
+    colored,
+    stale,
+    altitudeUnit,
+    verticalSpeedUnit,
+  }: Props = $props();
 
   const uid = $props.id();
   const altitudeScale = new AltitudeScale();
+  const changeLabels = new ChangeLabels();
 
   let width = $state(0);
   let height = $state(0);
   /** The space that each label in the column on the right needs, in CSS pixels. */
   let labelHeight = $state(0);
+  /** The size of the label of a climb with its gain, in CSS pixels. */
+  let changeLabelWidth = $state(0);
+  let changeLabelHeight = $state(0);
 
   const span = $derived(graphWindow(end - altitudes[0]!.milliseconds));
   const parts = $derived(splitAtGaps(altitudes).map(withClimb));
@@ -69,6 +91,10 @@ The graph is as wide as its container and has the height `--altitude-graph-heigh
 
   function y(altitudeMeters: number): number {
     return ((scale.high - altitudeMeters) / (scale.high - scale.low)) * height;
+  }
+
+  function toPoint({ milliseconds, altitudeMeters }: AltitudeSample): Point {
+    return { x: x(milliseconds), y: y(altitudeMeters) };
   }
 
   /** Returns the path of a line. A single altitude gives a line without a length, which is a dot. */
@@ -99,6 +125,30 @@ The graph is as wide as its container and has the height `--altitude-graph-heigh
 
   function color({ climb }: ClimbSample): string {
     return trafficClimbColor(colored ? climb : 0);
+  }
+
+  const changes = $derived(altitudeChanges(altitudes));
+  const placedChangeLabels = $derived.by(() => {
+    if (!width || !changeLabelWidth) return [];
+    return changeLabels.update(changes, {
+      width,
+      height,
+      x,
+      target: altitudes.map(toPoint),
+      ownship: scale.showsOwnship ? visibleOwnship.map(toPoint) : [],
+      labelWidth: changeLabelWidth,
+      labelHeight: changeLabelHeight,
+    });
+  });
+
+  function formatAverage({ from, to, meters }: AltitudeChange): string {
+    return formatClimb((meters / (to - from)) * 1000, verticalSpeedUnit);
+  }
+
+  /** Formats the gain or loss in steps of 10. The last digit would be noise. */
+  function formatChange({ meters }: AltitudeChange): string {
+    let change = Math.round(convertAltitude(meters, altitudeUnit) / 10) * 10;
+    return `${change} ${altitudeUnit}`.replace('-', '−');
   }
 
   /**
@@ -211,6 +261,26 @@ The graph is as wide as its container and has the height `--altitude-graph-heigh
         <circle class="end light" cx={x(last.milliseconds)} cy={y(last.altitudeMeters)} r="5" />
       {/if}
     </svg>
+    <!-- The longest text gives the size of all labels, so that a new digit does not move them. -->
+    <p
+      class="change measure"
+      bind:clientWidth={changeLabelWidth}
+      bind:clientHeight={changeLabelHeight}
+    >
+      <strong>+8.8</strong>
+      −8880 {altitudeUnit}
+    </p>
+    {#each placedChangeLabels as { change, center, top, withGain } (change.from)}
+      {let isClimb = $derived(change.meters > 0)}
+      <p class="change" style:left="{x(center)}px" style:top="{top}px">
+        {#if isClimb}
+          <strong>{formatAverage(change)}</strong>
+        {/if}
+        {#if withGain || !isClimb}
+          {formatChange(change)}
+        {/if}
+      </p>
+    {/each}
   </div>
   <div class="altitudes" aria-hidden="true">
     <div class="sizer" bind:clientHeight={labelHeight}></div>
@@ -312,6 +382,29 @@ The graph is as wide as its container and has the height `--altitude-graph-heigh
     fill: var(--color-card-surface);
     stroke: var(--color-value-stale);
     stroke-width: 2.5;
+  }
+
+  .change {
+    position: absolute;
+    margin: 0;
+    font-size: 0.875rem;
+    font-weight: 600;
+    line-height: 1.2;
+    text-align: center;
+    white-space: nowrap;
+    transform: translateX(-50%);
+  }
+
+  .change strong {
+    display: block;
+    color: var(--color-value-text);
+    font-size: 1.125rem;
+    font-weight: 700;
+    line-height: 1.15;
+  }
+
+  .measure {
+    visibility: hidden;
   }
 
   .sizer {

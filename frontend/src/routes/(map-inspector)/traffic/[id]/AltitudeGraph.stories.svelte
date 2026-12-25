@@ -30,12 +30,13 @@
       colored: true,
       stale: false,
       altitudeUnit: 'm',
+      verticalSpeedUnit: 'm/s',
     },
     parameters: {
       docs: {
         description: {
           component:
-            'The altitude graph shows the last 2, 5, or 10 minutes of a traffic target. The line has the climb colors. A time without reception and a change of the altitude source are dotted. The thin line is the altitude of the ownship. It is hidden when it makes the line of the target too flat. For an old target, the graph ends at the last contact.',
+            'The altitude graph shows the last 2, 5, or 10 minutes of a traffic target. The line has the climb colors. A time without reception and a change of the altitude source are dotted. A label shows the average climb and the gain of each climb, and the loss of each glide. The thin line is the altitude of the ownship. It is hidden when it makes the line of the target too flat. For an old target, the graph ends at the last contact.',
         },
       },
     },
@@ -43,7 +44,7 @@
 </script>
 
 <Story name="Climb and glides" />
-<Story name="Feet" args={{ altitudeUnit: 'ft' }} />
+<Story name="Feet" args={{ altitudeUnit: 'ft', verticalSpeedUnit: 'ft/min' }} />
 <Story
   name="Without reception"
   args={{ altitudes: altitudes.filter(without(420, 330)).filter(without(90, 40)) }}

@@ -185,26 +185,32 @@ impl Basemaps {
     }
 
     fn tile(&self, z: u32, x: u32, y: u32) -> Result<Option<Vec<u8>>> {
-        let tms_y = (1_u32 << z) - 1 - y;
         for source in self.files.values() {
             let BasemapSource::Active(connection) = source else {
                 continue;
             };
-            let data: Option<Vec<u8>> = connection
-                .prepare_cached(TILE_QUERY)?
-                .query_row((z, x, tms_y), |row| row.get(0))
-                .optional()
-                .with_context(|| {
-                    format!("Could not query {}", connection.path().unwrap_or_default())
-                })?;
-            if let Some(data) = data {
-                let mut decoded = Vec::new();
-                GzDecoder::new(data.as_slice()).read_to_end(&mut decoded)?;
-                return Ok(Some(decoded));
+            if let Some(tile) = read_tile(connection, z, x, y)? {
+                return Ok(Some(tile));
             }
         }
         Ok(None)
     }
+}
+
+/// Reads and decompresses the tile at the given XYZ coordinates.
+fn read_tile(connection: &Connection, z: u32, x: u32, y: u32) -> Result<Option<Vec<u8>>> {
+    let tms_y = (1_u32 << z) - 1 - y;
+    let data: Option<Vec<u8>> = connection
+        .prepare_cached(TILE_QUERY)?
+        .query_row((z, x, tms_y), |row| row.get(0))
+        .optional()
+        .with_context(|| format!("Could not query {}", connection.path().unwrap_or_default()))?;
+    let Some(data) = data else {
+        return Ok(None);
+    };
+    let mut decoded = Vec::new();
+    GzDecoder::new(data.as_slice()).read_to_end(&mut decoded)?;
+    Ok(Some(decoded))
 }
 
 /// Serves a vector tile on a blocking worker.

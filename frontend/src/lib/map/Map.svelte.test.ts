@@ -24,6 +24,7 @@ import { SettingsStore } from '#lib/stores/settings.svelte.js';
 import { TrafficStore } from '#lib/stores/traffic.svelte.js';
 import { TrailStore } from '#lib/stores/trail.svelte.js';
 import { trafficRecord, trafficTarget } from '#lib/traffic.fixture.js';
+import { weglideTrackPoint } from '#lib/weglide.fixture.js';
 import { AIRSPACE_BROWSER_FIXTURE } from './airspace.fixture';
 import {
   COLOR_EMERALD_300,
@@ -35,6 +36,7 @@ import {
   COLOR_WHITE,
 } from './colors.generated';
 import { deadReckon, groundMotion } from './dead-reckoning';
+import { FlightTrack } from './flight-track.svelte';
 import { useFakeFrames } from './frames.fixture';
 import { MAP_WAIT_TIMEOUT, mapProps } from './map.fixture';
 import MapComponent from './Map.svelte';
@@ -638,10 +640,10 @@ it('does not update the traffic trail source while there are no trails', async (
   expect(setData).not.toHaveBeenCalled();
 });
 
-/** Returns the color of each rendered line of the traffic trails. */
-function trafficTrailColors(map: MapLibreMap): string[] {
-  return map.queryRenderedFeatures({ layers: ['traffic-trail'] }).map(({ layer }) => {
-    if (layer.type !== 'line') throw new Error('The trail is not a line');
+/** Returns the color of each rendered line of a layer. */
+function lineColors(map: MapLibreMap, id: string): string[] {
+  return map.queryRenderedFeatures({ layers: [id] }).map(({ layer }) => {
+    if (layer.type !== 'line') throw new Error('The layer has no lines');
     return String(layer.paint?.['line-color']);
   });
 }
@@ -660,7 +662,7 @@ it('shows the traffic trails in one color or not at all', async () => {
   ] as const) {
     await view.rerender({ settings: settingsFixture({ trafficTrailMode }) });
     await vi.waitFor(() => {
-      expect(new Set(trafficTrailColors(map))).toEqual(new Set(colors.map(rgba)));
+      expect(new Set(lineColors(map, 'traffic-trail'))).toEqual(new Set(colors.map(rgba)));
     }, MAP_WAIT_TIMEOUT);
   }
   expect(await trafficTrailFeatures(map)).toEqual([]);
@@ -684,7 +686,7 @@ it('removes the color of the traffic trails during an important or urgent warnin
   ).entries()) {
     applyTrafficPositions(traffic, index + 2, [{ ...target, alarmLevel }]);
     await vi.waitFor(() => {
-      expect(new Set(trafficTrailColors(map))).toEqual(new Set([rgba(color)]));
+      expect(new Set(lineColors(map, 'traffic-trail'))).toEqual(new Set([rgba(color)]));
     }, MAP_WAIT_TIMEOUT);
   }
   expect(map.getPaintProperty('trail', 'line-color')).toEqual(ownColor);
@@ -718,6 +720,86 @@ it('dims the trails of other traffic as soon as the details of a target open', a
 
   mapState.selectedTraffic = undefined;
   await expectOpacities(1, 1);
+});
+
+it('shows the flight track of the open target in the colors of its traffic trail', async () => {
+  let traffic = new TrafficStore();
+  let target = climbingTarget('000001', 5);
+  let other = climbingTarget('000002', 0);
+  let { map, mapState } = await renderLoadedMap(positionInstruments, traffic);
+  mapState.followMode = false;
+  map.jumpTo({ center: [6, 50.05], zoom: 9 });
+  let points = [weglideTrackPoint(0), weglideTrackPoint(100, 1500)];
+  let track = { serverUnixMilliseconds: 100_000, parts: [points] };
+  mapState.selectedTraffic = target;
+  mapState.flightTrack = new FlightTrack(track, 100_000);
+  async function expectColor(color: string) {
+    await vi.waitFor(() => {
+      expect(new Set(lineColors(map, 'flight-track'))).toEqual(new Set([rgba(color)]));
+    }, MAP_WAIT_TIMEOUT);
+  }
+
+  await expectColor(COLOR_RED_600);
+  applyTrafficPositions(traffic, 0, [{ ...other, alarmLevel: 'important' }]);
+  await expectColor(COLOR_SLATE_600);
+  applyTrafficPositions(traffic, 1, [{ ...other, alarmLevel: 'low' }]);
+  await expectColor(COLOR_RED_600);
+  mapState.selectedTraffic = { ...target, trafficType: 'towPlane' };
+  await expectColor(COLOR_SLATE_600);
+
+  mapState.flightTrack = undefined;
+  await vi.waitFor(() => expect(map.getLayer('flight-track')).toBeUndefined(), MAP_WAIT_TIMEOUT);
+});
+
+it('updates only the live part of the flight track after a report', async () => {
+  let { map, mapState } = await renderLoadedMap(positionInstruments);
+  let points = [weglideTrackPoint(0), weglideTrackPoint(100, 1500)];
+  let track = new FlightTrack({ serverUnixMilliseconds: 100_000, parts: [points] }, 100_000);
+  mapState.flightTrack = track;
+  let source = (id: string) => map.getSource<GeoJSONSource>(id);
+  await vi.waitFor(() => expect(source('flight-track-live')).toBeDefined(), MAP_WAIT_TIMEOUT);
+  let recorded = vi.spyOn(source('flight-track')!, 'setData');
+  let live = vi.spyOn(source('flight-track-live')!, 'setData');
+
+  track.extend([
+    { milliseconds: 101_000, coordinates: [6, 51], altitudeMeters: 1500, sourceChanges: 0 },
+  ]);
+  await vi.waitFor(() => expect(live).toHaveBeenCalledOnce());
+  expect(recorded).not.toHaveBeenCalled();
+});
+
+it('hides the traffic without a warning in the view of a whole flight', async () => {
+  vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+  let traffic = new TrafficStore();
+  let open = climbingTarget('000001', 5);
+  let warned = climbingTarget('000002', -5, { alarmLevel: 'low' });
+  let other = climbingTarget('000003', 0);
+  for (let seconds of [0, 1]) applyTrafficPositions(traffic, seconds, [open, warned, other]);
+  let { map, mapState } = await renderLoadedMap(positionInstruments, traffic);
+  async function expectShown(...numbers: number[]) {
+    let ids = numbers.map((number) => `00000${number}`);
+    let climbs = numbers.map((number) => [5, -5, 0][number - 1]);
+    await vi.waitFor(async () => {
+      let data = await map.getSource<GeoJSONSource>('traffic')!.getData();
+      let { features } = data as GeoJSON.FeatureCollection;
+      expect(features.map(({ id }) => id).toSorted()).toEqual(ids);
+      let trails = await trafficTrailFeatures(map);
+      expect(trails.map(({ properties }) => properties?.vario)).toEqual(climbs);
+    }, MAP_WAIT_TIMEOUT);
+  }
+
+  mapState.selectedTraffic = open;
+  await expectShown(1, 2, 3);
+  mapState.wholeFlight = true;
+  await expectShown(1, 2);
+
+  applyTrafficPositions(traffic, 2, [warned, { ...other, alarmLevel: 'urgent' }]);
+  await expectShown(1, 2, 3);
+  applyTrafficPositions(traffic, 3, [{ ...warned, alarmLevel: 'none' }, other]);
+  await expectShown(1);
+
+  mapState.wholeFlight = false;
+  await expectShown(1, 2, 3);
 });
 
 /** Returns the marked target as its position, the ends of the line, and the label with its position. */

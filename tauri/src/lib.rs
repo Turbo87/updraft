@@ -365,6 +365,7 @@ pub fn run() {
             waypoints::arrival_stream::update_arrival_viewport,
             waypoints::arrival_stream::stop_arrivals,
             ogn::set_traffic_viewport,
+            ogn::flight::load_weglide_flight_track,
             ogn::flight::load_weglide_glider,
             ogn::flight::load_weglide_picture,
             ogn::status::subscribe_ogn_status,

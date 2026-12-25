@@ -94,7 +94,8 @@ selected position is in the middle of the map area that the sheet does not cover
 direct nearby URL also moves the camera. The
 [airspace details](airspace.md#map-and-details) fit the camera to the airspace.
 The [traffic details](traffic.md#open-target-on-the-map) fit it to the target and the
-ownship. They hide the marker of the selected position, because the target moves.
+ownship, or to the [whole flight](traffic.md#whole-flight) of the target. They hide the marker
+of the selected position, because the target moves.
 While the results are open and the sheet changes its height or the device
 rotates, the camera keeps the position in the middle of that area, unless the
 user dragged the map after the selection. At full height in portrait, the camera

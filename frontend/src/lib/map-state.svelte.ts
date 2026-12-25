@@ -1,6 +1,7 @@
 import type { Map } from 'maplibre-gl';
 import type { AirspaceFeature } from '#lib/airspace.js';
 import type { WeatherImage, WeatherLayer } from '#lib/client/index.js';
+import type { FlightTrack } from '#lib/map/flight-track.svelte.js';
 import type { PublishedTrafficTarget } from '#lib/protocol/generated/PublishedTrafficTarget.js';
 
 /** Holds the shared MapLibre map instance and camera state for one application session. */
@@ -14,6 +15,13 @@ export class MapState {
    * after it leaves the traffic.
    */
   selectedTraffic = $state.raw<PublishedTrafficTarget | undefined>(undefined);
+  /** The flight track of the selected traffic target, or `undefined` while it is not available. */
+  flightTrack = $state.raw<FlightTrack | undefined>(undefined);
+  /**
+   * Whether the map shows the whole flight track without the other traffic. Otherwise, it shows the
+   * selected traffic target and the ownship. It is only set while there is a flight track.
+   */
+  wholeFlight = $state(false);
   /**
    * The image of each layer in the weather view, or `null` for a hidden layer or a layer without an
    * image.

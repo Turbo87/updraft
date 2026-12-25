@@ -29,6 +29,7 @@ get the state from `getMapInspector()`.
   import { fitBounds } from '#lib/map/fit-bounds.js';
   import { hitRadiusMeters } from '#lib/map/hit-radius.js';
   import { setMapInspector } from './map-inspector';
+  import MapViewButton from './MapViewButton.svelte';
   import { InspectionArrivals } from './nearby/[latitude]/[longitude]/arrivals.svelte';
   import { MapInspection } from './nearby/[latitude]/[longitude]/inspection.svelte';
   import { parseNearbyRouteCoordinates } from './nearby/[latitude]/[longitude]/params';
@@ -41,6 +42,11 @@ get the state from `getMapInspector()`.
    * contains their symbols and labels, and the menu button at the top.
    */
   const TRAFFIC_MARGIN: MapPadding = { top: 124, right: 64, bottom: 64, left: 64 };
+  /**
+   * The space between a whole flight and the edges of the visible map area, in CSS pixels. The menu
+   * button is at the top. The flight needs all other space, and its ends have no labels.
+   */
+  const FLIGHT_MARGIN: MapPadding = { top: 84, right: 24, bottom: 24, left: 24 };
   /** The camera shows only a target farther away, because both gliders would need a low zoom. */
   const MAX_BOTH_GLIDERS_METERS = 60_000;
 
@@ -131,7 +137,7 @@ get the state from `getMapInspector()`.
   let restoring: Camera | null = null;
   /** Tells whether the last navigation goes to the map. An effect cleanup reads the old `page`. */
   let closingToMap = false;
-  /** Tells whether the user moved the map in any way after the details opened. */
+  /** Tells whether the user moved the map in any way after the details opened or the view changed. */
   let movedSinceDetails = false;
 
   /**
@@ -161,9 +167,10 @@ get the state from `getMapInspector()`.
   }
 
   /**
-   * Shows a traffic target and the ownship in the visible map area.
+   * Shows a traffic target and the ownship in the visible map area, and the flight track of the target
+   * in the view of the whole flight.
    *
-   * Without an ownship position or with a distant target, it shows only the target.
+   * Without an ownship position or with a distant target, it does not show the ownship.
    */
   function fitTraffic(map: MapLibreMap, target: LatLon) {
     let { latitudeDegrees, longitudeDegrees } = target;
@@ -176,7 +183,19 @@ get the state from `getMapInspector()`.
       let longitude = closestLongitude(ownship.longitudeDegrees, longitudeDegrees);
       bounds.extend([longitude, ownship.latitudeDegrees]);
     }
-    fitBounds(map, bounds, { padding: mapPadding(map, sheetInset), margin: TRAFFIC_MARGIN });
+    let track = mapState.wholeFlight ? mapState.flightTrack : undefined;
+    for (let [longitude, latitude] of track?.coordinates ?? []) {
+      bounds.extend([closestLongitude(longitude, longitudeDegrees), latitude]);
+    }
+    let margin = track ? FLIGHT_MARGIN : TRAFFIC_MARGIN;
+    fitBounds(map, bounds, { padding: mapPadding(map, sheetInset), margin });
+  }
+
+  /** Changes between the whole flight and both gliders, also after a move of the map by the user. */
+  function changeMapView(map: MapLibreMap) {
+    mapState.wholeFlight = !mapState.wholeFlight;
+    movedSinceDetails = false;
+    fitDetails(map);
   }
 
   /**
@@ -350,6 +369,15 @@ get the state from `getMapInspector()`.
 </script>
 
 {@render children()}
+{#if mapState.map && mapState.flightTrack && !mapCovered}
+  {let map = $derived(mapState.map)}
+  <MapViewButton
+    {map}
+    inset={sheetInset}
+    wholeFlight={mapState.wholeFlight}
+    onClick={() => changeMapView(map)}
+  />
+{/if}
 
 <style>
   /* The marker lets map taps through, so that a tap on it selects its position again. */

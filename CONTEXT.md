@@ -266,6 +266,9 @@ the reached task points and the start and finish times, derived from the flight 
 **Trail**:
 the map rendering of the current flight recording. Also called snail trail.
 
+**Flight track**:
+all positions of one traffic target today, from WeGlide. It starts some minutes before the first takeoff of the day. A traffic trail has only the last minutes.
+
 **Traffic trail**:
 the map rendering of the recent positions of one traffic target. "Trail" alone always means the trail of the own aircraft.
 

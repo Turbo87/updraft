@@ -223,6 +223,8 @@
   "own_aircraft_label": "This is me",
   "own_aircraft_description": "Do not show my own aircraft as traffic",
   "own_aircraft_hidden": "Updraft hides your own aircraft. Its radio IDs are in the aircraft settings.",
+  "traffic_show_flight": "Show the whole flight",
+  "traffic_show_gliders": "Show both gliders",
   "traffic_not_found": "Traffic not found.",
   "traffic_back": "Back",
   "traffic_id_label": "ID",

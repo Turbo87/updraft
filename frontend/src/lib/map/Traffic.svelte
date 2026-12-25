@@ -4,6 +4,7 @@
     GeoJSONSource as MapLibreGeoJSONSource,
     SymbolLayerSpecification,
   } from 'maplibre-gl';
+  import type { PublishedTrafficTarget } from '#lib/protocol/generated/PublishedTrafficTarget.js';
   import type { TrafficAlarmLevel } from '#lib/protocol/generated/TrafficAlarmLevel.js';
   import type { TrafficRecords } from '#lib/protocol/generated/TrafficRecords.js';
   import type { TrafficStore } from '#lib/stores/traffic.svelte.js';
@@ -24,6 +25,7 @@
     ALARM_LEVEL_COLOR,
     buddyRing,
     hasImportantWarning,
+    isShownWithFlight,
     OLD_TRAFFIC_LABEL,
     TRAFFIC_OPACITY,
     trafficFeatureCollection,
@@ -123,31 +125,44 @@
     labelOptions: TrafficLabelOptions;
     records: TrafficRecords;
     showHitAreas: boolean;
+    /** The ID of the target whose whole flight the map shows. It hides the other targets. */
+    flightId?: string;
   };
 
-  let { traffic, labelOptions, records, showHitAreas }: Props = $props();
+  let { traffic, labelOptions, records, showHitAreas, flightId }: Props = $props();
 
   let source: MapLibreGeoJSONSource | undefined = $state();
   let importantWarning = $derived([...traffic.current.values()].some(hasImportantWarning));
   let label = $derived(trafficLabel(importantWarning));
   let ring = $derived(buddyRing(importantWarning));
 
+  function isShown(target: PublishedTrafficTarget): boolean {
+    return flightId === undefined || isShownWithFlight(target, flightId);
+  }
+
   $effect(() => {
     if (!source) return;
 
-    let updates = new SourceUpdates(source, 'Traffic', () =>
-      trafficFeatureCollection(traffic.current.values(), labelOptions, records),
-    );
+    let updates = new SourceUpdates(source, 'Traffic', () => {
+      let targets = [...traffic.current.values()].filter(isShown);
+      return trafficFeatureCollection(targets, labelOptions, records);
+    });
     // The options contain the ownship, so they can change with each fix. The nested effect keeps
     // the queue on a change, so that a rebuild waits for the previous update.
     $effect(() => {
       void labelOptions;
       void records;
+      void flightId;
       updates.rebuild();
     });
     let unsubscribe = traffic.subscribe((update) => {
       if (update.type === 'snapshot') updates.rebuild();
-      else updates.update(trafficSourceDiff(update.value, labelOptions, records));
+      else {
+        let { upserts, removed } = update.value;
+        let hidden = upserts.filter((target) => !isShown(target)).map(({ id }) => id);
+        let shown = { upserts: upserts.filter(isShown), removed: [...removed, ...hidden] };
+        updates.update(trafficSourceDiff(shown, labelOptions, records));
+      }
     });
     return () => {
       unsubscribe();

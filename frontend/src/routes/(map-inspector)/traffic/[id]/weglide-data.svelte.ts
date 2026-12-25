@@ -1,13 +1,18 @@
 import type { UpdraftClient, WeglideGlider } from '#lib/client/index.js';
 import type { LatLon } from '#lib/protocol/generated/LatLon.js';
 import type { RadioId } from '#lib/protocol/generated/RadioId.js';
+import type { TrafficUpdate } from '#lib/protocol/generated/TrafficUpdate.js';
+import type { TrafficStore } from '#lib/stores/traffic.svelte.js';
 
 import { untrack } from 'svelte';
+
+import { FlightTrack } from '#lib/map/flight-track.svelte.js';
 
 const REFRESH_INTERVAL_MILLISECONDS = 60_000;
 
 type Inputs = {
   client: () => UpdraftClient;
+  traffic: () => TrafficStore;
   /** The radio ID of the open target, or `null` while Updraft must not ask WeGlide about it. */
   radioId: () => RadioId | null;
   /** The last known position of the open target, or `undefined` while it is not available. */
@@ -15,19 +20,32 @@ type Inputs = {
 };
 
 /**
- * The flight of today and the pilot of the open target from WeGlide.
+ * The flight of today, the flight track, and the pilot of the open target from WeGlide.
  *
  * It loads the data when the position is known, and again each minute. The data stays when WeGlide
- * does not answer anymore, because the pilot does not need to know this.
+ * does not answer anymore, because the pilot does not need to know this. The flight track loads only
+ * once, and then the traffic reports continue it.
  *
  * Create the instance during component initialization.
  */
 export class WeglideData {
   #glider = $state.raw<WeglideGlider | null>(null);
   #picture = $state.raw<{ path: string; url: string } | null>(null);
+  #loadedTrack = $state.raw<FlightTrack | null>(null);
   #loading = $state(false);
 
-  constructor({ client, radioId, position }: Inputs) {
+  /** `false` also while the first answer is missing. */
+  #tookOff = $derived(!this.#loading && this.#glider?.flight !== null);
+  /**
+   * The positions of today. `null` while they are not available, and for a glider without a takeoff,
+   * which has only positions on the ground. A glider that WeGlide does not find in the area can have
+   * a track.
+   *
+   * A refresh of the other data does not notify the readers.
+   */
+  readonly flightTrack = $derived(this.#tookOff ? this.#loadedTrack : null);
+
+  constructor({ client, traffic, radioId, position }: Inputs) {
     // The effect must not run again for each new position.
     let currentRadioId = $derived(radioId());
     let positionKnown = $derived(position() !== undefined);
@@ -36,6 +54,7 @@ export class WeglideData {
       let id = currentRadioId;
       this.#glider = null;
       this.#picture = null;
+      this.#loadedTrack = null;
       this.#loading = id !== null;
       if (!id || !positionKnown) return;
 
@@ -57,11 +76,27 @@ export class WeglideData {
           .catch(() => null);
         if (active && url) this.#picture = { path, url };
       };
-      void untrack(load);
-      let timer = setInterval(load, REFRESH_INTERVAL_MILLISECONDS);
+      let store = traffic();
+      let continueTrack = () => this.#loadedTrack?.extend(store.trails.positions(id));
+      let loadTrack = async () => {
+        if (this.#loadedTrack) return;
+        let track = await client()
+          .loadWeglideFlightTrack(id)
+          .catch(() => null);
+        if (!active || !track) return;
+        this.#loadedTrack = new FlightTrack(track, store.trails.coreTime(store.now()));
+        continueTrack();
+      };
+      let loadAll = () => void Promise.all([load(), loadTrack()]);
+      untrack(loadAll);
+      let timer = setInterval(loadAll, REFRESH_INTERVAL_MILLISECONDS);
+      let unsubscribe = store.subscribe((update) => {
+        if (contains(update, id)) continueTrack();
+      });
       return () => {
         active = false;
         clearInterval(timer);
+        unsubscribe();
       };
     });
   }
@@ -81,4 +116,9 @@ export class WeglideData {
   get loading(): boolean {
     return this.#loading;
   }
+}
+
+function contains(update: TrafficUpdate, id: string): boolean {
+  let targets = update.type === 'snapshot' ? update.value : update.value.upserts;
+  return targets.some((target) => target.id === id);
 }

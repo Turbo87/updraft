@@ -342,16 +342,29 @@ today and the pilot of a single glider from the WeGlide Live API:
 - The pilot has a name, and usually a profile picture. Most gliders have no pilot, because this
   needs a WeGlide account that is linked to the glider.
 
-The API has no request for one glider. It returns all gliders of today whose last position on
+The API has no request for the flight and the pilot of one glider. It returns all gliders of today whose last position on
 WeGlide is in a bounding box, also a long time after the landing or the last contact. The box covers
 about 30 km in each direction around the last known position of the target, because WeGlide often
 receives no position while a glider flies 10 km to 30 km. The edges move outward to the next 0.1
 degrees, as for the [OGN requests](#ogn-requests).
 
+Another request returns the record of one glider with all its positions of today and their
+altitudes, about one for each second. The shell makes a flight track from it:
+
+- A time of more than 20 seconds between two positions is a gap, as in the [trails](#trails). Many
+  records have gaps of more than 10 minutes.
+- The shell omits positions on an almost straight line with a constant speed and climb. The track
+  stays within 10 m of each omitted position and of its altitude. Thus a long flight has about 6,000
+  positions instead of 30,000, and its circles stay round.
+
+The shell keeps the last track for 5 minutes, so that the pilot can open the same details again
+without another request. A record needs up to 0.4 MB of mobile data.
+
 The shell sends no request during a [replay](replay.md), and no request for a glider while the
-[network state](../architecture.md#network-state) is unavailable. A request has a 10-second timeout.
-The limits are 1 MiB for the decompressed list of gliders and 128 KiB for a profile picture. The shell
-logs a failure as a warning, without the box and without data of a pilot.
+[network state](../architecture.md#network-state) is unavailable. A request has a 10-second timeout,
+and 30 seconds for a record. The limits are 1 MiB for the decompressed list of gliders, 8 MiB for a
+record, and 128 KiB for a profile picture. The shell logs a failure as a warning, without the box, the
+address of the glider, and data of a pilot.
 
 ## Freshness
 
@@ -592,9 +605,55 @@ for some time. A target farther than 60 km away shows alone in the middle of thi
 
 After that, the map does not move by itself while the gliders fly, because a moving map can cause
 wrong taps. The camera fits the current positions again only when the sheet changes between peek
-and half or when the device rotates. At full height in portrait, the camera does not move. A move
-of the map by the user and the end of the details have the same rules as for the
-[airspace details](airspace.md#map-and-details).
+and half or when the device rotates. At full height in portrait, the camera does not move. The button
+for the [whole flight](#whole-flight) also moves the map. After a tap on it, an earlier move of the map
+by the user does not count anymore. A move of the map by the user and the end of the details have the
+same rules as for the [airspace details](airspace.md#map-and-details).
+
+## Flight track
+
+While the details of a target are open, the map shows its flight track, which contains all positions
+of today. It has the same conditions as the other [data from WeGlide](#data-from-weglide): only for a
+target with an address, only while OGN traffic is on, and never in a [replay](replay.md). Without a
+track, for example without a network, the map shows only the [trail](#trails), and there is no error
+message. The frontend then asks again each minute. A glider without a takeoff has no track, because it
+has only positions on the ground. The track thus waits for the first answer about the flight of today.
+
+The [shell](#weglide-requests) loads the track when the details open. Then the traffic reports of the
+target continue it while the details are open. The frontend uses the server time of the response to
+find the time of each position, so a wrong clock of the device does not matter.
+
+If a glider flew more than once today, the track shows all its flights. The takeoff in the details is
+then the one of the first flight. Updraft cannot find each landing, because it can be in a gap of the
+reception.
+
+The track has the climb colors of the trails, and level flight up to 0.3 m/s is grey. Each line has the
+average climb of a part in which the altitude stays within 15 m of a steady climb. Thus circles and
+gusts do not make stripes. Older parts are paler, mostly in the last hour before the details opened.
+Climbs keep more of their color than glides, because a pale climb would look like a weak climb.
+
+More than 20 seconds without a position are a gap, as is a change of the altitude source. The change
+from the record to the traffic reports also counts as a gap, because their altitudes can differ. A gap
+has a grey dotted line, because the flight path or the climb is not known.
+
+The [setting](settings.md) for the trails does not change the track. Like the trails, the track is grey
+for traffic types without a climb in the label, and during an important or urgent warning. It is below
+the names of the places, the airspaces, and all trails.
+
+## Whole flight
+
+While there is a [flight track](#flight-track), a round button on the map changes between the whole
+flight and both gliders. The details always open with both gliders. The button is above the sheet, and
+in the lower right corner of the map in landscape. It is hidden while the sheet covers the map. A track
+that arrives does not move the map.
+
+In the view of the whole flight, the camera shows the flight track, the target, and the ownship in the
+map area that the sheet does not cover. A margin of 24 pixels stays around them, and 84 pixels at the
+top because of the menu button. A target farther than 60 km away shows without the ownship. The other
+rules for the camera are the same as for [both gliders](#open-target-on-the-map).
+
+This view hides the symbols, the labels, the rings, and the trails of the other targets, because they
+would cover the flight. It never hides a target with a FLARM warning of any level.
 
 ## Inspection and details
 
@@ -685,8 +744,8 @@ during a pause. The age can then be up to 1 s wrong.
 
 The traffic details show data from [WeGlide](#weglide-requests) for a target with an address, while
 OGN traffic is on, and never in a [replay](replay.md). The frontend asks for the data when the details
-open, and then each minute while they are open. The map and the results do not show this data, also not
-the pilot, because Updraft loads it only for the open target.
+open, and then each minute while they are open. The results do not show this data, and the map shows
+only the [flight track](#flight-track), because Updraft loads the data only for the open target.
 
 The flight of today has the scored distance, the average speed, and the takeoff time with the
 airfield. The time is in the time zone of the device. A glider without a takeoff has no flight. A

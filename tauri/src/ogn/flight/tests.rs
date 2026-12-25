@@ -1,8 +1,9 @@
 use super::*;
 use crate::ogn::tests::{response, server};
 use crate::test_support::{invoke, modes, spawn_driver};
-use claims::{assert_err, assert_err_eq, assert_ok, assert_ok_eq};
+use claims::{assert_err, assert_err_eq, assert_ge, assert_ok, assert_ok_eq, assert_some};
 use serde_json::{Value, json};
+use tauri::Manager as _;
 use tokio::task::JoinHandle;
 use updraft_core::{AirspaceState, SettingsSnapshot};
 
@@ -27,12 +28,14 @@ fn app(url: &str, network: NetworkState) -> tauri::App<tauri::test::MockRuntime>
     let client = WeglideClient {
         ranking_url: url.into(),
         pictures_url: url.into(),
+        records_url: url.into(),
         ..assert_ok!(WeglideClient::new(network))
     };
     let app = tauri::test::mock_builder()
         .manage(modes(driver))
         .manage(client)
         .invoke_handler(tauri::generate_handler![
+            load_weglide_flight_track,
             load_weglide_glider,
             load_weglide_picture
         ])
@@ -154,6 +157,110 @@ async fn returns_the_picture_as_a_data_url() {
     let logs = command_logs();
     assert!(logs.contains("Could not load a profile picture from WeGlide"));
     assert!(!logs.contains("Example.jpg"));
+}
+
+/// A recorded response with an invented identity and a moved position. WeGlide sends `enl` only for
+/// some gliders. The last positions follow after a gap.
+const RECORD: &str = r#"{"DD1234":[
+    {"time":1798231400,"longitude":7.05,"latitude":50.05,"altitude":902,"ground":310,"enl":12},
+    {"time":1798231401,"longitude":7.0503,"latitude":50.05,"altitude":901,"ground":310,"enl":12},
+    {"time":1798231402,"longitude":7.0506,"latitude":50.05,"altitude":900,"ground":311},
+    {"time":1798231500,"longitude":7.08,"latitude":50.06,"altitude":820,"ground":305},
+    {"time":1798231501,"longitude":7.0803,"latitude":50.06,"altitude":821,"ground":305}
+]}"#;
+
+const DATE: &str = "Date: Fri, 25 Dec 2026 20:45:40 GMT\r\n";
+const DATE_UNIX_MILLISECONDS: i64 = 1_798_231_540_000;
+
+fn load_track(app: &tauri::App<tauri::test::MockRuntime>, radio_id: &str) -> Result<Value, Value> {
+    invoke(
+        app,
+        "load_weglide_flight_track",
+        json!({ "radioId": radio_id }),
+    )
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn returns_the_flight_track() {
+    let (app, requests) = app_with_server(vec![response(200, DATE, RECORD)]).await;
+
+    let track = assert_ok!(load_track(&app, "DD1234"));
+    insta::assert_json_snapshot!(track["parts"]);
+    // The time between the response and the result is not constant.
+    let server_time = assert_some!(track["serverUnixMilliseconds"].as_i64());
+    assert_ge!(server_time, DATE_UNIX_MILLISECONDS);
+
+    let request = "GET /locations/DD1234 HTTP/1.1";
+    assert_eq!(assert_ok!(requests.await), [request]);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn loads_a_flight_track_again_only_after_5_minutes() {
+    let responses = vec![response(200, DATE, RECORD); 2];
+    let (app, requests) = app_with_server(responses).await;
+    let load = || assert_ok!(load_track(&app, "DD1234"));
+
+    let track = load();
+    assert_eq!(load()["parts"], track["parts"]);
+
+    let client = app.state::<WeglideClient>();
+    let earlier = |track: &mut LoadedTrack| {
+        track.loaded = assert_some!(track.loaded.checked_sub(MAX_TRACK_AGE));
+    };
+    client
+        .last_track
+        .lock()
+        .unwrap()
+        .iter_mut()
+        .for_each(earlier);
+    load();
+    assert_eq!(assert_ok!(requests.await).len(), 2);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn asks_again_for_a_flight_track_without_positions() {
+    let responses = vec![response(200, DATE, r#"{"DD0001":[]}"#); 2];
+    let (app, requests) = app_with_server(responses).await;
+    assert_ok_eq!(load_track(&app, "DD0001"), Value::Null);
+    assert_ok_eq!(load_track(&app, "DD0001"), Value::Null);
+    assert_eq!(assert_ok!(requests.await).len(), 2);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn track_failure_does_not_log_the_glider() {
+    let too_long = format!("{{{}}}", " ".repeat(MAX_RECORD_BYTES));
+    let responses = [
+        response(200, "", RECORD),
+        response(503, DATE, RECORD),
+        response(200, DATE, r#"{"DD1234":[{"time":"Jane Doe"}]}"#),
+        response(200, DATE, &too_long),
+    ];
+    for response in responses {
+        let (app, _requests) = app_with_server(vec![response]).await;
+        let error = json!("Could not load the flight track from WeGlide");
+        assert_err_eq!(load_track(&app, "DD1234"), error);
+    }
+
+    let logs = command_logs();
+    let causes = [
+        "WeGlide record has no `Date` header",
+        "HTTP status server error (503 Response)",
+        "Invalid WeGlide record at line 1 column 29",
+        "WeGlide record exceeds size limit",
+    ];
+    for cause in causes {
+        let line = format!("Could not load a flight track from WeGlide error=\"{cause}\"");
+        assert!(logs.contains(&line), "{line}\n{logs}");
+    }
+    assert!(!logs.contains("DD1234"));
+    assert!(!logs.contains("Jane Doe"));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn requests_no_flight_track_without_a_network() {
+    let (url, _requests) = server(vec![response(200, DATE, RECORD)]).await;
+    let app = app(&url, NetworkState::Unavailable);
+    assert_ok_eq!(load_track(&app, "DD1234"), Value::Null);
 }
 
 #[test]

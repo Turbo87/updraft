@@ -1,4 +1,10 @@
-import type { WeglideFlight, WeglideGlider, WeglidePilot } from './client/index';
+import type {
+  WeglideFlight,
+  WeglideFlightTrack,
+  WeglideGlider,
+  WeglidePilot,
+  WeglideTrackPoint,
+} from './client/index';
 
 /** A drawing, because tests and stories must not show a real pilot. */
 const DRAWN_PORTRAIT = `data:image/svg+xml,${encodeURIComponent(
@@ -21,4 +27,24 @@ export function weglidePilot(overrides: Partial<WeglidePilot> = {}): WeglidePilo
 
 export function weglideGlider(overrides: Partial<WeglideGlider> = {}): WeglideGlider {
   return { flight: weglideFlight(), pilot: weglidePilot(), ...overrides };
+}
+
+/** Returns a point at 50° north and 6° east that moves north by 0.001 degrees per second. */
+export function weglideTrackPoint(seconds: number, altitudeMslMeters = 1000): WeglideTrackPoint {
+  return {
+    unixMilliseconds: seconds * 1000,
+    position: { latitudeDegrees: 50 + seconds / 1000, longitudeDegrees: 6 },
+    altitudeMslMeters,
+  };
+}
+
+/** Returns a climb of 2 m/s for 100 seconds, which ended 1 minute ago. */
+export function weglideFlightTrack(
+  overrides: Partial<WeglideFlightTrack> = {},
+): WeglideFlightTrack {
+  return {
+    serverUnixMilliseconds: 160_000,
+    parts: [[weglideTrackPoint(0), weglideTrackPoint(100, 1200)]],
+    ...overrides,
+  };
 }

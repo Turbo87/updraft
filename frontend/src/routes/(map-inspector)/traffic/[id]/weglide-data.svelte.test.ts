@@ -1,4 +1,4 @@
-import type { UpdraftClient, WeglideGlider } from '#lib/client/index.js';
+import type { UpdraftClient, WeglideFlightTrack, WeglideGlider } from '#lib/client/index.js';
 import type { LatLon } from '#lib/protocol/generated/LatLon.js';
 import type { RadioId } from '#lib/protocol/generated/RadioId.js';
 
@@ -6,7 +6,14 @@ import { flushSync } from 'svelte';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import { FakeClient } from '#lib/client/fake.js';
-import { weglideFlight, weglideGlider, weglidePilot } from '#lib/weglide.fixture.js';
+import { TrafficStore } from '#lib/stores/traffic.svelte.js';
+import { trafficTarget } from '#lib/traffic.fixture.js';
+import {
+  weglideFlight,
+  weglideFlightTrack,
+  weglideGlider,
+  weglidePilot,
+} from '#lib/weglide.fixture.js';
 import { WeglideData } from './weglide-data.svelte';
 
 let dispose: (() => void) | undefined;
@@ -40,12 +47,15 @@ function setup(
     return response.promise;
   });
   let loadPicture = vi.spyOn(client, 'loadWeglidePicture');
+  let loadTrack = vi.spyOn(client, 'loadWeglideFlightTrack');
+  let traffic = new TrafficStore();
   type State = { radioId: RadioId | null; position: LatLon | undefined };
   let inputs = $state.raw<State>({ radioId: 'DD1234', position: undefined, ...start });
   let data!: WeglideData;
   dispose = $effect.root(() => {
     data = new WeglideData({
       client: () => client,
+      traffic: () => traffic,
       radioId: () => inputs.radioId,
       position: () => inputs.position,
     });
@@ -55,6 +65,8 @@ function setup(
     requests,
     data,
     loadPicture,
+    loadTrack,
+    traffic,
     change(changes: Partial<State>) {
       inputs = { ...inputs, ...changes };
       flushSync();
@@ -201,4 +213,108 @@ it('stops when the details close', async () => {
   dispose!();
   vi.advanceTimersByTime(60_000);
   expect(requests).toHaveLength(1);
+});
+
+/** Reports a position of a target now, on the clock of the core. */
+function report(traffic: TrafficStore, id: string, positionTimeMilliseconds: number) {
+  let target = trafficTarget(id, { positionTimeMilliseconds });
+  let value = { upserts: [target], removed: [] };
+  traffic.apply({ topic: 'traffic', value: { type: 'delta', value } });
+}
+
+it('loads the flight track once and continues it with the reports of the target', async () => {
+  let { data, loadTrack, traffic, respond, change } = setup({});
+  loadTrack.mockResolvedValue(weglideFlightTrack());
+  // The recorded positions end 60 seconds before this report.
+  report(traffic, 'DD1234', 5_000_000);
+  change({ position: positionAt(50) });
+  await respond(weglideGlider());
+  expect(loadTrack).toHaveBeenCalledExactlyOnceWith('DD1234');
+  let track = data.flightTrack!;
+  let kinds = () => track.liveLines.features.map(({ properties }) => properties.kind);
+  expect(kinds()).toEqual(['gap']);
+
+  report(traffic, 'DD5678', 5_001_000);
+  expect(kinds()).toEqual(['gap']);
+  report(traffic, 'DD1234', 5_002_000);
+  expect(kinds()).toEqual(['gap', 'line']);
+
+  vi.advanceTimersByTime(60_000);
+  await respond(weglideGlider());
+  expect(data.flightTrack).toBe(track);
+  expect(loadTrack).toHaveBeenCalledOnce();
+
+  dispose!();
+  report(traffic, 'DD1234', 5_100_000);
+  expect(kinds()).toEqual(['gap', 'line']);
+});
+
+it('tries to load the flight track again each minute', async () => {
+  let { data, loadTrack, respond } = setup();
+  loadTrack.mockRejectedValueOnce('Could not load the flight track from WeGlide');
+  await respond(null);
+  expect(data.flightTrack).toBeNull();
+
+  vi.advanceTimersByTime(60_000);
+  await settle();
+  expect(data.flightTrack).toBeNull();
+
+  loadTrack.mockResolvedValue(weglideFlightTrack());
+  vi.advanceTimersByTime(60_000);
+  await settle();
+  expect(data.flightTrack).not.toBeNull();
+});
+
+it('has no flight track for a glider that did not take off', async () => {
+  let { data, loadTrack, respond } = setup();
+  loadTrack.mockResolvedValue(weglideFlightTrack());
+  await respond(weglideGlider({ flight: null }));
+  vi.advanceTimersByTime(60_000);
+  await settle();
+  expect(data.flightTrack).toBeNull();
+
+  await respond(weglideGlider());
+  expect(data.flightTrack).not.toBeNull();
+});
+
+it('waits with the flight track until it knows whether the glider took off', async () => {
+  let { data, loadTrack, respond, change } = setup({});
+  loadTrack.mockResolvedValue(weglideFlightTrack());
+  change({ position: positionAt(50) });
+  await settle();
+  expect(data.flightTrack).toBeNull();
+
+  // WeGlide does not find each glider in the area.
+  await respond(null);
+  expect(data.flightTrack).not.toBeNull();
+});
+
+it('ignores a late flight track of the previous target', async () => {
+  let { data, loadTrack, respond, change } = setup();
+  let late = Promise.withResolvers<WeglideFlightTrack | null>();
+  loadTrack.mockReturnValueOnce(late.promise);
+  vi.advanceTimersByTime(60_000);
+
+  change({ radioId: 'DD5678' });
+  late.resolve(weglideFlightTrack());
+  await respond(null);
+  expect(data.flightTrack).toBeNull();
+});
+
+it('does not notify the readers of the flight track when the glider refreshes', async () => {
+  let { data, loadTrack, respond } = setup();
+  loadTrack.mockResolvedValue(weglideFlightTrack());
+  vi.advanceTimersByTime(60_000);
+  await respond(weglideGlider());
+  let read = vi.fn();
+  let stop = $effect.root(() => {
+    $effect(() => read(data.flightTrack));
+  });
+  flushSync();
+
+  vi.advanceTimersByTime(60_000);
+  await respond(weglideGlider());
+  flushSync();
+  expect(read).toHaveBeenCalledOnce();
+  stop();
 });

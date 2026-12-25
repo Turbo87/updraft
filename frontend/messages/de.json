@@ -223,6 +223,8 @@
   "own_aircraft_label": "Das bin ich",
   "own_aircraft_description": "Mein eigenes Flugzeug nicht als Verkehr anzeigen",
   "own_aircraft_hidden": "Updraft blendet dein eigenes Flugzeug aus. Seine Radio-IDs stehen in den Flugzeugeinstellungen.",
+  "traffic_show_flight": "Ganzen Flug zeigen",
+  "traffic_show_gliders": "Beide Flugzeuge zeigen",
   "traffic_not_found": "Verkehr nicht gefunden.",
   "traffic_back": "Zurück",
   "traffic_id_label": "ID",

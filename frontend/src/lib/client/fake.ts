@@ -54,6 +54,7 @@ import type {
   WeatherLayer,
   WeatherLayerStatus,
   WeatherLayerSubscription,
+  WeglideFlightTrack,
   WeglideGlider,
 } from './index';
 import type { InternalGpsStatus } from './internal-gps-status';
@@ -249,6 +250,17 @@ export class FakeClient implements UpdraftClient {
 
   setWeglideGlider(glider: WeglideGlider | null): void {
     this.#weglideGlider = glider;
+  }
+
+  #weglideFlightTrack: WeglideFlightTrack | null = null;
+
+  /** Returns the track that `setWeglideFlightTrack()` set, for every radio ID. */
+  async loadWeglideFlightTrack(): Promise<WeglideFlightTrack | null> {
+    return this.#weglideFlightTrack;
+  }
+
+  setWeglideFlightTrack(track: WeglideFlightTrack | null): void {
+    this.#weglideFlightTrack = track;
   }
 
   /** Returns the path, so a test or a story sets a data URL as the picture of the pilot. */

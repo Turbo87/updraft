@@ -357,28 +357,135 @@ fn a_route_edit_derives_progress_again_from_the_recorded_fixes() {
     );
 }
 
-#[test]
-fn a_route_edit_targets_the_first_unreached_point() {
+/// Adds a waypoint on the equator as the last point.
+fn add(core: &mut Core, longitude_degrees: f64) {
+    let target = NavigationTarget::Waypoint {
+        name: "Added".into(),
+        latitude_degrees: 0.,
+        longitude_degrees,
+        elevation_meters: 0.,
+    };
+    change(core, TaskCommand::Add { target });
+}
+
+/// Returns [`route()`] after an exit from the start toward the turnpoint.
+fn started_route() -> Core {
     let mut core = route();
-    let at = Timestamp::default();
-    assert_ok!(
-        core.apply(ChangeTask(TaskCommand::Select { id: 1 }), at)
-            .response
-    );
-    assert_ok!(
-        core.apply(ChangeTask(TaskCommand::Move { id: 1, index: 2 }), at)
-            .response
-    );
+    fix(&mut core, 0., 1000);
+    fix(&mut core, 0.006, 2000);
+    assert_some_eq!(task(&mut core).target, 1);
+    core
+}
+
+#[test]
+fn an_edit_before_the_start_targets_the_new_start() {
+    let mut core = route();
+    change(&mut core, TaskCommand::Move { id: 2, index: 0 });
+    assert_some_eq!(task(&mut core).target, 2);
+    change(&mut core, TaskCommand::Remove { id: 2 });
     assert_some_eq!(task(&mut core).target, 0);
-    assert_ok!(
-        core.apply(ChangeTask(TaskCommand::Remove { id: 1 }), at)
-            .response
-    );
+}
+
+#[test]
+fn an_edit_before_the_start_targets_the_start_after_a_selection() {
+    let mut core = route();
+    change(&mut core, TaskCommand::Select { id: 1 });
+    change(&mut core, TaskCommand::Move { id: 1, index: 2 });
     assert_some_eq!(task(&mut core).target, 0);
-    assert_ok!(
-        core.apply(ChangeTask(TaskCommand::Remove { id: 2 }), at)
-            .response
-    );
+    change(&mut core, TaskCommand::Remove { id: 1 });
+    assert_some_eq!(task(&mut core).target, 0);
+}
+
+#[test]
+fn an_edit_after_the_start_targets_the_first_unreached_point() {
+    let mut core = started_route();
+    add(&mut core, 0.06);
+    assert_some_eq!(task(&mut core).target, 1);
+    change(&mut core, TaskCommand::Move { id: 3, index: 1 });
+    assert_some_eq!(task(&mut core).target, 3);
+    change(&mut core, TaskCommand::Remove { id: 3 });
+    assert_some_eq!(task(&mut core).target, 1);
+}
+
+#[test]
+fn a_new_start_that_the_glider_did_not_leave_is_the_target() {
+    let mut core = started_route();
+    add(&mut core, 0.06);
+    change(&mut core, TaskCommand::Move { id: 3, index: 0 });
+    change(&mut core, TaskCommand::Remove { id: 0 });
+    let task = task(&mut core);
+    assert_eq!(task.progress, TaskProgress::default());
+    assert_some_eq!(task.target, 3);
+}
+
+#[test]
+fn an_edit_after_the_start_replaces_a_selected_point() {
+    let mut core = started_route();
+    change(&mut core, TaskCommand::Select { id: 2 });
+    add(&mut core, 0.06);
+    assert_some_eq!(task(&mut core).target, 1);
+    change(&mut core, TaskCommand::Move { id: 2, index: 3 });
+    assert_some_eq!(task(&mut core).target, 1);
+}
+
+#[test]
+fn removing_a_selected_point_after_the_start_targets_the_first_unreached_one() {
+    let mut core = started_route();
+    add(&mut core, 0.06);
+    change(&mut core, TaskCommand::Select { id: 2 });
+    change(&mut core, TaskCommand::Remove { id: 2 });
+    assert_some_eq!(task(&mut core).target, 1);
+    change(&mut core, TaskCommand::Remove { id: 3 });
+    assert_some_eq!(task(&mut core).target, 1);
+}
+
+#[test]
+fn removing_a_missed_point_does_not_target_a_point_that_then_counts() {
+    let mut core = route_through(&[(0., 0.), (0.02, 0.02), (0., 0.04), (0., 0.06)]);
+    fix(&mut core, 0., 1000);
+    fix(&mut core, 0.006, 2000);
+    fix(&mut core, 0.04, 3000);
+    fix(&mut core, 0.05, 4000);
+    assert_some_eq!(task(&mut core).target, 1);
+    change(&mut core, TaskCommand::Remove { id: 1 });
+    let task = task(&mut core);
+    assert_eq!(task.progress.reached, 2);
+    assert_some_eq!(task.target, 3);
+}
+
+#[test]
+fn removing_a_selected_point_skips_a_following_point_that_then_counts() {
+    let mut core = route_through(&[(0., 0.), (0.02, 0.02), (0., 0.04), (0., 0.06)]);
+    fix(&mut core, 0., 1000);
+    fix(&mut core, 0.006, 2000);
+    fix(&mut core, 0.04, 3000);
+    position_fix(&mut core, 0.02, 0.02, 4000);
+    assert_eq!(task(&mut core).progress.reached, 2);
+    change(&mut core, TaskCommand::Select { id: 1 });
+    change(&mut core, TaskCommand::Remove { id: 1 });
+    let task = task(&mut core);
+    assert_eq!(task.progress.reached, 2);
+    assert_some_eq!(task.target, 3);
+}
+
+#[test]
+fn a_point_that_the_pilot_adds_after_the_finish_is_the_target() {
+    let mut core = started_route();
+    fix(&mut core, 0.02, 3000);
+    fix(&mut core, 0.04, 4000);
+    assert_none!(task(&mut core).target);
+    add(&mut core, 0.06);
+    let task = task(&mut core);
+    assert_none!(task.progress.finish);
+    assert_some_eq!(task.target, 3);
+}
+
+#[test]
+fn an_edit_that_leaves_one_point_clears_the_target() {
+    let mut core = route();
+    change(&mut core, TaskCommand::Select { id: 2 });
+    change(&mut core, TaskCommand::Remove { id: 1 });
+    change(&mut core, TaskCommand::Remove { id: 0 });
     let task = task(&mut core);
     assert_eq!(task.route.points.len(), 1);
     assert_none!(task.target);

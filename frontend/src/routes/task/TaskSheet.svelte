@@ -8,6 +8,7 @@ keyboard covers a large part of the screen.
 
 <script lang="ts">
   import type { ComponentProps, Snippet } from 'svelte';
+  import type { DistanceUnit } from '#lib/protocol/generated/DistanceUnit.js';
   import type { PublishedTask } from '#lib/protocol/generated/PublishedTask.js';
   import type { TaskTime } from '#lib/protocol/generated/TaskTime.js';
   import type { SheetSize } from '#lib/sheet-sizes.js';
@@ -25,12 +26,15 @@ keyboard covers a large part of the screen.
   import ReplayTaskNotice from '#lib/replay/ReplayTaskNotice.svelte';
   import SheetHeader from '#lib/SheetHeader.svelte';
   import TextField from '#lib/TextField.svelte';
+  import { formatDistance } from '#lib/units.js';
+  import { formatLeg, taskLegs, totalDistance } from './legs';
 
   type Props = {
     /** The task that the core published last. */
     task: PublishedTask;
     /** Has the points with the changes that the core has not published yet. */
     taskEditor: TaskEditor;
+    distanceUnit: DistanceUnit;
     /** Whether the task belongs to a replay. */
     replaying: boolean;
     /** All waypoints that the search can find. */
@@ -52,6 +56,7 @@ keyboard covers a large part of the screen.
   let {
     task,
     taskEditor,
+    distanceUnit,
     replaying,
     waypoints,
     waypointsFailed,
@@ -75,6 +80,8 @@ keyboard covers a large part of the screen.
 
   const title = $derived(replaying ? m.replay_task_heading() : m.task_heading());
   const points = $derived(taskEditor.points);
+  const legs = $derived(taskLegs(points));
+  const total = $derived(totalDistance(legs));
   const matches = $derived.by(() => {
     let text = query.toLocaleLowerCase();
     return waypoints
@@ -122,7 +129,14 @@ keyboard covers a large part of the screen.
   actions={points.length && !searching ? actions : undefined}
 >
   {#snippet header({ compact }: { compact: boolean })}
-    <SheetHeader {compact} {onClose}><h1>{title}</h1></SheetHeader>
+    <SheetHeader {compact} {onClose}>
+      <div class="heading">
+        {#if legs.length > 0}
+          <p class="total">{formatDistance(total, distanceUnit)} {distanceUnit}</p>
+        {/if}
+        <h1 class={{ 'below-total': legs.length > 0 }}>{title}</h1>
+      </div>
+    </SheetHeader>
   {/snippet}
 
   <div class="content">
@@ -134,6 +148,9 @@ keyboard covers a large part of the screen.
     <ol>
       {#each points as point, index (point.id)}
         <li aria-current={point.id === task.target ? 'step' : undefined}>
+          {#if index > 0}
+            <p class="leg">{formatLeg(legs[index - 1], total, distanceUnit)}</p>
+          {/if}
           <span>
             {index === 0
               ? m.task_start()
@@ -204,10 +221,29 @@ keyboard covers a large part of the screen.
 </MapSheet>
 
 <style>
-  h1 {
+  .heading {
     min-width: 0;
+  }
+
+  h1 {
     margin: 0;
     font: var(--text-screen-title);
+  }
+
+  .total {
+    margin: 0;
+    font: var(--text-value-sm);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .below-total {
+    color: var(--color-text-muted);
+    font: var(--text-row-detail);
+  }
+
+  .leg {
+    font: var(--text-row-value);
+    font-variant-numeric: tabular-nums;
   }
 
   h2 {

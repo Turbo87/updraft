@@ -44,6 +44,16 @@ Flight View. It also hides the bar of a [replay](replay.md), which plays on. The
 map stays visible, such as the ownship, traffic, airspaces, and warnings. A tap on the map has no
 effect.
 
+### Distances
+
+The header shows the total distance of a task with at least two points. Each leg shows its length, its
+part of the total distance, and the true direction at its start, for example "185 km · 39 % · 087°".
+The total is the sum of the legs between the centers of the points. It is not a scored distance.
+
+The editor calculates these values itself, so that each edit shows at once. It uses the WGS84
+ellipsoid, as the core does. The distances use the selected [unit](settings.md#display-units) and the
+number format of the language. A distance of 10 or more in this unit has no decimal.
+
 ### Camera
 
 The camera shows the complete task in the map area that the sheet does not cover:

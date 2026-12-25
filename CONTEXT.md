@@ -160,6 +160,9 @@ _Avoid_: tow, unless it is an aerotow
 the end of a flight, at the end of flying speed and not at the standstill.
 _Avoid_: touchdown, as the name of the published time
 
+**Leg**:
+the line between two task points that follow each other. Its length and its direction apply to the centers of the points.
+
 **MacCready**:
 speed-to-fly theory parameter (expected climb rate).
 

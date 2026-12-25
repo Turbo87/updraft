@@ -21,7 +21,7 @@
   import { releaseCamera, showRoute } from './camera';
   import TaskSheet from './TaskSheet.svelte';
 
-  const { client, instruments, navigation, mapState, replay, taskEditor, waypoints } =
+  const { client, instruments, navigation, mapState, replay, settings, taskEditor, waypoints } =
     getAppContext();
   const task = $derived(navigation.task);
   const points = $derived(taskEditor.points);
@@ -165,6 +165,7 @@
 <TaskSheet
   {task}
   {taskEditor}
+  distanceUnit={settings.current.units.distance}
   replaying={replay.current !== null}
   waypoints={available}
   waypointsFailed={loadError}

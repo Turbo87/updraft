@@ -23,7 +23,7 @@ import { EMPTY_DERIVED_INSTRUMENTS } from '#lib/stores/instruments.svelte.js';
 import { SettingsStore } from '#lib/stores/settings.svelte.js';
 import { TrafficStore } from '#lib/stores/traffic.svelte.js';
 import { TrailStore } from '#lib/stores/trail.svelte.js';
-import { trafficTarget } from '#lib/traffic.fixture.js';
+import { trafficRecord, trafficTarget } from '#lib/traffic.fixture.js';
 import { AIRSPACE_BROWSER_FIXTURE } from './airspace.fixture';
 import {
   COLOR_EMERALD_300,
@@ -860,7 +860,7 @@ it('shows an old traffic position as a dot with the name and the age', async () 
 });
 
 describe('the rings of buddies', () => {
-  let buddy = (buddyColor: BuddyColor) => ({ buddyColor, lastBuddyColor: null });
+  let buddy = (buddyColor: BuddyColor) => trafficRecord({ buddyColor });
   let records = { '000001': buddy('red'), '000002': buddy('green'), '000003': buddy('white') };
 
   /** Returns the evaluated color, opacity, and radius of the ring around each target. */

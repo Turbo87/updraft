@@ -7,6 +7,7 @@ import { page } from 'vitest/browser';
 
 import '../../../../app.css';
 
+import { trafficRecord } from '#lib/traffic.fixture.js';
 import { withViewport } from '#lib/viewport.fixture.js';
 import BuddyColors from './BuddyColors.svelte';
 
@@ -16,7 +17,7 @@ const ID = 'ABC123';
 async function renderColors(records: TrafficRecords = {}) {
   let onChange = vi.fn(async (color: BuddyColor | null) => {
     let lastBuddyColor = color ? null : (records[ID]?.buddyColor ?? null);
-    records = { ...records, [ID]: { buddyColor: color, lastBuddyColor } };
+    records = { ...records, [ID]: trafficRecord({ buddyColor: color, lastBuddyColor }) };
     await rerender({ records });
   });
   let { rerender } = await render(BuddyColors, { radioId: ID, name: 'AB', records, onChange });
@@ -52,13 +53,13 @@ it('starts with the color of a buddy or the last color of a removed one', async 
   let { unmount } = await render(BuddyColors, {
     radioId: ID,
     name: 'AB',
-    records: { [ID]: { buddyColor: 'cyan', lastBuddyColor: null } },
+    records: { [ID]: trafficRecord({ buddyColor: 'cyan' }) },
     onChange: async () => {},
   });
   expect(readRow()).toEqual(['Cyan*', 'Green', 'Blue', 'Yellow']);
   await unmount();
 
-  await renderColors({ [ID]: { buddyColor: null, lastBuddyColor: 'cyan' } });
+  await renderColors({ [ID]: trafficRecord({ lastBuddyColor: 'cyan' }) });
   expect(readRow()).toEqual(['Cyan', 'Green', 'Blue', 'Yellow']);
 });
 

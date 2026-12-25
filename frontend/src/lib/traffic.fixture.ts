@@ -1,4 +1,9 @@
 import type { PublishedTrafficTarget } from '#lib/protocol/generated/PublishedTrafficTarget.js';
+import type { TrafficRecord } from '#lib/protocol/generated/TrafficRecord.js';
+
+export function trafficRecord(overrides: Partial<TrafficRecord>): TrafficRecord {
+  return { buddyColor: null, lastBuddyColor: null, ...overrides };
+}
 
 export function trafficTarget(
   id: string,

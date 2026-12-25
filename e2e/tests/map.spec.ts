@@ -14,6 +14,7 @@ import { fleetFixture } from '../../frontend/src/lib/aircraft.fixture';
 import { AIRSPACE_BROWSER_FIXTURE } from '../../frontend/src/lib/map/airspace.fixture';
 import { waypointsFixture } from '../../frontend/src/lib/map/waypoint.fixture';
 import { settingsFixture } from '../../frontend/src/lib/settings.fixture';
+import { trafficRecord } from '../../frontend/src/lib/traffic.fixture';
 import { test } from './app';
 
 type MapState = {
@@ -1684,7 +1685,7 @@ test('forgets the open traffic target of a replay when the replay ends', async (
 test('shows a buddy on the map and in the results', async ({ page, app }) => {
   await app.open('/');
   await app.emitTraffic({ type: 'snapshot', value: [TRAFFIC_A] });
-  let record = { buddyColor: 'yellow' as const, lastBuddyColor: null };
+  let record = trafficRecord({ buddyColor: 'yellow' });
   await app.emit({ topic: 'trafficRecords', value: { [TRAFFIC_A.id]: record } });
   let readRings = () =>
     page.evaluate(() => {
@@ -1734,7 +1735,7 @@ test('marks a traffic target as a buddy in its details', async ({ page, app }) =
 
   let buddy = page.getByRole('group', { name: 'Buddy' });
   await buddy.getByRole('button', { name: 'Blue' }).click();
-  let record = { buddyColor: 'blue' as const, lastBuddyColor: null };
+  let record = trafficRecord({ buddyColor: 'blue' });
   await app.emit({ topic: 'trafficRecords', value: { [TRAFFIC_A.id]: record } });
   await buddy.getByRole('button', { name: 'Blue', pressed: true }).click();
 

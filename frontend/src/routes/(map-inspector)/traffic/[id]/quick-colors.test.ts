@@ -1,14 +1,14 @@
 import type { BuddyColor } from '#lib/protocol/generated/BuddyColor.js';
-import type { TrafficRecord } from '#lib/protocol/generated/TrafficRecord.js';
 
 import { expect, it } from 'vitest';
 
+import { trafficRecord } from '#lib/traffic.fixture.js';
 import { quickColors } from './quick-colors';
 
 const ID = 'ABC123';
 
-function buddy(buddyColor: BuddyColor): TrafficRecord {
-  return { buddyColor, lastBuddyColor: null };
+function buddy(buddyColor: BuddyColor) {
+  return trafficRecord({ buddyColor });
 }
 
 it('starts with the first colors of the dialog without any buddies', () => {
@@ -30,7 +30,7 @@ it('shows the own color and then the colors of the most buddies', () => {
 it('counts neither removed buddies nor the aircraft itself', () => {
   let records = {
     [ID]: buddy('red'),
-    DD0001: { buddyColor: null, lastBuddyColor: 'peach' as const },
+    DD0001: trafficRecord({ lastBuddyColor: 'peach' }),
   };
 
   expect(quickColors(records, ID, 'pink')).toEqual(['pink', 'green', 'blue', 'yellow']);

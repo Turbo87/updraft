@@ -13,7 +13,7 @@ import { gpsFixture, instrumentsFixture } from '#lib/instruments.fixture.js';
 import { trafficClimbColor } from '#lib/map/traffic.js';
 import { metricUnits } from '#lib/settings.fixture.js';
 import { TrafficStore } from '#lib/stores/traffic.svelte.js';
-import { trafficTarget } from '#lib/traffic.fixture.js';
+import { trafficRecord, trafficTarget } from '#lib/traffic.fixture.js';
 import { withViewport } from '#lib/viewport.fixture.js';
 import TrafficDetails from './TrafficDetails.svelte';
 
@@ -343,7 +343,7 @@ it('marks the own aircraft with a switch and takes the mark back', async () => {
 
 it('shows the buddy colors only for a target that can be a buddy', async () => {
   let onChange = vi.fn().mockResolvedValue(undefined);
-  let records = { ABC123: { buddyColor: 'cyan' as const, lastBuddyColor: null } };
+  let records = { ABC123: trafficRecord({ buddyColor: 'cyan' }) };
   let { rerender } = await renderDetails({ buddy: { radioId: 'ABC123', records, onChange } });
   let group = page.getByRole('group', { name: 'Buddy' });
 

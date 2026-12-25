@@ -18,6 +18,11 @@ export class MapState {
   /** The flight track of the selected traffic target, or `undefined` while it is not available. */
   flightTrack = $state.raw<FlightTrack | undefined>(undefined);
   /**
+   * Whether the map shows the whole flight track without the other traffic. Otherwise, it shows the
+   * selected traffic target and the ownship. It is only set while there is a flight track.
+   */
+  wholeFlight = $state(false);
+  /**
    * The image of each layer in the weather view, or `null` for a hidden layer or a layer without an
    * image.
    *

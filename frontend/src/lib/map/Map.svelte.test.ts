@@ -768,6 +768,40 @@ it('updates only the live part of the flight track after a report', async () => 
   expect(recorded).not.toHaveBeenCalled();
 });
 
+it('hides the traffic without a warning in the view of a whole flight', async () => {
+  vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+  let traffic = new TrafficStore();
+  let open = climbingTarget('000001', 5);
+  let warned = climbingTarget('000002', -5, { alarmLevel: 'low' });
+  let other = climbingTarget('000003', 0);
+  for (let seconds of [0, 1]) applyTrafficPositions(traffic, seconds, [open, warned, other]);
+  let { map, mapState } = await renderLoadedMap(positionInstruments, traffic);
+  async function expectShown(...numbers: number[]) {
+    let ids = numbers.map((number) => `00000${number}`);
+    let climbs = numbers.map((number) => [5, -5, 0][number - 1]);
+    await vi.waitFor(async () => {
+      let data = await map.getSource<GeoJSONSource>('traffic')!.getData();
+      let { features } = data as GeoJSON.FeatureCollection;
+      expect(features.map(({ id }) => id).toSorted()).toEqual(ids);
+      let trails = await trafficTrailFeatures(map);
+      expect(trails.map(({ properties }) => properties?.vario)).toEqual(climbs);
+    }, MAP_WAIT_TIMEOUT);
+  }
+
+  mapState.selectedTraffic = open;
+  await expectShown(1, 2, 3);
+  mapState.wholeFlight = true;
+  await expectShown(1, 2);
+
+  applyTrafficPositions(traffic, 2, [warned, { ...other, alarmLevel: 'urgent' }]);
+  await expectShown(1, 2, 3);
+  applyTrafficPositions(traffic, 3, [{ ...warned, alarmLevel: 'none' }, other]);
+  await expectShown(1);
+
+  mapState.wholeFlight = false;
+  await expectShown(1, 2, 3);
+});
+
 /** Returns the marked target as its position, the ends of the line, and the label with its position. */
 async function selectedTraffic(map: MapLibreMap) {
   let data = await map.getSource<GeoJSONSource>('selected-traffic')!.getData();

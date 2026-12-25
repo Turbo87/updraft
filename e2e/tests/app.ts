@@ -7,6 +7,7 @@ import type {
   NearbyFeatures,
   PositionInspection,
   TerrainStatus,
+  WeglideFlightTrack,
   WeglideGlider,
 } from '#lib/client';
 import type {
@@ -108,6 +109,9 @@ function createApp(page: Page) {
     },
     async setWeglideGlider(value: WeglideGlider | null) {
       await page.evaluate((value) => window.__updraftFake!.setWeglideGlider(value), value);
+    },
+    async setWeglideFlightTrack(value: WeglideFlightTrack | null) {
+      await page.evaluate((value) => window.__updraftFake!.setWeglideFlightTrack(value), value);
     },
     async setNearbyFeatures(value: Partial<NearbyFeatures>) {
       await page.evaluate((value) => window.__updraftFake!.setNearbyFeatures(value), value);

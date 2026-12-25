@@ -66,7 +66,10 @@
   });
   $effect.pre(() => {
     mapState.flightTrack = weglide.flightTrack ?? undefined;
-    return () => (mapState.flightTrack = undefined);
+    return () => {
+      mapState.flightTrack = undefined;
+      mapState.wholeFlight = false;
+    };
   });
 </script>
 

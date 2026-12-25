@@ -326,6 +326,7 @@
             ownship={position}
             climbAverageMethod={settings.climbAverageMethod}
             openId={mapState.selectedTraffic?.id}
+            wholeFlight={mapState.wholeFlight}
             replaySpeed={replay?.speed}
           />
           <BackgroundLayer
@@ -344,6 +345,7 @@
             labelOptions={trafficLabelOptions}
             records={trafficRecords}
             {showHitAreas}
+            flightId={mapState.wholeFlight ? mapState.selectedTraffic?.id : undefined}
           />
           {let { selectedTraffic } = $derived(mapState)}
           <SelectedTraffic

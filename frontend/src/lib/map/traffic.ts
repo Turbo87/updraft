@@ -147,6 +147,15 @@ export function hasImportantWarning({ alarmLevel }: PublishedTrafficTarget): boo
   return IMPORTANT_ALARM_LEVELS.includes(alarmLevel);
 }
 
+/**
+ * Whether the map shows a target while it shows the whole flight of the target with the ID
+ * `flightId`. The other targets would cover the flight at this small scale, but the map never hides
+ * a warning.
+ */
+export function isShownWithFlight(target: PublishedTrafficTarget, flightId: string): boolean {
+  return target.id === flightId || target.alarmLevel !== 'none';
+}
+
 const IF_IMPORTANT_WARNING: ExpressionSpecification = [
   'in',
   ['get', 'alarmLevel'],

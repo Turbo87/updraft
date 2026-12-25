@@ -2,7 +2,7 @@ import type { Locator, Page } from '@playwright/test';
 import type * as GeoJSON from 'geojson';
 import type { GeoJSONSource } from 'maplibre-gl';
 import type { AirspaceProperties } from '#lib/airspace';
-import type { UpdraftClient } from '#lib/client';
+import type { UpdraftClient, WeglideFlightTrack } from '#lib/client';
 import type { OwnshipLayer } from '#lib/map/ownship-layer';
 import type { GpsInstruments } from '#lib/protocol/generated/GpsInstruments';
 import type { PublishedTrafficTarget } from '#lib/protocol/generated/PublishedTrafficTarget';
@@ -2048,6 +2048,115 @@ test('shows both gliders when the traffic details open and then keeps the camera
       longitudeDegrees: expect.closeTo(listCamera.longitudeDegrees, 6),
       zoom: listCamera.zoom,
     });
+});
+
+/** The corners of the area that `FLIGHT_TRACK` covers. */
+const FLIGHT_CORNERS = [
+  { latitudeDegrees: 50.6, longitudeDegrees: 6 },
+  { latitudeDegrees: 51.1, longitudeDegrees: 7 },
+];
+const FLIGHT_TRACK: WeglideFlightTrack = {
+  serverUnixMilliseconds: 7_200_000,
+  parts: [
+    [
+      { unixMilliseconds: 0, position: FLIGHT_CORNERS[0]!, altitudeMslMeters: 200 },
+      { unixMilliseconds: 3_600_000, position: FLIGHT_CORNERS[1]!, altitudeMslMeters: 900 },
+    ],
+  ],
+};
+
+/**
+ * Expects that the camera shows `FLIGHT_TRACK` as large as possible in `visible`. The margin is 24
+ * px, and 84 px at the top because of the menu button.
+ */
+async function expectFlightFit(page: Page, visible: Box) {
+  let [start, end] = await readScreenPositions(page, FLIGHT_CORNERS);
+  expect((start!.x + end!.x) / 2).toBeCloseTo((visible.left + visible.right) / 2, 0);
+  expect((start!.y + end!.y) / 2).toBeCloseTo((visible.top + 60 + visible.bottom) / 2, 0);
+  let free = Math.min(start!.x - visible.left - 24, end!.y - visible.top - 84);
+  expect(free).toBeCloseTo(0, 0);
+}
+
+test('changes between the whole flight of a target and both gliders', async ({ page, app }) => {
+  let { details } = await openTrafficWithOwnship(page, app, TRAFFIC_FAR);
+  let visible = await readPortraitMapArea(details);
+  await expectGlidersFit(page, TRAFFIC_FAR.position, visible);
+  let camera = await readCamera(page);
+  let showFlight = page.getByRole('button', { name: 'Show the whole flight' });
+  await expect(showFlight).not.toBeAttached();
+
+  // The track arrives when the details open again. It does not move the map.
+  await app.setWeglideFlightTrack(FLIGHT_TRACK);
+  await app.emitSettings({ ognTraffic: false });
+  await app.emitSettings({});
+  await expect(showFlight).toBeVisible();
+  expect(await readCamera(page)).toEqual(camera);
+
+  let button = (await showFlight.boundingBox())!;
+  expect(button.x + button.width).toBe(360 - 16);
+  expect(button.y + button.height).toBe(visible.bottom - 12);
+  await showFlight.click();
+  await expectFlightFit(page, visible);
+  let flightCamera = await readCamera(page);
+
+  // The map does not follow the target, and a new sheet height fits the flight again.
+  let moved = { ...TRAFFIC_FAR, altitudeMslMeters: 450, positionTimeMilliseconds: 2000 };
+  await app.emitTraffic({ type: 'delta', value: { upserts: [moved], removed: [] } });
+  await expect(details.getByText('450 m MSL')).toBeVisible();
+  expect(await readCamera(page)).toEqual(flightCamera);
+  let grabber = details.getByRole('button', { name: 'Resize panel' });
+  let showGliders = page.getByRole('button', { name: 'Show both gliders' });
+  await grabber.click();
+  await waitForSheet(details);
+  await expect(showGliders).not.toBeAttached();
+  await grabber.click();
+  await expectFlightFit(page, await readPortraitMapArea(details));
+
+  // The button also moves the map after the pilot moved it.
+  let peekCamera = await readCamera(page);
+  await page.mouse.move(180, 200);
+  await page.mouse.down();
+  await page.mouse.move(180, 300, { steps: 5 });
+  await page.mouse.up();
+  expect(await readCamera(page)).not.toEqual(peekCamera);
+  await showGliders.click();
+  await expectGlidersFit(page, moved.position, await readPortraitMapArea(details));
+  await showFlight.click();
+
+  await details.getByRole('button', { name: 'Back', exact: true }).click();
+  await expect(page.getByRole('region', { name: 'Nearby' })).toBeVisible();
+  await expect(showFlight).not.toBeAttached();
+  await expect(showGliders).not.toBeAttached();
+});
+
+test('shows the whole flight beside the sheet in landscape, but not in a replay', async ({
+  page,
+  app,
+}) => {
+  let { details } = await openTrafficWithOwnship(page, app, TRAFFIC_FAR);
+  await app.setWeglideFlightTrack(FLIGHT_TRACK);
+  await app.emitSettings({ ognTraffic: false });
+  await app.emitSettings({});
+  await page.setViewportSize({ width: 844, height: 390 });
+  let showFlight = page.getByRole('button', { name: 'Show the whole flight' });
+  await expect(async () => {
+    let { right, bottom } = await readVisibleMapArea(page, details);
+    let button = (await showFlight.boundingBox())!;
+    expect(button.x + button.width).toBe(right - 16);
+    expect(button.y + button.height).toBe(bottom - 12);
+  }).toPass();
+  await showFlight.click();
+  await expectFlightFit(page, await readVisibleMapArea(page, details));
+
+  await app.emitMode([{ topic: 'replay', value: REPLAY }]);
+  await app.emitInstruments(POSITION_A);
+  await app.emitTraffic({ type: 'snapshot', value: [TRAFFIC_A] });
+  await expectMapPosition(page, POSITION_A);
+  await clickMapPosition(page, TRAFFIC_A.position);
+  await page.getByRole('link', { name: /Glider/ }).click();
+  await expect(details.getByText('Received by')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Show both gliders' })).not.toBeAttached();
+  await expect(showFlight).not.toBeAttached();
 });
 
 test('shows both gliders beside the sheet in landscape', async ({ page, app }) => {

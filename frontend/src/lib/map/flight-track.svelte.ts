@@ -71,6 +71,11 @@ export class FlightTrack {
     this.recordedLines = this.#lines(this.#recorded);
   }
 
+  /** The coordinates of all positions, with the oldest first. */
+  get coordinates(): [number, number][] {
+    return [...this.#recorded, ...this.#live].flat().map(({ coordinates }) => coordinates);
+  }
+
   /** Adds the positions that are newer than the track. The oldest sample is first. */
   extend(samples: TrafficPositionSample[]): void {
     let end = (this.#live.at(-1) ?? this.#recorded.at(-1))?.at(-1)?.milliseconds ?? -Infinity;

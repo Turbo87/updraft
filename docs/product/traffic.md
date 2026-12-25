@@ -605,9 +605,10 @@ for some time. A target farther than 60 km away shows alone in the middle of thi
 
 After that, the map does not move by itself while the gliders fly, because a moving map can cause
 wrong taps. The camera fits the current positions again only when the sheet changes between peek
-and half or when the device rotates. At full height in portrait, the camera does not move. A move
-of the map by the user and the end of the details have the same rules as for the
-[airspace details](airspace.md#map-and-details).
+and half or when the device rotates. At full height in portrait, the camera does not move. The button
+for the [whole flight](#whole-flight) also moves the map. After a tap on it, an earlier move of the map
+by the user does not count anymore. A move of the map by the user and the end of the details have the
+same rules as for the [airspace details](airspace.md#map-and-details).
 
 ## Flight track
 
@@ -638,6 +639,21 @@ has a grey dotted line, because the flight path or the climb is not known.
 The [setting](settings.md) for the trails does not change the track. Like the trails, the track is grey
 for traffic types without a climb in the label, and during an important or urgent warning. It is below
 the names of the places, the airspaces, and all trails.
+
+## Whole flight
+
+While there is a [flight track](#flight-track), a round button on the map changes between the whole
+flight and both gliders. The details always open with both gliders. The button is above the sheet, and
+in the lower right corner of the map in landscape. It is hidden while the sheet covers the map. A track
+that arrives does not move the map.
+
+In the view of the whole flight, the camera shows the flight track, the target, and the ownship in the
+map area that the sheet does not cover. A margin of 24 pixels stays around them, and 84 pixels at the
+top because of the menu button. A target farther than 60 km away shows without the ownship. The other
+rules for the camera are the same as for [both gliders](#open-target-on-the-map).
+
+This view hides the symbols, the labels, the rings, and the trails of the other targets, because they
+would cover the flight. It never hides a target with a FLARM warning of any level.
 
 ## Inspection and details
 

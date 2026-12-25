@@ -10,7 +10,7 @@
 
   import { COLOR_SLATE_600 } from './colors.generated';
   import { SourceUpdates } from './source-updates';
-  import { hasImportantWarning } from './traffic';
+  import { hasImportantWarning, isShownWithFlight } from './traffic';
   import { targetsByDistance } from './traffic-trail';
   import { climbColor } from './trail';
 
@@ -30,11 +30,21 @@
     climbAverageMethod: ClimbAverageMethod;
     /** The ID of the target with open details. The other trails are dimmed then. */
     openId?: string;
+    /** Whether the map shows the whole flight of this target and hides the other targets. */
+    wholeFlight?: boolean;
     /** How many times faster than the flight a replay plays. */
     replaySpeed?: number;
   };
 
-  let { traffic, mode, ownship, climbAverageMethod, openId, replaySpeed = 1 }: Props = $props();
+  let {
+    traffic,
+    mode,
+    ownship,
+    climbAverageMethod,
+    openId,
+    wholeFlight = false,
+    replaySpeed = 1,
+  }: Props = $props();
 
   let source: MapLibreGeoJSONSource | undefined = $state();
   let importantWarning = $derived([...traffic.current.values()].some(hasImportantWarning));
@@ -44,6 +54,9 @@
   function trails() {
     let targets =
       mode !== 'off' && ownship ? targetsByDistance(traffic.current.values(), ownship) : [];
+    if (openId && wholeFlight) {
+      targets = targets.filter((target) => isShownWithFlight(target, openId));
+    }
     return traffic.trails.featureCollection(targets, climbAverageMethod, traffic.now(), openId);
   }
 
@@ -61,6 +74,7 @@
     // The nested effect keeps the queue when the details of another target open.
     $effect(() => {
       void openId;
+      void wholeFlight;
       untrack(rebuild);
     });
     let interval = REBUILD_INTERVAL_MILLISECONDS / replaySpeed;

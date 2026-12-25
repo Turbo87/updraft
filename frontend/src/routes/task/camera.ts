@@ -4,12 +4,11 @@ import type { MapState } from '#lib/map-state.svelte.js';
 
 import { LngLatBounds } from 'maplibre-gl';
 
-import { BASEMAP_MIN_ZOOM } from '#lib/map/basemap-style.js';
 import { fitBounds } from '#lib/map/fit-bounds.js';
 
 /**
  * The smallest zoom in the task editor. An out-and-return task of 1000 km fits on a phone in
- * portrait. The base map has no tiles below `BASEMAP_MIN_ZOOM`, so its area is then empty.
+ * portrait. The base map has no tiles below level 6, so its area is then empty.
  */
 const MIN_ZOOM = 4;
 
@@ -34,11 +33,12 @@ export function releaseCamera(map: Map, mapState: MapState): () => void {
     pitch: map.getPitch(),
     padding: map.getPadding(),
   };
+  let minZoom = map.getMinZoom();
   map.setMinZoom(MIN_ZOOM);
 
   return () => {
     map.jumpTo(camera);
-    map.setMinZoom(BASEMAP_MIN_ZOOM);
+    map.setMinZoom(minZoom);
     if (mapState.followSuspension) mapState.followSuspension.resume = resume;
   };
 }

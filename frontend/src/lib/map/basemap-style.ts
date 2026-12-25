@@ -19,8 +19,6 @@ import positron from './style/positron.json';
  */
 const POSITRON_STYLE = positron as StyleSpecification;
 
-export const BASEMAP_MIN_ZOOM = 6;
-
 /** The bundled font stacks for map overlay text. */
 export const FONT_REGULAR = ['Barlow Semi Condensed Medium', 'Noto Sans Medium'];
 export const FONT_BOLD = ['Barlow Semi Condensed Bold', 'Noto Sans Bold'];
@@ -57,7 +55,7 @@ export function getBasemapStyle(
   style.sources.openmaptiles = {
     type: 'vector',
     tiles: [`${basemapUrl}/${generation}/{z}/{x}/{y}.pbf`],
-    minzoom: BASEMAP_MIN_ZOOM,
+    minzoom: 6,
     maxzoom: 10,
     attribution:
       '<a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a> | ' +

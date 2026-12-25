@@ -22,12 +22,12 @@ impl Input for SetBuddyColor {
     type Response = ();
 
     fn apply_to(self, core: &mut Core, _: Timestamp) -> Update<()> {
-        let mut records = core.traffic_records.clone();
+        let mut records = core.traffic.records().clone();
         records.set_buddy_color(self.radio_id, self.color);
-        if records == core.traffic_records {
+        if records == *core.traffic.records() {
             return Update::empty();
         }
-        core.traffic_records = records.clone();
+        core.traffic.set_records(records.clone());
         Update::effects(vec![
             Effect::emit(Topic::TrafficRecords(records.clone())),
             Effect::PersistTrafficRecords(records),

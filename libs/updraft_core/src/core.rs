@@ -105,7 +105,6 @@ pub struct Core {
     true_airspeed: DomainState<Speed>,
     sensor_fusion: SensorFusion,
     traffic: TrafficState,
-    traffic_records: TrafficRecords,
     flarmnet: Arc<FlarmnetDatabase>,
     terrain_elevation: Option<(crate::LatLon, f64)>,
     device_utc: Option<Timed<UtcInstant>>,
@@ -192,8 +191,7 @@ impl Core {
             pressure_altitude: DomainState::Unavailable,
             true_airspeed: DomainState::Unavailable,
             sensor_fusion: SensorFusion::default(),
-            traffic: TrafficState::default(),
-            traffic_records,
+            traffic: TrafficState::new(traffic_records),
             flarmnet: Arc::default(),
             terrain_elevation: None,
             device_utc: None,
@@ -391,7 +389,7 @@ impl Core {
             Topic::Airspace(self.airspace.status()),
             Topic::Waypoints(self.waypoints.status(self.waypoint_generation)),
             Topic::Traffic(TrafficUpdate::Snapshot(traffic)),
-            Topic::TrafficRecords(self.traffic_records.clone()),
+            Topic::TrafficRecords(self.traffic.records().clone()),
             Topic::Trail(self.trail),
             Topic::TrailEngineRuns(self.trail_engine_runs()),
             Topic::Contest(self.contest.clone()),
@@ -983,7 +981,7 @@ impl Core {
         let aircraft = self.aircraft.clone();
         let airspace = self.airspace.clone();
         let pilots = self.pilots.clone();
-        let records = self.traffic_records.clone();
+        let records = self.traffic.records().clone();
         let mut copy = Self::with_stored_state(settings, aircraft, pilots, records, airspace);
         copy.glide_performance = self.glide_performance.clone();
         copy.load = self.load;

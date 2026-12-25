@@ -268,6 +268,7 @@ pub struct TrafficState {
     last_ogn_names: BTreeMap<TrafficTargetId, String>,
     /// The identities of the own aircraft. Their targets are stored but not published.
     own_ids: BTreeSet<TrafficTargetId>,
+    records: TrafficRecords,
 }
 
 #[derive(Debug, Default, PartialEq)]
@@ -277,6 +278,21 @@ pub struct TrafficChanges {
 }
 
 impl TrafficState {
+    pub fn new(records: TrafficRecords) -> Self {
+        Self {
+            records,
+            ..Self::default()
+        }
+    }
+
+    pub fn records(&self) -> &TrafficRecords {
+        &self.records
+    }
+
+    pub fn set_records(&mut self, records: TrafficRecords) {
+        self.records = records;
+    }
+
     /// Hides the targets with these identities, and shows targets that are not hidden
     /// anymore.
     pub fn set_own_ids(&mut self, own_ids: BTreeSet<TrafficTargetId>) -> TrafficChanges {

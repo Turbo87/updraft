@@ -2,6 +2,7 @@ import type { RuleSetZones } from '#lib/protocol/generated/RuleSetZones.js';
 import type { Zone } from '#lib/protocol/generated/Zone.js';
 
 import { m } from '#lib/paraglide/messages.js';
+import { formatDisplayNumber } from '#lib/quantity.js';
 
 /** Returns the zone of the point with this index in a task with `count` points. */
 export function zoneOf(zones: RuleSetZones, index: number, count: number): Zone {
@@ -10,14 +11,24 @@ export function zoneOf(zones: RuleSetZones, index: number, count: number): Zone 
 }
 
 /**
- * Returns the type and the size of a zone, such as `Line 20 km`. The unit is always km, because the
- * contest rules do not use the units of the settings.
+ * Returns the type and the size of a line or a cylinder, such as `Line 20 km`, and the name of all
+ * other zones. Only the exact zone of the German contest rules is a `DAeC Keyhole`. A `Custom Keyhole`
+ * also has a sector of 90° and a full cylinder, but other values.
  */
-export function zoneText({ r1Meters, a1Degrees, line }: Zone): string {
-  let kilometers = (meters: number) => `${meters / 1000}\u00a0km`;
-  if (r1Meters !== null && line) return m.task_line({ length: kilometers(2 * r1Meters) });
-  if (r1Meters !== null && a1Degrees === 180)
-    return m.task_cylinder({ radius: kilometers(r1Meters) });
-  // The keyhole of a racing task is the only sector.
-  return m.task_keyhole();
+export function zoneText(zone: Zone): string {
+  let { style, r1Meters, a1Degrees, r2Meters, a2Degrees, line } = zone;
+  if (r1Meters !== null && line) return m.task_line({ length: zoneLength(2 * r1Meters) });
+  let hasCylinder = r2Meters > 0 && a2Degrees === 180;
+  if (r1Meters !== null && a1Degrees === 180 && (r2Meters === 0 || hasCylinder)) {
+    return m.task_cylinder({ radius: zoneLength(r1Meters) });
+  }
+  if (a1Degrees !== 45 || !hasCylinder) return m.task_custom_zone();
+  let isDaec = style === 'symmetrical' && r1Meters === 10_000 && r2Meters === 500;
+  return isDaec ? m.task_keyhole() : m.task_custom_keyhole();
+}
+
+/** Returns a length in m or km, because the contest rules do not use the units of the settings. */
+function zoneLength(meters: number): string {
+  if (meters < 1000) return `${formatDisplayNumber(meters, { min: 0, max: 0 })}\u00a0m`;
+  return `${formatDisplayNumber(meters / 1000, { min: 0, max: 2 })}\u00a0km`;
 }

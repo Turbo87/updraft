@@ -1,0 +1,41 @@
+import { afterEach, describe, expect, it } from 'vitest';
+
+import { applyLocaleSetting } from '#lib/i18n.svelte.js';
+import { zoneText } from './zones';
+import { DAEC_KEYHOLE, RACING_ZONES, zoneFixture } from './zones.fixture';
+
+afterEach(() => applyLocaleSetting('en'));
+
+describe('zoneText()', () => {
+  it('names a line and a cylinder with their size', () => {
+    expect(zoneText(RACING_ZONES.start)).toBe('Line 20\u00a0km');
+    expect(zoneText(RACING_ZONES.finish)).toBe('Cylinder 5\u00a0km');
+    expect(zoneText(zoneFixture({ r2Meters: 200, a2Degrees: 180 }))).toBe('Cylinder 500\u00a0m');
+    expect(zoneText(zoneFixture({ r1Meters: 499.5, line: true }))).toBe('Line 999\u00a0m');
+    expect(zoneText(zoneFixture({ r1Meters: 500, line: true }))).toBe('Line 1\u00a0km');
+
+    applyLocaleSetting('de');
+    expect(zoneText(zoneFixture({ r1Meters: 12_345 }))).toBe('Zylinder 12,35\u00a0km');
+  });
+
+  it('names only the exact DAeC keyhole as this', () => {
+    expect(zoneText(DAEC_KEYHOLE)).toBe('DAeC Keyhole');
+    let others = [
+      { r1Meters: 5_000 },
+      { r2Meters: 1_000 },
+      { style: 'fixed' },
+      { r1Meters: null },
+    ] as const;
+    for (let values of others) {
+      expect(zoneText({ ...DAEC_KEYHOLE, ...values })).toBe('Custom Keyhole');
+    }
+  });
+
+  it('has one name for all other zones', () => {
+    for (let values of [{ a1Degrees: 60 }, { a2Degrees: 0 }, { r2Meters: 0 }]) {
+      expect(zoneText({ ...DAEC_KEYHOLE, ...values })).toBe('Custom Zone');
+    }
+    let ring = zoneFixture({ r1Meters: 10_000, r2Meters: 500 });
+    expect(zoneText(ring)).toBe('Custom Zone');
+  });
+});

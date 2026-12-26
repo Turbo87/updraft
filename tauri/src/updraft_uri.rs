@@ -62,18 +62,13 @@ fn handle_request<R: tauri::Runtime>(
             spawn_response(basemap_resource_response(app, path), respond);
         }
         path if path.starts_with("/satellite/") => {
-            respond(weather_resource_response(
-                &app,
-                Layer::Satellite,
-                &path["/satellite/".len()..],
-            ));
+            let path = path["/satellite/".len()..].to_owned();
+            let response = weather_resource_response(app, Layer::Satellite, path);
+            spawn_response(response, respond);
         }
         path if path.starts_with("/rain/") => {
-            respond(weather_resource_response(
-                &app,
-                Layer::Rain,
-                &path["/rain/".len()..],
-            ));
+            let path = path["/rain/".len()..].to_owned();
+            spawn_response(weather_resource_response(app, Layer::Rain, path), respond);
         }
         path if path.starts_with("/terrain/") => {
             let path = path["/terrain/".len()..].to_owned();

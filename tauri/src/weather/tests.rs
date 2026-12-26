@@ -3,7 +3,7 @@ use super::tiles::tiles_around;
 use super::*;
 use crate::test_support::{invoke, modes, spawn_driver};
 use crate::viewport::viewport;
-use claims::{assert_err, assert_le, assert_ok, assert_some};
+use claims::{assert_err, assert_le, assert_ok, assert_ok_eq, assert_some, assert_some_eq};
 use serde_json::json;
 use tempfile::TempDir;
 use time::format_description::well_known::Rfc3339;
@@ -16,7 +16,13 @@ use updraft_core::{AirspaceState, ChangeSetting, Fix, InternalGps, SettingsSnaps
 
 const NEWEST: OffsetDateTime = datetime!(2026-12-19 12:10 UTC);
 
-/// A position in the tile 67/43.
+/// The satellite tile that contains [`OWNSHIP`].
+const NEAR: Tile = Tile {
+    zoom: 7,
+    x: 67,
+    y: 43,
+};
+/// The position of the ownship.
 const OWNSHIP: LatLon = LatLon {
     latitude_degrees: 50.5,
     longitude_degrees: 9.5,
@@ -132,11 +138,18 @@ fn start(
     (service, modes(driver))
 }
 
+fn visible_map(bounds: [f64; 4]) -> VisibleMap {
+    VisibleMap {
+        bounds: assert_ok!(viewport(bounds)),
+        zoom: 6.,
+    }
+}
+
 /// Opens the view with a map that one tile fills.
 fn open(service: &LayerService, modes: &Modes) {
     service.view.send_replace(Some(OpenView {
         page: modes.page(),
-        viewport: assert_ok!(viewport([9., 50., 9.5, 50.5])),
+        map: visible_map([9., 50., 9.5, 50.5]),
         selected: None,
     }));
 }
@@ -190,9 +203,9 @@ fn image(time: OffsetDateTime) -> Option<ShownImage> {
     Some(ShownImage {
         unix_milliseconds: time.unix_timestamp() * 1000,
         tiles: vec![ShownTile {
+            zoom: 7,
             x: 67,
             y: 43,
-            bounds: Tile { x: 67, y: 43 }.bounds(),
         }],
     })
 }
@@ -221,7 +234,7 @@ async fn loads_the_newest_image_for_the_visible_map() {
 
     // The page that opened the view is gone.
     modes.subscribe(Channel::new(|_| Ok(())));
-    assert_eq!(service.viewport(), None);
+    assert_eq!(service.visible_map(), None);
 }
 
 #[tokio::test]
@@ -368,7 +381,7 @@ async fn loads_the_selected_image_before_the_newest_one() {
         PathBuf::new(),
     );
     loader.newest = Some(newest);
-    let [visible, shown_only] = [43, 44].map(|y| Tile { x: 67, y });
+    let [visible, shown_only] = [43, 44].map(|y| Tile { zoom: 7, x: 67, y });
     let image = TileImage {
         media_type: "image/jpeg".into(),
         bytes: b"tile".to_vec(),
@@ -410,6 +423,21 @@ async fn reports_the_gaps_of_the_selected_image() {
     let status = wait_for(&service, |status| gaps(status) == Some(Gaps::Unavailable)).await;
     assert_eq!(status.problem, None);
 
+    // The map shows a loaded tile of another zoom level.
+    let tile = Tile {
+        zoom: 6,
+        x: 33,
+        y: 21,
+    };
+    let time = selected;
+    let image = TileImage {
+        media_type: "image/jpeg".into(),
+        bytes: b"tile".to_vec(),
+    };
+    service.images().insert(ImageTile { time, tile }, image);
+    select(&service, selected);
+    wait_for(&service, |status| gaps(status).is_none()).await;
+
     // Without a network, the tiles of the next image stay missing.
     network.send_replace(NetworkState::Unavailable);
     select(&service, newest - IMAGE_INTERVAL * 2);
@@ -423,7 +451,7 @@ async fn reports_the_gaps_of_the_selected_image() {
 #[tokio::test]
 async fn an_old_selection_moves_to_the_oldest_past_image() {
     let service = assert_ok!(LayerService::new(Layer::Satellite));
-    let tile = Tile { x: 67, y: 43 };
+    let tile = NEAR;
     let image = TileImage {
         media_type: "image/jpeg".into(),
         bytes: b"tile".to_vec(),
@@ -541,7 +569,7 @@ async fn shows_the_stored_image_without_a_network_after_a_restart() {
         ..LayerStatus::default()
     };
     assert_eq!(status, expected);
-    let tile = Tile { x: 67, y: 43 };
+    let tile = NEAR;
     let time = NEWEST;
     let image = assert_some!(service.images().get(ImageTile { time, tile }).cloned());
     assert_eq!(image.bytes, b"tile");
@@ -581,15 +609,15 @@ async fn the_viewport_command_opens_and_closes_the_view() {
     assert_err!(invoke(
         &app,
         command,
-        json!({ "layer": "satellite", "bounds": [0, 10, 1, -10] })
+        json!({ "layer": "satellite", "viewport": { "bounds": [0, 10, 1, -10], "zoom": 6 } })
     ));
-    assert_eq!(service.viewport(), None);
+    assert_eq!(service.visible_map(), None);
     assert_ok!(invoke(
         &app,
         command,
-        json!({ "layer": "satellite", "bounds": [0, 0, 1, 1] })
+        json!({ "layer": "satellite", "viewport": { "bounds": [0, 0, 1, 1], "zoom": 6 } })
     ));
-    assert_some!(service.viewport());
+    assert_some_eq!(service.visible_map(), visible_map([0., 0., 1., 1.]));
 
     let selected = || {
         service
@@ -610,7 +638,7 @@ async fn the_viewport_command_opens_and_closes_the_view() {
     assert_ok!(invoke(
         &app,
         command,
-        json!({ "layer": "satellite", "bounds": [0, 0, 2, 2] })
+        json!({ "layer": "satellite", "viewport": { "bounds": [0, 0, 2, 2], "zoom": 6 } })
     ));
     assert_eq!(selected(), Some(NEWEST));
     assert_ok!(select(json!(null)));
@@ -620,21 +648,21 @@ async fn the_viewport_command_opens_and_closes_the_view() {
     assert_ok!(invoke(
         &app,
         command,
-        json!({ "layer": "satellite", "bounds": null })
+        json!({ "layer": "satellite", "viewport": null })
     ));
-    assert_eq!(service.viewport(), None);
+    assert_eq!(service.visible_map(), None);
     assert_ok!(invoke(
         &app,
         command,
-        json!({ "layer": "satellite", "bounds": [0, 0, 1, 1] })
+        json!({ "layer": "satellite", "viewport": { "bounds": [0, 0, 1, 1], "zoom": 6 } })
     ));
     assert_eq!(selected(), None);
 }
 
-#[test]
-fn serves_loaded_tiles() {
+#[tokio::test]
+async fn serves_loaded_tiles() {
     let service = Arc::new(assert_ok!(LayerService::new(Layer::Satellite)));
-    let tile = Tile { x: 67, y: 43 };
+    let tile = NEAR;
     let image = TileImage {
         media_type: "image/jpeg".into(),
         bytes: b"tile".to_vec(),
@@ -644,25 +672,31 @@ fn serves_loaded_tiles() {
     let app = tauri::test::mock_app();
     app.manage(layers(service));
 
-    let get = |path: &str| weather_resource_response(app.handle(), Layer::Satellite, path);
+    let get = |path: &str| {
+        weather_resource_response(app.handle().clone(), Layer::Satellite, path.to_owned())
+    };
     let milliseconds = NEWEST.unix_timestamp() * 1000;
-    let response = get(&format!("{milliseconds}/67/43"));
+    let response = get(&format!("{milliseconds}/7/67/43")).await;
     assert_eq!(response.status(), StatusCode::OK);
     assert_eq!(response.headers()[header::CONTENT_TYPE], "image/jpeg");
     assert_eq!(response.body(), b"tile");
     assert_eq!(
-        get(&format!("{milliseconds}/67/44")).status(),
+        get(&format!("{milliseconds}/7/67/44")).await.status(),
         StatusCode::NOT_FOUND
     );
-    for path in ["", "now/67/43", "0/67", "0/67/43/1", "0/-1/43"] {
-        assert_eq!(get(path).status(), StatusCode::BAD_REQUEST, "{path}");
+    for path in ["", "now/7/67/43", "0/7/67", "0/7/67/43/1", "0/7/-1/43"] {
+        assert_eq!(get(path).await.status(), StatusCode::BAD_REQUEST, "{path}");
     }
 }
 
 const OPERA_HEADER: &[u8] = include_bytes!("../../../testdata/opera/header.bin");
 const OPERA_BLOCK: &[u8] = include_bytes!("../../../testdata/opera/block_3_7.bin");
 /// The tile of [`OPERA_BLOCK`].
-const RAIN_TILE: Tile = Tile { x: 3, y: 7 };
+const RAIN_TILE: Tile = Tile {
+    zoom: 0,
+    x: 3,
+    y: 7,
+};
 
 /// Answers a request for the header or the block 3/7 of any OPERA file.
 fn opera_answer(request: &str) -> (u16, &'static str, &'static [u8]) {
@@ -695,7 +729,7 @@ async fn loads_rain_from_the_second_host_when_the_first_one_fails() {
     let (service, modes) = start(source, &network, &directory);
     service.view.send_replace(Some(OpenView {
         page: modes.page(),
-        viewport: assert_ok!(viewport([8., 41., 9., 41.5])),
+        map: visible_map([8., 41., 9., 41.5]),
         selected: None,
     }));
 
@@ -703,17 +737,36 @@ async fn loads_rain_from_the_second_host_when_the_first_one_fails() {
 
     let image = assert_some!(status.image);
     let expected = ShownTile {
+        zoom: 0,
         x: 3,
         y: 7,
-        bounds: Opera::bounds(RAIN_TILE),
     };
     assert_eq!(image.tiles, [expected]);
     assert_eq!(image.unix_milliseconds % (5 * 60 * 1000), 0);
     let time = assert_ok!(image_time(image.unix_milliseconds));
     let tile = RAIN_TILE;
     let image = assert_some!(service.images().get(ImageTile { time, tile }).cloned());
-    assert_eq!(image.media_type, "image/png");
-    assert!(image.bytes.starts_with(b"\x89PNG"));
+    assert_ok_eq!(updraft_opera::reduce(OPERA_BLOCK), image.bytes);
+
+    // The map tile contains the block and other blocks that are not loaded.
+    let app = tauri::test::mock_app();
+    app.manage(WeatherLayers::new(
+        Arc::new(assert_ok!(LayerService::new(Layer::Satellite))),
+        service,
+    ));
+    let milliseconds = time.unix_timestamp() * 1000;
+    let get = |tile| {
+        let path = format!("{milliseconds}/{tile}");
+        weather_resource_response(app.handle().clone(), Layer::Rain, path)
+    };
+    let response = get("6/33/23").await;
+    assert_eq!(response.status(), StatusCode::OK);
+    assert_eq!(response.headers()[header::CONTENT_TYPE], "image/png");
+    assert!(response.body().starts_with(b"\x89PNG"));
+    // The first tile has no loaded block, and the second one has an unsupported zoom level.
+    for tile in ["6/33/20", "5/16/11"] {
+        assert_eq!(get(tile).await.status(), StatusCode::NOT_FOUND, "{tile}");
+    }
 }
 
 #[tokio::test]
@@ -779,7 +832,7 @@ async fn reports_a_map_without_radar_coverage() {
     let (service, modes) = start(Source::Opera(opera(&[&host])), &network, &directory);
     service.view.send_replace(Some(OpenView {
         page: modes.page(),
-        viewport: assert_ok!(viewport([17., -24., 19., -22.])),
+        map: visible_map([17., -24., 19., -22.]),
         selected: None,
     }));
 

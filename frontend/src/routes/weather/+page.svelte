@@ -1,6 +1,6 @@
 <!-- The weather view. It shows satellite images and rain on the zoomed-out flight map. -->
 <script lang="ts">
-  import type { WeatherLayer, WeatherLayerStatus } from '#lib/client/index.js';
+  import type { WeatherLayer, WeatherLayerStatus, WeatherViewport } from '#lib/client/index.js';
 
   import { onMount, untrack } from 'svelte';
   import { goto } from '$app/navigation';
@@ -82,7 +82,9 @@
     $effect(() => {
       let map = mapState.map;
       if (!map || !mapState.weatherLayers[layer]) return;
-      let stopReports = reportViewport(map, (bounds) => setViewport(layer, bounds));
+      let stopReports = reportViewport(map, (bounds) => {
+        setViewport(layer, { bounds, zoom: map.getZoom() });
+      });
       return () => {
         stopReports();
         setViewport(layer, null);
@@ -108,12 +110,9 @@
     return position === times.at(-1) ? null : (position ?? null);
   }
 
-  function setViewport(
-    layer: WeatherLayer,
-    bounds: Parameters<typeof client.setWeatherViewport>[1],
-  ) {
+  function setViewport(layer: WeatherLayer, viewport: WeatherViewport | null) {
     client
-      .setWeatherViewport(layer, bounds)
+      .setWeatherViewport(layer, viewport)
       .catch((error: unknown) => console.warn('Could not update the weather viewport', error));
   }
 

@@ -81,32 +81,6 @@ impl GridPoint {
             row: CENTER[1] - north,
         }
     }
-
-    /// Returns the position of a point in the composite.
-    pub fn position(self) -> LatLon {
-        let c = &*CONSTANTS;
-        let east = (self.column - CENTER[0]) / c.d;
-        let north = (CENTER[1] - self.row) * c.d;
-        let rho = east.hypot(north);
-        if rho == 0. {
-            return LatLon::from_degrees(CENTER_LATITUDE_DEGREES, CENTER_LONGITUDE_DEGREES);
-        }
-        let (sin_distance, cos_distance) = (2. * (rho / (2. * c.radius)).asin()).sin_cos();
-        let sin = cos_distance * c.sin_center + north * sin_distance * c.cos_center / rho;
-        let authalic = sin.asin();
-        let e4 = E2 * E2;
-        let e6 = e4 * E2;
-        let latitude = authalic
-            + (E2 / 3. + 31. * e4 / 180. + 517. * e6 / 5040.) * (2. * authalic).sin()
-            + (23. * e4 / 360. + 251. * e6 / 3780.) * (4. * authalic).sin()
-            + (761. * e6 / 45360.) * (6. * authalic).sin();
-        let longitude = (east * sin_distance)
-            .atan2(rho * c.cos_center * cos_distance - north * c.sin_center * sin_distance);
-        LatLon::from_degrees(
-            latitude.to_degrees(),
-            CENTER_LONGITUDE_DEGREES + longitude.to_degrees(),
-        )
-    }
 }
 
 #[cfg(test)]
@@ -116,7 +90,7 @@ mod tests {
 
     /// The expected values are from `gdaltransform`.
     #[test]
-    fn matches_gdal_in_both_directions() {
+    fn matches_gdal() {
         for (latitude, longitude, column, row) in [
             (55., 10., 1950., 2100.),
             (50.5, 9.5, 1914.501175496, 2600.533523177),
@@ -129,10 +103,6 @@ mod tests {
             let point = GridPoint::from_position(position);
             assert_abs_diff_eq!(point.column, column, epsilon = 1e-6);
             assert_abs_diff_eq!(point.row, row, epsilon = 1e-6);
-
-            let position = point.position();
-            assert_abs_diff_eq!(position.latitude().as_degrees(), latitude, epsilon = 1e-7);
-            assert_abs_diff_eq!(position.longitude().as_degrees(), longitude, epsilon = 1e-7);
         }
     }
 }

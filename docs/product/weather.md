@@ -11,11 +11,14 @@ visible range and how they develop.
 The Weather row of the Main Menu opens the view at `/weather`. The row is disabled during a
 [replay](replay.md), because the images do not match the time and the place of the replay.
 
-The view uses the map of the [Flight View](flight-view.md). It opens at zoom level 6, which is also its
-smallest zoom. It follows the ownship until the pilot drags the map. The close button and the system
-Back return to the screen that opened the Main Menu, as for a
-[control sheet](flight-view.md#control-sheets). The map then has its previous position, zoom, and
-follow mode.
+The view uses the map of the [Flight View](flight-view.md). It opens at zoom level 6. The pilot can
+zoom out to level 4, where a phone in portrait shows about 1200 km from west to east. The map has no
+tilt while the view is open, because a tilted map would need many more tiles. The view follows the
+ownship until the pilot drags the map.
+
+The close button and the system Back return to the screen that opened the Main Menu, as for a
+[control sheet](flight-view.md#control-sheets). The map then has its previous position, zoom, tilt,
+and follow mode.
 
 The satellite image covers the terrain and the roads, and the rain covers the satellite image.
 Borders, place names, and the ownship stay above both. The view hides all other flight data on the
@@ -67,7 +70,7 @@ Without an image, one of these texts replaces the time:
 appear beside the time:
 
 - **Loading:** Tiles of the visible map are missing, and the shell loads them.
-- **No image:** The server does not deliver any of the visible tiles.
+- **No image:** The server does not deliver the visible tiles, and the map shows no tile of the image.
 
 **No radar coverage** appears when the visible map is outside the area of the rain radar composite.
 
@@ -102,9 +105,21 @@ about 20 minutes after its time.
 
 ### Tiles
 
-Each image consists of Web Mercator tiles at zoom level 7 with 512 × 512 pixels. One tile is about
-200 km wide in Central Europe. The shell first loads the tiles of the visible map for a selected past
-image, because the pilot waits for them. It then loads these tiles of the newest image, in this order:
+Each image consists of Web Mercator tiles with 512 × 512 pixels. The tiles around the ownship have the
+zoom level 7. One of them is about 200 km wide in Central Europe. The tiles of the visible map get
+coarser when the pilot zooms out, so that they need less data and fill the map sooner:
+
+| Zoom of the map | Zoom level of the tiles |
+| --- | --- |
+| Below 5 | 5 |
+| From 5 | 6 |
+| From 6 | 7 |
+
+The map contains only the loaded tiles that are at least partly visible, to limit the memory. It shows
+the tiles of all levels, with the most detailed tile on top.
+
+The shell first loads the tiles of the visible map for a selected past image, because the pilot waits
+for them. It then loads these tiles of the newest image, in this order:
 
 1. The tiles that cover about 300 km in each direction around the ownship, from the ownship outward
 2. While the view is open, the tiles of the visible map, from its center outward. The maximum is 64
@@ -193,8 +208,12 @@ coverage. Areas without lines and without a colour have no rain.
 ### Blocks
 
 The files are GeoTIFF files with blocks of 512 × 512 cells. The shell loads the first 8 KiB of a file,
-which contain the positions of the blocks, and then only the necessary blocks. It renders each block
-as one image for the map. These are the tiles of the rain layer.
+which contain the positions of the blocks, and then only the necessary blocks. These are the tiles of
+the rain layer. The shell stores only the colours of their cells.
+
+For the map, the shell renders Web Mercator tiles from the loaded blocks. In Central Europe, a pixel
+of these tiles is about 390 m wide, and about 780 m below map zoom 5. Both are smaller than a cell, so
+the rain keeps its detail of 1 km at each zoom. While blocks are missing, the tiles have gaps.
 
 The shell loads the blocks that cover 300 km in each direction around the ownship, usually four of
 them, and the blocks of the visible map while the view is open. The blocks have a fixed grid, and the

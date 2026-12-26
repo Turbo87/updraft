@@ -97,21 +97,30 @@ export type WeatherLayer = 'satellite' | 'rain';
 export type WeatherImage = {
   /** The UTC of the image. */
   unixMilliseconds: number;
+  /** The loaded satellite tiles, or the loaded blocks of the radar file. */
   tiles: WeatherTile[];
 };
-/** A loaded tile of an image, which the map requests by its `x` and `y` coordinates. */
+/**
+ * The Web Mercator coordinates of a satellite tile, or the position of a block in the radar file.
+ *
+ * The map requests satellite tiles by these coordinates. For rain, it requests Web Mercator tiles that
+ * the shell renders from the blocks.
+ */
 export type WeatherTile = {
+  /** The zoom level of a satellite tile, and 0 for a block. */
+  zoom: number;
   x: number;
   y: number;
-  /** The west, south, east, and north edge in degrees. */
-  bounds: [number, number, number, number];
 };
+/** The visible part of the map in the weather view. */
+export type WeatherViewport = { bounds: MapViewport; zoom: number };
 export type PastWeatherImage = WeatherImage & {
   /**
    * The reason for missing tiles on the visible map, or `null` without a reason to tell the pilot.
    * Only the selected image has a reason.
    *
-   * `unavailable` means that the server does not deliver any visible tile of this image.
+   * `unavailable` means that the server does not deliver the visible tiles, and that the map shows no
+   * tile of this image.
    */
   gaps: 'loading' | 'unavailable' | null;
 };
@@ -379,7 +388,7 @@ export interface UpdraftClient {
    * Sets the visible part of a layer in the weather view, or `null` when the view closes. The images
    * for this part load only while the view is open.
    */
-  setWeatherViewport(layer: WeatherLayer, bounds: MapViewport | null): Promise<void>;
+  setWeatherViewport(layer: WeatherLayer, viewport: WeatherViewport | null): Promise<void>;
   /**
    * Selects the past image of a layer for which the app loads the missing tiles, or `null` for the
    * newest image. The selection ends when the weather view closes.

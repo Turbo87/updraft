@@ -16,8 +16,11 @@ const OWNSHIP: GpsInstruments = {
   stale: false,
 };
 
-/** The tile that contains the ownship. */
-const TILES: WeatherTile[] = [{ x: 66, y: 42, bounds: [5.625, 50.736, 8.4375, 52.483] }];
+/** The satellite tile that contains the ownship. */
+const TILES: WeatherTile[] = [{ zoom: 7, x: 66, y: 42 }];
+
+/** The block of the radar file that contains the ownship. */
+const BLOCKS: WeatherTile[] = [{ zoom: 0, x: 3, y: 5 }];
 
 /** A white pixel. */
 const IMAGE = Buffer.from(
@@ -29,7 +32,7 @@ function camera(page: Page) {
   return page.evaluate(() => {
     let { map, followMode } = window.__updraftApp!.mapState;
     let { lng, lat } = map!.getCenter();
-    return { center: [lng, lat], zoom: map!.getZoom(), followMode };
+    return { center: [lng, lat], zoom: map!.getZoom(), pitch: map!.getPitch(), followMode };
   });
 }
 
@@ -70,9 +73,9 @@ test('shows the satellite image and restores the flight map', async ({ page, app
     { unixMilliseconds, tiles: TILES },
   );
   await expect(page.getByRole('status')).toContainText(/\d\d:\d\d UTC/);
-  await expect.poll(() => requests).toContain(`/satellite/${unixMilliseconds}/66/42`);
+  await expect.poll(() => requests).toContain(`/satellite/${unixMilliseconds}/7/66/42`);
   let layers = () => page.evaluate(() => window.__updraftApp!.mapState.map!.getLayersOrder());
-  await expect.poll(layers).toContain(`satellite-${unixMilliseconds}-66-42`);
+  await expect.poll(layers).toContain(`satellite-${unixMilliseconds}-7-66-42`);
 
   let past = unixMilliseconds - 600_000;
   let pastTime = `${new Date(past).toISOString().slice(11, 16)} UTC`;
@@ -81,14 +84,14 @@ test('shows the satellite image and restores the flight map', async ({ page, app
   await expect(page.getByRole('status')).toContainText(pastTime);
   let selected = () => page.evaluate(() => window.__updraftFake!.weatherLayers.satellite.selected);
   await expect.poll(selected).toBe(past);
-  await expect.poll(layers).toContain(`satellite-${past}-66-42`);
-  await expect.poll(layers).not.toContain(`satellite-${unixMilliseconds}-66-42`);
+  await expect.poll(layers).toContain(`satellite-${past}-7-66-42`);
+  await expect.poll(layers).not.toContain(`satellite-${unixMilliseconds}-7-66-42`);
 
   await page.getByRole('button', { name: 'Close weather' }).click();
   await expect(infoboxes).toBeVisible();
   await expect.poll(() => camera(page)).toEqual(before);
   await expect.poll(viewport).toBeNull();
-  await expect.poll(layers).not.toContain(`satellite-${past}-66-42`);
+  await expect.poll(layers).not.toContain(`satellite-${past}-7-66-42`);
 
   await openFromMenu(page);
   await expect(slider).toHaveValue('1');
@@ -108,12 +111,9 @@ test('shows rain above the satellite image and turns the layers off', async ({ p
   let newest = now - 20 * 60_000;
   let rainTime = newest + 5 * 60_000;
   function emit(layer: WeatherLayer, unixMilliseconds: number, past: number[]) {
-    let pastImages = past.map((unixMilliseconds) => ({
-      unixMilliseconds,
-      tiles: TILES,
-      gaps: null,
-    }));
-    let status = { image: { unixMilliseconds, tiles: TILES }, pastImages, problem: null };
+    let tiles = layer === 'rain' ? BLOCKS : TILES;
+    let pastImages = past.map((unixMilliseconds) => ({ unixMilliseconds, tiles, gaps: null }));
+    let status = { image: { unixMilliseconds, tiles }, pastImages, problem: null };
     return page.evaluate(
       ({ layer, status }) => window.__updraftFake!.weatherLayers[layer].emit(status),
       { layer, status },
@@ -129,7 +129,9 @@ test('shows rain above the satellite image and turns the layers off', async ({ p
     });
   let status = page.getByRole('status');
   await expect(status).toContainText(/Satellite \d\d:\d\d UTC\s*Rain \d\d:\d\d UTC/);
-  await expect.poll(weatherLayers).toEqual([`satellite-${newest}-66-42`, `rain-${rainTime}-66-42`]);
+  await expect
+    .poll(weatherLayers)
+    .toEqual([`satellite-${newest}-7-66-42`, `rain-${rainTime}-${BLOCKS.length}`]);
 
   // Both layers have this time.
   let slider = page.getByRole('slider');
@@ -137,7 +139,9 @@ test('shows rain above the satellite image and turns the layers off', async ({ p
   await expect(status).toHaveText(/^\s*\d\d:\d\d UTC\s*$/);
   await slider.fill('0');
   let past = newest - 600_000;
-  await expect.poll(weatherLayers).toEqual([`satellite-${past}-66-42`, `rain-${past}-66-42`]);
+  await expect
+    .poll(weatherLayers)
+    .toEqual([`satellite-${past}-7-66-42`, `rain-${past}-${BLOCKS.length}`]);
 
   let fake = () =>
     page.evaluate(() => {
@@ -148,7 +152,7 @@ test('shows rain above the satellite image and turns the layers off', async ({ p
   let button = page.getByRole('button', { name: 'Rain' });
   await button.click();
   await expect.poll(fake).toEqual({ open: false, selected: null });
-  await expect.poll(weatherLayers).toEqual([`satellite-${past}-66-42`]);
+  await expect.poll(weatherLayers).toEqual([`satellite-${past}-7-66-42`]);
 
   await page.getByRole('button', { name: 'Close weather' }).click();
   await openFromMenu(page);
@@ -166,20 +170,22 @@ test('restores a map that does not follow the ownship', async ({ page, app }) =>
   await page.mouse.move(250, 260, { steps: 5 });
   await page.mouse.up();
   await page.waitForFunction(() => !window.__updraftApp!.mapState.map!.isMoving());
+  await page.evaluate(() => window.__updraftApp!.mapState.map!.setPitch(50));
   let before = await camera(page);
-  expect(before.followMode).toBe(false);
+  expect(before).toMatchObject({ followMode: false, pitch: 50 });
 
   await openFromMenu(page);
-  await expect.poll(async () => (await camera(page)).center).toEqual([6.2, 50.83]);
+  await expect
+    .poll(() => camera(page))
+    .toMatchObject({ center: [6.2, 50.83], pitch: 0, followMode: true });
+  await page.evaluate(() => window.__updraftApp!.mapState.map!.setPitch(30));
+  expect((await camera(page)).pitch).toBe(0);
   await page.goBack();
 
   await expect.poll(() => camera(page)).toEqual(before);
 });
 
-test('keeps its own zoom limit and restores a map that is zoomed out farther', async ({
-  page,
-  app,
-}) => {
+test('opens at zoom 6 and restores a map that is zoomed out farther', async ({ page, app }) => {
   await app.open('/');
   await app.emitInstruments(OWNSHIP);
   await expect.poll(async () => (await camera(page)).center).toEqual([6.2, 50.83]);
@@ -192,11 +198,11 @@ test('keeps its own zoom limit and restores a map that is zoomed out farther', a
 
   await openFromMenu(page);
   await expect.poll(async () => (await camera(page)).zoom).toBe(6);
-  await setZoom(5);
-  expect((await camera(page)).zoom).toBe(6);
+  await setZoom(4);
+  expect((await camera(page)).zoom).toBe(4);
+  let viewport = () => page.evaluate(() => window.__updraftFake!.weatherLayers.satellite.viewport);
+  await expect.poll(async () => (await viewport())?.zoom).toBe(4);
 
   await page.getByRole('button', { name: 'Close weather' }).click();
   await expect.poll(() => camera(page)).toEqual(before);
-  await setZoom(3);
-  expect((await camera(page)).zoom).toBe(4);
 });

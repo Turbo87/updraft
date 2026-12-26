@@ -13,7 +13,7 @@ use time::{Duration, OffsetDateTime};
 use tokio::sync::OnceCell;
 use updraft_core::LatLon;
 use updraft_geo::BoundingBox;
-use updraft_opera::{Block, HEADER_BYTES, Layout, blocks_around, visible_blocks};
+use updraft_opera::{Block, HEADER_BYTES, Layout, MapTile, blocks_around, visible_blocks};
 
 /// The servers with the same files. The app uses the second one when the first one fails.
 const HOSTS: [&str; 2] = [
@@ -94,19 +94,19 @@ impl Opera {
         anyhow::bail!("OPERA has no image of the past hour")
     }
 
-    /// Requests one block and renders it.
+    /// Requests one block and [reduces](updraft_opera::reduce) it.
     pub async fn tile(&self, ImageTile { time, tile }: ImageTile) -> Result<TileImage> {
         let block = Block::new(tile.x, tile.y).context("OPERA has no such block")?;
         let file = self.file(time).await?;
-        let image = self.render(&file, block).await;
-        if image.is_err() {
+        let reduced = self.block(&file, block).await;
+        if reduced.is_err() {
             // The server can have replaced the file, so the next request reads the layout again.
             self.files().remove(&time);
         }
-        image
+        reduced
     }
 
-    async fn render(&self, file: &OnceCell<File>, block: Block) -> Result<TileImage> {
+    async fn block(&self, file: &OnceCell<File>, block: Block) -> Result<TileImage> {
         let file = file.get().context("OPERA file has no layout")?;
         let range = file.layout.byte_range(block);
         let compressed = match range.is_empty() {
@@ -119,9 +119,9 @@ impl Opera {
                 bytes
             }
         };
-        let render = move || updraft_opera::render(block, &compressed);
-        let bytes = tauri::async_runtime::spawn_blocking(render).await??;
-        let media_type = "image/png".into();
+        let reduce = move || updraft_opera::reduce(&compressed);
+        let bytes = tauri::async_runtime::spawn_blocking(reduce).await??;
+        let media_type = "application/zlib".into();
         Ok(TileImage { media_type, bytes })
     }
 
@@ -208,18 +208,36 @@ impl Opera {
         tiles(visible_blocks(viewport))
     }
 
-    /// Returns the edges of a tile in degrees, or an empty area for a tile that does not exist.
-    pub fn bounds(tile: Tile) -> [f64; 4] {
-        Block::new(tile.x, tile.y).map_or([0.; 4], Block::bounds)
+    /// Renders the Web Mercator map tile `tile` from the blocks that `bytes` returns.
+    ///
+    /// Returns `None` if the tile contains no loaded block, or if its zoom level is not supported.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if a block is damaged.
+    pub fn render(
+        tile: Tile,
+        bytes: impl Fn(Tile) -> Option<Vec<u8>>,
+    ) -> Result<Option<TileImage>> {
+        let Some(tile) = MapTile::new(tile.zoom, tile.x, tile.y) else {
+            return Ok(None);
+        };
+        let bytes = updraft_opera::render(tile, |block| bytes(block_tile(block)))?;
+        let media_type = String::from("image/png");
+        Ok(bytes.map(|bytes| TileImage { media_type, bytes }))
     }
 }
 
 fn tiles(blocks: Vec<Block>) -> Vec<Tile> {
-    let tiles = blocks.into_iter().map(|block| Tile {
+    blocks.into_iter().map(block_tile).collect()
+}
+
+fn block_tile(block: Block) -> Tile {
+    Tile {
+        zoom: 0,
         x: block.column(),
         y: block.row(),
-    });
-    tiles.collect()
+    }
 }
 
 /// Returns the last multiple of `interval` that is not after `time`.

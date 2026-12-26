@@ -1,5 +1,6 @@
 //! The servers that deliver the images of the layers.
 
+use super::VisibleMap;
 use super::eumetview::Eumetview;
 use super::images::{ImageTile, TileImage};
 use super::opera::Opera;
@@ -9,7 +10,6 @@ use reqwest::StatusCode;
 use std::time::Duration;
 use time::OffsetDateTime;
 use updraft_core::LatLon;
-use updraft_geo::BoundingBox;
 
 /// The source of one layer with its own tile grid.
 #[derive(Clone)]
@@ -55,18 +55,10 @@ impl Source {
     /// Returns the tiles that cover the visible map, from its center outward.
     ///
     /// The list is empty for a map outside the area of the source.
-    pub fn visible_tiles(&self, viewport: BoundingBox) -> Vec<Tile> {
+    pub fn visible_tiles(&self, map: VisibleMap) -> Vec<Tile> {
         match self {
-            Self::Eumetview(_) => tiles::visible_tiles(viewport),
-            Self::Opera(_) => Opera::visible_tiles(viewport),
-        }
-    }
-
-    /// Returns the west, south, east, and north edge of a tile in degrees.
-    pub fn bounds(&self, tile: Tile) -> [f64; 4] {
-        match self {
-            Self::Eumetview(_) => tile.bounds(),
-            Self::Opera(_) => Opera::bounds(tile),
+            Self::Eumetview(_) => tiles::visible_tiles(map.bounds, map.zoom),
+            Self::Opera(_) => Opera::visible_tiles(map.bounds),
         }
     }
 }

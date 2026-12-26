@@ -7,12 +7,17 @@ members = ["libs/*", "tauri"]
 [profile.dev.package]
 aeroscore.opt-level = 3
 crypto-bigint.opt-level = 3
+fdeflate.opt-level = 3
+flate2.opt-level = 3
 geographiclib-rs.opt-level = 3
+miniz_oxide.opt-level = 3
 p256.opt-level = 3
 p384.opt-level = 3
+png.opt-level = 3
 primefield.opt-level = 3
 primeorder.opt-level = 3
 sdf_glyph_renderer.opt-level = 3
+simd-adler32.opt-level = 3
 spreet.opt-level = 3
 tiny-skia.opt-level = 3
 updraft_igc_signature.opt-level = 3

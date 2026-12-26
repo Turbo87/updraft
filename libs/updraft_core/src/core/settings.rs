@@ -10,6 +10,22 @@ use crate::topic::Topic;
 use crate::traffic::{TrafficChanges, TrafficUpdate};
 use serde::Deserialize;
 
+/// Reports the locale that the frontend uses without a [`Settings::locale`](crate::Settings::locale).
+///
+/// Only the webview can resolve it. The core uses [`Locale::En`] until it gets this input.
+#[derive(Clone, Copy, Debug)]
+pub struct SetAutomaticLocale(pub Locale);
+
+impl Sealed for SetAutomaticLocale {}
+
+impl Input for SetAutomaticLocale {
+    type Response = ();
+    fn apply_to(self, core: &mut Core, _: Timestamp) -> Update<()> {
+        core.automatic_locale = self.0;
+        Update::empty()
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(tag = "type", rename_all = "camelCase")]

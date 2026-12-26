@@ -171,6 +171,9 @@ The stored locale is optional. Updraft currently accepts `en` and `de`. The
 frontend uses the stored value when present. Otherwise, it uses the locale that
 the localization runtime resolves.
 
+The frontend also reports the resolved locale to the core when it loads. The core
+uses it for the texts of an [IGC file](igc-log.md#task) while no locale is stored.
+
 Changing the locale updates the core setting. The frontend applies the new
 locale from the published topic.
 

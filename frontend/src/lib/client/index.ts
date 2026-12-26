@@ -12,6 +12,7 @@ import type { EnteredValues } from '#lib/protocol/generated/EnteredValues.js';
 import type { ExternalDeviceId } from '#lib/protocol/generated/ExternalDeviceId.js';
 import type { LatLon } from '#lib/protocol/generated/LatLon.js';
 import type { LoadChange } from '#lib/protocol/generated/LoadChange.js';
+import type { Locale } from '#lib/protocol/generated/Locale.js';
 import type { NavigationTarget } from '#lib/protocol/generated/NavigationTarget.js';
 import type { NewAircraft } from '#lib/protocol/generated/NewAircraft.js';
 import type { PilotChange } from '#lib/protocol/generated/PilotChange.js';
@@ -420,6 +421,8 @@ export interface UpdraftClient {
   /** Reads the flight recording samples with a UTC at or after `since` in Unix milliseconds. */
   getTrail(since: number): Promise<TrailSample[]>;
   changeSetting(change: ChangeSetting): Promise<void>;
+  /** Reports the locale that the page uses while the settings have none. */
+  setAutomaticLocale(locale: Locale): Promise<void>;
   /** Lists all aircraft presets, grouped by family. */
   getAircraftPresets(): Promise<AircraftPresetFamily[]>;
   /** Searches the registration in the FlarmNet database on the device. */

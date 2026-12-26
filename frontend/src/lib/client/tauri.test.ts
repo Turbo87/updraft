@@ -335,6 +335,12 @@ it('names the layer in all weather commands', async () => {
   ]);
 });
 
+it('sends the automatic locale without a mode', async () => {
+  mocks.invoke.mockResolvedValue(undefined);
+  await new TauriClient().setAutomaticLocale('de');
+  expect(mocks.invoke).toHaveBeenCalledExactlyOnceWith('set_automatic_locale', { locale: 'de' });
+});
+
 it('sends the text of a map error', async () => {
   mocks.invoke.mockResolvedValue(undefined);
   await new TauriClient().logMapError('Map error: test');

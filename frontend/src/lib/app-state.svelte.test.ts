@@ -260,3 +260,16 @@ it('logs a subscription that does not close', async () => {
   let message = 'Could not close the terrain subscription';
   await vi.waitFor(() => expect(warn).toHaveBeenCalledExactlyOnceWith(message, error));
 });
+
+it('reports the locale of the page and logs a failure', async () => {
+  let { client, connect } = setup();
+  let error = new Error('driver stopped');
+  let setAutomaticLocale = vi.spyOn(client, 'setAutomaticLocale').mockRejectedValue(error);
+  let warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+  connect();
+
+  expect(setAutomaticLocale).toHaveBeenCalledExactlyOnceWith('en');
+  let message = 'Could not report the locale of the page';
+  await vi.waitFor(() => expect(warn).toHaveBeenCalledExactlyOnceWith(message, error));
+});

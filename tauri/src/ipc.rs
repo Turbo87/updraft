@@ -96,6 +96,19 @@ pub fn log_map_error(message: String) {
     tracing::warn!(error = message, "Map reported an error");
 }
 
+/// Tells normal mode which locale the webview uses when the settings have none.
+///
+/// Only normal mode writes IGC files, which need this locale.
+#[tauri::command]
+pub async fn set_automatic_locale(
+    locale: updraft_core::Locale,
+    modes: tauri::State<'_, Arc<Modes>>,
+) -> Result<(), DriverCommandError> {
+    let input = updraft_core::SetAutomaticLocale(locale);
+    let result = modes.normal().send(input).await;
+    result.map_err(|_| DriverCommandError::DriverStopped)
+}
+
 #[tauri::command]
 pub async fn change_setting(
     change: ChangeSetting,
@@ -322,6 +335,7 @@ mod tests {
                 bonded_bluetooth_devices,
                 internal_gps_status,
                 change_setting,
+                set_automatic_locale,
                 set_navigation_target,
                 set_mac_cready,
                 set_bugs,
@@ -940,6 +954,15 @@ mod tests {
 
         let body = json!({ "change": { "type": "unknown" } });
         claims::assert_err!(invoke(&app, command, body));
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn set_automatic_locale_accepts_only_known_locales() {
+        let app = app();
+        let command = "set_automatic_locale";
+        let result = invoke(&app, command, json!({ "locale": "de" }));
+        claims::assert_ok_eq!(result, Value::Null);
+        claims::assert_err!(invoke(&app, command, json!({ "locale": "fr" })));
     }
 
     #[tokio::test(flavor = "multi_thread")]

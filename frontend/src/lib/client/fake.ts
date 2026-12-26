@@ -729,6 +729,8 @@ export class FakeClient implements UpdraftClient {
     this.settingsCommands.push(['changeSetting', change]);
   }
 
+  async setAutomaticLocale(): Promise<void> {}
+
   async getAircraftPresets(): Promise<AircraftPresetFamily[]> {
     return presetFamiliesFixture();
   }

@@ -11,6 +11,7 @@ import type { EnteredValues } from '#lib/protocol/generated/EnteredValues.js';
 import type { ExternalDeviceId } from '#lib/protocol/generated/ExternalDeviceId.js';
 import type { LatLon } from '#lib/protocol/generated/LatLon.js';
 import type { LoadChange } from '#lib/protocol/generated/LoadChange.js';
+import type { Locale } from '#lib/protocol/generated/Locale.js';
 import type { NavigationTarget } from '#lib/protocol/generated/NavigationTarget.js';
 import type { NewAircraft } from '#lib/protocol/generated/NewAircraft.js';
 import type { PilotChange } from '#lib/protocol/generated/PilotChange.js';
@@ -433,6 +434,10 @@ export class TauriClient implements UpdraftClient {
 
   changeSetting(change: ChangeSetting): Promise<void> {
     return this.#invoke('change_setting', { change });
+  }
+
+  setAutomaticLocale(locale: Locale): Promise<void> {
+    return invoke('set_automatic_locale', { locale });
   }
 
   getAircraftPresets(): Promise<AircraftPresetFamily[]> {

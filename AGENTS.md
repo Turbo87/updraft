@@ -23,7 +23,7 @@ Git history contains earlier designs and dated implementation specifications.
 Do not recover them as current requirements. Report a missing or unclear
 current requirement instead of combining historical designs.
 
-Product documents define current behavior. Open spec issues define accepted planned behavior. Other open issues are backlog. They are not accepted designs or delivery commitments. Code and tests define implemented behavior. Treat prototypes and simulators as evidence, not as architecture or hardware-compatibility guarantees.
+Product documents define current behavior. Open issues with the label `ready-for-agent` define accepted planned behavior. Other open issues are backlog. They are not accepted designs or delivery commitments. Code and tests define implemented behavior. Treat prototypes and simulators as evidence, not as architecture or hardware-compatibility guarantees.
 
 ## Scope and design
 
@@ -107,9 +107,9 @@ Keep committed documentation self-contained and safe for public review. Do not r
 
 GitHub Issues on `Turbo87/updraft` through the `gh` CLI. See `docs/agents/issue-tracker.md`.
 
-### Triage labels
+### Issue types and triage labels
 
-The five default triage labels. See `docs/agents/triage-labels.md`.
+Each evaluated issue has a type, and `ready-for-agent` is the only active label. Read `docs/agents/triage-labels.md` before you create, triage, label, or close an issue.
 
 ### Domain docs
 

@@ -14,10 +14,10 @@ four roles. Do not combine the roles when you interpret a requirement.
 - [Brand assets](brand/README.md) define the logo, icon, and brand colours.
 - [Glossary](../CONTEXT.md) defines project terms.
 
-Code and tests define implemented behavior. Spec issues on
-[GitHub](https://github.com/Turbo87/updraft/issues) define accepted behavior
-that is not implemented yet. Other open issues are backlog. They are not
-accepted designs or delivery commitments.
+Code and tests define implemented behavior. Open issues with the label
+[`ready-for-agent`](https://github.com/Turbo87/updraft/issues?q=is%3Aissue%20is%3Aopen%20label%3Aready-for-agent)
+define accepted behavior that is not implemented yet. Other open issues are
+backlog. They are not accepted designs or delivery commitments.
 
 ## Product design
 

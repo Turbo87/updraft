@@ -1,10 +1,27 @@
+import type { TaskPoint } from '#lib/protocol/generated/TaskPoint.js';
+
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { applyLocaleSetting } from '#lib/i18n.svelte.js';
-import { zoneText } from './zones';
+import { zoneOf, zoneText } from './zones';
 import { DAEC_KEYHOLE, RACING_ZONES, zoneFixture } from './zones.fixture';
 
 afterEach(() => applyLocaleSetting('en'));
+
+describe('zoneOf()', () => {
+  it('returns the own zone of a point, or the zone of the rule set for its role', () => {
+    let target = { type: 'mapPosition', latitudeDegrees: 50, longitudeDegrees: 7 } as const;
+    let zones = (...points: TaskPoint[]) =>
+      points.map((point, index) => zoneOf(point, index, points.length, RACING_ZONES));
+    let { start, turnpoint, finish } = RACING_ZONES;
+    let [a, b, c, d] = [0, 1, 2, 3].map((id) => ({ id, target }));
+
+    expect(zones(a)).toEqual([start]);
+    expect(zones(a, b, c, d)).toEqual([start, turnpoint, turnpoint, finish]);
+    let zone = zoneFixture();
+    expect(zones(a, { ...b, zone }, c, { ...d, zone })).toEqual([start, zone, turnpoint, zone]);
+  });
+});
 
 describe('zoneText()', () => {
   it('names a line and a cylinder with their size', () => {

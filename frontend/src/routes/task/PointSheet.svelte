@@ -98,7 +98,7 @@ after the sheet opens. The second tap of a double tap on a row of the list then 
         {#if place}<p>{place}</p>{/if}
         <p>
           {#if isNext}<NextMark /> ·{/if}
-          {zoneText(zoneOf(task.zones, index, count))}
+          {zoneText(zoneOf(point, index, count, task.zones))}
         </p>
       </div>
     </SheetHeader>

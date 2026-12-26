@@ -47,10 +47,17 @@ Each task is a racing task. Its zones follow the German contest rules
 The rules permit a shorter start line and a larger finish cylinder, so the pilot must compare these values
 with the task sheet of the contest. The pilot cannot change them yet.
 
-The list and the details of a point name the zone: "Line 20 km", "DAeC Keyhole", or "Cylinder 5 km". The
-value of a line is its complete length, and the value of a cylinder is its radius. These values are always
-in km, also with another distance unit in the [settings](settings.md#display-units), because the rules use
-km. The DAeC is the German association that publishes the rules.
+The list and the details of a point name the zone:
+
+- "Line 20 km" with the complete length of the line
+- "Cylinder 5 km" with the radius of the cylinder
+- "DAeC Keyhole" for the exact keyhole of the table. The DAeC is the German association that publishes the
+  rules.
+- "Custom Keyhole" for another sector of 90° that has a cylinder around the point
+- "Custom Zone" for all other zones
+
+The sizes are always in m or km, also with another distance unit in the
+[settings](settings.md#display-units), because the rules use these units.
 
 The zones have no effect in flight. The [progress](#progress) and the
 [navigation target](#navigation-target) use a cylinder of 500 m around each point. A pilot who crosses the
@@ -73,8 +80,8 @@ finish cylinder apart.
 
 ### Zone of a point
 
-A point can have a zone of its own, which replaces the zone of the racing task for this point. The task
-file stores it. The pilot cannot set such a zone yet.
+A point can have a zone of its own, which replaces the zone of the racing task for this point. The map, the
+list, and the details show it. The task file stores it. The pilot cannot set such a zone yet.
 
 The zone has the values of an `ObsZone` line in a
 [SeeYou CUP file](https://github.com/naviter/seeyou_file_formats/blob/main/CUP_file_format.md). The zones of
@@ -94,6 +101,11 @@ and R1, and an inner sector inside R2:
 A cylinder has an A1 of 180°. The keyhole of the racing task has an R1 of 10 km, an A1 of 45°, an R2 of
 500 m, and an A2 of 180°. In contrast to a CUP file, R1 can be empty. The sector then has no outer limit, as
 in the DMSt and FAI rules. A line and a full circle always need an R1.
+
+The directions of the legs apply at the point itself, as in the rules. SeeYou uses the direction at the start
+of each leg, so its center line can differ by more than 1° for a long leg. A style without another place,
+such as "to the start point" for the start, uses the legs like the symmetrical style. The map shows only the
+inner sector of a zone without an outer limit.
 
 A zone with a missing value or with a value outside of its limits is invalid. Updraft does not use a part of
 it, because a sector without its radius would have no limit.

@@ -15,7 +15,7 @@ The route of the task with its zones. It also marks the legs that the preview of
 
   type Props = {
     points: TaskPoint[];
-    /** The map shows no zones without this. */
+    /** The zones of the rule set. The map shows no zones without this. */
     zones?: RuleSetZones;
     /** The ID of the point whose zone stands out, or `null` without such a point. */
     selectedId: number | null;

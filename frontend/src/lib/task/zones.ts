@@ -1,13 +1,22 @@
 import type { RuleSetZones } from '#lib/protocol/generated/RuleSetZones.js';
+import type { TaskPoint } from '#lib/protocol/generated/TaskPoint.js';
 import type { Zone } from '#lib/protocol/generated/Zone.js';
 
 import { m } from '#lib/paraglide/messages.js';
 import { formatDisplayNumber } from '#lib/quantity.js';
 
-/** Returns the zone of the point with this index in a task with `count` points. */
-export function zoneOf(zones: RuleSetZones, index: number, count: number): Zone {
-  if (index === 0) return zones.start;
-  return index === count - 1 ? zones.finish : zones.turnpoint;
+/** Returns the role of the point with this index in a task with `count` points. */
+function zoneRole(index: number, count: number): keyof RuleSetZones {
+  if (index === 0) return 'start';
+  return index === count - 1 ? 'finish' : 'turnpoint';
+}
+
+/**
+ * Returns the own zone of a point, or the zone that the rule set gives to its role. The point has this
+ * index in a task with `count` points.
+ */
+export function zoneOf(point: TaskPoint, index: number, count: number, zones: RuleSetZones): Zone {
+  return point.zone ?? zones[zoneRole(index, count)];
 }
 
 /**

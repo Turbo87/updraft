@@ -157,8 +157,9 @@ describe('zoneFeatures()', () => {
 
   /** Returns the rings of a zone at a turnpoint. They have longitudes and latitudes. */
   function rings(center: Position, values: Partial<Zone>) {
-    let zones = { ...RACING_ZONES, turnpoint: zoneFixture(values) };
-    let { features } = zoneFeatures(task([7, 50], center, [7, 51]), zones, null);
+    let points = task([7, 50], center, [7, 51]);
+    points[1].zone = zoneFixture(values);
+    let { features } = zoneFeatures(points, RACING_ZONES, null);
     let { geometry } = features[1];
     if (geometry.type !== 'Polygon') throw new Error('The zone is not a polygon');
     return geometry.coordinates;

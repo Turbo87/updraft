@@ -8,6 +8,7 @@ import { page, userEvent } from 'vitest/browser';
 import '../../app.css';
 
 import { applyLocaleSetting } from '#lib/i18n.svelte.js';
+import { zoneFixture } from '#lib/task/zones.fixture.js';
 import { withViewport } from '#lib/viewport.fixture.js';
 import {
   AACHEN,
@@ -103,6 +104,15 @@ it('marks the next point and shows when the start and the finish were detected',
     .element(rows.nth(2))
     .toHaveTextContent('Finish Paderborn Haxterberg Cylinder 5 km · 14:02:30 UTC');
   await expect.element(sheet.getByText('Next')).toHaveLength(1);
+});
+
+it('shows the own zone of a point', async () => {
+  let fixture = taskFixture([AACHEN, MARBURG, PADERBORN]);
+  fixture.task.points[2].zone = zoneFixture();
+  await renderSheet(fixture);
+
+  await expect.element(rows.nth(1)).toHaveTextContent('Next · DAeC Keyhole');
+  await expect.element(rows.nth(2)).toHaveTextContent('Paderborn Haxterberg Cylinder 500 m');
 });
 
 it('tells that Updraft does not use the zones yet', async () => {

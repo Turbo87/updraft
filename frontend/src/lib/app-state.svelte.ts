@@ -1,7 +1,7 @@
 import type { DebugRecordingStatus, TopicListener, UpdraftClient } from '#lib/client/index.js';
 import type { Topic } from '#lib/protocol/generated/Topic.js';
 
-import { applyLocaleSetting } from '#lib/i18n.svelte.js';
+import { applyLocaleSetting, automaticLocale } from '#lib/i18n.svelte.js';
 import { MapState } from '#lib/map-state.svelte.js';
 import { AircraftStore } from '#lib/stores/aircraft.svelte.js';
 import { AirspaceStore } from '#lib/stores/airspace.svelte.js';
@@ -76,13 +76,18 @@ export class AppState {
   }
 
   /**
-   * Subscribes to all updates of the client, and returns a function that ends the subscriptions.
+   * Subscribes to all updates of the client, and returns a function that ends the subscriptions. This
+   * also reports the locale of the page.
    *
    * `showFlightView` runs when a replay replaces another mode. It does not run for a replay that was
    * open before the page loaded, so that the page stays.
    */
   connect(showFlightView: () => void): () => void {
     let { basemaps, client, dataActivation, enrouteCatalog, enrouteDownloads, terrain } = this;
+
+    client.setAutomaticLocale(automaticLocale).catch((error: unknown) => {
+      console.warn('Could not report the locale of the page', error);
+    });
 
     let disconnect = [
       closeFunction(

@@ -4,7 +4,14 @@
   import { createRawSnippet } from 'svelte';
 
   import preview from '../../../.storybook/preview';
-  import { AACHEN, MARBURG, PADERBORN, taskFixture } from './task.fixture';
+  import {
+    AACHEN,
+    FREE_POINT,
+    MARBURG,
+    PADERBORN,
+    taskFixture,
+    waypointFeature,
+  } from './task.fixture';
   import TaskSheet from './TaskSheet.svelte';
 
   const { Story } = preview.meta({
@@ -13,6 +20,7 @@
     render: template,
     args: {
       ...taskFixture([AACHEN, MARBURG, PADERBORN, AACHEN]),
+      waypoints: [AACHEN, MARBURG, PADERBORN].map(waypointFeature),
       distanceUnit: 'km',
       replaying: false,
       size: 'full',
@@ -45,6 +53,7 @@
     { ...MARBURG, name: 'Llanfairpwllgwyngyllgogerychwyrn' },
   ])}
 />
+<Story name="Free point" args={taskFixture([AACHEN, FREE_POINT, PADERBORN, AACHEN])} />
 <Story name="Undo and redo" args={{ ...changedTask(), showsHistory: true }} />
 <Story name="Replay" args={{ replaying: true }} />
 <Story name="Failed save" args={{ onSave: () => {} }} />

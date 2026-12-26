@@ -3,7 +3,7 @@
 use super::satellites::SatelliteIds;
 use super::signature::IgcKeyId;
 use crate::ownship::{Selected, SourceId};
-use crate::{Aircraft, NavigationTarget, Pilot, Task, TaskPoint, UtcInstant};
+use crate::{Aircraft, Locale, NavigationTarget, Pilot, Task, TaskPoint, UtcInstant};
 use igcfile::{
     ARecord, AltitudeDatum, BRecord, CRecord, ERecord, ExtensionRecord, Extensions, FRecord,
     FlightDate, HRecord, HSource, HValue, LRecord, Line, Record, TaskDeclaration, Text, Tlc,
@@ -316,13 +316,14 @@ fn header(
 
 /// Returns the lines that declare a task, or no text when it has fewer than two points.
 ///
-/// Without a time that the record can contain, the declaration has the time of the first fix.
+/// Without a time that the record can contain, the declaration has the time of the first fix. The names
+/// of the free points are in the language of `locale`.
 ///
 /// The names have no `START`, `TURN`, or `FINISH` before them. The IGC specification shows these
 /// words, but flight recorders do not write them, and other programs would show them as a part of the
 /// name.
-pub(super) fn declaration(task: &Task, first_fix: UtcInstant) -> String {
-    let points: Vec<_> = task.points.iter().filter_map(declared_point).collect();
+pub(super) fn declaration(task: &Task, first_fix: UtcInstant, locale: Locale) -> String {
+    let points = declared_points(&task.points, locale);
     let [start, turnpoints @ .., finish] = &points[..] else {
         return String::new();
     };
@@ -350,22 +351,36 @@ pub(super) fn declaration(task: &Task, first_fix: UtcInstant) -> String {
     write(&records)
 }
 
-/// Returns a point for the declaration. Each point of a task is a waypoint.
-fn declared_point(point: &TaskPoint) -> Option<igcfile::TaskPoint> {
-    let NavigationTarget::Waypoint {
-        name,
-        latitude_degrees,
-        longitude_degrees,
-        ..
-    } = &point.target
-    else {
-        return None;
+/// Returns the points for the declaration.
+///
+/// A free point has no name, so it gets a text with a number that counts from 1 in the order of the
+/// task. Free points at the same place have the same number, such as the start and the finish of a
+/// closed task.
+fn declared_points(points: &[TaskPoint], locale: Locale) -> Vec<igcfile::TaskPoint> {
+    let free_point = match locale {
+        Locale::En => "Free point",
+        Locale::De => "Freier Punkt",
     };
-    Some(igcfile::TaskPoint {
-        latitude: *latitude_degrees,
-        longitude: *longitude_degrees,
-        name: text(name),
-    })
+    let mut free_places: Vec<&NavigationTarget> = Vec::new();
+    let points = points.iter().filter_map(|TaskPoint { target, .. }| {
+        let position = target.position()?;
+        let name = if let NavigationTarget::Waypoint { name, .. } = target {
+            text(name)
+        } else {
+            let known = free_places.iter().position(|place| place.matches(target));
+            let index = known.unwrap_or(free_places.len());
+            if known.is_none() {
+                free_places.push(target);
+            }
+            text(&format!("{free_point} {}", index + 1))
+        };
+        Some(igcfile::TaskPoint {
+            latitude: position.latitude_degrees,
+            longitude: position.longitude_degrees,
+            name,
+        })
+    });
+    points.collect()
 }
 
 /// Cuts the text to [`MAX_TEXT_LENGTH`].
@@ -733,14 +748,14 @@ mod tests {
 
     /// Returns a task with `count` points on the equator, which have the names 0, 1, and so on.
     fn task(count: u32) -> Task {
-        let point = |id: u32| TaskPoint {
-            id,
-            target: NavigationTarget::Waypoint {
+        let point = |id: u32| {
+            let target = NavigationTarget::Waypoint {
                 name: id.to_string(),
                 latitude_degrees: 0.,
                 longitude_degrees: f64::from(id),
                 elevation_meters: 0.,
-            },
+            };
+            TaskPoint::new(id, target)
         };
         Task {
             points: (0..count).map(point).collect(),
@@ -751,9 +766,9 @@ mod tests {
 
     #[test]
     fn declaration_needs_two_points() {
-        assert_eq!(declaration(&task(0), UTC), "");
-        assert_eq!(declaration(&task(1), UTC), "");
-        insta::assert_snapshot!(declaration(&task(2), UTC), @"
+        assert_eq!(declaration(&task(0), UTC, Locale::En), "");
+        assert_eq!(declaration(&task(1), UTC, Locale::En), "");
+        insta::assert_snapshot!(declaration(&task(2), UTC, Locale::En), @"
         C010126120000000000000100
         C0000000N00000000ETAKEOFF
         C0000000N00000000E0
@@ -765,7 +780,7 @@ mod tests {
     #[test]
     fn declaration_has_the_first_99_turnpoints_and_the_finish() {
         for points in [101, 102, 150] {
-            let text = declaration(&task(points), UTC);
+            let text = declaration(&task(points), UTC, Locale::En);
             let lines: Vec<_> = text.lines().collect();
             assert_eq!(lines.len(), 1 + 101 + 2);
             assert!(lines[0].ends_with("000000000199"));
@@ -799,6 +814,7 @@ mod tests {
                     ..task(2)
                 },
                 UTC,
+                Locale::En,
             );
             assert_eq!(&text[..13], expected, "{changed_at:?}");
         }
@@ -812,9 +828,33 @@ mod tests {
         };
         *name = "1\r\nB2\u{2028}3".to_owned();
 
-        let text = declaration(&task, UTC);
+        let text = declaration(&task, UTC, Locale::En);
         assert_some_eq!(text.lines().nth(2), "C0000000N00000000E1  B2 3");
         assert_eq!(text.lines().count(), 5);
+    }
+
+    #[test]
+    fn free_points_have_a_number_for_each_place() {
+        let mut task = task(5);
+        for (index, latitude_degrees) in [(0, 50.), (1, 51.), (2, -52.5), (4, 50.)] {
+            task.points[index].target = NavigationTarget::MapPosition {
+                latitude_degrees,
+                longitude_degrees: 6.,
+            };
+        }
+
+        insta::assert_snapshot!(declaration(&task, UTC, Locale::En), @"
+        C010126120000000000000103
+        C0000000N00000000ETAKEOFF
+        C5000000N00600000EFree point 1
+        C5100000N00600000EFree point 2
+        C5230000S00600000EFree point 3
+        C0000000N00300000E3
+        C5000000N00600000EFree point 1
+        C0000000N00000000ELANDING
+        ");
+        let german = declaration(&task, UTC, Locale::De);
+        assert_some_eq!(german.lines().nth(3), "C5100000N00600000EFreier Punkt 2");
     }
 
     #[test]
@@ -937,7 +977,7 @@ mod tests {
         };
         *name = text(101);
         let point = format!("C0000000N00000000E{}", text(100));
-        assert_some_eq!(declaration(&task, UTC).lines().nth(2), point);
+        assert_some_eq!(declaration(&task, UTC, Locale::En).lines().nth(2), point);
     }
 
     #[test]

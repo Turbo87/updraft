@@ -12,8 +12,8 @@ use tauri::http::header;
 use tokio::sync::mpsc::{UnboundedReceiver, unbounded_channel};
 use tokio::time::timeout;
 use updraft_core::{
-    Core, Fix, Instruments, InternalGps, NavigationTarget, PinTarget, SetNavigationTarget,
-    SettingsSnapshot, Timestamp, Topic,
+    ChangeTask, Core, Fix, GetTask, Instruments, InternalGps, NavigationTarget, PinTarget,
+    SetNavigationTarget, SettingsSnapshot, TaskCommand, TaskPoint, Timestamp, Topic,
 };
 use updraft_geo::LatLon;
 use updraft_units::{EllipsoidAltitude, Length};
@@ -1236,6 +1236,52 @@ fn tile_request_from_before_a_change_gets_not_found() {
     assert_eq!(response.status(), StatusCode::NOT_FOUND);
     let current = terrain.resource_response("1/0/0/0.webp");
     assert_eq!(current.body(), &elevation_webp(100));
+}
+
+#[tokio::test]
+async fn free_points_keep_the_first_terrain_elevation() {
+    let directory = tempfile::tempdir().unwrap();
+    let name = "enroute/Europe/a.terrain";
+    let mut terrain = terrain_at_100_meters(directory.path());
+    assert_ok!(terrain.set_enabled(name, false));
+    let driver = spawn_driver(&terrain, Duration::from_millis(100));
+    let elevations = async || {
+        let points = assert_ok!(driver.send(GetTask).await).route.points;
+        let elevations = points.iter().map(|point| point.elevation_meters);
+        elevations.collect::<Vec<_>>()
+    };
+
+    let free_point = |id, latitude_degrees| {
+        let target = NavigationTarget::MapPosition {
+            latitude_degrees,
+            longitude_degrees: 6.,
+        };
+        TaskPoint::new(id, target)
+    };
+    let points = vec![free_point(0, 40.), free_point(1, 41.)];
+    let set_points = ChangeTask(TaskCommand::SetPoints { points });
+    assert_ok!(assert_ok!(driver.send(set_points).await));
+    assert_eq!(elevations().await, [None, None]);
+
+    assert_ok!(terrain.set_enabled(name, true));
+    let found = timeout(PATIENCE, async {
+        while elevations().await != [Some(100.); 2] {
+            tokio::time::sleep(Duration::from_millis(1)).await;
+        }
+    });
+    assert_ok!(found.await);
+
+    let mut instruments = instruments_with_elevation(&driver);
+    replace_tile(directory.path(), &elevation_webp(200));
+    terrain.recheck(|_, _| true);
+    assert_ok!(driver.send(fix_at(40.0)).await);
+    let changed = timeout(PATIENCE, async {
+        while assert_some!(assert_some!(instruments.recv().await).terrain_elevation).meters != 200.0
+        {
+        }
+    });
+    assert_ok!(changed.await);
+    assert_eq!(elevations().await, [Some(100.); 2]);
 }
 
 #[tokio::test]

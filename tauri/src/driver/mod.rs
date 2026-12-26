@@ -11,8 +11,8 @@ use updraft_core::{
     AircraftProfiles, AirspaceState, ConnectionSpec, Core, Effect, EnableIgcLog, ExternalDeviceId,
     IgcLogWrite, Input, NavigationElevation, Pilots, PinnedTargetElevation, RecordedSample,
     ReplayStatus, RestartWithSetup, RestoreRecording, RestoreValuesOfTheDay, Sample,
-    SettingsSnapshot, StoredSample, TerrainElevation, Timestamp, Topic, TrafficRecords, Update,
-    UtcInstant, UtcTick, ValuesOfTheDay,
+    SettingsSnapshot, StoredSample, TaskPointElevation, TerrainElevation, Timestamp, Topic,
+    TrafficRecords, Update, UtcInstant, UtcTick, ValuesOfTheDay,
 };
 
 /// Receives every emitted topic. Returns `false` once its consumer is
@@ -378,6 +378,18 @@ impl DriverState {
                     position,
                     meters,
                 };
+                self.apply_to_core(input, at)
+            }
+            ElevationTarget::TaskPoint(id) => {
+                let input = TaskPointElevation {
+                    id,
+                    position,
+                    meters,
+                };
+                // A point keeps its first elevation, also after a seek back.
+                if let Some(setup) = &mut self.setup {
+                    setup.apply(input, at);
+                }
                 self.apply_to_core(input, at)
             }
         }

@@ -2,9 +2,10 @@ use super::super::*;
 use super::support::*;
 use crate::{
     ChangeAircraft, ChangePilot, InternalGps, NavigationTarget, PilotChange, PinTarget,
-    RestoreValuesOfTheDay, SelectAircraft, SetNavigationTarget, StartNewFlight,
+    RestoreValuesOfTheDay, SelectAircraft, SetNavigationTarget, StartNewFlight, TaskCommand,
+    TaskPoint, TaskPointElevation,
 };
-use claims::{assert_ok, assert_some};
+use claims::{assert_none, assert_ok, assert_some, assert_some_eq};
 use serde_json::{Value, json};
 use uuid::Uuid;
 
@@ -205,4 +206,76 @@ fn new_flight_resets_the_arrival_height() {
     core.apply(StartNewFlight, at(0));
     core.apply(InternalGps::new(fix(50., 6.)), at(1_000));
     assert_eq!(arrival_margin(&core), arrival_margin(&expected));
+}
+
+/// Returns the arrival margin of the task and of its pin, in meters.
+#[track_caller]
+fn task_margin(core: &Core) -> Option<f64> {
+    let navigation = assert_some!(core.navigation());
+    assert_eq!(navigation.target, NavigationTarget::Task);
+    let pins = core.pinned_targets();
+    assert_eq!(assert_some!(pins.last()).navigation, navigation);
+    navigation.arrival.map(|arrival| arrival.margin_meters)
+}
+
+#[test]
+fn free_point_has_an_arrival_height_with_its_first_elevation() {
+    let position = |latitude_degrees| crate::LatLon {
+        latitude_degrees,
+        longitude_degrees: 6.,
+    };
+    let free_point = |id, latitude_degrees| {
+        let target = NavigationTarget::MapPosition {
+            latitude_degrees,
+            longitude_degrees: 6.,
+        };
+        TaskPoint::new(id, target)
+    };
+    let elevation = |id, latitude, meters| TaskPointElevation {
+        id,
+        position: position(latitude),
+        meters,
+    };
+    let mut core = core();
+    assert_ok!(
+        core.apply(PinTarget(NavigationTarget::Task), at(0))
+            .response
+    );
+    let points = vec![free_point(0, 50.1), free_point(1, 50.2)];
+    let set_points = TaskCommand::SetPoints { points };
+    assert_ok!(core.apply(ChangeTask(set_points), at(0)).response);
+    let select = |id| ChangeTask(TaskCommand::Select { id });
+    assert_ok!(core.apply(select(0), at(0)).response);
+    assert_none!(task_margin(&core));
+
+    for ignored in [
+        elevation(0, 50.2, Some(100.)),
+        elevation(1, 50.1, Some(100.)),
+        elevation(2, 50.1, Some(100.)),
+        elevation(0, 50.1, None),
+        elevation(0, 50.1, Some(f64::NAN)),
+    ] {
+        assert_eq!(core.apply(ignored, at(0)).effects, []);
+    }
+
+    // The waypoint of `core()` is at the same position with an elevation of 0 m.
+    let waypoint_margin = assert_some!(core.pinned_targets()[0].navigation.arrival).margin_meters;
+    let effects = core.apply(elevation(0, 50.1, Some(100.)), at(0)).effects;
+    assert!(effects.contains(&Effect::emit(Topic::Task(core.task.snapshot()))));
+    assert_some_eq!(task_margin(&core), waypoint_margin - 100.);
+
+    let later = core.apply(elevation(0, 50.1, Some(200.)), at(0));
+    assert_eq!(later.effects, []);
+    // The undo steps of the task editor can have a point from before its elevation.
+    let points = vec![free_point(1, 50.2), free_point(0, 50.1)];
+    let set_points = TaskCommand::SetPoints { points };
+    assert_ok!(core.apply(ChangeTask(set_points), at(0)).response);
+    assert_ok!(core.apply(select(0), at(0)).response);
+    assert_some_eq!(task_margin(&core), waypoint_margin - 100.);
+
+    let copy = core.apply(crate::RestartWithSetup, at(0)).response;
+    assert_eq!(copy.task.route(), core.task.route());
+
+    assert_ok!(core.apply(select(1), at(0)).response);
+    assert_none!(task_margin(&core));
 }

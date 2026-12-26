@@ -73,6 +73,28 @@ impl Input for RestoreTask {
     }
 }
 
+/// The terrain elevation at the position of a free point.
+///
+/// The point keeps its first elevation. This input has no effect when the point already has one, or
+/// when it is not at `position` any more.
+#[derive(Clone, Copy, Debug)]
+pub struct TaskPointElevation {
+    pub id: u32,
+    pub position: crate::LatLon,
+    /// The elevation above MSL, or `None` without terrain data.
+    pub meters: Option<f64>,
+}
+
+impl Sealed for TaskPointElevation {}
+
+impl Input for TaskPointElevation {
+    type Response = ();
+    fn apply_to(self, core: &mut Core, _: Timestamp) -> Update<()> {
+        core.task.set_elevation(self);
+        Update::empty()
+    }
+}
+
 #[derive(Clone, Debug)]
 pub struct SetTaskSaveFailed(pub bool);
 

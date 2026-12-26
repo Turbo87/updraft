@@ -10,6 +10,7 @@ the order, and stop the task.
   import type { PublishedTask } from '#lib/protocol/generated/PublishedTask.js';
   import type { SheetSize } from '#lib/sheet-sizes.js';
   import type { TaskEditor } from '#lib/stores/task-editor.svelte.js';
+  import type { WaypointFeature } from '#lib/waypoints.js';
 
   import Button from '#lib/Button.svelte';
   import MapSheet from '#lib/MapSheet.svelte';
@@ -28,6 +29,8 @@ the order, and stop the task.
     task: PublishedTask;
     /** Has the points with the changes that the core has not published yet. */
     taskEditor: TaskEditor;
+    /** The waypoints that tell where a free point is. */
+    waypoints: WaypointFeature[];
     distanceUnit: DistanceUnit;
     /** Whether the task belongs to a replay. */
     replaying: boolean;
@@ -59,6 +62,7 @@ the order, and stop the task.
   let {
     task,
     taskEditor,
+    waypoints,
     distanceUnit,
     replaying,
     onSave,
@@ -114,6 +118,7 @@ the order, and stop the task.
     {taskEditor}
     {legs}
     {task}
+    {waypoints}
     {distanceUnit}
     {onSelect}
     reorder={{

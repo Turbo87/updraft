@@ -69,7 +69,8 @@ export function pointGroups(
  * Returns the circles of the task points at a map zoom.
  *
  * The property `symbol` has the roles of all points of the circle, such as `S/F`, and `name` has the
- * names of their waypoints. The circle of the point with the ID `markedId` has the property `marked`.
+ * names of their waypoints. A free point has no name on the map. The circle of the point with the ID
+ * `markedId` has the property `marked`.
  */
 export function pointLabels(
   points: TaskPoint[],

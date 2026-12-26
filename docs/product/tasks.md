@@ -3,7 +3,8 @@
 Status: Current behavior
 
 Updraft retains one editable task across restarts. A task is an ordered list of
-waypoint snapshots. The first point is the start, the last is the finish, and
+points. Each point is the snapshot of a waypoint, or a free point, which has only
+coordinates. The first point is the start, the last is the finish, and
 intermediate points are turnpoints. A task is closed when it has at least three points
 and its start and finish are at the same place. Each point uses a 500 m radius cylinder.
 A task with fewer than two points has no progress and no navigation target.
@@ -62,7 +63,9 @@ it has neither button.
 - **Last point:** a tap on its circle ends the mode, also when the start shares this circle. In a closed
   task, the last turnpoint counts as the last point. The second tap of a double tap on a waypoint does
   not count, so it does not end the mode.
-- **Another point:** a tap on its circle adds its waypoint again. A task can thus use a turnpoint twice.
+- **Another point:** a tap on its circle adds its place again. A task can thus use a turnpoint twice.
+
+A tap also counts for a circle up to 24 px from its middle, unless a waypoint is nearer.
 
 A hint on the map tells what the next tap does, for example "Tap the next point, or tap S to close". A
 tap beside all waypoints changes nothing, and "No waypoint here" shows for 3 seconds. Below zoom 6, the
@@ -92,6 +95,11 @@ the cylinder. A circle shows the role: S for the start, the number of a turnpoin
 finish. The mark "Next" shows the navigation target of the task, also while the primary navigation
 target is another one. The rows of the start and the finish show the UTC at which Updraft detected
 them.
+
+A free point has the name "Free point" in the list, in the details, in the bar of a drag, and in a
+preview. With the name, they show its distance and its true direction from the nearest waypoint of all
+enabled files, for example "6.3 km · 190° from Altenkirchen". Without waypoints, and while they load, its
+coordinates show instead.
 
 In a task with at least two points, each row has a handle. A drag of the handle changes the order at
 once, without a hold. The roles, the distances, and the route on the map follow the drag, and the drop
@@ -144,7 +152,7 @@ While the editor is open, the map shows these labels of the task. The Flight Vie
 - **Circle:** each point has a circle with its role, as in the list. Points share one circle when their
   circles would hide each other, for example "S/F" for the start and the finish of a closed task. The map
   zoom decides this, so near points get their own circles when the pilot zooms in.
-- **Name:** the name of the waypoint is next to the circle.
+- **Name:** the name of the waypoint is next to the circle. A [free point](#points) has only the circle.
 - **Leg:** the length of each leg and its part of the total distance are in the middle of the leg, for
   example "185 km · 39 %". The sheet can hide the list, and the map then still shows these values.
 - **Dot:** a dot in the middle of the leg [inserts a point](#insert-on-the-map).
@@ -158,17 +166,22 @@ arrival height of this waypoint thus also does not show in the editor.
 
 ### Drag on the map
 
-A drag of a [circle](#labels-on-the-map) on the map gives its point another waypoint. This also works in
+A drag of a [circle](#labels-on-the-map) on the map moves its point to another waypoint, or makes it a free
+point. A tap never makes a free point. The drag also works in
 the [add mode](#add-mode). A drag starts after a way of 8 px, so a short tap stays a tap. The finger can
 also be beside the circle, within 24 px of its middle. No drag starts while the search is open, or at
 full height in portrait.
 
 - **Place:** the point rises to 56 px above the finger, so that the finger does not hide it. It has a ring.
-  It snaps to the nearest waypoint within 24 px that the map shows at its zoom. It leaves this waypoint
-  after 32 px, or when another waypoint is nearer by 8 px. The route, the list, and all distances follow it.
-- **No waypoint:** without a waypoint near it, the point and its legs follow the finger. A drop there puts
-  the point back. Below zoom 6, the map shows no waypoints, so the point finds only the other end of the
-  task.
+  It snaps to the nearest waypoint within 24 px that the map shows at its zoom, or to the place of another
+  task point, which can be a free point. The old place of the point also attracts it when this is a
+  waypoint, so that the pilot can bring it back. It leaves such a place after 32 px, or when another one is
+  nearer by 8 px. The route, the list, and all distances follow it.
+- **Free point:** beside all waypoints, the point follows the finger, and a drop there makes a free point.
+  This also applies while the map shows no waypoints: below zoom 6, while they load, and after a failed load.
+- **Short way:** a drop beside all waypoints puts the point back when the finger never was 40 px from its
+  start. The way of the map at an edge also counts. A tap that slips thus makes no free point. For a small correction of a free point, the pilot moves
+  the finger away and back.
 - **Shared circle:** when points share a circle, the drag moves the point with open details. Otherwise, it
   moves the last point of the circle. Only one point moves. A drag of the circle "S/F" of a closed task
   thus moves the finish and opens the task.
@@ -179,16 +192,16 @@ full height in portrait.
 
 A bar shows the role and the name of the point, the legs beside it, and the total distance. It does not
 follow the point, so that the pilot can read it. It is at the top of the map area that the sheet does not
-cover, and at the bottom only while the point is near the top. When the point has no new place, the bar
-tells why instead of the name, for example "No waypoint here". The buttons, the hint, and the messages on
+cover, and at the bottom only while the point is near the top. At the place of the point before or after it,
+the bar tells this instead of the name. The buttons, the hint, and the messages on
 the map are hidden during the drag, because they could cover the point.
 
 The map moves while the finger is near an edge of its free area. At the top, the point counts and not the
 finger.
 
 The drop changes the task. During the drag, Updraft sends nothing to the core, because each change derives
-the [progress](#progress) again. A drop without a waypoint shows the reason as a message. A drop at the old
-place has no effect. When the drop changes another point than the one with open details, the details close.
+the [progress](#progress) again. When a drop puts the point back, a message shows the reason. A drop at the
+old place has no effect. When the drop changes another point than the one with open details, the details close.
 
 A second finger, a rotation of the screen, a system gesture, the system Back, or a change to another app
 cancels the drag. After a second finger, both fingers move and zoom the map at once.
@@ -229,10 +242,10 @@ The order of this list is fixed, so its rows have no handles. The sheet has thes
 - **Cancel**, the ✕ in the header, returns to the list without a change. **Undo** and the system Back do the
   same.
 
-A drag of the new point moves it to another waypoint. It works as the
+A drag of the new point moves it to another waypoint or makes it a free point. It works as the
 [drag of a circle](#drag-on-the-map), but the drop changes only the preview. The point stays in its leg,
-also when another leg has a smaller detour for the new place. After a drop without a waypoint and after a
-canceled drag, the point has its place from before the drag. The drag of another circle ends the preview
+also when another leg has a smaller detour for the new place. After a canceled drag, the point has its
+place from before the drag. The drag of another circle ends the preview
 and moves that task point.
 
 A hint on the map tells that the pilot can drag the point. It is hidden while it would cover the point.
@@ -439,6 +452,11 @@ task has two points again.
 
 **Stop task** asks for a confirmation. It then removes all points and the
 progress. It clears primary navigation only when that follows the task.
+
+A free point has no elevation of its own. When the [offline terrain](terrain.md) covers its place,
+Updraft stores this elevation with the point. Otherwise, Updraft adds it as soon as such terrain data is
+there. After this, it stays the same until the pilot moves the point, also when the terrain data
+changes. The next point needs it for the [arrival margin](navigation.md#target-lifetime).
 
 The core owns the route, the progress, and the navigation target. The task file
 stores only the route and the UTC of its last change. This is the time of the device

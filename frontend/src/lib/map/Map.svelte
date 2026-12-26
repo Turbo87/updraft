@@ -201,7 +201,7 @@
   /** The labels of the task have the names of these places already. */
   const unlabeledPlaces = $derived.by(() => {
     if (!showTaskLabels) return undefined;
-    // During a drag, a point can be beside all waypoints. Each new place would load all labels again.
+    // A free point hides no label. During its drag, each new place would load all labels again.
     return routeCoordinates(taskPoints.filter(({ target }) => target.type === 'waypoint'));
   });
 

@@ -9,7 +9,14 @@ import '../../app.css';
 import { applyLocaleSetting } from '#lib/i18n.svelte.js';
 import { withViewport } from '#lib/viewport.fixture.js';
 import PointSheet from './PointSheet.svelte';
-import { AACHEN, MARBURG, PADERBORN, taskFixture } from './task.fixture';
+import {
+  AACHEN,
+  FREE_POINT,
+  MARBURG,
+  PADERBORN,
+  taskFixture,
+  waypointFeature,
+} from './task.fixture';
 
 const sheet = page.getByRole('region', { name: 'Task point', exact: true });
 const order = sheet.getByRole('group', { name: 'Order' });
@@ -36,6 +43,8 @@ async function renderPoint(id: number, props: Partial<ComponentProps<typeof Poin
     task,
     taskEditor,
     isTaskTarget: true,
+    waypoints: [AACHEN, MARBURG, PADERBORN].map(waypointFeature),
+    distanceUnit: 'km',
     size: 'half',
     onCoveredArea: () => {},
     onReplace: () => {},
@@ -54,6 +63,14 @@ it('shows the name, the role, and the cylinder of the point', async () => {
   await expect.element(sheet.getByText('Turnpoint 2', { exact: true })).toBeVisible();
   await expect.element(sheet.getByText('Cylinder 500 m', { exact: true })).toBeVisible();
   await expect.element(sheet.getByText('Next')).not.toBeInTheDocument();
+});
+
+it('shows where a free point is', async () => {
+  let { task, taskEditor } = taskFixture([AACHEN, FREE_POINT]);
+  await renderPoint(1, { point: taskEditor.points[1], task, taskEditor });
+
+  await expect.element(sheet.getByRole('heading')).toHaveTextContent('Free point');
+  await expect.element(sheet.getByText('17 km · 323° from Marburg Schönstadt')).toBeVisible();
 });
 
 it('moves the point until it is the first or the last one', async () => {

@@ -1,26 +1,35 @@
 <script module lang="ts">
   import type { ComponentProps } from 'svelte';
+  import type { NavigationTarget } from '#lib/protocol/generated/NavigationTarget.js';
 
   import preview from '../../../.storybook/preview';
   import DragBar from './DragBar.svelte';
-  import { AACHEN, MARBURG, PADERBORN, taskFixture } from './task.fixture';
+  import {
+    AACHEN,
+    FREE_POINT,
+    MARBURG,
+    PADERBORN,
+    taskFixture,
+    waypointFeature,
+  } from './task.fixture';
 
   const { Story } = preview.meta({
     title: 'Components/DragBar',
     component: DragBar,
     render: template,
     args: {
-      points: points('Marburg Schönstadt'),
+      points: points(MARBURG),
       id: 1,
       y: 400,
       problem: null,
+      waypoints: [AACHEN, MARBURG, PADERBORN].map(waypointFeature),
       covered: { bottom: 100, left: 0 },
       distanceUnit: 'km',
     },
   });
 
-  function points(name: string) {
-    return taskFixture([AACHEN, { ...MARBURG, name }, PADERBORN, AACHEN]).taskEditor.points;
+  function points(second: NavigationTarget) {
+    return taskFixture([AACHEN, second, PADERBORN, AACHEN]).taskEditor.points;
   }
 </script>
 
@@ -30,9 +39,13 @@
 
 <Story name="Turnpoint" />
 <Story name="Start" args={{ id: 0 }} />
-<Story name="No waypoint" args={{ problem: 'No waypoint here' }} />
+<Story name="Free point" args={{ points: points(FREE_POINT) }} />
+<Story name="Place of a neighbor" args={{ problem: 'The next point is here' }} />
 <Story name="Point near the top" args={{ y: 60 }} />
-<Story name="Long name" args={{ points: points('Donaueschingen-Villingen Segelfluggelände') }} />
+<Story
+  name="Long name"
+  args={{ points: points({ ...MARBURG, name: 'Donaueschingen-Villingen Segelfluggelände' }) }}
+/>
 
 <style>
   .map-placeholder {

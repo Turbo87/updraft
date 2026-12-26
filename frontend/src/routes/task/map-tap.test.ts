@@ -29,10 +29,14 @@ it('finds the point below its circle before a waypoint', () => {
   expect(tap(19, points, waypoints)).toBe('Beside');
 });
 
-it('finds a point also at its waypoint next to the circle', () => {
+it('finds a point also beside its circle, unless a waypoint is nearer', () => {
   let points = task(0, 200);
   expect(tap(-22, points, [waypoint('A', 0)])).toEqual([0]);
-  expect(tap(-22, points, [])).toBeNull();
+  // A free point has no waypoint at its place.
+  expect(tap(-23.9, points, [])).toEqual([0]);
+  expect(tap(-24.1, points, [])).toBeNull();
+  expect(tap(-22, points, [waypoint('Beside', -43)])).toBe('Beside');
+  expect(tap(-22, points, [waypoint('Beside', -45)])).toEqual([0]);
 });
 
 it('returns all points of a shared circle in the order of the task', () => {

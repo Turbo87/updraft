@@ -436,10 +436,7 @@ fn restore_route(core: &mut Core, route: &[(&str, f64)]) {
     let points = route
         .iter()
         .zip(0..)
-        .map(|(&(name, latitude_degrees), id)| TaskPoint {
-            id,
-            target: waypoint(name, latitude_degrees),
-        })
+        .map(|(&(name, latitude_degrees), id)| TaskPoint::new(id, waypoint(name, latitude_degrees)))
         .collect::<Vec<_>>();
     let task = Task {
         next_id: points.len() as u32,

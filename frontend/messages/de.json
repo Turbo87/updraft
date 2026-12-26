@@ -931,6 +931,8 @@
   "task_start_symbol": "S",
   "task_finish_symbol": "Z",
   "task_point": "Aufgabenpunkt",
+  "task_free_point": "Freier Punkt",
+  "task_free_point_place": "{distance} · {direction} von {name}",
   "task_next": "Nächster",
   "task_cylinder": "Zylinder {radius}",
   "task_fly_here": "Hierhin fliegen",

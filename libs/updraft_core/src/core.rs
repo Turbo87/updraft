@@ -37,7 +37,7 @@ use crate::ownship::{
     DomainState, GpsCandidate, GpsSnapshot, Selected, SourceId, Timed, select_gps_candidate,
 };
 use crate::sensor_fusion::{FusionInputs, SensorFusion};
-use crate::settings::{Settings, SettingsSnapshot};
+use crate::settings::{Locale, Settings, SettingsSnapshot};
 use crate::time::Timestamp;
 use crate::topic::{
     DerivedInstruments, Instruments, SolarPositionInstruments, SpeedInstrument, Topic,
@@ -83,6 +83,8 @@ pub struct Core {
     /// `None` in each core that does not write IGC files, such as the core of a replay.
     igc_logger: Option<IgcLogger>,
     settings: Settings,
+    /// The locale of the frontend while [`Settings::locale`] is `None`.
+    automatic_locale: Locale,
     aircraft: AircraftProfiles,
     pilots: Pilots,
     glide_performance: GlidePerformance,
@@ -168,6 +170,7 @@ impl Core {
             contest: None,
             flight_state: None,
             igc_logger: None,
+            automatic_locale: Locale::En,
             navigation_target: None,
             navigation_elevation: None,
             navigation_report: None,

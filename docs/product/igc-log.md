@@ -221,6 +221,9 @@ task counts again. An open file never changes its declaration. Navigation always
 - **Points:** the names and the positions of the start, the turnpoints, and the finish. The IGC
   specification shows words such as `START` before the names. Updraft leaves them out, because other
   recorders do not write them, and programs would show them as a part of the name.
+- **Free points:** a point without a waypoint has the name "Free point" with a number, for example "Free
+  point 2". The numbers count from 1 in the order of the task, and free points at the same place have the
+  same number. The name is in the language of the app at the start of the file.
 - **Fixed values:** the positions of the takeoff and the landing are zeros, because the task does not
   contain them. The flight date is also zeros, and the task number is `0001`.
 

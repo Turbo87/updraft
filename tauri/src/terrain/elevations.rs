@@ -21,6 +21,7 @@ pub struct ElevationLookups {
     ownship: Positions,
     navigation: Positions,
     pins: Positions,
+    task_points: Positions,
     /// The time of the next lookup for a recorded sample after a read error.
     samples_due: Duration,
 }
@@ -40,6 +41,8 @@ pub enum ElevationTarget {
     Navigation,
     /// The pinned target with this ID.
     Pin(u32),
+    /// The free point of the task with this ID.
+    TaskPoint(u32),
 }
 
 /// The result of one lookup.
@@ -87,6 +90,7 @@ impl ElevationLookups {
             ownship: Positions::default(),
             navigation: Positions::default(),
             pins: Positions::default(),
+            task_points: Positions::default(),
             samples_due: Duration::ZERO,
         }
     }
@@ -102,7 +106,12 @@ impl ElevationLookups {
 
     /// Forgets all positions, for a core that starts again.
     pub fn restart(&mut self) {
-        for positions in [&mut self.ownship, &mut self.navigation, &mut self.pins] {
+        for positions in [
+            &mut self.ownship,
+            &mut self.navigation,
+            &mut self.pins,
+            &mut self.task_points,
+        ] {
             *positions = Positions::default();
         }
         self.samples_due = Duration::ZERO;
@@ -148,6 +157,14 @@ impl ElevationLookups {
                 let position = map_position(&pin.navigation)?;
                 Some((ElevationTarget::Pin(pin.id), position))
             })),
+            Topic::Task(task) => {
+                let points = task.route.points.iter();
+                let points = points.filter(|point| point.needs_elevation());
+                self.task_points.replace(points.filter_map(|point| {
+                    let position = point.target.position()?;
+                    Some((ElevationTarget::TaskPoint(point.id), position))
+                }));
+            }
             _ => {}
         }
     }
@@ -182,7 +199,12 @@ impl ElevationLookups {
             self.generation.mark_unchanged();
         }
         let mut elevations = Vec::new();
-        for waiting in [&mut self.ownship, &mut self.navigation, &mut self.pins] {
+        for waiting in [
+            &mut self.ownship,
+            &mut self.navigation,
+            &mut self.pins,
+            &mut self.task_points,
+        ] {
             if !terrain_changed && waiting.due.is_none_or(|due| due > now) {
                 continue;
             }

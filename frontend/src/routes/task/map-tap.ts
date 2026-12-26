@@ -29,8 +29,8 @@ export type TapTarget =
  * Finds the target of a tap at a position on a map without tilt, or `null` when nothing is there.
  *
  * A tap inside a circle selects the circle, because it hides the waypoints below it. Otherwise, the
- * nearest waypoint within `HIT_RADIUS_PIXELS` counts. If this waypoint is at the place of a task point,
- * the tap selects the circle of this point. `markedId` is the ID of the point that has a ring.
+ * nearest circle or waypoint within `HIT_RADIUS_PIXELS` counts. If this waypoint is at the place of a
+ * task point, the tap selects the circle of this point. `markedId` is the ID of the point that has a ring.
  */
 export function findTapTarget(
   position: Position,
@@ -42,11 +42,14 @@ export function findTapTarget(
   let pixels = screenDistances(position, zoom);
   let route = routeCoordinates(points);
   let circles = pointGroups(points, zoom, markedId);
-  let circleRadius = POINT_CIRCLE_RADIUS + POINT_CIRCLE_EDGE;
-  let circle = nearest(circles, ([first]) => pixels(route[first]), circleRadius);
-  if (circle) return { indexes: circle };
-
+  let distanceTo = ([first]: number[]) => pixels(route[first]);
+  let circle = nearest(circles, distanceTo, HIT_RADIUS_PIXELS);
   let waypoint = findWaypoint(position, zoom, waypoints);
+  let waypointDistance = waypoint ? pixels(waypoint.geometry.coordinates) : Infinity;
+  let circleRadius = POINT_CIRCLE_RADIUS + POINT_CIRCLE_EDGE;
+  if (circle && distanceTo(circle) <= Math.max(circleRadius, waypointDistance)) {
+    return { indexes: circle };
+  }
   if (!waypoint) return null;
 
   let target = waypointTarget(waypoint);

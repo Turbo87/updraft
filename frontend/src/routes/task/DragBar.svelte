@@ -7,14 +7,15 @@ The bar is at the bottom only while the point is near the top, so that it never 
 <script lang="ts">
   import type { DistanceUnit } from '#lib/protocol/generated/DistanceUnit.js';
   import type { TaskPoint } from '#lib/protocol/generated/TaskPoint.js';
+  import type { WaypointFeature } from '#lib/waypoints.js';
 
   import { untrack } from 'svelte';
 
-  import { navigationLabel } from '#lib/navigation.js';
   import { m } from '#lib/paraglide/messages.js';
   import { formatLegLength, taskLegs, totalDistance } from '#lib/task/legs.js';
   import { pointSymbol } from '#lib/task/points.js';
   import { formatDistance } from '#lib/units.js';
+  import { freePointPlace, pointName } from './free-point';
   import PointBadge from './PointBadge.svelte';
 
   type Props = {
@@ -24,8 +25,10 @@ The bar is at the bottom only while the point is near the top, so that it never 
     id: number;
     /** The distance from the top of the screen to the dragged point, in CSS pixels. */
     y: number;
-    /** Tells why the point has no place now. It shows instead of the name. */
+    /** Tells which neighbor is at the place of the point. It shows instead of the name. */
     problem: string | null;
+    /** The waypoints that tell where a free point is. */
+    waypoints: WaypointFeature[];
     /**
      * The screen area that the sheet covers, in CSS pixels from the bottom and the left edge of the
      * screen.
@@ -34,7 +37,7 @@ The bar is at the bottom only while the point is near the top, so that it never 
     distanceUnit: DistanceUnit;
   };
 
-  let { points, id, y, problem, covered, distanceUnit }: Props = $props();
+  let { points, id, y, problem, waypoints, covered, distanceUnit }: Props = $props();
 
   /** The space between the bar and the middle of the point, in CSS pixels. The point has a ring. */
   const GAP = 32;
@@ -42,6 +45,7 @@ The bar is at the bottom only while the point is near the top, so that it never 
   const HYSTERESIS = 12;
 
   const index = $derived(points.findIndex((point) => point.id === id));
+  const place = $derived(freePointPlace(points[index], waypoints, distanceUnit));
   const legs = $derived(taskLegs(points));
   const total = $derived(totalDistance(legs));
   const adjacentLegs = $derived([
@@ -72,7 +76,8 @@ The bar is at the bottom only while the point is near the top, so that it never 
       {#if problem}
         <span>{problem}</span>
       {:else}
-        <strong>{navigationLabel({ target: points[index].target })}</strong>
+        <strong>{pointName(points[index])}</strong>
+        {#if place}<span class="free-place">{place}</span>{/if}
       {/if}
     </div>
     {#if legs.length > 0}
@@ -130,6 +135,15 @@ The bar is at the bottom only while the point is near the top, so that it never 
     min-width: 0;
     overflow: hidden;
     font-weight: inherit;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .free-place {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    font: var(--text-row-detail);
     text-overflow: ellipsis;
     white-space: nowrap;
   }

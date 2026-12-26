@@ -1,7 +1,7 @@
 <!--
 @component
-The labels of the task in the task editor: a circle with the role and the name at each point, and the
-length, the share, and the dot of each leg.
+The labels of the task in the task editor: a circle with the role at each point, the name of
+each waypoint, and the length, the share, and the dot of each leg.
 -->
 
 <script lang="ts">

@@ -166,7 +166,8 @@ mod tests {
             .build(tauri::test::mock_context(tauri::test::noop_assets()))
             .unwrap();
         let point = |id, name| json!({"id":id,"target":{"type":"waypoint","name":name,"latitudeDegrees":50.,"longitudeDegrees":6.,"elevationMeters":100.}});
-        let points = [point(0, "Start"), point(1, "Finish")];
+        let free_point = json!({"id":1,"target":{"type":"mapPosition","latitudeDegrees":51.,"longitudeDegrees":6.},"elevationMeters":210.});
+        let points = [point(0, "Start"), free_point];
         assert_eq!(
             assert_ok!(invoke(
                 &app,
@@ -269,15 +270,15 @@ mod tests {
         assert_ok!(
             handle
                 .send(ChangeTask(TaskCommand::SetPoints {
-                    points: vec![updraft_core::TaskPoint {
-                        id: 0,
-                        target: updraft_core::NavigationTarget::Waypoint {
+                    points: vec![updraft_core::TaskPoint::new(
+                        0,
+                        updraft_core::NavigationTarget::Waypoint {
                             name: "Start".into(),
                             latitude_degrees: 50.,
                             longitude_degrees: 6.,
                             elevation_meters: 100.
                         }
-                    }]
+                    )]
                 }))
                 .await
         )

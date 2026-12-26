@@ -1,10 +1,11 @@
 use super::super::*;
 use super::support::*;
 use crate::{
-    AddAircraft, AddExternalDevice, AircraftChange, ChangeAircraft, ChangePilot, ConnectionSpec,
-    CopySetup, DeleteExternalDevice, EnableIgcLog, EndLandedIgcLog, IgcFlightTimes, IgcLogWrite,
-    IgcRecorder, IgcSerialId, IgcSource, InternalBarometer, LastIgcLog, NavigationTarget,
-    PilotChange, PressureSample, RestartWithSetup, Satellite, StopIgcLog, UsedSatellites,
+    AddAircraft, AddExternalDevice, AircraftChange, ChangeAircraft, ChangePilot, ChangeSetting,
+    ConnectionSpec, CopySetup, DeleteExternalDevice, EnableIgcLog, EndLandedIgcLog, IgcFlightTimes,
+    IgcLogWrite, IgcRecorder, IgcSerialId, IgcSource, InternalBarometer, LastIgcLog, Locale,
+    NavigationTarget, PilotChange, PressureSample, RestartWithSetup, Satellite, SetAutomaticLocale,
+    StopIgcLog, UsedSatellites,
 };
 use claims::{assert_ok, assert_some, assert_some_eq};
 use igcfile::{Policy, Reader, Record};
@@ -610,6 +611,31 @@ fn task_change_in_flight_affects_only_the_next_file() {
     let mut types = types.chunk_by(|a, b| a == b).map(|run| run[0]);
     assert_eq!(types.by_ref().take(6).collect::<String>(), "AHICEB");
     assert!(!types.any(|it| it == "C"));
+}
+
+#[test]
+fn free_points_have_a_name_in_the_language_of_the_app() {
+    let name = |automatic, setting: Option<Locale>| {
+        let mut logger = Logger::new();
+        logger.apply(SetAutomaticLocale(automatic));
+        if let Some(locale) = setting {
+            logger.apply(ChangeSetting::Locale { locale });
+        }
+        for latitude_degrees in [50., 51.] {
+            let target = NavigationTarget::MapPosition {
+                latitude_degrees,
+                longitude_degrees: 6.,
+            };
+            add_task_point(&mut logger.core, target, at(0));
+        }
+        logger.stand(60);
+        logger.take_off();
+        logger.files[0].declaration()[2][18..].to_owned()
+    };
+    assert_eq!(name(Locale::En, None), "Free point 1");
+    assert_eq!(name(Locale::De, None), "Freier Punkt 1");
+    assert_eq!(name(Locale::De, Some(Locale::En)), "Free point 1");
+    assert_eq!(name(Locale::En, Some(Locale::De)), "Freier Punkt 1");
 }
 
 /// Returns a logger whose pilot added the task point "Utscheid" during a provisional takeoff.

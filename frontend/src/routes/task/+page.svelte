@@ -63,7 +63,7 @@
   let searching = $state(false);
   let searchSize = $state<SheetSize>('full');
 
-  /** The preview of a waypoint that the pilot tapped. */
+  /** The preview of a new point. It starts with a waypoint that the pilot tapped. */
   const insertion = new InsertionPreview(taskEditor);
   const previewed = $derived(insertion.current);
   const previewing = $derived(previewed !== null);
@@ -416,7 +416,7 @@
   /** Inserts the waypoint below the dot of a leg. */
   function insertAtDot({ leg, position }: { leg: number; position: Position }, zoom: number) {
     let [previous, next] = points.slice(leg).map(({ target }) => target);
-    let options = { waypoints: shownWaypoints, held: null, previous, next };
+    let options = { waypoints: shownWaypoints, others: [], held: null, previous, next };
     let snap = snapPoint(position, zoom, options);
     if ('target' in snap) taskEditor.insert(snap.target, leg + 1);
     else explainProblem(snap.problem, { atDot: true });
@@ -581,6 +581,7 @@
     {id}
     {y}
     problem={problem && snapProblemText(problem)}
+    waypoints={shownWaypoints}
     {covered}
     distanceUnit={settings.current.units.distance}
   />
@@ -605,6 +606,8 @@
     point={selected}
     {task}
     {taskEditor}
+    waypoints={shownWaypoints}
+    distanceUnit={settings.current.units.distance}
     isTaskTarget={navigation.current?.target.type === 'task'}
     {onSave}
     {saving}
@@ -620,6 +623,7 @@
     point={previewed}
     {task}
     {taskEditor}
+    waypoints={shownWaypoints}
     distanceUnit={settings.current.units.distance}
     bind:size
     onCoveredArea={setCoveredArea}
@@ -632,6 +636,7 @@
   <TaskSheet
     {task}
     {taskEditor}
+    waypoints={shownWaypoints}
     distanceUnit={settings.current.units.distance}
     replaying={replay.current !== null}
     {onSave}

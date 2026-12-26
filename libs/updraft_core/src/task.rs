@@ -1,4 +1,4 @@
-use crate::{NavigationTarget, Sample, UtcInstant};
+use crate::{NavigationTarget, Sample, TaskPointElevation, UtcInstant};
 use updraft_geo::LatLon;
 mod cylinder;
 use serde::{Deserialize, Serialize};
@@ -8,7 +8,32 @@ use serde::{Deserialize, Serialize};
 #[serde(rename_all = "camelCase")]
 pub struct TaskPoint {
     pub id: u32,
+    /// A waypoint, or a map position for a free point.
     pub target: NavigationTarget,
+    /// The terrain elevation of a free point in meters above MSL.
+    ///
+    /// `None` until the shell finds terrain data for the position. After this, the value does not
+    /// change. A waypoint has its own elevation and does not use this one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub elevation_meters: Option<f64>,
+}
+
+impl TaskPoint {
+    /// Creates a point without a terrain elevation.
+    pub fn new(id: u32, target: NavigationTarget) -> Self {
+        Self {
+            id,
+            target,
+            elevation_meters: None,
+        }
+    }
+
+    /// Returns whether this is a free point without a terrain elevation.
+    pub fn needs_elevation(&self) -> bool {
+        let is_free = matches!(self.target, NavigationTarget::MapPosition { .. });
+        is_free && self.elevation_meters.is_none()
+    }
 }
 
 /// The route of the task and the time of its last change. The task file stores only these values.
@@ -34,10 +59,11 @@ impl Task {
     ///
     /// # Errors
     ///
-    /// Returns an error when the target is not a valid waypoint, when another point has the same ID,
-    /// or when the ID is the highest possible one, which leaves no ID for the next point.
+    /// Returns an error when the target is not a waypoint or a map position, when its position is not
+    /// valid, when another point has the same ID, or when the ID is the highest possible one, which
+    /// leaves no ID for the next point.
     fn push(&mut self, point: TaskPoint) -> Result<(), &'static str> {
-        TaskState::validate_waypoint(&point.target)?;
+        TaskState::validate_target(&point.target)?;
         let is_used = self.points.iter().any(|other| other.id == point.id);
         let after = point.id.checked_add(1).filter(|_| !is_used);
         self.next_id = self.next_id.max(after.ok_or("Invalid task point ID")?);
@@ -137,12 +163,29 @@ impl TaskState {
         &self.route
     }
 
-    pub fn target(&self) -> Option<&NavigationTarget> {
-        self.route
-            .points
-            .iter()
-            .find(|point| Some(point.id) == self.target)
-            .map(|point| &point.target)
+    pub fn target(&self) -> Option<&TaskPoint> {
+        let mut points = self.route.points.iter();
+        points.find(|point| Some(point.id) == self.target)
+    }
+
+    /// Returns the elevation that a point of the route has at the same place.
+    ///
+    /// The frontend can send an older copy of a point, for example for an undo.
+    fn known_elevation(&self, point: &TaskPoint) -> Option<f64> {
+        let mut points = self.route.points.iter();
+        let known = points.find(|it| it.id == point.id && it.target.matches(&point.target));
+        known?.elevation_meters
+    }
+
+    /// Sets the elevation of a free point that has none.
+    pub fn set_elevation(&mut self, update: TaskPointElevation) {
+        let mut points = self.route.points.iter_mut();
+        let Some(point) = points.find(|point| point.id == update.id) else {
+            return;
+        };
+        if point.needs_elevation() && point.target.position() == Some(update.position) {
+            point.elevation_meters = update.meters.filter(|meters| meters.is_finite());
+        }
     }
 
     /// Replaces the route with a stored route. This leaves out the points that [`Task::push()`]
@@ -162,11 +205,15 @@ impl TaskState {
         self.derive_progress();
     }
 
-    fn validate_waypoint(target: &NavigationTarget) -> Result<(), &'static str> {
-        if !matches!(target, NavigationTarget::Waypoint { .. }) {
-            return Err("Task points must be waypoints");
+    fn validate_target(target: &NavigationTarget) -> Result<(), &'static str> {
+        match target {
+            NavigationTarget::Waypoint { .. } | NavigationTarget::MapPosition { .. } => {
+                target.validate()
+            }
+            NavigationTarget::Task | NavigationTarget::Traffic { .. } => {
+                Err("Task points must be waypoints or map positions")
+            }
         }
-        target.validate()
     }
 
     /// Applies a command of the pilot. `utc` is the UTC of the device clock, or `None` when it is
@@ -189,7 +236,10 @@ impl TaskState {
                     next_id: self.route.next_id,
                     changed_at: utc,
                 };
-                for point in points {
+                for mut point in points {
+                    if point.needs_elevation() {
+                        point.elevation_meters = self.known_elevation(&point);
+                    }
                     route.push(point)?;
                 }
                 if route.points != self.route.points {

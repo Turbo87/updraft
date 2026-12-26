@@ -385,6 +385,7 @@ pub fn run() {
             airspace_commands::remove_airspace,
             airspace_commands::set_airspace_enabled,
             ipc::change_setting,
+            ipc::set_automatic_locale,
             aircraft::get_aircraft_presets,
             aircraft::suggest_aircraft,
             aircraft::add_aircraft,

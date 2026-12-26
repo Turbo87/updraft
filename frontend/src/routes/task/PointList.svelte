@@ -9,11 +9,12 @@ handle changes the order.
   import type { PublishedTask } from '#lib/protocol/generated/PublishedTask.js';
   import type { TaskEditor } from '#lib/stores/task-editor.svelte.js';
   import type { Leg } from '#lib/task/legs.js';
+  import type { WaypointFeature } from '#lib/waypoints.js';
 
-  import { navigationLabel } from '#lib/navigation.js';
   import { m } from '#lib/paraglide/messages.js';
   import { formatLeg, totalDistance } from '#lib/task/legs.js';
   import { pointRole } from '#lib/task/points.js';
+  import { freePointPlace, pointName } from './free-point';
   import NextMark from './NextMark.svelte';
   import { PointDrag } from './point-drag.svelte';
   import PointBadge from './PointBadge.svelte';
@@ -25,6 +26,8 @@ handle changes the order.
     legs: Leg[];
     /** The task that the core published last. It has the next point and the times. */
     task: PublishedTask;
+    /** The waypoints that tell where a free point is. */
+    waypoints: WaypointFeature[];
     distanceUnit: DistanceUnit;
     /** Receives the ID of the point that the pilot tapped. */
     onSelect: (id: number) => void;
@@ -39,7 +42,8 @@ handle changes the order.
     };
   };
 
-  let { taskEditor, legs, task, distanceUnit, onSelect, markedId, reorder }: Props = $props();
+  let { taskEditor, legs, task, waypoints, distanceUnit, onSelect, markedId, reorder }: Props =
+    $props();
 
   let list = $state<HTMLElement>();
   const drag = new PointDrag({
@@ -73,6 +77,7 @@ handle changes the order.
   {#each points as point, index (point.id)}
     {let time = $derived(detectionTime(index))}
     {let dragged = $derived(point.id === drag.id)}
+    {let place = $derived(freePointPlace(point, waypoints, distanceUnit))}
     <li>
       {#if index > 0}
         <p class="leg">{formatLeg(legs[index - 1], total, distanceUnit)}</p>
@@ -86,7 +91,8 @@ handle changes the order.
             <PointBadge {index} count={points.length} marked={point.id === markedId} />
             <span class="text">
               <span class="sr-only">{pointRole(index, points.length)}</span>
-              <span class="name">{navigationLabel({ target: point.target })}</span>
+              <span class="name">{pointName(point)}</span>
+              {#if place}<span class="detail">{place}</span>{/if}
               <span class="detail">
                 {#if point.id === task.target}<NextMark /> ·{/if}
                 {m.task_cylinder({ radius: '500\u00a0m' })}

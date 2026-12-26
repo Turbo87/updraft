@@ -185,10 +185,7 @@ test('restores a map that does not follow the ownship', async ({ page, app }) =>
   await expect.poll(() => camera(page)).toEqual(before);
 });
 
-test('keeps its own zoom limit and restores a map that is zoomed out farther', async ({
-  page,
-  app,
-}) => {
+test('opens at zoom 6 and restores a map that is zoomed out farther', async ({ page, app }) => {
   await app.open('/');
   await app.emitInstruments(OWNSHIP);
   await expect.poll(async () => (await camera(page)).center).toEqual([6.2, 50.83]);
@@ -201,11 +198,11 @@ test('keeps its own zoom limit and restores a map that is zoomed out farther', a
 
   await openFromMenu(page);
   await expect.poll(async () => (await camera(page)).zoom).toBe(6);
-  await setZoom(5);
-  expect((await camera(page)).zoom).toBe(6);
+  await setZoom(4);
+  expect((await camera(page)).zoom).toBe(4);
+  let viewport = () => page.evaluate(() => window.__updraftFake!.weatherLayers.satellite.viewport);
+  await expect.poll(async () => (await viewport())?.zoom).toBe(4);
 
   await page.getByRole('button', { name: 'Close weather' }).click();
   await expect.poll(() => camera(page)).toEqual(before);
-  await setZoom(3);
-  expect((await camera(page)).zoom).toBe(4);
 });

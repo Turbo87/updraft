@@ -11,10 +11,12 @@ visible range and how they develop.
 The Weather row of the Main Menu opens the view at `/weather`. The row is disabled during a
 [replay](replay.md), because the images do not match the time and the place of the replay.
 
-The view uses the map of the [Flight View](flight-view.md). It opens at zoom level 6, which is also its
-smallest zoom. The map has no tilt while the view is open, because a tilted map would need many more
-tiles. The view follows the ownship until the pilot drags the map. The close button and the system
-Back return to the screen that opened the Main Menu, as for a
+The view uses the map of the [Flight View](flight-view.md). It opens at zoom level 6. The pilot can
+zoom out to level 4, where a phone in portrait shows about 1200 km from west to east. The map has no
+tilt while the view is open, because a tilted map would need many more tiles. The view follows the
+ownship until the pilot drags the map.
+
+The close button and the system Back return to the screen that opened the Main Menu, as for a
 [control sheet](flight-view.md#control-sheets). The map then has its previous position, zoom, tilt,
 and follow mode.
 

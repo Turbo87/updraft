@@ -52,8 +52,7 @@
   };
 
   /**
-   * The smallest zoom of the camera. An out-and-return task of 1000 km fits on a phone in portrait. The
-   * weather view has a higher limit while it is open.
+   * The smallest zoom of the camera. An out-and-return task of 1000 km fits on a phone in portrait.
    */
   const MIN_ZOOM = 4;
   /**

@@ -16,7 +16,9 @@ Elevation colours sit before the basemap's `water` layer, beneath land cover.
 The colour ramp uses 50% opacity and interpolates linearly between elevation
 stops. It uses white for lowlands, pale green and yellow for hills, tan and pink for
 mountains, and pale grey and blue for high elevations. Both terrain layers
-share one elevation source.
+share one elevation source. Below the camera zoom 5.5, they use the
+[overview tiles](#overview-tiles) of a second source. The relief thus stays visible
+down to the lowest camera zoom, and it ends at the edge of the installed files.
 
 ## Files and lookup
 
@@ -76,7 +78,7 @@ generation values return HTTP 400. URLs without a generation are not supported.
 
 The endpoint combines the active files' attribution entries. It removes
 duplicates, empty entries, and Enroute's `None yet` placeholder. The About
-screen shows the resulting credits. Tauri converts both resource URLs for
+screen shows the resulting credits. Tauri converts the resource URLs for
 each platform.
 
 The Data page lists terrain files with their enabled state and load errors.
@@ -86,7 +88,7 @@ disabled. Invalid files remain enabled and unavailable. Disabled files are not
 opened. A marker write failure leaves the active inventory unchanged.
 
 Each successful activation or installation publishes a new generation. The frontend
-replaces the terrain source to discard cached tiles and cancel pending requests.
+replaces the terrain sources to discard cached tiles and cancel pending requests.
 Tiles, metadata, and credits refresh together without changing the map camera.
 Remove from device asks for confirmation. Removal closes the file in all readers,
 deletes the file and its disabled marker, then rechecks the remaining files.
@@ -103,8 +105,8 @@ the average elevation of 2 × 2 pixels. The shell calculates a tile for each req
 and does not store it.
 
 The metadata at `updraft://localhost/terrain/{generation}/overview/metadata.json`
-declares a quarter of the usual tile size. The map therefore uses the tiles of level 7
-down to the camera zoom 3.5.
+declares a quarter of the usual tile size. MapLibre can therefore use the tiles of
+level 7 down to the camera zoom 3.5.
 
 The shell does not merge these tiles into tiles of the levels 5 and 6. Most merged tiles
 would contain areas without data. MapLibre cannot show such an area as transparent. It

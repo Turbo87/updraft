@@ -418,7 +418,7 @@
               distanceUnit={units.distance}
               zoom={mapState.zoom}
               showDots={mapState.showLegDots}
-              draggedId={mapState.draggedPointId}
+              markedId={mapState.markedPointId}
             />
           {/if}
           {#if displayed}

@@ -38,7 +38,7 @@ describe('pointGroups()', () => {
     expect(pointGroups(points, 8.38)).toEqual([[0], [1]]);
   });
 
-  it('keeps the dragged point in a circle of its own until it is at the place of another point', () => {
+  it('keeps the marked point in a circle of its own until it is at the place of another point', () => {
     let points = task(AACHEN, MARBURG, NEAR_AACHEN);
     expect(pointGroups(points, 8, 0)).toEqual([[0], [1], [2]]);
     expect(pointGroups(points, 8, 2)).toEqual([[0], [1], [2]]);
@@ -71,14 +71,14 @@ describe('pointLabels()', () => {
   });
 });
 
-describe('pointLabels() during a drag', () => {
-  it('marks the dragged point and shows no name for a place without a waypoint', () => {
+describe('pointLabels() with a marked point', () => {
+  it('marks the point and shows no name for a place without a waypoint', () => {
     let points = task(AACHEN, MARBURG);
     let target = { type: 'mapPosition', latitudeDegrees: 51, longitudeDegrees: 7 } as const;
     let { features } = pointLabels([points[0], { id: 1, target }], 8, 1);
     expect(features.map(({ properties }) => properties)).toEqual([
       { symbol: 'S', name: 'Aachen' },
-      { symbol: 'F', name: '', dragged: true },
+      { symbol: 'F', name: '', marked: true },
     ]);
     expect(features[1].geometry.coordinates).toEqual([7, 51]);
   });

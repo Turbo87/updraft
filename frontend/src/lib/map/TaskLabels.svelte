@@ -33,11 +33,11 @@ length, the share, and the dot of each leg.
     zoom: number;
     /** Whether the legs have dots that insert a point. */
     showDots: boolean;
-    /** The ID of the point that the pilot drags. It has a ring. */
-    draggedId: number | null;
+    /** The ID of the point that has a ring, such as a dragged one. */
+    markedId: number | null;
   };
 
-  let { points, distanceUnit, zoom, showDots, draggedId }: Props = $props();
+  let { points, distanceUnit, zoom, showDots, markedId }: Props = $props();
 
   const zoomStep = $derived(circleZoom(zoom));
 
@@ -80,7 +80,7 @@ the legs avoid both.
   />
 </GeoJSONSource>
 
-<GeoJSONSource id="task-points" data={pointLabels(points, zoomStep, draggedId)}>
+<GeoJSONSource id="task-points" data={pointLabels(points, zoomStep, markedId)}>
   <SymbolLayer
     id="task-point-names"
     layout={{
@@ -95,7 +95,7 @@ the legs avoid both.
   />
   <CircleLayer
     id="task-point-ring"
-    filter={['has', 'dragged']}
+    filter={['has', 'marked']}
     paint={{
       'circle-radius': 24,
       'circle-color': COLOR_AMBER_400,
@@ -104,7 +104,7 @@ the legs avoid both.
   />
   <CircleLayer
     id="task-point-circles"
-    layout={{ 'circle-sort-key': ['case', ['has', 'dragged'], 1, 0] }}
+    layout={{ 'circle-sort-key': ['case', ['has', 'marked'], 1, 0] }}
     paint={{
       'circle-radius': POINT_CIRCLE_RADIUS,
       'circle-color': COLOR_INDIGO_600,

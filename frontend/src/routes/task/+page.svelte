@@ -244,8 +244,8 @@
     if (map) return mapDrag.attach(map);
   });
   $effect(() => {
-    mapState.draggedPointId = mapDrag.current?.id ?? null;
-    return () => (mapState.draggedPointId = null);
+    mapState.markedPointId = mapDrag.current?.id ?? null;
+    return () => (mapState.markedPointId = null);
   });
   $effect(() => {
     mapState.showLegDots = showsDots && !mapDrag.active;

@@ -35,13 +35,13 @@ export function circleZoom(zoom: number): number {
  * The groups are in the order of their first points. They depend only on the `circleZoom()`, so that a
  * tap always finds the circles that the map shows.
  *
- * The point with the ID `draggedId` shares a circle only with points at the same place, so that its
+ * The point with the ID `markedId` shares a circle only with points at the same place, so that its
  * circle follows the finger past the others.
  */
 export function pointGroups(
   points: TaskPoint[],
   zoom: number,
-  draggedId: number | null = null,
+  markedId: number | null = null,
 ): number[][] {
   let route = routeCoordinates(points);
   let step = circleZoom(zoom);
@@ -50,7 +50,7 @@ export function pointGroups(
     let distance = SHARED_CIRCLE_DISTANCE / pixelsPerMeter(position[1], step);
     let group = groups.find(([first]) => {
       let pair = [points[first], points[index]];
-      if (pair.some(({ id }) => id === draggedId)) {
+      if (pair.some(({ id }) => id === markedId)) {
         return areAtSamePlace(pair[0].target, pair[1].target);
       }
       return legBetween(route[first], position).distanceMeters < distance;
@@ -65,25 +65,25 @@ export function pointGroups(
  * Returns the circles of the task points at a map zoom.
  *
  * The property `symbol` has the roles of all points of the circle, such as `S/F`, and `name` has the
- * names of their waypoints. The circle of the point with the ID `draggedId` has the property `dragged`.
+ * names of their waypoints. The circle of the point with the ID `markedId` has the property `marked`.
  */
 export function pointLabels(
   points: TaskPoint[],
   zoom: number,
-  draggedId: number | null = null,
+  markedId: number | null = null,
 ): FeatureCollection<Point> {
   let route = routeCoordinates(points);
-  let circles = pointGroups(points, zoom, draggedId).map((group) => {
+  let circles = pointGroups(points, zoom, markedId).map((group) => {
     let symbols = group.map((index) => pointSymbol(index, points.length));
     let names = group
       .map((index) => points[index].target)
       .filter(({ type }) => type === 'waypoint')
       .map((target) => navigationLabel({ target }));
-    let dragged = group.some((index) => points[index].id === draggedId);
+    let marked = group.some((index) => points[index].id === markedId);
     return pointFeature(route[group[0]], {
       symbol: symbols.join('/'),
       name: [...new Set(names)].join(' / '),
-      ...(dragged && { dragged }),
+      ...(marked && { marked }),
     });
   });
   return { type: 'FeatureCollection', features: circles };

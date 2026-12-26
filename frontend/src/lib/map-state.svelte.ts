@@ -26,8 +26,8 @@ export class MapState {
   wholeFlight = $state(false);
   /** Whether the map shows a dot in the middle of each leg of the task. A drag of it inserts a point. */
   showLegDots = $state(false);
-  /** The ID of the task point that the pilot drags on the map, or `null` without a drag. */
-  draggedPointId = $state<number | null>(null);
+  /** The ID of the task point that has a ring on the map, or `null` without such a point. */
+  markedPointId = $state<number | null>(null);
   /**
    * The image of each layer in the weather view, or `null` for a hidden layer or a layer without an
    * image.

@@ -27,6 +27,7 @@
   import Arrivals from './Arrivals.svelte';
   import { getBasemapStyle } from './basemap-style';
   import { groundMotion } from './dead-reckoning';
+  import DistanceCircles from './DistanceCircles.svelte';
   import FlightTrack from './FlightTrack.svelte';
   import Navigation from './Navigation.svelte';
   import { createOwnshipFollower } from './ownship-follower.svelte.js';
@@ -77,7 +78,10 @@
   const TASK_LABEL_ANCHOR = 'task-label-anchor';
   type Props = {
     taskPoints?: TaskPoint[];
-    /** Shows the roles and the names of the task points, and the lengths of the legs. */
+    /**
+     * Shows the roles and the names of the task points, and the lengths of the legs. Hides the distance
+     * circles.
+     */
     showTaskLabels?: boolean;
     navigation?: NavigationState | null;
     client?: UpdraftClient;
@@ -148,6 +152,8 @@
   const units = $derived(settings.units);
   const importantWarning = $derived([...traffic.current.values()].some(hasImportantWarning));
   const showHitAreas = $derived(settings.developerMode && settings.hitAreas);
+  /** In the task editor, the distances from the ownship rarely matter, and the task needs the space. */
+  const showDistanceCircles = $derived(settings.distanceCircles && !showTaskLabels);
   const trafficLabelOptions = $derived<TrafficLabelOptions>({
     altitudeUnit: units.altitude,
     verticalSpeedUnit: units.verticalSpeed,
@@ -389,6 +395,12 @@
               : undefined}
             ownship={position}
             distanceUnit={units.distance}
+          />
+          <DistanceCircles
+            position={showDistanceCircles ? displayed?.position : undefined}
+            unit={units.distance}
+            beforeId={TASK_ANCHOR}
+            labelsBeforeId="selected-traffic-ring-halo"
           />
           <!--
           The track can go away together with the mode, before the new layers are complete. An `{#if}`

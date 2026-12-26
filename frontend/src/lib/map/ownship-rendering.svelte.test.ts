@@ -7,6 +7,7 @@ import { render } from 'vitest-browser-svelte';
 
 import { instrumentsFixture } from '#lib/instruments.fixture.js';
 import { MapState } from '#lib/map-state.svelte.js';
+import { settingsFixture } from '#lib/settings.fixture.js';
 import { deadReckon, groundMotion } from './dead-reckoning';
 import { useFakeFrames } from './frames.fixture';
 import { MAP_WAIT_TIMEOUT, mapProps } from './map.fixture';
@@ -97,7 +98,9 @@ async function renderRestingOwnship() {
   let mapState = new MapState();
   mapState.zoom = 14;
   let instruments = instrumentsFixture({ gps: RESTING_GPS });
-  let view = await render(MapComponent, { ...mapProps(mapState), instruments });
+  // The pixels of the distance circles would count as pixels of the symbol.
+  let settings = settingsFixture({ distanceCircles: false });
+  let view = await render(MapComponent, { ...mapProps(mapState), instruments, settings });
   await vi.waitFor(() => expect(mapState.map?.loaded()).toBe(true), MAP_WAIT_TIMEOUT);
   let map = mapState.map!;
 

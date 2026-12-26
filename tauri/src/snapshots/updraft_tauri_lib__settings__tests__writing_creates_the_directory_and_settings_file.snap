@@ -14,6 +14,7 @@ expression: contents
   "trafficTrailMode": "solid",
   "ognTraffic": false,
   "ownshipDeadReckoning": false,
+  "distanceCircles": false,
   "weatherBackgroundLoading": false,
   "developerMode": true,
   "debugPanel": true,

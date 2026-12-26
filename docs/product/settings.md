@@ -125,10 +125,11 @@ mode and are not saved.
 
 The core owns the active locale, display units, hillshade direction, trail
 colour mode, trail length, trail drift compensation, relative altitude distance,
-traffic trail mode, ownship dead reckoning, arrival reserve, and external-device
-configuration. The `Settings` topic contains the active locale, units, hillshade
+traffic trail mode, ownship dead reckoning, distance circles, arrival reserve, and
+external-device configuration. The `Settings` topic contains the active locale, units, hillshade
 direction, trail colour mode, trail length, trail drift compensation, relative
-altitude distance, traffic trail mode, ownship dead reckoning, and arrival reserve.
+altitude distance, traffic trail mode, ownship dead reckoning, distance circles, and
+arrival reserve.
 The `ExternalDevices` topic publishes the separate device projection.
 
 The frontend can show an optimistic control value while a command is pending.
@@ -145,8 +146,8 @@ topic and requests persistence of the complete snapshot.
 The Tauri shell stores `settings.json` in the application configuration
 directory. The file contains the locale, unit selections, hillshade direction,
 trail colour mode, trail length, trail drift compensation, relative altitude
-distance, traffic trail mode, ownship dead reckoning, arrival reserve, and
-external-device configuration.
+distance, traffic trail mode, ownship dead reckoning, distance circles, arrival
+reserve, and external-device configuration.
 
 A missing file loads defaults and remains absent until a setting changes. A file
 that Updraft cannot read, or that is not valid JSON, produces a warning and loads
@@ -253,6 +254,12 @@ Ownship dead reckoning moves the ownship symbol between GPS fixes. See
 or off. It is on by default. A pending command disables the control. Failure
 restores the published value and shows an error. The selection is saved across
 restarts, and a settings file without this field uses the default.
+
+The [distance circles](flight-view.md#distance-circles) show the distance from the
+ownship on the map. The Map page turns them on or off. They are on by default, because
+the map has no other scale. A pending command disables the control. Failure restores
+the published value and shows an error. The selection is saved across restarts, and a
+settings file without this field uses the default.
 
 "Load weather images in the background" keeps recent satellite images and
 rain for the weather view. See [Background loading](weather.md#background-loading). The Map page turns

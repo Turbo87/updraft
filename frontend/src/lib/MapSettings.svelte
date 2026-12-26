@@ -20,6 +20,8 @@
     setTrailDriftCompensation: (enabled: boolean) => Promise<void>;
     ownshipDeadReckoning: boolean;
     setOwnshipDeadReckoning: (enabled: boolean) => Promise<void>;
+    distanceCircles: boolean;
+    setDistanceCircles: (enabled: boolean) => Promise<void>;
     weatherBackgroundLoading: boolean;
     setWeatherBackgroundLoading: (enabled: boolean) => Promise<void>;
   };
@@ -35,6 +37,8 @@
     setTrailDriftCompensation,
     ownshipDeadReckoning,
     setOwnshipDeadReckoning,
+    distanceCircles,
+    setDistanceCircles,
     weatherBackgroundLoading,
     setWeatherBackgroundLoading,
   }: Props = $props();
@@ -151,6 +155,21 @@
     value={ownshipDeadReckoning ? 'enabled' : 'disabled'}
     onChange={(value) => setOwnshipDeadReckoning(value === 'enabled')}
     errorMessage={m.ownship_dead_reckoning_change_failed}
+  />
+  <AsyncRadioList
+    name="distance-circles"
+    legend={m.distance_circles_label()}
+    options={[
+      {
+        value: 'enabled',
+        label: m.distance_circles_enabled(),
+        description: m.distance_circles_description(),
+      },
+      { value: 'disabled', label: m.distance_circles_disabled() },
+    ]}
+    value={distanceCircles ? 'enabled' : 'disabled'}
+    onChange={(value) => setDistanceCircles(value === 'enabled')}
+    errorMessage={m.distance_circles_change_failed}
   />
   <AsyncRadioList
     name="weather-background-loading"

@@ -56,6 +56,9 @@ pub enum ChangeSetting {
     OwnshipDeadReckoning {
         enabled: bool,
     },
+    DistanceCircles {
+        enabled: bool,
+    },
     WeatherBackgroundLoading {
         enabled: bool,
     },
@@ -121,6 +124,7 @@ impl Input for ChangeSetting {
             Self::OwnshipDeadReckoning { enabled } => {
                 core.settings.ownship_dead_reckoning = enabled;
             }
+            Self::DistanceCircles { enabled } => core.settings.distance_circles = enabled,
             Self::WeatherBackgroundLoading { enabled } => {
                 core.settings.weather_background_loading = enabled;
             }

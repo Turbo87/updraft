@@ -29,6 +29,7 @@ are under `research/ecosystem/`.
 - ✅ Manual pan & zoom (gestures, buttons, knobs, dedicated pan mode)
 - ✅ Snail trail / flight trail (length modes, colouring by vario/altitude/speed, wind-drift compensation, engine-on colouring)
 - ✅ Glide range ("reachability") line / area (terrain-aware footprint, turning reach, safety-MC based fill, glide circles)
+- ✅ Distance circles around the ownship (fixed distances in the selected unit, as the scale of the map)
 - ✅ Thermal markers on map (own-climb thermal history, drift-compensated sources)
 - ✅ Thermal hotspot overlays (historical/crowd-sourced, e.g. thermal.kk7.ch, WeGlide live thermals) _(SeeYou Navigator, XCTrack, WeGlide Copilot)_
 - ✅ Markers / pilot events on map (manual & automatic markers, PEV)

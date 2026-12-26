@@ -27,6 +27,7 @@ export function defaultSettings(): Settings {
     trafficTrailMode: 'vario',
     ognTraffic: true,
     ownshipDeadReckoning: true,
+    distanceCircles: true,
     weatherBackgroundLoading: true,
     developerMode: false,
     debugPanel: false,

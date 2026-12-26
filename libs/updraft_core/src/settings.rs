@@ -187,6 +187,9 @@ pub struct Settings {
     pub ogn_traffic: bool,
     /// Whether the map advances the ownship symbol between GPS fixes.
     pub ownship_dead_reckoning: bool,
+    /// Whether the map shows the distance circles around the ownship. The core doesn't use
+    /// this value.
+    pub distance_circles: bool,
     /// Whether the shell loads weather images while the weather view is closed. The core
     /// doesn't use this value.
     pub weather_background_loading: bool,
@@ -237,6 +240,7 @@ impl Default for Settings {
             traffic_trail_mode: TrafficTrailMode::default(),
             ogn_traffic: true,
             ownship_dead_reckoning: true,
+            distance_circles: true,
             weather_background_loading: true,
             developer_mode: false,
             debug_panel: false,

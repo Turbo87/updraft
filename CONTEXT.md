@@ -101,6 +101,10 @@ the setting that shows the Developer page in the Main Menu. It is always on in d
 **Device**:
 a connected instrument (GPS, vario, FLARM). Never a phone/tablet running the app, which is a client.
 
+**Distance circles**:
+the circles at fixed distances around the ownship on the map.
+_Avoid_: range circles, range rings, because the range is how far the glider can glide
+
 **Empty mass**:
 the mass from the weighing report of an aircraft, without removable equipment and trim ballast. A preset has only a typical empty mass.
 

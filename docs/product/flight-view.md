@@ -29,21 +29,25 @@ the pilot finds it quickly.
 These parts of the map have a fixed order, from bottom to top:
 
 1. The [flight track](traffic.md#flight-track) of the open traffic target
-2. Airspaces
-3. Task route and cylinders
-4. Target marker and course line
-5. Takeoff, hours, and arrows on the [route](traffic.md#route-of-the-flight) of the open traffic target
-6. Line to the [open traffic target](traffic.md#open-target-on-the-map)
-7. Traffic trails
-8. Own trail
-9. Ring of the open traffic target
-10. Waypoints and traffic
-11. Label of the open traffic target
-12. Ownship symbol
-13. [Labels of the task](tasks.md#labels-on-the-map), only while the task editor is open
+2. Lines of the [distance circles](#distance-circles)
+3. Airspaces
+4. Task route and cylinders
+5. Target marker and course line
+6. Takeoff, hours, and arrows on the [route](traffic.md#route-of-the-flight) of the open traffic target
+7. Line to the [open traffic target](traffic.md#open-target-on-the-map)
+8. Traffic trails
+9. Own trail
+10. Labels of the distance circles
+11. Ring of the open traffic target
+12. Waypoints and traffic
+13. Label of the open traffic target
+14. Ownship symbol
+15. [Labels of the task](tasks.md#labels-on-the-map), only while the task editor is open
 
-The order does not depend on when a part appears. Both lines are below the own trail,
-because the colors of the trail show the climb while the pilot circles.
+The order does not depend on when a part appears. The course line and the
+line to the open traffic target are below the own trail, because the colors of the trail show
+the climb while the pilot circles. The labels of the distance circles are above the airspaces
+and the trails, because a line across the text would hide the number.
 
 Opening the Main Menu, settings, the map inspection, the task editor, or detail routes
 keeps the map and camera state alive. A new application session creates a new map state.
@@ -65,8 +69,8 @@ In a [replay](replay.md), dead reckoning uses the clock of the replay, and only 
 a pause and at a higher speed, the symbol moves only to received positions.
 
 The symbol does not move without a ground speed or track, below 2 m/s, or while
-the GPS state is stale. Dead reckoning changes only the symbol and the follow
-camera. The trail, infoboxes, navigation, and flight recording use the received
+the GPS state is stale. Dead reckoning changes only the symbol, the distance
+circles, and the follow camera. The trail, infoboxes, navigation, and flight recording use the received
 positions.
 
 ## Position follow mode
@@ -97,6 +101,36 @@ milliseconds. If no position is available, the map waits for the next valid
 position.
 
 Zoom, bearing, and pitch changes do not stop follow mode.
+
+## Distance circles
+
+Circles around the ownship symbol show how far away an airspace, an airfield, or another
+glider is. The map has no other scale.
+
+- The circles are at 0.5, 1, 2, 5, 10, 20, 50, 100, 200, and 500 in the selected
+  [distance unit](settings.md#display-units).
+- A circle shows when its radius on the screen is 60 pixels or more. A zoom only adds or
+  removes circles, so a visible circle never changes its distance.
+- The lines are thin and gray, so that they do not look like an airspace or a task cylinder.
+
+Each circle has a label with its distance and unit at the top of the circle on the screen. When
+a sheet, the safe area, or the edge of the map hides this point, the label moves along the
+circle to the nearest visible point. When both sides are equally near, it moves to the left,
+away from the Main Menu control. A circle has no label when its visible part has no space for
+one.
+
+The circles stay at the ownship when the pilot pans the map. Circles around the map center
+would not show the distance from the ownship. Far away from the ownship, there is often no
+circle in view. The [map inspector](map-inspector.md#header) shows the distance of a tapped
+position there.
+
+The circles move with the [dead-reckoned](#ownship-dead-reckoning) symbol in steps of about
+half a pixel. An update in each frame would need much more processor time without a visible
+difference.
+
+The map shows no circles without a position, in the [task editor](tasks.md#task-editor), and
+in the [weather view](weather.md). In the task editor, the distance from the ownship is often
+not relevant. The [map settings](settings.md#map-settings) turn the circles on or off.
 
 ## Flight infoboxes
 
@@ -278,5 +312,5 @@ scrollable panel. They remain independent of primary navigation.
 The current flight view does not include map orientation policy, automatic
 zoom, smart ownship offsets, flight-mode behavior, task navigation, terrain, or
 configurable map layers. The [weather view](weather.md) replaces the flight data on the map.
-The [task editor](tasks.md#task-editor) keeps this data, but it hides the infoboxes, the target
-bar, and the map controls.
+The [task editor](tasks.md#task-editor) keeps this data, but it hides the distance circles,
+the infoboxes, the target bar, and the map controls.

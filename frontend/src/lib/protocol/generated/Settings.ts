@@ -19,6 +19,11 @@ ognTraffic: boolean,
  */
 ownshipDeadReckoning: boolean, 
 /**
+ * Whether the map shows the distance circles around the ownship. The core doesn't use
+ * this value.
+ */
+distanceCircles: boolean, 
+/**
  * Whether the shell loads weather images while the weather view is closed. The core
  * doesn't use this value.
  */

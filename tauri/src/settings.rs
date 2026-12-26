@@ -264,6 +264,7 @@ mod tests {
                 traffic_trail_mode: updraft_core::TrafficTrailMode::Solid,
                 ogn_traffic: false,
                 ownship_dead_reckoning: false,
+                distance_circles: false,
                 weather_background_loading: false,
                 developer_mode: true,
                 debug_panel: true,

@@ -77,6 +77,8 @@ async fn pick_tauri_file_bytes<R: tauri::Runtime>(
             source: source.into(),
         })?
     else {
+        // On Android, `tauri-plugin-dialog` also returns no file when the picker fails.
+        tracing::info!("The file picker returned no file");
         return Ok(None);
     };
 

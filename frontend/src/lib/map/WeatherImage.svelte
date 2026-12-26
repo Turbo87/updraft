@@ -5,9 +5,9 @@ Shows one image of a weather layer.
 After a change of the time, the old image stays until all tiles of the new one are ready. All tiles
 then change in the same frame, so the map never mixes tiles of different times.
 
-Each satellite tile is an image source. The tiles have different zoom levels, and a raster source would
-not show a loaded tile while the map needs a lower level. Tiles can thus overlap, and the most
-detailed one is on top.
+Each satellite tile in the visible map is an image source. The tiles have different zoom levels, and a
+raster source would not show a loaded tile while the map needs a lower level. Tiles can thus overlap,
+and the most detailed one is on top.
 
 The rain is a raster source. The shell renders its tiles from the blocks that it has loaded, so they
 have gaps while blocks are missing. After more blocks, a new source replaces the previous one in the
@@ -57,6 +57,19 @@ not free their previous textures.
   /** The image that loads and then replaces `ready`, or `null` without a newer one. */
   let next = $state.raw<WeatherImage | null>(null);
 
+  let bounds = $state.raw(mapContext.map?.getBounds());
+  $effect(() => {
+    let { map } = mapContext;
+    let updateBounds = () => (bounds = map?.getBounds());
+    updateBounds();
+    map?.on('move', updateBounds);
+    map?.on('resize', updateBounds);
+    return () => {
+      map?.off('move', updateBounds);
+      map?.off('resize', updateBounds);
+    };
+  });
+
   const baseUrl = $derived(
     testMode ? `${window.location.origin}/${layer}` : convertFileSrc(layer, 'updraft'),
   );
@@ -78,7 +91,7 @@ not free their previous textures.
     if (!next || !map) return;
     let loading = next;
     let id = imageId(loading);
-    let tileIds = loading.tiles.map((tile) => tileId(loading, tile));
+    let tileIds = loading.tiles.filter(isVisible).map((tile) => tileId(loading, tile));
     function showWhenReady() {
       // A tile that failed to load is also loaded.
       let loaded =
@@ -108,6 +121,11 @@ not free their previous textures.
 
   function tileId(image: WeatherImage, { zoom, x, y }: WeatherTile): string {
     return `${imageId(image)}-${zoom}-${x}-${y}`;
+  }
+
+  function isVisible(tile: WeatherTile): boolean {
+    let [, northEast, , southWest] = corners(tile);
+    return bounds?.intersects([southWest, northEast]) ?? false;
   }
 
   /** Returns the corners of a tile, clockwise from the north-west one. */
@@ -147,7 +165,7 @@ not free their previous textures.
       <RasterLayer {id} {beforeId} paint={{ ...paint, 'raster-resampling': 'nearest' }} />
     </RasterTileSource>
   {:else}
-    {#each shown.tiles as tile (tileId(shown, tile))}
+    {#each shown.tiles.filter(isVisible) as tile (tileId(shown, tile))}
       {let id = $derived(tileId(shown, tile))}
       <!-- Each status has new tile objects. An unchanged string or number does not cause a request. -->
       {let { zoom, x, y } = $derived(tile)}

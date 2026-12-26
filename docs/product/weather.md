@@ -112,7 +112,8 @@ coarser when the pilot zooms out, so that they need less data and fill the map s
 | From 5 | 6 |
 | From 6 | 7 |
 
-The view shows the loaded tiles of all levels, with the most detailed tile on top.
+The map contains only the loaded tiles that are at least partly visible, to limit the memory. It shows
+the tiles of all levels, with the most detailed tile on top.
 
 The shell first loads the tiles of the visible map for a selected past image, because the pilot waits
 for them. It then loads these tiles of the newest image, in this order:

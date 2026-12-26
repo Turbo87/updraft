@@ -163,6 +163,35 @@ it('does not request a satellite tile again after an update of the image', async
   expect(requests).toEqual([first, second]);
 });
 
+it('keeps only the satellite tiles in the visible map', async () => {
+  vi.spyOn(window, 'fetch').mockImplementation(async (input) => {
+    let url = input instanceof Request ? input.url : String(input);
+    return solidTile(url.includes('/satellite/') ? 'red' : 'black');
+  });
+  vi.spyOn(console, 'warn').mockImplementation(() => {});
+  let far: WeatherTile = { zoom: 7, x: 69, y: 43 };
+  let mapState = new MapState();
+  mapState.zoom = 8;
+  mapState.weatherImages = { satellite: { ...NEW, tiles: [TILES[0], far] }, rain: null };
+  await render(MapComponent, mapProps(mapState));
+  await vi.waitFor(() => expect(mapState.map).toBeDefined(), MAP_WAIT_TIMEOUT);
+  let map = mapState.map!;
+  let sources = () => Object.keys(map.getStyle().sources).filter((id) => /^satellite-\d/.test(id));
+  let id = `satellite-${NEW.unixMilliseconds}-7`;
+  await vi.waitFor(() => expect(sources()).toEqual([`${id}-66-43`]), MAP_WAIT_TIMEOUT);
+
+  mapState.followMode = false;
+  map.jumpTo({ center: [15.5, 50] });
+  await vi.waitFor(() => expect(sources()).toEqual([`${id}-69-43`]), MAP_WAIT_TIMEOUT);
+
+  // A time without a visible tile is ready at once.
+  mapState.weatherImages = { satellite: { ...OLD, tiles: [TILES[0]] }, rain: null };
+  await vi.waitFor(() => expect(sources()).toEqual([]), MAP_WAIT_TIMEOUT);
+  map.jumpTo({ zoom: 4 });
+  let old = `satellite-${OLD.unixMilliseconds}-7-66-43`;
+  await vi.waitFor(() => expect(sources()).toEqual([old]), MAP_WAIT_TIMEOUT);
+});
+
 /** Answers the requests for map tiles of the rain and leaves the other requests alone. */
 function mockRainTiles(answer: (url: string) => Promise<Response>) {
   let { fetch } = window;

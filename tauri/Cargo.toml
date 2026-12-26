@@ -36,7 +36,7 @@ tempfile = "=3.27.0"
 tracing = "=0.1.45"
 tracing-appender = "=0.2.6"
 tracing-subscriber = { version = "=0.3.24", features = ["env-filter"] }
-thiserror = "=2.0.21"
+thiserror = "=2.0.24"
 time = { version = "=0.3.55", features = ["macros", "parsing"] }
 updraft_waypoint = { path = "../libs/updraft_waypoint" }
 updraft_audio_vario = { path = "../libs/updraft_audio_vario" }

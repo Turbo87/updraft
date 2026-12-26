@@ -872,6 +872,8 @@
   "climb_smoothed_20s_label": "Smoothed 20 s average",
   "climb_30s_label": "30 s average",
   "vario_settings_heading": "Vario",
+  "audio_vario_label": "Audio vario",
+  "audio_vario_description": "Beeps in climb and a continuous tone in sink. Uses the media volume.",
   "climb_average_label": "Climb averaging",
   "climb_average_change_failed": "Could not change the climb method.",
   "traffic_settings_heading": "Traffic",

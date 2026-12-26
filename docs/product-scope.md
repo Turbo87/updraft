@@ -84,7 +84,7 @@ are under `research/ecosystem/`.
 
 - ✅ Variometer display (needle/tape/numeric/bar; netto, relative, TE)
 - ✅ Average climb (integrator, thermal average, last/all-thermal statistics)
-- ⬜ Audio variometer (tone ramps, dead band, equalizer, sniffer/weak-lift tones, mute)
+- ✳️ Audio variometer (tone ramps, dead band, equalizer, sniffer/weak-lift tones, mute) (partial: one tone that can be turned off)
 - ✅ Air-data inputs (external sensors: baro, TAS/IAS, TE vario, OAT, humidity, load factor/IMU)
 - ⬜ Inertial/aerodynamic air-data models (HAWK: inertial wind, netto, AoA, sideslip) _(LXNAV; Navia "inertial vario/wind")_
 - ✅ Wind estimation (circling / zigzag / compass / combination / external; layered wind statistics)

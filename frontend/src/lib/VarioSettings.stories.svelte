@@ -6,6 +6,8 @@
     title: 'Screens/VarioSettings',
     component: VarioSettings,
     args: {
+      audioVario: false,
+      setAudioVario: async () => {},
       method: 'smoothed20s',
       setMethod: async () => {},
       energyCompensation: true,
@@ -15,6 +17,7 @@
 </script>
 
 <Story name="Smoothed twenty second average" />
+<Story name="Audio vario on" args={{ audioVario: true }} />
 <Story name="Normalized EMA" args={{ method: 'normalizedEma' }} />
 <Story name="Twenty second average" args={{ method: 'average20s' }} />
 <Story name="Thirty second average" args={{ method: 'average30s' }} />

@@ -15,6 +15,8 @@
   title={m.vario_settings_heading()}
 >
   <VarioSettings
+    audioVario={settings.current.audioVario}
+    setAudioVario={(enabled) => client.changeSetting({ type: 'audioVario', enabled })}
     method={settings.current.climbAverageMethod}
     energyCompensation={settings.current.energyCompensation}
     setEnergyCompensation={(enabled) =>

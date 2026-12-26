@@ -3,15 +3,26 @@
 
   import { m } from '#lib/paraglide/messages.js';
   import AsyncRadioList from './AsyncRadioList.svelte';
+  import Card from './Card.svelte';
+  import SwitchRow from './SwitchRow.svelte';
 
   type Props = {
+    audioVario: boolean;
+    setAudioVario: (enabled: boolean) => Promise<void>;
     method: ClimbAverageMethod;
     setMethod: (method: ClimbAverageMethod) => Promise<void>;
     energyCompensation: boolean;
     setEnergyCompensation: (enabled: boolean) => Promise<void>;
   };
 
-  let { method, setMethod, energyCompensation, setEnergyCompensation }: Props = $props();
+  let {
+    audioVario,
+    setAudioVario,
+    method,
+    setMethod,
+    energyCompensation,
+    setEnergyCompensation,
+  }: Props = $props();
   let options = $derived([
     { value: 'smoothed20s', label: m.climb_smoothed_20s_label() },
     { value: 'normalizedEma', label: m.climb_ema_label() },
@@ -21,6 +32,15 @@
 </script>
 
 <div class="settings">
+  <Card>
+    <SwitchRow
+      label={m.audio_vario_label()}
+      description={m.audio_vario_description()}
+      checked={audioVario}
+      onChange={setAudioVario}
+    />
+  </Card>
+
   <AsyncRadioList
     name="climb-average"
     legend={m.climb_average_label()}

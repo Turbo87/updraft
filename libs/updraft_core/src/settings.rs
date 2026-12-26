@@ -216,6 +216,8 @@ pub struct Settings {
     /// Whether the shell writes the data from devices and sensors to a debug
     /// recording while developer mode is on. The core doesn't use this value.
     pub debug_recording: bool,
+    /// Whether the shell plays the tone of the audio vario. The core doesn't use this value.
+    pub audio_vario: bool,
     pub locale: Option<Locale>,
     pub arrival_reserve: ArrivalReserve,
     pub units: UnitSettings,
@@ -245,6 +247,7 @@ impl Default for Settings {
             overdraw: false,
             continuous_redraw: false,
             debug_recording: false,
+            audio_vario: false,
             locale: None,
             arrival_reserve: ArrivalReserve::default(),
             units: UnitSettings::default(),

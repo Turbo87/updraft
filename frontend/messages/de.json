@@ -872,6 +872,8 @@
   "climb_smoothed_20s_label": "Geglätteter 20-s-Mittelwert",
   "climb_30s_label": "30-s-Mittelwert",
   "vario_settings_heading": "Vario",
+  "audio_vario_label": "Akustisches Vario",
+  "audio_vario_description": "Pieptöne im Steigen und ein Dauerton im Sinken. Nutzt die Medienlautstärke.",
   "climb_average_label": "Mittelwert für das Steigen",
   "climb_average_change_failed": "Die Methode für das Steigen konnte nicht geändert werden.",
   "traffic_settings_heading": "Verkehr",

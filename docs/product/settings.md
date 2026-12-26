@@ -288,6 +288,8 @@ applies to all four methods. Disabled compensation uses altitude changes only.
 Changing the setting clears existing climb estimates and restarts their histories.
 The Vario page offers enabled and disabled options with command error feedback.
 
+The Vario page also turns the [audio vario](audio-vario.md) on or off.
+
 ## Traffic settings
 
 The Traffic page sets the distance up to which the map labels of traffic show

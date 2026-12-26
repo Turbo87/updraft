@@ -4,6 +4,7 @@ use crate::fix::FixTime as CoreFixTime;
 use crate::settings::Settings;
 use crate::traffic::TrafficUpdate;
 use serde::Serialize;
+use updraft_units::Speed;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Serialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
@@ -88,7 +89,7 @@ pub struct SolarPositionInstruments {
 }
 
 /// Values that the sensor-fusion estimate derives from selected sensor data.
-#[derive(Clone, Copy, Debug, PartialEq, Serialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct DerivedInstruments {
@@ -162,6 +163,18 @@ pub struct Instruments {
 impl Instruments {
     pub fn as_topic(&self) -> Topic {
         Topic::Instruments(self.clone())
+    }
+
+    /// The vario, or the vertical speed without a fresh vario. It is `None` when both are stale.
+    ///
+    /// This is the fresh value of the Vario infobox.
+    pub fn fresh_vario(&self) -> Option<Speed> {
+        let derived = self.derived.as_ref()?;
+        [derived.vario, derived.vertical_speed]
+            .into_iter()
+            .flatten()
+            .find(|value| !value.stale)
+            .map(|value| Speed::from_meters_per_second(value.meters_per_second))
     }
 }
 
@@ -675,8 +688,9 @@ mod tests {
         TrafficTargetIdType, TrafficType, TrafficUpdate,
     };
     use crate::{AirspaceLoadError, AirspaceStatus};
+    use claims::assert_none;
     use updraft_geo::LatLon as GeoLatLon;
-    use updraft_units::{Angle, Length, MslAltitude, Speed};
+    use updraft_units::{Angle, Length, MslAltitude};
 
     fn published_target(id_type: TrafficTargetIdType) -> PublishedTrafficTarget {
         TrafficTarget {
@@ -841,6 +855,7 @@ mod tests {
             "overdraw": false,
             "continuousRedraw": false,
             "debugRecording": false,
+            "audioVario": false,
             "locale": "de",
             "arrivalReserve": 200.0,
             "units": {
@@ -1112,5 +1127,35 @@ mod tests {
             })),
         }));
         insta::assert_json_snapshot!(topic);
+    }
+
+    #[test]
+    fn fresh_vario_prefers_the_vario_and_ignores_stale_values() {
+        let speed = |meters_per_second, stale| {
+            Some(SpeedInstrument {
+                meters_per_second,
+                stale,
+            })
+        };
+        let cases = [
+            (speed(1.0, false), speed(2.0, false), Some(1.0)),
+            (speed(1.0, true), speed(2.0, false), Some(2.0)),
+            (None, speed(2.0, false), Some(2.0)),
+            (speed(1.0, true), speed(2.0, true), None),
+            (None, None, None),
+        ];
+        for (vario, vertical_speed, expected) in cases {
+            let instruments = Instruments {
+                derived: Some(Box::new(DerivedInstruments {
+                    vario,
+                    vertical_speed,
+                    ..DerivedInstruments::default()
+                })),
+                ..Instruments::default()
+            };
+            let expected = expected.map(Speed::from_meters_per_second);
+            assert_eq!(instruments.fresh_vario(), expected);
+        }
+        assert_none!(Instruments::default().fresh_vario());
     }
 }

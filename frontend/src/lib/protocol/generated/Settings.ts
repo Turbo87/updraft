@@ -66,4 +66,8 @@ continuousRedraw: boolean,
  * Whether the shell writes the data from devices and sensors to a debug
  * recording while developer mode is on. The core doesn't use this value.
  */
-debugRecording: boolean, locale: Locale | null, arrivalReserve: ArrivalReserve, units: UnitSettings, };
+debugRecording: boolean, 
+/**
+ * Whether the shell plays the tone of the audio vario. The core doesn't use this value.
+ */
+audioVario: boolean, locale: Locale | null, arrivalReserve: ArrivalReserve, units: UnitSettings, };

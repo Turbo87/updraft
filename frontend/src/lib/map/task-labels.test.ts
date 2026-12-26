@@ -2,7 +2,7 @@ import type { TaskPoint } from '#lib/protocol/generated/TaskPoint.js';
 
 import { describe, expect, it } from 'vitest';
 
-import { legLabels, pointGroups, pointLabels } from './task-labels';
+import { legDots, legLabels, pointGroups, pointLabels } from './task-labels';
 
 /** Returns points with these names, latitudes, and longitudes. */
 function task(...places: [name: string, latitude: number, longitude: number][]): TaskPoint[] {
@@ -106,5 +106,47 @@ describe('legLabels()', () => {
   it('stays on a leg across the antimeridian', () => {
     let { features } = legLabels(task(['West', 50, 179], ['East', 50, -179]), 'km');
     expect(features[0].geometry.coordinates[0]).toBeCloseTo(180, 9);
+  });
+});
+
+describe('legDots()', () => {
+  let legs = (points: TaskPoint[], zoom: number) => legDots(points, zoom).map(({ leg }) => leg);
+
+  it('puts a dot into the middle of each drawn leg', () => {
+    let points = task(AACHEN, MARBURG, ['North', 60, 8.817]);
+    let dots = legDots(points, 8);
+    let labels = legLabels(points, 'km').features;
+    expect(dots).toEqual([
+      { leg: 0, position: labels[0].geometry.coordinates },
+      { leg: 1, position: labels[1].geometry.coordinates },
+    ]);
+    expect(legDots(points.slice(0, 1), 8)).toEqual([]);
+  });
+
+  it('leaves out a dot that would touch a circle', () => {
+    // The leg has a length of 60 pixels at zoom 10, and of 71 pixels at zoom 10.25.
+    let points = task(AACHEN, NEAR_AACHEN);
+    expect(legs(points, 10)).toEqual([]);
+    expect(legs(points, 10.25)).toEqual([0]);
+    // The circle of a point that is not on this leg also counts.
+    let [east, west]: [string, number, number][] = [
+      ['East', 50.823, 7],
+      ['West', 50.823, 5.372],
+    ];
+    expect(legs(task(east, west, AACHEN), 8)).toEqual([1]);
+  });
+
+  it('shows the dot of the last leg when several dots are at the same place', () => {
+    expect(legs(task(AACHEN, MARBURG, AACHEN), 8)).toEqual([1]);
+    expect(legs(task(AACHEN, MARBURG, AACHEN, PADERBORN), 8)).toEqual([1, 2]);
+    // The dots are 7 pixels away from each other at zoom 8, and 30 pixels at zoom 10.
+    expect(legs(task(AACHEN, MARBURG, NEAR_AACHEN), 8)).toEqual([1]);
+    expect(legs(task(AACHEN, MARBURG, NEAR_AACHEN), 10)).toEqual([0, 1]);
+  });
+
+  it('ignores a later dot that does not show', () => {
+    // At zoom 9, the dots are 36 and 31 pixels away from the circle of the start.
+    let points = task(AACHEN, ['North', 50.8854, 6.186], ['South', 50.8143, 6.186]);
+    expect(legs(points, 9)).toEqual([0]);
   });
 });

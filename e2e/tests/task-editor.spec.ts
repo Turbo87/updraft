@@ -284,6 +284,10 @@ async function dragPlaces(page: Page, points: TaskPoint[]) {
   return circles.map((circle) => ({ circle, finger: { ...circle, y: circle.y + LIFT } }));
 }
 
+function middle(a: { x: number; y: number }, b: { x: number; y: number }) {
+  return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+}
+
 /** Returns the middle of the handle in this row, which counts from 0. */
 async function handle(page: Page, row: number) {
   let box = await taskSheet(page).getByRole('listitem').nth(row).locator('.handle').boundingBox();
@@ -646,6 +650,70 @@ for (let { name, viewport, sheetMargin, heightWithKeyboard } of [
         await expectSameView(page, before);
       });
 
+      test('inserts a point with a drag of the dot on a leg', async ({ page, app }) => {
+        await openEditorForDrag(page, app, REGIONAL_TASK);
+        let before = await camera(page);
+        let [start, first, , to] = await dragPlaces(page, [...REGIONAL_TASK, BESIDE]);
+        let dot = middle(start.circle, first.circle);
+        let touch = await touchscreen(page);
+        let inserted = [REGIONAL_TASK[0], { ...BESIDE, id: 9 }, ...REGIONAL_TASK.slice(1)];
+
+        await touch('touchStart', dot);
+        await touch('touchMove', { x: dot.x + 40, y: dot.y });
+        await touch('touchMove', to.finger);
+        await expect.poll(() => mapRoute(page)).toEqual(coordinates(inserted));
+        await expect(dragBar(page)).toContainText('from S');
+        await expect(dragBar(page)).toContainText('to 2');
+        expect(await app.navigationCommands()).toEqual([]);
+        await page.evaluate(() => history.back());
+        await expect.poll(() => mapRoute(page)).toEqual(coordinates(REGIONAL_TASK));
+        await touch('touchEnd');
+        await waitForCamera(page);
+        await expectSameView(page, before);
+
+        await touch('touchStart', dot);
+        await touch('touchMove', { x: dot.x + 40, y: dot.y });
+        await touch('touchMove', to.finger);
+        await touch('touchEnd');
+        await expect(page.getByRole('status')).toHaveText('Point inserted');
+        await expect(taskSheet(page).getByRole('listitem')).toHaveCount(4);
+        expect(await app.navigationCommands()).toEqual([
+          ['changeTask', { type: 'setPoints', points: inserted }],
+        ]);
+      });
+
+      test('inserts the waypoint below a dot with a tap', async ({ page, app }) => {
+        // In this out-and-return task, both dots are at the same place.
+        let points = [REGIONAL_TASK[0], REGIONAL_TASK[1], { ...REGIONAL_TASK[0], id: 4 }];
+        await openEditorForDrag(page, app, points, [point(3, 51.5, 9.1)]);
+        let [start, first] = await dragPlaces(page, points);
+        let dot = middle(start.circle, first.circle);
+        let status = page.getByRole('status');
+        await page.touchscreen.tap(dot.x, dot.y);
+        await page.touchscreen.tap(dot.x, dot.y);
+        await expect(status).toHaveText('Point inserted');
+        await page.waitForTimeout(300);
+        await expect(taskSheet(page)).toBeVisible();
+        let names = taskSheet(page).getByRole('listitem').locator('.name');
+        await expect(names).toHaveText(['Point 0', 'Point 1', 'Point 3', 'Point 0']);
+      });
+
+      test('tells that a dot has no waypoint', async ({ page, app }) => {
+        await openEditorForDrag(page, app, REGIONAL_TASK);
+        let [start, first] = await dragPlaces(page, REGIONAL_TASK);
+        let { x, y } = middle(start.circle, first.circle);
+        await page.touchscreen.tap(x, y);
+        await expect(page.getByRole('status')).toHaveText('No waypoint here, drag the dot');
+        // In the add mode, there are no dots.
+        await page.getByRole('button', { name: 'Add points' }).click();
+        await waitForCamera(page);
+        [start, first] = await dragPlaces(page, REGIONAL_TASK);
+        let dot = middle(start.circle, first.circle);
+        await page.touchscreen.tap(dot.x, dot.y);
+        await expect(page.getByRole('status')).toHaveText('No waypoint here');
+        expect(await app.navigationCommands()).toEqual([]);
+      });
+
       test('does not move a point after a tap that slips', async ({ page, app }) => {
         await openEditorForDrag(page, app, REGIONAL_TASK);
         let [, { circle }] = await dragPlaces(page, REGIONAL_TASK);
@@ -839,6 +907,46 @@ test('moves the last point of a shared circle, or the one with open details', as
   opened = [{ ...BESIDE, id: 0 }, ...closed.slice(1)];
   await expect.poll(() => mapRoute(page)).toEqual(coordinates(opened));
   await expect(pointSheet(page).locator('.identity')).toContainText('Point 3');
+});
+
+test('drags a point across the antimeridian', async ({ page, app }) => {
+  let points = [point(0, 51, 179.5), point(1, 51.8, -178.5), point(2, 50.7, -179)];
+  await openEditorForDrag(page, app, points);
+  // The camera has the longitude of the circle that the pilot sees.
+  let [first] = await screenPoints(page, [[181.5, 51.8]]);
+  let { width } = page.viewportSize()!;
+  let [copy] = await screenPoints(page, [[-178.5, 51.8]]);
+  let { x, y } = first.x > 0 && first.x < width ? first : copy;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x, y + 12);
+  await expect(dragBar(page)).toContainText('Point 1');
+  await page.mouse.up();
+  expect(await app.navigationCommands()).toEqual([]);
+});
+
+test('cancels an insertion when the core rejects an earlier change', async ({ page, app }) => {
+  await openEditorForDrag(page, app, REGIONAL_TASK);
+  await page.evaluate(() => {
+    window.__updraftFake!.changeTask = () =>
+      new Promise((_, reject) => {
+        window.addEventListener('reject-task', () => reject(new Error('Rejected')));
+      });
+  });
+  await taskSheet(page).getByRole('button', { name: 'Reverse' }).click();
+  let [start, first, , to] = await dragPlaces(page, [...REGIONAL_TASK, BESIDE]);
+  let dot = middle(start.circle, first.circle);
+  await page.mouse.move(dot.x, dot.y);
+  await page.mouse.down();
+  await page.mouse.move(dot.x + 40, dot.y);
+  await page.mouse.move(to.finger.x, to.finger.y);
+  await expect.poll(async () => (await mapRoute(page)).length).toBe(4);
+
+  await page.evaluate(() => window.dispatchEvent(new Event('reject-task')));
+  await expect.poll(() => mapRoute(page)).toEqual(coordinates(REGIONAL_TASK));
+  await page.mouse.up();
+  await expect(taskSheet(page)).toContainText('The task change failed or was not saved.');
+  await expect(taskSheet(page).getByRole('listitem')).toHaveCount(3);
 });
 
 test('resizes the sheet with a drag on the rest of a row', async ({ page, app }) => {

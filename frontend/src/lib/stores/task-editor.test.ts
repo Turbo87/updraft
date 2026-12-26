@@ -228,6 +228,27 @@ it('moves a point to another place with one command after its previews', () => {
   expect(editor.points).toEqual([point(0), point(1), point(2)]);
 });
 
+it('inserts a point with one command and the ID of its preview', () => {
+  let { editor, sent, shown } = setup(0, 1);
+
+  editor.previewInsert(waypoint('Marburg'), 1);
+  editor.previewInsert(waypoint('Paderborn'), 1);
+  let points = [point(0), { id: 2, target: waypoint('Paderborn') }, point(1)];
+  expect(editor.points).toEqual(points);
+  expect(sent()).toEqual([]);
+
+  editor.insert(waypoint('Paderborn'), 1);
+  expect(editor.previewing).toBe(false);
+  expect(editor.points).toEqual(points);
+  expect(sent()).toEqual([[0, 2, 1]]);
+  expect(editor.lastChange).toEqual({ change: 'insert', by: 'edit' });
+  editor.undo();
+  expect(shown()).toEqual([0, 1]);
+  // An ID never comes back for another point.
+  editor.insert(waypoint('Marburg'), 0);
+  expect(shown()).toEqual([3, 0, 1]);
+});
+
 it('replaces a waypoint, keeps the ID of its point, and can undo this', () => {
   let { editor, changeTask } = setup(0, 1, 2);
   let points = [point(0), { id: 1, target: waypoint('Marburg') }, point(2)];

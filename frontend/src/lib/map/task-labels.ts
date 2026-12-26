@@ -8,6 +8,7 @@ import { areAtSamePlace } from '#lib/navigation-target.js';
 import { navigationLabel } from '#lib/navigation.js';
 import { formatLegLength, legBetween, taskLegs, totalDistance } from '#lib/task/legs.js';
 import { pointSymbol } from '#lib/task/points.js';
+import { screenDistances } from './hit-radius';
 import { routeCoordinates } from './task-route';
 import { pixelsPerMeter } from './trail';
 
@@ -17,6 +18,9 @@ export const POINT_CIRCLE_EDGE = 3;
 
 /** The points below this distance in CSS pixels share one circle. Otherwise, one would hide the other. */
 const SHARED_CIRCLE_DISTANCE = 20;
+
+/** The dot of a leg does not show below this distance from a circle, in CSS pixels. It would touch it. */
+const DOT_DISTANCE = 32;
 
 /** Rounds a map zoom, so that a zoom gesture does not change the circles in each frame. */
 export function circleZoom(zoom: number): number {
@@ -99,6 +103,35 @@ export function legLabels(points: TaskPoint[], unit: DistanceUnit): FeatureColle
     return [pointFeature(position, { text: formatLegLength(leg, total, unit) })];
   });
   return { type: 'FeatureCollection', features: labels };
+}
+
+/**
+ * Returns the places of the dots that insert a point into a leg, in the middle of the legs. `leg` is
+ * the index of the first point of the leg.
+ *
+ * A leg has no dot when the dot would touch a circle. When dots are nearly at the same place, only that
+ * of the last leg shows, for example in the middle of an out-and-return task. As `pointGroups()`, the
+ * dots depend only on the `circleZoom()`.
+ */
+export function legDots(points: TaskPoint[], zoom: number): { leg: number; position: Position }[] {
+  let route = routeCoordinates(points);
+  let circles = pointGroups(points, zoom).map(([first]) => route[first]);
+  let areApart = (position: Position, others: Position[], distance: number) => {
+    let pixels = screenDistances(position, circleZoom(zoom));
+    return others.every((other) => pixels(other) >= distance);
+  };
+  let middles = route.slice(1).map((to, leg) => ({ leg, position: middle(route[leg], to) }));
+  let dots = middles.filter(({ position }) => areApart(position, circles, DOT_DISTANCE));
+  return dots.filter(({ position }, index) => {
+    let later = dots.slice(index + 1).map((dot) => dot.position);
+    return areApart(position, later, SHARED_CIRCLE_DISTANCE);
+  });
+}
+
+/** Returns the `legDots()` as features without properties. */
+export function legDotFeatures(points: TaskPoint[], zoom: number): FeatureCollection<Point> {
+  let features = legDots(points, zoom).map(({ position }) => pointFeature(position, {}));
+  return { type: 'FeatureCollection', features };
 }
 
 function pointFeature(

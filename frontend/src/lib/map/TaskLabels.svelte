@@ -1,7 +1,7 @@
 <!--
 @component
 The labels of the task in the task editor: a circle with the role and the name at each point, and the
-length and the share of each leg.
+length, the share, and the dot of each leg.
 -->
 
 <script lang="ts">
@@ -19,6 +19,7 @@ length and the share of each leg.
   } from './colors.generated';
   import {
     circleZoom,
+    legDotFeatures,
     legLabels,
     POINT_CIRCLE_EDGE,
     POINT_CIRCLE_RADIUS,
@@ -30,11 +31,13 @@ length and the share of each leg.
     distanceUnit: DistanceUnit;
     /** The zoom of the map. It decides which points share a circle. */
     zoom: number;
+    /** Whether the legs have dots that insert a point. */
+    showDots: boolean;
     /** The ID of the point that the pilot drags. It has a ring. */
     draggedId: number | null;
   };
 
-  let { points, distanceUnit, zoom, draggedId }: Props = $props();
+  let { points, distanceUnit, zoom, showDots, draggedId }: Props = $props();
 
   const zoomStep = $derived(circleZoom(zoom));
 
@@ -61,6 +64,19 @@ the legs avoid both.
       'text-padding': 4,
     }}
     paint={TEXT_PAINT}
+  />
+</GeoJSONSource>
+
+<!-- Without dots, the layer stays, so that it keeps its place below the circles. -->
+<GeoJSONSource id="task-leg-dots" data={legDotFeatures(showDots ? points : [], zoomStep)}>
+  <CircleLayer
+    id="task-leg-dots"
+    paint={{
+      'circle-radius': 8,
+      'circle-color': COLOR_WHITE,
+      'circle-stroke-color': COLOR_INDIGO_600,
+      'circle-stroke-width': 3,
+    }}
   />
 </GeoJSONSource>
 

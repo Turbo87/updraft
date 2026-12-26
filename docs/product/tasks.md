@@ -145,6 +145,7 @@ While the editor is open, the map shows these labels of the task. The Flight Vie
 - **Name:** the name of the waypoint is next to the circle.
 - **Leg:** the length of each leg and its part of the total distance are in the middle of the leg, for
   example "185 km · 39 %". The sheet can hide the list, and the map then still shows these values.
+- **Dot:** a dot in the middle of the leg [inserts a point](#insert-on-the-map).
 
 A name and a leg text do not show when they have no space beside other labels. The labels are above all
 other parts of the map, also above the ownship. On the ground, the glider is often at the start, and its
@@ -190,6 +191,21 @@ place has no effect. When the drop changes another point than the one with open 
 A second finger, a rotation of the screen, a system gesture, the system Back, or a change to another app
 cancels the drag. After a second finger, both fingers move and zoom the map at once.
 
+### Insert on the map
+
+Outside of the [add mode](#add-mode), each leg has a white dot in its middle. A drag of the dot inserts a
+point into this leg. It works as the [drag of a circle](#drag-on-the-map). A tap on the dot inserts the
+nearest waypoint within 24 px of the dot. When there is none, a message tells the pilot to drag the dot. A
+second tap at the same place has no effect for 600 ms, because it would hit the new point.
+
+A dot does not show less than 32 px from the middle of a circle, because it would touch the circle. The
+pilot can zoom in to see it. When two dots are less than 20 px apart, only the dot of the later leg shows.
+In an out-and-return task, a new point thus goes on the way back. The dots are hidden during a drag and
+while the search is open.
+
+An insertion closes the details of another point and does not open those of the new one, so that the sheet
+does not cover the map after each step.
+
 ### Search
 
 The search is a page of the sheet that finds the waypoints of all enabled files by name. It opens at full
@@ -228,10 +244,10 @@ effect for 600 ms.
 
 ### Undo and redo
 
-The pilot can undo and redo each change of the points: an added, replaced, moved, or removed point, a new
-order, **Reverse**, **Close task**, an opened task, and **Stop task**. A complete drag is one step. A
-canceled drag and a drop at the old place are no steps. A new change removes the steps that the pilot can
-redo. **Fly here** does not change the task, so it has no step.
+The pilot can undo and redo each change of the points: an added, inserted, replaced, moved, or removed
+point, a new order, **Reverse**, **Close task**, an opened task, and **Stop task**. A complete drag is one
+step. A canceled drag and a drop at the old place are no steps. A new change removes the steps that the
+pilot can redo. **Fly here** does not change the task, so it has no step.
 
 The buttons **Undo** and **Redo** are on the map, at the right above the sheet. They show from the first
 change on. A button without a step is then disabled and keeps its place, so that a fast tap cannot hit

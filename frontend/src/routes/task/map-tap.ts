@@ -2,12 +2,15 @@ import type { Position } from 'geojson';
 import type { TaskPoint } from '#lib/protocol/generated/TaskPoint.js';
 import type { WaypointFeature } from '#lib/waypoints.js';
 
-import { HIT_RADIUS_PIXELS, hitRadiusMeters } from '#lib/map/hit-radius.js';
-import { POINT_CIRCLE_EDGE, POINT_CIRCLE_RADIUS, pointGroups } from '#lib/map/task-labels.js';
+import { HIT_RADIUS_PIXELS, hitRadiusMeters, screenDistances } from '#lib/map/hit-radius.js';
+import {
+  legDots,
+  POINT_CIRCLE_EDGE,
+  POINT_CIRCLE_RADIUS,
+  pointGroups,
+} from '#lib/map/task-labels.js';
 import { routeCoordinates } from '#lib/map/task-route.js';
-import { pixelsPerMeter } from '#lib/map/trail.js';
 import { areAtSamePlace, waypointTarget } from '#lib/navigation-target.js';
-import { legBetween } from '#lib/task/legs.js';
 import { MIN_WAYPOINT_ZOOM } from '#lib/waypoints.js';
 
 /** A lower limit for the length of one degree of latitude. It is the shortest at the equator. */
@@ -33,37 +36,48 @@ export function findTapTarget(
   points: TaskPoint[],
   waypoints: WaypointFeature[],
 ): TapTarget | null {
+  let pixels = screenDistances(position, zoom);
+  let route = routeCoordinates(points);
+  let circles = pointGroups(points, zoom);
   let circleRadius = POINT_CIRCLE_RADIUS + POINT_CIRCLE_EDGE;
-  let circle = findCircle(position, zoom, points, circleRadius);
+  let circle = nearest(circles, ([first]) => pixels(route[first]), circleRadius);
   if (circle) return { indexes: circle };
 
   let waypoint = findWaypoint(position, zoom, waypoints);
   if (!waypoint) return null;
 
   let target = waypointTarget(waypoint);
-  let indexes = pointGroups(points, zoom).find((circle) =>
+  let indexes = circles.find((circle) =>
     circle.some((index) => areAtSamePlace(points[index].target, target)),
   );
   return indexes ? { indexes } : { waypoint };
 }
 
+/** A part of the task on the map that the pilot can tap and drag. */
+export type Handle =
+  /** A circle. `indexes` has all points that share it, in the order of the task. */
+  | { indexes: number[]; position: Position }
+  /** The dot in the middle of a leg. `leg` is the index of the first point of the leg. */
+  | { leg: number; position: Position };
+
 /**
- * Finds the circle that a finger or the mouse holds at the start of a drag, or `null` when none is
- * there. A finger is larger than a circle, so this also counts beside it.
+ * Finds the nearest circle or dot within `HIT_RADIUS_PIXELS`, or `null` when none is there. A finger is
+ * larger than both of them, so a touch beside them also counts. Without `dots`, only circles count.
  */
 export function findHandle(
   position: Position,
   zoom: number,
   points: TaskPoint[],
-): { indexes: number[] } | null {
-  let indexes = findCircle(position, zoom, points, HIT_RADIUS_PIXELS);
-  return indexes && { indexes };
-}
-
-function findCircle(position: Position, zoom: number, points: TaskPoint[], radius: number) {
+  { dots }: { dots: boolean },
+): Handle | null {
   let pixels = screenDistances(position, zoom);
   let route = routeCoordinates(points);
-  return nearest(pointGroups(points, zoom), ([first]) => pixels(route[first]), radius);
+  let circles = pointGroups(points, zoom).map((indexes) => ({
+    indexes,
+    position: route[indexes[0]],
+  }));
+  let handles: Handle[] = dots ? [...circles, ...legDots(points, zoom)] : circles;
+  return nearest(handles, (handle) => pixels(handle.position), HIT_RADIUS_PIXELS);
 }
 
 /** Finds the nearest waypoint within `HIT_RADIUS_PIXELS` that the map shows at this zoom. */
@@ -80,12 +94,6 @@ export function findWaypoint(
     ({ geometry }) => Math.abs(geometry.coordinates[1] - position[1]) <= maxDegrees,
   );
   return nearest(near, ({ geometry }) => pixels(geometry.coordinates), HIT_RADIUS_PIXELS);
-}
-
-/** Returns a function that measures from a position to a place, in CSS pixels on a map without tilt. */
-export function screenDistances(position: Position, zoom: number): (place: Position) => number {
-  let scale = pixelsPerMeter(position[1], zoom);
-  return (place) => legBetween(position, place).distanceMeters * scale;
 }
 
 /** Returns the item with the smallest distance up to `radius`, or `null` when all are farther away. */

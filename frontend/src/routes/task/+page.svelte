@@ -1,6 +1,6 @@
 <!-- The task editor. Its sheet shows above the map, and the map shows the complete task. -->
 <script lang="ts">
-  import type { FeatureCollection, Point } from 'geojson';
+  import type { FeatureCollection, Point, Position } from 'geojson';
   import type { GeoJSONSource, Map as MapLibreMap, MapMouseEvent } from 'maplibre-gl';
   import type { NavigationTarget } from '#lib/protocol/generated/NavigationTarget.js';
   import type { SheetSize } from '#lib/sheet-sizes.js';
@@ -27,9 +27,10 @@
   import { releaseCamera, showRoute } from './camera';
   import DragBar from './DragBar.svelte';
   import { MapDrag } from './map-drag.svelte';
-  import { findTapTarget } from './map-tap';
+  import { findHandle, findTapTarget } from './map-tap';
   import MapButtons from './MapButtons.svelte';
   import PointSheet from './PointSheet.svelte';
+  import { snapPoint } from './snap';
   import TaskSheet from './TaskSheet.svelte';
   import WaypointSearchSheet from './WaypointSearchSheet.svelte';
 
@@ -84,11 +85,14 @@
   let previousZoom = 0;
   let mapButtons = $state<MapButtons>();
   const shownWaypoints = $derived(typeof available === 'string' ? [] : available);
+  /** Whether the legs have dots that insert a point. In the add mode, new points go to the end. */
+  const showsDots = $derived(!addMode.active && !searching);
   const mapDrag = new MapDrag({
     taskEditor,
     // The search has a point to replace, and a drag would change it.
     covered: () => (searching || mapCovered ? null : covered),
     selectedId: () => selectedId,
+    dots: () => showsDots,
     waypoints: () => shownWaypoints,
     onPan: () => (moved = true),
     onDrop: finishDrag,
@@ -243,6 +247,10 @@
     mapState.draggedPointId = mapDrag.current?.id ?? null;
     return () => (mapState.draggedPointId = null);
   });
+  $effect(() => {
+    mapState.showLegDots = showsDots && !mapDrag.active;
+    return () => (mapState.showLegDots = false);
+  });
 
   $effect(() => {
     let map = mapState.map;
@@ -318,22 +326,38 @@
     lockTapPlace();
   }
 
+  /** Inserts the waypoint below the dot of a leg. */
+  function insertAtDot({ leg, position }: { leg: number; position: Position }, zoom: number) {
+    let [previous, next] = points.slice(leg).map(({ target }) => target);
+    let options = { waypoints: shownWaypoints, held: null, previous, next };
+    let snap = snapPoint(position, zoom, options);
+    if ('target' in snap) taskEditor.insert(snap.target, leg + 1);
+    else explainProblem(snap.problem, { atDot: true });
+    // The second tap of a double tap would hit the new point or zoom the map.
+    lockTapPlace();
+  }
+
   function tapMap({ lngLat, originalEvent, target: map }: MapMouseEvent) {
-    let target = findTapTarget(lngLat.toArray(), map.getZoom(), points, shownWaypoints);
-    if (searching) closeSearch();
+    let position = lngLat.toArray();
+    let zoom = map.getZoom();
     if (!addMode.active) {
-      if (target && 'indexes' in target) openNextDetails(target.indexes);
+      let handle = findHandle(position, zoom, points, { dots: showsDots });
+      if (searching) closeSearch();
+      if (handle && 'indexes' in handle) openNextDetails(handle.indexes);
       else closeDetails();
+      if (handle && 'leg' in handle) insertAtDot(handle, zoom);
       continueCamera();
       return;
     }
+    let target = findTapTarget(position, zoom, points, shownWaypoints);
+    if (searching) closeSearch();
     // The sheet must show the task that grows.
     closeDetails();
     if (target) {
       tapped = true;
       addMode.tap(target, originalEvent.timeStamp);
     } else {
-      explainMissingWaypoint();
+      explainProblem('noWaypoint');
       continueCamera();
     }
   }
@@ -346,20 +370,21 @@
     return mapState.zoom < MIN_WAYPOINT_ZOOM ? m.task_zoom_in() : m.task_no_waypoint_here();
   });
 
-  /** Tells why a tap or a drop on the map found no waypoint. */
-  function explainMissingWaypoint() {
-    if (available === 'failed') showErrors();
-    mapButtons?.showMessage(missingWaypointText);
-  }
-
   function snapProblemText(problem: SnapProblem): string {
     if (problem === 'noWaypoint') return missingWaypointText;
     return problem === 'previousPoint' ? m.task_previous_is_here() : m.task_next_is_here();
   }
 
+  /** Tells why a tap or a drop on the map had no effect. */
+  function explainProblem(problem: SnapProblem, { atDot = false } = {}) {
+    if (problem === 'noWaypoint' && available === 'failed') showErrors();
+    let text = snapProblemText(problem);
+    if (atDot && text === m.task_no_waypoint_here()) text = m.task_no_waypoint_at_dot();
+    mapButtons?.showMessage(text);
+  }
+
   function finishDrag({ id, changed, problem }: Drop) {
-    if (problem === 'noWaypoint') explainMissingWaypoint();
-    else if (problem) mapButtons?.showMessage(snapProblemText(problem));
+    if (problem) explainProblem(problem);
     if (!changed) return;
     if (addMode.active) tapped = true;
     // The sheet must not show the details of another point than the one that changed.

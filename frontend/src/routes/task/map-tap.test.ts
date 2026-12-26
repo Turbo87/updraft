@@ -54,14 +54,23 @@ it('finds only the waypoints that the map shows', () => {
   expect(tap(0, task(0), waypoints, 5.9)).toEqual([0]);
 });
 
-it('finds the handle of a drag within 24 pixels of the middle of a circle', () => {
-  let grab = (pixels: number, points: TaskPoint[]) => {
+it('finds the nearest circle or dot within 24 pixels', () => {
+  let handle = (pixels: number, points: TaskPoint[], dots = true) => {
     let [latitude, longitude] = north(pixels);
-    return findHandle([longitude, latitude], ZOOM, points);
+    let found = findHandle([longitude, latitude], ZOOM, points, { dots });
+    return found && ('indexes' in found ? found.indexes : `leg ${found.leg}`);
   };
-  expect(grab(23.9, task(0, 200))).toEqual({ indexes: [0] });
-  expect(grab(24.1, task(0, 200))).toBeNull();
-  expect(grab(16, task(0, 30, 200))).toEqual({ indexes: [1] });
-  expect(grab(-20, task(0, 200, 0))).toEqual({ indexes: [0, 2] });
-  expect(grab(0, [])).toBeNull();
+  expect(handle(23.9, task(0, 200))).toEqual([0]);
+  expect(handle(24.1, task(0, 200))).toBeNull();
+  expect(handle(16, task(0, 30, 200))).toEqual([1]);
+  expect(handle(-20, task(0, 200, 0))).toEqual([0, 2]);
+  expect(handle(0, [])).toBeNull();
+
+  expect(handle(77, task(0, 200))).toBe('leg 0');
+  expect(handle(75, task(0, 200))).toBeNull();
+  expect(handle(100, task(0, 200), false)).toBeNull();
+  expect(handle(100, task(0, 200, 0))).toBe('leg 1');
+  // The dot is 35 pixels away from both circles.
+  expect(handle(17, task(0, 70))).toEqual([0]);
+  expect(handle(18, task(0, 70))).toBe('leg 0');
 });

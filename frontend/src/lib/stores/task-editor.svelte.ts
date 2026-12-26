@@ -10,7 +10,16 @@ import { targetsMatch } from '#lib/navigation-target.js';
 import { isClosed } from '#lib/task/points.js';
 
 export type TaskChange =
-  'add' | 'replace' | 'relocate' | 'remove' | 'move' | 'reverse' | 'close' | 'open' | 'stop';
+  | 'add'
+  | 'insert'
+  | 'replace'
+  | 'relocate'
+  | 'remove'
+  | 'move'
+  | 'reverse'
+  | 'close'
+  | 'open'
+  | 'stop';
 /** A change of the task, with the points that the undo or the redo of this change brings back. */
 type Step = { change: TaskChange; points: TaskPoint[] };
 /** The steps that the pilot can undo and redo. The next one is the last of each list. */
@@ -111,9 +120,20 @@ export class TaskEditor {
 
   /** Adds a point at the end of the task, or before the finish of a closed task, which stays closed. */
   add(target: NavigationTarget): void {
-    let { points, nextId } = this.#task;
-    let added = points.toSpliced(this.newPointIndex, 0, { id: nextId, target });
-    this.#edit('add', added, nextId + 1);
+    this.#edit('add', this.#inserted(target, this.newPointIndex), this.#task.nextId + 1);
+  }
+
+  /** Inserts a point at `index`, which counts from 0 in the points after the insertion. */
+  insert(target: NavigationTarget, index: number): void {
+    this.#edit('insert', this.#inserted(target, index), this.#task.nextId + 1);
+  }
+
+  /**
+   * Shows the points as `insert()` does, but sends no command. `target` can also be a map position, as
+   * in `previewRelocate()`.
+   */
+  previewInsert(target: NavigationTarget, index: number): void {
+    this.#preview = this.#inserted(target, index);
   }
 
   /** Adds the place of the start as the finish. Call this only for an open task with a second point. */
@@ -227,6 +247,10 @@ export class TaskEditor {
     this.#copy = null;
     this.#queue = [];
     this.#sent = null;
+  }
+
+  #inserted(target: NavigationTarget, index: number): TaskPoint[] {
+    return this.#task.points.toSpliced(index, 0, { id: this.#task.nextId, target });
   }
 
   #replaced({ id }: TaskPoint, target: NavigationTarget): TaskPoint[] {

@@ -1,10 +1,11 @@
 import type { Map, MapMouseEvent, MapTouchEvent } from 'maplibre-gl';
 import type { NavigationTarget } from '#lib/protocol/generated/NavigationTarget.js';
-import type { TaskPoint } from '#lib/protocol/generated/TaskPoint.js';
 import type { TaskEditor } from '#lib/stores/task-editor.svelte.js';
 import type { WaypointFeature } from '#lib/waypoints.js';
+import type { Handle } from './map-tap';
 import type { SnapProblem } from './snap';
 
+import { closestLongitude } from '#lib/geographic-position.js';
 import { areAtSamePlace } from '#lib/navigation-target.js';
 import { findHandle } from './map-tap';
 import { snapPoint } from './snap';
@@ -30,11 +31,10 @@ const CLICK_DISTANCE = 32;
 
 type Place = { x: number; y: number };
 
-/** The finger or the mouse button that holds a circle. */
+/** The finger or the mouse button that holds a circle or a dot. */
 type Press = {
   pointerId: number;
-  /** The points that share the circle, in the order of the task. */
-  indexes: number[];
+  handle: Handle;
   /** The position of the finger at the start and now, in CSS pixels on the map. */
   start: Place;
   finger: Place;
@@ -44,11 +44,23 @@ type Press = {
   dragged: boolean;
 };
 
-type Drag = {
-  point: TaskPoint;
+/** What the drag of a circle or of a dot changes. */
+type Change = {
+  /** The place of the point before the drag, or `null` for a new point. */
+  origin: NavigationTarget | null;
+  /** Shows the task with the point at a place, without a command. */
+  preview: (target: NavigationTarget) => void;
+  /** Changes the task. */
+  commit: (target: NavigationTarget) => void;
+  /** The places of the points before and after the dragged one, and of the other end of the task. */
   previous?: NavigationTarget;
   next?: NavigationTarget;
   otherEnd?: NavigationTarget;
+};
+
+type Drag = Change & {
+  /** The ID of the dragged point. */
+  id: number;
   /** The way from the finger to the point at the start, in CSS pixels. */
   grab: Place;
   /** The place of the point, or `null` when no waypoint is near. */
@@ -62,9 +74,9 @@ type Drag = {
 export type Drop = {
   /** The ID of the dragged point. */
   id: number;
-  /** Whether the point has a new place. */
+  /** Whether the drop changed the task. */
   changed: boolean;
-  /** Tells why the point went back to its old place. */
+  /** Tells why the point has no new place. */
   problem: SnapProblem | null;
 };
 
@@ -77,6 +89,8 @@ type Options = {
   covered: () => { bottom: number; left: number } | null;
   /** The ID of the point whose details are open. It moves when several points share the circle. */
   selectedId: () => number | null;
+  /** Whether the map shows the dots of the legs. */
+  dots: () => boolean;
   waypoints: () => WaypointFeature[];
   /** Runs when the map moves because the finger is near an edge. */
   onPan: () => void;
@@ -85,7 +99,8 @@ type Options = {
 };
 
 /**
- * Moves a task point with a drag of its circle on the map.
+ * Moves a task point with a drag of its circle on the map, or inserts one with a drag of the dot of a
+ * leg.
  *
  * The point is above the finger and snaps to a waypoint. `TaskEditor` shows each new place as a
  * preview, and the drop changes the task. A drop without a new place has no effect. A second finger, a
@@ -173,12 +188,12 @@ export class MapDrag {
 
     let start = this.#place(map, pointer);
     let position = map.unproject([start.x, start.y]).toArray();
-    let handle = findHandle(position, map.getZoom(), this.#options.taskEditor.points);
+    let { taskEditor, dots } = this.#options;
+    let handle = findHandle(position, map.getZoom(), taskEditor.points, { dots: dots() });
     if (!handle) return;
     event.preventDefault();
-    let { indexes } = handle;
     let { pointerId } = pointer;
-    this.#press = { pointerId, indexes, start, finger: start, way: 0, dragged: false };
+    this.#press = { pointerId, handle, start, finger: start, way: 0, dragged: false };
     window.addEventListener('pointermove', this.#move);
     window.addEventListener('pointerup', this.#lift);
     window.addEventListener('pointercancel', this.#interrupt);
@@ -225,30 +240,68 @@ export class MapDrag {
 
   #startDrag(map: Map, press: Press): void {
     press.dragged = true;
-    let { taskEditor, selectedId } = this.#options;
-    let { points } = taskEditor;
-    let { indexes, start } = press;
-    let index = indexes.find((index) => points[index]?.id === selectedId()) ?? indexes.at(-1)!;
-    let point = points[index];
-    // An undo or a rejected command can remove the point after the press.
-    if (!point || !('latitudeDegrees' in point.target)) return;
+    let { taskEditor } = this.#options;
+    let { start, handle } = press;
+    let [longitudeDegrees, latitudeDegrees] = handle.position;
+    // A route across the antimeridian can have the longitude of another copy of the world.
+    let { lng } = map.unproject([start.x, start.y]);
+    let { x, y } = map.project([closestLongitude(longitudeDegrees, lng), latitudeDegrees]);
+    let index = 'leg' in handle ? handle.leg + 1 : this.#movedIndex(handle.indexes);
+    let change = 'leg' in handle ? this.#insertion(index) : this.#relocation(index);
+    // An undo or a rejected command can remove points after the press.
+    if (!change) return;
 
-    let ends = [points[0], points.at(-1)];
-    let isEnd = points.length >= 3 && ends.includes(point);
-    let { x, y } = map.project([point.target.longitudeDegrees, point.target.latitudeDegrees]);
+    // The preview gives an ID to a new point.
+    change.preview({ type: 'mapPosition', latitudeDegrees, longitudeDegrees });
     this.#drag = {
-      point,
-      previous: points[index - 1]?.target,
-      next: points[index + 1]?.target,
-      otherEnd: isEnd ? ends.find((end) => end !== point)?.target : undefined,
+      ...change,
+      id: taskEditor.points[index].id,
       grab: { x: x - start.x, y: y - start.y },
-      held: point.target,
+      held: change.origin,
       time: performance.now(),
       moved: true,
     };
-    taskEditor.previewRelocate(point, point.target);
     this.#update(map, press, this.#drag);
     this.#frame = requestAnimationFrame(this.#step);
+  }
+
+  /** Returns the index of the point that a drag of a shared circle moves. */
+  #movedIndex(indexes: number[]): number {
+    let { taskEditor, selectedId } = this.#options;
+    let selected = indexes.find((index) => taskEditor.points[index]?.id === selectedId());
+    return selected ?? indexes.at(-1)!;
+  }
+
+  #relocation(index: number): Change | null {
+    let { taskEditor } = this.#options;
+    let { points } = taskEditor;
+    let point = points[index];
+    if (!point) return null;
+    let last = points.length - 1;
+    let otherEnd = index === 0 ? last : index === last ? 0 : null;
+    return {
+      origin: point.target,
+      preview: (target) => taskEditor.previewRelocate(point, target),
+      commit: (target) => taskEditor.relocate(point, target),
+      previous: points[index - 1]?.target,
+      next: points[index + 1]?.target,
+      // The ends of a task with two points are neighbors.
+      ...(points.length >= 3 && otherEnd !== null && { otherEnd: points[otherEnd].target }),
+    };
+  }
+
+  /** Returns the insertion of a point that gets this index. */
+  #insertion(index: number): Change | null {
+    let { taskEditor } = this.#options;
+    let [previous, next] = taskEditor.points.slice(index - 1, index + 1);
+    if (!next) return null;
+    return {
+      origin: null,
+      preview: (target) => taskEditor.previewInsert(target, index),
+      commit: (target) => taskEditor.insert(target, index),
+      previous: previous.target,
+      next: next.target,
+    };
   }
 
   #endDrag(): void {
@@ -275,12 +328,12 @@ export class MapDrag {
     let { taskEditor, onDrop } = this.#options;
     if (!taskEditor.previewing) return;
     let problem = this.#update(map, press, drag);
-    let { point, held } = drag;
-    let changed = held !== null && !areAtSamePlace(held, point.target);
+    let { id, origin, held, commit } = drag;
     this.#endDrag();
-    if (changed) taskEditor.relocate(point, held!);
+    let changed = held !== null && !(origin && areAtSamePlace(held, origin));
+    if (changed) commit(held!);
     else taskEditor.cancelPreview();
-    onDrop({ id: point.id, changed, problem });
+    onDrop({ id, changed, problem });
   }
 
   /** Moves the map while the finger is near an edge of the visible area, and faster at the edge. */
@@ -317,11 +370,9 @@ export class MapDrag {
       'target' in snap
         ? snap.target
         : { type: 'mapPosition', latitudeDegrees: lat, longitudeDegrees: lng };
-    if (problem || target !== drag.held) {
-      this.#options.taskEditor.previewRelocate(drag.point, target);
-    }
+    if (target !== drag.held || !this.#shown) drag.preview(target);
     drag.held = problem ? null : target;
-    this.#shown = { id: drag.point.id, y, problem };
+    this.#shown = { id: drag.id, y, problem };
     return problem;
   }
 

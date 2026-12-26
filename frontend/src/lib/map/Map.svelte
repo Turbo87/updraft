@@ -417,6 +417,7 @@
               points={taskPoints}
               distanceUnit={units.distance}
               zoom={mapState.zoom}
+              showDots={mapState.showLegDots}
               draggedId={mapState.draggedPointId}
             />
           {/if}

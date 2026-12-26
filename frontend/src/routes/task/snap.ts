@@ -2,9 +2,9 @@ import type { Position } from 'geojson';
 import type { NavigationTarget } from '#lib/protocol/generated/NavigationTarget.js';
 import type { WaypointFeature } from '#lib/waypoints.js';
 
-import { HIT_RADIUS_PIXELS } from '#lib/map/hit-radius.js';
+import { HIT_RADIUS_PIXELS, screenDistances } from '#lib/map/hit-radius.js';
 import { areAtSamePlace, waypointTarget } from '#lib/navigation-target.js';
-import { findWaypoint, screenDistances } from './map-tap';
+import { findWaypoint } from './map-tap';
 
 /** The start and the finish attract each other within this distance, in CSS pixels. */
 const CLOSE_RADIUS = 16;

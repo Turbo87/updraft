@@ -879,7 +879,7 @@ for (let { name, viewport, sheetMargin, heightWithKeyboard } of [
         await expectSameView(page, before);
       });
 
-      test('zooms with a late second tap that ends a preview', async ({ page, app }) => {
+      test('does not zoom with a late second tap after a preview', async ({ page, app }) => {
         await openEditorForDrag(page, app, REGIONAL_TASK);
         let before = await camera(page);
         let [preview, empty] = await screenPoints(page, [coordinates([BESIDE])[0], [9.2, 50.8]]);
@@ -888,15 +888,16 @@ for (let { name, viewport, sheetMargin, heightWithKeyboard } of [
         await doubleTap(page, empty, { delay: 1500 });
         await expect(taskSheet(page)).toBeVisible();
         await waitForCamera(page);
-        expect((await camera(page)).zoom).toBeCloseTo(before.zoom + 1, 6);
+        await expectSameView(page, before);
       });
 
-      test('opens the new point with a late second tap on a dot', async ({ page, app }) => {
+      test('ignores a late second tap on a dot', async ({ page, app }) => {
         await openEditorForDrag(page, app, REGIONAL_TASK, [point(3, 51.43, 9)]);
         let [start, first] = await screenPoints(page, coordinates(REGIONAL_TASK));
         await doubleTap(page, middle(start, first), { delay: 1500 });
         await expect(page.getByRole('button', { name: 'Undo' })).toBeEnabled();
-        await expect(pointSheet(page)).toBeVisible();
+        await page.waitForTimeout(300);
+        await expect(taskSheet(page)).toBeVisible();
       });
 
       test('drags the preview to another waypoint in its leg', async ({ page, app }) => {

@@ -82,8 +82,8 @@ after the sheet opens. The second tap of a double tap on a row of the list then 
   const place = $derived(freePointPlace(point, waypoints, distanceUnit));
   const isNext = $derived(point.id === task.target);
 
-  function tap(action: () => void) {
-    if (performance.now() >= lockedUntil) action();
+  function tap({ timeStamp }: MouseEvent, action: () => void) {
+    if (timeStamp >= lockedUntil) action();
   }
 </script>
 
@@ -109,16 +109,16 @@ after the sheet opens. The second tap of a double tap on a row of the list then 
       <Button
         class="fly-here"
         disabled={count < 2 || (isNext && isTaskTarget)}
-        onclick={() => tap(() => taskEditor.select(point))}
+        onclick={(event) => tap(event, () => taskEditor.select(point))}
       >
         <span class="i-mdi-navigation" aria-hidden="true"></span>
         {m.task_fly_here()}
       </Button>
-      <Button variant="secondary" onclick={() => tap(onReplace)}>
+      <Button variant="secondary" onclick={(event) => tap(event, onReplace)}>
         <span class="i-mdi-magnify" aria-hidden="true"></span>
         {m.task_replace()}
       </Button>
-      <Button variant="secondary" onclick={() => tap(() => taskEditor.remove(point))}>
+      <Button variant="secondary" onclick={(event) => tap(event, () => taskEditor.remove(point))}>
         <span class="i-mdi-delete-outline" aria-hidden="true"></span>
         {m.task_remove()}
       </Button>
@@ -134,7 +134,7 @@ after the sheet opens. The second tap of a double tap on a row of the list then 
           icon="i-mdi-arrow-up"
           label={m.task_earlier()}
           disabled={index === 0}
-          onclick={() => tap(() => taskEditor.move(point, index - 1))}
+          onclick={(event) => tap(event, () => taskEditor.move(point, index - 1))}
         />
         <output>
           {index === 0
@@ -145,7 +145,7 @@ after the sheet opens. The second tap of a double tap on a row of the list then 
           icon="i-mdi-arrow-down"
           label={m.task_later()}
           disabled={index === count - 1}
-          onclick={() => tap(() => taskEditor.move(point, index + 1))}
+          onclick={(event) => tap(event, () => taskEditor.move(point, index + 1))}
         />
       </div>
     </div>

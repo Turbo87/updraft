@@ -2,6 +2,7 @@
 <script lang="ts">
   import type { FeatureCollection, Point } from 'geojson';
   import type { GeoJSONSource, Map as MapLibreMap } from 'maplibre-gl';
+  import type { NavigationTarget } from '#lib/protocol/generated/NavigationTarget.js';
   import type { SheetSize } from '#lib/sheet-sizes.js';
   import type { WaypointFeature, WaypointProperties } from '#lib/waypoints.js';
 
@@ -22,22 +23,33 @@
   import MapButtons from './MapButtons.svelte';
   import PointSheet from './PointSheet.svelte';
   import TaskSheet from './TaskSheet.svelte';
+  import WaypointSearchSheet from './WaypointSearchSheet.svelte';
 
   const { client, instruments, navigation, mapState, replay, settings, taskEditor, waypoints } =
     getAppContext();
   const task = $derived(navigation.task);
   const points = $derived(taskEditor.points);
   const onSave = $derived(navigation.taskSaveFailed ? save : undefined);
-  let available = $state.raw<WaypointFeature[]>([]);
   let saving = $state(false);
   let confirmingStop = $state(false);
+  /** The waypoints of the map, or `null` until they are loaded. */
+  let loadedWaypoints = $state.raw<WaypointFeature[] | null>(null);
   let loadError = $state(false);
   let retryCount = $state(0);
+  const available = $derived.by(() => {
+    if (loadError) return 'failed';
+    let hasSource = waypoints.current.sources.some(({ type }) => type === 'active');
+    return loadedWaypoints ?? (hasSource ? 'loading' : []);
+  });
 
   /** The ID of the point whose details are open. */
   let selectedId = $state<number | null>(null);
   const selected = $derived(points.find(({ id }) => id === selectedId));
 
+  let searching = $state(false);
+  let searchSize = $state<SheetSize>('full');
+
+  /** The size of the list and of the details. */
   let size = $state<SheetSize>('half');
   /** The scroll position of the list, which must not change while the details of a point are open. */
   let listScrollTop = $state(0);
@@ -61,10 +73,12 @@
   afterNavigate(recordMapOrigin);
 
   closeOnBack(() => selected !== undefined, closeDetails);
+  closeOnBack(() => searching, closeSearch);
   $effect(() => {
     // A redo brings the point back, and a new point can get the ID of a point that the core
     // rejected or that a replay had.
     if (selectedId === null || selected) return;
+    closeSearch();
     closeDetails();
     lockTapPlace();
   });
@@ -91,14 +105,15 @@
     lastTap = { x, y };
   }
 
-  let hadPoints = false;
+  /** The action bar has different buttons for 0 points, for 1 point, and for more points. */
+  const buttonSet = $derived(Math.min(points.length, 2));
+  let previousButtonSet = 0;
   $effect(() => {
-    let hasPoints = points.length > 0;
     let by = taskEditor.lastChange?.by;
-    // The action bar shows only with points. It changes the lowest height of the sheet, and the
-    // buttons on the map move with it.
-    if (hasPoints !== hadPoints && (by === 'undo' || by === 'redo')) lockTapPlace();
-    hadPoints = hasPoints;
+    // Other buttons can need another number of rows. This changes the lowest height of the sheet, and
+    // the buttons on the map move with it.
+    if (buttonSet !== previousButtonSet && (by === 'undo' || by === 'redo')) lockTapPlace();
+    previousButtonSet = buttonSet;
   });
 
   $effect(() => {
@@ -106,14 +121,14 @@
     void waypoints.current.generation;
     void retryCount;
     let active = true;
-    available = [];
+    loadedWaypoints = null;
     loadError = mapState.waypointSourceStatus === 'failed';
     async function load() {
       let source = map?.getSource<GeoJSONSource>('waypoints');
       if (!source || !map?.isSourceLoaded('waypoints')) return;
       try {
         let data = (await source.getData()) as FeatureCollection<Point, WaypointProperties>;
-        if (active) available = data.features;
+        if (active) loadedWaypoints = data.features;
       } catch {
         if (active) loadError = true;
       }
@@ -155,7 +170,7 @@
 
   $effect(() => {
     let map = mapState.map;
-    void covered;
+    void [covered, mapCovered];
     if (map) untrack(() => updateCamera(map));
   });
   $effect(() => {
@@ -164,9 +179,13 @@
     if (map && !moved) untrack(() => updateCamera(map));
   });
 
-  /** Shows the complete task beside the sheet, except after the pilot moved the map. */
+  /**
+   * Shows the complete task beside the sheet, except after the pilot moved the map. While the sheet
+   * covers the map, this does nothing, because `covered` can then be higher than the map above the
+   * on-screen keyboard.
+   */
   function updateCamera(map: MapLibreMap) {
-    if (!covered) return;
+    if (!covered || mapCovered) return;
     let padding = mapPadding(map, covered);
     if (moved) {
       // The middle of the area stays in the middle, also after a rotation of the device.
@@ -179,8 +198,8 @@
   }
 
   function setCoveredArea(area: { bottom: number; left: number }) {
-    mapCovered = size === 'full' && area.left === 0;
-    // The list and the details of a point cover the same area, so the camera must not move.
+    mapCovered = (searching ? searchSize : size) === 'full' && area.left === 0;
+    // Another page of the sheet can cover the same area. The camera must then not move.
     if (area.bottom === covered?.bottom && area.left === covered.left) return;
     if (!mapCovered) covered = area;
   }
@@ -189,10 +208,29 @@
     selectedId = null;
   }
 
-  /** Closes the details and the editor. */
+  /** Opens the search for the selected point, or for a new last point without a selected one. */
+  function openSearch() {
+    searching = true;
+    searchSize = 'full';
+    lockTapPlace();
+  }
+
+  function closeSearch() {
+    searching = false;
+    lockTapPlace();
+  }
+
+  function pick(target: NavigationTarget) {
+    if (selected) taskEditor.replace(selected, target);
+    else taskEditor.add(target);
+    closeSearch();
+  }
+
+  /** Closes all pages of the sheet and the editor. */
   async function closeEditor() {
+    closeSearch();
     closeDetails();
-    // `closeControlSheet()` can go back in the history. Open details would stop this navigation.
+    // `closeControlSheet()` can go back in the history. An open page would stop this navigation.
     await tick();
     await closeControlSheet();
   }
@@ -221,15 +259,30 @@
 
 <svelte:window onclickcapture={dropSecondTap} />
 
-{#if covered && !mapCovered}
+{#if covered}
   <MapButtons
     {covered}
+    hidden={mapCovered}
     {taskEditor}
     onShowAll={moved && points.length > 0 ? () => (moved = false) : undefined}
   />
 {/if}
 
-{#if selected}
+{#if searching}
+  <WaypointSearchSheet
+    {taskEditor}
+    replaced={selected}
+    waypoints={available}
+    onRetry={retryLoad}
+    glider={instruments.current.gps?.position ?? null}
+    distanceUnit={settings.current.units.distance}
+    bind:size={searchSize}
+    onCoveredArea={setCoveredArea}
+    onPick={pick}
+    onBack={closeSearch}
+    onClose={closeEditor}
+  />
+{:else if selected}
   <PointSheet
     point={selected}
     {task}
@@ -240,6 +293,7 @@
     bind:size
     showsHistory={mapCovered}
     onCoveredArea={setCoveredArea}
+    onReplace={openSearch}
     onBack={closeDetails}
     onClose={closeEditor}
   />
@@ -249,9 +303,6 @@
     {taskEditor}
     distanceUnit={settings.current.units.distance}
     replaying={replay.current !== null}
-    waypoints={available}
-    waypointsFailed={loadError}
-    onRetryWaypoints={retryLoad}
     {onSave}
     {saving}
     bind:size
@@ -259,18 +310,23 @@
     bind:scrollTop={listScrollTop}
     bind:expandedHeaderHeight={listHeaderHeight}
     onCoveredArea={setCoveredArea}
+    onAdd={openSearch}
     onSelect={(id) => (selectedId = id)}
     onClose={closeControlSheet}
   >
     {#snippet actions()}
       <div class="actions">
-        <!-- The core rejects the task as a target before it has two points. -->
-        {#if task.points.length >= 2}
+        {#if points.length < 2}
+          <Button onclick={openSearch}>{m.task_add_by_name()}</Button>
+          <!-- The core rejects the task as a target before it has two points. -->
+        {:else if task.points.length >= 2}
           <NavigateButton target={{ type: 'task' }} onNavigate={closeControlSheet} />
         {/if}
-        <Button variant="destructive-outline" onclick={() => (confirmingStop = true)}>
-          {m.task_stop()}
-        </Button>
+        {#if points.length > 0}
+          <Button variant="destructive-outline" onclick={() => (confirmingStop = true)}>
+            {m.task_stop()}
+          </Button>
+        {/if}
       </div>
     {/snippet}
   </TaskSheet>

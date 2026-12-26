@@ -22,12 +22,10 @@ async function renderSheet(props: Partial<ComponentProps<typeof TaskSheet>> = {}
     ...taskFixture([AACHEN, MARBURG, PADERBORN, AACHEN]),
     distanceUnit: 'km',
     replaying: false,
-    waypoints: [],
-    waypointsFailed: false,
-    onRetryWaypoints: () => {},
     actions: createRawSnippet(() => ({ render: () => '<span>Actions</span>' })),
     size: 'full',
     onCoveredArea: () => {},
+    onAdd: () => {},
     onSelect: () => {},
     onClose: () => {},
     ...props,
@@ -358,27 +356,19 @@ it('reverses the points with a button below the last one', async () => {
   await expect.element(rows.nth(2)).toHaveTextContent('Finish Aachen Merzbrück');
 });
 
-it('reverses the points with a tap that ends the search', async () => {
-  await withViewport(async (root) => {
-    await page.viewport(400, 800);
-    root.style.setProperty('--duration-base', '0s');
-    let { task, taskEditor } = taskFixture(Array.from({ length: 12 }, () => AACHEN));
-    await renderSheet({ task, taskEditor });
-    let reverse = sheet.getByRole('button', { name: 'Reverse' });
-    await sheet.getByRole('searchbox').click();
-    await expect.element(sheet.getByText('Actions')).not.toBeInTheDocument();
-    // The action bar returns to this place when the search ends.
-    reverse.element().scrollIntoView({ block: 'end' });
-    await expect.poll(() => reverse.element().getBoundingClientRect().bottom).toBeCloseTo(800, 0);
+it('opens the search with a button below the last point', async () => {
+  let onAdd = vi.fn<() => void>();
+  await renderSheet({ onAdd });
 
-    await reverse.click();
-    expect(taskEditor.points[0].id).toBe(11);
-  });
+  await sheet.getByRole('button', { name: 'Add by name' }).click();
+  expect(onAdd).toHaveBeenCalledOnce();
 });
 
-it('has no button to reverse a task with one point', async () => {
+it('has no buttons below a task with one point', async () => {
   await renderSheet(taskFixture([AACHEN]));
 
   await expect.element(rows).toHaveLength(1);
-  await expect.element(sheet.getByRole('button', { name: 'Reverse' })).not.toBeInTheDocument();
+  for (let name of ['Add by name', 'Reverse']) {
+    await expect.element(sheet.getByRole('button', { name })).not.toBeInTheDocument();
+  }
 });

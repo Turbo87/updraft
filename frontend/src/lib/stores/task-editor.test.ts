@@ -1,5 +1,6 @@
 import type { NavigationTarget } from '#lib/protocol/generated/NavigationTarget.js';
 import type { TaskCommand } from '#lib/protocol/generated/TaskCommand.js';
+import type { TaskPoint } from '#lib/protocol/generated/TaskPoint.js';
 import type { Topic } from '#lib/protocol/generated/Topic.js';
 
 import { afterEach, expect, it, vi } from 'vitest';
@@ -37,11 +38,14 @@ function setup(...ids: number[]) {
   let editor = new TaskEditor({ changeTask }, navigation);
 
   function publish(...ids: number[]) {
+    publishPoints(ids.map(point));
+  }
+  function publishPoints(points: TaskPoint[]) {
     let topic: Topic = {
       topic: 'task',
       value: {
-        points: ids.map(point),
-        nextId: Math.max(navigation.task.nextId, ...ids.map((id) => id + 1)),
+        points,
+        nextId: Math.max(navigation.task.nextId, ...points.map(({ id }) => id + 1)),
         target: null,
         progress: { reached: 0, start: null, finish: null },
       },
@@ -65,7 +69,7 @@ function setup(...ids: number[]) {
   let shown = () => editor.points.map(({ id }) => id);
 
   publish(...ids);
-  return { editor, navigation, publish, reply, sent, shown };
+  return { changeTask, editor, navigation, publish, publishPoints, reply, sent, shown };
 }
 
 it('shows fast edits at once and sends them in order', async () => {
@@ -155,6 +159,48 @@ it('shows the previous order again after a canceled preview', () => {
   expect(editor.previewing).toBe(false);
   expect(shown()).toEqual([0, 1, 2]);
   expect(sent()).toEqual([]);
+});
+
+it('replaces a waypoint, keeps the ID of its point, and can undo this', () => {
+  let { editor, changeTask } = setup(0, 1, 2);
+  let points = [point(0), { id: 1, target: waypoint('Marburg') }, point(2)];
+
+  editor.replace(point(1), waypoint('Marburg'));
+  expect(editor.points).toEqual(points);
+  expect(editor.lastChange).toEqual({ change: 'replace', by: 'edit' });
+  expect(changeTask).toHaveBeenCalledExactlyOnceWith({ type: 'setPoints', points });
+
+  editor.undo();
+  expect(editor.points).toEqual([point(0), point(1), point(2)]);
+  editor.redo();
+  expect(editor.points).toEqual(points);
+});
+
+it('waits until the core publishes a replaced waypoint', async () => {
+  let { editor, publish, publishPoints, reply, sent } = setup(0, 1);
+  let marburg = { id: 1, target: waypoint('Marburg') };
+
+  editor.replace(point(1), waypoint('Marburg'));
+  editor.remove(point(0));
+  await reply();
+  // The core can publish the old points again, for example with a new target.
+  publish(0, 1);
+  expect(sent()).toEqual([[0, 1]]);
+  expect(editor.points).toEqual([marburg]);
+
+  publishPoints([point(0), marburg]);
+  expect(sent()).toEqual([[0, 1], [1]]);
+});
+
+it('accepts a published coordinate with a rounding error', async () => {
+  let { editor, navigation, publishPoints, reply } = setup(0, 1);
+  let target = { ...waypoint('Marburg'), latitudeDegrees: 50.87833333333333 };
+  let rounded = { ...target, latitudeDegrees: 50.87833333333334 };
+
+  editor.replace(point(1), target);
+  await reply();
+  publishPoints([point(0), { id: 1, target: rounded }]);
+  expect(editor.points).toBe(navigation.task.points);
 });
 
 it('selects a new point after the core has it', async () => {

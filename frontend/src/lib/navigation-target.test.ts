@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 
-import { targetsMatch } from './navigation-target';
+import { areAtSamePlace, targetsMatch } from './navigation-target';
 
 it('matches fixed target snapshots by name and coordinate tolerance', () => {
   let target = {
@@ -31,4 +31,12 @@ it('matches traffic by full ID', () => {
   let target = { type: 'traffic' as const, id: 'ABC123' };
   expect(targetsMatch(target, { ...target })).toBe(true);
   expect(targetsMatch(target, { ...target, id: 'random:ABC123' })).toBe(false);
+});
+
+it('compares only the places of waypoints and positions', () => {
+  let place = { latitudeDegrees: 50, longitudeDegrees: 6 };
+  let home = { type: 'waypoint' as const, name: 'Home', elevationMeters: 100, ...place };
+  expect(areAtSamePlace(home, { ...home, name: 'Alternate' })).toBe(true);
+  expect(areAtSamePlace(home, { ...home, latitudeDegrees: 50.00011 })).toBe(false);
+  expect(areAtSamePlace(home, { type: 'traffic', id: 'ABC123' })).toBe(false);
 });

@@ -38,6 +38,7 @@ async function renderPoint(id: number, props: Partial<ComponentProps<typeof Poin
     isTaskTarget: true,
     size: 'half',
     onCoveredArea: () => {},
+    onReplace: () => {},
     onBack: () => {},
     onClose: () => {},
     ...props,
@@ -133,10 +134,21 @@ it('keeps all buttons inside the narrow panel of a small phone in landscape', as
     let panel = page.getByRole('region', { name: 'Aufgabenpunkt' });
     await expect.poll(() => panel.element().getBoundingClientRect().width).toBeLessThan(270);
     let { right } = panel.element().getBoundingClientRect();
-    for (let name of ['Später anfliegen', 'Hierhin fliegen', 'Entfernen']) {
+    for (let name of ['Später anfliegen', 'Hierhin fliegen', 'Ersetzen', 'Entfernen']) {
       let button = panel.getByRole('button', { name }).element();
       expect(button.getBoundingClientRect().right, name).toBeLessThan(right);
     }
+  });
+});
+
+it('fills the width of a tablet in portrait with the buttons', async () => {
+  await withViewport(async () => {
+    await page.viewport(800, 1200);
+    await renderPoint(1);
+    let bounds = (button: typeof flyHere) => button.element().getBoundingClientRect();
+    let remove = sheet.getByRole('button', { name: 'Remove' });
+    await expect.poll(() => bounds(flyHere).width).toBe(512);
+    expect(bounds(remove).right).toBeCloseTo(bounds(flyHere).right, 0);
   });
 });
 
@@ -145,6 +157,19 @@ it('removes the point', async () => {
 
   await sheet.getByRole('button', { name: 'Remove' }).click();
   expect(taskEditor.points.map(({ id }) => id)).toEqual([0, 2, 3]);
+});
+
+it('opens the search for another waypoint, but not with the second tap of a double tap', async () => {
+  let onReplace = vi.fn<() => void>();
+  await renderPoint(1, { onReplace });
+  let replace = sheet.getByRole('button', { name: 'Replace' });
+
+  now -= 1;
+  await replace.click();
+  expect(onReplace).not.toHaveBeenCalled();
+  now += 1;
+  await replace.click();
+  expect(onReplace).toHaveBeenCalledOnce();
 });
 
 it('flies to a point that is not the target', async () => {

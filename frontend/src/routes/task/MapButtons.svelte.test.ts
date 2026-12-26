@@ -63,6 +63,7 @@ it('names each change, each undo, and each redo for 3 seconds', async () => {
 
   for (let [change, text] of [
     [() => taskEditor.add(PADERBORN), 'Point added'],
+    [() => taskEditor.replace(taskEditor.points[0], PADERBORN), 'Point replaced'],
     [() => taskEditor.move(taskEditor.points[0], 1), 'Order changed'],
     [() => taskEditor.reverse(), 'Direction reversed'],
     [() => taskEditor.remove(taskEditor.points[0]), 'Point removed'],
@@ -102,4 +103,15 @@ it('does not name a change from before', async () => {
 
   await expect.element(undo).toBeVisible();
   expect(message.element()).toHaveTextContent('');
+});
+
+it('names a change from the time when the sheet covered the map', async () => {
+  let { taskEditor } = taskFixture([AACHEN, MARBURG]);
+  let { rerender } = await render(MapButtons, { covered, taskEditor, hidden: true });
+  taskEditor.add(PADERBORN);
+  await tick();
+  expect(message.query()).toBeNull();
+
+  await rerender({ hidden: false });
+  await expect.element(message).toHaveTextContent('Point added');
 });

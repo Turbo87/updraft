@@ -1,6 +1,7 @@
 <!--
 @component
-The sheet with the details of a task point. Its buttons select, remove, and move the point.
+The sheet with the details of a task point. Its buttons select, replace, remove, and move the
+point.
 
 It replaces `TaskSheet` while it is open. The buttons that change the task ignore taps for 600 ms
 after the sheet opens. The second tap of a double tap on a row of the list then has no effect.
@@ -43,6 +44,8 @@ after the sheet opens. The second tap of a double tap on a row of the list then 
     showsHistory?: boolean;
     /** Receives the screen area that the sheet covers. See `MapSheet`. */
     onCoveredArea: ComponentProps<typeof MapSheet>['onCoveredArea'];
+    /** Opens the search for another waypoint. */
+    onReplace: () => void;
     /** Returns to the list of the points. */
     onBack: () => void;
     onClose: () => void;
@@ -58,6 +61,7 @@ after the sheet opens. The second tap of a double tap on a row of the list then 
     size = $bindable(),
     showsHistory = false,
     onCoveredArea,
+    onReplace,
     onBack,
     onClose,
   }: Props = $props();
@@ -94,11 +98,16 @@ after the sheet opens. The second tap of a double tap on a row of the list then 
     <div class="actions">
       <!-- The core rejects the task as a target before it has two points. -->
       <Button
+        class="fly-here"
         disabled={count < 2 || (isNext && isTaskTarget)}
         onclick={() => tap(() => taskEditor.select(point))}
       >
         <span class="i-mdi-navigation" aria-hidden="true"></span>
         {m.task_fly_here()}
+      </Button>
+      <Button variant="secondary" onclick={() => tap(onReplace)}>
+        <span class="i-mdi-magnify" aria-hidden="true"></span>
+        {m.task_replace()}
       </Button>
       <Button variant="secondary" onclick={() => tap(() => taskEditor.remove(point))}>
         <span class="i-mdi-delete-outline" aria-hidden="true"></span>
@@ -162,9 +171,16 @@ after the sheet opens. The second tap of a double tap on a row of the list then 
 
   .actions {
     display: grid;
-    /* The buttons are below each other in the narrow panel of a small phone in landscape. */
-    grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr));
+    /*
+     * Two columns, also on a tablet. The buttons are below each other in the narrow panel of a small
+     * phone in landscape.
+     */
+    grid-template-columns: repeat(auto-fit, minmax(max(8.5rem, 50% - var(--space-2)), 1fr));
     gap: var(--space-2);
+  }
+
+  .actions :global(.fly-here) {
+    grid-column: 1 / -1;
   }
 
   .actions span {

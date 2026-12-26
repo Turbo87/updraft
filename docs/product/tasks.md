@@ -37,8 +37,7 @@ The task editor is a sheet above the map at `/task`. It opens from the Main Menu
 page, from a task pin, and from the warning about a failed save.
 
 The sheet has the same [heights](map-inspector.md#sheet-heights) as the map inspector, and it opens at
-half. A tap into the waypoint search makes it full and hides the action bar, because the on-screen
-keyboard covers a large part of the screen. The action bar returns when the keyboard closes. In landscape, the sheet is a panel on the left.
+half. In landscape, the sheet is a panel on the left.
 
 The editor hides the infoboxes, the target bar, the pinned targets, and the map controls of the
 Flight View. It also hides the bar of a [replay](replay.md), which plays on. The flight data on the
@@ -64,12 +63,17 @@ the list is not at its top after a drop at half height, the sheet opens at full 
 moved point could be hidden. A second finger, a rotation of the screen, a system gesture, or a change
 to another app cancels the drag.
 
-The button **Reverse** below the last point reverses the order of a task with at least two points.
+Two buttons are below the last point of a task with at least two points. **Add by name** opens the
+[search](#search) for a new last point. **Reverse** reverses the order of the points. While the task has
+fewer than two points, **Add by name** is in the action bar instead, so that it is visible at each height
+of the sheet.
 
 A tap on a row opens the details of the point in the sheet, at the same height:
 
 - **Fly here** keeps the editor open. It is disabled while Updraft flies to this point, and in a task
   with one point.
+- **Replace** opens the [search](#search) and gives the point another waypoint. The point keeps its place
+  in the order, and it stays the navigation target if the pilot selected it.
 - **Remove** removes the point without a question and returns to the list.
 - Two buttons move the point earlier or later in the task.
 
@@ -80,25 +84,61 @@ same place has no effect for 600 ms. It would otherwise hit the list.
 The back button and the system Back return to the list, which keeps its scroll position. The close
 button closes the editor.
 
+### Search
+
+The search is a page of the sheet that finds the waypoints of all enabled files by name. It opens at full
+height, and the on-screen keyboard opens with it. After **Add by name**, a tap on a waypoint adds it at the
+end of the task, also when the start and the finish are at the same place. After **Replace**, it gives the
+waypoint to the point of the details. When this point is the start or the finish, the other one does not
+change. The page then closes, and the sheet has its earlier height again.
+
+The nearest waypoints come first, also without a text. The page shows up to 50 waypoints with their
+distance and their true direction. Both start at the last point, or at the point that the pilot replaces.
+In a task without points, they start at the position of the glider when the page opened. The list thus
+does not move below the finger. Without a position, the waypoints are in alphabetical order without
+distances.
+
+The search finds all words of the text in any order, and a word can be a part of the name. It ignores
+case and accents. An umlaut also matches both spellings without one: "Merzbrück" finds "Merzbrueck" and
+"Merzbruck", and both of them find "Merzbrück".
+
+The search does not put two points that follow each other at the same place. The page shows a waypoint at
+the place of the last point in grey with the reason, and a tap on it has no effect. For **Replace**, this
+applies to the point itself and to the points before and after it. Without these rows, a search for their
+names would look like missing data.
+
+The page tells when no waypoint has the name, when Updraft has no waypoints, and while it loads them. When
+Updraft cannot load them, the page shows an error with a retry.
+
+At full height in portrait, the page has no buttons for undo and redo, because it covers the list and the
+map, and the pilot could not see the result. At a lower height and in landscape, the buttons are on the
+map.
+
+The back button and the system Back return to the list or to the details. The close button closes the
+editor. When the task no longer has the point to replace, for example after an undo in landscape, the page
+closes and the list shows. When a tap opens or closes the page, a second tap at the same place has no
+effect for 600 ms.
+
 ### Undo and redo
 
-The pilot can undo and redo each change of the points: an added or removed point, a new order,
+The pilot can undo and redo each change of the points: an added, replaced, or removed point, a new order,
 **Reverse**, and **Stop task**. A complete drag is one step. A canceled drag and a drop at the old
 place are no steps. A new change removes the steps that the pilot can redo. **Fly here** does not
 change the task, so it has no step.
 
 The buttons **Undo** and **Redo** are on the map, at the right above the sheet. They show from the first
 change on. A button without a step is then disabled and keeps its place, so that a fast tap cannot hit
-the other button or the map. At the lowest height of the sheet, both buttons move when an undo or a redo
-adds the first point or removes the last one. A second tap at the same place then has no effect for
-600 ms.
+the other button or the map. A task with fewer than two points has other buttons in the action bar, which
+can need another number of rows. At the lowest height of the sheet, an undo or a redo can thus move both
+buttons on the map. A second tap at the same place then has no effect for 600 ms.
 
 At full height in portrait, the sheet covers the map, and the buttons are in the header of the list. In
 the details of a point, they are below the order, because the header has no space for them next to a long
 name. The details close when an undo removes their point.
 
 A short message on the map names each change, each undo, and each redo for 3 seconds, for example
-"Undone: Point removed". At full height in portrait, there is no message.
+"Undone: Point removed". At full height in portrait, there is no message. The message of a point from the
+[search](#search) shows when the page closes and the map is visible again.
 
 The steps stay when the editor closes. They are lost when Updraft restarts, and also when Android loads
 the page again while Updraft runs, for example after a change of the system font size. After a rejected
@@ -130,7 +170,8 @@ The camera shows the complete task in the map area that the sheet does not cover
 
 - It moves when the editor opens, after each change of the route, and when this area changes. A new
   order of the points does not move it, because the points stay the same. At full height in portrait,
-  the camera uses the area from before, because the sheet leaves only a strip of the map.
+  the camera does not move, because the sheet leaves only a strip of the map. It moves when the sheet
+  becomes lower again.
 - After the pilot moves the map, the camera stays in place. If the task has points, the button **Show
   the whole task** then shows on the map, at the left above the sheet. It moves the camera to the task
   and turns the automatic movement on again.
@@ -220,7 +261,7 @@ progress. It clears primary navigation only when that follows the task.
 
 The core owns the route, the progress, and the navigation target. The task file
 stores only the route and the UTC of its last change. This is the time of the device
-clock when the pilot adds, moves, or removes a point. The selection of a navigation
+clock when the pilot adds, replaces, moves, or removes a point. The selection of a navigation
 target, a restart, and a retry after a failed save do not change it. Task files with
 saved progress from earlier versions load as their route. Invalid points are left
 out, and the other points stay. Updraft logs a warning for each invalid point, and

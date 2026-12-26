@@ -1,7 +1,9 @@
 use crate::{NavigationTarget, Sample, TaskPointElevation, UtcInstant};
 use updraft_geo::LatLon;
 mod cylinder;
+mod rules;
 mod zone;
+pub use rules::{MinimumMinutes, RuleSet, TaskRules};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 pub use zone::{RuleSetZones, Zone, ZoneStyle};
@@ -55,18 +57,21 @@ impl TaskPoint {
     }
 }
 
-/// The route of the task and the time of its last change. The task file stores only these values.
+/// The points and the rules of the task, and the time of the last change of the points. The task file
+/// stores only the fields of this type.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct Task {
     #[serde(default)]
     pub points: Vec<TaskPoint>,
+    #[serde(default)]
+    pub rules: TaskRules,
     /// A number that is higher than the ID of each point that the task has or had.
     #[serde(default)]
     pub next_id: u32,
     /// The UTC of the device clock at the last change of the points, in Unix milliseconds. A change of
-    /// only a zone does not count, because the declaration of the task has no zones.
+    /// only the zones or the rules does not count, because the declaration of the task has neither.
     ///
     /// `None` when it is not known, such as for a task file from an earlier version.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -117,7 +122,7 @@ pub struct PublishedTask {
     /// The ID of the point that task navigation guides to.
     pub target: Option<u32>,
     pub progress: TaskProgress,
-    /// The zones of the rule set by the role of a point. [`TaskPoint::zone`] replaces them.
+    /// The zones of [`TaskRules::rule_set`] by the role of a point. [`TaskPoint::zone`] replaces them.
     ///
     /// They have no point IDs, because the task editor also shows points that the core does not know
     /// yet, for example during a drag.
@@ -142,12 +147,13 @@ struct PositionReport {
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(tag = "type", rename_all = "camelCase")]
 pub enum TaskCommand {
-    /// Replaces all points of the task.
+    /// Replaces all points and the rules of the task.
     ///
     /// A point with a new ID is a new point. The sender takes the ID from [`Task::next_id`] upwards.
     /// A point that moves or gets another target keeps its ID, so that a selection of it stays.
-    SetPoints {
+    Edit {
         points: Vec<TaskPoint>,
+        rules: TaskRules,
     },
     Select {
         id: u32,
@@ -174,7 +180,7 @@ impl TaskState {
             route: self.route.clone(),
             target: self.target,
             progress: self.progress.clone(),
-            zones: RuleSetZones::RACING,
+            zones: self.route.rules.rule_set.zones(),
         }
     }
 
@@ -191,7 +197,7 @@ impl TaskState {
         self.route == *route
             && self.target == *target
             && self.progress == *progress
-            && *zones == RuleSetZones::RACING
+            && *zones == self.route.rules.rule_set.zones()
     }
 
     pub fn route(&self) -> &Task {
@@ -283,9 +289,10 @@ impl TaskState {
         utc: Option<UtcInstant>,
     ) -> Result<(), &'static str> {
         match command {
-            TaskCommand::SetPoints { points } => {
+            TaskCommand::Edit { points, rules } => {
                 let mut route = Task {
                     points: Vec::with_capacity(points.len()),
+                    rules,
                     next_id: self.route.next_id,
                     changed_at: utc,
                 };
@@ -297,7 +304,11 @@ impl TaskState {
                 }
                 let places = route.points.iter().map(TaskPoint::place);
                 if places.eq(self.route.points.iter().map(TaskPoint::place)) {
-                    self.route.points = route.points;
+                    let changed_at = self.route.changed_at;
+                    self.route = Task {
+                        changed_at,
+                        ..route
+                    };
                 } else {
                     self.replace_route(route);
                 }

@@ -6,8 +6,8 @@ Updraft retains one editable task across restarts. A task is an ordered list of
 points. Each point is the snapshot of a waypoint, or a free point, which has only
 coordinates. The first point is the start, the last is the finish, and
 intermediate points are turnpoints. A task is closed when it has at least three points
-and its start and finish are at the same place. Each point has an [observation zone](#zones), but Updraft
-does not detect the zones yet. It counts a point when the glider is within 500 m of its center.
+and its start and finish are at the same place. Each point has an [observation zone](#zones) that comes from
+the rules of the task, but Updraft does not detect the zones yet. It counts a point when the glider is within 500 m of its center.
 A task with fewer than two points has no progress and no navigation target.
 
 ## Planning and navigation
@@ -35,24 +35,40 @@ recent goto history.
 
 ## Zones
 
-Each task is a racing task. Its zones follow the German contest rules
-([SWO 2026](https://www.daec.de/media/files/2026/Segelflug/Regelwerke/SWO2026.pdf)):
+The task has one of five rule sets. The rule set gives the type of the task and the zone of each point. Four
+rule sets are for a racing task and differ only in the zones. The first task is a racing task with the zones
+of the German contest rules.
 
-| Point | Zone |
-| --- | --- |
-| Start | Line with a complete length of 20 km, with 10 km to each side of the point |
-| Turnpoint | Keyhole: sector of 90° with a radius of 10 km, together with a cylinder of 500 m |
-| Finish | Cylinder with a radius of 5 km |
+| Type | Default zones | Start | Turnpoint | Finish |
+| --- | --- | --- | --- | --- |
+| Racing | DAeC SWO | Line 20 km | 10 km Keyhole | Cylinder 5 km |
+| Racing | DMSt | Cylinder 1 km | Open Keyhole | Cylinder 1 km |
+| Racing | FAI | Line 1 km | Open Keyhole | Line 1 km |
+| Racing | Grand Prix | Line 5 km | Cylinder 500 m | Line 500 m |
+| AAT | | Line 20 km | Cylinder 20 km | Cylinder 5 km |
 
-The rules permit a shorter start line and a larger finish cylinder, so the pilot must compare these values
-with the task sheet of the contest. The pilot cannot change them yet.
+The value of a line is its complete length, with one half to each side of the point. The value of a cylinder
+is its radius.
+
+- **DAeC SWO** has the values of the German contest rules
+  ([SWO 2026](https://www.daec.de/media/files/2026/Segelflug/Regelwerke/SWO2026.pdf)). The rules permit a
+  shorter start line and a larger finish cylinder.
+- **AAT** also has the start and the finish of these rules. The rules give no size for the areas, and 20 km is
+  only the most common radius.
+- **DMSt** and **FAI** have fixed values in their rules.
+- **Grand Prix** has the values of the FAI Sailplane Grand Prix. Another contest can use other values.
+
+For DAeC SWO, AAT, and Grand Prix, the pilot must compare the values with the task sheet of the contest. The app
+does not tell this, and the pilot cannot change the zones yet.
 
 The list and the details of a point name the zone:
 
 - "Line 20 km" with the complete length of the line
 - "Cylinder 5 km" with the radius of the cylinder
-- "DAeC Keyhole" for the exact keyhole of the table. The DAeC is the German association that publishes the
-  rules.
+- "10 km Keyhole" for a sector of 90° with a radius of 10 km, together with a cylinder of 500 m. It is the
+  turnpoint of the German contest rules.
+- "Open Keyhole" for a sector of 90° without an outer limit, together with a cylinder of 500 m. It is the
+  turnpoint of the DMSt and FAI rules.
 - "Custom Keyhole" for another sector of 90° that has a cylinder around the point
 - "Custom Zone" for all other zones
 
@@ -62,7 +78,9 @@ The sizes are always in m or km, also with another distance unit in the
 The zones have no effect in flight. The [progress](#progress) and the
 [navigation target](#navigation-target) use a cylinder of 500 m around each point. A pilot who crosses the
 start line 5 km beside the point, or turns in the outer part of a keyhole, thus does not get this point. A
-note above the list of the points tells this. The Flight View shows the zones without a note.
+note above the list of the points tells this. For an AAT, the note also tells that Updraft calculates no areas
+and times in flight yet. The Flight View shows the zones without a note. An AAT guides to the center of each
+area.
 
 The legs give the direction of a zone. A drag of a point thus also turns the zones of its neighbors:
 
@@ -78,20 +96,24 @@ outlines use the WGS84 ellipsoid. While the [details](#points) of a point are op
 line, and a cylinder and a keyhole have a stronger fill. In a closed task, this tells the start line and the
 finish cylinder apart.
 
+A sector without an outer limit, such as the Open Keyhole, fades out over 10 km beyond its cylinder. It has
+no outer line, because the zone does not end there. On a map that shows a task of several hundred
+kilometers, the circles of the points cover the sectors until the pilot zooms in.
+
 ### Zone of a point
 
-A point can have a zone of its own, which replaces the zone of the racing task for this point. The map, the
+A point can have a zone of its own, which replaces the zone of the rule set for this point. The map, the
 list, and the details show it. The task file stores it. The pilot cannot set such a zone yet.
 
-A point keeps its zone after a drag, after **Replace**, and in a new order. The zone of the racing task comes
+A point keeps its zone after a drag, after **Replace**, and in a new order. The zone of the rule set comes
 back when the point becomes a start, a turnpoint, or a finish and was not one before. For example, a new
 finish makes a turnpoint of the old one. The map shows this already during a drag. An undo brings the own
-zone back. **Close task** gives the new finish the zone of the racing task, also when the start has a zone of
-its own.
+zone back. **Close task** gives the new finish the zone of the rule set, also when the start has a zone of
+its own. A new [rule set](#rules) removes the own zones of all points.
 
 The zone has the values of an `ObsZone` line in a
 [SeeYou CUP file](https://github.com/naviter/seeyou_file_formats/blob/main/CUP_file_format.md). The zones of
-the racing task use the same values. They describe a center line through the point, an outer sector between R2
+the rule sets use the same values. They describe a center line through the point, an outer sector between R2
 and R1, and an inner sector inside R2:
 
 | Value | Meaning | Limits |
@@ -104,14 +126,13 @@ and R1, and an inner sector inside R2:
 | A12 | Fixed direction of the center line from the zone to the point. The zone is on the opposite side. | 0° to less than 360° |
 | Line | The zone is a line, which ignores A1, R2, and A2. Their limits also apply to a line. | |
 
-A cylinder has an A1 of 180°. The keyhole of the racing task has an R1 of 10 km, an A1 of 45°, an R2 of
+A cylinder has an A1 of 180°. The 10 km Keyhole has an R1 of 10 km, an A1 of 45°, an R2 of
 500 m, and an A2 of 180°. In contrast to a CUP file, R1 can be empty. The sector then has no outer limit, as
 in the DMSt and FAI rules. A line and a full circle always need an R1.
 
 The directions of the legs apply at the point itself, as in the rules. SeeYou uses the direction at the start
 of each leg, so its center line can differ by more than 1° for a long leg. A style without another place,
-such as "to the start point" for the start, uses the legs like the symmetrical style. The map shows only the
-inner sector of a zone without an outer limit.
+such as "to the start point" for the start, uses the legs like the symmetrical style.
 
 A zone with a missing value or with a value outside of its limits is invalid. Updraft does not use a part of
 it, because a sector without its radius would have no limit.
@@ -170,6 +191,29 @@ The undo of **Stop task** ends the mode when it brings back at least two points.
 In a task with at least two points, the system Back ends the mode, and the next Back closes the editor.
 With fewer points, Back closes the editor at once. This loses no point, because each tap already changed
 the task. Open details or an open search close first.
+
+### Rules
+
+The list starts with a row for the rules, also in an empty task. It shows the type and the default zones, for
+example "Racing · DMSt", or the minimum time of an AAT, for example "AAT · 3:00 h". A tap on the row opens a
+page of the sheet. The page opens at half height, so that the map shows the new [zones](#zones) at once. It has
+these parts:
+
+- **Type** is Racing or AAT. A change to Racing selects the zones of DAeC SWO.
+- **Default Zones** are the zones of a racing task: DAeC SWO, DMSt, FAI, or Grand Prix.
+- **Minimum time** is only for an AAT. It is 3 hours at first. The buttons go to the next multiple of 15
+  minutes. The pilot can also type each time from 0:15 to 12:00 hours. One or two typed digits are hours, and
+  more digits also have the minutes, so "230" is 2:30. An invalid time shows an error, and Updraft does not
+  save it. The page opens at full height when the pilot taps the field, so that the on-screen keyboard does
+  not cover it.
+
+A selection applies at once, and the page stays open. A new rule set gives all points its zones, also the points
+with a [zone of their own](#zone-of-a-point). The minimum time stays when the pilot selects Racing and then AAT
+again. The rules have no effect in flight, and the IGC file does not contain them.
+
+While the page is open, the legs have no dots, and a drag on the map moves no point. The back button, the
+system Back, and a tap on the map close the page. The tap also has its normal effect, for example a new point
+in the [add mode](#add-mode).
 
 ### Points
 
@@ -388,7 +432,8 @@ effect for 600 ms.
 ### Undo and redo
 
 The pilot can undo and redo each change of the points: an added, inserted, replaced, moved, or removed
-point, a new order, **Reverse**, **Close task**, an opened task, and **Stop task**. A complete drag is one
+point, a new order, **Reverse**, **Close task**, an opened task, and **Stop task**. The steps also include each
+change of the [rule set](#rules) and of the minimum time. A complete drag is one
 step. A canceled drag and a drop at the old place are no steps. A new change removes the steps that the
 pilot can redo. **Fly here** does not change the task, so it has no step.
 
@@ -401,7 +446,8 @@ portrait, the preview has neither button. A preview is no step.
 The lowest height of the sheet does not depend on the number of points, so an undo or a redo moves the
 buttons only when it ends a preview, or when it starts or ends the [add mode](#add-mode).
 
-At full height in portrait, the sheet covers the map, and the buttons are in the header of the list. In
+At full height in portrait, the sheet covers the map, and the buttons are in the header of the list and of
+the page for the [rules](#rules). In
 the details of a point, they are below the order, because the header has no space for them next to a long
 name. The details close when an undo removes their point.
 
@@ -415,7 +461,7 @@ the page again while Updraft runs, for example after a change of the system font
 change, the steps are those from after the last change that the core accepted. A failed save keeps all
 steps.
 
-An undo brings back the points with their [zones](#zone-of-a-point), and the core then applies the rules for the
+An undo brings back the rules and the points with their [zones](#zone-of-a-point), and the core then applies the rules for the
 [navigation target](#navigation-target). The result can differ from the target before the change:
 
 - When a new order or a removal makes a selected point the first unreached point, the selection ends. The
@@ -538,7 +584,7 @@ task has two points again.
 ## Stopping and storage
 
 **Stop task** asks for a confirmation. It then removes all points and the
-progress. It clears primary navigation only when that follows the task.
+progress. The [rules](#rules) stay for the next task. It clears primary navigation only when that follows the task.
 
 A free point has no elevation of its own. When the [offline terrain](terrain.md) covers its place,
 Updraft stores this elevation with the point. Otherwise, Updraft adds it as soon as such terrain data is
@@ -547,23 +593,25 @@ changes. The next point needs it for the [arrival margin](navigation.md#target-l
 A waypoint with an [unknown elevation](waypoints.md#unknown-elevations) follows the current
 terrain data instead.
 
-The core owns the route, the progress, and the navigation target. The task file
-stores only the route and the UTC of its last change. This is the time of the device
+The core owns the route, the [rules](#rules), the progress, and the navigation target. The rules are the
+rule set and the minimum time of an assigned area task. The task file stores only the route, the rules,
+and the UTC of the last route change. This is the time of the device
 clock when the pilot adds, replaces, moves, or removes a point. The selection of a navigation
-target, a change of only a [zone](#zone-of-a-point), a restart, and a retry after a failed save do not
-change it. Task files with
+target, a change of only the rules or a [zone](#zone-of-a-point), a restart, and a retry after a failed
+save do not change it. Task files with
 saved progress from earlier versions load as their route. Invalid points are left
 out, and the other points stay. A point with an invalid zone also stays, and it gets the zone of the
-racing task. Updraft logs a warning for each invalid point and each invalid zone, and
-the app shows no message. After a restart, the core derives progress from the
+rule set. An invalid rule set becomes Racing with the zones of DAeC SWO, and an invalid minimum time becomes 3
+hours. Updraft logs a warning for each invalid
+value, and the app shows no message. After a restart, the core derives progress from the
 restored flight recording. A failed save retains live state and exposes a retry
 action that saves the current route without repeating an edit.
 
-A [replay](replay.md) starts with a copy of the route and has its own progress. The task
+A [replay](replay.md) starts with a copy of the route and the rules and has its own progress. The task
 editor then has the title "Replay task" and a note. Changes do not reach the task of normal
 mode, and the task file does not change. Each replay has [undo steps](#undo-and-redo) of its own. After
 the replay, the steps of normal mode are there again.
 
-The detection of the observation zones, other rule sets, task import, a named task
+The detection of the observation zones, task import, a named task
 library, and record validation require later slices. Physical Android lifecycle
 and in-flight readability checks remain open.

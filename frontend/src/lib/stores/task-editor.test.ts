@@ -1,11 +1,12 @@
 import type { NavigationTarget } from '#lib/protocol/generated/NavigationTarget.js';
 import type { TaskCommand } from '#lib/protocol/generated/TaskCommand.js';
 import type { TaskPoint } from '#lib/protocol/generated/TaskPoint.js';
+import type { TaskRules } from '#lib/protocol/generated/TaskRules.js';
 import type { Topic } from '#lib/protocol/generated/Topic.js';
 
 import { afterEach, expect, it, vi } from 'vitest';
 
-import { DAEC_KEYHOLE, RACING_ZONES, zoneFixture } from '#lib/task/zones.fixture.js';
+import { DAEC_KEYHOLE, RACING_RULES, RACING_ZONES, zoneFixture } from '#lib/task/zones.fixture.js';
 import { NavigationStore } from './navigation.svelte';
 import { TaskEditor } from './task-editor.svelte';
 
@@ -42,11 +43,12 @@ function setup(...ids: number[]) {
   function publish(...ids: number[]) {
     publishPoints(ids.map(point));
   }
-  function publishPoints(points: TaskPoint[]) {
+  function publishPoints(points: TaskPoint[], rules: TaskRules = RACING_RULES) {
     let topic: Topic = {
       topic: 'task',
       value: {
         points,
+        rules,
         nextId: Math.max(navigation.task.nextId, ...points.map(({ id }) => id + 1)),
         target: null,
         progress: { reached: 0, start: null, finish: null },
@@ -66,7 +68,7 @@ function setup(...ids: number[]) {
   /** The sent commands, with the IDs of their points. */
   function sent() {
     return changeTask.mock.calls.map(([command]) =>
-      command.type === 'setPoints' ? command.points.map(({ id }) => id) : command,
+      command.type === 'edit' ? command.points.map(({ id }) => id) : command,
     );
   }
   let shown = () => editor.points.map(({ id }) => id);
@@ -224,7 +226,7 @@ it('moves a point to another place with one command after its previews', () => {
   editor.relocate(point(1), waypoint('Marburg'));
   expect(editor.previewing).toBe(false);
   expect(editor.points).toEqual(moved);
-  expect(changeTask.mock.calls).toEqual([[{ type: 'setPoints', points: moved }]]);
+  expect(changeTask.mock.calls).toEqual([[{ type: 'edit', points: moved, rules: RACING_RULES }]]);
   expect(editor.lastChange).toEqual({ change: 'relocate', by: 'edit' });
   editor.undo();
   expect(editor.points).toEqual([point(0), point(1), point(2)]);
@@ -258,7 +260,7 @@ it('replaces a waypoint, keeps the ID of its point, and can undo this', () => {
   editor.replace(point(1), waypoint('Marburg'));
   expect(editor.points).toEqual(points);
   expect(editor.lastChange).toEqual({ change: 'replace', by: 'edit' });
-  expect(changeTask).toHaveBeenCalledExactlyOnceWith({ type: 'setPoints', points });
+  expect(changeTask).toHaveBeenCalledExactlyOnceWith({ type: 'edit', points, rules: RACING_RULES });
 
   editor.undo();
   expect(editor.points).toEqual([point(0), point(1), point(2)]);
@@ -322,7 +324,9 @@ it('removes the zone of a point that gets another role, until an undo', () => {
 
   editor.move(point(1), 0);
   expect(withZone()).toEqual([2, 3]);
-  expect(changeTask.mock.lastCall).toEqual([{ type: 'setPoints', points: editor.points }]);
+  expect(changeTask.mock.lastCall).toEqual([
+    { type: 'edit', points: editor.points, rules: RACING_RULES },
+  ]);
   editor.undo();
   expect(editor.points).toEqual(points);
   editor.redo();
@@ -387,6 +391,87 @@ it('waits until the core publishes the zone of a point', async () => {
   let zone = zoneFixture({ r1Meters: 500.00000000000006 });
   publishPoints([points[0], { ...points[1], target, zone }]);
   expect(sent()).toEqual([[0, 1], [1]]);
+});
+
+it('changes the rule set and removes the zones of the points, until an undo', () => {
+  let { changeTask, editor, points, withZone } = setupWithZones(3);
+  let aat = { ...RACING_RULES, ruleSet: 'aat' } as const;
+
+  editor.setRuleSet('aat');
+  expect(editor.rules).toEqual(aat);
+  expect(withZone()).toEqual([]);
+  expect(changeTask.mock.calls).toEqual([[{ type: 'edit', points: editor.points, rules: aat }]]);
+  expect(editor.lastChange).toEqual({ change: 'ruleSet', by: 'edit' });
+
+  editor.undo();
+  expect(editor.rules).toEqual(RACING_RULES);
+  expect(editor.points).toEqual(points);
+  editor.redo();
+  expect(editor.rules).toEqual(aat);
+  expect(withZone()).toEqual([]);
+});
+
+it('keeps the zones of the points when the pilot selects the same rule set', () => {
+  let { changeTask, editor, points } = setupWithZones(3);
+
+  editor.setRuleSet('racing');
+  expect(editor.points).toEqual(points);
+  expect(editor.canUndo).toBe(false);
+  expect(changeTask).not.toHaveBeenCalled();
+});
+
+it('keeps the minimum time with another rule set and has a step for each change', () => {
+  let { editor, points } = setupWithZones(2);
+
+  editor.setRuleSet('aat');
+  editor.setMinimumMinutes(195);
+  editor.setMinimumMinutes(210);
+  expect(editor.lastChange).toEqual({ change: 'minimumTime', by: 'edit' });
+  editor.setRuleSet('dmst');
+  editor.setRuleSet('aat');
+  expect(editor.rules).toEqual({ ruleSet: 'aat', minimumMinutes: 210 });
+
+  for (let minutes of [210, 210, 195, 180, 180]) {
+    editor.undo();
+    expect(editor.rules.minimumMinutes).toBe(minutes);
+  }
+  expect(editor.rules).toEqual(RACING_RULES);
+  expect(editor.points).toEqual(points);
+  expect(editor.canUndo).toBe(false);
+});
+
+it('keeps the rules when the pilot removes all points or edits them', () => {
+  let { editor } = setup(0, 1);
+
+  editor.setRuleSet('fai');
+  editor.stop();
+  expect(editor.rules.ruleSet).toBe('fai');
+  editor.add(point(2).target);
+  expect(editor.rules.ruleSet).toBe('fai');
+  editor.undo();
+  editor.undo();
+  editor.undo();
+  expect(editor.rules.ruleSet).toBe('racing');
+});
+
+it('waits until the core publishes the rules', async () => {
+  let { editor, publishPoints, reply, sent } = setup(0, 1);
+  let rules = { ruleSet: 'aat', minimumMinutes: 195 } as const;
+  let points = [point(0), point(1)];
+
+  editor.setRuleSet('aat');
+  editor.setMinimumMinutes(195);
+  editor.remove(point(0));
+  await reply();
+  publishPoints(points);
+  expect(sent()).toHaveLength(1);
+  publishPoints(points, { ...rules, minimumMinutes: 180 });
+  expect(sent()).toHaveLength(2);
+  await reply();
+  publishPoints(points, { ...rules, minimumMinutes: 180 });
+  expect(sent()).toHaveLength(2);
+  publishPoints(points, rules);
+  expect(sent()).toEqual([[0, 1], [0, 1], [1]]);
 });
 
 it('selects a new point after the core has it', async () => {

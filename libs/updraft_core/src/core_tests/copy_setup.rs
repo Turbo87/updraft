@@ -2,8 +2,8 @@ use super::super::*;
 use super::support::*;
 use crate::{
     AirspaceCatalog, BuddyColor, ChangeLoad, ChangeTask, ConnectionSpec, CopySetup, LoadChange,
-    NavigationTarget, PinTarget, ReplaceWaypointCatalog, RestartWithSetup, RuleSetZones,
-    SetBuddyColor, SetNavigationTarget, TaskCommand, UnpinTarget, WaypointCatalog,
+    NavigationTarget, PinTarget, ReplaceWaypointCatalog, RestartWithSetup, RuleSet, SetBuddyColor,
+    SetNavigationTarget, TaskCommand, TaskRules, UnpinTarget, WaypointCatalog,
 };
 use claims::{assert_none, assert_ok, assert_some, assert_some_eq};
 
@@ -39,9 +39,13 @@ fn core_in_flight() -> Core {
         add_task_point(&mut core, waypoint(name, latitude_degrees), at(0));
     }
     let mut points = core.task.route().points.clone();
-    points[0].zone = Some(RuleSetZones::RACING.finish);
-    let set_points = ChangeTask(TaskCommand::SetPoints { points });
-    assert_ok!(core.apply(set_points, at(0)).response);
+    points[0].zone = Some(RuleSet::Racing.zones().finish);
+    let rules = TaskRules {
+        rule_set: RuleSet::Aat,
+        minimum_minutes: assert_ok!(serde_json::from_str("150")),
+    };
+    let edit = ChangeTask(TaskCommand::Edit { points, rules });
+    assert_ok!(core.apply(edit, at(0)).response);
     for pin in [waypoint("Pin", 52.), NavigationTarget::Task] {
         assert_ok!(core.apply(PinTarget(pin), at(0)).response);
     }
@@ -190,8 +194,9 @@ fn restart_after_the_removal_of_the_selected_point_targets_the_start() {
     assert_ok!(setup.apply(select, at(0)).response);
     let mut points = setup.task.route().points.clone();
     points.remove(1);
+    let rules = TaskRules::default();
     for (points, target) in [(points, Some(0)), (Vec::new(), None)] {
-        let change = ChangeTask(TaskCommand::SetPoints { points });
+        let change = ChangeTask(TaskCommand::Edit { points, rules });
         assert_ok!(setup.apply(change, at(0)).response);
         let restarted = setup.apply(RestartWithSetup, at(0)).response;
         assert_eq!(restarted.task.snapshot().target, target);

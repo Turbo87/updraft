@@ -28,6 +28,12 @@ PublishedTask {
                 zone: None,
             },
         ],
+        rules: TaskRules {
+            rule_set: Racing,
+            minimum_minutes: MinimumMinutes(
+                180,
+            ),
+        },
         next_id: 2,
         changed_at: None,
     },

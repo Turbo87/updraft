@@ -53,8 +53,9 @@ export function zonesMatch(a: Zone | undefined, b: Zone | undefined): boolean {
 
 /**
  * Returns the type and the size of a line or a cylinder, such as `Line 20 km`, and the name of all
- * other zones. Only the exact zone of the German contest rules is a `DAeC Keyhole`. A `Custom Keyhole`
- * also has a sector of 90° and a full cylinder, but other values.
+ * other zones. A `10 km Keyhole` is only the exact zone of the German contest rules, and an
+ * `Open Keyhole` only that of the DMSt and FAI rules. A `Custom Keyhole` also has a sector of 90° and a
+ * full cylinder, but other values.
  */
 export function zoneText(zone: Zone): string {
   let { style, r1Meters, a1Degrees, r2Meters, a2Degrees, line } = zone;
@@ -64,8 +65,11 @@ export function zoneText(zone: Zone): string {
     return m.task_cylinder({ radius: zoneLength(r1Meters) });
   }
   if (a1Degrees !== 45 || !hasCylinder) return m.task_custom_zone();
-  let isDaec = style === 'symmetrical' && r1Meters === 10_000 && r2Meters === 500;
-  return isDaec ? m.task_keyhole() : m.task_custom_keyhole();
+  if (style === 'symmetrical' && r2Meters === 500) {
+    if (r1Meters === 10_000) return m.task_keyhole();
+    if (r1Meters === null) return m.task_open_keyhole();
+  }
+  return m.task_custom_keyhole();
 }
 
 /** Returns a length in m or km, because the contest rules do not use the units of the settings. */

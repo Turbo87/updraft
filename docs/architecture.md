@@ -123,8 +123,8 @@ The core also owns the ordered task and its progress. Primary navigation
 can refer to the task without copying its current point. The core publishes the observation zones of the
 rule set by the role of a point. A point can also have a zone of its own. The frontend selects the zone of
 each point and calculates its direction, because the zones follow a drag before the core knows the new
-place. The shell saves only the
-route of the task and the time of its last change. A shell worker saves them and the
+place. The shell saves only the points and the rules of the task and the time of the last change of the
+points. A shell worker saves them and the
 primary target when the task changes, because the core clears the primary target at the
 finish without a command.
 
@@ -229,13 +229,14 @@ Components do not import a client implementation directly.
 Only the error log of the page calls its Tauri command without the client, because it starts before
 the client exists.
 
-`TaskEditor` keeps a copy of the task points with the changes of the pilot, until the core publishes
-them. Each command contains the complete points. The editor therefore sends the next command only
+`TaskEditor` keeps a copy of the task points and rules with the changes of the pilot, until the core publishes
+them. Each command contains the complete points and rules. The editor therefore sends the next command only
 after the core has replied to the last one and published its result. A drag in the list of the points
 is a preview in `TaskEditor`, and only the drop sends a command.
 
 `TaskEditor` also has the undo steps, and the core does not know them. Each step has the complete
-points, so an undo is a normal command with earlier points and their old IDs. Normal mode and each
+points and rules, so an undo is a normal command with the earlier rules and the earlier points with their
+old IDs. Normal mode and each
 replay have their own steps. After a rejected command, the steps are those from after the last command
 that the core accepted.
 

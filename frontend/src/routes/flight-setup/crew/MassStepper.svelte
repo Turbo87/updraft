@@ -16,7 +16,7 @@ A mass with a button on each side. The pilot can also type the mass.
   } from '#lib/quantity.js';
   import SavedTextField from '#lib/SavedTextField.svelte';
   import { SelectedValue } from '#lib/selected-value.svelte.js';
-  import StepperRow from '../StepperRow.svelte';
+  import StepperRow from '#lib/StepperRow.svelte';
 
   type Props = {
     label: string;

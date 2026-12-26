@@ -5,7 +5,7 @@ import type { WaypointFeature } from '#lib/waypoints.js';
 
 import { NavigationStore } from '#lib/stores/navigation.svelte.js';
 import { TaskEditor } from '#lib/stores/task-editor.svelte.js';
-import { RACING_ZONES } from '#lib/task/zones.fixture.js';
+import { RACING_RULES, RACING_ZONES } from '#lib/task/zones.fixture.js';
 import { WAYPOINT_KIND } from '#lib/waypoints.js';
 
 export const AACHEN = taskPoint('Aachen Merzbrück', 50.823, 6.186);
@@ -59,6 +59,7 @@ export function taskFixture(
   let navigation = new NavigationStore();
   navigation.task = {
     points,
+    rules: RACING_RULES,
     nextId: points.length,
     target: points[1]?.id ?? null,
     progress: { reached: 1, start: points.length ? start : null, finish: null },

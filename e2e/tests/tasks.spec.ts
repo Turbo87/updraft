@@ -6,7 +6,7 @@ import { expect } from '@playwright/test';
 
 import { waypointsFixture } from '../../frontend/src/lib/map/waypoint.fixture';
 import { waypointTarget } from '../../frontend/src/lib/navigation-target';
-import { RACING_ZONES } from '../../frontend/src/lib/task/zones.fixture';
+import { RACING_RULES, RACING_ZONES } from '../../frontend/src/lib/task/zones.fixture';
 import { pinnedTarget, test } from './app';
 
 const targets = waypointsFixture.features.map((feature) =>
@@ -18,9 +18,15 @@ function points(order: number[]): TaskPoint[] {
   return order.map((id) => ({ id, target: targets[id] }));
 }
 
+/** Returns the recorded call for a change of the points. */
+function edit(points: TaskPoint[]) {
+  return ['changeTask', { type: 'edit', points, rules: RACING_RULES }];
+}
+
 function task(order: number[], target = order[0] ?? null): PublishedTask {
   return {
     points: points(order),
+    rules: RACING_RULES,
     nextId: targets.length,
     target,
     progress: { reached: 0, start: null, finish: null },
@@ -61,7 +67,7 @@ for (let viewport of [
       await expect(rows).toHaveCount(id + 1);
     }
     for (let order of [[0], [0, 1], [0, 1, 2]]) {
-      let command = ['changeTask', { type: 'setPoints', points: points(order) }];
+      let command = edit(points(order));
       expect((await app.navigationCommands()).slice(order.length - 1)).toEqual([command]);
       await app.emit({ topic: 'task', value: task(order) });
     }
@@ -105,10 +111,10 @@ for (let viewport of [
     await expect(dialog).toBeHidden();
     await expect(rows).toHaveCount(0);
     expect((await app.navigationCommands()).slice(3)).toEqual([
-      ['changeTask', { type: 'setPoints', points: points([0, 2, 1]) }],
+      edit(points([0, 2, 1])),
       ['changeTask', { type: 'select', id: 2 }],
       ['pinTarget', { type: 'task' }],
-      ['changeTask', { type: 'setPoints', points: [] }],
+      edit([]),
     ]);
   });
 }

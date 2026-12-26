@@ -170,7 +170,7 @@ the IGC file that Updraft writes for one flight, and that stays after the next f
 a configurable cell that shows flight information or provides a small, focused control. Its content is not limited to navigation.
 
 **Keyhole**:
-an observation zone that is a sector together with a small cylinder around the task point. It has one outline. The DAeC keyhole is the one of the German contest rules.
+an observation zone that is a sector together with a small cylinder around the task point. It has one outline. The 10 km keyhole is the one of the German contest rules. The open keyhole of the DMSt and FAI rules has no outer limit.
 
 **Launch**:
 the way into the air from the takeoff to the release.
@@ -194,6 +194,9 @@ the UI opened by tapping the map to inspect a selected position and any nearby o
 
 **Main Menu**:
 the full-screen root for screens outside the Flight View, opened by the Flight View's Menu control.
+
+**Minimum time**:
+the time for which the pilot must at least fly in an AAT. The task sheet of the contest gives it.
 
 **Mode clock**:
 the clock of an overlay. It can pause and, in a replay, run faster than real time.
@@ -260,7 +263,7 @@ the overlay that plays a recorded flight or a debug recording.
 a key that Google no longer trusts, for example because it leaked. Google publishes a list with the serial numbers of the certificates of these keys. A signature with such a key is not valid.
 
 **Rule set**:
-the rules that give the observation zone of each task point, such as those of a racing task.
+the rules that give the type of a task and the default observation zone of each task point: DAeC SWO, DMSt, FAI, or Grand Prix for a racing task, or those of an AAT.
 
 **Screen**:
 a full-screen destination opened from Main Menu, such as Devices or Flight Review.

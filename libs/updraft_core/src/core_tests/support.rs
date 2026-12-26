@@ -7,7 +7,7 @@ use crate::topic::{GpsInstruments, Instruments};
 use crate::traffic::{PublishedTrafficTarget, TrafficDelta, TrafficUpdate};
 use crate::{
     AddExternalDevice, Bugs, ChangeTask, MacCready, NavigationTarget, TaskCommand, TaskPoint,
-    TrailEngineRun, Water,
+    TaskRules, TrailEngineRun, Water,
 };
 use claims::{assert_ok, assert_some};
 use updraft_geo::LatLon;
@@ -74,7 +74,8 @@ pub fn add_task_point(core: &mut Core, target: NavigationTarget, at: Timestamp) 
     let id = route.next_id;
     let mut points = route.points.clone();
     points.push(TaskPoint::new(id, target));
-    let change = ChangeTask(TaskCommand::SetPoints { points });
+    let rules = TaskRules::default();
+    let change = ChangeTask(TaskCommand::Edit { points, rules });
     assert_ok!(core.apply(change, at).response);
 }
 

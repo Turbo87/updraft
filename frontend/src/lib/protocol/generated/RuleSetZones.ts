@@ -2,6 +2,6 @@
 import type { Zone } from "./Zone";
 
 /**
- * The zones that a rule set gives to the points of a task.
+ * The zones that a [`RuleSet`] gives to the points of a task.
  */
 export type RuleSetZones = { start: Zone, turnpoint: Zone, finish: Zone, };

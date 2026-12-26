@@ -891,7 +891,7 @@ async fn task_and_targets_of_a_replay_are_not_saved() {
     for (command, arguments) in [
         (
             "change_task",
-            json!({ "command": { "type": "setPoints", "points": [{ "id": 0, "target": target }] } }),
+            json!({ "command": { "type": "edit", "points": [{ "id": 0, "target": target }], "rules": {} } }),
         ),
         ("save_task", json!({})),
         ("set_navigation_target", json!({ "target": target })),
@@ -1049,7 +1049,7 @@ async fn assert_seek_gives_the_state_of_the_playback(file_name: &str, flight: &[
         json!({ "id": 1, "target": free_place }),
         json!({ "id": 2, "target": waypoint("Finish", 51.) }),
     ];
-    let command = json!({ "type": "setPoints", "points": points });
+    let command = json!({ "type": "edit", "points": points, "rules": {} });
     assert_ok!(app.in_mode(0, "change_task", json!({ "command": command })));
     let select = json!({ "type": "select", "id": 1 });
     assert_ok!(app.in_mode(0, "change_task", json!({ "command": select })));
@@ -1177,7 +1177,7 @@ async fn free_point_keeps_its_elevation_after_a_backward_seek_without_terrain() 
     let free_place =
         json!({ "type": "mapPosition", "latitudeDegrees": 50.9, "longitudeDegrees": 6.2 });
     let points = [json!({ "id": 0, "target": free_place })];
-    let command = json!({ "type": "setPoints", "points": points });
+    let command = json!({ "type": "edit", "points": points, "rules": {} });
     assert_ok!(app.in_mode(1, "change_task", json!({ "command": command })));
     let terrain = app.app.state::<Arc<Mutex<Terrain>>>().inner().clone();
     assert_ok!(terrain.lock().unwrap().set_enabled(name, false));

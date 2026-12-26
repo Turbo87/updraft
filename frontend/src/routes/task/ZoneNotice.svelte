@@ -5,11 +5,18 @@ Tells that Updraft detects a point only near its center, although the map shows 
 
 <script lang="ts">
   import { m } from '#lib/paraglide/messages.js';
+
+  type Props = {
+    /** Whether the note also tells what is missing for an AAT. */
+    isAat: boolean;
+  };
+
+  let { isAat }: Props = $props();
 </script>
 
 <p>
   <span class="i-mdi-information-outline" aria-hidden="true"></span>
-  {m.task_zones_unused()}
+  {isAat ? m.task_zones_unused_aat() : m.task_zones_unused()}
 </p>
 
 <style>

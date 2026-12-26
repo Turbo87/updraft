@@ -2,8 +2,8 @@ use super::super::*;
 use super::support::*;
 use crate::{
     ChangeTask, ContinueFlight, FlightBoundaryQuestion, NavigationTarget, RestoreRecording,
-    RestoreTask, Sample, StartNewFlight, StoredSample, Task, TaskCommand, TaskPoint, TaskTime,
-    Velocity,
+    RestoreTask, Sample, StartNewFlight, StoredSample, Task, TaskCommand, TaskPoint, TaskRules,
+    TaskTime, Velocity,
 };
 use claims::{assert_none, assert_ok, assert_some, assert_some_eq};
 use updraft_geo::LatLon;
@@ -441,6 +441,7 @@ fn restore_route(core: &mut Core, route: &[(&str, f64)]) {
     let task = Task {
         next_id: points.len() as u32,
         points,
+        rules: TaskRules::default(),
         changed_at: None,
     };
     core.apply(RestoreTask(task), at(0));
@@ -475,7 +476,8 @@ fn route_change_after_restore_derives_task_progress_from_restored_and_live_sampl
     core.apply(utc_fix(UTC + 121_000, 50.2), at(2_000));
     let mut points = core.task.route().points.clone();
     points.remove(1);
-    let change = ChangeTask(TaskCommand::SetPoints { points });
+    let rules = TaskRules::default();
+    let change = ChangeTask(TaskCommand::Edit { points, rules });
     assert_ok!(core.apply(change, at(3_000)).response);
     let task = core.task.snapshot();
     insta::assert_debug_snapshot!((task.target, task.progress));

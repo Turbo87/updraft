@@ -10,7 +10,7 @@ The mass of a trim ballast with a button on each side that adds or removes one p
   import { m } from '#lib/paraglide/messages.js';
   import { formatDisplayQuantity, massQuantity } from '#lib/quantity.js';
   import { SelectedValue } from '#lib/selected-value.svelte.js';
-  import StepperRow from '../StepperRow.svelte';
+  import StepperRow from '#lib/StepperRow.svelte';
 
   type Props = {
     trimBallast: PublishedTrimBallast;

@@ -1,8 +1,10 @@
 import type { UpdraftClient } from '#lib/client/index.js';
 import type { NavigationTarget } from '#lib/protocol/generated/NavigationTarget.js';
+import type { RuleSet } from '#lib/protocol/generated/RuleSet.js';
 import type { Task } from '#lib/protocol/generated/Task.js';
 import type { TaskCommand } from '#lib/protocol/generated/TaskCommand.js';
 import type { TaskPoint } from '#lib/protocol/generated/TaskPoint.js';
+import type { TaskRules } from '#lib/protocol/generated/TaskRules.js';
 import type { Topic } from '#lib/protocol/generated/Topic.js';
 import type { NavigationStore } from './navigation.svelte';
 
@@ -20,9 +22,13 @@ export type TaskChange =
   | 'reverse'
   | 'close'
   | 'open'
-  | 'stop';
-/** A change of the task, with the points that the undo or the redo of this change brings back. */
-type Step = { change: TaskChange; points: TaskPoint[] };
+  | 'stop'
+  | 'ruleSet'
+  | 'minimumTime';
+/** The parts of the task that the pilot edits. */
+type EditedTask = Pick<Task, 'points' | 'rules' | 'nextId'>;
+/** A change of the task, with the points and the rules that the undo or the redo of this change brings back. */
+type Step = { change: TaskChange } & Pick<Task, 'points' | 'rules'>;
 /** The steps that the pilot can undo and redo. The next one is the last of each list. */
 type Steps = { undo: Step[]; redo: Step[] };
 
@@ -43,27 +49,27 @@ type QueuedCommand = {
 /**
  * Changes the task, also when the pilot is faster than the core, and can undo each change.
  *
- * Each edit applies at once to a copy of the points. The commands wait in a queue, because each
- * one contains the complete points and the shell does not keep the order of parallel commands.
+ * Each edit applies at once to a copy of the task. The commands wait in a queue, because each one
+ * contains the complete task and the shell does not keep the order of parallel commands.
  *
  * A point that gets another role with an edit or a preview loses its own zone. The core does not do
  * this, because an undo must bring the zone back.
  *
- * An undo and a redo are edits too. They send the points from before or after the change with their
- * old IDs and zones. The steps last as long as the page.
+ * An undo and a redo are edits too. They send the rules and the points from before or after the change,
+ * and the points have their old IDs and zones. The steps last as long as the page.
  */
 export class TaskEditor {
   /** Whether the core rejected a command. The next edit clears this. */
   failed = $state(false);
 
   /**
-   * The last change of the points and how the pilot made it. It is `null` before the first one, after
+   * The last change of the task and how the pilot made it. It is `null` before the first one, after
    * a rejected command, and in a new mode.
    */
   lastChange = $state.raw<{ change: TaskChange; by: 'edit' | 'undo' | 'redo' } | null>(null);
 
   /** The task with the edits that the core has not published yet, or `null` without such edits. */
-  #copy = $state.raw<(Pick<Task, 'points' | 'nextId'> & { steps: Steps }) | null>(null);
+  #copy = $state.raw<(EditedTask & { steps: Steps }) | null>(null);
   /**
    * The points with a change that the pilot has not finished, such as a drag or a new point before its
    * insertion, or `null` without such a change.
@@ -86,6 +92,11 @@ export class TaskEditor {
   /** The points of the task with all edits and the preview. */
   get points(): TaskPoint[] {
     return this.#preview ?? this.#task.points;
+  }
+
+  /** The rules of the task with all edits. */
+  get rules(): TaskRules {
+    return this.#task.rules;
   }
 
   /** Whether `points` contains a preview. */
@@ -117,7 +128,7 @@ export class TaskEditor {
     return this.#steps.redo.length > 0;
   }
 
-  get #task(): Pick<Task, 'points' | 'nextId'> {
+  get #task(): EditedTask {
     return this.#copy ?? this.navigation.task;
   }
 
@@ -127,12 +138,14 @@ export class TaskEditor {
 
   /** Adds a point at the end of the task, or before the finish of a closed task, which stays closed. */
   add(target: NavigationTarget): void {
-    this.#edit('add', this.#inserted(target, this.newPointIndex), this.#task.nextId + 1);
+    let points = this.#inserted(target, this.newPointIndex);
+    this.#edit('add', { points, nextId: this.#task.nextId + 1 });
   }
 
   /** Inserts a point at `index`, which counts from 0 in the points after the insertion. */
   insert(target: NavigationTarget, index: number): void {
-    this.#edit('insert', this.#inserted(target, index), this.#task.nextId + 1);
+    let points = this.#inserted(target, index);
+    this.#edit('insert', { points, nextId: this.#task.nextId + 1 });
   }
 
   /**
@@ -146,22 +159,23 @@ export class TaskEditor {
   /** Adds the place of the start as the finish. Call this only for an open task with a second point. */
   close(): void {
     let { points, nextId } = this.#task;
-    this.#edit('close', [...points, { id: nextId, target: points[0].target }], nextId + 1);
+    let finish = { id: nextId, target: points[0].target };
+    this.#edit('close', { points: [...points, finish], nextId: nextId + 1 });
   }
 
   /** Removes the finish. Call this only for a closed task. */
   open(): void {
-    this.#edit('open', this.#task.points.slice(0, -1));
+    this.#edit('open', { points: this.#task.points.slice(0, -1) });
   }
 
   /** Gives a point another place. The point keeps its ID, its zone, and its place in the order. */
   replace(point: TaskPoint, target: NavigationTarget): void {
-    this.#edit('replace', this.#replaced(point, target));
+    this.#edit('replace', { points: this.#replaced(point, target) });
   }
 
   /** Does the same as `replace()` for a drag on the map. Only the text of the change differs. */
   relocate(point: TaskPoint, target: NavigationTarget): void {
-    this.#edit('relocate', this.#replaced(point, target));
+    this.#edit('relocate', { points: this.#replaced(point, target) });
   }
 
   /**
@@ -174,7 +188,7 @@ export class TaskEditor {
 
   /** Moves a point to `index`, which counts from 0 in the points after the move. */
   move(point: TaskPoint, index: number): void {
-    this.#edit('move', this.#moved(point, index));
+    this.#edit('move', { points: this.#moved(point, index) });
   }
 
   /**
@@ -192,11 +206,11 @@ export class TaskEditor {
 
   /** Reverses the order of all points. */
   reverse(): void {
-    this.#edit('reverse', this.#task.points.toReversed());
+    this.#edit('reverse', { points: this.#task.points.toReversed() });
   }
 
   remove(point: TaskPoint): void {
-    this.#edit('remove', this.#without(point));
+    this.#edit('remove', { points: this.#without(point) });
   }
 
   /** Makes a point the target of the task, and the task the primary navigation target. */
@@ -204,9 +218,22 @@ export class TaskEditor {
     this.#send({ type: 'select', id });
   }
 
-  /** Removes all points. */
+  /** Changes the rule set. All points get the zones of the new one, so they lose their own zones. */
+  setRuleSet(ruleSet: RuleSet): void {
+    let { points, rules } = this.#task;
+    if (ruleSet === rules.ruleSet) return;
+    let withoutZones = points.map((point) => ({ ...point, zone: undefined }));
+    this.#edit('ruleSet', { points: withoutZones, rules: { ...rules, ruleSet } });
+  }
+
+  /** Changes the minimum time of an AAT. The core accepts 15 to 720 minutes. */
+  setMinimumMinutes(minimumMinutes: number): void {
+    this.#edit('minimumTime', { rules: { ...this.#task.rules, minimumMinutes } });
+  }
+
+  /** Removes all points. The rules stay. */
   stop(): void {
-    this.#edit('stop', []);
+    this.#edit('stop', { points: [] });
   }
 
   /** Ends the preview, or takes back the last change when there is no preview. */
@@ -215,8 +242,8 @@ export class TaskEditor {
     let step = undo.at(-1);
     if (this.previewing) this.cancelPreview();
     else if (step) {
-      let undone = { change: step.change, points: this.#task.points };
-      this.#setPoints(step.points, { undo: undo.slice(0, -1), redo: [...redo, undone] });
+      let undone = this.#before(step.change);
+      this.#setTask(step, { undo: undo.slice(0, -1), redo: [...redo, undone] });
       this.lastChange = { change: step.change, by: 'undo' };
     }
   }
@@ -226,8 +253,8 @@ export class TaskEditor {
     let { undo, redo } = this.#steps;
     let step = redo.at(-1);
     if (!step) return;
-    let redone = { change: step.change, points: this.#task.points };
-    this.#setPoints(step.points, { undo: [...undo, redone], redo: redo.slice(0, -1) });
+    let redone = this.#before(step.change);
+    this.#setTask(step, { undo: [...undo, redone], redo: redo.slice(0, -1) });
     this.lastChange = { change: step.change, by: 'redo' };
   }
 
@@ -281,16 +308,23 @@ export class TaskEditor {
     this.#preview = withRoleZones(this.#task.points, points);
   }
 
-  #edit(change: TaskChange, points: TaskPoint[], nextId?: number): void {
-    let before = this.#task.points;
-    let undo = [...this.#steps.undo, { change, points: before }];
-    this.#setPoints(withRoleZones(before, points), { undo, redo: [] }, nextId);
+  /** Returns the step that brings back the task as it is now. */
+  #before(change: TaskChange): Step {
+    let { points, rules } = this.#task;
+    return { change, points, rules };
+  }
+
+  #edit(change: TaskChange, edited: Partial<EditedTask>): void {
+    let undo = [...this.#steps.undo, this.#before(change)];
+    let points = withRoleZones(this.#task.points, edited.points ?? this.#task.points);
+    this.#setTask({ ...edited, points }, { undo, redo: [] });
     this.lastChange = { change, by: 'edit' };
   }
 
-  #setPoints(points: TaskPoint[], steps: Steps, nextId = this.#task.nextId): void {
-    this.#copy = { points, nextId, steps };
-    this.#send({ type: 'setPoints', points });
+  #setTask(edited: Partial<EditedTask>, steps: Steps): void {
+    let { points, rules, nextId } = { ...this.#task, ...edited };
+    this.#copy = { points, rules, nextId, steps };
+    this.#send({ type: 'edit', points, rules });
   }
 
   #send(command: TaskCommand): void {
@@ -331,8 +365,10 @@ export class TaskEditor {
   }
 
   #isPublished(command: TaskCommand): boolean {
-    let { points } = this.navigation.task;
-    if (command.type !== 'setPoints') return true;
+    let { points, rules } = this.navigation.task;
+    if (command.type !== 'edit') return true;
+    let { ruleSet, minimumMinutes } = command.rules;
+    if (ruleSet !== rules.ruleSet || minimumMinutes !== rules.minimumMinutes) return false;
     if (command.points.length !== points.length) return false;
     // `targetsMatch()` has a tolerance. A coordinate can get a rounding error on its way through the
     // core, and an exact comparison would then stop the queue.

@@ -9,7 +9,7 @@ use tracing_test::traced_test;
 use updraft_core::{
     AddExternalDevice, Bytes, ChangeTask, ConnectionSpec, Core, Effect, EnableIgcLog,
     ExternalDeviceId, Input, NavigationTarget, SettingsSnapshot, StopIgcLog, TaskCommand,
-    TaskPoint, Tick, Timestamp,
+    TaskPoint, TaskRules, Tick, Timestamp,
 };
 use updraft_replay::Replay;
 
@@ -79,7 +79,8 @@ pub(super) fn flight() -> Vec<IgcLogWrite> {
         TaskPoint::new(id, target)
     });
     let points = points.into();
-    let change = ChangeTask(TaskCommand::SetPoints { points });
+    let rules = TaskRules::default();
+    let change = ChangeTask(TaskCommand::Edit { points, rules });
     assert_ok!(core.apply(change, Timestamp::default()).response);
     let device = AddExternalDevice::new(ConnectionSpec::tcp("127.0.0.1", 4353));
     let device = core.apply(device, Timestamp::default()).response;

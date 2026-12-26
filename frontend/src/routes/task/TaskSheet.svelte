@@ -1,7 +1,7 @@
 <!--
 @component
-The sheet of the task editor with the points of the task, and with buttons that add a point, reverse
-the order, and stop the task.
+The sheet of the task editor with the rules and the points of the task, and with buttons that add a
+point, reverse the order, and stop the task.
 -->
 
 <script lang="ts">
@@ -18,6 +18,7 @@ the order, and stop the task.
   import ReplayTaskNotice from '#lib/replay/ReplayTaskNotice.svelte';
   import SheetHeader from '#lib/SheetHeader.svelte';
   import { taskLegs, totalDistance } from '#lib/task/legs.js';
+  import { rulesText } from '#lib/task/rules.js';
   import { formatDistance } from '#lib/units.js';
   import FailureNotice from './FailureNotice.svelte';
   import HistoryButtons from './HistoryButtons.svelte';
@@ -28,7 +29,7 @@ the order, and stop the task.
   type Props = {
     /** The task that the core published last. */
     task: PublishedTask;
-    /** Has the points with the changes that the core has not published yet. */
+    /** Has the points and the rules with the changes that the core has not published yet. */
     taskEditor: TaskEditor;
     /** The waypoints that tell where a free point is. */
     waypoints: WaypointFeature[];
@@ -54,6 +55,8 @@ the order, and stop the task.
     onCoveredArea: ComponentProps<typeof MapSheet>['onCoveredArea'];
     /** Opens the search for a new point. */
     onAdd: () => void;
+    /** Opens the page for the rules. */
+    onRules: () => void;
     /** Opens the details of the point with this ID. */
     onSelect: (id: number) => void;
     onStop: () => void;
@@ -76,6 +79,7 @@ the order, and stop the task.
     expandedHeaderHeight = $bindable(0),
     onCoveredArea,
     onAdd,
+    onRules,
     onSelect,
     onStop,
     onClose,
@@ -115,7 +119,12 @@ the order, and stop the task.
   <FailureNotice rejected={taskEditor.failed} {onSave} {saving} />
   {#if onRetryWaypoints}<WaypointFailure onRetry={onRetryWaypoints} />{/if}
   {#if replaying}<div class="replay"><ReplayTaskNotice /></div>{/if}
-  {#if points.length > 0}<ZoneNotice />{/if}
+  <button class="rules" type="button" onclick={onRules}>
+    <span class="label">{m.task_rules()}</span>
+    <span>{rulesText(taskEditor.rules)}</span>
+    <span class="i-mdi-chevron-right chevron" aria-hidden="true"></span>
+  </button>
+  {#if points.length > 0}<ZoneNotice isAat={taskEditor.rules.ruleSet === 'aat'} />{/if}
   <PointList
     {taskEditor}
     {legs}
@@ -176,6 +185,42 @@ the order, and stop the task.
 
   .replay {
     padding: var(--space-3) var(--space-4) 0;
+  }
+
+  .rules {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    width: 100%;
+    min-height: var(--target-flight);
+    padding: var(--space-2) var(--space-4);
+    border: 0;
+    border-bottom: 1px solid var(--color-separator);
+    background: transparent;
+    color: var(--color-text);
+    font: var(--text-row-label);
+    text-align: end;
+    cursor: pointer;
+  }
+
+  .rules:active {
+    background: var(--color-control-surface-pressed);
+  }
+
+  .rules:focus-visible {
+    outline: 2px solid var(--color-focus-ring);
+    outline-offset: -2px;
+  }
+
+  .label {
+    flex: 1;
+    text-align: start;
+  }
+
+  .chevron {
+    flex: 0 0 auto;
+    color: var(--color-text-muted);
+    font-size: 1.75rem;
   }
 
   .buttons {

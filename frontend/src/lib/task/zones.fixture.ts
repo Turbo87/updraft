@@ -1,4 +1,5 @@
 import type { RuleSetZones } from '#lib/protocol/generated/RuleSetZones.js';
+import type { TaskRules } from '#lib/protocol/generated/TaskRules.js';
 import type { Zone } from '#lib/protocol/generated/Zone.js';
 
 /** Returns a zone with some other values than a cylinder of 500 m. */
@@ -21,6 +22,9 @@ export const DAEC_KEYHOLE = zoneFixture({
   r2Meters: 500,
   a2Degrees: 180,
 });
+
+/** The rules of a new task. */
+export const RACING_RULES: TaskRules = { ruleSet: 'racing', minimumMinutes: 180 };
 
 /** The zones of a racing task, as the core publishes them. */
 export const RACING_ZONES: RuleSetZones = {

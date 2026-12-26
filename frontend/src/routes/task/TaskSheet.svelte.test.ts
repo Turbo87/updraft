@@ -35,6 +35,7 @@ async function renderSheet(props: Partial<ComponentProps<typeof TaskSheet>> = {}
     size: 'full',
     onCoveredArea: () => {},
     onAdd: () => {},
+    onRules: () => {},
     onSelect: () => {},
     onStop: () => {},
     onClose: () => {},
@@ -57,7 +58,7 @@ it('shows where a free point is', async () => {
 
   await expect.element(rows.nth(1)).toHaveTextContent('Free point');
   await expect.element(rows.nth(1).getByText('17 km · 323° from Marburg Schönstadt')).toBeVisible();
-  await expect.element(rows.nth(1)).toHaveTextContent('Next · DAeC Keyhole');
+  await expect.element(rows.nth(1)).toHaveTextContent('Next · 10 km Keyhole');
 });
 
 it('uses the distance unit and the number format of the settings', async () => {
@@ -99,7 +100,7 @@ it('marks the next point and shows when the start and the finish were detected',
     .toHaveTextContent('Start Aachen Merzbrück Line 20 km · 10:15:07 UTC');
   await expect
     .element(rows.nth(1))
-    .toHaveTextContent('Turnpoint 1 Marburg Schönstadt Next · DAeC Keyhole');
+    .toHaveTextContent('Turnpoint 1 Marburg Schönstadt Next · 10 km Keyhole');
   await expect
     .element(rows.nth(2))
     .toHaveTextContent('Finish Paderborn Haxterberg Cylinder 5 km · 14:02:30 UTC');
@@ -111,14 +112,40 @@ it('shows the own zone of a point', async () => {
   fixture.task.points[2].zone = zoneFixture();
   await renderSheet(fixture);
 
-  await expect.element(rows.nth(1)).toHaveTextContent('Next · DAeC Keyhole');
+  await expect.element(rows.nth(1)).toHaveTextContent('Next · 10 km Keyhole');
   await expect.element(rows.nth(2)).toHaveTextContent('Paderborn Haxterberg Cylinder 500 m');
 });
 
+it('shows the rules above the points, also in an empty task', async () => {
+  let rules = sheet.getByRole('button', { name: 'Rules' });
+  let onRules = vi.fn();
+  await renderSheet({ ...taskFixture([]), onRules });
+  await expect.element(rules).toHaveTextContent('Rules Racing · DAeC SWO');
+  await rules.click();
+  expect(onRules).toHaveBeenCalledOnce();
+
+  for (let [ruleSet, text] of [
+    ['aat', 'AAT · 2:30 h'],
+    ['dmst', 'Racing · DMSt'],
+    ['fai', 'Racing · FAI'],
+    ['grandPrix', 'Racing · Grand Prix'],
+  ] as const) {
+    await cleanup();
+    await renderSheet(taskFixture([AACHEN], { rules: { ruleSet, minimumMinutes: 150 } }));
+    await expect.element(rules).toHaveTextContent(`Rules ${text}`);
+  }
+});
+
 it('tells that Updraft does not use the zones yet', async () => {
-  let note = sheet.getByText('Updraft does not use the zones yet. A point counts within 500 m.');
+  let text = 'Updraft does not use the zones yet. A point counts within 500 m.';
+  let note = sheet.getByText(text, { exact: true });
   await renderSheet(taskFixture([AACHEN]));
   await expect.element(note).toBeVisible();
+
+  await cleanup();
+  await renderSheet(taskFixture([AACHEN], { rules: { ruleSet: 'aat', minimumMinutes: 180 } }));
+  let aatText = `${text} Updraft also calculates no areas and times in flight yet.`;
+  await expect.element(sheet.getByText(aatText, { exact: true })).toBeVisible();
 
   await cleanup();
   await renderSheet(taskFixture([]));
@@ -308,7 +335,7 @@ describe('drag of a handle', () => {
     await renderTask(
       async () => {
         let scroller = rows.nth(0).element().closest('ol')!.parentElement!;
-        scroller.scrollTop = 800;
+        scroller.scrollTop = 860;
         await expect.poll(() => handleAt(12).y).toBeLessThan(400);
         let { handle, y } = handleAt(12);
         pointer('pointerdown', handle, y);

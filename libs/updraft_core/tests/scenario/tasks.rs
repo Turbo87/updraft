@@ -2,7 +2,7 @@ use super::support::core_with_external_device;
 use claims::assert_ok;
 use updraft_core::{
     Bytes, ChangeTask, Core, Effect, NavigationTarget, SetNavigationTarget, TaskCommand, TaskPoint,
-    Timestamp, Topic,
+    TaskRules, Timestamp, Topic,
 };
 
 /// Sets a task with a start, a turnpoint, and a finish on the equator.
@@ -17,7 +17,8 @@ fn set_task(core: &mut Core) {
         TaskPoint::new(id, target)
     });
     let points = points.into();
-    let change = ChangeTask(TaskCommand::SetPoints { points });
+    let rules = TaskRules::default();
+    let change = ChangeTask(TaskCommand::Edit { points, rules });
     assert_ok!(core.apply(change, Timestamp::default()).response);
 }
 

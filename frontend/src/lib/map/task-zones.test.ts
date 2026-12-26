@@ -1,4 +1,4 @@
-import type { LineString, Polygon, Position } from 'geojson';
+import type { Geometry, Polygon, Position } from 'geojson';
 import type { TaskPoint } from '#lib/protocol/generated/TaskPoint.js';
 import type { Zone } from '#lib/protocol/generated/Zone.js';
 import type { ZoneStyle } from '#lib/protocol/generated/ZoneStyle.js';
@@ -124,7 +124,7 @@ describe('zoneFeatures()', () => {
   });
 
   /** Returns the directions of the corners that an outline has at a distance from its center. */
-  function cornersAt(meters: number, center: Position, geometry: LineString | Polygon) {
+  function cornersAt(meters: number, center: Position, geometry: Geometry) {
     if (geometry.type !== 'Polygon') throw new Error('The zone is not a polygon');
     let [ring, ...holes] = geometry.coordinates;
     expect(holes).toEqual([]);
@@ -202,11 +202,71 @@ describe('zoneFeatures()', () => {
     expect(shape({ ...ring, a2Degrees: 180 })).toHaveLength(1);
   });
 
-  it('draws only the inner part of a sector without an outer limit', () => {
+  describe('for a sector without an outer limit', () => {
     let center = [8, 50];
-    let open = { r1Meters: null, a1Degrees: 45, r2Meters: 500, a2Degrees: 180 };
-    let [ring] = rings(center, open);
-    expect(new Set(corners(center, ring).map(([meters]) => meters))).toEqual(new Set([500]));
+    /** Returns the features of a sector that opens to the east with 6° to each side. */
+    function openSector(values: Partial<Zone>) {
+      let points = task([7, 50], center, [7, 51]);
+      let sector = { r1Meters: null, a1Degrees: 6, style: 'fixed', a12Degrees: 270 } as const;
+      points[1].zone = zoneFixture({ ...sector, ...values });
+      let { features } = zoneFeatures(points, RACING_ZONES, null);
+      return features.slice(1, -1);
+    }
+    let keyhole = { r2Meters: 500, a2Degrees: 180 };
+
+    it('draws bands that fade out over 10 km', () => {
+      let bands = openSector(keyhole).filter(({ geometry }) => geometry.type === 'Polygon');
+      expect(bands).toHaveLength(24);
+      for (let [index, { geometry, properties }] of bands.entries()) {
+        expect(properties).toEqual({
+          selected: false,
+          outlined: false,
+          opacity: expect.closeTo(1 - index / 24),
+        });
+        let [ring] = (geometry as Polygon).coordinates;
+        let radii = new Set(corners(center, ring).map(([meters]) => meters));
+        let near = 500 + (index * 10_000) / 24;
+        expect(radii).toEqual(new Set([near, near + 10_000 / 24].map(Math.round)));
+      }
+      let [{ geometry }] = bands;
+      let directions = corners(center, (geometry as Polygon).coordinates[0]);
+      expect(directions).toEqual([...at(917, [84, 87, 90, 93, 96]), ...at(500, arc(96, 348))]);
+    });
+
+    it('draws the inner edge and sides that fade out, but no outer edge', () => {
+      let lines = openSector(keyhole).flatMap(({ geometry, properties }) => {
+        if (geometry.type === 'Polygon') return [];
+        let parts = geometry.type === 'LineString' ? [geometry.coordinates] : geometry.coordinates;
+        return parts.map((line) => ({
+          opacity: properties.opacity,
+          ends: [line[0], line.at(-1)!].map((position) => polar(center, position).map(Math.round)),
+        }));
+      });
+      expect(lines).toHaveLength(1 + 2 * 24);
+      expect(lines[0]).toEqual({ opacity: 1, ends: at(500, [96, 84]) });
+      expect(lines.slice(1, 3)).toEqual([
+        { opacity: 1, ends: at(500, [84]).concat(at(917, [84])) },
+        { opacity: 1, ends: at(500, [96]).concat(at(917, [96])) },
+      ]);
+      expect(lines.at(-1)).toEqual({
+        opacity: expect.closeTo(1 / 24),
+        ends: at(10_083, [96]).concat(at(10_500, [96])),
+      });
+    });
+
+    it('draws only the sides without an inner radius', () => {
+      let lines = openSector({}).filter(({ geometry }) => geometry.type !== 'Polygon');
+      expect(lines).toHaveLength(24);
+    });
+
+    it('has a normal outline without a direction', () => {
+      let points = task([7, 50]);
+      points[0].zone = zoneFixture({ ...keyhole, r1Meters: null, a1Degrees: 45 });
+      let [{ geometry, properties }, ...others] = zoneFeatures(points, RACING_ZONES, 0).features;
+      expect(others).toEqual([]);
+      expect(properties).toEqual({ selected: true, outlined: true, opacity: 1 });
+      expect(cornersAt(500, [7, 50], geometry)).toEqual(arc(0, 360));
+    });
   });
 
   it('draws no line and no sector without a direction', () => {

@@ -1,8 +1,8 @@
 use claims::{assert_err, assert_none, assert_ok, assert_some, assert_some_eq};
 use updraft_core::{
     ChangeTask, Core, Effect, GetNavigationTarget, GetRecentTargets, GetTask, NavigationTarget,
-    PublishedTask, RestoreTask, RuleSetZones, SetNavigationTarget, SettingsSnapshot,
-    StartNewFlight, Task, TaskCommand, TaskPoint, TaskProgress, TaskTime, Tick, Timestamp, Topic,
+    PublishedTask, RestoreTask, RuleSet, SetNavigationTarget, SettingsSnapshot, StartNewFlight,
+    Task, TaskCommand, TaskPoint, TaskProgress, TaskRules, TaskTime, Tick, Timestamp, Topic,
     TrafficTargetId, TrafficTargetIdType, Update, UtcInstant, UtcTick,
 };
 
@@ -58,13 +58,19 @@ fn waypoint_at(latitude_degrees: f64, longitude_degrees: f64) -> NavigationTarge
     }
 }
 
+/// Returns a command for a racing task with these points.
+fn edit(points: Vec<TaskPoint>) -> TaskCommand {
+    let rules = TaskRules::default();
+    TaskCommand::Edit { points, rules }
+}
+
 /// Adds `target` as the last point of the task.
 fn add(core: &mut Core, target: NavigationTarget) {
     let route = task(core).route;
     let mut points = route.points;
     let id = route.next_id;
     points.push(TaskPoint::new(id, target));
-    change(core, TaskCommand::SetPoints { points });
+    change(core, edit(points));
 }
 
 /// Returns the points of the task with the given IDs, in the order of the IDs.
@@ -77,7 +83,7 @@ fn points(core: &mut Core, ids: &[u32]) -> Vec<TaskPoint> {
 /// Keeps only the points with the given IDs, in the order of the IDs.
 fn set_points(core: &mut Core, ids: &[u32]) {
     let points = points(core, ids);
-    change(core, TaskCommand::SetPoints { points });
+    change(core, edit(points));
 }
 
 /// Returns a core with a task through the given latitudes and longitudes.
@@ -321,10 +327,7 @@ fn a_free_point_counts_and_is_restored_like_a_waypoint() {
         latitude_degrees: 0.,
         longitude_degrees: 0.02,
     };
-    let set_points = TaskCommand::SetPoints {
-        points: points.clone(),
-    };
-    change(&mut core, set_points);
+    change(&mut core, edit(points.clone()));
     assert_eq!(task(&mut core).route.points, points);
 
     fix(&mut core, 0., 1000);
@@ -557,9 +560,7 @@ fn only_a_changed_route_gets_the_time_of_the_device_clock() {
     core.apply(tick, Timestamp::default());
     let point = |id, name| TaskPoint::new(id, waypoint(name));
     let [a, b, c] = [point(0, "A"), point(1, "B"), point(1, "C")];
-    let set_points = |points: &[&TaskPoint]| TaskCommand::SetPoints {
-        points: points.iter().copied().cloned().collect(),
-    };
+    let set_points = |points: &[&TaskPoint]| edit(points.iter().copied().cloned().collect());
 
     for (millis, command, expected) in [
         (100, set_points(&[&a]), Some(1_000_100)),
@@ -589,10 +590,7 @@ fn rejected_change_keeps_the_time_of_the_route() {
     core.apply(tick, Timestamp::default());
 
     let points = vec![TaskPoint::new(0, NavigationTarget::Task)];
-    for command in [
-        TaskCommand::Select { id: 9 },
-        TaskCommand::SetPoints { points },
-    ] {
+    for command in [TaskCommand::Select { id: 9 }, edit(points)] {
         let change = ChangeTask(command);
         assert_err!(core.apply(change, Timestamp::default()).response);
         assert_some_eq!(changed_at(&mut core), 1_000);
@@ -605,10 +603,7 @@ fn new_points_replace_the_route() {
     let added = TaskPoint::new(7, waypoint("Added"));
     let mut points = points(&mut core, &[2, 0]);
     points.insert(1, added);
-    let set_points = TaskCommand::SetPoints {
-        points: points.clone(),
-    };
-    change(&mut core, set_points);
+    change(&mut core, edit(points.clone()));
     let task = task(&mut core);
     assert_eq!(task.route.points, points);
     assert_eq!(task.route.next_id, 8);
@@ -636,7 +631,7 @@ fn new_points_keep_the_next_id_above_the_removed_points() {
 }
 
 #[test]
-fn an_invalid_point_rejects_all_new_points() {
+fn an_invalid_point_rejects_all_new_points_and_rules() {
     let mut core = route();
     let before = task(&mut core);
     let traffic = NavigationTarget::Traffic {
@@ -656,7 +651,11 @@ fn an_invalid_point_rejects_all_new_points() {
     for (id, target) in invalid {
         let mut points = points(&mut core, &[1, 0]);
         points.push(TaskPoint::new(id, target));
-        let change = ChangeTask(TaskCommand::SetPoints { points });
+        let rules = TaskRules {
+            rule_set: RuleSet::Aat,
+            ..Default::default()
+        };
+        let change = ChangeTask(TaskCommand::Edit { points, rules });
         assert_err!(core.apply(change, Timestamp::default()).response);
         assert_eq!(task(&mut core), before, "{id}");
     }
@@ -676,7 +675,7 @@ fn change_without_a_device_clock_removes_the_old_time() {
 }
 
 #[test]
-fn a_change_of_only_a_zone_keeps_the_time_the_progress_and_the_target() {
+fn a_change_of_only_the_zones_or_the_rules_keeps_the_time_the_progress_and_the_target() {
     let mut core = Core::new(SettingsSnapshot::default());
     let route = Task {
         changed_at: Some(UtcInstant::from_unix_milliseconds(500)),
@@ -694,25 +693,41 @@ fn a_change_of_only_a_zone_keeps_the_time_the_progress_and_the_target() {
     assert_none!(before.target);
 
     let mut with_zone = before.clone();
-    with_zone.route.points[1].zone = Some(RuleSetZones::RACING.finish);
-    for expected in [with_zone, before] {
-        let points = expected.route.points.clone();
-        let command = ChangeTask(TaskCommand::SetPoints { points });
+    with_zone.route.points[1].zone = Some(RuleSet::Racing.zones().finish);
+    let mut with_rules = before.clone();
+    with_rules.route.rules.rule_set = RuleSet::Aat;
+    with_rules.zones = RuleSet::Aat.zones();
+    for expected in [with_zone, with_rules, before] {
+        let Task { points, rules, .. } = expected.route.clone();
+        let command = ChangeTask(TaskCommand::Edit { points, rules });
         let update = core.apply(command, Timestamp::from_millis(5000));
         assert_ok!(update.response);
         assert_some_eq!(emitted_task(update), expected);
+        // Without a change, the core does not publish the task again.
+        assert_none!(emitted_task(core.apply(Tick, Timestamp::from_millis(5000))));
     }
+}
+
+#[test]
+fn an_empty_task_has_rules() {
+    let mut core = Core::new(SettingsSnapshot::default());
+    let rules = TaskRules {
+        rule_set: RuleSet::Dmst,
+        ..Default::default()
+    };
+    let points = Vec::new();
+    change(&mut core, TaskCommand::Edit { points, rules });
+    let task = task(&mut core);
+    assert_eq!(task.route.rules, rules);
+    assert_eq!(task.zones, RuleSet::Dmst.zones());
 }
 
 #[test]
 fn a_new_order_keeps_the_zones_of_the_points() {
     let mut core = route();
     let mut points = points(&mut core, &[2, 0, 1]);
-    points[1].zone = Some(RuleSetZones::RACING.finish);
-    let command = TaskCommand::SetPoints {
-        points: points.clone(),
-    };
-    change(&mut core, command);
+    points[1].zone = Some(RuleSet::Racing.zones().finish);
+    change(&mut core, edit(points.clone()));
     assert_eq!(task(&mut core).route.points, points);
 }
 
@@ -728,7 +743,7 @@ fn restoring_a_route_targets_its_start() {
             route,
             target: Some(0),
             progress: TaskProgress::default(),
-            zones: RuleSetZones::RACING,
+            zones: RuleSet::Racing.zones(),
         }
     );
 }
@@ -753,6 +768,7 @@ fn restoring_a_route_skips_invalid_points_and_corrects_the_next_id() {
     let mut core = Core::new(SettingsSnapshot::default());
     let restore = RestoreTask(Task {
         points,
+        rules: TaskRules::default(),
         next_id: 0,
         changed_at: Some(UtcInstant::from_unix_milliseconds(1_000)),
     });
@@ -762,6 +778,7 @@ fn restoring_a_route_skips_invalid_points_and_corrects_the_next_id() {
         route,
         Task {
             points: vec![point(4, waypoint("Start")), point(2, waypoint("Finish"))],
+            rules: TaskRules::default(),
             next_id: 5,
             changed_at: Some(UtcInstant::from_unix_milliseconds(1_000)),
         }
@@ -864,7 +881,7 @@ fn an_undo_that_brings_back_all_points_starts_task_navigation() {
     let points = task(&mut core).route.points;
     set_points(&mut core, &[]);
     assert_none!(navigation_target(&mut core));
-    change(&mut core, TaskCommand::SetPoints { points });
+    change(&mut core, edit(points));
     assert_some_eq!(navigation_target(&mut core), NavigationTarget::Task);
 }
 
@@ -876,7 +893,7 @@ fn points_that_are_all_reached_do_not_start_task_navigation() {
     }
     let points = task(&mut core).route.points;
     set_points(&mut core, &[]);
-    change(&mut core, TaskCommand::SetPoints { points });
+    change(&mut core, edit(points));
     assert_none!(task(&mut core).target);
     assert_none!(navigation_target(&mut core));
 }

@@ -3,7 +3,7 @@ use super::support::*;
 use crate::{
     ChangeAircraft, ChangePilot, InternalGps, NavigationElevation, NavigationTarget, PilotChange,
     PinTarget, PinnedTargetElevation, RestoreValuesOfTheDay, SelectAircraft, SetNavigationTarget,
-    StartNewFlight, TaskCommand, TaskPoint, TaskPointElevation,
+    StartNewFlight, TaskCommand, TaskPoint, TaskPointElevation, TaskRules,
 };
 use approx::assert_abs_diff_eq;
 use claims::{assert_none, assert_ok, assert_some, assert_some_eq};
@@ -243,7 +243,8 @@ fn free_point_has_an_arrival_height_with_its_first_elevation() {
             .response
     );
     let points = vec![free_point(0, 50.1), free_point(1, 50.2)];
-    let set_points = TaskCommand::SetPoints { points };
+    let rules = TaskRules::default();
+    let set_points = TaskCommand::Edit { points, rules };
     assert_ok!(core.apply(ChangeTask(set_points), at(0)).response);
     let select = |id| ChangeTask(TaskCommand::Select { id });
     assert_ok!(core.apply(select(0), at(0)).response);
@@ -269,7 +270,8 @@ fn free_point_has_an_arrival_height_with_its_first_elevation() {
     assert_eq!(later.effects, []);
     // The undo steps of the task editor can have a point from before its elevation.
     let points = vec![free_point(1, 50.2), free_point(0, 50.1)];
-    let set_points = TaskCommand::SetPoints { points };
+    let rules = TaskRules::default();
+    let set_points = TaskCommand::Edit { points, rules };
     assert_ok!(core.apply(ChangeTask(set_points), at(0)).response);
     assert_ok!(core.apply(select(0), at(0)).response);
     assert_some_eq!(task_margin(&core), waypoint_margin - 100.);
@@ -291,7 +293,8 @@ fn core_with_task() -> Core {
         longitude_degrees: 6.,
     };
     let points = vec![TaskPoint::new(0, home), TaskPoint::new(1, finish)];
-    let set_points = TaskCommand::SetPoints { points };
+    let rules = TaskRules::default();
+    let set_points = TaskCommand::Edit { points, rules };
     assert_ok!(core.apply(ChangeTask(set_points), at(0)).response);
     core
 }

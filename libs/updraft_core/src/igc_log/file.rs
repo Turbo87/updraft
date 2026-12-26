@@ -759,6 +759,7 @@ mod tests {
         };
         Task {
             points: (0..count).map(point).collect(),
+            rules: Default::default(),
             next_id: count,
             changed_at: Some(UTC),
         }

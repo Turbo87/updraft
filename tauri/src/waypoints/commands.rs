@@ -120,10 +120,10 @@ impl WaypointCommandState {
         selected: PickedFileBytes,
         modes: &AllModes<'_>,
     ) -> Result<(), WaypointCommandError> {
-        let _guard = self
-            .mutation
-            .try_lock()
-            .map_err(|_| WaypointCommandError::Busy)?;
+        let _guard = self.mutation.try_lock().map_err(|_| {
+            tracing::warn!("Rejected a waypoint import because another change is active");
+            WaypointCommandError::Busy
+        })?;
         let storage = self.storage.clone();
         let name = selected
             .display_name

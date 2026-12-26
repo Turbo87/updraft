@@ -410,6 +410,9 @@ async fn concurrent_airspace_mutation_returns_busy() {
         };
         assert_eq!(error, expected);
     }
+    let logs = tracing_test::internal::global_buf().lock().unwrap().clone();
+    let logs = String::from_utf8_lossy(&logs);
+    assert!(logs.contains("Rejected an airspace import because another change is active"));
 }
 
 #[tokio::test(flavor = "multi_thread")]

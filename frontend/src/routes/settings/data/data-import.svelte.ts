@@ -40,9 +40,9 @@ export class DataImport {
   async #discardSelection(selection: SelectedDataFile) {
     try {
       await this.context().importer.discardDataFile(selection.selectionId);
-    } catch (error) {
-      if (this.#disposed) console.warn('Could not discard selected data file.', error);
-      else this.error = m.data_cancel_failed();
+    } catch {
+      // The command logs its failure. A closed page cannot show the message.
+      if (!this.#disposed) this.error = m.data_cancel_failed();
     }
   }
 

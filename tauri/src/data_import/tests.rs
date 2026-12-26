@@ -30,6 +30,13 @@ fn driver() -> DriverHandle {
     )
 }
 
+/// Checks the log of all tests, because commands run outside the span of their test.
+fn assert_logged(message: &str) {
+    let logs = tracing_test::internal::global_buf().lock().unwrap().clone();
+    let logs = String::from_utf8_lossy(&logs);
+    assert!(logs.contains(message), "`{message}` should be in the log");
+}
+
 fn app(directory: &std::path::Path, name: &str, handle: DriverHandle) -> tauri::App<MockRuntime> {
     let picker = Picker(Arc::new(Mutex::new(Ok(Some(PickedFileBytes {
         display_name: Some(name.into()),
@@ -108,6 +115,7 @@ async fn stale_requests_cannot_import_or_discard_a_new_selection() {
         invoke(&app, "import_data_file", new),
         Err(json!({"kind":"noSelection"}))
     );
+    assert_logged("Rejected an import because the selected data file is gone");
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -185,6 +193,9 @@ async fn selection_rejects_missing_names_and_unsupported_extensions() {
         assert_none!(selection.as_ref().map(|s| &s.info.selection_id));
         assert_eq!(assert_ok!(std::fs::read_dir(dir.path())).count(), 0);
     }
+    assert_logged("Rejected a data file without a name");
+    assert_logged(r#"Rejected a data file with an unsupported type name="data""#);
+    assert_logged(r#"Rejected a data file with an unsupported type name="data.mbtiles""#);
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -202,6 +213,7 @@ async fn concurrent_requests_return_busy_without_consuming_the_selection() {
         selection.as_ref().unwrap().info.selection_id,
         selected["selectionId"]
     );
+    assert_logged("Rejected a data file command because another one is active");
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -228,8 +240,7 @@ async fn read_failure_discards_the_selection_and_preserves_installed_data() {
         Err(json!({"kind":"noSelection"}))
     );
     assert_eq!(assert_ok!(storage.load()), original);
-    let logs = tracing_test::internal::global_buf().lock().unwrap().clone();
-    assert!(String::from_utf8_lossy(&logs).contains("Could not select data file"));
+    assert_logged("Could not select data file");
 }
 
 #[tokio::test(flavor = "multi_thread")]

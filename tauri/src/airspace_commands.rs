@@ -43,10 +43,10 @@ impl AirspaceCommandState {
         selected: PickedFileBytes,
         modes: &AllModes<'_>,
     ) -> Result<(), AirspaceCommandError> {
-        let _guard = self
-            .mutation
-            .try_lock()
-            .map_err(|_| AirspaceCommandError::Busy)?;
+        let _guard = self.mutation.try_lock().map_err(|_| {
+            tracing::warn!("Rejected an airspace import because another change is active");
+            AirspaceCommandError::Busy
+        })?;
         let storage = self.storage.clone();
         let source_name = selected
             .display_name

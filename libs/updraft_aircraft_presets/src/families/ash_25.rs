@@ -41,9 +41,12 @@ use crate::{
 /// diagram of an ASH 25 with 25 m. The other variants with this span have the
 /// same wing. No available source gives a polar with winglets, so the
 /// configuration with 26 m has the same polar.
+///
+/// The first point is at 95 km/h, close to the best glide ratio of the diagram,
+/// which is about 54. With a point at 90 km/h, the calculated ratio is only 53.
 const POLAR: Polar = Polar::from_points(
     [
-        (kmh(90.), mps(0.47)),
+        (kmh(95.), mps(0.49)),
         (kmh(130.), mps(0.82)),
         (kmh(170.), mps(1.48)),
     ],

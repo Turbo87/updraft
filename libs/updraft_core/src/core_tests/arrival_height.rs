@@ -1,9 +1,9 @@
 use super::super::*;
 use super::support::*;
 use crate::{
-    ChangeAircraft, ChangePilot, InternalGps, NavigationTarget, PilotChange, PinTarget,
-    RestoreValuesOfTheDay, SelectAircraft, SetNavigationTarget, StartNewFlight, TaskCommand,
-    TaskPoint, TaskPointElevation,
+    ChangeAircraft, ChangePilot, InternalGps, NavigationElevation, NavigationTarget, PilotChange,
+    PinTarget, PinnedTargetElevation, RestoreValuesOfTheDay, SelectAircraft, SetNavigationTarget,
+    StartNewFlight, TaskCommand, TaskPoint, TaskPointElevation,
 };
 use claims::{assert_none, assert_ok, assert_some, assert_some_eq};
 use serde_json::{Value, json};
@@ -278,4 +278,52 @@ fn free_point_has_an_arrival_height_with_its_first_elevation() {
 
     assert_ok!(core.apply(select(1), at(0)).response);
     assert_none!(task_margin(&core));
+}
+
+/// Returns a core that flies to a task point and has a pin at the same waypoint, with an elevation
+/// of 0 m.
+fn core_with_task() -> Core {
+    let mut core = core();
+    let home = assert_some!(core.navigation_target.clone());
+    let finish = NavigationTarget::MapPosition {
+        latitude_degrees: 50.2,
+        longitude_degrees: 6.,
+    };
+    let points = vec![TaskPoint::new(0, home), TaskPoint::new(1, finish)];
+    let set_points = TaskCommand::SetPoints { points };
+    assert_ok!(core.apply(ChangeTask(set_points), at(0)).response);
+    core
+}
+
+/// Reports the terrain elevation at the waypoint for each of its uses.
+fn set_waypoint_terrain(core: &mut Core, meters: Option<f64>) {
+    let position = crate::LatLon {
+        latitude_degrees: 50.1,
+        longitude_degrees: 6.,
+    };
+    core.apply(NavigationElevation { position, meters }, at(0));
+    let pin = PinnedTargetElevation {
+        id: 0,
+        position,
+        meters,
+    };
+    core.apply(pin, at(0));
+    let point = TaskPointElevation {
+        id: 0,
+        position,
+        meters,
+    };
+    core.apply(point, at(0));
+}
+
+#[test]
+fn waypoint_targets_ignore_the_terrain_elevation() {
+    let mut core = core_with_task();
+    let margin = arrival_margin(&core);
+
+    set_waypoint_terrain(&mut core, Some(100.));
+
+    assert_eq!(arrival_margin(&core), margin);
+    let task = assert_some!(core.task_navigation().arrival);
+    assert_eq!(task.margin_meters, margin);
 }

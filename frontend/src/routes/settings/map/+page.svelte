@@ -27,6 +27,8 @@
     ownshipDeadReckoning={settings.current.ownshipDeadReckoning}
     setOwnshipDeadReckoning={(enabled) =>
       client.changeSetting({ type: 'ownshipDeadReckoning', enabled })}
+    distanceCircles={settings.current.distanceCircles}
+    setDistanceCircles={(enabled) => client.changeSetting({ type: 'distanceCircles', enabled })}
     weatherBackgroundLoading={settings.current.weatherBackgroundLoading}
     setWeatherBackgroundLoading={(enabled) =>
       client.changeSetting({ type: 'weatherBackgroundLoading', enabled })}

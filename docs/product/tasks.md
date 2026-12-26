@@ -41,9 +41,10 @@ The sheet has the same [heights](map-inspector.md#sheet-heights) as the map insp
 or at the lowest height when it opens in the [add mode](#add-mode). In landscape, the sheet is a panel on
 the left.
 
-The editor hides the infoboxes, the target bar, the pinned targets, and the map controls of the Flight
-View. It also hides the bar of a [replay](replay.md), which plays on. The flight data on the map stays
-visible, such as the ownship, traffic, airspaces, and warnings. A tap on the map does not open the map
+The editor hides the infoboxes, the target bar, the pinned targets, the map controls, and the
+[distance circles](flight-view.md#distance-circles) of the Flight View. It also hides the bar of a
+[replay](replay.md), which plays on. The flight data on the map stays visible, such as the ownship,
+traffic, airspaces, and warnings. A tap on the map does not open the map
 inspector.
 
 ### Add mode

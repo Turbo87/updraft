@@ -44,8 +44,8 @@
     /** A sheet covers a part of the map, so the map has no space for the water dump. */
     sheetOpen?: boolean;
     /**
-     * The task editor is the open sheet. The map then has the labels of the task, and a tap on it must
-     * not open the map inspector.
+     * The task editor is the open sheet. The map then has the labels of the task and no distance circles,
+     * and a tap on it must not open the map inspector.
      */
     taskEditorOpen?: boolean;
     /** Whether no page, no sheet, and no weather view covers the Flight View. */

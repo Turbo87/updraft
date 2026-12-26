@@ -66,7 +66,7 @@ is delivered.
 - [Goto navigation](product/navigation.md) defines primary targets, guidance,
   traffic loss, and saved-target recovery.
 - [Flight View](product/flight-view.md) defines the map session, position follow
-  mode, the infoboxes, and the control sheets.
+  mode, the distance circles, the infoboxes, and the control sheets.
 - [Map inspector](product/map-inspector.md) defines the sheet for a selected map position,
   its results, and its effect on the camera.
 

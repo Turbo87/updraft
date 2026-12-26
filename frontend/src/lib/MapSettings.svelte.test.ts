@@ -18,6 +18,8 @@ function props(overrides: Partial<ComponentProps<typeof MapSettings>> = {}) {
     setTrailDriftCompensation: vi.fn(),
     ownshipDeadReckoning: true,
     setOwnshipDeadReckoning: vi.fn(),
+    distanceCircles: true,
+    setDistanceCircles: vi.fn(),
     weatherBackgroundLoading: true,
     setWeatherBackgroundLoading: vi.fn(),
     ...overrides,
@@ -172,6 +174,30 @@ it('turns ownship dead reckoning off and restores the published value after fail
   await expect.element(disabled).toBeChecked();
   await enabled.click();
   expect(setOwnshipDeadReckoning).toHaveBeenLastCalledWith(true);
+});
+
+it('turns the distance circles off and restores the published value after failure', async () => {
+  let setDistanceCircles = vi.fn().mockRejectedValueOnce(new Error('driver stopped'));
+  let screen = await render(MapSettings, props({ setDistanceCircles }));
+  let group = page.getByRole('group', { name: 'Distance circles' });
+  let enabled = group.getByRole('radio', { name: 'Enabled' });
+  let disabled = group.getByRole('radio', { name: 'Disabled' });
+  await expect.element(enabled).toBeChecked();
+
+  await disabled.click();
+
+  await expect
+    .element(page.getByRole('alert'))
+    .toHaveTextContent('Could not change the distance circles.');
+  await expect.element(enabled).toBeChecked();
+  expect(setDistanceCircles).toHaveBeenCalledExactlyOnceWith(false);
+
+  setDistanceCircles.mockResolvedValue(undefined);
+  await disabled.click();
+  await screen.rerender({ distanceCircles: false });
+  await expect.element(disabled).toBeChecked();
+  await enabled.click();
+  expect(setDistanceCircles).toHaveBeenLastCalledWith(true);
 });
 
 it('turns background loading of weather images off and restores the published value after failure', async () => {

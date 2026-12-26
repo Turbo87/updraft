@@ -400,3 +400,12 @@ it('has only "Stop task" below a task with one point', async () => {
     await expect.element(sheet.getByRole('button', { name })).not.toBeInTheDocument();
   }
 });
+
+it('shows a failure to load the waypoints with a retry', async () => {
+  let onRetryWaypoints = vi.fn<() => void>();
+  await renderSheet({ ...taskFixture([]), onRetryWaypoints });
+
+  await expect.element(sheet.getByRole('alert')).toHaveTextContent('Could not load waypoints.');
+  await sheet.getByRole('button', { name: 'Retry' }).click();
+  expect(onRetryWaypoints).toHaveBeenCalledOnce();
+});

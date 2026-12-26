@@ -7,6 +7,9 @@ Updraft is a cross-platform soaring flight computer. This glossary defines the p
 **AAT**:
 Assigned Area Task (competition task type with area turnpoints).
 
+**Add mode**:
+the mode of the task editor in which each tap on a waypoint on the map adds a point to the task.
+
 **AGL**:
 height Above Ground Level.
 

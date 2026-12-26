@@ -1,13 +1,14 @@
 <!--
 @component
 The buttons of the task editor on the map area that the sheet does not cover: "Show the whole task" at
-the left, and undo and redo at the right. A short message between them names each change of the task.
+the left, and undo and redo at the right. A short message between them names each change of the task,
+and a hint shows while there is no message.
 -->
 
 <script lang="ts">
   import type { TaskChange, TaskEditor } from '#lib/stores/task-editor.svelte.js';
 
-  import { untrack } from 'svelte';
+  import { onDestroy, untrack } from 'svelte';
 
   import MapOverlayControl from '#lib/MapOverlayControl.svelte';
   import { m } from '#lib/paraglide/messages.js';
@@ -21,11 +22,13 @@ the left, and undo and redo at the right. A short message between them names eac
     /** Whether the sheet covers the map. The message of a change from this time shows afterwards. */
     hidden?: boolean;
     taskEditor: TaskEditor;
+    /** Tells what a tap on the map does, or `undefined` for no hint. With it, an added point has no message. */
+    hint?: string;
     /** Shows the complete task on the map. Without it, the button is not visible. */
     onShowAll?: () => void;
   };
 
-  let { covered, hidden = false, taskEditor, onShowAll }: Props = $props();
+  let { covered, hidden = false, taskEditor, hint, onShowAll }: Props = $props();
 
   /** The time for which a message shows, in milliseconds. */
   const MESSAGE_TIME = 3000;
@@ -40,14 +43,27 @@ the left, and undo and redo at the right. A short message between them names eac
     stop: m.task_all_points_removed,
   };
 
+  let message = $state.raw<{ text: string } | null>(null);
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  onDestroy(() => clearTimeout(timer));
+
+  /** Shows a message for 3 seconds. It replaces the hint and the previous message. */
+  export function showMessage(text: string): void {
+    message = { text };
+    clearTimeout(timer);
+    timer = setTimeout(() => (message = null), MESSAGE_TIME);
+  }
+
   /** A change from before this component. It has no message. */
-  const earlierChange = untrack(() => taskEditor.lastChange);
-  let message = $state('');
+  let handledChange = untrack(() => taskEditor.lastChange);
   $effect(() => {
     let { lastChange } = taskEditor;
-    message = lastChange && lastChange !== earlierChange ? changeText(lastChange) : '';
-    let timer = setTimeout(() => (message = ''), MESSAGE_TIME);
-    return () => clearTimeout(timer);
+    if (lastChange === handledChange) return;
+    handledChange = lastChange;
+    // The map shows a new point already, and a message for each tap would always cover the hint.
+    let isTap = lastChange?.change === 'add' && lastChange.by === 'edit';
+    if (lastChange && !(isTap && untrack(() => hint))) showMessage(changeText(lastChange));
+    else message = null;
   });
 
   function changeText({ change, by }: NonNullable<TaskEditor['lastChange']>): string {
@@ -74,8 +90,9 @@ the left, and undo and redo at the right. A short message between them names eac
   <!-- Screen readers announce a message reliably only when its region exists before it. -->
   <p role="status">
     <!-- They also announce a message with the same text only when its element is new. -->
-    {#key taskEditor.lastChange}
-      {#if message}<span>{message}</span>{/if}
+    {#key message}
+      {#if message}<span>{message.text}</span>
+      {:else if hint}<span class="hint">{hint}</span>{/if}
     {/key}
   </p>
   <div class="side">
@@ -137,5 +154,12 @@ the left, and undo and redo at the right. A short message between them names eac
     text-align: center;
     text-wrap: balance;
     overflow-wrap: anywhere;
+    /* A tap on the text must not change the task below it. */
+    pointer-events: auto;
+  }
+
+  .hint {
+    background: var(--color-action-primary-surface);
+    color: var(--color-action-primary-text);
   }
 </style>

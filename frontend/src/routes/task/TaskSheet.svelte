@@ -21,6 +21,7 @@ the order, and stop the task.
   import FailureNotice from './FailureNotice.svelte';
   import HistoryButtons from './HistoryButtons.svelte';
   import PointList from './PointList.svelte';
+  import WaypointFailure from './WaypointFailure.svelte';
 
   type Props = {
     /** The task that the core published last. */
@@ -34,6 +35,8 @@ the order, and stop the task.
     onSave?: () => void;
     /** See `FailureNotice`. */
     saving?: boolean;
+    /** Loads the waypoints again after a failure, or `undefined` without a failure. */
+    onRetryWaypoints?: () => void;
     /** The action bar. For fewer than two points, it needs a button that adds a point. */
     actions: Snippet;
     size: SheetSize;
@@ -60,6 +63,7 @@ the order, and stop the task.
     replaying,
     onSave,
     saving,
+    onRetryWaypoints,
     actions,
     size = $bindable(),
     showsHistory = false,
@@ -104,6 +108,7 @@ the order, and stop the task.
   {/snippet}
 
   <FailureNotice rejected={taskEditor.failed} {onSave} {saving} />
+  {#if onRetryWaypoints}<WaypointFailure onRetry={onRetryWaypoints} />{/if}
   {#if replaying}<div class="replay"><ReplayTaskNotice /></div>{/if}
   <PointList
     {taskEditor}

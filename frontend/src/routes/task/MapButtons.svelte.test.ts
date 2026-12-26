@@ -117,3 +117,39 @@ it('names a change from the time when the sheet covered the map', async () => {
   await rerender({ hidden: false });
   await expect.element(message).toHaveTextContent('Point added');
 });
+
+it('shows the hint whenever there is no message, but no message for a new point', async () => {
+  let { taskEditor } = taskFixture([AACHEN]);
+  let { component, rerender } = await render(MapButtons, { covered, taskEditor, hint: 'Tap here' });
+  await expect.element(message).toHaveTextContent('Tap here');
+
+  taskEditor.add(MARBURG);
+  await tick();
+  expect(message.element()).toHaveTextContent('Tap here');
+  taskEditor.undo();
+  await expect.element(message).toHaveTextContent('Undone: Point added');
+  // The hint is more important than the message of an earlier change.
+  taskEditor.add(PADERBORN);
+  await expect.element(message).toHaveTextContent('Tap here');
+
+  component.showMessage('No waypoint here');
+  await expect.element(message).toHaveTextContent('No waypoint here');
+  vi.advanceTimersByTime(3000);
+  await expect.element(message).toHaveTextContent('Tap here');
+
+  taskEditor.close();
+  await rerender({ hint: undefined });
+  await expect.element(message).toHaveTextContent('Task closed');
+  vi.advanceTimersByTime(3000);
+  await expect.element(message).toHaveTextContent('');
+});
+
+it('keeps a tap on the text away from the map', async () => {
+  let { taskEditor } = taskFixture([AACHEN]);
+  let { container } = await render(MapButtons, { covered, taskEditor, hint: 'Tap here' });
+  container.style.pointerEvents = 'none';
+
+  let { x, y, width, height } = message.element().firstElementChild!.getBoundingClientRect();
+  let hit = document.elementFromPoint(x + width / 2, y + height / 2);
+  expect(hit).toBe(message.element().firstElementChild);
+});

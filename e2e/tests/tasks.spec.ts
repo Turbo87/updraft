@@ -47,6 +47,10 @@ for (let viewport of [
       },
     });
     let rows = page.getByRole('list').getByRole('listitem');
+    // The empty task starts in the add mode, and the lowest sheet hides the list.
+    if (viewport.height > viewport.width) {
+      await page.getByRole('button', { name: 'Resize panel' }).dblclick();
+    }
     // The sheet shows all points before the core publishes the first one.
     for (let id of [0, 1, 2]) {
       await page.getByRole('button', { name: 'Add by name' }).click();

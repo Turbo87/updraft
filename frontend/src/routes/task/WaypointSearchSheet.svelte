@@ -19,7 +19,6 @@ that the on-screen keyboard opens with the page.
 
   import { untrack } from 'svelte';
 
-  import Button from '#lib/Button.svelte';
   import { positionCoordinates } from '#lib/map/ownship.js';
   import { routeCoordinates } from '#lib/map/task-route.js';
   import MapSheet from '#lib/MapSheet.svelte';
@@ -32,6 +31,7 @@ that the on-screen keyboard opens with the page.
   import { formatBearing, formatDistance } from '#lib/units.js';
   import WaypointSymbol from '#lib/WaypointSymbol.svelte';
   import { findWaypoints, sortedWaypoints } from './waypoint-search';
+  import WaypointFailure from './WaypointFailure.svelte';
 
   type Props = {
     /** Has the points with the changes that the core has not published yet. */
@@ -150,12 +150,7 @@ that the on-screen keyboard opens with the page.
     <h1>{title}</h1>
     {#if distanceNote}<p>{distanceNote}</p>{/if}
   </div>
-  {#if waypoints === 'failed'}
-    <div class="failure">
-      <p role="alert">{m.waypoint_load_failed()}</p>
-      <Button onclick={onRetry}>{m.retry()}</Button>
-    </div>
-  {/if}
+  {#if waypoints === 'failed'}<WaypointFailure {onRetry} />{/if}
   <!-- Screen readers announce a text reliably only when its region exists before it. -->
   <p class="note" role="status">{emptyNote}</p>
   <ul>
@@ -214,11 +209,7 @@ that the on-screen keyboard opens with the page.
     font: var(--text-caption);
   }
 
-  .failure,
   .note:not(:empty) {
-    display: grid;
-    gap: var(--space-3);
-    justify-items: start;
     padding: var(--space-3) var(--space-4);
   }
 

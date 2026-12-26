@@ -86,6 +86,7 @@ impl Basemaps {
             return response(StatusCode::BAD_REQUEST, Vec::new());
         };
         if generation != self.generation {
+            // For the status 404, MapLibre would request the tiles of the lower levels too.
             return response(StatusCode::NO_CONTENT, Vec::new());
         }
         let Some([z, x, y]) = tile_coordinates(path) else {
@@ -93,7 +94,7 @@ impl Basemaps {
         };
         match self.tile(z, x, y) {
             Ok(Some(data)) => response(StatusCode::OK, data),
-            Ok(None) => response(StatusCode::NO_CONTENT, Vec::new()),
+            Ok(None) => response(StatusCode::NOT_FOUND, Vec::new()),
             Err(error) => {
                 tracing::warn!(?error, path, "Could not read offline basemap tile");
                 response(StatusCode::INTERNAL_SERVER_ERROR, Vec::new())

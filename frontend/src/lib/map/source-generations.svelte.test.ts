@@ -11,7 +11,7 @@ import { MapState } from '#lib/map-state.svelte.js';
 import { settingsFixture } from '#lib/settings.fixture.js';
 import { TrafficStore } from '#lib/stores/traffic.svelte.js';
 import { TrailStore } from '#lib/stores/trail.svelte.js';
-import { MAP_WAIT_TIMEOUT } from './map.fixture';
+import { MAP_WAIT_TIMEOUT, pointTile } from './map.fixture';
 import Map from './Map.svelte';
 
 const transport = vi.hoisted(() => ({ origin: '' }));
@@ -62,12 +62,6 @@ function cameraAndLayers(map: MapLibreMap) {
     pitch: map.getPitch(),
     layers: map.getStyle().layers.map((layer) => layer.id),
   };
-}
-
-function pointTile(id: number): ArrayBuffer {
-  let bytes = Uint8Array.fromHex('1a180a0474657374120b08001801220509802080202880207802');
-  bytes[11] = id;
-  return bytes.buffer;
 }
 
 describe.each(['macos', 'windows'] as const)('%s resource URLs', (os) => {

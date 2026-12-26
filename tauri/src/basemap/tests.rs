@@ -155,7 +155,7 @@ fn marker_cleanup_failure_stops_serving_deleted_tiles_and_allows_retry() {
     assert!(!path.exists());
     std::assert_matches!(basemaps.files[path_id], BasemapSource::Unavailable(_));
     let tile = basemaps.resource_response("1/6/33/20.pbf");
-    assert_eq!(tile.status(), StatusCode::NO_CONTENT);
+    assert_eq!(tile.status(), StatusCode::NOT_FOUND);
     assert_ok!(fs::remove_dir(&marker));
     assert_ok!(basemaps.remove("enroute/Europe/local.mbtiles"));
     assert!(basemaps.files.is_empty());
@@ -254,7 +254,7 @@ fn missing_directory_has_no_tiles() {
     let basemaps = assert_ok!(Basemaps::load(directory.path()));
 
     let response = basemaps.resource_response("0/6/33/20.pbf");
-    assert_eq!(response.status(), StatusCode::NO_CONTENT);
+    assert_eq!(response.status(), StatusCode::NOT_FOUND);
     assert!(response.body().is_empty());
 }
 
@@ -275,7 +275,7 @@ fn serves_the_world_map_below_level_6_without_installed_files() {
     }
     for path in ["3/4/2", "6/33/20"] {
         let response = basemaps.resource_response(&format!("0/{path}.pbf"));
-        assert_eq!(response.status(), StatusCode::NO_CONTENT, "{path}");
+        assert_eq!(response.status(), StatusCode::NOT_FOUND, "{path}");
     }
 }
 
@@ -302,7 +302,7 @@ fn looks_in_later_files_and_serves_both_antimeridian_columns() {
     assert_eq!(basemaps.resource_response("0/6/63/0.pbf").body(), b"east");
     assert_eq!(basemaps.resource_response("0/6/0/63.pbf").body(), b"west");
     let response = basemaps.resource_response("0/6/1/1.pbf");
-    assert_eq!(response.status(), StatusCode::NO_CONTENT);
+    assert_eq!(response.status(), StatusCode::NOT_FOUND);
 }
 
 #[test]
@@ -405,7 +405,7 @@ fn disabled_markers_persist_priority_across_reloads_and_new_files_start_enabled(
     }
     let basemaps = assert_ok!(Basemaps::load(directory.path()));
     let response = basemaps.resource_response("0/6/33/20.pbf");
-    assert_eq!(response.status(), StatusCode::NO_CONTENT);
+    assert_eq!(response.status(), StatusCode::NOT_FOUND);
     assert!(response.body().is_empty());
 }
 

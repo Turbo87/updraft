@@ -28,3 +28,10 @@ export function mapProps(mapState: MapState) {
     testMode: true,
   } satisfies ComponentProps<typeof Map>;
 }
+
+/** Returns a vector tile with one point in its center. The point is in the layer `test`. */
+export function pointTile(id: number): ArrayBuffer {
+  let bytes = Uint8Array.fromHex('1a180a0474657374120b08001801220509802080202880207802');
+  bytes[11] = id;
+  return bytes.buffer;
+}

@@ -119,10 +119,15 @@ The style uses the levels 4 and 5 of the world map and the levels 6 through 10 o
 the Enroute files. The camera cannot zoom out below level 4. MapLibre reuses
 zoom-10 tiles at higher camera zooms.
 
-From level 6, a missing directory, empty directory, or missing tile leaves the
-basemap blank. Flight overlays remain available. Tile read and decompression
-failures produce error responses and warnings instead of ordinary missing-tile
-responses.
+From level 6, a missing tile shows the enlarged tile of the nearest lower level
+that exists. Near an installed file, this can be a tile of the same file. In all
+other areas, it is a tile of the world map. From level 8, the lines of the enlarged
+world map look coarse. In a comparison with the Enroute files, 99% of the borders and
+motorways were less than 400 m from their correct position.
+
+The shell answers a request for a missing tile with the status 404. MapLibre then
+requests the tile of the next lower level, until one exists. Tile read and
+decompression failures produce other error responses and warnings.
 
 The shell serves tiles under `updraft://localhost/basemap/{generation}/{z}/{x}/{y}.pbf`.
 The frontend converts the base URL through Tauri before it appends the tile
@@ -130,8 +135,9 @@ template. Android and Windows use the corresponding HTTP(S) URL with the
 `updraft.localhost` host.
 
 Activation and removal advance the generation. Requests for other generations return no
-content. The frontend replaces the basemap source to discard cached tiles and
-cancel pending requests. It restores the layer order and preserves the camera.
+content (status 204), so MapLibre does not request the lower levels of an old generation.
+The frontend replaces the basemap source to discard cached tiles and cancel pending
+requests. It restores the layer order and preserves the camera.
 
 The About screen credits OpenStreetMap contributors, Enroute Flight Navigation,
 Akaflieg Freiburg, OpenFreeMap, and OpenMapTiles. Zoom limits and attribution

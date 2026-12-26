@@ -57,6 +57,8 @@ export function getBasemapStyle(
     tiles: [`${basemapUrl}/${generation}/{z}/{x}/{y}.pbf`],
     minzoom: 4,
     maxzoom: 10,
+    // For a tile with the status 404, MapLibre enlarges the nearest tile of a lower level.
+    sparse: true,
     attribution:
       '<a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a> | ' +
       '<a href="https://akaflieg-freiburg.github.io/enroute/">Enroute Flight Navigation</a> | ' +

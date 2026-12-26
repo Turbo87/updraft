@@ -68,8 +68,8 @@ fn maps_north_runway_directions() {
         dataset.waypoints()[0].runway_direction
     };
 
-    assert_some_eq!(runway_direction("0,0.0m"), 0);
-    assert_some_eq!(runway_direction("0,"), 0);
+    assert_none!(runway_direction("0,0.0m"));
+    assert_none!(runway_direction("0,"));
     assert_some_eq!(runway_direction("0,800m"), 0);
     assert_some_eq!(runway_direction("360,800m"), 360);
     assert_some_eq!(runway_direction("360,"), 360);

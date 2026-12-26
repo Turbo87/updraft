@@ -14,6 +14,10 @@ pub struct Waypoint {
     pub position: LatLon,
     pub kind: WaypointKind,
     pub elevation: MslAltitude,
+    /// The runway direction in degrees, or `None` if it is unknown.
+    ///
+    /// The directions 0 and 360 both mean north. The direction 0 occurs only with a runway length
+    /// above zero.
     pub runway_direction: Option<u16>,
     pub runway_length: Option<Length>,
     pub runway_width: Option<Length>,
@@ -72,6 +76,16 @@ impl WaypointDataset {
 
 impl From<seeyou_cup::Waypoint> for Waypoint {
     fn from(point: seeyou_cup::Waypoint) -> Self {
+        let runway_length = point
+            .runway_length
+            .map(|value| Length::from_meters(value.to_meters()));
+
+        // Some CUP files contain the direction 0 without a length for an unknown runway.
+        let has_length = runway_length.is_some_and(|length| length > Length::ZERO);
+        let runway_direction = point
+            .runway_direction
+            .filter(|&direction| direction != 0 || has_length);
+
         Self {
             name: point.name,
             frequency: point.frequency,
@@ -79,10 +93,8 @@ impl From<seeyou_cup::Waypoint> for Waypoint {
             position: LatLon::from_degrees(point.latitude, point.longitude),
             kind: point.style,
             elevation: MslAltitude::new(Length::from_meters(point.elevation.to_meters())),
-            runway_direction: point.runway_direction,
-            runway_length: point
-                .runway_length
-                .map(|value| Length::from_meters(value.to_meters())),
+            runway_direction,
+            runway_length,
             runway_width: point
                 .runway_width
                 .map(|value| Length::from_meters(value.to_meters())),

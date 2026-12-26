@@ -29,6 +29,11 @@ The importer retains the name, coordinates, CUP type, MSL elevation, runway
 direction and dimensions, frequency text, and description. It does not import
 tasks, embedded images, or navigation targets.
 
+Some CUP files contain the runway direction 0 and no runway length, or a length
+of zero, when the runway is unknown. The importer ignores this direction, so the
+map symbol and the details show no runway direction. It keeps the direction 0 of
+a runway with a length, and it always keeps the direction 360.
+
 A stored source that cannot be read or parsed appears as unavailable. Other
 sources remain usable.
 

@@ -11,9 +11,9 @@ handle changes the order.
   import type { Leg } from '#lib/task/legs.js';
   import type { WaypointFeature } from '#lib/waypoints.js';
 
-  import { m } from '#lib/paraglide/messages.js';
   import { formatLeg, totalDistance } from '#lib/task/legs.js';
   import { pointRole } from '#lib/task/points.js';
+  import { zoneOf, zoneText } from '#lib/task/zones.js';
   import { freePointPlace, pointName } from './free-point';
   import NextMark from './NextMark.svelte';
   import { PointDrag } from './point-drag.svelte';
@@ -24,7 +24,7 @@ handle changes the order.
     taskEditor: TaskEditor;
     /** The legs between the points of `taskEditor`. */
     legs: Leg[];
-    /** The task that the core published last. It has the next point and the times. */
+    /** The task that the core published last. It has the next point, the times, and the zones. */
     task: PublishedTask;
     /** The waypoints that tell where a free point is. */
     waypoints: WaypointFeature[];
@@ -95,7 +95,7 @@ handle changes the order.
               {#if place}<span class="detail">{place}</span>{/if}
               <span class="detail">
                 {#if point.id === task.target}<NextMark /> ·{/if}
-                {m.task_cylinder({ radius: '500\u00a0m' })}
+                {zoneText(zoneOf(task.zones, index, points.length))}
                 {#if time}· <span class="time">{time}</span>{/if}
               </span>
             </span>

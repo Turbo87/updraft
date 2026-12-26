@@ -1,9 +1,9 @@
 use claims::{assert_err, assert_none, assert_ok, assert_some, assert_some_eq};
 use updraft_core::{
     ChangeTask, Core, Effect, GetNavigationTarget, GetRecentTargets, GetTask, NavigationTarget,
-    PublishedTask, RestoreTask, SetNavigationTarget, SettingsSnapshot, StartNewFlight, Task,
-    TaskCommand, TaskPoint, TaskProgress, TaskTime, Tick, Timestamp, Topic, TrafficTargetId,
-    TrafficTargetIdType, Update, UtcInstant, UtcTick,
+    PublishedTask, RestoreTask, RuleSetZones, SetNavigationTarget, SettingsSnapshot,
+    StartNewFlight, Task, TaskCommand, TaskPoint, TaskProgress, TaskTime, Tick, Timestamp, Topic,
+    TrafficTargetId, TrafficTargetIdType, Update, UtcInstant, UtcTick,
 };
 
 fn waypoint(name: &str) -> NavigationTarget {
@@ -687,6 +687,7 @@ fn restoring_a_route_targets_its_start() {
             route,
             target: Some(0),
             progress: TaskProgress::default(),
+            zones: RuleSetZones::RACING,
         }
     );
 }

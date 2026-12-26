@@ -6,6 +6,7 @@ import { expect } from '@playwright/test';
 
 import { waypointsFixture } from '../../frontend/src/lib/map/waypoint.fixture';
 import { waypointTarget } from '../../frontend/src/lib/navigation-target';
+import { RACING_ZONES } from '../../frontend/src/lib/task/zones.fixture';
 import { pinnedTarget, test } from './app';
 
 const targets = waypointsFixture.features.map((feature) =>
@@ -23,6 +24,7 @@ function task(order: number[], target = order[0] ?? null): PublishedTask {
     nextId: targets.length,
     target,
     progress: { reached: 0, start: null, finish: null },
+    zones: RACING_ZONES,
   };
 }
 
@@ -67,7 +69,7 @@ for (let viewport of [
     await page.waitForFunction(
       () =>
         window.__updraftApp!.mapState.map?.getLayer('task-route-line') &&
-        window.__updraftApp!.mapState.map?.getLayer('task-cylinder-outline'),
+        window.__updraftApp!.mapState.map?.getLayer('task-zone-outline'),
     );
     await rows.nth(2).getByRole('button').click();
     // The details ignore the second tap of a double tap.

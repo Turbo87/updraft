@@ -5,6 +5,7 @@ import type { Topic } from '#lib/protocol/generated/Topic.js';
 
 import { afterEach, expect, it, vi } from 'vitest';
 
+import { RACING_ZONES } from '#lib/task/zones.fixture.js';
 import { NavigationStore } from './navigation.svelte';
 import { TaskEditor } from './task-editor.svelte';
 
@@ -49,6 +50,7 @@ function setup(...ids: number[]) {
         nextId: Math.max(navigation.task.nextId, ...points.map(({ id }) => id + 1)),
         target: null,
         progress: { reached: 0, start: null, finish: null },
+        zones: RACING_ZONES,
       },
     };
     navigation.apply(topic);

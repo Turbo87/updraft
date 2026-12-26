@@ -22,6 +22,7 @@ after the sheet opens. The second tap of a double tap on a row of the list then 
   import { m } from '#lib/paraglide/messages.js';
   import SheetHeader from '#lib/SheetHeader.svelte';
   import { pointRole, pointSymbol } from '#lib/task/points.js';
+  import { zoneOf, zoneText } from '#lib/task/zones.js';
   import FailureNotice from './FailureNotice.svelte';
   import { freePointPlace, pointName } from './free-point';
   import HistoryButtons from './HistoryButtons.svelte';
@@ -97,7 +98,7 @@ after the sheet opens. The second tap of a double tap on a row of the list then 
         {#if place}<p>{place}</p>{/if}
         <p>
           {#if isNext}<NextMark /> ·{/if}
-          {m.task_cylinder({ radius: '500\u00a0m' })}
+          {zoneText(zoneOf(task.zones, index, count))}
         </p>
       </div>
     </SheetHeader>

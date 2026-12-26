@@ -1,3 +1,4 @@
+import type { Position } from 'geojson';
 import type { GeoJSONSource, GeoJSONSourceSpecification, Map as MapLibreMap } from 'maplibre-gl';
 import type { UpdraftClient } from '#lib/client/index.js';
 import type { AirspaceStatus } from '#lib/protocol/generated/AirspaceStatus.js';
@@ -26,6 +27,7 @@ import { EMPTY_DERIVED_INSTRUMENTS } from '#lib/stores/instruments.svelte.js';
 import { SettingsStore } from '#lib/stores/settings.svelte.js';
 import { TrafficStore } from '#lib/stores/traffic.svelte.js';
 import { TrailStore } from '#lib/stores/trail.svelte.js';
+import { RACING_ZONES } from '#lib/task/zones.fixture.js';
 import { trafficRecord, trafficTarget } from '#lib/traffic.fixture.js';
 import { weglideFlight, weglideTrackPoint } from '#lib/weglide.fixture.js';
 import { AIRSPACE_BROWSER_FIXTURE } from './airspace.fixture';
@@ -46,6 +48,7 @@ import { useFakeFrames } from './frames.fixture';
 import { MAP_WAIT_TIMEOUT, mapProps } from './map.fixture';
 import MapComponent from './Map.svelte';
 import { OwnshipLayer } from './ownship-layer';
+import { zoneFeatures } from './task-zones';
 import { trafficFeatureCollection } from './traffic';
 import { pixelsPerMeter, trailColor, trailTranslate } from './trail';
 
@@ -2046,8 +2049,8 @@ it('keeps the order of the flight, target, task, and airspace layers that appear
   let layers = [
     'distance-circles-line',
     'airspace-outline',
-    'task-cylinder-fill',
-    'task-cylinder-outline',
+    'task-zone-fill',
+    'task-zone-outline',
     'task-preview-removed',
     'task-route-line',
     'task-preview-added',
@@ -2083,7 +2086,7 @@ it('keeps the order of the flight, target, task, and airspace layers that appear
   mapState.flightTrack = new FlightTrack(track, 0);
   mapState.showLegDots = true;
   await view.rerender({ navigation });
-  await view.rerender({ taskPoints });
+  await view.rerender({ taskPoints, taskZones: RACING_ZONES });
   await view.rerender({ showTaskLabels: true });
   await view.rerender({
     airspace: {
@@ -2099,6 +2102,24 @@ it('keeps the order of the flight, target, task, and airspace layers that appear
   await vi.waitFor(() => expect(order()).toEqual(weatherLayers), MAP_WAIT_TIMEOUT);
   mapState.weatherImages = undefined;
   await vi.waitFor(() => expect(order()).toEqual(layers), MAP_WAIT_TIMEOUT);
+});
+
+it('draws the zones of the task', async () => {
+  let { map, view } = await renderLoadedMap();
+  let { target } = waypointNavigation('Aachen');
+  let places: Position[] = [
+    [6, 50],
+    [7, 50],
+    [7, 51],
+  ];
+  let taskPoints = places.map(([longitudeDegrees, latitudeDegrees], id) => ({
+    id,
+    target: { ...target, latitudeDegrees, longitudeDegrees },
+  }));
+  await view.rerender({ taskPoints, taskZones: RACING_ZONES });
+
+  let source = await vi.waitUntil(() => map.getSource<GeoJSONSource>('task-zones'));
+  expect(await source.getData()).toEqual(zoneFeatures(taskPoints, RACING_ZONES, null));
 });
 
 it('reports the visible area only in normal mode', async () => {

@@ -37,4 +37,19 @@ PublishedTask {
         start: None,
         finish: None,
     },
+    zones: RuleSetZones {
+        start: Line {
+            length_meters: 20000.0,
+        },
+        turnpoint: Sector {
+            radius_meters: Some(
+                10000.0,
+            ),
+            angle_degrees: 90.0,
+            inner_radius_meters: 500.0,
+        },
+        finish: Cylinder {
+            radius_meters: 5000.0,
+        },
+    },
 }

@@ -117,4 +117,6 @@ pub use navigation::{Navigation, NavigationGuidance, NavigationTarget, RecentTar
 pub use pinned_targets::{PinnedTarget, SavedPinnedTarget};
 
 mod task;
-pub use task::{PublishedTask, Task, TaskCommand, TaskPoint, TaskProgress, TaskTime};
+pub use task::{
+    PublishedTask, RuleSetZones, Task, TaskCommand, TaskPoint, TaskProgress, TaskTime, Zone,
+};

@@ -102,6 +102,7 @@
   <FlightView
     taskSaveFailed={navigation.taskSaveFailed}
     taskPoints={taskEditor.points}
+    taskZones={navigation.task.zones}
     navigation={navigation.current}
     pins={navigation.pins}
     {client}

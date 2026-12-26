@@ -2,7 +2,7 @@ import type { ComponentProps } from 'svelte';
 
 import { createRawSnippet } from 'svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { render } from 'vitest-browser-svelte';
+import { cleanup, render } from 'vitest-browser-svelte';
 import { page, userEvent } from 'vitest/browser';
 
 import '../../app.css';
@@ -45,7 +45,7 @@ it('shows the legs between the points and the total distance', async () => {
   await renderSheet();
 
   await expect.element(sheet.getByText('480 km', { exact: true })).toBeVisible();
-  await expect.element(rows.nth(0)).not.toHaveTextContent('km');
+  await expect.element(rows.nth(0)).not.toHaveTextContent('%');
   await expect.element(rows.nth(1)).toHaveTextContent('185 km · 39 % · 087°');
   await expect.element(rows.nth(2)).toHaveTextContent('90 km · 19 % · 358°');
   await expect.element(rows.nth(3)).toHaveTextContent('205 km · 43 % · 243°');
@@ -56,7 +56,7 @@ it('shows where a free point is', async () => {
 
   await expect.element(rows.nth(1)).toHaveTextContent('Free point');
   await expect.element(rows.nth(1).getByText('17 km · 323° from Marburg Schönstadt')).toBeVisible();
-  await expect.element(rows.nth(1)).toHaveTextContent('Next · Cylinder 500 m');
+  await expect.element(rows.nth(1)).toHaveTextContent('Next · DAeC Keyhole');
 });
 
 it('uses the distance unit and the number format of the settings', async () => {
@@ -67,13 +67,16 @@ it('uses the distance unit and the number format of the settings', async () => {
   let german = page.getByRole('region', { name: 'Aufgabe', exact: true });
   await expect.element(german.getByText('4,6 nm', { exact: true })).toBeVisible();
   await expect.element(german.getByText('4,6 nm · 100 % · 000°')).toBeVisible();
+  // The contest rules use only m and km.
+  await expect.element(german.getByText('Linie 20 km')).toBeVisible();
 });
 
 it('shows no distance before the second point', async () => {
   await renderSheet(taskFixture([AACHEN]));
 
   await expect.element(rows).toHaveTextContent('Aachen Merzbrück');
-  await expect.element(sheet).not.toHaveTextContent('km');
+  await expect.element(sheet).not.toHaveTextContent('%');
+  await expect.element(sheet.getByText(/^[\d.]+ km$/)).not.toBeInTheDocument();
 });
 
 it('shows no share of the total when all points are at the same place', async () => {
@@ -92,14 +95,24 @@ it('marks the next point and shows when the start and the finish were detected',
 
   await expect
     .element(rows.nth(0))
-    .toHaveTextContent('Start Aachen Merzbrück Cylinder 500 m · 10:15:07 UTC');
+    .toHaveTextContent('Start Aachen Merzbrück Line 20 km · 10:15:07 UTC');
   await expect
     .element(rows.nth(1))
-    .toHaveTextContent('Turnpoint 1 Marburg Schönstadt Next · Cylinder 500 m');
+    .toHaveTextContent('Turnpoint 1 Marburg Schönstadt Next · DAeC Keyhole');
   await expect
     .element(rows.nth(2))
-    .toHaveTextContent('Finish Paderborn Haxterberg Cylinder 500 m · 14:02:30 UTC');
+    .toHaveTextContent('Finish Paderborn Haxterberg Cylinder 5 km · 14:02:30 UTC');
   await expect.element(sheet.getByText('Next')).toHaveLength(1);
+});
+
+it('tells that Updraft does not use the zones yet', async () => {
+  let note = sheet.getByText('Updraft does not use the zones yet. A point counts within 500 m.');
+  await renderSheet(taskFixture([AACHEN]));
+  await expect.element(note).toBeVisible();
+
+  await cleanup();
+  await renderSheet(taskFixture([]));
+  await expect.element(note).not.toBeInTheDocument();
 });
 
 it('selects a point with a tap on its row', async () => {

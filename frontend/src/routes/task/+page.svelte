@@ -290,6 +290,10 @@
     return () => (mapState.markedPointId = null);
   });
   $effect(() => {
+    mapState.selectedPointId = selectedId;
+    return () => (mapState.selectedPointId = null);
+  });
+  $effect(() => {
     mapState.previewedPointId = previewed?.id ?? null;
     return () => (mapState.previewedPointId = null);
   });

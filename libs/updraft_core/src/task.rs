@@ -1,7 +1,9 @@
 use crate::{NavigationTarget, Sample, TaskPointElevation, UtcInstant};
 use updraft_geo::LatLon;
 mod cylinder;
+mod zone;
 use serde::{Deserialize, Serialize};
+pub use zone::{RuleSetZones, Zone};
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
@@ -97,6 +99,11 @@ pub struct PublishedTask {
     /// The ID of the point that task navigation guides to.
     pub target: Option<u32>,
     pub progress: TaskProgress,
+    /// The zones of the points by their role.
+    ///
+    /// They have no point IDs, because the task editor also shows points that the core does not know
+    /// yet, for example during a drag.
+    pub zones: RuleSetZones,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
@@ -144,6 +151,7 @@ impl TaskState {
             route: self.route.clone(),
             target: self.target,
             progress: self.progress.clone(),
+            zones: RuleSetZones::RACING,
         }
     }
 
@@ -155,8 +163,12 @@ impl TaskState {
             route,
             target,
             progress,
+            zones,
         } = published;
-        self.route == *route && self.target == *target && self.progress == *progress
+        self.route == *route
+            && self.target == *target
+            && self.progress == *progress
+            && *zones == RuleSetZones::RACING
     }
 
     pub fn route(&self) -> &Task {

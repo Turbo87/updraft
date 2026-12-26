@@ -7,6 +7,7 @@
   import type { PinnedTarget } from '#lib/protocol/generated/PinnedTarget.js';
   import type { PublishedGlidePerformance } from '#lib/protocol/generated/PublishedGlidePerformance.js';
   import type { ReplayStatus } from '#lib/protocol/generated/ReplayStatus.js';
+  import type { RuleSetZones } from '#lib/protocol/generated/RuleSetZones.js';
   import type { Settings } from '#lib/protocol/generated/Settings.js';
   import type { TaskPoint } from '#lib/protocol/generated/TaskPoint.js';
   import type { TrafficRecords } from '#lib/protocol/generated/TrafficRecords.js';
@@ -36,6 +37,8 @@
     pins?: PinnedTarget[];
     /** The points of the task with the changes that the core has not published yet. */
     taskPoints?: TaskPoint[];
+    /** The zones of the points by their role. */
+    taskZones?: RuleSetZones;
     taskSaveFailed?: boolean;
     navigation?: NavigationState | null;
     client: UpdraftClient;
@@ -71,6 +74,7 @@
 
   let {
     taskPoints,
+    taskZones,
     taskSaveFailed = false,
     navigation = null,
     pins = [],
@@ -151,6 +155,7 @@
     >
       <Map
         {taskPoints}
+        {taskZones}
         showTaskLabels={taskEditorOpen}
         {navigation}
         {client}

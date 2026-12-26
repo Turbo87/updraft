@@ -23,6 +23,7 @@ the order, and stop the task.
   import HistoryButtons from './HistoryButtons.svelte';
   import PointList from './PointList.svelte';
   import WaypointFailure from './WaypointFailure.svelte';
+  import ZoneNotice from './ZoneNotice.svelte';
 
   type Props = {
     /** The task that the core published last. */
@@ -114,6 +115,7 @@ the order, and stop the task.
   <FailureNotice rejected={taskEditor.failed} {onSave} {saving} />
   {#if onRetryWaypoints}<WaypointFailure onRetry={onRetryWaypoints} />{/if}
   {#if replaying}<div class="replay"><ReplayTaskNotice /></div>{/if}
+  {#if points.length > 0}<ZoneNotice />{/if}
   <PointList
     {taskEditor}
     {legs}

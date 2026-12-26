@@ -58,6 +58,25 @@ it('has no button while developer mode cannot be disabled', async () => {
     .not.toBeInTheDocument();
 });
 
+it.each(['Log files', 'Debug recordings'])(
+  'shows the link "%s" above all switches',
+  async (name) => {
+    render(DeveloperScreen, {
+      settings: settingsFixture(),
+      ognStatus: null,
+      canDisable: true,
+      changeSetting: async () => {},
+    });
+    let link = page.getByRole('link', { name });
+    await expect.element(link).toBeVisible();
+
+    let position = link
+      .element()
+      .compareDocumentPosition(page.getByRole('switch').first().element());
+    expect(position).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  },
+);
+
 it.each([
   { type: 'debugPanel', name: 'Debug panel' },
   { type: 'tileBoundaries', name: 'Tile boundaries' },

@@ -184,7 +184,8 @@ class UpdraftMobilePlugin(activity: Activity) : Plugin(activity) {
     }
 
     /**
-     * Resolves with the names of the phone, of its GNSS receiver, and of its barometer.
+     * Resolves with the names of the phone, of its GNSS receiver, and of its barometer, and with its
+     * Android version.
      *
      * Rust waits for the answer during the app start, so this must not wait for the pilot.
      */
@@ -201,6 +202,7 @@ class UpdraftMobilePlugin(activity: Activity) : Plugin(activity) {
             JSObject()
                 .put("manufacturer", Build.MANUFACTURER)
                 .put("model", Build.MODEL)
+                .put("androidVersion", Build.VERSION.RELEASE)
                 .put("gnssReceiver", receiver ?: org.json.JSONObject.NULL)
                 .put("barometer", barometer ?: org.json.JSONObject.NULL)
         )

@@ -412,6 +412,9 @@ In release builds, the button **Disable developer mode** at the bottom of this p
 developer mode off, and Updraft then returns to the Main Menu. Other builds do not show the
 button.
 
+The first card of the page links to the [log files](#log-files) and to the
+[debug recordings](#debug-recordings), so that both are on the first screen of a phone.
+
 The page has switches for the [debug panel](flight-view.md#debug-panel) and for the
 [map options](#map-options). They are off by default, and their values are saved across
 restarts. While developer mode is off, these switches have no effect. They keep their
@@ -464,11 +467,31 @@ A request cycle has one request for each [box](traffic.md#ogn-requests), so one 
 page shows one combined state. A cycle fails if one of its requests fails, and the page shows
 the first error. The number of reports is the sum of its requests.
 
+### Log files
+
+Updraft writes one log file for each UTC day and keeps at most seven files. Each start of the
+app writes a line with the version and the commit of the app. On Android, the line also
+has the model and the Android version of the phone.
+
+The page `/log-files` shows one row for each file, newest first, with the day, the date, and
+the size. The day and the date are in UTC, because a new file starts at 00:00 UTC. A note
+gives this time in local time.
+
+A tap on a row shares the file of that day. On Android, it opens the share sheet. On desktop,
+it shows the file in its folder. The file of the current day is also available, although
+Updraft still writes to it.
+
+A log file can contain the connection settings of devices and the approximate position of the
+aircraft. Updraft does not remove them, and the page shows no warning, because a tester sends
+the file directly to the maintainer.
+
+The page has no delete action, because Updraft deletes old files itself. It links back to the
+Developer page.
+
 ### Debug recordings
 
-The Developer page also links to the debug recordings at `/debug-recordings`. That page
-records the data from devices and sensors, and manages the files. It links back to the
-Developer page.
+The page `/debug-recordings` records the data from devices and sensors, and manages the
+files. It links back to the Developer page.
 
 While developer mode is off, no debug recording runs, even if its switch is on. Updraft
 closes the current debug recording when the mode goes off. The switches for the debug
@@ -476,8 +499,8 @@ recording and its [microphone audio](../development/android.md#microphone-audio-
 keep their values. The next unlock therefore starts a new debug recording if its switch is
 on, with the microphone audio if that switch is also on.
 
-While developer mode is off, this page and the Developer page open the Main Menu instead.
-The system Back can otherwise return to them after the mode went off.
+While developer mode is off, this page, the Log files page, and the Developer page open the
+Main Menu instead. The system Back can otherwise return to them after the mode went off.
 
 ## About
 

@@ -4,4 +4,5 @@
   <cache-path name="my_cache_images" path="." />
   <files-path name="recordings" path="../debug-recordings/" />
   <files-path name="igc-logs" path="../no_backup/igc-logs/" />
+  <files-path name="logs" path="../logs/" />
 </paths>

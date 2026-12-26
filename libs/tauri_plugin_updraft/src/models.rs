@@ -144,7 +144,7 @@ pub enum DefaultNetwork {
     },
 }
 
-/// The names of the phone, of its GNSS receiver, and of its barometer.
+/// The names of the phone, of its GNSS receiver, and of its barometer, and its Android version.
 ///
 /// `UpdraftMobilePlugin.phoneInfo()` sends them. A change of the fields must include both files.
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq)]
@@ -152,6 +152,8 @@ pub enum DefaultNetwork {
 pub struct PhoneInfo {
     pub manufacturer: String,
     pub model: String,
+    /// The Android version that the phone shows in its settings, for example `16`.
+    pub android_version: String,
     /// `None` before Android 9, or when the driver of the receiver does not supply its name.
     pub gnss_receiver: Option<String>,
     /// `None` when the phone has no barometer.
@@ -295,7 +297,7 @@ mod tests {
     fn phone_info_can_lack_the_names_of_the_sensors() {
         let phone_info = |receiver: &str, barometer: &str| {
             let payload = format!(
-                r#"{{"manufacturer":"samsung","model":"SM-S911B","gnssReceiver":{receiver},"barometer":{barometer}}}"#
+                r#"{{"manufacturer":"samsung","model":"SM-S911B","androidVersion":"16","gnssReceiver":{receiver},"barometer":{barometer}}}"#
             );
             assert_ok!(InvokeResponseBody::Json(payload).deserialize::<PhoneInfo>())
         };

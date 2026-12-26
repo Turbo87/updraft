@@ -272,6 +272,14 @@ export type DebugRecordingFile = {
   /** Segment names in capture order. Interrupted writes end in .part. */
   audio?: string[];
 };
+/** The log file of the app for one UTC day. */
+export type LogFile = {
+  name: string;
+  /** The start of the UTC day in Unix milliseconds. */
+  date: number;
+  /** The size in bytes. */
+  size: number;
+};
 export type IgcLogStatus = {
   /** The log that the app writes now. The takeoff is in Unix milliseconds. */
   openLog: { takeoff: number } | null;
@@ -591,6 +599,13 @@ export interface UpdraftClient {
    * desktop. Audio requires explicit selection. Rejects for an active recording.
    */
   shareDebugRecording(name: string, includeAudio?: boolean): Promise<void>;
+  /** Lists the log files of the app, newest first. */
+  listLogFiles(): Promise<LogFile[]>;
+  /**
+   * Opens the share sheet on Android or shows the file in the file manager on desktop. This also
+   * works for the file that the app writes now. Rejects for a missing file.
+   */
+  shareLogFile(name: string): Promise<void>;
   /** Writes the text of a map error to the log of the app. */
   logMapError(message: string): Promise<void>;
   /**

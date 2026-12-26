@@ -1,7 +1,8 @@
 use connectivity::NetworkState;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use tauri::Manager;
+use tauri_plugin_updraft::PhoneInfo;
 use tokio::sync::watch;
 use tracing_appender::non_blocking::WorkerGuard;
 use tracing_appender::rolling::Rotation;
@@ -36,6 +37,7 @@ mod internal_gps;
 mod internal_sensors;
 mod ipc;
 mod json_file;
+mod log_files;
 mod modes;
 mod navigation;
 mod nearby_features;
@@ -79,8 +81,8 @@ fn init_tracing<R: tauri::Runtime>(app: &tauri::AppHandle<R>) -> Option<WorkerGu
         Ok(dir) if std::fs::create_dir_all(&dir).is_ok() => {
             let appender = tracing_appender::rolling::RollingFileAppender::builder()
                 .rotation(Rotation::DAILY)
-                .filename_prefix("updraft")
-                .filename_suffix("log")
+                .filename_prefix(log_files::FILE_PREFIX)
+                .filename_suffix(log_files::FILE_SUFFIX)
                 .max_log_files(7)
                 .build(&dir)
                 .expect("failed to initialize rolling file appender");
@@ -103,6 +105,35 @@ fn init_tracing<R: tauri::Runtime>(app: &tauri::AppHandle<R>) -> Option<WorkerGu
     }
 
     guard
+}
+
+/// Logs the version of the app, and on Android the model and the Android version of the phone.
+///
+/// Android can answer late, so the app start does not wait for the line.
+fn log_start<R: tauri::Runtime>(app: &tauri::AppHandle<R>) {
+    let version = app.package_info().version.to_string();
+    #[cfg(target_os = "android")]
+    {
+        use tauri_plugin_updraft::UpdraftMobileExt;
+
+        let app = app.clone();
+        tauri::async_runtime::spawn_blocking(move || {
+            let phone = app.updraft_mobile().phone_info();
+            let phone = phone.inspect_err(|error| {
+                tracing::warn!(%error, "Could not read the names of the phone for the log");
+            });
+            log_versions(&version, phone.ok().as_ref());
+        });
+    }
+    #[cfg(not(target_os = "android"))]
+    log_versions(&version, None);
+}
+
+fn log_versions(version: &str, phone: Option<&PhoneInfo>) {
+    let commit = option_env!("UPDRAFT_COMMIT");
+    let android = phone.map(|phone| &*phone.android_version);
+    let phone = phone.map(|phone| format!("{} {}", phone.manufacturer, phone.model));
+    tracing::info!(version, commit, phone, android, "Updraft started");
 }
 
 /// Asks the platform plugin for a foreground session, prompting for location
@@ -219,8 +250,10 @@ fn manage_state<R: tauri::Runtime>(
     app: &tauri::App<R>,
     config_directory: &Path,
     data_directory: &Path,
+    log_directory: PathBuf,
     network: watch::Sender<NetworkState>,
 ) -> Result<(), Box<dyn std::error::Error>> {
+    app.manage(log_files::LogDirectory(log_directory));
     enroute::set_up(app, data_directory);
 
     let settings_file = settings::SettingsFile::new(config_directory.to_owned());
@@ -421,6 +454,8 @@ pub fn run() {
             ipc::reorder_external_devices,
             ipc::edit_external_device,
             ipc::set_external_device_enabled,
+            log_files::list_log_files,
+            log_files::share_log_file,
             debug_recording::commands::set_debug_audio,
             debug_recording::commands::list_debug_recordings,
             debug_recording::commands::delete_debug_recording,
@@ -449,12 +484,20 @@ pub fn run() {
             if let Some(guard) = init_tracing(app.handle()) {
                 app.manage(guard);
             }
+            log_start(app.handle());
             let network = watch::Sender::new(NetworkState::Unknown);
             #[cfg(target_os = "android")]
             start_network_reports(app.handle().clone(), network.clone());
             let config_directory = app.path().app_config_dir()?;
             let data_directory = app.path().app_data_dir()?;
-            manage_state(app, &config_directory, &data_directory, network)?;
+            let log_directory = app.path().app_log_dir()?;
+            manage_state(
+                app,
+                &config_directory,
+                &data_directory,
+                log_directory,
+                network,
+            )?;
 
             let catalog = app.state::<Arc<enroute::catalog::CatalogService>>();
             let catalog = catalog.inner().clone();
@@ -540,6 +583,34 @@ mod tests {
         assert_eq!(assert_ok!(receiver.try_recv()), 0);
     }
 
+    #[test]
+    #[tracing_test::traced_test]
+    fn the_start_line_has_the_versions_of_the_app_and_of_the_phone() {
+        let phone = PhoneInfo {
+            manufacturer: "samsung".to_owned(),
+            model: "SM-S911B".to_owned(),
+            android_version: "16".to_owned(),
+            gnss_receiver: None,
+            barometer: None,
+        };
+        log_versions("1.2.3", Some(&phone));
+        log_versions("1.2.3", None);
+
+        let commit = option_env!("UPDRAFT_COMMIT");
+        let commit = commit.map_or_else(String::new, |commit| format!(r#" commit="{commit}""#));
+        let app = format!(r#"Updraft started version="1.2.3"{commit}"#);
+        let with_phone = format!(r#"{app} phone="samsung SM-S911B" android="16""#);
+        logs_assert(|lines: &[&str]| {
+            let ends = [with_phone.as_str(), app.as_str()];
+            let matches = lines
+                .iter()
+                .zip(ends)
+                .filter(|(line, end)| line.ends_with(end));
+            let complete = lines.len() == ends.len() && matches.count() == ends.len();
+            complete.then_some(()).ok_or_else(|| format!("{lines:#?}"))
+        });
+    }
+
     /// Lists for each type whether `$app` manages it. The key is the type without module paths.
     macro_rules! managed {
         ($app:expr, $($state:ty),+ $(,)?) => {
@@ -563,6 +634,7 @@ mod tests {
             &app,
             directory.path(),
             &directory.path().join("data"),
+            directory.path().join("logs"),
             watch::Sender::new(NetworkState::Unavailable),
         ));
 
@@ -595,6 +667,7 @@ mod tests {
             &app,
             &directory.path().join("config"),
             &directory.path().join("data"),
+            directory.path().join("logs"),
             watch::Sender::new(NetworkState::Unavailable),
         ));
 
@@ -617,6 +690,7 @@ mod tests {
             flight_recording::FlightRecordingPath,
             igc_log::IgcLogWriter,
             igc_log::commands::IgcLogSubscriptions,
+            log_files::LogDirectory,
             navigation::NavigationFile,
             ogn::flight::WeglideClient,
             ogn::status::OgnSubscriptions,

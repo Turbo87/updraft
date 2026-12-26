@@ -4,6 +4,7 @@ import type { AppState } from '#lib/app-state.svelte';
 import type {
   AirspaceDistance,
   BasemapStatus,
+  LogFile,
   NearbyFeatures,
   PositionInspection,
   TerrainStatus,
@@ -143,6 +144,14 @@ function createApp(page: Page) {
       await this.emitDeveloperMode(true);
       await page.getByRole('link', { name: 'Developer' }).click();
       await page.getByRole('link', { name: 'Debug recordings' }).click();
+    },
+    /** Turns on developer mode and opens the Log files page with `files` from the Main Menu. */
+    async openLogFiles(files: LogFile[]) {
+      await this.open('/menu');
+      await this.emitDeveloperMode(true);
+      await page.evaluate((files) => window.__updraftFake!.setLogFiles(files), files);
+      await page.getByRole('link', { name: 'Developer' }).click();
+      await page.getByRole('link', { name: 'Log files' }).click();
     },
     settingsCommands(): Promise<SettingsCommand[]> {
       return page.evaluate(() => window.__updraftFake!.settingsCommands);

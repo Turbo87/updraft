@@ -70,6 +70,26 @@ The page for the developer tools. It opens only while developer mode is on.
 >
   <div class="cards">
     <Card>
+      <ul>
+        <li>
+          <ListRow
+            href={resolve('/(developer)/log-files')}
+            icon="i-mdi-text-box-outline"
+            label={m.log_files_heading()}
+            size="large"
+          />
+        </li>
+        <li>
+          <ListRow
+            href={resolve('/(developer)/debug-recordings')}
+            icon="i-mdi-bug-outline"
+            label={m.debug_recordings_heading()}
+            size="large"
+          />
+        </li>
+      </ul>
+    </Card>
+    <Card>
       <SwitchRow
         label={m.debug_panel_switch()}
         checked={settings.debugPanel}
@@ -99,14 +119,6 @@ The page for the developer tools. It opens only while developer mode is on.
         <OgnRequests status={ognStatus} />
       </section>
     {/if}
-    <Card>
-      <ListRow
-        href={resolve('/(developer)/debug-recordings')}
-        icon="i-mdi-bug-outline"
-        label={m.debug_recordings_heading()}
-        size="large"
-      />
-    </Card>
     {#if canDisable}
       <div>
         <Button

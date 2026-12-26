@@ -40,6 +40,7 @@ import type {
   EnrouteDownloadSubscription,
   IgcLogStatus,
   IgcLogSubscription,
+  LogFile,
   ManagedFileDetails,
   MapViewport,
   NearbyFeatures,
@@ -422,6 +423,14 @@ export class TauriClient implements UpdraftClient {
 
   shareDebugRecording(name: string, includeAudio = false): Promise<void> {
     return invoke('share_debug_recording', { name, ...(includeAudio && { includeAudio }) });
+  }
+
+  listLogFiles(): Promise<LogFile[]> {
+    return invoke('list_log_files');
+  }
+
+  shareLogFile(name: string): Promise<void> {
+    return invoke('share_log_file', { name });
   }
 
   logMapError(message: string): Promise<void> {

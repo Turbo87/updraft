@@ -374,12 +374,22 @@ it('lists debug recordings and propagates failures', async () => {
   expect(mocks.invoke.mock.calls).toEqual([['list_debug_recordings'], ['list_debug_recordings']]);
 });
 
+it('lists log files and propagates failures', async () => {
+  let client = new TauriClient();
+  let files = [{ name: 'updraft.2026-12-26.log', date: 1_798_243_200_000, size: 3 }];
+  mocks.invoke.mockResolvedValueOnce(files).mockRejectedValueOnce(new Error('list failed'));
+  expect(await client.listLogFiles()).toEqual(files);
+  await expect(client.listLogFiles()).rejects.toThrow('list failed');
+  expect(mocks.invoke.mock.calls).toEqual([['list_log_files'], ['list_log_files']]);
+});
+
 it.each([
   ['deleteDebugRecording', 'delete_debug_recording'],
   ['shareDebugRecording', 'share_debug_recording'],
   ['replayDebugRecording', 'replay_debug_recording'],
   ['deleteIgcLog', 'delete_igc_log'],
   ['replayIgcLog', 'replay_igc_log'],
+  ['shareLogFile', 'share_log_file'],
 ] as const)('forwards %s and propagates failures', async (method, command) => {
   let client = new TauriClient();
   let name = '2026-12-09T14-03-27Z.pcapng.gz';

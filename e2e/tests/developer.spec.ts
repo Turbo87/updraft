@@ -66,6 +66,49 @@ test('follows the status of the OGN requests', async ({ page, app }) => {
   await expect(section).toContainText('No network');
 });
 
+test('lists the log files and shows one in its folder', async ({ page, app }) => {
+  let newer = { name: 'updraft.2026-12-26.log', date: Date.UTC(2026, 11, 26), size: 86_000 };
+  let older = { name: 'updraft.2026-12-25.log', date: Date.UTC(2026, 11, 25), size: 1_240_000 };
+  await page.clock.setFixedTime(Date.UTC(2026, 11, 25, 12));
+  await app.openLogFiles([older]);
+  let rows = page.getByRole('listitem');
+  await expect(rows).toHaveText([/Today/]);
+
+  // The app comes back from the background on the next day.
+  await page.clock.setFixedTime(Date.UTC(2026, 11, 26, 12));
+  await page.evaluate(
+    (files) => {
+      window.__updraftFake!.setLogFiles(files);
+      document.dispatchEvent(new Event('visibilitychange'));
+    },
+    [newer, older],
+  );
+  await expect(rows).toHaveText([/Today/, /Yesterday/]);
+
+  await page.getByRole('button', { name: 'Show in folder Yesterday' }).click();
+  await expect
+    .poll(() => page.evaluate(() => window.__updraftFake!.sharedLogFiles))
+    .toEqual([older.name]);
+
+  await page.getByRole('link', { name: 'Back to the Developer page' }).click();
+  await expect(page.getByRole('link', { name: 'Log files' })).toBeVisible();
+});
+
+test('scrolls the log files below the header in landscape', async ({ page, app }) => {
+  await page.setViewportSize({ width: 740, height: 360 });
+  let days = [26, 25, 24, 23, 22, 21, 20];
+  await app.openLogFiles(
+    days.map((day) => ({
+      name: `updraft.2026-12-${day}.log`,
+      date: Date.UTC(2026, 11, day),
+      size: 86_000,
+    })),
+  );
+  await expect(page.getByRole('listitem')).toHaveCount(days.length);
+
+  expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBe(360);
+});
+
 test('opens the Main Menu instead of the Developer page while developer mode is off', async ({
   page,
   app,

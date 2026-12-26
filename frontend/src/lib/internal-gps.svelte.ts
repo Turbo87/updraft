@@ -17,8 +17,8 @@ export function queryInternalGps(client: UpdraftClient): {
   async function update(): Promise<void> {
     try {
       status = await client.getInternalGpsStatus();
-    } catch (error) {
-      console.error('Failed to query the internal GPS', error);
+    } catch {
+      // The command logs its failure.
     }
   }
 

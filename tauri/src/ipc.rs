@@ -52,7 +52,10 @@ pub fn bonded_bluetooth_devices<R: tauri::Runtime>(
 ) -> Result<BondedBluetoothDevices, BondedBluetoothDevicesCommandError> {
     app.updraft_mobile()
         .bonded_bluetooth_devices()
-        .map_err(|_| BondedBluetoothDevicesCommandError::QueryFailed)
+        .map_err(|error| {
+            tracing::warn!(%error, "Could not query the bonded Bluetooth devices");
+            BondedBluetoothDevicesCommandError::QueryFailed
+        })
 }
 
 #[derive(Debug, Serialize, thiserror::Error)]
@@ -73,9 +76,10 @@ pub enum InternalGpsStatusCommandError {
 pub fn internal_gps_status<R: tauri::Runtime>(
     app: tauri::AppHandle<R>,
 ) -> Result<Option<InternalGpsStatus>, InternalGpsStatusCommandError> {
-    app.updraft_mobile()
-        .internal_gps_status()
-        .map_err(|_| InternalGpsStatusCommandError::QueryFailed)
+    app.updraft_mobile().internal_gps_status().map_err(|error| {
+        tracing::warn!(%error, "Could not query the internal GPS");
+        InternalGpsStatusCommandError::QueryFailed
+    })
 }
 
 /// Ends the app at the pilot's request.

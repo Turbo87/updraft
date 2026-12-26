@@ -66,7 +66,7 @@ function setup(...ids: number[]) {
   /** The sent commands, with the IDs of their points. */
   function sent() {
     return changeTask.mock.calls.map(([command]) =>
-      command.type === 'setPoints' ? command.points.map(({ id }) => id) : command,
+      command.type === 'edit' ? command.points.map(({ id }) => id) : command,
     );
   }
   let shown = () => editor.points.map(({ id }) => id);
@@ -224,7 +224,7 @@ it('moves a point to another place with one command after its previews', () => {
   editor.relocate(point(1), waypoint('Marburg'));
   expect(editor.previewing).toBe(false);
   expect(editor.points).toEqual(moved);
-  expect(changeTask.mock.calls).toEqual([[{ type: 'setPoints', points: moved }]]);
+  expect(changeTask.mock.calls).toEqual([[{ type: 'edit', points: moved }]]);
   expect(editor.lastChange).toEqual({ change: 'relocate', by: 'edit' });
   editor.undo();
   expect(editor.points).toEqual([point(0), point(1), point(2)]);
@@ -258,7 +258,7 @@ it('replaces a waypoint, keeps the ID of its point, and can undo this', () => {
   editor.replace(point(1), waypoint('Marburg'));
   expect(editor.points).toEqual(points);
   expect(editor.lastChange).toEqual({ change: 'replace', by: 'edit' });
-  expect(changeTask).toHaveBeenCalledExactlyOnceWith({ type: 'setPoints', points });
+  expect(changeTask).toHaveBeenCalledExactlyOnceWith({ type: 'edit', points });
 
   editor.undo();
   expect(editor.points).toEqual([point(0), point(1), point(2)]);
@@ -322,7 +322,7 @@ it('removes the zone of a point that gets another role, until an undo', () => {
 
   editor.move(point(1), 0);
   expect(withZone()).toEqual([2, 3]);
-  expect(changeTask.mock.lastCall).toEqual([{ type: 'setPoints', points: editor.points }]);
+  expect(changeTask.mock.lastCall).toEqual([{ type: 'edit', points: editor.points }]);
   editor.undo();
   expect(editor.points).toEqual(points);
   editor.redo();

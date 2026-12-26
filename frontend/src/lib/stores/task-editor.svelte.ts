@@ -290,7 +290,7 @@ export class TaskEditor {
 
   #setPoints(points: TaskPoint[], steps: Steps, nextId = this.#task.nextId): void {
     this.#copy = { points, nextId, steps };
-    this.#send({ type: 'setPoints', points });
+    this.#send({ type: 'edit', points });
   }
 
   #send(command: TaskCommand): void {
@@ -332,7 +332,7 @@ export class TaskEditor {
 
   #isPublished(command: TaskCommand): boolean {
     let { points } = this.navigation.task;
-    if (command.type !== 'setPoints') return true;
+    if (command.type !== 'edit') return true;
     if (command.points.length !== points.length) return false;
     // `targetsMatch()` has a tolerance. A coordinate can get a rounding error on its way through the
     // core, and an exact comparison would then stop the queue.

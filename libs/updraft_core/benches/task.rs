@@ -58,7 +58,7 @@ fn replay(fixes: &[(Timestamp, Fix)], task: bool) -> Core {
             TaskPoint::new(id, target)
         });
         let points = points.collect();
-        let change = ChangeTask(TaskCommand::SetPoints { points });
+        let change = ChangeTask(TaskCommand::Edit { points });
         core.apply(change, start).response.unwrap();
         let select = ChangeTask(TaskCommand::Select { id: 0 });
         core.apply(select, start).response.unwrap();

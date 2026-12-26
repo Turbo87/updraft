@@ -173,7 +173,7 @@ mod tests {
             assert_ok!(invoke(
                 &app,
                 "change_task",
-                json!({"command":{"type":"setPoints","points":points}})
+                json!({"command":{"type":"edit","points":points}})
             )),
             json!(true)
         );
@@ -193,7 +193,7 @@ mod tests {
         zone["r1Meters"] = json!(0.);
         let mut invalid = point(0, "Start");
         invalid["zone"] = zone;
-        let set_points = json!({"command":{"type":"setPoints","points":[invalid]}});
+        let set_points = json!({"command":{"type":"edit","points":[invalid]}});
         claims::assert_err!(invoke(&app, "change_task", set_points));
         assert_eq!(app.state::<Arc<TaskFile>>().load().points.len(), 2);
         claims::assert_some_eq!(
@@ -204,7 +204,7 @@ mod tests {
             assert_ok!(invoke(
                 &app,
                 "change_task",
-                json!({"command":{"type":"setPoints","points":[]}})
+                json!({"command":{"type":"edit","points":[]}})
             )),
             json!(true)
         );
@@ -217,7 +217,7 @@ mod tests {
             assert_ok!(invoke(
                 &app,
                 "change_task",
-                json!({"command":{"type":"setPoints","points":[point(0, "Extra")]}})
+                json!({"command":{"type":"edit","points":[point(0, "Extra")]}})
             )),
             json!(false)
         );
@@ -317,7 +317,7 @@ mod tests {
         file.start(handle.clone(), navigation);
         assert_ok!(
             handle
-                .send(ChangeTask(TaskCommand::SetPoints {
+                .send(ChangeTask(TaskCommand::Edit {
                     points: vec![updraft_core::TaskPoint::new(
                         0,
                         updraft_core::NavigationTarget::Waypoint {

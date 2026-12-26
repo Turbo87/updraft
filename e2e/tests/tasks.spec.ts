@@ -61,7 +61,7 @@ for (let viewport of [
       await expect(rows).toHaveCount(id + 1);
     }
     for (let order of [[0], [0, 1], [0, 1, 2]]) {
-      let command = ['changeTask', { type: 'setPoints', points: points(order) }];
+      let command = ['changeTask', { type: 'edit', points: points(order) }];
       expect((await app.navigationCommands()).slice(order.length - 1)).toEqual([command]);
       await app.emit({ topic: 'task', value: task(order) });
     }
@@ -105,10 +105,10 @@ for (let viewport of [
     await expect(dialog).toBeHidden();
     await expect(rows).toHaveCount(0);
     expect((await app.navigationCommands()).slice(3)).toEqual([
-      ['changeTask', { type: 'setPoints', points: points([0, 2, 1]) }],
+      ['changeTask', { type: 'edit', points: points([0, 2, 1]) }],
       ['changeTask', { type: 'select', id: 2 }],
       ['pinTarget', { type: 'task' }],
-      ['changeTask', { type: 'setPoints', points: [] }],
+      ['changeTask', { type: 'edit', points: [] }],
     ]);
   });
 }

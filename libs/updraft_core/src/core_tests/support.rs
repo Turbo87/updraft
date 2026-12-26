@@ -74,7 +74,7 @@ pub fn add_task_point(core: &mut Core, target: NavigationTarget, at: Timestamp) 
     let id = route.next_id;
     let mut points = route.points.clone();
     points.push(TaskPoint::new(id, target));
-    let change = ChangeTask(TaskCommand::SetPoints { points });
+    let change = ChangeTask(TaskCommand::Edit { points });
     assert_ok!(core.apply(change, at).response);
 }
 

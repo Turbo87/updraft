@@ -79,7 +79,7 @@ pub(super) fn flight() -> Vec<IgcLogWrite> {
         TaskPoint::new(id, target)
     });
     let points = points.into();
-    let change = ChangeTask(TaskCommand::SetPoints { points });
+    let change = ChangeTask(TaskCommand::Edit { points });
     assert_ok!(core.apply(change, Timestamp::default()).response);
     let device = AddExternalDevice::new(ConnectionSpec::tcp("127.0.0.1", 4353));
     let device = core.apply(device, Timestamp::default()).response;

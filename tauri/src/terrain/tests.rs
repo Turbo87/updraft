@@ -1340,7 +1340,7 @@ async fn free_points_keep_the_first_terrain_elevation() {
         TaskPoint::new(id, target)
     };
     let points = vec![free_point(0, 40.), free_point(1, 41.)];
-    let set_points = ChangeTask(TaskCommand::SetPoints { points });
+    let set_points = ChangeTask(TaskCommand::Edit { points });
     assert_ok!(assert_ok!(driver.send(set_points).await));
     assert_eq!(elevations().await, [None, None]);
 
@@ -1454,7 +1454,7 @@ async fn waypoint_targets_at_0_meters_use_the_terrain_while_it_is_active() {
         TaskPoint::new(0, waypoint.clone()),
         TaskPoint::new(1, free_point),
     ];
-    let set_points = ChangeTask(TaskCommand::SetPoints { points });
+    let set_points = ChangeTask(TaskCommand::Edit { points });
     assert_ok!(assert_ok!(driver.send(set_points).await));
     for pin in [waypoint.clone(), NavigationTarget::Task] {
         assert_ok!(assert_ok!(driver.send(PinTarget(pin)).await));

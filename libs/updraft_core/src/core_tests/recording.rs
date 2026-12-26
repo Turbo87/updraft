@@ -475,7 +475,7 @@ fn route_change_after_restore_derives_task_progress_from_restored_and_live_sampl
     core.apply(utc_fix(UTC + 121_000, 50.2), at(2_000));
     let mut points = core.task.route().points.clone();
     points.remove(1);
-    let change = ChangeTask(TaskCommand::SetPoints { points });
+    let change = ChangeTask(TaskCommand::Edit { points });
     assert_ok!(core.apply(change, at(3_000)).response);
     let task = core.task.snapshot();
     insta::assert_debug_snapshot!((task.target, task.progress));

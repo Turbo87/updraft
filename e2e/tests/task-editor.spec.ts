@@ -48,11 +48,11 @@ function approximately(points: TaskPoint[]): unknown[] {
   });
 }
 
-/** Returns the points of each `setPoints` command. */
+/** Returns the points of each `edit` command. */
 async function sentPoints(app: TestApp): Promise<TaskPoint[][]> {
   let commands = await app.navigationCommands();
   return commands.flatMap(([name, command]) =>
-    name === 'changeTask' && command.type === 'setPoints' ? [command.points] : [],
+    name === 'changeTask' && command.type === 'edit' ? [command.points] : [],
   );
 }
 
@@ -410,9 +410,9 @@ for (let { name, viewport, sheetMargin, heightWithKeyboard } of [
       await redo.click();
       await expect(taskSheet(page).getByRole('listitem')).toHaveCount(2);
       expect(await app.navigationCommands()).toEqual([
-        ['changeTask', { type: 'setPoints', points: LARGE_TASK.slice(1) }],
-        ['changeTask', { type: 'setPoints', points: LARGE_TASK }],
-        ['changeTask', { type: 'setPoints', points: LARGE_TASK.slice(1) }],
+        ['changeTask', { type: 'edit', points: LARGE_TASK.slice(1) }],
+        ['changeTask', { type: 'edit', points: LARGE_TASK }],
+        ['changeTask', { type: 'edit', points: LARGE_TASK.slice(1) }],
       ]);
     });
 
@@ -477,9 +477,7 @@ for (let { name, viewport, sheetMargin, heightWithKeyboard } of [
       await sheet.getByRole('button', { name: 'Insert' }).click();
       await expect(page.getByRole('status')).toHaveText('Point inserted');
       await expect(taskSheet(page).getByRole('listitem')).toHaveCount(4);
-      expect(await app.navigationCommands()).toEqual([
-        ['changeTask', { type: 'setPoints', points }],
-      ]);
+      expect(await app.navigationCommands()).toEqual([['changeTask', { type: 'edit', points }]]);
       await expect.poll(() => previewLines(page)).toEqual([]);
       await expectInFreeMapArea(page, points);
     });
@@ -600,7 +598,7 @@ for (let { name, viewport, sheetMargin, heightWithKeyboard } of [
         await touch('touchEnd');
         await waitForCamera(page);
         expect(await app.navigationCommands()).toEqual([
-          ['changeTask', { type: 'setPoints', points: [second, first, third] }],
+          ['changeTask', { type: 'edit', points: [second, first, third] }],
         ]);
         expect(await taskSheet(page).boundingBox()).toEqual(bounds);
         // The camera shows the same points.
@@ -660,7 +658,7 @@ for (let { name, viewport, sheetMargin, heightWithKeyboard } of [
         await expect(page.getByRole('status')).toHaveText('Point moved');
         await expect(dragBar(page)).toBeHidden();
         expect(await app.navigationCommands()).toEqual([
-          ['changeTask', { type: 'setPoints', points: moved }],
+          ['changeTask', { type: 'edit', points: moved }],
         ]);
         await expectInFreeMapArea(page, moved);
         await page.getByRole('button', { name: 'Undo' }).click();
@@ -838,7 +836,7 @@ for (let { name, viewport, sheetMargin, heightWithKeyboard } of [
         await expect(page.getByRole('status')).toHaveText('Point inserted');
         await expect(taskSheet(page).getByRole('listitem')).toHaveCount(4);
         expect(await app.navigationCommands()).toEqual([
-          ['changeTask', { type: 'setPoints', points: inserted }],
+          ['changeTask', { type: 'edit', points: inserted }],
         ]);
       });
 
@@ -955,7 +953,7 @@ for (let { name, viewport, sheetMargin, heightWithKeyboard } of [
         let points = [start, first, { ...other, id: 9 }, finish];
         await expect
           .poll(() => app.navigationCommands())
-          .toEqual([['changeTask', { type: 'setPoints', points }]]);
+          .toEqual([['changeTask', { type: 'edit', points }]]);
       });
 
       test('inserts a free point with a drag of a dot or of a preview', async ({ page, app }) => {
@@ -1014,7 +1012,7 @@ for (let { name, viewport, sheetMargin, heightWithKeyboard } of [
         await expect.poll(sheetTop).toBe(name === 'portrait' ? 380 : lowest);
         await expectInFreeMapArea(page, moved);
         expect(await app.navigationCommands()).toEqual([
-          ['changeTask', { type: 'setPoints', points: moved }],
+          ['changeTask', { type: 'edit', points: moved }],
         ]);
       });
 
@@ -1080,7 +1078,7 @@ for (let { name, viewport, sheetMargin, heightWithKeyboard } of [
 
       let target = { ...point(1, 50.823, 6.191).target };
       expect(await app.navigationCommands()).toEqual([
-        ['changeTask', { type: 'setPoints', points: [...LARGE_TASK, { id: 9, target }] }],
+        ['changeTask', { type: 'edit', points: [...LARGE_TASK, { id: 9, target }] }],
       ]);
       await expect(taskSheet(page).getByRole('listitem')).toHaveCount(4);
       await expect.poll(() => taskSheet(page).boundingBox()).toEqual(bounds);
@@ -1607,7 +1605,7 @@ test('replaces a point and returns to its details', async ({ page, app }) => {
   await expect(page.getByText('Point replaced', { exact: true })).toBeVisible();
   expect(await pointSheet(page).boundingBox()).toEqual(bounds);
   let points = [LARGE_TASK[0], { id: 1, target: point(2, 50.823, 6.196).target }, LARGE_TASK[2]];
-  expect(await app.navigationCommands()).toEqual([['changeTask', { type: 'setPoints', points }]]);
+  expect(await app.navigationCommands()).toEqual([['changeTask', { type: 'edit', points }]]);
   await emitTask(app, points);
   await expect.poll(() => mapRoute(page)).toEqual(coordinates(points));
 
@@ -1713,8 +1711,8 @@ test('closes the task with its start and opens it again', async ({ page, app }) 
   await expect
     .poll(() => app.navigationCommands())
     .toEqual([
-      ['changeTask', { type: 'setPoints', points: closed }],
-      ['changeTask', { type: 'setPoints', points: LARGE_TASK }],
+      ['changeTask', { type: 'edit', points: closed }],
+      ['changeTask', { type: 'edit', points: LARGE_TASK }],
     ]);
 });
 

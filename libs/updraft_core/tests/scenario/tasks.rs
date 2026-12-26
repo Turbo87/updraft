@@ -17,7 +17,7 @@ fn set_task(core: &mut Core) {
         TaskPoint::new(id, target)
     });
     let points = points.into();
-    let change = ChangeTask(TaskCommand::SetPoints { points });
+    let change = ChangeTask(TaskCommand::Edit { points });
     assert_ok!(core.apply(change, Timestamp::default()).response);
 }
 

@@ -146,7 +146,7 @@ pub enum TaskCommand {
     ///
     /// A point with a new ID is a new point. The sender takes the ID from [`Task::next_id`] upwards.
     /// A point that moves or gets another target keeps its ID, so that a selection of it stays.
-    SetPoints {
+    Edit {
         points: Vec<TaskPoint>,
     },
     Select {
@@ -283,7 +283,7 @@ impl TaskState {
         utc: Option<UtcInstant>,
     ) -> Result<(), &'static str> {
         match command {
-            TaskCommand::SetPoints { points } => {
+            TaskCommand::Edit { points } => {
                 let mut route = Task {
                     points: Vec::with_capacity(points.len()),
                     next_id: self.route.next_id,

@@ -40,7 +40,7 @@ fn core_in_flight() -> Core {
     }
     let mut points = core.task.route().points.clone();
     points[0].zone = Some(RuleSetZones::RACING.finish);
-    let set_points = ChangeTask(TaskCommand::SetPoints { points });
+    let set_points = ChangeTask(TaskCommand::Edit { points });
     assert_ok!(core.apply(set_points, at(0)).response);
     for pin in [waypoint("Pin", 52.), NavigationTarget::Task] {
         assert_ok!(core.apply(PinTarget(pin), at(0)).response);
@@ -191,7 +191,7 @@ fn restart_after_the_removal_of_the_selected_point_targets_the_start() {
     let mut points = setup.task.route().points.clone();
     points.remove(1);
     for (points, target) in [(points, Some(0)), (Vec::new(), None)] {
-        let change = ChangeTask(TaskCommand::SetPoints { points });
+        let change = ChangeTask(TaskCommand::Edit { points });
         assert_ok!(setup.apply(change, at(0)).response);
         let restarted = setup.apply(RestartWithSetup, at(0)).response;
         assert_eq!(restarted.task.snapshot().target, target);

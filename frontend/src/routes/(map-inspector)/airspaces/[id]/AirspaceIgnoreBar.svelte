@@ -4,6 +4,7 @@ The action bar that ignores the warnings of an airspace for some time.
 
 The bar ignores taps for 600 ms after it opens, after each tap, and after each
 change of `ignored`. An accidental second tap in turbulence then has no effect.
+The time of the tap counts, also when a slow phone handles the tap later.
 -->
 
 <script module lang="ts">
@@ -59,8 +60,8 @@ change of `ignored`. An accidental second tap in turbulence then has no effect.
     lockedUntil = performance.now() + TAP_LOCK_MS;
   }
 
-  function tap(action: () => void) {
-    if (performance.now() < lockedUntil) return;
+  function tap({ timeStamp }: MouseEvent, action: () => void) {
+    if (timeStamp < lockedUntil) return;
     lock();
     action();
   }
@@ -75,7 +76,7 @@ change of `ignored`. An accidental second tap in turbulence then has no effect.
   {#if status}
     <div class="row">
       <p class="status" role="status">{status}</p>
-      <Button variant="secondary" {disabled} onclick={() => tap(() => onUndo?.())}>
+      <Button variant="secondary" {disabled} onclick={(event) => tap(event, () => onUndo?.())}>
         {m.airspace_ignore_undo()}
       </Button>
     </div>
@@ -84,7 +85,7 @@ change of `ignored`. An accidental second tap in turbulence then has no effect.
       <p class="caption" id={captionId}>{m.airspace_ignore_warnings()}</p>
       <div class={['segments', { disabled }]}>
         {#each DURATIONS as { value, label } (value)}
-          <button type="button" {disabled} onclick={() => tap(() => onIgnore?.(value))}>
+          <button type="button" {disabled} onclick={(event) => tap(event, () => onIgnore?.(value))}>
             {label()}
           </button>
         {/each}

@@ -36,14 +36,12 @@ internal class NetworkSource(
     /**
      * Starts the state of a new default network.
      *
-     * Android 8 and later send the capabilities immediately after this call, and Android 10
-     * and later also send the blocked status. A report waits for both. Older versions do not
-     * always send them.
+     * Android sends the capabilities immediately after this call, and Android 10 and later also
+     * send the blocked status. A report waits for both.
      */
     override fun onAvailable(network: Network) {
-        val sendsCapabilities = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
         val sendsBlocked = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
-        capabilities = if (sendsCapabilities) null else manager.getNetworkCapabilities(network)
+        capabilities = null
         blocked = if (sendsBlocked) null else false
         report()
     }

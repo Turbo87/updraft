@@ -47,11 +47,9 @@ class MicrophoneService : Service() {
 
     private fun promote() {
         val channel = "microphone"
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            getSystemService(NotificationManager::class.java).createNotificationChannel(
-                NotificationChannel(channel, "Microphone", NotificationManager.IMPORTANCE_LOW)
-            )
-        }
+        getSystemService(NotificationManager::class.java).createNotificationChannel(
+            NotificationChannel(channel, "Microphone", NotificationManager.IMPORTANCE_LOW)
+        )
         val notification = NotificationCompat.Builder(this, channel)
             .setContentTitle("Updraft")
             .setContentText("Recording microphone audio")

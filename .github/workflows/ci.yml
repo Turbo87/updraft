@@ -210,7 +210,7 @@ jobs:
         run: |
           # Tauri sets the same variables. With different variables, Cargo builds the
           # native dependencies again for each command.
-          export TARGET_CC="$NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android24-clang"
+          export TARGET_CC="$NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android26-clang"
           export TARGET_AR="$NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-ar"
           cargo clippy -p updraft_tauri --target aarch64-linux-android --all-targets --all-features -- -D warnings
           cargo clippy -p tauri-plugin-updraft --target aarch64-linux-android --all-targets --all-features -- -D warnings

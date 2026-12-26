@@ -306,6 +306,25 @@ async function touchscreen(page: Page) {
     });
 }
 
+/**
+ * Taps twice at the same place. In the events, the second tap is always 100 ms after the first one,
+ * also on a slow machine. The app gets it only after `delay` milliseconds. A long delay simulates a
+ * phone that is too busy to handle the tap at once.
+ */
+async function doubleTap(page: Page, place: { x: number; y: number }, { delay = 100 } = {}) {
+  let cdp = await page.context().newCDPSession(page);
+  // The protocol counts the time in seconds since the Unix epoch.
+  let start = Date.now() / 1000;
+  let tap = (timestamp: number) =>
+    Promise.all([
+      cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [place], timestamp }),
+      cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [], timestamp }),
+    ]);
+  await tap(start);
+  await page.waitForTimeout(delay);
+  await tap(start + 0.1);
+}
+
 /** The distance of a dragged point above the finger, in CSS pixels. */
 const LIFT = 56;
 
@@ -526,8 +545,7 @@ for (let { name, viewport, sheetMargin, heightWithKeyboard } of [
         expect((await taskSheet(page).boundingBox())!.height).toBe(height);
 
         // The second tap must not hit the sheet, which is now higher.
-        await page.touchscreen.tap(taps[0].x, taps[0].y);
-        await page.touchscreen.tap(taps[0].x, taps[0].y);
+        await doubleTap(page, taps[0]);
         await expect(hint).toHaveText('Task closed');
         await expect(taskSheet(page).getByRole('listitem')).toHaveCount(4);
         let points = coordinates(REGIONAL_TASK);
@@ -540,8 +558,7 @@ for (let { name, viewport, sheetMargin, heightWithKeyboard } of [
         await openAddMode(page, app);
         let { zoom } = await camera(page);
         let [, { x, y }] = await screenPoints(page, coordinates(REGIONAL_TASK));
-        await page.touchscreen.tap(x, y);
-        await page.touchscreen.tap(x, y);
+        await doubleTap(page, { x, y });
         await page.waitForTimeout(500);
         await expect(taskSheet(page).getByRole('listitem')).toHaveCount(1);
         await expect(page.getByRole('status')).toHaveText('Tap the next point');
@@ -819,8 +836,7 @@ for (let { name, viewport, sheetMargin, heightWithKeyboard } of [
         let [start, first] = await dragPlaces(page, points);
         let dot = middle(start.circle, first.circle);
         let status = page.getByRole('status');
-        await page.touchscreen.tap(dot.x, dot.y);
-        await page.touchscreen.tap(dot.x, dot.y);
+        await doubleTap(page, dot);
         await expect(status).toHaveText('Point inserted');
         await page.waitForTimeout(300);
         await expect(taskSheet(page)).toBeVisible();
@@ -851,18 +867,37 @@ for (let { name, viewport, sheetMargin, heightWithKeyboard } of [
         await openEditorForDrag(page, app, REGIONAL_TASK);
         let before = await camera(page);
         let [preview, empty] = await screenPoints(page, [coordinates([BESIDE])[0], [9.2, 50.8]]);
-        await page.touchscreen.tap(preview.x, preview.y);
-        await page.touchscreen.tap(preview.x, preview.y);
+        await doubleTap(page, preview);
         await expect(previewSheet(page)).toBeVisible();
         await waitForCamera(page);
         await expectSameView(page, before);
 
         await page.waitForTimeout(600);
-        await page.touchscreen.tap(empty.x, empty.y);
-        await page.touchscreen.tap(empty.x, empty.y);
+        await doubleTap(page, empty);
         await expect(taskSheet(page)).toBeVisible();
         await waitForCamera(page);
         await expectSameView(page, before);
+      });
+
+      test('does not zoom with a late second tap after a preview', async ({ page, app }) => {
+        await openEditorForDrag(page, app, REGIONAL_TASK);
+        let before = await camera(page);
+        let [preview, empty] = await screenPoints(page, [coordinates([BESIDE])[0], [9.2, 50.8]]);
+        await page.touchscreen.tap(preview.x, preview.y);
+        await expect(previewSheet(page)).toBeVisible();
+        await doubleTap(page, empty, { delay: 1500 });
+        await expect(taskSheet(page)).toBeVisible();
+        await waitForCamera(page);
+        await expectSameView(page, before);
+      });
+
+      test('ignores a late second tap on a dot', async ({ page, app }) => {
+        await openEditorForDrag(page, app, REGIONAL_TASK, [point(3, 51.43, 9)]);
+        let [start, first] = await screenPoints(page, coordinates(REGIONAL_TASK));
+        await doubleTap(page, middle(start, first), { delay: 1500 });
+        await expect(page.getByRole('button', { name: 'Undo' })).toBeEnabled();
+        await page.waitForTimeout(300);
+        await expect(taskSheet(page)).toBeVisible();
       });
 
       test('drags the preview to another waypoint in its leg', async ({ page, app }) => {
@@ -1499,18 +1534,14 @@ test('ignores the second tap of a double tap that opens or closes the search', a
   await openEditorWithWaypoints(page, app, LARGE_TASK);
   await page.getByRole('button', { name: 'Resize panel' }).click();
   await expect.poll(async () => (await taskSheet(page).boundingBox())!.height).toBe(820);
-  let doubleClick = async (locator: Locator) => {
-    let { x, y } = (await locator.boundingBox())!;
-    await page.mouse.click(x + 100, y + 20);
-    await page.waitForTimeout(150);
-    await page.mouse.click(x + 100, y + 20);
-    await page.waitForTimeout(600);
-  };
-  await doubleClick(taskSheet(page).getByRole('button', { name: 'Add by name' }));
+  let position = { x: 100, y: 20 };
+  await taskSheet(page).getByRole('button', { name: 'Add by name' }).dblclick({ position });
+  await page.waitForTimeout(600);
   await expect(searchSheet(page)).toBeVisible();
   expect(await app.navigationCommands()).toEqual([]);
 
-  await doubleClick(searchSheet(page).getByRole('button', { name: 'Point 0' }));
+  await searchSheet(page).getByRole('button', { name: 'Point 0' }).dblclick({ position });
+  await page.waitForTimeout(600);
   await expect(taskSheet(page).getByRole('listitem')).toHaveCount(4);
   expect(await app.navigationCommands()).toHaveLength(1);
 });
@@ -1524,10 +1555,7 @@ test('ignores the second tap of a double tap on the back button of the search', 
   await openPoint(page, 1);
   await pointSheet(page).getByRole('button', { name: 'Replace' }).click();
   await page.waitForTimeout(600);
-  let back = (await page.getByRole('button', { name: 'Back', exact: true }).boundingBox())!;
-  await page.mouse.click(back.x + 20, back.y + 20);
-  await page.waitForTimeout(150);
-  await page.mouse.click(back.x + 20, back.y + 20);
+  await page.getByRole('button', { name: 'Back', exact: true }).dblclick();
   await page.waitForTimeout(300);
   await expect(pointSheet(page)).toBeVisible();
 });

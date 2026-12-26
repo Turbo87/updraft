@@ -162,7 +162,7 @@
   /** The largest distance between the two taps of a double tap, in CSS pixels. */
   const DOUBLE_TAP_DISTANCE = 32;
   let lockedUntil = 0;
-  let lastTap = { x: 0, y: 0 };
+  let lastTap = { x: 0, y: 0, time: 0 };
 
   /**
    * Ignores other taps at the place of the last one, until a tap at another place. Call this when the
@@ -179,9 +179,11 @@
     }
     let { clientX: x, clientY: y } = event;
     let distance = Math.hypot(x - lastTap.x, y - lastTap.y);
-    lastTap = { x, y };
+    // The browser creates a `dblclick` event after the second `click` event, with a later time.
+    let time = event.type === 'dblclick' ? lastTap.time : event.timeStamp;
+    lastTap = { x, y, time };
     if (distance >= DOUBLE_TAP_DISTANCE) lockedUntil = 0;
-    if (performance.now() >= lockedUntil) return;
+    if (time >= lockedUntil) return;
     event.stopPropagation();
     continueCamera();
   }

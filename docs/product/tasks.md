@@ -141,6 +141,7 @@ change the task. When a tap on another button closes the details, for example **
 the same place has no effect for 600 ms. It would otherwise hit the list. This also applies to **Close
 task**, because the second tap would open the task again, and to the buttons and the taps that start or
 end the [add mode](#add-mode). A tap at another place ends this time, so that no fast tap is lost.
+The time of the tap counts, also when a slow phone handles the tap later.
 
 The back button and the system Back return to the list, which keeps its scroll position. The close
 button closes the editor.

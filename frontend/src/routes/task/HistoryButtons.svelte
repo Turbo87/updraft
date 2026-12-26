@@ -15,10 +15,10 @@ map.
     taskEditor: TaskEditor;
     variant?: ComponentProps<typeof IconButton>['variant'];
     /** Runs the action of a tap. A sheet can ignore taps with it. */
-    onTap?: (action: () => void) => void;
+    onTap?: (event: MouseEvent, action: () => void) => void;
   };
 
-  let { taskEditor, variant, onTap = (action) => action() }: Props = $props();
+  let { taskEditor, variant, onTap = (_, action) => action() }: Props = $props();
 </script>
 
 <div>
@@ -27,14 +27,14 @@ map.
     label={m.task_redo()}
     {variant}
     disabled={!taskEditor.canRedo}
-    onclick={() => onTap(() => taskEditor.redo())}
+    onclick={(event) => onTap(event, () => taskEditor.redo())}
   />
   <IconButton
     icon="i-mdi-undo"
     label={m.task_undo()}
     {variant}
     disabled={!taskEditor.canUndo}
-    onclick={() => onTap(() => taskEditor.undo())}
+    onclick={(event) => onTap(event, () => taskEditor.undo())}
   />
 </div>
 

@@ -1,6 +1,8 @@
 use super::*;
 use crate::driver::DriverHandle;
-use crate::modes::Modes;
+use crate::modes::{Modes, Overlay};
+use crate::replay::profile::ReplayProfile;
+use crate::terrain::tests::terrain_at_100_meters;
 use crate::test_support;
 use crate::{
     airspace_commands::AirspaceCommandState,
@@ -11,8 +13,12 @@ use crate::{
 use claims::{assert_err, assert_ok};
 use serde_json::{Value, json};
 use std::sync::Mutex;
+use std::time::Duration;
 use tauri::{Manager, test::MockRuntime};
-use updraft_core::{AirspaceState, SettingsSnapshot, WaypointSource};
+use updraft_core::{
+    AirspaceState, GetWaypointSnapshot, SettingsSnapshot, WaypointCatalog, WaypointSnapshot,
+    WaypointSource,
+};
 
 const CUP: &[u8] = b"name,code,country,lat,lon,elev,style\nField,,,5000.000N,00600.000E,100m,2\n";
 
@@ -36,6 +42,15 @@ fn app(
     selected: Option<&[u8]>,
     handle: DriverHandle,
 ) -> tauri::App<MockRuntime> {
+    app_with_terrain(storage, selected, handle, &mut Terrain::default())
+}
+
+fn app_with_terrain(
+    storage: WaypointStorage,
+    selected: Option<&[u8]>,
+    handle: DriverHandle,
+    terrain: &mut Terrain,
+) -> tauri::App<MockRuntime> {
     let picker: FileBytesPickerState =
         Box::new(Picker(Mutex::new(selected.map(|bytes| PickedFileBytes {
             display_name: Some("local.cup".into()),
@@ -44,7 +59,10 @@ fn app(
     let directory = tempfile::tempdir().unwrap();
     let airspace = AirspaceCommandState::new(AirspaceStorage::new(directory.path()));
     tauri::test::mock_builder()
-        .manage(WaypointCommandState::new(storage))
+        .manage(WaypointCommandState::new(
+            storage,
+            terrain.waypoint_elevations(),
+        ))
         .manage(crate::test_support::modes(handle))
         .manage(DataImportState::default())
         .manage(airspace)
@@ -394,4 +412,111 @@ async fn failed_activation_save_keeps_confirmed_state() {
     }
     let logs = tracing_test::internal::global_buf().lock().unwrap().clone();
     assert!(String::from_utf8_lossy(&logs).contains("Could not persist waypoint activation"));
+}
+
+/// Returns the elevations of the waypoints for the arrival heights, in meters.
+fn elevations(catalog: &WaypointCatalog) -> Vec<f64> {
+    let mut elevations = Vec::new();
+    for source in catalog.sources.values() {
+        if let WaypointSource::Active(dataset) = source {
+            let waypoints = dataset.waypoints().iter();
+            elevations
+                .extend(waypoints.map(|it| it.effective_elevation().into_inner().as_meters()));
+        }
+    }
+    elevations
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn commands_replace_an_unknown_elevation_with_the_terrain() {
+    let dir = assert_ok!(tempfile::tempdir());
+    let mut terrain = terrain_at_100_meters(dir.path());
+    let storage = WaypointStorage::new(dir.path().to_owned());
+    let unknown = String::from_utf8_lossy(CUP).replace("100m", "0.0m");
+    let app = app_with_terrain(storage, Some(unknown.as_bytes()), driver(), &mut terrain);
+    let catalog = async || {
+        let modes = app.state::<Arc<Modes>>().inner().clone();
+        assert_ok!(modes.normal().send(GetWaypointCatalog).await)
+    };
+
+    assert_ok!(invoke(&app, "import_data_file", json!({})));
+    assert_eq!(elevations(&*catalog().await), [100.]);
+
+    for (enabled, expected) in [(false, vec![]), (true, vec![100.])] {
+        let args = json!({"sourceName": "local.cup", "enabled": enabled});
+        assert_ok!(invoke(&app, "set_waypoints_enabled", args));
+        assert_eq!(elevations(&*catalog().await), expected);
+    }
+}
+
+/// Waits until the only waypoint has this elevation in meters.
+async fn snapshot_with_elevation(driver: &DriverHandle, meters: f64) -> WaypointSnapshot {
+    let updated = tokio::time::timeout(Duration::from_secs(5), async {
+        loop {
+            let snapshot = assert_ok!(driver.send(GetWaypointSnapshot).await);
+            if elevations(&snapshot.catalog) == [meters] {
+                break snapshot;
+            }
+            tokio::time::sleep(Duration::from_millis(1)).await;
+        }
+    });
+    assert_ok!(updated.await)
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn waypoints_of_all_modes_follow_the_terrain_files() {
+    let dir = assert_ok!(tempfile::tempdir());
+    let terrain = Arc::new(Mutex::new(terrain_at_100_meters(dir.path())));
+    let storage = WaypointStorage::new(dir.path().to_owned());
+    let unknown = String::from_utf8_lossy(CUP).replace("100m", "0.0m");
+    assert_ok!(assert_ok!(storage.import("a.cup", unknown.as_bytes())));
+    let modes = crate::test_support::modes(driver());
+    let app = tauri::test::mock_app();
+    app.manage(terrain.clone());
+    assert_ok!(tokio::task::block_in_place(|| {
+        set_up(&app, dir.path(), modes.clone())
+    }));
+    let normal = modes.normal();
+    let snapshot = snapshot_with_elevation(normal, 100.).await;
+
+    let replay = driver();
+    for _ in 0..snapshot.generation {
+        let copy = ReplaceWaypointCatalog(snapshot.catalog.clone());
+        assert_ok!(replay.send(copy).await);
+    }
+    modes.show(Overlay::new(replay.clone(), ReplayProfile::default()));
+    for (enabled, expected) in [(false, 0.), (true, 100.)] {
+        let name = "enroute/Europe/a.terrain";
+        assert_ok!(terrain.lock().unwrap().set_enabled(name, enabled));
+        let in_normal = snapshot_with_elevation(normal, expected).await;
+        let in_replay = snapshot_with_elevation(&replay, expected).await;
+        assert_eq!(in_normal.generation, in_replay.generation);
+    }
+
+    // The task must release the setup while it waits, or all changes of the setup would hang.
+    let setup = tokio::time::timeout(Duration::from_secs(5), modes.lock_setup());
+    assert!(setup.await.is_ok());
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn terrain_change_without_an_effect_keeps_the_waypoint_ids() {
+    let dir = assert_ok!(tempfile::tempdir());
+    let mut terrain = terrain_at_100_meters(dir.path());
+    let storage = WaypointStorage::new(dir.path().to_owned());
+    assert_ok!(assert_ok!(storage.import("a.cup", CUP)));
+    let modes = crate::test_support::modes(driver());
+    let catalog = Arc::new(assert_ok!(storage.load()));
+    let input = ReplaceWaypointCatalog(catalog);
+    assert_ok!(modes.normal().send(input).await);
+
+    let elevations = terrain.waypoint_elevations();
+    let follow = tokio::spawn(follow_terrain(elevations, modes.clone()));
+    assert_ok!(terrain.set_enabled("enroute/Europe/a.terrain", false));
+    // The task handles the last change before it ends.
+    drop(terrain);
+
+    let ended = tokio::time::timeout(Duration::from_secs(5), follow).await;
+    assert_ok!(assert_ok!(ended));
+    let snapshot = assert_ok!(modes.normal().send(GetWaypointSnapshot).await);
+    assert_eq!(snapshot.generation, 1);
 }

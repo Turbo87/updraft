@@ -3,6 +3,7 @@ use updraft_geo::LatLon;
 mod cylinder;
 mod zone;
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 pub use zone::{RuleSetZones, Zone, ZoneStyle};
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -41,10 +42,16 @@ impl TaskPoint {
         (self.id, &self.target, self.elevation_meters)
     }
 
-    /// Returns whether this is a free point without a terrain elevation.
+    fn is_free(&self) -> bool {
+        matches!(self.target, NavigationTarget::MapPosition { .. })
+    }
+
+    /// Returns whether the arrival height at this point needs a terrain elevation from the shell.
+    ///
+    /// This applies to a free point without an elevation, and to each waypoint that
+    /// [uses the terrain](NavigationTarget::uses_terrain).
     pub fn needs_elevation(&self) -> bool {
-        let is_free = matches!(self.target, NavigationTarget::MapPosition { .. });
-        is_free && self.elevation_meters.is_none()
+        self.target.uses_terrain() && !(self.is_free() && self.elevation_meters.is_some())
     }
 }
 
@@ -154,6 +161,11 @@ pub struct TaskState {
     fixes: Vec<PositionReport>,
     progress: TaskProgress,
     target: Option<u32>,
+    /// The terrain at the waypoints that need it, by the ID of the point.
+    ///
+    /// The values follow the terrain files, so they are not a part of the route, which the shell
+    /// stores.
+    waypoint_terrain: BTreeMap<u32, (crate::LatLon, f64)>,
 }
 
 impl TaskState {
@@ -200,14 +212,32 @@ impl TaskState {
         known?.elevation_meters
     }
 
-    /// Sets the elevation of a free point that has none.
+    /// Returns the terrain elevation at a point of the route in meters above MSL.
+    pub fn terrain_elevation(&self, point: &TaskPoint) -> Option<f64> {
+        if point.is_free() {
+            return point.elevation_meters;
+        }
+        let (position, meters) = self.waypoint_terrain.get(&point.id)?;
+        (point.target.position() == Some(*position)).then_some(*meters)
+    }
+
+    /// Sets the terrain elevation at a point that [needs](TaskPoint::needs_elevation) it.
     pub fn set_elevation(&mut self, update: TaskPointElevation) {
         let mut points = self.route.points.iter_mut();
         let Some(point) = points.find(|point| point.id == update.id) else {
             return;
         };
-        if point.needs_elevation() && point.target.position() == Some(update.position) {
-            point.elevation_meters = update.meters.filter(|meters| meters.is_finite());
+        if !point.needs_elevation() || point.target.position() != Some(update.position) {
+            return;
+        }
+        let meters = update.meters.filter(|meters| meters.is_finite());
+        if point.is_free() {
+            point.elevation_meters = meters;
+        } else if let Some(meters) = meters {
+            let terrain = (update.position, meters);
+            self.waypoint_terrain.insert(point.id, terrain);
+        } else {
+            self.waypoint_terrain.remove(&point.id);
         }
     }
 

@@ -24,9 +24,10 @@
   let { waypoint, ownship, arrival, units }: Props = $props();
 
   const properties = $derived(waypoint.properties);
+  const elevationMeters = $derived(properties.terrainElevationMeters ?? properties.elevationMeters);
   const detail = $derived(
     [
-      `${convertAltitude(properties.elevationMeters, units.altitude).toFixed(0)} ${units.altitude}`,
+      `${convertAltitude(elevationMeters, units.altitude).toFixed(0)} ${units.altitude}`,
       properties.frequency && `${properties.frequency} MHz`,
       properties.notes || m.waypoint_type_value({ kind: properties.kind }),
     ]

@@ -1,7 +1,8 @@
 use claims::{assert_err, assert_none, assert_ok, assert_some_eq};
+use std::sync::Arc;
 use updraft_geo::LatLon;
-use updraft_units::Length;
-use updraft_waypoint::{WaypointDataset, WaypointKind};
+use updraft_units::{Length, MslAltitude};
+use updraft_waypoint::{WaypointDataset, WaypointKind, terrain_replacement};
 
 const HEADER: &str = "name,code,country,lat,lon,elev,style,rwdir,rwlen,freq,desc\n";
 const FIELD: &str = "Field,EDXX,DE,5000.000N,00600.000E,100m,2,90,800m,123.500,Notes\n";
@@ -97,4 +98,48 @@ fn skips_waypoints_with_overflowing_longitude_degrees() {
     assert_eq!(dataset.waypoints()[0].name, "Field");
     assert_eq!(dataset.warnings().len(), 1);
     assert_some_eq!(dataset.warnings()[0].line, 3);
+}
+
+#[test]
+fn high_terrain_replaces_only_an_elevation_of_zero() {
+    let replacement = |elevation, terrain| {
+        let elevation = MslAltitude::new(Length::from_meters(elevation));
+        let terrain = MslAltitude::new(Length::from_meters(terrain));
+        let replacement = terrain_replacement(elevation, terrain);
+        replacement.map(|it| it.into_inner().as_meters())
+    };
+    assert_some_eq!(replacement(0., 1649.), 1649.);
+    assert_some_eq!(replacement(0., 20.1), 20.1);
+    assert_none!(replacement(0., 20.));
+    assert_none!(replacement(0., -400.));
+    assert_none!(replacement(8., 526.));
+    assert_none!(replacement(-4., 30.));
+}
+
+#[test]
+fn terrain_update_changes_only_waypoints_with_an_unknown_elevation() {
+    let unknown = FIELD.replace("100m", "0.0m");
+    let source = format!("{HEADER}{FIELD}{unknown}");
+    let mut dataset = Arc::new(assert_ok!(WaypointDataset::from_cup(source.as_bytes())));
+    let imported = dataset.clone();
+    let meters = |dataset: &WaypointDataset| {
+        let waypoints = dataset.waypoints().iter();
+        let elevations = waypoints.map(|it| it.effective_elevation().into_inner().as_meters());
+        elevations.collect::<Vec<_>>()
+    };
+    let terrain = |meters| move |_| Some(MslAltitude::new(Length::from_meters(meters)));
+
+    assert!(!dataset.update_terrain(|_| None));
+    assert!(!dataset.update_terrain(terrain(20.)));
+    assert!(Arc::ptr_eq(&dataset, &imported));
+    assert_eq!(meters(&dataset), [100., 0.]);
+
+    assert!(dataset.update_terrain(terrain(1649.)));
+    assert_eq!(meters(&dataset), [100., 1649.]);
+    assert_eq!(meters(&imported), [100., 0.]);
+    assert_eq!(dataset.waypoints()[1].elevation, MslAltitude::ZERO);
+    assert!(!dataset.update_terrain(terrain(1649.)));
+
+    assert!(dataset.update_terrain(|_| None));
+    assert_eq!(dataset, imported);
 }

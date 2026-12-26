@@ -386,7 +386,7 @@ impl DriverState {
                     position,
                     meters,
                 };
-                // A point keeps its first elevation, also after a seek back.
+                // A free point keeps its first elevation, also after a seek back.
                 if let Some(setup) = &mut self.setup {
                     setup.apply(input, at);
                 }

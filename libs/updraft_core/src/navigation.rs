@@ -7,6 +7,8 @@ use serde::{Deserialize, Serialize};
 use std::time::Duration;
 use updraft_flarmnet::FlarmnetDatabase;
 use updraft_geo::LatLon as Position;
+use updraft_units::{Length, MslAltitude};
+use updraft_waypoint::terrain_replacement;
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
@@ -68,6 +70,37 @@ impl NavigationTarget {
         }
     }
 
+    /// Returns whether the arrival height at this target depends on the terrain elevation there.
+    ///
+    /// This applies to a map position, and to a waypoint whose elevation
+    /// [may be unknown](updraft_waypoint::may_be_unknown).
+    pub fn uses_terrain(&self) -> bool {
+        match *self {
+            Self::MapPosition { .. } => true,
+            Self::Waypoint {
+                elevation_meters, ..
+            } => updraft_waypoint::may_be_unknown(msl(elevation_meters)),
+            Self::Traffic { .. } | Self::Task => false,
+        }
+    }
+
+    /// Returns the elevation for the arrival height. `terrain_meters` is the terrain elevation at the
+    /// target above MSL, or `None` when it is not known.
+    fn elevation(&self, terrain_meters: Option<f64>) -> Option<MslAltitude> {
+        let terrain = terrain_meters.map(msl);
+        match *self {
+            Self::MapPosition { .. } => terrain,
+            Self::Waypoint {
+                elevation_meters, ..
+            } => {
+                let elevation = msl(elevation_meters);
+                let replacement = terrain.and_then(|it| terrain_replacement(elevation, it));
+                Some(replacement.unwrap_or(elevation))
+            }
+            Self::Traffic { .. } | Self::Task => None,
+        }
+    }
+
     /// Returns the last known name of a traffic target, or `None` for all other targets.
     pub fn traffic_name(
         &self,
@@ -93,6 +126,10 @@ impl NavigationTarget {
         }
         Ok(())
     }
+}
+
+fn msl(meters: f64) -> MslAltitude {
+    MslAltitude::new(Length::from_meters(meters))
 }
 
 /// A target that the pilot recently selected for the navigation or unpinned.
@@ -211,16 +248,9 @@ impl Navigation {
                 stale: gps.stale || traffic.as_ref().is_some_and(|traffic| traffic.stale),
             }
         });
-        let elevation = match target {
-            NavigationTarget::Waypoint {
-                elevation_meters, ..
-            } => Some(elevation_meters),
-            NavigationTarget::MapPosition { .. } => terrain_elevation,
-            NavigationTarget::Traffic { .. } | NavigationTarget::Task => None,
-        };
-        let arrival = elevation.zip(course);
-        let arrival = arrival.and_then(|(elevation_meters, (_, distance, bearing))| {
-            let elevation = updraft_units::Length::from_meters(elevation_meters);
+        let arrival = target.elevation(terrain_elevation).zip(course);
+        let arrival = arrival.and_then(|(elevation, (_, distance, bearing))| {
+            let elevation = elevation.into_inner();
             let arrival = glide.arrival_after(distance, bearing, elevation, Some(cache))?;
             Some(NavigationArrival {
                 margin_meters: arrival.margin.as_meters(),

@@ -44,8 +44,9 @@ Each request returns the first matching tile. Lookup converts XYZ coordinates
 to TMS rows and does not filter by metadata bounds. The shell returns the
 original WebP bytes, except for the [overview tiles](#overview-tiles). SQLite reads run
 outside the core.
-Map tiles, the elevation lookups of normal mode, and those of a
-[replay](replay.md) use separate readers, so a slow tile read does
+Map tiles, the elevation lookups of normal mode, those of a
+[replay](replay.md), and those of the [installed waypoints](waypoints.md#unknown-elevations) use
+separate readers, so a slow tile read does
 not delay an elevation lookup. An installation, a removal, or an activation does
 not delay a lookup either. While an installation replaces a file, this file gives
 no elevation.

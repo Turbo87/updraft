@@ -772,6 +772,7 @@
   ],
   "waypoint_back": "Zurück",
   "waypoint_coordinates": "Koordinaten",
+  "waypoint_elevation_from_terrain": "Aus den Geländedaten. In der Datei steht {elevation}.",
   "waypoint_runway_direction": "Pistenrichtung",
   "waypoint_runway_length": "Pistenlänge",
   "waypoint_runway_width": "Pistenbreite",

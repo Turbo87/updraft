@@ -772,6 +772,7 @@
   ],
   "waypoint_back": "Back",
   "waypoint_coordinates": "Coordinates",
+  "waypoint_elevation_from_terrain": "From the terrain. The file says {elevation}.",
   "waypoint_runway_direction": "Runway direction",
   "waypoint_runway_length": "Runway length",
   "waypoint_runway_width": "Runway width",

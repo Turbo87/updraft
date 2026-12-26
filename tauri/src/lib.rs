@@ -341,11 +341,11 @@ fn manage_state<R: tauri::Runtime>(
     let navigation_file = navigation::set_up(app, config_directory, &handle)?;
     task_file.start(handle.clone(), navigation_file);
     pinned_targets::set_up(app, config_directory, &handle)?;
-    waypoints::commands::set_up(app, data_directory, &handle)?;
 
     app.manage(network.clone());
     let modes = Arc::new(modes::Modes::start(handle.clone())?);
     app.manage(modes.clone());
+    waypoints::commands::set_up(app, data_directory, modes.clone())?;
     audio_vario::set_up(modes.shown_driver())?;
     flarmnet::set_up(app, data_directory, modes, network.subscribe())?;
     ogn::set_up(app, handle.clone(), network.subscribe())?;

@@ -17,11 +17,13 @@ space between the buttons.
     /** Shows a back button before the content. */
     back?: { label: string; onclick: () => void };
     children?: Snippet;
-    /** Runs after the close button, which returns to the map. */
+    /** The accessible name of the close button. By default, it returns to the map. */
+    closeLabel?: string;
+    /** Runs after the close button. */
     onClose: () => void;
   };
 
-  let { compact, back, children, onClose }: Props = $props();
+  let { compact, back, children, closeLabel = m.back_to_map(), onClose }: Props = $props();
 </script>
 
 <header class={{ compact, 'with-back': back }}>
@@ -32,7 +34,7 @@ space between the buttons.
   <IconButton
     class="sheet-header-close"
     icon="i-mdi-close"
-    label={m.back_to_map()}
+    label={closeLabel}
     variant="plain"
     onclick={onClose}
   />

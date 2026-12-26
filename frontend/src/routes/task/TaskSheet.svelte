@@ -116,8 +116,10 @@ the order, and stop the task.
     {task}
     {distanceUnit}
     {onSelect}
-    scroller={() => sheet?.scroller()}
-    onDrop={() => sheet?.keepScrollPosition()}
+    reorder={{
+      scroller: () => sheet?.scroller(),
+      onDrop: () => sheet?.keepScrollPosition(),
+    }}
   />
   {#if points.length > 0}
     <div class="buttons">

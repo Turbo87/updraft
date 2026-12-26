@@ -19,6 +19,7 @@ const NO_ZONE: Zone = {
 export class NavigationStore {
   task = $state.raw<PublishedTask>({
     points: [],
+    rules: { ruleSet: 'racing' },
     nextId: 0,
     target: null,
     progress: { reached: 0, start: null, finish: null },

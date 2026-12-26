@@ -6,7 +6,7 @@ import type { TestApp } from './app';
 import { expect } from '@playwright/test';
 
 import { waypointsFixture } from '../../frontend/src/lib/map/waypoint.fixture';
-import { RACING_ZONES } from '../../frontend/src/lib/task/zones.fixture';
+import { RACING_RULES, RACING_ZONES } from '../../frontend/src/lib/task/zones.fixture';
 import { pinnedTarget, test } from './app';
 
 const PORTRAIT = { width: 390, height: 844 };
@@ -46,6 +46,11 @@ function approximately(points: TaskPoint[]): unknown[] {
     let longitudeDegrees = expect.closeTo(target.longitudeDegrees, 3);
     return { id, target: { type: 'mapPosition', latitudeDegrees, longitudeDegrees } };
   });
+}
+
+/** Returns the recorded call for a change of the points. */
+function edit(points: TaskPoint[]) {
+  return ['changeTask', { type: 'edit', points, rules: RACING_RULES }];
 }
 
 /** Returns the points of each `edit` command. */
@@ -165,7 +170,7 @@ async function emitTask(app: TestApp, points: TaskPoint[]) {
   let target = points[0]?.id ?? null;
   await app.emit({
     topic: 'task',
-    value: { points, nextId: 9, target, progress, zones: RACING_ZONES },
+    value: { points, rules: RACING_RULES, nextId: 9, target, progress, zones: RACING_ZONES },
   });
 }
 
@@ -410,9 +415,9 @@ for (let { name, viewport, sheetMargin, heightWithKeyboard } of [
       await redo.click();
       await expect(taskSheet(page).getByRole('listitem')).toHaveCount(2);
       expect(await app.navigationCommands()).toEqual([
-        ['changeTask', { type: 'edit', points: LARGE_TASK.slice(1) }],
-        ['changeTask', { type: 'edit', points: LARGE_TASK }],
-        ['changeTask', { type: 'edit', points: LARGE_TASK.slice(1) }],
+        edit(LARGE_TASK.slice(1)),
+        edit(LARGE_TASK),
+        edit(LARGE_TASK.slice(1)),
       ]);
     });
 
@@ -477,7 +482,7 @@ for (let { name, viewport, sheetMargin, heightWithKeyboard } of [
       await sheet.getByRole('button', { name: 'Insert' }).click();
       await expect(page.getByRole('status')).toHaveText('Point inserted');
       await expect(taskSheet(page).getByRole('listitem')).toHaveCount(4);
-      expect(await app.navigationCommands()).toEqual([['changeTask', { type: 'edit', points }]]);
+      expect(await app.navigationCommands()).toEqual([edit(points)]);
       await expect.poll(() => previewLines(page)).toEqual([]);
       await expectInFreeMapArea(page, points);
     });
@@ -597,9 +602,7 @@ for (let { name, viewport, sheetMargin, heightWithKeyboard } of [
         expect(await app.navigationCommands()).toEqual([]);
         await touch('touchEnd');
         await waitForCamera(page);
-        expect(await app.navigationCommands()).toEqual([
-          ['changeTask', { type: 'edit', points: [second, first, third] }],
-        ]);
+        expect(await app.navigationCommands()).toEqual([edit([second, first, third])]);
         expect(await taskSheet(page).boundingBox()).toEqual(bounds);
         // The camera shows the same points.
         await expectSameView(page, before);
@@ -657,9 +660,7 @@ for (let { name, viewport, sheetMargin, heightWithKeyboard } of [
         await touch('touchEnd');
         await expect(page.getByRole('status')).toHaveText('Point moved');
         await expect(dragBar(page)).toBeHidden();
-        expect(await app.navigationCommands()).toEqual([
-          ['changeTask', { type: 'edit', points: moved }],
-        ]);
+        expect(await app.navigationCommands()).toEqual([edit(moved)]);
         await expectInFreeMapArea(page, moved);
         await page.getByRole('button', { name: 'Undo' }).click();
         await expect.poll(() => mapRoute(page)).toEqual(coordinates(REGIONAL_TASK));
@@ -835,9 +836,7 @@ for (let { name, viewport, sheetMargin, heightWithKeyboard } of [
         await touch('touchEnd');
         await expect(page.getByRole('status')).toHaveText('Point inserted');
         await expect(taskSheet(page).getByRole('listitem')).toHaveCount(4);
-        expect(await app.navigationCommands()).toEqual([
-          ['changeTask', { type: 'edit', points: inserted }],
-        ]);
+        expect(await app.navigationCommands()).toEqual([edit(inserted)]);
       });
 
       test('inserts the waypoint below a dot with a tap', async ({ page, app }) => {
@@ -951,9 +950,7 @@ for (let { name, viewport, sheetMargin, heightWithKeyboard } of [
 
         await previewSheet(page).getByRole('button', { name: 'Insert' }).click();
         let points = [start, first, { ...other, id: 9 }, finish];
-        await expect
-          .poll(() => app.navigationCommands())
-          .toEqual([['changeTask', { type: 'edit', points }]]);
+        await expect.poll(() => app.navigationCommands()).toEqual([edit(points)]);
       });
 
       test('inserts a free point with a drag of a dot or of a preview', async ({ page, app }) => {
@@ -1011,9 +1008,7 @@ for (let { name, viewport, sheetMargin, heightWithKeyboard } of [
         await expect(page.getByRole('status')).toHaveText('Point moved');
         await expect.poll(sheetTop).toBe(name === 'portrait' ? 380 : lowest);
         await expectInFreeMapArea(page, moved);
-        expect(await app.navigationCommands()).toEqual([
-          ['changeTask', { type: 'edit', points: moved }],
-        ]);
+        expect(await app.navigationCommands()).toEqual([edit(moved)]);
       });
 
       test('does not move a point after a tap that slips', async ({ page, app }) => {
@@ -1077,9 +1072,7 @@ for (let { name, viewport, sheetMargin, heightWithKeyboard } of [
       await page.setViewportSize(viewport);
 
       let target = { ...point(1, 50.823, 6.191).target };
-      expect(await app.navigationCommands()).toEqual([
-        ['changeTask', { type: 'edit', points: [...LARGE_TASK, { id: 9, target }] }],
-      ]);
+      expect(await app.navigationCommands()).toEqual([edit([...LARGE_TASK, { id: 9, target }])]);
       await expect(taskSheet(page).getByRole('listitem')).toHaveCount(4);
       await expect.poll(() => taskSheet(page).boundingBox()).toEqual(bounds);
       await expect(page.getByRole('status')).toHaveText('Point added');
@@ -1605,7 +1598,7 @@ test('replaces a point and returns to its details', async ({ page, app }) => {
   await expect(page.getByText('Point replaced', { exact: true })).toBeVisible();
   expect(await pointSheet(page).boundingBox()).toEqual(bounds);
   let points = [LARGE_TASK[0], { id: 1, target: point(2, 50.823, 6.196).target }, LARGE_TASK[2]];
-  expect(await app.navigationCommands()).toEqual([['changeTask', { type: 'edit', points }]]);
+  expect(await app.navigationCommands()).toEqual([edit(points)]);
   await emitTask(app, points);
   await expect.poll(() => mapRoute(page)).toEqual(coordinates(points));
 
@@ -1708,12 +1701,7 @@ test('closes the task with its start and opens it again', async ({ page, app }) 
   await expect(taskSheet(page).getByRole('listitem')).toHaveCount(3);
   await expect(page.getByRole('status')).toHaveText('Task opened');
   await emitTask(app, closed);
-  await expect
-    .poll(() => app.navigationCommands())
-    .toEqual([
-      ['changeTask', { type: 'edit', points: closed }],
-      ['changeTask', { type: 'edit', points: LARGE_TASK }],
-    ]);
+  await expect.poll(() => app.navigationCommands()).toEqual([edit(closed), edit(LARGE_TASK)]);
 });
 
 test('ignores the second tap of a double tap on "Remove"', async ({ page, app }) => {

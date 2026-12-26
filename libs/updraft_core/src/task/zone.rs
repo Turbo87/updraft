@@ -1,5 +1,6 @@
 //! The observation zones of task points.
 
+use super::rules::RuleSet;
 use serde::{Deserialize, Deserializer, Serialize};
 
 /// The area at a task point that the glider must reach or cross.
@@ -81,7 +82,7 @@ impl Zone {
 
     /// The turnpoint zone of the German contest rules: a sector of 90° with a radius of 10 km,
     /// together with a cylinder of 500 m.
-    const DAEC_KEYHOLE: Self = Self {
+    pub(super) const DAEC_KEYHOLE: Self = Self {
         style: ZoneStyle::Symmetrical,
         r1_meters: Some(10_000.),
         a1_degrees: 45.,
@@ -91,7 +92,16 @@ impl Zone {
         line: false,
     };
 
-    const fn cylinder(radius_meters: f64) -> Self {
+    /// The turnpoint zone of the DMSt and FAI rules: a sector of 90° without an outer limit, together
+    /// with a cylinder of 500 m.
+    ///
+    /// The rules define the sector and the cylinder as alternatives, and each of them is sufficient.
+    pub(super) const OPEN_KEYHOLE: Self = Self {
+        r1_meters: None,
+        ..Self::DAEC_KEYHOLE
+    };
+
+    pub(super) const fn cylinder(radius_meters: f64) -> Self {
         Self {
             style: ZoneStyle::Symmetrical,
             r1_meters: Some(radius_meters),
@@ -104,7 +114,7 @@ impl Zone {
     }
 
     /// Returns a line at a right angle to the only leg of the start or of the finish.
-    const fn line(length_meters: f64) -> Self {
+    pub(super) const fn line(length_meters: f64) -> Self {
         Self {
             line: true,
             ..Self::cylinder(length_meters / 2.)
@@ -144,7 +154,7 @@ impl<'de> Deserialize<'de> for Zone {
     }
 }
 
-/// The zones that a rule set gives to the points of a task.
+/// The zones that a [`RuleSet`] gives to the points of a task.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
@@ -154,23 +164,9 @@ pub struct RuleSetZones {
     pub finish: Zone,
 }
 
-impl RuleSetZones {
-    /// The zones of a racing task in the German contest rules ([SWO 2026]).
-    ///
-    /// The rules permit a shorter start line and a larger finish cylinder. The task sheet of the
-    /// contest has the exact values.
-    ///
-    /// [SWO 2026]: https://www.daec.de/media/files/2026/Segelflug/Regelwerke/SWO2026.pdf
-    pub const RACING: Self = Self {
-        start: Zone::line(20_000.),
-        turnpoint: Zone::DAEC_KEYHOLE,
-        finish: Zone::cylinder(5_000.),
-    };
-}
-
 impl Default for RuleSetZones {
     fn default() -> Self {
-        Self::RACING
+        RuleSet::default().zones()
     }
 }
 
@@ -198,8 +194,23 @@ mod tests {
     }
 
     #[test]
+    fn rule_sets_have_valid_zones() {
+        use RuleSet::*;
+        for rule_set in [Racing, Aat, Dmst, Fai, GrandPrix] {
+            let RuleSetZones {
+                start,
+                turnpoint,
+                finish,
+            } = rule_set.zones();
+            for zone in [start, turnpoint, finish] {
+                assert_ok!(zone.validate(), "{rule_set:?} {zone:?}");
+            }
+        }
+    }
+
+    #[test]
     fn valid_zones_do_not_change() {
-        let RuleSetZones { start, finish, .. } = RuleSetZones::RACING;
+        let RuleSetZones { start, finish, .. } = RuleSet::Racing.zones();
         let keyhole = Zone::DAEC_KEYHOLE;
         for json in [
             with(start, json!({})),
@@ -224,7 +235,7 @@ mod tests {
 
     #[test]
     fn zones_outside_of_the_limits_are_not_valid() {
-        let RuleSetZones { start, finish, .. } = RuleSetZones::RACING;
+        let RuleSetZones { start, finish, .. } = RuleSet::Racing.zones();
         let keyhole = Zone::DAEC_KEYHOLE;
         for json in [
             with(start, json!({"r1Meters": 49.9})),

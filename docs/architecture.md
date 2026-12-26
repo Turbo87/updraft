@@ -123,8 +123,8 @@ The core also owns the ordered task and its progress. Primary navigation
 can refer to the task without copying its current point. The core publishes the observation zones of the
 rule set by the role of a point. A point can also have a zone of its own. The frontend selects the zone of
 each point and calculates its direction, because the zones follow a drag before the core knows the new
-place. The shell saves only the
-route of the task and the time of its last change. A shell worker saves them and the
+place. The shell saves only the points and the rules of the task and the time of the last change of the
+points. A shell worker saves them and the
 primary target when the task changes, because the core clears the primary target at the
 finish without a command.
 
@@ -230,7 +230,7 @@ Only the error log of the page calls its Tauri command without the client, becau
 the client exists.
 
 `TaskEditor` keeps a copy of the task points with the changes of the pilot, until the core publishes
-them. Each command contains the complete points. The editor therefore sends the next command only
+them. Each command contains the complete points and rules. The editor therefore sends the next command only
 after the core has replied to the last one and published its result. A drag in the list of the points
 is a preview in `TaskEditor`, and only the drop sends a command.
 

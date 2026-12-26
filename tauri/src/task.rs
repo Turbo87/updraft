@@ -147,6 +147,7 @@ mod tests {
     use claims::{assert_ok, assert_some};
     use serde_json::json;
     use tauri::Manager;
+    use updraft_core::RuleSet;
 
     #[tokio::test(flavor = "multi_thread")]
     #[tracing_test::traced_test]
@@ -169,11 +170,12 @@ mod tests {
         let mut zone = json!({"style":"symmetrical","r1Meters":3000.,"a1Degrees":180.,"r2Meters":0.,"a2Degrees":0.,"a12Degrees":0.,"line":false});
         let free_point = json!({"id":1,"target":{"type":"mapPosition","latitudeDegrees":51.,"longitudeDegrees":6.},"elevationMeters":210.,"zone":zone});
         let points = [point(0, "Start"), free_point];
+        let rules = json!({"ruleSet":"aat"});
         assert_eq!(
             assert_ok!(invoke(
                 &app,
                 "change_task",
-                json!({"command":{"type":"edit","points":points}})
+                json!({"command":{"type":"edit","points":points,"rules":rules}})
             )),
             json!(true)
         );
@@ -189,11 +191,11 @@ mod tests {
         let mut saved: serde_json::Value = assert_ok!(serde_json::from_str(&saved));
         let changed_at = saved.as_object_mut().and_then(|it| it.remove("changedAt"));
         assert_some!(changed_at.and_then(|it| it.as_i64()));
-        assert_eq!(saved, json!({"points":points,"nextId":2}));
+        assert_eq!(saved, json!({"points":points,"rules":rules,"nextId":2}));
         zone["r1Meters"] = json!(0.);
         let mut invalid = point(0, "Start");
         invalid["zone"] = zone;
-        let set_points = json!({"command":{"type":"edit","points":[invalid]}});
+        let set_points = json!({"command":{"type":"edit","points":[invalid],"rules":rules}});
         claims::assert_err!(invoke(&app, "change_task", set_points));
         assert_eq!(app.state::<Arc<TaskFile>>().load().points.len(), 2);
         claims::assert_some_eq!(
@@ -204,7 +206,7 @@ mod tests {
             assert_ok!(invoke(
                 &app,
                 "change_task",
-                json!({"command":{"type":"edit","points":[]}})
+                json!({"command":{"type":"edit","points":[],"rules":rules}})
             )),
             json!(true)
         );
@@ -217,7 +219,7 @@ mod tests {
             assert_ok!(invoke(
                 &app,
                 "change_task",
-                json!({"command":{"type":"edit","points":[point(0, "Extra")]}})
+                json!({"command":{"type":"edit","points":[point(0, "Extra")],"rules":rules}})
             )),
             json!(false)
         );
@@ -298,6 +300,36 @@ mod tests {
         }
     }
 
+    #[test]
+    #[tracing_test::traced_test]
+    fn an_invalid_rule_set_becomes_racing_and_the_points_stay() {
+        let directory = assert_ok!(tempfile::tempdir());
+        let file = TaskFile::new(directory.path().to_owned());
+        let point = json!({"id":0,"target":{"type":"mapPosition","latitudeDegrees":50.,"longitudeDegrees":6.}});
+        let load = |rules| {
+            let saved = json!({"points":[point],"rules":rules});
+            assert_ok!(std::fs::write(&file.path, saved.to_string()));
+            file.load()
+        };
+
+        assert_eq!(
+            load(json!({"ruleSet":"grandPrix"})).rules.rule_set,
+            RuleSet::GrandPrix
+        );
+        assert!(!logs_contain("Ignored"));
+        for (rules, location) in [
+            (json!({"ruleSet":"unknown"}), "rules.ruleSet"),
+            (json!({"ruleSet":null}), "rules.ruleSet"),
+            (json!(5), "rules"),
+        ] {
+            let task = load(rules);
+            assert_eq!(task.points.len(), 1);
+            assert_eq!(task.rules.rule_set, RuleSet::Racing);
+            let warning = format!("Ignored an invalid value in task location={location} ");
+            assert!(logs_contain(&warning), "{location}");
+        }
+    }
+
     #[tokio::test(flavor = "multi_thread")]
     async fn background_changes_save_without_a_frontend_command() {
         let directory = assert_ok!(tempfile::tempdir());
@@ -326,7 +358,8 @@ mod tests {
                             longitude_degrees: 6.,
                             elevation_meters: 100.
                         }
-                    )]
+                    )],
+                    rules: Default::default(),
                 }))
                 .await
         )

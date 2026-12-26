@@ -290,7 +290,7 @@ export class TaskEditor {
 
   #setPoints(points: TaskPoint[], steps: Steps, nextId = this.#task.nextId): void {
     this.#copy = { points, nextId, steps };
-    this.#send({ type: 'edit', points });
+    this.#send({ type: 'edit', points, rules: this.navigation.task.rules });
   }
 
   #send(command: TaskCommand): void {

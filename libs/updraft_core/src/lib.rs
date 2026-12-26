@@ -120,6 +120,6 @@ pub use pinned_targets::{PinnedTarget, SavedPinnedTarget};
 
 mod task;
 pub use task::{
-    PublishedTask, RuleSetZones, Task, TaskCommand, TaskPoint, TaskProgress, TaskTime, Zone,
-    ZoneStyle,
+    PublishedTask, RuleSet, RuleSetZones, Task, TaskCommand, TaskPoint, TaskProgress, TaskRules,
+    TaskTime, Zone, ZoneStyle,
 };

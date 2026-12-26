@@ -7,6 +7,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { instrumentsFixture } from '#lib/instruments.fixture.js';
 import { AIRSPACE_BROWSER_FIXTURE } from '#lib/map/airspace.fixture.js';
 import { settingsFixture } from '#lib/settings.fixture.js';
+import { RACING_RULES } from '#lib/task/zones.fixture.js';
 import { FakeClient } from './fake';
 
 it('delivers prepared arrival resources until the subscription closes', async () => {
@@ -343,7 +344,7 @@ it('records navigation commands and replies with queued results without publishi
     await client.pinTarget(target),
     await client.unpinTarget(0),
     await client.setNavigationTarget(target),
-    await client.changeTask({ type: 'edit', points: [] }),
+    await client.changeTask({ type: 'edit', points: [], rules: RACING_RULES }),
     await client.saveTask(),
   ];
 
@@ -352,7 +353,7 @@ it('records navigation commands and replies with queued results without publishi
     ['pinTarget', target],
     ['unpinTarget', 0],
     ['setNavigationTarget', target],
-    ['changeTask', { type: 'edit', points: [] }],
+    ['changeTask', { type: 'edit', points: [], rules: RACING_RULES }],
     ['saveTask'],
   ]);
   expect(onTopic).not.toHaveBeenCalled();

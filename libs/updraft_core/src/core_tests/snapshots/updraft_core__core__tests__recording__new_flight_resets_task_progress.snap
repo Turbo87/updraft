@@ -28,6 +28,9 @@ PublishedTask {
                 zone: None,
             },
         ],
+        rules: TaskRules {
+            rule_set: Racing,
+        },
         next_id: 2,
         changed_at: None,
     },

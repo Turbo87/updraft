@@ -2,6 +2,7 @@
 import type { RuleSetZones } from "./RuleSetZones";
 import type { TaskPoint } from "./TaskPoint";
 import type { TaskProgress } from "./TaskProgress";
+import type { TaskRules } from "./TaskRules";
 
 /**
  * The route of the task with its derived state.
@@ -12,19 +13,19 @@ export type PublishedTask = {
  */
 target: number | null, progress: TaskProgress, 
 /**
- * The zones of the rule set by the role of a point. [`TaskPoint::zone`] replaces them.
+ * The zones of [`TaskRules::rule_set`] by the role of a point. [`TaskPoint::zone`] replaces them.
  *
  * They have no point IDs, because the task editor also shows points that the core does not know
  * yet, for example during a drag.
  */
-zones: RuleSetZones, points: Array<TaskPoint>, 
+zones: RuleSetZones, points: Array<TaskPoint>, rules: TaskRules, 
 /**
  * A number that is higher than the ID of each point that the task has or had.
  */
 nextId: number, 
 /**
  * The UTC of the device clock at the last change of the points, in Unix milliseconds. A change of
- * only a zone does not count, because the declaration of the task has no zones.
+ * only the zones or the rules does not count, because the declaration of the task has neither.
  *
  * `None` when it is not known, such as for a task file from an earlier version.
  */

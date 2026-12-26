@@ -548,15 +548,15 @@ changes. The next point needs it for the [arrival margin](navigation.md#target-l
 A waypoint with an [unknown elevation](waypoints.md#unknown-elevations) follows the current
 terrain data instead.
 
-The core owns the route, the progress, and the navigation target. The task file
-stores only the route and the UTC of its last change. This is the time of the device
+The core owns the route, the [rule set](#zones), the progress, and the navigation target. The task file
+stores only the route, the rule set, and the UTC of the last route change. This is the time of the device
 clock when the pilot adds, replaces, moves, or removes a point. The selection of a navigation
-target, a change of only a [zone](#zone-of-a-point), a restart, and a retry after a failed save do not
-change it. Task files with
+target, a change of only the rule set or a [zone](#zone-of-a-point), a restart, and a retry after a failed
+save do not change it. Task files with
 saved progress from earlier versions load as their route. Invalid points are left
 out, and the other points stay. A point with an invalid zone also stays, and it gets the zone of the
-racing task. Updraft logs a warning for each invalid point and each invalid zone, and
-the app shows no message. After a restart, the core derives progress from the
+rule set. An invalid rule set becomes the one of a racing task. Updraft logs a warning for each invalid
+value, and the app shows no message. After a restart, the core derives progress from the
 restored flight recording. A failed save retains live state and exposes a retry
 action that saves the current route without repeating an edit.
 

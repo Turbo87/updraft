@@ -10,8 +10,9 @@ let now = 0;
 
 beforeEach(() => {
   now = 0;
-  let spy = vi.spyOn(performance, 'now').mockImplementation(() => now);
-  return () => spy.mockRestore();
+  vi.spyOn(performance, 'now').mockImplementation(() => now);
+  vi.spyOn(Event.prototype, 'timeStamp', 'get').mockImplementation(() => now);
+  return () => vi.restoreAllMocks();
 });
 
 function button(name: string) {
@@ -78,6 +79,17 @@ describe('AirspaceIgnoreBar.svelte', () => {
     now += 599;
     button('5 min').click();
     expect(onIgnore).not.toHaveBeenCalled();
+  });
+
+  it('undoes with a late second tap of a double tap', async () => {
+    let { onUndo, rerender } = await renderBar();
+    button('Today').click();
+    await rerender({ ignored: { duration: 'today' } });
+    now += 600;
+    // The finger touched the screen before the end of the lock, but the bar handles the tap after it.
+    vi.spyOn(Event.prototype, 'timeStamp', 'get').mockImplementation(() => now - 1);
+    button('Undo').click();
+    expect(onUndo).toHaveBeenCalledOnce();
   });
 
   it('disables all buttons', async () => {

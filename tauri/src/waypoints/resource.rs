@@ -49,6 +49,9 @@ pub fn waypoint_geojson(generation: u64, catalog: &WaypointCatalog) -> Value {
 /// `source_index` is the position of the source in the catalog, counted from 0. It includes
 /// disabled and unavailable sources. `index` is the position of the waypoint in its dataset,
 /// counted from 0.
+///
+/// `elevationMeters` is the elevation from the file. `terrainElevationMeters` is only present when
+/// it replaces this elevation.
 pub fn waypoint_feature(
     generation: u64,
     source_index: usize,
@@ -62,6 +65,9 @@ pub fn waypoint_feature(
         "kind": point.kind as u8, "elevationMeters": point.elevation.into_inner().as_meters(),
         "frequency": point.frequency, "notes": point.notes,
     });
+    if let Some(elevation) = point.terrain_elevation {
+        properties["terrainElevationMeters"] = json!(elevation.into_inner().as_meters());
+    }
     if let Some(direction) = point.runway_direction {
         properties["runwayDirection"] = json!(direction);
     }
@@ -82,6 +88,7 @@ mod tests {
     use claims::assert_ok;
     use std::collections::BTreeMap;
     use std::sync::Arc;
+    use updraft_units::{Length, MslAltitude};
     use updraft_waypoint::WaypointDataset;
 
     #[test]
@@ -100,6 +107,24 @@ mod tests {
         insta::assert_json_snapshot!(value["features"][0]["properties"]);
         assert_eq!(waypoint_geojson(8, &catalog)["features"][0]["id"], "8:0:0");
     }
+
+    #[test]
+    fn feature_has_the_terrain_elevation_beside_the_one_from_the_file() {
+        let bytes = b"name,code,country,lat,lon,elev,style\nField,,,5000.000N,00600.000E,0.0m,2\n";
+        let mut dataset = Arc::new(assert_ok!(WaypointDataset::from_cup(bytes)));
+        let properties = |dataset: &WaypointDataset| {
+            waypoint_feature(1, 0, "a.cup", 0, &dataset.waypoints()[0])["properties"].clone()
+        };
+        assert_eq!(properties(&dataset)["elevationMeters"], 0.);
+        assert_eq!(properties(&dataset)["terrainElevationMeters"], Value::Null);
+
+        let terrain = MslAltitude::new(Length::from_meters(1649.));
+        assert!(dataset.update_terrain(|_| Some(terrain)));
+
+        assert_eq!(properties(&dataset)["elevationMeters"], 0.);
+        assert_eq!(properties(&dataset)["terrainElevationMeters"], 1649.);
+    }
+
     #[tokio::test(flavor = "multi_thread")]
     async fn resource_uses_current_core_generation_and_disables_caching() {
         use crate::test_support::spawn_driver;

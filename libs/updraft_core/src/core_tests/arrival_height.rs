@@ -1,10 +1,11 @@
 use super::super::*;
 use super::support::*;
 use crate::{
-    ChangeAircraft, ChangePilot, InternalGps, NavigationTarget, PilotChange, PinTarget,
-    RestoreValuesOfTheDay, SelectAircraft, SetNavigationTarget, StartNewFlight, TaskCommand,
-    TaskPoint, TaskPointElevation,
+    ChangeAircraft, ChangePilot, InternalGps, NavigationElevation, NavigationTarget, PilotChange,
+    PinTarget, PinnedTargetElevation, RestoreValuesOfTheDay, SelectAircraft, SetNavigationTarget,
+    StartNewFlight, TaskCommand, TaskPoint, TaskPointElevation,
 };
+use approx::assert_abs_diff_eq;
 use claims::{assert_none, assert_ok, assert_some, assert_some_eq};
 use serde_json::{Value, json};
 use uuid::Uuid;
@@ -278,4 +279,77 @@ fn free_point_has_an_arrival_height_with_its_first_elevation() {
 
     assert_ok!(core.apply(select(1), at(0)).response);
     assert_none!(task_margin(&core));
+}
+
+/// Returns a core that flies to a task point and has a pin at the same waypoint, with an elevation
+/// of 0 m.
+fn core_with_task() -> Core {
+    let mut core = core();
+    let home = assert_some!(core.navigation_target.clone());
+    let finish = NavigationTarget::MapPosition {
+        latitude_degrees: 50.2,
+        longitude_degrees: 6.,
+    };
+    let points = vec![TaskPoint::new(0, home), TaskPoint::new(1, finish)];
+    let set_points = TaskCommand::SetPoints { points };
+    assert_ok!(core.apply(ChangeTask(set_points), at(0)).response);
+    core
+}
+
+/// Reports the terrain elevation at the waypoint for each of its uses.
+fn set_waypoint_terrain(core: &mut Core, meters: Option<f64>) {
+    let position = crate::LatLon {
+        latitude_degrees: 50.1,
+        longitude_degrees: 6.,
+    };
+    core.apply(NavigationElevation { position, meters }, at(0));
+    let pin = PinnedTargetElevation {
+        id: 0,
+        position,
+        meters,
+    };
+    core.apply(pin, at(0));
+    let point = TaskPointElevation {
+        id: 0,
+        position,
+        meters,
+    };
+    core.apply(point, at(0));
+}
+
+#[test]
+fn waypoint_targets_with_an_unknown_elevation_follow_the_terrain() {
+    let mut core = core_with_task();
+    let margin = arrival_margin(&core);
+
+    // The last value is the terrain elevation after the removal of the file.
+    for (terrain, elevation) in [(Some(100.), 100.), (Some(150.), 150.), (None, 0.)] {
+        set_waypoint_terrain(&mut core, terrain);
+
+        assert_abs_diff_eq!(arrival_margin(&core), margin - elevation, epsilon = 1e-9);
+        let task = assert_some!(core.task_navigation().arrival);
+        assert_eq!(task.margin_meters, arrival_margin(&core));
+    }
+    assert_none!(core.task.route().points[0].elevation_meters);
+}
+
+#[test]
+fn target_at_the_same_position_keeps_the_terrain_elevation() {
+    let mut core = core_with_task();
+    set_waypoint_terrain(&mut core, Some(100.));
+    let margin = assert_some!(assert_some!(core.navigation()).arrival);
+
+    // The same airfield from another file. The shell looks up the terrain only at new positions.
+    let target = NavigationTarget::Waypoint {
+        name: "Home Airfield".into(),
+        latitude_degrees: 50.1,
+        longitude_degrees: 6.,
+        elevation_meters: 0.,
+    };
+    assert_ok!(
+        core.apply(SetNavigationTarget(Some(target)), at(0))
+            .response
+    );
+
+    assert_some_eq!(assert_some!(core.navigation()).arrival, margin);
 }

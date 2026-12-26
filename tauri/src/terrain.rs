@@ -16,7 +16,7 @@ use updraft_terrain::{TerrainReader, TerrainTile};
 
 pub mod commands;
 mod elevations;
-pub use elevations::{Elevation, ElevationLookups, ElevationTarget};
+pub use elevations::{Elevation, ElevationLookups, ElevationTarget, WaypointElevations};
 
 /// Loads and manages the inventory of the terrain files. It is empty after an error.
 ///
@@ -41,11 +41,12 @@ pub struct Terrain {
     /// It has its own lock, so a lookup does not wait while [`Terrain`] changes, opens, or checks
     /// files. Do not lock [`Terrain`] while this reader is locked.
     reader: Arc<Mutex<TerrainReader>>,
-    /// Serve the elevation lookups of the overlays. They get the same changes as `reader`.
+    /// Serve the elevation lookups of the overlays and of the installed waypoints. They get the same
+    /// changes as `reader`.
     ///
     /// An overlay drops its reader when it ends. The number counts the changes of the files. It
     /// changes only while the reader is locked, so a lookup can check it without a gap.
-    overlay_readers: Vec<(Weak<Mutex<TerrainReader>>, Arc<AtomicU64>)>,
+    separate_readers: Vec<(Weak<Mutex<TerrainReader>>, Arc<AtomicU64>)>,
     /// Serves the map tiles. It has its own lock, so tile reads do not delay elevation lookups.
     ///
     /// Do not lock [`Terrain`] while this reader is locked. Each generation has a new reader.
@@ -83,7 +84,7 @@ impl Default for Terrain {
             changes: tokio::sync::watch::channel(0).0,
             subscribers: BTreeMap::new(),
             reader: Arc::default(),
-            overlay_readers: Vec::new(),
+            separate_readers: Vec::new(),
             map_reader: Arc::default(),
         }
     }
@@ -243,14 +244,14 @@ impl Terrain {
 
     /// Closes a file in all readers. Waits for running lookups and a running tile read.
     fn close(&mut self, name: &str) {
-        self.change_overlay_files(|files| files.remove(name));
+        self.change_separate_files(|files| files.remove(name));
         lock_reader(&self.reader).remove(name);
         lock_reader(&self.map_reader).remove(name);
     }
 
-    /// Changes the files of each overlay that still runs.
-    fn change_overlay_files(&self, change: impl Fn(&mut TerrainReader)) {
-        for (reader, changes) in &self.overlay_readers {
+    /// Changes the files of each separate reader that is still in use.
+    fn change_separate_files(&self, change: impl Fn(&mut TerrainReader)) {
+        for (reader, changes) in &self.separate_readers {
             let Some(reader) = reader.upgrade() else {
                 continue;
             };
@@ -260,8 +261,8 @@ impl Terrain {
         }
     }
 
-    /// Opens the active files for an overlay.
-    fn open_overlay_files(&self) -> TerrainReader {
+    /// Opens the active files for a separate reader.
+    fn open_separate_files(&self) -> TerrainReader {
         let mut reader = TerrainReader::default();
         for (id, source) in &self.files {
             if !matches!(source, TerrainSource::Active) {
@@ -269,7 +270,7 @@ impl Terrain {
             }
             let path = self.directory.join(id);
             if let Err(error) = reader.insert(id.clone(), &path) {
-                tracing::warn!(%error, path = %path.display(), "Could not open offline terrain for an overlay");
+                tracing::warn!(%error, path = %path.display(), "Could not open offline terrain for a separate reader");
             }
         }
         reader
@@ -294,9 +295,9 @@ impl Terrain {
         }
         // Lookups use the previous files until here, so they do not wait for the new ones.
         std::mem::swap(&mut *lock_reader(&self.reader), &mut reader);
-        self.overlay_readers
+        self.separate_readers
             .retain(|(reader, _)| reader.strong_count() > 0);
-        self.change_overlay_files(|files| *files = self.open_overlay_files());
+        self.change_separate_files(|files| *files = self.open_separate_files());
         // Waiting tile requests keep the old map reader. It must not give them
         // tiles of the new generation, so it stays empty.
         let map_reader = Arc::new(Mutex::new(map_reader));

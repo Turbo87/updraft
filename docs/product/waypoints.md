@@ -37,6 +37,29 @@ a runway with a length, and it always keeps the direction 360.
 A stored source that cannot be read or parsed appears as unavailable. Other
 sources remain usable.
 
+## Unknown elevations
+
+Some CUP files contain an elevation of 0 m when the elevation is not known. The arrival height
+would then be too high, and an unreachable airfield could be green. Updraft uses the terrain
+elevation when the file contains exactly 0 m and the [offline terrain](terrain.md) is more than
+20 m high at this position. This applies to all waypoint types, and to all places that show or use
+the elevation.
+
+Real airfields near the sea also have an elevation of 0 m. The terrain data there is seldom more
+than 20 m too high. When it is, the arrival height is too low, which is the safe direction. If the
+terrain is at most 20 m high, the 0 m stays, and the arrival height is at most about 20 m too high.
+
+Without terrain data at the position, the elevation stays 0 m, because Updraft cannot check it. The
+arrival height can then be too high by the full elevation of the airfield. The same applies after a
+terrain read failure.
+
+The elevations follow each change of the terrain files, also in a [replay](replay.md). A change
+that affects a waypoint advances the catalog generation, as an activation change does. An open
+details page then shows that the waypoint is no longer available, and the pilot must open it again.
+The
+navigation target, pinned targets, and task points store the elevation from the file, and their
+arrival heights use the current terrain.
+
 ## Source activation
 
 An empty `.disabled` marker beside a stored CUP file records its disabled state.
@@ -82,6 +105,8 @@ values stay current when the user pans the map. The value has the color of
 its arrival status. A stale value is grey. The symbol of the landable has the
 same color, and it is violet without an arrival.
 Details omit runway length and width when they are absent or zero.
+When the terrain [replaces an unknown elevation](#unknown-elevations), the details show the
+terrain elevation and a note with the 0 m from the file. The row and the map have no mark.
 Details use the selected altitude unit for elevation. Runway dimensions remain
 in metres. Frequency and notes appear as source text.
 

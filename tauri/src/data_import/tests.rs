@@ -38,9 +38,10 @@ fn app(directory: &std::path::Path, name: &str, handle: DriverHandle) -> tauri::
     tauri::test::mock_builder()
         .manage(DataImportState::default())
         .manage(AirspaceCommandState::new(AirspaceStorage::new(directory)))
-        .manage(WaypointCommandState::new(WaypointStorage::new(
-            directory.into(),
-        )))
+        .manage(WaypointCommandState::new(
+            WaypointStorage::new(directory.into()),
+            crate::terrain::Terrain::default().waypoint_elevations(),
+        ))
         .manage(crate::test_support::modes(handle))
         .manage(picker.clone())
         .manage(Box::new(picker) as FileBytesPickerState)

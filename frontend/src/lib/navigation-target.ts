@@ -23,6 +23,10 @@ export function areAtSamePlace(a: NavigationTarget, b: NavigationTarget): boolea
   );
 }
 
+/**
+ * Creates a target with the elevation from the file. The core uses the terrain elevation in place of
+ * an unknown one, so that the target follows the terrain files.
+ */
 export function waypointTarget(waypoint: WaypointFeature): NavigationTarget {
   return {
     type: 'waypoint',

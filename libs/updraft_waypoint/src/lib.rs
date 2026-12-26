@@ -1,6 +1,7 @@
 //! Canonical waypoint data imported from CUP sources.
 
 use seeyou_cup::CupFile;
+use std::sync::Arc;
 use updraft_geo::LatLon;
 use updraft_units::{Length, MslAltitude};
 
@@ -13,7 +14,10 @@ pub struct Waypoint {
     pub notes: String,
     pub position: LatLon,
     pub kind: WaypointKind,
+    /// The elevation from the file.
     pub elevation: MslAltitude,
+    /// The terrain elevation that [replaces](terrain_replacement) [`Self::elevation`], if any.
+    pub terrain_elevation: Option<MslAltitude>,
     /// The runway direction in degrees, or `None` if it is unknown.
     ///
     /// The directions 0 and 360 both mean north. The direction 0 occurs only with a runway length
@@ -27,6 +31,14 @@ pub struct Waypoint {
 pub struct WaypointWarning {
     pub line: Option<u64>,
     pub message: String,
+}
+
+impl Waypoint {
+    /// Returns the terrain elevation if it replaces the elevation from the file, else the elevation
+    /// from the file.
+    pub fn effective_elevation(&self) -> MslAltitude {
+        self.terrain_elevation.unwrap_or(self.elevation)
+    }
 }
 
 /// One source's accepted waypoints and import diagnostics.
@@ -72,6 +84,37 @@ impl WaypointDataset {
     pub fn warnings(&self) -> &[WaypointWarning] {
         &self.warnings
     }
+
+    /// Sets [`Waypoint::terrain_elevation`] of each waypoint from the current terrain data.
+    ///
+    /// `terrain` returns the terrain elevation at a position, or `None` without terrain data. This
+    /// calls it only for waypoints whose elevation [may be unknown](may_be_unknown).
+    ///
+    /// Returns whether a waypoint changed. Only then, this copies a dataset that has other owners.
+    pub fn update_terrain(
+        self: &mut Arc<Self>,
+        mut terrain: impl FnMut(LatLon) -> Option<MslAltitude>,
+    ) -> bool {
+        let mut changes = Vec::new();
+        for (index, waypoint) in self.waypoints.iter().enumerate() {
+            if !may_be_unknown(waypoint.elevation) {
+                continue;
+            }
+            let elevation = terrain(waypoint.position)
+                .and_then(|terrain| terrain_replacement(waypoint.elevation, terrain));
+            if elevation != waypoint.terrain_elevation {
+                changes.push((index, elevation));
+            }
+        }
+        if changes.is_empty() {
+            return false;
+        }
+        let dataset = Arc::make_mut(self);
+        for (index, elevation) in changes {
+            dataset.waypoints[index].terrain_elevation = elevation;
+        }
+        true
+    }
 }
 
 impl From<seeyou_cup::Waypoint> for Waypoint {
@@ -93,6 +136,7 @@ impl From<seeyou_cup::Waypoint> for Waypoint {
             position: LatLon::from_degrees(point.latitude, point.longitude),
             kind: point.style,
             elevation: MslAltitude::new(Length::from_meters(point.elevation.to_meters())),
+            terrain_elevation: None,
             runway_direction,
             runway_length,
             runway_width: point
@@ -100,4 +144,22 @@ impl From<seeyou_cup::Waypoint> for Waypoint {
                 .map(|value| Length::from_meters(value.to_meters())),
         }
     }
+}
+
+/// Returns whether an elevation from a waypoint file can mean that the elevation is unknown.
+///
+/// This is an elevation of exactly 0 m. It can also be correct, for example at an airfield near the
+/// sea. Only the terrain can tell the difference, see [`terrain_replacement()`].
+pub fn may_be_unknown(elevation: MslAltitude) -> bool {
+    elevation == MslAltitude::ZERO
+}
+
+/// Returns the terrain elevation at a waypoint if it replaces the elevation from the file.
+///
+/// Some files contain 0 m for an unknown elevation. The arrival height would then be too high. The
+/// terrain replaces an elevation that [may be unknown](may_be_unknown) if it is more than 20 m high.
+/// At a real airfield near the sea, the terrain data is seldom that far off.
+pub fn terrain_replacement(elevation: MslAltitude, terrain: MslAltitude) -> Option<MslAltitude> {
+    let is_high = terrain.into_inner() > Length::from_meters(20.);
+    (may_be_unknown(elevation) && is_high).then_some(terrain)
 }

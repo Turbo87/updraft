@@ -5,7 +5,7 @@ use crate::driver::{Callbacks, Driver, DriverHandle, StoredState};
 use crate::enroute::{CatalogEntry, Continent, commands::DownloadCommands, download::DownloadFile};
 use crate::enroute::{queue::DownloadState, storage::remove_partial_downloads};
 use crate::test_support::{capture_channels, invoke};
-use claims::{assert_err, assert_none, assert_ok, assert_some, assert_some_eq};
+use claims::{assert_err, assert_none, assert_ok, assert_ok_eq, assert_some, assert_some_eq};
 use rusqlite::Connection;
 use std::time::Duration;
 use tauri::http::header;
@@ -14,9 +14,11 @@ use tokio::time::timeout;
 use updraft_core::{
     ChangeTask, Core, Fix, GetTask, Instruments, InternalGps, NavigationTarget, PinTarget,
     SetNavigationTarget, SettingsSnapshot, TaskCommand, TaskPoint, Timestamp, Topic,
+    WaypointCatalog, WaypointSource,
 };
 use updraft_geo::LatLon;
 use updraft_units::{EllipsoidAltitude, Length};
+use updraft_waypoint::WaypointDataset;
 
 const PATIENCE: Duration = Duration::from_secs(5);
 
@@ -995,7 +997,7 @@ pub fn elevation_webp(meters: u16) -> Vec<u8> {
 }
 
 /// Creates terrain with an elevation of 100 m at each position.
-fn terrain_at_100_meters(directory: &Path) -> Terrain {
+pub fn terrain_at_100_meters(directory: &Path) -> Terrain {
     let path = directory.join("enroute/Europe/a.terrain");
     assert_ok!(fs::create_dir_all(path.parent().unwrap()));
     write_terrain(&path, &[(0, 0, 0, &elevation_webp(100))]);
@@ -1097,6 +1099,26 @@ async fn locked_inventory_does_not_delay_elevation_lookups() {
     ));
 
     assert_some!(assert_ok!(results.try_recv()).terrain_elevation);
+}
+
+/// A long update of the waypoints must not delay the GPS fixes in the driver.
+#[test]
+fn waypoint_elevations_do_not_wait_for_the_reader_of_the_driver() {
+    let directory = tempfile::tempdir().unwrap();
+    let mut terrain = terrain_at_100_meters(directory.path());
+    let elevations = terrain.waypoint_elevations();
+    let cup = b"name,code,country,lat,lon,elev,style\nField,,,4000.000N,00600.000E,0m,2\n";
+    let dataset = Arc::new(assert_ok!(WaypointDataset::from_cup(cup)));
+    let sources = [("a.cup".into(), WaypointSource::Active(dataset))];
+    let mut catalog = WaypointCatalog {
+        sources: sources.into(),
+    };
+
+    let _driver_reader = lock_reader(&terrain.reader);
+    let (sender, updated) = std::sync::mpsc::channel();
+    std::thread::spawn(move || sender.send(elevations.update(&mut catalog)));
+
+    assert_ok_eq!(updated.recv_timeout(PATIENCE), true);
 }
 
 /// Returns the topic that a core publishes after a fix at `latitude`.
@@ -1391,4 +1413,64 @@ async fn target_elevation_follows_terrain_activation(pinned: bool) {
         }
     });
     assert_some!(assert_ok!(without_arrival.await).guidance);
+}
+
+/// Returns the arrival margins of the navigation target and of the pins, in meters.
+async fn arrival_margins(driver: &DriverHandle) -> Vec<f64> {
+    let (sender, mut topics) = unbounded_channel();
+    driver.subscribe(Box::new(move |topic| sender.send(topic.clone()).is_ok()));
+    let mut margins = Vec::new();
+    // A subscriber first gets the current value of each topic.
+    while margins.len() < 3 {
+        let navigations = match assert_some!(topics.recv().await) {
+            Topic::Navigation(navigation) => vec![assert_some!(navigation)],
+            Topic::PinnedTargets(pins) => pins.into_iter().map(|pin| pin.navigation).collect(),
+            _ => continue,
+        };
+        let arrivals = navigations.into_iter().map(|it| assert_some!(it.arrival));
+        margins.extend(arrivals.map(|arrival| arrival.margin_meters));
+    }
+    margins
+}
+
+#[tokio::test]
+async fn waypoint_targets_at_0_meters_use_the_terrain_while_it_is_active() {
+    let directory = assert_ok!(tempfile::tempdir());
+    let name = "enroute/Europe/a.terrain";
+    let mut terrain = terrain_at_100_meters(directory.path());
+    let driver = spawn_driver(&terrain, Duration::from_millis(100));
+    let waypoint = NavigationTarget::Waypoint {
+        name: "Field".into(),
+        latitude_degrees: 40.,
+        longitude_degrees: 6.,
+        elevation_meters: 0.,
+    };
+    let free_point = NavigationTarget::MapPosition {
+        latitude_degrees: 41.,
+        longitude_degrees: 6.,
+    };
+    assert_ok!(driver.send(fix_at(40.0)).await);
+    let points = vec![
+        TaskPoint::new(0, waypoint.clone()),
+        TaskPoint::new(1, free_point),
+    ];
+    let set_points = ChangeTask(TaskCommand::SetPoints { points });
+    assert_ok!(assert_ok!(driver.send(set_points).await));
+    for pin in [waypoint.clone(), NavigationTarget::Task] {
+        assert_ok!(assert_ok!(driver.send(PinTarget(pin)).await));
+    }
+    let navigate = SetNavigationTarget(Some(waypoint));
+    assert_ok!(assert_ok!(driver.send(navigate).await));
+    let with_terrain = arrival_margins(&driver).await;
+    assert_eq!(with_terrain, [with_terrain[0]; 3]);
+
+    for (enabled, expected) in [(false, with_terrain[0] + 100.), (true, with_terrain[0])] {
+        assert_ok!(terrain.set_enabled(name, enabled));
+        let changed = timeout(PATIENCE, async {
+            while arrival_margins(&driver).await != [expected; 3] {
+                tokio::time::sleep(Duration::from_millis(1)).await;
+            }
+        });
+        assert_ok!(changed.await);
+    }
 }

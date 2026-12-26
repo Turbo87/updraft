@@ -53,7 +53,10 @@ fn airspace_app(
 ) -> tauri::App<tauri::test::MockRuntime> {
     let picker: FileBytesPickerState = Box::new(TestFileBytesPicker::new(picker_result));
     let directory = tempdir().unwrap();
-    let waypoints = WaypointCommandState::new(WaypointStorage::new(directory.path().into()));
+    let waypoints = WaypointCommandState::new(
+        WaypointStorage::new(directory.path().into()),
+        crate::terrain::Terrain::default().waypoint_elevations(),
+    );
     tauri::test::mock_builder()
         .manage(state)
         .manage(DataImportState::default())

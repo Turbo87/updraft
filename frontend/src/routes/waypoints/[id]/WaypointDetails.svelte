@@ -20,6 +20,10 @@
 
   let { waypoint, altitudeUnit, onBack, onNavigate, pinAction, error = false }: Props = $props();
   const properties = $derived(waypoint.properties);
+
+  function elevationText(meters: number): string {
+    return convertAltitude(meters, altitudeUnit).toFixed(0);
+  }
 </script>
 
 {#snippet navigationAction()}<Button onclick={onNavigate}>{m.navigation_waypoint()}</Button>
@@ -40,9 +44,16 @@
         <div>
           <dt>{m.terrain_elevation_label()}</dt>
           <dd>
-            {convertAltitude(properties.elevationMeters, altitudeUnit).toFixed(0)}
+            {elevationText(properties.terrainElevationMeters ?? properties.elevationMeters)}
             <span>{altitudeUnit} MSL</span>
           </dd>
+          {#if properties.terrainElevationMeters !== undefined}
+            <dd class="elevation-source">
+              {m.waypoint_elevation_from_terrain({
+                elevation: `${elevationText(properties.elevationMeters)} ${altitudeUnit}`,
+              })}
+            </dd>
+          {/if}
         </div>
         {#if properties.frequency}
           <div>
@@ -120,16 +131,22 @@
   .values > div {
     display: flex;
     flex-direction: column;
-    justify-content: space-between;
   }
   .runway {
     grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .runway > div {
+    justify-content: space-between;
   }
   .values dd {
     font: var(--text-value-sm);
     font-variant-numeric: tabular-nums;
   }
   .values dd span {
+    color: var(--color-text-muted);
+    font: var(--text-caption);
+  }
+  .values .elevation-source {
     color: var(--color-text-muted);
     font: var(--text-caption);
   }

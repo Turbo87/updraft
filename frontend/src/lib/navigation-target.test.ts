@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 
-import { areAtSamePlace, targetsMatch } from './navigation-target';
+import { areAtSamePlace, targetsMatch, waypointTarget } from './navigation-target';
 
 it('matches fixed target snapshots by name and coordinate tolerance', () => {
   let target = {
@@ -39,4 +39,22 @@ it('compares only the places of waypoints and positions', () => {
   expect(areAtSamePlace(home, { ...home, name: 'Alternate' })).toBe(true);
   expect(areAtSamePlace(home, { ...home, latitudeDegrees: 50.00011 })).toBe(false);
   expect(areAtSamePlace(home, { type: 'traffic', id: 'ABC123' })).toBe(false);
+});
+
+it('stores the elevation from the file, so that the target follows the terrain', () => {
+  let target = waypointTarget({
+    type: 'Feature',
+    geometry: { type: 'Point', coordinates: [28.39, -26.08] },
+    properties: {
+      id: '1:0:0',
+      sourceName: 'local.cup',
+      name: 'Field',
+      kind: 2,
+      elevationMeters: 0,
+      terrainElevationMeters: 1649.2,
+      frequency: '',
+      notes: '',
+    },
+  });
+  expect(target).toHaveProperty('elevationMeters', 0);
 });

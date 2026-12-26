@@ -28,6 +28,7 @@ it('shows source data and converts elevation to the selected unit', async () => 
   await expect.element(page.getByRole('heading', { name: 'Field' })).toBeVisible();
   await expect.element(page.getByText('Grass airfield')).toBeVisible();
   await expect.element(page.getByText('1000 ft MSL')).toBeVisible();
+  await expect.element(page.getByText('From the terrain')).not.toBeInTheDocument();
   await expect.element(page.getByText('090°')).toBeVisible();
   await expect.element(page.getByText('800 m')).toBeVisible();
   await expect.element(page.getByText('30 m')).toBeVisible();
@@ -44,6 +45,21 @@ it('shows source data and converts elevation to the selected unit', async () => 
     'Source file',
   ]);
   await expect.element(page.getByText('First line Second line')).toBeVisible();
+});
+
+it('shows the terrain elevation and its source when it replaces the one from the file', async () => {
+  let elevations = { elevationMeters: 0, terrainElevationMeters: 1649.2 };
+  await render(WaypointDetails, {
+    waypoint: {
+      type: 'Feature',
+      geometry: { type: 'Point', coordinates: [28.39, -26.08] },
+      properties: { ...properties, ...elevations },
+    },
+    altitudeUnit: 'm',
+    onBack: () => {},
+  });
+  await expect.element(page.getByText('1649 m MSL')).toBeVisible();
+  await expect.element(page.getByText('From the terrain. The file says 0 m.')).toBeVisible();
 });
 
 it('omits runway, radio, and notes when the source does not supply them', async () => {

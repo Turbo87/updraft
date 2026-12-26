@@ -544,6 +544,8 @@ A free point has no elevation of its own. When the [offline terrain](terrain.md)
 Updraft stores this elevation with the point. Otherwise, Updraft adds it as soon as such terrain data is
 there. After this, it stays the same until the pilot moves the point, also when the terrain data
 changes. The next point needs it for the [arrival margin](navigation.md#target-lifetime).
+A waypoint with an [unknown elevation](waypoints.md#unknown-elevations) follows the current
+terrain data instead.
 
 The core owns the route, the progress, and the navigation target. The task file
 stores only the route and the UTC of its last change. This is the time of the device

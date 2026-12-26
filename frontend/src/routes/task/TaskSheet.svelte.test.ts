@@ -27,6 +27,7 @@ async function renderSheet(props: Partial<ComponentProps<typeof TaskSheet>> = {}
     onCoveredArea: () => {},
     onAdd: () => {},
     onSelect: () => {},
+    onStop: () => {},
     onClose: () => {},
     ...props,
   });
@@ -364,11 +365,47 @@ it('opens the search with a button below the last point', async () => {
   expect(onAdd).toHaveBeenCalledOnce();
 });
 
-it('has no buttons below a task with one point', async () => {
+it('stops the task with a button below the points', async () => {
+  let onStop = vi.fn<() => void>();
+  await renderSheet({ onStop });
+
+  await sheet.getByRole('button', { name: 'Stop task' }).click();
+  expect(onStop).toHaveBeenCalledOnce();
+});
+
+it('has no button below an empty task', async () => {
+  await renderSheet(taskFixture([]));
+
+  await expect.element(sheet).toBeVisible();
+  await expect.element(sheet.getByRole('button', { name: 'Stop task' })).not.toBeInTheDocument();
+});
+
+it('keeps the height of the header when the distance appears', async () => {
+  let height = () =>
+    sheet.getByRole('heading', { name: 'Task' }).element().closest('header')!.clientHeight;
+  let { taskEditor } = taskFixture([AACHEN]);
+  await renderSheet({ taskEditor });
+  let before = height();
+
+  taskEditor.add(MARBURG);
+  await expect.element(sheet.getByText('185 km', { exact: true })).toBeVisible();
+  expect(height()).toBe(before);
+});
+
+it('has only "Stop task" below a task with one point', async () => {
   await renderSheet(taskFixture([AACHEN]));
 
-  await expect.element(rows).toHaveLength(1);
+  await expect.element(sheet.getByRole('button', { name: 'Stop task' })).toBeVisible();
   for (let name of ['Add by name', 'Reverse']) {
     await expect.element(sheet.getByRole('button', { name })).not.toBeInTheDocument();
   }
+});
+
+it('shows a failure to load the waypoints with a retry', async () => {
+  let onRetryWaypoints = vi.fn<() => void>();
+  await renderSheet({ ...taskFixture([]), onRetryWaypoints });
+
+  await expect.element(sheet.getByRole('alert')).toHaveTextContent('Could not load waypoints.');
+  await sheet.getByRole('button', { name: 'Retry' }).click();
+  expect(onRetryWaypoints).toHaveBeenCalledOnce();
 });

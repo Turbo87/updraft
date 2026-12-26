@@ -19,6 +19,7 @@
       onCoveredArea: () => {},
       onAdd: () => {},
       onSelect: () => {},
+      onStop: () => {},
       onClose: () => {},
       actions: createRawSnippet(() => ({ render: () => '<span>Actions</span>' })),
     },
@@ -47,6 +48,10 @@
 <Story name="Undo and redo" args={{ ...changedTask(), showsHistory: true }} />
 <Story name="Replay" args={{ replaying: true }} />
 <Story name="Failed save" args={{ onSave: () => {} }} />
+<Story
+  name="Waypoints not loaded"
+  args={{ ...taskFixture([AACHEN]), onRetryWaypoints: () => {} }}
+/>
 
 <style>
   .map-placeholder {

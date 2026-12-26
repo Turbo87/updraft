@@ -4,7 +4,8 @@ Status: Current behavior
 
 Updraft retains one editable task across restarts. A task is an ordered list of
 waypoint snapshots. The first point is the start, the last is the finish, and
-intermediate points are turnpoints. Each point uses a 500 m radius cylinder.
+intermediate points are turnpoints. A task is closed when it has at least three points
+and its start and finish are at the same place. Each point uses a 500 m radius cylinder.
 A task with fewer than two points has no progress and no navigation target.
 
 ## Planning and navigation
@@ -22,9 +23,9 @@ changes that it has not sent yet, because they belong to the other task.
 
 **Fly here** in the [details of a point](#points) makes this point the navigation target of the task
 and selects task guidance as primary navigation. An edit does not change the primary navigation
-target, except when it leaves fewer than two points. The pilot can skip ahead or return to an
-earlier point. A separate goto does not change the task. Returning primary
-navigation to the task follows its navigation target.
+target, except when the task gets its [second point](#navigation-target) or has fewer than two points
+after it. The pilot can skip ahead or return to an earlier point. A separate goto does not change the
+task. Returning primary navigation to the task follows its navigation target.
 
 The [Navigation page](navigation.md#selection-and-display) pins the task. The guidance of the
 pin follows the navigation target. The Navigation page shows the task once: as the current target,
@@ -36,13 +37,50 @@ recent goto history.
 The task editor is a sheet above the map at `/task`. It opens from the Main Menu, from the Navigation
 page, from a task pin, and from the warning about a failed save.
 
-The sheet has the same [heights](map-inspector.md#sheet-heights) as the map inspector, and it opens at
-half. In landscape, the sheet is a panel on the left.
+The sheet has the same [heights](map-inspector.md#sheet-heights) as the map inspector. It opens at half,
+or at the lowest height when it opens in the [add mode](#add-mode). In landscape, the sheet is a panel on
+the left.
 
-The editor hides the infoboxes, the target bar, the pinned targets, and the map controls of the
-Flight View. It also hides the bar of a [replay](replay.md), which plays on. The flight data on the
-map stays visible, such as the ownship, traffic, airspaces, and warnings. A tap on the map has no
-effect.
+The editor hides the infoboxes, the target bar, the pinned targets, and the map controls of the Flight
+View. It also hides the bar of a [replay](replay.md), which plays on. The flight data on the map stays
+visible, such as the ownship, traffic, airspaces, and warnings. A tap on the map does not open the map
+inspector.
+
+### Add mode
+
+In the add mode, each tap on a waypoint on the map adds it to the task without a question. A task with
+fewer than two points opens in this mode, and the mode starts when a task loses its last point. **Add
+points** in the action bar starts it, and **Done** ends it. An empty task is always in the add mode, so
+it has neither button.
+
+- **Waypoint:** a tap adds the nearest waypoint within the [radius](map-inspector.md#sources-of-the-results)
+  of the map inspector. It counts only waypoints that the map shows at its zoom. The new point goes to the
+  end, or before the finish of a closed task.
+- **Start:** a tap on the circle of the start closes a task with at least two points and ends the mode. In a
+  closed task, it only ends the mode.
+- **Last point:** a tap on its circle ends the mode, also when the start shares this circle. In a closed
+  task, the last turnpoint counts as the last point. The second tap of a double tap on a waypoint does
+  not count, so it does not end the mode.
+- **Another point:** a tap on its circle adds its waypoint again. A task can thus use a turnpoint twice.
+
+A hint on the map tells what the next tap does, for example "Tap the next point, or tap S to close". A
+tap beside all waypoints changes nothing, and "No waypoint here" shows for 3 seconds. When Updraft has no
+waypoints, or is still loading them, the message tells this instead. After a failed load, the sheet shows
+an error with a retry. A tap then opens the lowest sheet at half, so that the pilot sees this error.
+
+The mode sets the sheet to its lowest height, so that the map has more space. At its end, the sheet has
+its earlier height again, unless the pilot changed the height in the mode. The lowest height hides the
+errors of the sheet, so it opens at half when a change is rejected or not saved. The camera does not move
+between two taps, and a double tap does not zoom the map. A tap that adds a point also closes the details
+of another point.
+
+**Close task** also ends the mode. While the editor stays open, the undo of a close that ended the mode
+starts it again, so that the pilot can continue after a tap on the start by mistake. The redo ends it.
+The undo of **Stop task** ends the mode when it brings back at least two points.
+
+In a task with at least two points, the system Back ends the mode, and the next Back closes the editor.
+With fewer points, Back closes the editor at once. This loses no point, because each tap already changed
+the task. Open details or an open search close first.
 
 ### Points
 
@@ -63,49 +101,79 @@ the list is not at its top after a drop at half height, the sheet opens at full 
 moved point could be hidden. A second finger, a rotation of the screen, a system gesture, or a change
 to another app cancels the drag.
 
-Two buttons are below the last point of a task with at least two points. **Add by name** opens the
-[search](#search) for a new last point. **Reverse** reverses the order of the points. While the task has
-fewer than two points, **Add by name** is in the action bar instead, so that it is visible at each height
-of the sheet.
+The action bar is visible at each height of the sheet. From the first point on, it has the button that
+starts and ends the [add mode](#add-mode). In a task with at least two points, it also has the button
+**Close task**, which adds the place of the start as the finish. In a closed task, this button is
+**Closed**, and it removes the finish. The other points do not change. While the task has fewer than two
+points, **Add by name** takes this place.
 
-A tap on a row opens the details of the point in the sheet, at the same height:
+The other buttons are below the last point. In a task with at least two points, **Add by name** opens the
+[search](#search) for a new point, and **Reverse** reverses the order of the points. From the first point
+on, **Stop task** [removes all points](#stopping-and-storage).
 
-- **Fly here** keeps the editor open. It is disabled while Updraft flies to this point, and in a task
-  with one point.
+A tap on a row opens the details of the point in the sheet, at the same height. A tap on the
+[circle](#labels-on-the-map) of a point on the map also opens them, and at the lowest height, the sheet
+then opens at half. In the [add mode](#add-mode), a tap on a circle has other effects. When points share
+a circle, the next tap opens the details of the next point. A tap beside the circles closes the details.
+A tap on the map also closes the search. The details have these buttons:
+
+- **Fly here** makes the task the primary navigation target again, for example after a goto. It keeps the
+  editor open. It is disabled while Updraft flies to this point, and in a task with one point.
 - **Replace** opens the [search](#search) and gives the point another waypoint. The point keeps its place
   in the order, and it stays the navigation target if the pilot selected it.
 - **Remove** removes the point without a question and returns to the list.
 - Two buttons move the point earlier or later in the task.
 
 These buttons ignore taps for 600 ms after the details open, so that a double tap on a row does not
-change the task. When a tap on another button closes the details, for example **Remove**, a second tap at the
-same place has no effect for 600 ms. It would otherwise hit the list.
+change the task. When a tap on another button closes the details, for example **Remove**, a second tap at
+the same place has no effect for 600 ms. It would otherwise hit the list. This also applies to **Close
+task**, because the second tap would open the task again, and to the buttons and the taps that start or
+end the [add mode](#add-mode). A tap at another place ends this time, so that no fast tap is lost.
 
 The back button and the system Back return to the list, which keeps its scroll position. The close
 button closes the editor.
 
+### Labels on the map
+
+While the editor is open, the map shows these labels of the task. The Flight View does not have them.
+
+- **Circle:** each point has a circle with its role, as in the list. Points share one circle when their
+  circles would hide each other, for example "S/F" for the start and the finish of a closed task. The map
+  zoom decides this, so near points get their own circles when the pilot zooms in.
+- **Name:** the name of the waypoint is next to the circle.
+- **Leg:** the length of each leg and its part of the total distance are in the middle of the leg, for
+  example "185 km · 39 %". The sheet can hide the list, and the map then still shows these values.
+
+A name and a leg text do not show when they have no space beside other labels. The labels are above all
+other parts of the map, also above the ownship. On the ground, the glider is often at the start, and its
+symbol would hide the circle.
+
+The map does not show its own label of a waypoint in the task, because the name would show twice. The
+arrival height of this waypoint thus also does not show in the editor.
+
 ### Search
 
 The search is a page of the sheet that finds the waypoints of all enabled files by name. It opens at full
-height, and the on-screen keyboard opens with it. After **Add by name**, a tap on a waypoint adds it at the
-end of the task, also when the start and the finish are at the same place. After **Replace**, it gives the
-waypoint to the point of the details. When this point is the start or the finish, the other one does not
-change. The page then closes, and the sheet has its earlier height again.
+height, and the on-screen keyboard opens with it. After **Add by name**, a tap on a waypoint adds it at
+the end of the task. In a closed task, the new point goes before the finish, so the task stays closed.
+After **Replace**, it gives the waypoint to the point of the details. When this point is the start or the
+finish, the other one does not change. The page then closes, and the sheet has its earlier height again.
 
 The nearest waypoints come first, also without a text. The page shows up to 50 waypoints with their
-distance and their true direction. Both start at the last point, or at the point that the pilot replaces.
-In a task without points, they start at the position of the glider when the page opened. The list thus
-does not move below the finger. Without a position, the waypoints are in alphabetical order without
-distances.
+distance and their true direction. Both start at the last point, at the last turnpoint of a closed task,
+or at the point that the pilot replaces. In a task without points, they start at the position of the
+glider when the page opened. The list thus does not move below the finger. Without a position, the
+waypoints are in alphabetical order without distances.
 
 The search finds all words of the text in any order, and a word can be a part of the name. It ignores
 case and accents. An umlaut also matches both spellings without one: "Merzbrück" finds "Merzbrueck" and
 "Merzbruck", and both of them find "Merzbrück".
 
 The search does not put two points that follow each other at the same place. The page shows a waypoint at
-the place of the last point in grey with the reason, and a tap on it has no effect. For **Replace**, this
-applies to the point itself and to the points before and after it. Without these rows, a search for their
-names would look like missing data.
+the place of the last point in grey with the reason, and a tap on it has no effect. In a closed task,
+this applies to the last turnpoint and to the finish. For **Replace**, it applies to the point itself and
+to the points before and after it. Without these rows, a search for their names would look like missing
+data.
 
 The page tells when no waypoint has the name, when Updraft has no waypoints, and while it loads them. When
 Updraft cannot load them, the page shows an error with a retry.
@@ -122,22 +190,22 @@ effect for 600 ms.
 ### Undo and redo
 
 The pilot can undo and redo each change of the points: an added, replaced, or removed point, a new order,
-**Reverse**, and **Stop task**. A complete drag is one step. A canceled drag and a drop at the old
-place are no steps. A new change removes the steps that the pilot can redo. **Fly here** does not
-change the task, so it has no step.
+**Reverse**, **Close task**, an opened task, and **Stop task**. A complete drag is one step. A canceled
+drag and a drop at the old place are no steps. A new change removes the steps that the pilot can redo.
+**Fly here** does not change the task, so it has no step.
 
 The buttons **Undo** and **Redo** are on the map, at the right above the sheet. They show from the first
 change on. A button without a step is then disabled and keeps its place, so that a fast tap cannot hit
-the other button or the map. A task with fewer than two points has other buttons in the action bar, which
-can need another number of rows. At the lowest height of the sheet, an undo or a redo can thus move both
-buttons on the map. A second tap at the same place then has no effect for 600 ms.
+the other button or the map. The lowest height of the sheet does not depend on the number of points, so
+an undo or a redo moves the buttons only when it starts or ends the [add mode](#add-mode).
 
 At full height in portrait, the sheet covers the map, and the buttons are in the header of the list. In
 the details of a point, they are below the order, because the header has no space for them next to a long
 name. The details close when an undo removes their point.
 
 A short message on the map names each change, each undo, and each redo for 3 seconds, for example
-"Undone: Point removed". At full height in portrait, there is no message. The message of a point from the
+"Undone: Point removed". In the [add mode](#add-mode), a new point has no message, because the hint shows
+at the same place. At full height in portrait, there is no message. The message of a point from the
 [search](#search) shows when the page closes and the map is visible again.
 
 The steps stay when the editor closes. They are lost when Updraft restarts, and also when Android loads
@@ -152,7 +220,6 @@ An undo brings back the points, and the core then applies the rules for the
   undo does not bring it back.
 - When the pilot removes a selected point, another point becomes the target, and the undo does not select
   the removed point again. After the start, this other point stays the target after the undo.
-- When a change leaves fewer than two points, the undo does not start the task navigation again.
 
 ### Distances
 
@@ -172,6 +239,8 @@ The camera shows the complete task in the map area that the sheet does not cover
   order of the points does not move it, because the points stay the same. At full height in portrait,
   the camera does not move, because the sheet leaves only a strip of the map. It moves when the sheet
   becomes lower again.
+- In the [add mode](#add-mode), a tap on the map does not move it. After the first tap, it stays until
+  the mode ends, until the pilot adds a point by name, or until the height of the sheet changes.
 - After the pilot moves the map, the camera stays in place. If the task has points, the button **Show
   the whole task** then shows on the map, at the left above the sheet. It moves the camera to the task
   and turns the automatic movement on again.
@@ -179,17 +248,16 @@ The camera shows the complete task in the map area that the sheet does not cover
   on a phone. Below zoom 6, the map shows the [world map](basemap.md#world-map) of Updraft.
 - A task without points shows the ownship in the middle of the area, and a task with one point shows
   this point. The zoom is then the zoom from before the editor.
-- The camera removes the tilt of the map, and it does not follow the ownship.
+- The map has no tilt while the editor is open, and the camera does not follow the ownship.
 
 When the editor closes, the map returns to its previous center, zoom, bearing, and pitch. Follow mode
 turns on again if it was on before, also when the pilot moved the map in the editor.
 
 ### Close
 
-From the Main Menu, the editor opens as a [control sheet](flight-view.md#control-sheets), so it closes
-to the Flight View or to the map inspection. From the Navigation page, the system Back returns to
-that page. The close button and **Navigate to target** then open the Flight View. The history keeps
-no entry of a closed editor.
+From the Main Menu, the editor opens as a [control sheet](flight-view.md#control-sheets), so it closes to
+the Flight View or to the map inspection. From the Navigation page, the system Back returns to that page.
+The close button then opens the Flight View. The history keeps no entry of a closed editor.
 
 ## Progress
 
@@ -249,9 +317,14 @@ point that the pilot inserts behind the glider also becomes the target.
 selection. A recording that starts without this action, or after it, keeps a target
 that the pilot selected.
 
+The task becomes the primary navigation target when a route change takes it from fewer than two
+points to two or more, for example when the pilot adds the second point. An undo or a redo can also
+do this. Another navigation target stays, so the pilot can plan a task during a goto. If the pilot
+stopped the navigation, an edit of a task with at least two points does not start it again. A task
+whose points are all reached does not become the target.
+
 A route change that leaves fewer than two points clears primary navigation only
-when primary navigation follows the task. A point that the pilot adds later does
-not start task navigation again. A task pin stays. It has no guidance until the
+when primary navigation follows the task. A task pin stays. It has no guidance until the
 task has two points again.
 
 ## Stopping and storage

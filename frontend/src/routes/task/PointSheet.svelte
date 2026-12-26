@@ -20,11 +20,11 @@ after the sheet opens. The second tap of a double tap on a row of the list then 
   import { navigationLabel } from '#lib/navigation.js';
   import { m } from '#lib/paraglide/messages.js';
   import SheetHeader from '#lib/SheetHeader.svelte';
+  import { pointRole, pointSymbol } from '#lib/task/points.js';
   import FailureNotice from './FailureNotice.svelte';
   import HistoryButtons from './HistoryButtons.svelte';
   import NextMark from './NextMark.svelte';
   import PointBadge from './PointBadge.svelte';
-  import { pointRole, pointSymbol } from './points';
 
   type Props = {
     /** A point of `taskEditor`. */

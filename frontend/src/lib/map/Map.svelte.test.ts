@@ -1883,6 +1883,10 @@ it('keeps the order of the flight, target, task, and airspace layers that appear
     'traffic-urgent-directional',
     'selected-traffic-label',
     'ownship-symbol',
+    'task-leg-labels',
+    'task-point-names',
+    'task-point-circles',
+    'task-point-symbols',
   ];
   let order = () => map.getLayersOrder().filter((id) => layers.includes(id));
   let navigation = waypointNavigation('Aachen');
@@ -1896,6 +1900,7 @@ it('keeps the order of the flight, target, task, and airspace layers that appear
   mapState.flightTrack = new FlightTrack(track, 0);
   await view.rerender({ navigation });
   await view.rerender({ taskPoints });
+  await view.rerender({ showTaskLabels: true });
   await view.rerender({
     airspace: {
       generation: 1,

@@ -8,15 +8,15 @@ its handle changes the order.
   import type { DistanceUnit } from '#lib/protocol/generated/DistanceUnit.js';
   import type { PublishedTask } from '#lib/protocol/generated/PublishedTask.js';
   import type { TaskEditor } from '#lib/stores/task-editor.svelte.js';
-  import type { Leg } from './legs';
+  import type { Leg } from '#lib/task/legs.js';
 
   import { navigationLabel } from '#lib/navigation.js';
   import { m } from '#lib/paraglide/messages.js';
-  import { formatLeg, totalDistance } from './legs';
+  import { formatLeg, totalDistance } from '#lib/task/legs.js';
+  import { pointRole } from '#lib/task/points.js';
   import NextMark from './NextMark.svelte';
   import { PointDrag } from './point-drag.svelte';
   import PointBadge from './PointBadge.svelte';
-  import { pointRole } from './points';
 
   type Props = {
     /** Has the points with the changes that the core has not published yet. */

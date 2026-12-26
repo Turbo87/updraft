@@ -6,9 +6,14 @@
 
   import { OwnshipLayer } from './ownship-layer';
 
-  type Props = { position: LatLon; trackDegrees: number | null };
+  type Props = {
+    position: LatLon;
+    trackDegrees: number | null;
+    /** The layer above the ownship. Without it, the ownship is above all layers. */
+    beforeId?: string;
+  };
 
-  let { position, trackDegrees }: Props = $props();
+  let { position, trackDegrees, beforeId }: Props = $props();
 
   const mapContext = getMapContext();
   const layer = new OwnshipLayer();
@@ -22,7 +27,7 @@
     function addLayer() {
       // The position can disappear before the microtask runs. A layer without its component would
       // stay on the map and block the layer of the next component.
-      if (!removed && !map?.getLayer(layer.id)) mapContext.addLayer(layer);
+      if (!removed && !map?.getLayer(layer.id)) mapContext.addLayer(layer, beforeId);
     }
 
     // The other layer components add their layers in a microtask. This keeps the

@@ -1,7 +1,7 @@
 <!-- The task editor. Its sheet shows above the map, and the map shows the complete task. -->
 <script lang="ts">
   import type { FeatureCollection, Point } from 'geojson';
-  import type { GeoJSONSource, Map as MapLibreMap } from 'maplibre-gl';
+  import type { GeoJSONSource, Map as MapLibreMap, MapMouseEvent } from 'maplibre-gl';
   import type { NavigationTarget } from '#lib/protocol/generated/NavigationTarget.js';
   import type { SheetSize } from '#lib/sheet-sizes.js';
   import type { WaypointFeature, WaypointProperties } from '#lib/waypoints.js';
@@ -16,17 +16,21 @@
   import { closeControlSheet, recordMapOrigin } from '#lib/control-sheet-history.js';
   import { mapPadding } from '#lib/map-padding.js';
   import { positionCoordinates } from '#lib/map/ownship.js';
+  import { pointGroups } from '#lib/map/task-labels.js';
   import { routeCoordinates } from '#lib/map/task-route.js';
-  import NavigateButton from '#lib/NavigateButton.svelte';
   import { m } from '#lib/paraglide/messages.js';
+  import { pointSymbol } from '#lib/task/points.js';
+  import { AddMode } from './add-mode.svelte';
   import { releaseCamera, showRoute } from './camera';
+  import { findTapTarget } from './map-tap';
   import MapButtons from './MapButtons.svelte';
   import PointSheet from './PointSheet.svelte';
   import TaskSheet from './TaskSheet.svelte';
   import WaypointSearchSheet from './WaypointSearchSheet.svelte';
 
+  const app = getAppContext();
   const { client, instruments, navigation, mapState, replay, settings, taskEditor, waypoints } =
-    getAppContext();
+    app;
   const task = $derived(navigation.task);
   const points = $derived(taskEditor.points);
   const onSave = $derived(navigation.taskSaveFailed ? save : undefined);
@@ -49,8 +53,11 @@
   let searching = $state(false);
   let searchSize = $state<SheetSize>('full');
 
+  const addMode = new AddMode({ taskEditor, onStart: startAddMode, onEnd: endAddMode });
   /** The size of the list and of the details. */
-  let size = $state<SheetSize>('half');
+  let size = $state<SheetSize>(addMode.active ? 'peek' : 'half');
+  /** The size from before the add mode. */
+  let previousSize: SheetSize = 'half';
   /** The scroll position of the list, which must not change while the details of a point are open. */
   let listScrollTop = $state(0);
   let listHeaderHeight = $state(0);
@@ -63,8 +70,24 @@
   let mapCovered = $state(false);
   /** Whether the pilot moved the map after it showed the complete task. */
   let moved = $state(false);
+  /**
+   * Whether a tap in the add mode hit a waypoint or a point. A change of the points then does not move
+   * the camera, because the next tap would hit another place.
+   */
+  let tapped = $state(false);
   /** The zoom from before the editor. */
   let previousZoom = 0;
+  let mapButtons = $state<MapButtons>();
+  const hint = $derived.by(() => {
+    if (!addMode.active) return undefined;
+    if (points.length === 0) return m.task_hint_start();
+    if (points.length === 1) return m.task_hint_next();
+    let [circle] = pointGroups(points, mapState.zoom);
+    let symbol = circle.map((index) => pointSymbol(index, points.length)).join('/');
+    // A tap on a circle that also has the last point ends the mode.
+    let isEnd = circle.includes(points.length - 1);
+    return isEnd ? m.task_hint_end({ symbol }) : m.task_hint_close({ symbol });
+  });
   /** Changes when the first position arrives, but not when the glider moves. */
   const showsGlider = $derived(points.length === 0 && instruments.current.gps !== null);
   /** The core also publishes the task without a change of the route, such as after a seek. */
@@ -72,6 +95,11 @@
 
   afterNavigate(recordMapOrigin);
 
+  closeOnBack(
+    // An undo can bring back the second point while a page is open. Back must close the page first.
+    () => addMode.active && points.length >= 2 && !selected && !searching,
+    () => addMode.toggle(),
+  );
   closeOnBack(() => selected !== undefined, closeDetails);
   closeOnBack(() => searching, closeSearch);
   $effect(() => {
@@ -91,30 +119,22 @@
   let lastTap = { x: 0, y: 0 };
 
   /**
-   * Ignores another tap at the place of the last one. Call this when the last tap can move another
-   * button below the finger, because a double tap would hit it.
+   * Ignores other taps at the place of the last one, until a tap at another place. Call this when the
+   * last tap can move another button below the finger, because a double tap would hit it.
    */
   function lockTapPlace() {
     lockedUntil = performance.now() + TAP_LOCK_MS;
   }
 
-  function dropSecondTap(event: MouseEvent) {
+  function dropLockedTap(event: MouseEvent) {
     let { clientX: x, clientY: y } = event;
     let distance = Math.hypot(x - lastTap.x, y - lastTap.y);
-    if (performance.now() < lockedUntil && distance < DOUBLE_TAP_DISTANCE) event.stopPropagation();
     lastTap = { x, y };
+    if (distance >= DOUBLE_TAP_DISTANCE) lockedUntil = 0;
+    if (performance.now() >= lockedUntil) return;
+    event.stopPropagation();
+    continueCamera();
   }
-
-  /** The action bar has different buttons for 0 points, for 1 point, and for more points. */
-  const buttonSet = $derived(Math.min(points.length, 2));
-  let previousButtonSet = 0;
-  $effect(() => {
-    let by = taskEditor.lastChange?.by;
-    // Other buttons can need another number of rows. This changes the lowest height of the sheet, and
-    // the buttons on the map move with it.
-    if (buttonSet !== previousButtonSet && (by === 'undo' || by === 'redo')) lockTapPlace();
-    previousButtonSet = buttonSet;
-  });
 
   $effect(() => {
     let map = mapState.map;
@@ -169,6 +189,34 @@
   });
 
   $effect(() => {
+    void [taskEditor.lastChange, points.length];
+    untrack(() => addMode.follow());
+  });
+  const changeFailed = $derived(taskEditor.failed || navigation.taskSaveFailed);
+  $effect(() => {
+    if (changeFailed) untrack(showErrors);
+  });
+  $effect(() => {
+    // The mode belongs to one task. Normal mode and each replay have their own one.
+    void app.modeNumber;
+    untrack(() => addMode.reset());
+  });
+
+  $effect(() => {
+    let map = mapState.map;
+    if (!map || !addMode.active) return;
+    // Two fast taps add two points.
+    map.doubleClickZoom.disable();
+    return () => map.doubleClickZoom.enable();
+  });
+
+  $effect(() => {
+    let map = mapState.map;
+    map?.on('click', tapMap);
+    return () => void map?.off('click', tapMap);
+  });
+
+  $effect(() => {
     let map = mapState.map;
     void [covered, mapCovered];
     if (map) untrack(() => updateCamera(map));
@@ -176,8 +224,13 @@
   $effect(() => {
     let map = mapState.map;
     void [routeKey, showsGlider];
-    if (map && !moved) untrack(() => updateCamera(map));
+    if (map && !moved && !tapped) untrack(() => updateCamera(map));
   });
+
+  /** Moves the camera to its place again after a tap, because each touch stops its animation. */
+  function continueCamera() {
+    if (mapState.map && !moved && !tapped) updateCamera(mapState.map);
+  }
 
   /**
    * Shows the complete task beside the sheet, except after the pilot moved the map. While the sheet
@@ -197,6 +250,11 @@
     showRoute(map, routeCoordinates(points), { ownship, zoom: previousZoom, padding });
   }
 
+  function showAll() {
+    moved = false;
+    tapped = false;
+  }
+
   function setCoveredArea(area: { bottom: number; left: number }) {
     mapCovered = (searching ? searchSize : size) === 'full' && area.left === 0;
     // Another page of the sheet can cover the same area. The camera must then not move.
@@ -204,11 +262,75 @@
     if (!mapCovered) covered = area;
   }
 
+  /** Raises the lowest sheet, because it hides the errors and the buttons to try again. */
+  function showErrors() {
+    if (size !== 'peek') return;
+    size = 'half';
+    lockTapPlace();
+  }
+
+  function startAddMode() {
+    // Without its point, the search for another waypoint would add a new point.
+    if (selectedId !== null) closeSearch();
+    closeDetails();
+    previousSize = size;
+    size = 'peek';
+    lockTapPlace();
+  }
+
+  function endAddMode() {
+    if (size === 'peek') size = previousSize;
+    tapped = false;
+    lockTapPlace();
+  }
+
+  function tapMap({ lngLat, originalEvent, target: map }: MapMouseEvent) {
+    let shown = typeof available === 'string' ? [] : available;
+    let target = findTapTarget(lngLat.toArray(), map.getZoom(), points, shown);
+    if (searching) closeSearch();
+    if (!addMode.active) {
+      if (target && 'indexes' in target) openNextDetails(target.indexes);
+      else closeDetails();
+      continueCamera();
+      return;
+    }
+    // The sheet must show the task that grows.
+    closeDetails();
+    if (target) {
+      tapped = true;
+      addMode.tap(target, originalEvent.timeStamp);
+    } else {
+      explainMissingWaypoint();
+      continueCamera();
+    }
+  }
+
+  /** Tells why a tap on the map found no waypoint. */
+  function explainMissingWaypoint() {
+    let text = m.task_no_waypoint_here();
+    if (available === 'loading') text = m.waypoint_loading();
+    else if (available === 'failed') {
+      text = m.waypoint_load_failed();
+      showErrors();
+    } else if (available.length === 0) text = m.task_search_no_waypoints();
+    mapButtons?.showMessage(text);
+  }
+
+  /** Opens the details of the point after the selected one, or of the first of these points. */
+  function openNextDetails(indexes: number[]) {
+    let selectedPlace = indexes.findIndex((index) => points[index].id === selectedId);
+    selectedId = points[indexes[(selectedPlace + 1) % indexes.length]].id;
+    if (size !== 'peek') return;
+    size = 'half';
+    // The sheet can now be below the finger.
+    lockTapPlace();
+  }
+
   function closeDetails() {
     selectedId = null;
   }
 
-  /** Opens the search for the selected point, or for a new last point without a selected one. */
+  /** Opens the search for the selected point, or for a new point without a selected one. */
   function openSearch() {
     searching = true;
     searchSize = 'full';
@@ -223,7 +345,16 @@
   function pick(target: NavigationTarget) {
     if (selected) taskEditor.replace(selected, target);
     else taskEditor.add(target);
+    // The new point can be outside of the visible part of the map.
+    tapped = false;
     closeSearch();
+  }
+
+  function toggleClosed() {
+    if (taskEditor.closed) taskEditor.open();
+    else addMode.close();
+    // The second tap of a double tap would take the change back.
+    lockTapPlace();
   }
 
   /** Closes all pages of the sheet and the editor. */
@@ -257,14 +388,17 @@
   }
 </script>
 
-<svelte:window onclickcapture={dropSecondTap} />
+<!-- The map zooms with a `dblclick` event. -->
+<svelte:window onclickcapture={dropLockedTap} ondblclickcapture={dropLockedTap} />
 
 {#if covered}
   <MapButtons
+    bind:this={mapButtons}
     {covered}
     hidden={mapCovered}
     {taskEditor}
-    onShowAll={moved && points.length > 0 ? () => (moved = false) : undefined}
+    {hint}
+    onShowAll={moved && points.length > 0 ? showAll : undefined}
   />
 {/if}
 
@@ -305,6 +439,7 @@
     replaying={replay.current !== null}
     {onSave}
     {saving}
+    onRetryWaypoints={available === 'failed' ? retryLoad : undefined}
     bind:size
     showsHistory={mapCovered}
     bind:scrollTop={listScrollTop}
@@ -312,19 +447,39 @@
     onCoveredArea={setCoveredArea}
     onAdd={openSearch}
     onSelect={(id) => (selectedId = id)}
+    onStop={() => (confirmingStop = true)}
     onClose={closeControlSheet}
   >
     {#snippet actions()}
-      <div class="actions">
-        {#if points.length < 2}
-          <Button onclick={openSearch}>{m.task_add_by_name()}</Button>
-          <!-- The core rejects the task as a target before it has two points. -->
-        {:else if task.points.length >= 2}
-          <NavigateButton target={{ type: 'task' }} onNavigate={closeControlSheet} />
-        {/if}
+      <div class={['actions', { single: points.length === 0 }]}>
         {#if points.length > 0}
-          <Button variant="destructive-outline" onclick={() => (confirmingStop = true)}>
-            {m.task_stop()}
+          <Button
+            variant={addMode.active ? 'primary' : 'secondary'}
+            onclick={() => addMode.toggle()}
+          >
+            {#if addMode.active}
+              <span class="i-mdi-check" aria-hidden="true"></span>
+              {m.task_add_done()}
+            {:else}
+              <span class="i-mdi-map-marker-plus" aria-hidden="true"></span>
+              {m.task_add_points()}
+            {/if}
+          </Button>
+        {/if}
+        {#if points.length < 2}
+          <Button variant="secondary" onclick={openSearch}>
+            <span class="i-mdi-magnify" aria-hidden="true"></span>
+            {m.task_add_by_name()}
+          </Button>
+        {:else}
+          <Button variant="secondary" aria-pressed={taskEditor.closed} onclick={toggleClosed}>
+            {#if taskEditor.closed}
+              <span class="i-mdi-check-circle closed" aria-hidden="true"></span>
+              {m.task_closed()}
+            {:else}
+              <span class="i-mdi-vector-polygon" aria-hidden="true"></span>
+              {m.task_close()}
+            {/if}
           </Button>
         {/if}
       </div>
@@ -344,9 +499,21 @@
 
 <style>
   .actions {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
     gap: var(--space-2);
+  }
+
+  .actions.single {
+    grid-template-columns: 1fr;
+  }
+
+  .actions span {
+    flex-shrink: 0;
+    font-size: 1.5rem;
+  }
+
+  .closed {
+    color: var(--color-success-text);
   }
 </style>

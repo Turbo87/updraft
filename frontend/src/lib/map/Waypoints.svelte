@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { Position } from 'geojson';
   import type { GeoJSONSourceSpecification } from 'maplibre-gl';
 
   import { CircleLayer, GeoJSONSource } from 'svelte-maplibre-gl';
@@ -10,9 +11,11 @@
     data: GeoJSONSourceSpecification['data'];
     showHitAreas: boolean;
     showLandables?: boolean;
+    /** See `WaypointLayers`. */
+    unlabeledPlaces?: Position[];
   };
 
-  let { data, showHitAreas, showLandables = true }: Props = $props();
+  let { data, showHitAreas, showLandables = true, unlabeledPlaces }: Props = $props();
 </script>
 
 <GeoJSONSource id="waypoints" {data}>
@@ -21,5 +24,5 @@
     beforeId="traffic-fixed"
     paint={{ 'circle-radius': HIT_RADIUS_PIXELS, 'circle-opacity': showHitAreas ? 0.2 : 0 }}
   />
-  <WaypointLayers {showLandables} />
+  <WaypointLayers {showLandables} {unlabeledPlaces} />
 </GeoJSONSource>

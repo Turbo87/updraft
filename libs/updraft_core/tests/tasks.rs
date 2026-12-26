@@ -763,7 +763,50 @@ fn removing_points_stops_task_navigation_below_two_points() {
     assert_some_eq!(navigation_target(&mut core), NavigationTarget::Task);
     set_points(&mut core, &[0]);
     assert_none!(navigation_target(&mut core));
-    add(&mut core, waypoint("Finish"));
+}
+
+#[test]
+fn the_second_point_starts_task_navigation_without_another_target() {
+    let mut core = route_through(&[(0., 0.)]);
+    assert_none!(navigation_target(&mut core));
+    add(&mut core, waypoint_at(0., 0.02));
+    assert_some_eq!(navigation_target(&mut core), NavigationTarget::Task);
+
+    let stop = SetNavigationTarget(None);
+    assert_ok!(core.apply(stop, Timestamp::default()).response);
+    add(&mut core, waypoint_at(0., 0.04));
+    assert_none!(navigation_target(&mut core));
+}
+
+#[test]
+fn the_second_point_keeps_another_target() {
+    let mut core = route_through(&[(0., 0.)]);
+    let goto = SetNavigationTarget(Some(waypoint("Elsewhere")));
+    assert_ok!(core.apply(goto, Timestamp::default()).response);
+    add(&mut core, waypoint_at(0., 0.02));
+    assert_some_eq!(navigation_target(&mut core), waypoint("Elsewhere"));
+}
+
+#[test]
+fn an_undo_that_brings_back_all_points_starts_task_navigation() {
+    let mut core = route();
+    let points = task(&mut core).route.points;
+    set_points(&mut core, &[]);
+    assert_none!(navigation_target(&mut core));
+    change(&mut core, TaskCommand::SetPoints { points });
+    assert_some_eq!(navigation_target(&mut core), NavigationTarget::Task);
+}
+
+#[test]
+fn points_that_are_all_reached_do_not_start_task_navigation() {
+    let mut core = route();
+    for (index, longitude) in [0., 0.006, 0.02, 0.04].into_iter().enumerate() {
+        fix(&mut core, longitude, 1000 * (index as u64 + 1));
+    }
+    let points = task(&mut core).route.points;
+    set_points(&mut core, &[]);
+    change(&mut core, TaskCommand::SetPoints { points });
+    assert_none!(task(&mut core).target);
     assert_none!(navigation_target(&mut core));
 }
 
@@ -817,5 +860,5 @@ fn a_task_pin_stays_when_the_route_drops_below_two_points() {
     set_points(&mut core, &[0]);
     assert_eq!(task_pin(&core), (false, false));
     add(&mut core, waypoint("Finish"));
-    assert_eq!(task_pin(&core), (false, true));
+    assert_eq!(task_pin(&core), (true, true));
 }

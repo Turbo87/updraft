@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { Position } from 'geojson';
   import type { ExpressionSpecification, SymbolLayerSpecification } from 'maplibre-gl';
   import type { AltitudeUnit } from '#lib/units.js';
 
@@ -6,7 +7,11 @@
 
   import { convertAltitude } from '#lib/units.js';
   import { waypointSymbols } from '#lib/waypoint-symbols.js';
-  import { LANDABLE_WAYPOINT_KINDS, WAYPOINT_KIND } from '#lib/waypoints.js';
+  import {
+    LANDABLE_WAYPOINT_KINDS,
+    MIN_ZOOM_OF_OTHER_WAYPOINTS,
+    WAYPOINT_KIND,
+  } from '#lib/waypoints.js';
   import { FONT_REGULAR } from './basemap-style';
   import {
     COLOR_AMBER_500,
@@ -21,12 +26,25 @@
     filter?: ExpressionSpecification | boolean;
     showLandables?: boolean;
     arrivalUnit?: AltitudeUnit;
+    /** The places, as longitude and latitude, whose waypoints have no label. */
+    unlabeledPlaces?: Position[];
   };
 
-  let { id = 'waypoint', filter = true, showLandables = true, arrivalUnit }: Props = $props();
+  let {
+    id = 'waypoint',
+    filter = true,
+    showLandables = true,
+    arrivalUnit,
+    unlabeledPlaces = [],
+  }: Props = $props();
 
   const LABEL_SIZE = 12;
   const LABEL_PADDING = 8;
+  /**
+   * The largest distance in meters between a waypoint and its place in `unlabeledPlaces`. At zoom 8,
+   * where the labels start, MapLibre rounds the positions of a source to about 20 meters.
+   */
+  const SAME_PLACE_DISTANCE = 50;
   const iconImage: ExpressionSpecification = [
     'match',
     ['get', 'kind'],
@@ -40,10 +58,27 @@
     filter,
     showLandables ? true : ['!', ['in', ['get', 'kind'], ['literal', LANDABLE_WAYPOINT_KINDS]]],
   ]);
+  const labeled: ExpressionSpecification = $derived(
+    unlabeledPlaces.length === 0
+      ? selected
+      : [
+          'all',
+          selected,
+          [
+            '>',
+            ['distance', { type: 'MultiPoint', coordinates: unlabeledPlaces }],
+            SAME_PLACE_DISTANCE,
+          ],
+        ],
+  );
   const visible: ExpressionSpecification = $derived([
     'all',
     selected,
-    ['any', ['in', ['get', 'kind'], ['literal', LANDABLE_WAYPOINT_KINDS]], ['>=', ['zoom'], 6]],
+    [
+      'any',
+      ['in', ['get', 'kind'], ['literal', LANDABLE_WAYPOINT_KINDS]],
+      ['>=', ['zoom'], MIN_ZOOM_OF_OTHER_WAYPOINTS],
+    ],
   ]);
   const layout: NonNullable<SymbolLayerSpecification['layout']> = {
     'icon-image': iconImage,
@@ -135,7 +170,7 @@
 />
 <SymbolLayer
   id={`${id}-labels`}
-  filter={selected}
+  filter={labeled}
   beforeId="traffic-fixed"
   minzoom={8}
   layout={{

@@ -19,7 +19,6 @@ that the on-screen keyboard opens with the page.
 
   import { untrack } from 'svelte';
 
-  import Button from '#lib/Button.svelte';
   import { positionCoordinates } from '#lib/map/ownship.js';
   import { routeCoordinates } from '#lib/map/task-route.js';
   import MapSheet from '#lib/MapSheet.svelte';
@@ -27,18 +26,19 @@ that the on-screen keyboard opens with the page.
   import { navigationLabel } from '#lib/navigation.js';
   import { m } from '#lib/paraglide/messages.js';
   import SheetHeader from '#lib/SheetHeader.svelte';
+  import { pointRole } from '#lib/task/points.js';
   import TextField from '#lib/TextField.svelte';
   import { formatBearing, formatDistance } from '#lib/units.js';
   import WaypointSymbol from '#lib/WaypointSymbol.svelte';
-  import { pointRole } from './points';
   import { findWaypoints, sortedWaypoints } from './waypoint-search';
+  import WaypointFailure from './WaypointFailure.svelte';
 
   type Props = {
     /** Has the points with the changes that the core has not published yet. */
     taskEditor: TaskEditor;
     /**
      * The point of `taskEditor` that gets the selected waypoint. Without it, the waypoint becomes a
-     * new point at the end of the task.
+     * new point. See `TaskEditor.add()` for its place.
      */
     replaced?: TaskPoint;
     /** All waypoints that the search can find. */
@@ -81,7 +81,7 @@ that the on-screen keyboard opens with the page.
 
   const points = $derived(taskEditor.points);
   /** The point from which the distances start. */
-  const from = $derived(replaced ?? points.at(-1));
+  const from = $derived(replaced ?? points[taskEditor.newPointIndex - 1]);
   const origin = $derived(from ? routeCoordinates([from])[0] : start);
   const sorted = $derived(typeof waypoints === 'string' ? [] : sortedWaypoints(waypoints, origin));
   const results = $derived(findWaypoints(sorted, query, MAX_RESULTS));
@@ -91,11 +91,16 @@ that the on-screen keyboard opens with the page.
    * points that follow each other must not be at the same place.
    */
   const blocked = $derived.by(() => {
-    if (!replaced) return points.slice(-1).map((point) => ({ point, text: m.task_last_point() }));
-    let index = points.findIndex(({ id }) => id === replaced.id);
+    let place = replaced
+      ? points.findIndex(({ id }) => id === replaced.id)
+      : taskEditor.newPointIndex;
+    // A new point moves the point at its index to the next one.
+    let next = replaced ? place + 1 : place;
+    let role = (index: number) =>
+      replaced || taskEditor.closed ? pointRole(index, points.length) : m.task_last_point();
     return points
-      .map((point, other) => ({ point, text: pointRole(other, points.length), other }))
-      .filter(({ other }) => Math.abs(other - index) <= 1);
+      .map((point, index) => ({ point, text: role(index) }))
+      .slice(Math.max(0, place - 1), next + 1);
   });
 
   const title = $derived(
@@ -145,12 +150,7 @@ that the on-screen keyboard opens with the page.
     <h1>{title}</h1>
     {#if distanceNote}<p>{distanceNote}</p>{/if}
   </div>
-  {#if waypoints === 'failed'}
-    <div class="failure">
-      <p role="alert">{m.waypoint_load_failed()}</p>
-      <Button onclick={onRetry}>{m.retry()}</Button>
-    </div>
-  {/if}
+  {#if waypoints === 'failed'}<WaypointFailure {onRetry} />{/if}
   <!-- Screen readers announce a text reliably only when its region exists before it. -->
   <p class="note" role="status">{emptyNote}</p>
   <ul>
@@ -209,11 +209,7 @@ that the on-screen keyboard opens with the page.
     font: var(--text-caption);
   }
 
-  .failure,
   .note:not(:empty) {
-    display: grid;
-    gap: var(--space-3);
-    justify-items: start;
     padding: var(--space-3) var(--space-4);
   }
 

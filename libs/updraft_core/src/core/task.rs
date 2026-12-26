@@ -30,6 +30,11 @@ impl Input for GetTask {
     }
 }
 
+/// Changes the task.
+///
+/// The task becomes the navigation target when the pilot selects one of its points. Without another
+/// target, it also becomes the target when a change takes it from fewer than two points to at least
+/// two.
 #[derive(Clone, Debug)]
 pub struct ChangeTask(pub crate::TaskCommand);
 
@@ -39,11 +44,14 @@ impl Input for ChangeTask {
     type Response = Result<(), &'static str>;
     fn apply_to(self, core: &mut Core, at: Timestamp) -> Update<Self::Response> {
         let select = matches!(self.0, crate::TaskCommand::Select { .. });
+        let had_two_points = core.task.route().points.len() >= 2;
         let utc = core.device_utc_at(at);
         if let Err(error) = core.task.change(self.0, utc) {
             return Update::empty().with_response(Err(error));
         }
-        if select {
+        // The task has a target only with at least two points, and only until all are reached.
+        let is_new = !had_two_points && core.task.target().is_some();
+        if select || (is_new && core.navigation_target.is_none()) {
             core.navigation_target = Some(crate::NavigationTarget::Task);
         }
         core.stop_task_navigation_below_two_points();

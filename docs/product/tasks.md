@@ -22,9 +22,9 @@ changes that it has not sent yet, because they belong to the other task.
 
 **Fly here** in the [details of a point](#points) makes this point the navigation target of the task
 and selects task guidance as primary navigation. An edit does not change the primary navigation
-target, except when it leaves fewer than two points. The pilot can skip ahead or return to an
-earlier point. A separate goto does not change the task. Returning primary
-navigation to the task follows its navigation target.
+target, except when the task gets its [second point](#navigation-target) or has fewer than two points
+after it. The pilot can skip ahead or return to an earlier point. A separate goto does not change the
+task. Returning primary navigation to the task follows its navigation target.
 
 The [Navigation page](navigation.md#selection-and-display) pins the task. The guidance of the
 pin follows the navigation target. The Navigation page shows the task once: as the current target,
@@ -152,7 +152,6 @@ An undo brings back the points, and the core then applies the rules for the
   undo does not bring it back.
 - When the pilot removes a selected point, another point becomes the target, and the undo does not select
   the removed point again. After the start, this other point stays the target after the undo.
-- When a change leaves fewer than two points, the undo does not start the task navigation again.
 
 ### Distances
 
@@ -249,9 +248,14 @@ point that the pilot inserts behind the glider also becomes the target.
 selection. A recording that starts without this action, or after it, keeps a target
 that the pilot selected.
 
+The task becomes the primary navigation target when a route change takes it from fewer than two
+points to two or more, for example when the pilot adds the second point. An undo or a redo can also
+do this. Another navigation target stays, so the pilot can plan a task during a goto. If the pilot
+stopped the navigation, an edit of a task with at least two points does not start it again. A task
+whose points are all reached does not become the target.
+
 A route change that leaves fewer than two points clears primary navigation only
-when primary navigation follows the task. A point that the pilot adds later does
-not start task navigation again. A task pin stays. It has no guidance until the
+when primary navigation follows the task. A task pin stays. It has no guidance until the
 task has two points again.
 
 ## Stopping and storage

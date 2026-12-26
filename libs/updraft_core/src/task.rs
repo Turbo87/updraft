@@ -8,6 +8,7 @@ use serde::{Deserialize, Serialize};
 #[serde(rename_all = "camelCase")]
 pub struct TaskPoint {
     pub id: u32,
+    /// A waypoint, or a map position for a free point.
     pub target: NavigationTarget,
 }
 
@@ -34,10 +35,11 @@ impl Task {
     ///
     /// # Errors
     ///
-    /// Returns an error when the target is not a valid waypoint, when another point has the same ID,
-    /// or when the ID is the highest possible one, which leaves no ID for the next point.
+    /// Returns an error when the target is not a waypoint or a map position, when its position is not
+    /// valid, when another point has the same ID, or when the ID is the highest possible one, which
+    /// leaves no ID for the next point.
     fn push(&mut self, point: TaskPoint) -> Result<(), &'static str> {
-        TaskState::validate_waypoint(&point.target)?;
+        TaskState::validate_target(&point.target)?;
         let is_used = self.points.iter().any(|other| other.id == point.id);
         let after = point.id.checked_add(1).filter(|_| !is_used);
         self.next_id = self.next_id.max(after.ok_or("Invalid task point ID")?);
@@ -162,11 +164,15 @@ impl TaskState {
         self.derive_progress();
     }
 
-    fn validate_waypoint(target: &NavigationTarget) -> Result<(), &'static str> {
-        if !matches!(target, NavigationTarget::Waypoint { .. }) {
-            return Err("Task points must be waypoints");
+    fn validate_target(target: &NavigationTarget) -> Result<(), &'static str> {
+        match target {
+            NavigationTarget::Waypoint { .. } | NavigationTarget::MapPosition { .. } => {
+                target.validate()
+            }
+            NavigationTarget::Task | NavigationTarget::Traffic { .. } => {
+                Err("Task points must be waypoints or map positions")
+            }
         }
-        target.validate()
     }
 
     /// Applies a command of the pilot. `utc` is the UTC of the device clock, or `None` when it is

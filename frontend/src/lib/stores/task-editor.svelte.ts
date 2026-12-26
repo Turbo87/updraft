@@ -132,8 +132,8 @@ export class TaskEditor {
   }
 
   /**
-   * Shows the points as `insert()` does, but sends no command. `target` can also be a map position, as
-   * in `previewRelocate()`.
+   * Shows the points as `insert()` does, but sends no command. The preview ends as that of
+   * `previewMove()`.
    */
   previewInsert(target: NavigationTarget, index: number): void {
     this.#preview = this.#inserted(target, index);
@@ -150,7 +150,7 @@ export class TaskEditor {
     this.#edit('open', this.#task.points.slice(0, -1));
   }
 
-  /** Gives a point another waypoint. The point keeps its ID and its place in the order. */
+  /** Gives a point another place. The point keeps its ID and its place in the order. */
   replace(point: TaskPoint, target: NavigationTarget): void {
     this.#edit('replace', this.#replaced(point, target));
   }
@@ -161,8 +161,8 @@ export class TaskEditor {
   }
 
   /**
-   * Shows the points as `relocate()` does, but sends no command. `target` can also be a map position,
-   * which the core does not accept in a task. The preview ends as that of `previewMove()`.
+   * Shows the points as `relocate()` does, but sends no command. The preview ends as that of
+   * `previewMove()`.
    */
   previewRelocate(point: TaskPoint, target: NavigationTarget): void {
     this.#preview = this.#replaced(point, target);

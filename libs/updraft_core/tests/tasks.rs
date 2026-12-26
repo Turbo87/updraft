@@ -314,6 +314,34 @@ fn a_start_exit_moves_the_target_from_the_start_to_the_second_point() {
 }
 
 #[test]
+fn a_free_point_counts_and_is_restored_like_a_waypoint() {
+    let mut core = route();
+    let mut points = points(&mut core, &[0, 1, 2]);
+    points[1].target = NavigationTarget::MapPosition {
+        latitude_degrees: 0.,
+        longitude_degrees: 0.02,
+    };
+    let set_points = TaskCommand::SetPoints {
+        points: points.clone(),
+    };
+    change(&mut core, set_points);
+    assert_eq!(task(&mut core).route.points, points);
+
+    fix(&mut core, 0., 1000);
+    fix(&mut core, 0.006, 2000);
+    assert_some_eq!(task(&mut core).target, 1);
+    fix(&mut core, 0.02, 3000);
+    let reached = task(&mut core);
+    assert_some_eq!(reached.target, 2);
+    assert_eq!(reached.progress.reached, 2);
+
+    let mut restarted = Core::new(SettingsSnapshot::default());
+    let restore = RestoreTask(reached.route.clone());
+    restarted.apply(restore, Timestamp::default());
+    assert_eq!(task(&mut restarted).route, reached.route);
+}
+
+#[test]
 fn the_target_follows_a_skipped_point_and_clears_task_navigation_at_the_finish() {
     let mut core = route_through(&[(0., 0.), (0.02, 0.02), (0., 0.04), (0., 0.06)]);
     fix(&mut core, 0., 1000);
@@ -619,9 +647,18 @@ fn new_points_keep_the_next_id_above_the_removed_points() {
 fn an_invalid_point_rejects_all_new_points() {
     let mut core = route();
     let before = task(&mut core);
+    let traffic = NavigationTarget::Traffic {
+        id: TrafficTargetId::new(TrafficTargetIdType::Address, 0xABC123),
+    };
+    let not_on_earth = NavigationTarget::MapPosition {
+        latitude_degrees: 50.,
+        longitude_degrees: 181.,
+    };
     let invalid = [
         (0, waypoint("Same ID")),
         (3, NavigationTarget::Task),
+        (4, traffic),
+        (5, not_on_earth),
         (u32::MAX, waypoint("Last ID")),
     ];
     for (id, target) in invalid {

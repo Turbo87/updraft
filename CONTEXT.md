@@ -149,6 +149,10 @@ the primary in-flight UI containing the map, Situation Bar, infoboxes, and fligh
 **Focused target**:
 the one active navigation target that currently drives guidance, calculations, and target-dependent infoboxes.
 
+**Free point**:
+a task point that is not a waypoint. It has coordinates and no name.
+_Avoid_: map position, which is a goto target
+
 **GPS-only**:
 a setup whose only flight-data input is GPS. It has no pressure altitude, no airspeed source, and no other sensor input.
 
@@ -270,7 +274,7 @@ the mass of the active aircraft with everything on board. It includes the curren
 _Avoid_: total mass, gross mass
 
 **Task point**:
-one place of a task: the start, a turnpoint, or the finish.
+one place of a task: the start, a turnpoint, or the finish. It is a waypoint or a free point.
 
 **Task progress**:
 the reached task points and the start and finish times, derived from the flight recording and the route, independent of the navigation target.

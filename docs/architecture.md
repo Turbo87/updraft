@@ -120,7 +120,7 @@ terrain samples for map targets. Traffic targets retain their latest reports
 in memory after traffic-list expiry. Only traffic IDs are saved. Pins and the
 primary target use separate storage files.
 The core also owns the ordered task and its progress. Primary navigation
-can refer to the task without copying its current waypoint. The shell saves only the
+can refer to the task without copying its current point. The shell saves only the
 route of the task and the time of its last change. A shell worker saves them and the
 primary target when the task changes, because the core clears the primary target at the
 finish without a command.

@@ -3,7 +3,8 @@
 Status: Current behavior
 
 Updraft retains one editable task across restarts. A task is an ordered list of
-waypoint snapshots. The first point is the start, the last is the finish, and
+points. Each point is the snapshot of a waypoint, or a free point, which has only
+coordinates. The first point is the start, the last is the finish, and
 intermediate points are turnpoints. A task is closed when it has at least three points
 and its start and finish are at the same place. Each point uses a 500 m radius cylinder.
 A task with fewer than two points has no progress and no navigation target.

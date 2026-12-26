@@ -18,19 +18,14 @@ impl ArrivalCalculator {
         let (viewport, mut viewports) = watch::channel(bounds);
         let (result_sender, results) = watch::channel(None);
         let (input_sender, mut inputs) = watch::channel(());
-        driver.subscribe(Box::new(move |topic| {
-            if matches!(
-                topic,
-                Topic::Instruments(_)
-                    | Topic::Settings(_)
-                    | Topic::Aircraft(_)
-                    | Topic::GlidePerformance(_)
-                    | Topic::Waypoints(_)
-            ) {
-                input_sender.send(()).is_ok()
-            } else {
-                !input_sender.is_closed()
-            }
+        let (performance_sender, mut performance) = watch::channel(());
+        driver.subscribe(Box::new(move |topic| match topic {
+            Topic::GlidePerformance(_) => performance_sender.send(()).is_ok(),
+            Topic::Instruments(_)
+            | Topic::Settings(_)
+            | Topic::Aircraft(_)
+            | Topic::Waypoints(_) => input_sender.send(()).is_ok(),
+            _ => !input_sender.is_closed(),
         }));
         let task = tokio::spawn(async move {
             let mut last_run = Instant::now() - Duration::from_secs(1);
@@ -48,6 +43,11 @@ impl ArrivalCalculator {
                         let at = last_run + Duration::from_millis(100);
                         next_run = Some(next_run.map_or(at, |pending| pending.min(at)));
                     }
+                    changed = performance.changed() => {
+                        changed?;
+                        let at = last_run + Duration::from_millis(100);
+                        next_run = Some(next_run.map_or(at, |pending| pending.min(at)));
+                    }
                     changed = inputs.changed() => {
                         changed?;
                         let at = last_run + Duration::from_secs(1);
@@ -57,6 +57,7 @@ impl ArrivalCalculator {
                         next_run = None;
                         let bounds = *viewports.borrow_and_update();
                         inputs.borrow_and_update();
+                        performance.borrow_and_update();
                         last_run = Instant::now();
                         let snapshot = driver.send(GetGlideSnapshot).await?;
                         let calculate = move || ArrivalResource::calculate(&snapshot, bounds);
@@ -157,7 +158,7 @@ mod tests {
         assert_ok!(driver.handle.send(SetMacCready { mac_cready }).await);
         assert_some!(results.borrow().as_ref());
         assert_ok!(results.changed().await);
-        assert_eq!(Instant::now() - second, Duration::from_secs(1));
+        assert_eq!(Instant::now() - second, Duration::from_millis(100));
         let mc_margin = arrival_margin(&results);
         assert_lt!(mc_margin, initial_margin);
         let bugs = assert_ok!(10.0.try_into());
@@ -181,7 +182,9 @@ mod tests {
         assert_ne!(polar_margin, water_margin);
         let reserve = assert_ok!(300.0.try_into());
         let change = ChangeSetting::ArrivalReserve { reserve };
+        let changed = Instant::now();
         let reserve_margin = updated_margin(&driver.handle, &mut results, change).await;
+        assert_eq!(Instant::now() - changed, Duration::from_secs(1));
         assert_abs_diff_eq!(reserve_margin, polar_margin - 100., epsilon = 1e-9);
         let disabled = Arc::new(WaypointCatalog {
             sources: BTreeMap::from([("field.cup".into(), WaypointSource::Disabled)]),
@@ -195,8 +198,9 @@ mod tests {
         assert_eq!(feature_count(&results), 1);
         assert_eq!(assert_some!(results.borrow().as_ref()).generation, 3);
         let third = Instant::now();
-        let mac_cready = assert_ok!(MacCready::try_from(2.));
-        assert_ok!(driver.handle.send(SetMacCready { mac_cready }).await);
+        let reserve = assert_ok!(200.0.try_into());
+        let change = ChangeSetting::ArrivalReserve { reserve };
+        assert_ok!(driver.handle.send(change).await);
         tokio::time::advance(Duration::from_millis(50)).await;
         let elsewhere = Angle::from_degrees(10.);
         viewport.send_replace(bounds);

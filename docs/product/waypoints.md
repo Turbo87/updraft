@@ -120,12 +120,18 @@ the spacing that variable-anchor placement adds from collision padding.
 Nearby arrival labels can overlap. Basemap label fading remains enabled.
 
 The map requests all landables in the viewport plus a 10% buffer on each side.
-Viewport changes request an immediate calculation, limited to one start per
-100 ms during movement. Sensor and glide-setting changes request a calculation
-once one second has passed since the last start. Pending changes use the latest
-inputs. Only one calculation runs at a time. Previous results remain visible
-until a replacement arrives. Landables outside the previous buffer wait for
-the next batch. Catalog changes discard results from the previous catalog.
+The viewport of a request changes only when an edge of the map has moved by at
+least 5% of the map width or height. Follow mode moves the map in each frame,
+and the buffer covers these small movements.
+
+Viewport changes and glide performance changes request an immediate calculation,
+limited to one start per 100 ms. MacCready, bugs, water, load, and the polar
+change the glide performance. Sensor changes and other changes, such as the
+arrival reserve, request a calculation once one second has passed since the last
+start. Pending changes use the latest inputs. Only one calculation runs at a
+time. Previous results remain visible until a replacement arrives. Landables
+outside the previous buffer wait for the next batch. Catalog changes discard
+results from the previous catalog.
 
 These values describe a straight glide through uniform wind and still vertical
 air. They do not check terrain, obstacles, airspace, or landing-site suitability.

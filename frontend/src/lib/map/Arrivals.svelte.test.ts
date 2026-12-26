@@ -2,7 +2,6 @@ import type { GeoJSONSource } from 'maplibre-gl';
 import type { UpdraftClient } from '#lib/client/index.js';
 
 import { tick } from 'svelte';
-import { LngLatBounds } from 'maplibre-gl';
 import { expect, it, vi } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 
@@ -62,39 +61,9 @@ it('updates viewport arrivals and closes subscriptions on catalog changes and un
     expect(move).toHaveBeenLastCalledWith(map.getBounds().toArray().flat());
     expect(map.getSource('arrivals')).toBe(source);
     move.mockClear();
-    let bounds = vi.spyOn(map, 'getBounds');
-    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
-    try {
-      bounds.mockReturnValue(new LngLatBounds([6, 50], [7, 51]));
-      map.fire('move');
-      vi.advanceTimersByTime(50);
-      bounds.mockReturnValue(new LngLatBounds([7, 51], [8, 52]));
-      map.fire('move');
-      vi.advanceTimersByTime(49);
-      expect(move).not.toHaveBeenCalled();
-      vi.advanceTimersByTime(1);
-      expect(move).toHaveBeenCalledExactlyOnceWith([7, 51, 8, 52]);
-
-      move.mockClear();
-      bounds.mockReturnValue(new LngLatBounds([8, 52], [9, 53]));
-      map.fire('move');
-      vi.advanceTimersByTime(25);
-      map.fire('moveend');
-      expect(move).toHaveBeenCalledExactlyOnceWith([8, 52, 9, 53]);
-      vi.advanceTimersByTime(100);
-      map.fire('moveend');
-      expect(move).toHaveBeenCalledTimes(1);
-
-      move.mockClear();
-      map.fire('move');
-      bounds.mockRestore();
-      await component.rerender({ waypoints: { ...waypoints, generation: 2 } });
-      vi.advanceTimersByTime(100);
-      expect(move).not.toHaveBeenCalled();
-    } finally {
-      bounds.mockRestore();
-      vi.useRealTimers();
-    }
+    await component.rerender({ waypoints: { ...waypoints, generation: 2 } });
+    map.jumpTo({ center: [10, 50] });
+    expect(move).not.toHaveBeenCalled();
     await vi.waitFor(() => expect(subscribe).toHaveBeenCalledTimes(2), MAP_WAIT_TIMEOUT);
     expect(close).toHaveBeenCalledTimes(1);
     expect(map.getSource('arrivals')).toBeUndefined();
@@ -119,5 +88,54 @@ it('updates viewport arrivals and closes subscriptions on catalog changes and un
     expect(finalClose).toHaveBeenCalledTimes(1);
   } finally {
     URL.revokeObjectURL(url);
+  }
+});
+
+it('updates the viewport only when the map gets near the edge of the area with arrivals', async () => {
+  let client = new FakeClient();
+  let subscribe = vi.spyOn(client as UpdraftClient, 'subscribeArrivals');
+  let mapState = new MapState();
+  await render(MapComponent, {
+    ...mapProps(mapState),
+    client,
+    waypoints: {
+      generation: 1,
+      sources: [{ type: 'active', sourceName: 'local.cup', waypointCount: 3, warnings: [] }],
+    },
+    testWaypointData: { type: 'FeatureCollection', features: [] },
+  });
+  await vi.waitFor(() => expect(subscribe).toHaveBeenCalledTimes(1), MAP_WAIT_TIMEOUT);
+  let map = mapState.map!;
+  let move = vi.spyOn(subscribe.mock.results[0].value, 'updateViewport');
+  function visibleMap() {
+    return map.getBounds().toArray().flat();
+  }
+
+  // Follow mode moves the map with one jump in each frame.
+  let [west, , east] = visibleMap();
+  let step = (east - west) * 0.006;
+  for (let frame = 0; frame < 8; frame++) shiftEast();
+  expect(move).not.toHaveBeenCalled();
+
+  shiftEast();
+  expect(move).toHaveBeenCalledExactlyOnceWith(visibleMap());
+
+  for (let frame = 0; frame < 81; frame++) shiftEast();
+  expect(move).toHaveBeenCalledTimes(10);
+
+  map.jumpTo({ zoom: map.getZoom() - 0.5 });
+  expect(move).toHaveBeenCalledTimes(11);
+  expect(move).toHaveBeenLastCalledWith(visibleMap());
+
+  // A drag has no `moveend` event before its end.
+  let { lng, lat } = map.getCenter();
+  map.easeTo({ center: [lng + 20 * step, lat], duration: 2000 });
+  await vi.waitFor(() => expect(move).toHaveBeenCalledTimes(12), MAP_WAIT_TIMEOUT);
+  expect(map.isMoving()).toBe(true);
+  map.stop();
+
+  function shiftEast() {
+    let { lng, lat } = map.getCenter();
+    map.jumpTo({ center: [lng + step, lat] });
   }
 });

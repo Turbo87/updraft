@@ -7,7 +7,13 @@
 
   import WaypointLayers from './WaypointLayers.svelte';
 
-  const VIEWPORT_UPDATE_INTERVAL_MS = 100;
+  /**
+   * The part of the map width or height that an edge of the map can move without a new viewport.
+   *
+   * The shell adds a margin of 10% on each side of the viewport. The rest of this margin gives the
+   * next arrivals time to load, and it covers icons that are only partly on the map.
+   */
+  const MAX_EDGE_SHIFT = 0.05;
 
   type Props = {
     client: UpdraftClient;
@@ -24,6 +30,13 @@
   const catalogGeneration = $derived(generation);
   const readinessListener = $derived(onReady);
 
+  /** Returns whether the map moved too far from the last viewport that the shell received. */
+  function needsUpdate([west, south, east, north]: MapViewport, visible: MapViewport): boolean {
+    let shiftX = Math.max(Math.abs(visible[0] - west), Math.abs(visible[2] - east));
+    let shiftY = Math.max(Math.abs(visible[1] - south), Math.abs(visible[3] - north));
+    return shiftX >= (east - west) * MAX_EDGE_SHIFT || shiftY >= (north - south) * MAX_EDGE_SHIFT;
+  }
+
   $effect(() => {
     let currentMap = subscriptionMap;
     let currentGeneration = catalogGeneration;
@@ -35,8 +48,9 @@
       let bounds = currentMap.getBounds();
       return [bounds.getWest(), bounds.getSouth(), bounds.getEast(), bounds.getNorth()];
     }
+    let viewport = bounds();
     let subscription = subscriptionClient.subscribeArrivals(
-      bounds(),
+      viewport,
       (update) => {
         if (active && update.generation === currentGeneration) data = update.url;
       },
@@ -47,22 +61,16 @@
         console.error('Arrival subscription failed', error);
       },
     );
-    let viewportTimer: ReturnType<typeof setTimeout> | undefined;
+    // The shell limits the calculations during a fast movement.
     function updateViewport() {
-      clearTimeout(viewportTimer);
-      viewportTimer = undefined;
-      void subscription.updateViewport(bounds()).catch((error: unknown) => {
+      let visible = bounds();
+      if (!needsUpdate(viewport, visible)) return;
+      viewport = visible;
+      void subscription.updateViewport(viewport).catch((error: unknown) => {
         console.error('Failed to update arrival viewport', error);
       });
     }
-    function scheduleViewportUpdate() {
-      viewportTimer ??= setTimeout(updateViewport, VIEWPORT_UPDATE_INTERVAL_MS);
-    }
-    function finishViewportUpdate() {
-      if (viewportTimer !== undefined) updateViewport();
-    }
-    currentMap.on('move', scheduleViewportUpdate);
-    currentMap.on('moveend', finishViewportUpdate);
+    currentMap.on('move', updateViewport);
     function sourceLoaded(event: MapEventType['sourcedata']) {
       if (!active || !data) return;
       if (event.sourceId === 'arrivals' && event.sourceDataType === 'content') reportReady(true);
@@ -70,9 +78,7 @@
     currentMap.on('sourcedata', sourceLoaded);
     return () => {
       active = false;
-      clearTimeout(viewportTimer);
-      currentMap.off('move', scheduleViewportUpdate);
-      currentMap.off('moveend', finishViewportUpdate);
+      currentMap.off('move', updateViewport);
       currentMap.off('sourcedata', sourceLoaded);
       reportReady(false);
       void subscription.close().catch((error: unknown) => {

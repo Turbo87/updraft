@@ -189,7 +189,10 @@ export class MapDrag {
     let start = this.#place(map, pointer);
     let position = map.unproject([start.x, start.y]).toArray();
     let { taskEditor, dots } = this.#options;
-    let handle = findHandle(position, map.getZoom(), taskEditor.points, { dots: dots() });
+    let handle = findHandle(position, map.getZoom(), taskEditor.points, {
+      dots: dots(),
+      markedId: null,
+    });
     if (!handle) return;
     event.preventDefault();
     let { pointerId } = pointer;

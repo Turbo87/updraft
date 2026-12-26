@@ -16,6 +16,10 @@ import { pixelsPerMeter } from './trail';
 export const POINT_CIRCLE_RADIUS = 15;
 export const POINT_CIRCLE_EDGE = 3;
 
+/** The radius of the dot of a leg without its edge, in CSS pixels. */
+export const LEG_DOT_RADIUS = 8;
+export const LEG_DOT_EDGE = 3;
+
 /** The points below this distance in CSS pixels share one circle. Otherwise, one would hide the other. */
 const SHARED_CIRCLE_DISTANCE = 20;
 

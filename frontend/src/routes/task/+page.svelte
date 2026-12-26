@@ -341,7 +341,7 @@
     let position = lngLat.toArray();
     let zoom = map.getZoom();
     if (!addMode.active) {
-      let handle = findHandle(position, zoom, points, { dots: showsDots });
+      let handle = findHandle(position, zoom, points, { dots: showsDots, markedId: null });
       if (searching) closeSearch();
       if (handle && 'indexes' in handle) openNextDetails(handle.indexes);
       else closeDetails();

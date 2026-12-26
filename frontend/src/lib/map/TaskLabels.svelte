@@ -19,6 +19,8 @@ length, the share, and the dot of each leg.
   } from './colors.generated';
   import {
     circleZoom,
+    LEG_DOT_EDGE,
+    LEG_DOT_RADIUS,
     legDotFeatures,
     legLabels,
     POINT_CIRCLE_EDGE,
@@ -72,10 +74,10 @@ the legs avoid both.
   <CircleLayer
     id="task-leg-dots"
     paint={{
-      'circle-radius': 8,
+      'circle-radius': LEG_DOT_RADIUS,
       'circle-color': COLOR_WHITE,
       'circle-stroke-color': COLOR_INDIGO_600,
-      'circle-stroke-width': 3,
+      'circle-stroke-width': LEG_DOT_EDGE,
     }}
   />
 </GeoJSONSource>

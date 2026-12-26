@@ -29,6 +29,11 @@ export class MapState {
   /** The ID of the task point that has a ring on the map, or `null` without such a point. */
   markedPointId = $state<number | null>(null);
   /**
+   * The ID of the task point that is not inserted yet, or `null` without such a point. The map marks the
+   * legs that it adds and the leg that it removes.
+   */
+  previewedPointId = $state<number | null>(null);
+  /**
    * The image of each layer in the weather view, or `null` for a hidden layer or a layer without an
    * image.
    *

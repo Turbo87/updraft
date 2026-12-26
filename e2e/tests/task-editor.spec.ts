@@ -66,6 +66,11 @@ function pointSheet(page: Page) {
   return page.getByRole('region', { name: 'Task point', exact: true });
 }
 
+/** The sheet with the preview of a new point. */
+function previewSheet(page: Page) {
+  return page.getByRole('region', { name: 'New point', exact: true });
+}
+
 /** The bar with the values of a dragged point. */
 function dragBar(page: Page) {
   return page.locator('.bar').filter({ hasText: 'Total' });
@@ -258,6 +263,17 @@ function mapRoute(page: Page) {
   });
 }
 
+/** Reads the lines that the map marks for the preview of a point. */
+function previewLines(page: Page) {
+  return page.evaluate(async () => {
+    let source = window.__updraftApp!.mapState.map!.getSource('task-preview');
+    let data = await (source as import('maplibre-gl').GeoJSONSource).getData();
+    return (data as GeoJSON.FeatureCollection<GeoJSON.LineString>).features.map(
+      ({ geometry, properties }) => [properties!.change, geometry.coordinates],
+    );
+  });
+}
+
 /** Touches the screen with fingers at these positions. */
 async function touchscreen(page: Page) {
   let cdp = await page.context().newCDPSession(page);
@@ -367,6 +383,79 @@ for (let { name, viewport, sheetMargin, heightWithKeyboard } of [
       await expect(taskSheet(page)).toBeVisible();
       await waitForCamera(page);
       await expectSameView(page, before);
+      expect(await app.navigationCommands()).toEqual([]);
+    });
+
+    test('previews a tapped waypoint, shows it in another leg, and inserts it', async ({
+      page,
+      app,
+    }) => {
+      await openEditorForDrag(page, app, REGIONAL_TASK);
+      let before = await camera(page);
+      let sheet = previewSheet(page);
+      let inserted = { ...BESIDE, id: 9 };
+      let [start, first, finish] = REGIONAL_TASK;
+
+      await tapMap(page, coordinates([BESIDE])[0]);
+      await expect(sheet.getByRole('heading')).toHaveText('Point 3');
+      await expect(sheet).toContainText('Between S and 2');
+      await expect
+        .poll(() => mapRoute(page))
+        .toEqual(coordinates([start, inserted, first, finish]));
+      await expect
+        .poll(() => previewLines(page))
+        .toEqual([
+          ['removed', coordinates([start, first])],
+          ['added', coordinates([start, inserted])],
+          ['added', coordinates([inserted, first])],
+        ]);
+      // The next tap must hit the place that the pilot sees.
+      await waitForCamera(page);
+      await expectSameView(page, before);
+
+      await sheet.getByRole('button', { name: 'Other leg' }).click();
+      await expect(sheet).toContainText('Between 1 and F');
+      let points = [start, first, inserted, finish];
+      await expect.poll(() => mapRoute(page)).toEqual(coordinates(points));
+      expect(await app.navigationCommands()).toEqual([]);
+
+      await sheet.getByRole('button', { name: 'Insert' }).click();
+      await expect(page.getByRole('status')).toHaveText('Point inserted');
+      await expect(taskSheet(page).getByRole('listitem')).toHaveCount(4);
+      expect(await app.navigationCommands()).toEqual([
+        ['changeTask', { type: 'setPoints', points }],
+      ]);
+      await expect.poll(() => previewLines(page)).toEqual([]);
+      await expectInFreeMapArea(page, points);
+    });
+
+    test('ends the preview without a change of the task', async ({ page, app }) => {
+      await openEditorForDrag(page, app, REGIONAL_TASK);
+      let before = await camera(page);
+      for (let end of [
+        () => previewSheet(page).getByRole('button', { name: 'Cancel' }).click(),
+        () => page.evaluate(() => history.back()),
+        () => page.getByRole('button', { name: 'Undo' }).click(),
+        () => tapMap(page, [9.2, 50.8]),
+        // The legs have no dots during a preview.
+        async () => {
+          let [first, finish] = await screenPoints(page, coordinates(REGIONAL_TASK.slice(1)));
+          let { x, y } = middle(first, finish);
+          await page.mouse.click(x, y);
+        },
+      ]) {
+        let height = (await taskSheet(page).boundingBox())!.height;
+        await tapMap(page, coordinates([BESIDE])[0]);
+        await expect(previewSheet(page)).toBeVisible();
+        await end();
+        await expect.poll(async () => (await taskSheet(page).boundingBox())?.height).toBe(height);
+        await expect.poll(() => mapRoute(page)).toEqual(coordinates(REGIONAL_TASK));
+        await waitForCamera(page);
+        await expectSameView(page, before);
+        // A second tap at the same place has no effect for a moment.
+        await page.waitForTimeout(600);
+      }
+      await expect(page.getByRole('button', { name: 'Undo' })).toBeHidden();
       expect(await app.navigationCommands()).toEqual([]);
     });
 
@@ -714,6 +803,27 @@ for (let { name, viewport, sheetMargin, heightWithKeyboard } of [
         expect(await app.navigationCommands()).toEqual([]);
       });
 
+      test('does not zoom with a double tap that starts or ends a preview', async ({
+        page,
+        app,
+      }) => {
+        await openEditorForDrag(page, app, REGIONAL_TASK);
+        let before = await camera(page);
+        let [preview, empty] = await screenPoints(page, [coordinates([BESIDE])[0], [9.2, 50.8]]);
+        await page.touchscreen.tap(preview.x, preview.y);
+        await page.touchscreen.tap(preview.x, preview.y);
+        await expect(previewSheet(page)).toBeVisible();
+        await waitForCamera(page);
+        await expectSameView(page, before);
+
+        await page.waitForTimeout(600);
+        await page.touchscreen.tap(empty.x, empty.y);
+        await page.touchscreen.tap(empty.x, empty.y);
+        await expect(taskSheet(page)).toBeVisible();
+        await waitForCamera(page);
+        await expectSameView(page, before);
+      });
+
       test('does not move a point after a tap that slips', async ({ page, app }) => {
         await openEditorForDrag(page, app, REGIONAL_TASK);
         let [, { circle }] = await dragPlaces(page, REGIONAL_TASK);
@@ -907,6 +1017,146 @@ test('moves the last point of a shared circle, or the one with open details', as
   opened = [{ ...BESIDE, id: 0 }, ...closed.slice(1)];
   await expect.poll(() => mapRoute(page)).toEqual(coordinates(opened));
   await expect(pointSheet(page).locator('.identity')).toContainText('Point 3');
+});
+
+test('previews another waypoint or opens a point with the next tap', async ({ page, app }) => {
+  let other = point(4, 51.2, 10.3);
+  await openEditorForDrag(page, app, REGIONAL_TASK, [BESIDE, other]);
+  let places = coordinates([BESIDE, other, REGIONAL_TASK[1]]);
+  let heading = previewSheet(page).getByRole('heading');
+
+  await tapMap(page, places[0]);
+  await expect(heading).toHaveText('Point 3');
+  await previewSheet(page).getByRole('button', { name: 'Other leg' }).click();
+  await tapMap(page, places[1]);
+  await expect(heading).toHaveText('Point 4');
+  await expect(previewSheet(page)).toContainText('Between 1 and F');
+
+  // A tap on the preview has no effect.
+  await page.waitForTimeout(600);
+  await tapMap(page, places[1]);
+  await page.waitForTimeout(100);
+  await expect(heading).toHaveText('Point 4');
+
+  await tapMap(page, places[2]);
+  await expect(pointSheet(page).locator('.identity')).toContainText('Turnpoint 1');
+  await expect(pointSheet(page).locator('.identity')).toContainText('Point 1');
+  await expect.poll(() => mapRoute(page)).toEqual(coordinates(REGIONAL_TASK));
+
+  // The preview replaces the details, and the list comes back after it.
+  await tapMap(page, places[0]);
+  await expect(heading).toHaveText('Point 3');
+  await page.goBack();
+  await expect(taskSheet(page)).toBeVisible();
+  await expect(page).toHaveURL((url) => url.pathname === '/task');
+  expect(await app.navigationCommands()).toEqual([]);
+});
+
+test('shows the list with the new point in a higher sheet', async ({ page, app }) => {
+  await openEditorForDrag(page, app, REGIONAL_TASK);
+  let height = async (sheet: Locator) => (await sheet.boundingBox())!.height;
+  await expect.poll(() => height(taskSheet(page))).toBe(464);
+  await tapMap(page, coordinates([BESIDE])[0]);
+  await expect.poll(() => height(previewSheet(page))).toBeLessThan(250);
+
+  // The list has the new point, and a tap on another row opens its details.
+  await previewSheet(page).getByRole('button', { name: 'Resize panel' }).click();
+  await expect.poll(() => height(previewSheet(page))).toBe(464);
+  await expect(async () => {
+    let [{ y }] = await screenPoints(page, coordinates(REGIONAL_TASK.slice(2)));
+    expect(y).toBeLessThan(PORTRAIT.height - 464);
+  }).toPass();
+  let rows = previewSheet(page).getByRole('listitem');
+  await expect(rows.locator('.name')).toHaveText(['Point 0', 'Point 3', 'Point 1', 'Point 2']);
+  await rows.nth(1).getByRole('button').click();
+  await expect(previewSheet(page)).toBeVisible();
+  await rows.nth(2).getByRole('button').click();
+  await expect(pointSheet(page).locator('.identity')).toContainText('Turnpoint 1');
+  expect(await height(pointSheet(page))).toBe(464);
+});
+
+test('opens the details at half height when the preview started at the lowest height', async ({
+  page,
+  app,
+}) => {
+  await openEditorForDrag(page, app, REGIONAL_TASK);
+  let resize = taskSheet(page).getByRole('button', { name: 'Resize panel' });
+  await resize.click();
+  await resize.click();
+  await waitForCamera(page);
+  await expect.poll(async () => (await taskSheet(page).boundingBox())!.height).toBeLessThan(250);
+  let [preview, first] = coordinates([BESIDE, REGIONAL_TASK[1]]);
+  await tapMap(page, preview);
+  await expect(previewSheet(page)).toBeVisible();
+  await tapMap(page, first);
+  await expect.poll(async () => (await pointSheet(page).boundingBox())!.height).toBe(464);
+});
+
+test('ignores the second tap of a double tap on a waypoint and on "Insert"', async ({
+  page,
+  app,
+}) => {
+  await openEditorForDrag(page, app, REGIONAL_TASK);
+  let { zoom } = await camera(page);
+  let [{ x, y }] = await screenPoints(page, coordinates([BESIDE]));
+  await page.mouse.dblclick(x, y);
+  await expect(previewSheet(page)).toBeVisible();
+  await waitForCamera(page);
+  expect((await camera(page)).zoom).toBe(zoom);
+
+  await page.waitForTimeout(600);
+  await previewSheet(page).getByRole('button', { name: 'Insert' }).dblclick();
+  await expect(taskSheet(page).getByRole('listitem')).toHaveCount(4);
+  await page.waitForTimeout(100);
+  await expect(taskSheet(page)).toBeVisible();
+  expect(await app.navigationCommands()).toHaveLength(1);
+});
+
+test('adds the second point with a tap outside of the add mode', async ({ page, app }) => {
+  await openEditorForDrag(page, app, REGIONAL_TASK.slice(0, 1));
+  await page.getByRole('button', { name: 'Done' }).click();
+  await waitForCamera(page);
+  await page.evaluate(() => {
+    window.__updraftApp!.mapState.map!.jumpTo({ center: [9, 51.2], zoom: 6.1 });
+  });
+  await tapMap(page, coordinates([BESIDE])[0]);
+  await expect(page.getByRole('status')).toHaveText('Point added');
+  await expect(taskSheet(page).getByRole('listitem')).toHaveCount(2);
+  await expect(page.getByRole('button', { name: 'Add points' })).toBeVisible();
+  await expectInFreeMapArea(page, [REGIONAL_TASK[0], BESIDE]);
+  expect(await app.navigationCommands()).toHaveLength(1);
+});
+
+test('keeps the camera during a preview when the keyboard of the search closes', async ({
+  page,
+  app,
+}) => {
+  await page.setViewportSize(LANDSCAPE);
+  await openEditorForDrag(page, app, REGIONAL_TASK);
+  await taskSheet(page).getByRole('button', { name: 'Add by name' }).click();
+  await expect(searchSheet(page)).toBeVisible();
+  await page.setViewportSize({ ...LANDSCAPE, height: 300 });
+  await waitForCamera(page);
+  let before = await camera(page);
+  await tapMap(page, coordinates([BESIDE])[0]);
+  await expect(previewSheet(page)).toBeVisible();
+  await page.setViewportSize(LANDSCAPE);
+  await waitForCamera(page);
+  expect((await camera(page)).zoom).toBe(before.zoom);
+});
+
+test('drops the preview when the editor closes', async ({ page, app }) => {
+  await openEditorForDrag(page, app, REGIONAL_TASK);
+  await tapMap(page, coordinates([BESIDE])[0]);
+  await expect.poll(async () => (await mapRoute(page)).length).toBe(4);
+  await page.evaluate(() => {
+    let link = document.createElement('a');
+    link.href = '/';
+    document.body.append(link);
+    link.click();
+  });
+  await expect(page).toHaveURL((url) => url.pathname === '/');
+  await expect.poll(() => mapRoute(page)).toEqual(coordinates(REGIONAL_TASK));
 });
 
 test('drags a point across the antimeridian', async ({ page, app }) => {

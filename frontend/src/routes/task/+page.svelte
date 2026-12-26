@@ -20,16 +20,19 @@
   import { positionCoordinates } from '#lib/map/ownship.js';
   import { pointGroups } from '#lib/map/task-labels.js';
   import { routeCoordinates } from '#lib/map/task-route.js';
+  import { waypointTarget } from '#lib/navigation-target.js';
   import { m } from '#lib/paraglide/messages.js';
   import { pointSymbol } from '#lib/task/points.js';
   import { MIN_WAYPOINT_ZOOM } from '#lib/waypoints.js';
   import { AddMode } from './add-mode.svelte';
   import { releaseCamera, showRoute } from './camera';
   import DragBar from './DragBar.svelte';
+  import { InsertionPreview } from './insertion-preview.svelte';
   import { MapDrag } from './map-drag.svelte';
-  import { findHandle, findTapTarget } from './map-tap';
+  import { findEditTarget, findTapTarget } from './map-tap';
   import MapButtons from './MapButtons.svelte';
   import PointSheet from './PointSheet.svelte';
+  import PreviewSheet from './PreviewSheet.svelte';
   import { snapPoint } from './snap';
   import TaskSheet from './TaskSheet.svelte';
   import WaypointSearchSheet from './WaypointSearchSheet.svelte';
@@ -59,10 +62,15 @@
   let searching = $state(false);
   let searchSize = $state<SheetSize>('full');
 
+  /** The preview of a waypoint that the pilot tapped. */
+  const insertion = new InsertionPreview(taskEditor);
+  const previewed = $derived(insertion.current);
+  const previewing = $derived(previewed !== null);
+
   const addMode = new AddMode({ taskEditor, onStart: startAddMode, onEnd: endAddMode });
   /** The size of the list and of the details. */
   let size = $state<SheetSize>(addMode.active ? 'peek' : 'half');
-  /** The size from before the add mode. */
+  /** The size from before the add mode or the preview. */
   let previousSize: SheetSize = 'half';
   /** The scroll position of the list, which must not change while the details of a point are open. */
   let listScrollTop = $state(0);
@@ -77,8 +85,9 @@
   /** Whether the pilot moved the map after it showed the complete task. */
   let moved = $state(false);
   /**
-   * Whether a tap in the add mode hit a waypoint or a point, or a drag in this mode moved a point. A
-   * change of the points then does not move the camera, because the next tap would hit another place.
+   * Whether a tap in the add mode hit a waypoint or a point, or a drag in this mode moved a point. It is
+   * also set during a preview. A change of the points then does not move the camera, because the next tap
+   * would hit another place.
    */
   let tapped = $state(false);
   /** The zoom from before the editor. */
@@ -86,11 +95,11 @@
   let mapButtons = $state<MapButtons>();
   const shownWaypoints = $derived(typeof available === 'string' ? [] : available);
   /** Whether the legs have dots that insert a point. In the add mode, new points go to the end. */
-  const showsDots = $derived(!addMode.active && !searching);
+  const showsDots = $derived(!addMode.active && !searching && !previewing);
   const mapDrag = new MapDrag({
     taskEditor,
-    // The search has a point to replace, and a drag would change it.
-    covered: () => (searching || mapCovered ? null : covered),
+    // The search has a point to replace, and a drag would change it. It would also end a preview.
+    covered: () => (searching || previewing || mapCovered ? null : covered),
     selectedId: () => selectedId,
     dots: () => showsDots,
     waypoints: () => shownWaypoints,
@@ -121,6 +130,7 @@
   );
   closeOnBack(() => selected !== undefined, closeDetails);
   closeOnBack(() => searching, closeSearch);
+  closeOnBack(() => previewing, insertion.cancel);
   closeOnBack(() => mapDrag.active, mapDrag.cancel);
   $effect(() => {
     // A redo brings the point back, and a new point can get the ID of a point that the core
@@ -201,7 +211,9 @@
     let move = (event: { type: string; originalEvent?: unknown }) => {
       if (event.originalEvent || event.type === 'wheel') moved = true;
     };
-    let resize = () => updateCamera(map);
+    let resize = () => {
+      if (!keepsView()) updateCamera(map);
+    };
     map.on('move', move);
     map.on('wheel', move);
     map.on('resize', resize);
@@ -212,6 +224,16 @@
     };
   });
 
+  /** Whether the sheet is low because of a preview. */
+  let lowered = false;
+  // The sheet of the preview must have its size before it shows. The add mode can start with the end of
+  // the preview, so this must run before `addMode.follow()`.
+  $effect.pre(() => {
+    if (previewing && !lowered) untrack(startPreview);
+    else if (!previewing && lowered) untrack(endPreview);
+  });
+  // All pages show the points of the editor.
+  $effect(() => insertion.cancel);
   $effect(() => {
     void [taskEditor.lastChange, points.length];
     untrack(() => addMode.follow());
@@ -220,8 +242,9 @@
   let failureShown = false;
   $effect(() => {
     if (!changeFailed) failureShown = false;
-    // During a drag, a higher sheet would cover the map below the finger.
-    if (!changeFailed || failureShown || mapDrag.active) return;
+    // During a drag, a higher sheet would cover the map below the finger. The sheet of a preview does not
+    // show the errors.
+    if (!changeFailed || failureShown || mapDrag.active || previewing) return;
     failureShown = true;
     untrack(showErrors);
   });
@@ -233,8 +256,8 @@
 
   $effect(() => {
     let map = mapState.map;
-    if (!map || !addMode.active) return;
-    // Two fast taps add two points.
+    if (!map || !(addMode.active || previewing)) return;
+    // Two fast taps add two points. In a preview, the second tap would hit the changed task.
     map.doubleClickZoom.disable();
     return () => map.doubleClickZoom.enable();
   });
@@ -244,8 +267,12 @@
     if (map) return mapDrag.attach(map);
   });
   $effect(() => {
-    mapState.markedPointId = mapDrag.current?.id ?? null;
+    mapState.markedPointId = mapDrag.current?.id ?? previewed?.id ?? null;
     return () => (mapState.markedPointId = null);
+  });
+  $effect(() => {
+    mapState.previewedPointId = previewed?.id ?? null;
+    return () => (mapState.previewedPointId = null);
   });
   $effect(() => {
     mapState.showLegDots = showsDots && !mapDrag.active;
@@ -258,16 +285,28 @@
     return () => void map?.off('click', tapMap);
   });
 
+  let previousLeft: number | undefined;
   $effect(() => {
     let map = mapState.map;
     void [covered, mapCovered];
-    if (map) untrack(() => updateCamera(map));
+    // A rotation changes the left edge.
+    let keeps = untrack(keepsView) && covered?.left === previousLeft;
+    previousLeft = covered?.left;
+    if (map && !keeps) untrack(() => updateCamera(map));
   });
   $effect(() => {
     let map = mapState.map;
     void [routeKey, showsGlider];
     if (map && !moved && !tapped && !mapDrag.active) untrack(() => updateCamera(map));
   });
+
+  /**
+   * Whether the map stays in place during a preview, also when the sheet or the on-screen keyboard
+   * leaves more space. The lowest sheet hides nothing that the pilot saw before.
+   */
+  function keepsView(): boolean {
+    return previewing && size === 'peek';
+  }
 
   /** Moves the camera to its place again after a tap, because each touch stops its animation. */
   function continueCamera() {
@@ -320,9 +359,40 @@
     lockTapPlace();
   }
 
-  function endAddMode() {
+  /** Restores the size from before the add mode or the preview, unless the pilot changed it. */
+  function restoreSize() {
     if (size === 'peek') size = previousSize;
+  }
+
+  function endAddMode() {
+    restoreSize();
     tapped = false;
+    lockTapPlace();
+  }
+
+  function startPreview() {
+    lowered = true;
+    previousSize = size;
+    size = 'peek';
+  }
+
+  function endPreview() {
+    lowered = false;
+    restoreSize();
+    tapped = false;
+    // The list can now be below the finger.
+    lockTapPlace();
+  }
+
+  /** Shows a waypoint in the nearest leg, or adds the second point of a task without a leg. */
+  function previewWaypoint(waypoint: WaypointFeature) {
+    let target = waypointTarget(waypoint);
+    if (points.length < 2) taskEditor.add(target);
+    else {
+      tapped = true;
+      insertion.show(target);
+    }
+    // The second tap of a double tap would zoom the map.
     lockTapPlace();
   }
 
@@ -341,11 +411,15 @@
     let position = lngLat.toArray();
     let zoom = map.getZoom();
     if (!addMode.active) {
-      let handle = findHandle(position, zoom, points, { dots: showsDots, markedId: null });
+      let options = { dots: showsDots, markedId: previewed?.id ?? null };
+      let target = findEditTarget(position, zoom, points, shownWaypoints, options);
       if (searching) closeSearch();
-      if (handle && 'indexes' in handle) openNextDetails(handle.indexes);
+      if (target && 'indexes' in target)
+        openNextDetails(target.indexes.map((index) => points[index].id));
       else closeDetails();
-      if (handle && 'leg' in handle) insertAtDot(handle, zoom);
+      if (target && 'waypoint' in target) previewWaypoint(target.waypoint);
+      else if (target && 'leg' in target) insertAtDot(target, zoom);
+      else if (!target) insertion.cancel();
       continueCamera();
       return;
     }
@@ -391,10 +465,14 @@
     if (id !== selectedId) closeDetails();
   }
 
-  /** Opens the details of the point after the selected one, or of the first of these points. */
-  function openNextDetails(indexes: number[]) {
-    let selectedPlace = indexes.findIndex((index) => points[index].id === selectedId);
-    selectedId = points[indexes[(selectedPlace + 1) % indexes.length]].id;
+  /**
+   * Opens the details of the point after the selected one, or of the first of these points. The new
+   * point of a preview has no details.
+   */
+  function openNextDetails(ids: number[]) {
+    if (previewed && ids.includes(previewed.id)) return;
+    insertion.cancel();
+    selectedId = ids[(ids.findIndex((id) => id === selectedId) + 1) % ids.length];
     if (size !== 'peek') return;
     size = 'half';
     // The sheet can now be below the finger.
@@ -472,6 +550,7 @@
     {covered}
     hidden={mapCovered || mapDrag.active}
     {taskEditor}
+    {previewing}
     {hint}
     onShowAll={moved && points.length > 0 ? showAll : undefined}
   />
@@ -517,6 +596,19 @@
     onReplace={openSearch}
     onBack={closeDetails}
     onClose={closeEditor}
+  />
+{:else if previewed}
+  <PreviewSheet
+    point={previewed}
+    {task}
+    {taskEditor}
+    distanceUnit={settings.current.units.distance}
+    bind:size
+    onCoveredArea={setCoveredArea}
+    onOtherLeg={() => insertion.showOtherLeg()}
+    onInsert={() => insertion.insert()}
+    onCancel={insertion.cancel}
+    onSelect={(id) => openNextDetails([id])}
   />
 {:else}
   <TaskSheet

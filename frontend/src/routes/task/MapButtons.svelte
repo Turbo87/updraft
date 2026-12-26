@@ -22,13 +22,22 @@ and a hint shows while there is no message.
     /** Whether the sheet covers the map. The message of a change from this time shows afterwards. */
     hidden?: boolean;
     taskEditor: TaskEditor;
+    /** Whether the task shows a new point that "Undo" takes away. */
+    previewing?: boolean;
     /** Tells what a tap on the map does, or `undefined` for no hint. With it, an added point has no message. */
     hint?: string;
     /** Shows the complete task on the map. Without it, the button is not visible. */
     onShowAll?: () => void;
   };
 
-  let { covered, hidden = false, taskEditor, hint, onShowAll }: Props = $props();
+  let {
+    covered,
+    hidden = false,
+    taskEditor,
+    previewing = false,
+    hint,
+    onShowAll,
+  }: Props = $props();
 
   /** The time for which a message shows, in milliseconds. */
   const MESSAGE_TIME = 3000;
@@ -99,7 +108,7 @@ and a hint shows while there is no message.
   </p>
   <div class="side">
     <!-- A button without a step keeps its place, so that a fast tap cannot hit the other button. -->
-    {#if taskEditor.hasSteps}
+    {#if taskEditor.hasSteps || previewing}
       <MapOverlayControl
         icon="i-mdi-redo"
         label={m.task_redo()}
@@ -109,7 +118,7 @@ and a hint shows while there is no message.
       <MapOverlayControl
         icon="i-mdi-undo"
         label={m.task_undo()}
-        disabled={!taskEditor.canUndo}
+        disabled={!taskEditor.canUndo && !previewing}
         onClick={() => taskEditor.undo()}
       />
     {/if}

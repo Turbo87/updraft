@@ -44,6 +44,17 @@ it('shows undo and redo from the first change on, always at the same place', asy
   expect(places()).toEqual(before);
 });
 
+it('undoes a preview also without an earlier change', async () => {
+  let { taskEditor } = taskFixture([AACHEN, MARBURG]);
+  taskEditor.previewInsert(PADERBORN, 1);
+  let { rerender } = await render(MapButtons, { covered, taskEditor, previewing: true });
+  await expect.element(redo).toBeDisabled();
+  await undo.click();
+  expect(taskEditor.points).toHaveLength(2);
+  await rerender({ previewing: false });
+  await expect.element(undo).not.toBeInTheDocument();
+});
+
 it('shows the whole task only on request', async () => {
   let { taskEditor } = taskFixture([AACHEN]);
   let onShowAll = vi.fn<() => void>();

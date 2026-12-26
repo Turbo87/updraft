@@ -147,7 +147,6 @@ mod tests {
     use claims::{assert_ok, assert_some};
     use serde_json::json;
     use tauri::Manager;
-    use updraft_core::RuleSet;
 
     #[tokio::test(flavor = "multi_thread")]
     #[tracing_test::traced_test]
@@ -170,7 +169,7 @@ mod tests {
         let mut zone = json!({"style":"symmetrical","r1Meters":3000.,"a1Degrees":180.,"r2Meters":0.,"a2Degrees":0.,"a12Degrees":0.,"line":false});
         let free_point = json!({"id":1,"target":{"type":"mapPosition","latitudeDegrees":51.,"longitudeDegrees":6.},"elevationMeters":210.,"zone":zone});
         let points = [point(0, "Start"), free_point];
-        let rules = json!({"ruleSet":"aat"});
+        let rules = json!({"ruleSet":"aat","minimumMinutes":150});
         assert_eq!(
             assert_ok!(invoke(
                 &app,
@@ -302,29 +301,30 @@ mod tests {
 
     #[test]
     #[tracing_test::traced_test]
-    fn an_invalid_rule_set_becomes_racing_and_the_points_stay() {
+    fn an_invalid_rule_gets_its_default_and_the_points_stay() {
         let directory = assert_ok!(tempfile::tempdir());
         let file = TaskFile::new(directory.path().to_owned());
         let point = json!({"id":0,"target":{"type":"mapPosition","latitudeDegrees":50.,"longitudeDegrees":6.}});
         let load = |rules| {
             let saved = json!({"points":[point],"rules":rules});
             assert_ok!(std::fs::write(&file.path, saved.to_string()));
-            file.load()
+            let task = file.load();
+            assert_eq!(task.points.len(), 1);
+            assert_ok!(serde_json::to_value(task.rules))
         };
 
+        let rules = |rule_set, minutes| json!({"ruleSet":rule_set,"minimumMinutes":minutes});
         assert_eq!(
-            load(json!({"ruleSet":"grandPrix"})).rules.rule_set,
-            RuleSet::GrandPrix
+            load(json!({"ruleSet":"grandPrix"})),
+            rules("grandPrix", 180)
         );
         assert!(!logs_contain("Ignored"));
-        for (rules, location) in [
-            (json!({"ruleSet":"unknown"}), "rules.ruleSet"),
-            (json!({"ruleSet":null}), "rules.ruleSet"),
-            (json!(5), "rules"),
+        for (stored, location, expected) in [
+            (rules("unknown", 150), "rules.ruleSet", rules("racing", 150)),
+            (rules("aat", 14), "rules.minimumMinutes", rules("aat", 180)),
+            (json!(5), "rules", rules("racing", 180)),
         ] {
-            let task = load(rules);
-            assert_eq!(task.points.len(), 1);
-            assert_eq!(task.rules.rule_set, RuleSet::Racing);
+            assert_eq!(load(stored), expected);
             let warning = format!("Ignored an invalid value in task location={location} ");
             assert!(logs_contain(&warning), "{location}");
         }

@@ -24,7 +24,7 @@ export const DAEC_KEYHOLE = zoneFixture({
 });
 
 /** The rules of a new task. */
-export const RACING_RULES: TaskRules = { ruleSet: 'racing' };
+export const RACING_RULES: TaskRules = { ruleSet: 'racing', minimumMinutes: 180 };
 
 /** The zones of a racing task, as the core publishes them. */
 export const RACING_ZONES: RuleSetZones = {

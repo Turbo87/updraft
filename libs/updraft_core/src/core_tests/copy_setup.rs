@@ -42,6 +42,7 @@ fn core_in_flight() -> Core {
     points[0].zone = Some(RuleSet::Racing.zones().finish);
     let rules = TaskRules {
         rule_set: RuleSet::Aat,
+        minimum_minutes: assert_ok!(serde_json::from_str("150")),
     };
     let edit = ChangeTask(TaskCommand::Edit { points, rules });
     assert_ok!(core.apply(edit, at(0)).response);

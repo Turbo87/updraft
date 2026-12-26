@@ -653,6 +653,7 @@ fn an_invalid_point_rejects_all_new_points_and_rules() {
         points.push(TaskPoint::new(id, target));
         let rules = TaskRules {
             rule_set: RuleSet::Aat,
+            ..Default::default()
         };
         let change = ChangeTask(TaskCommand::Edit { points, rules });
         assert_err!(core.apply(change, Timestamp::default()).response);
@@ -712,6 +713,7 @@ fn an_empty_task_has_rules() {
     let mut core = Core::new(SettingsSnapshot::default());
     let rules = TaskRules {
         rule_set: RuleSet::Dmst,
+        ..Default::default()
     };
     let points = Vec::new();
     change(&mut core, TaskCommand::Edit { points, rules });

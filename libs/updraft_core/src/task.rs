@@ -3,7 +3,7 @@ use updraft_geo::LatLon;
 mod cylinder;
 mod rules;
 mod zone;
-pub use rules::{RuleSet, TaskRules};
+pub use rules::{MinimumMinutes, RuleSet, TaskRules};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 pub use zone::{RuleSetZones, Zone, ZoneStyle};

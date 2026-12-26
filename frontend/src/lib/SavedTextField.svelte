@@ -36,7 +36,11 @@
   }: Props = $props();
 
   let text = $derived(value);
-  let problem = $state<string>();
+  /** Why the text was not saved. Like the text, it is reset when the stored text changes. */
+  let problem = $derived.by<string | undefined>(() => {
+    void value;
+    return undefined;
+  });
 
   let normalized = $derived(normalize(text));
   let form = $state<HTMLFormElement>();

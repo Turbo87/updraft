@@ -34,6 +34,7 @@
   import MapButtons from './MapButtons.svelte';
   import PointSheet from './PointSheet.svelte';
   import PreviewSheet from './PreviewSheet.svelte';
+  import RulesSheet from './RulesSheet.svelte';
   import { snapPoint } from './snap';
   import TaskSheet from './TaskSheet.svelte';
   import WaypointSearchSheet from './WaypointSearchSheet.svelte';
@@ -60,8 +61,9 @@
   let selectedId = $state<number | null>(null);
   const selected = $derived(points.find(({ id }) => id === selectedId));
 
-  let searching = $state(false);
-  let searchSize = $state<SheetSize>('full');
+  /** The page that replaces the list or the details, or `null` without one. */
+  let sheetPage = $state<'search' | 'rules' | null>(null);
+  let pageSize = $state<SheetSize>('full');
 
   /** The preview of a new point. It starts with a waypoint that the pilot tapped. */
   const insertion = new InsertionPreview(taskEditor);
@@ -96,12 +98,13 @@
   let mapButtons = $state<MapButtons>();
   const shownWaypoints = $derived(typeof available === 'string' ? [] : available);
   /** Whether the legs have dots that insert a point. In the add mode, new points go to the end. */
-  const showsDots = $derived(!addMode.active && !searching && !previewing);
+  const showsDots = $derived(!addMode.active && !sheetPage && !previewing);
   const mapDrag = new MapDrag({
     taskEditor,
     insertion,
-    // The search has a point to replace, and a drag would change it.
-    covered: () => (searching || mapCovered ? null : covered),
+    // A drag must not change the point that the search replaces. The page for the rules shows the zones
+    // without the dots.
+    covered: () => (sheetPage || mapCovered ? null : covered),
     selectedId: () => selectedId,
     dots: () => showsDots,
     waypoints: () => shownWaypoints,
@@ -141,18 +144,18 @@
 
   closeOnBack(
     // An undo can bring back the second point while a page is open. Back must close the page first.
-    () => addMode.active && points.length >= 2 && !selected && !searching,
+    () => addMode.active && points.length >= 2 && !selected && !sheetPage,
     () => addMode.toggle(),
   );
   closeOnBack(() => selected !== undefined, closeDetails);
-  closeOnBack(() => searching, closeSearch);
+  closeOnBack(() => sheetPage !== null, closePage);
   closeOnBack(() => previewing, insertion.cancel);
   closeOnBack(() => mapDrag.active, mapDrag.cancel);
   $effect(() => {
     // A redo brings the point back, and a new point can get the ID of a point that the core
     // rejected or that a replay had.
     if (selectedId === null || selected) return;
-    closeSearch();
+    closePage();
     closeDetails();
     lockTapPlace();
   });
@@ -185,6 +188,8 @@
     if (distance >= DOUBLE_TAP_DISTANCE) lockedUntil = 0;
     if (time >= lockedUntil) return;
     event.stopPropagation();
+    // The browser changes a radio button also without a handler for the tap.
+    event.preventDefault();
     continueCamera();
   }
 
@@ -360,7 +365,7 @@
   }
 
   function setCoveredArea(area: { bottom: number; left: number }) {
-    mapCovered = (searching ? searchSize : size) === 'full' && area.left === 0;
+    mapCovered = (sheetPage ? pageSize : size) === 'full' && area.left === 0;
     // Another page of the sheet can cover the same area. The camera must then not move.
     if (area.bottom === covered?.bottom && area.left === covered.left) return;
     if (!mapCovered) covered = area;
@@ -368,14 +373,16 @@
 
   /** Raises the lowest sheet, because it hides the errors and the buttons to try again. */
   function showErrors() {
-    if (size !== 'peek') return;
-    size = 'half';
+    let isPageLow = sheetPage !== null && pageSize === 'peek';
+    if (size !== 'peek' && !isPageLow) return;
+    if (size === 'peek') size = 'half';
+    if (isPageLow) pageSize = 'half';
     lockTapPlace();
   }
 
   function startAddMode() {
     // Without its point, the search for another waypoint would add a new point.
-    if (selectedId !== null) closeSearch();
+    if (selectedId !== null) closePage();
     closeDetails();
     previousSize = size;
     size = 'peek';
@@ -436,7 +443,7 @@
     if (!addMode.active) {
       let options = { dots: showsDots, markedId: previewed?.id ?? null };
       let target = findEditTarget(position, zoom, points, shownWaypoints, options);
-      if (searching) closeSearch();
+      if (sheetPage) closePage();
       if (target && 'indexes' in target)
         openNextDetails(target.indexes.map((index) => points[index].id));
       else closeDetails();
@@ -447,7 +454,7 @@
       return;
     }
     let target = findTapTarget(position, zoom, points, shownWaypoints);
-    if (searching) closeSearch();
+    if (sheetPage) closePage();
     // The sheet must show the task that grows.
     closeDetails();
     if (target) {
@@ -509,13 +516,20 @@
 
   /** Opens the search for the selected point, or for a new point without a selected one. */
   function openSearch() {
-    searching = true;
-    searchSize = 'full';
+    sheetPage = 'search';
+    pageSize = 'full';
     lockTapPlace();
   }
 
-  function closeSearch() {
-    searching = false;
+  function openRules() {
+    sheetPage = 'rules';
+    // The map shows how the rules change the zones.
+    pageSize = 'half';
+    lockTapPlace();
+  }
+
+  function closePage() {
+    sheetPage = null;
     lockTapPlace();
   }
 
@@ -524,7 +538,7 @@
     else taskEditor.add(target);
     // The new point can be outside of the visible part of the map.
     tapped = false;
-    closeSearch();
+    closePage();
   }
 
   function toggleClosed() {
@@ -536,7 +550,7 @@
 
   /** Closes all pages of the sheet and the editor. */
   async function closeEditor() {
-    closeSearch();
+    closePage();
     closeDetails();
     // `closeControlSheet()` can go back in the history. An open page would stop this navigation.
     await tick();
@@ -593,7 +607,7 @@
   />
 {/if}
 
-{#if searching}
+{#if sheetPage === 'search'}
   <WaypointSearchSheet
     {taskEditor}
     replaced={selected}
@@ -601,10 +615,21 @@
     onRetry={retryLoad}
     glider={instruments.current.gps?.position ?? null}
     distanceUnit={settings.current.units.distance}
-    bind:size={searchSize}
+    bind:size={pageSize}
     onCoveredArea={setCoveredArea}
     onPick={pick}
-    onBack={closeSearch}
+    onBack={closePage}
+    onClose={closeEditor}
+  />
+{:else if sheetPage === 'rules'}
+  <RulesSheet
+    {taskEditor}
+    {onSave}
+    {saving}
+    bind:size={pageSize}
+    showsHistory={mapCovered}
+    onCoveredArea={setCoveredArea}
+    onBack={closePage}
     onClose={closeEditor}
   />
 {:else if selected}
@@ -654,6 +679,7 @@
     bind:expandedHeaderHeight={listHeaderHeight}
     onCoveredArea={setCoveredArea}
     onAdd={openSearch}
+    onRules={openRules}
     onSelect={(id) => (selectedId = id)}
     onStop={() => (confirmingStop = true)}
     onClose={closeControlSheet}

@@ -26,6 +26,7 @@
       size: 'full',
       onCoveredArea: () => {},
       onAdd: () => {},
+      onRules: () => {},
       onSelect: () => {},
       onStop: () => {},
       onClose: () => {},
@@ -54,6 +55,12 @@
   ])}
 />
 <Story name="Free point" args={taskFixture([AACHEN, FREE_POINT, PADERBORN, AACHEN])} />
+<Story
+  name="AAT"
+  args={taskFixture([AACHEN, MARBURG, PADERBORN], {
+    rules: { ruleSet: 'aat', minimumMinutes: 180 },
+  })}
+/>
 <Story name="Undo and redo" args={{ ...changedTask(), showsHistory: true }} />
 <Story name="Replay" args={{ replaying: true }} />
 <Story name="Failed save" args={{ onSave: () => {} }} />

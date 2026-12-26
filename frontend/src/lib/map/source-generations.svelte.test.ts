@@ -93,7 +93,7 @@ describe.each(['macos', 'windows'] as const)('%s resource URLs', (os) => {
           /^generation:\/\/localhost\/(basemap|terrain)\/(\d+)\/(.*)$/,
         )!;
         let generation = Number(version);
-        let metadata = path === 'metadata.json';
+        let metadata = path.endsWith('metadata.json');
         if (
           generation === 1 &&
           ((updateBasemap && kind === 'basemap') ||

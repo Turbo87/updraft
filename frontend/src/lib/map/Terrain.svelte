@@ -17,18 +17,18 @@
 
   let { generation, hillshadeDirection, wind, solarPosition }: Props = $props();
 
+  /** The camera zoom from which MapLibre uses the tiles of the files, which start at level 7. */
+  const OVERVIEW_MAX_ZOOM = 5.5;
+
   const terrainUrl = $derived(`${convertFileSrc('terrain', 'updraft')}/${generation}`);
   const lighting = $derived(hillshadeLighting(hillshadeDirection, { wind, solarPosition }));
 </script>
 
-<RasterDEMTileSource
-  id="terrain"
-  tiles={[`${terrainUrl}/{z}/{x}/{y}.webp`]}
-  url={`${terrainUrl}/metadata.json`}
->
+{#snippet reliefLayers(source: string, maxzoom?: number)}
   <ColorReliefLayer
-    id="terrain-color-relief"
+    id={`${source}-color-relief`}
     beforeId="water"
+    {maxzoom}
     paint={{
       'color-relief-opacity': 0.5,
       'color-relief-color': [
@@ -63,12 +63,28 @@
     }}
   />
   <HillshadeLayer
-    id="terrain-hillshade"
+    id={`${source}-hillshade`}
     beforeId="waterway"
+    {maxzoom}
     paint={{
       ...lighting,
       'hillshade-method': 'igor',
       'hillshade-shadow-color': 'rgba(0, 0, 0, 0.65)',
     }}
   />
+{/snippet}
+
+<RasterDEMTileSource
+  id="terrain"
+  tiles={[`${terrainUrl}/{z}/{x}/{y}.webp`]}
+  url={`${terrainUrl}/metadata.json`}
+>
+  {@render reliefLayers('terrain')}
+</RasterDEMTileSource>
+<RasterDEMTileSource
+  id="terrain-overview"
+  tiles={[`${terrainUrl}/overview/{z}/{x}/{y}.webp`]}
+  url={`${terrainUrl}/overview/metadata.json`}
+>
+  {@render reliefLayers('terrain-overview', OVERVIEW_MAX_ZOOM)}
 </RasterDEMTileSource>

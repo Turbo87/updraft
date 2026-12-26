@@ -16,7 +16,9 @@ Elevation colours sit before the basemap's `water` layer, beneath land cover.
 The colour ramp uses 50% opacity and interpolates linearly between elevation
 stops. It uses white for lowlands, pale green and yellow for hills, tan and pink for
 mountains, and pale grey and blue for high elevations. Both terrain layers
-share one elevation source.
+share one elevation source. Below the camera zoom 5.5, they use the
+[overview tiles](#overview-tiles) of a second source. The relief thus stays visible
+down to the lowest camera zoom, and it ends at the edge of the installed files.
 
 ## Files and lookup
 
@@ -40,7 +42,8 @@ failures also produce a warning.
 
 Each request returns the first matching tile. Lookup converts XYZ coordinates
 to TMS rows and does not filter by metadata bounds. The shell returns the
-original WebP bytes. SQLite reads run outside the core.
+original WebP bytes, except for the [overview tiles](#overview-tiles). SQLite reads run
+outside the core.
 Map tiles, the elevation lookups of normal mode, and those of a
 [replay](replay.md) use separate readers, so a slow tile read does
 not delay an elevation lookup. An installation, a removal, or an activation does
@@ -61,8 +64,7 @@ contribute zoom limits.
 MapLibre reuses the highest available level when the camera zooms further in.
 
 Missing tiles return HTTP 404 so MapLibre leaves those areas without terrain.
-An empty image response would instead decode as an elevation sample. Read
-failures return HTTP 500 and produce a warning.
+Read failures return HTTP 500 and produce a warning.
 
 The source reads TileJSON 3.0 metadata from
 `updraft://localhost/terrain/{generation}/metadata.json`. The document contains the tile
@@ -76,7 +78,7 @@ generation values return HTTP 400. URLs without a generation are not supported.
 
 The endpoint combines the active files' attribution entries. It removes
 duplicates, empty entries, and Enroute's `None yet` placeholder. The About
-screen shows the resulting credits. Tauri converts both resource URLs for
+screen shows the resulting credits. Tauri converts the resource URLs for
 each platform.
 
 The Data page lists terrain files with their enabled state and load errors.
@@ -86,13 +88,34 @@ disabled. Invalid files remain enabled and unavailable. Disabled files are not
 opened. A marker write failure leaves the active inventory unchanged.
 
 Each successful activation or installation publishes a new generation. The frontend
-replaces the terrain source to discard cached tiles and cancel pending requests.
+replaces the terrain sources to discard cached tiles and cancel pending requests.
 Tiles, metadata, and credits refresh together without changing the map camera.
 Remove from device asks for confirmation. Removal closes the file in all readers,
 deletes the file and its disabled marker, then rechecks the remaining files.
 A failure keeps the row for retry and publishes the current inventory. If the
 file was deleted but marker cleanup failed, an enabled row becomes unavailable.
 Retry also accepts an already missing file or marker.
+
+### Overview tiles
+
+The Enroute files start at zoom level 7. For lower camera zooms, the shell also
+serves each tile of the lowest level with half of its width and height, at
+`updraft://localhost/terrain/{generation}/overview/{z}/{x}/{y}.webp`. Each pixel is
+the average elevation of 2 × 2 pixels. The shell calculates a tile for each request
+and does not store it.
+
+The metadata at `updraft://localhost/terrain/{generation}/overview/metadata.json`
+declares a quarter of the usual tile size. MapLibre can therefore use the tiles of
+level 7 down to the camera zoom 3.5.
+
+The shell does not merge these tiles into tiles of the levels 5 and 6. Most merged tiles
+would contain areas without data. MapLibre cannot show such an area as transparent. It
+would be white or have a dark line at its edge.
+
+A map at camera zoom 4 can need hundreds of overview tiles. The metadata contains the
+bounds of the active files, so MapLibre does not request tiles outside of them. A
+missing tile inside the bounds returns HTTP 204. After an HTTP 404, MapLibre updates the
+complete source, which stops the map for seconds when many tiles are missing.
 
 ## Downloads and updates
 

@@ -1,4 +1,5 @@
-use claims::{assert_err, assert_none, assert_ok, assert_some_eq};
+use approx::assert_relative_eq;
+use claims::{assert_err, assert_none, assert_ok, assert_some, assert_some_eq};
 use image_webp::{ColorType, WebPEncoder};
 use rusqlite::Connection;
 use std::path::Path;
@@ -148,6 +149,24 @@ fn reads_unchanged_bytes_in_source_name_order_with_xyz_coordinates() {
     assert_some_eq!(assert_ok!(terrain.tile(10, 0, 1023)), low);
     assert_some_eq!(assert_ok!(terrain.tile(10, 1023, 0)), high);
     assert_none!(assert_ok!(terrain.tile(7, 0, 0)));
+}
+
+#[test]
+fn bounds_enclose_the_lowest_level_of_all_files() {
+    let directory = tempfile::tempdir().unwrap();
+    let west = directory.path().join("west.terrain");
+    let east = directory.path().join("east.terrain");
+    let tile = elevation_webp(100);
+    // Level 2 has 4 × 4 tiles of 90° longitude. The tile of level 3 is outside of the bounds.
+    write_terrain(&west, &[(2, 1, 3, &tile), (3, 0, 0, &tile)]);
+    write_terrain(&east, &[(2, 2, 2, &tile)]);
+    let mut terrain = TerrainReader::default();
+    assert_ok!(terrain.insert("west".into(), &west));
+    assert_ok!(terrain.insert("east".into(), &east));
+    let [west, south, east, north] = assert_some!(terrain.metadata().coverage).bounds;
+    assert_eq!([west, east], [-90.0, 90.0]);
+    assert_relative_eq!(south, 0.0);
+    assert_relative_eq!(north, 85.0511287798066, epsilon = 1e-9);
 }
 
 #[test]

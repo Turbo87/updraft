@@ -6132,6 +6132,7 @@ name = "updraft_terrain"
 version = "0.0.0"
 dependencies = [
  "anyhow",
+ "approx 0.7.2",
  "claims",
  "criterion",
  "image-webp",

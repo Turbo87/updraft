@@ -12,7 +12,7 @@ export type PublishedTask = {
  */
 target: number | null, progress: TaskProgress, 
 /**
- * The zones of the points by their role.
+ * The zones of the rule set by the role of a point. [`TaskPoint::zone`] replaces them.
  *
  * They have no point IDs, because the task editor also shows points that the core does not know
  * yet, for example during a drag.
@@ -23,7 +23,8 @@ zones: RuleSetZones, points: Array<TaskPoint>,
  */
 nextId: number, 
 /**
- * The UTC of the device clock at the last change of the points, in Unix milliseconds.
+ * The UTC of the device clock at the last change of the points, in Unix milliseconds. A change of
+ * only a zone does not count, because the declaration of the task has no zones.
  *
  * `None` when it is not known, such as for a task file from an earlier version.
  */

@@ -19,16 +19,26 @@ pub struct TaskPoint {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts", ts(optional))]
     pub elevation_meters: Option<f64>,
+    /// The zone that belongs only to this point, or `None` for the zone of the rule set.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub zone: Option<Zone>,
 }
 
 impl TaskPoint {
-    /// Creates a point without a terrain elevation.
+    /// Creates a point without a terrain elevation and without a zone of its own.
     pub fn new(id: u32, target: NavigationTarget) -> Self {
         Self {
             id,
             target,
             elevation_meters: None,
+            zone: None,
         }
+    }
+
+    /// Returns all values except the zone, which has no effect on the progress and the target.
+    fn place(&self) -> (u32, &NavigationTarget, Option<f64>) {
+        (self.id, &self.target, self.elevation_meters)
     }
 
     /// Returns whether this is a free point without a terrain elevation.
@@ -48,7 +58,8 @@ pub struct Task {
     /// A number that is higher than the ID of each point that the task has or had.
     #[serde(default)]
     pub next_id: u32,
-    /// The UTC of the device clock at the last change of the points, in Unix milliseconds.
+    /// The UTC of the device clock at the last change of the points, in Unix milliseconds. A change of
+    /// only a zone does not count, because the declaration of the task has no zones.
     ///
     /// `None` when it is not known, such as for a task file from an earlier version.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -99,7 +110,7 @@ pub struct PublishedTask {
     /// The ID of the point that task navigation guides to.
     pub target: Option<u32>,
     pub progress: TaskProgress,
-    /// The zones of the points by their role.
+    /// The zones of the rule set by the role of a point. [`TaskPoint::zone`] replaces them.
     ///
     /// They have no point IDs, because the task editor also shows points that the core does not know
     /// yet, for example during a drag.
@@ -254,7 +265,10 @@ impl TaskState {
                     }
                     route.push(point)?;
                 }
-                if route.points != self.route.points {
+                let places = route.points.iter().map(TaskPoint::place);
+                if places.eq(self.route.points.iter().map(TaskPoint::place)) {
+                    self.route.points = route.points;
+                } else {
                     self.replace_route(route);
                 }
             }

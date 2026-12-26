@@ -9,6 +9,8 @@ import type { ZoneStyle } from "./ZoneStyle";
  * the outer sector between R2 and R1, and the inner sector inside R2. The angle of each part goes from
  * the center line to each side, so 180° is a full circle.
  *
+ * Deserialization fails when a field is missing or outside of its limits.
+ *
  * The zones have no effect on the [`TaskProgress`](crate::TaskProgress) yet. A point counts within
  * 500 m.
  *

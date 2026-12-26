@@ -2,8 +2,8 @@ use super::super::*;
 use super::support::*;
 use crate::{
     AirspaceCatalog, BuddyColor, ChangeLoad, ChangeTask, ConnectionSpec, CopySetup, LoadChange,
-    NavigationTarget, PinTarget, ReplaceWaypointCatalog, RestartWithSetup, SetBuddyColor,
-    SetNavigationTarget, TaskCommand, UnpinTarget, WaypointCatalog,
+    NavigationTarget, PinTarget, ReplaceWaypointCatalog, RestartWithSetup, RuleSetZones,
+    SetBuddyColor, SetNavigationTarget, TaskCommand, UnpinTarget, WaypointCatalog,
 };
 use claims::{assert_none, assert_ok, assert_some, assert_some_eq};
 
@@ -38,6 +38,10 @@ fn core_in_flight() -> Core {
     for (name, latitude_degrees) in [("Start", 50.), ("Finish", 51.)] {
         add_task_point(&mut core, waypoint(name, latitude_degrees), at(0));
     }
+    let mut points = core.task.route().points.clone();
+    points[0].zone = Some(RuleSetZones::RACING.finish);
+    let set_points = ChangeTask(TaskCommand::SetPoints { points });
+    assert_ok!(core.apply(set_points, at(0)).response);
     for pin in [waypoint("Pin", 52.), NavigationTarget::Task] {
         assert_ok!(core.apply(PinTarget(pin), at(0)).response);
     }

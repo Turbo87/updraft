@@ -676,6 +676,47 @@ fn change_without_a_device_clock_removes_the_old_time() {
 }
 
 #[test]
+fn a_change_of_only_a_zone_keeps_the_time_the_progress_and_the_target() {
+    let mut core = Core::new(SettingsSnapshot::default());
+    let route = Task {
+        changed_at: Some(UtcInstant::from_unix_milliseconds(500)),
+        ..task(&mut route()).route
+    };
+    core.apply(RestoreTask(route), Timestamp::default());
+    fix(&mut core, 0., 1000);
+    fix(&mut core, 0.006, 2000);
+    // The pilot skips the turnpoint. The entry into the finish then removes the target.
+    change(&mut core, TaskCommand::Select { id: 2 });
+    position_fix(&mut core, 0.01, 0.02, 3000);
+    fix(&mut core, 0.04, 4000);
+    let before = task(&mut core);
+    assert_eq!(before.progress.reached, 1);
+    assert_none!(before.target);
+
+    let mut with_zone = before.clone();
+    with_zone.route.points[1].zone = Some(RuleSetZones::RACING.finish);
+    for expected in [with_zone, before] {
+        let points = expected.route.points.clone();
+        let command = ChangeTask(TaskCommand::SetPoints { points });
+        let update = core.apply(command, Timestamp::from_millis(5000));
+        assert_ok!(update.response);
+        assert_some_eq!(emitted_task(update), expected);
+    }
+}
+
+#[test]
+fn a_new_order_keeps_the_zones_of_the_points() {
+    let mut core = route();
+    let mut points = points(&mut core, &[2, 0, 1]);
+    points[1].zone = Some(RuleSetZones::RACING.finish);
+    let command = TaskCommand::SetPoints {
+        points: points.clone(),
+    };
+    change(&mut core, command);
+    assert_eq!(task(&mut core).route.points, points);
+}
+
+#[test]
 fn restoring_a_route_targets_its_start() {
     let route = task(&mut route()).route;
     let mut core = Core::new(SettingsSnapshot::default());

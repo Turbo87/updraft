@@ -60,7 +60,10 @@ export class TaskEditor {
 
   /** The task with the edits that the core has not published yet, or `null` without such edits. */
   #copy = $state.raw<(Pick<Task, 'points' | 'nextId'> & { steps: Steps }) | null>(null);
-  /** The points during a drag that the pilot has not finished, or `null` without such a drag. */
+  /**
+   * The points with a change that the pilot has not finished, such as a drag or a new point before its
+   * insertion, or `null` without such a change.
+   */
   #preview = $state.raw<TaskPoint[] | null>(null);
   /** The commands that wait for `#sent`. */
   #queue: QueuedCommand[] = [];

@@ -1,15 +1,15 @@
 import type { Map } from 'maplibre-gl';
 import type { MapState } from '#lib/map-state.svelte.js';
 
-/** The zoom of the map when the weather view opens. */
-const START_ZOOM = 6;
+/** The smallest zoom of the weather view, which is also its zoom when it opens. */
+const MIN_ZOOM = 6;
 
 /**
- * Zooms out around the ownship for the weather view.
+ * Shows the region around the ownship for the weather view.
  *
  * The returned function restores the previous camera and follow mode.
  */
-export function zoomOut(map: Map, mapState: MapState): () => void {
+export function showRegion(map: Map, mapState: MapState): () => void {
   // The map inspector can have suspended follow mode before the Main Menu opened.
   mapState.resumeFollow();
   let { followMode } = mapState;
@@ -19,10 +19,14 @@ export function zoomOut(map: Map, mapState: MapState): () => void {
     bearing: map.getBearing(),
     pitch: map.getPitch(),
   };
+  let minZoom = map.getMinZoom();
   mapState.followMode = true;
-  map.jumpTo({ zoom: START_ZOOM });
+  map.setMinZoom(MIN_ZOOM);
+  map.jumpTo({ zoom: MIN_ZOOM });
 
   return () => {
+    // The previous zoom can be below the limit of the weather view.
+    map.setMinZoom(minZoom);
     map.jumpTo(camera);
     mapState.followMode = followMode;
   };

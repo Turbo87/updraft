@@ -10,7 +10,7 @@
   import { closeControlSheet } from '#lib/control-sheet-history.js';
   import { reportViewport } from '#lib/map-viewport.js';
   import { getLocale } from '#lib/paraglide/runtime.js';
-  import { zoomOut } from './camera';
+  import { showRegion } from './camera';
   import { selectableImages, selectableTimes, shownImage } from './images';
   import WeatherControls from './WeatherControls.svelte';
 
@@ -73,7 +73,7 @@
 
   $effect(() => {
     let map = mapState.map;
-    if (map) return untrack(() => zoomOut(map, mapState));
+    if (map) return untrack(() => showRegion(map, mapState));
   });
 
   // The shell does not load a hidden layer for the visible map. It also forgets the selection, so

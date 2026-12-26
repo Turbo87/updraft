@@ -81,7 +81,7 @@ describe('AirspaceIgnoreBar.svelte', () => {
     expect(onIgnore).not.toHaveBeenCalled();
   });
 
-  it('undoes with a late second tap of a double tap', async () => {
+  it('ignores the second tap also when a slow phone handles it late', async () => {
     let { onUndo, rerender } = await renderBar();
     button('Today').click();
     await rerender({ ignored: { duration: 'today' } });
@@ -89,7 +89,7 @@ describe('AirspaceIgnoreBar.svelte', () => {
     // The finger touched the screen before the end of the lock, but the bar handles the tap after it.
     vi.spyOn(Event.prototype, 'timeStamp', 'get').mockImplementation(() => now - 1);
     button('Undo').click();
-    expect(onUndo).toHaveBeenCalledOnce();
+    expect(onUndo).not.toHaveBeenCalled();
   });
 
   it('disables all buttons', async () => {

@@ -1,9 +1,9 @@
 import type { Position } from 'geojson';
+import type { Leg } from '#lib/task/legs.js';
 import type { WaypointFeature } from '#lib/waypoints.js';
-import type { Leg } from './legs';
 
 import { getLocale } from '#lib/paraglide/runtime.js';
-import { legBetween } from './legs';
+import { legBetween } from '#lib/task/legs.js';
 
 /** A waypoint that `findWaypoints()` can find. */
 export type SearchableWaypoint = {

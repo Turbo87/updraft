@@ -27,10 +27,10 @@ that the on-screen keyboard opens with the page.
   import { navigationLabel } from '#lib/navigation.js';
   import { m } from '#lib/paraglide/messages.js';
   import SheetHeader from '#lib/SheetHeader.svelte';
+  import { pointRole } from '#lib/task/points.js';
   import TextField from '#lib/TextField.svelte';
   import { formatBearing, formatDistance } from '#lib/units.js';
   import WaypointSymbol from '#lib/WaypointSymbol.svelte';
-  import { pointRole } from './points';
   import { findWaypoints, sortedWaypoints } from './waypoint-search';
 
   type Props = {

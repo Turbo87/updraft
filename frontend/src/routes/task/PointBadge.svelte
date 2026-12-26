@@ -5,7 +5,7 @@ of the point as text too.
 -->
 
 <script lang="ts">
-  import { pointSymbol } from './points';
+  import { pointSymbol } from '#lib/task/points.js';
 
   type Props = {
     /** The index of the point in the task. */

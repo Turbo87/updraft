@@ -16,10 +16,10 @@ the order, and stop the task.
   import { m } from '#lib/paraglide/messages.js';
   import ReplayTaskNotice from '#lib/replay/ReplayTaskNotice.svelte';
   import SheetHeader from '#lib/SheetHeader.svelte';
+  import { taskLegs, totalDistance } from '#lib/task/legs.js';
   import { formatDistance } from '#lib/units.js';
   import FailureNotice from './FailureNotice.svelte';
   import HistoryButtons from './HistoryButtons.svelte';
-  import { taskLegs, totalDistance } from './legs';
   import PointList from './PointList.svelte';
 
   type Props = {

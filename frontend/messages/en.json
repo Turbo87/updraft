@@ -1005,6 +1005,8 @@
   "task_order_changed": "Order changed",
   "task_reversed": "Direction reversed",
   "task_all_points_removed": "All points removed",
+  "task_rules_changed": "Rules changed",
+  "task_minimum_time_changed": "Minimum time changed",
   "task_undone": "Undone: {change}",
   "task_redone": "Redone: {change}",
   "flight_boundary_title": "New flight?",

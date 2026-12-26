@@ -1005,6 +1005,8 @@
   "task_order_changed": "Reihenfolge geändert",
   "task_reversed": "Richtung umgekehrt",
   "task_all_points_removed": "Alle Punkte entfernt",
+  "task_rules_changed": "Regeln geändert",
+  "task_minimum_time_changed": "Mindestzeit geändert",
   "task_undone": "Rückgängig: {change}",
   "task_redone": "Wiederholt: {change}",
   "flight_boundary_title": "Neuer Flug?",

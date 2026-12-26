@@ -15,23 +15,35 @@ const ARC_STEP = 3;
 
 /**
  * Returns the true direction in which the zone of a task point opens, in degrees, or `null` when the
- * other points of the task are at the same place.
+ * other points of the task are at the same place. It is opposite to the center line of the zone.
  *
- * The direction is opposite to the middle between the two legs, as in the German contest rules. It is
- * opposite to the only leg of the start and of the finish. Legs in a straight line have no middle, and
- * the zone then opens to the left of the course. A neighbor at the same place gives no direction, so
- * the next point behind it counts.
+ * A symmetrical zone opens away from the middle between the two legs, or from the only leg of the
+ * start and of the finish. Legs in a straight line have no middle, and the zone then opens to the left
+ * of the course. A neighbor at the same place gives no direction, so the next point behind it counts.
+ * A zone also uses the legs when its style names a point that does not exist or is at the same place.
+ *
+ * The direction of each leg is that at the point of the zone, as in the rules. SeeYou takes the
+ * direction at the start of the leg, which can turn a zone by more than 1°.
  */
-export function zoneAxis(points: TaskPoint[], index: number): number | null {
+export function zoneAxis(
+  points: TaskPoint[],
+  index: number,
+  { style, a12Degrees }: Pick<Zone, 'style' | 'a12Degrees'>,
+): number | null {
+  if (style === 'fixed') return a12Degrees + 180;
   let route = routeCoordinates(points);
   let isElsewhere = ({ target }: TaskPoint) => !areAtSamePlace(target, points[index].target);
+  let bearingTo = (other: number) => legBetween(route[index], route[other]).bearingDegrees;
   let previous = points.findLastIndex((point, other) => other < index && isElsewhere(point));
   let next = points.findIndex((point, other) => other > index && isElsewhere(point));
+
+  if (style === 'toNextPoint' && next >= 0) return bearingTo(next) + 180;
+  if (style === 'toPreviousPoint' && previous >= 0) return bearingTo(previous) + 180;
+  if (style === 'toStartPoint' && isElsewhere(points[0])) return bearingTo(0) + 180;
+
   let neighbors = [previous, next].filter((other) => other >= 0);
   if (neighbors.length === 0) return null;
-  let [from, to = from] = neighbors.map(
-    (other) => legBetween(route[index], route[other]).bearingDegrees,
-  );
+  let [from, to = from] = neighbors.map(bearingTo);
   // From -180° up to 180° without 180°, so that a straight line always gives the same side.
   let turn = ((to - from + 540) % 360) - 180;
   return from + turn / 2 + 180;
@@ -41,8 +53,7 @@ export function zoneAxis(points: TaskPoint[], index: number): number | null {
  * Returns the outline of the zone of each task point, with the zones of the rule set. The property
  * `selected` tells whether the point has the ID `selectedId`.
  *
- * A zone without a direction is not complete: a line has no feature, and a sector has only its
- * cylinder.
+ * Without a direction, a line has no feature, and another zone has only its full circles.
  */
 export function zoneFeatures(
   points: TaskPoint[],
@@ -51,7 +62,7 @@ export function zoneFeatures(
 ): FeatureCollection<LineString | Polygon, { selected: boolean }> {
   let features = routeCoordinates(points).flatMap((center, index) => {
     let zone = zoneOf(zones, index, points.length);
-    let geometry = zoneOutline(zone, center, zoneAxis(points, index));
+    let geometry = zoneOutline(zone, center, zoneAxis(points, index, zone));
     let properties = { selected: points[index].id === selectedId };
     return geometry ? [{ type: 'Feature' as const, geometry, properties }] : [];
   });
@@ -59,33 +70,53 @@ export function zoneFeatures(
 }
 
 function zoneOutline(
-  { r1Meters, a1Degrees, r2Meters, line }: Zone,
+  zone: Zone,
   center: Position,
   axis: number | null,
 ): LineString | Polygon | null {
-  if (r1Meters !== null && line) {
-    if (axis === null) return null;
-    let ends = [axis - 90, axis + 90].map((bearing) => destination(center, r1Meters, bearing));
-    let [left, right] = ends;
+  let { r1Meters: r1, a1Degrees: a1, r2Meters: r2, a2Degrees: a2 } = zone;
+  let circle = (radius: number) => arc(center, radius, 0, 360);
+  if (zone.line) {
+    if (axis === null || r1 === null) return null;
+    let [left, right] = [axis - 90, axis + 90].map((bearing) => destination(center, r1, bearing));
     // On the map, a straight line between the ends would miss the point by some meters.
     return { type: 'LineString', coordinates: [left, center, right] };
   }
-  if (r1Meters !== null && a1Degrees === 180) return polygon(arc(center, r1Meters, 0, 360));
-  // The map cannot show a sector without an outer limit yet.
-  if (axis === null || r1Meters === null) return polygon(arc(center, r2Meters, 0, 360));
-  return polygon([
-    ...arc(center, r2Meters, axis + a1Degrees, axis + 360 - a1Degrees),
-    ...arc(center, r1Meters, axis - a1Degrees, axis + a1Degrees),
-  ]);
+  // A ring is the same in each direction.
+  if (a1 === 180 && a2 === 0) axis ??= 0;
+  if (axis === null) {
+    let radius = a1 === 180 ? r1 : a2 === 180 ? r2 : null;
+    return radius ? polygon(circle(radius)) : null;
+  }
+
+  /** Returns an arc between two angles from the axis. */
+  let edge = (radius: number, from: number, to: number) =>
+    arc(center, radius, axis + from, axis + to);
+  if (r1 === null) {
+    // The map cannot show a sector without an outer limit yet, so it shows only the part inside R2.
+    if (r2 === 0 || a2 === 0) return null;
+    return polygon(a2 === 180 ? circle(r2) : [center, ...edge(r2, -a2, a2)]);
+  }
+  if (a1 === 180) {
+    if (r2 === 0 || a2 === 180) return polygon(circle(r1));
+    let hole = a2 === 0 ? circle(r2) : [center, ...edge(r2, a2, 360 - a2)];
+    return polygon(circle(r1), hole);
+  }
+  let outer = edge(r1, -a1, a1);
+  if (r2 === 0) return polygon([...outer, center]);
+  if (a2 === 180) return polygon([...outer, ...edge(r2, a1, 360 - a1)]);
+  if (a2 === 0) return polygon([...outer, ...edge(r2, a1, -a1)]);
+  return polygon([...outer, ...edge(r2, a1, a2), center, ...edge(r2, -a2, -a1)]);
 }
 
-function polygon(ring: Position[]): Polygon {
-  return { type: 'Polygon', coordinates: [[...ring, ring[0]]] };
+/** Closes each ring. The first one is the outline, and the others are holes. */
+function polygon(...rings: Position[][]): Polygon {
+  return { type: 'Polygon', coordinates: rings.map((ring) => [...ring, ring[0]]) };
 }
 
-/** Returns the positions of an arc around a center, clockwise between two true bearings in degrees. */
+/** Returns the positions of an arc around a center, from one true bearing to another in degrees. */
 function arc(center: Position, radiusMeters: number, from: number, to: number): Position[] {
-  let steps = Math.ceil((to - from) / ARC_STEP);
+  let steps = Math.max(1, Math.ceil(Math.abs(to - from) / ARC_STEP));
   return Array.from({ length: steps + 1 }, (_, step) =>
     destination(center, radiusMeters, from + ((to - from) * step) / steps),
   );

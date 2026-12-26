@@ -1,5 +1,5 @@
 use connectivity::NetworkState;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use tauri::Manager;
 use tauri_plugin_updraft::PhoneInfo;
@@ -37,6 +37,7 @@ mod internal_gps;
 mod internal_sensors;
 mod ipc;
 mod json_file;
+mod log_files;
 mod modes;
 mod navigation;
 mod nearby_features;
@@ -80,8 +81,8 @@ fn init_tracing<R: tauri::Runtime>(app: &tauri::AppHandle<R>) -> Option<WorkerGu
         Ok(dir) if std::fs::create_dir_all(&dir).is_ok() => {
             let appender = tracing_appender::rolling::RollingFileAppender::builder()
                 .rotation(Rotation::DAILY)
-                .filename_prefix("updraft")
-                .filename_suffix("log")
+                .filename_prefix(log_files::FILE_PREFIX)
+                .filename_suffix(log_files::FILE_SUFFIX)
                 .max_log_files(7)
                 .build(&dir)
                 .expect("failed to initialize rolling file appender");
@@ -249,8 +250,10 @@ fn manage_state<R: tauri::Runtime>(
     app: &tauri::App<R>,
     config_directory: &Path,
     data_directory: &Path,
+    log_directory: PathBuf,
     network: watch::Sender<NetworkState>,
 ) -> Result<(), Box<dyn std::error::Error>> {
+    app.manage(log_files::LogDirectory(log_directory));
     enroute::set_up(app, data_directory);
 
     let settings_file = settings::SettingsFile::new(config_directory.to_owned());
@@ -451,6 +454,8 @@ pub fn run() {
             ipc::reorder_external_devices,
             ipc::edit_external_device,
             ipc::set_external_device_enabled,
+            log_files::list_log_files,
+            log_files::share_log_file,
             debug_recording::commands::set_debug_audio,
             debug_recording::commands::list_debug_recordings,
             debug_recording::commands::delete_debug_recording,
@@ -485,7 +490,14 @@ pub fn run() {
             start_network_reports(app.handle().clone(), network.clone());
             let config_directory = app.path().app_config_dir()?;
             let data_directory = app.path().app_data_dir()?;
-            manage_state(app, &config_directory, &data_directory, network)?;
+            let log_directory = app.path().app_log_dir()?;
+            manage_state(
+                app,
+                &config_directory,
+                &data_directory,
+                log_directory,
+                network,
+            )?;
 
             let catalog = app.state::<Arc<enroute::catalog::CatalogService>>();
             let catalog = catalog.inner().clone();
@@ -622,6 +634,7 @@ mod tests {
             &app,
             directory.path(),
             &directory.path().join("data"),
+            directory.path().join("logs"),
             watch::Sender::new(NetworkState::Unavailable),
         ));
 
@@ -654,6 +667,7 @@ mod tests {
             &app,
             &directory.path().join("config"),
             &directory.path().join("data"),
+            directory.path().join("logs"),
             watch::Sender::new(NetworkState::Unavailable),
         ));
 
@@ -676,6 +690,7 @@ mod tests {
             flight_recording::FlightRecordingPath,
             igc_log::IgcLogWriter,
             igc_log::commands::IgcLogSubscriptions,
+            log_files::LogDirectory,
             navigation::NavigationFile,
             ogn::flight::WeglideClient,
             ogn::status::OgnSubscriptions,

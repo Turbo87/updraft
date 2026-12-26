@@ -4,7 +4,7 @@ Status: Current behavior
 
 Updraft uses offline vector basemaps from Enroute Flight Navigation. It does
 not request online tiles. The application bundles its Positron style, fonts,
-and sprites.
+and sprites, and a small [world map](#world-map) for the low zoom levels.
 
 ## Files and lookup
 
@@ -20,8 +20,8 @@ but Updraft does not open or validate them. Remove the marker to enable the file
 on the next startup, or use the Enabled control in Data for an immediate change.
 Terrain markers do not affect basemaps.
 
-Each tile request returns the first enabled file in managed-identity order that contains
-the requested tile.
+From zoom level 6, each tile request returns the first enabled file in
+managed-identity order that contains the requested tile.
 Updraft does not merge overlapping tiles. It converts XYZ row coordinates to
 the TMS convention used by MBTiles and decompresses gzip PBF data in the shell.
 File access and decompression run outside the core driver.
@@ -32,8 +32,22 @@ use their global tile coordinates. Metadata bounds cannot exclude edge tiles.
 The reader requires PBF format metadata and a compatible `tiles` table or view.
 Files that cannot be opened or have an unsupported format or schema remain in
 the native inventory with their errors. They contribute no tiles. The log records
-these failures. A directory scan or disabled-marker access failure leaves the
-basemap empty and produces a warning.
+these failures. A directory scan or disabled-marker access failure leaves only
+the world map and produces a warning.
+
+## World map
+
+The Enroute files start at zoom level 6. For the levels 4 and 5, the application
+contains a world map from [OpenFreeMap](https://openfreemap.org/). It works
+without installed files, and the shell reads only this map at these levels. It
+is not a file of the library, so the pilot cannot disable or remove it.
+
+The world map shows water, land borders, motorways, trunk roads, countries, and
+cities. It shows all borders as solid lines, as the Enroute files do at level 6.
+OpenFreeMap also marks ordinary borders as disputed, such as the Dutch land
+border at level 5. Place names are in English. The
+[README of the world map](../../tauri/world-map/README.md) describes the build of
+the file.
 
 ## Library
 
@@ -101,13 +115,15 @@ on a physical Android device remains pending.
 
 ## Display
 
-The style uses the Enroute zoom range of 6 through 10. The camera cannot zoom
-out below level 6, except in the [task editor](tasks.md#camera). The basemap is blank
-below this level. MapLibre reuses zoom-10 tiles at higher camera zooms.
+The style uses the levels 4 and 5 of the world map and the levels 6 through 10 of
+the Enroute files. The camera cannot zoom out below level 6, except in the
+[task editor](tasks.md#camera), which has the limit 4. MapLibre reuses zoom-10
+tiles at higher camera zooms.
 
-A missing directory, empty directory, or missing tile leaves the basemap
-blank. Flight overlays remain available. Tile read and decompression failures
-produce error responses and warnings instead of ordinary missing-tile responses.
+From level 6, a missing directory, empty directory, or missing tile leaves the
+basemap blank. Flight overlays remain available. Tile read and decompression
+failures produce error responses and warnings instead of ordinary missing-tile
+responses.
 
 The shell serves tiles under `updraft://localhost/basemap/{generation}/{z}/{x}/{y}.pbf`.
 The frontend converts the base URL through Tauri before it appends the tile
@@ -119,8 +135,9 @@ content. The frontend replaces the basemap source to discard cached tiles and
 cancel pending requests. It restores the layer order and preserves the camera.
 
 The About screen credits OpenStreetMap contributors, Enroute Flight Navigation,
-and Akaflieg Freiburg. Zoom limits and attribution are fixed in the style.
-The shell exposes installed file size and modification time through a command.
+Akaflieg Freiburg, OpenFreeMap, and OpenMapTiles. Zoom limits and attribution
+are fixed in the style. The shell exposes installed file size and modification
+time through a command.
 
 ## Excluded behavior
 

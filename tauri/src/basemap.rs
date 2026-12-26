@@ -2,7 +2,7 @@ use self::commands::BasemapStatus;
 use crate::enroute::{CatalogEntry, download::DownloadFile};
 use anyhow::{Context, Result, ensure};
 use flate2::read::GzDecoder;
-use rusqlite::{Connection, OpenFlags, OptionalExtension};
+use rusqlite::{Connection, MAIN_DB, OpenFlags, OptionalExtension};
 use std::collections::BTreeMap;
 use std::fs;
 use std::io::{ErrorKind, Read};
@@ -13,6 +13,12 @@ use tauri::ipc::Channel;
 use tauri::{AppHandle, Manager};
 
 pub mod commands;
+
+/// The MBTiles file with the zoom levels below the Enroute files. `world-map/README.md` describes it.
+const WORLD_MAP: &[u8] = include_bytes!("../world-map/world.mbtiles");
+
+/// The lowest zoom level of the Enroute files.
+const ENROUTE_MIN_ZOOM: u32 = 6;
 
 const TILE_QUERY: &str =
     "SELECT tile_data FROM tiles WHERE zoom_level = ?1 AND tile_column = ?2 AND tile_row = ?3";
@@ -185,26 +191,35 @@ impl Basemaps {
     }
 
     fn tile(&self, z: u32, x: u32, y: u32) -> Result<Option<Vec<u8>>> {
-        let tms_y = (1_u32 << z) - 1 - y;
+        if z < ENROUTE_MIN_ZOOM {
+            return read_tile(&open_world_map()?, z, x, y);
+        }
         for source in self.files.values() {
             let BasemapSource::Active(connection) = source else {
                 continue;
             };
-            let data: Option<Vec<u8>> = connection
-                .prepare_cached(TILE_QUERY)?
-                .query_row((z, x, tms_y), |row| row.get(0))
-                .optional()
-                .with_context(|| {
-                    format!("Could not query {}", connection.path().unwrap_or_default())
-                })?;
-            if let Some(data) = data {
-                let mut decoded = Vec::new();
-                GzDecoder::new(data.as_slice()).read_to_end(&mut decoded)?;
-                return Ok(Some(decoded));
+            if let Some(tile) = read_tile(connection, z, x, y)? {
+                return Ok(Some(tile));
             }
         }
         Ok(None)
     }
+}
+
+/// Reads and decompresses the tile at the given XYZ coordinates.
+fn read_tile(connection: &Connection, z: u32, x: u32, y: u32) -> Result<Option<Vec<u8>>> {
+    let tms_y = (1_u32 << z) - 1 - y;
+    let data: Option<Vec<u8>> = connection
+        .prepare_cached(TILE_QUERY)?
+        .query_row((z, x, tms_y), |row| row.get(0))
+        .optional()
+        .with_context(|| format!("Could not query {}", connection.path().unwrap_or_default()))?;
+    let Some(data) = data else {
+        return Ok(None);
+    };
+    let mut decoded = Vec::new();
+    GzDecoder::new(data.as_slice()).read_to_end(&mut decoded)?;
+    Ok(Some(decoded))
 }
 
 /// Serves a vector tile on a blocking worker.
@@ -225,6 +240,15 @@ pub async fn basemap_resource_response<R: tauri::Runtime>(
             .body(Vec::new())
             .expect("the fixed error response should be valid")
     })
+}
+
+/// Opens the embedded world map.
+///
+/// SQLite reads the embedded bytes without a copy. This is fast enough to open the map for each tile.
+fn open_world_map() -> Result<Connection> {
+    let mut connection = Connection::open_in_memory()?;
+    connection.deserialize_bytes(MAIN_DB, WORLD_MAP)?;
+    Ok(connection)
 }
 
 fn open_basemap(path: &Path) -> Result<Connection> {

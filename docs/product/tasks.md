@@ -135,7 +135,7 @@ The camera shows the complete task in the map area that the sheet does not cover
   the whole task** then shows on the map, at the left above the sheet. It moves the camera to the task
   and turns the automatic movement on again.
 - The smallest zoom is 4, and not 6 as in the Flight View. An out-and-return task of 1000 km thus fits
-  on a phone. Below zoom 6, the [basemap](basemap.md#display) is empty.
+  on a phone. Below zoom 6, the map shows the [world map](basemap.md#world-map) of Updraft.
 - A task without points shows the ownship in the middle of the area, and a task with one point shows
   this point. The zoom is then the zoom from before the editor.
 - The camera removes the tilt of the map, and it does not follow the ownship.

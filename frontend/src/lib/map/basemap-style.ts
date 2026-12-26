@@ -19,8 +19,6 @@ import positron from './style/positron.json';
  */
 const POSITRON_STYLE = positron as StyleSpecification;
 
-export const BASEMAP_MIN_ZOOM = 6;
-
 /** The bundled font stacks for map overlay text. */
 export const FONT_REGULAR = ['Barlow Semi Condensed Medium', 'Noto Sans Medium'];
 export const FONT_BOLD = ['Barlow Semi Condensed Bold', 'Noto Sans Bold'];
@@ -38,7 +36,7 @@ const TEST_STYLE: StyleSpecification = {
   layers: [],
 };
 
-/** Returns a blank test style or Positron with local Enroute tiles and bundled assets. */
+/** Returns a blank test style or Positron with local tiles and bundled assets. */
 export function getBasemapStyle(
   testMode: boolean,
   origin: string,
@@ -57,12 +55,14 @@ export function getBasemapStyle(
   style.sources.openmaptiles = {
     type: 'vector',
     tiles: [`${basemapUrl}/${generation}/{z}/{x}/{y}.pbf`],
-    minzoom: BASEMAP_MIN_ZOOM,
+    minzoom: 4,
     maxzoom: 10,
     attribution:
       '<a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a> | ' +
       '<a href="https://akaflieg-freiburg.github.io/enroute/">Enroute Flight Navigation</a> | ' +
-      '<a href="https://www.akaflieg-freiburg.de/">Akaflieg Freiburg</a>',
+      '<a href="https://www.akaflieg-freiburg.de/">Akaflieg Freiburg</a> | ' +
+      '<a href="https://openfreemap.org/">OpenFreeMap</a> | ' +
+      '<a href="https://openmaptiles.org/">© OpenMapTiles</a>',
   };
   style.glyphs = `${origin}/basemap/fonts/{fontstack}/{range}.pbf`;
   style.sprite = [{ id: 'default', url: `${origin}/basemap/sprites/ofm` }, overlaySprite];

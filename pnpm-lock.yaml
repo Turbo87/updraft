@@ -194,6 +194,12 @@ importers:
       '@ianvs/prettier-plugin-sort-imports':
         specifier: 4.7.1
         version: 4.7.1(prettier@3.10.3)
+      '@mapbox/vector-tile':
+        specifier: 3.0.0
+        version: 3.0.0
+      '@maplibre/vt-pbf':
+        specifier: 4.3.5
+        version: 4.3.5
       '@tauri-apps/cli':
         specifier: 2.13.1
         version: 2.13.1
@@ -212,6 +218,12 @@ importers:
       globals:
         specifier: 17.15.1
         version: 17.15.1
+      pbf:
+        specifier: 5.2.1
+        version: 5.2.1
+      pmtiles:
+        specifier: 4.5.0
+        version: 4.5.0
       prettier:
         specifier: 3.10.3
         version: 3.10.3
@@ -2576,6 +2588,9 @@ packages:
     resolution: {integrity: sha512-dc9JMi1mUPTn0lNKkxLZQBFbFV3pU2xJjjCKx6mNi20ipII36WjWGsf+Yh/J7HrL5dxl4QtR3G892K/FLabMPw==}
     engines: {node: '>=20'}
     hasBin: true
+
+  pmtiles@4.5.0:
+    resolution: {integrity: sha512-CBeD4SoUluFziGdy/8k7FOjQxQy486n+929W/tWophauvMICpkZ26vGBWhDt/6b1FZQWNaf4jFdT/5+q0Wii5w==}
 
   pngjs@7.0.0:
     resolution: {integrity: sha512-LKWqWJRhstyYo9pGvgor/ivk2w94eSjE3RGVuzLGlr3NmD8bf7RcYGze1mNdEHRP6TRP6rMuDHk5t44hnTRyow==}
@@ -5079,6 +5094,10 @@ snapshots:
   playwright@1.66.1:
     dependencies:
       playwright-core: 1.66.1
+
+  pmtiles@4.5.0:
+    dependencies:
+      fflate: 0.8.4
 
   pngjs@7.0.0: {}
 

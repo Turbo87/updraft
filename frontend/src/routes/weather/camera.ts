@@ -1,7 +1,8 @@
 import type { Map } from 'maplibre-gl';
 import type { MapState } from '#lib/map-state.svelte.js';
 
-import { BASEMAP_MIN_ZOOM } from '#lib/map/basemap-style.js';
+/** The zoom of the map when the weather view opens. */
+const START_ZOOM = 6;
 
 /**
  * Zooms out around the ownship for the weather view.
@@ -19,7 +20,7 @@ export function zoomOut(map: Map, mapState: MapState): () => void {
     pitch: map.getPitch(),
   };
   mapState.followMode = true;
-  map.jumpTo({ zoom: BASEMAP_MIN_ZOOM });
+  map.jumpTo({ zoom: START_ZOOM });
 
   return () => {
     map.jumpTo(camera);

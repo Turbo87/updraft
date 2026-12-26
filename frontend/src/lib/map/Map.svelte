@@ -24,7 +24,7 @@
 
   import Airspace from './Airspace.svelte';
   import Arrivals from './Arrivals.svelte';
-  import { BASEMAP_MIN_ZOOM, getBasemapStyle } from './basemap-style';
+  import { getBasemapStyle } from './basemap-style';
   import { groundMotion } from './dead-reckoning';
   import FlightTrack from './FlightTrack.svelte';
   import Navigation from './Navigation.svelte';
@@ -48,6 +48,8 @@
     __updraftTestAirspaceData?: GeoJSONSourceSpecification['data'];
   };
 
+  /** The smallest zoom of the camera. The task editor lowers it while it is open. */
+  const MIN_ZOOM = 6;
   /** The credits stay on the map, because the About page reads them without the weather view. */
   const SATELLITE_ATTRIBUTION =
     'Satellite images contain <a href="https://view.eumetsat.int/">EUMETSAT</a> Meteosat data';
@@ -256,7 +258,7 @@
   <MapLibre
     inlineStyle="height: 100%; width: 100%"
     style={mapStyle}
-    minZoom={BASEMAP_MIN_ZOOM}
+    minZoom={MIN_ZOOM}
     {...testMode ? { fadeDuration: 0 } : {}}
     attributionControl={false}
     autoloadGlobalCss={false}

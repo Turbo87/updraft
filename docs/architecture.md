@@ -280,7 +280,8 @@ The shell owns the files that the app downloads, and their storage, requests, an
 - `enroute` owns the catalog of the [basemaps](product/basemap.md) and the
   [terrain](product/terrain.md), one FIFO download queue for both, and their files.
   `data_download` installs the downloads.
-- `basemap` serves vector tiles from MBTiles files under `updraft://localhost/basemap/`.
+- `basemap` serves vector tiles from MBTiles files under `updraft://localhost/basemap/`. For the
+  low zoom levels, it reads the embedded [world map](product/basemap.md#world-map).
 - `terrain` serves elevation tiles under `updraft://localhost/terrain/`, and MapLibre
   decodes them. The synchronous `updraft_terrain` crate owns file access, validation,
   numeric sampling, and the cache of decoded tiles. The map tiles, the sampling of normal

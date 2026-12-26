@@ -45,6 +45,21 @@ POSSIBILITY OF SUCH DAMAGE.
 The visual design uses the
 [CC BY 4.0 license](https://creativecommons.org/licenses/by/4.0/).
 
+## World map
+
+`tauri/world-map/world.mbtiles` contains a part of the
+[OpenFreeMap](https://openfreemap.org) planet file `20261220_080001_pt`. Only the
+features and properties that Updraft shows are left.
+
+The map data is copyright
+[OpenStreetMap contributors](https://www.openstreetmap.org/copyright). The data, and
+thus this file, uses the
+[Open Database License (ODbL) 1.0](https://opendatacommons.org/licenses/odbl/1-0/).
+
+The tiles use the schema of [OpenMapTiles](https://openmaptiles.org/). Copyright (c)
+2024, MapTiler.com & OpenMapTiles contributors. The design of the schema uses the
+[CC BY 4.0 license](https://creativecommons.org/licenses/by/4.0/).
+
 ## Basemap fonts
 
 `frontend/static/basemap/fonts` contains MapLibre glyph files for Barlow Semi

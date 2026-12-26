@@ -62,7 +62,9 @@ it has neither button.
 - **Last point:** a tap on its circle ends the mode, also when the start shares this circle. In a closed
   task, the last turnpoint counts as the last point. The second tap of a double tap on a waypoint does
   not count, so it does not end the mode.
-- **Another point:** a tap on its circle adds its waypoint again. A task can thus use a turnpoint twice.
+- **Another point:** a tap on its circle adds its place again. A task can thus use a turnpoint twice.
+
+A tap also counts for a circle up to 24 px from its middle, unless a waypoint is nearer.
 
 A hint on the map tells what the next tap does, for example "Tap the next point, or tap S to close". A
 tap beside all waypoints changes nothing, and "No waypoint here" shows for 3 seconds. Below zoom 6, the

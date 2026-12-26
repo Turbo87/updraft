@@ -21,6 +21,10 @@ use crate::{
 //   issue 1, December 1997
 // - "M web page": technical data of the ASH 25 and the ASH 25 M, Alexander Schleicher,
 //   archived on 2001-02-14
+// - "ASW 22 BL manual": Flight Manual ASW 22 BL, December 1992, amended by technical
+//   note 14, March 2003
+// - "ASW 22 B web page": product page of the ASW 22 B, Alexander Schleicher,
+//   retrieved on 2026-12-14
 // - "DMSt": DAeC Indexliste DMSt 2027
 // - "OLC": OLC handicap list of 2026-12-12, which has no page numbers
 //
@@ -35,12 +39,11 @@ use crate::{
 // have no configuration, because the DMSt list, the OLC list, and WeGlide do not
 // distinguish them. Their wing area is 16.46 m² (ASH 25 manual, page 1.4, TN 17).
 
-/// The measured polar for 677 kg, with the best flap setting for each speed.
+/// The measured polar without winglets for 677 kg, with the best flap setting for each speed.
 ///
 /// M manual, page 5.10 (TN 16), and Mi manual, page 5.11, contain the same
 /// diagram of an ASH 25 with 25 m. The other variants with this span have the
-/// same wing. No available source gives a polar with winglets, so the
-/// configuration with 26 m has the same polar.
+/// same wing.
 ///
 /// The first point is at 95 km/h, close to the best glide ratio of the diagram,
 /// which is about 54. With a point at 90 km/h, the calculated ratio is only 53.
@@ -48,6 +51,28 @@ const POLAR: Polar = Polar::from_points(
     [
         (kmh(95.), mps(0.49)),
         (kmh(130.), mps(0.82)),
+        (kmh(170.), mps(1.48)),
+    ],
+    kg(677.),
+);
+
+/// The estimated polar with winglets for 677 kg.
+///
+/// No available source gives a polar with winglets. **The polar is only an
+/// approximation.** This is an exception to the rule that a preset does not
+/// estimate a polar, because [`POLAR`] is clearly too low with winglets. The M web
+/// page gives a best glide ratio of 57 without winglets and about 60 with them.
+///
+/// The estimate reduces the sink rates of [`POLAR`] by the effect of the tips with
+/// winglets of the ASW 22 BL. Without them, the BL has the wing of the ASW 22 B,
+/// which is the wing of the ASH 25 (ASW 22 B web page). The tips decrease the sink
+/// rate by about 4 cm/s at low speeds. The effect becomes smaller with speed and
+/// disappears at about 180 km/h (ASW 22 BL manual, page 5.6). The estimate assumes
+/// a linear change between 90 and 180 km/h. Its best glide ratio is 60.
+const POLAR_WINGLETS: Polar = Polar::from_points(
+    [
+        (kmh(95.), mps(0.45)),
+        (kmh(130.), mps(0.8)),
         (kmh(170.), mps(1.48)),
     ],
     kg(677.),
@@ -244,6 +269,7 @@ const fn span_26m(configuration: PresetConfiguration) -> PresetConfiguration {
     PresetConfiguration {
         id: "26m",
         name: Some("26 m"),
+        polar: POLAR_WINGLETS,
         // The same pages as for 25 m
         wing_area: Some(m2(16.62)),
         // DMSt, page 1

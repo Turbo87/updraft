@@ -71,7 +71,8 @@ pub async fn select_data_file(
         .pick_file_bytes(Box::new(|_| {}))
         .await
         .map_err(|error| {
-            tracing::warn!(%error, "Could not select data file");
+            let error = anyhow::Error::from(error);
+            tracing::warn!(?error, "Could not select data file");
             DataImportError::ReadFailed
         })?
     else {

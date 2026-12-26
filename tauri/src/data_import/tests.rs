@@ -240,7 +240,8 @@ async fn read_failure_discards_the_selection_and_preserves_installed_data() {
         Err(json!({"kind":"noSelection"}))
     );
     assert_eq!(assert_ok!(storage.load()), original);
-    assert_logged("Could not select data file");
+    assert_logged("Could not select data file error=selected file could not be read");
+    assert_logged("test read failure");
 }
 
 #[tokio::test(flavor = "multi_thread")]

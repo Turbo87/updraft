@@ -6,7 +6,7 @@ import type { TaskPoint } from '#lib/protocol/generated/TaskPoint.js';
 import type { Topic } from '#lib/protocol/generated/Topic.js';
 import type { NavigationStore } from './navigation.svelte';
 
-import { targetsMatch } from '#lib/navigation-target.js';
+import { areAtSamePlace, targetsMatch } from '#lib/navigation-target.js';
 
 export type TaskChange = 'add' | 'replace' | 'remove' | 'move' | 'reverse' | 'stop';
 /** A change of the task, with the points that the undo or the redo of this change brings back. */
@@ -75,6 +75,20 @@ export class TaskEditor {
     return this.#preview !== null;
   }
 
+  /**
+   * Whether the task has at least three points, and its start and finish are at the same place. A
+   * preview does not count.
+   */
+  get closed(): boolean {
+    let { points } = this.#task;
+    return points.length >= 3 && areAtSamePlace(points[0].target, points.at(-1)!.target);
+  }
+
+  /** The index that `add()` gives the new point. It counts from 0. */
+  get newPointIndex(): number {
+    return this.#task.points.length - (this.closed ? 1 : 0);
+  }
+
   /** Whether there is a step to undo or to redo. */
   get hasSteps(): boolean {
     return this.canUndo || this.canRedo;
@@ -97,10 +111,11 @@ export class TaskEditor {
     return this.#copy?.steps ?? this.#acceptedSteps.current;
   }
 
-  /** Adds a point at the end of the task. */
+  /** Adds a point at the end of the task, or before the finish of a closed task, which stays closed. */
   add(target: NavigationTarget): void {
     let { points, nextId } = this.#task;
-    this.#edit('add', [...points, { id: nextId, target }], nextId + 1);
+    let added = points.toSpliced(this.newPointIndex, 0, { id: nextId, target });
+    this.#edit('add', added, nextId + 1);
   }
 
   /** Gives a point another waypoint. The point keeps its ID and its place in the order. */

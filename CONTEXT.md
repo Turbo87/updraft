@@ -55,6 +55,9 @@ _Avoid_: thermalling, as the name of the turn value
 **Client**:
 a frontend connected to the core (local Tauri webview, browser, or secondary client on another phone/tablet). Never a connected instrument.
 
+**Closed task**:
+a task with at least three points whose start and finish are at the same place. All other tasks are open.
+
 **Competition ID**:
 the letters and digits on the tail fin of a glider, such as AB. FlarmNet calls it the call sign.
 

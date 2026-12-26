@@ -12,18 +12,19 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-function waypoint(name: string): NavigationTarget {
+function waypoint(name: string, latitudeDegrees = 50): NavigationTarget {
   return {
     type: 'waypoint',
     name,
-    latitudeDegrees: 50,
+    latitudeDegrees,
     longitudeDegrees: 6,
     elevationMeters: 100,
   };
 }
 
+/** Returns a point whose place depends on its ID. */
 function point(id: number) {
-  return { id, target: waypoint(`Point ${id}`) };
+  return { id, target: waypoint(`Point ${id}`, 40 + id) };
 }
 
 /** Creates an editor for a task that the core published with points of the given IDs. */
@@ -75,8 +76,8 @@ function setup(...ids: number[]) {
 it('shows fast edits at once and sends them in order', async () => {
   let { editor, navigation, publish, reply, sent, shown } = setup(0, 1);
 
-  editor.add(waypoint('Point 2'));
-  editor.add(waypoint('Point 3'));
+  editor.add(point(2).target);
+  editor.add(point(3).target);
   editor.move(point(3), 0);
   editor.remove(point(1));
 
@@ -118,6 +119,32 @@ it('waits for the published task when the reply arrives first', async () => {
   publish(0, 1);
   publish(0);
   expect(shown()).toEqual([0]);
+});
+
+it('adds a point to a closed task before its finish', () => {
+  let { editor, publishPoints, sent, shown } = setup(0, 1);
+  expect(editor.closed).toBe(false);
+  expect(editor.newPointIndex).toBe(2);
+
+  publishPoints([point(0), point(1), { id: 2, target: waypoint('Other name', 40.00005) }]);
+  expect(editor.closed).toBe(true);
+  expect(editor.newPointIndex).toBe(2);
+  editor.add(point(3).target);
+  expect(shown()).toEqual([0, 1, 3, 2]);
+  expect(sent()).toEqual([[0, 1, 3, 2]]);
+
+  editor.move(point(1), 0);
+  expect(editor.closed).toBe(false);
+  expect(editor.newPointIndex).toBe(4);
+});
+
+it('does not close a task with two points at the same place', () => {
+  let { editor, publishPoints, shown } = setup();
+
+  publishPoints([point(0), { ...point(0), id: 1 }]);
+  expect(editor.closed).toBe(false);
+  editor.add(point(2).target);
+  expect(shown()).toEqual([0, 1, 2]);
 });
 
 it('reverses the order and keeps the IDs of the points', () => {
@@ -206,7 +233,7 @@ it('accepts a published coordinate with a rounding error', async () => {
 it('selects a new point after the core has it', async () => {
   let { editor, publish, reply, sent } = setup(0, 1);
 
-  editor.add(waypoint('Point 2'));
+  editor.add(point(2).target);
   editor.select(point(2));
   publish(0, 1, 2);
   await reply();
@@ -219,7 +246,7 @@ it('gives new IDs to the points after a stop', async () => {
 
   editor.stop();
   expect(shown()).toEqual([]);
-  editor.add(waypoint('Point 2'));
+  editor.add(point(2).target);
   publish();
   await reply();
 
@@ -269,7 +296,7 @@ it('undoes and redoes each type of edit as one step', () => {
   expect(editor.canUndo).toBe(false);
   let states = [shown()];
   for (let edit of [
-    () => editor.add(waypoint('Point 3')),
+    () => editor.add(point(3).target),
     () => editor.move(point(3), 0),
     () => editor.remove(point(1)),
     () => editor.reverse(),
@@ -331,9 +358,9 @@ it('drops the undone steps with a new edit, but not with a new next point', () =
 it('gives a new ID to a point after the undo of another new point', () => {
   let { editor, shown } = setup(0, 1);
 
-  editor.add(waypoint('Point 2'));
+  editor.add(point(2).target);
   editor.undo();
-  editor.add(waypoint('Point 3'));
+  editor.add(point(3).target);
   expect(shown()).toEqual([0, 1, 3]);
 });
 

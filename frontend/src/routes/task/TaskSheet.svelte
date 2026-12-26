@@ -45,7 +45,7 @@ reverse the order.
     expandedHeaderHeight?: number;
     /** Receives the screen area that the sheet covers. See `MapSheet`. */
     onCoveredArea: ComponentProps<typeof MapSheet>['onCoveredArea'];
-    /** Opens the search for a new point at the end of the task. */
+    /** Opens the search for a new point. */
     onAdd: () => void;
     /** Opens the details of the point with this ID. */
     onSelect: (id: number) => void;

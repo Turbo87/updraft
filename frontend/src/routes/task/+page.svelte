@@ -208,7 +208,7 @@
     selectedId = null;
   }
 
-  /** Opens the search for the selected point, or for a new last point without a selected one. */
+  /** Opens the search for the selected point, or for a new point without a selected one. */
   function openSearch() {
     searching = true;
     searchSize = 'full';

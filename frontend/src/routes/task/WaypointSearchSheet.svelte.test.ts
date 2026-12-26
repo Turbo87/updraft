@@ -60,6 +60,20 @@ it('shows the waypoints nearest to the last point first and adds one with a tap'
   expect(onPick).toHaveBeenCalledExactlyOnceWith(MARBURG);
 });
 
+it('measures from the last turnpoint of a closed task and also disables the finish', async () => {
+  let { taskEditor } = taskFixture([AACHEN, PADERBORN, MARBURG, AACHEN]);
+  await renderSearch({ taskEditor });
+
+  await expect.element(sheet.getByText('Distances from Marburg Schönstadt')).toBeVisible();
+  await expect.element(results.nth(0)).toHaveTextContent('Marburg Schönstadt Turnpoint 2');
+  await expect.element(results.nth(1)).toHaveTextContent('Paderborn Haxterberg 90 km · 358°');
+  await expect.element(results.nth(2)).toHaveTextContent('Aachen Merzbrück Finish');
+  for (let [row, disabled] of [true, false, true].entries()) {
+    let button = results.nth(row).getByRole('button');
+    await (disabled ? expect.element(button).toBeDisabled() : expect.element(button).toBeEnabled());
+  }
+});
+
 it('opens with the focus in the field and finds a waypoint by its name', async () => {
   await renderSearch({ taskEditor: taskFixture([AACHEN]).taskEditor });
 

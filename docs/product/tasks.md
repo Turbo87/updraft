@@ -4,7 +4,8 @@ Status: Current behavior
 
 Updraft retains one editable task across restarts. A task is an ordered list of
 waypoint snapshots. The first point is the start, the last is the finish, and
-intermediate points are turnpoints. Each point uses a 500 m radius cylinder.
+intermediate points are turnpoints. A task is closed when it has at least three points
+and its start and finish are at the same place. Each point uses a 500 m radius cylinder.
 A task with fewer than two points has no progress and no navigation target.
 
 ## Planning and navigation
@@ -64,7 +65,7 @@ moved point could be hidden. A second finger, a rotation of the screen, a system
 to another app cancels the drag.
 
 Two buttons are below the last point of a task with at least two points. **Add by name** opens the
-[search](#search) for a new last point. **Reverse** reverses the order of the points. While the task has
+[search](#search) for a new point. **Reverse** reverses the order of the points. While the task has
 fewer than two points, **Add by name** is in the action bar instead, so that it is visible at each height
 of the sheet.
 
@@ -87,25 +88,26 @@ button closes the editor.
 ### Search
 
 The search is a page of the sheet that finds the waypoints of all enabled files by name. It opens at full
-height, and the on-screen keyboard opens with it. After **Add by name**, a tap on a waypoint adds it at the
-end of the task, also when the start and the finish are at the same place. After **Replace**, it gives the
-waypoint to the point of the details. When this point is the start or the finish, the other one does not
-change. The page then closes, and the sheet has its earlier height again.
+height, and the on-screen keyboard opens with it. After **Add by name**, a tap on a waypoint adds it at
+the end of the task. In a closed task, the new point goes before the finish, so the task stays closed.
+After **Replace**, it gives the waypoint to the point of the details. When this point is the start or the
+finish, the other one does not change. The page then closes, and the sheet has its earlier height again.
 
 The nearest waypoints come first, also without a text. The page shows up to 50 waypoints with their
-distance and their true direction. Both start at the last point, or at the point that the pilot replaces.
-In a task without points, they start at the position of the glider when the page opened. The list thus
-does not move below the finger. Without a position, the waypoints are in alphabetical order without
-distances.
+distance and their true direction. Both start at the last point, at the last turnpoint of a closed task,
+or at the point that the pilot replaces. In a task without points, they start at the position of the
+glider when the page opened. The list thus does not move below the finger. Without a position, the
+waypoints are in alphabetical order without distances.
 
 The search finds all words of the text in any order, and a word can be a part of the name. It ignores
 case and accents. An umlaut also matches both spellings without one: "Merzbrück" finds "Merzbrueck" and
 "Merzbruck", and both of them find "Merzbrück".
 
 The search does not put two points that follow each other at the same place. The page shows a waypoint at
-the place of the last point in grey with the reason, and a tap on it has no effect. For **Replace**, this
-applies to the point itself and to the points before and after it. Without these rows, a search for their
-names would look like missing data.
+the place of the last point in grey with the reason, and a tap on it has no effect. In a closed task,
+this applies to the last turnpoint and to the finish. For **Replace**, it applies to the point itself and
+to the points before and after it. Without these rows, a search for their names would look like missing
+data.
 
 The page tells when no waypoint has the name, when Updraft has no waypoints, and while it loads them. When
 Updraft cannot load them, the page shows an error with a retry.

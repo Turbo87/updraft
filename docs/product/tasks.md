@@ -51,8 +51,9 @@ The list and the details of a point name the zone:
 
 - "Line 20 km" with the complete length of the line
 - "Cylinder 5 km" with the radius of the cylinder
-- "DAeC Keyhole" for the exact keyhole of the table. The DAeC is the German association that publishes the
-  rules.
+- "10 km Keyhole" for the exact keyhole of the table
+- "Open Keyhole" for the turnpoint of the DMSt and FAI rules: a sector of 90° without an outer limit,
+  together with a cylinder of 500 m
 - "Custom Keyhole" for another sector of 90° that has a cylinder around the point
 - "Custom Zone" for all other zones
 

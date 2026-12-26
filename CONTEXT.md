@@ -170,7 +170,7 @@ the IGC file that Updraft writes for one flight, and that stays after the next f
 a configurable cell that shows flight information or provides a small, focused control. Its content is not limited to navigation.
 
 **Keyhole**:
-an observation zone that is a sector together with a small cylinder around the task point. It has one outline. The DAeC keyhole is the one of the German contest rules.
+an observation zone that is a sector together with a small cylinder around the task point. It has one outline. The 10 km keyhole is the one of the German contest rules. The open keyhole of the DMSt and FAI rules has no outer limit.
 
 **Launch**:
 the way into the air from the takeoff to the release.

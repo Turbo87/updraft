@@ -57,7 +57,7 @@ it('shows where a free point is', async () => {
 
   await expect.element(rows.nth(1)).toHaveTextContent('Free point');
   await expect.element(rows.nth(1).getByText('17 km · 323° from Marburg Schönstadt')).toBeVisible();
-  await expect.element(rows.nth(1)).toHaveTextContent('Next · DAeC Keyhole');
+  await expect.element(rows.nth(1)).toHaveTextContent('Next · 10 km Keyhole');
 });
 
 it('uses the distance unit and the number format of the settings', async () => {
@@ -99,7 +99,7 @@ it('marks the next point and shows when the start and the finish were detected',
     .toHaveTextContent('Start Aachen Merzbrück Line 20 km · 10:15:07 UTC');
   await expect
     .element(rows.nth(1))
-    .toHaveTextContent('Turnpoint 1 Marburg Schönstadt Next · DAeC Keyhole');
+    .toHaveTextContent('Turnpoint 1 Marburg Schönstadt Next · 10 km Keyhole');
   await expect
     .element(rows.nth(2))
     .toHaveTextContent('Finish Paderborn Haxterberg Cylinder 5 km · 14:02:30 UTC');
@@ -111,7 +111,7 @@ it('shows the own zone of a point', async () => {
   fixture.task.points[2].zone = zoneFixture();
   await renderSheet(fixture);
 
-  await expect.element(rows.nth(1)).toHaveTextContent('Next · DAeC Keyhole');
+  await expect.element(rows.nth(1)).toHaveTextContent('Next · 10 km Keyhole');
   await expect.element(rows.nth(2)).toHaveTextContent('Paderborn Haxterberg Cylinder 500 m');
 });
 

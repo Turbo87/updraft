@@ -63,7 +63,7 @@ it('shows the name, the role, and the zone of the point', async () => {
 
   await expect.element(sheet.getByRole('heading')).toHaveTextContent('Paderborn Haxterberg');
   await expect.element(sheet.getByText('Turnpoint 2', { exact: true })).toBeVisible();
-  await expect.element(sheet.getByText('DAeC Keyhole', { exact: true })).toBeVisible();
+  await expect.element(sheet.getByText('10 km Keyhole', { exact: true })).toBeVisible();
   await expect.element(sheet.getByText('Next')).not.toBeInTheDocument();
 });
 

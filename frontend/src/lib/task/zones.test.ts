@@ -35,13 +35,15 @@ describe('zoneText()', () => {
     expect(zoneText(zoneFixture({ r1Meters: 12_345 }))).toBe('Zylinder 12,35\u00a0km');
   });
 
-  it('names only the exact DAeC keyhole as this', () => {
-    expect(zoneText(DAEC_KEYHOLE)).toBe('DAeC Keyhole');
+  it('names only the exact keyholes of the rules', () => {
+    expect(zoneText(DAEC_KEYHOLE)).toBe('10\u00a0km Keyhole');
+    expect(zoneText({ ...DAEC_KEYHOLE, r1Meters: null })).toBe('Open Keyhole');
     let others = [
       { r1Meters: 5_000 },
       { r2Meters: 1_000 },
       { style: 'fixed' },
-      { r1Meters: null },
+      { r1Meters: null, r2Meters: 1_000 },
+      { r1Meters: null, style: 'fixed' },
     ] as const;
     for (let values of others) {
       expect(zoneText({ ...DAEC_KEYHOLE, ...values })).toBe('Custom Keyhole');

@@ -1,3 +1,4 @@
+import type { MultiPolygon, Position } from 'geojson';
 import type { GeoJSONSource, GeoJSONSourceSpecification, Map as MapLibreMap } from 'maplibre-gl';
 import type { UpdraftClient } from '#lib/client/index.js';
 import type { AirspaceStatus } from '#lib/protocol/generated/AirspaceStatus.js';
@@ -9,6 +10,7 @@ import type { TrafficAlarmLevel } from '#lib/protocol/generated/TrafficAlarmLeve
 import type { TrailColorMode } from '#lib/protocol/generated/TrailColorMode.js';
 
 import { tick } from 'svelte';
+import { distance } from '@turf/distance';
 import { addProtocol, ErrorEvent, Point, removeProtocol } from 'maplibre-gl';
 import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { render } from 'vitest-browser-svelte';
@@ -2099,6 +2101,31 @@ it('keeps the order of the flight, target, task, and airspace layers that appear
   await vi.waitFor(() => expect(order()).toEqual(weatherLayers), MAP_WAIT_TIMEOUT);
   mapState.weatherImages = undefined;
   await vi.waitFor(() => expect(order()).toEqual(layers), MAP_WAIT_TIMEOUT);
+});
+
+it('draws a cylinder of 500 m around each point of the task', async () => {
+  let { map, view } = await renderLoadedMap();
+  let { target } = waypointNavigation('Aachen');
+  let places: Position[] = [
+    [6, 50],
+    [7, 50],
+    [7, 51],
+  ];
+  let taskPoints = places.map(([longitudeDegrees, latitudeDegrees], id) => ({
+    id,
+    target: { ...target, latitudeDegrees, longitudeDegrees },
+  }));
+  await view.rerender({ taskPoints });
+
+  let source = await vi.waitUntil(() => map.getSource<GeoJSONSource>('task-cylinders'));
+  let { coordinates } = (await source.getData()) as MultiPolygon;
+  expect(coordinates).toHaveLength(3);
+  for (let [index, [ring]] of coordinates.entries()) {
+    for (let position of ring) {
+      let meters = distance(places[index], position, { units: 'meters' });
+      expect(meters).toBeCloseTo(500, 5);
+    }
+  }
 });
 
 it('reports the visible area only in normal mode', async () => {

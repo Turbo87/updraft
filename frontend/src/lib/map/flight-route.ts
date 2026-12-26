@@ -139,15 +139,37 @@ export function routeLines(points: RoutePoint[], startProgress: number): RouteLi
   return { type: 'FeatureCollection', features };
 }
 
-/** Returns the zoom that shows the whole route in a map area. The size is in CSS pixels. */
-export function fitRoute(
-  route: RoutePoint[],
-  { width, height }: { width: number; height: number },
-): { zoom: number } {
+/** The size of a map area in CSS pixels. */
+export type MapArea = { width: number; height: number };
+/** A point of a route with its place in a map area, in CSS pixels from the top left corner. */
+export type FittedPoint = RoutePoint & { x: number; y: number };
+/** A route in the middle of a map area that shows all of it. */
+export type FittedRoute = {
+  points: FittedPoint[];
+  zoom: number;
+  area: MapArea;
+};
+
+/** Fits the whole route into a map area. North is at the top. */
+export function fitRoute(route: RoutePoint[], area: MapArea): FittedRoute {
+  let { width, height } = area;
   let places = route.map(({ coordinates }) => MercatorCoordinate.fromLngLat(coordinates));
   let [xs, ys] = [places.map(({ x }) => x), places.map(({ y }) => y)];
-  let routeWidth = Math.max(...xs) - Math.min(...xs);
-  let routeHeight = Math.max(...ys) - Math.min(...ys);
-  let worldPixels = Math.min(width / routeWidth, height / routeHeight);
-  return { zoom: Math.min(MAX_FIT_ZOOM, Math.log2(worldPixels / 512)) };
+  let [left, right, top, bottom] = [
+    Math.min(...xs),
+    Math.max(...xs),
+    Math.min(...ys),
+    Math.max(...ys),
+  ];
+  let worldPixels = Math.min(
+    width / (right - left),
+    height / (bottom - top),
+    512 * 2 ** MAX_FIT_ZOOM,
+  );
+  let points = route.map((point, index) => {
+    let x = width / 2 + (xs[index]! - (left + right) / 2) * worldPixels;
+    let y = height / 2 + (ys[index]! - (top + bottom) / 2) * worldPixels;
+    return { ...point, x, y };
+  });
+  return { points, zoom: Math.log2(worldPixels / 512), area };
 }

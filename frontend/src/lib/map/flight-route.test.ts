@@ -102,7 +102,7 @@ it('splits the route into lines with an increasing progress and separate gaps', 
   expect(summary([point(0), point(0)], 0)).toEqual([[1, false, 0, 0]]);
 });
 
-it('returns the zoom that shows the whole route', () => {
+it('fits the whole route into the middle of the map area', () => {
   let route = (longitude: number, latitude: number): RoutePoint[] =>
     routePoints([
       [
@@ -112,8 +112,13 @@ it('returns the zoom that shows the whole route', () => {
     ]);
 
   // The world is 512 pixels wide at zoom 0, so 45° are 64 pixels.
-  expect(fitRoute(route(45, 0), { width: 128, height: 1 }).zoom).toBeCloseTo(1, 9);
+  let { points, zoom } = fitRoute(route(45, 0), { width: 128, height: 100 });
+  expect(zoom).toBeCloseTo(1, 9);
+  expect(points.map(({ x, y }) => [Math.round(x), y])).toEqual([
+    [0, 50],
+    [128, 50],
+  ]);
   expect(fitRoute(route(0, 1), { width: 1, height: 364 }).zoom).toBeCloseTo(8, 2);
   // A camera fit has the same limit.
-  expect(fitRoute(route(0, 0), { width: 300, height: 300 }).zoom).toBe(12);
+  expect(fitRoute(route(0, 0), { width: 300, height: 300 }).zoom).toBeCloseTo(12, 9);
 });

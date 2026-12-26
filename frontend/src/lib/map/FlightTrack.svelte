@@ -6,6 +6,7 @@ trails. Zoomed out, it is a magenta route.
 
 <script lang="ts">
   import type { ExpressionSpecification } from 'maplibre-gl';
+  import type { WeglideFlight } from '#lib/client/index.js';
   import type { FlightTrack, FlightTrackLines } from './flight-track.svelte';
 
   import { GeoJSONSource, getMapContext, LineLayer } from 'svelte-maplibre-gl';
@@ -22,10 +23,14 @@ trails. Zoomed out, it is a magenta route.
     colored: boolean;
     /** Whether the route is grey, so that it does not compete with a warning. */
     muted: boolean;
+    /** The flight with the takeoff, or `undefined` while it is not known. */
+    flight: WeglideFlight | undefined;
     beforeId: string;
+    /** The layer above the takeoff and the hours. */
+    marksBeforeId: string;
   };
 
-  let { track, colored, muted, beforeId }: Props = $props();
+  let { track, colored, muted, flight, beforeId, marksBeforeId }: Props = $props();
 
   /** Below this zoom, circles are only dots. */
   const MIN_CLOSE_ZOOM = 9;
@@ -40,6 +45,7 @@ trails. Zoomed out, it is a magenta route.
   const overview = $derived(fitRoute(track.route, { width, height }));
   /** The route changes to the climb colors from this zoom on. */
   const closeZoom = $derived(Math.max(overview.zoom + CLOSE_ZOOM_DISTANCE, MIN_CLOSE_ZOOM));
+  const fadeEndZoom = $derived(closeZoom + FADE_ZOOM_RANGE);
 
   $effect.pre(() => {
     if (!map) return;
@@ -63,8 +69,7 @@ trails. Zoomed out, it is a magenta route.
 
   /** Returns an opacity that changes from `far` to `near` when the map zooms in. */
   function fade(far: number, near: number): ExpressionSpecification {
-    let end = closeZoom + FADE_ZOOM_RANGE;
-    return ['interpolate', ['linear'], ['zoom'], closeZoom, far, end, near];
+    return ['interpolate', ['linear'], ['zoom'], closeZoom, far, fadeEndZoom, near];
   }
 
   const LINE_LAYOUT = { 'line-join': 'round', 'line-cap': 'round' } as const;
@@ -88,7 +93,16 @@ trails. Zoomed out, it is a magenta route.
   ]);
 </script>
 
-<FlightRoute {track} {muted} {beforeId} fade={(opacity) => fade(opacity, 0)} />
+<FlightRoute
+  {track}
+  {overview}
+  {flight}
+  {muted}
+  fade={(opacity) => fade(opacity, 0)}
+  maxZoom={fadeEndZoom}
+  {beforeId}
+  {marksBeforeId}
+/>
 
 <!-- The live positions have their own source, because each report changes them. -->
 {@render lines('flight-track', track.recordedLines)}

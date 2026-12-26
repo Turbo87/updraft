@@ -24,13 +24,14 @@ These parts of the map have a fixed order, from bottom to top:
 2. Airspaces
 3. Task route and cylinders
 4. Target marker and course line
-5. Line to the [open traffic target](traffic.md#open-target-on-the-map)
-6. Traffic trails
-7. Own trail
-8. Ring of the open traffic target
-9. Waypoints and traffic
-10. Label of the open traffic target
-11. Ownship symbol
+5. Takeoff, hours, and arrows on the [route](traffic.md#route-of-the-flight) of the open traffic target
+6. Line to the [open traffic target](traffic.md#open-target-on-the-map)
+7. Traffic trails
+8. Own trail
+9. Ring of the open traffic target
+10. Waypoints and traffic
+11. Label of the open traffic target
+12. Ownship symbol
 
 The order does not depend on when a part appears. Both lines are below the own trail,
 because the colors of the trail show the climb while the pilot circles.

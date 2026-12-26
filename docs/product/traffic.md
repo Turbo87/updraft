@@ -647,7 +647,8 @@ up, a gap has a grey dotted line, because the flight path or the climb is not kn
 
 The [setting](settings.md) for the trails does not change the track. Close up, the track is grey like
 the trails for traffic types without a climb in the label. It is also grey during an important or
-urgent warning. It is below the names of the places, the airspaces, and all trails.
+urgent warning. It is below the names of the places, the airspaces, and all trails. The marks of the
+route are above the names and the airspaces.
 
 ### Route of the flight
 
@@ -656,7 +657,25 @@ the glider. Each point is an average over 4 minutes of the flight, so the route 
 1 to 2 km.
 
 Gaps are common, so the route goes straight through a gap of up to 5 minutes. A longer gap has a dotted
-line. All traffic types have the same color. During an important or urgent warning, the route is grey.
+line. All traffic types have the same color. During an important or urgent warning, the route and its
+marks are grey.
+
+The route has these marks:
+
+- **Takeoff:** a dot with the airfield and the time from [WeGlide](#data-from-weglide), at the start of
+  the track. Without a known airfield, it has only the time. It also shows close up. Without a known
+  takeoff, there is no dot. Only the first takeoff of the day has a mark.
+- **Hours:** a circle with the time at each full hour, or at each half hour of a flight of up to 2.5
+  hours. There is no circle in a gap with a dotted line, because the position is not known. There is
+  also none close to the takeoff or to the glider, or without space for its time.
+- **Direction:** an arrow about halfway between two of these marks, but not in a gap or at a sharp turn.
+
+The times are in the time zone of the device. The route follows the live positions, but its marks
+change at most once each minute, so that they do not move with each report. The hours and the arrows
+are hidden when the zoom is more than 1.2 levels below the zoom that shows the whole flight, because
+they are too close to each other there. The view of the whole flight can be below this zoom when a
+distant ownship makes a short flight small. The zoom levels and the places of the labels are for a map
+with north at the top.
 
 ## Whole flight
 
@@ -763,7 +782,8 @@ during a pause. The age can then be up to 1 s wrong.
 The traffic details show data from [WeGlide](#weglide-requests) for a target with an address, while
 OGN traffic is on, and never in a [replay](replay.md). The frontend asks for the data when the details
 open, and then each minute while they are open. The results do not show this data, and the map shows
-only the [flight track](#flight-track), because Updraft loads the data only for the open target.
+only the [flight track](#flight-track) and the takeoff, because Updraft loads the data only for the
+open target.
 
 The flight of today has the scored distance, the average speed, and the takeoff time with the
 airfield. The time is in the time zone of the device. A glider without a takeoff has no flight. A

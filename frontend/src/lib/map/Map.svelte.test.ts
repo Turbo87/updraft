@@ -24,11 +24,12 @@ import { SettingsStore } from '#lib/stores/settings.svelte.js';
 import { TrafficStore } from '#lib/stores/traffic.svelte.js';
 import { TrailStore } from '#lib/stores/trail.svelte.js';
 import { trafficRecord, trafficTarget } from '#lib/traffic.fixture.js';
-import { weglideTrackPoint } from '#lib/weglide.fixture.js';
+import { weglideFlight, weglideTrackPoint } from '#lib/weglide.fixture.js';
 import { AIRSPACE_BROWSER_FIXTURE } from './airspace.fixture';
 import {
   COLOR_EMERALD_300,
   COLOR_FUCHSIA_900,
+  COLOR_FUCHSIA_950,
   COLOR_INDIGO_700,
   COLOR_ORANGE_500,
   COLOR_RED_400,
@@ -376,6 +377,7 @@ it('highlights the selected airspace and dims the others', async () => {
     'selected-airspace-outline',
     'task-anchor',
     'navigation-anchor',
+    'flight-marks-anchor',
     'selected-traffic-line-halo',
     'selected-traffic-line',
     'traffic-trail',
@@ -821,6 +823,60 @@ it('changes to the climb colors above the zoom that shows the whole flight', asy
   await expectOpacities(0, 1);
   map.jumpTo({ padding: { top: 0, right: 0, bottom: 300, left: 0 } });
   await expectOpacities(1, 0);
+});
+
+it('marks the takeoff, the hours, and the direction on the route', async () => {
+  let traffic = new TrafficStore();
+  let other = climbingTarget('000002', 0);
+  let { map, mapState } = await renderLoadedMap(positionInstruments, traffic);
+  mapState.followMode = false;
+  let container = map.getContainer();
+  container.style.height = '600px';
+  map.resize();
+  // The flight goes 45 km to the north and 45 km to the east in 3 hours. The map shows it at zoom 8.7.
+  let takeoffUnixMilliseconds = new Date(2026, 6, 4, 12, 14).getTime();
+  let positions = [0, 3].map((hours) => ({
+    unixMilliseconds: takeoffUnixMilliseconds + hours * 3_600_000,
+    position: {
+      latitudeDegrees: 50 + (0.4 / 3) * hours,
+      longitudeDegrees: 6 + (0.625 / 3) * hours,
+    },
+    altitudeMslMeters: 1000,
+  }));
+  let serverUnixMilliseconds = positions[1]!.unixMilliseconds;
+  mapState.selectedTraffic = climbingTarget('000001', 5);
+  mapState.weglideFlight = weglideFlight({ takeoffUnixMilliseconds });
+  mapState.flightTrack = new FlightTrack({ serverUnixMilliseconds, parts: [positions] }, 0);
+  // A query also returns circles below the minimum zoom of their layer.
+  let layers = ['takeoff-label', 'arrows', 'hour-labels'].map((name) => `flight-route-${name}`);
+  async function expectMarks(...counts: number[]) {
+    await vi.waitFor(() => {
+      let rendered = layers.map((id) => map.queryRenderedFeatures({ layers: [id] }).length);
+      expect(rendered).toEqual(counts);
+    }, MAP_WAIT_TIMEOUT);
+  }
+
+  map.jumpTo({ center: [6.3, 50.2], zoom: 8.6 });
+  await expectMarks(1, 3, 2);
+  let [arrow] = map.queryRenderedFeatures({ layers: ['flight-route-arrows'] });
+  expect(arrow?.layer.layout).toMatchObject({ 'icon-rotate': expect.closeTo(45, 0) });
+  expect(
+    map.queryRenderedFeatures({ layers: ['flight-route-takeoff-label'] })[0]?.properties.text,
+  ).toMatch(/^Unterwössen\n12:14/);
+  // Far out, the marks are too close to each other.
+  map.jumpTo({ zoom: 7.4 });
+  await expectMarks(1, 0, 0);
+  map.jumpTo({ center: [6, 50], zoom: 9.7 });
+  await expectMarks(1, 0, 0);
+
+  let color = () => map.getPaintProperty('flight-route-takeoff-label', 'text-color');
+  expect(color()).toBe(COLOR_FUCHSIA_950);
+  applyTrafficPositions(traffic, 0, [{ ...other, alarmLevel: 'urgent' }]);
+  await vi.waitFor(() => expect(color()).toBe(COLOR_SLATE_600), MAP_WAIT_TIMEOUT);
+
+  // WeGlide does not always find the glider.
+  mapState.weglideFlight = undefined;
+  await expectMarks(0, 0, 0);
 });
 
 it('updates only the live part of the flight track after a report', async () => {
@@ -1809,7 +1865,7 @@ it('shows the layers of the next mode when the flight track goes away with the m
   }, MAP_WAIT_TIMEOUT);
 });
 
-it('keeps the order of the target, task, and airspace layers that appear late', async () => {
+it('keeps the order of the flight, target, task, and airspace layers that appear late', async () => {
   let { map, mapState, view } = await renderLoadedMap(positionInstruments);
   let layers = [
     'airspace-outline',
@@ -1818,6 +1874,7 @@ it('keeps the order of the target, task, and airspace layers that appear late', 
     'task-route-line',
     'navigation-target-marker',
     'navigation-course-line',
+    'flight-route-hours',
     'selected-traffic-line',
     'traffic-trail',
     'trail-halo',
@@ -1835,6 +1892,8 @@ it('keeps the order of the target, task, and airspace layers that appear late', 
     { id: 1, target: { ...target, latitudeDegrees: 51 } },
   ];
 
+  let track = { serverUnixMilliseconds: 0, parts: [[weglideTrackPoint(0)]] };
+  mapState.flightTrack = new FlightTrack(track, 0);
   await view.rerender({ navigation });
   await view.rerender({ taskPoints });
   await view.rerender({

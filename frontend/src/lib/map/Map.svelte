@@ -357,6 +357,7 @@
             unit={units.distance}
             beforeId={weatherBeforeId}
             prominent
+            controls={mapState.weatherControls}
           />
           {#if displayed}
             <Ownship position={displayed.position} trackDegrees={displayed.trackDegrees} />

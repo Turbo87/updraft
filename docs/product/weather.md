@@ -40,7 +40,8 @@ the map does not show the distance. They have the same distances and the same se
 View. The lines have more contrast, so that they are visible above clouds and rain.
 
 The lines are above the rain, and below the borders and the place names. The labels are above the place
-names, and below the ownship.
+names, and below the ownship. A label also moves along its circle when the time, the buttons at
+the top, or the slider would cover it.
 
 ## Past images
 

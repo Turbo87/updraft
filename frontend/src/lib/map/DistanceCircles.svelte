@@ -42,9 +42,18 @@ each step.
     labelsBeforeId?: string;
     /** Shows the lines with more contrast, so that they are visible above the weather images. */
     prominent?: boolean;
+    /** Elements above the map that must not cover a label. */
+    controls?: Iterable<Element>;
   };
 
-  let { position, unit, beforeId, labelsBeforeId, prominent = false }: Props = $props();
+  let {
+    position,
+    unit,
+    beforeId,
+    labelsBeforeId,
+    prominent = false,
+    controls = [],
+  }: Props = $props();
 
   const { map } = getMapContext();
   // A label at the edge of the map moves during a pan, but the lines do not. Two sources prevent that
@@ -53,11 +62,11 @@ each step.
   /** The latest circles, with the position of the ownship and the unit that they have. */
   let shown = $state.raw<{ center: LatLon; unit: DistanceUnit; circles: DistanceCircle[] }>();
   const labels = $derived(shown ? circleLabels(shown.circles, shown.unit) : NOTHING);
-  /** The corners of the area for the labels at the last calculation, on the ground. */
-  let labelArea: [number, number][] = [];
+  /** The corners of the areas in `labelAreas()` at the last calculation, on the ground. */
+  let areaCorners: [number, number][] = [];
 
   $effect(() => {
-    void [position, unit];
+    void [position, unit, ...controls];
     untrack(update);
   });
 
@@ -73,28 +82,31 @@ each step.
       return;
     }
 
-    let screenArea = labelCorners(map);
+    let screenAreas = labelAreas(map);
     let center = position;
     if (shown?.unit === unit) {
       let shift = project(map, position).sub(project(map, shown.center));
       if (shift.mag() < MIN_SHIFT) {
         center = shown.center;
-        // In follow mode, the area moves over the ground together with the ownship.
-        let distances = labelArea.map((corner, index) =>
-          map.project(corner).add(shift).dist(screenArea[index]),
-        );
-        if (Math.max(...distances) < MIN_SHIFT) return;
+        // In follow mode, the areas move over the ground together with the ownship.
+        let screenCorners = screenAreas.flat();
+        let sameControls = areaCorners.length === screenCorners.length;
+        let isUnmoved = (corner: [number, number], index: number) =>
+          map.project(corner).add(shift).dist(screenCorners[index]) < MIN_SHIFT;
+        if (sameControls && areaCorners.every(isUnmoved)) return;
       }
     }
 
     let { clientWidth, clientHeight } = map.getCanvas();
     let unproject = (points: Point[]) => points.map((point) => map.unproject(point).toArray());
-    labelArea = unproject(screenArea);
+    let [labelArea, ...covered] = screenAreas.map(unproject);
+    areaCorners = [labelArea, ...covered].flat();
     let circles = distanceCircles(center, unit, {
       zoom: map.getZoom(),
       bearingDegrees: map.getBearing(),
       corners: unproject(rectangle(0, 0, clientWidth, clientHeight)),
       labelArea,
+      covered,
     });
 
     let previous = center === shown?.center && unit === shown.unit ? shown.circles : null;
@@ -109,8 +121,11 @@ each step.
     return map.project(positionCoordinates(position));
   }
 
-  /** Returns the corners of the area in which the center of a label can be, on the screen. */
-  function labelCorners(map: MapLibreMap): Point[] {
+  /**
+   * Returns the corners of the area in which the center of a label can be, and then of the area around
+   * each control in which it cannot be, on the screen.
+   */
+  function labelAreas(map: MapLibreMap): Point[][] {
     let { clientWidth, clientHeight } = map.getCanvas();
     let padding = map.getPadding();
     let style = getComputedStyle(map.getContainer());
@@ -119,12 +134,23 @@ each step.
       return Math.max(padding[edge] ?? 0, safeArea);
     };
     let { width, height } = HALF_LABEL;
-    return rectangle(
+    let area = rectangle(
       covered('left') + width,
       covered('top') + height,
       clientWidth - covered('right') - width,
       clientHeight - covered('bottom') - height,
     );
+    let origin = map.getContainer().getBoundingClientRect();
+    let controlAreas = Array.from(controls, (control) => {
+      let { left, top, right, bottom } = control.getBoundingClientRect();
+      return rectangle(
+        left - origin.left - width,
+        top - origin.top - height,
+        right - origin.left + width,
+        bottom - origin.top + height,
+      );
+    });
+    return [area, ...controlAreas];
   }
 
   /** Returns the corners of a rectangle, clockwise from the top left corner. */

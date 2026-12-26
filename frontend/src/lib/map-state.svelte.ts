@@ -4,6 +4,8 @@ import type { WeatherImage, WeatherLayer, WeglideFlight } from '#lib/client/inde
 import type { FlightTrack } from '#lib/map/flight-track.svelte.js';
 import type { PublishedTrafficTarget } from '#lib/protocol/generated/PublishedTrafficTarget.js';
 
+import { SvelteSet } from 'svelte/reactivity';
+
 /** Holds the shared MapLibre map instance and camera state for one application session. */
 export class MapState {
   map = $state.raw<Map | undefined>(undefined);
@@ -42,6 +44,8 @@ export class MapState {
   weatherImages = $state.raw<Record<WeatherLayer, WeatherImage | null> | undefined>(undefined);
   /** Whether the weather view shows each layer. The selection of the pilot stays until Updraft stops. */
   weatherLayers = $state<Record<WeatherLayer, boolean>>({ satellite: true, rain: true });
+  /** The controls of the weather view. The labels of the distance circles stay beside them. */
+  weatherControls = new SvelteSet<Element>();
   center = $state({ lat: 50.823, lng: 6.186 });
   zoom = $state(11);
   bearing = $state(0);

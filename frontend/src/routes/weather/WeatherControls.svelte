@@ -7,6 +7,7 @@ when it does not apply to all of them.
 -->
 
 <script lang="ts">
+  import type { Attachment } from 'svelte/attachments';
   import type { PastWeatherImage, WeatherLayer, WeatherLayerStatus } from '#lib/client/index.js';
 
   import MapOverlayControl from '#lib/MapOverlayControl.svelte';
@@ -39,12 +40,24 @@ when it does not apply to all of them.
     onRelease: () => void;
     onToggle: (layer: WeatherLayer) => void;
     onClose: () => void;
+    /** Runs for each element that covers a part of the map. */
+    covering?: Attachment;
   };
 
   type Text = { label: string; loading?: boolean };
 
-  let { layers, times, time, locale, now, onSelect, onRelease, onToggle, onClose }: Props =
-    $props();
+  let {
+    layers,
+    times,
+    time,
+    locale,
+    now,
+    onSelect,
+    onRelease,
+    onToggle,
+    onClose,
+    covering,
+  }: Props = $props();
 
   const icons = { satellite: 'i-mdi-cloud', rain: 'i-mdi-weather-pouring' };
   const visibleLayers = $derived(layers.filter(({ visible }) => visible));
@@ -93,12 +106,12 @@ when it does not apply to all of them.
   }
 </script>
 
-<div class="status" role="status">
+<div class="status" role="status" {@attach covering}>
   {#each texts as { label, loading } (label)}
     <StatusPill {label} {loading} />
   {/each}
 </div>
-<div class="buttons">
+<div class="buttons" {@attach covering}>
   <MapOverlayControl icon="i-mdi-close" label={m.weather_close()} onClick={onClose} />
   {#each layers as { layer, visible } (layer)}
     <MapOverlayControl
@@ -110,7 +123,7 @@ when it does not apply to all of them.
   {/each}
 </div>
 {#if time !== undefined && times.length > 1}
-  <div class="slider">
+  <div class="slider" {@attach covering}>
     <input
       type="range"
       aria-label={m.weather_image_time()}

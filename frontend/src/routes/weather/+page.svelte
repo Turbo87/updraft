@@ -133,4 +133,8 @@
   onRelease={() => (released = selected)}
   onToggle={(layer) => (mapState.weatherLayers[layer] = !mapState.weatherLayers[layer])}
   onClose={() => void closeControlSheet()}
+  covering={(element) => {
+    mapState.weatherControls.add(element);
+    return () => mapState.weatherControls.delete(element);
+  }}
 />

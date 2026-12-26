@@ -120,6 +120,9 @@ the spacing that variable-anchor placement adds from collision padding.
 Nearby arrival labels can overlap. Basemap label fading remains enabled.
 
 The map requests all landables in the viewport plus a 10% buffer on each side.
+The viewport of a request changes only when an edge of the map has moved by at
+least 5% of the map width or height. Follow mode moves the map in each frame,
+and the buffer covers these small movements.
 
 Viewport changes and glide performance changes request an immediate calculation,
 limited to one start per 100 ms. MacCready, bugs, water, load, and the polar

@@ -949,6 +949,7 @@
   "task_hint_next": "Tippe auf den nächsten Punkt",
   "task_hint_close": "Tippe auf den nächsten Punkt oder zum Schließen auf {symbol}",
   "task_hint_end": "Tippe auf den nächsten Punkt oder zum Beenden auf {symbol}",
+  "task_hint_preview": "Vorschau, zum Ändern ziehen",
   "task_no_waypoint_here": "Hier ist kein Wegpunkt",
   "task_zoom_in": "Zoome näher heran, um Wegpunkte zu sehen",
   "task_no_waypoint_at_dot": "Hier ist kein Wegpunkt, ziehe den weißen Kreis",

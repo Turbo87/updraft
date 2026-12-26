@@ -159,8 +159,8 @@ arrival height of this waypoint thus also does not show in the editor.
 
 A drag of a [circle](#labels-on-the-map) on the map gives its point another waypoint. This also works in
 the [add mode](#add-mode). A drag starts after a way of 8 px, so a short tap stays a tap. The finger can
-also be beside the circle, within 24 px of its middle. No drag starts while the search is open, during a
-[preview](#preview-of-a-waypoint), or at full height in portrait.
+also be beside the circle, within 24 px of its middle. No drag starts while the search is open, or at
+full height in portrait.
 
 - **Place:** the point rises to 56 px above the finger, so that the finger does not hide it. It has a ring.
   It snaps to the nearest waypoint within 24 px that the map shows at its zoom. It leaves this waypoint
@@ -227,6 +227,14 @@ The order of this list is fixed, so its rows have no handles. The sheet has thes
 - **Insert** changes the task and returns to the list.
 - **Cancel**, the ✕ in the header, returns to the list without a change. **Undo** and the system Back do the
   same.
+
+A drag of the new point moves it to another waypoint. It works as the
+[drag of a circle](#drag-on-the-map), but the drop changes only the preview. The point stays in its leg,
+also when another leg has a smaller detour for the new place. After a drop without a waypoint and after a
+canceled drag, the point has its place from before the drag. The drag of another circle ends the preview
+and moves that task point.
+
+A hint on the map tells that the pilot can drag the point. It is hidden while it would cover the point.
 
 When two detours are equal, the later leg comes first. In an out-and-return task, the point thus goes on
 the way back. The preview is always between two points. For a new finish, the pilot uses **Add points**.
@@ -339,7 +347,7 @@ The camera shows the complete task in the map area that the sheet does not cover
 - A [preview](#preview-of-a-waypoint) does not move it, so that the next tap hits the place that the pilot
   sees. It moves when the preview ends, and when the pilot raises the sheet.
 - During a [drag on the map](#drag-on-the-map), it does not move by itself. It moves after the drop. In
-  the add mode, it also stays after the drop.
+  the add mode and in a preview, it also stays after the drop.
 - After the pilot moves the map, the camera stays in place. A movement at an edge during a drag also
   counts. If the task has points, the button **Show the whole task** then shows on the map, at the left
   above the sheet. It moves the camera to the task and turns the automatic movement on again.

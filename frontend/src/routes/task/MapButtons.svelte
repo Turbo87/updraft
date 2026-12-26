@@ -24,7 +24,7 @@ and a hint shows while there is no message.
     taskEditor: TaskEditor;
     /** Whether the task shows a new point that "Undo" takes away. */
     previewing?: boolean;
-    /** Tells what a tap on the map does, or `undefined` for no hint. With it, an added point has no message. */
+    /** Tells what the pilot can do on the map, or `undefined` for no hint. With it, an added point has no message. */
     hint?: string;
     /** Shows the complete task on the map. Without it, the button is not visible. */
     onShowAll?: () => void;

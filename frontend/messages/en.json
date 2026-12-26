@@ -949,6 +949,7 @@
   "task_hint_next": "Tap the next point",
   "task_hint_close": "Tap the next point, or tap {symbol} to close",
   "task_hint_end": "Tap the next point, or tap {symbol} to end",
+  "task_hint_preview": "Preview, drag to change",
   "task_no_waypoint_here": "No waypoint here",
   "task_zoom_in": "Zoom in to see waypoints",
   "task_no_waypoint_at_dot": "No waypoint here, drag the dot",

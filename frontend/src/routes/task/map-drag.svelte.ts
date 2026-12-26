@@ -2,6 +2,7 @@ import type { Map, MapMouseEvent, MapTouchEvent } from 'maplibre-gl';
 import type { NavigationTarget } from '#lib/protocol/generated/NavigationTarget.js';
 import type { TaskEditor } from '#lib/stores/task-editor.svelte.js';
 import type { WaypointFeature } from '#lib/waypoints.js';
+import type { InsertionPreview } from './insertion-preview.svelte';
 import type { Handle } from './map-tap';
 import type { SnapProblem } from './snap';
 
@@ -50,8 +51,10 @@ type Change = {
   origin: NavigationTarget | null;
   /** Shows the task with the point at a place, without a command. */
   preview: (target: NavigationTarget) => void;
-  /** Changes the task. */
+  /** Changes the task, or only the preview of a new point. */
   commit: (target: NavigationTarget) => void;
+  /** Shows the task from before the drag again. */
+  restore: () => void;
   /** The places of the points before and after the dragged one, and of the other end of the task. */
   previous?: NavigationTarget;
   next?: NavigationTarget;
@@ -74,7 +77,7 @@ type Drag = Change & {
 export type Drop = {
   /** The ID of the dragged point. */
   id: number;
-  /** Whether the drop changed the task. */
+  /** Whether the drop changed the task or the preview of a new point. */
   changed: boolean;
   /** Tells why the point has no new place. */
   problem: SnapProblem | null;
@@ -82,6 +85,8 @@ export type Drop = {
 
 type Options = {
   taskEditor: TaskEditor;
+  /** The new point that the pilot can drag before the insertion. */
+  insertion: InsertionPreview;
   /**
    * The screen area that the sheet covers, in CSS pixels from the bottom and the left edge of the map.
    * No drag starts while it is `null`.
@@ -100,7 +105,8 @@ type Options = {
 
 /**
  * Moves a task point with a drag of its circle on the map, or inserts one with a drag of the dot of a
- * leg.
+ * leg. A drag of the new point of `InsertionPreview` moves only this preview, and a drag of another circle
+ * ends it.
  *
  * The point is above the finger and snaps to a waypoint. `TaskEditor` shows each new place as a
  * preview, and the drop changes the task. A drop without a new place has no effect. A second finger, a
@@ -164,8 +170,9 @@ export class MapDrag {
   /** Cancels the drag. The point is then at its old place again. */
   cancel = (): void => {
     if (!this.#drag) return;
+    let { restore } = this.#drag;
     this.#endDrag();
-    this.#options.taskEditor.cancelPreview();
+    restore();
   };
 
   #rememberPointer = (event: PointerEvent): void => {
@@ -188,11 +195,9 @@ export class MapDrag {
 
     let start = this.#place(map, pointer);
     let position = map.unproject([start.x, start.y]).toArray();
-    let { taskEditor, dots } = this.#options;
-    let handle = findHandle(position, map.getZoom(), taskEditor.points, {
-      dots: dots(),
-      markedId: null,
-    });
+    let { taskEditor, insertion, dots } = this.#options;
+    let options = { dots: dots(), markedId: insertion.current?.id ?? null };
+    let handle = findHandle(position, map.getZoom(), taskEditor.points, options);
     if (!handle) return;
     event.preventDefault();
     let { pointerId } = pointer;
@@ -268,24 +273,37 @@ export class MapDrag {
     this.#frame = requestAnimationFrame(this.#step);
   }
 
-  /** Returns the index of the point that a drag of a shared circle moves. */
+  /**
+   * Returns the index of the point that a drag of a shared circle moves. When this is not the new point of
+   * the preview, this ends the preview, which can change the index.
+   */
   #movedIndex(indexes: number[]): number {
-    let { taskEditor, selectedId } = this.#options;
-    let selected = indexes.find((index) => taskEditor.points[index]?.id === selectedId());
-    return selected ?? indexes.at(-1)!;
+    let { taskEditor, insertion, selectedId } = this.#options;
+    let previewed = insertion.current;
+    if (previewed && indexes.includes(previewed.index)) return previewed.index;
+    let ids = indexes.map((index) => taskEditor.points[index]?.id);
+    let id = ids.find((id) => id === selectedId()) ?? ids.at(-1);
+    insertion.cancel();
+    return taskEditor.points.findIndex((point) => point.id === id);
   }
 
   #relocation(index: number): Change | null {
-    let { taskEditor } = this.#options;
+    let { taskEditor, insertion } = this.#options;
     let { points } = taskEditor;
     let point = points[index];
     if (!point) return null;
     let last = points.length - 1;
     let otherEnd = index === 0 ? last : index === last ? 0 : null;
+    let movePreview = (target: NavigationTarget) => insertion.moveTo(target);
     return {
       origin: point.target,
-      preview: (target) => taskEditor.previewRelocate(point, target),
-      commit: (target) => taskEditor.relocate(point, target),
+      ...(insertion.current
+        ? { preview: movePreview, commit: movePreview, restore: () => movePreview(point.target) }
+        : {
+            preview: (target) => taskEditor.previewRelocate(point, target),
+            commit: (target) => taskEditor.relocate(point, target),
+            restore: () => taskEditor.cancelPreview(),
+          }),
       previous: points[index - 1]?.target,
       next: points[index + 1]?.target,
       // The ends of a task with two points are neighbors.
@@ -302,6 +320,7 @@ export class MapDrag {
       origin: null,
       preview: (target) => taskEditor.previewInsert(target, index),
       commit: (target) => taskEditor.insert(target, index),
+      restore: () => taskEditor.cancelPreview(),
       previous: previous.target,
       next: next.target,
     };
@@ -331,11 +350,11 @@ export class MapDrag {
     let { taskEditor, onDrop } = this.#options;
     if (!taskEditor.previewing) return;
     let problem = this.#update(map, press, drag);
-    let { id, origin, held, commit } = drag;
+    let { id, origin, held, commit, restore } = drag;
     this.#endDrag();
     let changed = held !== null && !(origin && areAtSamePlace(held, origin));
     if (changed) commit(held!);
-    else taskEditor.cancelPreview();
+    else restore();
     onDrop({ id, changed, problem });
   }
 

@@ -399,6 +399,7 @@ for (let { name, viewport, sheetMargin, heightWithKeyboard } of [
       await tapMap(page, coordinates([BESIDE])[0]);
       await expect(sheet.getByRole('heading')).toHaveText('Point 3');
       await expect(sheet).toContainText('Between S and 2');
+      await expect(page.getByRole('status')).toHaveText('Preview, drag to change');
       await expect
         .poll(() => mapRoute(page))
         .toEqual(coordinates([start, inserted, first, finish]));
@@ -824,6 +825,88 @@ for (let { name, viewport, sheetMargin, heightWithKeyboard } of [
         await expectSameView(page, before);
       });
 
+      test('drags the preview to another waypoint in its leg', async ({ page, app }) => {
+        let other = point(4, 50.9, 8.9);
+        await openEditorForDrag(page, app, REGIONAL_TASK, [BESIDE, other]);
+        let before = await camera(page);
+        let [from, to, free] = await dragPlaces(page, [BESIDE, other, point(5, 51.6, 9)]);
+        let touch = await touchscreen(page);
+        let [start, first, finish] = REGIONAL_TASK;
+        let route = (...points: TaskPoint[]) => coordinates([start, first, ...points, finish]);
+        let drag = async ({ finger }: typeof to) => {
+          await touch('touchStart', from.circle);
+          await touch('touchMove', { x: from.circle.x - 30, y: from.circle.y + 30 });
+          await touch('touchMove', finger);
+        };
+
+        await page.touchscreen.tap(from.circle.x, from.circle.y);
+        await previewSheet(page).getByRole('button', { name: 'Other leg' }).click();
+        await waitForCamera(page);
+        await expect.poll(() => mapRoute(page)).toEqual(route(BESIDE));
+
+        // Without a waypoint, the point goes back to its place in the preview.
+        await drag(free);
+        await expect(dragBar(page)).toContainText('No waypoint here');
+        await touch('touchEnd');
+        await expect(page.getByRole('status')).toHaveText('No waypoint here');
+        await expect.poll(() => mapRoute(page)).toEqual(route(BESIDE));
+
+        await drag(to);
+        await expect.poll(() => mapRoute(page)).toEqual(route(other));
+        await page.evaluate(() => history.back());
+        await expect.poll(() => mapRoute(page)).toEqual(route(BESIDE));
+        await touch('touchEnd');
+        await expect(previewSheet(page).getByRole('heading')).toHaveText('Point 3');
+
+        await drag(to);
+        // This leg does not have the smallest detour for the new place.
+        await expect(dragBar(page)).toContainText('from 1');
+        await expect(dragBar(page)).toContainText('to F');
+        await touch('touchEnd');
+        await expect(dragBar(page)).toBeHidden();
+        await expect(previewSheet(page).getByRole('heading')).toHaveText('Point 4');
+        await expect(previewSheet(page)).toContainText('Between 1 and F');
+        await waitForCamera(page);
+        await expectSameView(page, before);
+        expect(await app.navigationCommands()).toEqual([]);
+
+        await previewSheet(page).getByRole('button', { name: 'Insert' }).click();
+        let points = [start, first, { ...other, id: 9 }, finish];
+        await expect
+          .poll(() => app.navigationCommands())
+          .toEqual([['changeTask', { type: 'setPoints', points }]]);
+      });
+
+      test('ends the preview with the drag of a task point', async ({ page, app }) => {
+        let other = point(4, 50.9, 8.9);
+        await openEditorForDrag(page, app, REGIONAL_TASK, [BESIDE, other]);
+        let [, from, , preview, to] = await dragPlaces(page, [...REGIONAL_TASK, BESIDE, other]);
+        let touch = await touchscreen(page);
+        await page.touchscreen.tap(preview.circle.x, preview.circle.y);
+        await expect(previewSheet(page)).toBeVisible();
+        await waitForCamera(page);
+        let sheetTop = async () => (await taskSheet(page).boundingBox())!.y;
+        let lowest = (await previewSheet(page).boundingBox())!.y;
+
+        await touch('touchStart', from.circle);
+        await touch('touchMove', { x: from.circle.x - 30, y: from.circle.y });
+        await touch('touchMove', to.finger);
+        let moved = [REGIONAL_TASK[0], { ...other, id: 1 }, REGIONAL_TASK[2]];
+        await expect.poll(() => mapRoute(page)).toEqual(coordinates(moved));
+        await expect(dragBar(page)).toContainText('from S');
+        // A higher sheet would cover the map below the finger.
+        await page.waitForTimeout(400);
+        expect(Math.abs((await sheetTop()) - lowest)).toBeLessThan(10);
+
+        await touch('touchEnd');
+        await expect(page.getByRole('status')).toHaveText('Point moved');
+        await expect.poll(sheetTop).toBe(name === 'portrait' ? 380 : lowest);
+        await expectInFreeMapArea(page, moved);
+        expect(await app.navigationCommands()).toEqual([
+          ['changeTask', { type: 'setPoints', points: moved }],
+        ]);
+      });
+
       test('does not move a point after a tap that slips', async ({ page, app }) => {
         await openEditorForDrag(page, app, REGIONAL_TASK);
         let [, { circle }] = await dragPlaces(page, REGIONAL_TASK);
@@ -1090,6 +1173,29 @@ test('opens the details at half height when the preview started at the lowest he
   await expect(previewSheet(page)).toBeVisible();
   await tapMap(page, first);
   await expect.poll(async () => (await pointSheet(page).boundingBox())!.height).toBe(464);
+});
+
+test('hides the hint when it would cover the new point', async ({ page, app }) => {
+  await openEditorForDrag(page, app, REGIONAL_TASK);
+  await tapMap(page, coordinates([BESIDE])[0]);
+  let hint = page.getByText('Preview, drag to change');
+  await expect(hint).toBeVisible();
+  let { height } = (await previewSheet(page).boundingBox())!;
+  let move = (distance: number) =>
+    page.evaluate(
+      ([position, y]) => {
+        let { map } = window.__updraftApp!.mapState;
+        map!.panBy([0, map!.project(position).y - y], { animate: false });
+      },
+      [coordinates([BESIDE])[0], PORTRAIT.height - height - distance] as const,
+    );
+  await move(80);
+  await expect(hint).toBeHidden();
+  // The text can have two lines.
+  await move(100);
+  await expect(hint).toBeHidden();
+  await move(120);
+  await expect(hint).toBeVisible();
 });
 
 test('ignores the second tap of a double tap on a waypoint and on "Insert"', async ({

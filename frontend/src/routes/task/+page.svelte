@@ -16,6 +16,7 @@
   import { closeOnBack } from '#lib/close-on-back.svelte.js';
   import ConfirmDialog from '#lib/ConfirmDialog.svelte';
   import { closeControlSheet, recordMapOrigin } from '#lib/control-sheet-history.js';
+  import { closestLongitude } from '#lib/geographic-position.js';
   import { mapPadding } from '#lib/map-padding.js';
   import { positionCoordinates } from '#lib/map/ownship.js';
   import { pointGroups } from '#lib/map/task-labels.js';
@@ -98,15 +99,30 @@
   const showsDots = $derived(!addMode.active && !searching && !previewing);
   const mapDrag = new MapDrag({
     taskEditor,
-    // The search has a point to replace, and a drag would change it. It would also end a preview.
-    covered: () => (searching || previewing || mapCovered ? null : covered),
+    insertion,
+    // The search has a point to replace, and a drag would change it.
+    covered: () => (searching || mapCovered ? null : covered),
     selectedId: () => selectedId,
     dots: () => showsDots,
     waypoints: () => shownWaypoints,
     onPan: () => (moved = true),
     onDrop: finishDrag,
   });
+  /** The height of a hint with two lines, the space below it, and the ring of a point, in CSS pixels. */
+  const HINT_SPACE = 104;
+  /** Whether the hint would cover the new point of the preview. */
+  const hintCoversPoint = $derived.by(() => {
+    let { map, center, zoom, bearing } = mapState;
+    if (!previewed || !covered || !map) return false;
+    // The position on the screen depends on the camera.
+    void [center, zoom, bearing];
+    let [longitude, latitude] = routeCoordinates(points)[previewed.index];
+    // On a rotated map, another copy of the world has another `y`.
+    let { y } = map.project([closestLongitude(longitude, center.lng), latitude]);
+    return y > map.getCanvas().clientHeight - covered.bottom - HINT_SPACE;
+  });
   const hint = $derived.by(() => {
+    if (previewing) return hintCoversPoint ? undefined : m.task_hint_preview();
     if (!addMode.active) return undefined;
     if (points.length === 0) return m.task_hint_start();
     if (points.length === 1) return m.task_hint_next();
@@ -230,7 +246,8 @@
   // the preview, so this must run before `addMode.follow()`.
   $effect.pre(() => {
     if (previewing && !lowered) untrack(startPreview);
-    else if (!previewing && lowered) untrack(endPreview);
+    // The drag of another point ends the preview too. A higher sheet would cover the map below the finger.
+    else if (!previewing && lowered && !mapDrag.active) untrack(endPreview);
   });
   // All pages show the points of the editor.
   $effect(() => insertion.cancel);
@@ -451,7 +468,8 @@
 
   /** Tells why a tap or a drop on the map had no effect. */
   function explainProblem(problem: SnapProblem, { atDot = false } = {}) {
-    if (problem === 'noWaypoint' && available === 'failed') showErrors();
+    // The sheet of a preview does not show the errors.
+    if (problem === 'noWaypoint' && available === 'failed' && !previewing) showErrors();
     let text = snapProblemText(problem);
     if (atDot && text === m.task_no_waypoint_here()) text = m.task_no_waypoint_at_dot();
     mapButtons?.showMessage(text);
@@ -460,7 +478,7 @@
   function finishDrag({ id, changed, problem }: Drop) {
     if (problem) explainProblem(problem);
     if (!changed) return;
-    if (addMode.active) tapped = true;
+    if (addMode.active || previewing) tapped = true;
     // The sheet must not show the details of another point than the one that changed.
     if (id !== selectedId) closeDetails();
   }

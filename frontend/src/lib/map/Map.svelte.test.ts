@@ -337,10 +337,12 @@ it('highlights the selected airspace and dims the others', async () => {
   map.on('sourcedata', ({ sourceId, sourceDataType, tile }) => {
     if (sourceId === 'airspace' && (sourceDataType === 'content' || tile)) sourceChanges += 1;
   });
-  let opacities = () =>
-    ['airspace-inner-band', 'airspace-outline'].map((id) =>
-      map.getPaintProperty(id, 'line-layer-opacity'),
-    );
+  /** Returns the opacity of a layer at the map zoom. */
+  let opacity = (id: string) => {
+    let [feature] = map.queryRenderedFeatures({ layers: [id] });
+    return feature?.layer.type === 'line' && feature.layer.paint?.['line-layer-opacity'];
+  };
+  let opacities = () => ['airspace-inner-band', 'airspace-outline'].map(opacity);
   let drawn = () =>
     new Set(
       map
@@ -348,7 +350,7 @@ it('highlights the selected airspace and dims the others', async () => {
         .filter(({ source }) => source === 'selected-airspace')
         .map(({ layer, properties }) => `${layer.id} ${properties.id}`),
     );
-  expect(opacities()).toEqual([undefined, undefined]);
+  expect(opacities()).toEqual([1, 1]);
 
   mapState.selectedAirspace = AIRSPACE_BROWSER_FIXTURE.features[0];
   await vi.waitFor(() => {
@@ -387,12 +389,49 @@ it('highlights the selected airspace and dims the others', async () => {
 
   mapState.selectedAirspace = undefined;
   await vi.waitFor(() => {
-    expect(opacities()).toEqual([undefined, undefined]);
+    expect(opacities()).toEqual([1, 1]);
     expect(map.getSource('selected-airspace')).toBeUndefined();
     expect(map.loaded()).toBe(true);
   }, MAP_WAIT_TIMEOUT);
   expect(sourceChanges).toBe(0);
   expect(consoleError).not.toHaveBeenCalled();
+});
+
+it('makes the airspace outlines thinner and paler when the map zooms out', async () => {
+  let mapState = new MapState();
+  await render(MapComponent, {
+    ...mapProps(mapState),
+    airspace: {
+      generation: 1,
+      sources: [{ type: 'active', sourceName: 'browser-fixture.txt', airspaceCount: 2 }],
+    },
+    testAirspaceData: AIRSPACE_BROWSER_FIXTURE,
+  });
+  await vi.waitFor(
+    () => expect(mapState.map?.getLayer('airspace-outline')).toBeDefined(),
+    MAP_WAIT_TIMEOUT,
+  );
+  let map = mapState.map!;
+  map.setMinZoom(4);
+  /** Returns the width and the opacity of the first outline. */
+  let outline = () => {
+    let [feature] = map.queryRenderedFeatures({ layers: ['airspace-outline'] });
+    if (feature?.layer.type !== 'line') return undefined;
+    let { paint } = feature.layer;
+    return [paint?.['line-width'], paint?.['line-layer-opacity']];
+  };
+
+  for (let [zoom, width, opacity] of [
+    [6, 2, 1],
+    [5, 1.4, 0.7],
+    [4, 0.8, 0.4],
+  ]) {
+    map.jumpTo({ zoom });
+    await vi.waitFor(
+      () => expect(outline()).toEqual([expect.closeTo(width), expect.closeTo(opacity)]),
+      MAP_WAIT_TIMEOUT,
+    );
+  }
 });
 
 it('updates the relative altitude of traffic when only the ownship changes', async () => {

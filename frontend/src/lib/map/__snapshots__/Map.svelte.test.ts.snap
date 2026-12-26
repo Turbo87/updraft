@@ -123,6 +123,7 @@ exports[`adds the airspace source and styled layers for the active state 1`] = `
             "#1447e6",
           ],
         ],
+        "line-layer-opacity": 1,
         "line-offset": [
           "interpolate",
           [
@@ -320,6 +321,19 @@ exports[`adds the airspace source and styled layers for the active state 1`] = `
             ],
           ],
         ],
+        "line-layer-opacity": [
+          "interpolate",
+          [
+            "linear",
+          ],
+          [
+            "zoom",
+          ],
+          4,
+          0.4,
+          6,
+          1,
+        ],
         "line-opacity": [
           "match",
           [
@@ -331,18 +345,47 @@ exports[`adds the airspace source and styled layers for the active state 1`] = `
           1,
         ],
         "line-width": [
-          "match",
+          "interpolate",
           [
-            "get",
-            "type",
+            "linear",
           ],
           [
-            10,
-            11,
-            33,
+            "zoom",
           ],
-          1.5,
-          2,
+          4,
+          [
+            "*",
+            0.4,
+            [
+              "match",
+              [
+                "get",
+                "type",
+              ],
+              [
+                10,
+                11,
+                33,
+              ],
+              1.5,
+              2,
+            ],
+          ],
+          6,
+          [
+            "match",
+            [
+              "get",
+              "type",
+            ],
+            [
+              10,
+              11,
+              33,
+            ],
+            1.5,
+            2,
+          ],
         ],
       },
       "source": "airspace",

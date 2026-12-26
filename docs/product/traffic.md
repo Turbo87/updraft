@@ -488,6 +488,11 @@ Symbols use aircraft-type icons. Directional targets rotate with the map track.
 Balloons and targets without track use fixed symbols. The symbols are smaller at
 low zoom levels.
 
+Each symbol has a dark outline, because a white symbol has little contrast with the
+map. The outline is thinner at low zoom levels, but it stays visible at the lowest
+level. The outline of a stale target is thin and has the same width at all zoom
+levels.
+
 FLARM alarm level controls symbol color. Without a warning, the symbol is white.
 A target with a warning has a larger symbol than the other targets. Targets with a
 higher warning level are above the symbols and labels of other targets. Stale

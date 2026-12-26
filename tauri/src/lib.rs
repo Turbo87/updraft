@@ -6,6 +6,7 @@ use tauri_plugin_updraft::PhoneInfo;
 use tokio::sync::watch;
 use tracing::Subscriber;
 use tracing_appender::rolling::Rotation;
+use tracing_subscriber::filter::filter_fn;
 use tracing_subscriber::fmt::MakeWriter;
 use tracing_subscriber::{EnvFilter, fmt, prelude::*};
 
@@ -44,6 +45,7 @@ mod navigation;
 mod nearby_features;
 mod ogn;
 mod page;
+mod panic_log;
 mod pilots;
 mod pinned_targets;
 mod quit;
@@ -69,7 +71,7 @@ mod viewport;
 pub mod waypoints;
 mod weather;
 
-/// Installs the process-wide `tracing` subscriber for the Tauri host.
+/// Installs the process-wide `tracing` subscriber and the panic hook for the Tauri host.
 fn init_tracing<R: tauri::Runtime>(app: &tauri::AppHandle<R>) {
     let filter = EnvFilter::try_from_env("UPDRAFT_LOG")
         .or_else(|_| EnvFilter::try_from_default_env())
@@ -79,6 +81,7 @@ fn init_tracing<R: tauri::Runtime>(app: &tauri::AppHandle<R>) {
     let logs_path = logs_path.filter(|path| std::fs::create_dir_all(path).is_ok());
 
     subscriber(filter, std::io::stderr, logs_path.as_deref()).init();
+    panic_log::install_hook();
 
     if let Some(logs_path) = logs_path {
         tracing::info!("Logs will be written to {}", logs_path.display());
@@ -86,6 +89,9 @@ fn init_tracing<R: tauri::Runtime>(app: &tauri::AppHandle<R>) {
 }
 
 /// Creates a subscriber that writes to `system_log`, and to daily files in `log_directory`.
+///
+/// Only the files get the events of [`panic_log`], because the default panic hook writes to the
+/// system log itself.
 ///
 /// Each event is in the file when the log call returns. A worker thread for the file could lose the
 /// last events when the process ends suddenly, for example after a panic.
@@ -109,10 +115,14 @@ fn subscriber(
         fmt::layer().with_ansi(false).with_writer(appender)
     });
 
+    let system_layer = fmt::layer().with_writer(system_log);
+    let not_from_panic_hook = filter_fn(|metadata| !panic_log::is_panic_event(metadata));
+
     tracing_subscriber::registry()
-        .with(filter)
-        .with(fmt::layer().with_writer(system_log))
+        .with(system_layer.with_filter(not_from_panic_hook))
         .with(file_layer)
+        // The filter must be last. Otherwise the filter of one layer hides its level limit.
+        .with(filter)
 }
 
 /// Logs the version of the app, and on Android the model and the Android version of the phone.
@@ -569,10 +579,11 @@ pub fn run() {
 #[cfg(all(test, desktop))]
 mod tests {
     use super::*;
-    use claims::{assert_none, assert_ok, assert_some};
+    use claims::{assert_err, assert_none, assert_ok, assert_some, assert_some_eq};
     use std::collections::{BTreeMap, BTreeSet};
     use std::sync::Mutex;
     use std::time::Duration;
+    use tracing::level_filters::LevelFilter;
     use updraft_core::{Settings, Topic};
 
     #[test]
@@ -609,6 +620,50 @@ mod tests {
         });
 
         assert!(log.ends_with(" The glider landed\n"), "{log:?}");
+    }
+
+    /// Without this limit, dependencies send each `trace!` record of the `log` crate to the filter.
+    #[test]
+    fn the_filter_sets_the_highest_log_level() {
+        let directory = assert_ok!(tempfile::tempdir());
+        let filter = EnvFilter::new("info");
+        let subscriber = subscriber(filter, std::io::sink, Some(directory.path()));
+
+        assert_some_eq!(subscriber.max_level_hint(), LevelFilter::INFO);
+    }
+
+    #[test]
+    fn a_panic_is_in_the_log_file_and_not_twice_in_the_system_log() {
+        let directory = assert_ok!(tempfile::tempdir());
+        let system_log = assert_ok!(tempfile::NamedTempFile::new());
+        let system_writer = Arc::new(assert_ok!(system_log.reopen()));
+        let filter = EnvFilter::new("info");
+        let subscriber = subscriber(filter, system_writer, Some(directory.path()));
+        panic_log::install_hook();
+
+        tracing::subscriber::with_default(subscriber, || {
+            assert_err!(std::panic::catch_unwind(|| panic!("Broken\nwing")));
+            tracing::info!("The glider landed");
+        });
+
+        let log = read_log(directory.path());
+        let lines: Vec<_> = log.lines().collect();
+        let thread = std::thread::current();
+        let thread = assert_some!(thread.name());
+        let entry = format!(r#" A thread panicked thread="{thread}" location="#) + file!();
+        assert!(lines[0].contains(&entry), "{log}");
+        assert!(lines[0].ends_with(r#" reason="Broken\nwing""#), "{log}");
+        assert!(lines[1].ends_with(" Backtrace of the panic:"), "{log}");
+        assert!(
+            lines[2..].iter().any(|line| line.contains(module_path!())),
+            "{log}"
+        );
+        assert!(log.ends_with(" The glider landed\n"), "{log}");
+
+        // The default hook writes the panic to the standard error output, and not to this file.
+        let system_log = assert_ok!(std::fs::read_to_string(system_log.path()));
+        assert_eq!(system_log.lines().count(), 1, "{system_log}");
+        assert!(system_log.contains("The glider landed"), "{system_log}");
     }
 
     #[test]

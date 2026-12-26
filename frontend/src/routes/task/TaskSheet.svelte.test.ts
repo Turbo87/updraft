@@ -2,7 +2,7 @@ import type { ComponentProps } from 'svelte';
 
 import { createRawSnippet } from 'svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { render } from 'vitest-browser-svelte';
+import { cleanup, render } from 'vitest-browser-svelte';
 import { page, userEvent } from 'vitest/browser';
 
 import '../../app.css';
@@ -100,6 +100,16 @@ it('marks the next point and shows when the start and the finish were detected',
     .element(rows.nth(2))
     .toHaveTextContent('Finish Paderborn Haxterberg Cylinder 500 m · 14:02:30 UTC');
   await expect.element(sheet.getByText('Next')).toHaveLength(1);
+});
+
+it('tells that Updraft does not use the zones yet', async () => {
+  let note = sheet.getByText('Updraft does not use the zones yet. A point counts within 500 m.');
+  await renderSheet(taskFixture([AACHEN]));
+  await expect.element(note).toBeVisible();
+
+  await cleanup();
+  await renderSheet(taskFixture([]));
+  await expect.element(note).not.toBeInTheDocument();
 });
 
 it('selects a point with a tap on its row', async () => {

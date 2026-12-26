@@ -6,15 +6,15 @@ Updraft retains one editable task across restarts. A task is an ordered list of
 points. Each point is the snapshot of a waypoint, or a free point, which has only
 coordinates. The first point is the start, the last is the finish, and
 intermediate points are turnpoints. A task is closed when it has at least three points
-and its start and finish are at the same place. Each point uses a 500 m radius cylinder.
+and its start and finish are at the same place. Each point has an [observation zone](#zones), but Updraft
+does not detect the zones yet. It counts a point when the glider is within 500 m of its center.
 A task with fewer than two points has no progress and no navigation target.
 
 ## Planning and navigation
 
 The [task editor](#task-editor) searches the enabled waypoint data. Add points, change their
-order, or remove them. The map displays the route and each point’s
-500 m cylinder with an outline and a light fill. Cylinder display uses a
-spherical approximation. Crossing detection uses WGS84 geometry.
+order, or remove them. The map displays the route and the [zone](#zones) of each point, also outside of the
+editor.
 
 The editor and the map show each change at once, also when the pilot is faster than the core.
 It sends the changes one after the other, in the order of the pilot. When the core
@@ -32,6 +32,37 @@ The [Navigation page](navigation.md#selection-and-display) pins the task. The gu
 pin follows the navigation target. The Navigation page shows the task once: as the current target,
 otherwise as a pin, otherwise as its dedicated entry. The task never enters
 recent goto history.
+
+## Zones
+
+Each task is a racing task. Its zones follow the German contest rules
+([SWO 2026](https://www.daec.de/media/files/2026/Segelflug/Regelwerke/SWO2026.pdf)):
+
+| Point | Zone |
+| --- | --- |
+| Start | Line with a complete length of 20 km, with 10 km to each side of the point |
+| Turnpoint | Keyhole: sector of 90° with a radius of 10 km, together with a cylinder of 500 m |
+| Finish | Cylinder with a radius of 5 km |
+
+The rules permit a shorter start line and a larger finish cylinder, so the pilot must compare these values
+with the task sheet of the contest. The pilot cannot change them yet.
+
+The zones have no effect in flight. The [progress](#progress) and the
+[navigation target](#navigation-target) use a cylinder of 500 m around each point. A pilot who crosses the
+start line 5 km beside the point, or turns in the outer part of a keyhole, thus does not get this point. A
+note above the list of the points tells this. The Flight View shows the zones without a note.
+
+The legs give the direction of a zone. A drag of a point thus also turns the zones of its neighbors:
+
+- The start line is at a right angle to the first leg.
+- A keyhole points away from both legs. When both legs are in a straight line, the rules give no side, and
+  the keyhole points to the left of the course. Near a straight line, a small move of a point can thus turn
+  the keyhole to the other side.
+- A neighbor at the same place gives no direction. The next point behind it then counts.
+- Without another place in the task, the map shows no start line, and a keyhole has only its cylinder.
+
+The map shows a cylinder and a keyhole with an outline and a light fill. A keyhole has one outline. The
+outlines use the WGS84 ellipsoid.
 
 ## Task editor
 
@@ -90,7 +121,8 @@ the task. Open details or an open search close first.
 
 ### Points
 
-The list has one row for each point, with the leg to this point above it. The row shows the name and
+Above the points, a note tells that Updraft does not use the [zones](#zones) yet. An empty task does not have
+it. The list has one row for each point, with the leg to this point above it. The row shows the name and
 the cylinder. A circle shows the role: S for the start, the number of a turnpoint, and F for the
 finish. The mark "Next" shows the navigation target of the task, also while the primary navigation
 target is another one. The rows of the start and the finish show the UTC at which Updraft detected
@@ -351,7 +383,8 @@ number format of the language. A distance of 10 or more in this unit has no deci
 
 ### Camera
 
-The camera shows the complete task in the map area that the sheet does not cover:
+The camera shows all points of the task in the map area that the sheet does not cover. The [zones](#zones) of
+the outer points can go beyond this area:
 
 - It moves when the editor opens, after each change of the route, and when this area changes. A new
   order of the points does not move it, because the points stay the same. At full height in portrait,
@@ -394,11 +427,12 @@ including a complete cylinder passage between them. A segment has no maximum
 length, and a source change does not interrupt it. A numerical tolerance of one
 micrometer applies when a reported position lies on a cylinder boundary.
 
-The start is the last exit from the start cylinder before the pilot reaches the
+Each point counts with a cylinder that has a radius of 500 m. The [zones](#zones) have no effect yet.
+The start is the last exit from the 500 m cylinder of the start before the pilot reaches the
 second point. Later start exits do not count. For a two-point task, the second
 point is the finish. Turnpoints count in route order. An entry counts for a
 point only when the start and all earlier points are reached. The finish is the
-first entry into the finish cylinder after the last turnpoint is reached.
+first entry into the 500 m cylinder of the finish after the last turnpoint is reached.
 Nothing changes after the finish.
 
 Crossing times interpolate along the segment from the UTC of its fixes. The
@@ -413,12 +447,12 @@ after the second point and competition start gates wait for competition rules.
 The navigation target is the first unreached point until the pilot selects
 another one. With nothing reached, that is the start. A restart of the app loses
 the selection. While the start is the target, a start exit moves the target to the
-second point. Entry into the cylinder of the target moves the target to the
+second point. Entry into the 500 m cylinder of the target moves the target to the
 following point, also when the entry does not count for progress. For example, the
 pilot skips the second point and selects the third point. Entry into the third
 point moves the target to the fourth point, and the second point stays unreached.
 
-Entry into the finish cylinder while the finish is the target removes the
+Entry into the 500 m cylinder of the finish while the finish is the target removes the
 target. This clears primary navigation only when primary navigation follows the
 task. A separate goto remains unchanged. A manual selection holds until one of
 these rules moves the target. Selecting a point while inside its cylinder
@@ -474,6 +508,6 @@ editor then has the title "Replay task" and a note. Changes do not reach the tas
 mode, and the task file does not change. Each replay has [undo steps](#undo-and-redo) of its own. After
 the replay, the steps of normal mode are there again.
 
-Competition rules, additional observation zones, task import, a named task
+The detection of the observation zones, other rule sets, task import, a named task
 library, and record validation require later slices. Physical Android lifecycle
 and in-flight readability checks remain open.

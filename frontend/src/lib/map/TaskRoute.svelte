@@ -1,39 +1,40 @@
 <!--
 @component
-The route of the task with its cylinders. It also marks the legs that the preview of a new point changes.
+The route of the task with its zones. It also marks the legs that the preview of a new point changes.
 -->
 
 <script lang="ts">
+  import type { RuleSetZones } from '#lib/protocol/generated/RuleSetZones.js';
   import type { TaskPoint } from '#lib/protocol/generated/TaskPoint.js';
 
   import { FillLayer, GeoJSONSource, LineLayer } from 'svelte-maplibre-gl';
 
   import { COLOR_SLATE_600, COLOR_WHITE } from './colors.generated';
-  import { taskCylinder } from './task-cylinders';
   import { previewLines, routeCoordinates } from './task-route';
+  import { zoneFeatures } from './task-zones';
 
   type Props = {
     points: TaskPoint[];
+    /** The map shows no zones without this. */
+    zones?: RuleSetZones;
     /** The ID of the point that is not inserted yet, or `null` without such a point. */
     previewedId: number | null;
     beforeId: string;
   };
-  let { points, previewedId, beforeId }: Props = $props();
+  let { points, zones, previewedId, beforeId }: Props = $props();
   const coordinates = $derived(routeCoordinates(points));
 </script>
 
-{#if coordinates.length}
-  <GeoJSONSource
-    id="task-cylinders"
-    data={{ type: 'MultiPolygon', coordinates: coordinates.map((point) => [taskCylinder(point)]) }}
-  >
+{#if zones && points.length}
+  <GeoJSONSource id="task-zones" data={zoneFeatures(points, zones)}>
     <FillLayer
-      id="task-cylinder-fill"
+      id="task-zone-fill"
       {beforeId}
+      filter={['==', ['geometry-type'], 'Polygon']}
       paint={{ 'fill-color': '#6366f1', 'fill-opacity': 0.1 }}
     />
     <LineLayer
-      id="task-cylinder-outline"
+      id="task-zone-outline"
       {beforeId}
       paint={{ 'line-color': '#6366f1', 'line-width': 2 }}
     />

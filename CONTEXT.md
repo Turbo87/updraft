@@ -169,6 +169,9 @@ the IGC file that Updraft writes for one flight, and that stays after the next f
 **Infobox**:
 a configurable cell that shows flight information or provides a small, focused control. Its content is not limited to navigation.
 
+**Keyhole**:
+an observation zone that is a sector together with a small cylinder around the task point. It has one outline.
+
 **Launch**:
 the way into the air from the takeoff to the release.
 _Avoid_: tow, unless it is an aerotow
@@ -201,6 +204,9 @@ serial sentence protocol used by GPS and avionics devices, extended by vendors w
 **Normal mode**:
 the live flight computer, which always runs.
 _Avoid_: live mode
+
+**Observation zone**:
+the area at a task point that the glider must reach or cross, such as a line, a cylinder, or a keyhole. Also called zone.
 
 **OGN**:
 Open Glider Network, crowd-sourced ground-station network for glider position tracking via FLARM.
@@ -249,6 +255,9 @@ the overlay that plays a recorded flight or a debug recording.
 
 **Revoked key**:
 a key that Google no longer trusts, for example because it leaked. Google publishes a list with the serial numbers of the certificates of these keys. A signature with such a key is not valid.
+
+**Rule set**:
+the rules that give the observation zone of each task point, such as those of a racing task.
 
 **Screen**:
 a full-screen destination opened from Main Menu, such as Devices or Flight Review.

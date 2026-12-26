@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { Navigation as NavigationState } from '#lib/protocol/generated/Navigation.js';
+  import type { RuleSetZones } from '#lib/protocol/generated/RuleSetZones.js';
   import type { Settings } from '#lib/protocol/generated/Settings.js';
   import type { TaskPoint } from '#lib/protocol/generated/TaskPoint.js';
 
@@ -80,6 +81,7 @@
   const TASK_LABEL_ANCHOR = 'task-label-anchor';
   type Props = {
     taskPoints?: TaskPoint[];
+    taskZones?: RuleSetZones;
     /**
      * Shows the roles and the names of the task points, and the lengths of the legs. Hides the distance
      * circles.
@@ -113,6 +115,7 @@
 
   let {
     taskPoints = [],
+    taskZones,
     showTaskLabels = false,
     navigation = null,
     client,
@@ -392,6 +395,7 @@
           />
           <TaskRoute
             points={taskPoints}
+            zones={taskZones}
             previewedId={mapState.previewedPointId}
             beforeId={NAVIGATION_ANCHOR}
           />

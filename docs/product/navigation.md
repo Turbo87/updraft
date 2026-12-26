@@ -52,6 +52,9 @@ Bearing and distance remain available. Terrain inventory changes trigger a
 new sample. A result for different target coordinates cannot change the
 current arrival margin.
 
+A [free point](tasks.md#stopping-and-storage) of the task keeps the first elevation that the terrain
+gives for it. Without one, the arrival margin of the task is unavailable while this point is the next one.
+
 A traffic target follows its ID, also when its source changes. The bar shows
 relative altitude instead of arrival margin. Missing target or ownship
 altitude makes this value unavailable. A direct report becomes stale after five

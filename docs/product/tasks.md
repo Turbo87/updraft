@@ -440,6 +440,11 @@ task has two points again.
 **Stop task** asks for a confirmation. It then removes all points and the
 progress. It clears primary navigation only when that follows the task.
 
+A free point has no elevation of its own. When the [offline terrain](terrain.md) covers its place,
+Updraft stores this elevation with the point. Otherwise, Updraft adds it as soon as such terrain data is
+there. After this, it stays the same until the pilot moves the point, also when the terrain data
+changes. The next point needs it for the [arrival margin](navigation.md#target-lifetime).
+
 The core owns the route, the progress, and the navigation target. The task file
 stores only the route and the UTC of its last change. This is the time of the device
 clock when the pilot adds, replaces, moves, or removes a point. The selection of a navigation

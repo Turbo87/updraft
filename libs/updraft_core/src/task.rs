@@ -1,4 +1,4 @@
-use crate::{NavigationTarget, Sample, UtcInstant};
+use crate::{NavigationTarget, Sample, TaskPointElevation, UtcInstant};
 use updraft_geo::LatLon;
 mod cylinder;
 use serde::{Deserialize, Serialize};
@@ -10,11 +10,29 @@ pub struct TaskPoint {
     pub id: u32,
     /// A waypoint, or a map position for a free point.
     pub target: NavigationTarget,
+    /// The terrain elevation of a free point in meters above MSL.
+    ///
+    /// `None` until the shell finds terrain data for the position. After this, the value does not
+    /// change. A waypoint has its own elevation and does not use this one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub elevation_meters: Option<f64>,
 }
 
 impl TaskPoint {
+    /// Creates a point without a terrain elevation.
     pub fn new(id: u32, target: NavigationTarget) -> Self {
-        Self { id, target }
+        Self {
+            id,
+            target,
+            elevation_meters: None,
+        }
+    }
+
+    /// Returns whether this is a free point without a terrain elevation.
+    pub fn needs_elevation(&self) -> bool {
+        let is_free = matches!(self.target, NavigationTarget::MapPosition { .. });
+        is_free && self.elevation_meters.is_none()
     }
 }
 
@@ -145,12 +163,29 @@ impl TaskState {
         &self.route
     }
 
-    pub fn target(&self) -> Option<&NavigationTarget> {
-        self.route
-            .points
-            .iter()
-            .find(|point| Some(point.id) == self.target)
-            .map(|point| &point.target)
+    pub fn target(&self) -> Option<&TaskPoint> {
+        let mut points = self.route.points.iter();
+        points.find(|point| Some(point.id) == self.target)
+    }
+
+    /// Returns the elevation that a point of the route has at the same place.
+    ///
+    /// The frontend can send an older copy of a point, for example for an undo.
+    fn known_elevation(&self, point: &TaskPoint) -> Option<f64> {
+        let mut points = self.route.points.iter();
+        let known = points.find(|it| it.id == point.id && it.target.matches(&point.target));
+        known?.elevation_meters
+    }
+
+    /// Sets the elevation of a free point that has none.
+    pub fn set_elevation(&mut self, update: TaskPointElevation) {
+        let mut points = self.route.points.iter_mut();
+        let Some(point) = points.find(|point| point.id == update.id) else {
+            return;
+        };
+        if point.needs_elevation() && point.target.position() == Some(update.position) {
+            point.elevation_meters = update.meters.filter(|meters| meters.is_finite());
+        }
     }
 
     /// Replaces the route with a stored route. This leaves out the points that [`Task::push()`]
@@ -201,7 +236,10 @@ impl TaskState {
                     next_id: self.route.next_id,
                     changed_at: utc,
                 };
-                for point in points {
+                for mut point in points {
+                    if point.needs_elevation() {
+                        point.elevation_meters = self.known_elevation(&point);
+                    }
                     route.push(point)?;
                 }
                 if route.points != self.route.points {

@@ -13,6 +13,7 @@ PublishedTask {
                     longitude_degrees: 6.0,
                     elevation_meters: 0.0,
                 },
+                elevation_meters: None,
             },
             TaskPoint {
                 id: 1,
@@ -22,6 +23,7 @@ PublishedTask {
                     longitude_degrees: 6.0,
                     elevation_meters: 0.0,
                 },
+                elevation_meters: None,
             },
         ],
         next_id: 2,

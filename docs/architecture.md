@@ -116,7 +116,7 @@ all records, also for aircraft that are not in the traffic, and the shell saves 
 The core owns the selected goto target and ordered pinned targets. It emits
 guidance for both. The shell saves target choices and restores them at startup.
 It supplies offline
-terrain samples for map targets. Traffic targets retain their latest reports
+terrain samples for map targets and for the free points of the task. Traffic targets retain their latest reports
 in memory after traffic-list expiry. Only traffic IDs are saved. Pins and the
 primary target use separate storage files.
 The core also owns the ordered task and its progress. Primary navigation
@@ -324,9 +324,9 @@ A failed download, refresh, or installation keeps the previous file. The shell r
 file atomically.
 
 The driver samples the terrain elevation at the position of each recorded sample. It also
-samples it at the selected GPS position, the navigation target, and the pinned targets
-after each input or terrain change that affects them. It applies the results to the core
-before it takes the next input.
+samples it at the selected GPS position, the navigation target, the pinned targets, and
+the free points of the task without an elevation, after each input or terrain change that
+affects them. It applies the results to the core before it takes the next input.
 
 ### Network state
 

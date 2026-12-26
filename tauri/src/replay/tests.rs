@@ -1042,9 +1042,11 @@ async fn assert_seek_gives_the_state_of_the_playback(file_name: &str, flight: &[
             "elevationMeters": 200.,
         })
     };
+    let free_place =
+        json!({ "type": "mapPosition", "latitudeDegrees": 50.9, "longitudeDegrees": 6.2 });
     let points = [
         json!({ "id": 0, "target": waypoint("Start", 50.8) }),
-        json!({ "id": 1, "target": waypoint("Turn", 50.9) }),
+        json!({ "id": 1, "target": free_place }),
         json!({ "id": 2, "target": waypoint("Finish", 51.) }),
     ];
     let command = json!({ "type": "setPoints", "points": points });
@@ -1158,6 +1160,34 @@ async fn backward_seek_applies_the_choices_of_the_pilot_from_the_start() {
         .overlay_trail(assert_ok!("1".parse()));
     assert_eq!(assert_some!(trail).len(), 1);
     assert_eq!(app.saved().len(), 1);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn free_point_keeps_its_elevation_after_a_backward_seek_without_terrain() {
+    let directory = assert_ok!(tempfile::tempdir());
+    let name = "enroute/Europe/a.terrain";
+    let path = directory.path().join(name);
+    assert_ok!(std::fs::create_dir_all(path.parent().unwrap()));
+    write_terrain(&path, &[(0, 0, 0, &elevation_webp(100))]);
+    let app = TestApp::new(assert_ok!(Terrain::load(directory.path())));
+    assert_ok!(app.open("Flight.nmea", FLIGHT));
+    app.next_state(1);
+    app.pause(1);
+
+    let free_place =
+        json!({ "type": "mapPosition", "latitudeDegrees": 50.9, "longitudeDegrees": 6.2 });
+    let points = [json!({ "id": 0, "target": free_place })];
+    let command = json!({ "type": "setPoints", "points": points });
+    assert_ok!(app.in_mode(1, "change_task", json!({ "command": command })));
+    let terrain = app.app.state::<Arc<Mutex<Terrain>>>().inner().clone();
+    assert_ok!(terrain.lock().unwrap().set_enabled(name, false));
+
+    app.seek(1, START + 1_000);
+    app.next_state(1);
+    app.seek(1, START);
+    app.next_state(1);
+    let topics = app.topics(1).await;
+    assert_eq!(value(&topics, "task")["points"][0]["elevationMeters"], 100.);
 }
 
 #[tokio::test(flavor = "multi_thread")]

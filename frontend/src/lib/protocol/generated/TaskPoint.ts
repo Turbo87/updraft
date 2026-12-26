@@ -5,4 +5,11 @@ export type TaskPoint = { id: number,
 /**
  * A waypoint, or a map position for a free point.
  */
-target: NavigationTarget, };
+target: NavigationTarget, 
+/**
+ * The terrain elevation of a free point in meters above MSL.
+ *
+ * `None` until the shell finds terrain data for the position. After this, the value does not
+ * change. A waypoint has its own elevation and does not use this one.
+ */
+elevationMeters?: number, };

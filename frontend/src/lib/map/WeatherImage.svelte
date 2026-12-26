@@ -149,8 +149,12 @@ not free their previous textures.
   {:else}
     {#each shown.tiles as tile (tileId(shown, tile))}
       {let id = $derived(tileId(shown, tile))}
-      <ImageSource {id} url="{url}/{tile.zoom}/{tile.x}/{tile.y}" coordinates={corners(tile)}>
-        <RasterLayer {id} beforeId={anchorId(tile.zoom)} {paint} />
+      <!-- Each status has new tile objects. An unchanged string or number does not cause a request. -->
+      {let { zoom, x, y } = $derived(tile)}
+      {let tileUrl = $derived(`${url}/${zoom}/${x}/${y}`)}
+      {let coordinates = $derived(corners({ zoom, x, y }))}
+      <ImageSource {id} url={tileUrl} {coordinates}>
+        <RasterLayer {id} beforeId={anchorId(zoom)} {paint} />
       </ImageSource>
     {/each}
   {/if}

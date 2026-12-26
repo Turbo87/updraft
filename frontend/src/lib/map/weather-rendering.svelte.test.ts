@@ -133,6 +133,36 @@ it('shows the most detailed tile on top, also when a coarser one loads later', a
   expect(frame.red).toBe(red);
 });
 
+it('does not request a satellite tile again after an update of the image', async () => {
+  let requests: string[] = [];
+  let { fetch } = window;
+  vi.spyOn(window, 'fetch').mockImplementation(async (input, init) => {
+    let url = input instanceof Request ? input.url : String(input);
+    if (!url.includes('/satellite/')) return fetch(input, init);
+    requests.push(new URL(url).pathname);
+    return solidTile('red');
+  });
+  let mapState = new MapState();
+  mapState.zoom = 6;
+  let [first, second] = [
+    `/satellite/${NEW.unixMilliseconds}/7/66/43`,
+    `/satellite/${NEW.unixMilliseconds}/7/65/43`,
+  ];
+  mapState.weatherImages = { satellite: { ...NEW, tiles: [{ ...TILES[0] }] }, rain: null };
+  await render(MapComponent, mapProps(mapState));
+  await vi.waitFor(() => expect(requests).toEqual([first]), MAP_WAIT_TIMEOUT);
+  let map = mapState.map!;
+  await settle(map);
+
+  mapState.weatherImages = {
+    satellite: { ...NEW, tiles: TILES.map((tile) => ({ ...tile })) },
+    rain: null,
+  };
+  await vi.waitFor(() => expect(requests).toContain(second), MAP_WAIT_TIMEOUT);
+  await settle(map);
+  expect(requests).toEqual([first, second]);
+});
+
 /** Answers the requests for map tiles of the rain and leaves the other requests alone. */
 function mockRainTiles(answer: (url: string) => Promise<Response>) {
   let { fetch } = window;

@@ -11,7 +11,12 @@ length and the share of each leg.
   import { CircleLayer, GeoJSONSource, SymbolLayer } from 'svelte-maplibre-gl';
 
   import { FONT_BOLD } from './basemap-style';
-  import { COLOR_INDIGO_600, COLOR_INDIGO_950, COLOR_WHITE } from './colors.generated';
+  import {
+    COLOR_AMBER_400,
+    COLOR_INDIGO_600,
+    COLOR_INDIGO_950,
+    COLOR_WHITE,
+  } from './colors.generated';
   import {
     circleZoom,
     legLabels,
@@ -25,9 +30,11 @@ length and the share of each leg.
     distanceUnit: DistanceUnit;
     /** The zoom of the map. It decides which points share a circle. */
     zoom: number;
+    /** The ID of the point that the pilot drags. It has a ring. */
+    draggedId: number | null;
   };
 
-  let { points, distanceUnit, zoom }: Props = $props();
+  let { points, distanceUnit, zoom, draggedId }: Props = $props();
 
   const zoomStep = $derived(circleZoom(zoom));
 
@@ -57,7 +64,7 @@ the legs avoid both.
   />
 </GeoJSONSource>
 
-<GeoJSONSource id="task-points" data={pointLabels(points, zoomStep)}>
+<GeoJSONSource id="task-points" data={pointLabels(points, zoomStep, draggedId)}>
   <SymbolLayer
     id="task-point-names"
     layout={{
@@ -71,7 +78,17 @@ the legs avoid both.
     paint={TEXT_PAINT}
   />
   <CircleLayer
+    id="task-point-ring"
+    filter={['has', 'dragged']}
+    paint={{
+      'circle-radius': 24,
+      'circle-color': COLOR_AMBER_400,
+      'circle-opacity': 0.75,
+    }}
+  />
+  <CircleLayer
     id="task-point-circles"
+    layout={{ 'circle-sort-key': ['case', ['has', 'dragged'], 1, 0] }}
     paint={{
       'circle-radius': POINT_CIRCLE_RADIUS,
       'circle-color': COLOR_INDIGO_600,

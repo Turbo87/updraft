@@ -11,7 +11,7 @@ import { closestLongitude } from '#lib/geographic-position.js';
 export function routeCoordinates(points: TaskPoint[]): [number, number][] {
   let coordinates: [number, number][] = [];
   for (let { target } of points) {
-    if (target.type !== 'waypoint') continue;
+    if (!('latitudeDegrees' in target)) continue;
     let { latitudeDegrees, longitudeDegrees } = target;
     let previous = coordinates.at(-1)?.[0] ?? longitudeDegrees;
     coordinates.push([closestLongitude(longitudeDegrees, previous), latitudeDegrees]);

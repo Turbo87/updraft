@@ -194,7 +194,11 @@
   );
 
   /** The labels of the task have the names of these places already. */
-  const unlabeledPlaces = $derived(showTaskLabels ? routeCoordinates(taskPoints) : undefined);
+  const unlabeledPlaces = $derived.by(() => {
+    if (!showTaskLabels) return undefined;
+    // During a drag, a point can be beside all waypoints. Each new place would load all labels again.
+    return routeCoordinates(taskPoints.filter(({ target }) => target.type === 'waypoint'));
+  });
 
   // The debug props of `MapLibre` ignore their initial values.
   $effect(() => {
@@ -409,7 +413,12 @@
           {/if}
           <BackgroundLayer id={TASK_LABEL_ANCHOR} layout={{ visibility: 'none' }} />
           {#if showTaskLabels}
-            <TaskLabels points={taskPoints} distanceUnit={units.distance} zoom={mapState.zoom} />
+            <TaskLabels
+              points={taskPoints}
+              distanceUnit={units.distance}
+              zoom={mapState.zoom}
+              draggedId={mapState.draggedPointId}
+            />
           {/if}
           {#if displayed}
             <Ownship

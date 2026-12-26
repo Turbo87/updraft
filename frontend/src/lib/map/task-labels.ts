@@ -4,6 +4,7 @@ import type { TaskPoint } from '#lib/protocol/generated/TaskPoint.js';
 
 import { MercatorCoordinate } from 'maplibre-gl';
 
+import { areAtSamePlace } from '#lib/navigation-target.js';
 import { navigationLabel } from '#lib/navigation.js';
 import { formatLegLength, legBetween, taskLegs, totalDistance } from '#lib/task/legs.js';
 import { pointSymbol } from '#lib/task/points.js';
@@ -29,16 +30,27 @@ export function circleZoom(zoom: number): number {
  * Each group has the indexes of its points in the order of the task. The circle is at the first one.
  * The groups are in the order of their first points. They depend only on the `circleZoom()`, so that a
  * tap always finds the circles that the map shows.
+ *
+ * The point with the ID `draggedId` shares a circle only with points at the same place, so that its
+ * circle follows the finger past the others.
  */
-export function pointGroups(points: TaskPoint[], zoom: number): number[][] {
+export function pointGroups(
+  points: TaskPoint[],
+  zoom: number,
+  draggedId: number | null = null,
+): number[][] {
   let route = routeCoordinates(points);
   let step = circleZoom(zoom);
   let groups: number[][] = [];
   for (let [index, position] of route.entries()) {
     let distance = SHARED_CIRCLE_DISTANCE / pixelsPerMeter(position[1], step);
-    let group = groups.find(
-      ([first]) => legBetween(route[first], position).distanceMeters < distance,
-    );
+    let group = groups.find(([first]) => {
+      let pair = [points[first], points[index]];
+      if (pair.some(({ id }) => id === draggedId)) {
+        return areAtSamePlace(pair[0].target, pair[1].target);
+      }
+      return legBetween(route[first], position).distanceMeters < distance;
+    });
     if (group) group.push(index);
     else groups.push([index]);
   }
@@ -49,15 +61,26 @@ export function pointGroups(points: TaskPoint[], zoom: number): number[][] {
  * Returns the circles of the task points at a map zoom.
  *
  * The property `symbol` has the roles of all points of the circle, such as `S/F`, and `name` has the
- * names of their places.
+ * names of their waypoints. The circle of the point with the ID `draggedId` has the property `dragged`.
  */
-export function pointLabels(points: TaskPoint[], zoom: number): FeatureCollection<Point> {
+export function pointLabels(
+  points: TaskPoint[],
+  zoom: number,
+  draggedId: number | null = null,
+): FeatureCollection<Point> {
   let route = routeCoordinates(points);
-  let circles = pointGroups(points, zoom).map((group) => {
+  let circles = pointGroups(points, zoom, draggedId).map((group) => {
     let symbols = group.map((index) => pointSymbol(index, points.length));
-    let names = group.map((index) => navigationLabel({ target: points[index].target }));
-    let properties = { symbol: symbols.join('/'), name: [...new Set(names)].join(' / ') };
-    return pointFeature(route[group[0]], properties);
+    let names = group
+      .map((index) => points[index].target)
+      .filter(({ type }) => type === 'waypoint')
+      .map((target) => navigationLabel({ target }));
+    let dragged = group.some((index) => points[index].id === draggedId);
+    return pointFeature(route[group[0]], {
+      symbol: symbols.join('/'),
+      name: [...new Set(names)].join(' / '),
+      ...(dragged && { dragged }),
+    });
   });
   return { type: 'FeatureCollection', features: circles };
 }
@@ -78,7 +101,10 @@ export function legLabels(points: TaskPoint[], unit: DistanceUnit): FeatureColle
   return { type: 'FeatureCollection', features: labels };
 }
 
-function pointFeature(coordinates: Position, properties: Record<string, string>): Feature<Point> {
+function pointFeature(
+  coordinates: Position,
+  properties: Record<string, string | boolean>,
+): Feature<Point> {
   return { type: 'Feature', geometry: { type: 'Point', coordinates }, properties };
 }
 

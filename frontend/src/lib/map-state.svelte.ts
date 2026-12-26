@@ -24,6 +24,8 @@ export class MapState {
    * selected traffic target and the ownship. It is only set while there is a flight track.
    */
   wholeFlight = $state(false);
+  /** The ID of the task point that the pilot drags on the map, or `null` without a drag. */
+  draggedPointId = $state<number | null>(null);
   /**
    * The image of each layer in the weather view, or `null` for a hidden layer or a layer without an
    * image.

@@ -1923,6 +1923,7 @@ it('keeps the order of the flight, target, task, and airspace layers that appear
     'ownship-symbol',
     'task-leg-labels',
     'task-point-names',
+    'task-point-ring',
     'task-point-circles',
     'task-point-symbols',
   ];

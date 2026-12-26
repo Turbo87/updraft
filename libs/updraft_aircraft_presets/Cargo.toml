@@ -11,7 +11,7 @@ workspace = true
 updraft_units = { path = "../updraft_units" }
 
 [dev-dependencies]
-approx = "=0.7.0"
+approx = "=0.7.2"
 claims = "=0.8.0"
 insta = "=1.49.0"
 updraft_polar = { path = "../updraft_polar" }

@@ -155,12 +155,11 @@ dependencies = [
 
 [[package]]
 name = "approx"
-version = "0.7.0"
+version = "0.7.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b26ef1abb587d09002f7f3167b3fffc877cbcbb4639fb6c1a701579b4510757a"
+checksum = "28ac12ddbd5e72509982e9f80db596a54bbf212bf464cfffd33a91c19f210c49"
 dependencies = [
  "approx-derive",
- "paste",
 ]
 
 [[package]]
@@ -3559,12 +3558,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "paste"
-version = "1.0.15"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "57c0d7b74b563b49d38dae00a0c37d4d6de9b432382b2892f0574ddcae73fd0a"
-
-[[package]]
 name = "pcap-file"
 version = "3.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5847,7 +5840,7 @@ checksum = "8ecb6da28b8a351d773b68d5825ac39017e680750f980f3a1a85cd8dd28a47c1"
 name = "updraft_aircraft_presets"
 version = "0.0.0"
 dependencies = [
- "approx 0.7.0",
+ "approx 0.7.2",
  "claims",
  "insta",
  "updraft_polar",
@@ -5858,7 +5851,7 @@ dependencies = [
 name = "updraft_airspace"
 version = "0.0.0"
 dependencies = [
- "approx 0.7.0",
+ "approx 0.7.2",
  "claims",
  "criterion",
  "insta",
@@ -5874,7 +5867,7 @@ dependencies = [
 name = "updraft_audio_vario"
 version = "0.0.0"
 dependencies = [
- "approx 0.7.0",
+ "approx 0.7.2",
  "claims",
  "insta",
  "updraft_units",
@@ -5885,7 +5878,7 @@ name = "updraft_core"
 version = "0.0.0"
 dependencies = [
  "aeroscore",
- "approx 0.7.0",
+ "approx 0.7.2",
  "claims",
  "criterion",
  "ctor",
@@ -5927,7 +5920,7 @@ dependencies = [
 name = "updraft_egm96"
 version = "0.0.0"
 dependencies = [
- "approx 0.7.0",
+ "approx 0.7.2",
  "criterion",
  "updraft_geo",
  "updraft_units",
@@ -5947,7 +5940,7 @@ dependencies = [
 name = "updraft_geo"
 version = "0.0.0"
 dependencies = [
- "approx 0.7.0",
+ "approx 0.7.2",
  "claims",
  "criterion",
  "geo-types",
@@ -5996,7 +5989,7 @@ dependencies = [
 name = "updraft_nmea"
 version = "0.0.0"
 dependencies = [
- "approx 0.7.0",
+ "approx 0.7.2",
  "btoi",
  "claims",
  "criterion",
@@ -6015,7 +6008,7 @@ name = "updraft_opera"
 version = "0.0.0"
 dependencies = [
  "anyhow",
- "approx 0.7.0",
+ "approx 0.7.2",
  "claims",
  "flate2",
  "insta",
@@ -6028,7 +6021,7 @@ dependencies = [
 name = "updraft_polar"
 version = "0.0.0"
 dependencies = [
- "approx 0.7.0",
+ "approx 0.7.2",
  "claims",
  "updraft_units",
 ]
@@ -6038,7 +6031,7 @@ name = "updraft_replay"
 version = "0.0.0"
 dependencies = [
  "anyhow",
- "approx 0.7.0",
+ "approx 0.7.2",
  "bytes",
  "claims",
  "clap",
@@ -6072,7 +6065,7 @@ dependencies = [
 name = "updraft_sun"
 version = "0.0.0"
 dependencies = [
- "approx 0.7.0",
+ "approx 0.7.2",
  "claims",
  "time",
  "updraft_geo",
@@ -6084,7 +6077,7 @@ name = "updraft_tauri"
 version = "0.0.0"
 dependencies = [
  "anyhow",
- "approx 0.7.0",
+ "approx 0.7.2",
  "base64 0.23.1",
  "bytes",
  "claims",
@@ -6153,7 +6146,7 @@ dependencies = [
 name = "updraft_units"
 version = "0.0.0"
 dependencies = [
- "approx 0.7.0",
+ "approx 0.7.2",
  "claims",
  "serde",
  "serde_json",

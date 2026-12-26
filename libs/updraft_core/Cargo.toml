@@ -32,7 +32,7 @@ uuid = { version = "=1.29.3", features = ["serde"] }
 ts = ["dep:ts-rs"]
 
 [dev-dependencies]
-approx = "=0.7.0"
+approx = "=0.7.2"
 claims = "=0.8.0"
 ctor = { version = "=1.0.15", default-features = false }
 criterion = "=0.8.2"

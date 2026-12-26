@@ -20,6 +20,25 @@ export function zoneOf(point: TaskPoint, index: number, count: number, zones: Ru
 }
 
 /**
+ * Tells whether two points have the same zone of their own, or both have none. The tolerance covers the
+ * rounding error that a value can get on its way through the core.
+ */
+export function zonesMatch(a: Zone | undefined, b: Zone | undefined): boolean {
+  if (!a || !b) return a === b;
+  let isNear = (a: number | null, b: number | null) =>
+    a === null || b === null ? a === b : Math.abs(a - b) < 0.001;
+  return (
+    a.style === b.style &&
+    a.line === b.line &&
+    isNear(a.r1Meters, b.r1Meters) &&
+    isNear(a.a1Degrees, b.a1Degrees) &&
+    isNear(a.r2Meters, b.r2Meters) &&
+    isNear(a.a2Degrees, b.a2Degrees) &&
+    isNear(a.a12Degrees, b.a12Degrees)
+  );
+}
+
+/**
  * Returns the type and the size of a line or a cylinder, such as `Line 20 km`, and the name of all
  * other zones. Only the exact zone of the German contest rules is a `DAeC Keyhole`. A `Custom Keyhole`
  * also has a sector of 90° and a full cylinder, but other values.

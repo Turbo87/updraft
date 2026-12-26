@@ -5,7 +5,7 @@ import type { Topic } from '#lib/protocol/generated/Topic.js';
 
 import { afterEach, expect, it, vi } from 'vitest';
 
-import { RACING_ZONES } from '#lib/task/zones.fixture.js';
+import { DAEC_KEYHOLE, RACING_ZONES, zoneFixture } from '#lib/task/zones.fixture.js';
 import { NavigationStore } from './navigation.svelte';
 import { TaskEditor } from './task-editor.svelte';
 
@@ -291,6 +291,46 @@ it('accepts a published coordinate with a rounding error', async () => {
   await reply();
   publishPoints([point(0), { id: 1, target: rounded }]);
   expect(editor.points).toBe(navigation.task.points);
+});
+
+/** Creates an editor for a task whose points all have a zone of their own. */
+function setupWithZones(count: number) {
+  let points = Array.from({ length: count }, (_, id) => ({ ...point(id), zone: zoneFixture() }));
+  let fixture = setup();
+  fixture.publishPoints(points);
+  return { ...fixture, points };
+}
+
+it('keeps the zone of a point that gets another place', () => {
+  let { editor, points } = setupWithZones(3);
+  let target = waypoint('Marburg');
+  let moved = [points[0], { ...points[1], target }, points[2]];
+
+  editor.previewRelocate(point(1), target);
+  expect(editor.points).toEqual(moved);
+  editor.relocate(point(1), target);
+  expect(editor.points).toEqual(moved);
+  editor.undo();
+  editor.replace(point(1), target);
+  expect(editor.points).toEqual(moved);
+});
+
+it('waits until the core publishes the zone of a point', async () => {
+  let { editor, points, publishPoints, reply, sent } = setupWithZones(2);
+  let target = waypoint('Marburg');
+
+  editor.replace(point(1), target);
+  editor.remove(point(0));
+  await reply();
+  for (let zone of [undefined, DAEC_KEYHOLE, zoneFixture({ r1Meters: 501 })]) {
+    publishPoints([points[0], { ...points[1], target, zone }]);
+    expect(sent()).toHaveLength(1);
+  }
+
+  // A value can get a rounding error on its way through the core.
+  let zone = zoneFixture({ r1Meters: 500.00000000000006 });
+  publishPoints([points[0], { ...points[1], target, zone }]);
+  expect(sent()).toEqual([[0, 1], [1]]);
 });
 
 it('selects a new point after the core has it', async () => {

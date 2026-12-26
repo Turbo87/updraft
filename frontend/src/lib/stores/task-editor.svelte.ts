@@ -8,6 +8,7 @@ import type { NavigationStore } from './navigation.svelte';
 
 import { targetsMatch } from '#lib/navigation-target.js';
 import { isClosed } from '#lib/task/points.js';
+import { zonesMatch } from '#lib/task/zones.js';
 
 export type TaskChange =
   | 'add'
@@ -150,7 +151,7 @@ export class TaskEditor {
     this.#edit('open', this.#task.points.slice(0, -1));
   }
 
-  /** Gives a point another place. The point keeps its ID and its place in the order. */
+  /** Gives a point another place. The point keeps its ID, its zone, and its place in the order. */
   replace(point: TaskPoint, target: NavigationTarget): void {
     this.#edit('replace', this.#replaced(point, target));
   }
@@ -257,7 +258,10 @@ export class TaskEditor {
   }
 
   #replaced({ id }: TaskPoint, target: NavigationTarget): TaskPoint[] {
-    return this.#task.points.map((point) => (point.id === id ? { id, target } : point));
+    // The elevation belongs to the old place, so it does not stay.
+    return this.#task.points.map((point) =>
+      point.id === id ? { id, target, zone: point.zone } : point,
+    );
   }
 
   #without(point: TaskPoint): TaskPoint[] {
@@ -323,8 +327,10 @@ export class TaskEditor {
     // `targetsMatch()` has a tolerance. A coordinate can get a rounding error on its way through the
     // core, and an exact comparison would then stop the queue.
     return command.points.every(
-      ({ id, target }, index) =>
-        id === points[index].id && targetsMatch(target, points[index].target),
+      ({ id, target, zone }, index) =>
+        id === points[index].id &&
+        targetsMatch(target, points[index].target) &&
+        zonesMatch(zone, points[index].zone),
     );
   }
 }

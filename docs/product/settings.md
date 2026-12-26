@@ -478,6 +478,14 @@ code, and a backtrace. This also applies when the app continues after it. In rel
 backtrace has no line numbers. A panic before Updraft opens the log file is only in the system
 log.
 
+Errors and warnings of the frontend are in the log file, each on one line. This covers all
+`console.error()` and `console.warn()` messages, uncaught errors, and unhandled promise
+rejections, also those of libraries. Only the console messages of web workers, such as the
+workers of MapLibre, are not in the file. An error object has its stack trace. The names and
+positions in it belong to the minified code, so a source map of the same commit is necessary to
+find the place in the source code. There is no limit for errors that repeat. An error before
+the frontend starts its error handling, for example in a broken bundle, is not in the file.
+
 The page `/log-files` shows one row for each file, newest first, with the day, the date, and
 the size. The day and the date are in UTC, because a new file starts at 00:00 UTC. A note
 gives this time in local time.

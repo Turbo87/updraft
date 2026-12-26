@@ -606,8 +606,6 @@ export interface UpdraftClient {
    * works for the file that the app writes now. Rejects for a missing file.
    */
   shareLogFile(name: string): Promise<void>;
-  /** Writes the text of a map error to the log of the app. */
-  logMapError(message: string): Promise<void>;
   /**
    * Stops the platform session and ends the app.
    *

@@ -491,7 +491,7 @@ pub fn run() {
             replay::confirm_replay_clock,
             replay::stop_replay,
             ipc::subscribe,
-            ipc::log_map_error,
+            ipc::log_frontend_error,
             ipc::quit,
         ])
         .plugin(tauri_plugin_fs::init())

@@ -117,7 +117,15 @@
     'text-halo-width': 1.5,
     'text-opacity': TRAFFIC_OPACITY,
     'icon-halo-color': COLOR_SLATE_900,
-    'icon-halo-width': ['interpolate', ['linear'], ['zoom'], 4, 0, 8, ['case', IF_STALE, 0.5, 1.5]],
+    'icon-halo-width': [
+      'interpolate',
+      ['linear'],
+      ['zoom'],
+      6,
+      ['case', IF_STALE, 0.5, 0.75],
+      8,
+      ['case', IF_STALE, 0.5, 1.5],
+    ],
   };
 
   type Props = {

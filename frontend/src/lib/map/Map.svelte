@@ -22,6 +22,7 @@
   import { convertFileSrc } from '@tauri-apps/api/core';
   import { BackgroundLayer, GeoJSONSource, MapLibre } from 'svelte-maplibre-gl';
 
+  import { MIN_WAYPOINT_ZOOM } from '#lib/waypoints.js';
   import Airspace from './Airspace.svelte';
   import Arrivals from './Arrivals.svelte';
   import { getBasemapStyle } from './basemap-style';
@@ -52,6 +53,11 @@
 
   /** The smallest zoom of the camera. The task editor lowers it while it is open. */
   const MIN_ZOOM = 6;
+  /**
+   * The smallest zoom with an arrival subscription. The map shows the arrivals from
+   * `MIN_WAYPOINT_ZOOM` on, so the first ones have time to load when the pilot zooms in.
+   */
+  const MIN_ARRIVAL_ZOOM = MIN_WAYPOINT_ZOOM - 0.5;
   /** The credits stay on the map, because the About page reads them without the weather view. */
   const SATELLITE_ATTRIBUTION =
     'Satellite images contain <a href="https://view.eumetsat.int/">EUMETSAT</a> Meteosat data';
@@ -426,7 +432,7 @@
               showLandables={!arrivalsReady}
               {unlabeledPlaces}
             />
-            {#if client && map}
+            {#if client && map && mapState.zoom >= MIN_ARRIVAL_ZOOM}
               <Arrivals
                 {client}
                 {map}

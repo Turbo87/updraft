@@ -120,7 +120,9 @@ restart label fading or wait for collision placement. Their offset includes
 the spacing that variable-anchor placement adds from collision padding.
 Nearby arrival labels can overlap. Basemap label fading remains enabled.
 
-The map requests all landables in the viewport plus a 10% buffer on each side.
+From zoom 5.5, the map requests all landables in the viewport plus a 10% buffer
+on each side. It shows them from zoom 6, so they are usually ready when the
+pilot zooms in. Below zoom 5.5, Updraft calculates no arrivals for the map.
 The viewport of a request changes only when an edge of the map has moved by at
 least 5% of the map width or height. Follow mode moves the map in each frame,
 and the buffer covers these small movements.

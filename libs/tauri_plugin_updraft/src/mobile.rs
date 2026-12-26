@@ -117,7 +117,8 @@ impl<R: Runtime> UpdraftMobile<R> {
         Ok(result.name)
     }
 
-    /// Returns the names of the phone, of its GNSS receiver, and of its barometer.
+    /// Returns the names of the phone, of its GNSS receiver, and of its barometer, and its Android
+    /// version.
     ///
     /// This shows no prompt, so it can block the app start for a moment.
     ///

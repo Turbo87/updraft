@@ -2,6 +2,7 @@ use connectivity::NetworkState;
 use std::path::Path;
 use std::sync::Arc;
 use tauri::Manager;
+use tauri_plugin_updraft::PhoneInfo;
 use tokio::sync::watch;
 use tracing_appender::non_blocking::WorkerGuard;
 use tracing_appender::rolling::Rotation;
@@ -103,6 +104,35 @@ fn init_tracing<R: tauri::Runtime>(app: &tauri::AppHandle<R>) -> Option<WorkerGu
     }
 
     guard
+}
+
+/// Logs the version of the app, and on Android the model and the Android version of the phone.
+///
+/// Android can answer late, so the app start does not wait for the line.
+fn log_start<R: tauri::Runtime>(app: &tauri::AppHandle<R>) {
+    let version = app.package_info().version.to_string();
+    #[cfg(target_os = "android")]
+    {
+        use tauri_plugin_updraft::UpdraftMobileExt;
+
+        let app = app.clone();
+        tauri::async_runtime::spawn_blocking(move || {
+            let phone = app.updraft_mobile().phone_info();
+            let phone = phone.inspect_err(|error| {
+                tracing::warn!(%error, "Could not read the names of the phone for the log");
+            });
+            log_versions(&version, phone.ok().as_ref());
+        });
+    }
+    #[cfg(not(target_os = "android"))]
+    log_versions(&version, None);
+}
+
+fn log_versions(version: &str, phone: Option<&PhoneInfo>) {
+    let commit = option_env!("UPDRAFT_COMMIT");
+    let android = phone.map(|phone| &*phone.android_version);
+    let phone = phone.map(|phone| format!("{} {}", phone.manufacturer, phone.model));
+    tracing::info!(version, commit, phone, android, "Updraft started");
 }
 
 /// Asks the platform plugin for a foreground session, prompting for location
@@ -449,6 +479,7 @@ pub fn run() {
             if let Some(guard) = init_tracing(app.handle()) {
                 app.manage(guard);
             }
+            log_start(app.handle());
             let network = watch::Sender::new(NetworkState::Unknown);
             #[cfg(target_os = "android")]
             start_network_reports(app.handle().clone(), network.clone());
@@ -538,6 +569,34 @@ mod tests {
         app.run_iteration(|_, _| {});
 
         assert_eq!(assert_ok!(receiver.try_recv()), 0);
+    }
+
+    #[test]
+    #[tracing_test::traced_test]
+    fn the_start_line_has_the_versions_of_the_app_and_of_the_phone() {
+        let phone = PhoneInfo {
+            manufacturer: "samsung".to_owned(),
+            model: "SM-S911B".to_owned(),
+            android_version: "16".to_owned(),
+            gnss_receiver: None,
+            barometer: None,
+        };
+        log_versions("1.2.3", Some(&phone));
+        log_versions("1.2.3", None);
+
+        let commit = option_env!("UPDRAFT_COMMIT");
+        let commit = commit.map_or_else(String::new, |commit| format!(r#" commit="{commit}""#));
+        let app = format!(r#"Updraft started version="1.2.3"{commit}"#);
+        let with_phone = format!(r#"{app} phone="samsung SM-S911B" android="16""#);
+        logs_assert(|lines: &[&str]| {
+            let ends = [with_phone.as_str(), app.as_str()];
+            let matches = lines
+                .iter()
+                .zip(ends)
+                .filter(|(line, end)| line.ends_with(end));
+            let complete = lines.len() == ends.len() && matches.count() == ends.len();
+            complete.then_some(()).ok_or_else(|| format!("{lines:#?}"))
+        });
     }
 
     /// Lists for each type whether `$app` manages it. The key is the type without module paths.

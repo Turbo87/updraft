@@ -22,3 +22,33 @@ fn rejects_corrupt_and_non_square_tiles() {
     assert_err!(TerrainTile::decode(b"invalid webp"));
     assert_err!(TerrainTile::decode(&webp(2, 1, &[128; 6])));
 }
+
+#[test]
+fn half_size_averages_each_block_of_four_pixels() {
+    let meters = |meters: i32| {
+        let [_, _, high, low] = (meters + 32768).to_be_bytes();
+        [high, low, 0]
+    };
+    let rows = [
+        [0, 1, 100, 100],
+        [2, 3, 100, 100],
+        [-100, -100, 0, 0],
+        [-100, -100, 0, 1],
+    ];
+    let pixels: Vec<u8> = rows
+        .as_flattened()
+        .iter()
+        .flat_map(|&m| meters(m))
+        .collect();
+    let tile = assert_ok!(TerrainTile::decode(&webp(4, 4, &pixels)));
+    let half = assert_ok!(TerrainTile::decode(&assert_ok!(tile.half_size_webp())));
+    assert_eq!(half.size, 2);
+    let elevations = [(0, 0), (1, 0), (0, 1), (1, 1)].map(|(x, y)| half.elevation(x, y));
+    assert_eq!(elevations, [1.5, 100.0, -100.0, 0.25]);
+}
+
+#[test]
+fn half_size_rejects_an_odd_tile_size() {
+    let tile = assert_ok!(TerrainTile::decode(&webp(1, 1, &[128, 0, 0])));
+    assert_err!(tile.half_size_webp());
+}

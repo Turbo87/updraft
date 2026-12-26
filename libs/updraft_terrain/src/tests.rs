@@ -17,6 +17,7 @@ fn reuses_decoded_tiles() {
             tile_size: 1,
             min_zoom: 0,
             max_zoom: 0,
+            bounds: [-180.0, -85.0, 180.0, 85.0],
         }),
         attributions: Vec::new(),
     };

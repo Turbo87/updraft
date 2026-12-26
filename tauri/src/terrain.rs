@@ -12,7 +12,7 @@ use std::{
 use tauri::http::{Response, StatusCode, header};
 use tauri::ipc::Channel;
 use tauri::{AppHandle, Manager};
-use updraft_terrain::TerrainReader;
+use updraft_terrain::{TerrainReader, TerrainTile};
 
 pub mod commands;
 mod elevations;
@@ -64,6 +64,11 @@ enum TerrainSource {
 enum TerrainResource {
     Metadata(Result<Vec<u8>>),
     Tile {
+        reader: Arc<Mutex<TerrainReader>>,
+        coordinates: [u32; 3],
+    },
+    /// A tile with half of its width and height.
+    OverviewTile {
         reader: Arc<Mutex<TerrainReader>>,
         coordinates: [u32; 3],
     },
@@ -133,14 +138,27 @@ impl Terrain {
         if generation != self.generation {
             return Err(StatusCode::NOT_FOUND);
         }
-        if path == "metadata.json" {
-            return Ok(TerrainResource::Metadata(self.metadata()));
+        match path {
+            "metadata.json" => return Ok(TerrainResource::Metadata(self.metadata())),
+            "overview/metadata.json" => {
+                return Ok(TerrainResource::Metadata(self.overview_metadata()));
+            }
+            _ => {}
         }
+        let overview_path = path.strip_prefix("overview/");
+        let path = overview_path.unwrap_or(path);
         let coordinates = terrain_coordinates(path).ok_or(StatusCode::BAD_REQUEST)?;
         let reader = self.map_reader.clone();
-        Ok(TerrainResource::Tile {
-            reader,
-            coordinates,
+        Ok(if overview_path.is_some() {
+            TerrainResource::OverviewTile {
+                reader,
+                coordinates,
+            }
+        } else {
+            TerrainResource::Tile {
+                reader,
+                coordinates,
+            }
         })
     }
 
@@ -306,6 +324,30 @@ impl Terrain {
         }
         Ok(serde_json::to_vec(&metadata)?)
     }
+
+    /// Describes the tiles that show the relief below the lowest zoom level of the files.
+    ///
+    /// The map draws the tiles of the lowest level at a quarter of their usual size, so it uses
+    /// them for two more zoom levels.
+    fn overview_metadata(&self) -> Result<Vec<u8>> {
+        let generation = self.generation;
+        let tiles =
+            format!("updraft://localhost/terrain/{generation}/overview/{{z}}/{{x}}/{{y}}.webp");
+        let mut metadata = serde_json::json!({
+            "tilejson": "3.0.0",
+            "tiles": [tiles],
+            "encoding": "terrarium",
+        });
+        if let Some(coverage) = lock_reader(&self.reader).metadata().coverage {
+            metadata["tileSize"] = (coverage.tile_size / 4).into();
+            metadata["minzoom"] = coverage.min_zoom.into();
+            metadata["maxzoom"] = coverage.min_zoom.into();
+            // A map of a continent has hundreds of these tiles. Without the bounds, MapLibre
+            // would request all of them, also where no file is installed.
+            metadata["bounds"] = coverage.bounds.to_vec().into();
+        }
+        Ok(serde_json::to_vec(&metadata)?)
+    }
 }
 
 /// Opens a file in both readers.
@@ -356,17 +398,27 @@ fn resource_response(
     resource: Result<TerrainResource, StatusCode>,
     path: &str,
 ) -> Response<Vec<u8>> {
+    // MapLibre updates the complete source after each 404. This is too slow for the many tiles
+    // of the overview, so their status is 204.
+    let missing = match resource {
+        Ok(TerrainResource::OverviewTile { .. }) => StatusCode::NO_CONTENT,
+        _ => StatusCode::NOT_FOUND,
+    };
     let (content_type, result) = match resource {
         Ok(TerrainResource::Metadata(metadata)) => ("application/json", metadata.map(Some)),
         Ok(TerrainResource::Tile {
             reader,
             coordinates: [z, x, y],
         }) => ("image/webp", lock_reader(&reader).tile(z, x, y)),
+        Ok(TerrainResource::OverviewTile {
+            reader,
+            coordinates,
+        }) => ("image/webp", overview_tile(&reader, coordinates)),
         Err(status) => return error_response(status),
     };
     let (status, body) = match result {
         Ok(Some(data)) => (StatusCode::OK, data),
-        Ok(None) => (StatusCode::NOT_FOUND, Vec::new()),
+        Ok(None) => (missing, Vec::new()),
         Err(error) => {
             tracing::warn!(?error, path, "Could not read offline terrain resource");
             (StatusCode::INTERNAL_SERVER_ERROR, Vec::new())
@@ -378,6 +430,13 @@ fn resource_response(
         .header(header::CACHE_CONTROL, "no-store")
         .body(body)
         .expect("the fixed terrain response should be valid")
+}
+
+fn overview_tile(reader: &Mutex<TerrainReader>, [z, x, y]: [u32; 3]) -> Result<Option<Vec<u8>>> {
+    // The lock ends here, so the calculation does not delay other tile reads.
+    let tile = lock_reader(reader).tile(z, x, y)?;
+    tile.map(|tile| TerrainTile::decode(&tile)?.half_size_webp())
+        .transpose()
 }
 
 fn error_response(status: StatusCode) -> Response<Vec<u8>> {

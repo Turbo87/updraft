@@ -22,6 +22,10 @@ const TILE_METADATA_QUERY: &str = "
            (SELECT min(zoom_level) FROM tiles), (SELECT max(zoom_level) FROM tiles)
     FROM tiles LIMIT 1";
 
+const TILE_RANGE_QUERY: &str = "
+    SELECT min(tile_column), max(tile_column), min(tile_row), max(tile_row)
+    FROM tiles WHERE zoom_level = ?1";
+
 /// Selected terrain files and their decoded tile cache.
 ///
 /// Files are read in lexical source-name order. Source changes invalidate the
@@ -32,19 +36,24 @@ pub struct TerrainReader {
     decoded: Cache<(u32, u32, u32), Option<Arc<TerrainTile>>>,
 }
 
-/// Validated tile dimensions, zoom limits, and attribution from selected files.
-#[derive(Debug, Default, PartialEq, Eq)]
+/// Validated tile coverage and attribution from selected files.
+#[derive(Debug, Default, PartialEq)]
 pub struct TerrainMetadata {
     pub coverage: Option<TerrainCoverage>,
     pub attributions: Vec<String>,
 }
 
-/// The common square tile size and combined inclusive zoom range.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+/// The square tile size, the inclusive zoom range, and the bounds of one or more files.
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct TerrainCoverage {
     pub tile_size: usize,
     pub min_zoom: u32,
     pub max_zoom: u32,
+    /// The west, south, east, and north limits in degrees.
+    ///
+    /// They enclose the tiles of the lowest zoom level of each file. Parts of this area can have
+    /// no data.
+    pub bounds: [f64; 4],
 }
 
 #[derive(Debug)]
@@ -107,6 +116,11 @@ impl TerrainReader {
                 let combined = combined.get_or_insert(coverage);
                 combined.min_zoom = combined.min_zoom.min(coverage.min_zoom);
                 combined.max_zoom = combined.max_zoom.max(coverage.max_zoom);
+                let [west, south, east, north] = &mut combined.bounds;
+                *west = west.min(coverage.bounds[0]);
+                *south = south.min(coverage.bounds[1]);
+                *east = east.max(coverage.bounds[2]);
+                *north = north.max(coverage.bounds[3]);
             }
             for value in &file.attributions {
                 if !attributions.contains(value) {
@@ -270,6 +284,7 @@ fn open_terrain(path: &Path, tile_size: Option<usize>) -> Result<TerrainFile> {
             tile_size: width,
             min_zoom,
             max_zoom,
+            bounds: tile_bounds(&connection, min_zoom)?,
         })
     } else {
         None
@@ -289,6 +304,24 @@ fn open_terrain(path: &Path, tile_size: Option<usize>) -> Result<TerrainFile> {
         coverage,
         attributions,
     })
+}
+
+/// Returns the west, south, east, and north limits of all tiles of a zoom level in degrees.
+fn tile_bounds(connection: &Connection, zoom: u32) -> Result<[f64; 4]> {
+    let [min_column, max_column, min_row, max_row]: [u32; 4] =
+        connection.query_row(TILE_RANGE_QUERY, [zoom], |row| {
+            Ok([row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?])
+        })?;
+    let count = f64::from(1_u32 << zoom);
+    let longitude = |column: f64| column / count * 360.0 - 180.0;
+    // TMS rows start in the south.
+    let latitude = |row: f64| (PI * (2.0 * row / count - 1.0)).sinh().atan().to_degrees();
+    Ok([
+        longitude(f64::from(min_column)),
+        latitude(f64::from(min_row)),
+        longitude(f64::from(max_column) + 1.0),
+        latitude(f64::from(max_row) + 1.0),
+    ])
 }
 
 #[cfg(test)]

@@ -1,5 +1,5 @@
 use anyhow::{Context, Result, ensure};
-use image_webp::WebPDecoder;
+use image_webp::{ColorType, WebPDecoder, WebPEncoder};
 use std::io::Cursor;
 
 /// A decoded square Terrarium tile with elevations relative to mean sea level.
@@ -45,9 +45,38 @@ impl TerrainTile {
     /// Panics if the pixel offset exceeds the decoded buffer. Both coordinates
     /// must be below `size`, and the buffer must retain its decoded layout.
     pub fn elevation(&self, x: u32, y: u32) -> f64 {
+        f64::from(self.terrarium(x, y)) / 256.0 - 32768.0
+    }
+
+    /// Returns the Terrarium value of a pixel, in units of 1/256 m above -32768 m.
+    fn terrarium(&self, x: u32, y: u32) -> u32 {
         let index = (y as usize * self.size as usize + x as usize) * self.channels;
         let rgb = &self.pixels[index..index + 3];
-        f64::from(rgb[0]) * 256.0 + f64::from(rgb[1]) + f64::from(rgb[2]) / 256.0 - 32768.0
+        u32::from_be_bytes([0, rgb[0], rgb[1], rgb[2]])
+    }
+
+    /// Encodes the tile with half of its width and height as a lossless Terrarium WebP image.
+    ///
+    /// Each pixel has the average elevation of a block of 2 × 2 pixels.
+    ///
+    /// Returns an error if the tile size is odd or the encoder fails.
+    pub fn half_size_webp(&self) -> Result<Vec<u8>> {
+        ensure!(
+            self.size.is_multiple_of(2),
+            "Terrain tiles must have an even size"
+        );
+        let half = self.size / 2;
+        let mut pixels = Vec::with_capacity(half as usize * half as usize * 3);
+        for y in (0..self.size).step_by(2) {
+            for x in (0..self.size).step_by(2) {
+                let block = [(x, y), (x + 1, y), (x, y + 1), (x + 1, y + 1)];
+                let sum: u32 = block.into_iter().map(|(x, y)| self.terrarium(x, y)).sum();
+                pixels.extend_from_slice(&(sum / 4).to_be_bytes()[1..]);
+            }
+        }
+        let mut webp = Vec::new();
+        WebPEncoder::new(&mut webp).encode(&pixels, half, half, ColorType::Rgb8)?;
+        Ok(webp)
     }
 }
 

@@ -149,6 +149,8 @@ fn rejects_invalid_requests() {
         "0/7/0/0/0.webp",
         "0/a/0/0.webp",
         "0/7/0/0.pbf",
+        "0/overview/7/128/0.webp",
+        "0/overview",
     ] {
         assert_eq!(
             terrain.resource_response(path).status(),
@@ -527,7 +529,13 @@ fn serves_only_the_requested_terrain_generation() {
     write_terrain(&path, &[(7, 66, 87, &tile)]);
     let mut terrain = assert_ok!(Terrain::load(directory.path()));
     terrain.generation = 7;
-    for path in ["0/metadata.json", "0/7/66/40.webp", "8/metadata.json"] {
+    for path in [
+        "0/metadata.json",
+        "0/7/66/40.webp",
+        "0/overview/metadata.json",
+        "0/overview/7/66/40.webp",
+        "8/metadata.json",
+    ] {
         let response = terrain.resource_response(path);
         assert_eq!(response.status(), StatusCode::NOT_FOUND);
         assert!(response.body().is_empty());
@@ -1219,6 +1227,57 @@ fn blocked_map_read_does_not_delay_elevation_lookups() {
     drop(blocked);
     let response = assert_ok!(tauri::async_runtime::block_on(request));
     assert_eq!(response.body(), &tile);
+}
+
+#[test]
+fn overview_has_half_size_tiles_of_the_lowest_level() {
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path().join("enroute/Europe/a.terrain");
+    fs::create_dir_all(path.parent().unwrap()).unwrap();
+    // The size in the header gives the tile size of the metadata.
+    write_terrain(&path, &[(7, 66, 87, &webp_header(256, 256))]);
+    let terrain = assert_ok!(Terrain::load(directory.path()));
+    let connection = assert_ok!(Connection::open(&path));
+    assert_ok!(connection.execute("UPDATE tiles SET tile_data = ?1", [elevation_webp(100)]));
+
+    let response = terrain.resource_response("0/overview/metadata.json");
+    assert_eq!(response.status(), StatusCode::OK);
+    let mut metadata: serde_json::Value = serde_json::from_slice(response.body()).unwrap();
+    // The last digits of the latitudes depend on the platform, so they are not in the snapshot.
+    let bounds = metadata.as_object_mut().unwrap().remove("bounds");
+    let coverage = assert_some!(lock_reader(&terrain.reader).metadata().coverage);
+    assert_some_eq!(bounds, serde_json::json!(coverage.bounds));
+    insta::assert_json_snapshot!(metadata, @r#"
+    {
+      "encoding": "terrarium",
+      "maxzoom": 7,
+      "minzoom": 7,
+      "tileSize": 64,
+      "tilejson": "3.0.0",
+      "tiles": [
+        "updraft://localhost/terrain/0/overview/{z}/{x}/{y}.webp"
+      ]
+    }
+    "#);
+
+    let response = terrain.resource_response("0/overview/7/66/40.webp");
+    assert_eq!(response.status(), StatusCode::OK);
+    assert_eq!(response.headers()[header::CONTENT_TYPE], "image/webp");
+    let tile = assert_ok!(updraft_terrain::TerrainTile::decode(response.body()));
+    assert_eq!((tile.size, tile.elevation(0, 0)), (1, 100.0));
+
+    let response = terrain.resource_response("0/overview/7/66/41.webp");
+    assert_eq!(response.status(), StatusCode::NO_CONTENT);
+    assert!(response.body().is_empty());
+}
+
+#[test]
+fn broken_overview_tile_is_an_error() {
+    let directory = tempfile::tempdir().unwrap();
+    let terrain = terrain_at_100_meters(directory.path());
+    replace_tile(directory.path(), b"broken");
+    let response = terrain.resource_response("0/overview/0/0/0.webp");
+    assert_eq!(response.status(), StatusCode::INTERNAL_SERVER_ERROR);
 }
 
 #[test]

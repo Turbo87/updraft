@@ -1,0 +1,15 @@
+---
+source: libs/updraft_audio_vario/tests/tone.rs
+expression: table
+---
+climb in m/s  pitch in Hz  beeps in 10 s  first beep in ms
+       -8.00          200              1             10000
+       -5.00          200              1             10000
+       -2.50          350              1             10000
+        0.00          500              1             10000
+        0.10          520              1             10000
+        0.11          522             22               256
+        1.00          700             28               205
+        2.50         1000             39               156
+        5.00         1500             56               115
+        8.00         1500             56               115

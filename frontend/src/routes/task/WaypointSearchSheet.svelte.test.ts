@@ -1,6 +1,4 @@
 import type { ComponentProps } from 'svelte';
-import type { TaskPoint } from '#lib/protocol/generated/TaskPoint.js';
-import type { WaypointFeature } from '#lib/waypoints.js';
 
 import { expect, it, vi } from 'vitest';
 import { render } from 'vitest-browser-svelte';
@@ -8,26 +6,21 @@ import { page, userEvent } from 'vitest/browser';
 
 import '../../app.css';
 
-import { WAYPOINT_KIND } from '#lib/waypoints.js';
-import { AACHEN, MARBURG, PADERBORN, taskFixture } from './task.fixture';
+import {
+  AACHEN,
+  FREE_POINT,
+  MARBURG,
+  PADERBORN,
+  taskFixture,
+  waypointFeature,
+} from './task.fixture';
 import WaypointSearchSheet from './WaypointSearchSheet.svelte';
 
 const sheet = page.getByRole('region');
 const field = sheet.getByRole('searchbox', { name: 'Find a waypoint' });
 const results = sheet.getByRole('listitem');
 
-type Target = TaskPoint['target'] & { type: 'waypoint' };
-function waypoint({ name, latitudeDegrees, longitudeDegrees }: Target): WaypointFeature {
-  let kind = WAYPOINT_KIND.GLIDING_AIRFIELD;
-  let rest = { sourceName: 'local.cup', kind, elevationMeters: 190, frequency: '', notes: '' };
-  return {
-    type: 'Feature',
-    geometry: { type: 'Point', coordinates: [longitudeDegrees, latitudeDegrees] },
-    properties: { id: name, name, ...rest },
-  };
-}
-
-const WAYPOINTS = [AACHEN, MARBURG, PADERBORN].map(waypoint);
+const WAYPOINTS = [AACHEN, MARBURG, PADERBORN].map(waypointFeature);
 
 async function renderSearch(props: Partial<ComponentProps<typeof WaypointSearchSheet>> = {}) {
   let onPick = vi.fn<ComponentProps<typeof WaypointSearchSheet>['onPick']>();
@@ -104,7 +97,7 @@ it('measures from the replaced point and disables this point and its neighbors',
   let { onPick } = await renderSearch({
     taskEditor,
     replaced: taskEditor.points[1],
-    waypoints: [...WAYPOINTS, waypoint(near)],
+    waypoints: [...WAYPOINTS, waypointFeature(near)],
   });
 
   await expect
@@ -148,7 +141,7 @@ it('sorts by name without a task and a position', async () => {
 
 it('shows the first 50 waypoints and returns to the top after an input', async () => {
   let waypoints = Array.from({ length: 60 }, (_, index) =>
-    waypoint({ ...AACHEN, name: `Point ${index + 10}` }),
+    waypointFeature({ ...AACHEN, name: `Point ${index + 10}` }),
   );
   await renderSearch({ waypoints });
 
@@ -172,4 +165,14 @@ it('tells why it has no waypoints', async () => {
   await expect.element(sheet.getByRole('alert')).toHaveTextContent('Could not load waypoints.');
   await sheet.getByRole('button', { name: 'Retry' }).click();
   expect(onRetry).toHaveBeenCalledOnce();
+});
+
+it('measures from a free point', async () => {
+  let { taskEditor } = taskFixture([AACHEN, FREE_POINT]);
+  let { rerender } = await renderSearch({ taskEditor });
+  await expect.element(sheet.getByText('Distances from Free point')).toBeVisible();
+  await expect.element(results.nth(0)).toHaveTextContent('Marburg Schönstadt 17 km · 143°');
+
+  await rerender({ replaced: taskEditor.points[1] });
+  await expect.element(sheet.getByRole('heading')).toHaveTextContent('Replace Free point');
 });

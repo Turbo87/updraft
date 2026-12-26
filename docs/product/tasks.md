@@ -93,6 +93,11 @@ finish. The mark "Next" shows the navigation target of the task, also while the 
 target is another one. The rows of the start and the finish show the UTC at which Updraft detected
 them.
 
+A free point has the name "Free point" in the list, in the details, in the bar of a drag, and in a
+preview. With the name, they show its distance and its true direction from the nearest waypoint of all
+enabled files, for example "6.3 km · 190° from Altenkirchen". Without waypoints, and while they load, its
+coordinates show instead.
+
 In a task with at least two points, each row has a handle. A drag of the handle changes the order at
 once, without a hold. The roles, the distances, and the route on the map follow the drag, and the drop
 changes the task. A drop at the old place has no effect. Each point can go to each place, also when
@@ -144,7 +149,7 @@ While the editor is open, the map shows these labels of the task. The Flight Vie
 - **Circle:** each point has a circle with its role, as in the list. Points share one circle when their
   circles would hide each other, for example "S/F" for the start and the finish of a closed task. The map
   zoom decides this, so near points get their own circles when the pilot zooms in.
-- **Name:** the name of the waypoint is next to the circle.
+- **Name:** the name of the waypoint is next to the circle. A [free point](#points) has only the circle.
 - **Leg:** the length of each leg and its part of the total distance are in the middle of the leg, for
   example "185 km · 39 %". The sheet can hide the list, and the map then still shows these values.
 - **Dot:** a dot in the middle of the leg [inserts a point](#insert-on-the-map).

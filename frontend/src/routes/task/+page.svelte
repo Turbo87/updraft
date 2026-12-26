@@ -581,6 +581,7 @@
     {id}
     {y}
     problem={problem && snapProblemText(problem)}
+    waypoints={shownWaypoints}
     {covered}
     distanceUnit={settings.current.units.distance}
   />
@@ -605,6 +606,8 @@
     point={selected}
     {task}
     {taskEditor}
+    waypoints={shownWaypoints}
+    distanceUnit={settings.current.units.distance}
     isTaskTarget={navigation.current?.target.type === 'task'}
     {onSave}
     {saving}
@@ -620,6 +623,7 @@
     point={previewed}
     {task}
     {taskEditor}
+    waypoints={shownWaypoints}
     distanceUnit={settings.current.units.distance}
     bind:size
     onCoveredArea={setCoveredArea}
@@ -632,6 +636,7 @@
   <TaskSheet
     {task}
     {taskEditor}
+    waypoints={shownWaypoints}
     distanceUnit={settings.current.units.distance}
     replaying={replay.current !== null}
     {onSave}

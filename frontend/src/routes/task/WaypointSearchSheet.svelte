@@ -23,13 +23,13 @@ that the on-screen keyboard opens with the page.
   import { routeCoordinates } from '#lib/map/task-route.js';
   import MapSheet from '#lib/MapSheet.svelte';
   import { areAtSamePlace, waypointTarget } from '#lib/navigation-target.js';
-  import { navigationLabel } from '#lib/navigation.js';
   import { m } from '#lib/paraglide/messages.js';
   import SheetHeader from '#lib/SheetHeader.svelte';
   import { pointRole } from '#lib/task/points.js';
   import TextField from '#lib/TextField.svelte';
   import { formatBearing, formatDistance } from '#lib/units.js';
   import WaypointSymbol from '#lib/WaypointSymbol.svelte';
+  import { pointName } from './free-point';
   import { findWaypoints, sortedWaypoints } from './waypoint-search';
   import WaypointFailure from './WaypointFailure.svelte';
 
@@ -104,13 +104,11 @@ that the on-screen keyboard opens with the page.
   });
 
   const title = $derived(
-    replaced
-      ? m.task_replace_point({ name: navigationLabel({ target: replaced.target }) })
-      : m.task_add_by_name(),
+    replaced ? m.task_replace_point({ name: pointName(replaced) }) : m.task_add_by_name(),
   );
   const distanceNote = $derived.by(() => {
     if (replaced) return m.task_search_from_point();
-    if (from) return m.task_search_from({ name: navigationLabel({ target: from.target }) });
+    if (from) return m.task_search_from({ name: pointName(from) });
     return start && m.task_search_from_glider();
   });
   /** Tells why the list has no rows. The error of a failure is not a part of this text. */

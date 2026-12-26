@@ -9,19 +9,21 @@ after the sheet opens. The second tap of a double tap on a row of the list then 
 
 <script lang="ts">
   import type { ComponentProps } from 'svelte';
+  import type { DistanceUnit } from '#lib/protocol/generated/DistanceUnit.js';
   import type { PublishedTask } from '#lib/protocol/generated/PublishedTask.js';
   import type { TaskPoint } from '#lib/protocol/generated/TaskPoint.js';
   import type { SheetSize } from '#lib/sheet-sizes.js';
   import type { TaskEditor } from '#lib/stores/task-editor.svelte.js';
+  import type { WaypointFeature } from '#lib/waypoints.js';
 
   import Button from '#lib/Button.svelte';
   import IconButton from '#lib/IconButton.svelte';
   import MapSheet from '#lib/MapSheet.svelte';
-  import { navigationLabel } from '#lib/navigation.js';
   import { m } from '#lib/paraglide/messages.js';
   import SheetHeader from '#lib/SheetHeader.svelte';
   import { pointRole, pointSymbol } from '#lib/task/points.js';
   import FailureNotice from './FailureNotice.svelte';
+  import { freePointPlace, pointName } from './free-point';
   import HistoryButtons from './HistoryButtons.svelte';
   import NextMark from './NextMark.svelte';
   import PointBadge from './PointBadge.svelte';
@@ -33,6 +35,9 @@ after the sheet opens. The second tap of a double tap on a row of the list then 
     task: PublishedTask;
     /** Has the points with the changes that the core has not published yet. */
     taskEditor: TaskEditor;
+    /** The waypoints that tell where a free point is. */
+    waypoints: WaypointFeature[];
+    distanceUnit: DistanceUnit;
     /** Whether the task is the primary navigation target. */
     isTaskTarget: boolean;
     /** See `FailureNotice`. */
@@ -55,6 +60,8 @@ after the sheet opens. The second tap of a double tap on a row of the list then 
     point,
     task,
     taskEditor,
+    waypoints,
+    distanceUnit,
     isTaskTarget,
     onSave,
     saving,
@@ -72,6 +79,7 @@ after the sheet opens. The second tap of a double tap on a row of the list then 
 
   const count = $derived(taskEditor.points.length);
   const index = $derived(taskEditor.points.findIndex(({ id }) => id === point.id));
+  const place = $derived(freePointPlace(point, waypoints, distanceUnit));
   const isNext = $derived(point.id === task.target);
 
   function tap(action: () => void) {
@@ -85,7 +93,8 @@ after the sheet opens. The second tap of a double tap on a row of the list then 
       <PointBadge {index} {count} />
       <div class="identity">
         <span class="sr-only">{pointRole(index, count)}</span>
-        <h1>{navigationLabel({ target: point.target })}</h1>
+        <h1>{pointName(point)}</h1>
+        {#if place}<p>{place}</p>{/if}
         <p>
           {#if isNext}<NextMark /> ·{/if}
           {m.task_cylinder({ radius: '500\u00a0m' })}

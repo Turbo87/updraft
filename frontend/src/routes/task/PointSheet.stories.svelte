@@ -1,9 +1,17 @@
 <script module lang="ts">
   import type { ComponentProps } from 'svelte';
+  import type { NavigationTarget } from '#lib/protocol/generated/NavigationTarget.js';
 
   import preview from '../../../.storybook/preview';
   import PointSheet from './PointSheet.svelte';
-  import { AACHEN, MARBURG, PADERBORN, taskFixture } from './task.fixture';
+  import {
+    AACHEN,
+    FREE_POINT,
+    MARBURG,
+    PADERBORN,
+    taskFixture,
+    waypointFeature,
+  } from './task.fixture';
 
   const { Story } = preview.meta({
     title: 'Components/PointSheet',
@@ -11,6 +19,8 @@
     render: template,
     args: {
       ...pointProps(1),
+      waypoints: [AACHEN, MARBURG, PADERBORN].map(waypointFeature),
+      distanceUnit: 'km',
       isTaskTarget: true,
       size: 'half',
       onCoveredArea: () => {},
@@ -21,9 +31,8 @@
   });
 
   /** Returns the properties for a point of a task that flies to its second point. */
-  function pointProps(index: number, name = 'Marburg Schönstadt') {
-    let targets = [AACHEN, { ...MARBURG, name }, PADERBORN, AACHEN];
-    let { task, taskEditor } = taskFixture(targets);
+  function pointProps(index: number, second: NavigationTarget = MARBURG) {
+    let { task, taskEditor } = taskFixture([AACHEN, second, PADERBORN, AACHEN]);
     return { point: taskEditor.points[index], task, taskEditor };
   }
 </script>
@@ -34,7 +43,11 @@
 
 <Story name="Next point" />
 <Story name="Start" args={pointProps(0)} />
-<Story name="Long name" args={pointProps(1, 'Donaueschingen-Villingen Segelfluggelände')} />
+<Story
+  name="Long name"
+  args={pointProps(1, { ...MARBURG, name: 'Donaueschingen-Villingen Segelfluggelände' })}
+/>
+<Story name="Free point" args={pointProps(1, FREE_POINT)} />
 <Story name="Failed save" args={{ onSave: () => {} }} />
 
 <style>

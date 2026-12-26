@@ -4,13 +4,21 @@ import { render } from 'vitest-browser-svelte';
 import '../../app.css';
 
 import DragBar from './DragBar.svelte';
-import { AACHEN, MARBURG, PADERBORN, taskFixture } from './task.fixture';
+import {
+  AACHEN,
+  FREE_POINT,
+  MARBURG,
+  PADERBORN,
+  taskFixture,
+  waypointFeature,
+} from './task.fixture';
 
 const POINTS = taskFixture([AACHEN, MARBURG, PADERBORN]).taskEditor.points;
 
 function barProps(id: number, points = POINTS) {
   let covered = { bottom: 100, left: 0 };
-  return { points, id, y: 400, problem: null, covered, distanceUnit: 'km' as const };
+  let waypoints = [AACHEN, MARBURG, PADERBORN].map(waypointFeature);
+  return { points, id, y: 400, problem: null, waypoints, covered, distanceUnit: 'km' as const };
 }
 
 function bar() {
@@ -38,9 +46,15 @@ it('shows the name, the legs beside the point, and the total distance', async ()
   expect(texts()).toEqual(['S Aachen Merzbrück']);
 });
 
+it('shows where a free point is', async () => {
+  let { points } = taskFixture([AACHEN, FREE_POINT]).taskEditor;
+  await render(DragBar, barProps(1, points));
+  expect(texts()[0]).toBe('F Free point 17 km · 323° from Marburg Schönstadt');
+});
+
 it('shows a problem instead of the name', async () => {
-  await render(DragBar, { ...barProps(1), problem: 'No waypoint here' });
-  expect(texts()[0]).toBe('1 No waypoint here');
+  await render(DragBar, { ...barProps(1), problem: 'The next point is here' });
+  expect(texts()[0]).toBe('1 The next point is here');
 });
 
 it('goes to the bottom only while the point is near the top', async () => {

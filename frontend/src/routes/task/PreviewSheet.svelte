@@ -12,16 +12,17 @@ It replaces `TaskSheet` while the preview shows. The list has the new point, but
   import type { PublishedTask } from '#lib/protocol/generated/PublishedTask.js';
   import type { SheetSize } from '#lib/sheet-sizes.js';
   import type { TaskEditor } from '#lib/stores/task-editor.svelte.js';
+  import type { WaypointFeature } from '#lib/waypoints.js';
   import type { PreviewedPoint } from './insertion-preview.svelte';
 
   import Button from '#lib/Button.svelte';
   import MapSheet from '#lib/MapSheet.svelte';
-  import { navigationLabel } from '#lib/navigation.js';
   import { m } from '#lib/paraglide/messages.js';
   import SheetHeader from '#lib/SheetHeader.svelte';
   import { taskLegs, totalDistance } from '#lib/task/legs.js';
   import { pointSymbol } from '#lib/task/points.js';
   import { formatDistance } from '#lib/units.js';
+  import { freePointPlace, pointName } from './free-point';
   import PointBadge from './PointBadge.svelte';
   import PointList from './PointList.svelte';
 
@@ -31,6 +32,8 @@ It replaces `TaskSheet` while the preview shows. The list has the new point, but
     task: PublishedTask;
     /** Has the points with the new one. */
     taskEditor: TaskEditor;
+    /** The waypoints that tell where a free point is. */
+    waypoints: WaypointFeature[];
     distanceUnit: DistanceUnit;
     size: SheetSize;
     /** Receives the screen area that the sheet covers. See `MapSheet`. */
@@ -46,6 +49,7 @@ It replaces `TaskSheet` while the preview shows. The list has the new point, but
     point,
     task,
     taskEditor,
+    waypoints,
     distanceUnit,
     size = $bindable(),
     onCoveredArea,
@@ -57,7 +61,8 @@ It replaces `TaskSheet` while the preview shows. The list has the new point, but
 
   const points = $derived(taskEditor.points);
   const legs = $derived(taskLegs(points));
-  const place = $derived.by(() => {
+  const place = $derived(freePointPlace(points[point.index], waypoints, distanceUnit));
+  const leg = $derived.by(() => {
     let [previous, next] = [point.index - 1, point.index + 1].map((index) =>
       pointSymbol(index, points.length),
     );
@@ -74,8 +79,9 @@ It replaces `TaskSheet` while the preview shows. The list has the new point, but
     <SheetHeader {compact} closeLabel={m.cancel()} onClose={onCancel}>
       <PointBadge index={point.index} count={points.length} marked />
       <div class="identity">
-        <h1>{navigationLabel({ target: points[point.index].target })}</h1>
-        <p>{place} · <b>+{distance(point.detourMeters)}</b> · {distance(totalDistance(legs))}</p>
+        <h1>{pointName(points[point.index])}</h1>
+        {#if place}<p class="free-place">{place}</p>{/if}
+        <p>{leg} · <b>+{distance(point.detourMeters)}</b> · {distance(totalDistance(legs))}</p>
       </div>
     </SheetHeader>
   {/snippet}
@@ -93,7 +99,7 @@ It replaces `TaskSheet` while the preview shows. The list has the new point, but
     </div>
   {/snippet}
 
-  <PointList {taskEditor} {legs} {task} {distanceUnit} {onSelect} markedId={point.id} />
+  <PointList {taskEditor} {legs} {task} {waypoints} {distanceUnit} {onSelect} markedId={point.id} />
 </MapSheet>
 
 <style>
@@ -109,11 +115,15 @@ It replaces `TaskSheet` while the preview shows. The list has the new point, but
   }
 
   /* A longer name does not change the height of the sheet, so that the buttons stay in place. */
-  h1 {
+  h1,
+  .free-place {
     overflow: hidden;
-    font: var(--text-row-label);
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+
+  h1 {
+    font: var(--text-row-label);
   }
 
   p {

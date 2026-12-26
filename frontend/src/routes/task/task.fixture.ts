@@ -1,12 +1,21 @@
+import type { NavigationTarget } from '#lib/protocol/generated/NavigationTarget.js';
 import type { PublishedTask } from '#lib/protocol/generated/PublishedTask.js';
 import type { TaskPoint } from '#lib/protocol/generated/TaskPoint.js';
+import type { WaypointFeature } from '#lib/waypoints.js';
 
 import { NavigationStore } from '#lib/stores/navigation.svelte.js';
 import { TaskEditor } from '#lib/stores/task-editor.svelte.js';
+import { WAYPOINT_KIND } from '#lib/waypoints.js';
 
 export const AACHEN = taskPoint('Aachen Merzbrück', 50.823, 6.186);
 export const MARBURG = taskPoint('Marburg Schönstadt', 50.878, 8.817);
 export const PADERBORN = taskPoint('Paderborn Haxterberg', 51.688, 8.774);
+/** A free point 17 km north-west of `MARBURG`. */
+export const FREE_POINT = {
+  type: 'mapPosition',
+  latitudeDegrees: 51,
+  longitudeDegrees: 8.67,
+} as const;
 
 function taskPoint(name: string, latitudeDegrees: number, longitudeDegrees: number) {
   return {
@@ -16,6 +25,24 @@ function taskPoint(name: string, latitudeDegrees: number, longitudeDegrees: numb
     longitudeDegrees,
     elevationMeters: 190,
   } as const;
+}
+
+/** Returns a waypoint of a file with the name and the position of a target. */
+export function waypointFeature({
+  name,
+  latitudeDegrees,
+  longitudeDegrees,
+}: Pick<
+  NavigationTarget & { type: 'waypoint' },
+  'name' | 'latitudeDegrees' | 'longitudeDegrees'
+>): WaypointFeature {
+  let kind = WAYPOINT_KIND.GLIDING_AIRFIELD;
+  let rest = { sourceName: 'local.cup', kind, elevationMeters: 190, frequency: '', notes: '' };
+  return {
+    type: 'Feature',
+    geometry: { type: 'Point', coordinates: [longitudeDegrees, latitudeDegrees] },
+    properties: { id: name, name, ...rest },
+  };
 }
 
 /**

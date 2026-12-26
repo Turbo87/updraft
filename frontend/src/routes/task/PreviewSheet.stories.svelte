@@ -1,10 +1,20 @@
 <script module lang="ts">
   import type { ComponentProps } from 'svelte';
+  import type { NavigationTarget } from '#lib/protocol/generated/NavigationTarget.js';
 
   import preview from '../../../.storybook/preview';
   import { InsertionPreview } from './insertion-preview.svelte';
   import PreviewSheet from './PreviewSheet.svelte';
-  import { AACHEN, MARBURG, PADERBORN, taskFixture } from './task.fixture';
+  import {
+    AACHEN,
+    FREE_POINT,
+    MARBURG,
+    PADERBORN,
+    taskFixture,
+    waypointFeature,
+  } from './task.fixture';
+
+  const KORBACH = { ...AACHEN, name: 'Korbach', latitudeDegrees: 51.3, longitudeDegrees: 8.9 };
 
   const { Story } = preview.meta({
     title: 'Components/PreviewSheet',
@@ -12,6 +22,7 @@
     render: template,
     args: {
       ...previewProps([AACHEN, MARBURG, PADERBORN, AACHEN]),
+      waypoints: [AACHEN, MARBURG, PADERBORN].map(waypointFeature),
       distanceUnit: 'km',
       size: 'half',
       onCoveredArea: () => {},
@@ -22,14 +33,14 @@
     },
   });
 
-  /** Returns the properties for a new point near Marburg and Paderborn. */
+  /** Returns the properties for a new point, which is near Marburg and Paderborn by default. */
   function previewProps(
     targets: Parameters<typeof taskFixture>[0],
-    name = 'Korbach',
+    target: NavigationTarget = KORBACH,
   ): Pick<ComponentProps<typeof PreviewSheet>, 'point' | 'task' | 'taskEditor'> {
     let { task, taskEditor } = taskFixture(targets);
     let insertion = new InsertionPreview(taskEditor);
-    insertion.show({ ...AACHEN, name, latitudeDegrees: 51.3, longitudeDegrees: 8.9 });
+    insertion.show(target);
     return { point: insertion.current!, task, taskEditor };
   }
 </script>
@@ -42,8 +53,12 @@
 <Story name="One leg" args={previewProps([AACHEN, PADERBORN])} />
 <Story
   name="Long name"
-  args={previewProps([AACHEN, MARBURG, PADERBORN], 'Donaueschingen-Villingen Segelfluggelände')}
+  args={previewProps([AACHEN, MARBURG, PADERBORN], {
+    ...KORBACH,
+    name: 'Donaueschingen-Villingen Segelfluggelände',
+  })}
 />
+<Story name="Free point" args={previewProps([AACHEN, MARBURG, PADERBORN], FREE_POINT)} />
 
 <style>
   .map-placeholder {

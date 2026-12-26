@@ -9,7 +9,14 @@ import '../../app.css';
 
 import { applyLocaleSetting } from '#lib/i18n.svelte.js';
 import { withViewport } from '#lib/viewport.fixture.js';
-import { AACHEN, MARBURG, PADERBORN, taskFixture } from './task.fixture';
+import {
+  AACHEN,
+  FREE_POINT,
+  MARBURG,
+  PADERBORN,
+  taskFixture,
+  waypointFeature,
+} from './task.fixture';
 import TaskSheet from './TaskSheet.svelte';
 
 afterEach(() => applyLocaleSetting('en'));
@@ -20,6 +27,7 @@ const rows = sheet.getByRole('listitem');
 async function renderSheet(props: Partial<ComponentProps<typeof TaskSheet>> = {}) {
   await render(TaskSheet, {
     ...taskFixture([AACHEN, MARBURG, PADERBORN, AACHEN]),
+    waypoints: [AACHEN, MARBURG, PADERBORN].map(waypointFeature),
     distanceUnit: 'km',
     replaying: false,
     actions: createRawSnippet(() => ({ render: () => '<span>Actions</span>' })),
@@ -41,6 +49,14 @@ it('shows the legs between the points and the total distance', async () => {
   await expect.element(rows.nth(1)).toHaveTextContent('185 km · 39 % · 087°');
   await expect.element(rows.nth(2)).toHaveTextContent('90 km · 19 % · 358°');
   await expect.element(rows.nth(3)).toHaveTextContent('205 km · 43 % · 243°');
+});
+
+it('shows where a free point is', async () => {
+  await renderSheet(taskFixture([AACHEN, FREE_POINT, AACHEN]));
+
+  await expect.element(rows.nth(1)).toHaveTextContent('Free point');
+  await expect.element(rows.nth(1).getByText('17 km · 323° from Marburg Schönstadt')).toBeVisible();
+  await expect.element(rows.nth(1)).toHaveTextContent('Next · Cylinder 500 m');
 });
 
 it('uses the distance unit and the number format of the settings', async () => {

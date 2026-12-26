@@ -10,7 +10,14 @@ import { applyLocaleSetting } from '#lib/i18n.svelte.js';
 import { withViewport } from '#lib/viewport.fixture.js';
 import { InsertionPreview } from './insertion-preview.svelte';
 import PreviewSheet from './PreviewSheet.svelte';
-import { AACHEN, MARBURG, PADERBORN, taskFixture } from './task.fixture';
+import {
+  AACHEN,
+  FREE_POINT,
+  MARBURG,
+  PADERBORN,
+  taskFixture,
+  waypointFeature,
+} from './task.fixture';
 
 const KORBACH = { ...AACHEN, name: 'Korbach', latitudeDegrees: 51.3, longitudeDegrees: 8.9 };
 const sheet = page.getByRole('region', { name: 'New point', exact: true });
@@ -25,6 +32,7 @@ async function renderPreview(targets = [AACHEN, MARBURG, PADERBORN], target = KO
     point: preview.current!,
     task,
     taskEditor,
+    waypoints: [AACHEN, MARBURG, PADERBORN].map(waypointFeature),
     distanceUnit: 'km',
     size: 'half',
     onCoveredArea: () => {},
@@ -45,6 +53,16 @@ it('shows the leg, the detour, and the total distance', async () => {
   preview.showOtherLeg();
   await rerender({ point: preview.current! });
   await expect.element(sheet.getByText('Between S and 2 · +59 km · 335 km')).toBeVisible();
+});
+
+it('shows where a free point is', async () => {
+  let { preview, rerender } = await renderPreview();
+  preview.moveTo(FREE_POINT);
+  await rerender({ point: preview.current! });
+
+  await expect.element(sheet.getByRole('heading')).toHaveTextContent('Free point');
+  let header = document.querySelector('header');
+  expect(header).toHaveTextContent('17 km · 323° from Marburg Schönstadt');
 });
 
 it('inserts, cancels, and selects another leg', async () => {

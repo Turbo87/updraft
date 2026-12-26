@@ -36,11 +36,14 @@ export function totalDistance(legs: Leg[]): number {
   return legs.reduce((sum, { distanceMeters }) => sum + distanceMeters, 0);
 }
 
-/** Formats a leg with its share of the total distance in meters, such as `185 km · 39 % · 087°`. */
-export function formatLeg(leg: Leg, total: number, unit: DistanceUnit): string {
-  let { distanceMeters, bearingDegrees } = leg;
+/** Formats the length of a leg and its share of the total distance in meters, such as `185 km · 39 %`. */
+export function formatLegLength(leg: Leg, total: number, unit: DistanceUnit): string {
   // All points of a task can be at the same place.
-  let share = total > 0 ? Math.round((distanceMeters / total) * 100) : 0;
-  let distance = `${formatDistance(distanceMeters, unit)}\u00a0${unit}`;
-  return `${distance} · ${share}\u00a0% · ${formatBearing(bearingDegrees)}`;
+  let share = total > 0 ? Math.round((leg.distanceMeters / total) * 100) : 0;
+  return `${formatDistance(leg.distanceMeters, unit)}\u00a0${unit} · ${share}\u00a0%`;
+}
+
+/** Formats a leg as `formatLegLength()` does and adds its direction, such as `185 km · 39 % · 087°`. */
+export function formatLeg(leg: Leg, total: number, unit: DistanceUnit): string {
+  return `${formatLegLength(leg, total, unit)} · ${formatBearing(leg.bearingDegrees)}`;
 }

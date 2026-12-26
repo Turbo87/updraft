@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { Position } from 'geojson';
   import type { Map, MapEventType } from 'maplibre-gl';
   import type { MapViewport, UpdraftClient } from '#lib/client/index.js';
   import type { AltitudeUnit } from '#lib/units.js';
@@ -20,10 +21,12 @@
     map: Map;
     generation: number;
     altitudeUnit: AltitudeUnit;
+    /** See `WaypointLayers`. */
+    unlabeledPlaces?: Position[];
     onReady: (ready: boolean) => void;
   };
 
-  let { client, map, generation, altitudeUnit, onReady }: Props = $props();
+  let { client, map, generation, altitudeUnit, unlabeledPlaces, onReady }: Props = $props();
   let data = $state<string | null>(null);
   const subscriptionClient = $derived(client);
   const subscriptionMap = $derived(map);
@@ -93,6 +96,7 @@
     <WaypointLayers
       id="arrival"
       arrivalUnit={altitudeUnit}
+      {unlabeledPlaces}
       filter={['==', ['get', 'catalogGeneration'], generation]}
     />
   </GeoJSONSource>

@@ -33,6 +33,8 @@
   import ReturnToPositionButton from './ReturnToPositionButton.svelte';
   import SelectedAirspace from './SelectedAirspace.svelte';
   import SelectedTraffic from './SelectedTraffic.svelte';
+  import { routeCoordinates } from './task-route';
+  import TaskLabels from './TaskLabels.svelte';
   import TaskRoute from './TaskRoute.svelte';
   import Terrain from './Terrain.svelte';
   import { climbsInThermals, hasImportantWarning } from './traffic';
@@ -63,8 +65,12 @@
   const NAVIGATION_ANCHOR = 'navigation-anchor';
   /** The navigation target stays below this empty layer, and the marks of a flight stay above it. */
   const FLIGHT_MARKS_ANCHOR = 'flight-marks-anchor';
+  /** All other layers stay below this empty layer, and the labels of the task stay above it. */
+  const TASK_LABEL_ANCHOR = 'task-label-anchor';
   type Props = {
     taskPoints?: TaskPoint[];
+    /** Shows the roles and the names of the task points, and the lengths of the legs. */
+    showTaskLabels?: boolean;
     navigation?: NavigationState | null;
     client?: UpdraftClient;
     airspace: AirspaceStatus;
@@ -93,6 +99,7 @@
 
   let {
     taskPoints = [],
+    showTaskLabels = false,
     navigation = null,
     client,
     airspace,
@@ -176,6 +183,9 @@
         : `${convertFileSrc('waypoints.geojson', 'updraft')}?v=${waypoints.generation}`
       : null,
   );
+
+  /** The labels of the task have the names of these places already. */
+  const unlabeledPlaces = $derived(showTaskLabels ? routeCoordinates(taskPoints) : undefined);
 
   // The debug props of `MapLibre` ignore their initial values.
   $effect(() => {
@@ -388,8 +398,16 @@
               beforeId={FLIGHT_MARKS_ANCHOR}
             />
           {/if}
+          <BackgroundLayer id={TASK_LABEL_ANCHOR} layout={{ visibility: 'none' }} />
+          {#if showTaskLabels}
+            <TaskLabels points={taskPoints} distanceUnit={units.distance} zoom={mapState.zoom} />
+          {/if}
           {#if displayed}
-            <Ownship position={displayed.position} trackDegrees={displayed.trackDegrees} />
+            <Ownship
+              position={displayed.position}
+              trackDegrees={displayed.trackDegrees}
+              beforeId={TASK_LABEL_ANCHOR}
+            />
           {/if}
           {#if airspaceData}
             <Airspace
@@ -402,13 +420,19 @@
             {/if}
           {/if}
           {#if waypointData}
-            <Waypoints data={waypointData} {showHitAreas} showLandables={!arrivalsReady} />
+            <Waypoints
+              data={waypointData}
+              {showHitAreas}
+              showLandables={!arrivalsReady}
+              {unlabeledPlaces}
+            />
             {#if client && map}
               <Arrivals
                 {client}
                 {map}
                 generation={waypoints.generation}
                 altitudeUnit={units.altitude}
+                {unlabeledPlaces}
                 onReady={setArrivalsReady}
               />
             {/if}

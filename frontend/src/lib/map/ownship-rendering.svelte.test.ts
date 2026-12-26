@@ -87,6 +87,11 @@ function reckonedCoordinates(seconds: number): [number, number] {
   return positionCoordinates(deadReckon(MOVING_GPS.position, motion, seconds).position);
 }
 
+/** Expects no layer above the ownship, except the empty layer for the labels of the task editor. */
+function expectOwnshipOnTop(map: MapLibreMap) {
+  expect(map.getLayersOrder().slice(-2)).toEqual(['ownship-symbol', 'task-label-anchor']);
+}
+
 /** Renders an ownship at rest, and returns the offset from its position to the center of its pixels. */
 async function renderRestingOwnship() {
   let mapState = new MapState();
@@ -204,7 +209,7 @@ it.each([
     let expected = map.project(positionCoordinates(RESTING_GPS.position)).add(pixelOffset);
     expect(drawn?.dist(expected)).toBeLessThan(0.5);
   }, MAP_WAIT_TIMEOUT);
-  expect(map.getLayersOrder().at(-1)).toBe('ownship-symbol');
+  expectOwnshipOnTop(map);
 });
 
 it('draws the ownship at the same size at each zoom level', async () => {
@@ -225,7 +230,7 @@ it('draws the ownship at the same size at each zoom level', async () => {
 it('draws the ownship above the traffic', async () => {
   let { map } = await renderRestingOwnship();
 
-  expect(map.getLayersOrder().at(-1)).toBe('ownship-symbol');
+  expectOwnshipOnTop(map);
 });
 
 it('draws the ownship again after the loss of the WebGL context', async () => {
@@ -251,5 +256,5 @@ it('draws the ownship again after the loss of the WebGL context', async () => {
   await vi.waitFor(() => expect(drawn).not.toBeNull(), MAP_WAIT_TIMEOUT);
   let expected = map.project(positionCoordinates(RESTING_GPS.position)).add(pixelOffset);
   expect(drawn!.dist(expected)).toBeLessThan(0.5);
-  expect(map.getLayersOrder().at(-1)).toBe('ownship-symbol');
+  expectOwnshipOnTop(map);
 });

@@ -356,6 +356,12 @@ for (let { name, viewport, sheetMargin, heightWithKeyboard } of [
 test('follows the glider again after the editor closes', async ({ page, app }) => {
   let before = await openEditor(page, app, LARGE_TASK);
   await waitForCamera(page);
+  let hasLabels = () =>
+    page.evaluate(() => {
+      let map = window.__updraftApp!.mapState.map!;
+      return map.getLayersOrder().includes('task-point-circles');
+    });
+  expect(await hasLabels()).toBe(true);
   let fitted = await camera(page);
   await app.emitInstruments(MOVED_OWNSHIP);
   await waitForCamera(page);
@@ -365,6 +371,7 @@ test('follows the glider again after the editor closes', async ({ page, app }) =
   await page.goBack();
   await expect(page).toHaveURL((url) => url.pathname === '/');
   await expect.poll(() => camera(page)).toEqual({ ...before, center: [6.22, 50.84] });
+  expect(await hasLabels()).toBe(false);
 });
 
 test('restores a map that did not follow the glider', async ({ page, app }) => {

@@ -90,6 +90,24 @@ task**, because the second tap would open the task again.
 The back button and the system Back return to the list, which keeps its scroll position. The close
 button closes the editor.
 
+### Labels on the map
+
+While the editor is open, the map shows these labels of the task. The Flight View does not have them.
+
+- **Circle:** each point has a circle with its role, as in the list. Points share one circle when their
+  circles would hide each other, for example "S/F" for the start and the finish of a closed task. The map
+  zoom decides this, so near points get their own circles when the pilot zooms in.
+- **Name:** the name of the waypoint is next to the circle.
+- **Leg:** the length of each leg and its part of the total distance are in the middle of the leg, for
+  example "185 km · 39 %". The sheet can hide the list, and the map then still shows these values.
+
+A name and a leg text do not show when they have no space beside other labels. The labels are above all
+other parts of the map, also above the ownship. On the ground, the glider is often at the start, and its
+symbol would hide the circle.
+
+The map does not show its own label of a waypoint in the task, because the name would show twice. The
+arrival height of this waypoint thus also does not show in the editor.
+
 ### Search
 
 The search is a page of the sheet that finds the waypoints of all enabled files by name. It opens at full

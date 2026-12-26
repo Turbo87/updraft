@@ -32,6 +32,7 @@ These parts of the map have a fixed order, from bottom to top:
 10. Waypoints and traffic
 11. Label of the open traffic target
 12. Ownship symbol
+13. [Labels of the task](tasks.md#labels-on-the-map), only while the task editor is open
 
 The order does not depend on when a part appears. Both lines are below the own trail,
 because the colors of the trail show the climb while the pilot circles.

@@ -12,8 +12,11 @@ import { fitBounds } from '#lib/map/fit-bounds.js';
  */
 const MIN_ZOOM = 4;
 
-/** The space between the outer task points and the edges of the visible map area, in CSS pixels. */
-const MARGIN: MapPadding = { top: 48, right: 48, bottom: 48, left: 48 };
+/**
+ * The space between the outer task points and the edges of the visible map area, in CSS pixels. The
+ * name of a point is usually below its circle.
+ */
+const MARGIN: MapPadding = { top: 48, right: 48, bottom: 72, left: 48 };
 
 type Coordinates = [longitude: number, latitude: number];
 

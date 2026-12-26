@@ -201,3 +201,44 @@ it('renders arrival labels, colors and catalog filters while retaining waypoint 
     URL.revokeObjectURL(url);
   }
 });
+
+it('hides the labels of the waypoints whose names the task editor shows', async () => {
+  let client = new FakeClient();
+  let mapState = new MapState();
+  mapState.zoom = 12;
+  let source = { sourceName: 'fields.cup', waypointCount: 6, warnings: [] };
+  let [first, ...others] = arrivalFixture.features;
+  let [longitudeDegrees, latitudeDegrees] = first.geometry.coordinates;
+  // The name does not count, because another file can have another name for the same place.
+  let target = { name: 'Task point', latitudeDegrees, longitudeDegrees, elevationMeters: 100 };
+  let component = await render(MapComponent, {
+    ...mapProps(mapState),
+    client,
+    waypoints: { generation: 1, sources: [{ type: 'active', ...source }] },
+    testWaypointData: arrivalFixture,
+    taskPoints: [{ id: 0, target: { type: 'waypoint', ...target } }],
+    showTaskLabels: true,
+  });
+  let names = (layer: string) => {
+    if (!mapState.map?.getLayer(layer)) return [];
+    let features = mapState.map.queryRenderedFeatures({ layers: [layer] });
+    return features.map(({ properties }) => properties.name).sort();
+  };
+  let otherNames = others.map(({ properties }) => properties!.name).sort();
+  let allNames = [...otherNames, 'Reachable'].sort();
+
+  await vi.waitFor(() => expect(names('waypoint-labels')).toEqual(otherNames), MAP_WAIT_TIMEOUT);
+  expect(names('task-point-names')).toEqual(['Task point']);
+  let url = URL.createObjectURL(new Blob([JSON.stringify(arrivalFixture)]));
+  try {
+    client.emitArrivals({ generation: 1, url });
+    await vi.waitFor(() => expect(names('arrival-labels')).toEqual(otherNames), MAP_WAIT_TIMEOUT);
+    expect(names('arrival-symbols')).toEqual(allNames);
+
+    await component.rerender({ showTaskLabels: false });
+    await vi.waitFor(() => expect(names('arrival-labels')).toEqual(allNames), MAP_WAIT_TIMEOUT);
+    expect(names('task-point-names')).toEqual([]);
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+});

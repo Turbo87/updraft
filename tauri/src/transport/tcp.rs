@@ -15,6 +15,9 @@ const READ_BUFFER_BYTES: usize = 4_096;
 /// The core asked for this link to exist, so reconnection and backoff are
 /// this task's business, not the core's. The core only learns the current
 /// state through [`ConnectionChanged`]. Each read also goes to `recording`.
+///
+/// A stopped task sends no state, because the device can already have a new
+/// connection.
 pub fn run(
     device_id: ExternalDeviceId,
     host: String,
@@ -35,12 +38,7 @@ pub fn run(
 
             let stream = tokio::select! {
                 biased;
-                _ = &mut stop_receiver => {
-                    let input =
-                        ConnectionChanged::new(device_id, ConnectionState::Disconnected);
-                    let _ = handle.send(input).await;
-                    return;
-                }
+                _ = &mut stop_receiver => return,
                 result = TcpStream::connect((host.as_str(), port)) => result,
             };
 
@@ -61,13 +59,7 @@ pub fn run(
                     );
                     match pumped.await {
                         PumpResult::Disconnected { delivered_bytes } => delivered_bytes,
-                        PumpResult::Stopped => {
-                            let input =
-                                ConnectionChanged::new(device_id, ConnectionState::Disconnected);
-                            let _ = handle.send(input).await;
-                            return;
-                        }
-                        PumpResult::DriverStopped => return,
+                        PumpResult::Stopped | PumpResult::DriverStopped => return,
                     }
                 }
                 Err(error) => {

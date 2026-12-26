@@ -964,6 +964,7 @@
   "task_redo": "Redo",
   "task_point_added": "Point added",
   "task_point_replaced": "Point replaced",
+  "task_point_moved": "Point moved",
   "task_point_removed": "Point removed",
   "task_was_closed": "Task closed",
   "task_was_opened": "Task opened",

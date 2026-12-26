@@ -35,6 +35,7 @@ and a hint shows while there is no message.
   const CHANGE_TEXTS: Record<TaskChange, () => string> = {
     add: m.task_point_added,
     replace: m.task_point_replaced,
+    relocate: m.task_point_moved,
     remove: m.task_point_removed,
     move: m.task_order_changed,
     reverse: m.task_reversed,

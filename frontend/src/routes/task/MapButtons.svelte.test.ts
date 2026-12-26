@@ -66,6 +66,7 @@ it('names each change, each undo, and each redo for 3 seconds', async () => {
     [() => taskEditor.open(), 'Task opened'],
     [() => taskEditor.add(PADERBORN), 'Point added'],
     [() => taskEditor.replace(taskEditor.points[0], PADERBORN), 'Point replaced'],
+    [() => taskEditor.relocate(taskEditor.points[0], AACHEN), 'Point moved'],
     [() => taskEditor.move(taskEditor.points[0], 1), 'Order changed'],
     [() => taskEditor.reverse(), 'Direction reversed'],
     [() => taskEditor.remove(taskEditor.points[0]), 'Point removed'],

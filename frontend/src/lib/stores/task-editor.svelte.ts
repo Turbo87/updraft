@@ -9,7 +9,7 @@ import type { NavigationStore } from './navigation.svelte';
 import { areAtSamePlace, targetsMatch } from '#lib/navigation-target.js';
 
 export type TaskChange =
-  'add' | 'replace' | 'remove' | 'move' | 'reverse' | 'close' | 'open' | 'stop';
+  'add' | 'replace' | 'relocate' | 'remove' | 'move' | 'reverse' | 'close' | 'open' | 'stop';
 /** A change of the task, with the points that the undo or the redo of this change brings back. */
 type Step = { change: TaskChange; points: TaskPoint[] };
 /** The steps that the pilot can undo and redo. The next one is the last of each list. */
@@ -50,7 +50,7 @@ export class TaskEditor {
 
   /** The task with the edits that the core has not published yet, or `null` without such edits. */
   #copy = $state.raw<(Pick<Task, 'points' | 'nextId'> & { steps: Steps }) | null>(null);
-  /** The points during a move that the pilot has not finished, or `null` without such a move. */
+  /** The points during a drag that the pilot has not finished, or `null` without such a drag. */
   #preview = $state.raw<TaskPoint[] | null>(null);
   /** The commands that wait for `#sent`. */
   #queue: QueuedCommand[] = [];
@@ -131,9 +131,21 @@ export class TaskEditor {
   }
 
   /** Gives a point another waypoint. The point keeps its ID and its place in the order. */
-  replace({ id }: TaskPoint, target: NavigationTarget): void {
-    let replaced = (point: TaskPoint) => (point.id === id ? { id, target } : point);
-    this.#edit('replace', this.#task.points.map(replaced));
+  replace(point: TaskPoint, target: NavigationTarget): void {
+    this.#edit('replace', this.#replaced(point, target));
+  }
+
+  /** Does the same as `replace()` for a drag on the map. Only the text of the change differs. */
+  relocate(point: TaskPoint, target: NavigationTarget): void {
+    this.#edit('relocate', this.#replaced(point, target));
+  }
+
+  /**
+   * Shows the points as `relocate()` does, but sends no command. `target` can also be a map position,
+   * which the core does not accept in a task. The preview ends as that of `previewMove()`.
+   */
+  previewRelocate(point: TaskPoint, target: NavigationTarget): void {
+    this.#preview = this.#replaced(point, target);
   }
 
   /** Moves a point to `index`, which counts from 0 in the points after the move. */
@@ -218,6 +230,10 @@ export class TaskEditor {
     this.#copy = null;
     this.#queue = [];
     this.#sent = null;
+  }
+
+  #replaced({ id }: TaskPoint, target: NavigationTarget): TaskPoint[] {
+    return this.#task.points.map((point) => (point.id === id ? { id, target } : point));
   }
 
   #without(point: TaskPoint): TaskPoint[] {

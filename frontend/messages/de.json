@@ -964,6 +964,7 @@
   "task_redo": "Wiederholen",
   "task_point_added": "Punkt hinzugefügt",
   "task_point_replaced": "Punkt ersetzt",
+  "task_point_moved": "Punkt verschoben",
   "task_point_removed": "Punkt entfernt",
   "task_was_closed": "Aufgabe geschlossen",
   "task_was_opened": "Aufgabe geöffnet",

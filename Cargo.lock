@@ -5731,6 +5731,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "updraft_audio_vario"
+version = "0.0.0"
+dependencies = [
+ "approx 0.7.0",
+ "claims",
+ "insta",
+ "updraft_units",
+]
+
+[[package]]
 name = "updraft_core"
 version = "0.0.0"
 dependencies = [

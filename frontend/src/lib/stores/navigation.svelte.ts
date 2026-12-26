@@ -3,6 +3,10 @@ import type { PinnedTarget } from '#lib/protocol/generated/PinnedTarget.js';
 import type { PublishedTask } from '#lib/protocol/generated/PublishedTask.js';
 import type { RecentTarget } from '#lib/protocol/generated/RecentTarget.js';
 import type { Topic } from '#lib/protocol/generated/Topic.js';
+import type { Zone } from '#lib/protocol/generated/Zone.js';
+
+/** The zone of each role until the first topic arrives, which has the zones of the rule set. */
+const NO_ZONE: Zone = { type: 'cylinder', radiusMeters: 0 };
 
 export class NavigationStore {
   task = $state.raw<PublishedTask>({
@@ -10,6 +14,7 @@ export class NavigationStore {
     nextId: 0,
     target: null,
     progress: { reached: 0, start: null, finish: null },
+    zones: { start: NO_ZONE, turnpoint: NO_ZONE, finish: NO_ZONE },
   });
   taskSaveFailed = $state(false);
   recents = $state.raw<RecentTarget[]>([]);

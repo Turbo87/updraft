@@ -6,6 +6,7 @@ import type { TestApp } from './app';
 import { expect } from '@playwright/test';
 
 import { waypointsFixture } from '../../frontend/src/lib/map/waypoint.fixture';
+import { RACING_ZONES } from '../../frontend/src/lib/task/zones.fixture';
 import { pinnedTarget, test } from './app';
 
 const PORTRAIT = { width: 390, height: 844 };
@@ -162,7 +163,10 @@ async function removePoint(page: Page, row: number) {
 async function emitTask(app: TestApp, points: TaskPoint[]) {
   let progress = { reached: 0, start: null, finish: null };
   let target = points[0]?.id ?? null;
-  await app.emit({ topic: 'task', value: { points, nextId: 9, target, progress } });
+  await app.emit({
+    topic: 'task',
+    value: { points, nextId: 9, target, progress, zones: RACING_ZONES },
+  });
 }
 
 /** Opens the Flight View with the ownship, and then the editor from the pin of the task. */

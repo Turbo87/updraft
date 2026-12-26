@@ -69,6 +69,7 @@ import { previewPolarFixture } from '#lib/polar.fixture.js';
 import { replayProfileFixture } from '#lib/replay/profile.fixture.js';
 import { defaultSettings } from '#lib/settings.js';
 import { EMPTY_INSTRUMENTS } from '#lib/stores/instruments.svelte.js';
+import { RACING_ZONES } from '#lib/task/zones.fixture.js';
 import { calculateVneTableFixture } from '#lib/vne.fixture.js';
 
 /** Initial platform state for browser development. */
@@ -339,6 +340,7 @@ export class FakeClient implements UpdraftClient {
         nextId: 0,
         target: null,
         progress: { reached: 0, start: null, finish: null },
+        zones: RACING_ZONES,
       },
       taskSaveFailed: false,
       flightBoundaryQuestion: null,

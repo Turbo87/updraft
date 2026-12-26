@@ -138,6 +138,54 @@ it('knows for each close whether it ended the mode', () => {
   expect(mode.active).toBe(false);
 });
 
+it('ends when a drag closes the task, and starts again with the undo of this drag', () => {
+  let { mode, taskEditor, run, names } = setup(AACHEN, MARBURG, PADERBORN);
+  let [start, , finish] = taskEditor.points;
+  mode.toggle();
+  run(() => taskEditor.relocate(taskEditor.points[1], AACHEN));
+  run(() => taskEditor.relocate(taskEditor.points[1], MARBURG));
+  expect(mode.active).toBe(true);
+
+  run(() => taskEditor.previewRelocate(finish, AACHEN));
+  expect(mode.active).toBe(true);
+  run(() => taskEditor.relocate(finish, AACHEN));
+  expect(names()).toBe('AMA');
+  expect(mode.active).toBe(false);
+  run(() => taskEditor.undo());
+  expect(mode.active).toBe(true);
+  run(() => taskEditor.redo());
+  expect(mode.active).toBe(false);
+  run(() => taskEditor.undo());
+  run(() => taskEditor.relocate(start, PADERBORN));
+  expect(names()).toBe('PMP');
+  expect(mode.active).toBe(false);
+});
+
+it('does not start with the undo of a drag that closed the task outside of the mode', () => {
+  let { mode, taskEditor, run } = setup(AACHEN, MARBURG, PADERBORN);
+  let finish = taskEditor.points[2];
+  mode.toggle();
+  run(() => taskEditor.relocate(finish, AACHEN));
+  run(() => taskEditor.relocate(finish, PADERBORN));
+  run(() => taskEditor.relocate(finish, AACHEN));
+  run(() => taskEditor.undo());
+  expect(taskEditor.closed).toBe(false);
+  expect(mode.active).toBe(false);
+});
+
+it('stays active when a drag moves a turnpoint of a closed task or opens the task', () => {
+  let { mode, taskEditor, run } = setup(AACHEN, MARBURG, AACHEN);
+  mode.toggle();
+  run(() => taskEditor.relocate(taskEditor.points[1], PADERBORN));
+  expect(taskEditor.closed).toBe(true);
+  expect(mode.active).toBe(true);
+  run(() => taskEditor.relocate(taskEditor.points[2], MARBURG));
+  expect(mode.active).toBe(true);
+  run(() => taskEditor.undo());
+  expect(taskEditor.closed).toBe(true);
+  expect(mode.active).toBe(true);
+});
+
 it('starts when the task loses its last point and ends when an undo brings all points back', () => {
   let { mode, taskEditor, run } = setup(AACHEN, MARBURG);
 

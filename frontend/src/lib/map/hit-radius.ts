@@ -1,3 +1,6 @@
+import type { Position } from 'geojson';
+
+import { legBetween } from '#lib/task/legs.js';
 import { MIN_WAYPOINT_ZOOM } from '#lib/waypoints.js';
 import { pixelsPerMeter } from './trail';
 
@@ -22,4 +25,10 @@ export function hitRadiusMeters(latitudeDegrees: number, zoom: number): number {
  */
 export function waypointRadiusMeters(latitudeDegrees: number, zoom: number): number {
   return hitRadiusMeters(latitudeDegrees, Math.max(zoom, MIN_WAYPOINT_ZOOM));
+}
+
+/** Returns a function that measures from a position to a place, in CSS pixels on a map without tilt. */
+export function screenDistances(position: Position, zoom: number): (place: Position) => number {
+  let scale = pixelsPerMeter(position[1], zoom);
+  return (place) => legBetween(position, place).distanceMeters * scale;
 }

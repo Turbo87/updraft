@@ -39,6 +39,9 @@ const LARGE_TASK = [point(0, 50.82, 6.19), point(1, 52.63, 11.82), point(2, 49.9
 /** All points fit on a phone at a zoom that shows waypoints. */
 const REGIONAL_TASK = [point(0, 51.03, 7.78), point(1, 51.83, 10.23), point(2, 50.67, 10.15)];
 
+/** A waypoint that is not in `REGIONAL_TASK`. */
+const BESIDE = point(3, 51.1, 9.4);
+
 /** Returns the waypoints at the places of these points. */
 function waypointsAt(points: TaskPoint[]): typeof waypointsFixture {
   let [{ properties }] = waypointsFixture.features;
@@ -61,6 +64,11 @@ function taskSheet(page: Page) {
 
 function pointSheet(page: Page) {
   return page.getByRole('region', { name: 'Task point', exact: true });
+}
+
+/** The bar with the values of a dragged point. */
+function dragBar(page: Page) {
+  return page.locator('.bar').filter({ hasText: 'Total' });
 }
 
 function searchSheet(page: Page) {
@@ -258,6 +266,26 @@ async function touchscreen(page: Page) {
       type,
       touchPoints: fingers.map((finger, id) => ({ ...finger, id })),
     });
+}
+
+/** The distance of a dragged point above the finger, in CSS pixels. */
+const LIFT = 56;
+
+/** Opens the editor with waypoints at the places of `REGIONAL_TASK` and at these other places. */
+async function openEditorForDrag(page: Page, app: TestApp, points: TaskPoint[], others = [BESIDE]) {
+  await openEditorWithWaypoints(page, app, points, waypointsAt([...REGIONAL_TASK, ...others]));
+  await waitForWaypoints(page);
+  await waitForCamera(page);
+}
+
+/** Returns the positions of these points on the screen, and of a finger that drags a point there. */
+async function dragPlaces(page: Page, points: TaskPoint[]) {
+  let circles = await screenPoints(page, coordinates(points));
+  return circles.map((circle) => ({ circle, finger: { ...circle, y: circle.y + LIFT } }));
+}
+
+function middle(a: { x: number; y: number }, b: { x: number; y: number }) {
+  return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
 }
 
 /** Returns the middle of the handle in this row, which counts from 0. */
@@ -469,6 +497,235 @@ for (let { name, viewport, sheetMargin, heightWithKeyboard } of [
         await touch('touchEnd');
         expect(await app.navigationCommands()).toEqual([]);
       });
+
+      test('moves a point with a drag to a waypoint', async ({ page, app }) => {
+        await openEditorForDrag(page, app, REGIONAL_TASK);
+        let before = await camera(page);
+        let [, from, , to] = await dragPlaces(page, [...REGIONAL_TASK, BESIDE]);
+        let touch = await touchscreen(page);
+        let moved = [REGIONAL_TASK[0], { ...BESIDE, id: 1 }, REGIONAL_TASK[2]];
+
+        await touch('touchStart', from.circle);
+        await touch('touchMove', { x: from.circle.x - 30, y: from.circle.y + 30 });
+        await touch('touchMove', to.finger);
+        await expect.poll(() => mapRoute(page)).toEqual(coordinates(moved));
+        await expect(dragBar(page)).toContainText('Point 3');
+        await expect(page.getByRole('button', { name: 'Undo' })).toBeHidden();
+        await expectSameView(page, before);
+        expect(await app.navigationCommands()).toEqual([]);
+
+        await touch('touchEnd');
+        await expect(page.getByRole('status')).toHaveText('Point moved');
+        await expect(dragBar(page)).toBeHidden();
+        expect(await app.navigationCommands()).toEqual([
+          ['changeTask', { type: 'setPoints', points: moved }],
+        ]);
+        await expectInFreeMapArea(page, moved);
+        await page.getByRole('button', { name: 'Undo' }).click();
+        await expect.poll(() => mapRoute(page)).toEqual(coordinates(REGIONAL_TASK));
+      });
+
+      test('puts a point back when no waypoint is below it', async ({ page, app }) => {
+        await openEditorForDrag(page, app, REGIONAL_TASK, []);
+        let before = await camera(page);
+        let [, from, , to] = await dragPlaces(page, [...REGIONAL_TASK, BESIDE]);
+        let touch = await touchscreen(page);
+
+        await touch('touchStart', from.circle);
+        await touch('touchMove', { x: from.circle.x - 30, y: from.circle.y + 30 });
+        await touch('touchMove', to.finger);
+        // The point is above the finger, and the leg follows it.
+        await expect(async () => {
+          let [, position] = await mapRoute(page);
+          let [{ x, y }] = await screenPoints(page, [position as [number, number]]);
+          expect(x).toBeCloseTo(to.circle.x, 3);
+          expect(y).toBeCloseTo(to.circle.y, 3);
+        }).toPass();
+        await expect(dragBar(page)).toContainText('No waypoint here');
+
+        await touch('touchEnd');
+        await expect.poll(() => mapRoute(page)).toEqual(coordinates(REGIONAL_TASK));
+        await expect(page.getByRole('status')).toHaveText('No waypoint here');
+        await waitForCamera(page);
+        await expectSameView(page, before);
+        expect(await app.navigationCommands()).toEqual([]);
+      });
+
+      test('cancels a drag of a point with a second finger, a rotation, or Back', async ({
+        page,
+        app,
+      }) => {
+        await openEditorForDrag(page, app, REGIONAL_TASK);
+        let [, from, , to] = await dragPlaces(page, [...REGIONAL_TASK, BESIDE]);
+        let touch = await touchscreen(page);
+        let moved = coordinates([REGIONAL_TASK[0], BESIDE, REGIONAL_TASK[2]]);
+        let drag = async () => {
+          await touch('touchStart', from.circle);
+          await touch('touchMove', { x: from.circle.x - 30, y: from.circle.y + 30 });
+          await touch('touchMove', to.finger);
+          await expect.poll(() => mapRoute(page)).toEqual(moved);
+        };
+
+        await drag();
+        await page.evaluate(() => history.back());
+        await expect.poll(() => mapRoute(page)).toEqual(coordinates(REGIONAL_TASK));
+        await expect(taskSheet(page)).toBeVisible();
+        // The finger is still on the screen, but it does not start another drag.
+        await touch('touchMove', { ...to.finger, x: to.finger.x + 10 });
+        await touch('touchEnd');
+
+        await drag();
+        let { zoom } = await camera(page);
+        let second = { x: to.finger.x + 60, y: to.finger.y };
+        await touch('touchStart', to.finger, second);
+        await expect.poll(() => mapRoute(page)).toEqual(coordinates(REGIONAL_TASK));
+        // Both fingers zoom the map at once.
+        for (let offset of [20, 40, 60]) {
+          await touch('touchMove', to.finger, { ...second, x: second.x + offset });
+        }
+        await touch('touchEnd');
+        expect((await camera(page)).zoom).toBeGreaterThan(zoom + 0.3);
+        await page.getByRole('button', { name: 'Show the whole task' }).click();
+        await waitForCamera(page);
+
+        await drag();
+        await page.setViewportSize({ width: viewport.height, height: viewport.width });
+        await expect.poll(() => mapRoute(page)).toEqual(coordinates(REGIONAL_TASK));
+        await touch('touchEnd');
+        expect(await app.navigationCommands()).toEqual([]);
+      });
+
+      test('opens a closed task with a drag of its finish and closes it again', async ({
+        page,
+        app,
+      }) => {
+        let closed = [...REGIONAL_TASK, { ...REGIONAL_TASK[0], id: 4 }];
+        await openEditorForDrag(page, app, closed);
+        await page.getByRole('button', { name: 'Add points' }).click();
+        await waitForCamera(page);
+        let before = await camera(page);
+        let [start, , , beside] = await dragPlaces(page, [...REGIONAL_TASK, BESIDE]);
+        let touch = await touchscreen(page);
+        let opened = [...REGIONAL_TASK, { ...BESIDE, id: 4 }];
+
+        await touch('touchStart', start.circle);
+        await touch('touchMove', { x: start.circle.x + 40, y: start.circle.y });
+        await touch('touchMove', beside.finger);
+        await expect.poll(() => mapRoute(page)).toEqual(coordinates(opened));
+        await touch('touchEnd');
+        await expect(page.getByRole('button', { name: 'Close task' })).toBeVisible();
+        await expect(page.getByRole('button', { name: 'Done' })).toBeVisible();
+        await waitForCamera(page);
+        await expectSameView(page, before);
+
+        await touch('touchStart', beside.circle);
+        await touch('touchMove', { x: beside.circle.x - 40, y: beside.circle.y });
+        await touch('touchMove', { ...start.finger, x: start.finger.x + 14 });
+        await expect.poll(() => mapRoute(page)).toEqual(coordinates(closed));
+        await touch('touchEnd');
+        await expect(page.getByRole('button', { name: 'Closed' })).toBeVisible();
+        await expect(page.getByRole('button', { name: 'Add points' })).toBeVisible();
+      });
+
+      test('moves the map while the finger is near an edge', async ({ page, app }) => {
+        await openEditorForDrag(page, app, REGIONAL_TASK);
+        let before = await camera(page);
+        let [, from] = await dragPlaces(page, REGIONAL_TASK);
+        let { right } = await freeMapArea(page);
+        let touch = await touchscreen(page);
+        await touch('touchStart', from.circle);
+        await touch('touchMove', { x: from.circle.x - 40, y: from.circle.y + 40 });
+        await touch('touchMove', { x: right - 2, y: from.circle.y + 40 });
+        await expect
+          .poll(async () => (await camera(page)).center[0])
+          .toBeGreaterThan(before.center[0] + 1);
+        await touch('touchEnd');
+
+        // The map stays where the pilot moved it.
+        let after = await camera(page);
+        await page.waitForTimeout(400);
+        await expectSameView(page, after);
+        await page.getByRole('button', { name: 'Show the whole task' }).click();
+        await waitForCamera(page);
+        await expectSameView(page, before);
+      });
+
+      test('inserts a point with a drag of the dot on a leg', async ({ page, app }) => {
+        await openEditorForDrag(page, app, REGIONAL_TASK);
+        let before = await camera(page);
+        let [start, first, , to] = await dragPlaces(page, [...REGIONAL_TASK, BESIDE]);
+        let dot = middle(start.circle, first.circle);
+        let touch = await touchscreen(page);
+        let inserted = [REGIONAL_TASK[0], { ...BESIDE, id: 9 }, ...REGIONAL_TASK.slice(1)];
+
+        await touch('touchStart', dot);
+        await touch('touchMove', { x: dot.x + 40, y: dot.y });
+        await touch('touchMove', to.finger);
+        await expect.poll(() => mapRoute(page)).toEqual(coordinates(inserted));
+        await expect(dragBar(page)).toContainText('from S');
+        await expect(dragBar(page)).toContainText('to 2');
+        expect(await app.navigationCommands()).toEqual([]);
+        await page.evaluate(() => history.back());
+        await expect.poll(() => mapRoute(page)).toEqual(coordinates(REGIONAL_TASK));
+        await touch('touchEnd');
+        await waitForCamera(page);
+        await expectSameView(page, before);
+
+        await touch('touchStart', dot);
+        await touch('touchMove', { x: dot.x + 40, y: dot.y });
+        await touch('touchMove', to.finger);
+        await touch('touchEnd');
+        await expect(page.getByRole('status')).toHaveText('Point inserted');
+        await expect(taskSheet(page).getByRole('listitem')).toHaveCount(4);
+        expect(await app.navigationCommands()).toEqual([
+          ['changeTask', { type: 'setPoints', points: inserted }],
+        ]);
+      });
+
+      test('inserts the waypoint below a dot with a tap', async ({ page, app }) => {
+        // In this out-and-return task, both dots are at the same place.
+        let points = [REGIONAL_TASK[0], REGIONAL_TASK[1], { ...REGIONAL_TASK[0], id: 4 }];
+        await openEditorForDrag(page, app, points, [point(3, 51.5, 9.1)]);
+        let [start, first] = await dragPlaces(page, points);
+        let dot = middle(start.circle, first.circle);
+        let status = page.getByRole('status');
+        await page.touchscreen.tap(dot.x, dot.y);
+        await page.touchscreen.tap(dot.x, dot.y);
+        await expect(status).toHaveText('Point inserted');
+        await page.waitForTimeout(300);
+        await expect(taskSheet(page)).toBeVisible();
+        let names = taskSheet(page).getByRole('listitem').locator('.name');
+        await expect(names).toHaveText(['Point 0', 'Point 1', 'Point 3', 'Point 0']);
+      });
+
+      test('tells that a dot has no waypoint', async ({ page, app }) => {
+        await openEditorForDrag(page, app, REGIONAL_TASK);
+        let [start, first] = await dragPlaces(page, REGIONAL_TASK);
+        let { x, y } = middle(start.circle, first.circle);
+        await page.touchscreen.tap(x, y);
+        await expect(page.getByRole('status')).toHaveText('No waypoint here, drag the dot');
+        // In the add mode, there are no dots.
+        await page.getByRole('button', { name: 'Add points' }).click();
+        await waitForCamera(page);
+        [start, first] = await dragPlaces(page, REGIONAL_TASK);
+        let dot = middle(start.circle, first.circle);
+        await page.touchscreen.tap(dot.x, dot.y);
+        await expect(page.getByRole('status')).toHaveText('No waypoint here');
+        expect(await app.navigationCommands()).toEqual([]);
+      });
+
+      test('does not move a point after a tap that slips', async ({ page, app }) => {
+        await openEditorForDrag(page, app, REGIONAL_TASK);
+        let [, { circle }] = await dragPlaces(page, REGIONAL_TASK);
+        let touch = await touchscreen(page);
+        await touch('touchStart', circle);
+        await touch('touchMove', { x: circle.x, y: circle.y - 14 });
+        await touch('touchEnd');
+        await page.waitForTimeout(200);
+        await expect(taskSheet(page)).toBeVisible();
+        expect(await app.navigationCommands()).toEqual([]);
+        await expect(page.getByRole('status')).toHaveText('');
+      });
     });
 
     test('adds a point by its name and returns to the list', async ({ page, app }) => {
@@ -618,6 +875,78 @@ test('changes the order with the mouse and keeps the sheet height', async ({ pag
   await page.mouse.up();
   expect(await app.navigationCommands()).toEqual([]);
   await expect.poll(() => mapRoute(page)).toEqual(coordinates(LARGE_TASK));
+});
+
+test('moves the last point of a shared circle, or the one with open details', async ({
+  page,
+  app,
+}) => {
+  let closed = [...REGIONAL_TASK, { ...REGIONAL_TASK[0], id: 4 }];
+  await openEditorForDrag(page, app, closed);
+  let drag = async () => {
+    await waitForCamera(page);
+    let [{ circle }, , , { finger }] = await dragPlaces(page, [...REGIONAL_TASK, BESIDE]);
+    await page.mouse.move(circle.x, circle.y);
+    await page.mouse.down();
+    await page.mouse.move(circle.x + 40, circle.y);
+    await page.mouse.move(finger.x, finger.y);
+    await page.mouse.up();
+  };
+
+  await openPoint(page, 1);
+  await drag();
+  let opened = [...REGIONAL_TASK, { ...BESIDE, id: 4 }];
+  await expect.poll(() => mapRoute(page)).toEqual(coordinates(opened));
+  // The drag changed another point than the one with the details.
+  await expect(taskSheet(page)).toBeVisible();
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect.poll(() => mapRoute(page)).toEqual(coordinates(closed));
+
+  await openPoint(page, 0);
+  await drag();
+  opened = [{ ...BESIDE, id: 0 }, ...closed.slice(1)];
+  await expect.poll(() => mapRoute(page)).toEqual(coordinates(opened));
+  await expect(pointSheet(page).locator('.identity')).toContainText('Point 3');
+});
+
+test('drags a point across the antimeridian', async ({ page, app }) => {
+  let points = [point(0, 51, 179.5), point(1, 51.8, -178.5), point(2, 50.7, -179)];
+  await openEditorForDrag(page, app, points);
+  // The camera has the longitude of the circle that the pilot sees.
+  let [first] = await screenPoints(page, [[181.5, 51.8]]);
+  let { width } = page.viewportSize()!;
+  let [copy] = await screenPoints(page, [[-178.5, 51.8]]);
+  let { x, y } = first.x > 0 && first.x < width ? first : copy;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x, y + 12);
+  await expect(dragBar(page)).toContainText('Point 1');
+  await page.mouse.up();
+  expect(await app.navigationCommands()).toEqual([]);
+});
+
+test('cancels an insertion when the core rejects an earlier change', async ({ page, app }) => {
+  await openEditorForDrag(page, app, REGIONAL_TASK);
+  await page.evaluate(() => {
+    window.__updraftFake!.changeTask = () =>
+      new Promise((_, reject) => {
+        window.addEventListener('reject-task', () => reject(new Error('Rejected')));
+      });
+  });
+  await taskSheet(page).getByRole('button', { name: 'Reverse' }).click();
+  let [start, first, , to] = await dragPlaces(page, [...REGIONAL_TASK, BESIDE]);
+  let dot = middle(start.circle, first.circle);
+  await page.mouse.move(dot.x, dot.y);
+  await page.mouse.down();
+  await page.mouse.move(dot.x + 40, dot.y);
+  await page.mouse.move(to.finger.x, to.finger.y);
+  await expect.poll(async () => (await mapRoute(page)).length).toBe(4);
+
+  await page.evaluate(() => window.dispatchEvent(new Event('reject-task')));
+  await expect.poll(() => mapRoute(page)).toEqual(coordinates(REGIONAL_TASK));
+  await page.mouse.up();
+  await expect(taskSheet(page)).toContainText('The task change failed or was not saved.');
+  await expect(taskSheet(page).getByRole('listitem')).toHaveCount(3);
 });
 
 test('resizes the sheet with a drag on the rest of a row', async ({ page, app }) => {

@@ -3,37 +3,9 @@ import type { WaypointFeature } from '#lib/waypoints.js';
 
 import { expect, it } from 'vitest';
 
-import { pixelsPerMeter } from '#lib/map/trail.js';
 import { WAYPOINT_KIND } from '#lib/waypoints.js';
-import { findTapTarget } from './map-tap';
-
-const ZOOM = 9;
-/** The length of one CSS pixel at `ZOOM` on the ground, in degrees of latitude. */
-const PIXEL = 1 / (pixelsPerMeter(50, ZOOM) * 111_229);
-
-/** Returns the latitude and the longitude at this distance north of a common place. */
-function north(pixels: number): [latitude: number, longitude: number] {
-  return [50 + pixels * PIXEL, 6];
-}
-
-function waypoint(name: string, pixels: number, kind: number = WAYPOINT_KIND.WAYPOINT) {
-  let [latitude, longitude] = north(pixels);
-  let rest = { sourceName: 'local.cup', kind, elevationMeters: 190, frequency: '', notes: '' };
-  return {
-    type: 'Feature',
-    geometry: { type: 'Point', coordinates: [longitude, latitude] },
-    properties: { id: name, name, ...rest },
-  } satisfies WaypointFeature;
-}
-
-/** Returns task points at these distances north of the common place. */
-function task(...pixels: number[]): TaskPoint[] {
-  return pixels.map((distance, id) => {
-    let [latitudeDegrees, longitudeDegrees] = north(distance);
-    let target = { name: `Point ${id}`, latitudeDegrees, longitudeDegrees, elevationMeters: 0 };
-    return { id, target: { type: 'waypoint', ...target } };
-  });
-}
+import { findHandle, findTapTarget } from './map-tap';
+import { north, task, waypoint, ZOOM } from './map-tap.fixture';
 
 /** Returns the target of a tap at this distance north of the common place. */
 function tap(pixels: number, points: TaskPoint[], waypoints: WaypointFeature[], zoom = ZOOM) {
@@ -80,4 +52,25 @@ it('finds only the waypoints that the map shows', () => {
   expect(tap(0, [], waypoints, 6)).toBe('Airfield');
   expect(tap(0, [], waypoints, 5.9)).toBeNull();
   expect(tap(0, task(0), waypoints, 5.9)).toEqual([0]);
+});
+
+it('finds the nearest circle or dot within 24 pixels', () => {
+  let handle = (pixels: number, points: TaskPoint[], dots = true) => {
+    let [latitude, longitude] = north(pixels);
+    let found = findHandle([longitude, latitude], ZOOM, points, { dots });
+    return found && ('indexes' in found ? found.indexes : `leg ${found.leg}`);
+  };
+  expect(handle(23.9, task(0, 200))).toEqual([0]);
+  expect(handle(24.1, task(0, 200))).toBeNull();
+  expect(handle(16, task(0, 30, 200))).toEqual([1]);
+  expect(handle(-20, task(0, 200, 0))).toEqual([0, 2]);
+  expect(handle(0, [])).toBeNull();
+
+  expect(handle(77, task(0, 200))).toBe('leg 0');
+  expect(handle(75, task(0, 200))).toBeNull();
+  expect(handle(100, task(0, 200), false)).toBeNull();
+  expect(handle(100, task(0, 200, 0))).toBe('leg 1');
+  // The dot is 35 pixels away from both circles.
+  expect(handle(17, task(0, 70))).toEqual([0]);
+  expect(handle(18, task(0, 70))).toBe('leg 0');
 });

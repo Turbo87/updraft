@@ -1922,7 +1922,9 @@ it('keeps the order of the flight, target, task, and airspace layers that appear
     'selected-traffic-label',
     'ownship-symbol',
     'task-leg-labels',
+    'task-leg-dots',
     'task-point-names',
+    'task-point-ring',
     'task-point-circles',
     'task-point-symbols',
   ];
@@ -1936,6 +1938,7 @@ it('keeps the order of the flight, target, task, and airspace layers that appear
 
   let track = { serverUnixMilliseconds: 0, parts: [[weglideTrackPoint(0)]] };
   mapState.flightTrack = new FlightTrack(track, 0);
+  mapState.showLegDots = true;
   await view.rerender({ navigation });
   await view.rerender({ taskPoints });
   await view.rerender({ showTaskLabels: true });

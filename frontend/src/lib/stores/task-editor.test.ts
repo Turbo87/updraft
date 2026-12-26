@@ -208,6 +208,47 @@ it('shows the previous order again after a canceled preview', () => {
   expect(sent()).toEqual([]);
 });
 
+it('moves a point to another place with one command after its previews', () => {
+  let { editor, changeTask } = setup(0, 1, 2);
+  let beside: NavigationTarget = { type: 'mapPosition', latitudeDegrees: 49, longitudeDegrees: 7 };
+
+  editor.previewRelocate(point(1), beside);
+  expect(editor.points).toEqual([point(0), { id: 1, target: beside }, point(2)]);
+  editor.previewRelocate(point(1), waypoint('Marburg'));
+  let moved = [point(0), { id: 1, target: waypoint('Marburg') }, point(2)];
+  expect(editor.points).toEqual(moved);
+  expect(changeTask).not.toHaveBeenCalled();
+
+  editor.relocate(point(1), waypoint('Marburg'));
+  expect(editor.previewing).toBe(false);
+  expect(editor.points).toEqual(moved);
+  expect(changeTask.mock.calls).toEqual([[{ type: 'setPoints', points: moved }]]);
+  expect(editor.lastChange).toEqual({ change: 'relocate', by: 'edit' });
+  editor.undo();
+  expect(editor.points).toEqual([point(0), point(1), point(2)]);
+});
+
+it('inserts a point with one command and the ID of its preview', () => {
+  let { editor, sent, shown } = setup(0, 1);
+
+  editor.previewInsert(waypoint('Marburg'), 1);
+  editor.previewInsert(waypoint('Paderborn'), 1);
+  let points = [point(0), { id: 2, target: waypoint('Paderborn') }, point(1)];
+  expect(editor.points).toEqual(points);
+  expect(sent()).toEqual([]);
+
+  editor.insert(waypoint('Paderborn'), 1);
+  expect(editor.previewing).toBe(false);
+  expect(editor.points).toEqual(points);
+  expect(sent()).toEqual([[0, 2, 1]]);
+  expect(editor.lastChange).toEqual({ change: 'insert', by: 'edit' });
+  editor.undo();
+  expect(shown()).toEqual([0, 1]);
+  // An ID never comes back for another point.
+  editor.insert(waypoint('Marburg'), 0);
+  expect(shown()).toEqual([3, 0, 1]);
+});
+
 it('replaces a waypoint, keeps the ID of its point, and can undo this', () => {
   let { editor, changeTask } = setup(0, 1, 2);
   let points = [point(0), { id: 1, target: waypoint('Marburg') }, point(2)];

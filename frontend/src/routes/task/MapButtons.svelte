@@ -34,7 +34,9 @@ and a hint shows while there is no message.
   const MESSAGE_TIME = 3000;
   const CHANGE_TEXTS: Record<TaskChange, () => string> = {
     add: m.task_point_added,
+    insert: m.task_point_inserted,
     replace: m.task_point_replaced,
+    relocate: m.task_point_moved,
     remove: m.task_point_removed,
     move: m.task_order_changed,
     reverse: m.task_reversed,

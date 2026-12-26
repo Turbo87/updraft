@@ -97,7 +97,7 @@ fn newer_time_of_day_updates_the_full_fix_time_then_falls_back() {
     let selected = current_selection(core.gps);
     assert_some_eq!(selected.value.fix_time.map(|time| time.value), full);
 
-    let effects = core.apply(Tick, at(3_000)).effects;
+    let effects = emissions(core.apply(Tick, at(3_000)).effects);
     assert_matches!(effects.as_slice(), [Effect::Emit(Topic::Instruments(_))]);
 
     let selected = current_selection(core.gps);
@@ -139,7 +139,7 @@ fn gps_becomes_last_known_at_the_exact_freshness_boundary() {
     let (mut core, device_id) = core_with_external_device();
     core.apply(Bytes::new(device_id, RMC), at(0));
 
-    let effects = core.apply(Tick, at(2_999)).effects;
+    let effects = emissions(core.apply(Tick, at(2_999)).effects);
     assert!(effects.is_empty());
     assert_matches!(core.gps, DomainState::Current(_));
 
@@ -205,7 +205,7 @@ fn optional_gps_fields_expire_without_values_from_another_source() {
     core.apply(Bytes::new(second, GGA_SECOND_DEVICE), at(1_000));
     core.apply(Bytes::new(first, POSITION_ONLY_RMC), at(2_500));
 
-    let effects = core.apply(Tick, at(3_000)).effects;
+    let effects = emissions(core.apply(Tick, at(3_000)).effects);
 
     assert_matches!(effects.as_slice(), [Effect::Emit(Topic::Instruments(_))]);
     let gps = gps_instruments(&core);
@@ -248,7 +248,7 @@ fn gps_falls_back_then_keeps_the_last_selected_stale_source() {
     core.apply(Bytes::new(first, RMC), at(0));
     core.apply(Bytes::new(second, RMC_SECOND_DEVICE), at(1_000));
 
-    let effects = core.apply(Tick, at(3_000)).effects;
+    let effects = emissions(core.apply(Tick, at(3_000)).effects);
     assert_matches!(effects.as_slice(), [Effect::Emit(Topic::Instruments(_))]);
     let selected = current_selection(core.gps);
     assert_eq!(selected.source, SourceId::External(second));
@@ -259,7 +259,7 @@ fn gps_falls_back_then_keeps_the_last_selected_stale_source() {
     assert_eq!(selected.source, SourceId::External(second));
     assert_eq!(selected.ingested_at, at(1_000));
 
-    let effects = core.apply(Tick, at(5_000)).effects;
+    let effects = emissions(core.apply(Tick, at(5_000)).effects);
     assert!(effects.is_empty());
     let selected = last_known_selection(core.gps);
     assert_eq!(selected.source, SourceId::External(second));
@@ -319,7 +319,7 @@ fn equal_internal_fallback_changes_the_source_without_an_emission() {
     let selected = current_selection(core.gps);
     assert_eq!(selected.source, SourceId::External(device_id));
 
-    let effects = core.apply(Tick, at(3_000)).effects;
+    let effects = emissions(core.apply(Tick, at(3_000)).effects);
     assert!(effects.is_empty());
     let selected = current_selection(core.gps);
     assert_eq!(selected.source, SourceId::InternalGps);

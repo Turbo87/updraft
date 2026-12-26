@@ -163,6 +163,7 @@ describe('ExternalDeviceForm.svelte', () => {
       device: {
         deviceId: 4,
         enabled: true,
+        connectionStatus: 'notConnected',
         type: 'bluetooth',
         address: '00:11:22:33:44:55',
       },
@@ -206,6 +207,7 @@ describe('ExternalDeviceForm.svelte', () => {
       device: {
         deviceId: 4,
         enabled: true,
+        connectionStatus: 'notConnected',
         type: 'bluetooth',
         address: '00:11:22:33:44:55',
         serviceUuid: '12345678-1234-1234-1234-123456789abc',
@@ -240,6 +242,7 @@ describe('ExternalDeviceForm.svelte', () => {
       device: {
         deviceId: 4,
         enabled: true,
+        connectionStatus: 'notConnected',
         type: 'bluetooth',
         address: '00:11:22:33:44:55',
       },
@@ -267,6 +270,7 @@ describe('ExternalDeviceForm.svelte', () => {
       device: {
         deviceId: 4,
         enabled: true,
+        connectionStatus: 'notConnected',
         type: 'bluetooth',
         address: '00:11:22:33:44:55',
         serviceUuid: '12345678-1234-1234-1234-123456789abc',
@@ -374,7 +378,14 @@ describe('ExternalDeviceForm.svelte', () => {
   it('prefills and edits a TCP device', async () => {
     let onSave = vi.fn(async () => {});
     renderExternalDeviceForm({
-      device: { deviceId: 4, enabled: false, type: 'tcp', host: '192.0.2.1', port: 4353 },
+      device: {
+        deviceId: 4,
+        enabled: false,
+        connectionStatus: 'notConnected',
+        type: 'tcp',
+        host: '192.0.2.1',
+        port: 4353,
+      },
       onSave,
     });
 
@@ -396,6 +407,7 @@ describe('ExternalDeviceForm.svelte', () => {
     let device = {
       deviceId: 4,
       enabled: true,
+      connectionStatus: 'notConnected' as const,
       type: 'tcp' as const,
       host: '192.0.2.1',
       port: 4353,
@@ -414,6 +426,7 @@ describe('ExternalDeviceForm.svelte', () => {
     let device = {
       deviceId: 4,
       enabled: true,
+      connectionStatus: 'notConnected' as const,
       type: 'bluetooth' as const,
       address: '00:11:22:33:44:55',
     };
@@ -433,6 +446,7 @@ describe('ExternalDeviceForm.svelte', () => {
     let device = {
       deviceId: 4,
       enabled: true,
+      connectionStatus: 'notConnected' as const,
       type: 'bluetooth' as const,
       address: '00:11:22:33:44:55',
     };
@@ -491,7 +505,14 @@ describe('ExternalDeviceForm.svelte', () => {
   it('deletes an existing TCP device only after confirmation', async () => {
     let onDelete = vi.fn(async () => {});
     renderExternalDeviceForm({
-      device: { deviceId: 4, enabled: true, type: 'tcp', host: '192.0.2.1', port: 4353 },
+      device: {
+        deviceId: 4,
+        enabled: true,
+        connectionStatus: 'notConnected',
+        type: 'tcp',
+        host: '192.0.2.1',
+        port: 4353,
+      },
       onSave: async () => {},
       onDelete,
     });
@@ -514,7 +535,14 @@ describe('ExternalDeviceForm.svelte', () => {
 
   it('keeps the confirmation open and shows an error when Delete fails', async () => {
     renderExternalDeviceForm({
-      device: { deviceId: 4, enabled: true, type: 'tcp', host: '192.0.2.1', port: 4353 },
+      device: {
+        deviceId: 4,
+        enabled: true,
+        connectionStatus: 'notConnected',
+        type: 'tcp',
+        host: '192.0.2.1',
+        port: 4353,
+      },
       onSave: async () => {},
       onDelete: async () => {
         throw new Error('driver stopped');

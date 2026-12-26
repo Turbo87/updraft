@@ -7,6 +7,7 @@ import { test } from './app';
 const device: PublishedExternalDevice = {
   deviceId: 1,
   enabled: true,
+  connectionStatus: 'notConnected',
   type: 'tcp',
   host: '127.0.0.1',
   port: 4353,

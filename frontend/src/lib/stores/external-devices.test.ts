@@ -13,12 +13,28 @@ describe('ExternalDevicesStore', () => {
 
     store.apply({
       topic: 'externalDevices',
-      value: [{ deviceId: 1, enabled: true, type: 'tcp', host: '127.0.0.1', port: 4353 }],
+      value: [
+        {
+          deviceId: 1,
+          enabled: true,
+          connectionStatus: 'notConnected',
+          type: 'tcp',
+          host: '127.0.0.1',
+          port: 4353,
+        },
+      ],
     });
 
     expect(store.initialized).toBe(true);
     expect(store.current).toEqual([
-      { deviceId: 1, enabled: true, type: 'tcp', host: '127.0.0.1', port: 4353 },
+      {
+        deviceId: 1,
+        enabled: true,
+        connectionStatus: 'notConnected',
+        type: 'tcp',
+        host: '127.0.0.1',
+        port: 4353,
+      },
     ]);
   });
 
@@ -26,7 +42,16 @@ describe('ExternalDevicesStore', () => {
     let store = new ExternalDevicesStore();
     store.apply({
       topic: 'externalDevices',
-      value: [{ deviceId: 1, enabled: true, type: 'tcp', host: '127.0.0.1', port: 4353 }],
+      value: [
+        {
+          deviceId: 1,
+          enabled: true,
+          connectionStatus: 'notConnected',
+          type: 'tcp',
+          host: '127.0.0.1',
+          port: 4353,
+        },
+      ],
     });
 
     store.apply({
@@ -35,10 +60,18 @@ describe('ExternalDevicesStore', () => {
         {
           deviceId: 2,
           enabled: false,
+          connectionStatus: 'notConnected',
           type: 'bluetooth',
           address: '00:11:22:33:44:55',
         },
-        { deviceId: 1, enabled: true, type: 'tcp', host: '192.0.2.1', port: 10110 },
+        {
+          deviceId: 1,
+          enabled: true,
+          connectionStatus: 'notConnected',
+          type: 'tcp',
+          host: '192.0.2.1',
+          port: 10110,
+        },
       ],
     });
 
@@ -46,10 +79,18 @@ describe('ExternalDevicesStore', () => {
       {
         deviceId: 2,
         enabled: false,
+        connectionStatus: 'notConnected',
         type: 'bluetooth',
         address: '00:11:22:33:44:55',
       },
-      { deviceId: 1, enabled: true, type: 'tcp', host: '192.0.2.1', port: 10110 },
+      {
+        deviceId: 1,
+        enabled: true,
+        connectionStatus: 'notConnected',
+        type: 'tcp',
+        host: '192.0.2.1',
+        port: 10110,
+      },
     ]);
   });
 

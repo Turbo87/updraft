@@ -2,6 +2,7 @@ mod aircraft;
 mod airspace;
 mod arrival_height;
 mod center_of_gravity;
+mod connection_status;
 mod contest;
 mod copy_setup;
 mod engine;

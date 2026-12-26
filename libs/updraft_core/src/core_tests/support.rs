@@ -215,13 +215,17 @@ pub fn fly(core: &mut Core) {
 }
 
 /// Returns the topic emissions without the trail and contest topics, which
-/// follow the recording effects.
+/// follow the recording effects, and without the external devices, which follow
+/// the connection status.
 pub fn emissions(effects: Vec<Effect>) -> Vec<Effect> {
     effects.into_iter().filter(is_other_emission).collect()
 }
 
 fn is_other_emission(effect: &Effect) -> bool {
-    matches!(effect, Effect::Emit(topic) if !matches!(topic, Topic::Trail(_) | Topic::Contest(_)))
+    matches!(effect, Effect::Emit(topic) if !matches!(
+        topic,
+        Topic::Trail(_) | Topic::Contest(_) | Topic::ExternalDevices(_)
+    ))
 }
 
 #[track_caller]

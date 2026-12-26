@@ -427,6 +427,11 @@ impl Core {
             while let Some((message, ingested_at)) = device.decoder.next_message() {
                 messages.push((message, ingested_at));
             }
+            let is_known = |(message, _): &(Message, _)| !matches!(message, Message::Unknown(_));
+            let has_known_sentence = messages.iter().any(is_known);
+            if !data.is_empty() {
+                device.connection_activity.received(has_known_sentence, at);
+            }
             messages
         };
 
@@ -732,6 +737,9 @@ fn apply_tick(core: &mut Core, at: Timestamp, utc: Option<UtcInstant>) -> Update
     if let Some(delta) = core.traffic.published_delta(changes, &core.flarmnet, at) {
         effects.push(Effect::emit(Topic::Traffic(TrafficUpdate::Delta(delta))));
     }
+    if core.external_devices.update_connection_status(at) {
+        effects.push(Effect::emit(core.external_devices.as_topic()));
+    }
     effects.extend(core.dump_water(at));
     Update::effects(effects)
 }
@@ -778,7 +786,7 @@ impl Sealed for ConnectionChanged {}
 impl Input for ConnectionChanged {
     type Response = ();
 
-    fn apply_to(self, core: &mut Core, _at: Timestamp) -> Update<Self::Response> {
+    fn apply_to(self, core: &mut Core, at: Timestamp) -> Update<Self::Response> {
         let Some(device) = core.external_devices.get_mut(self.device_id) else {
             return Update::empty();
         };
@@ -790,6 +798,7 @@ impl Input for ConnectionChanged {
         device
             .diagnostics
             .changed(self.device_id, &device.config.spec, self.state);
+        device.connection_activity.changed(self.state, at);
         Update::empty()
     }
 }

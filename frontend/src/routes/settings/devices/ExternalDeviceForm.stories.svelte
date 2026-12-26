@@ -11,6 +11,7 @@
   const tcpDevice = {
     deviceId: 4,
     enabled: true,
+    connectionStatus: 'notConnected',
     type: 'tcp',
     host: '192.0.2.1',
     port: 4353,
@@ -19,6 +20,7 @@
   const bluetoothDevice = {
     deviceId: 5,
     enabled: true,
+    connectionStatus: 'notConnected',
     type: 'bluetooth',
     address: '00:11:22:33:44:55',
   } satisfies PublishedExternalDevice;
@@ -125,6 +127,7 @@
     device: {
       deviceId: 5,
       enabled: true,
+      connectionStatus: 'notConnected',
       type: 'bluetooth',
       address: '00:11:22:33:44:55',
       serviceUuid: '12345678-1234-1234-1234-123456789abc',
@@ -140,6 +143,7 @@
     device: {
       deviceId: 5,
       enabled: true,
+      connectionStatus: 'notConnected',
       type: 'bluetooth',
       address: '12:34:56:78:9A:BC',
     },

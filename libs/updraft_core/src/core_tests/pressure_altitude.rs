@@ -78,7 +78,7 @@ fn identical_pressure_altitude_initializes_the_fused_rate() {
     assert_eq!(vertical_speed.meters_per_second, 0.0);
     assert!(!vertical_speed.stale);
 
-    let effects = core.apply(Tick, at(3_000)).effects;
+    let effects = emissions(core.apply(Tick, at(3_000)).effects);
     assert!(effects.is_empty());
     assert_matches!(core.pressure_altitude, DomainState::Current(_));
     let effects = core.apply(Tick, at(5_500)).effects;
@@ -267,7 +267,7 @@ fn pressure_altitude_falls_back_then_becomes_last_known() {
     let selected = current_selection(core.pressure_altitude);
     assert_eq!(selected.source, SourceId::External(first));
 
-    let effects = core.apply(Tick, at(3_000)).effects;
+    let effects = emissions(core.apply(Tick, at(3_000)).effects);
     assert_matches!(effects.as_slice(), [Effect::Emit(Topic::Instruments(_))]);
 
     let selected = current_selection(core.pressure_altitude);

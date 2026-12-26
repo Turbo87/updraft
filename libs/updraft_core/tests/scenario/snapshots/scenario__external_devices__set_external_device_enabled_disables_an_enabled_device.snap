@@ -3,5 +3,5 @@ source: libs/updraft_core/tests/scenario/external_devices.rs
 expression: mutation_effects(&effects)
 ---
 close ExternalDeviceId([ID])
-external devices [PublishedExternalDevice { device_id: ExternalDeviceId([ID]), config: ExternalDeviceConfig { enabled: false, spec: Tcp { host: "127.0.0.1", port: 4353 } }, flarm_radio_id: None }]
+external devices [PublishedExternalDevice { device_id: ExternalDeviceId([ID]), config: ExternalDeviceConfig { enabled: false, spec: Tcp { host: "127.0.0.1", port: 4353 } }, connection_status: NotConnected, flarm_radio_id: None }]
 persist external devices [ExternalDeviceConfig { enabled: false, spec: Tcp { host: "127.0.0.1", port: 4353 } }]

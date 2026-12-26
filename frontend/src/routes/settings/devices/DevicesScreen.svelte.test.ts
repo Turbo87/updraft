@@ -36,8 +36,22 @@ describe('DevicesScreen.svelte', () => {
         render(DevicesScreen, {
           ...deviceScreenProps(),
           devices: [
-            { deviceId: 1, enabled: true, type: 'tcp', host: '192.0.2.1', port: 4353 },
-            { deviceId: 2, enabled: false, type: 'tcp', host: '192.0.2.2', port: 4353 },
+            {
+              deviceId: 1,
+              enabled: true,
+              connectionStatus: 'notConnected',
+              type: 'tcp',
+              host: '192.0.2.1',
+              port: 4353,
+            },
+            {
+              deviceId: 2,
+              enabled: false,
+              connectionStatus: 'notConnected',
+              type: 'tcp',
+              host: '192.0.2.2',
+              port: 4353,
+            },
           ],
           initialized,
         });
@@ -115,10 +129,18 @@ describe('DevicesScreen.svelte', () => {
     render(DevicesScreen, {
       ...deviceScreenProps(),
       devices: [
-        { deviceId: 4, enabled: true, type: 'tcp', host: '192.0.2.1', port: 4353 },
+        {
+          deviceId: 4,
+          enabled: true,
+          connectionStatus: 'notConnected',
+          type: 'tcp',
+          host: '192.0.2.1',
+          port: 4353,
+        },
         {
           deviceId: 5,
           enabled: true,
+          connectionStatus: 'notConnected',
           type: 'bluetooth',
           address: '00:11:22:33:44:55',
         },
@@ -140,16 +162,25 @@ describe('DevicesScreen.svelte', () => {
     render(DevicesScreen, {
       ...deviceScreenProps(),
       devices: [
-        { deviceId: 1, enabled: true, type: 'tcp', host: '192.0.2.1', port: 4353 },
+        {
+          deviceId: 1,
+          enabled: true,
+          connectionStatus: 'notConnected',
+          type: 'tcp',
+          host: '192.0.2.1',
+          port: 4353,
+        },
         {
           deviceId: 2,
           enabled: true,
+          connectionStatus: 'notConnected',
           type: 'bluetooth',
           address: '00:11:22:33:44:55',
         },
         {
           deviceId: 3,
           enabled: false,
+          connectionStatus: 'notConnected',
           type: 'bluetooth',
           address: 'AA:BB:CC:DD:EE:FF',
           serviceUuid: '12345678-1234-1234-1234-123456789abc',
@@ -178,7 +209,13 @@ describe('DevicesScreen.svelte', () => {
     let props = {
       ...deviceScreenProps(),
       devices: [
-        { deviceId: 2, enabled: true, type: 'bluetooth' as const, address: '00:11:22:33:44:55' },
+        {
+          deviceId: 2,
+          enabled: true,
+          connectionStatus: 'notConnected' as const,
+          type: 'bluetooth' as const,
+          address: '00:11:22:33:44:55',
+        },
       ],
     };
     let view = await render(DevicesScreen, props);
@@ -201,10 +238,18 @@ describe('DevicesScreen.svelte', () => {
     render(DevicesScreen, {
       ...deviceScreenProps(),
       devices: [
-        { deviceId: 4, enabled: true, type: 'tcp', host: '192.0.2.1', port: 4353 },
+        {
+          deviceId: 4,
+          enabled: true,
+          connectionStatus: 'notConnected',
+          type: 'tcp',
+          host: '192.0.2.1',
+          port: 4353,
+        },
         {
           deviceId: 7,
           enabled: false,
+          connectionStatus: 'notConnected',
           type: 'bluetooth',
           address: '00:11:22:33:44:55',
         },
@@ -223,6 +268,7 @@ describe('DevicesScreen.svelte', () => {
     let device = {
       deviceId: 4,
       enabled: true,
+      connectionStatus: 'notConnected' as const,
       type: 'tcp' as const,
       host: '192.0.2.1',
       port: 4353,
@@ -257,8 +303,22 @@ describe('DevicesScreen.svelte', () => {
     render(DevicesScreen, {
       ...deviceScreenProps(),
       devices: [
-        { deviceId: 4, enabled: true, type: 'tcp', host: '192.0.2.1', port: 4353 },
-        { deviceId: 7, enabled: false, type: 'tcp', host: '192.0.2.2', port: 4353 },
+        {
+          deviceId: 4,
+          enabled: true,
+          connectionStatus: 'notConnected',
+          type: 'tcp',
+          host: '192.0.2.1',
+          port: 4353,
+        },
+        {
+          deviceId: 7,
+          enabled: false,
+          connectionStatus: 'notConnected',
+          type: 'tcp',
+          host: '192.0.2.2',
+          port: 4353,
+        },
       ],
       onEnabledChange,
     });
@@ -279,7 +339,16 @@ describe('DevicesScreen.svelte', () => {
     });
     render(DevicesScreen, {
       ...deviceScreenProps(),
-      devices: [{ deviceId: 4, enabled: true, type: 'tcp', host: '192.0.2.1', port: 4353 }],
+      devices: [
+        {
+          deviceId: 4,
+          enabled: true,
+          connectionStatus: 'notConnected',
+          type: 'tcp',
+          host: '192.0.2.1',
+          port: 4353,
+        },
+      ],
       onEnabledChange,
     });
 

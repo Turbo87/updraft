@@ -35,6 +35,8 @@ the left, and undo and redo at the right. A short message between them names eac
     remove: m.task_point_removed,
     move: m.task_order_changed,
     reverse: m.task_reversed,
+    close: m.task_was_closed,
+    open: m.task_was_opened,
     stop: m.task_all_points_removed,
   };
 

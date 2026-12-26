@@ -19,6 +19,7 @@
       onCoveredArea: () => {},
       onAdd: () => {},
       onSelect: () => {},
+      onStop: () => {},
       onClose: () => {},
       actions: createRawSnippet(() => ({ render: () => '<span>Actions</span>' })),
     },

@@ -64,23 +64,28 @@ the list is not at its top after a drop at half height, the sheet opens at full 
 moved point could be hidden. A second finger, a rotation of the screen, a system gesture, or a change
 to another app cancels the drag.
 
-Two buttons are below the last point of a task with at least two points. **Add by name** opens the
-[search](#search) for a new point. **Reverse** reverses the order of the points. While the task has
-fewer than two points, **Add by name** is in the action bar instead, so that it is visible at each height
-of the sheet.
+The action bar is visible at each height of the sheet. In a task with at least two points, it has the
+button **Close task**, which adds the place of the start as the finish. In a closed task, this button is
+**Closed**, and it removes the finish. The other points do not change. While the task has fewer than two
+points, the button is **Add by name**.
+
+The other buttons are below the last point. In a task with at least two points, **Add by name** opens the
+[search](#search) for a new point, and **Reverse** reverses the order of the points. From the first point
+on, **Stop task** [removes all points](#stopping-and-storage).
 
 A tap on a row opens the details of the point in the sheet, at the same height:
 
-- **Fly here** keeps the editor open. It is disabled while Updraft flies to this point, and in a task
-  with one point.
+- **Fly here** makes the task the primary navigation target again, for example after a goto. It keeps the
+  editor open. It is disabled while Updraft flies to this point, and in a task with one point.
 - **Replace** opens the [search](#search) and gives the point another waypoint. The point keeps its place
   in the order, and it stays the navigation target if the pilot selected it.
 - **Remove** removes the point without a question and returns to the list.
 - Two buttons move the point earlier or later in the task.
 
 These buttons ignore taps for 600 ms after the details open, so that a double tap on a row does not
-change the task. When a tap on another button closes the details, for example **Remove**, a second tap at the
-same place has no effect for 600 ms. It would otherwise hit the list.
+change the task. When a tap on another button closes the details, for example **Remove**, a second tap at
+the same place has no effect for 600 ms. It would otherwise hit the list. This also applies to **Close
+task**, because the second tap would open the task again.
 
 The back button and the system Back return to the list, which keeps its scroll position. The close
 button closes the editor.
@@ -124,15 +129,14 @@ effect for 600 ms.
 ### Undo and redo
 
 The pilot can undo and redo each change of the points: an added, replaced, or removed point, a new order,
-**Reverse**, and **Stop task**. A complete drag is one step. A canceled drag and a drop at the old
-place are no steps. A new change removes the steps that the pilot can redo. **Fly here** does not
-change the task, so it has no step.
+**Reverse**, **Close task**, an opened task, and **Stop task**. A complete drag is one step. A canceled
+drag and a drop at the old place are no steps. A new change removes the steps that the pilot can redo.
+**Fly here** does not change the task, so it has no step.
 
 The buttons **Undo** and **Redo** are on the map, at the right above the sheet. They show from the first
 change on. A button without a step is then disabled and keeps its place, so that a fast tap cannot hit
-the other button or the map. A task with fewer than two points has other buttons in the action bar, which
-can need another number of rows. At the lowest height of the sheet, an undo or a redo can thus move both
-buttons on the map. A second tap at the same place then has no effect for 600 ms.
+the other button or the map. The lowest height of the sheet does not depend on the number of points, so
+an undo or a redo does not move the buttons.
 
 At full height in portrait, the sheet covers the map, and the buttons are in the header of the list. In
 the details of a point, they are below the order, because the header has no space for them next to a long
@@ -187,10 +191,9 @@ turns on again if it was on before, also when the pilot moved the map in the edi
 
 ### Close
 
-From the Main Menu, the editor opens as a [control sheet](flight-view.md#control-sheets), so it closes
-to the Flight View or to the map inspection. From the Navigation page, the system Back returns to
-that page. The close button and **Navigate to target** then open the Flight View. The history keeps
-no entry of a closed editor.
+From the Main Menu, the editor opens as a [control sheet](flight-view.md#control-sheets), so it closes to
+the Flight View or to the map inspection. From the Navigation page, the system Back returns to that page.
+The close button then opens the Flight View. The history keeps no entry of a closed editor.
 
 ## Progress
 

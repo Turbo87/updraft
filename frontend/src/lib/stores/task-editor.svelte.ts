@@ -8,7 +8,8 @@ import type { NavigationStore } from './navigation.svelte';
 
 import { areAtSamePlace, targetsMatch } from '#lib/navigation-target.js';
 
-export type TaskChange = 'add' | 'replace' | 'remove' | 'move' | 'reverse' | 'stop';
+export type TaskChange =
+  'add' | 'replace' | 'remove' | 'move' | 'reverse' | 'close' | 'open' | 'stop';
 /** A change of the task, with the points that the undo or the redo of this change brings back. */
 type Step = { change: TaskChange; points: TaskPoint[] };
 /** The steps that the pilot can undo and redo. The next one is the last of each list. */
@@ -116,6 +117,17 @@ export class TaskEditor {
     let { points, nextId } = this.#task;
     let added = points.toSpliced(this.newPointIndex, 0, { id: nextId, target });
     this.#edit('add', added, nextId + 1);
+  }
+
+  /** Adds the place of the start as the finish. Call this only for an open task with a second point. */
+  close(): void {
+    let { points, nextId } = this.#task;
+    this.#edit('close', [...points, { id: nextId, target: points[0].target }], nextId + 1);
+  }
+
+  /** Removes the finish. Call this only for a closed task. */
+  open(): void {
+    this.#edit('open', this.#task.points.slice(0, -1));
   }
 
   /** Gives a point another waypoint. The point keeps its ID and its place in the order. */

@@ -88,6 +88,10 @@ for (let viewport of [
     await app.emitPins([pinnedTarget(0, { type: 'task' })]);
     await page.getByRole('link', { name: 'Task', exact: true }).click();
     await expect(rows.nth(1)).toContainText('Next');
+    // At half height, the button is below the visible part of the list.
+    if (viewport.height > viewport.width) {
+      await page.getByRole('button', { name: 'Resize panel' }).click();
+    }
     await page.getByRole('button', { name: 'Stop task' }).click();
     let dialog = page.getByRole('alertdialog', { name: 'Stop the task?' });
     await dialog.getByRole('button', { name: 'Stop task' }).click();

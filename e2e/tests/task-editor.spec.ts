@@ -633,12 +633,12 @@ test('undoes a change in the details of a point', async ({ page, app }) => {
   await expect(pointSheet(page).getByText('After 1')).toBeVisible();
 });
 
-test('ignores the second tap of a double tap when an undo moves the buttons', async ({
+test('keeps the buttons on the map in place when the second point changes', async ({
   page,
   app,
 }) => {
-  // In German, only a task with one point needs two rows in the action bar of this screen.
-  await page.setViewportSize({ width: 384, height: 800 });
+  // The German texts need more space.
+  await page.setViewportSize({ width: 360, height: 800 });
   await openEditor(page, app, LARGE_TASK.slice(0, 2));
   await app.emitSettings({ locale: 'de' });
   let sheet = page.getByRole('region', { name: 'Aufgabe', exact: true });
@@ -653,16 +653,32 @@ test('ignores the second tap of a double tap when an undo moves the buttons', as
   await waitForCamera(page);
   let height = await sheetHeight();
 
-  // The second row disappears after the first tap, and "Redo" is then below the finger.
-  let undo = (await page.getByRole('button', { name: 'Rückgängig' }).boundingBox())!;
-  let finger = [undo.x + undo.width / 2, undo.y + undo.height / 2] as const;
-  await page.mouse.click(...finger);
-  await page.waitForTimeout(100);
-  await page.mouse.click(...finger);
+  await page.getByRole('button', { name: 'Rückgängig' }).click();
   await expect(sheet.getByRole('listitem')).toHaveCount(2);
-  await expect.poll(sheetHeight).toBeLessThan(height);
-  await page.waitForTimeout(300);
-  await expect(sheet.getByRole('listitem')).toHaveCount(2);
+  await waitForCamera(page);
+  expect(await sheetHeight()).toBe(height);
+});
+
+test('closes the task with its start and opens it again', async ({ page, app }) => {
+  await openEditor(page, app, LARGE_TASK);
+  let closed = [...LARGE_TASK, { ...LARGE_TASK[0], id: 9 }];
+  // The second tap must not open the task again.
+  await page.getByRole('button', { name: 'Close task' }).dblclick();
+  await expect(taskSheet(page).getByRole('listitem')).toHaveCount(4);
+  await expect(page.getByRole('status')).toHaveText('Task closed');
+  await expect.poll(() => mapRoute(page)).toEqual(coordinates(closed));
+
+  await page.waitForTimeout(600);
+  await page.getByRole('button', { name: 'Closed', exact: true }).click();
+  await expect(taskSheet(page).getByRole('listitem')).toHaveCount(3);
+  await expect(page.getByRole('status')).toHaveText('Task opened');
+  await emitTask(app, closed);
+  await expect
+    .poll(() => app.navigationCommands())
+    .toEqual([
+      ['changeTask', { type: 'setPoints', points: closed }],
+      ['changeTask', { type: 'setPoints', points: LARGE_TASK }],
+    ]);
 });
 
 test('ignores the second tap of a double tap on "Remove"', async ({ page, app }) => {
@@ -770,15 +786,6 @@ test.describe('history', () => {
     await openPoint(page, 1);
     await page.getByRole('button', { name: 'Back to map' }).click();
     await expect(page).toHaveURL((url) => url.pathname === '/');
-    await page.goBack();
-    await expect(page).toHaveURL('about:blank');
-  });
-
-  test('Navigate returns to the Flight View without a new entry', async ({ page, app }) => {
-    await openEditor(page, app, LARGE_TASK);
-    await page.getByRole('button', { name: 'Navigate to target' }).click();
-    await expect(page).toHaveURL((url) => url.pathname === '/');
-    expect(await app.navigationCommands()).toEqual([['setNavigationTarget', { type: 'task' }]]);
     await page.goBack();
     await expect(page).toHaveURL('about:blank');
   });

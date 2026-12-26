@@ -11,10 +11,8 @@
   type Props = {
     target: NavigationTarget;
     iconOnly?: boolean;
-    /** Runs after the target is saved. The default opens the Flight View. */
-    onNavigate?: () => Promise<void>;
   };
-  let { target, iconOnly = false, onNavigate = () => goto(resolve('/')) }: Props = $props();
+  let { target, iconOnly = false }: Props = $props();
   const { client } = getAppContext();
   let busy = $state(false);
   let error = $state(false);
@@ -22,7 +20,7 @@
     busy = true;
     error = false;
     try {
-      if (await client.setNavigationTarget(target)) await onNavigate();
+      if (await client.setNavigationTarget(target)) await goto(resolve('/'));
       else error = true;
     } catch {
       error = true;

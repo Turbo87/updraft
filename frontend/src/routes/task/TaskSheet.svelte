@@ -1,7 +1,7 @@
 <!--
 @component
-The sheet of the task editor with the points of the task, and with buttons that add a point and
-reverse the order.
+The sheet of the task editor with the points of the task, and with buttons that add a point, reverse
+the order, and stop the task.
 -->
 
 <script lang="ts">
@@ -49,6 +49,7 @@ reverse the order.
     onAdd: () => void;
     /** Opens the details of the point with this ID. */
     onSelect: (id: number) => void;
+    onStop: () => void;
     onClose: () => void;
   };
 
@@ -67,6 +68,7 @@ reverse the order.
     onCoveredArea,
     onAdd,
     onSelect,
+    onStop,
     onClose,
   }: Props = $props();
 
@@ -112,24 +114,34 @@ reverse the order.
     scroller={() => sheet?.scroller()}
     onDrop={() => sheet?.keepScrollPosition()}
   />
-  {#if points.length >= 2}
+  {#if points.length > 0}
     <div class="buttons">
-      <Button variant="secondary" onclick={onAdd}>
-        <span class="i-mdi-magnify" aria-hidden="true"></span>
-        {m.task_add_by_name()}
-      </Button>
-      <Button variant="secondary" onclick={() => taskEditor.reverse()}>
-        <span class="i-mdi-swap-vertical" aria-hidden="true"></span>
-        {m.task_reverse()}
-      </Button>
+      {#if points.length >= 2}
+        <Button variant="secondary" onclick={onAdd}>
+          <span class="i-mdi-magnify" aria-hidden="true"></span>
+          {m.task_add_by_name()}
+        </Button>
+        <Button variant="secondary" onclick={() => taskEditor.reverse()}>
+          <span class="i-mdi-swap-vertical" aria-hidden="true"></span>
+          {m.task_reverse()}
+        </Button>
+      {/if}
+      <Button variant="destructive-outline" onclick={onStop}>{m.task_stop()}</Button>
     </div>
   {/if}
 </MapSheet>
 
 <style>
+  /*
+   * The height does not change when the total distance appears. The lowest sheet and the buttons on
+   * the map thus stay in place while the pilot adds the second point.
+   */
   .heading {
+    display: grid;
     flex: 1;
+    align-content: center;
     min-width: 0;
+    min-height: 3.0625rem;
   }
 
   h1 {

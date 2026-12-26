@@ -17,7 +17,6 @@
   import { mapPadding } from '#lib/map-padding.js';
   import { positionCoordinates } from '#lib/map/ownship.js';
   import { routeCoordinates } from '#lib/map/task-route.js';
-  import NavigateButton from '#lib/NavigateButton.svelte';
   import { m } from '#lib/paraglide/messages.js';
   import { releaseCamera, showRoute } from './camera';
   import MapButtons from './MapButtons.svelte';
@@ -104,17 +103,6 @@
     if (performance.now() < lockedUntil && distance < DOUBLE_TAP_DISTANCE) event.stopPropagation();
     lastTap = { x, y };
   }
-
-  /** The action bar has different buttons for 0 points, for 1 point, and for more points. */
-  const buttonSet = $derived(Math.min(points.length, 2));
-  let previousButtonSet = 0;
-  $effect(() => {
-    let by = taskEditor.lastChange?.by;
-    // Other buttons can need another number of rows. This changes the lowest height of the sheet, and
-    // the buttons on the map move with it.
-    if (buttonSet !== previousButtonSet && (by === 'undo' || by === 'redo')) lockTapPlace();
-    previousButtonSet = buttonSet;
-  });
 
   $effect(() => {
     let map = mapState.map;
@@ -226,6 +214,13 @@
     closeSearch();
   }
 
+  function toggleClosed() {
+    if (taskEditor.closed) taskEditor.open();
+    else taskEditor.close();
+    // The second tap of a double tap would take the change back.
+    lockTapPlace();
+  }
+
   /** Closes all pages of the sheet and the editor. */
   async function closeEditor() {
     closeSearch();
@@ -312,19 +307,25 @@
     onCoveredArea={setCoveredArea}
     onAdd={openSearch}
     onSelect={(id) => (selectedId = id)}
+    onStop={() => (confirmingStop = true)}
     onClose={closeControlSheet}
   >
     {#snippet actions()}
       <div class="actions">
         {#if points.length < 2}
-          <Button onclick={openSearch}>{m.task_add_by_name()}</Button>
-          <!-- The core rejects the task as a target before it has two points. -->
-        {:else if task.points.length >= 2}
-          <NavigateButton target={{ type: 'task' }} onNavigate={closeControlSheet} />
-        {/if}
-        {#if points.length > 0}
-          <Button variant="destructive-outline" onclick={() => (confirmingStop = true)}>
-            {m.task_stop()}
+          <Button variant="secondary" onclick={openSearch}>
+            <span class="i-mdi-magnify" aria-hidden="true"></span>
+            {m.task_add_by_name()}
+          </Button>
+        {:else}
+          <Button variant="secondary" aria-pressed={taskEditor.closed} onclick={toggleClosed}>
+            {#if taskEditor.closed}
+              <span class="i-mdi-check-circle closed" aria-hidden="true"></span>
+              {m.task_closed()}
+            {:else}
+              <span class="i-mdi-vector-polygon" aria-hidden="true"></span>
+              {m.task_close()}
+            {/if}
           </Button>
         {/if}
       </div>
@@ -344,9 +345,16 @@
 
 <style>
   .actions {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
+    display: grid;
     gap: var(--space-2);
+  }
+
+  .actions span {
+    flex-shrink: 0;
+    font-size: 1.5rem;
+  }
+
+  .closed {
+    color: var(--color-success-text);
   }
 </style>

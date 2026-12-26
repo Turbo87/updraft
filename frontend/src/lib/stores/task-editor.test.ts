@@ -138,6 +138,26 @@ it('adds a point to a closed task before its finish', () => {
   expect(editor.newPointIndex).toBe(4);
 });
 
+it('closes a task with its start and opens it again', () => {
+  let { editor, shown } = setup(0, 1);
+
+  editor.close();
+  expect(editor.points).toEqual([point(0), point(1), { ...point(0), id: 2 }]);
+  expect(editor.closed).toBe(true);
+  expect(editor.lastChange).toEqual({ change: 'close', by: 'edit' });
+
+  editor.open();
+  expect(shown()).toEqual([0, 1]);
+  expect(editor.closed).toBe(false);
+  expect(editor.lastChange).toEqual({ change: 'open', by: 'edit' });
+  editor.undo();
+  expect(shown()).toEqual([0, 1, 2]);
+  // An ID never comes back for another point.
+  editor.open();
+  editor.close();
+  expect(shown()).toEqual([0, 1, 3]);
+});
+
 it('does not close a task with two points at the same place', () => {
   let { editor, publishPoints, shown } = setup();
 

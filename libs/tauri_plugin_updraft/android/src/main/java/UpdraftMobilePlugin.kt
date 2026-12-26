@@ -179,7 +179,7 @@ class UpdraftMobilePlugin(activity: Activity) : Plugin(activity) {
             result.put("name", name ?: org.json.JSONObject.NULL)
             invoke.resolve(result)
         } catch (error: Exception) {
-            invoke.reject("Could not read document display name", error)
+            invoke.reject("Could not read document display name: $error", error)
         }
     }
 

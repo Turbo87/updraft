@@ -1,7 +1,7 @@
 <!--
 @component
-The points of the task with the legs between them. A tap on a point opens its details, and a drag of
-its handle changes the order.
+The points of the task with the legs between them. The page handles a tap on a point, and a drag of its
+handle changes the order.
 -->
 
 <script lang="ts">
@@ -28,20 +28,25 @@ its handle changes the order.
     distanceUnit: DistanceUnit;
     /** Receives the ID of the point that the pilot tapped. */
     onSelect: (id: number) => void;
-    /** Returns the element that scrolls the list. */
-    scroller: () => HTMLElement | undefined;
-    /** Runs after each drag that was not canceled. The drag can have scrolled the list. */
-    onDrop: () => void;
+    /** The ID of a point whose circle has a ring. */
+    markedId?: number;
+    /** Lets the pilot change the order. Without it, the rows have no handle. */
+    reorder?: {
+      /** Returns the element that scrolls the list. */
+      scroller: () => HTMLElement | undefined;
+      /** Runs after each drag that was not canceled. The drag can have scrolled the list. */
+      onDrop: () => void;
+    };
   };
 
-  let { taskEditor, legs, task, distanceUnit, onSelect, scroller, onDrop }: Props = $props();
+  let { taskEditor, legs, task, distanceUnit, onSelect, markedId, reorder }: Props = $props();
 
   let list = $state<HTMLElement>();
   const drag = new PointDrag({
     taskEditor: () => taskEditor,
     list: () => list,
-    scroller: () => scroller(),
-    onDrop: () => onDrop(),
+    scroller: () => reorder?.scroller(),
+    onDrop: () => reorder?.onDrop(),
   });
   $effect(() => () => drag.destroy());
 
@@ -78,7 +83,7 @@ its handle changes the order.
           style:transform={dragged ? `translateY(${drag.offset}px)` : null}
         >
           <button type="button" onclick={() => onSelect(point.id)}>
-            <PointBadge {index} count={points.length} />
+            <PointBadge {index} count={points.length} marked={point.id === markedId} />
             <span class="text">
               <span class="sr-only">{pointRole(index, points.length)}</span>
               <span class="name">{navigationLabel({ target: point.target })}</span>
@@ -89,7 +94,7 @@ its handle changes the order.
               </span>
             </span>
           </button>
-          {#if points.length >= 2}
+          {#if reorder && points.length >= 2}
             <!--
               The details have buttons that change the order without a drag. Svelte handles
               `onpointerdown` at the root, which is too late to keep the event from the sheet.

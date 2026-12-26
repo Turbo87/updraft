@@ -116,8 +116,9 @@ on, **Stop task** [removes all points](#stopping-and-storage).
 A tap on a row opens the details of the point in the sheet, at the same height. A tap on the
 [circle](#labels-on-the-map) of a point on the map also opens them, and at the lowest height, the sheet
 then opens at half. In the [add mode](#add-mode), a tap on a circle has other effects. When points share
-a circle, the next tap opens the details of the next point. A tap beside the circles closes the details.
-A tap on the map also closes the search. The details have these buttons:
+a circle, the next tap opens the details of the next point. A tap beside the circles closes the details,
+and a tap on a waypoint also shows its [preview](#preview-of-a-waypoint). A tap on the map also closes the
+search. The details have these buttons:
 
 - **Fly here** makes the task the primary navigation target again, for example after a goto. It keeps the
   editor open. It is disabled while Updraft flies to this point, and in a task with one point.
@@ -196,15 +197,58 @@ cancels the drag. After a second finger, both fingers move and zoom the map at o
 Outside of the [add mode](#add-mode), each leg has a white dot in its middle. A drag of the dot inserts a
 point into this leg. It works as the [drag of a circle](#drag-on-the-map). A tap on the dot inserts the
 nearest waypoint within 24 px of the dot. When there is none, a message tells the pilot to drag the dot. A
-second tap at the same place has no effect for 600 ms, because it would hit the new point.
+second tap at the same place has no effect for 600 ms, because it would hit the new point. A tap beside a
+dot or a circle counts only when no waypoint is nearer. Otherwise, it shows the
+[preview](#preview-of-a-waypoint) of the waypoint.
 
 A dot does not show less than 32 px from the middle of a circle, because it would touch the circle. The
 pilot can zoom in to see it. When two dots are less than 20 px apart, only the dot of the later leg shows.
-In an out-and-return task, a new point thus goes on the way back. The dots are hidden during a drag and
-while the search is open.
+In an out-and-return task, a new point thus goes on the way back. The dots are hidden during a drag,
+during a preview, and while the search is open.
 
 An insertion closes the details of another point and does not open those of the new one, so that the sheet
 does not cover the map after each step.
+
+### Preview of a waypoint
+
+Outside of the [add mode](#add-mode), a tap on a waypoint on the map shows a preview: the waypoint is a new
+point in the leg with the smallest detour. The detour is the distance by which the new point makes the task
+longer. The tap finds the nearest waypoint within 24 px, as in the add mode. Updraft sends nothing to the
+core before the pilot inserts the point.
+
+The new point has a ring on the map. Its two legs are dashed, and the leg that they replace is dotted. The
+sheet goes to its lowest height and shows the name, the points before and after the new one, the detour,
+and the new total distance. At a larger height and in landscape, it also shows the list with the new point.
+The order of this list is fixed, so its rows have no handles. The sheet has these buttons:
+
+- **Other leg** shows the point in the leg with the next larger detour. After the leg with the largest one,
+  it starts again. It leaves out a leg that starts or ends at the place of the waypoint, because two points
+  that follow each other must not be at the same place. Without another leg, it is disabled.
+- **Insert** changes the task and returns to the list.
+- **Cancel**, the ✕ in the header, returns to the list without a change. **Undo** and the system Back do the
+  same.
+
+A drag of the new point moves it to another waypoint. It works as the
+[drag of a circle](#drag-on-the-map), but the drop changes only the preview. The point stays in its leg,
+also when another leg has a smaller detour for the new place. After a drop without a waypoint and after a
+canceled drag, the point has its place from before the drag. The drag of another circle ends the preview
+and moves that task point.
+
+A hint on the map tells that the pilot can drag the point. It is hidden while it would cover the point.
+
+When two detours are equal, the later leg comes first. In an out-and-return task, the point thus goes on
+the way back. The preview is always between two points. For a new finish, the pilot uses **Add points**.
+
+A tap on another waypoint shows the preview of this one, again in the leg with its smallest detour. A tap
+on the circle of a task point, or on its row in the list, ends the preview and opens the details of this
+point. A tap on the new point has no effect, and a tap beside everything ends the preview. **Redo** also
+ends the preview and makes the last undone change again.
+
+After the preview, the sheet has its earlier height again, unless the pilot changed the height. A second
+tap at the same place has no effect for 600 ms after the preview starts or ends, and a double tap does not
+zoom the map.
+
+A task with one point has no leg. A tap on a waypoint outside of the add mode then adds it as the finish.
 
 ### Search
 
@@ -251,8 +295,12 @@ pilot can redo. **Fly here** does not change the task, so it has no step.
 
 The buttons **Undo** and **Redo** are on the map, at the right above the sheet. They show from the first
 change on. A button without a step is then disabled and keeps its place, so that a fast tap cannot hit
-the other button or the map. The lowest height of the sheet does not depend on the number of points, so
-an undo or a redo moves the buttons only when it starts or ends the [add mode](#add-mode).
+the other button or the map. During a [preview](#preview-of-a-waypoint), **Undo** ends the preview and does
+not take back a change. The buttons thus also show in a preview before the first change. At full height in
+portrait, the preview has neither button. A preview is no step.
+
+The lowest height of the sheet does not depend on the number of points, so an undo or a redo moves the
+buttons only when it ends a preview, or when it starts or ends the [add mode](#add-mode).
 
 At full height in portrait, the sheet covers the map, and the buttons are in the header of the list. In
 the details of a point, they are below the order, because the header has no space for them next to a long
@@ -296,8 +344,10 @@ The camera shows the complete task in the map area that the sheet does not cover
   becomes lower again.
 - In the [add mode](#add-mode), a tap on the map does not move it. After the first tap, it stays until
   the mode ends, until the pilot adds a point by name, or until the height of the sheet changes.
+- A [preview](#preview-of-a-waypoint) does not move it, so that the next tap hits the place that the pilot
+  sees. It moves when the preview ends, and when the pilot raises the sheet.
 - During a [drag on the map](#drag-on-the-map), it does not move by itself. It moves after the drop. In
-  the add mode, it also stays after the drop.
+  the add mode and in a preview, it also stays after the drop.
 - After the pilot moves the map, the camera stays in place. A movement at an edge during a drag also
   counts. If the task has points, the button **Show the whole task** then shows on the map, at the left
   above the sheet. It moves the camera to the task and turns the automatic movement on again.

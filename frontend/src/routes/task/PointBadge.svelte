@@ -12,12 +12,14 @@ of the point as text too.
     index: number;
     /** The number of points in the task. */
     count: number;
+    /** Whether the circle has the ring that a marked point has on the map. */
+    marked?: boolean;
   };
 
-  let { index, count }: Props = $props();
+  let { index, count, marked = false }: Props = $props();
 </script>
 
-<span aria-hidden="true">{pointSymbol(index, count)}</span>
+<span class={{ marked }} aria-hidden="true">{pointSymbol(index, count)}</span>
 
 <style>
   span {
@@ -32,5 +34,9 @@ of the point as text too.
     background: var(--color-indigo-600);
     color: white;
     font: 700 1.0625rem / 1 var(--font-numeric);
+  }
+
+  .marked {
+    box-shadow: 0 0 0 4px var(--color-amber-400);
   }
 </style>

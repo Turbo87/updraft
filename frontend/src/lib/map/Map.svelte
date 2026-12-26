@@ -371,7 +371,11 @@
             beforeId="traffic-trail"
             layout={{ visibility: 'none' }}
           />
-          <TaskRoute points={taskPoints} beforeId={NAVIGATION_ANCHOR} />
+          <TaskRoute
+            points={taskPoints}
+            previewedId={mapState.previewedPointId}
+            beforeId={NAVIGATION_ANCHOR}
+          />
           <Traffic
             {traffic}
             labelOptions={trafficLabelOptions}
@@ -418,7 +422,7 @@
               distanceUnit={units.distance}
               zoom={mapState.zoom}
               showDots={mapState.showLegDots}
-              draggedId={mapState.draggedPointId}
+              markedId={mapState.markedPointId}
             />
           {/if}
           {#if displayed}

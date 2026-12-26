@@ -1,13 +1,24 @@
+<!--
+@component
+The route of the task with its cylinders. It also marks the legs that the preview of a new point changes.
+-->
+
 <script lang="ts">
   import type { TaskPoint } from '#lib/protocol/generated/TaskPoint.js';
 
   import { FillLayer, GeoJSONSource, LineLayer } from 'svelte-maplibre-gl';
 
+  import { COLOR_SLATE_600, COLOR_WHITE } from './colors.generated';
   import { taskCylinder } from './task-cylinders';
-  import { routeCoordinates } from './task-route';
+  import { previewLines, routeCoordinates } from './task-route';
 
-  type Props = { points: TaskPoint[]; beforeId: string };
-  let { points, beforeId }: Props = $props();
+  type Props = {
+    points: TaskPoint[];
+    /** The ID of the point that is not inserted yet, or `null` without such a point. */
+    previewedId: number | null;
+    beforeId: string;
+  };
+  let { points, previewedId, beforeId }: Props = $props();
   const coordinates = $derived(routeCoordinates(points));
 </script>
 
@@ -35,6 +46,23 @@
       id="task-route-line"
       {beforeId}
       paint={{ 'line-color': '#6366f1', 'line-width': 3 }}
+    />
+  </GeoJSONSource>
+
+  <GeoJSONSource id="task-preview" data={previewLines(points, previewedId)}>
+    <!-- Below the route, because another leg can be at the same place, as in an out-and-return task. -->
+    <LineLayer
+      id="task-preview-removed"
+      beforeId="task-route-line"
+      filter={['==', ['get', 'change'], 'removed']}
+      paint={{ 'line-color': COLOR_SLATE_600, 'line-width': 3, 'line-dasharray': [1, 1.5] }}
+    />
+    <!-- White gaps on the route make a new leg dashed. -->
+    <LineLayer
+      id="task-preview-added"
+      {beforeId}
+      filter={['==', ['get', 'change'], 'added']}
+      paint={{ 'line-color': COLOR_WHITE, 'line-width': 4, 'line-dasharray': [1.5, 2] }}
     />
   </GeoJSONSource>
 {/if}

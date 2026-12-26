@@ -92,6 +92,9 @@ _Avoid_: simulator mode
 true airspeed that Updraft calculates from ground velocity and wind when no airspeed source supplies it.
 _Avoid_: inferred airspeed, estimated airspeed
 
+**Detour**:
+the distance by which a new point makes a task longer.
+
 **Developer mode**:
 the setting that shows the Developer page in the Main Menu. It is always on in debug and nightly builds, and saved in release builds. Unlike normal mode, a replay, or demo mode, it has no flight data of its own.
 
@@ -211,6 +214,9 @@ a confirmed change of position of the selected GPS that no glider can fly.
 
 **Preset configuration**:
 one state of the wing of an aircraft preset, such as 15 m tips, 18 m tips, or neo winglets, with its polar, masses, and limits.
+
+**Preview**:
+a new task point that the task editor shows in a leg before the pilot inserts it.
 
 **QNE**:
 standard pressure reference (1013.25 hPa). basis for flight levels.

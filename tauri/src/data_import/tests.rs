@@ -136,19 +136,29 @@ async fn stale_requests_cannot_import_or_discard_a_new_selection() {
 
 /// On Android, the file picker gives no result when the pilot swipes the app away.
 #[tokio::test(flavor = "multi_thread")]
-async fn waiting_selection_blocks_a_new_one() {
+async fn new_selection_replaces_a_waiting_one() {
     let dir = assert_ok!(tempfile::tempdir());
     let app = app(dir.path(), "new.cup", driver());
-    app.state::<Picker>().set(Box::pin(std::future::pending()));
+    let (give_old_file, old_file) = tokio::sync::oneshot::channel();
+    app.state::<Picker>()
+        .set(Box::pin(async { Ok(old_file.await.ok()) }));
     let mut waiting = pin!(select_data_file(app.state(), app.state()));
     let mut context = Context::from_waker(Waker::noop());
     assert!(waiting.as_mut().poll(&mut context).is_pending());
 
     app.state::<Picker>().set_file("new.cup", b"");
-    assert_eq!(
-        invoke(&app, "select_data_file", json!({})),
-        Err(json!({"kind":"busy"}))
-    );
+    let new = assert_ok!(invoke(&app, "select_data_file", json!({})));
+    assert_eq!(new["sourceName"], "new.cup");
+
+    // A late file of the old selection must not replace the new one.
+    let old_file = PickedFileBytes {
+        display_name: Some("old.txt".into()),
+        bytes: vec![],
+    };
+    assert!(give_old_file.send(old_file).is_ok());
+    assert!(assert_ok!(waiting.await).is_none());
+    let body = json!({"selectionId":new["selectionId"]});
+    assert_eq!(assert_ok!(invoke(&app, "import_data_file", body)), new);
 }
 
 #[tokio::test(flavor = "multi_thread")]

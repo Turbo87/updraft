@@ -57,12 +57,12 @@ async function renderPoint(id: number, props: Partial<ComponentProps<typeof Poin
   return taskEditor;
 }
 
-it('shows the name, the role, and the cylinder of the point', async () => {
+it('shows the name, the role, and the zone of the point', async () => {
   await renderPoint(2);
 
   await expect.element(sheet.getByRole('heading')).toHaveTextContent('Paderborn Haxterberg');
   await expect.element(sheet.getByText('Turnpoint 2', { exact: true })).toBeVisible();
-  await expect.element(sheet.getByText('Cylinder 500 m', { exact: true })).toBeVisible();
+  await expect.element(sheet.getByText('DAeC Keyhole', { exact: true })).toBeVisible();
   await expect.element(sheet.getByText('Next')).not.toBeInTheDocument();
 });
 

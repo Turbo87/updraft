@@ -47,6 +47,11 @@ Each task is a racing task. Its zones follow the German contest rules
 The rules permit a shorter start line and a larger finish cylinder, so the pilot must compare these values
 with the task sheet of the contest. The pilot cannot change them yet.
 
+The list and the details of a point name the zone: "Line 20 km", "DAeC Keyhole", or "Cylinder 5 km". The
+value of a line is its complete length, and the value of a cylinder is its radius. These values are always
+in km, also with another distance unit in the [settings](settings.md#display-units), because the rules use
+km. The DAeC is the German association that publishes the rules.
+
 The zones have no effect in flight. The [progress](#progress) and the
 [navigation target](#navigation-target) use a cylinder of 500 m around each point. A pilot who crosses the
 start line 5 km beside the point, or turns in the outer part of a keyhole, thus does not get this point. A
@@ -123,7 +128,7 @@ the task. Open details or an open search close first.
 
 Above the points, a note tells that Updraft does not use the [zones](#zones) yet. An empty task does not have
 it. The list has one row for each point, with the leg to this point above it. The row shows the name and
-the cylinder. A circle shows the role: S for the start, the number of a turnpoint, and F for the
+the [zone](#zones). A circle shows the role: S for the start, the number of a turnpoint, and F for the
 finish. The mark "Next" shows the navigation target of the task, also while the primary navigation
 target is another one. The rows of the start and the finish show the UTC at which Updraft detected
 them.

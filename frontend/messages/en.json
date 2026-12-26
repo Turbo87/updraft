@@ -935,6 +935,8 @@
   "task_free_point_place": "{distance} · {direction} from {name}",
   "task_next": "Next",
   "task_cylinder": "Cylinder {radius}",
+  "task_line": "Line {length}",
+  "task_keyhole": "DAeC Keyhole",
   "task_zones_unused": "Updraft does not use the zones yet. A point counts within 500 m.",
   "task_fly_here": "Fly here",
   "task_order": "Order",

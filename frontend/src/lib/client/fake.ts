@@ -54,6 +54,7 @@ import type {
   WeatherLayer,
   WeatherLayerStatus,
   WeatherLayerSubscription,
+  WeatherViewport,
   WeglideFlightTrack,
   WeglideGlider,
 } from './index';
@@ -173,7 +174,7 @@ class FakeWeatherLayer {
   #status: WeatherLayerStatus = { image: null, pastImages: [], problem: null };
   #listeners = new Set<(status: WeatherLayerStatus) => void>();
   /** The visible part of the layer, or `null` while the weather view is closed. */
-  viewport: MapViewport | null = null;
+  viewport: WeatherViewport | null = null;
   /** The Unix milliseconds of the selected past image, or `null` for the newest one. */
   selected: number | null = null;
 
@@ -474,9 +475,9 @@ export class FakeClient implements UpdraftClient {
     return this.weatherLayers[layer].subscribe(onUpdate);
   }
 
-  async setWeatherViewport(layer: WeatherLayer, bounds: MapViewport | null): Promise<void> {
-    this.weatherLayers[layer].viewport = bounds;
-    if (!bounds) this.weatherLayers[layer].selected = null;
+  async setWeatherViewport(layer: WeatherLayer, viewport: WeatherViewport | null): Promise<void> {
+    this.weatherLayers[layer].viewport = viewport;
+    if (!viewport) this.weatherLayers[layer].selected = null;
   }
 
   async selectWeatherImage(layer: WeatherLayer, unixMilliseconds: number | null): Promise<void> {

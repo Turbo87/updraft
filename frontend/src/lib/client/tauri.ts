@@ -55,6 +55,7 @@ import type {
   WeatherLayer,
   WeatherLayerStatus,
   WeatherLayerSubscription,
+  WeatherViewport,
   WeglideFlightTrack,
   WeglideGlider,
 } from './index';
@@ -186,8 +187,8 @@ export class TauriClient implements UpdraftClient {
     );
   }
 
-  setWeatherViewport(layer: WeatherLayer, bounds: MapViewport | null): Promise<void> {
-    return invoke('set_weather_viewport', { layer, bounds });
+  setWeatherViewport(layer: WeatherLayer, viewport: WeatherViewport | null): Promise<void> {
+    return invoke('set_weather_viewport', { layer, viewport });
   }
 
   selectWeatherImage(layer: WeatherLayer, unixMilliseconds: number | null): Promise<void> {

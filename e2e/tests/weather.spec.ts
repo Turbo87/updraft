@@ -16,8 +16,11 @@ const OWNSHIP: GpsInstruments = {
   stale: false,
 };
 
-/** The tile that contains the ownship. */
-const TILES: WeatherTile[] = [{ x: 66, y: 42, bounds: [5.625, 50.736, 8.4375, 52.483] }];
+/** The satellite tile that contains the ownship. */
+const TILES: WeatherTile[] = [{ zoom: 7, x: 66, y: 42, bounds: [5.625, 50.736, 8.4375, 52.483] }];
+
+/** A tile of the rain, which has no zoom levels. */
+const RAIN_TILES: WeatherTile[] = [{ ...TILES[0], zoom: 0, x: 3, y: 5 }];
 
 /** A white pixel. */
 const IMAGE = Buffer.from(
@@ -70,9 +73,9 @@ test('shows the satellite image and restores the flight map', async ({ page, app
     { unixMilliseconds, tiles: TILES },
   );
   await expect(page.getByRole('status')).toContainText(/\d\d:\d\d UTC/);
-  await expect.poll(() => requests).toContain(`/satellite/${unixMilliseconds}/66/42`);
+  await expect.poll(() => requests).toContain(`/satellite/${unixMilliseconds}/7/66/42`);
   let layers = () => page.evaluate(() => window.__updraftApp!.mapState.map!.getLayersOrder());
-  await expect.poll(layers).toContain(`satellite-${unixMilliseconds}-66-42`);
+  await expect.poll(layers).toContain(`satellite-${unixMilliseconds}-7-66-42`);
 
   let past = unixMilliseconds - 600_000;
   let pastTime = `${new Date(past).toISOString().slice(11, 16)} UTC`;
@@ -81,14 +84,14 @@ test('shows the satellite image and restores the flight map', async ({ page, app
   await expect(page.getByRole('status')).toContainText(pastTime);
   let selected = () => page.evaluate(() => window.__updraftFake!.weatherLayers.satellite.selected);
   await expect.poll(selected).toBe(past);
-  await expect.poll(layers).toContain(`satellite-${past}-66-42`);
-  await expect.poll(layers).not.toContain(`satellite-${unixMilliseconds}-66-42`);
+  await expect.poll(layers).toContain(`satellite-${past}-7-66-42`);
+  await expect.poll(layers).not.toContain(`satellite-${unixMilliseconds}-7-66-42`);
 
   await page.getByRole('button', { name: 'Close weather' }).click();
   await expect(infoboxes).toBeVisible();
   await expect.poll(() => camera(page)).toEqual(before);
   await expect.poll(viewport).toBeNull();
-  await expect.poll(layers).not.toContain(`satellite-${past}-66-42`);
+  await expect.poll(layers).not.toContain(`satellite-${past}-7-66-42`);
 
   await openFromMenu(page);
   await expect(slider).toHaveValue('1');
@@ -108,12 +111,9 @@ test('shows rain above the satellite image and turns the layers off', async ({ p
   let newest = now - 20 * 60_000;
   let rainTime = newest + 5 * 60_000;
   function emit(layer: WeatherLayer, unixMilliseconds: number, past: number[]) {
-    let pastImages = past.map((unixMilliseconds) => ({
-      unixMilliseconds,
-      tiles: TILES,
-      gaps: null,
-    }));
-    let status = { image: { unixMilliseconds, tiles: TILES }, pastImages, problem: null };
+    let tiles = layer === 'rain' ? RAIN_TILES : TILES;
+    let pastImages = past.map((unixMilliseconds) => ({ unixMilliseconds, tiles, gaps: null }));
+    let status = { image: { unixMilliseconds, tiles }, pastImages, problem: null };
     return page.evaluate(
       ({ layer, status }) => window.__updraftFake!.weatherLayers[layer].emit(status),
       { layer, status },
@@ -129,7 +129,9 @@ test('shows rain above the satellite image and turns the layers off', async ({ p
     });
   let status = page.getByRole('status');
   await expect(status).toContainText(/Satellite \d\d:\d\d UTC\s*Rain \d\d:\d\d UTC/);
-  await expect.poll(weatherLayers).toEqual([`satellite-${newest}-66-42`, `rain-${rainTime}-66-42`]);
+  await expect
+    .poll(weatherLayers)
+    .toEqual([`satellite-${newest}-7-66-42`, `rain-${rainTime}-0-3-5`]);
 
   // Both layers have this time.
   let slider = page.getByRole('slider');
@@ -137,7 +139,7 @@ test('shows rain above the satellite image and turns the layers off', async ({ p
   await expect(status).toHaveText(/^\s*\d\d:\d\d UTC\s*$/);
   await slider.fill('0');
   let past = newest - 600_000;
-  await expect.poll(weatherLayers).toEqual([`satellite-${past}-66-42`, `rain-${past}-66-42`]);
+  await expect.poll(weatherLayers).toEqual([`satellite-${past}-7-66-42`, `rain-${past}-0-3-5`]);
 
   let fake = () =>
     page.evaluate(() => {
@@ -148,7 +150,7 @@ test('shows rain above the satellite image and turns the layers off', async ({ p
   let button = page.getByRole('button', { name: 'Rain' });
   await button.click();
   await expect.poll(fake).toEqual({ open: false, selected: null });
-  await expect.poll(weatherLayers).toEqual([`satellite-${past}-66-42`]);
+  await expect.poll(weatherLayers).toEqual([`satellite-${past}-7-66-42`]);
 
   await page.getByRole('button', { name: 'Close weather' }).click();
   await openFromMenu(page);

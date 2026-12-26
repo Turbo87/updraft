@@ -67,7 +67,7 @@ Without an image, one of these texts replaces the time:
 appear beside the time:
 
 - **Loading:** Tiles of the visible map are missing, and the shell loads them.
-- **No image:** The server does not deliver any of the visible tiles.
+- **No image:** The server does not deliver the visible tiles, and the map shows no tile of the image.
 
 **No radar coverage** appears when the visible map is outside the area of the rain radar composite.
 
@@ -102,9 +102,20 @@ about 20 minutes after its time.
 
 ### Tiles
 
-Each image consists of Web Mercator tiles at zoom level 7 with 512 × 512 pixels. One tile is about
-200 km wide in Central Europe. The shell first loads the tiles of the visible map for a selected past
-image, because the pilot waits for them. It then loads these tiles of the newest image, in this order:
+Each image consists of Web Mercator tiles with 512 × 512 pixels. The tiles around the ownship have the
+zoom level 7. One of them is about 200 km wide in Central Europe. The tiles of the visible map get
+coarser when the pilot zooms out, so that they need less data and fill the map sooner:
+
+| Zoom of the map | Zoom level of the tiles |
+| --- | --- |
+| Below 5 | 5 |
+| From 5 | 6 |
+| From 6 | 7 |
+
+The view shows the loaded tiles of all levels, with the most detailed tile on top.
+
+The shell first loads the tiles of the visible map for a selected past image, because the pilot waits
+for them. It then loads these tiles of the newest image, in this order:
 
 1. The tiles that cover about 300 km in each direction around the ownship, from the ownship outward
 2. While the view is open, the tiles of the visible map, from its center outward. The maximum is 64

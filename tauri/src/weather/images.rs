@@ -235,8 +235,16 @@ mod tests {
     const OLD: OffsetDateTime = datetime!(2026-12-19 12:00 UTC);
     const NEW: OffsetDateTime = datetime!(2026-12-19 12:10 UTC);
     const NOW: OffsetDateTime = datetime!(2026-12-19 12:30 UTC);
-    const NEAR: Tile = Tile { x: 67, y: 43 };
-    const VISIBLE: Tile = Tile { x: 68, y: 43 };
+    const NEAR: Tile = Tile {
+        zoom: 7,
+        x: 67,
+        y: 43,
+    };
+    const VISIBLE: Tile = Tile {
+        zoom: 7,
+        x: 68,
+        y: 43,
+    };
 
     fn insert(images: &mut LayerImages, time: OffsetDateTime, tile: Tile) {
         let image = TileImage {

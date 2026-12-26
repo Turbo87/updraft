@@ -216,6 +216,7 @@ impl Opera {
 
 fn tiles(blocks: Vec<Block>) -> Vec<Tile> {
     let tiles = blocks.into_iter().map(|block| Tile {
+        zoom: 0,
         x: block.column(),
         y: block.row(),
     });

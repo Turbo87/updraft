@@ -322,14 +322,14 @@ it('names the layer in all weather commands', async () => {
   let subscription = client.subscribeWeatherLayer('satellite', update, vi.fn());
   let channel = mocks.channels[0];
   channel.onmessage(status);
-  await client.setWeatherViewport('satellite', [1, 2, 3, 4]);
+  await client.setWeatherViewport('satellite', { bounds: [1, 2, 3, 4], zoom: 5 });
   await client.selectWeatherImage('satellite', 1797681600000);
   await subscription.close();
 
   expect(update).toHaveBeenCalledExactlyOnceWith(status);
   expect(mocks.invoke.mock.calls).toEqual([
     ['subscribe_weather_layer', { layer: 'satellite', channel }],
-    ['set_weather_viewport', { layer: 'satellite', bounds: [1, 2, 3, 4] }],
+    ['set_weather_viewport', { layer: 'satellite', viewport: { bounds: [1, 2, 3, 4], zoom: 5 } }],
     ['select_weather_image', { layer: 'satellite', unixMilliseconds: 1797681600000 }],
     ['unsubscribe_weather_layer', { layer: 'satellite', channelId: 0 }],
   ]);

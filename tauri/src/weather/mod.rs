@@ -76,9 +76,10 @@ struct ShownImage {
     tiles: Vec<ShownTile>,
 }
 
-/// A loaded tile, which the frontend requests by its `x` and `y` coordinates.
+/// A loaded tile, which the frontend requests by its [`Tile`] coordinates.
 #[derive(Clone, Debug, PartialEq, Serialize)]
 struct ShownTile {
+    zoom: u32,
     x: u32,
     y: u32,
     /// The west, south, east, and north edge in degrees.
@@ -101,7 +102,7 @@ struct PastImage {
 enum Gaps {
     /// The app loads the missing tiles.
     Loading,
-    /// The server does not deliver any visible tile of this image.
+    /// The server does not deliver the visible tiles, and the map shows no tile of this image.
     Unavailable,
 }
 
@@ -116,10 +117,17 @@ enum LayerProblem {
     NoCoverage,
 }
 
+/// The visible part of the map.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct VisibleMap {
+    bounds: BoundingBox,
+    zoom: f64,
+}
+
 /// The weather view while it is open.
 struct OpenView {
     page: Page,
-    viewport: BoundingBox,
+    map: VisibleMap,
     /// The time of the past image that the pilot selected, or `None` for the newest image.
     selected: Option<OffsetDateTime>,
 }
@@ -175,10 +183,10 @@ impl LayerService {
     }
 
     /// Returns the visible map, or `None` while the weather view is closed.
-    fn viewport(&self) -> Option<BoundingBox> {
+    fn visible_map(&self) -> Option<VisibleMap> {
         let view = self.view.borrow();
         let view = view.as_ref().filter(|view| view.page.is_current())?;
-        Some(view.viewport)
+        Some(view.map)
     }
 
     /// Returns the time of the selected past image, or `None` when the view shows the newest image.
@@ -305,8 +313,8 @@ impl Loader {
     /// Returns `None` while no images are necessary.
     fn wanted_tiles(&self) -> Option<WantedTiles> {
         let source = &self.service.source;
-        let viewport = self.service.viewport();
-        let visible = viewport.map(|viewport| source.visible_tiles(viewport));
+        let visible = self.service.visible_map();
+        let visible = visible.map(|map| source.visible_tiles(map));
         if visible.is_none() && !*self.background_loading.borrow() {
             return None;
         }
@@ -372,7 +380,7 @@ impl Loader {
             return;
         }
         let source = self.service.source.clone();
-        let view_open = self.service.viewport().is_some();
+        let view_open = self.service.visible_map().is_some();
         self.running.spawn(async move {
             let result = match request {
                 Request::NewestTime => source.newest_time(view_open).await.map(Answer::NewestTime),
@@ -442,6 +450,7 @@ impl Loader {
             tiles: images
                 .tiles(time)
                 .map(|tile| ShownTile {
+                    zoom: tile.zoom,
                     x: tile.x,
                     y: tile.y,
                     bounds: self.service.source.bounds(tile),
@@ -461,9 +470,8 @@ impl Loader {
         });
         let past_images = past.collect();
         drop(images);
-        let viewport = self.service.viewport();
-        let covers = |viewport| !self.service.source.visible_tiles(viewport).is_empty();
-        let problem = match viewport.is_none_or(covers) {
+        let covers = |map| !self.service.source.visible_tiles(map).is_empty();
+        let problem = match self.service.visible_map().is_none_or(covers) {
             false => Some(LayerProblem::NoCoverage),
             true if !online => Some(LayerProblem::Offline),
             true => self.problem,
@@ -487,7 +495,10 @@ impl Loader {
         if missing.iter().any(|tile| !self.refused.contains_key(tile)) {
             return Some(Gaps::Loading);
         }
-        (!missing.is_empty() && missing.len() == visible.len()).then_some(Gaps::Unavailable)
+        // The map also shows the tiles of other zoom levels.
+        let mut loaded = images.tiles(time);
+        let shows_tile = loaded.any(|tile| visible.iter().any(|visible| tile.overlaps(*visible)));
+        (!visible.is_empty() && !shows_tile).then_some(Gaps::Unavailable)
     }
 
     /// Returns when the next request can start without another event.
@@ -506,7 +517,7 @@ impl Loader {
     }
 
     fn check_interval(&self) -> Duration {
-        let view_open = self.service.viewport().is_some();
+        let view_open = self.service.visible_map().is_some();
         self.service.source.check_interval(view_open)
     }
 }
@@ -589,6 +600,14 @@ pub fn unsubscribe_weather_layer(
     layers.get(layer).subscriptions.unsubscribe(channel_id);
 }
 
+/// The visible part of the map as the frontend sends it.
+#[derive(Deserialize)]
+pub struct WeatherViewport {
+    /// The west, south, east, and north edge, as for [`viewport()`](crate::viewport::viewport).
+    bounds: [f64; 4],
+    zoom: f64,
+}
+
 /// Sets the visible part of a layer in the weather view, or `None` when the view closes.
 ///
 /// The app loads the images for this part of the map while the view is open. A view also closes when
@@ -596,22 +615,26 @@ pub fn unsubscribe_weather_layer(
 ///
 /// # Errors
 ///
-/// Returns an error if `bounds` is not a valid viewport.
+/// Returns an error if the bounds of `viewport` are not valid.
 #[tauri::command]
 pub fn set_weather_viewport(
     layer: Layer,
-    bounds: Option<[f64; 4]>,
+    viewport: Option<WeatherViewport>,
     layers: tauri::State<'_, WeatherLayers>,
     modes: tauri::State<'_, Arc<Modes>>,
 ) -> Result<(), &'static str> {
-    let viewport = bounds.map(crate::viewport::viewport).transpose()?;
+    let map = viewport.map(|WeatherViewport { bounds, zoom }| {
+        let bounds = crate::viewport::viewport(bounds)?;
+        Ok::<_, &'static str>(VisibleMap { bounds, zoom })
+    });
+    let map = map.transpose()?;
     let page = modes.page();
     layers.get(layer).service.view.send_modify(|view| {
         let previous = view.take().filter(|view| view.page.is_current());
         let selected = previous.and_then(|view| view.selected);
-        *view = viewport.map(|viewport| OpenView {
+        *view = map.map(|map| OpenView {
             page,
-            viewport,
+            map,
             selected,
         });
     });
@@ -642,7 +665,7 @@ pub fn select_weather_image(
     Ok(())
 }
 
-/// Serves a loaded tile of `layer` for a path of the form `{unixMilliseconds}/{x}/{y}`.
+/// Serves a loaded tile of `layer` for a path of the form `{unixMilliseconds}/{zoom}/{x}/{y}`.
 ///
 /// The status is 400 for an invalid path and 404 for a tile that is not loaded.
 pub fn weather_resource_response<R: tauri::Runtime>(
@@ -670,9 +693,10 @@ pub fn weather_resource_response<R: tauri::Runtime>(
 fn image_tile(path: &str) -> Option<ImageTile> {
     let mut parts = path.split('/');
     let time = image_time(parts.next()?.parse().ok()?).ok()?;
+    let zoom = parts.next()?.parse().ok()?;
     let x = parts.next()?.parse().ok()?;
     let y = parts.next()?.parse().ok()?;
-    let tile = Tile { x, y };
+    let tile = Tile { zoom, x, y };
     parts.next().is_none().then_some(ImageTile { time, tile })
 }
 

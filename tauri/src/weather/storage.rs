@@ -6,7 +6,8 @@ use rusqlite::{Connection, Row, params};
 use std::path::Path;
 use time::OffsetDateTime;
 
-const MIGRATIONS: &[&str] = &["CREATE TABLE tiles (
+const MIGRATIONS: &[&str] = &[
+    "CREATE TABLE tiles (
     image_unix_seconds INTEGER NOT NULL,
     x INTEGER NOT NULL,
     y INTEGER NOT NULL,
@@ -16,7 +17,20 @@ const MIGRATIONS: &[&str] = &["CREATE TABLE tiles (
 ) STRICT;
 CREATE TABLE complete_images (
     unix_seconds INTEGER PRIMARY KEY
-) STRICT;"];
+) STRICT;",
+    // The app loads the images again, so this deletes the tiles without a zoom level.
+    "DROP TABLE tiles;
+DELETE FROM complete_images;
+CREATE TABLE tiles (
+    image_unix_seconds INTEGER NOT NULL,
+    zoom INTEGER NOT NULL,
+    x INTEGER NOT NULL,
+    y INTEGER NOT NULL,
+    media_type TEXT NOT NULL,
+    bytes BLOB NOT NULL,
+    PRIMARY KEY (image_unix_seconds, zoom, x, y)
+) STRICT;",
+];
 
 /// Loads the stored images, and returns them with a function that stores changes.
 ///
@@ -70,17 +84,18 @@ fn read_or_delete(connection: &Connection) -> rusqlite::Result<LayerImages> {
 }
 
 fn read(connection: &Connection) -> rusqlite::Result<LayerImages> {
-    let mut tiles =
-        connection.prepare("SELECT image_unix_seconds, x, y, media_type, bytes FROM tiles")?;
+    let mut tiles = connection
+        .prepare("SELECT image_unix_seconds, zoom, x, y, media_type, bytes FROM tiles")?;
     let tiles = tiles.query_map([], |row| {
         let time = time(row, 0)?;
         let tile = Tile {
-            x: row.get(1)?,
-            y: row.get(2)?,
+            zoom: row.get(1)?,
+            x: row.get(2)?,
+            y: row.get(3)?,
         };
         let image = TileImage {
-            media_type: row.get(3)?,
-            bytes: row.get(4)?,
+            media_type: row.get(4)?,
+            bytes: row.get(5)?,
         };
         Ok((ImageTile { time, tile }, image))
     })?;
@@ -103,9 +118,10 @@ fn write(connection: &mut Connection, changes: &[Change]) -> rusqlite::Result<()
     for change in changes {
         match change {
             Change::Tile(ImageTile { time, tile }, image) => transaction.execute(
-                "INSERT OR REPLACE INTO tiles VALUES (?1, ?2, ?3, ?4, ?5)",
+                "INSERT OR REPLACE INTO tiles VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
                 params![
                     time.unix_timestamp(),
+                    tile.zoom,
                     tile.x,
                     tile.y,
                     image.media_type,
@@ -138,7 +154,7 @@ mod tests {
     const NEW: OffsetDateTime = datetime!(2026-12-19 12:10 UTC);
 
     fn tile(time: OffsetDateTime, x: u32) -> ImageTile {
-        let tile = Tile { x, y: 43 };
+        let tile = Tile { zoom: 7, x, y: 43 };
         ImageTile { time, tile }
     }
 
@@ -171,6 +187,27 @@ mod tests {
         assert_eq!(image.bytes, [67]);
         assert_some!(images.get(tile(NEW, 68)));
         assert_eq!(images.times(), [(OLD, true), (NEW, false)]);
+    }
+
+    #[test]
+    fn deletes_images_without_zoom_levels() {
+        let directory = assert_ok!(tempfile::tempdir());
+        let path = directory.path().join("satellite.sqlite");
+        let old = assert_ok!(crate::database::open(
+            &path,
+            &MIGRATIONS[..1],
+            "weather images"
+        ));
+        assert_ok!(old.execute_batch(
+            "INSERT INTO tiles VALUES (0, 67, 43, 'image/jpeg', x'01');
+            INSERT INTO complete_images VALUES (0)"
+        ));
+
+        let mut connection = assert_ok!(open(&path));
+
+        assert_eq!(assert_ok!(read(&connection)).times(), []);
+        assert_ok!(write(&mut connection, &[change(OLD, 67)]));
+        assert_eq!(assert_ok!(read(&connection)).times(), [(OLD, false)]);
     }
 
     #[test]

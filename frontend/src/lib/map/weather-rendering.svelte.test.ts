@@ -10,8 +10,8 @@ import MapComponent from './Map.svelte';
 
 /** The two tiles at the position of the ownship and west of it. */
 const TILES: WeatherTile[] = [
-  { x: 66, y: 43, bounds: [5.625, 48.922, 8.4375, 50.736] },
-  { x: 65, y: 43, bounds: [2.8125, 48.922, 5.625, 50.736] },
+  { zoom: 7, x: 66, y: 43, bounds: [5.625, 48.922, 8.4375, 50.736] },
+  { zoom: 7, x: 65, y: 43, bounds: [2.8125, 48.922, 5.625, 50.736] },
 ];
 const OLD = { unixMilliseconds: 600_000, tiles: TILES };
 const NEW = { unixMilliseconds: 1_200_000, tiles: TILES };
@@ -71,7 +71,7 @@ it.each([
 
   frames = [];
   mapState.weatherImages = { satellite: NEW, rain: null };
-  let firstTile = `satellite-${NEW.unixMilliseconds}-66-43`;
+  let firstTile = `satellite-${NEW.unixMilliseconds}-7-66-43`;
   await vi.waitFor(() => expect(map.getSource(firstTile)?.loaded()).toBe(true), MAP_WAIT_TIMEOUT);
   for (let count = 0; count < 3; count++) {
     map.triggerRepaint();
@@ -87,4 +87,36 @@ it.each([
   expect(frames.at(-1)!.blue).toBeGreaterThan(0);
   // Neither a frame with both colors, nor one without any of them.
   expect(frames.filter(({ red, blue }) => red > 0 === blue > 0)).toEqual([]);
+});
+
+it('shows the most detailed tile on top, also when a coarser one loads later', async () => {
+  let [near] = TILES;
+  let around: WeatherTile = { zoom: 5, x: 16, y: 10, bounds: [0, 48.922, 11.25, 55.777] };
+  let { fetch } = window;
+  vi.spyOn(window, 'fetch').mockImplementation(async (input, init) => {
+    let url = input instanceof Request ? input.url : String(input);
+    if (!url.includes('/satellite/')) return fetch(input, init);
+    return solidTile(url.endsWith('/5/16/10') ? 'blue' : 'red');
+  });
+  let mapState = new MapState();
+  mapState.zoom = 6;
+  mapState.weatherImages = { satellite: { ...NEW, tiles: [near] }, rain: null };
+  await render(MapComponent, mapProps(mapState));
+  await vi.waitFor(() => expect(mapState.map).toBeDefined(), MAP_WAIT_TIMEOUT);
+  let map = mapState.map!;
+  let frame = { red: 0, blue: 0 };
+  map.on('render', () => (frame = countPixels(map)));
+  await vi.waitFor(() => {
+    map.triggerRepaint();
+    expect(frame.red).toBeGreaterThan(0);
+  }, MAP_WAIT_TIMEOUT);
+  let { red } = frame;
+
+  mapState.weatherImages = { satellite: { ...NEW, tiles: [around, near] }, rain: null };
+  await vi.waitFor(() => {
+    map.triggerRepaint();
+    expect(frame.blue).toBeGreaterThan(0);
+  }, MAP_WAIT_TIMEOUT);
+
+  expect(frame.red).toBe(red);
 });

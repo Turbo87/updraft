@@ -6,14 +6,19 @@ Each tile is an image source. A raster source would request tiles that are not
 loaded yet, and it does not repeat a failed request. After a change of the time,
 the old image stays until all tiles of the new one are ready. All tiles then
 change in the same frame, so the map never mixes tiles of different times.
+
+Tiles of different zoom levels can overlap. The most detailed one is on top.
 -->
 
 <script lang="ts">
-  import type { WeatherImage, WeatherLayer } from '#lib/client/index.js';
+  import type { WeatherImage, WeatherLayer, WeatherTile } from '#lib/client/index.js';
 
   import { untrack } from 'svelte';
   import { convertFileSrc } from '@tauri-apps/api/core';
-  import { getMapContext, ImageSource, RasterLayer } from 'svelte-maplibre-gl';
+  import { BackgroundLayer, getMapContext, ImageSource, RasterLayer } from 'svelte-maplibre-gl';
+
+  /** The zoom levels of the tiles from the shell. */
+  const ZOOMS: Record<WeatherLayer, number[]> = { satellite: [5, 6, 7], rain: [0] };
 
   type Props = {
     layer: WeatherLayer;
@@ -41,7 +46,7 @@ change in the same frame, so the map never mixes tiles of different times.
       ready = image;
       return;
     }
-    let sourceIds = image.tiles.map(({ x, y }) => sourceId(image, x, y));
+    let sourceIds = image.tiles.map((tile) => sourceId(image, tile));
     // A tile that failed to load is also `loaded()`.
     function showWhenReady() {
       if (sourceIds.every((id) => map!.getSource(id)?.loaded())) ready = image;
@@ -55,17 +60,26 @@ change in the same frame, so the map never mixes tiles of different times.
     };
   });
 
-  function sourceId({ unixMilliseconds }: WeatherImage, x: number, y: number): string {
-    return `${layer}-${unixMilliseconds}-${x}-${y}`;
+  function sourceId({ unixMilliseconds }: WeatherImage, { zoom, x, y }: WeatherTile): string {
+    return `${layer}-${unixMilliseconds}-${zoom}-${x}-${y}`;
+  }
+
+  /** Returns the ID of the empty layer directly above all tiles of a zoom level. */
+  function anchorId(zoom: number): string {
+    return `${layer}-anchor-${zoom}`;
   }
 </script>
 
+{#each ZOOMS[layer] as zoom (zoom)}
+  <BackgroundLayer id={anchorId(zoom)} {beforeId} layout={{ visibility: 'none' }} />
+{/each}
 {#each pending ? [ready, image] : [image] as shown (shown.unixMilliseconds)}
-  {#each shown.tiles as { x, y, bounds: [west, south, east, north] } (`${x}/${y}`)}
-    {let id = $derived(sourceId(shown, x, y))}
+  {#each shown.tiles as tile (sourceId(shown, tile))}
+    {let id = $derived(sourceId(shown, tile))}
+    {let [west, south, east, north] = $derived(tile.bounds)}
     <ImageSource
       {id}
-      url="{baseUrl}/{shown.unixMilliseconds}/{x}/{y}"
+      url="{baseUrl}/{shown.unixMilliseconds}/{tile.zoom}/{tile.x}/{tile.y}"
       coordinates={[
         [west, north],
         [east, north],
@@ -75,7 +89,7 @@ change in the same frame, so the map never mixes tiles of different times.
     >
       <RasterLayer
         {id}
-        {beforeId}
+        beforeId={anchorId(tile.zoom)}
         paint={{
           'raster-fade-duration': 0,
           // Smooth edges would show a gap between the blocks of the rain.

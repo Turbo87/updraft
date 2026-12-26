@@ -40,10 +40,10 @@ page, from a task pin, and from the warning about a failed save.
 The sheet has the same [heights](map-inspector.md#sheet-heights) as the map inspector, and it opens at
 half. In landscape, the sheet is a panel on the left.
 
-The editor hides the infoboxes, the target bar, the pinned targets, and the map controls of the
-Flight View. It also hides the bar of a [replay](replay.md), which plays on. The flight data on the
-map stays visible, such as the ownship, traffic, airspaces, and warnings. A tap on the map has no
-effect.
+The editor hides the infoboxes, the target bar, the pinned targets, and the map controls of the Flight
+View. It also hides the bar of a [replay](replay.md), which plays on. The flight data on the map stays
+visible, such as the ownship, traffic, airspaces, and warnings. A tap on the map does not open the map
+inspector.
 
 ### Points
 
@@ -73,7 +73,11 @@ The other buttons are below the last point. In a task with at least two points, 
 [search](#search) for a new point, and **Reverse** reverses the order of the points. From the first point
 on, **Stop task** [removes all points](#stopping-and-storage).
 
-A tap on a row opens the details of the point in the sheet, at the same height:
+A tap on a row opens the details of the point in the sheet, at the same height. A tap on the
+[circle](#labels-on-the-map) of a point on the map also opens them, and at the lowest height, the sheet
+then opens at half. When points share a circle, the next tap opens the details of the next point. A tap
+beside the circles closes the details. A tap on the map also closes the search. The details have these
+buttons:
 
 - **Fly here** makes the task the primary navigation target again, for example after a goto. It keeps the
   editor open. It is disabled while Updraft flies to this point, and in a task with one point.
@@ -202,7 +206,7 @@ The camera shows the complete task in the map area that the sheet does not cover
   on a phone. Below zoom 6, the map shows the [world map](basemap.md#world-map) of Updraft.
 - A task without points shows the ownship in the middle of the area, and a task with one point shows
   this point. The zoom is then the zoom from before the editor.
-- The camera removes the tilt of the map, and it does not follow the ownship.
+- The map has no tilt while the editor is open, and the camera does not follow the ownship.
 
 When the editor closes, the map returns to its previous center, zoom, bearing, and pitch. Follow mode
 turns on again if it was on before, also when the pilot moved the map in the editor.

@@ -1,7 +1,7 @@
 <!-- The task editor. Its sheet shows above the map, and the map shows the complete task. -->
 <script lang="ts">
   import type { FeatureCollection, Point } from 'geojson';
-  import type { GeoJSONSource, Map as MapLibreMap } from 'maplibre-gl';
+  import type { GeoJSONSource, Map as MapLibreMap, MapMouseEvent } from 'maplibre-gl';
   import type { NavigationTarget } from '#lib/protocol/generated/NavigationTarget.js';
   import type { SheetSize } from '#lib/sheet-sizes.js';
   import type { WaypointFeature, WaypointProperties } from '#lib/waypoints.js';
@@ -19,6 +19,7 @@
   import { routeCoordinates } from '#lib/map/task-route.js';
   import { m } from '#lib/paraglide/messages.js';
   import { releaseCamera, showRoute } from './camera';
+  import { findTapTarget } from './map-tap';
   import MapButtons from './MapButtons.svelte';
   import PointSheet from './PointSheet.svelte';
   import TaskSheet from './TaskSheet.svelte';
@@ -158,6 +159,12 @@
 
   $effect(() => {
     let map = mapState.map;
+    map?.on('click', tapMap);
+    return () => void map?.off('click', tapMap);
+  });
+
+  $effect(() => {
+    let map = mapState.map;
     void [covered, mapCovered];
     if (map) untrack(() => updateCamera(map));
   });
@@ -190,6 +197,23 @@
     // Another page of the sheet can cover the same area. The camera must then not move.
     if (area.bottom === covered?.bottom && area.left === covered.left) return;
     if (!mapCovered) covered = area;
+  }
+
+  function tapMap({ lngLat, target: map }: MapMouseEvent) {
+    let target = findTapTarget(lngLat.toArray(), map.getZoom(), points, loadedWaypoints ?? []);
+    if (searching) closeSearch();
+    if (target && 'indexes' in target) openNextDetails(target.indexes);
+    else closeDetails();
+  }
+
+  /** Opens the details of the point after the selected one, or of the first of these points. */
+  function openNextDetails(indexes: number[]) {
+    let selectedPlace = indexes.findIndex((index) => points[index].id === selectedId);
+    selectedId = points[indexes[(selectedPlace + 1) % indexes.length]].id;
+    if (size !== 'peek') return;
+    size = 'half';
+    // The sheet can now be below the finger.
+    lockTapPlace();
   }
 
   function closeDetails() {

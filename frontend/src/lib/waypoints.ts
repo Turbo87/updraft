@@ -20,6 +20,9 @@ export const LANDABLE_WAYPOINT_KINDS: number[] = [
   WAYPOINT_KIND.AIRFIELD_SOLID,
 ];
 
+/** The smallest map zoom that shows waypoints of other kinds than `LANDABLE_WAYPOINT_KINDS`. */
+export const MIN_ZOOM_OF_OTHER_WAYPOINTS = 6;
+
 export type WaypointProperties = {
   id: string;
   sourceName: string;

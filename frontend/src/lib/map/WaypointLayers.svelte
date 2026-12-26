@@ -7,7 +7,11 @@
 
   import { convertAltitude } from '#lib/units.js';
   import { waypointSymbols } from '#lib/waypoint-symbols.js';
-  import { LANDABLE_WAYPOINT_KINDS, WAYPOINT_KIND } from '#lib/waypoints.js';
+  import {
+    LANDABLE_WAYPOINT_KINDS,
+    MIN_ZOOM_OF_OTHER_WAYPOINTS,
+    WAYPOINT_KIND,
+  } from '#lib/waypoints.js';
   import { FONT_REGULAR } from './basemap-style';
   import {
     COLOR_AMBER_500,
@@ -70,7 +74,11 @@
   const visible: ExpressionSpecification = $derived([
     'all',
     selected,
-    ['any', ['in', ['get', 'kind'], ['literal', LANDABLE_WAYPOINT_KINDS]], ['>=', ['zoom'], 6]],
+    [
+      'any',
+      ['in', ['get', 'kind'], ['literal', LANDABLE_WAYPOINT_KINDS]],
+      ['>=', ['zoom'], MIN_ZOOM_OF_OTHER_WAYPOINTS],
+    ],
   ]);
   const layout: NonNullable<SymbolLayerSpecification['layout']> = {
     'icon-image': iconImage,

@@ -105,6 +105,7 @@ function camera(page: Page) {
       center: [lng, lat],
       zoom,
       minZoom: map!.getMinZoom(),
+      maxPitch: map!.getMaxPitch(),
       pitch: map!.getPitch(),
       followMode,
     };
@@ -178,6 +179,12 @@ async function dragMap(page: Page) {
   await page.mouse.move(right - 50, 120, { steps: 5 });
   await page.mouse.up();
   await waitForCamera(page);
+}
+
+/** Taps the map at these coordinates. */
+async function tapMap(page: Page, position: [number, number]) {
+  let [{ x, y }] = await screenPoints(page, [position]);
+  await page.mouse.click(x, y);
 }
 
 /** Reads the route that the map shows. */
@@ -255,6 +262,30 @@ for (let { name, viewport, sheetMargin, heightWithKeyboard } of [
         ['changeTask', { type: 'setPoints', points: LARGE_TASK }],
         ['changeTask', { type: 'setPoints', points: LARGE_TASK.slice(1) }],
       ]);
+    });
+
+    test('opens the details with a tap on the circle of a point', async ({ page, app }) => {
+      let closed = [...LARGE_TASK, { ...LARGE_TASK[0], id: 3 }];
+      await openEditor(page, app, closed);
+      await waitForCamera(page);
+      let before = await camera(page);
+      let [start, first] = coordinates(closed);
+      let role = pointSheet(page).locator('.identity');
+
+      await tapMap(page, first);
+      await expect(role).toContainText('Turnpoint 1');
+      await tapMap(page, start);
+      await expect(role).toContainText('Start');
+      await tapMap(page, start);
+      await expect(role).toContainText('Finish');
+      await tapMap(page, start);
+      await expect(role).toContainText('Start');
+      // The middle of the task has no point.
+      await tapMap(page, [10, 51.2]);
+      await expect(taskSheet(page)).toBeVisible();
+      await waitForCamera(page);
+      expect(await camera(page)).toEqual(before);
+      expect(await app.navigationCommands()).toEqual([]);
     });
 
     test.describe('touch', () => {
@@ -391,7 +422,8 @@ test('restores a map that did not follow the glider', async ({ page, app }) => {
 
   await page.getByRole('link', { name: 'The task change failed or was not saved.' }).click();
   await expectInFreeMapArea(page, LARGE_TASK);
-  expect((await camera(page)).pitch).toBe(0);
+  // A tilted map would show the places of the taps at other distances.
+  expect(await camera(page)).toMatchObject({ pitch: 0, maxPitch: 0 });
   await page.goBack();
   await expect.poll(() => camera(page)).toEqual(before);
 });
@@ -703,6 +735,34 @@ test('closes the details when the task no longer has the point', async ({ page, 
   await expect(taskSheet(page)).toBeVisible();
   await emitTask(app, LARGE_TASK);
   await expect(taskSheet(page).getByRole('listitem')).toHaveCount(3);
+});
+
+test('opens the details at half height after a tap at the lowest height', async ({ page, app }) => {
+  await openEditor(page, app, LARGE_TASK);
+  let sheetHeight = async () => (await taskSheet(page).boundingBox())!.height;
+  await taskSheet(page).locator('.grabber').click();
+  await taskSheet(page).locator('.grabber').click();
+  await expect.poll(sheetHeight).toBeLessThan(250);
+  await waitForCamera(page);
+  await tapMap(page, coordinates(LARGE_TASK)[2]);
+  await expect(pointSheet(page).getByRole('heading', { name: 'Point 2' })).toBeVisible();
+  await expect.poll(async () => (await pointSheet(page).boundingBox())!.height).toBe(464);
+});
+
+test('closes the search with a tap on the map', async ({ page, app }) => {
+  await page.setViewportSize(LANDSCAPE);
+  await openEditorWithWaypoints(page, app, LARGE_TASK);
+  await waitForCamera(page);
+  await openSearch(page);
+  await tapMap(page, coordinates(LARGE_TASK)[1]);
+  await expect(pointSheet(page).getByRole('heading', { name: 'Point 1' })).toBeVisible();
+
+  await page.waitForTimeout(600);
+  await pointSheet(page).getByRole('button', { name: 'Replace' }).click();
+  await expect(page.getByRole('region', { name: 'Replace Point 1' })).toBeVisible();
+  await tapMap(page, [10, 51.2]);
+  await expect(taskSheet(page)).toBeVisible();
+  expect(await app.navigationCommands()).toEqual([]);
 });
 
 test('ignores a tap on the map', async ({ page, app }) => {

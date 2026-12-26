@@ -21,7 +21,7 @@ const MARGIN: MapPadding = { top: 48, right: 48, bottom: 72, left: 48 };
 type Coordinates = [longitude: number, latitude: number];
 
 /**
- * Lets the camera show a large task, and stops follow mode.
+ * Lets the camera show a large task, removes the tilt of the map, and stops follow mode.
  *
  * The returned function restores the previous camera. The follow mode from before then returns with
  * `resumeFollow()`, also if the pilot dragged the map in the editor.
@@ -38,8 +38,12 @@ export function releaseCamera(map: Map, mapState: MapState): () => void {
   };
   let minZoom = map.getMinZoom();
   map.setMinZoom(MIN_ZOOM);
+  let maxPitch = map.getMaxPitch();
+  // The fit to the route and the distances of a tap are exact only without tilt.
+  map.setMaxPitch(0);
 
   return () => {
+    map.setMaxPitch(maxPitch);
     map.jumpTo(camera);
     map.setMinZoom(minZoom);
     if (mapState.followSuspension) mapState.followSuspension.resume = resume;
@@ -47,7 +51,7 @@ export function releaseCamera(map: Map, mapState: MapState): () => void {
 }
 
 /**
- * Animates the map to the complete route, and removes the tilt of the map.
+ * Animates the map to the complete route.
  *
  * A route without two points has no size. The map then shows its point or `ownship` in the middle
  * at `zoom`. Without both, the map keeps its center.
@@ -57,8 +61,6 @@ export function showRoute(
   route: Coordinates[],
   { ownship, zoom, padding }: { ownship: Coordinates | null; zoom: number; padding: MapPadding },
 ) {
-  // The fit to the route is exact only without tilt.
-  map.setPitch(0);
   if (route.length >= 2) {
     let bounds = new LngLatBounds();
     for (let coordinates of route) bounds.extend(coordinates);

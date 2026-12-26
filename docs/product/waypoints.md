@@ -37,6 +37,23 @@ a runway with a length, and it always keeps the direction 360.
 A stored source that cannot be read or parsed appears as unavailable. Other
 sources remain usable.
 
+## Unknown elevations
+
+Some CUP files contain an elevation of 0 m when the elevation is not known. The arrival height
+would then be too high. For the navigation target, pinned targets, and task points, Updraft uses
+the terrain elevation when the file contains exactly 0 m and the [offline terrain](terrain.md) is
+more than 20 m high at this position. This applies to all waypoint types.
+
+Real airfields near the sea also have an elevation of 0 m. The terrain data there is seldom more
+than 20 m too high. When it is, the arrival height is too low, which is the safe direction. If the
+terrain is at most 20 m high, the 0 m stays, and the arrival height is at most about 20 m too high.
+
+Without terrain data at the position, the elevation stays 0 m, because Updraft cannot check it.
+
+These targets store the elevation from the file. Their
+arrival heights use the current terrain and follow each change of the terrain files, also in a
+[replay](replay.md).
+
 ## Source activation
 
 An empty `.disabled` marker beside a stored CUP file records its disabled state.

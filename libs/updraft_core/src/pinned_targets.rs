@@ -176,7 +176,7 @@ impl PinnedTargets {
             .targets
             .iter_mut()
             .find(|pin| pin.saved.id == update.id)
-            && matches!(pin.saved.target, NavigationTarget::MapPosition { .. })
+            && pin.saved.target.uses_terrain()
             && pin.saved.target.position() == Some(update.position)
         {
             pin.elevation = update.meters.filter(|meters| meters.is_finite());

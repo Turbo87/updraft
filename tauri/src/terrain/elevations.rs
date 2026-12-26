@@ -3,7 +3,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use tokio::sync::watch;
-use updraft_core::{LatLon, Navigation, NavigationTarget, Sample, Timestamp, Topic};
+use updraft_core::{LatLon, Navigation, Sample, Timestamp, Topic};
 use updraft_terrain::TerrainReader;
 
 const RETRY_DELAY: Duration = Duration::from_secs(5);
@@ -41,7 +41,7 @@ pub enum ElevationTarget {
     Navigation,
     /// The pinned target with this ID.
     Pin(u32),
-    /// The free point of the task with this ID.
+    /// The point of the task with this ID.
     TaskPoint(u32),
 }
 
@@ -149,12 +149,12 @@ impl ElevationLookups {
                     .replace(position.map(|position| (ElevationTarget::Ownship, position)));
             }
             Topic::Navigation(navigation) => {
-                let position = navigation.as_ref().and_then(map_position);
+                let position = navigation.as_ref().and_then(terrain_position);
                 self.navigation
                     .replace(position.map(|position| (ElevationTarget::Navigation, position)));
             }
             Topic::PinnedTargets(pins) => self.pins.replace(pins.iter().filter_map(|pin| {
-                let position = map_position(&pin.navigation)?;
+                let position = terrain_position(&pin.navigation)?;
                 Some((ElevationTarget::Pin(pin.id), position))
             })),
             Topic::Task(task) => {
@@ -244,8 +244,7 @@ impl Positions {
 }
 
 /// Returns the position of a target that needs a terrain elevation.
-fn map_position(navigation: &Navigation) -> Option<LatLon> {
-    matches!(navigation.target, NavigationTarget::MapPosition { .. })
-        .then_some(navigation.position)
-        .flatten()
+fn terrain_position(navigation: &Navigation) -> Option<LatLon> {
+    let uses_terrain = navigation.target.uses_terrain();
+    uses_terrain.then_some(navigation.position).flatten()
 }

@@ -5,6 +5,7 @@ use crate::{
     PinTarget, PinnedTargetElevation, RestoreValuesOfTheDay, SelectAircraft, SetNavigationTarget,
     StartNewFlight, TaskCommand, TaskPoint, TaskPointElevation,
 };
+use approx::assert_abs_diff_eq;
 use claims::{assert_none, assert_ok, assert_some, assert_some_eq};
 use serde_json::{Value, json};
 use uuid::Uuid;
@@ -317,13 +318,38 @@ fn set_waypoint_terrain(core: &mut Core, meters: Option<f64>) {
 }
 
 #[test]
-fn waypoint_targets_ignore_the_terrain_elevation() {
+fn waypoint_targets_with_an_unknown_elevation_follow_the_terrain() {
     let mut core = core_with_task();
     let margin = arrival_margin(&core);
 
-    set_waypoint_terrain(&mut core, Some(100.));
+    // The last value is the terrain elevation after the removal of the file.
+    for (terrain, elevation) in [(Some(100.), 100.), (Some(150.), 150.), (None, 0.)] {
+        set_waypoint_terrain(&mut core, terrain);
 
-    assert_eq!(arrival_margin(&core), margin);
-    let task = assert_some!(core.task_navigation().arrival);
-    assert_eq!(task.margin_meters, margin);
+        assert_abs_diff_eq!(arrival_margin(&core), margin - elevation, epsilon = 1e-9);
+        let task = assert_some!(core.task_navigation().arrival);
+        assert_eq!(task.margin_meters, arrival_margin(&core));
+    }
+    assert_none!(core.task.route().points[0].elevation_meters);
+}
+
+#[test]
+fn target_at_the_same_position_keeps_the_terrain_elevation() {
+    let mut core = core_with_task();
+    set_waypoint_terrain(&mut core, Some(100.));
+    let margin = assert_some!(assert_some!(core.navigation()).arrival);
+
+    // The same airfield from another file. The shell looks up the terrain only at new positions.
+    let target = NavigationTarget::Waypoint {
+        name: "Home Airfield".into(),
+        latitude_degrees: 50.1,
+        longitude_degrees: 6.,
+        elevation_meters: 0.,
+    };
+    assert_ok!(
+        core.apply(SetNavigationTarget(Some(target)), at(0))
+            .response
+    );
+
+    assert_some_eq!(assert_some!(core.navigation()).arrival, margin);
 }

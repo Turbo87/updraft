@@ -1392,3 +1392,63 @@ async fn target_elevation_follows_terrain_activation(pinned: bool) {
     });
     assert_some!(assert_ok!(without_arrival.await).guidance);
 }
+
+/// Returns the arrival margins of the navigation target and of the pins, in meters.
+async fn arrival_margins(driver: &DriverHandle) -> Vec<f64> {
+    let (sender, mut topics) = unbounded_channel();
+    driver.subscribe(Box::new(move |topic| sender.send(topic.clone()).is_ok()));
+    let mut margins = Vec::new();
+    // A subscriber first gets the current value of each topic.
+    while margins.len() < 3 {
+        let navigations = match assert_some!(topics.recv().await) {
+            Topic::Navigation(navigation) => vec![assert_some!(navigation)],
+            Topic::PinnedTargets(pins) => pins.into_iter().map(|pin| pin.navigation).collect(),
+            _ => continue,
+        };
+        let arrivals = navigations.into_iter().map(|it| assert_some!(it.arrival));
+        margins.extend(arrivals.map(|arrival| arrival.margin_meters));
+    }
+    margins
+}
+
+#[tokio::test]
+async fn waypoint_targets_at_0_meters_use_the_terrain_while_it_is_active() {
+    let directory = assert_ok!(tempfile::tempdir());
+    let name = "enroute/Europe/a.terrain";
+    let mut terrain = terrain_at_100_meters(directory.path());
+    let driver = spawn_driver(&terrain, Duration::from_millis(100));
+    let waypoint = NavigationTarget::Waypoint {
+        name: "Field".into(),
+        latitude_degrees: 40.,
+        longitude_degrees: 6.,
+        elevation_meters: 0.,
+    };
+    let free_point = NavigationTarget::MapPosition {
+        latitude_degrees: 41.,
+        longitude_degrees: 6.,
+    };
+    assert_ok!(driver.send(fix_at(40.0)).await);
+    let points = vec![
+        TaskPoint::new(0, waypoint.clone()),
+        TaskPoint::new(1, free_point),
+    ];
+    let set_points = ChangeTask(TaskCommand::SetPoints { points });
+    assert_ok!(assert_ok!(driver.send(set_points).await));
+    for pin in [waypoint.clone(), NavigationTarget::Task] {
+        assert_ok!(assert_ok!(driver.send(PinTarget(pin)).await));
+    }
+    let navigate = SetNavigationTarget(Some(waypoint));
+    assert_ok!(assert_ok!(driver.send(navigate).await));
+    let with_terrain = arrival_margins(&driver).await;
+    assert_eq!(with_terrain, [with_terrain[0]; 3]);
+
+    for (enabled, expected) in [(false, with_terrain[0] + 100.), (true, with_terrain[0])] {
+        assert_ok!(terrain.set_enabled(name, enabled));
+        let changed = timeout(PATIENCE, async {
+            while arrival_margins(&driver).await != [expected; 3] {
+                tokio::time::sleep(Duration::from_millis(1)).await;
+            }
+        });
+        assert_ok!(changed.await);
+    }
+}

@@ -13,7 +13,7 @@ impl Core {
         let mut navigation = crate::Navigation::new(
             target,
             &self.glide_snapshot(),
-            point.and_then(|it| it.elevation_meters),
+            point.and_then(|it| self.task.terrain_elevation(it)),
             None,
             self.navigation_at,
             &self.navigation_cache,
@@ -100,8 +100,12 @@ impl Input for SetNavigationTarget {
         if self.0 == Some(crate::NavigationTarget::Task) && core.task.route().points.len() < 2 {
             return Update::empty().with_response(Err("A task needs two points"));
         }
-        if core.navigation_target != self.0 {
+        let position = |target: &Option<crate::NavigationTarget>| target.as_ref()?.position();
+        // The shell looks up the terrain only at new positions.
+        if position(&core.navigation_target) != position(&self.0) {
             core.navigation_elevation = None;
+        }
+        if core.navigation_target != self.0 {
             core.navigation_report = None;
         }
         if let Some(target) = &self.0 {
@@ -150,7 +154,8 @@ impl Sealed for NavigationElevation {}
 impl Input for NavigationElevation {
     type Response = ();
     fn apply_to(self, core: &mut Core, _: Timestamp) -> Update<()> {
-        if let Some(target @ crate::NavigationTarget::MapPosition { .. }) = &core.navigation_target
+        if let Some(target) = &core.navigation_target
+            && target.uses_terrain()
             && target.position() == Some(self.position)
         {
             core.navigation_elevation = self.meters.filter(|meters| meters.is_finite());

@@ -73,10 +73,12 @@ impl Input for RestoreTask {
     }
 }
 
-/// The terrain elevation at the position of a free point.
+/// The terrain elevation at the position of a task point.
 ///
-/// The point keeps its first elevation. This input has no effect when the point already has one, or
-/// when it is not at `position` any more.
+/// A free point keeps its first elevation. A waypoint uses the latest one, but only when its own
+/// elevation [may be unknown](crate::NavigationTarget::uses_terrain). This input has no effect when
+/// the point does not [need an elevation](crate::TaskPoint::needs_elevation), or when it is not at
+/// `position` any more.
 #[derive(Clone, Copy, Debug)]
 pub struct TaskPointElevation {
     pub id: u32,

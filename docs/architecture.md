@@ -328,8 +328,10 @@ file atomically.
 
 The driver samples the terrain elevation at the position of each recorded sample. It also
 samples it at the selected GPS position, the navigation target, the pinned targets, and
-the free points of the task without an elevation, after each input or terrain change that
-affects them. It applies the results to the core before it takes the next input.
+the task points, after each input or terrain change that affects them. It samples a free point
+of the task only until this point has an elevation, and a waypoint only when its elevation
+[can be unknown](product/waypoints.md#unknown-elevations). It applies the results to the core
+before it takes the next input.
 
 ### Network state
 

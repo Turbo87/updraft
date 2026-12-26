@@ -101,3 +101,21 @@ impl From<seeyou_cup::Waypoint> for Waypoint {
         }
     }
 }
+
+/// Returns whether an elevation from a waypoint file can mean that the elevation is unknown.
+///
+/// This is an elevation of exactly 0 m. It can also be correct, for example at an airfield near the
+/// sea. Only the terrain can tell the difference, see [`terrain_replacement()`].
+pub fn may_be_unknown(elevation: MslAltitude) -> bool {
+    elevation == MslAltitude::ZERO
+}
+
+/// Returns the terrain elevation at a waypoint if it replaces the elevation from the file.
+///
+/// Some files contain 0 m for an unknown elevation. The arrival height would then be too high. The
+/// terrain replaces an elevation that [may be unknown](may_be_unknown) if it is more than 20 m high.
+/// At a real airfield near the sea, the terrain data is seldom that far off.
+pub fn terrain_replacement(elevation: MslAltitude, terrain: MslAltitude) -> Option<MslAltitude> {
+    let is_high = terrain.into_inner() > Length::from_meters(20.);
+    (may_be_unknown(elevation) && is_high).then_some(terrain)
+}

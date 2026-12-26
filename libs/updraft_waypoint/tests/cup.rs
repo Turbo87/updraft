@@ -1,7 +1,7 @@
 use claims::{assert_err, assert_none, assert_ok, assert_some_eq};
 use updraft_geo::LatLon;
-use updraft_units::Length;
-use updraft_waypoint::{WaypointDataset, WaypointKind};
+use updraft_units::{Length, MslAltitude};
+use updraft_waypoint::{WaypointDataset, WaypointKind, terrain_replacement};
 
 const HEADER: &str = "name,code,country,lat,lon,elev,style,rwdir,rwlen,freq,desc\n";
 const FIELD: &str = "Field,EDXX,DE,5000.000N,00600.000E,100m,2,90,800m,123.500,Notes\n";
@@ -97,4 +97,20 @@ fn skips_waypoints_with_overflowing_longitude_degrees() {
     assert_eq!(dataset.waypoints()[0].name, "Field");
     assert_eq!(dataset.warnings().len(), 1);
     assert_some_eq!(dataset.warnings()[0].line, 3);
+}
+
+#[test]
+fn high_terrain_replaces_only_an_elevation_of_zero() {
+    let replacement = |elevation, terrain| {
+        let elevation = MslAltitude::new(Length::from_meters(elevation));
+        let terrain = MslAltitude::new(Length::from_meters(terrain));
+        let replacement = terrain_replacement(elevation, terrain);
+        replacement.map(|it| it.into_inner().as_meters())
+    };
+    assert_some_eq!(replacement(0., 1649.), 1649.);
+    assert_some_eq!(replacement(0., 20.1), 20.1);
+    assert_none!(replacement(0., 20.));
+    assert_none!(replacement(0., -400.));
+    assert_none!(replacement(8., 526.));
+    assert_none!(replacement(-4., 30.));
 }

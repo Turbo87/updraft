@@ -1,6 +1,6 @@
 use crate::modes::{CommandMode, Modes, NormalMode, SharedSetup};
 use crate::topic_router::TopicMessage;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use std::sync::Arc;
 use tauri::ipc::Channel;
 use tauri_plugin_updraft::{BondedBluetoothDevices, InternalGpsStatus, UpdraftMobileExt};
@@ -87,13 +87,28 @@ pub async fn quit<R: tauri::Runtime>(app: tauri::AppHandle<R>) {
     crate::quit::end_app(&app).await;
 }
 
-/// Logs an error of the map in the webview.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum FrontendErrorLevel {
+    Error,
+    Warn,
+}
+
+/// Logs an error or a warning of the webview.
 ///
-/// Release builds on Android drop all console messages. There, this line is the only trace of an
-/// error that occurs only in the webview.
+/// Release builds on Android drop all console messages. There, this line is the only trace of a
+/// problem that occurs only in the webview.
 #[tauri::command]
-pub fn log_map_error(message: String) {
-    tracing::warn!(error = message, "Map reported an error");
+pub fn log_frontend_error(level: FrontendErrorLevel, message: String) {
+    // As a field, a message with a stack trace stays on one line of the log.
+    match level {
+        FrontendErrorLevel::Error => {
+            tracing::error!(error = message, "The frontend reported a problem");
+        }
+        FrontendErrorLevel::Warn => {
+            tracing::warn!(error = message, "The frontend reported a problem");
+        }
+    }
 }
 
 /// Tells normal mode which locale the webview uses when the settings have none.
@@ -466,19 +481,23 @@ mod tests {
     }
 
     #[test]
-    fn map_error_is_logged_on_one_line() {
+    fn frontend_errors_are_logged_on_one_line_with_their_level() {
         let app = tauri::test::mock_builder()
-            .invoke_handler(tauri::generate_handler![log_map_error])
+            .invoke_handler(tauri::generate_handler![log_frontend_error])
             .build(tauri::test::mock_context(tauri::test::noop_assets()))
             .expect("the IPC test app should build");
-        let message = "Map error in source test: first line\nsecond line";
 
-        claims::assert_ok!(invoke(&app, "log_map_error", json!({"message": message})));
+        let target = module_path!().trim_end_matches("::tests");
+        for (level, label, title) in [("error", "ERROR", "first"), ("warn", " WARN", "second")] {
+            let args = json!({"level": level, "message": format!("{title}\n    at test.js:1:2")});
+            claims::assert_ok!(invoke(&app, "log_frontend_error", args));
 
-        assert!(tracing_test::internal::logs_with_scope_contain(
-            module_path!().trim_end_matches("::tests"),
-            r#"Map reported an error error="Map error in source test: first line\nsecond line""#
-        ));
+            let event = format!(r#"error="{title}\n    at test.js:1:2""#);
+            assert!(tracing_test::internal::logs_with_scope_contain(
+                target,
+                &format!("{label} {target}: The frontend reported a problem {event}")
+            ));
+        }
     }
 
     #[tokio::test(flavor = "multi_thread")]

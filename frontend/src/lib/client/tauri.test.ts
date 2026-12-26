@@ -341,13 +341,6 @@ it('sends the automatic locale without a mode', async () => {
   expect(mocks.invoke).toHaveBeenCalledExactlyOnceWith('set_automatic_locale', { locale: 'de' });
 });
 
-it('sends the text of a map error', async () => {
-  mocks.invoke.mockResolvedValue(undefined);
-  await new TauriClient().logMapError('Map error: test');
-  let args = { message: 'Map error: test' };
-  expect(mocks.invoke).toHaveBeenCalledExactlyOnceWith('log_map_error', args);
-});
-
 it('sends the commands for the IGC logs', async () => {
   let client = new TauriClient();
   let name = '2026-01-01-XUP-K7M2QX-01.igc';

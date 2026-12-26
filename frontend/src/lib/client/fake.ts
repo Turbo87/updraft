@@ -682,8 +682,6 @@ export class FakeClient implements UpdraftClient {
     this.sharedLogFiles.push(name);
   }
 
-  async logMapError(): Promise<void> {}
-
   async quit(): Promise<void> {}
 
   subscribe(onTopics: TopicListener): () => void {

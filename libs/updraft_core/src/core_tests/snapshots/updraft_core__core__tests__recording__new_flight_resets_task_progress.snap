@@ -14,6 +14,7 @@ PublishedTask {
                     elevation_meters: 0.0,
                 },
                 elevation_meters: None,
+                zone: None,
             },
             TaskPoint {
                 id: 1,
@@ -24,6 +25,7 @@ PublishedTask {
                     elevation_meters: 0.0,
                 },
                 elevation_meters: None,
+                zone: None,
             },
         ],
         next_id: 2,
@@ -38,18 +40,38 @@ PublishedTask {
         finish: None,
     },
     zones: RuleSetZones {
-        start: Line {
-            length_meters: 20000.0,
-        },
-        turnpoint: Sector {
-            radius_meters: Some(
+        start: Zone {
+            style: Symmetrical,
+            r1_meters: Some(
                 10000.0,
             ),
-            angle_degrees: 90.0,
-            inner_radius_meters: 500.0,
+            a1_degrees: 180.0,
+            r2_meters: 0.0,
+            a2_degrees: 0.0,
+            a12_degrees: 0.0,
+            line: true,
         },
-        finish: Cylinder {
-            radius_meters: 5000.0,
+        turnpoint: Zone {
+            style: Symmetrical,
+            r1_meters: Some(
+                10000.0,
+            ),
+            a1_degrees: 45.0,
+            r2_meters: 500.0,
+            a2_degrees: 180.0,
+            a12_degrees: 0.0,
+            line: false,
+        },
+        finish: Zone {
+            style: Symmetrical,
+            r1_meters: Some(
+                5000.0,
+            ),
+            a1_degrees: 180.0,
+            r2_meters: 0.0,
+            a2_degrees: 0.0,
+            a12_degrees: 0.0,
+            line: false,
         },
     },
 }

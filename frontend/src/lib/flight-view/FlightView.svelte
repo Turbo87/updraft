@@ -37,7 +37,7 @@
     pins?: PinnedTarget[];
     /** The points of the task with the changes that the core has not published yet. */
     taskPoints?: TaskPoint[];
-    /** The zones of the points by their role. */
+    /** The zones of the rule set by the role of a point. */
     taskZones?: RuleSetZones;
     taskSaveFailed?: boolean;
     navigation?: NavigationState | null;

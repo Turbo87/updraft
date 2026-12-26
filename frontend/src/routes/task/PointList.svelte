@@ -95,7 +95,7 @@ handle changes the order.
               {#if place}<span class="detail">{place}</span>{/if}
               <span class="detail">
                 {#if point.id === task.target}<NextMark /> ·{/if}
-                {zoneText(zoneOf(task.zones, index, points.length))}
+                {zoneText(zoneOf(point, index, points.length, task.zones))}
                 {#if time}· <span class="time">{time}</span>{/if}
               </span>
             </span>

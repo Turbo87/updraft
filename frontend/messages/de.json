@@ -937,6 +937,8 @@
   "task_cylinder": "Zylinder {radius}",
   "task_line": "Linie {length}",
   "task_keyhole": "DAeC-Schlüsselloch",
+  "task_custom_keyhole": "Eigenes Schlüsselloch",
+  "task_custom_zone": "Eigene Zone",
   "task_zones_unused": "Updraft wertet die Zonen noch nicht aus. Ein Punkt zählt im Umkreis von 500 m.",
   "task_fly_here": "Hierhin fliegen",
   "task_order": "Reihenfolge",

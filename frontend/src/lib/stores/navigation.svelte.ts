@@ -6,7 +6,15 @@ import type { Topic } from '#lib/protocol/generated/Topic.js';
 import type { Zone } from '#lib/protocol/generated/Zone.js';
 
 /** The zone of each role until the first topic arrives, which has the zones of the rule set. */
-const NO_ZONE: Zone = { type: 'cylinder', radiusMeters: 0 };
+const NO_ZONE: Zone = {
+  style: 'symmetrical',
+  r1Meters: 0,
+  a1Degrees: 180,
+  r2Meters: 0,
+  a2Degrees: 0,
+  a12Degrees: 0,
+  line: false,
+};
 
 export class NavigationStore {
   task = $state.raw<PublishedTask>({

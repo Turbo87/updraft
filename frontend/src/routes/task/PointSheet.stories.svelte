@@ -2,6 +2,7 @@
   import type { ComponentProps } from 'svelte';
   import type { NavigationTarget } from '#lib/protocol/generated/NavigationTarget.js';
 
+  import { zoneFixture } from '#lib/task/zones.fixture.js';
   import preview from '../../../.storybook/preview';
   import PointSheet from './PointSheet.svelte';
   import {
@@ -35,6 +36,12 @@
     let { task, taskEditor } = taskFixture([AACHEN, second, PADERBORN, AACHEN]);
     return { point: taskEditor.points[index], task, taskEditor };
   }
+
+  function ownZoneProps() {
+    let props = pointProps(1);
+    props.point.zone = zoneFixture();
+    return props;
+  }
 </script>
 
 {#snippet template(args: ComponentProps<typeof PointSheet>)}
@@ -48,6 +55,7 @@
   args={pointProps(1, { ...MARBURG, name: 'Donaueschingen-Villingen Segelfluggelände' })}
 />
 <Story name="Free point" args={pointProps(1, FREE_POINT)} />
+<Story name="Own zone" args={ownZoneProps()} />
 <Story name="Failed save" args={{ onSave: () => {} }} />
 
 <style>

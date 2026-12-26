@@ -36,7 +36,7 @@ impl TaskFile {
         }
     }
 
-    /// Loads the route without its invalid points.
+    /// Loads the route without its invalid points and without the invalid zones of the other points.
     pub fn load(&self) -> Task {
         crate::json_file::load(&self.path, "task").unwrap_or_default()
     }
@@ -166,7 +166,8 @@ mod tests {
             .build(tauri::test::mock_context(tauri::test::noop_assets()))
             .unwrap();
         let point = |id, name| json!({"id":id,"target":{"type":"waypoint","name":name,"latitudeDegrees":50.,"longitudeDegrees":6.,"elevationMeters":100.}});
-        let free_point = json!({"id":1,"target":{"type":"mapPosition","latitudeDegrees":51.,"longitudeDegrees":6.},"elevationMeters":210.});
+        let mut zone = json!({"style":"symmetrical","r1Meters":3000.,"a1Degrees":180.,"r2Meters":0.,"a2Degrees":0.,"a12Degrees":0.,"line":false});
+        let free_point = json!({"id":1,"target":{"type":"mapPosition","latitudeDegrees":51.,"longitudeDegrees":6.},"elevationMeters":210.,"zone":zone});
         let points = [point(0, "Start"), free_point];
         assert_eq!(
             assert_ok!(invoke(
@@ -189,6 +190,12 @@ mod tests {
         let changed_at = saved.as_object_mut().and_then(|it| it.remove("changedAt"));
         assert_some!(changed_at.and_then(|it| it.as_i64()));
         assert_eq!(saved, json!({"points":points,"nextId":2}));
+        zone["r1Meters"] = json!(0.);
+        let mut invalid = point(0, "Start");
+        invalid["zone"] = zone;
+        let set_points = json!({"command":{"type":"setPoints","points":[invalid]}});
+        claims::assert_err!(invoke(&app, "change_task", set_points));
+        assert_eq!(app.state::<Arc<TaskFile>>().load().points.len(), 2);
         claims::assert_some_eq!(
             app.state::<crate::navigation::NavigationFile>().load(),
             updraft_core::NavigationTarget::Task
@@ -248,6 +255,47 @@ mod tests {
         assert_ok!(std::fs::write(&file.path, saved.to_string()));
         let route: Task = assert_ok!(serde_json::from_value(json!({"points":[points[0]]})));
         assert_eq!(file.load(), route);
+    }
+
+    #[test]
+    #[tracing_test::traced_test]
+    fn an_invalid_zone_is_left_out_and_its_point_stays() {
+        let directory = assert_ok!(tempfile::tempdir());
+        let file = TaskFile::new(directory.path().to_owned());
+        let keyhole = json!({"style":"symmetrical","r1Meters":5000.,"a1Degrees":45.,"r2Meters":500.,"a2Degrees":180.,"a12Degrees":0.,"line":false});
+        let zones = [
+            ("r1Meters", None),
+            ("r1Meters", Some(json!("invalid"))),
+            ("r1Meters", Some(json!(1e9))),
+            ("style", Some(json!("invalid"))),
+        ];
+        let zones = zones.map(|(field, value)| {
+            let mut zone = keyhole.clone();
+            let fields = zone.as_object_mut().unwrap();
+            fields.remove(field);
+            fields.extend(value.map(|value| (field.to_owned(), value)));
+            zone
+        });
+        let zones = [vec![keyhole], zones.to_vec(), vec![json!(5)]].concat();
+        let points = zones.iter().zip(0..).map(|(zone, id)| {
+            json!({"id":id,"target":{"type":"mapPosition","latitudeDegrees":50.,"longitudeDegrees":6.},"zone":zone})
+        });
+        let points: Vec<_> = points.collect();
+        assert_ok!(std::fs::write(
+            &file.path,
+            json!({"points":points}).to_string()
+        ));
+
+        let points = file.load().points;
+        let ids: Vec<_> = points.iter().map(|point| point.id).collect();
+        assert_eq!(ids, [0, 1, 2, 3, 4, 5]);
+        assert_eq!(assert_ok!(serde_json::to_value(points[0].zone)), zones[0]);
+        for (index, point) in points.iter().enumerate().skip(1) {
+            claims::assert_none!(point.zone);
+            assert!(logs_contain(&format!(
+                "Ignored an invalid value in task location=points[{index}].zone"
+            )));
+        }
     }
 
     #[tokio::test(flavor = "multi_thread")]

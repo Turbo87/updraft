@@ -47,10 +47,17 @@ Each task is a racing task. Its zones follow the German contest rules
 The rules permit a shorter start line and a larger finish cylinder, so the pilot must compare these values
 with the task sheet of the contest. The pilot cannot change them yet.
 
-The list and the details of a point name the zone: "Line 20 km", "DAeC Keyhole", or "Cylinder 5 km". The
-value of a line is its complete length, and the value of a cylinder is its radius. These values are always
-in km, also with another distance unit in the [settings](settings.md#display-units), because the rules use
-km. The DAeC is the German association that publishes the rules.
+The list and the details of a point name the zone:
+
+- "Line 20 km" with the complete length of the line
+- "Cylinder 5 km" with the radius of the cylinder
+- "DAeC Keyhole" for the exact keyhole of the table. The DAeC is the German association that publishes the
+  rules.
+- "Custom Keyhole" for another sector of 90° that has a cylinder around the point
+- "Custom Zone" for all other zones
+
+The sizes are always in m or km, also with another distance unit in the
+[settings](settings.md#display-units), because the rules use these units.
 
 The zones have no effect in flight. The [progress](#progress) and the
 [navigation target](#navigation-target) use a cylinder of 500 m around each point. A pilot who crosses the
@@ -70,6 +77,44 @@ The map shows a cylinder and a keyhole with an outline and a light fill. A keyho
 outlines use the WGS84 ellipsoid. While the [details](#points) of a point are open, its zone has a thicker
 line, and a cylinder and a keyhole have a stronger fill. In a closed task, this tells the start line and the
 finish cylinder apart.
+
+### Zone of a point
+
+A point can have a zone of its own, which replaces the zone of the racing task for this point. The map, the
+list, and the details show it. The task file stores it. The pilot cannot set such a zone yet.
+
+A point keeps its zone after a drag, after **Replace**, and in a new order. The zone of the racing task comes
+back when the point becomes a start, a turnpoint, or a finish and was not one before. For example, a new
+finish makes a turnpoint of the old one. The map shows this already during a drag. An undo brings the own
+zone back. **Close task** gives the new finish the zone of the racing task, also when the start has a zone of
+its own.
+
+The zone has the values of an `ObsZone` line in a
+[SeeYou CUP file](https://github.com/naviter/seeyou_file_formats/blob/main/CUP_file_format.md). The zones of
+the racing task use the same values. They describe a center line through the point, an outer sector between R2
+and R1, and an inner sector inside R2:
+
+| Value | Meaning | Limits |
+| --- | --- | --- |
+| Style | Direction of the center line: symmetrical, to the next, previous, or start point, or fixed | |
+| R1 | Outer radius, or half the length of a line | 100 m to 200 km, for a line 50 m to 50 km |
+| A1 | Half the angle of the outer sector | 0.5° to 180° |
+| R2 | Inner radius | 0 to 50 km, and smaller than R1 if the zone is not a line |
+| A2 | Half the angle of the inner sector. With 0°, the area inside R2 does not belong to the zone. | 0° to 180° |
+| A12 | Fixed direction of the center line from the zone to the point. The zone is on the opposite side. | 0° to less than 360° |
+| Line | The zone is a line, which ignores A1, R2, and A2. Their limits also apply to a line. | |
+
+A cylinder has an A1 of 180°. The keyhole of the racing task has an R1 of 10 km, an A1 of 45°, an R2 of
+500 m, and an A2 of 180°. In contrast to a CUP file, R1 can be empty. The sector then has no outer limit, as
+in the DMSt and FAI rules. A line and a full circle always need an R1.
+
+The directions of the legs apply at the point itself, as in the rules. SeeYou uses the direction at the start
+of each leg, so its center line can differ by more than 1° for a long leg. A style without another place,
+such as "to the start point" for the start, uses the legs like the symmetrical style. The map shows only the
+inner sector of a zone without an outer limit.
+
+A zone with a missing value or with a value outside of its limits is invalid. Updraft does not use a part of
+it, because a sector without its radius would have no limit.
 
 ## Task editor
 
@@ -370,7 +415,7 @@ the page again while Updraft runs, for example after a change of the system font
 change, the steps are those from after the last change that the core accepted. A failed save keeps all
 steps.
 
-An undo brings back the points, and the core then applies the rules for the
+An undo brings back the points with their [zones](#zone-of-a-point), and the core then applies the rules for the
 [navigation target](#navigation-target). The result can differ from the target before the change:
 
 - When a new order or a removal makes a selected point the first unreached point, the selection ends. The
@@ -503,9 +548,11 @@ changes. The next point needs it for the [arrival margin](navigation.md#target-l
 The core owns the route, the progress, and the navigation target. The task file
 stores only the route and the UTC of its last change. This is the time of the device
 clock when the pilot adds, replaces, moves, or removes a point. The selection of a navigation
-target, a restart, and a retry after a failed save do not change it. Task files with
+target, a change of only a [zone](#zone-of-a-point), a restart, and a retry after a failed save do not
+change it. Task files with
 saved progress from earlier versions load as their route. Invalid points are left
-out, and the other points stay. Updraft logs a warning for each invalid point, and
+out, and the other points stay. A point with an invalid zone also stays, and it gets the zone of the
+racing task. Updraft logs a warning for each invalid point and each invalid zone, and
 the app shows no message. After a restart, the core derives progress from the
 restored flight recording. A failed save retains live state and exposes a retry
 action that saves the current route without repeating an edit.

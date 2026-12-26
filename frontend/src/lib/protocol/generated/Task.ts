@@ -10,7 +10,8 @@ export type Task = { points: Array<TaskPoint>,
  */
 nextId: number, 
 /**
- * The UTC of the device clock at the last change of the points, in Unix milliseconds.
+ * The UTC of the device clock at the last change of the points, in Unix milliseconds. A change of
+ * only a zone does not count, because the declaration of the task has no zones.
  *
  * `None` when it is not known, such as for a task file from an earlier version.
  */

@@ -7,6 +7,7 @@ import { page } from 'vitest/browser';
 import '../../app.css';
 
 import { applyLocaleSetting } from '#lib/i18n.svelte.js';
+import { zoneFixture } from '#lib/task/zones.fixture.js';
 import { withViewport } from '#lib/viewport.fixture.js';
 import PointSheet from './PointSheet.svelte';
 import {
@@ -64,6 +65,15 @@ it('shows the name, the role, and the zone of the point', async () => {
   await expect.element(sheet.getByText('Turnpoint 2', { exact: true })).toBeVisible();
   await expect.element(sheet.getByText('DAeC Keyhole', { exact: true })).toBeVisible();
   await expect.element(sheet.getByText('Next')).not.toBeInTheDocument();
+});
+
+it('shows the own zone of the point', async () => {
+  let fixture = taskFixture([AACHEN, MARBURG, PADERBORN]);
+  let point = fixture.task.points[2];
+  point.zone = zoneFixture();
+  await renderPoint(2, { point, ...fixture });
+
+  await expect.element(sheet.getByText('Cylinder 500 m', { exact: true })).toBeVisible();
 });
 
 it('shows where a free point is', async () => {

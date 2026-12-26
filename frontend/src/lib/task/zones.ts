@@ -1,22 +1,75 @@
 import type { RuleSetZones } from '#lib/protocol/generated/RuleSetZones.js';
+import type { TaskPoint } from '#lib/protocol/generated/TaskPoint.js';
 import type { Zone } from '#lib/protocol/generated/Zone.js';
 
 import { m } from '#lib/paraglide/messages.js';
+import { formatDisplayNumber } from '#lib/quantity.js';
 
-/** Returns the zone of the point with this index in a task with `count` points. */
-export function zoneOf(zones: RuleSetZones, index: number, count: number): Zone {
-  if (index === 0) return zones.start;
-  return index === count - 1 ? zones.finish : zones.turnpoint;
+/** Returns the role of the point with this index in a task with `count` points. */
+function zoneRole(index: number, count: number): keyof RuleSetZones {
+  if (index === 0) return 'start';
+  return index === count - 1 ? 'finish' : 'turnpoint';
 }
 
 /**
- * Returns the type and the size of a zone, such as `Line 20 km`. The unit is always km, because the
- * contest rules do not use the units of the settings.
+ * Returns the own zone of a point, or the zone that the rule set gives to its role. The point has this
+ * index in a task with `count` points.
+ */
+export function zoneOf(point: TaskPoint, index: number, count: number, zones: RuleSetZones): Zone {
+  return point.zone ?? zones[zoneRole(index, count)];
+}
+
+/**
+ * Returns the points `after` a change of the points `before`. A point with another role than before
+ * loses its own zone, so that it gets the zone of the rule set for its new role.
+ */
+export function withRoleZones(before: TaskPoint[], after: TaskPoint[]): TaskPoint[] {
+  let roles = new Map(before.map(({ id }, index) => [id, zoneRole(index, before.length)]));
+  return after.map((point, index) =>
+    point.zone && roles.get(point.id) !== zoneRole(index, after.length)
+      ? { ...point, zone: undefined }
+      : point,
+  );
+}
+
+/**
+ * Tells whether two points have the same zone of their own, or both have none. The tolerance covers the
+ * rounding error that a value can get on its way through the core.
+ */
+export function zonesMatch(a: Zone | undefined, b: Zone | undefined): boolean {
+  if (!a || !b) return a === b;
+  let isNear = (a: number | null, b: number | null) =>
+    a === null || b === null ? a === b : Math.abs(a - b) < 0.001;
+  return (
+    a.style === b.style &&
+    a.line === b.line &&
+    isNear(a.r1Meters, b.r1Meters) &&
+    isNear(a.a1Degrees, b.a1Degrees) &&
+    isNear(a.r2Meters, b.r2Meters) &&
+    isNear(a.a2Degrees, b.a2Degrees) &&
+    isNear(a.a12Degrees, b.a12Degrees)
+  );
+}
+
+/**
+ * Returns the type and the size of a line or a cylinder, such as `Line 20 km`, and the name of all
+ * other zones. Only the exact zone of the German contest rules is a `DAeC Keyhole`. A `Custom Keyhole`
+ * also has a sector of 90° and a full cylinder, but other values.
  */
 export function zoneText(zone: Zone): string {
-  let kilometers = (meters: number) => `${meters / 1000}\u00a0km`;
-  if (zone.type === 'cylinder') return m.task_cylinder({ radius: kilometers(zone.radiusMeters) });
-  if (zone.type === 'line') return m.task_line({ length: kilometers(zone.lengthMeters) });
-  // The keyhole of a racing task is the only sector.
-  return m.task_keyhole();
+  let { style, r1Meters, a1Degrees, r2Meters, a2Degrees, line } = zone;
+  if (r1Meters !== null && line) return m.task_line({ length: zoneLength(2 * r1Meters) });
+  let hasCylinder = r2Meters > 0 && a2Degrees === 180;
+  if (r1Meters !== null && a1Degrees === 180 && (r2Meters === 0 || hasCylinder)) {
+    return m.task_cylinder({ radius: zoneLength(r1Meters) });
+  }
+  if (a1Degrees !== 45 || !hasCylinder) return m.task_custom_zone();
+  let isDaec = style === 'symmetrical' && r1Meters === 10_000 && r2Meters === 500;
+  return isDaec ? m.task_keyhole() : m.task_custom_keyhole();
+}
+
+/** Returns a length in m or km, because the contest rules do not use the units of the settings. */
+function zoneLength(meters: number): string {
+  if (meters < 1000) return `${formatDisplayNumber(meters, { min: 0, max: 0 })}\u00a0m`;
+  return `${formatDisplayNumber(meters / 1000, { min: 0, max: 2 })}\u00a0km`;
 }

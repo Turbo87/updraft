@@ -32,7 +32,7 @@ function camera(page: Page) {
   return page.evaluate(() => {
     let { map, followMode } = window.__updraftApp!.mapState;
     let { lng, lat } = map!.getCenter();
-    return { center: [lng, lat], zoom: map!.getZoom(), followMode };
+    return { center: [lng, lat], zoom: map!.getZoom(), pitch: map!.getPitch(), followMode };
   });
 }
 
@@ -170,11 +170,16 @@ test('restores a map that does not follow the ownship', async ({ page, app }) =>
   await page.mouse.move(250, 260, { steps: 5 });
   await page.mouse.up();
   await page.waitForFunction(() => !window.__updraftApp!.mapState.map!.isMoving());
+  await page.evaluate(() => window.__updraftApp!.mapState.map!.setPitch(50));
   let before = await camera(page);
-  expect(before.followMode).toBe(false);
+  expect(before).toMatchObject({ followMode: false, pitch: 50 });
 
   await openFromMenu(page);
-  await expect.poll(async () => (await camera(page)).center).toEqual([6.2, 50.83]);
+  await expect
+    .poll(() => camera(page))
+    .toMatchObject({ center: [6.2, 50.83], pitch: 0, followMode: true });
+  await page.evaluate(() => window.__updraftApp!.mapState.map!.setPitch(30));
+  expect((await camera(page)).pitch).toBe(0);
   await page.goBack();
 
   await expect.poll(() => camera(page)).toEqual(before);

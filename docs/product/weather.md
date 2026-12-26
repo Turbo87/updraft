@@ -12,10 +12,11 @@ The Weather row of the Main Menu opens the view at `/weather`. The row is disabl
 [replay](replay.md), because the images do not match the time and the place of the replay.
 
 The view uses the map of the [Flight View](flight-view.md). It opens at zoom level 6, which is also its
-smallest zoom. It follows the ownship until the pilot drags the map. The close button and the system
+smallest zoom. The map has no tilt while the view is open, because a tilted map would need many more
+tiles. The view follows the ownship until the pilot drags the map. The close button and the system
 Back return to the screen that opened the Main Menu, as for a
-[control sheet](flight-view.md#control-sheets). The map then has its previous position, zoom, and
-follow mode.
+[control sheet](flight-view.md#control-sheets). The map then has its previous position, zoom, tilt,
+and follow mode.
 
 The satellite image covers the terrain and the roads, and the rain covers the satellite image.
 Borders, place names, and the ownship stay above both. The view hides all other flight data on the

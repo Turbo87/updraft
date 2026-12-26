@@ -16,7 +16,7 @@ const OWNSHIP_MARGIN: Length = Length::from_kilometers(300.);
 const KILOMETERS_PER_DEGREE: f64 = 111.2;
 /// Half of the width of the world in meters in the EPSG:3857 projection.
 const HALF_WORLD_METERS: f64 = 20_037_508.342_789_244;
-/// Protects the server from a very large or tilted map.
+/// Protects the server from a very large map.
 const MAX_VISIBLE_TILES: usize = 64;
 
 /// The position of a tile in the grid of its layer.

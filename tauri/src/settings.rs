@@ -274,6 +274,7 @@ mod tests {
                 overdraw: true,
                 continuous_redraw: true,
                 debug_recording: true,
+                audio_vario: true,
                 flarm_position_correction: false,
                 climb_average_method: updraft_core::ClimbAverageMethod::Average30s,
                 energy_compensation: false,

@@ -86,6 +86,9 @@ pub enum ChangeSetting {
     DebugRecording {
         enabled: bool,
     },
+    AudioVario {
+        enabled: bool,
+    },
 }
 
 impl Sealed for ChangeSetting {}
@@ -130,6 +133,7 @@ impl Input for ChangeSetting {
             Self::Overdraw { enabled } => core.settings.overdraw = enabled,
             Self::ContinuousRedraw { enabled } => core.settings.continuous_redraw = enabled,
             Self::DebugRecording { enabled } => core.settings.debug_recording = enabled,
+            Self::AudioVario { enabled } => core.settings.audio_vario = enabled,
         }
         if core.settings == previous {
             return Update::empty();

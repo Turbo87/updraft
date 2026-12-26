@@ -37,6 +37,7 @@ export function defaultSettings(): Settings {
     overdraw: false,
     continuousRedraw: false,
     debugRecording: false,
+    audioVario: false,
     units: { ...metricUnits },
   };
 }

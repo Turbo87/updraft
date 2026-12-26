@@ -855,6 +855,7 @@ mod tests {
             "overdraw": false,
             "continuousRedraw": false,
             "debugRecording": false,
+            "audioVario": false,
             "locale": "de",
             "arrivalReserve": 200.0,
             "units": {

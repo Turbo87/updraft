@@ -57,7 +57,7 @@ it('updates viewport arrivals and closes subscriptions on catalog changes and un
       loadError.mockRestore();
       URL.revokeObjectURL(invalidUrl);
     }
-    map.jumpTo({ center: [179, 50], zoom: 5 });
+    map.jumpTo({ center: [179, 50], zoom: 6 });
     expect(move).toHaveBeenLastCalledWith(map.getBounds().toArray().flat());
     expect(map.getSource('arrivals')).toBe(source);
     move.mockClear();
@@ -138,4 +138,33 @@ it('updates the viewport only when the map gets near the edge of the area with a
     let { lng, lat } = map.getCenter();
     map.jumpTo({ center: [lng + step, lat] });
   }
+});
+
+it('subscribes only near the zoom levels that show the arrivals', async () => {
+  let client = new FakeClient();
+  let subscribe = vi.spyOn(client as UpdraftClient, 'subscribeArrivals');
+  let mapState = new MapState();
+  await render(MapComponent, {
+    ...mapProps(mapState),
+    client,
+    waypoints: {
+      generation: 1,
+      sources: [{ type: 'active', sourceName: 'local.cup', waypointCount: 3, warnings: [] }],
+    },
+    testWaypointData: { type: 'FeatureCollection', features: [] },
+  });
+  await vi.waitFor(() => expect(subscribe).toHaveBeenCalledTimes(1), MAP_WAIT_TIMEOUT);
+  let map = mapState.map!;
+  let close = vi.spyOn(subscribe.mock.results[0].value, 'close');
+
+  map.jumpTo({ zoom: 5.4 });
+  await vi.waitFor(() => expect(close).toHaveBeenCalledTimes(1), MAP_WAIT_TIMEOUT);
+
+  map.jumpTo({ zoom: 5.5 });
+  await vi.waitFor(() => expect(subscribe).toHaveBeenCalledTimes(2), MAP_WAIT_TIMEOUT);
+  expect(subscribe).toHaveBeenLastCalledWith(
+    map.getBounds().toArray().flat(),
+    expect.any(Function),
+    expect.any(Function),
+  );
 });

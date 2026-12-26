@@ -415,8 +415,9 @@ The map options do not need the debug panel. They also apply in the
 - **Tile boundaries:** The map outlines the tiles of one source and shows their tile IDs.
   This is normally the base map.
 - **Hit areas of traffic and waypoints:** The map shows the circle around each traffic
-  target and each waypoint within which a tap finds it. The weather view shows no traffic
-  and no waypoints, so this option has no effect there.
+  target and each waypoint within which a tap finds it. Below zoom 6, the map shows no
+  waypoints, and thus no circles for them. The weather view shows no traffic and no
+  waypoints, so this option has no effect there.
 - **Label collision boxes:** The map outlines the space that each label and icon needs. The
   outline is blue for a shown label and red for a label that the map hides because of a
   collision. A label along a line, such as a river name, has circles instead of a box.

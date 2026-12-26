@@ -1097,7 +1097,7 @@ test('keeps the tap point in the middle for an airspace that is too large', asyn
     .toEqual({
       latitudeDegrees: expect.closeTo(latitude, 2),
       longitudeDegrees: expect.closeTo(longitude, 2),
-      zoom: 6,
+      zoom: 4,
     });
 });
 
@@ -1261,6 +1261,33 @@ test('searches with the zoom of the map tap beside the airspace details', async 
   await clickMapPosition(page, tap);
   await expect(list.getByRole('link', { name: /^Glider 000001/ })).toBeVisible();
   expect((await readCamera(page)).zoom).toBe(11);
+});
+
+test('limits the search for waypoints but not for traffic at a low zoom', async ({ page, app }) => {
+  await app.open('/');
+  await app.emitInstruments(POSITION_A);
+  let tap = { latitudeDegrees: 50.82, longitudeDegrees: 7 };
+  // At this zoom, 18 pixels are more than 50 km.
+  let position = await page.evaluate(({ latitudeDegrees, longitudeDegrees }) => {
+    let fake = window.__updraftFake as UpdraftClient;
+    let nearbyFeatures = fake.nearbyFeatures.bind(fake);
+    fake.nearbyFeatures = (position, radius) => {
+      window.__waypointRadius = radius;
+      return nearbyFeatures(position, radius);
+    };
+    let map = window.__updraftApp!.mapState.map!;
+    map.setZoom(4);
+    let { x, y } = map.project([longitudeDegrees, latitudeDegrees]);
+    let { lng, lat } = map.unproject([x + 18, y]);
+    return { latitudeDegrees: lat, longitudeDegrees: lng };
+  }, tap);
+  await app.emitTraffic({ type: 'snapshot', value: [{ ...TRAFFIC_A, position }] });
+
+  await clickMapPosition(page, tap);
+  let list = page.getByRole('region', { name: 'Nearby' });
+  await expect(list.getByRole('link', { name: /^Glider 000001/ })).toBeVisible();
+  // 24 pixels at zoom 6.
+  expect(await page.evaluate(() => window.__waypointRadius)).toBeCloseTo(18_523, -3);
 });
 
 test('restores the zoom at the tap point after a detour from the airspace details', async ({

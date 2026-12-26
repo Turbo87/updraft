@@ -20,6 +20,7 @@
   import { routeCoordinates } from '#lib/map/task-route.js';
   import { m } from '#lib/paraglide/messages.js';
   import { pointSymbol } from '#lib/task/points.js';
+  import { MIN_WAYPOINT_ZOOM } from '#lib/waypoints.js';
   import { AddMode } from './add-mode.svelte';
   import { releaseCamera, showRoute } from './camera';
   import { findTapTarget } from './map-tap';
@@ -313,6 +314,7 @@
       text = m.waypoint_load_failed();
       showErrors();
     } else if (available.length === 0) text = m.task_search_no_waypoints();
+    else if (mapState.zoom < MIN_WAYPOINT_ZOOM) text = m.task_zoom_in();
     mapButtons?.showMessage(text);
   }
 

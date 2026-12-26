@@ -81,6 +81,12 @@ it('renders waypoint types and removes the source when all files are removed', a
     expect(new Set(kinds)).toEqual(new Set([2, 3, 7]));
     expect(map.queryRenderedFeatures({ layers: ['waypoint-labels'] })).toEqual([]);
   }, MAP_WAIT_TIMEOUT);
+  map.jumpTo({ zoom: 5.9 });
+  let layers = ['waypoint-hit', 'waypoint-symbols', 'waypoint-runways'];
+  await vi.waitFor(
+    () => expect(map.queryRenderedFeatures({ layers })).toEqual([]),
+    MAP_WAIT_TIMEOUT,
+  );
   map.jumpTo({ zoom: 11 });
   await vi.waitFor(
     () =>

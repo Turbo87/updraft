@@ -130,6 +130,9 @@ Classes A through D and restricted and protected areas also receive bands.
 The bands grow linearly from zero width at zoom 6 to full width at zoom 8.
 Gliding-sector bands use ten pixels and 25% opacity. Other bands use seven pixels
 and 20% opacity.
+Below zoom 6, the boundaries become thinner and paler, because the airspaces of
+a whole country would otherwise hide the map. At zoom 4, they have 40% of their
+width and 40% opacity.
 FIS sectors use green dotted boundaries. Military training areas use slate
 dotted boundaries and translucent inner bands.
 Airspace interiors remain transparent, except for the selected airspace.
@@ -139,7 +142,7 @@ has a solid four-pixel outline on a white halo and a fill with 18% opacity. The
 outline has the boundary color of the airspace type. The fill has the band
 color, or the boundary color if the airspace has no band. The highlight does not
 show the dash pattern of the type. The boundaries and bands of all airspaces dim
-to 30% opacity below the highlight. The highlight is below the trail, the
+to 30% of their opacity below the highlight. The highlight is below the trail, the
 traffic, and the ownship. It ends when the details close or when the detail link
 becomes invalid.
 
@@ -148,7 +151,8 @@ the sheet does not cover. A margin of 32 pixels stays around the airspace. The
 camera fits the airspace again when the sheet changes between peek and half or
 when the device rotates. At full height in portrait, the camera does not move.
 The fit keeps the bearing of the map. It does not zoom in closer than zoom 12,
-so that the surroundings of a small airspace stay visible. An airspace that is too large for the minimum zoom 6 does not fit. The
+so that the surroundings of a small airspace stay visible. An airspace that is
+too large for the [minimum zoom](flight-view.md#map-session) does not fit. The
 camera then shows the tapped position in the middle. Without a tapped position,
 it shows the center of the airspace.
 

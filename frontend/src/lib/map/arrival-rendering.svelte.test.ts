@@ -227,8 +227,11 @@ it('hides the labels of the waypoints whose names the task editor shows', async 
   let otherNames = others.map(({ properties }) => properties!.name).sort();
   let allNames = [...otherNames, 'Reachable'].sort();
 
-  await vi.waitFor(() => expect(names('waypoint-labels')).toEqual(otherNames), MAP_WAIT_TIMEOUT);
-  expect(names('task-point-names')).toEqual(['Task point']);
+  // Both layers have their own font, which can load at different times.
+  await vi.waitFor(() => {
+    expect(names('waypoint-labels')).toEqual(otherNames);
+    expect(names('task-point-names')).toEqual(['Task point']);
+  }, MAP_WAIT_TIMEOUT);
   let url = URL.createObjectURL(new Blob([JSON.stringify(arrivalFixture)]));
   try {
     client.emitArrivals({ generation: 1, url });

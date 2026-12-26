@@ -4,6 +4,7 @@
 
   import { CircleLayer, GeoJSONSource } from 'svelte-maplibre-gl';
 
+  import { MIN_WAYPOINT_ZOOM } from '#lib/waypoints.js';
   import { HIT_RADIUS_PIXELS } from './hit-radius';
   import WaypointLayers from './WaypointLayers.svelte';
 
@@ -22,6 +23,7 @@
   <CircleLayer
     id="waypoint-hit"
     beforeId="traffic-fixed"
+    minzoom={MIN_WAYPOINT_ZOOM}
     paint={{ 'circle-radius': HIT_RADIUS_PIXELS, 'circle-opacity': showHitAreas ? 0.2 : 0 }}
   />
   <WaypointLayers {showLandables} {unlabeledPlaces} />

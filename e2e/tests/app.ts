@@ -41,6 +41,8 @@ declare global {
     __updraftTestWaypointData?: GeoJSONSourceSpecification['data'];
     /** The map zooms that a test records. */
     __zooms?: number[];
+    /** The radius of the last search for waypoints that a test records, in meters. */
+    __waypointRadius?: number;
     /** The latitudes of the requests to WeGlide that a test records. */
     __weglideLatitudes?: number[];
   }

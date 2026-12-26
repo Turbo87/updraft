@@ -12,6 +12,14 @@ One shared map state stores the MapLibre instance, center, zoom, bearing, pitch,
 and follow mode. The initial camera uses latitude `50.823`, longitude `6.186`,
 zoom `11`, bearing `0`, and pitch `0`.
 
+The smallest zoom is 4. In Central Europe, a phone in portrait then shows about
+1200 km from west to east. Below zoom 6, the map changes in these ways:
+
+- The base map is the [world map](basemap.md#world-map) of Updraft.
+- [Waypoints](waypoints.md#map-and-details) and their arrival heights are hidden. The task
+  and the navigation target stay visible.
+- The [airspaces](airspace.md#map-and-details) are thinner and paler.
+
 The current base map uses the OpenFreeMap Positron style. Updraft adds local
 airspace data and live ownship and traffic layers after the MapLibre style and
 Updraft sprite set are ready. The ownship symbol is above the traffic. It has the

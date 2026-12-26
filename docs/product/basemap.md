@@ -116,8 +116,8 @@ on a physical Android device remains pending.
 ## Display
 
 The style uses the levels 4 and 5 of the world map and the levels 6 through 10 of
-the Enroute files. The camera cannot zoom out below level 6, except in the
-[task editor](tasks.md#camera), which has the limit 4. MapLibre reuses zoom-10
+the Enroute files. The camera cannot zoom out below level 4. In the
+[weather view](weather.md#weather-view), the limit is 6. MapLibre reuses zoom-10
 tiles at higher camera zooms.
 
 From level 6, a missing directory, empty directory, or missing tile leaves the

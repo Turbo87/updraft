@@ -7,11 +7,7 @@
 
   import { convertAltitude } from '#lib/units.js';
   import { waypointSymbols } from '#lib/waypoint-symbols.js';
-  import {
-    LANDABLE_WAYPOINT_KINDS,
-    MIN_ZOOM_OF_OTHER_WAYPOINTS,
-    WAYPOINT_KIND,
-  } from '#lib/waypoints.js';
+  import { LANDABLE_WAYPOINT_KINDS, MIN_WAYPOINT_ZOOM, WAYPOINT_KIND } from '#lib/waypoints.js';
   import { FONT_REGULAR } from './basemap-style';
   import {
     COLOR_AMBER_500,
@@ -71,15 +67,6 @@
           ],
         ],
   );
-  const visible: ExpressionSpecification = $derived([
-    'all',
-    selected,
-    [
-      'any',
-      ['in', ['get', 'kind'], ['literal', LANDABLE_WAYPOINT_KINDS]],
-      ['>=', ['zoom'], MIN_ZOOM_OF_OTHER_WAYPOINTS],
-    ],
-  ]);
   const layout: NonNullable<SymbolLayerSpecification['layout']> = {
     'icon-image': iconImage,
     'icon-size': scaledWaypointSize(0.5),
@@ -144,7 +131,14 @@
   }
 </script>
 
-<SymbolLayer id={`${id}-symbols`} filter={visible} beforeId="traffic-fixed" {layout} {paint} />
+<SymbolLayer
+  id={`${id}-symbols`}
+  filter={selected}
+  beforeId="traffic-fixed"
+  minzoom={MIN_WAYPOINT_ZOOM}
+  {layout}
+  {paint}
+/>
 <SymbolLayer
   id={`${id}-runways`}
   beforeId="traffic-fixed"
@@ -154,6 +148,7 @@
     ['in', ['get', 'kind'], ['literal', LANDABLE_WAYPOINT_KINDS]],
     ['has', 'runwayDirection'],
   ]}
+  minzoom={MIN_WAYPOINT_ZOOM}
   layout={{
     'icon-image': 'updraft-sdf:runway',
     'icon-size': ['interpolate', ['linear'], ['zoom'], 6, 0.152, 8, 0.304],

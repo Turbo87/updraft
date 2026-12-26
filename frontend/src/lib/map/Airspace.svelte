@@ -29,17 +29,37 @@
 
   let { data, beforeId, dimmed }: Props = $props();
 
-  const dimPaint = $derived<NonNullable<LineLayerSpecification['paint']>>(
-    dimmed ? { 'line-layer-opacity': 0.3 } : {},
-  );
-  const outlinePaint: NonNullable<LineLayerSpecification['paint']> = {
+  /** The part of the outline width and of the opacity that remains at zoom 4. */
+  const FAR_STRENGTH = 0.4;
+
+  const layerOpacity = $derived(dimmed ? 0.3 : 1);
+  // The outlines of a whole country would otherwise hide the map below zoom 6.
+  const outlinePaint = $derived<NonNullable<LineLayerSpecification['paint']>>({
     'line-color': outlineColor,
-    'line-width': outlineWidth,
+    'line-width': [
+      'interpolate',
+      ['linear'],
+      ['zoom'],
+      4,
+      ['*', FAR_STRENGTH, outlineWidth],
+      6,
+      outlineWidth,
+    ],
     'line-opacity': outlineOpacity,
+    'line-layer-opacity': [
+      'interpolate',
+      ['linear'],
+      ['zoom'],
+      4,
+      FAR_STRENGTH * layerOpacity,
+      6,
+      layerOpacity,
+    ],
     'line-dasharray': outlineDashArray,
-  };
-  const bandPaint: NonNullable<LineLayerSpecification['paint']> = {
+  });
+  const bandPaint = $derived<NonNullable<LineLayerSpecification['paint']>>({
     'line-color': bandColor,
+    'line-layer-opacity': layerOpacity,
     'line-opacity': bandOpacity,
     'line-width': [
       'interpolate',
@@ -59,7 +79,7 @@
       8,
       ['match', ['get', 'type'], AIRSPACE_TYPE.GLIDING_SECTOR, 5, 3.5],
     ],
-  };
+  });
 </script>
 
 <GeoJSONSource id="airspace" maxzoom={24} promoteId="id" {data}>
@@ -70,7 +90,7 @@
     layout={{
       'line-sort-key': ['match', ['get', 'type'], restrictedBandTypes, 2, zoneBandTypes, 0, 1],
     }}
-    paint={{ ...bandPaint, ...dimPaint }}
+    paint={bandPaint}
   />
   <LineLayer
     id="airspace-outline"
@@ -91,6 +111,6 @@
         0,
       ],
     }}
-    paint={{ ...outlinePaint, ...dimPaint }}
+    paint={outlinePaint}
   />
 </GeoJSONSource>

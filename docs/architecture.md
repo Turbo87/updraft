@@ -333,6 +333,12 @@ of the task only until this point has an elevation, and a waypoint only when its
 [can be unknown](product/waypoints.md#unknown-elevations). It applies the results to the core
 before it takes the next input.
 
+For the waypoint catalog, a background task of the shell samples the terrain, and not the driver.
+It sends the same catalog to normal mode and to a replay, so that both have the same waypoint
+generation. The task runs at startup and after each change of the terrain files, and sends a new
+catalog only when a waypoint changes. The waypoint commands sample the terrain before they send a
+catalog.
+
 ### Network state
 
 The shell owns one network state for all online features. Each feature can read

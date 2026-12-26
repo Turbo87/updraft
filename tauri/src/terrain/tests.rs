@@ -5,7 +5,7 @@ use crate::driver::{Callbacks, Driver, DriverHandle, StoredState};
 use crate::enroute::{CatalogEntry, Continent, commands::DownloadCommands, download::DownloadFile};
 use crate::enroute::{queue::DownloadState, storage::remove_partial_downloads};
 use crate::test_support::{capture_channels, invoke};
-use claims::{assert_err, assert_none, assert_ok, assert_some, assert_some_eq};
+use claims::{assert_err, assert_none, assert_ok, assert_ok_eq, assert_some, assert_some_eq};
 use rusqlite::Connection;
 use std::time::Duration;
 use tauri::http::header;
@@ -14,9 +14,11 @@ use tokio::time::timeout;
 use updraft_core::{
     ChangeTask, Core, Fix, GetTask, Instruments, InternalGps, NavigationTarget, PinTarget,
     SetNavigationTarget, SettingsSnapshot, TaskCommand, TaskPoint, Timestamp, Topic,
+    WaypointCatalog, WaypointSource,
 };
 use updraft_geo::LatLon;
 use updraft_units::{EllipsoidAltitude, Length};
+use updraft_waypoint::WaypointDataset;
 
 const PATIENCE: Duration = Duration::from_secs(5);
 
@@ -995,7 +997,7 @@ pub fn elevation_webp(meters: u16) -> Vec<u8> {
 }
 
 /// Creates terrain with an elevation of 100 m at each position.
-fn terrain_at_100_meters(directory: &Path) -> Terrain {
+pub fn terrain_at_100_meters(directory: &Path) -> Terrain {
     let path = directory.join("enroute/Europe/a.terrain");
     assert_ok!(fs::create_dir_all(path.parent().unwrap()));
     write_terrain(&path, &[(0, 0, 0, &elevation_webp(100))]);
@@ -1097,6 +1099,26 @@ async fn locked_inventory_does_not_delay_elevation_lookups() {
     ));
 
     assert_some!(assert_ok!(results.try_recv()).terrain_elevation);
+}
+
+/// A long update of the waypoints must not delay the GPS fixes in the driver.
+#[test]
+fn waypoint_elevations_do_not_wait_for_the_reader_of_the_driver() {
+    let directory = tempfile::tempdir().unwrap();
+    let mut terrain = terrain_at_100_meters(directory.path());
+    let elevations = terrain.waypoint_elevations();
+    let cup = b"name,code,country,lat,lon,elev,style\nField,,,4000.000N,00600.000E,0m,2\n";
+    let dataset = Arc::new(assert_ok!(WaypointDataset::from_cup(cup)));
+    let sources = [("a.cup".into(), WaypointSource::Active(dataset))];
+    let mut catalog = WaypointCatalog {
+        sources: sources.into(),
+    };
+
+    let _driver_reader = lock_reader(&terrain.reader);
+    let (sender, updated) = std::sync::mpsc::channel();
+    std::thread::spawn(move || sender.send(elevations.update(&mut catalog)));
+
+    assert_ok_eq!(updated.recv_timeout(PATIENCE), true);
 }
 
 /// Returns the topic that a core publishes after a fix at `latitude`.

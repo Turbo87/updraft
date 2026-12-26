@@ -40,19 +40,25 @@ sources remain usable.
 ## Unknown elevations
 
 Some CUP files contain an elevation of 0 m when the elevation is not known. The arrival height
-would then be too high. For the navigation target, pinned targets, and task points, Updraft uses
-the terrain elevation when the file contains exactly 0 m and the [offline terrain](terrain.md) is
-more than 20 m high at this position. This applies to all waypoint types.
+would then be too high, and an unreachable airfield could be green. Updraft uses the terrain
+elevation when the file contains exactly 0 m and the [offline terrain](terrain.md) is more than
+20 m high at this position. This applies to all waypoint types, and to all places that show or use
+the elevation.
 
 Real airfields near the sea also have an elevation of 0 m. The terrain data there is seldom more
 than 20 m too high. When it is, the arrival height is too low, which is the safe direction. If the
 terrain is at most 20 m high, the 0 m stays, and the arrival height is at most about 20 m too high.
 
-Without terrain data at the position, the elevation stays 0 m, because Updraft cannot check it.
+Without terrain data at the position, the elevation stays 0 m, because Updraft cannot check it. The
+arrival height can then be too high by the full elevation of the airfield. The same applies after a
+terrain read failure.
 
-These targets store the elevation from the file. Their
-arrival heights use the current terrain and follow each change of the terrain files, also in a
-[replay](replay.md).
+The elevations follow each change of the terrain files, also in a [replay](replay.md). A change
+that affects a waypoint advances the catalog generation, as an activation change does. An open
+details page then shows that the waypoint is no longer available, and the pilot must open it again.
+The
+navigation target, pinned targets, and task points store the elevation from the file, and their
+arrival heights use the current terrain.
 
 ## Source activation
 

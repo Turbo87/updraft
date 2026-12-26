@@ -119,7 +119,8 @@ impl GlideSnapshot {
     /// Stale position or altitude marks the result stale. Stale wind remains usable.
     /// Returns `None` for a missing position, fused altitude, or polar, or an unsolvable glide.
     pub fn arrival_at(&self, waypoint: &Waypoint) -> Option<WaypointArrival> {
-        self.arrival_at_position(waypoint.position, waypoint.elevation.into_inner())
+        let elevation = waypoint.effective_elevation().into_inner();
+        self.arrival_at_position(waypoint.position, elevation)
     }
 
     /// Calculates the arrival and the required glide ratio to a position with a known elevation.
@@ -322,6 +323,9 @@ mod tests {
         waypoint.elevation = MslAltitude::new(Length::from_meters(2000.));
         let below = assert_some!(snapshot.arrival_at(&waypoint));
         assert_eq!(below.margin, arrival.margin - Length::from_meters(1900.));
+        waypoint.elevation = MslAltitude::ZERO;
+        waypoint.terrain_elevation = Some(MslAltitude::new(Length::from_meters(2000.)));
+        assert_some_eq!(snapshot.arrival_at(&waypoint), below);
         snapshot.arrival_reserve = assert_ok!(ArrivalReserve::try_from(250.));
         let reserved = assert_some!(snapshot.arrival_at(&waypoint));
         assert_eq!(reserved.margin, below.margin - Length::from_meters(50.));

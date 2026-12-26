@@ -3,8 +3,9 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use tokio::sync::watch;
-use updraft_core::{LatLon, Navigation, Sample, Timestamp, Topic};
+use updraft_core::{LatLon, Navigation, Sample, Timestamp, Topic, WaypointCatalog, WaypointSource};
 use updraft_terrain::TerrainReader;
+use updraft_units::{Length, MslAltitude};
 
 const RETRY_DELAY: Duration = Duration::from_secs(5);
 
@@ -45,6 +46,16 @@ pub enum ElevationTarget {
     TaskPoint(u32),
 }
 
+/// Updates the terrain elevations of the installed waypoints.
+///
+/// Unlike [`ElevationLookups`], it changes the catalog in the shell. All modes then get the same
+/// catalog, so the IDs of their waypoints stay equal.
+#[derive(Clone)]
+pub struct WaypointElevations {
+    reader: Arc<Mutex<TerrainReader>>,
+    generation: watch::Receiver<u64>,
+}
+
 /// The result of one lookup.
 pub struct Elevation {
     pub target: ElevationTarget,
@@ -65,15 +76,32 @@ impl Terrain {
         )
     }
 
+    /// Creates updates with a reader of their own.
+    ///
+    /// The driver therefore does not wait during an update of many waypoints.
+    pub fn waypoint_elevations(&mut self) -> WaypointElevations {
+        let (reader, _) = self.open_separate_reader();
+        WaypointElevations {
+            reader,
+            generation: self.changes.subscribe(),
+        }
+    }
+
     /// Creates lookups for an overlay, with a reader of its own.
     ///
     /// Normal mode and the overlay therefore do not wait for each other.
     pub fn overlay_elevation_lookups(&mut self) -> ElevationLookups {
-        let reader = Arc::new(Mutex::new(self.open_overlay_files()));
-        let changes = Arc::<AtomicU64>::default();
-        self.overlay_readers
-            .push((Arc::downgrade(&reader), changes.clone()));
+        let (reader, changes) = self.open_separate_reader();
         ElevationLookups::new(reader, changes, self.changes.subscribe())
+    }
+
+    /// Opens a reader that gets each later change of the files, and the number of these changes.
+    fn open_separate_reader(&mut self) -> (Arc<Mutex<TerrainReader>>, Arc<AtomicU64>) {
+        let reader = Arc::new(Mutex::new(self.open_separate_files()));
+        let changes = Arc::<AtomicU64>::default();
+        self.separate_readers
+            .push((Arc::downgrade(&reader), changes.clone()));
+        (reader, changes)
     }
 }
 
@@ -230,6 +258,40 @@ impl ElevationLookups {
             }
         }
         elevations
+    }
+}
+
+impl WaypointElevations {
+    /// Waits for a change of the terrain files. Returns `false` when no change can follow, because
+    /// the app has dropped its terrain.
+    pub async fn changed(&mut self) -> bool {
+        self.generation.changed().await.is_ok()
+    }
+
+    /// Updates all waypoints whose elevation may be unknown. Returns whether a waypoint changed.
+    ///
+    /// This blocks the thread while it reads tiles that are not in the cache. After a read error, a
+    /// waypoint has no terrain elevation until the next update.
+    pub fn update(&self, catalog: &mut WaypointCatalog) -> bool {
+        let mut first_error = None;
+        let mut terrain = |position| {
+            let elevation = lock_reader(&self.reader).elevation(position);
+            let meters = elevation.unwrap_or_else(|error| {
+                first_error.get_or_insert(error);
+                None
+            });
+            meters.map(|meters| MslAltitude::new(Length::from_meters(meters)))
+        };
+        let mut changed = false;
+        for source in catalog.sources.values_mut() {
+            if let WaypointSource::Active(dataset) = source {
+                changed |= dataset.update_terrain(&mut terrain);
+            }
+        }
+        if let Some(error) = first_error {
+            tracing::warn!(%error, "Could not sample the terrain elevation of some waypoints");
+        }
+        changed
     }
 }
 

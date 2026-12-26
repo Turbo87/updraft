@@ -68,6 +68,8 @@
     'Rain radar from <a href="https://www.eumetnet.eu/">EUMETNET</a> OPERA (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, modified)';
   /** The satellite image stays below this empty layer, and the rain stays above it. */
   const RAIN_ANCHOR = 'rain-anchor';
+  /** The rain stays below this empty layer, and the distance circles stay above it. */
+  const DISTANCE_CIRCLES_ANCHOR = 'distance-circles-anchor';
   /** The airspaces stay below this empty layer, and the task stays above it. */
   const TASK_ANCHOR = 'task-anchor';
   /** The task stays below this empty layer, and the navigation target stays above it. */
@@ -136,7 +138,7 @@
   let idleReached = $state(false);
   let arrivalsReady = $state(false);
   const map = $derived(mapState.map);
-  /** The weather view hides the flight data. Only the ownship stays. */
+  /** The weather view hides the flight data, except the ownship and the distance circles. */
   const weatherOpen = $derived(mapState.weatherImages !== undefined);
   /** Borders and place names stay above the weather. The blank test style has no such layers. */
   const weatherBeforeId = $derived(testMode ? undefined : 'boundary_3');
@@ -339,12 +341,24 @@
             beforeId={weatherBeforeId}
             layout={{ visibility: 'none' }}
           />
+          <BackgroundLayer
+            id={DISTANCE_CIRCLES_ANCHOR}
+            beforeId={weatherBeforeId}
+            layout={{ visibility: 'none' }}
+          />
           {#if satellite}
             <WeatherImage layer="satellite" image={satellite} beforeId={RAIN_ANCHOR} {testMode} />
           {/if}
           {#if rain}
-            <WeatherImage layer="rain" image={rain} beforeId={weatherBeforeId} {testMode} />
+            <WeatherImage layer="rain" image={rain} beforeId={DISTANCE_CIRCLES_ANCHOR} {testMode} />
           {/if}
+          <DistanceCircles
+            position={showDistanceCircles ? displayed?.position : undefined}
+            unit={units.distance}
+            beforeId={weatherBeforeId}
+            prominent
+            controls={mapState.weatherControls}
+          />
           {#if displayed}
             <Ownship position={displayed.position} trackDegrees={displayed.trackDegrees} />
           {/if}

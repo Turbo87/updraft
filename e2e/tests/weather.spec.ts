@@ -1,4 +1,6 @@
 import type { Page } from '@playwright/test';
+import type { FeatureCollection, Point } from 'geojson';
+import type { GeoJSONSource } from 'maplibre-gl';
 import type { WeatherLayer, WeatherTile } from '#lib/client/index';
 import type { GpsInstruments } from '#lib/protocol/generated/GpsInstruments';
 
@@ -205,4 +207,52 @@ test('opens at zoom 6 and restores a map that is zoomed out farther', async ({ p
 
   await page.getByRole('button', { name: 'Close weather' }).click();
   await expect.poll(() => camera(page)).toEqual(before);
+});
+
+test('keeps the labels of the distance circles beside the controls', async ({ page, app }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  let image = { contentType: 'image/png', body: IMAGE };
+  await page.route('**/satellite/**', (route) => route.fulfill(image));
+  await app.open('/');
+  await app.emitInstruments(OWNSHIP);
+  await openFromMenu(page);
+
+  function setZoom(zoom: number) {
+    return page.evaluate((zoom) => window.__updraftApp!.mapState.map!.setZoom(zoom), zoom);
+  }
+
+  /** Returns the text of each label, and whether a control is at its center. */
+  function labels() {
+    return page.evaluate(async () => {
+      let map = window.__updraftApp!.mapState.map!;
+      let data = await map.getSource<GeoJSONSource>('distance-circle-labels')!.getData();
+      let { features } = data as FeatureCollection<Point, { text: string }>;
+      return features.map(({ geometry, properties }) => {
+        let { x, y } = map.project(geometry.coordinates as [number, number]);
+        let controls = [...document.querySelectorAll('[role=status], :has(> input), button')];
+        let covered = controls.some((control) => {
+          let { left, top, right, bottom } = control.getBoundingClientRect();
+          return x > left && x < right && y > top && y < bottom;
+        });
+        return { text: properties.text, covered };
+      });
+    });
+  }
+
+  let visible = ['100 km', '200 km', '500 km'].map((text) => ({ text, covered: false }));
+  // Only a small part of the largest circle is visible, and the slider then covers its left end.
+  await setZoom(5.4);
+  await expect.poll(labels).toEqual(visible);
+  await page.evaluate((tiles) => {
+    let unixMilliseconds = Math.floor(Date.now() / 600_000) * 600_000;
+    let pastImages = [{ unixMilliseconds: unixMilliseconds - 600_000, tiles, gaps: null }];
+    let status = { image: { unixMilliseconds, tiles }, pastImages, problem: null };
+    window.__updraftFake!.weatherLayers.satellite.emit(status);
+  }, TILES);
+  await expect(page.getByRole('slider')).toBeVisible();
+  await expect.poll(labels).toEqual(visible);
+
+  // The top of the largest circle is behind the time.
+  await setZoom(5.2);
+  await expect.poll(labels).toEqual(visible);
 });

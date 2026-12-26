@@ -29,6 +29,8 @@ export type MapView = {
   corners: [number, number][];
   /** The corners of the area in which the center of a label can be, in the order of `corners`. */
   labelArea: [number, number][];
+  /** Areas in which the center of a label cannot be, each with its corners in the order of `corners`. */
+  covered: [number, number][][];
 };
 
 export type DistanceCircle = {
@@ -41,13 +43,13 @@ export type DistanceCircle = {
 /**
  * Returns the distance circles that a map shows around the ownship, from the smallest to the largest.
  *
- * The label is at the top of the circle on the screen, or at the nearest point of the circle in the
- * `labelArea`.
+ * The label is at the top of the circle on the screen, or at the nearest point of the circle that is in
+ * the `labelArea` and not `covered`.
  */
 export function distanceCircles(
   position: LatLon,
   unit: DistanceUnit,
-  { zoom, bearingDegrees, corners, labelArea }: MapView,
+  { zoom, bearingDegrees, corners, labelArea, covered }: MapView,
 ): DistanceCircle[] {
   let longitude = closestLongitude(position.longitudeDegrees, corners[0][0]);
   let center = [longitude, position.latitudeDegrees];
@@ -55,12 +57,13 @@ export function distanceCircles(
   let toCorners = corners.map((corner) => turfDistance(center, corner, { units: 'meters' }));
   let maxRadius = Math.max(...toCorners);
   let area = labelArea.map(toMercator);
+  let coveredAreas = covered.map((area) => area.map(toMercator));
 
   return DISTANCES.flatMap((distance) => {
     let radius = radiusMeters(distance, unit);
     if (radius < minRadius || radius > maxRadius) return [];
     let ring = circleRing(center, radius, RING_POINTS, bearingDegrees);
-    return [{ distance, label: labelPosition(ring, area) }];
+    return [{ distance, label: labelPosition(ring, area, coveredAreas) }];
   });
 }
 
@@ -97,27 +100,56 @@ function radiusMeters(distance: number, unit: DistanceUnit): number {
   return distance / convertDistance(1, unit);
 }
 
-/** Follows a ring from its first point in both directions to the nearest point in a convex area. */
-function labelPosition(ring: Position[], area: MercatorCoordinate[]): Position | null {
+/**
+ * Follows a ring from its first point in both directions to the nearest point that is in an area and in
+ * none of the covered areas. All areas are convex.
+ */
+function labelPosition(
+  ring: Position[],
+  area: MercatorCoordinate[],
+  covered: MercatorCoordinate[][],
+): Position | null {
   let points = ring.map(toMercator);
   let last = points.length - 1;
   for (let index = 0; index < last / 2; index++) {
     // Of two points at the same distance, the left one is farther from the Main Menu control.
     let point =
-      firstPointInside(points[last - index], points[last - index - 1], area) ??
-      firstPointInside(points[index], points[index + 1], area);
+      firstFreePoint(points[last - index], points[last - index - 1], area, covered) ??
+      firstFreePoint(points[index], points[index + 1], area, covered);
     if (point) return point.toLngLat().toArray();
   }
   return null;
 }
 
-/** Returns the first point of a line that is inside a convex area with clockwise corners. */
-function firstPointInside(
+/** Returns the first point of a line that is in an area and in none of the covered areas. */
+function firstFreePoint(
   from: MercatorCoordinate,
   to: MercatorCoordinate,
   area: MercatorCoordinate[],
+  covered: MercatorCoordinate[][],
 ): MercatorCoordinate | null {
-  // The parts of the line at which it enters and leaves the area, from 0 to 1.
+  let inside = partInside(from, to, area);
+  if (!inside) return null;
+  let [start, end] = inside;
+  let coveredParts = covered
+    .map((area) => partInside(from, to, area))
+    .filter((part) => part !== null)
+    .sort(([enterA], [enterB]) => enterA - enterB);
+  for (let [enter, leave] of coveredParts) if (enter <= start) start = Math.max(start, leave);
+  if (start >= end) return null;
+  let between = (from: number, to: number) => from + (to - from) * start;
+  return new MercatorCoordinate(between(from.x, to.x), between(from.y, to.y));
+}
+
+/**
+ * Returns the parts of a line at which it enters and leaves a convex area, from 0 to 1. The corners of
+ * the area are clockwise.
+ */
+function partInside(
+  from: MercatorCoordinate,
+  to: MercatorCoordinate,
+  area: MercatorCoordinate[],
+): [number, number] | null {
   let [enter, leave] = [0, 1];
   for (let [index, start] of area.entries()) {
     let end = area[(index + 1) % area.length];
@@ -130,9 +162,7 @@ function firstPointInside(
     if (fromSide < 0) enter = Math.max(enter, crossing);
     if (toSide < 0) leave = Math.min(leave, crossing);
   }
-  if (enter > leave) return null;
-  let between = (start: number, end: number) => start + (end - start) * enter;
-  return new MercatorCoordinate(between(from.x, to.x), between(from.y, to.y));
+  return enter <= leave ? [enter, leave] : null;
 }
 
 function toMercator([longitude, latitude]: Position): MercatorCoordinate {

@@ -11,13 +11,23 @@ import { circleLabels, circleLines, distanceCircles } from './distance-circles';
 const POSITION = { latitudeDegrees: 50, longitudeDegrees: 6 };
 const CENTER = MercatorCoordinate.fromLngLat([6, 50]);
 
-type Camera = { x?: number; y?: number; zoom?: number; bearing?: number; size?: [number, number] };
+/** The left, top, right, and bottom side of a rectangle on the screen. */
+type Rectangle = [number, number, number, number];
+type Camera = {
+  x?: number;
+  y?: number;
+  zoom?: number;
+  bearing?: number;
+  size?: [number, number];
+  covered?: Rectangle[];
+};
 
 /**
  * A map without tilt that shows the ownship `x` and `y` pixels from its middle. The default is a phone
  * in portrait that follows the ownship.
  */
-function mapView({ x = 0, y = 0, zoom = 11, bearing = 0, size = [390, 600] }: Camera = {}) {
+function mapView(camera: Camera = {}) {
+  let { x = 0, y = 0, zoom = 11, bearing = 0, size = [390, 600], covered = [] } = camera;
   let worldSize = 512 * 2 ** zoom;
   let [cos, sin] = [Math.cos((bearing * Math.PI) / 180), Math.sin((bearing * Math.PI) / 180)];
   let origin = { x: size[0] / 2 + x, y: size[1] / 2 + y };
@@ -37,13 +47,12 @@ function mapView({ x = 0, y = 0, zoom = 11, bearing = 0, size = [390, 600] }: Ca
     return [origin.x + dx * cos + dy * sin, origin.y - dx * sin + dy * cos];
   }
 
-  function area(marginX: number, marginY: number): [number, number][] {
-    let [right, bottom] = [size[0] - marginX, size[1] - marginY];
+  function area([left, top, right, bottom]: Rectangle): [number, number][] {
     let corners = [
-      [marginX, marginY],
-      [right, marginY],
+      [left, top],
+      [right, top],
       [right, bottom],
-      [marginX, bottom],
+      [left, bottom],
     ];
     return corners.map(unproject);
   }
@@ -51,8 +60,9 @@ function mapView({ x = 0, y = 0, zoom = 11, bearing = 0, size = [390, 600] }: Ca
   let view: MapView = {
     zoom,
     bearingDegrees: bearing,
-    corners: area(0, 0),
-    labelArea: area(30, 20),
+    corners: area([0, 0, ...size]),
+    labelArea: area([30, 20, size[0] - 30, size[1] - 20]),
+    covered: covered.map(area),
   };
   return { view, project };
 }
@@ -111,6 +121,25 @@ it('moves the label along the circle when its top is not visible', () => {
   let [x, y] = project(circles(view).labels['5 km']);
   expect(y).toBeCloseTo(20, 1);
   expect(x).toBeCloseTo(350 - Math.sqrt(203.6 ** 2 - 80 ** 2), 0);
+});
+
+it.each<{ covered: Rectangle[]; x: number }>([
+  { covered: [[150, 80, 200, 110]], x: 200 },
+  { covered: [[180, 80, 250, 110]], x: 180 },
+  // The second area starts inside the first one.
+  {
+    covered: [
+      [200, 80, 260, 110],
+      [100, 80, 210, 110],
+    ],
+    x: 260,
+  },
+])('moves the label along the circle out of the areas $covered', ({ covered, x }) => {
+  // The top of the circle is at 195, 96.
+  let { view, project } = mapView({ covered });
+  let label = project(circles(view).labels['5 km']);
+  expect(label[0]).toBeCloseTo(x, 1);
+  expect(label[1]).toBeCloseTo(300 - Math.sqrt(203.6 ** 2 - (x - 195) ** 2), 0);
 });
 
 it('finds the visible part in the lower half of a circle', () => {

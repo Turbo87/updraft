@@ -2095,7 +2095,8 @@ it('keeps the order of the flight, target, task, and airspace layers that appear
   await vi.waitFor(() => expect(order()).toEqual(layers), MAP_WAIT_TIMEOUT);
 
   mapState.weatherImages = { satellite: null, rain: null };
-  await vi.waitFor(() => expect(order()).toEqual(['ownship-symbol']), MAP_WAIT_TIMEOUT);
+  let weatherLayers = ['distance-circles-line', 'distance-circle-labels', 'ownship-symbol'];
+  await vi.waitFor(() => expect(order()).toEqual(weatherLayers), MAP_WAIT_TIMEOUT);
   mapState.weatherImages = undefined;
   await vi.waitFor(() => expect(order()).toEqual(layers), MAP_WAIT_TIMEOUT);
 });

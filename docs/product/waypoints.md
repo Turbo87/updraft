@@ -53,13 +53,14 @@ disabled sources so waypoint and arrival feature IDs agree.
 ## Map and details
 
 Grass, solid, and gliding airfields share a plain circle symbol. Other CUP
-types have distinct symbols. Landable symbols remain visible at wide zoom
-levels. Non-landable symbols appear from zoom 6 and grow smoothly between zoom
-6 and 8. Landable symbols grow smoothly between zoom 6 and 8. Icon halos scale
-with the symbols. Labels appear from zoom 8, reserve 8 pixels of collision
-padding, and give priority to landables. Arrival labels allow overlap and use a
-fixed position below the symbol. Other labels can move above or below the symbol.
-A landable with a runway direction shows an oriented runway.
+types have distinct symbols. All symbols appear from zoom 6 and grow smoothly
+between zoom 6 and 8. Below zoom 6, the map shows no waypoints and no arrival
+heights, because they would cover most of the map. The [task](tasks.md) and the
+[navigation target](navigation.md) stay visible. Icon halos scale with the
+symbols. Labels appear from zoom 8, reserve 8 pixels of collision padding, and
+give priority to landables. Arrival labels allow overlap and use a fixed
+position below the symbol. Other labels can move above or below the symbol. A
+landable with a runway direction shows an oriented runway.
 
 A map tap opens the map inspection. Waypoint results include waypoints within a
 24-pixel hit radius. The search runs once for each selected position and again

@@ -948,6 +948,7 @@
   "task_hint_close": "Tap the next point, or tap {symbol} to close",
   "task_hint_end": "Tap the next point, or tap {symbol} to end",
   "task_no_waypoint_here": "No waypoint here",
+  "task_zoom_in": "Zoom in to see waypoints",
   "task_replace": "Replace",
   "task_replace_point": "Replace {name}",
   "task_search_from": "Distances from {name}",

@@ -54,8 +54,8 @@ points** in the action bar starts it, and **Done** ends it. An empty task is alw
 it has neither button.
 
 - **Waypoint:** a tap adds the nearest waypoint within the [radius](map-inspector.md#sources-of-the-results)
-  of the map inspector. It counts only waypoints that the map shows at its zoom. The new point goes to the
-  end, or before the finish of a closed task.
+  of the map inspector. It counts only waypoints that the map shows, so it counts none below zoom 6. The
+  new point goes to the end, or before the finish of a closed task.
 - **Start:** a tap on the circle of the start closes a task with at least two points and ends the mode. In a
   closed task, it only ends the mode.
 - **Last point:** a tap on its circle ends the mode, also when the start shares this circle. In a closed
@@ -64,9 +64,10 @@ it has neither button.
 - **Another point:** a tap on its circle adds its waypoint again. A task can thus use a turnpoint twice.
 
 A hint on the map tells what the next tap does, for example "Tap the next point, or tap S to close". A
-tap beside all waypoints changes nothing, and "No waypoint here" shows for 3 seconds. When Updraft has no
-waypoints, or is still loading them, the message tells this instead. After a failed load, the sheet shows
-an error with a retry. A tap then opens the lowest sheet at half, so that the pilot sees this error.
+tap beside all waypoints changes nothing, and "No waypoint here" shows for 3 seconds. Below zoom 6, the
+message is "Zoom in to see waypoints". When Updraft has no waypoints, or is still loading them, the
+message tells this instead. After a failed load, the sheet shows an error with a retry. A tap then opens
+the lowest sheet at half, so that the pilot sees this error.
 
 The mode sets the sheet to its lowest height, so that the map has more space. At its end, the sheet has
 its earlier height again, unless the pilot changed the height in the mode. The lowest height hides the

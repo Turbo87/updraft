@@ -8,7 +8,7 @@ import { routeCoordinates } from '#lib/map/task-route.js';
 import { pixelsPerMeter } from '#lib/map/trail.js';
 import { areAtSamePlace, waypointTarget } from '#lib/navigation-target.js';
 import { legBetween } from '#lib/task/legs.js';
-import { LANDABLE_WAYPOINT_KINDS, MIN_ZOOM_OF_OTHER_WAYPOINTS } from '#lib/waypoints.js';
+import { MIN_WAYPOINT_ZOOM } from '#lib/waypoints.js';
 
 /** What the pilot tapped on the map. */
 export type TapTarget =
@@ -39,10 +39,7 @@ export function findTapTarget(
   let circle = nearest(circles, ([first]) => pixels(route[first]), circleRadius);
   if (circle) return { indexes: circle };
 
-  let shown = waypoints.filter(
-    ({ properties }) =>
-      zoom >= MIN_ZOOM_OF_OTHER_WAYPOINTS || LANDABLE_WAYPOINT_KINDS.includes(properties.kind),
-  );
+  let shown = zoom >= MIN_WAYPOINT_ZOOM ? waypoints : [];
   let waypoint = nearest(shown, ({ geometry }) => pixels(geometry.coordinates), HIT_RADIUS_PIXELS);
   if (!waypoint) return null;
 

@@ -36,6 +36,9 @@ function point(id: number, latitudeDegrees: number, longitudeDegrees: number): T
 /** The legs have a total length of 733 km. */
 const LARGE_TASK = [point(0, 50.82, 6.19), point(1, 52.63, 11.82), point(2, 49.98, 11.64)];
 
+/** All points fit on a phone at a zoom that shows waypoints. */
+const REGIONAL_TASK = [point(0, 51.03, 7.78), point(1, 51.83, 10.23), point(2, 50.67, 10.15)];
+
 /** Returns the waypoints at the places of these points. */
 function waypointsAt(points: TaskPoint[]): typeof waypointsFixture {
   let [{ properties }] = waypointsFixture.features;
@@ -83,15 +86,15 @@ async function openEditorWithWaypoints(
 }
 
 /**
- * Opens an empty task on a map that shows the places of `LARGE_TASK`, which are also the waypoints. The
- * camera moves without the pilot, so the editor can move it again.
+ * Opens an empty task on a map that shows the places of `REGIONAL_TASK`, which are also the waypoints.
+ * The camera moves without the pilot, so the editor can move it again.
  */
-async function openAddMode(page: Page, app: TestApp, waypoints = waypointsAt(LARGE_TASK)) {
+async function openAddMode(page: Page, app: TestApp, waypoints = waypointsAt(REGIONAL_TASK)) {
   await openEditorWithWaypoints(page, app, [], waypoints);
   await expect(page.getByRole('status')).toHaveText('Tap where you start');
   await waitForCamera(page);
   await page.evaluate(() => {
-    window.__updraftApp!.mapState.map!.jumpTo({ center: [9, 51.2], zoom: 4.9 });
+    window.__updraftApp!.mapState.map!.jumpTo({ center: [9, 51.2], zoom: 6.1 });
   });
   await waitForWaypoints(page);
 }
@@ -374,7 +377,7 @@ for (let { name, viewport, sheetMargin, heightWithKeyboard } of [
         let hint = page.getByRole('status');
         let before = await camera(page);
         let height = (await taskSheet(page).boundingBox())!.height;
-        let taps = await screenPoints(page, coordinates(LARGE_TASK));
+        let taps = await screenPoints(page, coordinates(REGIONAL_TASK));
 
         for (let { x, y } of taps) await page.touchscreen.tap(x, y);
         await expect(taskSheet(page).getByRole('listitem')).toHaveCount(3);
@@ -388,16 +391,16 @@ for (let { name, viewport, sheetMargin, heightWithKeyboard } of [
         await page.touchscreen.tap(taps[0].x, taps[0].y);
         await expect(hint).toHaveText('Task closed');
         await expect(taskSheet(page).getByRole('listitem')).toHaveCount(4);
-        let points = coordinates(LARGE_TASK);
+        let points = coordinates(REGIONAL_TASK);
         await expect.poll(() => mapRoute(page)).toEqual([...points, points[0]]);
-        await expectInFreeMapArea(page, LARGE_TASK);
+        await expectInFreeMapArea(page, REGIONAL_TASK);
         await expect(page.getByRole('button', { name: 'Add points' })).toBeVisible();
       });
 
       test('adds one point with a double tap and does not zoom', async ({ page, app }) => {
         await openAddMode(page, app);
         let { zoom } = await camera(page);
-        let [, { x, y }] = await screenPoints(page, coordinates(LARGE_TASK));
+        let [, { x, y }] = await screenPoints(page, coordinates(REGIONAL_TASK));
         await page.touchscreen.tap(x, y);
         await page.touchscreen.tap(x, y);
         await page.waitForTimeout(500);
@@ -868,10 +871,17 @@ test('starts and ends the add mode with a button', async ({ page, app }) => {
   await expect.poll(sheetHeight).toBeLessThan(250);
   await waitForCamera(page);
 
-  await tapMap(page, [10, 51.2]);
-  await expect(page.getByRole('status')).toHaveText('No waypoint here');
-  await expect(taskSheet(page).getByRole('listitem')).toHaveCount(3);
+  // The map shows the complete task, and thus no waypoints.
   await tapMap(page, [7, 51]);
+  await expect(page.getByRole('status')).toHaveText('Zoom in to see waypoints');
+  await expect(taskSheet(page).getByRole('listitem')).toHaveCount(3);
+  await page.evaluate(() => {
+    window.__updraftApp!.mapState.map!.jumpTo({ center: [7.2, 51], zoom: 8 });
+  });
+  await tapMap(page, [7, 51]);
+  await expect(taskSheet(page).getByRole('listitem')).toHaveCount(4);
+  await tapMap(page, [7.4, 51]);
+  await expect(page.getByRole('status')).toHaveText('No waypoint here');
   await expect(taskSheet(page).getByRole('listitem')).toHaveCount(4);
 
   await page.getByRole('button', { name: 'Done' }).click();
@@ -921,7 +931,7 @@ test('closes the search for another waypoint when an undo starts the add mode', 
 }) => {
   await page.setViewportSize(LANDSCAPE);
   await openAddMode(page, app);
-  let places = coordinates(LARGE_TASK);
+  let places = coordinates(REGIONAL_TASK);
   for (let place of [places[0], places[1], places[0]]) await tapMap(page, place);
   await waitForCamera(page);
   await openPoint(page, 1);
@@ -950,7 +960,7 @@ test('starts the add mode again with the undo of the close that ended it', async
   app,
 }) => {
   await openAddMode(page, app);
-  let places = coordinates(LARGE_TASK);
+  let places = coordinates(REGIONAL_TASK);
   for (let place of [places[0], places[1], places[0]]) await tapMap(page, place);
   await expect(page.getByRole('button', { name: 'Closed', exact: true })).toBeVisible();
   await waitForCamera(page);
@@ -1012,7 +1022,7 @@ test('shows a new point from the search also after a tap on the map', async ({ p
 test('offers a retry when the pilot taps a map without its waypoints', async ({ page, app }) => {
   await openAddMode(page, app);
   await page.evaluate(() => (window.__updraftApp!.mapState.waypointSourceStatus = 'failed'));
-  await tapMap(page, coordinates(LARGE_TASK)[0]);
+  await tapMap(page, coordinates(REGIONAL_TASK)[0]);
   await expect(page.getByRole('status')).toHaveText('Could not load waypoints.');
   await expect(taskSheet(page).getByRole('button', { name: 'Retry' })).toBeInViewport();
   await expect(taskSheet(page).getByRole('listitem')).toHaveCount(0);

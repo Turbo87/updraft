@@ -76,8 +76,8 @@ it('finds the nearest of two circles that overlap', () => {
 });
 
 it('finds only the waypoints that the map shows', () => {
-  let [hill, airfield] = [WAYPOINT_KIND.MOUNTAIN_TOP, WAYPOINT_KIND.GLIDING_AIRFIELD];
-  let waypoints = [waypoint('Hill', 0, hill), waypoint('Airfield', 1, airfield)];
-  expect(tap(0, [], waypoints, 6)).toBe('Hill');
-  expect(tap(0, [], waypoints, 5.9)).toBe('Airfield');
+  let waypoints = [waypoint('Airfield', 0, WAYPOINT_KIND.GLIDING_AIRFIELD)];
+  expect(tap(0, [], waypoints, 6)).toBe('Airfield');
+  expect(tap(0, [], waypoints, 5.9)).toBeNull();
+  expect(tap(0, task(0), waypoints, 5.9)).toEqual([0]);
 });

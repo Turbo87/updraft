@@ -396,6 +396,7 @@
           <TaskRoute
             points={taskPoints}
             zones={taskZones}
+            selectedId={mapState.selectedPointId}
             previewedId={mapState.previewedPointId}
             beforeId={NAVIGATION_ANCHOR}
           />

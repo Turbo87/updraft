@@ -58,7 +58,7 @@ describe('zoneAxis()', () => {
 
 describe('zoneFeatures()', () => {
   function geometries(...places: Position[]) {
-    let { features } = zoneFeatures(task(...places), RACING_ZONES);
+    let { features } = zoneFeatures(task(...places), RACING_ZONES, null);
     return features.map(({ geometry }) => geometry);
   }
 

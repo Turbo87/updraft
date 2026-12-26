@@ -17,26 +17,28 @@ The route of the task with its zones. It also marks the legs that the preview of
     points: TaskPoint[];
     /** The map shows no zones without this. */
     zones?: RuleSetZones;
+    /** The ID of the point whose zone stands out, or `null` without such a point. */
+    selectedId: number | null;
     /** The ID of the point that is not inserted yet, or `null` without such a point. */
     previewedId: number | null;
     beforeId: string;
   };
-  let { points, zones, previewedId, beforeId }: Props = $props();
+  let { points, zones, selectedId, previewedId, beforeId }: Props = $props();
   const coordinates = $derived(routeCoordinates(points));
 </script>
 
 {#if zones && points.length}
-  <GeoJSONSource id="task-zones" data={zoneFeatures(points, zones)}>
+  <GeoJSONSource id="task-zones" data={zoneFeatures(points, zones, selectedId)}>
     <FillLayer
       id="task-zone-fill"
       {beforeId}
       filter={['==', ['geometry-type'], 'Polygon']}
-      paint={{ 'fill-color': '#6366f1', 'fill-opacity': 0.1 }}
+      paint={{ 'fill-color': '#6366f1', 'fill-opacity': ['case', ['get', 'selected'], 0.3, 0.1] }}
     />
     <LineLayer
       id="task-zone-outline"
       {beforeId}
-      paint={{ 'line-color': '#6366f1', 'line-width': 2 }}
+      paint={{ 'line-color': '#6366f1', 'line-width': ['case', ['get', 'selected'], 4, 2] }}
     />
   </GeoJSONSource>
 {/if}

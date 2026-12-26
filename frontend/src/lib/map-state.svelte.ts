@@ -28,6 +28,8 @@ export class MapState {
   wholeFlight = $state(false);
   /** Whether the map shows a dot in the middle of each leg of the task. A drag of it inserts a point. */
   showLegDots = $state(false);
+  /** The ID of the task point whose details are open, or `null` without such a point. */
+  selectedPointId = $state<number | null>(null);
   /** The ID of the task point that has a ring on the map, or `null` without such a point. */
   markedPointId = $state<number | null>(null);
   /**

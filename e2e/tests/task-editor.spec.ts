@@ -300,6 +300,15 @@ function previewLines(page: Page) {
   });
 }
 
+/** Reads for the zone of each task point whether the map highlights it. */
+function selectedZones(page: Page) {
+  return page.evaluate(async () => {
+    let source = window.__updraftApp!.mapState.map!.getSource('task-zones');
+    let data = await (source as import('maplibre-gl').GeoJSONSource).getData();
+    return (data as GeoJSON.FeatureCollection).features.map((zone) => zone.properties!.selected);
+  });
+}
+
 /** Touches the screen with fingers at these positions. */
 async function touchscreen(page: Page) {
   let cdp = await page.context().newCDPSession(page);
@@ -1715,6 +1724,17 @@ test('ignores the second tap of a double tap on "Remove"', async ({ page, app })
   await pointSheet(page).getByRole('button', { name: 'Remove' }).dblclick();
   await expect(taskSheet(page).getByRole('listitem')).toHaveCount(2);
   await expect(page.getByRole('alertdialog')).toBeHidden();
+});
+
+test('marks the zone of the point with open details', async ({ page, app }) => {
+  await openEditor(page, app, LARGE_TASK);
+  expect(await selectedZones(page)).toEqual([false, false, false]);
+
+  await openPoint(page, 1);
+  await expect.poll(() => selectedZones(page)).toEqual([false, true, false]);
+
+  await pointSheet(page).getByRole('button', { name: 'Back', exact: true }).click();
+  await expect.poll(() => selectedZones(page)).toEqual([false, false, false]);
 });
 
 test('closes the details when the task no longer has the point', async ({ page, app }) => {

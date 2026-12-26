@@ -2119,7 +2119,7 @@ it('draws the zones of the task', async () => {
   await view.rerender({ taskPoints, taskZones: RACING_ZONES });
 
   let source = await vi.waitUntil(() => map.getSource<GeoJSONSource>('task-zones'));
-  expect(await source.getData()).toEqual(zoneFeatures(taskPoints, RACING_ZONES));
+  expect(await source.getData()).toEqual(zoneFeatures(taskPoints, RACING_ZONES, null));
 });
 
 it('reports the visible area only in normal mode', async () => {

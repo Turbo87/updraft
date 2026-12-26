@@ -67,7 +67,9 @@ The legs give the direction of a zone. A drag of a point thus also turns the zon
 - Without another place in the task, the map shows no start line, and a keyhole has only its cylinder.
 
 The map shows a cylinder and a keyhole with an outline and a light fill. A keyhole has one outline. The
-outlines use the WGS84 ellipsoid.
+outlines use the WGS84 ellipsoid. While the [details](#points) of a point are open, its zone has a thicker
+line, and a cylinder and a keyhole have a stronger fill. In a closed task, this tells the start line and the
+finish cylinder apart.
 
 ## Task editor
 

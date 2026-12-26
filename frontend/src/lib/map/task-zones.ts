@@ -38,7 +38,8 @@ export function zoneAxis(points: TaskPoint[], index: number): number | null {
 }
 
 /**
- * Returns the outline of the zone of each task point, with the zones of the rule set.
+ * Returns the outline of the zone of each task point, with the zones of the rule set. The property
+ * `selected` tells whether the point has the ID `selectedId`.
  *
  * A zone without a direction is not complete: a line has no feature, and a sector has only its
  * cylinder.
@@ -46,11 +47,13 @@ export function zoneAxis(points: TaskPoint[], index: number): number | null {
 export function zoneFeatures(
   points: TaskPoint[],
   zones: RuleSetZones,
-): FeatureCollection<LineString | Polygon> {
+  selectedId: number | null,
+): FeatureCollection<LineString | Polygon, { selected: boolean }> {
   let features = routeCoordinates(points).flatMap((center, index) => {
     let zone = zoneOf(zones, index, points.length);
     let geometry = zoneOutline(zone, center, zoneAxis(points, index));
-    return geometry ? [{ type: 'Feature' as const, geometry, properties: {} }] : [];
+    let properties = { selected: points[index].id === selectedId };
+    return geometry ? [{ type: 'Feature' as const, geometry, properties }] : [];
   });
   return { type: 'FeatureCollection', features };
 }

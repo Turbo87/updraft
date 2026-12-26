@@ -4,7 +4,7 @@ import type { WaypointFeature } from '#lib/waypoints.js';
 import { expect, it } from 'vitest';
 
 import { WAYPOINT_KIND } from '#lib/waypoints.js';
-import { findTapTarget } from './map-tap';
+import { findHandle, findTapTarget } from './map-tap';
 import { north, task, waypoint, ZOOM } from './map-tap.fixture';
 
 /** Returns the target of a tap at this distance north of the common place. */
@@ -52,4 +52,16 @@ it('finds only the waypoints that the map shows', () => {
   expect(tap(0, [], waypoints, 6)).toBe('Airfield');
   expect(tap(0, [], waypoints, 5.9)).toBeNull();
   expect(tap(0, task(0), waypoints, 5.9)).toEqual([0]);
+});
+
+it('finds the handle of a drag within 24 pixels of the middle of a circle', () => {
+  let grab = (pixels: number, points: TaskPoint[]) => {
+    let [latitude, longitude] = north(pixels);
+    return findHandle([longitude, latitude], ZOOM, points);
+  };
+  expect(grab(23.9, task(0, 200))).toEqual({ indexes: [0] });
+  expect(grab(24.1, task(0, 200))).toBeNull();
+  expect(grab(16, task(0, 30, 200))).toEqual({ indexes: [1] });
+  expect(grab(-20, task(0, 200, 0))).toEqual({ indexes: [0, 2] });
+  expect(grab(0, [])).toBeNull();
 });

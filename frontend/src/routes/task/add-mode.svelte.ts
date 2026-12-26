@@ -3,6 +3,7 @@ import type { TaskEditor } from '#lib/stores/task-editor.svelte.js';
 import type { TapTarget } from './map-tap';
 
 import { waypointTarget } from '#lib/navigation-target.js';
+import { isClosed } from '#lib/task/points.js';
 
 type Options = {
   taskEditor: TaskEditor;
@@ -27,7 +28,7 @@ export class AddMode {
   #points: TaskPoint[];
   /** The last change that `follow()` handled. */
   #followed: TaskEditor['lastChange'];
-  /** The IDs of the finish points whose close ended the mode. The undo of it starts the mode again. */
+  /** The finish points of the closed tasks that ended the mode, by ID. The undo starts it again. */
   #endingFinishes: number[] = [];
   /** The point that the last tap added, and the time of this tap. */
   #added = { id: -1, time: -Infinity };
@@ -53,16 +54,18 @@ export class AddMode {
   close(): void {
     let { taskEditor } = this.#options;
     taskEditor.close();
-    if (this.active) this.#endingFinishes.push(taskEditor.points.at(-1)!.id);
-    this.#setActive(false);
+    this.#points = taskEditor.points;
+    this.#followed = taskEditor.lastChange;
+    this.#endClosed();
   }
 
   /**
    * Starts or ends the mode after a change of the points outside of this class. Call this after each
-   * change of the points or of `TaskEditor.lastChange`.
+   * change of the points or of `TaskEditor.lastChange`. A preview has no effect.
    */
   follow(): void {
-    let { lastChange, points } = this.#options.taskEditor;
+    let { lastChange, points, closed, previewing } = this.#options.taskEditor;
+    if (previewing) return;
     let previous = this.#points;
     this.#points = points;
     if (points.length === 0) this.#setActive(true);
@@ -71,12 +74,22 @@ export class AddMode {
 
     if (lastChange === this.#followed) return;
     this.#followed = lastChange;
-    if (lastChange?.change !== 'close') return;
-    if (lastChange.by === 'redo') this.#setActive(false);
+    // A drag of the start or the finish can also close and open the task.
+    if (lastChange?.change !== 'close' && lastChange?.change !== 'relocate') return;
+    let wasClosed = isClosed(previous);
     if (lastChange.by === 'undo') {
-      let removed = previous.at(-1);
-      if (removed && this.#endingFinishes.includes(removed.id)) this.#setActive(true);
-    }
+      let undoesEnd = wasClosed && this.#endingFinishes.includes(previous.at(-1)!.id);
+      if (undoesEnd && !closed) this.#setActive(true);
+    } else if (closed && !wasClosed) this.#endClosed();
+  }
+
+  /** Ends the mode because the task is closed now. */
+  #endClosed(): void {
+    let { id } = this.#options.taskEditor.points.at(-1)!;
+    // A drag can open the task and close it again with the same finish.
+    this.#endingFinishes = this.#endingFinishes.filter((other) => other !== id);
+    if (this.active) this.#endingFinishes.push(id);
+    this.#setActive(false);
   }
 
   /**

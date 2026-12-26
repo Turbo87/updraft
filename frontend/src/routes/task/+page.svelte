@@ -5,6 +5,8 @@
   import type { NavigationTarget } from '#lib/protocol/generated/NavigationTarget.js';
   import type { SheetSize } from '#lib/sheet-sizes.js';
   import type { WaypointFeature, WaypointProperties } from '#lib/waypoints.js';
+  import type { Drop } from './map-drag.svelte';
+  import type { SnapProblem } from './snap';
 
   import { tick, untrack } from 'svelte';
   import { afterNavigate } from '$app/navigation';
@@ -23,6 +25,8 @@
   import { MIN_WAYPOINT_ZOOM } from '#lib/waypoints.js';
   import { AddMode } from './add-mode.svelte';
   import { releaseCamera, showRoute } from './camera';
+  import DragBar from './DragBar.svelte';
+  import { MapDrag } from './map-drag.svelte';
   import { findTapTarget } from './map-tap';
   import MapButtons from './MapButtons.svelte';
   import PointSheet from './PointSheet.svelte';
@@ -72,13 +76,23 @@
   /** Whether the pilot moved the map after it showed the complete task. */
   let moved = $state(false);
   /**
-   * Whether a tap in the add mode hit a waypoint or a point. A change of the points then does not move
-   * the camera, because the next tap would hit another place.
+   * Whether a tap in the add mode hit a waypoint or a point, or a drag in this mode moved a point. A
+   * change of the points then does not move the camera, because the next tap would hit another place.
    */
   let tapped = $state(false);
   /** The zoom from before the editor. */
   let previousZoom = 0;
   let mapButtons = $state<MapButtons>();
+  const shownWaypoints = $derived(typeof available === 'string' ? [] : available);
+  const mapDrag = new MapDrag({
+    taskEditor,
+    // The search has a point to replace, and a drag would change it.
+    covered: () => (searching || mapCovered ? null : covered),
+    selectedId: () => selectedId,
+    waypoints: () => shownWaypoints,
+    onPan: () => (moved = true),
+    onDrop: finishDrag,
+  });
   const hint = $derived.by(() => {
     if (!addMode.active) return undefined;
     if (points.length === 0) return m.task_hint_start();
@@ -103,6 +117,7 @@
   );
   closeOnBack(() => selected !== undefined, closeDetails);
   closeOnBack(() => searching, closeSearch);
+  closeOnBack(() => mapDrag.active, mapDrag.cancel);
   $effect(() => {
     // A redo brings the point back, and a new point can get the ID of a point that the core
     // rejected or that a replay had.
@@ -128,6 +143,10 @@
   }
 
   function dropLockedTap(event: MouseEvent) {
+    if (mapDrag.isEndOfDrag(event)) {
+      event.stopPropagation();
+      return;
+    }
     let { clientX: x, clientY: y } = event;
     let distance = Math.hypot(x - lastTap.x, y - lastTap.y);
     lastTap = { x, y };
@@ -194,8 +213,13 @@
     untrack(() => addMode.follow());
   });
   const changeFailed = $derived(taskEditor.failed || navigation.taskSaveFailed);
+  let failureShown = false;
   $effect(() => {
-    if (changeFailed) untrack(showErrors);
+    if (!changeFailed) failureShown = false;
+    // During a drag, a higher sheet would cover the map below the finger.
+    if (!changeFailed || failureShown || mapDrag.active) return;
+    failureShown = true;
+    untrack(showErrors);
   });
   $effect(() => {
     // The mode belongs to one task. Normal mode and each replay have their own one.
@@ -213,6 +237,15 @@
 
   $effect(() => {
     let map = mapState.map;
+    if (map) return mapDrag.attach(map);
+  });
+  $effect(() => {
+    mapState.draggedPointId = mapDrag.current?.id ?? null;
+    return () => (mapState.draggedPointId = null);
+  });
+
+  $effect(() => {
+    let map = mapState.map;
     map?.on('click', tapMap);
     return () => void map?.off('click', tapMap);
   });
@@ -225,7 +258,7 @@
   $effect(() => {
     let map = mapState.map;
     void [routeKey, showsGlider];
-    if (map && !moved && !tapped) untrack(() => updateCamera(map));
+    if (map && !moved && !tapped && !mapDrag.active) untrack(() => updateCamera(map));
   });
 
   /** Moves the camera to its place again after a tap, because each touch stops its animation. */
@@ -236,10 +269,10 @@
   /**
    * Shows the complete task beside the sheet, except after the pilot moved the map. While the sheet
    * covers the map, this does nothing, because `covered` can then be higher than the map above the
-   * on-screen keyboard.
+   * on-screen keyboard. During a drag, the map must stay below the finger.
    */
   function updateCamera(map: MapLibreMap) {
-    if (!covered || mapCovered) return;
+    if (!covered || mapCovered || mapDrag.active) return;
     let padding = mapPadding(map, covered);
     if (moved) {
       // The middle of the area stays in the middle, also after a rotation of the device.
@@ -286,8 +319,7 @@
   }
 
   function tapMap({ lngLat, originalEvent, target: map }: MapMouseEvent) {
-    let shown = typeof available === 'string' ? [] : available;
-    let target = findTapTarget(lngLat.toArray(), map.getZoom(), points, shown);
+    let target = findTapTarget(lngLat.toArray(), map.getZoom(), points, shownWaypoints);
     if (searching) closeSearch();
     if (!addMode.active) {
       if (target && 'indexes' in target) openNextDetails(target.indexes);
@@ -306,16 +338,32 @@
     }
   }
 
-  /** Tells why a tap on the map found no waypoint. */
+  /** Tells why a place on the map has no waypoint. */
+  const missingWaypointText = $derived.by(() => {
+    if (available === 'loading') return m.waypoint_loading();
+    if (available === 'failed') return m.waypoint_load_failed();
+    if (available.length === 0) return m.task_search_no_waypoints();
+    return mapState.zoom < MIN_WAYPOINT_ZOOM ? m.task_zoom_in() : m.task_no_waypoint_here();
+  });
+
+  /** Tells why a tap or a drop on the map found no waypoint. */
   function explainMissingWaypoint() {
-    let text = m.task_no_waypoint_here();
-    if (available === 'loading') text = m.waypoint_loading();
-    else if (available === 'failed') {
-      text = m.waypoint_load_failed();
-      showErrors();
-    } else if (available.length === 0) text = m.task_search_no_waypoints();
-    else if (mapState.zoom < MIN_WAYPOINT_ZOOM) text = m.task_zoom_in();
-    mapButtons?.showMessage(text);
+    if (available === 'failed') showErrors();
+    mapButtons?.showMessage(missingWaypointText);
+  }
+
+  function snapProblemText(problem: SnapProblem): string {
+    if (problem === 'noWaypoint') return missingWaypointText;
+    return problem === 'previousPoint' ? m.task_previous_is_here() : m.task_next_is_here();
+  }
+
+  function finishDrag({ id, changed, problem }: Drop) {
+    if (problem === 'noWaypoint') explainMissingWaypoint();
+    else if (problem) mapButtons?.showMessage(snapProblemText(problem));
+    if (!changed) return;
+    if (addMode.active) tapped = true;
+    // The sheet must not show the details of another point than the one that changed.
+    if (id !== selectedId) closeDetails();
   }
 
   /** Opens the details of the point after the selected one, or of the first of these points. */
@@ -397,10 +445,22 @@
   <MapButtons
     bind:this={mapButtons}
     {covered}
-    hidden={mapCovered}
+    hidden={mapCovered || mapDrag.active}
     {taskEditor}
     {hint}
     onShowAll={moved && points.length > 0 ? showAll : undefined}
+  />
+{/if}
+
+{#if covered && mapDrag.current}
+  {let { id, y, problem } = $derived(mapDrag.current)}
+  <DragBar
+    {points}
+    {id}
+    {y}
+    problem={problem && snapProblemText(problem)}
+    {covered}
+    distanceUnit={settings.current.units.distance}
   />
 {/if}
 

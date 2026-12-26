@@ -47,6 +47,19 @@ export function findTapTarget(
   return indexes ? { indexes } : { waypoint };
 }
 
+/**
+ * Finds the circle that a finger or the mouse holds at the start of a drag, or `null` when none is
+ * there. A finger is larger than a circle, so this also counts beside it.
+ */
+export function findHandle(
+  position: Position,
+  zoom: number,
+  points: TaskPoint[],
+): { indexes: number[] } | null {
+  let indexes = findCircle(position, zoom, points, HIT_RADIUS_PIXELS);
+  return indexes && { indexes };
+}
+
 function findCircle(position: Position, zoom: number, points: TaskPoint[], radius: number) {
   let pixels = screenDistances(position, zoom);
   let route = routeCoordinates(points);

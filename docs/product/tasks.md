@@ -75,8 +75,9 @@ errors of the sheet, so it opens at half when a change is rejected or not saved.
 between two taps, and a double tap does not zoom the map. A tap that adds a point also closes the details
 of another point.
 
-**Close task** also ends the mode. While the editor stays open, the undo of a close that ended the mode
-starts it again, so that the pilot can continue after a tap on the start by mistake. The redo ends it.
+**Close task** also ends the mode, and so does a [drag](#drag-on-the-map) that closes the task. While the
+editor stays open, the undo of a close that ended the mode starts it again, so that the pilot can continue
+after a tap on the start by mistake. The redo ends it.
 The undo of **Stop task** ends the mode when it brings back at least two points.
 
 In a task with at least two points, the system Back ends the mode, and the next Back closes the editor.
@@ -152,6 +153,43 @@ symbol would hide the circle.
 The map does not show its own label of a waypoint in the task, because the name would show twice. The
 arrival height of this waypoint thus also does not show in the editor.
 
+### Drag on the map
+
+A drag of a [circle](#labels-on-the-map) on the map gives its point another waypoint. This also works in
+the [add mode](#add-mode). A drag starts after a way of 8 px, so a short tap stays a tap. The finger can
+also be beside the circle, within 24 px of its middle. No drag starts while the search is open, or at
+full height in portrait.
+
+- **Place:** the point rises to 56 px above the finger, so that the finger does not hide it. It has a ring.
+  It snaps to the nearest waypoint within 24 px that the map shows at its zoom. It leaves this waypoint
+  after 32 px, or when another waypoint is nearer by 8 px. The route, the list, and all distances follow it.
+- **No waypoint:** without a waypoint near it, the point and its legs follow the finger. A drop there puts
+  the point back. Below zoom 6, the map shows no waypoints, so the point finds only the other end of the
+  task.
+- **Shared circle:** when points share a circle, the drag moves the point with open details. Otherwise, it
+  moves the last point of the circle. Only one point moves. A drag of the circle "S/F" of a closed task
+  thus moves the finish and opens the task.
+- **Closing:** a dragged start or finish snaps to the other one within 16 px, also when another waypoint is
+  nearer. A drag can thus close a task with at least three points.
+- **Neighbors:** two points that follow each other must not be at the same place. The point thus does not
+  snap to the place of the point before or after it.
+
+A bar shows the role and the name of the point, the legs beside it, and the total distance. It does not
+follow the point, so that the pilot can read it. It is at the top of the map area that the sheet does not
+cover, and at the bottom only while the point is near the top. When the point has no new place, the bar
+tells why instead of the name, for example "No waypoint here". The buttons, the hint, and the messages on
+the map are hidden during the drag, because they could cover the point.
+
+The map moves while the finger is near an edge of its free area. At the top, the point counts and not the
+finger.
+
+The drop changes the task. During the drag, Updraft sends nothing to the core, because each change derives
+the [progress](#progress) again. A drop without a waypoint shows the reason as a message. A drop at the old
+place has no effect. When the drop changes another point than the one with open details, the details close.
+
+A second finger, a rotation of the screen, a system gesture, the system Back, or a change to another app
+cancels the drag. After a second finger, both fingers move and zoom the map at once.
+
 ### Search
 
 The search is a page of the sheet that finds the waypoints of all enabled files by name. It opens at full
@@ -190,10 +228,10 @@ effect for 600 ms.
 
 ### Undo and redo
 
-The pilot can undo and redo each change of the points: an added, replaced, or removed point, a new order,
-**Reverse**, **Close task**, an opened task, and **Stop task**. A complete drag is one step. A canceled
-drag and a drop at the old place are no steps. A new change removes the steps that the pilot can redo.
-**Fly here** does not change the task, so it has no step.
+The pilot can undo and redo each change of the points: an added, replaced, moved, or removed point, a new
+order, **Reverse**, **Close task**, an opened task, and **Stop task**. A complete drag is one step. A
+canceled drag and a drop at the old place are no steps. A new change removes the steps that the pilot can
+redo. **Fly here** does not change the task, so it has no step.
 
 The buttons **Undo** and **Redo** are on the map, at the right above the sheet. They show from the first
 change on. A button without a step is then disabled and keeps its place, so that a fast tap cannot hit
@@ -242,9 +280,11 @@ The camera shows the complete task in the map area that the sheet does not cover
   becomes lower again.
 - In the [add mode](#add-mode), a tap on the map does not move it. After the first tap, it stays until
   the mode ends, until the pilot adds a point by name, or until the height of the sheet changes.
-- After the pilot moves the map, the camera stays in place. If the task has points, the button **Show
-  the whole task** then shows on the map, at the left above the sheet. It moves the camera to the task
-  and turns the automatic movement on again.
+- During a [drag on the map](#drag-on-the-map), it does not move by itself. It moves after the drop. In
+  the add mode, it also stays after the drop.
+- After the pilot moves the map, the camera stays in place. A movement at an edge during a drag also
+  counts. If the task has points, the button **Show the whole task** then shows on the map, at the left
+  above the sheet. It moves the camera to the task and turns the automatic movement on again.
 - The smallest zoom is 4, as in the [Flight View](flight-view.md#map-session). An out-and-return task of
   1000 km thus fits on a phone.
 - A task without points shows the ownship in the middle of the area, and a task with one point shows

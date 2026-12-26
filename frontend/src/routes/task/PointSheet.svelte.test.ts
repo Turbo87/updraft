@@ -119,6 +119,15 @@ it('ignores the second tap of a double tap that opened the details', async () =>
   expect(ids()).toEqual([0, 2, 3, 1]);
 });
 
+it('removes the point with a late second tap of the double tap that opened the details', async () => {
+  let taskEditor = await renderPoint(1);
+  // The finger touched the screen before the end of the lock, but the sheet handles the tap after it.
+  vi.spyOn(Event.prototype, 'timeStamp', 'get').mockImplementation(() => now - 1);
+
+  await sheet.getByRole('button', { name: 'Remove' }).click();
+  expect(taskEditor.points.map(({ id }) => id)).toEqual([0, 2, 3]);
+});
+
 it('undoes a change, but not with the second tap of a double tap', async () => {
   let taskEditor = await renderPoint(1, { showsHistory: true });
   let ids = () => taskEditor.points.map(({ id }) => id);

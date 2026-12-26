@@ -259,10 +259,11 @@ restores the published value and shows an error. The selection is saved across
 restarts, and a settings file without this field uses the default.
 
 The [distance circles](flight-view.md#distance-circles) show the distance from the
-ownship on the map. The Map page turns them on or off. They are on by default, because
-the map has no other scale. A pending command disables the control. Failure restores
-the published value and shows an error. The selection is saved across restarts, and a
-settings file without this field uses the default.
+ownship on the map, also in the [weather view](weather.md#distance-circles). The Map page
+turns them on or off. They are on by default, because the map has no other scale. A
+pending command disables the control. Failure restores the published value and shows an
+error. The selection is saved across restarts, and a settings file without this field
+uses the default.
 
 "Load weather images in the background" keeps recent satellite images and
 rain for the weather view. See [Background loading](weather.md#background-loading). The Map page turns

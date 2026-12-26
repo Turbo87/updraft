@@ -36,13 +36,15 @@ each step.
     /** The position of the ownship symbol, or `undefined` when the map shows no circles. */
     position: LatLon | undefined;
     unit: DistanceUnit;
-    /** The layer above the lines. */
-    beforeId: string;
-    /** The layer above the labels. */
-    labelsBeforeId: string;
+    /** The layer above the lines, or `undefined` for the top of the map. */
+    beforeId: string | undefined;
+    /** The layer above the labels, or `undefined` for the top of the map. */
+    labelsBeforeId?: string;
+    /** Shows the lines with more contrast, so that they are visible above the weather images. */
+    prominent?: boolean;
   };
 
-  let { position, unit, beforeId, labelsBeforeId }: Props = $props();
+  let { position, unit, beforeId, labelsBeforeId, prominent = false }: Props = $props();
 
   const { map } = getMapContext();
   // A label at the edge of the map moves during a pan, but the lines do not. Two sources prevent that
@@ -141,12 +143,16 @@ each step.
   <LineLayer
     id="distance-circles-halo"
     {beforeId}
-    paint={{ 'line-color': COLOR_WHITE, 'line-width': 3, 'line-opacity': 0.35 }}
+    paint={{ 'line-color': COLOR_WHITE, 'line-width': 3, 'line-opacity': prominent ? 0.6 : 0.35 }}
   />
   <LineLayer
     id="distance-circles-line"
     {beforeId}
-    paint={{ 'line-color': COLOR_SLATE_500, 'line-width': 1, 'line-opacity': 0.45 }}
+    paint={{
+      'line-color': COLOR_SLATE_500,
+      'line-width': 1,
+      'line-opacity': prominent ? 0.8 : 0.45,
+    }}
   />
 </GeoJSONSource>
 

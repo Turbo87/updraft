@@ -5,6 +5,7 @@ import { MercatorCoordinate } from 'maplibre-gl';
 import { afterEach, expect, it, vi } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 
+import { gpsFixture, instrumentsFixture } from '#lib/instruments.fixture.js';
 import { MapState } from '#lib/map-state.svelte.js';
 import { MAP_WAIT_TIMEOUT, mapProps } from './map.fixture';
 import MapComponent from './Map.svelte';
@@ -324,4 +325,34 @@ it('frees the textures of the rain after more blocks', async () => {
 
   // The new map tiles use the textures of the previous ones.
   expect(created).not.toHaveBeenCalled();
+});
+
+it('keeps the distance circles above images that appear late or change', async () => {
+  let { fetch } = window;
+  vi.spyOn(window, 'fetch').mockImplementation(async (input, init) => {
+    let url = input instanceof Request ? input.url : String(input);
+    return /\/(satellite|rain)\//.test(url) ? solidTile('blue') : fetch(input, init);
+  });
+  let mapState = new MapState();
+  mapState.zoom = 6;
+  mapState.weatherImages = { satellite: null, rain: null };
+  let view = await render(MapComponent, mapProps(mapState));
+  let expectImages = (images: string[]) =>
+    vi.waitFor(() => {
+      let order = mapState.map?.getLayersOrder().filter((id) => !id.includes('anchor'));
+      let circles = ['distance-circles-halo', 'distance-circles-line', 'distance-circle-labels'];
+      expect(order).toEqual([...images, ...circles, 'ownship-symbol']);
+    }, MAP_WAIT_TIMEOUT);
+  await view.rerender({ instruments: instrumentsFixture({ gps: gpsFixture() }) });
+  await expectImages([]);
+
+  let rain = { ...OLD, tiles: BLOCKS };
+  mapState.weatherImages = { satellite: null, rain };
+  await expectImages([`rain-${OLD.unixMilliseconds}-2`]);
+  let satellite = { ...OLD, tiles: [TILES[0]] };
+  mapState.weatherImages = { satellite, rain };
+  let satelliteLayer = `satellite-${OLD.unixMilliseconds}-7-66-43`;
+  await expectImages([satelliteLayer, `rain-${OLD.unixMilliseconds}-2`]);
+  mapState.weatherImages = { satellite, rain: { ...NEW, tiles: BLOCKS } };
+  await expectImages([satelliteLayer, `rain-${NEW.unixMilliseconds}-2`]);
 });

@@ -21,8 +21,9 @@ The close button and the system Back return to the screen that opened the Main M
 and follow mode.
 
 The satellite image covers the terrain and the roads, and the rain covers the satellite image.
-Borders, place names, and the ownship stay above both. The view hides all other flight data on the
-map, the target bar, the pinned targets, and the infoboxes. A tap on the map has no effect.
+Borders, place names, the [distance circles](#distance-circles), and the ownship stay above both. The
+view hides all other flight data on the map, the target bar, the pinned targets, and the infoboxes. A
+tap on the map has no effect.
 
 Each layer shows tiles of only one time. Areas without a loaded tile show the map below the layer.
 
@@ -31,6 +32,15 @@ Each layer shows tiles of only one time. Areas without a loaded tile show the ma
 Two buttons turn the satellite images and the rain on and off. Both are on after the start of the app,
 and the selection stays until Updraft stops. While a layer is off, the shell loads its images only in
 the [background](#background-loading).
+
+### Distance circles
+
+The [distance circles](flight-view.md#distance-circles) show how far away a shower is, because a tap on
+the map does not show the distance. They have the same distances and the same setting as in the Flight
+View. The lines have more contrast, so that they are visible above clouds and rain.
+
+The lines are above the rain, and below the borders and the place names. The labels are above the place
+names, and below the ownship.
 
 ## Past images
 

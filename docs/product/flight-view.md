@@ -128,9 +128,10 @@ The circles move with the [dead-reckoned](#ownship-dead-reckoning) symbol in ste
 half a pixel. An update in each frame would need much more processor time without a visible
 difference.
 
-The map shows no circles without a position, in the [task editor](tasks.md#task-editor), and
-in the [weather view](weather.md). In the task editor, the distance from the ownship is often
-not relevant. The [map settings](settings.md#map-settings) turn the circles on or off.
+The [weather view](weather.md#distance-circles) also shows the circles. The map shows no circles
+without a position and in the [task editor](tasks.md#task-editor), where the distance from the
+ownship is often not relevant. The [map settings](settings.md#map-settings) turn the circles on or
+off.
 
 ## Flight infoboxes
 

@@ -7,6 +7,7 @@ import { test } from './app';
 const device: PublishedExternalDevice = {
   deviceId: 1,
   enabled: true,
+  connectionStatus: 'notConnected',
   type: 'tcp',
   host: '127.0.0.1',
   port: 4353,
@@ -84,4 +85,28 @@ test('updates the internal GPS notice when the pilot returns to the app', async 
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
 
   await expect(page.getByText('No internal GPS')).toBeHidden();
+});
+
+test('updates the Bluetooth hint when Bluetooth changes', async ({ page, app }) => {
+  let bluetooth: PublishedExternalDevice = {
+    deviceId: 1,
+    enabled: true,
+    connectionStatus: 'receivingData',
+    type: 'bluetooth',
+    address: '00:11:22:33:44:55',
+  };
+  await app.open('/settings/devices');
+  await app.emit({ topic: 'externalDevices', value: [bluetooth] });
+  await expect(page.getByText('Receiving data')).toBeVisible();
+
+  await app.setBondedBluetoothDevices({ status: 'disabled' });
+  await app.emit({
+    topic: 'externalDevices',
+    value: [{ ...bluetooth, connectionStatus: 'notConnected' }],
+  });
+  await expect(page.getByText('Bluetooth is turned off')).toBeVisible();
+
+  await app.setBondedBluetoothDevices({ status: 'available', devices: [] });
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await expect(page.getByText('Bluetooth is turned off')).toBeHidden();
 });

@@ -1,5 +1,6 @@
 use crate::connection::{ConnectionSpec, ExternalDeviceId};
 use crate::connection_diagnostics::ConnectionDiagnostics;
+use crate::connection_status::{ConnectionActivity, ConnectionStatus};
 use crate::decoder::Decoder;
 use crate::fix::{FixTime, UtcInstant, UtcTime};
 use crate::ownship::{GpsCandidate, Selected, SourceId, Timed};
@@ -32,6 +33,7 @@ pub struct PublishedExternalDevice {
     pub device_id: ExternalDeviceId,
     #[serde(flatten)]
     pub config: ExternalDeviceConfig,
+    pub connection_status: ConnectionStatus,
     /// The address that the device transmits for the own aircraft.
     ///
     /// It is missing if the device did not report it, or if the address is random.
@@ -46,6 +48,9 @@ pub struct ExternalDevice {
     pub config: ExternalDeviceConfig,
     pub decoder: Decoder,
     pub diagnostics: ConnectionDiagnostics,
+    pub connection_activity: ConnectionActivity,
+    /// The published status.
+    connection_status: ConnectionStatus,
     pub gps: GpsCandidate,
     pub flarm_reference: FlarmReference,
     pub pressure_altitude: Option<Timed<PressureAltitude>>,
@@ -63,6 +68,8 @@ impl ExternalDevice {
             config,
             decoder: Decoder::default(),
             diagnostics: ConnectionDiagnostics::default(),
+            connection_activity: ConnectionActivity::default(),
+            connection_status: ConnectionStatus::default(),
             gps: GpsCandidate::default(),
             flarm_reference: FlarmReference::default(),
             pressure_altitude: None,
@@ -287,6 +294,17 @@ impl ExternalDevices {
         Ok(true)
     }
 
+    /// Updates the connection status of each device. Returns whether a status changed.
+    pub fn update_connection_status(&mut self, at: Timestamp) -> bool {
+        let mut changed = false;
+        for device in &mut self.entries {
+            let status = device.connection_activity.status(at);
+            changed |= status != device.connection_status;
+            device.connection_status = status;
+        }
+        changed
+    }
+
     pub fn as_topic(&self) -> Topic {
         Topic::ExternalDevices(self.published_devices())
     }
@@ -297,6 +315,7 @@ impl ExternalDevices {
             .map(|device| PublishedExternalDevice {
                 device_id: device.device_id,
                 config: device.config.clone(),
+                connection_status: device.connection_status,
                 flarm_radio_id: device.own_traffic_id.and_then(TrafficTargetId::radio_id),
             })
             .collect()

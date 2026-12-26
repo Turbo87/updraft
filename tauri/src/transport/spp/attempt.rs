@@ -149,11 +149,12 @@ pub async fn run_attempt(
                                 "SPP attempt disconnected"
                             );
                         }
-                        break if stopping {
-                            AttemptResult::Stopped
-                        } else {
-                            AttemptResult::Completed { delivered_bytes }
-                        };
+                        if stopping {
+                            // The device can already have a new connection, so this must not
+                            // send its state.
+                            return AttemptResult::Stopped;
+                        }
+                        break AttemptResult::Completed { delivered_bytes };
                     }
                     continue;
                 }

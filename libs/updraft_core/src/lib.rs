@@ -11,6 +11,7 @@ pub mod bindings;
 mod climb;
 mod connection;
 mod connection_diagnostics;
+mod connection_status;
 mod contest;
 mod core;
 mod decoder;
@@ -52,6 +53,7 @@ pub use climb::{ClimbEstimates, Velocity};
 pub use connection::{
     ConnectionSpec, ConnectionState, ExternalDeviceId, STANDARD_SPP_SERVICE_UUID,
 };
+pub use connection_status::ConnectionStatus;
 pub use contest::{ContestScorer, EngineRun, HomeGlide, ScoreStart, ScoredFlight};
 pub use core::*;
 pub use decoder::Decoder;

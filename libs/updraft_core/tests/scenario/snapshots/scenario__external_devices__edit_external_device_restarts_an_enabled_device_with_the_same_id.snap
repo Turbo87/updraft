@@ -4,5 +4,5 @@ expression: mutation_effects(&effects)
 ---
 close ExternalDeviceId([ID])
 open ExternalDeviceId([ID]) Tcp { host: "192.0.2.1", port: 10110 }
-external devices [PublishedExternalDevice { device_id: ExternalDeviceId([ID]), config: ExternalDeviceConfig { enabled: true, spec: Tcp { host: "192.0.2.1", port: 10110 } }, flarm_radio_id: None }]
+external devices [PublishedExternalDevice { device_id: ExternalDeviceId([ID]), config: ExternalDeviceConfig { enabled: true, spec: Tcp { host: "192.0.2.1", port: 10110 } }, connection_status: NotConnected, flarm_radio_id: None }]
 persist external devices [ExternalDeviceConfig { enabled: true, spec: Tcp { host: "192.0.2.1", port: 10110 } }]

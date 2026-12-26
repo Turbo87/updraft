@@ -722,6 +722,11 @@ export class FakeClient implements UpdraftClient {
     return this.#bondedBluetoothDevices;
   }
 
+  /** Sets the result of the next `getBondedBluetoothDevices()` calls. */
+  setBondedBluetoothDevices(devices: BondedBluetoothDevices): void {
+    this.#bondedBluetoothDevices = devices;
+  }
+
   async getInternalGpsStatus(): Promise<InternalGpsStatus | null> {
     return this.#internalGpsStatus;
   }

@@ -3,6 +3,7 @@ use super::super::supervisor::{maintain, maintain_on_channel};
 use super::support::*;
 use crate::debug_recording::tests::{recording_names, summarize};
 use crate::debug_recording::{DebugRecorder, RecordingSource, monotonic_now};
+use crate::driver::tests as driver_tests;
 use claims::{assert_none, assert_ok, assert_some};
 use std::sync::Arc;
 use std::time::Duration;
@@ -10,7 +11,7 @@ use tauri::ipc::{Channel, InvokeResponseBody};
 use tokio::sync::{mpsc, oneshot};
 use tokio::time::timeout;
 use tracing_test::traced_test;
-use updraft_core::{ConnectionSpec, STANDARD_SPP_SERVICE_UUID, Topic};
+use updraft_core::{ConnectionSpec, STANDARD_SPP_SERVICE_UUID, SettingsSnapshot, Topic};
 
 #[tokio::test]
 async fn connected_bytes_reach_the_existing_nmea_path() {
@@ -339,4 +340,47 @@ async fn receiver_closure_stops_the_supervisor() {
 
     assert_eq!(platform.attempts(), 1);
     logs_assert(|lines| warning_context(lines, "SPP event channel closed", "channel closed"));
+}
+
+#[tokio::test]
+async fn stopped_attempt_sends_no_state_after_its_disconnection() {
+    let platform = FakePlatform::with_events(vec![r#"{"type":"connected"}"#]);
+    let driver = driver_tests::spawn(
+        SettingsSnapshot::default(),
+        Box::new(|_, _, _, _| Box::new(|| {})),
+        Box::new(|_| {}),
+        Duration::from_secs(60),
+    );
+    let handle = driver.handle.clone();
+    let (events, mut receiver) = event_stream();
+    let (stop_sender, stop_receiver) = oneshot::channel();
+    tokio::pin!(stop_receiver);
+    let recording = RecordingSource::detached();
+    let attempt = run_attempt(
+        DEVICE_ID,
+        ADDRESS,
+        STANDARD_SPP_SERVICE_UUID,
+        &handle,
+        &recording,
+        &platform,
+        &events,
+        &mut receiver,
+        stop_receiver.as_mut(),
+    );
+
+    let stop = async {
+        while platform.attempts() == 0 {
+            tokio::task::yield_now().await;
+        }
+        assert_ok!(stop_sender.send(()));
+        while platform.cancellations() == 0 {
+            tokio::task::yield_now().await;
+        }
+        // Each later input makes the attempt end with `DriverStopped`.
+        driver.terminate().await;
+        platform.send(r#"{"type":"disconnected"}"#);
+    };
+    let (result, ()) = tokio::join!(attempt, stop);
+
+    assert_eq!(result, AttemptResult::Stopped);
 }

@@ -11,6 +11,7 @@ import type {
   WeglideFlightTrack,
   WeglideGlider,
 } from '#lib/client';
+import type { BondedBluetoothDevices } from '#lib/client/bonded-bluetooth-devices';
 import type {
   DataFileCommand,
   ExternalDeviceCommand,
@@ -121,6 +122,9 @@ function createApp(page: Page) {
     },
     async setAirspaceDistance(value: AirspaceDistance | null) {
       await page.evaluate((value) => window.__updraftFake!.setAirspaceDistance(value), value);
+    },
+    async setBondedBluetoothDevices(value: BondedBluetoothDevices) {
+      await page.evaluate((value) => window.__updraftFake!.setBondedBluetoothDevices(value), value);
     },
     async setInternalGpsStatus(value: InternalGpsStatus | null) {
       await page.evaluate((value) => window.__updraftFake!.setInternalGpsStatus(value), value);

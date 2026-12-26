@@ -337,6 +337,7 @@ fn new_core_exposes_an_empty_traffic_snapshot() {
 fn tick_emits_nothing() {
     let (mut core, device_id) = core_with_external_device();
     core.apply(Bytes::new(device_id, RMC), at(100));
+    core.apply(Tick, at(100));
 
     assert_eq!(core.apply(Tick, at(200)).effects, vec![]);
 }

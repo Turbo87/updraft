@@ -1,8 +1,6 @@
 <script lang="ts">
   import type { BondedBluetoothDevices } from '#lib/client/bonded-bluetooth-devices.js';
 
-  import { onMount } from 'svelte';
-
   import { getAppContext } from '#lib/app-context.js';
   import { queryInternalGps } from '#lib/internal-gps.svelte.js';
   import DevicesScreen from './DevicesScreen.svelte';
@@ -11,22 +9,26 @@
   let bondedBluetoothDevices = $state.raw<BondedBluetoothDevices>({ status: 'unsupported' });
   const internalGps = queryInternalGps(client);
 
-  onMount(() => {
-    let active = true;
-    void client
-      .getBondedBluetoothDevices()
-      .then((result) => {
-        if (active) bondedBluetoothDevices = result;
-      })
-      .catch((error: unknown) => {
-        console.error('Failed to query bonded Bluetooth devices', error);
-      });
+  async function updateBondedBluetoothDevices(): Promise<void> {
+    try {
+      bondedBluetoothDevices = await client.getBondedBluetoothDevices();
+    } catch (error) {
+      console.error('Failed to query bonded Bluetooth devices', error);
+    }
+  }
 
-    return () => {
-      active = false;
-    };
+  // A changed connection status can mean that the pilot turned Bluetooth on or off.
+  $effect(() => {
+    void externalDevices.current;
+    void updateBondedBluetoothDevices();
   });
+
+  function onvisibilitychange(): void {
+    if (document.visibilityState === 'visible') void updateBondedBluetoothDevices();
+  }
 </script>
+
+<svelte:document {onvisibilitychange} />
 
 <DevicesScreen
   devices={externalDevices.current}

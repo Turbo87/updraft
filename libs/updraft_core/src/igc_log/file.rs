@@ -748,14 +748,14 @@ mod tests {
 
     /// Returns a task with `count` points on the equator, which have the names 0, 1, and so on.
     fn task(count: u32) -> Task {
-        let point = |id: u32| TaskPoint {
-            id,
-            target: NavigationTarget::Waypoint {
+        let point = |id: u32| {
+            let target = NavigationTarget::Waypoint {
                 name: id.to_string(),
                 latitude_degrees: 0.,
                 longitude_degrees: f64::from(id),
                 elevation_meters: 0.,
-            },
+            };
+            TaskPoint::new(id, target)
         };
         Task {
             points: (0..count).map(point).collect(),

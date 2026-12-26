@@ -69,14 +69,14 @@ fn writes(core: &mut Core, input: impl Input, seconds: u64) -> Vec<IgcLogWrite> 
 pub(super) fn flight() -> Vec<IgcLogWrite> {
     let mut core = Core::new(SettingsSnapshot::default());
     core.apply(new_igc_log(), Timestamp::default());
-    let points = [(0, "Aérodrome"), (1, "Finish")].map(|(id, name)| TaskPoint {
-        id,
-        target: NavigationTarget::Waypoint {
+    let points = [(0, "Aérodrome"), (1, "Finish")].map(|(id, name)| {
+        let target = NavigationTarget::Waypoint {
             name: name.to_owned(),
             latitude_degrees: 50.,
             longitude_degrees: 6.,
             elevation_meters: 0.,
-        },
+        };
+        TaskPoint::new(id, target)
     });
     let points = points.into();
     let change = ChangeTask(TaskCommand::SetPoints { points });

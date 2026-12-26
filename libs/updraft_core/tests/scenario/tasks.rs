@@ -7,14 +7,14 @@ use updraft_core::{
 
 /// Sets a task with a start, a turnpoint, and a finish on the equator.
 fn set_task(core: &mut Core) {
-    let points = [(0, 0.), (1, 0.02), (2, 0.04)].map(|(id, longitude_degrees)| TaskPoint {
-        id,
-        target: NavigationTarget::Waypoint {
+    let points = [(0, 0.), (1, 0.02), (2, 0.04)].map(|(id, longitude_degrees)| {
+        let target = NavigationTarget::Waypoint {
             name: "Point".into(),
             latitude_degrees: 0.,
             longitude_degrees,
             elevation_meters: 0.,
-        },
+        };
+        TaskPoint::new(id, target)
     });
     let points = points.into();
     let change = ChangeTask(TaskCommand::SetPoints { points });

@@ -269,15 +269,15 @@ mod tests {
         assert_ok!(
             handle
                 .send(ChangeTask(TaskCommand::SetPoints {
-                    points: vec![updraft_core::TaskPoint {
-                        id: 0,
-                        target: updraft_core::NavigationTarget::Waypoint {
+                    points: vec![updraft_core::TaskPoint::new(
+                        0,
+                        updraft_core::NavigationTarget::Waypoint {
                             name: "Start".into(),
                             latitude_degrees: 50.,
                             longitude_degrees: 6.,
                             elevation_meters: 100.
                         }
-                    }]
+                    )]
                 }))
                 .await
         )

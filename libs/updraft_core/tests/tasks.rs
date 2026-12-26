@@ -63,7 +63,7 @@ fn add(core: &mut Core, target: NavigationTarget) {
     let route = task(core).route;
     let mut points = route.points;
     let id = route.next_id;
-    points.push(TaskPoint { id, target });
+    points.push(TaskPoint::new(id, target));
     change(core, TaskCommand::SetPoints { points });
 }
 
@@ -555,10 +555,8 @@ fn only_a_changed_route_gets_the_time_of_the_device_clock() {
     let mut core = Core::new(SettingsSnapshot::default());
     let tick = UtcTick::new(UtcInstant::from_unix_milliseconds(1_000_000));
     core.apply(tick, Timestamp::default());
-    let [a, b, c] = [(0, "A"), (1, "B"), (1, "C")].map(|(id, name)| TaskPoint {
-        id,
-        target: waypoint(name),
-    });
+    let point = |id, name| TaskPoint::new(id, waypoint(name));
+    let [a, b, c] = [point(0, "A"), point(1, "B"), point(1, "C")];
     let set_points = |points: &[&TaskPoint]| TaskCommand::SetPoints {
         points: points.iter().copied().cloned().collect(),
     };
@@ -590,10 +588,7 @@ fn rejected_change_keeps_the_time_of_the_route() {
     let tick = UtcTick::new(UtcInstant::from_unix_milliseconds(2_000));
     core.apply(tick, Timestamp::default());
 
-    let points = vec![TaskPoint {
-        id: 0,
-        target: NavigationTarget::Task,
-    }];
+    let points = vec![TaskPoint::new(0, NavigationTarget::Task)];
     for command in [
         TaskCommand::Select { id: 9 },
         TaskCommand::SetPoints { points },
@@ -607,10 +602,7 @@ fn rejected_change_keeps_the_time_of_the_route() {
 #[test]
 fn new_points_replace_the_route() {
     let mut core = started_route();
-    let added = TaskPoint {
-        id: 7,
-        target: waypoint("Added"),
-    };
+    let added = TaskPoint::new(7, waypoint("Added"));
     let mut points = points(&mut core, &[2, 0]);
     points.insert(1, added);
     let set_points = TaskCommand::SetPoints {
@@ -663,7 +655,7 @@ fn an_invalid_point_rejects_all_new_points() {
     ];
     for (id, target) in invalid {
         let mut points = points(&mut core, &[1, 0]);
-        points.push(TaskPoint { id, target });
+        points.push(TaskPoint::new(id, target));
         let change = ChangeTask(TaskCommand::SetPoints { points });
         assert_err!(core.apply(change, Timestamp::default()).response);
         assert_eq!(task(&mut core), before, "{id}");
@@ -701,7 +693,7 @@ fn restoring_a_route_targets_its_start() {
 
 #[test]
 fn restoring_a_route_skips_invalid_points_and_corrects_the_next_id() {
-    let point = |id, target| TaskPoint { id, target };
+    let point = TaskPoint::new;
     let invalid = NavigationTarget::Waypoint {
         name: "Invalid".into(),
         latitude_degrees: 91.,

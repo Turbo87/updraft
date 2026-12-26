@@ -55,7 +55,7 @@ fn replay(fixes: &[(Timestamp, Fix)], task: bool) -> Core {
                 longitude_degrees,
                 elevation_meters: 0.,
             };
-            TaskPoint { id, target }
+            TaskPoint::new(id, target)
         });
         let points = points.collect();
         let change = ChangeTask(TaskCommand::SetPoints { points });

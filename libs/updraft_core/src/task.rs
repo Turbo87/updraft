@@ -12,6 +12,12 @@ pub struct TaskPoint {
     pub target: NavigationTarget,
 }
 
+impl TaskPoint {
+    pub fn new(id: u32, target: NavigationTarget) -> Self {
+        Self { id, target }
+    }
+}
+
 /// The route of the task and the time of its last change. The task file stores only these values.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]

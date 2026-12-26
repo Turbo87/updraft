@@ -4,8 +4,9 @@ use std::sync::Arc;
 use tauri::Manager;
 use tauri_plugin_updraft::PhoneInfo;
 use tokio::sync::watch;
-use tracing_appender::non_blocking::WorkerGuard;
+use tracing::Subscriber;
 use tracing_appender::rolling::Rotation;
+use tracing_subscriber::fmt::MakeWriter;
 use tracing_subscriber::{EnvFilter, fmt, prelude::*};
 
 #[cfg(any(target_os = "android", test))]
@@ -69,42 +70,49 @@ pub mod waypoints;
 mod weather;
 
 /// Installs the process-wide `tracing` subscriber for the Tauri host.
-///
-/// Returns the file writer's [`WorkerGuard`], which the caller must keep alive.
-fn init_tracing<R: tauri::Runtime>(app: &tauri::AppHandle<R>) -> Option<WorkerGuard> {
+fn init_tracing<R: tauri::Runtime>(app: &tauri::AppHandle<R>) {
     let filter = EnvFilter::try_from_env("UPDRAFT_LOG")
         .or_else(|_| EnvFilter::try_from_default_env())
         .unwrap_or_else(|_| EnvFilter::new("info"));
 
-    // Rolling daily file in the OS app-log dir
-    let (logs_path, file_layer, guard) = match app.path().app_log_dir() {
-        Ok(dir) if std::fs::create_dir_all(&dir).is_ok() => {
-            let appender = tracing_appender::rolling::RollingFileAppender::builder()
-                .rotation(Rotation::DAILY)
-                .filename_prefix(log_files::FILE_PREFIX)
-                .filename_suffix(log_files::FILE_SUFFIX)
-                .max_log_files(7)
-                .build(&dir)
-                .expect("failed to initialize rolling file appender");
+    let logs_path = app.path().app_log_dir().ok();
+    let logs_path = logs_path.filter(|path| std::fs::create_dir_all(path).is_ok());
 
-            let (writer, guard) = tracing_appender::non_blocking(appender);
-            let layer = fmt::layer().with_ansi(false).with_writer(writer);
-            (Some(dir), Some(layer), Some(guard))
-        }
-        _ => (None, None, None),
-    };
-
-    tracing_subscriber::registry()
-        .with(filter)
-        .with(fmt::layer().with_writer(std::io::stderr))
-        .with(file_layer)
-        .init();
+    subscriber(filter, std::io::stderr, logs_path.as_deref()).init();
 
     if let Some(logs_path) = logs_path {
         tracing::info!("Logs will be written to {}", logs_path.display());
     }
+}
 
-    guard
+/// Creates a subscriber that writes to `system_log`, and to daily files in `log_directory`.
+///
+/// Each event is in the file when the log call returns. A worker thread for the file could lose the
+/// last events when the process ends suddenly, for example after a panic.
+///
+/// # Panics
+///
+/// Panics when the log file cannot be opened.
+fn subscriber(
+    filter: EnvFilter,
+    system_log: impl for<'a> MakeWriter<'a> + Send + Sync + 'static,
+    log_directory: Option<&Path>,
+) -> impl Subscriber + Send + Sync {
+    let file_layer = log_directory.map(|directory| {
+        let appender = tracing_appender::rolling::RollingFileAppender::builder()
+            .rotation(Rotation::DAILY)
+            .filename_prefix(log_files::FILE_PREFIX)
+            .filename_suffix(log_files::FILE_SUFFIX)
+            .max_log_files(7)
+            .build(directory)
+            .expect("failed to initialize rolling file appender");
+        fmt::layer().with_ansi(false).with_writer(appender)
+    });
+
+    tracing_subscriber::registry()
+        .with(filter)
+        .with(fmt::layer().with_writer(system_log))
+        .with(file_layer)
 }
 
 /// Logs the version of the app, and on Android the model and the Android version of the phone.
@@ -481,9 +489,7 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_updraft::init())
         .setup(|app| {
-            if let Some(guard) = init_tracing(app.handle()) {
-                app.manage(guard);
-            }
+            init_tracing(app.handle());
             log_start(app.handle());
             let network = watch::Sender::new(NetworkState::Unknown);
             #[cfg(target_os = "android")]
@@ -563,7 +569,7 @@ pub fn run() {
 #[cfg(all(test, desktop))]
 mod tests {
     use super::*;
-    use claims::assert_ok;
+    use claims::{assert_none, assert_ok, assert_some};
     use std::collections::{BTreeMap, BTreeSet};
     use std::sync::Mutex;
     use std::time::Duration;
@@ -581,6 +587,28 @@ mod tests {
         app.run_iteration(|_, _| {});
 
         assert_eq!(assert_ok!(receiver.try_recv()), 0);
+    }
+
+    /// Returns the content of the only file in `directory`.
+    fn read_log(directory: &Path) -> String {
+        let mut files = assert_ok!(std::fs::read_dir(directory));
+        let file = assert_ok!(assert_some!(files.next()));
+        assert_none!(files.next());
+        assert_ok!(std::fs::read_to_string(file.path()))
+    }
+
+    #[test]
+    fn an_event_is_in_the_log_file_when_the_log_call_returns() {
+        let directory = assert_ok!(tempfile::tempdir());
+        let filter = EnvFilter::new("info");
+        let subscriber = subscriber(filter, std::io::sink, Some(directory.path()));
+
+        let log = tracing::subscriber::with_default(subscriber, || {
+            tracing::info!("The glider landed");
+            read_log(directory.path())
+        });
+
+        assert!(log.ends_with(" The glider landed\n"), "{log:?}");
     }
 
     #[test]

@@ -60,6 +60,22 @@ fn maps_runway_dimensions_and_direction() {
 }
 
 #[test]
+fn maps_north_runway_directions() {
+    let runway_direction = |direction_and_length: &str| {
+        let source = format!("{HEADER}{}", FIELD.replace("90,800m", direction_and_length));
+        let dataset = assert_ok!(WaypointDataset::from_cup(source.as_bytes()));
+        assert_eq!(dataset.warnings(), []);
+        dataset.waypoints()[0].runway_direction
+    };
+
+    assert_none!(runway_direction("0,0.0m"));
+    assert_none!(runway_direction("0,"));
+    assert_some_eq!(runway_direction("0,800m"), 0);
+    assert_some_eq!(runway_direction("360,800m"), 360);
+    assert_some_eq!(runway_direction("360,"), 360);
+}
+
+#[test]
 fn retains_radio_frequency_text() {
     let source = format!("{HEADER}{FIELD}");
     let dataset = assert_ok!(WaypointDataset::from_cup(source.as_bytes()));

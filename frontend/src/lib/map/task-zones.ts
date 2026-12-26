@@ -1,4 +1,11 @@
-import type { FeatureCollection, LineString, Polygon, Position } from 'geojson';
+import type {
+  Feature,
+  FeatureCollection,
+  LineString,
+  MultiLineString,
+  Polygon,
+  Position,
+} from 'geojson';
 import type { RuleSetZones } from '#lib/protocol/generated/RuleSetZones.js';
 import type { TaskPoint } from '#lib/protocol/generated/TaskPoint.js';
 import type { Zone } from '#lib/protocol/generated/Zone.js';
@@ -12,6 +19,24 @@ import { routeCoordinates } from './task-route';
 
 /** The largest angle between two positions of an arc in degrees. An arc of 10 km looks round at zoom 14. */
 const ARC_STEP = 3;
+
+/** The length over which a sector without an outer limit fades out, in meters from its inner radius. */
+const FADE_LENGTH = 10_000;
+/** The number of bands of a fade. With fewer bands, their edges are visible in the zone of a selected point. */
+const FADE_BANDS = 24;
+
+/** A part of a zone on the map. */
+type ZoneFeature = Feature<
+  LineString | MultiLineString | Polygon,
+  {
+    /** Whether the zone belongs to the point with the open details. */
+    selected: boolean;
+    /** Whether a polygon has a line at its edge. */
+    outlined: boolean;
+    /** The part of the normal opacity, from 0 to 1. */
+    opacity: number;
+  }
+>;
 
 /**
  * Returns the true direction in which the zone of a task point opens, in degrees, or `null` when the
@@ -50,8 +75,8 @@ export function zoneAxis(
 }
 
 /**
- * Returns the outline of the zone of each task point. `zones` are those of the rule set. The property
- * `selected` tells whether the point has the ID `selectedId`.
+ * Returns the zone of each task point. `zones` are those of the rule set, and `selectedId` is the ID of
+ * the point with the open details.
  *
  * Without a direction, a line has no feature, and another zone has only its full circles.
  */
@@ -59,16 +84,20 @@ export function zoneFeatures(
   points: TaskPoint[],
   zones: RuleSetZones,
   selectedId: number | null,
-): FeatureCollection<LineString | Polygon, { selected: boolean }> {
-  let features = routeCoordinates(points).flatMap((center, index) => {
+): FeatureCollection<ZoneFeature['geometry'], ZoneFeature['properties']> {
+  let features = routeCoordinates(points).flatMap((center, index): ZoneFeature[] => {
     let zone = zoneOf(points[index], index, points.length, zones);
-    let geometry = zoneOutline(zone, center, zoneAxis(points, index, zone));
-    let properties = { selected: points[index].id === selectedId };
-    return geometry ? [{ type: 'Feature' as const, geometry, properties }] : [];
+    let axis = zoneAxis(points, index, zone);
+    let selected = points[index].id === selectedId;
+    if (zone.r1Meters === null && axis !== null) return fadingSector(zone, center, axis, selected);
+    let geometry = zoneOutline(zone, center, axis);
+    let properties = { selected, outlined: true, opacity: 1 };
+    return geometry ? [{ type: 'Feature', geometry, properties }] : [];
   });
   return { type: 'FeatureCollection', features };
 }
 
+/** Returns the shape of a zone. A sector without an outer limit has one only without an axis. */
 function zoneOutline(
   zone: Zone,
   center: Position,
@@ -84,29 +113,66 @@ function zoneOutline(
   }
   // A ring is the same in each direction.
   if (a1 === 180 && a2 === 0) axis ??= 0;
-  if (axis === null) {
+  if (axis === null || r1 === null) {
     let radius = a1 === 180 ? r1 : a2 === 180 ? r2 : null;
     return radius ? polygon(circle(radius)) : null;
   }
-
-  /** Returns an arc between two angles from the axis. */
-  let edge = (radius: number, from: number, to: number) =>
-    arc(center, radius, axis + from, axis + to);
-  if (r1 === null) {
-    // The map cannot show a sector without an outer limit yet, so it shows only the part inside R2.
-    if (r2 === 0 || a2 === 0) return null;
-    return polygon(a2 === 180 ? circle(r2) : [center, ...edge(r2, -a2, a2)]);
-  }
   if (a1 === 180) {
     if (r2 === 0 || a2 === 180) return polygon(circle(r1));
-    let hole = a2 === 0 ? circle(r2) : [center, ...edge(r2, a2, 360 - a2)];
+    let hole = a2 === 0 ? circle(r2) : [center, ...arc(center, r2, axis + a2, axis + 360 - a2)];
     return polygon(circle(r1), hole);
   }
-  let outer = edge(r1, -a1, a1);
-  if (r2 === 0) return polygon([...outer, center]);
-  if (a2 === 180) return polygon([...outer, ...edge(r2, a1, 360 - a1)]);
-  if (a2 === 0) return polygon([...outer, ...edge(r2, a1, -a1)]);
-  return polygon([...outer, ...edge(r2, a1, a2), center, ...edge(r2, -a2, -a1)]);
+  return polygon([...arc(center, r1, axis - a1, axis + a1), ...innerEdge(zone, center, axis)]);
+}
+
+/** Returns the part of the outline of a sector that is not its outer arc, from the right to the left side. */
+function innerEdge(
+  { a1Degrees: a1, r2Meters: r2, a2Degrees: a2 }: Zone,
+  center: Position,
+  axis: number,
+): Position[] {
+  if (r2 === 0) return [center];
+  /** Returns an arc between two angles from the axis. */
+  let edge = (from: number, to: number) => arc(center, r2, axis + from, axis + to);
+  if (a2 === 180) return edge(a1, 360 - a1);
+  if (a2 === 0) return edge(a1, -a1);
+  return [...edge(a1, a2), center, ...edge(-a2, -a1)];
+}
+
+/**
+ * Returns a sector without an outer limit as bands that fade out. It has no line at its outer edge,
+ * because the end of the last band is not a limit of the zone.
+ *
+ * The bands do not overlap, because the opacity of overlapping fills adds up.
+ */
+function fadingSector(
+  zone: Zone,
+  center: Position,
+  axis: number,
+  selected: boolean,
+): ZoneFeature[] {
+  let { a1Degrees: a1, r2Meters: r2 } = zone;
+  let inner = innerEdge(zone, center, axis);
+  let arcs = Array.from({ length: FADE_BANDS + 1 }, (_, index) =>
+    arc(center, r2 + (index * FADE_LENGTH) / FADE_BANDS, axis - a1, axis + a1),
+  );
+  let bands = arcs.slice(1).flatMap((far, index): ZoneFeature[] => {
+    let near = arcs[index];
+    let band = polygon([...far, ...(index === 0 ? inner : near.toReversed())]);
+    let sides = [
+      [near[0], far[0]],
+      [near.at(-1)!, far.at(-1)!],
+    ];
+    let properties = { selected, outlined: false, opacity: 1 - index / FADE_BANDS };
+    return [
+      { type: 'Feature', geometry: band, properties },
+      { type: 'Feature', geometry: { type: 'MultiLineString', coordinates: sides }, properties },
+    ];
+  });
+  if (r2 === 0) return bands;
+  let properties = { selected, outlined: false, opacity: 1 };
+  let geometry = { type: 'LineString' as const, coordinates: inner };
+  return [{ type: 'Feature', geometry, properties }, ...bands];
 }
 
 /** Closes each ring. The first one is the outline, and the others are holes. */

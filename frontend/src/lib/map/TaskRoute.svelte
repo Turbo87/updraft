@@ -28,17 +28,28 @@ The route of the task with its zones. It also marks the legs that the preview of
 </script>
 
 {#if zones && points.length}
-  <GeoJSONSource id="task-zones" data={zoneFeatures(points, zones, selectedId)}>
+  <!-- With simplified rings, small gaps would show between the bands of a fade. -->
+  <GeoJSONSource id="task-zones" data={zoneFeatures(points, zones, selectedId)} tolerance={0}>
+    <!-- Antialiasing would draw a line at the edge of each band. The outlines cover all other edges. -->
     <FillLayer
       id="task-zone-fill"
       {beforeId}
       filter={['==', ['geometry-type'], 'Polygon']}
-      paint={{ 'fill-color': '#6366f1', 'fill-opacity': ['case', ['get', 'selected'], 0.3, 0.1] }}
+      paint={{
+        'fill-antialias': false,
+        'fill-color': '#6366f1',
+        'fill-opacity': ['*', ['get', 'opacity'], ['case', ['get', 'selected'], 0.3, 0.1]],
+      }}
     />
     <LineLayer
       id="task-zone-outline"
       {beforeId}
-      paint={{ 'line-color': '#6366f1', 'line-width': ['case', ['get', 'selected'], 4, 2] }}
+      filter={['any', ['get', 'outlined'], ['!=', ['geometry-type'], 'Polygon']]}
+      paint={{
+        'line-color': '#6366f1',
+        'line-opacity': ['get', 'opacity'],
+        'line-width': ['case', ['get', 'selected'], 4, 2],
+      }}
     />
   </GeoJSONSource>
 {/if}

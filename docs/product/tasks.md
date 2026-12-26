@@ -79,6 +79,10 @@ outlines use the WGS84 ellipsoid. While the [details](#points) of a point are op
 line, and a cylinder and a keyhole have a stronger fill. In a closed task, this tells the start line and the
 finish cylinder apart.
 
+A sector without an outer limit, such as the Open Keyhole, fades out over 10 km beyond its cylinder. It has
+no outer line, because the zone does not end there. On a map that shows a task of several hundred
+kilometers, the circles of the points cover the sectors until the pilot zooms in.
+
 ### Zone of a point
 
 A point can have a zone of its own, which replaces the zone of the racing task for this point. The map, the
@@ -111,8 +115,7 @@ in the DMSt and FAI rules. A line and a full circle always need an R1.
 
 The directions of the legs apply at the point itself, as in the rules. SeeYou uses the direction at the start
 of each leg, so its center line can differ by more than 1° for a long leg. A style without another place,
-such as "to the start point" for the start, uses the legs like the symmetrical style. The map shows only the
-inner sector of a zone without an outer limit.
+such as "to the start point" for the start, uses the legs like the symmetrical style.
 
 A zone with a missing value or with a value outside of its limits is invalid. Updraft does not use a part of
 it, because a sector without its radius would have no limit.

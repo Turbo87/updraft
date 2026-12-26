@@ -47,7 +47,7 @@
       docs: {
         description: {
           component:
-            'Use this screen to list and manage external data sources. A notice above the list explains why the internal GPS does not run. Keep loading and empty states distinct. A configured device shows its connection type, endpoint, enabled state, and edit action. Show the bonded Bluetooth name when the platform provides one. Keep the Bluetooth address visible for identification. Show a custom service UUID only when the device uses one. The live connection status is an em dash. A disabled device shows Disabled instead. An enabled-state update disables only the affected device until the command finishes. A failed update keeps the previous state and displays an error.',
+            'Use this screen to list and manage external data sources. A notice above the list explains why the internal GPS does not run. Keep loading and empty states distinct. A configured device shows its connection type, endpoint, enabled state, and edit action. Show the bonded Bluetooth name when the platform provides one. Keep the Bluetooth address visible for identification. Show a custom service UUID only when the device uses one. An enabled device shows its connection status, and a hint about what to check while it sends no usable data. A disabled device shows Disabled instead. An enabled-state update disables only the affected device until the command finishes. A failed update keeps the previous state and displays an error.',
         },
       },
     },
@@ -78,6 +78,19 @@
       status: 'available',
       devices: [{ address: '00:11:22:33:44:55', name: 'Flight recorder' }],
     },
+  }}
+/>
+
+<Story
+  name="Connection status"
+  args={{
+    devices: (['receivingData', 'noData', 'unreadableData', 'notConnected'] as const).map(
+      (connectionStatus, index) => ({
+        ...mixedDevices[index % 2],
+        deviceId: index,
+        connectionStatus,
+      }),
+    ),
   }}
 />
 

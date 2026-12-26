@@ -1,6 +1,8 @@
 <script lang="ts">
+  import type { ComponentProps } from 'svelte';
   import type { BondedBluetoothDevices } from '#lib/client/bonded-bluetooth-devices.js';
   import type { InternalGpsStatus } from '#lib/client/internal-gps-status.js';
+  import type { ConnectionStatus } from '#lib/protocol/generated/ConnectionStatus.js';
   import type { ExternalDeviceId } from '#lib/protocol/generated/ExternalDeviceId.js';
   import type { PublishedExternalDevice } from '#lib/protocol/generated/PublishedExternalDevice.js';
 
@@ -20,6 +22,28 @@
     /** Null if the platform has no internal GPS or does not know the state. */
     internalGps: InternalGpsStatus | null;
     onEnabledChange: (deviceId: ExternalDeviceId, enabled: boolean) => Promise<void>;
+  };
+
+  type StatusDescription = {
+    label: () => string;
+    tone: ComponentProps<typeof StatusPill>['tone'];
+    /** What the pilot can check. */
+    hint?: () => string;
+  };
+
+  const CONNECTION_STATUS: Record<ConnectionStatus, StatusDescription> = {
+    notConnected: {
+      label: m.device_not_connected,
+      tone: 'normal',
+      hint: m.device_not_connected_hint,
+    },
+    noData: { label: m.device_no_data, tone: 'caution', hint: m.device_no_data_hint },
+    unreadableData: {
+      label: m.device_unreadable_data,
+      tone: 'caution',
+      hint: m.device_unreadable_data_hint,
+    },
+    receivingData: { label: m.device_receiving_data, tone: 'success' },
   };
 
   let {
@@ -117,6 +141,7 @@
     <ul class="devices">
       {#each devices as device (device.deviceId)}
         {let bondedName = $derived(bondedBluetoothName(device))}
+        {let status = $derived(device.enabled ? CONNECTION_STATUS[device.connectionStatus] : null)}
         <li>
           <ResponsiveCard>
             <div class="summary">
@@ -129,9 +154,8 @@
                   {device.type === 'tcp' ? m.tcp_device_type() : m.bluetooth_spp_device_type()}
                 </h2>
                 <div class="connection-status">
-                  {#if device.enabled}
-                    <span class="sr-only">{m.device_connection_status_unknown()}</span>
-                    <StatusPill label="—" />
+                  {#if status}
+                    <StatusPill label={status.label()} tone={status.tone} />
                   {:else}
                     <StatusPill label={m.device_disabled()} />
                   {/if}
@@ -150,6 +174,9 @@
                     <code>{device.serviceUuid}</code>
                   </p>
                 {/if}
+              {/if}
+              {#if status?.hint}
+                <p class="hint">{status.hint()}</p>
               {/if}
             </div>
             <label class={['enabled-row', { pending: pendingDeviceIds.includes(device.deviceId) }]}>
@@ -251,6 +278,12 @@
   .address {
     color: var(--color-text-muted);
     font: 500 1.0625rem / 1.3 var(--font-numeric);
+  }
+
+  .hint {
+    margin-block-start: var(--space-2);
+    color: var(--color-text-muted);
+    font: var(--text-caption);
   }
 
   .service-uuid {

@@ -259,8 +259,66 @@ describe('DevicesScreen.svelte', () => {
     let rows = page.getByRole('listitem');
     await expect.element(rows.nth(0).getByRole('switch', { name: 'Enabled' })).toBeChecked();
     await expect.element(rows.nth(1).getByRole('switch', { name: 'Enabled' })).not.toBeChecked();
-    await expect.element(rows.nth(0).getByText('—', { exact: true })).toBeInTheDocument();
+    await expect
+      .element(rows.nth(0).getByText('Not connected', { exact: true }))
+      .toBeInTheDocument();
     await expect.element(rows.nth(1).getByText('Disabled', { exact: true })).toBeInTheDocument();
+  });
+
+  it.each([
+    ['notConnected', 'Not connected', 'Check that the device is on and in range.'],
+    ['noData', 'No data', 'the device sends nothing'],
+    ['unreadableData', 'Unreadable data', 'Check its baud rate'],
+  ] as const)(
+    'shows the problem and what to check for %s',
+    async (connectionStatus, label, hint) => {
+      render(DevicesScreen, {
+        ...deviceScreenProps(),
+        devices: [
+          { deviceId: 4, enabled: true, connectionStatus, type: 'tcp', host: '192.0.2.1', port: 1 },
+        ],
+      });
+
+      let row = page.getByRole('listitem');
+      await expect.element(row.getByText(label, { exact: true })).toBeVisible();
+      await expect.element(row.getByText(hint)).toBeVisible();
+    },
+  );
+
+  it('removes the hint when the device sends data', async () => {
+    let device = { deviceId: 4, enabled: true, type: 'tcp' as const, host: '192.0.2.1', port: 1 };
+    let view = await render(DevicesScreen, {
+      ...deviceScreenProps(),
+      devices: [{ ...device, connectionStatus: 'noData' }],
+    });
+    let row = page.getByRole('listitem');
+    await expect.element(row.getByText('the device sends nothing')).toBeVisible();
+
+    await view.rerender({ devices: [{ ...device, connectionStatus: 'receivingData' }] });
+
+    await expect.element(row.getByText('Receiving data', { exact: true })).toBeVisible();
+    await expect.element(row.getByText('the device sends nothing')).not.toBeInTheDocument();
+  });
+
+  it('shows no connection hint for a disabled device', async () => {
+    render(DevicesScreen, {
+      ...deviceScreenProps(),
+      devices: [
+        {
+          deviceId: 4,
+          enabled: false,
+          connectionStatus: 'notConnected',
+          type: 'tcp',
+          host: '192.0.2.1',
+          port: 1,
+        },
+      ],
+    });
+
+    let row = page.getByRole('listitem');
+    await expect.element(row.getByText('Disabled', { exact: true })).toBeVisible();
+    await expect.element(row.getByText('Not connected')).not.toBeInTheDocument();
+    await expect.element(row.getByText('Check that the device')).not.toBeInTheDocument();
   });
 
   it('requests an enabled change and waits for a published device update', async () => {

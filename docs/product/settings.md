@@ -473,6 +473,11 @@ Updraft writes one log file for each UTC day and keeps at most seven files. Each
 app writes a line with the version and the commit of the app. On Android, the line also
 has the model and the Android version of the phone.
 
+A crash of the Rust code (panic) is in the log file with its reason, its place in the source
+code, and a backtrace. This also applies when the app continues after it. In release builds, the
+backtrace has no line numbers. A panic before Updraft opens the log file is only in the system
+log.
+
 The page `/log-files` shows one row for each file, newest first, with the day, the date, and
 the size. The day and the date are in UTC, because a new file starts at 00:00 UTC. A note
 gives this time in local time.

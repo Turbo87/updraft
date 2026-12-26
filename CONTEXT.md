@@ -183,6 +183,9 @@ _Avoid_: touchdown, as the name of the published time
 **Leg**:
 the line between two task points that follow each other. Its length and its direction apply to the centers of the points.
 
+**Log file**:
+the text file with the technical messages of the app for one UTC day. Not an IGC log.
+
 **MacCready**:
 speed-to-fly theory parameter (expected climb rate).
 

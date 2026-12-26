@@ -38,6 +38,7 @@ import type {
   EnrouteDownloadSubscription,
   IgcLogStatus,
   IgcLogSubscription,
+  LogFile,
   ManagedFileDetails,
   MapViewport,
   NearbyFeatures,
@@ -311,6 +312,8 @@ export class FakeClient implements UpdraftClient {
   #debugRecordings: DebugRecordingFile[] = [];
   /** The names of the debug recordings that were shared, in order. */
   readonly sharedDebugRecordings: string[] = [];
+  #logFiles: LogFile[] = [];
+  readonly sharedLogFiles: string[] = [];
 
   #ognStatus: OgnStatus = { state: { type: 'waiting' }, lastSuccess: null };
   #ognStatusListeners = new Set<(status: OgnStatus) => void>();
@@ -664,6 +667,19 @@ export class FakeClient implements UpdraftClient {
 
   async shareIgcLog(name: string): Promise<void> {
     this.igcLogCommands.push(['shareIgcLog', name]);
+  }
+
+  /** Replaces the log files that `listLogFiles()` returns. */
+  setLogFiles(files: LogFile[]): void {
+    this.#logFiles = [...files];
+  }
+
+  async listLogFiles(): Promise<LogFile[]> {
+    return [...this.#logFiles];
+  }
+
+  async shareLogFile(name: string): Promise<void> {
+    this.sharedLogFiles.push(name);
   }
 
   async logMapError(): Promise<void> {}
